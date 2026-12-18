@@ -4,6 +4,7 @@
  * Enhanced with glassmorphism, gradients, animations.
  */
 import type React from 'react';
+import { colors, withAlpha } from '../../ui';
 
 export const FONT =
   "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, sans-serif";
@@ -19,7 +20,7 @@ export const c = {
   text: '#f5f5f7',
   text2: '#ffffff',
   text3: '#ffffff',
-  green: '#30d158',
+  green: colors.primary,
   red: '#ff453a',
   orange: '#ff9f0a',
   yellow: '#ffd60a',
@@ -33,7 +34,8 @@ export const c = {
   glassBorder: 'rgba(255,255,255,0.12)',
   glassHighlight: 'rgba(255,255,255,0.08)',
   // Gradients
-  gradGreen: 'linear-gradient(135deg, #30d158 0%, #22c55e 100%)',
+  gradGreen:
+    'linear-gradient(135deg, var(--profile-accent, #34d399) 0%, rgba(var(--profile-accent-rgb, 52, 211, 153), 0.8) 100%)',
   gradBlue: 'linear-gradient(135deg, #0a84ff 0%, #0071e3 100%)',
   gradPurple: 'linear-gradient(135deg, #bf5af2 0%, #a855f7 100%)',
   gradOrange: 'linear-gradient(135deg, #ff9f0a 0%, #f97316 100%)',
@@ -41,7 +43,7 @@ export const c = {
   gradTeal: 'linear-gradient(135deg, #64d2ff 0%, #06b6d4 100%)',
   gradPink: 'linear-gradient(135deg, #ff375f 0%, #f43f5e 100%)',
   gradSunset: 'linear-gradient(135deg, #ff9f0a 0%, #f97316 50%, #ef4444 100%)',
-  gradOcean: 'linear-gradient(135deg, #0a84ff 0%, #06b6d4 50%, #30d158 100%)',
+  gradOcean: 'linear-gradient(135deg, #0a84ff 0%, #06b6d4 50%, var(--profile-accent, #34d399) 100%)',
   gradCosmic: 'linear-gradient(135deg, #bf5af2 0%, #a855f7 50%, #0a84ff 100%)',
 } as const;
 
@@ -51,10 +53,14 @@ export const tnum: React.CSSProperties = { fontVariantNumeric: 'tabular-nums' };
 /* ── Animations ─────────────────────────────────────────────────────── */
 
 export const keyframes = {
-  fadeIn: '@keyframes wd-fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }',
-  slideUp: '@keyframes wd-slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }',
-  slideRight: '@keyframes wd-slideRight { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }',
-  scaleIn: '@keyframes wd-scaleIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }',
+  fadeIn:
+    '@keyframes wd-fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }',
+  slideUp:
+    '@keyframes wd-slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }',
+  slideRight:
+    '@keyframes wd-slideRight { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }',
+  scaleIn:
+    '@keyframes wd-scaleIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }',
   shimmer: '@keyframes wd-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }',
   pulse: '@keyframes wd-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }',
   float: '@keyframes wd-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }',
@@ -201,12 +207,12 @@ export const btnPrimary: React.CSSProperties = {
   borderRadius: 14,
   cursor: 'pointer',
   background: c.gradGreen,
-  border: '1px solid rgba(48,209,88,0.45)',
+  border: '1px solid rgba(var(--profile-accent-rgb, 52, 211, 153), 0.45)',
   color: '#fff',
   fontSize: 13.5,
   fontWeight: 700,
   fontFamily: FONT,
-  boxShadow: '0 6px 20px rgba(48,209,88,0.32), inset 0 1px 0 rgba(255,255,255,0.18)',
+  boxShadow: '0 6px 20px rgba(var(--profile-accent-rgb, 52, 211, 153), 0.32), inset 0 1px 0 rgba(255,255,255,0.18)',
   transition: 'filter 0.15s, transform 0.1s, box-shadow 0.15s',
   display: 'inline-flex',
   alignItems: 'center',
@@ -248,7 +254,7 @@ export const btnGlass: (color?: string) => React.CSSProperties = (color = c.blue
 export const btnGradient: (grad?: string) => React.CSSProperties = (grad = c.gradGreen) => ({
   ...btnPrimary,
   background: grad,
-  boxShadow: `0 2px 10px ${grad.includes('green') ? 'rgba(48,209,88,0.35)' : grad.includes('blue') ? 'rgba(10,132,255,0.35)' : grad.includes('purple') ? 'rgba(191,90,242,0.35)' : grad.includes('orange') ? 'rgba(249,115,22,0.35)' : 'rgba(255,69,58,0.35)'}, inset 0 1px 0 rgba(255,255,255,0.15)`,
+  boxShadow: `0 2px 10px ${grad.includes('green') ? withAlpha(colors.primary, '59') : grad.includes('blue') ? 'rgba(10,132,255,0.35)' : grad.includes('purple') ? 'rgba(191,90,242,0.35)' : grad.includes('orange') ? 'rgba(249,115,22,0.35)' : 'rgba(255,69,58,0.35)'}, inset 0 1px 0 rgba(255,255,255,0.15)`,
 });
 
 export const iconBtn: React.CSSProperties = {
@@ -312,8 +318,8 @@ export const segBtn = (active: boolean): React.CSSProperties => ({
   fontFamily: FONT,
   whiteSpace: 'nowrap',
   color: active ? '#fff' : c.text3,
-  background: active ? 'linear-gradient(135deg, #30d158, #22c55e)' : 'transparent',
-  boxShadow: active ? '0 4px 14px rgba(48,209,88,0.32), inset 0 1px 0 rgba(255,255,255,0.2)' : 'none',
+  background: active ? `linear-gradient(135deg, ${colors.primary}, ${withAlpha(colors.primary, 'cc')})` : 'transparent',
+  boxShadow: active ? `0 4px 14px ${withAlpha(colors.primary, '52')}, inset 0 1px 0 rgba(255,255,255,0.2)` : 'none',
   transition: 'background 0.15s, color 0.15s, box-shadow 0.15s',
 });
 
@@ -340,8 +346,10 @@ export const chip = (active: boolean, color: string): React.CSSProperties => ({
   padding: '8px 15px',
   borderRadius: 999,
   cursor: 'pointer',
-  border: `1px solid ${active ? `${color}60` : 'rgba(255,255,255,0.11)'}`,
-  background: active ? `linear-gradient(135deg, ${color}30, ${color}12)` : 'rgba(255,255,255,0.04)',
+  border: `1px solid ${active ? withAlpha(color, '60') : 'rgba(255,255,255,0.11)'}`,
+  background: active
+    ? `linear-gradient(135deg, ${withAlpha(color, '30')}, ${withAlpha(color, '12')})`
+    : 'rgba(255,255,255,0.04)',
   color: active ? '#fff' : c.text3,
   fontSize: 12.5,
   fontWeight: active ? 800 : 600,
@@ -350,7 +358,7 @@ export const chip = (active: boolean, color: string): React.CSSProperties => ({
   display: 'inline-flex',
   alignItems: 'center',
   transition: 'background 0.15s, color 0.15s, box-shadow 0.15s',
-  boxShadow: active ? `0 4px 14px ${color}28` : 'none',
+  boxShadow: active ? `0 4px 14px ${withAlpha(color, '28')}` : 'none',
 });
 
 export const chipGlass = (active: boolean, color: string): React.CSSProperties => ({
@@ -358,11 +366,13 @@ export const chipGlass = (active: boolean, color: string): React.CSSProperties =
   padding: '8px 15px',
   borderRadius: 999,
   cursor: 'pointer',
-  border: `1px solid ${active ? `${color}66` : c.glassBorder}`,
-  background: active ? `linear-gradient(135deg, ${color}2e, ${color}12)` : c.glass,
+  border: `1px solid ${active ? withAlpha(color, '66') : c.glassBorder}`,
+  background: active ? `linear-gradient(135deg, ${withAlpha(color, '2e')}, ${withAlpha(color, '12')})` : c.glass,
   backdropFilter: 'blur(16px) saturate(180%)',
   WebkitBackdropFilter: 'blur(16px) saturate(180%)',
-  boxShadow: active ? `0 4px 14px ${color}33, inset 0 1px 0 ${c.glassHighlight}` : `inset 0 1px 0 ${c.glassHighlight}`,
+  boxShadow: active
+    ? `0 4px 14px ${withAlpha(color, '33')}, inset 0 1px 0 ${c.glassHighlight}`
+    : `inset 0 1px 0 ${c.glassHighlight}`,
   color: active ? '#fff' : c.text2,
   fontSize: 12.5,
   fontWeight: active ? 800 : 600,
@@ -487,13 +497,13 @@ export const chartLine = (color: string, width = 2, dash?: string): React.CSSPro
   strokeLinecap: 'round',
   strokeLinejoin: 'round',
   strokeDasharray: dash,
-  filter: `drop-shadow(0 2px 4px ${color}44)`,
+  filter: `drop-shadow(0 2px 4px ${withAlpha(color, '44')})`,
 });
 
 export const chartArea = (color: string, opacity = 0.15): React.CSSProperties => ({
   fill: color,
   fillOpacity: opacity,
-  filter: `drop-shadow(0 4px 12px ${color}33)`,
+  filter: `drop-shadow(0 4px 12px ${withAlpha(color, '33')})`,
 });
 
 /* ── Decorative Elements ──────────────────────────────────────────── */
@@ -502,8 +512,8 @@ export const glowRing = (color: string, size = 8): React.CSSProperties => ({
   width: size,
   height: size,
   borderRadius: '50%',
-  background: `radial-gradient(circle at 30% 30%, ${color}cc, ${color}33 60%, transparent 100%)`,
-  boxShadow: `0 0 ${size * 2}px ${color}66, inset 0 0 ${size}px ${color}44`,
+  background: `radial-gradient(circle at 30% 30%, ${withAlpha(color, 'cc')}, ${withAlpha(color, '33')} 60%, transparent 100%)`,
+  boxShadow: `0 0 ${size * 2}px ${withAlpha(color, '66')}, inset 0 0 ${size}px ${withAlpha(color, '44')}`,
 });
 
 export const badgeGlow: (color: string) => React.CSSProperties = (color) => ({
@@ -514,7 +524,7 @@ export const badgeGlow: (color: string) => React.CSSProperties = (color) => ({
     position: 'absolute',
     inset: '-4px',
     borderRadius: 'inherit',
-    background: `radial-gradient(ellipse at center, ${color}33, transparent 70%)`,
+    background: `radial-gradient(ellipse at center, ${withAlpha(color, '33')}, transparent 70%)`,
     zIndex: -1,
     filter: 'blur(8px)',
   },

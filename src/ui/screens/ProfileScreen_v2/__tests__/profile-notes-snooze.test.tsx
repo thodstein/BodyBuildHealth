@@ -354,6 +354,78 @@ describe('выбор snooze', () => {
   });
 });
 
+describe('снятие отложенного snooze', () => {
+  const seedN1Snooze = () => {
+    const key = noteSnoozeKey('n1', seededDue);
+    const until = new Date(2026, 11, 15, 11, 0, 0, 0).getTime();
+    setNotifySnooze(key, until, localStorage);
+    return { key, until };
+  };
+
+  const blockers: Array<[string, () => void]> = [
+    [
+      'мастер уведомлений выключен',
+      () => {
+        setMasterNotifications(false);
+        saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false });
+      },
+    ],
+    [
+      'напоминания заметок выключены (notes=false)',
+      () => {
+        setMasterNotifications(true);
+        saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: false });
+      },
+    ],
+  ];
+
+  for (const [label, applyBlocker] of blockers) {
+    it(`«Сбросить отложенное» работает, даже если ${label}`, () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+      seed();
+      seedN1Snooze();
+      applyBlocker();
+      const { container } = render(<ProfileNotesTab />);
+      const trigger = openSnooze(container);
+      const reset = container.querySelector('[data-notes="snooze-clear"]') as HTMLElement;
+      expect(reset).not.toBeNull();
+      fireEvent.click(reset);
+
+      expect(readNotifySnooze(localStorage)).toEqual({});
+      expect(notify.queue).toHaveBeenCalledTimes(1);
+      expect(container.querySelector('[data-notes="notice"]')?.textContent).toContain('Отложенное напоминание снято');
+      expect(container.querySelector('[data-notes="snooze-menu"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
+  }
+
+  it('квота при снятии: честная ошибка в notice, запись остаётся, без синка', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { key, until } = seedN1Snooze();
+    const originalSetItem = localStorage.setItem.bind(localStorage);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation((k: string, value: string) => {
+      if (k === NOTIFY_SNOOZE_KEY) throw new Error('QuotaExceededError');
+      originalSetItem(k, value);
+    });
+    try {
+      const { container } = render(<ProfileNotesTab />);
+      const trigger = openSnooze(container);
+      fireEvent.click(container.querySelector('[data-notes="snooze-clear"]') as HTMLElement);
+
+      expect(container.querySelector('[data-notes="notice"]')?.textContent).toContain('Не хватило места');
+      expect(readNotifySnooze(localStorage)).toEqual({ [key]: until });
+      expect(notify.queue).not.toHaveBeenCalled();
+      expect(container.querySelector('[data-notes="snooze-menu"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
 describe('клавиатура и закрытие меню snooze', () => {
   it('стрелки/Home/End двигают фокус, Enter выбирает; Escape и клик снаружи закрывают', () => {
     vi.useFakeTimers();
@@ -399,5 +471,118 @@ describe('клавиатура и закрытие меню snooze', () => {
     expect(container.querySelector('[data-notes="snooze-menu"]')).not.toBeNull();
     fireEvent.pointerDown(document.body);
     expect(container.querySelector('[data-notes="snooze-menu"]')).toBeNull();
+  });
+});
+
+describe('гигиена snooze-ключей при смене срока/корзине/удалении', () => {
+  const seedN1Snooze = () => {
+    const key = noteSnoozeKey('n1', seededDue);
+    const until = new Date(2026, 11, 15, 11, 0, 0, 0).getTime();
+    setNotifySnooze(key, until, localStorage);
+    return { key, until };
+  };
+
+  it('смена срока из быстрого меню снимает старый ключ', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfileNotesTab />);
+    const { key } = seedN1Snooze();
+    expect(readNotifySnooze(localStorage)).toHaveProperty(key);
+
+    fireEvent.click(container.querySelector('[data-note-id="n1"] [data-notes="due-quick"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-notes="due-quick-week"]') as HTMLElement);
+
+    expect(dueOf('n1')).not.toBe(seededDue);
+    expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).not.toHaveProperty(key);
+  });
+
+  it('смена срока в редакторе снимает старый ключ', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfileNotesTab />);
+    const { key } = seedN1Snooze();
+
+    fireEvent.click(container.querySelector('[data-note-id="n1"] [data-notes="edit"]') as HTMLElement);
+    fireEvent.change(container.querySelector('[data-notes="due"]') as HTMLInputElement, {
+      target: { value: '2099-01-01' },
+    });
+    fireEvent.click(container.querySelector('[data-notes="save"]') as HTMLElement);
+
+    expect(dueOf('n1')).toBe('2099-01-01');
+    expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).not.toHaveProperty(key);
+  });
+
+  it('перенос в корзину снимает snooze-ключ', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfileNotesTab />);
+    const { key } = seedN1Snooze();
+
+    fireEvent.click(container.querySelector('[data-note-id="n1"] [data-notes="delete"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-note-id="n1"] [data-notes="delete"]') as HTMLElement);
+
+    expect(readCoachNotesResult(localStorage).store.items.find((n) => n.id === 'n1')?.deletedAt).toBeTruthy();
+    expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).not.toHaveProperty(key);
+  });
+
+  it('окончательное удаление (purge) снимает оставшийся ключ', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfileNotesTab />);
+    // n3 уже в корзине: имитируем оставшуюся запись snooze и проверяем purge.
+    const key = noteSnoozeKey('n3', seededDue);
+    setNotifySnooze(key, new Date(2026, 11, 15, 11, 0, 0, 0).getTime(), localStorage);
+    fireEvent.click(container.querySelector('[data-notes="view"][data-view="trash"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-notes="purge"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-notes="purge"]') as HTMLElement);
+
+    expect(readCoachNotesResult(localStorage).store.items.some((n) => n.id === 'n3')).toBe(false);
+    expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).not.toHaveProperty(key);
+  });
+
+  it('восстановление из корзины снимает оставшийся ключ', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfileNotesTab />);
+    const key = noteSnoozeKey('n3', seededDue);
+    setNotifySnooze(key, new Date(2026, 11, 15, 11, 0, 0, 0).getTime(), localStorage);
+    fireEvent.click(container.querySelector('[data-notes="view"][data-view="trash"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-note-id="n3"] [data-notes="restore"]') as HTMLElement);
+
+    expect(readCoachNotesResult(localStorage).store.items.find((n) => n.id === 'n3')?.deletedAt).toBeFalsy();
+    expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).not.toHaveProperty(key);
+  });
+
+  it('внешнее удаление заметки (storage) снимает её устаревший snooze-ключ', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfileNotesTab />);
+    const { key } = seedN1Snooze();
+    expect(readNotifySnooze(localStorage)).toHaveProperty(key);
+
+    // Другая вкладка/синк удалили n1; пришло только событие storage.
+    const external = addCoachNote(
+      emptyCoachNotes(),
+      { title: 'Без срока' },
+      { id: 'n2', now: '2026-12-01T10:00:00.000Z' },
+    ).store;
+    writeCoachNotes(localStorage, external);
+    fireEvent(window, new Event('storage'));
+
+    expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).not.toHaveProperty(key);
+    expect(notify.queue).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-note-id="n1"]')).toBeNull();
   });
 });

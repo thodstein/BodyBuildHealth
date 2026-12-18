@@ -172,6 +172,70 @@ describe('HealthDiary — архив записей старше 365', () => {
     expect(liveRow![archiveCol]).toBe('нет');
   });
 
+  it('TXT-отчёт и план включают секцию архива с датой, показателями и заметкой', async () => {
+    localStorage.setItem(UNIFIED_HEALTH_KEY, JSON.stringify([entry(todayIso(), { notes: 'свежая' })]));
+    localStorage.setItem(
+      UNIFIED_HEALTH_ARCHIVE_KEY,
+      JSON.stringify([
+        entry('2020-05-01', {
+          pain: { zones: { knees: 7 }, totalScore: 7 },
+          notes: 'архивная заметка',
+        }),
+      ]),
+    );
+    renderDiary();
+    fireEvent.click(screen.getByRole('button', { name: /••• Ещё/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Отчёт TXT/ }));
+    await waitFor(() => expect(shareState.calls).toHaveLength(1));
+    const report = shareState.calls[0].text;
+    const disclaimer = '— Сгенерировано приложением, не заменяет консультацию врача. —';
+    expect(report).toContain('Архив (записи старше лимита 365): 1');
+    expect(report).toContain('в расчёт и план не входят');
+    expect(report).toContain('2020-05-01');
+    expect(report).toContain('Боль 7/90');
+    expect(report).toContain('архивная заметка');
+    expect(report.trimEnd().endsWith(disclaimer)).toBe(true);
+    expect(report.indexOf('— Архив (')).toBeLessThan(report.lastIndexOf(disclaimer));
+
+    fireEvent.click(screen.getByRole('button', { name: /Экспорт плана/ }));
+    await waitFor(() => expect(shareState.calls).toHaveLength(2));
+    const planText = shareState.calls[1].text;
+    expect(planText).toContain('Архив (записи старше лимита 365): 1');
+    expect(planText).toContain('в расчёт и план не входят');
+    expect(planText).toContain('2020-05-01');
+    expect(planText).toContain('архивная заметка');
+    expect(planText.trimEnd().endsWith(disclaimer)).toBe(true);
+    expect(planText.indexOf('— Архив (')).toBeLessThan(planText.lastIndexOf(disclaimer));
+  });
+
+  it('изменение архива без изменения live-записей попадает в экспорт и панель архива', async () => {
+    localStorage.setItem(UNIFIED_HEALTH_KEY, JSON.stringify([entry(todayIso(), { notes: 'свежая' })]));
+    localStorage.setItem(UNIFIED_HEALTH_ARCHIVE_KEY, JSON.stringify([entry('2020-05-01', { notes: 'старый архив' })]));
+    renderDiary();
+
+    localStorage.setItem(
+      UNIFIED_HEALTH_ARCHIVE_KEY,
+      JSON.stringify([
+        entry('2021-06-01', { notes: 'новый архив 1' }),
+        entry('2021-07-02', { notes: 'новый архив 2' }),
+      ]),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /••• Ещё/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Отчёт TXT/ }));
+    await waitFor(() => expect(shareState.calls).toHaveLength(1));
+    const report = shareState.calls[0].text;
+    expect(report).toContain('Архив (записи старше лимита 365): 2');
+    expect(report).toContain('2021-06-01');
+    expect(report).toContain('2021-07-02');
+    expect(report).not.toContain('2020-05-01');
+
+    const dialog = openArchive();
+    expect(within(dialog).getByText('2021-06-01')).toBeTruthy();
+    expect(within(dialog).getByText('2021-07-02')).toBeTruthy();
+    expect(within(dialog).queryByText('2020-05-01')).toBeNull();
+  });
+
   it('HTML-печать включает архив и пометку о лимите', async () => {
     localStorage.setItem(UNIFIED_HEALTH_KEY, JSON.stringify([entry(todayIso())]));
     localStorage.setItem(UNIFIED_HEALTH_ARCHIVE_KEY, JSON.stringify([entry('2020-05-01', { notes: 'архивная' })]));

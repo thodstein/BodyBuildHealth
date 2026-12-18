@@ -76,7 +76,7 @@ export const FfmiBmiTrend: React.FC<FfmiBmiTrendProps> = ({ rows, heightCm, sex 
 
   const latest = data[data.length - 1];
   const ffmiColor =
-    latest.ffmi < 20 ? '#60a5fa' : latest.ffmi < 24 ? '#22c55e' : latest.ffmi < 26 ? '#f59e0b' : '#ef4444';
+    latest.ffmi < 20 ? '#60a5fa' : latest.ffmi < 24 ? colors.primary : latest.ffmi < 26 ? '#f59e0b' : '#ef4444';
 
   const PAD = 35;
   const W = 400;

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { colors } from '../../ui';
+import { colors, withAlpha } from '../../ui';
 import { ruCount, RU_ENTRIES } from '../../../../../engines/ru-plural';
 import { localIsoDate } from '../../../../../core/local-date';
 
@@ -32,33 +32,33 @@ const UNIFIED_KEY = 'he_profile_v2';
 
 const PED_KEYWORDS = /тесто|трен|нан|болден|дека|Masteron|провирон|станоз|оксанд|диана|anavar|винстрол|примо|eq|dht/i;
 const PED_COLORS: Record<string, string> = {
-  'тесто': '#ef4444',
-  'трен': '#f97316',
-  'нан': '#f59e0b',
-  'болден': '#eab308',
-  'дека': '#84cc16',
-  'Masteron': '#22c55e',
-  'провирон': '#14b8a6',
-  'станоз': '#06b6d4',
-  'оксанд': '#3b82f6',
-  'диана': '#6366f1',
-  'anavar': '#a855f7',
-  'винстрол': '#d946ef',
-  'примо': '#ec4899',
-  'eq': '#f43f5e',
-  'dht': '#fb923c',
+  тесто: '#ef4444',
+  трен: '#f97316',
+  нан: '#f59e0b',
+  болден: '#eab308',
+  дека: '#84cc16',
+  Masteron: colors.primary,
+  провирон: '#14b8a6',
+  станоз: '#06b6d4',
+  оксанд: '#3b82f6',
+  диана: '#6366f1',
+  anavar: '#a855f7',
+  винстрол: '#d946ef',
+  примо: '#ec4899',
+  eq: '#f43f5e',
+  dht: '#fb923c',
 };
 
 const phaseColors: Record<string, string> = {
-  bulking: '#22c55e',
+  bulking: colors.primary,
   cutting: '#ef4444',
   recomp: '#f59e0b',
   maintenance: '#60a5fa',
   strength: '#a855f7',
   endurance: '#06b6d4',
-  mass: '#22c55e',
-  'strength_mass': '#a855f7',
-  'on_course': '#ef4444',
+  mass: colors.primary,
+  strength_mass: '#a855f7',
+  on_course: '#ef4444',
   pct: '#f97316',
   cruise: '#3b82f6',
   training: '#3b82f6',
@@ -114,10 +114,11 @@ const readSubstanceWeekMap = (): SubstanceWeekMap[] => {
         const name = s.name || s.id || s.substanceId || '';
         const startWeek = s.startWeek || 0;
         const endWeek = s.endWeek || 12;
-        const color = PED_COLORS[name.replace(/^(test|eq|dht)[-_]?/i, '')] || PED_COLORS[name.split(/[-_]/)[0]] || '#ef4444';
+        const color =
+          PED_COLORS[name.replace(/^(test|eq|dht)[-_]?/i, '')] || PED_COLORS[name.split(/[-_]/)[0]] || '#ef4444';
         return { name, startWeek, endWeek, color };
       })
-      .filter(s => s.name && PED_KEYWORDS.test(s.name));
+      .filter((s) => s.name && PED_KEYWORDS.test(s.name));
   } catch {
     return [];
   }
@@ -165,7 +166,11 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows }) => {
       return localIsoDate(start);
     };
 
-    const computeWeekStats = (entries: { date: string; weight: number; bodyFat?: number; muscleMass?: number }[], courseStart?: string, substanceMap: SubstanceWeekMap[] = []): WeekStats[] => {
+    const computeWeekStats = (
+      entries: { date: string; weight: number; bodyFat?: number; muscleMass?: number }[],
+      courseStart?: string,
+      substanceMap: SubstanceWeekMap[] = [],
+    ): WeekStats[] => {
       const groups: Record<string, { dates: string[]; weights: number[]; bfs: number[]; muscles: number[] }> = {};
       for (const e of entries) {
         const wk = getWeekKey(e.date);
@@ -178,21 +183,34 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows }) => {
       return Object.entries(groups)
         .map(([weekStart, data]) => {
           const meanWeight = data.weights.reduce((s, v) => s + v, 0) / data.weights.length;
-          const firstEntry = entries.find(e => getWeekKey(e.date) === weekStart);
-          const lastEntry = [...entries].reverse().find(e => getWeekKey(e.date) === weekStart);
+          const firstEntry = entries.find((e) => getWeekKey(e.date) === weekStart);
+          const lastEntry = [...entries].reverse().find((e) => getWeekKey(e.date) === weekStart);
           const deltaWeight = lastEntry && firstEntry ? lastEntry.weight - firstEntry.weight : 0;
-          const deltaBF = firstEntry?.bodyFat !== undefined && lastEntry?.bodyFat !== undefined ? lastEntry.bodyFat - firstEntry.bodyFat : undefined;
-          const deltaMuscle = firstEntry?.muscleMass !== undefined && lastEntry?.muscleMass !== undefined ? lastEntry.muscleMass - firstEntry.muscleMass : undefined;
+          const deltaBF =
+            firstEntry?.bodyFat !== undefined && lastEntry?.bodyFat !== undefined
+              ? lastEntry.bodyFat - firstEntry.bodyFat
+              : undefined;
+          const deltaMuscle =
+            firstEntry?.muscleMass !== undefined && lastEntry?.muscleMass !== undefined
+              ? lastEntry.muscleMass - firstEntry.muscleMass
+              : undefined;
           const activeSubs: string[] = [];
           if (courseStart && substanceMap.length) {
             const courseWeek = getCourseWeek(weekStart, courseStart);
-            substanceMap.forEach(s => {
+            substanceMap.forEach((s) => {
               if (courseWeek >= s.startWeek && courseWeek <= s.endWeek) {
                 activeSubs.push(s.name);
               }
             });
           }
-          return { weekStart, meanWeight, deltaWeight, deltaBF, deltaMuscle, activeSubstances: activeSubs.length ? activeSubs : undefined };
+          return {
+            weekStart,
+            meanWeight,
+            deltaWeight,
+            deltaBF,
+            deltaMuscle,
+            activeSubstances: activeSubs.length ? activeSubs : undefined,
+          };
         })
         .sort((a, b) => a.weekStart.localeCompare(b.weekStart));
     };
@@ -209,7 +227,9 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows }) => {
         currentPhase = 'training';
       }
 
-      const hasCourse = substances.some(s => /тесто|трен|нан|болден|дека|Masteron|провирон|станоз|оксанд|диана|anavar|винстрол|примо|eq|dht/i.test(s));
+      const hasCourse = substances.some((s) =>
+        /тесто|трен|нан|болден|дека|Masteron|провирон|станоз|оксанд|диана|anavar|винстрол|примо|eq|dht/i.test(s),
+      );
 
       if (!phase || phase.label !== currentPhase || hasCourse !== (phase.substances && phase.substances.length > 0)) {
         add();
@@ -230,7 +250,7 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows }) => {
     }
     add();
 
-    const result = out.map(p => ({
+    const result = out.map((p) => ({
       ...p,
       weeks: computeWeekStats(p.entries, courseStart, substanceMap),
     }));
@@ -257,33 +277,101 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows }) => {
           const first = p.entries[0];
           const last = p.entries[p.entries.length - 1];
           const deltaW = last.weight - first.weight;
-          const deltaBF = first.bodyFat !== undefined && last.bodyFat !== undefined ? last.bodyFat - first.bodyFat : null;
-          const deltaMuscle = first.muscleMass !== undefined && last.muscleMass !== undefined ? last.muscleMass - first.muscleMass : null;
+          const deltaBF =
+            first.bodyFat !== undefined && last.bodyFat !== undefined ? last.bodyFat - first.bodyFat : null;
+          const deltaMuscle =
+            first.muscleMass !== undefined && last.muscleMass !== undefined ? last.muscleMass - first.muscleMass : null;
           const days = Math.max(1, Math.round((Date.parse(p.end) - Date.parse(p.start)) / 86400000));
-          const weeklyW = deltaW / days * 7;
+          const weeklyW = (deltaW / days) * 7;
           const label = phaseLabels[p.label] || p.label;
           return (
-            <div key={`${p.label}-${i}`} style={{ padding: 13, background: `linear-gradient(180deg, ${p.color}18, ${p.color}06)`, border: `1px solid ${p.color}45`, borderRadius: 15, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 8 }}>
+            <div
+              key={`${p.label}-${i}`}
+              style={{
+                padding: 13,
+                background: `linear-gradient(180deg, ${withAlpha(p.color, '18')}, ${withAlpha(p.color, '06')})`,
+                border: `1px solid ${withAlpha(p.color, '45')}`,
+                borderRadius: 15,
+                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: 6,
+                  gap: 8,
+                }}
+              >
                 <b style={{ color: '#fff', fontSize: 13.5 }}>{label}</b>
                 <small style={{ color: 'rgba(255,255,255,0.55)', fontSize: 11, fontVariantNumeric: 'tabular-nums' }}>
                   {p.start} → {p.end} ({days}д, {ruCount(p.entries.length, RU_ENTRIES)})
                 </small>
               </div>
-              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12.5, fontVariantNumeric: 'tabular-nums' }}>
-                <span>Вес: {deltaW > 0 ? '+' : ''}{deltaW.toFixed(1)} кг</span>
-                {deltaBF !== null && <span>Жир: {deltaBF > 0 ? '+' : ''}{deltaBF.toFixed(1)}%</span>}
-                {deltaMuscle !== null && <span>Мышцы: {deltaMuscle > 0 ? '+' : ''}{deltaMuscle.toFixed(1)} кг</span>}
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                  fontSize: 12.5,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                <span>
+                  Вес: {deltaW > 0 ? '+' : ''}
+                  {deltaW.toFixed(1)} кг
+                </span>
+                {deltaBF !== null && (
+                  <span>
+                    Жир: {deltaBF > 0 ? '+' : ''}
+                    {deltaBF.toFixed(1)}%
+                  </span>
+                )}
+                {deltaMuscle !== null && (
+                  <span>
+                    Мышцы: {deltaMuscle > 0 ? '+' : ''}
+                    {deltaMuscle.toFixed(1)} кг
+                  </span>
+                )}
                 <span style={{ color: colors.textMuted }}>
-                  {weeklyW > 0 ? '+' : ''}{weeklyW.toFixed(2)} кг/нед
+                  {weeklyW > 0 ? '+' : ''}
+                  {weeklyW.toFixed(2)} кг/нед
                 </span>
               </div>
               {p.weeks.length > 1 && (
-                <div style={{ marginTop: 8, display: 'flex', gap: 7, flexWrap: 'wrap', fontSize: 11, fontVariantNumeric: 'tabular-nums' }}>
+                <div
+                  style={{
+                    marginTop: 8,
+                    display: 'flex',
+                    gap: 7,
+                    flexWrap: 'wrap',
+                    fontSize: 11,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
                   {p.weeks.map((w, wi) => {
-                    const pedBadges = w.activeSubstances?.map(s => {
-                      const color = PED_COLORS[s.replace(/^(test|eq|dht)[-_]?/i, '')] || PED_COLORS[s.split(/[-_]/)[0]] || '#ef4444';
-                      return <span key={s} style={{ padding: '1px 6px', borderRadius: 999, background: color + '2e', color: '#fff', fontSize: 10, fontWeight: 700, border: `1px solid ${color}55` }}>{s.split(/[-_]/)[0]}</span>;
+                    const pedBadges = w.activeSubstances?.map((s) => {
+                      const color =
+                        PED_COLORS[s.replace(/^(test|eq|dht)[-_]?/i, '')] ||
+                        PED_COLORS[s.split(/[-_]/)[0]] ||
+                        '#ef4444';
+                      return (
+                        <span
+                          key={s}
+                          style={{
+                            padding: '1px 6px',
+                            borderRadius: 999,
+                            background: withAlpha(color, '2e'),
+                            color: '#fff',
+                            fontSize: 10,
+                            fontWeight: 700,
+                            border: `1px solid ${withAlpha(color, '55')}`,
+                          }}
+                        >
+                          {s.split(/[-_]/)[0]}
+                        </span>
+                      );
                     });
                     return (
                       <span
@@ -291,16 +379,24 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows }) => {
                         style={{
                           padding: '5px 10px',
                           borderRadius: 10,
-                          background: w.deltaWeight < 0 ? '#22c55e1f' : w.deltaWeight > 0 ? '#f59e0b1f' : '#27272a',
+                          background:
+                            w.deltaWeight < 0
+                              ? withAlpha(colors.primary, '1f')
+                              : w.deltaWeight > 0
+                                ? '#f59e0b1f'
+                                : '#27272a',
                           color: '#fff',
-                          border: `1px solid ${w.deltaWeight < 0 ? '#22c55e45' : w.deltaWeight > 0 ? '#f59e0b45' : '#3f3f46'}`,
+                          border: `1px solid ${w.deltaWeight < 0 ? withAlpha(colors.primary, '45') : w.deltaWeight > 0 ? '#f59e0b45' : '#3f3f46'}`,
                           display: 'inline-flex',
                           flexDirection: 'column',
                           gap: 3,
                         }}
                         title={`${w.weekStart}: ${w.meanWeight.toFixed(1)} кг${w.activeSubstances?.length ? ' · ' + w.activeSubstances.join(', ') : ''}`}
                       >
-                        <span>{w.weekStart.slice(5)}: {w.deltaWeight > 0 ? '+' : ''}{w.deltaWeight.toFixed(1)}кг</span>
+                        <span>
+                          {w.weekStart.slice(5)}: {w.deltaWeight > 0 ? '+' : ''}
+                          {w.deltaWeight.toFixed(1)}кг
+                        </span>
                         {pedBadges && <span style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>{pedBadges}</span>}
                       </span>
                     );
@@ -310,12 +406,32 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows }) => {
               {p.substances && p.substances.length > 0 && (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
                   {p.substances.slice(0, 5).map((s, j) => (
-                    <span key={j} style={{ padding: '4px 10px', borderRadius: 999, background: 'rgba(239,68,68,0.16)', color: '#fca5a5', fontSize: 11, fontWeight: 700, border: '1px solid rgba(239,68,68,0.3)' }}>
+                    <span
+                      key={j}
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        background: 'rgba(239,68,68,0.16)',
+                        color: '#fca5a5',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        border: '1px solid rgba(239,68,68,0.3)',
+                      }}
+                    >
                       💉 {s}
                     </span>
                   ))}
                   {p.substances.length > 5 && (
-                    <span style={{ padding: '4px 10px', borderRadius: 999, background: '#27272a', color: '#ffffff', fontSize: 11, border: '1px solid rgba(255,255,255,0.1)' }}>
+                    <span
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        background: '#27272a',
+                        color: '#ffffff',
+                        fontSize: 11,
+                        border: '1px solid rgba(255,255,255,0.1)',
+                      }}
+                    >
                       +{p.substances.length - 5}
                     </span>
                   )}

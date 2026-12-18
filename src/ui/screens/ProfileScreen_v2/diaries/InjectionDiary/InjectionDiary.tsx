@@ -236,10 +236,33 @@ const ZoneMap: React.FC<{
   }, [entries]);
 
   const zoneColor = (days: number) => {
-    if (days >= 14) return { bg: 'rgba(239,68,68,.15)', border: 'rgba(239,68,68,.3)', text: '#fca5a5' };
-    if (days >= 7) return { bg: 'rgba(245,158,11,.12)', border: 'rgba(245,158,11,.25)', text: '#fcd34d' };
-    if (days >= 3) return { bg: 'rgba(59,130,246,.10)', border: 'rgba(59,130,246,.2)', text: '#93c5fd' };
-    return { bg: 'rgba(0,230,138,.10)', border: 'rgba(0,230,138,.2)', text: '#6ee7b7' };
+    if (days >= 14)
+      return {
+        bg: 'rgba(239,68,68,.15)',
+        bgActive: 'rgba(239,68,68,.25)',
+        border: 'rgba(239,68,68,.3)',
+        text: '#fca5a5',
+      };
+    if (days >= 7)
+      return {
+        bg: 'rgba(245,158,11,.12)',
+        bgActive: 'rgba(245,158,11,.2)',
+        border: 'rgba(245,158,11,.25)',
+        text: '#fcd34d',
+      };
+    if (days >= 3)
+      return {
+        bg: 'rgba(59,130,246,.10)',
+        bgActive: 'rgba(59,130,246,.18)',
+        border: 'rgba(59,130,246,.2)',
+        text: '#93c5fd',
+      };
+    return {
+      bg: withAlpha(colors.primary, '1a'),
+      bgActive: withAlpha(colors.primary, '2e'),
+      border: withAlpha(colors.primary, '33'),
+      text: colors.primary,
+    };
   };
 
   return (
@@ -262,9 +285,7 @@ const ZoneMap: React.FC<{
                 cursor: 'pointer',
                 fontSize: 12.5,
                 fontWeight: isSelected ? 800 : 600,
-                background: isSelected
-                  ? c.bg.replace('.15', '.25').replace('.12', '.2').replace('.10', '.18').replace('.10', '.18')
-                  : c.bg,
+                background: isSelected ? c.bgActive : c.bg,
                 border: missed
                   ? `2px dashed ${isSelected ? '#fff' : '#fca5a5'}`
                   : `1px solid ${isSelected ? c.text : c.border}`,
@@ -306,8 +327,8 @@ const ZoneMap: React.FC<{
               width: 12,
               height: 12,
               borderRadius: 4,
-              background: 'rgba(0,230,138,.2)',
-              border: '1px solid rgba(0,230,138,.3)',
+              background: withAlpha(colors.primary, '33'),
+              border: `1px solid ${withAlpha(colors.primary, '4d')}`,
             }}
           />{' '}
           Свежая (&lt;3д)
@@ -2295,7 +2316,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                                 ? 'linear-gradient(90deg,#ef4444,#f87171)'
                                 : row.pct !== null && row.pct < 85
                                   ? 'linear-gradient(90deg,#f59e0b,#fbbf24)'
-                                  : 'linear-gradient(90deg,#22c55e,#4ade80)',
+                                  : `linear-gradient(90deg, ${withAlpha(colors.primary, '99')}, ${colors.primary})`,
                           }}
                         />
                       </div>
@@ -2405,7 +2426,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
           </div>
           <div style={card}>
             <h3 style={{ margin: '0 0 8px' }}>🛡 Состояние и риск</h3>
-            <p style={{ margin: '6px 0', color: risk.riskFactors.length ? '#fca5a5' : '#86efac' }}>
+            <p style={{ margin: '6px 0', color: risk.riskFactors.length ? '#fca5a5' : colors.primary }}>
               {risk.recommendation}
             </p>
             {risk.riskFactors.map((factor) => (

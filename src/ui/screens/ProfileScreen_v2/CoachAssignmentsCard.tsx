@@ -83,7 +83,7 @@ import {
 import type { CoachAthlete } from '../../../engines/coach/coach-mode.engine';
 import type { CoachAuditKind } from '../../../engines/coach/coach-audit.engine';
 
-const ACCENT = '#22d3ee';
+const ACCENT = colors.primary;
 const VIOLET = '#a78bfa';
 const AMBER = '#f59e0b';
 

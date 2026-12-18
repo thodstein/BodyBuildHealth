@@ -11,11 +11,12 @@
  *  • «Дублировать» создаёт копию с тем же текстом и копирует байты вложений
  *    под новыми id (иначе копия ссылалась бы на несуществующие файлы).
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { ProfileNotesTab } from '../ProfileNotesTab';
 import {
   addCoachNote,
+  duplicateCoachNote,
   emptyCoachNotes,
   readCoachNotesResult,
   trashCoachNote,
@@ -75,6 +76,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   try {
     localStorage.clear();
   } catch {
@@ -297,5 +299,78 @@ describe('дублирование заметки', () => {
       expect(copy?.attachments ?? []).toHaveLength(0);
     });
     expect(container.querySelector('[data-notes="notice"]')?.textContent).toContain('без файлов');
+  });
+
+  it('коллизия id копии: скопированные байты привязаны к реальному id копии', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 18, 10, 0, 0));
+    try {
+      await seedPhoto('n1', false);
+      const { container } = render(<ProfileNotesTab />);
+      const predicted = duplicateCoachNote(readCoachNotesResult(localStorage).store, 'n1').items[0].id;
+      const external = addCoachNote(
+        readCoachNotesResult(localStorage).store,
+        { title: 'Внешняя' },
+        { id: predicted, now: '2026-12-18T09:00:00.000Z' },
+      ).store;
+      // Другая вкладка/синк заняли id будущей копии до нажатия «Дублировать».
+      writeCoachNotes(localStorage, external);
+
+      fireEvent.click(container.querySelector('[data-note-id="n1"] [data-notes="note-duplicate"]') as HTMLElement);
+
+      const store = readCoachNotesResult(localStorage).store;
+      const copy = store.items.find((n) => n.title === 'Фото' && n.id !== 'n1')!;
+      expect(copy).toBeTruthy();
+      expect(copy.id).not.toBe(predicted);
+      expect(copy.id.startsWith(`${predicted}_r`)).toBe(true);
+      expect(store.items.find((n) => n.id === predicted)?.title).toBe('Внешняя');
+      const copied = copy.attachments?.[0];
+      expect(copied?.id).toBeTruthy();
+      const record = await waitFor(async () => {
+        const rec = await getNoteMedia(copied!.id);
+        if (!rec) throw new Error('media not copied yet');
+        return rec;
+      });
+      expect(record.noteId).toBe(copy.id);
+      expect(await getNoteMedia(PHOTO.id)).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('коллизия id копии без байтов: ссылки очищаются у копии, а вложения внешней заметки целы', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 18, 10, 0, 0));
+    try {
+      let s = emptyCoachNotes();
+      s = addCoachNote(
+        s,
+        { title: 'Без байтов', body: 'ссылки есть', attachments: [PHOTO] },
+        { id: 'n1', now: '2026-11-01T10:00:00.000Z' },
+      ).store;
+      writeCoachNotes(localStorage, s);
+      const { container } = render(<ProfileNotesTab />);
+      const predicted = duplicateCoachNote(readCoachNotesResult(localStorage).store, 'n1').items[0].id;
+      const externalAttachment = { ...PHOTO, id: 'ext-att' };
+      const external = addCoachNote(
+        readCoachNotesResult(localStorage).store,
+        { title: 'Внешняя', attachments: [externalAttachment] },
+        { id: predicted, now: '2026-12-18T09:00:00.000Z' },
+      ).store;
+      writeCoachNotes(localStorage, external);
+
+      fireEvent.click(container.querySelector('[data-note-id="n1"] [data-notes="note-duplicate"]') as HTMLElement);
+
+      await waitFor(() =>
+        expect(container.querySelector('[data-notes="notice"]')?.textContent).toContain('без файлов'),
+      );
+      const store = readCoachNotesResult(localStorage).store;
+      const copy = store.items.find((n) => n.title === 'Без байтов' && n.id !== 'n1')!;
+      expect(copy).toBeTruthy();
+      expect(copy.attachments ?? []).toHaveLength(0);
+      expect(store.items.find((n) => n.id === predicted)?.attachments).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

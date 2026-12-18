@@ -18,7 +18,7 @@
  *  • PIN защищает этот телефон, но не заменяет код.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { colors } from './ui';
+import { colors, withAlpha } from './ui';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import type { DataSpaceRecord } from '../../../core/data-space';
 import {
@@ -31,7 +31,7 @@ import { encodeSpaceInvite, ensureSpaceToken, listLiveSpaceTokens, spaceTokenRec
 import { joinErrorText, joinSpaceByInvite, joinedSpaceIds, leaveJoinedSpace } from '../../../core/space-invite';
 import type { CoachAuditKind } from '../../../engines/coach/coach-audit.engine';
 
-const ACCENT = '#22d3ee';
+const ACCENT = colors.primary;
 
 /**
  * Настроено ли облако в этой сборке. Считаем по env, а не импортом `cloud-kv`:
@@ -85,7 +85,7 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
   color: tone === 'primary' ? '#04222a' : tone === 'danger' ? '#fca5a5' : 'rgba(255,255,255,0.82)',
   background:
     tone === 'primary'
-      ? `linear-gradient(135deg, ${ACCENT}, #0ea5e9)`
+      ? `linear-gradient(135deg, ${ACCENT}, ${withAlpha(ACCENT, 'cc')})`
       : tone === 'danger'
         ? 'rgba(239,68,68,0.14)'
         : 'rgba(255,255,255,0.05)',
@@ -468,7 +468,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
             fontSize: 10.5,
             fontWeight: 700,
             color: CLOUD_CONFIGURED ? ACCENT : colors.warning,
-            border: `1px solid ${CLOUD_CONFIGURED ? 'rgba(34,211,238,0.35)' : 'rgba(245,158,11,0.4)'}`,
+            border: `1px solid ${CLOUD_CONFIGURED ? withAlpha(ACCENT, '59') : 'rgba(245,158,11,0.4)'}`,
             borderRadius: 999,
             padding: '3px 8px',
           }}
@@ -575,9 +575,9 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                           padding: '8px 10px',
                           borderRadius: 10,
                           border: `1px solid ${
-                            active ? 'rgba(34,211,238,0.5)' : highlighted ? 'rgba(34,211,238,0.25)' : 'transparent'
+                            active ? withAlpha(ACCENT, '80') : highlighted ? withAlpha(ACCENT, '40') : 'transparent'
                           }`,
-                          background: active ? 'rgba(34,211,238,0.16)' : 'rgba(255,255,255,0.03)',
+                          background: active ? withAlpha(ACCENT, '29') : 'rgba(255,255,255,0.03)',
                           color: '#fff',
                           fontSize: 12.5,
                           fontWeight: active ? 800 : 600,
@@ -685,8 +685,8 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                   gap: 8,
                   padding: '8px 10px',
                   borderRadius: 10,
-                  border: '1px solid rgba(34,211,238,0.25)',
-                  background: 'rgba(34,211,238,0.06)',
+                  border: `1px solid ${withAlpha(ACCENT, '40')}`,
+                  background: withAlpha(ACCENT, '0f'),
                 }}
               >
                 <div style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'rgba(255,255,255,0.88)' }}>{s.label}</div>

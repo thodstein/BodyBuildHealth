@@ -1583,10 +1583,10 @@ export const ProfileDiariesTab: React.FC<{
   const quickAddChoices: { label: string; icon: NativeIconName; color: string; onPick: () => void }[] = [
     { label: 'Сон', icon: 'moon', color: '#a78bfa', onPick: () => setAddSleepOpen(true) },
     { label: 'Давление', icon: 'heart', color: '#ef4444', onPick: () => setAddBPOpen(true) },
-    { label: 'Вес', icon: 'kettlebell', color: '#22c55e', onPick: () => setAddWeightOpen(true) },
+    { label: 'Вес', icon: 'kettlebell', color: colors.primary, onPick: () => setAddWeightOpen(true) },
     { label: 'Инъекция', icon: 'syringe', color: '#f59e0b', onPick: () => setAddInjectionOpen(true) },
     { label: 'Здоровье', icon: 'cross', color: '#ec4899', onPick: () => setAddHealthOpen(true) },
-    { label: 'Кардио', icon: 'activity', color: '#4ade80', onPick: () => setAddCardioOpen(true) },
+    { label: 'Кардио', icon: 'activity', color: colors.primary, onPick: () => setAddCardioOpen(true) },
   ];
 
   return (
@@ -1643,7 +1643,7 @@ export const ProfileDiariesTab: React.FC<{
             });
             const ringColor =
               completion.pct >= 80
-                ? '#22c55e'
+                ? colors.primary
                 : completion.pct >= 50
                   ? '#f59e0b'
                   : completion.pct > 0
@@ -1654,8 +1654,8 @@ export const ProfileDiariesTab: React.FC<{
                 style={{
                   padding: 12,
                   borderRadius: 14,
-                  background: 'linear-gradient(135deg, rgba(0,230,138,0.06), rgba(96,165,250,0.06))',
-                  border: `1px solid ${ringColor}33`,
+                  background: `linear-gradient(135deg, ${withAlpha(colors.primary, '0f')}, rgba(96,165,250,0.06))`,
+                  border: `1px solid ${withAlpha(ringColor, '33')}`,
                   marginBottom: 10,
                 }}
               >
@@ -1665,7 +1665,7 @@ export const ProfileDiariesTab: React.FC<{
                       viewBox="0 0 64 64"
                       width="64"
                       height="64"
-                      style={{ filter: `drop-shadow(0 0 6px ${ringColor}55)` }}
+                      style={{ filter: `drop-shadow(0 0 6px ${withAlpha(ringColor, '55')})` }}
                     >
                       <circle cx="32" cy="32" r="28" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="6" />
                       <circle
@@ -1718,7 +1718,7 @@ export const ProfileDiariesTab: React.FC<{
                           return (
                             <span
                               style={{
-                                color: bp.systolic >= 140 || bp.diastolic >= 90 ? '#ef4444' : '#22c55e',
+                                color: bp.systolic >= 140 || bp.diastolic >= 90 ? '#ef4444' : colors.primary,
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: 4,
@@ -1792,7 +1792,7 @@ export const ProfileDiariesTab: React.FC<{
                       </div>
                     )}
                     {completion.pct === 100 && (
-                      <div style={{ fontSize: 12, color: '#4ade80', fontWeight: 800, marginTop: 5 }}>
+                      <div style={{ fontSize: 12, color: colors.primary, fontWeight: 800, marginTop: 5 }}>
                         🎉 Все дневники заполнены на сегодня!
                       </div>
                     )}
@@ -2104,8 +2104,8 @@ export const ProfileDiariesTab: React.FC<{
                                   width: `${Math.min(100, it.pace.pct)}%`,
                                   borderRadius: 99,
                                   background: it.pace.ok
-                                    ? 'linear-gradient(90deg,#22c55e,#4ade80)'
-                                    : `linear-gradient(90deg, ${it.color}88, ${it.color})`,
+                                    ? `linear-gradient(90deg, ${withAlpha(colors.primary, '99')}, ${colors.primary})`
+                                    : `linear-gradient(90deg, ${withAlpha(it.color, '88')}, ${it.color})`,
                                 }}
                               />
                             </div>
@@ -2262,9 +2262,9 @@ export const ProfileDiariesTab: React.FC<{
                                 height: `${Math.max(8, (h.mean / maxMean) * 30)}px`,
                                 background:
                                   h.goalStatus === 'met'
-                                    ? 'linear-gradient(180deg, #22c55e, #16a34a)'
+                                    ? `linear-gradient(180deg, ${colors.primary}, ${withAlpha(colors.primary, 'cc')})`
                                     : h.goalStatus === 'exceeded'
-                                      ? 'linear-gradient(180deg, #4ade80, #22c55e)'
+                                      ? `linear-gradient(180deg, ${withAlpha(colors.primary, 'cc')}, ${colors.primary})`
                                       : h.goalStatus === 'below'
                                         ? 'linear-gradient(180deg, #f59e0b, #d97706)'
                                         : 'linear-gradient(180deg, #a78bfa, #7c3aed)',
@@ -2278,7 +2278,8 @@ export const ProfileDiariesTab: React.FC<{
                               <div
                                 style={{
                                   fontSize: 11,
-                                  color: h.goalStatus === 'met' || h.goalStatus === 'exceeded' ? '#4ade80' : '#fbbf24',
+                                  color:
+                                    h.goalStatus === 'met' || h.goalStatus === 'exceeded' ? colors.primary : '#fbbf24',
                                   marginBottom: 3,
                                   fontWeight: 800,
                                 }}
@@ -2526,8 +2527,8 @@ export const ProfileDiariesTab: React.FC<{
                         textAlign: 'left',
                         padding: '10px 13px',
                         borderRadius: 13,
-                        background: `linear-gradient(180deg, ${color}22, ${color}08)`,
-                        border: `1px solid ${color}40`,
+                        background: `linear-gradient(180deg, ${withAlpha(color, '22')}, ${withAlpha(color, '08')})`,
+                        border: `1px solid ${withAlpha(color, '40')}`,
                         color: '#fff',
                         cursor: 'pointer',
                         fontSize: 12.5,
@@ -2763,13 +2764,13 @@ export const ProfileDiariesTab: React.FC<{
                   fontSize: 12.5,
                   fontWeight: 800,
                   minHeight: 48,
-                  background: 'linear-gradient(135deg, rgba(34,197,94,0.22), rgba(34,197,94,0.07))',
-                  border: '1px solid rgba(34,197,94,0.4)',
+                  background: `linear-gradient(135deg, ${withAlpha(colors.primary, '38')}, ${withAlpha(colors.primary, '12')})`,
+                  border: `1px solid ${withAlpha(colors.primary, '66')}`,
                   color: '#fff',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 8,
-                  boxShadow: '0 4px 16px rgba(34,197,94,0.14)',
+                  boxShadow: `0 4px 16px ${withAlpha(colors.primary, '24')}`,
                 }}
               >
                 📥 Импорт
@@ -3092,8 +3093,8 @@ export const ProfileDiariesTab: React.FC<{
                   marginTop: 10,
                   padding: 12,
                   borderRadius: 14,
-                  background: 'rgba(34,197,94,0.12)',
-                  border: '1px solid rgba(34,197,94,0.4)',
+                  background: withAlpha(colors.primary, '1f'),
+                  border: `1px solid ${withAlpha(colors.primary, '66')}`,
                   color: '#fff',
                   display: 'flex',
                   flexDirection: 'column',
@@ -3122,8 +3123,8 @@ export const ProfileDiariesTab: React.FC<{
                           fontSize: 12.5,
                           fontWeight: 800,
                           minHeight: 48,
-                          background: 'linear-gradient(135deg, rgba(34,197,94,0.26), rgba(34,197,94,0.1))',
-                          border: '1px solid rgba(34,197,94,0.5)',
+                          background: `linear-gradient(135deg, ${withAlpha(colors.primary, '42')}, ${withAlpha(colors.primary, '1a')})`,
+                          border: `1px solid ${withAlpha(colors.primary, '80')}`,
                           color: '#fff',
                         }}
                       >
@@ -3162,8 +3163,8 @@ export const ProfileDiariesTab: React.FC<{
                         fontSize: 12.5,
                         fontWeight: 800,
                         minHeight: 48,
-                        background: 'linear-gradient(135deg, rgba(34,197,94,0.26), rgba(34,197,94,0.1))',
-                        border: '1px solid rgba(34,197,94,0.5)',
+                        background: `linear-gradient(135deg, ${withAlpha(colors.primary, '42')}, ${withAlpha(colors.primary, '1a')})`,
+                        border: `1px solid ${withAlpha(colors.primary, '80')}`,
                         color: '#fff',
                       }}
                     >

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { colors, withAlpha } from '../../ui';
 import { FIELD_COLORS, FIELD_LABELS, PERCENT_FIELDS } from './WeightChart';
 
 export interface Measurement {
@@ -37,7 +38,7 @@ const BODY_PATH_STROKE = '#3f3f46';
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
-const BAND_COLORS = ['#ef4444', '#f97316', '#fbbf24', '#22c55e'];
+const BAND_COLORS = ['#ef4444', '#f97316', '#fbbf24', colors.primary];
 
 const bandFor = (
   value: number | undefined,
@@ -154,7 +155,8 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex }) =
     return out;
   }, [measurements]);
 
-  const statusColor = (s: 'good' | 'warn' | 'bad') => (s === 'good' ? '#22c55e' : s === 'warn' ? '#f59e0b' : '#ef4444');
+  const statusColor = (s: 'good' | 'warn' | 'bad') =>
+    s === 'good' ? colors.primary : s === 'warn' ? '#f59e0b' : '#ef4444';
 
   return (
     <div style={{ padding: 12, background: '#18181b', borderRadius: 10 }}>
@@ -224,8 +226,8 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex }) =
               style={{
                 padding: '8px 12px',
                 borderRadius: 12,
-                background: statusColor(r.status) + '1f',
-                border: `1px solid ${statusColor(r.status)}45`,
+                background: withAlpha(statusColor(r.status), '1f'),
+                border: `1px solid ${withAlpha(statusColor(r.status), '45')}`,
                 fontSize: 12.5,
                 fontVariantNumeric: 'tabular-nums',
               }}

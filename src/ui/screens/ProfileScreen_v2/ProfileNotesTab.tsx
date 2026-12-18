@@ -126,6 +126,7 @@ import {
   noteSnoozeKey,
   queueDueNotificationSync,
   readNotifySnooze,
+  readNotifySnoozeRaw,
   setNotifySnooze,
   shiftTimeOutOfQuietHours,
 } from '../../../core/notifications';
@@ -354,6 +355,64 @@ const noteReminderBaseMs = (note: CoachNote): number => {
 const isSnoozableDue = (dueAt: string | null | undefined): boolean => {
   const due = typeof dueAt === 'string' ? dueAt.slice(0, 10) : '';
   return /^\d{4}-\d{2}-\d{2}$/.test(due) && due <= localDayISO();
+};
+
+const noteDueDay = (dueAt: string | null | undefined): string => (typeof dueAt === 'string' ? dueAt.slice(0, 10) : '');
+
+/**
+ * Снимает snooze-ключи заметок, переставшие соответствовать активному сроку:
+ * смена dueAt, перенос в корзину/очистка/восстановление, удаление.
+ * Ключи, совпадающие с активной заметкой и её текущим сроком, остаются.
+ */
+const clearStaleNoteSnoozes = (prev: CoachNotesStore, next: CoachNotesStore): boolean => {
+  if (prev === next) return false;
+  const active = new Set<string>();
+  for (const note of next.items) {
+    if (isCoachNoteDeleted(note)) continue;
+    const due = noteDueDay(note.dueAt);
+    if (due) active.add(noteSnoozeKey(note.id, due));
+  }
+  const stale = new Set<string>();
+  for (const note of prev.items) {
+    const due = noteDueDay(note.dueAt);
+    if (!due) continue;
+    const key = noteSnoozeKey(note.id, due);
+    if (isCoachNoteDeleted(note) || !active.has(key)) stale.add(key);
+  }
+  if (stale.size === 0) return false;
+  const storage = ls();
+  if (!storage) return false;
+  const stored = readNotifySnoozeRaw(storage);
+  let cleared = false;
+  for (const key of stale) {
+    if (!(key in stored)) continue;
+    if (clearNotifySnooze(key, storage)) cleared = true;
+  }
+  return cleared;
+};
+
+/**
+ * Находит заметку, которую локальное действие только что добавило. Rebase
+ * ставит локальные добавления в начало списка и может выдать новой заметке
+ * свободный id при коллизии с внешней; внешние добавления тоже имеют новые id,
+ * поэтому сначала сверяем вложения (их id сохраняются), затем берём первую
+ * добавленную запись — она и есть локальная.
+ */
+const findAddedNote = (
+  items: CoachNote[],
+  beforeIds: ReadonlySet<string>,
+  attachments: readonly CoachNoteAttachment[] = [],
+): CoachNote | undefined => {
+  const added = items.filter((n) => !beforeIds.has(n.id));
+  if (attachments.length > 0) {
+    const attIds = attachments.map((a) => a.id);
+    const byAttachments = added.find((n) => {
+      const ids = noteAttachmentIds(n);
+      return attIds.every((id) => ids.includes(id));
+    });
+    if (byAttachments) return byAttachments;
+  }
+  return added[0];
 };
 
 /**
@@ -666,8 +725,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
         const read = readCoachNotesResult(ls());
         if (read.damaged) return;
         if (JSON.stringify(read.store.items) !== JSON.stringify(storeRef.current.items)) {
+          clearStaleNoteSnoozes(storeRef.current, read.store);
           storeRef.current = read.store;
           setStore(read.store);
+          queueDueNotificationSync();
         }
       } catch {
         /* хранилище недоступно — оставляем текущее состояние */
@@ -1000,6 +1061,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       setNotice(QUOTA_FAIL);
       return false;
     }
+    // Смена срока/корзина/удаление/восстановление делают старый snooze-ключ
+    // неактуальным — снимаем его до пересборки расписания уведомлений.
+    clearStaleNoteSnoozes(base, toWrite);
     storeRef.current = toWrite;
     setStore(toWrite);
     // Прошлые отказы больше не актуальны: запись состоялась.
@@ -1036,14 +1100,30 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       snoozeTriggerRefs.current.get(note.id)?.focus();
       return;
     }
+    const key = noteSnoozeKey(note.id, due);
+    if (untilMs == null) {
+      // Снятие отложенного — чистка хранилища, а не постановка напоминания:
+      // мастер/notes здесь не гейты, иначе после выключения напоминаний
+      // запись осталась бы навсегда и сработала позже при повторном включении.
+      const ok = clearNotifySnooze(key, ls());
+      snoozeTriggerRefs.current.get(note.id)?.focus();
+      if (!ok) {
+        setError(QUOTA_FAIL);
+        setNotice(QUOTA_FAIL);
+        return;
+      }
+      setError((prev) => (prev === QUOTA_FAIL ? null : prev));
+      setNotice('Отложенное напоминание снято');
+      queueDueNotificationSync();
+      return;
+    }
     const prefs = loadFeatureNotifyPrefs();
     if (!isMasterNotificationsEnabled() || prefs.notes !== true) {
       snoozeTriggerRefs.current.get(note.id)?.focus();
       setNotice('Напоминания заметок выключены — отложить нельзя');
       return;
     }
-    const key = noteSnoozeKey(note.id, due);
-    const ok = untilMs == null ? clearNotifySnooze(key, ls()) : setNotifySnooze(key, untilMs, ls());
+    const ok = setNotifySnooze(key, untilMs, ls());
     snoozeTriggerRefs.current.get(note.id)?.focus();
     if (!ok) {
       setError(QUOTA_FAIL);
@@ -1051,23 +1131,19 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       return;
     }
     setError((prev) => (prev === QUOTA_FAIL ? null : prev));
-    if (untilMs == null) {
-      setNotice('Отложенное напоминание снято');
-    } else {
-      // Показываем реальное время: если отложенное время попадёт в тихие часы,
-      // ядро перенесёт его на конец интервала — notice не должен врать «00:30»,
-      // когда напоминание придёт в 08:00.
-      const effectiveMs = shiftTimeOutOfQuietHours(untilMs, prefs, Date.now());
-      const d = new Date(effectiveMs);
-      const hh = String(d.getHours()).padStart(2, '0');
-      const mm = String(d.getMinutes()).padStart(2, '0');
-      const sameDay = d.toDateString() === new Date().toDateString();
-      setNotice(
-        sameDay
-          ? `Напоминание отложено до ${hh}:${mm}`
-          : `Напоминание отложено до ${hh}:${mm} (${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')})`,
-      );
-    }
+    // Показываем реальное время: если отложенное время попадёт в тихие часы,
+    // ядро перенесёт его на конец интервала — notice не должен врать «00:30»,
+    // когда напоминание придёт в 08:00.
+    const effectiveMs = shiftTimeOutOfQuietHours(untilMs, prefs, Date.now());
+    const d = new Date(effectiveMs);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const sameDay = d.toDateString() === new Date().toDateString();
+    setNotice(
+      sameDay
+        ? `Напоминание отложено до ${hh}:${mm}`
+        : `Напоминание отложено до ${hh}:${mm} (${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')})`,
+    );
     queueDueNotificationSync();
   };
 
@@ -1160,6 +1236,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
    */
   const duplicateNote = (id: string) => {
     const prev = storeRef.current;
+    const beforeIds = new Set(prev.items.map((n) => n.id));
     const next = duplicateCoachNote(prev, id);
     if (next === prev) {
       setNotice(`Лимит ${COACH_NOTES_MAX} живых заметок: копию не создать.`);
@@ -1168,6 +1245,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     const src = prev.items.find((n) => n.id === id);
     const copy = next.items[0];
     if (!apply(next)) return;
+    // Rebase мог переименовать копию при коллизии id с внешней заметкой:
+    // дальше все записи медиа и правки должны адресоваться реальному id.
+    const actualCopy = findAddedNote(storeRef.current.items, beforeIds, noteAttachments(copy)) ?? copy;
+    const copyId = actualCopy.id;
     setNotice('Создана копия заметки.');
     const sources = src ? noteAttachments(src) : [];
     const pairs = noteAttachments(copy)
@@ -1181,7 +1262,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
         if (!payload) continue;
         records.push({
           id: to.id,
-          noteId: copy.id,
+          noteId: copyId,
           kind: to.kind,
           mime: to.mime,
           size: payload.size,
@@ -1193,14 +1274,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       }
       if (records.length === 0) {
         // Исходных байтов нет — не оставляем в копии битые ссылки на файлы.
-        const cleared = updateCoachNote(storeRef.current, copy.id, { attachments: [] });
+        const cleared = updateCoachNote(storeRef.current, copyId, { attachments: [] });
         if (cleared !== storeRef.current && !apply(cleared)) return;
         setNotice('Копия создана без файлов: исходные файлы не найдены в хранилище.');
         return;
       }
       if (!(await saveNoteMediaMany(records))) {
         // Копия без файлов честнее ссылок на байты, которых нет.
-        const cleared = updateCoachNote(storeRef.current, copy.id, { attachments: [] });
+        const cleared = updateCoachNote(storeRef.current, copyId, { attachments: [] });
         if (cleared !== storeRef.current) apply(cleared);
         setNotice('Копия создана без файлов: в хранилище нет места.');
         return;
@@ -1209,7 +1290,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
         // Часть исходников отсутствовала — оставляем только реально скопированное.
         const copiedIds = new Set(records.map((r) => r.id));
         const kept = noteAttachments(copy).filter((a) => copiedIds.has(a.id));
-        const trimmed = updateCoachNote(storeRef.current, copy.id, { attachments: kept });
+        const trimmed = updateCoachNote(storeRef.current, copyId, { attachments: kept });
         if (trimmed !== storeRef.current) apply(trimmed);
         setNotice('Создана копия заметки, но часть файлов не нашлась в хранилище.');
       }
@@ -1956,7 +2037,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       createdAt: a.createdAt,
     }));
 
-  const commitSave = (draft: EditorState, noteId: string, attachments: CoachNoteAttachment[]): boolean => {
+  /** Сохраняет заметку и возвращает её итоговый id (null — сохранение не удалось). */
+  const commitSave = (draft: EditorState, noteId: string, attachments: CoachNoteAttachment[]): string | null => {
     const payload = {
       title: draft.title,
       body: draft.body,
@@ -1971,6 +2053,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       tags: parseTagsText(draft.tagsText),
     };
     const current = storeRef.current;
+    let finalId = draft.id ?? noteId;
     if (draft.id) {
       // Только локально изменённые поля: если пока редактор открыт, другая
       // вкладка/синк поменяли текст или закрепление, они сохранятся. Без
@@ -1994,22 +2077,29 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       const next = updateCoachNote(current, draft.id, patch ?? payload);
       if (next === current) {
         setError('Пустая заметка не сохраняется — заполните заголовок, текст или приложите фото/аудио.');
-        return false;
+        return null;
       }
-      if (!apply(next)) return false;
+      if (!apply(next)) return null;
+      finalId = draft.id;
     } else {
+      const beforeIds = new Set(current.items.map((n) => n.id));
       const res = addCoachNote(current, payload, { id: noteId });
       if (res.error === 'empty') {
         setError('Пустая заметка не сохраняется — заполните заголовок, текст или приложите фото/аудио.');
-        return false;
+        return null;
       }
       if (res.error === 'limit') {
         setError(
           `Лимит ${COACH_NOTES_MAX} заметок. Удалите неактуальные — движок не стирает ваши заметки автоматически.`,
         );
-        return false;
+        return null;
       }
-      if (!apply(res.store)) return false;
+      if (!apply(res.store)) return null;
+      // Rebase мог выдать заметке новый id (коллизия с внешней правкой) —
+      // берём именно добавленную нами запись, а не внешнюю с тем же id, иначе
+      // уборка файлов после сохранения сочтёт вложения чужой заметки сиротами.
+      const own = findAddedNote(storeRef.current.items, beforeIds, attachments);
+      finalId = own?.id ?? res.note?.id ?? noteId;
     }
     editorBaseRef.current = null;
     setEditor(null);
@@ -2017,7 +2107,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     setError(null);
     setVoiceError(null);
     stopVoiceCapture();
-    return true;
+    return finalId;
   };
 
   /**
@@ -2044,10 +2134,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     const attachments = strippedAttachments(draft);
     const pending = draft.attachments.filter((a) => a.pending && (a.blob || a.bytes));
 
-    const writeMedia = async (): Promise<boolean> => {
+    const writeMedia = async (targetNoteId: string): Promise<boolean> => {
       const records: NoteMediaRecord[] = pending.map((a) => ({
         id: a.id,
-        noteId,
+        noteId: targetNoteId,
         kind: a.kind,
         mime: a.mime,
         size: a.size,
@@ -2065,11 +2155,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     };
 
     if (pending.length === 0) {
-      if (commitSave(draft, noteId, attachments)) {
+      const savedId = commitSave(draft, noteId, attachments);
+      if (savedId) {
         // Пока стор был повреждён, «лишних» файлов не существует: их id просто
         // неизвестны, поэтому уборку не запускаем.
         if (!attachmentsUnsafeRef.current) {
-          void cleanupNoteMedia(keepAfterSave(storeRef.current.items, noteId, attachments));
+          void cleanupNoteMedia(keepAfterSave(storeRef.current.items, savedId, attachments));
         }
         refreshMediaTotal();
       }
@@ -2087,15 +2178,24 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
           );
           return;
         }
-        const ok = await writeMedia();
+        const ok = await writeMedia(noteId);
         if (!ok) return;
-        const saved = commitSave(draft, noteId, attachments);
-        if (!saved) {
+        const savedId = commitSave(draft, noteId, attachments);
+        if (!savedId) {
           // Заметка не сохранилась (стала пустой) — только что записанные файлы
           // не должны остаться сиротами в квоте.
           void deleteNoteMedia(pending.map((a) => a.id));
           refreshMediaTotal();
           return;
+        }
+        if (savedId !== noteId) {
+          // Внешняя правка заняла наш id — движок выдал заметке новый. Файлы
+          // переписываем под итоговый id (та же запись, put перезаписывает),
+          // иначе deleteNoteMediaForNote(finalId) их не найдёт.
+          const relinked = await writeMedia(savedId);
+          if (!relinked) {
+            setNotice('Вложение сохранено, но не удалось привязать его к заметке — удалите и добавьте файл заново.');
+          }
         }
         for (const a of draft.attachments) {
           if (a.pending) revokeBlobUrl(a.previewUrl);
@@ -2103,7 +2203,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
         // Заметку, которую только что сохранили, считаем по новому набору:
         // убранные вложения не должны попасть в «нужное» (иначе файл повиснет).
         if (!attachmentsUnsafeRef.current) {
-          void cleanupNoteMedia(keepAfterSave(storeRef.current.items, noteId, attachments));
+          void cleanupNoteMedia(keepAfterSave(storeRef.current.items, savedId, attachments));
         }
         refreshMediaTotal();
       } finally {
@@ -2354,6 +2454,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       );
       return;
     }
+    const prevStore = storeRef.current;
+    clearStaleNoteSnoozes(prevStore, merged.store);
     storeRef.current = merged.store;
     setStore(merged.store);
     setError((prev) => (prev === QUOTA_FAIL ? null : prev));

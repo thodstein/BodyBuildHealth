@@ -186,6 +186,19 @@ describe('useDiaryDraft — черновик в sessionStorage', () => {
 describe('DiaryModalShell — stale-чип и анимации', () => {
   const baseProps = { title: 'Тест', icon: '💤', color: '#a78bfa', onSubmit: () => {} };
 
+  it('focus-ring и оверлей используют акцент профиля, а не сырой rgba(0,230,138)', () => {
+    const { container } = render(
+      <DiaryModalShell open onClose={() => {}} {...baseProps}>
+        контент
+      </DiaryModalShell>,
+    );
+    const css = container.querySelector('style')?.textContent || '';
+    expect(css).toContain('rgba(var(--profile-accent-rgb, 52, 211, 153), 0.5) !important');
+    expect(css).toContain('rgba(var(--profile-accent-rgb, 52, 211, 153), 0.55)');
+    expect(css).not.toContain('rgba(0,230,138');
+    expect(container.querySelector('.dm-overlay')?.getAttribute('style') || '').not.toContain('0,230,138');
+  });
+
   it('не рендерится при open=false', () => {
     render(
       <DiaryModalShell open={false} onClose={() => {}} {...baseProps}>

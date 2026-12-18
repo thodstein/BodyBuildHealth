@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { colors } from '../../ui';
+import { colors, withAlpha } from '../../ui';
 
 export interface Ratio {
   id: string;
@@ -17,7 +17,8 @@ interface MeasurementRatiosProps {
 
 const band = (v: number | null, ideal: [number, number]) => {
   if (v === null) return { color: '#27272a', text: '#ffffff', label: '—' };
-  if (v >= ideal[0] && v <= ideal[1]) return { color: '#22c55e18', text: '#22c55e', label: 'В норме' };
+  if (v >= ideal[0] && v <= ideal[1])
+    return { color: withAlpha(colors.primary, '18'), text: colors.primary, label: 'В норме' };
   if (v < ideal[0]) return { color: '#ef444418', text: '#ef4444', label: 'Ниже нормы' };
   return { color: '#f59e0b18', text: '#f59e0b', label: 'Выше нормы' };
 };
@@ -35,13 +36,30 @@ export const MeasurementRatios: React.FC<MeasurementRatiosProps> = ({ ratios }) 
           marginTop: 8,
         }}
       >
-        {ratios.map(r => {
+        {ratios.map((r) => {
           const state = band(r.value, r.ideal);
           const trendIcon = r.trend === 'up' ? '▲' : r.trend === 'down' ? '▼' : '●';
-          const trendColor = r.trend === 'up' ? '#22c55e' : r.trend === 'down' ? '#ef4444' : '#ffffff';
+          const trendColor = r.trend === 'up' ? colors.primary : r.trend === 'down' ? '#ef4444' : '#ffffff';
           return (
-            <div key={r.id} style={{ padding: 12, background: state.color, borderRadius: 14, border: `1px solid ${state.text}44`, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
-              <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.65)', display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
+            <div
+              key={r.id}
+              style={{
+                padding: 12,
+                background: state.color,
+                borderRadius: 14,
+                border: `1px solid ${withAlpha(state.text, '44')}`,
+                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 11.5,
+                  color: 'rgba(255,255,255,0.65)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontWeight: 700,
+                }}
+              >
                 <span>{r.label}</span>
                 <span style={{ color: trendColor }}>{trendIcon}</span>
               </div>
@@ -51,8 +69,15 @@ export const MeasurementRatios: React.FC<MeasurementRatiosProps> = ({ ratios }) 
                 </b>
                 {r.unit && <small style={{ color: colors.textMuted, fontSize: 11 }}>{r.unit}</small>}
                 {r.delta !== undefined && Math.abs(r.delta) > 0.001 && (
-                  <small style={{ color: r.delta > 0 ? '#22c55e' : '#ef4444', fontSize: 11, fontVariantNumeric: 'tabular-nums' }}>
-                    {r.delta > 0 ? '+' : ''}{r.delta.toFixed(2)}
+                  <small
+                    style={{
+                      color: r.delta > 0 ? colors.primary : '#ef4444',
+                      fontSize: 11,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {r.delta > 0 ? '+' : ''}
+                    {r.delta.toFixed(2)}
                   </small>
                 )}
               </div>

@@ -17,6 +17,7 @@ import {
   COACH_NOTES_KEY,
   addCoachNote,
   emptyCoachNotes,
+  nextCoachNoteId,
   readCoachNotes,
   writeCoachNotes,
 } from '../../../../engines/coach/coach-notes.engine';
@@ -782,6 +783,61 @@ describe('сохранение и чужие действия', () => {
     const saved = readCoachNotes(localStorage).items;
     expect(saved.find((n) => n.id === 'n1')?.pinned).toBe(true);
     expect(saved.find((n) => n.title === 'С фото')).toBeTruthy();
+  });
+
+  it('коллизия id внешней заметки не удаляет её файл при сохранении новой текстовой заметки', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 18, 10, 0, 0));
+    try {
+      // save() выдаст новой заметке тот же id, что уже заняла внешняя заметка.
+      const externalId = nextCoachNoteId(emptyCoachNotes());
+      const { container } = render(<ProfileNotesTab />);
+      openNew(container);
+      fireEvent.change(container.querySelector('[data-notes="title"]') as HTMLInputElement, {
+        target: { value: 'Локальная' },
+      });
+      const extAttachment = {
+        id: 'ext-file',
+        kind: 'photo' as const,
+        mime: 'image/jpeg',
+        size: 3,
+        createdAt: '2026-12-18T09:00:00.000Z',
+      };
+      const external = addCoachNote(
+        emptyCoachNotes(),
+        { title: 'Внешняя', attachments: [extAttachment] },
+        { id: externalId, now: '2026-12-18T09:00:00.000Z' },
+      ).store;
+      writeCoachNotes(localStorage, external);
+      await saveNoteMedia({
+        id: extAttachment.id,
+        noteId: externalId,
+        kind: 'photo',
+        mime: 'image/jpeg',
+        size: 3,
+        createdAt: 1,
+        bytes: new Uint8Array([1, 2, 3]).buffer as ArrayBuffer,
+      });
+      cleanupCalls.keep.length = 0;
+
+      save(container);
+      await waitFor(() => expect(readCoachNotes(localStorage).items).toHaveLength(2));
+      const items = readCoachNotes(localStorage).items;
+      const local = items.find((n) => n.title === 'Локальная')!;
+      const ext = items.find((n) => n.title === 'Внешняя')!;
+      expect(ext.id).toBe(externalId);
+      expect(local.id).not.toBe(externalId);
+      expect(local.id).toMatch(/_r\d+$/);
+
+      await waitFor(() => expect(cleanupCalls.keep.length).toBeGreaterThan(0));
+      const keep = cleanupCalls.keep[cleanupCalls.keep.length - 1];
+      expect(keep.has(extAttachment.id)).toBe(true);
+      await waitFor(async () => {
+        expect((await listNoteMedia())?.map((m) => m.id)).toContain(extAttachment.id);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('двойной тап по «Сохранить» не создаёт вторую заметку', async () => {

@@ -132,7 +132,7 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points }) => {
       >
         <defs>
           <linearGradient id="recompGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#22c55e" stopOpacity="0.6" />
+            <stop offset="0%" stopColor={colors.primary} stopOpacity="0.6" />
             <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.6" />
           </linearGradient>
         </defs>
@@ -143,7 +143,7 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points }) => {
           y={PAD}
           width={SVG_W - PAD * 2 - tx(midX) + PAD}
           height={ty(midY) - PAD}
-          fill="#22c55e"
+          fill={colors.primary}
           opacity={0.04}
         />
         <rect
@@ -169,7 +169,7 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points }) => {
           x={tx(midX) + (SVG_W - PAD - tx(midX)) / 2}
           y={PAD + 14}
           textAnchor="middle"
-          fill="#22c55e"
+          fill={colors.primary}
           fontSize="11"
           opacity={0.7}
         >

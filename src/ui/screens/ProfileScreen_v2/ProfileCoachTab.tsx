@@ -177,7 +177,7 @@ import {
 import { requestSpacePurge } from '../../../core/space-purge';
 import { loadDb } from '../../../core/lazy-db';
 
-const ACCENT = '#22d3ee';
+const ACCENT = colors.primary;
 
 const ls = (): Storage | null => {
   try {
@@ -364,7 +364,7 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
   color: tone === 'primary' ? '#04222a' : tone === 'danger' ? '#fca5a5' : 'rgba(255,255,255,0.82)',
   background:
     tone === 'primary'
-      ? `linear-gradient(135deg, ${ACCENT}, #0ea5e9)`
+      ? `linear-gradient(135deg, ${ACCENT}, ${withAlpha(ACCENT, 'cc')})`
       : tone === 'danger'
         ? 'rgba(239,68,68,0.14)'
         : 'rgba(255,255,255,0.05)',
@@ -2237,7 +2237,7 @@ export const ProfileCoachTab: React.FC<{
               alignSelf: 'flex-start',
               opacity: bioBusy ? 0.6 : 1,
               color: ACCENT,
-              borderColor: 'rgba(34,211,238,0.38)',
+              borderColor: withAlpha(ACCENT, '61'),
             }}
           >
             {bioBusy ? 'Проверяем…' : 'Отпечаток или Face'}
@@ -2362,7 +2362,9 @@ export const ProfileCoachTab: React.FC<{
                 height: 34,
                 borderRadius: 999,
                 border: `1px solid ${state.enabled ? withAlpha(ACCENT, '99') : 'rgba(255,255,255,0.14)'}`,
-                background: state.enabled ? `linear-gradient(135deg, ${ACCENT}, #0ea5e9)` : 'rgba(255,255,255,0.08)',
+                background: state.enabled
+                  ? `linear-gradient(135deg, ${ACCENT}, ${withAlpha(ACCENT, 'cc')})`
+                  : 'rgba(255,255,255,0.08)',
                 transition: 'background 0.18s ease, border 0.18s ease',
               }}
             />
@@ -3231,9 +3233,9 @@ export const ProfileCoachTab: React.FC<{
                             fontSize: 10.5,
                             padding: '3px 8px',
                             borderRadius: 999,
-                            color: '#c7f9ee',
-                            background: 'rgba(34,211,238,0.10)',
-                            border: '1px solid rgba(34,211,238,0.18)',
+                            color: colors.primary,
+                            background: withAlpha(ACCENT, '1a'),
+                            border: `1px solid ${withAlpha(ACCENT, '2e')}`,
                           }}
                         >
                           #{tag}
@@ -3789,8 +3791,8 @@ export const ProfileCoachTab: React.FC<{
                   marginTop: 12,
                   padding: 12,
                   borderRadius: 14,
-                  background: 'rgba(34,211,238,0.06)',
-                  border: '1px solid rgba(34,211,238,0.25)',
+                  background: withAlpha(ACCENT, '0f'),
+                  border: `1px solid ${withAlpha(ACCENT, '40')}`,
                 }}
               >
                 <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>Выдать: {issue.title}</div>

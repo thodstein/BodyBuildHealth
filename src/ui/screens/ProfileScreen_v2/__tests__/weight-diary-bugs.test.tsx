@@ -44,6 +44,22 @@ afterEach(() => {
   _resetDataSpaceCache();
 });
 
+describe('WeightDiary — акцент профиля без сырого зелёного', () => {
+  it('фон, шапка и «Быстрый ввод» используют var(--profile-accent), без #34c759/52,199,89', async () => {
+    localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2026-09-01', weight: 80 }]));
+    const { container } = render(
+      <WeightDiary open onClose={noop} goals={GOALS} onDataChange={noop} diaryKey="weight" />,
+    );
+    await act(async () => {});
+    const dialog = screen.getByRole('dialog', { name: 'Дневник веса и замеров' });
+    expect(dialog.getAttribute('style')).toContain('rgba(var(--profile-accent-rgb, 52, 211, 153), 0.14)');
+    const html = container.innerHTML;
+    expect(html).not.toContain('#34c759');
+    expect(html).not.toContain('rgba(52,199,89');
+    expect(html).toContain('rgba(var(--profile-accent-rgb, 52, 211, 153), 0.10)');
+  });
+});
+
 describe('WeightDiary — чтение профиля и цели', () => {
   it('BMI/FFMI считаются из роста/пола профиля, цель берётся из he_diary_goals', async () => {
     // Канон профиля — вложенный settings.personal (реальный формат he_profile_v2).

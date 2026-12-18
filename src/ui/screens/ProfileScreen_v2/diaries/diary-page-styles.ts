@@ -8,7 +8,7 @@
  * остаются, но получили апгрейд.
  */
 import React from 'react';
-import { colors } from '../ui';
+import { colors, PROFILE_ACCENT_RGB_VAR } from '../ui';
 
 export const FONT =
   "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, sans-serif";
@@ -17,11 +17,22 @@ export const FONT =
 
 const hexToRgb = (hex: string): [number, number, number] => {
   const h = hex.replace('#', '');
-  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
+  const n = parseInt(
+    h.length === 3
+      ? h
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : h,
+    16,
+  );
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
-const rgba = (hex: string, a: number) => {
-  const [r, g, b] = hexToRgb(hex);
+const rgba = (accent: string, a: number) => {
+  // Тематический акцент — var(--profile-accent): считаем альфу через rgb-триплет,
+  // иначе сохраняем прежний hex-путь (1-в-1).
+  if (accent === colors.primary) return `rgba(${PROFILE_ACCENT_RGB_VAR}, ${a})`;
+  const [r, g, b] = hexToRgb(accent);
   return `rgba(${r},${g},${b},${a})`;
 };
 
@@ -122,7 +133,7 @@ export const chip = (accent: string): React.CSSProperties => ({
 export const chipActive = (accent: string): React.CSSProperties => ({
   ...chip(accent),
   borderColor: rgba(accent, 0.6),
-  background: `linear-gradient(135deg, ${rgba(accent, 0.24)}, ${rgba(accent, 0.10)})`,
+  background: `linear-gradient(135deg, ${rgba(accent, 0.24)}, ${rgba(accent, 0.1)})`,
   color: '#fff',
   boxShadow: `0 4px 16px ${rgba(accent, 0.24)}, inset 0 1px 0 rgba(255,255,255,0.12)`,
   fontWeight: 800,
@@ -213,10 +224,9 @@ export const heroCard = (accent: string): React.CSSProperties => ({
   padding: 17,
   marginBottom: 14,
   borderRadius: 20,
-  background:
-    `linear-gradient(135deg, ${rgba(accent, 0.17)} 0%, ${rgba(accent, 0.05)} 42%, rgba(255,255,255,0.02) 100%), rgba(24,24,30,0.85)`,
+  background: `linear-gradient(135deg, ${rgba(accent, 0.17)} 0%, ${rgba(accent, 0.05)} 42%, rgba(255,255,255,0.02) 100%), rgba(24,24,30,0.85)`,
   border: `1px solid ${rgba(accent, 0.28)}`,
-  boxShadow: `0 14px 40px rgba(0,0,0,0.36), 0 0 0 1px ${rgba(accent, 0.10)} inset, inset 0 1px 0 rgba(255,255,255,0.08)`,
+  boxShadow: `0 14px 40px rgba(0,0,0,0.36), 0 0 0 1px ${rgba(accent, 0.1)} inset, inset 0 1px 0 rgba(255,255,255,0.08)`,
 });
 
 // ── Шапка / контейнер ──────────────────────────────────────────────────
@@ -245,7 +255,6 @@ export const main: React.CSSProperties = {
 
 // оболочка страницы (фон) — используйте как style={diaryShell(accent)}
 export const diaryShell = (accent: string): React.CSSProperties => {
-  const [r, g, b] = hexToRgb(accent);
   return {
     position: 'fixed',
     inset: 0,
@@ -256,8 +265,8 @@ export const diaryShell = (accent: string): React.CSSProperties => {
     bottom: 0,
     zIndex: 2000,
     background:
-      `radial-gradient(900px 520px at 14% -10%, rgba(${r},${g},${b},0.13), transparent 62%),` +
-      `radial-gradient(720px 460px at 100% 0%, rgba(${r},${g},${b},0.07), transparent 58%),` +
+      `radial-gradient(900px 520px at 14% -10%, ${rgba(accent, 0.13)}, transparent 62%),` +
+      `radial-gradient(720px 460px at 100% 0%, ${rgba(accent, 0.07)}, transparent 58%),` +
       `radial-gradient(900px 600px at 50% 115%, rgba(255,255,255,0.04), transparent 60%),` +
       `#0a0a0d`,
     color: colors.text,
@@ -301,7 +310,7 @@ export const accentBadge = (accent: string): React.CSSProperties => ({
   fontSize: 11.5,
   fontWeight: 800,
   color: '#fff',
-  background: `linear-gradient(135deg, ${rgba(accent, 0.30)}, ${rgba(accent, 0.12)})`,
+  background: `linear-gradient(135deg, ${rgba(accent, 0.3)}, ${rgba(accent, 0.12)})`,
   border: `1px solid ${rgba(accent, 0.4)}`,
   borderRadius: 999,
   padding: '4px 11px',
@@ -363,7 +372,7 @@ export const diaryInput: React.CSSProperties = {
 };
 
 export const diarySelect: React.CSSProperties = {
-  ...{
+  ...({
     width: '100%',
     boxSizing: 'border-box',
     minHeight: 48,
@@ -376,7 +385,7 @@ export const diarySelect: React.CSSProperties = {
     fontFamily: FONT,
     outline: 'none',
     transition: 'border-color 0.15s, background 0.15s, box-shadow 0.15s',
-  } as React.CSSProperties,
+  } as React.CSSProperties),
   cursor: 'pointer',
 };
 
@@ -386,7 +395,7 @@ export const diaryScrollbarCss = (accent: string) => `
   .diary-scrollbar::-webkit-scrollbar { width: 10px; height: 10px; }
   .diary-scrollbar::-webkit-scrollbar-track { background: transparent; }
   .diary-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
-  .diary-scrollbar::-webkit-scrollbar-thumb:hover { background: ${rgba(accent, 0.40)}; background-clip: content-box; }
+  .diary-scrollbar::-webkit-scrollbar-thumb:hover { background: ${rgba(accent, 0.4)}; background-clip: content-box; }
   .diary-card { transition: transform 0.14s ease, box-shadow 0.14s ease; contain: layout paint; }
   .diary-card:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.05); }
   @media (max-width: 768px) {

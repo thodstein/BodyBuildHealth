@@ -120,6 +120,23 @@ describe('периоды отчёта', () => {
     expect(d90.label).toBe('90 дней 02.01–01.04');
   });
 
+  it('30д/90д принимают якорь листания, а без него и с невалидным — считают от сегодня', () => {
+    const d30 = presetCoachReportPeriod('30d', '2026-04-01', '2026-03-02');
+    expect(d30.from).toBe('2026-02-01');
+    expect(d30.to).toBe('2026-03-02');
+    expect(d30.label).toBe('30 дней 01.02–02.03');
+    const d90 = presetCoachReportPeriod('90d', '2026-04-01', '2026-02-01');
+    expect(d90.from).toBe('2025-11-04');
+    expect(d90.to).toBe('2026-02-01');
+    expect(d90.label).toBe('90 дней 04.11.2025–01.02.2026');
+    expect(presetCoachReportPeriod('30d', '2026-04-01', 'not-a-date')).toEqual(
+      presetCoachReportPeriod('30d', '2026-04-01'),
+    );
+    expect(presetCoachReportPeriod('7d', '2026-04-01', 'not-a-date')).toEqual(
+      presetCoachReportPeriod('7d', '2026-04-01'),
+    );
+  });
+
   it('свой период отклоняет пустые, несуществующие и перевёрнутые даты', () => {
     expect(customCoachReportPeriod('', '2026-12-31').error).toBeTruthy();
     expect(customCoachReportPeriod('2026-01-01', '').error).toBeTruthy();
@@ -241,6 +258,211 @@ describe('отчёт: периоды в интерфейсе', () => {
     await waitFor(() =>
       expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(todayExpected.label),
     );
+  });
+
+  it('30 дней: переход назад/вперёд сдвигает период на 30 дней и меняет подпись', async () => {
+    const { container } = render(
+      <CoachReportSheet athlete={makeAthlete()} spaceId="asp_a1" notes={[]} coachLog={[]} onClose={() => {}} />,
+    );
+    await waitFor(() => expect(container.querySelector('[data-coach="report-text"]')).not.toBeNull());
+    fireEvent.click(container.querySelector('[data-coach="report-period-30d"]') as HTMLElement);
+    const today = localIsoDate();
+    const currentExpected = presetCoachReportPeriod('30d', today);
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(currentExpected.label),
+    );
+
+    const prevExpected = presetCoachReportPeriod('30d', today, shiftIsoDate(today, -30));
+    expect(prevExpected.from).toBe(shiftIsoDate(currentExpected.from, -30));
+    expect(prevExpected.to).toBe(shiftIsoDate(currentExpected.to, -30));
+    const prevBtn = container.querySelector('[data-coach="report-prev-week"]') as HTMLElement;
+    expect(prevBtn.getAttribute('aria-label')).toContain('30 дней');
+    expect(prevBtn.style.minHeight).toBe('44px');
+    fireEvent.click(prevBtn);
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(prevExpected.label),
+    );
+    expect(container.querySelector('[data-coach="report-text"]')?.textContent).toContain(
+      `${prevExpected.from} — ${prevExpected.to}`,
+    );
+
+    const nextBtn = container.querySelector('[data-coach="report-next-week"]') as HTMLElement;
+    expect(nextBtn.getAttribute('aria-label')).toContain('30 дней');
+    fireEvent.click(nextBtn);
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(currentExpected.label),
+    );
+    expect(container.querySelector('[data-coach="report-text"]')?.textContent).toContain(
+      `${currentExpected.from} — ${currentExpected.to}`,
+    );
+  });
+
+  it('90 дней: переход назад/вперёд сдвигает период на 90 дней и меняет подпись', async () => {
+    const { container } = render(
+      <CoachReportSheet athlete={makeAthlete()} spaceId="asp_a1" notes={[]} coachLog={[]} onClose={() => {}} />,
+    );
+    await waitFor(() => expect(container.querySelector('[data-coach="report-text"]')).not.toBeNull());
+    fireEvent.click(container.querySelector('[data-coach="report-period-90d"]') as HTMLElement);
+    const today = localIsoDate();
+    const currentExpected = presetCoachReportPeriod('90d', today);
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(currentExpected.label),
+    );
+
+    const prevExpected = presetCoachReportPeriod('90d', today, shiftIsoDate(today, -90));
+    expect(prevExpected.from).toBe(shiftIsoDate(currentExpected.from, -90));
+    expect(prevExpected.to).toBe(shiftIsoDate(currentExpected.to, -90));
+    const prevBtn = container.querySelector('[data-coach="report-prev-week"]') as HTMLElement;
+    expect(prevBtn.getAttribute('aria-label')).toContain('90 дней');
+    expect(prevBtn.style.minHeight).toBe('44px');
+    fireEvent.click(prevBtn);
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(prevExpected.label),
+    );
+    expect(container.querySelector('[data-coach="report-text"]')?.textContent).toContain(
+      `${prevExpected.from} — ${prevExpected.to}`,
+    );
+
+    const nextBtn = container.querySelector('[data-coach="report-next-week"]') as HTMLElement;
+    expect(nextBtn.getAttribute('aria-label')).toContain('90 дней');
+    fireEvent.click(nextBtn);
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(currentExpected.label),
+    );
+    expect(container.querySelector('[data-coach="report-text"]')?.textContent).toContain(
+      `${currentExpected.from} — ${currentExpected.to}`,
+    );
+  });
+
+  it('7 дней: на текущей неделе «→» заблокирована, после ← и → возврат на текущую неделю', async () => {
+    const { container } = render(
+      <CoachReportSheet athlete={makeAthlete()} spaceId="asp_a1" notes={[]} coachLog={[]} onClose={() => {}} />,
+    );
+    await waitFor(() => expect(container.querySelector('[data-coach="report-text"]')).not.toBeNull());
+    const today = localIsoDate();
+    const currentExpected = presetCoachReportPeriod('7d', today);
+    const prevExpected = presetCoachReportPeriod('7d', today, shiftIsoDate(today, -7));
+    const nextBtn = container.querySelector('[data-coach="report-next-week"]') as HTMLButtonElement;
+    const prevBtn = container.querySelector('[data-coach="report-prev-week"]') as HTMLElement;
+
+    expect(nextBtn.disabled).toBe(true);
+    expect(nextBtn.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(nextBtn);
+    expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(currentExpected.label);
+
+    fireEvent.click(prevBtn);
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(prevExpected.label),
+    );
+    expect(nextBtn.disabled).toBe(false);
+    expect(nextBtn.getAttribute('aria-disabled')).not.toBe('true');
+
+    fireEvent.click(nextBtn);
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(currentExpected.label),
+    );
+    expect(nextBtn.disabled).toBe(true);
+  });
+
+  for (const { kind, days } of [
+    { kind: '30d' as const, days: 30 },
+    { kind: '90d' as const, days: 90 },
+  ]) {
+    it(`${kind}: «→» не уходит в будущее и ограничена сегодня, повторные шаги тоже`, async () => {
+      const { container } = render(
+        <CoachReportSheet athlete={makeAthlete()} spaceId="asp_a1" notes={[]} coachLog={[]} onClose={() => {}} />,
+      );
+      await waitFor(() => expect(container.querySelector('[data-coach="report-text"]')).not.toBeNull());
+      fireEvent.click(container.querySelector(`[data-coach="report-period-${kind}"]`) as HTMLElement);
+      const today = localIsoDate();
+      const currentExpected = presetCoachReportPeriod(kind, today);
+      const prevExpected = presetCoachReportPeriod(kind, today, shiftIsoDate(today, -days));
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(currentExpected.label),
+      );
+      const prevBtn = container.querySelector('[data-coach="report-prev-week"]') as HTMLButtonElement;
+      const nextBtn = container.querySelector('[data-coach="report-next-week"]') as HTMLButtonElement;
+
+      // Текущее окно заканчивается сегодня; «→» заблокирована и якорь не двигает.
+      expect(currentExpected.to).toBe(today);
+      expect(nextBtn.disabled).toBe(true);
+      expect(nextBtn.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(nextBtn);
+      expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(currentExpected.label);
+      expect(container.querySelector('[data-coach="report-text"]')?.textContent).toContain(
+        `${currentExpected.from} — ${currentExpected.to}`,
+      );
+
+      // Шаг назад открывает прошлое окно, шаг вперёд возвращает ровно сегодня.
+      fireEvent.click(prevBtn);
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(prevExpected.label),
+      );
+      expect(nextBtn.disabled).toBe(false);
+      fireEvent.click(nextBtn);
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(currentExpected.label),
+      );
+      expect(nextBtn.disabled).toBe(true);
+
+      // Серия назад и серия «→» упираются в сегодня, а не копят будущее.
+      fireEvent.click(prevBtn);
+      fireEvent.click(prevBtn);
+      const twoBack = presetCoachReportPeriod(kind, today, shiftIsoDate(today, -2 * days));
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(twoBack.label),
+      );
+      for (let i = 0; i < 5; i++) fireEvent.click(nextBtn);
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(currentExpected.label),
+      );
+      expect(container.querySelector('[data-coach="report-text"]')?.textContent).toContain(
+        `${currentExpected.from} — ${currentExpected.to}`,
+      );
+      expect(nextBtn.disabled).toBe(true);
+    });
+  }
+
+  it('смена суток: якорь следует за новым «сегодня», а не остаётся датой монтирования', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 2, 10, 12, 0, 0));
+      const athlete = makeAthlete();
+      const { container, rerender } = render(
+        <CoachReportSheet athlete={athlete} spaceId="asp_a1" notes={[]} coachLog={[]} onClose={() => {}} />,
+      );
+      await waitFor(() => expect(container.querySelector('[data-coach="report-text"]')).not.toBeNull());
+      fireEvent.click(container.querySelector('[data-coach="report-period-30d"]') as HTMLElement);
+      const day1 = presetCoachReportPeriod('30d', '2026-03-10');
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(day1.label),
+      );
+
+      // Полночь: пользователь не листал — якорь равен новым суткам.
+      vi.setSystemTime(new Date(2026, 2, 11, 0, 5, 0));
+      rerender(<CoachReportSheet athlete={athlete} spaceId="asp_a1" notes={[]} coachLog={[]} onClose={() => {}} />);
+      const day2 = presetCoachReportPeriod('30d', '2026-03-11');
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(day2.label),
+      );
+      expect(container.querySelector('[data-coach="report-text"]')?.textContent).toContain(`${day2.from} — ${day2.to}`);
+
+      // После листания назад смещение сохраняется относительно нового «сегодня».
+      fireEvent.click(container.querySelector('[data-coach="report-prev-week"]') as HTMLElement);
+      const day2Prev = presetCoachReportPeriod('30d', '2026-03-11', shiftIsoDate('2026-03-11', -30));
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(day2Prev.label),
+      );
+      vi.setSystemTime(new Date(2026, 2, 12, 0, 5, 0));
+      rerender(<CoachReportSheet athlete={athlete} spaceId="asp_a1" notes={[]} coachLog={[]} onClose={() => {}} />);
+      const day3Prev = presetCoachReportPeriod('30d', '2026-03-12', shiftIsoDate('2026-03-12', -30));
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="report-period-label"]')?.textContent).toBe(day3Prev.label),
+      );
+      expect(day3Prev.to).toBe('2026-02-10');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('выполнение недели видно в отчёте даже без тренировок', async () => {

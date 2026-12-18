@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { colors } from '../../ui';
+import { colors, withAlpha } from '../../ui';
 import type { WeightEntry } from '../../../../../engines/profile-store';
 import { localIsoDate, parseLocalIsoDate } from '../../../../../core/local-date';
 import { detectAnomalies } from '../../diary-helpers';
@@ -128,7 +128,7 @@ const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows 
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: barMaxH, marginLeft: 35 }}>
           {weeks.map((w, i) => {
             const h = Math.max(6, ((w.mean - minMean) / Math.max(maxMean - minMean, 0.1)) * (barMaxH - 10));
-            const bg = w.anomaly ? '#ef444499' : w.mean > globalMean ? '#22c55e99' : '#3b82f699';
+            const bg = w.anomaly ? '#ef444499' : w.mean > globalMean ? withAlpha(colors.primary, '99') : '#3b82f699';
             return (
               <div
                 key={w.week}

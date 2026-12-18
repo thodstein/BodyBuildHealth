@@ -40,6 +40,7 @@ import { resetAppPlatformCache } from '../../../../core/app-platform';
 import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
 import {
   NOTIFY_SNOOZE_KEY,
+  coachSnoozeKey,
   readNotifySnooze,
   saveFeatureNotifyPrefs,
   setNotifySnooze,
@@ -58,6 +59,7 @@ import {
   readCoachPlanner,
   writeCoachPlanner,
 } from '../../../../engines/coach/coach-planner.engine';
+import { coachTaskReminderKey } from '../../../../engines/coach/coach-week.engine';
 
 function setMasterNotifications(on: boolean): void {
   const settings = getDefaultSettings();
@@ -738,5 +740,143 @@ describe('клавиатура и закрытие меню snooze', () => {
     expect(container.querySelector('[data-planner="snooze-menu"]')).toBeNull();
     expect(document.activeElement).toBe(trigger);
     expect(container.querySelectorAll('[data-planner="item"]').length).toBeGreaterThan(0);
+  });
+});
+
+describe('очистка устаревших snooze-ключей задачи', () => {
+  const seedTaskAndCoachSnoozes = (id = 't1') => {
+    const task = taskOf(id)!;
+    const hm = taskReminderHm(task)!;
+    const taskKey = taskSnoozeKey(id, task.date.slice(0, 10), hm.hm);
+    const coachKey = coachSnoozeKey(coachTaskReminderKey(task)!);
+    const until = new Date(2026, 11, 15, 19, 30, 0, 0).getTime();
+    setNotifySnooze(taskKey, until, localStorage);
+    setNotifySnooze(coachKey, until, localStorage);
+    return { taskKey, coachKey, task };
+  };
+
+  it('смена времени в карточке снимает старый task-ключ', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfilePlannerTab />);
+    openSnooze(container, 't1');
+    fireEvent.click(container.querySelector('[data-planner="snooze-1h"]') as HTMLElement);
+    const oldKey = taskSnoozeKey('t1', seededToday, '18:30');
+    expect(readNotifySnooze(localStorage)).toHaveProperty(oldKey);
+
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="open"]') as HTMLElement);
+    fireEvent.change(container.querySelector('[data-planner="detail-time"]') as HTMLInputElement, {
+      target: { value: '20:00' },
+    });
+    fireEvent.click(container.querySelector('[data-planner="detail-save"]') as HTMLElement);
+
+    expect(taskOf('t1')?.time).toBe('20:00');
+    expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(localStorage.getItem(NOTIFY_SNOOZE_KEY) ?? '').not.toContain('18:30');
+  });
+
+  it('смена времени напоминания (reminder) снимает старый ключ', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfilePlannerTab />);
+    openSnooze(container, 't2');
+    fireEvent.click(container.querySelector('[data-planner="snooze-1h"]') as HTMLElement);
+    const oldKey = taskSnoozeKey('t2', seededToday, '09:00');
+    expect(readNotifySnooze(localStorage)).toHaveProperty(oldKey);
+
+    fireEvent.click(container.querySelector('[data-task-id="t2"] [data-planner="open"]') as HTMLElement);
+    fireEvent.change(container.querySelector('[data-planner="detail-reminder"]') as HTMLInputElement, {
+      target: { value: '10:15' },
+    });
+    fireEvent.click(container.querySelector('[data-planner="detail-save"]') as HTMLElement);
+
+    expect(taskOf('t2')?.reminder).toBe('10:15');
+    expect(readNotifySnooze(localStorage)).toEqual({});
+  });
+
+  it('перенос на следующий день снимает старый snooze', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfilePlannerTab />);
+    openSnooze(container, 't1');
+    fireEvent.click(container.querySelector('[data-planner="snooze-1h"]') as HTMLElement);
+    expect(readNotifySnooze(localStorage)).toHaveProperty(taskSnoozeKey('t1', seededToday, '18:30'));
+
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="move"]') as HTMLElement);
+    expect(taskOf('t1')?.date).toBe(shiftIsoDate(seededToday, 1));
+    expect(readNotifySnooze(localStorage)).toEqual({});
+  });
+
+  it('удаление задачи снимает старые task- и coach-ключи', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfilePlannerTab />);
+    seedTaskAndCoachSnoozes();
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="delete"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="delete"]') as HTMLElement);
+
+    expect(taskOf('t1')).toBeUndefined();
+    expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(localStorage.getItem(NOTIFY_SNOOZE_KEY) ?? '').not.toContain('t1');
+  });
+
+  it('переименование снимает старый coach-ключ, валидный task-ключ остаётся', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfilePlannerTab />);
+    const { taskKey, coachKey: oldCoachKey } = seedTaskAndCoachSnoozes();
+
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="open"]') as HTMLElement);
+    fireEvent.change(container.querySelector('[data-planner="detail-title"]') as HTMLInputElement, {
+      target: { value: 'Переименована' },
+    });
+    fireEvent.click(container.querySelector('[data-planner="detail-save"]') as HTMLElement);
+
+    const renamed = taskOf('t1')!;
+    expect(renamed.title).toBe('Переименована');
+    const newCoachKey = coachSnoozeKey(coachTaskReminderKey(renamed)!);
+    expect(newCoachKey).not.toBe(oldCoachKey);
+    const map = readNotifySnooze(localStorage);
+    expect(map[oldCoachKey]).toBeUndefined();
+    expect(map[taskKey]).toBeDefined();
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).not.toHaveProperty(oldCoachKey);
+  });
+
+  it('отметка «сделано» снимает старые task- и coach-ключи', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfilePlannerTab />);
+    seedTaskAndCoachSnoozes();
+
+    fireEvent.click(container.querySelector('[data-task-id="t1"] [data-planner="toggle"]') as HTMLElement);
+    expect(taskOf('t1')?.done).toBe(true);
+    expect(readNotifySnooze(localStorage)).toEqual({});
+  });
+
+  it('внешнее удаление задачи (storage) снимает устаревшие task- и coach-ключи', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    seed();
+    const { container } = render(<ProfilePlannerTab />);
+    const { taskKey, coachKey } = seedTaskAndCoachSnoozes();
+    expect(readNotifySnooze(localStorage)).toHaveProperty(taskKey);
+    expect(readNotifySnooze(localStorage)).toHaveProperty(coachKey);
+
+    // Другая вкладка/виджет удалили задачу; пришло только событие storage.
+    writeCoachPlanner(localStorage, emptyCoachPlanner());
+    fireEvent(window, new Event('storage'));
+
+    expect(readNotifySnooze(localStorage)).toEqual({});
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).not.toHaveProperty(taskKey);
+    expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).not.toHaveProperty(coachKey);
+    expect(notify.queue).toHaveBeenCalledTimes(1);
+    expect(taskOf('t1')).toBeUndefined();
+    expect(container.querySelector('[data-task-id="t1"]')).toBeNull();
   });
 });

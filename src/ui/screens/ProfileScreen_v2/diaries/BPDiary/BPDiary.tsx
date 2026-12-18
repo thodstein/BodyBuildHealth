@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ruCount, RU_ENTRIES, RU_MEASUREMENTS } from '../../../../../engines/ru-plural';
-import { colors } from '../../ui';
+import { colors, withAlpha } from '../../ui';
 import { NativeIcon } from '../../../../native/NativeIcons';
 import {
   btnBase,
@@ -257,7 +257,10 @@ const card: React.CSSProperties = {
   WebkitBackdropFilter: 'blur(18px) saturate(150%)',
 };
 const infoCard: React.CSSProperties = tintCard('rgba(59,130,246,.14)', 'rgba(59,130,246,.28)');
-const goodCard: React.CSSProperties = tintCard('rgba(34,197,94,.13)', 'rgba(34,197,94,.28)');
+const goodCard: React.CSSProperties = tintCard(
+  'rgba(var(--profile-accent-rgb, 52, 211, 153), 0.13)',
+  'rgba(var(--profile-accent-rgb, 52, 211, 153), 0.28)',
+);
 const warnCard: React.CSSProperties = tintCard('rgba(245,158,11,.14)', 'rgba(245,158,11,.28)');
 const esc = escapeHtml;
 
@@ -908,6 +911,7 @@ const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onData
   table { width: 100%; border-collapse: collapse; margin: 12px 0; }
   th { background: #1e40af; color: #fff; padding: 6px; }
   td { padding: 6px; border-bottom: 1px solid #e5e7eb; }
+  /* Печать/PDF — отдельный светлый документ без CSS-переменных темы: тёмно-зелёный для контраста на белом. */
   .normal { color: #16a34a; } .elevated { color: #f59e0b; } .high { color: #ef4444; } .crisis { color: #b91c1c; font-weight: bold; }
   .interpretation { padding: 10px; border-radius: 6px; margin: 12px 0; font-weight: 600; }
   .interpretation.normal { background: #dcfce7; border: 1px solid #16a34a; }
@@ -1290,7 +1294,7 @@ ${archiveNote}
             ['Пульсовое', ppAvg || null, undefined],
             ['Последнее', latest ? { s: latest.systolic, d: latest.diastolic } : null, latest ? bpColor : undefined],
             ['Класс', bpLabel, bpColor],
-            ['В норме', normalPct || null, normalPct >= 70 ? '#22c55e' : normalPct >= 40 ? '#f59e0b' : '#ef4444'],
+            ['В норме', normalPct || null, normalPct >= 70 ? colors.primary : normalPct >= 40 ? '#f59e0b' : '#ef4444'],
             ['Серия', streak.current || null, undefined],
             ['Цель', bpGoal ? `≤${bpGoal}` : null, undefined],
           ].map(([l, v, color]) => {
@@ -1311,9 +1315,9 @@ ${archiveNote}
                 className="diary-card"
                 style={{
                   ...statCard,
-                  border: `1px solid ${typeof color === 'string' ? `${color}30` : 'rgba(255,255,255,0.08)'}`,
-                  background: `linear-gradient(135deg, ${typeof color === 'string' ? `${color}14` : 'rgba(255,255,255,0.03)'} 0%, transparent 72%), rgba(28,28,32,0.74)`,
-                  borderLeft: typeof color === 'string' ? `2px solid ${color}88` : undefined,
+                  border: `1px solid ${typeof color === 'string' ? withAlpha(color, '30') : 'rgba(255,255,255,0.08)'}`,
+                  background: `linear-gradient(135deg, ${typeof color === 'string' ? withAlpha(color, '14') : 'rgba(255,255,255,0.03)'} 0%, transparent 72%), rgba(28,28,32,0.74)`,
+                  borderLeft: typeof color === 'string' ? `2px solid ${withAlpha(color, '88')}` : undefined,
                   position: 'relative',
                   overflow: 'hidden',
                 }}
@@ -1323,7 +1327,7 @@ ${archiveNote}
                   style={{
                     position: 'absolute',
                     inset: 0,
-                    background: `radial-gradient(380px 90px at 14% 0%, ${typeof color === 'string' ? `${color}14` : 'transparent'}, transparent 62%)`,
+                    background: `radial-gradient(380px 90px at 14% 0%, ${typeof color === 'string' ? withAlpha(color, '14') : 'transparent'}, transparent 62%)`,
                     pointerEvents: 'none',
                   }}
                 />
@@ -1418,7 +1422,8 @@ ${archiveNote}
                 <h3>🔗 Корреляции и лаги</h3>
                 {bpCorrelations.map((item, index) => (
                   <div key={`${item.label}-${item.lag}-${index}`}>
-                    {item.label}: <b style={{ color: item.r >= 0 ? '#ef4444' : '#22c55e' }}>r={item.r.toFixed(2)}</b> ·{' '}
+                    {item.label}:{' '}
+                    <b style={{ color: item.r >= 0 ? '#ef4444' : colors.primary }}>r={item.r.toFixed(2)}</b> ·{' '}
                     {item.lag ? 'лаг 1 день' : 'тот же день'} · n={item.n}
                   </div>
                 ))}
@@ -1597,7 +1602,7 @@ ${archiveNote}
               <div>
                 BP Load: <b>{bpLoad}%</b> измерений выше цели (130/80)
                 {bpLoad > 50 && <span style={{ color: '#ef4444' }}> — высокая нагрузка</span>}
-                {bpLoad <= 25 && <span style={{ color: '#22c55e' }}> — хорошо</span>}
+                {bpLoad <= 25 && <span style={{ color: colors.primary }}> — хорошо</span>}
               </div>
               <div>
                 Вариабельность (SD): систола <b>{variability.sysSD.toFixed(1)}</b>, диастола{' '}
@@ -1626,7 +1631,7 @@ ${archiveNote}
                       style={{
                         height: '100%',
                         width: `${pct}%`,
-                        background: Number(pct) >= 70 ? '#22c55e' : Number(pct) >= 40 ? '#f59e0b' : '#ef4444',
+                        background: Number(pct) >= 70 ? colors.primary : Number(pct) >= 40 ? '#f59e0b' : '#ef4444',
                       }}
                     />
                   </div>
@@ -1648,12 +1653,12 @@ ${archiveNote}
                   </div>
                   <div>
                     Разница: систола{' '}
-                    <b style={{ color: medsCompare.diffS > 0 ? '#22c55e' : '#ef4444' }}>
+                    <b style={{ color: medsCompare.diffS > 0 ? colors.primary : '#ef4444' }}>
                       {medsCompare.diffS > 0 ? '−' : '+'}
                       {Math.abs(medsCompare.diffS)}
                     </b>
                     , диастола{' '}
-                    <b style={{ color: medsCompare.diffD > 0 ? '#22c55e' : '#ef4444' }}>
+                    <b style={{ color: medsCompare.diffD > 0 ? colors.primary : '#ef4444' }}>
                       {medsCompare.diffD > 0 ? '−' : '+'}
                       {Math.abs(medsCompare.diffD)}
                     </b>
@@ -1701,7 +1706,7 @@ ${archiveNote}
                       width: `${homeAdherence.completenessPct}%`,
                       background:
                         homeAdherence.completenessPct >= 70
-                          ? '#22c55e'
+                          ? colors.primary
                           : homeAdherence.completenessPct >= 40
                             ? '#f59e0b'
                             : '#ef4444',
@@ -1726,7 +1731,7 @@ ${archiveNote}
                         borderRadius: 12,
                         textAlign: 'center',
                         background: 'rgba(255,255,255,0.04)',
-                        border: `1px solid ${day.morning && day.evening ? 'rgba(34,197,94,.4)' : day.readings.length ? 'rgba(245,158,11,.35)' : 'rgba(255,255,255,0.09)'}`,
+                        border: `1px solid ${day.morning && day.evening ? withAlpha(colors.primary, '66') : day.readings.length ? 'rgba(245,158,11,.35)' : 'rgba(255,255,255,0.09)'}`,
                       }}
                     >
                       <small
@@ -1748,7 +1753,11 @@ ${archiveNote}
                         style={{
                           fontSize: 10.5,
                           color:
-                            day.morning && day.evening ? '#22c55e' : day.readings.length ? '#f59e0b' : colors.textMuted,
+                            day.morning && day.evening
+                              ? colors.primary
+                              : day.readings.length
+                                ? '#f59e0b'
+                                : colors.textMuted,
                         }}
                       >
                         {day.morning && day.evening ? '✓✓' : day.morning ? '☀' : day.evening ? '🌆' : '·'}
@@ -1809,7 +1818,7 @@ ${archiveNote}
                   </div>
                   <div style={{ marginTop: 8, fontSize: 13 }}>
                     Разница систолы:{' '}
-                    <b style={{ color: Math.abs(morningEvening.diffS) >= 10 ? '#f59e0b' : '#22c55e' }}>
+                    <b style={{ color: Math.abs(morningEvening.diffS) >= 10 ? '#f59e0b' : colors.primary }}>
                       {morningEvening.diffS > 0 ? '+' : ''}
                       {morningEvening.diffS}
                     </b>
@@ -1825,7 +1834,7 @@ ${archiveNote}
                     </div>
                   )}
                   {morningEvening.pattern === 'similar' && (
-                    <div style={{ color: '#22c55e', marginTop: 6, fontSize: 13 }}>
+                    <div style={{ color: colors.primary, marginTop: 6, fontSize: 13 }}>
                       Утро и вечер сопоставимы — стабильный суточный профиль.
                     </div>
                   )}
@@ -1855,7 +1864,7 @@ ${archiveNote}
                         borderRadius: 12,
                         background: 'rgba(255,255,255,0.04)',
                         marginBottom: 8,
-                        borderLeft: `3px solid ${pair.isOrthostatic ? '#ef4444' : '#22c55e'}`,
+                        borderLeft: `3px solid ${pair.isOrthostatic ? '#ef4444' : colors.primary}`,
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
@@ -1899,9 +1908,9 @@ ${archiveNote}
                             ? 'rgba(239,68,68,.2)'
                             : cardioRisk.level === 'moderate'
                               ? 'rgba(245,158,11,.2)'
-                              : 'rgba(34,197,94,.2)',
+                              : withAlpha(colors.primary, '33'),
                         color: '#fff',
-                        border: `1px solid ${cardioRisk.level === 'high' ? '#ef444466' : cardioRisk.level === 'moderate' ? '#f59e0b66' : '#22c55e66'}`,
+                        border: `1px solid ${cardioRisk.level === 'high' ? '#ef444466' : cardioRisk.level === 'moderate' ? '#f59e0b66' : withAlpha(colors.primary, '66')}`,
                         boxShadow: '0 2px 10px rgba(0,0,0,0.25)',
                       }}
                     >
@@ -2029,7 +2038,7 @@ ${archiveNote}
                 </div>
               )}
               {!circadian.isNonDipper && circadian.morning.avgS > 0 && (
-                <div style={{ color: '#22c55e', marginTop: 8, fontSize: 13 }}>
+                <div style={{ color: colors.primary, marginTop: 8, fontSize: 13 }}>
                   ✓ Dipper: нормальное ночное снижение АД
                 </div>
               )}
@@ -2123,7 +2132,7 @@ ${archiveNote}
                 </div>
               )}
               {bpClass === 'normal' && (
-                <div style={{ color: '#22c55e', marginTop: 6 }}>✓ АД в норме. Продолжайте в том же духе!</div>
+                <div style={{ color: colors.primary, marginTop: 6 }}>✓ АД в норме. Продолжайте в том же духе!</div>
               )}
             </section>
           </>
@@ -2442,9 +2451,9 @@ ${archiveNote}
                 minHeight: 44,
                 padding: '8px 12px',
                 borderRadius: 12,
-                border: `1px solid ${draft.medicationTaken ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.11)'}`,
-                background: draft.medicationTaken ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.04)',
-                color: draft.medicationTaken ? '#86efac' : colors.text,
+                border: `1px solid ${draft.medicationTaken ? withAlpha(colors.primary, '73') : 'rgba(255,255,255,0.11)'}`,
+                background: draft.medicationTaken ? withAlpha(colors.primary, '1f') : 'rgba(255,255,255,0.04)',
+                color: draft.medicationTaken ? colors.primary : colors.text,
                 cursor: 'pointer',
                 fontFamily: 'inherit',
                 fontWeight: 600,

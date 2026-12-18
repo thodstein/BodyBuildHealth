@@ -31,7 +31,7 @@ import { coachLocalDayOf, type CoachAthlete } from '../../../engines/coach/coach
 import type { CoachNote } from '../../../engines/coach/coach-notes.engine';
 import type { CoachLogEntry } from '../../../engines/coach/coach-athlete-log.engine';
 
-const ACCENT = '#22d3ee';
+const ACCENT = colors.primary;
 
 export type CoachReportPeriodKind = '7d' | '30d' | '90d' | 'custom';
 
@@ -379,15 +379,15 @@ function rangeRu(from: string, to: string): string {
     : `${formatIsoDateRu(from)}–${formatIsoDateRu(to)}`;
 }
 
-/** Пресет периода: 7д — календарная неделя Пн–Вс от weekAnchor, 30/90д — по сегодня. */
+/** Пресет периода: 7д — календарная неделя Пн–Вс от anchor, 30/90д — окно по anchor (по умолчанию сегодня). */
 export function presetCoachReportPeriod(
   kind: Exclude<CoachReportPeriodKind, 'custom'>,
   today: string,
   weekAnchor?: string,
 ): ReportPeriod {
   const base = isIsoDate(today) ? today : localIsoDate();
+  const anchor = weekAnchor && isIsoDate(weekAnchor) ? weekAnchor : base;
   if (kind === '7d') {
-    const anchor = weekAnchor && isIsoDate(weekAnchor) ? weekAnchor : base;
     const d = parseLocalIsoDate(anchor);
     const offset = d ? (d.getDay() + 6) % 7 : 0;
     const from = shiftIsoDate(anchor, -offset);
@@ -395,8 +395,8 @@ export function presetCoachReportPeriod(
     return { from, to, label: `неделя ${rangeRu(from, to)}` };
   }
   const days = kind === '30d' ? 30 : 90;
-  const from = shiftIsoDate(base, -(days - 1));
-  return { from, to: base, label: `${days} дней ${rangeRu(from, base)}` };
+  const from = shiftIsoDate(anchor, -(days - 1));
+  return { from, to: anchor, label: `${days} дней ${rangeRu(from, anchor)}` };
 }
 
 /** Произвольный период: обе даты — настоящие календарные, начало не позже конца. */
@@ -429,7 +429,9 @@ export function customCoachReportPeriod(
 export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceLine, onClose }: CoachReportSheetProps) {
   const today = localIsoDate();
   const [kind, setKind] = useState<CoachReportPeriodKind>('7d');
-  const [weekAnchor, setWeekAnchor] = useState<string>(() => localIsoDate());
+  // Якорь листания — смещение от «сегодня» (всегда <= 0). Так смена суток не
+  // оставляет якорь вчерашним, а листание вперёд не уходит в будущее.
+  const [anchorOffsetDays, setAnchorOffsetDays] = useState(0);
   const [customFrom, setCustomFrom] = useState<string>(() => shiftIsoDate(localIsoDate(), -29));
   const [customTo, setCustomTo] = useState<string>(() => localIsoDate());
   const [sessions, setSessions] = useState<ReportSession[] | null>(null);
@@ -465,10 +467,13 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
     };
   }, [spaceId, reloadTick]);
 
+  const anchor = shiftIsoDate(today, Math.min(0, anchorOffsetDays));
+  const anchorAtToday = anchor >= today;
+
   const periodResult = useMemo(() => {
     if (kind === 'custom') return customCoachReportPeriod(customFrom, customTo);
-    return { period: presetCoachReportPeriod(kind, today, weekAnchor), error: null as string | null };
-  }, [kind, today, weekAnchor, customFrom, customTo]);
+    return { period: presetCoachReportPeriod(kind, today, anchor), error: null as string | null };
+  }, [kind, today, anchor, customFrom, customTo]);
   const period = periodResult.period;
   const periodError = periodResult.error;
 
@@ -502,6 +507,16 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
   const html = useMemo(() => (report ? buildCoachReportHtml(report) : ''), [report]);
   const fileBase = `${athlete.name.replace(/[^\p{L}\p{N}_-]+/gu, '_')}_${period?.from ?? today}_${period?.to ?? today}`;
   const printLabel = isNativeApp() ? 'Печать / HTML' : 'Печать / PDF';
+  /** Шаг листания периода: неделя/30/90 дней — тот же якорь, что и у пресета. */
+  const navDays = kind === '7d' ? 7 : kind === '30d' ? 30 : 90;
+  const navLabel = kind === '7d' ? 'Неделя' : kind === '30d' ? '30 дней' : '90 дней';
+  /** Сдвиг якоря в пределах прошлого: newAnchor = shiftIsoDate(anchor, step), не позже сегодня. */
+  const stepAnchor = (deltaDays: number) => {
+    setAnchorOffsetDays((offset) => {
+      const nextOffset = Math.min(0, offset) + deltaDays;
+      return Math.min(0, nextOffset);
+    });
+  };
 
   const share = async (action: 'print' | 'save' | 'copy' | 'csv' | 'xlsx') => {
     if (!report) return;
@@ -570,25 +585,32 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
         ))}
       </div>
 
-      {kind === '7d' && (
+      {kind !== 'custom' && (
         <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
           <button
             type="button"
             data-coach="report-prev-week"
-            aria-label="Предыдущая неделя"
-            onClick={() => setWeekAnchor((d) => shiftIsoDate(d, -7))}
+            aria-label={kind === '7d' ? 'Предыдущая неделя' : `Предыдущие ${navDays} дней`}
+            onClick={() => stepAnchor(-navDays)}
             style={{ ...btn('ghost'), fontSize: 11.5, padding: '6px 10px' }}
           >
-            ← Неделя
+            ← {navLabel}
           </button>
           <button
             type="button"
             data-coach="report-next-week"
-            aria-label="Следующая неделя"
-            onClick={() => setWeekAnchor((d) => shiftIsoDate(d, 7))}
-            style={{ ...btn('ghost'), fontSize: 11.5, padding: '6px 10px' }}
+            aria-label={kind === '7d' ? 'Следующая неделя' : `Следующие ${navDays} дней`}
+            disabled={anchorAtToday}
+            aria-disabled={anchorAtToday}
+            onClick={() => stepAnchor(navDays)}
+            style={{
+              ...btn('ghost'),
+              fontSize: 11.5,
+              padding: '6px 10px',
+              ...(anchorAtToday ? { opacity: 0.45, cursor: 'default' } : {}),
+            }}
           >
-            Неделя →
+            {navLabel} →
           </button>
         </div>
       )}

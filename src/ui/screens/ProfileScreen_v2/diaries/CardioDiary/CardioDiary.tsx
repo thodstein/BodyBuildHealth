@@ -6,7 +6,7 @@
  * Единый источник с кардио-конструктором — записи видны и там, и здесь.
  */
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { colors, glassCard, inputStyle, labelStyle, selectStyle } from '../../ui';
+import { colors, glassCard, inputStyle, labelStyle, selectStyle, withAlpha } from '../../ui';
 import { NativeIcon } from '../../../../native/NativeIcons';
 import {
   btnBase,
@@ -73,13 +73,18 @@ import {
 import type { DiaryWindowProps } from '../../DiaryWindow';
 import { parseCardioImport, CARDIO_IMPORT_INSTRUCTIONS } from '../../../../../engines/cardio-import.engine';
 
-const ACCENT = '#4ade80';
+const ACCENT = colors.primary;
 
-const HINT_COLOR: Record<string, string> = { test: '#4ade80', deload: '#fbbf24', taper: '#eab308', peak: '#f87171' };
+const HINT_COLOR: Record<string, string> = {
+  test: colors.primary,
+  deload: '#fbbf24',
+  taper: '#eab308',
+  peak: '#f87171',
+};
 const HINT_ICON: Record<string, string> = { test: '🔬', deload: '🧘', taper: '📉', peak: '🎭' };
 
 const TYPES: { id: CardioType; label: string; color: string }[] = [
-  { id: 'zone2', label: 'Zone 2', color: '#4ade80' },
+  { id: 'zone2', label: 'Zone 2', color: colors.primary },
   { id: 'miss', label: 'MISS', color: '#60a5fa' },
   { id: 'hiit', label: 'HIIT', color: '#a78bfa' },
   { id: 'recovery', label: 'Recovery', color: '#94a3b8' },
@@ -692,10 +697,11 @@ const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
 <meta charset="utf-8">
 <title>Кардио-дневник</title>
 <style>
+  /* Печать/PDF — отдельный светлый документ без CSS-переменных темы: тёмно-зелёный для контраста на белом. */
   body { font-family: 'Segoe UI', Arial, sans-serif; margin: 20px; color: #333; }
   h1 { color: #15803d; border-bottom: 2px solid #15803d; padding-bottom: 8px; }
   .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 12px 0; }
-  .card { padding: 8px 12px; border-radius: 6px; border-left: 4px solid #4ade80; background: #f0fdf4; }
+  .card { padding: 8px 12px; border-radius: 6px; border-left: 4px solid #15803d; background: #f0fdf4; }
   table { width: 100%; border-collapse: collapse; margin: 12px 0; }
   th { background: #15803d; color: #fff; padding: 6px; }
   td { padding: 6px; border-bottom: 1px solid #e5e7eb; }
@@ -737,7 +743,7 @@ ${archiveNote}
       tabIndex={-1}
       style={{
         ...diaryShell(ACCENT),
-        background: `radial-gradient(1000px 560px at 14% -12%, rgba(74,222,128,0.14), transparent 64%), radial-gradient(760px 460px at 100% -6%, rgba(74,222,128,0.08), transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a`,
+        background: `radial-gradient(1000px 560px at 14% -12%, ${withAlpha(ACCENT, '24')}, transparent 64%), radial-gradient(760px 460px at 100% -6%, ${withAlpha(ACCENT, '14')}, transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a`,
       }}
     >
       <style>{`
@@ -745,7 +751,7 @@ ${archiveNote}
         .cardio-window::-webkit-scrollbar { width: 10px; height: 10px; }
         .cardio-window::-webkit-scrollbar-track { background: transparent; }
         .cardio-window::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
-        .cardio-window::-webkit-scrollbar-thumb:hover { background: rgba(74,222,128,0.38); background-clip: content-box; }
+        .cardio-window::-webkit-scrollbar-thumb:hover { background: ${withAlpha(ACCENT, '61')}; background-clip: content-box; }
         .diary-card { transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
         .diary-card:hover { transform: translateY(-1px); box-shadow: 0 12px 32px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.06); }
       `}</style>
@@ -810,8 +816,8 @@ ${archiveNote}
                 fontSize: 11,
                 fontWeight: 700,
                 color: ACCENT,
-                background: `${ACCENT}14`,
-                border: `1px solid ${ACCENT}30`,
+                background: withAlpha(ACCENT, '14'),
+                border: `1px solid ${withAlpha(ACCENT, '30')}`,
                 borderRadius: 999,
                 padding: '3px 10px',
                 letterSpacing: '0.2px',
@@ -833,7 +839,7 @@ ${archiveNote}
             aria-label="Архив кардио"
             data-cardio-archive-count={archiveEntries.length}
             tabIndex={-1}
-            style={{ ...glassCard, padding: 16, marginBottom: 12, borderColor: 'rgba(74,222,128,0.35)' }}
+            style={{ ...glassCard, padding: 16, marginBottom: 12, borderColor: withAlpha(ACCENT, '59') }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
               <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>🗄 Архив кардио</h3>
@@ -971,9 +977,9 @@ ${archiveNote}
                 style={{
                   height: '100%',
                   width: `${Math.max(6, Math.min(100, adherence.pctMinutes))}%`,
-                  background: `linear-gradient(90deg, ${ACCENT}99, ${ACCENT})`,
+                  background: `linear-gradient(90deg, ${withAlpha(ACCENT, '99')}, ${ACCENT})`,
                   borderRadius: 999,
-                  boxShadow: `0 0 12px ${ACCENT}66`,
+                  boxShadow: `0 0 12px ${withAlpha(ACCENT, '66')}`,
                   transition: 'width 0.4s ease',
                 }}
               />
@@ -997,8 +1003,8 @@ ${archiveNote}
               ...glassCard,
               padding: 15,
               marginBottom: 12,
-              borderColor: 'rgba(74,222,128,0.4)',
-              boxShadow: '0 10px 28px rgba(0,0,0,0.3), 0 0 0 1px rgba(74,222,128,0.08)',
+              borderColor: withAlpha(ACCENT, '66'),
+              boxShadow: `0 10px 28px rgba(0,0,0,0.3), 0 0 0 1px ${withAlpha(ACCENT, '14')}`,
             }}
           >
             <div style={{ ...labelStyle, marginBottom: 7, fontSize: 12 }}>
@@ -1050,8 +1056,8 @@ ${archiveNote}
               className="diary-card"
               style={{
                 ...statCard,
-                background: `linear-gradient(135deg, ${ACCENT}15, transparent 68%), rgba(24,24,30,0.8)`,
-                borderLeft: `2px solid ${ACCENT}88`,
+                background: `linear-gradient(135deg, ${withAlpha(ACCENT, '15')}, transparent 68%), rgba(24,24,30,0.8)`,
+                borderLeft: `2px solid ${withAlpha(ACCENT, '88')}`,
                 position: 'relative',
                 overflow: 'hidden',
               }}
@@ -1061,7 +1067,7 @@ ${archiveNote}
                 style={{
                   position: 'absolute',
                   inset: 0,
-                  background: `radial-gradient(420px 90px at 14% 0%, ${ACCENT}14, transparent 62%)`,
+                  background: `radial-gradient(420px 90px at 14% 0%, ${withAlpha(ACCENT, '14')}, transparent 62%)`,
                   pointerEvents: 'none',
                 }}
               />
@@ -1122,7 +1128,7 @@ ${archiveNote}
                       <div
                         style={{
                           height: `${Math.max(8, (w.mean / maxMean) * 30)}px`,
-                          background: `linear-gradient(180deg, ${ACCENT}, #16a34a)`,
+                          background: `linear-gradient(180deg, ${withAlpha(ACCENT, 'cc')}, ${ACCENT})`,
                           borderRadius: 5,
                           marginBottom: 5,
                           opacity: 0.92,
@@ -1191,8 +1197,8 @@ ${archiveNote}
             ...glassCard,
             padding: 15,
             marginBottom: 14,
-            border: `1px solid ${ACCENT}22`,
-            background: `linear-gradient(135deg, ${ACCENT}0f, transparent 68%), rgba(28,28,32,0.74)`,
+            border: `1px solid ${withAlpha(ACCENT, '22')}`,
+            background: `linear-gradient(135deg, ${withAlpha(ACCENT, '0f')}, transparent 68%), rgba(28,28,32,0.74)`,
           }}
         >
           <div style={{ ...sectionTitle, color: ACCENT, marginBottom: 10 }}>✍️ Записать сессию</div>
@@ -1213,7 +1219,7 @@ ${archiveNote}
                   key={t.id}
                   style={
                     type === t.id
-                      ? { ...chipActive(ACCENT), color: t.color, borderColor: `${t.color}88` }
+                      ? { ...chipActive(ACCENT), color: t.color, borderColor: withAlpha(t.color, '88') }
                       : chip(ACCENT)
                   }
                   onClick={() => setType(t.id)}
@@ -1383,8 +1389,8 @@ ${archiveNote}
             ...glassCard,
             padding: 16,
             marginBottom: 14,
-            border: `1px solid ${ACCENT}22`,
-            background: `linear-gradient(135deg, ${ACCENT}0d, transparent 70%), rgba(24,24,30,0.8)`,
+            border: `1px solid ${withAlpha(ACCENT, '22')}`,
+            background: `linear-gradient(135deg, ${withAlpha(ACCENT, '0d')}, transparent 70%), rgba(24,24,30,0.8)`,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
@@ -1440,15 +1446,15 @@ ${archiveNote}
                 marginTop: 12,
                 padding: 13,
                 borderRadius: 14,
-                background: importPreview.entries.length ? 'rgba(74,222,128,0.09)' : 'rgba(239,68,68,0.09)',
-                border: `1px solid ${importPreview.entries.length ? 'rgba(74,222,128,0.28)' : 'rgba(239,68,68,0.28)'}`,
+                background: importPreview.entries.length ? withAlpha(ACCENT, '17') : 'rgba(239,68,68,0.09)',
+                border: `1px solid ${importPreview.entries.length ? withAlpha(ACCENT, '47') : 'rgba(239,68,68,0.28)'}`,
               }}
             >
               <div
                 style={{
                   fontSize: 12.5,
                   fontWeight: 800,
-                  color: importPreview.entries.length ? '#4ade80' : '#f87171',
+                  color: importPreview.entries.length ? ACCENT : '#f87171',
                   marginBottom: 7,
                   fontVariantNumeric: 'tabular-nums',
                 }}

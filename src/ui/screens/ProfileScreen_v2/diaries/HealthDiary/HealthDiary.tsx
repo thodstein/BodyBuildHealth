@@ -320,6 +320,57 @@ function archiveEntrySummary(entry: UnifiedHealthEntry): string {
   return parts.length ? parts.join(' · ') : 'Без показателей';
 }
 
+const HEALTH_DISCLAIMER_LINE = '— Сгенерировано приложением, не заменяет консультацию врача. —';
+const ARCHIVE_EXPORT_NOTE =
+  'Записи архива в расчёт и план не входят: анализ и рекомендации построены только по live-записям дневника.';
+
+/** Секция архива для TXT-экспорта: считаем архив отдельно и перечисляем записи честно. */
+function archiveExportSection(entries: UnifiedHealthEntry[]): string {
+  const ordered = [...entries].sort((a, b) => String(b.date ?? '').localeCompare(String(a.date ?? '')));
+  const lines = ['', `— Архив (записи старше лимита ${UNIFIED_HEALTH_CAP}): ${ordered.length} —`, ARCHIVE_EXPORT_NOTE];
+  if (ordered.length === 0) {
+    lines.push('Архив пуст.');
+    return lines.join('\n');
+  }
+  for (const entry of ordered) {
+    const parts = [archiveEntrySummary(entry)];
+    if (entry.notes) parts.push(`Заметка: ${entry.notes}`);
+    lines.push(`- ${entry.date}: ${parts.join(' · ')}`);
+  }
+  return lines.join('\n');
+}
+
+/** Вставляет секцию архива перед финальным дисклеймером, сохраняя его последней строкой. */
+function insertArchiveBeforeDisclaimer(baseText: string, archiveSection: string): string {
+  const lines = baseText.split('\n');
+  let end = lines.length;
+  while (end > 0 && lines[end - 1].trim() === '') end--;
+  const hasDisclaimer = end > 0 && lines[end - 1].trim() === HEALTH_DISCLAIMER_LINE;
+  const disclaimerLine = hasDisclaimer ? lines[end - 1] : '';
+  if (hasDisclaimer) {
+    end -= 1;
+    while (end > 0 && lines[end - 1].trim() === '') end--;
+  }
+  if (!archiveSection) return baseText;
+  const head = lines.slice(0, end).join('\n');
+  const separator = head ? '\n' : '';
+  const tail = hasDisclaimer ? `\n\n${disclaimerLine}` : '';
+  return `${head}${separator}${archiveSection}${tail}`;
+}
+
+/** Live-записи + архив в одном списке для CSV/HTML-экспорта (свежий порядок по дате). */
+function mergeExportEntries(rows: UnifiedHealthEntry[], archive: UnifiedHealthEntry[]) {
+  return [
+    ...rows.map((entry) => ({ entry, archived: false })),
+    ...archive.map((entry) => ({ entry, archived: true })),
+  ].sort((a, b) => b.entry.date.localeCompare(a.entry.date));
+}
+
+/** Alpha-заливка мини-чарта через withAlpha: var()-цвет не превращается в невалидный `var(...)12`. */
+export function miniChartFill(color: string): string {
+  return withAlpha(color, '12');
+}
+
 /** Индекс здоровья из реальных данных (профиль v2, дневники, labs, тренировки) с безопасными фолбэками. */
 function computeRealHealthScore(): HealthScoreOutput {
   let settings: UnifiedSettings | null = null;
@@ -672,7 +723,7 @@ const EntryEditor: React.FC<{
           </label>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 280px', gap: 12, marginBottom: 10 }}>
-          <FieldGroup title="Суставная боль: VAS 0–10 по каждой зоне" color="#22c55e">
+          <FieldGroup title="Суставная боль: VAS 0–10 по каждой зоне" color={colors.primary}>
             <div style={{ display: 'grid', gap: 6 }}>
               {PAIN_ZONES.map((z) => {
                 const value = painZones[z.id] || 0;
@@ -720,7 +771,7 @@ const EntryEditor: React.FC<{
           </div>
         </div>
         {draft.pain && (
-          <FieldGroup title="Детали боли" color="#22c55e">
+          <FieldGroup title="Детали боли" color={colors.primary}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
               <input
                 placeholder="Время (утро/день/вечер)"
@@ -1244,17 +1295,9 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     toastStore.success('🗺 Зоны боли сохранены в запись за сегодня');
   };
   const fields = useMemo(() => rows.map(entryFields), [rows]);
-  // Архив (записи сверх лимита 365) читаем безопасно, показываем панель и включаем в экспорт.
-  const archiveEntries = useMemo(() => getUnifiedHealthArchived(), [rows]);
+  // Архив (записи сверх лимита 365) читаем безопасно; перечитываем при открытии панели и в экспортах.
+  const archiveEntries = useMemo(() => getUnifiedHealthArchived(), [rows, archiveOpen]);
   const archivedCount = archiveEntries.length;
-  const exportEntries = useMemo(
-    () =>
-      [
-        ...rows.map((entry) => ({ entry, archived: false })),
-        ...archiveEntries.map((entry) => ({ entry, archived: true })),
-      ].sort((a, b) => b.entry.date.localeCompare(a.entry.date)),
-    [rows, archiveEntries],
-  );
   // Диапазон (7/30/90) для статов, диаграмм и инсайтов; поиск влияет только на таблицу
   const rangeFields = useMemo(() => {
     if (range === 'all') return fields;
@@ -1390,11 +1433,10 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     saveHealthPlan(fresh);
   };
   const exportPlan = async () => {
-    const outcome = await downloadText(
-      `health-plan-${todayIso()}.txt`,
-      exportHealthPlanText(plan, analyzeHealthProfile(rows, planCtx)),
-      'text/plain;charset=utf-8',
-    );
+    const archive = getUnifiedHealthArchived();
+    const baseText = exportHealthPlanText(plan, analyzeHealthProfile(rows, planCtx));
+    const text = insertArchiveBeforeDisclaimer(baseText, archiveExportSection(archive));
+    const outcome = await downloadText(`health-plan-${todayIso()}.txt`, text, 'text/plain;charset=utf-8');
     if (outcome === 'failed') {
       toastStore.error('⚠ Не удалось сохранить план улучшений');
       return;
@@ -1402,11 +1444,10 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     toastStore.success('📄 План улучшений экспортирован');
   };
   const exportReport = async () => {
-    const outcome = await downloadText(
-      `health-report-${todayIso()}.txt`,
-      exportHealthReportText(analyzeHealthProfile(rows, planCtx), plan),
-      'text/plain;charset=utf-8',
-    );
+    const archive = getUnifiedHealthArchived();
+    const baseText = exportHealthReportText(analyzeHealthProfile(rows, planCtx), plan);
+    const text = insertArchiveBeforeDisclaimer(baseText, archiveExportSection(archive));
+    const outcome = await downloadText(`health-report-${todayIso()}.txt`, text, 'text/plain;charset=utf-8');
     if (outcome === 'failed') {
       toastStore.error('⚠ Не удалось сохранить отчёт по здоровью');
       return;
@@ -1438,7 +1479,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   const exportCsv = async () => {
     const zoneLabels = PAIN_ZONES.map((z) => z.label);
     const header = ['Дата', 'Боль', ...zoneLabels, 'Симптомы', 'Нейро', 'Акне', 'Гемат', 'Заметка', 'Архив'];
-    const body = exportEntries.map(({ entry: e, archived }) => {
+    const body = mergeExportEntries(rows, getUnifiedHealthArchived()).map(({ entry: e, archived }) => {
       const zones = PAIN_ZONES.map((z) => e.pain?.zones?.[z.id] || 0);
       const symptoms = (Array.isArray(e.symptoms) ? e.symptoms : [])
         .map((s) => `${s.name} ${s.severity}/5${s.duration ? ` (${s.duration})` : ''}`)
@@ -1466,11 +1507,12 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
   };
   const printPdf = () => {
     const zoneCols = PAIN_ZONES.map((z) => `<th>${escapeHtml(z.label)}</th>`).join('');
+    const archive = getUnifiedHealthArchived();
     const archiveNote =
-      archivedCount > 0
-        ? `<p>В таблицу включены записи архива: ${archivedCount} (старше лимита ${UNIFIED_HEALTH_CAP}).</p>`
+      archive.length > 0
+        ? `<p>В таблицу включены записи архива: ${archive.length} (старше лимита ${UNIFIED_HEALTH_CAP}).</p>`
         : '';
-    const rowsHtml = exportEntries
+    const rowsHtml = mergeExportEntries(rows, archive)
       .map(({ entry: e, archived }) => {
         const zones = PAIN_ZONES.map((z) => `<td>${htmlScore(e.pain?.zones?.[z.id])}</td>`).join('');
         const symptoms = (Array.isArray(e.symptoms) ? e.symptoms : [])
@@ -1576,10 +1618,10 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
     : 0;
   const healthScore = useMemo(computeRealHealthScore, [rows]);
   const scoreColor =
-    healthScore.overallScore >= 70 ? colors.green : healthScore.overallScore >= 45 ? colors.warning : colors.danger;
+    healthScore.overallScore >= 70 ? colors.primary : healthScore.overallScore >= 45 ? colors.warning : colors.danger;
   const scoreDim =
     healthScore.overallScore >= 70
-      ? colors.greenDim
+      ? withAlpha(colors.primary, '26')
       : healthScore.overallScore >= 45
         ? colors.warningDim
         : colors.dangerDim;
@@ -1793,7 +1835,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                     ['critical', '🔴', '#ef4444'],
                     ['high', '🟠', '#f97316'],
                     ['medium', '🟡', '#f59e0b'],
-                    ['low', '🟢', '#22c55e'],
+                    ['low', '🟢', colors.primary],
                   ] as const
                 ).map(([label, icon, c]) => (
                   <span
@@ -1802,10 +1844,10 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                       fontSize: 11,
                       fontWeight: 800,
                       color: '#fff',
-                      background: `${c}26`,
+                      background: withAlpha(c, '26'),
                       borderRadius: 999,
                       padding: '4px 11px',
-                      border: `1px solid ${c}45`,
+                      border: `1px solid ${withAlpha(c, '45')}`,
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
@@ -1834,7 +1876,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                           ? '#f97316'
                           : r.priority === 'medium'
                             ? '#f59e0b'
-                            : '#22c55e';
+                            : colors.primary;
                     const supportable =
                       onNavigate &&
                       (r.domain === 'pain' || r.domain === 'neuro' || r.domain === 'hemato' || r.domain === 'acne');
@@ -1845,7 +1887,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                           padding: '7px 10px',
                           borderRadius: 10,
                           background: 'rgba(255,255,255,0.03)',
-                          border: `1px solid ${c}44`,
+                          border: `1px solid ${withAlpha(c, '44')}`,
                           opacity: done ? 0.6 : 1,
                         }}
                       >
@@ -1873,7 +1915,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                               cursor: 'pointer',
                               borderRadius: 12,
                               border: `1px solid ${done ? c : 'rgba(255,255,255,0.18)'}`,
-                              background: done ? `${c}26` : 'rgba(255,255,255,0.04)',
+                              background: done ? withAlpha(c, '26') : 'rgba(255,255,255,0.04)',
                               color: done ? c : 'rgba(255,255,255,0.4)',
                               fontSize: 18,
                               fontWeight: 800,
@@ -1936,7 +1978,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
           >
             {[
               ['Записей', rows.length, '#60a5fa'],
-              ['Боль', stats.pain ? `${stats.pain.avg}/${PAIN_MAX}` : '—', '#22c55e'],
+              ['Боль', stats.pain ? `${stats.pain.avg}/${PAIN_MAX}` : '—', colors.primary],
               ['Нейро', stats.neuro ? `${stats.neuro.avg}/10` : '—', '#ef4444'],
               ['Акне', stats.acne ? `${stats.acne.avg}/12` : '—', '#f97316'],
               ['Гемат', stats.hemato ? `${stats.hemato.avg}/8` : '—', '#3b82f6'],
@@ -1948,9 +1990,9 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                 className="diary-card"
                 style={{
                   ...statCard,
-                  border: `1px solid ${String(color)}35`,
-                  background: `linear-gradient(135deg, ${String(color)}16, transparent 70%), rgba(24,24,30,0.8)`,
-                  borderLeft: `2px solid ${String(color)}88`,
+                  border: `1px solid ${withAlpha(String(color), '35')}`,
+                  background: `linear-gradient(135deg, ${withAlpha(String(color), '16')}, transparent 70%), rgba(24,24,30,0.8)`,
+                  borderLeft: `2px solid ${withAlpha(String(color), '88')}`,
                   position: 'relative',
                   overflow: 'hidden',
                 }}
@@ -1960,7 +2002,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                   style={{
                     position: 'absolute',
                     inset: 0,
-                    background: `radial-gradient(360px 80px at 14% 0%, ${String(color)}14, transparent 62%)`,
+                    background: `radial-gradient(360px 80px at 14% 0%, ${withAlpha(String(color), '14')}, transparent 62%)`,
                     pointerEvents: 'none',
                   }}
                 />
@@ -2015,10 +2057,14 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                     fontWeight: 800,
                     color: '#fff',
                     background:
-                      v >= 70 ? 'rgba(34,197,94,0.16)' : v >= 45 ? 'rgba(245,158,11,0.16)' : 'rgba(239,68,68,0.16)',
+                      v >= 70
+                        ? withAlpha(colors.primary, '29')
+                        : v >= 45
+                          ? 'rgba(245,158,11,0.16)'
+                          : 'rgba(239,68,68,0.16)',
                     borderRadius: 999,
                     padding: '4px 11px',
-                    border: `1px solid ${v >= 70 ? 'rgba(34,197,94,0.3)' : v >= 45 ? 'rgba(245,158,11,0.3)' : 'rgba(239,68,68,0.3)'}`,
+                    border: `1px solid ${v >= 70 ? withAlpha(colors.primary, '4d') : v >= 45 ? 'rgba(245,158,11,0.3)' : 'rgba(239,68,68,0.3)'}`,
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
@@ -2057,24 +2103,24 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                 y={190 - (normal?.high || 20) * 2.25}
                 width="540"
                 height={((normal?.high || 20) - (normal?.low || 0)) * 2.25}
-                fill="#22c55e12"
+                fill={withAlpha(colors.primary, '12')}
               />
               <line
                 x1="40"
                 y1={190 - (normal?.high || 20) * 2.25}
                 x2="580"
                 y2={190 - (normal?.high || 20) * 2.25}
-                stroke="#22c55e"
+                stroke={colors.primary}
                 strokeDasharray="5 4"
               />
-              <polyline points={line} fill="none" stroke="#22c55e" strokeWidth="3" />
+              <polyline points={line} fill="none" stroke={colors.primary} strokeWidth="3" />
               {allPoints.map((p, i) => (
                 <circle
                   key={`${p.date}-${i}`}
                   cx={40 + (i * 540) / Math.max(1, allPoints.length - 1)}
                   cy={190 - Math.min(160, p.value * 2.25)}
                   r="3"
-                  fill="#22c55e"
+                  fill={colors.primary}
                 >
                   <title>
                     {p.date}: {p.value}/${PAIN_MAX}
@@ -2083,7 +2129,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
               ))}
             </svg>
             {painForecast && (
-              <div style={{ marginTop: 4, fontSize: 11, color: painForecast.rising ? colors.warning : colors.green }}>
+              <div style={{ marginTop: 4, fontSize: 11, color: painForecast.rising ? colors.warning : colors.primary }}>
                 🔮 Прогноз боли через 7 дней: {painForecast.value}/${PAIN_MAX} (
                 {painForecast.rising ? '↑ рост' : 'стабильно/↓ снижение'}, r²={painForecast.r2.toFixed(2)})
               </div>
@@ -2141,7 +2187,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                           y={190 - normalHigh * (180 / maxVal)}
                           width="540"
                           height={normalHigh * (180 / maxVal)}
-                          fill={`${color}12`}
+                          fill={miniChartFill(color)}
                         />
                         <line
                           x1="40"
@@ -2262,7 +2308,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                     <div
                       style={{
                         height: Math.max(8, Math.min(75, w.mean * 2)),
-                        background: '#22c55e99',
+                        background: withAlpha(colors.primary, '99'),
                         borderRadius: '4px 4px 0 0',
                       }}
                     />
@@ -2293,7 +2339,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                 </div>
               ))}
             {!painInsights.insights.length && !symptomSummary.length && !anomalies.length && (
-              <p style={{ color: '#22c55e' }}>Предупреждений нет</p>
+              <p style={{ color: colors.primary }}>Предупреждений нет</p>
             )}
           </section>
           <section style={{ ...card, marginBottom: 12 }}>

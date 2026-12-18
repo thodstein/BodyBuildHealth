@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { colors } from '../../ui';
+import { colors, withAlpha } from '../../ui';
 import { NativeIcon } from '../../../../native/NativeIcons';
 import { DiaryHeader } from '../DiaryHeader';
 import { saveCsvApk, printHtmlApk } from '../../../../../core/apk-share';
@@ -1422,8 +1422,14 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     fontWeight: 800,
     letterSpacing: '0.4px',
     background:
-      color === 'green' ? '#30d15826' : color === 'red' ? '#ff453a26' : color === 'orange' ? '#ff9f0a26' : '#0a84ff26',
-    border: `1px solid ${color === 'green' ? '#30d15855' : color === 'red' ? '#ff453a55' : color === 'orange' ? '#ff9f0a55' : '#0a84ff55'}`,
+      color === 'green'
+        ? withAlpha(colors.primary, '26')
+        : color === 'red'
+          ? '#ff453a26'
+          : color === 'orange'
+            ? '#ff9f0a26'
+            : '#0a84ff26',
+    border: `1px solid ${color === 'green' ? withAlpha(colors.primary, '55') : color === 'red' ? '#ff453a55' : color === 'orange' ? '#ff9f0a55' : '#0a84ff55'}`,
     color: '#fff',
     lineHeight: '16px',
     whiteSpace: 'nowrap',
@@ -1511,7 +1517,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         bottom: 0,
         zIndex: 2000,
         background:
-          'radial-gradient(1000px 560px at 14% -12%, rgba(52,199,89,0.14), transparent 64%), radial-gradient(820px 480px at 100% -6%, rgba(52,199,89,0.07), transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a',
+          'radial-gradient(1000px 560px at 14% -12%, rgba(var(--profile-accent-rgb, 52, 211, 153), 0.14), transparent 64%), radial-gradient(820px 480px at 100% -6%, rgba(var(--profile-accent-rgb, 52, 211, 153), 0.07), transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a',
         color: c.text,
         overflowY: 'auto',
         overflowX: 'hidden',
@@ -1520,7 +1526,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       }}
     >
       <DiaryHeader
-        accent="#34c759"
+        accent={colors.primary}
         title={
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             <NativeIcon name="kettlebell" size={18} /> Вес и замеры
@@ -1805,14 +1811,17 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
           style={
             {
               ...card,
-              background: 'linear-gradient(135deg, rgba(52,199,89,0.10), transparent 68%), rgba(28,28,32,0.72)',
-              border: '1px solid rgba(52,199,89,0.18)',
+              background:
+                'linear-gradient(135deg, rgba(var(--profile-accent-rgb, 52, 211, 153), 0.10), transparent 68%), rgba(28,28,32,0.72)',
+              border: '1px solid rgba(var(--profile-accent-rgb, 52, 211, 153), 0.18)',
               boxShadow: '0 8px 28px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.06)',
             } as React.CSSProperties & {}
           }
         >
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span style={{ ...metricLabel, marginBottom: 0, color: '#34c759', fontWeight: 800 }}>⚡ Быстрый ввод</span>
+            <span style={{ ...metricLabel, marginBottom: 0, color: colors.primary, fontWeight: 800 }}>
+              ⚡ Быстрый ввод
+            </span>
             <input
               className="wt-quick-input"
               style={{ ...input, width: 96, minHeight: 44, fontSize: 16 }}
@@ -1855,8 +1864,8 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                     textAlign: 'center',
                     border: 'none',
                     borderRadius: 0,
-                    background: quickTod === t ? 'rgba(34,197,94,0.16)' : 'transparent',
-                    color: quickTod === t ? '#4ade80' : colors.textMuted,
+                    background: quickTod === t ? withAlpha(colors.primary, '29') : 'transparent',
+                    color: quickTod === t ? colors.primary : colors.textMuted,
                     fontWeight: 700,
                     fontSize: 12,
                   }}
@@ -2094,7 +2103,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                       ? c.purple
                       : goalProgress.pct < 0
                         ? c.red
-                        : 'linear-gradient(90deg,#248a3d,#30d158)',
+                        : `linear-gradient(90deg, ${withAlpha(colors.primary, '99')}, ${colors.primary})`,
                 }}
               />
             </div>
@@ -2342,7 +2351,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                     style={{
                       aspectRatio: '1',
                       borderRadius: 8,
-                      background: `rgba(48,209,88,${(0.12 + cell.pct * 0.85).toFixed(2)})`,
+                      background: `rgba(var(--profile-accent-rgb, 52, 211, 153), ${(0.12 + cell.pct * 0.85).toFixed(2)})`,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -2487,7 +2496,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                   style={{
                     padding: '5px 12px',
                     borderRadius: 999,
-                    background: item.r >= 0 ? 'rgba(48,209,88,0.12)' : 'rgba(255,69,58,0.12)',
+                    background: item.r >= 0 ? withAlpha(colors.primary, '1f') : 'rgba(255,69,58,0.12)',
                     fontSize: 11,
                     color: c.text2,
                   }}
@@ -2782,8 +2791,10 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                                     minWidth: 44,
                                     padding: '8px 10px',
                                     fontSize: 12,
-                                    border: active ? `1px solid ${c.green}88` : `1px solid ${c.cardBorder}`,
-                                    background: active ? 'rgba(48,209,88,0.16)' : 'rgba(255,255,255,0.05)',
+                                    border: active
+                                      ? `1px solid ${withAlpha(c.green, '88')}`
+                                      : `1px solid ${c.cardBorder}`,
+                                    background: active ? withAlpha(c.green, '29') : 'rgba(255,255,255,0.05)',
                                     color: active ? c.green : c.text,
                                     fontWeight: active ? 800 : 600,
                                   }}

@@ -39,7 +39,7 @@ import {
 import { localIsoDate, parseLocalIsoDate } from '../../../core/local-date';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 
-const ACCENT = '#22d3ee';
+const ACCENT = colors.primary;
 
 interface CoachWeekViewProps {
   week: CoachWeek;

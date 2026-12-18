@@ -822,7 +822,8 @@ describe('syncDueNotifications', () => {
     setMaster(true);
     h.native = true;
     saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false });
-    writeNotes([{ id: 'n1', title: 'Заметка', dueAt: '2026-12-18' }]);
+    // Будущая дата относительно реального «сейчас»: тест не должен зависеть от часа суток.
+    writeNotes([{ id: 'n1', title: 'Заметка', dueAt: futureDate(2) }]);
     const oldId = NOTIFY_DUE_ID_BASE + 1;
     localStorage.setItem(NOTIFY_DUE_IDS_KEY, JSON.stringify([oldId]));
     h.cancelReminders.mockRejectedValueOnce(new Error('cancel failed'));

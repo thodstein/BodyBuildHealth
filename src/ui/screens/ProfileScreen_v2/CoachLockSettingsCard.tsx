@@ -35,7 +35,7 @@ import {
   type CoachAuditStore,
 } from '../../../engines/coach/coach-audit.engine';
 
-const ACCENT = '#22d3ee';
+const ACCENT = colors.primary;
 
 export type CoachLockCardMode = 'idle' | 'enable' | 'disable';
 
@@ -94,7 +94,7 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
   color: tone === 'primary' ? '#04222a' : tone === 'danger' ? '#fca5a5' : 'rgba(255,255,255,0.82)',
   background:
     tone === 'primary'
-      ? `linear-gradient(135deg, ${ACCENT}, #0ea5e9)`
+      ? `linear-gradient(135deg, ${ACCENT}, ${withAlpha(ACCENT, 'cc')})`
       : tone === 'danger'
         ? 'rgba(239,68,68,0.14)'
         : 'rgba(255,255,255,0.05)',

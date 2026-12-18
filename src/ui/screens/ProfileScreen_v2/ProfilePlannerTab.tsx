@@ -40,10 +40,12 @@ import { readCoachState } from '../../../engines/coach/coach-mode.engine';
 import { readCoachReminderSettings } from '../../../engines/coach/coach-reminders.engine';
 import {
   clearNotifySnooze,
+  coachSnoozeKey,
   isMasterNotificationsEnabled,
   loadFeatureNotifyPrefs,
   queueDueNotificationSync,
   readNotifySnooze,
+  readNotifySnoozeRaw,
   setNotifySnooze,
   shiftTimeOutOfQuietHours,
   taskSnoozeKey,
@@ -125,6 +127,7 @@ import {
   type CoachTaskList,
   type CoachTaskPriority,
 } from '../../../engines/coach/coach-planner.engine';
+import { coachTaskReminderKey } from '../../../engines/coach/coach-week.engine';
 import {
   AGENDA_SOURCES,
   agendaSourceMeta,
@@ -375,6 +378,49 @@ const taskReminderBaseMs = (
 const isTaskSnoozable = (task: Pick<CoachTask, 'date' | 'done' | 'reminder' | 'time'>, todayIso: string): boolean =>
   !task.done && isIsoDate(task.date) && task.date <= todayIso && taskReminderHm(task) !== null;
 
+/** Все snooze-ключи задачи: канал задач планёра (`task:...`) и канал тренера (`coach:...`). */
+const taskSnoozeKeysOf = (task: CoachTask): string[] => {
+  const keys: string[] = [];
+  const date = typeof task.date === 'string' ? task.date.slice(0, 10) : '';
+  const hm = taskReminderHm(task);
+  if (task.id && isIsoDate(date) && hm) keys.push(taskSnoozeKey(task.id, date, hm.hm));
+  const coachKey = coachTaskReminderKey(task);
+  if (coachKey) keys.push(coachSnoozeKey(coachKey));
+  return keys;
+};
+
+/**
+ * Снимает snooze-записи задач, которые больше не соответствуют ни одной
+ * активной задаче: удаление, перенос/смена времени или напоминания,
+ * переименование (ключ канала тренера), отметка «сделано».
+ * Ключи, совпадающие с новой задачей (например, task-ключ после
+ * переименования), остаются; чужие записи не трогаем.
+ */
+const clearStaleTaskSnoozes = (prev: CoachPlannerStore, next: CoachPlannerStore): boolean => {
+  if (prev === next) return false;
+  const active = new Set<string>();
+  for (const task of next.items) {
+    if (task.done) continue;
+    for (const key of taskSnoozeKeysOf(task)) active.add(key);
+  }
+  const stale = new Set<string>();
+  for (const task of prev.items) {
+    for (const key of taskSnoozeKeysOf(task)) {
+      if (!active.has(key)) stale.add(key);
+    }
+  }
+  if (stale.size === 0) return false;
+  const storage = ls();
+  if (!storage) return false;
+  const stored = readNotifySnoozeRaw(storage);
+  let cleared = false;
+  for (const key of stale) {
+    if (!(key in stored)) continue;
+    if (clearNotifySnooze(key, storage)) cleared = true;
+  }
+  return cleared;
+};
+
 /**
  * Переносит правку пользователя (base → next) на свежее хранилище (current).
  * Нужно, когда виджет успел записать задачу в he_coach_planner без события
@@ -420,6 +466,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const today = localIsoDate();
   const [athletes, setAthletes] = useState(() => readCoachState(ls()).athletes);
   const [store, setStore] = useState<CoachPlannerStore>(() => readCoachPlanner(ls()));
+  /** Актуальный стор для refresh/apply: state внутри обработчика события может быть устаревшим. */
+  const storeRef = useRef<CoachPlannerStore>(store);
   const [cursor, setCursor] = useState<{ year: number; month: number }>(() => {
     const d = new Date(`${today}T00:00:00`);
     return { year: d.getFullYear(), month: d.getMonth() };
@@ -513,7 +561,13 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
         // Виджет пишет he_coach_planner в этом же окне и не шлёт storage —
         // перечитываем хранилище при возврате фокуса/видимости.
         setAthletes(readCoachState(ls()).athletes);
-        setStore(readCoachPlanner(ls()));
+        const nextStore = readCoachPlanner(ls());
+        if (JSON.stringify(nextStore) !== JSON.stringify(storeRef.current)) {
+          clearStaleTaskSnoozes(storeRef.current, nextStore);
+          storeRef.current = nextStore;
+          setStore(nextStore);
+          queueDueNotificationSync();
+        }
         setFilters(readCoachFilters(ls()));
         setFilterAthletes(readFilterAthletes(ls()));
         setSources(readAgendaSources(ls()));
@@ -703,13 +757,18 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const apply = (next: CoachPlannerStore): boolean => {
     const storage = ls();
     const current = readCoachPlanner(storage);
+    const base = storeRef.current;
     // Если хранилище изменилось в обход React (виджет/другая вкладка) — не
     // перезаписываем чужие добавления, а переносим на них правку пользователя.
-    const merged = JSON.stringify(current) === JSON.stringify(store) ? next : rebasePlannerChange(store, next, current);
+    const merged = JSON.stringify(current) === JSON.stringify(base) ? next : rebasePlannerChange(base, next, current);
     if (!writeCoachPlannerChecked(storage, merged)) {
       setError(PLANNER_STORAGE_FAIL);
       return false;
     }
+    // Старые snooze-ключи изменённых/удалённых/закрытых задач больше не
+    // соответствуют расписанию — снимаем их до пересборки уведомлений.
+    clearStaleTaskSnoozes(base, merged);
+    storeRef.current = merged;
     setStore(merged);
     setError((prev) => (prev === PLANNER_STORAGE_FAIL ? null : prev));
     // Напоминания задач пересобираются после правки планера (отложенно:
@@ -1678,8 +1737,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                     padding: '2px 7px',
                     borderRadius: 999,
                     color: '#a7f3d0',
-                    background: 'rgba(16,185,129,0.14)',
-                    border: '1px solid rgba(16,185,129,0.32)',
+                    background: withAlpha(colors.primary, '24'),
+                    border: `1px solid ${withAlpha(colors.primary, '52')}`,
                   }}
                 >
                   ↻ {coachRepeatLabel(t)}
@@ -1696,8 +1755,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                     padding: '2px 7px',
                     borderRadius: 999,
                     color: sub.done === sub.total ? '#bbf7d0' : '#fde68a',
-                    background: sub.done === sub.total ? 'rgba(34,197,94,0.14)' : 'rgba(245,158,11,0.12)',
-                    border: `1px solid ${sub.done === sub.total ? 'rgba(34,197,94,0.32)' : 'rgba(245,158,11,0.3)'}`,
+                    background: sub.done === sub.total ? withAlpha(colors.primary, '24') : 'rgba(245,158,11,0.12)',
+                    border: `1px solid ${sub.done === sub.total ? withAlpha(colors.primary, '52') : 'rgba(245,158,11,0.3)'}`,
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >

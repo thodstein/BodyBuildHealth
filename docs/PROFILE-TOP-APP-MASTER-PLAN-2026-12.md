@@ -248,3 +248,25 @@ Websearch/DuckDuckGo в сессии не давали выдачи (сеть р
 - Snooze-UI канала тренера: coachTaskReminderKey в coach-week.engine (единый ключ с planCoachReminders), в деталях выбранного дня CoachWeekView — кнопка/меню отложки для сегодняшних задач со временем через coachSnoozeKey, тихие часы в базе и notice, guard'ы мастера/выключенных напоминаний тренера, квота, пересинк, клавиатура/Escape/снаружи/Android Back/фокус; данные задачи не меняются.
 - Связность (lead): ProfileDiariesTab экспортирует/импортирует/сбрасывает архивы АД и кардио (импорт АД/кардио пишет архив до живого и идёт через движки commitBpEntriesChecked/replaceCardioLogChecked; quick-add кардио через replaceCardioLogChecked), diary-pdf-export включает архивы АД/кардио с колонкой «Архив» и учётом в totals, ProfileSettingsTab «Очистить дневники» чистит оба архива.
 - Проверки волны 15: точечный tsc 10 исходников exit 0; verify:apk-design OK; профильные/движковые наборы и полный целевой прогон — см. отчёт.
+
+
+## 18. Волна 16 (2026-12-18)
+
+Реализовано поверх коммита d21233d24:
+- Акцентные токены (тема-готовность): raw green-акценты в ProfileDiariesTab и diaries/** (Sleep/BP/Health/Cardio/Injection/Weight + графики веса и design.ts) переведены на colors.primary/withAlpha(colors.primary,…)/var(--profile-accent, #34d399); diary-page-styles поддерживает var-акцент; печатные standalone-HTML оставлены с контрастными цветами документа; coach UI (ProfileCoachTab/CoachWeekView/CoachReportSheet/CoachAssignmentsCard/CoachDeviceInviteCard/CoachLockSettingsCard) — ACCENT = colors.primary, cyan-градиенты/подложки через withAlpha.
+- HealthDiary: TXT-отчёт и план дополнены секцией «Архив (записи старше лимита 365)» с датой/показателями/заметкой (анализ/план по-прежнему по live, подписано).
+- Гигиена snooze: ProfilePlannerTab очищает устаревшие ключи task/coach при удалении, смене даты/времени/reminder, переименовании и «сделано»; ProfileNotesTab очищает note-ключи при смене срока, корзине, purge, restore; при внешней коллизии id новой заметки медиа пересохраняются под финальный noteId.
+- CardioDiaryPanel (панель тренировки): undo переведён на raw-снимок live+архива с read-back/откатом и событием CARDIO_LOG_EVENT.
+- CoachReportSheet: навигация ←/→ для периодов 30д/90д (сдвиг якоря на 30/90 дней, 7д без изменений), подписи/aria/44px.
+- Проверки волны 16: точечный tsc 30 исходников exit 0; prettier 35 файлов чисто; verify:apk-design OK; полный целевой прогон — см. отчёт.
+
+
+## 19. Правки по ревью волны 16 (2026-12-18)
+
+Ревьюер волны 16: P0 нет, 1 P1 и серия P2/P3 — исправлено:
+- Заметки: при коллизии id новой заметки (rebase переименовал) commitSave возвращает фактический id сохранённой заметки — cleanupNoteMedia/keepAfterSave больше не удаляют вложения чужой заметки; duplicateNote перепривязывает медиа к фактическому id копии; сброс snooze заметки работает без guard'ов выключенных уведомлений; очистка snooze при внешнем refresh (focus/storage/visibility) и импорте заметок/задач; очистка устаревших task/coach-ключей при смене даты/времени/reminder/переименовании/«сделано».
+- Тренер: CoachReportSheet — якорь периода через offset от today (clamp ≤0, «вперёд» не уходит в будущее, disabled на текущем окне, синхронизация с полуночью); навигация 30/90 сохранена.
+- CardioDiaryPanel: добавление/удаление через checked-функции движка, undo-снимок только после успешной записи, при квоте — ошибка без ложного «записано»/удаления, undo восстанавливает live+архив и шлёт CARDIO_LOG_EVENT с откатом при сбое.
+- Дневники: остатки raw green в WeightDiary (шелл, DiaryHeader accent, быстрый ввод) и diary-modals (focus-ring/overlay) переведены на profile accent var; HealthDiary — архив в TXT ставится до дисклеймера с пометкой «в расчёт и план не входят», архив перечитывается при экспорте/открытии панели, мини-график использует withAlpha (валидно для var()).
+- Тесты: время-зависимый тест notifications.test.ts переведён на futureDate(2) вместо жёсткой даты «сегодня» (падал после 09:00); добавлены тесты коллизий id/медиа, snooze-guard'ов и очистки, границ периодов 30/90, квоты CardioDiaryPanel, акцентов и порядка архива в TXT.
+- Проверки волны 17: см. итог в отчёте (tsc по всем изменённым исходникам, prettier, verify:apk-design, целевой vitest).

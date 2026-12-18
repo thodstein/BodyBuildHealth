@@ -12,7 +12,7 @@
  * Public API (open/onClose/onSave и экспорты) сохранён для обратной совместимости.
  */
 import React, { useState, useEffect, useMemo, useRef, useCallback, useId } from 'react';
-import { colors, BoolChip, withAlpha } from './ui';
+import { colors, BoolChip, withAlpha, PROFILE_ACCENT_RGB_VAR } from './ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { todayIso } from './diary-helpers';
 import { parseLocalIsoDate } from '../../../core/local-date';
@@ -992,11 +992,11 @@ export const DiaryModalShell: React.FC<{
           transition: border-color 0.18s, box-shadow 0.18s, background 0.18s;
         }
         .dm-card input:focus, .dm-card select:focus, .dm-card textarea:focus {
-          border-color: rgba(0,230,138,0.5) !important;
-          box-shadow: 0 0 0 3px rgba(0,230,138,0.10);
+          border-color: rgba(${PROFILE_ACCENT_RGB_VAR}, 0.5) !important;
+          box-shadow: 0 0 0 3px rgba(${PROFILE_ACCENT_RGB_VAR}, 0.10);
           background: rgba(255,255,255,0.065) !important;
         }
-        .dm-card button:focus-visible { outline: 2px solid rgba(0,230,138,0.55); outline-offset: 2px; }
+        .dm-card button:focus-visible { outline: 2px solid rgba(${PROFILE_ACCENT_RGB_VAR}, 0.55); outline-offset: 2px; }
         .dm-card .dm-icon-box {
           background: linear-gradient(135deg, ${withAlpha(color, '3c')}, ${withAlpha(color, '14')});
           border: 1px solid ${withAlpha(color, '5c')};
@@ -1031,7 +1031,7 @@ export const DiaryModalShell: React.FC<{
           overflowY: 'auto',
           padding: 12,
           background:
-            'radial-gradient(1000px 500px at 50% -8%, rgba(0,230,138,0.05), transparent 60%), rgba(5,5,9,0.66)',
+            'radial-gradient(1000px 500px at 50% -8%, rgba(var(--profile-accent-rgb, 52, 211, 153), 0.05), transparent 60%), rgba(5,5,9,0.66)',
           backdropFilter: 'blur(14px)',
         }}
       >

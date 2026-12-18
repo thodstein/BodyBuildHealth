@@ -1,10 +1,10 @@
 import React, { useState, useRef, useMemo } from 'react';
-import { colors } from '../../ui';
+import { colors, withAlpha } from '../../ui';
 
 /* ── field colors ──────────────────────────────────────────── */
 
 export const FIELD_COLORS: Record<string, string> = {
-  weight: '#22c55e',
+  weight: colors.primary,
   bodyFat: '#f59e0b',
   muscleMass: '#3b82f6',
   waterMass: '#06b6d4',
@@ -382,7 +382,7 @@ export const OverlayChart: React.FC<OverlayChartProps> = ({
             y={yLeft(target + targetZone)}
             width="540"
             height={Math.max(1, yLeft(target - targetZone) - yLeft(target + targetZone))}
-            fill="#22c55e0d"
+            fill={withAlpha(colors.primary, '0d')}
           />
         )}
 
@@ -434,7 +434,13 @@ export const OverlayChart: React.FC<OverlayChartProps> = ({
               d += (d ? 'L' : 'M') + x(i).toFixed(1) + ',' + yLeft(mv).toFixed(1);
             }
             return d ? (
-              <path d={d} fill="none" stroke="rgba(34,197,94,0.55)" strokeWidth="2.8" strokeLinecap="round" />
+              <path
+                d={d}
+                fill="none"
+                stroke={withAlpha(colors.primary, '8c')}
+                strokeWidth="2.8"
+                strokeLinecap="round"
+              />
             ) : null;
           })()}
 
@@ -463,8 +469,15 @@ export const OverlayChart: React.FC<OverlayChartProps> = ({
         {/* target */}
         {target !== undefined && (
           <>
-            <line x1="42" y1={yLeft(target)} x2="582" y2={yLeft(target)} stroke="#22c55e" strokeDasharray="5 4" />
-            <text x="578" y={yLeft(target) - 4} textAnchor="end" fill="#22c55e" fontSize="10">
+            <line
+              x1="42"
+              y1={yLeft(target)}
+              x2="582"
+              y2={yLeft(target)}
+              stroke={colors.primary}
+              strokeDasharray="5 4"
+            />
+            <text x="578" y={yLeft(target) - 4} textAnchor="end" fill={colors.primary} fontSize="10">
               цель {target}
             </text>
           </>

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BoolChip, SliderInput, colors, glassCard, inputStyle } from '../../ui';
+import { BoolChip, SliderInput, colors, glassCard, inputStyle, withAlpha } from '../../ui';
 import { NativeIcon, type NativeIconName } from '../../../../native/NativeIcons';
 import { useDiaryDraft } from '../../diary-modals';
 import { saveCsvApk, printHtmlApk } from '../../../../../core/apk-share';
@@ -605,7 +605,7 @@ const SleepForm: React.FC<{
           }}
         >
           <b style={{ color: ACCENT, fontWeight: 700 }}>Итог:</b>
-          <span style={{ fontWeight: 800, color: Number(draft.hours) >= targetHours ? '#34d399' : '#fbbf24' }}>
+          <span style={{ fontWeight: 800, color: Number(draft.hours) >= targetHours ? colors.primary : '#fbbf24' }}>
             💤 {Number(draft.hours) || '—'} ч
           </span>
           <span>⭐ {Number(draft.quality) || '—'}/5</span>
@@ -657,9 +657,9 @@ const StatCard: React.FC<{ icon: NativeIconName; label: string; value: string; c
       flexDirection: 'column',
       gap: 3,
       minWidth: 0,
-      background: `linear-gradient(135deg, ${color}10, transparent 68%), ${String((glassCard.background as string) || 'rgba(28,28,32,0.72)')}`,
-      boxShadow: `0 8px 22px rgba(0,0,0,0.24), 0 2px 10px ${color}14, inset 0 1px 0 rgba(255,255,255,0.06)`,
-      borderLeft: `2px solid ${color}88`,
+      background: `linear-gradient(135deg, ${withAlpha(color, '10')}, transparent 68%), ${String((glassCard.background as string) || 'rgba(28,28,32,0.72)')}`,
+      boxShadow: `0 8px 22px rgba(0,0,0,0.24), 0 2px 10px ${withAlpha(color, '14')}, inset 0 1px 0 rgba(255,255,255,0.06)`,
+      borderLeft: `2px solid ${withAlpha(color, '88')}`,
       borderTop: `1px solid rgba(255,255,255,0.07)`,
       position: 'relative',
       overflow: 'hidden',
@@ -670,7 +670,7 @@ const StatCard: React.FC<{ icon: NativeIconName; label: string; value: string; c
       style={{
         position: 'absolute',
         inset: 0,
-        background: `radial-gradient(420px 120px at 18% 0%, ${color}14, transparent 62%)`,
+        background: `radial-gradient(420px 120px at 18% 0%, ${withAlpha(color, '14')}, transparent 62%)`,
         pointerEvents: 'none',
       }}
     />
@@ -713,7 +713,7 @@ const StatCard: React.FC<{ icon: NativeIconName; label: string; value: string; c
 const ScoreRing: React.FC<{ score: number; label: string }> = ({ score, label }) => {
   const R = 42;
   const C = 2 * Math.PI * R;
-  const ringColor = score >= 80 ? '#34d399' : score >= 60 ? '#fbbf24' : '#f87171';
+  const ringColor = score >= 80 ? colors.primary : score >= 60 ? '#fbbf24' : '#f87171';
   return (
     <svg viewBox="0 0 100 100" width="116" height="116" role="img" aria-label={`Балл сна: ${score} из 100`}>
       <circle cx="50" cy="50" r={R} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="9" />
@@ -1146,12 +1146,12 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
     bad: '#ef4444',
     low: '#f97316',
     good: ACCENT,
-    great: '#34d399',
+    great: colors.primary,
     high: '#3b82f6',
   };
 
   const avgColor = classifyValue('sleep', dist?.mean ?? 0);
-  const meanStatColor = avgColor === 'normal' ? '#34d399' : avgColor === 'warn' ? '#fbbf24' : '#f87171';
+  const meanStatColor = avgColor === 'normal' ? colors.primary : avgColor === 'warn' ? '#fbbf24' : '#f87171';
   const weekdayHasData = weekdayAvg.some((d) => d.count > 0);
 
   return (
@@ -1400,7 +1400,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
           const todays = rows.find((r) => r.date === today);
           const hColor = todays
             ? todays.hours >= goals.targetHours
-              ? '#34d399'
+              ? colors.primary
               : todays.hours >= 6
                 ? '#fbbf24'
                 : '#f87171'
@@ -1566,14 +1566,14 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
             icon="zap"
             label="Серия"
             value={`${streak.current} дн.`}
-            color={streak.current >= 7 ? '#34d399' : '#fbbf24'}
+            color={streak.current >= 7 ? colors.primary : '#fbbf24'}
             hint={`лучшая ${streak.best} дн.`}
           />
           <StatCard
             icon="clock"
             label="Долг за 7д"
             value={`${debt.toFixed(1)} ч`}
-            color={debt > 2 ? '#f87171' : debt > 0 ? '#fbbf24' : '#34d399'}
+            color={debt > 2 ? '#f87171' : debt > 0 ? '#fbbf24' : colors.primary}
             hint={`записано ${debtCalc.recordedDays} дн.`}
           />
           {efficiency !== null && (
@@ -1581,7 +1581,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
               icon="target"
               label="Эффективность (30д)"
               value={`${efficiency}%`}
-              color={efficiency >= 85 ? '#34d399' : efficiency >= 75 ? '#fbbf24' : '#f87171'}
+              color={efficiency >= 85 ? colors.primary : efficiency >= 75 ? '#fbbf24' : '#f87171'}
               hint={efficiency >= 85 ? 'норма ≥85%' : efficiency >= 75 ? 'пограничная' : 'маркер инсомнии'}
             />
           )}
@@ -1589,13 +1589,13 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
             icon="star"
             label="Качество (7д)"
             value={recent.length ? `${avgQuality.toFixed(1)}/5` : '—'}
-            color={avgQuality >= 4 ? '#34d399' : avgQuality >= 3 ? '#fbbf24' : '#f87171'}
+            color={avgQuality >= 4 ? colors.primary : avgQuality >= 3 ? '#fbbf24' : '#f87171'}
           />
           <StatCard
             icon="alertTriangle"
             label="Аномалии"
             value={String(anomalies.length)}
-            color={anomalies.length ? '#f87171' : '#34d399'}
+            color={anomalies.length ? '#f87171' : colors.primary}
             hint={anomalies.length ? 'требуют внимания' : 'всё в порядке'}
           />
         </div>
@@ -1615,7 +1615,11 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                 label="Разброс отбоя (σ)"
                 value={`±${regularity.bedtimeStdMin} мин`}
                 color={
-                  regularity.bedtimeStdMin <= 30 ? '#34d399' : regularity.bedtimeStdMin <= 60 ? '#fbbf24' : '#f87171'
+                  regularity.bedtimeStdMin <= 30
+                    ? colors.primary
+                    : regularity.bedtimeStdMin <= 60
+                      ? '#fbbf24'
+                      : '#f87171'
                 }
                 hint={
                   regularity.bedtimeStdMin <= 30
@@ -1629,7 +1633,9 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                 icon="sun"
                 label="Разброс подъёма (σ)"
                 value={`±${regularity.wakeStdMin} мин`}
-                color={regularity.wakeStdMin <= 30 ? '#34d399' : regularity.wakeStdMin <= 60 ? '#fbbf24' : '#f87171'}
+                color={
+                  regularity.wakeStdMin <= 30 ? colors.primary : regularity.wakeStdMin <= 60 ? '#fbbf24' : '#f87171'
+                }
                 hint={
                   regularity.wakeStdMin <= 30 ? 'стабильно' : regularity.wakeStdMin <= 60 ? 'плавает' : 'нестабильно'
                 }
@@ -1639,7 +1645,9 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                   icon="send"
                   label="Джетлаг выходных"
                   value={`${regularity.jetlagMin} мин`}
-                  color={regularity.jetlagMin <= 30 ? '#34d399' : regularity.jetlagMin <= 60 ? '#fbbf24' : '#f87171'}
+                  color={
+                    regularity.jetlagMin <= 30 ? colors.primary : regularity.jetlagMin <= 60 ? '#fbbf24' : '#f87171'
+                  }
                   hint="сдвиг середины сна в выходные"
                 />
               )}
@@ -1680,7 +1688,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                   <div key={b.label}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
                       <span style={{ color: colors.textMuted, fontWeight: 600 }}>{b.label}</span>
-                      <span style={{ color: b.ok ? '#34d399' : '#fbbf24', fontWeight: 700 }}>
+                      <span style={{ color: b.ok ? colors.primary : '#fbbf24', fontWeight: 700 }}>
                         {b.ok ? '✓' : '✗'} {b.detail}
                       </span>
                     </div>
@@ -1692,7 +1700,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                           height: '100%',
                           width: `${b.pct}%`,
                           borderRadius: 3,
-                          background: b.ok ? '#34d399' : b.pct >= 50 ? '#fbbf24' : '#f87171',
+                          background: b.ok ? colors.primary : b.pct >= 50 ? '#fbbf24' : '#f87171',
                           transition: 'width 0.3s ease',
                         }}
                       />
@@ -1798,21 +1806,21 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                 y={yH(normal?.high ?? 9)}
                 width={innerW}
                 height={Math.abs(yH(normal?.high ?? 9) - yH(normal?.low ?? 7))}
-                fill="rgba(34,197,94,0.09)"
+                fill={withAlpha(colors.primary, '17')}
               />
               <line
                 x1={G.padL}
                 y1={yH(goals.targetHours)}
                 x2={G.w - G.padR}
                 y2={yH(goals.targetHours)}
-                stroke="#22c55e"
+                stroke={colors.primary}
                 strokeDasharray="5 4"
               />
               <text
                 x={G.w - G.padR}
                 y={yH(goals.targetHours) - 4}
                 textAnchor="end"
-                fill="rgba(34,197,94,0.8)"
+                fill={withAlpha(colors.primary, 'cc')}
                 fontSize="10"
               >
                 цель {goals.targetHours} ч
@@ -1892,11 +1900,12 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                 <span style={{ width: 14, height: 0, borderTop: '2px dashed #38bdf8' }} /> Качество (правая шкала)
               </span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                <span style={{ width: 14, height: 8, borderRadius: 2, background: 'rgba(34,197,94,0.25)' }} /> Норма 7–9
-                ч
+                <span style={{ width: 14, height: 8, borderRadius: 2, background: withAlpha(colors.primary, '40') }} />{' '}
+                Норма 7–9 ч
               </span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                <span style={{ width: 14, height: 0, borderTop: '2px dashed #22c55e' }} /> Цель {goals.targetHours} ч
+                <span style={{ width: 14, height: 0, borderTop: `2px dashed ${colors.primary}` }} /> Цель{' '}
+                {goals.targetHours} ч
               </span>
             </div>
           </section>
@@ -1939,7 +1948,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                           width: `${Math.min(100, (w.mean / Math.max(0.1, goals.targetHours)) * 100)}%`,
                           borderRadius: 99,
                           background: ok
-                            ? 'linear-gradient(90deg,#34d399,#4ade80)'
+                            ? `linear-gradient(90deg, ${withAlpha(colors.primary, 'cc')}, ${colors.primary})`
                             : w.mean < 6
                               ? 'linear-gradient(90deg,#f87171,#ef4444)'
                               : 'linear-gradient(90deg,#fbbf24,#f59e0b)',
@@ -1950,7 +1959,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                       style={{
                         fontSize: 12.5,
                         fontWeight: 800,
-                        color: ok ? '#34d399' : '#fbbf24',
+                        color: ok ? colors.primary : '#fbbf24',
                         marginTop: 4,
                         fontVariantNumeric: 'tabular-nums',
                       }}
@@ -2083,7 +2092,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                         style={{
                           fontSize: 12,
                           fontWeight: 700,
-                          color: better ? '#34d399' : worse ? '#f87171' : 'rgba(255,255,255,0.4)',
+                          color: better ? colors.primary : worse ? '#f87171' : 'rgba(255,255,255,0.4)',
                         }}
                       >
                         {changed ? `${t.delta! > 0 ? '↑ +' : '↓ '}${Math.abs(t.delta!).toFixed(1)}` : '— стабильно'}
@@ -2134,7 +2143,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                         d.avgHours === null
                           ? colors.textSubtle
                           : d.avgHours >= goals.targetHours
-                            ? '#34d399'
+                            ? colors.primary
                             : d.avgHours >= 6
                               ? '#fbbf24'
                               : '#f87171',
@@ -2151,7 +2160,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                         d.avgQuality === null
                           ? colors.textSubtle
                           : d.avgQuality >= 4
-                            ? '#34d399'
+                            ? colors.primary
                             : d.avgQuality >= 3
                               ? '#fbbf24'
                               : '#f87171',
@@ -2176,7 +2185,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                           borderRadius: 99,
                           background:
                             d.avgHours >= goals.targetHours
-                              ? 'linear-gradient(90deg,#34d399,#4ade80)'
+                              ? `linear-gradient(90deg, ${withAlpha(colors.primary, 'cc')}, ${colors.primary})`
                               : d.avgHours >= 6
                                 ? 'linear-gradient(90deg,#fbbf24,#f59e0b)'
                                 : 'linear-gradient(90deg,#f87171,#ef4444)',
@@ -2357,14 +2366,14 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
             <tbody>
               {pageData.pageItems.map((e) => {
                 const r = rows.find((x) => x.date === e.date)!;
-                const qColor = r.quality >= 4 ? '#34d399' : r.quality >= 3 ? '#fbbf24' : '#f87171';
+                const qColor = r.quality >= 4 ? colors.primary : r.quality >= 3 ? '#fbbf24' : '#f87171';
                 return (
                   <tr key={r.date}>
                     <td style={{ whiteSpace: 'nowrap', color: colors.textMuted }}>{r.date}</td>
                     <td
                       style={{
                         fontWeight: 800,
-                        color: r.hours >= goals.targetHours ? '#34d399' : r.hours >= 6 ? '#fbbf24' : '#f87171',
+                        color: r.hours >= goals.targetHours ? colors.primary : r.hours >= 6 ? '#fbbf24' : '#f87171',
                       }}
                     >
                       {r.hours} ч
@@ -2374,7 +2383,9 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                     <td>{r.latency ?? '—'} мин</td>
                     <td style={{ whiteSpace: 'nowrap', color: colors.textMuted }}>
                       {r.caffeineCutoff ? (
-                        <span style={{ color: r.caffeineCutoff > '12:00' ? '#fbbf24' : '#34d399', fontWeight: 700 }}>
+                        <span
+                          style={{ color: r.caffeineCutoff > '12:00' ? '#fbbf24' : colors.primary, fontWeight: 700 }}
+                        >
                           {r.caffeineCutoff}
                         </span>
                       ) : (
@@ -2396,9 +2407,13 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                               ? 'rgba(239,68,68,0.18)'
                               : (r.stressLevel ?? 0) >= 5
                                 ? 'rgba(245,158,11,0.16)'
-                                : 'rgba(34,197,94,0.14)',
+                                : withAlpha(colors.primary, '24'),
                           color:
-                            (r.stressLevel ?? 0) >= 7 ? '#f87171' : (r.stressLevel ?? 0) >= 5 ? '#fbbf24' : '#34d399',
+                            (r.stressLevel ?? 0) >= 7
+                              ? '#f87171'
+                              : (r.stressLevel ?? 0) >= 5
+                                ? '#fbbf24'
+                                : colors.primary,
                         }}
                       >
                         {r.stressLevel ?? '—'}
@@ -2483,7 +2498,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                 <span style={{ fontWeight: 800 }}>💤 {r.hours} ч</span>
                 <span
                   style={{
-                    color: r.quality >= 4 ? '#34d399' : r.quality >= 3 ? '#fbbf24' : '#f87171',
+                    color: r.quality >= 4 ? colors.primary : r.quality >= 3 ? '#fbbf24' : '#f87171',
                     fontWeight: 700,
                   }}
                 >

@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { HealthDiary } from '../HealthDiary';
+import { HealthDiary, miniChartFill } from '../HealthDiary';
 import { defaultGoals } from '../../../diary-helpers';
 import { resetUnifiedHealthDiary, type UnifiedHealthEntry } from '../../../../../../engines/health-diary.engine';
 import { loadPlanDone } from '../../../../../../engines/health-improvement-plan.engine';
@@ -104,5 +104,12 @@ describe('HealthDiary UI', () => {
     expect(screen.getByText(/Выполнено: 0 из \d+/)).toBeTruthy();
     fireEvent.click(screen.getAllByRole('switch')[0]);
     expect(screen.getByText(/Выполнено: 1 из \d+/)).toBeTruthy();
+  });
+
+  it('заливка мини-чарта: hex без изменений, var()-цвет не склеивается в var(...)12', () => {
+    expect(miniChartFill('#ef4444')).toBe('#ef444412');
+    const varFill = miniChartFill('var(--profile-accent, #34d399)');
+    expect(varFill).not.toMatch(/var\([^)]*\)12/);
+    expect(varFill).toBe('rgba(var(--profile-accent-rgb, 52, 211, 153), 0.071)');
   });
 });
