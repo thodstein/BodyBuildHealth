@@ -32,8 +32,20 @@ describe('arm-waf (эпик A, WAF 2026)', () => {
     expect(WAF_RULES_2026_SOURCE.url).toBe(
       'https://www.waf-armwrestling.com/wp-content/uploads/2026/10/2026-WAF-Rules.pdf',
     );
-    expect(WAF_RULES_2026_SOURCE.sections).toEqual(['1.3', '1.4', '1.5', '2.1-2.3']);
-    expect(WAF_RULES_2026_SOURCE.verifiedAt).toBe('2026-12-17');
+    expect(WAF_RULES_2026_SOURCE.sections).toEqual([
+      '1.2',
+      '1.3',
+      '1.4',
+      '1.5',
+      '2.1-2.3',
+      '2.13',
+      '4.1.4',
+      '4.1.4.1',
+      '5.3.2',
+      '5.3.4',
+      '5.3.6',
+    ]);
+    expect(WAF_RULES_2026_SOURCE.verifiedAt).toBe('2026-12-19');
     expect(WAF_WEIGH_IN_WINDOW_HOURS).toEqual({ min: 24, max: 30 });
   });
 

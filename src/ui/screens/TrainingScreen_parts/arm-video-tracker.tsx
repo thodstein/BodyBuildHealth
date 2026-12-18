@@ -187,6 +187,7 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
         if (!seeked || Math.abs(v.currentTime - previewT) > 0.05) return;
         const ctx = cv.getContext('2d');
         if (ctx) {
+          // canvas fillStyle не принимает CSS var(); #000 — в allowlist guard'а arm-apk-controls.
           ctx.fillStyle = '#000';
           ctx.fillRect(0, 0, cv.width, cv.height);
           const scale = Math.min(cv.width / (v.videoWidth || cv.width), cv.height / (v.videoHeight || cv.height));
@@ -270,6 +271,7 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
           prev = null;
           continue;
         }
+        // canvas fillStyle не принимает CSS var(); #000 — в allowlist guard'а arm-apk-controls.
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, cv.width, cv.height);
         ctx.drawImage(v, dx, dy, dw, dh);
@@ -349,7 +351,7 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
               border: '1px solid rgba(255,255,255,0.2)',
               borderRadius: 10,
               touchAction: 'none',
-              background: '#000',
+              background: 'var(--ad-video-bg)',
             }}
           />
           <div className="ad-muted" data-arm="video-cal">

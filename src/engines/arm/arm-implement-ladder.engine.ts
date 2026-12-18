@@ -1,16 +1,18 @@
 /**
  * arm-implement-ladder.engine.ts — TOP T3: лестница инвентаря + нормы.
  *
- * Источники: ArmliftingUSA (Fat Gripz — стартер; RT/Axle/Saxon — база),
- * IronMind (RT WR M130.5 Tyukalov 2013 / F80.0 Mason 2024; Axle, Hub,
- * Silver Bullet — секунды, не кг), GodsOfGrip 6-week RT (max-таблица),
+ * Источники: ArmliftingUSA (Fat Gripz — стартер; RT/Axle/Saxon — база; 2026
+ * правила на 2026-12-19 не перепроверены — сайт таймаутил), IronMind (проверено
+ * 2026-12-19: RT WR M130.5 Tyukalov 2013 / F77.2 Gaiduchenko 2012; Axle, Hub,
+ * Silver Bullet — секунды, не кг; F80.0 Mason 2024 — альт. признание), GodsOfGrip 6-week RT (max-таблица),
  * SAR 2024 (разряды по имплементам).
  *
  * Лестница: fat_gripz → rolling_thunder → apollon_axle → saxon_bar/pinch_block
  * → hub → coc_bullet (support → pinch → crush).
  */
 
-export type LadderRung = 'fat_gripz' | 'rolling_thunder' | 'apollon_axle' | 'saxon_bar' | 'pinch_block' | 'hub' | 'coc_bullet';
+export type LadderRung =
+  'fat_gripz' | 'rolling_thunder' | 'apollon_axle' | 'saxon_bar' | 'pinch_block' | 'hub' | 'coc_bullet';
 
 export const IMPLEMENT_LADDER: LadderRung[] = [
   'fat_gripz',
@@ -46,16 +48,19 @@ export const LADDER_GRIP: Record<LadderRung, 'support' | 'pinch' | 'crush' | 'hu
  * Опорные ориентиры лестницы (муж/жен, кг; Silver Bullet — секунды).
  *
  * ВНИМАНИЕ (честность шкал, P2-13): это НЕ единая WR-таблица помоста.
- *  - `rolling_thunder` — действующий WR IronMind (Tyukalov 2013 / Mason 2024);
+ *  - `rolling_thunder` — IronMind WR: M 130.5 (Тюкалов 2013) / F 77.2 (Гайдученко 2012);
+ *    80.0 Mason 2024 — альтернативное признание (в LADDER_WR оставлено 80.0, см. PLATFORM_WR);
  *  - остальные — пороговые/исторические ориентиры промоушена (например, Axle 210 —
  *    истор. рекорд, действующий WR площадки 237.5/137.9; Hub/Pinch — другие снаряды
  *    и ширина, чем в PLATFORM_WR). Для процентов помоста сверяйтесь с PLATFORM_WR.
  */
-export const LADDER_SCALE_NOTE = 'Лестница: RT — действующий WR; остальные ступени — пороговые ориентиры промоушена (шкала может отличаться от помоста).';
+export const LADDER_SCALE_NOTE =
+  'Лестница: RT — ориентир WR (M 130.5 IronMind; F 77.2 IronMind / альт. 80.0 Mason 2024); остальные ступени — пороговые ориентиры промоушена (шкала может отличаться от помоста).';
 
 export const LADDER_WR: Record<LadderRung, { male: number; female: number; unit: 'kg' | 'sec' }> = {
   fat_gripz: { male: 0, female: 0, unit: 'kg' }, // стартер без WR
-  rolling_thunder: { male: 130.5, female: 80.0, unit: 'kg' }, // аудит 2026-10: 77.2 → 80.0 (Mason 2024)
+  // 80.0 Mason 2024 — альт. признание; IronMind live 2026-12-19 = 77.2 (Гайдученко 2012)
+  rolling_thunder: { male: 130.5, female: 80.0, unit: 'kg' },
   apollon_axle: { male: 210, female: 110, unit: 'kg' },
   saxon_bar: { male: 100, female: 55, unit: 'kg' },
   pinch_block: { male: 60, female: 32, unit: 'kg' },
@@ -99,20 +104,41 @@ export function ladderWrPct(rung: string, value: number, sex: string): number | 
 }
 
 /** Следующая ступень + условие промоушена. */
-export function nextImplement(current: string, value: number, sex: string): { next: LadderRung | null; ready: boolean; note: string } {
+export function nextImplement(
+  current: string,
+  value: number,
+  sex: string,
+): { next: LadderRung | null; ready: boolean; note: string } {
   const r = normRung(current);
-  if (!r) return { next: 'fat_gripz', ready: true, note: 'Старт лестницы: Fat Gripz на тяги/шраги/сгибания (ArmliftingUSA).' };
+  if (!r)
+    return {
+      next: 'fat_gripz',
+      ready: true,
+      note: 'Старт лестницы: Fat Gripz на тяги/шраги/сгибания (ArmliftingUSA).',
+    };
   const idx = IMPLEMENT_LADDER.indexOf(r);
   if (r === 'fat_gripz')
-    return { next: 'rolling_thunder', ready: true, note: 'Техника DOH чистая 4 недели → Rolling Thunder (аренда/зал с имплементом).' };
+    return {
+      next: 'rolling_thunder',
+      ready: true,
+      note: 'Техника DOH чистая 4 недели → Rolling Thunder (аренда/зал с имплементом).',
+    };
   const pct = ladderWrPct(r, value, sex);
   const need = PROMOTE_PCT[r] * 100;
   const next = idx + 1 < IMPLEMENT_LADDER.length ? IMPLEMENT_LADDER[idx + 1] : null;
   if (pct == null || !next) return { next, ready: false, note: `${LADDER_RU[r]}: держите базу, тест раз в мезоцикл.` };
   const refLabel = ladderRefLabel(r) || 'ориентира';
   if (pct >= need)
-    return { next, ready: true, note: `${LADDER_RU[r]} ${pct}% ${refLabel} (порог ${need}%) → готов к ${LADDER_RU[next]}.` };
-  return { next, ready: false, note: `${LADDER_RU[r]} ${pct}% ${refLabel} — до порога ${need}% оставайтесь, добор объёмом RPE7.` };
+    return {
+      next,
+      ready: true,
+      note: `${LADDER_RU[r]} ${pct}% ${refLabel} (порог ${need}%) → готов к ${LADDER_RU[next]}.`,
+    };
+  return {
+    next,
+    ready: false,
+    note: `${LADDER_RU[r]} ${pct}% ${refLabel} — до порога ${need}% оставайтесь, добор объёмом RPE7.`,
+  };
 }
 
 /** Коэффициент переноса между имплементами (оценка для планирования попыток). */
@@ -134,15 +160,47 @@ export function transferFactor(from: string, to: string): number {
 }
 
 /** CoC-тройка IronMind (warm/work/challenge) — аддитивно к лестнице имплементов. */
-export function cocTripleFor(working: string): { warm: string[]; work: string; challenge: string | null; note: string } {
+export function cocTripleFor(working: string): {
+  warm: string[];
+  work: string;
+  challenge: string | null;
+  note: string;
+} {
   const order = ['guide', 'sport', 'trainer', 'pointfive', 'no1', 'no1_5', 'no2', 'no2_5', 'no3', 'no3_5', 'no4'];
-  const norm = String(working || 'trainer').toLowerCase().replace(/[\s._-]/g, '');
-  const alias: Record<string, string> = { guide: 'guide', sport: 'sport', trainer: 'trainer', pointfive: 'pointfive', '05': 'pointfive', no1: 'no1', '1': 'no1', no15: 'no1_5', '15': 'no1_5', no2: 'no2', '2': 'no2', no25: 'no2_5', '25': 'no2_5', no3: 'no3', '3': 'no3', no35: 'no3_5', '35': 'no3_5', no4: 'no4', '4': 'no4' };
+  const norm = String(working || 'trainer')
+    .toLowerCase()
+    .replace(/[\s._-]/g, '');
+  const alias: Record<string, string> = {
+    guide: 'guide',
+    sport: 'sport',
+    trainer: 'trainer',
+    pointfive: 'pointfive',
+    '05': 'pointfive',
+    no1: 'no1',
+    '1': 'no1',
+    no15: 'no1_5',
+    '15': 'no1_5',
+    no2: 'no2',
+    '2': 'no2',
+    no25: 'no2_5',
+    '25': 'no2_5',
+    no3: 'no3',
+    '3': 'no3',
+    no35: 'no3_5',
+    '35': 'no3_5',
+    no4: 'no4',
+    '4': 'no4',
+  };
   const w = alias[norm] || 'trainer';
   const idx = order.indexOf(w);
   const warm = order.slice(Math.max(0, idx - 2), idx);
   const challenge = idx + 1 < order.length ? order[idx + 1] : null;
-  return { warm, work: w, challenge, note: `CoC: warm ${warm.join('→') || 'мяч/резина'} 1–2×10–12 → work ${w} 1–3×5–7 в отказ → challenge ${challenge || '—'} партиалы/негативы + expanders.` };
+  return {
+    warm,
+    work: w,
+    challenge,
+    note: `CoC: warm ${warm.join('→') || 'мяч/резина'} 1–2×10–12 → work ${w} 1–3×5–7 в отказ → challenge ${challenge || '—'} партиалы/негативы + expanders.`,
+  };
 }
 
 /** Совет лестницы одной строкой для rationale. */

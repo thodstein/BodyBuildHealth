@@ -20,6 +20,7 @@ import {
   readHumerusBridge,
 } from '../arm-pro5-safety.engine';
 import { PLATFORM_RULES_2026, platformRuleFor, LMS_RULES_2026, lmsLadderTo } from '../arm-pro5-platform-rules.engine';
+import { LADDER_SCALE_NOTE } from '../arm-implement-ladder.engine';
 import { checkCocGates } from '../arm-pro5-coc-gate.engine';
 import { rirForRpe, strengthLogRir, larrattSinglesFor, isSinglesCandidate } from '../arm-pro5-singles.engine';
 import { suggestSplitForCycle, consentPreview, deloadEnforcement, ARM_PHASE_PRESETS } from '../arm-pro5-ux.engine';
@@ -278,7 +279,15 @@ describe('arm-pro5 platform rules (P2)', () => {
   it('raptor/fat_gripz честно без %', () => {
     expect(platformRuleFor('raptor_1h')?.wrNote).toContain('Ориентира нет');
     expect(platformRuleFor('fat_gripz_doh')?.wrNote).toContain('только кг');
-    expect(platformRuleFor('rolling_thunder')?.wrNote).toContain('верифицирован');
+    const rt = platformRuleFor('rolling_thunder')?.wrNote || '';
+    expect(rt).toContain('130.5');
+    expect(rt).toContain('77.2');
+    expect(rt).toContain('80.0');
+    expect(rt).toMatch(/альт\. признание/);
+    expect(rt).not.toContain('80.0 (верифицирован)');
+    expect(LADDER_SCALE_NOTE).toContain('77.2');
+    expect(LADDER_SCALE_NOTE).toContain('80.0');
+    expect(LADDER_SCALE_NOTE).not.toContain('RT — действующий WR');
     expect(platformRuleFor('nope')).toBeUndefined();
   });
   it('LMS-канон и лесенка только вверх', () => {

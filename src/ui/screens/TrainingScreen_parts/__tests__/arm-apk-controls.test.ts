@@ -21,6 +21,7 @@ const BASE_FILES = [
   'ArmHeatmap.tsx',
   'ArmGripCard.tsx',
   'ArmTechniqueCard.tsx',
+  'ArmProgramLibraryPicker.tsx',
   'arm-design-system.tsx',
   'arm-annotations-panel.tsx',
   'arm-rulebook-panel.tsx',
@@ -47,6 +48,23 @@ const ALL = SOURCES.map((s) => s.code).join('\n');
 const KIT = SOURCES.find((s) => s.file === 'arm-design-system.tsx')!.code;
 const DESIGN_CSS = readFileSync(resolve(DIR, 'arm-design.css'), 'utf8');
 const NATIVE_CSS = readFileSync(resolve(DIR, '../../../styles-native-arm.css'), 'utf8');
+
+/** Цветовые hex-литералы TSX: 3/4/6/8 hex-цифр (5-значный патент #43082 — не цвет). */
+const HEX_COLOR_RE = /#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/g;
+/** Allowlist: единственные легальные hex-литералы в ARM TSX — заливка canvas
+ *  (canvas fillStyle не принимает var()), ровно 2 места в arm-video-tracker.tsx. */
+const CANVAS_BLACK_ALLOW = /^\s*ctx\.fillStyle = '#000';\s*$/;
+
+function rawHexColors(file: string, code: string): string[] {
+  const hits: string[] = [];
+  code.split('\n').forEach((line, i) => {
+    for (const c of line.match(HEX_COLOR_RE) || []) {
+      if (file === 'arm-video-tracker.tsx' && CANVAS_BLACK_ALLOW.test(line)) continue;
+      hits.push(`${file}:${i + 1}: ${c} — ${line.trim().slice(0, 120)}`);
+    }
+  });
+  return hits;
+}
 
 type OpeningTag = { file: string; kind: 'button' | 'input'; tag: string };
 
@@ -122,7 +140,9 @@ describe('APK-контролы ARM (source-guard)', () => {
     const files = ARM_UI_FILES;
     for (const file of files) {
       const code = stripComments(readFileSync(resolve(DIR, file), 'utf8'));
-      expect(code, `${file}: a.download`).not.toMatch(/\ba\.download\b|\.download\s*=|\bdocument\.createElement\(['"]a['"]\)/);
+      expect(code, `${file}: a.download`).not.toMatch(
+        /\ba\.download\b|\.download\s*=|\bdocument\.createElement\(['"]a['"]\)/,
+      );
       expect(code, `${file}: window.open`).not.toMatch(/window\.open\s*\(/);
       expect(code, `${file}: navigator.clipboard`).not.toMatch(/navigator\.clipboard/);
     }
@@ -130,7 +150,9 @@ describe('APK-контролы ARM (source-guard)', () => {
       const src = readFileSync(resolve(DIR, file), 'utf8');
       expect(src, `${file}: core/apk-share`).toContain('core/apk-share');
     }
-    expect(SOURCES.find((x) => x.file === 'ArmliftingDiagnosticsHub.tsx')!.code).not.toMatch(/nativeCheckbox|type="checkbox"/);
+    expect(SOURCES.find((x) => x.file === 'ArmliftingDiagnosticsHub.tsx')!.code).not.toMatch(
+      /nativeCheckbox|type="checkbox"/,
+    );
   });
 
   it('kit: AdCheck удалён, AdSwitch/AdSheetSelect несут a11y-атрибуты', () => {
@@ -216,5 +238,45 @@ describe('APK-контролы ARM (source-guard)', () => {
     expect(violations).toEqual([]);
     // Аквивалент allowlist: инлайновые 28px перебиты CSS-правилом 52px !important.
     expect(cssMinHeight(DESIGN_CSS, '.ad-sec-head {')).toBeGreaterThanOrEqual(44);
+  });
+
+  it('нет raw hex-цветов в ARM TSX: только CSS-токены (canvas #000 — allowlist)', () => {
+    const hits = SOURCES.flatMap((s) => rawHexColors(s.file, s.code));
+    expect(hits).toEqual([]);
+    // Allowlist не разрастается: ровно 2 canvas-заливки в arm-video-tracker.
+    const allowed = SOURCES.flatMap((s) =>
+      s.file === 'arm-video-tracker.tsx' ? s.code.split('\n').filter((line) => CANVAS_BLACK_ALLOW.test(line)) : [],
+    );
+    expect(allowed).toHaveLength(2);
+  });
+
+  it('никакого color-mix() в ARM TSX (старые WebView): альфа только через rgba(var(--ad-…-rgb))', () => {
+    for (const { file, code } of SOURCES) {
+      expect(code, `${file}: color-mix`).not.toContain('color-mix');
+    }
+    for (const decl of ['--ad-acc-rgb:', '--ad-c-purple-rgb:', '--ad-c-blue-rgb:', '--ad-amber-rgb:']) {
+      expect(DESIGN_CSS, decl).toContain(decl);
+    }
+  });
+
+  it('семантические токены ARM-палитры определены в arm-design.css (значения прежние)', () => {
+    for (const decl of [
+      '--ad-c-purple: #a855f7;',
+      '--ad-c-pink: #ec4899;',
+      '--ad-c-cyan: #22d3ee;',
+      '--ad-c-blue: #60a5fa;',
+      '--ad-c-blue-strong: #3b82f6;',
+      '--ad-c-blue-light: #93c5fd;',
+      '--ad-c-rose: #f472b6;',
+      '--ad-c-violet: #a78bfa;',
+      '--ad-c-sky: #38bdf8;',
+      '--ad-c-slate: #94a3b8;',
+      '--ad-c-muted: #99aabb;',
+      '--ad-acc-deep: #00c8a0;',
+      '--ad-sheet-bg: #18181b;',
+      '--ad-video-bg: #000;',
+    ]) {
+      expect(DESIGN_CSS, decl).toContain(decl);
+    }
   });
 });

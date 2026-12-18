@@ -432,7 +432,7 @@ describe('ArmDiagnosticsHub: consent-чип синхронизируется с 
     expect(cardEl()?.getAttribute('data-on')).toBe('true');
   });
 
-  it('внешний отзыв «0» без события: клик читает реальный маркер и даёт согласие, а не отзывает снова', () => {
+  it('внешний отзыв «0» без события: клик по показанному «выключить» отзывает, не выдаёт согласие и не чистит storage', () => {
     localStorage.setItem(CONSENT_KEY, '1');
     localStorage.setItem(DIAG_KEY, JSON.stringify({ rtKg: '70' }));
     render(<ArmDiagnosticsHub />);
@@ -440,10 +440,17 @@ describe('ArmDiagnosticsHub: consent-чип синхронизируется с 
 
     localStorage.setItem(CONSENT_KEY, '0');
     fireEvent.click(chip());
+    expect(localStorage.getItem(CONSENT_KEY)).toBe('0');
+    expect(chip().getAttribute('aria-pressed')).toBe('false');
+    expect(chip().textContent).toContain('Дать согласие на локальное хранение');
+    expect(cardEl()?.getAttribute('data-on')).toBe('false');
+    expect(localStorage.getItem(DIAG_KEY)).toContain('"rtKg":"70"');
+
+    // Чип теперь показывает «Дать согласие» → повторный клик даёт согласие и чистит скрытые старые данные.
+    fireEvent.click(chip());
     expect(localStorage.getItem(CONSENT_KEY)).toBe('1');
     expect(chip().getAttribute('aria-pressed')).toBe('true');
     expect(cardEl()?.getAttribute('data-on')).toBe('true');
-    // старые скрытые замеры очищены (не воскресли после повторного согласия)
     expect(localStorage.getItem(DIAG_KEY)).not.toContain('"rtKg":"70"');
   });
 
@@ -482,6 +489,15 @@ describe('ArmDiagnosticsHub: consent-чип синхронизируется с 
     expect(chip().getAttribute('aria-pressed')).toBe('true');
     expect(localStorage.getItem(DIAG_KEY)).toBe(savedState);
     expect(localStorage.getItem(P1_KEY)).toBe(savedP1);
+    // Гидратация: первая правка после внешнего гранта сохраняет чужие поля (v4 + P1).
+    expect(rtInput().value).toBe('77');
+    fireEvent.change(rtInput(), { target: { value: '78' } });
+    const nextState = JSON.parse(localStorage.getItem(DIAG_KEY) as string);
+    expect(nextState.rtKg).toBe('78');
+    expect(nextState.sideKg).toBe('44');
+    const nextP1 = JSON.parse(localStorage.getItem(P1_KEY) as string);
+    expect(nextP1.specWeeks).toBe('9');
+    expect(nextP1.painElbow).toBe('3');
   });
 });
 

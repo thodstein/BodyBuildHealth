@@ -2185,8 +2185,9 @@ contest-prep, BFR) осознанно не копируется.
 
 ## 26. Волна 15: остаточные P3, Worker-сборка одного плана, consent-синк, WAF 2026 + PubMed/Web (2026-12-19)
 
-База — коммит `f69188403`. Волна 15 в рабочем дереве и **не закоммичена** (отдельной
-просьбы на коммит этих изменений не было; чужой WIP не тронут).
+База — коммит `f69188403`. Волна 15 закоммичена **`30bcc5094`** (33 файла: 30
+изменённых + 3 новых теста, включая formatter-only `arm-design-system.tsx`; чужой
+WIP не тронут — pathspec-commit).
 
 ### 26.1. Что сделано
 
@@ -2304,8 +2305,104 @@ contest-prep, BFR) осознанно не копируется.
   approximates builder (builder base-rate уже в weights, replan не пересчитывает
   базу); `applyArmPro` по-прежнему не знает недельный контекст — план получает
   предупреждение в builder.
-- **Коммит**: волна 15 не закоммичена (по отдельной просьбе; `f69188403` —
-  только волны 13+14). Во время работы другие сессии закоммитили свои изменения
+- **Коммит**: волна 15 — **`30bcc5094`** (33 файла, 2026-12-19; `f69188403` —
+  волны 13+14). Во время работы другие сессии закоммитили свои изменения
   (`7205e5043` strength-sport wave 14, `819ff61ad` manual wave 13) — они не наши
-  и не трогались; наш wave-15 дифф лежит поверх них в рабочем дереве (32 файла:
-  29 изменённых + 3 новых теста).
+  и не трогались.
+
+
+## 27. Волна 16: дизайн-токены вместо raw-hex, consent-гидратация, IronMind/PubMed-верификация (2026-12-19)
+
+База — коммит `30bcc5094` (волна 15). Волна 16 в рабочем дереве (не закоммичена:
+отдельной просьбы на коммит этих изменений не было; другие сессии параллельно
+добавили свои коммиты — их файлы не тронуты).
+
+### 27.1. Что сделано
+
+- **Токены ARM UI / APK-дизайн** (10 файлов + `arm-design.css`):
+  - `arm-design.css`: добавлены ARM-палитра `--ad-c-*` и `--ad-acc-deep`,
+    `--ad-sheet-bg`, `--ad-video-bg`, а также RGB-тройки `--ad-*-rgb` для
+    inline-альфы; `.train-armdiag` переопределяет `--ad-acc-rgb`/`--ad-cyan-rgb`;
+    `.ad-sheet-card` использует `var(--ad-sheet-bg)` вместо raw `#18181b`.
+  - `ArmAutoConstructor.tsx`: `AD_ACCENT` и inline-цвета переведены на токены;
+    `adTint()` больше **не использует `color-mix()`** (не поддерживается старыми
+    Android WebView <111): альфа считается как `rgba(var(--ad-…-rgb), α)` из тех
+    же /255, что прежний hex-суффикс; fallback для неизвестного токена —
+    нейтральный `rgba(255,255,255,α)` (не теряет объявление).
+  - `ArmliftingDiagnosticsHub.tsx` (inline + embedded `<style>`),
+    `arm-design-system.tsx`, `ArmHeatmap.tsx`, `arm-video-tracker.tsx` (canvas
+    `#000` — 2 разрешённых исключения), `arm-hub-correction-tab.tsx`,
+    `arm-hub-panels.tsx`, `arm-hub-pick.tsx`, `arm-hub-tabs1.tsx`,
+    `arm-hub-tabs2.tsx` — raw-hex заменены токенами с сохранением значений.
+  - `arm-apk-controls.test.ts`: guard raw-hex по всем ARM TSX (allowlist ровно 2
+    canvas-заливки), добавлен `ArmProgramLibraryPicker.tsx` в обход, guard на
+    отсутствие `color-mix(` в ARM TSX + проверка наличия rgb-токенов.
+- **Consent-гидратация и клики (после аудита)**:
+  - `ArmDiagnosticsHub.tsx`: `loadDiagnosticsState()` вынесен; при внешнем
+    гранте `0→1` гидратируются v4-state, TIQ, матчап, предпочтение и все P1-поля
+    (следующая правка не затирает чужие данные); `skipExternalGrantPersistRef`
+    сбрасывается при внешнем отзыве; клик чипа использует показанное состояние
+    `consentOn` (по «✓ выключить» — отзыв, по «Дать согласие» — выдача).
+  - `ArmliftingDiagnosticsHub.tsx`: при внешнем гранте гидратируются
+    `loadState()`, `loadDiag()`, предпочтение; клик — по `consentOn`.
+  - Тесты `arm-hub-consent`/`armlifting-consent`: no-event клик по «выключить»
+    отзывает (не выдаёт согласие и не чистит storage), повторный клик по «Дать
+    согласие» выдаёт и чистит скрытые старые данные; внешний грант гидратирует
+    данные, первая правка сохраняет чужие поля (v4/P1 и lift state/diag).
+- **Движки/исследование IronMind (2026-12-19)**:
+  - `arm-pro5-platform-rules.engine.ts`: Rolling Thunder `wrNote` честный —
+    IronMind live: M 130.5 / **F 77.2** (Гайдученко 2012), 80.0 Mason 2024 —
+    альтернативное признание (не страница IronMind); `attempts` RT — без лимита
+    в 60 с (IronMind 2026-12-19); комментарий об Armlifting USA (сайт не
+    проверен 19.12 — таймауты).
+  - `arm-implement-ladder.engine.ts`: комментарии и `LADDER_SCALE_NOTE`
+    различают IronMind F 77.2 и альт. 80.0; тест `arm-pro5` проверяет обе
+    подписи.
+  - `docs/ARM-WAF-2026-RESEARCH-2026-12.md` §7: IronMind правила/рекорды live
+    (RT/Axle/Hub/Block совпали, 80.0 не на странице IronMind), Armlifting USA
+    заблокирован (200 но обрыв ~14–15 КБ; records-&-leaderboards 404), новые
+    смежные PubMed (41210037, 39556818, 42190372, 40327343, 43006059) с
+    оговорками; новых РКИ по тренировкам армрестлинга нет.
+- **P3-чистка**: `arm-builder.toStart` использует `isIsoDate` (битый
+  `planStartWeek` не rollover); сообщение авто-пика «уже прошла или сегодня»;
+  `arm-force-history.loadForceTrials` проверяет массив; `WAF_RULES_2026_SOURCE`
+  приведён к 2026-12-19 и полному списку разделов (`arm-waf.test` обновлён).
+- **Reviewer волны 16 (Fix-first → исправлено)**: P1 `color-mix` в inline-
+  стилях (старые WebView) → `rgba(var(--…-rgb),α)`+guard; P2 противоречие
+  `LADDER_SCALE_NOTE` → исправлено+тест; P3 битый якорь `toStart`,
+  `ArmProgramLibraryPicker` в guard, CSS `#18181b` → токен; §27 добавлен.
+
+### 27.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| точечный vitest (12 файлов wave-16, verifier) | **12/12 файлов, 286/286 тестов, EXIT=0** |
+| точечный vitest (5 файлов после review-правок) | **5/5 файлов, 121/121 тест, EXIT=0** |
+| полный `vitest src/engines/arm` (финал) | **160 файлов / 2234 теста, EXIT=0** (`arm_w16_engines2.log`) |
+| `vitest annual-training + pose-angles` | **8 файлов / 143 теста, EXIT=0** (`arm_w16_annual2.log`) |
+| полный ARM UI (arm-* + armlifting-* + apk-arm-pack + macrocycle) | **83 файла / 702 теста, EXIT=0** (`arm_w16_ui2.log`) |
+| `npm run type-check` | **EXIT=0, 0 ошибок TS** (`arm_typecheck_w16c.log`) |
+| `npm run verify:apk-design` | **OK** |
+| Prettier / `git diff --check` | **OK** / **0** |
+| verifier волны 16 | **PASS** по 12 файлам (286 тестов) и type-check; markers/diff-check выполнены лидом — OK; оговорка — HEAD продвинут чужими коммитами |
+| reviewer волны 16 | **Fix-first** (P1×1, P2×1, P3×2) → всё исправлено и перепроверено |
+| APK debug сборка/smoke | локально невозможно (нет java/gradle/ANDROID_HOME); CI не запускался |
+
+### 27.3. Остаток и риски
+
+- **Сознательно не делалось**: отдельный экран библиотеки программ;
+  contest-prep вода/натрий/поза без источников; BB-секция `MacrocyclePanel`;
+  CSS-файл `arm-design.css` по-прежнему содержит литералы в определениях
+  токенов/локальных правилах (guard покрывает только TSX; токены — источник
+  значений); canvas `fillStyle = '#000'` — 2 разрешённых исключения.
+- **Риски**: зрительный QA скриншотами 390×844/1440×900 не выполнялся (только
+  DOM/guard/тесты и точные значения токенов); старые WebView: `inert` может
+  игнорироваться (остаются `pointer-events:none` + disabled), `rgba(var(--x),α)`
+  поддержан; внешний грант согласия гидратирует P1/v4/lift state, но если
+  маркер меняется дважды до эффектов — skip-счётчик сбрасывается внешним
+  отзывом; Armlifting USA 2026 остаётся непроверенным (сайт недоступен 19.12),
+  в коде только пометка; `arm-replan` wave-шаг остаётся приближением
+  (+1.5%/блок, база ставки уже в весах); `buildArmIcs` без даты старта —
+  пустой валидный VCALENDAR (осознанно).
+- **Коммит**: волна 16 не закоммичена (по отдельной просьбе; `30bcc5094` —
+  волна 15).

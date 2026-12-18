@@ -130,7 +130,7 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
                 x={labelW + cellW * (wi + 0.5)}
                 y={10}
                 fontSize="9"
-                fill="var(--text-dim, #9ab)"
+                fill="var(--text-dim, var(--ad-c-muted))"
                 textAnchor="middle"
               >
                 {wi + 1}
@@ -144,7 +144,7 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
                     x={labelW - 4}
                     y={18 + cellH * mi + cellH * 0.6}
                     fontSize="9"
-                    fill="var(--text-light, #fff)"
+                    fill="var(--text-light, var(--ad-dim))"
                     textAnchor="end"
                   >
                     {ARM_MUSCLE_RU[m] ?? m}
@@ -162,7 +162,7 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
                           height={cellH - 1}
                           rx={2}
                           fill={c}
-                          stroke={isHover ? '#fff' : 'transparent'}
+                          stroke={isHover ? 'var(--ad-text)' : 'transparent'}
                           strokeWidth={isHover ? 1.5 : 0}
                           role="button"
                           tabIndex={mi === firstFocus.mi && wi === firstFocus.wi ? 0 : -1}
@@ -201,7 +201,7 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
                           x={labelW + cellW * (wi + 0.5)}
                           y={14 + cellH * mi + cellH * 0.65}
                           fontSize="8"
-                          fill={sets > 0 ? '#fff' : 'rgba(255,255,255,0.25)'}
+                          fill={sets > 0 ? 'var(--ad-text)' : 'rgba(255,255,255,0.25)'}
                           textAnchor="middle"
                           pointerEvents="none"
                         >

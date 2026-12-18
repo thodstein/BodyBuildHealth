@@ -391,42 +391,45 @@ const DEFAULT_STATE: ArmDiagState = {
   irKg: '',
 };
 
+/** Загрузка v4/v3/v2 состояния (только при явном согласии '1'). */
+function loadDiagnosticsState(): ArmDiagState {
+  try {
+    // Явное согласие '1': без marker или при отказе '0' старые замеры (включая
+    // legacy v2/v3) не читаем — после reload скрытые значения не всплывают.
+    if (!armConsentGranted()) return DEFAULT_STATE;
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      // миграция: гарантируем weakPoints массив
+      if (!Array.isArray(parsed.weakPoints)) parsed.weakPoints = [];
+      // E15 P2: валидация формы — только канонические 12 точек, макс 3
+      parsed.weakPoints = parsed.weakPoints
+        .filter((w: unknown) => typeof w === 'string' && isArmWeakPoint(w))
+        .slice(0, 3);
+      return { ...DEFAULT_STATE, ...parsed };
+    }
+    const v3 = localStorage.getItem('he_arm_diagnostics_hub_v3');
+    if (v3) {
+      const parsed = JSON.parse(v3);
+      // v3 → v4: развернуть legacy booleans в weakPoints
+      const legacy: string[] = [];
+      if (parsed.cup) legacy.push('cup');
+      if (parsed.rising) legacy.push('rising');
+      if (parsed.pron) legacy.push('pronation');
+      if (parsed.sup) legacy.push('supination');
+      if (parsed.side) legacy.push('side');
+      if (parsed.back) legacy.push('back');
+      const expanded = expandLegacyWeakPoints(legacy);
+      return { ...DEFAULT_STATE, ...parsed, weakPoints: expanded.slice(0, 3) };
+    }
+    const v2 = localStorage.getItem('he_arm_diagnostics_hub_v2');
+    if (v2) return { ...DEFAULT_STATE, ...JSON.parse(v2), weakPoints: [] };
+  } catch {}
+  return DEFAULT_STATE;
+}
+
 export const ArmDiagnosticsHub: React.FC = () => {
-  const [state, setState] = useState<ArmDiagState>(() => {
-    try {
-      // Явное согласие '1': без marker или при отказе '0' старые замеры (включая
-      // legacy v2/v3) не читаем — после reload скрытые значения не всплывают.
-      if (!armConsentGranted()) return DEFAULT_STATE;
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        // миграция: гарантируем weakPoints массив
-        if (!Array.isArray(parsed.weakPoints)) parsed.weakPoints = [];
-        // E15 P2: валидация формы — только канонические 12 точек, макс 3
-        parsed.weakPoints = parsed.weakPoints
-          .filter((w: unknown) => typeof w === 'string' && isArmWeakPoint(w))
-          .slice(0, 3);
-        return { ...DEFAULT_STATE, ...parsed };
-      }
-      const v3 = localStorage.getItem('he_arm_diagnostics_hub_v3');
-      if (v3) {
-        const parsed = JSON.parse(v3);
-        // v3 → v4: развернуть legacy booleans в weakPoints
-        const legacy: string[] = [];
-        if (parsed.cup) legacy.push('cup');
-        if (parsed.rising) legacy.push('rising');
-        if (parsed.pron) legacy.push('pronation');
-        if (parsed.sup) legacy.push('supination');
-        if (parsed.side) legacy.push('side');
-        if (parsed.back) legacy.push('back');
-        const expanded = expandLegacyWeakPoints(legacy);
-        return { ...DEFAULT_STATE, ...parsed, weakPoints: expanded.slice(0, 3) };
-      }
-      const v2 = localStorage.getItem('he_arm_diagnostics_hub_v2');
-      if (v2) return { ...DEFAULT_STATE, ...JSON.parse(v2), weakPoints: [] };
-    } catch {}
-    return DEFAULT_STATE;
-  });
+  const [state, setState] = useState<ArmDiagState>(loadDiagnosticsState);
   const [consent, setConsentState] = useState<boolean>(armConsentGranted);
   // Внешний грант согласия (другой хаб/вкладка): не перезаписываем его свежие
   // сохранённые данные нашими дефолтами, загруженными пока consent был '0'.
@@ -798,11 +801,71 @@ export const ArmDiagnosticsHub: React.FC = () => {
       const actual = armConsentGranted();
       if (actual === consent) return;
       if (actual && !consent) {
-        // Оба persist-эффекта (v4 + P1) в этом же коммите пропускают запись:
-        // иначе дефолты вкладки, открытой без согласия, затрут данные другого хаба.
+        // Внешний грант: гидратируем сохранённые данные другого хаба (v4/P1/TIQ/
+        // матчап/предпочтение), чтобы следующая правка не затёрла их дефолтами.
+        setState(loadDiagnosticsState());
+        try {
+          setTiq(loadTiq());
+          setMuState(loadMu());
+          const rawPref = localStorage.getItem('he_arm_preferred_corr_v1');
+          const pref = rawPref ? JSON.parse(rawPref) : {};
+          setArmPrefCorrState(pref && typeof pref === 'object' ? pref : {});
+        } catch {
+          /* noop */
+        }
+        const h = loadP1State() as any;
+        const str = (v: unknown, d = '') => (v == null ? d : String(v));
+        setSpecWeeks(str(h.specWeeks, '6'));
+        setMobWristFlex(h.mobWristFlex !== false);
+        setMobWristExt(h.mobWristExt !== false);
+        setMobPron(h.mobPron !== false);
+        setMobSup(h.mobSup !== false);
+        setMobElbow(h.mobElbow !== false);
+        setMobRetest(h.mobRetest === 'better' || h.mobRetest === 'same' ? h.mobRetest : '');
+        setPainElbow(str(h.painElbow));
+        setPainWrist(str(h.painWrist));
+        setSleepHours(str(h.sleepHours));
+        setAttKg(str(h.attKg));
+        setMvPhase(str(h.mvPhase));
+        setMvDetail(str(h.mvDetail));
+        setStReaction(str(h.stReaction));
+        setStFalse(str(h.stFalse));
+        setStCenter(str(h.stCenter));
+        setVecSR(str(h.vecSR));
+        setVecSP(str(h.vecSP));
+        setVecSB(str(h.vecSB));
+        setVecSS(str(h.vecSS));
+        setVecMR(str(h.vecMR));
+        setVecMP(str(h.vecMP));
+        setVecMB(str(h.vecMB));
+        setVecMS(str(h.vecMS));
+        setVecPR(str(h.vecPR));
+        setVecPP(str(h.vecPP));
+        setVecPB(str(h.vecPB));
+        setVecPS(str(h.vecPS));
+        setTsWrist(str(h.tsWrist));
+        setTsPron(str(h.tsPron));
+        setTsRising(str(h.tsRising));
+        setTsPin(str(h.tsPin));
+        setTsR1(str(h.tsR1));
+        setTsR3(str(h.tsR3));
+        setFlElbow(str(h.flElbow));
+        setFlShoulder(str(h.flShoulder));
+        setFlPeg(str(h.flPeg));
+        setFlClean(str(h.flClean));
+        setFlLosing(str(h.flLosing));
+        setDgLosing(h.dgLosing === true);
+        setDgSideMax(h.dgSideMax === true);
+        setDgFatigue(h.dgFatigue === true);
+        setDgPress(h.dgPress === true);
+        setDgElbow(str(h.dgElbow));
         skipExternalGrantPersistRef.current = 2;
       }
-      if (!actual) resetHealthInMemory();
+      if (!actual) {
+        // Внешний отзыв: сбрасываем и возможный незакрытый счётчик skip-эффектов.
+        skipExternalGrantPersistRef.current = 0;
+        resetHealthInMemory();
+      }
       setConsentState(actual);
       setHealthEpoch((x) => x + 1);
     };
@@ -3515,7 +3578,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
               tone={consentOn ? 'green' : undefined}
               data-arm="arm-consent-toggle"
               aria-label="Согласие на хранение замеров"
-              onClick={() => changeConsent(!armConsentGranted())}
+              onClick={() => changeConsent(!consentOn)}
             >
               {consentOn ? '✓ Согласие дано — выключить' : 'Дать согласие на локальное хранение'}
             </AdChip>

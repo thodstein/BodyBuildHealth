@@ -19,15 +19,20 @@ export interface ImplementRule {
 
 export const PLATFORM_RULES_2026: ImplementRule[] = [
   {
-    implement: 'rolling_thunder', name: 'Rolling Thunder (60мм, 2 3/8")',
+    implement: 'rolling_thunder',
+    name: 'Rolling Thunder (60мм, 2 3/8")',
     grip: 'Центр ручки, thumbless запрещён; рука/ручка не касаются тела',
     timing: '60с с объявления, попыток внутри минуты — без лимита; 1с контроль + down-signal',
-    attempts: 'До 4 заявок, только вверх (last-man-standing)',
+    attempts: 'Без лимита попыток в 60с (IronMind, проверено 2026-12-19); заявки только вверх',
     fouls: ['Касание тела/проводка по ноге', 'Непараллельная ручка', 'Ранний сброс до сигнала'],
-    wrNote: 'WR 130.5/80.0 (верифицирован)', // аудит 2026-10: 77.2 → 80.0 Mason 2024
+    // Проверено 2026-12-19 (IronMind): M 130.5 (Тюкалов 2013), F 77.2 (Гайдученко 2012).
+    // 80.0 Mason 2024 — альтернативное признание (не на странице IronMind), не «верифицирован IronMind».
+    wrNote:
+      'IronMind WR: M 130.5 / F 77.2 (проверено 2026-12-19); 80.0 Mason 2024 — альт. признание, не страница IronMind',
   },
   {
-    implement: 'apollon_axle', name: 'Apollon Axle (2″ = 51 мм)',
+    implement: 'apollon_axle',
+    name: 'Apollon Axle (2″ = 51 мм)',
     grip: 'Только DOH, без лямок/разнохвата/замка; сумо разрешено',
     timing: '60с с загрузки; 1с контроль + down-signal, хват до касания пола',
     attempts: 'До 4 заявок, шаг ≥5/10 кг, только вверх',
@@ -35,7 +40,8 @@ export const PLATFORM_RULES_2026: ImplementRule[] = [
     wrNote: 'WR 237.5/137.9 (верифицирован)',
   },
   {
-    implement: 'saxon_bar', name: 'Saxon Bar (3" / 3"×4")',
+    implement: 'saxon_bar',
+    name: 'Saxon Bar (3" / 3"×4")',
     grip: 'Двуручный щипок прямоугольника, thumbless запрещён, только мел',
     timing: '60с; rising-bar или medley по регламенту этапа',
     attempts: 'Rising-bar шагом 2.5 кг / medley лесенкой',
@@ -43,7 +49,8 @@ export const PLATFORM_RULES_2026: ImplementRule[] = [
     wrNote: 'Внутренний ориентир 133 (единого WR нет — классы/лидерборды)',
   },
   {
-    implement: 'hub', name: 'IronMind Hub',
+    implement: 'hub',
+    name: 'IronMind Hub',
     grip: 'Все 5 пальцев на базе Hub, «дверная ручка» запрещена; ‖ полу',
     timing: '60с; 1с контроль + down-signal',
     attempts: 'До 4 заявок, только вверх',
@@ -51,7 +58,8 @@ export const PLATFORM_RULES_2026: ImplementRule[] = [
     wrNote: 'WR 44.8/28.51 (верифицирован)',
   },
   {
-    implement: 'raptor_1h', name: 'Raptor 1.75" (1H)',
+    implement: 'raptor_1h',
+    name: 'Raptor 1.75" (1H)',
     grip: 'Одноручный хват по центру, без лямок, только мел',
     timing: '60с с объявления (Super Series Stage-1 формат)',
     attempts: 'Last-man-standing, только вверх',
@@ -59,7 +67,8 @@ export const PLATFORM_RULES_2026: ImplementRule[] = [
     wrNote: 'Ориентира нет — только кг, % не считается (честно)',
   },
   {
-    implement: 'grandfather_clock', name: 'Grandfather Clock',
+    implement: 'grandfather_clock',
+    name: 'Grandfather Clock',
     grip: 'Хват скобы сверху, без лямок',
     timing: '60с; удержание/тяга по регламенту (Arnold)',
     attempts: 'Rising-bar шагом 2.5 кг',
@@ -67,7 +76,8 @@ export const PLATFORM_RULES_2026: ImplementRule[] = [
     wrNote: 'Внутренний ориентир (только лидерборды)',
   },
   {
-    implement: 'anvil', name: 'SSE Anvil (Staniewicz)',
+    implement: 'anvil',
+    name: 'SSE Anvil (Staniewicz)',
     grip: 'Щипок наковальни сверху, мел; без лямок',
     timing: '60с с объявления (Worlds max)',
     attempts: 'До 4 заявок, только вверх',
@@ -75,7 +85,8 @@ export const PLATFORM_RULES_2026: ImplementRule[] = [
     wrNote: 'Внутренний ориентир (только лидерборды)',
   },
   {
-    implement: 'country_crush', name: 'Country Crush 2H',
+    implement: 'country_crush',
+    name: 'Country Crush 2H',
     grip: 'Двуручный DOH, без лямок',
     timing: '60с; 2 платформы (лёгкая/тяжёлая) по весу атлета',
     attempts: 'Шаг 2.5/5 кг по платформе',
@@ -83,7 +94,8 @@ export const PLATFORM_RULES_2026: ImplementRule[] = [
     wrNote: 'Внутренний ориентир (лучший известный ~198 — выше, не WR)',
   },
   {
-    implement: 'fat_gripz_doh', name: 'Fat Gripz DOH DL',
+    implement: 'fat_gripz_doh',
+    name: 'Fat Gripz DOH DL',
     grip: 'DOH на толстых накладках, без лямок (дешёвый старт хвата)',
     timing: '60с; Super Series Stage-2 формат',
     attempts: 'Rising-bar, только вверх',

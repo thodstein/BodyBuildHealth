@@ -92,12 +92,12 @@ import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 
 /** PRO-визуал: уровень → цвет точки (строки/aria 1-в-1, только подача). */
 const LIFT_LEVEL_COLOR: Record<string, string> = {
-  elite: '#22c55e',
-  comp: '#38bdf8',
-  base: '#f59e0b',
-  none: '#94a3b8',
+  elite: 'var(--ad-green)',
+  comp: 'var(--ad-c-sky)',
+  base: 'var(--ad-amber)',
+  none: 'var(--ad-c-slate)',
 };
-const liftLevelColor = (level: string): string => LIFT_LEVEL_COLOR[level] ?? '#f59e0b';
+const liftLevelColor = (level: string): string => LIFT_LEVEL_COLOR[level] ?? 'var(--ad-amber)';
 
 /** Аудит 2026-10: 5 пунктов чек-листа правил IronMind (порядок = assessLiftRules). */
 const RULES_CHECK_ITEMS = [
@@ -626,10 +626,17 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
       const actual = armliftConsentGranted();
       if (actual === state.consent) return;
       if (actual) {
-        // Внешнее согласие: включаем запись, но не перезаписываем storage
-        // текущими in-memory значениями до действия пользователя.
-        setState((prev) => (prev.consent ? prev : { ...prev, consent: true }));
+        // Внешнее согласие: гидратируем сохранённые данные другого хаба (state/
+        // diag/предпочтение), чтобы следующая правка не затёрла их дефолтами.
+        setState(loadState());
+        setDiag(loadDiag());
+        try {
+          setArmliftPrefCorrState(localStorage.getItem('he_armlift_preferred_corr_v1') || '');
+        } catch {
+          setArmliftPrefCorrState('');
+        }
         setHistTick((x) => x + 1);
+        setPlanNonce((x) => x + 1);
       } else {
         // Внешний отзыв: in-memory health-значения очищаем (как при отзыве кликом).
         setState({ ...DEFAULT_STATE, consent: false });
@@ -1528,25 +1535,25 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
         .train-armdiag .ad-sec-t { margin: 0 0 6px; }
         .train-armdiag .ad-grid { gap: 8px; }
         .train-armdiag .ad-row { gap: 6px; }
-        .train-armdiag .ad-muted { color: #fff; }
-        .train-armdiag .ad-sec-sum { color: #fff; }
-        .train-armdiag .ad-fl { color: #fff; }
+        .train-armdiag .ad-muted { color: var(--ad-text); }
+        .train-armdiag .ad-sec-sum { color: var(--ad-text); }
+        .train-armdiag .ad-fl { color: var(--ad-text); }
         .train-armdiag [data-arm="lift-tiles"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin: 8px 0; }
-        .train-armdiag [data-arm="lift-tiles"] .ad-stat { border: 1px solid #1f3a5f; border-radius: 10px; padding: 8px 6px; text-align: center; background: #0a1629; }
-        .train-armdiag [data-arm="lift-tiles"] .ad-stat-v { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; color: #fff; }
-        .train-armdiag [data-arm="lift-tiles"] .ad-stat-l { font-size: 10px; font-weight: 700; color: #fff; }
+        .train-armdiag [data-arm="lift-tiles"] .ad-stat { border: 1px solid var(--ad-edge); border-radius: 10px; padding: 8px 6px; text-align: center; background: var(--ad-bg); }
+        .train-armdiag [data-arm="lift-tiles"] .ad-stat-v { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ad-text); }
+        .train-armdiag [data-arm="lift-tiles"] .ad-stat-l { font-size: 10px; font-weight: 700; color: var(--ad-text); }
         .train-armdiag [data-arm="lift-table"] .ad-row { align-items: center; }
-        .train-armdiag .lift-bar { height: 6px; border-radius: 4px; background: #1f3a5f; overflow: hidden; min-width: 64px; flex: 1 1 64px; }
+        .train-armdiag .lift-bar { height: 6px; border-radius: 4px; background: var(--ad-edge); overflow: hidden; min-width: 64px; flex: 1 1 64px; }
         .train-armdiag .lift-bar > span { display: block; height: 100%; border-radius: 4px; }
         .train-armdiag .lift-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
         .train-armdiag .lift-row-main { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 2 1 160px; }
         .train-armdiag .lift-row-meta { font-variant-numeric: tabular-nums; white-space: nowrap; }
-        .train-armdiag .lift-num { display: flex; flex-direction: column; gap: 6px; min-width: 0; border: 1px solid #1f3a5f; border-radius: 10px; padding: 8px; background: rgba(255,255,255,0.05); }
+        .train-armdiag .lift-num { display: flex; flex-direction: column; gap: 6px; min-width: 0; border: 1px solid var(--ad-edge); border-radius: 10px; padding: 8px; background: rgba(255,255,255,0.05); }
         .train-armdiag .lift-num-row { display: flex; gap: 6px; align-items: center; }
-        .train-armdiag .lift-num input { flex: 1 1 auto; min-width: 0; min-height: 48px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 0 10px; }
+        .train-armdiag .lift-num input { flex: 1 1 auto; min-width: 0; min-height: 48px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ad-text); background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 0 10px; }
         .train-armdiag .lift-num input::placeholder { color: rgba(255,255,255,0.75); }
-        .train-armdiag .lift-num-clear { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: #fff; font-size: 14px; }
-        .train-armdiag .lift-group { font-size: 11px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: #fff; margin: 8px 0 0; }
+        .train-armdiag .lift-num-clear { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: var(--ad-text); font-size: 14px; }
+        .train-armdiag .lift-group { font-size: 11px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--ad-text); margin: 8px 0 0; }
         .train-armdiag [data-arm="lift-tabs"] .ad-btn { margin-left: auto; }
         .train-armdiag [id="lift-measures"], .train-armdiag [id="lift-verdict-sec"], .train-armdiag [id="lift-bridge"] { scroll-margin-top: 70px; }
         .train-armdiag [data-arm="lift-export"] .ad-btn { min-height: 44px; font-weight: 800; }
@@ -1566,7 +1573,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
             <p className="ad-head-sub">RT · Axle · Pinch · CoC · Hub · Excalibur · %WR · движения · коррекция</p>
           </div>
           <div className="ad-head-side">
-            <div style={{ fontSize: 17, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: '#fff' }}>
+            <div style={{ fontSize: 17, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--ad-text)' }}>
               {report.filled ? `${report.filled} сн.` : '—'}
               {avgShown != null ? ` · ${avgShown}%` : ''}
             </div>
@@ -1612,9 +1619,9 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                       className="ad-tag"
                       data-covered={hit ? 'true' : 'false'}
                       style={{
-                        background: hit ? 'rgba(34,197,94,0.12)' : '#0a1629',
-                        border: `1px solid ${hit ? 'rgba(34,197,94,0.3)' : '#1f3a5f'}`,
-                        color: hit ? '#22c55e' : '#fff',
+                        background: hit ? 'rgba(34,197,94,0.12)' : 'var(--ad-bg)',
+                        border: `1px solid ${hit ? 'rgba(34,197,94,0.3)' : 'var(--ad-edge)'}`,
+                        color: hit ? 'var(--ad-green)' : 'var(--ad-text)',
                       }}
                     >
                       {hit ? '✓ ' : '— '}
@@ -1642,7 +1649,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
             margin: 0,
             padding: '8px 10px',
             borderRadius: 10,
-            background: '#0a1629',
+            background: 'var(--ad-bg)',
             border: '1px solid rgba(59,130,246,0.28)',
             fontSize: 11,
             lineHeight: 1.5,
@@ -1650,7 +1657,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
         >
           {liftAudit ? (
             <>
-              <b style={{ color: '#fff' }}>
+              <b style={{ color: 'var(--ad-text)' }}>
                 📋 Аудит плана: покрытие звеньев {liftAudit.covered.length}/{ARMLIFT_AUDIT_LINKS.length} (
                 {liftAudit.coveragePct}%) · сетов {liftAudit.totalSets} · стол {Math.round(liftAudit.tableRatio * 100)}%
               </b>
@@ -1665,9 +1672,9 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                       data-worst={worst ? 'true' : 'false'}
                       className="ad-tag"
                       style={{
-                        background: worst ? 'rgba(239,68,68,0.12)' : sets > 0 ? 'rgba(34,197,94,0.1)' : '#0a1629',
-                        border: `1px solid ${worst ? 'rgba(239,68,68,0.35)' : sets > 0 ? 'rgba(34,197,94,0.25)' : '#1f3a5f'}`,
-                        color: worst ? '#ef4444' : sets > 0 ? '#22c55e' : '#fff',
+                        background: worst ? 'rgba(239,68,68,0.12)' : sets > 0 ? 'rgba(34,197,94,0.1)' : 'var(--ad-bg)',
+                        border: `1px solid ${worst ? 'rgba(239,68,68,0.35)' : sets > 0 ? 'rgba(34,197,94,0.25)' : 'var(--ad-edge)'}`,
+                        color: worst ? 'var(--ad-red)' : sets > 0 ? 'var(--ad-green)' : 'var(--ad-text)',
                       }}
                     >
                       {ARMLIFT_WEAK_LINK_SHORT_RU[link]} {sets}
@@ -1689,9 +1696,9 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                     minHeight: 44,
                     padding: '8px 12px',
                     borderRadius: 10,
-                    background: 'linear-gradient(135deg,#3b82f6,#a855f7)',
+                    background: 'linear-gradient(135deg,var(--ad-c-blue-strong),var(--ad-c-purple))',
                     border: '1px solid rgba(59,130,246,0.45)',
-                    color: '#fff',
+                    color: 'var(--ad-text)',
                     fontSize: 12,
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -1711,8 +1718,8 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                     padding: '8px 12px',
                     borderRadius: 10,
                     background: 'rgba(59,130,246,0.14)',
-                    border: '1px solid #1f3a5f',
-                    color: '#60a5fa',
+                    border: '1px solid var(--ad-edge)',
+                    color: 'var(--ad-c-blue)',
                     fontSize: 12,
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -2345,7 +2352,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                 </div>
               )}
               {retests.reliabilityWarnings && retests.reliabilityWarnings.length > 0 && (
-                <div className="ad-muted" data-arm="lift-retest-reliability" style={{ color: '#f59e0b' }}>
+                <div className="ad-muted" data-arm="lift-retest-reliability" style={{ color: 'var(--ad-amber)' }}>
                   ⚠ {retests.reliabilityWarnings.join(' · ')}
                 </div>
               )}
@@ -2628,11 +2635,11 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                     marginTop: 8,
                     padding: '8px 10px',
                     borderRadius: 10,
-                    background: '#0a1629',
+                    background: 'var(--ad-bg)',
                     border: '1px solid rgba(59,130,246,0.3)',
                   }}
                 >
-                  <div style={{ fontSize: 11, fontWeight: 800, color: '#93c5fd', marginBottom: 2 }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--ad-c-blue-light)', marginBottom: 2 }}>
                     🏋️ Методы с выбором упражнения {armliftPrefCorr ? '· ⭐ выбрано' : '· нажми — пойдёт первым в план'}
                   </div>
                   {correctionsOrdered.map((c) => {
@@ -2657,11 +2664,11 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                           borderRadius: 10,
                           cursor: 'pointer',
                           textAlign: 'left',
-                          color: '#fff',
+                          color: 'var(--ad-text)',
                           background: sel
                             ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))'
                             : 'transparent',
-                          border: sel ? '2px solid rgba(59,130,246,0.7)' : '1px solid #1f3a5f',
+                          border: sel ? '2px solid rgba(59,130,246,0.7)' : '1px solid var(--ad-edge)',
                         }}
                       >
                         <span
@@ -2685,7 +2692,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                         <span
                           style={{
                             fontSize: 11,
-                            color: '#93c5fd',
+                            color: 'var(--ad-c-blue-light)',
                             fontWeight: 800,
                             whiteSpace: 'nowrap',
                             flexShrink: 0,
@@ -2697,7 +2704,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                           style={{
                             fontSize: 11,
                             fontWeight: 800,
-                            color: sel ? '#93c5fd' : '#fff',
+                            color: sel ? 'var(--ad-c-blue-light)' : 'var(--ad-text)',
                             whiteSpace: 'nowrap',
                             flexShrink: 0,
                           }}
@@ -2766,7 +2773,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                           cursor: 'pointer',
                           border: 'none',
                           background: 'transparent',
-                          color: '#fff',
+                          color: 'var(--ad-text)',
                           textAlign: 'left',
                         }}
                       >
@@ -2795,7 +2802,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                           style={{
                             fontSize: 11,
                             fontWeight: 800,
-                            color: sel ? '#93c5fd' : '#fff',
+                            color: sel ? 'var(--ad-c-blue-light)' : 'var(--ad-text)',
                             whiteSpace: 'nowrap',
                             flexShrink: 0,
                           }}
@@ -2910,11 +2917,11 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                 border: '1px solid rgba(34,197,94,0.18)',
               }}
             >
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#22c55e' }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ad-green)' }}>
                 📋 Что встанет в план ({Math.min(3, correctionsOrdered.length)} упр. · {specBlock.length || 1} нед)
               </div>
               {correctionsOrdered.slice(0, 3).map((c, i) => (
-                <div key={c.id} style={{ fontSize: 11, color: '#fff', marginTop: 3 }}>
+                <div key={c.id} style={{ fontSize: 11, color: 'var(--ad-text)', marginTop: 3 }}>
                   {i + 1}. {c.title} — {c.sets}×
                   {c.holdSeconds != null ? `${c.holdSeconds}с холд` : `${c.reps[0]}–${c.reps[1]} повт`} · отдых{' '}
                   {c.restSec}с · {c.freq}
@@ -2923,12 +2930,12 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                 </div>
               ))}
               {asymForDiag != null && asymForDiag > 15 && (
-                <div style={{ fontSize: 11, color: '#f59e0b', marginTop: 4 }}>
+                <div style={{ fontSize: 11, color: 'var(--ad-amber)', marginTop: 4 }}>
                   ↔ Слабой рукой первой (асимметрия {asymForDiag}%)
                 </div>
               )}
               {specBlock.length > 0 && (
-                <div style={{ fontSize: 11, color: '#fff', marginTop: 4 }}>
+                <div style={{ fontSize: 11, color: 'var(--ad-text)', marginTop: 4 }}>
                   🌊 Волна {specBlock.length} нед:{' '}
                   {specBlock.map((w) => `Н${w.week} ${String(w.focus).split(' — ')[0]}`).join(' → ')}
                 </div>
@@ -2951,7 +2958,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
               tone={consentOn ? 'green' : undefined}
               data-arm="lift-consent-toggle"
               aria-label="Согласие на хранение данных здоровья"
-              onClick={() => changeConsent(!armliftConsentGranted())}
+              onClick={() => changeConsent(!consentOn)}
             >
               {consentOn ? '✓ Согласие дано — выключить' : 'Дать согласие на локальное хранение'}
             </AdChip>

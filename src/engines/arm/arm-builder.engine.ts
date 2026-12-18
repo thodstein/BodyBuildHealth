@@ -753,10 +753,11 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
       const parseDay = (s: string): Date | null => (DATE_ONLY.test(s) ? parseLocalIsoDate(s) : new Date(s));
       const target = parseDay(iso);
       if (!target || Number.isNaN(target.getTime())) return null;
-      // Без явного якоря planStartWeek не подставляем «сегодня» из часов: weeksToStart
-      // = null → losing-gate в applyPro5Safety пропускается (детерминированная сборка).
+      // Явный якорь planStartWeek; без него — сегодня (локальный канон), но
+      // safety-gate «защита + старт ≤2 нед» НЕ пропускается. Для Worker/UI
+      // детерминизма конструктор всегда передаёт planStartWeek явно.
       const isoStart = String((input as any).planStartWeek || '');
-      const anchor = isoStart ? parseDay(isoStart) : null;
+      const anchor = isIsoDate(isoStart) ? parseLocalIsoDate(isoStart) : parseLocalIsoDate(localIsoDate());
       if (!anchor || Number.isNaN(anchor.getTime())) return null;
       return Math.max(0, Math.round((target.getTime() - anchor.getTime()) / (7 * 86400000)));
     })();
@@ -1216,7 +1217,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
       } else if (Number.isFinite(wOut)) {
         autoPeakNote =
           rawWeeks === 0
-            ? `🏁 Дата старта ${iso} уже прошла — авто-пик не строится, только гейты готовности.`
+            ? `🏁 Дата старта ${iso} уже прошла или сегодня — авто-пик не строится, только гейты готовности.`
             : `🏁 Дата старта ${iso} вне окна плана (${rawWeeks} нед) — авто-пик не строился, только гейты готовности.`;
       }
     }

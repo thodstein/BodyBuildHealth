@@ -358,7 +358,8 @@ export function HubPressureTab({ H }: { H: any }) {
       <AdSec title="🗓 Стол — периодизация 3/2/1 (Кузнецов VIII) — ≥50% стол">
         <div className="ad-strip" data-arm="hub-strip">
           {tablePreview.map(({ wk, kind }: any) => {
-            const col = kind === 'moderate' ? '#22c55e' : kind === 'heavy' ? '#f59e0b' : '#ef4444';
+            const col =
+              kind === 'moderate' ? 'var(--ad-green)' : kind === 'heavy' ? 'var(--ad-amber)' : 'var(--ad-red)';
             return (
               <div key={wk} className="ad-stat" style={{ borderTopColor: col }}>
                 <div className="ad-stat-v">{wk}</div>

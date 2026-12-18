@@ -76,7 +76,12 @@ export function HubHead({ H }: { H: any }) {
           scoring &&
           (() => {
             const pct = Math.max(0, Math.min(100, Number(scoring.score) || 0));
-            const col = scoring.level === 'ok' ? '#22c55e' : scoring.level === 'warn' ? '#f59e0b' : '#ef4444';
+            const col =
+              scoring.level === 'ok'
+                ? 'var(--ad-green)'
+                : scoring.level === 'warn'
+                  ? 'var(--ad-amber)'
+                  : 'var(--ad-red)';
             const circ = 2 * Math.PI * 15;
             return (
               <div className="ad-head-side" data-arm="hub-score">
@@ -94,7 +99,7 @@ export function HubHead({ H }: { H: any }) {
                       strokeDasharray={`${((circ * pct) / 100).toFixed(1)} ${circ.toFixed(1)}`}
                       transform="rotate(-90 20 20)"
                     />
-                    <text x="20" y="24" textAnchor="middle" fontSize="11" fontWeight="900" fill="#fff">
+                    <text x="20" y="24" textAnchor="middle" fontSize="11" fontWeight="900" fill="var(--ad-text)">
                       {scoring.score}
                     </text>
                   </svg>
@@ -312,7 +317,14 @@ export function HubOutput({ H }: { H: any }) {
                 key={i}
                 className="ad-finding"
                 data-level={f.level}
-                style={{ color: f.level === 'critical' ? '#ef4444' : f.level === 'warn' ? '#f59e0b' : '#22c55e' }}
+                style={{
+                  color:
+                    f.level === 'critical'
+                      ? 'var(--ad-red)'
+                      : f.level === 'warn'
+                        ? 'var(--ad-amber)'
+                        : 'var(--ad-green)',
+                }}
               >
                 • {f.text} {f.level !== 'ok' ? '(' + f.level + ')' : ''}
               </div>
@@ -504,8 +516,8 @@ export function HubP0Panel({ H }: { H: any }) {
                         : isSel
                           ? 'rgba(59,130,246,0.12)'
                           : 'rgba(255,255,255,0.04)',
-                    border: `1px solid ${worst ? 'rgba(239,68,68,0.35)' : sets > 0 ? 'rgba(34,197,94,0.25)' : isSel ? 'rgba(59,130,246,0.3)' : '#1f3a5f'}`,
-                    color: worst ? '#ef4444' : sets > 0 ? '#22c55e' : '#fff',
+                    border: `1px solid ${worst ? 'rgba(239,68,68,0.35)' : sets > 0 ? 'rgba(34,197,94,0.25)' : isSel ? 'rgba(59,130,246,0.3)' : 'var(--ad-edge)'}`,
+                    color: worst ? 'var(--ad-red)' : sets > 0 ? 'var(--ad-green)' : 'var(--ad-text)',
                   }}
                 >
                   {(WP_LABEL_SHORT as any)[wp] || wp} {sets}

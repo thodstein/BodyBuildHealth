@@ -270,22 +270,78 @@ export function armHealthRemove(key: string): void {
 
 /** Акценты секций — палитра ББ-авто (одна набор, чтобы планы читались одинаково). */
 const AD_ACCENT = {
-  params: '#a855f7',
-  weak: '#f59e0b',
-  ped: '#ec4899',
-  max: '#22d3ee',
-  waf: '#60a5fa',
-  grip: '#3b82f6',
-  split: '#a855f7',
-  axis: '#f472b6',
-  plan: '#00e68a',
-  ready: '#f59e0b',
-  weights: '#22d3ee',
-  platform: '#a78bfa',
-  export: '#60a5fa',
-  year: '#a78bfa',
-  total: '#00e68a',
+  params: 'var(--ad-c-purple)',
+  weak: 'var(--ad-amber)',
+  ped: 'var(--ad-c-pink)',
+  max: 'var(--ad-c-cyan)',
+  waf: 'var(--ad-c-blue)',
+  grip: 'var(--ad-c-blue-strong)',
+  split: 'var(--ad-c-purple)',
+  axis: 'var(--ad-c-rose)',
+  plan: 'var(--ad-acc)',
+  ready: 'var(--ad-amber)',
+  weights: 'var(--ad-c-cyan)',
+  platform: 'var(--ad-c-violet)',
+  export: 'var(--ad-c-blue)',
+  year: 'var(--ad-c-violet)',
+  total: 'var(--ad-acc)',
 } as const;
+
+/** Полупрозрачная производная акцента без hex-литералов и без color-mix():
+ *  старые Android WebView (<111) не понимают color-mix и отбрасывают всё
+ *  объявление. Используем классический rgba(var(--ad-…-rgb), α), который
+ *  понимают все целевые WebView; alpha считается из тех же /255, что и прежний
+ *  hex-суффикс кита `accent + '2e'`. */
+const AD_TINT_RGB: Record<string, string> = {
+  'var(--ad-acc)': 'var(--ad-acc-rgb)',
+  'var(--ad-amber)': 'var(--ad-amber-rgb)',
+  'var(--ad-red)': 'var(--ad-red-rgb)',
+  'var(--ad-green)': 'var(--ad-green-rgb)',
+  'var(--ad-cyan)': 'var(--ad-cyan-rgb)',
+  'var(--ad-c-purple)': 'var(--ad-c-purple-rgb)',
+  'var(--ad-c-pink)': 'var(--ad-c-pink-rgb)',
+  'var(--ad-c-cyan)': 'var(--ad-c-cyan-rgb)',
+  'var(--ad-c-blue)': 'var(--ad-c-blue-rgb)',
+  'var(--ad-c-blue-strong)': 'var(--ad-c-blue-strong-rgb)',
+  'var(--ad-c-blue-light)': 'var(--ad-c-blue-light-rgb)',
+  'var(--ad-c-rose)': 'var(--ad-c-rose-rgb)',
+  'var(--ad-c-violet)': 'var(--ad-c-violet-rgb)',
+};
+function adTint(accent: string, alphaPct: string): string {
+  const byte = Math.round((parseFloat(alphaPct) / 100) * 255);
+  if (accent.startsWith('#')) {
+    return `${accent}${byte.toString(16).padStart(2, '0')}`;
+  }
+  const rgb = AD_TINT_RGB[accent];
+  const alpha = Math.round((byte / 255) * 100000) / 100000;
+  if (rgb) return `rgba(${rgb}, ${alpha})`;
+  // Неизвестный токен: нейтральная безопасная альфа (не роняем объявление в старом WebView).
+  return `rgba(255, 255, 255, ${alpha})`;
+}
+function adCardChrome(accent: string): React.CSSProperties {
+  if (accent.startsWith('#')) return bbCardChrome(accent);
+  return {
+    ...bbCardChrome(accent),
+    border: `1px solid ${adTint(accent, '18.039')}`,
+    borderTop: `2px solid ${adTint(accent, '33.333')}`,
+  };
+}
+function adIconTile(accent: string): React.CSSProperties {
+  if (accent.startsWith('#')) return bbIconTile(accent);
+  return {
+    ...bbIconTile(accent),
+    background: adTint(accent, '12.157'),
+    border: `1px solid ${adTint(accent, '26.667')}`,
+  };
+}
+function adCardBadge(accent: string): React.CSSProperties {
+  if (accent.startsWith('#')) return bbCardBadge(accent);
+  return {
+    ...bbCardBadge(accent),
+    background: adTint(accent, '10.196'),
+    border: `1px solid ${adTint(accent, '26.667')}`,
+  };
+}
 
 type AdStepDef = { id: string; label: string };
 
@@ -370,7 +426,7 @@ function AdSec({
   const nested = parentTitle !== null;
   const ownTitle = plannerTitleText(text);
   const hideDupTitle = nested && ownTitle !== '' && ownTitle === parentTitle;
-  const chrome: React.CSSProperties = nested ? PLANNER_SUBCARD : { ...bbCardChrome(accent), marginBottom: 0 };
+  const chrome: React.CSSProperties = nested ? PLANNER_SUBCARD : { ...adCardChrome(accent), marginBottom: 0 };
   const dot = status ? (
     <span
       className="ad-dot"
@@ -380,7 +436,7 @@ function AdSec({
         width: 8,
         height: 8,
         borderRadius: 99,
-        background: status === 'ok' ? '#00e68a' : '#f59e0b',
+        background: status === 'ok' ? 'var(--ad-acc)' : 'var(--ad-amber)',
         display: 'inline-block',
         marginRight: 6,
       }}
@@ -389,7 +445,7 @@ function AdSec({
   const head = (
     <>
       {icon && !hideDupTitle ? (
-        <span className="ad-sec-ic" aria-hidden style={bbIconTile(accent)}>
+        <span className="ad-sec-ic" aria-hidden style={adIconTile(accent)}>
           {icon}
         </span>
       ) : null}
@@ -400,7 +456,7 @@ function AdSec({
         </span>
       ) : null}
       {!open && summary ? (
-        <span className="ad-sec-sum" style={bbCardBadge(accent)}>
+        <span className="ad-sec-sum" style={adCardBadge(accent)}>
           {summary}
         </span>
       ) : null}
@@ -421,7 +477,10 @@ function AdSec({
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>{head}</div>
         ) : null}
         {hint ? (
-          <div className="ad-sec-hint" style={{ fontSize: 10.5, color: '#fff', lineHeight: 1.45, marginBottom: 8 }}>
+          <div
+            className="ad-sec-hint"
+            style={{ fontSize: 10.5, color: 'var(--ad-text)', lineHeight: 1.45, marginBottom: 8 }}
+          >
             {hint}
           </div>
         ) : null}
@@ -457,7 +516,7 @@ function AdSec({
             cursor: 'pointer',
             background: 'transparent',
             border: 'none',
-            color: '#fff',
+            color: 'var(--ad-text)',
             textAlign: 'left',
             fontFamily: 'inherit',
             minHeight: 28,
@@ -470,7 +529,7 @@ function AdSec({
             style={{
               marginLeft: 'auto',
               fontSize: 11,
-              color: '#fff',
+              color: 'var(--ad-text)',
               display: 'inline-block',
               transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
               transition: 'transform .2s',
@@ -481,7 +540,10 @@ function AdSec({
         </button>
       </div>
       {hint && open ? (
-        <div className="ad-sec-hint" style={{ fontSize: 10.5, color: '#fff', lineHeight: 1.45, marginTop: 6 }}>
+        <div
+          className="ad-sec-hint"
+          style={{ fontSize: 10.5, color: 'var(--ad-text)', lineHeight: 1.45, marginTop: 6 }}
+        >
           {hint}
         </div>
       ) : null}
@@ -528,7 +590,14 @@ function AdField({ label, children }: { label: React.ReactNode; children: React.
   return (
     <label
       className="ad-field"
-      style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: '#fff' }}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 4,
+        fontSize: 11,
+        fontWeight: 700,
+        color: 'var(--ad-text)',
+      }}
     >
       <span className="ad-fl">{label}</span>
       {styled}
@@ -555,9 +624,11 @@ function AdChip({
         fontWeight: !!active ? 800 : 500,
         cursor: 'pointer',
         minHeight: 44,
-        border: !!active ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.1)',
-        background: !!active ? 'linear-gradient(135deg,#00e68a 0%, #00c8a0 100%)' : 'rgba(255,255,255,0.04)',
-        color: !!active ? '#06281c' : '#fff',
+        border: !!active ? '1px solid var(--ad-acc)' : '1px solid rgba(255,255,255,0.1)',
+        background: !!active
+          ? 'linear-gradient(135deg, var(--ad-acc) 0%, var(--ad-acc-deep) 100%)'
+          : 'rgba(255,255,255,0.04)',
+        color: !!active ? 'var(--ad-acc-ink)' : 'var(--ad-text)',
       }}
       {...rest}
     >
@@ -599,7 +670,14 @@ function AdBanner({
   children: React.ReactNode;
   hook?: string;
 }) {
-  const color = tone === 'ok' ? '#00e68a' : tone === 'warn' ? '#f59e0b' : tone === 'bad' ? '#ef4444' : '#60a5fa';
+  const color =
+    tone === 'ok'
+      ? 'var(--ad-acc)'
+      : tone === 'warn'
+        ? 'var(--ad-amber)'
+        : tone === 'bad'
+          ? 'var(--ad-red)'
+          : 'var(--ad-c-blue)';
   return (
     <div
       className="ad-banner"
@@ -609,11 +687,11 @@ function AdBanner({
         marginTop: 6,
         padding: '8px 10px',
         borderRadius: 12,
-        background: `${color}14`,
-        border: `1px solid ${color}44`,
+        background: adTint(color, '7.843'),
+        border: `1px solid ${adTint(color, '26.667')}`,
         borderLeft: `3px solid ${color}`,
         fontSize: 12,
-        color: '#fff',
+        color: 'var(--ad-text)',
         lineHeight: 1.5,
       }}
     >
@@ -637,7 +715,7 @@ function AdEmpty({
       <div className="ad-empty-ic" aria-hidden style={{ fontSize: 32 }}>
         {icon}
       </div>
-      <div className="ad-empty-t" style={{ fontSize: 14, fontWeight: 800, color: '#fff', marginTop: 6 }}>
+      <div className="ad-empty-t" style={{ fontSize: 14, fontWeight: 800, color: 'var(--ad-text)', marginTop: 6 }}>
         {title}
       </div>
       {sub ? (
@@ -741,16 +819,16 @@ function shortSplitTag(tag?: string): string {
 
 /* Кромка сессий по характеру дня */
 const CHAR_EDGE: Record<string, string> = {
-  тяж: '#ef4444',
-  памп: '#f59e0b',
-  техника: '#60a5fa',
-  лёг: '#22c55e',
+  тяж: 'var(--ad-red)',
+  памп: 'var(--ad-amber)',
+  техника: 'var(--ad-c-blue)',
+  лёг: 'var(--ad-green)',
 };
 function rirTint(rir: any): React.CSSProperties {
   const n = Number(rir);
-  const c = !(n >= 0) ? undefined : n <= 1 ? '#ef4444' : n <= 2 ? '#f59e0b' : '#22c55e';
+  const c = !(n >= 0) ? undefined : n <= 1 ? 'var(--ad-red)' : n <= 2 ? 'var(--ad-amber)' : 'var(--ad-green)';
   return c
-    ? { borderColor: `${c}88`, color: c, fontVariantNumeric: 'tabular-nums' as const }
+    ? { borderColor: adTint(c, '53.333'), color: c, fontVariantNumeric: 'tabular-nums' as const }
     : { fontVariantNumeric: 'tabular-nums' as const };
 }
 
@@ -4550,14 +4628,14 @@ export function ArmAutoConstructor() {
                 boxShadow: '0 4px 16px rgba(0,230,138,0.25)',
               }}
             >
-              <b style={{ fontSize: 20, fontWeight: 900, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+              <b style={{ fontSize: 20, fontWeight: 900, color: 'var(--ad-text)', fontVariantNumeric: 'tabular-nums' }}>
                 {rankedShown[0]?.score ?? 0}
               </b>
-              <span style={{ display: 'block', fontSize: 9, color: '#fff' }}>баллов</span>
+              <span style={{ display: 'block', fontSize: 9, color: 'var(--ad-text)' }}>баллов</span>
             </div>
             <div
               className="ad-hero-name"
-              style={{ fontSize: 12, fontWeight: 800, color: '#fff', lineHeight: 1.3, minWidth: 0 }}
+              style={{ fontSize: 12, fontWeight: 800, color: 'var(--ad-text)', lineHeight: 1.3, minWidth: 0 }}
             >
               {best.name}
               <span
@@ -4565,7 +4643,7 @@ export function ArmAutoConstructor() {
                   display: 'block',
                   fontSize: 10,
                   fontWeight: 500,
-                  color: '#fff',
+                  color: 'var(--ad-text)',
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >

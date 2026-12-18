@@ -39,10 +39,11 @@ function weekStartIso(dateIso: string): string | null {
 
 export function loadForceTrials(): ArmForceTrial[] {
   if (!armConsentGranted()) return [];
-  return safeJsonParse<ArmForceTrial[]>(
+  const parsed = safeJsonParse<unknown>(
     typeof localStorage !== 'undefined' ? localStorage.getItem(TRIALS_KEY) : null,
     [],
   );
+  return Array.isArray(parsed) ? (parsed as ArmForceTrial[]) : [];
 }
 export function saveForceTrials(trials: ArmForceTrial[]): void {
   if (!armConsentGranted()) return;

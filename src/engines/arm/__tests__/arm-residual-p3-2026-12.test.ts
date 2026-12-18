@@ -92,25 +92,21 @@ describe('P3 residual: детерминизм дат (без «сегодня» 
     vi.useRealTimers();
   });
 
-  it('arm-builder: toStart без planStartWeek → null (losing-gate пропущен), вывод одинаков на разных системных датах', () => {
-    const input: any = {
+  it('arm-builder: без planStartWeek используется сегодня — losing-gate не пропускается', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-18T10:00:00'));
+    const a: any = buildArmPlan({
       discipline: 'armwrestling',
       patternId: 'arm_3_full',
       level: 'intermediate',
       goal: 'strength',
       technique: 'toproll',
       weeks: 3,
-      competitionDateIso: '2026-12-20',
+      competitionDateIso: '2026-12-19',
       axisCheck: { fightingFromDefense: true },
-    };
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2027-01-01T12:00:00Z'));
-    const a: any = buildArmPlan(input);
-    vi.setSystemTime(new Date('2028-06-01T12:00:00Z'));
-    const b: any = buildArmPlan(input);
-    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
-    // Без якоря start потерянного «сейчас» нет → gate «защита + старт ≤2 нед» не срабатывает.
-    expect(a.weeks.some((w: any) => w.tableKind === 'stress')).toBe(true);
+    } as any);
+    expect(a.weeks.some((w: any) => w.tableKind === 'stress')).toBe(false);
+    expect([...(a.safetyWarnings || []), ...(a.rationale || [])].join(' ')).toMatch(/защита \+ старт ≤2 нед/);
   });
 
   it('arm-builder: якорь конструктора (planStartWeek = сегодня) включает losing-gate при близком старте', () => {

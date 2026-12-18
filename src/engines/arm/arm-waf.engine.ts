@@ -37,8 +37,8 @@ export const WAF_RULES_2026_SOURCE = {
   id: 'waf-2026',
   title: 'WAF Rules & Regulations (version 2026)',
   url: 'https://www.waf-armwrestling.com/wp-content/uploads/2026/10/2026-WAF-Rules.pdf',
-  sections: ['1.3', '1.4', '1.5', '2.1-2.3'],
-  verifiedAt: '2026-12-17',
+  sections: ['1.2', '1.3', '1.4', '1.5', '2.1-2.3', '2.13', '4.1.4', '4.1.4.1', '5.3.2', '5.3.4', '5.3.6'],
+  verifiedAt: '2026-12-19',
 } as const;
 
 /** 1.4.2: взвешивание не ранее чем за 24–30 часов до первого дня соревнований. */

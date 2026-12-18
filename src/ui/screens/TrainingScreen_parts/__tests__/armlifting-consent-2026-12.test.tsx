@@ -353,7 +353,7 @@ describe('ArmliftingDiagnosticsHub: consent-чип синхронизирует�
     expect(rtInput().value).toBe('');
   });
 
-  it('внешний отзыв «0» без события: клик читает реальный маркер и даёт согласие без воскрешения старых значений', () => {
+  it('внешний отзыв «0» без события: клик по показанному «выключить» отзывает, а не выдаёт согласие заново', () => {
     localStorage.setItem(CONSENT_KEY, '1');
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ rtKg: '90', bwKg: '85', consent: true }));
     render(<ArmliftingDiagnosticsHub />);
@@ -361,14 +361,37 @@ describe('ArmliftingDiagnosticsHub: consent-чип синхронизирует�
     expect(rtInput().value).toBe('90');
 
     localStorage.setItem(CONSENT_KEY, '0');
+    // Чип ещё показывает «выключить» (рендер был до внешнего изменения) → клик отзывает.
+    fireEvent.click(chip());
+    expect(localStorage.getItem(CONSENT_KEY)).toBe('0');
+    expect(chip().getAttribute('aria-pressed')).toBe('false');
+    expect(card()?.getAttribute('data-on')).toBe('false');
+    expect(rtInput().value).toBe('');
+    // Теперь чип показывает «Дать согласие» → клик даёт согласие и чистит скрытые старые данные.
     fireEvent.click(chip());
     expect(localStorage.getItem(CONSENT_KEY)).toBe('1');
     expect(chip().getAttribute('aria-pressed')).toBe('true');
     expect(card()?.getAttribute('data-on')).toBe('true');
-    expect(rtInput().value).toBe('');
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) as string);
     expect(saved.rtKg).toBe('');
     expect(saved.bwKg).toBe('80');
+  });
+
+  it('внешний грант «1» гидратирует сохранённые данные: первая правка не затирает чужой state', () => {
+    localStorage.setItem(CONSENT_KEY, '0');
+    render(<ArmliftingDiagnosticsHub />);
+    const stored = JSON.stringify({ rtKg: '77', bwKg: '85', consent: true });
+    localStorage.setItem(STORAGE_KEY, stored);
+    localStorage.setItem(CONSENT_KEY, '1');
+    act(() => {
+      fireEvent(window, new Event('storage'));
+    });
+    expect(chip().getAttribute('aria-pressed')).toBe('true');
+    expect(rtInput().value).toBe('77');
+    fireEvent.change(rtInput(), { target: { value: '78' } });
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) as string);
+    expect(saved.rtKg).toBe('78');
+    expect(saved.bwKg).toBe('85');
   });
 
   it('внешнее согласие «1» после монтирования без согласия: чип on на storage, внешний отзыв — на visibilitychange', () => {

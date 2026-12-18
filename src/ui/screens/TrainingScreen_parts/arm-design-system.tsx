@@ -350,7 +350,7 @@ export function AdSheetSelect({
                   maxWidth: 420,
                   maxHeight: '78vh',
                   borderRadius: 16,
-                  background: '#18181b',
+                  background: 'var(--ad-sheet-bg)',
                   border: '1px solid rgba(255,255,255,0.1)',
                   boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
                   padding: 0,
@@ -364,7 +364,7 @@ export function AdSheetSelect({
                   style={{
                     height: 3,
                     flexShrink: 0,
-                    background: 'linear-gradient(90deg, var(--ad-acc, #00e68a), var(--ad-acc, #00e68a))',
+                    background: 'linear-gradient(90deg, var(--ad-acc), var(--ad-acc))',
                   }}
                 />
                 <div style={{ padding: '14px 16px', overflowY: 'auto', maxHeight: 'calc(78vh - 3px)' }}>
@@ -375,7 +375,7 @@ export function AdSheetSelect({
                       margin: '0 0 10px',
                       fontSize: 14,
                       fontWeight: 700,
-                      color: 'var(--ad-acc, #00e68a)',
+                      color: 'var(--ad-acc)',
                       letterSpacing: 0,
                     }}
                   >
@@ -406,7 +406,7 @@ export function AdSheetSelect({
                         fontWeight: o.id === value ? 700 : 400,
                         background: o.id === value ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
                         border: o.id === value ? '1px solid rgba(0,230,138,0.3)' : '1px solid rgba(255,255,255,0.06)',
-                        color: o.id === value ? 'var(--ad-acc, #00e68a)' : '#fff',
+                        color: o.id === value ? 'var(--ad-acc)' : 'var(--ad-text)',
                       }}
                     >
                       <span
@@ -429,7 +429,7 @@ export function AdSheetSelect({
                             display: 'block',
                             fontSize: 9,
                             fontWeight: 400,
-                            color: '#fff',
+                            color: 'var(--ad-text)',
                             marginTop: 2,
                             lineHeight: 1.4,
                           }}
@@ -451,7 +451,7 @@ export function AdSheetSelect({
                       borderRadius: 8,
                       border: '1px solid rgba(255,255,255,0.1)',
                       background: 'transparent',
-                      color: '#fff',
+                      color: 'var(--ad-text)',
                       fontWeight: 700,
                       fontSize: 12,
                       cursor: 'pointer',

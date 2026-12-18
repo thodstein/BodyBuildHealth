@@ -297,7 +297,7 @@ export function HubGripTab({ H }: { H: any }) {
                     title={`${v}кг`}
                     style={{
                       height: Math.round(6 + ((v - mn) / span) * 22),
-                      background: i === vals.length - 1 ? '#3b82f6' : 'rgba(59,130,246,0.35)',
+                      background: i === vals.length - 1 ? 'var(--ad-c-blue-strong)' : 'rgba(59,130,246,0.35)',
                     }}
                   />
                 ));
@@ -631,7 +631,7 @@ export function ArmPoseVideoCard({
             maxHeight: 220,
             marginTop: 8,
             borderRadius: 12,
-            background: '#000',
+            background: 'var(--ad-video-bg)',
             objectFit: 'contain',
           }}
         />
