@@ -54,9 +54,14 @@ describe('ROUND-10: конструктор арма пишет план в кл�
     // Регэкспы терпимы к переносу атрибутов (файл проходит Prettier).
     expect(SRC).toMatch(/<AdBtn\s+variant="primary"\s+disabled=\{exportBlocked\}/);
     expect(SRC).toContain('💾 Сохранить вариант');
-    expect(SRC).toMatch(
-      /<AdBtn\s+variant="ghost"\s+disabled=\{exportBlocked\}\s+aria-label=\{`Скачать \$\{v\.name\} JSON`\}/,
-    );
+    // Wave 14 (review): скачивание варианта не гейтится exportBlocked ТЕКУЩЕГО
+    // плана — каждый вариант проверяется в обработчике prepare+assert.
+    expect(SRC).not.toMatch(/disabled=\{exportBlocked\}\s+aria-label=\{`Скачать \$\{v\.name\} JSON`\}/);
+    const dlStart = SRC.indexOf('aria-label={`Скачать ${v.name} JSON`}');
+    expect(dlStart).toBeGreaterThan(0);
+    const dlSrc = SRC.slice(dlStart, dlStart + 1200);
+    expect(dlSrc).toContain('prepareArmPlanForApply(v.plan)');
+    expect(dlSrc).toContain('assertArmPlanExportable(prepared.plan)');
     expect(SRC).not.toMatch(/disabled=\{exportBlocked\}\s*aria-label=\{`Загрузить/);
     expect(SRC).toMatch(/aria-label=\{`Загрузить \$\{v\.name\}`\}/);
     expect(SRC).not.toMatch(/<input\s+type="file"\s+accept="application\/json,\.json"\s+disabled=\{exportBlocked\}/);

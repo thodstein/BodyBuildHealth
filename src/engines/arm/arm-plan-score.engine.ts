@@ -205,6 +205,8 @@ export function scoreArmPlan(plan: ArmPlan | null | undefined, opts: ArmPlanScor
   let tendonLimit = tendonWeeklyLimit(level);
   let peakSide = 0;
   let totalMrvOverflowWeeks = 0;
+  let totalSessions = 0;
+  let totalExercises = 0;
 
   for (let i = 0; i < weeks.length; i++) {
     const wk = weeks[i] || {};
@@ -214,8 +216,12 @@ export function scoreArmPlan(plan: ArmPlan | null | undefined, opts: ArmPlanScor
     const exercisesAll: any[] = [];
     let sets = 0;
     for (const sess of sessions) {
+      if (!sess || typeof sess !== 'object') continue;
+      totalSessions++;
       const exs: any[] = Array.isArray(sess?.exercises) ? sess.exercises : [];
       for (const ex of exs) {
+        if (!ex || typeof ex !== 'object') continue;
+        totalExercises++;
         const n = Number(ex?.sets) || 0;
         sets += n;
         const muscle = String(ex?.muscle || '');
@@ -279,6 +285,13 @@ export function scoreArmPlan(plan: ArmPlan | null | undefined, opts: ArmPlanScor
     else if (weekNo <= 4 && wkSide > 6) flags.push(`side_pressure: ${wkSide}>6 первые 4 нед (humerus)`);
 
     weekly.push({ week: weekNo, sets, flags });
+  }
+
+  // Малоформированный план ({ weeks: [{}] } / пустые сессии без упражнений):
+  // после hardening валидатора он больше не бросает исключение, но оценивать
+  // его как «90/100» нельзя — честный 0/weak, как для пустого входа.
+  if (totalSessions === 0 || totalExercises === 0) {
+    return emptyResult('В плане нет сессий/упражнений — оценивать нечего.');
   }
 
   const sidePeak = Math.max(peakSide, Number(metrics?.sidePressureLoad) || 0);

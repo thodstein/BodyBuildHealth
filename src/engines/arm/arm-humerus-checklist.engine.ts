@@ -23,21 +23,38 @@ export const HUMERUS_CHECKS: HumerusCheck[] = [
 
 export interface HumerusCheckResult {
   ok: boolean;
+  assessed: number;
+  total: number;
+  passedIds: string[];
   failedIds: string[];
   failedLabels: string[];
+  pendingIds: string[];
   stopLine: string | null;
 }
 
-export function checkHumerusChecklist(failedIds: string[]): HumerusCheckResult {
+/**
+ * Три состояния чека: явный проход (passedIds), явный провал (failedIds) или
+ * «не оценено». `ok` — только когда все 5 чеков явно пройдены и провалов нет:
+ * пустой список провалов больше не значит «всё зелёное».
+ */
+export function checkHumerusChecklist(failedIds: string[], passedIds: string[] = []): HumerusCheckResult {
   const known = new Set(HUMERUS_CHECKS.map((c) => c.id));
-  const failed = (failedIds || []).filter((id) => known.has(id));
-  const labels = failed.map((id) => HUMERUS_CHECKS.find((c) => c.id === id)?.label || id);
+  const failedIn = new Set((failedIds || []).map(String).filter((id) => known.has(id)));
+  const passedIn = new Set((passedIds || []).map(String).filter((id) => known.has(id) && !failedIn.has(id)));
+  const failed = HUMERUS_CHECKS.filter((c) => failedIn.has(c.id)).map((c) => c.id);
+  const failedLabels = HUMERUS_CHECKS.filter((c) => failedIn.has(c.id)).map((c) => c.label);
+  const passed = HUMERUS_CHECKS.filter((c) => passedIn.has(c.id)).map((c) => c.id);
+  const pending = HUMERUS_CHECKS.filter((c) => !failedIn.has(c.id) && !passedIn.has(c.id)).map((c) => c.id);
   return {
-    ok: failed.length === 0,
+    ok: failed.length === 0 && passed.length === HUMERUS_CHECKS.length,
+    assessed: failed.length + passed.length,
+    total: HUMERUS_CHECKS.length,
+    passedIds: passed,
     failedIds: failed,
-    failedLabels: labels,
+    failedLabels,
+    pendingIds: pending,
     stopLine: failed.length
-      ? `⛔ broken arm position — стоп: тяжёлый стол сегодня запрещён (сбоит: ${labels.join(', ')})`
+      ? `⛔ broken arm position — стоп: тяжёлый стол сегодня запрещён (сбоит: ${failedLabels.join(', ')})`
       : null,
   };
 }
@@ -69,7 +86,11 @@ export function assessHumerusDanger(input: HumerusDangerInput = {}): HumerusDang
   if (input.losing && input.sideMax) {
     reasons.push('дожим на максимуме в проигрыше — торсия пиковая (сдайся/уйди в ремень, не держи на кости)');
   }
-  const elbow = Number(input.elbowDeg);
+  const elbowRaw = input.elbowDeg as unknown;
+  // null/undefined/''/пробелы — «угол не введён», а не 0° (Number(null) === 0
+  // давал ложный стоп «локоть ~0° <90°» на пустой панели Danger).
+  const elbow =
+    elbowRaw == null || (typeof elbowRaw === 'string' && elbowRaw.trim() === '') ? Number.NaN : Number(elbowRaw);
   if (Number.isFinite(elbow) && elbow < 90) {
     reasons.push(`локоть ~${elbow}° <90° под нагрузкой — острый угол + торсия`);
   }
@@ -89,8 +110,6 @@ export function assessHumerusDanger(input: HumerusDangerInput = {}): HumerusDang
   return {
     stop,
     reasons,
-    note: stop
-      ? `⛔ humerus-danger: ${reasons.join('; ')}.${teenNote}`
-      : `Опасной динамики нет.${teenNote}`,
+    note: stop ? `⛔ humerus-danger: ${reasons.join('; ')}.${teenNote}` : `Опасной динамики нет.${teenNote}`,
   };
 }

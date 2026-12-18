@@ -6,12 +6,21 @@ import { applyToPlanner, clearPlannerApply } from '../planner-bridge';
 /** J7: приёмник орто-моста — гарды в персист + флеш, teenNote — флеш (сборку не меняем). */
 describe('J7 приёмник орто-моста в Арм-конструкторе', () => {
   beforeEach(() => {
-    try { localStorage.clear(); localStorage.setItem('he_arm_consent_v1', '1'); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+      localStorage.setItem('he_arm_consent_v1', '1');
+    } catch {
+      /* noop */
+    }
     clearPlannerApply();
   });
   afterEach(() => {
     cleanup();
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     clearPlannerApply();
   });
 
@@ -44,31 +53,55 @@ describe('J7 приёмник орто-моста в Арм-конструкто
   });
 
   it('без орто-полей — тихо (персиста и флеша нет)', () => {
-    applyToPlanner({ kind: 'weakpoints', label: 'Арм диагностика', data: { groups: ['wrist_flexors'] }, source: 'intellectual' });
+    applyToPlanner({
+      kind: 'weakpoints',
+      label: 'Арм диагностика',
+      data: { groups: ['wrist_flexors'] },
+      source: 'intellectual',
+    });
     render(<ArmAutoConstructor />);
     expect(localStorage.getItem('he_arm_ortho_guards')).toBeNull();
     expect(document.body.textContent).not.toContain('Орто-гарды');
   });
 
+  it('mobilityAdd без согласия ARM не пишет профиль/маркер и честно сообщает', () => {
+    localStorage.removeItem('he_arm_consent_v1');
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { health: {}, training: {} } }));
+    applyToPlanner({
+      kind: 'weakpoints',
+      label: 'Орто-скрининг J1–J7',
+      data: { groups: [], orthoGuards: { mobilityAdd: ['wrist', 'elbow'] } },
+      source: 'intellectual',
+    });
+    render(<ArmAutoConstructor />);
+    const prof = JSON.parse(localStorage.getItem('he_profile_v2') || '{}');
+    const s = prof.settings ?? prof;
+    expect(s.health?.mobilityRestrictions || []).toEqual([]);
+    expect(localStorage.getItem('he_arm_ortho_mobility')).toBeNull();
+    expect(document.body.textContent).toContain('согласие ARM');
+  });
+
   it('mobilityAdd пишет wrist/elbow в профиль (живой фильтр пула без ручной кнопки)', () => {
     localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { health: {}, training: {} } }));
     applyToPlanner({
-      kind: 'weakpoints', label: 'Орто-скрининг J1–J7',
+      kind: 'weakpoints',
+      label: 'Орто-скрининг J1–J7',
       data: { groups: [], orthoGuards: { mobilityAdd: ['wrist', 'elbow', 'knee'] } },
       source: 'intellectual',
     });
     render(<ArmAutoConstructor />);
     const prof = JSON.parse(localStorage.getItem('he_profile_v2') || '{}');
     const s = prof.settings ?? prof;
-    expect((s.health?.mobilityRestrictions || [])).toContain('wrist');
-    expect((s.health?.mobilityRestrictions || [])).toContain('elbow');
+    expect(s.health?.mobilityRestrictions || []).toContain('wrist');
+    expect(s.health?.mobilityRestrictions || []).toContain('elbow');
     // knee — не ключ АРМ-пула, в профиль не пишем
-    expect((s.health?.mobilityRestrictions || [])).not.toContain('knee');
+    expect(s.health?.mobilityRestrictions || []).not.toContain('knee');
   });
 
   it('closedChainOnly/teen включают «Без отказов»', () => {
     applyToPlanner({
-      kind: 'weakpoints', label: 'Орто-скрининг J1–J7',
+      kind: 'weakpoints',
+      label: 'Орто-скрининг J1–J7',
       data: { groups: [], orthoGuards: { closedChainOnly: true }, teenNote: 'Подросток 14–15' },
       source: 'intellectual',
     });
@@ -79,9 +112,12 @@ describe('J7 приёмник орто-моста в Арм-конструкто
   });
 
   it('Э3: мост без орто снимает отслеженное из профиля, своё цело', () => {
-    localStorage.setItem('he_profile_v2', JSON.stringify({
-      settings: { health: { mobilityRestrictions: ['wrist', 'forearm'] }, training: { mobilityRestrictions: [] } },
-    }));
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        settings: { health: { mobilityRestrictions: ['wrist', 'forearm'] }, training: { mobilityRestrictions: [] } },
+      }),
+    );
     localStorage.setItem('he_arm_ortho_mobility', JSON.stringify(['wrist']));
     applyToPlanner({ kind: 'weakpoints', label: 't', data: { groups: [] }, source: 'intellectual' });
     render(<ArmAutoConstructor />);

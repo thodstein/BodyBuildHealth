@@ -72,6 +72,35 @@ export interface WafBracketRules {
   readonly boutTimeLimit: 'none';
 }
 
+/** §5.4 Para-Armwrestling (WAF 2026): группа правил. */
+export type Waf2026ParaRuleGroup = 'sit_down_pi' | 'hearing' | 'visual' | 'general';
+
+/** §5.4 Para-Armwrestling (WAF 2026): блок правил с источником. */
+export interface Waf2026ParaRule {
+  readonly id: string;
+  readonly group: Waf2026ParaRuleGroup;
+  readonly title: string;
+  readonly lines: readonly string[];
+  readonly source: string;
+}
+
+/** §8 Fouls (WAF 2026): подраздел 8.1–8.5 с источником. */
+export interface Waf2026FoulRule {
+  readonly id: string;
+  readonly title: string;
+  readonly lines: readonly string[];
+  readonly source: string;
+}
+
+/** §5.4, §6–8 WAF Rules & Regulations (version 2026). */
+export interface Waf2026RulesSections {
+  readonly version: '2026';
+  readonly paraRules: readonly Waf2026ParaRule[];
+  readonly universalWords: readonly string[];
+  readonly warnings: readonly string[];
+  readonly fouls: readonly Waf2026FoulRule[];
+}
+
 export interface WafRuleset {
   readonly kind: 'waf';
   readonly version: '2025' | '2026';
@@ -81,6 +110,11 @@ export interface WafRuleset {
   readonly bracket: WafBracketRules;
   /** 1.4.7: правила мульти-зачёта (токены); отсутствует в 2025-снапшоте. */
   readonly multiEntryRules?: readonly string[];
+  /** §5.4, §6–8 (2026): Para-правила, универсальные слова, предупреждения и фолы. */
+  readonly paraRules?: readonly Waf2026ParaRule[];
+  readonly universalWords?: readonly string[];
+  readonly warnings?: readonly string[];
+  readonly fouls?: readonly Waf2026FoulRule[];
   readonly sourceSections: readonly string[];
 }
 
@@ -1051,6 +1085,160 @@ const WAF_2026_CATEGORIES: readonly WafCategoryRule[] = [
   }),
 ];
 
+export const WAF_2026_RULES_SOURCE_VERSION = '2026' as const;
+
+/** §5.4 Rules for Para-Armwrestling (WAF Rules & Regulations, version 2026). */
+export const WAF_2026_PARA_RULES: readonly Waf2026ParaRule[] = [
+  {
+    id: 'para-sit-down',
+    group: 'sit_down_pi',
+    title: 'Para PI: sit-down классы (5.4.1–5.4.6)',
+    lines: [
+      '§5.4.1 Sit-down классы — для тех, кто не может стоять или прикован к инвалидной коляске (wheelchair bound).',
+      '§5.4.2 Все участники используют инвалидные коляски или стандартные стулья (wheelchairs or standard chairs).',
+      '§5.4.3 Ограничения по высоте коляски или коляски с подушкой нет, если она помещается под стол и не даёт преимущества (no advantage).',
+      '§5.4.4 Часть ягодицы должна всё время касаться стула или подушки; потеря контакта — фол (foul).',
+      '§5.4.5 Тренер или помощник (coach/helper) может помочь выйти на сцену и сесть за стол, но обязан сразу покинуть сцену и не возвращаться, пока рефери не позовёт или матч не будет объявлен завершённым.',
+      '§5.4.6 В seated-матчах должны быть 4 рефери (4 referees): 2 за столом (tabletop) и 2 держат стулья и следят за seated fouls.',
+    ],
+    source: 'WAF Rules & Regulations (version 2026) §5.4.1–5.4.6',
+  },
+  {
+    id: 'para-hearing',
+    group: 'hearing',
+    title: 'Para HI: Hearing Impaired (5.4.7–5.4.11)',
+    lines: [
+      '§5.4.7 Для участия в Deaf-чемпионате нужно быть зарегистрированным как Deaf (registered Deaf).',
+      '§5.4.8 Deaf-чемпионат идёт по обычным правилам WAF, кроме двух исключений: процедура setup-start и предупреждение об опасной позиции (dangerous position warning).',
+      '§5.4.9 На setup рефери только подают ручные сигналы (hand signals) и не говорят вербально.',
+      '§5.4.10 Старт: рефери снимает одну руку с хвата, даёт сигнал «большой палец вверх» (thumbs up) примерно на 1–2 секунды (one or two seconds), затем снимает другую руку с хвата одновременно с убиранием thumbs up — это заменяет слова «ready go» и выполняется в тишине (in silence).',
+      '§5.4.11 Предупреждение об опасной позиции: рефери может не давать warning, а сразу остановить матч (may just stop the match).',
+    ],
+    source: 'WAF Rules & Regulations (version 2026) §5.4.7–5.4.11',
+  },
+  {
+    id: 'para-visual',
+    group: 'visual',
+    title: 'Para VI: Visually Impaired (5.4.12–5.4.14)',
+    lines: [
+      '§5.4.12 Для участия в Blind-чемпионате нужно быть зарегистрированным как blind (registered blind); спортсмены с нарушением зрения обязаны носить маску на глаза или повязку (eye mask or blindfold).',
+      '§5.4.13 Blind-чемпионат идёт по обычным правилам WAF, кроме одного исключения — предупреждения об опасной позиции (dangerous position warning).',
+      '§5.4.14 Предупреждение об опасной позиции: рефери может не давать warning, а сразу остановить матч (may just stop the match).',
+    ],
+    source: 'WAF Rules & Regulations (version 2026) §5.4.12–5.4.14',
+  },
+];
+
+/** §6 Universal Words (WAF Rules & Regulations, version 2026). */
+export const WAF_2026_UNIVERSAL_WORDS: readonly string[] = [
+  'Ready',
+  'Go',
+  'Knuckles',
+  'Elbow down',
+  'Wrist',
+  'Shoulders',
+  'Stop',
+  'Warning',
+  'Winner',
+  'Up',
+  'Referee Grip',
+  'Back',
+  'Thumb Down',
+  "Don't move",
+  'Centre',
+  'Coincidental',
+  'Grip',
+  'Foul',
+  'Down',
+  'Strap',
+  'Dangerous Position',
+];
+
+/** §6: слово SHOULDER используется для описания опасной позиции (dangerous position). */
+export const WAF_2026_UNIVERSAL_WORD_SHOULDER_NOTE =
+  'Слово SHOULDER используется для описания опасной позиции (dangerous position) — §6.';
+
+/** §7 Warnings + §8 Note (WAF Rules & Regulations, version 2026). */
+export const WAF_2026_WARNINGS: readonly string[] = [
+  '§7.1 Любое раннее движение (early movement) плечами, рукой, кистью или пальцами — предупреждение (warning), пока соперники не в хвате рефери (referee grip); в referee grip это уже фол (foul).',
+  '§7.2 Если один из соперников затягивает сцепление (delay «locking up»), рефери выносит нарушителю предупреждение (warning).',
+  '§7.3 Отпустить пег (letting go of the peg) — предупреждение (warning) нарушителю без остановки матча; если до повторного захвата пега (re-gripping the peg) получено преимущество (advantage), матч останавливается и нарушителю даётся фол (foul). Касание пега должно быть выше стола (above the table). Одноруким или людям с одной кистью (one-armed or one-hand persons) не обязательно держать пег.',
+  '§8 (Note) Два предупреждения (two warnings) равны одному фолу (one foul). Два фола (two fouls) — поражение в этом поединке (loss of that particular match).',
+];
+
+/** §8.1–8.5 Fouls, Referee Grip, Elbow Fouls, Slip Outs, Straps (WAF Rules & Regulations, version 2026). */
+export const WAF_2026_FOULS: readonly Waf2026FoulRule[] = [
+  {
+    id: 'fouls-8-1',
+    title: '8.1 Фолы (Fouls)',
+    lines: [
+      '§8.1.1 Неявка к столу в отведённые 60 секунд (60 seconds) — поражение (loss): имя опускается в надлежащий слот (proper slot), как за поражение в реальном поединке; если поражение уже есть — выбывание из турнира в этой весовой категории.',
+      '§8.1.2 Плечо спортсмена не должно пересекать центральную линию (centreline) между пегами во время поединка — это FOUL.',
+      '§8.1.3 Нельзя касаться какой-либо части своего тела — подбородка, плеча или головы (chin, shoulder, head) — foul.',
+      '§8.1.4 Умышленно толкать свою руку в плечо соперника (pushing own hand into opponent shoulder) — FOUL.',
+      '§8.1.5 Если спортсмен начинает уходить в опасную позицию (dangerous position), рефери громко предупреждает его и требует повернуться к рабочей руке (face competitive arm), чтобы держать кисть, руку и плечо в одной прямой линии; нельзя выносить плечо внутрь, вперёд руки или кисти, к столу.',
+      '§8.1.6 Нельзя опускать рабочее плечо ниже уровня локтевой подкладки (elbow pad) в нейтральной или проигрышной позиции — это dangerous position; нейтральная позиция (neutral position) — от стартовой позиции до 2/3 пути вниз к проигрышной стороне стола.',
+      '§8.1.7 Заведомо умышленное действие, вызывающее фол у соперника, оставляет соперника без фола, а фол получает тот, кто спровоцировал (например, умышленно столкнул соперника с задней части локтевой подкладки).',
+      '§8.1.8 После фола (FOUL) разрешён отдых 30 секунд (30 second rest).',
+      '§8.1.9 Нецензурная лексика, плохое спортивное поведение или оскорбление официального лица (foul language, poor sportsmanship, abuse towards an official) — FOUL; при продолжении — недопуск к турниру для спортсмена или официального лица.',
+      '§8.1.10 Фол, зафиксированный, когда спортсмен более чем на 2/3 пути вниз к подкладке (more than 2/3 of the way down to the pad), засчитывается как поражение (loss).',
+    ],
+    source: 'WAF Rules & Regulations (version 2026) §8.1.1–8.1.10',
+  },
+  {
+    id: 'fouls-8-2',
+    title: '8.2 Хват рефери (Referee Grip)',
+    lines: [
+      '§8.2.1 На то, чтобы сцепиться (Grip Up), спортсменам даётся 30 секунд (30 seconds); если за это время хват не взят — назначается хват рефери (referee grip).',
+      '§8.2.2 Перед referee grip рефери спрашивает каждого спортсмена, хочет ли он большой палец сверху или снизу, показывая своим большим пальцем и говоря «up?» или «down?». Если у одного из соперников уже есть фол, рефери показывает один палец (one finger) спортсмену и зрителям — «у тебя один фол». Старт процедуры: открытая ладонь рефери к центру стола (open hand to the centre of the table) и слова «open hands table centre». Затем руки кладутся ладонь к ладони (palm to palm) рефери, большие пальцы расставляет рефери, он говорит «this hand first» (на усмотрение рефери), затем пальцы оборачиваются рефери — сначала у одного, потом у другого. Костяшки больших пальцев видны (thumb knuckles showing), указательные пальцы на одном уровне (forefingers level), кисти прямые (wrists straight), руки по центру стола (arms centred). Спортсмены не двигаются из этого сетапа; когда руки полностью сжаты, рефери использует стандартную стартовую позицию из §5.2.4.',
+      '§8.2.3 Примеры движения (movement): перехват пальцев (fingers re-gripping), давление назад (back pressure), сгибание кистей (bending wrists), ранний старт (early start) или отрыв локтя от подкладки (elbow lifting off the pad).',
+      '§8.2.4 Любое движение любого спортсмена — фол против того, кто двинулся (foul against the one that moves).',
+    ],
+    source: 'WAF Rules & Regulations (version 2026) §8.2.1–8.2.4',
+  },
+  {
+    id: 'fouls-8-3',
+    title: '8.3 Фолы локтя (Elbow Fouls)',
+    lines: [
+      '§8.3.1 Фол даётся, когда локоть спортсмена теряет контакт с локтевой подкладкой (elbow pad).',
+      '§8.3.2 Локоть считается потерявшим контакт, если он поднялся вертикально над подкладкой (lifts vertically off the pad) сколь угодно незначительно, но с зазором (clearance) между подкладкой и локтем. Это не elbow foul, если локоть оторван, но контакт с подкладкой сохраняется трицепсом или предплечьем (triceps or forearm).',
+      '§8.3.3 Elbow foul объявляется, если спортсмен едет на трицепсе или предплечье (riding on triceps or forearms), а локоть выходит за любую сторону локтевой подкладки (extends beyond any side of the elbow pad).',
+      '§8.3.4 Фол, произошедший одновременно с фолом соперника, считается совпадающим (coincidental): матч останавливается и перезапускается, фол никому не даётся.',
+    ],
+    source: 'WAF Rules & Regulations (version 2026) §8.3.1–8.3.4',
+  },
+  {
+    id: 'fouls-8-4',
+    title: '8.4 Срывы (Slip Outs)',
+    lines: [
+      "§8.4.1 Рефери даёт один фол за «causing a slip out», если спортсмен приподнял пальцы над рукой соперника до срыва (lift fingers off opponent's hand prior to a slippage).",
+      "§8.4.2 Сжал пальцы так, что получился кулак внутри руки соперника (close fingers as to make a fist inside opponent's hand).",
+      "§8.4.3 Находится в позиции break wrist и тянет пальцы внутрь руки соперника, из-за чего не может удержать хват (pull fingers inside opponent's hand).",
+    ],
+    source: 'WAF Rules & Regulations (version 2026) §8.4.1–8.4.3',
+  },
+  {
+    id: 'fouls-8-5',
+    title: '8.5 Ремень (Straps)',
+    lines: [
+      '§8.5.1 Ремень (straps) используется, когда матч заканчивается срывом (slip-out), не повлёкшим фол. Slip-out — оба спортсмена полностью потеряли контакт друг с другом (both lost complete contact). Официальный рефери должен быть уверен в обстоятельствах, предшествовавших срыву, прежде чем объявлять фол. Если рефери не уверен, кто вызвал срыв, или срыв вызван действиями обоих спортсменов, используются ремни (straps) и фол не даётся.',
+      '§8.5.2 При установке ремня официальные лица просят спортсменов поставить локти в центр своих локтевых подкладок (center of respective elbow pads), руки ладонь к ладони (palm to palm), пальцы выпрямлены (fingers extended), большие пальцы вверх (thumbs up); противоположная рука держит пег (opposite hand grips hand peg) — в этой позиции ремень устанавливается быстро. Только официальный рефери может регулировать ремень (only the official can adjust the strap). Спортсмены могут попросить ослабить или сдвинуть ремень, если неудобно. Ремень не может быть ниже 2,5 см (1") от естественной линии запястья (natural wrist line). Используется новая, более честная обмотка (new fairer wrap): рефери всегда обматывает сначала запястье со стороны пряжки (buckle side wrist first), а на последнем запястье продевает ремень над ремнём на этом запястье (threaded above the strap on that wrist).',
+      '§8.5.3 После установки ремня спортсмены могут взять свой хват и поставить локоть в выбранное положение (elbow to their choice of position).',
+      '§8.5.4 Если спортсмен умышленно срывается в проигрышной позиции (losing position — более 2/3 пути вниз к подкладке прижатия, pin pad), он проигрывает этот матч; любой умышленный срыв (intentional slip) — автоматический FOUL.',
+    ],
+    source: 'WAF Rules & Regulations (version 2026) §8.5.1–8.5.4',
+  },
+];
+
+/** §5.4, §6–8 WAF Rules & Regulations (version 2026): сгруппированные разделы. */
+export const WAF_2026_RULES_SECTIONS: Waf2026RulesSections = {
+  version: WAF_2026_RULES_SOURCE_VERSION,
+  paraRules: WAF_2026_PARA_RULES,
+  universalWords: WAF_2026_UNIVERSAL_WORDS,
+  warnings: WAF_2026_WARNINGS,
+  fouls: WAF_2026_FOULS,
+};
+
 const WAF_SOURCE: RulebookSource = {
   authority: 'WAF',
   title: 'WAF Rules & Regulations (version 2025)',
@@ -1064,7 +1252,7 @@ const WAF_2026_SOURCE: RulebookSource = {
   title: 'WAF Rules & Regulations (version 2026)',
   url: 'https://www.waf-armwrestling.com/wp-content/uploads/2026/10/2026-WAF-Rules.pdf',
   verifiedAt: '2026-12-17',
-  sections: ['1.3', '1.4', '1.5', '2.1-2.3'],
+  sections: ['1.3', '1.4', '1.5', '2.1-2.3', '5.4', '6', '7', '8'],
 };
 
 const ARMLIFTING_USA_SOURCE: RulebookSource = {
@@ -1138,7 +1326,11 @@ const WAF_2026_RULES: WafRuleset = {
     'masters_40_plus_only_own_age_group_or_senior',
     'para_only_para_classes_not_able_athletes',
   ],
-  sourceSections: ['1.3', '1.4', '1.5', '2.1-2.3'],
+  paraRules: WAF_2026_PARA_RULES,
+  universalWords: WAF_2026_UNIVERSAL_WORDS,
+  warnings: WAF_2026_WARNINGS,
+  fouls: WAF_2026_FOULS,
+  sourceSections: ['1.3', '1.4', '1.5', '2.1-2.3', '5.4', '6', '7', '8'],
 };
 
 const ARMLIFTING_USA_PROTOCOLS: readonly ImplementProtocol[] = [
@@ -1226,7 +1418,7 @@ export const WAF_2026_SNAPSHOT: RulebookSnapshot = {
   verifiedAt: '2026-12-17',
   sources: [WAF_2026_SOURCE],
   limitations: [
-    'Snapshot ограничен разделами 1.3–1.5 и 2.1–2.3 (весовые классы, взвешивание, возрастные группы, оборудование); правила сетки и ведения поединков 2026 не перепроверялись.',
+    'Snapshot ограничен разделами 1.3–1.5, 2.1–2.3; разделы 5.4, 6–8 перенесены в правила/подсказки (Para-правила, универсальные слова, предупреждения, фолы, ремень). Разделы 5.1–5.3 и 9, а также правила сетки и ведения поединков 2026 не перепроверялись.',
     'Женские категории 60+/70+, PIDH и CPD в правилах WAF 2026 не перечислены (указаны только мужские); Junior 23 для PIDH/CPD/CPU в правилах не перечислены.',
     'Snapshot не заменяет event-specific инструкции организаторов; отсутствующая в правилах категория не выводится как глобальная.',
   ],

@@ -4,13 +4,11 @@
  * (понедельник недели, DATE — весь день), ICS-экранирование, чистый движок + download-хелпер.
  */
 import type { ArmliftSpecWeek } from './armlift-correction.engine';
+import { icsFoldLine, icsProperty } from '../ics-format';
 
-function escIcs(s: string): string {
-  return String(s)
-    .replace(/\\/g, '\\\\')
-    .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,')
-    .replace(/\r?\n/g, '\\n');
+/** TEXT-значение ICS: CRLF/CR нормализуем в LF (дальше icsProperty экранирует в \\n). */
+function icsText(v: unknown): string {
+  return String(v ?? '').replace(/\r\n?/g, '\n');
 }
 
 function toDateStr(d: Date): string {
@@ -50,21 +48,56 @@ function parseIsoDate(s: string): Date | null {
   return dt;
 }
 
-export function buildArmliftIcs(spec: ArmliftSpecWeek[] | null | undefined, opts: ArmliftIcsOpts = {}): string | null {
+function icsUtcStamp(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(
+    d.getUTCMinutes(),
+  )}${pad(d.getUTCSeconds())}Z`;
+}
+
+export function buildArmliftIcs(
+  spec: ArmliftSpecWeek[] | null | undefined,
+  opts: ArmliftIcsOpts & { now?: Date } = {},
+): string | null {
   if (!Array.isArray(spec) || spec.length === 0) return null;
-  let ref = parseIsoDate(opts.startDate || '') || (() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate(), 12); })();
+  const nowRaw = opts.now instanceof Date && Number.isFinite(opts.now.getTime()) ? opts.now : new Date();
+  const ref =
+    parseIsoDate(opts.startDate || '') ||
+    (() => {
+      const n = nowRaw;
+      return new Date(n.getFullYear(), n.getMonth(), n.getDate(), 12);
+    })();
   const title = opts.title || 'Армлифтинг спец-блок';
-  const stamp = toDateStr(new Date());
-  const events = spec.map((w) => {
-    const dt = toDateStr(mondayOfWeek(ref, w.week - 1));
-    const sets = Object.entries(w.targetSets)
+  const stamp = toDateStr(nowRaw);
+  const dtstamp = icsUtcStamp(nowRaw);
+  const events = spec.map((w: any) => {
+    const safeW = w && typeof w === 'object' ? w : ({} as any);
+    const weekNum = Number.isFinite(Number(safeW.week)) && Number(safeW.week) > 0 ? Math.round(Number(safeW.week)) : 1;
+    const dt = toDateStr(mondayOfWeek(ref, weekNum - 1));
+    const targetSets = safeW.targetSets && typeof safeW.targetSets === 'object' ? safeW.targetSets : {};
+    const sets = Object.entries(targetSets)
       .map(([k, v]) => `${k} ${v}×`)
       .join(', ');
-    const summary = escIcs(`${title}: нед ${w.week} — ${sets || w.volume || 'техника'}`);
-    const desc = escIcs(`${w.target}${opts.implement ? `\nСнаряд: ${opts.implement}` : ''}${w.detail ? `\n${w.detail}` : ''}`);
-    return ['BEGIN:VEVENT', `UID:armlift-spec-w${w.week}-${stamp}@bodybuildhealth`, `DTSTAMP:${stamp}T000000`, `DTSTART;VALUE=DATE:${dt}`, `SUMMARY:${summary}`, `DESCRIPTION:${desc}`, 'END:VEVENT'].join('\r\n');
+    const summary = `${title}: нед ${weekNum} — ${sets || safeW.volume || 'техника'}`;
+    const desc = `${safeW.target ?? ''}${opts.implement ? `\nСнаряд: ${opts.implement}` : ''}${safeW.detail ? `\n${safeW.detail}` : ''}`;
+    const uidWeek = String(safeW.week ?? '').replace(/[^A-Za-z0-9_-]/g, '') || '1';
+    return [
+      'BEGIN:VEVENT',
+      icsFoldLine(`UID:armlift-spec-w${uidWeek}-${stamp}@bodybuildhealth`),
+      `DTSTAMP:${dtstamp}`,
+      `DTSTART;VALUE=DATE:${dt}`,
+      icsProperty('SUMMARY', icsText(summary)),
+      icsProperty('DESCRIPTION', icsText(desc)),
+      'END:VEVENT',
+    ].join('\r\n');
   });
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BodyBuildHealth//Armlifting Spec//RU', ...events, 'END:VCALENDAR'].join('\r\n');
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//BodyBuildHealth//Armlifting Spec//RU',
+    ...events,
+    'END:VCALENDAR',
+  ].join('\r\n');
 }
 
 export function downloadArmliftIcs(ics: string, filename = 'armlift-spec-block.ics'): void {
@@ -76,5 +109,7 @@ export function downloadArmliftIcs(ics: string, filename = 'armlift-spec-block.i
     a.download = filename;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-  } catch { /* noop */ }
+  } catch {
+    /* noop */
+  }
 }

@@ -147,7 +147,7 @@ import {
   type ArmWearableDaily,
 } from '../../../engines/arm/arm-wearable.engine';
 import { WEARABLE_UPDATED_EVENT } from '../../../core/health-telemetry-bridge';
-import { applyArmMobilityToProfile, clearArmMobilityFromProfile } from '../../../engines/arm/arm-mobility.engine';
+import { applyArmMobilityToProfileSafe, clearArmMobilityFromProfile } from '../../../engines/arm/arm-mobility.engine';
 import { subscribePlannerApply, getPlannerApply } from './planner-bridge';
 import './arm-design.css';
 import {
@@ -745,7 +745,11 @@ export function loadArmVariants(): ArmPlanVariant[] {
   try {
     const raw = localStorage.getItem(ARM_VARIANTS_KEY);
     const arr = raw ? JSON.parse(raw) : [];
-    return Array.isArray(arr) ? arr.filter((v) => v && v.plan && Array.isArray(v.plan.weeks)) : [];
+    // Wave 14: не отбрасываем молча вариант с битыми weeks — покажем его в списке
+    // и честно откажем при загрузке (иначе пользователь не узнает, почему пропал).
+    return Array.isArray(arr)
+      ? arr.filter((v) => v && v.plan && typeof v.plan === 'object' && !Array.isArray(v.plan))
+      : [];
   } catch {
     return [];
   }
@@ -758,6 +762,147 @@ export function saveArmVariants(list: ArmPlanVariant[]): boolean {
     // P2-12 было→стало: quota/приватный режим больше не «сохранено» — UI обязан
     // показать ошибку, а не врать успехом.
     return false;
+  }
+}
+
+/**
+ * Wave 14: нормализует импортированный/сохранённый вариант до проверки
+ * `refreshArmPlanSnapshot`. Чинит поля, на которых падал рендер/валидатор
+ * (`repsRange`, `safetyWarnings`), и синхронизирует `sets === workSets.length`.
+ * Возвращает `{ ok: false, error }`, если план структурно непригоден — такой
+ * план нельзя ни загружать, ни сохранять как активный.
+ */
+export function normalizeImportedArmPlan(raw: unknown): { ok: true; plan: any } | { ok: false; error: string } {
+  try {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return { ok: false, error: 'план не является объектом' };
+    }
+    const src = raw as any;
+    if (!Array.isArray(src.weeks) || src.weeks.length === 0) {
+      return { ok: false, error: 'в плане нет недель' };
+    }
+    // Импорт ограничен осмысленным размером плана: гигантский weeks[] из файла
+    // (<=2 МБ) не должен вешать сборку/рендер. 52 недели — максимум конструктора.
+    if (src.weeks.length > 52) {
+      return { ok: false, error: 'в плане слишком много недель (максимум 52)' };
+    }
+    const patternRaw = src.pattern;
+    if (!patternRaw || typeof patternRaw !== 'object' || Array.isArray(patternRaw)) {
+      return { ok: false, error: 'в плане нет pattern' };
+    }
+    const pattern: any = { ...(patternRaw as any) };
+    if (typeof pattern.name !== 'string' || !pattern.name.trim()) {
+      pattern.name = String(pattern.id || 'План');
+    }
+    const weeks: any[] = [];
+    for (let wi = 0; wi < src.weeks.length; wi++) {
+      const wRaw = src.weeks[wi];
+      if (!wRaw || typeof wRaw !== 'object' || Array.isArray(wRaw)) {
+        return { ok: false, error: `неделя ${wi + 1} повреждена` };
+      }
+      const wIn = wRaw as any;
+      if (!Array.isArray(wIn.sessions)) {
+        return { ok: false, error: `неделя ${wi + 1}: сессии повреждены` };
+      }
+      const weekNoRaw = Number(wIn.week);
+      const weekNo = Number.isFinite(weekNoRaw) && weekNoRaw >= 1 ? Math.round(weekNoRaw) : wi + 1;
+      const sessions: any[] = [];
+      for (let si = 0; si < wIn.sessions.length; si++) {
+        const sRaw = wIn.sessions[si];
+        if (!sRaw || typeof sRaw !== 'object' || Array.isArray(sRaw)) {
+          return { ok: false, error: `неделя ${weekNo}: сессия ${si + 1} повреждена` };
+        }
+        const sIn = sRaw as any;
+        if (!Array.isArray(sIn.exercises)) {
+          return { ok: false, error: `неделя ${weekNo}: сессия ${si + 1} без упражнений` };
+        }
+        const exercises: any[] = [];
+        for (const exRaw of sIn.exercises) {
+          if (!exRaw || typeof exRaw !== 'object' || Array.isArray(exRaw)) continue;
+          const ex: any = { ...(exRaw as any) };
+          let name = typeof ex.name === 'string' ? ex.name.trim() : '';
+          if (!name) {
+            const id = typeof ex.exerciseId === 'string' ? ex.exerciseId.trim() : '';
+            if (!id) continue;
+            const cat = (ARM_EXERCISES as any[]).find((e) => e && e.id === id);
+            name = typeof cat?.name === 'string' && cat.name ? cat.name : id;
+          }
+          ex.name = name;
+          if (typeof ex.muscle !== 'string') ex.muscle = ex.muscle == null ? '' : String(ex.muscle);
+          if (ex.substitutionGroup != null && typeof ex.substitutionGroup !== 'string')
+            ex.substitutionGroup = String(ex.substitutionGroup);
+          if (ex.movementPattern != null && typeof ex.movementPattern !== 'string')
+            ex.movementPattern = String(ex.movementPattern);
+          const workSets = (Array.isArray(ex.workSets) ? ex.workSets : [])
+            .filter((ws: any) => ws && typeof ws === 'object' && !Array.isArray(ws))
+            .map((ws: any) => ({ ...ws }));
+          const rr = Array.isArray(ex.repsRange) ? ex.repsRange : [];
+          const aRaw = Number(rr[0]);
+          const bRaw = Number(rr[1]);
+          const isIso = ex.isStatic === true || ex.loadMode === 'isometric';
+          const defA = isIso ? 1 : 6;
+          const defB = isIso ? 1 : 8;
+          const aFinite = Number.isFinite(aRaw) && aRaw > 0;
+          const bFinite = Number.isFinite(bRaw) && bRaw > 0;
+          const a = aFinite ? Math.max(1, Math.round(aRaw)) : bFinite ? Math.max(1, Math.round(bRaw)) : defA;
+          let b = bFinite ? Math.max(1, Math.round(bRaw)) : aFinite ? a : defB;
+          if (b < a) b = a;
+          ex.repsRange = [a, b];
+          // Wave 14 (review): `sets` из импорта ограничен 1..50 и workSets не длиннее
+          // 50 — иначе файл `{sets: 1e9}` запускал Array.from(length: 1e9) и вешал WebView.
+          const IMPORT_MAX_SETS = 50;
+          const safeWorkSets = workSets.slice(0, IMPORT_MAX_SETS);
+          const setsRaw = Number(ex.sets);
+          const setsNum =
+            Number.isFinite(setsRaw) && setsRaw >= 1 ? Math.min(IMPORT_MAX_SETS, Math.max(1, Math.round(setsRaw))) : 0;
+          ex.sets = setsNum > 0 ? setsNum : safeWorkSets.length > 0 ? safeWorkSets.length : 3;
+          ex.workSets = safeWorkSets;
+          syncArmExerciseWorkSets(ex);
+          exercises.push(ex);
+        }
+        const sess: any = { ...sIn, exercises };
+        if (typeof sess.sessionTag !== 'string')
+          sess.sessionTag = sess.sessionTag == null ? '' : String(sess.sessionTag);
+        if (typeof sess.character !== 'string') sess.character = sess.character == null ? '' : String(sess.character);
+        if (sess.note != null && typeof sess.note !== 'string') sess.note = String(sess.note);
+        sessions.push(sess);
+      }
+      const week: any = { ...wIn, week: weekNo, sessions };
+      if (week.phase != null && typeof week.phase !== 'string') week.phase = String(week.phase);
+      if (week.block != null && typeof week.block !== 'string') week.block = String(week.block);
+      if (week.note != null && typeof week.note !== 'string') week.note = String(week.note);
+      weeks.push(week);
+    }
+    // Строковые списки: null/undefined/объекты и бросающий toString не должны
+    // давать «null»/«undefined» в rationale или ронять нормализацию целиком.
+    const safeLines = (value: unknown): string[] => {
+      if (!Array.isArray(value)) return [];
+      const out: string[] = [];
+      for (const item of value) {
+        try {
+          if (typeof item !== 'string' && typeof item !== 'number' && typeof item !== 'boolean') continue;
+          const line = String(item);
+          if (line.trim().length > 0) out.push(line);
+        } catch {
+          /* пропускаем битый элемент */
+        }
+      }
+      return out;
+    };
+    const rationale = safeLines(src.rationale);
+    const safetyWarnings = safeLines(src.safetyWarnings);
+    return {
+      ok: true,
+      plan: {
+        ...src,
+        pattern,
+        weeks,
+        rationale,
+        safetyWarnings,
+      },
+    };
+  } catch (e: any) {
+    return { ok: false, error: e?.message || String(e) };
   }
 }
 
@@ -1573,18 +1718,44 @@ export function ArmAutoConstructor() {
   const [proClearDays, setProClearDays] = useState('');
   const [readinessAutoApply, setReadinessAutoApply] = useState<boolean>(true);
   const [wearableTick, setWearableTick] = useState(0);
-  // Wave 12: синхронизация носимого (health-telemetry-bridge) → перечитать готовность pro7.
+  // Wave 12/13: синхронизация носимого (health-telemetry-bridge) + возврат вкладки
+  // (visibilitychange → visible, focus) + таймер полуночи → перечитать готовность pro7.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const bumpWearable = () => setWearableTick((n) => n + 1);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') bumpWearable();
+    };
+    let midnightId: ReturnType<typeof setTimeout> | undefined;
+    // Кап 25 ч + 1 с покрывает 25-часовые сутки перехода на зимнее время (DST),
+    // а перевзвод после срабатывания не даёт таймеру «умереть» после первых суток.
+    const scheduleMidnight = () => {
+      try {
+        const now = new Date();
+        const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+        const delay = Math.min(Math.max(1000, next.getTime() - now.getTime()), 90000000 + 1000);
+        midnightId = setTimeout(() => {
+          bumpWearable();
+          scheduleMidnight();
+        }, delay);
+      } catch {
+        midnightId = undefined;
+      }
+    };
     try {
       window.addEventListener(WEARABLE_UPDATED_EVENT, bumpWearable as EventListener);
+      window.addEventListener('focus', bumpWearable as EventListener);
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+      scheduleMidnight();
     } catch {
       /* noop */
     }
     return () => {
       try {
         window.removeEventListener(WEARABLE_UPDATED_EVENT, bumpWearable as EventListener);
+        window.removeEventListener('focus', bumpWearable as EventListener);
+        if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+        if (midnightId !== undefined) clearTimeout(midnightId);
       } catch {
         /* noop */
       }
@@ -1605,12 +1776,14 @@ export function ArmAutoConstructor() {
       return null;
     }
   }, [step, builtPlan]);
-  // Wave 12: локальная дата пересчитывается на каждом рендере и входит в deps —
-  // конструктор, оставленный открытым за полночь, не держит вчерашнюю «свежесть».
+  // Wave 12/13: локальная дата пересчитывается на каждом рендере и входит в deps —
+  // конструктор, оставленный открытым за полночь, перечитывается по таймеру полуночи
+  // и возврату вкладки (visibilitychange/focus), не держит вчерашнюю «свежесть».
   const todayIsoW = localIsoDate();
   // Носимые (HRV/сон) — health-данные: читаем только при согласии ARM и только свежие
   // (сегодня), иначе в готовность pro7 не попадают. `step` пересчитывает мемо при
-  // возврате на шаг (согласие могло включиться на другом экране).
+  // возврате на шаг (согласие могло включиться на другом экране), тики — по событию
+  // синхронизации, возврату вкладки и полночи.
   const armReadinessWearable = useMemo<ArmWearableDaily | null>(() => {
     if (!armConsentGranted()) return null;
     try {
@@ -1844,11 +2017,23 @@ export function ArmAutoConstructor() {
           )
         : [];
       if (mobW.length) {
-        bits.push(mobW.join('+'));
+        // Wave 14 (review): статус записи в профиль больше не игнорируется —
+        // бит в орто-гардах и «пул отфильтрован» только при реальной записи.
         try {
-          applyArmMobilityToProfile(mobW);
-          armHealthSet('he_arm_ortho_mobility', JSON.stringify(mobW));
-        } catch {}
+          const mobRes = applyArmMobilityToProfileSafe(mobW);
+          if (mobRes.status === 'ok') {
+            bits.push(mobW.join('+'));
+            armHealthSet('he_arm_ortho_mobility', JSON.stringify(mobW));
+          } else if (!opts?.silent) {
+            flash(
+              mobRes.status === 'no_consent'
+                ? '🦴 Мобильность не записана: включите согласие ARM в диагностике'
+                : '🦴 Мобильность не записана: ошибка хранилища',
+            );
+          }
+        } catch {
+          /* опционально */
+        }
       }
       if (bits.length && !opts?.silent) flash(`🦴 Орто-гарды: ${bits.join(' · ')}`);
     } catch {
@@ -2208,11 +2393,21 @@ export function ArmAutoConstructor() {
           ),
         );
         if (mobW.length) {
-          applyArmMobilityToProfile(mobW);
-          try {
-            armHealthSet('he_arm_ortho_mobility', JSON.stringify(mobW));
-          } catch {}
-          flash(`🦴 Мобильность из диагностики: ${mobW.join(' + ')} — пул отфильтрован`);
+          // Wave 14 (review): честный статус — без согласия/при сбое хранилища
+          // не рапортуем «пул отфильтрован» и не пишем маркер.
+          const mobRes = applyArmMobilityToProfileSafe(mobW);
+          if (mobRes.status === 'ok') {
+            try {
+              armHealthSet('he_arm_ortho_mobility', JSON.stringify(mobW));
+            } catch {}
+            flash(`🦴 Мобильность из диагностики: ${mobW.join(' + ')} — пул отфильтрован`);
+          } else {
+            flash(
+              mobRes.status === 'no_consent'
+                ? `🦴 Мобильность не записана (${mobW.join(' + ')}): включите согласие ARM в диагностике`
+                : `🦴 Мобильность не записана (${mobW.join(' + ')}): ошибка хранилища`,
+            );
+          }
         }
         // (2) попытки помоста из журнала хаба → общий журнал платформы (с дедупом)
         const att = Array.isArray(d?.armAttempts) ? d.armAttempts : [];
@@ -2656,9 +2851,45 @@ export function ArmAutoConstructor() {
   // Текущий снимок workMax профиля для stable-callback restore (без смены identity на рендер).
   const profileWorkMaxRef = React.useRef<Record<string, number>>({});
   profileWorkMaxRef.current = profileSnapshot.workMax || {};
-  const restoreUiFromSnapshot = React.useCallback((snap: any) => {
-    if (!snap || typeof snap !== 'object') return;
+  const restoreUiFromSnapshot = React.useCallback((rawSnap: any, opts?: { fallbackWeeks?: number | null }) => {
+    // Wave 14: снимок может отсутствовать (импорт/вариант без inputSnapshot) или
+    // не содержать части полей — сначала сбрасываем форму к дефолтам, затем
+    // применяем значения снимка. Иначе на экране оставались старые цикл/слабые
+    // зоны/старты/уровень от предыдущего плана.
+    const snap: any = rawSnap && typeof rawSnap === 'object' && !Array.isArray(rawSnap) ? rawSnap : {};
+    const fallbackWeeksRaw = Number(opts?.fallbackWeeks);
+    const fallbackWeeks =
+      Number.isFinite(fallbackWeeksRaw) && fallbackWeeksRaw > 0
+        ? Math.max(2, Math.min(52, Math.round(fallbackWeeksRaw)))
+        : 8;
+    const snapWeeksRaw = Number(snap.weeks);
+    const nextWeeks =
+      Number.isFinite(snapWeeksRaw) && snapWeeksRaw > 0
+        ? Math.max(2, Math.min(52, Math.round(snapWeeksRaw)))
+        : fallbackWeeks;
     try {
+      setDiscipline('armwrestling');
+      setTechnique('balanced');
+      setGoal('strength');
+      setLevel('intermediate');
+      setGripFocus('support');
+      setPatternId('');
+      setCycId('');
+      setWeakPoints([]);
+      setPeaks([]);
+      setSpecBlocks([]);
+      setFocusGroup('');
+      setSpecialization(false);
+      setCourseIntensity('moderate');
+      setProPlatImpl('rolling_thunder');
+      setProArm('both');
+      setProPara('none');
+      setProgStyle('auto');
+      setWeeks(8);
+      setWeeksInput('8');
+      setDaysPerWeek(4);
+      setTopCalPrio('B');
+      setTopCalSeries('local');
       const str = (key: string, set: (v: string) => void, reset = false) => {
         const v = snap[key];
         if (typeof v === 'string') set(v);
@@ -2680,8 +2911,8 @@ export function ArmAutoConstructor() {
       str('medleyId', setCycMedley, true);
       str('ladderFrom', setTopLadder, true);
       str('pumpkinArm', setCycPumpkin, true);
-      str('calPriority', setTopCalPrio, true);
-      str('calSeries', setTopCalSeries, true);
+      str('calPriority', setTopCalPrio);
+      str('calSeries', setTopCalSeries);
       setTopGripPhase(typeof snap.gripPhase === 'string' && snap.gripPhase ? snap.gripPhase : 'auto');
       // TOP-матчап/CNS/кросс-мезо: восстанавливаем из ключей ArmBuilderInput.
       setTopOpp(typeof snap.oppStyle === 'string' && snap.oppStyle ? snap.oppStyle : 'unknown');
@@ -2796,7 +3027,11 @@ export function ArmAutoConstructor() {
       setTestEvery(Number(snap.testWeekEvery) > 0 ? String(snap.testWeekEvery) : '');
       setCovPrio(snap.coveragePriority === true);
       setBicepsEmph(snap.bicepsEmphasis === true);
-      if (Number(snap.weeks) > 0) setWeeks(Math.max(2, Math.min(52, Math.round(Number(snap.weeks)))));
+      // Wave 14 (review): weeks и weeksInput синхронизируем вместе — иначе после
+      // restore последующий useEffect([weeks]) не срабатывал (то же число) и в
+      // поле оставался старый ввод (например «99» → clamp к 52 при пересборке).
+      setWeeks(nextWeeks);
+      setWeeksInput(String(nextWeeks));
       if (Number(snap.daysPerWeek) > 0) setDaysPerWeek(Math.max(2, Math.min(6, Math.round(Number(snap.daysPerWeek)))));
       if (snap.progressionStyle) setProgStyle(String(snap.progressionStyle));
       if (Array.isArray(snap.peaks)) {
@@ -2947,7 +3182,9 @@ export function ArmAutoConstructor() {
     const snap = builtPlan?.inputSnapshot;
     if (snap && typeof snap === 'object') {
       try {
-        restoreUiFromSnapshot(snap);
+        restoreUiFromSnapshot(snap, {
+          fallbackWeeks: Array.isArray((builtPlan as any)?.weeks) ? (builtPlan as any).weeks.length : null,
+        });
       } catch {
         /* битый снапшот не должен ломать экран */
       }
@@ -3929,20 +4166,37 @@ export function ArmAutoConstructor() {
     }
   };
 
-  // Wave 8: импорт JSON-плана (формат export-json { version, exportedAt, plan }
-  // или сырой план { pattern, weeks[] }). Валидация — как loadPersistedArmPlan:
-  // plain-объект, pattern-объект, непустой weeks[]; поток применения — как загрузка варианта.
-  const applyImportedArmPlan = (plan: any, fallbackName?: string) => {
-    let next = plan;
+  // Wave 14: общий шаг нормализации + пересчёта снимка для импорта JSON и
+  // загрузки варианта. Ошибка проверки — не повод применять сырой план:
+  // возвращаем честную причину, вызывающий код показывает flash и прерывается.
+  const snapshotArmPlanForApply = (normalizedPlan: any): { ok: true; plan: any } | { ok: false; error: string } => {
     try {
-      next = refreshArmPlanSnapshot(plan, plan?.level || plan?.inputSnapshot?.level || level);
-    } catch {
-      next = plan;
+      const prepared = refreshArmPlanSnapshot(
+        normalizedPlan,
+        normalizedPlan?.level || normalizedPlan?.inputSnapshot?.level || level,
+      );
+      if (!prepared || typeof prepared !== 'object' || !prepared.validation) {
+        return { ok: false, error: 'снимок валидации не построен' };
+      }
+      return { ok: true, plan: prepared };
+    } catch (e: any) {
+      return { ok: false, error: e?.message || String(e) };
     }
+  };
+
+  const prepareArmPlanForApply = (rawPlan: any): { ok: true; plan: any } | { ok: false; error: string } => {
+    const normalized = normalizeImportedArmPlan(rawPlan);
+    if (!normalized.ok) return normalized;
+    return snapshotArmPlanForApply(normalized.plan);
+  };
+
+  const applyValidatedArmPlan = (next: any): boolean => {
     setBuiltPlan(next);
     const persisted = persistArmPlan(next);
     try {
-      restoreUiFromSnapshot((next as any)?.inputSnapshot);
+      restoreUiFromSnapshot((next as any)?.inputSnapshot, {
+        fallbackWeeks: Array.isArray(next?.weeks) ? next.weeks.length : null,
+      });
     } catch {
       /* тихо */
     }
@@ -3953,6 +4207,20 @@ export function ArmAutoConstructor() {
     committedEditsRef.current = '';
     setWeekSel(1);
     setStep('plan');
+    return persisted;
+  };
+
+  // Wave 8: импорт JSON-плана (формат export-json { version, exportedAt, plan }
+  // или сырой план { pattern, weeks[] }). Валидация — как loadPersistedArmPlan:
+  // plain-объект, pattern-объект, непустой weeks[]; поток применения — как загрузка варианта.
+  const applyImportedArmPlan = (plan: any, fallbackName?: string) => {
+    const prepared = prepareArmPlanForApply(plan);
+    if (!prepared.ok) {
+      flash(`⚠ Не удалось проверить импортированный план: ${prepared.error}`);
+      return;
+    }
+    const next = prepared.plan;
+    const persisted = applyValidatedArmPlan(next);
     const name = String(next?.pattern?.name || next?.pattern?.id || fallbackName || 'план');
     const weeksN = Array.isArray(next?.weeks) ? next.weeks.length : 0;
     flash(
@@ -4013,7 +4281,12 @@ export function ArmAutoConstructor() {
       flash('⚠ Не удалось прочитать план: недели/сессии повреждены');
       return;
     }
-    applyImportedArmPlan(candidate, fileName);
+    const normalized = normalizeImportedArmPlan(candidate);
+    if (!normalized.ok) {
+      flash(`⚠ Не удалось прочитать план: ${normalized.error}`);
+      return;
+    }
+    applyImportedArmPlan(normalized.plan, fileName);
   };
 
   const handleArmPlanJsonFile = (f: File | null | undefined) => {
@@ -4051,7 +4324,7 @@ export function ArmAutoConstructor() {
       const meetIso = String(proDate || '').trim();
       if (isIsoDate(meetIso) && meetIso > localIsoDate()) {
         const w = weeksUntilStart(undefined, meetIso);
-        if (Number.isInteger(w) && w >= 1) weeksUntilMeet = w;
+        if (w != null && Number.isInteger(w) && w >= 1) weeksUntilMeet = w;
       }
       let baseWeeks: number | undefined;
       const plan: any = viewPlan ?? builtPlan;
@@ -4089,7 +4362,7 @@ export function ArmAutoConstructor() {
   }, [pro7Readiness, pro7Acwr, proDate, viewPlan, builtPlan, curWeek, weekSel]);
 
   // Дашборд выдачи — чистые производные плана (логики нет).
-  const planDash = (() => {
+  const planDash = useMemo(() => {
     try {
       if (!viewPlan) return null;
       const weeks = viewPlan.weeks;
@@ -4129,7 +4402,7 @@ export function ArmAutoConstructor() {
     } catch {
       return null;
     }
-  })();
+  }, [viewPlan]);
 
   // Саммари аккордеонов — чистые производные для шапки (логики нет).
   const summWeak = weakPoints.length ? weakPoints.map((m) => ARM_MUSCLE_RU[m] || m).join(' + ') : 'Не выбрано';
@@ -5196,6 +5469,11 @@ export function ArmAutoConstructor() {
                       WAF {card.ageGroup} · кат. {card.weightClass.label}
                       {card.weightClass.label !== 'Open' ? ' кг' : ''} · {card.weighInNote}
                       {proPara !== 'none' ? ` · Para ${proPara}` : ''}
+                      {card.weightNote ? (
+                        <div className="ad-finding" data-level="warn" data-arm="waf-weight-note">
+                          ⚠ {card.weightNote}
+                        </div>
+                      ) : null}
                       {card.eligibilityNote ? (
                         <div className="ad-finding" data-level="warn" data-arm="waf-eligibility-note">
                           {card.eligibilityNote}
@@ -5254,7 +5532,18 @@ export function ArmAutoConstructor() {
                 try {
                   // P1-8 было→стало: превью «Сгонка» считало недели от сегодня и
                   // игнорировало дату начала плана — теперь якорь planStartDate.
-                  const anchor = /^\d{4}-\d{2}-\d{2}$/.test(planStartDate) ? planStartDate : undefined;
+                  // Только будущая валидная дата старта (прошлое/сегодня не даём
+                  // weeksUntilStart клампить к 1 неделе); якорь позже старта — отказ.
+                  if (!isIsoDate(proDate)) {
+                    return <div className="ad-tip">Сгонка: дата старта некорректна — не рассчитана.</div>;
+                  }
+                  if (proDate <= localIsoDate()) {
+                    return <div className="ad-tip">Сгонка: дата старта уже прошла или сегодня — не рассчитана.</div>;
+                  }
+                  const anchor = isIsoDate(planStartDate) ? planStartDate : undefined;
+                  if (anchor && anchor > proDate) {
+                    return <div className="ad-tip">Сгонка: дата начала плана позже старта — не рассчитана.</div>;
+                  }
                   const weeksOut = weeksUntilStart(anchor, proDate);
                   const cut = planWeightCut({
                     startKg: parseFloat(proBw),
@@ -6057,8 +6346,42 @@ export function ArmAutoConstructor() {
               peaks.length === 0 &&
               (() => {
                 try {
-                  const wOut = weeksUntilStart(planStartDate || undefined, proDate);
-                  if (Number.isFinite(wOut) && wOut >= 1 && wOut <= weeks) {
+                  const rawDate = String(proDate || '').trim();
+                  const dateValid = isIsoDate(rawDate);
+                  const todayIso = localIsoDate();
+                  if (!dateValid) {
+                    return (
+                      <div className="ad-tip">
+                        Дата старта {rawDate || '—'} некорректна — авто-пик не строится, только гейты готовности.
+                      </div>
+                    );
+                  }
+                  if (rawDate <= todayIso) {
+                    return (
+                      <div className="ad-tip">
+                        Дата старта {rawDate} уже прошла или сегодня — авто-пик не строится, только гейты готовности.
+                      </div>
+                    );
+                  }
+                  const anchorIso = isIsoDate(planStartDate) ? planStartDate : undefined;
+                  if (anchorIso && anchorIso > rawDate) {
+                    return (
+                      <div className="ad-tip">
+                        Дата начала плана {anchorIso} позже старта {rawDate} — авто-пик не строится, только гейты
+                        готовности.
+                      </div>
+                    );
+                  }
+                  const wOut = weeksUntilStart(anchorIso, rawDate);
+                  if (wOut == null || !Number.isFinite(wOut) || wOut < 1) {
+                    return (
+                      <div className="ad-tip">
+                        Дата старта {rawDate}: недели до старта не рассчитаны — авто-пик не строится, только гейты
+                        готовности.
+                      </div>
+                    );
+                  }
+                  if (wOut <= weeks) {
                     const pw = Math.max(1, Math.min(weeks, Math.round(wOut)));
                     return (
                       <AdBtn
@@ -6081,7 +6404,7 @@ export function ArmAutoConstructor() {
                   }
                   return (
                     <div className="ad-tip">
-                      Дата старта {proDate} вне окна плана ({wOut} нед) — авто-пик не строится, только гейты готовности.
+                      Дата старта {rawDate} вне окна плана ({wOut} нед) — авто-пик не строится, только гейты готовности.
                     </div>
                   );
                 } catch {
@@ -6435,7 +6758,7 @@ export function ArmAutoConstructor() {
                                 </span>
                                 <span className="ad-ex-vl">
                                   <b style={{ fontVariantNumeric: 'tabular-nums' }}>
-                                    {ex.sets}×{ex.repsRange[0]}-{ex.repsRange[1]}
+                                    {ex.sets}×{ex.repsRange?.[0] ?? '—'}-{ex.repsRange?.[1] ?? ex.repsRange?.[0] ?? '—'}
                                   </b>{' '}
                                   <span className="ad-tag" style={rirTint(ex.rir)}>
                                     RIR{ex.rir}
@@ -6619,7 +6942,7 @@ export function ArmAutoConstructor() {
                                           aria-label={`Повторы ${ex.name}`}
                                           min={1}
                                           max={30}
-                                          value={cur.reps ?? ex.repsRange[0]}
+                                          value={cur.reps ?? ex.repsRange?.[0] ?? ''}
                                           onChange={(e) => {
                                             const v = parseInt(e.target.value);
                                             if (Number.isFinite(v)) setEd({ reps: Math.max(1, Math.min(30, v)) });
@@ -7474,7 +7797,7 @@ export function ArmAutoConstructor() {
                         <div style={{ marginTop: 2 }}>
                           {w.exercises.slice(0, 4).map((ex, i) => (
                             <span key={`${ex.id}-${i}`} style={{ display: 'block' }}>
-                              {ex.name} — {ex.sets}×{ex.repsRange[0]}-{ex.repsRange[1]}
+                              {`${ex.name} — ${ex.sets}×${ex.repsRange?.[0] ?? '—'}-${ex.repsRange?.[1] ?? ex.repsRange?.[0] ?? '—'}`}
                               {ex.holdSeconds ? ` · hold ${ex.holdSeconds} с` : ''}
                               {` · ${ex.loadPct}%`}
                             </span>
@@ -8200,34 +8523,47 @@ export function ArmAutoConstructor() {
                             aria-label={`Загрузить ${v.name}`}
                             style={{ minWidth: 48, minHeight: 48 }}
                             onClick={() => {
-                              setBuiltPlan(v.plan);
-                              persistArmPlan(v.plan);
-                              try {
-                                restoreUiFromSnapshot((v.plan as any)?.inputSnapshot);
-                              } catch {
-                                /* тихо */
+                              const normalized = normalizeImportedArmPlan(v.plan);
+                              if (!normalized.ok) {
+                                flash(`⚠ Не удалось загрузить вариант «${v.name}»: ${normalized.error}`);
+                                return;
                               }
-                              resetArmEditsState();
-                              setReplanPlan(null);
-                              setReplanResult(null);
-                              setWeekSel(1);
-                              setStep('plan');
-                              flash(`📥 Вариант загружен: ${v.name}`);
+                              const prepared = snapshotArmPlanForApply(normalized.plan);
+                              if (!prepared.ok) {
+                                flash(`⚠ Не удалось загрузить вариант «${v.name}»: ${prepared.error}`);
+                                return;
+                              }
+                              const persisted = applyValidatedArmPlan(prepared.plan);
+                              flash(
+                                persisted
+                                  ? `📥 Вариант загружен: ${v.name}`
+                                  : `⚠ Вариант загружен: ${v.name}, но не сохранён: хранилище недоступно/переполнено`,
+                              );
                             }}
                           >
                             📥
                           </AdBtn>
                           <AdBtn
                             variant="ghost"
-                            disabled={exportBlocked}
+                            // Wave 14 (review): гейт по ТЕКУЩЕМУ плану не должен блокировать
+                            // скачивание здорового варианта: каждый вариант проверяется
+                            // prepareArmPlanForApply + assertArmPlanExportable в обработчике.
                             aria-label={`Скачать ${v.name} JSON`}
                             style={{ minWidth: 48, minHeight: 48 }}
                             onClick={async () => {
                               try {
-                                assertArmPlanExportable(v.plan ?? viewPlan);
+                                // 18.12.2026 (audit P1): легаси-вариант в localStorage может
+                                // не иметь validation — нормализуем и пересчитываем снимок,
+                                // чтобы гейт экспорта не был обойдён; сырой план не скачиваем.
+                                const prepared = prepareArmPlanForApply(v.plan);
+                                if (!prepared.ok) {
+                                  flash(`⚠ Вариант не прошёл проверку: ${prepared.error}`);
+                                  return;
+                                }
+                                assertArmPlanExportable(prepared.plan);
                                 const out = await saveTextFileApk(
                                   `arm-plan-${v.id}.json`,
-                                  JSON.stringify(v, null, 2),
+                                  JSON.stringify({ ...v, plan: prepared.plan }, null, 2),
                                   'application/json;charset=utf-8',
                                 );
                                 flash(shareOutcomeLabel(out));
@@ -8378,11 +8714,18 @@ export function ArmAutoConstructor() {
                                 flash('⚠ В файле нет арм-плана');
                                 return;
                               }
+                              const prepared = prepareArmPlanForApply(plan);
+                              if (!prepared.ok) {
+                                flash(`⚠ Не удалось проверить импортированный вариант: ${prepared.error}`);
+                                return;
+                              }
                               const v: ArmPlanVariant = {
                                 id: `armv-${Date.now()}`,
-                                name: String(j?.name || plan?.pattern?.name || 'Импорт').slice(0, 80),
+                                name: String(
+                                  j?.name || plan?.pattern?.name || prepared.plan?.pattern?.name || 'Импорт',
+                                ).slice(0, 80),
                                 dateIso: new Date().toISOString(),
-                                plan,
+                                plan: prepared.plan,
                               };
                               const next = [v, ...armVariants].slice(0, 10);
                               if (saveArmVariants(next)) {

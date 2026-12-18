@@ -98,9 +98,10 @@ describe('arm TOP wave-6 unilateral + meso-ladder + annual', () => {
   });
   it('ICS несёт комментарии (RFD/sim видны в календаре)', () => {
     const p: any = buildArmPlan({ ...BASE, rfd: true });
-    const ics = buildArmIcs(p);
+    const ics = buildArmIcs(p, '2026-09-01');
     expect(ics).toContain('BEGIN:VCALENDAR');
-    expect(ics).toContain('RFD speed 4');
+    // Строка DESCRIPTION может складываться по 75 октетов — проверяем после разворота.
+    expect(ics.replace(/\r\n[ \t]/g, '')).toContain('RFD speed 4');
   });
   it('год из шаблона: сумма недель и фазы', () => {
     const year = buildArmYearBlocks('waf_worlds', 52, { level: 'intermediate' });

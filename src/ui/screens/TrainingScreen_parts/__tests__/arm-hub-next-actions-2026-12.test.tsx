@@ -398,6 +398,37 @@ describe('ArmDiagnosticsHub: wave 6 — журнал плана', () => {
     expect(document.body.textContent).toContain('План восстановлен из журнала (снимок 1)');
   });
 
+  it('инъекция без согласия: health-данные не пишутся в план, честное сообщение', () => {
+    const rawOrig = mkPlanRaw(1);
+    localStorage.setItem('he_arm_plan_saved', rawOrig);
+    localStorage.setItem('he_arm_last_plan', rawOrig);
+    render(<ArmDiagnosticsHub />);
+    fireEvent.click(screen.getByRole('button', { name: /Кисть\/Ротация/ }));
+    fireEvent.click(screen.getAllByText(/Pron откр/).find((el) => el.tagName === 'BUTTON')!);
+    fireEvent.click(screen.getByText(/Вставить коррекции в план/));
+    expect(localStorage.getItem('he_arm_plan_saved')).toBe(rawOrig);
+    expect(localStorage.getItem('he_arm_last_plan')).toBe(rawOrig);
+    expect(localStorage.getItem(HISTORY_KEY)).toBeNull();
+    expect(localStorage.getItem('he_arm_plan_saved_prev')).toBeNull();
+    expect(document.body.textContent).toContain('Инъекция использует health-данные — включите согласие ARM');
+  });
+
+  it('инъекция при отозванном внешнем marker: блок и без записи', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem('he_arm_diagnostics_hub_v4', JSON.stringify({ weakPoints: ['pron_open'] }));
+    const rawOrig = mkPlanRaw(1);
+    localStorage.setItem('he_arm_plan_saved', rawOrig);
+    localStorage.setItem('he_arm_last_plan', rawOrig);
+    render(<ArmDiagnosticsHub />);
+    localStorage.setItem(CONSENT_KEY, '0');
+    fireEvent.click(screen.getByText(/Вставить коррекции в план/));
+    expect(localStorage.getItem('he_arm_plan_saved')).toBe(rawOrig);
+    expect(localStorage.getItem('he_arm_last_plan')).toBe(rawOrig);
+    expect(localStorage.getItem(HISTORY_KEY)).toBeNull();
+    expect(localStorage.getItem('he_arm_plan_saved_prev')).toBeNull();
+    expect(document.body.textContent).toContain('Инъекция использует health-данные — включите согласие ARM');
+  });
+
   it('инъекция: скип по травме/мобильности входит в счётчик «Не вставлено»', () => {
     localStorage.setItem(CONSENT_KEY, '1');
     localStorage.setItem('he_arm_diagnostics_hub_v4', JSON.stringify({ weakPoints: ['pron_open'] }));

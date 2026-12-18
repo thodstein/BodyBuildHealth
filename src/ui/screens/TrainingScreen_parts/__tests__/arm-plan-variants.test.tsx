@@ -65,7 +65,12 @@ describe('Arm plan variants', () => {
     fireEvent.click(screen.getByRole('button', { name: /Варианты плана/ }));
     const input = screen.getByLabelText('Импорт варианта JSON') as HTMLInputElement;
     const good = new File(
-      [JSON.stringify({ name: 'Из файла', plan: { pattern: { id: 'p', name: 'P' }, weeks: [] } })],
+      [
+        JSON.stringify({
+          name: 'Из файла',
+          plan: { pattern: { id: 'p', name: 'P' }, weeks: [{ week: 1, sessions: [] }] },
+        }),
+      ],
       'plan.json',
       { type: 'application/json' },
     );

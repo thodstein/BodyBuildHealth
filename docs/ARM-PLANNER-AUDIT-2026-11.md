@@ -1898,3 +1898,285 @@ contest-prep, BFR) осознанно не копируется.
   нет теста отказа динамического импорта `xlsx` → HTML-XLS fallback, нет теста
   `valueOf`--hostile числовых полей и усечения >10 строк validation.
 - **Коммит**: волна 11 — `b15b492f5`, волна 12 не закоммичена.
+
+
+## 24. Волна 13: освежение носимых по visibility/focus/полуночи, закрытие тест-гэпов §23.3 (2026-12-18)
+
+Волна 12 закоммичена `99dfd3648` (10 файлов; индекс перед коммитом проверен —
+ровно 10 наших путей). Волна 13 сделана после и **не закоммичена** (коммит не
+запрашивался); чужой WIP не тронут.
+
+### 24.1. Что сделано
+
+- **Освежение «свежести» носимых** (`ArmAutoConstructor.tsx`,
+  `ArmDiagnosticsHub.tsx`): существующий wearable `useEffect` дополнительно
+  слушает `document.visibilitychange` (bump только при `visibilityState ===
+  'visible'`), `window.focus` и таймер до следующей локальной полуночи
+  (+1000 мс; кап 25 ч + 1 с — покрывает 25-часовые сутки DST; после
+  срабатывания таймер перевзводится `scheduleMidnight()`, чтобы не «умереть»
+  после первых суток). Cleanup снимает все три слушателя и очищает таймер.
+  Ранее `armReadinessWearable`/`readinessWearable` пересчитывались только на
+  следующем рендере (событие/шаг/ремаунт).
+- **Тест-гэпы движков** (закрытие §23.3):
+  - NEW `arm-xlsx-lazy-fallback.test.ts`: `vi.doMock('xlsx')` с бросающей
+    фабрикой + динамический импорт модуля → `downloadArmXlsx` возвращает
+    `'xls'` через HTML-XLS (`saveBlobApk` не вызван, `saveTextFileApk` один
+    раз с `.xls`/HTML excel, `<table`), blocked-план бросает
+    `ArmPlanExportBlockedError` до попытки импорта `xlsx` (фабрика не
+    вызывалась, сохранений 0);
+  - `arm-coach-report.test.ts`: hostile `valueOf`/`toString` у числовых полей
+    (`week`, `sets`, `workSets[0].weight`) и `opts` (`todayIso`-объект,
+    бросающий геттер `athleteName`) → без throw, фолбэк «### Неделя 1»,
+    «0×», без `NaN`; `>10` уникальных строк validation → ровно 10 строк
+    каждого типа, счётчики 13 (дедуп), хвосты «… ещё 3
+    ошибок/блокировок/предупреждений»;
+  - `arm-export.test.ts`: `armPlanExportBlockReasons` с объектом, у которого
+    бросающий `toString`/`valueOf` в `blocked`/`errors`, не роняет гейт;
+    валидные строки сохраняются с дедупом; только враждебный объект → `[]`
+    и `isArmPlanExportBlocked === false` (поведение `safeString`-фильтра,
+    задокументировано тестом).
+- **Тест-гэпы UI** (`arm-constructor-wearable-2026-12.test.tsx`,
+  `arm-hub-wearable-2026-12.test.tsx`): `vi.mock` `arm-wearable.engine`
+  (`readArmWearableDaily` — обёртка вокруг actual) и `core/local-date`
+  (`localIsoDate` — vi.fn вокруг actual, восстановление в beforeEach):
+  - без согласия `readArmWearableDaily` не вызывается (0 вызовов), маркера нет;
+    с согласием — ≥1 вызов и маркер;
+  - unmount снимает слушатели (`he-wearable-updated`, `visibilitychange`,
+    `focus`) и события после unmount не бросают;
+  - свежие носимые (сон 4 ч / HRV 50) перекрывают ручной профиль (8 ч / 70) в
+    `pro7Readiness` (red/hold против baseline green), `stressLevel 7` из
+    профиля сохраняется в DOM;
+  - `hidden → visible` `visibilitychange` пересчитывает свежесть (stale →
+    fresh, маркер появляется) в конструкторе и хабе;
+  - source-guard таймера полуночи обновлён: `scheduleMidnight`,
+    `90000000 + 1000`, перевзвод, `clearTimeout(midnightId)`.
+- **Reviewer волны 13**: **Ship** (P0/P2 нет); P3: одноразовый таймер с капом
+  24 ч мог промахнуться на 25-часовых сутках DST и не перевзводиться — лид
+  поднял кап до 25 ч + 1 с и добавил перевзвод `scheduleMidnight()` в обоих
+  компонентах (+ обновлён source-guard теста); §24 добавлен (этот раздел);
+  тест-гэп на fake-timer полуночи остаётся (покрыто source-guard'ом и
+  visibility-тестами).
+
+### 24.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` | **156 файлов / 2121 тест, 0 падений, EXIT=0** |
+| `vitest annual-training + pose-angles` | **8 / 143, EXIT=0** |
+| `vitest arm-* + apk-arm-pack + macrocycle-panel-*` | **65 файлов / 578 тестов, EXIT=0** (вкл. `arm-constructor-wearable-2026-12.test.tsx` — 11 тестов с новым таймер-guard'ом) |
+| точечно после таймер-фикса | `arm-constructor-wearable`, `arm-hub-wearable`, `arm-hub-wearable-import`, `arm-constructor-wave7` — **4 файла / 45 тестов, OK** |
+| полный `npm run type-check` (волна 13 + таймер-фикс) | **EXIT=0, 0 ошибок TS** (`arm_typecheck_w13.log`) |
+| `npm run verify:apk-design` | OK |
+| `git diff --check` (ARM/docs) | 0 |
+| `npx prettier --check` изменённых файлов | OK |
+| reviewer волны 13 | **Ship**: P0/P2 нет; P3 — таймер полуночи (DST-кап/перевзвод) исправлен лидом; §24 добавлен; тест-гэпы/мелочи перечислены в §24.3 |
+| APK debug сборка | `npm run build:native` + `gradlew assembleDebug` → **BUILD SUCCESSFUL in 3m 34s** (APK 138.1 МБ, 13:59:00; сборка запускалась на дереве волны 13; итоговая сборка/смоук — в §25) |
+| APK smoke (эмулятор `bbh_api36`) | отдельный смоук волны 13 не выполнялся (сервер дважды перезапускался и отменял сборку/эмулятор); CDP-смоук выполнен на итоговой сборке волны 14 — см. §25 |
+| verifier волны 13 | отдельный verifier не запускался (рестарты сервера); изменения волны 13 вошли в общий дифф и проверены полными сьютами/type-check, а также reviewer/verifier волны 14 (см. §25) |
+
+### 24.3. Остаток и риски (после волны 13)
+
+- **Вне ARM / не делалось**: отдельный экран библиотеки программ, contest-prep
+  вода/натрий/поза (без источников), остаточные raw-hex/BB-контролы
+  `MacrocyclePanel` вне ARM-секции.
+- **Риски/ограничения**: таймер полуночи без отдельного fake-timer DOM-теста
+  (покрыт source-guard'ом + visibility-тестами; перевзвод и кап 25 ч + 1 с
+  закрывают DST-сутки); unmount-проверки слушателей используют `toContain` по
+  всем `removeEventListener` (другой эффект теоретически мог бы удовлетворить,
+  но конкретные события проверяются); `armPlanExportBlockReasons` при
+  `blocked/errors` только из нестроковых враждебных объектов возвращает `[]`
+  (fail-open — достижимо лишь из in-memory JS-объектов; JSON `{}` даёт
+  `[object Object]` и блокирует); coach-report: `mdSafe` оставляет raw HTML в
+  локальном .md, `apk-share` добавляет BOM к .md; 5-из-8-пометка проверяется на
+  реальном плане (искусственно 6/7 подшкал без мока `scoreArmPlan` не получить);
+  смена ARM-согласия на том же шаге без события/visibility/focus/ремаунта
+  подхватывается на следующем рендере.
+- **Коммит**: волна 12 — `99dfd3648`, волна 13 не закоммичена.
+
+
+## 25. Волна 14 (вместе с незакоммиченной волной 13): баг-фикс по глубокому аудиту, WAF 2026 §5.4/6–8, PubMed 2024–2026 (2026-12-18)
+
+Волна 12 закоммичена `99dfd3648` (10 файлов). Волны 13 и 14 в рабочем дереве и
+**не закоммичены** (коммит не запрашивался); чужой WIP не тронут.
+
+### 25.1. Что сделано (волна 14)
+
+- **Глубокий баг-аудит** (`explore`, very thorough): найдено 3 P1, 13 P2, 6 P3;
+  ниже — исправленное + правки по reviewer-проходу.
+- **Конструктор (`ArmAutoConstructor.tsx`)**:
+  - `normalizeImportedArmPlan` (weeks/sessions/exercises, `repsRange` → [a,b],
+    `sets`/`workSets` через `syncArmExerciseWorkSets`, `safetyWarnings`/`rationale`
+    безопасными строками, ≤52 недель, `sets/workSets ≤50` — анти-OOM на
+    `{sets:1e9}`) + `snapshotArmPlanForApply`/`prepareArmPlanForApply` (+
+    `applyValidatedArmPlan`): импорт JSON и загрузка варианта **всегда**
+    нормализуют форму и пересчитывают снимок (`refreshArmPlanSnapshot`); при
+    ошибке — честный flash и отказ, сырой план не персистится.
+  - Скачивание варианта идёт через `prepareArmPlanForApply` +
+    `assertArmPlanExportable` (легаси-вариант без validation не обходит гейт);
+    кнопка скачивания **не** блокируется `exportBlocked` текущего плана.
+  - `restoreUiFromSnapshot(rawSnap, { fallbackWeeks })` сбрасывает snapshot-поля
+    к дефолтам, синхронизирует `weeks` **и** `weeksInput`; без `inputSnapshot`
+    недели берутся из длины `plan.weeks` (clamp 2..52) — stale «99» в поле не
+    переживает загрузку варианта. `planDash` в `useMemo([viewPlan])`;
+    defensive `repsRange?.[…] ?? '—'`; `weeksUntilStart` null-guard'ы.
+  - Авто-пик из даты: прошедшая/сегодняшняя дата → честное «уже прошла или
+    сегодня», битая → «некорректна», `null` не печатается как «null нед».
+  - Мобильность/орто-мост: статус `applyArmMobilityToProfileSafe` проверяется —
+    `he_arm_ortho_mobility` и «пул отфильтрован» только при `status === 'ok'`;
+    без согласия/при сбое хранилища — честный flash, маркер не пишется.
+- **Экспорт/ICS/XLSX/валидатор**:
+  - `arm-validator.engine.ts`: `Array.isArray(safetyWarnings)` + guard-циклы,
+    try/catch guard-вызовов.
+  - `arm-export.engine.ts`: null-safe `armPlanExportBlockReasons`; защитные
+    поля и экранирование ВСЕХ полей печати, включая PRO-сводку
+    (`buildArmProSummaryHtml`: все числовые/строковые поля через `esc` — закрыт
+    P1 XSS через `sparring.intensityPct` из импортированного `inputSnapshot`);
+    CSV formula-prefix `^[=+\-@\t\r\n]`.
+  - `arm-sparring.engine.ts` + `arm-pro-integration.engine.ts`:
+    `normalizeSparringIntensity` (только 70/90/100; мусор из снимка не попадает
+    в строки/сводку/печать).
+  - ICS (RFC 5545): локальные all-day `DTSTART;VALUE=DATE:YYYYMMDD`; при
+    отсутствии/битой дате старта — минимальный детерминированный VCALENDAR без
+    событий; детерминированный UTC `DTSTAMP`; экранирование TEXT и folding ≤75
+    октетов (общий `ics-format`); sanitized UID.
+  - `arm-xlsx-export.ts`: formula-prefix с `\t\r\n`; `safeFilePart` для имени
+    файла.
+  - `armlift-ics.engine.ts`: реальный UTC `DTSTAMP` (`now`-опция для тестов,
+    не локальная дата), guard null-элементов/недели, folding/escaping.
+- **Движки**:
+  - `arm-competition-prep.engine.ts`: `planWeightCut` без срока → `no_data`/
+    `weeksOut:0`; `weeksUntilStart(): number | null` (валидная календарная дата).
+  - `arm-pro-integration.engine.ts` + `arm-builder.engine.ts`:
+    `resolveCompetitionCut` и `cutPlan` считают фазу/сгонку только для реальной
+    будущей даты (`isIsoDate` + `> localIsoDate()`); прошедшая дата →
+    «дата старта уже прошла», без «До старта 1 нед (peak)» и `too_fast`.
+  - `arm-weekly-checkin.engine.ts`: `null/''` ≠ 0; невалидная запись не
+    сохраняется; `isIsoDate` отклоняет `2026-02-31`, дробная неделя отклоняется;
+    `armCheckinTrend` санитизирует вход.
+  - `arm-bilateral.engine.ts`: `withinMrv` = общий кап `totalSets ≤ mrv`,
+    пропорциональное урезание при асимметрии, `isBilateralBalanced` = слабая ≥
+    сильной && `withinMrv`.
+  - `arm-mobility.engine.ts`: consent-гейт до записи; `applyArmMobilityToProfileSafe`
+    → `{ ok, status, restrictions }`; строковый статус `'OK'|'FAIL'|'NO_CONSENT'`.
+  - `arm-waf.engine.ts`: `wafNormalizeBodyWeightKg` (range 25–250 кг
+    включительно; иначе честный дефолт 80 + `weightNote` в карточке),
+    `wafAgeFromBirthYear`/`wafAgeGroupForBirthYear` по календарному году WAF §1.5.
+- **Хаб/чек-лист/трекер/аннотации**:
+  - `ArmDiagnosticsHub.tsx`: `handleInjectP0` за согласием; write-time проверки
+    `armConsentGranted()`; `humerusTick` — `mvDanger` пересчитывается сразу при
+    переключении humerus-чек-листа; `onMobToProfile` показывает статус
+    (`OK`/нет согласия/ошибка хранилища).
+  - `ArmliftingDiagnosticsHub.tsx`: wipe ставит маркер `'0'`; write-time consent.
+  - `arm-hub-panels.tsx`: `loadScenarios`/`saveScenarios` требуют маркер согласия.
+  - `arm-humerus-checklist.engine.ts` + `arm-pro5-safety.engine.ts` +
+    `arm-hub-tabs2.tsx`: tri-state чек-лист (`unknown→pass→fail→unknown`, `ok`
+    только при всех 5 pass, `warmupDone` только по явному проходу, in-memory без
+    согласия, честные «Проверено X из 5»), `onChanged` → `humerusTick`.
+  - `arm-video-tracker.tsx`: `waitSeeked` boolean с отменой/таймером (снимается
+    при unmount/новом файле, как `loadeddata`); скип stale-кадров
+    (`|currentTime − t| > 0.05`) со сбросом `prev`; отмена цикла на unmount/новом
+    файле.
+  - `arm-annotations-panel.tsx`: clamp `refIdx` при смене плана.
+- **Контент WAF 2026 §5.4/6–8** (`arm-rulebook.ts` + `arm-rulebook-panel.tsx`):
+  `WAF_2026_PARA_RULES` (PI sit-down: 4 рефери, контакт ягодицы с креслом,
+  помощь тренера; HI/VI: маска/жесты, thumb-up старт, стоп без предупреждения),
+  `WAF_2026_UNIVERSAL_WORDS`, `WAF_2026_WARNINGS` (2 предупреждения = 1 фол),
+  `WAF_2026_FOULS` (8.1–8.5: 60 с, центр-лайн, касание тела, толчок в плечо,
+  опасная позиция; referee grip 30 с; elbow fouls; slip-outs; ремень — 2.5 см,
+  установка), `WAF_2026_RULES_SECTIONS`; карточка `hook="fouls-rules"`
+  «⚖️ Правила WAF 2026: фолы, ремень, Para» в WAF-ветке; `WAF_2026_SNAPSHOT`
+  и source sections/limitations обновлены.
+- **Автокоуч + исследование** (`arm-autocoach.engine.ts`, 35 подсказок):
+  +4 PubMed 2025–2026 с оговорками: **PMID 42741895** (self-report n=46:
+  hook/травма локтя exploratory OR 2.5, 95% CI 1.1–5.8), **42204597**
+  (видео-анализ 74 перелома/148: 62.2% в защитной зоне, ротация туловища и
+  нарушение оси кисть–локоть–плечо 81.1%), **43114372** (adolescents
+  case-control 19/19: carrying angle 18.78° vs 14.28°, BMI 21.01 vs 17.10;
+  adjusted OR 1.593/1.858), **40030076** (n=9 vs 9: гипертрофия предплечья,
+  изометрический PT/RFD, оксигенация); `docs/ARM-WAF-2026-RESEARCH-2026-12.md`
+  — раздел «PubMed 2024–2026».
+- **Reviewer-проход волны 14** (Fix-first → исправлено): P1 XSS в PRO-сводке
+  печати; P2 unbounded `sets` (OOM); P2 stale `mvDanger`; P2 игнор статуса
+  мобильности; P2 прошедшая дата как «1 нед peak»; P2 stale `weeksInput`/недели
+  без снимка; P2 блокировка скачивания варианта `exportBlocked`; P3: `null нед`,
+  календарная валидность чек-ина/дробная неделя, границы веса WAF 25–250
+  включительно, отмена `seeked`-таймера и сброс `prev`, UTC `DTSTAMP`
+  armlift-ICS/null-недели, safe-строки в нормализации импорта, parity-док
+  (`restrictions`, а не `restrictionCount`).
+- **Дополнительно найдено и исправлено прогоном полных сьютов/тестами** (после
+  правок reviewer):
+  - `assessHumerusDanger`: `Number(null) === 0` давал ложный стоп «локоть ~0°
+    <90°» на пустом поле Danger — теперь `null`/`undefined`/`''` = «не введено»
+    (не стоп); тесты в `arm-engine-fixes-2026-12` (явный 0/80 — стоп, 110 — нет);
+  - `scoreArmPlan`: после hardening валидатора малоформированный план
+    `{ weeks: [{}] }` больше не бросал исключение и получал 90/100 — теперь
+    план без сессий/упражнений честно даёт 0/weak (`emptyResult`), тесты
+    `arm-plan-score` 14/14; `arm-plan-persist` source-guard обновлён под снятие
+    `disabled={exportBlocked}` с кнопки скачивания варианта (гейт по варианту
+    `prepareArmPlanForApply` + `assertArmPlanExportable`).
+- **Второй reviewer-проход по фиксам** (Fix-first, 2 P2 → исправлено):
+  - P2 `resolveCompetitionCut`: таймстемп «сегодня позже по времени» считался
+    будущим и после клампа `weeksUntilStart` давал «До старта 1 нед (peak)» —
+    теперь сравнивается **локальный календарный день** старта (date-only или
+    локальный день таймстемпа) строго с `localIsoDate()`; битый префикс даты
+    отклоняется; формулировка «уже прошла или сегодня»; тесты на сегодня,
+    таймстемп конца сегодняшнего дня и битый timestamp.
+  - P2 `weightNote`: `buildWafStartCard.weightNote` (вес вне 25–250 кг) теперь
+    прокидывается в `applyArmPro.wafLine`/`rationale`, в `ArmProSummary.waf`
+    (`weightNote`), в `buildArmProSummaryHtml` (через `esc`) и в WAF-превью
+    конструктора (`data-arm="waf-weight-note"`); тест на вес 300 кг.
+  - Прочее из заметок: WAF-превью «Сгонка» и авто-пик конструктора не считают
+    прошедшую/сегодняшнюю дату и отвергают `planStartDate > proDate`;
+    `mvDanger` без согласия берёт ось из in-memory состояния чек-листа
+    (`humerusAxisOkState`, `onChanged(checks)`), сброс при смене согласия;
+    `assessHumerusDanger` игнорирует и пробельный `elbowDeg`; строгий
+    `normalizeSparringIntensity` (число/строка, не массив/булево); дата
+    base-теста в `arm-engine-fixes-2026-12` — динамическая (`shiftIsoDate`).
+- **Чужой WIP в рабочем дереве**: `git status` содержит много изменений других
+  параллельных сессий (manual-constructor, strength-sport, user-program, BB,
+  nutrition, `.opencode/*`, `AGENTS.md`, `opencode.json`, untracked
+  `tsc-out.txt` и др.) — лид их **не трогал**; наши изменения — только
+  ARM-файлы/тесты и три ARM-документа (§25, parity, research). Коммит не
+  выполнялся.
+
+### 25.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| точечный vitest (13 файлов фиксов/регрессий) | **13/13 файлов, 212/212 тестов, EXIT=0** (независимый verifier); после последних P2-правок точечно **8/8 файлов, 102/102 теста, EXIT=0**, далее — полные сьюты |
+| полный `vitest src/engines/arm` | **158 файлов / 2183 теста, 0 падений, EXIT=0** (`arm_final_engines_w14f.log`) |
+| `vitest annual-training + pose-angles` | **8 файлов / 143 теста, EXIT=0** (`arm_final_annual_w14f.log`) |
+| `vitest arm-* + apk-arm-pack + macrocycle-panel-*` | **69 файлов / 609 тестов, EXIT=0** (`arm_final_ui_w14f.log`) |
+| полный `npm run type-check` (волны 13+14+review-фиксы) | **EXIT=0, 0 ошибок TS** (`arm_typecheck_w14fix.log`) |
+| `npm run verify:apk-design` | **OK** (`[check-apk-markers] OK: all APK design markers in place.`) |
+| `git diff --check` (ARM/docs) | 0 |
+| Prettier изменённых файлов | `npx prettier --check` — **All matched files use Prettier code style!** |
+| reviewer волны 14 (1-й проход) | **Fix-first** (P1×1, P2×6, P3×7) → все исправлены (см. 25.1) |
+| reviewer волны 14 (2-й проход по фиксам) | **Fix-first** (P2×2: timestamp-сегодня; weightNote не прокинут) → исправлено, покрыто тестами, полные сьюты зелёные (см. 25.1) |
+| verifier волны 14 (независимый) | **PASS**: точечный vitest **13/13 файлов, 212/212 тестов, exit 0**; `npm run type-check` — **exit 0, без диагностик**; `verify:apk-design`/`git diff --check` — OK (лид/финальный прогон) |
+| APK debug сборка (итоговая) | **не выполнялась локально**: `project.apk_preflight` — `java=нет, gradle=нет, ANDROID_HOME=нет`, «Локально APK не собрать. Релиз только через CI»; CI (`android-apk.yml`) не запускался (пуш/тег не запрашивались). Волна 13: см. §24 |
+| APK smoke (эмулятор `bbh_api36`) | не выполнялся (итоговый APK не собран; CDP-smoke не запускался). Эмулятор/`adb` есть, но проверять устаревший APK волны 13 не показательно |
+
+### 25.3. Остаток и риски (после волны 14)
+
+- **Вне ARM / не делалось**: отдельный экран библиотеки программ, contest-prep
+  вода/натрий/поза (без источников), остаточные raw-hex/BB-контролы
+  `MacrocyclePanel` вне ARM-секции, raw-hex литералы в ARM UI вне гарда
+  `arm-apk-controls`.
+- **Не исправлено из P3 аудита** (осознанно/вне волны): дублирование WAF-сетки в
+  `arm-norms-table`, календарная дата в `arm-builder`/`arm-force-history`/
+  `arm-annotations` при отсутствии явных дат (`new Date()`), `arm-replan`
+  подпись шага `+0.5%/нед`, `clearDiagHistory` без маркера (удаление — не
+  утечка), переключение consent-чипа при внешнем отзыве маркера (запись
+  блокируется + тост).
+- **Риски**: `buildArmIcs` без даты старта возвращает пустой валидный VCALENDAR
+  (без выдуманного «сегодня»); `DTSTAMP` в ARM-ICS детерминирован от даты
+  старта (не момент генерации — сознательно для байт-идентичности; armlift-ICS
+  теперь реальный UTC `now`); `weeksUntilStart` по-прежнему клампит валидную
+  прошлую дату к 1 для существующих потребителей (фаза/сгонка/авто-пик
+  проверяют будущность отдельно); `applyArmMobilityToProfile` строковый статус
+  (UI конструктора проверяет `Safe`-статус, хаб — строку); `normalizeImportedArmPlan`
+  даёт отсутствующим `repsRange` дефолт `[6,8]` (или `[1,1]` для isometric) и
+  обрезает `sets/workSets` до 50; профили оборудования/носимые/coach-report
+  ограничения из §21–24 в силе.
+- **Коммит**: волна 12 — `99dfd3648`; волны 13+14 не закоммичены.

@@ -17,6 +17,7 @@ import { getArmLandmarks } from '../../../engines/arm/arm-volume-landmarks.engin
 import type { ArmWeakPoint } from '../../../engines/arm/arm-biomechanics.engine';
 import { scoreLabel } from '../../../engines/arm/arm-scoring.engine';
 import { simulateArmInjection } from '../../../engines/arm/arm-simulator.engine';
+import { armConsentGranted } from '../../../engines/arm/arm-consent';
 import { AdSec, AdGrid, AdField, AdChip, AdBtn, AdBanner } from './arm-design-system';
 import { CARD } from './training-ui';
 
@@ -705,7 +706,9 @@ function loadMovement(H: any, m: Record<string, string> | undefined): void {
 }
 function loadScenarios(consent: boolean): DiagScenario[] {
   try {
-    if (!consent) return [];
+    // 18.12.2026 (audit P2-9): проверяем фактический маркер согласия на момент
+    // чтения/записи, а не только проп `consent` (он может устареть после wipe из другого хаба).
+    if (!consent || !armConsentGranted()) return [];
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SCEN_KEY) : null;
     const j = raw ? JSON.parse(raw) : [];
     return Array.isArray(j) ? j.filter((s) => s && typeof s === 'object').slice(0, 6) : [];
@@ -715,7 +718,7 @@ function loadScenarios(consent: boolean): DiagScenario[] {
 }
 function saveScenarios(list: DiagScenario[], consent: boolean): boolean {
   try {
-    if (!consent || typeof localStorage === 'undefined') return false;
+    if (!consent || !armConsentGranted() || typeof localStorage === 'undefined') return false;
     localStorage.setItem(SCEN_KEY, JSON.stringify(list.slice(0, 6)));
     return true;
   } catch {

@@ -1,5 +1,6 @@
 /**
  * arm-autocoach.test.ts — wave 8: контент-движок «Автокоуч ARM».
+ * Wave 14 (2026-12-18): +4 PubMed-подсказки (42741895/42204597/43114372/40030076).
  *
  * Проверяет: детерминизм, статические секции/подсказки, PMID/уровни в risk,
  * приоритеты readiness/ACWR/armlifting/focus/beginner, безопасность пустого и
@@ -115,7 +116,7 @@ describe('ARM_AUTOCOACH_SECTIONS / ARM_AUTOCOACH_TIPS: статическая б
 
   it('table: баланс стола/силовой, ≥50% из ARM-методики, честная пометка о дефиците исследований', () => {
     const table = ARM_AUTOCOACH_TIPS.filter((t) => t.section === 'table');
-    expect(table.length).toBeGreaterThanOrEqual(4);
+    expect(table.length).toBeGreaterThanOrEqual(5);
     const text = allText(table).toLowerCase();
     expect(text).toContain('≥50%');
     expect(text).toContain('эмпирических исследований');
@@ -123,12 +124,37 @@ describe('ARM_AUTOCOACH_SECTIONS / ARM_AUTOCOACH_TIPS: статическая б
     expect(text).toContain('arm-table.engine.ts');
     expect(TABLE_SOURCE).toContain('≥50%');
     for (const tip of table) {
-      expect(tip.source, tip.id).toContain('практика ARM-методики');
-      expect(tip.level, tip.id).toBe('practice');
+      if (tip.source.includes('PMID')) {
+        expect(tip.source, tip.id).toMatch(/PMID \d{8}/);
+        expect(tip.level, tip.id).not.toBe('practice');
+      } else {
+        expect(tip.source, tip.id).toContain('практика ARM-методики');
+        expect(tip.level, tip.id).toBe('practice');
+      }
     }
   });
 
-  it('risk: 4 PMID-факта с корректными уровнями и числами', () => {
+  it('table: PMID 40030076 — изометрия сгибателей локтя (cross_sectional, n=9 vs 9)', () => {
+    const tip = ARM_AUTOCOACH_TIPS.find((t) => t.source.includes('PMID 40030076'));
+    expect(tip?.id).toBe('perf_isometric_elbow_flexors');
+    expect(tip?.section).toBe('table');
+    expect(tip?.level).toBe('cross_sectional');
+    const text = tip?.advice.join(' ') ?? '';
+    expect(text).toContain('9 vs 9');
+    expect(text).toContain('p=0.005');
+    expect(text).toContain('1.54');
+    expect(text).toContain('3×3 с');
+    expect(text).toContain('3×20 с');
+    expect(text).toContain('p<0.05');
+    expect(text).toContain('p<0.005');
+    expect(text).toContain('p=0.025');
+    expect(text).toContain('0.277');
+    expect(text.toLowerCase()).toContain('малая выборка');
+    expect(text.toLowerCase()).toContain('поперечное');
+    expect(text.toLowerCase()).toContain('не причинность');
+  });
+
+  it('risk: 7 PMID-фактов с корректными уровнями и числами', () => {
     const risk = ARM_AUTOCOACH_TIPS.filter((t) => t.section === 'risk');
     const find = (pmid: string) => risk.find((t) => `${t.source} ${t.advice.join(' ')}`.includes(pmid));
     const spectrum = find('PMID 33996446');
@@ -155,6 +181,54 @@ describe('ARM_AUTOCOACH_SECTIONS / ARM_AUTOCOACH_TIPS: статическая б
     expect(rotText).toContain('64%');
     expect(rotText).toContain('66%');
     expect(rotText.toLowerCase()).toContain('изокинетическая динамометрия');
+
+    const elbowSurvey = find('PMID 42741895');
+    expect(elbowSurvey?.id).toBe('risk_elbow_hook_survey');
+    expect(elbowSurvey?.level).toBe('cross_sectional');
+    const elbowText = elbowSurvey?.advice.join(' ') ?? '';
+    expect(elbowText).toContain('46');
+    expect(elbowText).toContain('45.6%');
+    expect(elbowText).toContain('34.8%');
+    expect(elbowText).toContain('19.6%');
+    expect(elbowText).toContain('54.3%');
+    expect(elbowText).toContain('23.9%');
+    expect(elbowText).toContain('13.0%');
+    expect(elbowText).toContain('52.2%');
+    expect(elbowText).toContain('p=0.041');
+    expect(elbowText).toContain('2.5');
+    expect(elbowText).toContain('1.1–5.8');
+    expect(elbowText).toContain('p=0.03');
+    expect(elbowText.toLowerCase()).toContain('самоотчёт, n=46, exploratory — не доказанный фактор риска');
+
+    const humerusVideo = find('PMID 42204597');
+    expect(humerusVideo?.id).toBe('risk_humerus_video_axis');
+    expect(humerusVideo?.level).toBe('cohort');
+    const videoText = humerusVideo?.advice.join(' ') ?? '';
+    expect(videoText).toContain('74');
+    expect(videoText).toContain('62.2%');
+    expect(videoText).toContain('46/74');
+    expect(videoText).toContain('37.8%');
+    expect(videoText).toContain('28/74');
+    expect(videoText).toContain('81.1%');
+    expect(videoText).toContain('p<0.001');
+    expect(videoText).toContain('p=0.032');
+    expect(videoText.toLowerCase()).toContain('видео-анализ 74 переломов — наблюдательное');
+
+    const adolescent = find('PMID 43114372');
+    expect(adolescent?.id).toBe('risk_adolescent_carrying_angle');
+    expect(adolescent?.level).toBe('cohort');
+    const teenText = adolescent?.advice.join(' ') ?? '';
+    expect(teenText).toContain('19');
+    expect(teenText).toContain('18.78');
+    expect(teenText).toContain('14.28');
+    expect(teenText).toContain('1.64');
+    expect(teenText).toContain('21.01');
+    expect(teenText).toContain('17.10');
+    expect(teenText).toContain('1.593');
+    expect(teenText).toContain('1.060–2.393');
+    expect(teenText).toContain('1.858');
+    expect(teenText).toContain('1.081–3.196');
+    expect(teenText.toLowerCase()).toContain('case-control 19 случаев');
 
     for (const tip of risk) {
       expect(tip.source.trim(), tip.id).not.toBe('');
@@ -399,10 +473,10 @@ describe('arm-autocoach source guards', () => {
     expect(SOURCE).not.toMatch(/ARM_READINESS_THRESHOLDS\s*=/);
   });
 
-  it('risk: 4 PMID-подсказки с уровнями, practice-подсказки помечены practice', () => {
+  it('risk: 7 PMID-подсказок с уровнями, practice-подсказки помечены practice', () => {
     const risk = ARM_AUTOCOACH_TIPS.filter((t) => t.section === 'risk');
     const evidence = risk.filter((t) => t.source.includes('PMID'));
-    expect(evidence).toHaveLength(4);
+    expect(evidence).toHaveLength(7);
     for (const tip of evidence) {
       expect(tip.source, tip.id).toMatch(/PMID \d{8}/);
       expect(VALID_LEVELS).toContain(tip.level);
@@ -417,5 +491,54 @@ describe('arm-autocoach source guards', () => {
         expect(tip.source, tip.id).toMatch(/практика ARM-методики|Wikipedia|WAF 2026/);
       }
     }
+  });
+});
+
+describe('arm-autocoach: wave 14 — PubMed 2024–2026 подсказки', () => {
+  const NEW_PMIDS = ['42741895', '42204597', '43114372', '40030076'] as const;
+
+  it('все 4 новых PMID по одному разу; всего 35 подсказок (10/3/6/10/4/2)', () => {
+    expect(ARM_AUTOCOACH_TIPS).toHaveLength(35);
+    const counts = ARM_AUTOCOACH_SECTIONS.map((s) => ARM_AUTOCOACH_TIPS.filter((t) => t.section === s.id).length);
+    expect(counts).toEqual([10, 3, 6, 10, 4, 2]);
+    for (const pmid of NEW_PMIDS) {
+      const hits = ARM_AUTOCOACH_TIPS.filter((t) => `${t.source} ${t.advice.join(' ')}`.includes(`PMID ${pmid}`));
+      expect(hits, pmid).toHaveLength(1);
+    }
+    expect(ARM_AUTOCOACH_TIPS.find((t) => t.source.includes('PMID 42741895'))?.id).toBe('risk_elbow_hook_survey');
+    expect(ARM_AUTOCOACH_TIPS.find((t) => t.source.includes('PMID 42204597'))?.id).toBe('risk_humerus_video_axis');
+    expect(ARM_AUTOCOACH_TIPS.find((t) => t.source.includes('PMID 43114372'))?.id).toBe(
+      'risk_adolescent_carrying_angle',
+    );
+    expect(ARM_AUTOCOACH_TIPS.find((t) => t.source.includes('PMID 40030076'))?.id).toBe('perf_isometric_elbow_flexors');
+  });
+
+  it('оговорки об уровне доказательности явно прописаны в тексте', () => {
+    const byId = (id: string) => ARM_AUTOCOACH_TIPS.find((t) => t.id === id);
+    expect(byId('risk_elbow_hook_survey')!.advice.join(' ').toLowerCase()).toContain(
+      'самоотчёт, n=46, exploratory — не доказанный фактор риска',
+    );
+    expect(byId('risk_humerus_video_axis')!.advice.join(' ').toLowerCase()).toContain(
+      'видео-анализ 74 переломов — наблюдательное',
+    );
+    expect(byId('risk_adolescent_carrying_angle')!.advice.join(' ').toLowerCase()).toContain('case-control 19 случаев');
+    expect(byId('perf_isometric_elbow_flexors')!.advice.join(' ').toLowerCase()).toContain('n=9 vs 9 — малая выборка');
+  });
+
+  it('новые подсказки: валидные уровни (не practice), без дозировок мг/мл, детерминизм', () => {
+    const newTips = ARM_AUTOCOACH_TIPS.filter((t) => NEW_PMIDS.some((pmid) => t.source.includes(`PMID ${pmid}`)));
+    expect(newTips).toHaveLength(4);
+    for (const tip of newTips) {
+      expect(VALID_LEVELS, tip.id).toContain(tip.level);
+      expect(tip.level, tip.id).not.toBe('practice');
+      expect(tip.advice.join(' '), tip.id).not.toMatch(/\d+(?:[.,]\d+)?\s*(?:мг|mg|мл|ml)(?![a-zа-яё])/i);
+    }
+    expect(allText(ARM_AUTOCOACH_TIPS)).not.toMatch(/\d+(?:[.,]\d+)?\s*(?:мг|mg|мл|ml)(?![a-zа-яё])/i);
+    const a = buildArmAutocoach({ focus: 'injury', readiness: 'green' });
+    const b = buildArmAutocoach({ focus: 'injury', readiness: 'green' });
+    expect(a).toEqual(b);
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+    expect(idsOf(a.tips)).toContain('risk_elbow_hook_survey');
+    expect(idsOf(a.tips)).toContain('perf_isometric_elbow_flexors');
   });
 });

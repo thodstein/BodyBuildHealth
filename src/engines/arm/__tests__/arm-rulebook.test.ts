@@ -3,7 +3,14 @@ import {
   ARM_RULEBOOK_REGISTRY,
   ARMLIFTING_USA_2026_SNAPSHOT,
   WAF_2025_SNAPSHOT,
+  WAF_2026_FOULS,
+  WAF_2026_PARA_RULES,
+  WAF_2026_RULES_SECTIONS,
+  WAF_2026_RULES_SOURCE_VERSION,
   WAF_2026_SNAPSHOT,
+  WAF_2026_UNIVERSAL_WORDS,
+  WAF_2026_UNIVERSAL_WORD_SHOULDER_NOTE,
+  WAF_2026_WARNINGS,
   getImplementProtocol,
 } from '../arm-rulebook';
 import { evaluateWafEligibility, evaluateWafEntries, type WafWeighInRecord } from '../arm-rulebook-eligibility.engine';
@@ -45,7 +52,7 @@ describe('arm rulebook registry', () => {
     expect(WAF_2026_SNAPSHOT.sources[0].url).toBe(
       'https://www.waf-armwrestling.com/wp-content/uploads/2026/10/2026-WAF-Rules.pdf',
     );
-    expect(WAF_2026_SNAPSHOT.sources[0].sections).toEqual(['1.3', '1.4', '1.5', '2.1-2.3']);
+    expect(WAF_2026_SNAPSHOT.sources[0].sections).toEqual(['1.3', '1.4', '1.5', '2.1-2.3', '5.4', '6', '7', '8']);
     const limitations = WAF_2026_SNAPSHOT.limitations.join(' ');
     expect(limitations).toMatch(/60\+\/70\+/);
     expect(limitations).toMatch(/PIDH и CPD/);
@@ -106,6 +113,136 @@ describe('arm rulebook registry', () => {
         : null;
     expect(seniorMale?.weightClassesBySex.female).toEqual([]);
     expect(seniorFemale?.weightClassesBySex.male).toEqual([]);
+  });
+});
+
+describe('WAF 2026 §5.4, §6–8: Para, универсальные слова, предупреждения и фолы', () => {
+  it('экспортирует структурированные разделы и прикрепляет их к снапшоту WAF 2026', () => {
+    expect(WAF_2026_RULES_SOURCE_VERSION).toBe('2026');
+    expect(WAF_2026_RULES_SECTIONS.version).toBe('2026');
+    expect(WAF_2026_RULES_SECTIONS.paraRules).toBe(WAF_2026_PARA_RULES);
+    expect(WAF_2026_RULES_SECTIONS.universalWords).toBe(WAF_2026_UNIVERSAL_WORDS);
+    expect(WAF_2026_RULES_SECTIONS.warnings).toBe(WAF_2026_WARNINGS);
+    expect(WAF_2026_RULES_SECTIONS.fouls).toBe(WAF_2026_FOULS);
+
+    if (WAF_2026_SNAPSHOT.rules.kind !== 'waf') throw new Error('WAF snapshot must be a WAF ruleset');
+    const rules = WAF_2026_SNAPSHOT.rules;
+    expect(rules.paraRules).toBe(WAF_2026_PARA_RULES);
+    expect(rules.universalWords).toBe(WAF_2026_UNIVERSAL_WORDS);
+    expect(rules.warnings).toBe(WAF_2026_WARNINGS);
+    expect(rules.fouls).toBe(WAF_2026_FOULS);
+    expect(rules.sourceSections).toEqual(expect.arrayContaining(['5.4', '6', '7', '8']));
+    expect(WAF_2026_SNAPSHOT.limitations.join(' ')).toContain('разделы 5.4, 6–8 перенесены в правила/подсказки');
+  });
+
+  it('структура и §-источники: paraRules, warnings, fouls не пустые и каждый блок сослан на §', () => {
+    expect(WAF_2026_PARA_RULES.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(WAF_2026_PARA_RULES.map((rule) => rule.group))).toEqual(
+      new Set(['sit_down_pi', 'hearing', 'visual']),
+    );
+    for (const rule of WAF_2026_PARA_RULES) {
+      expect(rule.id.length).toBeGreaterThan(0);
+      expect(rule.title.length).toBeGreaterThan(0);
+      expect(rule.lines.length).toBeGreaterThan(0);
+      expect(rule.source).toContain('WAF Rules & Regulations (version 2026) §');
+      for (const line of rule.lines) expect(line).toContain('§5.4.');
+    }
+
+    expect(WAF_2026_WARNINGS.length).toBeGreaterThanOrEqual(3);
+    for (const line of WAF_2026_WARNINGS) expect(line).toMatch(/§[78]/);
+
+    expect(WAF_2026_FOULS.map((item) => item.id)).toEqual([
+      'fouls-8-1',
+      'fouls-8-2',
+      'fouls-8-3',
+      'fouls-8-4',
+      'fouls-8-5',
+    ]);
+    for (const item of WAF_2026_FOULS) {
+      expect(item.title.length).toBeGreaterThan(0);
+      expect(item.lines.length).toBeGreaterThanOrEqual(3);
+      expect(item.source).toContain('WAF Rules & Regulations (version 2026) §8.');
+      for (const line of item.lines) expect(line).toMatch(/^§8\./);
+    }
+  });
+
+  it('ключевые факты §5.4: 4 рефери, контакт ягодицы, HI thumbs-up старт, VI eye mask', () => {
+    const paraText = WAF_2026_PARA_RULES.map((rule) => [rule.title, ...rule.lines].join(' ')).join(' ');
+    expect(paraText).toMatch(/4 рефери \(4 referees\)/);
+    expect(paraText).toMatch(/2 за столом \(tabletop\) и 2 держат стулья/);
+    expect(paraText).toMatch(/Часть ягодицы должна всё время касаться стула или подушки; потеря контакта — фол/);
+    expect(paraText).toMatch(/registered Deaf/);
+    expect(paraText).toMatch(/только подают ручные сигналы \(hand signals\)/);
+    expect(paraText).toMatch(/thumbs up\) примерно на 1–2 секунды/);
+    expect(paraText).toMatch(/заменяет слова «ready go» и выполняется в тишине/);
+    expect(paraText).toMatch(/registered blind/);
+    expect(paraText).toMatch(/eye mask or blindfold/);
+    expect(paraText).toMatch(/может не давать warning, а сразу остановить матч/);
+  });
+
+  it('§6 Universal Words: 21 слово из источника + примечание про SHOULDER', () => {
+    expect(WAF_2026_UNIVERSAL_WORDS).toEqual([
+      'Ready',
+      'Go',
+      'Knuckles',
+      'Elbow down',
+      'Wrist',
+      'Shoulders',
+      'Stop',
+      'Warning',
+      'Winner',
+      'Up',
+      'Referee Grip',
+      'Back',
+      'Thumb Down',
+      "Don't move",
+      'Centre',
+      'Coincidental',
+      'Grip',
+      'Foul',
+      'Down',
+      'Strap',
+      'Dangerous Position',
+    ]);
+    expect(WAF_2026_UNIVERSAL_WORD_SHOULDER_NOTE).toContain('SHOULDER');
+    expect(WAF_2026_UNIVERSAL_WORD_SHOULDER_NOTE).toContain('dangerous position');
+    expect(WAF_2026_UNIVERSAL_WORD_SHOULDER_NOTE).toContain('§6');
+  });
+
+  it('§7 Warnings: раннее движение, задержка сцепления, пег; два предупреждения = один фол', () => {
+    const warningsText = WAF_2026_WARNINGS.join(' ');
+    expect(warningsText).toMatch(/early movement.*warning.*referee grip.*foul/i);
+    expect(warningsText).toMatch(/delay «locking up».*warning/i);
+    expect(warningsText).toMatch(/letting go of the peg.*warning.*без остановки матча/i);
+    expect(warningsText).toMatch(/получено преимущество \(advantage\).*фол \(foul\)/i);
+    expect(warningsText).toMatch(/Касание пега должно быть выше стола/);
+    expect(warningsText).toMatch(/one-armed or one-hand persons/);
+    expect(warningsText).toMatch(/two warnings.*one foul/i);
+    expect(warningsText).toMatch(/Два фола \(two fouls\) — поражение в этом поединке/);
+  });
+
+  it('§8 Fouls: 60/30 секунд, рефери-хват, локоть, slip-out, ремень 2,5 см и неясный срыв', () => {
+    const foulsText = WAF_2026_FOULS.map((item) => [item.title, ...item.lines].join(' ')).join(' ');
+    expect(foulsText).toMatch(/60 секунд \(60 seconds\).*поражение \(loss\)/);
+    expect(foulsText).toMatch(/более чем на 2\/3 пути вниз к подкладке/);
+    expect(foulsText).toMatch(/отдых 30 секунд \(30 second rest\)/);
+    expect(foulsText).toMatch(/30 секунд \(30 seconds\); если за это время хват не взят/);
+    expect(foulsText).toMatch(/один палец \(one finger\)/);
+    expect(foulsText).toMatch(/open hands table centre/);
+    expect(foulsText).toMatch(/thumb knuckles showing/);
+    expect(foulsText).toMatch(
+      /совпадающим \(coincidental\): матч останавливается и перезапускается, фол никому не даётся/,
+    );
+    expect(foulsText).toMatch(/поднялся вертикально над подкладкой \(lifts vertically off the pad\)/);
+    expect(foulsText).toMatch(/triceps or forearm/);
+    expect(foulsText).toMatch(/causing a slip out/);
+    expect(foulsText).toMatch(/lift fingers off opponent's hand prior to a slippage/);
+    expect(foulsText).toMatch(/не уверен, кто вызвал срыв[\s\S]*?straps[\s\S]*?фол не даётся/i);
+    expect(foulsText).toMatch(/2,5 см \(1"\)/);
+    expect(foulsText).toMatch(/buckle side wrist first/);
+    expect(foulsText).toMatch(/threaded above the strap on that wrist/);
+    expect(foulsText).toMatch(/losing position.*pin pad/i);
+    expect(foulsText).toMatch(/автоматический FOUL/i);
   });
 });
 

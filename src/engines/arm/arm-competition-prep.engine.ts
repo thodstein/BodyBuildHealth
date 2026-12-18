@@ -39,14 +39,17 @@ export function targetCutRate(sex: string): number {
 export function planWeightCut(input: {
   startKg?: number;
   targetKg?: number;
-  weeksOut?: number;
+  weeksOut?: number | null;
   sex?: string;
 }): WeightCutPlan {
   const start = Number(input.startKg ?? 0);
   const target = Number(input.targetKg ?? 0);
-  const weeks = Math.max(1, Math.round(Number(input.weeksOut ?? 0) || 0));
+  const rawWeeks: unknown = input.weeksOut;
+  const parsedWeeks = rawWeeks === null || rawWeeks === undefined || rawWeeks === '' ? Number.NaN : Number(rawWeeks);
+  const weeks = Number.isFinite(parsedWeeks) && parsedWeeks > 0 ? Math.max(1, Math.round(parsedWeeks)) : 0;
   const targetRate = targetCutRate(input.sex || 'male');
-  if (!Number.isFinite(start) || !Number.isFinite(target) || start <= target || weeks <= 0) {
+  const weightCutPossible = Number.isFinite(start) && Number.isFinite(target) && start > target;
+  if (!weightCutPossible || weeks <= 0) {
     return {
       startKg: start || 0,
       targetKg: target || 0,
@@ -56,7 +59,9 @@ export function planWeightCut(input: {
       targetRatePctPerWeek: targetRate,
       status: 'no_data',
       weeklyLossKg: 0,
-      note: 'Нет сгонки: вес уже в категории или нет даты старта.',
+      note: !weightCutPossible
+        ? 'Нет сгонки: вес уже в категории или некорректные данные.'
+        : 'Сгонка не рассчитана: нет срока сгонки — дата старта не задана.',
     };
   }
   const lossKg = Math.round((start - target) * 10) / 10;
@@ -84,20 +89,25 @@ export function planWeightCut(input: {
   };
 }
 
-/** Недель до старта по датам (ISO). Минимум 1, прошлое → 1 (срочный пик). */
-export function weeksUntilStart(fromIso?: string, startIso?: string): number {
+/**
+ * Недель до старта по датам (ISO). `null` — дата старта не задана/некорректна
+ * (или некорректна дата отсчёта) — честное «нет данных», без фейкового пика.
+ * Для валидной даты: минимум 1, прошлое → 1 (срочный пик).
+ */
+export function weeksUntilStart(fromIso?: string, startIso?: string): number | null {
   try {
     // 26.10.2026 было→стало: `new Date('YYYY-MM-DD')` = UTC-полночь, в UTC+X
     // недели округлялись на +1. Date-only — локальная дата (канон), таймстемп — как есть.
-    const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-    const parseDay = (iso: string): Date | null => (DATE_ONLY.test(iso) ? parseLocalIsoDate(iso) : new Date(iso));
-    const from = fromIso ? parseDay(fromIso) : new Date();
-    const to = startIso ? parseDay(startIso) : new Date();
-    if (!from || !to || Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return 8;
+    // 2026-12: валидность календарной даты проверяется (parseMeetDayInstant), а
+    // отсутствующая/битая дата старта даёт null, а не «1 неделя до старта».
+    const from =
+      fromIso !== undefined && fromIso !== null && fromIso !== '' ? parseMeetDayInstant(fromIso) : new Date();
+    const to = startIso !== undefined && startIso !== null && startIso !== '' ? parseMeetDayInstant(startIso) : null;
+    if (!from || !to || !Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime())) return null;
     const diffMs = to.getTime() - from.getTime();
     return Math.max(1, Math.ceil(diffMs / (7 * 86400000)));
   } catch {
-    return 8;
+    return null;
   }
 }
 

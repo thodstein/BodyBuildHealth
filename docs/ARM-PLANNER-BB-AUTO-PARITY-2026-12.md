@@ -658,6 +658,114 @@
   `arm-xlsx-export.test.ts` (await + lazy source-guard),
   `arm-instructions-warmup-2026-12.test.ts` (await).
 
+**Волна 13 — освежение носимых по visibility/focus/полуночи и закрытие
+тест-гэпов §23.3** (не закоммичена — коммит не запрашивался; см. §24 аудита):
+- **Освежение «свежести» носимых** (`ArmAutoConstructor.tsx`,
+  `ArmDiagnosticsHub.tsx`): существующий wearable `useEffect` дополнительно
+  слушает `document.visibilitychange` (bump только при `visibilityState ===
+  'visible'`), `window.focus` и таймер до следующей локальной полуночи (+1000 мс,
+  кап 25 ч + 1 с — покрывает 25-часовые сутки DST, с перевзводом после
+  срабатывания); cleanup снимает все три слушателя и очищает таймер; комментарии
+  обновлены (свежесть пересчитывается на событии носимого / visibility / focus /
+  полуночи / смене шага / ремаунте).
+- **Тест-гэпы движков** (`arm-xlsx-lazy-fallback.test.ts` — новый,
+  `arm-coach-report.test.ts`, `arm-export.test.ts`):
+  - отказ динамического `import('xlsx')` (`vi.doMock('xlsx')` с бросающей
+    фабрикой + динамический импорт модуля) → `downloadArmXlsx` возвращает
+    `'xls'` через HTML-XLS (HTML содержит `<table`, mime excel, `saveBlobApk`
+    не вызван, `saveTextFileApk` один раз с `.xls`); blocked-план —
+    `ArmPlanExportBlockedError` до попытки импорта `xlsx` (фабрика не
+    вызывалась, сохранений 0);
+  - coach-report: hostile `valueOf`/`toString` у числовых полей (`week`, `sets`,
+    `workSets[0].weight`) и у `opts` (`todayIso`-объект, бросающий геттер
+    `athleteName`) → без throw, фолбэк «### Неделя 1», «0×», без `NaN`, без
+    «Дата/Атлет»; `>10` уникальных строк validation → ровно 10 строк каждого
+    типа, счётчики 13 (дедуп), хвосты «… ещё 3 ошибок/блокировок/предупреждений»;
+  - `armPlanExportBlockReasons`: объект с бросающим `toString`/`valueOf` в
+    `blocked`/`errors` не роняет гейт; валидные строки сохраняются с дедупом;
+    только враждебный объект → `[]` и `isArmPlanExportBlocked === false`
+    (задокументированное поведение safeString-фильтра).
+- **Тест-гэпы UI** (`arm-constructor-wearable-2026-12.test.tsx`,
+  `arm-hub-wearable-2026-12.test.tsx`): mocks `arm-wearable.engine`
+  (`readArmWearableDaily` обёртка вокруг actual) и `core/local-date`
+  (`localIsoDate` vi.fn вокруг actual); тесты: без согласия
+  `readArmWearableDaily` не вызывается (0 вызовов) и маркера нет, с согласием —
+  ≥1 и маркер; unmount снимает слушатели (`he-wearable-updated`,
+  `visibilitychange`, `focus`) и события после unmount не бросают; свежие
+  носимые (сон 4 ч / HRV 50) перекрывают ручной профиль (8 ч / 70) в
+  `pro7Readiness` (red/hold против baseline green), `stressLevel 7` из профиля
+  сохраняется в DOM; `hidden → visible` `visibilitychange` пересчитывает
+  свежесть (stale → fresh, маркер появляется) в конструкторе и хабе.
+
+**Волна 14 — баг-фикс по глубокому аудиту + доказательный контент WAF 2026 §5.4/6–8
+и PubMed 2024–2026** (не закоммичена — коммит не запрашивался; см. §25 аудита):
+- **Конструктор (P1/P2)**: `normalizeImportedArmPlan` (weeks/sessions/exercises,
+  `repsRange`, `sets===workSets` через sync, `safetyWarnings`/`rationale`,
+  string-coercion) + обязательный `refreshArmPlanSnapshot` при импорте JSON и
+  загрузке варианта (отказ с честным flash, сырой план не персистится; скачивание
+  варианта тоже нормализует/валидирует); `restoreUiFromSnapshot` сбрасывает все
+  snapshot-поля к дефолтам до применения; `planDash` в `useMemo([viewPlan])`;
+  defensive `repsRange?.[…] ?? '—'`; `weeksUntilStart` null-safe в конструкторе.
+- **Экспорт/ICS/XLSX/валидатор**: `Array.isArray(safetyWarnings)` + guard-циклы
+  валидатора; защитные `repsRange/rationale/weeks/sessions` и экранирование ВСЕХ
+  полей печати; CSV/XLSX formula-prefix с `\t\r\n`; `safeFilePart` для имени
+  xlsx-файла; ICS: локальные all-day даты `DTSTART;VALUE=DATE`, детерминированный
+  UTC `DTSTAMP`, экранирование TEXT (`\\ ; , \n`) и folding ≤75 октетов,
+  sanitized UID, при отсутствии даты старта — минимальный детерминированный
+  VCALENDAR (без выдуманного «сегодня»); `armlift-ics`: `DTSTAMP ...Z`, folding,
+  экранирование.
+- **Движки**: `planWeightCut`/`weeksUntilStart` больше не дают фейковую 1-неделю
+  без даты старта (`no_data`/`null`); `resolveCompetitionCut` в pro-integration
+  (сгонка/фаза/«до старта» только по реальной дате, иначе честная заметка);
+  `arm-weekly-checkin` (`null/''` ≠ 0, невалидная запись не сохраняется,
+  `armCheckinTrend` без ложных нулей/energyWarn); `arm-bilateral` (`withinMrv` =
+  общий кап `total ≤ mrv`, пропорциональное урезание при асимметрии,
+  `isBilateralBalanced` = слабая ≥ сильной && withinMrv); `arm-mobility`
+  (consent-гейт до записи, `applyArmMobilityToProfileSafe` → `{ok, status,
+  restrictions}`, строковый `applyArmMobilityToProfile` возвращает
+  `'OK'|'FAIL'|'NO_CONSENT'`, конструктор проверяет статус и не рапортует
+  «пул отфильтрован» без записи); `arm-waf` (нормализация веса 25–250 кг
+  включительно → `weightNote`, `wafAgeFromBirthYear`/`wafAgeGroupForBirthYear`
+  по календарному году WAF §1.5); `resolveCompetitionCut` и авто-пик
+  конструктора не считают фазу для прошедшей/сегодняшней даты; чек-ин
+  отклоняет невозможные календарные даты (`isIsoDate`) и дробные недели;
+  спарринг-процент нормализуется (`70|90|100`); `buildArmProSummaryHtml`
+  экранирует ВСЕ поля (включая числовые/спарринг).
+- **Хаб/чек-лист/трекер/аннотации**: consent-гейт `handleInjectP0` (health-данные →
+  «включите согласие ARM»); единый wipe-маркер `'0'` в `ArmliftingDiagnosticsHub`
+  + write-time `armConsentGranted()` в хабах и `HubScenarios` (`arm-hub-panels`);
+  humerus-чеклист tri-state (`unknown→pass→fail→unknown`, `ok` только при всех 5
+  pass, `warmupDone` только по явному проходу разминки, in-memory без согласия,
+  persist только с согласием, честные «Проверено X из 5 / не оценено»);
+  `arm-video-tracker` (boolean `waitSeeked`, скип stale-кадров по
+  `|currentTime−t|≤0.05` со сбросом prev, отмена `seeked`/`loadeddata`-ожиданий
+  и таймеров при unmount/новом файле); `humerusTick` пересчитывает `mvDanger`
+  при переключении чек-листа; `arm-annotations-panel` (clamp `refIdx` при смене
+  плана); `onMobToProfile` в хабе показывает статус (`OK`/`NO_CONSENT`/`FAIL`);
+  импорт ограничен `sets/workSets ≤50` и ≤52 неделями (анти-OOM); `weeksInput`
+  синхронизируется при restore, недели без снимка берутся из плана; скачивание
+  варианта не блокируется `exportBlocked` текущего плана (гейт по варианту);
+  `resolveCompetitionCut` сравнивает локальный календарный день старта (включая
+  таймстемпы) и отклоняет сегодня/прошлое; `weightNote` (вес вне 25–250) едет в
+  `wafLine`/`ArmProSummary.waf`/печать/превью; `mvDanger` без согласия учитывает
+  in-memory ось чек-листа; `assessHumerusDanger` пустой угол ≠ 0°; `scoreArmPlan`
+  без сессий/упражнений → 0/weak.
+- **WAF 2026 §5.4, 6–8** (`arm-rulebook.ts` + панель): `WAF_2026_PARA_RULES`
+  (PI sit-down: 4 рефери, контакт с креслом, помощь; HI: жесты/thumb-up старт без
+  «ready go», стоп без предупреждения; VI: маска/повязка, стоп без
+  предупреждения), `WAF_2026_UNIVERSAL_WORDS` (+ примечание про SHOULDER),
+  `WAF_2026_WARNINGS` (раннее движение, locking up, peg, 2 предупреждения = фол),
+  `WAF_2026_FOULS` (8.1–8.5: 60 с к столу, центр-лайн, касание тела, опасная
+  позиция, referee grip 30 с, elbow fouls, slip-outs, ремень 2.5 см/установка);
+  карточка `hook="fouls-rules"` «⚖️ Правила WAF 2026: фолы, ремень, Para» в
+  WAF-ветке панели правил.
+- **Автокоуч + исследование**: +4 подсказки по PubMed 2025–2026 (35 всего):
+  PMID 42741895 (hook и локоть, exploratory OR 2.5, 95% CI 1.1–5.8, self-report
+  n=46), 42204597 (видео 74 перелома/148: 62.2% защитная зона, ротация туловища и
+  нарушение оси кисть-локоть-плечо 81.1%), 43114372 (adolescents case-control
+  19/19: carrying angle/BMI), 40030076 (n=9 vs 9: изометрический PT/RFD/оксигенация)
+  — с явными оговорками; research-док дополнен разделом «PubMed 2024–2026».
+
 ## 6. Осознанные границы
 
 - SFR/персональный SFR, female-layer, contest-prep вода/натрий/углеводы, BFR/DC/методы BB —

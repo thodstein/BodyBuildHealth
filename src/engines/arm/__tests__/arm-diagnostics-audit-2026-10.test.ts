@@ -352,16 +352,18 @@ describe('B4: канон сустава для угловой валидации
   });
 });
 
-// ─── B5: bilateral — withinMrv перестаёт быть всегда true ───
+// ─── B5: bilateral — mrvSets как ОБЩИЙ кап суммы ───
 describe('B5: bilateral бюджет честен', () => {
-  it('withinMrv=false, когда идеальные сеты не влезают в mrv', () => {
+  it('mrvSets — кап суммы: распределение урезается под общий MRV', () => {
     const p = planBilateralVolume({ leftKg: 60, rightKg: 100, baseSets: 10, mrvSets: 12 });
     expect(p.asymmetryPct).toBe(40);
-    expect(p.withinMrv).toBe(false); // было: всегда true (кламп шел до проверки)
+    expect(p.totalSets).toBeLessThanOrEqual(12);
+    expect(p.withinMrv).toBe(true);
+    expect(p.weakSets).toBeGreaterThanOrEqual(p.strongSets);
     expect(p.weakSets).toBeLessThanOrEqual(12);
   });
   it('симметрия ≤7% подписана честно (сильная −15%, не «поровну»)', () => {
-    const p = planBilateralVolume({ leftKg: 80, rightKg: 80, baseSets: 10, mrvSets: 18 });
+    const p = planBilateralVolume({ leftKg: 80, rightKg: 80, baseSets: 10, mrvSets: 20 });
     expect(p.strongSets).toBe(9); // 10 * 0.85
     expect(p.note).toMatch(/−15%/);
   });

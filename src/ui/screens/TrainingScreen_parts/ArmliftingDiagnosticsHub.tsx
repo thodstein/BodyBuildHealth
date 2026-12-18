@@ -483,6 +483,10 @@ const f = (s: string): number | undefined => {
 export const ArmliftingDiagnosticsHub: React.FC = () => {
   const [state, setState] = useState<LiftState>(loadState);
   const [toast, setToast] = useState('');
+  const showConsentLost = () => {
+    setToast('Согласие ARM отозвано — health-данные не сохранены (работаем в памяти)');
+    setTimeout(() => setToast(''), 3000);
+  };
   // Паритет с ТА/стронгом: ⭐ предпочитаемое упражнение коррекции (первым в мост/план).
   const [armliftPrefCorr, setArmliftPrefCorrState] = useState<string>(() => {
     try {
@@ -491,17 +495,21 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
       return '';
     }
   });
-  const setArmliftPrefCorr = (id: string) =>
+  const setArmliftPrefCorr = (id: string) => {
+    if (state.consent && !armliftConsentGranted()) showConsentLost();
     setArmliftPrefCorrState((prev) => {
       const next = prev === id ? '' : id;
       try {
-        if (next && armliftConsentGranted()) localStorage.setItem('he_armlift_preferred_corr_v1', next);
-        else localStorage.removeItem('he_armlift_preferred_corr_v1');
+        if (armliftConsentGranted()) {
+          if (next) localStorage.setItem('he_armlift_preferred_corr_v1', next);
+          else localStorage.removeItem('he_armlift_preferred_corr_v1');
+        }
       } catch {
         /* noop */
       }
       return next;
     });
+  };
   const [histTick, setHistTick] = useState(0);
   // ROUND-10: аудит собранного плана (план строит Арм-конструктор в дисциплине «Армлифтинг»)
   const [planNonce, setPlanNonce] = useState(0);
@@ -528,6 +536,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
     try {
       if (consent && armliftConsentGranted() && typeof localStorage !== 'undefined')
         localStorage.setItem(DIAG_KEY, JSON.stringify(d));
+      else if (consent && typeof localStorage !== 'undefined') showConsentLost();
     } catch {
       /* noop */
     }
@@ -548,10 +557,13 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
     // Аудит 2026-11 + consent 2026-12: без явного согласия ('1') персональные данные
     // (замеры/возраст/вес) не пишутся — состояние живёт в памяти. Отказ ('0')
     // фиксирует отдельный changeConsent, чтобы он пережил перезагрузку.
+    // Маркер читаем в момент записи: другой ARM-хаб мог отозвать согласие.
     try {
-      if (typeof localStorage !== 'undefined' && s.consent) {
+      if (typeof localStorage !== 'undefined' && s.consent && armliftConsentGranted()) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
         localStorage.setItem(CONSENT_KEY, '1');
+      } else if (typeof localStorage !== 'undefined' && s.consent) {
+        showConsentLost();
       }
     } catch {
       /* noop */
@@ -1095,7 +1107,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
 
   /** Общий гейт здоровья: без согласия никакой health-payload не покидает хаб. */
   const requireConsent = (): boolean => {
-    if (state.consent) return true;
+    if (state.consent && armliftConsentGranted()) return true;
     setToast('Нет согласия на обработку данных здоровья — экспорт заблокирован');
     setTimeout(() => setToast(''), 3000);
     return false;
@@ -1430,7 +1442,9 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
   const wipeStoredHealth = () => {
     try {
       clearArmHealthStorage();
-      localStorage.removeItem(CONSENT_KEY);
+      // P2-9: единый wipe-контракт с ArmDiagnosticsHub — marker '0' (отказ
+      // переживает reload), а не отсутствие ключа.
+      localStorage.setItem(CONSENT_KEY, '0');
       localStorage.removeItem(LEGACY_CONSENT_KEY);
     } catch {
       /* noop */

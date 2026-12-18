@@ -267,6 +267,21 @@ describe('ArmDiagnosticsHub: consent gate', () => {
     expect(screen.getByText('🗑 Сохранённые замеры удалены — согласие отозвано')).toBeTruthy();
   });
 
+  it('маркер отозван другим хабом при смонтированном хабе: health-ключи не пишутся, честное сообщение', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem(DIAG_KEY, JSON.stringify({ rtKg: '70' }));
+    render(<ArmDiagnosticsHub />);
+    const diagBefore = localStorage.getItem(DIAG_KEY);
+    const p1Before = localStorage.getItem(P1_KEY);
+    localStorage.setItem(CONSENT_KEY, '0');
+    fireEvent.change(rtInput(), { target: { value: '81' } });
+    expect(rtInput().value).toBe('81');
+    expect(localStorage.getItem(DIAG_KEY)).toBe(diagBefore);
+    expect(localStorage.getItem(P1_KEY)).toBe(p1Before);
+    expect(localStorage.getItem(CONSENT_KEY)).toBe('0');
+    expect(document.body.textContent).toContain('Согласие ARM отозвано');
+  });
+
   it('без согласия снапшот не пишет историю замеров', () => {
     render(<ArmDiagnosticsHub />);
     fireEvent.change(screen.getByPlaceholderText('60'), { target: { value: '68' } });

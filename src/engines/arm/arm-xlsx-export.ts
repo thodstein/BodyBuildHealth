@@ -7,7 +7,7 @@
  *    из arm-exercise-why (fallback «нет данных», если id неизвестен);
  *  - «Методика» — принципы из arm-methodology.
  *
- * Строковые ячейки проходят защиту от формульных инъекций Excel/Sheets (`= + - @` → ведущий `'`);
+ * Строковые ячейки проходят защиту от формульных инъекций Excel/Sheets (`= + - @` и TAB/CR/LF → ведущий `'`);
  * числа остаются числами. SheetJS (`xlsx`) грузится лениво (`await import('xlsx')`) только при
  * первом бинарном экспорте — HTML-XLS фолбэк и остальной бандл ARM его не тянут.
  * `downloadArmXlsx` пишет бинарный .xlsx через общий слой выдачи
@@ -23,7 +23,16 @@ import { assertArmPlanExportable } from './arm-export.engine';
 import { saveBlobApk, saveTextFileApk } from '../../core/apk-share';
 
 const NO_DATA = 'нет данных';
-const FORMULA_PREFIX = /^[=+\-@]/;
+/** Формульный префикс Excel/Sheets (OWASP: = + - @, а также TAB/CR/LF). */
+const FORMULA_PREFIX = /^[=+\-@\t\r\n]/;
+
+/** Безопасная часть имени файла: [A-Za-z0-9_.-], остальное → '-', пустое → 'plan'. */
+function safeFilePart(v: unknown, maxLen = 64): string {
+  const cleaned = String(v ?? '')
+    .replace(/[^A-Za-z0-9_.-]+/g, '-')
+    .replace(/^[-.]+|[-.]+$/g, '');
+  return cleaned.slice(0, maxLen).replace(/[-.]+$/g, '') || 'plan';
+}
 
 /** Строковая ячейка XLSX: формульный префикс гасится апострофом, числа не трогаем. */
 function safeXlsxCell(v: unknown): string | number {
@@ -258,8 +267,9 @@ function excelTable(rows: (string | number)[][]): string {
 /** HTML-XLS фолбэк (на случай сбоя бинарного XLSX): три таблицы, BOM добавляет downloadArmXlsx. */
 export function buildArmXlsxHtml(plan: ArmPlan): string {
   assertArmPlanExportable(plan);
-  const title = `Арм-план ${escHtml(plan?.pattern?.name || plan?.pattern?.id || '')} · ${plan?.weeks?.length ?? 0} нед — ${new Date().toLocaleDateString('ru-RU')}`;
-  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><style>table{border-collapse:collapse} td{vertical-align:top}</style></head><body><h2 style="font-family:Arial">${title}</h2><h3>План</h3>${excelTable(buildPlanRows(plan))}<h3>Упражнения</h3>${excelTable(buildExerciseRows(plan))}<h3>Методика</h3>${excelTable(buildMethodologyRows())}<p style="font-size:9px;color:#6b7280">BodyBuildHealth · ARM · ${escHtml(plan?.pattern?.id || 'plan')} · ${plan?.weeks?.length ?? 0} нед</p></body></html>`;
+  const weeksCount = Array.isArray(plan?.weeks) ? plan.weeks.length : 0;
+  const title = `Арм-план ${escHtml(plan?.pattern?.name || plan?.pattern?.id || '')} · ${weeksCount} нед — ${new Date().toLocaleDateString('ru-RU')}`;
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><style>table{border-collapse:collapse} td{vertical-align:top}</style></head><body><h2 style="font-family:Arial">${title}</h2><h3>План</h3>${excelTable(buildPlanRows(plan))}<h3>Упражнения</h3>${excelTable(buildExerciseRows(plan))}<h3>Методика</h3>${excelTable(buildMethodologyRows())}<p style="font-size:9px;color:#6b7280">BodyBuildHealth · ARM · ${escHtml(plan?.pattern?.id || 'plan')} · ${weeksCount} нед</p></body></html>`;
 }
 
 /**
@@ -271,7 +281,9 @@ export function buildArmXlsxHtml(plan: ArmPlan): string {
  */
 export async function downloadArmXlsx(plan: ArmPlan): Promise<'xlsx' | 'xls' | false> {
   assertArmPlanExportable(plan);
-  const base = `arm_plan_${plan?.pattern?.id || 'plan'}_${plan?.weeks?.length ?? 0}w`;
+  const patternId = safeFilePart(plan?.pattern?.id);
+  const weeksCount = Array.isArray(plan?.weeks) ? plan.weeks.length : 0;
+  const base = `arm_plan_${patternId}_${weeksCount}w`;
   try {
     const buf = await buildArmXlsxBuffer(plan);
     const outcome = await saveBlobApk(

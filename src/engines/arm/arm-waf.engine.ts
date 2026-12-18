@@ -44,6 +44,23 @@ export const WAF_RULES_2026_SOURCE = {
 /** 1.4.2: взвешивание не ранее чем за 24–30 часов до первого дня соревнований. */
 export const WAF_WEIGH_IN_WINDOW_HOURS = { min: 24, max: 30 };
 
+export const WAF_DEFAULT_BODY_WEIGHT_KG = 80;
+
+/** Валидный ли вес для WAF-сетки: конечное число в диапазоне 25–250 кг (включительно). */
+function isWafBodyWeightInRange(value: unknown): boolean {
+  if (typeof value === 'number') return Number.isFinite(value) && value >= 25 && value <= 250;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 25 && n <= 250;
+  }
+  return false;
+}
+
+/** Нормализация веса для WAF-расчётов: валидный 25–250 кг как есть, иначе честный дефолт 80 кг. */
+export function wafNormalizeBodyWeightKg(value: unknown): number {
+  return isWafBodyWeightInRange(value) ? Number(value) : WAF_DEFAULT_BODY_WEIGHT_KG;
+}
+
 const OPEN = Number.POSITIVE_INFINITY;
 
 interface WafClassGrid {
@@ -226,6 +243,10 @@ function classesToInfos(classes: Array<number | 'open'>, bwKg: number, lastLabel
  * Возрастной зачёт по полным лет (границы WAF).
  * 26.10.2026: <14 честно НЕ зачётная группа (WAF Sub-Junior = 14–15): раньше
  * 12-летнему атлету строилась валидная карточка старта с категорией.
+ *
+ * Приближение: принимает «полные/календарные годы» как число. Для правила WAF 1.5
+ * (возраст по календарному году старта) при известном годе рождения используйте
+ * `wafAgeGroupForBirthYear(birthYear, competitionYear)` — она считает age = compYear − birthYear.
  */
 export function wafAgeGroupFor(ageYears: number): WafAgeGroup {
   const a = Number.isFinite(ageYears) ? ageYears : 30;
@@ -240,6 +261,26 @@ export function wafAgeGroupFor(ageYears: number): WafAgeGroup {
   return 'ssgrandmaster70';
 }
 
+/**
+ * Возраст по календарному году WAF 1.5: competitionYear − birthYear
+ * (календарный возраст года соревнований; день рождения внутри года не учитывается).
+ * Некорректные входы (NaN/Infinity) → null.
+ */
+export function wafAgeFromBirthYear(birthYear: number, competitionYear: number): number | null {
+  if (!Number.isFinite(birthYear) || !Number.isFinite(competitionYear)) return null;
+  const age = competitionYear - birthYear;
+  return Number.isFinite(age) ? age : null;
+}
+
+/**
+ * Возрастная группа по календарному году WAF 1.5 (год рождения + год старта).
+ * Некорректные входы → безопасный fallback: группа для 30 лет (senior).
+ */
+export function wafAgeGroupForBirthYear(birthYear: number, competitionYear: number): WafAgeGroup {
+  const age = wafAgeFromBirthYear(birthYear, competitionYear);
+  return wafAgeGroupFor(age == null ? 30 : age);
+}
+
 /** Все весовые категории зачёта (верхние границы; 'open' — последняя открытая/плюсовая). */
 export function wafClassesFor(sex: WafSex, ageGroup: WafAgeGroup, para: WafParaClass = 'none'): Array<number | 'open'> {
   return gridFor(sex, ageGroup, normalizePara(para)).classes;
@@ -252,7 +293,7 @@ export function wafClassFor(
   ageGroup: WafAgeGroup,
   para: WafParaClass = 'none',
 ): WafClassInfo {
-  const bw = Number.isFinite(bwKg) && bwKg > 25 && bwKg < 250 ? bwKg : 80;
+  const bw = wafNormalizeBodyWeightKg(bwKg);
   const grid = gridFor(sex, ageGroup, normalizePara(para));
   const infos = classesToInfos(grid.classes, bw, grid.lastLabel);
   return infos.find((i) => i.fits) || infos[infos.length - 1];
@@ -265,7 +306,7 @@ export function wafCutTargetFor(
   ageGroup: WafAgeGroup,
   para: WafParaClass = 'none',
 ): WafClassInfo | null {
-  const bw = Number.isFinite(bwKg) ? bwKg : 80;
+  const bw = wafNormalizeBodyWeightKg(bwKg);
   const ceilings = (wafClassesFor(sex, ageGroup, normalizePara(para)).filter((c) => c !== 'open') as number[])
     .slice()
     .sort((a, b) => a - b);
@@ -311,6 +352,8 @@ export interface WafStartCard {
   entriesCount: number; // 1 или 2 (both = левая+правая отдельно)
   strapNote: string;
   weighInNote: string;
+  /** Честная пометка, если исходный вес вне 25–250 кг и нормализован к 80 кг; иначе null. */
+  weightNote?: string | null;
   /** 26.10.2026: непусто, если возраст вне зачётных групп WAF (<14). */
   eligibilityNote?: string | null;
   /** Честный флаг: сетка для этого зачёта не выделена в правилах WAF 2026 (женские 60+/70+, PIDH/CPD, fallback Junior 23 Para). */
@@ -335,7 +378,16 @@ export function buildWafStartCard(input: {
 }): WafStartCard {
   const sex: WafSex = input.sex === 'female' ? 'female' : 'male';
   const ageYears = Number.isFinite(Number(input.ageYears)) ? Number(input.ageYears) : 30;
-  const bw = Number.isFinite(Number(input.bodyWeightKg)) ? Number(input.bodyWeightKg) : 80;
+  const bw = wafNormalizeBodyWeightKg(input.bodyWeightKg);
+  // inputSnapshot/импорт может принести строку/мусор вместо number — проверяем
+  // фактическое значение, а не только тип интерфейса (TS сужал до never).
+  const rawWeight: unknown = input.bodyWeightKg;
+  const rawWeightProvided =
+    rawWeight !== undefined && rawWeight !== null && !(typeof rawWeight === 'string' && rawWeight.trim() === '');
+  const weightNote =
+    rawWeightProvided && !isWafBodyWeightInRange(rawWeight)
+      ? `Вес ${String(rawWeight)} кг вне допустимого диапазона 25–250 кг — категория рассчитана для ${WAF_DEFAULT_BODY_WEIGHT_KG} кг; укажите фактический вес.`
+      : null;
   const arm: WafArm = input.arm === 'left' || input.arm === 'right' ? input.arm : 'both';
   const para: WafParaClass = normalizePara(input.para);
   const ageGroup = wafAgeGroupFor(ageYears);
@@ -378,6 +430,7 @@ export function buildWafStartCard(input: {
     entriesCount: arms.length,
     strapNote,
     weighInNote,
+    weightNote,
     eligibilityNote,
     simplified,
     approxNote,

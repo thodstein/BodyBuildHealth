@@ -153,8 +153,9 @@ describe('arm P1: localStorage-history (jsdom)', () => {
   });
   it('applyMobility пишет he_profile_v2 без затирания', async () => {
     const { applyArmMobilityToProfile } = await import('../arm-mobility.engine');
+    localStorage.setItem('he_arm_consent_v1', '1');
     localStorage.setItem('he_profile_v2', JSON.stringify({ health: { chronic: 1 }, training: {} }));
-    applyArmMobilityToProfile(['wrist']);
+    expect(applyArmMobilityToProfile(['wrist'])).toBe('OK');
     const p = JSON.parse(localStorage.getItem('he_profile_v2')!);
     expect(p.health.mobilityRestrictions).toContain('wrist');
     expect(p.health.chronic).toBe(1);

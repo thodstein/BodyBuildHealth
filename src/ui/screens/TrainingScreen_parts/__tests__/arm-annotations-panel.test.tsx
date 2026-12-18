@@ -69,6 +69,25 @@ describe('ArmAnnotationsPanel', () => {
     expect(loadArmAnnotations()).toEqual([]);
   });
 
+  it('план стал короче: выбор зажимается к валидному упражнению, commit работает', () => {
+    const { rerender } = render(<ArmAnnotationsPanel plan={PLAN} lines={[]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Упражнение для заметки' }));
+    fireEvent.click(screen.getByRole('option', { name: /с2 · Сгибания/ }));
+    expect(screen.getByRole('button', { name: 'Упражнение для заметки' })).toHaveTextContent('Сгибания');
+
+    const shorter: any = {
+      weeks: [{ week: 1, sessions: [{ exercises: [{ name: 'Жим лёжа' }] }] }],
+    };
+    rerender(<ArmAnnotationsPanel plan={shorter} lines={[]} />);
+    expect(screen.getByRole('button', { name: 'Упражнение для заметки' })).toHaveTextContent('Жим лёжа');
+    fireEvent.change(screen.getByLabelText('Текст заметки'), { target: { value: 'короткий план' } });
+    fireEvent.click(screen.getByText('💬 Добавить заметку'));
+    const stored = loadArmAnnotations();
+    expect(stored).toHaveLength(1);
+    expect(stored[0].exerciseName).toBe('Жим лёжа');
+    expect(stored[0].text).toBe('короткий план');
+  });
+
   it('пустой ввод при согласии — тихий no-op без ложной ошибки «Не сохранено»', () => {
     const { container } = render(<ArmAnnotationsPanel plan={PLAN} lines={[]} />);
     const setSpy = vi.spyOn(localStorage, 'setItem');

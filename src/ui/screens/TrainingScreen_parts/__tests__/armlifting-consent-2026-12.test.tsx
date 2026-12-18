@@ -185,7 +185,8 @@ describe('ArmliftingDiagnosticsHub: consent 2026-12', () => {
     expect(localStorage.getItem(DIAG_KEY)).toBeNull();
     expect(localStorage.getItem(HISTORY_KEY)).toBeNull();
     expect(localStorage.getItem(PREF_KEY)).toBeNull();
-    expect(localStorage.getItem(CONSENT_KEY)).toBeNull();
+    // P2-9: wipe ставит единый marker '0' (как ArmDiagnosticsHub), а не удаляет ключ.
+    expect(localStorage.getItem(CONSENT_KEY)).toBe('0');
     expect(document.body.textContent).toContain('Сохранённые данные здоровья удалены');
     expect(document.querySelector('[data-arm="lift-history"]')).toBeNull();
     expect(document.body.textContent).not.toContain('щипок стоп');
@@ -301,6 +302,18 @@ describe('ArmliftingDiagnosticsHub: consent 2026-12', () => {
     expect(localStorage.getItem('he_arm_platform_log')).toBeNull();
     expect(localStorage.getItem('he_arm_grip_card_v1')).toBeNull();
     expect(localStorage.getItem('he_arm_technique_card_v1')).toBeNull();
+  });
+  it('маркер отозван другим хабом при смонтированном хабе: запись не идёт, честное сообщение', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ rtKg: '90', bwKg: '85', consent: true }));
+    render(<ArmliftingDiagnosticsHub />);
+    const before = localStorage.getItem(STORAGE_KEY);
+    localStorage.setItem(CONSENT_KEY, '0');
+    fireEvent.change(rtInput(), { target: { value: '95' } });
+    expect(rtInput().value).toBe('95');
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(before);
+    expect(localStorage.getItem(CONSENT_KEY)).toBe('0');
+    expect(document.body.textContent).toContain('Согласие ARM отозвано');
   });
   it('legacy marker армлифтинг-хаба мигрирует на общий ключ без потери данных', () => {
     localStorage.setItem('he_armlifting_consent_v1', '1');

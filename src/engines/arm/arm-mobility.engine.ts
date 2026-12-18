@@ -5,6 +5,7 @@
  */
 
 import { getProfile, updateProfile } from '../../core/profile-manager';
+import { armConsentGranted } from './arm-consent';
 
 export interface ArmMobilityInput {
   wristFlexOk: boolean; // сгибание кисти ≥80°
@@ -34,8 +35,10 @@ export function assessArmMobility(input: ArmMobilityInput): ArmMobilityResult {
   const failedCount = uniq.length;
   const score = Math.max(0, 100 - failedCount * 30 - (!input.wristFlexOk && !input.wristExtOk ? 10 : 0));
   let retestHint: string | null = null;
-  if (input.reverseRetest === 'better') retestHint = 'Reverse-grip лучше — драйвер кисть: high-rep cup/rising 12-20, RIR≥2';
-  else if (input.reverseRetest === 'same') retestHint = 'Без изменений — драйвер предплечье/локоть: pron/sup баланс + изометрия';
+  if (input.reverseRetest === 'better')
+    retestHint = 'Reverse-grip лучше — драйвер кисть: high-rep cup/rising 12-20, RIR≥2';
+  else if (input.reverseRetest === 'same')
+    retestHint = 'Без изменений — драйвер предплечье/локоть: pron/sup баланс + изометрия';
   const restrictions = uniq.slice();
   return { fails: uniq, failedCount, score, retestHint, restrictions };
 }
@@ -76,10 +79,11 @@ function mergeArmMobility(restrictions: string[], remove = false): string[] {
   add(training.mobilityRestrictions);
   add(legacyHealth.mobilityRestrictions);
   add(legacyTraining.mobilityRestrictions);
-  if (!remove) for (const value of restrictions) {
-    const normalized = String(value || '').trim();
-    if (keys.has(normalized)) next.add(normalized);
-  }
+  if (!remove)
+    for (const value of restrictions) {
+      const normalized = String(value || '').trim();
+      if (keys.has(normalized)) next.add(normalized);
+    }
   const merged = Array.from(next);
   (updateProfile as any)({
     health: { ...legacyHealth, mobilityRestrictions: merged },
@@ -93,12 +97,44 @@ function mergeArmMobility(restrictions: string[], remove = false): string[] {
   return merged;
 }
 
-export function applyArmMobilityToProfile(restrictions: string[]): string {
+export type ArmMobilityApplyStatus = 'OK' | 'FAIL' | 'NO_CONSENT';
+
+export interface ArmMobilityApplyResult {
+  ok: boolean;
+  status: 'ok' | 'fail' | 'no_consent';
+  restrictions: string[];
+}
+
+/**
+ * Безопасное применение: пишет в профиль только при явном согласии на
+ * health-замеры (armConsentGranted) и возвращает честный статус вместо
+ * «OK при любой ошибке».
+ */
+export function applyArmMobilityToProfileSafe(restrictions: string[]): ArmMobilityApplyResult {
+  let uniq: string[];
   try {
-    const uniq = Array.from(new Set((restrictions || []).map((s) => String(s)).filter(Boolean)));
+    uniq = Array.from(new Set((restrictions || []).map((s) => String(s)).filter(Boolean)));
+  } catch {
+    return { ok: false, status: 'fail', restrictions: [] };
+  }
+  if (!armConsentGranted()) return { ok: false, status: 'no_consent', restrictions: uniq };
+  try {
     mergeArmMobility(uniq);
-    return uniq.join(', ') || 'OK';
-  } catch { return 'OK'; }
+    return { ok: true, status: 'ok', restrictions: uniq };
+  } catch {
+    return { ok: false, status: 'fail', restrictions: uniq };
+  }
+}
+
+/**
+ * Совместимая строковая обёртка: 'OK' только при реальной записи в профиль,
+ * 'NO_CONSENT' — нет согласия (запись не выполнена), 'FAIL' — ошибка storage.
+ */
+export function applyArmMobilityToProfile(restrictions: string[]): ArmMobilityApplyStatus {
+  const res = applyArmMobilityToProfileSafe(restrictions);
+  if (res.status === 'ok') return 'OK';
+  if (res.status === 'no_consent') return 'NO_CONSENT';
+  return 'FAIL';
 }
 
 export function clearArmMobilityFromProfile(restrictions: string[] = ['wrist', 'forearm', 'elbow']): void {
@@ -117,7 +153,8 @@ export function clearArmMobilityFromProfile(restrictions: string[] = ['wrist', '
     const legacyHealth: any = { ...rawHealth, ...((profile as any).health || {}) };
     const legacyTraining: any = { ...rawTraining, ...((profile as any).training || {}) };
     const remove = new Set(restrictions.map((value) => String(value).trim()).filter(Boolean));
-    const clean = (source: unknown): string[] => Array.isArray(source) ? source.map(String).filter((value) => !remove.has(value)) : [];
+    const clean = (source: unknown): string[] =>
+      Array.isArray(source) ? source.map(String).filter((value) => !remove.has(value)) : [];
     (updateProfile as any)({
       health: { ...legacyHealth, mobilityRestrictions: clean(legacyHealth.mobilityRestrictions) },
       training: { ...legacyTraining, mobilityRestrictions: clean(legacyTraining.mobilityRestrictions) },

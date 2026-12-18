@@ -14,7 +14,12 @@ import React from 'react';
 import { AdBanner, AdCard, AdChip, AdField, AdGrid, AdSec, AdStat } from './arm-design-system';
 import {
   ARMLIFTING_USA_2026_SNAPSHOT,
+  WAF_2026_FOULS,
+  WAF_2026_PARA_RULES,
   WAF_2026_SNAPSHOT,
+  WAF_2026_UNIVERSAL_WORDS,
+  WAF_2026_UNIVERSAL_WORD_SHOULDER_NOTE,
+  WAF_2026_WARNINGS,
   getImplementProtocolFor,
   type ArmliftingUsaImplement,
   type ArmSide,
@@ -466,6 +471,79 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
     </AdSec>
   );
 
+  const foulsSection = (
+    <AdSec
+      title="⚖️ Правила WAF 2026: фолы, ремень, Para"
+      hook="fouls-rules"
+      collapsible
+      defaultOpen={false}
+      summary={`${WAF_2026_WARNINGS.length} предупреждений · ${WAF_2026_FOULS.length} разделов`}
+    >
+      <div className="ad-list" data-arm="foul-words">
+        <div className="ad-finding" data-level="info">
+          <b>Универсальные слова (Universal Words, §6)</b>
+        </div>
+        <div className="ad-muted">{WAF_2026_UNIVERSAL_WORDS.join(' · ')}</div>
+        <div className="ad-muted" data-arm="foul-words-note">
+          {WAF_2026_UNIVERSAL_WORD_SHOULDER_NOTE}
+        </div>
+      </div>
+      <div className="ad-list" data-arm="foul-warnings">
+        <div className="ad-finding" data-level="info">
+          <b>Предупреждения (Warnings, §7–8)</b>
+        </div>
+        {WAF_2026_WARNINGS.map((line, i) => (
+          <div key={`foul-warning-${i}`} className="ad-muted" data-arm="foul-warning">
+            {line}
+          </div>
+        ))}
+      </div>
+      <div className="ad-list" data-arm="foul-fouls">
+        <div className="ad-finding" data-level="info">
+          <b>Фолы (Fouls, §8.1–8.5)</b>
+        </div>
+        {WAF_2026_FOULS.map((item) => (
+          <AdCard key={item.id} data-arm="foul-item" data-foul-id={item.id}>
+            <div className="ad-finding" data-level="info">
+              <b>{item.title}</b>
+            </div>
+            {item.lines.map((line, i) => (
+              <div key={`${item.id}-${i}`} className="ad-muted">
+                {line}
+              </div>
+            ))}
+            <div className="ad-muted" data-arm="foul-source">
+              Источник: {item.source}
+            </div>
+          </AdCard>
+        ))}
+      </div>
+      <div className="ad-list" data-arm="foul-para">
+        <div className="ad-finding" data-level="info">
+          <b>Para-Armwrestling (§5.4)</b>
+        </div>
+        {WAF_2026_PARA_RULES.map((item) => (
+          <AdCard key={item.id} data-arm="foul-para-item" data-para-group={item.group}>
+            <div className="ad-finding" data-level="info">
+              <b>{item.title}</b>
+            </div>
+            {item.lines.map((line, i) => (
+              <div key={`${item.id}-${i}`} className="ad-muted">
+                {line}
+              </div>
+            ))}
+            <div className="ad-muted" data-arm="foul-para-source">
+              Источник: {item.source}
+            </div>
+          </AdCard>
+        ))}
+      </div>
+      <div className="ad-muted" data-arm="foul-source-note">
+        Источник: WAF Rules &amp; Regulations (version 2026) §5.4, 6–8
+      </div>
+    </AdSec>
+  );
+
   if (isLift) {
     return (
       <>
@@ -702,6 +780,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
           без записи это «нужна проверка», а не «допущен». Финальный допуск — у организатора.
         </AdBanner>
       </AdSec>
+      {foulsSection}
       {meetDaySection}
       {methodologySection}
       {warmupSection}

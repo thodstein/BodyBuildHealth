@@ -3,12 +3,21 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { ArmDiagnosticsHub } from '../ArmDiagnosticsHub';
 
 describe('PRO-3 W3 UI: наука', () => {
-  it('P8: чек-лист плеча — 5 чеков, сбой даёт стоп', () => {
+  it('P8: чек-лист плеча — 5 чеков, сбой (2-й клик: pass→fail) даёт стоп', () => {
     localStorage.setItem('he_arm_consent_v1', '1');
     render(<ArmDiagnosticsHub />);
     fireEvent.click(screen.getByRole('button', { name: /Давление/ }));
     expect(document.body.textContent).toContain('Чек-лист плеча');
-    fireEvent.click(screen.getByText(/Ось цела/));
+    const axisChip = () =>
+      Array.from(document.querySelectorAll('[data-arm="humerus-checks"] button')).find((b) =>
+        /Ось цела/.test(b.textContent || ''),
+      ) as HTMLButtonElement;
+    expect(axisChip().textContent).toContain('? Ось цела');
+    fireEvent.click(axisChip());
+    expect(axisChip().textContent).toContain('✓ Ось цела');
+    expect(document.body.textContent).not.toContain('broken arm position');
+    fireEvent.click(axisChip());
+    expect(axisChip().textContent).toContain('✗ Ось цела');
     expect(document.body.textContent).toContain('broken arm position');
   });
   it('P9+P10: RFD-подпись, эвристики, дриллы старта/лямок, формат best-of-5', () => {

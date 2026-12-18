@@ -10,6 +10,15 @@
 
 export type SparringIntensity = 70 | 90 | 100;
 
+/** Нормализация процента спарринга: только 70/90/100, иначе null (импорт/снимок не пробрасывает мусор). */
+export function normalizeSparringIntensity(value: unknown): SparringIntensity | null {
+  const ok = (n: number): SparringIntensity | null =>
+    n === 70 || n === 90 || n === 100 ? (n as SparringIntensity) : null;
+  if (typeof value === 'number') return ok(value);
+  if (typeof value === 'string' && value.trim() !== '') return ok(Number(value));
+  return null;
+}
+
 export interface SparringSession {
   intensityPct: SparringIntensity;
   rounds: number;
@@ -28,13 +37,14 @@ export function sparringAllowed(input: {
   tendonSets?: number;
   sessionsThisWeek?: number;
 }): { allowed: boolean; warnings: string[] } {
+  const pct = normalizeSparringIntensity(input.intensityPct) ?? 70;
   const warnings: string[] = [];
   const tendon = Number(input.tendonSets ?? 0);
   // TOP wave-12: новички первые 3 месяца — только ≤70%
-  if ((input.level || '').toLowerCase() === 'beginner' && input.intensityPct >= 90) {
+  if ((input.level || '').toLowerCase() === 'beginner' && pct >= 90) {
     warnings.push('Новичок: первые 3 месяца только 70% техника, без борьбы в полную силу.');
   }
-  if (input.intensityPct === 100) {
+  if (pct === 100) {
     if (input.isDeload) warnings.push('100% спарринг запрещён в deload.');
     if (input.isPeakingLast) warnings.push('100% спарринг запрещён в пиковую неделю.');
     if (tendon > 18) warnings.push(`Tendon ${tendon} >18 — только 70% техника.`);
@@ -42,8 +52,7 @@ export function sparringAllowed(input: {
     if ((input.phase || '').toLowerCase() === 'accumulation' && tendon > 14)
       warnings.push('Накопление + tendon>14 — снизить до 90%.');
   }
-  if (input.intensityPct === 90 && (input.isDeload || input.isPeakingLast))
-    warnings.push('90% в deload/пик — снизить до 70%.');
+  if (pct === 90 && (input.isDeload || input.isPeakingLast)) warnings.push('90% в deload/пик — снизить до 70%.');
   return { allowed: warnings.length === 0, warnings };
 }
 
@@ -57,16 +66,17 @@ export function planSparring(input: {
   tendonSets?: number;
   sessionsThisWeek?: number;
 }): SparringSession {
-  const gate = sparringAllowed(input);
+  const intensityPct = normalizeSparringIntensity(input.intensityPct) ?? 70;
+  const gate = sparringAllowed({ ...input, intensityPct });
   const lvl = (input.level || '').toLowerCase();
-  const rounds = input.intensityPct === 100 ? 3 : input.intensityPct === 90 ? 4 : 5;
-  const roundSec = input.intensityPct === 70 ? 20 : 12;
+  const rounds = intensityPct === 100 ? 3 : intensityPct === 90 ? 4 : 5;
+  const roundSec = intensityPct === 70 ? 20 : 12;
   const d = Number(input.partnerDeltaKg ?? 0);
   const warnings = [...gate.warnings];
   if (Math.abs(d) > 5) warnings.push(`Партнёр ${d > 0 ? '+' : ''}${d} кг — вне ±5 кг, только 70%.`);
   const allowed = gate.allowed && Math.abs(d) <= 5;
   void lvl;
-  return { intensityPct: input.intensityPct, rounds, roundSec, partnerDeltaKg: d, allowed, warnings };
+  return { intensityPct, rounds, roundSec, partnerDeltaKg: d, allowed, warnings };
 }
 
 /** Подбор партнёра: ближайший по весу в пределах ±5 кг. */

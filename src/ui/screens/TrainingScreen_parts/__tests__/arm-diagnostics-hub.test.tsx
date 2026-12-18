@@ -261,7 +261,8 @@ describe('ArmDiagnosticsHub PRO', () => {
     expect(document.body.textContent).toContain('Нет плана арм');
   });
 
-  it('P0: инъекция без точек — тост', () => {
+  it('P0: инъекция без точек — тост (с согласием: гейт P2-8 пройден)', () => {
+    localStorage.setItem('he_arm_consent_v1', '1');
     render(<ArmDiagnosticsHub />);
     const btns = screen.getAllByText(/Вставить коррекции в план/);
     fireEvent.click(btns[0]);

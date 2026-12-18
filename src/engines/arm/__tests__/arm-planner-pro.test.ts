@@ -337,8 +337,10 @@ describe('arm-planner PRO: P0 — факт дневника, разминка, �
       level: 'intermediate',
     });
     const ics = buildArmIcs(plan, '2026-10-01');
-    expect(ics).toContain('🏁 старт A');
-    expect(ics).toMatch(/· База/);
+    // Длинные SUMMARY складываются по 75 октетов (RFC 5545) — проверяем после разворота.
+    const unfolded = ics.replace(/\r\n[ \t]/g, '');
+    expect(unfolded).toContain('🏁 старт A');
+    expect(unfolded).toMatch(/· База/);
   });
   it('P1-10: боль в чек-инах ≥4 две недели → первая неделя разгрузочная', () => {
     const ci = (week: number, dateIso: string, pain: number) => ({

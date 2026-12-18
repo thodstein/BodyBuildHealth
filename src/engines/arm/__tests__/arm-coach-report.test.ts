@@ -304,6 +304,61 @@ describe('arm-coach-report', () => {
     expect(md).toContain('### Неделя 2 — constructor');
   });
 
+  it('злые числовые поля (week/sets/weight с бросающими valueOf/toString): без throw, фолбэк недели', () => {
+    const evil = {
+      valueOf() {
+        throw new Error('bad valueOf');
+      },
+      toString() {
+        throw new Error('bad toString');
+      },
+    };
+    const clone = clonePlan();
+    clone.weeks[0].week = evil;
+    const sess = firstSessionWithExercises(clone);
+    const ex = sess.exercises[0];
+    const exName = ex.name;
+    ex.sets = evil;
+    if (ex.workSets?.[0]) ex.workSets[0].weight = evil;
+    let md = '';
+    expect(() => {
+      md = buildArmCoachReportMd(clone);
+    }).not.toThrow();
+    expect(md).toContain('# ARM-план:');
+    expect(md).toContain('## Недели');
+    expect(md).toContain('### Неделя 1');
+    expect(md).toContain('### Неделя 2');
+    expect(md).toContain(`: ${exName} — 0×`);
+    expect(md).not.toContain('NaN');
+  });
+
+  it('злые opts: todayIso с бросающим toString и athleteName-getter — без throw', () => {
+    const hostileOpts: any = {
+      todayIso: {
+        valueOf() {
+          throw new Error('date valueOf boom');
+        },
+        toString() {
+          throw new Error('date toString boom');
+        },
+      },
+    };
+    Object.defineProperty(hostileOpts, 'athleteName', {
+      enumerable: true,
+      get() {
+        throw new Error('name getter boom');
+      },
+    });
+    let md = '';
+    expect(() => {
+      md = buildArmCoachReportMd(basePlan, hostileOpts);
+    }).not.toThrow();
+    expect(md).toContain('# ARM-план:');
+    expect(md).toContain('## Недели');
+    expect(md).not.toContain('**Дата:**');
+    expect(md).not.toContain('**Атлет:**');
+  });
+
   it('злые toString/геттеры в name/athleteName/todayIso: без throw, безопасные фолбэки', () => {
     const evil = {
       toString() {
@@ -361,6 +416,36 @@ describe('arm-coach-report', () => {
     ]);
     expect(md).toContain('**Экспорт заблокирован:**');
     expect(md.split('\n').filter((l: string) => l === '- q')).toHaveLength(1);
+  });
+
+  it('валидация: >10 уникальных строк — показ 10 и «… ещё 3» для ошибок/блокировок/предупреждений', () => {
+    const errors = Array.from({ length: 13 }, (_, i) => `E${i + 1}`);
+    const blocked = Array.from({ length: 13 }, (_, i) => `B${i + 1}`);
+    const warnings = Array.from({ length: 13 }, (_, i) => `W${i + 1}`);
+    const plan = {
+      ...basePlan,
+      validation: {
+        valid: false,
+        status: 'blocked',
+        errors: [...errors, errors[0], errors[1]],
+        blocked: [...blocked, blocked[0]],
+        warnings: [...warnings, '', '   '],
+      },
+    };
+    const md = buildArmCoachReportMd(plan);
+    expect(md).toContain('ошибки: 13 · блокировки: 13 · предупреждения: 13');
+    expect(md.split('\n').filter((l: string) => l.startsWith('  - ошибка: '))).toHaveLength(10);
+    expect(md.split('\n').filter((l: string) => l.startsWith('  - блокировка: '))).toHaveLength(10);
+    expect(md.split('\n').filter((l: string) => l.startsWith('  - предупреждение: '))).toHaveLength(10);
+    expect(md).toContain('  - ошибка: E1');
+    expect(md).toContain('  - блокировка: B1');
+    expect(md).toContain('  - предупреждение: W1');
+    expect(md).not.toContain('  - ошибка: E11');
+    expect(md).not.toContain('  - блокировка: B11');
+    expect(md).not.toContain('  - предупреждение: W11');
+    expect(md).toContain('  - … ещё 3 ошибок');
+    expect(md).toContain('  - … ещё 3 блокировок');
+    expect(md).toContain('  - … ещё 3 предупреждений');
   });
 
   it('подшкалы: показываются 5 слабейших из 8 — есть явная пометка', () => {

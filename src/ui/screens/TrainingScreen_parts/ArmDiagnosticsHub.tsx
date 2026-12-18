@@ -211,7 +211,7 @@ function loadTiq(): TiqBout[] {
 }
 function saveTiq(bouts: TiqBout[], consent: boolean): void {
   try {
-    if (consent && typeof localStorage !== 'undefined')
+    if (consent && armConsentGranted() && typeof localStorage !== 'undefined')
       localStorage.setItem(TIQ_KEY, JSON.stringify(bouts.slice(0, 60)));
   } catch {}
 }
@@ -231,7 +231,8 @@ function loadMu(): { opp: string; hand: string; wd: string } {
 }
 function saveMu(mu: { opp: string; hand: string; wd: string }, consent: boolean): void {
   try {
-    if (consent && typeof localStorage !== 'undefined') localStorage.setItem(MU_KEY, JSON.stringify(mu));
+    if (consent && armConsentGranted() && typeof localStorage !== 'undefined')
+      localStorage.setItem(MU_KEY, JSON.stringify(mu));
   } catch {}
 }
 // D4: персистентность P1/P2-состояния (отдельный ключ, v4-стейт не трогаем)
@@ -430,6 +431,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
   const [tab, setTab] = useState<HubTab>('grip');
   const [toast, setToast] = useState<string>('');
   const [forceHistoryTick, setForceHistoryTick] = useState(0);
+  const [humerusTick, setHumerusTick] = useState(0);
+  const [humerusAxisOkState, setHumerusAxisOkState] = useState<boolean | null>(null);
   const [healthEpoch, setHealthEpoch] = useState(0);
   const p1saved = useMemo(loadP1State, []);
   const [specWeeks, setSpecWeeks] = useState(String((p1saved as any).specWeeks ?? '6'));
@@ -440,6 +443,12 @@ export const ArmDiagnosticsHub: React.FC = () => {
   // wave 11: импорт CSV/JSON носимого (health-данные — только при согласии ARM)
   const [wearableImportText, setWearableImportText] = useState('');
   const [wearableImportMsg, setWearableImportMsg] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
+  // P2-9: маркер согласия мог отозвать другой ARM-хаб, пока этот смонтирован.
+  const consentLostMsg = 'Согласие ARM отозвано — health-данные не сохранены (работаем в памяти)';
+  const showConsentLost = () => {
+    setToast(consentLostMsg);
+    setTimeout(() => setToast(''), 3000);
+  };
   // Паритет с ТА/стронгом: ⭐ предпочитаемое упражнение коррекции на мёртвую точку.
   // Реально влияет: идёт первым в rankedIds инъекции и в preferredExerciseIds моста.
   const [armPrefCorr, setArmPrefCorrState] = useState<Record<string, string>>(() => {
@@ -453,7 +462,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
       return {};
     }
   });
-  const setArmPrefCorr = (wp: string, id: string) =>
+  const setArmPrefCorr = (wp: string, id: string) => {
+    if (consent && !armConsentGranted()) showConsentLost();
     setArmPrefCorrState((prev) => {
       const next = { ...prev };
       if (next[wp] === id) delete next[wp];
@@ -466,6 +476,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
       }
       return next;
     });
+  };
   const [hasInjectPrev, setHasInjectPrev] = useState<boolean>(() => {
     try {
       return !!localStorage.getItem('he_arm_plan_saved_prev');
@@ -502,17 +513,44 @@ export const ArmDiagnosticsHub: React.FC = () => {
       }
     };
   }, []);
-  // wave 10: синхронизация носимого (health-telemetry-bridge) → перечитать карточку.
+  // wave 10/13: синхронизация носимого (health-telemetry-bridge) + возврат вкладки
+  // (visibilitychange → visible, focus) + таймер полуночи → перечитать карточку.
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     const bumpWearable = () => setWearableTick((n) => n + 1);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') bumpWearable();
+    };
+    let midnightId: ReturnType<typeof setTimeout> | undefined;
+    // Кап 25 ч + 1 с покрывает 25-часовые сутки перехода на зимнее время (DST),
+    // а перевзвод после срабатывания не даёт таймеру «умереть» после первых суток.
+    const scheduleMidnight = () => {
+      try {
+        const now = new Date();
+        const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+        const delay = Math.min(Math.max(1000, next.getTime() - now.getTime()), 90000000 + 1000);
+        midnightId = setTimeout(() => {
+          bumpWearable();
+          scheduleMidnight();
+        }, delay);
+      } catch {
+        midnightId = undefined;
+      }
+    };
     try {
       window.addEventListener(WEARABLE_UPDATED_EVENT, bumpWearable as EventListener);
+      window.addEventListener('focus', bumpWearable as EventListener);
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+      scheduleMidnight();
     } catch {
       /* noop */
     }
     return () => {
       try {
         window.removeEventListener(WEARABLE_UPDATED_EVENT, bumpWearable as EventListener);
+        window.removeEventListener('focus', bumpWearable as EventListener);
+        if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+        if (midnightId !== undefined) clearTimeout(midnightId);
       } catch {
         /* noop */
       }
@@ -713,6 +751,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
       ...(fp ? { failPhase: fp } : {}),
       ...(mvDetail.trim() ? { failDetail: mvDetail.trim().slice(0, 120) } : {}),
     };
+    if (consent && !armConsentGranted()) showConsentLost();
     setTiq((prev) => {
       const next = [...prev, b].slice(-60);
       saveTiq(next, consent);
@@ -744,7 +783,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
   };
   useEffect(() => {
     // Без согласия тестовые замеры в хранилище не пишутся — состояние живёт в памяти.
-    if (!consent) return;
+    // Маркер читаем в момент записи: другой хаб мог отозвать согласие при смонтированном.
+    if (!consent || !armConsentGranted()) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {}
@@ -753,7 +793,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
   // D4: персистентность P1/P2-полей (отдельный ключ)
   useEffect(() => {
     // Без согласия персональные данные (боль/сон/замеры) не пишутся.
-    if (!consent) return;
+    if (!consent || !armConsentGranted()) return;
     try {
       localStorage.setItem(
         P1_KEY,
@@ -852,6 +892,15 @@ export const ArmDiagnosticsHub: React.FC = () => {
     dgElbow,
     consent,
   ]);
+
+  // P2-9: маркер согласия отозван внешним хабом — health-ключи не пишем,
+  // честно сообщаем, что введённое остаётся только в памяти.
+  useEffect(() => {
+    if (!(consent && !armConsentGranted())) return;
+    setToast(consentLostMsg);
+    const t = setTimeout(() => setToast(''), 3000);
+    return () => clearTimeout(t);
+  }, [consent, state]);
 
   // ACWR from diary — факт без зон.
   // Реактивность: дневник sRPE и план перечитываются при storage/план-событиях
@@ -1418,7 +1467,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
   }, [planNonce, planHistoryNonce, forceHistoryTick, healthEpoch]);
 
   // wave 10: носимые (HRV/сон) — health-данные: читаем только при явном согласии ARM
-  // и пересчитываем на тиках/событии синхронизации носимого.
+  // и пересчитываем на тиках/событии синхронизации/возврате вкладки/полуночи.
   const armWearable = useMemo<ArmWearableDaily | null>(() => {
     if (!(consent && armConsentGranted())) return null;
     try {
@@ -1429,7 +1478,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
   }, [consent, forceHistoryTick, planNonce, healthEpoch, wearableTick]);
 
   // Локальная дата пересчитывается на каждом рендере и входит в deps: хаб,
-  // оставленный открытым за полночь, не держит вчерашнюю «свежесть».
+  // оставленный открытым за полночь, перечитывается по таймеру полуночи и
+  // возврату вкладки (visibilitychange/focus), не держит вчерашнюю «свежесть».
   const todayIsoP0 = localIsoDate();
   const armWearableInfo = useMemo(() => armWearableSummary(armWearable, todayIsoP0), [armWearable, todayIsoP0]);
 
@@ -2013,6 +2063,16 @@ export const ArmDiagnosticsHub: React.FC = () => {
   }, [state.weakPoints, state.level, specWeeks, state.technique]);
 
   const handleInjectP0 = () => {
+    // P2-8: инъекция строит коррекции из health-данных (weakPoints/causes/ACWR) —
+    // без явного согласия (state + marker) в план не пишем.
+    if (!(consent && armConsentGranted())) {
+      const msg = 'Инъекция использует health-данные — включите согласие ARM';
+      setInjectMsg(msg);
+      setToast(msg);
+      setTimeout(() => setInjectMsg(''), 3000);
+      setTimeout(() => setToast(''), 3000);
+      return;
+    }
     const points = state.weakPoints;
     if (!points.length) {
       setInjectMsg('Выбери 1-3 мёртвые точки — нечего вставлять');
@@ -2461,7 +2521,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
     message = 'Нет согласия на хранение замеров — экспорт недоступен',
     channel: 'inject' | 'toast' = 'inject',
   ): boolean => {
-    if (armConsentGranted()) return true;
+    if (consent && armConsentGranted()) return true;
     if (channel === 'toast') {
       setToast(message);
       setTimeout(() => setToast(''), 3000);
@@ -2692,23 +2752,42 @@ export const ArmDiagnosticsHub: React.FC = () => {
         // Аудит 2026-10 было→стало: axisOk жёстко передавался null — две самые серьёзные
         // стоп-ветки («ось разбита», «пресс на разбитой оси») не срабатывали НИКОГДА.
         // Теперь ось берётся из чек-листа `he_arm_humerus_checks` (нет данных → null).
+        // Три состояния: явный fail → false, явный pass → true, не отмечено → null.
         axisOk: (() => {
           try {
-            if (!armConsentGranted()) return null;
-            const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('he_arm_humerus_checks') : null;
-            if (!raw) return null;
-            const j = JSON.parse(raw);
-            const failed: unknown = j?.failed;
-            return Array.isArray(failed) ? !failed.map(String).includes('axis') : null;
+            if (armConsentGranted()) {
+              const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('he_arm_humerus_checks') : null;
+              if (raw) {
+                const j = JSON.parse(raw);
+                const failed: unknown = j?.failed;
+                const passed: unknown = j?.passed;
+                if (Array.isArray(failed) && failed.map(String).includes('axis')) return false;
+                if (Array.isArray(passed) && passed.map(String).includes('axis')) return true;
+              }
+            }
+            // Без согласия (или до первой записи) — in-memory состояние чек-листа.
+            return humerusAxisOkState;
           } catch {
-            return null;
+            return humerusAxisOkState;
           }
         })(),
       });
     } catch {
       return null;
     }
-  }, [dgLosing, dgSideMax, dgFatigue, dgPress, dgElbow, state.ageBand, forceHistoryTick, consent, healthEpoch]);
+  }, [
+    dgLosing,
+    dgSideMax,
+    dgFatigue,
+    dgPress,
+    dgElbow,
+    state.ageBand,
+    forceHistoryTick,
+    consent,
+    healthEpoch,
+    humerusTick,
+    humerusAxisOkState,
+  ]);
 
   const toggleWeakPoint = (wp: ArmWeakPoint) => {
     try {
@@ -2916,8 +2995,12 @@ export const ArmDiagnosticsHub: React.FC = () => {
   };
 
   const handleAddTrialsToHistory = () => {
-    if (!consent) {
-      setToast('Без согласия история замеров не сохраняется — включите согласие выше');
+    if (!(consent && armConsentGranted())) {
+      setToast(
+        consent && !armConsentGranted()
+          ? 'Согласие ARM отозвано — история замеров не сохранена'
+          : 'Без согласия история замеров не сохраняется — включите согласие выше',
+      );
       setTimeout(() => setToast(''), 2500);
       return;
     }
@@ -3006,6 +3089,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
     if (p.surg !== undefined) setRhSurg(p.surg);
   };
   const undoTiqBout = () => {
+    if (consent && !armConsentGranted()) showConsentLost();
     setTiq((prev) => {
       const next = prev.slice(0, -1);
       saveTiq(next, consent);
@@ -3013,20 +3097,29 @@ export const ArmDiagnosticsHub: React.FC = () => {
     });
   };
   const clearTiqBouts = () => {
+    if (consent && !armConsentGranted()) showConsentLost();
     setTiq([]);
     saveTiq([], consent);
   };
   // PRO-3 P5: полный рестор сценария — замена журнала схваток целиком
   const saveTiqAll = (bouts: TiqBout[]) => {
+    if (consent && !armConsentGranted()) showConsentLost();
     const clean = Array.isArray(bouts) ? bouts.filter((b) => b && typeof b === 'object').slice(0, 60) : [];
     setTiq(clean);
     saveTiq(clean, consent);
   };
   // Без согласия матчап остаётся только в памяти (тот же гейт, что у замеров).
-  const saveMuGated = (mu: { opp: string; hand: string; wd: string }) => saveMu(mu, consent);
+  const saveMuGated = (mu: { opp: string; hand: string; wd: string }) => {
+    if (consent && !armConsentGranted()) showConsentLost();
+    saveMu(mu, consent);
+  };
   const onSaveBilat = () => {
-    if (!consent) {
-      setToast('Без согласия история L/R не сохраняется — включите согласие выше');
+    if (!(consent && armConsentGranted())) {
+      setToast(
+        consent && !armConsentGranted()
+          ? 'Согласие ARM отозвано — история L/R не сохранена'
+          : 'Без согласия история L/R не сохраняется — включите согласие выше',
+      );
       setTimeout(() => setToast(''), 2500);
       return;
     }
@@ -3120,7 +3213,13 @@ export const ArmDiagnosticsHub: React.FC = () => {
   };
   const onMobToProfile = () => {
     const s = applyArmMobilityToProfile(armMobility.restrictions);
-    setMobMsg(`✓ Мобильность ${s} → профиль`);
+    setMobMsg(
+      s === 'OK'
+        ? '✓ Мобильность → профиль'
+        : s === 'NO_CONSENT'
+          ? 'Мобильность не записана: включите согласие ARM'
+          : '⚠ Мобильность не сохранена (ошибка хранилища)',
+    );
     setTimeout(() => setMobMsg(''), 2500);
   };
   const H: any = {
@@ -3322,6 +3421,14 @@ export const ArmDiagnosticsHub: React.FC = () => {
     dgElbow,
     setDgElbow,
     mvDanger,
+    onHumerusChanged: (checks?: { failed?: string[]; passed?: string[] }) => {
+      if (checks) {
+        const failed = Array.isArray(checks.failed) ? checks.failed.map(String) : [];
+        const passed = Array.isArray(checks.passed) ? checks.passed.map(String) : [];
+        setHumerusAxisOkState(failed.includes('axis') ? false : passed.includes('axis') ? true : null);
+      }
+      setHumerusTick((n) => n + 1);
+    },
     onTrackCycles: setTrackCycles,
     trackCycles,
     poseSummary,

@@ -223,8 +223,10 @@ describe('arm-pro5 safety (P1)', () => {
     expect(b.sets).toBe(3);
     expect(b.tempo).toBe('4-0-1-0');
   });
-  it('humerusChecksToAxis: маппинг чеклиста (elbow честно скипаем)', () => {
-    expect(humerusChecksToAxis([])).toEqual({ warmupDone: true });
+  it('humerusChecksToAxis: маппинг чеклиста (elbow честно скипаем, warmup только при явном pass)', () => {
+    // пустой failed больше не означает «разминка сделана»
+    expect(humerusChecksToAxis([])).toEqual({});
+    expect(humerusChecksToAxis(['axis'])).toEqual({ axisCheck: { wristElbowShoulderAligned: false } });
     const m = humerusChecksToAxis(['axis', 'wrist', 'shoulder', 'warmup']);
     expect(m.axisCheck).toEqual({
       wristElbowShoulderAligned: false,
@@ -233,17 +235,34 @@ describe('arm-pro5 safety (P1)', () => {
       coldNoWarmup: true,
     });
     expect(m.warmupDone).toBeUndefined();
-    expect(humerusChecksToAxis(['elbow'])).toEqual({ warmupDone: true });
+    expect(humerusChecksToAxis(['elbow'])).toEqual({});
+    expect(humerusChecksToAxis([], ['warmup'])).toEqual({ warmupDone: true });
+    // провал warmup важнее pass
+    expect(humerusChecksToAxis(['warmup'], ['warmup']).warmupDone).toBeUndefined();
+    expect(humerusChecksToAxis([], ['axis', 'wrist'])).toEqual({});
   });
-  it('readHumerusBridge: нет записи → null; битая → null', () => {
+  it('readHumerusBridge: нет записи → null; битая → null; пустой failed ≠ warmupDone', () => {
     expect(readHumerusBridge(() => null)).toBeNull();
     expect(readHumerusBridge(() => '{oops')).toBeNull();
     const r = readHumerusBridge(() => JSON.stringify({ failed: ['axis', 'warmup'], touchedAt: '2026-09-12' }));
     expect(r?.armAxisCheck).toEqual({ wristElbowShoulderAligned: false, coldNoWarmup: true });
     expect(r?.armWarmupDone).toBeUndefined();
-    const ok = readHumerusBridge(() => JSON.stringify({ failed: [], touchedAt: '2026-09-12' }));
-    expect(ok?.armWarmupDone).toBe(true);
-    expect(ok?.armAxisCheck).toBeUndefined();
+    // legacy-запись без passed: пустой failed — неизвестно, не «сделано»
+    expect(readHumerusBridge(() => JSON.stringify({ failed: [], touchedAt: '2026-09-12' }))).toBeNull();
+    const passedOnly = readHumerusBridge(() =>
+      JSON.stringify({ passed: ['axis', 'warmup'], failed: [], touchedAt: '2026-09-12' }),
+    );
+    expect(passedOnly).toEqual({ armWarmupDone: true });
+    const failedWarmup = readHumerusBridge(() =>
+      JSON.stringify({ passed: ['warmup'], failed: ['warmup'], touchedAt: '2026-09-12' }),
+    );
+    expect(failedWarmup?.armAxisCheck).toEqual({ coldNoWarmup: true });
+    expect(failedWarmup?.armWarmupDone).toBeUndefined();
+  });
+  it('warmup-gate без явного warmupDone остаётся требованием', () => {
+    expect(applyPro5Safety({ axisCheck: { coldNoWarmup: true } }).warmupRequired).toBe(true);
+    expect(applyPro5Safety({ axisCheck: { coldNoWarmup: true }, warmupDone: false }).warmupRequired).toBe(true);
+    expect(applyPro5Safety({ axisCheck: { coldNoWarmup: true }, warmupDone: true }).warmupRequired).toBe(false);
   });
 });
 

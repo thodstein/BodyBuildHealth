@@ -39,21 +39,6 @@ function revokeBlobUrl(url: string | null): void {
   }
 }
 
-function waitSeeked(v: HTMLVideoElement): Promise<void> {
-  return new Promise((resolve) => {
-    let done = false;
-    const on = () => {
-      if (!done) {
-        done = true;
-        v.removeEventListener('seeked', on);
-        resolve();
-      }
-    };
-    v.addEventListener('seeked', on);
-    setTimeout(on, 1200);
-  });
-}
-
 /** Покадровая разность → centroid движения (px) + площадь. */
 function frameMotion(
   prev: Uint8ClampedArray | null,
@@ -94,6 +79,9 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
   const objectUrlRef = useRef<string | null>(null);
   // Поколение загрузки: второй выбор файла отменяет продолжение первого (review wave 6).
   const loadSeqRef = useRef(0);
+  const unmountedRef = useRef(false);
+  const loadedCancelRef = useRef<(() => void) | null>(null);
+  const seekCancelRef = useRef<(() => void) | null>(null);
   const [hasVideo, setHasVideo] = useState(false);
   const [summary, setSummary] = useState<string>('');
   const [trackType, setTrackType] = useState<ArmTrajectoryType | null>(null);
@@ -102,21 +90,71 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
   const [reason, setReason] = useState<string>('');
 
   useEffect(() => {
+    unmountedRef.current = false;
     return () => {
       // Отменяем незавершённый onPick: после размонтирования продолжение не должно
       // трогать состояние/превью (review wave 6).
+      unmountedRef.current = true;
       loadSeqRef.current++;
+      loadedCancelRef.current?.();
+      loadedCancelRef.current = null;
+      seekCancelRef.current?.();
+      seekCancelRef.current = null;
       const u = objectUrlRef.current;
       objectUrlRef.current = null;
       revokeBlobUrl(u);
     };
   }, []);
 
+  /** Ждёт `loadeddata` с отменой (новый файл/размонтирование) и очисткой таймера. */
+  const waitLoadedData = (v: HTMLVideoElement): Promise<boolean> =>
+    new Promise((resolve) => {
+      let done = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (ok: boolean) => {
+        if (done) return;
+        done = true;
+        v.removeEventListener('loadeddata', onLoaded);
+        if (timer !== undefined) clearTimeout(timer);
+        if (loadedCancelRef.current === cancel) loadedCancelRef.current = null;
+        resolve(ok);
+      };
+      const onLoaded = () => finish(true);
+      const cancel = () => finish(false);
+      loadedCancelRef.current = cancel;
+      v.addEventListener('loadeddata', onLoaded);
+      // Таймаут — прежний fallback: пробуем читать кадр, даже если событие не пришло.
+      timer = setTimeout(() => finish(true), 2500);
+    });
+
+  /** Ждёт `seeked` с отменой (новый файл/размонтирование) и очисткой таймера. */
+  const waitSeeked = (v: HTMLVideoElement): Promise<boolean> =>
+    new Promise((resolve) => {
+      let done = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (ok: boolean) => {
+        if (done) return;
+        done = true;
+        v.removeEventListener('seeked', onSeeked);
+        if (timer !== undefined) clearTimeout(timer);
+        if (seekCancelRef.current === cancel) seekCancelRef.current = null;
+        resolve(ok);
+      };
+      const onSeeked = () => finish(true);
+      const cancel = () => finish(false);
+      seekCancelRef.current?.();
+      seekCancelRef.current = cancel;
+      v.addEventListener('seeked', onSeeked);
+      timer = setTimeout(() => finish(false), 1200);
+    });
+
   const onPick = async (f: File | null | undefined) => {
     if (!f) return;
     const v = videoRef.current;
     if (!v) return;
     const seq = ++loadSeqRef.current;
+    loadedCancelRef.current?.();
+    seekCancelRef.current?.();
     try {
       setBusy(true);
       setStatus('Готовим кадры…');
@@ -134,28 +172,19 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
       objectUrlRef.current = url;
       v.src = url;
       v.muted = true;
-      await new Promise<void>((res) => {
-        let done = false;
-        const on = () => {
-          if (!done) {
-            done = true;
-            v.removeEventListener('loadeddata', on);
-            res();
-          }
-        };
-        v.addEventListener('loadeddata', on);
-        setTimeout(on, 2500);
-      });
-      if (seq !== loadSeqRef.current) return;
+      const loaded = await waitLoadedData(v);
+      if (seq !== loadSeqRef.current || !loaded) return;
       const dur = Number.isFinite(v.duration) && v.duration > 0.3 ? v.duration : 1;
       setHasVideo(true);
       setStatus(`Видео ${dur.toFixed(1)}с · отметьте известный размер на кадре (drag), затем «Разобрать»`);
       // кадр-превью на canvas
       const cv = canvasRef.current;
       if (cv) {
-        v.currentTime = Math.min(0.1, dur / 2);
-        await waitSeeked(v);
+        const previewT = Math.min(0.1, dur / 2);
+        v.currentTime = previewT;
+        const seeked = await waitSeeked(v);
         if (seq !== loadSeqRef.current) return;
+        if (!seeked || Math.abs(v.currentTime - previewT) > 0.05) return;
         const ctx = cv.getContext('2d');
         if (ctx) {
           ctx.fillStyle = '#000';
@@ -169,7 +198,7 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
     } catch (e: any) {
       if (seq === loadSeqRef.current) setStatus(`Не удалось открыть видео: ${e?.message || e}`);
     } finally {
-      if (seq === loadSeqRef.current) setBusy(false);
+      if (seq === loadSeqRef.current && !unmountedRef.current) setBusy(false);
     }
   };
 
@@ -211,6 +240,7 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
     }
     setBusy(true);
     setStatus('Считаем движение по кадрам…');
+    const seq = loadSeqRef.current;
     try {
       const dur = Number.isFinite(v.duration) && v.duration > 0.3 ? v.duration : 1;
       const n = Math.min(MAX_FRAMES, Math.max(12, Math.floor(dur * 15)));
@@ -227,9 +257,19 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
       const frames: FrameObservation[] = [];
       let prev: Uint8ClampedArray | null = null;
       for (let i = 0; i < n; i++) {
-        const t = (dur * (i + 0.5)) / n;
-        v.currentTime = Math.min(t, Math.max(0, dur - 0.05));
-        await waitSeeked(v);
+        if (seq !== loadSeqRef.current || unmountedRef.current) return;
+        const t = Math.min((dur * (i + 0.5)) / n, Math.max(0, dur - 0.05));
+        v.currentTime = t;
+        const seeked = await waitSeeked(v);
+        if (seq !== loadSeqRef.current || unmountedRef.current) return;
+        // P2-6: seeked потерян/таймаут или видео не доехало до t — кадр устарел,
+        // не рисуем его и не пишем bogus-наблюдение с новым tMs. Prev сбрасываем,
+        // чтобы следующий принятый кадр считал движение от свежей базы, а не через
+        // удвоенный интервал времени.
+        if (!seeked || Math.abs(v.currentTime - t) > 0.05) {
+          prev = null;
+          continue;
+        }
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, cv.width, cv.height);
         ctx.drawImage(v, dx, dy, dw, dh);
@@ -239,6 +279,7 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
         if (m) frames.push({ tMs: Math.round(t * 1000), cx: m.cx, cy: m.cy, area: m.area });
         if (i % 10 === 0) setStatus(`Кадр ${i + 1}/${n}…`);
       }
+      if (seq !== loadSeqRef.current || unmountedRef.current) return;
       const res = buildTrackFromFrames(frames, { pixelsPerCm: pxPerCm });
       setSummary(videoTrackLine(res));
       setNotes(res.notes);
@@ -258,9 +299,9 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
       setSuggestions((suggestWeakPointsForTrack(type) || []).map((s) => s.point));
       setStatus('Готово — метрики ниже (единицы см по калибровке)');
     } catch (e: any) {
-      setStatus(`Ошибка разбора: ${e?.message || e}`);
+      if (seq === loadSeqRef.current && !unmountedRef.current) setStatus(`Ошибка разбора: ${e?.message || e}`);
     } finally {
-      setBusy(false);
+      if (seq === loadSeqRef.current && !unmountedRef.current) setBusy(false);
     }
   };
 

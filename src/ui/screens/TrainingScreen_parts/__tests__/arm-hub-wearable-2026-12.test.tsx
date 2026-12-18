@@ -1,22 +1,29 @@
 /**
- * arm-hub-wearable-2026-12.test.tsx — wave 10:
+ * arm-hub-wearable-2026-12.test.tsx — wave 10/13:
  *  - карточка «⌚ Носимые (HRV/сон)» в хабе ARM (arm-wearable.engine):
  *    свёрнута по умолчанию, health-данные только при явном согласии ARM;
  *  - без согласия — честное «нужно согласие», значения носимого не попадают в DOM;
  *  - свежие данные → строки метрик + фактор + note, влияют на готовность и next-actions;
  *  - устаревшая дата → stale-предупреждение, в готовность не включается;
  *  - пусто → честный wearable-empty; битый storage не роняет;
- *  - синхронизация носимого (he-wearable-updated) перечитывает карточку.
+ *  - синхронизация носимого (he-wearable-updated), возврат вкладки (visibilitychange/focus)
+ *    и полночь перечитывают карточку; размонтирование снимает слушатели.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 import { ArmDiagnosticsHub } from '../ArmDiagnosticsHub';
 import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
 import { WEARABLE_UPDATED_EVENT } from '../../../../core/health-telemetry-bridge';
 
+vi.mock('../../../../core/local-date', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../core/local-date')>();
+  return { ...actual, localIsoDate: vi.fn(actual.localIsoDate) };
+});
+
 const CONSENT_KEY = 'he_arm_consent_v1';
 const WEARABLE_KEY = 'he_wearable_daily';
+const realLocalIsoDate = vi.mocked(localIsoDate).getMockImplementation()!;
 
 const card = (): HTMLElement | null => document.querySelector('[data-arm="wearable"]') as HTMLElement | null;
 const lines = (): HTMLElement | null => document.querySelector('[data-arm="wearable-lines"]') as HTMLElement | null;
@@ -30,6 +37,7 @@ const readinessWearable = (): HTMLElement | null =>
 
 beforeEach(() => {
   localStorage.clear();
+  vi.mocked(localIsoDate).mockImplementation(realLocalIsoDate);
 });
 
 describe('ArmDiagnosticsHub: wave 10 — «⌚ Носимые (HRV/сон)»', () => {
@@ -213,5 +221,60 @@ describe('ArmDiagnosticsHub: wave 10 — «⌚ Носимые (HRV/сон)»', (
     await waitFor(() => expect(lines()).not.toBeNull());
     expect(lines()!.textContent).toContain('HRV 70 мс');
     expect(lines()!.textContent).toContain('сон 8 ч');
+  });
+
+  it('visibilitychange → visible пересчитывает свежесть по новой дате; hidden не трогает', async () => {
+    const today = realLocalIsoDate();
+    const yesterday = shiftIsoDate(today, -1);
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem(
+      WEARABLE_KEY,
+      JSON.stringify({ morningHRV: 62, sleepHours: 7.5, date: today, source: 'apple_health' }),
+    );
+    vi.mocked(localIsoDate).mockReturnValue(yesterday);
+    render(<ArmDiagnosticsHub />);
+    expect(lines()!.getAttribute('data-freshness')).toBe('stale');
+    expect(readinessWearable()).toBeNull();
+
+    vi.mocked(localIsoDate).mockReturnValue(today);
+    const desc = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    let state: DocumentVisibilityState = 'hidden';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    try {
+      fireEvent(document, new Event('visibilitychange'));
+      expect(lines()!.getAttribute('data-freshness')).toBe('stale');
+
+      state = 'visible';
+      fireEvent(document, new Event('visibilitychange'));
+      await waitFor(() => expect(lines()!.getAttribute('data-freshness')).toBe('fresh'));
+      expect(lines()!.textContent).toContain('HRV 62 мс');
+      expect(readinessWearable()).not.toBeNull();
+    } finally {
+      if (desc) Object.defineProperty(document, 'visibilityState', desc);
+      else delete (document as unknown as { visibilityState?: DocumentVisibilityState }).visibilityState;
+    }
+  });
+
+  it('размонтирование снимает слушатели he-wearable-updated, visibilitychange и focus', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    const winRemove = vi.spyOn(window, 'removeEventListener');
+    const docRemove = vi.spyOn(document, 'removeEventListener');
+    try {
+      const view = render(<ArmDiagnosticsHub />);
+      view.unmount();
+      const winEvents = winRemove.mock.calls.map((c) => c[0]);
+      const docEvents = docRemove.mock.calls.map((c) => c[0]);
+      expect(winEvents).toContain(WEARABLE_UPDATED_EVENT);
+      expect(winEvents).toContain('focus');
+      expect(docEvents).toContain('visibilitychange');
+      expect(() => {
+        window.dispatchEvent(new Event(WEARABLE_UPDATED_EVENT));
+        window.dispatchEvent(new Event('focus'));
+        document.dispatchEvent(new Event('visibilitychange'));
+      }).not.toThrow();
+    } finally {
+      winRemove.mockRestore();
+      docRemove.mockRestore();
+    }
   });
 });

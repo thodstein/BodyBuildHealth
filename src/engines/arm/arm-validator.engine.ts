@@ -22,8 +22,20 @@ import { checkCocGates } from './arm-pro5-coc-gate.engine';
 import { deloadEnforcement } from './arm-pro5-ux.engine';
 import { armWorkSetsMismatches } from './arm-sets-integrity.engine';
 
+function arrayOf<T = any>(value: unknown): T[] {
+  return Array.isArray(value) ? (value as T[]) : [];
+}
+
+function objectArrayOf<T = any>(value: unknown): T[] {
+  return arrayOf<T>(value).filter((item) => item && typeof item === 'object');
+}
+
 export function validateArmPlan(plan: ArmPlan, level?: string): ArmValidationResult {
-  const lvl = level || plan.level || 'intermediate';
+  const p: any = plan && typeof plan === 'object' ? plan : {};
+  const weeks = objectArrayOf<any>(p.weeks);
+  const sessionsOf = (wk: any): any[] => objectArrayOf<any>(wk?.sessions);
+  const exercisesOf = (sess: any): any[] => objectArrayOf<any>(sess?.exercises);
+  const lvl = level || p.level || 'intermediate';
   const errors: string[] = [];
   const warnings: string[] = [];
   const mrvOverflow: Array<{ muscle: string; sets: number; mrv: number }> = [];
@@ -31,17 +43,17 @@ export function validateArmPlan(plan: ArmPlan, level?: string): ArmValidationRes
   // PRO-5: safety-постчеки ПЕРВЫМИ — критичное видно в гейтах до объёмной мелочи
   // (те же чистые функции, что в билдере: структура + снапшот входов).
   try {
-    const snap = (plan.inputSnapshot as any) || {};
-    const tech = String(plan.technique || 'balanced');
+    const snap = (p.inputSnapshot as any) || {};
+    const tech = String(p.technique || 'balanced');
     if (tech === 'hook' || snap.hookCapSets != null) {
       const cap = Number(snap.hookCapSets) || 12;
-      for (const line of checkHookCap(plan.weeks as any, cap)) warnings.push(line);
+      for (const line of checkHookCap(weeks as any, cap)) warnings.push(line);
     }
   } catch {
     /* опционально */
   }
   try {
-    const snap = (plan.inputSnapshot as any) || {};
+    const snap = (p.inputSnapshot as any) || {};
     if (snap.axisCheck?.coldNoWarmup && snap.warmupDone !== true)
       warnings.push('Холод без разминки: блок 10–15 мин (кисть/локоть/плечо) обязателен перед столом.');
   } catch {
@@ -50,7 +62,7 @@ export function validateArmPlan(plan: ArmPlan, level?: string): ArmValidationRes
   try {
     // CoC-гейты: структурные повторы («краш без экстензоров») не дублируем по неделям.
     const seenCoc = new Set<string>();
-    for (const wk of plan.weeks)
+    for (const wk of weeks)
       for (const line of checkCocGates(wk as any, wk.week)) {
         const key = line.replace(/^Н\d+\s*/, '');
         if (seenCoc.has(key)) continue;
@@ -61,11 +73,12 @@ export function validateArmPlan(plan: ArmPlan, level?: string): ArmValidationRes
     /* опционально */
   }
   try {
-    for (const line of foreignPoolWarnings(plan.weeks as any)) warnings.push(line);
+    for (const line of foreignPoolWarnings(weeks as any)) warnings.push(line);
   } catch {
     /* опционально */
   }
-  for (const line of plan.safetyWarnings || []) {
+  for (const line of Array.isArray(p.safetyWarnings) ? p.safetyWarnings : []) {
+    if (typeof line !== 'string') continue;
     if (
       /нет безопасного упражнения|исключено травмой|ограничен|эффективный объём|кондиционирование сухожилий/.test(
         line,
@@ -74,37 +87,40 @@ export function validateArmPlan(plan: ArmPlan, level?: string): ArmValidationRes
     )
       warnings.push(line);
   }
-  for (const line of armWorkSetsMismatches(plan)) errors.push(`workSets mismatch: ${line}`);
+  try {
+    for (const line of armWorkSetsMismatches(p)) errors.push(`workSets mismatch: ${line}`);
+  } catch {
+    /* битый план (weeks/sessions/exercises не массивы) не должен ронять валидатор */
+  }
 
-  for (const wk of plan.weeks) {
+  for (const wk of weeks) {
     // session cap — канон лимитов (armlifting 5/6, armwrestling 6/7), а не «>10».
     // Превышение канона — предупреждение (инъекции диагностики исторически
     // добавляют до 8 упражнений); грубое >10 остаётся ошибкой.
     const lightWeek = wk.deload || wk.taper || wk.phase === 'deload' || wk.phase === 'peaking';
-    for (const sess of wk.sessions) {
+    const sessions = sessionsOf(wk);
+    for (const sess of sessions) {
       const limit = sessionLimitsForArm({
         level: lvl,
-        discipline: plan.discipline,
+        discipline: p.discipline,
         sessionTag: sess.sessionTag,
-        coveragePriority: !!(plan.inputSnapshot as any)?.coveragePriority,
+        coveragePriority: !!(p.inputSnapshot as any)?.coveragePriority,
       });
-      if (sess.exercises.length > limit.maxExercises)
-        warnings.push(
-          `Н${wk.week} ${sess.sessionTag}: упражнений ${sess.exercises.length} > лимита ${limit.maxExercises}`,
-        );
-      if (sess.exercises.length > 10)
-        errors.push(`Н${wk.week} ${sess.sessionTag}: упражнений ${sess.exercises.length} >10`);
-      for (const ex of sess.exercises) {
+      const exercises = exercisesOf(sess);
+      if (exercises.length > limit.maxExercises)
+        warnings.push(`Н${wk.week} ${sess.sessionTag}: упражнений ${exercises.length} > лимита ${limit.maxExercises}`);
+      if (exercises.length > 10) errors.push(`Н${wk.week} ${sess.sessionTag}: упражнений ${exercises.length} >10`);
+      for (const ex of exercises) {
         if (ex.sets > 6) warnings.push(`Н${wk.week} ${ex.muscle}: ${ex.sets} сетов >6`);
         if (ex.rir < 0 || ex.rir > 5) errors.push(`Н${wk.week} ${ex.name}: RIR ${ex.rir} вне 0..5`);
       }
     }
     // weekly MRV
     const weekly: Record<string, number> = {};
-    for (const sess of wk.sessions)
-      for (const ex of sess.exercises) weekly[ex.muscle] = (weekly[ex.muscle] || 0) + ex.sets;
+    for (const sess of sessions)
+      for (const ex of exercisesOf(sess)) weekly[ex.muscle] = (weekly[ex.muscle] || 0) + (Number(ex.sets) || 0);
     for (const [mus, sets] of Object.entries(weekly)) {
-      const mrv = plan.mrvByMuscle?.[mus] || getArmLandmarks(lvl, mus).mrv;
+      const mrv = p.mrvByMuscle?.[mus] || getArmLandmarks(lvl, mus).mrv;
       if (sets > mrv) {
         mrvOverflow.push({ muscle: mus, sets, mrv });
         warnings.push(`Н${wk.week} ${mus}: ${sets} > MRV ${mrv}`);
@@ -120,16 +136,16 @@ export function validateArmPlan(plan: ArmPlan, level?: string): ArmValidationRes
         warnings.push(`Н${wk.week} ${mus}: ${sets} < MEV ${mev}×${wkScale.toFixed(2)} = ${weekFloor} — мало стимула`);
     }
     // table ratio
-    const tableS = wk.sessions.filter((s) => s.tableTime).length;
-    const ratio = tableS / Math.max(1, wk.sessions.length);
-    if (plan.discipline === 'armwrestling' && ratio < 0.3 && wk.sessions.length >= 3) {
+    const tableS = sessions.filter((s: any) => s.tableTime).length;
+    const ratio = tableS / Math.max(1, sessions.length);
+    if (p.discipline === 'armwrestling' && ratio < 0.3 && sessions.length >= 3) {
       warnings.push(`Н${wk.week}: table time ${(ratio * 100).toFixed(0)}% <30% — для армрестлинга мало стола`);
     }
     // PRO F: radial/fingers должны встречаться (Praxis топ-3 + containment)
-    if (plan.discipline === 'armwrestling') {
-      const hasRadial = wk.sessions.some((s) => s.exercises.some((e) => e.muscle === 'radial_deviators'));
-      const hasContain = wk.sessions.some((s) =>
-        s.exercises.some((e) => e.muscle === 'thumb' || e.muscle === 'risers'),
+    if (p.discipline === 'armwrestling') {
+      const hasRadial = sessions.some((s: any) => exercisesOf(s).some((e: any) => e.muscle === 'radial_deviators'));
+      const hasContain = sessions.some((s: any) =>
+        exercisesOf(s).some((e: any) => e.muscle === 'thumb' || e.muscle === 'risers'),
       );
       if (!hasRadial) warnings.push(`Н${wk.week}: нет radial_deviators — добавить лучевое отведение (Praxis топ-3)`);
       if (!hasContain) warnings.push(`Н${wk.week}: нет thumb/risers — добавить containment`);
@@ -137,28 +153,36 @@ export function validateArmPlan(plan: ArmPlan, level?: string): ArmValidationRes
     // PRO E/H: side в тейпере — только техника минимум
     if (wk.taper) {
       let sideSets = 0;
-      for (const sess of wk.sessions)
-        for (const ex of sess.exercises) if (ex.muscle === 'side_pressure') sideSets += ex.sets;
+      for (const sess of sessions)
+        for (const ex of exercisesOf(sess)) if (ex.muscle === 'side_pressure') sideSets += Number(ex.sets) || 0;
       if (sideSets > 2) warnings.push(`Н${wk.week}: taper + side_pressure ${sideSets} >2 — оставить только технику`);
     }
   }
 
-  const humerusWarnings = checkHumerusGuard(plan);
+  const safeWarnings = (fn: () => string[]): string[] => {
+    try {
+      return fn();
+    } catch {
+      return [];
+    }
+  };
+  const humerusWarnings = safeWarnings(() => checkHumerusGuard(p));
   warnings.push(...humerusWarnings);
-  const balanceWarnings = checkWristBalance(plan);
+  const balanceWarnings = safeWarnings(() => checkWristBalance(p));
   warnings.push(...balanceWarnings);
-  const uclWarnings = checkUCLGuard(plan as any);
+  const uclWarnings = safeWarnings(() => checkUCLGuard(p as any));
   warnings.push(...uclWarnings);
-  const shoulderWarnings = checkShoulderGuard(plan as any);
+  const shoulderWarnings = safeWarnings(() => checkShoulderGuard(p as any));
   warnings.push(...shoulderWarnings);
-  const tendonWarnings = checkTendonGuard(plan as any);
+  const tendonWarnings = safeWarnings(() => checkTendonGuard(p as any));
   warnings.push(...tendonWarnings);
   // Антагонисты (только warnings — valid не меняется, существующие планы целы)
   try {
     const weekly: Record<number, Record<string, number>> = {};
-    for (const wk of plan.weeks) {
+    for (const wk of weeks) {
       const vol: Record<string, number> = {};
-      for (const sess of wk.sessions) for (const ex of sess.exercises) vol[ex.muscle] = (vol[ex.muscle] || 0) + ex.sets;
+      for (const sess of sessionsOf(wk))
+        for (const ex of exercisesOf(sess)) vol[ex.muscle] = (vol[ex.muscle] || 0) + (Number(ex.sets) || 0);
       weekly[wk.week] = vol;
     }
     const ant = checkAntagonistPlan(weekly);
@@ -168,17 +192,17 @@ export function validateArmPlan(plan: ArmPlan, level?: string): ArmValidationRes
   }
   // Цикл↔сплит (только при cycleId; только warnings — valid не меняется)
   try {
-    const cid = String((plan.inputSnapshot as any)?.cycleId || '');
-    const pid = String((plan.inputSnapshot as any)?.patternId || '');
+    const cid = String((p.inputSnapshot as any)?.cycleId || '');
+    const pid = String((p.inputSnapshot as any)?.patternId || '');
     const c = cid ? getArmCycle(cid) : undefined;
-    const p = pid ? getArmPattern(pid) : undefined;
-    if (c && p) {
-      const splitPerWeek = (p.sessionsPerRotation * 7) / Math.max(1, p.rotationDays);
+    const pattern = pid ? getArmPattern(pid) : undefined;
+    if (c && pattern) {
+      const splitPerWeek = (pattern.sessionsPerRotation * 7) / Math.max(1, pattern.rotationDays);
       if (Math.abs(splitPerWeek - c.daysPerWeek) >= 2)
         warnings.push(
-          `Цикл ${c.name} (${c.daysPerWeek}×/нед) vs сплит ${p.name} (~${splitPerWeek.toFixed(1)}×/нед) — частота различается ≥2, проверьте восстановление.`,
+          `Цикл ${c.name} (${c.daysPerWeek}×/нед) vs сплит ${pattern.name} (~${splitPerWeek.toFixed(1)}×/нед) — частота различается ≥2, проверьте восстановление.`,
         );
-      const tableSess = plan.weeks[0]?.sessions.filter((s) => s.tableTime).length || 0;
+      const tableSess = sessionsOf(weeks[0]).filter((s: any) => s.tableTime).length || 0;
       if (c.tablePerWeek > 0 && tableSess < c.tablePerWeek)
         warnings.push(
           `Цикл ${c.name} просит стол ${c.tablePerWeek}×/нед, в плане ${tableSess} — добавьте TableTech (Кузнецов VIII).`,
@@ -192,10 +216,10 @@ export function validateArmPlan(plan: ArmPlan, level?: string): ArmValidationRes
   // PRO-5: blocked — критичные safety-блоки отдельным каналом (valid не меняют).
   const blocked: string[] = [];
   try {
-    const snap = (plan.inputSnapshot as any) || {};
-    for (const wk of plan.weeks) {
-      for (const sess of wk.sessions) {
-        for (const ex of sess.exercises) {
+    const snap = (p.inputSnapshot as any) || {};
+    for (const wk of weeks) {
+      for (const sess of sessionsOf(wk)) {
+        for (const ex of exercisesOf(sess)) {
           if (armInjuryVolumeFactor(snap.injuries, ex.muscle) <= 0)
             blocked.push(`Н${wk.week} ${ex.name}: упражнение закрыто травмой.`);
           const mobility = mobilityBlockReason(ex, snap.mobilityRestrictions);
@@ -207,14 +231,14 @@ export function validateArmPlan(plan: ArmPlan, level?: string): ArmValidationRes
     /* опционально */
   }
   try {
-    const ax = (plan.inputSnapshot as any)?.axisCheck;
+    const ax = (p.inputSnapshot as any)?.axisCheck;
     if (ax && axisScoreOf(ax) >= 3) {
       // Билдер уже переводит side в технику при high-оси. Блокировать экспорт
       // готового безопасного плана нельзя — блок только если тяжёлый side реально остался.
-      const sideMax = plan.weeks.some((wk) =>
-        wk.sessions.some((sess) =>
-          sess.exercises.some(
-            (ex) =>
+      const sideMax = weeks.some((wk: any) =>
+        sessionsOf(wk).some((sess: any) =>
+          exercisesOf(sess).some(
+            (ex: any) =>
               ex.muscle === 'side_pressure' &&
               (String((ex as any).character || '') === 'тяж' || Number((ex as any).rir ?? 3) < 2),
           ),
@@ -227,10 +251,10 @@ export function validateArmPlan(plan: ArmPlan, level?: string): ArmValidationRes
     /* опционально */
   }
   try {
-    for (const wk of plan.weeks) {
+    for (const wk of weeks) {
       let sideSets = 0;
-      for (const sess of wk.sessions)
-        for (const ex of sess.exercises) if (ex.muscle === 'side_pressure') sideSets += ex.sets;
+      for (const sess of sessionsOf(wk))
+        for (const ex of exercisesOf(sess)) if (ex.muscle === 'side_pressure') sideSets += Number(ex.sets) || 0;
       if (sideSets > 9)
         blocked.push(`Н${wk.week}: side_pressure ${sideSets} > cap 9 — humerus-блок, срезать до техники.`);
     }
@@ -240,9 +264,9 @@ export function validateArmPlan(plan: ArmPlan, level?: string): ArmValidationRes
   // PRO-5 P5: каденс делоадов (каждые 4; masters 50+ — каждые 3).
   try {
     const phases: Record<number, string> = {};
-    for (const wk of plan.weeks) phases[wk.week] = wk.deload ? 'deload' : String(wk.phase || '');
-    const age = Number((plan.inputSnapshot as any)?.ageYears ?? 30);
-    for (const line of deloadEnforcement(phases, plan.weeks.length, age >= 50)) warnings.push(line);
+    for (const wk of weeks) phases[wk.week] = wk.deload ? 'deload' : String(wk.phase || '');
+    const age = Number((p.inputSnapshot as any)?.ageYears ?? 30);
+    for (const line of deloadEnforcement(phases, weeks.length, age >= 50)) warnings.push(line);
   } catch {
     /* опционально */
   }

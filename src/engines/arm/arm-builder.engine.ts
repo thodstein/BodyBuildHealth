@@ -20,7 +20,7 @@ import { getArmLandmarks, isTendonMuscle, TENDON_CAP, tendonWeeklyLimit } from '
 import { armWeeklyVolumeFor } from './arm-volume.engine';
 import { computeArmRecoveryMult, sessionLimitsForArm, perExerciseCap, computeNutritionMult } from './arm-volume.engine';
 import { ARM_EXERCISES } from '../../core/exercise-catalog-arm';
-import { localIsoDate, parseLocalIsoDate } from '../../core/local-date';
+import { localIsoDate, parseLocalIsoDate, isIsoDate } from '../../core/local-date';
 import { classifyPed } from '../../data/ped-potency-table';
 import { buildArmSchedule, specializationMrvFactor, specForWeek } from './arm-specialization.engine';
 import { adaptForPEDs } from '../bb/bb-ped-adaptation.engine';
@@ -1322,7 +1322,16 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
       const isoC = String((input as any).competitionDateIso || '');
       const bw = Number((input as any).bodyWeightKg);
       const tw = Number((input as any).targetWeightKg);
-      if (isoC && Number.isFinite(bw) && Number.isFinite(tw) && bw > 0 && tw > 0 && bw > tw) {
+      if (
+        isoC &&
+        isIsoDate(isoC) &&
+        isoC > localIsoDate() &&
+        Number.isFinite(bw) &&
+        Number.isFinite(tw) &&
+        bw > 0 &&
+        tw > 0 &&
+        bw > tw
+      ) {
         return planWeightCut({
           startKg: bw,
           targetKg: tw,

@@ -46,7 +46,13 @@ export const ArmAnnotationsPanel: React.FC<{ plan: any; lines: string[]; onChang
   const [note, setNote] = React.useState('');
   const [video, setVideo] = React.useState('');
 
-  const ref = refs[refIdx];
+  // P3-20: план мог смениться на более короткий — индекс выбора не должен
+  // указывать в пустоту (иначе select невалиден, а commit молча выходит).
+  React.useEffect(() => {
+    setRefIdx((i) => (refs.length ? Math.min(Math.max(0, i), refs.length - 1) : 0));
+  }, [refs.length]);
+  const safeRefIdx = refs.length ? Math.min(Math.max(0, refIdx), refs.length - 1) : 0;
+  const ref = refs[safeRefIdx];
   const target = ref ? `${ref.week} · сессия ${ref.sessionIndex + 1} · ${ref.exerciseName}` : 'нет упражнений в плане';
   const [err, setErr] = React.useState('');
 
@@ -102,7 +108,7 @@ export const ArmAnnotationsPanel: React.FC<{ plan: any; lines: string[]; onChang
             <EditorPopupSelect
               ariaLabel="Упражнение для заметки"
               title="Упражнение для заметки"
-              value={String(refIdx)}
+              value={String(safeRefIdx)}
               options={refs.map((r, i) => ({
                 id: String(i),
                 label: `Н${r.week} · с${r.sessionIndex + 1} · ${r.exerciseName}`,

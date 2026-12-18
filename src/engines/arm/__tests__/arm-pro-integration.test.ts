@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { buildArmPlan } from '../arm-builder.engine';
 import { validateArmPlan } from '../arm-validator.engine';
 import { applyArmPro, buildArmProSummary } from '../arm-pro-integration.engine';
+import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
+
+const FUTURE_MEET = shiftIsoDate(localIsoDate(), 42);
 
 const BASE: any = {
   discipline: 'armwrestling',
@@ -70,7 +73,7 @@ describe('arm-pro-integration (A–J сквозной)', () => {
       ...BASE,
       supermatch: true,
       strapExpected: true,
-      competitionDateIso: '2026-10-15',
+      competitionDateIso: FUTURE_MEET,
       targetWeightKg: 85,
       bodyWeightKg: 87,
       sex: 'male',
@@ -104,7 +107,7 @@ describe('arm-pro-integration (A–J сквозной)', () => {
       sex: 'male',
       leftKg: 80,
       rightKg: 100,
-      competitionDateIso: '2026-10-15',
+      competitionDateIso: FUTURE_MEET,
       targetWeightKg: 85,
       supermatch: true,
       sparring: { intensityPct: 70, partnerDeltaKg: 2 },

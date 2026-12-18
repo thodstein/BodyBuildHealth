@@ -65,8 +65,8 @@ describe('arm-export', () => {
       ],
     };
     const ics = buildArmIcs(p, '2026-09-01');
-    const d7 = ics.match(/UID:arm-1-7@bbhealth\r\nDTSTART:(\d{8})T/);
-    const d8 = ics.match(/UID:arm-1-8@bbhealth\r\nDTSTART:(\d{8})T/);
+    const d7 = ics.match(/UID:arm-1-7@bbhealth\r\nDTSTAMP:\d{8}T\d{6}Z\r\nDTSTART;VALUE=DATE:(\d{8})\r\n/);
+    const d8 = ics.match(/UID:arm-1-8@bbhealth\r\nDTSTAMP:\d{8}T\d{6}Z\r\nDTSTART;VALUE=DATE:(\d{8})\r\n/);
     expect(d7?.[1]).toBeTruthy();
     expect(d8?.[1]).toBe(d7?.[1]); // clamp 1..7, а не восьмой день
   });
@@ -261,6 +261,44 @@ describe('arm-export', () => {
     };
     expect(isArmPlanExportBlocked(broken)).toBe(true);
     expect(armPlanExportBlockReasons(broken)).toEqual(['Н1: sets != workSets']);
+  });
+
+  it('blockReasons: объект с бросающим toString в blocked/errors не роняет гейт', () => {
+    const hostile = {
+      toString() {
+        throw new Error('bad toString');
+      },
+      valueOf() {
+        throw new Error('bad valueOf');
+      },
+    };
+    const withHostile: any = {
+      validation: {
+        blocked: ['Ось humerus high', hostile, 'Ось humerus high'],
+        errors: [hostile, 'Н1: sets != workSets'],
+      },
+    };
+    let reasons: string[] = [];
+    expect(() => {
+      reasons = armPlanExportBlockReasons(withHostile);
+    }).not.toThrow();
+    expect(reasons).toEqual(['Ось humerus high', 'Н1: sets != workSets']);
+    expect(isArmPlanExportBlocked(withHostile)).toBe(true);
+
+    // Только враждебный объект без валидных строк: safeString → '' → фильтр → пусто
+    // (экспорт не блокируется мусором, гейт не бросает).
+    const onlyHostile: any = { validation: { blocked: [hostile], errors: [hostile] } };
+    expect(armPlanExportBlockReasons(onlyHostile)).toEqual([]);
+    expect(isArmPlanExportBlocked(onlyHostile)).toBe(false);
+
+    // Пустые/пробельные/дубли отбрасываются, порядок валидных строк сохраняется.
+    const dedup: any = {
+      validation: {
+        blocked: ['  причина  ', '', 'причина', 'причина'],
+        errors: [null, undefined, ' причина ', '  '],
+      },
+    };
+    expect(armPlanExportBlockReasons(dedup)).toEqual(['причина']);
   });
 
   it('PRO-сводка WAF: approxNote/eligibilityNote добавляются и экранируются', () => {

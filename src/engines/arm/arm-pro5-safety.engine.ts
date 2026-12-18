@@ -179,11 +179,16 @@ export function flexorPronatorEccentric(): { name: string; sets: number; reps: s
  * - 'axis' (ось разорвана) → wristElbowShoulderAligned: false;
  * - 'wrist' (запястье позади) → wristBehindShoulder: true;
  * - 'shoulder' (плечо внутрь) → trunkRotatedTowardAttack: true (плечо внутрь ≈ ротация в атаку);
- * - 'warmup' провален → coldNoWarmup: true; пройден → warmupDone: true;
+ * - 'warmup' провален → coldNoWarmup: true; пройден явно (passedIds) → warmupDone: true;
  * - 'elbow' (локоть едет) — прямого флага оси нет, честно не маппим.
+ * Пустой failed не значит «разминка сделана»: warmupDone только при явном проходе.
  */
-export function humerusChecksToAxis(failedIds: string[]): { axisCheck?: Pro5AxisInput; warmupDone?: true } {
+export function humerusChecksToAxis(
+  failedIds: string[],
+  passedIds: string[] = [],
+): { axisCheck?: Pro5AxisInput; warmupDone?: true } {
   const failed = new Set((failedIds || []).map(String));
+  const passed = new Set((passedIds || []).map(String));
   const axisCheck: Pro5AxisInput = {};
   if (failed.has('axis')) axisCheck.wristElbowShoulderAligned = false;
   if (failed.has('wrist')) axisCheck.wristBehindShoulder = true;
@@ -191,7 +196,7 @@ export function humerusChecksToAxis(failedIds: string[]): { axisCheck?: Pro5Axis
   if (failed.has('warmup')) axisCheck.coldNoWarmup = true;
   const out: { axisCheck?: Pro5AxisInput; warmupDone?: true } = {};
   if (Object.keys(axisCheck).length > 0) out.axisCheck = axisCheck;
-  if (!failed.has('warmup')) out.warmupDone = true;
+  if (passed.has('warmup') && !failed.has('warmup')) out.warmupDone = true;
   return out;
 }
 
@@ -202,9 +207,14 @@ export function readHumerusBridge(
   try {
     const raw = getItem('he_arm_humerus_checks');
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { failed?: unknown };
-    if (!parsed || !Array.isArray(parsed.failed)) return null;
-    const mapped = humerusChecksToAxis(parsed.failed as string[]);
+    const parsed = JSON.parse(raw) as { failed?: unknown; passed?: unknown };
+    if (!parsed || typeof parsed !== 'object') return null;
+    const hasFailed = Array.isArray(parsed.failed);
+    const hasPassed = Array.isArray(parsed.passed);
+    if (!hasFailed && !hasPassed) return null;
+    const failed = hasFailed ? (parsed.failed as string[]) : [];
+    const passed = hasPassed ? (parsed.passed as string[]) : [];
+    const mapped = humerusChecksToAxis(failed, passed);
     if (!mapped.axisCheck && mapped.warmupDone !== true) return null;
     const out: { armAxisCheck?: Pro5AxisInput; armWarmupDone?: true } = {};
     if (mapped.axisCheck) out.armAxisCheck = mapped.axisCheck;

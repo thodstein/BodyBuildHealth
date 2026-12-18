@@ -11,7 +11,8 @@ import { ruCount, RU_FLAGS, RU_POINTS } from '../ru-plural';
 import { planBilateralVolume } from './arm-bilateral.engine';
 import { buildSupermatchPlan } from './arm-supermatch.engine';
 import { buildStrapSession } from './arm-start-strap.engine';
-import { planSparring } from './arm-sparring.engine';
+import { planSparring, normalizeSparringIntensity } from './arm-sparring.engine';
+import { isIsoDate, localIsoDate } from '../../core/local-date';
 import { workMaxFromBenchmarks, ensureRadialFingers } from './arm-load-quant.engine';
 import { autoregArmFromDiary } from './arm-diary-autoreg.engine';
 import { planWeightCut, weeksUntilStart, prepPhaseForWeeksOut, legsAnchorBlock } from './arm-competition-prep.engine';
@@ -95,8 +96,7 @@ function warmupKindFromCharacter(raw: unknown): WarmupSessionKind | null {
  * считаются типом дня.
  */
 export function resolveArmWarmupKind(input?: unknown): WarmupSessionKind {
-  const raw: Record<string, unknown> =
-    input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
+  const raw: Record<string, unknown> = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
   const explicit = String(raw['warmupKind'] ?? '')
     .trim()
     .toLowerCase();
@@ -115,6 +115,93 @@ export function resolveArmWarmupKind(input?: unknown): WarmupSessionKind {
   if (discipline === 'armlifting') return 'grip';
   if (discipline === 'hybrid') return 'grip';
   return 'heavy';
+}
+
+interface ArmCompetitionCutContext {
+  weeksOut: number | null;
+  phase: ReturnType<typeof prepPhaseForWeeksOut> | null;
+  cut: ReturnType<typeof planWeightCut> | null;
+  note: string;
+}
+
+/**
+ * Контекст весогонки/фазы: считается только по реальной дате старта
+ * (weeksUntilStart > 0). Без даты (только targetWeightKg) или с битой датой —
+ * честная пометка вместо фейковой «1 недели до пика». null — PRO-полей нет.
+ */
+function resolveCompetitionCut(input: ArmBuilderInput): ArmCompetitionCutContext | null {
+  const rawDate = typeof input.competitionDateIso === 'string' ? input.competitionDateIso.trim() : '';
+  const hasTarget = input.targetWeightKg != null;
+  if (!rawDate && !hasTarget) return null;
+  if (!rawDate) {
+    return {
+      weeksOut: null,
+      phase: null,
+      cut: null,
+      note: 'Сгонка: дата старта не задана — фаза не рассчитана.',
+    };
+  }
+  // Past-date clamp: weeksUntilStart клампит прошлое (и сегодняшний таймстемп)
+  // к 1 («срочный пик») — поэтому фазу/сгонку считаем только если ЛОКАЛЬНЫЙ
+  // календарный день старта строго позже сегодняшнего. Дата-only — как есть,
+  // таймстемп — его локальный календарный день.
+  let invalidDate = false;
+  let startDay: string | null = null;
+  const trimmedDate = rawDate;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate)) {
+    if (isIsoDate(trimmedDate)) startDay = trimmedDate;
+    else invalidDate = true;
+  } else {
+    const prefix = trimmedDate.slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(prefix) && !isIsoDate(prefix)) {
+      invalidDate = true;
+    } else {
+      const ms = Date.parse(trimmedDate);
+      if (!Number.isFinite(ms)) invalidDate = true;
+      else {
+        const d = new Date(ms);
+        if (!Number.isFinite(d.getTime())) invalidDate = true;
+        else {
+          const pad = (n: number) => String(n).padStart(2, '0');
+          startDay = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        }
+      }
+    }
+  }
+  if (invalidDate || !startDay) {
+    return {
+      weeksOut: null,
+      phase: null,
+      cut: null,
+      note: 'Сгонка: дата старта некорректна — фаза не рассчитана.',
+    };
+  }
+  if (startDay <= localIsoDate()) {
+    return {
+      weeksOut: null,
+      phase: null,
+      cut: null,
+      note: 'Сгонка: дата старта уже прошла или сегодня — фаза и весогонка не рассчитаны.',
+    };
+  }
+  const weeksOut = weeksUntilStart(undefined, rawDate);
+  if (weeksOut == null || !Number.isFinite(weeksOut) || weeksOut <= 0) {
+    return {
+      weeksOut: null,
+      phase: null,
+      cut: null,
+      note: 'Сгонка: дата старта некорректна — фаза не рассчитана.',
+    };
+  }
+  const phase = prepPhaseForWeeksOut(weeksOut);
+  const bw = input.bodyWeightKg ?? 80;
+  const cut = planWeightCut({
+    startKg: bw,
+    targetKg: input.targetWeightKg ?? bw,
+    weeksOut,
+    sex: input.sex || 'male',
+  });
+  return { weeksOut, phase, cut, note: `До старта ${weeksOut} нед (${phase}) · ${cut.note}` };
 }
 
 export function applyArmPro(input: ArmBuilderInput): ArmProResult {
@@ -164,15 +251,21 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       const wafParts = [
         `WAF ${card.ageGroup} · кат. ${card.weightClass.label} кг · зачётов: ${card.entriesCount} (${card.arms.join('+')}) · ${card.weighInNote}`,
       ];
+      if (card.weightNote) wafParts.push(card.weightNote);
       if (card.eligibilityNote) wafParts.push(card.eligibilityNote);
       if (card.approxNote) wafParts.push(card.approxNote);
       wafLine = wafParts.join(' · ');
       rationale.push(wafLine);
-      if (!card.weightClass.fits) warnings.push(`WAF: перевес ${Math.abs(card.weightClass.deltaKg).toFixed(1)} кг — см. весогонку.`);
+      if (!card.weightClass.fits)
+        warnings.push(`WAF: перевес ${Math.abs(card.weightClass.deltaKg).toFixed(1)} кг — см. весогонку.`);
       else if (card.weightClass.label !== 'Open' && card.weightClass.deltaKg < 1)
-        warnings.push(`WAF: запас всего ${card.weightClass.deltaKg.toFixed(1)} кг до ${card.weightClass.label} — контроль веса.`);
+        warnings.push(
+          `WAF: запас всего ${card.weightClass.deltaKg.toFixed(1)} кг до ${card.weightClass.label} — контроль веса.`,
+        );
     }
-  } catch { /* WAF опционален */ }
+  } catch {
+    /* WAF опционален */
+  }
 
   // B. Двусторонность
   try {
@@ -186,9 +279,12 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       });
       bilateralLine = `L/R: ${b.note} (слабая ${b.weakArm} ${b.weakSets} / сильная ${b.strongSets})`;
       rationale.push(bilateralLine);
-      if (b.asymmetryPct != null && b.asymmetryPct >= 12) warnings.push(`Асимметрия ${b.asymmetryPct}% — добивка слабой руки.`);
+      if (b.asymmetryPct != null && b.asymmetryPct >= 12)
+        warnings.push(`Асимметрия ${b.asymmetryPct}% — добивка слабой руки.`);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
 
   // F. Бенчи → workMax (оценочно, не затирает явный workMax билдера)
   try {
@@ -197,7 +293,9 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       const keys = Object.keys(workMaxPatch);
       if (keys.length) rationale.push(`Бенчи → веса: ${keys.map((k) => `${k}=${workMaxPatch[k]}`).join(', ')}`);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
 
   // G. Дневник → авторегуляция
   try {
@@ -218,9 +316,13 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
           warnings.push(`CNS: ${cns.heavyDays} тяжёлых за 7 дней — план ×${cns.volumeMult}.`);
           if (!cnsLine) cnsLine = cns.note;
         }
-      } catch { /* опционально */ }
+      } catch {
+        /* опционально */
+      }
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
 
   // C. Суперматч
   try {
@@ -229,7 +331,9 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       supermatchLine = `Суперматч: ${sm.rounds.length} раундов, TUT ${sm.totalTimeUnderTensionSec}с — ${sm.note}`;
       rationale.push(supermatchLine);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
 
   // D. Ремень
   try {
@@ -237,13 +341,16 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       const strap = buildStrapSession(input.level);
       rationale.push(`Ремень: ${strap.totalHolds} удержаний — ${strap.note}`);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
 
   // E. Спарринг-гейт
   try {
-    if (input.sparring && input.sparring.intensityPct != null) {
+    const sparPct = input.sparring ? normalizeSparringIntensity(input.sparring.intensityPct) : null;
+    if (input.sparring && sparPct != null) {
       const sp = planSparring({
-        intensityPct: input.sparring.intensityPct,
+        intensityPct: sparPct,
         level: input.level,
         partnerDeltaKg: input.sparring.partnerDeltaKg ?? 0,
         sessionsThisWeek: input.sparring.sessionsThisWeek ?? 0,
@@ -252,26 +359,30 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       rationale.push(sparringLine);
       if (!sp.allowed) warnings.push(...sp.warnings.map((w) => `Спарринг: ${w}`));
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
 
   // H. Весогонка + календарь + ноги-якорь
   let legsAnchorSets = 0;
   try {
-    if (input.competitionDateIso || input.targetWeightKg != null) {
-      const weeksOut = weeksUntilStart(undefined, input.competitionDateIso);
-      const phase = prepPhaseForWeeksOut(weeksOut);
-      const bw = input.bodyWeightKg ?? 80;
-      const cut = planWeightCut({ startKg: bw, targetKg: input.targetWeightKg ?? bw, weeksOut, sex: input.sex || 'male' });
-      cutLine = `До старта ${weeksOut} нед (${phase}) · ${cut.note}`;
+    const ctx = resolveCompetitionCut(input);
+    if (ctx) {
+      cutLine = ctx.note;
       rationale.push(cutLine);
-      if (cut.status === 'too_fast') warnings.push(`Сгонка: ${cut.note}`);
-      // тейпер-подсказка при близком старте
-      if (phase === 'peak' || phase === 'taper') rationale.push('Близкий старт — держите side минимум, только техника+изометрия.');
+      if (ctx.cut) {
+        if (ctx.cut.status === 'too_fast') warnings.push(`Сгонка: ${ctx.cut.note}`);
+        // тейпер-подсказка при близком старте (только когда фаза реально рассчитана)
+        if (ctx.phase === 'peak' || ctx.phase === 'taper')
+          rationale.push('Близкий старт — держите side минимум, только техника+изометрия.');
+      }
     }
     // ноги-якорь всегда считаем (мини-блок дешёвый)
     const legs = legsAnchorBlock(input.level);
     legsAnchorSets = legs.reduce((s, e) => s + e.sets, 0);
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
 
   // I. Видео-трек
   try {
@@ -284,7 +395,9 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
         rationale.push(videoLine);
       }
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
 
   // J. Помост-подсказка для армлифтинга (план попыток по RT-цели из workMax)
   try {
@@ -295,7 +408,9 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
         if (att.length === 3) rationale.push(`Помост RT: попытки ${att.join(' / ')} кг (90/96/102% цели).`);
       }
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
 
   // TOP T1–T8: аддитивная связка (всё try/catch, вход — через as any чтобы не менять ArmBuilderInput)
   try {
@@ -311,7 +426,9 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       matchupLine = `Матчап: ${mp.note}`;
       rationale.push(matchupLine);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     const ex = input as unknown as Record<string, unknown>;
     if (ex['explosivePct'] != null || ex['rfd'] === true) {
@@ -324,7 +441,9 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       rfdLine = `RFD: ${rfd.note}`;
       rationale.push(rfdLine);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     const ex = input as unknown as Record<string, unknown>;
     if (ex['gripWeek'] != null || ex['gripPhase'] != null || ex['gripAuto'] === true) {
@@ -332,14 +451,22 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       gripRpeLine = `Grip-RPE: ${g.note}${ex['gripAuto'] === true && ex['gripWeek'] == null && ex['gripPhase'] == null ? ' (авто-волна по неделям плана)' : ''}`;
       rationale.push(gripRpeLine);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     const ex = input as unknown as Record<string, unknown>;
     if (ex['ladderFrom'] != null) {
-      ladderLine = ladderAdvice(String(ex['ladderFrom']), Number(ex['ladderValue'] ?? 0), String((input as { sex?: string }).sex ?? 'male'));
+      ladderLine = ladderAdvice(
+        String(ex['ladderFrom']),
+        Number(ex['ladderValue'] ?? 0),
+        String((input as { sex?: string }).sex ?? 'male'),
+      );
       rationale.push(ladderLine);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     const ex = input as unknown as Record<string, unknown>;
     if (ex['contestSim'] === true) {
@@ -354,7 +481,9 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       simLine = sim.note;
       rationale.push(`Contest-sim: ${sim.note}`);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     if ((input as { ageYears?: number }).ageYears != null && Number((input as { ageYears?: number }).ageYears) >= 40) {
       const lon = buildLongevityPlan({ ageYears: Number((input as { ageYears?: number }).ageYears) });
@@ -362,15 +491,22 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       rationale.push(longevityLine);
       volumeMult = Math.min(volumeMult, lon.volumeMult);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     const ex = input as unknown as Record<string, unknown>;
     if (ex['tableSession'] != null || ex['tendonFuel'] === true) {
-      const f = buildTendonFuel({ bodyWeightKg: Number((input as { bodyWeightKg?: number }).bodyWeightKg ?? 80), tableSession: ex['tableSession'] !== false });
+      const f = buildTendonFuel({
+        bodyWeightKg: Number((input as { bodyWeightKg?: number }).bodyWeightKg ?? 80),
+        tableSession: ex['tableSession'] !== false,
+      });
       fuelLine = f.note;
       rationale.push(fuelLine);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     const ex = input as unknown as Record<string, unknown>;
     if (ex['cnsCheck'] === true) {
@@ -384,14 +520,21 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       volumeMult = Math.min(volumeMult, c.volumeMult);
       if (!c.allowed) warnings.push(`CNS: ${c.rules.join(' ')}`);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     if ((input as { leftKg?: number }).leftKg != null || (input as { rightKg?: number }).rightKg != null) {
-      const lr = planLrSplit({ leftKg: Number((input as { leftKg?: number }).leftKg), rightKg: Number((input as { rightKg?: number }).rightKg) });
+      const lr = planLrSplit({
+        leftKg: Number((input as { leftKg?: number }).leftKg),
+        rightKg: Number((input as { rightKg?: number }).rightKg),
+      });
       lrLine = lr.note;
       if (lr.asymmetryPct != null && lr.asymmetryPct >= 7) rationale.push(`L/R сплит: ${lr.note}`);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     const ex = input as unknown as Record<string, unknown>;
     if (Array.isArray(ex['bouts'])) {
@@ -400,7 +543,9 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       rationale.push(`Table-IQ: ${iq.note}`);
       for (const l of iq.levers.slice(0, 1)) rationale.push(`Table-IQ рычаг: ${l}`);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     const ex = input as unknown as Record<string, unknown>;
     if (ex['calStartIso'] != null) {
@@ -415,7 +560,9 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       calendarLine = cal.note;
       rationale.push(`Календарь: ${cal.note}`);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   // CYCLES: именной цикл (библиотека) — строка + fit-предупреждение без согласия
   try {
     const ex = input as unknown as Record<string, unknown>;
@@ -428,7 +575,9 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
         if (fit.needsConsent && !(ex as Record<string, unknown>)['cycleConsent']) warnings.push(`Цикл: ${fit.note}`);
       }
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   // CoC-лестница IronMind (при заданном рабочем уровне)
   try {
     const ex = input as unknown as Record<string, unknown>;
@@ -438,11 +587,18 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       rationale.push(cocLine);
       try {
         const ph = String((input as { goal?: string }).goal || 'strength');
-        const wp = cocWeekProtocol(ph === 'peaking' ? 'peaking' : ph === 'strength' ? 'intensification' : 'accumulation', String(ex['cocWorking']));
+        const wp = cocWeekProtocol(
+          ph === 'peaking' ? 'peaking' : ph === 'strength' ? 'intensification' : 'accumulation',
+          String(ex['cocWorking']),
+        );
         rationale.push(`CoC-неделя: ${wp.sets} — ${wp.note}`);
-      } catch { /* опционально */ }
+      } catch {
+        /* опционально */
+      }
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   // Flat pyramid Bompa (при явном включении)
   try {
     const ex = input as unknown as Record<string, unknown>;
@@ -452,14 +608,24 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       pyramidLine = `Flat pyramid: ${adv.prescription}. ${adv.note}`;
       rationale.push(pyramidLine);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   // Режимы школ Larratt/Brzenk/Акимов
   try {
     const ex = input as unknown as Record<string, unknown>;
-    if (ex['bloodflow'] === true || ex['heavySingles'] === true || ex['pumpkinArm'] != null || ex['neverFail'] === true || ex['brzenkMode'] === true || ex['akimovHook'] === true) {
+    if (
+      ex['bloodflow'] === true ||
+      ex['heavySingles'] === true ||
+      ex['pumpkinArm'] != null ||
+      ex['neverFail'] === true ||
+      ex['brzenkMode'] === true ||
+      ex['akimovHook'] === true
+    ) {
       const r = planArmRegimen({
         bloodflow: ex['bloodflow'] === true,
-        pumpkinArm: (ex['pumpkinArm'] === 'left' || ex['pumpkinArm'] === 'right' ? ex['pumpkinArm'] : null) as 'left' | 'right' | null,
+        pumpkinArm: (ex['pumpkinArm'] === 'left' || ex['pumpkinArm'] === 'right' ? ex['pumpkinArm'] : null) as
+          'left' | 'right' | null,
         neverFail: ex['neverFail'] === true,
         heavySingles: ex['heavySingles'] === true,
         brzenkMode: ex['brzenkMode'] === true,
@@ -473,7 +639,9 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       for (const wmsg of r.warnings) warnings.push(`Режим: ${wmsg}`);
       regimenLine = r.lines[0] || null;
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   // Humerus-axis 2026 (при явном чек-листе позиции)
   try {
     const ex = input as unknown as Record<string, unknown>;
@@ -483,7 +651,9 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       rationale.push(axisLine);
       for (const wmsg of a.warnings) warnings.push(`Ось: ${wmsg}`);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   // Медли ArmliftingUSA
   try {
     const ex = input as unknown as Record<string, unknown>;
@@ -493,15 +663,21 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
         const rot = medleyRotationForWeek(m.id, Number((input as { weeks?: number }).weeks || 1));
         medleyLine = `Медли: ${m.note} Ротация недели → ${rot}.`;
         rationale.push(medleyLine);
-        const att = (input as unknown as { medleyAttempts?: Array<{ eventIdx: number; weightKg: number; success: boolean }> }).medleyAttempts;
+        const att = (
+          input as unknown as { medleyAttempts?: Array<{ eventIdx: number; weightKg: number; success: boolean }> }
+        ).medleyAttempts;
         if (Array.isArray(att) && att.length > 0) {
           const sim = simulateMedley(m.id, att);
           medleyLine += ` Факт: ${sim.best.join(' + ')} = ${sim.total}.`;
-          rationale.push(`Медли-факт: лучшие ${sim.best.join(' + ')} = ${sim.total} (${sim.done.some(Boolean) ? 'есть срывы — opener занизить' : 'все события открыты'}).`);
+          rationale.push(
+            `Медли-факт: лучшие ${sim.best.join(' + ')} = ${sim.total} (${sim.done.some(Boolean) ? 'есть срывы — opener занизить' : 'все события открыты'}).`,
+          );
         }
       }
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   // FOR-7 (гейт уровня/CNS)
   try {
     const ex = input as unknown as Record<string, unknown>;
@@ -513,18 +689,24 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
       rationale.push(`FOR rebound: ${p.rebound} ${p.retest}`);
       if (!g.allowed) for (const wmsg of g.warnings) warnings.push(`FOR: ${wmsg}`);
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     const kind = resolveArmWarmupKind(input);
     const w = buildArmWarmup(kind);
     const checklist = w.steps.map((s) => s.title).join(' → ');
     rationale.push(`Разминка (${kind}, ${w.minutes} мин): ${w.note} Чеклист: ${checklist}.`);
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
 
   // F-добавка: radial/fingers напоминалка (сам пул правит билдер через ensureRadialFingers в FullArm)
   try {
     void ensureRadialFingers;
-  } catch { /* noop */ }
+  } catch {
+    /* noop */
+  }
 
   return {
     rationale,
@@ -565,7 +747,16 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
 // ── Структурированная PRO-сводка для тренера (JSON-экспорт, печать, UI) ──
 
 export interface ArmProSummary {
-  waf: { ageGroup: string; weightClass: string; entries: number; weighInNote: string; eligibilityNote?: string | null; simplified?: boolean; approxNote?: string | null } | null;
+  waf: {
+    ageGroup: string;
+    weightClass: string;
+    entries: number;
+    weighInNote: string;
+    eligibilityNote?: string | null;
+    simplified?: boolean;
+    approxNote?: string | null;
+    weightNote?: string | null;
+  } | null;
   bilateral: { asymmetryPct: number; weakArm: string; weakSets: number; strongSets: number } | null;
   cut: { weeksOut: number; phase: string; status: string; note: string } | null;
   supermatch: { rounds: number; tutSec: number } | null;
@@ -607,35 +798,75 @@ export function buildArmProSummary(input: ArmBuilderInput): ArmProSummary {
         para: (input.paraClass as never) ?? 'none',
         strapExpected: input.strapExpected,
       });
-      out.waf = { ageGroup: card.ageGroup, weightClass: card.weightClass.label, entries: card.entriesCount, weighInNote: card.weighInNote, eligibilityNote: card.eligibilityNote ?? null, simplified: !!card.simplified, approxNote: card.approxNote ?? null };
+      out.waf = {
+        ageGroup: card.ageGroup,
+        weightClass: card.weightClass.label,
+        entries: card.entriesCount,
+        weighInNote: card.weighInNote,
+        eligibilityNote: card.eligibilityNote ?? null,
+        simplified: !!card.simplified,
+        approxNote: card.approxNote ?? null,
+        weightNote: card.weightNote ?? null,
+      };
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     if (input.leftKg != null || input.rightKg != null) {
-      const b = planBilateralVolume({ leftKg: input.leftKg, rightKg: input.rightKg, dominantArm: input.dominantArm, baseSets: 10, mrvSets: 16 });
-      if (b.asymmetryPct != null && b.weakArm) out.bilateral = { asymmetryPct: b.asymmetryPct, weakArm: b.weakArm, weakSets: b.weakSets, strongSets: b.strongSets };
+      const b = planBilateralVolume({
+        leftKg: input.leftKg,
+        rightKg: input.rightKg,
+        dominantArm: input.dominantArm,
+        baseSets: 10,
+        mrvSets: 16,
+      });
+      if (b.asymmetryPct != null && b.weakArm)
+        out.bilateral = {
+          asymmetryPct: b.asymmetryPct,
+          weakArm: b.weakArm,
+          weakSets: b.weakSets,
+          strongSets: b.strongSets,
+        };
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
-    if (input.competitionDateIso || input.targetWeightKg != null) {
-      const weeksOut = weeksUntilStart(undefined, input.competitionDateIso);
-      const bw = input.bodyWeightKg ?? 80;
-      const cut = planWeightCut({ startKg: bw, targetKg: input.targetWeightKg ?? bw, weeksOut, sex: input.sex || 'male' });
-      out.cut = { weeksOut, phase: prepPhaseForWeeksOut(weeksOut), status: cut.status, note: cut.note };
+    const ctx = resolveCompetitionCut(input);
+    if (ctx) {
+      out.cut = {
+        weeksOut: ctx.weeksOut ?? 0,
+        phase: ctx.phase ?? 'none',
+        status: ctx.cut?.status ?? 'no_data',
+        note: ctx.cut?.note ?? ctx.note,
+      };
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     if (input.supermatch || (input.goal as string) === 'supermatch' || (input.goal as string) === 'endurance') {
       const sm = buildSupermatchPlan({ level: input.level, baseSets: 12 });
       out.supermatch = { rounds: sm.rounds.length, tutSec: sm.totalTimeUnderTensionSec };
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
-    if (input.sparring && input.sparring.intensityPct != null) {
-      const sp = planSparring({ intensityPct: input.sparring.intensityPct, level: input.level, partnerDeltaKg: input.sparring.partnerDeltaKg ?? 0, sessionsThisWeek: input.sparring.sessionsThisWeek ?? 0 });
+    const sparPct = input.sparring ? normalizeSparringIntensity(input.sparring.intensityPct) : null;
+    if (input.sparring && sparPct != null) {
+      const sp = planSparring({
+        intensityPct: sparPct,
+        level: input.level,
+        partnerDeltaKg: input.sparring.partnerDeltaKg ?? 0,
+        sessionsThisWeek: input.sparring.sessionsThisWeek ?? 0,
+      });
       out.sparring = { intensityPct: sp.intensityPct, allowed: sp.allowed, warnings: sp.warnings };
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     if (input.trackCsv) {
       const pts = parseArmTrackCsv(input.trackCsv);
@@ -643,7 +874,9 @@ export function buildArmProSummary(input: ArmBuilderInput): ArmProSummary {
       const traj = classifyArmTrajectory(pts);
       if (m && traj) out.video = { points: m.points, xLoop: m.xLoop, trajectory: traj };
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     if (input.diary && input.diary.length > 0) {
       const auto = autoregArmFromDiary(input.diary);
@@ -651,7 +884,9 @@ export function buildArmProSummary(input: ArmBuilderInput): ArmProSummary {
       const cns = cnsFromDiary(input.diary);
       if (cns.note) out.cns = { heavyDays: cns.heavyDays, volumeMult: cns.volumeMult, note: cns.note };
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     if ((input.discipline as string) === 'armlifting') {
       const merged: Record<string, number> = { ...workMaxFromBenchmarks(input.bench || {}), ...(input.workMax || {}) };
@@ -660,11 +895,17 @@ export function buildArmProSummary(input: ArmBuilderInput): ArmProSummary {
         const att = planAttempts(Number(rt));
         if (att.length === 3) {
           const wr = platformWrFor('rolling_thunder', input.sex || 'male');
-          out.attempts = { implement: 'rolling_thunder', attempts: att, wrPct: Math.round((Number(rt) / wr) * 1000) / 10 };
+          out.attempts = {
+            implement: 'rolling_thunder',
+            attempts: att,
+            wrPct: Math.round((Number(rt) / wr) * 1000) / 10,
+          };
         }
       }
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   // Интернет-циклы R5: те же движки, что в applyArmPro, но структурой.
   try {
     const cid = String((input as unknown as Record<string, unknown>)['cycleId'] || '');
@@ -673,29 +914,46 @@ export function buildArmProSummary(input: ArmBuilderInput): ArmProSummary {
       const fit = fitCycleToWeeks(c.id, Number((input as { weeks?: number }).weeks || 8));
       out.cycle = { id: c.id, name: c.name, weeks: c.weeks, fit: fit.fit, taperPreset: c.taperPreset };
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     const mid = String((input as unknown as Record<string, unknown>)['medleyId'] || '');
     const m = mid ? getMedley(mid) : undefined;
     if (m) {
-      const att = (input as unknown as { medleyAttempts?: Array<{ eventIdx: number; weightKg: number; success: boolean }> }).medleyAttempts;
-      const sim = Array.isArray(att) && att.length ? simulateMedley(m.id, att) : { best: m.events.map(() => 0), total: 0 };
+      const att = (
+        input as unknown as { medleyAttempts?: Array<{ eventIdx: number; weightKg: number; success: boolean }> }
+      ).medleyAttempts;
+      const sim =
+        Array.isArray(att) && att.length ? simulateMedley(m.id, att) : { best: m.events.map(() => 0), total: 0 };
       out.medley = { id: m.id, name: m.name, best: sim.best, total: sim.total };
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     const cw = String((input as unknown as Record<string, unknown>)['cocWorking'] || '');
     if (cw) {
       const t = planCocTriple(cw);
       out.coc = { working: t.work, challenge: t.challenge, note: t.note };
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   try {
     const ex = input as unknown as Record<string, unknown>;
-    if (ex['bloodflow'] === true || ex['heavySingles'] === true || ex['pumpkinArm'] != null || ex['neverFail'] === true || ex['brzenkMode'] === true || ex['akimovHook'] === true) {
+    if (
+      ex['bloodflow'] === true ||
+      ex['heavySingles'] === true ||
+      ex['pumpkinArm'] != null ||
+      ex['neverFail'] === true ||
+      ex['brzenkMode'] === true ||
+      ex['akimovHook'] === true
+    ) {
       const r = planArmRegimen({
         bloodflow: ex['bloodflow'] === true,
-        pumpkinArm: (ex['pumpkinArm'] === 'left' || ex['pumpkinArm'] === 'right' ? ex['pumpkinArm'] : null) as 'left' | 'right' | null,
+        pumpkinArm: (ex['pumpkinArm'] === 'left' || ex['pumpkinArm'] === 'right' ? ex['pumpkinArm'] : null) as
+          'left' | 'right' | null,
         neverFail: ex['neverFail'] === true,
         heavySingles: ex['heavySingles'] === true,
         brzenkMode: ex['brzenkMode'] === true,
@@ -705,6 +963,8 @@ export function buildArmProSummary(input: ArmBuilderInput): ArmProSummary {
       });
       out.regimen = { volumeMult: r.volumeMult, rirShift: r.rirShift, lines: r.lines };
     }
-  } catch { /* опционально */ }
+  } catch {
+    /* опционально */
+  }
   return out;
 }

@@ -3,6 +3,9 @@ import { buildArmPlan } from '../arm-builder.engine';
 import { validateArmPlan } from '../arm-validator.engine';
 import { ARM_SPLIT_PATTERNS } from '../arm-split-patterns';
 import { planBilateralVolume } from '../arm-bilateral.engine';
+import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
+
+const FUTURE_MEET = shiftIsoDate(localIsoDate(), 35);
 
 const TECHNIQUES = ['hook', 'toproll', 'press', 'balanced'] as const;
 const LEVELS = ['beginner', 'intermediate', 'advanced', 'enhanced'] as const;
@@ -22,7 +25,7 @@ function fullProInput(patternId: string, technique: string, level: string): any 
     sex: 'male',
     leftKg: 80,
     rightKg: 100,
-    competitionDateIso: '2026-10-15',
+    competitionDateIso: FUTURE_MEET,
     targetWeightKg: 85,
     supermatch: true,
     strapExpected: true,
