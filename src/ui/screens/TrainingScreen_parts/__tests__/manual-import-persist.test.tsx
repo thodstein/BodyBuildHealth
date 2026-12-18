@@ -36,6 +36,15 @@ describe('отчёт импорта CSV/XLSX после перехода в сп
     const csv = ['Неделя,День,Упражнение,Сеты,Повт', '1,День 1,Жим лёжа,3,8', '1,День 2,Приседания,4,5'].join('\n');
     chooseFile(input, fakeFile('plan.csv', csv));
 
+    // Сначала предпросмотр: запись — только по кнопке подтверждения.
+    const preview = await waitFor(() => {
+      const el = container.querySelector('[data-manual-import-preview="open"]') as HTMLElement | null;
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(loadUserPrograms()).toHaveLength(0);
+    fireEvent.click(preview.querySelector('[data-manual-import-confirm]') as HTMLElement);
+
     await waitFor(() => expect(loadUserPrograms()).toHaveLength(1));
 
     // Список программ заменил empty-state: карточка импорта теперь в обычной ветке.
@@ -66,5 +75,19 @@ describe('отчёт импорта CSV/XLSX после перехода в сп
     expect(lossesText).toContain('Направление программы не переносится');
     expect(lossesText).toContain('2 блока');
     expect(lossesText).toContain('Роль блока не переносится');
+
+    // Undo созданной программы доступен и в обычной ветке (статус поднят в панель):
+    // удаление возвращает пустую ветку, а info-статус переживает перемонтирование.
+    const undo = status.querySelector('[data-import-undo]') as HTMLElement | null;
+    expect(undo).toBeTruthy();
+    fireEvent.click(undo!);
+    await waitFor(() => expect(loadUserPrograms()).toHaveLength(0));
+    const info = await waitFor(() => {
+      const el = container.querySelector('[data-import-status="info"]') as HTMLElement | null;
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(info.textContent).toContain('Импорт отменён: созданная программа удалена');
+    expect(container.querySelectorAll('[data-manual-import]').length).toBe(1);
   });
 });

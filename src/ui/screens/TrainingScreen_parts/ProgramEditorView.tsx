@@ -28,6 +28,7 @@ import {
   MAX_BLOCKS_PER_DAY,
 } from './ProgramEditorComponents';
 import { NumericDraftInput } from './NumericDraftInput';
+import { EditorExportPanel } from './editor-panels/export-panel';
 import {
   PlanDiagnosticsPanel,
   InteractiveVolumePanel,
@@ -1601,6 +1602,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   };
   const [showMore, setShowMore] = useState(false);
   const [showTableView, setShowTableView] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const exportToggleRef = useRef<HTMLButtonElement | null>(null);
+  const exportPanelId = useId();
   const [savedFlash, setSavedFlash] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   // Единый конструктор: все шаги доступны всем — Профиль → Параметры → Недели
@@ -1818,6 +1822,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   const resetLocalUiForProgram = useCallback((nextProgram: UserProgram) => {
     setShowTableView(false);
     setShowMore(false);
+    setExportOpen(false);
     setEditorLibOpen(null);
     setProfileModalOpen(false);
     setCardioView(null);
@@ -2708,6 +2713,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   }, [dir, program]);
   const printProgram = useCallback(async () => {
     if (!beginExport('print')) return;
+    setExportOpen(false);
     try {
       const html = buildPrintedProgramHtml(program);
       const outcome = await printHtmlApk(html, exportBaseName + '.html', program.meta.title || 'Программа');
@@ -2718,6 +2724,112 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       endExport();
     }
   }, [program, showToast, beginExport, endExport, reportOutcome, exportBaseName]);
+  const exportHtml = useCallback(async () => {
+    if (!beginExport('html')) return;
+    setExportOpen(false);
+    try {
+      const html = buildProgramPrintHtmlFile(program, program.meta.level);
+      const outcome = await downloadHtml(exportBaseName + '.html', html);
+      reportOutcome(outcome, '🖨 HTML сохранён');
+    } catch {
+      showToast('⚠ Не удалось собрать HTML', 'error');
+    } finally {
+      endExport();
+    }
+  }, [program, exportBaseName, beginExport, endExport, reportOutcome, showToast]);
+  const exportCsv = useCallback(async () => {
+    if (!beginExport('csv')) return;
+    setExportOpen(false);
+    try {
+      const csv = buildProgramCsv(program);
+      const outcome = await downloadCsv(exportBaseName + '.csv', csv);
+      reportOutcome(outcome, '📄 CSV сохранён');
+    } catch {
+      showToast('⚠ Не удалось собрать CSV', 'error');
+    } finally {
+      endExport();
+    }
+  }, [program, exportBaseName, beginExport, endExport, reportOutcome, showToast]);
+  const exportXlsx = useCallback(async () => {
+    if (!beginExport('xlsx')) return;
+    setExportOpen(false);
+    try {
+      const xlsx = buildProgramXlsx(program, program.meta.level);
+      const outcome = await downloadXlsx(exportBaseName + '.xlsx', xlsx);
+      reportOutcome(outcome, '📊 XLSX сохранён');
+    } catch (e) {
+      showToast('⚠ Не удалось собрать XLSX: ' + (e as Error).message, 'error');
+    } finally {
+      endExport();
+    }
+  }, [program, exportBaseName, beginExport, endExport, reportOutcome, showToast]);
+  const exportJson = useCallback(async () => {
+    if (!beginExport('json')) return;
+    setExportOpen(false);
+    try {
+      const json = buildProgramJsonForCoach(program, program.meta.level);
+      const outcome = await downloadJson(exportBaseName + '-coach.json', json);
+      reportOutcome(outcome, '📤 JSON тренеру сохранён');
+    } catch {
+      showToast('⚠ Не удалось собрать JSON', 'error');
+    } finally {
+      endExport();
+    }
+  }, [program, exportBaseName, beginExport, endExport, reportOutcome, showToast]);
+  const exportIcs = useCallback(async () => {
+    if (!beginExport('ics')) return;
+    setExportOpen(false);
+    try {
+      const ics = buildProgramIcs(program, undefined, { startHour: icsHour, durationMin: icsDur });
+      const outcome = await downloadIcs(exportBaseName + '.ics', ics);
+      reportOutcome(outcome, '📅 ICS сохранён');
+    } catch {
+      showToast('⚠ Не удалось собрать ICS', 'error');
+    } finally {
+      endExport();
+    }
+  }, [program, icsHour, icsDur, exportBaseName, beginExport, endExport, reportOutcome, showToast]);
+  const exportData = useCallback(async () => {
+    if (!beginExport('qr')) return;
+    setExportOpen(false);
+    try {
+      const payload = buildProgramQrPayload(program);
+      const copied = await copyOrShareText(payload, 'Данные плана: ' + (program.meta.title || 'программа'));
+      if (copied === 'failed') {
+        showToast('⚠ Не удалось скопировать данные плана', 'error');
+        return;
+      }
+      if (isNativeApp()) {
+        showToast('🔗 Данные плана отправлены · импорт по QR не поддерживается');
+        return;
+      }
+      const dataUrl = await buildProgramQrDataUrl(program);
+      const w = window.open('', '_blank');
+      if (!w) {
+        showToast('🔗 Данные плана скопированы · импорта по QR нет');
+        return;
+      }
+      w.document.write(buildQrWindowHtml(program.meta.title, payload, dataUrl));
+      w.document.close();
+      showToast('🔗 Данные плана скопированы · импорта по QR нет');
+    } catch {
+      showToast('⚠ Не удалось подготовить данные плана', 'error');
+    } finally {
+      endExport();
+    }
+  }, [program, showToast, beginExport, endExport]);
+  // Панель экспорта: Escape закрывает её и возвращает фокус на кнопку «📤 Экспорт».
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      setExportOpen(false);
+      exportToggleRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [exportOpen]);
 
   return (
     <div
@@ -2934,32 +3046,28 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             padding: 3,
           }}
         >
-          {dir === 'bb' && (
-            <>
-              <button
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 5,
-                  padding: '5px 10px',
-                  borderRadius: 8,
-                  cursor: 'pointer',
-                  background: showTableView ? 'rgba(0,230,138,0.14)' : 'transparent',
-                  border: showTableView ? '1px solid rgba(0,230,138,0.30)' : '1px solid transparent',
-                  color: showTableView ? '#00e68a' : 'rgba(255,255,255,0.75)',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  minHeight: 44,
-                }}
-                onClick={() => setShowTableView((v) => !v)}
-                title={showTableView ? 'Переключить в редактор' : 'Показать таблицу плана'}
-              >
-                {showTableView ? '✏️ Редактор' : '📋 Таблица'}
-              </button>
-              <div style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.08)' }} />
-            </>
-          )}
+          <button
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 5,
+              padding: '5px 10px',
+              borderRadius: 8,
+              cursor: 'pointer',
+              background: showTableView ? 'rgba(0,230,138,0.14)' : 'transparent',
+              border: showTableView ? '1px solid rgba(0,230,138,0.30)' : '1px solid transparent',
+              color: showTableView ? '#00e68a' : 'rgba(255,255,255,0.75)',
+              fontSize: 11,
+              fontWeight: 700,
+              minHeight: 44,
+            }}
+            onClick={() => setShowTableView((v) => !v)}
+            title={showTableView ? 'Переключить в редактор' : 'Показать таблицу плана'}
+          >
+            {showTableView ? '✏️ Редактор' : '📋 Таблица'}
+          </button>
+          <div style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.08)' }} />
           <button
             className="editor-undo-btn"
             aria-label="Отменить последнее изменение"
@@ -3016,311 +3124,36 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             border: '1px solid rgba(255,255,255,0.06)',
             borderRadius: 10,
             padding: 3,
-            flexWrap: 'wrap',
           }}
         >
           <button
+            ref={exportToggleRef}
+            type="button"
+            data-editor-export-toggle=""
+            aria-haspopup="dialog"
+            aria-expanded={exportOpen}
+            aria-controls={exportOpen ? exportPanelId : undefined}
+            aria-label="Экспорт программы"
+            title="Экспорт: PDF, HTML, CSV, XLSX, JSON, ICS, данные"
+            onClick={() => setExportOpen((v) => !v)}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 4,
+              gap: 5,
               padding: '5px 10px',
               borderRadius: 8,
               cursor: 'pointer',
-              background: 'transparent',
-              border: '1px solid transparent',
-              color: '#a78bfa',
+              background: exportOpen ? 'rgba(0,230,138,0.14)' : 'transparent',
+              border: exportOpen ? '1px solid rgba(0,230,138,0.30)' : '1px solid transparent',
+              color: exportOpen ? '#00e68a' : 'rgba(255,255,255,0.75)',
               fontSize: 11,
               fontWeight: 700,
               minHeight: 44,
-              opacity: exportBusy !== null ? 0.55 : 1,
-            }}
-            onClick={printProgram}
-            disabled={exportBusy !== null}
-            title="Печать / PDF (на APK — файл + Share)"
-          >
-            {exportBusy === 'print' ? '⏳ PDF' : '🖨 PDF'}
-          </button>
-          <button
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 4,
-              padding: '5px 8px',
-              borderRadius: 8,
-              cursor: 'pointer',
-              background: 'transparent',
-              border: '1px solid transparent',
-              color: '#38bdf8',
-              fontSize: 11,
-              fontWeight: 700,
-              minHeight: 44,
-              opacity: exportBusy !== null || plCycleMissing ? 0.55 : 1,
-            }}
-            disabled={exportBusy !== null || plCycleMissing}
-            title={
-              plCycleMissing ? 'Цикл не найден — HTML-экспорт недоступен' : 'Скачать HTML файл для печати/отправки'
-            }
-            onClick={async () => {
-              if (!beginExport('html')) return;
-              try {
-                const html = buildProgramPrintHtmlFile(program, program.meta.level);
-                const outcome = await downloadHtml(exportBaseName + '.html', html);
-                reportOutcome(outcome, '🖨 HTML сохранён');
-              } catch {
-                showToast('⚠ Не удалось собрать HTML', 'error');
-              } finally {
-                endExport();
-              }
             }}
           >
-            {exportBusy === 'html' ? '⏳ HTML' : '🖨 HTML'}
+            {exportBusy !== null ? '⏳ Экспорт' : '📤 Экспорт'}
           </button>
-          <button
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 4,
-              padding: '5px 8px',
-              borderRadius: 8,
-              cursor: 'pointer',
-              background: 'transparent',
-              border: '1px solid transparent',
-              color: '#f59e0b',
-              fontSize: 11,
-              fontWeight: 700,
-              minHeight: 44,
-              opacity: exportBusy !== null || plCycleMissing ? 0.55 : 1,
-            }}
-            disabled={exportBusy !== null || plCycleMissing}
-            title={
-              plCycleMissing
-                ? 'Цикл не найден — CSV-экспорт недель недоступен'
-                : 'Скачать CSV (Неделя,День,Упражнение,Сеты×Повт,RIR,кг,%1RM,tempo)'
-            }
-            onClick={async () => {
-              if (!beginExport('csv')) return;
-              try {
-                const csv = buildProgramCsv(program);
-                const outcome = await downloadCsv(exportBaseName + '.csv', csv);
-                reportOutcome(outcome, '📄 CSV сохранён');
-              } catch {
-                showToast('⚠ Не удалось собрать CSV', 'error');
-              } finally {
-                endExport();
-              }
-            }}
-          >
-            {exportBusy === 'csv' ? '⏳ CSV' : '📄 CSV'}
-          </button>
-          <button
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 4,
-              padding: '5px 8px',
-              borderRadius: 8,
-              cursor: 'pointer',
-              background: 'transparent',
-              border: '1px solid transparent',
-              color: '#22c55e',
-              fontSize: 11,
-              fontWeight: 700,
-              minHeight: 44,
-              opacity: exportBusy !== null || plCycleMissing ? 0.55 : 1,
-            }}
-            disabled={exportBusy !== null || plCycleMissing}
-            title={
-              plCycleMissing
-                ? 'Цикл не найден — XLSX-экспорт недель недоступен'
-                : 'Скачать XLSX (лист Программа + Сводка)'
-            }
-            onClick={async () => {
-              if (!beginExport('xlsx')) return;
-              try {
-                const xlsx = buildProgramXlsx(program, program.meta.level);
-                const outcome = await downloadXlsx(exportBaseName + '.xlsx', xlsx);
-                reportOutcome(outcome, '📊 XLSX сохранён');
-              } catch (e) {
-                showToast('⚠ Не удалось собрать XLSX: ' + (e as Error).message, 'error');
-              } finally {
-                endExport();
-              }
-            }}
-          >
-            {exportBusy === 'xlsx' ? '⏳ XLSX' : '📊 XLSX'}
-          </button>
-          <button
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 4,
-              padding: '5px 8px',
-              borderRadius: 8,
-              cursor: 'pointer',
-              background: 'transparent',
-              border: '1px solid transparent',
-              color: '#a78bfa',
-              fontSize: 11,
-              fontWeight: 700,
-              minHeight: 44,
-              opacity: exportBusy !== null ? 0.55 : 1,
-            }}
-            disabled={exportBusy !== null}
-            onClick={async () => {
-              if (!beginExport('json')) return;
-              try {
-                const json = buildProgramJsonForCoach(program, program.meta.level);
-                const outcome = await downloadJson(exportBaseName + '-coach.json', json);
-                reportOutcome(outcome, '📤 JSON тренеру сохранён');
-              } catch {
-                showToast('⚠ Не удалось собрать JSON', 'error');
-              } finally {
-                endExport();
-              }
-            }}
-            title="JSON для тренера (enriched + volume analysis)"
-          >
-            {exportBusy === 'json' ? '⏳ JSON' : '📤 JSON'}
-          </button>
-          <NumericDraftInput
-            value={icsHour}
-            min={6}
-            max={22}
-            integer
-            onCommit={(v) => {
-              if (v !== undefined) setIcsHour(v);
-            }}
-            title="Час начала"
-            ariaLabel="Час начала тренировки"
-            style={{
-              width: 44,
-              padding: '4px 4px',
-              fontSize: 11,
-              minHeight: 44,
-              borderRadius: 6,
-              border: '1px solid rgba(255,255,255,0.12)',
-              background: 'rgba(0,0,0,0.25)',
-              color: '#fff',
-              textAlign: 'center',
-            }}
-          />
-          <NumericDraftInput
-            value={icsDur}
-            min={30}
-            max={180}
-            step={15}
-            integer
-            onCommit={(v) => {
-              if (v !== undefined) setIcsDur(v);
-            }}
-            title="Длительность мин"
-            ariaLabel="Длительность мин"
-            style={{
-              width: 50,
-              padding: '4px 4px',
-              fontSize: 11,
-              minHeight: 44,
-              borderRadius: 6,
-              border: '1px solid rgba(255,255,255,0.12)',
-              background: 'rgba(0,0,0,0.25)',
-              color: '#fff',
-              textAlign: 'center',
-            }}
-          />
-          <button
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 4,
-              padding: '5px 10px',
-              borderRadius: 8,
-              cursor: 'pointer',
-              background: 'transparent',
-              border: '1px solid transparent',
-              color: '#00e68a',
-              fontSize: 11,
-              fontWeight: 700,
-              minHeight: 44,
-              opacity: exportBusy !== null || plCycleMissing ? 0.55 : 1,
-            }}
-            disabled={exportBusy !== null || plCycleMissing}
-            title={plCycleMissing ? 'Цикл не найден — календарь собрать не из чего' : 'Скачать календарь (.ics)'}
-            onClick={async () => {
-              if (!beginExport('ics')) return;
-              try {
-                const ics = buildProgramIcs(program, undefined, { startHour: icsHour, durationMin: icsDur });
-                const outcome = await downloadIcs(exportBaseName + '.ics', ics);
-                reportOutcome(outcome, '📅 ICS сохранён');
-              } catch {
-                showToast('⚠ Не удалось собрать ICS', 'error');
-              } finally {
-                endExport();
-              }
-            }}
-          >
-            {exportBusy === 'ics' ? '⏳ ICS' : '📅 ICS'}
-          </button>
-          <button
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 4,
-              padding: '5px 8px',
-              borderRadius: 8,
-              cursor: 'pointer',
-              background: 'transparent',
-              border: '1px solid rgba(255,255,255,0.10)',
-              color: 'rgba(255,255,255,0.60)',
-              fontSize: 11,
-              minHeight: 44,
-              opacity: exportBusy !== null ? 0.55 : 1,
-            }}
-            disabled={exportBusy !== null}
-            title="Скопировать данные плана (JSON). Импорта по QR нет"
-            onClick={async () => {
-              if (!beginExport('qr')) return;
-              try {
-                const payload = buildProgramQrPayload(program);
-                const copied = await copyOrShareText(payload, 'Данные плана: ' + (program.meta.title || 'программа'));
-                if (copied === 'failed') {
-                  showToast('⚠ Не удалось скопировать данные плана', 'error');
-                  return;
-                }
-                if (isNativeApp()) {
-                  showToast('🔗 Данные плана отправлены · импорт по QR не поддерживается');
-                  return;
-                }
-                const dataUrl = await buildProgramQrDataUrl(program);
-                const w = window.open('', '_blank');
-                if (!w) {
-                  showToast('🔗 Данные плана скопированы · импорта по QR нет');
-                  return;
-                }
-                w.document.write(buildQrWindowHtml(program.meta.title, payload, dataUrl));
-                w.document.close();
-                showToast('🔗 Данные плана скопированы · импорта по QR нет');
-              } catch {
-                showToast('⚠ Не удалось подготовить данные плана', 'error');
-              } finally {
-                endExport();
-              }
-            }}
-          >
-            {exportBusy === 'qr' ? '⏳ Данные' : '🔗 Данные'}
-          </button>
-          {plCycleMissing && (
-            <span style={{ fontSize: 10, color: '#f59e0b', fontWeight: 700 }}>
-              ⚠ Цикл не найден — недели CSV/XLSX/HTML/ICS недоступны
-            </span>
-          )}
         </div>
         {(dir === 'bb' || dir === 'pl' || dir === 'arm' || dir === 'combat' || dir === 'hybrid') && (
           <span
@@ -3440,6 +3273,24 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           </span>
         )}
       </div>
+      {exportOpen && (
+        <EditorExportPanel
+          id={exportPanelId}
+          exportBusy={exportBusy}
+          plCycleMissing={plCycleMissing}
+          icsHour={icsHour}
+          icsDur={icsDur}
+          onIcsHourChange={setIcsHour}
+          onIcsDurChange={setIcsDur}
+          onPrint={printProgram}
+          onHtml={exportHtml}
+          onCsv={exportCsv}
+          onXlsx={exportXlsx}
+          onJson={exportJson}
+          onIcs={exportIcs}
+          onData={exportData}
+        />
+      )}
       {/* «Ещё» — вне шапки: развёрнутая сетка не должна висеть третьей
             экрана поверх контента. */}
       {showMore && (
@@ -4152,9 +4003,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               </div>
             );
           })()}
-          {showTableView && dir === 'bb' && program.bb && (
-            <PlanSummaryTable program={program} showWeek={execWeek} onShowWeekChange={setExecWeek} />
-          )}
+          {showTableView && <PlanSummaryTable program={program} showWeek={execWeek} onShowWeekChange={setExecWeek} />}
 
           {!showTableView && (
             <>

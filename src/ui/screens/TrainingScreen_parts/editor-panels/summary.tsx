@@ -1,12 +1,14 @@
 /**
  * editor-panels/summary.tsx — сводная таблица плана (мобильная).
  * F4.6: вынесено из ProgramEditorPanels.tsx.
+ * Модель всех направлений (BB/ARM/COMBAT/HYBRID/PL custom/PL LMS) — plan-summary-model.ts.
  */
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { CARD, DIM, DIM_STRONG, ACCENT } from '../training-ui';
 import { GROUP_RU } from '../program-types';
 import type { UserProgram } from '../../../../engines/user-program/user-program.types';
 import { PHASE_LABELS } from './shared';
+import { buildPlanSummaryModel } from './plan-summary-model';
 
 const PHASE_LABELS_SP = PHASE_LABELS;
 const CHAR_MAP: Record<string, string> = { тяж: '#ef4444', памп: '#3b82f6', лёг: '#6b7280' };
@@ -17,11 +19,28 @@ const PlanSummaryTableInner: React.FC<{
   onShowWeekChange?: (w: number) => void;
 }> = ({ program, showWeek = 1, onShowWeekChange }) => {
   const [expandedEx, setExpandedEx] = useState<string | null>(null);
-  const body = program.bb;
-  if (!body || !body.weeks || body.weeks.length === 0) return null;
+  const model = useMemo(() => buildPlanSummaryModel(program, showWeek), [program, showWeek]);
+  if (!model || model.weeks.length === 0) {
+    return (
+      <div
+        data-plan-summary-empty="1"
+        role="status"
+        style={{
+          ...CARD,
+          padding: 12,
+          borderLeft: '3px solid #00e68a',
+          fontSize: 12,
+          color: DIM,
+          lineHeight: 1.4,
+        }}
+      >
+        📋 Таблица недоступна: в программе нет недель для отображения — вернитесь в режим «✏️ Редактор».
+      </div>
+    );
+  }
 
-  const week = body.weeks.find((w) => w.week === showWeek) || body.weeks[0];
-  const totalWeeks = body.weeks.length;
+  const week = model.weeks.find((w) => w.week === showWeek) || model.weeks[0];
+  const totalWeeks = model.weeks.length;
   const DAY_NAMES = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'];
   const phaseColors: Record<string, string> = {
     accumulation: '#22c55e',
@@ -43,13 +62,13 @@ const PlanSummaryTableInner: React.FC<{
         }}
       >
         <div>
-          <span style={{ fontSize: 14, fontWeight: 800, color: ACCENT }}>📋 План: {program.meta.title}</span>
+          <span style={{ fontSize: 14, fontWeight: 800, color: ACCENT }}>📋 План: {model.title}</span>
           <span style={{ fontSize: 11, color: DIM, marginLeft: 8 }}>
             {totalWeeks} нед · {program.meta.daysPerWeek} дн/нед
           </span>
         </div>
         <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-          {body.weeks.map((w, i) => {
+          {model.weeks.map((w, i) => {
             const pc = phaseColors[w.phase] || '#666';
             return (
               <button
@@ -89,8 +108,8 @@ const PlanSummaryTableInner: React.FC<{
         Фаза: <b style={{ color: phaseColors[week.phase] || '#fff' }}>{PHASE_LABELS_SP[week.phase] || week.phase}</b>
         {week.deload && <span style={{ color: '#22c55e', marginLeft: 6 }}>🟢 Разгрузка</span>}
       </div>
-      {week.sessions.map((session, si) => {
-        const totalSets = session.blocks.reduce((s, b) => s + b.sets.length, 0);
+      {week.days.map((session, si) => {
+        const totalSets = session.blocks.reduce((s, b) => s + (b.setCount ?? b.sets.length), 0);
         return (
           <div
             key={si}
@@ -114,7 +133,7 @@ const PlanSummaryTableInner: React.FC<{
               }}
             >
               <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>
-                {DAY_NAMES[(session.dayOfWeek ?? si) % 7]} — {session.name || `День ${si + 1}`}
+                {DAY_NAMES[(session.dayOfWeek ?? si) % 7]} — {session.title || `День ${si + 1}`}
               </span>
               <span style={{ fontSize: 11, color: DIM }}>
                 {session.focus || ''} · {totalSets} подх.{session.estimatedMin ? ` · ~${session.estimatedMin}м` : ''}
@@ -170,11 +189,28 @@ const PlanSummaryTableInner: React.FC<{
               {session.blocks.map((block, bi) => {
                 const exId = `${si}-${bi}`;
                 const isExpanded = expandedEx === exId;
-                const chars = block.character || (block.role === 'primary' ? 'тяж' : 'памп');
+                const chars = block.character || (block.role ? (block.role === 'primary' ? 'тяж' : 'памп') : '');
                 const bs = block.sets;
                 const reps = bs[0]?.reps ?? '—';
+                const scheme = block.schemeLabel ?? `${bs.length}×${reps}`;
                 const rir = bs[0]?.rir ?? '—';
-                const wgt = bs[0]?.weight ? `${bs[0].weight}кг` : bs[0]?.pctOf1RM ? `${bs[0].pctOf1RM}%` : '—';
+                const firstSet = bs[0];
+                const wgt = firstSet?.weight ? (
+                  <>
+                    {`${firstSet.weight}кг`}
+                    {firstSet.pctLabel ? (
+                      <span style={{ display: 'block', fontSize: 9, color: DIM, lineHeight: 1.1 }}>
+                        {firstSet.pctLabel}
+                      </span>
+                    ) : null}
+                  </>
+                ) : firstSet?.pctOf1RM ? (
+                  `${firstSet.pctOf1RM}%`
+                ) : firstSet?.pctLabel ? (
+                  firstSet.pctLabel
+                ) : (
+                  '—'
+                );
                 const tmp = bs[0]?.tempo || block.tempoSpec || '—';
                 const rst = bs[0]?.restSec ? `${bs[0].restSec}с` : '—';
                 return (
@@ -219,9 +255,7 @@ const PlanSummaryTableInner: React.FC<{
                           </span>
                         )}
                       </span>
-                      <span style={{ width: 52, textAlign: 'center', color: ACCENT }}>
-                        {bs.length}×{reps}
-                      </span>
+                      <span style={{ width: 52, textAlign: 'center', color: ACCENT }}>{scheme}</span>
                       <span
                         style={{
                           width: 44,
@@ -243,7 +277,7 @@ const PlanSummaryTableInner: React.FC<{
                           color: CHAR_MAP[chars] || DIM,
                         }}
                       >
-                        {chars || block.type}
+                        {chars || block.type || '—'}
                       </span>
                     </div>
                     {isExpanded && (
@@ -265,10 +299,10 @@ const PlanSummaryTableInner: React.FC<{
                           <div style={{ fontSize: 11, color: DIM, fontStyle: 'italic' }}>{block.comment}</div>
                         )}
                         {block.repsRange && <div style={{ fontSize: 11, color: DIM }}>Диапазон: {block.repsRange}</div>}
-                        {block.warmupSets && block.warmupSets.length > 0 && (
-                          <div style={{ fontSize: 11, color: DIM }}>Разминка: {block.warmupSets.length} подх.</div>
+                        {(block.warmupSetsCount ?? 0) > 0 && (
+                          <div style={{ fontSize: 11, color: DIM }}>Разминка: {block.warmupSetsCount} подх.</div>
                         )}
-                        {bs.length > 1 && (
+                        {(bs.length > 1 || (bs[0]?.setCount ?? 1) > 1) && (
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 4 }}>
                             {bs.map((set, si2) => (
                               <span
@@ -282,20 +316,20 @@ const PlanSummaryTableInner: React.FC<{
                                   color: DIM_STRONG,
                                 }}
                               >
+                                {(set.setCount ?? 1) > 1 ? `${set.setCount}×` : ''}
                                 {set.reps}×R{set.rir ?? '—'}
                                 {set.weight ? `@${set.weight}кг` : ''}
+                                {set.pctLabel ? ` · ${set.pctLabel}` : ''}
                                 {set.note ? ` — ${set.note}` : ''}
                               </span>
                             ))}
                           </div>
                         )}
-                        {(block as any).techniques &&
-                          (block as any).techniques.length > 0 &&
-                          (block as any).techniques[0] !== 'none' && (
-                            <div style={{ fontSize: 11, color: '#a78bfa', marginTop: 4 }}>
-                              🔧 {(block as any).techniques.map((t: string) => t.replace(/_/g, ' ')).join(', ')}
-                            </div>
-                          )}
+                        {block.techniques && block.techniques.length > 0 && block.techniques[0] !== 'none' && (
+                          <div style={{ fontSize: 11, color: '#a78bfa', marginTop: 4 }}>
+                            🔧 {block.techniques.map((t) => t.replace(/_/g, ' ')).join(', ')}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

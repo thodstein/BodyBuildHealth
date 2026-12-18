@@ -75,7 +75,6 @@ import {
   ExerciseInfoPanel,
   ProgressionCoach,
   SplitConsultant,
-  PlanSummaryTable,
   AutoPeriodizationPanel,
   SubstitutionPanel,
 } from './editor-panels';
@@ -2135,6 +2134,16 @@ export const ProgramManagerPanel: React.FC = () => {
     [refresh, flash],
   );
 
+  /** Отмена уже созданной программы из ok-статуса импорта: перечитываем список,
+   *  чтобы счётчики/строки не держали удалённую программу. */
+  const handleManualImportUndone = useCallback(
+    (_id: string) => {
+      refresh();
+      flash('↩ Импорт отменён: программа удалена');
+    },
+    [refresh, flash],
+  );
+
   /** Полный бэкап планировщика: восстановлены сырые ключи (программы,
    *  чекпоинты, sidecar авто-перехода, undo-история) — перечитываем список. */
   const handleManualBackupRestored = useCallback(
@@ -3348,6 +3357,7 @@ export const ProgramManagerPanel: React.FC = () => {
 
         <ManualImportCard
           onImported={handleManualImport}
+          onImportUndone={handleManualImportUndone}
           status={manualImportStatus}
           onStatusChange={setManualImportStatus}
         />
@@ -3696,6 +3706,7 @@ export const ProgramManagerPanel: React.FC = () => {
 
       <ManualImportCard
         onImported={handleManualImport}
+        onImportUndone={handleManualImportUndone}
         status={manualImportStatus}
         onStatusChange={setManualImportStatus}
       />

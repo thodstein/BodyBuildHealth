@@ -2,17 +2,22 @@
  * ManualImportCard.tsx — импорт программы из CSV/XLSX (round-trip с экспортом
  * ручного конструктора: шаг «Итог» → CSV / XLSX).
  *
- * Парсинг — `manual-import.ts`, сохранение — `trySaveUserProgram`, чтобы не
- * показывать «сохранено», когда запись не легла (invalid / нет места).
+ * Парсинг — `manual-import.ts`, но файл не сохраняется сразу: сначала превью
+ * (`buildImportReport`), запись — только по кнопке «📥 Импортировать» через
+ * `trySaveUserProgram`, чтобы не показывать «сохранено», когда запись не легла
+ * (invalid / нет места). «Отмена» закрывает превью и ничего не пишет.
  *
- * После успешного парса статус показывает ОДНУ сводку (программ, недель,
+ * После успешного импорта статус показывает ОДНУ сводку (программ, недель,
  * сессий, подходов) и явный список потерь формата: туда попадает только то, что
  * действительно не переносится (направление, роли/тип блоков, суперсеты, заметка
  * подхода и доп. параметры техник, поля вне таблицы и meta). Холд, тип сета,
  * мульти-техники, заметки недели/сессии, dayOfWeek, deloadApplied, taperApplied, фокус дня и
  * техника блока (cue) переносятся и потерями не считаются. Числа берутся только из распарсенной программы — чего
  * парсер не сообщает (сколько в файле было суперсетов), помечается как «нет
- * данных», а не выдумывается.
+ * данных», а не выдумывается. Ещё в ok-статусе есть «↩ Отменить импорт»:
+ * удаляет ТОЛЬКО созданную этим импортом программу (`deleteUserProgramChecked` +
+ * `cleanupEvictedPrograms`), не трогая существующие; вытесненные лимитом 30
+ * старые программы не восстанавливаются — это сказано честно.
  *
  * Статус можно поднять в родителя (`status` + `onStatusChange`): карточка
  * размонтируется при переходе пустой ветки в список программ, и без этого
@@ -21,43 +26,126 @@
  */
 import React, { useRef, useState } from 'react';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
-import { trySaveUserProgram } from '../../../engines/user-program/program-store';
+import { deleteUserProgramChecked, trySaveUserProgram } from '../../../engines/user-program/program-store';
 import { ruCount, RU_APPROACHES, RU_BLOCKS, RU_PROGRAMS, RU_SESSIONS, RU_WEEKS } from '../../../engines/ru-plural';
 import { parseProgramCsv, parseProgramXlsx } from './manual-import';
 import { cleanupEvictedPrograms } from './eviction-cleanup';
-import { ACCENT, ACCENT_BORDER, BTN_PRIMARY, CARD, DIM, HINT_SM, ONE_LINE } from './ManualUI';
+import { ACCENT, ACCENT_BORDER, BTN, BTN_PRIMARY, CARD, DIM, DIM_STRONG, HINT_SM, ONE_LINE } from './ManualUI';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-/** Сводка успешного импорта: только то, что пришло из `parseProgramCsv`/`parseProgramXlsx`. */
+/** Сводка импорта: только то, что пришло из `parseProgramCsv`/`parseProgramXlsx`. */
 interface ImportSummary {
   title: string;
   programs: number;
   weeks: number;
   sessions: number;
+  blocks: number;
   sets: number;
 }
 
 /** Потеря формата CSV/XLSX: что не переносится и почему это видно пользователю. */
 interface ImportLoss {
   key:
-    | 'supersets'
-    | 'block-type'
-    | 'roles'
-    | 'direction'
-    | 'error-rows'
-    | 'set-extras'
-    | 'block-extras'
-    | 'schedule-notes'
-    | 'evicted';
+    'supersets' | 'block-type' | 'roles' | 'direction' | 'set-extras' | 'block-extras' | 'schedule-notes' | 'evicted';
   text: string;
 }
 
 export type ManualImportStatus =
-  { tone: 'ok'; summary: ImportSummary; losses: ImportLoss[] } | { tone: 'error'; text: string };
+  | {
+      tone: 'ok';
+      summary: ImportSummary;
+      losses: ImportLoss[];
+      /** id созданной импортом программы — для «↩ Отменить импорт». */
+      importedId?: string;
+      /** Сколько старых программ вытеснил лимит 30 при сохранении. */
+      evictedCount?: number;
+    }
+  | {
+      tone: 'error';
+      text: string;
+      /** Остаётся после неудачного undo: созданная программа ещё в хранилище — можно повторить. */
+      importedId?: string;
+      evictedCount?: number;
+    }
+  | { tone: 'info'; text: string };
+
+/**
+ * Чистый расчёт сводки и потерь формата по распарсенной программе.
+ * `evicted` сюда не входит: вытеснение лимита 30 известно только после
+ * фактической записи `trySaveUserProgram`.
+ */
+export function buildImportReport(program: UserProgram): { summary: ImportSummary; losses: ImportLoss[] } {
+  const weeks = program.bb?.weeks ?? [];
+  const sessions = weeks.reduce((sum, week) => sum + week.sessions.length, 0);
+  const blocks = weeks.reduce((sum, week) => sum + week.sessions.reduce((s, ses) => s + ses.blocks.length, 0), 0);
+  const sets = weeks.reduce(
+    (sum, week) => sum + week.sessions.reduce((s, ses) => s + ses.blocks.reduce((b, blk) => b + blk.sets.length, 0), 0),
+    0,
+  );
+  // Потери формата показываются одним списком; чисел не выдумываем: парсер
+  // не сообщает, сколько в файле было суперсетов, — это «нет данных».
+  // Направление в файле не выводится (`manual-import.ts`: meta.direction и
+  // body.direction всегда 'bb'), тип/роль блока — всегда accessory.
+  const losses: ImportLoss[] = [
+    {
+      key: 'supersets',
+      text: 'Суперсеты не переносятся — связь блоков в CSV/XLSX не читается (сколько их было в файле: нет данных).',
+    },
+    {
+      key: 'direction',
+      text:
+        'Направление программы не переносится: любая программа из CSV/XLSX сохраняется как ББ-программа — ' +
+        'ПЛ, армрестлинг, единоборства и гибрид не читаются (исходное направление в файле: нет данных).',
+    },
+    {
+      key: 'set-extras',
+      text:
+        'Заметка подхода и доп. параметры техник (вес/повторы дропа, мини-сеты, пауза) в CSV/XLSX не ' +
+        'передаются — колонок для них нет (сколько было в программе: нет данных).',
+    },
+    {
+      key: 'block-extras',
+      text:
+        'Обоснование, характер и правило прогрессии блока ' +
+        'в CSV/XLSX не передаются (сколько было в программе: нет данных).',
+    },
+    {
+      key: 'schedule-notes',
+      text:
+        'Метаданные программы (цель, уровень, автор, заметки тренера, расписание/schedule, микроцикл) ' +
+        'в CSV/XLSX не переносятся — импорт собирает ББ-программу с дефолтами (нет данных).',
+    },
+  ];
+  if (blocks > 0) {
+    losses.push({
+      key: 'block-type',
+      text: `Тип блока не переносится: ${ruCount(blocks, RU_BLOCKS)} → «аксессуар».`,
+    });
+    losses.push({
+      key: 'roles',
+      text:
+        `Роль блока не переносится: основной/аксессуар в CSV/XLSX не читается — ` +
+        `все ${ruCount(blocks, RU_BLOCKS)} → «аксессуар» (сколько было основными в файле: нет данных).`,
+    });
+  }
+  return {
+    summary: {
+      title: program.meta.title,
+      programs: 1,
+      weeks: weeks.length,
+      sessions,
+      blocks,
+      sets,
+    },
+    losses,
+  };
+}
 
 interface ManualImportCardProps {
   onImported: (program: UserProgram) => void;
+  /** Отмена уже созданной импортом программы (кнопка «↩ Отменить импорт»). */
+  onImportUndone?: (id: string) => void;
   /** Controlled-статус (поднят в ProgramManagerPanel): переживает размонтирование карточки. */
   status?: ManualImportStatus | null;
   onStatusChange?: (status: ManualImportStatus | null) => void;
@@ -65,6 +153,7 @@ interface ManualImportCardProps {
 
 export const ManualImportCard: React.FC<ManualImportCardProps> = ({
   onImported,
+  onImportUndone,
   status: statusProp,
   onStatusChange,
 }) => {
@@ -80,10 +169,22 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
   // Свёрнута по умолчанию: карточка нужна раз в жизни, а на первом экране держала
   // ~120px описания формата. Кнопка «📂» остаётся доступной и в свёрнутой строке.
   const [open, setOpen] = useState(false);
+  // Файл разобран, но ещё НЕ записан: предпросмотр до подтверждения.
+  const [pending, setPending] = useState<UserProgram | null>(null);
+  const pendingReport = pending ? buildImportReport(pending) : null;
+  // Защита от повторного подтверждения до перерисовки (два клика в одном тике):
+  // после успеха остаётся true до нового файла/отмены, после ошибки снимается.
+  const importingRef = useRef(false);
+
+  const resetInput = () => {
+    if (inputRef.current) inputRef.current.value = '';
+  };
 
   const handleFile = async (file: File) => {
+    importingRef.current = false;
     setBusy(true);
     setStatus(null);
+    setPending(null);
     try {
       if (file.size > MAX_FILE_BYTES) {
         setStatus({ tone: 'error', text: '⚠ Файл больше 5 МБ — это не похоже на экспорт программы.' });
@@ -99,9 +200,41 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
         setStatus({ tone: 'error', text: parsed.error });
         return;
       }
+      // Файл только разобран: показываем предпросмотр (что будет создано и что
+      // потеряется), запись — только по кнопке «📥 Импортировать».
+      setPending(parsed.program);
+    } catch (err) {
+      setStatus({
+        tone: 'error',
+        text: `⚠ Не удалось прочитать файл: ${err instanceof Error && err.message ? err.message : 'неизвестная ошибка'}`,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
 
-      const saved = trySaveUserProgram(parsed.program, 'Импорт CSV/XLSX');
+  const confirmImport = () => {
+    const program = pending;
+    if (!program || busy || importingRef.current) return;
+    importingRef.current = true;
+    setBusy(true);
+    let savedOk = false;
+    try {
+      let saved: ReturnType<typeof trySaveUserProgram>;
+      try {
+        saved = trySaveUserProgram(program, 'Импорт CSV/XLSX');
+      } catch (err) {
+        // Превью и pending не теряем: запись не легла, повторить можно.
+        setStatus({
+          tone: 'error',
+          text: `⚠ Не сохранено: не удалось записать программу${
+            err instanceof Error && err.message ? ` (${err.message})` : ''
+          } — повторите попытку.`,
+        });
+        return;
+      }
       if (!saved.ok) {
+        // Превью и pending не сбрасываем: пользователь может повторить попытку.
         setStatus({
           tone: 'error',
           text:
@@ -111,69 +244,13 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
         });
         return;
       }
+      savedOk = true;
       // Лимит 30 мог вытеснить старую программу: чистим её историю/точки,
       // чтобы сироты не занимали квоту, и честно сообщаем об этом.
       const evictedIds = saved.evictedIds ?? [];
       if (evictedIds.length) cleanupEvictedPrograms(evictedIds);
-
-      const weeks = parsed.program.bb?.weeks ?? [];
-      const sessions = weeks.reduce((sum, week) => sum + week.sessions.length, 0);
-      const blocks = weeks.reduce((sum, week) => sum + week.sessions.reduce((s, ses) => s + ses.blocks.length, 0), 0);
-      const sets = weeks.reduce(
-        (sum, week) =>
-          sum + week.sessions.reduce((s, ses) => s + ses.blocks.reduce((b, blk) => b + blk.sets.length, 0), 0),
-        0,
-      );
-      // Потери формата показываются одним списком; чисел не выдумываем: парсер
-      // не сообщает, сколько в файле было суперсетов, — это «нет данных».
-      // Направление в файле не выводится (`manual-import.ts`: meta.direction и
-      // body.direction всегда 'bb'), тип/роль блока — всегда accessory.
-      const losses: ImportLoss[] = [
-        {
-          key: 'supersets',
-          text: 'Суперсеты не переносятся — связь блоков в CSV/XLSX не читается (сколько их было в файле: нет данных).',
-        },
-        {
-          key: 'direction',
-          text:
-            'Направление программы не переносится: любая программа из CSV/XLSX сохраняется как ББ-программа — ' +
-            'ПЛ, армрестлинг, единоборства и гибрид не читаются (исходное направление в файле: нет данных).',
-        },
-        {
-          key: 'set-extras',
-          text:
-            'Заметка подхода и доп. параметры техник (вес/повторы дропа, мини-сеты, пауза) в CSV/XLSX не ' +
-            'передаются — колонок для них нет (сколько было в программе: нет данных).',
-        },
-        {
-          key: 'block-extras',
-          text:
-            'Обоснование, характер и правило прогрессии блока ' +
-            'в CSV/XLSX не передаются (сколько было в программе: нет данных).',
-        },
-        {
-          key: 'schedule-notes',
-          text:
-            'Метаданные программы (цель, уровень, автор, заметки тренера, расписание/schedule, микроцикл) ' +
-            'в CSV/XLSX не переносятся — импорт собирает ББ-программу с дефолтами (нет данных).',
-        },
-      ];
-      if (blocks > 0) {
-        losses.push({
-          key: 'block-type',
-          text: `Тип блока не переносится: ${ruCount(blocks, RU_BLOCKS)} → «аксессуар».`,
-        });
-        losses.push({
-          key: 'roles',
-          text:
-            `Роль блока не переносится: основной/аксессуар в CSV/XLSX не читается — ` +
-            `все ${ruCount(blocks, RU_BLOCKS)} → «аксессуар» (сколько было основными в файле: нет данных).`,
-        });
-      }
-      const errorRows = 0; // успешный парс ошибок строк не содержит: они отменяют импорт
-      if (errorRows > 0) {
-        losses.push({ key: 'error-rows', text: `Строки с ошибками: ${errorRows}` });
-      }
+      const report = buildImportReport(program);
+      const losses = [...report.losses];
       if (evictedIds.length > 0) {
         losses.push({
           key: 'evicted',
@@ -182,20 +259,60 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
       }
       setStatus({
         tone: 'ok',
-        summary: {
-          title: parsed.program.meta.title,
-          programs: 1,
-          weeks: weeks.length,
-          sessions,
-          sets,
-        },
+        summary: report.summary,
         losses,
+        importedId: program.meta.id,
+        evictedCount: evictedIds.length,
       });
-      onImported(parsed.program);
-    } catch (err) {
+      setPending(null);
+      resetInput();
+      onImported(program);
+    } finally {
+      // После успеха importingRef остаётся true (до выбора нового файла или
+      // отмены): синхронный повторный клик до перерисовки не запишет дважды.
+      if (!savedOk) importingRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const cancelImport = () => {
+    if (busy) return;
+    importingRef.current = false;
+    setPending(null);
+    resetInput();
+    setStatus({ tone: 'info', text: 'Импорт отменён — программа не создана.' });
+  };
+
+  const undoImport = () => {
+    const undoState = status && status.tone !== 'info' ? status : null;
+    if (busy || !undoState?.importedId) return;
+    const id = undoState.importedId;
+    const evictedCount = undoState.evictedCount ?? 0;
+    setBusy(true);
+    try {
+      // Удаляем только созданную этим импортом программу (id новый из парсера).
+      const removed = deleteUserProgramChecked(id);
+      if (!removed.ok) {
+        setStatus({
+          tone: 'error',
+          text: '⚠ Не удалось удалить созданную программу — проверьте хранилище и попробуйте ещё раз.',
+          importedId: id,
+          evictedCount,
+        });
+        return;
+      }
+      // Снимаем историю правок/чекпоинты/рантайм созданной программы.
+      cleanupEvictedPrograms([id]);
+      onImportUndone?.(id);
+      const evictedNote =
+        evictedCount > 0 ? ` Вытесненные из-за лимита 30 программы не восстанавливаются (${evictedCount}).` : '';
+      setStatus({ tone: 'info', text: `↩ Импорт отменён: созданная программа удалена.${evictedNote}` });
+    } catch {
       setStatus({
         tone: 'error',
-        text: `⚠ Не удалось прочитать файл: ${err instanceof Error && err.message ? err.message : 'неизвестная ошибка'}`,
+        text: '⚠ Не удалось удалить созданную программу — проверьте хранилище и попробуйте ещё раз.',
+        importedId: id,
+        evictedCount,
       });
     } finally {
       setBusy(false);
@@ -309,6 +426,86 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
         </div>
       )}
 
+      {pending && pendingReport && (
+        <div
+          data-manual-import-preview="open"
+          role="group"
+          aria-label="Предпросмотр импорта"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+            padding: '8px 10px',
+            borderRadius: 10,
+            border: `1px solid ${ACCENT_BORDER}`,
+            background: 'rgba(0,230,138,0.06)',
+            fontSize: 11,
+            lineHeight: 1.5,
+            minWidth: 0,
+          }}
+        >
+          <span style={{ fontWeight: 800, color: ACCENT, overflowWrap: 'anywhere' }}>
+            📥 Импорт: «{pendingReport.summary.title}»
+          </span>
+          <span style={{ fontSize: 10, color: DIM_STRONG }}>Направление: ББ (направление из файла не читается)</span>
+          <span data-import-preview-summary="1" style={{ color: '#fff', overflowWrap: 'anywhere' }}>
+            {ruCount(pendingReport.summary.programs, RU_PROGRAMS)} · {ruCount(pendingReport.summary.weeks, RU_WEEKS)} ·{' '}
+            {ruCount(pendingReport.summary.sessions, RU_SESSIONS)} · {ruCount(pendingReport.summary.blocks, RU_BLOCKS)}{' '}
+            · {ruCount(pendingReport.summary.sets, RU_APPROACHES)}
+          </span>
+          {pendingReport.losses.length > 0 && (
+            <span data-import-losses="1" style={{ display: 'flex', flexDirection: 'column', gap: 2, color: '#fbbf24' }}>
+              {pendingReport.losses.map((loss) => (
+                <span key={loss.key} data-import-loss={loss.key}>
+                  {'⚠ '}
+                  {loss.text}
+                </span>
+              ))}
+            </span>
+          )}
+          <span style={{ display: 'flex', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              data-manual-import-confirm="1"
+              disabled={busy}
+              aria-label="Импортировать программу"
+              onClick={confirmImport}
+              style={{
+                ...BTN_PRIMARY,
+                flex: '1 1 auto',
+                minHeight: 44,
+                padding: '8px 12px',
+                fontSize: 12,
+                fontWeight: 800,
+                opacity: busy ? 0.6 : 1,
+                cursor: busy ? 'wait' : 'pointer',
+              }}
+            >
+              📥 Импортировать
+            </button>
+            <button
+              type="button"
+              data-manual-import-cancel="1"
+              disabled={busy}
+              aria-label="Отменить импорт"
+              onClick={cancelImport}
+              style={{
+                ...BTN,
+                flex: '0 0 auto',
+                minHeight: 44,
+                padding: '8px 12px',
+                fontSize: 12,
+                fontWeight: 800,
+                opacity: busy ? 0.6 : 1,
+                cursor: busy ? 'wait' : 'pointer',
+              }}
+            >
+              Отмена
+            </button>
+          </span>
+        </div>
+      )}
+
       {status && (
         <div
           role={status.tone === 'error' ? 'alert' : 'status'}
@@ -316,9 +513,20 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
           style={{
             fontSize: 11,
             lineHeight: 1.5,
-            color: status.tone === 'error' ? '#fca5a5' : ACCENT,
-            background: status.tone === 'error' ? 'rgba(239,68,68,0.08)' : 'rgba(0,230,138,0.08)',
-            border: `1px solid ${status.tone === 'error' ? 'rgba(239,68,68,0.25)' : 'rgba(0,230,138,0.25)'}`,
+            color: status.tone === 'error' ? '#fca5a5' : status.tone === 'info' ? '#cbd5e1' : ACCENT,
+            background:
+              status.tone === 'error'
+                ? 'rgba(239,68,68,0.08)'
+                : status.tone === 'info'
+                  ? 'rgba(255,255,255,0.04)'
+                  : 'rgba(0,230,138,0.08)',
+            border: `1px solid ${
+              status.tone === 'error'
+                ? 'rgba(239,68,68,0.25)'
+                : status.tone === 'info'
+                  ? 'rgba(255,255,255,0.10)'
+                  : 'rgba(0,230,138,0.25)'
+            }`,
             borderRadius: 10,
             padding: '8px 10px',
             whiteSpace: 'pre-wrap',
@@ -326,9 +534,7 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
             maxWidth: '100%',
           }}
         >
-          {status.tone === 'error' ? (
-            status.text
-          ) : (
+          {status.tone === 'ok' ? (
             <span data-import-summary style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <span>{`✅ «${status.summary.title}»`}</span>
               <span>
@@ -349,6 +555,34 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
                 </span>
               )}
             </span>
+          ) : (
+            <span style={{ display: 'block' }}>{status.text}</span>
+          )}
+          {(status.tone === 'ok' || status.tone === 'error') && status.importedId && (
+            <button
+              type="button"
+              data-import-undo="1"
+              disabled={busy}
+              aria-label="Отменить импорт: удалить созданную программу"
+              onClick={undoImport}
+              style={{
+                ...BTN,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                minHeight: 44,
+                marginTop: 6,
+                padding: '8px 12px',
+                fontSize: 12,
+                fontWeight: 800,
+                opacity: busy ? 0.6 : 1,
+                cursor: busy ? 'wait' : 'pointer',
+                whiteSpace: 'pre-wrap',
+                textAlign: 'left',
+              }}
+            >
+              ↩ Отменить импорт
+            </button>
           )}
         </div>
       )}

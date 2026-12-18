@@ -11976,13 +11976,15 @@ html.app-native .manual-constructor .editor-topbar-shell {
   background: linear-gradient(180deg, rgba(9, 18, 34, 0.98), rgba(9, 18, 34, 0.97)) !important;
 }
 
-html.app-native .manual-constructor .editor-topbar-shell button {
+html.app-native .manual-constructor .editor-topbar-shell button,
+html.app-native .manual-constructor [data-editor-export-panel] button {
   min-height: 44px !important;
   min-width: 44px !important;
   border-radius: 12px !important;
 }
 
-html.app-native .manual-constructor .editor-topbar-shell input {
+html.app-native .manual-constructor .editor-topbar-shell input,
+html.app-native .manual-constructor [data-editor-export-panel] input {
   min-height: 44px !important;
   font-size: 16px !important;
   border-radius: 12px !important;

@@ -838,15 +838,14 @@ export const RirWaveControl: React.FC<{
   level?: string;
 }> = ({ weeks, onApply, level }) => {
   const [open, setOpen] = useState(false);
-  // Строка, а не число: очистка поля (backspace) не должна мгновенно давать RIR 0.
-  // Валидное значение считаем при предпросмотре/применении, на blur — нормализуем.
-  const [startRir, setStartRir] = useState('3');
+  // Числовое состояние + NumericDraftInput: черновик строки живёт в инпуте,
+  // поэтому backspace не превращает RIR в 0, а живой ввод «4»/«1» сразу
+  // обновляет предпросмотр (пустое поле сохраняет прежнее значение до blur).
+  const [startRir, setStartRir] = useState(3);
   const [step, setStep] = useState(-1);
   const [skipDeload, setSkipDeload] = useState(true);
 
-  const startNumber = Number(startRir);
-  const startValue =
-    startRir.trim() !== '' && Number.isFinite(startNumber) ? Math.max(0, Math.min(5, Math.round(startNumber))) : 3;
+  const startValue = startRir;
 
   const preview = weeks.map((week, index) => {
     if (skipDeload && (week.deload || week.phase === 'deload')) return `Н${week.week}: делод — пропуск`;
@@ -881,16 +880,17 @@ export const RirWaveControl: React.FC<{
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 8 }}>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 10, color: DIM }}>
               Старт RIR
-              <input
-                type="number"
+              <NumericDraftInput
+                value={startRir}
                 min={0}
                 max={5}
-                step={1}
-                value={startRir}
-                aria-label="Стартовый RIR"
+                integer
+                live
+                ariaLabel="Стартовый RIR"
                 inputMode="numeric"
-                onChange={(e) => setStartRir(e.target.value)}
-                onBlur={() => setStartRir(String(startValue))}
+                onCommit={(v) => {
+                  if (v !== undefined) setStartRir(v);
+                }}
                 style={{ ...IN, width: 56, minHeight: 36, textAlign: 'center', padding: '4px 6px' }}
               />
             </label>

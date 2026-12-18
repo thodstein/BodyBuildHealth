@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ProgramEditor } from '../ProgramEditorView';
 import { ConfirmDialogProvider } from '../ConfirmDialog';
 import { createBlank } from '../../../../engines/user-program/program-store';
@@ -63,9 +63,14 @@ beforeEach(() => {
   sessionStorage.clear();
 });
 
+function openExportPanel() {
+  fireEvent.click(document.querySelector('[data-editor-export-toggle]') as HTMLElement);
+}
+
 describe('ProgramEditor: экспорт PL при протухшем цикле', () => {
   it('customWeeks-фолбэк есть → кнопки CSV/XLSX/HTML/ICS активны, предупреждения нет', () => {
     renderEditor(makeStaleProgram(true));
+    openExportPanel();
     for (const label of ['📊 XLSX', '📄 CSV']) {
       const btn = screen.getByText(label).closest('button') as HTMLButtonElement;
       expect(btn.disabled, label).toBe(false);
@@ -75,6 +80,7 @@ describe('ProgramEditor: экспорт PL при протухшем цикле'
 
   it('фолбэка нет → кнопки экспорта недель заблокированы и есть предупреждение', () => {
     renderEditor(makeStaleProgram(false));
+    openExportPanel();
     const xlsx = screen.getByText('📊 XLSX').closest('button') as HTMLButtonElement;
     expect(xlsx.disabled).toBe(true);
     const csv = screen.getByText('📄 CSV').closest('button') as HTMLButtonElement;

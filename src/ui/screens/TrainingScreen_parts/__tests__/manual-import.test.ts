@@ -1999,6 +1999,14 @@ describe('ManualImportCard — APK-safe разметка', () => {
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     fireEvent.change(input);
 
+    // Сначала предпросмотр — запись только после подтверждения.
+    const preview = await waitFor(() => {
+      const el = container.querySelector('[data-manual-import-preview="open"]') as HTMLElement | null;
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    fireEvent.click(preview.querySelector('[data-manual-import-confirm]') as HTMLElement);
+
     await waitFor(() => expect(container.querySelector('[data-import-status="ok"]')).not.toBeNull());
     const lossesText = container.querySelector('[data-import-losses]')?.textContent ?? '';
     expect(lossesText).not.toContain('Холд');

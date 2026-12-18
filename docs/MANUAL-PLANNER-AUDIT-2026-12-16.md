@@ -581,6 +581,14 @@
 
 ## 14. Что осталось (бэклог)
 
+- **Закрыто волной 16 (2026-12-19):** `PlanSummaryTable` для всех направлений (BB 1:1, ARM/COMBAT/HYBRID
+  `bbWeeks`, PL custom с `%1RM`/`R—` без подстановки, PL LMS с циклом по кругу и фазами/делодом; модель
+  `plan-summary-model.ts`); топбар редактора разгружен — одна кнопка «📤 Экспорт» с панелью Файлы/ICS/Данные
+  (`export-panel.tsx`, 44px, Escape+фокус), переключатель таблицы включён для всех направлений; импорт CSV/XLSX
+  через предпросмотр → «📥 Импортировать»/«Отмена» + «↩ Отменить импорт» (удаляет только созданную программу,
+  честно про вытесненные лимитом 30) и `onImportUndone` в менеджере; `RirWaveControl` «Стартовый RIR» на
+  `NumericDraftInput`; §14 «Числовые поля без черновика» полностью закрыт (устаревшие строки списка ниже
+  относятся к волнам 13/15).
 - **Закрыто волной 15 (2026-12-19):** `UserSet.rir?: number` + RIR-гигиена (миграция удаляет битый `rir`,
   PL custom-валидация `RIR_RANGE`/`DAY_CAP_EXCEEDED`, e1RM без RIR = дефолт 2, `widget-sync` сохраняет `rir: null`
   после чек-ина); undo-коалесцинг степперов/чисел (no-op sentinel через deep-equality, `focusout`/pointer-флаг
@@ -885,6 +893,71 @@
   по 20 файлам — `All matched files use Prettier code style!`; `git diff --check` — exit 0. Внимание:
   `src/ui/native/widget-sync.ts` в рабочем дереве содержит и чужие WIP-хунки — наша правка только `targetSets`/
   `planLabelForDate` RIR.
+
+### Волна 16 (2026-12-19): таблица для всех направлений, панель экспорта, предпросмотр импорта, RIR-волна
+
+- **`PlanSummaryTable` → все направления:** новый чистый `editor-panels/plan-summary-model.ts`
+  (`buildPlanSummaryModel(program, showWeek)`): BB-модель 1:1 (разметка/классы/`data-*` сохранены),
+  ARM/COMBAT/HYBRID (`bbWeeks`) через тот же маппер; PL custom (`PL_LIFT_LABEL`-фолбэк для пустого имени,
+  схема `{sets}×{reps}`, `%1RM = Math.round(pct*10000)/100`, RIR `s.rir` без подстановки — `R—`, вес `—`);
+  PL LMS — приоритет валидного цикла `pl.sourceCycleId`, `totalWeeks`/`cycleWeeks`/`cycleWeek` по PDF-канону,
+  `lmsCycleToSchedule` для выбранной недели, фазы/делод как `cycleWeekPhaseInfo` (`sourcePhases→phases`,
+  `build→intensification`, `peak→peaking`, `deload`/`deloadWeeks→deload`, `period==='peak'→peaking`), протухший
+  цикл → fallback к `customWeeks`, иначе `null`. `React.memo` и пропсы `{program, showWeek?, onShowWeekChange?}`
+  не изменились (`planner-performance` / `manual-constructor-ui` зелёные). Новый `manual-wave16-plan-summary.test.tsx` (21:
+  все направления, hybrid форма 2/embedded, пустые состояния, multi-group сеты, `showWeek` вне диапазона,
+  `period:'peak'`, LMS `pct 0`, `meta.weeks 8`/4-нед раскладка, `React.memo`).
+- **Панель экспорта (progressive disclosure):** новый `editor-panels/export-panel.tsx` — группы «📁 Файлы»
+  (PDF/HTML/CSV/XLSX/JSON), «📅 Календарь (ICS)» (час/длительность/ICS), «🔗 Данные» + подсказка, warning
+  `plCycleMissing`, прежние тексты/`title`/`aria-label`/disabled-условия, кнопки 44px. `ProgramEditorView.tsx`:
+  вместо 9 экспортных контролов в топбаре — одна кнопка «📤 Экспорт» (`data-editor-export-toggle`,
+  `aria-haspopup="dialog"`, `aria-expanded`, `aria-controls`, 44px), панель рендерится после `.editor-topbar-shell`
+  только при `exportOpen` (сброс в `resetLocalUiForProgram`), закрывается повтором/Escape (фокус на toggle) и
+  после старта экспорта; Undo/Redo, «🚚 К вып.», «⋯», «Ещё» не тронуты. Переключатель «📋 Таблица/✏️ Редактор» и
+  рендер `PlanSummaryTable` больше не завязаны на `dir === 'bb'`. Обновлён `editor-pl-stale-cycle-export.test.tsx`
+  (открывает панель), новый `manual-wave16-export-panel.test.tsx`.
+- **Импорт CSV/XLSX — preview & confirm + undo:** `ManualImportCard.tsx` — `handleFile` только парсит и
+  показывает превью `data-manual-import-preview="open"` (название, «ББ (направление из файла не читается)»,
+  недели/сессии/упражнения/подходы, `[data-import-loss]` тех же ключей), без записи в хранилище; кнопки
+  «📥 Импортировать» (`data-manual-import-confirm`) / «Отмена» (`data-manual-import-cancel`) — отмена даёт
+  info-статус «Импорт отменён — программа не создана.», confirm пишет через `trySaveUserProgram` (при ошибке
+  превью/pending сохраняются), затем `cleanupEvictedPrograms`/`onImported`; в ok-статусе — «↩ Отменить импорт»
+  (`data-import-undo`) → `deleteUserProgramChecked(id)` + `cleanupEvictedPrograms([id])` + `onImportUndone?.(id)`
+  (в `ProgramManagerPanel` — `refresh()` + flash), info «созданная программа удалена» + при `evictedCount>0`
+  «Вытесненные из-за лимита 30 программы не восстанавливаются»; ошибка удаления → error. `ManualImportStatus`
+  расширен `info`/`importedId`/`evictedCount`; info — `role="status" data-import-status="info"`. Удалён мёртвый
+  импорт `PlanSummaryTable` в `ProgramManagerPanel`. Обновлены `manual-hub-pro`, `manual-import`,
+  `manual-import-persist`; новый `manual-wave16-import-preview.test.tsx` (10: превью без записи, отмена,
+  confirm, undo только созданной, 30+1 с вытеснением, ошибка парса, сбой записи при confirm + повтор, сбой
+  удаления при undo + повтор, двойной клик confirm, 44px).
+- **`RirWaveControl`:** «Стартовый RIR» переведён на `NumericDraftInput` (`state: number`, `min=0 max=5 integer
+  live`, `ariaLabel="Стартовый RIR"`): стирание не даёт RIR 0, ввод 4 сразу обновляет предпросмотр, 9→5, пусто+blur
+  возвращает прежний старт; новый `manual-wave16-rir-wave-draft.test.tsx` (2) + `planner-new-features` (18).
+- **По ревью (fix-first):** (1) hybrid форма 2 в таблице объединяет ББ- и ПЛ-недели по номеру (канон
+  `hybridMergedUserWeeks`: `plInBbWeeks`/focus → только bbWeeks; форма 2 → `totalWeeks = max(1, min(52,
+  hybrid.weeksOverride ?? cycle.meta.weeks ?? program.meta.weeks ?? 4))`, `workMax.deadlift→dead`,
+  `hybridPlDowBySession`, фаза/делод из ПЛ-недели); при отсутствии данных `PlanSummaryTable` рендерит
+  карточку `[data-plan-summary-empty]` «Таблица недоступна: … вернитесь в «✏️ Редактор»» вместо пустого
+  экрана (при `showTableView` редактор скрыт); (2) multi-group PL-сеты: «Схема» по всем группам
+  (`2×6 + 2×6`), чипы с `setCount > 1` показывают множитель (`2×6×R2 · 68%`), BB-вывод не изменён;
+  (3) `totalWeeks` PL LMS приведён к runtime/CSV-канону `availableWeeks` (`min(declared, available)`,
+  `showWeek` вне диапазона → первая неделя), LMS `pct === 0` больше не печатает «0%»; (4) APK: селекторы
+  `html.app-native .manual-constructor [data-editor-export-panel] button/input` добавлены к native-правилам
+  топбара (`font-size: 16px !important`, radius 12, 44px) в `styles-native.css` (байтовая точечная вставка,
+  файл не Prettier-совместим с HEAD); (5) импорт: `confirmImport` ловит исключение `trySaveUserProgram`
+  (pending/превью сохраняются, error-статус, повтор после восстановления хранилища), error-статус после сбоя
+  `deleteUserProgramChecked` хранит `importedId` и оставляет кнопку «↩ Отменить импорт» для повтора,
+  `importingRef` защищает от двойного клика confirm; (6) исправлен путь типа `UserWeek` в
+  `manual-wave16-rir-wave-draft.test.tsx`; добавлены тесты busy/закрытия панели экспорта (отложенный и
+  отклонённый промис `downloadCsv`), ошибок сохранения/удаления импорта, двойного confirm, hybrid формы 2,
+  пустых состояний, multi-group, `showWeek` вне диапазона, `period:'peak'`, LMS `pct 0`, `meta.weeks 8` при
+  4-недельной раскладке.
+- **Проверки:** целевой vitest (после правок ревью) 64 файла / 783 теста — `Test Files 64 passed (64)`,
+  `Tests 783 passed (783)`, `VITEST_EXIT=0`; полный `npm run type-check` — exit 0, 0 ошибок (промежуточный
+  прогон падал 3 ошибками в чужом WIP `src/engines/arm/arm-report.engine.ts(21-23)`, их закрыла параллельная
+  сессия); `verify:apk-design` — OK; `prettier --check` по 16 code-файлам и доку — `All matched files use
+  Prettier code style!` (`src/styles-native.css` не Prettier-совместим в HEAD — правка точечная, 4+/2−);
+  `git diff --check` — exit 0.
 
 ## 16. Как проверять
 

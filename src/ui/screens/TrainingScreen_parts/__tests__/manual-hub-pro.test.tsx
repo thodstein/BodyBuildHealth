@@ -69,6 +69,14 @@ describe('импорт CSV: что перенеслось и что потеря
     ].join('\n');
     chooseFile(input, fakeFile('plan.csv', csv, 'text/csv'));
 
+    // Сначала предпросмотр: в хранилище программа ещё НЕ создана.
+    const preview = await screen.findByRole('group', { name: 'Предпросмотр импорта' });
+    expect(preview.getAttribute('data-manual-import-preview')).toBe('open');
+    expect(loadUserPrograms()).toHaveLength(0);
+    expect(onImported).not.toHaveBeenCalled();
+
+    fireEvent.click(preview.querySelector('[data-manual-import-confirm]') as HTMLElement);
+
     const status = await screen.findByRole('status');
     expect(status.getAttribute('data-import-status')).toBe('ok');
 
