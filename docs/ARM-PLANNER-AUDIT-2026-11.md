@@ -2988,3 +2988,174 @@ id/поля/`data-*` хуки не менялись):
 - **Процесс**: `reviewer`/`verifier` субагентами не прогонялись из-за лимита
   провайдера; при сбросе лимита желателен независимый повторный проход. APK
   smoke — только через CI. Чужие WIP-файлы в общем дереве не тронуты.
+
+## 31. Волна 20: data-wiring ARM-планировщика, годовой проброс, review-фиксы (2026-12-19)
+
+Цель: закрыть разрыв «данные собраны/показаны, но не участвуют в расчёте»
+(паритет с BB-auto) и довести волну 20 до зелёной по протоколу lead/orchestration.
+Волна **не закоммичена** (рабочее дерево; 22 наших файла: 17 `M` + 5 `??`),
+пуш и CI не запускались. 4 воркера (W1 builder/finalize, W2 annual,
+W3 constructor UI, W4 bridge/keyJoint/export) + фиксы лида по `reviewer`.
+
+### 31.1. Что сделано
+
+**A. Движок (`arm-types.ts`, `arm-builder.engine.ts`, `arm-finalize.engine.ts`,
+`arm-annual.ts`, `arm-replan.engine.ts`):**
+- `ArmBuilderInput` расширен опциональными полями волны 20: `painMonitor`,
+  `acwrDangerMuscles`, `mevCalibration`, `adaptiveTaper`, `acwrRatio`,
+  `workMaxByExercise`.
+- `effectiveArmWorkMax({ workMax?, bench?, calibration? })` — порядок слияния:
+  бенчмарки → явный `workMax` → калибровка только в пустые ключи
+  (используется конструктором в инъекциях).
+- `armMevCalibrationOverrides` — общий валидатор MEV-оверрайдов (целый
+  `mevSuggested` ≥0, канон-мышца, кламп `[0; landmark.mrv]`) для билдера и
+  финализатора.
+- `painMonitor`: вердикт `arm-pain-monitor` (`stop`/`deload` → неделя 1
+  разгрузочная как readiness red; `caution`/`no_data` — строка rationale;
+  `ok`/нет — тихо). `acwrDangerMuscles`: канонизация и ×0.8 первые 2 недели
+  (как diary-перегрузка). `mevCalibration`: нижний клэмп цели и MEV-floor
+  (билдер + `ensureMevFloor`/ниже-MEV диагностика финализатора), кламп
+  эффективным MRV плана (`mrvByMuscle`). `adaptiveTaper`: множители объёма/
+  интенсивности к хвостовому окну `taperStateFor`; `workMaxByExercise`: точный
+  вес упражнения по `exerciseId` (перекрывает мышцевую базу только этому
+  упражнению). `wEstimated` («вес ориентир») считается по `effectiveWorkMax`.
+- Return-to-load caps (`applyArmReturnToLoadCaps{ToPlan}`): exercise-aware
+  максимум (приоритет `workMaxByExercise[exerciseId]` над мышцевой базой);
+  проброс `workMaxByExercise` в билдере (включая `capsCarrier`), финализаторе
+  (идемпотентное переприменение) и `arm-replan.engine.ts`.
+- `buildArmBlock` (`arm-annual.ts`) пробрасывает все поля `config`/`opts`
+  (включая поля волны 20 и `tableTimeRatio/pedDoses/courseIntensity/
+  enableHumerusGuard/arm/trackCsv/gripWeek/gripAuto`) в `buildArmPlan`;
+  адаптивный объём выведен в отдельный множитель цели и не гасится классической
+  нормализацией тейпера (`÷weekMult`); на хвосте non-classic пресета цикла
+  адаптивные множители не применяются (кривая финализатора уже режет хвост).
+- `keyJoint` (`arm-biomechanics.engine.ts`) — 12 строк только по-русски,
+  эвристики `armAngleValueForWeakPoint` обновлены; `arm-export.engine.ts` —
+  печать без дубля «(делод)»; `arm-diagnostics-export.engine.ts` — русские
+  `level/technique/scoreLevel/cause/matchPoint` (неизвестные значения — fallback
+  «как есть»).
+
+**B. UI (`ArmAutoConstructor.tsx`, `ArmDiagnosticsHub.tsx`, `MacrocyclePanel.tsx`):**
+- Мост хаба: `painMonitor` в `ArmBridgeInput` → `armPainMonitor`; хаб передаёт
+  raw-входы из `parsePainScore(pmBefore/pmDuring/pmMorning)`, `day`, `nightPain`,
+  `sharp`. Конструктор: `adaptiveTaper: true` всегда; `acwrRatio` — только
+  «надёжный» ACWR (`lowBase !== true` и ≥8 записей sRPE — канон `acwrMultFor`);
+  карточка ACWR по-прежнему показывает сырой ratio/zone. Сырой ratio не кормит
+  `pro7Readiness`, `buildInput.acwrRatio`, `pro7Return`, preview и годовые
+  конфиги.
+- `workMaxByExercise` из профиля доезжает до `inputSnapshot` отдельно от
+  `workMax`; `restoreUiFromSnapshot` восстанавливает `workMaxByExercise` из
+  снапшота и чистит по профилю только ARM-ключи мышц (exercise-id не стираются).
+- Годовые конфиги (превью + persisted) несут `diary` (включая
+  `velocityLossPct/elbowPain/wristPain`), `diarySessions`, `bodyWeightKg`,
+  `targetWeightKg`, `workMaxByExercise`, `painMonitor`, `acwrDangerMuscles`,
+  `mevCalibration`, `adaptiveTaper`, `acwrRatio`, `calPriority/calSeries`,
+  `ageYears` — приоритет ручного `proAge` над профилем. `armProfile` хаба
+  (`age`/`rtKg`/`pinchKg`) заполняет только пустые ручные поля.
+- `MacrocyclePanel.armBuildOpts`: расширен `bodyWeightKg`, `targetWeightKg`,
+  `workMaxByExercise`, `diary` (те же поля VBT/боль, что в конструкторе);
+  файл отформатирован Prettier (функциональный дифф — только этот блок).
+- Preview `adaptiveTaper` в конструкторе выровнен с билдером через
+  `taperStateFor` по trailing-фазам плана.
+
+**C. Review-фиксы (`reviewer` fix-first → устранено):**
+1. Snapshot restore терял profile-only `workMaxByExercise` — seed из
+   `snap.workMaxByExercise` + чистка только `isArmWorkMaxKey(k)`; restore-тест.
+2. Тонкая база ACWR (`lowBase`) трактовалась как danger/red — гейт
+   `lowBase`/sessions ≥8, all потребители через `pro7AcwrSafeRatio`;
+   регрессионный тест 1 sRPE-сессия.
+3. Годовой classic-taper нормализовал `weekMult` и гасил adaptive
+   `volumeMult` / non-classic double-cut — отдельный `adaptiveVolMult` в цели,
+   пропуск на хвосте non-classic цикла; структурные тесты `buildArmBlock`.
+4. Return-to-load caps игнорировали `workMaxByExercise` — exercise-aware max во
+   всех путях (builder/finalizer/replan/инъекции), тесты с `finalizeArmPlan`.
+5. Годовые конфиги игнорировали `proAge` — оба места `ageYears` используют
+   `parseFloat(proAge) > 0 ? … : profileSnapshot.ageYears`; тест приоритета.
+6. Adaptive taper компаундится с фазовым срезом — решение зафиксировано и
+   задокументировано («поверх фазового среза»), rationale содержит эту фразу;
+   exact-value тесты (`weekMult` 0.6/0.45, сеты 58→44 и 51→32, вес 52→31 и
+   48→29).
+7. `wEstimated` при profile-only `workMaxByExercise` — по `effectiveWorkMax`;
+   тест на комментарий «вес ориентир».
+8. Калиброванный MEV клампился landmark MRV, а не эффективным MRV плана —
+   кламп к `mrvByMuscle` в билдере и финализаторе (floor/диагностика); тест
+   «raised calibration + reduced MRV».
+9. Rationale extended противоречил применённым неделям / preview расходился с
+   билдером — фактический span/`applyWeeks` + пометка «окно в плане не
+   расширяется»; preview через `taperStateFor`; тесты extended и обновлён
+   wave7-тест (trailing deload/peaking/peaking в фикстуре).
+10. `MacrocyclePanel` diary только sRPE — добавлены
+    `velocityLossPct/elbowPain/wristPain`; тест в
+    `macrocycle-panel-arm-profile.test.tsx`.
+
+**D. Тесты.** Новые: `arm-data-wiring-2026-12.test.ts` (28),
+`arm-annual-forwarding-2026-12.test.ts` (44),
+`arm-data-wiring-bridge-2026-12.test.ts`,
+`arm-diagnostics-export-labels-2026-12.test.ts`,
+`arm-constructor-data-wiring-2026-12.test.tsx` (15). Обновлены:
+`arm-audit-2026-10.test.ts`, `arm-constructor-top-2026-12.test.tsx`,
+`arm-constructor-wave7-2026-12.test.tsx`, `macrocycle-panel-arm-chrome-2026-12.test.tsx`,
+`macrocycle-panel-arm-profile.test.tsx` (6).
+
+**E. Review-фиксы второго раунда (после повторного `reviewer` fix-first):**
+- `applyArmReturnToLoadCapsToPlan` резолвит workMax через `effectiveArmWorkMax`
+  по `snap.workMax/bench/calibration` (раньше bench-only снимок после
+  пост-инъекций обходил потолок) — покрывает конструктор, финализатор, хаб и
+  `arm-replan`; ручная кнопка «💉 Добить худшую точку» теперь тоже применяет
+  caps после `injectArmCorrections`. Тесты: engine bench-only caps 40→≤11 кг,
+  UI-тест ручной добивки с bench-only профилем.
+- `pro7Acwr` считает `sessions` по валидным загрузкам (rpe>0, минуты>0,
+  ISO-дата — фильтр `acwrMultFor`) и подаёт в `acuteChronicRatio` только их;
+  добавлен UI-тест «≥8 валидных sRPE-сессий в один день (lowBase) → без
+  acwrRatio/red».
+- Preview `adaptiveTaper`: зеркалит `cycleOwnsTaper` по
+  `plan.inputSnapshot.cycleId ?? cycId` + `getArmCycle(...).taperPreset` —
+  для non-classic пресета показывает множители 1/1, notes «не применены» и
+  rationale «рекомендация для справки»; UI-тест на `tableready_12`.
+- `arm-constructor-wave7-2026-12.test.tsx`: source-guard переведён с
+  `leadWeeks` на `taperStateFor(`, заголовок/комментарии фикстуры обновлены
+  под trailing-фазы; комментарий preview в конструкторе обновлён.
+
+### 31.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` (полный) | **164 файла / 2337 тестов, EXIT=0** (`arm_w20_eng_fix2.log`) |
+| полный ARM UI (arm-* + armlifting-* + apk-arm-pack + macrocycle-panel-actions) | **85 файлов / 729 тестов, EXIT=0** (`arm_w20_ui_fix4.log`) |
+| `macrocycle-panel-*` (SRCBBScreen) | **6 файлов / 91 тест, EXIT=0** (`arm_w20_mc_fix1.log`) |
+| `npm run type-check` | **EXIT=0** (`arm_w20_tc7.log`; ранее `arm_w20_tc5.log`) |
+| `npm run verify:apk-design` | **OK** (`[check-apk-markers] OK`, `arm_w20_apk7.log`) |
+| Prettier / `git diff --check` | **All matched files use Prettier code style** (22 наших файла + 3 дока) / **0** |
+| точечные прогоны в ходе работы | data-wiring 28/28, annual-forwarding 44/44, constructor-data-wiring 15/15, wave7 16/16, macrocycle-profile 6/6 (EXIT=0) |
+| визуальный QA (chrome-devtools, Vite dev, 390×844 touch) | ARM-конструктор собрал план 8 нед / 33 сессии / 150 упр.; шаги 5 и 6: `sw=cw=390`, вылетов 0, HTML-интерактив ARM <44 px — 0 (2 кнопки 32 px — глобальный offline-баннер «Скрыть»/«Повторить»), `NaN/undefined` нет; карточка «Адаптивный тейпер» на месте (стандартный · 1 нед, множители ×1). SVG-`rect` теплокарты 26×22 (96) — известный остаток §31.3/бэклог п.10 |
+| субагенты волны 20 | 4 worker (W1–W4) реализовали волну; `reviewer` раунд 1 — fix-first (2 блокера + majors/minors), все находки исправлены; `reviewer` раунд 2 — **ship**; `verifier` — PASS после первого раунда фиксов и финальный прогон после второго (см. примечание) |
+
+> Примечание о субагентах: лимит провайдера, ломавший волну 19, не сработал —
+> `reviewer` и `verifier` отработали независимо. `reviewer` раунда 2 отметил
+> только необязательную заметку (preview `cycleOwnsTaper` не проверяет
+> `fit==='exact' || cycleConsent` — редкий кейс non-exact цикла без согласия;
+> вынесено в остаток §31.3). Незакрытых блокеров нет.
+
+### 31.3. Остаток и риски
+
+- **Волна 20 не закоммичена** (22 наших файла в рабочем дереве; чужие WIP-файлы
+  других сессий не тронуты). Коммит/пуш/CI — только по отдельной просьбе.
+- **Осознанные остатки волны 20**: `calibration` (калибровка workMax по факту)
+  в одиночной сборке/инъекциях конструктора не подключена (`effectiveArmWorkMax`
+  без `calibration`; движок её читает); `calPriority` UI default `'B'` против
+  builder `'A'`; `armProfile.hubKg` не мапится в bench (нет ключа); preview
+  `cycleOwnsTaper` не проверяет `fit==='exact' || cycleConsent` (редкий кейс
+  non-exact цикла без согласия — билдер строит generic-план, карточка покажет
+  1/1 «не применены»);
+  `ArmAutoConstructor` `div role="button"` и SVG-`rect role="button"`
+  теплокарты — прежний a11y-долг (бэклог п.10); остаточная локализация
+  rationale/comment `arm-builder`/`arm-pro-integration`, `arm-annual`
+  `UserWeek.name=sessionTag`, CSV-ключи — из бэклога п.8; `pinch_block` vs
+  IronMind Block, смешанная шкала `%WR`, `PLATFORM_RULES_2026` в UI,
+  Flights & Rounds/medley scoring/хост-лимиты — без изменений (бэклог п.5–7,
+  12–13).
+- **APK**: локальная debug-сборка/эмулятор-smoke теперь возможны (JDK 21 + SDK
+  на машине), но в этой волне не запускались; Release — только CI.
+- **Риск**: behavioral baseline плана при новых входах меняется намеренно
+  (adaptive volume, MEV-кламп, exercise caps, ACWR-гейт); без новых входов
+  поведение прежнее (byte-equal тесты в `arm-annual-forwarding`/`arm-data-wiring`).

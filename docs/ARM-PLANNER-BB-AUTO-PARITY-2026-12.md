@@ -969,6 +969,52 @@ research §7.1–7.2, §8):
   разведка экспорта (explore) + реализация/проверки лида; подробности и остаток —
   §30 аудита.
 
+**Волна 20 — data-wiring ARM-планировщика и годовой проброс** (не закоммичена,
+рабочее дерево — 22 файла: 17 `M` + 5 `??`; см. §31 аудита):
+- **Ранее display-only данные → расчёт**: `ArmBuilderInput` получил
+  `painMonitor`, `acwrDangerMuscles`, `mevCalibration`, `adaptiveTaper`,
+  `acwrRatio`, `workMaxByExercise`. Билдер: вердикт боль-монитора
+  (`stop`/`deload` → неделя 1 делод; `caution`/`no_data` — строка rationale);
+  ACWR-danger мышцы ×0.8 первые 2 недели; MEV-калибровка по факту (цель,
+  MEV-floor, диагностика; кламп `[0; эффективный MRV]`); адаптивный тейпер
+  (`arm-adaptive-taper`) — объём/интенсивность к хвосту `taperStateFor`,
+  отдельным `adaptiveVolMult` цели (классическая нормализация `arm-annual`
+  его не гасит), на хвосте non-classic цикла не применяется (нет двойного
+  среза), `extended`-rationale с фактическим span и пометкой «окно не
+  расширяется»; `workMaxByExercise` — точечный вес по `exerciseId`;
+  `effectiveArmWorkMax` (бенч → явный `workMax` → калибровка в пустые ключи)
+  для инъекций; `wEstimated` по `effectiveWorkMax`; return-to-load caps
+  exercise-aware (билдер/финализатор/`arm-replan`/инъекции).
+- **Мост/UI**: `arm-bridge-payload` + `ArmDiagnosticsHub` пробрасывают raw
+  `painMonitor` (`parsePainScore`/`day`/`nightPain`/`sharp`) → `armPainMonitor`;
+  `ArmAutoConstructor`: `adaptiveTaper: true`, надёжный ACWR-гейт
+  (`lowBase`/≥8 записей sRPE — канон `acwrMultFor`; сырой ratio остаётся
+  только в карточке), `workMaxByExercise` из профиля и его restore из снапшота,
+  носимые сон/HRV перекрывают ручной профиль в recovery, diary хранит
+  `velocityLossPct/elbowPain/wristPain`, `armProfile` (`age`/`rtKg`/`pinchKg`)
+  только в пустые ручные поля, годовые конфиги несут живые поля и `ageYears`
+  из ручного `proAge` (приоритет над профилем), preview тейпера выровнен с
+  билдером через `taperStateFor`. `MacrocyclePanel.armBuildOpts` — `bodyWeightKg`,
+  `targetWeightKg`, `workMaxByExercise`, diary с VBT/болью.
+- **Годовой проброс**: `buildArmBlock` передаёт все поля `config`/`opts`
+  (включая поля волны 20, `tableTimeRatio/pedDoses/courseIntensity/
+  enableHumerusGuard/arm/trackCsv/gripWeek/gripAuto`) в `buildArmPlan`.
+- **Локализация/экспорт**: `keyJoint` в `ARM_BIOMECH` — 12 строк только
+  по-русски (эвристики `armAngleValueForWeakPoint` обновлены); печать
+  `arm-export` без дубля «(делод)»; `arm-diagnostics-export` —
+  русские `level/technique/scoreLevel/cause/matchPoint` (fallback как есть).
+- **Тесты/проверки**: engines **164/2337 EXIT=0**, ARM UI **85/729 EXIT=0**,
+  macrocycle-panel **6/91 EXIT=0**, type-check EXIT=0, markers OK,
+  Prettier/diff-check clean (22 файла + 3 дока), браузер 390×844 — план 8 нед/
+  33 сессии/150 упр., шаги 5–6 без вылетов/`NaN`, HTML-интерактив ARM <44 px — 0.
+  Review-фиксы (2 раунда): ACWR-гейт `lowBase`/валидные сессии ≥8, adaptive
+  volume вне `weekMult` (годовая нормализация не гасит; non-classic цикл — без
+  двойного среза, preview 1/1 + «не применены»), exercise-aware return-to-load
+  caps + bench-only снимок/ручная добивка, кламп MEV эффективным MRV, `proAge`
+  в годовых конфигах, `wEstimated` по `effectiveWorkMax`, restore
+  `workMaxByExercise`, extended-rationale/preview `taperStateFor`, diary
+  VBT/боль в `MacrocyclePanel`. Подробности и остаток — §31 аудита и бэклог.
+
 ## 6. Осознанные границы
 
 - SFR/персональный SFR, female-layer, contest-prep вода/натрий/углеводы, BFR/DC/методы BB —

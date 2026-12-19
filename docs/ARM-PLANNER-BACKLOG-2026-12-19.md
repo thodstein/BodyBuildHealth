@@ -1,9 +1,11 @@
-# ARM-планировщик — полный перечень остатка (после волны 19, 2026-12-19)
+# ARM-планировщик — полный перечень остатка (после волны 20, 2026-12-19)
 
 Состояние: волна 18 — `8ac803521`, марка — `a1951feda`; волна 19 — `f2772f034`
-(35 файлов). Полные сьюты на момент отчёта: `src/engines/arm` 160/2255 EXIT=0,
-ARM UI 84/714 EXIT=0, `type-check` 0, `verify:apk-design` OK, Prettier/diff-check
-clean. `TODO/FIXME/HACK` в ARM-коде отсутствуют (проверено grep). Ниже — всё, что
+(35 файлов); **волна 20 — в рабочем дереве, не закоммичена** (22 наших файла:
+17 `M` + 5 `??`; §31 `ARM-PLANNER-AUDIT-2026-11.md`). Полные сьюты после
+фиксов волны 20 (2 раунда review): `src/engines/arm` 164/2337 EXIT=0,
+ARM UI 85/729 EXIT=0, `macrocycle-panel-*` 6/91 EXIT=0, `type-check` 0,
+`verify:apk-design` OK, Prettier/diff-check clean. `TODO/FIXME/HACK` в ARM-коде отсутствуют (проверено grep). Ниже — всё, что
 осознанно отложено, осталось сырым или требует отдельного решения/инфраструктуры.
 Приоритеты: **P0** — релиз/проверка, **P1** — честность/баги данных, **P2** —
 внедрение функциональности, **P3** — косметика/техдолг.
@@ -19,8 +21,9 @@ clean. `TODO/FIXME/HACK` в ARM-коде отсутствуют (провере�
    `inert` в старых WebView, consent-синк localStorage, экспортные кнопки через
    `core/apk-share` (без `a.download`), вёрстку конструктора/хаба 320–390 px,
    `printHtmlApk`. Для Release-APK/IPA — только CI (`.github/workflows/android-apk.yml`).
-2. **Пуш и CI.** Волны 18–19 не пушились; CI-APK ни разу не запускался на этих
-   изменениях. Команда — по отдельной просьбе пользователя.
+2. **Пуш и CI.** Волны 18–20 не пушились; волна 20 не закоммичена (рабочее
+   дерево, 22 наших файла); CI-APK ни разу не запускался на этих изменениях.
+   Команда — по отдельной просьбе пользователя.
 3. **Независимый reviewer/verifier для волны 19.** В волне 19 субагентский канал
    упёрся в недельный лимит OpenCode Go (1 `explore` успел, 2 — ошибка лимита),
    поэтому код-ревью и проверки делал лид. После сброса лимита — повторный
@@ -34,6 +37,20 @@ clean. `TODO/FIXME/HACK` в ARM-коде отсутствуют (провере�
    недоступен, используется Europe PMC REST).
 
 ## P1. Честность, данные, баги
+
+**Закрыто волной 20 (в рабочем дереве, не закоммичено; см. §31 аудита):**
+- `arm-diagnostics-export.engine.ts` — `level`/`technique`/`scoreLevel`/`cause`/
+  `matchPoint` переведены на русский (неизвестные — fallback «как есть»);
+  CSV-заголовки/ключи остаются машинными;
+- `keyJoint` (`arm-biomechanics.engine.ts`) — 12 строк только по-русски,
+  эвристики `armAngleValueForWeakPoint` согласованы;
+- `arm-export.engine.ts` — печать без дубля «(делод)» на делод-неделе;
+- data-wiring/годовой проброс: `painMonitor`, `acwrDangerMuscles`,
+  `mevCalibration`, `adaptiveTaper`, `acwrRatio` (гейт `lowBase`/≥8 валидных
+  sRPE), `workMaxByExercise` (+ exercise-aware и bench-aware return-to-load
+  caps, включая ручную добивку), diary VBT/боль, носимые поверх ручного
+  профиля, годовые live-поля и `proAge`, preview тейпера через `taperStateFor`
+  (+ `cycleOwnsTaper` 1/1 «не применены»), `MacrocyclePanel` diary VBT/боль.
 
 5. **`pinch_block` vs IronMind Block.** В приложении `pinch_block` — обобщённый
    блок хаба (ориентир 80/45, `PLATFORM_WR.pinch_block.wrRef`), не IronMind
@@ -66,19 +83,18 @@ clean. `TODO/FIXME/HACK` в ARM-коде отсутствуют (провере�
      `humerus guard: side … warning, table ≥50%`, `PRO: РУ/РА/РН`, `Ctrl+P → Save as PDF`);
      fallback неизвестных тегов/статусов остаётся raw (by design).
    - `arm-diagnostics-export.engine.ts` (HTML/CSV «Диагностика движения», зовётся
-     из `ArmDiagnosticsHub.tsx`): значения `level`/`technique`/`cause`/`weakPoint`/
-     `matchPhase` пока сырые (`intermediate`, `hook`, `volume`, `cup_start`, `mid`…);
-     заголовки/ключи CSV — машинные (`weak_point;label;…`).
+     из `ArmDiagnosticsHub.tsx`): **закрыто волной 20** — `level`/`technique`/
+     `scoreLevel`/`cause`/`matchPoint` теперь русские (неизвестные — fallback
+     «как есть»); заголовки/ключи CSV остаются машинными (`weak_point;label;…`).
    - `arm-annual.ts`: `UserWeek.name/focus = sessionTag` (машинное поле программы)
      не менялось; `armlifting-diagnostics.engine.ts`: `Last-man-standing`/`LMS`
      оставлены; CSV/XLSX-ключи (`RIR`, `ID`, `implement;label;…`) машинные.
    - Доменные латинские `RIR`, `RPE`, `WR`, `WAF`, `CoC`, `SFR`, `TUT`, `Bench`,
      `Ready…Go` — оставлены осознанно.
 9. **Остаточная локализация UI.**
-   - `arm-biomechanics.engine.ts`: `keyJoint` — смешанные рус/англ. фразы
-     (`лучезапястный flexion (wrist_flexors)`, `пронация (forearm pronated …)`)
-     видны в `arm-hub-tabs1/tabs2/correction-tab`; переписать 12 строк и
-     проверить потребителей (`arm-biomechanics`/`arm-table-iq` ищут подстроки).
+   - `arm-biomechanics.engine.ts`: `keyJoint` — **закрыто волной 20**: 12 строк
+     переписаны только по-русски, эвристики `armAngleValueForWeakPoint`
+     обновлены; потребители (`arm-hub-tabs1/tabs2/correction-tab`) согласованы.
    - `arm-matchup.engine.ts` `note`, `arm-hub-tabs2.tsx` `mp.note` — не проверялись
      на англ. токены.
    - `WAF_AGE_GROUP_RU` использует официальные англ. имена категорий WAF
@@ -87,11 +103,21 @@ clean. `TODO/FIXME/HACK` в ARM-коде отсутствуют (провере�
      `nowrap`/`overflow:hidden` — уже закрыты в волнах 18–19.
 10. **Мелкие баг-кандидаты для проверки (не подтверждены как дефекты):**
     - `arm-export.engine.ts`: на делод-неделе заголовок печати — бейдж «делод» +
-      `Неделя N (делод)` (дубль, косметика; в MD уже разведено).
+      `Неделя N (делод)` — **закрыто волной 20** (дубль убран, тест в
+      `arm-data-wiring-bridge-2026-12.test.ts`).
     - `ArmAutoConstructor.tsx` / `ArmHeatmap.tsx`: `div role="button"` и
       SVG `<rect role="button">` с `tabIndex/aria-pressed/onKeyDown` (в волне 19
       добавлен `preventDefault` на Space/Enter для сплита/цикла) — при желании
-      перевести нативные кнопки; у SVG-теплокарты проверить полный keyboard-цикл.
+      перевести нативные кнопки; у SVG-теплокарты проверить полный keyboard-цикл
+      (в волне 20 browser-QA: 96 `rect` 26×22 на шаге 6 — остаётся).
+10a. **Остатки волны 20 (осознанно вне scope):** `calibration` (калибровка
+    workMax по факту из журнала) читается движком, но одиночная сборка/
+    инъекции конструктора зовут `effectiveArmWorkMax` без `calibration`;
+    `calPriority` UI default `'B'` против builder `'A'`; `armProfile.hubKg`
+    не мапится в bench (нет ключа в профиле); preview `cycleOwnsTaper` не
+    проверяет `fit==='exact' || cycleConsent` (редкий кейс non-exact цикла без
+    согласия); APK debug-сборка/эмулятор-smoke локально доступны, но в волне 20
+    не запускались.
 
 ## P2. Внедрение функциональности (осознанно не делалось)
 
@@ -137,6 +163,6 @@ clean. `TODO/FIXME/HACK` в ARM-коде отсутствуют (провере�
 
 ## Как проверять после каждого пункта
 
-- `npm run type-check`; `node --max-old-space-size=4096 node_modules/vitest/vitest.mjs run src/engines/arm --pool=forks --poolOptions.forks.maxForks=1 --poolOptions.forks.minForks=1 --reporter=basic`; полный ARM UI (`arm-*`, `armlifting-*`, `apk-arm-pack`, `macrocycle-panel-*`, 84 файла); `npm run verify:apk-design` при UI/APK-правках; `npx prettier --check <изменённые>`; `git diff --check`.
+- `npm run type-check`; `node --max-old-space-size=4096 node_modules/vitest/vitest.mjs run src/engines/arm --pool=forks --poolOptions.forks.maxForks=1 --poolOptions.forks.minForks=1 --reporter=basic`; полный ARM UI (`arm-*`, `armlifting-*`, `apk-arm-pack`, `macrocycle-panel-actions`, 85 файлов) + `macrocycle-panel-*` SRCBBScreen (6 файлов); `npm run verify:apk-design` при UI/APK-правках; `npx prettier --check <изменённые>`; `git diff --check`.
 - APK-пункты — сборка debug и emulator-smoke по навыку `android-emulator`; Release — CI workflow.
 - Факты (правила/дозы/пороги/рекорды/PMID) — только с источником; нет источника → «нет данных».
