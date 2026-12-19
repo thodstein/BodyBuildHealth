@@ -35,6 +35,22 @@ const nm = vi.hoisted(() => {
       quietEnd?: string;
     },
   };
+  const savePrefs = (p: {
+    notes?: boolean;
+    tasks?: boolean;
+    noteTime?: string;
+    quietEnabled?: boolean;
+    quietStart?: string;
+    quietEnd?: string;
+  }) => {
+    const next: typeof state.prefs = { version: 1, notes: p?.notes === true, tasks: p?.tasks === true };
+    if (typeof p?.noteTime === 'string') next.noteTime = p.noteTime;
+    if (typeof p?.quietEnabled === 'boolean') next.quietEnabled = p.quietEnabled;
+    if (typeof p?.quietStart === 'string') next.quietStart = p.quietStart;
+    if (typeof p?.quietEnd === 'string') next.quietEnd = p.quietEnd;
+    state.prefs = next;
+    return { ...state.prefs };
+  };
   return {
     state,
     DEFAULT_NOTE_REMINDER_TIME: '09:00',
@@ -43,24 +59,11 @@ const nm = vi.hoisted(() => {
     sendTestNotification: vi.fn(async () => true),
     syncDueNotifications: vi.fn(async () => ({ ...state.syncResult })),
     loadFeatureNotifyPrefs: vi.fn(() => ({ ...state.prefs })),
-    saveFeatureNotifyPrefs: vi.fn(
-      (p: {
-        notes?: boolean;
-        tasks?: boolean;
-        noteTime?: string;
-        quietEnabled?: boolean;
-        quietStart?: string;
-        quietEnd?: string;
-      }) => {
-        const next: typeof state.prefs = { version: 1, notes: p?.notes === true, tasks: p?.tasks === true };
-        if (typeof p?.noteTime === 'string') next.noteTime = p.noteTime;
-        if (typeof p?.quietEnabled === 'boolean') next.quietEnabled = p.quietEnabled;
-        if (typeof p?.quietStart === 'string') next.quietStart = p.quietStart;
-        if (typeof p?.quietEnd === 'string') next.quietEnd = p.quietEnd;
-        state.prefs = next;
-        return { ...state.prefs };
-      },
-    ),
+    saveFeatureNotifyPrefs: vi.fn((p) => savePrefs(p)),
+    saveFeatureNotifyPrefsChecked: vi.fn((p) => {
+      savePrefs(p);
+      return true;
+    }),
     isMasterNotificationsEnabled: vi.fn(() => false),
     cancelDueNotifications: vi.fn(async () => {}),
     cancelAllUserNotifications: vi.fn(async () => {
@@ -129,6 +132,11 @@ beforeEach(async () => {
   nm.syncDueNotifications.mockReset().mockImplementation(async () => ({ ...nm.state.syncResult }));
   nm.loadFeatureNotifyPrefs.mockClear();
   nm.saveFeatureNotifyPrefs.mockClear();
+  nm.saveFeatureNotifyPrefsChecked.mockReset();
+  nm.saveFeatureNotifyPrefsChecked.mockImplementation((p: Parameters<typeof nm.saveFeatureNotifyPrefs>[0]) => {
+    nm.saveFeatureNotifyPrefs(p);
+    return true;
+  });
   bm.scheduleDailyReminders.mockReset().mockResolvedValue(0);
   bm.scheduleWeeklyReminders.mockReset().mockResolvedValue(0);
   bm.cancelScheduledReminders.mockReset().mockResolvedValue(undefined);
@@ -383,12 +391,12 @@ describe('заметки/задачи и тестовое уведомление
 
     fireEvent.click(screen.getByRole('switch', { name: 'Заметки со сроком' }));
     await waitFor(() => expect(nm.syncDueNotifications).toHaveBeenCalledTimes(1));
-    expect(nm.saveFeatureNotifyPrefs).toHaveBeenCalledWith({ version: 1, notes: true, tasks: false });
+    expect(nm.saveFeatureNotifyPrefsChecked).toHaveBeenCalledWith({ version: 1, notes: true, tasks: false });
     await waitFor(() => expect(screen.getByText(/Запланировано напоминаний: 1/)).not.toBeNull());
 
     fireEvent.click(screen.getByRole('switch', { name: 'Задачи календаря' }));
     await waitFor(() => expect(nm.syncDueNotifications).toHaveBeenCalledTimes(2));
-    expect(nm.saveFeatureNotifyPrefs).toHaveBeenLastCalledWith({ version: 1, notes: true, tasks: true });
+    expect(nm.saveFeatureNotifyPrefsChecked).toHaveBeenLastCalledWith({ version: 1, notes: true, tasks: true });
   });
 
   it('«Проверить уведомление» использует sendTestNotification и честно сообщает отказ', async () => {
@@ -443,7 +451,7 @@ describe('заметки/задачи и тестовое уведомление
     fireEvent.click(screen.getByRole('switch', { name: 'Заметки со сроком' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Задачи календаря' }));
     fireEvent.click(screen.getByLabelText('Тренировка в Пн'));
-    expect(nm.saveFeatureNotifyPrefs).not.toHaveBeenCalled();
+    expect(nm.saveFeatureNotifyPrefsChecked).not.toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem('he_reminders_v1') || '{}').workout.days).toEqual([0, 2, 4]);
   });
 
@@ -462,7 +470,7 @@ describe('заметки/задачи и тестовое уведомление
 
     fireEvent.change(noteTime, { target: { value: '07:30' } });
     await waitFor(() =>
-      expect(nm.saveFeatureNotifyPrefs).toHaveBeenCalledWith({
+      expect(nm.saveFeatureNotifyPrefsChecked).toHaveBeenCalledWith({
         version: 1,
         notes: true,
         tasks: false,
@@ -498,7 +506,7 @@ describe('заметки/задачи и тестовое уведомление
     expect(screen.getByText(/Сейчас задачи напоминает «Неделя» тренера/)).not.toBeNull();
     expect(screen.getByRole('switch', { name: 'Заметки со сроком' })).not.toBeDisabled();
     fireEvent.click(tasksSwitch);
-    expect(nm.saveFeatureNotifyPrefs).not.toHaveBeenCalled();
+    expect(nm.saveFeatureNotifyPrefsChecked).not.toHaveBeenCalled();
 
     // При включении заметок sync возвращает 0 — статус честно говорит про канал тренера.
     fireEvent.click(screen.getByRole('switch', { name: 'Заметки со сроком' }));
@@ -645,7 +653,7 @@ describe('тихие часы и другие каналы', () => {
 
     fireEvent.click(quietSwitch);
     await waitFor(() =>
-      expect(nm.saveFeatureNotifyPrefs).toHaveBeenCalledWith({
+      expect(nm.saveFeatureNotifyPrefsChecked).toHaveBeenCalledWith({
         version: 1,
         notes: true,
         tasks: false,
@@ -660,7 +668,7 @@ describe('тихие часы и другие каналы', () => {
 
     fireEvent.change(screen.getByLabelText('Начало тихих часов'), { target: { value: '23:00' } });
     await waitFor(() =>
-      expect(nm.saveFeatureNotifyPrefs).toHaveBeenLastCalledWith({
+      expect(nm.saveFeatureNotifyPrefsChecked).toHaveBeenLastCalledWith({
         version: 1,
         notes: true,
         tasks: false,
@@ -672,7 +680,7 @@ describe('тихие часы и другие каналы', () => {
     );
     fireEvent.change(screen.getByLabelText('Конец тихих часов'), { target: { value: '07:30' } });
     await waitFor(() =>
-      expect(nm.saveFeatureNotifyPrefs).toHaveBeenLastCalledWith({
+      expect(nm.saveFeatureNotifyPrefsChecked).toHaveBeenLastCalledWith({
         version: 1,
         notes: true,
         tasks: false,
@@ -711,7 +719,7 @@ describe('тихие часы и другие каналы', () => {
     expect(start.style.minHeight).toBe('44px');
     fireEvent.click(quietSwitch);
     fireEvent.change(start, { target: { value: '23:00' } });
-    expect(nm.saveFeatureNotifyPrefs).not.toHaveBeenCalled();
+    expect(nm.saveFeatureNotifyPrefsChecked).not.toHaveBeenCalled();
   });
 
   it('другие каналы: честная сводка по хранилищам, только чтение и подсказка где управлять', () => {
@@ -769,6 +777,260 @@ describe('тихие часы и другие каналы', () => {
     expect(screen.getByText(/управление в разделе «Фарма»/)).not.toBeNull();
     // Это только статусы, а не обманчивые кнопки-ссылки.
     expect(screen.queryByRole('button', { name: /Фарма|БАДы|Тренер|силового плана/ })).toBeNull();
+  });
+});
+
+describe('честность записи префов напоминаний (квота)', () => {
+  it('сбой setItem для префов взвешивания: ошибка видна, состояние не притворяется сохранённым', async () => {
+    seedProfile(true);
+    nm.state.capability = { platform: 'web', permission: 'granted', supported: true, background: false };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+    const sw = screen.getByRole('switch', { name: 'Включить напоминание о взвешивании' });
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    try {
+      fireEvent.click(sw);
+      await waitFor(() =>
+        expect(screen.getByText('Не удалось сохранить настройки напоминаний — изменения не сохранены')).not.toBeNull(),
+      );
+      expect(
+        screen.getByRole('switch', { name: 'Включить напоминание о взвешивании' }).getAttribute('aria-checked'),
+      ).toBe('false');
+      expect(localStorage.getItem('he_reminders_v1')).toBeNull();
+      expect(bm.scheduleDailyReminders).not.toHaveBeenCalled();
+      expect(bm.scheduleWeeklyReminders).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('сбой setItem при смене времени напоминания: значение остаётся прежним, ошибка видна', async () => {
+    seedProfile(true);
+    nm.state.capability = { platform: 'web', permission: 'granted', supported: true, background: false };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+    const input = screen.getByLabelText('Время напоминания о взвешивании') as HTMLInputElement;
+    expect(input.value).toBe('08:00');
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    try {
+      fireEvent.change(input, { target: { value: '06:15' } });
+      await waitFor(() =>
+        expect(screen.getByText('Не удалось сохранить настройки напоминаний — изменения не сохранены')).not.toBeNull(),
+      );
+      expect((screen.getByLabelText('Время напоминания о взвешивании') as HTMLInputElement).value).toBe('08:00');
+      expect(localStorage.getItem('he_reminders_v1')).toBeNull();
+      expect(bm.scheduleDailyReminders).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('сбой записи префов функций: заметки не включаются, расписание не пересобирается, ошибка видна', async () => {
+    seedProfile(true);
+    nm.state.prefs = { version: 1, notes: false, tasks: false };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+    const sw = screen.getByRole('switch', { name: 'Заметки со сроком' });
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    nm.saveFeatureNotifyPrefsChecked.mockReturnValueOnce(false);
+    fireEvent.click(sw);
+    await waitFor(() =>
+      expect(screen.getByText('Не удалось сохранить параметры напоминаний — изменения не сохранены')).not.toBeNull(),
+    );
+    expect(screen.getByRole('switch', { name: 'Заметки со сроком' }).getAttribute('aria-checked')).toBe('false');
+    expect(screen.queryByLabelText('Время напоминания о заметке')).toBeNull();
+    expect(nm.syncDueNotifications).not.toHaveBeenCalled();
+  });
+
+  it('сбой записи при смене времени заметки и тихих часов: значения остаются прежними', async () => {
+    seedProfile(true);
+    nm.state.prefs = {
+      version: 1,
+      notes: true,
+      tasks: false,
+      noteTime: '09:00',
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+    expect((screen.getByLabelText('Время напоминания о заметке') as HTMLInputElement).value).toBe('09:00');
+
+    nm.saveFeatureNotifyPrefsChecked.mockReturnValueOnce(false);
+    fireEvent.change(screen.getByLabelText('Время напоминания о заметке'), { target: { value: '07:30' } });
+    await waitFor(() =>
+      expect(screen.getByText('Не удалось сохранить параметры напоминаний — изменения не сохранены')).not.toBeNull(),
+    );
+    expect((screen.getByLabelText('Время напоминания о заметке') as HTMLInputElement).value).toBe('09:00');
+
+    nm.saveFeatureNotifyPrefsChecked.mockReturnValueOnce(false);
+    fireEvent.change(screen.getByLabelText('Начало тихих часов'), { target: { value: '23:15' } });
+    await waitFor(() => expect(nm.saveFeatureNotifyPrefsChecked).toHaveBeenCalledTimes(2));
+    expect((screen.getByLabelText('Начало тихих часов') as HTMLInputElement).value).toBe('22:00');
+
+    nm.saveFeatureNotifyPrefsChecked.mockReturnValueOnce(false);
+    fireEvent.click(screen.getByRole('switch', { name: 'Тихие часы' }));
+    await waitFor(() => expect(nm.saveFeatureNotifyPrefsChecked).toHaveBeenCalledTimes(3));
+    expect(screen.getByRole('switch', { name: 'Тихие часы' }).getAttribute('aria-checked')).toBe('true');
+    expect(nm.syncDueNotifications).not.toHaveBeenCalled();
+  });
+});
+
+describe('обновление префов из хранилища (storage / focus / visibilitychange)', () => {
+  it('storage-событие перечитывает префы и настройку тренера — coachOwnsTasks не залипает', async () => {
+    seedProfile(true);
+    nm.state.prefs = { version: 1, notes: false, tasks: false };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+    expect(screen.getByRole('switch', { name: 'Задачи календаря' })).not.toBeDisabled();
+    expect(screen.queryByText(/Сейчас задачи напоминает «Неделя» тренера/)).toBeNull();
+
+    localStorage.setItem(
+      'he_coach_reminders',
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-12-01T10:00:00.000Z' }),
+    );
+    localStorage.setItem(
+      'he_reminders_v1',
+      JSON.stringify({
+        weigh: { enabled: true, time: '06:45' },
+        meals: { enabled: false, times: ['09:00', '13:00', '19:00'] },
+        workout: { enabled: false, time: '18:00', days: [0, 2, 4] },
+      }),
+    );
+    nm.state.prefs = { version: 1, notes: true, tasks: false, noteTime: '08:20' };
+    fireEvent(window, new Event('storage'));
+
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Задачи календаря' })).toBeDisabled());
+    expect(screen.getByText(/Сейчас задачи напоминает «Неделя» тренера/)).not.toBeNull();
+    expect(screen.getByRole('switch', { name: 'Задачи календаря' }).getAttribute('aria-disabled')).toBe('true');
+    expect((screen.getByLabelText('Время напоминания о взвешивании') as HTMLInputElement).value).toBe('06:45');
+    expect(screen.getByRole('switch', { name: 'Заметки со сроком' }).getAttribute('aria-checked')).toBe('true');
+    expect((screen.getByLabelText('Время напоминания о заметке') as HTMLInputElement).value).toBe('08:20');
+  });
+
+  it('focus перечитывает префы и выключение напоминаний тренера возвращает переключатель задач', async () => {
+    seedProfile(true);
+    nm.state.prefs = { version: 1, notes: false, tasks: true };
+    localStorage.setItem(
+      'he_coach_reminders',
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-12-01T10:00:00.000Z' }),
+    );
+    render(<ProfileSettingsTab initialSection="notifications" />);
+    expect(screen.getByRole('switch', { name: 'Задачи календаря' })).toBeDisabled();
+    expect(screen.getByText(/Сейчас задачи напоминает «Неделя» тренера/)).not.toBeNull();
+
+    localStorage.setItem('he_coach_reminders', JSON.stringify({ version: 1, enabled: false, enabledAt: null }));
+    localStorage.setItem(
+      'he_reminders_v1',
+      JSON.stringify({
+        weigh: { enabled: true, time: '06:30' },
+        meals: { enabled: false, times: ['09:00', '13:00', '19:00'] },
+        workout: { enabled: false, time: '18:00', days: [0, 2, 4] },
+      }),
+    );
+    nm.state.prefs = { version: 1, notes: true, tasks: true, noteTime: '07:15' };
+    fireEvent(window, new Event('focus'));
+
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Задачи календаря' })).not.toBeDisabled());
+    expect(screen.queryByText(/Сейчас задачи напоминает «Неделя» тренера/)).toBeNull();
+    expect(screen.getByText('Напомнить в дату и время задачи планера')).not.toBeNull();
+    expect((screen.getByLabelText('Время напоминания о взвешивании') as HTMLInputElement).value).toBe('06:30');
+    expect(screen.getByRole('switch', { name: 'Заметки со сроком' }).getAttribute('aria-checked')).toBe('true');
+    expect((screen.getByLabelText('Время напоминания о заметке') as HTMLInputElement).value).toBe('07:15');
+  });
+
+  it('visibilitychange: hidden не перечитывает, visible обновляет префы и coachOwnsTasks', async () => {
+    seedProfile(true);
+    nm.state.prefs = { version: 1, notes: false, tasks: false };
+    localStorage.setItem(
+      'he_coach_reminders',
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-12-01T10:00:00.000Z' }),
+    );
+    render(<ProfileSettingsTab initialSection="notifications" />);
+    expect(screen.getByRole('switch', { name: 'Задачи календаря' })).toBeDisabled();
+
+    localStorage.setItem('he_coach_reminders', JSON.stringify({ version: 1, enabled: false, enabledAt: null }));
+    nm.state.prefs = { version: 1, notes: true, tasks: false, noteTime: '06:50' };
+    const desc = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    try {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      fireEvent(document, new Event('visibilitychange'));
+      expect(screen.getByRole('switch', { name: 'Задачи календаря' })).toBeDisabled();
+      expect(screen.getByRole('switch', { name: 'Заметки со сроком' }).getAttribute('aria-checked')).toBe('false');
+
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      fireEvent(document, new Event('visibilitychange'));
+      await waitFor(() => expect(screen.getByRole('switch', { name: 'Задачи календаря' })).not.toBeDisabled());
+      expect(screen.getByRole('switch', { name: 'Заметки со сроком' }).getAttribute('aria-checked')).toBe('true');
+      expect((screen.getByLabelText('Время напоминания о заметке') as HTMLInputElement).value).toBe('06:50');
+    } finally {
+      if (desc) Object.defineProperty(document, 'visibilityState', desc);
+      else delete (document as any).visibilityState;
+    }
+  });
+
+  it('снимает слушатели storage/focus/visibilitychange при размонтировании', () => {
+    seedProfile(true);
+    const winRemove = vi.spyOn(window, 'removeEventListener');
+    const docRemove = vi.spyOn(document, 'removeEventListener');
+    try {
+      const { unmount } = render(<ProfileSettingsTab initialSection="notifications" />);
+      unmount();
+      expect(winRemove).toHaveBeenCalledWith('storage', expect.any(Function));
+      expect(winRemove).toHaveBeenCalledWith('focus', expect.any(Function));
+      expect(docRemove).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+    } finally {
+      winRemove.mockRestore();
+      docRemove.mockRestore();
+    }
+  });
+});
+
+describe('вводы времени напоминаний и тихих часов', () => {
+  it('type=time, 44px/16px, без нативных checkbox/select', () => {
+    seedProfile(true);
+    localStorage.setItem(
+      'he_reminders_v1',
+      JSON.stringify({
+        weigh: { enabled: true, time: '07:30' },
+        meals: { enabled: true, times: ['08:00', '13:00', '19:00'] },
+        workout: { enabled: true, time: '18:00', days: [0, 2, 4] },
+      }),
+    );
+    nm.state.prefs = {
+      version: 1,
+      notes: true,
+      tasks: false,
+      noteTime: '09:00',
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    };
+    const { container } = render(<ProfileSettingsTab initialSection="notifications" />);
+    const labels = [
+      'Время напоминания о взвешивании',
+      'Время: Завтрак',
+      'Время: Обед',
+      'Время: Ужин',
+      'Время напоминания о тренировке',
+      'Время напоминания о заметке',
+      'Начало тихих часов',
+      'Конец тихих часов',
+    ];
+    for (const label of labels) {
+      const input = screen.getByLabelText(label) as HTMLInputElement;
+      expect(input.type, label).toBe('time');
+      expect(input.style.minHeight, label).toBe('44px');
+      expect(input.style.fontSize, label).toBe('16px');
+      expect(input.style.outline, label).not.toBe('none');
+    }
+    const card = container.querySelector('[aria-label="Напоминания"]') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.querySelector('select')).toBeNull();
+    expect(card.querySelector('input[type="checkbox"]')).toBeNull();
+    const masterSwitch = screen.getByRole('switch', { name: 'Уведомления' });
+    expect(masterSwitch.style.minHeight).toBe('44px');
   });
 });
 
@@ -836,5 +1098,59 @@ describe('Очистить дневники', () => {
       memoryStore.clear();
       unsubToasts();
     }
+  });
+});
+
+describe('надёжность отмены и применение префов на маунте', () => {
+  it('мастер ON: открытие карточки применяет сохранённые параметры (42000+)', async () => {
+    seedProfile(true);
+    nm.state.capability = { platform: 'web', permission: 'granted', supported: true, background: false };
+    localStorage.setItem(
+      'he_reminders_v1',
+      JSON.stringify({
+        weigh: { enabled: true, time: '07:30' },
+        meals: { enabled: false, times: ['09:00', '13:00', '19:00'] },
+        workout: { enabled: false, time: '18:00', days: [0, 2, 4] },
+      }),
+    );
+    bm.scheduleDailyReminders.mockResolvedValue(1);
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    await waitFor(() =>
+      expect(bm.scheduleDailyReminders).toHaveBeenCalledWith([
+        expect.objectContaining({ id: 42000, hour: 7, minute: 30 }),
+      ]),
+    );
+    expect(bm.cancelScheduledReminders).toHaveBeenCalledWith(
+      expect.arrayContaining([42000, 42001, 42002, 42003, 42010]),
+    );
+  });
+
+  it('OFF: сбой отмены (reject) показывает честную ошибку вместо «выключены», повтор отмены работает', async () => {
+    seedProfile(true);
+    render(<ProfileSettingsTab initialSection="notifications" />);
+    expect(screen.getByRole('switch', { name: 'Уведомления' }).getAttribute('aria-checked')).toBe('true');
+
+    nm.cancelAllUserNotifications.mockRejectedValueOnce(new Error('cancel failed'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Уведомления' }));
+
+    await waitFor(() => expect(screen.getByText(/Не удалось снять старые напоминания/)).not.toBeNull());
+    expect(screen.queryByText('Уведомления выключены')).toBeNull();
+    expect(getProfile().settings.system.notificationsEnabled).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить отмену' }));
+    await waitFor(() => expect(screen.getByText('Уведомления выключены')).not.toBeNull());
+    expect(screen.queryByText(/Не удалось снять старые напоминания/)).toBeNull();
+  });
+
+  it('OFF: cancelAllUserNotifications вернул false — тоже ошибка, а не успех', async () => {
+    seedProfile(true);
+    nm.cancelAllUserNotifications.mockResolvedValueOnce(false);
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Уведомления' }));
+
+    await waitFor(() => expect(screen.getByText(/Не удалось снять старые напоминания/)).not.toBeNull());
+    expect(screen.queryByText('Уведомления выключены')).toBeNull();
   });
 });

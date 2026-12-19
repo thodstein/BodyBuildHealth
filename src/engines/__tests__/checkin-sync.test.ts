@@ -16,6 +16,7 @@ import {
   computeWeightTrend,
   weightTrend,
   goalProgress,
+  resolveGoalStartWeight,
   weeksToGoal,
   loadMetrics,
   type DailyMetrics,
@@ -286,6 +287,76 @@ describe('goalProgress / weeksToGoal — честно без цели', () => {
     expect(weeksToGoal(80, undefined as unknown as { targetWeight: number }, -0.5)).toBe(0);
     expect(weeksToGoal(0, { targetWeight: 75 }, -0.5)).toBe(0);
     expect(weeksToGoal(80, { targetWeight: 75 }, -0.5)).toBe(10);
+  });
+});
+
+describe('resolveGoalStartWeight — база прогресса к цели по весу', () => {
+  const series = [
+    { date: '2026-08-20', weightKg: 80 },
+    { date: '2026-08-01', weightKg: 90 },
+    { date: '2026-08-10', weightKg: 85 },
+  ];
+
+  it('явный startWeight приоритетнее createdAt и истории (сортирует серию)', () => {
+    expect(resolveGoalStartWeight({ startWeight: 88, createdAt: '2026-08-15' }, series)).toEqual({
+      startWeight: 88,
+      source: 'explicit',
+    });
+  });
+
+  it('createdAt/startedAt → первый вес на/после даты цели, а не самый ранний', () => {
+    expect(resolveGoalStartWeight({ createdAt: '2026-08-05' }, series)).toEqual({
+      startWeight: 85,
+      source: 'createdAt',
+    });
+    expect(resolveGoalStartWeight({ createdAt: '2026-08-01T09:00:00.000Z' }, series)).toEqual({
+      startWeight: 90,
+      source: 'createdAt',
+    });
+    expect(resolveGoalStartWeight({ startedAt: '2026-08-20' }, series)).toEqual({
+      startWeight: 80,
+      source: 'createdAt',
+    });
+  });
+
+  it('без явного старта/даты или без веса после даты → самый ранний вес', () => {
+    expect(resolveGoalStartWeight({}, series)).toEqual({ startWeight: 90, source: 'earliest' });
+    expect(resolveGoalStartWeight({ startWeight: 0, createdAt: 'bad-date' }, series)).toEqual({
+      startWeight: 90,
+      source: 'earliest',
+    });
+    expect(resolveGoalStartWeight({ createdAt: '2026-09-01' }, series)).toEqual({
+      startWeight: 90,
+      source: 'earliest',
+    });
+  });
+
+  it('нет валидных весов → 0/none; NaN/Infinity/отрицательные не проходят', () => {
+    expect(resolveGoalStartWeight({}, [])).toEqual({ startWeight: 0, source: 'none' });
+    expect(
+      resolveGoalStartWeight({}, [
+        { date: '2026-08-01', weightKg: NaN },
+        { date: '2026-08-02', weightKg: -5 },
+        { date: '2026-08-03', weightKg: 0 },
+      ]),
+    ).toEqual({ startWeight: 0, source: 'none' });
+    expect(resolveGoalStartWeight({ startWeight: Infinity }, series)).toEqual({
+      startWeight: 90,
+      source: 'earliest',
+    });
+    expect(resolveGoalStartWeight({ startWeight: -10 }, [{ date: '2026-08-01', weightKg: 80 }])).toEqual({
+      startWeight: 80,
+      source: 'earliest',
+    });
+  });
+
+  it('смена цели не меняет базу: процент пересчитывается от startWeight, нулевая дельта безопасна', () => {
+    const start = resolveGoalStartWeight({ createdAt: '2026-08-05' }, series).startWeight;
+    expect(start).toBe(85);
+    expect(goalProgress(80, { startWeight: start, targetWeight: 75 })).toBe(50);
+    expect(goalProgress(80, { startWeight: start, targetWeight: 72 })).toBe(38);
+    expect(goalProgress(80, { startWeight: 80, targetWeight: 80 })).toBe(100);
+    expect(Number.isFinite(goalProgress(80, { startWeight: 80, targetWeight: 80 }))).toBe(true);
   });
 });
 

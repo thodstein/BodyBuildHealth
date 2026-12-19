@@ -915,10 +915,7 @@ export const ProfileReportsTab: React.FC<{
                     fontSize: 11.5,
                     fontWeight: 700,
                     border: `1px solid ${typeFilter === 'all' ? colors.primary : 'rgba(255,255,255,0.12)'}`,
-                    background:
-                      typeFilter === 'all'
-                        ? 'rgba(var(--profile-accent-rgb, 52, 211, 153), 0.18)'
-                        : 'rgba(255,255,255,0.04)',
+                    background: typeFilter === 'all' ? withAlpha(colors.primary, '2e') : 'rgba(255,255,255,0.04)',
                     color: typeFilter === 'all' ? '#fff' : 'rgba(255,255,255,0.7)',
                   }}
                 >
@@ -1238,7 +1235,8 @@ export const ProfileReportsTab: React.FC<{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: 16,
+            padding:
+              'calc(max(var(--app-safe-top, 0px), env(safe-area-inset-top, 0px), var(--tg-safe-top, 0px)) + 16px) 16px calc(max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px), 8px) + 16px)',
           }}
         >
           <div

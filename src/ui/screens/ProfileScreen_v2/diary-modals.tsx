@@ -1015,7 +1015,8 @@ export const DiaryModalShell: React.FC<{
           .dm-card { width: 100vw !important; max-width: 100vw !important; max-height: 100vh !important; max-height: 100dvh !important; border-radius: 0 0 26px 26px !important; margin: 0 auto !important; animation: dm-slide-down 0.26s cubic-bezier(0.32, 0.72, 0.28, 1) !important; }
           .dm-card form { max-height: 100vh !important; max-height: 100dvh !important; }
           .dm-grabber { display: none !important; }
-          .dm-head { padding-top: calc(18px + max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px))) !important; }
+          .dm-head { padding-top: calc(18px + max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px), var(--tg-safe-top, 0px))) !important; }
+          .dm-card { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px)) !important; }
         }
       `}</style>
       <div

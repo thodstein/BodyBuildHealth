@@ -106,8 +106,8 @@ export function loadFeatureNotifyPrefs(): FeatureNotifyPrefs {
   }
 }
 
-export function saveFeatureNotifyPrefs(p: FeatureNotifyPrefs): FeatureNotifyPrefs {
-  const next: FeatureNotifyPrefs = {
+function normalizeFeatureNotifyPrefs(p: FeatureNotifyPrefs): FeatureNotifyPrefs {
+  return {
     version: 1,
     notes: p.notes === true,
     tasks: p.tasks === true,
@@ -116,11 +116,37 @@ export function saveFeatureNotifyPrefs(p: FeatureNotifyPrefs): FeatureNotifyPref
     quietStart: normalizeQuietTime(p.quietStart, DEFAULT_QUIET_START),
     quietEnd: normalizeQuietTime(p.quietEnd, DEFAULT_QUIET_END),
   };
+}
+
+function persistFeatureNotifyPrefs(next: FeatureNotifyPrefs): boolean {
   try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(NOTIFY_PREFS_KEY, JSON.stringify(next));
+    const storage = typeof localStorage !== 'undefined' ? localStorage : null;
+    if (!storage || typeof storage.setItem !== 'function') return false;
+    const raw = JSON.stringify(next);
+    storage.setItem(NOTIFY_PREFS_KEY, raw);
+    if (typeof storage.getItem === 'function') {
+      const stored = storage.getItem(NOTIFY_PREFS_KEY);
+      if (stored !== raw) return false;
+    }
+    return true;
   } catch {
-    /* quota — останется в памяти вызывающего */
+    return false;
   }
+}
+
+/**
+ * Честная запись префов функций: true — только если хранилище реально приняло
+ * ровно записанное (setItem не бросил, а при доступном getItem чтение совпало).
+ * false — квота/приватный режим/нет storage/значение не сохранилось.
+ */
+export function saveFeatureNotifyPrefsChecked(p: FeatureNotifyPrefs): boolean {
+  return persistFeatureNotifyPrefs(normalizeFeatureNotifyPrefs(p));
+}
+
+/** Совместимая обёртка: возвращает нормализованные префы, как раньше (ошибку квоты не сообщает). */
+export function saveFeatureNotifyPrefs(p: FeatureNotifyPrefs): FeatureNotifyPrefs {
+  const next = normalizeFeatureNotifyPrefs(p);
+  persistFeatureNotifyPrefs(next);
   return next;
 }
 
@@ -882,7 +908,12 @@ const DUE_VISIBILITY_DEBOUNCE_MS = 300;
  */
 export function initDueNotificationsSync(): void {
   if (isMasterNotificationsEnabled()) {
-    void syncDueNotifications().catch(() => undefined);
+    // Сначала пересобираем заметки/задачи/канал тренера, затем — остальные
+    // каналы: последовательно, чтобы не дёргать проверку разрешения параллельно.
+    void syncDueNotifications()
+      .catch(() => undefined)
+      .then(() => rescheduleStoredReminderAlarms())
+      .catch(() => undefined);
   } else {
     // Мастер выключен: в системе могли остаться будильники любого канала
     // (взвешивание/еда/тренировка 42000+, инъекции 41000+, тренер 730000+,
@@ -1268,6 +1299,173 @@ export async function cancelDueNotifications(trackedOverride?: number[], epochTo
   if (dueSyncEpoch === myEpoch) writeTrackedIds([]);
 }
 
+const PHARMA_REMINDERS_KEY = 'he_pharma_remind_v1';
+
+interface StoredPharmaReminders {
+  enabled: boolean;
+  hour: number;
+  minute: number;
+  days: number[];
+}
+
+/** Чтение сохранённых напоминаний о днях инъекций (тот же контракт, что pharma-reminders). */
+function readStoredPharmaReminders(): StoredPharmaReminders {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(PHARMA_REMINDERS_KEY) : null;
+    if (!raw) return { enabled: false, hour: 9, minute: 0, days: [] };
+    const p = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!p || typeof p !== 'object') return { enabled: false, hour: 9, minute: 0, days: [] };
+    let hour = 9;
+    let minute = 0;
+    if (typeof p.time === 'string') {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(p.time.trim());
+      if (m) {
+        hour = Math.max(0, Math.min(23, parseInt(m[1], 10)));
+        minute = Math.max(0, Math.min(59, parseInt(m[2], 10)));
+      }
+    }
+    const days = Array.isArray(p.days)
+      ? Array.from(
+          new Set(p.days.filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6)),
+        ).sort((a, b) => a - b)
+      : [0, 3];
+    return { enabled: p.enabled === true, hour, minute, days };
+  } catch {
+    return { enabled: false, hour: 9, minute: 0, days: [] };
+  }
+}
+
+export interface RescheduleStoredRemindersResult {
+  /** Сколько поставлено напоминаний-параметров (42000+) в этот запуск. */
+  params: number;
+  /** Сколько поставлено напоминаний курса (41000+) в этот запуск. */
+  pharma: number;
+  /** Удалось ли пересобрать напоминания силового плана (640000+). */
+  strengthSport: boolean;
+}
+
+/**
+ * Пересобрать в системе напоминания, которые живут вне канала заметок/задач/тренера:
+ * параметры (взвешивание/еда/тренировка, 42000+), курс (41000+), силовой план (640000+).
+ * Вызывается на старте приложения (после reload/импорта профиля/восстановления копии)
+ * и из карточки напоминаний: cancel-only снятие будильников не меняет сохранённые
+ * префы, поэтому включённые напоминания должны вернуться в расписание.
+ * Ничего не делает при выключенном мастере или без выданного разрешения.
+ */
+export async function rescheduleStoredReminderAlarms(): Promise<RescheduleStoredRemindersResult> {
+  const out: RescheduleStoredRemindersResult = { params: 0, pharma: 0, strengthSport: false };
+  if (!isMasterNotificationsEnabled()) return out;
+  let cap: NotifyCapability;
+  try {
+    cap = await getNotifyCapability();
+  } catch {
+    return out;
+  }
+  if (!cap.supported || cap.permission !== 'granted') return out;
+  if (!isMasterNotificationsEnabled()) return out;
+
+  // 1) Параметры: взвешивание, приёмы пищи, тренировки (диапазон 42000+).
+  // Без сохранённого ключа префов все напоминания выключены — тяжёлый модуль
+  // reminders на старте не импортируем.
+  let hasStoredReminderPrefs = false;
+  try {
+    hasStoredReminderPrefs = typeof localStorage !== 'undefined' && !!localStorage.getItem('he_reminders_v1');
+  } catch {
+    hasStoredReminderPrefs = false;
+  }
+  try {
+    if (hasStoredReminderPrefs) {
+      const reminders = await import('./reminders');
+      const prefs = reminders.loadReminderPrefs();
+      const dailySlots = reminders.dailySlots(prefs);
+      const weeklySlots = reminders.weeklySlots(prefs);
+      if (dailySlots.length > 0 || weeklySlots.length > 0) {
+        const bridge = await import('./native-bridge');
+        await bridge.cancelScheduledReminders(reminders.allReminderIds());
+        if (!isMasterNotificationsEnabled()) return out;
+        if (dailySlots.length > 0) {
+          const mealTitles = ['Завтрак', 'Обед', 'Ужин'];
+          const daily = dailySlots.map((s) =>
+            s.kind === 'weigh'
+              ? {
+                  id: s.id,
+                  hour: s.hour,
+                  minute: s.minute,
+                  title: 'Взвешивание',
+                  body: 'Утреннее взвешивание — запишите вес в дневник',
+                }
+              : {
+                  id: s.id,
+                  hour: s.hour,
+                  minute: s.minute,
+                  title: mealTitles[s.index] || 'Приём пищи',
+                  body: 'Пора поесть — отметьте приём в дневнике питания',
+                },
+          );
+          const n = await bridge.scheduleDailyReminders(daily);
+          out.params += typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0;
+        }
+        if (weeklySlots.length > 0) {
+          const weekly = weeklySlots.map((s) => ({
+            id: s.id,
+            weekday: s.weekday,
+            hour: s.hour,
+            minute: s.minute,
+            title: 'Тренировка',
+            body: 'Плановая тренировка — не пропустите',
+          }));
+          const n = await bridge.scheduleWeeklyReminders(weekly);
+          out.params += typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0;
+        }
+      }
+    }
+  } catch {
+    /* напоминания-параметры — необязательный слой */
+  }
+
+  // 2) Дни инъекций курса (диапазон 41000+).
+  try {
+    if (isMasterNotificationsEnabled()) {
+      const pharma = readStoredPharmaReminders();
+      if (pharma.enabled && pharma.days.length > 0) {
+        const bridge = await import('./native-bridge');
+        await bridge.cancelScheduledReminders([...PHARMA_REMINDER_IDS]);
+        if (!isMasterNotificationsEnabled()) return out;
+        const weekly = pharma.days.map((d) => ({
+          id: PHARMA_REMINDER_IDS[d] ?? 41000 + d,
+          weekday: bridge.jsDayToCapacitorWeekday(d),
+          hour: pharma.hour,
+          minute: pharma.minute,
+          title: 'Инъекции по курсу',
+          body: 'День приёма — отметься в дневнике курса',
+        }));
+        const n = await bridge.scheduleWeeklyReminders(weekly);
+        out.pharma = typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0;
+      }
+    }
+  } catch {
+    /* напоминания курса — необязательный слой */
+  }
+
+  // 3) Силовой план (диапазон 640000+): id отслеживаются, времена выводятся из плана.
+  try {
+    // На web/TG локальных будильников нет: не трогаем tracked-ключ силового плана.
+    if (cap.platform === 'native' && readSSReminderIds().length > 0 && isMasterNotificationsEnabled()) {
+      const [storage, strength] = await Promise.all([
+        import('../engines/strength-sport/strength-sport-storage'),
+        import('../engines/strength-sport/strength-sport-reminders.engine'),
+      ]);
+      const plan = storage.loadStrengthSportPlan();
+      const res = await strength.syncSSReminders(plan);
+      out.strengthSport = res.status === 'scheduled';
+    }
+  } catch {
+    /* напоминания силового плана — необязательный слой */
+  }
+
+  return out;
+}
+
 /** Фиксированные диапазоны id всех пользовательских напоминаний устройства. */
 export const PHARMA_REMINDER_IDS: readonly number[] = [0, 1, 2, 3, 4, 5, 6].map((d) => 41000 + d);
 export const COACH_REMINDER_IDS: readonly number[] = coachReminderIdRange();
@@ -1304,6 +1502,58 @@ function clearSSReminderIds(): void {
   }
 }
 
+function normalizeTrackedDueIds(arr: unknown): number[] {
+  if (!Array.isArray(arr)) return [];
+  return Array.from(
+    new Set(arr.filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= NOTIFY_DUE_ID_BASE)),
+  );
+}
+
+/**
+ * Cancel-only помощник: снимает все будильники пользователя (параметры 42000+,
+ * курс 41000+, тренер 730000+, таймер отдыха 8801, силовой план 640000+,
+ * разовые заметки/задачи 690000+), НО НЕ мутирует сохранённые настройки:
+ * не трогает he_coach_reminders, tracked/SS-ключи, prefs и snooze.
+ * Нужен перед перезагрузкой после импорта профиля / восстановления копии,
+ * когда состояние напоминаний должно пережить reload и быть пересобрано заново.
+ * Возвращает true, только если мост реально принял отмену.
+ */
+export async function cancelUserNotificationAlarms(
+  trackedDueOverride?: number[],
+  trackedSSOverride?: number[],
+): Promise<boolean> {
+  dueSyncEpoch++;
+  let paramsIds: number[] = [];
+  try {
+    const mod = await import('./reminders');
+    paramsIds = mod.allReminderIds();
+  } catch {
+    paramsIds = [];
+  }
+  const ssIds =
+    trackedSSOverride && trackedSSOverride.length > 0 ? normalizeSSReminderIds(trackedSSOverride) : readSSReminderIds();
+  const dueIds =
+    trackedDueOverride && trackedDueOverride.length > 0 ? normalizeTrackedDueIds(trackedDueOverride) : readTrackedIds();
+  clearWebTimers();
+  const ids = Array.from(
+    new Set([
+      ...paramsIds,
+      ...PHARMA_REMINDER_IDS,
+      ...COACH_REMINDER_IDS,
+      REST_TIMER_NOTIFICATION_ID,
+      ...ssIds,
+      ...dueIds,
+    ]),
+  );
+  try {
+    const bridge = await import('./native-bridge');
+    await bridge.cancelScheduledReminders(ids);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Мастер-переключатель «Уведомления» выключен: снимаем ВСЕ диапазоны —
  * взвешивание/еда/тренировка (42000+), инъекции курса (41000+), напоминания
@@ -1313,11 +1563,18 @@ function clearSSReminderIds(): void {
  * trackedDueOverride/trackedSSOverride — id, уже убранные из хранилища вызывающим
  * кодом (например, «Очистить дневники» удаляет ключи синхронно), чтобы всё равно
  * их отменить.
+ * preserveState: true — cancel-only режим (см. cancelUserNotificationAlarms):
+ * снять будильники, не меняя сохранённые настройки напоминаний/tracked-ключи.
+ * Возвращает true, только если отмена прошла успешно.
  */
 export async function cancelAllUserNotifications(
   trackedDueOverride?: number[],
   trackedSSOverride?: number[],
-): Promise<void> {
+  options?: { preserveState?: boolean },
+): Promise<boolean> {
+  if (options?.preserveState === true) {
+    return cancelUserNotificationAlarms(trackedDueOverride, trackedSSOverride);
+  }
   const myEpoch = ++dueSyncEpoch;
   let paramsIds: number[] = [];
   try {
@@ -1357,4 +1614,5 @@ export async function cancelAllUserNotifications(
     if (readTrackedIds().length === 0) writeTrackedIds([]);
     clearSSReminderIds();
   }
+  return cancelOk;
 }

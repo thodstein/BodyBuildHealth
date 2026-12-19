@@ -461,8 +461,15 @@ export const computeSummary = (
     }
   } else if (key === 'injection' || key === 'symptoms') {
     out.push({ label: 'Записей', value: String(entries.length), color: '#f59e0b' });
-    if (entries[0])
-      out.push({ label: 'Последняя', value: new Date(entries[0].date).toLocaleDateString('ru-RU'), color: '#f59e0b' });
+    if (entries[0]) {
+      const lastDay = entryDayKey(entries[0].date);
+      const lastDate = lastDay ? parseLocalIsoDate(lastDay) : null;
+      out.push({
+        label: 'Последняя',
+        value: lastDate ? lastDate.toLocaleDateString('ru-RU') : String(entries[0].date ?? ''),
+        color: '#f59e0b',
+      });
+    }
   } else if (key === 'pain' || key === 'acne') {
     const totals = entries.map((e) => extractValue(key, e)).filter((v): v is number => v !== null);
     if (totals.length) {

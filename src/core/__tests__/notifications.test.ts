@@ -12,6 +12,8 @@ const h = vi.hoisted(() => ({
   native: false,
   scheduleAt: vi.fn(),
   cancelReminders: vi.fn(),
+  scheduleDaily: vi.fn(),
+  scheduleWeekly: vi.fn(),
   notif: {
     checkPermissions: vi.fn(),
     requestPermissions: vi.fn(),
@@ -27,6 +29,8 @@ vi.mock('../app-platform', () => ({
 vi.mock('../native-bridge', () => ({
   scheduleLocalNotificationAt: h.scheduleAt,
   cancelScheduledReminders: h.cancelReminders,
+  scheduleDailyReminders: h.scheduleDaily,
+  scheduleWeeklyReminders: h.scheduleWeekly,
   jsDayToCapacitorWeekday: (d: number) => ((d + 1) % 7) + 1,
 }));
 
@@ -46,6 +50,7 @@ import {
   SS_REMINDER_IDS_KEY,
   cancelAllUserNotifications,
   cancelDueNotifications,
+  cancelUserNotificationAlarms,
   clearNotifySnooze,
   coachSnoozeKey,
   getNotifyCapability,
@@ -61,7 +66,9 @@ import {
   readNotifySnooze,
   readNotifySnoozeRaw,
   requestNotifyPermission,
+  rescheduleStoredReminderAlarms,
   saveFeatureNotifyPrefs,
+  saveFeatureNotifyPrefsChecked,
   sendTestNotification,
   setNotifySnooze,
   shiftTimeOutOfQuietHours,
@@ -168,6 +175,8 @@ function resetMocks() {
   h.native = false;
   h.scheduleAt.mockReset().mockResolvedValue(true);
   h.cancelReminders.mockReset().mockResolvedValue(undefined);
+  h.scheduleDaily.mockReset().mockResolvedValue(0);
+  h.scheduleWeekly.mockReset().mockResolvedValue(0);
   h.notif.checkPermissions.mockReset().mockResolvedValue({ display: 'granted' });
   h.notif.requestPermissions.mockReset().mockResolvedValue({ display: 'granted' });
   h.notif.schedule.mockReset().mockResolvedValue({ notifications: [] });
@@ -2008,6 +2017,74 @@ describe('syncDueNotifications', () => {
   });
 });
 
+describe('честная запись префов функций (saveFeatureNotifyPrefsChecked)', () => {
+  it('true при успешной записи, нормализует значения', () => {
+    expect(
+      saveFeatureNotifyPrefsChecked({
+        version: 1,
+        notes: true,
+        tasks: false,
+        noteTime: '7:05',
+        quietEnabled: true,
+        quietStart: '6:30',
+        quietEnd: '8:00',
+      }),
+    ).toBe(true);
+    expect(loadFeatureNotifyPrefs()).toEqual({
+      version: 1,
+      notes: true,
+      tasks: false,
+      noteTime: '07:05',
+      quietEnabled: true,
+      quietStart: '06:30',
+      quietEnd: '08:00',
+    });
+  });
+
+  it('false при квоте: старые префы не затёрты, совместимый saveFeatureNotifyPrefs не бросает', () => {
+    const before = saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false, noteTime: '08:00' });
+    expect(loadFeatureNotifyPrefs()).toEqual(before);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    try {
+      const changed = {
+        version: 1 as const,
+        notes: false,
+        tasks: true,
+        noteTime: '23:45',
+        quietEnabled: true,
+        quietStart: '21:00',
+        quietEnd: '07:00',
+      };
+      expect(saveFeatureNotifyPrefsChecked(changed)).toBe(false);
+      expect(() => saveFeatureNotifyPrefs(changed)).not.toThrow();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(loadFeatureNotifyPrefs()).toEqual(before);
+  });
+
+  it('false при расхождении read-back (getItem доступен и вернул не то, что записали)', () => {
+    const getSpy = vi.spyOn(localStorage, 'getItem').mockImplementation((key: string) => {
+      if (key === NOTIFY_PREFS_KEY) return JSON.stringify({ version: 1, notes: false, tasks: false });
+      return null;
+    });
+    try {
+      expect(
+        saveFeatureNotifyPrefsChecked({
+          version: 1,
+          notes: true,
+          tasks: true,
+          noteTime: '07:00',
+        }),
+      ).toBe(false);
+    } finally {
+      getSpy.mockRestore();
+    }
+  });
+});
+
 describe('cancelDueNotifications', () => {
   it('сбой отмены сохраняет tracked ids, следующий вызов снимает снова', async () => {
     localStorage.setItem(NOTIFY_DUE_IDS_KEY, JSON.stringify([NOTIFY_DUE_ID_BASE]));
@@ -2166,5 +2243,145 @@ describe('initDueNotificationsSync', () => {
       else delete (document as any).visibilityState;
       _resetDueNotificationsSyncForTests();
     }
+  });
+});
+
+describe('cancelUserNotificationAlarms — cancel-only без мутации настроек', () => {
+  const setReminderState = () => {
+    const coachRaw = JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-12-01T10:00:00.000Z' });
+    const dueRaw = JSON.stringify([NOTIFY_DUE_ID_BASE, NOTIFY_DUE_ID_BASE + 1]);
+    const ssRaw = JSON.stringify([640000, 640001]);
+    const prefsRaw = JSON.stringify({ version: 1, notes: true, tasks: true, noteTime: '08:00' });
+    const remindersRaw = JSON.stringify({
+      weigh: { enabled: true, time: '07:30' },
+      meals: { enabled: false, times: ['09:00', '13:00', '19:00'] },
+      workout: { enabled: false, time: '18:00', days: [0, 2, 4] },
+    });
+    localStorage.setItem('he_coach_reminders', coachRaw);
+    localStorage.setItem(NOTIFY_DUE_IDS_KEY, dueRaw);
+    localStorage.setItem(SS_REMINDER_IDS_KEY, ssRaw);
+    localStorage.setItem(NOTIFY_PREFS_KEY, prefsRaw);
+    localStorage.setItem('he_reminders_v1', remindersRaw);
+    return { coachRaw, dueRaw, ssRaw, prefsRaw, remindersRaw };
+  };
+  const expectPreserved = (raw: ReturnType<typeof setReminderState>) => {
+    expect(localStorage.getItem('he_coach_reminders')).toBe(raw.coachRaw);
+    expect(localStorage.getItem(NOTIFY_DUE_IDS_KEY)).toBe(raw.dueRaw);
+    expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBe(raw.ssRaw);
+    expect(localStorage.getItem(NOTIFY_PREFS_KEY)).toBe(raw.prefsRaw);
+    expect(localStorage.getItem('he_reminders_v1')).toBe(raw.remindersRaw);
+  };
+
+  it('снимает все диапазоны и tracked id, но сохраняет he_coach_reminders/tracked/SS/prefs', async () => {
+    const raw = setReminderState();
+
+    const ok = await cancelUserNotificationAlarms();
+
+    expect(ok).toBe(true);
+    const allIds = h.cancelReminders.mock.calls.flatMap((c: unknown[]) => c[0] as number[]);
+    expect(allIds).toEqual(
+      expect.arrayContaining([
+        42000,
+        42010,
+        41000,
+        41006,
+        730000,
+        730049,
+        8801,
+        640000,
+        640001,
+        NOTIFY_DUE_ID_BASE,
+        NOTIFY_DUE_ID_BASE + 1,
+      ]),
+    );
+    expectPreserved(raw);
+  });
+
+  it('preserveState у cancelAllUserNotifications делегирует в cancel-only; сбой → false без чистки', async () => {
+    const raw = setReminderState();
+    h.cancelReminders.mockRejectedValueOnce(new Error('cancel failed'));
+
+    const failed = await cancelAllUserNotifications(undefined, undefined, { preserveState: true });
+    expect(failed).toBe(false);
+    expectPreserved(raw);
+
+    h.cancelReminders.mockClear();
+    const ok = await cancelAllUserNotifications(undefined, undefined, { preserveState: true });
+    expect(ok).toBe(true);
+    const allIds = h.cancelReminders.mock.calls.flatMap((c: unknown[]) => c[0] as number[]);
+    expect(allIds).toEqual(expect.arrayContaining([42000, 41000, 730000, 8801, 640000, NOTIFY_DUE_ID_BASE]));
+    expectPreserved(raw);
+  });
+});
+
+describe('rescheduleStoredReminderAlarms — возврат параметров и курса после reload', () => {
+  it('мастер включён и разрешение выдано: ставит параметры 42000+ и дни инъекций 41000+', async () => {
+    setMaster(true);
+    h.native = true;
+    localStorage.setItem(
+      'he_reminders_v1',
+      JSON.stringify({
+        weigh: { enabled: true, time: '07:30' },
+        meals: { enabled: false, times: ['09:00', '13:00', '19:00'] },
+        workout: { enabled: true, time: '18:00', days: [0, 2] },
+      }),
+    );
+    localStorage.setItem('he_pharma_remind_v1', JSON.stringify({ enabled: true, time: '08:30', days: [0, 4] }));
+    h.scheduleDaily.mockResolvedValue(1);
+    h.scheduleWeekly.mockResolvedValue(2);
+
+    const res = await rescheduleStoredReminderAlarms();
+
+    expect(res.params).toBe(3);
+    expect(res.pharma).toBe(2);
+    expect(h.scheduleDaily).toHaveBeenCalledWith([expect.objectContaining({ id: 42000, hour: 7, minute: 30 })]);
+    const weeklyIds = h.scheduleWeekly.mock.calls.flatMap((c: unknown[]) =>
+      (c[0] as Array<{ id: number }>).map((x) => x.id),
+    );
+    expect(weeklyIds).toEqual(expect.arrayContaining([42004, 42006, 41000, 41004]));
+    const cancelled = h.cancelReminders.mock.calls.flatMap((c: unknown[]) => c[0] as number[]);
+    expect(cancelled).toEqual(expect.arrayContaining([42000, 42010, 41000, 41006]));
+  });
+
+  it('initDueNotificationsSync на старте поднимает сохранённые параметры после reload', async () => {
+    setMaster(true);
+    h.native = true;
+    h.notif.checkPermissions.mockResolvedValue({ display: 'granted' });
+    localStorage.setItem(
+      'he_reminders_v1',
+      JSON.stringify({
+        weigh: { enabled: true, time: '06:45' },
+        meals: { enabled: false, times: ['09:00', '13:00', '19:00'] },
+        workout: { enabled: false, time: '18:00', days: [0, 2, 4] },
+      }),
+    );
+    h.scheduleDaily.mockResolvedValue(1);
+
+    initDueNotificationsSync();
+    try {
+      await new Promise((r) => setTimeout(r, 60));
+      expect(h.scheduleDaily).toHaveBeenCalledWith([expect.objectContaining({ id: 42000, hour: 6, minute: 45 })]);
+    } finally {
+      _resetDueNotificationsSyncForTests();
+    }
+  });
+
+  it('мастер выключен: ничего не планирует', async () => {
+    setMaster(false);
+    h.native = true;
+    localStorage.setItem(
+      'he_reminders_v1',
+      JSON.stringify({
+        weigh: { enabled: true, time: '07:30' },
+        meals: { enabled: false, times: ['09:00', '13:00', '19:00'] },
+        workout: { enabled: false, time: '18:00', days: [0, 2, 4] },
+      }),
+    );
+
+    const res = await rescheduleStoredReminderAlarms();
+
+    expect(res).toEqual({ params: 0, pharma: 0, strengthSport: false });
+    expect(h.scheduleDaily).not.toHaveBeenCalled();
+    expect(h.scheduleWeekly).not.toHaveBeenCalled();
   });
 });

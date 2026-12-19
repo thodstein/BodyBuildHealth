@@ -249,6 +249,65 @@ export function goalProgress(currentWeight: number, goal: Pick<BodyGoals, 'start
   return Math.round(Math.min(100, Math.max(0, ((start - currentWeight) / total) * 100)));
 }
 
+export type GoalStartSource = 'explicit' | 'createdAt' | 'earliest' | 'none';
+
+export interface GoalStartWeightInput {
+  startWeight?: unknown;
+  createdAt?: unknown;
+  startedAt?: unknown;
+}
+
+export interface GoalStartWeight {
+  startWeight: number;
+  source: GoalStartSource;
+}
+
+/** ISO-день (YYYY-MM-DD) из даты/таймстампа цели; пустая строка, если дата невалидна. */
+function goalIsoDay(value: unknown): string {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    const d = new Date(value);
+    return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : '';
+  }
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  const prefix = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (prefix) return prefix[1];
+  const ms = Date.parse(trimmed);
+  if (!Number.isFinite(ms)) return '';
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/**
+ * Стартовый вес для прогресса к цели:
+ *  1) явный startWeight, сохранённый вместе с целью;
+ *  2) createdAt/startedAt цели → первый вес на/после даты установки цели;
+ *  3) иначе — самый ранний вес истории (честный fallback, без выдуманных чисел).
+ * Некорректные/неположительные значения игнорируются; 0/none — если весов нет.
+ */
+export function resolveGoalStartWeight(
+  goal: GoalStartWeightInput | null | undefined,
+  weightSeries: { date?: string; weightKg: number }[],
+): GoalStartWeight {
+  const explicit = Number(goal?.startWeight);
+  if (Number.isFinite(explicit) && explicit > 0) return { startWeight: explicit, source: 'explicit' };
+
+  const valid = (Array.isArray(weightSeries) ? weightSeries : [])
+    .filter((p) => p && Number.isFinite(p.weightKg) && p.weightKg > 0)
+    .slice()
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+  if (!valid.length) return { startWeight: 0, source: 'none' };
+
+  const goalDay = goalIsoDay(goal?.createdAt ?? goal?.startedAt);
+  if (goalDay) {
+    const firstAfter = valid.find((p) => {
+      const day = goalIsoDay(p.date);
+      return !!day && day >= goalDay;
+    });
+    if (firstAfter) return { startWeight: firstAfter.weightKg, source: 'createdAt' };
+  }
+  return { startWeight: valid[0].weightKg, source: 'earliest' };
+}
+
 /** Estimated weeks to goal (0 — нет цели/веса). */
 export function weeksToGoal(
   currentWeight: number,
@@ -259,8 +318,10 @@ export function weeksToGoal(
   if (!Number.isFinite(currentWeight) || currentWeight <= 0 || !Number.isFinite(target) || target <= 0) return 0;
   const remaining = Math.abs(currentWeight - target);
   if (remaining < 0.05) return 0;
-  const rate = Math.abs(trendKgPerWeek) > 0.05 ? Math.abs(trendKgPerWeek) : 0.3;
-  return Math.round(remaining / rate);
+  const rate = Math.abs(trendKgPerWeek);
+  // Тренд уходит от цели (или стоит на месте) — ETA не существует.
+  if (rate > 0.05 && (target - currentWeight) * trendKgPerWeek <= 0) return 0;
+  return Math.round(remaining / (rate > 0.05 ? rate : 0.3));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

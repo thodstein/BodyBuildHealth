@@ -134,6 +134,16 @@ const QUICK_LINKS: QuickLinkDef[] = [
   },
 ];
 
+interface QuickCountState {
+  status: 'loading' | 'ready' | 'error';
+  count: number;
+}
+
+const INITIAL_QUICK_COUNTS: { calendar: QuickCountState; notes: QuickCountState } = {
+  calendar: { status: 'loading', count: 0 },
+  notes: { status: 'loading', count: 0 },
+};
+
 const GOAL_LABELS: Record<string, string> = {
   bulk: 'Набор',
   cut: 'Сушка',
@@ -275,10 +285,9 @@ export const ProfileHero: React.FC<{
 
   // Живые счётчики на плитках: незакрытые задачи на сегодня и заметки со
   // сроком (сегодня/просроченные). Движки грузим динамически, чтобы не
-  // утяжелять hero-чанк. Любая ошибка загрузки/чтения обнуляет счётчик —
-  // старые цифры после сбоя не должны висеть как актуальные.
-  const [todayTasksCount, setTodayTasksCount] = useState(0);
-  const [dueNotesCount, setDueNotesCount] = useState(0);
+  // утяжелять hero-чанк. Пока модули грузятся — нейтральный скелет (не «0»);
+  // ошибка загрузки/чтения — честный маркер, старые цифры после сбоя не виснут.
+  const [quickCounts, setQuickCounts] = useState(INITIAL_QUICK_COUNTS);
   useEffect(() => {
     let alive = true;
     // Номер последнего запроса: поздний ответ/ошибка не перетирают свежий.
@@ -293,29 +302,36 @@ export const ProfileHero: React.FC<{
         if (!alive || id !== requestId) return;
         const today = localIsoDate();
         const storage = safeLocalStorage();
-        let plannerCount = 0;
-        let notesCount = 0;
+        let plannerState: QuickCountState;
         try {
           const store = plannerMod.readCoachPlanner(storage);
-          plannerCount = store.items.filter((t) => t.date === today && !t.done).length;
+          plannerState = {
+            status: 'ready',
+            count: store.items.filter((t) => t.date === today && !t.done).length,
+          };
         } catch {
-          plannerCount = 0;
+          plannerState = { status: 'error', count: 0 };
         }
+        let notesState: QuickCountState;
         try {
           const store = notesMod.readCoachNotes(storage);
-          notesCount = store.items.filter(
-            (n) => !notesMod.isCoachNoteDeleted(n) && typeof n.dueAt === 'string' && n.dueAt <= today,
-          ).length;
+          notesState = {
+            status: 'ready',
+            count: store.items.filter(
+              (n) => !notesMod.isCoachNoteDeleted(n) && typeof n.dueAt === 'string' && n.dueAt <= today,
+            ).length,
+          };
         } catch {
-          notesCount = 0;
+          notesState = { status: 'error', count: 0 };
         }
         if (!alive || id !== requestId) return;
-        setTodayTasksCount(plannerCount);
-        setDueNotesCount(notesCount);
+        setQuickCounts({ calendar: plannerState, notes: notesState });
       } catch {
         if (!alive || id !== requestId) return;
-        setTodayTasksCount(0);
-        setDueNotesCount(0);
+        setQuickCounts({
+          calendar: { status: 'error', count: 0 },
+          notes: { status: 'error', count: 0 },
+        });
       }
     };
     void refresh();
@@ -678,7 +694,7 @@ export const ProfileHero: React.FC<{
                   cursor: 'pointer',
                   fontSize: 12,
                   fontWeight: 900,
-                  color: '#06231a',
+                  color: 'var(--accent-contrast, #06231a)',
                   background: 'linear-gradient(135deg, var(--accent, #c9f73a), var(--accent-2, #00e68a))',
                   boxShadow: '0 6px 18px rgba(201,247,58,0.28), inset 0 1px 0 rgba(255,255,255,0.5)',
                   minHeight: 44,
@@ -807,14 +823,20 @@ export const ProfileHero: React.FC<{
             >
               {QUICK_LINKS.map((q) => {
                 const desc = q.id === 'coach' ? coachDesc : q.desc;
-                const badgeCount = q.id === 'calendar' ? todayTasksCount : q.id === 'notes' ? dueNotesCount : 0;
+                const counter =
+                  q.id === 'calendar' ? quickCounts.calendar : q.id === 'notes' ? quickCounts.notes : null;
+                const badgeCount = counter?.status === 'ready' ? counter.count : 0;
                 // Счётчик входит в доступное имя: бейдж aria-hidden, поэтому
                 // без этого скринридер не узнал бы о задачах/заметках со сроком.
                 const badgeAria =
-                  q.id === 'calendar' && todayTasksCount > 0
-                    ? ` · Задач на сегодня: ${todayTasksCount}`
-                    : q.id === 'notes' && dueNotesCount > 0
-                      ? ` · Заметок к сроку: ${dueNotesCount}`
+                  counter?.status === 'ready' && badgeCount > 0
+                    ? q.id === 'calendar'
+                      ? ` · Задач на сегодня: ${badgeCount}`
+                      : q.id === 'notes'
+                        ? ` · Заметок к сроку: ${badgeCount}`
+                        : ''
+                    : counter?.status === 'error'
+                      ? ' · счётчик недоступен'
                       : '';
                 return (
                   <button
@@ -904,6 +926,52 @@ export const ProfileHero: React.FC<{
                         }}
                       >
                         {badgeCount > 99 ? '99+' : badgeCount}
+                      </span>
+                    )}
+                    {counter && badgeCount === 0 && counter.status === 'loading' && (
+                      <span
+                        aria-hidden="true"
+                        data-quick-badge-state="loading"
+                        data-quick-counter={q.id}
+                        style={{
+                          position: 'absolute',
+                          top: 3,
+                          right: 4,
+                          width: 16,
+                          height: 16,
+                          boxSizing: 'border-box',
+                          borderRadius: 999,
+                          background: 'rgba(255,255,255,0.14)',
+                          border: '1px solid rgba(255,255,255,0.10)',
+                        }}
+                      />
+                    )}
+                    {counter && counter.status === 'error' && (
+                      <span
+                        aria-hidden="true"
+                        data-quick-badge-state="error"
+                        data-quick-counter={q.id}
+                        style={{
+                          position: 'absolute',
+                          top: 3,
+                          right: 4,
+                          minWidth: 16,
+                          height: 16,
+                          padding: '0 4px',
+                          boxSizing: 'border-box',
+                          borderRadius: 999,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: 10,
+                          fontWeight: 900,
+                          lineHeight: 1,
+                          color: '#fca5a5',
+                          background: 'rgba(239,68,68,0.18)',
+                          border: '1px solid rgba(239,68,68,0.4)',
+                        }}
+                      >
+                        !
                       </span>
                     )}
                   </button>

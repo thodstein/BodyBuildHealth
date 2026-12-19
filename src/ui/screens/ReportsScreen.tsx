@@ -844,7 +844,7 @@ export const ReportsScreen: React.FC = () => {
             borderRadius: 10,
             border: 'none',
             background: colors.primary,
-            color: '#000',
+            color: 'var(--accent-contrast, #000)',
             fontSize: 12,
             fontWeight: 700,
             cursor: 'pointer',
@@ -942,7 +942,7 @@ export const ReportsScreen: React.FC = () => {
                   fontSize: 11,
                   fontWeight: 600,
                   background: periodPreset === p.id ? colors.primary : 'rgba(255,255,255,0.08)',
-                  color: periodPreset === p.id ? '#000' : '#fff',
+                  color: periodPreset === p.id ? 'var(--accent-contrast, #000)' : '#fff',
                   border: 'none',
                   cursor: 'pointer',
                 }}
@@ -965,7 +965,7 @@ export const ReportsScreen: React.FC = () => {
                   fontSize: 11,
                   fontWeight: 600,
                   background: template === t.id ? colors.primary : 'rgba(255,255,255,0.08)',
-                  color: template === t.id ? '#000' : '#fff',
+                  color: template === t.id ? 'var(--accent-contrast, #000)' : '#fff',
                   border: 'none',
                   cursor: 'pointer',
                 }}
@@ -989,7 +989,7 @@ export const ReportsScreen: React.FC = () => {
                   : copyOutcome === 'failed'
                     ? colors.danger
                     : 'rgba(255,255,255,0.08)',
-              color: copyOutcome === 'failed' ? '#fff' : '#000',
+              color: copyOutcome === 'copied' || copyOutcome === 'shared' ? '#000' : '#fff',
               border: 'none',
               cursor: 'pointer',
             }}
@@ -1137,7 +1137,7 @@ export const ReportsScreen: React.FC = () => {
               borderRadius: 10,
               border: 'none',
               background: colors.primary,
-              color: '#000',
+              color: 'var(--accent-contrast, #000)',
               fontSize: 12,
               fontWeight: 700,
               cursor: 'pointer',
@@ -1226,7 +1226,7 @@ export const ReportsScreen: React.FC = () => {
                   >
                     <span aria-hidden="true">×</span>
                   </button>
-                  <div style={{ fontSize: 9, color: colors.textMuted, marginTop: 2 }}>
+                  <div style={{ fontSize: 10, color: colors.textMuted, marginTop: 2 }}>
                     {p.date} {p.label || ''}
                   </div>
                 </div>

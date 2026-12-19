@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { useSectionState } from '../hooks/useSectionState';
-import { AccordionSection, FieldRow, PopupValueEditor, BoolChip, GroupHeader, colors } from '../ui';
+import { AccordionSection, FieldRow, PopupValueEditor, BoolChip, GroupHeader, colors, withAlpha } from '../ui';
 import { NativeIcon } from '../../../native/NativeIcons';
 import { ALLERGEN_LIST } from '../../../../core/contraindications';
 
@@ -208,8 +208,8 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
           marginTop: 12,
           padding: '11px 13px',
           borderRadius: 14,
-          background: 'rgba(52,211,153,0.07)',
-          border: '1px solid rgba(52,211,153,0.2)',
+          background: withAlpha(colors.green, '12'),
+          border: `1px solid ${withAlpha(colors.green, '33')}`,
           fontSize: 11.5,
           color: 'rgba(255,255,255,0.75)',
           lineHeight: 1.5,

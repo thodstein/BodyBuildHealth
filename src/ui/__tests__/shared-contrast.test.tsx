@@ -70,13 +70,19 @@ describe('shared layer WCAG', () => {
     expect(ratio(paint(base, 'accent-contrast', navy), paint(base, 'accent', navy))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('светлая тема: текст 7+, dim/faint/акцент 4.5+ (AA для обычного текста)', () => {
+  it('светлая тема: текст 7+, dim/faint/акцент 4.5+, accent-ink на accent/accent-2 4.5+', () => {
     const light = { ...base, ...vars(block(css, '[data-theme="light"]')) };
     expect(ratio(paint(light, 'text', paper), paper)).toBeGreaterThanOrEqual(7);
     expect(ratio(paint(light, 'text-dim', paper), paper)).toBeGreaterThanOrEqual(4.5);
     // faint используется как текст 8–11 px (дневник/плеер/мобильность), не декор.
     expect(ratio(paint(light, 'text-faint', paper), paper)).toBeGreaterThanOrEqual(4.5);
     expect(ratio(paint(light, 'accent', paper), paper)).toBeGreaterThanOrEqual(4.5);
+    // Реальная пара light-темы для var(--accent-contrast, …) ink: белый на
+    // --accent #006b45 (6.59:1) и --accent-2 #005a3a (8.32:1), а не тёмный
+    // #06281c (~2.4:1 на --accent).
+    expect(light['accent-contrast']).toBe('#ffffff');
+    expect(ratio(paint(light, 'accent-contrast', paper), paint(light, 'accent', paper))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(paint(light, 'accent-contrast', paper), paint(light, 'accent-2', paper))).toBeGreaterThanOrEqual(4.5);
   });
 
   it('APK light: токены из styles-native.css держат AA на светлом фоне', () => {

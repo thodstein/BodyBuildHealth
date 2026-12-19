@@ -6,7 +6,7 @@
 import React from 'react';
 import { useProfileSection, useProfileRefresh, updateProfile } from '../../../../core/profile-manager';
 import { useSectionState } from '../hooks/useSectionState';
-import { AccordionSection, FieldRow, PopupValueEditor, colors } from '../ui';
+import { AccordionSection, FieldRow, PopupValueEditor, colors, withAlpha } from '../ui';
 import { NativeIcon } from '../../../native/NativeIcons';
 
 const BLOOD_TYPES: { id: string; label: string }[] = [
@@ -277,9 +277,9 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
             marginTop: 14,
             padding: 15,
             borderRadius: 18,
-            background: 'linear-gradient(135deg, rgba(52,211,153,0.14), rgba(34,197,94,0.05))',
-            border: '1px solid rgba(52,211,153,0.25)',
-            boxShadow: '0 8px 24px rgba(52,211,153,0.12), inset 0 1px 0 rgba(255,255,255,0.08)',
+            background: `linear-gradient(135deg, ${withAlpha(colors.green, '24')}, ${withAlpha(colors.green, '0d')})`,
+            border: `1px solid ${withAlpha(colors.green, '40')}`,
+            boxShadow: `0 8px 24px ${withAlpha(colors.green, '1f')}, inset 0 1px 0 rgba(255,255,255,0.08)`,
           }}
         >
           <div
@@ -316,7 +316,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
               >
                 ИМТ
               </span>
-              <b style={{ color: '#34d399', fontSize: 17, fontVariantNumeric: 'tabular-nums' }}>
+              <b style={{ color: colors.green, fontSize: 17, fontVariantNumeric: 'tabular-nums' }}>
                 {(personal.weight / Math.pow(personal.height / 100, 2)).toFixed(1)}
               </b>
             </span>
@@ -350,7 +350,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
                     >
                       ТОЩАЯ МАССА
                     </span>
-                    <b style={{ color: '#34d399', fontSize: 17, fontVariantNumeric: 'tabular-nums' }}>
+                    <b style={{ color: colors.green, fontSize: 17, fontVariantNumeric: 'tabular-nums' }}>
                       {lbm.toFixed(1)} кг
                     </b>
                   </span>
@@ -376,7 +376,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
                     >
                       FFMI
                     </span>
-                    <b style={{ color: '#34d399', fontSize: 17, fontVariantNumeric: 'tabular-nums' }}>
+                    <b style={{ color: colors.green, fontSize: 17, fontVariantNumeric: 'tabular-nums' }}>
                       {ffmi.toFixed(1)}
                     </b>
                   </span>

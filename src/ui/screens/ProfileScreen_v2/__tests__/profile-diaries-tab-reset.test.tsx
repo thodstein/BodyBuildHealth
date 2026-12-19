@@ -20,6 +20,7 @@ vi.mock('../../../../engines/weight-photo-store', async (importOriginal) => {
 });
 
 import { ProfileDiariesTab } from '../ProfileDiariesTab';
+import { clearProfileDiaryStorage, collectProfileDiaryKeySets } from '../profile-reset';
 import { memoryStore } from '../../../../engines/weight-photo-store';
 import { toastStore, type Toast } from '../../../../core/toast';
 
@@ -177,6 +178,49 @@ describe('ProfileDiariesTab — «Сбросить всё»', () => {
     spy.mockRestore();
   });
 
+  it('сброс чистит черновики he_draft_* (оба хранилища) и рутинг, но не трогает чужие ключи и snooze; undo восстанавливает', async () => {
+    const today = todayIso();
+    const snoozeRaw = JSON.stringify({ 'note:n1:2026-01-01:09:00': 123456, 'coach:c1': 999999 });
+    localStorage.setItem('he_sleep_diary', JSON.stringify([{ date: today, hours: 7.5, quality: 4 }]));
+    localStorage.setItem('he_draft_weight', '{"kg":80}');
+    localStorage.setItem('he_draft_health_edit:2026-01-01', '{"notes":"draft"}');
+    sessionStorage.setItem('he_draft_sleep', '{"hours":7}');
+    sessionStorage.setItem('he_draft_bp_inline', '{"systolic":120}');
+    sessionStorage.setItem('he_routine_active', JSON.stringify({ kind: 'morning', step: 'bp' }));
+    localStorage.setItem('he_notify_snooze_v1', snoozeRaw);
+    // Чужие контуры профиля: не дневники, их сброс трогать не должен.
+    localStorage.setItem('he_profile_v2', '{"name":"Профиль","settings":{}}');
+    localStorage.setItem('he_coach_notes', '[]');
+    localStorage.setItem('he_planner_tasks_v1', '[]');
+    sessionStorage.setItem('he_profile_other_session', 'keep');
+
+    render(<ProfileDiariesTab />);
+    fireEvent.click(screen.getByText('Данные'));
+    clickResetAll();
+
+    await waitFor(() => expect(localStorage.getItem('he_sleep_diary')).toBe('[]'));
+    expect(localStorage.getItem('he_draft_weight')).toBeNull();
+    expect(localStorage.getItem('he_draft_health_edit:2026-01-01')).toBeNull();
+    expect(sessionStorage.getItem('he_draft_sleep')).toBeNull();
+    expect(sessionStorage.getItem('he_draft_bp_inline')).toBeNull();
+    expect(sessionStorage.getItem('he_routine_active')).toBeNull();
+    // Snooze общий для заметок/задач/тренера — сброс дневников его не стирает.
+    expect(localStorage.getItem('he_notify_snooze_v1')).toBe(snoozeRaw);
+    expect(localStorage.getItem('he_profile_v2')).toBe('{"name":"Профиль","settings":{}}');
+    expect(localStorage.getItem('he_coach_notes')).toBe('[]');
+    expect(localStorage.getItem('he_planner_tasks_v1')).toBe('[]');
+    expect(sessionStorage.getItem('he_profile_other_session')).toBe('keep');
+
+    const undoBtn = await screen.findByRole('button', { name: /Отменить/ });
+    fireEvent.click(undoBtn);
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('he_sleep_diary') || '[]')).toHaveLength(1));
+    expect(localStorage.getItem('he_draft_weight')).toBe('{"kg":80}');
+    expect(localStorage.getItem('he_draft_health_edit:2026-01-01')).toBe('{"notes":"draft"}');
+    expect(sessionStorage.getItem('he_draft_sleep')).toBe('{"hours":7}');
+    expect(sessionStorage.getItem('he_routine_active')).toBe(JSON.stringify({ kind: 'morning', step: 'bp' }));
+    expect(localStorage.getItem('he_notify_snooze_v1')).toBe(snoozeRaw);
+  });
+
   it('сброс чистит канонические ключи дневников (цели/метрики/фото/алерты/заметки/he_wd_*/архив сна), undo восстанавливает их', async () => {
     const today = todayIso();
     localStorage.setItem('he_sleep_diary', JSON.stringify([{ date: today, hours: 7.5, quality: 4 }]));
@@ -308,7 +352,9 @@ describe('ProfileDiariesTab — подтверждение сброса: ARIA и
       fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
 
       const dialog = screen.getByRole('alertdialog', { name: 'Подтверждение сброса дневников' });
-      expect(dialog.getAttribute('aria-modal')).toBe('false');
+      // Немодальное инлайн-подтверждение (фокус переводится и возвращается, но ловушки фокуса нет):
+      // атрибут aria-modal не должен ложно объявлять его модальным.
+      expect(dialog.hasAttribute('aria-modal')).toBe(false);
       const describedBy = dialog.getAttribute('aria-describedby');
       expect(describedBy).toBeTruthy();
       const desc = document.getElementById(describedBy!);
@@ -430,5 +476,59 @@ describe('ProfileDiariesTab — подтверждение сброса: ARIA и
       vi.useRealTimers();
     }
     await waitFor(() => expect(localStorage.getItem('he_sleep_diary')).toBe('[]'));
+  });
+});
+
+describe('profile-reset — snooze и честные сбои хранилищ', () => {
+  it('дневниковый контур не включает he_notify_snooze_v1, а настройки напоминаний — включают', () => {
+    const diarySets = collectProfileDiaryKeySets();
+    expect(diarySets.removeLocalKeys).not.toContain('he_notify_snooze_v1');
+    expect(diarySets.removeLocalKeys).toContain('he_weight_log_archive');
+    const settingsSets = collectProfileDiaryKeySets({ includeNotificationSettings: true });
+    expect(settingsSets.removeLocalKeys).toContain('he_notify_snooze_v1');
+    expect(settingsSets.removeLocalKeys).toContain('he_notify_prefs_v1');
+  });
+
+  it('сбой removeItem попадает в failedLocal/failedSession, а не считается успехом', () => {
+    localStorage.setItem('he_weight_log', '[]');
+    sessionStorage.setItem('he_routine_active', '1');
+    const origLocalRemove = localStorage.removeItem.bind(localStorage);
+    const origStorageRemove = Storage.prototype.removeItem;
+    const localSpy = vi.spyOn(localStorage, 'removeItem').mockImplementation((key: string) => {
+      if (key === 'he_weight_log') throw new Error('quota');
+      origLocalRemove(key);
+    });
+    const sessionSpy = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+    ) {
+      if (key === 'he_routine_active') throw new Error('quota');
+      origStorageRemove.call(this, key);
+    });
+    try {
+      const res = clearProfileDiaryStorage();
+      expect(res.failedLocal).toContain('he_weight_log');
+      expect(res.failedLocal).not.toContain('he_bp_diary');
+      expect(res.failedSession).toContain('he_routine_active');
+    } finally {
+      localSpy.mockRestore();
+      sessionSpy.mockRestore();
+    }
+  });
+
+  it('недоступное хранилище — честный сбой, а не тихое «всё удалено»', () => {
+    const originalLocal = localStorage;
+    const originalSession = sessionStorage;
+    try {
+      (window as unknown as { localStorage?: Storage }).localStorage = undefined;
+      (window as unknown as { sessionStorage?: Storage }).sessionStorage = undefined;
+      const res = clearProfileDiaryStorage();
+      expect(res.failedLocal).toContain('he_weight_log');
+      expect(res.failedLocal).toContain('he_bp_diary');
+      expect(res.failedSession).toContain('he_routine_active');
+    } finally {
+      (window as unknown as { localStorage?: Storage }).localStorage = originalLocal;
+      (window as unknown as { sessionStorage?: Storage }).sessionStorage = originalSession;
+    }
   });
 });

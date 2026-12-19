@@ -4,7 +4,7 @@
  * Контракт: id этого блока не пересекаются с напоминаниями курса (41000), а
  * выключенное напоминание не оставляет «фантомных» слотов после пересохранения.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   REMINDERS_ID_BASE,
   REMINDERS_KEY,
@@ -15,6 +15,7 @@ import {
   mealId,
   parseReminderTime,
   saveReminderPrefs,
+  saveReminderPrefsChecked,
   summarizeOtherReminderChannels,
   weighId,
   weeklySlots,
@@ -60,6 +61,41 @@ describe('префы напоминаний', () => {
     });
     saveReminderPrefs(next);
     expect(loadReminderPrefs()).toEqual(next);
+  });
+
+  it('saveReminderPrefsChecked: true при успешной записи, false при квоте — старые префы не затёрты', () => {
+    const before = prefs({ weigh: { enabled: true, time: '06:45' } });
+    expect(saveReminderPrefsChecked(before)).toBe(true);
+    expect(loadReminderPrefs()).toEqual(before);
+
+    const next = prefs({
+      weigh: { enabled: true, time: '09:15' },
+      meals: { enabled: true, times: ['08:00', '13:00', '20:00'] },
+    });
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    try {
+      expect(saveReminderPrefsChecked(next)).toBe(false);
+      // Совместимая обёртка не бросает и тоже ничего не портит.
+      expect(() => saveReminderPrefs(next)).not.toThrow();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(loadReminderPrefs()).toEqual(before);
+  });
+
+  it('saveReminderPrefsChecked: расхождение read-back при доступном getItem → false', () => {
+    const next = prefs({ weigh: { enabled: true, time: '07:20' } });
+    const getSpy = vi.spyOn(localStorage, 'getItem').mockImplementation((key: string) => {
+      if (key === REMINDERS_KEY) return JSON.stringify(prefs({ weigh: { enabled: false, time: '08:00' } }));
+      return null;
+    });
+    try {
+      expect(saveReminderPrefsChecked(next)).toBe(false);
+    } finally {
+      getSpy.mockRestore();
+    }
   });
 });
 

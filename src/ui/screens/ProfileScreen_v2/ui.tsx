@@ -1,7 +1,7 @@
 /**
  * ProfileScreen_v2/ui.ts — общие утилиты UI для нового Профиля.
  */
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import { makeAlpha } from '../../native/accent';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
@@ -964,6 +964,13 @@ export function formatDateDisplay(iso: string): string {
   return `${m[3]}.${m[2]}.${m[1]}`;
 }
 
+const getPveFocusables = (root: HTMLElement): HTMLElement[] =>
+  Array.from(
+    root.querySelectorAll<HTMLElement>(
+      'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((el) => el.getAttribute('aria-hidden') !== 'true' && !el.hasAttribute('disabled'));
+
 export const PopupValueEditor: React.FC<{
   label: string;
   value: string | number | undefined | null;
@@ -982,6 +989,9 @@ export const PopupValueEditor: React.FC<{
   const [local, setLocal] = useState<string>('');
   const [query, setQuery] = useState('');
   const c = color || colors.primary;
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   // Android Back при открытом попапе закрывает сам попап, а не вкладку профиля
   // (перехватчик LIFO: PopupValueEditor регистрируется позже ProfileScreen).
@@ -1021,24 +1031,72 @@ export const PopupValueEditor: React.FC<{
       setLocal(value !== undefined && value !== null ? String(value) : '');
     }
     setQuery('');
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    previousFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : triggerRef.current;
     setOpen(true);
   }, [value, type]);
 
-  // Escape закрывает попап + блокировка скролла body, пока попап открыт.
+  // Escape закрывает попап, Tab замыкается внутри листа, скролл body
+  // блокируется, а фокус возвращается на триггер после закрытия.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
         setOpen(false);
+        return;
+      }
+      if (e.key === 'Tab') {
+        const sheet = sheetRef.current;
+        if (!sheet) return;
+        const focusables = getPveFocusables(sheet);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          sheet.focus();
+          return;
+        }
+        const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        const idx = active ? focusables.indexOf(active) : -1;
+        if (e.shiftKey) {
+          if (idx <= 0) {
+            e.preventDefault();
+            focusables[focusables.length - 1].focus();
+          }
+        } else if (idx === -1 || idx === focusables.length - 1) {
+          e.preventDefault();
+          focusables[0].focus();
+        }
       }
     };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey, true);
+    const prevFocus = previousFocusRef.current;
+    // Для input-режимов уже сработал autoFocus; спискам без строки поиска
+    // (select ≤5 опций) ставим фокус на выбранную/первую опцию.
+    const focusTimer = setTimeout(() => {
+      const sheet = sheetRef.current;
+      if (!sheet) return;
+      if (sheet.contains(document.activeElement)) return;
+      const primary = sheet.querySelector<HTMLElement>(
+        '.pf-pve-search, input:not([type="range"]):not([type="hidden"]), select, textarea',
+      );
+      const selected = sheet.querySelector<HTMLElement>('.pf-pve-opt[data-sel="true"]');
+      const firstOpt = sheet.querySelector<HTMLElement>('.pf-pve-opt');
+      const target = primary ?? selected ?? firstOpt ?? getPveFocusables(sheet)[0] ?? sheet;
+      target.focus();
+    }, 0);
     return () => {
+      clearTimeout(focusTimer);
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKey, true);
+      if (prevFocus && prevFocus.isConnected !== false) {
+        try {
+          prevFocus.focus();
+        } catch {
+          /* узел уже удалён */
+        }
+      }
     };
   }, [open]);
 
@@ -1116,6 +1174,7 @@ export const PopupValueEditor: React.FC<{
   return (
     <div className="profile-pve" style={{ display: 'flex', flexDirection: 'column' }}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={openPopup}
         className="profile-pve-btn"
@@ -1227,13 +1286,16 @@ export const PopupValueEditor: React.FC<{
             onClick={() => setOpen(false)}
           >
             <div
+              ref={sheetRef}
               role="presentation"
+              tabIndex={-1}
               className="pf-pve-sheet"
               style={{
                 width: 'min(440px, 100vw)',
                 maxHeight: '84vh',
                 display: 'flex',
                 flexDirection: 'column',
+                paddingBottom: 'max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px))',
                 background: 'linear-gradient(180deg, #24242b, #141418)',
                 border: `1px solid ${withAlpha(c, '35')}`,
                 borderBottom: 'none',

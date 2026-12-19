@@ -46,6 +46,8 @@
  *    (rgb добавлен в styles-native.css, чтобы второй стоп градиента не остался
  *    лаймовым 201,247,58) + ink #ffffff: 5.78:1 на первом стопе и ≥4.5:1 на
  *    композите второго (alpha 0.8) над тёмной подложкой; тест читает CSS.
+ *  - styles.css [data-theme='light'] (web/TG): --accent #006b45, --accent-2 #005a3a,
+ *    --accent-contrast #ffffff — ink на обоих акцентах 6.59:1 / 8.32:1 (было #06281c ~2.4:1).
  *  - ui.tsx Field hint и пустое значение PopupValueEditor переведены с
  *    литералов 0.45 (4.44:1) и 0.30 (2.71:1) на colors.textSubtle (5.47:1 /
  *    5.69:1); источник проверяется сканом исходника.
@@ -356,6 +358,19 @@ describe('тёмный ink на акцентных градиентах кноп
         `${pair['--accent-contrast']} на ${pair['--accent-2']}`,
       ).toBeGreaterThanOrEqual(AA_TEXT);
     }
+  });
+
+  it('styles.css light-тема: --accent-contrast #ffffff на --accent/--accent-2 ≥4.5:1 (web/TG)', () => {
+    const sharedCss = fs.readFileSync(path.join(process.cwd(), 'src', 'styles.css'), 'utf8');
+    const light = cssBlockVars(sharedCss, /\[data-theme='light'\]\s*\{/);
+    expect(light['--accent']).toBe('#006b45');
+    expect(light['--accent-2']).toBe('#005a3a');
+    expect(light['--accent-contrast']).toBe('#ffffff');
+    expect(contrastOn(light['--accent-contrast'], light['--accent'])).toBeGreaterThanOrEqual(AA_TEXT);
+    expect(contrastOn(light['--accent-contrast'], light['--accent-2'])).toBeGreaterThanOrEqual(AA_TEXT);
+    // Тёмная база web/TG (:root первого блока) — прежний AA сохранён.
+    const dark = cssBlockVars(sharedCss, /:root\s*\{/);
+    expect(contrastOn(dark['--accent-contrast'], dark['--accent'])).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
   it('textMuted/textSubtle — var-фолбэки, обходящие GRAY-TEXT→WHITE (иерархия в тёмной теме)', () => {

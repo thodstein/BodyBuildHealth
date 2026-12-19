@@ -60,6 +60,7 @@ import {
 import { exportAllDiariesPdf, type DiaryExportData } from '../../diary-helpers';
 import type { DiaryWindowProps } from '../../DiaryWindow';
 import { WeightDiaryVisuals } from './WeightDiary.visuals';
+import { applyWeightGoalMeta } from '../../weight-goal-meta';
 import {
   OverlayChart,
   ChartLegend,
@@ -433,10 +434,14 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
   const diaryRootRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const onDataChangeRef = useRef(onDataChange);
+  onDataChangeRef.current = onDataChange;
   const modalOpenRef = useRef(false);
   modalOpenRef.current = modal;
   const [training, setTraining] = useState<TrainingState | null>(null);
   const [goal, setGoal] = useState(() => readCurrentGoal(goals?.weightKg));
+  const appliedGoalRef = useRef<number | null>(null);
+  const lastGoodGoalRef = useRef(goal);
   const [goalDraft, setGoalDraft] = useState('');
   const goalFocusedRef = useRef(false);
   const [activeChartFields, setActiveChartFields] = useState<Field[]>(['weight', 'bodyFat', 'muscleMass']);
@@ -586,38 +591,37 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       mounted = false;
     };
   }, [open, goals?.weightKg]);
-  // Цель сохраняется в дневник и зеркалируется в профиль (goals.targetWeight).
-  // Пишем только при реальном расхождении — без петель «дневник ↔ профиль».
-  // Очистка поля (goal <= 0) удаляет weightKg и profile.goals.targetWeight.
+  // Цель сохраняется в дневник и зеркалируется в профиль (goals.targetWeight)
+  // через единую семантику метаданных: при установке/смене цели пишем
+  // weightKg + startWeight (последний вес дневника) + createdAt, при той же
+  // цели метаданные не трогаем (открытие дневника не перезаписывает базу),
+  // при очистке снимаем цель и метаданные из дневника и профиля.
+  // После реального изменения уведомляем родителя (refresh целей из storage),
+  // а при quota-сбое честно показываем ошибку и откатываем ввод к последней
+  // сохранённой цели (в профиль при этом ничего не пишется).
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem('he_diary_goals');
-      const parsed = raw ? JSON.parse(raw) : {};
-      const current = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-      if (goal > 0) {
-        if (Number(current.weightKg) !== goal) {
-          localStorage.setItem('he_diary_goals', JSON.stringify({ ...current, weightKg: goal }));
-        }
-      } else if ('weightKg' in current) {
-        const next = { ...current };
-        delete next.weightKg;
-        localStorage.setItem('he_diary_goals', JSON.stringify(next));
+    if (appliedGoalRef.current === goal) return;
+    const res = applyWeightGoalMeta(goal);
+    if (res.action !== 'unchanged') onDataChangeRef.current?.();
+    if (!res.ok) {
+      if (res.error === 'diary_write_failed') {
+        toastStore.error('⚠ Не удалось сохранить цель по весу: недостаточно места на устройстве');
+        const fallback = lastGoodGoalRef.current;
+        appliedGoalRef.current = fallback;
+        const disp = fallback > 0 ? (units === 'lbs' ? fallback / KG_IN_LB : fallback) : 0;
+        setGoalDraft(disp > 0 ? disp.toFixed(1) : '');
+        if (fallback !== goal) setGoal(fallback);
+        return;
       }
-    } catch {
-      /* storage is optional */
+      toastStore.error(
+        '⚠ Цель сохранена в дневник, но не синхронизирована с профилем: недостаточно места на устройстве',
+      );
+      appliedGoalRef.current = goal;
+      lastGoodGoalRef.current = goal;
+      return;
     }
-    try {
-      const profileGoal = readProfileTargetWeight();
-      if (goal > 0) {
-        if (Math.abs(profileGoal - goal) > 1e-6) {
-          updateSection('goals', { targetWeight: goal });
-        }
-      } else if (profileGoal > 0) {
-        updateSection('goals', { targetWeight: undefined });
-      }
-    } catch {
-      /* профиль недоступен — цель остаётся в дневнике */
-    }
+    appliedGoalRef.current = goal;
+    lastGoodGoalRef.current = goal;
   }, [goal]);
   useEffect(() => {
     if (!open) return;

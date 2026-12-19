@@ -10,7 +10,6 @@
  *   собранный с VITE_APP_PLATFORM=telegram, молча прятал поле кода.
  */
 import React, { useEffect, useState } from 'react';
-import { createClient } from '@supabase/supabase-js';
 import { isCapacitorNative, isTelegramContext } from '../../../core/app-platform';
 import {
   initKvSync,
@@ -27,6 +26,8 @@ import {
 import { getSyncIdentity } from '../../../core/app-platform';
 import { generateLinkCode, normalizeLinkCode, isValidLinkCodeFormat, LINK_CODE_TTL_MS } from '../../../core/link-code';
 import { toastStore } from '../../../core/toast';
+import { getLocale } from '../../../data/interactions-labels';
+import { colors, withAlpha } from './ui';
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
@@ -41,10 +42,48 @@ function tgUserId(): string | null {
   return null;
 }
 
-function linkClient(tgToken?: string) {
-  return createClient(SUPABASE_URL, SUPABASE_ANON, {
-    global: tgToken ? { headers: { 'x-user-token': tgToken } } : undefined,
-  });
+/**
+ * REST-запросы к link_codes через fetch (как в cloud-kv.SupabaseKvTransport):
+ * без тяжёлого Supabase-клиента в профильном чанке. Заголовки/семантика те же:
+ * apikey + Bearer anon, x-user-token только там, где он нужен (insert).
+ */
+function restHeaders(userToken?: string, extra: Record<string, string> = {}): Record<string, string> {
+  return {
+    apikey: SUPABASE_ANON,
+    Authorization: `Bearer ${SUPABASE_ANON}`,
+    ...(userToken ? { 'x-user-token': userToken } : {}),
+    ...extra,
+  };
+}
+
+function linkCodesUrl(params?: Record<string, string>): string {
+  return `${SUPABASE_URL}/rest/v1/link_codes${params ? `?${new URLSearchParams(params).toString()}` : ''}`;
+}
+
+/** Текст ошибки PostgREST (как error.message) или HTTP-статус. */
+async function linkRestError(resp: Response): Promise<Error> {
+  let message = '';
+  try {
+    const body = (await resp.json()) as {
+      message?: string;
+      msg?: string;
+      error_description?: string;
+      error?: string;
+    } | null;
+    message = body?.message || body?.error_description || body?.error || body?.msg || '';
+  } catch {
+    /* тело не JSON */
+  }
+  return new Error(message || `HTTP ${resp.status}`);
+}
+
+/** JSON-тело успешного ответа: битый/не-JSON не должен падать SyntaxError наружу. */
+async function readJsonOrThrow(resp: Response): Promise<unknown> {
+  try {
+    return await resp.json();
+  } catch {
+    throw new Error('сервер вернул некорректный ответ — попробуйте ещё раз');
+  }
 }
 
 /**
@@ -76,7 +115,7 @@ function syncStatusText(s: ReturnType<typeof getKvSyncState>): string {
   if (s.status === 'error') return 'нет связи — изменения копятся в телефоне';
   if (s.lastSyncAt) {
     const d = new Date(s.lastSyncAt);
-    return 'синхронизировано в ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    return 'синхронизировано в ' + d.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' });
   }
   return 'ждёт первой синхронизации';
 }
@@ -90,6 +129,11 @@ export const SyncLinkSection: React.FC = () => {
   const [busySync, setBusySync] = useState(false);
   const [pushing, setPushing] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [msgError, setMsgError] = useState(false);
+  const notice = (text: string | null, isError = false) => {
+    setMsg(text);
+    setMsgError(isError);
+  };
   const [input, setInput] = useState('');
   const [syncState, setSyncState] = useState(() => getKvSyncState());
   const [linked, setLinked] = useState(() => !!getLinkedTgToken());
@@ -136,25 +180,24 @@ export const SyncLinkSection: React.FC = () => {
 
   const createCode = async () => {
     setBusy(true);
-    setMsg(null);
+    notice(null);
     try {
       const tgId = tgUserId();
       if (!tgId) throw new Error('Откройте приложение через Telegram-бота');
       const tgToken = await deriveSyncToken(tgId);
       const c = generateLinkCode();
-      const client = linkClient(tgToken);
       const expIso = new Date(Date.now() + LINK_CODE_TTL_MS).toISOString();
-      const { error } = await client.from('link_codes').insert({
-        code: c,
-        tg_token: tgToken,
-        expires_at: expIso,
+      const resp = await fetch(linkCodesUrl(), {
+        method: 'POST',
+        headers: restHeaders(tgToken, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+        body: JSON.stringify({ code: c, tg_token: tgToken, expires_at: expIso }),
       });
-      if (error) throw new Error(error.message);
+      if (!resp.ok) throw await linkRestError(resp);
       setCode(c);
       setExpiresAt(Date.now() + LINK_CODE_TTL_MS);
-      setMsg('Код создан — введите его в АПК в течение 10 минут.');
+      notice('Код создан — введите его в АПК в течение 10 минут.');
     } catch (e) {
-      setMsg('Не получилось: ' + (e as Error).message);
+      notice('Не получилось: ' + (e as Error).message, true);
     } finally {
       setBusy(false);
     }
@@ -163,75 +206,83 @@ export const SyncLinkSection: React.FC = () => {
   const revokeCode = async () => {
     if (!code) return;
     try {
-      const client = linkClient();
-      const { error } = await client.from('link_codes').delete().eq('code', code);
-      if (error) throw new Error(error.message || 'ошибка удаления кода');
+      const resp = await fetch(linkCodesUrl({ code: `eq.${code}` }), {
+        method: 'DELETE',
+        headers: restHeaders(),
+      });
+      if (!resp.ok) throw await linkRestError(resp);
     } catch (e) {
       // Не врём «код отозван», если Supabase вернул ошибку (RLS/сеть):
       // код продолжает действовать до истечения TTL.
-      setMsg('Не удалось отозвать код: ' + ((e as Error).message || 'проверьте связь и попробуйте ещё раз'));
+      notice('Не удалось отозвать код: ' + ((e as Error).message || 'проверьте связь и попробуйте ещё раз'), true);
       return;
     }
     setCode('');
     setExpiresAt(0);
-    setMsg('Код отозван.');
+    notice('Код отозван.');
   };
 
   const consumeCode = async () => {
     const c = normalizeLinkCode(input);
     if (!isValidLinkCodeFormat(c)) {
-      setMsg('Код — 6 цифр (например 482-913).');
+      notice('Код — 6 цифр (например 482-913).', true);
       return;
     }
     setBusy(true);
-    setMsg(null);
+    notice(null);
     try {
-      const client = linkClient();
-      const { data, error } = await client
-        .from('link_codes')
-        .select('code,tg_token,expires_at,used')
-        .eq('code', c)
-        .limit(1);
-      if (error) throw new Error(error.message);
+      const resp = await fetch(linkCodesUrl({ select: 'code,tg_token,expires_at,used', code: `eq.${c}`, limit: '1' }), {
+        headers: restHeaders(undefined, { Accept: 'application/json' }),
+      });
+      if (!resp.ok) throw await linkRestError(resp);
+      const data = (await readJsonOrThrow(resp)) as any[] | null;
       const row = (data || [])[0] as any;
       if (!row) throw new Error('Код не найден — проверьте цифры или создайте новый в ТГ.');
       if (row.used) throw new Error('Код уже использован — создайте новый в ТГ.');
       if (Date.parse(row.expires_at) <= Date.now()) throw new Error('Код истёк — создайте новый в ТГ.');
       if (!row.tg_token || !String(row.tg_token).startsWith('tk_')) throw new Error('Битый код — создайте новый в ТГ.');
       // One-time: атомарно забираем код (used=false → true) и требуем, чтобы
-      // Supabase вернул обновлённую строку — иначе два устройства могли бы
+      // PostgREST вернул обновлённую строку — иначе два устройства могли бы
       // одновременно пройти проверку row.used=false и получить один токен.
-      // JS-клиент резолвит { data, error }, а не бросает исключение.
       try {
-        const claim = (await client
-          .from('link_codes')
-          .update({ used: true })
-          .eq('code', c)
-          .eq('used', false)
-          .select('code')) as unknown as {
-          error?: { message?: string } | null;
-          data?: unknown;
-        };
-        if (claim?.error) throw new Error(claim.error.message || 'ошибка обновления кода');
-        const claimedRows = Array.isArray(claim?.data) ? claim.data : claim?.data ? [claim.data] : [];
+        const claimResp = await fetch(linkCodesUrl({ code: `eq.${c}`, used: 'eq.false' }), {
+          method: 'PATCH',
+          headers: restHeaders(undefined, {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            Prefer: 'return=representation',
+          }),
+          body: JSON.stringify({ used: true }),
+        });
+        if (!claimResp.ok) throw await linkRestError(claimResp);
+        const claimData = await readJsonOrThrow(claimResp);
+        const claimedRows = Array.isArray(claimData) ? claimData : claimData ? [claimData] : [];
         if (claimedRows.length === 0) throw new Error('код уже использован');
         // Удаление best-effort: used=true уже не позволит использовать код повторно.
         try {
-          await client.from('link_codes').delete().eq('code', c);
+          await fetch(linkCodesUrl({ code: `eq.${c}` }), { method: 'DELETE', headers: restHeaders() });
         } catch {
           /* ignore */
         }
       } catch (e) {
         throw new Error('Не удалось подтвердить одноразовость кода: ' + ((e as Error).message || 'ошибка сети'));
       }
-      saveLinkedTgToken(String(row.tg_token));
+      const tgToken = String(row.tg_token);
+      saveLinkedTgToken(tgToken);
+      // saveLinkedTgToken/clearLinkedTgToken глотают ошибки localStorage (quota/приватный режим):
+      // проверяем фактическое сохранение, иначе не врём «Привязано».
+      if (getLinkedTgToken() !== tgToken) {
+        throw new Error(
+          'Токен привязки не сохранился — хранилище недоступно или переполнено. Создайте новый код в ТГ и попробуйте ещё раз.',
+        );
+      }
       const ident = getSyncIdentity();
-      await initKvSync(ident.id, { token: String(row.tg_token) });
+      await initKvSync(ident.id, { token: tgToken });
       setLinked(true);
       setInput('');
-      setMsg('✅ Привязано — данные ТГ подтягиваются в АПК.');
+      notice('✅ Привязано — данные ТГ подтягиваются в АПК.');
     } catch (e) {
-      setMsg('Не получилось: ' + (e as Error).message);
+      notice('Не получилось: ' + (e as Error).message, true);
     } finally {
       setBusy(false);
     }
@@ -241,15 +292,35 @@ export const SyncLinkSection: React.FC = () => {
     if (!confirmUnlink) {
       // Токен привязки стирается безвозвратно — спрашиваем подтверждение в два шага.
       setConfirmUnlink(true);
-      setMsg(null);
+      notice(null);
+      return;
+    }
+    try {
+      stopKvSync();
+    } catch (e) {
+      // Подтверждение не закрываем и не врём «Отвязано»: токен/таймеры могли остаться.
+      setSyncState(getKvSyncState());
+      const text =
+        'Не удалось отвязать: ' + ((e as Error)?.message || 'проверьте состояние синхронизации и попробуйте ещё раз');
+      notice(text, true);
+      toastStore.error(text);
+      return;
+    }
+    if (getLinkedTgToken() !== null) {
+      // stopKvSync не бросил, но clearLinkedTgToken мог проглотить ошибку хранилища —
+      // токен всё ещё на месте: подтверждение не закрываем, «Отвязано» не пишем.
+      setSyncState(getKvSyncState());
+      const text =
+        'Не удалось отвязать: токен привязки остался в хранилище — проверьте свободное место и попробуйте ещё раз';
+      notice(text, true);
+      toastStore.error(text);
       return;
     }
     setConfirmUnlink(false);
-    stopKvSync();
     setLinked(false);
     setSyncState(getKvSyncState());
     const text = 'Отвязано — дальше АПК работает локально.';
-    setMsg(text);
+    notice(text);
     toastStore.info(text);
   };
 
@@ -257,12 +328,12 @@ export const SyncLinkSection: React.FC = () => {
   const syncNow = async () => {
     if (busySync || syncStatus === 'off') return;
     setBusySync(true);
-    setMsg(null);
+    notice(null);
     try {
       const applied = await syncKvNow();
-      setMsg(applied > 0 ? '🔄 Новые данные с другого устройства получены' : '✅ Данные синхронизированы с облаком');
+      notice(applied > 0 ? '🔄 Новые данные с другого устройства получены' : '✅ Данные синхронизированы с облаком');
     } catch (e) {
-      setMsg('Не удалось синхронизировать: ' + (e as Error).message);
+      notice('Не удалось синхронизировать: ' + (e as Error).message, true);
     } finally {
       setBusySync(false);
     }
@@ -276,16 +347,16 @@ export const SyncLinkSection: React.FC = () => {
   const forcePush = async () => {
     if (pushing || syncStatus === 'off') return;
     setPushing(true);
-    setMsg(null);
+    notice(null);
     try {
       const n = await forcePushAllKv();
-      setMsg(
+      notice(
         n > 0
           ? `⬆️ Выгружено ключей: ${n}. Облако перезаписано данными этого телефона.`
           : 'Выгружать нечего — локальных данных нет.',
       );
     } catch (e) {
-      setMsg('Не получилось выгрузить: ' + (e as Error).message);
+      notice('Не получилось выгрузить: ' + (e as Error).message, true);
     } finally {
       setPushing(false);
     }
@@ -339,12 +410,7 @@ export const SyncLinkSection: React.FC = () => {
 
       {mode !== 'telegram' && !linkedNow && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {cloudActive ? (
-            <div style={statusRow} role="status">
-              <span aria-hidden="true">☁️</span>
-              <span>{syncStatusText(syncState)}</span>
-            </div>
-          ) : (
+          {!cloudActive && (
             <div style={warnBox}>
               ⚠️ Пока не привязано, данные живут только в этом телефоне. Удаление приложения или сброс хранилища сотрёт
               их без возможности восстановить.
@@ -432,7 +498,7 @@ export const SyncLinkSection: React.FC = () => {
       )}
 
       {msg && (
-        <div style={msgBox} role="status">
+        <div style={msgError ? msgBoxError : msgBox} role={msgError ? 'alert' : 'status'}>
           {msg}
         </div>
       )}
@@ -441,10 +507,10 @@ export const SyncLinkSection: React.FC = () => {
 };
 
 const box: React.CSSProperties = {
-  border: '1px solid rgba(52,211,153,0.35)',
+  border: `1px solid ${withAlpha(colors.green, '59')}`,
   borderRadius: 16,
   padding: '12px 14px',
-  background: 'linear-gradient(135deg, rgba(52,211,153,0.12), rgba(52,211,153,0.03))',
+  background: `linear-gradient(135deg, ${withAlpha(colors.green, '1f')}, ${withAlpha(colors.green, '08')})`,
   display: 'flex',
   flexDirection: 'column',
   gap: 10,
@@ -457,8 +523,8 @@ const hint: React.CSSProperties = { fontSize: 11.5, color: '#fff', opacity: 0.75
 const btn: React.CSSProperties = {
   minHeight: 48,
   borderRadius: 14,
-  border: '1px solid rgba(52,211,153,0.5)',
-  background: 'linear-gradient(135deg, rgba(52,211,153,0.3), rgba(52,211,153,0.1))',
+  border: `1px solid ${withAlpha(colors.green, '80')}`,
+  background: `linear-gradient(135deg, ${withAlpha(colors.green, '4d')}, ${withAlpha(colors.green, '1a')})`,
   color: '#fff',
   fontSize: 13.5,
   fontWeight: 800,
@@ -485,7 +551,7 @@ const codeBox: React.CSSProperties = {
   color: '#fff',
   fontVariantNumeric: 'tabular-nums',
   padding: '10px 0',
-  border: '1px dashed rgba(52,211,153,0.5)',
+  border: `1px dashed ${withAlpha(colors.green, '80')}`,
   borderRadius: 14,
   background: 'rgba(0,0,0,0.25)',
 };
@@ -493,7 +559,7 @@ const codeBox: React.CSSProperties = {
 const codeInput: React.CSSProperties = {
   minHeight: 52,
   borderRadius: 14,
-  border: '1px solid rgba(52,211,153,0.5)',
+  border: `1px solid ${withAlpha(colors.green, '80')}`,
   background: 'rgba(0,0,0,0.3)',
   color: '#fff',
   fontSize: 24,
@@ -511,6 +577,12 @@ const msgBox: React.CSSProperties = {
   borderRadius: 12,
   padding: '8px 10px',
   lineHeight: 1.5,
+};
+
+const msgBoxError: React.CSSProperties = {
+  ...msgBox,
+  color: '#fecaca',
+  border: '1px solid rgba(239,68,68,0.45)',
 };
 
 const confirmBox: React.CSSProperties = {

@@ -4,11 +4,11 @@
  */
 import React, { useEffect, useState } from 'react';
 import { useSectionState } from '../hooks/useSectionState';
-import { AccordionSection, FieldRow, PopupValueEditor, colors, normalizeDateValue } from '../ui';
+import { AccordionSection, FieldRow, PopupValueEditor, colors, normalizeDateValue, withAlpha } from '../ui';
 import { NativeIcon } from '../../../native/NativeIcons';
+import { toastStore } from '../../../../core/toast';
 import { readLatestDiaryWeight } from '../profile-completeness';
-
-const DIARY_GOALS_KEY = 'he_diary_goals';
+import { applyWeightGoalMeta, DIARY_GOALS_KEY } from '../weight-goal-meta';
 
 /** Целевой вес из дневника веса (`he_diary_goals.weightKg`) — лёгкое чтение. */
 function readDiaryWeightGoal(): number | undefined {
@@ -18,21 +18,6 @@ function readDiaryWeightGoal(): number | undefined {
     return Number.isFinite(w) && w > 0 ? w : undefined;
   } catch {
     return undefined;
-  }
-}
-
-/** Зеркалит целевой вес в `he_diary_goals.weightKg`, сохраняя остальные ключи. */
-function writeDiaryWeightGoal(weight: number | undefined): void {
-  try {
-    const raw = JSON.parse(localStorage.getItem(DIARY_GOALS_KEY) || '{}');
-    const current = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-    const next: Record<string, unknown> = { ...current };
-    const w = typeof weight === 'number' ? weight : Number(weight);
-    if (Number.isFinite(w) && w > 0) next.weightKg = w;
-    else delete next.weightKg;
-    localStorage.setItem(DIARY_GOALS_KEY, JSON.stringify(next));
-  } catch {
-    /* хранилище необязательно */
   }
 }
 
@@ -105,6 +90,7 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
   const targetWeight = goals.targetWeight ?? diaryWeightGoal;
 
   const delta = targetWeight && currentWeight ? Math.round((targetWeight - currentWeight) * 10) / 10 : null;
+  const deltaTone = delta !== null && delta > 0 ? colors.green : colors.warning;
 
   return (
     <AccordionSection
@@ -167,12 +153,26 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
           max={250}
           step={0.5}
           onChange={(v) => {
-            const next = typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+            const next = typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined;
+            // Семантика цели по весу: при установке/смене — weightKg + startWeight
+            // (последний вес дневника) + createdAt, при очистке — снять всё и в
+            // профиле; при той же цели метаданные не перезаписываются.
+            const res = applyWeightGoalMeta(next);
+            if (!res.ok) {
+              if (res.error === 'diary_write_failed') {
+                // Дневник не записан и профиль не зеркалился — не двигаем локальное
+                // состояние, чтобы UI показывал прежнюю цель, а не ложный успех.
+                toastStore.error('⚠ Не удалось сохранить цель по весу: недостаточно места на устройстве');
+                return;
+              }
+              toastStore.error(
+                '⚠ Цель сохранена в дневник, но не синхронизирована с профилем: недостаточно места на устройстве',
+              );
+            }
             // Синхронизируем локальное состояние с записью/очисткой: иначе после
             // очистки targetWeight ?? diaryWeightGoal вернёт старое значение.
             setDiaryWeightGoal(next);
             updateGoals({ targetWeight: next });
-            writeDiaryWeightGoal(next);
           }}
           placeholder="—"
         />
@@ -221,9 +221,9 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
             marginTop: 14,
             padding: 15,
             borderRadius: 18,
-            background: `linear-gradient(135deg, ${delta > 0 ? 'rgba(52,211,153,0.14)' : 'rgba(245,158,11,0.14)'}, ${delta > 0 ? 'rgba(52,211,153,0.04)' : 'rgba(245,158,11,0.04)'})`,
-            border: `1px solid ${delta > 0 ? 'rgba(52,211,153,0.28)' : 'rgba(245,158,11,0.28)'}`,
-            boxShadow: `0 8px 24px ${delta > 0 ? 'rgba(52,211,153,0.14)' : 'rgba(245,158,11,0.14)'}, inset 0 1px 0 rgba(255,255,255,0.08)`,
+            background: `linear-gradient(135deg, ${withAlpha(deltaTone, '24')}, ${withAlpha(deltaTone, '0a')})`,
+            border: `1px solid ${withAlpha(deltaTone, '47')}`,
+            boxShadow: `0 8px 24px ${withAlpha(deltaTone, '24')}, inset 0 1px 0 rgba(255,255,255,0.08)`,
             display: 'flex',
             alignItems: 'center',
             gap: 13,
@@ -241,8 +241,8 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
               justifyContent: 'center',
               fontSize: 19,
               color: '#fff',
-              background: `linear-gradient(135deg, ${delta > 0 ? 'rgba(52,211,153,0.4), rgba(52,211,153,0.15)' : 'rgba(245,158,11,0.4), rgba(245,158,11,0.15)'})`,
-              border: `1px solid ${delta > 0 ? 'rgba(52,211,153,0.45)' : 'rgba(245,158,11,0.45)'}`,
+              background: `linear-gradient(135deg, ${withAlpha(deltaTone, '66')}, ${withAlpha(deltaTone, '26')})`,
+              border: `1px solid ${withAlpha(deltaTone, '73')}`,
             }}
           >
             {delta > 0 ? '⬆' : '⬇'}

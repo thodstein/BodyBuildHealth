@@ -36,7 +36,7 @@ const sheetBtnStyle = (kind: 'primary' | 'danger' | 'ghost'): React.CSSPropertie
   fontWeight: 800,
   textAlign: 'center',
   cursor: 'pointer',
-  color: kind === 'primary' ? '#06231a' : '#fff',
+  color: kind === 'primary' ? 'var(--accent-contrast, #06231a)' : '#fff',
   background:
     kind === 'primary'
       ? 'linear-gradient(135deg, var(--accent, #c9f73a), var(--accent-2, #00e68a))'
@@ -334,7 +334,7 @@ export const ProfileAvatarButton: React.FC<ProfileAvatarButtonProps> = ({ initia
           fontSize: 16,
           fontWeight: 900,
           letterSpacing: '-0.4px',
-          color: '#06231a',
+          color: 'var(--accent-contrast, #06231a)',
           background: showPhoto
             ? 'rgba(14,14,16,0.72)'
             : `linear-gradient(135deg, ${colors.primary}, ${withAlpha(colors.primary, 'cc')})`,
@@ -372,7 +372,8 @@ export const ProfileAvatarButton: React.FC<ProfileAvatarButtonProps> = ({ initia
                 display: 'flex',
                 alignItems: 'flex-end',
                 justifyContent: 'center',
-                padding: '12px 12px calc(env(safe-area-inset-bottom, 0px) + 12px)',
+                padding:
+                  '12px 12px calc(max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom, 0px), 8px) + 12px)',
                 background: 'rgba(0,0,0,0.62)',
                 backdropFilter: 'blur(4px)',
                 WebkitBackdropFilter: 'blur(4px)',

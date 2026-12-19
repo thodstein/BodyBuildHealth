@@ -361,7 +361,8 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
     tone === 'primary'
       ? '1px solid transparent'
       : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'rgba(255,255,255,0.14)'}`,
-  color: tone === 'primary' ? '#04222a' : tone === 'danger' ? '#fca5a5' : 'rgba(255,255,255,0.82)',
+  color:
+    tone === 'primary' ? 'var(--accent-contrast, #04222a)' : tone === 'danger' ? '#fca5a5' : 'rgba(255,255,255,0.82)',
   background:
     tone === 'primary'
       ? `linear-gradient(135deg, ${ACCENT}, ${withAlpha(ACCENT, 'cc')})`
@@ -3161,7 +3162,7 @@ export const ProfileCoachTab: React.FC<{
                             fontWeight: 800,
                             padding: '3px 8px',
                             borderRadius: 999,
-                            color: '#04222a',
+                            color: 'var(--accent-contrast, #04222a)',
                             background: ACCENT,
                           }}
                         >

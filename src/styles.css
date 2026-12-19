@@ -81,8 +81,10 @@
   --text-faint: rgba(60, 60, 67, 0.74);
   --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
   --accent: #006b45;
+  --accent-2: #005a3a;
   --accent-line: rgba(0, 150, 95, 0.45);
-  --accent-contrast: #06281c;
+  /* Белый ink на --accent (6.59:1) и --accent-2 (8.32:1). */
+  --accent-contrast: #ffffff;
   --input-bg: rgba(60, 60, 67, 0.06);
   --input-border: rgba(60, 60, 67, 0.18);
 }
@@ -1834,7 +1836,9 @@ details ul {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  z-index: 200;
+  /* Выше всех оверлеев приложения (PVE/дневники/поиск/заметки/отчёты/модалки —
+   * до 13000), иначе ошибки сохранения из модалок не видны. */
+  z-index: 20000;
   pointer-events: none;
 }
 .toast-item {
@@ -4046,6 +4050,70 @@ input[type='range']::-moz-range-thumb {
 .pf-focus:focus-visible {
   outline: 2px solid var(--profile-accent, var(--accent, #34d399));
   outline-offset: 2px;
+}
+
+/* Шапка вкладки профиля: резерв 104px справа под глобальные Sync/EN остаётся
+ * (inline на web/TG, padding-right в APK), а на узких экранах кнопка
+ * «Отменить» переносится на вторую строку — заголовок больше не схлопывается
+ * в 0px и не сталкивается с пилюлей. */
+.pf-head-undo-row {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.pf-head-undo-row:empty {
+  display: none;
+}
+@media (max-width: 520px) {
+  .pf-head {
+    flex-wrap: wrap;
+  }
+  .pf-head-undo-row {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+}
+@media (max-width: 380px) {
+  .pf-head {
+    column-gap: 6px !important;
+  }
+  /* Декоративная иконка раздела уступает место заголовку на 360px. */
+  .pf-head-icon {
+    display: none !important;
+  }
+}
+
+/* Клавиатурный фокус полей в профиле и экранах-инструментах: inline
+ * outline:none в inputBase/PVE/поиске/дневниках перебивал глобальный
+ * *:focus-visible, поэтому возвращаем кольцо 2px тем же акцентом, что и
+ * .pf-input (web --accent, APK --profile-accent → --accent). !important нужен
+ * только чтобы победить inline outline:none; border-radius не трогаем. */
+.profile-inner input:focus-visible,
+.profile-inner textarea:focus-visible,
+.profile-inner select:focus-visible,
+.pf-inner input:focus-visible,
+.pf-inner textarea:focus-visible,
+.pf-inner select:focus-visible,
+.profile-hero input:focus-visible,
+.profile-hero textarea:focus-visible,
+.profile-hero select:focus-visible,
+.pf-hero input:focus-visible,
+.pf-hero textarea:focus-visible,
+.pf-hero select:focus-visible,
+.tool-screen input:focus-visible,
+.tool-screen textarea:focus-visible,
+.tool-screen select:focus-visible,
+.pf-pve-overlay input:focus-visible,
+.pf-pve-overlay textarea:focus-visible,
+.pf-pve-overlay select:focus-visible,
+.dm-overlay input:focus-visible,
+.dm-overlay textarea:focus-visible,
+.dm-overlay select:focus-visible,
+.pf-search-overlay input:focus-visible,
+.pf-search-overlay textarea:focus-visible,
+.pf-search-overlay select:focus-visible {
+  outline: 2px solid var(--profile-accent, var(--accent, #34d399)) !important;
+  outline-offset: 2px !important;
 }
 
 /* === DASHBOARD RESPONSIVE === */

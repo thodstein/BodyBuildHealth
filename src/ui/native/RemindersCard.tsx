@@ -23,7 +23,7 @@ import {
   dailySlots,
   defaultReminderPrefs,
   loadReminderPrefs,
-  saveReminderPrefs,
+  saveReminderPrefsChecked,
   summarizeOtherReminderChannels,
   weeklySlots,
   type ReminderPrefs,
@@ -35,7 +35,7 @@ import {
   getNotifyCapability,
   loadFeatureNotifyPrefs,
   requestNotifyPermission,
-  saveFeatureNotifyPrefs,
+  saveFeatureNotifyPrefsChecked,
   sendTestNotification,
   syncDueNotifications,
   type FeatureNotifyPrefs,
@@ -57,7 +57,8 @@ const timeStyle: React.CSSProperties = {
   border: '1px solid rgba(255,255,255,0.18)',
   background: 'rgba(0,0,0,0.28)',
   color: '#fff',
-  fontSize: 13,
+  // 16px — без авто-зума/мелкого времени в APK; фокус-кольцо даёт общий :focus-visible.
+  fontSize: 16,
   padding: '4px 8px',
   fontVariantNumeric: 'tabular-nums',
 };
@@ -202,17 +203,22 @@ export const RemindersCard: React.FC = () => {
   const profile = useProfileRefresh();
   const masterOn = (profile.settings as any)?.system?.notificationsEnabled === true;
   const controlsDisabled = !masterOn;
-  const coachOwnsTasks = masterOn && coachRemindersEnabledNow();
   const dimmedRowStyle: React.CSSProperties | undefined = controlsDisabled ? { opacity: 0.55 } : undefined;
 
   const [prefs, setPrefsState] = useState<ReminderPrefs>(() => loadReminderPrefs() || defaultReminderPrefs());
   const prefsRef = useRef(prefs);
   const [featurePrefs, setFeaturePrefsState] = useState<FeatureNotifyPrefs>(() => loadFeatureNotifyPrefs());
   const featureRef = useRef(featurePrefs);
+  // Напоминания тренера читаются из своего ключа: перечитываем при storage/focus/
+  // visibilitychange, иначе переключатель задач и статус «дубли не создаются»
+  // залипают после смены настройки в «Неделе» тренера.
+  const [coachRemindersOn, setCoachRemindersOn] = useState<boolean>(() => coachRemindersEnabledNow());
+  const coachOwnsTasks = masterOn && coachRemindersOn;
   const [capability, setCapability] = useState<NotifyCapability | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [featureStatus, setFeatureStatus] = useState<string | null>(null);
   const [testStatus, setTestStatus] = useState<string | null>(null);
+  const [masterOffError, setMasterOffError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [testBusy, setTestBusy] = useState(false);
 
@@ -226,6 +232,44 @@ export const RemindersCard: React.FC = () => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+    };
+  }, []);
+
+  // Перечитываем префы и настройку тренера при возврате в приложение/вкладку и
+  // изменениях storage (другая вкладка или другой экран): иначе карточка держит
+  // значения, прочитанные только при монтировании.
+  useEffect(() => {
+    const reloadFromStorage = () => {
+      if (!mountedRef.current) return;
+      const nextPrefs = loadReminderPrefs() || defaultReminderPrefs();
+      prefsRef.current = nextPrefs;
+      setPrefsState(nextPrefs);
+      const nextFeature = loadFeatureNotifyPrefs();
+      featureRef.current = nextFeature;
+      setFeaturePrefsState(nextFeature);
+      setCoachRemindersOn(coachRemindersEnabledNow());
+    };
+    const handleStorage = () => reloadFromStorage();
+    const handleFocus = () => reloadFromStorage();
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      reloadFromStorage();
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', handleStorage);
+      window.addEventListener('focus', handleFocus);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('storage', handleStorage);
+        window.removeEventListener('focus', handleFocus);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
     };
   }, []);
 
@@ -304,6 +348,29 @@ export const RemindersCard: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Применяем сохранённые параметры при открытии карточки: после импорта профиля
+  // или перезагрузки напоминания (42000+) не должны ждать ручного переключения.
+  // Без выданного разрешения не пристаём с запросом — его запросит явное действие.
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        if (!masterEnabledNow()) return;
+        const c = await getNotifyCapability();
+        if (!alive || !mountedRef.current) return;
+        if (c && c.supported && c.permission === 'granted') {
+          await runApply(prefsRef.current);
+        }
+      } catch {
+        /* ошибки применения покажет сам applyPrefs */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Возврат из системных настроек Android: перепроверяем разрешение и, если оно
   // выдано, пересобираем расписание (разовые + параметры).
   useEffect(() => {
@@ -329,14 +396,29 @@ export const RemindersCard: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  async function cancelMasterOff(): Promise<boolean> {
+    try {
+      const res = await cancelAllUserNotifications();
+      return res !== false;
+    } catch {
+      return false;
+    }
+  }
+
   const applyPrefs = async (next: ReminderPrefs) => {
     if (!masterEnabledNow()) {
-      try {
-        await cancelAllUserNotifications();
-      } catch {
-        /* ignore */
+      const cancelled = await cancelMasterOff();
+      if (mountedRef.current) {
+        if (cancelled) {
+          setMasterOffError(null);
+          setStatus('Уведомления выключены');
+        } else {
+          setMasterOffError(
+            'Не удалось снять старые напоминания — они могут всё ещё сработать. Нажмите «Повторить отмену».',
+          );
+          setStatus(null);
+        }
       }
-      if (mountedRef.current) setStatus('Уведомления выключены');
       return;
     }
 
@@ -443,7 +525,12 @@ export const RemindersCard: React.FC = () => {
 
   const scheduleApply = (next: ReminderPrefs) => {
     if (!masterEnabledNow()) return;
-    saveReminderPrefs(next);
+    if (!saveReminderPrefsChecked(next)) {
+      if (mountedRef.current) {
+        setStatus('Не удалось сохранить настройки напоминаний — изменения не сохранены');
+      }
+      return;
+    }
     setPrefs(next);
     void runApply(next);
   };
@@ -462,15 +549,13 @@ export const RemindersCard: React.FC = () => {
       return;
     }
     setTestStatus(null);
-    setStatus(next ? null : 'Уведомления выключены');
     if (!next) {
       setFeatureStatus(null);
-      // Мастер выключен — снимаем и напоминания курса/тренера, и разовые заметки/задачи.
-      void cancelAllUserNotifications()
-        .catch(() => {})
-        .finally(() => notifyMasterChanged());
+      setMasterOffError(null);
+      setStatus(null);
     } else {
       setFeatureStatus(null);
+      setMasterOffError(null);
       // Включили мастер: если разрешение уже выдано, первичный пересчёт сразу
       // покажет статус. Если разрешение будет запрашиваться в applyPrefs,
       // промежуточный отказ от этого синка не показываем — applyPrefs повторит
@@ -478,6 +563,13 @@ export const RemindersCard: React.FC = () => {
       syncDueAndUpdateStatus(true);
     }
     notifyMasterChanged();
+    // Выключение мастера тоже идёт через runApply → applyPrefs: отмена всех
+    // будильников awaited и при сбое показывает честную ошибку с повтором.
+    void runApply(prefsRef.current);
+  };
+
+  const retryMasterOffCancel = () => {
+    setMasterOffError(null);
     void runApply(prefsRef.current);
   };
 
@@ -520,12 +612,34 @@ export const RemindersCard: React.FC = () => {
     }
   };
 
+  /**
+   * Честное сохранение префов заметок/задач/тихих часов: при сбое хранилища
+   * (квота/недоступно) не обновляем состояние и не пересобираем расписание,
+   * показываем ошибку — после перезагрузки не будет «тихого отката».
+   */
+  const persistFeaturePrefs = (next: FeatureNotifyPrefs): FeatureNotifyPrefs | null => {
+    let ok = false;
+    try {
+      ok = saveFeatureNotifyPrefsChecked(next);
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      if (mountedRef.current) {
+        setFeatureStatus('Не удалось сохранить параметры напоминаний — изменения не сохранены');
+      }
+      return null;
+    }
+    return loadFeatureNotifyPrefs();
+  };
+
   const toggleFeature = (key: 'notes' | 'tasks', value: boolean) => {
     if (!masterEnabledNow()) return;
     // Пока задачи ведёт канал тренера (730000+), не даём включить дубль в core.
     if (key === 'tasks' && coachRemindersEnabledNow()) return;
     const cur = loadFeatureNotifyPrefs();
-    const saved = saveFeatureNotifyPrefs({ ...cur, [key]: value });
+    const saved = persistFeaturePrefs({ ...cur, [key]: value });
+    if (!saved) return;
     featureRef.current = saved;
     setFeaturePrefsState(saved);
     setFeatureStatus(null);
@@ -535,7 +649,8 @@ export const RemindersCard: React.FC = () => {
   const setNoteTime = (time: string) => {
     if (!time || !masterEnabledNow()) return;
     const cur = loadFeatureNotifyPrefs();
-    const saved = saveFeatureNotifyPrefs({ ...cur, noteTime: time });
+    const saved = persistFeaturePrefs({ ...cur, noteTime: time });
+    if (!saved) return;
     featureRef.current = saved;
     setFeaturePrefsState(saved);
     setFeatureStatus(null);
@@ -545,12 +660,13 @@ export const RemindersCard: React.FC = () => {
   const toggleQuietHours = (value: boolean) => {
     if (!masterEnabledNow()) return;
     const cur = loadFeatureNotifyPrefs();
-    const saved = saveFeatureNotifyPrefs({
+    const saved = persistFeaturePrefs({
       ...cur,
       quietEnabled: value,
       quietStart: cur.quietStart || QUIET_DEFAULT_START,
       quietEnd: cur.quietEnd || QUIET_DEFAULT_END,
     });
+    if (!saved) return;
     featureRef.current = saved;
     setFeaturePrefsState(saved);
     setFeatureStatus(null);
@@ -564,7 +680,8 @@ export const RemindersCard: React.FC = () => {
       ...cur,
       ...(which === 'quietStart' ? { quietStart: time } : { quietEnd: time }),
     };
-    const saved = saveFeatureNotifyPrefs(next);
+    const saved = persistFeaturePrefs(next);
+    if (!saved) return;
     featureRef.current = saved;
     setFeaturePrefsState(saved);
     setFeatureStatus(null);
@@ -645,9 +762,22 @@ export const RemindersCard: React.FC = () => {
 
         {!masterOn ? (
           <>
-            <div className="native-feature-msg" role="status">
-              Уведомления выключены
-            </div>
+            {masterOffError ? (
+              <>
+                <div className="native-feature-msg" role="status">
+                  {masterOffError}
+                </div>
+                <div style={{ padding: '4px 0 8px' }}>
+                  <button type="button" onClick={retryMasterOffCancel} style={actionBtnStyle}>
+                    Повторить отмену
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="native-feature-msg" role="status">
+                Уведомления выключены
+              </div>
+            )}
             <div className="native-feature-row-desc" data-notify="master-off-hint" style={{ padding: '2px 2px 0' }}>
               Параметры ниже недоступны, пока мастер-переключатель выключен — включите уведомления, чтобы менять
               расписание.

@@ -31,6 +31,7 @@ vi.mock('../../../../core/apk-share', async (importOriginal) => {
 
 import { ProfileDiariesTab } from '../ProfileDiariesTab';
 import { toastStore, type Toast } from '../../../../core/toast';
+import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
 
 let toasts: Toast[] = [];
 let unsubToasts: (() => void) | null = null;
@@ -334,7 +335,7 @@ describe('ProfileDiariesTab WS2 — quick-jump и сброс', () => {
     fireEvent.click(screen.getByRole('button', { name: /Сбросить всё/ }));
     expect(window.confirm).not.toHaveBeenCalled();
     const alert = screen.getByRole('alertdialog', { name: 'Подтверждение сброса дневников' });
-    expect(alert.getAttribute('aria-modal')).toBe('false');
+    expect(alert.hasAttribute('aria-modal')).toBe(false);
     expect(alert.getAttribute('aria-describedby')).toBeTruthy();
     const confirmBtn = screen.getByRole('button', { name: /Подтвердить сброс/ });
     const cancelBtn = screen.getByRole('button', { name: 'Отмена сброса' });
@@ -344,5 +345,78 @@ describe('ProfileDiariesTab WS2 — quick-jump и сброс', () => {
     fireEvent.click(cancelBtn);
     expect(screen.getByRole('button', { name: /Сбросить всё/ })).toBeTruthy();
     expect(window.confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProfileDiariesTab WS2 — очистка цели веса не воскресает из stale state', () => {
+  it('очистка в WeightDiary → закрытие → TodayCheckin без цели → повторное открытие не создаёт цель', async () => {
+    const today = localIsoDate();
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        name: 'Тест',
+        id: 't1',
+        role: 'user',
+        settings: {
+          personal: { age: 30, sex: 'male', height: 180, weight: 85, bodyFat: 15 },
+          training: {},
+          goals: { targetWeight: 77, startWeight: 79.5, createdAt: '2026-12-01' },
+        },
+      }),
+    );
+    localStorage.setItem(
+      'he_diary_goals',
+      JSON.stringify({
+        sleepHours: 8,
+        weightKg: 77,
+        startWeight: 79.5,
+        createdAt: '2026-12-01',
+        systolicTarget: 120,
+      }),
+    );
+    localStorage.setItem(
+      'he_weight_log',
+      JSON.stringify([
+        { date: shiftIsoDate(today, -2), weight: 80 },
+        { date: today, weight: 79.5 },
+      ]),
+    );
+    render(<ProfileDiariesTab />);
+    fireEvent.click(screen.getByRole('button', { name: 'Открыть дневник Вес и замеры' }));
+    const input = (await screen.findByLabelText('Целевой вес')) as HTMLInputElement;
+    await waitFor(() => expect(input.value).toBe('77.0'));
+
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    await waitFor(() => {
+      const dg = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
+      expect('weightKg' in dg).toBe(false);
+      expect('startWeight' in dg).toBe(false);
+      expect('createdAt' in dg).toBe(false);
+    });
+    const profileAfterClear = JSON.parse(localStorage.getItem('he_profile_v2') || '{}');
+    expect('targetWeight' in (profileAfterClear.settings.goals || {})).toBe(false);
+    expect('startWeight' in (profileAfterClear.settings.goals || {})).toBe(false);
+
+    // Закрытие дневника → TodayCheckin получает свежие цели и не видит stale target.
+    fireEvent.click(screen.getByRole('button', { name: 'Назад к дневникам' }));
+    await waitFor(() => expect(screen.queryByLabelText('Целевой вес')).toBeNull());
+    await waitFor(() =>
+      expect(document.querySelector('.pf-checkin-goal')?.textContent).toContain('Цель по весу не задана'),
+    );
+
+    // Повторное открытие не пересоздаёт цель из stale props родителя.
+    fireEvent.click(screen.getByRole('button', { name: 'Открыть дневник Вес и замеры' }));
+    const reopened = (await screen.findByLabelText('Целевой вес')) as HTMLInputElement;
+    await waitFor(() => expect(reopened.value).toBe(''));
+    await waitFor(() => {
+      const after = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
+      expect('weightKg' in after).toBe(false);
+      expect('startWeight' in after).toBe(false);
+      expect('createdAt' in after).toBe(false);
+    });
+    const profileReopened = JSON.parse(localStorage.getItem('he_profile_v2') || '{}');
+    expect('targetWeight' in (profileReopened.settings.goals || {})).toBe(false);
   });
 });

@@ -3,6 +3,14 @@
  * Вынесено в отдельный файл для избежания проблем с парсингом больших template literals в TS
  */
 
+import { parseLocalIsoDate } from '../../../core/local-date';
+
+/** Дата записи дневника — календарная (локальная), без UTC-разбора `new Date('YYYY-MM-DD')`. */
+function parseDiaryEntryDate(raw: unknown): Date | null {
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(raw ?? ''));
+  return m ? parseLocalIsoDate(m[1]) : null;
+}
+
 export interface DiaryPdfData {
   sleepEntries: any[];
   bpEntries: any[];
@@ -102,11 +110,14 @@ export function buildDiariesExportHtml(data: any): string {
     ...cardioArchive,
   ];
 
+  let earliestDate: Date | null = null;
+  for (const entry of allEntries) {
+    const parsed = parseDiaryEntryDate(entry?.date);
+    if (parsed && (!earliestDate || parsed.getTime() < earliestDate.getTime())) earliestDate = parsed;
+  }
   const dateRange =
     totalEntries > 0
-      ? new Date(Math.min(...allEntries.map((e: any) => new Date(e.date).getTime()))).toLocaleDateString('ru-RU') +
-        ' — ' +
-        new Date().toLocaleDateString('ru-RU')
+      ? (earliestDate ? earliestDate.toLocaleDateString('ru-RU') : '—') + ' — ' + new Date().toLocaleDateString('ru-RU')
       : 'нет данных';
 
   const sleepTrend = trend(sleepEntries.map((e: any) => ({ date: e.date, value: e.hours })));

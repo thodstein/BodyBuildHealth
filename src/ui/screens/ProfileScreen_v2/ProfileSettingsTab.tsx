@@ -9,8 +9,10 @@ import {
   clearSnapshots,
   hasStoredProfile,
   getFreshInstallSettings,
+  notifyAll,
 } from '../../../core/profile-manager';
-import type { UnifiedSettings } from '../../../core/types';
+import { getDefaultSettings, type UnifiedSettings, type UserProfile, type UserRole } from '../../../core/types';
+import { clearProfileDiaryStorage } from './profile-reset';
 import { AccordionSection, FieldRow, PopupValueEditor, colors, withAlpha } from './ui';
 import { NativeIcon } from '../../native/NativeIcons';
 import { isNativeApp } from '../../../core/app-platform';
@@ -75,6 +77,502 @@ function describeImportFailure(r: ImportFailureSummary): string {
   if (r.noteMediaFailed) parts.push(`не восстановлено вложений заметок: ${r.noteMediaFailed}`);
   if (!parts.length && r.errors?.length) parts.push(r.errors[0]);
   return parts.join('; ') || 'часть данных не записана';
+}
+
+/** Поля профиля, которые принимает импорт из файла профиля (без произвольных ключей). */
+const PROFILE_IMPORT_TOP_KEYS = new Set(['id', 'name', 'role', 'settings']);
+const PROFILE_IMPORT_SETTINGS_SECTIONS = new Set([
+  'personal',
+  'training',
+  'pharma',
+  'health',
+  'nutrition',
+  'goals',
+  'labs',
+  'symptoms',
+  'lifestyle',
+  'system',
+]);
+const PROFILE_IMPORT_ROLES = new Set<UserRole>(['user', 'coach', 'doctor', 'admin', 'editor']);
+/** Легаси-поля, где объект — такой же допустимый формат, как и массив (см. profile-manager). */
+const PROFILE_IMPORT_ARRAY_OR_OBJECT_FIELDS = new Set(['nutrition.foodIntolerances', 'nutrition.tasteProfile']);
+
+/**
+ * Легаси-плоские поля настроек → вложенные секции (1:1 с FLAT_TO_NESTED в
+ * core/profile-manager.ts): старые профили хранили `settings.age`, `settings.weight`,
+ * `settings.chronicConditions` и т.п. на верхнем уровне settings, а не в секциях.
+ */
+const PROFILE_IMPORT_LEGACY_FLAT_FIELDS: Record<string, readonly [string, string]> = {
+  age: ['personal', 'age'],
+  weight: ['personal', 'weight'],
+  height: ['personal', 'height'],
+  sex: ['personal', 'sex'],
+  bodyFat: ['personal', 'bodyFat'],
+  bloodType: ['personal', 'bloodType'],
+  emergencyName: ['personal', 'emergencyName'],
+  emergencyPhone: ['personal', 'emergencyPhone'],
+  sportType: ['training', 'sportType'],
+  trainingExperience: ['training', 'experience'],
+  trainingLevel: ['training', 'level'],
+  workoutsPerWeek: ['training', 'daysPerWeek'],
+  avgWorkoutMinutes: ['training', 'minutesPerSession'],
+  primaryGoal: ['training', 'primaryGoal'],
+  goal: ['training', 'primaryGoal'],
+  weakPoints: ['training', 'weakPoints'],
+  pmSquat: ['training', 'pmSquat'],
+  pmBench: ['training', 'pmBench'],
+  pmDead: ['training', 'pmDeadlift'],
+  workMax: ['training', 'workMax'],
+  equipment: ['training', 'equipment'],
+  recovery: ['training', 'recovery'],
+  motivation: ['training', 'motivation'],
+  doms: ['training', 'doms'],
+  phase: ['pharma', 'phase'],
+  courseStartDate: ['pharma', 'courseStartDate'],
+  pharmaExperience: ['pharma', 'experience'],
+  totalCycles: ['pharma', 'totalCycles'],
+  trainingCycleGoal: ['pharma', 'trainingCycleType'],
+  cycleWeeks: ['pharma', 'trainingCycleWeeks'],
+  previousCycles: ['pharma', 'previousCycles'],
+  timeSinceLastCycle: ['pharma', 'timeSinceLastCycle'],
+  yearsOnGear: ['pharma', 'yearsOnGear'],
+  monthsSinceLastCourse: ['pharma', 'monthsSinceLastCourse'],
+  hcgEnabled: ['pharma', 'hcgEnabled'],
+  aiEnabled: ['pharma', 'aiEnabled'],
+  chronicConditions: ['health', 'chronicConditions'],
+  genetics: ['health', 'genetics'],
+  injuries: ['health', 'injuries'],
+  excludedSupplements: ['health', 'excludedSupplements'],
+  excludedMeds: ['health', 'excludedMeds'],
+  allergyNotes: ['health', 'drugAllergies'],
+  drugAllergies: ['health', 'drugAllergies'],
+  dietType: ['nutrition', 'dietType'],
+  mealsPerDay: ['nutrition', 'mealsPerDay'],
+  cookingSkill: ['nutrition', 'cookingSkill'],
+  foodAllergies: ['nutrition', 'foodAllergies'],
+  foodIntolerances: ['nutrition', 'foodIntolerances'],
+  excludedFoods: ['nutrition', 'excludedFoods'],
+  preferredFoods: ['nutrition', 'preferredFoods'],
+  proteinPerKg: ['nutrition', 'proteinPerKg'],
+  fiberG: ['nutrition', 'fiberG'],
+  omega3G: ['nutrition', 'omega3G'],
+  sodiumG: ['nutrition', 'sodiumG'],
+  potassiumG: ['nutrition', 'potassiumG'],
+  alcoholPerWeek: ['nutrition', 'alcoholPerWeek'],
+  currentSupplements: ['nutrition', 'currentSupplements'],
+  currentMedications: ['nutrition', 'currentMedications'],
+  baselineSleepHours: ['lifestyle', 'sleepHours'],
+  sleepHours: ['lifestyle', 'sleepHours'],
+  baselineSleepQuality: ['lifestyle', 'sleepQuality'],
+  sleepQuality: ['lifestyle', 'sleepQuality'],
+  chronotype: ['lifestyle', 'chronotype'],
+  bedtime: ['lifestyle', 'bedtime'],
+  wakeTime: ['lifestyle', 'wakeTime'],
+  baselineHrvRatio: ['lifestyle', 'baselineHrvRatio'],
+  hrvRatio: ['lifestyle', 'baselineHrvRatio'],
+  fatigueLevel: ['lifestyle', 'fatigueLevel'],
+  baselineStressLevel: ['lifestyle', 'stressLevel'],
+  stressLevel: ['lifestyle', 'stressLevel'],
+  dailySteps: ['lifestyle', 'dailySteps'],
+  dailyWaterLiters: ['lifestyle', 'dailyWaterLiters'],
+  smoke: ['lifestyle', 'smoke'],
+  activityLevel: ['lifestyle', 'activityLevel'],
+  nightAwakenings: ['lifestyle', 'nightAwakenings'],
+  mcRuns: ['system', 'mcRuns'],
+  forceNoLabsPenalty: ['system', 'forceNoLabsPenalty'],
+  preferredUnits: ['system', 'preferredUnits'],
+  notificationsEnabled: ['system', 'notificationsEnabled'],
+  privacyLevel: ['system', 'privacyLevel'],
+  nutritionFactor: ['system', 'nutritionFactor'],
+  trainingFactor: ['system', 'trainingFactor'],
+  hasHIIT: ['system', 'hasHIIT'],
+  volumeTonnes: ['system', 'volumeTonnes'],
+  lissMinutesPerWeek: ['system', 'lissMinutesPerWeek'],
+  targetWeight: ['system', 'targetWeight'],
+  targetBodyFat: ['system', 'targetBodyFat'],
+  email: ['system', 'email'],
+  goalTimelineWeeks: ['system', 'goalTimelineWeeks'],
+  secondaryGoals: ['system', 'secondaryGoals'],
+};
+
+/** Поля-массивы, нормализуемые при чтении в profile-manager (ARRAY_FIELDS). */
+const PROFILE_IMPORT_LEGACY_ARRAY_FIELDS: Record<string, readonly string[]> = {
+  health: ['chronicConditions', 'excludedSupplements', 'excludedMeds'],
+  nutrition: [
+    'foodAllergies',
+    'foodIntolerances',
+    'excludedFoods',
+    'preferredFoods',
+    'excludedCategories',
+    'lockedFoods',
+    'tasteProfile',
+  ],
+  training: ['weakPoints', 'equipment', 'daysOfWeek'],
+};
+
+/** string[]-поля, где легаси-строки хранились через запятую/точку с запятой (CSV_ARRAY_FIELDS). */
+const PROFILE_IMPORT_CSV_ARRAY_FIELDS = new Set([
+  'health.chronicConditions',
+  'health.excludedSupplements',
+  'health.excludedMeds',
+  'nutrition.foodAllergies',
+  'nutrition.foodIntolerances',
+  'nutrition.excludedFoods',
+  'nutrition.preferredFoods',
+  'nutrition.excludedCategories',
+  'nutrition.lockedFoods',
+  'nutrition.tasteProfile',
+  'training.weakPoints',
+  'training.equipment',
+]);
+
+/** Числовые легаси-массивы (training.daysOfWeek) — строки/JSON → number[]. */
+const PROFILE_IMPORT_NUMBER_ARRAY_FIELDS = new Set(['training.daysOfWeek']);
+
+function isPlainRecord(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+function splitLegacyCsv(raw: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const part of raw.split(/[,;\n]+/)) {
+    const token = part.trim();
+    if (!token) continue;
+    const key = token.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(token);
+  }
+  return out;
+}
+
+function normalizeLegacyStringTokens(list: unknown[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of list) {
+    if (typeof item !== 'string') continue;
+    const token = item.trim();
+    if (!token) continue;
+    const key = token.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(token);
+  }
+  return out;
+}
+
+function normalizeLegacyNumberTokens(list: unknown[]): number[] {
+  const out: number[] = [];
+  const seen = new Set<number>();
+  for (const item of list) {
+    if (typeof item !== 'number' && typeof item !== 'string') continue;
+    if (typeof item === 'string' && item.trim() === '') continue;
+    const n = Number(item);
+    if (!Number.isFinite(n) || seen.has(n)) continue;
+    seen.add(n);
+    out.push(n);
+  }
+  return out;
+}
+
+function tryParseLegacyJsonString(raw: string): unknown[] | Record<string, unknown> | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('[') && !trimmed.startsWith('{')) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (Array.isArray(parsed)) return parsed;
+    if (parsed && typeof parsed === 'object') return parsed as Record<string, unknown>;
+  } catch {
+    /* битый JSON — ниже fallback на CSV для строковых списков */
+  }
+  return undefined;
+}
+
+function cloneProfileJsonValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(cloneProfileJsonValue);
+  if (isPlainRecord(value)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) out[k] = cloneProfileJsonValue(v);
+    return out;
+  }
+  return value;
+}
+
+/** CSV/JSON-строки легаси-массивов → массивы (как normalizeArrayFields в profile-manager). */
+function normalizeProfileImportLegacyArrays(sections: Record<string, Record<string, unknown>>): void {
+  for (const [section, fields] of Object.entries(PROFILE_IMPORT_LEGACY_ARRAY_FIELDS)) {
+    const sec = sections[section];
+    if (!sec) continue;
+    for (const field of fields) {
+      const key = `${section}.${field}`;
+      const v = sec[field];
+      if (v === undefined) continue;
+      const isNumberArray = PROFILE_IMPORT_NUMBER_ARRAY_FIELDS.has(key);
+      if (Array.isArray(v)) {
+        if (isNumberArray && !v.every((x) => typeof x === 'number' && Number.isFinite(x))) {
+          sec[field] = normalizeLegacyNumberTokens(v);
+        }
+        continue;
+      }
+      if (typeof v === 'object' && v !== null) {
+        // Объект допустим только в union-полях (foodIntolerances/tasteProfile);
+        // в строгих string[] оставляем как есть — строгая валидация отклонит.
+        continue;
+      }
+      if (typeof v === 'string') {
+        const parsed = tryParseLegacyJsonString(v);
+        if (parsed !== undefined) {
+          if (Array.isArray(parsed)) {
+            sec[field] = isNumberArray ? normalizeLegacyNumberTokens(parsed) : normalizeLegacyStringTokens(parsed);
+          } else if (PROFILE_IMPORT_ARRAY_OR_OBJECT_FIELDS.has(key)) {
+            sec[field] = parsed;
+          }
+        } else if (isNumberArray) {
+          sec[field] = normalizeLegacyNumberTokens(splitLegacyCsv(v));
+        } else if (PROFILE_IMPORT_CSV_ARRAY_FIELDS.has(key)) {
+          sec[field] = splitLegacyCsv(v);
+        }
+      }
+      // Прочие примитивы (числа, булевы) не трогаем — строгая валидация отклонит.
+    }
+  }
+}
+
+function profileSafeJsonError(value: unknown, path: string, depth = 0): string | null {
+  if (depth > 12) return `${path}: слишком глубокая вложенность`;
+  if (value === null) return null;
+  const type = typeof value;
+  if (type === 'string' || type === 'boolean') return null;
+  if (type === 'number') return Number.isFinite(value) ? null : `${path}: некорректное число`;
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      const err = profileSafeJsonError(value[i], `${path}[${i}]`, depth + 1);
+      if (err) return err;
+    }
+    return null;
+  }
+  if (type === 'object') {
+    for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        return `${path}.${key}: недопустимый ключ`;
+      }
+      const err = profileSafeJsonError(nested, `${path}.${key}`, depth + 1);
+      if (err) return err;
+    }
+    return null;
+  }
+  return `${path}: недопустимое значение`;
+}
+
+/** Сверяет типы известных полей секции с дефолтной формой; лишние ключи проверяет на безопасный JSON. */
+function validateProfileSectionShape(
+  defaults: Record<string, unknown>,
+  value: Record<string, unknown>,
+  path: string,
+  section: string,
+): string | null {
+  const safeErr = profileSafeJsonError(value, path);
+  if (safeErr) return safeErr;
+  for (const [key, def] of Object.entries(defaults)) {
+    if (!(key in value) || value[key] === undefined) continue;
+    const cur = value[key];
+    const fieldPath = `${path}.${key}`;
+    if (typeof def === 'number') {
+      if (typeof cur !== 'number' || !Number.isFinite(cur)) return `${fieldPath}: ожидается число`;
+    } else if (typeof def === 'boolean') {
+      if (typeof cur !== 'boolean') return `${fieldPath}: ожидается true/false`;
+    } else if (typeof def === 'string') {
+      if (typeof cur !== 'string') return `${fieldPath}: ожидается строка`;
+    } else if (Array.isArray(def)) {
+      const tolerant = PROFILE_IMPORT_ARRAY_OR_OBJECT_FIELDS.has(`${section}.${key}`);
+      if (tolerant && isPlainRecord(cur)) continue;
+      if (!Array.isArray(cur)) return `${fieldPath}: ожидается массив`;
+    } else if (isPlainRecord(def)) {
+      if (!isPlainRecord(cur)) return `${fieldPath}: ожидается объект`;
+      const nestedErr = validateProfileSectionShape(def, cur, fieldPath, `${section}.${key}`);
+      if (nestedErr) return nestedErr;
+    }
+  }
+  return null;
+}
+
+type ProfileImportValidation = { ok: true; profile: UserProfile } | { ok: false; error: string };
+
+function validateProfileImportPayload(raw: unknown): ProfileImportValidation {
+  if (!isPlainRecord(raw)) return { ok: false, error: 'ожидается JSON-объект профиля' };
+  for (const key of Object.keys(raw)) {
+    if (!PROFILE_IMPORT_TOP_KEYS.has(key)) return { ok: false, error: `неожиданное поле «${key}»` };
+  }
+  if (!Object.prototype.hasOwnProperty.call(raw, 'settings')) {
+    return { ok: false, error: 'нет поля settings' };
+  }
+  if (raw.id !== undefined && typeof raw.id !== 'string') {
+    return { ok: false, error: 'поле id должно быть строкой' };
+  }
+  if (raw.name !== undefined && typeof raw.name !== 'string') {
+    return { ok: false, error: 'поле name должно быть строкой' };
+  }
+  if (raw.role !== undefined) {
+    if (typeof raw.role !== 'string' || !PROFILE_IMPORT_ROLES.has(raw.role as UserRole)) {
+      return { ok: false, error: 'поле role имеет недопустимое значение' };
+    }
+  }
+  if (!isPlainRecord(raw.settings)) return { ok: false, error: 'поле settings должно быть объектом' };
+  const legacyFlat: Array<[string, unknown]> = [];
+  for (const [section, sectionValue] of Object.entries(raw.settings)) {
+    if (section === '__proto__' || section === 'constructor' || section === 'prototype') {
+      return { ok: false, error: `недопустимый раздел настроек «${section}»` };
+    }
+    if (PROFILE_IMPORT_SETTINGS_SECTIONS.has(section)) {
+      if (!isPlainRecord(sectionValue)) {
+        return { ok: false, error: `раздел settings.${section} должен быть объектом` };
+      }
+      continue;
+    }
+    if (Object.prototype.hasOwnProperty.call(PROFILE_IMPORT_LEGACY_FLAT_FIELDS, section)) {
+      legacyFlat.push([section, sectionValue]);
+      continue;
+    }
+    return { ok: false, error: `неизвестный раздел настроек «${section}»` };
+  }
+  const settingsSafeErr = profileSafeJsonError(raw.settings, 'settings');
+  if (settingsSafeErr) return { ok: false, error: settingsSafeErr };
+
+  // Нормализуем легаси-форму (плоские поля + CSV/JSON-строки массивов) до строгой
+  // проверки типов: старые экспорты обязаны импортироваться, а реально битые
+  // значения (число вместо массива и т.п.) — по-прежнему отклоняться.
+  const normalized: Record<string, Record<string, unknown>> = {};
+  for (const [section, sectionValue] of Object.entries(raw.settings)) {
+    if (PROFILE_IMPORT_SETTINGS_SECTIONS.has(section)) {
+      normalized[section] = cloneProfileJsonValue(sectionValue) as Record<string, unknown>;
+    }
+  }
+  for (const [flatKey, flatValue] of legacyFlat) {
+    const [section, field] = PROFILE_IMPORT_LEGACY_FLAT_FIELDS[flatKey];
+    if (!normalized[section]) normalized[section] = {};
+    if (normalized[section][field] === undefined) {
+      normalized[section][field] = cloneProfileJsonValue(flatValue);
+    }
+  }
+  normalizeProfileImportLegacyArrays(normalized);
+  if (normalized.training && 'daysOfWeek' in normalized.training && !Array.isArray(normalized.training.daysOfWeek)) {
+    return { ok: false, error: 'settings.training.daysOfWeek: ожидается массив' };
+  }
+
+  const defaults = getDefaultSettings() as unknown as Record<string, Record<string, unknown>>;
+  const settings: Record<string, unknown> = {};
+  for (const [section, sectionValue] of Object.entries(normalized)) {
+    const sectionErr = validateProfileSectionShape(
+      defaults[section] || {},
+      sectionValue,
+      `settings.${section}`,
+      section,
+    );
+    if (sectionErr) return { ok: false, error: sectionErr };
+    settings[section] = sectionValue;
+  }
+  return {
+    ok: true,
+    profile: {
+      id: typeof raw.id === 'string' ? raw.id : '',
+      name: typeof raw.name === 'string' ? raw.name : '',
+      role: typeof raw.role === 'string' ? (raw.role as UserRole) : 'user',
+      settings: settings as unknown as UnifiedSettings,
+    },
+  };
+}
+
+function verifyImportedProfileReadBack(expected: UserProfile): string | null {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem('he_profile_v2');
+  } catch {
+    return 'не удалось прочитать профиль после записи';
+  }
+  if (raw === null) return 'профиль не найден в хранилище после записи';
+  let saved: unknown;
+  try {
+    saved = JSON.parse(raw);
+  } catch {
+    return 'запись профиля повреждена';
+  }
+  if (!isPlainRecord(saved) || !isPlainRecord(saved.settings)) return 'профиль записан в неверном формате';
+  if (saved.id !== expected.id || saved.name !== expected.name || saved.role !== expected.role) {
+    return 'поля профиля не совпали после записи';
+  }
+  if (JSON.stringify(saved.settings) !== JSON.stringify(expected.settings)) {
+    return 'настройки профиля не совпали после записи';
+  }
+  return null;
+}
+
+/** Ключи состояния напоминаний, которые восстанавливаются из файла копии (не device-only). */
+const BACKUP_RESTORED_REMINDER_KEYS = ['he_coach_reminders', 'he_ss_reminder_ids_v1'] as const;
+
+/**
+ * importBackup сохраняет device-only напоминания (he_reminders_v1, he_pharma_remind_v1,
+ * he_notify_prefs_v1, he_notify_due_ids_v1) и не перетирает их значениями из файла,
+ * но затем внутри вызывает полный cancelAllUserNotifications, который гасит
+ * he_coach_reminders, чистит he_ss_reminder_ids_v1 и обнуляет he_notify_due_ids_v1.
+ * Возвращаем ключам состояние, которое было бы без этой мутации: device-only
+ * due ids — локальные (снятые до restore), остальные — из файла копии.
+ */
+function captureReminderDueIdsBeforeBackup(): string | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem('he_notify_due_ids_v1') : null;
+  } catch {
+    return null;
+  }
+}
+
+function restoreReminderStateAfterBackup(parsed: unknown, dueIdsBeforeBackup: string | null): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (dueIdsBeforeBackup === null) localStorage.removeItem('he_notify_due_ids_v1');
+      else localStorage.setItem('he_notify_due_ids_v1', dueIdsBeforeBackup);
+    }
+  } catch {
+    /* ignore */
+  }
+  if (!isPlainRecord(parsed)) return;
+  const backupLocal = parsed.localStorage;
+  if (!isPlainRecord(backupLocal)) return;
+  for (const key of BACKUP_RESTORED_REMINDER_KEYS) {
+    try {
+      const value = backupLocal[key];
+      if (typeof value === 'string') localStorage.setItem(key, value);
+      else localStorage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+/**
+ * Снять старые будильники перед перезагрузкой после импорта профиля/копии
+ * БЕЗ мутации сохранённых настроек напоминаний (cancel-only), затем вернуть
+ * включённые напоминания в расписание. После reload initDueNotificationsSync
+ * повторит пересборку идемпотентно.
+ */
+async function cancelForProfileReplaceAndReschedule(): Promise<boolean> {
+  let cancelOk = false;
+  let mod: typeof import('../../../core/notifications') | null = null;
+  try {
+    mod = await import('../../../core/notifications');
+    const res = await mod.cancelAllUserNotifications(undefined, undefined, { preserveState: true });
+    cancelOk = res !== false;
+  } catch {
+    cancelOk = false;
+  }
+  try {
+    if (mod && typeof mod.rescheduleStoredReminderAlarms === 'function') {
+      await mod.rescheduleStoredReminderAlarms();
+    }
+  } catch {
+    /* необязательный слой — reload всё равно пересоберёт расписание */
+  }
+  return cancelOk;
 }
 
 const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSection }) => {
@@ -210,23 +708,89 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       reader.onload = (ev) => {
         void (async () => {
           try {
-            const data = JSON.parse(String(ev.target?.result || '{}'));
-            if (!data.settings) {
-              toastStore.warning('Файл не содержит профиль');
+            let data: unknown;
+            try {
+              data = JSON.parse(String(ev.target?.result || '{}'));
+            } catch (err) {
+              toastStore.error('Ошибка импорта: ' + (err as Error).message);
+              return;
+            }
+            const validation = validateProfileImportPayload(data);
+            if (!validation.ok) {
+              toastStore.warning('Файл не содержит профиль: ' + validation.error);
               return;
             }
             const ok = await confirmDialog({
               title: 'Импортировать профиль?',
               message:
                 'Текущий профиль будет заменён данными из файла, снимки истории очистятся. ' +
-                'Дневники, заметки, анализы и данные атлетов останутся как есть.',
+                'Дневники, заметки, анализы и данные атлетов останутся как есть. ' +
+                'Старые напоминания будут сняты, приложение перезапустится.',
               confirmLabel: 'Импортировать',
               danger: true,
             });
             if (!ok) return;
-            updateProfile(data);
-            clearSnapshots();
-            toastStore.success('✅ Профиль импортирован');
+            let beforeRaw: string | null = null;
+            let beforeSnapshots: string | null = null;
+            try {
+              beforeRaw = localStorage.getItem('he_profile_v2');
+            } catch {
+              beforeRaw = null;
+            }
+            try {
+              beforeSnapshots = localStorage.getItem('he_profile_snapshots_v1');
+            } catch {
+              beforeSnapshots = null;
+            }
+            try {
+              // validation.profile содержит все поля UserProfile (id/name/role/settings),
+              // поэтому updateProfile заменяет и settings целиком, а не сливает со старыми.
+              updateProfile(validation.profile);
+              const readBackError = verifyImportedProfileReadBack(validation.profile);
+              if (readBackError) throw new Error(readBackError);
+              clearSnapshots();
+              // Как и у полной копии: снимаем старые будильники до перезапуска
+              // (cancel-only — настройки напоминаний не затираем), после reload
+              // приложение пересоберёт нужные по новому профилю.
+              let notifyFailed = false;
+              try {
+                if (!(await cancelForProfileReplaceAndReschedule())) notifyFailed = true;
+              } catch {
+                notifyFailed = true;
+              }
+              if (notifyFailed) {
+                toastStore.warning(
+                  '✅ Профиль импортирован, но старые напоминания отключить не удалось — приложение перезапустится.',
+                );
+              } else {
+                toastStore.success('✅ Профиль импортирован — приложение перезапустится.');
+              }
+              try {
+                window.location.reload();
+              } catch {
+                /* среда без перезагрузки */
+              }
+            } catch (err) {
+              // Запись не подтвердилась read-back — возвращаем прежний профиль и снимки.
+              try {
+                if (beforeRaw === null) localStorage.removeItem('he_profile_v2');
+                else localStorage.setItem('he_profile_v2', beforeRaw);
+              } catch {
+                /* ignore */
+              }
+              try {
+                if (beforeSnapshots === null) localStorage.removeItem('he_profile_snapshots_v1');
+                else localStorage.setItem('he_profile_snapshots_v1', beforeSnapshots);
+              } catch {
+                /* ignore */
+              }
+              try {
+                notifyAll();
+              } catch {
+                /* ignore */
+              }
+              toastStore.error('Ошибка импорта: ' + (err as Error).message);
+            }
           } catch (err) {
             toastStore.error('Ошибка импорта: ' + (err as Error).message);
           } finally {
@@ -381,6 +945,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
               danger: true,
             });
             if (!ok) return;
+            const dueIdsBeforeBackup = captureReminderDueIdsBeforeBackup();
             try {
               const result = await importBackup(parsed);
               if (result && result.ok === false) {
@@ -396,14 +961,22 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
               }
               // После замены всех данных старые напоминания прежнего профиля
               // не должны сработать: снимаем все диапазоны до перезапуска
-              // (при включённом мастере приложение после reload пересоберёт нужные).
+              // cancel-only (настройки напоминаний не затираем), а включённые
+              // напоминания возвращаем в расписание.
+              restoreReminderStateAfterBackup(parsed, dueIdsBeforeBackup);
+              let notifyFailed = false;
               try {
-                const mod = await import('../../../core/notifications');
-                await mod.cancelAllUserNotifications();
+                if (!(await cancelForProfileReplaceAndReschedule())) notifyFailed = true;
               } catch {
-                /* напоминания — необязательный слой; данные уже восстановлены */
+                notifyFailed = true;
               }
-              toastStore.success('✅ Данные восстановлены — приложение перезапустится.');
+              if (notifyFailed) {
+                toastStore.warning(
+                  '✅ Данные восстановлены, но старые напоминания снять не удалось — приложение перезапустится.',
+                );
+              } else {
+                toastStore.success('✅ Данные восстановлены — приложение перезапустится.');
+              }
               try {
                 window.location.reload();
               } catch {
@@ -428,7 +1001,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
         title: 'Очистить дневники?',
         message:
           'Будут удалены записи всех дневников (вес, сон, АД, инъекции, здоровье, кардио), цели, ' +
-          'фото прогресса, заметки отчётов, черновики и фото веса, а напоминания отключены. ' +
+          'фото прогресса, заметки отчётов, черновики, активный рутин и фото веса, а напоминания отключены. ' +
           'Профиль, заметки и данные атлетов останутся. Отменить это нельзя.',
         confirmLabel: 'Очистить дневники',
         danger: true,
@@ -461,61 +1034,10 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       } catch {
         trackedSS = [];
       }
-      const DIARY_KEYS = [
-        'he_weight_log',
-        'he_bp_diary',
-        'he_sleep_diary',
-        'he_sleep_diary_archive',
-        'he_injection_diary',
-        'he_injection_diary_archive',
-        'he_injection_schedule',
-        'he_health_diary',
-        'he_health_diary_archive',
-        'he_bp_diary_archive',
-        'he_cardio_sessions_archive',
-        'he_symptom_diary',
-        'he_health_diary_migrated_v1',
-        'he_health_diary_symptoms_merged_v1',
-        'he_cardio_sessions',
-        'he_symptoms_diary',
-        'he_pain_diary',
-        'he_neuro_diary',
-        'he_acne_diary',
-        'he_hemato_diary',
-        'he_sleep_goals',
-        'he_diary_goals',
-        'he_bp_alerts_dismissed',
-        'he_daily_metrics',
-        'he_progress_photos',
-        'he_comprehensive_report_notes',
-        // Настройки напоминаний снимаем вместе с дневниками — иначе остались бы
-        // напоминания о взвешивании/еде/инъекциях без самих записей.
-        'he_reminders_v1',
-        'he_pharma_remind_v1',
-        'he_weight_log_archive',
-        'he_notify_prefs_v1',
-        'he_notify_due_ids_v1',
-        'he_ss_reminder_ids_v1',
-      ];
-      for (const k of DIARY_KEYS) localStorage.removeItem(k);
-      // he_wd_* — настройки/состояние дневника веса (колонки, единицы).
-      const wdKeys: string[] = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith('he_wd_')) wdKeys.push(k);
-      }
-      for (const k of wdKeys) localStorage.removeItem(k);
-      // Черновики дневников лежат в sessionStorage (и иногда в localStorage) — чистим оба.
-      for (const storage of [localStorage, sessionStorage]) {
-        try {
-          for (let i = storage.length - 1; i >= 0; i--) {
-            const k = storage.key(i);
-            if (k && k.startsWith('he_draft_')) storage.removeItem(k);
-          }
-        } catch {
-          /* хранилище недоступно — пропускаем */
-        }
-      }
+      // Общий с «Сбросить всё» контур: live/архивы/цели/метрики/алерты/he_wd_*/he_draft_*,
+      // активный рутинг в sessionStorage и snooze; настройки напоминаний дневников — как раньше.
+      const clearResult = clearProfileDiaryStorage({ includeNotificationSettings: true });
+      const clearFailed = clearResult.failedLocal.length > 0 || clearResult.failedSession.length > 0;
       // Снимаем ВСЕ пользовательские напоминания (взвешивание/еда/тренировка,
       // инъекции, тренер, заметки/задачи, таймер отдыха) — вне APK тихий no-op.
       let notifyFailed = false;
@@ -534,10 +1056,13 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       } catch {
         photoFailed = true;
       }
-      if (photoFailed) {
-        toastStore.error('Дневники очищены, но фото веса удалить не удалось');
-      } else if (notifyFailed) {
-        toastStore.warning('Дневники и фото веса очищены, но напоминания отключить не удалось');
+      // Честный тост: показываем ВСЕ частичные сбои, а не только первый.
+      const failures: string[] = [];
+      if (clearFailed) failures.push('часть ключей удалить не удалось');
+      if (photoFailed) failures.push('фото веса удалить не удалось');
+      if (notifyFailed) failures.push('напоминания отключить не удалось');
+      if (failures.length > 0) {
+        toastStore.warning(`Дневники очищены не полностью: ${failures.join('; ')}`);
       } else {
         toastStore.success('✅ Дневники, черновики и фото веса очищены, напоминания отключены');
       }

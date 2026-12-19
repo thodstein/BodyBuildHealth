@@ -16,6 +16,7 @@ import {
   goalProgress,
   loadMetrics,
   pullFromProfileDiaries,
+  resolveGoalStartWeight,
   syncHistoryFromProfileDiariesChecked,
   weeksToGoal,
   type DailyMetrics,
@@ -160,24 +161,81 @@ function fmtNum(v: number, digits = 1): string {
   return String(rounded);
 }
 
-/** Целевой вес: приоритет — дневник веса (he_diary_goals.weightKg), затем проп/профиль. */
-function readTargetWeight(propGoal?: number): number {
+function asObject(v: unknown): Record<string, unknown> {
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+}
+
+function positiveNumber(v: unknown): number {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function readJsonObject(key: string): Record<string, unknown> {
   try {
-    const stored = Number(JSON.parse(localStorage.getItem(DIARY_GOALS_KEY) || '{}')?.weightKg);
-    if (Number.isFinite(stored) && stored > 0) return stored;
+    return asObject(JSON.parse(localStorage.getItem(key) || '{}'));
   } catch {
-    /* ignore */
+    return {};
   }
-  const p = Number(propGoal);
-  if (Number.isFinite(p) && p > 0) return p;
-  try {
-    const p2 = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
-    const tw = Number(p2?.settings?.goals?.targetWeight ?? p2?.goals?.targetWeight ?? p2?.targetWeight);
-    if (Number.isFinite(tw) && tw > 0) return tw;
-  } catch {
-    /* ignore */
+}
+
+function goalDateValue(v: unknown): string | number | undefined {
+  if (typeof v === 'string' && v.trim()) return v;
+  if (typeof v === 'number' && Number.isFinite(v) && v > 0) return v;
+  return undefined;
+}
+
+interface StoredWeightGoal {
+  targetWeight: number;
+  startWeight?: unknown;
+  createdAt?: unknown;
+}
+
+/**
+ * Целевой вес и метаданные базы прогресса: приоритет — дневник веса
+ * (he_diary_goals.weightKg), затем проп/профиль, затем профиль
+ * (settings.goals.targetWeight). Явный startWeight/createdAt берём из того же
+ * источника, что задал цель (или из зеркала с тем же targetWeight).
+ */
+function readStoredWeightGoal(propGoal?: number): StoredWeightGoal {
+  const diary = readJsonObject(DIARY_GOALS_KEY);
+  const profile = readJsonObject(PROFILE_KEY);
+  const settingsGoals = asObject(asObject(profile.settings).goals);
+  const flatGoals = asObject(profile.goals);
+
+  const diaryTarget = positiveNumber(diary.weightKg);
+  const propTarget = positiveNumber(propGoal);
+  const profileTarget = positiveNumber(settingsGoals.targetWeight ?? flatGoals.targetWeight ?? profile.targetWeight);
+
+  const diaryMeta = {
+    startWeight: positiveNumber(diary.startWeight) || undefined,
+    createdAt: goalDateValue(diary.createdAt ?? diary.startedAt),
+  };
+  const profileMeta = {
+    startWeight: positiveNumber(settingsGoals.startWeight ?? flatGoals.startWeight ?? profile.startWeight) || undefined,
+    createdAt: goalDateValue(
+      settingsGoals.createdAt ?? settingsGoals.startedAt ?? flatGoals.createdAt ?? flatGoals.startedAt,
+    ),
+  };
+  const hasMeta = (m: { startWeight?: unknown; createdAt?: unknown }) =>
+    m.startWeight !== undefined || m.createdAt !== undefined;
+
+  if (diaryTarget > 0) {
+    if (hasMeta(diaryMeta)) return { targetWeight: diaryTarget, ...diaryMeta };
+    if (profileTarget === diaryTarget && hasMeta(profileMeta)) {
+      return { targetWeight: diaryTarget, ...profileMeta };
+    }
+    return { targetWeight: diaryTarget };
   }
-  return 0;
+  if (propTarget > 0) {
+    if (profileTarget === propTarget && hasMeta(profileMeta)) {
+      return { targetWeight: propTarget, ...profileMeta };
+    }
+    return { targetWeight: propTarget };
+  }
+  if (profileTarget > 0) {
+    return { targetWeight: profileTarget, ...(hasMeta(profileMeta) ? profileMeta : {}) };
+  }
+  return { targetWeight: 0 };
 }
 
 function hasAnyQuickValue(m: Pick<DailyMetrics, (typeof QUICK_FIELD_KEYS)[number]>): boolean {
@@ -255,6 +313,7 @@ const StepperField: React.FC<{
         </button>
         <input
           id={inputId}
+          className="pf-input"
           type="number"
           inputMode={integer ? 'numeric' : 'decimal'}
           aria-label={inputAria}
@@ -280,7 +339,6 @@ const StepperField: React.FC<{
             border: '1px solid rgba(255,255,255,0.14)',
             borderRadius: 12,
             padding: '8px 6px',
-            outline: 'none',
           }}
         />
         <button type="button" aria-label={`Увеличить: ${label}`} onClick={() => adjust(1)} style={btnStyle}>
@@ -467,6 +525,9 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
     };
     const result = commitQuickCheckin(data, {
       syncToDiaries,
+      // В форме чек-ина нет поля пульса — в дневник АД (he_bp_diary) карточка
+      // не пишет, даже если пульс за сегодня подтянут из дневника (bp: false).
+      // Синхронизируются только реально изменённые пользователем вес и сон.
       pushDiaryFields: {
         weight: dirty.has('weightKg'),
         sleep: dirty.has('sleepHours'),
@@ -484,7 +545,6 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
     const synced: string[] = [];
     if (result.pushed.weight) synced.push('вес');
     if (result.pushed.sleep) synced.push('сон');
-    if (result.pushed.bp) synced.push('пульс');
     if (synced.length > 0) onDataChanged?.();
     setTick((t) => t + 1);
     toastStore.success(
@@ -529,7 +589,6 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
     }
   }
   const weightSeries = [...weightByDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-  const startWeight = weightSeries.length > 0 ? weightSeries[0].weightKg : 0;
   const currentWeight = weightSeries.length > 0 ? weightSeries[weightSeries.length - 1].weightKg : 0;
   const hasTrendData = weightSeries.slice(-7).length >= 3;
   const trend = computeWeightTrend(weightSeries, 7);
@@ -537,14 +596,24 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
     ? `${trend > 0 ? '+' : ''}${trend.toFixed(2)} кг/нед${Math.abs(trend) <= 0.05 ? ' · стабильно' : ''}`
     : '—';
 
-  const targetWeight = readTargetWeight(goals?.weightKg);
+  const weightGoal = readStoredWeightGoal(goals?.weightKg);
+  const targetWeight = weightGoal.targetWeight;
   const hasGoal = targetWeight > 0;
+  // База прогресса: явный startWeight/createdAt из сохранённой цели, иначе
+  // самый ранний вес истории. Смена targetWeight не должна подменять базу.
+  const startWeight = resolveGoalStartWeight(
+    { startWeight: weightGoal.startWeight, createdAt: weightGoal.createdAt },
+    weightSeries,
+  ).startWeight;
   const hasGoalRange = hasGoal && currentWeight > 0 && startWeight > 0 && Math.abs(startWeight - targetWeight) >= 0.1;
   const pct = hasGoalRange ? goalProgress(currentWeight, { startWeight, targetWeight }) : null;
   const goalReached =
     hasGoal && currentWeight > 0 && (Math.abs(currentWeight - targetWeight) < 0.5 || (pct !== null && pct >= 100));
+  // ETA честная только когда тренд направлен К цели: если вес и цель по одну
+  // сторону (тренд уходит от цели), «≈ N нед» вводило бы в заблуждение.
+  const movingTowardGoal = (targetWeight - currentWeight) * trend > 0;
   const etaWeeks =
-    hasGoalRange && hasTrendData && Math.abs(trend) > 0.05 && !goalReached
+    hasGoalRange && hasTrendData && Math.abs(trend) > 0.05 && !goalReached && movingTowardGoal
       ? weeksToGoal(currentWeight, { targetWeight }, trend)
       : null;
 
@@ -626,7 +695,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
         type="button"
         className="pf-checkin-toggle"
         aria-expanded={open}
-        aria-controls="pf-checkin-body"
+        aria-controls={open ? 'pf-checkin-body' : undefined}
         onClick={() => setOpen((o) => !o)}
         style={{
           width: '100%',
@@ -833,7 +902,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                   cursor: 'pointer',
                   fontSize: 13,
                   fontWeight: 800,
-                  color: '#04120c',
+                  color: 'var(--accent-contrast, #04120c)',
                   background: `linear-gradient(135deg, ${withAlpha(colors.primary, 'ff')}, ${withAlpha(colors.primary, 'bb')})`,
                   boxShadow: `0 4px 16px ${withAlpha(colors.primary, '28')}`,
                 }}
@@ -843,7 +912,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
             </div>
             <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 6, lineHeight: 1.4 }}>
               {syncToDiaries
-                ? 'Вес, сон и пульс покоя синхронизируются с дневниками профиля.'
+                ? 'Вес и сон синхронизируются с дневниками профиля; вода, шаги, энергия и стресс сохраняются только в метриках дня.'
                 : 'Чек-ин сохранится только в метриках дня (без записи в дневники).'}
             </div>
             {formError && (
@@ -927,7 +996,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                 ↔ Подтянуть историю из дневников
               </button>
               <span style={{ fontSize: 10.5, color: colors.textSubtle }}>
-                Вес/сон/пульс из дневников → серия и средние
+                Вес, сон и пульс из дневников подтягиваются в метрики дня
               </span>
             </div>
           </div>

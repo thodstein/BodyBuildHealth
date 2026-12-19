@@ -8,7 +8,7 @@
  * экраны (App: CoachScreen / CalendarScreen / NotesScreen / JournalScreen),
  * в профиле они доступны быстрыми переходами в hero.
  */
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { ProfileHero } from './ProfileHero';
 import { ProfileSearchOverlay } from './ProfileSearchOverlay';
 import { PROFILE_SEARCH_EVENT, type ProfileSearchDiaryView } from './profile-search-index';
@@ -30,10 +30,6 @@ function lazyProfileTab<T extends Record<string, any>>(loader: () => Promise<T>,
   });
 }
 
-const ProfileUserTab = lazyProfileTab(() => import('./ProfileUserTab'), 'ProfileUserTab');
-const ProfileDiariesTab = lazyProfileTab(() => import('./ProfileDiariesTab'), 'ProfileDiariesTab');
-const ProfileReportsTab = lazyProfileTab(() => import('./ProfileReportsTab'), 'ProfileReportsTab');
-const ProfileSettingsTab = lazyProfileTab(() => import('./ProfileSettingsTab'), 'ProfileSettingsTab');
 import { useProfileRefresh, getSnapshotsCount, undoLastSnapshot } from '../../../core/profile-manager';
 import { onAnyProfileChange } from '../../../core/profile-events';
 import { registerBackInterceptor } from '../../../core/native-bridge';
@@ -52,13 +48,13 @@ const PROFILE_DIARY_VIEWS: ProfileDiaryView[] = [
 import { colors } from './ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 
-class ProfileErrorBoundary extends React.Component<
-  { children: React.ReactNode; tabName: string },
-  { hasError: boolean; error: any }
+export class ProfileErrorBoundary extends React.Component<
+  { children: React.ReactNode; tabName: string; onRetry?: () => void },
+  { hasError: boolean; error: any; attempt: number }
 > {
   constructor(props: any) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, attempt: 0 };
   }
   static getDerivedStateFromError(error: any) {
     return { hasError: true, error };
@@ -66,33 +62,69 @@ class ProfileErrorBoundary extends React.Component<
   componentDidCatch(error: any, errorInfo: any) {
     console.error('[ProfileErrorBoundary]', this.props.tabName, error, errorInfo);
   }
+  handleRetry = () => {
+    // Сбрасываем boundary и перемонтируем вкладку новым key. Родитель по
+    // onRetry пересоздаёт lazy-компоненты: React.lazy кэширует отклонённый
+    // импорт, поэтому простой reset сразу снова бросил бы ту же ошибку.
+    // Без location.reload — состояние экрана и навигации сохраняется.
+    try {
+      this.props.onRetry?.();
+    } catch {
+      /* родитель уже размонтирован */
+    }
+    this.setState((s) => ({ hasError: false, error: null, attempt: s.attempt + 1 }));
+  };
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{ padding: 20, color: colors.danger }}>
-          <h3>Не удалось открыть вкладку «{this.props.tabName}»</h3>
-          <div style={{ fontSize: 12, color: colors.textMuted, lineHeight: 1.45, marginBottom: 10 }}>
+        <div role="alert" data-profile-error-boundary="1" style={{ padding: 20, color: colors.danger }}>
+          <h3 style={{ marginBottom: 8, color: '#fff', fontSize: 16 }}>
+            Не удалось открыть вкладку «{this.props.tabName}»
+          </h3>
+          <div style={{ fontSize: 13, color: colors.textMuted, lineHeight: 1.45, marginBottom: 12 }}>
             Данные сохранены на устройстве. Попробуйте открыть вкладку заново — если ошибка повторится, перезагрузите
             приложение.
           </div>
-          <details style={{ marginBottom: 10 }}>
-            <summary style={{ cursor: 'pointer', fontSize: 11 }}>Технические детали</summary>
-            <pre style={{ fontSize: 10, whiteSpace: 'pre-wrap', maxHeight: 180, overflow: 'auto' }}>
+          <details style={{ marginBottom: 12 }}>
+            <summary
+              style={{
+                cursor: 'pointer',
+                fontSize: 13,
+                minHeight: 44,
+                display: 'flex',
+                alignItems: 'center',
+                color: colors.textMuted,
+              }}
+            >
+              Технические детали
+            </summary>
+            <pre
+              style={{
+                fontSize: 11,
+                whiteSpace: 'pre-wrap',
+                maxHeight: 180,
+                overflow: 'auto',
+                color: colors.textMuted,
+              }}
+            >
               {String(this.state.error)}
             </pre>
           </details>
           <button
             type="button"
-            onClick={() => {
-              // React.lazy кэширует отклонённый импорт чанка вкладки: простой
-              // сброс boundary сразу снова бросит ту же ошибку. Перезагружаем
-              // экран, чтобы модуль чанка запросился заново (состояние профиля
-              // уже в localStorage).
-              try {
-                window.location.reload();
-              } catch {
-                this.setState({ hasError: false, error: null });
-              }
+            onClick={this.handleRetry}
+            className="pf-error-retry"
+            style={{
+              minHeight: 44,
+              minWidth: 44,
+              padding: '10px 18px',
+              borderRadius: 12,
+              border: 'none',
+              background: colors.primary,
+              color: 'var(--accent-contrast, #04222a)',
+              fontSize: 14,
+              fontWeight: 700,
+              cursor: 'pointer',
             }}
           >
             Попробовать снова
@@ -100,7 +132,7 @@ class ProfileErrorBoundary extends React.Component<
         </div>
       );
     }
-    return this.props.children;
+    return <React.Fragment key={`tab-attempt-${this.state.attempt}`}>{this.props.children}</React.Fragment>;
   }
 }
 
@@ -122,12 +154,49 @@ const PROFILE_NAV_TABS: Tab[] = ['user', 'diaries', 'reports', 'settings'];
 
 const isTab = (v: unknown): v is Tab => v === 'user' || v === 'diaries' || v === 'reports' || v === 'settings';
 
+/**
+ * Ctrl+Z — глобальный undo профиля. Его нельзя перехватывать, когда ввод идёт
+ * в поле/contentEditable или когда поверх профиля открыт модальный слой
+ * (PVE, дневник, заметки, поиск, календарь, отчёты): там свой контекст и
+ * собственный undo/фокус. Открытый слой проверяем по DOM, а не только по
+ * цели события: фокус после открытия может остаться на body или уйти под
+ * оверлей, но undo профиля всё равно не должен срабатывать.
+ */
+const OVERLAY_SELECTOR =
+  '[role="dialog"][aria-modal="true"], [role="alertdialog"], [data-profile-search-dialog], [data-profile-search-overlay], [data-planner="detail"], [data-notes="viewer"], [data-hero-avatar="overlay"], .pf-pve-overlay, .dm-overlay, .pf-search-overlay';
+
+const isUndoBlockedTarget = (target: EventTarget | null): boolean => {
+  if (!target || typeof (target as Element).closest !== 'function') return false;
+  const el = target as Element;
+  const tag = el.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if ((el as HTMLElement).isContentEditable) return true;
+  if (el.closest('[contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]')) return true;
+  return el.closest(OVERLAY_SELECTOR) !== null;
+};
+
+const hasOpenProfileOverlay = (): boolean =>
+  typeof document !== 'undefined' && document.querySelector(OVERLAY_SELECTOR) !== null;
+
 export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void; initialSubTab?: string }> = ({
   onNavigate,
   initialSubTab,
 }) => {
   useProfileRefresh();
   const [tab, setTab] = useState<Tab | null>(null);
+  // Счётчик попыток восстановления вкладки: по нему пересоздаются lazy-
+  // компоненты, чтобы «Попробовать снова» реально повторял импорт чанка.
+  const [tabRetry, setTabRetry] = useState(0);
+  const lazyTabs = useMemo(
+    () => ({
+      user: lazyProfileTab(() => import('./ProfileUserTab'), 'ProfileUserTab'),
+      diaries: lazyProfileTab(() => import('./ProfileDiariesTab'), 'ProfileDiariesTab'),
+      reports: lazyProfileTab(() => import('./ProfileReportsTab'), 'ProfileReportsTab'),
+      settings: lazyProfileTab(() => import('./ProfileSettingsTab'), 'ProfileSettingsTab'),
+    }),
+    [tabRetry],
+  );
+  const { user: UserTab, diaries: DiariesTab, reports: ReportsTab, settings: SettingsTab } = lazyTabs;
   const [settingsSection, setSettingsSection] = useState<string | undefined>(undefined);
   const [diaryInitialView, setDiaryInitialView] = useState<ProfileDiaryView | undefined>(undefined);
   const [reportsInitialView, setReportsInitialView] = useState<'archive' | 'comprehensive' | 'blocks' | undefined>(
@@ -214,18 +283,25 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
     return unsub;
   }, []);
 
-  // Глобальный Ctrl+Z для undo (только вне input/textarea/select)
+  // Глобальный Ctrl+Z для undo (только вне полей ввода, contentEditable и
+  // открытых модальных слоёв — см. OVERLAY_SELECTOR / isUndoBlockedTarget).
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
-        const target = e.target as HTMLElement;
-        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') {
-          return; // Не перехватываем undo в текстовых полях
-        }
-        e.preventDefault();
-        undoLastSnapshot();
-        setUndoAvailable(getSnapshotsCount() > 0);
+      if (!(e.ctrlKey || e.metaKey) || e.key !== 'z' || e.shiftKey) return;
+      // Другой обработчик (модалка, планировщик, поле) уже обработал undo.
+      if (e.defaultPrevented) return;
+      // Слой открыт — блокируем независимо от того, где сейчас фокус.
+      if (hasOpenProfileOverlay()) return;
+      if (isUndoBlockedTarget(e.target)) {
+        return; // Не перехватываем undo в тексте
       }
+      e.preventDefault();
+      try {
+        undoLastSnapshot();
+      } catch {
+        /* undoLastSnapshot уже изолирует ошибки хранилища — UI не падает */
+      }
+      setUndoAvailable(getSnapshotsCount() > 0);
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
@@ -298,6 +374,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
         }}
       >
         <button
+          type="button"
           onClick={openHero}
           aria-label="Назад к hero"
           className="pf-head-back"
@@ -320,6 +397,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
         </button>
         <span
           aria-hidden="true"
+          className="pf-head-icon"
           style={{
             width: 36,
             height: 36,
@@ -335,8 +413,20 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
         >
           <NativeIcon name={meta.icon} size={18} />
         </span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 16, fontWeight: 800, color: '#fff', letterSpacing: -0.3, lineHeight: 1.15 }}>
+        <div className="pf-head-title" style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
+          <div
+            title={meta.title}
+            style={{
+              fontSize: 16,
+              fontWeight: 800,
+              color: '#fff',
+              letterSpacing: -0.3,
+              lineHeight: 1.15,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
             {meta.title}
           </div>
           <div
@@ -346,6 +436,9 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
               fontWeight: 600,
               letterSpacing: '0.4px',
               marginTop: 1,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
             }}
           >
             {tab === 'reports' ? 'ОТЧЁТЫ И АРХИВ' : 'АВТО-СОХРАНЕНИЕ ВКЛЮЧЕНО'}
@@ -381,7 +474,9 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
         >
           <NativeIcon name="search" size={18} />
         </button>
-        <UndoButton undoAvailable={undoAvailable} setUndoAvailable={setUndoAvailable} />
+        <div className="pf-head-undo-row">
+          <UndoButton undoAvailable={undoAvailable} setUndoAvailable={setUndoAvailable} />
+        </div>
       </div>
       {/* Поднавигация по разделам профиля — без возврата в hero */}
       <div
@@ -481,13 +576,13 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
           }
         >
           {tab === 'user' && (
-            <ProfileErrorBoundary key="user" tabName="Пользователь">
-              <ProfileUserTab />
+            <ProfileErrorBoundary key="user" tabName="Пользователь" onRetry={() => setTabRetry((n) => n + 1)}>
+              <UserTab />
             </ProfileErrorBoundary>
           )}
           {tab === 'diaries' && (
-            <ProfileErrorBoundary key="diaries" tabName="Дневники">
-              <ProfileDiariesTab
+            <ProfileErrorBoundary key="diaries" tabName="Дневники" onRetry={() => setTabRetry((n) => n + 1)}>
+              <DiariesTab
                 key={`diaries-search-${searchJumpNonce}`}
                 onNavigate={onNavigate}
                 initialView={diaryInitialView || 'diary'}
@@ -495,13 +590,13 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
             </ProfileErrorBoundary>
           )}
           {tab === 'settings' && (
-            <ProfileErrorBoundary key="settings" tabName="Настройки">
-              <ProfileSettingsTab onNavigate={onNavigate} initialSection={settingsSection} />
+            <ProfileErrorBoundary key="settings" tabName="Настройки" onRetry={() => setTabRetry((n) => n + 1)}>
+              <SettingsTab onNavigate={onNavigate} initialSection={settingsSection} />
             </ProfileErrorBoundary>
           )}
           {tab === 'reports' && (
-            <ProfileErrorBoundary key="reports" tabName="Отчёты">
-              <ProfileReportsTab
+            <ProfileErrorBoundary key="reports" tabName="Отчёты" onRetry={() => setTabRetry((n) => n + 1)}>
+              <ReportsTab
                 key={`reports-search-${searchJumpNonce}`}
                 onNavigate={onNavigate}
                 initialView={reportsInitialView}
@@ -522,8 +617,13 @@ const UndoButton: React.FC<{ undoAvailable: boolean; setUndoAvailable: (v: boole
   if (!undoAvailable) return null;
   return (
     <button
+      type="button"
       onClick={() => {
-        undoLastSnapshot();
+        try {
+          undoLastSnapshot();
+        } catch {
+          /* undoLastSnapshot изолирует ошибки хранилища */
+        }
         setUndoAvailable(getSnapshotsCount() > 0);
       }}
       aria-label="Отменить последнее изменение (Ctrl+Z)"

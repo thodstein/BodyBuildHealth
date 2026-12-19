@@ -957,11 +957,14 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
   // приложение сделает это повторно — идемпотентно).
   try {
     const notify = await import('./notifications');
-    await notify.cancelAllUserNotifications();
+    await notify.cancelAllUserNotifications(undefined, undefined, { preserveState: true });
     try {
       const master = typeof notify.isMasterNotificationsEnabled === 'function' && notify.isMasterNotificationsEnabled();
       if (master && typeof notify.syncDueNotifications === 'function') {
         await Promise.resolve(notify.syncDueNotifications()).catch(() => undefined);
+      }
+      if (master && typeof notify.rescheduleStoredReminderAlarms === 'function') {
+        await Promise.resolve(notify.rescheduleStoredReminderAlarms()).catch(() => undefined);
       }
     } catch {
       /* мастер/расписание недоступны — reload всё равно пересоберёт */

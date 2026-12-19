@@ -46,7 +46,7 @@ export const ProfileUserTab: React.FC = React.memo(function ProfileUserTab() {
             cursor: 'pointer',
             fontSize: 12.5,
             fontWeight: 800,
-            color: '#06231a',
+            color: 'var(--accent-contrast, #06231a)',
             background: `linear-gradient(135deg, ${colors.primary}, ${withAlpha(colors.primary, 'cc')})`,
             border: '1px solid transparent',
             boxShadow: `0 4px 14px ${withAlpha(colors.primary, '4d')}, inset 0 1px 0 rgba(255,255,255,0.35)`,

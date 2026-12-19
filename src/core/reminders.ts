@@ -100,12 +100,31 @@ export function loadReminderPrefs(): ReminderPrefs {
   }
 }
 
-export function saveReminderPrefs(p: ReminderPrefs): void {
+/**
+ * Честная запись префов: true — только если хранилище реально приняло ровно
+ * записанное (setItem не бросил, а при доступном getItem чтение совпало).
+ * false — квота/приватный режим/нет storage/значение не сохранилось; прежняя
+ * запись при этом не перетирается.
+ */
+export function saveReminderPrefsChecked(p: ReminderPrefs): boolean {
   try {
-    localStorage.setItem(REMINDERS_KEY, JSON.stringify(p));
+    const storage = typeof localStorage !== 'undefined' ? localStorage : null;
+    if (!storage || typeof storage.setItem !== 'function') return false;
+    const raw = JSON.stringify(p);
+    storage.setItem(REMINDERS_KEY, raw);
+    if (typeof storage.getItem === 'function') {
+      const stored = storage.getItem(REMINDERS_KEY);
+      if (stored !== raw) return false;
+    }
+    return true;
   } catch {
-    /* quota — останется в памяти */
+    return false;
   }
+}
+
+/** Совместимая обёртка: ничего не возвращает и не сообщает об ошибке записи. */
+export function saveReminderPrefs(p: ReminderPrefs): void {
+  saveReminderPrefsChecked(p);
 }
 
 export function weighId(): number {

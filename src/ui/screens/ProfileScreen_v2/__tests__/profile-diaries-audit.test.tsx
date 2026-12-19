@@ -51,10 +51,12 @@ vi.mock('../../../../core/use-android-back', async () => {
 });
 
 import { ProfileDiariesTab } from '../ProfileDiariesTab';
+import { UserGoalsSection } from '../sections/UserGoalsSection';
 import { DiaryModalShell } from '../diary-modals';
 import { AddWeightModal } from '../body-measurements-modal';
 import { todayIso } from '../diary-helpers';
 import { toastStore, type Toast } from '../../../../core/toast';
+import { _resetProfileModuleStateForTests } from '../../../../core/profile-manager';
 
 const noop = () => {};
 let toasts: Toast[] = [];
@@ -63,6 +65,7 @@ let unsubToasts: (() => void) | null = null;
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  _resetProfileModuleStateForTests();
   shareState.outcome = 'saved';
   shareState.calls = [];
   backState.stack = [];
@@ -76,6 +79,7 @@ afterEach(() => {
   cleanup();
   unsubToasts?.();
   unsubToasts = null;
+  _resetProfileModuleStateForTests();
 });
 
 const openDataSectionAndImport = (payload: unknown) => {
@@ -173,6 +177,226 @@ describe('ProfileDiariesTab — импорт целей', () => {
     });
     const goals = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
     expect(goals).toEqual({ sleepHours: 6, weightKg: 0, systolicTarget: 0 });
+  });
+
+  it('импорт целей: merge сохраняет свои метаданные веса при той же цели и не берёт чужие', async () => {
+    localStorage.setItem(
+      'he_diary_goals',
+      JSON.stringify({
+        sleepHours: 9,
+        weightKg: 85,
+        startWeight: 88,
+        createdAt: '2026-01-01',
+        systolicTarget: 130,
+      }),
+    );
+    openDataSectionAndImport({
+      diaries: {},
+      goals: { sleepHours: 6, weightKg: 80, startWeight: 70, createdAt: '2026-02-02', systolicTarget: 0 },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Объединить цели и импортировать' }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').sleepHours).toBe(9));
+    expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}')).toEqual({
+      sleepHours: 9,
+      weightKg: 85,
+      startWeight: 88,
+      createdAt: '2026-01-01',
+      systolicTarget: 130,
+    });
+  });
+
+  it('импорт целей: replace берёт метаданные импорта для новой цели и снимает протухшие при очистке', async () => {
+    localStorage.setItem(
+      'he_diary_goals',
+      JSON.stringify({
+        sleepHours: 9,
+        weightKg: 85,
+        startWeight: 88,
+        createdAt: '2026-01-01',
+        systolicTarget: 130,
+      }),
+    );
+    openDataSectionAndImport({
+      diaries: {},
+      goals: { sleepHours: 6, weightKg: 80, startWeight: 82, createdAt: '2026-02-02' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Заменить цели и импортировать' }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg).toBe(80));
+    expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}')).toEqual({
+      sleepHours: 6,
+      weightKg: 80,
+      startWeight: 82,
+      createdAt: '2026-02-02',
+      systolicTarget: 0,
+    });
+    cleanup();
+
+    localStorage.setItem(
+      'he_diary_goals',
+      JSON.stringify({
+        sleepHours: 9,
+        weightKg: 85,
+        startWeight: 88,
+        createdAt: '2026-01-01',
+        systolicTarget: 130,
+      }),
+    );
+    openDataSectionAndImport({ diaries: {}, goals: { sleepHours: 6 } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Заменить цели и импортировать' }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').sleepHours).toBe(6));
+    expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}')).toEqual({
+      sleepHours: 6,
+      weightKg: 0,
+      systolicTarget: 0,
+    });
+  });
+});
+
+describe('ProfileDiariesTab — импорт целей зеркалит профиль и не использует stale state', () => {
+  const seedProfileGoals = (goals: Record<string, unknown>, extras: Record<string, unknown> = {}) => {
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        name: 'Тест',
+        id: 't1',
+        role: 'user',
+        ...extras,
+        settings: {
+          personal: { age: 30, sex: 'male', height: 180, weight: 85, bodyFat: 15 },
+          training: {},
+          goals,
+        },
+      }),
+    );
+    _resetProfileModuleStateForTests();
+  };
+  const readProfileRaw = (): Record<string, any> => JSON.parse(localStorage.getItem('he_profile_v2') || '{}');
+
+  it('merge опирается на свежие цели из storage (не stale state) и зеркалит итог в settings.goals', async () => {
+    localStorage.setItem('he_diary_goals', JSON.stringify({ sleepHours: 8, weightKg: 85, systolicTarget: 120 }));
+    seedProfileGoals({ primaryGoal: 'cut', targetWeight: 85, startWeight: 90, createdAt: '2026-01-01' });
+
+    openDataSectionAndImport({
+      diaries: {},
+      goals: { sleepHours: 8, weightKg: 75, startWeight: 78, createdAt: '2026-02-02' },
+    });
+    // Внешнее изменение storage после рендера: state компонента (85) стал stale.
+    localStorage.setItem('he_diary_goals', JSON.stringify({ sleepHours: 8, weightKg: 0, systolicTarget: 120 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Объединить цели и импортировать' }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg).toBe(75));
+
+    const diary = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
+    expect(diary).toMatchObject({
+      sleepHours: 8,
+      weightKg: 75,
+      systolicTarget: 120,
+      startWeight: 78,
+      createdAt: '2026-02-02',
+    });
+    const goals = readProfileRaw().settings.goals;
+    expect(goals).toMatchObject({
+      primaryGoal: 'cut',
+      targetWeight: 75,
+      startWeight: 78,
+      createdAt: '2026-02-02',
+    });
+    expect('startedAt' in goals).toBe(false);
+    await waitFor(() => expect(document.querySelector('.pf-checkin-goal')?.textContent || '').toContain('Цель: 75'));
+  });
+
+  it('replace зеркалит новую цель и метаданные импорта в settings.goals (startedAt снимается)', async () => {
+    seedProfileGoals({
+      primaryGoal: 'cut',
+      targetWeight: 85,
+      startWeight: 90,
+      createdAt: '2026-01-01',
+      startedAt: '2025-12-31',
+    });
+    localStorage.setItem(
+      'he_diary_goals',
+      JSON.stringify({ sleepHours: 9, weightKg: 85, startWeight: 90, createdAt: '2026-01-01' }),
+    );
+    openDataSectionAndImport({
+      diaries: {},
+      goals: { sleepHours: 6, weightKg: 80, startWeight: 82, createdAt: '2026-02-02' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Заменить цели и импортировать' }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg).toBe(80));
+
+    const goals = readProfileRaw().settings.goals;
+    expect(goals).toEqual({
+      primaryGoal: 'cut',
+      targetWeight: 80,
+      startWeight: 82,
+      createdAt: '2026-02-02',
+    });
+  });
+
+  it('импорт без цели (replace) снимает цель/метаданные из settings.goals и legacy-корня; TodayCheckin и UserGoals без stale target', async () => {
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        name: 'Тест',
+        id: 't1',
+        role: 'user',
+        goals: { targetWeight: 80, startWeight: 85, createdAt: '2026-01-01', startedAt: '2026-01-01', keep: 'x' },
+        targetWeight: 80,
+        startWeight: 85,
+        settings: {
+          personal: { age: 30, sex: 'male', height: 180, weight: 85, bodyFat: 15 },
+          training: {},
+          goals: {
+            primaryGoal: 'cut',
+            targetWeight: 80,
+            startWeight: 85,
+            createdAt: '2026-01-01',
+            startedAt: '2026-01-01',
+          },
+        },
+      }),
+    );
+    _resetProfileModuleStateForTests();
+    localStorage.setItem(
+      'he_diary_goals',
+      JSON.stringify({ weightKg: 80, startWeight: 85, createdAt: '2026-01-01', sleepHours: 8 }),
+    );
+    openDataSectionAndImport({ diaries: {}, goals: { sleepHours: 6 } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Заменить цели и импортировать' }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').sleepHours).toBe(6));
+
+    const diary = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
+    expect(diary.weightKg).toBe(0);
+    expect(diary.startWeight).toBeUndefined();
+    expect(diary.createdAt).toBeUndefined();
+    const raw = readProfileRaw();
+    expect('targetWeight' in raw).toBe(false);
+    expect('startWeight' in raw).toBe(false);
+    expect(raw.goals?.targetWeight).toBeUndefined();
+    expect(raw.goals?.startWeight).toBeUndefined();
+    expect(raw.goals?.keep).toBe('x');
+    expect(raw.settings.goals).toEqual({ primaryGoal: 'cut' });
+    await waitFor(() =>
+      expect(document.querySelector('.pf-checkin-goal')?.textContent).toContain('Цель по весу не задана'),
+    );
+
+    cleanup();
+    _resetProfileModuleStateForTests();
+    render(<UserGoalsSection />);
+    fireEvent.click(screen.getAllByRole('button', { name: /1\.6 Цели/ })[0]);
+    expect(screen.getByRole('button', { name: /^Целевой вес: —$/ })).toBeTruthy();
+  });
+
+  it('merge без цели в storage и импорте тоже снимает stale цель профиля', async () => {
+    seedProfileGoals({ primaryGoal: 'cut', targetWeight: 80, startWeight: 85, createdAt: '2026-01-01' });
+    localStorage.setItem('he_diary_goals', JSON.stringify({ sleepHours: 8, weightKg: 0, systolicTarget: 120 }));
+    openDataSectionAndImport({ diaries: {}, goals: { sleepHours: 7 } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Объединить цели и импортировать' }));
+    await waitFor(() => expect(readProfileRaw().settings.goals).toEqual({ primaryGoal: 'cut' }));
+
+    const diary = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
+    expect(diary).toMatchObject({ sleepHours: 8, weightKg: 0, systolicTarget: 120 });
+    const goals = readProfileRaw().settings.goals;
+    expect(goals).toEqual({ primaryGoal: 'cut' });
   });
 });
 

@@ -31,6 +31,7 @@ import { buildDiariesExportHtml } from './diary-pdf-export';
 import { saveTextFileApk, printHtmlApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate, parseLocalIsoDate } from '../../../core/local-date';
+import { PROFILE_ROUTINE_SESSION_KEY, collectProfileDiaryKeySets } from './profile-reset';
 import {
   INJECTION_DIARY_CAP,
   getInjectionDiary,
@@ -89,6 +90,14 @@ import {
 } from '../../../core/bp-hr-data';
 import { loadCardioLog, replaceCardioLogChecked } from '../../../engines/lms/cardio-diary.engine';
 import { type WeightEntry } from '../../../engines/profile-store';
+import {
+  assignWeightGoalMetaFields,
+  mirrorWeightGoalToProfile,
+  positiveWeight,
+  readWeightGoalMetaFields,
+  sameWeightTarget,
+  type WeightGoalMetaFields,
+} from './weight-goal-meta';
 
 /** Карта deep-link `initialView` → открытый дневник. Неизвестное значение → список. */
 const INITIAL_DIARY_VIEWS: Record<string, DiaryKey> = {
@@ -283,6 +292,29 @@ function restoreKeys(snap: Record<string, string | null>): void {
     try {
       if (v === null) localStorage.removeItem(k);
       else localStorage.setItem(k, v);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function snapshotSessionKeys(keys: string[]): Record<string, string | null> {
+  const snap: Record<string, string | null> = {};
+  for (const k of keys) {
+    try {
+      snap[k] = sessionStorage.getItem(k);
+    } catch {
+      snap[k] = null;
+    }
+  }
+  return snap;
+}
+
+function restoreSessionKeys(snap: Record<string, string | null>): void {
+  for (const [k, v] of Object.entries(snap)) {
+    try {
+      if (v === null) sessionStorage.removeItem(k);
+      else sessionStorage.setItem(k, v);
     } catch {
       /* ignore */
     }
@@ -522,7 +554,7 @@ const Snackbar: React.FC<{ action: UndoAction | null; onUndo: () => void; onDism
           style={{
             background: `linear-gradient(135deg, ${colors.primary}, ${withAlpha(colors.primary, 'cc')})`,
             border: 'none',
-            color: '#04120c',
+            color: 'var(--accent-contrast, #04120c)',
             padding: '10px 14px',
             borderRadius: 10,
             fontSize: 12,
@@ -888,10 +920,10 @@ export const ProfileDiariesTab: React.FC<{
       setAddCardioOpen(false);
       return;
     }
-    if (activeDiary) setActiveDiary(null);
+    if (activeDiary) closeActiveDiary();
   });
 
-  const ROUTINE_KEY = 'he_routine_active';
+  const ROUTINE_KEY = PROFILE_ROUTINE_SESSION_KEY;
   const [routine, setRoutine] = useState<ActiveRoutine | null>(() => {
     try {
       return migrateLegacyRoutine(sessionStorage.getItem(ROUTINE_KEY));
@@ -1100,7 +1132,7 @@ export const ProfileDiariesTab: React.FC<{
     }
   };
 
-  const refresh = () => {
+  function refresh() {
     try {
       const raw = JSON.parse(localStorage.getItem(GOALS_KEY) || '{}');
       setGoals({
@@ -1138,7 +1170,13 @@ export const ProfileDiariesTab: React.FC<{
     } catch {}
     setHealthEntries(getUnifiedHealthEntries());
     setCardioLog(loadCardioLog());
-  };
+  }
+
+  /** Закрыть открытый дневник и перечитать цели/дневники из storage (без stale props). */
+  function closeActiveDiary() {
+    refresh();
+    setActiveDiary(null);
+  }
 
   useEffect(() => {
     refresh();
@@ -1425,6 +1463,7 @@ export const ProfileDiariesTab: React.FC<{
       BP_ALERTS_KEY,
       REPORT_NOTES_KEY,
       GOALS_KEY,
+      'he_profile_v2',
     ]);
     const has = (key: string) => Array.isArray(d[key]);
     const arr = (key: string) => d[key] as unknown[];
@@ -1500,15 +1539,19 @@ export const ProfileDiariesTab: React.FC<{
       if (!notesOk) failures.push('заметки отчёта');
     }
     let newGoals: DiaryGoals | undefined;
+    let goalMirror: { target: number | undefined; meta: WeightGoalMetaFields } | null = null;
     if (p.goals && typeof p.goals === 'object') {
       const pickGoal = (v: unknown): number | undefined =>
         typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined;
+      // Свежие цели из storage, а не stale state компонента (например, после
+      // внешней очистки/импорта): merge обязан опираться на реальное хранилище.
+      const existingGoals = readStoredGoalsObject();
       newGoals =
         mode === 'merge'
           ? {
-              sleepHours: pickGoal(goals.sleepHours) ?? pickGoal(p.goals.sleepHours) ?? 0,
-              weightKg: pickGoal(goals.weightKg) ?? pickGoal(p.goals.weightKg) ?? 0,
-              systolicTarget: pickGoal(goals.systolicTarget) ?? pickGoal(p.goals.systolicTarget) ?? 0,
+              sleepHours: pickGoal(existingGoals.sleepHours) ?? pickGoal(p.goals.sleepHours) ?? 0,
+              weightKg: pickGoal(existingGoals.weightKg) ?? pickGoal(p.goals.weightKg) ?? 0,
+              systolicTarget: pickGoal(existingGoals.systolicTarget) ?? pickGoal(p.goals.systolicTarget) ?? 0,
             }
           : {
               sleepHours: pickGoal(p.goals.sleepHours) ?? 0,
@@ -1517,11 +1560,38 @@ export const ProfileDiariesTab: React.FC<{
             };
       // Импорт целей не должен терять неизвестные ключи (waterMl и др.):
       // merge — сохраняем свои приоритетно, replace — заменяем известные, неизвестные из файла применяем.
-      const existingGoals = readStoredGoalsObject();
       const importedGoals = p.goals as Record<string, unknown>;
       const unknownGoals =
         mode === 'merge' ? { ...importedGoals, ...existingGoals } : { ...existingGoals, ...importedGoals };
-      if (!writeJson(GOALS_KEY, { ...unknownGoals, ...newGoals })) failures.push('цели');
+      const nextGoalsRaw: Record<string, unknown> = { ...unknownGoals, ...newGoals };
+      // Метаданные цели по весу (startWeight/createdAt): не оставляем протухшие
+      // ключи от прежней цели и не тащим метаданные импорта для другого target.
+      //  • цель не изменилась — сохраняем свои метаданные (merge) или метаданные
+      //    файла при replace, если они относятся к той же цели;
+      //  • цель изменилась/появилась — берём только валидные метаданные импорта
+      //    для этой же цели (свежую базу на импорте не выдумываем: экспорт мог быть без метаданных);
+      //  • цель очищена — метаданные удаляем.
+      const prevTarget = positiveWeight(existingGoals.weightKg);
+      const finalTarget = positiveWeight(newGoals.weightKg);
+      const importedTarget = positiveWeight(importedGoals.weightKg);
+      const existingMeta = readWeightGoalMetaFields(existingGoals);
+      const importedMeta = readWeightGoalMetaFields(importedGoals);
+      const hasExistingMeta = existingMeta.startWeight !== undefined || existingMeta.createdAt !== undefined;
+      const hasImportedMeta = importedMeta.startWeight !== undefined || importedMeta.createdAt !== undefined;
+      const importedForTarget = sameWeightTarget(importedTarget, finalTarget) && hasImportedMeta;
+      let chosenMeta: WeightGoalMetaFields = {};
+      if (finalTarget !== undefined) {
+        if (mode === 'replace') {
+          if (importedForTarget) chosenMeta = importedMeta;
+          else if (sameWeightTarget(prevTarget, finalTarget) && hasExistingMeta) chosenMeta = existingMeta;
+        } else {
+          if (sameWeightTarget(prevTarget, finalTarget) && hasExistingMeta) chosenMeta = existingMeta;
+          else if (importedForTarget) chosenMeta = importedMeta;
+        }
+      }
+      assignWeightGoalMetaFields(nextGoalsRaw, chosenMeta);
+      goalMirror = { target: finalTarget, meta: chosenMeta };
+      if (!writeJson(GOALS_KEY, nextGoalsRaw)) failures.push('цели');
       else if (!syncSleepGoalHours(newGoals.sleepHours)) failures.push('цели сна');
     }
     // Снимок фото веса до любых записей: saveWeightLog убирает фото дат, которых
@@ -1543,6 +1613,13 @@ export const ProfileDiariesTab: React.FC<{
       } catch {
         failures.push('вес');
       }
+    }
+    // Зеркало целей в профиль — последним шагом после успешной записи дневников:
+    // merge/replace пишут finalTarget + выбранные метаданные, а при снятой цели
+    // (finalTarget undefined) чистят targetWeight/startWeight/createdAt/startedAt
+    // в settings.goals и legacy-плоских ключах профиля.
+    if (goalMirror && failures.length === 0) {
+      if (!mirrorWeightGoalToProfile(goalMirror.target, goalMirror.meta)) failures.push('цели профиля');
     }
     if (failures.length > 0) {
       restoreKeys(rawSnap);
@@ -1592,23 +1669,17 @@ export const ProfileDiariesTab: React.FC<{
   return (
     <div ref={rootRef} className="profile-diaries" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {activeDiary === 'sleep' ? (
-        <SleepDiary open onClose={() => setActiveDiary(null)} diaryKey="sleep" goals={goals} onDataChange={refresh} />
+        <SleepDiary open onClose={closeActiveDiary} diaryKey="sleep" goals={goals} onDataChange={refresh} />
       ) : activeDiary === 'bp' ? (
-        <BPDiary open onClose={() => setActiveDiary(null)} diaryKey="bp" goals={goals} onDataChange={refresh} />
+        <BPDiary open onClose={closeActiveDiary} diaryKey="bp" goals={goals} onDataChange={refresh} />
       ) : activeDiary === 'weight' || activeDiary === 'measurements' ? (
-        <WeightDiary open onClose={() => setActiveDiary(null)} goals={goals} onDataChange={refresh} diaryKey="weight" />
+        <WeightDiary open onClose={closeActiveDiary} goals={goals} onDataChange={refresh} diaryKey="weight" />
       ) : activeDiary === 'injection' ? (
-        <InjectionDiary
-          open
-          onClose={() => setActiveDiary(null)}
-          diaryKey="injection"
-          goals={goals}
-          onDataChange={refresh}
-        />
+        <InjectionDiary open onClose={closeActiveDiary} diaryKey="injection" goals={goals} onDataChange={refresh} />
       ) : activeDiary === 'health' ? (
         <HealthDiary
           open
-          onClose={() => setActiveDiary(null)}
+          onClose={closeActiveDiary}
           goals={goals}
           diaryKey="health"
           onDataChange={refresh}
@@ -1617,7 +1688,7 @@ export const ProfileDiariesTab: React.FC<{
       ) : activeDiary === 'cardio' ? (
         <CardioDiary
           open
-          onClose={() => setActiveDiary(null)}
+          onClose={closeActiveDiary}
           goals={goals}
           diaryKey="cardio"
           onDataChange={refresh}
@@ -2785,19 +2856,6 @@ export const ProfileDiariesTab: React.FC<{
                   }
                   disarmResetConfirm();
                   const generation = ++resetPhotoGeneration.current;
-                  const collectWdKeys = (): string[] => {
-                    const keys: string[] = [];
-                    try {
-                      for (let i = 0; i < localStorage.length; i++) {
-                        const k = localStorage.key(i);
-                        if (k && k.startsWith('he_wd_')) keys.push(k);
-                      }
-                    } catch {
-                      /* ignore */
-                    }
-                    return keys;
-                  };
-                  const wdKeys = collectWdKeys();
                   const archiveEntries = loadDiary<any>(WEIGHT_ARCHIVE_KEY);
                   const sleepArchiveEntries = loadDiary<any>(SLEEP_DIARY_ARCHIVE_KEY);
                   const injectionArchiveEntries = loadDiary<any>(INJECTION_DIARY_ARCHIVE_KEY);
@@ -2827,42 +2885,17 @@ export const ProfileDiariesTab: React.FC<{
                     healthArchiveEntries.length +
                     bpArchiveEntries.length +
                     cardioArchiveEntries.length;
-                  const resetKeys = [
-                    SLEEP_DIARY_KEY,
-                    BP_DIARY_KEY,
-                    INJECTION_DIARY_KEY,
-                    SYMPTOMS_DIARY_KEY,
-                    PAIN_DIARY_KEY,
-                    NEURO_DIARY_KEY,
-                    ACNE_DIARY_KEY,
-                    HEMATO_DIARY_KEY,
-                    HEALTH_DIARY_KEY,
-                    WEIGHT_LOG_KEY,
-                    CARDIO_KEY,
-                    'he_injection_schedule',
-                  ];
-                  // Канон ключей дневников (как в Settings): чистим и цели/метрики/фото/алерты/заметки/
-                  // настройки дневника веса и архивы — не только массивы записей.
-                  const removeKeys = [
-                    WEIGHT_ARCHIVE_KEY,
-                    SLEEP_DIARY_ARCHIVE_KEY,
-                    INJECTION_DIARY_ARCHIVE_KEY,
-                    UNIFIED_HEALTH_ARCHIVE_KEY,
-                    BP_DIARY_ARCHIVE_KEY,
-                    CARDIO_ARCHIVE_KEY,
-                    'he_symptom_diary',
-                    'he_health_diary_migrated_v1',
-                    'he_health_diary_symptoms_merged_v1',
-                    GOALS_KEY,
-                    'he_sleep_goals',
-                    DAILY_METRICS_KEY,
-                    'he_progress_photos',
-                    BP_ALERTS_KEY,
-                    REPORT_NOTES_KEY,
-                    ...wdKeys,
-                  ];
+                  // Канон ключей дневников (общий с Settings): чистим записи/цели/метрики/фото/алерты/
+                  // заметки/архивы/настройки веса, черновики, активный рутинг и snooze напоминаний.
+                  const { liveLocalKeys, removeLocalKeys, removeSessionKeys } = collectProfileDiaryKeySets();
+                  const resetKeys = liveLocalKeys;
+                  const removeKeys = removeLocalKeys;
                   const rawSnap = snapshotKeys([...resetKeys, ...removeKeys]);
-                  const restoreRaw = () => restoreKeys(rawSnap);
+                  const sessionSnap = snapshotSessionKeys(removeSessionKeys);
+                  const restoreRaw = () => {
+                    restoreKeys(rawSnap);
+                    restoreSessionKeys(sessionSnap);
+                  };
                   const toastResetFailed = () => {
                     toastStore.error(
                       '⚠ Не удалось сбросить дневники: недостаточно места на устройстве — данные не тронуты',
@@ -2900,6 +2933,20 @@ export const ProfileDiariesTab: React.FC<{
                       try {
                         localStorage.removeItem(k);
                         if (localStorage.getItem(k) !== null) {
+                          failed = true;
+                          break;
+                        }
+                      } catch {
+                        failed = true;
+                        break;
+                      }
+                    }
+                  }
+                  if (!failed) {
+                    for (const k of removeSessionKeys) {
+                      try {
+                        sessionStorage.removeItem(k);
+                        if (sessionStorage.getItem(k) !== null) {
                           failed = true;
                           break;
                         }
@@ -2949,6 +2996,7 @@ export const ProfileDiariesTab: React.FC<{
                   setWeights([]);
                   setCardioLog([]);
                   setGoals({ sleepHours: 0, weightKg: 0, systolicTarget: 0 });
+                  setRoutine(null);
                   pushUndo(`🧹 Очищены все встроенные дневники (${total})`, () => {
                     void (async () => {
                       const undoGeneration = ++resetPhotoGeneration.current;
@@ -2976,6 +3024,7 @@ export const ProfileDiariesTab: React.FC<{
                         toastStore.error('⚠ Не удалось восстановить дневники: недостаточно места на устройстве');
                         return;
                       }
+                      restoreSessionKeys(sessionSnap);
                       setSleepEntries(snap[SLEEP_DIARY_KEY] as SleepEntry[]);
                       setBpEntries(snap[BP_DIARY_KEY] as BPEntry[]);
                       setInjectionEntries(snap[INJECTION_DIARY_KEY] as InjectionEntry[]);
@@ -2988,6 +3037,7 @@ export const ProfileDiariesTab: React.FC<{
                       setWeights(snap[WEIGHT_LOG_KEY] as ReturnType<typeof getWeightLog>);
                       setCardioLog(snap['he_cardio_sessions'] as ReturnType<typeof loadCardioLog>);
                       setGoals(goalsSnap);
+                      setRoutine(migrateLegacyRoutine(sessionSnap[ROUTINE_KEY] ?? null));
                       try {
                         await enqueuePhotoOp(async () => {
                           if (resetPhotoGeneration.current !== undoGeneration) return;
@@ -3047,7 +3097,6 @@ export const ProfileDiariesTab: React.FC<{
               <div
                 ref={resetConfirmDialogRef}
                 role="alertdialog"
-                aria-modal="false"
                 aria-label="Подтверждение сброса дневников"
                 aria-describedby="pf-reset-confirm-desc"
                 tabIndex={-1}

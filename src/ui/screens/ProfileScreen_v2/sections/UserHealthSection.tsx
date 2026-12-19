@@ -584,8 +584,8 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
           marginBottom: 14,
           padding: 13,
           borderRadius: 16,
-          background: 'linear-gradient(180deg, rgba(52,211,153,0.10), rgba(52,211,153,0.03))',
-          border: '1px solid rgba(52,211,153,0.22)',
+          background: `linear-gradient(180deg, ${withAlpha(colors.green, '1a')}, ${withAlpha(colors.green, '08')})`,
+          border: `1px solid ${withAlpha(colors.green, '38')}`,
           boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
         }}
       >
