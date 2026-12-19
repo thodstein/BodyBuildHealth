@@ -45,7 +45,7 @@ vi.mock('@capacitor/core', () => ({
       list.push(cb);
       return {
         remove: () => {
-          h.subs[event] = (h.subs[event] ?? []).filter(x => x !== cb);
+          h.subs[event] = (h.subs[event] ?? []).filter((x) => x !== cb);
         },
       };
     },
@@ -173,7 +173,7 @@ describe('выбор движка', () => {
 
     stopAllSpeech();
     // Нативная остановка идёт через мост (async) — даём ей тик.
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(h.stopped).toBeGreaterThan(0);
   });
 
@@ -198,7 +198,7 @@ describe('выбор движка', () => {
     const errors: string[] = [];
     await startDictation({
       onText: () => {},
-      onError: message => errors.push(message),
+      onError: (message) => errors.push(message),
       onEnd: () => {},
     });
     emit('recognitionError', { code: 'no-permission' });
@@ -234,7 +234,7 @@ describe('причина отказа называется словами, а н
     const errors: string[] = [];
     await startDictation({
       onText: () => {},
-      onError: message => errors.push(message),
+      onError: (message) => errors.push(message),
       onEnd: () => {},
     });
     emit('recognitionError', { code: 'error-7' });
@@ -251,6 +251,21 @@ describe('причина отказа называется словами, а н
     // асинхронно) — второй запрос обязан это увидеть, а не жить на кэше.
     h.recognition = true;
     expect((await speechSupport()).dictation).toBe('native');
+  });
+
+  it('частичный ответ (распознавание есть, TTS ещё не готов) не залипает в кэше', async () => {
+    h.native = true;
+    h.recognition = true;
+    h.synthesis = false;
+    __resetNativeSpeechForTests();
+    const first = await speechSupport();
+    expect(first.dictation).toBe('native');
+    expect(first.speak).not.toBe('native');
+    // TTS поднялся после первого запроса (реальный кейс эмулятора: первый
+    // capabilities() → synthesis:false, следующий → true).
+    h.synthesis = true;
+    const second = await speechSupport();
+    expect(second).toEqual({ dictation: 'native', speak: 'native' });
   });
 
   it('web-движок бросил на старте — причина названа, сессии нет', async () => {
@@ -272,7 +287,7 @@ describe('причина отказа называется словами, а н
     const errors: string[] = [];
     const session = await startDictation({
       onText: () => {},
-      onError: message => errors.push(message),
+      onError: (message) => errors.push(message),
       onEnd: () => {},
     });
     expect(session).toBeNull();
@@ -298,7 +313,7 @@ describe('причина отказа называется словами, а н
     await startDictation({
       onText: () => {},
       onError: () => {},
-      onErrorCode: code => codes.push(code),
+      onErrorCode: (code) => codes.push(code),
       onEnd: () => {},
     });
     emit('recognitionError', { code: 'permission-blocked' });

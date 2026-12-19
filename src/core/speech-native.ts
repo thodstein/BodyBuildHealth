@@ -120,12 +120,17 @@ export function nativeSpeechCaps(): Promise<NativeSpeechCaps> {
         dictation: c?.recognition === true,
         speak: c?.synthesis === true,
       };
-      // Оба «нет» — не приговор на всю сессию: нативный движок TTS поднимается
-      // асинхронно, и первый ответ мог прийти до его готовности. Положительный
-      // ответ кэшируем, отрицательный — проверяем заново.
-      if (!caps.dictation && !caps.speak) capsPromise = null;
+      // Неполный/отрицательный ответ — не приговор на всю сессию: нативный TTS
+      // и распознавание поднимаются асинхронно, и первый ответ мог прийти до
+      // их готовности (на эмуляторе первый capabilities() давал synthesis:false,
+      // следующий — true). Кэшируем только полностью положительный ответ;
+      // частичный {recognition:true, synthesis:false} раньше залипал навсегда
+      // и оставлял озвучку недоступной до перезапуска приложения.
+      if (!caps.dictation || !caps.speak) capsPromise = null;
       return caps;
     } catch {
+      // Сбой моста (таймаут/исключение) — тоже не кэшируем отрицательный ответ.
+      capsPromise = null;
       return NO_CAPS;
     }
   })();

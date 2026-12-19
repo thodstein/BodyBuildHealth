@@ -42,6 +42,8 @@ import { clampItemGrams } from './portion-limits';
 import { readFavIds, servingQtyGrams, toggleFavorite } from './food-favorites';
 import { per100Food } from './food-basis';
 import { copyOrShareText } from '../../../../core/apk-share';
+import { startDictation, openMicrophoneSettings, type DictationSession } from '../../../../engines/note-speech';
+import { normalizeVoiceFoodText } from './voice-food-text';
 
 interface AddFoodPanelProps {
   foodSearch: string;
@@ -141,6 +143,18 @@ const isBarcodeQuery = (q: string) => /^\d{8,14}$/.test((q || '').trim());
 /** Реальные длины GTIN: EAN-8, UPC-A (12), EAN-13, ITF-14. */
 const BARCODE_LENGTHS = new Set([8, 12, 13, 14]);
 
+/**
+ * Отказы диктовки, которые лечатся не повтором, а разрешением в настройках
+ * Android: для них показываем кнопку «Настройки микрофона» (как в заметках профиля).
+ */
+const VOICE_PERMISSION_CODES = new Set([
+  'no-permission',
+  'permission-blocked',
+  'permission-timeout',
+  'permission-request-failed',
+  'no-activity',
+]);
+
 export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   foodSearch,
   onFoodSearchChange,
@@ -220,6 +234,121 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   // Свои продукты (в т.ч. распознанные с упаковки) ищем в той же строке, что
   // и FOOD_DB: иначе сохранённый продукт есть в базе, но найти его нельзя.
   const customFoods = useCustomFoods();
+  // Голосовой ввод в OCR-текст: единый вход note-speech (нативный HeSpeech в APK,
+  // web SpeechRecognition вне его). Промежуточные гипотезы показываем строкой
+  // «Слышу: …» (в поле не пишем), финальные — нормализуем числа/единицы под
+  // парсер (voice-food-text: «двести грамм» → «200 г») и дописываем с новой
+  // строки: непрерывная диктовка отдаёт фразы по одной, парсер разбирает
+  // продукты построчно.
+  const [dictating, setDictating] = useState(false);
+  /** Старт асинхронный (мост/разрешение): кнопка не даёт запустить второй микрофон. */
+  const [voiceStarting, setVoiceStarting] = useState(false);
+  /** Промежуточная гипотеза распознавания — показываем, что нас слышат. */
+  const [voiceInterim, setVoiceInterim] = useState('');
+  const [voiceError, setVoiceError] = useState('');
+  /** Отказ из-за разрешения микрофона: показываем кнопку «Настройки микрофона». */
+  const [micSettingsNeeded, setMicSettingsNeeded] = useState(false);
+  const dictationSessionRef = useRef<DictationSession | null>(null);
+  const voiceStartingRef = useRef(false);
+  /** Поколение старта: стоп/закрытие панели отменяет опоздавший ответ startDictation. */
+  const voiceSeqRef = useRef(0);
+  const ocrTextRef = useRef(ocrText);
+  const showOcrRef = useRef(showOCR);
+  useEffect(() => {
+    ocrTextRef.current = ocrText;
+  }, [ocrText]);
+  useEffect(() => {
+    showOcrRef.current = showOCR;
+  }, [showOCR]);
+  const stopVoice = () => {
+    voiceSeqRef.current += 1;
+    dictationSessionRef.current?.stop();
+    dictationSessionRef.current = null;
+    setDictating(false);
+    setVoiceInterim('');
+  };
+  useEffect(
+    () => () => {
+      showOcrRef.current = false;
+      voiceSeqRef.current += 1;
+      dictationSessionRef.current?.stop();
+      dictationSessionRef.current = null;
+    },
+    [],
+  );
+  useEffect(() => {
+    if (showOCR) return;
+    stopVoice();
+    setVoiceError('');
+    setMicSettingsNeeded(false);
+    // Только на закрытие панели: stopVoice работает через refs/сеттеры.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showOCR]);
+  const toggleDictation = async () => {
+    if (dictating) {
+      stopVoice();
+      return;
+    }
+    if (voiceStartingRef.current) return;
+    voiceStartingRef.current = true;
+    const seq = ++voiceSeqRef.current;
+    setVoiceStarting(true);
+    setVoiceError('');
+    setMicSettingsNeeded(false);
+    setVoiceInterim('');
+    // Причина отказа может прийти из движка ДО возврата null — тогда не
+    // затираем её общим «недоступно» (паттерн ProfileNotesTab; нативный отказ
+    // в разрешении иначе показывался как «нет диктовки на устройстве»).
+    let reported = false;
+    try {
+      const session = await startDictation({
+        lang: 'ru-RU',
+        onText: (text, final) => {
+          const t = String(text || '').trim();
+          if (!t) return;
+          if (!final) {
+            setVoiceInterim(t);
+            return;
+          }
+          setVoiceInterim('');
+          const normalized = normalizeVoiceFoodText(t);
+          if (!normalized || seq !== voiceSeqRef.current) return;
+          const cur = ocrTextRef.current;
+          const next = cur.trim().length === 0 ? normalized : `${cur.replace(/\s+$/, '')}\n${normalized}`;
+          ocrTextRef.current = next;
+          onOcrTextChange(next);
+        },
+        onError: (message) => {
+          reported = true;
+          setVoiceError(message);
+          setDictating(false);
+          setVoiceInterim('');
+        },
+        onErrorCode: (code) => {
+          if (VOICE_PERMISSION_CODES.has(code)) setMicSettingsNeeded(true);
+        },
+        onEnd: () => {
+          setDictating(false);
+          setVoiceInterim('');
+          dictationSessionRef.current = null;
+        },
+      });
+      if (session && (seq !== voiceSeqRef.current || !showOcrRef.current)) {
+        // Панель закрыли/нажали «Стоп», пока мост запускал движок — не оставляем микрофон.
+        session.stop();
+        return;
+      }
+      if (session) {
+        dictationSessionRef.current = session;
+        setDictating(true);
+      } else if (!reported && seq === voiceSeqRef.current && showOcrRef.current) {
+        setVoiceError('Голос недоступен на этом устройстве: нет ни системной диктовки, ни распознавания в браузере.');
+      }
+    } finally {
+      voiceStartingRef.current = false;
+      setVoiceStarting(false);
+    }
+  };
   const handlePhotoTile = async (e: React.MouseEvent) => {
     if (!isCapacitorNative()) return;
     e.preventDefault();
@@ -514,9 +643,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     searchSharedCatalogByName(q, 10)
       .then((res) => {
         if (cancelled) return;
-        const mapped = res
-          .map(productToFoodItem as any)
-          .filter((f: any) => f && f.kcal > 0);
+        const mapped = res.map(productToFoodItem as any).filter((f: any) => f && f.kcal > 0);
         setSharedCatalogResults(mapped);
       })
       .catch(() => {
@@ -776,13 +903,26 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   const sharedRetailUnique = useMemo(() => {
     if (activeRetailStore !== 'all' || sharedCatalogResults.length === 0) return [];
     const seenNames = new Set(
-      localRetailMatches.map((x) => String(x.name || '').toLowerCase().replace(/ё/g, 'е').trim()),
+      localRetailMatches.map((x) =>
+        String(x.name || '')
+          .toLowerCase()
+          .replace(/ё/g, 'е')
+          .trim(),
+      ),
     );
     for (const r of retailResults) {
-      seenNames.add(String(r.name || '').toLowerCase().replace(/ё/g, 'е').trim());
+      seenNames.add(
+        String(r.name || '')
+          .toLowerCase()
+          .replace(/ё/g, 'е')
+          .trim(),
+      );
     }
     return sharedCatalogResults.filter((it) => {
-      const k = String(it?.name || '').toLowerCase().replace(/ё/g, 'е').trim();
+      const k = String(it?.name || '')
+        .toLowerCase()
+        .replace(/ё/g, 'е')
+        .trim();
       return k && !seenNames.has(k);
     });
   }, [activeRetailStore, sharedCatalogResults, localRetailMatches, retailResults]);
@@ -835,7 +975,11 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
 
   const totalRetailShown = filteredEdgeRetail.length + localRetailMatches.length + sharedRetailUnique.length;
   const totalFound =
-    foodSearchResults.length + retailResults.length + localRetailMatches.length + sharedRetailUnique.length + internetUnique.length;
+    foodSearchResults.length +
+    retailResults.length +
+    localRetailMatches.length +
+    sharedRetailUnique.length +
+    internetUnique.length;
   const showEmpty =
     hasQuery && query.length >= 2 && !barcodeQuery && totalFound === 0 && !isSearchingNet && !isSearchingRetail;
 
@@ -1736,7 +1880,12 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                 Скриншот из приложения калорий
               </span>
               <button
-                onClick={onOcrClose}
+                onClick={() => {
+                  stopVoice();
+                  setVoiceError('');
+                  setMicSettingsNeeded(false);
+                  onOcrClose();
+                }}
                 aria-label="Закрыть OCR"
                 style={{
                   padding: '4px 10px',
@@ -1773,7 +1922,94 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               }}
             />
             <button
-              onClick={onOcrSubmit}
+              type="button"
+              onClick={toggleDictation}
+              disabled={voiceStarting}
+              aria-label={
+                dictating
+                  ? 'Остановить голосовой ввод'
+                  : voiceStarting
+                    ? 'Запуск голосового ввода'
+                    : 'Начать голосовой ввод текста'
+              }
+              aria-pressed={dictating}
+              className="nd-ocr-voice"
+              style={{
+                width: '100%',
+                padding: '10px',
+                borderRadius: 10,
+                border: dictating ? '1px solid rgba(239,68,68,0.45)' : '1px solid rgba(96,165,250,0.3)',
+                background: dictating ? 'rgba(239,68,68,0.12)' : 'rgba(96,165,250,0.10)',
+                color: dictating ? '#f87171' : '#93c5fd',
+                fontWeight: 700,
+                fontSize: 12,
+                cursor: voiceStarting ? 'wait' : 'pointer',
+                opacity: voiceStarting ? 0.7 : 1,
+                minHeight: 44,
+                marginBottom: 8,
+              }}
+            >
+              {dictating
+                ? '⏹ Слушаю… нажмите, чтобы остановить'
+                : voiceStarting
+                  ? '⏳ Запускаю…'
+                  : '🎤 Наговорить текст'}
+            </button>
+            {dictating && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="nd-ocr-interim"
+                style={{
+                  fontSize: 11,
+                  color: 'rgba(147,197,253,0.9)',
+                  marginBottom: 8,
+                  lineHeight: 1.4,
+                  minHeight: 16,
+                }}
+              >
+                {voiceInterim ? `Слышу: ${voiceInterim}` : 'Скажите, например: «Курица двести грамм»'}
+              </div>
+            )}
+            {voiceError && (
+              <div
+                role="status"
+                className="nd-ocr-voiceerr"
+                style={{ fontSize: 11, color: '#fbbf24', marginBottom: 8, lineHeight: 1.4 }}
+              >
+                <div>{voiceError}</div>
+                {/* Кнопка только в APK: в браузере системных настроек приложения нет. */}
+                {micSettingsNeeded && isCapacitorNative() && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void openMicrophoneSettings();
+                    }}
+                    aria-label="Открыть настройки микрофона"
+                    className="nd-ocr-voice-settings"
+                    style={{
+                      marginTop: 8,
+                      padding: '8px 12px',
+                      borderRadius: 10,
+                      border: '1px solid rgba(255,255,255,0.14)',
+                      background: 'rgba(255,255,255,0.06)',
+                      color: 'rgba(255,255,255,0.85)',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      minHeight: 44,
+                    }}
+                  >
+                    Настройки микрофона
+                  </button>
+                )}
+              </div>
+            )}
+            <button
+              onClick={() => {
+                if (dictating || voiceStarting) stopVoice();
+                onOcrSubmit();
+              }}
               aria-label="Распознать"
               style={{
                 width: '100%',
@@ -2140,7 +2376,9 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               </div>
             )}
 
-            {(isSearchingRetail || totalRetailShown > 0 || (hasQuery && query.length >= 2 && !barcodeQuery && activeRetailStore !== 'all')) && (
+            {(isSearchingRetail ||
+              totalRetailShown > 0 ||
+              (hasQuery && query.length >= 2 && !barcodeQuery && activeRetailStore !== 'all')) && (
               <div className="nd-retail-section">
                 <div className="nd-nethead" style={sectionHead('#00e68a')}>
                   <span>🏪 Супермаркеты и маркетплейсы РФ</span>
@@ -2189,7 +2427,10 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                       padding: '6px 10px',
                       minHeight: 44,
                       borderRadius: 10,
-                      border: activeRetailStore === 'all' ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
+                      border:
+                        activeRetailStore === 'all'
+                          ? '1px solid rgba(0,230,138,0.45)'
+                          : '1px solid rgba(255,255,255,0.08)',
                       background: activeRetailStore === 'all' ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.03)',
                       color: activeRetailStore === 'all' ? '#00e68a' : 'rgba(255,255,255,0.75)',
                       fontSize: 11,
@@ -2293,7 +2534,15 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                               color: '#fff',
                             }}
                           >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginBottom: 2 }}>
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                flexWrap: 'wrap',
+                                marginBottom: 2,
+                              }}
+                            >
                               {item.stores.slice(0, 2).map((sid) => {
                                 const st = RU_RETAIL_STORES[sid];
                                 return (
@@ -2551,7 +2800,8 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                       background: 'rgba(255,255,255,0.03)',
                     }}
                   >
-                    В фильтре «{RU_RETAIL_STORES[activeRetailStore].label}» по «{query}» ничего нет — нажмите «Все сети» или добавьте с этикетки.
+                    В фильтре «{RU_RETAIL_STORES[activeRetailStore].label}» по «{query}» ничего нет — нажмите «Все сети»
+                    или добавьте с этикетки.
                   </div>
                 )}
               </div>
@@ -3009,10 +3259,16 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                 border: '1px solid rgba(255,255,255,0.07)',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 6 }}>
-                <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>
-                  🏪 Магазины РФ и Ozon / WB
-                </span>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: 8,
+                  gap: 6,
+                }}
+              >
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>🏪 Магазины РФ и Ozon / WB</span>
                 <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
                   {RU_RETAIL_FOODS.length} товаров офлайн
                 </span>
@@ -3151,7 +3407,14 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                       );
                     })}
                     {browsedStoreItems.length === 0 && (
-                      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', padding: '8px 4px', textAlign: 'center' }}>
+                      <div
+                        style={{
+                          fontSize: 11,
+                          color: 'rgba(255,255,255,0.5)',
+                          padding: '8px 4px',
+                          textAlign: 'center',
+                        }}
+                      >
                         Нет товаров в этой категории — выберите «Все» или воспользуйтесь поиском выше.
                       </div>
                     )}
@@ -3735,8 +3998,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                               {p.items?.length || 0} продуктов •{' '}
                               {Math.round(
                                 p.items?.reduce(
-                                  (s: number, it: any) =>
-                                    s + (Number(it.kcal) || 0) * ((Number(it.qty) || 100) / 100),
+                                  (s: number, it: any) => s + (Number(it.kcal) || 0) * ((Number(it.qty) || 100) / 100),
                                   0,
                                 ) || 0,
                               )}{' '}

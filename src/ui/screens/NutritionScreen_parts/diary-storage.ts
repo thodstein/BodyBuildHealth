@@ -44,6 +44,17 @@ export interface DiaryMealItem {
   barcode?: string;
   /** Источник значения КБЖУ: снимок с упаковки/каталога/вручную. */
   source?: string;
+  /**
+   * Время приёма 'HH:MM' (локальное). Аддитивно: валидатор проверяет только
+   * name/kcal/p/f/c, старые записи без времени валидны.
+   */
+  time?: string;
+  /**
+   * Состояние продукта (raw/cooked/dry/powder/liquid/as_is из FOOD_DB):
+   * граммы записи относятся именно к этому состоянию. Без поля «рис 200 г»
+   * не читается — сухой или варёный — и ошибка достигает 2–3×.
+   */
+  foodState?: string;
   /** Полный состав, если в приём добавлен рецепт (а не одиночный продукт). */
   recipe?: DiaryRecipeMeta;
 }
@@ -51,12 +62,14 @@ export interface DiaryMealItem {
 export function aggregateDiaryMicros(day: DiaryDay | undefined): Record<string, number> {
   const totals: Record<string, number> = {};
   if (!day?.meals) return totals;
-  Object.values(day.meals).forEach(items => items.forEach(item => {
-    Object.entries(item.micros || {}).forEach(([key, value]) => {
-      const numeric = typeof value === 'number' ? value : Number(String(value).replace(',', '.'));
-      if (Number.isFinite(numeric)) totals[key] = (totals[key] || 0) + numeric;
-    });
-  }));
+  Object.values(day.meals).forEach((items) =>
+    items.forEach((item) => {
+      Object.entries(item.micros || {}).forEach(([key, value]) => {
+        const numeric = typeof value === 'number' ? value : Number(String(value).replace(',', '.'));
+        if (Number.isFinite(numeric)) totals[key] = (totals[key] || 0) + numeric;
+      });
+    }),
+  );
   return Object.fromEntries(Object.entries(totals).map(([key, value]) => [key, Math.round(value * 100) / 100]));
 }
 

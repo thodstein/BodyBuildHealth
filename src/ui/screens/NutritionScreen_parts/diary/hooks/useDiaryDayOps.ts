@@ -5,6 +5,7 @@ import { addFiberMicros } from '../../../../../core/nutrition-micros';
 import { mergeMealsFromPrevious, previousDateKey } from '../diary-quick-repeat';
 import { withDiaryItemQty } from '../diary-item-qty';
 import { DIARY_SAVE_FAILED_TOAST } from '../diary-save-toast';
+import { isValidItemTime, stampDiaryItem } from '../diary-item-stamp';
 
 export interface DiaryConfirmRequest {
   title: string;
@@ -39,6 +40,8 @@ export function useDiaryDayOps({
 }) {
   const [editItem, setEditItem] = useState<{ meal: string; idx: number; item: any } | null>(null);
   const [editQty, setEditQty] = useState(100);
+  /** Время приёма из редактора порции ('HH:MM'); пусто = время записи не трогаем. */
+  const [editTime, setEditTime] = useState('');
   const [editTargetMeal, setEditTargetMeal] = useState('');
   // FIX (аудит NUT-36): снимок последнего удаления для «↩ Вернуть».
   const [undoDeleteState, setUndoDeleteState] = useState<UndoSnapshot | null>(null);
@@ -123,9 +126,7 @@ export function useDiaryDayOps({
       const curDay = data[undoDeleteState.date]
         ? { ...data[undoDeleteState.date], meals: { ...(data[undoDeleteState.date].meals || {}) } }
         : { meals: {} as Record<string, any[]> };
-      const list = Array.isArray(curDay.meals[undoDeleteState.meal])
-        ? [...curDay.meals[undoDeleteState.meal]]
-        : [];
+      const list = Array.isArray(curDay.meals[undoDeleteState.meal]) ? [...curDay.meals[undoDeleteState.meal]] : [];
       const insertAt = Math.max(0, Math.min(undoDeleteState.idx, list.length));
       list.splice(insertAt, 0, undoDeleteState.item);
       curDay.meals[undoDeleteState.meal] = list;
@@ -171,6 +172,7 @@ export function useDiaryDayOps({
         ? String(Math.round(item.qty))
         : String(item.qty ?? '').match(/(\d+(?:[.,]\d+)?)/)?.[1];
     setEditQty(match ? Number.parseFloat(match.replace(',', '.')) : 100);
+    setEditTime(isValidItemTime(item?.time) ? item.time : '');
   }, []);
 
   const saveEdit = useCallback(() => {
@@ -183,7 +185,10 @@ export function useDiaryDayOps({
     if (!current) return;
     // Пересчёт порции живёт в `diary-item-qty`: тем же кодом правит запись
     // виджет, иначе дневник и домашний экран показывали бы разные числа.
-    const updatedItem = withDiaryItemQty(current, editQty);
+    const updatedItem = {
+      ...withDiaryItemQty(current, editQty),
+      ...(isValidItemTime(editTime) ? { time: editTime } : {}),
+    };
     const targetMeal = (editTargetMeal || editItem.meal).trim() || editItem.meal;
     const moved = targetMeal !== editItem.meal;
     const nextMeals: Record<string, any[]> = { ...day.meals };
@@ -207,7 +212,7 @@ export function useDiaryDayOps({
     }
     setEditItem(null);
     showToast(moved ? `✅ Перенесено в «${targetMeal}»` : '✅ Количество обновлено');
-  }, [editItem, editTargetMeal, diaryData, selectedDate, editQty, saveDiary, showToast]);
+  }, [editItem, editTargetMeal, diaryData, selectedDate, editQty, editTime, saveDiary, showToast]);
 
   const duplicateEditItem = useCallback(() => {
     if (!editItem) return;
@@ -215,7 +220,10 @@ export function useDiaryDayOps({
     const day = data[selectedDate]
       ? { ...data[selectedDate], meals: { ...(data[selectedDate].meals || {}) } }
       : { meals: {} as Record<string, any[]> };
-    const clonedItem = withDiaryItemQty(editItem.item, editQty);
+    const clonedItem = {
+      ...withDiaryItemQty(editItem.item, editQty),
+      ...(isValidItemTime(editTime) ? { time: editTime } : {}),
+    };
     const targetMeal = (editTargetMeal || editItem.meal).trim() || editItem.meal;
     day.meals[targetMeal] = [...(day.meals[targetMeal] || []), clonedItem];
     data[selectedDate] = day;
@@ -225,7 +233,7 @@ export function useDiaryDayOps({
     }
     setEditItem(null);
     showToast(`📋 Скопировано в «${targetMeal}»`);
-  }, [editItem, editTargetMeal, diaryData, selectedDate, editQty, saveDiary, showToast]);
+  }, [editItem, editTargetMeal, diaryData, selectedDate, editQty, editTime, saveDiary, showToast]);
 
   const copyMeal = useCallback(
     (meal: string) => {
@@ -416,17 +424,22 @@ export function useDiaryDayOps({
             const planFood =
               (planFoodId ? FOOD_DB.find((f) => f.id === planFoodId) : undefined) ||
               FOOD_DB.find((f) => f.name.toLowerCase() === String(it.name || '').toLowerCase());
-            day.meals[label].push({
-              name: it.name,
-              qty: Number(it.amount) || 100,
-              kcal: it.kcal || 0,
-              p: it.p || 0,
-              f: it.f || 0,
-              c: it.c || 0,
-              category: it.category,
-              foodId: it.id || it.foodId,
-              micros: addFiberMicros(it.micros, planFood as any, Number(it.amount) || 100),
-            });
+            day.meals[label].push(
+              stampDiaryItem(
+                {
+                  name: it.name,
+                  qty: Number(it.amount) || 100,
+                  kcal: it.kcal || 0,
+                  p: it.p || 0,
+                  f: it.f || 0,
+                  c: it.c || 0,
+                  category: it.category,
+                  foodId: it.id || it.foodId,
+                  micros: addFiberMicros(it.micros, planFood as any, Number(it.amount) || 100),
+                },
+                { source: 'plan' },
+              ),
+            );
           });
         });
         data[selectedDate] = day;
@@ -484,6 +497,8 @@ export function useDiaryDayOps({
     setEditItem,
     editQty,
     setEditQty,
+    editTime,
+    setEditTime,
     editTargetMeal,
     setEditTargetMeal,
     copySource,

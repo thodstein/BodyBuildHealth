@@ -16,6 +16,7 @@ import { readProgramRestrictions, summarizeImportChecks } from '../diary-import-
 import { useLabelScan } from './useLabelScan';
 import { buildRecipeDiaryEntry, recipeMicros, scaleDiaryRecipeMeta } from '../recipe-to-diary';
 import { clampItemGrams, MAX_ITEM_GRAMS, MIN_ITEM_GRAMS } from '../portion-limits';
+import { stampDiaryItem } from '../diary-item-stamp';
 import { DIARY_SAVE_FAILED_TOAST } from '../diary-save-toast';
 import type { Recipe } from '../../../../../engines/nutrition-periodization.engine';
 import type { CustomFoodEntry } from '../../../../../engines/meal-custom-food';
@@ -107,6 +108,7 @@ export function useDiaryQueue({
           category: food.category || 'other',
           foodId: String((food as any).id || '') || undefined,
           barcode: foodBarcode(food),
+          source: 'db',
           micros: addFiberMicros(scaleMicros((food as any).micros, grams / 100), food as any, grams),
         },
       ]);
@@ -177,6 +179,7 @@ export function useDiaryQueue({
           category: entry.category,
           foodId: entry.id,
           barcode: entry.barcode,
+          source: 'label_photo',
           micros: Object.keys(micros).length > 0 ? micros : undefined,
           confidence: 0.95,
         },
@@ -200,18 +203,23 @@ export function useDiaryQueue({
         : { meals: {} as Record<string, any[]> };
       const mt = mealType || 'Перекус';
       day.meals[mt] = [...(day.meals[mt] || [])];
-      day.meals[mt].push({
-        name: food.name,
-        qty: grams,
-        kcal: Math.round((food.kcal || 0) * factor),
-        p: Math.round((food.protein || 0) * factor * 10) / 10,
-        f: Math.round((food.fat || 0) * factor * 10) / 10,
-        c: Math.round((food.carbs || 0) * factor * 10) / 10,
-        category: food.category,
-        foodId: (food as any).id,
-        barcode: foodBarcode(food),
-        micros: addFiberMicros(scaleMicros((food as any).micros, factor), food as any, grams),
-      });
+      day.meals[mt].push(
+        stampDiaryItem(
+          {
+            name: food.name,
+            qty: grams,
+            kcal: Math.round((food.kcal || 0) * factor),
+            p: Math.round((food.protein || 0) * factor * 10) / 10,
+            f: Math.round((food.fat || 0) * factor * 10) / 10,
+            c: Math.round((food.carbs || 0) * factor * 10) / 10,
+            category: food.category,
+            foodId: (food as any).id,
+            barcode: foodBarcode(food),
+            micros: addFiberMicros(scaleMicros((food as any).micros, factor), food as any, grams),
+          },
+          { source: 'db' },
+        ),
+      );
       data[selectedDate] = day;
       // FIX button-audit: без подтверждения записи не показываем «добавлено» —
       // при quota позиция остаётся только в памяти и после перезагрузки исчезнет.
@@ -265,6 +273,7 @@ export function useDiaryQueue({
           category: (item as any).category || 'other',
           foodId: (item as any).id,
           barcode: product.barcode,
+          source: 'barcode',
           micros: addFiberMicros(scaleMicros(item.micros, qty / 100), item as any, qty),
           confidence: 1,
         },
@@ -320,6 +329,7 @@ export function useDiaryQueue({
               foodId: item.foodId,
               micros: item.micros,
               confidence: item.confidence,
+              source: 'ocr',
             };
             if (result.foodId == null && catalogFood?.id) result.foodId = catalogFood.id;
             if (!result.category && catalogFood?.category) result.category = catalogFood.category;
@@ -621,22 +631,27 @@ export function useDiaryQueue({
         // У блюда нет foodId — витамины/минералы берём из состава (иначе целый
         // приём выпадает из отчёта). Состав уже пересчитан на итоговый вес.
         const recipeMicrosValue = recipeMeta ? recipeMicros(recipeMeta.components) : undefined;
-        day.meals[mt].push({
-          // qty — число граммов (как у полей типа DiaryMealItem.qty). Строки «250 г»
-          // остаются только в старых записях: читатели понимают оба формата.
-          name: item.name,
-          qty: q,
-          kcal: Math.round((item.kcal * q) / 100),
-          p: Math.round(((item.p * q) / 100) * 10) / 10,
-          f: Math.round(((item.f * q) / 100) * 10) / 10,
-          c: Math.round(((item.c * q) / 100) * 10) / 10,
-          category: item.category,
-          foodId: item.foodId,
-          barcode: item.barcode,
-          micros: recipeMicrosValue ?? item.micros,
-          qualityScore,
-          ...(recipeMeta ? { recipe: recipeMeta } : {}),
-        });
+        // Штамп сохранения (diary-item-stamp): время «сейчас», состояние продукта
+        // из FOOD_DB и источник из очереди; confidence пробрасываем, иначе бейдж ⚠
+        // в MealCard после сохранения терял смысл.
+        day.meals[mt].push(
+          stampDiaryItem({
+            name: item.name,
+            qty: q,
+            kcal: Math.round((item.kcal * q) / 100),
+            p: Math.round(((item.p * q) / 100) * 10) / 10,
+            f: Math.round(((item.f * q) / 100) * 10) / 10,
+            c: Math.round(((item.c * q) / 100) * 10) / 10,
+            category: item.category,
+            foodId: item.foodId,
+            barcode: item.barcode,
+            source: item.source,
+            confidence: item.confidence,
+            micros: recipeMicrosValue ?? item.micros,
+            qualityScore,
+            ...(recipeMeta ? { recipe: recipeMeta } : {}),
+          }),
+        );
       });
       data[selectedDate] = day;
       // FIX button-audit: на провале записи очередь и OCR-текст НЕ чистим —
@@ -681,6 +696,7 @@ export function useDiaryQueue({
         f: Math.round((+customFoodF || 0) * 10) / 10,
         c: Math.round((+customFoodC || 0) * 10) / 10,
         qty: 100,
+        source: 'manual',
       },
     ]);
     setCustomFoodName('');

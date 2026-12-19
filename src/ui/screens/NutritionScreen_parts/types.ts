@@ -16,6 +16,12 @@ export interface DiaryItem {
   barcode?: string;
   micros?: Record<string, number>;
   confidence?: number;
+  /** Источник КБЖУ для бейджа в дневнике: db/barcode/label_photo/ocr/vision/manual/plan. */
+  source?: string;
+  /** Время приёма 'HH:MM' — ставится при сохранении в дневник (diary-item-stamp). */
+  time?: string;
+  /** Состояние продукта из FOOD_DB: сырое/готовое/сухое/… (граммы — про него). */
+  foodState?: string;
   qtyGrams?: number;
   /** Состав рецепта: название блюда + продукты с КБЖУ каждого. */
   recipe?: DiaryRecipeMeta;

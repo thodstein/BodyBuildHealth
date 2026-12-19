@@ -95,9 +95,13 @@ public class HeSpeechPlugin extends Plugin {
             resolveCaps(call);
             return;
         }
-        // Движок TTS поднимается асинхронно: даём ему 700 мс, потом отвечаем
+        // Движок TTS поднимается асинхронно: даём ему время, потом отвечаем
         // правдой (false), а не обещанием.
+        // Повторный вызов capabilities(), пока ждём onInit, не должен оставлять
+        // прошлый PluginCall без ответа навсегда: отвечаем ему текущим состоянием.
+        PluginCall previous = pendingCaps;
         pendingCaps = call;
+        if (previous != null) resolveCaps(previous);
         final int token = ++capsToken;
         main.postDelayed(new Runnable() {
             @Override
@@ -107,7 +111,7 @@ public class HeSpeechPlugin extends Plugin {
                 pendingCaps = null;
                 if (waiting != null) resolveCaps(waiting);
             }
-        }, 700);
+        }, 1200);
     }
 
     private void resolveCaps(PluginCall call) {
@@ -130,6 +134,9 @@ public class HeSpeechPlugin extends Plugin {
     @Override
     public void load() {
         current = this;
+        // Прогреваем TTS сразу при регистрации плагина: тогда первый же
+        // capabilities() отвечает synthesis=true, а не ждёт асинхронный onInit.
+        ensureTts();
     }
 
     private SharedPreferences prefs() {

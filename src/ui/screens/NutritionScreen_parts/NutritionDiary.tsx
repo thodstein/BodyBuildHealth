@@ -33,6 +33,12 @@ import { QualityInsights } from './diary/QualityInsights';
 import { WeekView } from './diary/WeekView';
 import { FrequentFoodsPanel } from './diary/FrequentFoodsPanel';
 import { clampItemGrams } from './diary/portion-limits';
+import { stampDiaryItem } from './diary/diary-item-stamp';
+import { TrainingTimelineCard } from './diary/TrainingTimelineCard';
+import { StimulantCard } from './diary/StimulantCard';
+import { MonthHeatCard } from './diary/MonthHeatCard';
+import { WeightGoalHint } from './diary/WeightGoalHint';
+import { getWeightLog } from '../../../engines/profile-store';
 
 export type { FoodItemLike } from './types';
 
@@ -187,6 +193,8 @@ export const NutritionDiary: React.FC<{
     setEditItem,
     editQty,
     setEditQty,
+    editTime,
+    setEditTime,
     editTargetMeal,
     setEditTargetMeal,
     copySource,
@@ -269,10 +277,18 @@ export const NutritionDiary: React.FC<{
     }
   }, [w, a, weight, age]);
 
-  const mpsSummary = useMemo(
-    () => analyzeDailyMpsDistribution(dayMeals, userProfileData),
-    [dayMeals, userProfileData],
-  );
+  const mpsSummary = useMemo(() => analyzeDailyMpsDistribution(dayMeals, userProfileData), [dayMeals, userProfileData]);
+
+  /** История веса (канон he_weight_log) для подсказки по цели — только чтение, цель не трогаем. */
+  const weightEntriesForHint = useMemo(() => {
+    try {
+      return getWeightLog()
+        .filter((e: any) => e && typeof e.weight === 'number' && Number.isFinite(e.weight) && e.date)
+        .map((e: any) => ({ date: String(e.date).slice(0, 10), weight: Number(e.weight) }));
+    } catch {
+      return [];
+    }
+  }, [refreshKey]);
 
   const readDateWater = useCallback((isoDate: string): number => {
     try {
@@ -350,15 +366,18 @@ export const NutritionDiary: React.FC<{
       : { meals: {} as Record<string, any[]> };
     day.meals[targetMeal] = [
       ...(day.meals[targetMeal] || []),
-      {
-        name: itemName,
-        qty: 100,
-        kcal,
-        p,
-        f,
-        c,
-        category: 'quick_macros',
-      },
+      stampDiaryItem(
+        {
+          name: itemName,
+          qty: 100,
+          kcal,
+          p,
+          f,
+          c,
+          category: 'quick_macros',
+        },
+        { source: 'manual' },
+      ),
     ];
     data[selectedDate] = day;
     if (saveDiary(data) === false) {
@@ -410,7 +429,9 @@ export const NutritionDiary: React.FC<{
       for (const [meal, items] of Object.entries(meals)) {
         if (!Array.isArray(items)) continue;
         for (const item of items) {
-          const name = String(item?.name || '').toLowerCase().replace(/ё/g, 'е');
+          const name = String(item?.name || '')
+            .toLowerCase()
+            .replace(/ё/g, 'е');
           if (!name) continue;
           if (tokens.every((t) => name.includes(t))) {
             out.push({ date, meal, item });
@@ -429,10 +450,10 @@ export const NutritionDiary: React.FC<{
         ? { ...data[selectedDate], meals: { ...(data[selectedDate].meals || {}) } }
         : { meals: {} as Record<string, any[]> };
       const targetMeal = hit.meal || mealType || 'Перекус';
-      day.meals[targetMeal] = [
-        ...(day.meals[targetMeal] || []),
-        JSON.parse(JSON.stringify(hit.item)),
-      ];
+      // Из истории: время — СЕЙЧАС (не время исходной записи), источник оригинала сохраняем.
+      const historyClone = JSON.parse(JSON.stringify(hit.item));
+      delete historyClone.time;
+      day.meals[targetMeal] = [...(day.meals[targetMeal] || []), stampDiaryItem(historyClone)];
       data[selectedDate] = day;
       if (saveDiary(data) === false) {
         showToast(DIARY_SAVE_FAILED_TOAST);
@@ -634,7 +655,7 @@ export const NutritionDiary: React.FC<{
         ? { ...data[selectedDate], meals: { ...(data[selectedDate].meals || {}) } }
         : { meals: {} as Record<string, any[]> };
       const target = meal || 'Перекус';
-      day.meals[target] = [...(day.meals[target] || []), { ...food }];
+      day.meals[target] = [...(day.meals[target] || []), stampDiaryItem({ ...food })];
       data[selectedDate] = day;
       if (!saveDiary(data)) {
         showToast(DIARY_SAVE_FAILED_TOAST);
@@ -992,10 +1013,7 @@ export const NutritionDiary: React.FC<{
       </div>
 
       {tab === 'day' && (
-        <div
-          className="nd-day-quick-bio"
-          style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}
-        >
+        <div className="nd-day-quick-bio" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
           {/* Быстрый трекер воды за выбранный день */}
           <div
             className="nd-water-card"
@@ -1014,7 +1032,15 @@ export const NutritionDiary: React.FC<{
                 {dayWaterMl} / {waterTargetMl} мл ({Math.round((dayWaterMl / Math.max(1, waterTargetMl)) * 100)}%)
               </span>
             </div>
-            <div style={{ height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginBottom: 8 }}>
+            <div
+              style={{
+                height: 4,
+                borderRadius: 2,
+                background: 'rgba(255,255,255,0.08)',
+                overflow: 'hidden',
+                marginBottom: 8,
+              }}
+            >
               <div
                 style={{
                   height: '100%',
@@ -1086,6 +1112,8 @@ export const NutritionDiary: React.FC<{
             </div>
           </div>
 
+          <StimulantCard selectedDate={selectedDate} />
+
           {/* Суточное анаболическое распределение белка (MPS / лейцин) */}
           {mpsSummary.totalMeals > 0 && mpsSummary.totalProteinG > 0 && (
             <div
@@ -1097,8 +1125,18 @@ export const NutritionDiary: React.FC<{
                 border: `1px solid ${mpsSummary.grade === 'A' ? 'rgba(0,230,138,0.18)' : 'rgba(139,92,246,0.18)'}`,
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: mpsSummary.grade === 'A' ? '#00e68a' : '#c4b5fd' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span
+                  style={{ fontSize: 11, fontWeight: 700, color: mpsSummary.grade === 'A' ? '#00e68a' : '#c4b5fd' }}
+                >
                   🧬 Импульсы MPS: {mpsSummary.anabolicMeals}/{mpsSummary.targetAnabolicMeals} приёмов ≥ mTOR
                 </span>
                 <span style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.78)' }}>
@@ -1110,6 +1148,8 @@ export const NutritionDiary: React.FC<{
               </div>
             </div>
           )}
+
+          <TrainingTimelineCard selectedDate={selectedDate} dayMeals={dayMeals} onAddToMeal={handleAddToMeal} />
 
           {/* Быстрый ввод макросов (Quick-Add КБЖУ без поиска продукта) */}
           <div
@@ -1398,8 +1438,13 @@ export const NutritionDiary: React.FC<{
                             {hit.item.name}
                           </div>
                           <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
-                            {shortRuDate(hit.date)} · {hit.meal} · {typeof hit.item.qty === 'number' ? `${Math.round(hit.item.qty)}г` : hit.item.qty || '100г'} ·{' '}
-                            <span style={{ color: '#00e68a', fontWeight: 700 }}>{Math.round(hit.item.kcal || 0)} ккал</span> (Б {hit.item.p || 0} / Ж {hit.item.f || 0} / У {hit.item.c || 0})
+                            {shortRuDate(hit.date)} · {hit.meal} ·{' '}
+                            {typeof hit.item.qty === 'number' ? `${Math.round(hit.item.qty)}г` : hit.item.qty || '100г'}{' '}
+                            ·{' '}
+                            <span style={{ color: '#00e68a', fontWeight: 700 }}>
+                              {Math.round(hit.item.kcal || 0)} ккал
+                            </span>{' '}
+                            (Б {hit.item.p || 0} / Ж {hit.item.f || 0} / У {hit.item.c || 0})
                           </div>
                         </div>
                         <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
@@ -1781,6 +1826,8 @@ export const NutritionDiary: React.FC<{
               title="Микронутриенты"
               sub="витамины · минералы · клетчатка"
               color="#22c55e"
+              collapsible
+              defaultOpen={false}
             >
               <div
                 className="nd-micros"
@@ -2094,6 +2141,8 @@ export const NutritionDiary: React.FC<{
             title="Качество дня"
             sub="полезность · настроение · паттерны"
             color="#a78bfa"
+            collapsible
+            defaultOpen={false}
           >
             {dayQuality && dayQuality.scoredCount > 0 && (
               <div
@@ -2202,6 +2251,8 @@ export const NutritionDiary: React.FC<{
               title="Аналитика"
               sub="баланс · динамика · топ продуктов"
               color="#8b5cf6"
+              collapsible
+              defaultOpen={false}
             >
               <NutritionDiaryCharts
                 dayMeals={dayMeals}
@@ -2236,6 +2287,21 @@ export const NutritionDiary: React.FC<{
                 `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`,
               )
             }
+          />
+          <MonthHeatCard
+            diaryData={diaryData}
+            targetKcal={targets?.kcal || 2500}
+            selectedDate={selectedDate}
+            onSelectDate={(d) => {
+              setSelectedDate(d);
+              setTab('day');
+            }}
+          />
+          <WeightGoalHint
+            diaryData={diaryData}
+            weightEntries={weightEntriesForHint}
+            targetKcal={targets?.kcal || 2500}
+            goal={goal}
           />
         </DiarySection>
       )}
@@ -2323,7 +2389,9 @@ export const NutritionDiary: React.FC<{
                     }
                   }}
                   onBlur={() => {
-                    const clamped = clampItemGrams(Math.round(parseFloat(editQtyText.replace(',', '.')) || editQty || 10));
+                    const clamped = clampItemGrams(
+                      Math.round(parseFloat(editQtyText.replace(',', '.')) || editQty || 10),
+                    );
                     setEditQty(clamped);
                     setEditQtyText(String(clamped));
                   }}
@@ -2387,6 +2455,47 @@ export const NutritionDiary: React.FC<{
                   {v}г
                 </button>
               ))}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>🕐 Время приёма:</span>
+              <input
+                type="time"
+                value={editTime}
+                onChange={(e) => setEditTime(e.target.value)}
+                aria-label="Время приёма"
+                className="nd-edittime"
+                style={{
+                  flex: 1,
+                  minHeight: 44,
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  background: '#202023',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  color: '#fff',
+                  fontSize: 14,
+                  outline: 'none',
+                }}
+              />
+              {editTime && (
+                <button
+                  type="button"
+                  onClick={() => setEditTime('')}
+                  aria-label="Сбросить время приёма"
+                  className="nd-edittime-clear"
+                  style={{
+                    minWidth: 44,
+                    minHeight: 44,
+                    borderRadius: 10,
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    background: '#202023',
+                    color: 'rgba(255,255,255,0.7)',
+                    cursor: 'pointer',
+                    fontSize: 13,
+                  }}
+                >
+                  ✕
+                </button>
+              )}
             </div>
             <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginBottom: 12, textAlign: 'center' }}>
               →{' '}
@@ -3179,7 +3288,14 @@ export const NutritionDiary: React.FC<{
               backdropFilter: 'blur(20px)',
             }}
           >
-            <div style={{ fontSize: 14, fontWeight: 800, color: pendingConfirm.danger ? '#ef4444' : '#fbbf24', marginBottom: 8 }}>
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 800,
+                color: pendingConfirm.danger ? '#ef4444' : '#fbbf24',
+                marginBottom: 8,
+              }}
+            >
               {pendingConfirm.title}
             </div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.78)', lineHeight: 1.5, marginBottom: 16 }}>
