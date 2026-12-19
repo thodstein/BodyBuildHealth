@@ -58,7 +58,7 @@ export const MAX_BACKUP_NOTE_MEDIA_BYTES = 20 * 1024 * 1024;
 export interface NoteMediaBackupRecord {
   id: string;
   noteId: string;
-  kind: 'photo' | 'audio';
+  kind: 'photo' | 'audio' | 'pdf' | 'scan';
   mime: string;
   size: number;
   durationMs?: number;
@@ -67,6 +67,10 @@ export interface NoteMediaBackupRecord {
   /** Байты файла в base64 (переживают JSON без потерь). */
   data: string;
 }
+
+/** Вид вложения из бэкапа (старые копии знали только photo/audio). */
+const backupMediaKind = (v: unknown): NoteMediaBackupRecord['kind'] =>
+  v === 'audio' ? 'audio' : v === 'pdf' ? 'pdf' : v === 'scan' ? 'scan' : 'photo';
 
 export interface AppBackup {
   app: 'health-engine';
@@ -199,7 +203,7 @@ export async function collectBackup(opts?: { maxPhotoBytes?: number; maxNoteMedi
       noteMedia.push({
         id: row.id,
         noteId: row.noteId || '',
-        kind: row.kind === 'audio' ? 'audio' : 'photo',
+        kind: backupMediaKind(row.kind),
         mime: row.mime || 'application/octet-stream',
         size: Number.isFinite(row.size) ? row.size : bytes.byteLength,
         ...(typeof row.durationMs === 'number' ? { durationMs: row.durationMs } : {}),
@@ -887,7 +891,7 @@ export async function importBackup(b: AppBackup): Promise<ImportBackupResult> {
         const saved = await saveNoteMedia({
           id: rec.id.slice(0, 80),
           noteId: String(rec.noteId || '').slice(0, 80),
-          kind: rec.kind === 'audio' ? 'audio' : 'photo',
+          kind: backupMediaKind(rec.kind),
           mime: String(rec.mime || 'application/octet-stream').slice(0, 80),
           size: Number.isFinite(rec.size) ? rec.size : bytes.length,
           ...(Number.isFinite(rec.durationMs) ? { durationMs: rec.durationMs as number } : {}),

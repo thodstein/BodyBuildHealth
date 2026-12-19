@@ -17,6 +17,7 @@
  *  • парсер терпимый, чужая версия/битый JSON → пусто, без исключений.
  */
 import { isIsoDate, localIsoDate, shiftIsoDate } from '../../core/local-date';
+import { hashPin, pinAlgoAvailable, type CoachPinAlgo } from './coach-lock.engine';
 
 export const COACH_NOTES_KEY = 'he_coach_notes';
 export const COACH_NOTES_MAX = 500;
@@ -55,6 +56,39 @@ export const COACH_NOTE_FOLDER_COLORS = [
   'purple',
   'pink',
 ] as const;
+/** Потолок длины текстового условия умной папки. */
+export const COACH_NOTE_SMART_QUERY_MAX = 200;
+
+/** Приоритет в правилах умной папки (`medium` соответствует `normal` заметки). */
+export type CoachNoteSmartPriority = 'high' | 'medium' | 'low';
+
+/**
+ * Правила умной папки-представления: заметка совпадает с папкой, если
+ * удовлетворяет всем заполненным условиям. Пустые поля игнорируются.
+ */
+export interface CoachNoteFolderSmart {
+  tag?: string;
+  hasReminder?: boolean;
+  hasAttachments?: boolean;
+  priority?: CoachNoteSmartPriority;
+  query?: string;
+}
+
+/** Отдельный устройственный ключ: соль и хэш PIN заметок (не сам PIN). */
+export const COACH_NOTE_LOCK_KEY = 'he_coach_notes_lock';
+/** Заметки блокируются 4-значным PIN. */
+export const COACH_NOTE_PIN_LENGTH = 4;
+
+export type CoachNotePinError = 'nondigit' | 'length' | null;
+
+export interface CoachNoteLockSettings {
+  version: 1;
+  enabled: boolean;
+  algo: CoachPinAlgo;
+  salt: string;
+  hash: string;
+  updatedAt: string;
+}
 
 export interface CoachNoteChecklistItem {
   id: string;
@@ -62,7 +96,7 @@ export interface CoachNoteChecklistItem {
   done: boolean;
 }
 
-export type CoachNoteAttachmentKind = 'photo' | 'audio';
+export type CoachNoteAttachmentKind = 'photo' | 'audio' | 'pdf' | 'scan';
 
 /**
  * Вложение заметки — только метаданные. `id` — ключ записи в IndexedDB;
@@ -124,6 +158,12 @@ export interface CoachNote {
    * Физически удаляет только purge — так случайное удаление обратимо.
    */
   deletedAt?: string | null;
+  /**
+   * Заметка под PIN-замком: список и поиск не показывают её текст, а редактор
+   * просит PIN. Хранится только флаг; соль/хэш PIN — в `he_coach_notes_lock`.
+   * Отсутствие поля/`false` — обычная открытая заметка (совместимо со старыми).
+   */
+  locked?: boolean;
 }
 
 /** Порядок сортировки заметок внутри групп закреплённых/обычных. */
@@ -155,6 +195,12 @@ export interface CoachNoteFolder {
   name: string;
   /** Цвет из безопасной палитры (`COACH_NOTE_FOLDER_COLORS`) или hex `#rgb`/`#rrggbb`. */
   color?: string;
+  /**
+   * Правила умной папки. Нет поля — обычная папка-контейнер (старые записи
+   * читаются как есть). Умная папка — живое представление по правилам, а не
+   * место хранения заметок.
+   */
+  smart?: CoachNoteFolderSmart;
   createdAt: string;
   updatedAt: string;
 }
@@ -281,6 +327,28 @@ export function normalizeNoteFolderColor(v: unknown): string | undefined {
 }
 
 /**
+ * Правила умной папки: терпимый разбор и валидация. Тег чистится как тег
+ * заметки (`#` снимается, дедуп не нужен), приоритет — только `high`/`medium`/
+ * `low` (`normal` понимаем как `medium`), булевы условия храним только когда
+ * `true`. Без единого условия → undefined (папка не умная).
+ */
+export function normalizeNoteFolderSmart(v: unknown): CoachNoteFolderSmart | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const r = v as Record<string, unknown>;
+  const out: CoachNoteFolderSmart = {};
+  const tag = normalizeNoteTags(r.tag !== undefined ? [r.tag] : [])[0];
+  if (tag) out.tag = tag;
+  if (r.hasReminder === true) out.hasReminder = true;
+  if (r.hasAttachments === true) out.hasAttachments = true;
+  const rawPriority = typeof r.priority === 'string' ? r.priority.trim().toLowerCase() : '';
+  if (rawPriority === 'high' || rawPriority === 'medium' || rawPriority === 'low') out.priority = rawPriority;
+  else if (rawPriority === 'normal') out.priority = 'medium';
+  const query = text(r.query, COACH_NOTE_SMART_QUERY_MAX);
+  if (query) out.query = query;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
  * Время напоминания `HH:MM` (локальное, 00:00–23:59). Принимаем и `H:MM`,
  * нормализуем час к двум цифрам; пусто/битое/вне диапазона → null.
  */
@@ -310,7 +378,8 @@ export function coachNoteDueBucket(note: Pick<CoachNote, 'dueAt'>, today: string
 }
 
 /**
- * Терпимый парсер вложений: id обязателен, mime — только image/* или audio/*,
+ * Терпимый парсер вложений: id обязателен, mime — только image/* или audio/*
+ * (фото/скан — image/*, аудио — audio/*) либо application/pdf для PDF;
  * размер больше потолка выбрасывается (иначе метаданные ссылались бы на файл,
  * которого в хранилище нет). Лимит на заметку сохраняется.
  */
@@ -324,16 +393,26 @@ export function normalizeAttachments(raw: unknown): CoachNoteAttachment[] {
     const a = row as Partial<CoachNoteAttachment> & Record<string, unknown>;
     const mime = text(a.mime, 60).toLowerCase();
     const kind: CoachNoteAttachmentKind | null =
-      a.kind === 'photo' || a.kind === 'audio'
+      a.kind === 'photo' || a.kind === 'audio' || a.kind === 'pdf' || a.kind === 'scan'
         ? a.kind
-        : mime.startsWith('image/')
-          ? 'photo'
-          : mime.startsWith('audio/')
-            ? 'audio'
-            : null;
-    if (!kind || !/^(image|audio)\/[a-z0-9.+-]+$/i.test(mime)) continue;
-    if (kind === 'photo' && !mime.startsWith('image/')) continue;
-    if (kind === 'audio' && !mime.startsWith('audio/')) continue;
+        : mime === 'application/pdf'
+          ? 'pdf'
+          : mime.startsWith('image/')
+            ? 'photo'
+            : mime.startsWith('audio/')
+              ? 'audio'
+              : null;
+    if (!kind) continue;
+    if (kind === 'pdf') {
+      if (mime !== 'application/pdf') continue;
+    } else if (!/^(image|audio)\/[a-z0-9.+-]+$/i.test(mime)) {
+      continue;
+    }
+    if (kind === 'photo' || kind === 'scan') {
+      if (!mime.startsWith('image/')) continue;
+    } else if (kind === 'audio') {
+      if (!mime.startsWith('audio/')) continue;
+    }
     const sizeRaw = Number(a.size);
     const size = Number.isFinite(sizeRaw) && sizeRaw > 0 ? Math.round(sizeRaw) : 0;
     if (size > COACH_NOTE_ATTACHMENT_BYTES_MAX) continue;
@@ -370,6 +449,45 @@ export function noteAttachmentIds(note: CoachNote): string[] {
   return noteAttachments(note).map((a) => a.id);
 }
 
+/** Текст, по которому ищет заметка: заголовок, тело, пункты чек-листа, теги. */
+function noteSearchText(note: CoachNote): string {
+  const checkText = normalizeChecklist(note.checklist)
+    .map((c) => c.text)
+    .join(' ');
+  return `${note.title} ${note.body} ${checkText} ${noteTags(note).join(' ')}`.toLowerCase();
+}
+
+function matchesSmartCriteria(note: CoachNote, smart: CoachNoteFolderSmart): boolean {
+  if (smart.tag) {
+    const key = smart.tag.toLowerCase();
+    if (!noteTags(note).some((t) => t.toLowerCase() === key)) return false;
+  }
+  if (smart.hasReminder) {
+    // Напоминание имеет смысл только при валидном сроке (без него время не хранится).
+    if (!parseDueAt(note.dueAt)) return false;
+  }
+  if (smart.hasAttachments) {
+    if (noteAttachments(note).length === 0) return false;
+  }
+  if (smart.priority) {
+    const want: CoachNotePriority = smart.priority === 'medium' ? 'normal' : smart.priority;
+    if (parsePriority(note.priority) !== want) return false;
+  }
+  if (smart.query) {
+    // Текстовая часть умной папки не раскрывает содержимое заблокированных заметок.
+    if (note.locked === true) return false;
+    const q = smart.query.replace(/^#+/, '').trim().toLowerCase();
+    if (q && !noteSearchText(note).includes(q)) return false;
+  }
+  return true;
+}
+
+/** Совпадает ли заметка с правилами умной папки (пустые правила — совпадает). */
+export function noteMatchesSmart(note: CoachNote, smart: CoachNoteFolderSmart | null | undefined): boolean {
+  const criteria = normalizeNoteFolderSmart(smart);
+  return criteria ? matchesSmartCriteria(note, criteria) : true;
+}
+
 function normalizeNote(raw: unknown): CoachNote | null {
   if (!raw || typeof raw !== 'object') return null;
   const n = raw as Partial<CoachNote> & Record<string, unknown>;
@@ -385,6 +503,7 @@ function normalizeNote(raw: unknown): CoachNote | null {
   const remindTime = dueAt ? normalizeRemindTime(n.remindTime) : null;
   const priority = parsePriority(n.priority);
   const deletedAt = typeof n.deletedAt === 'string' ? text(n.deletedAt, 40) : '';
+  const locked = n.locked === true;
   if (!id || (!title && !body && checklist.length === 0 && attachments.length === 0)) return null;
   const createdAt = text(n.createdAt, 40) || nowIso();
   return {
@@ -402,9 +521,10 @@ function normalizeNote(raw: unknown): CoachNote | null {
     updatedAt: text(n.updatedAt, 40) || createdAt,
     checklist,
     attachments,
-    // старые сохранения без тегов/корзины читаются как раньше — поля не появляются
+    // старые сохранения без тегов/корзины/замка читаются как раньше — поля не появляются
     ...(tags.length ? { tags } : {}),
     ...(deletedAt ? { deletedAt } : {}),
+    ...(locked ? { locked: true } : {}),
   };
 }
 
@@ -600,11 +720,13 @@ function normalizeCoachNoteFolder(raw: unknown, usedIds?: Set<string>): CoachNot
     }
   }
   const color = normalizeNoteFolderColor(r.color);
+  const smart = normalizeNoteFolderSmart(r.smart);
   const createdAt = text(r.createdAt, 40) || nowIso();
   return {
     id,
     name,
     ...(color ? { color } : {}),
+    ...(smart ? { smart } : {}),
     createdAt,
     updatedAt: text(r.updatedAt, 40) || createdAt,
   };
@@ -730,7 +852,7 @@ function normalizeFolderName(v: unknown): string {
 
 export function addCoachNoteFolder(
   store: CoachNoteFolderStore,
-  input: { name?: string; color?: string | null },
+  input: { name?: string; color?: string | null; smart?: CoachNoteFolderSmart | null },
   opts: { id?: string; now?: string } = {},
 ): AddCoachNoteFolderResult {
   const name = normalizeFolderName(input.name);
@@ -744,10 +866,12 @@ export function addCoachNoteFolder(
   const provided = opts.id !== undefined ? normalizeNoteFolderId(opts.id) : null;
   const id = provided && !store.items.some((f) => f.id === provided) ? provided : nextCoachNoteFolderId(store, { now });
   const color = normalizeNoteFolderColor(input.color);
+  const smart = normalizeNoteFolderSmart(input.smart);
   const folder: CoachNoteFolder = {
     id,
     name,
     ...(color ? { color } : {}),
+    ...(smart ? { smart } : {}),
     createdAt: now,
     updatedAt: now,
   };
@@ -757,7 +881,7 @@ export function addCoachNoteFolder(
 export function updateCoachNoteFolder(
   store: CoachNoteFolderStore,
   id: string,
-  patch: { name?: string; color?: string | null },
+  patch: { name?: string; color?: string | null; smart?: CoachNoteFolderSmart | null },
   opts: { now?: string } = {},
 ): UpdateCoachNoteFolderResult {
   const idx = store.items.findIndex((f) => f.id === id);
@@ -770,11 +894,20 @@ export function updateCoachNoteFolder(
   }
   const prevColor = normalizeNoteFolderColor(prev.color);
   const color = patch.color === undefined ? prevColor : normalizeNoteFolderColor(patch.color);
-  if (name === prev.name && color === prevColor) return { store, folder: prev, error: null };
+  const prevSmart = normalizeNoteFolderSmart(prev.smart);
+  const smart = patch.smart === undefined ? prevSmart : normalizeNoteFolderSmart(patch.smart);
+  if (
+    name === prev.name &&
+    color === prevColor &&
+    JSON.stringify(prevSmart ?? null) === JSON.stringify(smart ?? null)
+  ) {
+    return { store, folder: prev, error: null };
+  }
   const folder: CoachNoteFolder = {
     id: prev.id,
     name,
     ...(color ? { color } : {}),
+    ...(smart ? { smart } : {}),
     createdAt: prev.createdAt,
     updatedAt: opts.now ?? nowIso(),
   };
@@ -817,21 +950,32 @@ export interface CoachNoteFolderWithCount extends CoachNoteFolder {
   count: number;
 }
 
-/** Реестр папок с числом заметок (по умолчанию живых; корзина — по `includeDeleted`). */
+/**
+ * Реестр папок с числом заметок (по умолчанию живых; корзина — по
+ * `includeDeleted`). Для умной папки счётчик — число заметок, совпадающих с её
+ * правилами (живое представление), а не привязанных к id папки.
+ */
 export function collectCoachNoteFolders(
   folders: CoachNoteFolderSource,
   notes: CoachNotesStore,
   opts: { includeDeleted?: boolean } = {},
 ): CoachNoteFolderWithCount[] {
   const items = normalizeFolderSource(folders);
+  const scoped: CoachNote[] = [];
   const counts = new Map<string, number>();
   for (const n of notes.items) {
     if (!opts.includeDeleted && isCoachNoteDeleted(n)) continue;
+    scoped.push(n);
     const fid = normalizeNoteFolderId(n.folderId);
     if (!fid) continue;
     counts.set(fid, (counts.get(fid) ?? 0) + 1);
   }
-  return items.map((f) => ({ ...f, count: counts.get(f.id) ?? 0 }));
+  const smartCounts = new Map<string, number>();
+  for (const f of items) {
+    if (!f.smart) continue;
+    smartCounts.set(f.id, scoped.filter((n) => matchesSmartCriteria(n, f.smart as CoachNoteFolderSmart)).length);
+  }
+  return items.map((f) => ({ ...f, count: f.smart ? (smartCounts.get(f.id) ?? 0) : (counts.get(f.id) ?? 0) }));
 }
 
 interface FolderMergeInternal extends CoachNoteFolderMergeResult {
@@ -1020,6 +1164,8 @@ export function addCoachNote(
     attachments?: CoachNoteAttachment[];
     /** Теги заметки (без `#`; лимиты и дедуп — в `normalizeNoteTags`). */
     tags?: string[];
+    /** Заметка под PIN-замком (по умолчанию открытая). */
+    locked?: boolean;
   },
   opts: { id?: string; now?: string } = {},
 ): AddCoachNoteResult {
@@ -1056,6 +1202,7 @@ export function addCoachNote(
     checklist,
     attachments,
     ...(tags.length ? { tags } : {}),
+    ...(input.locked === true ? { locked: true } : {}),
   };
   return { store: { version: 1, items: [note, ...store.items] }, note, error: null };
 }
@@ -1084,6 +1231,8 @@ export function updateCoachNote(
     checklist?: CoachNoteChecklistItem[];
     attachments?: CoachNoteAttachment[];
     tags?: string[];
+    /** PIN-замок заметки (`undefined` — не менять; `false` снимает поле). */
+    locked?: boolean;
   },
   opts: { now?: string } = {},
 ): CoachNotesStore {
@@ -1111,9 +1260,12 @@ export function updateCoachNote(
       : patch.remindTime === undefined
         ? normalizeRemindTime(prev.remindTime)
         : normalizeRemindTime(patch.remindTime);
+  const prevLocked = prev.locked === true;
+  const locked = patch.locked === undefined ? prevLocked : patch.locked === true;
+  const { locked: _prevLocked, ...prevRest } = prev;
   const items = [...store.items];
   items[idx] = {
-    ...prev,
+    ...prevRest,
     title,
     body,
     athleteId: patch.athleteId === undefined ? prev.athleteId : text(patch.athleteId, 80) || null,
@@ -1126,6 +1278,7 @@ export function updateCoachNote(
     checklist,
     attachments,
     tags,
+    ...(locked ? { locked: true } : {}),
     updatedAt: opts.now ?? nowIso(),
   };
   return { version: 1, items };
@@ -1219,6 +1372,31 @@ export function toggleCoachNotePin(store: CoachNotesStore, id: string): CoachNot
   return { version: 1, items };
 }
 
+/** Поставить/снять PIN-замок заметки (через `updateCoachNote`, без правки текста). */
+export function setCoachNoteLocked(
+  store: CoachNotesStore,
+  id: string,
+  locked: boolean,
+  opts: { now?: string } = {},
+): CoachNotesStore {
+  return updateCoachNote(store, id, { locked: locked === true }, opts);
+}
+
+/**
+ * Снять PIN-замок со всех заметок. Используется при удалении PIN: иначе
+ * заблокированные заметки остались бы недоступны без возможности открыть их.
+ */
+export function unlockAllCoachNotes(store: CoachNotesStore): CoachNotesStore {
+  let changed = false;
+  const items = store.items.map((n) => {
+    if (n.locked !== true) return n;
+    changed = true;
+    const { locked: _locked, ...rest } = n;
+    return rest;
+  });
+  return changed ? { version: 1, items } : store;
+}
+
 /**
  * Закреплённые всегда сверху; внутри — по сроку (возрастание, без срока — в конец),
  * по приоритету (`high` первым, `low` последним), затем по выбранному порядку:
@@ -1273,7 +1451,9 @@ export function sortCoachNotes(items: CoachNote[], sortBy: CoachNoteSort = 'upda
  * но его можно найти точным `folderId`, если UI так решит).
  * Быстрые фильтры: `priority`, `pinned`, `checklist`, `due` (по сроку;
  * `today` можно зафиксировать в `opts.today` — локальный день `YYYY-MM-DD`).
- * Поиск по тексту не зависит от реестра папок и id папки не ищет.
+ * `smart` — правила умной папки (живое представление, комбинируется с
+ * остальными фильтрами). Поиск по тексту не зависит от реестра папок и id
+ * папки не ищет и НИКОГДА не матчит заблокированные заметки.
  */
 export function filterCoachNotes(
   store: CoachNotesStore,
@@ -1282,6 +1462,7 @@ export function filterCoachNotes(
     athleteId?: string | null;
     tag?: string | null;
     folderId?: string | null | 'none';
+    smart?: CoachNoteFolderSmart | null;
     deleted?: boolean;
     includeDeleted?: boolean;
     sort?: CoachNoteSort;
@@ -1334,14 +1515,12 @@ export function filterCoachNotes(
       return bucket === 'today' || bucket === 'week';
     });
   }
+  const smart = normalizeNoteFolderSmart(opts.smart);
+  if (smart) items = items.filter((n) => matchesSmartCriteria(n, smart));
   if (q) {
-    const hay = (n: CoachNote): string => {
-      const checkText = normalizeChecklist(n.checklist)
-        .map((c) => c.text)
-        .join(' ');
-      return `${n.title} ${n.body} ${checkText} ${noteTags(n).join(' ')}`.toLowerCase();
-    };
-    items = items.filter((n) => hay(n).includes(q));
+    // Заблокированная заметка не участвует в текстовом поиске: иначе поиск
+    // раскрывал бы её содержимое в обход PIN.
+    items = items.filter((n) => n.locked !== true && noteSearchText(n).includes(q));
   }
   return sortCoachNotes(items, opts.sort);
 }
@@ -1485,6 +1664,9 @@ export function duplicateCoachNote(store: CoachNotesStore, id: string, opts: { n
     checklist: normalizeChecklist(n.checklist),
     attachments,
     ...(tags.length ? { tags } : {}),
+    // Замок — часть состояния заметки: копия заблокированной заметки тоже
+    // заблокирована, иначе дублирование раскрывало бы её содержимое в списке.
+    ...(n.locked === true ? { locked: true } : {}),
   };
   return { version: 1, items: [note, ...store.items] };
 }
@@ -1504,6 +1686,183 @@ export function purgeCoachTrash(store: CoachNotesStore): CoachNotesStore {
 /** Сколько заметок привязано к атлету (для карточки атлета). Корзину не считаем. */
 export function countNotesForAthlete(store: CoachNotesStore, athleteId: string): number {
   return store.items.filter((n) => n.athleteId === athleteId && !isCoachNoteDeleted(n)).length;
+}
+
+/* ------------------------------------------------------------------ */
+/* PIN-блокировка заметок (отдельный ключ: соль + хэш, не сам PIN)      */
+/* ------------------------------------------------------------------ */
+
+export function emptyCoachNoteLockSettings(): CoachNoteLockSettings {
+  return {
+    version: 1,
+    enabled: false,
+    algo: pinAlgoAvailable(),
+    salt: '',
+    hash: '',
+    updatedAt: '',
+  };
+}
+
+/** Политика PIN заметок: ровно `COACH_NOTE_PIN_LENGTH` цифр. */
+export function notePinPolicyError(pin: string): CoachNotePinError {
+  if (typeof pin !== 'string' || !/^\d+$/.test(pin)) return 'nondigit';
+  if (pin.length !== COACH_NOTE_PIN_LENGTH) return 'length';
+  return null;
+}
+
+export function notePinPolicyErrorText(error: CoachNotePinError): string {
+  if (error === 'length') return `PIN — ровно ${COACH_NOTE_PIN_LENGTH} цифры.`;
+  if (error === 'nondigit') return 'PIN — только цифры.';
+  return '';
+}
+
+/** Нормализованный PIN: строка ровно из 4 цифр, иначе null. */
+export function normalizeNotePin(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const pin = v.trim();
+  return notePinPolicyError(pin) === null ? pin : null;
+}
+
+function randomNoteLockSalt(): string {
+  try {
+    const arr = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(arr);
+    return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+  }
+}
+
+/** Терпимый разбор настроек замка: битое/чужое значение → пустые настройки. */
+export function parseCoachNoteLockSettings(raw: string | null | undefined): CoachNoteLockSettings {
+  if (!raw) return emptyCoachNoteLockSettings();
+  try {
+    const parsed = JSON.parse(raw) as Partial<CoachNoteLockSettings> | null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.version !== 1) {
+      return emptyCoachNoteLockSettings();
+    }
+    const algo: CoachPinAlgo =
+      parsed.algo === 'pbkdf2-sha256' || parsed.algo === 'sha256' || parsed.algo === 'fnv1a'
+        ? parsed.algo
+        : pinAlgoAvailable();
+    const salt = text(parsed.salt, 128);
+    const hash = text(parsed.hash, 256);
+    const enabled = parsed.enabled === true && !!salt && !!hash;
+    return {
+      version: 1,
+      enabled,
+      algo,
+      salt: enabled ? salt : '',
+      hash: enabled ? hash : '',
+      updatedAt: text(parsed.updatedAt, 40),
+    };
+  } catch {
+    return emptyCoachNoteLockSettings();
+  }
+}
+
+export function readCoachNoteLockSettings(
+  storage: { getItem?: (k: string) => string | null } | null | undefined,
+): CoachNoteLockSettings {
+  if (!storage || typeof storage.getItem !== 'function') return emptyCoachNoteLockSettings();
+  try {
+    return parseCoachNoteLockSettings(storage.getItem(COACH_NOTE_LOCK_KEY));
+  } catch {
+    return emptyCoachNoteLockSettings();
+  }
+}
+
+/**
+ * Запись настроек замка с проверкой обратным чтением (как у реестра папок).
+ * В ключ попадают только соль/алгоритм/хэш — сам PIN не сохраняется никогда.
+ */
+export function writeCoachNoteLockSettings(
+  storage: { getItem?: (k: string) => string | null; setItem?: (k: string, v: string) => void } | null | undefined,
+  settings: CoachNoteLockSettings,
+): boolean {
+  if (!storage || typeof storage.setItem !== 'function') return false;
+  const enabled = settings.enabled === true && !!settings.salt && !!settings.hash;
+  const normalized: CoachNoteLockSettings = {
+    version: 1,
+    enabled,
+    algo: settings.algo,
+    salt: enabled ? text(settings.salt, 128) : '',
+    hash: enabled ? text(settings.hash, 256) : '',
+    updatedAt: text(settings.updatedAt, 40) || nowIso(),
+  };
+  const payload = JSON.stringify(normalized);
+  try {
+    storage.setItem(COACH_NOTE_LOCK_KEY, payload);
+    if (typeof storage.getItem === 'function' && storage.getItem(COACH_NOTE_LOCK_KEY) !== payload) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Есть ли настроенный PIN (соль + хэш) — без него заблокированные заметки не открыть. */
+export function hasCoachNotePin(settings: CoachNoteLockSettings | null | undefined): boolean {
+  return !!settings && settings.enabled === true && !!settings.salt && !!settings.hash;
+}
+
+/**
+ * Создать/сменить PIN: случайная соль + медленный хэш существующим помощником
+ * (`hashPin` из coach-lock.engine; при отсутствии WebCrypto — честный fallback).
+ */
+export async function createCoachNoteLock(
+  pin: string,
+  opts: { now?: string; salt?: string } = {},
+): Promise<{ settings: CoachNoteLockSettings | null; error: CoachNotePinError }> {
+  const policy = notePinPolicyError(pin);
+  if (policy) return { settings: null, error: policy };
+  const algo = pinAlgoAvailable();
+  const salt = text(opts.salt, 128) || randomNoteLockSalt();
+  const hash = await hashPin(pin, salt, algo);
+  return {
+    settings: {
+      version: 1,
+      enabled: true,
+      algo,
+      salt,
+      hash,
+      updatedAt: opts.now ?? nowIso(),
+    },
+    error: null,
+  };
+}
+
+/** Сравнение без раннего выхода по длине. */
+function noteLockSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+export async function verifyCoachNotePin(
+  settings: CoachNoteLockSettings | null | undefined,
+  pin: string,
+): Promise<boolean> {
+  if (!hasCoachNotePin(settings)) return false;
+  if (notePinPolicyError(pin)) return false;
+  const actual = settings as CoachNoteLockSettings;
+  const hash = await hashPin(pin, actual.salt, actual.algo);
+  return noteLockSafeEqual(hash, actual.hash);
+}
+
+/** Выключить PIN-замок (соль и хэш стираются; заметки разблокирует вызывающий). */
+export function disableCoachNoteLock(
+  settings: CoachNoteLockSettings,
+  opts: { now?: string } = {},
+): CoachNoteLockSettings {
+  return {
+    ...settings,
+    version: 1,
+    enabled: false,
+    salt: '',
+    hash: '',
+    updatedAt: opts.now ?? nowIso(),
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1535,8 +1894,10 @@ export function buildNotesExportJson(
     .filter((n) => !isCoachNoteDeleted(n))
     .map((n) => {
       const dueAt = parseDueAt(n.dueAt);
+      const { locked: rawLocked, ...rest } = n;
       return {
-        ...n,
+        ...rest,
+        ...(rawLocked === true ? { locked: true } : {}),
         dueAt,
         checklist: normalizeChecklist(n.checklist),
         tags: noteTags(n),
@@ -1597,6 +1958,7 @@ export function buildNotesMarkdown(
       meta.push(`Папка: ${escapeMdInline(name)}`);
     }
     if (n.pinned) meta.push('Закреплена');
+    if (n.locked === true) meta.push('Заблокирована PIN');
     const tags = noteTags(n);
     if (tags.length > 0) meta.push(`Теги: ${tags.map((t) => `#${escapeMdInline(t)}`).join(' ')}`);
     const dueAt = parseDueAt(n.dueAt);
@@ -1615,9 +1977,9 @@ export function buildNotesMarkdown(
     if (body) lines.push(body, '');
     const atts = noteAttachments(n);
     if (atts.length > 0) {
-      const list = atts
-        .map((a) => `${a.kind === 'photo' ? 'фото' : 'аудио'}${a.name ? ` «${a.name}»` : ''} (${a.size} Б)`)
-        .join(', ');
+      const kindLabel = (kind: CoachNoteAttachmentKind): string =>
+        kind === 'photo' ? 'фото' : kind === 'audio' ? 'аудио' : kind === 'pdf' ? 'PDF' : 'скан';
+      const list = atts.map((a) => `${kindLabel(a.kind)}${a.name ? ` «${a.name}»` : ''} (${a.size} Б)`).join(', ');
       lines.push(`Вложения (файлы не входят в Markdown): ${list}`, '');
     }
   }
@@ -1707,6 +2069,7 @@ function noteImportFingerprint(n: CoachNote): string {
     noteTags(n),
     normalizeNoteFolderId(n.folderId),
     dueAt ? normalizeRemindTime(n.remindTime) : null,
+    n.locked === true,
   ]);
 }
 
@@ -1768,8 +2131,11 @@ export function mergeCoachNotesImport(
   };
   const normalizeIncomingNote = (raw: CoachNote): CoachNote => {
     const dueAt = parseDueAt(raw.dueAt);
+    const locked = raw.locked === true;
+    const { locked: _rawLocked, ...rawRest } = raw;
     return {
-      ...raw,
+      ...rawRest,
+      ...(locked ? { locked: true } : {}),
       dueAt,
       folderId: resolveIncomingFolderId(raw.folderId),
       remindTime: dueAt ? normalizeRemindTime(raw.remindTime) : null,
@@ -1856,6 +2222,7 @@ const NOTE_REBASE_FIELDS = [
   'attachments',
   'tags',
   'deletedAt',
+  'locked',
 ] as const;
 
 const canonicalNotes = (store: CoachNotesStore): CoachNote[] => parseCoachNotes(serializeCoachNotes(store)).items;

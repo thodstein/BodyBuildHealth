@@ -227,7 +227,9 @@ function searchNotes(q: string, storage: Storage | null, mod: NotesMod): Profile
   // папки проверяем отдельно — они не входят в его haystack.
   const primary = mod.filterCoachNotes(store, { query: q, sort: 'updated' });
   const primaryIds = new Set(primary.map((n) => n.id));
-  const allSorted = mod.filterCoachNotes(store, { sort: 'updated' });
+  // Заблокированные заметки не участвуют в поиске по сроку/папке (иначе
+  // подзаголовок утёк бы телом/заголовком) — движок исключает их из текстового.
+  const allSorted = mod.filterCoachNotes(store, { sort: 'updated' }).filter((n) => n.locked !== true);
   const dueOnly = allSorted.filter((n) => !primaryIds.has(n.id) && dateHay(n.dueAt).toLowerCase().includes(q));
   const dueIds = new Set([...primaryIds, ...dueOnly.map((n) => n.id)]);
   const folderOnly = allSorted.filter((n) => !dueIds.has(n.id) && folderNameOf(n).toLowerCase().includes(q));
@@ -236,7 +238,7 @@ function searchNotes(q: string, storage: Storage | null, mod: NotesMod): Profile
     const tags = mod.noteTags(note);
     const due = formatIsoDateRu(note.dueAt);
     const folder = folderNameOf(note);
-    const body = snippet(note.body, 70);
+    const body = note.locked === true ? '' : snippet(note.body, 70);
     const subtitle = [
       folder ? `Папка: ${folder}` : '',
       due ? `Срок: ${due}` : '',
@@ -249,7 +251,10 @@ function searchNotes(q: string, storage: Storage | null, mod: NotesMod): Profile
     return {
       id: `note-${note.id}`,
       group: 'notes',
-      title: snippet(note.title, 120) || snippet(note.body, 70) || 'Без названия',
+      title:
+        note.locked === true
+          ? '🔒 Заблокировано'
+          : snippet(note.title, 120) || snippet(note.body, 70) || 'Без названия',
       subtitle: subtitle || 'Заметка',
       badge,
       icon: 'file',

@@ -44,6 +44,8 @@ import {
   COACH_NOTE_FOLDER_COLORS,
   COACH_NOTE_FOLDER_NAME_MAX,
   COACH_NOTE_FOLDERS_MAX,
+  COACH_NOTE_PIN_LENGTH,
+  COACH_NOTE_SMART_QUERY_MAX,
   COACH_NOTE_TAG_MAX,
   COACH_NOTE_TAGS_MAX,
   COACH_NOTE_TITLE_MAX,
@@ -58,12 +60,17 @@ import {
   collectCoachNoteFolders,
   collectCoachNoteTags,
   countLiveCoachNotes,
+  createCoachNoteLock,
+  disableCoachNoteLock,
   duplicateCoachNote,
   emptyCoachNoteFolders,
   filterCoachNotes,
+  hasCoachNotePin,
   isCoachNoteDeleted,
   mergeCoachNotesImport,
   nextCoachNoteId,
+  normalizeNoteFolderSmart,
+  normalizeNotePin,
   normalizeRemindTime,
   noteAttachmentIds,
   noteAttachments,
@@ -74,6 +81,7 @@ import {
   purgeCoachNote,
   purgeCoachTrash,
   readCoachNoteFolders,
+  readCoachNoteLockSettings,
   readCoachNotesResult,
   rebaseCoachNotes,
   removeCoachNoteFolder,
@@ -83,21 +91,27 @@ import {
   toggleNoteChecklistItem,
   trashCoachNote,
   trashCoachNotes,
+  unlockAllCoachNotes,
   updateCoachNote,
   updateCoachNoteFolder,
+  verifyCoachNotePin,
   writeCoachNoteFoldersChecked,
+  writeCoachNoteLockSettings,
   writeCoachNotesChecked,
   type CoachNote,
   type CoachNoteAttachment,
   type CoachNoteAttachmentKind,
   type CoachNoteChecklistItem,
   type CoachNoteFolder,
+  type CoachNoteFolderSmart,
   type CoachNoteFolderStore,
+  type CoachNoteLockSettings,
   type CoachNotesStore,
   type CoachNoteSort,
 } from '../../../engines/coach/coach-notes.engine';
 import {
   NOTE_AUDIO_MAX_MS,
+  NOTE_PDF_MIME,
   attachmentSummary,
   attachmentsBytes,
   compressPhotoDataUrl,
@@ -108,6 +122,7 @@ import {
   formatBytes,
   formatDuration,
   hasRoomForBytes,
+  isSupportedNoteAttachment,
   isVoiceRecordingSupported,
   probeAudioDurationMs,
   recordingMime,
@@ -255,6 +270,8 @@ interface EditorState {
   tagsText: string;
   checklist: CoachNoteChecklistItem[];
   attachments: DraftAttachment[];
+  /** PIN-замок заметки (после сохранения список/поиск не показывают текст). */
+  locked: boolean;
 }
 
 const EMPTY_EDITOR: EditorState = {
@@ -270,6 +287,7 @@ const EMPTY_EDITOR: EditorState = {
   tagsText: '',
   checklist: [],
   attachments: [],
+  locked: false,
 };
 
 /**
@@ -289,6 +307,7 @@ interface EditorBase {
   checklist: CoachNoteChecklistItem[];
   attachments: CoachNoteAttachment[];
   tags: string[];
+  locked: boolean;
 }
 
 const editorBaseOf = (n: CoachNote): EditorBase => ({
@@ -303,6 +322,7 @@ const editorBaseOf = (n: CoachNote): EditorBase => ({
   checklist: (n.checklist ?? []).map((c) => ({ ...c })),
   attachments: noteAttachments(n),
   tags: noteTags(n),
+  locked: n.locked === true,
 });
 
 const inputStyle: React.CSSProperties = {
@@ -675,6 +695,9 @@ const parseTagsText = (raw: string): string[] => {
 
 const newAttachmentId = (): string => `a_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
+/** В поле PIN пускаем только цифры, не длиннее заданной длины. */
+const sanitizePinInput = (raw: string): string => raw.replace(/\D/g, '').slice(0, COACH_NOTE_PIN_LENGTH);
+
 const isBlobUrl = (url: string): boolean => typeof url === 'string' && url.startsWith('blob:');
 
 const revokeBlobUrl = (url: string): void => {
@@ -692,6 +715,49 @@ const createObjectUrl = (blob: Blob): string => {
   } catch {
     return '';
   }
+};
+
+/** Файл → dataUrl (скан/фото): FileReader терпимо, null — прочитать не удалось. */
+const readFileAsDataUrl = (file: File): Promise<string | null> => {
+  if (typeof FileReader === 'undefined') return Promise.resolve(null);
+  return new Promise<string | null>((resolve) => {
+    try {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.onabort = () => resolve(null);
+      reader.readAsDataURL(file);
+    } catch {
+      resolve(null);
+    }
+  });
+};
+
+/** Файл → сырые байты (PDF): arrayBuffer с откатом на FileReader. */
+const readBlobArrayBuffer = async (blob: Blob): Promise<ArrayBuffer | null> => {
+  try {
+    if (typeof blob.arrayBuffer === 'function') {
+      const buf = await blob.arrayBuffer();
+      if (buf && buf.byteLength > 0) return buf;
+    }
+  } catch {
+    /* ниже FileReader */
+  }
+  if (typeof FileReader === 'undefined') return null;
+  return new Promise<ArrayBuffer | null>((resolve) => {
+    try {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = reader.result;
+        resolve(res instanceof ArrayBuffer && res.byteLength > 0 ? res : null);
+      };
+      reader.onerror = () => resolve(null);
+      reader.onabort = () => resolve(null);
+      reader.readAsArrayBuffer(blob);
+    } catch {
+      resolve(null);
+    }
+  });
 };
 
 /** Загруженный файл: blob:-URL (фото или аудио) либо «в хранилище нет». */
@@ -861,11 +927,29 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const [dragNoteId, setDragNoteId] = useState<string | null>(null);
   /** Панель управления папками (создать/переименовать/удалить). */
   const [foldersOpen, setFoldersOpen] = useState(false);
-  const [folderForm, setFolderForm] = useState<{ mode: 'create' } | { mode: 'rename'; id: string } | null>(null);
+  const [folderForm, setFolderForm] = useState<
+    { mode: 'create'; smart: boolean } | { mode: 'rename'; id: string; smart: boolean } | null
+  >(null);
   const [folderNameDraft, setFolderNameDraft] = useState('');
   const [folderColorDraft, setFolderColorDraft] = useState<string | null>(null);
   const [folderError, setFolderError] = useState<string | null>(null);
+  /** Черновик правил умной папки (живое представление, а не место хранения). */
+  const [folderSmartTagDraft, setFolderSmartTagDraft] = useState('');
+  const [folderSmartReminderDraft, setFolderSmartReminderDraft] = useState(false);
+  const [folderSmartAttachmentsDraft, setFolderSmartAttachmentsDraft] = useState(false);
+  const [folderSmartPriorityDraft, setFolderSmartPriorityDraft] = useState<'' | 'high' | 'medium' | 'low'>('');
+  const [folderSmartQueryDraft, setFolderSmartQueryDraft] = useState('');
   const [confirmFolderDeleteId, setConfirmFolderDeleteId] = useState<string | null>(null);
+  /** PIN-настройки заметок (отдельный ключ хранилища: соль + хэш, не PIN). */
+  const [lockSettings, setLockSettings] = useState<CoachNoteLockSettings>(() => readCoachNoteLockSettings(ls()));
+  const lockSettingsRef = useRef<CoachNoteLockSettings>(lockSettings);
+  const [lockSettingsOpen, setLockSettingsOpen] = useState(false);
+  const [lockSetupCurrentPin, setLockSetupCurrentPin] = useState('');
+  const [lockSetupPin, setLockSetupPin] = useState('');
+  const [lockSetupError, setLockSetupError] = useState<string | null>(null);
+  const [lockSetupBusy, setLockSetupBusy] = useState(false);
+  /** Сначала задали PIN, затем включили замок заметки в редакторе. */
+  const pendingLockEnableRef = useRef(false);
   const [query, setQuery] = useState('');
   /** Развёрнутые длинные тексты — по id заметки, чтобы не трогать соседние. */
   const [expandedBodies, setExpandedBodies] = useState<Record<string, boolean>>({});
@@ -915,6 +999,15 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       } catch {
         /* реестр папок недоступен — оставляем текущее состояние */
       }
+      try {
+        const nextLock = readCoachNoteLockSettings(ls());
+        if (JSON.stringify(nextLock) !== JSON.stringify(lockSettingsRef.current)) {
+          lockSettingsRef.current = nextLock;
+          setLockSettings(nextLock);
+        }
+      } catch {
+        /* настройки PIN недоступны — оставляем текущее состояние */
+      }
     };
     const onVisible = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') refresh();
@@ -931,6 +1024,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const [editor, setEditor] = useState<EditorState | null>(null);
   /** Поля заметки на момент открытия редактора — база для частичного патча. */
   const editorBaseRef = useRef<EditorBase | null>(null);
+  /** Заблокированная заметка открыта в редакторе, но PIN ещё не подтверждён. */
+  const [editorUnlocked, setEditorUnlocked] = useState(true);
+  const [editorPin, setEditorPin] = useState('');
+  const [editorLockError, setEditorLockError] = useState<string | null>(null);
+  const [editorUnlockBusy, setEditorUnlockBusy] = useState(false);
   /** Активные заметки или корзина — как два списка TickTick. */
   const [viewMode, setViewMode] = useState<'active' | 'trash'>('active');
   /** Выбранный тег; 'all' — без фильтра. */
@@ -1023,6 +1121,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const recAutoStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const audioInputRef = useRef<HTMLInputElement | null>(null);
   const voiceInputRef = useRef<HTMLInputElement | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
+  const scanInputRef = useRef<HTMLInputElement | null>(null);
 
   /* ── Диктовка (речь → текст) и озвучка (текст → речь) ────────────── */
   const [dictation, setDictation] = useState<DictationState>('idle');
@@ -1100,12 +1200,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const folderWrapRef = useRef<HTMLDivElement | null>(null);
   const folderTriggerRef = useRef<HTMLButtonElement | null>(null);
   const editorFolderId =
-    editor && editor.folderId && folders.items.some((f) => f.id === editor.folderId) ? editor.folderId : '';
+    editor && editor.folderId && folders.items.some((f) => f.id === editor.folderId && !f.smart) ? editor.folderId : '';
   const editorFolderOptions = useMemo(() => {
     if (!editor) return [] as Array<{ value: string; label: string; color?: string }>;
     return [
       { value: '', label: 'Без папки' },
-      ...folders.items.map((f) => ({ value: f.id, label: f.name, color: f.color })),
+      // Умные папки — представления по правилам, а не контейнеры для заметок.
+      ...folders.items.filter((f) => !f.smart).map((f) => ({ value: f.id, label: f.name, color: f.color })),
     ];
   }, [editor, folders]);
   const editorFolderListbox = useListboxNav({
@@ -1300,23 +1401,148 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     return true;
   };
 
+  /** Запись настроек PIN-замка (в ключ идут только соль/хэш, не сам PIN). */
+  const applyLockSettings = (next: CoachNoteLockSettings): boolean => {
+    if (!writeCoachNoteLockSettings(ls(), next)) {
+      setLockSetupError('Не удалось сохранить PIN — проверьте хранилище устройства.');
+      return false;
+    }
+    lockSettingsRef.current = next;
+    setLockSettings(next);
+    return true;
+  };
+
+  /** Установка или смена PIN заметок (смена требует текущий PIN). */
+  const saveLockSetup = async () => {
+    if (lockSetupBusy) return;
+    setLockSetupError(null);
+    if (normalizeNotePin(lockSetupPin) === null) {
+      setLockSetupError(`PIN — ровно ${COACH_NOTE_PIN_LENGTH} цифры.`);
+      return;
+    }
+    const current = lockSettingsRef.current;
+    const configured = hasCoachNotePin(current);
+    setLockSetupBusy(true);
+    try {
+      if (configured) {
+        if (normalizeNotePin(lockSetupCurrentPin) === null) {
+          setLockSetupError('Введите текущий PIN из 4 цифр.');
+          return;
+        }
+        const ok = await verifyCoachNotePin(current, lockSetupCurrentPin);
+        if (!ok) {
+          setLockSetupError('Неверный текущий PIN.');
+          return;
+        }
+      }
+      const res = await createCoachNoteLock(lockSetupPin);
+      if (res.error || !res.settings) {
+        setLockSetupError('PIN не сохранён — попробуйте ещё раз.');
+        return;
+      }
+      if (!applyLockSettings(res.settings)) return;
+      setLockSetupCurrentPin('');
+      setLockSetupPin('');
+      if (configured) {
+        setNotice('PIN заметок изменён.');
+      } else if (pendingLockEnableRef.current && editor) {
+        pendingLockEnableRef.current = false;
+        setEditor((s) => (s ? { ...s, locked: true } : s));
+        setNotice('PIN заметок установлен — заметка будет заблокирована после сохранения.');
+      } else {
+        setNotice('PIN заметок установлен.');
+      }
+    } finally {
+      setLockSetupBusy(false);
+    }
+  };
+
+  /** Удаление PIN: требует текущий PIN и снимает замок со всех заметок. */
+  const clearNotePin = async () => {
+    if (lockSetupBusy) return;
+    setLockSetupError(null);
+    const current = lockSettingsRef.current;
+    if (!hasCoachNotePin(current)) {
+      setLockSetupError('PIN заметок не задан.');
+      return;
+    }
+    if (normalizeNotePin(lockSetupCurrentPin) === null) {
+      setLockSetupError('Введите текущий PIN из 4 цифр.');
+      return;
+    }
+    setLockSetupBusy(true);
+    try {
+      const ok = await verifyCoachNotePin(current, lockSetupCurrentPin);
+      if (!ok) {
+        setLockSetupError('Неверный текущий PIN.');
+        return;
+      }
+      const prevNotes = storeRef.current;
+      const unlockedNotes = unlockAllCoachNotes(prevNotes);
+      if (unlockedNotes !== prevNotes && !apply(unlockedNotes)) {
+        setLockSetupError('Не удалось снять блокировку с заметок — PIN не удалён.');
+        return;
+      }
+      const next = disableCoachNoteLock(current);
+      if (!writeCoachNoteLockSettings(ls(), next)) {
+        if (unlockedNotes !== prevNotes) apply(prevNotes);
+        setLockSetupError('Не удалось удалить PIN — проверьте хранилище устройства.');
+        return;
+      }
+      lockSettingsRef.current = next;
+      setLockSettings(next);
+      setLockSetupCurrentPin('');
+      setLockSetupPin('');
+      setEditorUnlocked(true);
+      setEditorLockError(null);
+      setNotice('PIN заметок удалён — блокировка снята со всех заметок.');
+    } finally {
+      setLockSetupBusy(false);
+    }
+  };
+
   const folderErrorText = (code: string | null): string =>
     (code && FOLDER_ERROR_TEXT[code]) || 'Не удалось сохранить папку.';
 
+  const resetSmartDrafts = () => {
+    setFolderSmartTagDraft('');
+    setFolderSmartReminderDraft(false);
+    setFolderSmartAttachmentsDraft(false);
+    setFolderSmartPriorityDraft('');
+    setFolderSmartQueryDraft('');
+  };
+
   const openFolderCreate = () => {
     setFoldersOpen(true);
-    setFolderForm({ mode: 'create' });
+    setFolderForm({ mode: 'create', smart: false });
     setFolderNameDraft('');
     setFolderColorDraft(null);
+    resetSmartDrafts();
+    setFolderError(null);
+    setConfirmFolderDeleteId(null);
+  };
+
+  const openSmartFolderCreate = () => {
+    setFoldersOpen(true);
+    setFolderForm({ mode: 'create', smart: true });
+    setFolderNameDraft('');
+    setFolderColorDraft(null);
+    resetSmartDrafts();
     setFolderError(null);
     setConfirmFolderDeleteId(null);
   };
 
   const openFolderRename = (folder: CoachNoteFolder) => {
     setFoldersOpen(true);
-    setFolderForm({ mode: 'rename', id: folder.id });
+    setFolderForm({ mode: 'rename', id: folder.id, smart: !!folder.smart });
     setFolderNameDraft(folder.name);
     setFolderColorDraft(folder.color ?? null);
+    const smart = folder.smart;
+    setFolderSmartTagDraft(smart?.tag ?? '');
+    setFolderSmartReminderDraft(smart?.hasReminder === true);
+    setFolderSmartAttachmentsDraft(smart?.hasAttachments === true);
+    setFolderSmartPriorityDraft(smart?.priority ?? '');
+    setFolderSmartQueryDraft(smart?.query ?? '');
     setFolderError(null);
     setConfirmFolderDeleteId(null);
   };
@@ -1325,12 +1551,30 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setFolderForm(null);
     setFolderNameDraft('');
     setFolderColorDraft(null);
+    resetSmartDrafts();
     setFolderError(null);
   };
 
   const submitFolderForm = () => {
     if (!folderForm) return;
-    const input = { name: folderNameDraft, color: folderColorDraft };
+    const smartOn = folderForm.smart;
+    let smart: CoachNoteFolderSmart | undefined;
+    if (smartOn) {
+      smart = normalizeNoteFolderSmart({
+        tag: folderSmartTagDraft,
+        ...(folderSmartReminderDraft ? { hasReminder: true } : {}),
+        ...(folderSmartAttachmentsDraft ? { hasAttachments: true } : {}),
+        ...(folderSmartPriorityDraft ? { priority: folderSmartPriorityDraft } : {}),
+        query: folderSmartQueryDraft,
+      });
+      if (!smart) {
+        setFolderError('Задайте хотя бы одно условие умной папки: тег, напоминание, вложения, приоритет или текст.');
+        return;
+      }
+    }
+    const input = smartOn
+      ? { name: folderNameDraft, color: folderColorDraft, smart }
+      : { name: folderNameDraft, color: folderColorDraft };
     const res =
       folderForm.mode === 'create'
         ? addCoachNoteFolder(foldersRef.current, input)
@@ -1352,10 +1596,15 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setFolderForm(null);
     setFolderNameDraft('');
     setFolderColorDraft(null);
+    resetSmartDrafts();
     setNotice(
       folderForm.mode === 'create'
-        ? `Папка «${res.folder?.name ?? folderNameDraft.trim()}» создана.`
-        : 'Папка переименована.',
+        ? smartOn
+          ? `Умная папка «${res.folder?.name ?? folderNameDraft.trim()}» создана.`
+          : `Папка «${res.folder?.name ?? folderNameDraft.trim()}» создана.`
+        : smartOn
+          ? 'Умная папка обновлена.'
+          : 'Папка переименована.',
     );
   };
 
@@ -1463,7 +1712,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       return;
     }
     const target = foldersRef.current.items.find((f) => f.id === folder);
-    if (!target) return;
+    // Умная папка — представление по правилам, а не контейнер: переносить в неё нечего.
+    if (!target || target.smart) return;
     moveNoteToFolder(id, folder, target.name);
   };
 
@@ -1750,11 +2000,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             }),
           }
         : store;
+    // Умная папка — живое представление поверх всех заметок (не по folderId).
+    const activeSmart = folderById.get(folderFilter)?.smart;
     return filterCoachNotes(source, {
       query,
       athleteId: athleteFilter === 'all' ? null : athleteFilter,
       tag: tagFilter === 'all' ? null : tagFilter,
-      folderId: folderFilter === 'all' ? undefined : folderFilter,
+      folderId: activeSmart ? undefined : folderFilter === 'all' ? undefined : folderFilter,
+      ...(activeSmart ? { smart: activeSmart } : {}),
       deleted: viewMode === 'trash',
       sort: sortBy,
       ...(quickFilter === 'overdue'
@@ -1769,7 +2022,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 ? { pinned: true }
                 : {}),
     });
-  }, [store, query, athleteFilter, tagFilter, folderFilter, knownFolderIds, viewMode, sortBy, quickFilter]);
+  }, [store, query, athleteFilter, tagFilter, folderFilter, knownFolderIds, folderById, viewMode, sortBy, quickFilter]);
   const folderOfNote = (n: CoachNote): CoachNoteFolder | null => {
     const fid = typeof n.folderId === 'string' ? n.folderId.trim() : '';
     return fid ? (folderById.get(fid) ?? null) : null;
@@ -2003,6 +2256,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const openNew = () => {
     editorBaseRef.current = null;
     setEditor({ ...EMPTY_EDITOR, attachments: [] });
+    setEditorUnlocked(true);
+    setEditorPin('');
+    setEditorLockError(null);
+    pendingLockEnableRef.current = false;
     setEditorAthleteOpen(false);
     setEditorFolderOpen(false);
     // Подтверждение удаления, «взведённое» на другой заметке, не должно
@@ -2044,7 +2301,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       title: n.title,
       body: n.body,
       athleteId: n.athleteId ?? '',
-      folderId: foldersRef.current.items.some((f) => f.id === n.folderId) ? (n.folderId ?? '') : '',
+      folderId: foldersRef.current.items.some((f) => f.id === n.folderId && !f.smart) ? (n.folderId ?? '') : '',
       pinned: n.pinned,
       dueAt: n.dueAt ?? null,
       remindTime: n.dueAt ? (n.remindTime ?? null) : null,
@@ -2053,8 +2310,15 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       tagsText: noteTags(n).join(', '),
       checklist: (n.checklist ?? []).map((c) => ({ ...c })),
       attachments,
+      locked: n.locked === true,
     });
     editorBaseRef.current = editorBaseOf(n);
+    // Заблокированная заметка открывается только после подтверждения PIN:
+    // поля редактора не рендерятся, пока замок не снят на сессию.
+    setEditorUnlocked(n.locked !== true);
+    setEditorPin('');
+    setEditorLockError(null);
+    pendingLockEnableRef.current = false;
     setEditorAthleteOpen(false);
     setEditorFolderOpen(false);
     setError(null);
@@ -2072,11 +2336,63 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     stopVoiceCapture();
     // Незавершённый старт диктовки не должен блокировать следующий редактор.
     dictationStartingRef.current = false;
+    pendingLockEnableRef.current = false;
     setEditor(null);
+    setEditorUnlocked(true);
+    setEditorPin('');
+    setEditorLockError(null);
+    setEditorUnlockBusy(false);
     setEditorAthleteOpen(false);
     setEditorFolderOpen(false);
     setError(null);
     setVoiceError(null);
+  };
+
+  /** Подтвердить PIN и открыть заблокированную заметку в редакторе. */
+  const unlockEditorWithPin = async () => {
+    if (!editor || editorUnlockBusy) return;
+    const pin = sanitizePinInput(editorPin);
+    if (normalizeNotePin(pin) === null) {
+      setEditorLockError(`Введите PIN из ${COACH_NOTE_PIN_LENGTH} цифр.`);
+      return;
+    }
+    const settings = lockSettingsRef.current;
+    if (!hasCoachNotePin(settings)) {
+      setEditorLockError('PIN заметок не задан — установите его в настройках блокировки.');
+      return;
+    }
+    setEditorUnlockBusy(true);
+    try {
+      const ok = await verifyCoachNotePin(settings, pin);
+      if (!ok) {
+        setEditorLockError('Неверный PIN — заметка остаётся заблокированной.');
+        setEditorPin('');
+        return;
+      }
+      setEditorUnlocked(true);
+      setEditorPin('');
+      setEditorLockError(null);
+    } finally {
+      setEditorUnlockBusy(false);
+    }
+  };
+
+  /** Переключатель PIN-замка в редакторе (без PIN сначала открываем его настройку). */
+  const handleLockToggle = () => {
+    if (!editor) return;
+    if (editor.locked) {
+      setEditor((s) => (s ? { ...s, locked: false } : s));
+      setNotice('Блокировка снята — сохраните заметку, чтобы применить.');
+      return;
+    }
+    if (!hasCoachNotePin(lockSettingsRef.current)) {
+      pendingLockEnableRef.current = true;
+      setLockSettingsOpen(true);
+      setNotice('Сначала задайте PIN заметок — после установки заметка будет заблокирована.');
+      return;
+    }
+    setEditor((s) => (s ? { ...s, locked: true } : s));
+    setNotice('Заметка будет заблокирована после сохранения.');
   };
 
   /* ── Запись голоса ────────────────────────────────────────────────── */
@@ -2416,6 +2732,126 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     }
   };
 
+  /** PDF-вложение: только application/pdf, байты читаются до сохранения. */
+  const handlePdfFile = async (file: File | null) => {
+    if (!file) return;
+    setVoiceError(null);
+    const rawType = (file.type || '').toLowerCase();
+    const looksPdf = rawType === NOTE_PDF_MIME || (!rawType && /\.pdf$/i.test(file.name || ''));
+    if (!looksPdf || !isSupportedNoteAttachment('pdf', NOTE_PDF_MIME)) {
+      setVoiceError('Можно приложить только PDF-файл (application/pdf).');
+      return;
+    }
+    if (file.size > COACH_NOTE_ATTACHMENT_BYTES_MAX) {
+      setVoiceError(`PDF больше ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} — не сохраняю.`);
+      return;
+    }
+    setVoiceBusy(true);
+    try {
+      if (!(await hasRoomForBytes(file.size))) {
+        setVoiceError(
+          'В хранилище телефона не хватает места под этот PDF. Удалите лишние вложения и попробуйте снова.',
+        );
+        return;
+      }
+      const bytes = await readBlobArrayBuffer(file);
+      if (!bytes || bytes.byteLength === 0) {
+        setVoiceError('PDF не удалось прочитать — попробуйте другой файл.');
+        return;
+      }
+      if (bytes.byteLength > COACH_NOTE_ATTACHMENT_BYTES_MAX) {
+        setVoiceError(`PDF больше ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} — не сохраняю.`);
+        return;
+      }
+      addDraftAttachment(
+        {
+          id: newAttachmentId(),
+          kind: 'pdf',
+          mime: NOTE_PDF_MIME,
+          size: bytes.byteLength,
+          ...(file.name ? { name: file.name.slice(0, 120) } : {}),
+          createdAt: new Date().toISOString(),
+          previewUrl: '',
+          pending: true,
+          bytes,
+        },
+        `К заметке можно приложить не больше ${COACH_NOTE_ATTACHMENTS_MAX} файлов.`,
+      );
+    } finally {
+      setVoiceBusy(false);
+    }
+  };
+
+  /** Скан: снимок документа (image/*), хранится байтами как фото, но со своим kind. */
+  const handleScanFile = async (file: File | null) => {
+    if (!file) return;
+    setVoiceError(null);
+    const rawType = (file.type || '').toLowerCase();
+    if (rawType && !rawType.startsWith('image/')) {
+      setVoiceError('Скан не удалось прочитать — выберите изображение.');
+      return;
+    }
+    setVoiceBusy(true);
+    try {
+      const rawDataUrl = await readFileAsDataUrl(file);
+      if (!rawDataUrl || !rawDataUrl.startsWith('data:image/')) {
+        setVoiceError('Скан не удалось прочитать — попробуйте другое изображение.');
+        return;
+      }
+      const compressed = await compressPhotoDataUrl(rawDataUrl);
+      const dataUrl = compressed ?? rawDataUrl;
+      const mime = dataUrlMime(dataUrl);
+      if (!isSupportedNoteAttachment('scan', mime)) {
+        setVoiceError('Скан не удалось прочитать — попробуйте другое изображение.');
+        return;
+      }
+      const decoded = dataUrlToBytes(dataUrl);
+      if (!decoded || decoded.length === 0) {
+        setVoiceError('Скан не удалось прочитать — попробуйте другое изображение.');
+        return;
+      }
+      const size = decoded.byteLength;
+      if (size > COACH_NOTE_ATTACHMENT_BYTES_MAX) {
+        setVoiceError(`Скан больше ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} даже после сжатия — не сохраняю.`);
+        return;
+      }
+      if (!(await hasRoomForBytes(size))) {
+        setVoiceError(
+          'В хранилище телефона не хватает места под этот скан. Удалите лишние вложения и попробуйте снова.',
+        );
+        return;
+      }
+      addDraftAttachment(
+        {
+          id: newAttachmentId(),
+          kind: 'scan',
+          mime,
+          size,
+          ...(file.name ? { name: file.name.slice(0, 120) } : {}),
+          createdAt: new Date().toISOString(),
+          previewUrl: dataUrl,
+          pending: true,
+          bytes: decoded.buffer.slice(decoded.byteOffset, decoded.byteOffset + decoded.byteLength) as ArrayBuffer,
+        },
+        `К заметке можно приложить не больше ${COACH_NOTE_ATTACHMENTS_MAX} файлов.`,
+      );
+    } finally {
+      setVoiceBusy(false);
+    }
+  };
+
+  const handlePdfInput = (input: HTMLInputElement) => {
+    const file = input.files?.[0] ?? null;
+    if (file) void handlePdfFile(file);
+    input.value = '';
+  };
+
+  const handleScanInput = (input: HTMLInputElement) => {
+    const file = input.files?.[0] ?? null;
+    if (file) void handleScanFile(file);
+    input.value = '';
+  };
+
   const removeDraftAttachment = (id: string) => {
     setEditor((s) => {
       if (!s) return s;
@@ -2519,6 +2955,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   /* ── Текст в речь ─────────────────────────────────────────────────── */
 
   const toggleSpeak = (note: CoachNote) => {
+    if (note.locked === true) {
+      setNotice('Заблокированная заметка не озвучивается — сначала снимите блокировку в редакторе.');
+      return;
+    }
     if (speakingId === note.id) {
       // Номер меняем ДО остановки: поздний onEnd уже не должен ничего гасить.
       speakSeqRef.current += 1;
@@ -2561,7 +3001,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   /** Сохраняет заметку и возвращает её итоговый id (null — сохранение не удалось). */
   const commitSave = (draft: EditorState, noteId: string, attachments: CoachNoteAttachment[]): string | null => {
     const folderId =
-      draft.folderId && foldersRef.current.items.some((f) => f.id === draft.folderId) ? draft.folderId : null;
+      draft.folderId && foldersRef.current.items.some((f) => f.id === draft.folderId && !f.smart)
+        ? draft.folderId
+        : null;
     const payload = {
       title: draft.title,
       body: draft.body,
@@ -2576,6 +3018,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       // Теги разбираются тем же правилом, что и движок: `#`, дубли и хвосты
       // сверх лимита не должны доезжать до сохранения незаметно.
       tags: parseTagsText(draft.tagsText),
+      locked: draft.locked === true,
     };
     const current = storeRef.current;
     let finalId = draft.id ?? noteId;
@@ -2599,6 +3042,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         if (differs(payload.checklist, base.checklist)) changed.checklist = payload.checklist;
         if (differs(payload.attachments, base.attachments)) changed.attachments = payload.attachments;
         if (differs(payload.tags, base.tags)) changed.tags = payload.tags;
+        if (payload.locked !== base.locked) changed.locked = payload.locked;
         if (Object.keys(changed).length > 0) patch = changed;
       }
       if (base && patch === null) {
@@ -2638,7 +3082,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       finalId = own?.id ?? res.note?.id ?? noteId;
     }
     editorBaseRef.current = null;
+    pendingLockEnableRef.current = false;
     setEditor(null);
+    setEditorUnlocked(true);
+    setEditorPin('');
+    setEditorLockError(null);
+    setEditorUnlockBusy(false);
     setEditorAthleteOpen(false);
     setEditorFolderOpen(false);
     setError(null);
@@ -2862,6 +3311,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
    */
   const shareNoteText = async (n: CoachNote) => {
     if (sharingNote) return;
+    if (n.locked === true) {
+      setNotice('Заблокированную заметку нельзя отправить — сначала снимите блокировку в редакторе.');
+      return;
+    }
     setSharingNote(true);
     setShareNote('Готовлю…');
     try {
@@ -3081,6 +3534,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const editorTags = editor ? parseTagsText(editor.tagsText) : [];
   const tagsFull = editorTags.length >= COACH_NOTE_TAGS_MAX;
   const notesAtLimit = liveCount >= COACH_NOTES_MAX;
+  const hasNotePin = hasCoachNotePin(lockSettings);
+  /** Замок заметки в редакторе ещё не подтверждён PIN — поля не показываем. */
+  const editorLockedGate = !!editor && editor.locked && !editorUnlocked;
   const resetFilters = () => {
     setQuery('');
     setAthleteFilter('all');
@@ -3110,6 +3566,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       if (folderFilter === 'none') return 'В корзине нет заметок без папки.';
       if (folderFilter !== 'all') {
         const folder = folderById.get(folderFilter);
+        if (folder?.smart) return `В корзине нет заметок, подходящих под умную папку «${folder.name}».`;
         return folder ? `В корзине нет заметок в папке «${folder.name}».` : 'В корзине нет заметок в выбранной папке.';
       }
       return 'Корзина пуста. Удалённые заметки попадают сюда и хранятся, пока вы не очистите корзину.';
@@ -3124,6 +3581,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (folderFilter === 'none') return 'Заметок без папки нет.';
     if (folderFilter !== 'all') {
       const folder = folderById.get(folderFilter);
+      if (folder?.smart) return `Под умную папку «${folder.name}» заметок нет.`;
       return folder ? `В папке «${folder.name}» заметок нет.` : 'Заметок в выбранной папке нет.';
     }
     if (quickFilter === 'overdue') return 'Просроченных заметок нет.';
@@ -3288,6 +3746,19 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           >
             Папки · {folders.items.length}
           </button>
+          <button
+            type="button"
+            data-notes="lock-setup"
+            aria-expanded={lockSettingsOpen}
+            onClick={() => {
+              setLockSettingsOpen((o) => !o);
+              setLockSetupError(null);
+            }}
+            title="PIN-блокировка заметок: установить, сменить или удалить PIN"
+            style={{ ...btn(lockSettingsOpen ? 'primary' : 'ghost'), fontSize: 12 }}
+          >
+            🔒 PIN · {hasNotePin ? 'вкл' : 'выкл'}
+          </button>
           <input
             ref={importInputRef}
             type="file"
@@ -3303,6 +3774,108 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             style={{ display: 'none' }}
           />
         </div>
+        {lockSettingsOpen && (
+          <div
+            data-notes="lock-settings"
+            role="group"
+            aria-label="PIN-блокировка заметок"
+            style={{
+              marginTop: 8,
+              padding: '10px 12px',
+              borderRadius: 12,
+              border: '1px solid rgba(255,255,255,0.12)',
+              background: 'rgba(255,255,255,0.03)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}>
+              {hasNotePin
+                ? `PIN заметок установлен. Заблокированные заметки просят ${COACH_NOTE_PIN_LENGTH}-значный PIN.`
+                : 'PIN заметок не задан. Установите PIN, чтобы блокировать заметки от чужих глаз на этом устройстве.'}
+            </div>
+            {hasNotePin && (
+              <>
+                <label htmlFor="note-lock-current" style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}>
+                  Текущий PIN
+                </label>
+                <input
+                  id="note-lock-current"
+                  data-notes="lock-setup-current"
+                  type="password"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
+                  maxLength={COACH_NOTE_PIN_LENGTH}
+                  value={lockSetupCurrentPin}
+                  onChange={(e) => {
+                    setLockSetupCurrentPin(sanitizePinInput(e.target.value));
+                    if (lockSetupError) setLockSetupError(null);
+                  }}
+                  placeholder={`${COACH_NOTE_PIN_LENGTH} цифры`}
+                  aria-label="Текущий PIN заметок"
+                  style={inputStyle}
+                />
+              </>
+            )}
+            <label htmlFor="note-lock-new" style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}>
+              {hasNotePin ? 'Новый PIN' : 'PIN'}
+            </label>
+            <input
+              id="note-lock-new"
+              data-notes="lock-setup-pin"
+              type="password"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="off"
+              maxLength={COACH_NOTE_PIN_LENGTH}
+              value={lockSetupPin}
+              onChange={(e) => {
+                setLockSetupPin(sanitizePinInput(e.target.value));
+                if (lockSetupError) setLockSetupError(null);
+              }}
+              placeholder={`${COACH_NOTE_PIN_LENGTH} цифры`}
+              aria-label="PIN заметок"
+              style={inputStyle}
+            />
+            {lockSetupError && (
+              <div
+                role="alert"
+                data-notes="lock-setup-error"
+                style={{ fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}
+              >
+                {lockSetupError}
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                data-notes="lock-setup-save"
+                disabled={lockSetupBusy}
+                onClick={() => void saveLockSetup()}
+                style={{ ...btn('primary'), fontSize: 12, opacity: lockSetupBusy ? 0.6 : 1 }}
+              >
+                {lockSetupBusy ? 'Сохраняю…' : hasNotePin ? 'Сменить PIN' : 'Установить PIN'}
+              </button>
+              {hasNotePin && (
+                <button
+                  type="button"
+                  data-notes="lock-setup-clear"
+                  disabled={lockSetupBusy}
+                  onClick={() => void clearNotePin()}
+                  style={{ ...btn('danger'), fontSize: 12, opacity: lockSetupBusy ? 0.6 : 1 }}
+                >
+                  Убрать PIN
+                </button>
+              )}
+            </div>
+            <div style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}>
+              PIN хранится только как соль и хэш в отдельном ключе устройства — сам PIN не сохраняется. Удаление PIN
+              снимает блокировку со всех заметок.
+            </div>
+          </div>
+        )}
         {foldersOpen && (
           <div
             data-notes="folders-panel"
@@ -3333,17 +3906,169 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 Папки: {folders.items.length} из {COACH_NOTE_FOLDERS_MAX}
               </span>
               {!folderForm && (
-                <button
-                  type="button"
-                  data-notes="folder-add"
-                  onClick={openFolderCreate}
-                  style={{ ...btn('ghost'), fontSize: 11.5 }}
-                >
-                  + Папка
-                </button>
+                <>
+                  <button
+                    type="button"
+                    data-notes="folder-add"
+                    onClick={openFolderCreate}
+                    style={{ ...btn('ghost'), fontSize: 11.5 }}
+                  >
+                    + Папка
+                  </button>
+                  <button
+                    type="button"
+                    data-notes="folder-add-smart"
+                    onClick={openSmartFolderCreate}
+                    style={{ ...btn('ghost'), fontSize: 11.5 }}
+                  >
+                    + Умная папка
+                  </button>
+                </>
               )}
             </div>
-            {folderForm && (
+            {folderForm && folderForm.smart && (
+              <div data-notes="folder-smart-form" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label
+                  htmlFor="note-folder-smart-name"
+                  style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}
+                >
+                  {folderForm.mode === 'create' ? 'Новая умная папка' : 'Изменить умную папку'}
+                </label>
+                <input
+                  id="note-folder-smart-name"
+                  data-notes="folder-name"
+                  value={folderNameDraft}
+                  maxLength={COACH_NOTE_FOLDER_NAME_MAX}
+                  onChange={(e) => setFolderNameDraft(e.target.value)}
+                  placeholder="Название папки"
+                  aria-label="Название папки"
+                  style={inputStyle}
+                />
+                <label
+                  htmlFor="note-folder-smart-tag"
+                  style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}
+                >
+                  Тег
+                </label>
+                <input
+                  id="note-folder-smart-tag"
+                  data-notes="folder-smart-tag"
+                  value={folderSmartTagDraft}
+                  maxLength={COACH_NOTE_TAG_MAX}
+                  onChange={(e) => setFolderSmartTagDraft(e.target.value)}
+                  placeholder="Например, колено"
+                  aria-label="Тег умной папки"
+                  style={inputStyle}
+                />
+                <div
+                  role="group"
+                  aria-label="Дополнительные условия умной папки"
+                  style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
+                >
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={folderSmartReminderDraft}
+                    data-notes="folder-smart-reminder"
+                    data-checked={folderSmartReminderDraft}
+                    onClick={() => setFolderSmartReminderDraft((v) => !v)}
+                    style={{ ...btn(folderSmartReminderDraft ? 'primary' : 'ghost'), fontSize: 12 }}
+                  >
+                    <span aria-hidden="true">{folderSmartReminderDraft ? '☑' : '☐'}</span> Есть напоминание
+                  </button>
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={folderSmartAttachmentsDraft}
+                    data-notes="folder-smart-attachments"
+                    data-checked={folderSmartAttachmentsDraft}
+                    onClick={() => setFolderSmartAttachmentsDraft((v) => !v)}
+                    style={{ ...btn(folderSmartAttachmentsDraft ? 'primary' : 'ghost'), fontSize: 12 }}
+                  >
+                    <span aria-hidden="true">{folderSmartAttachmentsDraft ? '☑' : '☐'}</span> Есть вложения
+                  </button>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted, marginBottom: 5 }}>
+                    Приоритет
+                  </div>
+                  <div
+                    role="group"
+                    aria-label="Приоритет умной папки"
+                    style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+                  >
+                    {(
+                      [
+                        ['', 'Любой'],
+                        ['high', 'Высокий'],
+                        ['medium', 'Средний'],
+                        ['low', 'Низкий'],
+                      ] as const
+                    ).map(([value, label]) => {
+                      const active = folderSmartPriorityDraft === value;
+                      return (
+                        <button
+                          key={value || 'any'}
+                          type="button"
+                          data-notes="folder-smart-priority"
+                          data-priority={value || 'any'}
+                          data-value={value}
+                          aria-pressed={active}
+                          onClick={() => setFolderSmartPriorityDraft(value)}
+                          style={{ ...btn(active ? 'primary' : 'ghost'), minHeight: 44, fontSize: 11.5 }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <label
+                  htmlFor="note-folder-smart-query"
+                  style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}
+                >
+                  Текст в заметке
+                </label>
+                <input
+                  id="note-folder-smart-query"
+                  data-notes="folder-smart-query"
+                  value={folderSmartQueryDraft}
+                  maxLength={COACH_NOTE_SMART_QUERY_MAX}
+                  onChange={(e) => setFolderSmartQueryDraft(e.target.value)}
+                  placeholder="Слово или фраза для поиска"
+                  aria-label="Текст для поиска в умной папке"
+                  style={inputStyle}
+                />
+                {folderError && (
+                  <div
+                    role="alert"
+                    data-notes="folder-error"
+                    style={{ fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}
+                  >
+                    {folderError}
+                  </div>
+                )}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    data-notes="folder-smart-save"
+                    onClick={submitFolderForm}
+                    style={{ ...btn('primary'), fontSize: 12 }}
+                  >
+                    {folderForm.mode === 'create' ? 'Создать' : 'Сохранить'}
+                  </button>
+                  <button
+                    type="button"
+                    data-notes="folder-cancel"
+                    onClick={closeFolderForm}
+                    style={{ ...btn('ghost'), fontSize: 12 }}
+                  >
+                    Отмена
+                  </button>
+                </div>
+              </div>
+            )}
+            {folderForm && !folderForm.smart && (
               <div data-notes="folder-form" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <label htmlFor="note-folder-name" style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}>
                   {folderForm.mode === 'create' ? 'Новая папка' : 'Переименовать папку'}
@@ -3510,6 +4235,23 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       >
                         {f.name}
                       </span>
+                      {f.smart && (
+                        <span
+                          data-notes="folder-smart-badge"
+                          title="Умная папка: живое представление по правилам"
+                          style={{
+                            fontSize: 10.5,
+                            padding: '2px 7px',
+                            borderRadius: 999,
+                            border: `1px solid ${withAlpha(AMBER, '59')}`,
+                            background: withAlpha(AMBER, '1f'),
+                            color: AMBER,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          ⚡ умная
+                        </span>
+                      )}
                       <span
                         data-notes="folder-item-count"
                         style={{
@@ -3526,7 +4268,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         onClick={() => openFolderRename(f)}
                         style={{ ...btn('ghost'), fontSize: 11.5 }}
                       >
-                        Переименовать
+                        {f.smart ? 'Изменить' : 'Переименовать'}
                       </button>
                       {confirming ? (
                         <>
@@ -3556,7 +4298,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               lineHeight: 1.45,
                             }}
                           >
-                            Заметки останутся и перейдут в «Без папки».
+                            {f.smart
+                              ? 'Заметки не изменятся — умная папка просто скроется.'
+                              : 'Заметки останутся и перейдут в «Без папки».'}
                           </span>
                         </>
                       ) : (
@@ -3946,12 +4690,16 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   type="button"
                   data-notes="folder-filter"
                   data-folder={f.id}
+                  data-smart={f.smart ? 'true' : undefined}
                   aria-pressed={active}
+                  title={f.smart ? 'Умная папка: живое представление по правилам' : undefined}
                   onClick={() => setFolderFilter(active ? 'all' : f.id)}
                   onDragOver={(e) => {
-                    if (dragNoteId) e.preventDefault();
+                    if (dragNoteId && !f.smart) e.preventDefault();
                   }}
-                  onDrop={(e) => dropNoteOnFolder(e, f.id)}
+                  onDrop={(e) => {
+                    if (!f.smart) dropNoteOnFolder(e, f.id);
+                  }}
                   style={{ ...folderFilterChipStyle(active), display: 'inline-flex', alignItems: 'center', gap: 6 }}
                 >
                   {hex && (
@@ -4133,921 +4881,1130 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           <div style={{ fontSize: 12, fontWeight: 800, color: colors.textMuted, marginBottom: 10 }}>
             {editor.id ? 'Правка заметки' : 'Новая заметка'}
           </div>
-          {editorIsBlank(editor) && (
-            <div
-              data-notes="templates"
-              role="group"
-              aria-label="Шаблоны заметки"
-              style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}
-            >
-              <span style={{ fontSize: 11, color: colors.textSubtle }}>Шаблон:</span>
-              {NOTE_TEMPLATES.map((tpl) => (
-                <button
-                  key={tpl.key}
-                  type="button"
-                  data-notes="template"
-                  data-template={tpl.key}
-                  onClick={() => applyTemplate(tpl)}
-                  style={{ ...btn('ghost'), minHeight: 44, padding: '4px 12px', fontSize: 11.5 }}
-                >
-                  {tpl.label}
-                </button>
-              ))}
-            </div>
-          )}
-          <label
-            style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: colors.textMuted, marginBottom: 5 }}
-            htmlFor="note-title"
-          >
-            Заголовок
-          </label>
-          <input
-            id="note-title"
-            value={editor.title}
-            maxLength={COACH_NOTE_TITLE_MAX}
-            onChange={(e) => setEditor((s) => (s ? { ...s, title: e.target.value } : s))}
-            placeholder="Коротко: о чём заметка"
-            style={inputStyle}
-            data-notes="title"
-          />
-          <div
-            data-notes="title-count"
-            style={{
-              marginTop: 4,
-              textAlign: 'right',
-              fontSize: 10.5,
-              color: editor.title.length >= COACH_NOTE_TITLE_MAX ? colors.danger : colors.textSubtle,
-              fontVariantNumeric: 'tabular-nums',
-            }}
-          >
-            {editor.title.length}/{COACH_NOTE_TITLE_MAX}
-          </div>
-          {/* Срок/приоритет — отдельная строка, как «звёздка/дата» в TickTick. */}
-          <div
-            style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}
-            data-notes="editor-due"
-          >
-            <input
-              id="note-due"
-              type="date"
-              data-notes="due"
-              aria-label="Дата завершения срока (если есть)"
-              value={editor.dueAt ?? ''}
-              onChange={(e) => {
-                const nextDue = e.target.value || null;
-                setEditor((s) => (s ? { ...s, dueAt: nextDue, remindTime: nextDue ? s.remindTime : null } : s));
-              }}
-              style={inputStyle}
-            />
-            <div style={{ display: 'flex', gap: 4 }} data-notes="priority-row">
-              {(['low', 'normal', 'high'] as const).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  data-notes="priority"
-                  data-priority={v}
-                  aria-pressed={editor.priority === v}
-                  title={v === 'low' ? 'Низкий приоритет' : v === 'normal' ? 'Обычный приоритет' : 'Высокий приоритет'}
-                  onClick={() => setEditor((s) => (s ? { ...s, priority: v } : s))}
-                  style={{
-                    ...btn('ghost'),
-                    minWidth: 44,
-                    padding: '2px 10px',
-                    fontSize: 13,
-                    fontWeight: 800,
-                    opacity: editor.priority === v ? 1 : 0.35,
-                    color: v === 'high' ? colors.danger : undefined,
+          {editorLockedGate ? (
+            <div data-notes="lock-gate" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>🔒 Заметка заблокирована</div>
+              <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.5 }}>
+                Введите PIN из {COACH_NOTE_PIN_LENGTH} цифр, чтобы открыть и изменить заметку.
+                {!hasNotePin ? ' PIN заметок ещё не задан — установите его в настройках блокировки.' : ''}
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void unlockEditorWithPin();
+                }}
+                style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+              >
+                <label htmlFor="note-unlock-pin" style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}>
+                  PIN заметки
+                </label>
+                <input
+                  id="note-unlock-pin"
+                  data-notes="lock-pin-input"
+                  type="password"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
+                  maxLength={COACH_NOTE_PIN_LENGTH}
+                  value={editorPin}
+                  onChange={(e) => {
+                    setEditorPin(sanitizePinInput(e.target.value));
+                    if (editorLockError) setEditorLockError(null);
                   }}
-                >
-                  {v === 'low' ? '◇' : v === 'normal' ? '■' : '◆'}
-                </button>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: 4 }} data-notes="editor-due-presets">
-              {(
-                [
-                  ['today', 'Сегодня', 0],
-                  ['week', 'На неделю', 7],
-                ] as const
-              ).map(([key, label, offset]) => (
+                  placeholder={`${COACH_NOTE_PIN_LENGTH} цифры`}
+                  aria-label="PIN для открытия заметки"
+                  style={inputStyle}
+                />
+                {editorLockError && (
+                  <div
+                    role="alert"
+                    data-notes="lock-error"
+                    style={{ fontSize: 12, color: colors.danger, lineHeight: 1.45 }}
+                  >
+                    {editorLockError}
+                  </div>
+                )}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="submit"
+                    data-notes="lock-unlock-btn"
+                    disabled={editorUnlockBusy}
+                    style={{ ...btn('primary'), opacity: editorUnlockBusy ? 0.6 : 1 }}
+                  >
+                    {editorUnlockBusy ? 'Проверяю…' : 'Открыть'}
+                  </button>
+                  <button type="button" onClick={closeEditor} data-notes="cancel" style={btn('ghost')}>
+                    Отмена
+                  </button>
+                </div>
+              </form>
+              {!hasNotePin && (
                 <button
-                  key={key}
                   type="button"
-                  data-notes={`editor-due-${key}`}
-                  onClick={() => setEditor((s) => (s ? { ...s, dueAt: localDayISO(offset) } : s))}
-                  style={{ ...btn('ghost'), minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
+                  data-notes="lock-setup-link"
+                  onClick={() => {
+                    setLockSettingsOpen(true);
+                    setLockSetupError(null);
+                  }}
+                  style={{ ...btn('ghost'), fontSize: 12 }}
                 >
-                  {label}
-                </button>
-              ))}
-              {editor.dueAt && (
-                <button
-                  type="button"
-                  data-notes="editor-due-clear"
-                  aria-label="Снять срок"
-                  onClick={() => setEditor((s) => (s ? { ...s, dueAt: null, remindTime: null } : s))}
-                  style={{ ...btn('ghost'), minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
-                >
-                  ✕
+                  Настроить PIN заметок
                 </button>
               )}
             </div>
-          </div>
-          {editor.dueAt &&
-            (() => {
-              const prefs = readNotifyPrefsSafe();
-              const defaultHm = noteEffectiveReminderHm(null, prefs.noteTime);
-              const effectiveHm = noteEffectiveReminderHm(editor.remindTime, prefs.noteTime);
-              const dueToday = editor.dueAt === localDayISO();
-              const [eh, em] = effectiveHm.split(':').map(Number);
-              const now = new Date();
-              const [dy, dmo, dd] = editor.dueAt.split('-').map(Number);
-              const rawRemindMs = new Date(dy, (dmo || 1) - 1, dd || 1, eh, em, 0, 0).getTime();
-              const effectiveRemindMs = Number.isFinite(rawRemindMs)
-                ? quietShiftNoResurrect(rawRemindMs, prefs, now.getTime())
-                : rawRemindMs;
-              // Тихие часы могут перенести прошедший «сегодня» raw на будущий конец
-              // тихого окна — тогда напоминание ещё сработает, и подсказка молчит.
-              const pastToday = dueToday && Number.isFinite(effectiveRemindMs) && effectiveRemindMs <= now.getTime();
-              return (
-                <div data-notes="remind-time-row" style={{ marginTop: 8 }}>
-                  <label
-                    htmlFor="note-remind-time"
-                    style={{
-                      display: 'block',
-                      fontSize: 11.5,
-                      fontWeight: 700,
-                      color: colors.textMuted,
-                      marginBottom: 5,
-                    }}
-                  >
-                    Время напоминания
-                  </label>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <input
-                      id="note-remind-time"
-                      type="time"
-                      data-notes="remind-time"
-                      aria-label="Время напоминания"
-                      aria-describedby="note-remind-time-hint"
-                      value={editor.remindTime ?? ''}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        if (raw === '') {
-                          setEditor((s) => (s ? { ...s, remindTime: null } : s));
-                          return;
-                        }
-                        const normalized = normalizeRemindTime(raw);
-                        // Битое время (например, 25:99) игнорируем — прежнее значение остаётся.
-                        if (!normalized) return;
-                        setEditor((s) => (s ? { ...s, remindTime: normalized } : s));
-                      }}
-                      style={{ ...inputStyle, width: 'auto', minWidth: 132 }}
-                    />
-                    {editor.remindTime && (
-                      <button
-                        type="button"
-                        data-notes="remind-time-clear"
-                        onClick={() => setEditor((s) => (s ? { ...s, remindTime: null } : s))}
-                        style={{ ...btn('ghost'), fontSize: 11.5 }}
-                      >
-                        Сбросить время
-                      </button>
-                    )}
-                  </div>
-                  <div
-                    id="note-remind-time-hint"
-                    data-notes="remind-time-hint"
-                    style={{ marginTop: 5, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
-                  >
-                    {editor.remindTime
-                      ? `Своё время: ${editor.remindTime}${dueToday ? ' (сегодня)' : ''}. В тихие часы срабатывание перенесётся на их окончание.`
-                      : `Своё время не задано — используется общее время из настроек напоминаний (${defaultHm}).`}
-                  </div>
-                  {pastToday && (
-                    <div
-                      data-notes="remind-time-past"
-                      role="status"
-                      style={{ marginTop: 5, fontSize: 11, color: AMBER, lineHeight: 1.45 }}
-                    >
-                      Время {effectiveHm} сегодня уже прошло — напоминание не сработает. Выберите более позднее время
-                      или другую дату.
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-          {editor.createdAt && (
-            <div data-notes="editor-created" style={{ marginTop: 6, fontSize: 11, color: colors.textSubtle }}>
-              Создано {fmtDate(editor.createdAt)}
-            </div>
-          )}
-          <label
-            style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: colors.textMuted, margin: '10px 0 5px' }}
-            htmlFor="note-body"
-          >
-            Текст
-          </label>
-          <textarea
-            id="note-body"
-            value={editor.body}
-            maxLength={COACH_NOTE_BODY_MAX}
-            onChange={(e) => setEditor((s) => (s ? { ...s, body: e.target.value } : s))}
-            rows={5}
-            placeholder="Контекст, ограничения, договорённости"
-            style={{ ...inputStyle, minHeight: 120, resize: 'vertical' }}
-            data-notes="body"
-          />
-          <div
-            data-notes="body-count"
-            style={{
-              marginTop: 4,
-              textAlign: 'right',
-              fontSize: 10.5,
-              color: editor.body.length >= COACH_NOTE_BODY_MAX ? colors.danger : colors.textSubtle,
-              fontVariantNumeric: 'tabular-nums',
-            }}
-          >
-            {editor.body.length}/{COACH_NOTE_BODY_MAX}
-          </div>
-
-          <label
-            style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: colors.textMuted, margin: '10px 0 5px' }}
-            htmlFor="note-tags"
-          >
-            Теги{' '}
-            <span
-              data-notes="tags-count"
-              style={{
-                fontWeight: 600,
-                color: tagsFull ? colors.danger : colors.textSubtle,
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              {editorTags.length}/{COACH_NOTE_TAGS_MAX}
-            </span>
-          </label>
-          <input
-            id="note-tags"
-            value={editor.tagsText}
-            onChange={(e) => setEditor((s) => (s ? { ...s, tagsText: e.target.value } : s))}
-            placeholder="Через запятую: колено, ферритин"
-            aria-label="Теги заметки через запятую"
-            data-notes="editor-tags"
-            style={inputStyle}
-          />
-          {editorTags.length > 0 && (
-            <div
-              data-notes="editor-tag-list"
-              style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6, alignItems: 'center' }}
-            >
-              {editorTags.map((tag) => (
-                <span
-                  key={tag}
-                  data-notes="note-tag"
-                  style={{
-                    fontSize: 11,
-                    padding: '2px 8px',
-                    borderRadius: 999,
-                    border: `1px solid ${withAlpha(AMBER, '59')}`,
-                    background: withAlpha(AMBER, '1f'),
-                    color: AMBER,
-                  }}
-                >
-                  #{tag}
-                </span>
-              ))}
-            </div>
-          )}
-          {tagsFull && (
-            <div
-              data-notes="tags-limit"
-              style={{ marginTop: 6, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
-            >
-              Больше {COACH_NOTE_TAGS_MAX} тегов не сохранится: лишние отбрасываются. Удалите ненужный тег, чтобы
-              добавить новый.
-            </div>
-          )}
-
-          <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            <button
-              type="button"
-              onClick={() => void addPhoto()}
-              disabled={voiceBusy || attachmentsFull}
-              aria-disabled={voiceBusy || attachmentsFull}
-              data-notes="add-photo"
-              style={{
-                ...btn('ghost'),
-                fontSize: 12,
-                opacity: voiceBusy || attachmentsFull ? 0.5 : 1,
-                cursor: voiceBusy || attachmentsFull ? 'not-allowed' : 'pointer',
-              }}
-            >
-              Фото
-            </button>
-            <button
-              type="button"
-              onClick={toggleVoice}
-              disabled={attachmentsFull && !recording}
-              aria-disabled={attachmentsFull && !recording}
-              data-notes="add-voice"
-              data-recording={recording}
-              style={{
-                ...btn('ghost'),
-                fontSize: 12,
-                opacity: attachmentsFull && !recording ? 0.5 : 1,
-                ...(recording
-                  ? { borderColor: 'rgba(239,68,68,0.55)', color: '#fca5a5', background: 'rgba(239,68,68,0.14)' }
-                  : {}),
-              }}
-            >
-              {recording ? `Стоп · ${formatDuration(recordingMs)}` : 'Записать голос'}
-            </button>
-            <button
-              type="button"
-              onClick={() => audioInputRef.current?.click()}
-              disabled={attachmentsFull}
-              aria-disabled={attachmentsFull}
-              data-notes="add-audio-file"
-              style={{
-                ...btn('ghost'),
-                fontSize: 12,
-                opacity: attachmentsFull ? 0.5 : 1,
-                cursor: attachmentsFull ? 'not-allowed' : 'pointer',
-              }}
-            >
-              Аудиофайл
-            </button>
-            <button
-              type="button"
-              onClick={toggleDictation}
-              data-notes="dictate"
-              data-dictation={dictation}
-              style={{ ...btn('ghost'), fontSize: 12, opacity: dictationSupported ? 1 : 0.55 }}
-              aria-busy={dictation === 'starting'}
-            >
-              {dictation === 'starting'
-                ? 'Запускаю микрофон…'
-                : dictation === 'listening'
-                  ? 'Стоп диктовку'
-                  : 'Голос в текст'}
-            </button>
-          </div>
-          {attachmentsFull && (
-            <div
-              data-notes="attach-limit"
-              style={{ marginTop: 8, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
-            >
-              Достигнут лимит — {COACH_NOTE_ATTACHMENTS_MAX} файлов на заметку. Уберите один, чтобы добавить другой.
-            </div>
-          )}
-
-          {/* Что именно услышит кнопка и слышит ли она сейчас — видно без логов.
-              Нажатие сразу меняет эту строку: «ничего не происходит» больше
-              невозможно, даже если ответ движка запаздывает. */}
-          {dictationSupported && (
-            <div
-              data-notes="speech-source"
-              style={{
-                marginTop: 8,
-                fontSize: 11.5,
-                color: dictation === 'starting' ? AMBER : colors.textSubtle,
-                lineHeight: 1.5,
-              }}
-            >
-              {dictation === 'starting'
-                ? 'Запрашиваю доступ к микрофону…'
-                : `Распознавание: ${speech.dictation === 'native' ? 'системный движок телефона' : 'сервис браузера'}`}
-            </div>
-          )}
-
-          <input
-            ref={audioInputRef}
-            type="file"
-            accept="audio/*"
-            aria-label="Аудиофайл к заметке"
-            data-notes="audio-input"
-            style={{ display: 'none' }}
-            onChange={(e) => {
-              void handleAudioFile(e.target.files?.[0] ?? null);
-              e.target.value = '';
-            }}
-          />
-          {/* APK: системный диктофон/Camera-UI. getUserMedia в WebView обычно
-              заблокирован — это рабочий путь записи голоса. */}
-          <input
-            ref={voiceInputRef}
-            type="file"
-            accept="audio/*"
-            capture
-            aria-label="Записать голос диктофоном"
-            data-notes="voice-record-input"
-            style={{ display: 'none' }}
-            onChange={(e) => handleVoiceInput(e.currentTarget)}
-          />
-
-          {!dictationSupported && (
-            <div
-              data-notes="dictation-hint"
-              style={{ marginTop: 8, fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.5 }}
-            >
-              Речь в текст здесь недоступна. Голос можно записать и приложить к заметке — расшифровка останется за вами.
-            </div>
-          )}
-
-          {interim && (
-            <div data-notes="dictation-interim" style={{ marginTop: 8, fontSize: 11.5, color: AMBER, lineHeight: 1.5 }}>
-              Слышу: {interim}
-            </div>
-          )}
-
-          {editor.attachments.length > 0 && (
-            <div data-notes="attach-list" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-              {editor.attachments.map((a, aIndex) => (
+          ) : (
+            <>
+              {editorIsBlank(editor) && (
                 <div
-                  key={a.id}
-                  data-notes="attach-item"
-                  data-kind={a.kind}
-                  style={{
-                    position: 'relative',
-                    padding: 6,
-                    paddingRight: 44,
-                    borderRadius: 12,
-                    border: '1px solid rgba(255,255,255,0.12)',
-                    background: 'rgba(255,255,255,0.04)',
-                    maxWidth: 240,
-                  }}
+                  data-notes="templates"
+                  role="group"
+                  aria-label="Шаблоны заметки"
+                  style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}
                 >
-                  {a.kind === 'photo' ? (
-                    draftPreview(a) ? (
-                      <img
-                        src={draftPreview(a)}
-                        alt={a.name ?? 'Фото заметки'}
-                        style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 8, display: 'block' }}
-                      />
-                    ) : (
-                      <div style={{ fontSize: 11.5, color: colors.textSubtle }}>Фото загружается…</div>
-                    )
-                  ) : draftPreview(a) ? (
-                    <div>
-                      <div style={{ fontSize: 11, color: colors.textSubtle, marginBottom: 4 }}>
-                        Аудио {a.durationMs ? formatDuration(a.durationMs) : ''}
-                      </div>
-                      <audio
-                        src={draftPreview(a)}
-                        controls
-                        preload="metadata"
-                        aria-label="Аудио вложение заметки"
-                        style={{ maxWidth: 190, height: 44 }}
-                      />
-                    </div>
-                  ) : (
-                    <div style={{ fontSize: 11.5, color: colors.textSubtle }}>
-                      Аудио {a.durationMs ? formatDuration(a.durationMs) : ''}
-                    </div>
-                  )}
-                  <div
-                    data-notes="attach-meta"
-                    style={{
-                      marginTop: 4,
-                      fontSize: 10.5,
-                      color: colors.textSubtle,
-                      fontVariantNumeric: 'tabular-nums',
-                      wordBreak: 'break-word',
-                    }}
-                  >
-                    {a.name ?? (a.kind === 'photo' ? 'Фото' : 'Запись')} · {formatBytes(a.size)}
-                  </div>
-                  {aIndex > 0 && (
+                  <span style={{ fontSize: 11, color: colors.textSubtle }}>Шаблон:</span>
+                  {NOTE_TEMPLATES.map((tpl) => (
                     <button
+                      key={tpl.key}
                       type="button"
-                      data-notes="attach-swap"
-                      data-dir="up"
-                      aria-label="Выше вложения"
-                      onClick={() => moveAttachment(aIndex, -1)}
-                      style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 6px' }}
+                      data-notes="template"
+                      data-template={tpl.key}
+                      onClick={() => applyTemplate(tpl)}
+                      style={{ ...btn('ghost'), minHeight: 44, padding: '4px 12px', fontSize: 11.5 }}
                     >
-                      ↑
+                      {tpl.label}
                     </button>
-                  )}
-                  {aIndex < editor.attachments.length - 1 && (
+                  ))}
+                </div>
+              )}
+              <label
+                style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: colors.textMuted, marginBottom: 5 }}
+                htmlFor="note-title"
+              >
+                Заголовок
+              </label>
+              <input
+                id="note-title"
+                value={editor.title}
+                maxLength={COACH_NOTE_TITLE_MAX}
+                onChange={(e) => setEditor((s) => (s ? { ...s, title: e.target.value } : s))}
+                placeholder="Коротко: о чём заметка"
+                style={inputStyle}
+                data-notes="title"
+              />
+              <div
+                data-notes="title-count"
+                style={{
+                  marginTop: 4,
+                  textAlign: 'right',
+                  fontSize: 10.5,
+                  color: editor.title.length >= COACH_NOTE_TITLE_MAX ? colors.danger : colors.textSubtle,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {editor.title.length}/{COACH_NOTE_TITLE_MAX}
+              </div>
+              {/* Срок/приоритет — отдельная строка, как «звёздка/дата» в TickTick. */}
+              <div
+                style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}
+                data-notes="editor-due"
+              >
+                <input
+                  id="note-due"
+                  type="date"
+                  data-notes="due"
+                  aria-label="Дата завершения срока (если есть)"
+                  value={editor.dueAt ?? ''}
+                  onChange={(e) => {
+                    const nextDue = e.target.value || null;
+                    setEditor((s) => (s ? { ...s, dueAt: nextDue, remindTime: nextDue ? s.remindTime : null } : s));
+                  }}
+                  style={inputStyle}
+                />
+                <div style={{ display: 'flex', gap: 4 }} data-notes="priority-row">
+                  {(['low', 'normal', 'high'] as const).map((v) => (
                     <button
+                      key={v}
                       type="button"
-                      data-notes="attach-swap"
-                      data-dir="down"
-                      aria-label="Ниже вложения"
-                      onClick={() => moveAttachment(aIndex, 1)}
-                      style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 6px' }}
-                    >
-                      ↓
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => removeDraftAttachment(a.id)}
-                    aria-label="Убрать вложение"
-                    data-notes="attach-remove"
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      right: 0,
-                      width: 44,
-                      height: 44,
-                      padding: 0,
-                      border: 'none',
-                      background: 'transparent',
-                      color: '#fff',
-                      cursor: 'pointer',
-                      display: 'grid',
-                      placeItems: 'center',
-                    }}
-                  >
-                    <span
-                      aria-hidden="true"
+                      data-notes="priority"
+                      data-priority={v}
+                      aria-pressed={editor.priority === v}
+                      title={
+                        v === 'low' ? 'Низкий приоритет' : v === 'normal' ? 'Обычный приоритет' : 'Высокий приоритет'
+                      }
+                      onClick={() => setEditor((s) => (s ? { ...s, priority: v } : s))}
                       style={{
-                        width: 24,
-                        height: 24,
-                        borderRadius: 8,
-                        border: '1px solid rgba(255,255,255,0.16)',
-                        background: 'rgba(0,0,0,0.45)',
-                        fontSize: 12,
-                        lineHeight: '22px',
-                        textAlign: 'center',
+                        ...btn('ghost'),
+                        minWidth: 44,
+                        padding: '2px 10px',
+                        fontSize: 13,
+                        fontWeight: 800,
+                        opacity: editor.priority === v ? 1 : 0.35,
+                        color: v === 'high' ? colors.danger : undefined,
                       }}
+                    >
+                      {v === 'low' ? '◇' : v === 'normal' ? '■' : '◆'}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: 4 }} data-notes="editor-due-presets">
+                  {(
+                    [
+                      ['today', 'Сегодня', 0],
+                      ['week', 'На неделю', 7],
+                    ] as const
+                  ).map(([key, label, offset]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      data-notes={`editor-due-${key}`}
+                      onClick={() => setEditor((s) => (s ? { ...s, dueAt: localDayISO(offset) } : s))}
+                      style={{ ...btn('ghost'), minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  {editor.dueAt && (
+                    <button
+                      type="button"
+                      data-notes="editor-due-clear"
+                      aria-label="Снять срок"
+                      onClick={() => setEditor((s) => (s ? { ...s, dueAt: null, remindTime: null } : s))}
+                      style={{ ...btn('ghost'), minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
                     >
                       ✕
-                    </span>
-                  </button>
+                    </button>
+                  )}
                 </div>
-              ))}
-            </div>
-          )}
+              </div>
+              {editor.dueAt &&
+                (() => {
+                  const prefs = readNotifyPrefsSafe();
+                  const defaultHm = noteEffectiveReminderHm(null, prefs.noteTime);
+                  const effectiveHm = noteEffectiveReminderHm(editor.remindTime, prefs.noteTime);
+                  const dueToday = editor.dueAt === localDayISO();
+                  const [eh, em] = effectiveHm.split(':').map(Number);
+                  const now = new Date();
+                  const [dy, dmo, dd] = editor.dueAt.split('-').map(Number);
+                  const rawRemindMs = new Date(dy, (dmo || 1) - 1, dd || 1, eh, em, 0, 0).getTime();
+                  const effectiveRemindMs = Number.isFinite(rawRemindMs)
+                    ? quietShiftNoResurrect(rawRemindMs, prefs, now.getTime())
+                    : rawRemindMs;
+                  // Тихие часы могут перенести прошедший «сегодня» raw на будущий конец
+                  // тихого окна — тогда напоминание ещё сработает, и подсказка молчит.
+                  const pastToday =
+                    dueToday && Number.isFinite(effectiveRemindMs) && effectiveRemindMs <= now.getTime();
+                  return (
+                    <div data-notes="remind-time-row" style={{ marginTop: 8 }}>
+                      <label
+                        htmlFor="note-remind-time"
+                        style={{
+                          display: 'block',
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          color: colors.textMuted,
+                          marginBottom: 5,
+                        }}
+                      >
+                        Время напоминания
+                      </label>
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <input
+                          id="note-remind-time"
+                          type="time"
+                          data-notes="remind-time"
+                          aria-label="Время напоминания"
+                          aria-describedby="note-remind-time-hint"
+                          value={editor.remindTime ?? ''}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === '') {
+                              setEditor((s) => (s ? { ...s, remindTime: null } : s));
+                              return;
+                            }
+                            const normalized = normalizeRemindTime(raw);
+                            // Битое время (например, 25:99) игнорируем — прежнее значение остаётся.
+                            if (!normalized) return;
+                            setEditor((s) => (s ? { ...s, remindTime: normalized } : s));
+                          }}
+                          style={{ ...inputStyle, width: 'auto', minWidth: 132 }}
+                        />
+                        {editor.remindTime && (
+                          <button
+                            type="button"
+                            data-notes="remind-time-clear"
+                            onClick={() => setEditor((s) => (s ? { ...s, remindTime: null } : s))}
+                            style={{ ...btn('ghost'), fontSize: 11.5 }}
+                          >
+                            Сбросить время
+                          </button>
+                        )}
+                      </div>
+                      <div
+                        id="note-remind-time-hint"
+                        data-notes="remind-time-hint"
+                        style={{ marginTop: 5, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
+                      >
+                        {editor.remindTime
+                          ? `Своё время: ${editor.remindTime}${dueToday ? ' (сегодня)' : ''}. В тихие часы срабатывание перенесётся на их окончание.`
+                          : `Своё время не задано — используется общее время из настроек напоминаний (${defaultHm}).`}
+                      </div>
+                      {pastToday && (
+                        <div
+                          data-notes="remind-time-past"
+                          role="status"
+                          style={{ marginTop: 5, fontSize: 11, color: AMBER, lineHeight: 1.45 }}
+                        >
+                          Время {effectiveHm} сегодня уже прошло — напоминание не сработает. Выберите более позднее
+                          время или другую дату.
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              {editor.createdAt && (
+                <div data-notes="editor-created" style={{ marginTop: 6, fontSize: 11, color: colors.textSubtle }}>
+                  Создано {fmtDate(editor.createdAt)}
+                </div>
+              )}
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  color: colors.textMuted,
+                  margin: '10px 0 5px',
+                }}
+                htmlFor="note-body"
+              >
+                Текст
+              </label>
+              <textarea
+                id="note-body"
+                value={editor.body}
+                maxLength={COACH_NOTE_BODY_MAX}
+                onChange={(e) => setEditor((s) => (s ? { ...s, body: e.target.value } : s))}
+                rows={5}
+                placeholder="Контекст, ограничения, договорённости"
+                style={{ ...inputStyle, minHeight: 120, resize: 'vertical' }}
+                data-notes="body"
+              />
+              <div
+                data-notes="body-count"
+                style={{
+                  marginTop: 4,
+                  textAlign: 'right',
+                  fontSize: 10.5,
+                  color: editor.body.length >= COACH_NOTE_BODY_MAX ? colors.danger : colors.textSubtle,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {editor.body.length}/{COACH_NOTE_BODY_MAX}
+              </div>
 
-          {/* Честная граница: расшифровки уже записанного звука нет — только живая диктовка. */}
-          {editor.attachments.some((a) => a.kind === 'audio') && (
-            <div
-              data-notes="audio-no-transcript"
-              style={{ marginTop: 8, fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.5 }}
-            >
-              Расшифровать готовую запись нельзя: текст надиктовывается только вживую кнопкой «Голос в текст».
-            </div>
-          )}
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  color: colors.textMuted,
+                  margin: '10px 0 5px',
+                }}
+                htmlFor="note-tags"
+              >
+                Теги{' '}
+                <span
+                  data-notes="tags-count"
+                  style={{
+                    fontWeight: 600,
+                    color: tagsFull ? colors.danger : colors.textSubtle,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {editorTags.length}/{COACH_NOTE_TAGS_MAX}
+                </span>
+              </label>
+              <input
+                id="note-tags"
+                value={editor.tagsText}
+                onChange={(e) => setEditor((s) => (s ? { ...s, tagsText: e.target.value } : s))}
+                placeholder="Через запятую: колено, ферритин"
+                aria-label="Теги заметки через запятую"
+                data-notes="editor-tags"
+                style={inputStyle}
+              />
+              {editorTags.length > 0 && (
+                <div
+                  data-notes="editor-tag-list"
+                  style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6, alignItems: 'center' }}
+                >
+                  {editorTags.map((tag) => (
+                    <span
+                      key={tag}
+                      data-notes="note-tag"
+                      style={{
+                        fontSize: 11,
+                        padding: '2px 8px',
+                        borderRadius: 999,
+                        border: `1px solid ${withAlpha(AMBER, '59')}`,
+                        background: withAlpha(AMBER, '1f'),
+                        color: AMBER,
+                      }}
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {tagsFull && (
+                <div
+                  data-notes="tags-limit"
+                  style={{ marginTop: 6, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
+                >
+                  Больше {COACH_NOTE_TAGS_MAX} тегов не сохранится: лишние отбрасываются. Удалите ненужный тег, чтобы
+                  добавить новый.
+                </div>
+              )}
 
-          {voiceError && (
-            <div
-              role="alert"
-              data-notes="voice-error"
-              style={{ marginTop: 8, fontSize: 12, color: colors.textMuted, lineHeight: 1.5 }}
-            >
-              {voiceError}
-            </div>
-          )}
+              <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={() => void addPhoto()}
+                  disabled={voiceBusy || attachmentsFull}
+                  aria-disabled={voiceBusy || attachmentsFull}
+                  data-notes="add-photo"
+                  style={{
+                    ...btn('ghost'),
+                    fontSize: 12,
+                    opacity: voiceBusy || attachmentsFull ? 0.5 : 1,
+                    cursor: voiceBusy || attachmentsFull ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  Фото
+                </button>
+                <button
+                  type="button"
+                  onClick={() => pdfInputRef.current?.click()}
+                  disabled={voiceBusy || attachmentsFull}
+                  aria-disabled={voiceBusy || attachmentsFull}
+                  data-notes="add-pdf"
+                  style={{
+                    ...btn('ghost'),
+                    fontSize: 12,
+                    opacity: voiceBusy || attachmentsFull ? 0.5 : 1,
+                    cursor: voiceBusy || attachmentsFull ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  📄 PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scanInputRef.current?.click()}
+                  disabled={voiceBusy || attachmentsFull}
+                  aria-disabled={voiceBusy || attachmentsFull}
+                  data-notes="add-scan"
+                  style={{
+                    ...btn('ghost'),
+                    fontSize: 12,
+                    opacity: voiceBusy || attachmentsFull ? 0.5 : 1,
+                    cursor: voiceBusy || attachmentsFull ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  📷 Скан
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleVoice}
+                  disabled={attachmentsFull && !recording}
+                  aria-disabled={attachmentsFull && !recording}
+                  data-notes="add-voice"
+                  data-recording={recording}
+                  style={{
+                    ...btn('ghost'),
+                    fontSize: 12,
+                    opacity: attachmentsFull && !recording ? 0.5 : 1,
+                    ...(recording
+                      ? { borderColor: 'rgba(239,68,68,0.55)', color: '#fca5a5', background: 'rgba(239,68,68,0.14)' }
+                      : {}),
+                  }}
+                >
+                  {recording ? `Стоп · ${formatDuration(recordingMs)}` : 'Записать голос'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => audioInputRef.current?.click()}
+                  disabled={attachmentsFull}
+                  aria-disabled={attachmentsFull}
+                  data-notes="add-audio-file"
+                  style={{
+                    ...btn('ghost'),
+                    fontSize: 12,
+                    opacity: attachmentsFull ? 0.5 : 1,
+                    cursor: attachmentsFull ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  Аудиофайл
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleDictation}
+                  data-notes="dictate"
+                  data-dictation={dictation}
+                  style={{ ...btn('ghost'), fontSize: 12, opacity: dictationSupported ? 1 : 0.55 }}
+                  aria-busy={dictation === 'starting'}
+                >
+                  {dictation === 'starting'
+                    ? 'Запускаю микрофон…'
+                    : dictation === 'listening'
+                      ? 'Стоп диктовку'
+                      : 'Голос в текст'}
+                </button>
+              </div>
+              {attachmentsFull && (
+                <div
+                  data-notes="attach-limit"
+                  style={{ marginTop: 8, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
+                >
+                  Достигнут лимит — {COACH_NOTE_ATTACHMENTS_MAX} файлов на заметку. Уберите один, чтобы добавить другой.
+                </div>
+              )}
 
-          {/* Только APK: в браузере системных настроек приложения нет, и кнопка
+              {/* Что именно услышит кнопка и слышит ли она сейчас — видно без логов.
+              Нажатие сразу меняет эту строку: «ничего не происходит» больше
+              невозможно, даже если ответ движка запаздывает. */}
+              {dictationSupported && (
+                <div
+                  data-notes="speech-source"
+                  style={{
+                    marginTop: 8,
+                    fontSize: 11.5,
+                    color: dictation === 'starting' ? AMBER : colors.textSubtle,
+                    lineHeight: 1.5,
+                  }}
+                >
+                  {dictation === 'starting'
+                    ? 'Запрашиваю доступ к микрофону…'
+                    : `Распознавание: ${speech.dictation === 'native' ? 'системный движок телефона' : 'сервис браузера'}`}
+                </div>
+              )}
+
+              <input
+                ref={audioInputRef}
+                type="file"
+                accept="audio/*"
+                aria-label="Аудиофайл к заметке"
+                data-notes="audio-input"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  void handleAudioFile(e.target.files?.[0] ?? null);
+                  e.target.value = '';
+                }}
+              />
+              {/* APK: системный диктофон/Camera-UI. getUserMedia в WebView обычно
+              заблокирован — это рабочий путь записи голоса. */}
+              <input
+                ref={voiceInputRef}
+                type="file"
+                accept="audio/*"
+                capture
+                aria-label="Записать голос диктофоном"
+                data-notes="voice-record-input"
+                style={{ display: 'none' }}
+                onChange={(e) => handleVoiceInput(e.currentTarget)}
+              />
+              <input
+                ref={pdfInputRef}
+                type="file"
+                accept="application/pdf,.pdf"
+                aria-label="PDF-файл к заметке"
+                data-notes="pdf-input"
+                style={{ display: 'none' }}
+                onChange={(e) => handlePdfInput(e.currentTarget)}
+              />
+              <input
+                ref={scanInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                aria-label="Скан документа к заметке"
+                data-notes="scan-input"
+                style={{ display: 'none' }}
+                onChange={(e) => handleScanInput(e.currentTarget)}
+              />
+
+              {!dictationSupported && (
+                <div
+                  data-notes="dictation-hint"
+                  style={{ marginTop: 8, fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.5 }}
+                >
+                  Речь в текст здесь недоступна. Голос можно записать и приложить к заметке — расшифровка останется за
+                  вами.
+                </div>
+              )}
+
+              {interim && (
+                <div
+                  data-notes="dictation-interim"
+                  style={{ marginTop: 8, fontSize: 11.5, color: AMBER, lineHeight: 1.5 }}
+                >
+                  Слышу: {interim}
+                </div>
+              )}
+
+              {editor.attachments.length > 0 && (
+                <div data-notes="attach-list" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                  {editor.attachments.map((a, aIndex) => (
+                    <div
+                      key={a.id}
+                      data-notes="attach-item"
+                      data-kind={a.kind}
+                      style={{
+                        position: 'relative',
+                        padding: 6,
+                        paddingRight: 44,
+                        borderRadius: 12,
+                        border: '1px solid rgba(255,255,255,0.12)',
+                        background: 'rgba(255,255,255,0.04)',
+                        maxWidth: 240,
+                      }}
+                    >
+                      {a.kind === 'photo' || a.kind === 'scan' ? (
+                        draftPreview(a) ? (
+                          <div>
+                            <img
+                              src={draftPreview(a)}
+                              alt={a.kind === 'scan' ? (a.name ?? 'Скан заметки') : (a.name ?? 'Фото заметки')}
+                              style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 8, display: 'block' }}
+                            />
+                            {a.kind === 'scan' && (
+                              <div
+                                data-notes="attach-kind-label"
+                                style={{ marginTop: 4, fontSize: 10.5, color: colors.textSubtle }}
+                              >
+                                📷 Скан
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: 11.5, color: colors.textSubtle }}>
+                            {a.kind === 'scan' ? 'Скан загружается…' : 'Фото загружается…'}
+                          </div>
+                        )
+                      ) : a.kind === 'pdf' ? (
+                        <div
+                          data-notes="attach-kind-label"
+                          style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', padding: '8px 4px' }}
+                        >
+                          📄 PDF
+                        </div>
+                      ) : draftPreview(a) ? (
+                        <div>
+                          <div style={{ fontSize: 11, color: colors.textSubtle, marginBottom: 4 }}>
+                            Аудио {a.durationMs ? formatDuration(a.durationMs) : ''}
+                          </div>
+                          <audio
+                            src={draftPreview(a)}
+                            controls
+                            preload="metadata"
+                            aria-label="Аудио вложение заметки"
+                            style={{ maxWidth: 190, height: 44 }}
+                          />
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: 11.5, color: colors.textSubtle }}>
+                          Аудио {a.durationMs ? formatDuration(a.durationMs) : ''}
+                        </div>
+                      )}
+                      <div
+                        data-notes="attach-meta"
+                        style={{
+                          marginTop: 4,
+                          fontSize: 10.5,
+                          color: colors.textSubtle,
+                          fontVariantNumeric: 'tabular-nums',
+                          wordBreak: 'break-word',
+                        }}
+                      >
+                        {a.kind === 'photo'
+                          ? (a.name ?? 'Фото')
+                          : a.kind === 'scan'
+                            ? a.name
+                              ? `📷 Скан · ${a.name}`
+                              : '📷 Скан'
+                            : a.kind === 'pdf'
+                              ? a.name
+                                ? `📄 PDF · ${a.name}`
+                                : '📄 PDF'
+                              : (a.name ?? 'Запись')}{' '}
+                        · {formatBytes(a.size)}
+                      </div>
+                      {aIndex > 0 && (
+                        <button
+                          type="button"
+                          data-notes="attach-swap"
+                          data-dir="up"
+                          aria-label="Выше вложения"
+                          onClick={() => moveAttachment(aIndex, -1)}
+                          style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 6px' }}
+                        >
+                          ↑
+                        </button>
+                      )}
+                      {aIndex < editor.attachments.length - 1 && (
+                        <button
+                          type="button"
+                          data-notes="attach-swap"
+                          data-dir="down"
+                          aria-label="Ниже вложения"
+                          onClick={() => moveAttachment(aIndex, 1)}
+                          style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 6px' }}
+                        >
+                          ↓
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => removeDraftAttachment(a.id)}
+                        aria-label="Убрать вложение"
+                        data-notes="attach-remove"
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          right: 0,
+                          width: 44,
+                          height: 44,
+                          padding: 0,
+                          border: 'none',
+                          background: 'transparent',
+                          color: '#fff',
+                          cursor: 'pointer',
+                          display: 'grid',
+                          placeItems: 'center',
+                        }}
+                      >
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            width: 24,
+                            height: 24,
+                            borderRadius: 8,
+                            border: '1px solid rgba(255,255,255,0.16)',
+                            background: 'rgba(0,0,0,0.45)',
+                            fontSize: 12,
+                            lineHeight: '22px',
+                            textAlign: 'center',
+                          }}
+                        >
+                          ✕
+                        </span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Честная граница: расшифровки уже записанного звука нет — только живая диктовка. */}
+              {editor.attachments.some((a) => a.kind === 'audio') && (
+                <div
+                  data-notes="audio-no-transcript"
+                  style={{ marginTop: 8, fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.5 }}
+                >
+                  Расшифровать готовую запись нельзя: текст надиктовывается только вживую кнопкой «Голос в текст».
+                </div>
+              )}
+
+              {voiceError && (
+                <div
+                  role="alert"
+                  data-notes="voice-error"
+                  style={{ marginTop: 8, fontSize: 12, color: colors.textMuted, lineHeight: 1.5 }}
+                >
+                  {voiceError}
+                </div>
+              )}
+
+              {/* Только APK: в браузере системных настроек приложения нет, и кнопка
               была бы пустышкой. */}
-          {micSettingsNeeded && speech.dictation === 'native' && (
-            <button
-              type="button"
-              data-notes="mic-settings"
-              onClick={() => {
-                void openMicrophoneSettings();
-              }}
-              style={{ ...btn('ghost'), fontSize: 12, marginTop: 8 }}
-            >
-              Настройки микрофона
-            </button>
-          )}
+              {micSettingsNeeded && speech.dictation === 'native' && (
+                <button
+                  type="button"
+                  data-notes="mic-settings"
+                  onClick={() => {
+                    void openMicrophoneSettings();
+                  }}
+                  style={{ ...btn('ghost'), fontSize: 12, marginTop: 8 }}
+                >
+                  Настройки микрофона
+                </button>
+              )}
 
-          <label
-            style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: colors.textMuted, margin: '12px 0 5px' }}
-          >
-            Чек-лист{' '}
-            <span
-              data-notes="checklist-count"
-              style={{
-                fontWeight: 600,
-                color: checklistFull ? colors.danger : colors.textSubtle,
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              {checklistUsed}/{COACH_NOTE_CHECKLIST_MAX}
-            </span>
-          </label>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-notes="checklist-edit">
-            {editor.checklist.map((c, i) => (
-              <div key={c.id} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <input
-                  value={c.text}
-                  maxLength={COACH_NOTE_CHECKLIST_TEXT_MAX}
-                  onChange={(e) =>
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  color: colors.textMuted,
+                  margin: '12px 0 5px',
+                }}
+              >
+                Чек-лист{' '}
+                <span
+                  data-notes="checklist-count"
+                  style={{
+                    fontWeight: 600,
+                    color: checklistFull ? colors.danger : colors.textSubtle,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {checklistUsed}/{COACH_NOTE_CHECKLIST_MAX}
+                </span>
+              </label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-notes="checklist-edit">
+                {editor.checklist.map((c, i) => (
+                  <div key={c.id} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <input
+                      value={c.text}
+                      maxLength={COACH_NOTE_CHECKLIST_TEXT_MAX}
+                      onChange={(e) =>
+                        setEditor((s) =>
+                          s
+                            ? {
+                                ...s,
+                                checklist: s.checklist.map((x, xi) => (xi === i ? { ...x, text: e.target.value } : x)),
+                              }
+                            : s,
+                        )
+                      }
+                      placeholder={`Пункт ${i + 1}`}
+                      aria-label={`Пункт чек-листа ${i + 1}`}
+                      data-notes="checklist-input"
+                      style={{ ...inputStyle, flex: 1, minHeight: 44, padding: '7px 10px', fontSize: 16 }}
+                    />
+                    <button
+                      type="button"
+                      aria-label="Удалить пункт"
+                      data-notes="checklist-remove"
+                      onClick={() =>
+                        setEditor((s) => (s ? { ...s, checklist: s.checklist.filter((_, xi) => xi !== i) } : s))
+                      }
+                      style={{ ...btn('ghost'), minHeight: 44, minWidth: 44, padding: '4px 10px', fontSize: 12 }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  data-notes="checklist-add"
+                  disabled={checklistFull}
+                  aria-disabled={checklistFull}
+                  onClick={() =>
                     setEditor((s) =>
                       s
                         ? {
                             ...s,
-                            checklist: s.checklist.map((x, xi) => (xi === i ? { ...x, text: e.target.value } : x)),
+                            checklist: [
+                              ...s.checklist,
+                              { id: `c_${Date.now().toString(36)}_${s.checklist.length + 1}`, text: '', done: false },
+                            ],
                           }
                         : s,
                     )
                   }
-                  placeholder={`Пункт ${i + 1}`}
-                  aria-label={`Пункт чек-листа ${i + 1}`}
-                  data-notes="checklist-input"
-                  style={{ ...inputStyle, flex: 1, minHeight: 44, padding: '7px 10px', fontSize: 16 }}
-                />
-                <button
-                  type="button"
-                  aria-label="Удалить пункт"
-                  data-notes="checklist-remove"
-                  onClick={() =>
-                    setEditor((s) => (s ? { ...s, checklist: s.checklist.filter((_, xi) => xi !== i) } : s))
-                  }
-                  style={{ ...btn('ghost'), minHeight: 44, minWidth: 44, padding: '4px 10px', fontSize: 12 }}
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              data-notes="checklist-add"
-              disabled={checklistFull}
-              aria-disabled={checklistFull}
-              onClick={() =>
-                setEditor((s) =>
-                  s
-                    ? {
-                        ...s,
-                        checklist: [
-                          ...s.checklist,
-                          { id: `c_${Date.now().toString(36)}_${s.checklist.length + 1}`, text: '', done: false },
-                        ],
-                      }
-                    : s,
-                )
-              }
-              style={{
-                ...btn('ghost'),
-                alignSelf: 'flex-start',
-                fontSize: 12,
-                opacity: checklistFull ? 0.5 : 1,
-                cursor: checklistFull ? 'not-allowed' : 'pointer',
-              }}
-            >
-              + Пункт чек-листа
-            </button>
-            {checklistFull && (
-              <div data-notes="checklist-limit" style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}>
-                Достигнут лимит — {COACH_NOTE_CHECKLIST_MAX} пунктов. Сверх лимита пункты не сохранятся.
-              </div>
-            )}
-          </div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            {(athletes.length > 0 || editor.athleteId) && (
-              <div
-                ref={athleteWrapRef}
-                data-notes="athlete-wrap"
-                style={{ display: 'flex', flexDirection: 'column', flex: '1 1 160px', minWidth: 150 }}
-                onKeyDown={editorAthleteListbox.onKeyDown}
-              >
-                <button
-                  ref={athleteTriggerRef}
-                  type="button"
-                  value={editor.athleteId}
-                  aria-label="Атлет заметки"
-                  aria-haspopup="listbox"
-                  aria-expanded={editorAthleteOpen}
-                  aria-controls={editorAthleteOpen ? 'note-athlete-list' : undefined}
-                  data-notes="athlete"
-                  onClick={() => setEditorAthleteOpen((o) => !o)}
                   style={{
-                    ...inputStyle,
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
-                    cursor: 'pointer',
-                    textAlign: 'left',
+                    ...btn('ghost'),
+                    alignSelf: 'flex-start',
+                    fontSize: 12,
+                    opacity: checklistFull ? 0.5 : 1,
+                    cursor: checklistFull ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {editor.athleteId ? nameOf(editor.athleteId) : 'Без атлета (общая)'}
-                  </span>
-                  <span aria-hidden="true" style={{ fontSize: 10, color: colors.textSubtle }}>
-                    {editorAthleteOpen ? '▴' : '▾'}
-                  </span>
+                  + Пункт чек-листа
                 </button>
-                {editorAthleteOpen && (
+                {checklistFull && (
                   <div
-                    id="note-athlete-list"
-                    role="listbox"
-                    aria-label="Атлет заметки"
-                    style={{
-                      marginTop: 6,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 4,
-                      maxHeight: 240,
-                      overflowY: 'auto',
-                      padding: 4,
-                      borderRadius: 12,
-                      border: '1px solid rgba(255,255,255,0.12)',
-                      background: colors.bgSolid,
-                    }}
+                    data-notes="checklist-limit"
+                    style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
                   >
-                    {editorAthleteOptions.map((o, index) => {
-                      const active = editor.athleteId === o.value;
-                      const highlighted = index === editorAthleteListbox.activeIndex;
-                      return (
-                        <button
-                          key={o.value || 'none'}
-                          ref={(el) => {
-                            editorAthleteListbox.optionRefs.current[index] = el;
-                          }}
-                          type="button"
-                          role="option"
-                          aria-selected={active}
-                          tabIndex={highlighted ? 0 : -1}
-                          data-notes="athlete-option"
-                          data-value={o.value}
-                          data-active={highlighted ? 'true' : undefined}
-                          onFocus={() => editorAthleteListbox.setActive(index)}
-                          onClick={() => editorAthleteListbox.select(index)}
-                          style={{
-                            minHeight: 44,
-                            textAlign: 'left',
-                            padding: '8px 10px',
-                            borderRadius: 10,
-                            border: `1px solid ${active ? withAlpha(AMBER, '66') : 'transparent'}`,
-                            background: active ? withAlpha(AMBER, '20') : 'rgba(255,255,255,0.03)',
-                            color: '#fff',
-                            fontSize: 12.5,
-                            fontWeight: active ? 800 : 600,
-                            cursor: 'pointer',
-                            flexShrink: 0,
-                          }}
-                        >
-                          {o.label}
-                        </button>
-                      );
-                    })}
+                    Достигнут лимит — {COACH_NOTE_CHECKLIST_MAX} пунктов. Сверх лимита пункты не сохранятся.
                   </div>
                 )}
               </div>
-            )}
-            {(folders.items.length > 0 || !!editor.folderId) && (
-              <div
-                ref={folderWrapRef}
-                data-notes="editor-folder-wrap"
-                style={{ display: 'flex', flexDirection: 'column', flex: '1 1 160px', minWidth: 150 }}
-                onKeyDown={editorFolderListbox.onKeyDown}
-              >
-                <button
-                  ref={folderTriggerRef}
-                  type="button"
-                  value={editorFolderId}
-                  aria-label="Папка заметки"
-                  aria-haspopup="listbox"
-                  aria-expanded={editorFolderOpen}
-                  aria-controls={editorFolderOpen ? 'note-folder-list' : undefined}
-                  data-notes="editor-folder"
-                  onClick={() => setEditorFolderOpen((o) => !o)}
-                  style={{
-                    ...inputStyle,
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {editorFolderId ? (folderById.get(editorFolderId)?.name ?? 'Без папки') : 'Без папки'}
-                  </span>
-                  <span aria-hidden="true" style={{ fontSize: 10, color: colors.textSubtle }}>
-                    {editorFolderOpen ? '▴' : '▾'}
-                  </span>
-                </button>
-                {editorFolderOpen && (
+              <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                {(athletes.length > 0 || editor.athleteId) && (
                   <div
-                    id="note-folder-list"
-                    role="listbox"
-                    aria-label="Папка заметки"
-                    style={{
-                      marginTop: 6,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 4,
-                      maxHeight: 240,
-                      overflowY: 'auto',
-                      padding: 4,
-                      borderRadius: 12,
-                      border: '1px solid rgba(255,255,255,0.12)',
-                      background: colors.bgSolid,
-                    }}
+                    ref={athleteWrapRef}
+                    data-notes="athlete-wrap"
+                    style={{ display: 'flex', flexDirection: 'column', flex: '1 1 160px', minWidth: 150 }}
+                    onKeyDown={editorAthleteListbox.onKeyDown}
                   >
-                    {editorFolderOptions.map((o, index) => {
-                      const active = editorFolderId === o.value;
-                      const highlighted = index === editorFolderListbox.activeIndex;
-                      const hex = o.color ? folderColorHex(o.color) : null;
-                      return (
-                        <button
-                          key={o.value || 'none'}
-                          ref={(el) => {
-                            editorFolderListbox.optionRefs.current[index] = el;
-                          }}
-                          type="button"
-                          role="option"
-                          aria-selected={active}
-                          tabIndex={highlighted ? 0 : -1}
-                          data-notes="folder-option"
-                          data-value={o.value}
-                          data-active={highlighted ? 'true' : undefined}
-                          onFocus={() => editorFolderListbox.setActive(index)}
-                          onClick={() => editorFolderListbox.select(index)}
-                          style={{
-                            minHeight: 44,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 8,
-                            textAlign: 'left',
-                            padding: '8px 10px',
-                            borderRadius: 10,
-                            border: `1px solid ${active ? withAlpha(AMBER, '66') : 'transparent'}`,
-                            background: active ? withAlpha(AMBER, '20') : 'rgba(255,255,255,0.03)',
-                            color: '#fff',
-                            fontSize: 12.5,
-                            fontWeight: active ? 800 : 600,
-                            cursor: 'pointer',
-                            flexShrink: 0,
-                          }}
-                        >
-                          {hex && (
-                            <span
-                              aria-hidden="true"
+                    <button
+                      ref={athleteTriggerRef}
+                      type="button"
+                      value={editor.athleteId}
+                      aria-label="Атлет заметки"
+                      aria-haspopup="listbox"
+                      aria-expanded={editorAthleteOpen}
+                      aria-controls={editorAthleteOpen ? 'note-athlete-list' : undefined}
+                      data-notes="athlete"
+                      onClick={() => setEditorAthleteOpen((o) => !o)}
+                      style={{
+                        ...inputStyle,
+                        width: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {editor.athleteId ? nameOf(editor.athleteId) : 'Без атлета (общая)'}
+                      </span>
+                      <span aria-hidden="true" style={{ fontSize: 10, color: colors.textSubtle }}>
+                        {editorAthleteOpen ? '▴' : '▾'}
+                      </span>
+                    </button>
+                    {editorAthleteOpen && (
+                      <div
+                        id="note-athlete-list"
+                        role="listbox"
+                        aria-label="Атлет заметки"
+                        style={{
+                          marginTop: 6,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 4,
+                          maxHeight: 240,
+                          overflowY: 'auto',
+                          padding: 4,
+                          borderRadius: 12,
+                          border: '1px solid rgba(255,255,255,0.12)',
+                          background: colors.bgSolid,
+                        }}
+                      >
+                        {editorAthleteOptions.map((o, index) => {
+                          const active = editor.athleteId === o.value;
+                          const highlighted = index === editorAthleteListbox.activeIndex;
+                          return (
+                            <button
+                              key={o.value || 'none'}
+                              ref={(el) => {
+                                editorAthleteListbox.optionRefs.current[index] = el;
+                              }}
+                              type="button"
+                              role="option"
+                              aria-selected={active}
+                              tabIndex={highlighted ? 0 : -1}
+                              data-notes="athlete-option"
+                              data-value={o.value}
+                              data-active={highlighted ? 'true' : undefined}
+                              onFocus={() => editorAthleteListbox.setActive(index)}
+                              onClick={() => editorAthleteListbox.select(index)}
                               style={{
-                                width: 10,
-                                height: 10,
-                                borderRadius: 999,
-                                background: hex,
+                                minHeight: 44,
+                                textAlign: 'left',
+                                padding: '8px 10px',
+                                borderRadius: 10,
+                                border: `1px solid ${active ? withAlpha(AMBER, '66') : 'transparent'}`,
+                                background: active ? withAlpha(AMBER, '20') : 'rgba(255,255,255,0.03)',
+                                color: '#fff',
+                                fontSize: 12.5,
+                                fontWeight: active ? 800 : 600,
+                                cursor: 'pointer',
                                 flexShrink: 0,
                               }}
-                            />
-                          )}
-                          {o.label}
-                        </button>
-                      );
-                    })}
+                            >
+                              {o.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
+                {(folders.items.length > 0 || !!editor.folderId) && (
+                  <div
+                    ref={folderWrapRef}
+                    data-notes="editor-folder-wrap"
+                    style={{ display: 'flex', flexDirection: 'column', flex: '1 1 160px', minWidth: 150 }}
+                    onKeyDown={editorFolderListbox.onKeyDown}
+                  >
+                    <button
+                      ref={folderTriggerRef}
+                      type="button"
+                      value={editorFolderId}
+                      aria-label="Папка заметки"
+                      aria-haspopup="listbox"
+                      aria-expanded={editorFolderOpen}
+                      aria-controls={editorFolderOpen ? 'note-folder-list' : undefined}
+                      data-notes="editor-folder"
+                      onClick={() => setEditorFolderOpen((o) => !o)}
+                      style={{
+                        ...inputStyle,
+                        width: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {editorFolderId ? (folderById.get(editorFolderId)?.name ?? 'Без папки') : 'Без папки'}
+                      </span>
+                      <span aria-hidden="true" style={{ fontSize: 10, color: colors.textSubtle }}>
+                        {editorFolderOpen ? '▴' : '▾'}
+                      </span>
+                    </button>
+                    {editorFolderOpen && (
+                      <div
+                        id="note-folder-list"
+                        role="listbox"
+                        aria-label="Папка заметки"
+                        style={{
+                          marginTop: 6,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 4,
+                          maxHeight: 240,
+                          overflowY: 'auto',
+                          padding: 4,
+                          borderRadius: 12,
+                          border: '1px solid rgba(255,255,255,0.12)',
+                          background: colors.bgSolid,
+                        }}
+                      >
+                        {editorFolderOptions.map((o, index) => {
+                          const active = editorFolderId === o.value;
+                          const highlighted = index === editorFolderListbox.activeIndex;
+                          const hex = o.color ? folderColorHex(o.color) : null;
+                          return (
+                            <button
+                              key={o.value || 'none'}
+                              ref={(el) => {
+                                editorFolderListbox.optionRefs.current[index] = el;
+                              }}
+                              type="button"
+                              role="option"
+                              aria-selected={active}
+                              tabIndex={highlighted ? 0 : -1}
+                              data-notes="folder-option"
+                              data-value={o.value}
+                              data-active={highlighted ? 'true' : undefined}
+                              onFocus={() => editorFolderListbox.setActive(index)}
+                              onClick={() => editorFolderListbox.select(index)}
+                              style={{
+                                minHeight: 44,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 8,
+                                textAlign: 'left',
+                                padding: '8px 10px',
+                                borderRadius: 10,
+                                border: `1px solid ${active ? withAlpha(AMBER, '66') : 'transparent'}`,
+                                background: active ? withAlpha(AMBER, '20') : 'rgba(255,255,255,0.03)',
+                                color: '#fff',
+                                fontSize: 12.5,
+                                fontWeight: active ? 800 : 600,
+                                cursor: 'pointer',
+                                flexShrink: 0,
+                              }}
+                            >
+                              {hex && (
+                                <span
+                                  aria-hidden="true"
+                                  style={{
+                                    width: 10,
+                                    height: 10,
+                                    borderRadius: 999,
+                                    background: hex,
+                                    flexShrink: 0,
+                                  }}
+                                />
+                              )}
+                              {o.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={editor.pinned}
+                  data-notes="pinned"
+                  onClick={() => setEditor((s) => (s ? { ...s, pinned: !s.pinned } : s))}
+                  style={{
+                    ...btn(editor.pinned ? 'primary' : 'ghost'),
+                    minHeight: 44,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontSize: 12.5,
+                  }}
+                >
+                  <span aria-hidden="true">{editor.pinned ? '✓' : '○'}</span>
+                  Закрепить сверху
+                </button>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={editor.locked}
+                  data-notes="lock-toggle"
+                  data-locked={editor.locked}
+                  onClick={handleLockToggle}
+                  style={{
+                    ...btn(editor.locked ? 'primary' : 'ghost'),
+                    minHeight: 44,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontSize: 12.5,
+                  }}
+                >
+                  <span aria-hidden="true">{editor.locked ? '🔒' : '🔓'}</span>
+                  {editor.locked ? 'Снять блокировку PIN' : 'Заблокировать PIN'}
+                </button>
               </div>
-            )}
-            <button
-              type="button"
-              role="switch"
-              aria-checked={editor.pinned}
-              data-notes="pinned"
-              onClick={() => setEditor((s) => (s ? { ...s, pinned: !s.pinned } : s))}
-              style={{
-                ...btn(editor.pinned ? 'primary' : 'ghost'),
-                minHeight: 44,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                fontSize: 12.5,
-              }}
-            >
-              <span aria-hidden="true">{editor.pinned ? '✓' : '○'}</span>
-              Закрепить сверху
-            </button>
-          </div>
-          {error && (
-            <div role="alert" data-notes="error" style={{ marginTop: 8, fontSize: 12, color: colors.danger }}>
-              {error}
-            </div>
+              {!hasNotePin && !editor.locked && (
+                <div
+                  data-notes="lock-toggle-hint"
+                  style={{ marginTop: 8, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
+                >
+                  PIN заметок ещё не задан: при включении блокировки откроется настройка PIN (4 цифры).
+                </div>
+              )}
+              {error && (
+                <div role="alert" data-notes="error" style={{ marginTop: 8, fontSize: 12, color: colors.danger }}>
+                  {error}
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                <button
+                  type="button"
+                  onClick={save}
+                  data-notes="save"
+                  disabled={saving}
+                  style={{ ...btn('primary'), opacity: saving ? 0.6 : 1, cursor: saving ? 'wait' : 'pointer' }}
+                >
+                  {saving ? 'Сохраняю…' : editor.id ? 'Сохранить' : 'Добавить'}
+                </button>
+                <button
+                  type="button"
+                  onClick={closeEditor}
+                  data-notes="cancel"
+                  disabled={saving}
+                  style={{ ...btn('ghost'), opacity: saving ? 0.6 : 1 }}
+                >
+                  Отмена
+                </button>
+              </div>
+            </>
           )}
-          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <button
-              type="button"
-              onClick={save}
-              data-notes="save"
-              disabled={saving}
-              style={{ ...btn('primary'), opacity: saving ? 0.6 : 1, cursor: saving ? 'wait' : 'pointer' }}
-            >
-              {saving ? 'Сохраняю…' : editor.id ? 'Сохранить' : 'Добавить'}
-            </button>
-            <button
-              type="button"
-              onClick={closeEditor}
-              data-notes="cancel"
-              disabled={saving}
-              style={{ ...btn('ghost'), opacity: saving ? 0.6 : 1 }}
-            >
-              Отмена
-            </button>
-          </div>
         </div>
       )}
 
@@ -5089,7 +6046,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           const restoreBlocked = notesAtLimit;
           const attachments = noteAttachments(n);
           const attachBytes = attachmentsBytes(attachments);
-          const photos = attachments.filter((a) => a.kind === 'photo');
+          const isLocked = n.locked === true;
+          const images = attachments.filter((a) => a.kind === 'photo' || a.kind === 'scan');
+          const pdfs = attachments.filter((a) => a.kind === 'pdf');
           const audios = attachments.filter((a) => a.kind === 'audio');
           const noteFolder = folderOfNote(n);
           const effectiveHm = noteEffectiveHmOf(n);
@@ -5099,6 +6058,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               data-notes="item"
               data-note-id={n.id}
               data-pinned={n.pinned}
+              data-locked={isLocked ? 'true' : undefined}
               data-draggable="true"
               data-dragging={dragNoteId === n.id}
               draggable
@@ -5119,7 +6079,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   <button
                     type="button"
                     data-notes="row-select"
-                    aria-label={`Выбрать заметку: ${n.title || n.body.slice(0, 30) || 'Заметка'}`}
+                    aria-label={
+                      isLocked
+                        ? 'Выбрать заметку: Заблокировано'
+                        : `Выбрать заметку: ${n.title || n.body.slice(0, 30) || 'Заметка'}`
+                    }
                     aria-pressed={selected.includes(n.id)}
                     data-checked={selected.includes(n.id)}
                     onClick={() => toggleSelected(n.id)}
@@ -5150,7 +6114,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         minWidth: 0,
                       }}
                     >
-                      {n.title || n.body.split('\n')[0].slice(0, 80) || 'Заметка с вложением'}
+                      {isLocked ? (
+                        <span data-notes="locked-placeholder">🔒 Заблокировано</span>
+                      ) : (
+                        n.title || n.body.split('\n')[0].slice(0, 80) || 'Заметка с вложением'
+                      )}
                     </div>
                     {attachments.length > 0 && (
                       <span
@@ -5212,22 +6180,24 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         ⏰
                       </button>
                     )}
-                    <button
-                      type="button"
-                      data-notes="share-note"
-                      aria-label="Поделиться заметкой и её файлами"
-                      onClick={() => void shareNoteText(n)}
-                      disabled={sharingNote}
-                      style={{
-                        ...btn('ghost'),
-                        minWidth: 44,
-                        padding: '2px 10px',
-                        fontSize: 11.5,
-                        opacity: sharingNote ? 0.5 : 1,
-                      }}
-                    >
-                      ⤓
-                    </button>
+                    {!isLocked && (
+                      <button
+                        type="button"
+                        data-notes="share-note"
+                        aria-label="Поделиться заметкой и её файлами"
+                        onClick={() => void shareNoteText(n)}
+                        disabled={sharingNote}
+                        style={{
+                          ...btn('ghost'),
+                          minWidth: 44,
+                          padding: '2px 10px',
+                          fontSize: 11.5,
+                          opacity: sharingNote ? 0.5 : 1,
+                        }}
+                      >
+                        ⤓
+                      </button>
+                    )}
                   </div>
                   {viewMode === 'active' && editor?.id !== n.id && dueMenuFor === n.id && (
                     <div
@@ -5311,7 +6281,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       ) : null}
                     </div>
                   )}
-                  {n.body &&
+                  {!isLocked &&
+                    n.body &&
                     (n.title || n.body.length > 80) &&
                     (() => {
                       const long = n.body.length > BODY_PREVIEW_CHARS;
@@ -5351,25 +6322,38 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       );
                     })()}
 
-                  {attachments.length > 0 && (
+                  {!isLocked && attachments.length > 0 && (
                     <div
                       data-notes="attachments"
                       style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}
                     >
                       <div style={{ fontSize: 10.5, color: colors.textSubtle }}>{attachmentSummary(attachments)}</div>
-                      {photos.length > 0 && (
+                      {images.length > 0 && (
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          {photos.map((a) => {
+                          {images.map((a) => {
                             const view = media[a.id];
+                            const isScan = a.kind === 'scan';
                             if (view?.src) {
                               return (
                                 <div key={a.id} style={{ display: 'flex', flexDirection: 'column', gap: 4, width: 88 }}>
                                   <button
                                     type="button"
-                                    data-notes="photo"
-                                    aria-label={a.name ? `Открыть фото: ${a.name}` : 'Открыть фото заметки'}
+                                    data-notes={isScan ? 'scan' : 'photo'}
+                                    aria-label={
+                                      isScan
+                                        ? a.name
+                                          ? `Открыть скан: ${a.name}`
+                                          : 'Открыть скан заметки'
+                                        : a.name
+                                          ? `Открыть фото: ${a.name}`
+                                          : 'Открыть фото заметки'
+                                    }
                                     onClick={() =>
-                                      openViewer({ attachmentId: a.id, url: view.src as string, kind: 'photo' })
+                                      openViewer({
+                                        attachmentId: a.id,
+                                        url: view.src as string,
+                                        kind: isScan ? 'scan' : 'photo',
+                                      })
                                     }
                                     style={{
                                       padding: 0,
@@ -5384,16 +6368,24 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                   >
                                     <img
                                       src={view.src}
-                                      alt={a.name ?? 'Фото заметки'}
+                                      alt={isScan ? (a.name ?? 'Скан заметки') : (a.name ?? 'Фото заметки')}
                                       style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                                     />
                                   </button>
+                                  {isScan && (
+                                    <div
+                                      data-notes="attach-kind-label"
+                                      style={{ fontSize: 10.5, color: colors.textSubtle }}
+                                    >
+                                      📷 Скан
+                                    </div>
+                                  )}
                                   {/* ⤓ не оверлеем: 44px-хитбокс съедал четверть превью и уводил
                                       случайный тап «открыть фото» в системный шаринг. */}
                                   <button
                                     type="button"
                                     data-notes="share"
-                                    aria-label="Поделиться фото"
+                                    aria-label={isScan ? 'Поделиться сканом' : 'Поделиться фото'}
                                     onClick={() => shareAttachment(a)}
                                     style={{ ...btn('ghost'), minHeight: 44, padding: '4px 6px', fontSize: 11 }}
                                   >
@@ -5414,7 +6406,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                   padding: '10px 12px',
                                 }}
                               >
-                                Фото не найдено в хранилище
+                                {isScan ? 'Скан не найден в хранилище' : 'Фото не найдено в хранилище'}
                               </div>
                             ) : (
                               <div
@@ -5428,7 +6420,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                   padding: '10px 12px',
                                 }}
                               >
-                                Фото загружается…
+                                {isScan ? 'Скан загружается…' : 'Фото загружается…'}
                               </div>
                             );
                           })}
@@ -5489,10 +6481,64 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           </div>
                         );
                       })}
+                      {pdfs.map((a) => {
+                        const view = media[a.id];
+                        if (view?.missing) {
+                          return (
+                            <div
+                              key={a.id}
+                              data-notes="media-missing"
+                              style={{
+                                fontSize: 11,
+                                color: colors.textSubtle,
+                                border: '1px dashed rgba(255,255,255,0.18)',
+                                borderRadius: 10,
+                                padding: '8px 12px',
+                              }}
+                            >
+                              PDF не найден в хранилище (файл удалён)
+                            </div>
+                          );
+                        }
+                        return (
+                          <div
+                            key={a.id}
+                            data-notes="attachment-pdf"
+                            style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+                          >
+                            <span
+                              data-notes="attach-kind-label"
+                              style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}
+                            >
+                              📄 PDF
+                            </span>
+                            <span
+                              style={{
+                                flex: '1 1 120px',
+                                fontSize: 11,
+                                color: colors.textSubtle,
+                                wordBreak: 'break-word',
+                              }}
+                            >
+                              {a.name ?? 'Документ'} · {formatBytes(a.size)}
+                            </span>
+                            <button
+                              type="button"
+                              data-notes="share"
+                              aria-label="Поделиться PDF"
+                              onClick={() => shareAttachment(a)}
+                              style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11.5 }}
+                            >
+                              ⤓ Сохранить
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
 
-                  {(n.checklist?.length ?? 0) > 0 &&
+                  {!isLocked &&
+                    (n.checklist?.length ?? 0) > 0 &&
                     (() => {
                       const all = n.checklist ?? [];
                       const prog = noteChecklistProgress(n);
@@ -5806,7 +6852,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     >
                       Дублировать
                     </button>
-                    {speechOutputSupported && (n.title || n.body) && (
+                    {speechOutputSupported && !isLocked && (n.title || n.body) && (
                       <button
                         type="button"
                         data-notes="speak"

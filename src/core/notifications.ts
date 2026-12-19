@@ -300,6 +300,8 @@ export interface DueNoteLike {
   dueAt?: string | null;
   /** Своё время напоминания заметки, `HH:MM` (локальное); нет/битое → глобальное `noteTime`. */
   remindTime?: string | null;
+  /** Заметка под PIN: уведомление не раскрывает заголовок/текст. */
+  locked?: boolean;
   deletedAt?: string | null;
 }
 
@@ -739,12 +741,15 @@ export function planDueNotificationsInfo(opts: PlanDueOptions): PlanDueNotificat
       const candidateAt = noteSnoozedCandidateAt(rawAtMs, n.id, due, formatHm(hm), opts.snooze);
       const atMs = quietShiftNoResurrect(candidateAt, quiet, now);
       if (atMs <= now) continue;
+      const locked = n.locked === true;
       const title = (n.title || '').trim() || 'Заметка со сроком';
       out.push({
         key: `note:${n.id}:${atMs}`,
         source: 'note',
-        title: `Заметка: ${title}`.slice(0, 120),
-        body: (n.body || '').trim().slice(0, 140) || 'Срок заметки — откройте и проверьте, всё ли сделано',
+        title: locked ? 'Заметка: 🔒 Заблокировано' : `Заметка: ${title}`.slice(0, 120),
+        body: locked
+          ? 'Заблокированная заметка — откройте приложение, чтобы разблокировать'
+          : (n.body || '').trim().slice(0, 140) || 'Срок заметки — откройте и проверьте, всё ли сделано',
         atMs,
       });
     }

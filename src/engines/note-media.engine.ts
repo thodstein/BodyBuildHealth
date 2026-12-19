@@ -21,6 +21,35 @@ export const NOTE_PHOTO_MAX_SIDE = 1600;
 export const NOTE_PHOTO_QUALITY = 0.82;
 /** Одна голосовая заметка — не дольше 15 минут. */
 export const NOTE_AUDIO_MAX_MS = 15 * 60 * 1000;
+/** PDF-вложение заметки: единственный разрешённый mime. */
+export const NOTE_PDF_MIME = 'application/pdf';
+/** Виды вложений заметки (скан — снимок документа, хранится как image/*). */
+export type NoteAttachmentKind = 'photo' | 'audio' | 'pdf' | 'scan';
+
+/**
+ * Allowlist mime по виду вложения. Фото и скан — только image/*, аудио —
+ * только audio/*, PDF — строго application/pdf. Чужой mime не сохраняем.
+ */
+export function isSupportedNoteAttachment(kind: NoteAttachmentKind, mimeRaw: string): boolean {
+  const mime = String(mimeRaw ?? '')
+    .trim()
+    .toLowerCase();
+  if (kind === 'pdf') return mime === NOTE_PDF_MIME;
+  if (kind === 'photo' || kind === 'scan') return /^image\/[a-z0-9.+-]+$/i.test(mime);
+  if (kind === 'audio') return /^audio\/[a-z0-9.+-]+$/i.test(mime);
+  return false;
+}
+
+/** Вид вложения по mime (без явного kind): PDF/image/audio; иначе null. */
+export function inferNoteAttachmentKind(mimeRaw: string): 'photo' | 'audio' | 'pdf' | null {
+  const mime = String(mimeRaw ?? '')
+    .trim()
+    .toLowerCase();
+  if (mime === NOTE_PDF_MIME) return 'pdf';
+  if (/^image\/[a-z0-9.+-]+$/i.test(mime)) return 'photo';
+  if (/^audio\/[a-z0-9.+-]+$/i.test(mime)) return 'audio';
+  return null;
+}
 
 /**
  * Кандидаты mime для MediaRecorder, по убыванию предпочтения.
@@ -49,18 +78,29 @@ export function formatBytes(bytes: number): string {
   return `${(n / (1024 * 1024)).toFixed(1).replace('.', ',')} МБ`;
 }
 
-/** «2 фото · 1 аудио 0:42» — подпись под заметкой в списке. */
-export function attachmentSummary(
-  items: ReadonlyArray<{ kind: 'photo' | 'audio'; durationMs?: number }>,
-): string {
+/** «2 фото · 1 скан · 1 PDF · 1 аудио 0:42» — подпись под заметкой в списке. */
+export function attachmentSummary(items: ReadonlyArray<{ kind: NoteAttachmentKind; durationMs?: number }>): string {
   if (!items.length) return '';
-  const photos = items.filter(i => i.kind === 'photo').length;
-  const audios = items.filter(i => i.kind === 'audio');
+  const photos = items.filter((i) => i.kind === 'photo').length;
+  const scans = items.filter((i) => i.kind === 'scan').length;
+  const pdfs = items.filter((i) => i.kind === 'pdf').length;
+  const audios = items.filter((i) => i.kind === 'audio');
   const parts: string[] = [];
   // «фото» и «аудио» не склоняются по числу — форма одна на любое количество.
   if (photos) parts.push(`${photos} фото`);
+  if (scans) {
+    const m10 = scans % 10;
+    const m100 = scans % 100;
+    const word =
+      m10 === 1 && m100 !== 11 ? 'скан' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'скана' : 'сканов';
+    parts.push(`${scans} ${word}`);
+  }
+  if (pdfs) parts.push(`${pdfs} PDF`);
   if (audios.length) {
-    const total = audios.reduce((sum, a) => sum + (Number.isFinite(a.durationMs) ? Math.max(0, a.durationMs ?? 0) : 0), 0);
+    const total = audios.reduce(
+      (sum, a) => sum + (Number.isFinite(a.durationMs) ? Math.max(0, a.durationMs ?? 0) : 0),
+      0,
+    );
     parts.push(total > 0 ? `${audios.length} аудио ${formatDuration(total)}` : `${audios.length} аудио`);
   }
   return parts.join(' · ');
@@ -76,7 +116,10 @@ export function attachmentsBytes(items: ReadonlyArray<{ size?: number }>): numbe
 
 /** Расширение для имени файла: восстановление по mime (для Share/скачивания). */
 export function extensionForMime(mime: string): string {
-  const base = String(mime || '').toLowerCase().split(';')[0].trim();
+  const base = String(mime || '')
+    .toLowerCase()
+    .split(';')[0]
+    .trim();
   if (base === 'image/jpeg' || base === 'image/jpg') return 'jpg';
   if (base === 'image/png') return 'png';
   if (base === 'image/webp') return 'webp';
@@ -86,6 +129,7 @@ export function extensionForMime(mime: string): string {
   if (base === 'audio/mp4' || base === 'audio/m4a' || base === 'audio/aac' || base === 'audio/x-m4a') return 'm4a';
   if (base === 'audio/mpeg' || base === 'audio/mp3') return 'mp3';
   if (base === 'audio/wav' || base === 'audio/x-wav' || base === 'audio/wave') return 'wav';
+  if (base === NOTE_PDF_MIME) return 'pdf';
   // Нестандартные подвиды: решаем по подстроке, но только внутри своего типа.
   if (base.startsWith('image/')) {
     if (base.includes('png')) return 'png';
@@ -156,7 +200,7 @@ export function probeAudioDurationMs(blob: Blob): Promise<number> {
   if (typeof document === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
     return Promise.resolve(0);
   }
-  return new Promise<number>(resolve => {
+  return new Promise<number>((resolve) => {
     let url = '';
     try {
       url = URL.createObjectURL(blob);
@@ -275,10 +319,7 @@ export function isSpeechOutputSupported(): boolean {
  * Озвучить текст. Ложь означает «движка нет/не принял» — UI говорит это
  * словами. Озвучка не заменяет заметку и не уходит в расчёты.
  */
-export function speakText(
-  text: string,
-  opts: { lang?: string; rate?: number; onEnd?: () => void } = {},
-): boolean {
+export function speakText(text: string, opts: { lang?: string; rate?: number; onEnd?: () => void } = {}): boolean {
   const clean = String(text ?? '').trim();
   if (!clean || !isSpeechOutputSupported()) return false;
   try {
@@ -369,7 +410,7 @@ export async function compressPhotoDataUrl(dataUrl: string): Promise<string | nu
   if (typeof process !== 'undefined' && process.env?.VITEST === 'true') return null;
   if (typeof document === 'undefined' || typeof Image === 'undefined') return null;
   try {
-    const img = await new Promise<HTMLImageElement | null>(resolve => {
+    const img = await new Promise<HTMLImageElement | null>((resolve) => {
       const el = new Image();
       let settled = false;
       const done = (value: HTMLImageElement | null) => {
@@ -406,8 +447,7 @@ export async function compressPhotoDataUrl(dataUrl: string): Promise<string | nu
 
 /* ── Место в хранилище ─────────────────────────────────────────────────── */
 
-const isVitestEnv = (): boolean =>
-  typeof process !== 'undefined' && process.env?.VITEST === 'true';
+const isVitestEnv = (): boolean => typeof process !== 'undefined' && process.env?.VITEST === 'true';
 
 const storageApi = (): {
   persist?: () => Promise<boolean>;
@@ -467,4 +507,3 @@ export async function hasRoomForBytes(bytes: number): Promise<boolean> {
   if (free === null) return true;
   return free >= need * 1.2;
 }
-

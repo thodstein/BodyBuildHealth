@@ -34,7 +34,7 @@ const DB_VERSION = 1;
 export interface NoteMediaRecord {
   id: string;
   noteId: string;
-  kind: 'photo' | 'audio';
+  kind: 'photo' | 'audio' | 'pdf' | 'scan';
   mime: string;
   /** Размер в байтах (сжатого) файла — по нему считаем занятое место. */
   size: number;
@@ -67,7 +67,7 @@ function openDB(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
   const promise = new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open(NOTE_MEDIA_DB_NAME, DB_VERSION);
-    req.onupgradeneeded = e => {
+    req.onupgradeneeded = (e) => {
       const db = (e.target as IDBOpenDBRequest).result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         db.createObjectStore(STORE_NAME, { keyPath: 'id' });
@@ -101,7 +101,9 @@ export function bytesToBase64(input: ArrayBuffer | Uint8Array): string {
 }
 
 export function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
-  const clean = String(b64 ?? '').replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
+  const clean = String(b64 ?? '')
+    .replace(/^data:[^,]*,/, '')
+    .replace(/\s+/g, '');
   if (!clean) return new Uint8Array(0);
   try {
     const bin = atob(clean);
@@ -145,7 +147,7 @@ function randomKeyHex(): string {
   } catch {
     for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
   }
-  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 let cachedKey: { hex: string; key: CryptoKey } | null = null;
@@ -184,10 +186,7 @@ export function noteMediaKey(): Promise<CryptoKey | null> {
   if (cachedKey && cachedKey.hex === hex) return Promise.resolve(cachedKey.key);
   return (async () => {
     try {
-      const key = await subtle.importKey('raw', hexToBytes(hex), { name: 'AES-GCM' }, false, [
-        'encrypt',
-        'decrypt',
-      ]);
+      const key = await subtle.importKey('raw', hexToBytes(hex), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
       cachedKey = { hex, key };
       return key;
     } catch {
@@ -237,7 +236,7 @@ async function readBlobBytes(blob: Blob): Promise<ArrayBuffer | null> {
     /* ниже FileReader */
   }
   if (typeof FileReader === 'undefined') return null;
-  return new Promise<ArrayBuffer | null>(resolve => {
+  return new Promise<ArrayBuffer | null>((resolve) => {
     try {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result instanceof ArrayBuffer ? reader.result : null);
@@ -295,7 +294,7 @@ export async function saveNoteMedia(record: NoteMediaRecord): Promise<boolean> {
   }
   try {
     const db = await openDB();
-    return await new Promise<boolean>(resolve => {
+    return await new Promise<boolean>((resolve) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       tx.objectStore(STORE_NAME).put(normalized);
       tx.oncomplete = () => resolve(true);
@@ -321,7 +320,7 @@ async function normalizeRecord(record: NoteMediaRecord): Promise<NoteMediaRecord
 
 /** Записать пачку вложений одной транзакцией: отчёт о неудаче — общий. */
 export async function saveNoteMediaMany(records: NoteMediaRecord[]): Promise<boolean> {
-  const list = Array.isArray(records) ? records.filter(r => r && r.id) : [];
+  const list = Array.isArray(records) ? records.filter((r) => r && r.id) : [];
   if (!list.length) return true;
   const sealed: NoteMediaRecord[] = [];
   for (const r of list) sealed.push(await sealRecord(await normalizeRecord(r)));
@@ -331,7 +330,7 @@ export async function saveNoteMediaMany(records: NoteMediaRecord[]): Promise<boo
   }
   try {
     const db = await openDB();
-    return await new Promise<boolean>(resolve => {
+    return await new Promise<boolean>((resolve) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
       for (const r of sealed) store.put(r);
@@ -350,7 +349,7 @@ export async function getNoteMedia(id: string): Promise<NoteMediaRecord | null> 
   if (isTestEnv()) return memory.get(id) ?? null;
   try {
     const db = await openDB();
-    return await new Promise<NoteMediaRecord | null>(resolve => {
+    return await new Promise<NoteMediaRecord | null>((resolve) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const req = tx.objectStore(STORE_NAME).get(id);
       req.onsuccess = () => {
@@ -369,7 +368,7 @@ export async function listNoteMedia(): Promise<NoteMediaRecord[] | null> {
   if (isTestEnv()) return [...memory.values()];
   try {
     const db = await openDB();
-    return await new Promise<NoteMediaRecord[] | null>(resolve => {
+    return await new Promise<NoteMediaRecord[] | null>((resolve) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const req = tx.objectStore(STORE_NAME).getAll();
       req.onsuccess = () => {
@@ -393,7 +392,7 @@ export async function deleteNoteMedia(ids: ReadonlyArray<string>): Promise<void>
   }
   try {
     const db = await openDB();
-    await new Promise<void>(resolve => {
+    await new Promise<void>((resolve) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
       for (const id of list) store.delete(id);
@@ -411,7 +410,7 @@ export async function deleteNoteMediaForNote(noteId: string): Promise<void> {
   if (!noteId) return;
   const all = await listNoteMedia();
   if (!all) return;
-  await deleteNoteMedia(all.filter(r => r.noteId === noteId).map(r => r.id));
+  await deleteNoteMedia(all.filter((r) => r.noteId === noteId).map((r) => r.id));
 }
 
 /** Стереть все вложения сразу: «забыть всех атлетов» стирает и заметки. */
@@ -422,7 +421,7 @@ export async function deleteAllNoteMedia(): Promise<void> {
   }
   try {
     const db = await openDB();
-    await new Promise<void>(resolve => {
+    await new Promise<void>((resolve) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       tx.objectStore(STORE_NAME).clear();
       tx.oncomplete = () => resolve();
@@ -441,7 +440,7 @@ export async function deleteAllNoteMedia(): Promise<void> {
 export async function cleanupNoteMedia(keepIds: ReadonlySet<string>): Promise<number> {
   const all = await listNoteMedia();
   if (!all) return 0;
-  const orphans = all.filter(r => !keepIds.has(r.id)).map(r => r.id);
+  const orphans = all.filter((r) => !keepIds.has(r.id)).map((r) => r.id);
   if (orphans.length) await deleteNoteMedia(orphans);
   return orphans.length;
 }

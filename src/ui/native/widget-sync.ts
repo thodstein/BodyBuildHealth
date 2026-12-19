@@ -1088,6 +1088,10 @@ export function notesForWidget(store: CoachNotesStore): NotesWidgetSnapshot {
   const sorted = safe(() => sortCoachNotes(live), []);
   return {
     notes: sorted.slice(0, 5).map((n) => {
+      // Заблокированная заметка не светит ни заголовок, ни текст, ни прогресс.
+      if (n.locked === true) {
+        return { id: n.id, title: '🔒 Заблокировано', done: 0, total: 0, files: 0 };
+      }
       const p = noteChecklistProgress(n);
       const files = noteAttachments(n).length;
       return {
