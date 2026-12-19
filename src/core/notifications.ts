@@ -48,7 +48,10 @@ export interface FeatureNotifyPrefs {
   notes: boolean;
   /** Напоминать о задачах планера со временем напоминания. */
   tasks: boolean;
-  /** Время напоминания о заметках со сроком, `HH:MM` (по умолчанию 09:00). */
+  /**
+   * Глобальное время напоминания о заметках со сроком, `HH:MM` (по умолчанию 09:00).
+   * Используется, только если у заметки не задано своё `remindTime`.
+   */
   noteTime?: string;
   /** Тихие часы: переносить напоминания заметок/задач, попавшие в интервал. */
   quietEnabled?: boolean;
@@ -295,6 +298,8 @@ export interface DueNoteLike {
   title?: string;
   body?: string;
   dueAt?: string | null;
+  /** Своё время напоминания заметки, `HH:MM` (локальное); нет/битое → глобальное `noteTime`. */
+  remindTime?: string | null;
   deletedAt?: string | null;
 }
 
@@ -320,7 +325,7 @@ export interface PlanDueOptions {
   quietEnabled?: boolean;
   quietStart?: string;
   quietEnd?: string;
-  /** Отложенные срабатывания: baseKey (`note:<id>:<due>`, `task:<id>:<date>:<hm>`) → untilMs. */
+  /** Отложенные срабатывания: baseKey (`note:<id>:<due>[:<HH:MM>]`, `task:<id>:<date>:<hm>`) → untilMs. */
   snooze?: Record<string, number>;
   limit?: number;
 }
@@ -345,6 +350,24 @@ function parseHm(v: unknown): { hour: number; minute: number } | null {
   const minute = Number(m[2]);
   if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
   return { hour, minute };
+}
+
+const DEFAULT_NOTE_REMINDER_HM: { hour: number; minute: number } = { hour: 9, minute: 0 };
+
+function formatHm(hm: { hour: number; minute: number }): string {
+  return `${String(hm.hour).padStart(2, '0')}:${String(hm.minute).padStart(2, '0')}`;
+}
+
+/**
+ * Эффективное время напоминания заметки, нормализованное `HH:MM`:
+ * валидное своё `remindTime` заметки → иначе валидное глобальное `noteTime`
+ * → иначе 09:00 (`DEFAULT_NOTE_REMINDER_TIME`).
+ *
+ * Контракт для UI (snooze/чистка устаревших snooze): ключ заметки =
+ * `noteSnoozeKey(id, due, noteEffectiveReminderHm(remindTime, prefs.noteTime))`.
+ */
+export function noteEffectiveReminderHm(remindTime?: string | null, noteTime?: string | null): string {
+  return formatHm(parseHm(remindTime) ?? parseHm(noteTime) ?? DEFAULT_NOTE_REMINDER_HM);
 }
 
 /* ── Отложенные разовые напоминания (snooze) ───────────────────────── */
@@ -524,9 +547,18 @@ export function clearNotifySnooze(key: string, storage?: Storage | null, nowMs?:
   return writeNotifySnooze(map, st, now);
 }
 
-/** Базовый ключ snooze заметки: `note:<id>:<due YYYY-MM-DD>`. */
-export function noteSnoozeKey(id: string, due: string): string {
-  return `note:${id}:${String(due ?? '').slice(0, 10)}`;
+/**
+ * Базовый ключ snooze заметки:
+ *  • `hm` — валидное `HH:MM` (своё/эффективное время напоминания) → `note:<id>:<due>:<HH:MM>`;
+ *  • `hm` не передан/null/битый → легаси-ключ `note:<id>:<due>` (совместимость
+ *    со старыми записями и вызовами без времени).
+ * Смена времени заметки меняет time-keyed ключ, поэтому старая отложка не
+ * перекрывает новое время.
+ */
+export function noteSnoozeKey(id: string, due: string, hm?: string | null): string {
+  const base = `note:${id}:${String(due ?? '').slice(0, 10)}`;
+  const parsed = parseHm(hm);
+  return parsed ? `${base}:${formatHm(parsed)}` : base;
 }
 
 /** Базовый ключ snooze задачи: `task:<id>:<date YYYY-MM-DD>:<HH:MM>`. */
@@ -543,6 +575,13 @@ export function coachSnoozeKey(key: string): string {
   return `coach:${String(key ?? '')}`;
 }
 
+function validSnoozeUntil(snooze: Record<string, number> | undefined, key: string): number | null {
+  if (!snooze) return null;
+  const until = snooze[key];
+  if (typeof until !== 'number' || !Number.isFinite(until) || until <= 0) return null;
+  return until;
+}
+
 /**
  * Одна семантика snooze для заметок/задач/канала тренера: если отложенное
  * время `until` позже raw-срабатывания, кандидат — `until` (даже если `until`
@@ -551,11 +590,29 @@ export function coachSnoozeKey(key: string): string {
  * тихих часов). Иначе — raw.
  */
 function snoozedCandidateAt(rawAtMs: number, baseKey: string, snooze: Record<string, number> | undefined): number {
-  if (!snooze) return rawAtMs;
-  const until = snooze[baseKey];
-  if (typeof until !== 'number' || !Number.isFinite(until) || until <= 0) return rawAtMs;
+  const until = validSnoozeUntil(snooze, baseKey);
+  if (until == null) return rawAtMs;
   if (until > rawAtMs) return until;
   return rawAtMs;
+}
+
+/**
+ * Snooze заметки: приоритет у нового time-keyed ключа
+ * (`note:<id>:<due>:<HH:MM>` по эффективному времени); если такой записи нет —
+ * читается легаси-ключ `note:<id>:<due>` (совместимость со старыми записями).
+ * При смене `remindTime` старый time-keyed ключ не совпадает с новым, поэтому
+ * отложка не перекрывает новое время.
+ */
+function noteSnoozedCandidateAt(
+  rawAtMs: number,
+  id: string,
+  due: string,
+  hm: string,
+  snooze: Record<string, number> | undefined,
+): number {
+  const timeKeyedUntil = validSnoozeUntil(snooze, noteSnoozeKey(id, due, hm));
+  if (timeKeyedUntil != null) return timeKeyedUntil > rawAtMs ? timeKeyedUntil : rawAtMs;
+  return snoozedCandidateAt(rawAtMs, noteSnoozeKey(id, due), snooze);
 }
 
 /**
@@ -619,7 +676,7 @@ export function shiftTimeOutOfQuietHours(
  * 22:00–08:00, пересобранное в 07:05, остаётся на 08:00, а вчерашнее 07:00
  * в 06:00 не «воскресает» на сегодняшние 08:00.
  */
-function quietShiftNoResurrect(atMs: number, prefs: QuietHoursPrefs | null | undefined, now: number): number {
+export function quietShiftNoResurrect(atMs: number, prefs: QuietHoursPrefs | null | undefined, now: number): number {
   if (!Number.isFinite(atMs) || !prefs || prefs.quietEnabled !== true) return atMs;
   const start = parseHm(prefs.quietStart ?? DEFAULT_QUIET_START);
   const end = parseHm(prefs.quietEnd ?? DEFAULT_QUIET_END);
@@ -662,7 +719,7 @@ export function planDueNotificationsInfo(opts: PlanDueOptions): PlanDueNotificat
   const requestedLimit = Math.trunc(opts.limit ?? 60);
   const limit = Number.isFinite(requestedLimit) ? Math.max(0, Math.min(200, requestedLimit)) : 60;
   const out: PlannedDueNotification[] = [];
-  const noteTime = parseHm(opts.noteTime) ?? { hour: 9, minute: 0 };
+  const noteTime = parseHm(opts.noteTime) ?? DEFAULT_NOTE_REMINDER_HM;
   const quiet: QuietHoursPrefs = {
     quietEnabled: opts.quietEnabled === true,
     quietStart: opts.quietStart,
@@ -674,9 +731,10 @@ export function planDueNotificationsInfo(opts: PlanDueOptions): PlanDueNotificat
       if (!n || !n.id || n.deletedAt) continue;
       const due = typeof n.dueAt === 'string' ? n.dueAt.slice(0, 10) : '';
       if (!due) continue;
-      const rawAtMs = localDateTimeMs(due, noteTime.hour, noteTime.minute);
+      const hm = parseHm(n.remindTime) ?? noteTime;
+      const rawAtMs = localDateTimeMs(due, hm.hour, hm.minute);
       if (rawAtMs == null) continue;
-      const candidateAt = snoozedCandidateAt(rawAtMs, noteSnoozeKey(n.id, due), opts.snooze);
+      const candidateAt = noteSnoozedCandidateAt(rawAtMs, n.id, due, formatHm(hm), opts.snooze);
       const atMs = quietShiftNoResurrect(candidateAt, quiet, now);
       if (atMs <= now) continue;
       const title = (n.title || '').trim() || 'Заметка со сроком';
@@ -721,7 +779,8 @@ export function planDueNotificationsInfo(opts: PlanDueOptions): PlanDueNotificat
 
 /**
  * Чистое планирование ближайших напоминаний (массив, как раньше).
- *  • заметка: срок — дата (`YYYY-MM-DD`), напоминание в `noteTime` (по умолчанию 09:00) по местному времени;
+ *  • заметка: срок — дата (`YYYY-MM-DD`), напоминание в своём `remindTime`, иначе в
+ *    глобальном `noteTime` (по умолчанию 09:00) по местному времени;
  *  • задача: дата + `reminder` (или `time`), выполненные и без времени пропускаются;
  *  • snooze (`opts.snooze`): отложенное время `until > rawAtMs` становится
  *    кандидатом (в т.ч. для уже прошедшего сегодня raw-напоминания); разово — после `until` не повторяется;

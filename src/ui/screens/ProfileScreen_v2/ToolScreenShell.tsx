@@ -151,3 +151,56 @@ export function athleteIdFromSubTab(initialSubTab?: string): string | undefined 
   const id = raw.slice('athlete:'.length).trim();
   return id || undefined;
 }
+
+/** Безопасный decodeURIComponent: битое %-кодирование → undefined, а не исключение. */
+function decodeSubTabId(raw: string): string | undefined {
+  if (!raw) return undefined;
+  try {
+    const id = decodeURIComponent(raw).trim();
+    return id || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const SUBTAB_ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function isValidSubTabDate(raw: string): boolean {
+  const m = SUBTAB_ISO_DATE_RE.exec(raw);
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const date = new Date(year, month - 1, day);
+  // Дата должна существовать без «переката» (2026-02-31 → март не принимаем).
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
+/**
+ * Разбор `initialSubTab` вида `note:<encodeURIComponent(noteId)>` → id заметки.
+ * Пустой/чужой/битый subtab → undefined (экран покажет все заметки).
+ */
+export function noteIdFromSubTab(initialSubTab?: string): string | undefined {
+  const raw = String(initialSubTab ?? '');
+  if (!raw.startsWith('note:')) return undefined;
+  return decodeSubTabId(raw.slice('note:'.length));
+}
+
+/**
+ * Разбор `initialSubTab` вида `task:<YYYY-MM-DD>:<encodeURIComponent(taskId)>`
+ * → `{ date, id }` задачи для открытия карточки в календаре.
+ * Невалидная дата, пустой id или битое %-кодирование → undefined
+ * (безопасный откат к календарю без выбранной задачи).
+ */
+export function taskFromSubTab(initialSubTab?: string): { date: string; id: string } | undefined {
+  const raw = String(initialSubTab ?? '');
+  if (!raw.startsWith('task:')) return undefined;
+  const rest = raw.slice('task:'.length);
+  const sep = rest.indexOf(':');
+  if (sep <= 0) return undefined;
+  const date = rest.slice(0, sep).trim();
+  if (!isValidSubTabDate(date)) return undefined;
+  const id = decodeSubTabId(rest.slice(sep + 1));
+  if (!id) return undefined;
+  return { date, id };
+}

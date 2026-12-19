@@ -18,7 +18,7 @@ vi.mock('../../core/app-platform', async (importOriginal) => {
   };
 });
 
-import { NAV_TARGETS } from '../../App';
+import { NAV_TARGETS, resolveNavTarget } from '../../App';
 import { ProfileScreen_v2 } from '../screens/ProfileScreen_v2/ProfileScreen_v2';
 
 /** Вкладки профиля ленивые: в jsdom чанк грузится несколько секунд. */
@@ -83,6 +83,29 @@ describe('NAV_TARGETS — deep-links профиля', () => {
     expect(NAV_TARGETS['profile-reports']).toEqual({ tab: 'profile', subTab: 'reports' });
     expect(NAV_TARGETS['custom-report']).toEqual({ tab: 'profile', subTab: 'custom-report' });
     expect(NAV_TARGETS['notifications']).toEqual({ tab: 'profile', subTab: 'notifications' });
+  });
+
+  it('динамические цели поиска note:/task: ведут в notes/calendar с тем же subTab, NAV_TARGETS статична', () => {
+    expect(resolveNavTarget('note:n1')).toEqual({ tab: 'notes', subTab: 'note:n1' });
+    expect(resolveNavTarget('note:n%3A1%2Fa%20b')).toEqual({ tab: 'notes', subTab: 'note:n%3A1%2Fa%20b' });
+    expect(resolveNavTarget('task:2026-12-10:t1')).toEqual({
+      tab: 'calendar',
+      subTab: 'task:2026-12-10:t1',
+    });
+    expect(resolveNavTarget('task:2026-12-10:t%3A1%2Fa%20b')).toEqual({
+      tab: 'calendar',
+      subTab: 'task:2026-12-10:t%3A1%2Fa%20b',
+    });
+    expect(NAV_TARGETS['note:n1']).toBeUndefined();
+    expect(NAV_TARGETS['task:2026-12-10:t1']).toBeUndefined();
+  });
+
+  it('resolveNavTarget сохраняет статические цели и fallback неизвестной → главная', () => {
+    expect(resolveNavTarget('notes')).toEqual({ tab: 'notes' });
+    expect(resolveNavTarget('planner')).toEqual({ tab: 'calendar' });
+    expect(resolveNavTarget('athlete-log')).toEqual({ tab: 'journal' });
+    expect(resolveNavTarget('profile-diary-weight')).toEqual({ tab: 'profile', subTab: 'weight' });
+    expect(resolveNavTarget('unknown-xyz')).toEqual({ tab: 'home' });
   });
 });
 

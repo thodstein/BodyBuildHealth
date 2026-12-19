@@ -37,6 +37,25 @@ export const COACH_NOTE_TAGS_MAX = 10;
 /** Потолок длины одного тега (без `#`). */
 export const COACH_NOTE_TAG_MAX = 24;
 
+/** Реестр папок заметок — отдельный устройственный ключ (v1, обратно совместимый). */
+export const COACH_NOTE_FOLDERS_KEY = 'he_coach_notes_folders';
+export const COACH_NOTE_FOLDERS_MAX = 30;
+export const COACH_NOTE_FOLDER_NAME_MAX = 40;
+export const COACH_NOTE_FOLDER_ID_MAX = 64;
+export const COACH_NOTE_FOLDER_COLOR_MAX = 20;
+/** Безопасная палитра цветов папок (плюс hex `#rgb`/`#rrggbb`). */
+export const COACH_NOTE_FOLDER_COLORS = [
+  'gray',
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'teal',
+  'blue',
+  'purple',
+  'pink',
+] as const;
+
 export interface CoachNoteChecklistItem {
   id: string;
   text: string;
@@ -77,6 +96,19 @@ export interface CoachNote {
   pinned: boolean;
   /** Срок заметки: календарный день `YYYY-MM-DD` либо null (срок не задан). */
   dueAt: string | null;
+  /**
+   * Папка заметки: id из реестра `he_coach_notes_folders` либо null.
+   * Опционально для старых заметок; неизвестный реестру id сохраняется как
+   * есть (движок заметок не читает реестр — решает UI: показать как «без
+   * папки» или отдельной группой; `filterCoachNotes({ folderId: 'none' })`
+   * неизвестный id не включает).
+   */
+  folderId?: string | null;
+  /**
+   * Время напоминания `HH:MM` (локальное, 00:00–23:59) либо null.
+   * Хранится только когда задан валидный `dueAt`; без срока всегда null.
+   */
+  remindTime?: string | null;
   /** Важность заметки: `high` выше `normal` выше `low`. */
   priority: CoachNotePriority;
   createdAt: string;
@@ -118,10 +150,28 @@ export interface CoachNotesStore {
   items: CoachNote[];
 }
 
+export interface CoachNoteFolder {
+  id: string;
+  name: string;
+  /** Цвет из безопасной палитры (`COACH_NOTE_FOLDER_COLORS`) или hex `#rgb`/`#rrggbb`. */
+  color?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CoachNoteFolderStore {
+  version: 1;
+  items: CoachNoteFolder[];
+}
+
 export const COACH_NOTES_HINT =
   'Заметки — это контекст, а не дневник: они не влияют на расчёты планов и не попадают в отчёты автоматически.';
 
 export function emptyCoachNotes(): CoachNotesStore {
+  return { version: 1, items: [] };
+}
+
+export function emptyCoachNoteFolders(): CoachNoteFolderStore {
   return { version: 1, items: [] };
 }
 
@@ -205,6 +255,44 @@ const parseDueAt = (v: unknown): string | null => {
 
 /** Приоритет заметки: только `low`/`high`; всё остальное → `normal`. */
 const parsePriority = (v: unknown): CoachNotePriority => (v === 'low' || v === 'high' ? v : 'normal');
+
+/** id папки заметки: обрезаем пробелы, не длиннее 64; пусто/не строка/служебный сентинел → null. */
+export function normalizeNoteFolderId(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const id = text(v, COACH_NOTE_FOLDER_ID_MAX);
+  if (!id || isReservedNoteFolderId(id)) return null;
+  return id;
+}
+
+/** Служебные значения фильтра папок — не могут быть id реальной папки. */
+function isReservedNoteFolderId(id: string): boolean {
+  const l = id.trim().toLowerCase();
+  return l === 'all' || l === 'none';
+}
+
+/** Цвет папки: id из безопасной палитры или hex `#rgb`/`#rrggbb`; остальное → undefined. */
+export function normalizeNoteFolderColor(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  const raw = v.trim().toLowerCase().slice(0, COACH_NOTE_FOLDER_COLOR_MAX);
+  if (!raw) return undefined;
+  if ((COACH_NOTE_FOLDER_COLORS as readonly string[]).includes(raw)) return raw;
+  if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/.test(raw)) return raw;
+  return undefined;
+}
+
+/**
+ * Время напоминания `HH:MM` (локальное, 00:00–23:59). Принимаем и `H:MM`,
+ * нормализуем час к двум цифрам; пусто/битое/вне диапазона → null.
+ */
+export function normalizeRemindTime(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(v.trim());
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (!Number.isInteger(hh) || !Number.isInteger(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
 
 /**
  * Корзина срока заметки относительно календарного «сегодня» (локальный день
@@ -292,6 +380,9 @@ function normalizeNote(raw: unknown): CoachNote | null {
   const attachments = normalizeAttachments(n.attachments);
   const tags = normalizeNoteTags(n.tags);
   const dueAt = parseDueAt(n.dueAt);
+  const folderId = normalizeNoteFolderId(n.folderId);
+  // Напоминание имеет смысл только вместе с валидным сроком — без срока отбрасываем.
+  const remindTime = dueAt ? normalizeRemindTime(n.remindTime) : null;
   const priority = parsePriority(n.priority);
   const deletedAt = typeof n.deletedAt === 'string' ? text(n.deletedAt, 40) : '';
   if (!id || (!title && !body && checklist.length === 0 && attachments.length === 0)) return null;
@@ -304,6 +395,8 @@ function normalizeNote(raw: unknown): CoachNote | null {
     week: weekDay(n.week),
     pinned: n.pinned === true,
     dueAt,
+    folderId,
+    remindTime,
     priority,
     createdAt,
     updatedAt: text(n.updatedAt, 40) || createdAt,
@@ -459,6 +552,427 @@ export function writeCoachNotes(
   return store;
 }
 
+/* ------------------------------------------------------------------ */
+/* Папки заметок (отдельный устройственный реестр, v1)                 */
+/* ------------------------------------------------------------------ */
+
+export type CoachNoteFolderError = 'name' | 'limit' | 'duplicate' | 'not_found' | null;
+
+export interface AddCoachNoteFolderResult {
+  store: CoachNoteFolderStore;
+  folder: CoachNoteFolder | null;
+  error: CoachNoteFolderError;
+}
+
+export interface UpdateCoachNoteFolderResult {
+  store: CoachNoteFolderStore;
+  folder: CoachNoteFolder | null;
+  error: CoachNoteFolderError;
+}
+
+export interface CoachNoteFolderMergeResult {
+  store: CoachNoteFolderStore;
+  added: number;
+  renamed: number;
+  duplicates: number;
+  dropped: number;
+}
+
+export type CoachNoteFolderSource = CoachNoteFolderStore | readonly CoachNoteFolder[] | null | undefined;
+
+function normalizeCoachNoteFolder(raw: unknown, usedIds?: Set<string>): CoachNoteFolder | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Partial<CoachNoteFolder> & Record<string, unknown>;
+  const rawId = text(r.id, COACH_NOTE_FOLDER_ID_MAX);
+  const name = text(r.name, COACH_NOTE_FOLDER_NAME_MAX);
+  if (!rawId || !name) return null;
+  let id = rawId;
+  // Сентинелы фильтра `all`/`none` нельзя занимать реальной папкой: переименовываем
+  // детерминированно и не пересекаемся с уже занятыми id (алиасы для заметок
+  // восстанавливает mergeNoteFoldersInternal).
+  if (isReservedNoteFolderId(rawId)) {
+    const base = `folder_${rawId}`.slice(0, COACH_NOTE_FOLDER_ID_MAX);
+    id = base;
+    let n = 2;
+    while (usedIds?.has(id)) {
+      const tail = `_${n++}`;
+      id = `${base.slice(0, COACH_NOTE_FOLDER_ID_MAX - tail.length)}${tail}`;
+    }
+  }
+  const color = normalizeNoteFolderColor(r.color);
+  const createdAt = text(r.createdAt, 40) || nowIso();
+  return {
+    id,
+    name,
+    ...(color ? { color } : {}),
+    createdAt,
+    updatedAt: text(r.updatedAt, 40) || createdAt,
+  };
+}
+
+/** Терпимый разбор списка папок: дубли id/имени (без регистра) пропускаются, лимит 30. */
+function normalizeCoachNoteFolderList(raw: unknown): CoachNoteFolder[] {
+  if (!Array.isArray(raw)) return [];
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  const out: CoachNoteFolder[] = [];
+  for (const row of raw) {
+    const folder = normalizeCoachNoteFolder(row, seenIds);
+    if (!folder) continue;
+    const nameKey = folder.name.toLowerCase();
+    if (seenIds.has(folder.id) || seenNames.has(nameKey)) continue;
+    seenIds.add(folder.id);
+    seenNames.add(nameKey);
+    out.push(folder);
+    if (out.length >= COACH_NOTE_FOLDERS_MAX) break;
+  }
+  return out;
+}
+
+function normalizeFolderSource(source: CoachNoteFolderSource): CoachNoteFolder[] {
+  if (!source) return [];
+  if (Array.isArray(source)) return normalizeCoachNoteFolderList(source);
+  return normalizeCoachNoteFolderList((source as CoachNoteFolderStore).items);
+}
+
+export function serializeCoachNoteFolders(store: CoachNoteFolderStore): string {
+  return JSON.stringify({ version: 1, items: store.items });
+}
+
+export function parseCoachNoteFolders(raw: string | null | undefined): CoachNoteFolderStore {
+  if (!raw) return emptyCoachNoteFolders();
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return emptyCoachNoteFolders();
+    const obj = parsed as Partial<CoachNoteFolderStore> & Record<string, unknown>;
+    if (obj.version !== 1 || !Array.isArray(obj.items)) return emptyCoachNoteFolders();
+    return { version: 1, items: normalizeCoachNoteFolderList(obj.items) };
+  } catch {
+    return emptyCoachNoteFolders();
+  }
+}
+
+export function readCoachNoteFolders(
+  storage: { getItem: (k: string) => string | null } | null | undefined,
+): CoachNoteFolderStore {
+  if (!storage) return emptyCoachNoteFolders();
+  try {
+    return parseCoachNoteFolders(storage.getItem(COACH_NOTE_FOLDERS_KEY));
+  } catch {
+    return emptyCoachNoteFolders();
+  }
+}
+
+/**
+ * Запись реестра папок с проверкой обратным чтением: `false` — исключение
+ * (квота/приватный режим) или хранилище не подтвердило запись. Без `getItem`
+ * проверяется только отсутствие исключения (как у сохранённых фильтров).
+ */
+export function writeCoachNoteFoldersChecked(
+  storage: { getItem?: (k: string) => string | null; setItem?: (k: string, v: string) => void } | null | undefined,
+  store: CoachNoteFolderStore,
+): boolean {
+  if (!storage || typeof storage.setItem !== 'function') return false;
+  const payload = serializeCoachNoteFolders(store);
+  try {
+    storage.setItem(COACH_NOTE_FOLDERS_KEY, payload);
+    if (typeof storage.getItem === 'function') {
+      if (storage.getItem(COACH_NOTE_FOLDERS_KEY) !== payload) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Совместимая обёртка без результата (по аналогии с `writeCoachNotes`). */
+export function writeCoachNoteFolders(
+  storage: { setItem?: (k: string, v: string) => void } | null | undefined,
+  store: CoachNoteFolderStore,
+): CoachNoteFolderStore {
+  writeCoachNoteFoldersChecked(storage, store);
+  return store;
+}
+
+let folderIdSequence = 0;
+
+/**
+ * Свободный id новой папки. Счётчик монотонный в пределах сессии, поэтому
+ * удалённый id не выдаётся повторно, даже если `now` совпадает; занятые id
+ * из стора дополнительно обходятся.
+ */
+export function nextCoachNoteFolderId(store: CoachNoteFolderStore, opts: { now?: string } = {}): string {
+  const now = opts.now ?? nowIso();
+  const stamp = now.replace(/[^0-9]/g, '').slice(0, 14) || Date.now().toString(36);
+  const used = new Set(store.items.map((f) => f.id));
+  let id = '';
+  do {
+    folderIdSequence += 1;
+    id = `fl_${stamp}_${folderIdSequence.toString(36)}`;
+  } while (used.has(id));
+  return id;
+}
+
+function freeFolderId(base: string, used: Set<string>, suffix = '_imp'): string {
+  let tail = suffix;
+  let candidate = `${base.slice(0, COACH_NOTE_FOLDER_ID_MAX - tail.length)}${tail}`;
+  let n = 2;
+  while (used.has(candidate)) {
+    tail = `${suffix}${n++}`;
+    candidate = `${base.slice(0, COACH_NOTE_FOLDER_ID_MAX - tail.length)}${tail}`;
+  }
+  return candidate;
+}
+
+function normalizeFolderName(v: unknown): string {
+  return text(v, COACH_NOTE_FOLDER_NAME_MAX);
+}
+
+export function addCoachNoteFolder(
+  store: CoachNoteFolderStore,
+  input: { name?: string; color?: string | null },
+  opts: { id?: string; now?: string } = {},
+): AddCoachNoteFolderResult {
+  const name = normalizeFolderName(input.name);
+  if (!name) return { store, folder: null, error: 'name' };
+  if (store.items.length >= COACH_NOTE_FOLDERS_MAX) return { store, folder: null, error: 'limit' };
+  const nameKey = name.toLowerCase();
+  if (store.items.some((f) => f.name.toLowerCase() === nameKey)) {
+    return { store, folder: null, error: 'duplicate' };
+  }
+  const now = opts.now ?? nowIso();
+  const provided = opts.id !== undefined ? normalizeNoteFolderId(opts.id) : null;
+  const id = provided && !store.items.some((f) => f.id === provided) ? provided : nextCoachNoteFolderId(store, { now });
+  const color = normalizeNoteFolderColor(input.color);
+  const folder: CoachNoteFolder = {
+    id,
+    name,
+    ...(color ? { color } : {}),
+    createdAt: now,
+    updatedAt: now,
+  };
+  return { store: { version: 1, items: [...store.items, folder] }, folder, error: null };
+}
+
+export function updateCoachNoteFolder(
+  store: CoachNoteFolderStore,
+  id: string,
+  patch: { name?: string; color?: string | null },
+  opts: { now?: string } = {},
+): UpdateCoachNoteFolderResult {
+  const idx = store.items.findIndex((f) => f.id === id);
+  if (idx < 0) return { store, folder: null, error: 'not_found' };
+  const prev = store.items[idx];
+  const name = patch.name === undefined ? prev.name : normalizeFolderName(patch.name);
+  if (!name) return { store, folder: null, error: 'name' };
+  if (store.items.some((f, i) => i !== idx && f.name.toLowerCase() === name.toLowerCase())) {
+    return { store, folder: null, error: 'duplicate' };
+  }
+  const prevColor = normalizeNoteFolderColor(prev.color);
+  const color = patch.color === undefined ? prevColor : normalizeNoteFolderColor(patch.color);
+  if (name === prev.name && color === prevColor) return { store, folder: prev, error: null };
+  const folder: CoachNoteFolder = {
+    id: prev.id,
+    name,
+    ...(color ? { color } : {}),
+    createdAt: prev.createdAt,
+    updatedAt: opts.now ?? nowIso(),
+  };
+  const items = [...store.items];
+  items[idx] = folder;
+  return { store: { version: 1, items }, folder, error: null };
+}
+
+export function renameCoachNoteFolder(
+  store: CoachNoteFolderStore,
+  id: string,
+  name: string,
+  opts: { now?: string } = {},
+): UpdateCoachNoteFolderResult {
+  return updateCoachNoteFolder(store, id, { name }, opts);
+}
+
+export function removeCoachNoteFolder(store: CoachNoteFolderStore, id: string): CoachNoteFolderStore {
+  const items = store.items.filter((f) => f.id !== id);
+  return items.length === store.items.length ? store : { version: 1, items };
+}
+
+/**
+ * Снять папку с заметок (живых и в корзине), когда папка удалена из реестра.
+ * Остальные поля и `updatedAt` не трогаем — порядок списка не прыгает.
+ */
+export function clearCoachNoteFolder(notesStore: CoachNotesStore, folderId: string): CoachNotesStore {
+  const target = normalizeNoteFolderId(folderId);
+  if (!target) return notesStore;
+  let changed = false;
+  const items = notesStore.items.map((n) => {
+    if (normalizeNoteFolderId(n.folderId) !== target) return n;
+    changed = true;
+    return { ...n, folderId: null };
+  });
+  return changed ? { version: 1, items } : notesStore;
+}
+
+export interface CoachNoteFolderWithCount extends CoachNoteFolder {
+  count: number;
+}
+
+/** Реестр папок с числом заметок (по умолчанию живых; корзина — по `includeDeleted`). */
+export function collectCoachNoteFolders(
+  folders: CoachNoteFolderSource,
+  notes: CoachNotesStore,
+  opts: { includeDeleted?: boolean } = {},
+): CoachNoteFolderWithCount[] {
+  const items = normalizeFolderSource(folders);
+  const counts = new Map<string, number>();
+  for (const n of notes.items) {
+    if (!opts.includeDeleted && isCoachNoteDeleted(n)) continue;
+    const fid = normalizeNoteFolderId(n.folderId);
+    if (!fid) continue;
+    counts.set(fid, (counts.get(fid) ?? 0) + 1);
+  }
+  return items.map((f) => ({ ...f, count: counts.get(f.id) ?? 0 }));
+}
+
+interface FolderMergeInternal extends CoachNoteFolderMergeResult {
+  /** id папки из входящего набора → итоговый id (их нет, если папка отброшена лимитом). */
+  idMap: Map<string, string>;
+}
+
+function mergeNoteFoldersInternal(
+  currentSource: CoachNoteFolderSource,
+  incomingSource: CoachNoteFolderSource,
+): FolderMergeInternal {
+  const current = normalizeCoachNoteFolderList(normalizeFolderSource(currentSource));
+  const currentSourceItems =
+    currentSource && !Array.isArray(currentSource) ? (currentSource as CoachNoteFolderStore).items : null;
+  const currentStore: CoachNoteFolderStore =
+    currentSource && currentSourceItems && Array.isArray(currentSourceItems)
+      ? (currentSource as CoachNoteFolderStore)
+      : { version: 1, items: current };
+  const incomingRaw = !incomingSource
+    ? []
+    : Array.isArray(incomingSource)
+      ? incomingSource
+      : (() => {
+          const items = (incomingSource as CoachNoteFolderStore).items;
+          return Array.isArray(items) ? items : [];
+        })();
+  // Нормализуем входящий список, но сохраняем алиасы дублей внутри него:
+  // заметка, ссылавшаяся на отброшенный дубль по имени/id, должна переехать
+  // в оставшуюся папку, а не потерять привязку.
+  const incoming: CoachNoteFolder[] = [];
+  const preAliases = new Map<string, string>();
+  const seenIncomingIds = new Set<string>();
+  const seenIncomingNames = new Map<string, string>();
+  let preDuplicates = 0;
+  let preDropped = 0;
+  for (const row of incomingRaw) {
+    const rawId = text((row as { id?: unknown } | null)?.id, COACH_NOTE_FOLDER_ID_MAX);
+    const folder = normalizeCoachNoteFolder(row, seenIncomingIds);
+    if (!folder) continue;
+    if (rawId && rawId !== folder.id) preAliases.set(rawId, folder.id);
+    const nameKey = folder.name.toLowerCase();
+    const keptByName = seenIncomingNames.get(nameKey);
+    if (seenIncomingIds.has(folder.id) || keptByName) {
+      preAliases.set(folder.id, keptByName ?? folder.id);
+      preDuplicates += 1;
+      continue;
+    }
+    if (incoming.length >= COACH_NOTE_FOLDERS_MAX) {
+      preDropped += 1;
+      continue;
+    }
+    seenIncomingIds.add(folder.id);
+    seenIncomingNames.set(nameKey, folder.id);
+    incoming.push(folder);
+  }
+  const items = [...current];
+  const byId = new Map(items.map((f) => [f.id, f]));
+  const byName = new Map(items.map((f) => [f.name.toLowerCase(), f]));
+  const usedIds = new Set(items.map((f) => f.id));
+  const idMap = new Map<string, string>();
+  let added = 0;
+  let renamed = 0;
+  let duplicates = preDuplicates;
+  let dropped = preDropped;
+  for (const f of incoming) {
+    const nameKey = f.name.toLowerCase();
+    const sameId = byId.get(f.id);
+    if (sameId) {
+      if (sameId.name.toLowerCase() === nameKey) {
+        // Та же папка (id и имя совпали) — существующая не трогается.
+        idMap.set(f.id, sameId.id);
+        duplicates += 1;
+        continue;
+      }
+      const sameName = byName.get(nameKey);
+      if (sameName) {
+        // Имя уже есть у другой папки — входящая сливается с ней.
+        idMap.set(f.id, sameName.id);
+        duplicates += 1;
+        continue;
+      }
+      if (items.length >= COACH_NOTE_FOLDERS_MAX) {
+        dropped += 1;
+        continue;
+      }
+      // Коллизия id с папкой с другим именем — входящая получает новый id.
+      const nextId = freeFolderId(f.id, usedIds, '_imp');
+      const folder: CoachNoteFolder = { ...f, id: nextId };
+      items.push(folder);
+      usedIds.add(nextId);
+      byId.set(nextId, folder);
+      byName.set(nameKey, folder);
+      idMap.set(f.id, nextId);
+      renamed += 1;
+      continue;
+    }
+    const sameName = byName.get(nameKey);
+    if (sameName) {
+      // Другая папка с тем же именем — сливаем по имени, входящие заметки переводим на неё.
+      idMap.set(f.id, sameName.id);
+      duplicates += 1;
+      continue;
+    }
+    if (items.length >= COACH_NOTE_FOLDERS_MAX) {
+      dropped += 1;
+      continue;
+    }
+    const folder: CoachNoteFolder = { ...f };
+    items.push(folder);
+    usedIds.add(folder.id);
+    byId.set(folder.id, folder);
+    byName.set(nameKey, folder);
+    idMap.set(f.id, folder.id);
+    added += 1;
+  }
+  // Алиасы внутри входящего набора переводим на итоговый id оставшейся папки
+  // (если она переименована при коллизии id или отброшена лимитом — учитываем).
+  for (const [alias, keptId] of preAliases) {
+    const finalId = idMap.get(keptId);
+    if (finalId) idMap.set(alias, finalId);
+  }
+  const changed = added > 0 || renamed > 0;
+  return {
+    store: changed ? { version: 1, items } : currentStore,
+    added,
+    renamed,
+    duplicates,
+    dropped,
+    idMap,
+  };
+}
+
+/** Слияние реестров папок: существующие не заменяются, дубли по id/имени пропускаются. */
+export function mergeCoachNoteFoldersImport(
+  current: CoachNoteFolderStore,
+  incoming: CoachNoteFolderSource,
+): CoachNoteFolderMergeResult {
+  const res = mergeNoteFoldersInternal(current, incoming);
+  return { store: res.store, added: res.added, renamed: res.renamed, duplicates: res.duplicates, dropped: res.dropped };
+}
+
 export type CoachNoteError = 'limit' | 'empty' | null;
 
 export interface AddCoachNoteResult {
@@ -496,6 +1010,10 @@ export function addCoachNote(
     week?: string | null;
     /** Срок заметки: календарный день `YYYY-MM-DD` либо null. */
     dueAt?: string | null;
+    /** Папка заметки: id из реестра папок либо null. */
+    folderId?: string | null;
+    /** Время напоминания `HH:MM`; учитывается только при валидном `dueAt`. */
+    remindTime?: string | null;
     /** Важность: `low`/`normal`/`high` (по умолчанию `normal`). */
     priority?: CoachNotePriority;
     checklist?: CoachNoteChecklistItem[];
@@ -510,6 +1028,7 @@ export function addCoachNote(
   const checklist = normalizeChecklist(input.checklist);
   const attachments = normalizeAttachments(input.attachments);
   const tags = normalizeNoteTags(input.tags);
+  const dueAt = parseDueAt(input.dueAt);
   if (!title && !body && checklist.length === 0 && attachments.length === 0) {
     return { store, note: null, error: 'empty' };
   }
@@ -527,7 +1046,10 @@ export function addCoachNote(
     athleteId: text(input.athleteId, 80) || null,
     week: weekDay(input.week),
     pinned: input.pinned === true,
-    dueAt: parseDueAt(input.dueAt),
+    dueAt,
+    folderId: normalizeNoteFolderId(input.folderId),
+    // Без срока напоминание не имеет смысла — молча отбрасываем.
+    remindTime: dueAt ? normalizeRemindTime(input.remindTime) : null,
     priority: parsePriority(input.priority),
     createdAt: now,
     updatedAt: now,
@@ -549,6 +1071,14 @@ export function updateCoachNote(
     week?: string | null;
     /** Срок заметки: календарный день `YYYY-MM-DD` либо null (`undefined` — не менять). */
     dueAt?: string | null;
+    /** Папка заметки: id из реестра либо null (`undefined` — не менять). */
+    folderId?: string | null;
+    /**
+     * Время напоминания `HH:MM` либо null (`undefined` — не менять). Если у
+     * заметки нет валидного `dueAt` (в т.ч. патч без срока её не задаёт),
+     * напоминание игнорируется/сбрасывается в null.
+     */
+    remindTime?: string | null;
     /** Приоритет: `low`/`normal`/`high` (`undefined` — не менять). */
     priority?: CoachNotePriority;
     checklist?: CoachNoteChecklistItem[];
@@ -571,6 +1101,16 @@ export function updateCoachNote(
   const tags = patch.tags === undefined ? normalizeNoteTags(prev.tags) : normalizeNoteTags(patch.tags);
   // пустая заметка — мусор, не сохраняем (но вложение без текста — валидная заметка)
   if (!title && !body && checklist.length === 0 && attachments.length === 0) return store;
+  const dueAt = patch.dueAt === undefined ? parseDueAt(prev.dueAt) : parseDueAt(patch.dueAt);
+  const folderId =
+    patch.folderId === undefined ? normalizeNoteFolderId(prev.folderId) : normalizeNoteFolderId(patch.folderId);
+  // Напоминание живёт только при валидном сроке: сняли/испортили срок — снимаем и время.
+  const remindTime =
+    dueAt === null
+      ? null
+      : patch.remindTime === undefined
+        ? normalizeRemindTime(prev.remindTime)
+        : normalizeRemindTime(patch.remindTime);
   const items = [...store.items];
   items[idx] = {
     ...prev,
@@ -579,7 +1119,9 @@ export function updateCoachNote(
     athleteId: patch.athleteId === undefined ? prev.athleteId : text(patch.athleteId, 80) || null,
     week: patch.week === undefined ? prev.week : weekDay(patch.week),
     pinned: patch.pinned === undefined ? prev.pinned : patch.pinned === true,
-    dueAt: patch.dueAt === undefined ? prev.dueAt : parseDueAt(patch.dueAt),
+    dueAt,
+    folderId,
+    remindTime,
     priority: patch.priority === undefined ? prev.priority : parsePriority(patch.priority),
     checklist,
     attachments,
@@ -726,8 +1268,12 @@ export function sortCoachNotes(items: CoachNote[], sortBy: CoachNoteSort = 'upda
  * пунктам чек-листа и тегам. По умолчанию корзина в выдачу не попадает:
  * `deleted: true` — только корзина, `includeDeleted: true` — и живые, и корзина.
  * `athleteId: 'none'` — только общие заметки, `tag` — регистронезависимо.
+ * `folderId` — точное совпадение с папкой заметки; `'none'`/`null`/пустая
+ * строка — только заметки без папки (неизвестный реестру id сюда не попадает,
+ * но его можно найти точным `folderId`, если UI так решит).
  * Быстрые фильтры: `priority`, `pinned`, `checklist`, `due` (по сроку;
  * `today` можно зафиксировать в `opts.today` — локальный день `YYYY-MM-DD`).
+ * Поиск по тексту не зависит от реестра папок и id папки не ищет.
  */
 export function filterCoachNotes(
   store: CoachNotesStore,
@@ -735,6 +1281,7 @@ export function filterCoachNotes(
     query?: string;
     athleteId?: string | null;
     tag?: string | null;
+    folderId?: string | null | 'none';
     deleted?: boolean;
     includeDeleted?: boolean;
     sort?: CoachNoteSort;
@@ -755,6 +1302,15 @@ export function filterCoachNotes(
   }
   if (opts.athleteId === 'none') items = items.filter((n) => !n.athleteId);
   else if (opts.athleteId) items = items.filter((n) => n.athleteId === opts.athleteId);
+  const folderFilter = opts.folderId;
+  if (folderFilter !== undefined) {
+    if (folderFilter === null || folderFilter === 'none' || !normalizeNoteFolderId(folderFilter)) {
+      items = items.filter((n) => normalizeNoteFolderId(n.folderId) === null);
+    } else {
+      const fid = normalizeNoteFolderId(folderFilter);
+      items = items.filter((n) => normalizeNoteFolderId(n.folderId) === fid);
+    }
+  }
   if (tagKey) items = items.filter((n) => noteTags(n).some((t) => t.toLowerCase() === tagKey));
   if (opts.priority) items = items.filter((n) => n.priority === opts.priority);
   if (opts.pinned !== undefined) items = items.filter((n) => n.pinned === opts.pinned);
@@ -887,7 +1443,8 @@ export function restoreCoachNotes(store: CoachNotesStore, ids: string[]): CoachN
 /**
  * Дублировать заметку: новая заметка в начале стора с копией полей —
  * `title`/`body` (обрезки лимитами), `athleteId`, `week`, `priority`/`dueAt`
- * (через `parsePriority`/`parseDueAt`), `tags` (через `normalizeNoteTags`, без поля,
+ * (через `parsePriority`/`parseDueAt`), `folderId`/`remindTime` (напоминание —
+ * только при валидном сроке), `tags` (через `normalizeNoteTags`, без поля,
  * если пусто), `checklist` (глубокая копия через `normalizeChecklist`),
  * `attachments` (через `normalizeAttachments` — свежие id, порядок сохранён).
  * `pinned: false`, `createdAt`/`updatedAt` = now, без `deletedAt`.
@@ -911,6 +1468,7 @@ export function duplicateCoachNote(store: CoachNotesStore, id: string, opts: { n
     ...a,
     id: `a_${dupId}_${i + 1}`,
   }));
+  const dueAt = parseDueAt(n.dueAt);
   const note: CoachNote = {
     id: dupId,
     title: text(n.title, COACH_NOTE_TITLE_MAX),
@@ -918,7 +1476,9 @@ export function duplicateCoachNote(store: CoachNotesStore, id: string, opts: { n
     athleteId: text(n.athleteId, 80) || null,
     week: n.week ?? null,
     pinned: false,
-    dueAt: parseDueAt(n.dueAt),
+    dueAt,
+    folderId: normalizeNoteFolderId(n.folderId),
+    remindTime: dueAt ? normalizeRemindTime(n.remindTime) : null,
     priority: parsePriority(n.priority),
     createdAt: now,
     updatedAt: now,
@@ -956,25 +1516,40 @@ export interface CoachNotesExportFile {
   version: typeof COACH_NOTES_EXPORT_VERSION;
   exportedAt: string;
   items: CoachNote[];
+  /** Реестр папок — появляется, только если его передали третьим аргументом. */
+  folders?: CoachNoteFolder[];
 }
 
 /**
  * JSON-снимок живых заметок (корзина не экспортируется). Вложения — только
  * метаданные: байты фото/аудио лежат в IndexedDB и в JSON не попадают.
+ * Третий аргумент `folders` (реестр или список папок) добавляет в файл
+ * `folders`; старые вызовы с двумя аргументами получают прежний формат без папок.
  */
-export function buildNotesExportJson(store: CoachNotesStore, exportedAt: Date = new Date()): string {
+export function buildNotesExportJson(
+  store: CoachNotesStore,
+  exportedAt: Date = new Date(),
+  folders?: CoachNoteFolderSource,
+): string {
   const items = store.items
     .filter((n) => !isCoachNoteDeleted(n))
-    .map((n) => ({
-      ...n,
-      checklist: normalizeChecklist(n.checklist),
-      tags: noteTags(n),
-      attachments: noteAttachments(n).map((a) => ({ ...a })),
-    }));
+    .map((n) => {
+      const dueAt = parseDueAt(n.dueAt);
+      return {
+        ...n,
+        dueAt,
+        checklist: normalizeChecklist(n.checklist),
+        tags: noteTags(n),
+        attachments: noteAttachments(n).map((a) => ({ ...a })),
+        folderId: normalizeNoteFolderId(n.folderId),
+        remindTime: dueAt ? normalizeRemindTime(n.remindTime) : null,
+      };
+    });
   const file: CoachNotesExportFile = {
     version: COACH_NOTES_EXPORT_VERSION,
     exportedAt: exportedAt.toISOString(),
     items,
+    ...(folders === undefined || folders === null ? {} : { folders: normalizeFolderSource(folders) }),
   };
   return JSON.stringify(file, null, 2);
 }
@@ -984,14 +1559,21 @@ const escapeMdInline = (raw: string): string => raw.replace(/([\\`*_{}[\]<>#|])/
 
 /**
  * Markdown-версия заметок для чтения/печати: заголовок `# Заметки`, затем
- * каждая живая заметка с метаданными (атлет, закрепление, теги, срок,
- * приоритет), чек-листом и текстом. Текст заметки не переписывается — только
- * inline-разметка заголовка/чек-листа экранируется, чтобы не ломать структуру.
+ * каждая живая заметка с метаданными (атлет, папка, закрепление, теги, срок,
+ * напоминание, приоритет), чек-листом и текстом. Текст заметки не
+ * переписывается — только inline-разметка заголовка/чек-листа экранируется,
+ * чтобы не ломать структуру. Имя папки берётся из `opts.folderName`, затем из
+ * `opts.folders`, иначе показывается id.
  */
 export function buildNotesMarkdown(
   store: CoachNotesStore,
-  opts: { athleteName?: (id: string) => string } = {},
+  opts: {
+    athleteName?: (id: string) => string;
+    folderName?: (id: string) => string;
+    folders?: CoachNoteFolderSource;
+  } = {},
 ): string {
+  const folderNames = new Map(normalizeFolderSource(opts.folders).map((f) => [f.id, f.name]));
   const live = sortCoachNotes(
     store.items.filter((n) => !isCoachNoteDeleted(n)),
     'updated',
@@ -1009,10 +1591,18 @@ export function buildNotesMarkdown(
       const name = opts.athleteName?.(n.athleteId) || n.athleteId;
       meta.push(`Атлет: ${escapeMdInline(name)}`);
     }
+    const folderId = normalizeNoteFolderId(n.folderId);
+    if (folderId) {
+      const name = opts.folderName?.(folderId) || folderNames.get(folderId) || folderId;
+      meta.push(`Папка: ${escapeMdInline(name)}`);
+    }
     if (n.pinned) meta.push('Закреплена');
     const tags = noteTags(n);
     if (tags.length > 0) meta.push(`Теги: ${tags.map((t) => `#${escapeMdInline(t)}`).join(' ')}`);
-    if (n.dueAt) meta.push(`Срок: ${n.dueAt}`);
+    const dueAt = parseDueAt(n.dueAt);
+    if (dueAt) meta.push(`Срок: ${dueAt}`);
+    const remindTime = dueAt ? normalizeRemindTime(n.remindTime) : null;
+    if (remindTime) meta.push(`Напоминание: ${remindTime}`);
     if (n.priority === 'high') meta.push('Приоритет: высокий');
     else if (n.priority === 'low') meta.push('Приоритет: низкий');
     if (meta.length > 0) lines.push(meta.join(' · '), '');
@@ -1035,12 +1625,22 @@ export function buildNotesMarkdown(
 }
 
 export type NotesImportResult =
-  { ok: true; items: CoachNote[]; skipped: number; attachmentsDropped: number } | { ok: false; error: string };
+  | {
+      ok: true;
+      items: CoachNote[];
+      /** Нормализованные папки из файла (`[]`, если старый экспорт без них). */
+      folders: CoachNoteFolder[];
+      skipped: number;
+      attachmentsDropped: number;
+    }
+  | { ok: false; error: string };
 
 /**
  * Разбор и проверка JSON-экспорта заметок. Вложения из файла не
  * восстанавливаются (байтов в JSON нет) — метаданные снимаются, а число таких
  * заметок возвращается в `attachmentsDropped`, чтобы UI сказал об этом честно.
+ * Необязательный `folders` из файла валидируется/нормализуется с лимитом;
+ * старые экспорты без папок читаются как раньше (`folders: []`).
  */
 export function parseNotesImport(text: string): NotesImportResult {
   let parsed: unknown;
@@ -1078,7 +1678,14 @@ export function parseNotesImport(text: string): NotesImportResult {
     const { attachments: _dropped, ...rest } = n;
     return rest as CoachNote;
   });
-  return { ok: true, items, skipped: Math.max(0, obj.items.length - normalized.length), attachmentsDropped };
+  const folders = Array.isArray(obj.folders) ? normalizeCoachNoteFolderList(obj.folders) : [];
+  return {
+    ok: true,
+    items,
+    folders,
+    skipped: Math.max(0, obj.items.length - normalized.length),
+    attachmentsDropped,
+  };
 }
 
 /**
@@ -1087,17 +1694,25 @@ export function parseNotesImport(text: string): NotesImportResult {
  * даже если id пришлось сменить.
  */
 function noteImportFingerprint(n: CoachNote): string {
+  const dueAt = parseDueAt(n.dueAt);
   return JSON.stringify([
     n.title,
     n.body,
     n.athleteId ?? null,
     n.week ?? null,
     n.pinned === true,
-    n.dueAt ?? null,
+    dueAt,
     n.priority ?? 'normal',
     normalizeChecklist(n.checklist),
     noteTags(n),
+    normalizeNoteFolderId(n.folderId),
+    dueAt ? normalizeRemindTime(n.remindTime) : null,
   ]);
+}
+
+export interface MergeCoachNotesImportOptions {
+  currentFolders?: CoachNoteFolderSource;
+  incomingFolders?: CoachNoteFolderSource;
 }
 
 export interface NotesMergeResult {
@@ -1108,6 +1723,12 @@ export interface NotesMergeResult {
   duplicates: number;
   /** Не влезли в лимит живых заметок/корзины. */
   dropped: number;
+  /** Итоговый реестр папок (пустой, если папки не передавали). */
+  folders: CoachNoteFolderStore;
+  foldersAdded: number;
+  foldersRenamed: number;
+  foldersDuplicates: number;
+  foldersDropped: number;
 }
 
 /**
@@ -1115,12 +1736,53 @@ export interface NotesMergeResult {
  * заменяются, заметка с тем же содержимым — дубликат (пропускается) независимо
  * от id, совпадающий id с другим содержимым получает новый уникальный id,
  * лимиты `COACH_NOTES_MAX` для живых и корзины соблюдаются. Вход не мутируется.
+ *
+ * Если переданы `currentFolders`/`incomingFolders`, сначала сливается реестр
+ * папок (существующие не заменяются; дубли по id/имени сливаются, коллизия id
+ * с другим именем даёт входящей папке новый id), а `folderId` входящих заметок
+ * переводится на итоговый id. Ссылка на папку, которой нет ни в текущем, ни во
+ * входящем реестре (или папка отброшена лимитом), обнуляется в `null` — без
+ * висячих ссылок. Отпечаток дубликата включает `folderId` и `remindTime`.
  */
-export function mergeCoachNotesImport(current: CoachNotesStore, incoming: readonly CoachNote[]): NotesMergeResult {
+export function mergeCoachNotesImport(
+  current: CoachNotesStore,
+  incoming: readonly CoachNote[],
+  opts: MergeCoachNotesImportOptions = {},
+): NotesMergeResult {
+  const folderMerge = mergeNoteFoldersInternal(opts.currentFolders, opts.incomingFolders);
+  const mergedFolders = folderMerge.store;
+  const knownFolderIds = new Set(mergedFolders.items.map((f) => f.id));
+  /** Текущие заметки: их id папок не переписываем через idMap входящих. */
+  const resolveCurrentFolderId = (raw: unknown): string | null => {
+    const id = normalizeNoteFolderId(raw);
+    return id && knownFolderIds.has(id) ? id : null;
+  };
+  /** Входящие заметки: raw id (включая переименованные сентинелы) → итоговый id. */
+  const resolveIncomingFolderId = (raw: unknown): string | null => {
+    const rawText = typeof raw === 'string' ? raw.trim().slice(0, COACH_NOTE_FOLDER_ID_MAX) : '';
+    const mapped = rawText ? folderMerge.idMap.get(rawText) : undefined;
+    if (mapped && knownFolderIds.has(mapped)) return mapped;
+    const id = normalizeNoteFolderId(raw);
+    if (id && knownFolderIds.has(id)) return id;
+    return null;
+  };
+  const normalizeIncomingNote = (raw: CoachNote): CoachNote => {
+    const dueAt = parseDueAt(raw.dueAt);
+    return {
+      ...raw,
+      dueAt,
+      folderId: resolveIncomingFolderId(raw.folderId),
+      remindTime: dueAt ? normalizeRemindTime(raw.remindTime) : null,
+      checklist: normalizeChecklist(raw.checklist),
+      tags: noteTags(raw),
+    };
+  };
   const items: CoachNote[] = [...current.items];
   const byId = new Map(current.items.map((n) => [n.id, n]));
   const used = new Set(byId.keys());
-  const fingerprints = new Set(current.items.map(noteImportFingerprint));
+  const fingerprints = new Set(
+    current.items.map((n) => noteImportFingerprint({ ...n, folderId: resolveCurrentFolderId(n.folderId) })),
+  );
   let live = countLiveCoachNotes(current);
   let trash = current.items.length - live;
   let added = 0;
@@ -1128,7 +1790,8 @@ export function mergeCoachNotesImport(current: CoachNotesStore, incoming: readon
   let duplicates = 0;
   let dropped = 0;
   for (const raw of incoming) {
-    const fp = noteImportFingerprint(raw);
+    const normalized = normalizeIncomingNote(raw);
+    const fp = noteImportFingerprint(normalized);
     // Дубликат по содержимому пропускаем независимо от id: иначе тот же текст
     // из файла с другими id плодил бы копии. Совпадающий id с тем же
     // содержимым тоже попадает сюда (его отпечаток уже в множестве).
@@ -1136,17 +1799,13 @@ export function mergeCoachNotesImport(current: CoachNotesStore, incoming: readon
       duplicates += 1;
       continue;
     }
-    const deleted = isCoachNoteDeleted(raw);
+    const deleted = isCoachNoteDeleted(normalized);
     if (deleted ? trash >= COACH_NOTES_MAX : live >= COACH_NOTES_MAX) {
       dropped += 1;
       continue;
     }
-    const existing = byId.get(raw.id);
-    let note: CoachNote = {
-      ...raw,
-      checklist: normalizeChecklist(raw.checklist),
-      tags: noteTags(raw),
-    };
+    const existing = byId.get(normalized.id);
+    let note: CoachNote = normalized;
     if (existing) {
       const base = note.id.slice(0, 70);
       let nextId = `${base}_imp`;
@@ -1169,6 +1828,11 @@ export function mergeCoachNotesImport(current: CoachNotesStore, incoming: readon
     renamed,
     duplicates,
     dropped,
+    folders: mergedFolders,
+    foldersAdded: folderMerge.added,
+    foldersRenamed: folderMerge.renamed,
+    foldersDuplicates: folderMerge.duplicates,
+    foldersDropped: folderMerge.dropped,
   };
 }
 
@@ -1183,6 +1847,8 @@ const NOTE_REBASE_FIELDS = [
   'week',
   'pinned',
   'dueAt',
+  'folderId',
+  'remindTime',
   'priority',
   'createdAt',
   'updatedAt',
@@ -1213,6 +1879,9 @@ function mergeRebasedNote(base: CoachNote, next: CoachNote, latest: CoachNote): 
     if (localValue === undefined) delete out[field];
     else out[field] = localValue;
   }
+  // Инвариант: remindTime существует только при валидном dueAt. Иначе конфликт
+  // «локально очистил дату / внешне добавил время» оставлял бы время без даты.
+  if (!parseDueAt(out.dueAt)) out.remindTime = null;
   return out as unknown as CoachNote;
 }
 

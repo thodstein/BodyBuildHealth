@@ -31,9 +31,13 @@ import {
 import { getProfile, updateProfile, useProfileRefresh, hasStoredProfile } from '../../core/profile-manager';
 import {
   cancelAllUserNotifications,
+  clearNotifySnooze,
   DEFAULT_NOTE_REMINDER_TIME,
   getNotifyCapability,
   loadFeatureNotifyPrefs,
+  noteEffectiveReminderHm,
+  noteSnoozeKey,
+  readNotifySnoozeRaw,
   requestNotifyPermission,
   saveFeatureNotifyPrefsChecked,
   sendTestNotification,
@@ -42,6 +46,7 @@ import {
   type NotifyCapability,
   type SyncDueResult,
 } from '../../core/notifications';
+import { readCoachNotes } from '../../engines/coach/coach-notes.engine';
 import { readCoachReminderSettings } from '../../engines/coach/coach-reminders.engine';
 import { ruCount, ruForm } from '../../engines/ru-plural';
 
@@ -213,7 +218,6 @@ export const RemindersCard: React.FC = () => {
   // visibilitychange, иначе переключатель задач и статус «дубли не создаются»
   // залипают после смены настройки в «Неделе» тренера.
   const [coachRemindersOn, setCoachRemindersOn] = useState<boolean>(() => coachRemindersEnabledNow());
-  const coachOwnsTasks = masterOn && coachRemindersOn;
   const [capability, setCapability] = useState<NotifyCapability | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [featureStatus, setFeatureStatus] = useState<string | null>(null);
@@ -221,6 +225,11 @@ export const RemindersCard: React.FC = () => {
   const [masterOffError, setMasterOffError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [testBusy, setTestBusy] = useState(false);
+  // На web/TG канал тренера не забирает задачи (core планирует их сам и при
+  // включённом he_coach_reminders) — владение только на native. Пока capability
+  // ещё не прочитана (первый кадр), сохраняем прежнее поведение «владеет», чтобы
+  // не мигал переключатель; после ответа platform='web' владение снимается.
+  const coachOwnsTasks = masterOn && coachRemindersOn && capability?.platform !== 'web';
 
   const mountedRef = useRef(true);
   const busyRef = useRef(false);
@@ -654,6 +663,30 @@ export const RemindersCard: React.FC = () => {
     featureRef.current = saved;
     setFeaturePrefsState(saved);
     setFeatureStatus(null);
+    // Смена глобального времени: снимаем осиротевшие time-keyed snooze-ключи
+    // заметок от старого времени (иначе при возврате времени они «воскреснут»).
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const notes = readCoachNotes(localStorage);
+        const active = new Set<string>();
+        for (const n of notes.items) {
+          if (n.deletedAt) continue;
+          const due = typeof n.dueAt === 'string' ? n.dueAt.slice(0, 10) : '';
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) continue;
+          active.add(noteSnoozeKey(n.id, due, noteEffectiveReminderHm(n.remindTime, saved.noteTime)));
+          active.add(noteSnoozeKey(n.id, due));
+        }
+        const raw = readNotifySnoozeRaw(localStorage);
+        let ok = true;
+        for (const key of Object.keys(raw)) {
+          if (!key.startsWith('note:') || active.has(key)) continue;
+          if (!clearNotifySnooze(key, localStorage)) ok = false;
+        }
+        if (!ok) setFeatureStatus('Не удалось убрать устаревшее отложенное напоминание — проверьте хранилище.');
+      }
+    } catch {
+      setFeatureStatus('Не удалось убрать устаревшее отложенное напоминание — проверьте хранилище.');
+    }
     syncDueAndUpdateStatus();
   };
 
@@ -954,20 +987,31 @@ export const RemindersCard: React.FC = () => {
           </span>
           <div className="native-feature-row-body">
             <div className="native-feature-row-name">Заметки со сроком</div>
-            <div className="native-feature-row-desc">Напомнить в выбранное время в день срока заметки</div>
+            <div className="native-feature-row-desc">
+              Напомнить в день срока — в своё время заметки или в общее по умолчанию
+            </div>
             {featurePrefs.notes && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8, alignItems: 'center' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, opacity: 0.85 }}>
-                  <span>Время</span>
+                  <span>По умолчанию</span>
                   <input
                     type="time"
                     value={featurePrefs.noteTime || DEFAULT_NOTE_REMINDER_TIME}
                     onChange={(e) => setNoteTime(e.target.value)}
                     aria-label="Время напоминания о заметке"
+                    aria-describedby="note-time-default-hint"
                     disabled={controlsDisabled}
                     style={timeStyle}
                   />
                 </label>
+                <div
+                  id="note-time-default-hint"
+                  className="native-feature-row-desc"
+                  data-note-time-hint
+                  style={{ flexBasis: '100%' }}
+                >
+                  Время напоминаний заметок по умолчанию (если у заметки не задано своё)
+                </div>
               </div>
             )}
           </div>

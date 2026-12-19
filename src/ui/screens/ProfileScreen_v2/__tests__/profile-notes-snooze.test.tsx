@@ -2,7 +2,7 @@
  * profile-notes-snooze.test.tsx — «Отложить напоминание» (snooze) в списке заметок.
  *
  * Обещания:
- *  • кнопка `data-notes="snooze"` (44px, aria-label «Отложить напоминание») только
+ *  • кнопка `data-notes="snooze"` (44px, aria-label «Отложить напоминание (ЧЧ:ММ)») только
  *    у активных заметок со сроком — не у заметок без срока, в редакторе и в корзине;
  *  • меню `data-notes="snooze-menu"` (role=menu): «+1 час», «+3 часа», «До утра (09:00)»
  *    и «Сбросить отложенное» только при активной записи snooze;
@@ -112,7 +112,7 @@ describe('кнопка и меню snooze', () => {
     const { container } = render(<ProfileNotesTab />);
     const btn = container.querySelector('[data-note-id="n1"] [data-notes="snooze"]') as HTMLButtonElement;
     expect(btn).not.toBeNull();
-    expect(btn.getAttribute('aria-label')).toBe('Отложить напоминание');
+    expect(btn.getAttribute('aria-label')).toBe('Отложить напоминание (09:00)');
     expect(btn.getAttribute('aria-haspopup')).toBe('menu');
     expect(btn.getAttribute('aria-expanded')).toBe('false');
     expect(parseInt(btn.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
@@ -152,7 +152,11 @@ describe('кнопка и меню snooze', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
     seed();
-    setNotifySnooze(noteSnoozeKey('n1', seededDue), new Date(2026, 11, 15, 11, 0, 0, 0).getTime(), localStorage);
+    setNotifySnooze(
+      noteSnoozeKey('n1', seededDue, '09:00'),
+      new Date(2026, 11, 15, 11, 0, 0, 0).getTime(),
+      localStorage,
+    );
     const { container } = render(<ProfileNotesTab />);
     openSnooze(container);
     expect(menuItems(container).map((el) => el.textContent)).toContain('Сбросить отложенное');
@@ -169,7 +173,7 @@ describe('выбор snooze', () => {
     fireEvent.click(container.querySelector('[data-notes="snooze-1h"]') as HTMLElement);
 
     const expectedUntil = new Date(2026, 11, 15, 11, 0, 0, 0).getTime();
-    const key = noteSnoozeKey('n1', localIsoDate());
+    const key = noteSnoozeKey('n1', localIsoDate(), '09:00');
     expect(readNotifySnooze(localStorage)).toEqual({ [key]: expectedUntil });
     expect(JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}')).toEqual({
       [key]: expectedUntil,
@@ -200,7 +204,7 @@ describe('выбор snooze', () => {
     openSnooze(container);
     fireEvent.click(container.querySelector('[data-notes="snooze-1h"]') as HTMLElement);
     expect(readNotifySnooze(localStorage)).toEqual({
-      [noteSnoozeKey('n1', localIsoDate())]: new Date(2026, 11, 15, 10, 0, 0, 0).getTime(),
+      [noteSnoozeKey('n1', localIsoDate(), '09:00')]: new Date(2026, 11, 15, 10, 0, 0, 0).getTime(),
     });
     expect(container.querySelector('[data-notes="notice"]')?.textContent).toContain('до 10:00');
   });
@@ -209,7 +213,11 @@ describe('выбор snooze', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
     seed();
-    setNotifySnooze(noteSnoozeKey('n1', seededDue), new Date(2026, 11, 15, 11, 0, 0, 0).getTime(), localStorage);
+    setNotifySnooze(
+      noteSnoozeKey('n1', seededDue, '09:00'),
+      new Date(2026, 11, 15, 11, 0, 0, 0).getTime(),
+      localStorage,
+    );
     const { container } = render(<ProfileNotesTab />);
     const trigger = openSnooze(container);
     const reset = container.querySelector('[data-notes="snooze-clear"]') as HTMLElement;
@@ -232,7 +240,7 @@ describe('выбор snooze', () => {
     openSnooze(container);
     fireEvent.click(container.querySelector('[data-notes="snooze-morning"]') as HTMLElement);
     expect(readNotifySnooze(localStorage)).toEqual({
-      [noteSnoozeKey('n1', seededDue)]: new Date(2026, 11, 16, 9, 0, 0, 0).getTime(),
+      [noteSnoozeKey('n1', seededDue, '09:00')]: new Date(2026, 11, 16, 9, 0, 0, 0).getTime(),
     });
     expect(container.querySelector('[data-notes="notice"]')?.textContent).toContain('до 09:00');
 
@@ -241,7 +249,7 @@ describe('выбор snooze', () => {
     openSnooze(container);
     fireEvent.click(container.querySelector('[data-notes="snooze-morning"]') as HTMLElement);
     expect(readNotifySnooze(localStorage)).toEqual({
-      [noteSnoozeKey('n1', seededDue)]: new Date(2026, 11, 16, 9, 0, 0, 0).getTime(),
+      [noteSnoozeKey('n1', seededDue, '09:00')]: new Date(2026, 11, 16, 9, 0, 0, 0).getTime(),
     });
   });
 
@@ -262,7 +270,7 @@ describe('выбор snooze', () => {
     openSnooze(container);
     fireEvent.click(container.querySelector('[data-notes="snooze-1h"]') as HTMLElement);
 
-    const key = noteSnoozeKey('n1', localIsoDate());
+    const key = noteSnoozeKey('n1', localIsoDate(), '09:00');
     expect(readNotifySnooze(localStorage)).toEqual({ [key]: new Date(2026, 11, 16, 0, 30, 0, 0).getTime() });
     const notice = container.querySelector('[data-notes="notice"]')?.textContent || '';
     expect(notice).toContain('08:00');
@@ -288,7 +296,7 @@ describe('выбор snooze', () => {
     openSnooze(container);
     fireEvent.click(container.querySelector('[data-notes="snooze-1h"]') as HTMLElement);
 
-    const key = noteSnoozeKey('n1', localIsoDate());
+    const key = noteSnoozeKey('n1', localIsoDate(), '07:00');
     expect(readNotifySnooze(localStorage)).toEqual({ [key]: new Date(2026, 11, 15, 9, 0, 0, 0).getTime() });
     expect(container.querySelector('[data-notes="notice"]')?.textContent).toContain('до 09:00');
   });
@@ -356,7 +364,7 @@ describe('выбор snooze', () => {
 
 describe('снятие отложенного snooze', () => {
   const seedN1Snooze = () => {
-    const key = noteSnoozeKey('n1', seededDue);
+    const key = noteSnoozeKey('n1', seededDue, '09:00');
     const until = new Date(2026, 11, 15, 11, 0, 0, 0).getTime();
     setNotifySnooze(key, until, localStorage);
     return { key, until };
@@ -451,7 +459,7 @@ describe('клавиатура и закрытие меню snooze', () => {
     fireEvent.keyDown(window, { key: 'Enter' });
     expect(container.querySelector('[data-notes="snooze-menu"]')).toBeNull();
     expect(readNotifySnooze(localStorage)).toEqual({
-      [noteSnoozeKey('n1', seededDue)]: new Date(2026, 11, 15, 13, 0, 0, 0).getTime(),
+      [noteSnoozeKey('n1', seededDue, '09:00')]: new Date(2026, 11, 15, 13, 0, 0, 0).getTime(),
     });
     expect(container.querySelector('[data-notes="notice"]')?.textContent).toContain('13:00');
     expect(document.activeElement).toBe(trigger);
@@ -476,7 +484,7 @@ describe('клавиатура и закрытие меню snooze', () => {
 
 describe('гигиена snooze-ключей при смене срока/корзине/удалении', () => {
   const seedN1Snooze = () => {
-    const key = noteSnoozeKey('n1', seededDue);
+    const key = noteSnoozeKey('n1', seededDue, '09:00');
     const until = new Date(2026, 11, 15, 11, 0, 0, 0).getTime();
     setNotifySnooze(key, until, localStorage);
     return { key, until };
@@ -537,7 +545,7 @@ describe('гигиена snooze-ключей при смене срока/кор
     seed();
     const { container } = render(<ProfileNotesTab />);
     // n3 уже в корзине: имитируем оставшуюся запись snooze и проверяем purge.
-    const key = noteSnoozeKey('n3', seededDue);
+    const key = noteSnoozeKey('n3', seededDue, '09:00');
     setNotifySnooze(key, new Date(2026, 11, 15, 11, 0, 0, 0).getTime(), localStorage);
     fireEvent.click(container.querySelector('[data-notes="view"][data-view="trash"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-notes="purge"]') as HTMLElement);
@@ -553,7 +561,7 @@ describe('гигиена snooze-ключей при смене срока/кор
     vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
     seed();
     const { container } = render(<ProfileNotesTab />);
-    const key = noteSnoozeKey('n3', seededDue);
+    const key = noteSnoozeKey('n3', seededDue, '09:00');
     setNotifySnooze(key, new Date(2026, 11, 15, 11, 0, 0, 0).getTime(), localStorage);
     fireEvent.click(container.querySelector('[data-notes="view"][data-view="trash"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-note-id="n3"] [data-notes="restore"]') as HTMLElement);

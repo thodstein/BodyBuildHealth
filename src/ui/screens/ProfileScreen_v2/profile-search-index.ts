@@ -28,6 +28,8 @@ export type ProfileSearchDiaryView = 'sleep' | 'bp' | 'weight' | 'injection' | '
 
 export type ProfileSearchTarget =
   | { kind: 'screen'; screen: 'notes' | 'planner' | 'athlete-log' | 'coach' }
+  | { kind: 'note'; id: string }
+  | { kind: 'task'; id: string; date: string }
   | { kind: 'diary'; view: ProfileSearchDiaryView }
   | { kind: 'reports-archive' };
 
@@ -216,19 +218,31 @@ function loadCoachEngines(): Promise<[PlannerMod, NotesMod, CoachMod]> {
 
 function searchNotes(q: string, storage: Storage | null, mod: NotesMod): ProfileSearchGroupResult {
   const { store } = mod.readCoachNotesResult(storage);
-  // filterCoachNotes ищет по заголовку, телу, чек-листу и тегам; срок проверяем
-  // отдельно — дата dueAt не входит в его haystack.
+  const folderNameById = new Map(mod.readCoachNoteFolders(storage).items.map((f) => [f.id, f.name]));
+  const folderNameOf = (n: { folderId?: string | null }): string => {
+    const id = typeof n.folderId === 'string' ? n.folderId.trim() : '';
+    return id ? (folderNameById.get(id) ?? '') : '';
+  };
+  // filterCoachNotes ищет по заголовку, телу, чек-листу и тегам; срок и имя
+  // папки проверяем отдельно — они не входят в его haystack.
   const primary = mod.filterCoachNotes(store, { query: q, sort: 'updated' });
   const primaryIds = new Set(primary.map((n) => n.id));
-  const dueOnly = mod
-    .filterCoachNotes(store, { sort: 'updated' })
-    .filter((n) => !primaryIds.has(n.id) && dateHay(n.dueAt).toLowerCase().includes(q));
-  const matched = mod.sortCoachNotes([...primary, ...dueOnly], 'updated');
+  const allSorted = mod.filterCoachNotes(store, { sort: 'updated' });
+  const dueOnly = allSorted.filter((n) => !primaryIds.has(n.id) && dateHay(n.dueAt).toLowerCase().includes(q));
+  const dueIds = new Set([...primaryIds, ...dueOnly.map((n) => n.id)]);
+  const folderOnly = allSorted.filter((n) => !dueIds.has(n.id) && folderNameOf(n).toLowerCase().includes(q));
+  const matched = mod.sortCoachNotes([...primary, ...dueOnly, ...folderOnly], 'updated');
   const items = matched.slice(0, PROFILE_SEARCH_GROUP_LIMIT).map((note): ProfileSearchResult => {
     const tags = mod.noteTags(note);
     const due = formatIsoDateRu(note.dueAt);
+    const folder = folderNameOf(note);
     const body = snippet(note.body, 70);
-    const subtitle = [due ? `Срок: ${due}` : '', tags.length ? tags.map((tag) => `#${tag}`).join(' ') : '', body]
+    const subtitle = [
+      folder ? `Папка: ${folder}` : '',
+      due ? `Срок: ${due}` : '',
+      tags.length ? tags.map((tag) => `#${tag}`).join(' ') : '',
+      body,
+    ]
       .filter(Boolean)
       .join(' · ');
     const badge = note.priority === 'high' ? 'Важно' : note.pinned ? 'Закреплено' : undefined;
@@ -240,7 +254,7 @@ function searchNotes(q: string, storage: Storage | null, mod: NotesMod): Profile
       badge,
       icon: 'file',
       color: '#f59e0b',
-      target: { kind: 'screen', screen: 'notes' },
+      target: { kind: 'note', id: note.id },
     };
   });
   return makeGroup('notes', items, matched.length);
@@ -284,7 +298,7 @@ function searchTasks(q: string, storage: Storage | null, mod: PlannerMod): Profi
       badge: task.done ? 'Выполнено' : task.priority === 'high' ? 'Важно' : undefined,
       icon: 'clock',
       color: '#60a5fa',
-      target: { kind: 'screen', screen: 'planner' },
+      target: { kind: 'task', id: task.id, date: task.date },
     };
   });
   return makeGroup('tasks', items, matched.length);

@@ -321,18 +321,18 @@ describe('ProfileSearchOverlay — поиск по данным профиля',
     openSearchEvent();
     await waitFor(() => expect(inputEl()).toBeTruthy());
 
-    // Заметка → notes.
+    // Заметка → notes с динамическим subtab нужной заметки.
     fireEvent.change(inputEl(), { target: { value: 'План сушки' } });
     fireEvent.click(await waitForResult('notes'));
-    expect(onNavigate).toHaveBeenLastCalledWith('notes');
+    expect(onNavigate).toHaveBeenLastCalledWith('note:n1');
     expect(overlayEl()).toBeNull();
 
-    // Задача → planner.
+    // Задача → calendar с динамическим subtab даты и id задачи.
     openSearchEvent();
     await waitFor(() => expect(inputEl()).toBeTruthy());
     fireEvent.change(inputEl(), { target: { value: 'приседания' } });
     fireEvent.click(await waitForResult('tasks'));
-    expect(onNavigate).toHaveBeenLastCalledWith('planner');
+    expect(onNavigate).toHaveBeenLastCalledWith('task:2026-12-10:t1');
     expect(overlayEl()).toBeNull();
 
     // Атлет → athlete-log.
@@ -406,9 +406,9 @@ describe('ProfileSearchOverlay — поиск по данным профиля',
     await waitFor(() =>
       expect(document.body.querySelector('[data-search-index="1"]')?.getAttribute('aria-selected')).toBe('true'),
     );
-    // На второй строке (задача) Enter открывает planner.
+    // На второй строке (задача) Enter открывает календарь на конкретной задаче.
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(onNavigate).toHaveBeenCalledWith('planner');
+    expect(onNavigate).toHaveBeenCalledWith('task:2026-12-10:t1');
     await waitFor(() => expect(overlayEl()).toBeNull());
     expect(document.body.style.overflow).toBe('');
 
@@ -490,13 +490,13 @@ describe('ProfileScreen_v2 — интеграция глобального по�
     expect(heroSearch).not.toBeNull();
     expect(heroSearch!.getAttribute('aria-label')).toBe('Поиск по профилю');
 
-    // 1) Заметка → onNavigate('notes'), оверлей закрыт, hero остаётся.
+    // 1) Заметка → onNavigate('note:n1'), оверлей закрыт, hero остаётся.
     fireEvent.click(heroSearch!);
     await waitFor(() => expect(overlayEl()).not.toBeNull());
     expect(document.activeElement).toBe(inputEl());
     fireEvent.change(inputEl(), { target: { value: 'План сушки' } });
     fireEvent.click(await waitForResult('notes'));
-    expect(onNavigate).toHaveBeenCalledWith('notes');
+    expect(onNavigate).toHaveBeenCalledWith('note:n1');
     expect(onNavigate).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(overlayEl()).toBeNull());
 

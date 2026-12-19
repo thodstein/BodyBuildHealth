@@ -355,6 +355,32 @@ describe('ProfileCoachTab: «Забыть всех атлетов»', () => {
     expect(notify.cancelDue).not.toHaveBeenCalled();
     expect(notify.sync).not.toHaveBeenCalled();
   });
+  it('forgetAll чистит реестр папок заметок вместе с заметками', async () => {
+    seed(['Атлет']);
+    notify.master = false;
+    localStorage.setItem(
+      'he_coach_notes_folders',
+      JSON.stringify({
+        version: 1,
+        items: [
+          {
+            id: 'f1',
+            name: 'Атлет Иванов',
+            createdAt: '2026-11-01T10:00:00.000Z',
+            updatedAt: '2026-11-01T10:00:00.000Z',
+          },
+        ],
+      }),
+    );
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+    await waitFor(() => expect(container.querySelector('[data-coach="forget-all-done"]')).not.toBeNull());
+    const folders = JSON.parse(localStorage.getItem('he_coach_notes_folders') || '{"version":1,"items":[]}') as {
+      items: unknown[];
+    };
+    expect(folders.items).toEqual([]);
+  });
 });
 
 describe('CoachAssignmentsCard: честная запись', () => {

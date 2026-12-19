@@ -59,6 +59,7 @@ import {
   loadFeatureNotifyPrefs,
   normalizeNoteReminderTime,
   normalizeQuietTime,
+  noteEffectiveReminderHm,
   noteSnoozeKey,
   planDueNotifications,
   planDueNotificationsInfo,
@@ -138,7 +139,7 @@ function writePlannerTasks(
   );
 }
 
-function writeNotes(items: Array<{ id: string; title: string; dueAt: string }>): void {
+function writeNotes(items: Array<{ id: string; title: string; dueAt: string; remindTime?: string | null }>): void {
   const iso = new Date().toISOString();
   localStorage.setItem(
     'he_coach_notes',
@@ -152,6 +153,7 @@ function writeNotes(items: Array<{ id: string; title: string; dueAt: string }>):
         week: null,
         pinned: false,
         dueAt: n.dueAt,
+        ...(n.remindTime !== undefined ? { remindTime: n.remindTime } : {}),
         priority: 'normal',
         createdAt: iso,
         updatedAt: iso,
@@ -283,6 +285,95 @@ describe('planDueNotifications', () => {
     expect(normalizeNoteReminderTime(undefined)).toBe('09:00');
   });
 
+  it('заметки: своё remindTime перекрывает глобальное noteTime; нет/битое → глобальное, иначе 09:00', () => {
+    const notes = [
+      { id: 'own', title: 'Своё', body: 'Текст', dueAt: '2026-12-16', remindTime: '07:30' },
+      { id: 'ownShort', title: 'Короткое', dueAt: '2026-12-16', remindTime: '7:05' },
+      { id: 'absent', title: 'Без своего', dueAt: '2026-12-16' },
+      { id: 'null', title: 'Null', dueAt: '2026-12-16', remindTime: null },
+      { id: 'bad', title: 'Битое', dueAt: '2026-12-16', remindTime: '99:99' },
+      { id: 'garbage', title: 'Мусор', dueAt: '2026-12-16', remindTime: 'abc' },
+      { id: 'nodue', title: 'Без срока', dueAt: null, remindTime: '06:00' },
+      {
+        id: 'deleted',
+        title: 'Удалена',
+        dueAt: '2026-12-16',
+        remindTime: '06:00',
+        deletedAt: '2026-12-14T10:00:00Z',
+      },
+      { id: 'todayPast', title: 'Сегодня прошло', dueAt: '2026-12-15', remindTime: '07:00' },
+      { id: 'todayLater', title: 'Сегодня позже', dueAt: '2026-12-15', remindTime: '12:00' },
+    ];
+    const out = planDueNotifications({
+      now,
+      notesEnabled: true,
+      tasksEnabled: false,
+      noteTime: '08:15',
+      notes,
+    });
+    const at = (id: string) => out.find((x) => x.key.startsWith(`note:${id}:`))!;
+    expect(out.map((x) => x.key.split(':')[1]).sort()).toEqual([
+      'absent',
+      'bad',
+      'garbage',
+      'null',
+      'own',
+      'ownShort',
+      'todayLater',
+    ]);
+    expect(at('own').atMs).toBe(new Date(2026, 11, 16, 7, 30, 0, 0).getTime());
+    expect(at('own').title).toBe('Заметка: Своё');
+    expect(at('own').body).toBe('Текст');
+    expect(at('ownShort').atMs).toBe(new Date(2026, 11, 16, 7, 5, 0, 0).getTime());
+    for (const id of ['absent', 'null', 'bad', 'garbage']) {
+      expect(at(id).atMs, id).toBe(new Date(2026, 11, 16, 8, 15, 0, 0).getTime());
+    }
+    expect(at('todayLater').atMs).toBe(new Date(2026, 11, 15, 12, 0, 0, 0).getTime());
+
+    // Глобальное noteTime невалидно/не задано — fallback 09:00; своё время всё равно главнее.
+    const noGlobal = planDueNotifications({
+      now,
+      notesEnabled: true,
+      tasksEnabled: false,
+      noteTime: '25:00',
+      notes: [
+        { id: 'fallback', title: 'Fallback', dueAt: '2026-12-16' },
+        { id: 'own2', title: 'Своё', dueAt: '2026-12-16', remindTime: '06:45' },
+      ],
+    });
+    expect(noGlobal.find((x) => x.key.startsWith('note:fallback:'))!.atMs).toBe(
+      new Date(2026, 11, 16, 9, 0, 0, 0).getTime(),
+    );
+    expect(noGlobal.find((x) => x.key.startsWith('note:own2:'))!.atMs).toBe(
+      new Date(2026, 11, 16, 6, 45, 0, 0).getTime(),
+    );
+  });
+
+  it('planDueNotificationsInfo: per-note remindTime задаёт порядок и не ломает total/truncated', () => {
+    const notes = [
+      { id: 'n1', title: 'Позже', dueAt: '2026-12-16', remindTime: '12:00' },
+      { id: 'n2', title: 'Раньше', dueAt: '2026-12-16', remindTime: '07:00' },
+      { id: 'n3', title: 'Завтра', dueAt: '2026-12-17' },
+      { id: 'past', title: 'Прошла', dueAt: '2026-12-15', remindTime: '07:00' },
+    ];
+    const base = { now, notesEnabled: true, tasksEnabled: false, noteTime: '07:30', notes };
+    const info = planDueNotificationsInfo({ ...base, limit: 2 });
+    expect(info.total).toBe(3);
+    expect(info.planned).toHaveLength(2);
+    expect(info.truncated).toBe(1);
+    expect(info.planned.map((x) => x.key.split(':')[1])).toEqual(['n2', 'n1']);
+    expect(info.planned[0].atMs).toBe(new Date(2026, 11, 16, 7, 0, 0, 0).getTime());
+    expect(info.planned[0].title).toBe('Заметка: Раньше');
+    expect(info.planned[1].atMs).toBe(new Date(2026, 11, 16, 12, 0, 0, 0).getTime());
+
+    const all = planDueNotificationsInfo({ ...base, limit: 10 });
+    expect(all.total).toBe(3);
+    expect(all.planned).toHaveLength(3);
+    expect(all.truncated).toBe(0);
+    expect(all.planned.map((x) => x.key.split(':')[1])).toEqual(['n2', 'n1', 'n3']);
+    expect(all.planned[2].atMs).toBe(new Date(2026, 11, 17, 7, 30, 0, 0).getTime());
+  });
+
   it('выключенные функции не дают напоминаний', () => {
     const out = planDueNotifications({
       now,
@@ -377,6 +468,19 @@ describe('planDueNotifications', () => {
   });
 });
 
+describe('noteEffectiveReminderHm', () => {
+  it('своё валидное remindTime → глобальное noteTime → 09:00; всё нормализуется в HH:MM', () => {
+    expect(noteEffectiveReminderHm('07:30', '09:00')).toBe('07:30');
+    expect(noteEffectiveReminderHm('7:05', '09:00')).toBe('07:05');
+    expect(noteEffectiveReminderHm(undefined, '08:20')).toBe('08:20');
+    expect(noteEffectiveReminderHm(null, '8:20')).toBe('08:20');
+    expect(noteEffectiveReminderHm('99:99', '07:15')).toBe('07:15');
+    expect(noteEffectiveReminderHm('abc', '25:00')).toBe('09:00');
+    expect(noteEffectiveReminderHm(null, null)).toBe('09:00');
+    expect(noteEffectiveReminderHm('', undefined)).toBe('09:00');
+  });
+});
+
 describe('snooze разовых напоминаний', () => {
   const local = (y: number, mo: number, d: number, h: number, mi: number) => new Date(y, mo, d, h, mi, 0, 0).getTime();
 
@@ -399,6 +503,84 @@ describe('snooze разовых напоминаний', () => {
     expect(first[0].key).toBe(`note:n1:${until}`);
     expect(first[0].key).not.toContain(String(raw));
     expect(planDueNotifications(opts)[0].key).toBe(first[0].key);
+  });
+
+  it('noteSnoozeKey: с валидным hm — time-keyed ключ, без hm/битый — легаси', () => {
+    expect(noteSnoozeKey('n1', '2026-12-16')).toBe('note:n1:2026-12-16');
+    expect(noteSnoozeKey('n1', '2026-12-16', null)).toBe('note:n1:2026-12-16');
+    expect(noteSnoozeKey('n1', '2026-12-16', '')).toBe('note:n1:2026-12-16');
+    expect(noteSnoozeKey('n1', '2026-12-16', '25:00')).toBe('note:n1:2026-12-16');
+    expect(noteSnoozeKey('n1', '2026-12-16', 'abc')).toBe('note:n1:2026-12-16');
+    expect(noteSnoozeKey('n1', '2026-12-16', '7:05')).toBe('note:n1:2026-12-16:07:05');
+    expect(noteSnoozeKey('n1', '2026-12-16T23:59:00Z', '07:30')).toBe('note:n1:2026-12-16:07:30');
+    expect(noteSnoozeKey('n1', '2026-12-16', '07:30')).not.toBe(noteSnoozeKey('n1', '2026-12-16'));
+  });
+
+  it('заметка со своим remindTime: snooze по time-keyed ключу переносит срабатывание, ранний — игнорируется', () => {
+    const now = local(2026, 11, 15, 10, 0);
+    const raw = local(2026, 11, 16, 7, 30);
+    const until = local(2026, 11, 16, 11, 0);
+    const note = { id: 'n1', title: 'Рано', dueAt: '2026-12-16', remindTime: '07:30' };
+    const key = noteSnoozeKey('n1', '2026-12-16', '07:30');
+    expect(key).toBe('note:n1:2026-12-16:07:30');
+    const base = { now, notesEnabled: true, tasksEnabled: false, noteTime: '09:00', notes: [note] };
+    expect(planDueNotifications(base)[0].atMs).toBe(raw);
+
+    const snoozed = planDueNotifications({ ...base, snooze: { [key]: until } });
+    expect(snoozed).toHaveLength(1);
+    expect(snoozed[0].atMs).toBe(until);
+    expect(snoozed[0].key).toBe(`note:n1:${until}`);
+
+    // until раньше raw — отложка не сдвигает срабатывание раньше времени заметки.
+    expect(planDueNotifications({ ...base, snooze: { [key]: local(2026, 11, 16, 7, 0) } })[0].atMs).toBe(raw);
+  });
+
+  it('легаси-ключ note:<id>:<due> читается, если time-keyed записи нет; новый ключ приоритетнее', () => {
+    const now = local(2026, 11, 15, 10, 0);
+    const untilLegacy = local(2026, 11, 16, 11, 0);
+    const untilNew = local(2026, 11, 16, 12, 0);
+    const legacyKey = noteSnoozeKey('n1', '2026-12-16');
+
+    // Заметка без своего времени (эффективное noteTime 07:30): легаси-отложка работает.
+    const plain = planDueNotifications({
+      now,
+      notesEnabled: true,
+      tasksEnabled: false,
+      noteTime: '07:30',
+      notes: [{ id: 'n1', title: 'Без своего', dueAt: '2026-12-16' }],
+      snooze: { [legacyKey]: untilLegacy },
+    });
+    expect(plain).toHaveLength(1);
+    expect(plain[0].atMs).toBe(untilLegacy);
+
+    // Есть обе записи — побеждает time-keyed ключ.
+    const ownKey = noteSnoozeKey('n1', '2026-12-16', '07:30');
+    const both = planDueNotifications({
+      now,
+      notesEnabled: true,
+      tasksEnabled: false,
+      noteTime: '09:00',
+      notes: [{ id: 'n1', title: 'Со своим', dueAt: '2026-12-16', remindTime: '07:30' }],
+      snooze: { [legacyKey]: untilLegacy, [ownKey]: untilNew },
+    });
+    expect(both).toHaveLength(1);
+    expect(both[0].atMs).toBe(untilNew);
+  });
+
+  it('смена remindTime игнорирует старую time-keyed отложку', () => {
+    const now = local(2026, 11, 15, 10, 0);
+    const until = local(2026, 11, 16, 11, 0);
+    const oldKey = noteSnoozeKey('n1', '2026-12-16', '09:00');
+    const note = { id: 'n1', title: 'Перенесли', dueAt: '2026-12-16', remindTime: '08:00' };
+    const base = { now, notesEnabled: true, tasksEnabled: false, noteTime: '09:00', notes: [note] };
+
+    const withOld = planDueNotifications({ ...base, snooze: { [oldKey]: until } });
+    expect(withOld).toHaveLength(1);
+    expect(withOld[0].atMs).toBe(local(2026, 11, 16, 8, 0));
+
+    // Ключ нового времени по-прежнему работает.
+    const newKey = noteSnoozeKey('n1', '2026-12-16', '08:00');
+    expect(planDueNotifications({ ...base, snooze: { [newKey]: until } })[0].atMs).toBe(until);
   });
 
   it('задача: snooze по taskSnoozeKey переносит срабатывание, ключ с финальным atMs', () => {
@@ -776,6 +958,38 @@ describe('тихие часы', () => {
     expect(out.find((x) => x.key.startsWith('task:early:'))!.atMs).toBe(local(2026, 11, 16, 8, 0));
     expect(out.find((x) => x.key.startsWith('task:late:'))!.atMs).toBe(local(2026, 11, 17, 8, 0));
     expect(out.find((x) => x.key.startsWith('task:ok:'))!.atMs).toBe(local(2026, 11, 16, 8, 0));
+  });
+
+  it('planDueNotifications: своё remindTime заметки в тихих часах сдвигается на 08:00 (и snooze-кандидат тоже)', () => {
+    const now = local(2026, 11, 15, 12, 0);
+    const out = planDueNotifications({
+      now,
+      notesEnabled: true,
+      tasksEnabled: false,
+      noteTime: '09:00',
+      notes: [
+        { id: 'early', title: 'Рано', dueAt: '2026-12-16', remindTime: '07:00' },
+        { id: 'late', title: 'Поздно', dueAt: '2026-12-16', remindTime: '22:30' },
+        { id: 'edge', title: 'Граница', dueAt: '2026-12-16', remindTime: '08:00' },
+      ],
+      ...quiet,
+    });
+    expect(out.find((x) => x.key.startsWith('note:early:'))!.atMs).toBe(local(2026, 11, 16, 8, 0));
+    expect(out.find((x) => x.key.startsWith('note:late:'))!.atMs).toBe(local(2026, 11, 17, 8, 0));
+    expect(out.find((x) => x.key.startsWith('note:edge:'))!.atMs).toBe(local(2026, 11, 16, 8, 0));
+
+    const snoozed = planDueNotifications({
+      now,
+      notesEnabled: true,
+      tasksEnabled: false,
+      noteTime: '09:00',
+      notes: [{ id: 's', title: 'Сон', dueAt: '2026-12-16', remindTime: '07:00' }],
+      snooze: { [noteSnoozeKey('s', '2026-12-16', '07:00')]: local(2026, 11, 16, 22, 30) },
+      ...quiet,
+    });
+    expect(snoozed).toHaveLength(1);
+    expect(snoozed[0].atMs).toBe(local(2026, 11, 17, 8, 0));
+    expect(snoozed[0].key).toBe(`note:s:${local(2026, 11, 17, 8, 0)}`);
   });
 
   it('planDueNotifications: прошедшие заметки/задачи не «догоняются» переносом', () => {
@@ -1419,6 +1633,33 @@ describe('syncDueNotifications', () => {
       'Заметка: Заметка',
       expect.any(String),
       new Date(`${due}T07:30:00`).getTime(),
+    );
+  });
+
+  it('sync передаёт своё remindTime заметки в расписание (перекрывает глобальное noteTime)', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false, noteTime: '09:00' });
+    const due = futureDate(2);
+    writeNotes([
+      { id: 'own', title: 'Своё время', dueAt: due, remindTime: '07:30' },
+      { id: 'plain', title: 'Общее время', dueAt: due },
+    ]);
+
+    const res = await syncDueNotifications();
+
+    expect(res.scheduled).toBe(2);
+    expect(h.scheduleAt).toHaveBeenCalledWith(
+      NOTIFY_DUE_ID_BASE,
+      'Заметка: Своё время',
+      expect.any(String),
+      new Date(`${due}T07:30:00`).getTime(),
+    );
+    expect(h.scheduleAt).toHaveBeenCalledWith(
+      NOTIFY_DUE_ID_BASE + 1,
+      'Заметка: Общее время',
+      expect.any(String),
+      new Date(`${due}T09:00:00`).getTime(),
     );
   });
 

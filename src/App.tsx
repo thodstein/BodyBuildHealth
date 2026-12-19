@@ -455,6 +455,19 @@ export const NAV_TARGETS: Record<string, NavTarget> = {
 };
 
 /**
+ * Динамические deep-link цели из поиска профиля (NAV_TARGETS остаётся
+ * статической картой):
+ *  • `note:<encodeURIComponent(noteId)>` → вкладка «Заметки», subTab = сама строка;
+ *  • `task:<YYYY-MM-DD>:<encodeURIComponent(taskId)>` → «Календарь», subTab = сама строка.
+ * Разбор/валидацию subtab делают экраны (NotesScreen / CalendarScreen).
+ */
+export function resolveNavTarget(screen: string): NavTarget {
+  if (screen.startsWith('note:')) return { tab: 'notes', subTab: screen };
+  if (screen.startsWith('task:')) return { tab: 'calendar', subTab: screen };
+  return NAV_TARGETS[screen] || { tab: 'home' };
+}
+
+/**
  * Точка старта читается ОДИН раз при загрузке модуля, а не в инициализаторе
  * состояния: в dev-StrictMode инициализатор вызывается дважды, а `takeSpaceReturn`
  * забирает запись одноразово — второй вызов вернул бы главную и возврат
@@ -754,7 +767,7 @@ export default function App() {
           /* приватный режим */
         }
       }
-      const target = NAV_TARGETS[screen] || { tab: 'home' as Tab };
+      const target = resolveNavTarget(screen);
       go(target.tab, target.subTab ?? null);
     },
     [go],

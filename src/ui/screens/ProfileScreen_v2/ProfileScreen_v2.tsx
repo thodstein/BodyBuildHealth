@@ -271,6 +271,10 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
       // Старые диплинки: инструменты вынесены в самостоятельные экраны.
       const target = sub === 'log' ? 'athlete-log' : sub;
       onNavigate?.(target);
+    } else if (sub.startsWith('note:') || sub.startsWith('task:')) {
+      // Динамический deep-link из глобального поиска (заметка/задача): App
+      // маршрутизирует префикс в «Заметки»/«Календарь» с тем же subtab.
+      onNavigate?.(sub);
     }
   }, [initialSubTab, onNavigate]);
 

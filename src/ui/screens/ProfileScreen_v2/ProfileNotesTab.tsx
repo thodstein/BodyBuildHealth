@@ -41,22 +41,30 @@ import {
   COACH_NOTE_BODY_MAX,
   COACH_NOTE_CHECKLIST_MAX,
   COACH_NOTE_CHECKLIST_TEXT_MAX,
+  COACH_NOTE_FOLDER_COLORS,
+  COACH_NOTE_FOLDER_NAME_MAX,
+  COACH_NOTE_FOLDERS_MAX,
   COACH_NOTE_TAG_MAX,
   COACH_NOTE_TAGS_MAX,
   COACH_NOTE_TITLE_MAX,
   COACH_NOTES_DAMAGED_KEY,
   COACH_NOTES_MAX,
   addCoachNote,
+  addCoachNoteFolder,
   buildNotesExportJson,
   buildNotesMarkdown,
+  clearCoachNoteFolder,
   CoachNotePriority,
+  collectCoachNoteFolders,
   collectCoachNoteTags,
   countLiveCoachNotes,
   duplicateCoachNote,
+  emptyCoachNoteFolders,
   filterCoachNotes,
   isCoachNoteDeleted,
   mergeCoachNotesImport,
   nextCoachNoteId,
+  normalizeRemindTime,
   noteAttachmentIds,
   noteAttachments,
   noteChecklistProgress,
@@ -65,8 +73,10 @@ import {
   parseNotesImport,
   purgeCoachNote,
   purgeCoachTrash,
+  readCoachNoteFolders,
   readCoachNotesResult,
   rebaseCoachNotes,
+  removeCoachNoteFolder,
   restoreCoachNote,
   restoreCoachNotes,
   toggleCoachNotePin,
@@ -74,11 +84,15 @@ import {
   trashCoachNote,
   trashCoachNotes,
   updateCoachNote,
+  updateCoachNoteFolder,
+  writeCoachNoteFoldersChecked,
   writeCoachNotesChecked,
   type CoachNote,
   type CoachNoteAttachment,
   type CoachNoteAttachmentKind,
   type CoachNoteChecklistItem,
+  type CoachNoteFolder,
+  type CoachNoteFolderStore,
   type CoachNotesStore,
   type CoachNoteSort,
 } from '../../../engines/coach/coach-notes.engine';
@@ -121,10 +135,13 @@ import {
 import { copyOrShareText, saveBlobApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import {
   clearNotifySnooze,
+  emptyFeatureNotifyPrefs,
   isMasterNotificationsEnabled,
   loadFeatureNotifyPrefs,
+  noteEffectiveReminderHm,
   noteSnoozeKey,
   queueDueNotificationSync,
+  quietShiftNoResurrect,
   readNotifySnooze,
   readNotifySnoozeRaw,
   setNotifySnooze,
@@ -133,6 +150,37 @@ import {
 import { toastStore } from '../../../core/toast';
 
 const AMBER = '#f59e0b';
+
+/** Безопасные цвета папок из палитры движка — для бейджей и точек в UI. */
+const FOLDER_COLOR_HEX: Record<string, string> = {
+  gray: '#94a3b8',
+  red: '#f87171',
+  orange: '#fb923c',
+  yellow: '#facc15',
+  green: '#4ade80',
+  teal: '#2dd4bf',
+  blue: '#60a5fa',
+  purple: '#a78bfa',
+  pink: '#f472b6',
+};
+
+const folderColorHex = (color?: string | null): string | null => {
+  if (!color) return null;
+  const raw = color.trim().toLowerCase();
+  if (FOLDER_COLOR_HEX[raw]) return FOLDER_COLOR_HEX[raw];
+  const long = /^#([0-9a-f]{6})$/.exec(raw);
+  if (long) return raw;
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(raw);
+  if (short) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`;
+  return null;
+};
+
+const FOLDER_ERROR_TEXT: Record<string, string> = {
+  name: 'Введите название папки.',
+  duplicate: 'Папка с таким названием уже есть.',
+  limit: `Лимит ${COACH_NOTE_FOLDERS_MAX} папок — удалите ненужную, чтобы создать новую.`,
+  not_found: 'Папка не найдена — возможно, её уже удалили.',
+};
 
 /**
  * Сколько ждём подтверждения «микрофон запущен». Нативное разрешение может
@@ -193,9 +241,13 @@ interface EditorState {
   title: string;
   body: string;
   athleteId: string;
+  /** Папка заметки: id из реестра либо '' — без папки. */
+  folderId: string;
   pinned: boolean;
   /** Срок (`YYYY-MM-DD`), либо null — заметка без дедлайна. */
   dueAt: string | null;
+  /** Время напоминания `HH:MM` (только при заданном сроке) либо null. */
+  remindTime: string | null;
   /** Приоритет заметки — для сортировки и отображения. */
   priority: CoachNotePriority;
   /** createdAt заметки — только для уже существующих (показ в редакторе). */
@@ -210,8 +262,10 @@ const EMPTY_EDITOR: EditorState = {
   title: '',
   body: '',
   athleteId: '',
+  folderId: '',
   pinned: false,
   dueAt: null,
+  remindTime: null,
   priority: 'normal',
   tagsText: '',
   checklist: [],
@@ -227,8 +281,10 @@ interface EditorBase {
   title: string;
   body: string;
   athleteId: string | null;
+  folderId: string | null;
   pinned: boolean;
   dueAt: string | null;
+  remindTime: string | null;
   priority: CoachNotePriority;
   checklist: CoachNoteChecklistItem[];
   attachments: CoachNoteAttachment[];
@@ -239,8 +295,10 @@ const editorBaseOf = (n: CoachNote): EditorBase => ({
   title: n.title,
   body: n.body,
   athleteId: n.athleteId ?? null,
+  folderId: n.folderId ?? null,
   pinned: n.pinned === true,
   dueAt: n.dueAt ?? null,
+  remindTime: n.remindTime ?? null,
   priority: n.priority ?? 'normal',
   checklist: (n.checklist ?? []).map((c) => ({ ...c })),
   attachments: noteAttachments(n),
@@ -317,38 +375,67 @@ const nextMorningMs = (nowMs: number): number => {
   return morning.getTime();
 };
 
+/** Настройки уведомлений без риска исключения: тихие часы не теряются. */
+const readNotifyPrefsSafe = (): ReturnType<typeof loadFeatureNotifyPrefs> => {
+  try {
+    return loadFeatureNotifyPrefs();
+  } catch {
+    return emptyFeatureNotifyPrefs();
+  }
+};
+
+/** Эффективное время напоминания заметки (`HH:MM`): своё → глобальное → 09:00. */
+const noteEffectiveHmOf = (note: Pick<CoachNote, 'remindTime'>): string =>
+  noteEffectiveReminderHm(note.remindTime, readNotifyPrefsSafe().noteTime);
+
+/** Ключи snooze заметки: time-keyed (по эффективному времени) и legacy-совместимый. */
+const noteSnoozeInfo = (
+  note: Pick<CoachNote, 'id' | 'dueAt' | 'remindTime'>,
+): { due: string; hm: string; timeKey: string; legacyKey: string } | null => {
+  const due = noteDueDay(note.dueAt);
+  if (!due) return null;
+  const hm = noteEffectiveHmOf(note);
+  return {
+    due,
+    hm,
+    timeKey: noteSnoozeKey(note.id, due, hm),
+    legacyKey: noteSnoozeKey(note.id, due),
+  };
+};
+
+/** Есть ли у заметки активная запись snooze: новая time-keyed или старая legacy. */
+const noteHasActiveSnooze = (
+  note: Pick<CoachNote, 'id' | 'dueAt' | 'remindTime'>,
+  snoozeMap: Record<string, number>,
+): boolean => {
+  const info = noteSnoozeInfo(note);
+  if (!info) return false;
+  return typeof snoozeMap[info.timeKey] === 'number' || typeof snoozeMap[info.legacyKey] === 'number';
+};
+
 /**
  * База для snooze заметки: ближайшее фактическое срабатывание — срок в
- * `noteTime` (по умолчанию 09:00), сдвинутый из тихих часов, если сырой момент
- * ещё впереди и попадает в них; но не раньше «сейчас». Так «+1 час» и
- * «До утра» всегда позже исходного напоминания (иначе ядро справедливо
- * проигнорировало бы отложку как более раннюю, чем сам срок) и считаются от
- * реального времени, а не от сырого, которое ядро всё равно перенесло бы.
+ * эффективном времени заметки (своё `remindTime` → глобальное `noteTime` →
+ * 09:00), сдвинутый из тихих часов, если сырой момент ещё впереди и попадает в
+ * них; но не раньше «сейчас». Так «+1 час» и «До утра» всегда позже исходного
+ * напоминания (иначе ядро справедливо проигнорировало бы отложку как более
+ * раннюю, чем сам срок) и считаются от реального времени, а не от сырого,
+ * которое ядро всё равно перенесло бы.
  */
-const noteReminderBaseMs = (note: CoachNote): number => {
-  const due = typeof note.dueAt === 'string' ? note.dueAt.slice(0, 10) : '';
-  const now = Date.now();
-  if (!due) return now;
-  let hour = 9;
-  let minute = 0;
-  let prefs: ReturnType<typeof loadFeatureNotifyPrefs>;
-  try {
-    prefs = loadFeatureNotifyPrefs();
-    const m = /^(\d{1,2}):(\d{2})$/.exec(String(prefs.noteTime ?? ''));
-    if (m) {
-      hour = Number(m[1]);
-      minute = Number(m[2]);
-    }
-  } catch {
-    prefs = { version: 1, notes: false, tasks: false };
-  }
+const noteReminderBaseMs = (note: CoachNote, nowMs: number = Date.now()): number => {
+  const due = noteDueDay(note.dueAt);
+  if (!due) return nowMs;
+  const prefs = readNotifyPrefsSafe();
+  const hm = noteEffectiveReminderHm(note.remindTime, prefs.noteTime);
+  const [hour, minute] = hm.split(':').map(Number);
   const [y, mo, d] = due.split('-').map(Number);
   const raw = new Date(y, (mo || 1) - 1, d || 1, hour, minute, 0, 0).getTime();
-  if (!Number.isFinite(raw)) return now;
-  // Прошедший raw не сдвигаем: shiftTimeOutOfQuietHours не должен «воскрешать»
-  // вчерашний срок переносом на будущие сутки.
-  const effectiveRaw = raw > now ? shiftTimeOutOfQuietHours(raw, prefs, now) : raw;
-  return Math.max(now, effectiveRaw);
+  if (!Number.isFinite(raw)) return nowMs;
+  // Как и ядро (quietShiftNoResurrect): сырой момент в тихих часах переносится
+  // на естественный конец этих тихих часов, если он ещё впереди; вчерашний
+  // срок не «воскрешается». Это же лечит 07:00 при тихих 22–08 в 07:50 → 08:00.
+  const effectiveRaw = quietShiftNoResurrect(raw, prefs, nowMs);
+  return Math.max(nowMs, effectiveRaw);
 };
 
 /** Срок сегодня или раньше: только для таких заметок snooze имеет смысл. */
@@ -360,35 +447,97 @@ const isSnoozableDue = (dueAt: string | null | undefined): boolean => {
 const noteDueDay = (dueAt: string | null | undefined): string => (typeof dueAt === 'string' ? dueAt.slice(0, 10) : '');
 
 /**
- * Снимает snooze-ключи заметок, переставшие соответствовать активному сроку:
- * смена dueAt, перенос в корзину/очистка/восстановление, удаление.
- * Ключи, совпадающие с активной заметкой и её текущим сроком, остаются.
+ * Снимает snooze-ключи заметок, переставшие соответствовать активному сроку и
+ * времени: смена dueAt/remindTime, перенос в корзину/очистка/восстановление,
+ * удаление. Активный набор строится по эффективному времени (своё → глобальное).
+ * Старый time-keyed ключ при смене времени не совпадает с новым и удаляется;
+ * legacy-ключ `note:<id>:<due>` остаётся только пока срок и время не менялись.
  */
-const clearStaleNoteSnoozes = (prev: CoachNotesStore, next: CoachNotesStore): boolean => {
-  if (prev === next) return false;
+const clearStaleNoteSnoozes = (prev: CoachNotesStore, next: CoachNotesStore): { ok: boolean; cleared: boolean } => {
+  if (prev === next) return { ok: true, cleared: false };
+  const storage = ls();
+  if (!storage) return { ok: false, cleared: false };
+  const prefs = readNotifyPrefsSafe();
+  const hmOf = (n: Pick<CoachNote, 'remindTime'>): string => noteEffectiveReminderHm(n.remindTime, prefs.noteTime);
+  const prevById = new Map(prev.items.map((n) => [n.id, n]));
   const active = new Set<string>();
   for (const note of next.items) {
     if (isCoachNoteDeleted(note)) continue;
     const due = noteDueDay(note.dueAt);
-    if (due) active.add(noteSnoozeKey(note.id, due));
+    if (!due) continue;
+    const hm = hmOf(note);
+    active.add(noteSnoozeKey(note.id, due, hm));
+    const prevNote = prevById.get(note.id);
+    // Legacy-ключ без времени совместим, только пока срок и время не менялись:
+    // иначе старая отложка перекрыла бы новое время/дату.
+    if (prevNote && !isCoachNoteDeleted(prevNote) && noteDueDay(prevNote.dueAt) === due && hmOf(prevNote) === hm) {
+      active.add(noteSnoozeKey(note.id, due));
+    }
   }
+  const stored = readNotifySnoozeRaw(storage);
   const stale = new Set<string>();
+  // Восстановленная из корзины заметка стартует с чистого листа — оставшиеся
+  // ключи для неё снимаем, даже если срок/время совпали.
+  for (const note of prev.items) {
+    if (!isCoachNoteDeleted(note)) continue;
+    const due = noteDueDay(note.dueAt);
+    if (!due) continue;
+    stale.add(noteSnoozeKey(note.id, due, hmOf(note)));
+    stale.add(noteSnoozeKey(note.id, due));
+  }
+  // Любой сохранённый note:-ключ, которого нет в активном наборе (старое время,
+  // прежний срок, удалённая/чужая заметка), — устаревший.
+  for (const key of Object.keys(stored)) {
+    if (!key.startsWith('note:')) continue;
+    if (!active.has(key)) stale.add(key);
+  }
+  // Плюс ключи, вычисленные по прежнему стору: даже если запись уже исчезла,
+  // набор stale остаётся прежним для совместимости с ранними вызовами.
   for (const note of prev.items) {
     const due = noteDueDay(note.dueAt);
     if (!due) continue;
-    const key = noteSnoozeKey(note.id, due);
+    const key = noteSnoozeKey(note.id, due, hmOf(note));
     if (isCoachNoteDeleted(note) || !active.has(key)) stale.add(key);
+    const legacy = noteSnoozeKey(note.id, due);
+    if (isCoachNoteDeleted(note) || !active.has(legacy)) stale.add(legacy);
   }
-  if (stale.size === 0) return false;
-  const storage = ls();
-  if (!storage) return false;
-  const stored = readNotifySnoozeRaw(storage);
   let cleared = false;
+  let ok = true;
   for (const key of stale) {
     if (!(key in stored)) continue;
     if (clearNotifySnooze(key, storage)) cleared = true;
+    else ok = false;
   }
-  return cleared;
+  return { ok, cleared };
+};
+
+/**
+ * Убирает осиротевшие note:-ключи snooze (старое время после смены глобального
+ * noteTime, чужой/удалённый id): активными считаются time-keyed и legacy-ключ
+ * для текущих живых заметок с валидным сроком. Используется на mount/focus/refresh,
+ * когда сам стор заметок не менялся.
+ */
+const pruneStaleNoteSnoozes = (notes: CoachNotesStore): { ok: boolean; cleared: boolean } => {
+  const storage = ls();
+  if (!storage) return { ok: false, cleared: false };
+  const prefs = readNotifyPrefsSafe();
+  const active = new Set<string>();
+  for (const note of notes.items) {
+    if (isCoachNoteDeleted(note)) continue;
+    const due = noteDueDay(note.dueAt);
+    if (!due) continue;
+    active.add(noteSnoozeKey(note.id, due, noteEffectiveReminderHm(note.remindTime, prefs.noteTime)));
+    active.add(noteSnoozeKey(note.id, due));
+  }
+  const stored = readNotifySnoozeRaw(storage);
+  let cleared = false;
+  let ok = true;
+  for (const key of Object.keys(stored)) {
+    if (!key.startsWith('note:') || active.has(key)) continue;
+    if (clearNotifySnooze(key, storage)) cleared = true;
+    else ok = false;
+  }
+  return { ok, cleared };
 };
 
 /**
@@ -681,7 +830,11 @@ function useListboxNav({
   return { activeIndex, optionRefs, setActive: setActiveIndex, select, onKeyDown };
 }
 
-export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initialAthleteId }) => {
+export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteId?: string | null }> = ({
+  initialAthleteId,
+  initialNoteId,
+}) => {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [athletes, setAthletes] = useState(() => readCoachState(ls()).athletes);
   /** Повреждённое значение в хранилище: пустой стор не доказывает, что файлов нет. */
   const damagedOnLoadRef = useRef(false);
@@ -699,6 +852,18 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   });
   /** Актуальный стор для async-путей: state внутри await уже устарел. */
   const storeRef = useRef<CoachNotesStore>(store);
+  /** Реестр папок заметок — отдельный устройственный ключ (`he_coach_notes_folders`). */
+  const [folders, setFolders] = useState<CoachNoteFolderStore>(() => readCoachNoteFolders(ls()));
+  const foldersRef = useRef<CoachNoteFolderStore>(folders);
+  /** Выбранная папка фильтра: 'all' — все, 'none' — без папки (включая неизвестные id). */
+  const [folderFilter, setFolderFilter] = useState<string>('all');
+  /** Панель управления папками (создать/переименовать/удалить). */
+  const [foldersOpen, setFoldersOpen] = useState(false);
+  const [folderForm, setFolderForm] = useState<{ mode: 'create' } | { mode: 'rename'; id: string } | null>(null);
+  const [folderNameDraft, setFolderNameDraft] = useState('');
+  const [folderColorDraft, setFolderColorDraft] = useState<string | null>(null);
+  const [folderError, setFolderError] = useState<string | null>(null);
+  const [confirmFolderDeleteId, setConfirmFolderDeleteId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   /** Развёрнутые длинные тексты — по id заметки, чтобы не трогать соседние. */
   const [expandedBodies, setExpandedBodies] = useState<Record<string, boolean>>({});
@@ -725,13 +890,28 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
         const read = readCoachNotesResult(ls());
         if (read.damaged) return;
         if (JSON.stringify(read.store.items) !== JSON.stringify(storeRef.current.items)) {
-          clearStaleNoteSnoozes(storeRef.current, read.store);
+          const cleanup = clearStaleNoteSnoozes(storeRef.current, read.store);
           storeRef.current = read.store;
           setStore(read.store);
+          if (!cleanup.ok) setNotice('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.');
           queueDueNotificationSync();
+        } else if (!pruneStaleNoteSnoozes(read.store).ok) {
+          setNotice('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.');
         }
       } catch {
         /* хранилище недоступно — оставляем текущее состояние */
+      }
+      try {
+        const nextFolders = readCoachNoteFolders(ls());
+        if (JSON.stringify(nextFolders.items) !== JSON.stringify(foldersRef.current.items)) {
+          foldersRef.current = nextFolders;
+          setFolders(nextFolders);
+          setFolderFilter((cur) =>
+            cur === 'all' || cur === 'none' || nextFolders.items.some((f) => f.id === cur) ? cur : 'all',
+          );
+        }
+      } catch {
+        /* реестр папок недоступен — оставляем текущее состояние */
       }
     };
     const onVisible = () => {
@@ -784,11 +964,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   /** Раскрытые списки выбора (нативный select в APK-WebView неудобен). */
   const [filterOpen, setFilterOpen] = useState(false);
   const [editorAthleteOpen, setEditorAthleteOpen] = useState(false);
+  const [editorFolderOpen, setEditorFolderOpen] = useState(false);
   /** Пока файлы уходят, второй тап не должен запускать второй шаринг. */
   const [sharingNote, setSharingNote] = useState(false);
   /** Шаг 1 импорта: разобранный файл ждёт подтверждения (до него ничего не пишем). */
   const [importPending, setImportPending] = useState<{
     items: CoachNote[];
+    folders: CoachNoteFolder[];
     skipped: number;
     attachmentsDropped: number;
     fileName: string;
@@ -800,7 +982,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   useEffect(() => {
     setDueMenuFor(null);
     setSnoozeMenuFor(null);
-  }, [viewMode, selectMode, query, athleteFilter, tagFilter, quickFilter, sortBy]);
+  }, [viewMode, selectMode, query, athleteFilter, tagFilter, quickFilter, folderFilter, sortBy]);
   /** Активные отложенные напоминания — нужны меню, чтобы честно показать «Сбросить». */
   const snoozeMap = useMemo<Record<string, number>>(
     () => (snoozeMenuFor ? readNotifySnooze(ls()) : {}),
@@ -911,6 +1093,31 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     },
     wrapRef: athleteWrapRef,
     triggerRef: athleteTriggerRef,
+  });
+
+  const folderWrapRef = useRef<HTMLDivElement | null>(null);
+  const folderTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const editorFolderId =
+    editor && editor.folderId && folders.items.some((f) => f.id === editor.folderId) ? editor.folderId : '';
+  const editorFolderOptions = useMemo(() => {
+    if (!editor) return [] as Array<{ value: string; label: string; color?: string }>;
+    return [
+      { value: '', label: 'Без папки' },
+      ...folders.items.map((f) => ({ value: f.id, label: f.name, color: f.color })),
+    ];
+  }, [editor, folders]);
+  const editorFolderListbox = useListboxNav({
+    open: editorFolderOpen,
+    setOpen: setEditorFolderOpen,
+    optionCount: editorFolderOptions.length,
+    selectedIndex: editorFolderOptions.findIndex((o) => o.value === editorFolderId),
+    onSelect: (index) => {
+      const option = editorFolderOptions[index];
+      if (!option) return;
+      setEditor((s) => (s ? { ...s, folderId: option.value } : s));
+    },
+    wrapRef: folderWrapRef,
+    triggerRef: folderTriggerRef,
   });
 
   /* ── Быстрый срок: Esc и клик снаружи закрывают меню ──────────────── */
@@ -1063,7 +1270,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     }
     // Смена срока/корзина/удаление/восстановление делают старый snooze-ключ
     // неактуальным — снимаем его до пересборки расписания уведомлений.
-    clearStaleNoteSnoozes(base, toWrite);
+    const cleanup = clearStaleNoteSnoozes(base, toWrite);
+    if (!cleanup.ok) {
+      setError(QUOTA_FAIL);
+      setNotice('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.');
+    }
     storeRef.current = toWrite;
     setStore(toWrite);
     // Прошлые отказы больше не актуальны: запись состоялась.
@@ -1073,6 +1284,133 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     // (серия правок схлопывается в один пересчёт; гейты прав/мастера — внутри).
     queueDueNotificationSync();
     return true;
+  };
+
+  /** Запись реестра папок с проверкой обратного чтения и честным отказом. */
+  const writeFoldersChecked = (next: CoachNoteFolderStore): boolean => {
+    if (!writeCoachNoteFoldersChecked(ls(), next)) {
+      setError(QUOTA_FAIL);
+      setNotice(QUOTA_FAIL);
+      return false;
+    }
+    foldersRef.current = next;
+    setFolders(next);
+    return true;
+  };
+
+  const folderErrorText = (code: string | null): string =>
+    (code && FOLDER_ERROR_TEXT[code]) || 'Не удалось сохранить папку.';
+
+  const openFolderCreate = () => {
+    setFoldersOpen(true);
+    setFolderForm({ mode: 'create' });
+    setFolderNameDraft('');
+    setFolderColorDraft(null);
+    setFolderError(null);
+    setConfirmFolderDeleteId(null);
+  };
+
+  const openFolderRename = (folder: CoachNoteFolder) => {
+    setFoldersOpen(true);
+    setFolderForm({ mode: 'rename', id: folder.id });
+    setFolderNameDraft(folder.name);
+    setFolderColorDraft(folder.color ?? null);
+    setFolderError(null);
+    setConfirmFolderDeleteId(null);
+  };
+
+  const closeFolderForm = () => {
+    setFolderForm(null);
+    setFolderNameDraft('');
+    setFolderColorDraft(null);
+    setFolderError(null);
+  };
+
+  const submitFolderForm = () => {
+    if (!folderForm) return;
+    const input = { name: folderNameDraft, color: folderColorDraft };
+    const res =
+      folderForm.mode === 'create'
+        ? addCoachNoteFolder(foldersRef.current, input)
+        : updateCoachNoteFolder(foldersRef.current, folderForm.id, input);
+    if (res.error) {
+      setFolderError(folderErrorText(res.error));
+      return;
+    }
+    if (folderForm.mode === 'rename' && res.store === foldersRef.current) {
+      setFolderError(null);
+      setFolderForm(null);
+      return;
+    }
+    if (!writeFoldersChecked(res.store)) {
+      setFolderError(QUOTA_FAIL);
+      return;
+    }
+    setFolderError(null);
+    setFolderForm(null);
+    setFolderNameDraft('');
+    setFolderColorDraft(null);
+    setNotice(
+      folderForm.mode === 'create'
+        ? `Папка «${res.folder?.name ?? folderNameDraft.trim()}» создана.`
+        : 'Папка переименована.',
+    );
+  };
+
+  /**
+   * Удаление папки (два шага): реестр чистится, заметки из папки остаются и
+   * переносятся в «Без папки». Обе записи проверяются; при отказе заметок
+   * папка не удаляется, при отказе реестра снятие папки с заметок откатывается.
+   */
+  const deleteFolder = (id: string) => {
+    if (confirmFolderDeleteId !== id) {
+      setConfirmFolderDeleteId(id);
+      setFolderError(null);
+      return;
+    }
+    setConfirmFolderDeleteId(null);
+    const prevFolders = foldersRef.current;
+    const prevStore = storeRef.current;
+    const nextFolders = removeCoachNoteFolder(prevFolders, id);
+    if (nextFolders === prevFolders) {
+      setFolderError(folderErrorText('not_found'));
+      return;
+    }
+    const folder = prevFolders.items.find((f) => f.id === id);
+    const affected = prevStore.items.filter(
+      (n) => (typeof n.folderId === 'string' ? n.folderId.trim() : '') === id,
+    ).length;
+    const nextStore = clearCoachNoteFolder(prevStore, id);
+    const notesChanged = nextStore !== prevStore;
+    if (notesChanged && !apply(nextStore)) {
+      setFolderError(QUOTA_FAIL);
+      return;
+    }
+    const storage = ls();
+    if (!writeCoachNoteFoldersChecked(storage, nextFolders)) {
+      // Папка не удалилась — откатываем снятие папки с заметок, чтобы не
+      // оставить «полуудалённое» состояние и не соврать, что всё сохранилось.
+      if (notesChanged && writeCoachNotesChecked(storage, prevStore)) {
+        storeRef.current = prevStore;
+        setStore(prevStore);
+      }
+      setError(QUOTA_FAIL);
+      setNotice(QUOTA_FAIL);
+      setFolderError(QUOTA_FAIL);
+      return;
+    }
+    foldersRef.current = nextFolders;
+    setFolders(nextFolders);
+    setFolderFilter((cur) => (cur === id ? 'all' : cur));
+    if (editor && editor.folderId === id) {
+      setEditor((s) => (s ? { ...s, folderId: '' } : s));
+    }
+    setFolderError(null);
+    setNotice(
+      affected > 0
+        ? `Папка «${folder?.name ?? ''}» удалена — заметки перенесены в «Без папки».`
+        : `Папка «${folder?.name ?? ''}» удалена.`,
+    );
   };
 
   /**
@@ -1095,17 +1433,22 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
    */
   const applyNoteSnooze = (note: CoachNote, untilMs: number | null) => {
     setSnoozeMenuFor(null);
-    const due = typeof note.dueAt === 'string' ? note.dueAt.slice(0, 10) : '';
-    if (!due) {
+    const info = noteSnoozeInfo(note);
+    if (!info) {
       snoozeTriggerRefs.current.get(note.id)?.focus();
       return;
     }
-    const key = noteSnoozeKey(note.id, due);
+    const { timeKey, legacyKey } = info;
+    const storage = ls();
     if (untilMs == null) {
       // Снятие отложенного — чистка хранилища, а не постановка напоминания:
       // мастер/notes здесь не гейты, иначе после выключения напоминаний
       // запись осталась бы навсегда и сработала позже при повторном включении.
-      const ok = clearNotifySnooze(key, ls());
+      const rawBefore = readNotifySnoozeRaw(storage);
+      let ok = clearNotifySnooze(timeKey, storage);
+      if (ok && legacyKey !== timeKey && typeof rawBefore[legacyKey] === 'number') {
+        ok = clearNotifySnooze(legacyKey, storage);
+      }
       snoozeTriggerRefs.current.get(note.id)?.focus();
       if (!ok) {
         setError(QUOTA_FAIL);
@@ -1117,18 +1460,30 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       queueDueNotificationSync();
       return;
     }
-    const prefs = loadFeatureNotifyPrefs();
+    const prefs = readNotifyPrefsSafe();
     if (!isMasterNotificationsEnabled() || prefs.notes !== true) {
       snoozeTriggerRefs.current.get(note.id)?.focus();
       setNotice('Напоминания заметок выключены — отложить нельзя');
       return;
     }
-    const ok = setNotifySnooze(key, untilMs, ls());
+    const ok = setNotifySnooze(timeKey, untilMs, storage);
     snoozeTriggerRefs.current.get(note.id)?.focus();
     if (!ok) {
       setError(QUOTA_FAIL);
       setNotice(QUOTA_FAIL);
       return;
+    }
+    // Старый legacy-ключ без времени не должен перекрыть новое время заметки
+    // после того, как time-keyed запись истечёт/будет снята.
+    if (legacyKey !== timeKey) {
+      const rawAfter = readNotifySnoozeRaw(storage);
+      if (typeof rawAfter[legacyKey] === 'number' && !clearNotifySnooze(legacyKey, storage)) {
+        // Старый legacy-ключ перекрыл бы новое время — откатываем новую запись.
+        clearNotifySnooze(timeKey, storage);
+        setError(QUOTA_FAIL);
+        setNotice('Не удалось обновить отложенное напоминание — проверьте хранилище.');
+        return;
+      }
     }
     setError((prev) => (prev === QUOTA_FAIL ? null : prev));
     // Показываем реальное время: если отложенное время попадёт в тихие часы,
@@ -1309,29 +1664,62 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   const trashCount = store.items.length - liveCount;
   /** Все теги живых заметок — для чипов фильтра. */
   const tagSummary = useMemo(() => collectCoachNoteTags(store), [store]);
-
-  const visible = useMemo(
+  const knownFolderIds = useMemo(() => new Set(folders.items.map((f) => f.id)), [folders]);
+  const folderById = useMemo(() => new Map(folders.items.map((f) => [f.id, f])), [folders]);
+  /** Папки со счётчиками заметок текущего списка (живые или только корзина). */
+  const folderSummary = useMemo(() => {
+    const scoped: CoachNotesStore =
+      viewMode === 'trash' ? { version: 1, items: store.items.filter((n) => isCoachNoteDeleted(n)) } : store;
+    return collectCoachNoteFolders(folders, scoped, { includeDeleted: viewMode === 'trash' });
+  }, [folders, store, viewMode]);
+  /** «Без папки»: нет папки или id, которого нет в реестре (показываем как без папки). */
+  const noFolderCount = useMemo(
     () =>
-      filterCoachNotes(store, {
-        query,
-        athleteId: athleteFilter === 'all' ? null : athleteFilter,
-        tag: tagFilter === 'all' ? null : tagFilter,
-        deleted: viewMode === 'trash',
-        sort: sortBy,
-        ...(quickFilter === 'overdue'
-          ? { due: 'overdue' as const }
-          : quickFilter === 'today'
-            ? { due: 'today' as const }
-            : quickFilter === 'week'
-              ? { due: 'week' as const }
-              : quickFilter === 'high'
-                ? { priority: 'high' as const }
-                : quickFilter === 'pinned'
-                  ? { pinned: true }
-                  : {}),
-      }),
-    [store, query, athleteFilter, tagFilter, viewMode, sortBy, quickFilter],
+      store.items.filter((n) => {
+        if (isCoachNoteDeleted(n) !== (viewMode === 'trash')) return false;
+        const fid = typeof n.folderId === 'string' ? n.folderId.trim() : '';
+        return !fid || !knownFolderIds.has(fid);
+      }).length,
+    [store, viewMode, knownFolderIds],
   );
+
+  const visible = useMemo(() => {
+    // Неизвестный реестру id папки показываем как «Без папки» и включаем в тот же
+    // фильтр: иначе заметка выпадала бы из обоих списков без объяснения.
+    const source: CoachNotesStore =
+      folderFilter === 'none'
+        ? {
+            version: 1,
+            items: store.items.map((n) => {
+              const fid = typeof n.folderId === 'string' ? n.folderId.trim() : '';
+              return fid && !knownFolderIds.has(fid) ? { ...n, folderId: null } : n;
+            }),
+          }
+        : store;
+    return filterCoachNotes(source, {
+      query,
+      athleteId: athleteFilter === 'all' ? null : athleteFilter,
+      tag: tagFilter === 'all' ? null : tagFilter,
+      folderId: folderFilter === 'all' ? undefined : folderFilter,
+      deleted: viewMode === 'trash',
+      sort: sortBy,
+      ...(quickFilter === 'overdue'
+        ? { due: 'overdue' as const }
+        : quickFilter === 'today'
+          ? { due: 'today' as const }
+          : quickFilter === 'week'
+            ? { due: 'week' as const }
+            : quickFilter === 'high'
+              ? { priority: 'high' as const }
+              : quickFilter === 'pinned'
+                ? { pinned: true }
+                : {}),
+    });
+  }, [store, query, athleteFilter, tagFilter, folderFilter, knownFolderIds, viewMode, sortBy, quickFilter]);
+  const folderOfNote = (n: CoachNote): CoachNoteFolder | null => {
+    const fid = typeof n.folderId === 'string' ? n.folderId.trim() : '';
+    return fid ? (folderById.get(fid) ?? null) : null;
+  };
   /** Сколько заметок в текущем списке (живые или корзина) — база для «показано X из Y». */
   const viewTotal = viewMode === 'trash' ? trashCount : liveCount;
 
@@ -1445,7 +1833,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     setConfirmPurgeId(null);
     setConfirmPurgeTrash(false);
     setConfirmClearMedia(false);
-  }, [query, athleteFilter, tagFilter, quickFilter, viewMode]);
+  }, [query, athleteFilter, tagFilter, quickFilter, folderFilter, viewMode]);
 
   /* ── Просмотр вложения: dialog-семантика, focus trap, scroll-lock ── */
   useEffect(() => {
@@ -1562,6 +1950,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     editorBaseRef.current = null;
     setEditor({ ...EMPTY_EDITOR, attachments: [] });
     setEditorAthleteOpen(false);
+    setEditorFolderOpen(false);
     // Подтверждение удаления, «взведённое» на другой заметке, не должно
     // переехать на новую форму и ждать там случайного тапа.
     setConfirmDeleteId(null);
@@ -1601,8 +1990,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       title: n.title,
       body: n.body,
       athleteId: n.athleteId ?? '',
+      folderId: foldersRef.current.items.some((f) => f.id === n.folderId) ? (n.folderId ?? '') : '',
       pinned: n.pinned,
       dueAt: n.dueAt ?? null,
+      remindTime: n.dueAt ? (n.remindTime ?? null) : null,
       priority: n.priority ?? 'normal',
       createdAt: n.createdAt,
       tagsText: noteTags(n).join(', '),
@@ -1611,6 +2002,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     });
     editorBaseRef.current = editorBaseOf(n);
     setEditorAthleteOpen(false);
+    setEditorFolderOpen(false);
     setError(null);
     setVoiceError(null);
     setConfirmDeleteId(null);
@@ -1628,6 +2020,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     dictationStartingRef.current = false;
     setEditor(null);
     setEditorAthleteOpen(false);
+    setEditorFolderOpen(false);
     setError(null);
     setVoiceError(null);
   };
@@ -1669,6 +2062,80 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     }
     closeEditor();
   });
+
+  /**
+   * Deep-link на заметку (`initialNoteId`): один раз на цель. Для живой
+   * заметки снимает конфликтующие фильтры, открывает редактор (аппаратная
+   * «назад» закроет его штатно); для корзины — переключает список и фокусирует
+   * строку без редактирования; отсутствующий id честно сообщает об этом.
+   * Повторный рендер/правка/закрытие редактора цель не переоткрывают.
+   */
+  const handledInitialNoteRef = useRef<string | null>(null);
+  const pendingRowFocusRef = useRef<string | null>(null);
+  const [rowFocusTick, setRowFocusTick] = useState(0);
+
+  useEffect(() => {
+    const target = typeof initialNoteId === 'string' && initialNoteId.trim() ? initialNoteId.trim() : null;
+    if (!target) {
+      handledInitialNoteRef.current = null;
+      return;
+    }
+    if (handledInitialNoteRef.current === target) return;
+    handledInitialNoteRef.current = target;
+    const note = storeRef.current.items.find((n) => n.id === target);
+    if (!note) {
+      setNotice('Заметка не найдена — возможно, удалена.');
+      return;
+    }
+    const inTrash = isCoachNoteDeleted(note);
+    setQuery('');
+    setTagFilter('all');
+    setQuickFilter('all');
+    setFolderFilter('all');
+    setViewMode(inTrash ? 'trash' : 'active');
+    setAthleteFilter(note.athleteId && athletes.some((a) => a.id === note.athleteId) ? note.athleteId : 'all');
+    setConfirmDeleteId(null);
+    setConfirmPurgeId(null);
+    setConfirmPurgeTrash(false);
+    setConfirmClearMedia(false);
+    setSelectMode(false);
+    setSelected([]);
+    setBatchPurge(false);
+    if (inTrash) {
+      closeEditor();
+    } else {
+      openEdit(note);
+    }
+    pendingRowFocusRef.current = target;
+    setRowFocusTick((n) => n + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialNoteId, store, athletes]);
+
+  /** Прокрутка/фокус строки deep-link после того, как фильтры уже применены. */
+  useEffect(() => {
+    const target = pendingRowFocusRef.current;
+    if (!target) return;
+    const root = rootRef.current;
+    if (!root) return;
+    const rows = Array.from(root.querySelectorAll<HTMLElement>('[data-notes="item"]'));
+    const row = rows.find((el) => el.getAttribute('data-note-id') === target);
+    if (!row) return;
+    pendingRowFocusRef.current = null;
+    try {
+      if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center' });
+    } catch {
+      /* jsdom/старый WebView без scrollIntoView */
+    }
+    try {
+      row.focus({ preventScroll: true });
+    } catch {
+      try {
+        row.focus();
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [rowFocusTick, visible, viewMode]);
 
   const clearRecTimers = () => {
     if (recTimerRef.current) {
@@ -2039,12 +2506,16 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
 
   /** Сохраняет заметку и возвращает её итоговый id (null — сохранение не удалось). */
   const commitSave = (draft: EditorState, noteId: string, attachments: CoachNoteAttachment[]): string | null => {
+    const folderId =
+      draft.folderId && foldersRef.current.items.some((f) => f.id === draft.folderId) ? draft.folderId : null;
     const payload = {
       title: draft.title,
       body: draft.body,
       athleteId: draft.athleteId || null,
+      folderId,
       pinned: draft.pinned,
       dueAt: draft.dueAt,
+      remindTime: draft.dueAt ? normalizeRemindTime(draft.remindTime) : null,
       priority: draft.priority,
       checklist: trimmedChecklist(draft),
       attachments,
@@ -2066,21 +2537,32 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
         if (payload.title !== base.title) changed.title = payload.title;
         if (payload.body !== base.body) changed.body = payload.body;
         if (payload.athleteId !== base.athleteId) changed.athleteId = payload.athleteId;
+        if (payload.folderId !== base.folderId) changed.folderId = payload.folderId;
         if (payload.pinned !== base.pinned) changed.pinned = payload.pinned;
         if (payload.dueAt !== base.dueAt) changed.dueAt = payload.dueAt;
+        if (payload.remindTime !== base.remindTime) changed.remindTime = payload.remindTime;
         if (payload.priority !== base.priority) changed.priority = payload.priority;
         if (differs(payload.checklist, base.checklist)) changed.checklist = payload.checklist;
         if (differs(payload.attachments, base.attachments)) changed.attachments = payload.attachments;
         if (differs(payload.tags, base.tags)) changed.tags = payload.tags;
         if (Object.keys(changed).length > 0) patch = changed;
       }
-      const next = updateCoachNote(current, draft.id, patch ?? payload);
-      if (next === current) {
-        setError('Пустая заметка не сохраняется — заполните заголовок, текст или приложите фото/аудио.');
-        return null;
+      if (base && patch === null) {
+        // Нет локальных правок — не перезаписываем чужие изменения полным payload.
+        finalId = draft.id;
+      } else {
+        const next = updateCoachNote(
+          current,
+          draft.id,
+          base ? (patch as Parameters<typeof updateCoachNote>[2]) : payload,
+        );
+        if (next === current) {
+          setError('Пустая заметка не сохраняется — заполните заголовок, текст или приложите фото/аудио.');
+          return null;
+        }
+        if (!apply(next)) return null;
+        finalId = draft.id;
       }
-      if (!apply(next)) return null;
-      finalId = draft.id;
     } else {
       const beforeIds = new Set(current.items.map((n) => n.id));
       const res = addCoachNote(current, payload, { id: noteId });
@@ -2104,6 +2586,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     editorBaseRef.current = null;
     setEditor(null);
     setEditorAthleteOpen(false);
+    setEditorFolderOpen(false);
     setError(null);
     setVoiceError(null);
     stopVoiceCapture();
@@ -2373,8 +2856,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       const filename = `notes-${localDayISO()}.${format}`;
       const text =
         format === 'json'
-          ? buildNotesExportJson(storeRef.current)
-          : buildNotesMarkdown(storeRef.current, { athleteName: (id) => nameOf(id) });
+          ? buildNotesExportJson(storeRef.current, new Date(), foldersRef.current)
+          : buildNotesMarkdown(storeRef.current, { athleteName: (id) => nameOf(id), folders: foldersRef.current });
       const mime = format === 'json' ? 'application/json;charset=utf-8' : 'text/markdown;charset=utf-8';
       const res = await saveTextFileApk(filename, text, mime);
       if (res === 'failed') {
@@ -2412,6 +2895,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       }
       setImportPending({
         items: parsed.items,
+        folders: parsed.folders,
         skipped: parsed.skipped,
         attachmentsDropped: parsed.attachmentsDropped,
         fileName: file.name || 'файл',
@@ -2425,60 +2909,116 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     }
   };
 
-  /** Шаг 2 импорта: слияние с текущими заметками через проверенную запись и read-back. */
+  /** Шаг 2 импорта: слияние с текущими заметками и папками через проверенную запись и read-back. */
   const confirmImport = () => {
     if (!importPending) return;
-    const merged = mergeCoachNotesImport(storeRef.current, importPending.items);
-    if (merged.added === 0) {
+    const prevStore = storeRef.current;
+    const prevFolders = foldersRef.current;
+    const merged = mergeCoachNotesImport(prevStore, importPending.items, {
+      currentFolders: prevFolders,
+      incomingFolders: importPending.folders,
+    });
+    const notesChanged = merged.store !== prevStore;
+    const foldersChanged = merged.folders !== prevFolders;
+    if (!notesChanged && !foldersChanged) {
       toastStore.warning(
         merged.dropped > 0
           ? `Лимит ${COACH_NOTES_MAX} заметок — новым заметкам из файла нет места.`
-          : 'Такие заметки уже есть — добавлять нечего.',
+          : merged.foldersDropped > 0
+            ? `Лимит ${COACH_NOTE_FOLDERS_MAX} папок — новым папкам из файла нет места.`
+            : 'Такие заметки уже есть — добавлять нечего.',
       );
       return;
     }
     const storage = ls();
-    if (!writeCoachNotesChecked(storage, merged.store)) {
+    if (notesChanged && !writeCoachNotesChecked(storage, merged.store)) {
       setError(QUOTA_FAIL);
       setNotice(QUOTA_FAIL);
       toastStore.error(`Импорт заметок не сохранён: ${QUOTA_FAIL}`);
       return;
     }
-    // Read-back: убеждаемся, что хранилище реально отдаёт сохранённые заметки.
-    const back = storage ? readCoachNotesResult(storage).store : null;
-    if (!back || back.items.length !== merged.store.items.length) {
+    if (foldersChanged && !writeCoachNoteFoldersChecked(storage, merged.folders)) {
+      // Папки не записались — откатываем уже записанные заметки, чтобы импорт
+      // не оставил «половинчатое» состояние с висячими папками.
+      if (notesChanged) writeCoachNotesChecked(storage, prevStore);
+      setError(QUOTA_FAIL);
+      setNotice(QUOTA_FAIL);
+      toastStore.error(`Импорт заметок не сохранён: ${QUOTA_FAIL}`);
+      return;
+    }
+    // Read-back: убеждаемся, что хранилище реально отдаёт сохранённые заметки и папки.
+    const backNotes = storage ? readCoachNotesResult(storage).store : null;
+    const notesBackOk = !notesChanged || (backNotes !== null && backNotes.items.length === merged.store.items.length);
+    const backFolders = storage ? readCoachNoteFolders(storage) : null;
+    const foldersBackOk =
+      !foldersChanged || (backFolders !== null && backFolders.items.length === merged.folders.items.length);
+    if (!notesBackOk || !foldersBackOk) {
+      if (notesChanged) writeCoachNotesChecked(storage, prevStore);
+      if (foldersChanged) writeCoachNoteFoldersChecked(storage, prevFolders);
       setError(QUOTA_FAIL);
       setNotice(QUOTA_FAIL);
       toastStore.error(
-        'Сохранение импорта не подтвердилось чтением из хранилища — обновите экран и проверьте заметки.',
+        !notesBackOk
+          ? 'Сохранение импорта не подтвердилось чтением из хранилища — обновите экран и проверьте заметки.'
+          : 'Сохранение папок импорта не подтвердилось чтением из хранилища — обновите экран и проверьте папки.',
       );
       return;
     }
-    const prevStore = storeRef.current;
-    clearStaleNoteSnoozes(prevStore, merged.store);
+    const importCleanup = clearStaleNoteSnoozes(prevStore, merged.store);
+    if (!importCleanup.ok) {
+      setNotice('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.');
+      toastStore.error('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.');
+    }
     storeRef.current = merged.store;
     setStore(merged.store);
+    if (foldersChanged) {
+      foldersRef.current = merged.folders;
+      setFolders(merged.folders);
+      setFolderFilter((cur) =>
+        cur === 'all' || cur === 'none' || merged.folders.items.some((f) => f.id === cur) ? cur : 'all',
+      );
+    }
     setError((prev) => (prev === QUOTA_FAIL ? null : prev));
     setNotice((prev) => (prev === QUOTA_FAIL || prev === DAMAGED_NOTICE ? null : prev));
     setImportPending(null);
     queueDueNotificationSync();
-    const parts = [`Добавлено заметок: ${merged.added}`];
+    const parts: string[] = [];
+    if (merged.added > 0) parts.push(`Добавлено заметок: ${merged.added}`);
     if (merged.renamed > 0) parts.push(`с новыми id: ${merged.renamed}`);
     if (merged.duplicates > 0) parts.push(`уже были: ${merged.duplicates}`);
     if (merged.dropped > 0) parts.push(`не влезло по лимиту: ${merged.dropped}`);
+    if (merged.foldersAdded > 0) parts.push(`Добавлено папок: ${merged.foldersAdded}`);
+    if (merged.foldersRenamed > 0) parts.push(`папок с новыми id: ${merged.foldersRenamed}`);
+    if (merged.foldersDuplicates > 0 && merged.foldersAdded === 0 && merged.foldersRenamed === 0) {
+      parts.push(`папок уже были: ${merged.foldersDuplicates}`);
+    }
+    if (merged.foldersDropped > 0) parts.push(`папок не влезло по лимиту: ${merged.foldersDropped}`);
     if (importPending.skipped > 0) parts.push(`некорректных строк: ${importPending.skipped}`);
     if (importPending.attachmentsDropped > 0) parts.push(`без вложений: ${importPending.attachmentsDropped}`);
     toastStore.success(`Импорт заметок: ${parts.join(' · ')}.`);
   };
 
   const importPreview = useMemo(
-    () => (importPending ? mergeCoachNotesImport(store, importPending.items) : null),
-    [store, importPending],
+    () =>
+      importPending
+        ? mergeCoachNotesImport(store, importPending.items, {
+            currentFolders: folders,
+            incomingFolders: importPending.folders,
+          })
+        : null,
+    [store, folders, importPending],
   );
+  const importHasChanges =
+    !!importPreview && (importPreview.added > 0 || importPreview.foldersAdded > 0 || importPreview.foldersRenamed > 0);
 
   // Поиск/фильтр — «честные»: видно, сколько скрыто, и есть чем вернуть всё.
   const queryText = query.trim();
-  const filtersActive = queryText.length > 0 || athleteFilter !== 'all' || tagFilter !== 'all' || quickFilter !== 'all';
+  const filtersActive =
+    queryText.length > 0 ||
+    athleteFilter !== 'all' ||
+    tagFilter !== 'all' ||
+    quickFilter !== 'all' ||
+    folderFilter !== 'all';
   // Пустые строки чек-листа не сохраняются, поэтому лимит считаем по заполненным:
   // иначе кнопка «+ Пункт» запрещала бы добавление из-за черновиков.
   const checklistUsed = editor ? editor.checklist.filter((c) => c.text.trim().length > 0).length : 0;
@@ -2492,14 +3032,32 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     setAthleteFilter('all');
     setTagFilter('all');
     setQuickFilter('all');
+    setFolderFilter('all');
     setFilterOpen(false);
   };
   const athleteFilterLabel =
     athleteFilter === 'all' ? 'Все атлеты' : athleteFilter === 'none' ? 'Без атлета' : nameOf(athleteFilter);
+  const folderFilterChipStyle = (active: boolean): React.CSSProperties => ({
+    minHeight: 44,
+    padding: '4px 12px',
+    borderRadius: 999,
+    fontSize: 11.5,
+    fontWeight: 700,
+    cursor: 'pointer',
+    border: `1px solid ${active ? withAlpha(AMBER, '88') : 'rgba(255,255,255,0.14)'}`,
+    background: active ? withAlpha(AMBER, '26') : 'rgba(255,255,255,0.05)',
+    color: active ? AMBER : 'rgba(255,255,255,0.82)',
+    fontVariantNumeric: 'tabular-nums',
+  });
   const emptyHint = (): string => {
     if (viewMode === 'trash') {
       if (queryText) return `В корзине ничего не найдено по запросу «${queryText}».`;
       if (tagFilter !== 'all') return `В корзине нет заметок с тегом «${tagFilter}».`;
+      if (folderFilter === 'none') return 'В корзине нет заметок без папки.';
+      if (folderFilter !== 'all') {
+        const folder = folderById.get(folderFilter);
+        return folder ? `В корзине нет заметок в папке «${folder.name}».` : 'В корзине нет заметок в выбранной папке.';
+      }
       return 'Корзина пуста. Удалённые заметки попадают сюда и хранятся, пока вы не очистите корзину.';
     }
     if (queryText && athleteFilter !== 'all') {
@@ -2509,6 +3067,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
       return `Ничего не найдено по запросу «${queryText}». Поиск идёт по заголовку, тексту, пунктам чек-листа и тегам.`;
     }
     if (tagFilter !== 'all') return `Заметок с тегом «${tagFilter}» нет.`;
+    if (folderFilter === 'none') return 'Заметок без папки нет.';
+    if (folderFilter !== 'all') {
+      const folder = folderById.get(folderFilter);
+      return folder ? `В папке «${folder.name}» заметок нет.` : 'Заметок в выбранной папке нет.';
+    }
     if (quickFilter === 'overdue') return 'Просроченных заметок нет.';
     if (quickFilter === 'today') return 'Заметок со сроком на сегодня нет.';
     if (quickFilter === 'week') return 'Заметок со сроком на ближайшую неделю нет.';
@@ -2523,7 +3086,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   };
 
   return (
-    <div className="pf-notes" data-notes="root" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div
+      ref={rootRef}
+      className="pf-notes"
+      data-notes="root"
+      style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+    >
       <div style={cardStyle}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 120, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -2650,6 +3218,22 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
           >
             Импорт JSON
           </button>
+          <button
+            type="button"
+            data-notes="folders-manage"
+            aria-expanded={foldersOpen}
+            onClick={() => {
+              const next = !foldersOpen;
+              setFoldersOpen(next);
+              setFolderForm(null);
+              setFolderError(null);
+              setConfirmFolderDeleteId(null);
+            }}
+            title="Создать, переименовать или удалить папки заметок"
+            style={{ ...btn(foldersOpen ? 'primary' : 'ghost'), fontSize: 12 }}
+          >
+            Папки · {folders.items.length}
+          </button>
           <input
             ref={importInputRef}
             type="file"
@@ -2665,6 +3249,283 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
             style={{ display: 'none' }}
           />
         </div>
+        {foldersOpen && (
+          <div
+            data-notes="folders-panel"
+            role="group"
+            aria-label="Папки заметок"
+            style={{
+              marginTop: 8,
+              padding: '10px 12px',
+              borderRadius: 12,
+              border: '1px solid rgba(255,255,255,0.12)',
+              background: 'rgba(255,255,255,0.03)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <span
+                data-notes="folders-count"
+                style={{
+                  flex: 1,
+                  minWidth: 120,
+                  fontSize: 11.5,
+                  color: colors.textMuted,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                Папки: {folders.items.length} из {COACH_NOTE_FOLDERS_MAX}
+              </span>
+              {!folderForm && (
+                <button
+                  type="button"
+                  data-notes="folder-add"
+                  onClick={openFolderCreate}
+                  style={{ ...btn('ghost'), fontSize: 11.5 }}
+                >
+                  + Папка
+                </button>
+              )}
+            </div>
+            {folderForm && (
+              <div data-notes="folder-form" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label htmlFor="note-folder-name" style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}>
+                  {folderForm.mode === 'create' ? 'Новая папка' : 'Переименовать папку'}
+                </label>
+                <input
+                  id="note-folder-name"
+                  data-notes="folder-name"
+                  value={folderNameDraft}
+                  maxLength={COACH_NOTE_FOLDER_NAME_MAX}
+                  onChange={(e) => setFolderNameDraft(e.target.value)}
+                  placeholder="Название папки"
+                  aria-label="Название папки"
+                  style={inputStyle}
+                />
+                <div
+                  role="group"
+                  aria-label="Цвет папки"
+                  style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
+                >
+                  <button
+                    type="button"
+                    data-notes="folder-color"
+                    data-color=""
+                    aria-pressed={folderColorDraft == null}
+                    onClick={() => setFolderColorDraft(null)}
+                    style={{
+                      minHeight: 44,
+                      minWidth: 44,
+                      padding: '4px 10px',
+                      borderRadius: 12,
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: `1px solid ${folderColorDraft == null ? withAlpha(AMBER, '88') : 'rgba(255,255,255,0.14)'}`,
+                      background: folderColorDraft == null ? withAlpha(AMBER, '26') : 'rgba(255,255,255,0.05)',
+                      color: folderColorDraft == null ? AMBER : 'rgba(255,255,255,0.82)',
+                    }}
+                  >
+                    Без цвета
+                  </button>
+                  {COACH_NOTE_FOLDER_COLORS.map((color) => {
+                    const hex = FOLDER_COLOR_HEX[color] ?? AMBER;
+                    const active = folderColorDraft === color;
+                    return (
+                      <button
+                        key={color}
+                        type="button"
+                        data-notes="folder-color"
+                        data-color={color}
+                        aria-label={`Цвет папки: ${color}`}
+                        aria-pressed={active}
+                        onClick={() => setFolderColorDraft(color)}
+                        style={{
+                          minWidth: 44,
+                          minHeight: 44,
+                          padding: 0,
+                          borderRadius: 12,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          border: `1px solid ${active ? hex : 'rgba(255,255,255,0.14)'}`,
+                          background: withAlpha(hex, active ? '44' : '1f'),
+                        }}
+                      >
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            width: 16,
+                            height: 16,
+                            borderRadius: 999,
+                            background: hex,
+                            display: 'inline-block',
+                          }}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+                {folderError && (
+                  <div
+                    role="alert"
+                    data-notes="folder-error"
+                    style={{ fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}
+                  >
+                    {folderError}
+                  </div>
+                )}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    data-notes="folder-save"
+                    onClick={submitFolderForm}
+                    style={{ ...btn('primary'), fontSize: 12 }}
+                  >
+                    {folderForm.mode === 'create' ? 'Создать' : 'Сохранить'}
+                  </button>
+                  <button
+                    type="button"
+                    data-notes="folder-cancel"
+                    onClick={closeFolderForm}
+                    style={{ ...btn('ghost'), fontSize: 12 }}
+                  >
+                    Отмена
+                  </button>
+                </div>
+              </div>
+            )}
+            {folderError && !folderForm && (
+              <div
+                role="alert"
+                data-notes="folder-error"
+                style={{ fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}
+              >
+                {folderError}
+              </div>
+            )}
+            {folders.items.length === 0 && !folderForm ? (
+              <div data-notes="folders-empty" style={{ fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.45 }}>
+                Папок пока нет. Создайте папку, чтобы раскладывать заметки по темам.
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {folders.items.map((f) => {
+                  const count = folderSummary.find((x) => x.id === f.id)?.count ?? 0;
+                  const confirming = confirmFolderDeleteId === f.id;
+                  const hex = folderColorHex(f.color) ?? colors.textSubtle;
+                  return (
+                    <div
+                      key={f.id}
+                      data-notes="folder-item"
+                      data-folder-id={f.id}
+                      style={{
+                        display: 'flex',
+                        gap: 8,
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        padding: '6px 8px',
+                        borderRadius: 10,
+                        border: '1px solid rgba(255,255,255,0.08)',
+                        background: 'rgba(255,255,255,0.03)',
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          width: 10,
+                          height: 10,
+                          borderRadius: 999,
+                          background: hex,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span
+                        data-notes="folder-item-name"
+                        style={{
+                          flex: 1,
+                          minWidth: 80,
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          color: '#fff',
+                          wordBreak: 'break-word',
+                        }}
+                      >
+                        {f.name}
+                      </span>
+                      <span
+                        data-notes="folder-item-count"
+                        style={{
+                          fontSize: 10.5,
+                          color: colors.textSubtle,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        заметок: {count}
+                      </span>
+                      <button
+                        type="button"
+                        data-notes="folder-rename"
+                        onClick={() => openFolderRename(f)}
+                        style={{ ...btn('ghost'), fontSize: 11.5 }}
+                      >
+                        Переименовать
+                      </button>
+                      {confirming ? (
+                        <>
+                          <button
+                            type="button"
+                            data-notes="folder-delete"
+                            data-confirm="true"
+                            onClick={() => deleteFolder(f.id)}
+                            style={{ ...btn('danger'), fontSize: 11.5 }}
+                          >
+                            Точно удалить папку?
+                          </button>
+                          <button
+                            type="button"
+                            data-notes="folder-delete-cancel"
+                            onClick={() => setConfirmFolderDeleteId(null)}
+                            style={{ ...btn('ghost'), fontSize: 11.5 }}
+                          >
+                            Оставить
+                          </button>
+                          <span
+                            data-notes="folder-delete-hint"
+                            style={{
+                              flexBasis: '100%',
+                              fontSize: 11,
+                              color: colors.textSubtle,
+                              lineHeight: 1.45,
+                            }}
+                          >
+                            Заметки останутся и перейдут в «Без папки».
+                          </span>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          data-notes="folder-delete"
+                          onClick={() => {
+                            setFolderForm(null);
+                            setFolderError(null);
+                            deleteFolder(f.id);
+                          }}
+                          style={{ ...btn('ghost'), fontSize: 11.5 }}
+                        >
+                          Удалить
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
         {importPending && importPreview && (
           <div
             data-notes="import-preview"
@@ -2683,6 +3544,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
           >
             <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}>
               Файл «{importPending.fileName}»: заметок {importPending.items.length}
+              {importPending.folders.length > 0 ? `, папок ${importPending.folders.length}` : ''}
               {importPending.skipped > 0 ? `, пропущено строк: ${importPending.skipped}` : ''}
               {importPending.attachmentsDropped > 0
                 ? `, без вложений (байты файлов не входят в JSON): ${importPending.attachmentsDropped}`
@@ -2696,13 +3558,29 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
               {importPreview.duplicates > 0 ? ` · уже были: ${importPreview.duplicates}` : ''}
               {importPreview.dropped > 0 ? ` · не влезет по лимиту: ${importPreview.dropped}` : ''}
             </div>
+            {(importPending.folders.length > 0 ||
+              importPreview.foldersAdded > 0 ||
+              importPreview.foldersRenamed > 0 ||
+              importPreview.foldersDuplicates > 0 ||
+              importPreview.foldersDropped > 0) && (
+              <div
+                data-notes="import-folders-count"
+                style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}
+              >
+                Папки из файла: {importPending.folders.length}
+                {importPreview.foldersAdded > 0 ? ` · новых: ${importPreview.foldersAdded}` : ''}
+                {importPreview.foldersRenamed > 0 ? ` · с новыми id: ${importPreview.foldersRenamed}` : ''}
+                {importPreview.foldersDuplicates > 0 ? ` · уже были: ${importPreview.foldersDuplicates}` : ''}
+                {importPreview.foldersDropped > 0 ? ` · не влезет по лимиту: ${importPreview.foldersDropped}` : ''}
+              </div>
+            )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 onClick={confirmImport}
-                disabled={importPreview.added === 0}
+                disabled={!importHasChanges}
                 data-notes="import-confirm"
-                style={{ ...btn('primary'), opacity: importPreview.added === 0 ? 0.55 : 1 }}
+                style={{ ...btn('primary'), opacity: importHasChanges ? 1 : 0.55 }}
               >
                 Добавить заметки
               </button>
@@ -2973,6 +3851,65 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
             </div>
           )}
         </div>
+        {(folders.items.length > 0 || folderFilter !== 'all') && (
+          <div
+            role="group"
+            aria-label="Фильтр по папкам"
+            data-notes="folder-filters"
+            style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}
+          >
+            <span style={{ fontSize: 10.5, color: colors.textSubtle }}>Папки:</span>
+            <button
+              type="button"
+              data-notes="folder-filter"
+              data-folder="all"
+              aria-pressed={folderFilter === 'all'}
+              onClick={() => setFolderFilter('all')}
+              style={folderFilterChipStyle(folderFilter === 'all')}
+            >
+              Все папки · {viewTotal}
+            </button>
+            <button
+              type="button"
+              data-notes="folder-filter"
+              data-folder="none"
+              aria-pressed={folderFilter === 'none'}
+              onClick={() => setFolderFilter((cur) => (cur === 'none' ? 'all' : 'none'))}
+              style={folderFilterChipStyle(folderFilter === 'none')}
+            >
+              Без папки · {noFolderCount}
+            </button>
+            {folderSummary.map((f) => {
+              const active = folderFilter === f.id;
+              const hex = folderColorHex(f.color);
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  data-notes="folder-filter"
+                  data-folder={f.id}
+                  aria-pressed={active}
+                  onClick={() => setFolderFilter(active ? 'all' : f.id)}
+                  style={{ ...folderFilterChipStyle(active), display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                >
+                  {hex && (
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: 999,
+                        background: hex,
+                        display: 'inline-block',
+                      }}
+                    />
+                  )}
+                  {f.name} · {f.count}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {viewMode === 'active' && (
           <div
             role="group"
@@ -3194,7 +4131,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
               data-notes="due"
               aria-label="Дата завершения срока (если есть)"
               value={editor.dueAt ?? ''}
-              onChange={(e) => setEditor((s) => (s ? { ...s, dueAt: e.target.value || null } : s))}
+              onChange={(e) => {
+                const nextDue = e.target.value || null;
+                setEditor((s) => (s ? { ...s, dueAt: nextDue, remindTime: nextDue ? s.remindTime : null } : s));
+              }}
               style={inputStyle}
             />
             <div style={{ display: 'flex', gap: 4 }} data-notes="priority-row">
@@ -3243,7 +4183,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                   type="button"
                   data-notes="editor-due-clear"
                   aria-label="Снять срок"
-                  onClick={() => setEditor((s) => (s ? { ...s, dueAt: null } : s))}
+                  onClick={() => setEditor((s) => (s ? { ...s, dueAt: null, remindTime: null } : s))}
                   style={{ ...btn('ghost'), minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
                 >
                   ✕
@@ -3251,6 +4191,90 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
               )}
             </div>
           </div>
+          {editor.dueAt &&
+            (() => {
+              const prefs = readNotifyPrefsSafe();
+              const defaultHm = noteEffectiveReminderHm(null, prefs.noteTime);
+              const effectiveHm = noteEffectiveReminderHm(editor.remindTime, prefs.noteTime);
+              const dueToday = editor.dueAt === localDayISO();
+              const [eh, em] = effectiveHm.split(':').map(Number);
+              const now = new Date();
+              const [dy, dmo, dd] = editor.dueAt.split('-').map(Number);
+              const rawRemindMs = new Date(dy, (dmo || 1) - 1, dd || 1, eh, em, 0, 0).getTime();
+              const effectiveRemindMs = Number.isFinite(rawRemindMs)
+                ? quietShiftNoResurrect(rawRemindMs, prefs, now.getTime())
+                : rawRemindMs;
+              // Тихие часы могут перенести прошедший «сегодня» raw на будущий конец
+              // тихого окна — тогда напоминание ещё сработает, и подсказка молчит.
+              const pastToday = dueToday && Number.isFinite(effectiveRemindMs) && effectiveRemindMs <= now.getTime();
+              return (
+                <div data-notes="remind-time-row" style={{ marginTop: 8 }}>
+                  <label
+                    htmlFor="note-remind-time"
+                    style={{
+                      display: 'block',
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      color: colors.textMuted,
+                      marginBottom: 5,
+                    }}
+                  >
+                    Время напоминания
+                  </label>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <input
+                      id="note-remind-time"
+                      type="time"
+                      data-notes="remind-time"
+                      aria-label="Время напоминания"
+                      aria-describedby="note-remind-time-hint"
+                      value={editor.remindTime ?? ''}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (raw === '') {
+                          setEditor((s) => (s ? { ...s, remindTime: null } : s));
+                          return;
+                        }
+                        const normalized = normalizeRemindTime(raw);
+                        // Битое время (например, 25:99) игнорируем — прежнее значение остаётся.
+                        if (!normalized) return;
+                        setEditor((s) => (s ? { ...s, remindTime: normalized } : s));
+                      }}
+                      style={{ ...inputStyle, width: 'auto', minWidth: 132 }}
+                    />
+                    {editor.remindTime && (
+                      <button
+                        type="button"
+                        data-notes="remind-time-clear"
+                        onClick={() => setEditor((s) => (s ? { ...s, remindTime: null } : s))}
+                        style={{ ...btn('ghost'), fontSize: 11.5 }}
+                      >
+                        Сбросить время
+                      </button>
+                    )}
+                  </div>
+                  <div
+                    id="note-remind-time-hint"
+                    data-notes="remind-time-hint"
+                    style={{ marginTop: 5, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
+                  >
+                    {editor.remindTime
+                      ? `Своё время: ${editor.remindTime}${dueToday ? ' (сегодня)' : ''}. В тихие часы срабатывание перенесётся на их окончание.`
+                      : `Своё время не задано — используется общее время из настроек напоминаний (${defaultHm}).`}
+                  </div>
+                  {pastToday && (
+                    <div
+                      data-notes="remind-time-past"
+                      role="status"
+                      style={{ marginTop: 5, fontSize: 11, color: AMBER, lineHeight: 1.45 }}
+                    >
+                      Время {effectiveHm} сегодня уже прошло — напоминание не сработает. Выберите более позднее время
+                      или другую дату.
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           {editor.createdAt && (
             <div data-notes="editor-created" style={{ marginTop: 6, fontSize: 11, color: colors.textSubtle }}>
               Создано {fmtDate(editor.createdAt)}
@@ -3809,6 +4833,115 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                 )}
               </div>
             )}
+            {(folders.items.length > 0 || !!editor.folderId) && (
+              <div
+                ref={folderWrapRef}
+                data-notes="editor-folder-wrap"
+                style={{ display: 'flex', flexDirection: 'column', flex: '1 1 160px', minWidth: 150 }}
+                onKeyDown={editorFolderListbox.onKeyDown}
+              >
+                <button
+                  ref={folderTriggerRef}
+                  type="button"
+                  value={editorFolderId}
+                  aria-label="Папка заметки"
+                  aria-haspopup="listbox"
+                  aria-expanded={editorFolderOpen}
+                  aria-controls={editorFolderOpen ? 'note-folder-list' : undefined}
+                  data-notes="editor-folder"
+                  onClick={() => setEditorFolderOpen((o) => !o)}
+                  style={{
+                    ...inputStyle,
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {editorFolderId ? (folderById.get(editorFolderId)?.name ?? 'Без папки') : 'Без папки'}
+                  </span>
+                  <span aria-hidden="true" style={{ fontSize: 10, color: colors.textSubtle }}>
+                    {editorFolderOpen ? '▴' : '▾'}
+                  </span>
+                </button>
+                {editorFolderOpen && (
+                  <div
+                    id="note-folder-list"
+                    role="listbox"
+                    aria-label="Папка заметки"
+                    style={{
+                      marginTop: 6,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4,
+                      maxHeight: 240,
+                      overflowY: 'auto',
+                      padding: 4,
+                      borderRadius: 12,
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      background: colors.bgSolid,
+                    }}
+                  >
+                    {editorFolderOptions.map((o, index) => {
+                      const active = editorFolderId === o.value;
+                      const highlighted = index === editorFolderListbox.activeIndex;
+                      const hex = o.color ? folderColorHex(o.color) : null;
+                      return (
+                        <button
+                          key={o.value || 'none'}
+                          ref={(el) => {
+                            editorFolderListbox.optionRefs.current[index] = el;
+                          }}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          tabIndex={highlighted ? 0 : -1}
+                          data-notes="folder-option"
+                          data-value={o.value}
+                          data-active={highlighted ? 'true' : undefined}
+                          onFocus={() => editorFolderListbox.setActive(index)}
+                          onClick={() => editorFolderListbox.select(index)}
+                          style={{
+                            minHeight: 44,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            textAlign: 'left',
+                            padding: '8px 10px',
+                            borderRadius: 10,
+                            border: `1px solid ${active ? withAlpha(AMBER, '66') : 'transparent'}`,
+                            background: active ? withAlpha(AMBER, '20') : 'rgba(255,255,255,0.03)',
+                            color: '#fff',
+                            fontSize: 12.5,
+                            fontWeight: active ? 800 : 600,
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {hex && (
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                width: 10,
+                                height: 10,
+                                borderRadius: 999,
+                                background: hex,
+                                flexShrink: 0,
+                              }}
+                            />
+                          )}
+                          {o.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
             <button
               type="button"
               role="switch"
@@ -3896,12 +5029,15 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
           const attachBytes = attachmentsBytes(attachments);
           const photos = attachments.filter((a) => a.kind === 'photo');
           const audios = attachments.filter((a) => a.kind === 'audio');
+          const noteFolder = folderOfNote(n);
+          const effectiveHm = noteEffectiveHmOf(n);
           return (
             <div
               key={n.id}
               data-notes="item"
               data-note-id={n.id}
               data-pinned={n.pinned}
+              tabIndex={-1}
               style={{
                 ...cardStyle,
                 borderColor: n.pinned ? withAlpha(AMBER, '59') : 'rgba(255,255,255,0.10)',
@@ -3976,7 +5112,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                         }}
                         type="button"
                         data-notes="due-quick"
-                        aria-label="Срок: сегодня или на неделю"
+                        aria-label={`Срок: сегодня или на неделю · напоминание в ${effectiveHm}`}
                         aria-expanded={dueMenuFor === n.id}
                         aria-controls={dueMenuFor === n.id ? `note-due-menu-${n.id}` : undefined}
                         onClick={() => {
@@ -3996,7 +5132,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                         }}
                         type="button"
                         data-notes="snooze"
-                        aria-label="Отложить напоминание"
+                        aria-label={`Отложить напоминание (${effectiveHm})`}
                         aria-haspopup="menu"
                         aria-expanded={snoozeMenuFor === n.id}
                         aria-controls={snoozeMenuFor === n.id ? `note-snooze-menu-${n.id}` : undefined}
@@ -4095,7 +5231,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                       >
                         До утра (09:00)
                       </button>
-                      {n.dueAt && snoozeMap[noteSnoozeKey(n.id, n.dueAt.slice(0, 10))] ? (
+                      {n.dueAt && noteHasActiveSnooze(n, snoozeMap) ? (
                         <button
                           type="button"
                           role="menuitem"
@@ -4379,6 +5515,57 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                       );
                     })()}
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
+                    {(() => {
+                      if (!noteFolder) {
+                        return (
+                          <span
+                            data-notes="folder-badge"
+                            data-folder="none"
+                            style={{
+                              fontSize: 10.5,
+                              padding: '3px 8px',
+                              borderRadius: 999,
+                              color: colors.textSubtle,
+                              background: 'rgba(255,255,255,0.05)',
+                              border: '1px solid rgba(255,255,255,0.12)',
+                            }}
+                          >
+                            Без папки
+                          </span>
+                        );
+                      }
+                      const hex = folderColorHex(noteFolder.color) ?? AMBER;
+                      return (
+                        <span
+                          data-notes="folder-badge"
+                          data-folder={noteFolder.id}
+                          title={`Папка: ${noteFolder.name}`}
+                          style={{
+                            fontSize: 10.5,
+                            padding: '3px 8px',
+                            borderRadius: 999,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            color: hex,
+                            background: withAlpha(hex, '1f'),
+                            border: `1px solid ${withAlpha(hex, '40')}`,
+                          }}
+                        >
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              width: 8,
+                              height: 8,
+                              borderRadius: 999,
+                              background: hex,
+                              display: 'inline-block',
+                            }}
+                          />
+                          {noteFolder.name}
+                        </span>
+                      );
+                    })()}
                     {noteTags(n).map((tag) => {
                       const active = tagFilter.toLowerCase() === tag.toLowerCase();
                       return (
@@ -4428,18 +5615,25 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                         // Срок — календарный день, поэтому сравниваем с сегодняшним днём в той же
                         // локальной шкале (toISOString западнее UTC отдал бы вчера).
                         const overdue = n.dueAt.slice(0, 10) < localDayISO();
+                        const dueLabel = fmtDate(n.dueAt);
                         return (
                           <span
                             data-notes="due"
                             data-overdue={overdue ? 'true' : undefined}
+                            data-remind-time={effectiveHm}
+                            data-own-remind-time={n.remindTime ? 'true' : undefined}
+                            aria-label={`Срок: до ${dueLabel}, напоминание в ${effectiveHm}${overdue ? ', просрочено' : ''}`}
                             style={{
                               fontSize: 10.5,
                               color: overdue ? colors.danger : colors.textSubtle,
                               fontWeight: overdue ? 800 : 400,
+                              fontVariantNumeric: 'tabular-nums',
                             }}
-                            title={overdue ? 'Срок прошёл' : undefined}
+                            title={
+                              overdue ? `Срок прошёл · напоминание в ${effectiveHm}` : `Напоминание в ${effectiveHm}`
+                            }
                           >
-                            До {fmtDate(n.dueAt)}
+                            До {dueLabel} · ⏰ {effectiveHm}
                             {overdue ? ' · просрочено' : ''}
                           </span>
                         );

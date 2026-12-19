@@ -4,7 +4,7 @@
  * из тренировок, инъекций, БАДов, питания, анализов и взвешивания.
  */
 import React from 'react';
-import { ToolScreenShell, athleteIdFromSubTab } from './ProfileScreen_v2/ToolScreenShell';
+import { ToolScreenShell, athleteIdFromSubTab, taskFromSubTab } from './ProfileScreen_v2/ToolScreenShell';
 import { ProfilePlannerTab } from './ProfileScreen_v2/ProfilePlannerTab';
 
 export const CalendarScreen: React.FC<{ initialSubTab?: string; onBack?: () => void }> = ({
@@ -12,6 +12,7 @@ export const CalendarScreen: React.FC<{ initialSubTab?: string; onBack?: () => v
   onBack,
 }) => {
   const athleteId = athleteIdFromSubTab(initialSubTab);
+  const initialTask = taskFromSubTab(initialSubTab);
   return (
     <ToolScreenShell
       title="Календарь"
@@ -21,7 +22,12 @@ export const CalendarScreen: React.FC<{ initialSubTab?: string; onBack?: () => v
       onBack={onBack}
       testId="calendar"
     >
-      <ProfilePlannerTab key={athleteId ?? 'all'} initialAthleteId={athleteId} />
+      {/* subtab в key: переход из поиска к другой задаче перемонтирует вкладку. */}
+      <ProfilePlannerTab
+        key={`${athleteId ?? 'all'}:${initialSubTab ?? ''}`}
+        initialAthleteId={athleteId}
+        initialTask={initialTask ?? null}
+      />
     </ToolScreenShell>
   );
 };

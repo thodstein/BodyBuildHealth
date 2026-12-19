@@ -486,12 +486,27 @@ describe('заметки/задачи и тестовое уведомление
     nm.state.prefs = { version: 1, notes: false, tasks: false };
     render(<ProfileSettingsTab initialSection="notifications" />);
     expect(screen.queryByLabelText('Время напоминания о заметке')).toBeNull();
+    expect(screen.queryByText(/Время напоминаний заметок по умолчанию/)).toBeNull();
     fireEvent.click(screen.getByRole('switch', { name: 'Заметки со сроком' }));
     await waitFor(() => expect(screen.getByLabelText('Время напоминания о заметке')).not.toBeNull());
   });
 
+  it('время заметок подписано как время по умолчанию (если у заметки не задано своё), 44px/16px', () => {
+    seedProfile(true);
+    nm.state.prefs = { version: 1, notes: true, tasks: false, noteTime: '09:00' };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+    const hint = screen.getByText('Время напоминаний заметок по умолчанию (если у заметки не задано своё)');
+    expect(hint.getAttribute('data-note-time-hint')).not.toBeNull();
+    const noteTime = screen.getByLabelText('Время напоминания о заметке') as HTMLInputElement;
+    expect(noteTime.type).toBe('time');
+    expect(noteTime.style.minHeight).toBe('44px');
+    expect(noteTime.style.fontSize).toBe('16px');
+    expect(noteTime.getAttribute('aria-describedby')).toBe(hint.getAttribute('id'));
+  });
+
   it('напоминания тренера включены: задачи не дублируются, переключатель заблокирован и подписан честно', async () => {
     seedProfile(true);
+    nm.state.capability = { platform: 'native', permission: 'granted', supported: true, background: true };
     nm.state.prefs = { version: 1, notes: false, tasks: true };
     nm.state.syncResult = { scheduled: 0, platform: 'web', permission: 'granted' };
     localStorage.setItem(
@@ -513,6 +528,22 @@ describe('заметки/задачи и тестовое уведомление
     await waitFor(() =>
       expect(screen.getByText(/задачи календаря напоминает «Неделя» тренера — дубли не создаются/i)).not.toBeNull(),
     );
+  });
+
+  it('web/TG: напоминания тренера не забирают задачи календаря — переключатель остаётся рабочим', async () => {
+    seedProfile(true);
+    nm.state.capability = { platform: 'web', permission: 'granted', supported: true, background: false };
+    nm.state.prefs = { version: 1, notes: false, tasks: true };
+    localStorage.setItem(
+      'he_coach_reminders',
+      JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-12-01T10:00:00.000Z' }),
+    );
+    render(<ProfileSettingsTab initialSection="notifications" />);
+    const tasksSwitch = screen.getByRole('switch', { name: 'Задачи календаря' });
+    await waitFor(() => expect(tasksSwitch).not.toBeDisabled());
+    expect(tasksSwitch.getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByText(/Сейчас задачи напоминает «Неделя» тренера/)).toBeNull();
+    expect(screen.getByText('Напомнить в дату и время задачи планера')).not.toBeNull();
   });
 
   it('усечение лимита: статус честно предупреждает про dueTruncated и coach.truncated', async () => {
@@ -881,6 +912,7 @@ describe('честность записи префов напоминаний (�
 describe('обновление префов из хранилища (storage / focus / visibilitychange)', () => {
   it('storage-событие перечитывает префы и настройку тренера — coachOwnsTasks не залипает', async () => {
     seedProfile(true);
+    nm.state.capability = { platform: 'native', permission: 'granted', supported: true, background: true };
     nm.state.prefs = { version: 1, notes: false, tasks: false };
     render(<ProfileSettingsTab initialSection="notifications" />);
     expect(screen.getByRole('switch', { name: 'Задачи календаря' })).not.toBeDisabled();
@@ -911,6 +943,7 @@ describe('обновление префов из хранилища (storage / f
 
   it('focus перечитывает префы и выключение напоминаний тренера возвращает переключатель задач', async () => {
     seedProfile(true);
+    nm.state.capability = { platform: 'native', permission: 'granted', supported: true, background: true };
     nm.state.prefs = { version: 1, notes: false, tasks: true };
     localStorage.setItem(
       'he_coach_reminders',
@@ -942,6 +975,7 @@ describe('обновление префов из хранилища (storage / f
 
   it('visibilitychange: hidden не перечитывает, visible обновляет префы и coachOwnsTasks', async () => {
     seedProfile(true);
+    nm.state.capability = { platform: 'native', permission: 'granted', supported: true, background: true };
     nm.state.prefs = { version: 1, notes: false, tasks: false };
     localStorage.setItem(
       'he_coach_reminders',

@@ -234,6 +234,13 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
       close();
       if (item.target.kind === 'screen') {
         onNavigate?.(item.target.screen);
+      } else if (item.target.kind === 'note') {
+        // Динамический subtab: App маршрутизирует `note:<id>` в «Заметки»,
+        // NotesScreen разбирает id и открывает нужную заметку.
+        onNavigate?.(`note:${encodeURIComponent(item.target.id)}`);
+      } else if (item.target.kind === 'task') {
+        // `task:<YYYY-MM-DD>:<encodeURIComponent(taskId)>` → «Календарь».
+        onNavigate?.(`task:${item.target.date}:${encodeURIComponent(item.target.id)}`);
       } else if (item.target.kind === 'diary') {
         onOpenDiary?.(item.target.view);
       } else if (item.target.kind === 'reports-archive') {

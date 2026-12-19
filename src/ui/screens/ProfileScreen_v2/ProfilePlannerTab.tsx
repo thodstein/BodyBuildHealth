@@ -161,6 +161,7 @@ const AGENDA_TIME_FORMAT_FAIL = 'Время в формате ЧЧ:ММ — по
 const AGENDA_HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** Файл импорта задач больше этого размера не читаем: не тянем мегабайты в память. */
 const PLANNER_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
+const TASK_DEEPLINK_NOT_FOUND = 'Задача не найдена — возможно, удалена';
 /** Сколько результатов глобального поиска рисуем за раз: остальные — через уточнение запроса. */
 const SEARCH_RENDER_CAP = 200;
 /** Пресеты длительности тайм-блока в карточке задачи (минуты); null — без длительности. */
@@ -650,7 +651,10 @@ const restoreDeletedSnapshot = (
   return { ok: true, store: next };
 };
 
-export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ initialAthleteId }) => {
+export const ProfilePlannerTab: React.FC<{
+  initialAthleteId?: string;
+  initialTask?: { date: string; id: string } | null;
+}> = ({ initialAthleteId, initialTask }) => {
   // «Сегодня» обновляется таймером на ближайшую локальную полночь: приложение
   // может оставаться открытым через сутки, и дата входа не должна застывать.
   const [today, setToday] = useState<string>(() => localIsoDate());
@@ -747,6 +751,11 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   // на триггеры/меню (возврат фокуса и клавиатура).
   const [snoozeMenuFor, setSnoozeMenuFor] = useState<string | null>(null);
   const [snoozeNotice, setSnoozeNotice] = useState<string | null>(null);
+  // Deep-link на задачу: честное сообщение, если задача не найдена, и ключ уже
+  // обработанной цели — повторный рендер/закрытие карточки не открывают её заново.
+  const [deeplinkNotice, setDeeplinkNotice] = useState<string | null>(null);
+  const deeplinkAppliedKeyRef = useRef<string | null>(null);
+  const deeplinkScrollTaskIdRef = useRef<string | null>(null);
   const snoozeTriggerRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map());
   const snoozeMenuRef = useRef<HTMLDivElement | null>(null);
   /** Клавиатурное открытие меню — после рендера перевести фокус на первый пункт. */
@@ -1961,12 +1970,9 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     setSortBy('manual');
   };
 
-  const openDetails = (t: CoachTask, trigger?: HTMLElement | null) => {
+  /** Открыть карточку задачи без переключения «открыта/закрыта» (для deep-link). */
+  const showTaskDetails = (t: CoachTask, trigger?: HTMLElement | null) => {
     setConfirmDeleteId(null);
-    if (detailId === t.id) {
-      closeDetails();
-      return;
-    }
     detailTriggerRef.current = trigger ?? null;
     detailFocusSelectedRef.current = false;
     setDetailScope('series');
@@ -1976,6 +1982,15 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     setDetailError(null);
   };
 
+  const openDetails = (t: CoachTask, trigger?: HTMLElement | null) => {
+    setConfirmDeleteId(null);
+    if (detailId === t.id) {
+      closeDetails();
+      return;
+    }
+    showTaskDetails(t, trigger);
+  };
+
   const closeDetails = () => {
     setDetailId(null);
     setDraft(null);
@@ -1983,6 +1998,88 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     setDetailError(null);
     setDetailScope('series');
   };
+
+  // Deep-link на задачу (`initialTask`): один раз на цель выбираем её день,
+  // показываем в виде «День», снимаем только те фильтры, что её прячут,
+  // и открываем карточку. Закрытие/правки пользователя не открывают её заново.
+  useEffect(() => {
+    if (!initialTask) {
+      deeplinkAppliedKeyRef.current = null;
+      return;
+    }
+    const id = typeof initialTask.id === 'string' ? initialTask.id.trim() : '';
+    const date = typeof initialTask.date === 'string' ? initialTask.date.trim() : '';
+    const targetKey = `${date}:${id}`;
+    if (deeplinkAppliedKeyRef.current === targetKey) return;
+    deeplinkAppliedKeyRef.current = targetKey;
+    const task = id ? storeRef.current.items.find((t) => t.id === id) : undefined;
+    if (!task) {
+      deeplinkScrollTaskIdRef.current = null;
+      setDeeplinkNotice(TASK_DEEPLINK_NOT_FOUND);
+      return;
+    }
+    setDeeplinkNotice(null);
+    selectIso(task.date);
+    if (filterList !== 'all' && coachTaskList(task) !== filterList) setFilterList('all');
+    if (filterPriority !== 'all' && coachTaskPriority(task) !== filterPriority) setFilterPriority('all');
+    if (filterTags.length > 0) {
+      const taskTags = coachTaskTags(task).map((tag) => tag.toLowerCase());
+      const visible = filterTags.some((tag) => taskTags.includes(tag.toLowerCase()));
+      if (!visible) setFilterTags([]);
+    }
+    if (athleteFilter !== 'all') {
+      const visible = athleteFilter === 'none' ? !task.athleteId : task.athleteId === athleteFilter;
+      if (!visible) setAthleteFilter('all');
+    }
+    if (query.trim()) {
+      const needle = query.trim().slice(0, 200).toLowerCase();
+      const hay = [
+        task.title,
+        task.note,
+        coachTaskTags(task).join(' '),
+        coachTaskSubtasks(task)
+          .map((s) => s.title)
+          .join(' '),
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(needle)) setQuery('');
+    }
+    if (task.done && !showDone) setShowDone(true);
+    deeplinkScrollTaskIdRef.current = task.id;
+    showTaskDetails(task, null);
+  }, [initialTask, store]);
+
+  // Прокрутка к строке задачи, открытой по deep-link: после рендера её дня и
+  // фильтров; в jsdom/старых WebView без scrollIntoView — просто пропускаем.
+  useEffect(() => {
+    if (!detailId) return;
+    const targetId = deeplinkScrollTaskIdRef.current;
+    if (!targetId || targetId !== detailId) return;
+    const rows = rootRef.current?.querySelectorAll<HTMLElement>('[data-planner="item"][data-task-id]') ?? [];
+    const row = Array.from(rows).find((el) => el.getAttribute('data-task-id') === targetId);
+    if (!row) return;
+    deeplinkScrollTaskIdRef.current = null;
+    try {
+      if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    } catch {
+      /* scroll is best-effort */
+    }
+  }, [
+    detailId,
+    selected,
+    smart,
+    view,
+    showDone,
+    filterList,
+    filterPriority,
+    filterTags,
+    query,
+    athleteFilter,
+    groupBy,
+    sortBy,
+    store,
+  ]);
 
   /**
    * Увести текущее вхождение серии на следующую дату, не закрывая задачу.
@@ -3536,6 +3633,37 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
             }}
           >
             {error}
+          </div>
+        )}
+
+        {deeplinkNotice && (
+          <div
+            data-planner="deeplink-notice"
+            role="status"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              marginTop: 8,
+              padding: '6px 10px',
+              borderRadius: 10,
+              border: '1px solid rgba(245,158,11,0.35)',
+              background: 'rgba(245,158,11,0.10)',
+              fontSize: 11.5,
+              color: '#fde68a',
+              lineHeight: 1.45,
+            }}
+          >
+            <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>{deeplinkNotice}</span>
+            <button
+              type="button"
+              onClick={() => setDeeplinkNotice(null)}
+              aria-label="Скрыть сообщение о ненайденной задаче"
+              data-planner="deeplink-notice-dismiss"
+              style={{ ...btn('ghost'), minHeight: 44, minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
+            >
+              ✕
+            </button>
           </div>
         )}
 

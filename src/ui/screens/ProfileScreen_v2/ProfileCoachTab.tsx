@@ -121,14 +121,17 @@ import {
 import { authenticateWithBiometrics, isBiometricAvailable } from '../../../core/native-bridge';
 import {
   COACH_NOTES_KEY,
+  COACH_NOTE_FOLDERS_KEY,
   addCoachNote,
   countLiveCoachNotes,
   countNotesForAthlete,
+  emptyCoachNoteFolders,
   emptyCoachNotes,
   filterCoachNotes,
   readCoachNotes,
   updateCoachNote,
   weekNoteFor,
+  writeCoachNoteFoldersChecked,
   writeCoachNotesChecked,
   type CoachNotesStore,
 } from '../../../engines/coach/coach-notes.engine';
@@ -1684,6 +1687,7 @@ export const ProfileCoachTab: React.FC<{
     // пространства атлетов.
     const backupKeys = [
       COACH_NOTES_KEY,
+      COACH_NOTE_FOLDERS_KEY,
       COACH_PLANNER_KEY,
       COACH_LOG_KEY,
       COACH_LAB_ORDERS_KEY,
@@ -1780,6 +1784,11 @@ export const ProfileCoachTab: React.FC<{
     const stateProbeRaw = backups[COACH_STORE_KEY] ?? serializeCoachState(state);
     const steps: { key: string; label: string; write: () => boolean }[] = [
       { key: COACH_NOTES_KEY, label: 'заметки', write: () => writeCoachNotesChecked(storage, emptyCoachNotes()) },
+      {
+        key: COACH_NOTE_FOLDERS_KEY,
+        label: 'папки заметок',
+        write: () => writeCoachNoteFoldersChecked(storage, emptyCoachNoteFolders()),
+      },
       {
         key: COACH_PLANNER_KEY,
         label: 'задачи',
