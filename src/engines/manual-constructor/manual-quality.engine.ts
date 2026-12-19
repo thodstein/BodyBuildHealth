@@ -9,6 +9,8 @@ import { analyzeManualVolume, lmsGroupToMuscleKey } from './manual-volume.engine
 import { checkSessionCap, rirProfileCheck } from '../quality-score-v2.engine';
 import { volumeRegimeOf } from '../bb/bb-ped-profile';
 import { peptideMrvMultOf } from '../bb/bb-ped-adaptation.engine';
+import { personalLandmarksFor } from '../bb/bb-mev-calibration.engine';
+import { loadManualMevCalibration, manualLandmarksFor, usesManualMevCalibration } from './manual-landmarks';
 import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
 import { expandCycleWeeks } from '../lms/lms-to-pl';
 
@@ -263,9 +265,16 @@ export function computePlanQualityFor(
     division === 'pl' ||
     (!division && (!!program.pl?.customWeeks || !!program.pl?.sourceCycleId) && !program.bb && !program.arm);
 
+  // Ручной ББ/hybrid-контур читает MEV-калибровку (как ББ-сборщик); PL/ARM/COMBAT — популяционные.
+  // PL-раздел hybrid-программы (CalcQualityTab, opts.division='pl') и программы без ББ/hybrid-тела
+  // считают по популяционным ориентирам; MEV-калибровка — только целый ББ/hybrid-контур.
+  const useCalibration =
+    opts?.division !== 'pl' && !!(program.bb || program.hybrid) && usesManualMevCalibration(program);
+  const cal = useCalibration ? loadManualMevCalibration() : null;
   for (const [muscle, peak] of Object.entries(setsByMuscle)) {
-    const lm = getVolumeLandmarks(level, muscle);
+    const lm = useCalibration ? manualLandmarksFor(level, muscle, cal) : getVolumeLandmarks(level, muscle);
     if (!lm) continue;
+    const isPersonal = useCalibration && personalLandmarksFor(level, muscle, 7, cal) != null;
     let mrv = lm.mrv;
     let mav = lm.mav;
     let mev = lm.mev;
@@ -292,9 +301,14 @@ export function computePlanQualityFor(
     // (MEV 0–4) не поднимаем: их MEV ниже общего пола физиологичен.
     const MEV_FLOOR_BY_LEVEL: Record<string, number> = { beginner: 4, intermediate: 6, advanced: 8, enhanced: 8 };
     const MAJOR_MUSCLES = new Set(['chest', 'back', 'legs', 'quads', 'hamstrings', 'shoulders', 'glutes']);
-    if (mev > 0 && MAJOR_MUSCLES.has(muscle)) {
+    // Персональный MEV не поднимаем полом: иначе он разойдётся с бейджами/калибровкой.
+    if (!isPersonal && mev > 0 && MAJOR_MUSCLES.has(muscle)) {
       mev = Math.max(mev, MEV_FLOOR_BY_LEVEL[normLevel(level)] ?? 6);
     }
+    // Инвариант MEV ≤ MAV ≤ MRV после множителей и MEV-пола: персональный MEV может быть
+    // близок к MAV/MRV, и labMult < 1 иначе инвертирует пороги (mav < mev).
+    if (mav < mev) mav = mev;
+    if (mrv < mav) mrv = mav;
     const avg = avgSetsByMuscle[muscle] ?? peak;
     const effPeak = hasPro ? (peakEffective[muscle] ?? peak) : peak;
     // Для статуса используем effective пик если есть (учитывает indirect), иначе direct

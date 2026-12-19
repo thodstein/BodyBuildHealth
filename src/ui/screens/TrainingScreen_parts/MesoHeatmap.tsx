@@ -8,17 +8,22 @@
 import React, { useMemo, useState } from 'react';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { GROUP_RU } from './program-types';
+import { manualLandmarksFor } from '../../../engines/manual-constructor/manual-landmarks';
 import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
 import { CARD, DIM, DIM_STRONG, ACCENT } from './training-ui';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 
 const MUSCLES = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core'] as const;
 
-const MesoHeatmapInner: React.FC<{ program: UserProgram; dir: string; onToast?: (msg: string) => void }> = ({
-  program,
-  dir,
-  onToast,
-}) => {
+const MesoHeatmapInner: React.FC<{
+  program: UserProgram;
+  dir: string;
+  onToast?: (msg: string) => void;
+  /** Версия MEV-калибровки: меняется после калибровки/сброса — форсит пересчёт ориентиров. */
+  calVersion?: number;
+  /** Применять ли MEV-калибровку (BB/hybrid — да; ARM/COMBAT — популяционные ориентиры). */
+  applyMevCalibration?: boolean;
+}> = ({ program, dir, onToast, calVersion, applyMevCalibration = true }) => {
   const [hoverCell, setHoverCell] = useState<{ m: string; w: number } | null>(null);
 
   const data = useMemo(() => {
@@ -29,7 +34,9 @@ const MesoHeatmapInner: React.FC<{ program: UserProgram; dir: string; onToast?: 
     if (weeks.length === 0) return null;
     const lmByMuscle: Record<string, { mev: number; mav: number; mrv: number }> = {};
     for (const m of MUSCLES) {
-      const lm = getVolumeLandmarks(level, m);
+      // ББ-теплокарта: персональные ориентиры при завершённой MEV-калибровке, иначе популяционные.
+      // ARM/COMBAT (applyMevCalibration === false) всегда на популяционных.
+      const lm = applyMevCalibration === false ? getVolumeLandmarks(level, m) : manualLandmarksFor(level, m);
       if (lm) lmByMuscle[m] = { mev: lm.mev, mav: lm.mav, mrv: lm.mrv };
     }
     const grid: Record<string, number[]> = {};
@@ -44,7 +51,8 @@ const MesoHeatmapInner: React.FC<{ program: UserProgram; dir: string; onToast?: 
       }
     }
     return { weeks: weeks.length, grid, lmByMuscle };
-  }, [program, dir]);
+    // calVersion в зависимостях: калибровка MEV живёт в localStorage вне React-пропсов.
+  }, [program, dir, calVersion, applyMevCalibration]);
 
   if (!data) return null;
   const { weeks, grid, lmByMuscle } = data;

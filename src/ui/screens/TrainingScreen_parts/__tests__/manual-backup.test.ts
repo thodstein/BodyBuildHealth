@@ -362,6 +362,40 @@ describe('collectManualBackup — состав бэкапа', () => {
     expect(result.error).toBeNull();
     expect(target.getItem(USER_PROGRAMS_KEY)).toBe(backup!.keys[USER_PROGRAMS_KEY]);
   });
+
+  it('симметрия бюджета: sum(key+value) = 8 МБ проходит collect/parse/restore, +1 символ отклоняется уже на parse', () => {
+    const targetChars = MANUAL_BACKUP_TOTAL_MAX_BYTES / 2 - USER_PROGRAMS_KEY.length;
+    const program = makeProgram('prog_exact_budget');
+    program.bb!.weeks[0].sessions[0].blocks[0].comment = '';
+    const emptyLen = JSON.stringify([program]).length;
+    program.bb!.weeks[0].sessions[0].blocks[0].comment = 'x'.repeat(targetChars - emptyLen);
+    const programsValue = JSON.stringify([program]);
+    expect(programsValue.length).toBe(targetChars);
+    expect(manualBackupBytes(USER_PROGRAMS_KEY) + manualBackupBytes(programsValue)).toBe(MANUAL_BACKUP_TOTAL_MAX_BYTES);
+
+    const storage = new FakeStorage();
+    storage.setItem(USER_PROGRAMS_KEY, programsValue);
+    const collected = collectManualBackup(storage, () => '2026-12-04T00:00:00.000Z');
+    expect(collected).not.toBeNull();
+    expect(collected!.oversize).toBeUndefined();
+    expect(collected!.keys[USER_PROGRAMS_KEY]).toBe(programsValue);
+
+    const parsed = parseManualBackup(JSON.stringify(collected));
+    expect(parsed.error).toBeNull();
+    expect(parsed.backup).not.toBeNull();
+
+    const target = new FakeStorage();
+    target.quotaBytes = MANUAL_BACKUP_TOTAL_MAX_BYTES;
+    const restored = restoreManualBackup(parsed.backup!, target);
+    expect(restored.error).toBeNull();
+    expect(target.getItem(USER_PROGRAMS_KEY)).toBe(programsValue);
+
+    const over = parseManualBackup(
+      JSON.stringify({ ...collected, keys: { [USER_PROGRAMS_KEY]: programsValue + ' ' } }),
+    );
+    expect(over.backup).toBeNull();
+    expect(over.error).toContain('8,0 МБ');
+  });
 });
 
 describe('parseManualBackup — формат, allowlist и битые данные', () => {
@@ -491,12 +525,14 @@ describe('гейт размера файла — запас поверх UTF-16 
     const program = makeProgram();
     program.bb!.weeks[0].sessions[0].blocks[0].comment = '';
     const emptyLen = JSON.stringify([program]).length;
-    const maxChars = Math.floor(MANUAL_BACKUP_TOTAL_MAX_BYTES / 2) - emptyLen;
+    // Бюджет считает ключ+значение: оставляем место под имя `he_user_programs`.
+    const maxChars = Math.floor(MANUAL_BACKUP_TOTAL_MAX_BYTES / 2) - USER_PROGRAMS_KEY.length - emptyLen;
     expect(maxChars).toBeGreaterThan(4_000_000);
     program.bb!.weeks[0].sessions[0].blocks[0].comment = 'я'.repeat(maxChars);
     const programsValue = JSON.stringify([program]);
-    expect(manualBackupBytes(programsValue)).toBeLessThanOrEqual(MANUAL_BACKUP_TOTAL_MAX_BYTES);
-    expect(manualBackupBytes(programsValue)).toBeGreaterThan(MANUAL_BACKUP_TOTAL_MAX_BYTES - 16);
+    const entryBytes = manualBackupBytes(USER_PROGRAMS_KEY) + manualBackupBytes(programsValue);
+    expect(entryBytes).toBeLessThanOrEqual(MANUAL_BACKUP_TOTAL_MAX_BYTES);
+    expect(entryBytes).toBeGreaterThan(MANUAL_BACKUP_TOTAL_MAX_BYTES - 16);
 
     const backup: ManualBackup = {
       app: 'bodybuildhealth',

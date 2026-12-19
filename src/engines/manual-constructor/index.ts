@@ -16,3 +16,4 @@ export * from './manual-periodization-pro.engine';
 export * from './manual-export-pro.engine';
 export * from './manual-dup.engine';
 export * from './manual-weekly-metrics';
+export * from './manual-landmarks';

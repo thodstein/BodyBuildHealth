@@ -11,8 +11,9 @@
  *    `he_planner_checkpoints`, `he_pl_runtime`, `he_pl_runtime_src` и
  *    `he_editor_history:*`;
  *  • значения — только строки; лимиты считаются в UTF-16 байтах (`length * 2`),
- *    как квоту считает localStorage: 4 МБ на значение и 8 МБ на весь бэкап.
- *    Массив программ не режем по 4 МБ — бэкап без него бесполезен;
+ *    как квоту считает localStorage: 4 МБ на запись (ключ+значение) и 8 МБ
+ *    на весь бэкап (ключи+значения). Массив программ не режем по 4 МБ — бэкап
+ *    без него бесполезен;
  *  • restore атомарен: сначала снимаем снапшот allowlisted-ключей, проверяем
  *    свободное место, удаляем сирот (чекпоинты/рантайм/история, которых нет
  *    в бэкапе) ДО записи — чтобы освободить место для preflight, — и только
@@ -26,7 +27,13 @@
  *  • ничего не пишем молча: collect возвращает `oversize[]`, restore —
  *    `restored/skipped/removed/droppedCheckpoints/error/rolledBack`.
  */
-import { CHECKPOINTS_KEY, isCheckpoint, sanitizeCheckpoints, trimCheckpoints } from './checkpoints';
+import {
+  CHECKPOINTS_KEY,
+  MAX_CHECKPOINT_BYTES,
+  isCheckpoint,
+  sanitizeCheckpoints,
+  trimCheckpoints,
+} from './checkpoints';
 import type { ProgramCheckpoint } from './checkpoints';
 import { UNDO_HISTORY_KEY, notifyEditorHistoryChanged } from './hooks/program-undo-history';
 import { PL_RUNTIME_KEY, notifyPlRuntimeSaved } from '../../../core/pl-runtime-events';
@@ -44,16 +51,16 @@ export { CHECKPOINTS_KEY, PL_RUNTIME_KEY, PL_RUNTIME_SRC_KEY };
 /** Undo-история скоупится по id программы: `he_editor_history:<id>`. */
 export const MANUAL_BACKUP_HISTORY_PREFIX = `${UNDO_HISTORY_KEY}:`;
 
-/** Лимит одного значения — 4 МБ UTF-16 (~2 млн символов). */
+/** Лимит одной записи (ключ + значение) — 4 МБ UTF-16 (~2 млн символов). */
 export const MANUAL_BACKUP_VALUE_MAX_BYTES = 4 * 1024 * 1024;
-/** Суммарный лимит всех значений бэкапа — 8 МБ UTF-16 (~4 млн символов). */
+/** Суммарный лимит всех записей (ключи + значения) бэкапа — 8 МБ UTF-16 (~4 млн символов). */
 export const MANUAL_BACKUP_TOTAL_MAX_BYTES = 8 * 1024 * 1024;
 /** Максимум программ в одном бэкапе — как лимит хранилища (`he_user_programs`). */
 export const MANUAL_BACKUP_MAX_PROGRAMS = 30;
 /** Файл бэкапа больше 16 МБ не читаем: `file.text()` на нём подвешивает APK-WebView.
- *  Это запас поверх бюджета значений: лимит 8 МБ считается в UTF-16 байтах
+ *  Это запас поверх бюджета записей (ключи+значения): лимит 8 МБ считается в UTF-16 байтах
  *  (`length * 2`), а UTF-8 файла для кириллицы/иероглифов и JSON-экранирования
- *  может быть в 1,5–2 раза больше. Реальные лимиты значений проверяет
+ *  может быть в 1,5–2 раза больше. Реальные лимиты проверяет
  *  `parseManualBackup`, гейт файла — только защита от гигантских файлов. */
 export const MANUAL_BACKUP_FILE_MAX_BYTES = MANUAL_BACKUP_TOTAL_MAX_BYTES * 2;
 /** Оценка квоты localStorage в UTF-16 байтах: ~5 млн символов, как в Chromium. */
@@ -184,19 +191,21 @@ export function collectManualBackup(
       droppedPrograms = filtered.dropped;
       sawPrograms = true;
     }
-    const bytes = manualBackupBytes(value);
+    // Бюджет localStorage считает и имя, и значение ключа — экспорт/парс/restore
+    // должны сходиться на одной границе.
+    const entryBytes = manualBackupBytes(key) + manualBackupBytes(value);
     // Массив программ не режем по 4 МБ: если он физически лежит в localStorage,
     // бэкап без него бесполезен. Для него действует только общий бюджет.
-    if (key !== USER_PROGRAMS_KEY && bytes > MANUAL_BACKUP_VALUE_MAX_BYTES) {
+    if (key !== USER_PROGRAMS_KEY && entryBytes > MANUAL_BACKUP_VALUE_MAX_BYTES) {
       oversize.push(key);
       continue;
     }
-    if (total + bytes > MANUAL_BACKUP_TOTAL_MAX_BYTES) {
+    if (total + entryBytes > MANUAL_BACKUP_TOTAL_MAX_BYTES) {
       oversize.push(key);
       continue;
     }
     keys[key] = value;
-    total += bytes;
+    total += entryBytes;
   }
 
   if (!sawPrograms) return null;
@@ -400,15 +409,15 @@ export function parseManualBackup(text: string): ManualBackupParseResult {
       prepared = checkpoints.value;
       droppedCheckpoints += checkpoints.dropped;
     }
-    const bytes = manualBackupBytes(prepared);
+    const entryBytes = manualBackupBytes(key) + manualBackupBytes(prepared);
     const limit = key === USER_PROGRAMS_KEY ? MANUAL_BACKUP_TOTAL_MAX_BYTES : MANUAL_BACKUP_VALUE_MAX_BYTES;
-    if (bytes > limit) {
+    if (entryBytes > limit) {
       return {
         backup: null,
-        error: `Значение «${key}» (${manualBackupMb(bytes)} МБ) больше лимита ${manualBackupMb(limit)} МБ — такой бэкап не восстанавливаем.`,
+        error: `Значение «${key}» (${manualBackupMb(entryBytes)} МБ) больше лимита ${manualBackupMb(limit)} МБ — такой бэкап не восстанавливаем.`,
       };
     }
-    total += bytes;
+    total += entryBytes;
     if (total > MANUAL_BACKUP_TOTAL_MAX_BYTES) {
       return {
         backup: null,
@@ -672,8 +681,30 @@ function mergePartialCheckpoints(
       error: 'Не удалось прочитать текущие контрольные точки — восстановление отменено, данные не тронуты.',
     };
   }
-  const combined = trimCheckpoints([...backupPoints, ...localKept]);
-  return { value: JSON.stringify(combined.points), dropped: dropped + combined.dropped, include: true, error: null };
+  // Partial-режим: точки невыбранных локальных программ защищаем от вытеснения
+  // общим бюджетом 1 МБ. Сначала укладываем их по собственным лимитам (20/1 МБ),
+  // затем добавляем точки выбранных программ и при переполнении режем только их.
+  const localTrimmed = trimCheckpoints(localKept);
+  const backupTrimmed = trimCheckpoints(backupPoints);
+  const merged = [...backupTrimmed.points, ...localTrimmed.points].sort((a, b) =>
+    a.at < b.at ? 1 : a.at > b.at ? -1 : 0,
+  );
+  let mergedDropped = localTrimmed.dropped + backupTrimmed.dropped;
+  let serialized = JSON.stringify(merged);
+  while (serialized.length * 2 > MAX_CHECKPOINT_BYTES) {
+    let dropIndex = -1;
+    for (let i = merged.length - 1; i >= 0; i -= 1) {
+      if (!selectedIds.has(String(merged[i].programId))) continue;
+      dropIndex = i;
+      break;
+    }
+    // Защищённые локальные точки уже уложены в лимит — если резать больше нечего, стоп.
+    if (dropIndex < 0) break;
+    merged.splice(dropIndex, 1);
+    mergedDropped += 1;
+    serialized = JSON.stringify(merged);
+  }
+  return { value: serialized, dropped: dropped + mergedDropped, include: true, error: null };
 }
 
 /** Снапшот текущих allowlisted-ключей: без него откат после ошибки невозможен. */
@@ -886,12 +917,12 @@ export function restoreManualBackup(
       } else {
         restoredProgramIds = backupProgramIds(backup);
       }
-      const bytes = manualBackupBytes(prepared);
-      if (bytes > MANUAL_BACKUP_TOTAL_MAX_BYTES) {
-        oversizeKey = { key, bytes };
+      const entryBytes = manualBackupBytes(key) + manualBackupBytes(prepared);
+      if (entryBytes > MANUAL_BACKUP_TOTAL_MAX_BYTES) {
+        oversizeKey = { key, bytes: entryBytes };
         break;
       }
-      backupBytes += manualBackupBytes(key) + bytes;
+      backupBytes += entryBytes;
       entries.push([key, prepared]);
       continue;
     }
@@ -916,24 +947,24 @@ export function restoreManualBackup(
           ignored.push(key);
           continue;
         }
-        const bytes = manualBackupBytes(merged.value);
-        if (bytes > MANUAL_BACKUP_VALUE_MAX_BYTES) {
-          oversizeKey = { key, bytes };
+        const entryBytes = manualBackupBytes(key) + manualBackupBytes(merged.value);
+        if (entryBytes > MANUAL_BACKUP_VALUE_MAX_BYTES) {
+          oversizeKey = { key, bytes: entryBytes };
           break;
         }
-        backupBytes += manualBackupBytes(key) + bytes;
+        backupBytes += entryBytes;
         entries.push([key, merged.value]);
         continue;
       }
       const checkpoints = prepareRestoredCheckpoints(value);
       const prepared = checkpoints.value;
       droppedCheckpoints += checkpoints.dropped;
-      const bytes = manualBackupBytes(prepared);
-      if (bytes > MANUAL_BACKUP_VALUE_MAX_BYTES) {
-        oversizeKey = { key, bytes };
+      const entryBytes = manualBackupBytes(key) + manualBackupBytes(prepared);
+      if (entryBytes > MANUAL_BACKUP_VALUE_MAX_BYTES) {
+        oversizeKey = { key, bytes: entryBytes };
         break;
       }
-      backupBytes += manualBackupBytes(key) + bytes;
+      backupBytes += entryBytes;
       entries.push([key, prepared]);
       continue;
     }
@@ -943,12 +974,12 @@ export function restoreManualBackup(
         ignored.push(key);
         continue;
       }
-      const bytes = manualBackupBytes(value);
-      if (bytes > MANUAL_BACKUP_VALUE_MAX_BYTES) {
-        oversizeKey = { key, bytes };
+      const entryBytes = manualBackupBytes(key) + manualBackupBytes(value);
+      if (entryBytes > MANUAL_BACKUP_VALUE_MAX_BYTES) {
+        oversizeKey = { key, bytes: entryBytes };
         break;
       }
-      backupBytes += manualBackupBytes(key) + bytes;
+      backupBytes += entryBytes;
       entries.push([key, value]);
       continue;
     }
@@ -962,12 +993,12 @@ export function restoreManualBackup(
       ignored.push(key);
       continue;
     }
-    const bytes = manualBackupBytes(value);
-    if (bytes > MANUAL_BACKUP_VALUE_MAX_BYTES) {
-      oversizeKey = { key, bytes };
+    const entryBytes = manualBackupBytes(key) + manualBackupBytes(value);
+    if (entryBytes > MANUAL_BACKUP_VALUE_MAX_BYTES) {
+      oversizeKey = { key, bytes: entryBytes };
       break;
     }
-    backupBytes += manualBackupBytes(key) + bytes;
+    backupBytes += entryBytes;
     entries.push([key, value]);
   }
 

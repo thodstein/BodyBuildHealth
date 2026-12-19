@@ -775,6 +775,41 @@ describe('PLEditor: reorder — no-op drop, смешанные MIME, фокус 
     expect(onBody).not.toHaveBeenCalled();
   });
 
+  it('битый payload индексов (пустой сегмент, нечисловой, нецелый) игнорируется без перестановки и ошибок', () => {
+    const onBody = vi.fn();
+
+    const weeks = render(<PlHarness initial={weeksFixture()} onBody={onBody} />);
+    const weekTarget = weekCards(weeks.container)[2];
+    for (const raw of ['1:', ':1', 'a:b:c', '-1', '1.5', '0x1', ' 1', '1 ']) {
+      const dt = makeDataTransfer({ [MIME.week]: raw, 'text/plain': raw });
+      fireEvent.dragOver(weekTarget, { dataTransfer: dt });
+      fireEvent.drop(weekTarget, { dataTransfer: dt });
+    }
+    expect(onBody).not.toHaveBeenCalled();
+    weeks.unmount();
+
+    const days = render(<PlHarness initial={daysFixture()} onBody={onBody} />);
+    expandWeek(1);
+    const dayTarget = dayCards(days.container)[2];
+    for (const raw of ['0:', ':0', 'a:b', '0:1.5', '0: 1', '0x0:0', '0:0 ']) {
+      const dt = makeDataTransfer({ [MIME.day]: raw, 'text/plain': raw });
+      fireEvent.dragOver(dayTarget, { dataTransfer: dt });
+      fireEvent.drop(dayTarget, { dataTransfer: dt });
+    }
+    expect(onBody).not.toHaveBeenCalled();
+    days.unmount();
+
+    const exercises = render(<PlHarness initial={exercisesFixture()} onBody={onBody} />);
+    expandWeek(1);
+    const exTarget = dayCards(exercises.container)[0].querySelectorAll<HTMLElement>('.editor-exercise-card')[2];
+    for (const raw of ['0:0:', ':0:0', 'a:b:c', '1:2', '1:', '0:0:1.5', '0: 0: 0', '0x0:0:0', '0:0:0 ']) {
+      const dt = makeDataTransfer({ [MIME.exercise]: raw, 'text/plain': raw });
+      fireEvent.dragOver(exTarget, { dataTransfer: dt });
+      fireEvent.drop(exTarget, { dataTransfer: dt });
+    }
+    expect(onBody).not.toHaveBeenCalled();
+  });
+
   it('обычная правка после keyboard-move не перехватывает фокус', () => {
     const onBody = vi.fn();
     const { container } = render(<PlHarness initial={exercisesFixture()} onBody={onBody} />);

@@ -50,7 +50,8 @@ export interface MEVCalibration {
   userMrvByMuscle?: Record<string, number>;
 }
 
-const STORAGE_KEY = 'he_bb_mev_calibration';
+export const MEV_CALIBRATION_STORAGE_KEY = 'he_bb_mev_calibration';
+const STORAGE_KEY = MEV_CALIBRATION_STORAGE_KEY;
 
 function clamp01to5(v: unknown): number {
   const n = Number(v);
@@ -76,7 +77,11 @@ export function startSetsForCalibration(level: string, muscles: string[]): Recor
 }
 
 /** Новый протокол калибровки. */
-export function buildMEVCalibration(level: string, muscles: string[], startedAt = new Date().toISOString()): MEVCalibration {
+export function buildMEVCalibration(
+  level: string,
+  muscles: string[],
+  startedAt = new Date().toISOString(),
+): MEVCalibration {
   return {
     id: `mev-${Date.now()}`,
     level,
@@ -88,17 +93,25 @@ export function buildMEVCalibration(level: string, muscles: string[], startedAt 
 
 /** Добавить неделю протокола; при 2 подряд деградациях — авто-разрешение. */
 export function recordMEVCalibrationWeek(cal: MEVCalibration, signal: MEVSignal, weekNumber?: number): MEVCalibration {
-  const weekNo = weekNumber || (cal.weeks.length + 1);
-  const completed = !!signal && (Number.isFinite(signal.pump) || Number.isFinite(signal.soreness) || Number.isFinite(signal.performance));
+  const weekNo = weekNumber || cal.weeks.length + 1;
+  const completed =
+    !!signal &&
+    (Number.isFinite(signal.pump) || Number.isFinite(signal.soreness) || Number.isFinite(signal.performance));
   const next: MEVCalibration = {
     ...cal,
     weeks: [
       ...cal.weeks,
-      { weekNumber: weekNo, signal: completed ? {
-        pump: clamp01to5(signal?.pump),
-        soreness: clamp01to5(signal?.soreness),
-        performance: clamp01to5(signal?.performance),
-      } : { pump: 0, soreness: 0, performance: 0 }, completed },
+      {
+        weekNumber: weekNo,
+        signal: completed
+          ? {
+              pump: clamp01to5(signal?.pump),
+              soreness: clamp01to5(signal?.soreness),
+              performance: clamp01to5(signal?.performance),
+            }
+          : { pump: 0, soreness: 0, performance: 0 },
+        completed,
+      },
     ],
   };
   // Две подряд недели деградации → авто-фиксация MEV.
@@ -136,7 +149,10 @@ export function isMEVCalibrationComplete(cal: MEVCalibration | null | undefined)
 }
 
 /** Текущее состояние протокола (сколько недель заполнено / заполнено ли мезо). */
-export function mevCalibrationProgress(cal: MEVCalibration | null | undefined): { weeksDone: number; resolved: boolean } {
+export function mevCalibrationProgress(cal: MEVCalibration | null | undefined): {
+  weeksDone: number;
+  resolved: boolean;
+} {
   if (!cal) return { weeksDone: 0, resolved: false };
   return { weeksDone: cal.weeks.length, resolved: !!cal.resolvedAt };
 }
@@ -162,12 +178,14 @@ export function personalLandmarksFor(
   const mev = Math.max(2, Math.round(userMev as number));
   const explicitMav = cal?.userMavByMuscle?.[canon];
   const explicitMrv = cal?.userMrvByMuscle?.[canon];
-  const mav = Number.isFinite(explicitMav) && (explicitMav as number) > 0
-    ? Math.max(mev + 1, Math.round(explicitMav as number))
-    : Math.max(mev + 1, Math.round(table.mav * ratio));
-  const mrv = Number.isFinite(explicitMrv) && (explicitMrv as number) > 0
-    ? Math.max(mav + 1, Math.round(explicitMrv as number))
-    : Math.max(mav + 1, Math.round(table.mrv * ratio));
+  const mav =
+    Number.isFinite(explicitMav) && (explicitMav as number) > 0
+      ? Math.max(mev + 1, Math.round(explicitMav as number))
+      : Math.max(mev + 1, Math.round(table.mav * ratio));
+  const mrv =
+    Number.isFinite(explicitMrv) && (explicitMrv as number) > 0
+      ? Math.max(mav + 1, Math.round(explicitMrv as number))
+      : Math.max(mav + 1, Math.round(table.mrv * ratio));
   // Потолок: не выше +30% популяционного MRV (защита капов), сохраняем инвариант mev <= mav <= mrv.
   const cap = Math.round(table.mrv * 1.3);
   const mrvFinal = Math.min(cap, mrv);
@@ -244,6 +262,8 @@ export interface DiaryVolumeInferenceResult {
   confidence: 'low' | 'medium' | 'high';
   notes: string[];
   suggestedCalibration: MEVCalibration;
+  /** Сколько тренировок реально попало в окно инференса (свежие); 0 — дневник пуст/устарел. */
+  recentSessionsAnalyzed: number;
 }
 
 /**
@@ -252,13 +272,20 @@ export interface DiaryVolumeInferenceResult {
  * частоту RIR <= 1 (признак перегрузки/околоотказа) и прирост e1RM.
  */
 export function inferPersonalVolumeFromDiary(
-  sessions: Array<{ date?: string; exercises?: Array<{ muscle?: string; muscleGroup?: string; sets?: Array<{ weightKg?: number; weight?: number; reps?: number; rir?: number }> }> }>,
+  sessions: Array<{
+    date?: string;
+    exercises?: Array<{
+      muscle?: string;
+      muscleGroup?: string;
+      sets?: Array<{ weightKg?: number; weight?: number; reps?: number; rir?: number }>;
+    }>;
+  }>,
   weeksWindow = 8,
   level: string = 'intermediate',
 ): DiaryVolumeInferenceResult {
   const safeWindow = Math.max(1, Math.min(16, Math.round(weeksWindow || 8)));
   const cutoffMs = Date.now() - safeWindow * 7 * 86400 * 1000;
-  const recent = (Array.isArray(sessions) ? sessions : []).filter(s => {
+  const recent = (Array.isArray(sessions) ? sessions : []).filter((s) => {
     if (!s || !Array.isArray(s.exercises)) return false;
     if (!s.date) return true;
     const ms = Date.parse(String(s.date).slice(0, 10));
@@ -281,7 +308,9 @@ export function inferPersonalVolumeFromDiary(
       const setsArr = Array.isArray(ex.sets) ? ex.sets : [];
       if (setsArr.length === 0) continue;
       muscleWeekSets.set(canon, (muscleWeekSets.get(canon) || 0) + setsArr.length);
-      const exKey = `${canon}::${String((ex as any).exerciseId || (ex as any).name || (ex as any).exerciseName || canon).toLowerCase().trim()}`;
+      const exKey = `${canon}::${String((ex as any).exerciseId || (ex as any).name || (ex as any).exerciseName || canon)
+        .toLowerCase()
+        .trim()}`;
       for (const st of setsArr) {
         const w = Number(st?.weightKg ?? (st as any)?.weight ?? 0);
         const r = Number(st?.reps ?? 0);
@@ -314,14 +343,16 @@ export function inferPersonalVolumeFromDiary(
   }
 
   const parsedDates = ordered
-    .map(s => (s.date ? Date.parse(String(s.date).slice(0, 10)) : NaN))
-    .filter(ms => Number.isFinite(ms));
-  const spanDays = parsedDates.length >= 2
-    ? Math.max(1, Math.round((Math.max(...parsedDates) - Math.min(...parsedDates)) / 86400000) + 1)
-    : 0;
-  const weeksObserved = spanDays > 0
-    ? Math.max(1, Math.min(safeWindow, Math.ceil(spanDays / 7)))
-    : Math.max(1, Math.min(safeWindow, Math.ceil(ordered.length / 3) || 1));
+    .map((s) => (s.date ? Date.parse(String(s.date).slice(0, 10)) : NaN))
+    .filter((ms) => Number.isFinite(ms));
+  const spanDays =
+    parsedDates.length >= 2
+      ? Math.max(1, Math.round((Math.max(...parsedDates) - Math.min(...parsedDates)) / 86400000) + 1)
+      : 0;
+  const weeksObserved =
+    spanDays > 0
+      ? Math.max(1, Math.min(safeWindow, Math.ceil(spanDays / 7)))
+      : Math.max(1, Math.min(safeWindow, Math.ceil(ordered.length / 3) || 1));
 
   const adjustedLandmarks: Record<string, { mev: number; mav: number; mrv: number }> = {};
   const userMevByMuscle: Record<string, number> = {};
@@ -333,9 +364,8 @@ export function inferPersonalVolumeFromDiary(
     const base = getVolumeLandmarks(level, m) || { mev: 6, mav: 12, mrv: 18 };
     const totalSets = muscleWeekSets.get(m) || 0;
     const weeklyAvg = totalSets / weeksObserved;
-    const lowRirShare = (muscleRirTotal.get(m) || 0) > 0
-      ? (muscleRirLow.get(m) || 0) / (muscleRirTotal.get(m) || 1)
-      : 0;
+    const lowRirShare =
+      (muscleRirTotal.get(m) || 0) > 0 ? (muscleRirLow.get(m) || 0) / (muscleRirTotal.get(m) || 1) : 0;
     const gains = gainsByMuscle.get(m) || [];
     const sortedGains = [...gains].sort((a, b) => a - b);
     const e1rmGain = sortedGains.length > 0 ? sortedGains[Math.floor(sortedGains.length / 2)] : 0;
@@ -348,7 +378,9 @@ export function inferPersonalVolumeFromDiary(
       if (e1rmGain >= 0.03 && weeklyAvg <= base.mav) {
         mev = Math.max(2, Math.min(base.mav - 2, Math.round(weeklyAvg * 0.75)));
         mav = Math.max(mev + 2, Math.round((base.mav + weeklyAvg) / 2));
-        notes.push(`${m}: прогресс e1RM +${Math.round(e1rmGain * 100)}% при ~${weeklyAvg.toFixed(1)} сет/нед → MEV=${mev}`);
+        notes.push(
+          `${m}: прогресс e1RM +${Math.round(e1rmGain * 100)}% при ~${weeklyAvg.toFixed(1)} сет/нед → MEV=${mev}`,
+        );
       } else if (lowRirShare > 0.5 && e1rmGain <= 0) {
         mrv = Math.max(base.mev + 2, Math.round(base.mrv * 0.85));
         mav = Math.min(mrv - 1, base.mav);
@@ -367,18 +399,20 @@ export function inferPersonalVolumeFromDiary(
     userMrvByMuscle[m] = clampedMrv;
   }
 
-  const confidence: 'low' | 'medium' | 'high' =
-    ordered.length >= 12 ? 'high' : ordered.length >= 5 ? 'medium' : 'low';
+  const confidence: 'low' | 'medium' | 'high' = ordered.length >= 12 ? 'high' : ordered.length >= 5 ? 'medium' : 'low';
   if (notes.length === 0) {
-    notes.push(ordered.length === 0
-      ? 'Дневник пуст — использованы популяционные ориентиры уровня.'
-      : `Проанализировано ${ordered.length} тренировок: серьёзных отклонений от базовых норм не выявлено.`);
+    notes.push(
+      ordered.length === 0
+        ? 'Дневник пуст — использованы популяционные ориентиры уровня.'
+        : `Проанализировано ${ordered.length} тренировок: серьёзных отклонений от базовых норм не выявлено.`,
+    );
   }
 
   return {
     adjustedLandmarks,
     confidence,
     notes,
+    recentSessionsAnalyzed: ordered.length,
     suggestedCalibration: {
       id: `diary-mev-${Date.now()}`,
       level,
@@ -420,18 +454,50 @@ export function calibrateFromCompletedMesocycles(
   opts?: { minWeeks?: number; persist?: boolean },
 ): MesocycleAutoCalibrationResult {
   const minWeeks = Math.max(4, Math.min(24, Math.round(opts?.minWeeks ?? 8)));
-  const ordered = (Array.isArray(sessions) ? sessions : [])
+  const allOrdered = (Array.isArray(sessions) ? sessions : [])
     .filter((s) => s && Array.isArray(s.exercises) && s.exercises.length > 0)
     .slice()
     .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
 
-  const parsedMs = ordered.map((s) => (s.date ? Date.parse(String(s.date).slice(0, 10)) : NaN)).filter(Number.isFinite);
-  const spanDays = parsedMs.length >= 2 ? Math.max(1, Math.round((Math.max(...parsedMs) - Math.min(...parsedMs)) / 86400000) + 1) : 0;
-  const spanWeeks = spanDays > 0 ? Math.max(1, Math.ceil(spanDays / 7)) : Math.max(1, Math.ceil(ordered.length / 3));
-  const mesocyclesAnalyzed = ordered.length < 4 ? 0 : Math.max(1, Math.floor(Math.max(spanWeeks, Math.ceil(ordered.length / 3)) / 4));
+  // «Свежесть» определяется без оглядки на всю историю: только последние 16 недель от now.
+  // Устаревшие записи не влияют на окно инференса и метрики.
+  const nowMs = Date.now();
+  const MAX_WINDOW_MS = 16 * 7 * 86400000;
+  const fresh = allOrdered.filter((s) => {
+    if (!s.date) return true;
+    const ms = Date.parse(String(s.date).slice(0, 10));
+    return !Number.isFinite(ms) || ms >= nowMs - MAX_WINDOW_MS;
+  });
+  // Окно инференса по свежему спану (minWeeks..16 недель), затем ordered — строго внутри окна.
+  const freshParsed = fresh
+    .map((s) => (s.date ? Date.parse(String(s.date).slice(0, 10)) : NaN))
+    .filter(Number.isFinite);
+  const freshSpanDays =
+    freshParsed.length >= 2
+      ? Math.max(1, Math.round((Math.max(...freshParsed) - Math.min(...freshParsed)) / 86400000) + 1)
+      : 0;
+  const freshSpanWeeks =
+    freshSpanDays > 0 ? Math.max(1, Math.ceil(freshSpanDays / 7)) : Math.max(1, Math.ceil(fresh.length / 3));
+  const rawWindowWeeks = Math.max(minWeeks, Math.min(24, freshSpanWeeks));
+  const safeWindowWeeks = Math.max(1, Math.min(16, Math.round(rawWindowWeeks || 8)));
+  const cutoffMs = nowMs - safeWindowWeeks * 7 * 86400000;
+  // Свежие сессии в окне инференса: по ним считаются span/мезоциклы/кросс-мезо/confidence/persist.
+  const ordered = allOrdered.filter((s) => {
+    if (!s.date) return true;
+    const ms = Date.parse(String(s.date).slice(0, 10));
+    return !Number.isFinite(ms) || ms >= cutoffMs;
+  });
 
-  const windowWeeks = Math.max(minWeeks, Math.min(24, spanWeeks));
-  const baseInference = inferPersonalVolumeFromDiary(ordered, windowWeeks, level);
+  const parsedMs = ordered.map((s) => (s.date ? Date.parse(String(s.date).slice(0, 10)) : NaN)).filter(Number.isFinite);
+  const spanDays =
+    parsedMs.length >= 2 ? Math.max(1, Math.round((Math.max(...parsedMs) - Math.min(...parsedMs)) / 86400000) + 1) : 0;
+  const spanWeeks = spanDays > 0 ? Math.max(1, Math.ceil(spanDays / 7)) : Math.max(1, Math.ceil(ordered.length / 3));
+  const mesocyclesAnalyzed =
+    ordered.length < 4 ? 0 : Math.max(1, Math.floor(Math.max(spanWeeks, Math.ceil(ordered.length / 3)) / 4));
+
+  // Передаём уже клампнутое окно: внутренний cutoff inferPersonalVolumeFromDiary совпадает с внешним,
+  // поэтому recentSessionsAnalyzed === ordered.length.
+  const baseInference = inferPersonalVolumeFromDiary(ordered, safeWindowWeeks, level);
 
   // Кросс-мезо тренд: сравниваем 1-й блок (ранний) с последним блоком при >= 2 мезоциклах.
   const refinedLandmarks: Record<string, { mev: number; mav: number; mrv: number }> = {
@@ -441,8 +507,10 @@ export function calibrateFromCompletedMesocycles(
 
   if (mesocyclesAnalyzed >= 2 && ordered.length >= 8) {
     const splitAt = Math.floor(ordered.length / 2);
-    const earlyInf = inferPersonalVolumeFromDiary(ordered.slice(0, splitAt), Math.max(4, Math.floor(windowWeeks / 2)), level);
-    const lateInf = inferPersonalVolumeFromDiary(ordered.slice(splitAt), Math.max(4, Math.ceil(windowWeeks / 2)), level);
+    // Оба среза — с тем же окном, что и у ordered: иначе cutoff от now отсекает ранний срез целиком
+    // (сравнение шло бы с популяцией, а не с ранним мезоциклом); weeksObserved считается от спана среза.
+    const earlyInf = inferPersonalVolumeFromDiary(ordered.slice(0, splitAt), safeWindowWeeks, level);
+    const lateInf = inferPersonalVolumeFromDiary(ordered.slice(splitAt), safeWindowWeeks, level);
 
     for (const m of allCalibrationMuscles(level)) {
       const base = getVolumeLandmarks(level, m) || { mev: 6, mav: 12, mrv: 18 };
@@ -497,5 +565,6 @@ export function calibrateFromCompletedMesocycles(
     suggestedCalibration: baseInference.suggestedCalibration,
     mesocyclesAnalyzed,
     persisted,
+    recentSessionsAnalyzed: baseInference.recentSessionsAnalyzed,
   };
 }

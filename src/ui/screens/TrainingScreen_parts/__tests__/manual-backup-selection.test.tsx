@@ -543,6 +543,43 @@ describe('restoreManualBackup — selection: категории, сироты и
     expect(target.getItem(CHECKPOINTS_KEY)).toBe(localCp);
   });
 
+  it('частичный выбор: точки невыбранной программы защищены от вытеснения большими точками выбранной из файла', () => {
+    const bigProgram = (id: string, title: string, chars: number, fill: string): UserProgram => {
+      const program = makeProgram(id, title);
+      program.bb!.weeks[0].sessions[0].blocks[0].comment = fill.repeat(chars);
+      return program;
+    };
+    const pAold = makeProgram('pA', 'A old');
+    const pB = makeProgram('pB', 'B local');
+    const localB = makeCheckpoint('cp_local_B', bigProgram('pB', 'B local', 240_000, 'b'));
+    localB.at = '2026-12-01T10:00:00.000Z';
+    const backupA = makeCheckpoint('cp_backup_A', bigProgram('pA', 'A new', 260_000, 'a'));
+    backupA.at = '2026-12-02T10:00:00.000Z';
+    // Каждая точка по отдельности влезает в 1 МБ, вместе — уже нет; точка из файла новее.
+    expect(JSON.stringify([localB]).length * 2).toBeLessThanOrEqual(1_000_000);
+    expect(JSON.stringify([backupA]).length * 2).toBeLessThanOrEqual(1_000_000);
+    expect(JSON.stringify([backupA, localB]).length * 2).toBeGreaterThan(1_000_000);
+
+    const target = new FakeStorage();
+    target.setItem(USER_PROGRAMS_KEY, JSON.stringify([pAold, pB]));
+    target.setItem(CHECKPOINTS_KEY, JSON.stringify([localB]));
+    const backup = makeBackup({
+      [USER_PROGRAMS_KEY]: JSON.stringify([makeProgram('pA', 'A new')]),
+      [CHECKPOINTS_KEY]: JSON.stringify([backupA]),
+    });
+
+    const result = restoreManualBackup(backup, target, {
+      selection: { programs: ['pA'], checkpoints: true, runtime: false, history: false },
+    });
+
+    expect(result.error).toBeNull();
+    const stored = JSON.parse(target.getItem(CHECKPOINTS_KEY)!) as Array<{ id: string; programId: string }>;
+    expect(stored.map((cp) => cp.id)).toEqual(['cp_local_B']);
+    expect(stored[0].programId).toBe('pB');
+    expect(JSON.stringify(stored).length * 2).toBeLessThanOrEqual(1_000_000);
+    expect(result.droppedCheckpoints).toBeGreaterThanOrEqual(1);
+  });
+
   it('preflight учитывает байты имён ключей: limit = sum(key+value) → успех, limit - 1 → ошибка до записи', () => {
     const backup = makeBackup({ [USER_PROGRAMS_KEY]: JSON.stringify([makeProgram('p_file')]) });
     const exact = manualBackupBytes(USER_PROGRAMS_KEY) + manualBackupBytes(backup.keys[USER_PROGRAMS_KEY]);

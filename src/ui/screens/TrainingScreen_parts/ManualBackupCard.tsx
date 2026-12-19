@@ -10,7 +10,9 @@
  * (allowlist + лимиты в UTF-16 байтах + `isUserProgramShape` + `isCheckpoint`):
  * сначала предпросмотр «что восстановится / что перезапишется», затем
  * подтверждение `useConfirmDialog` и только потом `restoreManualBackup`; сообщения —
- * `role="status"`/`alert` без ложного успеха.
+ * `role="status"`/`alert` без ложного успеха. Файл можно выбрать кнопкой (основной
+ * путь) или перетащить в раскрытую карточку (drag-and-drop — дополнение; при
+ * нескольких файлах берётся первый, только предпросмотр, без авто-восстановления).
  */
 import React, { useRef, useState } from 'react';
 import { saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
@@ -205,6 +207,12 @@ function errorText(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
+/** Перетаскивают ли файлы (а не текст/ссылку): только тогда перехватываем drag. */
+function hasDraggedFiles(event: React.DragEvent): boolean {
+  const types = Array.from(event.dataTransfer?.types ?? []);
+  return types.includes('Files') || (event.dataTransfer?.files?.length ?? 0) > 0;
+}
+
 export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
   onRestored,
   status: statusProp,
@@ -223,6 +231,9 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
   // Свёрнута по умолчанию: описание бэкапа — 3 строки, а обе кнопки живут и в
   // свёрнутой строке (⬇/⬆ 44px). Раскрытие — клик по заголовку.
   const [open, setOpen] = useState(false);
+  // Drag-and-drop — только дополнение к кнопке выбора файла (клавиатурный путь
+  // остаётся кнопкой); подсветка активна только в раскрытой карточке.
+  const [dragOver, setDragOver] = useState(false);
   // Предпросмотр: файл разобран, но НЕ записан — восстановление только по кнопке.
   const [preview, setPreview] = useState<ManualBackup | null>(null);
   // Выбор в предпросмотре; null — дефолт (все программы и доступные категории).
@@ -306,6 +317,7 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
 
   const handleFile = async (file: File) => {
     if (busy) return;
+    setDragOver(false);
     setBusy(true);
     setStatus(null);
     setPreview(null);
@@ -347,6 +359,7 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
 
   const cancelRestore = () => {
     if (busy) return;
+    setDragOver(false);
     setPreview(null);
     setPick(null);
     if (inputRef.current) inputRef.current.value = '';
@@ -469,10 +482,46 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
         text: `⚠ Не удалось прочитать файл: ${errorText(err, 'неизвестная ошибка')}`,
       });
     } finally {
+      setDragOver(false);
       setPreview(null);
       setPick(null);
       setBusy(false);
     }
+  };
+
+  const handleDragEnter = (event: React.DragEvent<HTMLElement>) => {
+    if (!open || !hasDraggedFiles(event) || busy) return;
+    event.preventDefault();
+    setDragOver(true);
+  };
+
+  const handleDragOver = (event: React.DragEvent<HTMLElement>) => {
+    if (!open || !hasDraggedFiles(event)) return;
+    if (busy) {
+      // Идёт чтение/восстановление: drop не принимаем (курсор — запрет) и не подсвечиваем.
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
+      return;
+    }
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    setDragOver(true);
+  };
+
+  const handleDragLeave = (event: React.DragEvent<HTMLElement>) => {
+    if (!open) return;
+    const next = event.relatedTarget as Node | null;
+    if (next instanceof Node && event.currentTarget.contains(next)) return;
+    setDragOver(false);
+  };
+
+  const handleDrop = (event: React.DragEvent<HTMLElement>) => {
+    if (!open || !hasDraggedFiles(event)) return;
+    event.preventDefault();
+    setDragOver(false);
+    if (busy) return;
+    // Несколько файлов за раз: берём первый (это сказано в подсказке).
+    const file = event.dataTransfer?.files?.[0];
+    if (file) void handleFile(file);
   };
 
   const toneColor = status?.tone === 'error' ? '#fca5a5' : status?.tone === 'ok' ? ACCENT : '#cbd5e1';
@@ -491,8 +540,19 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
 
   return (
     <section
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
       style={{
         ...CARD,
+        ...(open && dragOver
+          ? {
+              border: `1px dashed ${ACCENT}`,
+              background: 'linear-gradient(180deg, rgba(0,230,138,0.14), rgba(0,230,138,0.05))',
+              boxShadow: '0 0 0 2px rgba(0,230,138,0.18), inset 0 1px 0 rgba(255,255,255,0.06)',
+            }
+          : {}),
         padding: open ? 12 : '4px 10px',
         display: 'flex',
         flexDirection: 'column',
@@ -501,6 +561,7 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
       }}
       aria-labelledby="manual-backup-title"
       data-manual-backup={open ? 'open' : 'collapsed'}
+      data-manual-backup-drop={open && dragOver ? 'over' : 'idle'}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
         <button
@@ -509,7 +570,10 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
           aria-expanded={open}
           aria-label="Бэкап планировщика — подробности"
           title="Один файл: программы, контрольные точки, план недели, авто-переход недель и история правок"
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => {
+            setDragOver(false);
+            setOpen((v) => !v);
+          }}
           style={{
             flex: '1 1 auto',
             minWidth: 0,
@@ -958,6 +1022,9 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
         <div style={{ ...HINT_SM, flex: '1 1 100%' }}>
           Один файл переносит все программы, именованные контрольные точки, план недели, авто-переход недель и историю
           правок (undo). Восстановление перезаписывает текущие данные — перед ним скачайте свежий бэкап.
+          <span data-manual-backup-drop-hint="1" style={{ display: 'block', color: dragOver ? ACCENT : undefined }}>
+            …или перетащите файл .json сюда (если файлов несколько — берётся первый).
+          </span>
         </div>
       )}
 

@@ -12,6 +12,7 @@ import { lmsCycleToSchedule, expandCycleWeeks, lmsDefaultDayOfWeek } from '../lm
 import type { SRCycleTemplate } from '../../data/lms-cycles/lms-types';
 import { hybridPlDowBySession, hybridPlEmbeddedInBbWeeks } from './hybrid-export.shared';
 import { analyzeManualVolume } from './manual-volume.engine';
+import { loadManualMevCalibration, manualLandmarksFor, usesManualMevCalibration } from './manual-landmarks';
 import { getVolumeLandmarks, MUSCLE_LABEL_RU } from '../volume-landmarks.engine';
 import { INTENSITY_TECHNIQUES, type IntensityTechnique } from '../bb/bb-autocoach.engine';
 import { SPLIT_PATTERNS } from '../bb/bb-split-patterns';
@@ -582,11 +583,14 @@ export function buildProgramXlsx(program: UserProgram, level?: string, opts?: { 
   XLSX.utils.book_append_sheet(wb, ws, 'Программа');
   // Лист сводки объёма
   try {
-    const ana = analyzeManualVolume(program, level || program.meta.level || 'intermediate');
+    const lvl = level || program.meta.level || 'intermediate';
+    const ana = analyzeManualVolume(program, lvl);
+    const useCalibration = usesManualMevCalibration(program);
+    const cal = useCalibration ? loadManualMevCalibration() : null;
     const volHeaders = ['Мышца', 'Пик effective', 'MEV', 'MAV', 'MRV', 'Статус'];
     const volRows: (string | number)[][] = [volHeaders];
     for (const m of Object.keys(ana.peakEffective).sort()) {
-      const lm = getVolumeLandmarks(level || program.meta.level || 'intermediate', m);
+      const lm = useCalibration ? manualLandmarksFor(lvl, m, cal) : getVolumeLandmarks(lvl, m);
       const peak = Math.round(ana.peakEffective[m] || 0);
       const status = lm ? (peak > lm.mrv ? 'over' : peak >= lm.mav ? 'high' : peak >= lm.mev ? 'ok' : 'low') : '';
       volRows.push([m, peak, lm?.mev ?? '', lm?.mav ?? '', lm?.mrv ?? '', status]);
@@ -682,10 +686,12 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
   let volRows = '';
   try {
     const ana = analyzeManualVolume(program, lvl);
+    const useCalibration = usesManualMevCalibration(program);
+    const cal = useCalibration ? loadManualMevCalibration() : null;
     const muscles = Object.keys(ana.peakEffective).sort();
     volRows = muscles
       .map((m) => {
-        const lm = getVolumeLandmarks(lvl, m);
+        const lm = useCalibration ? manualLandmarksFor(lvl, m, cal) : getVolumeLandmarks(lvl, m);
         const peak = Math.round(ana.peakEffective[m] || 0);
         const status = lm ? (peak > lm.mrv ? '🔴' : peak >= lm.mav ? '🟡' : peak >= lm.mev ? '🟢' : '🔵') : '';
         return `<tr><td>${escHtml(MUSCLE_LABEL_RU[m] ?? m)}</td><td>${peak}</td><td>${lm ? `${lm.mev}/${lm.mav}/${lm.mrv}` : '-'}</td><td>${status}</td></tr>`;

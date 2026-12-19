@@ -581,6 +581,31 @@
 
 ## 14. Что осталось (бэклог)
 
+- **Закрыто волной 20 (2026-12-19):** MEV-калибровка в ручном ББ/hybrid-контуре (`manual-landmarks.ts` —
+  `manualLandmarksFor`/`usesManualMevCalibration`; `manual-quality.engine.ts` — персональные MEV/MAV/MRV, MEV-floor
+  не поднимает персональный MEV; `manual-export-pro.engine.ts` — XLSX/HTML-сводки; `manual-periodization-pro.engine.ts`
+  — донор/цель специализации; PL/ARM/COMBAT на популяционных); `MevCalibrationCard.tsx` в `ProgramEditorView`
+  (BB/hybrid weeks рядом с `QualityScorePanel`): «🎯 Калибровать по дневнику» через
+  `calibrateFromCompletedMesocycles(..., {persist:false})` + честный гейт свежих тренировок
+  (`confidence !== 'low' && recentSessionsAnalyzed >= 6`), сохранение карточкой с проверкой записи/сброса обратным
+  строгим чтением storage, честное «недостаточно данных» без записи и сохранением существующей калибровки,
+  «🗑 Сбросить», бейджи `MUSCLE_LABEL_RU`, 44px; `mevCalVersion` в зависимостях `qualityUi` + `calVersion` для
+  перерисовки `MesoHeatmap`/`BbContextPanel`/`VolumeMiniBar`/`SessionList` и панелей
+  (`InteractiveVolumePanel`, `RealMRVPanel`, PDF-сводка `printedVolumeSummaryHtml`); ARM/COMBAT —
+  `allowMevCalibration=false` (популяционные ориентиры); `BBEditor` с `key={program.meta.id}` (BB→BB замена
+  сбрасывает локальный UI, калибровка не ремоунтит); новый
+  `e2e/manual-planner-smoke.mjs` + `npm run e2e:manual` (Playwright-сценарий см. ниже; CI-шаг не добавлен — `ci.yml`
+  занят чужими правками); `ManualBackupCard` drag&drop `.json` (только превью, первый файл, подсказка);
+  `ManualBackupCard` DnD-тесты `manual-backup-dnd.test.tsx`.
+- **Закрыто волной 19 (2026-12-19):** пограничные замечания верификатора волны 18 — в partial-восстановлении
+  бэкапа точки невыбранных локальных программ защищены от вытеснения при trim 1 МБ; бюджет 8 МБ/4 МБ считается
+  симметрично как `key+value` в `collectManualBackup`/`parseManualBackup`/`restoreManualBackup`; PL DnD payload
+  парсится строго (`/^\d+$/`, пустые/hex/дробные сегменты → `null`); широкий регресс планировщика 312 тест-файлов
+  (UI `TrainingScreen_parts` без arm/bb-auto + manual-constructor/user-program/annual-training) — все зелёные;
+  реальный браузерный UX-смоук (Playwright, 390×844 + 1280×900 + APK-симуляция) — 0 `pageerror`, 0 overflow:
+  экспорт-панель (7 кнопок ≥44, Escape+фокус), таблица (`tablist`/8 табов/1 selected), быстрый шаблон-поиск,
+  quick-add → поиск по неделям → jump-раскрытие блока, импорт CSV (превью/отмена), APK-панель экспорта
+  (`16px`/radius 12/44px).
 - **Закрыто волной 18 (2026-12-19):** выборочное восстановление бэкапа (`restoreManualBackup` `selection`:
   `programs: 'all' | string[] merge | false`, `checkpoints/runtime/history`, scope-сироты и preflight с байтами
   ключей, безопасная семантика partial/`false`: локальные данные невыбранных не удаляются, `[]`→`false`,
@@ -592,9 +617,10 @@
   выровнен на `available`-канон (override > внешний `meta.weeks` > fallback min(declared, available)); сквозной
   `manual-journey.test.tsx` (BB и PL: создать → quick-add → Итог → сохранить → reopen → проверить → экспорт);
   удалены мёртвые легаси `ProgramEditorPanels.tsx` и `ExerciseCalcTab.tsx`; §14 почищен от устаревших пунктов.
-- **Осознанно вне ручного планировщика (документировано с оценками):** PRO-инструменты ББ-авто — MEV-калибровка,
-  prep-season/prep-cycle, travel-адаптация, execution corrections, калибровка весов (другой shape данных
-  `BBPlan`/внешние источники — отдельные волны).
+- **Осознанно вне ручного планировщика (документировано с оценками):** PRO-инструменты ББ-авто — недельный
+  визард-протокол MEV (в ручном контуре используется его дневниковая MEV-калибровка, см. волну 20), prep-season/prep-cycle,
+  travel-адаптация, execution corrections, калибровка весов (другой shape данных `BBPlan`/внешние источники — отдельные
+  волны).
 - **Закрыто волной 17 (2026-12-19):** `BBEditor` сохраняет контекст `BlockList` по неделе/дню (`selected`,
   `quickGroup/quickSearch/quickLimit`, `expandedBlockId`) с точечной чисткой кэша и keyed-множеством раскрытых
   дней (`expandedDayKeys`, StrictMode-устойчивый guard); «🔎 Поиск упражнения по неделям»
@@ -667,9 +693,9 @@
   specializationMode, PED-профиль, BB-циклы), добавлены DUP-оверлей (bb + hybrid ББ-часть), недельная динамика,
   поиск по неделям, контекст недель, сводная таблица, экспорт-панель, предпросмотр/undo импорта и выборочное
   восстановление бэкапа.
-- **Осознанно вне ручного планировщика (оценка — отдельные волны):** MEV-калибровка (`bb-mev-calibration.engine.ts`:
-  хранилище читают только BB-сборщик/финализация, в ручных расчётах объёма/качества потребителя нет — M/L с
-  протяжкой калиброванных landmarks во все направления), prep-season/prep-cycle (`bb-prep-cycle.engine.ts`, ~1.5k
+- **Осознанно вне ручного планировщика (оценка — отдельные волны):** MEV-калибровка закрыта волной 20 (дневниковая
+  калибровка общая с ББ-авто, см. «Закрыто волной 20» выше; вне ручного контура остаётся только недельный
+  визард-протокол ББ-авто), prep-season/prep-cycle (`bb-prep-cycle.engine.ts`, ~1.5k
   строк + отдельный многошаговый UI под соревнования/питание — L), travel-адаптация (`bb-gym-profiles.engine.ts`
   работает над `BBPlan`/снапшотами, а ручной редактор хранит `UserWeek` — нужен безопасный адаптер M+), execution
   corrections (`bb-execution-corrections.engine.ts` — источник `BBDiagnosticsHub`/`he_bb_execution_corrections`,
@@ -1086,6 +1112,135 @@
   `Tests 943 passed (943)`, `VITEST_EXIT=0`; полный `npm run type-check` — exit 0, 0 ошибок; `verify:apk-design`
   — OK; `prettier --check` по 11 файлам и доку — `All matched files use Prettier code style!`; `git diff --check`
   — exit 0.
+
+### Волна 19 (2026-12-19): пограничные фиксы бэкапа/DnD, широкий регресс и браузерный UX-смоук
+
+- **`manual-backup.ts`:** `mergePartialCheckpoints` при trim 1 МБ защищает точки невыбранных локальных программ
+  (сначала укладываются `trimCheckpoints(localKept)`, режутся только точки выбранных id); бюджет
+  `collectManualBackup`/`parseManualBackup`/`restoreManualBackup` симметрично считает `key+value` (4 МБ запись /
+  8 МБ итог). Тесты: защита точки невыбранной программы, `sum(key+value)=8МБ` проходит parse/restore, `+1` —
+  ошибка parse.
+- **`ProgramEditorComponents.tsx`:** `parsePlDragPayload` — строгий парс (`/^\d+$/` непустые сегменты, безопасные
+  целые; `"1:"`, `":1"`, `"a:b:c"`, пробелы/hex/дробь → `null`) — битый payload игнорируется без перестановки.
+  Тесты в `manual-pl-reorder.test.tsx` (22).
+- **Широкий регресс:** 312 тест-файлов (270 UI `TrainingScreen_parts` без arm/bb-auto + 14 `manual-constructor` +
+  20 `user-program` + 8 `annual-training`), 4 чанка single-fork — все `passed`, exit 0.
+- **Браузерный UX-смоук (Playwright, dev Vite, 390×844 → 1280×900, `html.app-native` + `styles-native.css`):**
+  0 `pageerror`, 0 console errors, горизонтального overflow нет на всех шагах; хаб ручного планировщика — поиск
+  шаблонов «ПЛ» (5 плиток: pl/hybrid), создание `new-bb` → редактор; `data-editor-export-toggle` 85×44 открывает
+  панель (366px, 7 кнопок ≥44), Escape закрывает и возвращает фокус; «Недели» → quick-add «Жим штанги лёжа» →
+  поиск по неделям «штанги» (`Найдено: 1`) → jump раскрывает блок (`.bb-block-row.is-expanded` = 1);
+  `PlanSummaryTable` — 1 `tablist` «Недели плана», 8 `tab` (8 недель), ровно 1 `aria-selected`; возврат в хаб —
+  карточки импорта/бэкапа и 4 быстрых шаблона; импорт CSV через реальный file input — превью
+  `data-manual-import-preview="open"` с «1 программа · 1 неделя · 1 сессия · 1 блок · 3 подхода» и
+  предупреждениями, «Отмена» → info «Импорт отменён — программа не создана.»; APK-симуляция панели экспорта —
+  input `16px`/radius `12px`/44px, button radius `12px`/44px.
+- **Проверки:** точечный vitest после фиксов — 11 файлов / 186 тестов (воркер) + повтор 5 файлов / 118 тестов
+  (лид), `VITEST_EXIT=0`; `verify:apk-design` — OK; `prettier --check` по 6 файлам — `All matched files use
+  Prettier code style!`; `git diff --check` — exit 0; scoped tsc (2 прод-файла) — 0. Полный `npm run type-check`
+  на момент отчёта — 1 ошибка в чужом WIP `src/ui/screens/NotesScreen.tsx(26,9)` (`initialNoteId` в пропсах
+  NotesScreen; файл изменён параллельной сессией), в наших файлах 0.
+
+### Волна 20 (2026-12-19): MEV-калибровка в ручном планировщике, e2e-смоук, drag&drop бэкапа
+
+- **Единые landmarks (`manual-landmarks.ts`, новый):** `manualLandmarksFor(level, muscle, cal?)` — персональные
+  MEV/MAV/MRV из завершённой MEV-калибровки (`calibratedLandmarksFor(level, muscle, 7, cal)`), иначе
+  популяционный `getVolumeLandmarks` (try/catch, fallback); `loadManualMevCalibration()`; `usesManualMevCalibration`
+  (`meta.direction === 'bb' || 'hybrid'`). Экспортирован из `manual-constructor/index.ts`.
+- **Ручные движки:** `manual-quality.engine.ts` — в `computePlanQualityFor` для BB/hybrid пороги из
+  `manualLandmarksFor` (`cal` грузится один раз), для PL/ARM/COMBAT — прежний `getVolumeLandmarks`;
+  `personalLandmarksFor(...) != null` (при активном гейте) отключает `MEV_FLOOR_BY_LEVEL`, чтобы пол уровня не
+  поднимал личный MEV (при этом `personalLandmarksFor` сам держит инвариант `mev ≤ mav ≤ mrv` и кап MRV
+  +30%); `manual-export-pro.engine.ts` — сводки объёма XLSX и HTML-печати через helper при BB/hybrid;
+  `manual-periodization-pro.engine.ts` — специализация (донор до `MEV*floorMult`, цель до `MAV`) через helper в
+  BB/hybrid-контуре. Новый `manual-mev-calibration.test.ts` (baseline без калибровки, персональные статус/score,
+  MEV-floor ниже пола, гейт PL custom/LMS/ARM, специализация, XLSX/HTML, битый JSON/незавершённая калибровка).
+  **После ревью:** гейт `useCalibration = opts?.division !== 'pl' && !!(program.bb || program.hybrid) && usesManualMevCalibration(program)`
+  (PL-раздел hybrid из `CalcQualityTab` и программы без ББ/hybrid-тела — популяционные); после множителей и MEV-пола
+  кламп инварианта `mev ≤ mav ≤ mrv` (`if (mav < mev) mav = mev; if (mrv < mav) mrv = mav`) — `labMult 0.7` больше
+  не инвертирует пороги персонального MEV; в `bb-mev-calibration.engine.ts` добавлено `recentSessionsAnalyzed`
+  (число свежих тренировок в окне инференса); тесты движка расширены (hybrid-интеграция, `division:'pl'`
+  deep-equal baseline, COMBAT-гейт, `labMult 0.7` + персональный MEV 11/14/20, специализация hybrid/ARM,
+  `recentSessionsAnalyzed` 16 свежих → 16 / 16 устаревших → 0). **После второго раунда ревью:**
+  `calibrateFromCompletedMesocycles` сначала отбирает свежие сессии в окне инференса (8..16 нед от полного спана) и
+  только по ним считает `spanWeeks`/`mesocyclesAnalyzed`/кросс-мезо/`confidence`/`persist` (`allOrdered` → окно
+  `freshWindowWeeks` → `ordered`; `recentSessionsAnalyzed` = число свежих), поэтому устаревший дневник больше не
+  завышает «мезо»/достоверность и не сохраняется как калибровка; `bb-pro-evolution.test.ts` переведён на
+  относительные даты; тесты движка — 22 (добавлены «16 stale + 6 fresh → meso 1, medium, landmarks/notes =
+  fresh-only», «только stale + `persist:true` → low/false, ключ не пишется», «16 fresh + `persist:true` →
+  high/true»). **После третьего раунда ревью:** окно согласовано — `fresh` = сессии в пределах 16 нед от `now` →
+  `freshSpanWeeks` → `safeWindowWeeks = clamp(1..16, round(max(minWeeks, min(24, freshSpanWeeks)) || 8))` → `ordered`
+  строго внутри окна; `spanWeeks`/`mesocyclesAnalyzed`/кросс-мезо/`confidence`/`persist` и
+  `inferPersonalVolumeFromDiary(ordered, safeWindowWeeks)` идут по одному множеству
+  (`recentSessionsAnalyzed === ordered.length`); `earlyInf`/`lateInf` получают то же окно (ранний срез больше не пуст —
+  регрессия «кросс-мезо прогрессия»); `confidence:'high'` только при `mesocyclesAnalyzed >= 2 && ordered.length >= 12`
+  (12 сессий за 10 дней → meso 1/medium); тесты движка — 33 (добавлены сценарий «пауза перед последними
+  тренировками» → 8/1/medium, mixed==fresh-only при спане 70 дн и последней сессии −10 дн → recent 7,
+  12 сессий/10 дней, кросс-мезо, 5 юнит-тестов `readManualMevCalibrationStrict`, «fresh непуст, ordered пуст»
+  (8 сессий −110…−100 дн → 0/0/low, не сохраняется), «2 мезо, но 10 сессий (<12) → medium»).
+- **Карточка `MevCalibrationCard.tsx` (новая) + `ProgramEditorView.tsx`:** компактная секция в шаге weeks BB и
+  hybrid после `QualityScorePanel`: состояние (популяционные / в процессе нед N / завершена — бейджи
+  `MUSCLE_LABEL_RU[m]: userMevByMuscle[m]`), «🎯 Калибровать по дневнику» → `calibrateFromCompletedMesocycles(loadSessions(), level, { persist: false })`
+  и честная проверка свежих данных: `confidence === 'low' || recentSessionsAnalyzed < 6` → warning `role=alert`
+  «Недостаточно данных… (свежих тренировок: N)… Существующая калибровка не изменена» без записи; иначе
+  `saveMEVCalibration(...)` + строгое обратное чтение `readManualMevCalibrationStrict()` (`ok && id` совпал) →
+  ok-статус (мезо/достоверность/notes[0]), `onChanged`; запись не легла → error «Не удалось сохранить… — калибровка
+  не применена», чтение недоступно (`!check.ok`) → error «Не удалось подтвердить сохранение калибровки (хранилище
+  недоступно) — проверьте позже» (оба без `onChanged` и без скрытия существующей калибровки); ошибка чтения дневника →
+  error; «🗑 Сбросить» → `clearMEVCalibration` + `readManualMevCalibrationStrict()` (`!ok` → error «Не удалось
+  подтвердить сброс калибровки…», остаток → error «…используется сохранённая калибровка», оба без `onChanged` и без
+  сброса `cal`/бейджей), info при успехе, disabled при отсутствии калибровки; `data-manual-mev-*`, `role=status/alert`,
+  кнопки 44px, без select/checkbox. В `manual-landmarks.ts` добавлен `readManualMevCalibrationStrict()` (отличает
+  ошибку storage от «ключа нет»/битого JSON; ключ из `MEV_CALIBRATION_STORAGE_KEY` движка).
+  `mevCalVersion` state в `ProgramEditorView` включён в зависимости `qualityUi` (пересчёт качества после
+  калибровки/сброса); `MesoHeatmap`/`BbContextPanel` получают опциональный `calVersion` в deps; **после ревью:**
+  `BBEditor`/`SessionList` получают `calVersion` пропсом (не `key`) — `SessionList` memo перерисовывает
+  `VolumeMiniBar`, live-качество пересчитывается эффектом, калибровка/сброс не ремоунтят редактор (активная
+  неделя/раскрытые дни/кэш UI сохраняются), а `key={program.meta.id}` сбрасывает локальный UI при замене BB→BB;
+  **ARM/COMBAT-гейт:** `ArmEditor` передаёт `allowMevCalibration={false}` → `computeBBLiveQuality` считает
+  фейковый ARM-контур (популяционные), `VolumeMiniBar` и встроенная `MesoHeatmap` (`applyMevCalibration={false}`)
+  — `getVolumeLandmarks`; `printedVolumeSummaryHtml` использует `usesManualMevCalibration(program)`;
+  `InteractiveVolumePanel` (BB) и `RealMRVPanel` (bb/hybrid) переведены на helper (PL/ARM/COMBAT — `getVolumeLandmarks`).
+  Новый `manual-mev-calibration-ui.test.tsx` (16: пустое состояние/44px, пустой дневник → alert без записи, 16 сессий
+  с датами относительно `Date.now()` → запись + бейджи + onChanged + сброс, сохранение существующей калибровки при
+  нехватке данных/in-progress, устаревший дневник → alert без записи, ошибки записи/сброса storage → error без
+  onChanged, двойной отказ storage (запись+чтение и сброс `removeItem`+`getItem`) → error «Не удалось подтвердить…»
+  без скрытия калибровки, «setItem прошёл, getItem бросает» и «removeItem прошёл, getItem бросает» с проверкой
+  состояния хранилища, ARM и COMBAT-рендер с BB-калибровкой идентичен без неё, `MesoHeatmap` `MRV 16` vs `MRV 20` при
+  `applyMevCalibration={false}`, интеграция `ProgramEditorView` — `qualityUi` пересчитывается и активная 2-я неделя
+  сохраняется после калибровки, замена BB→BB сбрасывает активную неделю к первой).
+- **e2e-смоук `e2e/manual-planner-smoke.mjs` + `npm run e2e:manual`** (`package.json`, +1 строка; `.github/workflows/ci.yml`
+  не тронут — там чужие правки; для CI достаточно добавить `E2E_USE_DIST=1 npm run e2e:manual` после e2e-шагов):
+  Playwright 390×844, dev/preview (`E2E_USE_DIST`), порт 4182, `BASE_URL`, cleanup `taskkill`/SIGTERM, route-блокировка
+  telegram/supabase/fonts, сбор `pageerror`/fatal console. Сценарий: Тренинг → Планировщик → Ручной → хаб (поиск
+  `PHUL` → `mass4_phul` + счётчик «Найдено», сброс) → `new-bb` → редактор → панель экспорта (≥7 кнопок ≥44, Escape
+  закрывает и возвращает фокус) → «Недели» → quick-add «Грудь» («Жим штанги лёжа») → поиск по неделям + jump
+  (`.bb-block-row.is-expanded` + `aria-expanded="true"`) → таблица плана (`tablist` «Недели плана», `aria-selected=1`,
+  безусловные `tabCount ≥ 2` и `#plan-summary-tab-2` (без `if`-пропуска), переключение таба 2/1, панель содержит
+  упражнение, возврат в редактор) → назад в хаб (диалог/автосейв) → импорт
+  CSV: превью «1 программа»/«3 подхода» → «Отмена» (статус, число программ не изменилось) → APK-симуляция
+  (`styles-native.css` + `app-native`): input 16px/≥44/12px, button ≥44×44/12px, overflow ≤2, 0 ошибок.
+- **`ManualBackupCard.tsx` drag&drop `.json`:** по образцу `ManualImportCard` — `hasDraggedFiles`, `dragOver`,
+  `data-manual-backup-drop="idle|over"`, `onDragEnter/Over/Leave/Drop` (`dropEffect='copy'` только при `open && !busy`;
+  при `busy` dragEnter/dragOver не вызывают `preventDefault`, `dropEffect='none'`, подсветки нет), `drop` →
+  `handleFile(первый файл)` (только превью, без авто-восстановления), сброс `dragOver` в toggle/`cancelRestore`/
+  `finally handleRestore`/старте `handleFile`, подсказка `data-manual-backup-drop-hint` в раскрытой карточке; новый
+  `manual-backup-dnd.test.tsx` (6, включая busy-drop: не перехватывается, `dropEffect='none'`, второй файл игнорируется).
+- **Проверки (после третьего фикс-раунда ревью):** целевой vitest 86 файлов / 1073 теста — `Test Files 86 passed (86)`,
+  `Tests 1073 passed (1073)`, `VITEST_EXIT=0` (до добавления 2 тестов движка по финальному ревью; после —
+  `manual-mev-calibration.test.ts` — `Tests 33 passed (33)`, `VITEST_EXIT=0`, повторный полный
+  `npm run type-check` — `TYPECHECK_EXIT=0`, 0 ошибок; `prettier --check` по тесту и доку — clean,
+  `git diff --check` — exit 0); полный `npm run type-check` — `TYPECHECK_EXIT=0` (0 ошибок);
+  `verify:apk-design` — OK; `npm run e2e:manual` — OK (`[e2e:manual] OK (vite dev): hub/search → editor/export-escape →
+  weeks quick-add («Жим штанги лёжа») → week-search jump → plan table tabs → back/CSV preview+cancel (programs 0→0) →
+  APK export panel (input 44px/16px, button 58×44, overflow 0px), 0 page/React errors.`); `prettier --check` по 22 файлу
+  и доку — `All matched files use Prettier code style!` (3 legacy-файла
+  `ProGuardPanels.tsx`/`editor-panels/tools.tsx`/`program-editor-context-panels.tsx` не Prettier-совместимы с HEAD —
+  правки точечные, без `--write`); `git diff --check` — exit 0. До сведения: движки — 9 файлов / 146 тестов
+  (третий раунд; после 2 добавленных тестов — 33 в `manual-mev-calibration.test.ts`), 9 / 137 (второй), 20 / 295 (первый); UI — 6 файлов / 106 тестов (третий), 12 / 187 (второй),
+  21 / 313 (первый); backup DnD — 2 файла / 48 тестов; scoped tsc у всех воркеров — exit 0. Независимая проверка
+  `verifier` (первый раунд) — PASS: типы 0 ошибок, 22 файла / 371 тест, e2e OK, порт 4182 свободен, APK OK,
+  prettier/diff-check 0.
 
 ## 16. Как проверять
 

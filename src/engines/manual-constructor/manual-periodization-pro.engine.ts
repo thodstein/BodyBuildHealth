@@ -7,6 +7,7 @@
 
 import type { UserProgram, UserWeek, UserBlock, Phase } from '../user-program/user-program.types';
 import { getVolumeLandmarks } from '../volume-landmarks.engine';
+import { loadManualMevCalibration, manualLandmarksFor, usesManualMevCalibration } from './manual-landmarks';
 import { shoulderHeadForBlock } from './manual-volume.engine';
 
 /**
@@ -151,6 +152,8 @@ export function applySpecializationToProgram(
   const floorMult = spec.floorMult ?? 1.0;
   const weeks = program.bb?.weeks ?? (program.hybrid?.bbWeeks as UserWeek[] | undefined);
   if (!weeks) return program;
+  const useCalibration = usesManualMevCalibration(program);
+  const cal = useCalibration ? loadManualMevCalibration() : null;
   const cloned = JSON.parse(JSON.stringify(weeks)) as UserWeek[];
   for (const w of cloned) {
     if (w.week < fromWeek || w.week > toWeek) continue;
@@ -158,7 +161,7 @@ export function applySpecializationToProgram(
     // Доноры: сравниваем НЕДЕЛЬНЫЙ объём мышцы с MEV-полом (раньше с MEV сравнивалось
     // число подходов одного блока — доноры никогда не урезались).
     for (const donor of donors) {
-      const lm = getVolumeLandmarks(level, donor);
+      const lm = useCalibration ? manualLandmarksFor(level, donor, cal) : getVolumeLandmarks(level, donor);
       if (!lm) continue;
       const floor = Math.max(1, Math.round(lm.mev * floorMult));
       const donorBlocks = w.sessions.flatMap((s) => s.blocks.filter((b) => blockMatchesMuscle(b, donor)));
@@ -176,7 +179,7 @@ export function applySpecializationToProgram(
     // Цели: добавляем подходы, пока недельный объём мышцы ниже MAV (кап 5 подходов
     // на упражнение), а не «+1 сет каждому блоку в каждой сессии».
     for (const target of targets) {
-      const lm = getVolumeLandmarks(level, target);
+      const lm = useCalibration ? manualLandmarksFor(level, target, cal) : getVolumeLandmarks(level, target);
       if (!lm) continue;
       const targetBlocks = w.sessions.flatMap((s) => s.blocks.filter((b) => blockMatchesMuscle(b, target)));
       if (targetBlocks.length === 0) continue;

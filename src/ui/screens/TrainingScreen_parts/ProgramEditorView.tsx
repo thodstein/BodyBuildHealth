@@ -168,6 +168,8 @@ import {
   analyzeManualVolume,
 } from '../../../engines/manual-constructor';
 import { getVolumeLandmarks, MUSCLE_LABEL_RU } from '../../../engines/volume-landmarks.engine';
+import { manualLandmarksFor, usesManualMevCalibration } from '../../../engines/manual-constructor/manual-landmarks';
+import { MevCalibrationCard } from './MevCalibrationCard';
 import { GROUP_RU } from './program-types';
 import { SPLIT_PATTERNS } from '../../../engines/bb/bb-split-patterns';
 import {
@@ -880,9 +882,11 @@ function printedVolumeSummaryHtml(program: UserProgram): string {
     const ana = analyzeManualVolume(program, level);
     const muscles = Object.keys(ana.peakEffective).sort();
     if (muscles.length === 0) return '';
+    // Личный MEV применяется только ручному ББ/hybrid-контуру; PL/ARM/COMBAT — популяционные.
+    const useCalibration = usesManualMevCalibration(program);
     const rows = muscles
       .map((muscle) => {
-        const lm = getVolumeLandmarks(level, muscle);
+        const lm = useCalibration ? manualLandmarksFor(level, muscle) : getVolumeLandmarks(level, muscle);
         const peak = Math.round(ana.peakEffective[muscle] || 0);
         const status = lm ? (peak > lm.mrv ? '🔴' : peak >= lm.mav ? '🟡' : peak >= lm.mev ? '🟢' : '🔵') : '';
         return `<tr><td>${escapeHtml(MUSCLE_LABEL_RU[muscle] ?? muscle)}</td><td>${peak}</td><td>${lm ? `${lm.mev}/${lm.mav}/${lm.mrv}` : '-'}</td><td>${status}</td></tr>`;
@@ -1624,6 +1628,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   const exportPanelId = useId();
   const [savedFlash, setSavedFlash] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  // Счётчик калибровки личного MEV: калибровка/сброс меняют localStorage вне React-состояния,
+  // версия форсит пересчёт qualityUi и перерисовку панелей с manualLandmarksFor.
+  const [mevCalVersion, setMevCalVersion] = useState(0);
   // Единый конструктор: все шаги доступны всем — Профиль → Параметры → Недели
   // (раньше standard не видел Профиль; теперь объединено — меньше путаницы)
   const editorSteps = PRO_EDITOR_STEPS;
@@ -1696,7 +1703,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     } catch {
       return null;
     }
-  }, [estep, program, tprofile, labAdjust.mrvMultiplier]);
+  }, [estep, program, tprofile, labAdjust.mrvMultiplier, mevCalVersion]);
   /** «Что дальше?» на шаге «Недели» — для любого направления (не только ББ). */
   const editorGuide = useMemo(() => {
     if (estep !== 'weeks') return null;
@@ -4381,6 +4388,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             labMrvMult={labAdjust.mrvMultiplier}
             quality={qualityUi}
           />
+          <MevCalibrationCard level={program.meta.level} onChanged={() => setMevCalVersion((v) => v + 1)} />
           {/* Compact фикс объёма — 1 клик, доступен всем (standard тоже) — недобор и перегруз */}
           {(() => {
             const q = qualityUi;
@@ -4664,6 +4672,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             labMrvMult={labAdjust.mrvMultiplier}
             quality={qualityUi}
           />
+          <MevCalibrationCard level={program.meta.level} onChanged={() => setMevCalVersion((v) => v + 1)} />
           <QualityChecklistCard
             program={program}
             onChange={onChange as any}
@@ -5301,8 +5310,12 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   borderTop: '1px solid rgba(255,255,255,0.06)',
                 }}
               >
-                {dir === 'bb' && program.bb && <BbContextPanel program={program} level={program.meta.level} />}
-                {dir === 'bb' && program.bb && <MesoHeatmap program={program} dir={dir} onToast={showToast} />}
+                {dir === 'bb' && program.bb && (
+                  <BbContextPanel program={program} level={program.meta.level} calVersion={mevCalVersion} />
+                )}
+                {dir === 'bb' && program.bb && (
+                  <MesoHeatmap program={program} dir={dir} onToast={showToast} calVersion={mevCalVersion} />
+                )}
                 {labAdjust.mrvMultiplier < 1 &&
                   (() => {
                     const feeders = suggestFeeders(
@@ -6583,6 +6596,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           key={program.meta.id}
           body={program.bb}
           level={program.meta.level}
+          calVersion={mevCalVersion}
           onChange={(bb) => update({ bb })}
         />
       )}

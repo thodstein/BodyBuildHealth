@@ -124,6 +124,7 @@ import {
 } from './ManualUI';
 import { calcPlates, weightToPct, pctToWeight } from '../../../engines/manual-constructor/manual-selection.engine';
 import { suggestWeightFromVelocity } from '../../../engines/manual-constructor/manual-progression.engine';
+import { manualLandmarksFor } from '../../../engines/manual-constructor/manual-landmarks';
 import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
 import { MesoHeatmap } from './MesoHeatmap';
 import { MANUAL_STORAGE_KEYS } from '../../../engines/manual-constructor/manual-storage';
@@ -1250,8 +1251,14 @@ function useScopedTouchReorder(
   };
 }
 
-/** Качество live-блока BBEditor: считается по body; вынесено для стартового значения и таймера. */
-function computeBBLiveQuality(body: BBProgramBody, level: string): ReturnType<typeof computePlanQualityFor> | null {
+/** Качество live-блока BBEditor: считается по body; вынесено для стартового значения и таймера.
+ *  Для ARM/COMBAT (allowMevCalibration=false) — фейковый ARM-програм с теми же неделями:
+ *  качество идёт по популяционным ориентирам, без BB-калибровки. */
+function computeBBLiveQuality(
+  body: BBProgramBody,
+  level: string,
+  allowMevCalibration = true,
+): ReturnType<typeof computePlanQualityFor> | null {
   if (body.weeks.length === 0) return null;
   try {
     const tmpProg = {
@@ -1263,12 +1270,12 @@ function computeBBLiveQuality(body: BBProgramBody, level: string): ReturnType<ty
         level,
         daysPerWeek: body.weeks[0]?.sessions.length ?? 3,
         weeks: body.weeks.length,
-        direction: 'bb' as const,
+        direction: allowMevCalibration ? ('bb' as const) : ('arm' as const),
         createdAt: '',
         updatedAt: '',
         source: 'custom' as const,
       },
-      bb: body,
+      ...(allowMevCalibration ? { bb: body } : { arm: body }),
     } as any;
     return computePlanQualityFor(tmpProg, level);
   } catch {
@@ -1411,11 +1418,15 @@ const WeekExerciseSearch: React.FC<{
   );
 });
 
-const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => void; level: string }> = ({
-  body,
-  onChange,
-  level,
-}) => {
+const BBEditor: React.FC<{
+  body: BBProgramBody;
+  onChange: (b: BBProgramBody) => void;
+  level: string;
+  /** Версия MEV-калибровки: пересчёт live-качества без ремоунта редактора. */
+  calVersion?: number;
+  /** Применять ли MEV-калибровку (BB/hybrid — да; ARM/COMBAT — false). */
+  allowMevCalibration?: boolean;
+}> = ({ body, onChange, level, calVersion, allowMevCalibration = true }) => {
   const [volWeekIdx, setVolWeekIdx] = useState<number | null>(null);
   const [expandedWeekIdx, setExpandedWeekIdx] = useState(0);
   const [noteWeekIdx, setNoteWeekIdx] = useState<number | null>(null);
@@ -1777,7 +1788,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
   // Live-качество пересчитывается с дебаунсом 250 мс: на 52-недельной программе
   // каждая правка недели меняла body.weeks и запускала полный обход всех недель.
   const [liveQuality, setLiveQuality] = React.useState<ReturnType<typeof computePlanQualityFor> | null>(() =>
-    computeBBLiveQuality(body, level),
+    computeBBLiveQuality(body, level, allowMevCalibration),
   );
   const liveQualityTimerRef = React.useRef<number | null>(null);
   React.useEffect(() => {
@@ -1791,9 +1802,10 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
     }
     const targetBody = body;
     const targetLevel = level;
+    const targetAllow = allowMevCalibration;
     liveQualityTimerRef.current = window.setTimeout(() => {
       liveQualityTimerRef.current = null;
-      setLiveQuality(computeBBLiveQuality(targetBody, targetLevel));
+      setLiveQuality(computeBBLiveQuality(targetBody, targetLevel, targetAllow));
     }, 250);
     return () => {
       if (liveQualityTimerRef.current != null) {
@@ -1801,7 +1813,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
         liveQualityTimerRef.current = null;
       }
     };
-  }, [body.weeks, level]);
+  }, [body.weeks, level, calVersion, allowMevCalibration]);
 
   // Keyboard shortcuts for week navigation (проф-удобство)
   React.useEffect(() => {
@@ -2046,7 +2058,12 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
       )}
       {showHeatmap && heatmapProgram && (
         <div role="img" aria-label={`Тепловая карта объёма: ${ruCount(body.weeks.length, RU_WEEKS)}`}>
-          <MesoHeatmap program={heatmapProgram} dir="bb" />
+          <MesoHeatmap
+            program={heatmapProgram}
+            dir="bb"
+            calVersion={calVersion}
+            applyMevCalibration={allowMevCalibration}
+          />
         </div>
       )}
       {body.weeks.length > 1 && (
@@ -2833,6 +2850,8 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
                   phase={w.phase}
                   boardMode={boardMode}
                   level={level}
+                  allowMevCalibration={allowMevCalibration}
+                  calVersion={calVersion}
                   weekTargets={weekTargetsByWeek[wi]}
                   onCopyToWeek={sessionHandlersFor(wi).onCopyToWeek}
                   onExpandedChangeKey={reportDayExpanded}
@@ -2996,6 +3015,10 @@ const SessionListInner: React.FC<{
   phase?: UserWeek['phase'];
   boardMode?: boolean;
   level?: string;
+  /** Применять ли MEV-калибровку (BB/hybrid — да; ARM/COMBAT — популяционные ориентиры). */
+  allowMevCalibration?: boolean;
+  /** Версия MEV-калибровки: меняется после калибровки/сброса — React.memo перерисовывает список. */
+  calVersion?: number;
   /** Другие недели программы для «копировать день в неделю» (текущая исключена). */
   weekTargets?: Array<{ index: number; label: string; disabled?: boolean }>;
   onCopyToWeek?: (si: number, targetWeekIdx: number) => void;
@@ -3016,6 +3039,7 @@ const SessionListInner: React.FC<{
   phase,
   boardMode,
   level: levelProp,
+  allowMevCalibration = true,
   onChange,
   weekTargets,
   onCopyToWeek,
@@ -3786,7 +3810,9 @@ const SessionListInner: React.FC<{
                   }
                   const entries = Object.entries(byMuscle)
                     .filter(([mu, cur]) => {
-                      const lm = getVolumeLandmarks(effLevel, mu);
+                      const lm = allowMevCalibration
+                        ? manualLandmarksFor(effLevel, mu)
+                        : getVolumeLandmarks(effLevel, mu);
                       if (!lm) return false;
                       return cur < lm.mev || cur >= lm.mav;
                     })
@@ -3805,7 +3831,9 @@ const SessionListInner: React.FC<{
                       }}
                     >
                       {entries.map(([mu, cur]) => {
-                        const lm = getVolumeLandmarks(effLevel, mu);
+                        const lm = allowMevCalibration
+                          ? manualLandmarksFor(effLevel, mu)
+                          : getVolumeLandmarks(effLevel, mu);
                         if (!lm) return null;
                         const isOver = cur > lm.mrv;
                         return (
@@ -7210,6 +7238,7 @@ const ArmEditor: React.FC<{ body: ArmProgramBody; onChange: (b: ArmProgramBody) 
   <BBEditor
     body={body as unknown as BBProgramBody}
     level={level}
+    allowMevCalibration={false}
     onChange={(next) => onChange({ ...next, direction: 'arm' } as ArmProgramBody)}
   />
 );
@@ -7229,8 +7258,11 @@ const PL_EXERCISE_DRAG_MIME = 'application/x-pl-exercise-index';
 /** Индексы из dataTransfer (`wi:di:ei`); null — чужая/битая строка. */
 function parsePlDragPayload(raw: string | null | undefined): number[] | null {
   if (!raw) return null;
-  const parts = raw.split(':').map((part) => Number(part));
-  if (parts.length === 0 || parts.some((n) => !Number.isInteger(n) || n < 0)) return null;
+  const segments = raw.split(':');
+  // Только непустые десятичные целые без знака/пробелов: `"1:"` или `"0x1"` — битые.
+  if (segments.some((part) => !/^\d+$/.test(part))) return null;
+  const parts = segments.map((part) => Number(part));
+  if (parts.some((n) => !Number.isSafeInteger(n))) return null;
   return parts;
 }
 

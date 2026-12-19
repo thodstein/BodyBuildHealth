@@ -13,11 +13,7 @@ import {
 } from '../bb-volume-pipeline.engine';
 import { convertCycleToBBPlan } from '../cycle-to-plan';
 import { LMS_CYCLES } from '../../../data/lms-cycles/lms-cycle-index';
-import {
-  clearPersonalSfrStore,
-  computeBlendedSfr,
-  recordPersonalSfrObservation,
-} from '../bb-personal-sfr.engine';
+import { clearPersonalSfrStore, computeBlendedSfr, recordPersonalSfrObservation } from '../bb-personal-sfr.engine';
 import { sfrOf } from '../bb-sfr-db';
 import {
   calibrateFromCompletedMesocycles,
@@ -75,7 +71,13 @@ describe('Wave A: bb-volume-pipeline & femaleAdjust', () => {
               exercises: [
                 { role: 'primary', sets: 6, workSets: [1, 2, 3, 4, 5, 6] },
                 { role: 'accessory', optional: true, sets: 6, workSets: [1, 2, 3, 4, 5, 6] },
-                { role: 'accessory', schemeAssignedSets: 7, comment: 'FST-7 (7×10-12)', sets: 7, workSets: [1, 2, 3, 4, 5, 6, 7] },
+                {
+                  role: 'accessory',
+                  schemeAssignedSets: 7,
+                  comment: 'FST-7 (7×10-12)',
+                  sets: 7,
+                  workSets: [1, 2, 3, 4, 5, 6, 7],
+                },
               ],
             },
           ],
@@ -95,7 +97,12 @@ describe('Wave A: bb-volume-pipeline & femaleAdjust', () => {
       pattern: { id: 'fullbody_3' },
       weeks: [
         { week: 1, rampCap: { chest: 12 }, sessions: [{ exercises: [{ role: 'accessory', sets: 6 }] }] },
-        { week: 2, rampCap: { chest: 10 }, peakWeek: true, sessions: [{ exercises: [{ role: 'accessory', sets: 6 }] }] },
+        {
+          week: 2,
+          rampCap: { chest: 10 },
+          peakWeek: true,
+          sessions: [{ exercises: [{ role: 'accessory', sets: 6 }] }],
+        },
       ],
     };
     const count = reapplyRampWeeklyCaps(plan.weeks, (sessions) => {
@@ -165,9 +172,9 @@ describe('Wave B: personal SFR, cross-meso MEV, closed-loop', () => {
 
   it('calibrateFromCompletedMesocycles анализирует 2 мезоцикла и сохраняет калибровку', () => {
     clearMEVCalibration();
+    const baseMs = Date.now() - 60 * 86400000;
     const sessions = Array.from({ length: 16 }, (_, idx) => {
-      const dayOffset = idx * 4;
-      const d = new Date(Date.UTC(2026, 9, 1 + dayOffset)).toISOString().slice(0, 10);
+      const d = new Date(baseMs + idx * 4 * 86400000).toISOString().slice(0, 10);
       return {
         date: d,
         exercises: [
@@ -195,6 +202,7 @@ describe('Wave B: personal SFR, cross-meso MEV, closed-loop', () => {
 
     const res = calibrateFromCompletedMesocycles(sessions, 'intermediate', { persist: true });
     expect(res.mesocyclesAnalyzed).toBeGreaterThanOrEqual(2);
+    expect(res.recentSessionsAnalyzed).toBe(16);
     expect(res.confidence).toBe('high');
     expect(res.persisted).toBe(true);
     expect(res.adjustedLandmarks.chest.mev).toBeLessThan(res.adjustedLandmarks.chest.mav);
@@ -298,7 +306,12 @@ describe('Wave D: bb-prep-checkin-visual proportions & tracker', () => {
         conditioningScore: 3,
         fullnessScore: 4,
         symmetryScore: 3,
-        poseSummary: { pelvicDropLevel: 'notable', pelvicDropPct: 9.2, hipShiftLevel: 'none', valgusLevel: 'none' } as any,
+        poseSummary: {
+          pelvicDropLevel: 'notable',
+          pelvicDropPct: 9.2,
+          hipShiftLevel: 'none',
+          valgusLevel: 'none',
+        } as any,
       },
       'classic_physique',
     );

@@ -1,0 +1,530 @@
+/**
+ * e2e/manual-planner-smoke.mjs — standalone Playwright E2E smoke для ручного планировщика.
+ *
+ * Запускает dev-сервер `vite` (по умолчанию) либо preview поверх собранного `dist/` при `E2E_USE_DIST=1`
+ * (так CI проверяет свежую сборку), открывает приложение на мобильном viewport 390×844 и проходит путь:
+ *   Тренинг → Планировщик → Ручной → хаб/быстрый старт (поиск шаблона PHUL, счётчик «Найдено», сброс) →
+ *   new-bb → редактор → панель экспорта (≥7 кнопок 44px, Escape закрывает и возвращает фокус) →
+ *   шаг «Недели» → quick-add (группа «Грудь», первое упражнение) → поиск по неделям + jump
+ *   (блок раскрыт) → таблица плана (табы недель, aria-selected, переключение недели, возврат в редактор) →
+ *   выход в хаб («Выйти без сохранения» / автосейв) → импорт CSV: превью (1 программа, 3 подхода) →
+ *   «Отмена» (статус, программы не созданы) → APK-симуляция (`styles-native.css` + `app-native`):
+ *   экспорт-панель — input 16px/44px/12px, кнопка 44px/12px, без горизонтального переполнения →
+ *   0 pageerror / фатальных console-ошибок.
+ *
+ * Переменные: BASE_URL (не поднимать свой сервер), E2E_PORT (default 4182), E2E_USE_DIST=1 (preview вместо dev).
+ */
+import { spawn, spawnSync } from 'node:child_process';
+
+const PORT = Number(process.env.E2E_PORT || 4182);
+const BASE_URL = process.env.BASE_URL || `http://127.0.0.1:${PORT}/`;
+const USE_DIST = process.env.E2E_USE_DIST === '1';
+
+async function waitForServer(url, state, timeoutMs = 90000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (state.exited !== null) {
+      throw new Error(`Server exited with code ${state.exited} before becoming ready: ${state.log.slice(-800)}`);
+    }
+    try {
+      const res = await fetch(url);
+      if (res.ok) return true;
+    } catch {
+      /* waiting for server */
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error(`Server did not respond at ${url} within ${timeoutMs}ms: ${state.log.slice(-800)}`);
+}
+
+async function dismissIntroIfPresent(page) {
+  for (const label of ['Понятно', 'Принять', 'Закрыть', 'Продолжить', 'Гость', 'Пропустить']) {
+    const btn = page.getByRole('button', { name: new RegExp(label, 'i') }).first();
+    if (await btn.isVisible().catch(() => false)) {
+      await btn.click().catch(() => {});
+      await page.waitForTimeout(150);
+    }
+  }
+}
+
+async function waitForTextContains(page, selector, needle, timeout = 15000) {
+  await page.waitForFunction(
+    ({ sel, text }) => {
+      const el = document.querySelector(sel);
+      return !!el && (el.textContent || '').includes(text);
+    },
+    { sel: selector, text: needle },
+    { timeout },
+  );
+}
+
+async function run() {
+  let playwrightMod;
+  try {
+    playwrightMod = await import('playwright');
+  } catch {
+    console.error(
+      '[e2e:manual] Пакет `playwright` не установлен (npm i -D playwright && npx playwright install chromium).',
+    );
+    process.exit(1);
+  }
+
+  const ownServer = !process.env.BASE_URL;
+  const viteArgs = USE_DIST
+    ? ['./node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort']
+    : ['./node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'];
+  const serverState = { exited: null, log: '' };
+  const server = ownServer
+    ? spawn(process.execPath, viteArgs, {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        detached: false,
+        env: { ...process.env, BROWSER: 'none' },
+      })
+    : null;
+  if (server) {
+    const append = (chunk) => {
+      serverState.log = (serverState.log + String(chunk)).slice(-4000);
+    };
+    server.stdout?.on('data', append);
+    server.stderr?.on('data', append);
+    server.on('exit', (code) => {
+      serverState.exited = code == null ? -1 : code;
+    });
+    server.on('error', (err) => {
+      serverState.log = `${serverState.log}\nspawn error: ${err.message}`.slice(-4000);
+      serverState.exited = serverState.exited == null ? -1 : serverState.exited;
+    });
+  }
+
+  let browser = null;
+  let context = null;
+  try {
+    await waitForServer(BASE_URL, serverState);
+    browser = await playwrightMod.chromium.launch({ headless: true });
+    context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      serviceWorkers: 'block',
+    });
+    await context.route(
+      /^https?:\/\/([^/]*telegram\.org|[^/]*supabase\.co|fonts\.(googleapis|gstatic)\.com)\b/i,
+      (route) => route.abort().catch(() => {}),
+    );
+    const page = await context.newPage();
+
+    const pageErrors = [];
+    const fatalConsole = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('console', (msg) => {
+      const text = msg.text();
+      if (
+        /Maximum update depth exceeded|does not recognize the `fetchPriority`|Objects are not valid as a React child|The above error occurred in|Cannot update a component|Rendered (more|fewer) hooks|Invalid hook call/i.test(
+          text,
+        )
+      ) {
+        fatalConsole.push(text);
+      }
+    });
+
+    // 1. Вход: Тренинг → Планировщик → Ручной → хаб.
+    await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.locator('#app').waitFor({ state: 'attached', timeout: 25000 });
+    await page
+      .getByText(/Тренинг|Понятно|Принять|Продолжить|Гость|Создать профиль/i)
+      .first()
+      .waitFor({ state: 'visible', timeout: 45000 });
+    await dismissIntroIfPresent(page);
+
+    await page.getByText('Тренинг', { exact: false }).first().click();
+    const plannerZone = page.locator('[data-zone="planner"]').first();
+    if ((await plannerZone.count()) > 0) {
+      await plannerZone.waitFor({ state: 'visible', timeout: 20000 });
+      await plannerZone.click();
+    } else {
+      await page.getByText('Планировщик', { exact: false }).first().click();
+    }
+    const manualTrack = page.locator('[data-track="manual"]').first();
+    if ((await manualTrack.count()) > 0) {
+      await manualTrack.waitFor({ state: 'visible', timeout: 20000 });
+      await manualTrack.click();
+    } else {
+      await page.getByText('Ручной', { exact: false }).first().click();
+    }
+    await page.locator('.manual-constructor').first().waitFor({ state: 'attached', timeout: 45000 });
+    await page.locator('[data-manual-action="new-bb"]').first().waitFor({ state: 'visible', timeout: 45000 });
+    const onboardDismiss = page.locator('[data-manual-onboard-dismiss]').first();
+    if (await onboardDismiss.isVisible().catch(() => false)) {
+      await onboardDismiss.click();
+    }
+
+    // 2. Хаб/шаблоны: поиск PHUL даёт плитку mass4_phul и счётчик «Найдено», сброс возвращает плитки.
+    if ((await page.locator('[data-manual-quick="empty"]').count()) < 1) {
+      throw new Error('Хаб ручного планировщика: ожидался пустой хаб data-manual-quick="empty"');
+    }
+    const quickSearch = page.locator('[data-quick-search]').first();
+    await quickSearch.waitFor({ state: 'visible', timeout: 20000 });
+    await quickSearch.fill('PHUL');
+    const phulTile = page.locator('[data-quick-tpl="mass4_phul"]').first();
+    await phulTile.waitFor({ state: 'visible', timeout: 15000 });
+    await waitForTextContains(page, '[data-quick-count]', 'Найдено');
+    if ((await page.locator('[data-quick-tpl]').count()) < 1) {
+      throw new Error('Поиск шаблона PHUL: нет плиток шаблонов');
+    }
+    await quickSearch.fill('');
+    await page.locator('[data-quick-tpl]').first().waitFor({ state: 'visible', timeout: 15000 });
+    const tilesAfterReset = await page.locator('[data-quick-tpl]').count();
+    if (tilesAfterReset < 1) {
+      throw new Error('Сброс поиска шаблонов: плитки не вернулись');
+    }
+    if ((await page.locator('[data-quick-count]').count()) > 0) {
+      throw new Error('Сброс поиска шаблонов: счётчик «Найдено» не исчез');
+    }
+
+    // 3. new-bb → редактор.
+    await page.locator('[data-manual-action="new-bb"]').first().click();
+    await page.locator('.manual-constructor--editor').first().waitFor({ state: 'visible', timeout: 30000 });
+
+    // 4. Панель экспорта: ≥7 кнопок высотой ≥40px (minHeight 44); Escape закрывает и возвращает фокус.
+    await page.locator('[data-editor-export-toggle]').first().click();
+    const exportPanel = page.locator('[data-editor-export-panel="open"]').first();
+    await exportPanel.waitFor({ state: 'visible', timeout: 15000 });
+    const exportButtons = await page.evaluate(() => {
+      const panel = document.querySelector('[data-editor-export-panel="open"]');
+      if (!panel) return null;
+      return Array.from(panel.querySelectorAll('button')).map((btn) => {
+        const rect = btn.getBoundingClientRect();
+        const cs = getComputedStyle(btn);
+        return {
+          text: (btn.textContent || '').trim(),
+          height: rect.height,
+          minHeight: Number.parseFloat(cs.minHeight || '0') || 0,
+        };
+      });
+    });
+    if (!exportButtons) throw new Error('Панель экспорта: контейнер исчез при замере');
+    if (exportButtons.length < 7) {
+      throw new Error(`Панель экспорта: кнопок ${exportButtons.length}, ожидалось ≥7`);
+    }
+    for (const btn of exportButtons) {
+      if (!(btn.height >= 40 || btn.minHeight >= 44)) {
+        throw new Error(
+          `Панель экспорта: кнопка «${btn.text}» ниже тач-нормы (height=${btn.height}, minHeight=${btn.minHeight})`,
+        );
+      }
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('[data-editor-export-panel]'), null, { timeout: 10000 });
+    await page.waitForFunction(
+      () => {
+        const el = document.activeElement;
+        return !!(el && typeof el.hasAttribute === 'function' && el.hasAttribute('data-editor-export-toggle'));
+      },
+      null,
+      { timeout: 5000 },
+    );
+
+    // 5. Шаг «Недели».
+    const nextParams = page.getByRole('button', { name: /Далее: Параметры/ }).first();
+    if (await nextParams.isVisible().catch(() => false)) {
+      await nextParams.click();
+    }
+    const nextWeeks = page.getByRole('button', { name: /Далее: Недели/ }).first();
+    try {
+      await nextWeeks.waitFor({ state: 'visible', timeout: 8000 });
+      await nextWeeks.click();
+    } catch {
+      const weeksStep = page.locator('.manual-stepper button').filter({ hasText: 'Недели' }).first();
+      await weeksStep.waitFor({ state: 'visible', timeout: 10000 });
+      await weeksStep.click();
+    }
+    await page.locator('[data-week-ex-search]').first().waitFor({ state: 'visible', timeout: 30000 });
+
+    // 6. Quick-add: группа «Грудь» → первое упражнение → блок добавлен.
+    const blocksBeforeQuick = await page.locator('[data-block-id]').count();
+    const chestGroup = page.locator('[data-quick-group="chest"]').first();
+    await chestGroup.scrollIntoViewIfNeeded();
+    await chestGroup.click();
+    const firstQuick = page.locator('[data-quick-ex]').first();
+    await firstQuick.waitFor({ state: 'visible', timeout: 15000 });
+    const quickTitle = (await firstQuick.getAttribute('title')) || '';
+    const quickText = ((await firstQuick.textContent()) || '').trim();
+    let addedName = (/Добавить «([^»]+)»/.exec(quickTitle) || [])[1] || '';
+    if (!addedName) {
+      addedName = quickText
+        .replace(/^[^A-Za-zА-Яа-яЁё]+/, '')
+        .split('\n')[0]
+        .trim();
+    }
+    if (!addedName) throw new Error('Quick-add: не удалось определить имя первого упражнения');
+    const nameWords = addedName.match(/[A-Za-zА-Яа-яЁё]{4,}/g) || [];
+    const searchWord = nameWords[0] || addedName.slice(0, 8);
+    await firstQuick.click();
+    await page.waitForFunction(
+      (prev) => document.querySelectorAll('[data-block-id]').length > prev,
+      blocksBeforeQuick,
+      { timeout: 15000 },
+    );
+    const addedRowText = await page
+      .locator('[data-block-id]')
+      .filter({ hasText: addedName })
+      .first()
+      .textContent()
+      .catch(() => '');
+    if (!addedRowText || !addedRowText.includes(addedName)) {
+      throw new Error(`Quick-add: упражнение «${addedName}» не появилось в блоке`);
+    }
+
+    // 7. Поиск по неделям + jump: «Найдено», хит, клик → блок раскрыт.
+    const weekSearch = page.locator('[data-week-ex-search]').first();
+    await weekSearch.fill(searchWord);
+    await waitForTextContains(page, '[data-week-ex-status]', 'Найдено');
+    const firstHit = page.locator('[data-week-ex-hit]').first();
+    await firstHit.waitFor({ state: 'visible', timeout: 15000 });
+    await firstHit.click();
+    await page.waitForFunction(
+      () => {
+        const rows = Array.from(document.querySelectorAll('.bb-block-row.is-expanded'));
+        return rows.some((row) => row.querySelector('[aria-expanded="true"]'));
+      },
+      null,
+      { timeout: 15000 },
+    );
+    const expandedRows = await page.locator('.bb-block-row.is-expanded').count();
+    if (expandedRows < 1) {
+      throw new Error('Поиск по неделям: после клика по хиту нет раскрытого блока (.bb-block-row.is-expanded)');
+    }
+    await weekSearch.fill('');
+    await page.waitForFunction(() => document.querySelectorAll('[data-week-ex-hit]').length === 0, null, {
+      timeout: 10000,
+    });
+
+    // 8. Таблица плана: табы недель, aria-selected, переключение недели, возврат в редактор.
+    const tableBtn = page.locator('.editor-topbar-shell button').filter({ hasText: 'Таблица' }).first();
+    if ((await tableBtn.count()) > 0) {
+      await tableBtn.click();
+    } else {
+      await page.locator('button[title="Показать таблицу плана"]').first().click();
+    }
+    const tablist = page.locator('[role="tablist"][aria-label="Недели плана"]').first();
+    await tablist.waitFor({ state: 'visible', timeout: 15000 });
+    const tabCount = await tablist.locator('[role="tab"]').count();
+    if (tabCount < 2) {
+      throw new Error(`Таблица плана: табов недель ${tabCount}, ожидалось ≥2 (скелет new-bb — 8 недель)`);
+    }
+    const selectedTabs = await page.locator('[role="tab"][aria-selected="true"]').count();
+    if (selectedTabs !== 1) {
+      throw new Error(`Таблица плана: выбрано табов ${selectedTabs}, ожидался ровно 1`);
+    }
+    const tab2 = page.locator('#plan-summary-tab-2');
+    if ((await tab2.count()) === 0) {
+      throw new Error('Таблица плана: нет таба #plan-summary-tab-2');
+    }
+    await tab2.click();
+    await page.waitForFunction(
+      () => {
+        const t2 = document.getElementById('plan-summary-tab-2');
+        const panel = document.getElementById('plan-summary-panel');
+        return (
+          !!t2 &&
+          t2.getAttribute('aria-selected') === 'true' &&
+          !!panel &&
+          panel.getAttribute('aria-labelledby') === 'plan-summary-tab-2' &&
+          document.querySelectorAll('[role="tab"][aria-selected="true"]').length === 1
+        );
+      },
+      null,
+      { timeout: 10000 },
+    );
+    const tab1 = page.locator('#plan-summary-tab-1').first();
+    await tab1.click();
+    await page.waitForFunction(
+      () => {
+        const t1 = document.getElementById('plan-summary-tab-1');
+        const panel = document.getElementById('plan-summary-panel');
+        return (
+          !!t1 &&
+          t1.getAttribute('aria-selected') === 'true' &&
+          !!panel &&
+          panel.getAttribute('aria-labelledby') === 'plan-summary-tab-1' &&
+          document.querySelectorAll('[role="tab"][aria-selected="true"]').length === 1
+        );
+      },
+      null,
+      { timeout: 10000 },
+    );
+    const summaryPanel = page.locator('#plan-summary-panel').first();
+    await summaryPanel.waitFor({ state: 'visible', timeout: 10000 });
+    const summaryText = (await summaryPanel.textContent()) || '';
+    if (!summaryText.trim()) throw new Error('Таблица плана: панель недели пуста');
+    if (!summaryText.includes(addedName)) {
+      throw new Error(`Таблица плана: в панели недели 1 нет добавленного упражнения «${addedName}»`);
+    }
+    await page.locator('button[title="Переключить в редактор"]').first().click();
+    await page.locator('button[title="Показать таблицу плана"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('[data-week-ex-search]').first().waitFor({ state: 'visible', timeout: 15000 });
+
+    // 9. Назад в хаб: диалог «Несохранённые изменения» → «Выйти без сохранения» (или автосейв уже прошёл).
+    await page.locator('.editor-compactbar__back').first().click();
+    const exitNoSave = page.getByRole('button', { name: /Выйти без сохранения/i }).first();
+    const hubNewBb = page.locator('[data-manual-action="new-bb"]').first();
+    const backDeadline = Date.now() + 8000;
+    while (Date.now() < backDeadline) {
+      if (await exitNoSave.isVisible().catch(() => false)) {
+        await exitNoSave.click();
+        break;
+      }
+      if (await hubNewBb.isVisible().catch(() => false)) break;
+      await page.waitForTimeout(150);
+    }
+    await hubNewBb.waitFor({ state: 'visible', timeout: 30000 });
+    const countPrograms = () =>
+      page.evaluate(() => {
+        try {
+          const raw = localStorage.getItem('he_user_programs');
+          const arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr.length : 0;
+        } catch {
+          return 0;
+        }
+      });
+    const programsBeforeImport = await countPrograms();
+
+    // 10. Импорт CSV: превью → «Отмена» → статус, программы не созданы.
+    const importCard = page.locator('[data-manual-import]').first();
+    await importCard.waitFor({ state: 'visible', timeout: 15000 });
+    const importAttr = await importCard.getAttribute('data-manual-import');
+    if (importAttr !== 'open') {
+      await page.locator('[data-manual-import-toggle]').first().click();
+      await page.waitForFunction(
+        () => document.querySelector('[data-manual-import]')?.getAttribute('data-manual-import') === 'open',
+        null,
+        { timeout: 10000 },
+      );
+    }
+    const csv = [
+      'Неделя,Фаза,День,Упражнение,Группа,Сеты,Повт,RIR,кг,%1RM,Скорость м/с,Темп,Отдых с,Суперсет,Техника,Комментарий',
+      '1,accumulation,День 1,Жим штанги лёжа,chest,3,8,2,80,,,2-0-1-0,90,,,',
+    ].join('\n');
+    await page
+      .locator('input[data-manual-import-input]')
+      .first()
+      .setInputFiles({ name: 'smoke.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
+    const importPreview = page.locator('[data-manual-import-preview="open"]').first();
+    await importPreview.waitFor({ state: 'visible', timeout: 15000 });
+    const previewText = (await importPreview.textContent()) || '';
+    if (!previewText.includes('1 программа')) {
+      throw new Error(`Импорт CSV: в превью нет «1 программа»: ${previewText.slice(0, 200)}`);
+    }
+    if (!previewText.includes('3 подхода')) {
+      throw new Error(`Импорт CSV: в превью нет «3 подхода»: ${previewText.slice(0, 200)}`);
+    }
+    await page.locator('[data-manual-import-cancel]').first().click();
+    await page.locator('[data-manual-import-preview="open"]').waitFor({ state: 'detached', timeout: 10000 });
+    await waitForTextContains(page, '[data-import-status="info"]', 'Импорт отменён — программа не создана.');
+    const programsAfterImport = await countPrograms();
+    if (programsAfterImport !== programsBeforeImport) {
+      throw new Error(
+        `Импорт CSV: после отмены число программ изменилось (${programsBeforeImport} → ${programsAfterImport})`,
+      );
+    }
+
+    // 11. APK-симуляция панели экспорта: styles-native.css + html.app-native.
+    await page.locator('[data-manual-action="new-bb"]').first().click();
+    await page.locator('.manual-constructor--editor').first().waitFor({ state: 'visible', timeout: 30000 });
+    await page.addStyleTag({ path: 'src/styles-native.css' });
+    await page.evaluate(() => document.documentElement.classList.add('app-native'));
+    await page.locator('[data-editor-export-toggle]').first().click();
+    await page.locator('[data-editor-export-panel="open"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.waitForTimeout(350);
+    const apkMetrics = await page.evaluate(() => {
+      const panel = document.querySelector('[data-editor-export-panel="open"]');
+      if (!panel) return null;
+      const input = panel.querySelector('input');
+      const button = panel.querySelector('button');
+      const ancestorTransforms = (el) => {
+        const chain = [];
+        let p = el?.parentElement;
+        while (p) {
+          const cs = getComputedStyle(p);
+          if (cs.transform !== 'none' || cs.zoom !== 'normal' || cs.scale !== 'none') {
+            chain.push({
+              cls: String(p.className || '').slice(0, 60),
+              transform: cs.transform,
+              zoom: cs.zoom,
+              scale: cs.scale,
+            });
+          }
+          p = p.parentElement;
+        }
+        return chain;
+      };
+      const measure = (el) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return {
+          width: r.width,
+          height: r.height,
+          offsetHeight: el.offsetHeight,
+          fontSize: cs.fontSize,
+          borderRadius: cs.borderRadius,
+          minHeight: cs.minHeight,
+          transform: cs.transform,
+          ancestors: ancestorTransforms(el),
+        };
+      };
+      return {
+        input: measure(input),
+        button: measure(button),
+        overflow: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth,
+      };
+    });
+    if (!apkMetrics) throw new Error('APK-симуляция: панель экспорта не найдена');
+    if (!apkMetrics.input) throw new Error('APK-симуляция: в панели экспорта нет input');
+    if (!apkMetrics.button) throw new Error('APK-симуляция: в панели экспорта нет button');
+    if (apkMetrics.input.fontSize !== '16px') {
+      throw new Error(`APK-симуляция: input fontSize=${apkMetrics.input.fontSize}, ожидалось 16px`);
+    }
+    if (apkMetrics.input.height < 44) {
+      throw new Error(
+        `APK-симуляция: input height=${apkMetrics.input.height}, ожидалось ≥44 (${JSON.stringify(apkMetrics.input)})`,
+      );
+    }
+    if (apkMetrics.input.borderRadius !== '12px') {
+      throw new Error(`APK-симуляция: input borderRadius=${apkMetrics.input.borderRadius}, ожидалось 12px`);
+    }
+    if (apkMetrics.button.height < 44 || apkMetrics.button.width < 44) {
+      throw new Error(`APK-симуляция: button ${apkMetrics.button.width}×${apkMetrics.button.height}, ожидалось ≥44×44`);
+    }
+    if (apkMetrics.button.borderRadius !== '12px') {
+      throw new Error(`APK-симуляция: button borderRadius=${apkMetrics.button.borderRadius}, ожидалось 12px`);
+    }
+    if (apkMetrics.overflow > 2) {
+      throw new Error(`APK-симуляция: горизонтальное переполнение ${apkMetrics.overflow}px (>2)`);
+    }
+
+    // 12. Итог: без pageerror и фатальных console-ошибок.
+    if (pageErrors.length || fatalConsole.length) {
+      throw new Error(
+        `Errors detected: pageErrors=${JSON.stringify(pageErrors)}, console=${JSON.stringify(fatalConsole)}`,
+      );
+    }
+    console.log(
+      `[e2e:manual] OK (${USE_DIST ? 'vite preview' : 'vite dev'}): hub/search → editor/export-escape → weeks quick-add («${addedName}») → week-search jump → plan table tabs → back/CSV preview+cancel (programs ${programsBeforeImport}→${programsAfterImport}) → APK export panel (input ${apkMetrics.input.height}px/${apkMetrics.input.fontSize}, button ${Math.round(apkMetrics.button.width)}×${Math.round(apkMetrics.button.height)}, overflow ${apkMetrics.overflow}px), 0 page/React errors.`,
+    );
+  } finally {
+    if (context) await context.close().catch(() => {});
+    if (browser) await browser.close().catch(() => {});
+    if (server && server.pid) {
+      if (process.platform === 'win32') {
+        spawnSync('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
+      } else {
+        server.kill('SIGTERM');
+      }
+    }
+  }
+}
+
+run().catch((err) => {
+  console.error('[e2e:manual] FAILED:', err);
+  process.exit(1);
+});

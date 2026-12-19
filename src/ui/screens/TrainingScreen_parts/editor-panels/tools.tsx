@@ -10,6 +10,7 @@ import { newId } from '../../../../engines/user-program/user-program.types';
 import { suggestExercisesForGroup, muscleAwareSets, makeSetsFromTemplate } from '../../../../engines/manual-constructor';
 import { selectSplit } from '../../../../engines/split-selector.engine';
 import { getVolumeLandmarks } from '../../../../engines/volume-landmarks.engine';
+import { manualLandmarksFor } from '../../../../engines/manual-constructor/manual-landmarks';
 import { findSubstitutions } from '../../../../engines/exercise-substitution.engine';
 import { EXERCISE_CATALOG } from '../../../../core/exercise-catalog';
 import type { Exercise } from '../../../../core/types';
@@ -119,7 +120,11 @@ export const InteractiveVolumePanel: React.FC<PanelProps> = ({ program, dir, onC
       <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
         {MUSCLES.filter(m => peakByMuscle[m] > 0 || canEdit).map(m => {
           const cur = peakByMuscle[m] || 0;
-          const lm = getVolumeLandmarks(program.meta.level, m);
+          // ББ-контур читает личный MEV из калибровки; PL (customWeeks) — популяционные ориентиры.
+          const lm =
+            dir === 'bb'
+              ? manualLandmarksFor(program.meta.level, m)
+              : getVolumeLandmarks(program.meta.level, m);
           if (!lm) return null;
           const labMrv = labMrvMult < 1 ? Math.round(lm.mrv * labMrvMult) : lm.mrv;
           const pct = labMrv > 0 ? Math.round((cur / labMrv) * 100) : 0;

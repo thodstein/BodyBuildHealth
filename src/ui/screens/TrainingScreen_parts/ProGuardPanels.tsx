@@ -19,6 +19,7 @@ import { acuteChronicRatio, toDailyLoads, weeklyMonotony, type ACWRZone } from '
 import { hrvRecoveryMult, hrvSignalFromStore } from '../../../engines/pro/hrv-baseline.engine';
 import { loadRirCalibrationStats } from '../../../engines/meso-correction.engine';
 import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
+import { manualLandmarksFor } from '../../../engines/manual-constructor/manual-landmarks';
 import { GROUP_RU } from './program-types';
 import { CARD, DIM, DIM_STRONG, ACCENT } from './training-ui';
 import { stickingPhases, barPathAnalysis, type BarPathIssue } from '../../../engines/pro/lift-diagnostics.engine';
@@ -140,10 +141,12 @@ export const RealMRVPanel: React.FC<GuardPanelProps> = ({ program, labMrvMult = 
 
   const MUSCLES = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core'] as const;
   const level = program.meta.level;
+  // Ручной ББ/hybrid читает личный MEV из калибровки; PL/ARM/COMBAT — популяционные ориентиры.
+  const useCalibration = program.meta.direction === 'bb' || program.meta.direction === 'hybrid';
   const staticMRV: Record<string, number> = {};
   const realMRV: Record<string, number> = {};
   for (const m of MUSCLES) {
-    const lm = getVolumeLandmarks(level, m);
+    const lm = useCalibration ? manualLandmarksFor(level, m) : getVolumeLandmarks(level, m);
     if (lm) {
       staticMRV[m] = lm.mrv;
       realMRV[m] = Math.round(lm.mrv * data.mult);

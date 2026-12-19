@@ -11,7 +11,7 @@
 import React, { useMemo } from 'react';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { GROUP_RU, ACCENT, DIM, SET_TEMPLATES } from './program-types';
-import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
+import { manualLandmarksFor } from '../../../engines/manual-constructor/manual-landmarks';
 
 const DIM_STRONG = '#fff';
 const CARD: React.CSSProperties = {
@@ -26,7 +26,7 @@ const MUSCLE_ORDER = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core'] as c
 /** Сравнить текущие сеты с MRV/MAV по уровню. */
 function compareWithLandmarks(level: string, current: number, muscle: string): { status: 'over' | 'high' | 'ok' | 'low' | 'u_meaning'; label: string; pct: number } {
   try {
-    const lm = getVolumeLandmarks(level, muscle);
+    const lm = manualLandmarksFor(level, muscle);
     if (!lm) return { status: 'u_meaning', label: 'нет ландмарок', pct: 0 };
     if (current > lm.mrv) return { status: 'over', label: `⚠ > MRV (${lm.mrv})`, pct: Math.round((current / lm.mrv) * 100) };
     if (current >= lm.mav) return { status: 'high', label: `🔶 MAV→${lm.mav} (MRV ${lm.mrv})`, pct: Math.round((current / lm.mav) * 100) };
@@ -40,7 +40,11 @@ function compareWithLandmarks(level: string, current: number, muscle: string): {
  *  Показывает: распределение MRV по группам, статус нагрузки, weak-point покрытие.
  *  Использует те же движки (calcBBPlanMetrics-style вычисления), но без UI-ввода.
  *  ──────────────────────────────────────────────────────────────────────── */
-export const BbContextPanel: React.FC<{ program: UserProgram; level: string }> = ({ program, level }) => {
+export const BbContextPanel: React.FC<{ program: UserProgram; level: string; calVersion?: number }> = ({
+  program,
+  level,
+  calVersion,
+}) => {
   const bb = program.bb;
 
   const weeklySetsByMuscle = useMemo(() => {
@@ -62,7 +66,8 @@ export const BbContextPanel: React.FC<{ program: UserProgram; level: string }> =
       const cmp = compareWithLandmarks(level, cur, g);
       return { muscle: g, current: cur, ...cmp, missing: 'weak' };
     }).filter((row) => row.current > 0 || ['chest', 'back', 'legs', 'shoulders', 'arms', 'core'].includes(row.muscle));
-  }, [weeklySetsByMuscle, level]);
+    // calVersion: калибровка MEV в localStorage меняется вне пропсов — нужен пересчёт.
+  }, [weeklySetsByMuscle, level, calVersion]);
 
   if (!bb) return null;
 
