@@ -13,7 +13,7 @@ import type {
   ArmReturnToLoadApply,
 } from './arm-types';
 import { ruCount, ruAdjCount, RU_ADJ_UNILATERAL, RU_SETS } from '../ru-plural';
-import { ARM_MUSCLES } from './arm-types';
+import { ARM_IMPLEMENT_LABEL, ARM_MUSCLES } from './arm-types';
 import { TAG_MUSCLES_ARM, ARM_MUSCLE_SIBLINGS } from './arm-day-types';
 import { ARM_SPLIT_PATTERNS, getArmPattern } from './arm-split-patterns';
 import { getArmLandmarks, isTendonMuscle, TENDON_CAP, tendonWeeklyLimit } from './arm-volume-landmarks.engine';
@@ -2198,7 +2198,9 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   if (autoPeakNote) rationale.push(autoPeakNote);
   if (implementBias)
     rationale.push(
-      `🖐️ Снаряд платформы: приоритет «${String((input as any).gripImplement)}» в пулах хвата (шкала помоста — PLATFORM_WR).`,
+      `🖐️ Снаряд платформы: приоритет «${
+        ARM_IMPLEMENT_LABEL[String((input as any).gripImplement)] || String((input as any).gripImplement)
+      }» в пулах хвата (ориентир — шкала платформы).`,
     );
   // P0-1: сводка «план ↔ факт» + честные последствия по плато/опережению.
   if (factFeedback.muscles.length && crossMesoWorkMax) {

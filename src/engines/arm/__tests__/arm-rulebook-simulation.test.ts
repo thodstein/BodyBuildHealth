@@ -43,7 +43,7 @@ describe('buildAttemptStrategy', () => {
     const r = buildAttemptStrategy(fake, {});
     expect(r.valid).toBe(false);
     expect(r.strategy).toBeNull();
-    expect(r.errors.join(' ')).toMatch(/verified/i);
+    expect(r.errors.join(' ')).toMatch(/не подтверждён/i);
   });
 
   it('three_increasing_weights (synthetic fixture): строго возрастающие веса, ровно 3', () => {
@@ -59,7 +59,7 @@ describe('buildAttemptStrategy', () => {
   it('unlimited: без весов и без цели → честная ошибка (не молчаливый план)', () => {
     const r = buildAttemptStrategy(UNLIMITED_NOT_SPECIFIED_PROTOCOL, {});
     expect(r.valid).toBe(false);
-    expect(r.errors.join(' ')).toMatch(/Unlimited strategy/);
+    expect(r.errors.join(' ')).toMatch(/без лимита попыток/i);
   });
 
   it('unlimited: строит веса от опенера к цели и предупреждает, если порядок не задан', () => {
@@ -72,7 +72,7 @@ describe('buildAttemptStrategy', () => {
     expect(r.strategy?.mode).toBe('unlimited');
     expect(r.strategy?.maxAttempts).toBe('unlimited');
     expect(r.strategy?.weightsKg).toEqual([80, 85, 90]);
-    expect(r.warnings.join(' ')).toMatch(/not specified/i);
+    expect(r.warnings.join(' ')).toMatch(/не задан/i);
 
     const gfc = buildAttemptStrategy(UNLIMITED_ELIMINATION_PROTOCOL, {
       startWeightKg: 80,
@@ -98,7 +98,50 @@ describe('buildAttemptStrategy', () => {
     expect(r.valid).toBe(true);
     expect(r.strategy?.mode).toBe('medley_60s');
     expect(r.strategy?.weightsKg).toEqual([80, 100, 90]);
-    expect(r.warnings.join(' ')).toMatch(/not specified/i);
+    expect(r.warnings.join(' ')).toMatch(/не задан/i);
+  });
+
+  it('ошибки стратегии — по-русски, без английских токенов', () => {
+    const unverified = buildAttemptStrategy(
+      { ...FIXED_THREE_PROTOCOL, verified: false } as unknown as ImplementProtocol,
+      {},
+    );
+    expect(unverified.errors.join(' ')).toContain('не подтверждён');
+
+    const oneMinuteEmpty = buildAttemptStrategy(ONE_MINUTE_MAX_PROTOCOL, {});
+    expect(oneMinuteEmpty.errors.join(' ')).toContain('опенер или цель');
+
+    const oneMinuteMany = buildAttemptStrategy(ONE_MINUTE_MAX_PROTOCOL, { weightsKg: [100, 105] });
+    expect(oneMinuteMany.errors.join(' ')).toContain('ровно один вес');
+
+    const oneMinuteBad = buildAttemptStrategy(ONE_MINUTE_MAX_PROTOCOL, { weightsKg: [0] });
+    expect(oneMinuteBad.errors.join(' ')).toContain('положительными конечными числами');
+
+    const unlimitedEmpty = buildAttemptStrategy(UNLIMITED_NOT_SPECIFIED_PROTOCOL, {});
+    expect(unlimitedEmpty.errors.join(' ')).toContain('без лимита попыток');
+
+    const medleyEmpty = buildAttemptStrategy(MEDLEY_PROTOCOL, {});
+    expect(medleyEmpty.errors.join(' ')).toContain('медли');
+
+    const threeEmpty = buildAttemptStrategy(FIXED_THREE_PROTOCOL, {});
+    expect(threeEmpty.errors.join(' ')).toContain('три возрастающих положительных веса');
+
+    const threeWrong = buildAttemptStrategy(FIXED_THREE_PROTOCOL, { weightsKg: [50, 50, 60] });
+    expect(threeWrong.errors.join(' ')).toContain('строго возрастающих');
+
+    for (const result of [
+      unverified,
+      oneMinuteEmpty,
+      oneMinuteMany,
+      oneMinuteBad,
+      unlimitedEmpty,
+      medleyEmpty,
+      threeEmpty,
+      threeWrong,
+    ]) {
+      expect(result.valid).toBe(false);
+      expect(result.errors.join(' ')).not.toMatch(/strategy|Protocol|weight|verified/i);
+    }
   });
 });
 
@@ -119,7 +162,7 @@ describe('simulateImplementProtocol — правила события', () => {
     const r = simulateImplementProtocol(ONE_MINUTE_MAX_PROTOCOL, [{ weightKg: 100, success: false }]);
     expect(r.status).toBe('completed');
     expect(r.missConsequence).toBe('not_specified');
-    expect(r.warnings.join(' ')).toMatch(/does not infer elimination/i);
+    expect(r.warnings.join(' ')).toMatch(/не выводит выбывание/i);
   });
 
   it('no_elimination (medley): промах на верхнем пине не выбивает и не даёт предупреждения о невыясненном последствии', () => {
@@ -139,7 +182,7 @@ describe('simulateImplementProtocol — правила события', () => {
     const many = Array.from({ length: 5 }, (_, i) => ({ weightKg: 100 + i, success: true }));
     const r = simulateImplementProtocol(FIXED_THREE_PROTOCOL, many);
     expect(r.status).toBe('invalid');
-    expect(r.errors.join(' ')).toMatch(/at most 3/);
+    expect(r.errors.join(' ')).toMatch(/не более 3 попыток/);
 
     // реальный протокол Worlds 60mm Axle: максимум 1 попытка
     const axleOver = simulateImplementProtocol(ONE_MINUTE_MAX_PROTOCOL, [
@@ -147,7 +190,7 @@ describe('simulateImplementProtocol — правила события', () => {
       { weightKg: 101, success: true },
     ]);
     expect(axleOver.status).toBe('invalid');
-    expect(axleOver.errors.join(' ')).toMatch(/at most 1/);
+    expect(axleOver.errors.join(' ')).toMatch(/не более 1 попытки/);
   });
 
   it('неверифицированный протокол → invalid', () => {
@@ -162,7 +205,7 @@ describe('simulateImplementProtocol — правила события', () => {
       { weightKg: -5, success: true },
     ]);
     expect(r.status).toBe('invalid');
-    expect(r.errors.join(' ')).toMatch(/Attempt 2/);
+    expect(r.errors.join(' ')).toMatch(/Попытка 2/);
   });
 
   it('длительность больше 60 секунд → invalid', () => {
@@ -170,7 +213,7 @@ describe('simulateImplementProtocol — правила события', () => {
       { weightKg: 100, success: true, durationSeconds: 61 },
     ]);
     expect(r.status).toBe('invalid');
-    expect(r.errors.join(' ')).toMatch(/60-second/);
+    expect(r.errors.join(' ')).toMatch(/Попытка 1.*60 с/);
   });
 
   it('three_increasing_weights (synthetic fixture): нерастущий вес → invalid', () => {
@@ -179,7 +222,40 @@ describe('simulateImplementProtocol — правила события', () => {
       { weightKg: 100, success: true },
     ]);
     expect(r.status).toBe('invalid');
-    expect(r.errors.join(' ')).toMatch(/does not increase/);
+    expect(r.errors.join(' ')).toMatch(/вес не увеличивается/i);
+  });
+
+  it('ошибки симуляции — по-русски (неверифицированный протокол, список, вес, длительность)', () => {
+    const unverified = simulateImplementProtocol(
+      { ...UNLIMITED_NOT_SPECIFIED_PROTOCOL, verified: false } as unknown as ImplementProtocol,
+      [{ weightKg: 100, success: true }],
+    );
+    expect(unverified.status).toBe('invalid');
+    expect(unverified.errors.join(' ')).toContain('не подтверждён');
+
+    const notList = simulateImplementProtocol(ONE_MINUTE_MAX_PROTOCOL, {} as any);
+    expect(notList.status).toBe('invalid');
+    expect(notList.errors.join(' ')).toContain('Список попыток должен быть конечным');
+
+    const badWeight = simulateImplementProtocol(UNLIMITED_NOT_SPECIFIED_PROTOCOL, [{ weightKg: 0, success: true }]);
+    expect(badWeight.status).toBe('invalid');
+    expect(badWeight.errors.join(' ')).toContain('Попытка 1: некорректный вес');
+
+    const badDuration = simulateImplementProtocol(UNLIMITED_NOT_SPECIFIED_PROTOCOL, [
+      { weightKg: 100, success: true, durationSeconds: -1 },
+    ]);
+    expect(badDuration.status).toBe('invalid');
+    expect(badDuration.errors.join(' ')).toContain('превышен лимит 60 с или некорректная длительность');
+
+    const nonIncreasing = simulateImplementProtocol(FIXED_THREE_PROTOCOL, [
+      { weightKg: 100, success: true },
+      { weightKg: 100, success: true },
+    ]);
+    expect(nonIncreasing.errors.join(' ')).toContain('Попытка 2: вес не увеличивается');
+
+    for (const result of [unverified, notList, badWeight, badDuration, nonIncreasing]) {
+      expect(result.errors.join(' ')).not.toMatch(/Attempt|Protocol|finite|invalid weight|duration/i);
+    }
   });
 
   it('лучший результат — максимум среди ПРИНЯТЫХ успешных', () => {

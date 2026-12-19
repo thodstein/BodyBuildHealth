@@ -170,10 +170,12 @@ function wrNoteFor(impl: string, wrKg: number, internal: boolean): string {
 }
 
 /**
- * Опорные времена CoC Silver Bullet (IronMind, сверено 14.10.2026):
+ * Опорные времена CoC Silver Bullet (IronMind live, сверено 2026-12-19:
+ * https://ironmind.com/product-info/certification/coc-silver-bullet/rules-and-world-records/):
  * М №3 — Dmitriy Suhovarov 58.53 с, 14.05.2016 (действующий WR);
  * М №4 — Tanner Merkle 30.98 с, 27.01.2019 (действующий WR);
- * Ж №2 — Amy Wattles 45.42 с, 26.01.2014 (действующий WR).
+ * Ж №2 — Lyudmila Gaiduchenko 47.17 с, 17.11.2026 (действующий WR; прошлый WR —
+ * Amy Wattles 45.42 с, 26.01.2014, и 45.42 остаётся лидербордом AUSA Women #2).
  * Аудит 2026-10 было→стало: стояли «№3 ~55.6с (Суховаров 2017)» и
  * «№4 ~7.2с (Суховаров 2017)» — ни число, ни год, ни атлет №4 не сходились
  * с официальной таблицей; пользователю показывали неверные рекорды.
@@ -181,7 +183,8 @@ function wrNoteFor(impl: string, wrKg: number, internal: boolean): string {
 export function silverRefNote(gripper: string): string {
   const g = String(gripper || '3');
   if (g === '4') return 'WR М №4 30.98 с (Таннер Меркл, 27.01.2019) — ориентир, лидерборд IronMind';
-  if (g === '2') return 'WR Ж №2 45.42 с (Эми Уоттлз, 26.01.2014) — ориентир, лидерборд IronMind';
+  if (g === '2')
+    return 'WR Ж №2 47.17 с (Людмила Гайдученко, 17.11.2026) — ориентир, лидерборд IronMind (прошлый WR — Эми Уоттлз 45.42, 26.01.2014; AUSA — 45.42)';
   return 'WR М №3 58.53 с (Дмитрий Суховаров, 14.05.2016) — ориентир, лидерборд IronMind';
 }
 
@@ -198,10 +201,18 @@ export function prescriptionForWeakest(weakest: string | null): string {
   if (weakest.startsWith('rolling_thunder') || weakest === 'apollon_axle') {
     return 'Support отстаёт: толстый гриф/RT-объём первым в неделе, crush и pinch после (приоритет IronMind).';
   }
-  if (weakest === 'saxon_bar' || weakest === 'pinch_block' || weakest === 'pinch_hold'
-    || weakest === 'hub' || weakest.startsWith('hub_')
-    || weakest === 'raptor_175' || weakest === 'country_crush'
-    || weakest === 'grandfather_clock' || weakest === 'anvil' || weakest === 'saxon_medley') {
+  if (
+    weakest === 'saxon_bar' ||
+    weakest === 'pinch_block' ||
+    weakest === 'pinch_hold' ||
+    weakest === 'hub' ||
+    weakest.startsWith('hub_') ||
+    weakest === 'raptor_175' ||
+    weakest === 'country_crush' ||
+    weakest === 'grandfather_clock' ||
+    weakest === 'anvil' ||
+    weakest === 'saxon_medley'
+  ) {
     return 'Pinch отстаёт: plate pinch 3×20–30 с, 2–3×/нед, шаг +2.5–5% в 1–2 нед (ожидание +15–30% за 8–12 нед).';
   }
   if (weakest === 'coc_gripper' || weakest === 'silver_bullet') {
@@ -256,7 +267,14 @@ export function liftTrendFromLog(
     const last = tail.reduce((s, v) => s + v, 0) / tail.length;
     const deltaKg = Math.round((last - first) * 10) / 10;
     const deltaPct = first > 0 ? Math.round(((last - first) / first) * 1000) / 10 : 0;
-    out.push({ implement, deltaKg, deltaPct, firstKg: Math.round(first * 10) / 10, lastKg: Math.round(last * 10) / 10, n: arr.length });
+    out.push({
+      implement,
+      deltaKg,
+      deltaPct,
+      firstKg: Math.round(first * 10) / 10,
+      lastKg: Math.round(last * 10) / 10,
+      n: arr.length,
+    });
   }
   return out;
 }
@@ -264,8 +282,7 @@ export function liftTrendFromLog(
 export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
   const sex: ArmliftSex = (input.sex || '').toLowerCase() === 'female' ? 'female' : 'male';
   const rows: ArmliftRow[] = [];
-  const num = (v: number | undefined): number | null =>
-    v != null && Number.isFinite(v) && v > 0 ? v : null;
+  const num = (v: number | undefined): number | null => (v != null && Number.isFinite(v) && v > 0 ? v : null);
 
   // RT: по-рукам приоритетнее общего (A7)
   const rtL = num(input.rtL);
@@ -277,9 +294,13 @@ export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
       if (v == null) return;
       const p = pctOf(v, wr);
       rows.push({
-        implement: impl, label: IMPLEMENT_LABEL[impl] || impl,
-        display: `${v} кг`, scorePct: p, internal: false,
-        level: lvlOf(p), attempts: planAttempts(v),
+        implement: impl,
+        label: IMPLEMENT_LABEL[impl] || impl,
+        display: `${v} кг`,
+        scorePct: p,
+        internal: false,
+        level: lvlOf(p),
+        attempts: planAttempts(v),
         note: wrNoteFor(impl, wr, false) + (impl.startsWith('rolling_thunder') ? ` · ${wrHolderNote(sex)}` : ''),
       });
     };
@@ -291,9 +312,13 @@ export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
       const wr = platformWrFor('rolling_thunder', sex);
       const p = pctOf(rt, wr);
       rows.push({
-        implement: 'rolling_thunder', label: IMPLEMENT_LABEL.rolling_thunder,
-        display: `${rt} кг`, scorePct: p, internal: false,
-        level: lvlOf(p), attempts: planAttempts(rt),
+        implement: 'rolling_thunder',
+        label: IMPLEMENT_LABEL.rolling_thunder,
+        display: `${rt} кг`,
+        scorePct: p,
+        internal: false,
+        level: lvlOf(p),
+        attempts: planAttempts(rt),
         note: wrNoteFor('rolling_thunder', wr, false) + ` · ${wrHolderNote(sex)}`,
       });
     }
@@ -305,9 +330,13 @@ export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
     const wr = platformWrFor(impl, sex);
     const p = pctOf(ax, wr);
     rows.push({
-      implement: impl, label: IMPLEMENT_LABEL[impl],
-      display: `${ax} кг`, scorePct: p, internal: !apollon,
-      level: lvlOf(p), attempts: planAttempts(ax),
+      implement: impl,
+      label: IMPLEMENT_LABEL[impl],
+      display: `${ax} кг`,
+      scorePct: p,
+      internal: !apollon,
+      level: lvlOf(p),
+      attempts: planAttempts(ax),
       note: apollon
         ? wrNoteFor('apollon_axle', wr, false)
         : `${wrNoteFor('saxon_bar', wr, true)} (сверяется с Saxon 3"×4" лидербордом)`,
@@ -329,9 +358,13 @@ export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
       if (v == null) return;
       const p = pctOf(v, wr);
       rows.push({
-        implement: impl, label: IMPLEMENT_LABEL[impl] || impl,
-        display: `${v} кг`, scorePct: p, internal: true,
-        level: lvlOf(p), attempts: planAttempts(v),
+        implement: impl,
+        label: IMPLEMENT_LABEL[impl] || impl,
+        display: `${v} кг`,
+        scorePct: p,
+        internal: true,
+        level: lvlOf(p),
+        attempts: planAttempts(v),
         note: pinchNote(wr),
       });
     };
@@ -343,9 +376,13 @@ export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
       const wr = platformWrFor('pinch_block', sex);
       const p = pctOf(pinchKg, wr);
       rows.push({
-        implement: 'pinch_block', label: IMPLEMENT_LABEL.pinch_block,
-        display: `${pinchKg} кг`, scorePct: p, internal: true,
-        level: lvlOf(p), attempts: planAttempts(pinchKg),
+        implement: 'pinch_block',
+        label: IMPLEMENT_LABEL.pinch_block,
+        display: `${pinchKg} кг`,
+        scorePct: p,
+        internal: true,
+        level: lvlOf(p),
+        attempts: planAttempts(pinchKg),
         note: pinchNote(wr),
       });
     }
@@ -354,9 +391,13 @@ export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
   if (pin != null) {
     const pct = Math.round((pin / 15) * 1000) / 10;
     rows.push({
-      implement: 'pinch_hold', label: IMPLEMENT_LABEL.pinch_hold,
-      display: `${pin} с`, scorePct: pct, internal: true,
-      level: lvlOf(pct), attempts: [],
+      implement: 'pinch_hold',
+      label: IMPLEMENT_LABEL.pinch_hold,
+      display: `${pin} с`,
+      scorePct: pct,
+      internal: true,
+      level: lvlOf(pct),
+      attempts: [],
       note: 'норма 15 с (внутренний ориентир, в avgWR не входит)',
     });
   }
@@ -366,9 +407,13 @@ export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
   if (coc != null) {
     const pct = cocLevelToPct(coc);
     rows.push({
-      implement: 'coc_gripper', label: IMPLEMENT_LABEL.coc_gripper,
-      display: coc === 0 ? 'Trainer (0)' : `№${coc}`, scorePct: pct, internal: true,
-      level: lvlOf(pct), attempts: [],
+      implement: 'coc_gripper',
+      label: IMPLEMENT_LABEL.coc_gripper,
+      display: coc === 0 ? 'Trainer (0)' : `№${coc}`,
+      scorePct: pct,
+      internal: true,
+      level: lvlOf(pct),
+      attempts: [],
       note: `ступени IronMind (0 = Trainer · No.3 = 280 lb ≈ 127 кг — плоскость сертификации); poundage-оценка, не замер`,
     });
   }
@@ -377,9 +422,13 @@ export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
   if (sil != null) {
     const grip = String(input.silverGripper || '3');
     rows.push({
-      implement: 'silver_bullet', label: IMPLEMENT_LABEL.silver_bullet,
-      display: `${sil} с (№${grip})`, scorePct: null, internal: true,
-      level: 'none', attempts: [],
+      implement: 'silver_bullet',
+      label: IMPLEMENT_LABEL.silver_bullet,
+      display: `${sil} с (№${grip})`,
+      scorePct: null,
+      internal: true,
+      level: 'none',
+      attempts: [],
       note: `Silver Bullet: ${silverRefNote(grip)}`,
     });
   }
@@ -393,9 +442,13 @@ export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
       if (v == null) return;
       const p = pctOf(v, wr);
       rows.push({
-        implement: impl, label: IMPLEMENT_LABEL[impl] || impl,
-        display: `${v} кг`, scorePct: p, internal: false,
-        level: lvlOf(p), attempts: planAttempts(v),
+        implement: impl,
+        label: IMPLEMENT_LABEL[impl] || impl,
+        display: `${v} кг`,
+        scorePct: p,
+        internal: false,
+        level: lvlOf(p),
+        attempts: planAttempts(v),
         note: wrNoteFor(impl, wr, false),
       });
     };
@@ -407,9 +460,13 @@ export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
       const wr = platformWrFor('hub', sex);
       const p = pctOf(hub, wr);
       rows.push({
-        implement: 'hub', label: IMPLEMENT_LABEL.hub,
-        display: `${hub} кг`, scorePct: p, internal: false,
-        level: lvlOf(p), attempts: planAttempts(hub),
+        implement: 'hub',
+        label: IMPLEMENT_LABEL.hub,
+        display: `${hub} кг`,
+        scorePct: p,
+        internal: false,
+        level: lvlOf(p),
+        attempts: planAttempts(hub),
         note: wrNoteFor('hub', wr, false),
       });
     }
@@ -417,28 +474,43 @@ export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
   const ex = num(input.excalKg);
   if (ex != null) {
     rows.push({
-      implement: 'excalibur', label: IMPLEMENT_LABEL.excalibur,
-      display: `${ex} кг`, scorePct: null, internal: false,
-      level: 'none', attempts: planAttempts(ex),
+      implement: 'excalibur',
+      label: IMPLEMENT_LABEL.excalibur,
+      display: `${ex} кг`,
+      scorePct: null,
+      internal: false,
+      level: 'none',
+      attempts: planAttempts(ex),
       note: 'открытый класс ЧМ APL 2017: М125/Ж83; норматив SAR по весовой (ред. 01.07.2025) — к % не сводится',
     });
   }
   // PRO-4 A6: новые снаряды — факт без % (честно, без выдуманных WR)
-  const factNoPct = (
-    v: number | null, impl: string, note: string,
-  ) => {
+  const factNoPct = (v: number | null, impl: string, note: string) => {
     if (v == null) return;
     rows.push({
-      implement: impl, label: IMPLEMENT_LABEL[impl] || impl,
-      display: `${v} кг`, scorePct: null, internal: false,
-      level: 'none', attempts: planAttempts(v), note,
+      implement: impl,
+      label: IMPLEMENT_LABEL[impl] || impl,
+      display: `${v} кг`,
+      scorePct: null,
+      internal: false,
+      level: 'none',
+      attempts: planAttempts(v),
+      note,
     });
   };
   factNoPct(num(input.raptorKg), 'raptor_175', 'Raptor 1.75": лидерборд Armlifting USA — к % не сводим (факт)');
   factNoPct(num(input.crushKg), 'country_crush', 'Country Crush 2": лидерборд Armlifting USA — к % не сводим (факт)');
-  factNoPct(num(input.clockKg), 'grandfather_clock', 'Grandfather Clock: лидерборд Armlifting USA — к % не сводим (факт)');
+  factNoPct(
+    num(input.clockKg),
+    'grandfather_clock',
+    'Grandfather Clock: лидерборд Armlifting USA — к % не сводим (факт)',
+  );
   factNoPct(num(input.anvilKg), 'anvil', 'Anvil SSE: лидерборд Armlifting USA — к % не сводим (факт)');
-  factNoPct(num(input.saxonMedleyKg), 'saxon_medley', 'Saxon 2×5 medley: лидерборд Armlifting USA — к % не сводим (факт)');
+  factNoPct(
+    num(input.saxonMedleyKg),
+    'saxon_medley',
+    'Saxon 2×5 medley: лидерборд Armlifting USA — к % не сводим (факт)',
+  );
 
   const scored = rows.filter((r) => r.scorePct != null);
   const wrScored = scored.filter((r) => !r.internal);
@@ -472,11 +544,13 @@ export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
     ...(pinchL != null || pinchR != null ? [pinchL, pinchR] : [num(input.pinchKg)]),
     ...(hubL != null || hubR != null ? [hubL, hubR] : [num(input.hubKg)]),
     ex,
-    num(input.raptorKg), num(input.crushKg), num(input.clockKg), num(input.anvilKg), num(input.saxonMedleyKg),
+    num(input.raptorKg),
+    num(input.crushKg),
+    num(input.clockKg),
+    num(input.anvilKg),
+    num(input.saxonMedleyKg),
   ];
-  const totalKg = Math.round(
-    kgParts.reduce<number>((s, v) => s + (v || 0), 0) * 10,
-  ) / 10;
+  const totalKg = Math.round(kgParts.reduce<number>((s, v) => s + (v || 0), 0) * 10) / 10;
   const prescription = prescriptionForWeakest(weakestWr || weakest);
   let verdict: string;
   if (!rows.length) {
@@ -491,7 +565,22 @@ export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
   } else {
     verdict = `Только факты без % (${rows.map((r) => r.label).join(', ')}) — добавь RT/Hub/Pinch-кг для %WR`;
   }
-  return { rows, filled: rows.length, weakest, weakestWr, avgPct, avgWrPct, avgInternalPct, rtAsymPct, hubAsymPct, pinchAsymPct, totalKg, verdict, prescription, normSource: 'Нормы: % от WR IronMind/Armlifting USA; уровни base/comp/elite по %WR; внутренние ориентиры — хаб' };
+  return {
+    rows,
+    filled: rows.length,
+    weakest,
+    weakestWr,
+    avgPct,
+    avgWrPct,
+    avgInternalPct,
+    rtAsymPct,
+    hubAsymPct,
+    pinchAsymPct,
+    totalKg,
+    verdict,
+    prescription,
+    normSource: 'Нормы: % от WR IronMind/Armlifting USA; уровни base/comp/elite по %WR; внутренние ориентиры — хаб',
+  };
 }
 
 // ── PRO-3 W5c + PRO-4: экспорт вердикта (HTML/CSV) ─────────────────────────
@@ -577,7 +666,9 @@ export function buildArmliftingHtml(data: ArmliftExportData): string {
     (data.lmsAttempts && data.lmsAttempts.length
       ? '<div class="meta">Last-man-standing' +
         (data.lmsLabel ? ' (' + esc(data.lmsLabel) + ')' : '') +
-        ': ' + esc(data.lmsAttempts.join(' → ')) + ' (промах = выбыл, вниз нельзя)</div>'
+        ': ' +
+        esc(data.lmsAttempts.join(' → ')) +
+        ' (эвристика приложения: шаг 2.5/5 кг; формат события — LMS / Super Series / Worlds medley — уточняйте у организатора)</div>'
       : '') +
     (data.diagTitle ? '<div class="meta"><b>Диагноз движений:</b> ' + esc(data.diagTitle) + '</div>' : '') +
     (data.diagCorrections && data.diagCorrections.length
@@ -589,7 +680,8 @@ export function buildArmliftingHtml(data: ArmliftExportData): string {
     (data.diagExtra && data.diagExtra.length
       ? '<div class="meta">Движение: ' + esc(data.diagExtra.join(' · ')) + '</div>'
       : '');
-  const foot = '<p class="meta">Скрининг, не диагноз. WR-ориентиры: IronMind/Armlifting USA; pinch-сек/CoC/Silver — внутренние ориентиры хаба; несверенные снаряды — факт без %.</p></body></html>';
+  const foot =
+    '<p class="meta">Скрининг, не диагноз. WR-ориентиры: IronMind/Armlifting USA; pinch-сек/CoC/Silver — внутренние ориентиры хаба; несверенные снаряды — факт без %.</p></body></html>';
   return (
     head +
     meta +
@@ -607,18 +699,16 @@ export function buildArmliftingCsv(data: ArmliftExportData): string {
   );
   const verdict = 'verdict;' + csvCell(data.report.verdict);
   const recipe = data.report.prescription ? '\nprescription;' + csvCell(data.report.prescription) : '';
-  const lms = data.lmsAttempts && data.lmsAttempts.length
-    ? '\nlast_man_standing;' + csvCell(data.lmsAttempts.join('>'))
-    : '';
+  const lms =
+    data.lmsAttempts && data.lmsAttempts.length ? '\nlast_man_standing;' + csvCell(data.lmsAttempts.join('>')) : '';
   const diag = data.diagTitle ? '\ndiagnosis;' + csvCell(data.diagTitle) : '';
-  const corr = data.diagCorrections && data.diagCorrections.length
-    ? '\ncorrections;' + csvCell(data.diagCorrections.join(' | '))
-    : '';
-  const spec = data.diagSpec && data.diagSpec.length
-    ? '\nspec_block;' + csvCell(data.diagSpec.join(' | '))
-    : '';
-  const movement = data.diagExtra && data.diagExtra.length
-    ? '\nmovement;' + csvCell(data.diagExtra.join(' | '))
-    : '';
-  return EXCEL_BOM + head + '\n' + lines.join('\n') + '\n' + verdict + recipe + lms + diag + corr + spec + movement + '\n';
+  const corr =
+    data.diagCorrections && data.diagCorrections.length
+      ? '\ncorrections;' + csvCell(data.diagCorrections.join(' | '))
+      : '';
+  const spec = data.diagSpec && data.diagSpec.length ? '\nspec_block;' + csvCell(data.diagSpec.join(' | ')) : '';
+  const movement = data.diagExtra && data.diagExtra.length ? '\nmovement;' + csvCell(data.diagExtra.join(' | ')) : '';
+  return (
+    EXCEL_BOM + head + '\n' + lines.join('\n') + '\n' + verdict + recipe + lms + diag + corr + spec + movement + '\n'
+  );
 }

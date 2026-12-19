@@ -68,10 +68,19 @@ describe('arm-corrective-ui E3', () => {
     expect(q(container, 'correction-dose-cause')!.textContent).toContain('tendon');
     unmount();
     // паритет: те же флаги в инъекцию
-    const p = buildArmPlan({ discipline: 'armwrestling', patternId: 'arm_3_full', level: 'intermediate', goal: 'strength', technique: 'toproll', weeks: 4, gripFocus: 'support' } as any);
+    const p = buildArmPlan({
+      discipline: 'armwrestling',
+      patternId: 'arm_3_full',
+      level: 'intermediate',
+      goal: 'strength',
+      technique: 'toproll',
+      weeks: 4,
+      gripFocus: 'support',
+    } as any);
     const plan = finalizeArmPlan(p, { level: 'intermediate' });
     const res = injectArmCorrections(plan, ['back_start' as ArmWeakPoint], { tendonOverload: true });
-    const inserted = res.plan.weeks[0].sessions.flatMap((s) => s.exercises)
+    const inserted = res.plan.weeks[0].sessions
+      .flatMap((s) => s.exercises)
       .filter((e: any) => String(e.rationale || '').startsWith('Коррекция мёртвой точки'));
     expect((inserted[0] as any).sets).toBe(2);
   });
@@ -84,7 +93,8 @@ describe('arm-corrective-ui E3', () => {
     const { container } = render(<HubCorrectionTab H={H} />);
     expect(q(container, 'correction-dose-cause')).toBeNull();
     expect(q(container, 'correction-top3')!.textContent).toContain('стол-ремень');
-    expect(q(container, 'correction-prevent')!.textContent).toContain('wrist_ext_bb');
+    expect(q(container, 'correction-prevent')!.textContent).toContain('Антагонист');
+    expect(q(container, 'correction-prevent')!.textContent).not.toContain('wrist_ext_bb');
     expect(q(container, 'correction-wave')!.textContent).toContain('Н1');
   });
   it('сессия коррекции: по 1 упражнению на точку + волна (предпросмотр)', () => {
@@ -92,7 +102,8 @@ describe('arm-corrective-ui E3', () => {
     const s = q(container, 'correction-session');
     expect(s).toBeTruthy();
     expect(s!.textContent).toContain('Коррекционная сессия');
-    expect(s!.textContent).toContain('side_belt_table');
+    expect(s!.textContent).toContain('Боковое ремнём на столе (safe)');
+    expect(s!.textContent).not.toContain('side_belt_table');
     expect(q(container, 'correction-wave-note')!.textContent).toContain('Волна');
   });
   it('клик волны Н2 пишет corrWave в стейт', () => {

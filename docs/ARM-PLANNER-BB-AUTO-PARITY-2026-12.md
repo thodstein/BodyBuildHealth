@@ -815,7 +815,7 @@
   `WAF_RULES_2026_SOURCE` синхронизирован (2026-12-19).
 
 **Волна 17 — визуальный QA 390×844/1440×900, Armlifting USA 2026 через Wayback,
-правки UI и данных** (не закоммичена; см. §28 аудита):
+правки UI и данных** (закоммичена `a5bd6e9f8`; см. §28 аудита):
 - **UI-баги из QA**: `TrainingScreen` — `zIndex: 7` для `constructor`/`hero`
   (баннер «Облако недоступно» больше не накрывает шапку конструктора);
   `.ad-chip { min-width: 44px }`; kit-`AdSec` (`arm-design-system.tsx`) обёрнут
@@ -854,6 +854,83 @@
   `arm-diagnostics-hub`; воркеры + лид: engines **160/2246 EXIT=0**, type-check
   EXIT=0, `verify:apk-design` OK, Prettier/diff-check OK; UI-прогон — 1 тест
   ждал старые англ. подписи (исправлен), финальный прогон — см. §28.
+
+**Волна 18 — интернет-верификация IronMind/AUSA/PubMed, локализация UI и движков,
+a11y и честность подписей** (в рабочем дереве, не закоммичена; см. §29 аудита,
+research §7.1–7.2, §8):
+- **Интернет-верификация 2026-12-19**: IronMind live — контроль **1 с** до
+  down-signal и 1 мин/без лимита попыток на **всех четырёх** страницах
+  (RT/Axle/Hub/Block); AUSA-hosted PDF для Axle/Hub 1 с не прописывают —
+  в `arm-pro5-platform-rules`/`armlift-failure-modes` источники разделены
+  (`FAIL_LOCKOUT_RT`, «Стойка 1с» у RT/Axle/Hub; `pinch_block` — обобщённый блок
+  хаба 80/45, не IronMind Block 51.40/31.55, поэтому без секунды — ограничение
+  модели, research §7.1); `LMS_RULES_2026`: 1 с — правило живых страниц IronMind,
+  не общего LMS-формата AUSA. Silver Bullet:
+  IronMind live WR Ж №2 — **Людмила Гайдученко 47.17 с (17.11.2026)**
+  (`silverRefNote('2')`, тест `armlifting-pro4`; М №3 58.53 / М №4 30.98 без
+  изменений). Armlifting USA: live `/rules` снова оборвался (14 925 / 207 212
+  байт), Wayback CDX — только снимок 2026-09-05; URL официальных Google
+  Docs/PDF/Sheets — research §8.1; `arm-rulebook.ts` — 3 пункта
+  `ARMLIFTING_USA_2026_GENERAL_RULES` (процентный общий зачёт, тай-брейк по весу
+  — две формулировки, Silver Bullet 1–100, официальное оборудование, случайный
+  контакт на лок-ауте); ограничение про `one_minute_max` уже было в волне 17.
+  PubMed/Europe PMC:
+  новых релевантных работ 2024–2026 нет, отзывов нет; Erratum PMID 34405084 к
+  обзору PMID 33996446 (без изменения данных). `PLATFORM_WR`/`LADDER_WR` числа и
+  скоринг не менялись.
+- **Локализация (RU) движков и UI**: `arm-selector` (rationale/warnings сплита),
+  `arm-report`/`arm-plan-score`/`arm-export` (флаги делод/тейпер/пик, мышцы,
+  «Боковое давление», «Сессии стола», печать фаз/уровня, `ARM_IMPLEMENT_LABEL` в
+  `arm-types`), `arm-annual`/`arm-macrocycle` (`MACRO_PHASE_RU`),
+  `arm-builder`, `arm-methodology`, `arm-warmup`/`arm-competition-prep` (убраны
+  имена функций/файлов из текста), `arm-implement-ladder`; rulebook-воркер:
+  `arm-rulebook-simulation`/`-eligibility` (русские ошибки/detail),
+  `arm-rulebook-panel` (RU-уровни доказательности, протоколы, WAF-лейблы,
+  мобилити); хаб-воркер: `arm-hub-shared.ts` (дисплей-хелперы `wpLabelShort`,
+  `muscleRu`, `causeRu`, `specKindRu`, `vbtZoneRu`, `findingLevelRu`,
+  `diaryStatusRu`, `sideRu`, `rehabPhaseRu`, `rehabInjuryRu`, `mobilityFailRu`,
+  `subGroupRu`, `fTestRu`, `benchMetricRu`, `armExerciseRu`) и
+  `arm-hub-panels/tabs1/tabs2/correction-tab/pick`, `ArmGripCard`,
+  `ArmTechniqueCard`, `ArmHeatmap` (weak/cause/muscle/exercise-id/VBT/уровни/
+  реабилитация → русские подписи; `Setup`→«Установка», `score`→«балл»,
+  `Left/Right`→левая/правая, `Beginner/Inter/…`→«Новичок/Средний/Продвинутый/
+  На курсе», пустые `AdField label=" "` → осмысленные; плюрализация `ruCount`);
+  диаг-воркер: `armlift-diagnosis.engine.ts` (1 с cue для RT/Axle/Hub, fault-cue
+  по названиям фолов), `ArmliftingDiagnosticsHub.tsx` (LMS-оговорка, `Bridge:`
+  dev-текст → русский, id через каталог), `arm-pain-monitor`,
+  `arm-recommendations`, `arm-adaptive-taper` (убраны `baseWeeks`/`volumeMult`/
+  `intensityMult`/`weeksUntilMeet`/`Base-окно`/`arm-acwr`/`arm-readiness`),
+  `arm-return-to-load`, `arm-diag-next-actions` (фазы возврата, зоны ACWR,
+  мышцы, дубли), `arm-diagnostics-hub`; `ArmAutoConstructor.tsx` (ACWR-зона,
+  флеш уровня, циклы/сводка, пикер/импорт/журнал помоста, теги инъекции,
+  `PHASE_SHORT_RU`/`SIDE_RU`, `diagWeakLink`, дубли → имена, `hammer_curl_thick`);
+  по ревью: `arm-injury-guard`/`arm-pro5-core` (предупреждения без сырых muscle-id
+  и группы), `arm-calendar` (focus базового этапа), `ARM_IMPLEMENT_LABEL` на все
+  ключи `PLATFORM_WR`/medley, `ARMLIFT_IMPL_RU` + `fat_gripz`, `ARMLIFT_DAY_TAG_RU`
+  + `GripHeavy`, `arm-export` без дубля фазы, `arm-builder` rationale без токена
+  `PLATFORM_WR`, correction-сессия/профилактика без сырых id, `HUB_TECHNIQUE_RU.unknown`,
+  fallback бенчмарков без `WristCurl/Coc`.
+- **a11y / честность / вёрстка**: `arm-hub-panels.tsx` — coverage-чипы стали
+  `<button className="ad-chip" aria-pressed>` (были `<span role="button">`),
+  бридж-тексты по-русски; `arm-hub-tabs1.tsx` — WR-строки разделяют IronMind WR
+  и внутренние ориентиры (hero: `IronMind WR: RT M 130.5 / Ж 77.2`; 80.0 — только
+  класс-лидерборд AUSA; сноска согласована, хуки `force-wr-note`/`hub-wr-footnote`),
+  VBT-зона → норма/внимание/стоп, pose picker —
+  скрытый input + кнопка `AdBtn`; `arm-hub-shared.ts` — `TAB_DEFS.desc` без
+  устаревших WR; `ArmDiagnosticsHub.tsx` — вердикт болевого монитора по-русски
+  (summary/заголовок), тост «проб»; `armlifting-diagnostics.engine.ts` — LMS-строка
+  HTML-экспорта без «промах = выбыл, вниз нельзя» (эвристика шага + формат у
+  организатора); `armlift-attempt-plan.engine.ts` — note про IronMind «без лимита
+  попыток в минуту» и формат события; `arm-design.css` — `.ad-sec-head .ad-sec-t`
+  `flex: 1 1 auto; min-width: 0` (320 px: длинные заголовки переносятся,
+  `scrollWidth` 366→320), sheet-card overflow классом `.ad-sheet-card` (guard в
+  `arm-apk-controls.test.ts`).
+- **Тесты**: обновлены 18 engine-тестов и 11 UI-тестов под новые факты/строки;
+  добавлены регрессии (согласованность WR hero/сноски, полнота
+  `ARM_IMPLEMENT_LABEL` над `PLATFORM_WR`/medley, `foreignPoolWarnings` без
+  snake_case, история `fat_gripz`, сессия/профилактика коррекции без сырых id);
+  числа/логика `PLATFORM_WR`/`LADDER_WR`, симуляция rulebook, скоринг и пороги не
+  менялись. Проверки — см. §29.2 аудита.
 
 ## 6. Осознанные границы
 

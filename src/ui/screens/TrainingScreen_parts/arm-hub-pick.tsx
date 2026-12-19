@@ -5,6 +5,7 @@
  */
 import React from 'react';
 import type { ArmWeakPoint } from '../../../engines/arm/arm-biomechanics.engine';
+import { armExerciseRu } from './arm-hub-shared';
 
 export function ArmPickBlock({
   wp,
@@ -41,7 +42,7 @@ export function ArmPickBlock({
             data-arm="wp-pick"
             data-selected={sel ? 'true' : 'false'}
             aria-pressed={sel}
-            aria-label={`${sel ? 'Выбрано' : 'Выбрать'}: ${t.id}`}
+            aria-label={`${sel ? 'Выбрано' : 'Выбрать'}: ${armExerciseRu(t.id)}`}
             onClick={() => onPick(wp, t.id)}
             style={{
               display: 'flex',
@@ -78,9 +79,9 @@ export function ArmPickBlock({
             >
               {sel ? '⭐' : '☆'}
             </span>
-            <b style={{ flex: 1, minWidth: 0, fontSize: 12 }}>{t.id}</b>
+            <b style={{ flex: 1, minWidth: 0, fontSize: 12 }}>{armExerciseRu(t.id)}</b>
             <span style={{ fontSize: 11, color: 'var(--ad-c-blue)', fontWeight: 800, whiteSpace: 'nowrap' }}>
-              score {t.score}
+              балл {t.score}
             </span>
             <span
               style={{

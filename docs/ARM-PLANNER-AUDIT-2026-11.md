@@ -2412,9 +2412,10 @@ pathspec только наши пути — чужой WIP и чужие ком�
 
 ## 28. Волна 17: визуальный QA 390×844/1440×900, Armlifting USA 2026 через Wayback, правки багов UI и данных (2026-12-19)
 
-База — коммит `a74900608` (волна 16). Волна 17 в рабочем дереве (**не
-закоммичена**: отдельной просьбы на коммит после волны 16 не было; другие
-сессии параллельно ведут свой WIP — их файлы не тронуты).
+База — коммит `a74900608` (волна 16). Волна 17 закоммичена **`a5bd6e9f8`**
+(34 файла: 5 доков, 15 файлов движков/тестов, 14 файлов UI/тестов; коммит по
+просьбе пользователя, pathspec только наши пути — чужой WIP и коммиты других
+сессий не тронуты; пуш не выполнялся).
 
 ### 28.1. Что сделано
 
@@ -2593,7 +2594,8 @@ pathspec только наши пути — чужой WIP и чужие ком�
 
 ### 28.3. Остаток и риски
 
-- **На момент записи волна 17 не закоммичена**; пуш не выполнялся.
+- **Волна 17 закоммичена `a5bd6e9f8`** (34 файла); пуш не выполнялся; на момент
+  записи §28 — коммит уже сделан по просьбе пользователя (обновлено в волне 18).
 - **Визуальный QA** покрыл ARM-конструктор (390×844: шаги 1–6, Экспорт, Год,
   ARM-хаб; 1440×900: шаги 1, 5). Armlifting-хаб отдельным скриншотом не
   проверялся (тесты + raw-hex/44px guard); скриншоты — выборочные, не
@@ -2615,5 +2617,238 @@ pathspec только наши пути — чужой WIP и чужие ком�
   вода/натрий/поза без источников; BB-секция `MacrocyclePanel`; raw-hex
   литералы в определениях токенов `arm-design.css` (guard — TSX); canvas
   `#000` — 2 разрешённых исключения.
-- **Коммит**: волна 17 не закоммичена (`a74900608` — последний наш коммит,
-  волна 16).
+- **Коммит**: волна 17 — **`a5bd6e9f8`** (34 файла: 5 доков, 15 движков/тестов,
+  14 UI/тестов; коммит по просьбе пользователя, pathspec только ARM/docs-пути,
+  чужой WIP не тронут; пуш не выполнялся; `a74900608` — волна 16).
+
+## 29. Волна 18: интернет-верификация IronMind/AUSA/PubMed, локализация UI и движков, a11y и честность подписей (2026-12-19)
+
+База — коммит `a5bd6e9f8` (волна 17). Волна 18 — **в рабочем дереве, не
+закоммичена**. Работа шла в непересекающихся потоках: лид (движки
+селектора/отчёта/экспорта/макро/rulebook-панель, `ArmAutoConstructor`, CSS,
+доки), Worker A (rulebook: симуляция/eligibility/панель), Worker B (UI хаба:
+`arm-hub-*`, `ArmGripCard`, `ArmTechniqueCard`, `ArmHeatmap`), Worker C
+(диагностические движки + `ArmliftingDiagnosticsHub.tsx`).
+
+### 29.1. Что сделано
+
+**A. Интернет-верификация 2026-12-19** (полный разбор —
+`docs/ARM-WAF-2026-RESEARCH-2026-12.md` §7.1, §7.2, §8):
+
+1. **IronMind live — контроль 1 с на всех четырёх страницах.** Rolling Thunder,
+   Apollon's Axle, Hub, Block: 1 с до down-signal и 1 мин / без лимита попыток —
+   подтверждено на live-страницах всех четырёх; AUSA-hosted PDF для Axle/Hub 1 с
+   явно не прописывают; «fail = no further attempts» для RT — в AUSA-hosted RT
+   PDF, не в IronMind HTML. В приложении `pinch_block` — обобщённый пинч-блок
+   хаба (ориентир 80/45, **не** WR IronMind Block 51.40/31.55; см.
+   `PLATFORM_WR.pinch_block.wrRef`), отдельного имплемента IronMind Block в
+   `ArmliftDiagImplement` нет. Поэтому `arm-pro5-platform-rules.engine.ts` и
+   `armlift-failure-modes.engine.ts` размечают источники раздельно: `FAIL_LOCKOUT_RT`
+   / «Стойка 1с» — у RT/Axle/Hub; `pinch_block` остаётся с down-сигналом без
+   секунды — осознанное ограничение модели хаба, а не отрицание правила IronMind
+   Block (оно зафиксировано в research §7.1).
+2. **Silver Bullet — новый WR Ж №2.** IronMind live: **Людмила Гайдученко
+   47.17 с (17.11.2026)**; прежний WR и лидерборд AUSA — Amy Wattles 45.42.
+   `armlifting-diagnostics.engine.ts`: `silverRefNote('2')` обновлён (47.17 +
+   прошлый WR/AUSA). М №3 58.53 (Suhovarov 2016) и М №4 30.98 (Merkle 2019) — без
+   изменений; «3 раунда × 30 с» — это AUSA-hosted PDF, не IronMind live.
+3. **Armlifting USA 2026.** Live `/rules` снова оборвался (14 925 / 207 212 байт);
+   Wayback CDX: более поздних 2026-снимков нет (только 2026-09-05); точные URL
+   официальных Google Docs/Drive PDF/Sheets внесены в research §8.1.
+   `arm-rulebook.ts`: 3 новых пункта `ARMLIFTING_USA_2026_GENERAL_RULES`
+   (процентный общий зачёт; тай-брейк по весу — в документе две формулировки;
+   таблица Silver Bullet 1–100; официальное оборудование; случайный контакт на
+   лок-ауте); ограничение про модель `one_minute_max` уже было в волне 17.
+   Детали Flights & Rounds не кодируются.
+4. **PubMed / Europe PMC** (Europe PMC REST — NCBI DNS из среды недоступен):
+   новых релевантных работ 2024–2026 нет (10/11 совпадений уже в доке, 41075196
+   нерелевантно); отзывов ключевых PMID нет; есть коллективная поправка Erratum
+   PMID 34405084 к обзору PMID 33996446 (без изменения данных) — research §8.3.
+5. `PLATFORM_WR`/`LADDER_WR` числа и скоринг **не менялись**; подписи честно
+   разделяют IronMind WR / AUSA класс-лидерборды / внутренние ориентиры.
+
+**B. Локализация UI-строк и отчётов** (язык интерфейса — русский; машинные
+id/поля/`data-*` хуки не менялись):
+
+1. Движки (лид):
+   - `arm-selector.engine.ts` — rationale/warnings сплита по-русски (уровни,
+     техника, дисциплина, ёмкость, акцент, мышцы);
+   - `arm-report.engine.ts` — «Боковое давление», «Сессии стола», «Пик «мышца»»,
+     снаряд через новый `ARM_IMPLEMENT_LABEL` (`arm-types.ts`), «хвату»;
+   - `arm-plan-score.engine.ts` — флаги «делод/тейпер/пик», названия мышц;
+   - `arm-export.engine.ts` — печать: фазы/мышцы/уровень по-русски
+     (`(делод)/(тейпер)`, «на курсе»), `ARM_COACH_REPORT_LEVEL_RU.enhanced`;
+   - `arm-annual.ts` / `arm-macrocycle.engine.ts` — `MACRO_PHASE_RU` в rationale
+     макро; `arm-builder.engine.ts` — «Снаряд платформы» через
+     `ARM_IMPLEMENT_LABEL`; `arm-methodology.ts` — уровни
+     «новичок/средний/продвинутый/на курс»;
+   - `arm-warmup.engine.ts` / `arm-competition-prep.engine.ts` — убраны
+     `buildArmWarmup('table')` и имя файла `arm-warmup.engine.ts` из
+     пользовательских строк; `arm-implement-ladder.engine.ts` — note
+     `cocTripleFor` по-русски;
+   - `arm-types.ts` — `ARM_IMPLEMENT_LABEL` расширен на все ключи `PLATFORM_WR` и
+     события medley (`coc_gripper`, `grandfather_clock`, `anvil`, `country_crush`,
+     `raptor_175`, `saxon_medley`, `excalibur`, `silver_bullet`);
+   - `arm-builder.engine.ts` — rationale без внутреннего токена `PLATFORM_WR`
+     («ориентир — шкала платформы»); `arm-export.engine.ts` — убран дубль фазы в
+     заголовке недели печати (бейдж + «Неделя N (делод/тейпер)»);
+   - `arm-calendar.engine.ts` — focus базового этапа года «техника RPE7, стол
+     3/2/1, сухожилия»; `arm-injury-guard.engine.ts` — предупреждение о прогрессе
+     >10%/нед бокового давления через `ARM_MUSCLE_RU`; `arm-pro5-core.engine.ts`
+     — `foreignPoolWarnings`: мышца по-русски, без сырой группы и dev-токена
+     «пул-фолбэк»;
+   - `arm-pro5-platform-rules.engine.ts` — `LMS_RULES_2026`: «1с контроль до
+     down-сигнала — правило живых страниц IronMind (RT/Axle/Hub/Block), не общее
+     правило LMS-формата AUSA».
+2. Worker A: `arm-rulebook-simulation.engine.ts` — русские ошибки/предупреждения;
+   `arm-rulebook-eligibility.engine.ts` — русские detail; `arm-rulebook-panel.tsx`
+   — RU-уровни доказательности (`EVIDENCE_LEVEL_LABELS_RU`:
+   review/cohort/systematic_review/cross_sectional), подписи протоколов/режимов,
+   WAF-лейблы, мобилити, плюрализация.
+3. Worker B: `arm-hub-shared.ts` — дисплей-хелперы (`wpLabelShort`, `muscleRu`,
+   `causeRu`, `specKindRu`, `vbtZoneRu`, `findingLevelRu`, `diaryStatusRu`,
+   `sideRu`, `rehabPhaseRu`, `rehabInjuryRu`, `mobilityFailRu`, `subGroupRu`,
+   `fTestRu`, `benchMetricRu`, `armExerciseRu`); в `arm-hub-panels.tsx`,
+   `arm-hub-tabs1.tsx`, `arm-hub-tabs2.tsx`, `arm-hub-correction-tab.tsx`,
+   `arm-hub-pick.tsx` — weak/cause/muscle/exercise-id/spec-kind/VBT-зона/уровни/
+   реабилитация → русские подписи; `Setup`→«Установка», `score`→«балл»,
+   `Left/Right`→«Левая/Правая», `Beginner 12 / Inter 16…`→«Новичок 12 / Средний
+   16 / Продвинутый 18 / На курсе 22», `Reverse-retest`→«Повторный тест»,
+   `Bilateral`→«Двусторонний тест», `Legacy провалы`→«Старые провалы», статусы
+   diary, F-test заголовки/метрики/чипы, сырые WAF-фолы → русские; 9 пустых
+   `AdField label=" "` → осмысленные подписи. `ArmGripCard.tsx`/`ArmTechniqueCard.tsx`
+   — мышцы через `ARM_MUSCLE_RU`, id упражнений через каталог, плюрализация
+   `ruCount`; `ArmHeatmap.tsx` — сноска про боковое давление/сухожилия.
+   Доп. по ревью: `arm-hub-correction-tab.tsx` — сессия коррекции и профилактика
+   без сырых id упражнений (`armExerciseRu`, только человекочитаемое название);
+   `HUB_TECHNIQUE_RU.unknown = 'не выбран'` (нет «соперник unknown»);
+   `arm-hub-tabs1.tsx` — fallback бенчмарков без `WristCurl/Coc`.
+4. Worker C: `armlift-diagnosis.engine.ts` — cue «1 с контроль до down-сигнала»
+   для RT/Axle/Hub (остальные, вкл. `pinch_block`, — без секунды), fault-cue по
+   человеческим названиям фола; `ArmliftingDiagnosticsHub.tsx` — LMS-оговорка
+   (General LMS 60 с / без лимита / промах = попыток нет; шаг 2.5/5 кг —
+   эвристика; Super Series vs Worlds medley), dev-текст `Bridge: …` заменён
+   русским (data-arm хуки сохранены), id снарядов в тренде/истории,
+   причина/уверенность в экспорте, dayTag, fixesPhase, id дублей/превью
+   упражнений — через каталог; граничная локализация сырых токенов других
+   движков; `arm-pain-monitor.engine.ts` — note вердикта (норма/осторожно/
+   разгрузка/стоп-нагрузка), `verdict` машинный; `arm-recommendations.engine.ts`
+   — префиксы СТОП/ВНИМАНИЕ/ИНФО, `severity` машинный;
+   `arm-adaptive-taper.engine.ts` — notes/rationale по-русски (зона/режим/
+   готовность; убраны `baseWeeks`/`volumeMult`/`intensityMult`/`weeksUntilMeet`/
+   `Base-окно`/`arm-acwr`/`arm-readiness`); `arm-return-to-load.engine.ts` —
+   «Готовность красная», «Готовность не подтверждена зелёной…»;
+   `arm-diag-next-actions.engine.ts` — фазы возврата (`изометрия`, `удержание`, …),
+   зоны ACWR (`зона «опасно»`/`«осторожно»`), убраны `workMax`/`(arm-acwr)`/
+   `red-flags`/`tendonOverload`/`shoulderRisk`/`arm-consent`, мышцы через
+   `ARM_MUSCLE_RU`, дубли упражнений через каталог, `tabForWarningText` по
+   русским подписям; `arm-diagnostics-hub.engine.ts` — «Сессии стола …»,
+   «Side MRV»/humerus, VBT warn/normal, критическая асимметрия, убран
+   `Side-точка (side_pressure)`; `ARMLIFT_IMPL_RU` дополнен `fat_gripz`
+   («Fat Gripz (Blue DOH)»), `ARMLIFT_DAY_TAG_RU` — `GripHeavy` («хват — тяж»).
+5. Лид в `ArmAutoConstructor.tsx`: ACWR-зона, флеш уровня, `to_middle`→рус.,
+   `hold`→холд, слабые точки/мышцы, циклы и название цикла в сводке, пикер
+   помоста, импорт/журнал помоста (`% ориентир` для внутренних), медли-снаряды,
+   теги инъекции (имя упражнения/weak-point label), «Инъекция: без дублей…»,
+   «паралимпийские классы», «хвату», `PHASE_SHORT_RU`/`SIDE_RU`,
+   `diagWeakLink`→`ARMLIFT_WEAK_LINK_SHORT_RU`, `bil.weakArm`→левая/правая,
+   дубли → имена упражнений; `hammer_curl_thick` → имя из каталога (найдено в
+   320px QA).
+
+**C. a11y, честность подписей, вёрстка:**
+
+- `arm-hub-panels.tsx`: coverage-чипы — настоящие `<button type="button"
+  className="ad-chip" aria-pressed>` с `data-covered`/`data-worst`/`aria-label`
+  вместо `<span role="button">`; тексты бриджа («Bridge: … per-day dedup,
+  budget, side gated») заменены русским (data-arm-хуки сохранены); how-to про
+  видео приведён к факту (есть карточка pose-видео).
+- `arm-hub-tabs1.tsx`: WR-строки честно разделяют IronMind WR и внутренние
+  ориентиры (Saxon 133 кг — внутренний ориентир, не WR); строка hero исправлена
+  по ревью: было `IronMind WR: RT M … / Ж {getRtWorldClass('female')}` (=80.0 —
+  класс-лидерборд AUSA), стало `Ж 77.2` — как в сноске (80.0 — только
+  «у AUSA W80+ Hafsa Mason 80.0 — классовый лидерборд»), добавлены хуки
+  `data-arm="force-wr-note"` / `data-arm="hub-wr-footnote"`; VBT-зона
+  `ok/warn/stop` → норма/внимание/стоп; pose picker — визуально скрытый file
+  input + реальная кнопка `AdBtn` (без inline `overflow:hidden` и мелких
+  inline-width; APK-guard); `Legacy провалы` → «Старые провалы».
+- `arm-hub-shared.ts`: `TAB_DEFS.desc` без устаревших «WR 130.5/77.2».
+- `ArmDiagnosticsHub.tsx`: вердикт болевого монитора по-русски
+  (норма/осторожно/разгрузка/стоп-нагрузка) в summary и заголовке; тост
+  «проб» вместо «trials»; `data-verdict`/`data-tone` машинные.
+- `armlifting-diagnostics.engine.ts`: HTML-экспорт — LMS-строка без обобщения
+  «промах = выбыл, вниз нельзя» → эвристика шага 2.5/5 кг + формат события у
+  организатора; `armlift-attempt-plan.engine.ts`: note — «60 сек на попытку
+  (IronMind: без лимита попыток в минуту; формат события — LMS / Super Series /
+  Worlds medley — уточняйте у организатора)».
+- `arm-design.css`: `.ad-sec-head .ad-sec-t` — `flex: 1 1 auto; min-width: 0`
+  (было `flex-shrink: 0`): длинные заголовки секций на 320 px переносятся внутри
+  кнопки, `body scrollWidth` 366→320; `arm-design-system.tsx`/`arm-design.css` —
+  sheet-card overflow классом `.ad-sheet-card` (не inline), guard в
+  `arm-apk-controls.test.ts`.
+
+**D. Тесты волны 18.** Обновлены под новые факты/строки: 18 engine-тестов
+(`arm-adaptive-taper`, `arm-audit-2026-10`, `arm-consistency-2026-12`,
+`arm-diag-next-actions`, `arm-diagnostics-detailed`, `arm-diagnostics-hub`,
+`arm-meet-day`, `arm-pain-monitor`, `arm-plan-score`, `arm-pro-max-v2`,
+`arm-pro3-w1`, `arm-pro5`, `arm-pro7`, `arm-recommendations`,
+`arm-rulebook-simulation`, `arm-rulebook`, `armlift-diagnosis-pro5`,
+`armlifting-pro4`) и 11 UI-тестов (`arm-apk-controls`,
+`arm-constructor-wave7-2026-12`, `arm-corrective-ui`, `arm-diagnostics-hub`,
+`arm-hub-next-actions-2026-12`, `arm-hub-pain-monitor-2026-12`,
+`arm-remaining-ui`, `arm-rulebook-autocoach-2026-12`, `arm-rulebook-panel`,
+`arm-rulebook-warmup-2026-12`, `armlifting-pro5-tabs`). Числа/логика
+`PLATFORM_WR`/`LADDER_WR`, симуляция rulebook, скоринг и пороги не менялись —
+менялись только тексты/подписи и производные от них ассерты (плюс guard про
+`.ad-sheet-card` и 1 с для IronMind-снарядов). По ревью добавлены регрессии:
+согласованность WR-строк hero/сноски (`force-wr-note`/`hub-wr-footnote`),
+полнота `ARM_IMPLEMENT_LABEL` над ключами `PLATFORM_WR` и событиями medley,
+`foreignPoolWarnings` без snake_case id, история `fat_gripz` в Armlifting-хабе
+(без сырого id), `arm-corrective-ui` — сессия/профилактика без сырых id.
+
+### 29.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` (полный) | **160 файлов / 2254 теста, EXIT=0** (финальный прогон после фиксов ревью — `arm_w18_engines3.log`; ранее 160/2253 до новых guard-тестов — `arm_w18_engines*.log`) |
+| полный ARM UI (arm-* + armlifting-* + apk-arm-pack + macrocycle-panel) | **83 файла / 712 тестов, EXIT=0** (финальный прогон — `arm_w18_ui_full2.log`; ранее 83/710 — `arm_w18_ui_full.log`); после последних правок только комментариев и заголовка теста точечно `armlifting-pro5-tabs` + `armlift-diagnosis-pro5` **2 файла, EXIT=0** |
+| `npm run type-check` | **EXIT=0** (`arm_typecheck_w18b/c/d/e.log` — включая прогон после всех правок, `w18e`) |
+| `npm run verify:apk-design` | **OK** (`[check-apk-markers] OK`) |
+| Prettier / `git diff --check` | **All matched files use Prettier code style** (76 наших файлов) / **0** |
+| визуальный QA (chrome-devtools, Vite dev) | **320×700**: шаги 1, 4, 6 конструктора — после фикса `.ad-sec-head .ad-sec-t` (`flex:1 1 auto; min-width:0`) `body scrollWidth` 366→320, `docW=320`, вылетов/мелких целей 0; **390×844 touch**: все 8 шагов конструктора (1–6, Экспорт, Год) — `sw=cw=390`, тач-цели <44 px — 0, вылетов 0; ARM-хаб (6 вкладок Хват/Сила/Кисть/Давление/Сухожилие/Коррекция) — root 382, `sw=cw=382`, `docW=390`, вылетов 0, мелких целей 0 (единственный `<input type=file>` 2×44 — штатный visually-hidden с `tabIndex=-1`/`aria-hidden`); Armlifting-хаб — `docW=390`, `small=0`, `over=0`; hint «Стол + хваты…» — строка `nav.ts` оставлена как в HEAD; **1440×900**: шаги 6, Экспорт, Год — корень 980 px по центру (`left=230`), `sw=1440`, вылетов 0; консоль — внешние Supabase 402/WS (сеть среды); dev-сервер падал на EBUSY `.tmp-tsconfig-wsjourney.json` (чужой временный файл) — на уже загруженный бандл не влияло |
+| воркеры | A: rulebook 44/44 EXIT=0; B: 19 файлов/210 тестов + `arm-diagnostics-hub` 57/57 + `arm-apk-controls`+`heatmap` 17/17, type-check 0, markers OK; C: 16 файлов / 455 тестов EXIT=0, type-check 0 |
+| reviewer волны 18 | первый проход — **fix-first**: P1 (hero `IronMind WR: … Ж {getRtWorldClass('female')}` = 80.0 — класс-лидерборд AUSA, а не IronMind WR 77.2, противоречие сноске в том же табе; `pinch_block` исключён из 1 с, а research/аудит писали про Block); P2/P3 (`ARM_IMPLEMENT_LABEL` неполон для ключей `PLATFORM_WR`/medley; `ARMLIFT_IMPL_RU`/`ARMLIFT_DAY_TAG_RU` без `fat_gripz`/`GripHeavy`; сырая группа в `foreignPoolWarnings`; `({s.id})`/`({p.id})` в коррекции; дубль фазы в печати; токен `PLATFORM_WR` в rationale; устаревший `LMS_RULES_2026`; `соперник unknown`; `WristCurl/Coc`; атрибуция `one_minute_max`). Все находки закрыты (см. выше) → повторный reviewer: **ship** (остаточные P3 — комментарии про Block, дубль заголовка `D18:` — исправлены) |
+| verifier волны 18 | первый проход — **PARTIAL** на состоянии до фиксов ревью (все исполняемые гейты PASS: 160/2253, 83/710, type-check 0, markers OK, Prettier clean, diff-check 0, `PLATFORM_WR`/`LADDER_WR` без изменений, `nav.ts` = HEAD; 1 minor — inline `whiteSpace: 'nowrap'` в `VISUALLY_HIDDEN` → убран). **Финальный повтор — все гейты PASS**: scope **76 наших файлов** (3 дока + 29 движков + 18 engine-тестов + 15 UI + 11 UI-тестов; все ` M`, 0 staged/untracked наших; 36 чужих WIP-файлов других сессий; `nav.ts` без диффа; `arm-platform.engine.ts` — нулевой дифф, `arm-implement-ladder` — только текст note), `npx prettier --check` 76 файлов — clean, `git diff --check` — 0, `type-check` — EXIT 0, `verify:apk-design` — OK, целевые 32 файла (18 движковых + 14 UI) — **774 теста, EXIT 0**; полные логи подтверждены (`arm_w18_engines3.log` 160/2254, `arm_w18_ui_full2.log` 83/712); §29.2 числа совпадают; safety-спот-чек UI-диффа: inline `overflow: hidden`/`nowrap` не добавлены, raw-hex в добавленных TSX-строках нет, новых `<span role="button">` нет. Единственное замечание — формулировка комментария `armlift-diagnosis.engine.ts` про секунду (переформулировано на «без счёта 1 с», поведение не менялось) |
+| APK debug сборка/smoke | локально невозможно (нет java/gradle/ANDROID_HOME); CI не запускался |
+
+### 29.3. Остаток и риски
+
+- **Волна 18 не закоммичена** (в рабочем дереве); пуш не выполнялся.
+- **Armlifting USA**: live-сайт по-прежнему обрывается; факты — Wayback
+  2026-09-05 + live Docs/PDF/Sheets на 2026-12-19; возможны более поздние правки
+  после 2026-09-05. `one_minute_max` (1 вес) — трактовка без пункта о
+  множественных попытках (оговорено в limitations). `arm-medley` — упрощённая
+  модель; лидерборды AUSA классовые и местами конфликтуют master/individual —
+  числа `PLATFORM_WR`/`LADDER_WR` сознательно не менялись.
+- **Остатки локализации**: `armlift-attempt-plan.engine.ts` и
+  `armlift-cause.engine.ts` внутри всё ещё содержат англ. токены/ids (в UI хаба
+  мапятся на границе); свободный текст движков с доменными англ. терминами
+  (`keyJoint`, `biomechanicalReason`, `Table`/`Tendon` аббревиатуры) сохранён —
+  на него завязаны нередактируемые тесты/контракты; `arm-diag-next-actions`
+  `nextSummary` («1. [stop]/[warn]/[info] Заголовок — действие») сохраняет
+  машинный токен severity (на него завязаны тесты и отчёт/экспорт);
+  `arm-hub-shared.ts` `subGroupRu` не покрывает служебное `test` (fallback — сырой
+  id в карточках коррекции/дозировки; в предупреждении `foreignPoolWarnings` сырая
+  группа больше не выводится); `nav.ts` hint режима «Арм» содержит
+  «tendon-cap» (строка HEAD, не менялась — правка откачена ради минимального
+  diff); `TrainingScreen.tsx` hero-строка «Стол • хваты • tendon-cap» — не наша
+  зона; `OrthoScreenCard.tsx` (общая BB-карточка, видна во вкладке «Сухожилие»)
+  выводит «Прошлый скрининг подгружается из `he_ortho_screen_v1`» — чужая
+  зона (BB), не правилась; `pinch_block` — обобщённый блок хаба (ориентир 80/45,
+  не IronMind Block), поэтому cue «1 с» к нему не применяется (ограничение
+  модели хаба, research §7.1).
+- **Глобальные мобильные рулы `styles.css`** (`[style*='overflow: hidden']`,
+  `[style*='white-space: nowrap']`) — чужая зона; ARM обходит классами.
+- Не менялись: отдельный экран библиотеки программ; contest-prep вода/натрий/
+  поза без источников; BB-секция `MacrocyclePanel`; raw-hex литералы в
+  определениях токенов `arm-design.css` (guard — TSX); canvas `#000` — 2
+  разрешённых исключения.

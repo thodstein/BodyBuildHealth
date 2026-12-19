@@ -49,9 +49,10 @@ describe('arm-diagnostics-hub PRO (механизм-ориентированна
       totalSessions: 4,
       tendonSets: 8,
     });
-    expect(r.findings.some((f) => f.text.includes('Table sessions'))).toBe(true);
+    expect(r.findings.some((f) => f.text.includes('Сессии стола'))).toBe(true);
     expect(r.tableRatio).toBe(0);
-    expect(r.findings.find((f) => f.text.includes('Table sessions'))!.level).toBe('warn');
+    expect(r.findings.find((f) => f.text.includes('Сессии стола'))!.level).toBe('warn');
+    expect(r.findings.some((f) => f.text.includes('Table sessions'))).toBe(false);
   });
   it('tendon → суставной finding: conditioning-лимит', () => {
     // 28.11.2026: кап применяется к КОНДИЦИОНИРОВАНИЮ, лимит уровня (intermediate 16).

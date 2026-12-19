@@ -94,7 +94,8 @@ describe('arm-competition-prep: buildArmMeetDayPlan', () => {
     const weighIn = a.steps.find((s) => s.phase === 'weigh_in')!;
     expect(weighIn.lines.join('\n')).toMatch(/78\.5 кг.*80 кг/);
     const warmup = a.steps.find((s) => s.phase === 'warmup')!;
-    expect(warmup.lines.join('\n')).toMatch(/arm-warmup\.engine\.ts/);
+    expect(warmup.lines.join('\n')).toMatch(/Протокол разминки:\s*12 мин/);
+    expect(warmup.lines.join('\n')).not.toMatch(/buildArmWarmup|arm-warmup\.engine\.ts/);
   });
 
   it('weighInIso вне окна 24–30 ч → предупреждение (раньше, позже, после старта)', () => {

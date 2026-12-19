@@ -11,6 +11,7 @@
  */
 import { toDailyLoads, acuteChronicRatio } from '../pro/training-load.engine';
 import { shiftIsoDate } from '../../core/local-date';
+import { ARM_MUSCLE_RU } from './arm-types';
 
 /** Явный стейт тейпера: хвостовое окно = непрерывный run deload/peaking с конца. */
 export interface ArmTaperState {
@@ -240,7 +241,7 @@ export function foreignPoolWarnings(
         const ok = allowed.some((s) => sg === s || sg.includes(s) || mp.includes(s));
         if (!ok)
           out.push(
-            `Н${wk.week} ${ex.muscle}: «${ex.name}» вне своей группы (${sg || '—'}) — пул-фолбэк, проверьте замену.`,
+            `Н${wk.week} ${ARM_MUSCLE_RU[ex.muscle] || ex.muscle}: «${ex.name}» вне своей группы — резерв из другого пула, проверьте замену.`,
           );
       }
     }

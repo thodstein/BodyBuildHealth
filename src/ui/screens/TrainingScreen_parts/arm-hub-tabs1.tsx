@@ -5,7 +5,7 @@
  * Строки, плейсхолдеры, inputMode и aria 1-в-1.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { getRtWorldClass, getSideRef, getBackRef } from '../../../engines/arm/arm-force-capture.engine';
+import { getSideRef, getBackRef } from '../../../engines/arm/arm-force-capture.engine';
 import { armliftNormsFor, normPct } from '../../../engines/arm/arm-norms-table.engine';
 import { wafSeniorClassFor } from '../../../engines/arm/arm-norms-table.engine';
 import { benchAdviceForLevel } from '../../../engines/arm/arm-benchmarks.engine';
@@ -20,7 +20,19 @@ import { ARM_CORRECTIONS } from '../../../engines/arm/arm-weakpoint-corrections'
 import { saveArmMeasureSnapshot } from '../../../engines/arm/arm-force-history.store';
 import { savePlatformLogEntry, platformRotationForWeek } from '../../../engines/arm/arm-platform.engine';
 import { AdSec, AdGrid, AdField, AdChip, AdBtn, AdBanner } from './arm-design-system';
-import { WEAK_GROUPS, WP_LABEL_SHORT, benchLevelRu, HUB_TECHNIQUE_RU, HUB_DIRECTION_RU } from './arm-hub-shared';
+import {
+  WEAK_GROUPS,
+  WP_LABEL_SHORT,
+  benchLevelRu,
+  HUB_TECHNIQUE_RU,
+  HUB_DIRECTION_RU,
+  wpLabelShort,
+  muscleRu,
+  vbtZoneRu,
+  benchMetricRu,
+  armExerciseRu,
+  subGroupRu,
+} from './arm-hub-shared';
 import { ArmPickBlock } from './arm-hub-pick';
 import {
   summarizeArmPoseFrames,
@@ -78,7 +90,7 @@ export function HubGripTab({ H }: { H: any }) {
               placeholder="15"
             />
           </AdField>
-          <AdField label="Left кг">
+          <AdField label="Левая кг">
             <input
               inputMode="decimal"
               value={state.leftKg}
@@ -86,7 +98,7 @@ export function HubGripTab({ H }: { H: any }) {
               placeholder="50"
             />
           </AdField>
-          <AdField label="Right кг">
+          <AdField label="Правая кг">
             <input
               inputMode="decimal"
               value={state.rightKg}
@@ -149,9 +161,9 @@ export function HubGripTab({ H }: { H: any }) {
               </span>
             )}
           </div>
-          <div className="ad-muted">
-            WR M {getRtWorldClass('male')}кг / Ж {getRtWorldClass('female')}кг · Axle{' '}
-            {state.axleImpl === 'apollon' ? '237.5/137.9' : 133} · Side ориентир{' '}
+          <div className="ad-muted" data-arm="force-wr-note">
+            IronMind WR: RT M 130.5 / Ж 77.2 (у AUSA W80+ Hafsa Mason 80.0 — классовый лидерборд) · Apollon Axle WR
+            237.5/137.9 · Saxon 133 кг — внутренний ориентир (не WR) · Side ориентир{' '}
             {getSideRef(bwNum, weightClassAuto).toFixed(0)}кг
           </div>
           {(() => {
@@ -345,7 +357,7 @@ export function HubGripTab({ H }: { H: any }) {
         <AdSec title="📟 Приборы — VBT" collapsible defaultOpen={false} summary="скорость · пороги">
           <AdSec title="VBT">
             <div className="ad-muted">
-              {vbt.advice} {vbt.e1RM ? `· e1RM ${vbt.e1RM}кг` : ''} · zone <b>{vbt.zone}</b>
+              {vbt.advice} {vbt.e1RM ? `· e1RM ${vbt.e1RM}кг` : ''} · зона <b>{vbtZoneRu(vbt.zone)}</b>
               {vbt.velocityLossPct != null && !state.vbtVel && (H.trackCycles || []).length >= 2
                 ? ' · источник: видео-трек (best→last)'
                 : ''}
@@ -355,13 +367,13 @@ export function HubGripTab({ H }: { H: any }) {
             </div>
             {vbtThP0 && (
               <div className="ad-muted">
-                Пороги точки {state.weakPoints[0]}: warn {vbtThP0.warnPct}% / stop {vbtThP0.stopPct}%
+                Пороги точки {wpLabelShort(state.weakPoints[0])}: внимание {vbtThP0.warnPct}% / стоп {vbtThP0.stopPct}%
               </div>
             )}
             {vbtThP0 && vbt.velocityLossPct != null && (
               <div data-arm="vbt-scale">
                 <div className="ad-muted">
-                  Шкала потери: 0% · warn {vbtThP0.warnPct}% · stop {vbtThP0.stopPct}% · факт {vbt.velocityLossPct}%
+                  Шкала потери: 0% · внимание {vbtThP0.warnPct}% · стоп {vbtThP0.stopPct}% · факт {vbt.velocityLossPct}%
                 </div>
                 <div className="ad-volbar" aria-hidden>
                   <span
@@ -426,8 +438,9 @@ export function HubGripTab({ H }: { H: any }) {
         summary={benchLevelRu(benchRes.level)}
       >
         <div className="ad-muted" data-arm="bench">
-          {benchRes.details.map((d: any) => `${d.id}:${d.value}→${benchLevelRu(d.level)}`).join(' · ') ||
-            'введи WristCurl/Coc'}
+          {benchRes.details
+            .map((d: any) => `${benchMetricRu(d.id)}: ${d.value} → ${benchLevelRu(d.level)}`)
+            .join(' · ') || 'нет замеров — введи CoC, холды, RT, Side'}
         </div>
         <div className="ad-muted">{benchAdviceForLevel(benchRes.level)}</div>
         <div className="ad-muted">
@@ -437,26 +450,28 @@ export function HubGripTab({ H }: { H: any }) {
       </AdSec>
       {(state.pinchSec && parseFloat(state.pinchSec) < 10) || (state.rtKg && parseFloat(state.rtKg) < 60) ? (
         <AdBanner tone="warn">
-          <b>Слабое звено хвата → коррекция (contain_fingers)</b>
+          <b>Слабое звено хвата → коррекция ({wpLabelShort('contain_fingers')})</b>
           <div>
             {state.pinchSec && parseFloat(state.pinchSec) < 10
-              ? `Pinch ${state.pinchSec}с <10с → hub_pinch / plate_pinch_hold 3×15с @60% · `
+              ? `Pinch ${state.pinchSec}с <10с → ${armExerciseRu('hub_pinch')} / ${armExerciseRu('plate_pinch_hold')} 3×15с @60% · `
               : ''}
             {state.rtKg && parseFloat(state.rtKg) < 60
-              ? `RT ${state.rtKg}кг <60 → rolling_thunder / apollon_axle DOH 3×5 @60%`
+              ? `RT ${state.rtKg}кг <60 → ${armExerciseRu('rolling_thunder')} / ${armExerciseRu('apollon_axle')} DOH 3×5 @60%`
               : ''}
           </div>
           <AdChip
             active={state.weakPoints.includes('contain_fingers')}
             onClick={() => toggleWeakPoint('contain_fingers')}
           >
-            {state.weakPoints.includes('contain_fingers') ? '✓ contain_fingers выбрана' : '+ Добавить contain_fingers'}
+            {state.weakPoints.includes('contain_fingers')
+              ? `✓ ${wpLabelShort('contain_fingers')} выбрана`
+              : `+ Добавить ${wpLabelShort('contain_fingers')}`}
           </AdChip>
         </AdBanner>
       ) : null}
-      <div className="ad-muted">
-        Нормы IronMind: RT 55 avg /84 accomplished /130.5 WR M /77.2 WR F. Axle Saxon WR 133кг. Side/back нормированы на
-        WAF класс.
+      <div className="ad-muted" data-arm="hub-wr-footnote">
+        IronMind WR: RT M 130.5 / Ж 77.2 (у AUSA W80+ Hafsa Mason 80.0 — классовый лидерборд) · Apollon Axle WR
+        237.5/137.9 · Saxon 133 кг — внутренний ориентир (не WR) · Side/Back нормированы на класс WAF.
       </div>
     </div>
   );
@@ -464,6 +479,20 @@ export function HubGripTab({ H }: { H: any }) {
 
 /** Сколько кадров сэмплируем из видео: 8–12 хватает на диапазон углов, WebView не греется. */
 const POSE_SAMPLE_FRAMES = 10;
+
+/** Визуально скрытый file-input: открывается кнопкой, остаётся в DOM для тестов/WebView.
+ *  Без inline overflow:hidden/nowrap (APK-guard) — обрезаем через clip/clip-path. */
+const VISUALLY_HIDDEN: React.CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  margin: -1,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  clip: 'rect(0 0 0 0)',
+  clipPath: 'inset(50%)',
+};
 
 /** «min–max°» для одного сустава; нет валидных кадров → «—», без выдуманных градусов. */
 function fmtPoseRange(s: ArmPoseJointStats): string {
@@ -487,6 +516,7 @@ export function ArmPoseVideoCard({
   onSummary: (s: ArmPoseSummary | null) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
   const urlRef = useRef<string | null>(null);
   const [src, setSrc] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -594,36 +624,28 @@ export function ArmPoseVideoCard({
       hint={`${POSE_SAMPLE_FRAMES} кадров → модель позы → диапазон и медиана; 180° = рука прямая (угол разгибания), не путать с полем «Локоть°» (сгибание 90–120); 2D-проекция — ориентир, а не диагноз`}
       hook="pose-video"
     >
-      <label
-        aria-label="Выбрать видео для разбора углов"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          minHeight: 44,
-          padding: '10px 14px',
-          borderRadius: 12,
-          border: '1px solid var(--ad-edge)',
-          background: 'var(--ad-field)',
-          color: 'var(--ad-text)',
-          fontSize: 12,
-          fontWeight: 700,
-          cursor: 'pointer',
+      <input
+        ref={fileRef}
+        type="file"
+        accept="video/*"
+        data-arm="pose-pick"
+        tabIndex={-1}
+        aria-hidden="true"
+        style={VISUALLY_HIDDEN}
+        onChange={(e) => {
+          pickFile(e.target.files?.[0]);
+          e.target.value = '';
         }}
+      />
+      <AdBtn
+        variant="dark"
+        block
+        data-arm="pose-pick-btn"
+        aria-label="Выбрать видео для разбора углов"
+        onClick={() => fileRef.current?.click()}
       >
         🎬 Выбрать видео
-        <input
-          type="file"
-          accept="video/*"
-          data-arm="pose-pick"
-          style={{ display: 'none' }}
-          onChange={(e) => {
-            pickFile(e.target.files?.[0]);
-            e.target.value = '';
-          }}
-        />
-      </label>
+      </AdBtn>
       {src ? (
         <video
           ref={videoRef}
@@ -755,8 +777,8 @@ export function HubWristTab({ H }: { H: any }) {
       </AdGrid>
       <AdBanner tone={angleValid.valid ? 'ok' : 'bad'}>
         <b>
-          РУ: {angles.elbowDeg}° · {HUB_DIRECTION_RU[angles.direction] || angles.direction} · pron {angles.pronDeg}° sup{' '}
-          {angles.supDeg}° · {anglesVerified ? '✓ верифицировано' : '○ ручной ввод'}
+          РУ: {angles.elbowDeg}° · {HUB_DIRECTION_RU[angles.direction] || angles.direction} · пронация {angles.pronDeg}°
+          супинация {angles.supDeg}° · {anglesVerified ? '✓ верифицировано' : '○ ручной ввод'}
         </b>
         <div>{angleValid.valid ? '✓ В допуске' : angleValid.warnings.join(' · ')}</div>
         <div>
@@ -767,11 +789,11 @@ export function HubWristTab({ H }: { H: any }) {
       {autoPoint && !state.weakPoints.includes(autoPoint) && (
         <AdBanner tone="warn">
           <div>
-            Авто по углам ({angles.elbowDeg}°/{angles.forearmDeg}°/{angles.wristDeg}°): похожа на <b>{autoPoint}</b> —{' '}
-            {ARM_BIOMECH[autoPoint as ArmWeakPoint].label}
+            Авто по углам ({angles.elbowDeg}°/{angles.forearmDeg}°/{angles.wristDeg}°): похожа на{' '}
+            <b>{ARM_BIOMECH[autoPoint as ArmWeakPoint].label}</b>
           </div>
           <AdChip active={false} onClick={() => toggleWeakPoint(autoPoint)}>
-            + Добавить {autoPoint}
+            + Добавить {wpLabelShort(autoPoint)}
           </AdChip>
         </AdBanner>
       )}
@@ -813,7 +835,7 @@ export function HubWristTab({ H }: { H: any }) {
         </div>
         <div className="ad-row">
           <span className="ad-muted">
-            Выбрано: {state.weakPoints.length ? state.weakPoints.join(', ') : '—'}{' '}
+            Выбрано: {state.weakPoints.length ? state.weakPoints.map((wp: string) => wpLabelShort(wp)).join(', ') : '—'}{' '}
             {state.weakPoints.length >= 3 ? '(макс 3)' : ''}
           </span>
           {state.weakPoints.length > 0 && (
@@ -852,20 +874,21 @@ export function HubWristTab({ H }: { H: any }) {
                       {valid === null ? '• угол н/п — контроль по технике' : valid ? '✅' : '⚠ вне'}
                     </span>
                     <span className="ad-muted">
-                      {c.technique.join('/')} · {c.weakMuscles.join('/')}
+                      {c.technique.map((t: string) => HUB_TECHNIQUE_RU[t] || t).join('/')} ·{' '}
+                      {c.weakMuscles.map((m: string) => muscleRu(m)).join('/')}
                     </span>
                   </div>
                   <div className="ad-muted">{c.reason}</div>
                   <div className="ad-tip">
-                    <b>Коррекции:</b> {c.corrections.join(' · ')} @ {Math.round(c.intensityPct * 100)}% ·{' '}
-                    <i>{c.loadCues}</i> · VBT {vbtThresholdForWeakPoint(c.weakPoint).warnPct}/
-                    {vbtThresholdForWeakPoint(c.weakPoint).stopPct}%
+                    <b>Коррекции:</b> {c.corrections.map((id: string) => armExerciseRu(id)).join(' · ')} @{' '}
+                    {Math.round(c.intensityPct * 100)}% · <i>{c.loadCues}</i> · VBT{' '}
+                    {vbtThresholdForWeakPoint(c.weakPoint).warnPct}/{vbtThresholdForWeakPoint(c.weakPoint).stopPct}%
                   </div>
                   {corr && (
                     <div className="ad-muted">
                       Сеты {corr.sets}×{corr.repsRange[0]}-{corr.repsRange[1]} RIR{corr.rir}
-                      {corr.holdSeconds ? ` hold ${corr.holdSeconds}с` : ''} → день {corr.dayTags[0]} · группа{' '}
-                      {corr.substitutionGroup}
+                      {corr.holdSeconds ? ` холд ${corr.holdSeconds}с` : ''} → день {corr.dayTags[0]} · группа{' '}
+                      {subGroupRu(corr.substitutionGroup)}
                     </div>
                   )}
                   <ArmPickBlock
@@ -881,7 +904,7 @@ export function HubWristTab({ H }: { H: any }) {
         )}
       </AdSec>
       <div className="ad-chips">
-        <span className="ad-muted">Legacy провалы (совместимость):</span>
+        <span className="ad-muted">Старые провалы (совместимость):</span>
         {[
           ['cup', 'Кисть открывается (cup)'],
           ['rising', 'Пальцы уходят (rising)'],

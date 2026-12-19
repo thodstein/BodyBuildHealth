@@ -178,19 +178,19 @@ export function evaluateWafEligibility(
 ): WafEligibilityResult {
   const checks: WafEligibilityCheck[] = [];
   if (snapshot.rules.kind !== 'waf') {
-    addCheck(checks, 'rulebook', 'fail', 'The supplied rulebook snapshot is not a WAF ruleset.');
+    addCheck(checks, 'rulebook', 'fail', 'Переданный снапшот правил не относится к WAF.');
     return resultFor(entry, null, [], null, null, checks);
   }
 
-  if (entry.id.trim().length === 0) addCheck(checks, 'entry_id', 'fail', 'A non-empty entry id is required.');
+  if (entry.id.trim().length === 0) addCheck(checks, 'entry_id', 'fail', 'Нужен непустой ID заявки.');
   if (!isPositiveFinite(entry.bodyWeightKg))
-    addCheck(checks, 'entry_body_weight', 'fail', 'Body weight must be a positive finite number.');
+    addCheck(checks, 'entry_body_weight', 'fail', 'Вес тела должен быть положительным конечным числом.');
   if (!['left', 'right'].includes(entry.arm))
-    addCheck(checks, 'entry_arm', 'fail', 'The entry must specify left or right.');
+    addCheck(checks, 'entry_arm', 'fail', 'В заявке нужно указать левую или правую руку.');
 
   const ageGroup = ageGroupFor(entry.ageYears);
   if (ageGroup === null)
-    addCheck(checks, 'entry_age', 'fail', 'The entry age is outside the represented WAF age categories.');
+    addCheck(checks, 'entry_age', 'fail', 'Возраст участника вне представленных возрастных категорий WAF.');
 
   const candidates =
     ageGroup === null
@@ -204,20 +204,19 @@ export function evaluateWafEligibility(
         checks,
         'requested_category',
         'fail',
-        `Requested category ${entry.requestedCategoryId} is not present in the snapshot.`,
+        `Запрошенной категории ${entry.requestedCategoryId} нет в снапшоте.`,
       );
     } else if (!categoryMatchesEntry(entry, ageGroup, selectedCategory)) {
       addCheck(
         checks,
         'requested_category',
         'fail',
-        `Requested category ${selectedCategory.id} does not match sex, age, or para class.`,
+        `Запрошенная категория ${selectedCategory.id} не соответствует полу, возрасту или Para-классу.`,
       );
     }
   } else {
     selectedCategory = preferredCategory(candidates, ageGroup, entry.paraClass ?? 'none');
-    if (!selectedCategory)
-      addCheck(checks, 'category', 'fail', 'No matching WAF category is represented in the snapshot.');
+    if (!selectedCategory) addCheck(checks, 'category', 'fail', 'Подходящая категория WAF в снапшоте не представлена.');
   }
 
   const eligibleCategories =
@@ -232,71 +231,61 @@ export function evaluateWafEligibility(
       'multi_entry',
       allowed ? 'pass' : 'fail',
       allowed
-        ? 'Multiple-entry rule 1.4.7 allows the selected category.'
-        : 'Multiple-entry rule 1.4.7 does not allow the selected category.',
+        ? 'Правило мульти-зачёта 1.4.7 разрешает выбранную категорию.'
+        : 'Правило мульти-зачёта 1.4.7 не разрешает выбранную категорию.',
     );
   }
 
   const competitionAt = parseIso(context.competitionAtIso);
   if (competitionAt === null)
-    addCheck(checks, 'competition_time', 'fail', 'Competition time must be a valid ISO date.');
+    addCheck(checks, 'competition_time', 'fail', 'Время старта должно быть корректной ISO-датой.');
 
   let weighInHoursBefore: number | null = null;
   let measuredWeightKg = entry.bodyWeightKg;
   if (!context.weighIn) {
-    addCheck(checks, 'weigh_in', 'review', 'Weigh-in record is missing; eligibility requires a recorded weigh-in.');
-    addCheck(checks, 'approved_scale', 'review', 'Approved scale status is unknown.');
-    addCheck(checks, 'clothing_allowance', 'review', 'Clothing allowance status is unknown.');
-    addCheck(checks, 'artificial_limbs', 'review', 'Artificial-limb inclusion status is unknown.');
+    addCheck(checks, 'weigh_in', 'review', 'Записи взвешивания нет; для допуска нужно зафиксированное взвешивание.');
+    addCheck(checks, 'approved_scale', 'review', 'Статус одобренных весов неизвестен.');
+    addCheck(checks, 'clothing_allowance', 'review', 'Статус поправки на одежду неизвестен.');
+    addCheck(checks, 'artificial_limbs', 'review', 'Статус учёта искусственных конечностей неизвестен.');
   } else {
     const weighInAt = parseIso(context.weighIn.atIso);
     if (weighInAt === null) {
-      addCheck(checks, 'weigh_in_time', 'fail', 'Weigh-in time must be a valid ISO date.');
+      addCheck(checks, 'weigh_in_time', 'fail', 'Время взвешивания должно быть корректной ISO-датой.');
     } else if (competitionAt === null) {
-      addCheck(
-        checks,
-        'weigh_in_window',
-        'fail',
-        'Weigh-in window cannot be checked without a valid competition time.',
-      );
+      addCheck(checks, 'weigh_in_window', 'fail', 'Окно взвешивания нельзя проверить без корректного времени старта.');
     } else {
       weighInHoursBefore = (competitionAt - weighInAt) / HOUR_MS;
       const min = snapshot.rules.weighIn.windowHoursBeforeCompetition.min;
       const max = snapshot.rules.weighIn.windowHoursBeforeCompetition.max;
       if (weighInHoursBefore < min || weighInHoursBefore > max) {
-        addCheck(checks, 'weigh_in_window', 'fail', `Weigh-in must be ${min}–${max} hours before competition.`);
+        addCheck(checks, 'weigh_in_window', 'fail', `Взвешивание должно быть за ${min}–${max} ч до старта.`);
       } else {
-        addCheck(
-          checks,
-          'weigh_in_window',
-          'pass',
-          `Weigh-in is ${weighInHoursBefore.toFixed(2)} hours before competition.`,
-        );
+        addCheck(checks, 'weigh_in_window', 'pass', `Взвешивание за ${weighInHoursBefore.toFixed(2)} ч до старта.`);
       }
     }
     if (isPositiveFinite(context.weighIn.bodyWeightKg)) {
       measuredWeightKg = context.weighIn.bodyWeightKg;
     } else {
-      addCheck(checks, 'weigh_in_body_weight', 'fail', 'Weigh-in body weight must be a positive finite number.');
+      addCheck(checks, 'weigh_in_body_weight', 'fail', 'Вес на взвешивании должен быть положительным конечным числом.');
     }
     if (context.weighIn.approvedScale === true)
-      addCheck(checks, 'approved_scale', 'pass', 'Weigh-in scale is marked approved.');
+      addCheck(checks, 'approved_scale', 'pass', 'Весы на взвешивании отмечены как одобренные.');
     else if (context.weighIn.approvedScale === false)
-      addCheck(checks, 'approved_scale', 'fail', 'WAF requires an approved scale.');
-    else addCheck(checks, 'approved_scale', 'review', 'Approved scale status is unknown.');
+      addCheck(checks, 'approved_scale', 'fail', 'WAF требует одобренные весы.');
+    else addCheck(checks, 'approved_scale', 'review', 'Статус одобренных весов неизвестен.');
     if (context.weighIn.clothingKg === snapshot.rules.weighIn.clothingAllowanceKg) {
-      addCheck(checks, 'clothing_allowance', 'pass', 'Clothing allowance is zero as required.');
+      addCheck(checks, 'clothing_allowance', 'pass', 'Поправка на одежду нулевая, как требуется.');
     } else if (context.weighIn.clothingKg === undefined) {
-      addCheck(checks, 'clothing_allowance', 'review', 'Clothing allowance is unknown.');
+      addCheck(checks, 'clothing_allowance', 'review', 'Поправка на одежду неизвестна.');
     } else {
-      addCheck(checks, 'clothing_allowance', 'fail', `WAF ${snapshot.version} allows no clothing allowance.`);
+      addCheck(checks, 'clothing_allowance', 'fail', `WAF ${snapshot.version} не допускает поправку на одежду.`);
     }
     if (context.weighIn.artificialLimbsIncluded === snapshot.rules.weighIn.artificialLimbsIncludedRequired) {
-      addCheck(checks, 'artificial_limbs', 'pass', 'Artificial-limb inclusion is recorded.');
+      addCheck(checks, 'artificial_limbs', 'pass', 'Учёт искусственных конечностей зафиксирован.');
     } else if (context.weighIn.artificialLimbsIncluded === undefined) {
-      addCheck(checks, 'artificial_limbs', 'review', 'Artificial-limb inclusion is unknown.');
+      addCheck(checks, 'artificial_limbs', 'review', 'Учёт искусственных конечностей неизвестен.');
     } else {
-      addCheck(checks, 'artificial_limbs', 'fail', 'Artificial-limb inclusion must be recorded as included.');
+      addCheck(checks, 'artificial_limbs', 'fail', 'Искусственные конечности должны быть отмечены как включённые.');
     }
   }
 
@@ -304,12 +293,12 @@ export function evaluateWafEligibility(
   if (selectedCategory) {
     weightClass = weightClassFor(selectedCategory, entry.sex, measuredWeightKg);
     if (weightClass && (weightClass.open || measuredWeightKg <= (weightClass.limitKg ?? Number.POSITIVE_INFINITY))) {
-      addCheck(checks, 'weight_class', 'pass', `Measured weight fits ${weightClass.label}.`);
+      addCheck(checks, 'weight_class', 'pass', `Измеренный вес попадает в категорию ${weightClass.label}.`);
     } else {
-      addCheck(checks, 'weight_class', 'fail', `Measured weight does not fit ${selectedCategory.label}.`);
+      addCheck(checks, 'weight_class', 'fail', `Измеренный вес не попадает в категорию ${selectedCategory.label}.`);
     }
   } else {
-    addCheck(checks, 'weight_class', 'fail', 'Weight class cannot be selected without a valid category.');
+    addCheck(checks, 'weight_class', 'fail', 'Весовую категорию нельзя выбрать без корректной категории.');
   }
 
   return resultFor(entry, selectedCategory, eligibleCategories, weightClass, weighInHoursBefore, checks);

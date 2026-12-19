@@ -153,7 +153,7 @@ export function buildArmWarmupRamp(kind: string = 'heavy'): ArmWarmupRamp {
   return {
     minutes: plan.minutes,
     phases,
-    note: `${plan.note} Фазы — практика/эвристика по шагам buildArmWarmup; не медицинская рекомендация.`,
+    note: `${plan.note} Фазы — практика/эвристика по шагам протокола разминки; не медицинская рекомендация.`,
   };
 }
 
@@ -279,5 +279,5 @@ const tableWarmupSteps = buildArmWarmup('table').steps;
 export const ARM_PRETABLE_ROUTINE: ArmWarmupRoutine = {
   minutes: 6,
   steps: [1, 3, 4, 5, 6].map((i) => ({ ...tableWarmupSteps[i] })),
-  note: "Стол-готовность 6 мин: band traction, кисть, пронация/супинация, изометрия у стола 50% и 30% ready-go — шаги из buildArmWarmup('table'); без борьбы, практика/эвристика, не медицинская рекомендация.",
+  note: 'Стол-готовность 6 мин: band traction, кисть, пронация/супинация, изометрия у стола 50% и 30% ready-go — по протоколу разминки у стола; без борьбы, практика/эвристика, не медицинская рекомендация.',
 };

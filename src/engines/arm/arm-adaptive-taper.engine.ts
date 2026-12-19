@@ -51,6 +51,27 @@ const HEURISTIC_NOTE = 'практика/эвристика, не медицин
 const DEFAULT_BASE_WEEKS = 1;
 const MAX_TAPER_WEEKS = 4;
 
+/** Русские подписи для текстов пользователя (поля mode/zone остаются машинными). */
+const MODE_RU: Record<ArmAdaptiveTaperMode, string> = {
+  standard: 'стандартный',
+  deload: 'разгрузочный',
+  hold: 'удержание',
+  extended: 'расширенный',
+};
+
+const ZONE_RU: Record<ArmAcwrZone, string> = {
+  ok: 'норма',
+  caution: 'осторожно',
+  danger: 'опасно',
+};
+
+const READINESS_RU: Record<ArmReadinessStatus, string> = {
+  red: 'красная',
+  yellow: 'жёлтая',
+  green: 'зелёная',
+  unknown: 'неизвестна',
+};
+
 function toFiniteNumber(value: unknown): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value === 'string' && value.trim() !== '') {
@@ -108,7 +129,7 @@ export function buildArmAdaptiveTaper(input: ArmAdaptiveTaperInput | null | unde
   const notes: string[] = [];
   const drivers: string[] = [];
   const rationale: string[] = [
-    `Адаптивный тейпер — ${HEURISTIC_NOTE}; пороги ACWR — armAcwrZoneFor (arm-acwr), статус готовности — arm-readiness.`,
+    `Адаптивный тейпер — ${HEURISTIC_NOTE}; пороги ACWR и статус готовности — из движков ACWR и готовности ARM.`,
   ];
 
   if (readinessStatus === 'red') {
@@ -116,17 +137,19 @@ export function buildArmAdaptiveTaper(input: ArmAdaptiveTaperInput | null | unde
       mode = 'deload';
       volumeMult = ARM_ADAPTIVE_TAPER_MULTIPLIERS.deloadStrong.volumeMult;
       intensityMult = ARM_ADAPTIVE_TAPER_MULTIPLIERS.deloadStrong.intensityMult;
-      drivers.push(`готовность red + ACWR ${formatNum(acwrValue!)} (зона ${acwrZone}) → усиленный deload`);
+      drivers.push(
+        `готовность ${READINESS_RU.red} + ACWR ${formatNum(acwrValue!)} (зона ACWR: ${ZONE_RU[acwrZone]}) → усиленный разгрузочный режим`,
+      );
       notes.push(
-        `Готовность красная + ACWR ${formatNum(acwrValue!)} (${acwrZone}) — усиленный делоад-тейпер: объём ×${volumeMult}, интенсивность ×${intensityMult} (${HEURISTIC_NOTE}).`,
+        `Готовность красная + ACWR ${formatNum(acwrValue!)} (зона ACWR: ${ZONE_RU[acwrZone]}) — усиленный разгрузочный тейпер: объём ×${volumeMult}, интенсивность ×${intensityMult} (${HEURISTIC_NOTE}).`,
       );
     } else {
       mode = 'hold';
       volumeMult = ARM_ADAPTIVE_TAPER_MULTIPLIERS.hold.volumeMult;
       intensityMult = ARM_ADAPTIVE_TAPER_MULTIPLIERS.hold.intensityMult;
-      drivers.push('готовность red → hold (проверить симптомы/восстановление)');
+      drivers.push(`готовность ${READINESS_RU.red} → режим «${MODE_RU.hold}» (проверить симптомы/восстановление)`);
       notes.push(
-        `Готовность красная — режим hold: объём ×${volumeMult}, интенсивность ×${intensityMult}, проверить симптомы/восстановление (${HEURISTIC_NOTE}).`,
+        `Готовность красная — режим «${MODE_RU.hold}»: объём ×${volumeMult}, интенсивность ×${intensityMult}, проверить симптомы/восстановление (${HEURISTIC_NOTE}).`,
       );
     }
   } else if (readinessStatus === 'yellow') {
@@ -134,37 +157,41 @@ export function buildArmAdaptiveTaper(input: ArmAdaptiveTaperInput | null | unde
     volumeMult = ARM_ADAPTIVE_TAPER_MULTIPLIERS.deload.volumeMult;
     intensityMult = ARM_ADAPTIVE_TAPER_MULTIPLIERS.deload.intensityMult;
     drivers.push(
-      `готовность yellow → deload (мягкий срез${
-        acwrValue !== null ? `, ACWR ${formatNum(acwrValue)} зона ${acwrZone}` : ''
+      `готовность ${READINESS_RU.yellow} → ${MODE_RU.deload} режим (мягкий срез${
+        acwrValue !== null ? `, ACWR ${formatNum(acwrValue)} (зона ACWR: ${ZONE_RU[acwrZone]})` : ''
       })`,
     );
     notes.push(
-      `Готовность жёлтая — делоад-тейпер: объём ×${volumeMult}, интенсивность ×${intensityMult} (${HEURISTIC_NOTE}).`,
+      `Готовность жёлтая — разгрузочный тейпер: объём ×${volumeMult}, интенсивность ×${intensityMult} (${HEURISTIC_NOTE}).`,
     );
   } else if (readinessStatus === 'green') {
     if (acwrZone === 'danger') {
       mode = 'deload';
       volumeMult = ARM_ADAPTIVE_TAPER_MULTIPLIERS.deload.volumeMult;
       intensityMult = ARM_ADAPTIVE_TAPER_MULTIPLIERS.deload.intensityMult;
-      drivers.push(`готовность green + ACWR ${formatNum(acwrValue!)} (зона danger) → deload`);
+      drivers.push(
+        `готовность ${READINESS_RU.green} + ACWR ${formatNum(acwrValue!)} (зона ACWR: ${ZONE_RU.danger}) → разгрузочный режим`,
+      );
       notes.push(
-        `ACWR ${formatNum(acwrValue!)} в зоне danger при зелёной готовности — делоад-тейпер: объём ×${volumeMult}, интенсивность ×${intensityMult} (${HEURISTIC_NOTE}).`,
+        `ACWR ${formatNum(acwrValue!)} (зона ACWR: ${ZONE_RU.danger}) при зелёной готовности — разгрузочный тейпер: объём ×${volumeMult}, интенсивность ×${intensityMult} (${HEURISTIC_NOTE}).`,
       );
     } else if (acwrZone === 'caution') {
       mode = 'extended';
       weeks = Math.min(MAX_TAPER_WEEKS, baseWeeks + 1);
-      drivers.push(`готовность green + ACWR ${formatNum(acwrValue!)} (зона caution) → extended (+1 неделя)`);
+      drivers.push(
+        `готовность ${READINESS_RU.green} + ACWR ${formatNum(acwrValue!)} (зона ACWR: ${ZONE_RU.caution}) → расширенный режим (+1 неделя)`,
+      );
       notes.push(
-        `ACWR ${formatNum(acwrValue!)} в зоне caution при зелёной готовности — тейпер растянут: ${baseWeeks}→${weeks} нед (${HEURISTIC_NOTE}).`,
+        `ACWR ${formatNum(acwrValue!)} (зона ACWR: ${ZONE_RU.caution}) при зелёной готовности — тейпер растянут: ${baseWeeks}→${weeks} нед (${HEURISTIC_NOTE}).`,
       );
       if (weeks === baseWeeks) {
-        notes.push(`Base-окно уже на максимуме ${MAX_TAPER_WEEKS} нед — дополнительная неделя не добавлена.`);
+        notes.push(`Базовое окно уже на максимуме ${MAX_TAPER_WEEKS} нед — дополнительная неделя не добавлена.`);
       }
     } else {
       drivers.push(
         acwrValue !== null
-          ? `готовность green, ACWR ${formatNum(acwrValue)} (зона ok) → standard`
-          : 'готовность green, ACWR нет данных → standard',
+          ? `готовность ${READINESS_RU.green}, ACWR ${formatNum(acwrValue)} (зона ACWR: ${ZONE_RU.ok}) → стандартный режим`
+          : `готовность ${READINESS_RU.green}, ACWR нет данных → стандартный режим`,
       );
       notes.push(
         acwrValue !== null
@@ -177,29 +204,33 @@ export function buildArmAdaptiveTaper(input: ArmAdaptiveTaperInput | null | unde
       mode = 'deload';
       volumeMult = ARM_ADAPTIVE_TAPER_MULTIPLIERS.deload.volumeMult;
       intensityMult = ARM_ADAPTIVE_TAPER_MULTIPLIERS.deload.intensityMult;
-      drivers.push(`готовность неизвестна, ACWR ${formatNum(acwrValue!)} (зона danger) → deload`);
+      drivers.push(
+        `готовность неизвестна, ACWR ${formatNum(acwrValue!)} (зона ACWR: ${ZONE_RU.danger}) → разгрузочный режим`,
+      );
       notes.push(
-        `Готовность неизвестна, но ACWR ${formatNum(acwrValue!)} в зоне danger — делоад-тейпер: объём ×${volumeMult}, интенсивность ×${intensityMult} (${HEURISTIC_NOTE}).`,
+        `Готовность неизвестна, но ACWR ${formatNum(acwrValue!)} (зона ACWR: ${ZONE_RU.danger}) — разгрузочный тейпер: объём ×${volumeMult}, интенсивность ×${intensityMult} (${HEURISTIC_NOTE}).`,
       );
     } else if (acwrZone === 'caution') {
       mode = 'extended';
       weeks = Math.min(MAX_TAPER_WEEKS, baseWeeks + 1);
-      drivers.push(`готовность неизвестна, ACWR ${formatNum(acwrValue!)} (зона caution) → extended (+1 неделя)`);
+      drivers.push(
+        `готовность неизвестна, ACWR ${formatNum(acwrValue!)} (зона ACWR: ${ZONE_RU.caution}) → расширенный режим (+1 неделя)`,
+      );
       notes.push(
-        `Готовность неизвестна, ACWR ${formatNum(acwrValue!)} в зоне caution — тейпер растянут: ${baseWeeks}→${weeks} нед (${HEURISTIC_NOTE}).`,
+        `Готовность неизвестна, ACWR ${formatNum(acwrValue!)} (зона ACWR: ${ZONE_RU.caution}) — тейпер растянут: ${baseWeeks}→${weeks} нед (${HEURISTIC_NOTE}).`,
       );
       if (weeks === baseWeeks) {
-        notes.push(`Base-окно уже на максимуме ${MAX_TAPER_WEEKS} нед — дополнительная неделя не добавлена.`);
+        notes.push(`Базовое окно уже на максимуме ${MAX_TAPER_WEEKS} нед — дополнительная неделя не добавлена.`);
       }
     } else {
       drivers.push(
         acwrValue !== null
-          ? `готовность неизвестна, ACWR ${formatNum(acwrValue)} (зона ok) → standard`
-          : 'нет данных готовности/ACWR → standard',
+          ? `готовность неизвестна, ACWR ${formatNum(acwrValue)} (зона ACWR: ${ZONE_RU.ok}) → стандартный режим`
+          : 'нет данных готовности/ACWR → стандартный режим',
       );
       notes.push(
         acwrValue !== null
-          ? `нет данных готовности — тейпер по ACWR (зона ${acwrZone})`
+          ? `нет данных готовности — тейпер по ACWR (зона ACWR: ${ZONE_RU[acwrZone]})`
           : 'нет данных готовности/ACWR — стандартный тейпер',
       );
     }
@@ -210,10 +241,10 @@ export function buildArmAdaptiveTaper(input: ArmAdaptiveTaperInput | null | unde
       const oldWeeks = weeks;
       const clamped = Math.max(1, meetValue);
       notes.push(
-        `до старта ${formatNum(meetValue)} нед — окно ужато с ${oldWeeks} до ${formatNum(clamped)} нед (режим ${mode} и множители готовности/ACWR сохранены).`,
+        `до старта ${formatNum(meetValue)} нед — окно ужато с ${oldWeeks} до ${formatNum(clamped)} нед (режим «${MODE_RU[mode]}» и множители готовности/ACWR сохранены).`,
       );
       drivers.push(
-        `weeksUntilMeet ${formatNum(meetValue)} < ${oldWeeks} → clamp до ${formatNum(clamped)} нед, режим ${mode} сохранён`,
+        `до старта ${formatNum(meetValue)} нед < ${oldWeeks} — окно ужато до ${formatNum(clamped)} нед, режим «${MODE_RU[mode]}» сохранён`,
       );
       weeks = clamped;
     } else {
@@ -228,16 +259,16 @@ export function buildArmAdaptiveTaper(input: ArmAdaptiveTaperInput | null | unde
   }
 
   notes.push(
-    `Итог: режим ${mode}, ${weeks} нед, объём ×${round2(volumeMult)}, интенсивность ×${round2(intensityMult)}.`,
+    `Итог: режим «${MODE_RU[mode]}», ${weeks} нед, объём ×${round2(volumeMult)}, интенсивность ×${round2(intensityMult)}.`,
   );
   rationale.push(
-    `Входы: готовность ${readinessStatus}; ACWR ${
-      acwrValue !== null ? `${formatNum(acwrValue)} (зона ${acwrZone})` : 'нет данных'
-    }; недель до старта ${meetValue !== null ? formatNum(meetValue) : 'нет данных'}; baseWeeks ${baseWeeks}.`,
+    `Входы: готовность ${READINESS_RU[readinessStatus]}; ACWR ${
+      acwrValue !== null ? `${formatNum(acwrValue)} (зона ACWR: ${ZONE_RU[acwrZone]})` : 'нет данных'
+    }; недель до старта ${meetValue !== null ? formatNum(meetValue) : 'нет данных'}; базовое окно ${baseWeeks} нед.`,
   );
   for (const driver of drivers) rationale.push(`Драйвер: ${driver} (${HEURISTIC_NOTE}).`);
   rationale.push(
-    `Итог: mode ${mode}, weeks ${weeks}, volumeMult ${round2(volumeMult)}, intensityMult ${round2(intensityMult)}.`,
+    `Итог: режим «${MODE_RU[mode]}», ${weeks} нед, объём ×${round2(volumeMult)}, интенсивность ×${round2(intensityMult)}.`,
   );
 
   return {

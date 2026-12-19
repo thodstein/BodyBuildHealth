@@ -135,6 +135,8 @@ describe('arm-recommendations: сигналы → приоритетные ре�
       expect(res.summary.length).toBeGreaterThanOrEqual(2);
       expect(res.summary.length).toBeLessThanOrEqual(3);
       expect(res.summary[0]).toContain('info 6');
+      expect(res.summary[1]).toMatch(/^ИНФО: /);
+      expect(res.summary[1]).not.toMatch(/^INFO: /);
     }
   });
 
@@ -431,7 +433,9 @@ describe('arm-recommendations: сигналы → приоритетные ре�
     expect(res.summary.length).toBeGreaterThanOrEqual(2);
     expect(res.summary.length).toBeLessThanOrEqual(3);
     expect(res.summary[0]).toContain(`Рекомендаций ARM: ${res.items.length}`);
-    expect(res.summary[1]).toContain(res.items[0].severity.toUpperCase());
+    const sevRu: Record<string, string> = { stop: 'СТОП', warn: 'ВНИМАНИЕ', info: 'ИНФО' };
+    expect(res.summary[1]).toContain(`${sevRu[res.items[0].severity]}:`);
+    expect(res.summary[1]).not.toMatch(/^(STOP|WARN|INFO):/);
   });
 
   it('источники — из движков; без Date/Math.random/storage и выдуманных порогов (source guard)', () => {

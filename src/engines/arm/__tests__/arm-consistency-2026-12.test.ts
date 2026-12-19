@@ -77,7 +77,7 @@ describe('arm-report: пиковый перебор MRV по рабочей не
     ]);
     plan.mrvByMuscle = { wrist_flexors: 10 }; // порог 11.5; среднее 4.5 — старое поведение молчало
     const rep = buildArmReport(plan);
-    const overflow = rep.warnings.find((w) => w.includes('косвенные') && w.includes('wrist_flexors'));
+    const overflow = rep.warnings.find((w) => w.includes('косвенные') && w.includes('Сгибатели кисти'));
     expect(overflow).toBeTruthy();
     expect(overflow).toContain('Н3');
     expect(overflow).toContain('эффективно 12/нед');
@@ -92,7 +92,7 @@ describe('arm-report: пиковый перебор MRV по рабочей не
     ]);
     plan.mrvByMuscle = { wrist_flexors: 10 };
     const rep = buildArmReport(plan);
-    expect(rep.warnings.some((w) => w.includes('косвенные') && w.includes('wrist_flexors'))).toBe(false);
+    expect(rep.warnings.some((w) => w.includes('косвенные') && w.includes('Сгибатели кисти'))).toBe(false);
   });
 
   it('порог table sessions выровнен с валидатором: 33% — ок, 25% — предупреждение <30%', () => {

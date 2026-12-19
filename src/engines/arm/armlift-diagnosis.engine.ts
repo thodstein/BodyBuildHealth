@@ -13,17 +13,10 @@
  */
 
 import { PINCH_WEAK_SEC, PINCH_MID_SEC, FARMER_WEAK_SEC, ASYM_WEAK_PCT } from './armlift-benchmarks.engine';
-import { isPinchImplement } from './armlift-failure-modes.engine';
+import { isPinchImplement, faultsFor, ARMLIFT_FAULTS } from './armlift-failure-modes.engine';
 
 export type ArmliftWeakLink =
-  | 'thumb'
-  | 'fingers'
-  | 'wrist_ext'
-  | 'support_endurance'
-  | 'crush'
-  | 'technique'
-  | 'asymmetry'
-  | 'conditioning';
+  'thumb' | 'fingers' | 'wrist_ext' | 'support_endurance' | 'crush' | 'technique' | 'asymmetry' | 'conditioning';
 
 export type ArmliftDiagCause = 'pain' | 'technique' | 'asymmetry' | 'mobility' | 'strength' | 'endurance' | 'fatigue';
 
@@ -92,6 +85,17 @@ function num(v: number | null | undefined): number | null {
   return v != null && Number.isFinite(v) && (v as number) > 0 ? (v as number) : null;
 }
 
+/** Фол → читаемое имя для кью (сырой id в текст пользователю не отдаём). */
+function faultLabel(faultId: string, implement: string): string {
+  const own = faultsFor(implement).find((f) => f.id === faultId);
+  if (own) return own.label;
+  for (const list of Object.values(ARMLIFT_FAULTS)) {
+    const hit = list.find((f) => f.id === faultId);
+    if (hit) return hit.label;
+  }
+  return faultId;
+}
+
 export function diagnoseArmlift(i: ArmliftDiagInput): ArmliftDiagnosis {
   const faults = Array.isArray(i.faultIds) ? i.faultIds.filter(Boolean) : [];
   const impl = String(i.implement || 'rolling_thunder');
@@ -103,23 +107,36 @@ export function diagnoseArmlift(i: ArmliftDiagInput): ArmliftDiagnosis {
   // P0: боль — стоп, как red-flags в арм-хабе.
   if (i.pain) {
     return {
-      weakLink: 'conditioning', cause: 'pain', confidence: 'high', title: TITLES.conditioning,
-      cues: ['Хват не чиним через нагрузку при боли', 'Проверь: локоть (эпикондилит), запястье, большой палец', 'Вернись к диагностике без боли'],
+      weakLink: 'conditioning',
+      cause: 'pain',
+      confidence: 'high',
+      title: TITLES.conditioning,
+      cues: [
+        'Хват не чиним через нагрузку при боли',
+        'Проверь: локоть (эпикондилит), запястье, большой палец',
+        'Вернись к диагностике без боли',
+      ],
       ruleNote: 'Скрининг, не диагноз. Боль ≥4 или отёк/онемение — к врачу.',
     };
   }
   // P1: техника — 2+ фола (прецедент arm-weak-cause).
   if (faults.length >= 2) {
     return {
-      weakLink: 'technique', cause: 'technique', confidence: 'high', title: TITLES.technique,
-      cues: faults.slice(0, 3).map((f) => `Убрать фол: ${f}`),
+      weakLink: 'technique',
+      cause: 'technique',
+      confidence: 'high',
+      title: TITLES.technique,
+      cues: faults.slice(0, 3).map((f) => `Убрать фол: ${faultLabel(f, impl)}`),
       ruleNote: 'Замер с фолами — тренировочный, не зачётный (IronMind/AUSA).',
     };
   }
   // P2: асимметрия >15% (клинический порог щипка, Mathiowetz-практика).
   if (asym != null && asym > ASYM_WEAK_PCT) {
     return {
-      weakLink: 'asymmetry', cause: 'asymmetry', confidence: 'high', title: TITLES.asymmetry,
+      weakLink: 'asymmetry',
+      cause: 'asymmetry',
+      confidence: 'high',
+      title: TITLES.asymmetry,
       cues: ['Слабая рука первой в неделе, +1 подход слабой', 'Симметрия — тот же снаряд, та же рука-позиция'],
       ruleNote: `Межручная разница ${asym}% — выше фона 5–10%, слабая рука лимитирует.`,
     };
@@ -128,14 +145,23 @@ export function diagnoseArmlift(i: ArmliftDiagInput): ArmliftDiagnosis {
   const pinchImpl = isPinchImplement(impl);
   if (pinchImpl && i.thumbStiff) {
     return {
-      weakLink: 'thumb', cause: 'mobility', confidence: 'med', title: TITLES.thumb,
-      cues: ['Раскрытие большого: мягкий мяч 2×20, без боли', 'Щипок широким хватом — только после свободного сведения'],
+      weakLink: 'thumb',
+      cause: 'mobility',
+      confidence: 'med',
+      title: TITLES.thumb,
+      cues: [
+        'Раскрытие большого: мягкий мяч 2×20, без боли',
+        'Щипок широким хватом — только после свободного сведения',
+      ],
       ruleNote: 'Жёсткий большой палец режет pinch раньше силы (NSCA).',
     };
   }
   if (i.wristExtLimited || i.wristFlexLimited) {
     return {
-      weakLink: 'wrist_ext', cause: 'mobility', confidence: 'med', title: TITLES.wrist_ext,
+      weakLink: 'wrist_ext',
+      cause: 'mobility',
+      confidence: 'med',
+      title: TITLES.wrist_ext,
       cues: ['Нейтраль запястья: экстензия с резинкой 2×15', 'Кистевой роллер лёгкий, без провала в сгиб'],
       ruleNote: 'Позиция запястья меняет длину FDP/FDS (SBS 2024).',
     };
@@ -143,28 +169,40 @@ export function diagnoseArmlift(i: ArmliftDiagInput): ArmliftDiagnosis {
   // P4: тест-батарея (пороги из синтеза: pinch-hold и farmer-hold).
   if (i.wristExtWeak) {
     return {
-      weakLink: 'wrist_ext', cause: 'strength', confidence: 'med', title: TITLES.wrist_ext,
+      weakLink: 'wrist_ext',
+      cause: 'strength',
+      confidence: 'med',
+      title: TITLES.wrist_ext,
       cues: ['Разгибатели: резинка 3×15–25 + роллер', 'На каждый сет сгибателей — сет экстензии (баланс 4:2)'],
       ruleNote: 'Слабые ECRL/ECRB/ECU → включается EDC и открывает пальцы (SBS 2024).',
     };
   }
   if (pinch != null && pinch < PINCH_WEAK_SEC) {
     return {
-      weakLink: 'thumb', cause: 'strength', confidence: 'med', title: TITLES.thumb,
+      weakLink: 'thumb',
+      cause: 'strength',
+      confidence: 'med',
+      title: TITLES.thumb,
       cues: ['Plate pinch 3×20–30с, 2–3×/нед, шаг +2.5–5%', 'Hub-подъёмы лёгкие 3×5 — аддуктор большого'],
       ruleNote: `Pinch-hold ${pinch}с < ${PINCH_WEAK_SEC}с — пиковая сила большого (ожидание +15–30% за 8–12 нед).`,
     };
   }
   if (farmer != null && farmer < FARMER_WEAK_SEC) {
     return {
-      weakLink: 'support_endurance', cause: 'endurance', confidence: 'med', title: TITLES.support_endurance,
+      weakLink: 'support_endurance',
+      cause: 'endurance',
+      confidence: 'med',
+      title: TITLES.support_endurance,
       cues: ['Farmer 3×20–40м + вис 3×30–45с', 'Толстый гриф после тяг, не до (NSCA)'],
       ruleNote: `Farmer-hold ${farmer}с < ${FARMER_WEAK_SEC}с — support выносливость, не пик.`,
     };
   }
   if (pinch != null && pinch < PINCH_MID_SEC) {
     return {
-      weakLink: 'thumb', cause: 'endurance', confidence: 'low', title: TITLES.thumb,
+      weakLink: 'thumb',
+      cause: 'endurance',
+      confidence: 'low',
+      title: TITLES.thumb,
       cues: ['Pinch-серии 3×30с + flips лёгкие', 'Шаг объёма +5–10%/нед, сухожилия 8–12 нед'],
       ruleNote: `Pinch-hold ${pinch}с — середина: держит, но плывёт.`,
     };
@@ -175,13 +213,18 @@ export function diagnoseArmlift(i: ArmliftDiagInput): ArmliftDiagnosis {
   if (fp === 'off_floor' || fp === 'close_fail') {
     if (crushLike) {
       return {
-        weakLink: 'crush', cause: 'strength', confidence: 'low', title: TITLES.crush,
+        weakLink: 'crush',
+        cause: 'strength',
+        confidence: 'low',
+        title: TITLES.crush,
         cues: ['CoC: warm 10–12 → work 5–7 до отказа 1–3 сета → негативы'],
         ruleNote: 'Не закрыл — пик crush (нужен уровень CoC для уверенности).',
       };
     }
     return {
-      weakLink: pinchImpl ? 'thumb' : 'fingers', cause: 'strength', confidence: 'low',
+      weakLink: pinchImpl ? 'thumb' : 'fingers',
+      cause: 'strength',
+      confidence: 'low',
       title: pinchImpl ? TITLES.thumb : TITLES.fingers,
       cues: pinchImpl
         ? ['Макс-щипок: блок 5×3 тяж + холд 10с']
@@ -192,33 +235,57 @@ export function diagnoseArmlift(i: ArmliftDiagInput): ArmliftDiagnosis {
   if (fp === 'hold_short' || fp === 'hold_long' || fp === 'mid') {
     if (crushLike) {
       return {
-        weakLink: 'crush', cause: 'endurance', confidence: 'low', title: TITLES.crush,
+        weakLink: 'crush',
+        cause: 'endurance',
+        confidence: 'low',
+        title: TITLES.crush,
         cues: ['Silver-hold на время + work-подходы CoC'],
         ruleNote: 'Срыв в удержании эспандера — crush-выносливость.',
       };
     }
     return {
-      weakLink: 'support_endurance', cause: 'endurance', confidence: 'low', title: TITLES.support_endurance,
+      weakLink: 'support_endurance',
+      cause: 'endurance',
+      confidence: 'low',
+      title: TITLES.support_endurance,
       cues: ['Холды 30–60с + carries 20–50м', 'Отдых 90–120с между хватовыми сетами'],
       ruleNote: 'Срыв в удержании — выносливость (подтверди farmer/pinch-hold).',
     };
   }
   if (fp === 'lockout') {
+    // 1 с контроля до down-сигнала требуют живые правила IronMind (сверено 2026-12-19):
+    // Rolling Thunder, Apollon Axle, IronMind Hub. IronMind Block в приложении не
+    // моделируется: pinch_block — обобщённый блок хаба (80/45, не WR IronMind Block
+    // 51.40/31.55), поэтому у него и у AUSA-линейки/открытых классов — down-сигнал
+    // без счёта 1 с.
+    const ironMindLockout = new Set(['rolling_thunder', 'apollon_axle', 'hub']);
+    const lockoutCue = ironMindLockout.has(impl.replace(/_[LR]$/, ''))
+      ? 'Локаут: стойка прямо, 1 с контроль до down-сигнала'
+      : 'Локаут: стойка прямо, ждать down-сигнал (без счёта 1 с)';
     return {
-      weakLink: 'support_endurance', cause: 'strength', confidence: 'low', title: TITLES.support_endurance,
-      cues: ['Локаут: стойка прямо, 1с фиксация каждый подход', 'Hip hinge: таз дожимает, хват не тянет один'],
+      weakLink: 'support_endurance',
+      cause: 'strength',
+      confidence: 'low',
+      title: TITLES.support_endurance,
+      cues: [lockoutCue, 'Hip hinge: таз дожимает, хват не тянет один'],
       ruleNote: 'Падает на стойке — связка хват + hinge (проверь hipHingePoor).',
     };
   }
   if (faults.length === 1) {
     return {
-      weakLink: 'technique', cause: 'technique', confidence: 'med', title: TITLES.technique,
-      cues: [`Убрать фол: ${faults[0]}`],
+      weakLink: 'technique',
+      cause: 'technique',
+      confidence: 'med',
+      title: TITLES.technique,
+      cues: [`Убрать фол: ${faultLabel(faults[0], impl)}`],
       ruleNote: 'Один фол — чинится кью за сессию.',
     };
   }
   return {
-    weakLink: 'fingers', cause: 'fatigue', confidence: 'low', title: TITLES.fingers,
+    weakLink: 'fingers',
+    cause: 'fatigue',
+    confidence: 'low',
+    title: TITLES.fingers,
     cues: ['Данных мало: вбей точку срыва + 1 холд-тест', 'Делод хвату 50% на неделю при застое'],
     ruleNote: 'Без точки срыва и тестов — только общий support-объём.',
   };

@@ -44,6 +44,6 @@ export function planArmliftAttempts(
     opener,
     second,
     third,
-    note: `60 сек на попытку, промах = выбыл (AUSA/IronMind); лесенка ${ATTEMPT_LADDER_PCT.map((p) => Math.round(p * 100)).join('/')}% — opener обязан сесть, третья за рекордом`,
+    note: `60 сек на попытку (IronMind: без лимита попыток в минуту; формат события — LMS / Super Series / Worlds medley — уточняйте у организатора); лесенка ${ATTEMPT_LADDER_PCT.map((p) => Math.round(p * 100)).join('/')}% — opener обязан сесть, третья за рекордом`,
   };
 }

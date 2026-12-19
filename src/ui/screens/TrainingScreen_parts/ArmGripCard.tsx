@@ -6,6 +6,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { diagnoseArmWeakPoint } from '../../../engines/arm/arm-weakpoint.engine';
 import { gripVolumeFor } from '../../../engines/arm/arm-grip.engine';
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
+import { ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
+import { ruCount, RU_MUSCLES } from '../../../engines/ru-plural';
 import { AdCard, AdGrid, AdField, AdBtn, AdSec } from './arm-design-system';
 
 /** Аудит 2026-11: карточка размонтируется при уходе с шага (ArmAutoConstructor — чужая зона),
@@ -127,13 +129,13 @@ export function ArmGripCard({
           PRO-гейты (4 слоя)
         </p>
         {diag.priorities.length > 0 ? (
-          <AdSec title="🎯 Найденные зоны" collapsible summary={`${diag.priorities.length} зон`}>
+          <AdSec title="🎯 Найденные зоны" collapsible summary={ruCount(diag.priorities.length, RU_MUSCLES)}>
             <div className="ad-list" data-arm="grip-results">
               {diag.priorities.map((p, i) => (
                 <div key={i} className="ad-sec ad-bio" data-valid="warn" data-arm="grip-result">
                   <div className="ad-row">
                     <span>
-                      <b>{p.muscle}</b>
+                      <b>{ARM_MUSCLE_RU[p.muscle] || p.muscle}</b>
                     </span>
                     <span className="ad-tag ad-angle">приоритет {i + 1}</span>
                   </div>

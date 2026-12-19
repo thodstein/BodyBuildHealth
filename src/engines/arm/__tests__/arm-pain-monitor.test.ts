@@ -126,11 +126,16 @@ describe('arm-pain-monitor: 24/48ч правило Silbernagel/BB', () => {
     expect(ARM_PAIN_MONITOR_THRESHOLDS.scaleMax).toBe(10);
   });
 
-  it('note содержит вердикт и nextStep; дисклеймер — не диагноз + врач', () => {
+  it('note содержит русский вердикт и nextStep; дисклеймер — не диагноз + врач', () => {
     const r = armPainMonitor({ painDuring: 3, painNextMorning: 2 });
     const note = armPainMonitorNote(r);
     expect(note).toContain('Боль-мониторинг ARM');
+    expect(note).toContain('[норма]');
+    expect(note).not.toContain('[ok]');
     expect(note).toContain(r.nextStep);
+    expect(armPainMonitorNote(armPainMonitor({ painNextMorning: 2 }))).toContain('[осторожно]');
+    expect(armPainMonitorNote(armPainMonitor({ painDuring: 6, painNextMorning: 2 }))).toContain('[разгрузка]');
+    expect(armPainMonitorNote(armPainMonitor({ nightPain: true }))).toContain('[стоп-нагрузка]');
     expect(ARM_PAIN_MONITOR_DISCLAIMER).toMatch(/не диагноз/i);
     expect(ARM_PAIN_MONITOR_DISCLAIMER).toMatch(/врач/i);
   });

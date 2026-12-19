@@ -42,7 +42,10 @@ function finite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-const PHASE_PROFILE: Record<ArmReturnToLoadPhase, Pick<ArmReturnToLoadResult, 'maxLoadPct' | 'minRir' | 'maxHoldSeconds' | 'nextReviewDays'>> = {
+const PHASE_PROFILE: Record<
+  ArmReturnToLoadPhase,
+  Pick<ArmReturnToLoadResult, 'maxLoadPct' | 'minRir' | 'maxHoldSeconds' | 'nextReviewDays'>
+> = {
   hold: { maxLoadPct: 0, minRir: 4, maxHoldSeconds: 0, nextReviewDays: 1 },
   isometric: { maxLoadPct: 25, minRir: 3, maxHoldSeconds: 20, nextReviewDays: 3 },
   low_load: { maxLoadPct: 40, minRir: 3, maxHoldSeconds: 30, nextReviewDays: 4 },
@@ -76,16 +79,20 @@ export function resolveArmReturnToLoad(input: ArmReturnToLoadInput = {}): ArmRet
     reasons.push(`Боль ${pain} ≥ ${ARM_RETURN_TO_LOAD_THRESHOLDS.painBlock}`);
   } else if (readiness === 'red' || (finite(acwr) && acwr >= ARM_RETURN_TO_LOAD_THRESHOLDS.acwrBlock)) {
     phase = 'hold';
-    reasons.push(readiness === 'red' ? 'Readiness red' : `ACWR ${acwr}`);
+    reasons.push(readiness === 'red' ? 'Готовность красная' : `ACWR ${acwr}`);
   } else if (!finite(painFreeDays) || painFreeDays < ARM_RETURN_TO_LOAD_THRESHOLDS.minimumPainFreeDays) {
     phase = 'hold';
     reasons.push('Недостаточно безболевых дней или нет данных');
-  } else if ((finite(pain) && pain >= ARM_RETURN_TO_LOAD_THRESHOLDS.painCaution) || readiness === 'yellow' || (finite(acwr) && acwr >= ARM_RETURN_TO_LOAD_THRESHOLDS.acwrCaution)) {
+  } else if (
+    (finite(pain) && pain >= ARM_RETURN_TO_LOAD_THRESHOLDS.painCaution) ||
+    readiness === 'yellow' ||
+    (finite(acwr) && acwr >= ARM_RETURN_TO_LOAD_THRESHOLDS.acwrCaution)
+  ) {
     phase = painFreeDays < ARM_RETURN_TO_LOAD_THRESHOLDS.lowLoadDays ? 'isometric' : 'low_load';
     reasons.push('Жёлтый сигнал: нагрузка ограничена');
   } else if (readiness !== 'green') {
     phase = painFreeDays < ARM_RETURN_TO_LOAD_THRESHOLDS.lowLoadDays ? 'isometric' : 'low_load';
-    reasons.push('Readiness не подтверждён как green: возврат ограничен');
+    reasons.push('Готовность не подтверждена зелёной: возврат ограничен');
   } else if (painFreeDays < ARM_RETURN_TO_LOAD_THRESHOLDS.isometricDays) {
     phase = 'isometric';
     reasons.push('Переход к изометрии');
@@ -97,7 +104,11 @@ export function resolveArmReturnToLoad(input: ArmReturnToLoadInput = {}): ArmRet
     reasons.push('Переход к субмаксимальной нагрузке');
   } else if (painFreeDays < ARM_RETURN_TO_LOAD_THRESHOLDS.returnDays || input.clinicianCleared === false) {
     phase = 'return';
-    reasons.push(input.clinicianCleared === false ? 'Без подтверждения врача только контролируемый возврат' : 'Контролируемый возврат');
+    reasons.push(
+      input.clinicianCleared === false
+        ? 'Без подтверждения врача только контролируемый возврат'
+        : 'Контролируемый возврат',
+    );
   } else {
     phase = 'load';
     reasons.push('Зелёные сигналы и достаточный безболевой период');

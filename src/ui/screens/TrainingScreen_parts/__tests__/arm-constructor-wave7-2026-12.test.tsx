@@ -485,7 +485,7 @@ describe('ARM wave 7: адаптивный тейпер — дата старт�
     expect(taper()!.textContent || '').toContain('Режим: стандартный · 2 нед');
     expect(taper()!.textContent || '').toContain('до старта 2 нед — окно ужато с 3 до 2 нед');
     expect(taper()!.textContent || '').toContain('недель до старта 2');
-    expect(taper()!.textContent || '').toContain('baseWeeks 3');
+    expect(taper()!.textContent || '').toContain('базовое окно 3 нед');
 
     // Красная готовность + близкий старт: режим hold и множители сохраняются, недели ужаты.
     const pain = document.querySelector("[aria-label='Боль локоть']") as HTMLInputElement | null;
@@ -494,7 +494,7 @@ describe('ARM wave 7: адаптивный тейпер — дата старт�
     expect(taper()!.textContent || '').toContain('удержание · 2 нед');
     expect(taper()!.textContent || '').toContain('Режим: удержание · 2 нед · объём ×0.5 · интенсивность ×0.6');
     expect(taper()!.textContent || '').toContain(
-      'окно ужато с 3 до 2 нед (режим hold и множители готовности/ACWR сохранены)',
+      'окно ужато с 3 до 2 нед (режим «удержание» и множители готовности/ACWR сохранены)',
     );
   }, 30000);
 });

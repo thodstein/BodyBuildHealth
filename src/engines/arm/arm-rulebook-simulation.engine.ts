@@ -5,6 +5,7 @@ import {
   type RulebookSnapshot,
   type WafBracketRules,
 } from './arm-rulebook';
+import { ruForm } from '../ru-plural';
 
 export interface ArmAttemptStrategyInput {
   readonly startWeightKg?: number;
@@ -186,7 +187,7 @@ export function buildAttemptStrategy(
   protocol: ImplementProtocol,
   input: ArmAttemptStrategyInput = {},
 ): ArmAttemptStrategyResult {
-  if (!protocol.verified) return strategyError(protocol, ['Protocol is not verified.'], []);
+  if (!protocol.verified) return strategyError(protocol, ['Протокол не подтверждён источником.'], []);
   const policy = protocol.attemptPolicy;
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -195,37 +196,38 @@ export function buildAttemptStrategy(
   if (policy.mode === 'unlimited' || policy.mode === 'medley_60s') {
     if (input.weightsKg) {
       weightsKg = normalizeWeights(input.weightsKg);
-      if (weightsKg === null) errors.push('All supplied weights must be positive finite numbers.');
+      if (weightsKg === null) errors.push('Все указанные веса должны быть положительными конечными числами.');
     } else {
       weightsKg = generateUnlimitedWeights(input);
       if (weightsKg === null)
         errors.push(
           policy.mode === 'unlimited'
-            ? 'Unlimited strategy needs positive weights, or a start weight with a target or count.'
-            : 'Medley strategy needs positive weights, or a start weight with a target or count.',
+            ? 'Стратегии без лимита попыток нужны положительные веса или стартовый вес с целью либо числом попыток.'
+            : 'Стратегии медли нужны положительные веса или стартовый вес с целью либо числом попыток.',
         );
     }
-    if (policy.weightOrder === 'not_specified') warnings.push('Weight order is not specified for this event example.');
+    if (policy.weightOrder === 'not_specified') warnings.push('Порядок весов в этом примере события не задан.');
   } else if (policy.mode === 'one_minute_max') {
     if (input.weightsKg) {
       const supplied = normalizeWeights(input.weightsKg);
-      if (supplied === null) errors.push('All supplied weights must be positive finite numbers.');
-      else if (supplied.length !== 1) errors.push('One-minute max strategy accepts exactly one weight.');
+      if (supplied === null) errors.push('Все указанные веса должны быть положительными конечными числами.');
+      else if (supplied.length !== 1) errors.push('Стратегия «1 попытка за 60 с» принимает ровно один вес.');
       else weightsKg = supplied;
     } else {
       weightsKg = generateSingleMaxWeights(input);
-      if (weightsKg === null) errors.push('One-minute max strategy needs one positive weight (opener or target).');
+      if (weightsKg === null)
+        errors.push('Для стратегии «1 попытка за 60 с» нужен один положительный вес (опенер или цель).');
     }
   } else {
     const generatedWeights = generateClockWeights(input);
     weightsKg = generatedWeights;
     const maxAttempts = typeof policy.maxAttempts === 'number' ? policy.maxAttempts : 3;
-    if (generatedWeights === null) errors.push('Three-attempt strategy needs three increasing positive weights.');
+    if (generatedWeights === null) errors.push('Стратегии трёх попыток нужны три возрастающих положительных веса.');
     else if (
       generatedWeights.length !== maxAttempts ||
       generatedWeights.some((weight, index) => index > 0 && weight <= generatedWeights[index - 1])
     ) {
-      errors.push('Three-attempt strategy must contain exactly three strictly increasing weights.');
+      errors.push('Стратегия трёх попыток должна содержать ровно три строго возрастающих веса.');
     }
   }
 
@@ -276,14 +278,16 @@ export function simulateImplementProtocol(
 ): ArmImplementSimulationResult {
   const policy = protocol.attemptPolicy;
   const warnings: string[] = [];
-  if (!protocol.verified) return simulationInvalid(protocol, [], ['Protocol is not verified.']);
+  if (!protocol.verified) return simulationInvalid(protocol, [], ['Протокол не подтверждён источником.']);
   if (!Number.isInteger(attempts.length) || attempts.length < 0)
-    return simulationInvalid(protocol, [], ['Attempts must be a finite list.']);
+    return simulationInvalid(protocol, [], ['Список попыток должен быть конечным.']);
   if (typeof policy.maxAttempts === 'number' && attempts.length > policy.maxAttempts) {
     return simulationInvalid(
       protocol,
       [],
-      [`Protocol allows at most ${policy.maxAttempts} attempts.`],
+      [
+        `Протокол допускает не более ${policy.maxAttempts} ${ruForm(policy.maxAttempts, ['попытки', 'попыток', 'попыток'])}.`,
+      ],
       [],
       attempts.length,
     );
@@ -300,7 +304,7 @@ export function simulateImplementProtocol(
     if (terminated) break;
     const weightKg = Number(attempt.weightKg);
     if (!isPositiveFinite(weightKg)) {
-      invalidReason = `Attempt ${index + 1} has an invalid weight.`;
+      invalidReason = `Попытка ${index + 1}: некорректный вес.`;
       break;
     }
     if (
@@ -309,11 +313,11 @@ export function simulateImplementProtocol(
         attempt.durationSeconds < 0 ||
         attempt.durationSeconds > policy.timeLimitSeconds)
     ) {
-      invalidReason = `Attempt ${index + 1} exceeds the ${policy.timeLimitSeconds}-second limit or has an invalid duration.`;
+      invalidReason = `Попытка ${index + 1}: превышен лимит ${policy.timeLimitSeconds} с или некорректная длительность.`;
       break;
     }
     if (policy.mode === 'three_increasing_weights' && previousWeight !== null && weightKg <= previousWeight) {
-      invalidReason = `Attempt ${index + 1} does not increase the weight.`;
+      invalidReason = `Попытка ${index + 1}: вес не увеличивается.`;
       break;
     }
     const result: ArmImplementAttemptResult = {
@@ -346,7 +350,7 @@ export function simulateImplementProtocol(
         ? 'incomplete'
         : 'completed';
   if (hasMiss && policy.missConsequence === 'not_specified') {
-    warnings.push('Miss consequence is not specified by this event example; the result does not infer elimination.');
+    warnings.push('Последствие промаха в этом примере события не задано; результат не выводит выбывание.');
   }
   return {
     protocolId: protocol.id,

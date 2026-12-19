@@ -5,8 +5,31 @@
 import { ARM_SPLIT_PATTERNS, type SplitPattern } from './arm-split-patterns';
 import { ruCount, RU_MUSCLES } from '../ru-plural';
 import { TAG_MUSCLES_ARM } from './arm-day-types';
-import { ARM_MUSCLES } from './arm-types';
+import { ARM_MUSCLES, ARM_MUSCLE_RU } from './arm-types';
 import { normLevel } from '../volume-landmarks.engine';
+
+/** Русские подписи для rationale/warnings сплита (в UI не должно быть сырых токенов). */
+const SEL_LEVEL_RU: Record<string, string> = {
+  beginner: 'Новичок',
+  intermediate: 'Средний',
+  advanced: 'Продвинутый',
+  enhanced: 'На курсе',
+};
+const SEL_TECH_RU: Record<string, string> = {
+  balanced: 'сбалансировано',
+  hook: 'хук',
+  toproll: 'топролл',
+  press: 'пресс',
+};
+const SEL_GRIP_RU: Record<string, string> = {
+  support: 'поддержка',
+  pinch: 'щипок',
+  crush: 'дробление',
+  hub: 'хаб',
+};
+const selLvl = (x: string) => SEL_LEVEL_RU[x] || x;
+const selTech = (x: string) => SEL_TECH_RU[x] || x;
+const selMuscle = (x: string) => ARM_MUSCLE_RU[x] || x;
 
 export type ArmGoal = 'strength' | 'peaking' | 'hypertrophy' | 'endurance' | 'maintenance';
 
@@ -145,10 +168,10 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
     // проверяет то же самое. Мёртвая ветвь удалена, поведение не изменилось.
     if (p.level.includes(lvl)) {
       score += 30;
-      rationale.push(`уровень ${lvl} подходит`);
+      rationale.push(`уровень ${selLvl(lvl)} подходит`);
     } else {
       score -= 15;
-      warnings.push(`уровень ${lvl} вне ${p.level.join('/')}`);
+      warnings.push(`уровень ${selLvl(lvl)} вне ${p.level.map((l) => selLvl(String(l))).join('/')}`);
     }
 
     // daysPerWeek
@@ -178,17 +201,19 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
     if (maxMuscles > capacity + 2) {
       score -= 18;
       warnings.push(
-        `день несёт ${ruCount(maxMuscles, RU_MUSCLES)} — при уровне ${lvl} ёмкость ~${capacity}: сессия слишком плотная (расплывчатый стимул)`,
+        `день несёт ${ruCount(maxMuscles, RU_MUSCLES)} — при уровне ${selLvl(lvl)} ёмкость ~${capacity}: сессия слишком плотная (расплывчатый стимул)`,
       );
     } else if (maxMuscles > capacity) {
       score -= 8;
-      warnings.push(`день несёт ${ruCount(maxMuscles, RU_MUSCLES)} при ёмкости ~${capacity} — плотновато для ${lvl}`);
+      warnings.push(
+        `день несёт ${ruCount(maxMuscles, RU_MUSCLES)} при ёмкости ~${capacity} — плотновато для ${selLvl(lvl)}`,
+      );
     } else if (maxMuscles <= capacity - 2) {
       score += 8;
       rationale.push(`день ${ruCount(maxMuscles, RU_MUSCLES)} — с запасом для доборов`);
     } else {
       score += 4;
-      rationale.push(`день ${ruCount(maxMuscles, RU_MUSCLES)} ~ ёмкость ${capacity} (${lvl})`);
+      rationale.push(`день ${ruCount(maxMuscles, RU_MUSCLES)} ~ ёмкость ${capacity} (${selLvl(lvl)})`);
     }
 
     // goal bias
@@ -203,7 +228,7 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
           rationale.push('хват-сплит для армлифтинга');
         } else {
           score -= 5;
-          warnings.push('хват-сплит при armwrestling');
+          warnings.push('хват-сплит при армрестлинге');
         }
       } else if (p.id.includes('armlifting')) {
         if (discipline === 'armlifting') {
@@ -211,12 +236,12 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
           rationale.push('армлифтинг-сплит для армлифтинга');
         } else if (discipline === 'armwrestling') {
           score -= 5;
-          warnings.push('армлифтинг-сплит при armwrestling');
+          warnings.push('армлифтинг-сплит при армрестлинге');
         }
       }
       if (goal === 'peaking' && p.id.includes('peaking')) {
         score += 8;
-        rationale.push('пик-сплит под goal peaking');
+        rationale.push('пик-сплит под цель «Пик к старту»');
       }
     } else if (goal === 'hypertrophy') {
       if (p.id.includes('arm_3') || p.id.includes('arm_4')) {
@@ -234,12 +259,12 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
     if (technique === 'hook') {
       if (['TableHeavy', 'Hammer', 'TableSupination'].some((t) => p.schedule.some((s) => s.sessionTag === t))) {
         score += 8;
-        rationale.push('hook → молот/супинация есть');
+        rationale.push('хук → молот/супинация есть');
       }
     } else if (technique === 'toproll') {
       if (['TableHeavy', 'TablePronation', 'GripHeavy'].some((t) => p.schedule.some((s) => s.sessionTag === t))) {
         score += 8;
-        rationale.push('toproll → пронация/хват есть');
+        rationale.push('топролл → пронация/хват есть');
       }
     } else if (technique === 'press') {
       // 26.10.2026: тега 'SidePress' не было в сплитах — боковое живёт и в Support/TableHeavy;
@@ -254,7 +279,7 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
         )
       ) {
         score += 8;
-        rationale.push('press → боковое есть');
+        rationale.push('пресс → боковое есть');
       }
     }
     // Акцентные сплиты (hook/toproll/press): при несовпадающей технике не должны
@@ -268,7 +293,7 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
           : null;
     if (accent && technique !== accent) {
       score -= 12;
-      warnings.push(`акцент сплита ${accent} ≠ техника ${technique}`);
+      warnings.push(`акцент сплита ${selTech(accent)} ≠ техника ${selTech(technique)}`);
     }
 
     // discipline
@@ -308,7 +333,7 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
         );
         if (hasMuscle) {
           score += 8;
-          rationale.push(`${gf} хват`);
+          rationale.push(`акцент хвата: ${SEL_GRIP_RU[gf] || gf}`);
         }
       }
     }
@@ -319,7 +344,7 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
       const hasShoulder = p.schedule.some((s) => (TAG_MUSCLES_ARM[s.sessionTag || ''] || []).includes('shoulder_stab'));
       if (hasShoulder) {
         score += 10;
-        rationale.push('shoulder_stab в сплите — баланс ротаторов (ER:IR)');
+        rationale.push('стабилизаторы плеча в сплице — баланс ротаторов (ER:IR)');
       }
     }
 
@@ -330,7 +355,7 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
         const key = wp.toLowerCase();
         if (freq[key] && freq[key] >= 1.5) {
           score += 6;
-          rationale.push(`слабое ${wp} часто в сплите`);
+          rationale.push(`слабое место «${selMuscle(key)}» часто в сплите`);
         }
       }
     }
@@ -342,7 +367,7 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
         const key = d.toLowerCase();
         if (freq[key] && freq[key] >= 2) {
           score -= 8;
-          warnings.push(`донор ${d} часто встречается — штраф`);
+          warnings.push(`донор «${selMuscle(key)}» часто встречается — штраф`);
         }
       }
     }
@@ -368,7 +393,7 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
       for (const im of injured) {
         if (freq[im] && freq[im] > 0) {
           score -= 20;
-          warnings.push(`травма ${im} — сплит нагружает`);
+          warnings.push(`травма «${selMuscle(im)}» — сплит нагружает`);
         }
         // 26.10.2026: 'SidePress' не было как тега сплита — штраф был недостижим.
         // Теперь SidePress/Support/TableHeavy несут side_pressure в TAG_MUSCLES_ARM.
@@ -377,7 +402,7 @@ export function rankArmSplits(input: ArmSelectorInput): ArmRankedPattern[] {
           p.schedule.some((s) => (TAG_MUSCLES_ARM[s.sessionTag || ''] || []).includes('side_pressure'))
         ) {
           score -= 25;
-          warnings.push('side_pressure травма + side сплит');
+          warnings.push('травма бокового давления + side-сплит');
         }
       }
     }

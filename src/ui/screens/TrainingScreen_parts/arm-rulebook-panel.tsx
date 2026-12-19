@@ -41,6 +41,7 @@ import {
   type ArmMobilityFocus,
   type WarmupSessionKind,
 } from '../../../engines/arm/arm-warmup.engine';
+import { ruCount, RU_SECTIONS } from '../../../engines/ru-plural';
 
 const IMPLEMENTS: Array<{ id: ArmliftingUsaImplement; label: string }> = [
   { id: 'axle_60mm', label: 'Axle 60 мм (Worlds)' },
@@ -81,6 +82,65 @@ const MOBILITY_FOCUS_OPTIONS: Array<{ id: ArmMobilityFocus; label: string }> = [
   { id: 'forearm', label: 'Предплечье' },
   { id: 'elbow', label: 'Локоть' },
 ];
+
+/** Русские подписи уровней доказательности (методика и автокоуч); неизвестный уровень — как есть. */
+const EVIDENCE_LEVEL_LABELS_RU: Record<string, string> = {
+  'SR/MA': 'обзор/метаанализ',
+  RCT: 'РКИ',
+  observational: 'наблюдательное',
+  practice: 'практика',
+  review: 'обзор',
+  systematic_review: 'систематический обзор',
+  cohort: 'когорта',
+  cross_sectional: 'поперечное',
+};
+
+function evidenceLevelLabel(level: string): string {
+  return EVIDENCE_LEVEL_LABELS_RU[level] ?? level;
+}
+
+/** Русские названия протоколов Armlifting USA 2026; исходное имя остаётся в title и data-атрибуте. */
+const PROTOCOL_LABELS_RU: Record<string, string> = {
+  'worlds-axle-60mm-2026': 'Worlds 2026: Axle 60 мм, максимум',
+  'worlds-sse-anvil-2026': 'Worlds 2026: SSE Anvil (Staniewicz), максимум',
+  'worlds-saxon-medley-2x5-2026': 'Worlds 2026: Saxon 2×5", медли',
+  'super-series-raptor-175-2026': 'Super Series 2026, этап 1: Raptor 1,75", одна рука',
+  'super-series-saxon-3x4-2026': 'Super Series 2026, этап 1: Saxon 3×4"',
+  'super-series-grandfather-clock-2026': 'Super Series 2026, этап 1: Rogue Grandfather Clock',
+  'super-series-country-crush-2026': 'Super Series 2026, этап 2: Country Crush 2"',
+  'super-series-blue-fat-gripz-2026': 'Super Series 2026, этап 2: Blue Fat Gripz DOH, две руки',
+  'super-series-freestyle-hub-2026': 'Super Series 2026, этап 2: Freestyle Hub (Grip Genie / IronMind)',
+};
+
+/** Подписи фокуса и цели мобилити: движок отдаёт ключи none/general/wrist/forearm/elbow. */
+const MOBILITY_TARGET_LABELS_RU: Record<string, string> = {
+  none: 'без акцента',
+  general: 'общая',
+  wrist: 'кисть',
+  forearm: 'предплечье',
+  elbow: 'локоть',
+};
+
+/** Короткие подписи проверок допуска WAF; id остаётся ключом и data-check-id. */
+const WAF_CHECK_LABELS_RU: Record<string, string> = {
+  rulebook: 'снапшот правил',
+  entry_id: 'ID заявки',
+  entry_body_weight: 'вес тела',
+  entry_arm: 'рабочая рука',
+  entry_age: 'возраст',
+  requested_category: 'запрошенная категория',
+  category: 'категория',
+  multi_entry: 'мульти-зачёт',
+  competition_time: 'время старта',
+  weigh_in: 'взвешивание',
+  approved_scale: 'одобренные весы',
+  clothing_allowance: 'поправка на одежду',
+  artificial_limbs: 'искусственные конечности',
+  weigh_in_time: 'время взвешивания',
+  weigh_in_window: 'окно взвешивания',
+  weigh_in_body_weight: 'вес на взвешивании',
+  weight_class: 'весовая категория',
+};
 
 /** Para-классы WAF 2026 (как в arm-competition-prep/arm-waf); none — able-bodied. */
 const MEET_PARA_OPTIONS: string[] = ['none', 'PID', 'PIU', 'PIDH', 'PIUH', 'VI', 'HI', 'CPD', 'CPU'];
@@ -243,7 +303,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       hook="methodology"
       collapsible
       defaultOpen={false}
-      summary={`${ARM_METHODOLOGY_PRINCIPLES.length} принципов`}
+      summary={ruCount(ARM_METHODOLOGY_PRINCIPLES.length, ['принцип', 'принципа', 'принципов'] as const)}
     >
       <div className="ad-list" data-arm="methodology-principles">
         {ARM_METHODOLOGY_PRINCIPLES.map((p) => (
@@ -253,7 +313,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
             </div>
             <div className="ad-muted">{p.text}</div>
             <div className="ad-muted">
-              Источник: {p.source} · уровень: {p.level}
+              Источник: {p.source} · уровень: {evidenceLevelLabel(p.level)}
             </div>
           </AdCard>
         ))}
@@ -267,7 +327,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       hook="autocoach"
       collapsible
       defaultOpen={false}
-      summary={`${autocoach.sections.length} разделов · ${autocoach.tips.length} подсказок`}
+      summary={`${ruCount(autocoach.sections.length, RU_SECTIONS)} · ${ruCount(autocoach.tips.length, ['подсказка', 'подсказки', 'подсказок'] as const)}`}
     >
       <div className="ad-list" data-arm="autocoach-sections">
         {autocoach.sections.map((section) => (
@@ -286,7 +346,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
                   </div>
                 ))}
                 <div className="ad-muted" data-arm="autocoach-source">
-                  Источник: {tip.source} · уровень: {tip.level ?? 'practice'}
+                  Источник: {tip.source} · уровень: {evidenceLevelLabel(tip.level ?? 'practice')}
                 </div>
               </AdCard>
             ))}
@@ -310,7 +370,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       hook="meet-day"
       collapsible
       defaultOpen={false}
-      summary={`${meetDay.steps.length} этапов · ${meetDay.checklist.length} пунктов`}
+      summary={`${ruCount(meetDay.steps.length, ['этап', 'этапа', 'этапов'] as const)} · ${ruCount(meetDay.checklist.length, ['пункт', 'пункта', 'пунктов'] as const)}`}
     >
       <AdGrid cols="2">
         <AdField label="Дата старта (YYYY-MM-DD)">
@@ -397,7 +457,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       hook="warmup-flow"
       collapsible
       defaultOpen={false}
-      summary={`${warmupRamp.minutes} мин · ${warmupRamp.phases.length} фаз`}
+      summary={`${warmupRamp.minutes} мин · ${ruCount(warmupRamp.phases.length, ['фаза', 'фазы', 'фаз'] as const)}`}
     >
       <AdField label="Тип сессии">
         <div className="ad-chips">
@@ -416,7 +476,8 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       <div className="ad-list" data-arm="warmup-ramp">
         <div className="ad-finding" data-level="info">
           <b>
-            Разминка-рампа: {warmupRamp.minutes} мин · {warmupRamp.phases.length} фаз
+            Разминка-рампа: {warmupRamp.minutes} мин ·{' '}
+            {ruCount(warmupRamp.phases.length, ['фаза', 'фазы', 'фаз'] as const)}
           </b>
         </div>
         {warmupRamp.phases.map((phase, pi) => (
@@ -479,11 +540,11 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       </AdField>
       <div className="ad-list" data-arm="warmup-mobility">
         <div className="ad-finding" data-level="info">
-          <b>Мобилити-дриллы: {warmupMobility.focus.join(', ')}</b>
+          <b>Мобилити-дриллы: {warmupMobility.focus.map((f) => MOBILITY_TARGET_LABELS_RU[f] ?? f).join(', ')}</b>
         </div>
         {warmupMobility.drills.map((drill) => (
           <div key={drill.title} className="ad-muted">
-            {drill.title} — {drill.dose} · цель: {drill.target}
+            {drill.title} — {drill.dose} · цель: {MOBILITY_TARGET_LABELS_RU[drill.target] ?? drill.target}
           </div>
         ))}
         <div className="ad-muted" data-arm="warmup-mobility-note">
@@ -641,8 +702,14 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
           </AdGrid>
           {protocol ? (
             <>
-              <div className="ad-muted" data-arm="rulebook-protocol-name">
-                Протокол: {protocol.name}
+              <div
+                className="ad-muted"
+                data-arm="rulebook-protocol-name"
+                data-protocol-id={protocol.id}
+                data-protocol-name={protocol.name}
+                title={protocol.name}
+              >
+                Протокол: {PROTOCOL_LABELS_RU[protocol.id] ?? protocol.name}
               </div>
               <div className="ad-stats">
                 <AdStat
@@ -822,8 +889,9 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
                   key={check.id}
                   className="ad-finding"
                   data-level={check.status === 'pass' ? 'ok' : check.status === 'fail' ? 'critical' : 'warn'}
+                  data-check-id={check.id}
                 >
-                  {check.id}: {check.detail}
+                  {WAF_CHECK_LABELS_RU[check.id] ?? check.id}: {check.detail}
                 </div>
               ))}
             </div>

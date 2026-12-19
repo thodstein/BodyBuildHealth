@@ -360,7 +360,9 @@ export function AdSheetSelect({
                   border: '1px solid rgba(255,255,255,0.1)',
                   boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
                   padding: 0,
-                  overflow: 'hidden',
+                  // overflow: hidden задаётся классом .ad-sheet-card в arm-design.css:
+                  // глобальный mobile-рул styles.css (`div[style*='overflow: hidden']`)
+                  // превращал inline-скрытие в visible и ломал скругление/клип шита.
                   display: 'flex',
                   flexDirection: 'column',
                   animation: 'adPopSheetUp 0.22s ease',

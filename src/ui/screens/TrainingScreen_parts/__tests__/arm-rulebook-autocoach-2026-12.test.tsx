@@ -60,7 +60,7 @@ describe('ArmRulebookPanel — автокоуч ARM (армрестлинг)', (
     expect(badges.length).toBe(expectedTips.length);
     for (const badge of Array.from(badges)) {
       expect(badge.textContent).toContain('Источник:');
-      expect(badge.textContent).toMatch(/уровень: (practice|review|cohort|systematic_review|cross_sectional)/);
+      expect(badge.textContent).toMatch(/уровень: (практика|обзор|когорта|систематический обзор|поперечное)/);
     }
     expect(container.querySelector("[data-arm='autocoach-tip-table-armlifting-implements']")).toBeNull();
   });
@@ -72,7 +72,7 @@ describe('ArmRulebookPanel — автокоуч ARM (армрестлинг)', (
     for (const token of ['PMID 33996446', 'PMID 35528993', 'PMID 29309719', 'PMID 41696553']) {
       expect(risk.textContent, token).toContain(token);
     }
-    for (const level of ['review', 'systematic_review', 'cohort', 'cross_sectional']) {
+    for (const level of ['обзор', 'систематический обзор', 'когорта', 'поперечное']) {
       expect(risk.textContent, level).toContain(level);
     }
     const sec = container.querySelector("[data-arm='autocoach']") as HTMLElement;

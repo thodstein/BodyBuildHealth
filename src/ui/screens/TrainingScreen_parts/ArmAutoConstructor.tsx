@@ -37,6 +37,7 @@ import {
 import { ARM_SPLIT_PATTERNS } from '../../../engines/arm/arm-split-patterns';
 import { armProgramToPlanInput, type ArmProgramEntry } from '../../../engines/arm/arm-program-library';
 import {
+  ARM_IMPLEMENT_LABEL,
   ARM_MUSCLE_RU,
   ARM_MUSCLES,
   type ArmCalibrationExercise,
@@ -98,6 +99,7 @@ import {
 } from '../../../engines/arm/arm-build-async';
 import { syncArmExerciseWorkSets } from '../../../engines/arm/arm-sets-integrity.engine';
 import { loadArmAnnotations, armAnnotationLines } from '../../../engines/arm/arm-annotations.engine';
+import { ARMLIFT_WEAK_LINK_SHORT_RU } from '../../../engines/arm/armlift-diagnosis.engine';
 import { ArmAnnotationsPanel } from './arm-annotations-panel';
 import { ArmRulebookPanel } from './arm-rulebook-panel';
 import { saveAnnualTrainingPlan } from '../../../engines/annual-training/annual-training-storage';
@@ -129,7 +131,12 @@ import {
   fatigueTrend,
   forceTrend,
 } from '../../../engines/arm/arm-force-history.store';
-import { ARM_WEAK_POINTS, isArmWeakPoint, type ArmWeakPoint } from '../../../engines/arm/arm-biomechanics.engine';
+import {
+  ARM_BIOMECH,
+  ARM_WEAK_POINTS,
+  isArmWeakPoint,
+  type ArmWeakPoint,
+} from '../../../engines/arm/arm-biomechanics.engine';
 import { auditArmPlan, worstArmPoint } from '../../../engines/arm/arm-plan-audit.engine';
 import { scoreArmPlan } from '../../../engines/arm/arm-plan-score.engine';
 import { buildArmCorrectiveBlock, ARM_CORRECTIVE_PHASE_LABEL } from '../../../engines/arm/arm-corrective-block.engine';
@@ -754,6 +761,28 @@ const ARM_LEVEL_LABEL: Record<string, string> = {
   advanced: 'Продвинутый',
   enhanced: 'На курсе',
 };
+const PHASE_SHORT_RU: Record<string, string> = {
+  accumulation: 'нак',
+  intensification: 'инт',
+  deload: 'дел',
+  peaking: 'пик',
+};
+const ACWR_ZONE_RU: Record<string, string> = {
+  ok: 'норма',
+  caution: 'осторожно',
+  danger: 'опасно',
+  dangerous: 'опасно',
+};
+const ANGLE_DIRECTION_RU: Record<string, string> = {
+  to_little: 'к мизинцу',
+  to_middle: 'к середине',
+  to_thumb: 'к большому',
+};
+const SIDE_RU: Record<string, string> = {
+  left: 'левая',
+  right: 'правая',
+  both: 'обе',
+};
 /** BenchLevel (arm-benchmarks) → шкала конструктора: competitive сжимается в advanced,
  *  elite — в enhanced. Один маппинг на мост диагностики и обе калибровки. */
 const BENCH_LEVEL_TO_ARM: Record<string, string> = {
@@ -1114,7 +1143,13 @@ export function compareArmVariants(a: any, b: any): ArmVariantDiff | null {
             ? ('только A' as const)
             : ('только B' as const),
     }));
-  const ph = (p: any) => (p.weeks || []).map((w: any) => String(w.phase || '').slice(0, 3)).join('→');
+  const ph = (p: any) =>
+    (p.weeks || [])
+      .map((w: any) => {
+        const k = String(w.phase || '');
+        return PHASE_SHORT_RU[k] || k.slice(0, 3);
+      })
+      .join('→');
   return {
     weeksA: (a.weeks || []).length,
     weeksB: (b.weeks || []).length,
@@ -2554,7 +2589,7 @@ export function ArmAutoConstructor() {
         const bil = d?.armBilateral;
         if (bil && typeof bil === 'object') {
           const bits: string[] = [];
-          if (bil.weakArm) bits.push(`слабая ${String(bil.weakArm)}`);
+          if (bil.weakArm) bits.push(`слабая ${SIDE_RU[String(bil.weakArm)] || String(bil.weakArm)}`);
           if (Number.isFinite(Number(bil.weakSets)) && Number.isFinite(Number(bil.strongSets)))
             bits.push(`${bil.weakSets}/${bil.strongSets} сетов`);
           if (bil.asymmetryPct != null && Number.isFinite(Number(bil.asymmetryPct)))
@@ -2615,9 +2650,10 @@ export function ArmAutoConstructor() {
             // PRO-5 добивка: диагноз движений из армлифтинг-хаба — видимой строкой (сборку не меняем)
             if ((al as any).diagWeakLink) {
               const dw = String((al as any).diagWeakLink);
+              const dwRu = ARMLIFT_WEAK_LINK_SHORT_RU[dw as keyof typeof ARMLIFT_WEAK_LINK_SHORT_RU] || dw;
               const dc = (al as any).diagCorrections;
               const top1 = Array.isArray(dc) && dc.length && (dc[0] as any).title ? String((dc[0] as any).title) : '';
-              parts.push(`диагноз: ${dw}${top1 ? ` → ${top1}` : ''}`);
+              parts.push(`диагноз: ${dwRu}${top1 ? ` → ${top1}` : ''}`);
               if (dw === 'conditioning') flash('🔴 Диагноз армлифтинга: боль — нагрузку не ставим, сначала врач');
             }
             // PRO-6 M10: движение из моста (фаза/попытки/рука/кривая/условия/видео/боль) — видимыми строками (сборку не меняем).
@@ -5011,7 +5047,7 @@ export function ArmAutoConstructor() {
               <div className="ad-row">
                 {diagWeakPoints.map((wp) => (
                   <span key={wp} className="ad-tag">
-                    {wp}
+                    {ARM_BIOMECH[wp as ArmWeakPoint]?.label || wp}
                   </span>
                 ))}
               </div>
@@ -5029,7 +5065,7 @@ export function ArmAutoConstructor() {
                 >
                   ✕ Сбросить мёртвые точки
                 </AdBtn>
-                <span className="ad-muted">Инъекция: per-day dedup, budget 85, humerus guard</span>
+                <span className="ad-muted">Инъекция: без дублей в один день, бюджет 85, лимит плеча учтён</span>
               </div>
             </AdBanner>
           )}
@@ -5044,7 +5080,8 @@ export function ArmAutoConstructor() {
                   <div className="ad-row">
                     {armliftCorrections.items.map((c) => (
                       <span key={c.exId} className="ad-tag">
-                        {c.exId} {c.sets}×{c.dayTag || ''}
+                        {(ARM_EXERCISES as any[]).find((e) => e.id === c.exId)?.name || c.exId} {c.sets}×
+                        {c.dayTag || ''}
                       </span>
                     ))}
                     {armliftCorrections.weakArmNote && <span className="ad-tag">{armliftCorrections.weakArmNote}</span>}
@@ -5071,7 +5108,7 @@ export function ArmAutoConstructor() {
                   >
                     ✕ Сбросить хват-коррекции
                   </AdBtn>
-                  <span className="ad-muted">Инъекция: per-day dedup, budget, кап сессии 8, делод-скип</span>
+                  <span className="ad-muted">Инъекция: без дублей в один день, бюджет, кап сессии 8, делод-скип</span>
                 </div>
               </AdBanner>
             )}
@@ -5364,7 +5401,7 @@ export function ArmAutoConstructor() {
                       .map(([k, v]) => `${ARM_MUSCLE_RU[k] || k} ${v} кг`)
                       .join(
                         ', ',
-                      )}${res.level ? ` · уровень ${BENCH_LEVEL_TO_ARM[res.level] || res.level}` : ''} — пересоберите план`,
+                      )}${res.level ? ` · уровень ${ARM_LEVEL_LABEL[BENCH_LEVEL_TO_ARM[res.level] || res.level] || BENCH_LEVEL_TO_ARM[res.level] || res.level}` : ''} — пересоберите план`,
                   );
                 }}
               >
@@ -5477,7 +5514,7 @@ export function ArmAutoConstructor() {
               {/* Wave-1 Э1.5: Para доезжает до плана. Подписи классов — официальные
                   аббревиатуры WAF, поэтому чипы помечены кодом, а не расшифровкой. */}
               <div>
-                <div className="ad-fl">Para-класс WAF (паралёльные виды спорта)</div>
+                <div className="ad-fl">Para-класс WAF (паралимпийские классы)</div>
                 <div className="ad-chips">
                   {(['none', 'PID', 'PIU', 'PIDH', 'PIUH', 'VI', 'HI', 'CPD', 'CPU'] as WafParaClass[]).map((p) => (
                     <AdChip key={p} active={proPara === p} onClick={() => setProPara(p)}>
@@ -6048,7 +6085,7 @@ export function ArmAutoConstructor() {
         <AdCard className="ad-stepview">
           <AdSec
             title="🗓 Выбор сплита"
-            hint={`Ранжирование по уровню/цели/технике/хвате/дням (${daysPerWeek}/нед). Зелёный — лучший.`}
+            hint={`Ранжирование по уровню/цели/технике/хвату/дням (${daysPerWeek}/нед). Зелёный — лучший.`}
           >
             <AdSwitch
               checked={strictDays}
@@ -6261,7 +6298,7 @@ export function ArmAutoConstructor() {
                   <AdSec title="Попытки медли (факт → сводка):">
                     {events.map((ev, i) => (
                       <div key={i} className="ad-check">
-                        {ev.implement}
+                        {ARM_IMPLEMENT_LABEL[ev.implement] || ev.implement}
                         <input
                           aria-label={`Попытка ${i + 1} кг`}
                           value={medAttKg[i] || ''}
@@ -6923,7 +6960,7 @@ export function ArmAutoConstructor() {
                                   {ex.name} <span>· {ARM_MUSCLE_RU[ex.muscle] || ex.muscle}</span>{' '}
                                   {ex.isTable ? '🖐️' : ''}{' '}
                                   {ex.workingAngle
-                                    ? `· РУ ${ex.workingAngle.elbowDeg}° ${ex.workingAngle.direction}`
+                                    ? `· РУ ${ex.workingAngle.elbowDeg}° ${ANGLE_DIRECTION_RU[ex.workingAngle.direction] || ex.workingAngle.direction}`
                                     : ''}
                                 </span>
                                 <span className="ad-ex-vl">
@@ -6933,7 +6970,7 @@ export function ArmAutoConstructor() {
                                   <span className="ad-tag" style={rirTint(ex.rir)}>
                                     RIR{ex.rir}
                                   </span>
-                                  {ex.holdSeconds ? <span className="ad-tag">hold {ex.holdSeconds}с</span> : ''}
+                                  {ex.holdSeconds ? <span className="ad-tag">холд {ex.holdSeconds}с</span> : ''}
                                   {ex.workSets?.[0]?.weight > 0 ? (
                                     <span className="ad-wtag">≈{ex.workSets[0].weight} кг</span>
                                   ) : (
@@ -7452,7 +7489,8 @@ export function ArmAutoConstructor() {
                       data-level={pro7Acwr.zone === 'dangerous' ? 'bad' : pro7Acwr.zone === 'caution' ? 'warn' : 'ok'}
                       style={{ fontVariantNumeric: 'tabular-nums' }}
                     >
-                      ACWR {pro7Acwr.value.toFixed(2)} — {pro7Acwr.zone} · {pro7Acwr.method}
+                      ACWR {pro7Acwr.value.toFixed(2)} — {ACWR_ZONE_RU[pro7Acwr.zone] || pro7Acwr.zone} ·{' '}
+                      {pro7Acwr.method}
                     </div>
                   )}
                   {pro7Readiness && pro7Readiness.status !== 'unknown' && (
@@ -8083,7 +8121,15 @@ export function ArmAutoConstructor() {
                       </AdBtn>
                     )}
                     {planAudit.duplicates.length > 0 && (
-                      <div className="ad-muted">Дубли (3+ сессии): {planAudit.duplicates.join(', ')}</div>
+                      <div className="ad-muted">
+                        Дубли (3+ сессии):{' '}
+                        {planAudit.duplicates
+                          .map(
+                            (id: string) =>
+                              ((ARM_EXERCISES as any[]).find((e) => e.id === id)?.name as string | undefined) || id,
+                          )
+                          .join(', ')}
+                      </div>
                     )}
                   </>
                 ) : (
@@ -8239,8 +8285,10 @@ export function ArmAutoConstructor() {
                             return;
                           }
                           const log = applyArmResultImport(parsed, profileSnapshot.sex || 'male');
+                          const impLabel = ARM_IMPLEMENT_LABEL[parsed.implement] || parsed.implement;
+                          const pctKind = platformIsInternal(parsed.implement) ? 'ориентир' : 'WR';
                           flash(
-                            `📥 Импортировано попыток: ${parsed.entries.length} · снаряд ${parsed.implement} · лучший ${parsed.bestKg} кг (${parsed.wrPct}% WR)${parsed.warnings.length ? ` · замечаний: ${parsed.warnings.length}` : ''} · в журнале ${log.length}`,
+                            `📥 Импортировано попыток: ${parsed.entries.length} · снаряд ${impLabel} · лучший ${parsed.bestKg} кг (${parsed.wrPct}% ${pctKind})${parsed.warnings.length ? ` · замечаний: ${parsed.warnings.length}` : ''} · в журнале ${log.length}`,
                           );
                           setPlatformTick((t) => t + 1);
                         };
@@ -8267,7 +8315,9 @@ export function ArmAutoConstructor() {
                           data-level={e.success ? 'ok' : 'warn'}
                           style={{ fontVariantNumeric: 'tabular-nums' }}
                         >
-                          {e.date} · {e.weightKg} кг · {e.success ? 'взят' : 'промах'} · {e.wrPct ?? 0}% WR
+                          {ARM_IMPLEMENT_LABEL[e.implement] || e.implement || '—'} · {e.date} · {e.weightKg} кг ·{' '}
+                          {e.success ? 'взят' : 'промах'} · {e.wrPct ?? 0}%{' '}
+                          {platformIsInternal(e.implement) ? 'ориентир' : 'WR'}
                         </div>
                       ))}
                     </div>
@@ -8556,7 +8606,9 @@ export function ArmAutoConstructor() {
                       const lines = [
                         `🤝 Арм-план — ${viewPlan.pattern.name} (${viewPlan.weeks.length} нед)`,
                         `${DISCIPLINES.find((d) => d.id === discipline)?.label || discipline} · ${TECHNIQUES.find((t) => t.id === technique)?.label || technique} · ${ARM_LEVEL_LABEL[level] || level} · ${GOALS.find((g) => g.id === goal)?.label || goal}`,
-                        weakPoints.length ? `Слабые: ${weakPoints.join(', ')}` : 'Без специализации',
+                        weakPoints.length
+                          ? `Слабые: ${weakPoints.map((m) => ARM_MUSCLE_RU[m] || m).join(', ')}`
+                          : 'Без специализации',
                         cycId ? `Цикл: ${getArmCycle(cycId)?.name || cycId}` : 'Обычный план',
                         ...(Array.isArray(viewPlan.blocks) && viewPlan.blocks.length
                           ? [

@@ -12,7 +12,22 @@ import { HUMERUS_CHECKS, checkHumerusChecklist } from '../../../engines/arm/arm-
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
 import { erIrVerdict } from '../../../engines/arm/arm-shoulder-erir.engine';
 import { AdSec, AdGrid, AdField, AdChip, AdSwitch, AdSheetSelect, AdBtn, AdBanner } from './arm-design-system';
-import { WP_LABEL_SHORT, benchLevelRu, HUB_TECHNIQUE_RU, HUB_DIRECTION_RU, LEVEL_OPTS } from './arm-hub-shared';
+import {
+  WP_LABEL_SHORT,
+  benchLevelRu,
+  HUB_TECHNIQUE_RU,
+  HUB_DIRECTION_RU,
+  LEVEL_OPTS,
+  wpLabelShort,
+  muscleRu,
+  specKindRu,
+  sideRu,
+  rehabPhaseRu,
+  rehabInjuryRu,
+  mobilityFailRu,
+  fTestRu,
+  benchMetricRu,
+} from './arm-hub-shared';
 import { ArmPickBlock } from './arm-hub-pick';
 import { ArmVideoTracker } from './arm-video-tracker';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
@@ -279,7 +294,7 @@ export function HubPressureTab({ H }: { H: any }) {
           </AdChip>
         ))}
       </div>
-      <AdSec title="Мёртвые точки давления (быстрый выбор)" hint="side/back — humerus guard">
+      <AdSec title="Мёртвые точки давления (быстрый выбор)" hint="боковое/тяга — контроль плеча">
         <div className="ad-chips">
           {(['side_mid', 'side_pin', 'back_start', 'back_drag'] as string[]).map((wp) => {
             const sel = state.weakPoints.includes(wp);
@@ -303,8 +318,9 @@ export function HubPressureTab({ H }: { H: any }) {
             Выбрано давления:{' '}
             {state.weakPoints
               .filter((wp: string) => ['side_mid', 'side_pin', 'back_start', 'back_drag'].includes(wp))
+              .map((wp: string) => wpLabelShort(wp))
               .join(', ')}
-            <span> ⚠ Side — прогрессия ≤10%/нед, RIR≥2, ≤3 сета/упр первые 4н</span>
+            <span> ⚠ Боковое — прогрессия ≤10%/нед, RIR≥2, ≤3 сета/упр первые 4 нед</span>
             {state.weakPoints
               .filter((wp: string) => ['side_mid', 'side_pin', 'back_start', 'back_drag'].includes(wp))
               .map((wp: string) => {
@@ -337,7 +353,9 @@ export function HubPressureTab({ H }: { H: any }) {
           <div className="ad-muted" data-arm="wrist-balance">
             Баланс кисти: {wristBalance}
           </div>
-          <div className="ad-muted">Гвард плана: side &gt;6 первые 4 нед / &gt;9 / +10%/нед — детали во вкладке P0</div>
+          <div className="ad-muted">
+            Защита плана: боковое &gt;6 первые 4 нед / &gt;9 / +10%/нед — детали во вкладке P0
+          </div>
         </AdSec>
         {/* 26.10.2026: живое видео за столом (оффлайн) — трек кисти → тип траектории */}
         <ArmVideoTracker onCycles={H.onTrackCycles} />
@@ -363,7 +381,7 @@ export function HubPressureTab({ H }: { H: any }) {
             return (
               <div key={wk} className="ad-stat" style={{ borderTopColor: col }}>
                 <div className="ad-stat-v">{wk}</div>
-                <div className="ad-stat-l">{kind}</div>
+                <div className="ad-stat-l">{specKindRu(kind)}</div>
               </div>
             );
           })}
@@ -402,8 +420,8 @@ export function HubPressureTab({ H }: { H: any }) {
             }}
             options={[
               { id: 'unknown', label: '—' },
-              { id: 'high', label: 'Верхний', desc: 'high-hand' },
-              { id: 'low', label: 'Нижний', desc: 'low-hand' },
+              { id: 'high', label: 'Верхний', desc: 'верхний хват' },
+              { id: 'low', label: 'Нижний', desc: 'нижний хват' },
               { id: 'neutral', label: 'Нейтраль' },
             ]}
           />
@@ -431,7 +449,12 @@ export function HubPressureTab({ H }: { H: any }) {
             });
             return (
               <div className="ad-muted">
-                Матчап: {mp.note} Приоритет: {mp.priorityMuscles.slice(0, 3).join(', ')}. {mp.gameplan[0]}
+                Матчап: {mp.note} Приоритет:{' '}
+                {mp.priorityMuscles
+                  .slice(0, 3)
+                  .map((m) => muscleRu(m))
+                  .join(', ')}
+                . {mp.gameplan[0]}
               </div>
             );
           } catch {
@@ -445,7 +468,8 @@ export function HubPressureTab({ H }: { H: any }) {
             if (muState.opp === 'unknown' && !muState.wd)
               return (
                 <div className="ad-muted">
-                  Связка: точки {pts.join(', ')} — выбери оппонента выше, и стол скажет, куда бить.
+                  Связка: точки {pts.map((wp) => wpLabelShort(wp)).join(', ')} — выбери оппонента выше, и стол скажет,
+                  куда бить.
                 </div>
               );
             const mp = profileOpponent({
@@ -458,9 +482,16 @@ export function HubPressureTab({ H }: { H: any }) {
             const hit = mp.priorityMuscles.filter((m: string) => mus.includes(m));
             return (
               <div className="ad-tip">
-                Связка: точки {pts.join(', ')} ({mus.slice(0, 4).join('/')}) × соперник {muState.opp} →{' '}
-                {hit.length ? `бей в ${hit.join(', ')}` : 'прямых пересечений нет — качай приоритет соперника'} ·{' '}
-                {mp.gameplan[0]}
+                Связка: точки {pts.map((wp) => wpLabelShort(wp)).join(', ')} (
+                {mus
+                  .slice(0, 4)
+                  .map((m: string) => muscleRu(m))
+                  .join('/')}
+                ) × соперник {HUB_TECHNIQUE_RU[muState.opp] || muState.opp} →{' '}
+                {hit.length
+                  ? `бей в ${hit.map((m: string) => muscleRu(m)).join(', ')}`
+                  : 'прямых пересечений нет — качай приоритет соперника'}{' '}
+                · {mp.gameplan[0]}
               </div>
             );
           } catch {
@@ -546,7 +577,7 @@ export function HubPressureTab({ H }: { H: any }) {
             onChange={(v) => setMvPhase(v)}
             options={[
               { id: '', label: '—' },
-              { id: 'setup', label: 'Setup', desc: 'постановка хвата' },
+              { id: 'setup', label: 'Установка', desc: 'постановка хвата' },
               { id: 'readygo', label: 'Ready…Go', desc: 'ожидание команды' },
               { id: 'start', label: 'Старт', desc: '0–1 с после Go' },
               { id: 'mid', label: 'Середина', desc: 'борьба за центр' },
@@ -620,7 +651,7 @@ export function HubPressureTab({ H }: { H: any }) {
         )}
         <div className="ad-sec-t">Векторы 0–10: старт / середина / пин</div>
         <AdGrid cols="auto-sm">
-          <AdField label="Старт R/P/B/S">
+          <AdField label="Старт: R (райзинг)">
             <input
               inputMode="decimal"
               value={vecSR || ''}
@@ -629,7 +660,7 @@ export function HubPressureTab({ H }: { H: any }) {
               aria-label="Старт райзинг"
             />
           </AdField>
-          <AdField label=" ">
+          <AdField label="Старт: P (пронация)">
             <input
               inputMode="decimal"
               value={vecSP || ''}
@@ -638,7 +669,7 @@ export function HubPressureTab({ H }: { H: any }) {
               aria-label="Старт пронация"
             />
           </AdField>
-          <AdField label=" ">
+          <AdField label="Старт: B (тяга)">
             <input
               inputMode="decimal"
               value={vecSB || ''}
@@ -647,7 +678,7 @@ export function HubPressureTab({ H }: { H: any }) {
               aria-label="Старт тяга"
             />
           </AdField>
-          <AdField label=" ">
+          <AdField label="Старт: S (бок)">
             <input
               inputMode="decimal"
               value={vecSS || ''}
@@ -658,7 +689,7 @@ export function HubPressureTab({ H }: { H: any }) {
           </AdField>
         </AdGrid>
         <AdGrid cols="auto-sm">
-          <AdField label="Серед. R/P/B/S">
+          <AdField label="Середина: R (райзинг)">
             <input
               inputMode="decimal"
               value={vecMR || ''}
@@ -667,7 +698,7 @@ export function HubPressureTab({ H }: { H: any }) {
               aria-label="Середина райзинг"
             />
           </AdField>
-          <AdField label=" ">
+          <AdField label="Середина: P (пронация)">
             <input
               inputMode="decimal"
               value={vecMP || ''}
@@ -676,7 +707,7 @@ export function HubPressureTab({ H }: { H: any }) {
               aria-label="Середина пронация"
             />
           </AdField>
-          <AdField label=" ">
+          <AdField label="Середина: B (тяга)">
             <input
               inputMode="decimal"
               value={vecMB || ''}
@@ -685,7 +716,7 @@ export function HubPressureTab({ H }: { H: any }) {
               aria-label="Середина тяга"
             />
           </AdField>
-          <AdField label=" ">
+          <AdField label="Середина: S (бок)">
             <input
               inputMode="decimal"
               value={vecMS || ''}
@@ -696,7 +727,7 @@ export function HubPressureTab({ H }: { H: any }) {
           </AdField>
         </AdGrid>
         <AdGrid cols="auto-sm">
-          <AdField label="Пин R/P/B/S">
+          <AdField label="Пин: R (райзинг)">
             <input
               inputMode="decimal"
               value={vecPR || ''}
@@ -705,7 +736,7 @@ export function HubPressureTab({ H }: { H: any }) {
               aria-label="Пин райзинг"
             />
           </AdField>
-          <AdField label=" ">
+          <AdField label="Пин: P (пронация)">
             <input
               inputMode="decimal"
               value={vecPP || ''}
@@ -714,7 +745,7 @@ export function HubPressureTab({ H }: { H: any }) {
               aria-label="Пин пронация"
             />
           </AdField>
-          <AdField label=" ">
+          <AdField label="Пин: B (тяга)">
             <input
               inputMode="decimal"
               value={vecPB || ''}
@@ -723,7 +754,7 @@ export function HubPressureTab({ H }: { H: any }) {
               aria-label="Пин тяга"
             />
           </AdField>
-          <AdField label=" ">
+          <AdField label="Пин: S (бок)">
             <input
               inputMode="decimal"
               value={vecPS || ''}
@@ -739,7 +770,7 @@ export function HubPressureTab({ H }: { H: any }) {
           </div>
         ) : (
           <div className="ad-muted">
-            Просадка старт→пин ≥2 — сигнал; rising+pron парой — потеря containment (пальцы/cup первым).
+            Просадка старт→пин ≥2 — сигнал; rising вместе с пронацией — потеря контроля пальцев (сначала пальцы/cup).
           </div>
         )}
         <div className="ad-sec-t">Сила стола: 3с изометрия в ремне</div>
@@ -901,23 +932,25 @@ export function HubPressureTab({ H }: { H: any }) {
       <AdSec title="📖 Фолы WAF → что чинить" collapsible defaultOpen={false} summary="5 фолов + 2 дрилла">
         <div className="ad-kv">
           <span>Отрыв локтя</span>
-          <span>пад + back_drag · posting-стойка</span>
+          <span>пад + {wpLabelShort('back_drag')} · posting-стойка</span>
         </div>
         <div className="ad-kv">
           <span>Сгиб кисти (cup открылась)</span>
-          <span>cup_start/cup_hold · contain_fingers</span>
+          <span>
+            {wpLabelShort('cup_start')}/{wpLabelShort('cup_hold')} · {wpLabelShort('contain_fingers')}
+          </span>
         </div>
         <div className="ad-kv">
           <span>Касание плечом / ранний дожимать</span>
-          <span>side_mid · не форсируй, RIR≥2</span>
+          <span>{wpLabelShort('side_mid')} · не форсируй, RIR≥2</span>
         </div>
         <div className="ad-kv">
           <span>Фальстарт</span>
-          <span>старт по команде · reaction_go дриллы</span>
+          <span>старт по команде · дриллы реакции на Go</span>
         </div>
         <div className="ad-kv">
           <span>Срыв в ремень</span>
-          <span>журнал Table-IQ выше · strap_start</span>
+          <span>журнал Table-IQ выше · старт в ремне</span>
         </div>
         <div className="ad-sec-t">Дриллы старта/лямок (WAF §5.3/§7.1/§8.5)</div>
         <div className="ad-kv">
@@ -970,8 +1003,8 @@ export function HubStrengthTab({ H }: { H: any }) {
       <AdBanner tone="warn">
         <b>4 теста Bezkorovainyi — ARM1 Device FB5k (патент #43082)</b>
         <div>
-          finger_flex (сгибание пальцев) · hammer (разгиб. молот) · hook (крюк) · cup (сгибание кисти). Введи силу кг +
-          время достижения макс мс → получи F/t, F100, F500, градиент, F/m.
+          Сгибание пальцев (finger flex) · Молот (hammer) · Крюк (hook) · Кисть (cup). Введи силу кг + время достижения
+          макс мс → получи F/t, F100, F500, градиент, F/m.
         </div>
         <div className="ad-muted">
           Скорость важнее пика: у элиты временные характеристики объясняют ~71% различий (Bezkorovainyi 2023) — смотри
@@ -980,10 +1013,10 @@ export function HubStrengthTab({ H }: { H: any }) {
       </AdBanner>
       <AdGrid cols="auto">
         {[
-          ['fingerKg', 'fingerMs', 'Finger flex кг/мс'],
-          ['hammerKg', 'hammerMs', 'Hammer кг/мс'],
-          ['hookKg', 'hookMs', 'Hook кг/мс'],
-          ['cupKg', 'cupMs', 'Cup кг/мс'],
+          ['fingerKg', 'fingerMs', 'Сгибание пальцев, кг/мс'],
+          ['hammerKg', 'hammerMs', 'Молот, кг/мс'],
+          ['hookKg', 'hookMs', 'Крюк, кг/мс'],
+          ['cupKg', 'cupMs', 'Кисть, кг/мс'],
         ].map(([kKg, kMs, label]) => {
           const kT = `${kKg.replace('Kg', 'T05Ms')}`;
           return (
@@ -1026,7 +1059,7 @@ export function HubStrengthTab({ H }: { H: any }) {
         <AdSec title="Динамика — F/t градиент" hook="dyn">
           <div className="ad-muted">
             {(dynamicReport as any)?.avgFt
-              ? `Avg F/t ${(dynamicReport as any).avgFt} кг/с · Total ${(dynamicReport as any).totalF}кг · Avg ${(dynamicReport as any).avgF}кг`
+              ? `Средняя F/t ${(dynamicReport as any).avgFt} кг/с · Сумма ${(dynamicReport as any).totalF} кг · Средняя сила ${(dynamicReport as any).avgF} кг`
               : 'Введи 4 теста → F/t'}
             {(dynamicReport as any)?.tactic ? (
               <div>
@@ -1039,9 +1072,9 @@ export function HubStrengthTab({ H }: { H: any }) {
               {Object.entries((dynamicReport as any).metrics).map(([k, v]: any) =>
                 v ? (
                   <div key={k}>
-                    {k}: F{v.fMax} F/t{v.ftIndex} {v.ftIndex < 30 ? '⚠ низкая — чинить' : '✓ в допуске'} · F100{v.f100}(
-                    {v.explosivePct}%){v.f100Estimated ? '~оц' : '✓'} F500{v.f500}({v.fastPct}%)
-                    {v.f500Estimated ? '~оц' : '✓'} t0.5F{v.t05F}мс{v.t05FEstimated ? '~оц' : '✓'} · градиент{' '}
+                    {fTestRu(k)}: F{v.fMax} F/t{v.ftIndex} {v.ftIndex < 30 ? '⚠ низкая — чинить' : '✓ в допуске'} · F100
+                    {v.f100}({v.explosivePct}%){v.f100Estimated ? '~оц' : '✓'} F500{v.f500}({v.fastPct}%)
+                    {v.f500Estimated ? '~оц' : '✓'} t0.5F {v.t05F}мс{v.t05FEstimated ? '~оц' : '✓'} · градиент{' '}
                     {v.gradient}мс/кг
                   </div>
                 ) : null,
@@ -1087,13 +1120,17 @@ export function HubStrengthTab({ H }: { H: any }) {
             const bs = bilatP0?.asymmetryPct ?? null;
             const vals = [ds, gs, bs].filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
             if (!vals.length)
-              return <div className="ad-muted">Введи left/right хват или finger/hook обе руки — вердикта пока нет</div>;
+              return (
+                <div className="ad-muted">
+                  Введи хват левой/правой или тесты пальцев/крюка обеими руками — вердикта пока нет
+                </div>
+              );
             const mx = Math.max(...vals);
             const dyn = (dynamicReport as any)?.asymmetry;
             const weak = bilatP0?.weakArm || (dyn ? (dyn.leftMax < dyn.rightMax ? 'left' : 'right') : null);
             const verdict =
               mx >= 12
-                ? '🔴 своди: слабой +объём, сильной maintenance'
+                ? '🔴 своди: слабой +объём, сильной поддержание'
                 : mx >= 7
                   ? '🟠 своди: слабой +15%'
                   : '🟢 в допуске';
@@ -1104,14 +1141,14 @@ export function HubStrengthTab({ H }: { H: any }) {
                   {[
                     ds != null ? `динамика ${ds}%` : null,
                     gs != null ? `хват ${gs}%` : null,
-                    bs != null ? `bilateral ${bs}%` : null,
+                    bs != null ? `двусторонний тест ${bs}%` : null,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
                 </div>
                 <div>
                   <b>
-                    Вердикт: max {mx}%{weak ? ` · слабая ${weak === 'left' ? 'левая' : 'правая'}` : ''} — {verdict}
+                    Вердикт: max {mx}%{weak ? ` · слабая ${sideRu(weak)}` : ''} — {verdict}
                   </b>
                 </div>
                 <div className="ad-muted">
@@ -1125,12 +1162,12 @@ export function HubStrengthTab({ H }: { H: any }) {
               ? `${(dynamicReport as any).asymmetry.leftMax} / ${(dynamicReport as any).asymmetry.rightMax} кг → ${(dynamicReport as any).asymmetry.asymmetryPct}% — ${(dynamicReport as any).asymmetry.advice}`
               : forceVecPro.asymmetryPct != null
                 ? `По хвату ${forceVecPro.asymmetryPct}% ${forceVecPro.asymmetryPct >= 12 ? '🔴' : forceVecPro.asymmetryPct >= 7 ? '🟠' : '🟢'}`
-                : 'Введи left/right хват или finger/hook обе руки'}
+                : 'Введи хват левой/правой или тесты пальцев/крюка обеими руками'}
           </div>
           {bilatP0 && (
             <div className="ad-muted">
-              <b>Bilateral:</b> {bilatP0.note} · слабая {bilatP0.weakArm || '—'} {bilatP0.weakSets} / сильная{' '}
-              {bilatP0.strongArm || '—'} {bilatP0.strongSets} {bilatP0.withinMrv ? '· в MRV ✓' : '· вне MRV ⚠'}
+              <b>Двусторонний тест:</b> {bilatP0.note} · слабая {sideRu(bilatP0.weakArm)} {bilatP0.weakSets} / сильная{' '}
+              {sideRu(bilatP0.strongArm)} {bilatP0.strongSets} {bilatP0.withinMrv ? '· в MRV ✓' : '· вне MRV ⚠'}
               {bilatTrendP0 && <div>{bilatTrendP0.text}</div>}
               {bilatHistP0.length > 0 && (
                 <div>
@@ -1182,9 +1219,11 @@ export function HubStrengthTab({ H }: { H: any }) {
           />
         </AdField>
       </AdGrid>
-      <AdSec title={`Авто-уровень: ${benchLevelRu(benchRes.level)} · score ${benchRes.avgScore}`}>
+      <AdSec title={`Авто-уровень: ${benchLevelRu(benchRes.level)} · балл ${benchRes.avgScore}`}>
         <div className="ad-muted">
-          {benchRes.details.map((d: any) => `${d.id}:${d.value}→${benchLevelRu(d.level)}`).join(' · ') || '—'}
+          {benchRes.details
+            .map((d: any) => `${benchMetricRu(d.id)}: ${d.value} → ${benchLevelRu(d.level)}`)
+            .join(' · ') || '—'}
         </div>
         <div className="ad-muted">
           Пороги: wrist curl 0/25/45/70/95 lb · pron 0/10/25/45/65с · cup 0/15/30/50/70с · CoC 0/1/1.5/2/2.5 · RT
@@ -1203,16 +1242,16 @@ export function HubStrengthTab({ H }: { H: any }) {
         <AdSec title="F/t → мёртвые точки (авто-подсказка)" collapsible defaultOpen={false} summary="Кандидаты">
           <div className="ad-muted">
             {(dynamicReport as any).metrics.finger_flex && (dynamicReport as any).metrics.finger_flex.ftIndex < 30
-              ? 'finger_flex низкая → contain_fingers (pinch) · '
+              ? `${fTestRu('finger_flex')} низкое → ${wpLabelShort('contain_fingers')} (pinch) · `
               : ''}
             {(dynamicReport as any).metrics.hammer && (dynamicReport as any).metrics.hammer.ftIndex < 30
-              ? 'hammer низкая → sup_drag/back_drag · '
+              ? `${fTestRu('hammer')} низкий → ${wpLabelShort('sup_drag')}/${wpLabelShort('back_drag')} · `
               : ''}
             {(dynamicReport as any).metrics.hook && (dynamicReport as any).metrics.hook.fMax < 30
-              ? 'hook низкая → sup_cup/sup_drag · '
+              ? `${fTestRu('hook')} низкий → ${wpLabelShort('sup_cup')}/${wpLabelShort('sup_drag')} · `
               : ''}
             {(dynamicReport as any).metrics.cup && (dynamicReport as any).metrics.cup.f500 < 25
-              ? 'cup низкая → cup_start/hold · '
+              ? `${fTestRu('cup')} низкая → ${wpLabelShort('cup_start')}/${wpLabelShort('cup_hold')} · `
               : ''}
             {!(
               (dynamicReport as any).metrics.finger_flex?.ftIndex < 30 ||
@@ -1237,7 +1276,7 @@ export function HubStrengthTab({ H }: { H: any }) {
               .filter((x) => x.need)
               .map((x) => (
                 <AdChip key={x.id} active={state.weakPoints.includes(x.id)} onClick={() => toggleWeakPoint(x.id)}>
-                  {x.id} {state.weakPoints.includes(x.id) ? '✓' : '+'}
+                  {wpLabelShort(x.id)} {state.weakPoints.includes(x.id) ? '✓' : '+'}
                 </AdChip>
               ))}
           </div>
@@ -1255,10 +1294,10 @@ export function HubStrengthTab({ H }: { H: any }) {
               <div key={w.week} className="ad-stat">
                 <div className="ad-stat-v">{w.avg}</div>
                 <div className="ad-stat-l">
-                  W{w.week} · {w.fatiguePct}%
+                  Н{w.week} · {w.fatiguePct}%
                 </div>
                 <div className="ad-stat-s">
-                  max {w.max} · min {w.min}
+                  макс {w.max} · мин {w.min}
                 </div>
               </div>
             ))}
@@ -1312,16 +1351,16 @@ export function HubRecoveryTab({ H }: { H: any }) {
           <AdSec title={`Tendon ACWR ${tendonAcwr ? tendonAcwr.ratio.toFixed(2) : '—'}`}>
             <div className="ad-muted">{tendonAcwr ? `Tendon — факт` : 'нет tendon-данных'}</div>
           </AdSec>
-          <AdSec title={`Tendon Load · лимит ${tendonWeeklyLimit(state.level)}`}>
+          <AdSec title={`Нагрузка сухожилий · лимит ${tendonWeeklyLimit(state.level)}`}>
             <div className="ad-muted">
               {report.tendonLoad != null
                 ? `${ruCount(report.tendonLoad, RU_SETS)}/нед`
                 : 'план не подключён — недельная нагрузка не оценена'}{' '}
-              · Side MRV {H.landmarks.side.mrv} · TendonCap 1.2× vs Muscle 1.7×
+              · Боковое MRV {H.landmarks.side.mrv} · лимит сухожилий 1.2× против мышц 1.7×
             </div>
             <div className="ad-muted">
-              Beginner 12 / Inter 16 / Adv 18 / Enh 22 — эвристика, не валидированная норма (GripStrength F1 3с
-              эксцентрик)
+              Новичок 12 / Средний 16 / Продвинутый 18 / На курсе 22 — эвристика, не валидированная норма (GripStrength
+              F1 3с эксцентрик)
             </div>
           </AdSec>
           <AdSec title="Дополнительно">
@@ -1342,17 +1381,24 @@ export function HubRecoveryTab({ H }: { H: any }) {
           {(perMuscleAcwrSumP0.danger.length > 0 || perMuscleAcwrSumP0.caution.length > 0) && (
             <span>
               {' '}
-              · Per-muscle: {perMuscleAcwrSumP0.danger.length > 0 && (
-                <b>🔴 {perMuscleAcwrSumP0.danger.join(', ')}</b>
+              · По мышцам:{' '}
+              {perMuscleAcwrSumP0.danger.length > 0 && (
+                <b>🔴 {perMuscleAcwrSumP0.danger.map((m: string) => muscleRu(m)).join(', ')}</b>
               )}{' '}
-              {perMuscleAcwrSumP0.caution.length > 0 && <span>🟠 {perMuscleAcwrSumP0.caution.join(', ')}</span>}
+              {perMuscleAcwrSumP0.caution.length > 0 && (
+                <span>🟠 {perMuscleAcwrSumP0.caution.map((m: string) => muscleRu(m)).join(', ')}</span>
+              )}
             </span>
           )}
         </AdBanner>
       </AdSec>
       <AdSec title="🦿 Тело — мобильность, авторег, возврат" collapsible defaultOpen={true} summary="3 блока">
         <AdSec
-          title={`🦿 Мобильность · score ${armMobility.score} ${armMobility.failedCount ? `· провалы: ${armMobility.fails.join(', ')}` : '· ✓ норма'}`}
+          title={`🦿 Мобильность · балл ${armMobility.score} ${
+            armMobility.failedCount
+              ? `· провалы: ${armMobility.fails.map((f: string) => mobilityFailRu(f)).join(', ')}`
+              : '· ✓ норма'
+          }`}
           collapsible
           hook="mob"
         >
@@ -1383,7 +1429,7 @@ export function HubRecoveryTab({ H }: { H: any }) {
           </div>
           <div className="ad-row">
             <div>
-              <div className="ad-fl">Reverse-retest</div>
+              <div className="ad-fl">Повторный тест</div>
               <div className="ad-chips">
                 {[
                   { id: '', label: '—' },
@@ -1448,7 +1494,7 @@ export function HubRecoveryTab({ H }: { H: any }) {
             <b>Гварды плана:</b>{' '}
             {guardsP0.ucl.length + guardsP0.shoulder.length + guardsP0.tendon.length + guardsP0.humerus.length === 0
               ? armPlan
-                ? '✓ UCL/плечо/tendon/humerus чисто'
+                ? '✓ связки/плечо/сухожилия/плечевая — чисто'
                 : 'нет плана — нечего проверять'
               : [...guardsP0.ucl, ...guardsP0.shoulder, ...guardsP0.tendon, ...guardsP0.humerus]
                   .slice(0, 5)
@@ -1459,7 +1505,7 @@ export function HubRecoveryTab({ H }: { H: any }) {
           title="🩹 Return-to-pull (после травмы)"
           collapsible
           defaultOpen={false}
-          summary={rh.injury === 'none' ? 'Скрининг' : rh.injury}
+          summary={rehabInjuryRu(rh.injury)}
         >
           <div className="ad-row">
             <AdSheetSelect
@@ -1513,7 +1559,7 @@ export function HubRecoveryTab({ H }: { H: any }) {
                 <div className="ad-sec ad-bio" data-valid="na" data-arm="rehab-out">
                   <div>
                     <b>
-                      Фаза {rhm.phase}: {rhm.current.title}
+                      Фаза {rhm.phase}: {rehabPhaseRu(rhm.current.title)}
                     </b>{' '}
                     ({rhm.current.weeks})
                   </div>
@@ -1530,11 +1576,11 @@ export function HubRecoveryTab({ H }: { H: any }) {
         </AdSec>
       </AdSec>
       {forceHistory.stats.length > 0 && (
-        <AdSec title="📈 Итог — усталость" collapsible defaultOpen={false} summary="fatigue 12 нед">
-          <AdSec title="Fatigue 12-нед (патент WO2026106582A1)">
+        <AdSec title="📈 Итог — усталость" collapsible defaultOpen={false} summary="усталость 12 нед">
+          <AdSec title="Усталость 12 нед (патент WO2026106582A1)">
             <div className="ad-muted">
-              Avg {forceHistory.stats[0]?.avg}→{forceHistory.stats[forceHistory.stats.length - 1]?.avg} · Max{' '}
-              {forceHistory.stats[0]?.max}→{forceHistory.stats[forceHistory.stats.length - 1]?.max} · Fatigue{' '}
+              Средняя {forceHistory.stats[0]?.avg}→{forceHistory.stats[forceHistory.stats.length - 1]?.avg} · Макс{' '}
+              {forceHistory.stats[0]?.max}→{forceHistory.stats[forceHistory.stats.length - 1]?.max} · Усталость{' '}
               {forceHistory.fatigue?.first}%→{forceHistory.fatigue?.last}% (
               {forceHistory.fatigue?.improving ? '↓ адаптация' : '↑ усталость'})
             </div>

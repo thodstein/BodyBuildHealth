@@ -33,9 +33,9 @@ describe('arm-adaptive-taper: standard (green / нет данных)', () => {
     expect(r.intensityMult).toBe(1);
     expect(r.notes.length).toBeGreaterThan(0);
     expect(r.rationale.join('\n')).toContain(LABEL);
-    expect(r.rationale.join('\n')).toContain('green');
-    expect(r.rationale.join('\n')).toContain('ACWR 1.2 (зона ok)');
-    expect(r.rationale.join('\n')).toContain('baseWeeks 2');
+    expect(r.rationale.join('\n')).toContain('зелёная');
+    expect(r.rationale.join('\n')).toContain('ACWR 1.2 (зона ACWR: норма)');
+    expect(r.rationale.join('\n')).toContain('базовое окно 2 нед');
   });
 
   it('пустой вход → standard, weeks=1, множители 1/1, честная заметка «нет данных готовности/ACWR»', () => {
@@ -48,16 +48,16 @@ describe('arm-adaptive-taper: standard (green / нет данных)', () => {
     expect(r.rationale.join('\n')).toContain(LABEL);
   });
 
-  it('готовность неизвестна, но ACWR в норме → standard 1/1 и заметка «тейпер по ACWR (зона ok)»', () => {
+  it('готовность неизвестна, но ACWR в норме → standard 1/1 и заметка «тейпер по ACWR (зона ACWR: норма)»', () => {
     const r = buildArmAdaptiveTaper({ acwr: 1.2, baseWeeks: 2 });
     expect(r.mode).toBe('standard');
     expect(r.weeks).toBe(2);
     expect(r.volumeMult).toBe(1);
     expect(r.intensityMult).toBe(1);
-    expect(r.notes.join('\n')).toContain('нет данных готовности — тейпер по ACWR (зона ok)');
+    expect(r.notes.join('\n')).toContain('нет данных готовности — тейпер по ACWR (зона ACWR: норма)');
     expect(r.notes.join('\n')).not.toContain('нет данных готовности/ACWR');
     expect(r.rationale.join('\n')).toContain('неизвестна');
-    expect(r.rationale.join('\n')).toContain('ACWR 1.2 (зона ok)');
+    expect(r.rationale.join('\n')).toContain('ACWR 1.2 (зона ACWR: норма)');
   });
 });
 
@@ -73,7 +73,8 @@ describe('arm-adaptive-taper: yellow / red / extended', () => {
     expect(r.volumeMult).toBeLessThan(1);
     expect(r.intensityMult).toBeLessThan(1);
     expect(r.notes.join('\n')).toContain('жёлтая');
-    expect(r.rationale.join('\n')).toContain('yellow');
+    expect(r.rationale.join('\n')).toContain('жёлтая');
+    expect(r.rationale.join('\n')).not.toContain('yellow');
     expect(r.rationale.join('\n')).toContain(LABEL);
   });
 
@@ -89,8 +90,9 @@ describe('arm-adaptive-taper: yellow / red / extended', () => {
       expect(r.intensityMult).toBe(ARM_ADAPTIVE_TAPER_MULTIPLIERS.hold.intensityMult);
       expect(r.volumeMult).toBeLessThan(1);
       expect(r.intensityMult).toBeLessThan(1);
-      expect(r.notes.join('\n')).toContain('hold');
-      expect(r.rationale.join('\n')).toContain('red');
+      expect(r.notes.join('\n')).toContain('режим «удержание»');
+      expect(r.rationale.join('\n')).toContain('красная');
+      expect(r.rationale.join('\n')).not.toContain(' red');
       expect(r.rationale.join('\n')).toContain(LABEL);
     }
   });
@@ -104,7 +106,7 @@ describe('arm-adaptive-taper: yellow / red / extended', () => {
       expect(r.volumeMult).toBeLessThan(1);
       expect(r.intensityMult).toBeLessThan(1);
       expect(r.notes.join('\n')).toContain('ACWR');
-      expect(r.rationale.join('\n')).toContain('red');
+      expect(r.rationale.join('\n')).toContain('красная');
       expect(r.rationale.join('\n')).toContain('ACWR');
       expect(r.rationale.join('\n')).toContain(LABEL);
     }
@@ -117,14 +119,16 @@ describe('arm-adaptive-taper: yellow / red / extended', () => {
     expect(caution.volumeMult).toBe(1);
     expect(caution.intensityMult).toBe(1);
     expect(caution.notes.join('\n')).toContain('растянут');
-    expect(caution.rationale.join('\n')).toContain('caution');
+    expect(caution.rationale.join('\n')).toContain('осторожно');
+    expect(caution.rationale.join('\n')).not.toContain('caution');
 
     const danger = buildArmAdaptiveTaper({ readiness: readiness('green'), acwr: 1.5, baseWeeks: 2 });
     expect(danger.mode).toBe('deload');
     expect(danger.weeks).toBe(2);
     expect(danger.volumeMult).toBeLessThan(1);
     expect(danger.intensityMult).toBeLessThan(1);
-    expect(danger.rationale.join('\n')).toContain('danger');
+    expect(danger.rationale.join('\n')).toContain('опасно');
+    expect(danger.rationale.join('\n')).not.toContain('danger');
 
     const ok = buildArmAdaptiveTaper({ readiness: readiness('green'), acwr: 1.29, baseWeeks: 2 });
     expect(ok.mode).toBe('standard');
@@ -167,7 +171,8 @@ describe('arm-adaptive-taper: weeksUntilMeet и baseWeeks', () => {
     expect(r.volumeMult).toBe(1);
     expect(r.intensityMult).toBe(1);
     expect(r.notes.join('\n')).toContain('до старта 2 нед — окно ужато с 4 до 2 нед');
-    expect(r.rationale.join('\n')).toContain('weeksUntilMeet 2 < 4');
+    expect(r.rationale.join('\n')).toContain('до старта 2 нед < 4');
+    expect(r.rationale.join('\n')).not.toContain('weeksUntilMeet');
 
     const redSoon = buildArmAdaptiveTaper({
       readiness: readiness('red'),
@@ -181,9 +186,9 @@ describe('arm-adaptive-taper: weeksUntilMeet и baseWeeks', () => {
     expect(redSoon.volumeMult).toBeLessThan(1);
     expect(redSoon.intensityMult).toBeLessThan(1);
     expect(redSoon.notes.join('\n')).toContain('до старта 1 нед — окно ужато с 3 до 1 нед');
-    expect(redSoon.notes.join('\n')).toContain('режим hold');
+    expect(redSoon.notes.join('\n')).toContain('режим «удержание»');
     expect(redSoon.notes.join('\n')).toContain('множители готовности/ACWR сохранены');
-    expect(redSoon.rationale.join('\n')).toContain('режим hold сохранён');
+    expect(redSoon.rationale.join('\n')).toContain('режим «удержание» сохранён');
     expect(redSoon.rationale.join('\n')).toContain(LABEL);
   });
 
@@ -310,6 +315,32 @@ describe('arm-adaptive-taper: битый вход, детерминизм, чи�
     expect(a).toEqual(b);
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
     expect(a.volumeMult).toBe(ARM_ADAPTIVE_TAPER_MULTIPLIERS.deload.volumeMult);
+  });
+
+  it('тексты notes/rationale — читаемая русская речь без имён переменных и файлов', () => {
+    const cases: any[] = [
+      {},
+      { readiness: readiness('green'), acwr: 1.2, baseWeeks: 2, weeksUntilMeet: 5 },
+      { readiness: readiness('green'), acwr: 1.4, baseWeeks: 4 },
+      { readiness: readiness('green'), acwr: 1.6, baseWeeks: 2, weeksUntilMeet: 1 },
+      { readiness: readiness('yellow'), acwr: 1.1, baseWeeks: 3 },
+      { readiness: readiness('red'), baseWeeks: 2 },
+      { readiness: readiness('red'), acwr: 1.7, baseWeeks: 2 },
+      { acwr: 1.4, baseWeeks: 2 },
+    ];
+    for (const input of cases) {
+      const r = buildArmAdaptiveTaper(input);
+      const text = [...r.notes, ...r.rationale].join('\n');
+      expect(text).not.toMatch(/baseWeeks|volumeMult|intensityMult|weeksUntilMeet|arm-acwr|arm-readiness|Base-окно/);
+      expect(text).not.toMatch(
+        /зона (?:ok|caution|danger)\b|режим (?:standard|deload|hold|extended)\b|→ (?:standard|deload|extended|hold)\b/,
+      );
+      expect(text).not.toMatch(/\b(?:green|yellow|red)\b/);
+    }
+    const green = buildArmAdaptiveTaper({ readiness: readiness('green'), acwr: 1.2, baseWeeks: 2, weeksUntilMeet: 5 });
+    expect(green.notes.join('\n')).toContain('режим «стандартный»');
+    expect(green.rationale.join('\n')).toContain('Входы: готовность зелёная');
+    expect(green.rationale.join('\n')).toContain('базовое окно 2 нед');
   });
 
   it('чистота: нет Date.now/Math.random; экспорт добавлен в баррель', () => {

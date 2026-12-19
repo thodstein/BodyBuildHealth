@@ -19,6 +19,28 @@ export type ArmImplement =
   | 'fat_gripz'
   | 'none';
 
+/** Человекочитаемые названия имплементов для UI/отчётов (без сырых id).
+ *  Покрывает `ArmImplement`, все ключи `PLATFORM_WR` и события medley/платформы. */
+export const ARM_IMPLEMENT_LABEL: Record<string, string> = {
+  rolling_thunder: 'Rolling Thunder',
+  apollon_axle: 'Apollon Axle',
+  saxon_bar: 'Saxon Bar',
+  hub: 'IronMind Hub',
+  pinch_block: 'Pinch Block',
+  coc_bullet: 'CoC Silver Bullet',
+  coc_gripper: 'CoC (No.3 = 280 lb)',
+  silver_bullet: 'Silver Bullet',
+  farmer_handles: 'Farmer Handles',
+  fat_gripz: 'Fat Gripz',
+  grandfather_clock: 'Grandfather Clock',
+  anvil: 'SSE Anvil',
+  country_crush: 'Country Crush 2"',
+  raptor_175: 'Raptor 1.75"',
+  saxon_medley: 'Saxon 2×5 Medley',
+  excalibur: 'Excalibur 50мм',
+  none: '—',
+};
+
 /** Стиль прогрессии плана: auto (цикл/линейная по ставке), linear (%/нед),
  *  double (повторы в блоке + вес между блоками), wave (тяж/сред/лёгк внутри блока). */
 export type ArmProgressionStyle = 'auto' | 'linear' | 'double' | 'wave';

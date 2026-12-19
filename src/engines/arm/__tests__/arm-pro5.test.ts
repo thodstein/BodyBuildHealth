@@ -26,6 +26,9 @@ import { rirForRpe, strengthLogRir, larrattSinglesFor, isSinglesCandidate } from
 import { suggestSplitForCycle, consentPreview, deloadEnforcement, ARM_PHASE_PRESETS } from '../arm-pro5-ux.engine';
 import { buildContestSimWeek, waf2025FoulChecklist } from '../arm-contest-sim.engine';
 import { buildArmBlock, buildArmYearBlocks } from '../arm-annual';
+import { PLATFORM_WR } from '../arm-platform.engine';
+import { ARM_IMPLEMENT_LABEL } from '../arm-types';
+import { ARM_MEDLEYS } from '../arm-medley.engine';
 
 const BASE: any = {
   discipline: 'armwrestling',
@@ -134,7 +137,12 @@ describe('arm-pro5 core (P6)', () => {
         sessions: [{ exercises: [{ muscle: 'side_pressure', name: 'Хват', substitutionGroup: 'grip_support' }] }],
       },
     ];
-    expect(foreignPoolWarnings(bad).length).toBeGreaterThan(0);
+    const badWarn = foreignPoolWarnings(bad);
+    expect(badWarn.length).toBeGreaterThan(0);
+    // Волна 18: мышца по-русски, без сырых snake_case id и dev-токена «пул-фолбэк».
+    expect(badWarn[0]).toContain('Боковое давление');
+    expect(badWarn[0]).not.toMatch(/[a-z]{2,}_[a-z_]{2,}/);
+    expect(badWarn[0]).not.toContain('пул-фолбэк');
     const good: any = [
       {
         week: 1,
@@ -142,6 +150,20 @@ describe('arm-pro5 core (P6)', () => {
       },
     ];
     expect(foreignPoolWarnings(good)).toEqual([]);
+  });
+});
+
+describe('arm-implement-labels (волна 18)', () => {
+  it('ARM_IMPLEMENT_LABEL покрывает все ключи PLATFORM_WR и события medley', () => {
+    for (const k of Object.keys(PLATFORM_WR)) {
+      expect(ARM_IMPLEMENT_LABEL[k], `PLATFORM_WR.${k}`).toBeTruthy();
+      expect(ARM_IMPLEMENT_LABEL[k], `PLATFORM_WR.${k} label != id`).not.toBe(k);
+    }
+    const medleyImpls = new Set(ARM_MEDLEYS.flatMap((m) => m.events.map((e) => String(e.implement))));
+    expect(medleyImpls.size).toBeGreaterThan(0);
+    for (const k of medleyImpls) {
+      expect(ARM_IMPLEMENT_LABEL[k], `medley.${k}`).toBeTruthy();
+    }
   });
 });
 
@@ -305,8 +327,10 @@ describe('arm-pro5 platform rules (P2)', () => {
   });
   it('правила снарядов честные по проверенным источникам 2026-12-19', () => {
     const axle = platformRuleFor('apollon_axle')!;
+    expect(axle.timing).toContain('IronMind live');
+    expect(axle.timing).toContain('1с до down-сигнала');
+    expect(axle.timing).toContain('AUSA-hosted PDF');
     expect(axle.timing).toContain('60с');
-    expect(axle.timing).not.toContain('1с контроль');
     expect(axle.attempts).not.toMatch(/До 4 заявок|шаг ≥5\/10/);
     expect(axle.wrNote).toContain('60мм');
     const saxon = platformRuleFor('saxon_bar')!;
@@ -316,6 +340,8 @@ describe('arm-pro5 platform rules (P2)', () => {
     expect(saxon.wrNote).toContain('142.5');
     expect(saxon.wrNote).toContain('140.6');
     const hub = platformRuleFor('hub')!;
+    expect(hub.timing).toContain('IronMind live');
+    expect(hub.timing).toContain('1с до down-сигнала');
     expect(hub.attempts).toContain('Freestyle');
     expect(hub.wrNote).toContain('40.8');
     const gfc = platformRuleFor('grandfather_clock')!;

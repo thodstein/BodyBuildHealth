@@ -69,10 +69,10 @@ describe('ArmDiagnosticsHub: wave 7 — болевой монитор 24/48ч', 
     expect(v.getAttribute('data-tone')).toBe('ok');
     expect(verdictInner().getAttribute('data-verdict')).toBe('ok');
     expect(verdictInner().getAttribute('data-should-train')).toBe('true');
-    expect(v.textContent).toContain('ok — можно');
+    expect(v.textContent).toContain('норма — можно');
     expect(v.textContent).toContain('Можно тренироваться: да');
     expect(v.textContent).toContain('Можно по плану');
-    expect(v.textContent).toContain('[ok (можно)]');
+    expect(v.textContent).toContain('[норма]');
     expect(reasons().textContent).toContain('боль во время: 3/10');
     expect(reasons().textContent).toContain('боль на следующее утро: 2/10');
   });
@@ -85,10 +85,10 @@ describe('ArmDiagnosticsHub: wave 7 — болевой монитор 24/48ч', 
     const v = verdict();
     expect(v.getAttribute('data-tone')).toBe('bad');
     expect(verdictInner().getAttribute('data-verdict')).toBe('deload');
-    expect(v.textContent).toContain('deload — снизить');
+    expect(v.textContent).toContain('разгрузка — снизить');
     expect(v.textContent).toContain('Снизить объём/амплитуду/темп');
     expect(reasons().textContent).toContain('боль во время 7/10 > 5');
-    expect(v.textContent).toContain('[deload (снизить)]');
+    expect(v.textContent).toContain('[разгрузка]');
   });
 
   it('ночная боль → stop (стоп-нагрузка), тренировка сегодня не показана', () => {
@@ -102,10 +102,10 @@ describe('ArmDiagnosticsHub: wave 7 — болевой монитор 24/48ч', 
     expect(v.getAttribute('data-tone')).toBe('bad');
     expect(verdictInner().getAttribute('data-verdict')).toBe('stop');
     expect(verdictInner().getAttribute('data-should-train')).toBe('false');
-    expect(v.textContent).toContain('stop — стоп-нагрузка');
+    expect(v.textContent).toContain('стоп-нагрузка');
     expect(v.textContent).toContain('Можно тренироваться: нет');
     expect(reasons().textContent).toContain('ночная боль — красный флаг');
-    expect(v.textContent).toContain('[stop (стоп-нагрузка)]');
+    expect(v.textContent).toContain('[стоп-нагрузка]');
   });
 
   it('день отдыха: вердикт ok, но тренировки сегодня нет (shouldTrain=false)', () => {
@@ -154,7 +154,7 @@ describe('ArmDiagnosticsHub: wave 7 — болевой монитор 24/48ч', 
     expect(verdictInner().getAttribute('data-verdict')).toBe('stop');
     expect(verdictInner().getAttribute('data-should-train')).toBe('false');
     expect(reasons().textContent).toContain('резкая боль — красный флаг');
-    expect(v.textContent).toContain('[stop (стоп-нагрузка)]');
+    expect(v.textContent).toContain('[стоп-нагрузка]');
   });
 
   it('ввод болевого монитора не пишет в localStorage (даже при согласии)', () => {

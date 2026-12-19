@@ -1694,6 +1694,9 @@ export const ARMLIFTING_USA_2026_GENERAL_RULES: readonly string[] = [
   'Wrist wraps are NOT allowed in all disciplines; ordinary chalk (magnesium carbonate) may be used on hands; no implement may be supported by the body; no hitching to lockout; downward movement requires a restart if time permits.',
   'World records: minimum increment 0.25 kg or 0.1 lb; calibrated or weighed plates required for records. No video protest or challenge of a referee decision is allowed in any discipline.',
   'Traditional disciplines: Round = DOH Axle DL/rolling handle or similar; Rectangle = Saxon Bar/pinch block; Vertical = Rogue Grandfather Clock/Anvil; Hub, Silver Bullet, or a medley may be added.',
+  'Overall scoring: percentage-based — the event winner’s winning weight/time is 100 points and other results scale from it; highest total wins. Overall tie: lower body weight at weigh-in places higher (the document also states lighter places above heavier and exact ties go to the athlete who lifted first). Leaderboard results and American/World records must be set on Official Equipment.',
+  'Silver Bullet inclusion scoring: any of 11 CoC grippers (Guide→#4), poundage/difficulty proportion vs #4, boundary scores #4 94, #3.5 83, #3 71, #2.5 59, #2 50, #1.5 42, #1 36, #0.5 30, Trainer 25, Sport 19, Guide 8; best time in a gripper range anchors that range and other times scale relative to it and the overall best to 100 points.',
+  'Technique nuance: an implement may incidentally contact the body at lockout if the stance/anatomy create that circumstance, but the legs may never re-bend to support the implement; ordinary chalk is allowed, liquid chalk and tacky are disallowed; in one-arm lifts the non-lifting arm may not brace or support.',
 ];
 
 const ARMLIFTING_USA_RULES: ArmliftingUsaRuleset = {

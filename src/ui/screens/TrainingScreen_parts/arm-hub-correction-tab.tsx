@@ -19,11 +19,11 @@ import {
 } from '../../../engines/arm/arm-correction-pro2.engine';
 import { simulateArmInjection } from '../../../engines/arm/arm-simulator.engine';
 import { AdSec, AdBtn, AdBanner } from './arm-design-system';
-import { WP_LABEL_SHORT } from './arm-hub-shared';
+import { WP_LABEL_SHORT, armExerciseRu, causeRu, subGroupRu } from './arm-hub-shared';
 
 const FAILURE_POINTS = [
   { id: '', label: '— без фазы' },
-  { id: 'setup', label: 'Setup' },
+  { id: 'setup', label: 'Установка' },
   { id: 'start', label: 'Старт' },
   { id: 'mid', label: 'Середина' },
   { id: 'pin', label: 'Дожитие' },
@@ -46,7 +46,6 @@ export function HubCorrectionTab({ H }: { H: any }) {
     state,
     setState,
     report,
-    diag,
     armCausesP0,
     armTop3P0,
     armSpecP0,
@@ -127,7 +126,9 @@ export function HubCorrectionTab({ H }: { H: any }) {
           </div>
         ) : null}
         {angleSuggest}
-        <div className="ad-tip">Канон пулов: §3 `docs/ARM-MOVEMENT-CORRECTION-PLAN.md` (все ids — из каталога).</div>
+        <div className="ad-tip">
+          Пул упражнений — из каталога арм-упражнений; дозы и порядок подбираются по причине и фазе срыва.
+        </div>
       </AdSec>
     );
   }
@@ -179,7 +180,7 @@ export function HubCorrectionTab({ H }: { H: any }) {
                 {cause ? (
                   <span>
                     {' '}
-                    · {cause.cause} ({Math.round(cause.confidence * 100)}%)
+                    · {causeRu(cause.cause)} ({Math.round(cause.confidence * 100)}%)
                   </span>
                 ) : null}
               </div>
@@ -191,7 +192,7 @@ export function HubCorrectionTab({ H }: { H: any }) {
                 </div>
               )}
               <div className="ad-tip" data-arm="correction-dose">
-                💊 Доза базы: {baseDoseLabel(wp)} · группа {corr?.substitutionGroup || '—'} →{' '}
+                💊 Доза базы: {baseDoseLabel(wp)} · группа {subGroupRu(corr?.substitutionGroup) || '—'} →{' '}
                 {corr?.dayTags?.[0] || '—'}
               </div>
               {(() => {
@@ -210,7 +211,7 @@ export function HubCorrectionTab({ H }: { H: any }) {
                     : null;
                 return adj && adj.adjusted ? (
                   <div className="ad-tip" data-arm="correction-dose-cause">
-                    📐 Доза по причине ({cause.cause}): {doseLabel(adj)}
+                    📐 Доза по причине ({causeRu(cause.cause)}): {doseLabel(adj)}
                   </div>
                 ) : null;
               })()}
@@ -229,7 +230,7 @@ export function HubCorrectionTab({ H }: { H: any }) {
                         data-arm="correction-pick"
                         data-selected={pref ? 'true' : 'false'}
                         aria-pressed={pref}
-                        aria-label={`${pref ? 'Выбрано' : 'Выбрать'}: ${t.id}`}
+                        aria-label={`${pref ? 'Выбрано' : 'Выбрать'}: ${armExerciseRu(t.id)}`}
                         onClick={() => setArmPrefCorr(wp, t.id)}
                         style={{
                           display: 'block',
@@ -267,7 +268,7 @@ export function HubCorrectionTab({ H }: { H: any }) {
                           >
                             {pref ? '⭐' : '☆'}
                           </span>
-                          <b style={{ flex: 1, minWidth: 0 }}>{t.id}</b>
+                          <b style={{ flex: 1, minWidth: 0 }}>{armExerciseRu(t.id)}</b>
                           <span
                             style={{
                               fontSize: 11,
@@ -281,7 +282,7 @@ export function HubCorrectionTab({ H }: { H: any }) {
                           </span>
                         </div>
                         <div className="ad-muted">
-                          {roleLabel(t.id)} · score {t.score}
+                          {roleLabel(t.id)} · балл {t.score}
                           {t.reason ? ` · ${t.reason}` : ''}
                         </div>
                       </button>
@@ -290,14 +291,20 @@ export function HubCorrectionTab({ H }: { H: any }) {
                   {sim ? <div className="ad-muted">Δ {sim.summary}</div> : null}
                 </div>
               ) : (
-                <div className="ad-muted">Топ-3: {(corr?.exercises || []).slice(0, 3).join(' · ')}</div>
+                <div className="ad-muted">
+                  Топ-3:{' '}
+                  {(corr?.exercises || [])
+                    .slice(0, 3)
+                    .map((id: string) => armExerciseRu(id))
+                    .join(' · ')}
+                </div>
               )}
               {(() => {
                 try {
                   const p = preventiveFor(wp);
                   return p ? (
                     <div className="ad-tip" data-arm="correction-prevent">
-                      🛡 {p.label} ({p.id})
+                      🛡 {p.label}
                     </div>
                   ) : null;
                 } catch {
@@ -389,7 +396,7 @@ export function HubCorrectionTab({ H }: { H: any }) {
             </div>
             {session.map((s, i) => (
               <div key={`${s.wp}-${s.id}-${i}`} style={{ fontSize: 11, color: 'var(--ad-text)', marginTop: 3 }}>
-                {i + 1}. {s.id} — {s.sets}×{s.reps[0]}–{s.reps[1]}
+                {i + 1}. {armExerciseRu(s.id)} — {s.sets}×{s.reps[0]}–{s.reps[1]}
                 {s.hold ? ` · холд ${s.hold}с` : ''} @{s.pct}% · {roleLabel(s.id)}
               </div>
             ))}
@@ -415,7 +422,6 @@ export function HubCorrectionTab({ H }: { H: any }) {
       {injectMsg && (
         <AdBanner tone={injectMsg.startsWith('✓') || injectMsg.startsWith('↩') ? 'ok' : 'warn'}>{injectMsg}</AdBanner>
       )}
-      {!!diag && null}
     </AdSec>
   );
 }

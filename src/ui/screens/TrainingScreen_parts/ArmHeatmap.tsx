@@ -115,7 +115,7 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
             выше MRV
           </span>
         </div>
-        <div className="ad-muted">Клик — детали. Side_pressure MRV низкий (humerus). Tendon 12/16/18/22.</div>
+        <div className="ad-muted">Клик — детали. Боковое давление: низкий MRV (плечо). Сухожилия: лимит по уровню.</div>
         <div className="ad-heat">
           <svg
             width={svgW}

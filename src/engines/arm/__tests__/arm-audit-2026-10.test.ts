@@ -450,7 +450,7 @@ describe('§8 п.1/п.3: ER:IR risk доезжает до плана и выбо
       daysPerWeek: 3,
       shoulderRisk: true,
     } as any);
-    const withShoulder = ranked.find((r) => r.rationale.some((x) => x.includes('shoulder_stab')));
+    const withShoulder = ranked.find((r) => r.rationale.some((x) => x.includes('стабилизаторы плеча')));
     expect(withShoulder).toBeTruthy();
     const plain = rankArmSplits({
       level: 'intermediate',

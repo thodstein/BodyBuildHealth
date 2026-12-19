@@ -95,6 +95,13 @@ const SEVERITY_RANK: Record<ArmRecommendationSeverity, number> = {
   info: 2,
 };
 
+/** Русские подписи важности для пользовательской сводки (поле severity остаётся машинным). */
+const SEVERITY_RU: Record<ArmRecommendationSeverity, string> = {
+  stop: 'СТОП',
+  warn: 'ВНИМАНИЕ',
+  info: 'ИНФО',
+};
+
 function cleanText(value: unknown): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 }
@@ -497,7 +504,7 @@ export function buildArmRecommendations(input?: ArmRecommendationsInput | null):
       `Рекомендаций ARM: ${collected.length} · stop ${countOf('stop')} · warn ${countOf('warn')} · info ${countOf('info')}.`,
     );
     for (const item of collected.slice(0, 2)) {
-      summary.push(`${item.severity.toUpperCase()}: ${item.text}`);
+      summary.push(`${SEVERITY_RU[item.severity] || item.severity.toUpperCase()}: ${item.text}`);
     }
   }
 

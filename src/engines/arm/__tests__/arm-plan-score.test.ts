@@ -202,7 +202,7 @@ describe('arm-plan-score: блокировки и нарушения снижа�
     expect(res.subscores.side.score).toBeLessThan(res.subscores.side.max);
     expect(res.subscores.side.notes.join(' ')).toMatch(/side_pressure/i);
     expect(res.score).toBeLessThan(baseRes.score);
-    expect(res.weekly[0].flags.join(' ')).toMatch(/side_pressure/i);
+    expect(res.weekly[0].flags.join(' ')).toMatch(/боковое давление/i);
   });
 
   it('ACWR: danger=0, caution=половина, ok=полный; без данных — без штрафа', () => {

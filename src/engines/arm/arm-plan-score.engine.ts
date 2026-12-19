@@ -19,7 +19,7 @@
  * и не замена валидатору/врачу. Чистый детерминированный модуль: без Date /
  * Math.random / storage / UI. Пустой/битый план → 0/weak + warning, без throw.
  */
-import type { ArmPlan, ArmReport, ArmValidationResult } from './arm-types';
+import { ARM_MUSCLE_RU, type ArmPlan, type ArmReport, type ArmValidationResult } from './arm-types';
 import { ARM_WEAK_POINTS } from './arm-biomechanics.engine';
 import { validateArmPlan } from './arm-validator.engine';
 import { auditArmPlan, type ArmPlanAudit } from './arm-plan-audit.engine';
@@ -233,16 +233,16 @@ export function scoreArmPlan(plan: ArmPlan | null | undefined, opts: ArmPlanScor
     const isDeload = !!wk.deload || String(wk.phase || '').toLowerCase() === 'deload';
     const isTaper = !!wk.taper;
     const isPeak = !!wk.peak || String(wk.phase || '').toLowerCase() === 'peaking';
-    if (isDeload) flags.push('deload');
-    if (isTaper) flags.push('taper');
-    if (isPeak) flags.push('peak');
+    if (isDeload) flags.push('делод');
+    if (isTaper) flags.push('тейпер');
+    if (isPeak) flags.push('пик');
 
     // MRV недели — как в validateArmPlan: mrvByMuscle или лендмарк уровня.
     for (const [muscle, msets] of Object.entries(perMuscle)) {
       const capRaw = Number(planObj.mrvByMuscle?.[muscle]);
       const mrv = Number.isFinite(capRaw) && capRaw > 0 ? capRaw : getArmLandmarks(level, muscle).mrv;
       if (mrv > 0 && msets > mrv) {
-        flags.push(`MRV: ${muscle} ${msets}>${mrv}`);
+        flags.push(`MRV: ${ARM_MUSCLE_RU[muscle] || muscle} ${msets}>${mrv}`);
         totalMrvOverflowWeeks++;
       }
     }
@@ -255,7 +255,7 @@ export function scoreArmPlan(plan: ArmPlan | null | undefined, opts: ArmPlanScor
       for (const [muscle, msets] of Object.entries(perMuscle)) {
         const mev = getArmLandmarks(level, muscle).mev;
         const floor = Math.floor(mev * weekScale);
-        if (msets > 0 && msets < floor) flags.push(`MEV: ${muscle} ${msets}<${floor}`);
+        if (msets > 0 && msets < floor) flags.push(`MEV: ${ARM_MUSCLE_RU[muscle] || muscle} ${msets}<${floor}`);
       }
     }
 
@@ -281,8 +281,8 @@ export function scoreArmPlan(plan: ArmPlan | null | undefined, opts: ArmPlanScor
     // Боковое давление: cap 9, первые 4 нед >6 — humerus guard.
     const wkSide = perMuscle['side_pressure'] || 0;
     if (wkSide > peakSide) peakSide = wkSide;
-    if (wkSide > 9) flags.push(`side_pressure: ${wkSide}>9 (cap humerus)`);
-    else if (weekNo <= 4 && wkSide > 6) flags.push(`side_pressure: ${wkSide}>6 первые 4 нед (humerus)`);
+    if (wkSide > 9) flags.push(`боковое давление: ${wkSide}>9 (лимит humerus)`);
+    else if (weekNo <= 4 && wkSide > 6) flags.push(`боковое давление: ${wkSide}>6 первые 4 нед (humerus)`);
 
     weekly.push({ week: weekNo, sets, flags });
   }

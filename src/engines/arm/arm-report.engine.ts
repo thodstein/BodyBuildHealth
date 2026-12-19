@@ -1,7 +1,15 @@
 /**
  * arm-report.engine.ts — отчёт по арм-плану (как bb-report).
  */
-import { ARM_DISCIPLINE_LABEL, ARM_GOAL_LABEL, ARM_TECHNIQUE_LABEL, type ArmPlan, type ArmReport } from './arm-types';
+import {
+  ARM_DISCIPLINE_LABEL,
+  ARM_GOAL_LABEL,
+  ARM_IMPLEMENT_LABEL,
+  ARM_MUSCLE_RU,
+  ARM_TECHNIQUE_LABEL,
+  type ArmPlan,
+  type ArmReport,
+} from './arm-types';
 import { calcArmMetrics, armMetricsSummary } from './arm-metrics.engine';
 import { armTendonBudgetFor } from './arm-tendon-budget.engine';
 import { aggregateArmVolume } from './arm-volume.engine';
@@ -44,7 +52,10 @@ export function buildArmReport(plan: ArmPlan): ArmReport {
     gripRationale.push(
       'Армлифтинг: поддержка (Rolling Thunder/Axle) + щипок (Saxon/Hub) + дробление (CoC) — не смешивать.',
     );
-    if (plan.inputSnapshot?.gripImplement) gripRationale.push(`Имплемент: ${plan.inputSnapshot.gripImplement}`);
+    if (plan.inputSnapshot?.gripImplement) {
+      const gi = String(plan.inputSnapshot.gripImplement);
+      gripRationale.push(`Имплемент: ${ARM_IMPLEMENT_LABEL[gi] || gi}`);
+    }
   }
   gripRationale.push(
     `Стол: сессии ${(metrics.tableSessionShare * 100).toFixed(0)}% · минуты: ${metrics.tableMinutesShare == null ? 'нет данных' : `${(metrics.tableMinutesShare * 100).toFixed(0)}%`} · объём: ${(metrics.tableVolumeShare * 100).toFixed(0)}%.`,
@@ -79,10 +90,10 @@ export function buildArmReport(plan: ArmPlan): ArmReport {
     warnings.push(
       `Кондиционирование сухожилий ${maxCond} > лимита ${condLimit} (внутренняя эвристика) — спортивная работа до ${maxSport}/нед без капа`,
     );
-  if (maxSide > 9) warnings.push(`Side pressure ${maxSide} сетов/нед (пиковая неделя) — проверить humerus guard`);
+  if (maxSide > 9) warnings.push(`Боковое давление ${maxSide} сетов/нед (пиковая неделя) — проверить humerus guard`);
   // 28.11.2026: порог table-time выровнен с валидатором (ratio < 0.3, не < 0.4).
   if (metrics.tableSessionShare < 0.3 && plan.discipline === 'armwrestling')
-    warnings.push('Table sessions <30% — для армрестлинга мало стола');
+    warnings.push('Сессии стола <30% — для армрестлинга мало стола');
 
   // 26.10.2026 (§7 плана): пиковый перебор MRV с РАЗБИВКОЙ прямой/косвенной.
   // Было: валидатор говорил только «N сетов > MRV» — непонятно, прямая работа или
@@ -119,7 +130,7 @@ export function buildArmReport(plan: ArmPlan): ArmReport {
     const r1 = (x: number) => Math.round(x * 10) / 10;
     const directShare = effectivePerWeek > 0 ? Math.round((directPerWeek / effectivePerWeek) * 100) : 0;
     warnings.push(
-      `⚠ Пик ${muscle}${peak.week ? ` (Н${peak.week})` : ''}: эффективно ${r1(effectivePerWeek)}/нед (прямые ${r1(directPerWeek)} · косвенные ${r1(effectivePerWeek - directPerWeek)} = ${directShare}% прямых) > MRV ${mrv}×1.15 — перебор в основном ${directShare >= 70 ? 'прямой работой' : 'косвенной нагрузкой'}.`,
+      `⚠ Пик «${ARM_MUSCLE_RU[muscle] || muscle}»${peak.week ? ` (Н${peak.week})` : ''}: эффективно ${r1(effectivePerWeek)}/нед (прямые ${r1(directPerWeek)} · косвенные ${r1(effectivePerWeek - directPerWeek)} = ${directShare}% прямых) > MRV ${mrv}×1.15 — перебор в основном ${directShare >= 70 ? 'прямой работой' : 'косвенной нагрузкой'}.`,
     );
   }
 

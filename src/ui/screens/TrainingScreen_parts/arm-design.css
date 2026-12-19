@@ -375,7 +375,10 @@
 
 :is(.train-arm, .train-armdiag) .ad-sec-head .ad-sec-t {
   margin: 0;
-  flex-shrink: 0;
+  /* Длинные заголовки секций на 320px переносятся внутри кнопки, а не
+     растягивают строку за карточку (было flex-shrink:0 → body scrollWidth 366). */
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 :is(.train-arm, .train-armdiag) .ad-sec-chev {
@@ -741,8 +744,9 @@
   width: 88%;
   max-width: 420px;
   max-height: 78vh;
-  overflow-y: auto;
-  scrollbar-width: none;
+  /* Скрытие контента — классом (не inline: mobile-рул styles.css глушит
+     инлайновый overflow:hidden в .training-screen); скроллит внутренний блок. */
+  overflow: hidden;
   border-radius: 16px;
   background: var(--ad-sheet-bg);
   border: 1px solid rgba(255, 255, 255, 0.1);

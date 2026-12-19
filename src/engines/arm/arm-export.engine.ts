@@ -1,7 +1,7 @@
 /**
  * arm-export.engine.ts — экспорт арм-плана (print / ics), как bb-export / pl-export.
  */
-import { ARM_DISCIPLINE_LABEL, type ArmPlan } from './arm-types';
+import { ARM_DISCIPLINE_LABEL, ARM_MUSCLE_RU, type ArmPlan } from './arm-types';
 import type { ArmProSummary } from './arm-pro-integration.engine';
 import { auditArmPlan } from './arm-plan-audit.engine';
 import { isIsoDate, parseLocalIsoDate } from '../../core/local-date';
@@ -252,7 +252,7 @@ export function buildArmPrintHtml(
               const repsText = Array.isArray(ex.repsRange)
                 ? `${esc(ex.repsRange[0] ?? '—')}-${esc(ex.repsRange[1] ?? '—')}`
                 : '—';
-              return `<tr><td><b>${esc(ex.name)}</b>${table}${comment}${whyBlock}</td><td>${esc(ex.muscle)}</td><td class="num">${esc(ex.sets)}×${repsText} RIR${esc(ex.rir)}${esc(hold)}${esc(exWeight(ex))}${esc(warm)}</td><td>${esc(angle)}</td><td class="num">${esc(ex.tempoSpec || '')}</td></tr>`;
+              return `<tr><td><b>${esc(ex.name)}</b>${table}${comment}${whyBlock}</td><td>${esc(ARM_MUSCLE_RU[ex.muscle] || ex.muscle)}</td><td class="num">${esc(ex.sets)}×${repsText} RIR${esc(ex.rir)}${esc(hold)}${esc(exWeight(ex))}${esc(warm)}</td><td>${esc(angle)}</td><td class="num">${esc(ex.tempoSpec || '')}</td></tr>`;
             })
             .join('');
           const sessNote = sess.note ? `<div class="note">📝 ${esc(sess.note)}</div>` : '';
@@ -264,14 +264,16 @@ export function buildArmPrintHtml(
       const peakLine = peak
         ? ` · 🏁 старт ${esc(peak.priority)}${peak.name ? ` «${esc(peak.name)}»` : ''} (тейпер-окно)`
         : '';
-      return `<section class="week"><h3><span class="ph" style="background:${phaseBg(wk.phase)}">${esc(ruLabel(phaseRu, wk.phase, safeString(wk.phase)))}</span> Неделя ${esc(wk.week)} — ${esc(wk.phase)} ${wk.deload ? '(deload)' : wk.taper ? '(taper)' : ''}${blockLine}${peakLine} <span class="wtot">${esc(weekSets(wk))} сетов · ${esc(sessions.length)} сесс.</span></h3>${wk.note ? `<div class="note">📝 ${esc(wk.note)}</div>` : ''}${sessRows}</section>`;
+      const wkPhaseRu = ruLabel(phaseRu, wk.phase, safeString(wk.phase));
+      return `<section class="week"><h3><span class="ph" style="background:${phaseBg(wk.phase)}">${esc(wkPhaseRu)}</span> Неделя ${esc(wk.week)}${wk.deload ? ' (делод)' : wk.taper ? ' (тейпер)' : ''}${blockLine}${peakLine} <span class="wtot">${esc(weekSets(wk))} сетов · ${esc(sessions.length)} сесс.</span></h3>${wk.note ? `<div class="note">📝 ${esc(wk.note)}</div>` : ''}${sessRows}</section>`;
     })
     .join('');
 
   // QR-картинка через api.qrserver.com убрана: APK/офлайн её не загружает, а
   // pattern.id/weeks/level уходили на сторонний сервер (аудит 2026-12).
   // Печатаем локальный штамп плана — без сетевого запроса.
-  const planStamp = `${safeString(pattern.id)} · ${weeks.length} нед · ${safeString(p.level)}`;
+  const planLevelRu = ruLabel(ARM_COACH_REPORT_LEVEL_RU, safeString(p.level).toLowerCase(), safeString(p.level));
+  const planStamp = `${safeString(pattern.id)} · ${weeks.length} нед · ${planLevelRu}`;
   const diag: any = diagnostics;
   const findings: any[] = Array.isArray(diag?.findings) ? diag.findings : [];
   const jointFindings = findings.length
@@ -514,7 +516,7 @@ const ARM_COACH_REPORT_LEVEL_RU: Record<string, string> = {
   beginner: 'новичок',
   intermediate: 'средний',
   advanced: 'продвинутый',
-  enhanced: 'усиленный',
+  enhanced: 'на курсе',
 };
 
 const ARM_COACH_REPORT_PHASE_RU: Record<string, string> = {

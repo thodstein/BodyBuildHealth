@@ -37,11 +37,20 @@ describe('arm PRO MAX v2 — dynamic force', () => {
     expect(r.tactic).toBeTruthy();
   });
   it('асимметрия L/R ok/warn/critical', () => {
-    const a1 = calcAsymmetry([{ exercise: 'hook', forceKg: 50, timeMs: 1000, hand: 'left' } as any, { exercise: 'hook', forceKg: 52, timeMs: 1000, hand: 'right' } as any]);
+    const a1 = calcAsymmetry([
+      { exercise: 'hook', forceKg: 50, timeMs: 1000, hand: 'left' } as any,
+      { exercise: 'hook', forceKg: 52, timeMs: 1000, hand: 'right' } as any,
+    ]);
     expect(a1!.level).toBe('ok');
-    const a2 = calcAsymmetry([{ exercise: 'hook', forceKg: 45, timeMs: 1000, hand: 'left' } as any, { exercise: 'hook', forceKg: 50, timeMs: 1000, hand: 'right' } as any]);
+    const a2 = calcAsymmetry([
+      { exercise: 'hook', forceKg: 45, timeMs: 1000, hand: 'left' } as any,
+      { exercise: 'hook', forceKg: 50, timeMs: 1000, hand: 'right' } as any,
+    ]);
     expect(a2!.level).toBe('warn'); // 10%
-    const a3 = calcAsymmetry([{ exercise: 'hook', forceKg: 40, timeMs: 1000, hand: 'left' } as any, { exercise: 'hook', forceKg: 50, timeMs: 1000, hand: 'right' } as any]);
+    const a3 = calcAsymmetry([
+      { exercise: 'hook', forceKg: 40, timeMs: 1000, hand: 'left' } as any,
+      { exercise: 'hook', forceKg: 50, timeMs: 1000, hand: 'right' } as any,
+    ]);
     expect(a3!.level).toBe('critical'); // 20%
   });
   it('асимметрия в buildDynamicReport через left/right grip', () => {
@@ -57,15 +66,23 @@ describe('arm PRO MAX v2 — dynamic force', () => {
 // ── Benchmarks ──
 describe('arm PRO MAX v2 — benchmarks', () => {
   it('wrist curl thresholds', () => {
-    const d = ARM_BENCHMARKS.find(x=>x.id==='wrist_curl_1rm_lb')!;
+    const d = ARM_BENCHMARKS.find((x) => x.id === 'wrist_curl_1rm_lb')!;
     expect(benchLevelFor(20, d)).toBe('beginner');
     expect(benchLevelFor(30, d)).toBe('intermediate');
     expect(benchLevelFor(50, d)).toBe('advanced');
     expect(benchLevelFor(75, d)).toBe('competitive');
   });
   it('resolve intermediate vs advanced', () => {
-    const b = resolveArmLevelByTests({ wristCurlLb: 50, pronHoldSec: 30, cupHoldSec: 35, cocLevel: 1.5, rtKg: 80, sideKg: 40, bwKg: 80 });
-    expect(['advanced','competitive']).toContain(b.level);
+    const b = resolveArmLevelByTests({
+      wristCurlLb: 50,
+      pronHoldSec: 30,
+      cupHoldSec: 35,
+      cocLevel: 1.5,
+      rtKg: 80,
+      sideKg: 40,
+      bwKg: 80,
+    });
+    expect(['advanced', 'competitive']).toContain(b.level);
   });
   it('beginner if empty', () => {
     const b = resolveArmLevelByTests({});
@@ -101,9 +118,9 @@ describe('arm PRO MAX v2 — force history 12 нед', () => {
   });
   it('fatigueTrend improving', () => {
     const stats = [
-      { week:1, weekStartIso:'2026-01-05', avg:200, max:250, min:180, fatiguePct:10, trials:2 },
-      { week:2, weekStartIso:'2026-01-12', avg:220, max:270, min:200, fatiguePct:7, trials:2 },
-      { week:3, weekStartIso:'2026-01-19', avg:260, max:310, min:240, fatiguePct:4.5, trials:2 },
+      { week: 1, weekStartIso: '2026-01-05', avg: 200, max: 250, min: 180, fatiguePct: 10, trials: 2 },
+      { week: 2, weekStartIso: '2026-01-12', avg: 220, max: 270, min: 200, fatiguePct: 7, trials: 2 },
+      { week: 3, weekStartIso: '2026-01-19', avg: 260, max: 310, min: 240, fatiguePct: 4.5, trials: 2 },
     ] as any;
     const ft = fatigueTrend(stats)!;
     expect(ft.improving).toBe(true);
@@ -111,23 +128,26 @@ describe('arm PRO MAX v2 — force history 12 нед', () => {
   });
   it('forceTrend avgDelta', () => {
     const stats = [
-      { week:1, weekStartIso:'2026-01-05', avg:200, max:250, min:180, fatiguePct:10, trials:2 },
-      { week:12, weekStartIso:'2026-03-23', avg:260, max:310, min:240, fatiguePct:4.5, trials:2 },
+      { week: 1, weekStartIso: '2026-01-05', avg: 200, max: 250, min: 180, fatiguePct: 10, trials: 2 },
+      { week: 12, weekStartIso: '2026-03-23', avg: 260, max: 310, min: 240, fatiguePct: 4.5, trials: 2 },
     ] as any;
     const tr = forceTrend(stats)!;
     expect(tr.avgDelta).toBe(60);
     expect(tr.maxDelta).toBe(60);
   });
   it('weeklyForceAdvice', () => {
-    const stats = [{ week:1, weekStartIso:'2026-01-05', avg:200, max:250, min:180, fatiguePct:16, trials:2 }] as any;
+    const stats = [
+      { week: 1, weekStartIso: '2026-01-05', avg: 200, max: 250, min: 180, fatiguePct: 16, trials: 2 },
+    ] as any;
     const adv = weeklyForceAdvice(stats);
-    expect(adv.some(x=>x.includes('Fatigue >15%'))).toBe(true);
+    expect(adv.some((x) => x.includes('Fatigue >15%'))).toBe(true);
   });
 });
 
 // ── Force vector PRO (WR 130.5/77.2, WAF, asymmetry) ──
 describe('arm PRO MAX v2 — force vector', () => {
-  it('WR M 130.5 vs F 80.0', () => { // аудит 2026-10 было→стало: 77.2 → 80.0 (Mason 2024)
+  it('WR M 130.5 vs F 80.0', () => {
+    // аудит 2026-10 было→стало: 77.2 → 80.0 (Mason 2024)
     expect(getRtWorldClass('male')).toBe(130.5);
     expect(getRtWorldClass('female')).toBe(80.0);
   });
@@ -135,7 +155,7 @@ describe('arm PRO MAX v2 — force vector', () => {
     const r55 = getSideRef(55, '55');
     const r110 = getSideRef(110, '110');
     expect(r110).toBeGreaterThan(r55);
-    expect(r55).toBeCloseTo(55*0.55, 0);
+    expect(r55).toBeCloseTo(55 * 0.55, 0);
   });
   it('asymmetryPct from left/right', () => {
     const v = estimateForceVector({ rtKg: 80, leftKg: 40, rightKg: 50 } as any);
@@ -151,44 +171,84 @@ describe('arm PRO MAX v2 — force vector', () => {
 // ── Diagnostics hub (механизм-ориентированная, без общего score) ──
 describe('arm PRO MAX v2 — diagnostics hub (механизм)', () => {
   it('findings с уровнями, без общего score', () => {
-    const r1 = buildArmDiagnosticsReport({ weakTest:{cupFails:true}, grip:{}, level:'intermediate', technique:'balanced', tableSessions:2, totalSessions:4, tendonSets:8 });
-    const r2 = buildArmDiagnosticsReport({ weakTest:{cupFails:true, pronationFails:true, sidePressureFails:true}, grip:{rtKg:30}, level:'beginner', technique:'hook', tableSessions:0, totalSessions:4, tendonSets:20 });
+    const r1 = buildArmDiagnosticsReport({
+      weakTest: { cupFails: true },
+      grip: {},
+      level: 'intermediate',
+      technique: 'balanced',
+      tableSessions: 2,
+      totalSessions: 4,
+      tendonSets: 8,
+    });
+    const r2 = buildArmDiagnosticsReport({
+      weakTest: { cupFails: true, pronationFails: true, sidePressureFails: true },
+      grip: { rtKg: 30 },
+      level: 'beginner',
+      technique: 'hook',
+      tableSessions: 0,
+      totalSessions: 4,
+      tendonSets: 20,
+    });
     expect(r1.findings.length).toBeGreaterThan(0);
     expect(r2.findings.length).toBeGreaterThan(r1.findings.length);
-    expect(r2.findings.some(f=>f.level==='warn' || f.level==='critical')).toBe(true); // сустав/сухожилие
+    expect(r2.findings.some((f) => f.level === 'warn' || f.level === 'critical')).toBe(true); // сустав/сухожилие
     expect((r1 as any).score).toBeUndefined();
     expect((r1 as any).verification).toBeUndefined();
   });
   it('асимметрия finding с уровнем', () => {
-    const r = buildArmDiagnosticsReport({ weakTest:{}, grip:{rtKg:60, leftKg:40, rightKg:50} as any, level:'intermediate', technique:'balanced', tableSessions:2, totalSessions:4, tendonSets:8 });
+    const r = buildArmDiagnosticsReport({
+      weakTest: {},
+      grip: { rtKg: 60, leftKg: 40, rightKg: 50 } as any,
+      level: 'intermediate',
+      technique: 'balanced',
+      tableSessions: 2,
+      totalSessions: 4,
+      tendonSets: 8,
+    });
     expect(r.asymmetryPct).toBe(20);
-    expect(r.findings.some(f=>f.text.includes('Асимметрия'))).toBe(true);
-    const lvl = r.findings.find(f=>f.text.includes('Асимметрия'))!.level;
-    expect(['warn','critical']).toContain(lvl);
+    expect(r.findings.some((f) => f.text.includes('Асимметрия'))).toBe(true);
+    const lvl = r.findings.find((f) => f.text.includes('Асимметрия'))!.level;
+    expect(['warn', 'critical']).toContain(lvl);
   });
   it('humerusWarnings — суставной риск есть', () => {
-    const r = buildArmDiagnosticsReport({ weakTest:{sidePressureFails:true}, grip:{}, level:'intermediate', technique:'press', tableSessions:2, totalSessions:4, tendonSets:8 });
+    const r = buildArmDiagnosticsReport({
+      weakTest: { sidePressureFails: true },
+      grip: {},
+      level: 'intermediate',
+      technique: 'press',
+      tableSessions: 2,
+      totalSessions: 4,
+      tendonSets: 8,
+    });
     expect(r.humerusWarnings.length).toBeGreaterThan(0);
-    expect(r.findings.some(f=>f.text.includes('side_pressure') || f.text.includes('humerus'))).toBe(true);
+    expect(r.findings.some((f) => f.text.includes('бокового давления') || f.text.includes('плечев'))).toBe(true);
   });
   it('tableRatio факт + finding', () => {
-    const r = buildArmDiagnosticsReport({ weakTest:{}, grip:{}, level:'intermediate', technique:'balanced', tableSessions:0, totalSessions:4, tendonSets:8 });
+    const r = buildArmDiagnosticsReport({
+      weakTest: {},
+      grip: {},
+      level: 'intermediate',
+      technique: 'balanced',
+      tableSessions: 0,
+      totalSessions: 4,
+      tendonSets: 8,
+    });
     expect(r.tableRatio).toBe(0);
-    expect(r.findings.some(f=>f.text.includes('Table sessions'))).toBe(true);
+    expect(r.findings.some((f) => f.text.includes('Сессии стола'))).toBe(true);
   });
 });
 
 // ── Motion capture landmarks ──
 describe('arm PRO MAX v2 — motion capture', () => {
   it('isAnglesVerified true for valid', () => {
-    const a = estimateArmAngles({ elbowDeg:110, forearmDeg:90, wristDeg:10, direction:'to_middle' });
+    const a = estimateArmAngles({ elbowDeg: 110, forearmDeg: 90, wristDeg: 10, direction: 'to_middle' });
     expect(isAnglesVerified(a)).toBe(true);
   });
   it('validate extra forearm warning', () => {
-    const a = estimateArmAngles({ elbowDeg:90, forearmDeg:170, wristDeg:10, direction:'to_middle' });
+    const a = estimateArmAngles({ elbowDeg: 90, forearmDeg: 170, wristDeg: 10, direction: 'to_middle' });
     // 170 forearm → pron 80 but elbow 90 +170 triggers extra warning
     const v = validateArmAngles(a);
-    expect(v.warnings.some(w=>w.includes('UCL'))).toBe(true);
+    expect(v.warnings.some((w) => w.includes('UCL'))).toBe(true);
   });
 });
 
@@ -196,10 +256,14 @@ describe('arm PRO MAX v2 — motion capture', () => {
 describe('arm PRO MAX v2 — tendon ACWR', () => {
   it('buildArmAcwr overall+tendon', () => {
     const now = new Date();
-    const iso = (d: Date)=> d.toISOString().slice(0,10);
+    const iso = (d: Date) => d.toISOString().slice(0, 10);
     // 30 дней ежедневных сессий sRPE 7×60мин = 420
     const sessions: any[] = [];
-    for (let i=0;i<28;i++){ const d=new Date(now); d.setDate(now.getDate()-27+i); sessions.push({ dateIso: iso(d), sRpe:7, durationMin:60, isTendon:true, isTable:i%2===0 }); }
+    for (let i = 0; i < 28; i++) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - 27 + i);
+      sessions.push({ dateIso: iso(d), sRpe: 7, durationMin: 60, isTendon: true, isTable: i % 2 === 0 });
+    }
     const r = buildArmAcwr({ sessions });
     expect(r.overall.ratio).toBeGreaterThan(0);
     expect(r.tendon).not.toBeNull();
@@ -218,7 +282,7 @@ describe('arm PRO MAX v2 — catalog 72', () => {
     expect(ARM_EXERCISES.length).toBeGreaterThanOrEqual(72);
   });
   it('есть ArmliftingUSA 12', () => {
-    const ids = ARM_EXERCISES.map(e=>e.id);
+    const ids = ARM_EXERCISES.map((e) => e.id);
     expect(ids).toContain('country_crush_2');
     expect(ids).toContain('grandfather_clock');
     expect(ids).toContain('raptor_3');
@@ -271,7 +335,14 @@ describe('arm PRO MAX v2 — motion capture без видео', () => {
 // ── Builder still PRO ──
 describe('arm PRO MAX v2 — builder integration', () => {
   it('72 catalog does not break builder', () => {
-    const p = buildArmPlan({ discipline:'armlifting', patternId:'grip_3_support', level:'intermediate', goal:'strength', technique:'balanced', weeks:4 });
+    const p = buildArmPlan({
+      discipline: 'armlifting',
+      patternId: 'grip_3_support',
+      level: 'intermediate',
+      goal: 'strength',
+      technique: 'balanced',
+      weeks: 4,
+    });
     expect(p.weeks.length).toBe(4);
     expect(p.weeks[0].sessions.length).toBeGreaterThan(0);
   });

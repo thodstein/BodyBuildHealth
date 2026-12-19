@@ -435,7 +435,7 @@ describe('WAF eligibility', () => {
       },
     );
     expect(result.status).toBe('ineligible');
-    expect(result.reasons.join(' ')).toMatch(/clothing|scale|window|artificial/i);
+    expect(result.reasons.join(' ')).toMatch(/одежд|вес|окн|протез/i);
     expect(result.selectedCategory?.id).toBe('masters-40-49-female');
   });
 
@@ -445,7 +445,7 @@ describe('WAF eligibility', () => {
       { competitionAtIso },
     );
     expect(result.status).toBe('needs_review');
-    expect(result.reasons.join(' ')).toMatch(/weigh-in|scale|clothing|artificial/i);
+    expect(result.reasons.join(' ')).toMatch(/взвешиван|вес|одежд|протез/i);
   });
 
   it('evaluates multiple entries without changing their order', () => {
@@ -783,7 +783,7 @@ describe('event attempt simulation', () => {
     expect(result.strategy?.mode).toBe('unlimited');
     expect(result.strategy?.maxAttempts).toBe('unlimited');
     expect(result.strategy?.weightsKg).toEqual([80, 85, 90]);
-    expect(result.warnings.join(' ')).toMatch(/not specified/i);
+    expect(result.warnings.join(' ')).toMatch(/Порядок весов.*не задан/i);
   });
 
   it('Worlds 60mm Axle: 60-секундный максимум без unlimited и без выдуманного выбывания', () => {
@@ -798,14 +798,14 @@ describe('event attempt simulation', () => {
     const miss = simulateImplementProtocol(protocol, [{ weightKg: 100, success: false, durationSeconds: 30 }]);
     expect(miss.status).toBe('completed');
     expect(miss.missConsequence).toBe('not_specified');
-    expect(miss.warnings.join(' ')).toMatch(/does not infer elimination/i);
+    expect(miss.warnings.join(' ')).toMatch(/не выводит выбывание/i);
 
     const overLimit = simulateImplementProtocol(protocol, [
       { weightKg: 100, success: true },
       { weightKg: 105, success: true },
     ]);
     expect(overLimit.status).toBe('invalid');
-    expect(overLimit.errors.join(' ')).toMatch(/at most 1/);
+    expect(overLimit.errors.join(' ')).toMatch(/не более 1/);
   });
 
   it('Worlds SSE Anvil: unlimited within 60s, miss = eliminate_from_event', () => {
@@ -832,7 +832,7 @@ describe('event attempt simulation', () => {
     expect(simulation.status).toBe('completed');
     expect(simulation.ignoredAttempts).toBe(0);
     expect(simulation.bestWeightKg).toBe(90);
-    expect(simulation.warnings.join(' ')).not.toMatch(/does not infer elimination/i);
+    expect(simulation.warnings.join(' ')).not.toMatch(/не выводит выбывание/i);
   });
 
   it('Super Series Grandfather Clock: unlimited attempts, miss = no further attempts, increasing metadata', () => {

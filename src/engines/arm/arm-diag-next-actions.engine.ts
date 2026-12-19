@@ -23,11 +23,12 @@
  * Подсказки — практика/эвристика, не медицинское назначение.
  */
 import type { ArmPlan, ArmReport } from './arm-types';
-import { ARM_MUSCLES } from './arm-types';
+import { ARM_MUSCLES, ARM_MUSCLE_RU } from './arm-types';
 import type { ArmReadinessResult } from './arm-readiness.engine';
 import { ARM_READINESS_THRESHOLDS } from './arm-readiness.engine';
 import { armAcwrZoneFor, type ArmAcwrZone } from './arm-acwr.engine';
 import type { ArmReturnToLoadResult } from './arm-return-to-load.engine';
+import { getArmExerciseById } from '../../core/exercise-catalog-arm';
 
 export const ARM_DIAG_TARGET_TABS = ['grip', 'wrist', 'pressure', 'strength', 'recovery', 'correction'] as const;
 export type ArmDiagTargetTab = (typeof ARM_DIAG_TARGET_TABS)[number];
@@ -71,6 +72,23 @@ export interface ArmDiagNextActionsInput {
 
 const ACWR_ZONE_RANK: Record<ArmAcwrZone, number> = { ok: 0, caution: 1, danger: 2 };
 
+/** Русские подписи зоны ACWR (пороги/зона остаются машинными). */
+const ACWR_ZONE_RU: Record<ArmAcwrZone, string> = { ok: 'норма', caution: 'осторожно', danger: 'опасно' };
+
+/** Фазы возврата к нагрузке — читаемые подписи для title/detail. */
+const RETURN_PHASE_RU: Record<string, string> = {
+  hold: 'удержание',
+  isometric: 'изометрия',
+  low_load: 'низкая нагрузка',
+  build: 'субмаксимальная нагрузка',
+  return: 'контролируемый возврат',
+  load: 'плановая нагрузка',
+};
+
+const muscleRu = (muscle: string): string => ARM_MUSCLE_RU[muscle] || muscle;
+
+const exerciseRu = (exId: string): string => getArmExerciseById(exId)?.name || exId;
+
 const TAB_ACTION_LABEL: Record<ArmDiagTargetTab, string> = {
   grip: 'Открыть хват',
   wrist: 'Открыть кисть/ротацию',
@@ -82,7 +100,7 @@ const TAB_ACTION_LABEL: Record<ArmDiagTargetTab, string> = {
 
 const TENDON_WARNING_RE = /сухожил|tendon|кондиционирован/i;
 const MRV_WARNING_RE = /MRV|Пик\s|перебор|эффективно/i;
-const TABLE_WARNING_RE = /table sessions|table time|мало стола/i;
+const TABLE_WARNING_RE = /table sessions|table time|мало стола|сессии стола/i;
 const HUMERUS_WARNING_RE = /humerus|плеч|side pressure/i;
 const BALANCE_WARNING_RE = /баланс|balance/i;
 const PAIN_SIGNAL_RE = /pain|боль/i;
@@ -132,6 +150,8 @@ function tabForWarningText(list: string[]): ArmDiagTargetTab {
   const muscles = [...ARM_MUSCLES].sort((a, b) => b.length - a.length);
   for (const m of muscles) {
     if (text.includes(m)) return tabForMuscle(m);
+    const ru = ARM_MUSCLE_RU[m];
+    if (ru && text.includes(ru)) return tabForMuscle(m);
   }
   return 'correction';
 }
@@ -163,7 +183,7 @@ export function armDiagNextActions(input?: ArmDiagNextActionsInput | null): ArmD
       priority: 1,
       severity: 'stop',
       title: 'Стоп: активны красные флаги скрининга',
-      detail: `Отмечено: ${flags.join(', ')}. Тесты и нагрузка через боль — на паузу; вернуться после снятия флагов (см. red-flags хаба).`,
+      detail: `Отмечено: ${flags.join(', ')}. Тесты и нагрузка через боль — на паузу; вернуться после снятия флагов (см. раздел «Красные флаги» в хабе).`,
       actionLabel: 'Открыть восстановление',
       targetTab: 'recovery',
     });
@@ -182,8 +202,9 @@ export function armDiagNextActions(input?: ArmDiagNextActionsInput | null): ArmD
         id: 'return-to-load-hold',
         priority: 2,
         severity: 'stop',
-        title: 'Стоп-нагрузка: возврат к нагрузке — hold',
-        detail: detail || 'Возврат к нагрузке не разрешён (hold) — нагрузка ограничена до снятия стоп-сигналов.',
+        title: 'Стоп-нагрузка: возврат к нагрузке — режим «удержание»',
+        detail:
+          detail || 'Возврат к нагрузке не разрешён (режим «удержание») — нагрузка ограничена до снятия стоп-сигналов.',
         actionLabel: 'Открыть возврат к нагрузке',
         targetTab: 'recovery',
       });
@@ -194,7 +215,7 @@ export function armDiagNextActions(input?: ArmDiagNextActionsInput | null): ArmD
         id: 'return-to-load-caution',
         priority: 2,
         severity: 'warn',
-        title: `Возврат к нагрузке: фаза ${phase} — вес ≤ ${Number.isFinite(maxPct) ? maxPct : '?'}% workMax, RIR ≥ ${Number.isFinite(minRir) ? minRir : '?'}`,
+        title: `Возврат к нагрузке: фаза «${RETURN_PHASE_RU[phase] || phase}» — вес ≤ ${Number.isFinite(maxPct) ? maxPct : '?'}% от рабочего максимума, RIR ≥ ${Number.isFinite(minRir) ? minRir : '?'}`,
         detail: detail || 'Фаза возврата к нагрузке ограничивает вес/RIR/холд (практика/эвристика).',
         actionLabel: 'Открыть возврат к нагрузке',
         targetTab: 'recovery',
@@ -270,11 +291,11 @@ export function armDiagNextActions(input?: ArmDiagNextActionsInput | null): ArmD
         id: 'acwr-danger',
         priority: 3,
         severity: 'warn',
-        title: `ACWR danger${ratio != null ? ` ${ratio}` : ''}: срезать скачок нагрузки`,
+        title: `ACWR${ratio != null ? ` ${ratio}` : ''} — зона «${ACWR_ZONE_RU.danger}»: срезать скачок нагрузки`,
         detail:
           ratio != null
-            ? `ACWR ${ratio} ≥ порога danger ${ARM_READINESS_THRESHOLDS.acwrBlock} (arm-acwr) — объём не наращивать, проверить восстановление.`
-            : 'ACWR в зоне danger (arm-acwr) — объём не наращивать, проверить восстановление.',
+            ? `ACWR ${ratio} ≥ порога зоны «${ACWR_ZONE_RU.danger}» ${ARM_READINESS_THRESHOLDS.acwrBlock} — объём не наращивать, проверить восстановление.`
+            : `ACWR в зоне «${ACWR_ZONE_RU.danger}» — объём не наращивать, проверить восстановление.`,
         actionLabel: 'Открыть восстановление',
         targetTab: 'recovery',
       });
@@ -283,11 +304,11 @@ export function armDiagNextActions(input?: ArmDiagNextActionsInput | null): ArmD
         id: 'acwr-caution',
         priority: 3,
         severity: 'warn',
-        title: `ACWR caution${ratio != null ? ` ${ratio}` : ''}: без наращивания объёма`,
+        title: `ACWR${ratio != null ? ` ${ratio}` : ''} — зона «${ACWR_ZONE_RU.caution}»: без наращивания объёма`,
         detail:
           ratio != null
-            ? `ACWR ${ratio} ≥ порога caution ${ARM_READINESS_THRESHOLDS.acwrCaution} (arm-acwr) — объём не наращивать, проверить восстановление.`
-            : 'ACWR в зоне caution (arm-acwr) — объём не наращивать, проверить восстановление.',
+            ? `ACWR ${ratio} ≥ порога зоны «${ACWR_ZONE_RU.caution}» ${ARM_READINESS_THRESHOLDS.acwrCaution} — объём не наращивать, проверить восстановление.`
+            : `ACWR в зоне «${ACWR_ZONE_RU.caution}» — объём не наращивать, проверить восстановление.`,
         actionLabel: 'Открыть восстановление',
         targetTab: 'recovery',
       });
@@ -344,10 +365,10 @@ export function armDiagNextActions(input?: ArmDiagNextActionsInput | null): ArmD
     const sets = Number((item as any).sets);
     const mrv = Number((item as any).mrv);
     if (!muscle || !Number.isFinite(sets) || !Number.isFinite(mrv)) continue;
-    pushUnique(buckets.mrv, `Пик ${muscle}: эффективно ${sets}/нед > MRV ${mrv}`);
+    pushUnique(buckets.mrv, `Пик ${muscleRu(muscle)}: эффективно ${sets}/нед > MRV ${mrv}`);
   }
-  if (audit?.tendonOverload === true) pushUnique(buckets.tendon, 'Перегруз сухожилий (tendonOverload)');
-  if (audit?.shoulderRisk === true) pushUnique(buckets.humerus, 'Риск плеча/ротаторов (shoulderRisk)');
+  if (audit?.tendonOverload === true) pushUnique(buckets.tendon, 'Перегруз сухожилий');
+  if (audit?.shoulderRisk === true) pushUnique(buckets.humerus, 'Риск плеча/ротаторов');
 
   const joinDetail = (list: string[]): string => list.join(' | ');
 
@@ -442,7 +463,7 @@ export function armDiagNextActions(input?: ArmDiagNextActionsInput | null): ArmD
       priority: 4,
       severity: 'warn',
       title: 'Дубли упражнений в неделе плана',
-      detail: `Повторяются: ${duplicates.join(', ')} — проверить распределение по сессиям.`,
+      detail: `Повторяются: ${duplicates.map(exerciseRu).join(', ')} — проверить распределение по сессиям.`,
       actionLabel: TAB_ACTION_LABEL.correction,
       targetTab: 'correction',
     });
@@ -466,8 +487,7 @@ export function armDiagNextActions(input?: ArmDiagNextActionsInput | null): ArmD
       priority: 5,
       severity: 'info',
       title: 'Нет согласия: данные диагностики не сохраняются',
-      detail:
-        'Подтвердите согласие в хабе — без него дневник, red-flags и экспорт не читаются и не пишутся (arm-consent).',
+      detail: 'Подтвердите согласие в хабе — без него дневник, красные флаги и экспорт не читаются и не пишутся.',
       actionLabel: 'Открыть согласие',
     });
   }

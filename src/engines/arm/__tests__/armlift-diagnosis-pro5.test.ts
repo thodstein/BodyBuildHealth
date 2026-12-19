@@ -53,11 +53,9 @@ describe('PRO-5 D1: точки срыва и фолы per-implement', () => {
     expect(failuresFor('zzz').length).toBeGreaterThan(0);
     expect(faultsFor('zzz').length).toBeGreaterThan(0);
   });
-  it('«1 с» локаута — только Rolling Thunder (IronMind PDF), у остальных правил 1с нет', () => {
-    const nonRt = [
-      'apollon_axle',
+  it('«1 с» локаута — у IronMind-снарядов (RT/Axle/Hub live 2026-12-19), у остальных правил 1с нет', () => {
+    const nonIronMind = [
       'saxon_bar',
-      'hub',
       'pinch_block',
       'coc_gripper',
       'silver_bullet',
@@ -69,7 +67,7 @@ describe('PRO-5 D1: точки срыва и фолы per-implement', () => {
       'saxon_medley',
       'fat_gripz',
     ];
-    for (const impl of nonRt) {
+    for (const impl of nonIronMind) {
       const failText = failuresFor(impl)
         .map((f) => `${f.label} ${f.hint}`)
         .join(' | ');
@@ -79,9 +77,11 @@ describe('PRO-5 D1: точки срыва и фолы per-implement', () => {
       expect(failText, `${impl}: failures`).not.toMatch(/1\s*с/i);
       expect(moveText, `${impl}: movement`).not.toMatch(/1\s*с/i);
     }
-    const rt = failuresFor('rolling_thunder').find((f) => f.id === 'lockout');
-    expect(rt?.label).toContain('1 с');
-    expect(movementFor('rolling_thunder').find((m) => m.id === 'lockout')?.label).toContain('1с');
+    for (const impl of ['rolling_thunder', 'apollon_axle', 'hub']) {
+      const lock = failuresFor(impl).find((f) => f.id === 'lockout');
+      expect(lock?.label, `${impl}: failures`).toContain('1 с');
+      expect(movementFor(impl).find((m) => m.id === 'lockout')?.label, `${impl}: movement`).toContain('1с');
+    }
   });
 });
 
@@ -186,6 +186,39 @@ describe('PRO-5 D1: диагноз слабого звена', () => {
     expect(top.length).toBe(3);
     expect(top[0].exId).toMatch(/coc_|silver/);
     expect(top.every((c) => getArmExerciseById(c.exId) != null)).toBe(true);
+  });
+  it('локаут: 1 с до down-сигнала у IronMind-снарядов (RT/Axle/Hub); у остальных — down-сигнал без секунды', () => {
+    for (const impl of ['rolling_thunder', 'rolling_thunder_L', 'apollon_axle', 'hub']) {
+      const d = diagnoseArmlift({ implement: impl, failurePoint: 'lockout' });
+      expect(d.cues.join(' | '), impl).toMatch(/1 с контроль до down-сигнала/);
+    }
+    for (const impl of [
+      'saxon_bar',
+      'pinch_block',
+      'country_crush',
+      'grandfather_clock',
+      'anvil',
+      'excalibur',
+      'raptor_175',
+      'fat_gripz',
+      'saxon_medley',
+      'coc_gripper',
+      'silver_bullet',
+    ]) {
+      const d = diagnoseArmlift({ implement: impl, failurePoint: 'lockout' });
+      expect(d.cues.join(' | '), impl).toContain('ждать down-сигнал');
+      expect(d.cues.join(' | '), impl).not.toMatch(/1 с контроль/);
+    }
+  });
+  it('кью фола — читаемое имя, а не сырой id', () => {
+    const one = diagnoseArmlift({ implement: 'rolling_thunder', faultIds: ['not_center'] });
+    expect(one.weakLink).toBe('technique');
+    expect(one.cues[0]).toContain('Хват не по центру');
+    expect(one.cues[0]).not.toContain('not_center');
+    const two = diagnoseArmlift({ implement: 'rolling_thunder', faultIds: ['not_center', 'body_drag'] });
+    expect(two.cues.join(' | ')).toContain('Хват не по центру');
+    expect(two.cues.join(' | ')).toContain('Протяжка по ноге');
+    expect(two.cues.join(' | ')).not.toContain('body_drag');
   });
 });
 

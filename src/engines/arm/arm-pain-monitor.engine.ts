@@ -219,10 +219,10 @@ export function armPainMonitor(input: ArmPainMonitorInput = {}): ArmPainMonitorR
 }
 
 const VERDICT_RU: Record<ArmPainVerdict, string> = {
-  ok: 'ok (можно)',
-  caution: 'caution (удержать)',
-  deload: 'deload (снизить)',
-  stop: 'stop (стоп-нагрузка)',
+  ok: 'норма',
+  caution: 'осторожно',
+  deload: 'разгрузка',
+  stop: 'стоп-нагрузка',
   no_data: 'нет данных',
 };
 

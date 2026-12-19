@@ -221,12 +221,12 @@ describe('thumb/ulnar в хабе: self-report без числовых норм'
     const thumb = screen.getByText('Большой палец (pinch)');
     fireEvent.click(thumb);
     expect(thumb.getAttribute('aria-pressed')).toBe('true');
-    // Не только aria: диагноз пересчитывается и thumb попадает в слабые мышцы.
-    expect(document.body.textContent).toContain('thumb');
+    // Не только aria: диагноз пересчитывается и большой палец попадает в слабые мышцы.
+    expect(document.body.textContent).toContain('Большой палец');
     const ulnar = screen.getByText('Ульнарная девиация');
     fireEvent.click(ulnar);
     expect(ulnar.getAttribute('aria-pressed')).toBe('true');
-    expect(document.body.textContent).toContain('ulnar_deviators');
+    expect(document.body.textContent).toContain('Локтевые девиаторы');
   });
 });
 
@@ -327,7 +327,7 @@ describe('Покрытие MEV: реальный план вместо маке�
     render(<ArmDiagnosticsHub />);
     const line = mevLine();
     expect(line.textContent).not.toContain('макет');
-    expect(line.textContent).toContain('wrist_extensors');
+    expect(line.textContent).toContain('Разгибатели кисти');
     expect(line.textContent).toContain('2/6');
   });
 
@@ -346,6 +346,6 @@ describe('Покрытие MEV: реальный план вместо маке�
     render(<ArmDiagnosticsHub />);
     const line = mevLine();
     expect(line.textContent).not.toContain('макет');
-    expect(line.textContent).toContain('ok');
+    expect(line.textContent).toContain('в норме');
   });
 });

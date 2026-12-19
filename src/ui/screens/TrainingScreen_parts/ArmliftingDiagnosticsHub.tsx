@@ -32,6 +32,7 @@ import {
   relevantTestsFor,
   diagImplementForReportWeakest,
   ARMLIFT_DIAG_IMPLEMENT_OPTS,
+  ARMLIFT_FAULTS,
 } from '../../../engines/arm/armlift-failure-modes.engine';
 import { attemptTimelineFor, phaseForFailurePoint } from '../../../engines/arm/armlift-attempt-timeline.engine';
 import { assessArmliftConditions } from '../../../engines/arm/armlift-conditions.engine';
@@ -43,7 +44,12 @@ import {
 } from '../../../engines/arm/armlift-pain-map.engine';
 import { analyzeArmliftVideo } from '../../../engines/arm/armlift-video-flags.engine';
 import { planArmliftAttempts } from '../../../engines/arm/armlift-attempt-plan.engine';
-import { diagnoseArmlift, ARMLIFT_WEAK_LINK_SHORT_RU } from '../../../engines/arm/armlift-diagnosis.engine';
+import {
+  diagnoseArmlift,
+  ARMLIFT_WEAK_LINK_SHORT_RU,
+  ARMLIFT_DIAG_CAUSE_RU,
+} from '../../../engines/arm/armlift-diagnosis.engine';
+import { getArmExerciseById } from '../../../core/exercise-catalog-arm';
 import {
   diagnoseArmliftCause,
   countGripSessions,
@@ -98,6 +104,96 @@ const LIFT_LEVEL_COLOR: Record<string, string> = {
   none: 'var(--ad-c-slate)',
 };
 const liftLevelColor = (level: string): string => LIFT_LEVEL_COLOR[level] ?? 'var(--ad-amber)';
+
+/** Пользовательские подписи снарядов (id в данных не меняем). */
+const ARMLIFT_IMPL_RU: Record<string, string> = {
+  rolling_thunder: 'Rolling Thunder',
+  rolling_thunder_L: 'RT левая',
+  rolling_thunder_R: 'RT правая',
+  apollon_axle: 'Apollon Axle',
+  saxon_bar: 'Saxon Bar',
+  pinch_block: 'Pinch-блок',
+  pinch_block_L: 'Pinch левая',
+  pinch_block_R: 'Pinch правая',
+  pinch_hold: 'Pinch-удержание',
+  coc_gripper: 'CoC гриппер',
+  silver_bullet: 'Silver Bullet',
+  excalibur: 'Excalibur 50мм',
+  hub: 'IronMind Hub',
+  hub_L: 'Hub левая',
+  hub_R: 'Hub правая',
+  raptor_175: 'Raptor 1.75"',
+  country_crush: 'Country Crush 2"',
+  grandfather_clock: 'Grandfather Clock',
+  anvil: 'Anvil (SSE)',
+  saxon_medley: 'Saxon 2×5 medley',
+  fat_gripz: 'Fat Gripz (Blue DOH)',
+};
+const armliftImplRu = (id: string): string =>
+  ARMLIFT_IMPL_RU[id] || ARMLIFT_IMPL_RU[String(id).replace(/_[LR]$/, '')] || id;
+
+const ARMLIFT_CONFIDENCE_RU: Record<string, string> = {
+  high: 'высокая',
+  med: 'средняя',
+  low: 'низкая',
+};
+
+const ARMLIFT_DAY_TAG_RU: Record<string, string> = {
+  SupportGrip: 'хват/поддержка',
+  PinchGrip: 'щипок',
+  CrushGrip: 'дробление',
+  GripHeavy: 'хват — тяж',
+};
+
+const ARMLIFT_FAILURE_RU: Record<string, string> = {
+  off_floor: 'Срыв с пола',
+  mid: 'Середина (протяжка)',
+  lockout: 'Локаут',
+  hold_short: 'Холд 0–3 с',
+  hold_long: 'Холд 3–10+ с',
+  close_fail: 'Не закрыл',
+};
+
+const armliftExerciseName = (exId: string): string => getArmExerciseById(exId)?.name || exId;
+
+const armliftExerciseRu = (exId?: string): string => {
+  if (!exId) return '';
+  const byId = getArmExerciseById(exId);
+  return byId?.name ? ` · ${byId.name}` : '';
+};
+
+const ARMLIFT_FAULT_RU: Record<string, string> = {};
+for (const list of Object.values(ARMLIFT_FAULTS)) {
+  for (const fault of list) if (!ARMLIFT_FAULT_RU[fault.id]) ARMLIFT_FAULT_RU[fault.id] = fault.label;
+}
+
+/** Граница UI: машинные id из текстов armlift-движков → читаемые русские подписи. */
+const localizeArmliftText = (text: string): string => {
+  let out = String(text ?? '')
+    .replace(/ACWR dangerous/gi, 'ACWR: опасно')
+    .replace(/ACWR danger/gi, 'ACWR: опасно')
+    .replace(/ACWR caution/gi, 'ACWR: осторожно')
+    .replace(
+      /промах = выбыл \(AUSA\/IronMind\)/g,
+      'промах = попыток больше нет (General LMS); Super Series — закончил, Worlds medley — можно вернуться к предыдущему пину',
+    )
+    .replace('уровни base/comp/elite по %WR', 'уровни: база/соревн./элита по %WR')
+    .replace(/\s*\((?:arm-acwr|arm-readiness|arm-adaptive-taper[^)]*)\)/g, '');
+  const maps: Array<Record<string, string>> = [
+    ARMLIFT_WEAK_LINK_SHORT_RU as Record<string, string>,
+    ARMLIFT_CAUSE_RU,
+    ARMLIFT_MOBILITY_FAIL_RU,
+    ARMLIFT_FAULT_RU,
+    ARMLIFT_FAILURE_RU,
+  ];
+  for (const map of maps) {
+    for (const [id, ru] of Object.entries(map)) {
+      if (!id || !/^[a-z0-9_]+$/.test(id)) continue;
+      out = out.replace(new RegExp(`\\b${id}\\b(?!-)`, 'g'), ru);
+    }
+  }
+  return out;
+};
 
 /** Аудит 2026-10: 5 пунктов чек-листа правил IronMind (порядок = assessLiftRules). */
 const RULES_CHECK_ITEMS = [
@@ -1065,7 +1161,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
     if (bw == null) return null;
     return armliftClassLine(bw, state.sex);
   }, [state.bwKg, state.sex]);
-  /** Лесенка last-man-standing (Armlifting USA 2026): только вверх, промах = выбыл. */
+  /** Лесенка last-man-standing — эвристика приложения (шаг 2.5/5 кг); формат события см. в подписи. */
   const lmsForWeakest = useMemo(() => {
     const target = report.weakestWr || report.weakest;
     if (!target) return null;
@@ -1346,7 +1442,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
     sex: state.sex === 'female' ? 'Ж' : 'М',
     report,
     /** PRO-5 добивка: диагноз + коррекция в экспорт (аддитивно). */
-    diagTitle: `${diagnosis.title} · ${diagnosis.cause}/${diagnosis.confidence}${conditions.trainingOnly ? ' · замер тренировочный' : ''}`,
+    diagTitle: `${diagnosis.title} · причина: ${ARMLIFT_DIAG_CAUSE_RU[diagnosis.cause] || diagnosis.cause} · уверенность: ${ARMLIFT_CONFIDENCE_RU[diagnosis.confidence] || diagnosis.confidence}${conditions.trainingOnly ? ' · замер тренировочный' : ''}`,
     diagCorrections: correctionsOrdered.map(
       (c) => `${c.title} — ${c.protocol} · ${c.dose}${c.cues?.length ? ` · кью: ${c.cues.join(', ')}` : ''}`,
     ),
@@ -1684,7 +1780,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
               </div>
               {liftAudit.duplicates.length > 0 && (
                 <div className="ad-muted" style={{ marginTop: 4 }}>
-                  ⚠ Дубли (3+ сессии): {liftAudit.duplicates.slice(0, 4).join(', ')}
+                  ⚠ Дубли (3+ сессии): {liftAudit.duplicates.slice(0, 4).map(armliftExerciseName).join(', ')}
                 </div>
               )}
               {liftWorst && (liftAudit.byLink[liftWorst]?.sets ?? 0) === 0 && (
@@ -2000,7 +2096,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                 <b>{report.verdict}</b>
               </div>
               <div className="ad-muted" data-arm="lift-norm-source" style={{ fontSize: 11, marginTop: 4 }}>
-                {report.normSource}
+                {localizeArmliftText(report.normSource)}
               </div>
               {trend.length > 0 && (
                 <div className="ad-muted" data-arm="lift-trend" style={{ fontSize: 11, marginTop: 4 }}>
@@ -2008,7 +2104,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                   {trend
                     .map(
                       (t) =>
-                        `${t.implement} ${t.deltaKg > 0 ? '+' : ''}${t.deltaKg} кг (${t.deltaPct > 0 ? '+' : ''}${t.deltaPct}%)`,
+                        `${armliftImplRu(t.implement)} ${t.deltaKg > 0 ? '+' : ''}${t.deltaKg} кг (${t.deltaPct > 0 ? '+' : ''}${t.deltaPct}%)`,
                     )
                     .join(' · ')}
                 </div>
@@ -2052,7 +2148,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
               {attemptPlan && (
                 <div className="ad-muted" data-arm="lift-attempt-plan">
                   План попыток ({attemptPlan.label}): {attemptPlan.opener} / {attemptPlan.second} / {attemptPlan.third}{' '}
-                  кг — {attemptPlan.note}
+                  кг — {localizeArmliftText(attemptPlan.note)}
                 </div>
               )}
               {(() => {
@@ -2373,7 +2469,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                   <>
                     {delta ? (
                       <div className="ad-muted" data-arm="lift-history-delta">
-                        Динамика: {delta}
+                        Динамика: {localizeArmliftText(delta)}
                       </div>
                     ) : null}
                     {trend.length >= 2 ? (
@@ -2392,7 +2488,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                     .map((s, idx) => (
                       <div key={`${s.date}-${s.implement}-${idx}`} className="ad-row">
                         <span>
-                          {s.date} · {s.implement}
+                          {s.date} · {armliftImplRu(s.implement)}
                         </span>
                         <span className="ad-muted">
                           {ARMLIFT_WEAK_LINK_SHORT_RU[s.weakLink as keyof typeof ARMLIFT_WEAK_LINK_SHORT_RU] ||
@@ -2610,7 +2706,10 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
               </div>
               {lmsForWeakest && (
                 <div className="ad-muted" data-arm="lift-lms">
-                  LMS ({lmsForWeakest.label}): {lmsForWeakest.steps.join(' → ')} — только вверх, промах = выбыл.
+                  LMS ({lmsForWeakest.label}): {lmsForWeakest.steps.join(' → ')} — эвристика приложения (шаг 2.5/5 кг,
+                  только вверх). Общие правила LMS: 60 с после вызова, попыток без лимита, промах = дальнейших попыток
+                  нет. Формат зависит от события: Super Series — промах = закончил, ниже нельзя; Worlds medley — можно
+                  вернуться к предыдущему пину.
                 </div>
               )}
               <div data-arm="lift-completeness" aria-label="Диагностика: полнота">
@@ -2623,9 +2722,9 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                 <b>{diagnosis.title}</b> · {ARMLIFT_CAUSE_RU[cause.cause] || cause.cause} (
                 {Math.round(cause.confidence * 100)}%)
               </div>
-              <div className="ad-muted">Факты: {cause.evidence.join(' · ')}</div>
+              <div className="ad-muted">Факты: {localizeArmliftText(cause.evidence.join(' · '))}</div>
               <div className="ad-muted">
-                Чинить: {cause.fix} · {diagnosis.cues.join(' · ')}
+                Чинить: {cause.fix} · {localizeArmliftText(diagnosis.cues.join(' · '))}
               </div>
               <div className="ad-muted">{diagnosis.ruleNote}</div>
               {correctionsOrdered.length > 0 && (
@@ -2735,7 +2834,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
               </div>
               <div className="ad-muted">Чинить: {cause.fix}</div>
               <div className="ad-muted" data-arm="lift-corr-why">
-                Почему: {cause.evidence.join(' · ')}
+                Почему: {localizeArmliftText(cause.evidence.join(' · '))}
               </div>
               <div className="ad-list" data-arm="lift-corr-top">
                 {correctionsOrdered.map((c, idx) => {
@@ -2812,8 +2911,13 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                       </button>
                       <span className="ad-muted">
                         {c.sets}×{c.holdSeconds != null ? `${c.holdSeconds}с холд` : `${c.reps[0]}–${c.reps[1]} повт`} ·
-                        отдых {c.restSec}с · {c.freq} · {c.source} · день {c.dayTag} · чинит:{' '}
-                        {c.fixesPhase.map((fid) => diagFailures.find((fp) => fp.id === fid)?.label || fid).join(', ')}
+                        отдых {c.restSec}с · {c.freq} · {c.source} · день {ARMLIFT_DAY_TAG_RU[c.dayTag] || c.dayTag} ·
+                        чинит:{' '}
+                        {c.fixesPhase
+                          .map(
+                            (fid) => diagFailures.find((fp) => fp.id === fid)?.label || ARMLIFT_FAILURE_RU[fid] || fid,
+                          )
+                          .join(', ')}
                       </span>
                       {c.cues && c.cues.length > 0 && (
                         <span className="ad-muted" data-arm="lift-corr-cues">
@@ -2898,11 +3002,11 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
           summary={report.filled ? 'армлифтинг' : 'пока пусто'}
         >
           <div className="ad-muted">
-            Bridge: <code>weakpoints</code> + <code>armDiscipline: armlifting</code> → конструктор встанет в дисциплину
-            «Армлифтинг». В payload: слабейший снаряд, рецепт, last-man-standing
+            Мост в конструктор: заявка «слабые точки» + дисциплина «Армлифтинг» → конструктор встанет в дисциплину
+            «Армлифтинг». В передаваемых данных: слабейший снаряд, рецепт, last-man-standing
             {lmsForWeakest ? ` (${lmsForWeakest.steps.join(' → ')})` : ''}, вердикт правил замера
             {rulesCheck.official ? ' (зачётный)' : ' (не зачётный)'} и весовая категория. Упражнения коррекции (
-            {correctionsOrdered.map((c) => c.exId).join(', ') || '—'}) встанут в недели плана при сборке в дисциплине
+            {correctionsOrdered.map((c) => c.title).join(', ') || '—'}) встанут в недели плана при сборке в дисциплине
             «Армлифтинг».
             {/* Аудит 2026-10 было→стало: этот текст обещал класс/рецепт/LMS, которые фактически не отправлялись — «показано ≠ применяется». Теперь все читаются из заполненных полей. Сами классы хабу не показываем (соревновательная часть удалена осознанно). */}
           </div>
@@ -2925,7 +3029,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                   {i + 1}. {c.title} — {c.sets}×
                   {c.holdSeconds != null ? `${c.holdSeconds}с холд` : `${c.reps[0]}–${c.reps[1]} повт`} · отдых{' '}
                   {c.restSec}с · {c.freq}
-                  {c.exId ? ` · id ${c.exId}` : ''}
+                  {armliftExerciseRu(c.exId)}
                   {armliftPrefCorr === c.id ? ' · ⭐ первым' : ''}
                 </div>
               ))}

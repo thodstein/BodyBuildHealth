@@ -428,6 +428,14 @@ function loadDiagnosticsState(): ArmDiagState {
   return DEFAULT_STATE;
 }
 
+/** Русские подписи вердикта болевого монитора (data-verdict остаётся машинным). */
+const PAIN_VERDICT_RU: Record<string, string> = {
+  ok: 'норма',
+  caution: 'осторожно',
+  deload: 'разгрузка',
+  stop: 'стоп-нагрузка',
+};
+
 export const ArmDiagnosticsHub: React.FC = () => {
   const [state, setState] = useState<ArmDiagState>(loadDiagnosticsState);
   const [consent, setConsentState] = useState<boolean>(armConsentGranted);
@@ -3139,7 +3147,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
       });
     }
     setForceHistoryTick((x) => x + 1);
-    setToast(`✓ Сохранено ${dynamicTrials.filter((t: any) => !t.hand).length} trials в историю (avg/max/min график)`);
+    setToast(`✓ Сохранено ${dynamicTrials.filter((t: any) => !t.hand).length} проб в историю (avg/max/min график)`);
     setTimeout(() => setToast(''), 2500);
   };
 
@@ -3812,7 +3820,13 @@ export const ArmDiagnosticsHub: React.FC = () => {
           hook="pain-monitor"
           collapsible
           defaultOpen={false}
-          summary={painMonitor ? (painMonitor.verdict === 'no_data' ? 'нет данных' : painMonitor.verdict) : '—'}
+          summary={
+            painMonitor
+              ? painMonitor.verdict === 'no_data'
+                ? 'нет данных'
+                : PAIN_VERDICT_RU[painMonitor.verdict] || painMonitor.verdict
+              : '—'
+          }
         >
           <div className="ad-muted" style={{ marginBottom: 8 }}>
             Боль до / во время / на следующее утро (0–10). Практика/эвристика, не диагноз; при острой боли — к врачу.
@@ -3888,13 +3902,13 @@ export const ArmDiagnosticsHub: React.FC = () => {
                 <div data-verdict={painMonitor.verdict} data-should-train={painMonitor.shouldTrain ? 'true' : 'false'}>
                   <b>
                     {painMonitor.verdict === 'ok'
-                      ? 'ok — можно'
+                      ? 'норма — можно'
                       : painMonitor.verdict === 'caution'
-                        ? 'caution — удержать'
+                        ? 'осторожно — удержать'
                         : painMonitor.verdict === 'deload'
-                          ? 'deload — снизить'
+                          ? 'разгрузка — снизить'
                           : painMonitor.verdict === 'stop'
-                            ? 'stop — стоп-нагрузка'
+                            ? 'стоп-нагрузка'
                             : 'нет данных'}
                   </b>
                 </div>

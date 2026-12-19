@@ -28,7 +28,8 @@ describe('PRO-4 A1: честные WR (добивка: сверены с IronMin
     expect(r.rows[0].scorePct).toBe(100);
     expect(r.rows[0].internal).toBe(false);
   });
-  it('RT WR неизменен 130.5/80.0', () => { // аудит 2026-10 было→стало: 77.2 → 80.0 (Mason 2024)
+  it('RT WR неизменен 130.5/80.0', () => {
+    // аудит 2026-10 было→стало: 77.2 → 80.0 (Mason 2024)
     expect(platformWrFor('rolling_thunder', 'male')).toBe(130.5);
     expect(platformWrFor('rolling_thunder', 'female')).toBe(80.0);
   });
@@ -43,6 +44,8 @@ describe('PRO-4 A1: честные WR (добивка: сверены с IronMin
     const r4 = buildArmliftingReport({ silverSec: 10, silverGripper: '4', sex: 'male' });
     expect(r4.rows[0].note).toContain('30.98');
     const r2 = buildArmliftingReport({ silverSec: 40, silverGripper: '2', sex: 'female' });
+    expect(r2.rows[0].note).toContain('47.17');
+    expect(r2.rows[0].note).toContain('Гайдученко');
     expect(r2.rows[0].note).toContain('45.42');
   });
 });

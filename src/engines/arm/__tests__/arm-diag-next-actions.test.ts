@@ -40,6 +40,7 @@ describe('arm-diag-next-actions: приоритетная цепочка', () =>
     expect(actions[0].severity).toBe('stop');
     expect(actions[0].targetTab).toBe('recovery');
     expect(actions[0].detail).toContain('Острая боль');
+    expect(actions[0].detail).not.toContain('red-flags');
 
     const ids = actions.map((a) => a.id);
     expect(ids.indexOf('red-flags')).toBeLessThan(ids.indexOf('return-to-load-hold'));
@@ -67,7 +68,7 @@ describe('arm-diag-next-actions: приоритетная цепочка', () =>
         summary: '',
         phaseRationale: [],
         volumeSummary: [],
-        warnings: ['Table sessions <30% — для армрестлинга мало стола'],
+        warnings: ['Сессии стола 25% <30% — для армрестлинга мало стола'],
       },
       plan: planStub,
     });
@@ -89,7 +90,8 @@ describe('arm-diag-next-actions: приоритетная цепочка', () =>
     expect(a).toBeTruthy();
     expect(a.priority).toBe(2);
     expect(a.severity).toBe('warn');
-    expect(a.title).toContain(rtl.phase);
+    expect(a.title).toContain('изометрия');
+    expect(a.title).not.toContain('workMax');
     expect(a.title).toContain(String(rtl.maxLoadPct));
     expect(a.title).toContain(String(rtl.minRir));
   });
@@ -166,7 +168,7 @@ describe('arm-diag-next-actions: предупреждения отчёта и а
       warnings: [
         'Кондиционирование сухожилий 14 > лимита 8 (внутренняя эвристика) — спортивная работа до 10/нед без капа',
         '⚠ Пик wrist_flexors (Н3): эффективно 12/нед (прямые 10 · косвенные 2 = 83% прямых) > MRV 10×1.15 — перебор в основном прямой работой.',
-        'Table sessions <30% — для армрестлинга мало стола',
+        'Сессии стола 0% <30% — для армрестлинга мало стола (Кузнецов VIII ≥50%)',
       ],
     };
     const actions = armDiagNextActions({ report, plan: planStub, hasData: true });
@@ -186,7 +188,8 @@ describe('arm-diag-next-actions: предупреждения отчёта и а
     const table = actions.find((a) => a.id === 'table-warnings')!;
     expect(table).toBeTruthy();
     expect(table.targetTab).toBe('pressure');
-    expect(table.detail).toContain('Table sessions');
+    expect(table.detail).toContain('Сессии стола');
+    expect(table.detail).not.toContain('Table sessions');
   });
 
   it('audit: mrvOverflow/tendonWarnings/humerusWarnings/missing/duplicates честно маппятся', () => {
@@ -201,7 +204,8 @@ describe('arm-diag-next-actions: предупреждения отчёта и а
     const actions = armDiagNextActions({ audit, plan: planStub, hasData: true });
     const mrv = actions.find((a) => a.id === 'mrv-warnings')!;
     expect(mrv).toBeTruthy();
-    expect(mrv.detail).toContain('side_pressure');
+    expect(mrv.detail).toContain('Боковое давление');
+    expect(mrv.detail).not.toContain('side_pressure');
     expect(mrv.targetTab).toBe('pressure');
     const tendon = actions.find((a) => a.id === 'tendon-warnings')!;
     expect(tendon).toBeTruthy();
@@ -214,7 +218,22 @@ describe('arm-diag-next-actions: предупреждения отчёта и а
     expect(missing.detail).toContain('pron_open');
     expect(missing.detail).toContain('83%');
     expect(missing.targetTab).toBe('correction');
-    expect(actions.find((a) => a.id === 'audit-duplicates')!.targetTab).toBe('correction');
+    const dup = actions.find((a) => a.id === 'audit-duplicates')!;
+    expect(dup.targetTab).toBe('correction');
+    expect(dup.detail).toContain('Сгибание кисти с гантелью');
+    expect(dup.detail).not.toContain('wrist_curl_db');
+
+    const flagged = armDiagNextActions({
+      audit: { tendonOverload: true, shoulderRisk: true },
+      plan: planStub,
+      hasData: true,
+    });
+    const tendonFlag = flagged.find((a) => a.id === 'tendon-warnings')!;
+    expect(tendonFlag.detail).toBe('Перегруз сухожилий');
+    expect(tendonFlag.detail).not.toContain('tendonOverload');
+    const shoulderFlag = flagged.find((a) => a.id === 'humerus-warnings')!;
+    expect(shoulderFlag.detail).toBe('Риск плеча/ротаторов');
+    expect(shoulderFlag.detail).not.toContain('shoulderRisk');
   });
 
   it('plan.validation используется как audit-фолбэк, когда audit не передан', () => {
@@ -309,7 +328,10 @@ describe('arm-diag-next-actions: пробелы данных, детермини
     expect(lines).toHaveLength(actions.length);
     expect(lines[0]).toContain('1. [stop]');
     expect(lines[0]).toContain('Стоп');
-    expect(lines.join('\n')).toContain('ACWR danger');
+    expect(lines.join('\n')).toContain('ACWR');
+    expect(lines.join('\n')).toContain('зона «опасно»');
+    expect(lines.join('\n')).not.toContain('ACWR danger');
+    expect(lines.join('\n')).not.toContain('(arm-acwr)');
     const empty = armDiagNextActionsSummary([]);
     expect(empty).toHaveLength(1);
     expect(empty[0]).toMatch(/Действий по диагностике нет/);

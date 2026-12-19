@@ -238,7 +238,7 @@ export const ARM_MEET_DAY_CHECKLIST: ArmMeetDayChecklistItem[] = [
   {
     id: 'warmup-protocol',
     phase: 'warmup',
-    text: "Разминка по протоколу buildArmWarmup('table') из arm-warmup.engine.ts: плечи/локти/кисти, изометрия у стола и 30% ready-go репетиция.",
+    text: 'Разминка перед столом: плечи/локти/кисти, изометрия у стола и репетиция 30% ready-go.',
     source: "arm-warmup.engine.ts (buildArmWarmup, kind='table')",
   },
   {
@@ -257,7 +257,7 @@ export const ARM_MEET_DAY_CHECKLIST: ArmMeetDayChecklistItem[] = [
   {
     id: 'table-start-fouls',
     phase: 'table',
-    text: 'Репетиция процедуры старта и фолов по arm-contest-sim.engine.ts: set → Ready → Go → Stop, замирание по свистку.',
+    text: 'Репетиция процедуры старта и фолов: set → Ready → Go → Stop, замирание по свистку.',
     source: 'arm-contest-sim.engine.ts (refereeFlow, waf2025FoulChecklist)',
   },
   {
@@ -448,9 +448,7 @@ export function buildArmMeetDayPlan(input?: ArmMeetDayInput | null): ArmMeetDayP
     const lines = ARM_MEET_DAY_CHECKLIST.filter((item) => item.phase === phase).map((item) => item.text);
     if (phase === 'weigh_in' && weightLine) lines.push(weightLine);
     if (phase === 'warmup') {
-      lines.push(
-        `Протокол разминки по arm-warmup.engine.ts (buildArmWarmup('table')): ${warmup.minutes} мин — ${warmup.note}`,
-      );
+      lines.push(`Протокол разминки: ${warmup.minutes} мин — ${warmup.note}`);
     }
     return { id: phase, phase, title: MEET_DAY_PHASE_TITLES[phase], lines };
   });

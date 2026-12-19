@@ -138,18 +138,18 @@ export function buildArmDiagnosticsReport(input: {
   // VBT — сустав/сухожилие риск (механизм)
   const vbtEx = (input.vbtRecords && input.vbtRecords[0]?.exerciseId) || 'wrist_curl_belt';
   if (vbt.zone === 'stop')
-    findings.push({ level: 'critical', text: `VBT стоп: потеря ${vbt.velocityLossPct}%`, exercise: vbtEx });
+    findings.push({ level: 'critical', text: `VBT — стоп: потеря ${vbt.velocityLossPct}%`, exercise: vbtEx });
   else if (vbt.zone === 'warn')
-    findings.push({ level: 'warn', text: `VBT warn: потеря ${vbt.velocityLossPct}%`, exercise: vbtEx });
+    findings.push({ level: 'warn', text: `VBT — предупреждение: потеря ${vbt.velocityLossPct}%`, exercise: vbtEx });
   else if (vbt.velocityLossPct != null)
-    findings.push({ level: 'ok', text: `VBT ок: ${vbt.velocityLossPct}%`, exercise: vbtEx });
+    findings.push({ level: 'ok', text: `VBT — норма: ${vbt.velocityLossPct}%`, exercise: vbtEx });
 
   // Side humerus — сустав
   const sideLm = getArmLandmarks(input.level, 'side_pressure');
   if (sideLm.mrv <= 9)
     findings.push({
       level: 'ok',
-      text: `Side MRV ${sideLm.mrv} — низкий (humerus), кап 3/нед первые 4 нед`,
+      text: `MRV бокового давления ${sideLm.mrv} — низкий (плечевой сустав), кап 3/нед первые 4 нед`,
       exercise: 'side_press_table',
     });
 
@@ -161,19 +161,19 @@ export function buildArmDiagnosticsReport(input: {
   } else if (tableRatio < 0.3)
     findings.push({
       level: 'warn',
-      text: `Table sessions ${(tableRatio * 100).toFixed(0)}% <30% — для армрестлинга мало стола (Кузнецов VIII ≥50%)`,
+      text: `Сессии стола ${(tableRatio * 100).toFixed(0)}% <30% — для армрестлинга мало стола (Кузнецов VIII ≥50%)`,
       exercise: 'table_pushdown_iso',
     });
   else if (tableRatio >= 0.5)
     findings.push({
       level: 'ok',
-      text: `Table sessions ${(tableRatio * 100).toFixed(0)}% ≥50% — норма`,
+      text: `Сессии стола ${(tableRatio * 100).toFixed(0)}% ≥50% — норма`,
       exercise: 'table_pushdown_iso',
     });
   else
     findings.push({
       level: 'ok',
-      text: `Table sessions ${(tableRatio * 100).toFixed(0)}% — норма`,
+      text: `Сессии стола ${(tableRatio * 100).toFixed(0)}% — норма`,
       exercise: 'table_pushdown_iso',
     });
 
@@ -202,7 +202,7 @@ export function buildArmDiagnosticsReport(input: {
     if (fv.asymmetryPct >= 12)
       findings.push({
         level: 'critical',
-        text: `Асимметрия L/R ${fv.asymmetryPct}% ≥12% — CRITICAL (кап 12.47% элита)`,
+        text: `Асимметрия L/R ${fv.asymmetryPct}% ≥12% — критично (кап 12.47% элита)`,
         exercise: 'hammer_curl_thick',
       });
     else if (fv.asymmetryPct >= 7)
@@ -254,7 +254,7 @@ export function buildArmDiagnosticsReport(input: {
       !!input.weakTest.supinationFails;
     if (hasSideEarly) {
       humerusWarnings = [
-        'Side-точка выбрана (side_pressure), но план не подключён — side-объём не оценён, humerus-контроль недоступен (подключи план из Арм-конструктора)',
+        'Точка бокового давления выбрана, но план не подключён — объём бокового давления не оценён, контроль плечевого сустава недоступен (подключи план из Арм-конструктора)',
       ];
     }
     balanceWarnings = [];

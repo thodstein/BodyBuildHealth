@@ -220,7 +220,7 @@ export function superSeriesYear(series: string, totalWeeks = 52): YearTemplate {
   const baseWeeks = Math.max(0, total - fitted.reduce((a, t) => a + t.weeks, 0));
   const stages: YearStage[] = [
     ...(baseWeeks > 0
-      ? [{ name: 'База', weeks: baseWeeks, priority: 'C' as CalPriority, focus: 'техника RPE7, table 3/2/1, tendon' }]
+      ? [{ name: 'База', weeks: baseWeeks, priority: 'C' as CalPriority, focus: 'техника RPE7, стол 3/2/1, сухожилия' }]
       : []),
     ...fitted,
   ];

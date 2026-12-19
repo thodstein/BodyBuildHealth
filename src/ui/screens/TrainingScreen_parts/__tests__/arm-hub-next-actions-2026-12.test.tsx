@@ -201,7 +201,7 @@ describe('ArmDiagnosticsHub: wave 6 — «что делать дальше»', (
     const rtl = document.querySelector('[data-action-id="return-to-load-caution"]') as HTMLElement;
     expect(rtl).not.toBeNull();
     expect(rtl.getAttribute('data-severity')).toBe('warn');
-    expect(rtl.textContent).toContain('isometric');
+    expect(rtl.textContent).toContain('изометрия');
     expect(rtl.textContent).toContain('25%');
     expect(rtl.textContent).toContain('RIR ≥ 3');
 
@@ -327,7 +327,7 @@ describe('ArmDiagnosticsHub: wave 6 — «что делать дальше»', (
     await waitFor(() => expect(document.querySelector('[data-action-id="acwr-danger"]')).not.toBeNull());
     const row = document.querySelector('[data-action-id="acwr-danger"]') as HTMLElement;
     expect(row.getAttribute('data-severity')).toBe('warn');
-    expect(row.textContent).toContain('ACWR danger 2.5');
+    expect(row.textContent).toContain('ACWR 2.5 — зона «опасно»');
   });
 });
 

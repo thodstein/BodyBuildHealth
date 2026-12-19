@@ -216,7 +216,7 @@ export function cocTripleFor(working: string): {
     warm,
     work: w,
     challenge,
-    note: `CoC: warm ${warm.join('→') || 'мяч/резина'} 1–2×10–12 → work ${w} 1–3×5–7 в отказ → challenge ${challenge || '—'} партиалы/негативы + expanders.`,
+    note: `CoC: разминка ${warm.join('→') || 'мяч/резина'} 1–2×10–12 → рабочий ${w} 1–3×5–7 в отказ → вызов ${challenge || '—'} партиалы/негативы + expanders.`,
   };
 }
 

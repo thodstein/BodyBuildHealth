@@ -4,6 +4,7 @@ import {
   normalizeArmBodyRegion,
   type ArmBodyRegion,
 } from './arm-body-region.engine';
+import { ARM_MUSCLE_RU } from './arm-types';
 import { canonicalizeArmMuscle } from './arm-tendon-sets.engine';
 import { armTendonBudgetFor } from './arm-tendon-budget.engine';
 import { tendonWeeklyLimit } from './arm-volume-landmarks.engine';
@@ -151,7 +152,7 @@ export function checkHumerusGuard(plan: {
     const cur = sideTargetOf(plan.weeks[i]);
     if (prev > 0 && cur > prev * 1.11)
       warnings.push(
-        `Н${plan.weeks[i].week}: side_pressure прогрессия ${((cur / prev) * 100 - 100).toFixed(0)}% >10%/нед`,
+        `Н${plan.weeks[i].week}: ${ARM_MUSCLE_RU.side_pressure || 'боковое давление'} прогрессия ${((cur / prev) * 100 - 100).toFixed(0)}% >10%/нед`,
       );
   }
   return warnings;

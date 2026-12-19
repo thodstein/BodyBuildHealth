@@ -50,8 +50,12 @@ const FAIL_LOCKOUT: ArmliftFailurePoint = {
   label: 'Локаут',
   hint: 'Дотянул, но не удержал лок-аут / нет down-сигнала',
 };
-/** Только Rolling Thunder: IronMind PDF требует контроль 1 с до down-signal.
- *  Для остальных снарядов «1 с» в проверенных правилах не прописана. */
+/** IronMind-снаряды, для которых в приложении есть отдельный имплемент
+ *  (RT, Apollon's Axle, Hub — live-страницы 2026-12-19 требуют контроль 1 с до
+ *  down-signal). AUSA-hosted PDF для Axle/Hub 1с явно не прописывают, но IronMind
+ *  live — да. IronMind Block в `ArmliftDiagImplement` не моделируется:
+ *  `pinch_block` — обобщённый блок хаба (ориентир 80/45, не WR 51.40/31.55),
+ *  поэтому у него и остальных снарядов — down-сигнал без секунды. */
 const FAIL_LOCKOUT_RT: ArmliftFailurePoint = {
   id: 'lockout',
   label: 'Локаут 1 с',
@@ -124,9 +128,9 @@ const F_BREATH: ArmliftFault = {
 
 export const ARMLIFT_FAILURES: Record<ArmliftDiagImplement, ArmliftFailurePoint[]> = {
   rolling_thunder: [FAIL_OFF_FLOOR, FAIL_MID, FAIL_LOCKOUT_RT],
-  apollon_axle: [FAIL_OFF_FLOOR, FAIL_MID, FAIL_LOCKOUT],
+  apollon_axle: [FAIL_OFF_FLOOR, FAIL_MID, FAIL_LOCKOUT_RT],
   saxon_bar: [FAIL_OFF_FLOOR, FAIL_MID, FAIL_LOCKOUT],
-  hub: [FAIL_OFF_FLOOR, FAIL_HOLD_SHORT, FAIL_LOCKOUT],
+  hub: [FAIL_OFF_FLOOR, FAIL_HOLD_SHORT, FAIL_LOCKOUT_RT],
   pinch_block: [FAIL_OFF_FLOOR, FAIL_HOLD_SHORT, FAIL_HOLD_LONG],
   coc_gripper: [FAIL_CLOSE, FAIL_HOLD_SHORT],
   silver_bullet: [FAIL_HOLD_SHORT, FAIL_HOLD_LONG],
@@ -321,7 +325,7 @@ export const ARMLIFT_MOVEMENT: Record<ArmliftDiagImplement, ArmliftMovePhase[]> 
     { ...SETUP, faultIds: ['no_wipe', 'uncalib', 'rush'] },
     { id: 'off_floor', label: 'Отрыв', good: 'DOH, костяшки вперёд, полный замок', faultIds: ['not_doh', 'thumbless'] },
     { id: 'mid', label: 'Тяга', good: 'Одним движением, без полки на бёдра', faultIds: ['hip_shelf', 'body_drag'] },
-    { id: 'lockout', label: 'Стойка', good: 'В рост, без движения вниз', faultIds: ['hip_shelf', 'body_drag'] },
+    { id: 'lockout', label: 'Стойка 1с', good: 'В рост, без движения вниз', faultIds: ['hip_shelf', 'body_drag'] },
   ],
   saxon_bar: [
     { ...SETUP, faultIds: ['no_wipe', 'rush'] },
@@ -333,7 +337,7 @@ export const ARMLIFT_MOVEMENT: Record<ArmliftDiagImplement, ArmliftMovePhase[]> 
     { ...SETUP, faultIds: ['no_fingertips', 'doorknob', 'no_wipe'] },
     { id: 'off_floor', label: 'Подъём', good: 'Щипок сверху, 5 подушечек на базе', faultIds: ['doorknob'] },
     { id: 'hold_short', label: 'Удержание', good: 'Хаб параллелен земле', faultIds: ['no_fingertips', 'not_parallel'] },
-    { id: 'lockout', label: 'Стойка', good: 'Без протяжки по ноге', faultIds: ['not_parallel', 'body_drag'] },
+    { id: 'lockout', label: 'Стойка 1с', good: 'Без протяжки по ноге', faultIds: ['not_parallel', 'body_drag'] },
   ],
   pinch_block: [
     { ...SETUP, faultIds: ['not_center', 'no_wipe'] },

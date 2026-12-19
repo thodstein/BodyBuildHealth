@@ -4,7 +4,11 @@ import { ArmliftingDiagnosticsHub } from '../ArmliftingDiagnosticsHub';
 
 describe('PRO-5 UI: помост + диагностика + коррекция', () => {
   it('дефолт — замеры со старыми контрактами, соревы удалены', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     render(<ArmliftingDiagnosticsHub />);
     expect(screen.getByLabelText(/RT кг/)).toBeTruthy();
     expect(screen.getByText('📏 Замеры')).toBeTruthy();
@@ -13,7 +17,11 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
     expect(screen.queryByLabelText(/Вес попытки кг/)).toBeNull();
   });
   it('Диагностика: снаряд → срыв → фолы → диагноз', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.click(screen.getByText('🔍 Диагностика'));
     expect(screen.getByLabelText('Диагностика: снаряд')).toBeTruthy();
@@ -22,7 +30,11 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
     expect(document.body.textContent).toContain('Слабое звено');
   });
   it('2 фола — техника high + переход к коррекции с топ-3', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.click(screen.getByText('🔍 Диагностика'));
     const fouls = screen.getByLabelText('Диагностика: фолы');
@@ -35,7 +47,11 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
     expect(document.body.textContent).toContain('Нед 4');
   });
   it('цепочка движения: фазы + подсветка срыва', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.click(screen.getByText('🔍 Диагностика'));
     expect(screen.getByLabelText('Диагностика: цепочка движения')).toBeTruthy();
@@ -44,7 +60,11 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
     expect(document.body.textContent).toContain('✗');
   });
   it('единый вердикт: звено + причина, без дубля', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.click(screen.getByText('🔍 Диагностика'));
     fireEvent.click(screen.getByText('CoC'));
@@ -53,7 +73,11 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
     expect(document.body.textContent).not.toContain('Поиск причины');
   });
   it('D10: уровни тестов, дисбаланс и кожа', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.click(screen.getByText('🔍 Диагностика'));
     expect(screen.getByLabelText('Диагностика: уровни тестов')).toBeTruthy();
@@ -66,13 +90,22 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
     expect(document.body.textContent).toContain('щипок запрещён');
   });
   it('D11/D12: перетест из истории + спец 6 нед', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     try {
       localStorage.setItem('he_arm_consent_v1', '1');
-      localStorage.setItem('he_armlifting_diag_history', JSON.stringify([
-        { date: '2026-08-01', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'volume', pinchHoldSec: 10 },
-      ]));
-    } catch { /* noop */ }
+      localStorage.setItem(
+        'he_armlifting_diag_history',
+        JSON.stringify([
+          { date: '2026-08-01', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'volume', pinchHoldSec: 10 },
+        ]),
+      );
+    } catch {
+      /* noop */
+    }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.click(screen.getByText('🔍 Диагностика'));
     fireEvent.change(screen.getByLabelText(/Pinch-hold сек/), { target: { value: '15' } });
@@ -82,7 +115,11 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
     expect(document.body.textContent).toContain('Нед 6');
   });
   it('D13: pinch L/R и ROM-градусы', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     render(<ArmliftingDiagnosticsHub />);
     expect(screen.getByLabelText(/Pinch левая кг/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Pinch левая кг/), { target: { value: '40' } });
@@ -94,7 +131,11 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
     expect(document.body.textContent).toContain('ROM-провал');
   });
   it('D15: слабейший → диагностика, разминка, история', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.change(screen.getByLabelText(/RT кг/), { target: { value: '30' } });
     fireEvent.change(screen.getByLabelText(/Axle кг/), { target: { value: '120' } });
@@ -104,29 +145,61 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
     expect(document.body.textContent).toContain('Нед 4');
     fireEvent.click(screen.getByText(/В Арм-конструктор/));
     fireEvent.click(screen.getByText('🔍 Диагностика'));
-    expect(document.body.textContent).toContain('rolling_thunder');
+    expect(document.body.textContent).toContain('Rolling Thunder');
   });
   it('D16: релевантные тесты и перетест-due', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     try {
       localStorage.setItem('he_arm_consent_v1', '1');
-      localStorage.setItem('he_armlifting_diag_history', JSON.stringify([
-        { date: '2026-01-01', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'volume' },
-      ]));
-    } catch { /* noop */ }
+      localStorage.setItem(
+        'he_armlifting_diag_history',
+        JSON.stringify([{ date: '2026-01-01', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'volume' }]),
+      );
+    } catch {
+      /* noop */
+    }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.click(screen.getByText('🔍 Диагностика'));
     expect(document.body.textContent).toContain('релевантны: Farmer-hold');
     expect(document.body.textContent).toContain('пора перетест');
   });
+  it('история с fat_gripz показывает человекочитаемый снаряд (без сырого id)', () => {
+    try {
+      localStorage.clear();
+      localStorage.setItem('he_arm_consent_v1', '1');
+      localStorage.setItem(
+        'he_armlifting_diag_history',
+        JSON.stringify([{ date: '2026-01-01', implement: 'fat_gripz', weakLink: 'fingers', cause: 'volume' }]),
+      );
+    } catch {
+      /* noop */
+    }
+    render(<ArmliftingDiagnosticsHub />);
+    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    const txt = document.body.textContent || '';
+    expect(txt).toContain('Fat Gripz');
+    expect(txt).not.toContain('fat_gripz');
+  });
   it('D17: порядок в дне виден в коррекции', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.click(screen.getByText('🔧 Коррекция'));
     expect(document.body.textContent).toContain('в конце тренировки');
   });
   it('D18: полнота диагностики растёт с вводом', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.click(screen.getByText('🔍 Диагностика'));
     expect(screen.getByLabelText('Диагностика: полнота')).toBeTruthy();
@@ -135,21 +208,34 @@ describe('PRO-5 UI: помост + диагностика + коррекция',
     expect(document.body.textContent).toContain('Полнота диагностики: 40%');
   });
   it('D19: протокол тестов и дельта истории', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     try {
       localStorage.setItem('he_arm_consent_v1', '1');
-      localStorage.setItem('he_armlifting_diag_history', JSON.stringify([
-        { date: '2026-08-01', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'volume' },
-        { date: '2026-09-01', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'endurance' },
-      ]));
-    } catch { /* noop */ }
+      localStorage.setItem(
+        'he_armlifting_diag_history',
+        JSON.stringify([
+          { date: '2026-08-01', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'volume' },
+          { date: '2026-09-01', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'endurance' },
+        ]),
+      );
+    } catch {
+      /* noop */
+    }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.click(screen.getByText('🔍 Диагностика'));
     expect(document.body.textContent).toContain('Свежим');
-    expect(document.body.textContent).toContain('причина: volume → endurance');
+    expect(document.body.textContent).toContain('причина: объём → выносливость');
   });
   it('Коррекция напрямую открывается с топ-3', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.click(screen.getByText('🔧 Коррекция'));
     expect(screen.getByText(/Спец-блок волной/)).toBeTruthy();

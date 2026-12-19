@@ -38,6 +38,13 @@ const YEAR_PHASE_RU: Record<string, string> = {
   peaking: 'Пик',
   transition: 'Переход',
 };
+/** Фазы ARM-макро в rationale (внутренние значения: hypertrophy/strength/peaking/transition). */
+const MACRO_PHASE_RU: Record<string, string> = {
+  hypertrophy: 'база (гипертрофия)',
+  strength: 'сила',
+  peaking: 'пик',
+  transition: 'переход',
+};
 
 /** Доля рабочего веса от максимума по характеру дня (как arm-builder:
  *  тяж 82%, техника 60%, памп 68%, лёгкое 65%). */
@@ -710,7 +717,11 @@ export function armYearBlocksToMacro(
     type: 'arm',
     blocks: macroBlocks,
     totalWeeks: total,
-    rationale: [`Арм-макро ${total} нед: ${macroBlocks.map((b: any) => `${b.phase} ${b.weeks}н`).join(' → ')}`],
+    rationale: [
+      `Арм-макро ${total} нед: ${macroBlocks
+        .map((b: any) => `${MACRO_PHASE_RU[b.phase] || b.phase} ${b.weeks}н`)
+        .join(' → ')}`,
+    ],
   };
 }
 

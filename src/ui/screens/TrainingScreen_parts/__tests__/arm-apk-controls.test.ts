@@ -294,4 +294,13 @@ describe('APK-контролы ARM (source-guard)', () => {
     const ctor = SOURCES.find((s) => s.file === 'ArmAutoConstructor.tsx')!.code;
     expect(ctor).toContain("!nm.includes('ориентир')");
   });
+
+  it('нет inline overflow:hidden в ARM TSX (mobile-рул styles.css делает visible) — скрытие классами', () => {
+    for (const { file, code } of SOURCES) {
+      expect(code, `${file}: inline overflow hidden`).not.toMatch(
+        /(?:overflow|overflowX|overflowY)\s*:\s*['"]hidden['"]/,
+      );
+    }
+    expect(DESIGN_CSS).toMatch(/\.ad-sheet-card\s*\{[\s\S]*?overflow:\s*hidden/);
+  });
 });

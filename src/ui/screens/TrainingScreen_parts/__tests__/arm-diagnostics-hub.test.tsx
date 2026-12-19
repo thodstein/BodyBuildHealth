@@ -34,6 +34,18 @@ describe('ArmDiagnosticsHub PRO', () => {
     expect(document.body.textContent).toContain('Локоть');
   });
 
+  it('IronMind WR в hero и в сноске согласованы: RT Ж 77.2; 80.0 — только класс-лидерборд AUSA', () => {
+    const { container } = render(<ArmDiagnosticsHub />);
+    const note = container.querySelector('[data-arm="force-wr-note"]') as HTMLElement;
+    const foot = container.querySelector('[data-arm="hub-wr-footnote"]') as HTMLElement;
+    expect(note, 'force-wr-note').toBeTruthy();
+    expect(foot, 'hub-wr-footnote').toBeTruthy();
+    for (const el of [note, foot]) {
+      expect(el.textContent).toContain('IronMind WR: RT M 130.5 / Ж 77.2');
+      expect(el.textContent).toContain('Hafsa Mason 80.0 — классовый лидерборд');
+    }
+  });
+
   it('каркас 1-в-1 с ТА-хабом: герой → ряд табов+применить → итог → нижняя панель', () => {
     const { container } = render(<ArmDiagnosticsHub />);
     // 1 — герой с параметрами (свёрнуты в герое, не отдельной карточкой)
@@ -147,7 +159,7 @@ describe('ArmDiagnosticsHub PRO', () => {
     fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     const cupBtn = screen.getByText(/Кисть открывается/);
     fireEvent.click(cupBtn);
-    expect(document.body.textContent).toContain('wrist_flexors');
+    expect(document.body.textContent).toContain('Сгибатели кисти');
   });
 
   it('чип side_pin зажигает humerus-превью (mockGuard, без legacy)', () => {
@@ -185,7 +197,7 @@ describe('ArmDiagnosticsHub PRO', () => {
     fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     const cupBtn = () => screen.getAllByText(/Кисть открывается/).find((el) => el.tagName === 'BUTTON')!;
     fireEvent.click(cupBtn());
-    expect(document.body.textContent).toContain('Выбрано: cup_start, cup_hold');
+    expect(document.body.textContent).toContain('Выбрано: Cup старт, Cup hold');
     // повторный клик снимает и чипы, и чекбокс
     fireEvent.click(cupBtn());
     expect(document.body.textContent).toContain('Выбрано: —');
@@ -196,7 +208,7 @@ describe('ArmDiagnosticsHub PRO', () => {
     render(<ArmDiagnosticsHub />);
     fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     fireEvent.click(screen.getByText(/Кисть открывается/));
-    expect(document.body.textContent).toContain('wrist_flexors');
+    expect(document.body.textContent).toContain('Сгибатели кисти');
     // подождать обновления diag
     await new Promise((r) => setTimeout(r, 50));
     const btns = screen.getAllByText(/Применить в Арм-конструктор/);
@@ -213,8 +225,9 @@ describe('ArmDiagnosticsHub PRO', () => {
     expect(document.body.textContent).toContain('Пронация — вход');
     expect(document.body.textContent).toContain('Коррекции');
     expect(pronOpenBtn.getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(screen.getByText(/Sup cup/));
-    expect(screen.getByText(/Sup cup/).getAttribute('aria-pressed')).toBe('true');
+    const supCupBtn = screen.getAllByText(/Sup cup/).find((el) => el.tagName === 'BUTTON')!;
+    fireEvent.click(supCupBtn);
+    expect(supCupBtn.getAttribute('aria-pressed')).toBe('true');
     expect(document.body.textContent).toContain('Выбрано:');
   });
 
@@ -240,7 +253,7 @@ describe('ArmDiagnosticsHub PRO', () => {
     const pinchInput = screen.getByPlaceholderText('15');
     fireEvent.change(pinchInput, { target: { value: '6' } });
     expect(document.body.textContent).toContain('Слабое звено хвата');
-    const addBtn = screen.getByText(/Добавить contain_fingers/);
+    const addBtn = screen.getByText(/Добавить Пальцы/);
     fireEvent.click(addBtn);
     expect(addBtn.getAttribute('aria-pressed')).toBe('true');
   });
@@ -281,7 +294,7 @@ describe('ArmDiagnosticsHub PRO', () => {
     fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     fireEvent.click(screen.getByText(/Pron откр/));
     fireEvent.click(screen.getByRole('button', { name: /Хват/ }));
-    expect(document.body.textContent).toContain('Пороги точки pron_open');
+    expect(document.body.textContent).toContain('Пороги точки Pron откр');
   });
 
   it('P1 E10+E11: мобильность и авторегуляция в Recovery', () => {
@@ -297,7 +310,7 @@ describe('ArmDiagnosticsHub PRO', () => {
     fireEvent.change(screen.getByPlaceholderText('50'), { target: { value: '40' } });
     fireEvent.change(screen.getByPlaceholderText('55'), { target: { value: '50' } });
     fireEvent.click(screen.getByRole('button', { name: /Сила/ }));
-    expect(document.body.textContent).toContain('Bilateral:');
+    expect(document.body.textContent).toContain('Двусторонний тест:');
   });
 
   it('P2 E13: помост %WR при RT', () => {
@@ -438,8 +451,8 @@ describe('ArmDiagnosticsHub PRO', () => {
     fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     fireEvent.click(screen.getByText(/Pron откр/));
     expect(document.body.textContent).toContain('Что уедет в конструктор');
-    expect(document.body.textContent).toContain('Точки: pron_open');
-    expect(document.body.querySelector('[data-arm="hub-bridge-preview"]')!.textContent).toMatch(/Точки: pron_open/);
+    expect(document.body.textContent).toContain('Точки: Pron откр');
+    expect(document.body.querySelector('[data-arm="hub-bridge-preview"]')!.textContent).toMatch(/Точки: Pron откр/);
   });
 
   it('ROUND-10: ICS арм-плана — без плана честно, с планом выгружает календарь', async () => {
@@ -551,7 +564,7 @@ describe('ArmDiagnosticsHub PRO', () => {
     fireEvent.click(screen.getByRole('button', { name: /Давление/ }));
     expect(document.body.textContent).toContain('Фолы WAF');
     expect(document.body.textContent).toContain('Отрыв локтя');
-    expect(document.body.textContent).toContain('back_drag');
+    expect(document.body.textContent).toContain('Back drag');
   });
 
   it('R1: единый вердикт асимметрии из 3 источников', () => {
@@ -592,7 +605,7 @@ describe('ArmDiagnosticsHub PRO', () => {
     fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     fireEvent.click(screen.getByText(/Pron откр/));
     fireEvent.click(screen.getByRole('button', { name: /Давление/ }));
-    expect(document.body.textContent).toContain('Связка: точки pron_open');
+    expect(document.body.textContent).toContain('Связка: точки Pron откр');
   });
 
   it('X1: Excalibur замер без выдуманного WR + CoC-ориентир', () => {
@@ -614,7 +627,7 @@ describe('ArmDiagnosticsHub PRO', () => {
     localStorage.setItem('he_workout_log_v1', JSON.stringify([mk(ago(1), 10), mk(ago(20), 2)]));
     render(<ArmDiagnosticsHub />);
     fireEvent.click(screen.getByRole('button', { name: /Сухожилие/ }));
-    expect(document.body.textContent).toContain('pronators');
+    expect(document.body.textContent).toContain('Пронаторы');
   });
 
   it('ROUND-10: dневник читается из ЖИВОГО ключа he_workout_log_v2 (v2-форма)', () => {
@@ -635,14 +648,14 @@ describe('ArmDiagnosticsHub PRO', () => {
     localStorage.setItem('he_workout_log_v2', JSON.stringify([sess(ago(1), 10, 'a'), sess(ago(20), 2, 'b')]));
     render(<ArmDiagnosticsHub />);
     fireEvent.click(screen.getByRole('button', { name: /Сухожилие/ }));
-    expect(document.body.textContent).toContain('pronators');
+    expect(document.body.textContent).toContain('Пронаторы');
   });
 
   it('report получает pinchHoldSec: pinch 6с даёт grip_pinch в отчёте хаба, а не только в diag', () => {
     render(<ArmDiagnosticsHub />);
     fireEvent.change(screen.getByPlaceholderText('15'), { target: { value: '6' } });
     const head = document.body.querySelector('[data-arm="hub-head"]')!.textContent || '';
-    expect(head).toContain('grip_pinch');
+    expect(head).toContain('Хват — щипок');
     expect(head).not.toContain('слабые зоны не выявлены');
   });
 
@@ -651,8 +664,8 @@ describe('ArmDiagnosticsHub PRO', () => {
     fireEvent.change(screen.getByPlaceholderText('60'), { target: { value: '50' } });
     fireEvent.change(screen.getByPlaceholderText('100'), { target: { value: '40' } });
     const head = document.body.querySelector('[data-arm="hub-head"]')!.textContent || '';
-    expect(head).toContain('grip_support');
-    expect(head).toContain('back_pressure');
+    expect(head).toContain('Хват — поддержка');
+    expect(head).toContain('Тяга на себя (back pressure)');
   });
 
   it('авторегуляция: доп. отдых помечен как рекомендация (не применена)', () => {

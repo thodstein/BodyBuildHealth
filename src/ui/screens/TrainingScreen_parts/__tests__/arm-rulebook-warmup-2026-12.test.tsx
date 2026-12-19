@@ -97,7 +97,7 @@ describe('ArmRulebookPanel — разминка/заминка/мобилити 
     const mob = sec.querySelector("[data-arm='warmup-mobility']") as HTMLElement;
     expect(mob).not.toBeNull();
     expect(mob.textContent).toContain('Плечи: махи + вращения + band traction');
-    expect(mob.textContent).toContain('Мобилити-дриллы: none');
+    expect(mob.textContent).toContain('Мобилити-дриллы: без акцента');
     expect(mob.querySelector("[data-arm='warmup-mobility-note']")!.textContent).toMatch(/не медицинская рекомендация/);
   });
 
