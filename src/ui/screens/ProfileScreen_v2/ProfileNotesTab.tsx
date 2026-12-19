@@ -857,6 +857,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const foldersRef = useRef<CoachNoteFolderStore>(folders);
   /** Выбранная папка фильтра: 'all' — все, 'none' — без папки (включая неизвестные id). */
   const [folderFilter, setFolderFilter] = useState<string>('all');
+  /** Drag-and-drop заметки на чип папки (перенос без открытия редактора). */
+  const [dragNoteId, setDragNoteId] = useState<string | null>(null);
   /** Панель управления папками (создать/переименовать/удалить). */
   const [foldersOpen, setFoldersOpen] = useState(false);
   const [folderForm, setFolderForm] = useState<{ mode: 'create' } | { mode: 'rename'; id: string } | null>(null);
@@ -1411,6 +1413,58 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         ? `Папка «${folder?.name ?? ''}» удалена — заметки перенесены в «Без папки».`
         : `Папка «${folder?.name ?? ''}» удалена.`,
     );
+  };
+
+  /* ── Drag-and-drop заметки на чип папки ───────────────────────────── */
+
+  const readDraggedNoteId = (e: React.DragEvent): string => {
+    const dt = e.dataTransfer as DataTransfer | null | undefined;
+    let fromDt = '';
+    try {
+      fromDt = dt && typeof dt.getData === 'function' ? dt.getData('text/plain') : '';
+    } catch {
+      fromDt = '';
+    }
+    return dragNoteId || fromDt || '';
+  };
+
+  const startNoteDrag = (e: React.DragEvent, noteId: string) => {
+    setDragNoteId(noteId);
+    try {
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', noteId);
+      }
+    } catch {
+      /* WebView без dataTransfer — id уже в state */
+    }
+  };
+
+  const moveNoteToFolder = (noteId: string, folderId: string | null, folderLabel: string) => {
+    const prev = storeRef.current;
+    const note = prev.items.find((n) => n.id === noteId);
+    if (!note || isCoachNoteDeleted(note)) return;
+    const currentFolder = typeof note.folderId === 'string' && note.folderId.trim() ? note.folderId.trim() : null;
+    if (currentFolder === folderId) return;
+    const next = updateCoachNote(prev, noteId, { folderId });
+    if (next === prev) return;
+    if (!apply(next)) return;
+    setError((e) => (e === QUOTA_FAIL ? null : e));
+    setNotice(folderId ? `Заметка перенесена в папку «${folderLabel}».` : 'Заметка перенесена в «Без папки».');
+  };
+
+  const dropNoteOnFolder = (e: React.DragEvent, folder: string) => {
+    e.preventDefault();
+    const id = readDraggedNoteId(e);
+    setDragNoteId(null);
+    if (!id || folder === 'all') return;
+    if (folder === 'none') {
+      moveNoteToFolder(id, null, '');
+      return;
+    }
+    const target = foldersRef.current.items.find((f) => f.id === folder);
+    if (!target) return;
+    moveNoteToFolder(id, folder, target.name);
   };
 
   /**
@@ -3875,6 +3929,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               data-folder="none"
               aria-pressed={folderFilter === 'none'}
               onClick={() => setFolderFilter((cur) => (cur === 'none' ? 'all' : 'none'))}
+              onDragOver={(e) => {
+                if (dragNoteId) e.preventDefault();
+              }}
+              onDrop={(e) => dropNoteOnFolder(e, 'none')}
               style={folderFilterChipStyle(folderFilter === 'none')}
             >
               Без папки · {noFolderCount}
@@ -3890,6 +3948,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   data-folder={f.id}
                   aria-pressed={active}
                   onClick={() => setFolderFilter(active ? 'all' : f.id)}
+                  onDragOver={(e) => {
+                    if (dragNoteId) e.preventDefault();
+                  }}
+                  onDrop={(e) => dropNoteOnFolder(e, f.id)}
                   style={{ ...folderFilterChipStyle(active), display: 'inline-flex', alignItems: 'center', gap: 6 }}
                 >
                   {hex && (
@@ -5037,6 +5099,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               data-notes="item"
               data-note-id={n.id}
               data-pinned={n.pinned}
+              data-draggable="true"
+              data-dragging={dragNoteId === n.id}
+              draggable
+              onDragStart={(e) => startNoteDrag(e, n.id)}
+              onDragEnd={() => setDragNoteId(null)}
               tabIndex={-1}
               style={{
                 ...cardStyle,

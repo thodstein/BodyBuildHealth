@@ -88,6 +88,16 @@
   --accent-contrast: #ffffff;
   --input-bg: rgba(60, 60, 67, 0.06);
   --input-border: rgba(60, 60, 67, 0.18);
+  /* Профиль: светлые токены поверхностей и текста (ui.tsx colors → var(--pf-*)). */
+  --pf-bg: rgba(255, 255, 255, 0.78);
+  --pf-bg-solid: #ffffff;
+  --pf-border: rgba(60, 60, 67, 0.16);
+  --pf-border-hover: rgba(60, 60, 67, 0.3);
+  --pf-text: #1d1d1f;
+  --pf-text-muted: rgba(29, 29, 31, 0.74);
+  --pf-text-subtle: rgba(29, 29, 31, 0.66);
+  --profile-accent: var(--accent, #006b45);
+  --profile-accent-rgb: 0, 107, 69;
 }
 [data-theme='light'] .pro-panel-section {
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08) !important;
@@ -6111,6 +6121,127 @@ body {
   box-shadow:
     0 12px 40px rgba(0, 0, 0, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+/* Светлая тема web/TG: поверхности профиля (классы pf- и profile-), где
+   инлайн-стили исторически тёмные, перекрываем !important-слоем на токенах. */
+[data-theme='light'] .pf-inner,
+[data-theme='light'] .profile-inner {
+  color: var(--pf-text);
+}
+[data-theme='light'] .pf-head,
+[data-theme='light'] .profile-head {
+  background: rgba(255, 255, 255, 0.9) !important;
+  border-color: var(--pf-border) !important;
+  color: var(--pf-text) !important;
+}
+[data-theme='light'] .pf-head-title,
+[data-theme='light'] .profile-hero-name {
+  color: var(--pf-text) !important;
+}
+[data-theme='light'] .pf-subnav-btn {
+  color: rgba(29, 29, 31, 0.72) !important;
+}
+[data-theme='light'] .pf-subnav-btn[data-active='true'] {
+  color: var(--accent, #006b45) !important;
+}
+[data-theme='light'] .profile-reports-item,
+[data-theme='light'] .profile-reports-tab {
+  background: #ffffff !important;
+  border-color: var(--pf-border) !important;
+  color: var(--pf-text) !important;
+}
+[data-theme='light'] .pf-hero-glass,
+[data-theme='light'] .pf-hero-card,
+[data-theme='light'] .profile-hero-card {
+  background: rgba(255, 255, 255, 0.84) !important;
+  border-color: var(--pf-border) !important;
+}
+[data-theme='light'] .pf-inner input,
+[data-theme='light'] .pf-inner textarea,
+[data-theme='light'] .pf-inner select,
+[data-theme='light'] .profile-hero input,
+[data-theme='light'] .profile-hero textarea {
+  color: var(--pf-text) !important;
+  background: var(--input-bg) !important;
+  border-color: var(--input-border) !important;
+}
+[data-theme='light'] .pf-inner input::placeholder,
+[data-theme='light'] .pf-inner textarea::placeholder {
+  color: var(--pf-text-subtle) !important;
+}
+
+/* APK-темы (data-apk-theme на <html>): те же pf-токены и поверхности профиля.
+   Светлая/AMOLED перекрывают тёмные инлайн-стили профиля, не трогая остальные
+   экраны (у них свои токены в styles-native.css). */
+html.app-native[data-apk-theme='light'] {
+  --pf-bg: rgba(255, 255, 255, 0.82);
+  --pf-bg-solid: #ffffff;
+  --pf-border: rgba(11, 21, 38, 0.14);
+  --pf-border-hover: rgba(11, 21, 38, 0.28);
+  --pf-text: #0b1526;
+  --pf-text-muted: rgba(11, 21, 38, 0.74);
+  --pf-text-subtle: rgba(11, 21, 38, 0.68);
+}
+html.app-native[data-apk-theme='amoled'] {
+  --pf-bg: rgba(0, 0, 0, 0.72);
+  --pf-bg-solid: #000000;
+  --pf-border: rgba(255, 255, 255, 0.12);
+  --pf-border-hover: rgba(255, 255, 255, 0.22);
+  --pf-text: #f4f7ff;
+  --pf-text-muted: rgba(244, 247, 255, 0.68);
+  --pf-text-subtle: rgba(244, 247, 255, 0.52);
+}
+html.app-native[data-apk-theme='light'] .pf-inner,
+html.app-native[data-apk-theme='light'] .profile-inner {
+  color: #0b1526;
+}
+html.app-native[data-apk-theme='light'] .pf-head,
+html.app-native[data-apk-theme='light'] .profile-head {
+  background: rgba(238, 242, 246, 0.92) !important;
+  border-color: rgba(11, 21, 38, 0.14) !important;
+  color: #0b1526 !important;
+}
+html.app-native[data-apk-theme='light'] .pf-head-title,
+html.app-native[data-apk-theme='light'] .profile-hero-name {
+  color: #0b1526 !important;
+}
+html.app-native[data-apk-theme='light'] .pf-subnav-btn {
+  color: rgba(11, 21, 38, 0.72) !important;
+}
+html.app-native[data-apk-theme='light'] .pf-subnav-btn[data-active='true'] {
+  color: #3a7300 !important;
+  background: rgba(58, 115, 0, 0.14) !important;
+}
+html.app-native[data-apk-theme='light'] .profile-reports-item,
+html.app-native[data-apk-theme='light'] .profile-reports-tab {
+  background: #ffffff !important;
+  border-color: rgba(11, 21, 38, 0.14) !important;
+  color: #0b1526 !important;
+}
+html.app-native[data-apk-theme='light'] .pf-hero-glass,
+html.app-native[data-apk-theme='light'] .pf-hero-card,
+html.app-native[data-apk-theme='light'] .profile-hero-card {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(11, 21, 38, 0.14) !important;
+}
+html.app-native[data-apk-theme='light'] .pf-inner input,
+html.app-native[data-apk-theme='light'] .pf-inner textarea,
+html.app-native[data-apk-theme='light'] .pf-inner select {
+  color: #0b1526 !important;
+  background: rgba(11, 21, 38, 0.05) !important;
+  border-color: rgba(11, 21, 38, 0.18) !important;
+}
+html.app-native[data-apk-theme='light'] .pf-inner input::placeholder,
+html.app-native[data-apk-theme='light'] .pf-inner textarea::placeholder {
+  color: rgba(11, 21, 38, 0.66) !important;
+}
+html.app-native[data-apk-theme='amoled'] .pf-head,
+html.app-native[data-apk-theme='amoled'] .profile-head {
+  background: #000000 !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+html.app-native[data-apk-theme='amoled'] .profile-reports-item {
+  background: #050505 !important;
 }
 
 /* ─── Плавающая pill-навигация ─── */

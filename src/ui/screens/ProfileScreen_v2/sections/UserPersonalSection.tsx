@@ -8,6 +8,16 @@ import { useProfileSection, useProfileRefresh, updateProfile } from '../../../..
 import { useSectionState } from '../hooks/useSectionState';
 import { AccordionSection, FieldRow, PopupValueEditor, colors, withAlpha } from '../ui';
 import { NativeIcon } from '../../../native/NativeIcons';
+import {
+  formatWeight,
+  heightInputUnitLabel,
+  lengthFromDisplay,
+  lengthToDisplay,
+  normalizeProfileUnits,
+  weightFromDisplay,
+  weightToDisplay,
+  weightUnitLabel,
+} from '../../../../core/profile-units';
 
 const BLOOD_TYPES: { id: string; label: string }[] = [
   { id: 'I+', label: 'I (резус +)' },
@@ -28,6 +38,8 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
   const [personal, updatePersonal] = useSectionState('personal');
   const [system, setSystem] = useProfileSection('system');
   const profile = useProfileRefresh();
+  const units = normalizeProfileUnits((system as { preferredUnits?: unknown } | undefined)?.preferredUnits);
+  const imperial = units === 'imperial';
 
   const filled = [personal.age, personal.sex, personal.height, personal.weight, personal.bodyFat].filter(
     (v) => v !== undefined && v !== null && v !== 0,
@@ -72,23 +84,24 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
         />
         <PopupValueEditor
           label="Рост"
-          value={personal.height}
-          unit="см"
+          value={personal.height != null ? lengthToDisplay(personal.height, units) : undefined}
+          unit={heightInputUnitLabel(units)}
           type="number"
-          min={100}
-          max={250}
-          onChange={(v) => updatePersonal({ height: v ?? undefined })}
+          min={imperial ? 39 : 100}
+          max={imperial ? 99 : 250}
+          step={0.1}
+          onChange={(v) => updatePersonal({ height: typeof v === 'number' ? lengthFromDisplay(v, units) : undefined })}
           placeholder="—"
         />
         <PopupValueEditor
           label="Вес"
-          value={personal.weight}
-          unit="кг"
+          value={personal.weight != null ? weightToDisplay(personal.weight, units) : undefined}
+          unit={weightUnitLabel(units)}
           type="number"
-          min={30}
-          max={250}
+          min={imperial ? 66 : 30}
+          max={imperial ? 551 : 250}
           step={0.1}
-          onChange={(v) => updatePersonal({ weight: v ?? undefined })}
+          onChange={(v) => updatePersonal({ weight: typeof v === 'number' ? weightFromDisplay(v, units) : undefined })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -124,42 +137,54 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
         <FieldRow cols={4}>
           <PopupValueEditor
             label="Размах рук"
-            value={personal.armSpanCm}
-            unit="см"
+            value={personal.armSpanCm != null ? lengthToDisplay(personal.armSpanCm, units) : undefined}
+            unit={heightInputUnitLabel(units)}
             type="number"
-            min={120}
-            max={230}
-            onChange={(v) => updatePersonal({ armSpanCm: v ?? undefined })}
+            min={imperial ? 47 : 120}
+            max={imperial ? 91 : 230}
+            step={0.1}
+            onChange={(v) =>
+              updatePersonal({ armSpanCm: typeof v === 'number' ? lengthFromDisplay(v, units) : undefined })
+            }
             placeholder="—"
           />
           <PopupValueEditor
             label="Ширина плеч (биакром.)"
-            value={personal.shoulderWidthCm}
-            unit="см"
+            value={personal.shoulderWidthCm != null ? lengthToDisplay(personal.shoulderWidthCm, units) : undefined}
+            unit={heightInputUnitLabel(units)}
             type="number"
-            min={30}
-            max={60}
-            onChange={(v) => updatePersonal({ shoulderWidthCm: v ?? undefined })}
+            min={imperial ? 12 : 30}
+            max={imperial ? 24 : 60}
+            step={0.1}
+            onChange={(v) =>
+              updatePersonal({ shoulderWidthCm: typeof v === 'number' ? lengthFromDisplay(v, units) : undefined })
+            }
             placeholder="—"
           />
           <PopupValueEditor
             label="Длина бедра"
-            value={personal.femurLengthCm}
-            unit="см"
+            value={personal.femurLengthCm != null ? lengthToDisplay(personal.femurLengthCm, units) : undefined}
+            unit={heightInputUnitLabel(units)}
             type="number"
-            min={30}
-            max={70}
-            onChange={(v) => updatePersonal({ femurLengthCm: v ?? undefined })}
+            min={imperial ? 12 : 30}
+            max={imperial ? 28 : 70}
+            step={0.1}
+            onChange={(v) =>
+              updatePersonal({ femurLengthCm: typeof v === 'number' ? lengthFromDisplay(v, units) : undefined })
+            }
             placeholder="—"
           />
           <PopupValueEditor
             label="Длина торса"
-            value={personal.torsoLengthCm}
-            unit="см"
+            value={personal.torsoLengthCm != null ? lengthToDisplay(personal.torsoLengthCm, units) : undefined}
+            unit={heightInputUnitLabel(units)}
             type="number"
-            min={30}
-            max={80}
-            onChange={(v) => updatePersonal({ torsoLengthCm: v ?? undefined })}
+            min={imperial ? 12 : 30}
+            max={imperial ? 31 : 80}
+            step={0.1}
+            onChange={(v) =>
+              updatePersonal({ torsoLengthCm: typeof v === 'number' ? lengthFromDisplay(v, units) : undefined })
+            }
             placeholder="—"
           />
         </FieldRow>
@@ -226,11 +251,17 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
               lineHeight: 1.45,
             }}
           >
-            {personal.armSpanCm - personal.height > 5
-              ? `🦴 Длинные руки +${Math.round(personal.armSpanCm - personal.height)} см → рекомендуем узкий хват (1.0×) + прижатые локти`
-              : personal.armSpanCm - personal.height < -5
-                ? `🦴 Короткие руки ${Math.round(personal.armSpanCm - personal.height)} см → шире хват + разведённые локти`
-                : '🦴 Пропорциональное сложение — баланс 45–60°'}
+            {(() => {
+              const diffCm = personal.armSpanCm - personal.height;
+              const limit = imperial ? 2 : 5;
+              const shown = lengthToDisplay(diffCm, units);
+              const lenUnit = heightInputUnitLabel(units);
+              return diffCm > limit
+                ? `🦴 Длинные руки +${shown} ${lenUnit} → рекомендуем узкий хват (1.0×) + прижатые локти`
+                : diffCm < -limit
+                  ? `🦴 Короткие руки ${shown} ${lenUnit} → шире хват + разведённые локти`
+                  : '🦴 Пропорциональное сложение — баланс 45–60°';
+            })()}
           </div>
         )}
       </div>
@@ -351,7 +382,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
                       ТОЩАЯ МАССА
                     </span>
                     <b style={{ color: colors.green, fontSize: 17, fontVariantNumeric: 'tabular-nums' }}>
-                      {lbm.toFixed(1)} кг
+                      {formatWeight(lbm, units)}
                     </b>
                   </span>
                   <span

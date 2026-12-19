@@ -93,9 +93,9 @@ describe('ProfileSettingsTab phone section', () => {
     expect(screen.getByText('4.1 Системные')).not.toBeNull();
     expect(screen.getByText('4.2 Экспорт / Импорт')).not.toBeNull();
     expect(screen.getByText('4.3 Сброс')).not.toBeNull();
-    // В 4.1 больше нет мёртвых контролов без читателей.
+    // В 4.1 единицы измерения — рабочий контрол; мёртвых privacy/штрафа нет.
     fireEvent.click(screen.getByRole('button', { name: /4\.1 Системные/ }));
-    expect(screen.queryByText('Единицы измерения')).toBeNull();
+    expect(screen.getByText('Единицы измерения')).not.toBeNull();
     expect(screen.queryByText('Приватность')).toBeNull();
     expect(screen.queryByText('Игнорировать штраф без анализов')).toBeNull();
   });

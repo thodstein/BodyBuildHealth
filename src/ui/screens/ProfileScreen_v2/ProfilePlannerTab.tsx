@@ -92,6 +92,7 @@ import {
   removeCoachUserList,
   renameCoachUserList,
   writeCoachUserListsChecked,
+  type CoachUserList,
   type CoachUserListStore,
   coachTaskPriority,
   coachTaskRepeat,
@@ -754,6 +755,9 @@ export const ProfilePlannerTab: React.FC<{
   const initialAthleteAppliedRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  // Drag-and-drop задач: id перетаскиваемой и подсветка колонки-цели.
+  const [dragTaskId, setDragTaskId] = useState<string | null>(null);
+  const [dragOverList, setDragOverList] = useState<string | null>(null);
   // Удаление сохранённого фильтра тоже подтверждается вторым кликом (без native confirm).
   const [confirmFilterDeleteId, setConfirmFilterDeleteId] = useState<string | null>(null);
   // Импорт задач: сначала читаем и проверяем файл, затем подтверждение.
@@ -2455,6 +2459,97 @@ export const ProfilePlannerTab: React.FC<{
     apply(moveCoachTask(store, t.id, target));
   };
 
+  /* ── Drag-and-drop: задачи между списками/днями и порядок в дне ────── */
+
+  const readDraggedTaskId = (e: React.DragEvent): string => {
+    const dt = e.dataTransfer as DataTransfer | null | undefined;
+    let fromDt = '';
+    try {
+      fromDt = dt && typeof dt.getData === 'function' ? dt.getData('text/plain') : '';
+    } catch {
+      fromDt = '';
+    }
+    return dragTaskId || fromDt || '';
+  };
+
+  const startTaskDrag = (e: React.DragEvent, t: CoachTask) => {
+    setDragTaskId(t.id);
+    try {
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', t.id);
+      }
+    } catch {
+      /* некоторые WebView не дают dataTransfer — id уже в state */
+    }
+  };
+
+  const finishTaskDrag = () => {
+    setDragTaskId(null);
+    setDragOverList(null);
+  };
+
+  const moveTaskToList = (taskId: string, targetList: CoachTaskList): boolean => {
+    const task = store.items.find((t) => t.id === taskId);
+    if (!task) return false;
+    if (coachTaskList(task) === targetList) return false;
+    if (!apply(updateCoachTask(store, taskId, { list: targetList }))) return false;
+    if (filterList !== 'all' && filterList !== targetList) setFilterList('all');
+    setError(null);
+    return true;
+  };
+
+  const dropTaskOnList = (e: React.DragEvent, targetList: CoachTaskList) => {
+    e.preventDefault();
+    const id = readDraggedTaskId(e);
+    finishTaskDrag();
+    if (id) moveTaskToList(id, targetList);
+  };
+
+  const dropTaskOnTask = (e: React.DragEvent, targetId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const id = readDraggedTaskId(e);
+    finishTaskDrag();
+    if (!id || id === targetId) return;
+    const dragged = store.items.find((t) => t.id === id);
+    const target = store.items.find((t) => t.id === targetId);
+    if (!dragged || !target) return;
+    let next = store;
+    const targetList = coachTaskList(target);
+    if (coachTaskList(dragged) !== targetList) {
+      next = updateCoachTask(next, id, { list: targetList });
+    }
+    next = reorderCoachTasks(next, id, targetId);
+    if (next === store) return;
+    if (!apply(next)) return;
+    if (filterList !== 'all' && filterList !== targetList) setFilterList('all');
+    setError(null);
+  };
+
+  const dropTaskOnDate = (e: React.DragEvent, date: string) => {
+    e.preventDefault();
+    const id = readDraggedTaskId(e);
+    finishTaskDrag();
+    if (!id || !isIsoDate(date)) return;
+    const task = store.items.find((t) => t.id === id);
+    if (!task || task.date === date) return;
+    const next = moveCoachTask(store, id, date);
+    if (next === store || !apply(next)) return;
+    setError(null);
+    // Если умный список/фильтр скрыл бы перенесённую задачу — показываем день.
+    if (
+      smart === 'overdue' ||
+      smart === 'done' ||
+      (smart === 'today' && date !== today) ||
+      (smart === 'tomorrow' && date !== shiftIsoDate(today, 1)) ||
+      (smart === 'next7' && (date < today || date > shiftIsoDate(today, 6)))
+    ) {
+      setSmart('all');
+    }
+    if (date !== selected) selectIso(date);
+  };
+
   /**
    * Snooze разового напоминания задачи: дата и время самой задачи не меняются,
    * откладывается только ближайшее срабатывание (`he_notify_snooze_v1`).
@@ -2579,6 +2674,15 @@ export const ProfilePlannerTab: React.FC<{
         data-task-id={t.id}
         data-done={t.done}
         data-pinned={t.pinned === true}
+        data-draggable="true"
+        data-dragging={dragTaskId === t.id}
+        draggable
+        onDragStart={(e) => startTaskDrag(e, t)}
+        onDragEnd={finishTaskDrag}
+        onDragOver={(e) => {
+          if (dragTaskId && dragTaskId !== t.id) e.preventDefault();
+        }}
+        onDrop={(e) => dropTaskOnTask(e, t.id)}
         style={{
           display: 'flex',
           alignItems: 'flex-start',
@@ -3102,6 +3206,10 @@ export const ProfilePlannerTab: React.FC<{
                     type="button"
                     className="pf-focus"
                     onClick={() => selectIso(cell.iso)}
+                    onDragOver={(e) => {
+                      if (dragTaskId) e.preventDefault();
+                    }}
+                    onDrop={(e) => dropTaskOnDate(e, cell.iso)}
                     aria-label={`${cell.iso}${count ? `, задач: ${count}` : ''}${autoCount ? `, событий: ${autoCount}` : ''}`}
                     aria-pressed={isSelected}
                     data-planner="cell"
@@ -4215,12 +4323,23 @@ export const ProfilePlannerTab: React.FC<{
           >
             {allListIds.map((listId) => {
               const items = renderedTasks.filter((t) => coachTaskList(t) === listId);
+              const dragOver = dragOverList === listId;
               return (
                 <div
                   key={listId}
                   data-planner="kanban-column"
                   data-list={listId}
                   data-count={items.length}
+                  data-drag-over={dragOver}
+                  onDragOver={(e) => {
+                    if (!dragTaskId) return;
+                    e.preventDefault();
+                    if (dragOverList !== listId) setDragOverList(listId);
+                  }}
+                  onDragLeave={(e) => {
+                    if (e.currentTarget === e.target && dragOverList === listId) setDragOverList(null);
+                  }}
+                  onDrop={(e) => dropTaskOnList(e, listId)}
                   style={{
                     flex: '0 0 236px',
                     display: 'flex',
@@ -4228,8 +4347,8 @@ export const ProfilePlannerTab: React.FC<{
                     gap: 8,
                     padding: 8,
                     borderRadius: 12,
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    background: 'rgba(255,255,255,0.02)',
+                    border: `1px solid ${dragOver ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.08)'}`,
+                    background: dragOver ? withAlpha(BLUE, '12') : 'rgba(255,255,255,0.02)',
                   }}
                 >
                   <div
@@ -4328,6 +4447,10 @@ export const ProfilePlannerTab: React.FC<{
                   data-auto-count={g.auto.length}
                   data-selected={isSelectedDay}
                   data-today={g.date === today}
+                  onDragOver={(e) => {
+                    if (dragTaskId) e.preventDefault();
+                  }}
+                  onDrop={(e) => dropTaskOnDate(e, g.date)}
                   style={{
                     display: 'flex',
                     flexDirection: 'column',

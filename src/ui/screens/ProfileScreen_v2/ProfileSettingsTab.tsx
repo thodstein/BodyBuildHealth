@@ -13,6 +13,7 @@ import {
 } from '../../../core/profile-manager';
 import { getDefaultSettings, type UnifiedSettings, type UserProfile, type UserRole } from '../../../core/types';
 import { clearProfileDiaryStorage } from './profile-reset';
+import { normalizeProfileUnits } from '../../../core/profile-units';
 import { AccordionSection, FieldRow, PopupValueEditor, colors, withAlpha } from './ui';
 import { NativeIcon } from '../../native/NativeIcons';
 import { isNativeApp } from '../../../core/app-platform';
@@ -1119,6 +1120,26 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             placeholder="Имя"
           />
         </FieldRow>
+        <FieldRow cols={2}>
+          <PopupValueEditor
+            label="Единицы измерения"
+            value={normalizeProfileUnits(system.preferredUnits)}
+            type="select"
+            options={[
+              { id: 'metric', label: 'Метрические (кг, см)' },
+              { id: 'imperial', label: 'Имперские (lb, ft/in)' },
+            ]}
+            onChange={(v) => update({ preferredUnits: normalizeProfileUnits(v) })}
+            placeholder="Метрические"
+          />
+        </FieldRow>
+        <div
+          data-settings="units-hint"
+          style={{ marginTop: 8, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
+        >
+          Влияет на показ и ввод веса/роста в профиле (герой, «Основное», «Цели»). В дневниках, отчётах и бэкапах
+          значения по-прежнему хранятся в кг и см — пересчёт только при отображении.
+        </div>
       </AccordionSection>
 
       <AccordionSection

@@ -7,11 +7,13 @@ import { makeAlpha } from '../../native/accent';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 
 export const colors = {
-  bg: 'rgba(28,28,32,0.65)',
-  bgSolid: '#1c1c20',
-  border: 'rgba(255,255,255,0.10)',
-  borderHover: 'rgba(255,255,255,0.20)',
-  text: '#fff',
+  // Поверхности/текст — через --pf-*: тёмная тема берёт fallback, а web light
+  // ([data-theme='light']) и APK light/amoled перекрывают токены в styles*.css.
+  bg: 'var(--pf-bg, rgba(28,28,32,0.65))',
+  bgSolid: 'var(--pf-bg-solid, #1c1c20)',
+  border: 'var(--pf-border, rgba(255,255,255,0.10))',
+  borderHover: 'var(--pf-border-hover, rgba(255,255,255,0.20))',
+  text: 'var(--pf-text, #fff)',
   // WCAG 2.2 AA для мелких подписей 10–11px на bgSolid #1c1c20 и фоне #0a0a0d:
   // textMuted 0.68 — 8.42:1 / 9.19:1, textSubtle 0.52 — 5.47:1 / 5.69:1.
   // Иерархия сохранена: text (#fff) > textMuted (0.68) > textSubtle (0.52).

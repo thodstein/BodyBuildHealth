@@ -198,10 +198,11 @@ describe('секция «Уведомления»', () => {
     expect(document.querySelectorAll('.native-feature-icon').length).toBeGreaterThanOrEqual(4);
   });
 
-  it('§4.1: мёртвые контролы убраны, Monte Carlo и имя на месте', () => {
+  it('§4.1: единицы измерения вернулись рабочим контролом, мёртвые privacy/штраф убраны', () => {
     render(<ProfileSettingsTab />);
     fireEvent.click(screen.getByRole('button', { name: /4\.1 Системные/ }));
-    expect(screen.queryByText('Единицы измерения')).toBeNull();
+    expect(screen.getByText('Единицы измерения')).not.toBeNull();
+    expect(screen.getByText(/Влияет на показ и ввод веса\/роста/)).not.toBeNull();
     expect(screen.queryByText('Приватность')).toBeNull();
     expect(screen.queryByText('Игнорировать штраф без анализов')).toBeNull();
     expect(screen.getByText('Monte Carlo прогонов')).not.toBeNull();

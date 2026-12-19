@@ -9,6 +9,13 @@ import { NativeIcon } from '../../../native/NativeIcons';
 import { toastStore } from '../../../../core/toast';
 import { readLatestDiaryWeight } from '../profile-completeness';
 import { applyWeightGoalMeta, DIARY_GOALS_KEY } from '../weight-goal-meta';
+import {
+  formatWeight,
+  normalizeProfileUnits,
+  weightFromDisplay,
+  weightToDisplay,
+  weightUnitLabel,
+} from '../../../../core/profile-units';
 
 /** Целевой вес из дневника веса (`he_diary_goals.weightKg`) — лёгкое чтение. */
 function readDiaryWeightGoal(): number | undefined {
@@ -63,6 +70,9 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
   // Тот же честный источник, что и в «1.1 Личные данные»: на чистой установке
   // не показываем демо-вес 70 кг как текущий (seed тренера при этом виден).
   const [personal] = useSectionState('personal');
+  const [system] = useSectionState('system');
+  const units = normalizeProfileUnits((system as { preferredUnits?: unknown } | undefined)?.preferredUnits);
+  const imperial = units === 'imperial';
   // Свежий вес из дневника важнее устаревшего personal.weight; цель зеркалится
   // с he_diary_goals.weightKg, если в профиле ещё не задана.
   const [diaryWeight, setDiaryWeight] = useState<number | null>(() => readLatestDiaryWeight());
@@ -146,14 +156,14 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
         />
         <PopupValueEditor
           label="Целевой вес"
-          value={targetWeight}
-          unit="кг"
+          value={targetWeight != null ? weightToDisplay(targetWeight, units) : undefined}
+          unit={weightUnitLabel(units)}
           type="number"
-          min={30}
-          max={250}
+          min={imperial ? 66 : 30}
+          max={imperial ? 551 : 250}
           step={0.5}
           onChange={(v) => {
-            const next = typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined;
+            const next = typeof v === 'number' && Number.isFinite(v) && v > 0 ? weightFromDisplay(v, units) : undefined;
             // Семантика цели по весу: при установке/смене — weightKg + startWeight
             // (последний вес дневника) + createdAt, при очистке — снять всё и в
             // профиле; при той же цели метаданные не перезаписываются.
@@ -257,7 +267,9 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              {delta > 0 ? `До цели: набрать ${delta} кг` : `До цели: сбросить ${Math.abs(delta)} кг`}
+              {delta > 0
+                ? `До цели: набрать ${formatWeight(delta, units)}`
+                : `До цели: сбросить ${formatWeight(Math.abs(delta), units)}`}
             </div>
             <div
               style={{
@@ -267,7 +279,8 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              Текущий вес: {currentWeight} кг → цель: {targetWeight} кг
+              Текущий вес: {currentWeight != null ? formatWeight(currentWeight, units) : '—'} → цель:{' '}
+              {targetWeight != null ? formatWeight(targetWeight, units) : '—'}
             </div>
           </div>
         </div>

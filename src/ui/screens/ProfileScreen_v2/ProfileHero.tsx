@@ -24,6 +24,7 @@ import {
 import { onAnyProfileChange } from '../../../core/profile-events';
 import { localIsoDate } from '../../../core/local-date';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
+import { formatWeight, normalizeProfileUnits } from '../../../core/profile-units';
 import { colors, withAlpha } from './ui';
 import { COMPLETENESS_FIELDS, calcProfileGap, openProfileSection, readLatestDiaryWeight } from './profile-completeness';
 import { coachSummary, readCoachState } from '../../../engines/coach/coach-mode.engine';
@@ -358,10 +359,11 @@ export const ProfileHero: React.FC<{
 
   const sexIcon = p.sex === 'female' ? '♀' : p.sex === 'male' ? '♂' : '';
 
+  const units = normalizeProfileUnits(settings.system?.preferredUnits);
   const effectiveWeight = diaryWeight ?? p.weight;
   const parts: string[] = [];
   if (p.age) parts.push(`${p.age} лет`);
-  if (effectiveWeight) parts.push(`${effectiveWeight} кг`);
+  if (effectiveWeight) parts.push(formatWeight(Number(effectiveWeight), units));
   if (p.bodyFat) parts.push(`${p.bodyFat}% жира`);
   const goalCode = tr.primaryGoal || goals.primaryGoal || '';
   const goalLabel = goalCode ? GOAL_LABELS[goalCode] || goalCode : '';
