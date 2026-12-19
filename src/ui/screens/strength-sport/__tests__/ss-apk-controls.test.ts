@@ -8,7 +8,7 @@
  * move-week/day-*, phase-title-*, dup-week-logs-*, plan-build-warnings-toggle,
  * plan-validation-toggle, safety-override*, log-progress-csv/print/history/import*,
  * fill-previous-*, repeat-workout, set-prev-value, event-goal-*, pain-*-zero,
- * superset-toggle).
+ * superset-toggle, superset-add-next).
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -129,6 +129,7 @@ const WAVE_CONTROLS: Array<{ file: string; buttons: string[]; fields: string[] }
       'safety-override-ok',
       'safety-override-cancel',
       'superset-toggle',
+      'superset-add-next',
     ],
     fields: ['copy-exercise-filter', 'phase-title-input'],
   },

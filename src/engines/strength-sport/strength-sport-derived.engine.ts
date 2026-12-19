@@ -49,6 +49,58 @@ function collectStrongmanProjectionEventIds(plan: StrengthSportPlan): string[] {
   return tagged.length ? tagged : collect();
 }
 
+type MockStrategySS = 'conservative' | 'balanced' | 'aggressive';
+
+function isMockStrategySS(v: unknown): v is MockStrategySS {
+  return v === 'conservative' || v === 'balanced' || v === 'aggressive';
+}
+
+/** Валидные id соревновательных ивентов стронга (порядок сохраняется, дубли убираются). */
+function validStrongmanEventIdsOf(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const id of raw) {
+    if (typeof id === 'string' && id.length > 0 && isStrongmanMockEventId(id) && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+/**
+ * Волна 22 (B-7): слияние снимка пользовательских параметров проекционной mock-карточки ТА.
+ * Обновляет только присутствующие валидные поля (отсутствующие/пустые не затирают meta).
+ */
+function mergeMockMeetMeta(
+  prev: StrengthSportPlan['mockMeetProjectedMeta'],
+  source: { note?: unknown; strategy?: unknown; entryTotalKg?: unknown },
+): StrengthSportPlan['mockMeetProjectedMeta'] {
+  const out: NonNullable<StrengthSportPlan['mockMeetProjectedMeta']> =
+    prev && typeof prev === 'object' ? { ...prev } : {};
+  if (typeof source.note === 'string' && source.note.trim() !== '') out.note = source.note;
+  if (isMockStrategySS(source.strategy)) out.strategy = source.strategy;
+  if (typeof source.entryTotalKg === 'number' && Number.isFinite(source.entryTotalKg)) {
+    out.entryTotalKg = source.entryTotalKg;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * Волна 22 (B-7): слияние снимка пользовательских параметров проекционной strongman-mock-карточки.
+ * eventIds фильтруются до известных ивентов стронга; пустые списки не затирают ранее сохранённые.
+ */
+function mergeStrongmanMockMeta(
+  prev: StrengthSportPlan['strongmanMockProjectedMeta'],
+  source: { note?: unknown; strategy?: unknown; eventIds?: unknown },
+): StrengthSportPlan['strongmanMockProjectedMeta'] {
+  const out: NonNullable<StrengthSportPlan['strongmanMockProjectedMeta']> =
+    prev && typeof prev === 'object' ? { ...prev } : {};
+  if (typeof source.note === 'string' && source.note.trim() !== '') out.note = source.note;
+  if (isMockStrategySS(source.strategy)) out.strategy = source.strategy;
+  const ids = validStrongmanEventIdsOf(source.eventIds);
+  if (ids.length) out.eventIds = ids;
+  if (out.eventIds) out.eventIds = [...out.eventIds];
+  return Object.keys(out).length ? out : undefined;
+}
+
 export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSportPlan {
   // Прогноз — ДО mock-карточек и заявок: при attemptBasis='projected' и mock-проекции,
   // и wlMeetPlan берут projectedMax, и после смены ПМ/калибровки он должен быть новым.
@@ -93,24 +145,40 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
         }
       }
     } else {
-      const eventIds = Array.isArray(prevStrongmanMock.events)
-        ? prevStrongmanMock.events
-            .map((e) => (e && typeof e === 'object' ? e.id : undefined))
-            .filter((id): id is string => typeof id === 'string' && id.length > 0)
+      // Волна 22 (B-7): проекционная карточка стронга — сохраняем пользовательские
+      // note/strategy/eventIds в strongmanMockProjectedMeta (переживают погасание в null).
+      const rawEventIds = Array.isArray(prevStrongmanMock.events)
+        ? prevStrongmanMock.events.map((e) => (e && typeof e === 'object' ? e.id : undefined))
         : [];
+      let smMeta = mergeStrongmanMockMeta(plan.strongmanMockProjectedMeta, {
+        note: prevStrongmanMock.note,
+        strategy: prevStrongmanMock.strategy,
+        eventIds: rawEventIds,
+      });
+      if (smMeta) plan.strongmanMockProjectedMeta = smMeta;
+      const eventIds = smMeta?.eventIds?.length ? smMeta.eventIds : validStrongmanEventIdsOf(rawEventIds);
       if (eventIds.length) {
         try {
-          const next = buildStrongmanMock(attemptMax, eventIds, prevStrongmanMock.strategy ?? strategy);
+          const effStrategy = smMeta?.strategy ?? prevStrongmanMock.strategy ?? strategy;
+          const next = buildStrongmanMock(attemptMax, eventIds, effStrategy);
           if (next) {
             // Заметка карточки (в т.ч. авторская «проекция для параметрического пика») сохраняется.
-            if (prevStrongmanMock.note) next.note = prevStrongmanMock.note;
+            const effNote = smMeta?.note ?? prevStrongmanMock.note;
+            if (effNote) next.note = effNote;
+            smMeta = mergeStrongmanMockMeta(smMeta, {
+              note: next.note,
+              strategy: next.strategy,
+              eventIds: next.events.map((e) => e.id),
+            });
+            if (smMeta) plan.strongmanMockProjectedMeta = smMeta;
             // Если проекция не изменилась (например, правили только неделю), не плодим новый объект.
             if (JSON.stringify(next) !== JSON.stringify(prevStrongmanMock)) plan.strongmanMock = next;
           } else {
             // ПМ обнулены/не заданы — buildStrongmanMock честно null: проекционная
             // карточка со старыми весами гаснет, её rationale-строка удаляется
-            // (чужие строки не трогаем).
+            // (чужие строки не трогаем). meta с пользовательскими параметрами сохраняется.
             plan.strongmanMock = null;
+            if (smMeta) plan.strongmanMockProjectedMeta = smMeta;
             if (Array.isArray(plan.rationale)) {
               plan.rationale = plan.rationale.filter(
                 (r) =>
@@ -126,19 +194,27 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
       }
     }
   } else if (plan.strongmanMockProjected === true) {
-    // Волна 21 (B-7): проекционная карточка стронга погасла при обнулённых ПМ
-    // (buildStrongmanMock → null), но якорь strongmanMockProjected сохранился.
-    // ПМ снова валидны — пересобираем проекцию от нового attemptMax/стратегии
-    // builder (inputSnapshot.contestStrategy) и eventIds текущих недель. Заметка/
-    // пользовательские переопределения проекции после null невосстановимы —
-    // остаётся стандартная заметка buildStrongmanMock; якорь не снимаем, чтобы
-    // цепочка 0 → ПМ → 0 → ПМ работала.
+    // Волна 22 (B-7): проекционная карточка стронга погасла при обнулённых ПМ
+    // (buildStrongmanMock → null), но якорь strongmanMockProjected и meta сохранились.
+    // ПМ снова валидны — пересобираем проекцию от нового attemptMax + сохранённых
+    // meta.eventIds/strategy/note (приоритетнее inputSnapshot); eventIds текущих
+    // недель — только фолбэк, если meta нет. Якорь не снимаем (цепочка 0 → ПМ → 0 → ПМ).
     try {
-      const eventIds = collectStrongmanProjectionEventIds(plan);
+      const meta = plan.strongmanMockProjectedMeta;
+      const metaEventIds = validStrongmanEventIdsOf(meta?.eventIds);
+      const eventIds = metaEventIds.length ? metaEventIds : collectStrongmanProjectionEventIds(plan);
       if (eventIds.length) {
-        const next = buildStrongmanMock(attemptMax, eventIds, plan.inputSnapshot?.contestStrategy || 'balanced');
+        const effStrategy = meta?.strategy ?? (strategy || 'balanced');
+        const next = buildStrongmanMock(attemptMax, eventIds, effStrategy);
         if (next) {
+          if (meta?.note) next.note = meta.note;
           plan.strongmanMock = next;
+          const nextMeta = mergeStrongmanMockMeta(meta, {
+            note: next.note,
+            strategy: next.strategy,
+            eventIds: next.events.map((e) => e.id),
+          });
+          if (nextMeta) plan.strongmanMockProjectedMeta = nextMeta;
           const compDate = plan.inputSnapshot?.competitionDate;
           if (
             typeof compDate === 'string' &&
@@ -211,17 +287,35 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
   } else if (prevMockMeet) {
     // Проекционная карточка по ПМ (без недели-источника).
     try {
-      const next = buildMockMeet(attemptMax, prevMockMeet.strategy ?? strategy, plan.inputSnapshot?.entryTotalKg);
+      // Волна 22 (B-7): снимок пользовательских параметров в mockMeetProjectedMeta
+      // (note/strategy/entryTotalKg) — переживает погасание в null; meta приоритетнее
+      // дефолтов inputSnapshot. Кастомная разминка переносится при том же opener.
+      let mmMeta = mergeMockMeetMeta(plan.mockMeetProjectedMeta, {
+        note: prevMockMeet.note,
+        strategy: prevMockMeet.strategy,
+        entryTotalKg: plan.mockMeetProjectedMeta?.entryTotalKg ?? plan.inputSnapshot?.entryTotalKg,
+      });
+      if (mmMeta) plan.mockMeetProjectedMeta = mmMeta;
+      const effStrategy = mmMeta?.strategy ?? prevMockMeet.strategy ?? strategy;
+      const effEntryTotal = mmMeta?.entryTotalKg ?? plan.inputSnapshot?.entryTotalKg;
+      const next = buildMockMeet(attemptMax, effStrategy, effEntryTotal);
       if (next) {
         // Заметка и пользовательская разминка сохраняются; но при смене opener разминка
         // должна соответствовать новым попыткам, поэтому переносим её только при том же opener.
-        if (prevMockMeet.note) next.note = prevMockMeet.note;
+        if (mmMeta?.note) next.note = mmMeta.note;
+        else if (prevMockMeet.note) next.note = prevMockMeet.note;
         if (prevMockMeet.snatchWarmup && prevMockMeet.snatch?.[0] === next.snatch[0]) {
           next.snatchWarmup = prevMockMeet.snatchWarmup;
         }
         if (prevMockMeet.cleanJerkWarmup && prevMockMeet.cleanJerk?.[0] === next.cleanJerk[0]) {
           next.cleanJerkWarmup = prevMockMeet.cleanJerkWarmup;
         }
+        mmMeta = mergeMockMeetMeta(mmMeta, {
+          note: next.note,
+          strategy: next.strategy,
+          entryTotalKg: effEntryTotal,
+        });
+        if (mmMeta) plan.mockMeetProjectedMeta = mmMeta;
         // Если проекция не изменилась (правили только неделю), не плодим новый объект.
         if (JSON.stringify(next) !== JSON.stringify(prevMockMeet)) {
           plan.mockMeetWarnings = next.warnings.length ? [...next.warnings] : undefined;
@@ -231,8 +325,10 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
         // ПМ рывка/толчка обнулены/не заданы — проекционная карточка по ПМ
         // честно гаснет (весов, которых в плане уже нет, она не показывает);
         // stale warnings/rationale про mock-старт убираем, чужие строки целы.
+        // meta с пользовательскими параметрами сохраняется для восстановления.
         plan.mockMeet = null;
         plan.mockMeetWarnings = undefined;
+        if (mmMeta) plan.mockMeetProjectedMeta = mmMeta;
         if (Array.isArray(plan.rationale)) {
           plan.rationale = plan.rationale.filter((r) => typeof r === 'string' && !r.startsWith('🏁 Mock-старт к '));
         }
@@ -241,20 +337,27 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
       /* проекция необязательна: оставляем прежнюю карточку */
     }
   } else if (plan.mockMeetProjected === true) {
-    // Волна 21 (B-7): проекционная карточка ТА погасла при обнулённых ПМ
-    // (mockMeet=null, якорь mockMeetProjected сохранён) — ПМ снова валидны,
-    // пересобираем проекцию от нового attemptMax + strategy/entryTotalKg
-    // builder (inputSnapshot). Заметка/разминка/переопределения проекции после
-    // null невосстановимы — карточка строится заново buildMockMeet; якорь
-    // остаётся true (цепочка 0 → ПМ → 0 → ПМ работает).
+    // Волна 22 (B-7): проекционная карточка ТА погасла при обнулённых ПМ
+    // (mockMeet=null, якорь mockMeetProjected и meta сохранились) — ПМ снова
+    // валидны, пересобираем проекцию от нового attemptMax + meta.strategy/
+    // entryTotalKg/note (приоритетнее дефолтов inputSnapshot). Якорь остаётся
+    // true (цепочка 0 → ПМ → 0 → ПМ работает). Разминка после null строится
+    // buildMockMeet заново от нового opener (в meta не храним — контракт meta:
+    // примитивы note/strategy/entryTotalKg).
     try {
-      const next = buildMockMeet(
-        attemptMax,
-        plan.inputSnapshot?.contestStrategy ?? strategy,
-        plan.inputSnapshot?.entryTotalKg,
-      );
+      const meta = plan.mockMeetProjectedMeta;
+      const effStrategy = meta?.strategy ?? (strategy || 'balanced');
+      const effEntryTotal = meta?.entryTotalKg ?? plan.inputSnapshot?.entryTotalKg;
+      const next = buildMockMeet(attemptMax, effStrategy, effEntryTotal);
       if (next) {
+        if (meta?.note) next.note = meta.note;
         plan.mockMeet = next;
+        const nextMeta = mergeMockMeetMeta(meta, {
+          note: next.note,
+          strategy: next.strategy,
+          entryTotalKg: effEntryTotal,
+        });
+        if (nextMeta) plan.mockMeetProjectedMeta = nextMeta;
         plan.mockMeetWarnings = next.warnings.length ? [...next.warnings] : undefined;
         const compDate = plan.inputSnapshot?.competitionDate;
         if (

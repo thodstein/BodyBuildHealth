@@ -817,6 +817,22 @@ OK, 0 page/React errors; Prettier по 90 изменённым/новым фай
 
 ---
 
+## 4o. Волна 22 — закрытие оставшихся follow-up (2026-12-20)
+
+После коммита волн 19–21 (`59ba4f4c9`) закрыты все остаточные follow-up из `TA-PLANNER-BACKLOG-2026-12.md` §6.4:
+F-5-остаток (event-сеты = 0 силового тоннажа в `plan-io` `sumWeekTonnage`/CSV-фолбэке, `plan-library.totalTonnageKg`,
+`ta-plan-audit`; `convertPlanWeights` для `mockMeetProjectedMeta.entryTotalKg`); F-7 UI (`superset-add-next` — расширение
+суперсета до 3–4 через UI, disabled-причины, occurrence, undo; маркер в `WAVE_CONTROLS` 58→59); B-7
+(`mockMeetProjectedMeta`/`strongmanMockProjectedMeta` — `note/strategy/entryTotalKg/eventIds` переживают погасание и
+пересборку проекции, приоритет над `inputSnapshot`, JSON/kg↔lb roundtrip; кастомная разминка TA после `null` в meta не
+хранится — задокументировано); B-27 визуальный прогон 390×844 и 1440×900 (Playwright, 12 скриншотов в
+`%TEMP%\opencode\wave22-visual\` + `report.json`: 6 состояний × 2 вьюпорта; overflow 0, page errors 0, фатальных console 0).
+Новых тест-файлов волны 22 — 2 (`ss-wave22-followups.test.ts`, `ss-wave22-superset-add-ui.test.tsx`); CI-шаг 117→**119**;
+движковых модулей 183, engine-тестов 204, UI-файлов 34, UI-тестов 104; полный прогон зоны **308 файлов / 3792 тестов passed**, exit 0.
+Волна 22 — в рабочем дереве (коммит/пуш — по отдельной просьбе). Подробности — `docs/TA-PLANNER-WAVE22-2026-12.md`.
+
+---
+
 ## 5. Что осталось / следующие шаги
 
 - Внешние данные: Robi/BVDG/официальные рекорды и полный текст правил федераций — только при появлении

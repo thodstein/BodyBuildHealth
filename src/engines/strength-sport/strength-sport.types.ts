@@ -370,6 +370,33 @@ export interface StrengthSportAutoregulationInfo {
   /** Теги доказательности по порогам (acwr/vbt/hrv/e1rm) — для UI/печати. */
   evidence?: Record<string, StrengthSportEvidenceTag>;
 }
+/**
+ * Волна 22 (B-7): снимок пользовательских параметров проекционной mock-карточки ТА
+ * (`mockMeet` без недели-источника, `mockMeetProjected === true`). derived сохраняет поля
+ * при каждом обновлении проекции (в т.ч. при погасании в null) и использует их при
+ * пересборке: `strategy`/`entryTotalKg` уходят в buildMockMeet (приоритетнее
+ * inputSnapshot), `note` возвращается на карточку. Только JSON-сериализуемые примитивы.
+ * Для явной mock-недели (`mockMeet.week != null`) meta не создаётся и не меняется.
+ */
+export interface StrengthSportMockMeetProjectedMeta {
+  note?: string;
+  strategy?: 'conservative' | 'balanced' | 'aggressive';
+  entryTotalKg?: number;
+}
+
+/**
+ * Волна 22 (B-7): снимок пользовательских параметров проекционной strongman-mock-карточки
+ * (`strongmanMock` с week undefined, `strongmanMockProjected === true`). `eventIds` —
+ * выбранные события проекции (строковые id в порядке карточки), `strategy`/`note`
+ * передаются/возвращаются при пересборке. Только JSON-сериализуемые примитивы/массив строк.
+ * Для явной mock-недели не создаётся и не меняется.
+ */
+export interface StrengthSportStrongmanMockProjectedMeta {
+  note?: string;
+  strategy?: 'conservative' | 'balanced' | 'aggressive';
+  eventIds?: string[];
+}
+
 export interface StrengthSportPlan {
   id: string;
   mode: StrengthSportMode;
@@ -420,6 +447,11 @@ export interface StrengthSportPlan {
    * (её якорь — mockMeetWeek; у явной/generated карточки есть week).
    */
   mockMeetProjected?: boolean;
+  /**
+   * Волна 22 (B-7): пользовательские параметры проекционной mock-карточки ТА (переживают
+   * погасание в null): note/strategy/entryTotalKg. Контракт — StrengthSportMockMeetProjectedMeta.
+   */
+  mockMeetProjectedMeta?: StrengthSportMockMeetProjectedMeta;
   /** IWF-warnings mock-старта; переживают временный mockMeet=null. */
   mockMeetWarnings?: string[];
   /** Стронг-mock: симуляция ивентов по факту mock-недели (не IWF 3+3). */
@@ -429,6 +461,11 @@ export interface StrengthSportPlan {
    * week undefined — проекция по ПМ, не факт недели). Аналогичен mockMeetProjected.
    */
   strongmanMockProjected?: boolean;
+  /**
+   * Волна 22 (B-7): пользовательские параметры проекционной strongman-mock-карточки
+   * (note/strategy/eventIds), переживают погасание в null.
+   */
+  strongmanMockProjectedMeta?: StrengthSportStrongmanMockProjectedMeta;
   autoregulation?: StrengthSportAutoregulationInfo;
   attemptBasis?: 'current' | 'projected';
   wlMeetPlan?: import('./strength-sport-attempts.engine').WLMeetPlan | null;

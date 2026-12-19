@@ -8,6 +8,7 @@
  */
 import type { StrengthSportMode, StrengthSportPlan } from './strength-sport.types';
 import { loadStrengthSportPlan, loadStrengthSportPlans, removeStrengthSportPlan } from './strength-sport-storage';
+import { plannedTonnageForExerciseSS } from './strength-sport-aggregates';
 
 const LIST_KEY = 'he_strength_sport_plans_v1';
 const PLAN_KEY = 'he_strength_sport_plan_v1';
@@ -284,6 +285,11 @@ function compareSideOf(raw: unknown): SSPlanCompareSide {
   for (const wk of wd) {
     const sessions: any[] = Array.isArray(wk?.sessions) ? wk.sessions : [];
     if (sessions.length > maxSessions) maxSessions = sessions.length;
+    // F-5: недельный totalTonnage (пересчитанный по политике event-сетов) — приоритет;
+    // без него считаем по workSets через plannedTonnageForExerciseSS (event-сеты → 0).
+    const weekTonnage =
+      typeof wk?.totalTonnage === 'number' && Number.isFinite(wk.totalTonnage) ? wk.totalTonnage : null;
+    let weekTonnageFallback = 0;
     for (const s of sessions) {
       const exercises: any[] = Array.isArray(s?.exercises) ? s.exercises : [];
       for (const ex of exercises) {
@@ -292,14 +298,12 @@ function compareSideOf(raw: unknown): SSPlanCompareSide {
           if (!ws || typeof ws !== 'object') continue;
           totalSets += 1;
           const w = Number(ws.weight);
-          const r = Number(ws.reps);
-          if (Number.isFinite(w) && w > 0) {
-            if (w > topWeightKg) topWeightKg = w;
-            if (Number.isFinite(r) && r > 0) totalTonnageKg += w * r;
-          }
+          if (Number.isFinite(w) && w > 0 && w > topWeightKg) topWeightKg = w;
         }
+        weekTonnageFallback += plannedTonnageForExerciseSS(ex);
       }
     }
+    totalTonnageKg += weekTonnage !== null ? weekTonnage : weekTonnageFallback;
   }
 
   const weeks = wd.length > 0 ? wd.length : weeksOf(plan);

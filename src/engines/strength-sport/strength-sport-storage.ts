@@ -5,6 +5,7 @@
 import type { StrengthSportPlan, StrengthSportSet } from './strength-sport.types';
 import { getStrengthSportPattern } from './strength-sport-split-patterns';
 import { usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
+import { plannedTonnageForExerciseSS } from './strength-sport-aggregates';
 
 /** Legacy-план без workSets: собрать подходы из sets/weight/reps (как importPlanJson). */
 export function legacyWorkSets(ex: any): StrengthSportSet[] {
@@ -61,7 +62,23 @@ function migratePlan(p: any): any {
         for (const sess of wk.sessions) {
           if (Array.isArray(sess.exercises))
             for (const ex of sess.exercises) {
-              if (!Array.isArray(ex.workSets)) ex.workSets = legacyWorkSets(ex);
+              if (!Array.isArray(ex.workSets)) {
+                ex.workSets = legacyWorkSets(ex);
+                // Волна 22 (F-5 residual): legacy-план хранил distanceM/timeCapS на упражнении —
+                // переносим в синтезированные сеты, иначе event-единицы теряются (и тоннаж считает
+                // event-сеты как силовые; см. plannedTonnageForExerciseSS). Обычные упражнения без
+                // этих полей не затрагиваются.
+                const dM = Number(ex.distanceM);
+                const tC = Number(ex.timeCapS);
+                const hasD = Number.isFinite(dM) && dM > 0;
+                const hasT = Number.isFinite(tC) && tC > 0;
+                if (hasD || hasT) {
+                  for (const ws of ex.workSets) {
+                    if (hasD && (ws as any).distanceM === undefined) (ws as any).distanceM = dM;
+                    if (hasT && (ws as any).timeCapS === undefined) (ws as any).timeCapS = tC;
+                  }
+                }
+              }
               for (const ws of ex.workSets) {
                 if (ws.distanceM === undefined && ws.timeCapS === undefined) {
                   // leave as is — non-carry
@@ -80,12 +97,7 @@ function migratePlan(p: any): any {
         );
       if (wk.totalTonnage === undefined)
         wk.totalTonnage = wk.sessions.reduce(
-          (a: any, s: any) =>
-            a +
-            s.exercises.reduce(
-              (x: any, e: any) => x + e.workSets.reduce((q: any, w: any) => q + w.weight * w.reps, 0),
-              0,
-            ),
+          (a: any, s: any) => a + s.exercises.reduce((x: any, e: any) => x + plannedTonnageForExerciseSS(e), 0),
           0,
         );
     }

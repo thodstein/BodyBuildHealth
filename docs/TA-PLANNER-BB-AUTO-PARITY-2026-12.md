@@ -1,11 +1,11 @@
 # Паритет ТА-планировщика с BB-Auto (анализ и план) — 2026-12-15
 
-> **Обновление 2026-12-19 (после волн P0–P21; актуальные цифры и статус — здесь, таблицы ниже исторические на 15.12):**
-> движковых модулей SS **183** (BB 154), engine-тестов **203** (BB 340), UI-файлов strength-sport **34** (29 `.tsx` + 5 `.ts`),
-> UI-тестов **103** (BB TrainingScreen_parts 311, из них bb-* 54), полный прогон зоны **306 файлов / 3777 тестов**,
+> **Обновление 2026-12-20 (после волн P0–P22; актуальные цифры и статус — здесь, таблицы ниже исторические на 15.12):**
+> движковых модулей SS **183** (BB 154), engine-тестов **204** (BB 340), UI-файлов strength-sport **34** (29 `.tsx` + 5 `.ts`),
+> UI-тестов **104** (BB TrainingScreen_parts 311, из них bb-* 54), полный прогон зоны **308 файлов / 3792 тестов**,
 > `npm run type-check` — в зоне strength-sport 0 ошибок,
 > Playwright-смоук `e2e/ta-planner-smoke.mjs` в CI, `test:ta` + CI-шаг «Run TA/Strong planner
-> regression tests» (117 файлов). Закрыты: APK-safe выдача через `core/apk-share` + SS-блок 7e в `check-apk-markers.mjs`; контент
+> regression tests» (119 файлов). Закрыты: APK-safe выдача через `core/apk-share` + SS-блок 7e в `check-apk-markers.mjs`; контент
 > техники/why/методики/cue (99/99/9/28) и инструкции 99 id; черновик+шаг визарда и `resolveSsOpenStep`; «🔄 Начать заново»,
 > 8+ подсказок «почему так», «Готовность к сборке» (split), «Диагностика и инструменты» (deep-links в хабы, whitelist
 > в `TrainingScreen.tsx`), восстановление параметров из библиотеки планов; кит 44px/inert/focus-trap; аналитика
@@ -98,8 +98,12 @@
 > 390px overflow открытых панелей, импорт JSON журнала + событийная перерисовка); ревью-фикс-раунд (P0/P1 нет; 2 P2 + 5 P3
 > закрыты: `buildWarningsStale` при всех ручных правках, `#occ` в id импорта, e2e `ensureWeekOpen` без гонки, тоннаж шапки
 > недели без event-сетов, `focus`→`onLogChange`, merge легаси-дублей слота, нормализация `skipped`); 24 новых
-> `ss-wave19/20/21-*` тест-файла; CI 93→117 файлов; подробности — `docs/TA-PLANNER-WAVE19-2026-12.md`, `WAVE20`, `WAVE21`,
-> `AUDIT-ROUND2` §4n, `BACKLOG` §6. Волны 19–21 — в рабочем дереве (не закоммичены).
+> `ss-wave19/20/21-*` тест-файла; CI 93→117 файлов; волны 19–21 закоммичены `59ba4f4c9`; подробности —
+> `docs/TA-PLANNER-WAVE19-2026-12.md`, `WAVE20`, `WAVE21`, `AUDIT-ROUND2` §4n, `BACKLOG` §6. Волна 22 (2026-12-20, в
+> рабочем дереве): F-5-остаток (`plan-io`/`plan-library`/`ta-plan-audit` — event-сеты 0 тоннажа), `superset-add-next`
+> (расширение группы до 3–4 через UI), B-7 meta проекции (`mockMeetProjectedMeta`/`strongmanMockProjectedMeta`),
+> B-27 визуальный прогон 390×844/1440×900 (12 скриншотов, overflow 0, page errors 0); 2 новых `ss-wave22-*` тест-файла;
+> CI 119 файлов; подробности — `docs/TA-PLANNER-WAVE22-2026-12.md`.
 > Вне паритета/по источнику: `i18n` — как и BB-Auto (RU-only); Robi/BVDG/официальные
 > рекорды — «нет данных»; CV/облако-коучинг/LLM — осознанно вне.
 
@@ -110,9 +114,9 @@
 
 | Метрика | BB-Auto | ТА/стронг |
 |---|---|---|
-| Engine-модулей (.ts) | 154 | 183 (на 2026-12-19; на 15.12 было 145) |
-| Engine-тестов (файлов) | 340 | 203 (на 2026-12-19; было 125) |
-| UI-тестов TrainingScreen_parts (файлов) | 311 (bb-* 54; было 264) | 103 (в strength-sport; было 36) |
+| Engine-модулей (.ts) | 154 | 183 (на 2026-12-20; на 15.12 было 145) |
+| Engine-тестов (файлов) | 340 | 204 (на 2026-12-20; было 125) |
+| UI-тестов TrainingScreen_parts (файлов) | 311 (bb-* 54; было 264) | 104 (в strength-sport; было 36) |
 | Доков-аудитов | 27 (BB-AUTO-*, BB-*) | 10 TA-* + STRONG_TA_* (было 3) |
 | APK-controls guard | `bb-auto-apk-controls.test.ts` | не было → добавлен `ss-apk-controls.test.ts` |
 

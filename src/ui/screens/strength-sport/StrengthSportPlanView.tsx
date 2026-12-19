@@ -4,6 +4,8 @@
  * Логика (сборка, правки, годовые пересборки) — колбэки из конструктора; движки не тронуты.
  * Волна 21 (F-7): суперсеты — кнопка superset-toggle в ex-actions (связать со следующим /
  * разъединить; у последнего упражнения без группы disabled) и бейдж superset-badge на карточке.
+ * Волна 22 (F-7): superset-add-next — у упражнения в группе добавить следующее упражнение
+ * сессии в ту же группу (лимит SUPERSET_MAX_MEMBERS, причина отказа в title).
  */
 import React from 'react';
 import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
@@ -61,8 +63,10 @@ import {
   type AddableExerciseOptionSS,
 } from '../../../engines/strength-sport/strength-sport-plan-edit.engine';
 import {
+  SUPERSET_MAX_MEMBERS,
   linkSupersetWithNext,
   normalizeSupersetGroup,
+  sessionSupersetMembers,
   supersetGroupLabel,
   unlinkSuperset,
 } from '../../../engines/strength-sport/strength-sport-supersets.engine';
@@ -1690,6 +1694,37 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     }
     const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
     doMsg(`⛓ Суперсет: ${inGroup ? 'разъединено' : 'связано'}${warnings}`, 2400);
+  };
+  /**
+   * Волна 22 (F-7): расширить существующий суперсет — добавить следующее упражнение
+   * сессии в группу текущего (linkSupersetWithNext). Обработка результата/undo/квота —
+   * как у handleToggleSuperset; движок сам проверяет лимит 4 и чужую группу.
+   */
+  const handleAddNextToSuperset = (
+    week: number,
+    day: number,
+    ex: { id: string; name: string; supersetGroup?: string },
+    occurrence: number,
+  ) => {
+    const res = linkSupersetWithNext(plan, { week, day, exerciseId: ex.id, occurrence });
+    if (!res.ok || !res.plan) {
+      doMsg('⚠ ' + (res.error || 'Не удалось добавить в суперсет'), 2400);
+      return;
+    }
+    if (res.changedWeeks.length === 0) {
+      doMsg('ℹ ' + (res.warnings[0] || 'Изменений нет'), 2400);
+      return;
+    }
+    rememberBeforeEdit();
+    clearReplanInfo();
+    const saved = commitWholePlan(res.plan);
+    if (!saved) {
+      pendingBeforeRef.current = null;
+      doMsg('⚠ Суперсет не сохранён (квота)', 2400);
+      return;
+    }
+    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
+    doMsg(`⛓ Суперсет: добавлено в группу${warnings}`, 2400);
   };
   /**
    * Волна 16: удалить упражнение из сессии после inline-подтверждения.
@@ -3923,6 +3958,23 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                             const exSupersetGroup = normalizeSupersetGroup(ex.supersetGroup);
                             const supersetLabel = exSupersetGroup ? supersetGroupLabel(sess, exSupersetGroup) : '';
                             const supersetDisabled = exIdx === sess.exercises.length - 1 && !exSupersetGroup;
+                            // Волна 22 (F-7): добавить следующее упражнение в группу текущего.
+                            const nextEx = sess.exercises[exIdx + 1];
+                            const nextSupersetGroup = nextEx ? normalizeSupersetGroup(nextEx.supersetGroup) : null;
+                            const supersetMembersCount = exSupersetGroup
+                              ? sessionSupersetMembers(sess, exSupersetGroup).length
+                              : 0;
+                            let supersetAddDisabledReason: string | null = null;
+                            if (exSupersetGroup) {
+                              if (!nextEx) supersetAddDisabledReason = 'Нет следующего упражнения';
+                              else if (supersetMembersCount >= SUPERSET_MAX_MEMBERS)
+                                supersetAddDisabledReason = `В суперсете уже максимум ${SUPERSET_MAX_MEMBERS} упражнения`;
+                              else if (nextSupersetGroup === exSupersetGroup)
+                                supersetAddDisabledReason = 'Следующее уже в суперсете';
+                              else if (nextSupersetGroup)
+                                supersetAddDisabledReason = 'Следующее упражнение уже в другом суперсете';
+                            }
+                            const supersetAddDisabled = supersetAddDisabledReason !== null;
                             // Волна 18: ключ карточки включает #occ для дублей — панели
                             // замены/удаления/копирования открываются только на выбранной
                             // (для первого вхождения — прежний формат wk:day:id).
@@ -4361,6 +4413,32 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       >
                                         {exSupersetGroup ? '⛓ Разъединить' : '⛓ В суперсет'}
                                       </button>
+                                      {exSupersetGroup && (
+                                        <button
+                                          type="button"
+                                          data-ss="superset-add-next"
+                                          aria-label={`Добавить следующее упражнение в суперсет ${supersetLabel || exSupersetGroup}`}
+                                          disabled={supersetAddDisabled}
+                                          aria-disabled={supersetAddDisabled ? 'true' : undefined}
+                                          title={
+                                            supersetAddDisabled ? (supersetAddDisabledReason ?? undefined) : undefined
+                                          }
+                                          onClick={() => handleAddNextToSuperset(wk.week, sess.day, ex, occurrence)}
+                                          style={{
+                                            ...BTN_SMALL,
+                                            minHeight: 44,
+                                            padding: '8px 10px',
+                                            fontSize: 11,
+                                            background: 'rgba(168,85,247,0.10)',
+                                            border: '0.5px solid rgba(168,85,247,0.26)',
+                                            color: '#fff',
+                                            opacity: supersetAddDisabled ? 0.45 : 1,
+                                            cursor: supersetAddDisabled ? 'not-allowed' : 'pointer',
+                                          }}
+                                        >
+                                          ⛓+ В суперсет
+                                        </button>
+                                      )}
                                       <button
                                         type="button"
                                         onClick={() => {

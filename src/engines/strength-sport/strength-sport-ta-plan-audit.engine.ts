@@ -9,27 +9,34 @@
  */
 
 import type { StrengthSportPlan } from './strength-sport.types';
-import {
-  WL_WEAKPOINT_LABELS,
-  WL_WEAKPOINT_CORRECTION,
-  type WLWeakPoint,
-} from './strength-sport-weakpoint';
+import { plannedTonnageForExerciseSS } from './strength-sport-aggregates';
+import { WL_WEAKPOINT_LABELS, WL_WEAKPOINT_CORRECTION, type WLWeakPoint } from './strength-sport-weakpoint';
 
 export const TA_CORE_PHASES: WLWeakPoint[] = [
-  'snatch_off_floor', 'snatch_mid', 'snatch_pull_under', 'snatch_catch', 'snatch_overhead',
-  'clean_off_floor', 'clean_mid', 'clean_catch',
-  'jerk_dip', 'jerk_drive', 'jerk_lockout',
+  'snatch_off_floor',
+  'snatch_mid',
+  'snatch_pull_under',
+  'snatch_catch',
+  'snatch_overhead',
+  'clean_off_floor',
+  'clean_mid',
+  'clean_catch',
+  'jerk_dip',
+  'jerk_drive',
+  'jerk_lockout',
 ];
 
 export const TA_ALL_PHASES: WLWeakPoint[] = [
   ...TA_CORE_PHASES,
-  'squat_bottom', 'squat_mid', 'pull_start', 'pull_lockout', 'press_start',
+  'squat_bottom',
+  'squat_mid',
+  'pull_start',
+  'pull_lockout',
+  'press_start',
 ];
 
 // V7-B: вспомогательные фазы (присед/тяги/жим — вне CORE-11 двоеборья, только инфо)
-export const TA_AUX_PHASES: WLWeakPoint[] = [
-  'squat_bottom', 'squat_mid', 'pull_start', 'pull_lockout', 'press_start',
-];
+export const TA_AUX_PHASES: WLWeakPoint[] = ['squat_bottom', 'squat_mid', 'pull_start', 'pull_lockout', 'press_start'];
 
 // Инверсия WL_WEAKPOINT_CORRECTION: corrId → фазы (один corr может закрывать 2 фазы)
 const CORR_TO_WP: Record<string, WLWeakPoint[]> = (() => {
@@ -44,7 +51,13 @@ const CORR_TO_WP: Record<string, WLWeakPoint[]> = (() => {
   return out;
 })();
 
-const SNATCH_ALL: WLWeakPoint[] = ['snatch_off_floor', 'snatch_mid', 'snatch_pull_under', 'snatch_catch', 'snatch_overhead'];
+const SNATCH_ALL: WLWeakPoint[] = [
+  'snatch_off_floor',
+  'snatch_mid',
+  'snatch_pull_under',
+  'snatch_catch',
+  'snatch_overhead',
+];
 const CLEAN_ALL: WLWeakPoint[] = ['clean_off_floor', 'clean_mid', 'clean_catch'];
 const JERK_ALL: WLWeakPoint[] = ['jerk_dip', 'jerk_drive', 'jerk_lockout'];
 
@@ -89,7 +102,10 @@ export function phasesForExercise(ex: { id?: string; name?: string }): WLWeakPoi
     if (has('dip')) j.push('jerk_dip');
     if (has('push_press') || has('pushpress') || has('press') || has('drive')) j.push('jerk_drive');
     if (has('split') || has('tall') || has('balance') || has('recovery') || has('lockout')) j.push('jerk_lockout');
-    if (has('pause')) { if (!j.includes('jerk_dip')) j.push('jerk_dip'); if (!j.includes('jerk_drive')) j.push('jerk_drive'); }
+    if (has('pause')) {
+      if (!j.includes('jerk_dip')) j.push('jerk_dip');
+      if (!j.includes('jerk_drive')) j.push('jerk_drive');
+    }
     if (isClean) {
       // clean_and_jerk — тренирует и взятие
       return [...new Set<WLWeakPoint>([...CLEAN_ALL, ...(j.length ? j : JERK_ALL)])];
@@ -131,15 +147,35 @@ export interface TAPlanAudit {
 }
 
 function emptyCoverage(wp: WLWeakPoint): TAPhaseCoverage {
-  return { weakPoint: wp, label: WL_WEAKPOINT_LABELS[wp] || wp, sets: 0, sessions: 0, days: [], tonnage: 0, covered: false };
+  return {
+    weakPoint: wp,
+    label: WL_WEAKPOINT_LABELS[wp] || wp,
+    sets: 0,
+    sessions: 0,
+    days: [],
+    tonnage: 0,
+    covered: false,
+  };
 }
 
 export function auditTAPlan(plan: StrengthSportPlan | null | undefined): TAPlanAudit {
-  const byPhase = Object.fromEntries(TA_ALL_PHASES.map(wp => [wp, emptyCoverage(wp)])) as Record<WLWeakPoint, TAPhaseCoverage>;
+  const byPhase = Object.fromEntries(TA_ALL_PHASES.map((wp) => [wp, emptyCoverage(wp)])) as Record<
+    WLWeakPoint,
+    TAPhaseCoverage
+  >;
   const blank: TAPlanAudit = {
-    weeks: 0, workWeeks: 0, deloadWeeks: 0, totalSets: 0, totalTonnage: 0,
-    byPhase, coveredCount: 0, totalCore: TA_CORE_PHASES.length, coveragePct: 0,
-    missing: [...TA_CORE_PHASES], worstPhase: TA_CORE_PHASES[0], hasPlan: false,
+    weeks: 0,
+    workWeeks: 0,
+    deloadWeeks: 0,
+    totalSets: 0,
+    totalTonnage: 0,
+    byPhase,
+    coveredCount: 0,
+    totalCore: TA_CORE_PHASES.length,
+    coveragePct: 0,
+    missing: [...TA_CORE_PHASES],
+    worstPhase: TA_CORE_PHASES[0],
+    hasPlan: false,
   };
   if (!plan || !Array.isArray((plan as any).weeksData) || (plan as any).weeksData.length === 0) return blank;
   const weeks = (plan as any).weeksData as Array<any>;
@@ -148,7 +184,10 @@ export function auditTAPlan(plan: StrengthSportPlan | null | undefined): TAPlanA
   let deloadWeeks = 0;
   for (const wk of weeks) {
     if (!wk || !Array.isArray(wk.sessions)) continue;
-    if (wk.deload) { deloadWeeks++; continue; }
+    if (wk.deload) {
+      deloadWeeks++;
+      continue;
+    }
     for (const sess of wk.sessions) {
       if (!sess || !Array.isArray(sess.exercises)) continue;
       const day = Number(sess.day) || 0;
@@ -156,12 +195,14 @@ export function auditTAPlan(plan: StrengthSportPlan | null | undefined): TAPlanA
         if (!ex) continue;
         const sets = Number((ex as any).sets) || 0;
         const wps = phasesForExercise(ex as any);
-        // тоннаж упражнения
+        // F-5: силовой тоннаж упражнения — event-сеты (distanceM/timeCapS>0) дают 0,
+        // сеты/покрытие фаз не меняются. Та же политика, что plannedTonnageForExerciseSS.
         let ton = 0;
         try {
-          const ws = (ex as any).workSets;
-          if (Array.isArray(ws)) for (const w of ws) ton += (Number(w?.weight) || 0) * (Number(w?.reps) || 0);
-        } catch { /* noop */ }
+          ton = plannedTonnageForExerciseSS(ex);
+        } catch {
+          /* noop */
+        }
         totalSets += sets;
         totalTonnage += ton;
         if (!wps.length) continue;
@@ -181,20 +222,26 @@ export function auditTAPlan(plan: StrengthSportPlan | null | undefined): TAPlanA
     c.days.sort((a, b) => a - b);
     c.covered = c.sets > 0;
   }
-  const covered = TA_CORE_PHASES.filter(wp => byPhase[wp].covered);
-  const missing = TA_CORE_PHASES.filter(wp => !byPhase[wp].covered);
+  const covered = TA_CORE_PHASES.filter((wp) => byPhase[wp].covered);
+  const missing = TA_CORE_PHASES.filter((wp) => !byPhase[wp].covered);
   // V10-B: худшая — минимум CORE; при полном покрытии CORE — минимум AUX
   // (иначе кнопка «разобрать» указывала бы на покрытую фазу).
   const worstPool = missing.length > 0 ? TA_CORE_PHASES : TA_AUX_PHASES;
   let worst: WLWeakPoint | null = null;
   let worstSets = Infinity;
   for (const wp of worstPool) {
-    if (byPhase[wp].sets < worstSets) { worstSets = byPhase[wp].sets; worst = wp; }
+    if (byPhase[wp].sets < worstSets) {
+      worstSets = byPhase[wp].sets;
+      worst = wp;
+    }
   }
   const workWeeks = weeks.length - deloadWeeks;
   return {
-    weeks: weeks.length, workWeeks, deloadWeeks,
-    totalSets, totalTonnage: Math.round(totalTonnage),
+    weeks: weeks.length,
+    workWeeks,
+    deloadWeeks,
+    totalSets,
+    totalTonnage: Math.round(totalTonnage),
     byPhase,
     coveredCount: covered.length,
     totalCore: TA_CORE_PHASES.length,

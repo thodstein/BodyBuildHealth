@@ -30,6 +30,7 @@ import {
 import { basePmFallbackKey, SS_EX_META } from './strength-sport-pool.engine';
 import { isBodyweightExerciseSS } from './strength-sport-load-model';
 import { legacyWorkSets } from './strength-sport-storage';
+import { plannedTonnageForExerciseSS } from './strength-sport-aggregates';
 
 export const PLAN_IO_FORMAT = 'bbh-ss-plan';
 export const PLAN_IO_VERSION = 1;
@@ -194,6 +195,15 @@ export function convertPlanWeights(plan: StrengthSportPlan, toUnit: PlanWeightUn
     return out;
   };
 
+  // Волна 22 (B-7): meta проекционной mock-карточки ТА — entryTotalKg это вес (кг);
+  // note/strategy — строки. Не мутирует вход.
+  const convertMockMeetProjectedMeta = (meta: any): any => {
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return meta;
+    const out: any = { ...meta };
+    if (isNum(out.entryTotalKg)) out.entryTotalKg = conv(out.entryTotalKg);
+    return out;
+  };
+
   const convertStrongmanMock = (mock: any): any => {
     if (!mock || typeof mock !== 'object' || Array.isArray(mock)) return mock;
     const out: any = { ...mock };
@@ -248,8 +258,15 @@ export function convertPlanWeights(plan: StrengthSportPlan, toUnit: PlanWeightUn
   if (plan.wlMeetPlan !== undefined) next.wlMeetPlan = convertMeetPlan(plan.wlMeetPlan);
   if ((plan as any).forecast !== undefined) (next as any).forecast = convertForecast((plan as any).forecast);
   if ((plan as any).mockMeet !== undefined) (next as any).mockMeet = convertMockMeet((plan as any).mockMeet);
+  if ((plan as any).mockMeetProjectedMeta !== undefined) {
+    (next as any).mockMeetProjectedMeta = convertMockMeetProjectedMeta((plan as any).mockMeetProjectedMeta);
+  }
   if ((plan as any).strongmanMock !== undefined) {
     (next as any).strongmanMock = convertStrongmanMock((plan as any).strongmanMock);
+  }
+  if ((plan as any).strongmanMockProjectedMeta !== undefined) {
+    // В meta стронга только строки/массив строк — весовая конвертация не нужна.
+    (next as any).strongmanMockProjectedMeta = (plan as any).strongmanMockProjectedMeta;
   }
   if ((plan as any).weightCutProtocol !== undefined) {
     (next as any).weightCutProtocol = convertWeightCutProtocol((plan as any).weightCutProtocol);
@@ -321,15 +338,16 @@ function sumWeekSets(wk: any): number {
   return total;
 }
 
+/**
+ * Фолбэк суммы недели при импорте без `week.totalTonnage`.
+ * F-5: силовой тоннаж только по обычным workSets — event-сеты (distanceM/timeCapS>0)
+ * дают 0; legacy без workSets — как plannedTonnageForExerciseSS (сеты не меняются).
+ */
 function sumWeekTonnage(wk: any): number {
   let total = 0;
   for (const sess of Array.isArray(wk?.sessions) ? wk.sessions : []) {
     for (const ex of Array.isArray(sess?.exercises) ? sess.exercises : []) {
-      for (const ws of Array.isArray(ex?.workSets) ? ex.workSets : []) {
-        const weight = Number(ws?.weight);
-        const reps = Number(ws?.reps);
-        if (Number.isFinite(weight) && Number.isFinite(reps)) total += weight * reps;
-      }
+      total += plannedTonnageForExerciseSS(ex);
     }
   }
   return total;
@@ -419,6 +437,17 @@ function validateImportedPlanStructure(plan: any, added: Set<string>): string | 
         ex.name = String(ex.name ?? ex.id);
         if (!Array.isArray(ex.workSets)) {
           ex.workSets = legacyWorkSets(ex);
+          // F-5: legacy event-упражнение (distanceM/timeCapS на упражнении) сохраняет
+          // event-единицы в синтезированных workSets — иначе фолбэк totalTonnage
+          // посчитал бы вес×повторы как силовой тоннаж.
+          const legacyDist = coerceFiniteNumber(ex.distanceM);
+          const legacyCap = coerceFiniteNumber(ex.timeCapS);
+          if (legacyDist !== null && legacyDist > 0) {
+            for (const ws of ex.workSets) if (ws.distanceM == null) ws.distanceM = legacyDist;
+          }
+          if (legacyCap !== null && legacyCap > 0) {
+            for (const ws of ex.workSets) if (ws.timeCapS == null) ws.timeCapS = legacyCap;
+          }
           added.add('exercises[].workSets');
         } else {
           // Валидируем/нормализуем каждый сет: null/нечисловые reps/weight ломают UI/раннер/печать.
@@ -859,8 +888,9 @@ export function importPlanCsv(raw: string, opts?: { mode?: StrengthSportMode }):
         taper: false,
         sessions,
         totalSets: sessions.reduce((a, s) => a + s.exercises.reduce((x, e) => x + e.sets, 0), 0),
+        // F-5: event-сеты (Дист/ВремяCap в CSV) дают сеты, но не силовой тоннаж.
         totalTonnage: sessions.reduce(
-          (a, s) => a + s.exercises.reduce((x, e) => x + e.workSets.reduce((q, w) => q + w.weight * w.reps, 0), 0),
+          (a, s) => a + s.exercises.reduce((x, e) => x + plannedTonnageForExerciseSS(e), 0),
           0,
         ),
       };
