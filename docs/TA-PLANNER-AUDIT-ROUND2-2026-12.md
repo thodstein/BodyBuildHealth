@@ -753,8 +753,8 @@ Prettier по 33 изменённым/новым файлам зоны — clean
 **Проверки (финальный снапшот волны 18):** `npm run test:ta` — **282 файла / 3477 тестов passed**, exit 0;
 `npm run type-check` — **exit 0**, 0 ошибок; `npm run verify:apk-design` — OK; `node scripts/check-apk-workflow.mjs` — OK;
 `node e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors; Prettier по изменённым/новым файлам зоны — clean;
-`git diff --check` — 0. Волна 17 закоммичена — `a668a4da7` (36 файлов); волна 18 — изменения в рабочем дереве
-(коммит не выполнялся; пуш не выполнялся).
+`git diff --check` — 0. Волна 17 закоммичена — `a668a4da7` (36 файлов); волна 18 закоммичена — `08c51b990` (40 файлов,
++8748/−286; пуш не выполнялся); полный перечень оставшихся доработок — `docs/TA-PLANNER-BACKLOG-2026-12.md`.
 
 ---
 

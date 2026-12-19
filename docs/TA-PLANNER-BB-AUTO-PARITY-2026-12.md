@@ -77,7 +77,8 @@
 > нулевых ПМ (+`Array.isArray(rationale)`, очистка `forecast`/`wlMeetPlan`, stale `mockMeetWarnings` в cycle-to-plan),
 > finalize: гейт `hammer_curl` по доступности гантелей (+честное «2×12»), карточка боли: сброс `saveStatus` при правке,
 > Constructor: синк `plan.weeks` в мастер (2..16/>16-кламп) и `recommendStrengthSportPattern(goal, equipment)`;
-> 10 новых `ss-wave18-*.test.ts(x)`; CI 93 файла; подробности — `docs/TA-PLANNER-WAVE18-2026-12.md`.
+> 10 новых `ss-wave18-*.test.ts(x)`; CI 93 файла; подробности — `docs/TA-PLANNER-WAVE18-2026-12.md` (закоммичена
+> `08c51b990`); полный backlog оставшегося — `docs/TA-PLANNER-BACKLOG-2026-12.md`.
 > Вне паритета/по источнику: `i18n` — как и BB-Auto (RU-only); Robi/BVDG/официальные
 > рекорды — «нет данных»; CV/облако-коучинг/LLM — осознанно вне.
 
