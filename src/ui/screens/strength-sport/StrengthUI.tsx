@@ -803,21 +803,7 @@ export const MOBILITY_RU: Record<string, string> = {
   lower_back: 'Поясница',
   neck: 'Шея',
 };
-export const SESSION_TAG_RU: Record<string, string> = {
-  snatch_day: 'Рывок',
-  clean_day: 'Толчок',
-  strength_day: 'Сила',
-  technique_day: 'Техника',
-  pull_day: 'Тяги',
-  accessory_day: 'Подсобка',
-  overhead_day: 'Жим',
-  deadlift_day: 'Тяга',
-  event_day: 'Ивенты',
-  squat_day: 'Присед',
-  oly_day: 'Олимпийка',
-  cond_day: 'Кондиция',
-  mock_meet: 'Mock-старт',
-};
+export { SESSION_TAG_RU } from '../../../engines/strength-sport/strength-sport-labels';
 
 export const SectionNav: React.FC<{
   items: { id: string; label: string }[];

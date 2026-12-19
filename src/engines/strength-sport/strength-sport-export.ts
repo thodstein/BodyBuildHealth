@@ -1,6 +1,8 @@
 /**
  * strength-sport-export.ts — экспорт плана Стронг+ТА (порт pl-export, изолированно)
  * CSV/HTML печать + текстовый отчёт + бинарный XLSX (SheetJS) с HTML-XLS фолбэком.
+ * Волна 21 (F-7): в HTML-печати упражнение из суперсета получает компактную пометку
+ * «⛓ суперсет A» (метка по порядку групп сессии); CSV (16 колонок) и XLSX не меняются.
  */
 import type { StrengthSportPlan, StrengthSportSession, StrengthSportWeek } from './strength-sport.types';
 import { buildWLMeetPlan } from './strength-sport-attempts.engine';
@@ -13,7 +15,9 @@ import { saveBlobApk, saveCsvApk, saveTextFileApk } from '../../core/apk-share';
 import { sessionDateFor } from './strength-sport-ta-dates.engine';
 import { strongmanCessationSummary, taperCessationSummary } from './strength-sport-taper.engine';
 import { exerciseWhy } from './strength-sport-exercise-why';
+import { normalizeSupersetGroup, supersetGroupOrder } from './strength-sport-supersets.engine';
 import { taMethodologyRows, type TaMethodologyMode } from './strength-sport-ta-methodology';
+import { escCsv } from './strength-sport-log-export.engine';
 import {
   evidenceTagText,
   EVIDENCE_TAPER,
@@ -28,17 +32,17 @@ const XLSX: any = (XLSXNS as any).default || XLSXNS;
 function escHtml(s: string): string {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+
+/** Волна 21 (F-8): пользовательское название блока недели (trim; пустое → ''). */
+function weekPhaseTitleSS(w: { phaseTitle?: unknown } | null | undefined): string {
+  return w && typeof w.phaseTitle === 'string' ? w.phaseTitle.trim() : '';
+}
 // P1 (аудит 2026-10): CSV был открыт формульной инъекции Excel. Значение,
 // начинающееся с `=`, `+`, `-` или `@`, Excel/Sheets исполняют как формулу —
 // имя упражнения вида `=cmd|' /C calc'!A0` выполнялось при открытии файла.
 // Префикс `'` гасит исполнение, сохраняя содержимое (прецедент: трен-дневник).
+// CSV-экранирование (вкл. обёртку значений с `\r`) — единое из strength-sport-log-export.engine.
 const CSV_FORMULA = /^[=+\-@]/;
-function escCsv(s: string | number): string {
-  let v = String(s);
-  if (CSV_FORMULA.test(v)) v = `'${v}`;
-  v = v.replace(/"/g, '""');
-  return /[",\n;]/.test(v) ? `"${v}"` : v;
-}
 // Та же защита от формул для строковых ячеек бинарного XLSX: префикс `'`
 // гасит исполнение в Excel/Sheets, числа остаются числами.
 function escXlsxCell(v: unknown): string | number {
@@ -65,6 +69,8 @@ export interface StrengthExportRow {
   comment: string;
   distanceM?: number;
   timeCapS?: number;
+  /** Волна 21 (F-7): буквенная метка суперсета сессии (A/B/…; только для печати). */
+  supersetLabel?: string;
 }
 
 /**
@@ -108,8 +114,12 @@ export function strengthExportRows(plan: StrengthSportPlan): StrengthExportRow[]
   const rows: StrengthExportRow[] = [];
   for (const wk of plan.weeksData) {
     for (const sess of wk.sessions) {
+      const supersetLabelByGroup = new Map<string, string>();
+      for (const item of supersetGroupOrder(sess)) supersetLabelByGroup.set(item.group, item.label);
       for (const ex of sess.exercises) {
         const ws0: any = ex.workSets[0];
+        const supersetKey = normalizeSupersetGroup(ex.supersetGroup);
+        const supersetLabel = supersetKey ? supersetLabelByGroup.get(supersetKey) || undefined : undefined;
         // Planner PRO: посетовые маркеры в комментарий строки (видны в CSV/печати/XLSX/XLS разом).
         // Дедуп: builder уже пишет opener/grip-предупреждения в comment — добавляем только недостающее.
         let comment = ex.comment || '';
@@ -140,6 +150,7 @@ export function strengthExportRows(plan: StrengthSportPlan): StrengthExportRow[]
           comment,
           distanceM: ws0?.distanceM,
           timeCapS: ws0?.timeCapS,
+          ...(supersetLabel ? { supersetLabel } : {}),
         });
       }
     }
@@ -309,7 +320,7 @@ function buildMedleySection(plan: StrengthSportPlan): string {
     )
     .map(
       ({ w, e }) =>
-        `<tr><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">Н${w.week} · ${escHtml(w.phase)}${(w as any).taper ? ' · taper' : ''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.name)} ${e.weight}кг ${(e.workSets[0] as any)?.distanceM || 20}м cap ${(e.workSets[0] as any)?.timeCapS || 60}с · 90с переход ${(e.comment || '').includes('Contest') ? ' · Contest' : ''} ${contestImplements ? `· implements ${escHtml(contestImplements.join('→'))}` : ''} ${(plan.inputSnapshot as any)?.contest?.events?.find((ev: any) => ev.id === e.id)?.heightCm ? `· ${escHtml(String((plan.inputSnapshot as any).contest.events.find((ev: any) => ev.id === e.id).heightCm))}см` : ''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.comment || '')}</td></tr>`,
+        `<tr><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">Н${w.week}${weekPhaseTitleSS(w) ? ` «${escHtml(weekPhaseTitleSS(w))}»` : ''} · ${escHtml(w.phase)}${(w as any).taper ? ' · taper' : ''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.name)} ${e.weight}кг ${(e.workSets[0] as any)?.distanceM || 20}м cap ${(e.workSets[0] as any)?.timeCapS || 60}с · 90с переход ${(e.comment || '').includes('Contest') ? ' · Contest' : ''} ${contestImplements ? `· implements ${escHtml(contestImplements.join('→'))}` : ''} ${(plan.inputSnapshot as any)?.contest?.events?.find((ev: any) => ev.id === e.id)?.heightCm ? `· ${escHtml(String((plan.inputSnapshot as any).contest.events.find((ev: any) => ev.id === e.id).heightCm))}см` : ''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.comment || '')}</td></tr>`,
     )
     .join('');
   if (!rows) return '';
@@ -470,7 +481,11 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
       // Неделю ищем по номеру, а не по индексу массива: weeksData может
       // начинаться не с 1 или иметь пропуски (импорт/кастомный план).
       const wkRow = plan.weeksData.find((w) => Number(w.week) === r.week) as any;
-      return `<tr>${[r.week, escHtml(r.date || ''), escHtml(r.phase) + (wkRow?.taper ? ' · taper' : ''), r.day, escHtml(r.tag), escHtml(r.exercise), `${r.sets}×${escHtml(r.reps)}`, `${r.weight}кг`, r.pct ? `${r.pct}%` : '', r.rir, escHtml(r.tempo), r.rest ? `${r.rest}с` : '', r.distanceM ? `${r.distanceM}м` : '', r.timeCapS ? `${r.timeCapS}с` : '', escHtml(r.comment)].map((v) => `<td style="border:1px solid #e5e7eb;padding:5px 8px;font-size:11px">${v}</td>`).join('')}</tr>`;
+      const wkPhaseTitle = weekPhaseTitleSS(wkRow);
+      const phaseCell =
+        escHtml(r.phase) + (wkRow?.taper ? ' · taper' : '') + (wkPhaseTitle ? ` · ${escHtml(wkPhaseTitle)}` : '');
+      const exerciseCell = escHtml(r.exercise) + (r.supersetLabel ? ` ⛓ суперсет ${escHtml(r.supersetLabel)}` : '');
+      return `<tr>${[r.week, escHtml(r.date || ''), phaseCell, r.day, escHtml(r.tag), exerciseCell, `${r.sets}×${escHtml(r.reps)}`, `${r.weight}кг`, r.pct ? `${r.pct}%` : '', r.rir, escHtml(r.tempo), r.rest ? `${r.rest}с` : '', r.distanceM ? `${r.distanceM}м` : '', r.timeCapS ? `${r.timeCapS}с` : '', escHtml(r.comment)].map((v) => `<td style="border:1px solid #e5e7eb;padding:5px 8px;font-size:11px">${v}</td>`).join('')}</tr>`;
     })
     .join('');
   let extra = '';
@@ -535,7 +550,7 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
   // P1 (аудит 2026-10): rationale несёт пользовательский текст моста (слабые
   // точки, имя контеста). В HTML он обязан быть экранирован — иначе `<script>`
   // в имени точки исполнялся при печати плана.
-  const summary = `<div style="margin:10px 0;padding:12px 14px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;font-size:12px;line-height:1.55;color:#1f2937"><b>${title}</b> · ${plan.weeksData.map((w) => `Н${w.week}:${escHtml(w.phase)}${(w as any).taper ? ' taper' : ''}${w.deload ? ' дел' : ''} ${w.totalSets}сет`).join(' | ')}<br/>Бюджет: ${escHtml(plan.rationale.join(' | '))}</div>`;
+  const summary = `<div style="margin:10px 0;padding:12px 14px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;font-size:12px;line-height:1.55;color:#1f2937"><b>${title}</b> · ${plan.weeksData.map((w) => `Н${w.week}${weekPhaseTitleSS(w) ? ` «${escHtml(weekPhaseTitleSS(w))}»` : ''}:${escHtml(w.phase)}${(w as any).taper ? ' taper' : ''}${w.deload ? ' дел' : ''} ${w.totalSets}сет`).join(' | ')}<br/>Бюджет: ${escHtml(plan.rationale.join(' | '))}</div>`;
   // P0-3: водяной знак placeholder-весов в печати (список уже экранируется).
   const placeholderList = plan.usedPlaceholderWorkMax || [];
   const placeholderBanner = placeholderList.length
@@ -864,7 +879,10 @@ export function buildStrengthIcs(plan: StrengthSportPlan, startDate?: string, no
       const hour = sess.time === 'evening' ? 18 : 9;
       const dt = fmt(d, hour);
       const end = fmt(d, hour + 1);
-      const summary = escIcsText(`${plan.mode} Н${wk.week} ${sess.sessionTag} (${sess.character})`);
+      const wkPhaseTitle = weekPhaseTitleSS(wk);
+      const summary = escIcsText(
+        `${plan.mode} Н${wk.week}${wkPhaseTitle ? ` «${wkPhaseTitle}»` : ''} ${sess.sessionTag} (${sess.character})`,
+      );
       const descRaw = sess.exercises
         .map((e) => {
           // Planner PRO: opener-маркер в событие календаря (видят все ICS-потребители).

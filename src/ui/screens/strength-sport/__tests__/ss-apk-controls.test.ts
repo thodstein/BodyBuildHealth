@@ -3,7 +3,12 @@
  *
  * BB-Auto (bb-auto-apk-controls.test.ts) запрещает голые `<select>` и
  * `type="checkbox"` в конструкторе: только kit-контролы (PopupSelect/ChipToggle),
- * цели ≥44px, a11y-атрибуты. Этот guard держит тот же контракт для ТА/стронга.
+ * цели ≥44px, a11y-атрибуты. Этот guard держит тот же контракт для ТА/стронга
+ * (включая новые контролы волн 17–21: add-exercise*, copy-exercise*, duplicate-*,
+ * move-week/day-*, phase-title-*, dup-week-logs-*, plan-build-warnings-toggle,
+ * plan-validation-toggle, safety-override*, log-progress-csv/print/history/import*,
+ * fill-previous-*, repeat-workout, set-prev-value, event-goal-*, pain-*-zero,
+ * superset-toggle).
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -20,6 +25,150 @@ function buttonTags(src: string): string[] {
   return [...src.matchAll(/<button\b(?:(?!>)[\s\S])*?>/g)].map((m) => m[0]);
 }
 
+/**
+ * Открывающий JSX-тег элемента, на котором стоит `data-ss="<marker>"`.
+ * Учитывает `{...}`-выражения (там бывают `>` в стрелках `=>`) и кавычки,
+ * поэтому возвращает полный тег `<button ...>` / `<input ...>` / `<textarea ...>`,
+ * а не обрезанный на первой `>` атрибута.
+ */
+function openingTagFor(src: string, marker: string): string {
+  const needle = `data-ss="${marker}"`;
+  const idx = src.indexOf(needle);
+  if (idx < 0) return '';
+  const lt = src.lastIndexOf('<', idx);
+  if (lt < 0) return '';
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = lt; i < src.length; i += 1) {
+    const ch = src[i];
+    if (quote) {
+      if (ch === '\\') i += 1;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch;
+      continue;
+    }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') depth -= 1;
+    else if (ch === '>' && depth === 0) return src.slice(lt, i + 1);
+  }
+  return '';
+}
+
+/** Имена const-объектов стилей в файле с minHeight ≥ 44 (brace-matched). */
+function styleTokensMinHeight44(src: string): string[] {
+  const out: string[] = [];
+  const re = /(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*(?::[^=\n]+)?=\s*\{/g;
+  for (const m of src.matchAll(re)) {
+    const open = (m.index ?? 0) + m[0].length - 1;
+    let depth = 0;
+    let end = -1;
+    for (let i = open; i < src.length; i += 1) {
+      if (src[i] === '{') depth += 1;
+      else if (src[i] === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          end = i;
+          break;
+        }
+      }
+    }
+    if (end < 0) continue;
+    const body = src.slice(open, end + 1);
+    const mm = body.match(/\bminHeight:\s*(\d+(?:\.\d+)?)/);
+    if (mm && Number(mm[1]) >= 44) out.push(m[1]);
+  }
+  return out;
+}
+
+/** Тег задаёт minHeight ≥ 44 явно или через стилевую константу с minHeight ≥ 44. */
+function hasMinHeight44(tag: string, styleTokens: string[]): boolean {
+  const inline = tag.match(/\bminHeight:\s*(\d+(?:\.\d+)?)/);
+  if (inline && Number(inline[1]) >= 44) return true;
+  return styleTokens.some((token) => new RegExp(`\\b${token}\\b`).test(tag));
+}
+
+const KIT_STYLE_TOKENS = styleTokensMinHeight44(KIT);
+
+/**
+ * Интерактивные маркеры волн 17–21 (по фактическим data-ss в UI-исходниках).
+ * buttons — `<button>` с type="button" + aria-label + цель ≥44px;
+ * fields — `<input>`/`<textarea>` с aria-label + minHeight ≥44px.
+ */
+const WAVE_CONTROLS: Array<{ file: string; buttons: string[]; fields: string[] }> = [
+  {
+    file: 'StrengthSportPlanView.tsx',
+    buttons: [
+      'add-exercise',
+      'add-exercise-close',
+      'add-exercise-option',
+      'copy-exercise',
+      'copy-exercise-close',
+      'copy-exercise-target',
+      'copy-exercise-source-open',
+      'copy-exercise-source-session',
+      'copy-exercise-source',
+      'duplicate-week',
+      'duplicate-day',
+      'move-week-up',
+      'move-week-down',
+      'move-day-up',
+      'move-day-down',
+      'phase-title-open',
+      'phase-title-save',
+      'phase-title-clear',
+      'phase-title-cancel',
+      'dup-week-logs-remap',
+      'dup-week-logs-plain',
+      'dup-week-logs-cancel',
+      'plan-build-warnings-toggle',
+      'plan-validation-toggle',
+      'safety-override',
+      'safety-override-ok',
+      'safety-override-cancel',
+      'superset-toggle',
+    ],
+    fields: ['copy-exercise-filter', 'phase-title-input'],
+  },
+  {
+    file: 'StrengthSessionRunner.tsx',
+    buttons: [
+      'fill-previous-ex',
+      'fill-previous-ex-overwrite',
+      'fill-previous-session',
+      'repeat-workout',
+      'fill-previous-set',
+      'mark-missed-set',
+      'skip-missed-set',
+      'set-prev-value',
+    ],
+    fields: ['exercise-note', 'session-note', 'dist-input', 'time-input'],
+  },
+  {
+    file: 'StrengthLogProgressCard.tsx',
+    buttons: [
+      'log-progress-csv',
+      'log-progress-print',
+      'log-progress-history-csv',
+      'log-progress-history-json',
+      'log-progress-import-open',
+      'log-progress-import-apply',
+      'log-progress-import-cancel',
+      'event-goal-ex',
+      'event-goal-save',
+      'event-goal-remove',
+    ],
+    fields: ['log-progress-import-text', 'event-goal-dist', 'event-goal-time', 'event-goal-weight'],
+  },
+  {
+    file: 'StrengthPainAdvisoryCard.tsx',
+    buttons: ['pain-during-zero', 'pain-morning-zero'],
+    fields: [],
+  },
+];
+
 describe('APK-контролы ТА/стронга = kit, без голых select/checkbox', () => {
   it('ни в одном UI-файле strength-sport нет голых <select> и type="checkbox"', () => {
     for (const { f, src } of SOURCES) {
@@ -28,15 +177,25 @@ describe('APK-контролы ТА/стронга = kit, без голых sele
     }
   });
 
-  it('в UI-файлах strength-sport нет <button> без type= и navigator.clipboard', () => {
+  it('в UI-файлах strength-sport нет <button> без type="button" и navigator.clipboard', () => {
     for (const { f, src } of SOURCES) {
       for (const tag of buttonTags(src)) {
-        expect(tag, `${f}: <button> без type= → ${tag.replace(/\s+/g, ' ').slice(0, 90)}`).toMatch(/\btype=/);
+        expect(tag, `${f}: <button> без type="button" → ${tag.replace(/\s+/g, ' ').slice(0, 90)}`).toMatch(
+          /\btype="button"/,
+        );
       }
     }
     for (const f of readdirSync(DIR).filter((x) => /\.tsx?$/.test(x) && !/\.test\./.test(x))) {
       const src = readFileSync(resolve(DIR, f), 'utf8');
       expect(src, `${f}: navigator.clipboard`).not.toMatch(/navigator\s*\.\s*clipboard/);
+    }
+  });
+
+  it('нет враждебных диалогов/API (window.confirm/alert/prompt) в UI-файлах strength-sport', () => {
+    for (const { f, src } of SOURCES) {
+      expect(src, `${f}: window.confirm`).not.toMatch(/window\s*\.\s*confirm\s*\(/);
+      expect(src, `${f}: window.alert`).not.toMatch(/window\s*\.\s*alert\s*\(/);
+      expect(src, `${f}: window.prompt`).not.toMatch(/window\s*\.\s*prompt\s*\(/);
     }
   });
 
@@ -72,5 +231,47 @@ describe('APK-контролы ТА/стронга = kit, без голых sele
     const ctor = readFileSync(resolve(DIR, 'StrengthSportConstructor.tsx'), 'utf8');
     expect(ctor).toContain('label="Время сессий"');
     expect(ctor).not.toMatch(/<select[\s>]/);
+  });
+
+  it('контролы волн 17–21: кнопки — type="button" + aria-label + ≥44px', () => {
+    for (const { file, buttons } of WAVE_CONTROLS) {
+      const src = readFileSync(resolve(DIR, file), 'utf8');
+      const styleTokens = [...KIT_STYLE_TOKENS, ...styleTokensMinHeight44(src)];
+      for (const marker of buttons) {
+        const tag = openingTagFor(src, marker);
+        expect(tag, `${file}: маркер data-ss="${marker}" не найден на теге кнопки`).not.toBe('');
+        expect(tag, `${file}: data-ss="${marker}" не на <button>: ${tag.replace(/\s+/g, ' ').slice(0, 100)}`).toMatch(
+          /^<button\b/,
+        );
+        expect(tag, `${file}: ${marker} — <button> без type="button"`).toMatch(/\btype="button"/);
+        expect(tag, `${file}: ${marker} — нет aria-label (доступное имя)`).toMatch(/\baria-label=/);
+        expect(hasMinHeight44(tag, styleTokens), `${file}: ${marker} — цель меньше 44px (нет minHeight ≥44)`).toBe(
+          true,
+        );
+      }
+    }
+  });
+
+  it('контролы волн 17–21: поля ввода — aria-label + minHeight ≥44 + без checkbox', () => {
+    for (const { file, fields } of WAVE_CONTROLS) {
+      const src = readFileSync(resolve(DIR, file), 'utf8');
+      const styleTokens = [...KIT_STYLE_TOKENS, ...styleTokensMinHeight44(src)];
+      for (const marker of fields) {
+        const tag = openingTagFor(src, marker);
+        expect(tag, `${file}: маркер data-ss="${marker}" не найден на поле ввода`).not.toBe('');
+        expect(
+          tag,
+          `${file}: data-ss="${marker}" не на <input>/<textarea>: ${tag.replace(/\s+/g, ' ').slice(0, 100)}`,
+        ).toMatch(/^<(?:input|textarea)\b/);
+        expect(tag, `${file}: ${marker} — нет aria-label`).toMatch(/\baria-label=/);
+        if (/^<input\b/.test(tag)) {
+          expect(tag, `${file}: ${marker} — <input> без type=`).toMatch(/\btype="/);
+          expect(tag, `${file}: ${marker} — checkbox/radio запрещены`).not.toMatch(/\btype="(?:checkbox|radio)"/);
+        }
+        expect(hasMinHeight44(tag, styleTokens), `${file}: ${marker} — цель меньше 44px (нет minHeight ≥44)`).toBe(
+          true,
+        );
+      }
+    }
   });
 });

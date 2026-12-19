@@ -1888,6 +1888,11 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
     usedPlaceholderWorkMax: usedPlaceholder.length ? usedPlaceholder : undefined,
   } as any;
   if (wcProto) (plan as any).weightCutProtocol = wcProto;
+  // Волна 21 (B-7): якорь проекционных mock-карточек (buildMockMeet/buildStrongmanMock
+  // без недели-источника): после временного погасания при обнулённых ПМ derived
+  // пересоберёт карточку, когда ПМ снова валидны. Явная mock-неделя — не проекция.
+  if (mockMeet) (plan as any).mockMeetProjected = true;
+  if (strongmanMock) (plan as any).strongmanMockProjected = true;
   return plan;
 }
 

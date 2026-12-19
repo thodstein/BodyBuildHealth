@@ -439,17 +439,17 @@ describe('StrengthSessionRunner: «след. вес» и дубли exerciseId',
     expect(snatchBadge!.textContent || '').toContain('90');
     first.unmount();
 
-    // Последняя (по ts) запись прошлой недели — промах с фактическим весом 82.5 → он и предлагается.
+    // B-12 (волна 21): бейдж для первого неотмеченного сета (set 0) берёт историю ИМЕННО
+    // этого сета — промах set 0 с фактическим весом 82.5 (а не более поздний ts другого сета).
     cleanup();
     seedLogs([
-      prevLog({ setIndex: 0, actualWeightKg: 80, actualReps: 3, now: 1000 }),
+      prevLog({ setIndex: 0, actualWeightKg: 82.5, actualReps: 1, markedMiss: true, now: 3000 }),
       prevLog({
         setIndex: 1,
         targetWeightKg: 85,
-        actualWeightKg: 82.5,
-        actualReps: 1,
-        markedMiss: true,
-        now: 3000,
+        actualWeightKg: 85,
+        actualReps: 3,
+        now: 4000,
       }),
     ]);
     const second = render(<StrengthSessionRunner plan={planFixture()} initialWeek={2} initialDay={1} />);
@@ -485,7 +485,7 @@ describe('StrengthSessionRunner: «след. вес» и дубли exerciseId',
     expect(snatchBadge!.textContent || '').not.toContain('60');
   });
 
-  it('дубль exerciseId в сессии: fill-previous-ex disabled, строки ambiguous не предлагаются, есть предупреждение', () => {
+  it('дубль exerciseId в сессии (волна 20): карточки различаются occurrence, история и слоты missing — по вхождению, без исключения', () => {
     const plan = planFixture();
     const week2 = plan.weeksData[1].sessions[0];
     const snatch = week2.exercises[0];
@@ -506,6 +506,7 @@ describe('StrengthSessionRunner: «след. вес» и дубли exerciseId',
       ],
     };
     seedLogs([
+      // История только первого вхождения (occurrence 0 / legacy без поля).
       prevLog({ setIndex: 0, actualWeightKg: 82.5, actualReps: 4, now: 1000 }),
       prevLog({
         exerciseId: 'back_squat',
@@ -520,33 +521,43 @@ describe('StrengthSessionRunner: «след. вес» и дубли exerciseId',
     ]);
     const { container } = render(<StrengthSessionRunner plan={dupPlan} initialWeek={2} initialDay={1} />);
 
-    // Обе карточки дублирующегося Рывка: автоподстановка отключена + честное предупреждение.
+    // Обе карточки Рывка: своя occurrence; без истории второго вхождения — своя кнопка disabled,
+    // но уже не из-за «дубля». Информационная строка остаётся.
     const snatchCards = Array.from(
       container.querySelectorAll('[data-ss="exercise"][data-exercise-id="snatch"]'),
     ) as HTMLElement[];
     expect(snatchCards).toHaveLength(2);
+    expect(snatchCards.map((c) => c.getAttribute('data-occurrence'))).toEqual(['0', '1']);
     for (const card of snatchCards) {
-      const btn = card.querySelector('[data-ss="fill-previous-ex"]') as HTMLButtonElement;
-      expect(btn.disabled).toBe(true);
-      expect(btn.getAttribute('title')).toContain('повторяется в сессии');
       expect(card.querySelector('[data-ss="runner-dup-warning"]')).toBeTruthy();
     }
+    const snatchBtn0 = snatchCards[0].querySelector('[data-ss="fill-previous-ex"]') as HTMLButtonElement;
+    const snatchBtn1 = snatchCards[1].querySelector('[data-ss="fill-previous-ex"]') as HTMLButtonElement;
+    expect(snatchBtn0.disabled).toBe(false);
+    expect(snatchBtn0.getAttribute('title')).toContain('нед 1');
+    expect(snatchBtn1.disabled).toBe(true);
+    expect(snatchBtn1.getAttribute('title')).toBe('Нет прошлых записей по этому упражнению');
+
     const squatCard = container.querySelector('[data-ss="exercise"][data-exercise-id="back_squat"]') as HTMLElement;
     const squatBtn = squatCard.querySelector('[data-ss="fill-previous-ex"]') as HTMLButtonElement;
     expect(squatBtn.disabled).toBe(false);
     expect(squatCard.querySelector('[data-ss="runner-dup-warning"]')).toBeNull();
 
-    // Блок missing-sets: только уникальный Присед; дубли Рывка не предлагаются + предупреждение.
+    // Блок missing-sets: все слоты обеих карточек Рывка (2×2 сета) + Присед (1) = 5, без ambiguous-исключений.
     const count = container.querySelector('[data-ss="missing-count"]')!.textContent || '';
-    expect(count).toBe('В журнале отмечено 0 из 1 плановых сетов · не отмечено 1');
+    expect(count).toBe('В журнале отмечено 0 из 5 плановых сетов · не отмечено 5');
     const rows = Array.from(container.querySelectorAll('[data-ss="missing-set-row"]')) as HTMLElement[];
-    expect(rows).toHaveLength(1);
-    expect(rows[0].getAttribute('data-exercise-id')).toBe('back_squat');
-    const warn = container.querySelector('[data-ss="missing-warning"]') as HTMLElement | null;
-    expect(warn).toBeTruthy();
-    expect(warn!.textContent || '').toContain('snatch');
+    expect(rows).toHaveLength(5);
+    expect(rows.filter((r) => r.getAttribute('data-exercise-id') === 'snatch')).toHaveLength(4);
+    expect(rows.filter((r) => r.getAttribute('data-occurrence') === '1')).toHaveLength(2);
+    expect(container.querySelector('[data-ss="missing-warning"]')).toBeNull();
 
-    // Уникальное упражнение по-прежнему подставляется из истории прошлой недели.
+    // История первого вхождения подставляется в первую карточку, Присед — как раньше.
+    fireEvent.click(snatchBtn0);
+    expect((screen.getByLabelText('Вес: Рывок сет 1') as HTMLInputElement).value).toBe('82.5');
+    expect((screen.getByLabelText('Повторы: Рывок сет 1') as HTMLInputElement).value).toBe('4');
+    // Вторая карточка не получила чужую историю (её «Прошлые значения» disabled).
+    expect((screen.getByLabelText('Вес: Рывок (2) сет 1') as HTMLInputElement).value).toBe('90');
     fireEvent.click(squatBtn);
     expect((screen.getByLabelText('Вес: Присед сет 1') as HTMLInputElement).value).toBe('122.5');
     expect((screen.getByLabelText('Повторы: Присед сет 1') as HTMLInputElement).value).toBe('5');

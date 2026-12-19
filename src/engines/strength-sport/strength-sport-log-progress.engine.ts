@@ -5,14 +5,28 @@
  * cycleReport, sessionSummary и estimateE1RM (формула Эпли). Никаких новых порогов,
  * формул и PMID: advisories/PR/объёмы — ровно из существующих движков.
  * Данные только из локального журнала he_ss_session_log_v1; e1RM — ориентир, не результат.
+ *
+ * Модель лога v3 (волна 20): skipped закрывает слот (doneSets/loggedSets/weeks[].skippedSets/
+ * totals.skippedSets/lifts[].skipped), но не является попыткой — не входит в attempts/made/
+ * makePct/e1RM/вес/тоннаж/adherence/PR; occurrence различает дубли exerciseId в слотах.
+ * Старые записи без skipped/occurrence считаются как раньше.
+ *
+ * Модель лога v4 (волна 21, F-5): event-unit записи (actualDistanceM/actualTimeSec > 0,
+ * isEventUnitLog) — полноценные попытки (attempts/made/makePct/adherence/skipped), но
+ * исключены из силовых метрик: e1RM/лучший вес/сделанный тоннаж в lifts/byWeek/weeks/totals,
+ * e1RM-PR; плановый тоннаж event-упражнений (workSets с distanceM/timeCapS) в этом отчёте
+ * также 0 (plannedStrengthTonnageForExercise). Недельный план/факт тоннаж пересчитан по
+ * силовым попыткам в buildLogProgress; buildWeekProgress (plan-history) остаётся общим
+ * (follow-up: вне разрешённых файлов волны 21b). Ивенты в своих единицах — eventRecords/
+ * eventPrEvents (strength-sport-event-units.engine).
  */
 
 import type { StrengthSportPlan } from './strength-sport.types';
 import {
   buildWeekProgress,
   canonicalPlanLogs,
+  isSkippedLog,
   plannedSetsForExerciseSS,
-  plannedTonnageForExerciseSS,
   uniquePlanLogsByWeek,
   type SSWeekProgress,
 } from './strength-sport-plan-history.engine';
@@ -29,31 +43,43 @@ import {
   type SessionAnalyticsExercise,
   type SessionLogAnalytics,
 } from './strength-sport-session-runner.engine';
+import {
+  buildEventUnitPrEvents,
+  buildEventUnitRecords,
+  formatEventUnitPrText,
+  formatEventUnitRecordText,
+  isEventUnitLog,
+  plannedStrengthTonnageForExercise,
+  type EventUnitPrEvent,
+  type EventUnitRecord,
+} from './strength-sport-event-units.engine';
 
 export type { CyclePrEvent };
 
 export interface LogLiftWeekProgress {
   week: number;
-  /** Число уникальных сетов лифта за неделю (дедуп как в buildWeekProgress). */
+  /** Число попыток лифта за неделю: уникальные канонические сеты без skipped (дедуп как в buildWeekProgress). */
   attempts: number;
-  /** Сколько из них сделано (made === true). */
+  /** Сколько из попыток сделано (made === true). */
   made: number;
-  /** Максимальный e1RM по уникальным сетам лифта за неделю (оценка Эпли; 0 — нет валидных данных). */
+  /** Пропущенные слоты лифта за неделю (skipped: true): закрывают слот, но не попытка/тоннаж/e1RM. */
+  skipped: number;
+  /** Максимальный e1RM по попыткам лифта за неделю (оценка Эпли; 0 — нет валидных данных). */
   bestE1rmKg: number;
-  /** Максимальный фактический вес по уникальным сетам лифта за неделю, кг (0 — нет данных). */
+  /** Максимальный фактический вес по попыткам лифта за неделю, кг (0 — нет данных). */
   bestWeightKg: number;
   /** Плановое число сетов упражнения в этой неделе плана (workSets.length, иначе sets); 0 — недели/упражнения нет в плане. */
   plannedSets: number;
   /** Плановый тоннаж упражнения за неделю плана, кг (валидные workSets weight>0, reps>0; legacy-фолбэк sets*reps*weight; round1). */
   plannedTonnageKg: number;
-  /** Фактический тоннаж по уникальным сетам лифта за неделю, кг (round1). */
+  /** Фактический тоннаж по попыткам лифта за неделю, кг (round1). */
   doneTonnageKg: number;
-  /** Adherence = фактические сеты (attempts) / плановые сеты, % (0..100, round1); null — плановых сетов нет. */
+  /** Adherence = попытки (attempts, без skipped) / плановые сеты, % (0..100, round1); null — плановых сетов нет. */
   adherencePct: number | null;
 }
 
 export interface LogLiftProgress extends SessionAnalyticsExercise {
-  /** Максимальный e1RM по логам плана (оценка Эпли; 0 — нет валидных данных). */
+  /** Максимальный e1RM по попыткам логов плана (оценка Эпли; 0 — нет валидных данных). */
   bestE1rmKg: number;
   /** Максимальный фактический вес, кг (0 — нет данных). */
   bestWeightKg: number;
@@ -61,12 +87,14 @@ export interface LogLiftProgress extends SessionAnalyticsExercise {
   plannedSets: number;
   /** Плановый тоннаж упражнения по всем неделям плана, кг (round1; валидные workSets, legacy-фолбэк sets*reps*weight). */
   plannedTonnageKg: number;
-  /** Фактический тоннаж по уникальным сетам лифта (валидные week>=1, day>=1), кг (round1). */
+  /** Фактический тоннаж по попыткам лифта (валидные week>=1, day>=1), кг (round1). */
   doneTonnageKg: number;
-  /** Adherence = фактические сеты (attempts) / плановые сеты по всему плану, % (0..100, round1); null — плана нет. */
+  /** Adherence = попытки (attempts, без skipped) / плановые сеты по всему плану, % (0..100, round1); null — плана нет. */
   adherencePct: number | null;
+  /** Пропущенные слоты лифта (skipped: true) по всем неделям: не попытки, но закрытые слоты. */
+  skipped: number;
   /**
-   * Недельная динамика лифта: только недели, где у лифта есть уникальные логи.
+   * Недельная динамика лифта: только недели, где у лифта есть уникальные логи (включая skipped).
    * План-недели без факта в byWeek не добавляются, но входят в итоговые planned* тоталы.
    * Плановое упражнение без единого лога присутствует в lifts с attempts:0 / byWeek:[].
    */
@@ -82,9 +110,14 @@ export interface LogWeekProgress extends SSWeekProgress {
 
 export interface LogProgressTotals {
   plannedSets: number;
+  /** Закрытые слоты (включая skipped). */
   doneSets: number;
+  /** Пропущенные слоты (skipped: true) — не попытки. */
+  skippedSets: number;
   madeSets: number;
+  /** doneSets/plannedSets, % (закрытые слоты, включая skipped). */
   donePct: number;
+  /** madeSets / попытки (doneSets − skippedSets), %. */
   madePct: number;
   tonnagePlannedKg: number;
   tonnageDoneKg: number;
@@ -96,9 +129,12 @@ export interface LogSessionProgress {
   date: string;
   sessionTag: string;
   plannedSets: number;
+  /** Закрытые слоты сессии (включая skipped). */
   loggedSets: number;
   madeSets: number;
   missedSets: number;
+  /** Пропущенные слоты (skipped: true) — не попытки. */
+  skippedSets: number;
   madePct: number | null;
   completionPct: number;
   volumeKg: number;
@@ -116,6 +152,10 @@ export interface LogProgressReport {
   totals: LogProgressTotals;
   totalPrs: number;
   prEvents: CyclePrEvent[];
+  /** F-5: лучшие результаты ивентов (дистанция/время/вес снаряда) по event-записям плана. */
+  eventRecords: EventUnitRecord[];
+  /** F-5: PR-события ивентов (хронологически; строгие улучшения к прошлому лучшему). */
+  eventPrEvents: EventUnitPrEvent[];
   warnings: string[];
   note: string;
 }
@@ -198,6 +238,9 @@ export function buildLogProgress(
     string,
     { name: string; plannedSets: number; plannedTonnage: number; weeks: Map<number, PlanLiftWeekAgg> }
   >();
+  // F-5: плановый силовой тоннаж по неделям (event-упражнения с distanceM/timeCapS → 0;
+  // пересчёт недель/тоталов в этом отчёте согласован с плановым тоннажем лифтов).
+  const planWeekStrengthTonnage = new Map<number, number>();
   for (const wk of Array.isArray(plan.weeksData) ? plan.weeksData : []) {
     const weekNo = positiveInt((wk as any)?.week);
     if (weekNo === null) continue;
@@ -206,7 +249,9 @@ export function buildLogProgress(
         const exId = String((ex as any)?.id ?? '');
         if (!exId) continue;
         const plannedSets = plannedSetsForExerciseSS(ex);
-        const plannedTonnage = plannedTonnageForExerciseSS(ex);
+        // Event-сеты (дистанция/время) не смешиваются с силовым тоннажем.
+        const plannedTonnage = plannedStrengthTonnageForExercise(ex);
+        planWeekStrengthTonnage.set(weekNo, (planWeekStrengthTonnage.get(weekNo) ?? 0) + plannedTonnage);
         let row = planLiftAgg.get(exId);
         if (!row) {
           row = { name: '', plannedSets: 0, plannedTonnage: 0, weeks: new Map() };
@@ -234,6 +279,7 @@ export function buildLogProgress(
     {
       name: string;
       made: number;
+      skipped: number;
       e1rm: number;
       weight: number;
       tonnage: number;
@@ -250,20 +296,29 @@ export function buildLogProgress(
       if (!exId) continue;
       let row = exAgg.get(exId);
       if (!row) {
-        row = { name: '', made: 0, e1rm: 0, weight: 0, tonnage: 0, weeks: new Map() };
+        row = { name: '', made: 0, skipped: 0, e1rm: 0, weight: 0, tonnage: 0, weeks: new Map() };
         exAgg.set(exId, row);
       }
       const name = String(l.exerciseName ?? '').trim();
       if (name) row.name = name;
-      if (l.made === true) row.made += 1;
-      const w = num(l.actualWeightKg);
-      const r = num(l.actualReps);
-      const e1 = estimateE1RM(w, r);
-      if (Number.isFinite(e1) && e1 > row.e1rm) row.e1rm = e1;
-      if (w > row.weight) row.weight = w;
-      const fw = finiteNum(l.actualWeightKg);
-      const fr = finiteNum(l.actualReps);
-      if (fw !== null && fr !== null) row.tonnage += fw * fr;
+      // Политика skipped: пропуск закрывает слот (попадает в недельную динамику/счётчик skipped),
+      // но не попытка — не входит в made/e1RM/вес/тоннаж/attempts/adherence.
+      if (isSkippedLog(l as { skipped?: unknown })) {
+        row.skipped += 1;
+      } else {
+        if (l.made === true) row.made += 1;
+        // F-5: event-сеты (дистанция/время) — попытки/made, но не e1RM/вес/тоннаж.
+        if (!isEventUnitLog(l)) {
+          const w = num(l.actualWeightKg);
+          const r = num(l.actualReps);
+          const e1 = estimateE1RM(w, r);
+          if (Number.isFinite(e1) && e1 > row.e1rm) row.e1rm = e1;
+          if (w > row.weight) row.weight = w;
+          const fw = finiteNum(l.actualWeightKg);
+          const fr = finiteNum(l.actualReps);
+          if (fw !== null && fr !== null) row.tonnage += fw * fr;
+        }
+      }
       const arr = row.weeks.get(weekNo);
       if (arr) arr.push(l);
       else row.weeks.set(weekNo, [l]);
@@ -271,39 +326,49 @@ export function buildLogProgress(
   }
   const loggedLifts: LogLiftProgress[] = Array.from(exAgg.entries()).map(([exerciseId, row]) => {
     const planRow = planLiftAgg.get(exerciseId);
-    let exAttempts = 0;
-    for (const weekLogs of row.weeks.values()) exAttempts += weekLogs.length;
     const weekNos = Array.from(row.weeks.keys()).sort((a, b) => weekOrderOf(a) - weekOrderOf(b) || a - b);
+    let exAttempts = 0;
     const byWeek: LogLiftWeekProgress[] = weekNos.map((weekNo) => {
       const weekLogs = row.weeks.get(weekNo) ?? [];
       const planWeek = planRow?.weeks.get(weekNo);
       const plannedSets = planWeek?.plannedSets ?? 0;
       const plannedTonnage = planWeek?.plannedTonnage ?? 0;
       let madeW = 0;
+      let skippedW = 0;
       let bestE1rm = 0;
       let bestWeight = 0;
       let doneTonnage = 0;
       for (const l of weekLogs) {
+        if (isSkippedLog(l as { skipped?: unknown })) {
+          skippedW += 1;
+          continue;
+        }
         if (l.made === true) madeW += 1;
-        const weight = num(l.actualWeightKg);
-        const reps = num(l.actualReps);
-        const e1 = estimateE1RM(weight, reps);
-        if (Number.isFinite(e1) && e1 > bestE1rm) bestE1rm = e1;
-        if (weight > bestWeight) bestWeight = weight;
-        const fw = finiteNum(l.actualWeightKg);
-        const fr = finiteNum(l.actualReps);
-        if (fw !== null && fr !== null) doneTonnage += fw * fr;
+        // F-5: event-сеты — попытки, но не e1RM/вес/тоннаж.
+        if (!isEventUnitLog(l)) {
+          const weight = num(l.actualWeightKg);
+          const reps = num(l.actualReps);
+          const e1 = estimateE1RM(weight, reps);
+          if (Number.isFinite(e1) && e1 > bestE1rm) bestE1rm = e1;
+          if (weight > bestWeight) bestWeight = weight;
+          const fw = finiteNum(l.actualWeightKg);
+          const fr = finiteNum(l.actualReps);
+          if (fw !== null && fr !== null) doneTonnage += fw * fr;
+        }
       }
+      const attemptsW = weekLogs.length - skippedW;
+      exAttempts += attemptsW;
       return {
         week: weekNo,
-        attempts: weekLogs.length,
+        attempts: attemptsW,
         made: madeW,
+        skipped: skippedW,
         bestE1rmKg: round1(bestE1rm),
         bestWeightKg: round1(bestWeight),
         plannedSets,
         plannedTonnageKg: round1(plannedTonnage),
         doneTonnageKg: round1(doneTonnage),
-        adherencePct: adherencePctOf(weekLogs.length, plannedSets),
+        adherencePct: adherencePctOf(attemptsW, plannedSets),
       };
     });
     const plannedSetsTotal = planRow?.plannedSets ?? 0;
@@ -319,6 +384,7 @@ export function buildLogProgress(
       plannedTonnageKg: round1(planRow?.plannedTonnage ?? 0),
       doneTonnageKg: round1(row.tonnage),
       adherencePct: adherencePctOf(exAttempts, plannedSetsTotal),
+      skipped: row.skipped,
       byWeek,
     };
   });
@@ -338,6 +404,7 @@ export function buildLogProgress(
       plannedTonnageKg: round1(row.plannedTonnage),
       doneTonnageKg: 0,
       adherencePct: adherencePctOf(0, row.plannedSets),
+      skipped: 0,
       byWeek: [],
     }));
   const lifts = loggedLifts
@@ -381,7 +448,8 @@ export function buildLogProgress(
     .slice(0, sessionLimit)
     .map((g) => {
       const s = sessionSummary(plan, list, { week: g.week, day: g.day });
-      const madePct = s.loggedSets > 0 ? round1((s.madeSets / s.loggedSets) * 100) : null;
+      const attempts = s.loggedSets - s.skippedSets;
+      const madePct = attempts > 0 ? round1((s.madeSets / attempts) * 100) : null;
       return {
         week: g.week,
         day: g.day,
@@ -391,6 +459,7 @@ export function buildLogProgress(
         loggedSets: s.loggedSets,
         madeSets: s.madeSets,
         missedSets: s.missedSets,
+        skippedSets: s.skippedSets,
         madePct,
         completionPct: s.completionPct,
         volumeKg: s.volumeKg,
@@ -398,44 +467,60 @@ export function buildLogProgress(
     });
 
   // Недельная динамика: база — существующий buildWeekProgress (дедуп/фильтр planId там же),
-  // сверху — лучший e1RM/вес по тем же уникальным сетам недели (та же формула estimateE1RM).
+  // сверху — лучший e1RM/вес по тем же уникальным сетам недели (та же формула estimateE1RM);
+  // skipped-записи не попытка и в лучший e1RM/вес не входят.
   const weeks: LogWeekProgress[] = buildWeekProgress(plan, list).map((w) => {
     const weekNo = Number(w.week);
     let bestE1rm = 0;
     let bestWeight = 0;
+    let doneTonnage = 0;
     for (const l of uniqByWeek.get(weekNo) ?? []) {
+      if (isSkippedLog(l as { skipped?: unknown })) continue;
+      // F-5: event-сеты — попытки (doneSets/madeSets из buildWeekProgress), но не e1RM/вес/тоннаж.
+      if (isEventUnitLog(l)) continue;
       const weight = num(l.actualWeightKg);
       const reps = num(l.actualReps);
       const e1 = estimateE1RM(weight, reps);
       if (Number.isFinite(e1) && e1 > bestE1rm) bestE1rm = e1;
       if (weight > bestWeight) bestWeight = weight;
+      const fw = finiteNum(l.actualWeightKg);
+      const fr = finiteNum(l.actualReps);
+      if (fw !== null && fr !== null) doneTonnage += fw * fr;
     }
     return {
       ...w,
       bestE1rmKg: round1(bestE1rm),
       bestWeightKg: round1(bestWeight),
+      // F-5: тоннаж недели в этом отчёте — только силовые попытки/сеты (event исключены),
+      // buildWeekProgress (plan-history) остаётся общим и не редактируется в волне 21b.
+      tonnagePlannedKg: round1(planWeekStrengthTonnage.get(weekNo) ?? 0),
+      tonnageDoneKg: round1(doneTonnage),
     };
   });
 
   const totals: LogProgressTotals = (() => {
     let plannedSets = 0;
     let doneSets = 0;
+    let skippedSets = 0;
     let madeSets = 0;
     let tonnagePlannedKg = 0;
     let tonnageDoneKg = 0;
     for (const w of weeks) {
       plannedSets += w.plannedSets;
       doneSets += w.doneSets;
+      skippedSets += w.skippedSets;
       madeSets += w.madeSets;
       tonnagePlannedKg += w.tonnagePlannedKg;
       tonnageDoneKg += w.tonnageDoneKg;
     }
+    const attempts = doneSets - skippedSets;
     return {
       plannedSets,
       doneSets,
+      skippedSets,
       madeSets,
       donePct: plannedSets > 0 ? Math.min(100, Math.round((doneSets / plannedSets) * 100)) : 0,
-      madePct: doneSets > 0 ? Math.min(100, Math.round((madeSets / doneSets) * 100)) : 0,
+      madePct: attempts > 0 ? Math.min(100, Math.round((madeSets / attempts) * 100)) : 0,
       tonnagePlannedKg: round1(tonnagePlannedKg),
       tonnageDoneKg: round1(tonnageDoneKg),
     };
@@ -443,12 +528,15 @@ export function buildLogProgress(
 
   const totalPrs = cycle.weeks.reduce((a, w) => a + (Number.isFinite(Number(w.prs)) ? Number(w.prs) : 0), 0);
   const prEvents = cyclePrEvents(plan, list);
+  // F-5: ивенты в собственных единицах — отдельно от силового тоннажа/e1RM/весовых PR.
+  const eventRecords = buildEventUnitRecords(plan, list).records;
+  const eventPrEvents = buildEventUnitPrEvents(plan, list);
   const warnings = analytics.advisories.map((a) => a.text).filter(Boolean);
-  const note = `${analytics.note} e1RM — оценка Эпли (ориентир, не результат); данные только на устройстве; не медицинская рекомендация.`;
+  const note = `${analytics.note} e1RM — оценка Эпли (ориентир, не результат); данные только на устройстве; не медицинская рекомендация. Ивенты (дистанция/время) не входят в силовой тоннаж/e1RM.`;
 
   return {
     planId: plan.id,
-    hasLogs: analytics.totalSets > 0,
+    hasLogs: analytics.totalSets > 0 || analytics.skippedSets > 0,
     analytics,
     cycle,
     lifts,
@@ -458,6 +546,8 @@ export function buildLogProgress(
     totals,
     totalPrs,
     prEvents,
+    eventRecords,
+    eventPrEvents,
     warnings,
     note,
   };
@@ -474,11 +564,15 @@ export function formatLogProgressText(report: LogProgressReport | null | undefin
     lines.push(report.note);
     return lines.join('\n');
   }
-  lines.push(`Сетов: ${a.madeSets}/${a.totalSets} · make ${a.makePct != null ? `${a.makePct}%` : '—'}`);
+  lines.push(
+    `Сетов: ${a.madeSets}/${a.totalSets} · make ${a.makePct != null ? `${a.makePct}%` : '—'}` +
+      (a.skippedSets > 0 ? ` · пропущено ${a.skippedSets}` : ''),
+  );
   lines.push(
     `План vs факт: сеты ${report.totals.doneSets}/${report.totals.plannedSets} (${report.totals.donePct}%)` +
       ` · тоннаж ${report.totals.tonnageDoneKg}/${report.totals.tonnagePlannedKg} кг` +
-      ` · сделано ${report.totals.madeSets} (${report.totals.madePct}%)`,
+      ` · сделано ${report.totals.madeSets} (${report.totals.madePct}%)` +
+      (report.totals.skippedSets > 0 ? ` · пропущено ${report.totals.skippedSets}` : ''),
   );
   lines.push(
     `Объём 7д: ${a.recent7dVolumeKg} кг · ранее: ${a.prev7dVolumeKg} кг` +
@@ -499,7 +593,9 @@ export function formatLogProgressText(report: LogProgressReport | null | undefin
         ? `; план ${l.plannedSets} сетов · тоннаж ${l.plannedTonnageKg} кг · adherence ${l.adherencePct != null ? `${l.adherencePct}%` : '—'}`
         : '';
     lines.push(
-      `- ${l.exerciseName}: ${l.made}/${l.attempts}${l.makePct != null ? ` (${l.makePct}%)` : ''}; лучший e1RM ${l.bestE1rmKg > 0 ? `${l.bestE1rmKg} кг (Эпли)` : '—'}; лучший вес ${l.bestWeightKg > 0 ? `${l.bestWeightKg} кг` : '—'}${planPart}`,
+      `- ${l.exerciseName}: ${l.made}/${l.attempts}${l.makePct != null ? ` (${l.makePct}%)` : ''}${
+        l.skipped > 0 ? ` · пропущено ${l.skipped}` : ''
+      }; лучший e1RM ${l.bestE1rmKg > 0 ? `${l.bestE1rmKg} кг (Эпли)` : '—'}; лучший вес ${l.bestWeightKg > 0 ? `${l.bestWeightKg} кг` : '—'}${planPart}`,
     );
     if (l.byWeek.length > 0) {
       lines.push(
@@ -513,7 +609,9 @@ export function formatLogProgressText(report: LogProgressReport | null | undefin
       lines.push(`- нед ${w.week}: 0/${w.plannedSets} сетов · нет записей в журнале`);
     } else {
       lines.push(
-        `- нед ${w.week}: ${w.doneSets}/${w.plannedSets} сетов (${w.donePct}%) · тоннаж ${w.tonnageDoneKg}/${w.tonnagePlannedKg} кг · лучший e1RM ${w.bestE1rmKg > 0 ? `${w.bestE1rmKg} кг (Эпли)` : '—'}`,
+        `- нед ${w.week}: ${w.doneSets}/${w.plannedSets} сетов (${w.donePct}%)` +
+          (w.skippedSets > 0 ? ` · пропущено ${w.skippedSets}` : '') +
+          ` · тоннаж ${w.tonnageDoneKg}/${w.tonnagePlannedKg} кг · лучший e1RM ${w.bestE1rmKg > 0 ? `${w.bestE1rmKg} кг (Эпли)` : '—'}`,
       );
     }
   }
@@ -526,12 +624,21 @@ export function formatLogProgressText(report: LogProgressReport | null | undefin
       );
     }
   }
+  if (Array.isArray(report.eventRecords) && report.eventRecords.length > 0) {
+    lines.push('Ивенты (дистанция/время; не входят в силовой тоннаж/e1RM):');
+    for (const r of report.eventRecords) lines.push(`- ${formatEventUnitRecordText(r)}`);
+  }
+  if (Array.isArray(report.eventPrEvents) && report.eventPrEvents.length > 0) {
+    lines.push('PR ивентов:');
+    for (const p of report.eventPrEvents) lines.push(`★ ${formatEventUnitPrText(p)}`);
+  }
   if (report.sessions.length > 0) {
     lines.push('Последние сессии:');
     for (const s of report.sessions) {
       lines.push(
         `- нед ${s.week} · день ${s.day}${s.date ? ` (${s.date})` : ''}: ${s.loggedSets}/${s.plannedSets} сетов` +
-          ` (${s.completionPct}%), сделано ${s.madeSets}, тоннаж ${s.volumeKg} кг`,
+          ` (${s.completionPct}%), сделано ${s.madeSets}, тоннаж ${s.volumeKg} кг` +
+          (s.skippedSets > 0 ? `, пропущено ${s.skippedSets}` : ''),
       );
     }
   }

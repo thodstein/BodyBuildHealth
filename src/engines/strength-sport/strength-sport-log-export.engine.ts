@@ -8,6 +8,7 @@
 
 import type { StrengthSportPlan } from './strength-sport.types';
 import { formatLogProgressText, type LogProgressReport } from './strength-sport-log-progress.engine';
+import { sessionTagRu } from './strength-sport-labels';
 import { printHtmlApk, saveCsvApk } from '../../core/apk-share';
 
 /** Экранирование HTML-текста (как в strength-sport-export.ts; кавычки/апостроф — на случай атрибутов). */
@@ -25,7 +26,7 @@ function escHtml(s: unknown): string {
 const CSV_FORMULA = /^[=+\-@]/;
 
 /** Экранирование CSV-ячейки: формульный префикс, удвоение кавычек, обёртка при [",\n;\r]. */
-function escCsv(s: string | number): string {
+export function escCsv(s: string | number): string {
   let v = String(s);
   if (CSV_FORMULA.test(v)) v = `'${v}`;
   v = v.replace(/"/g, '""');
@@ -135,7 +136,7 @@ export function buildLogProgressCsv(report: LogProgressReport | null | undefined
       s.week,
       s.day,
       s.date,
-      s.sessionTag,
+      sessionTagRu(s.sessionTag),
       s.plannedSets,
       s.loggedSets,
       s.madeSets,
@@ -226,7 +227,7 @@ export function buildLogProgressHtml(
         escHtml(String(s.week)),
         escHtml(String(s.day)),
         escHtml(s.date || '—'),
-        escHtml(s.sessionTag || '—'),
+        escHtml(sessionTagRu(s.sessionTag) || '—'),
         escHtml(finiteText(s.plannedSets)),
         escHtml(finiteText(s.loggedSets)),
         escHtml(finiteText(s.madeSets)),
@@ -286,11 +287,14 @@ export async function exportLogProgressCsv(
   }
 }
 
-/** Честный результат печати: printed — окно печати/HTML-файл, copied — fallback-текст в буфер, failed — сбой. */
-export type LogProgressPrintOutcome = 'printed' | 'copied' | 'failed';
+/**
+ * Честный результат печати: printed — окно печати/HTML-файл, copied — fallback-текст в буфер,
+ * shared — fallback-текст передан через системный шит «Поделиться», failed — сбой.
+ */
+export type LogProgressPrintOutcome = 'printed' | 'copied' | 'shared' | 'failed';
 
 export interface LogProgressPrintResult {
-  /** true для printed/copied (выдача состоялась, это не ошибка); false — пустой журнал/сбой. */
+  /** true для printed/copied/shared (выдача состоялась, это не ошибка); false — пустой журнал/сбой. */
   ok: boolean;
   outcome: LogProgressPrintOutcome;
 }
@@ -299,8 +303,11 @@ export interface LogProgressPrintResult {
  * Печать/PDF «план vs факт» через core/apk-share; fallback-текст — formatLogProgressText(report)
  * (если окно печати недоступно, пользователь получает текстовый отчёт).
  * Честный результат: outcome 'printed' — окно печати/HTML-файл (apk-share 'saved'),
- * 'copied' — попап заблокирован, fallback-текст скопирован в буфер; 'failed' — пустой
- * журнал/сбой (не бросает). ok — выдача не завершилась ошибкой (printed/copied).
+ * 'copied' — попап заблокирован, fallback-текст скопирован в буфер; 'shared' — fallback-текст
+ * передан через системный шит «Поделиться» (apk-share 'shared': copyOrShareText → shareText;
+ * на native printHtmlApk возвращает 'saved'/'failed', поэтому сейчас это защитная ветка для
+ * fallback-пути); 'failed' — пустой журнал/сбой (не бросает). ok — выдача не завершилась
+ * ошибкой (printed/copied/shared).
  */
 export async function printLogProgressHtml(
   plan: StrengthSportPlan | null | undefined,
@@ -314,7 +321,8 @@ export async function printLogProgressHtml(
     const fallback = typeof fallbackText === 'string' && fallbackText ? fallbackText : formatLogProgressText(report);
     const out = await printHtmlApk(html, logProgressFilename(plan, 'html'), fallback);
     if (out === 'failed') return { ok: false, outcome: 'failed' };
-    if (out === 'copied' || out === 'shared') return { ok: true, outcome: 'copied' };
+    if (out === 'copied') return { ok: true, outcome: 'copied' };
+    if (out === 'shared') return { ok: true, outcome: 'shared' };
     return { ok: true, outcome: 'printed' };
   } catch {
     return { ok: false, outcome: 'failed' };

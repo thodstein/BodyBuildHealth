@@ -296,7 +296,7 @@ describe('buildLogProgressCsv: план vs факт из отчёта', () => {
         String(s.week),
         String(s.day),
         s.date,
-        s.sessionTag,
+        'Рывок',
         String(s.plannedSets),
         String(s.loggedSets),
         String(s.madeSets),
@@ -556,7 +556,7 @@ describe('обёртки экспорта: core/apk-share, честный рез
     expect(name.replace(/\.csv$/, '')).not.toMatch(/[\\/.\s;=]/);
   });
 
-  it('printLogProgressHtml: printHtmlApk(html, .html, fallback) и честный outcome (printed/copied/failed)', async () => {
+  it('printLogProgressHtml: printHtmlApk(html, .html, fallback) и честный outcome (printed/copied/shared/failed)', async () => {
     const plan = makePlan();
     const report = buildLogProgress(plan, baseLogs(), { nowMs: NOW })!;
     share.printHtmlApk.mockResolvedValueOnce('saved');
@@ -577,6 +577,10 @@ describe('обёртки экспорта: core/apk-share, честный рез
     // Попап заблокирован → fallback-текст скопирован: выдача успешна, но печать не открывалась.
     share.printHtmlApk.mockResolvedValueOnce('copied');
     await expect(printLogProgressHtml(plan, report)).resolves.toEqual({ ok: true, outcome: 'copied' });
+
+    // Fallback передан через системный шит «Поделиться» — отдельный честный исход, не copied.
+    share.printHtmlApk.mockResolvedValueOnce('shared');
+    await expect(printLogProgressHtml(plan, report)).resolves.toEqual({ ok: true, outcome: 'shared' });
 
     share.printHtmlApk.mockResolvedValueOnce('failed');
     await expect(printLogProgressHtml(plan, report)).resolves.toEqual({ ok: false, outcome: 'failed' });

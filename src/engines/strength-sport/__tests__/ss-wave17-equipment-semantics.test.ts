@@ -94,11 +94,24 @@ describe('Волна 17: hasSpecialtyEquipment — единая семантик
     expect(hasSpecialtyEquipment([' SPECIALTY '])).toBe(true);
     expect(hasSpecialtyEquipment(['OTHER'])).toBe(true);
 
-    // Все legacy-алиасы из SS_SPECIALTY_EQUIPMENT (кроме канона 'other') и 'strongman'.
-    for (const token of SS_SPECIALTY_EQUIPMENT) {
+    // Все токены спецснарядов перечислены явно (не берутся из той же константы,
+    // иначе проверка тавтологична); константа сверяется с этим списком как регресс-набор.
+    const SPECIALTY_TOKENS = [
+      'other',
+      'specialty',
+      'strongman',
+      'plate',
+      'kettlebell',
+      'band',
+      'suspension',
+      'smith',
+      'rope',
+      'sled',
+    ];
+    for (const token of SPECIALTY_TOKENS) {
       expect(hasSpecialtyEquipment([token]), token).toBe(true);
     }
-    expect(hasSpecialtyEquipment(['strongman'])).toBe(true);
+    expect([...SS_SPECIALTY_EQUIPMENT].sort()).toEqual([...SPECIALTY_TOKENS].sort());
   });
 
   it('пустой/null/undefined список = ограничений нет (доступно всё) → true', () => {

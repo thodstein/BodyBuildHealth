@@ -2,6 +2,12 @@
  * strength-sport.types.ts — типы для конструктора Силовой экстрим / Тяжёлая атлетика.
  * Один конструктор, три режима: weightlifting (ТА-двоеборье), strongman, hybrid.
  * Только силовая часть зала — техника помоста/ивента вне фокуса, но объём учитываем.
+ *
+ * Волна 21 (F-7): контракт суперсетов — опциональное поле `StrengthSportExercise.supersetGroup`
+ * (короткий id группы внутри сессии, `sg1`, `sg2`…; пустая/отсутствующая строка = не в суперсете;
+ * обычно 2–4 упражнения, минимум 2). Поле локально для сессии (один id в разных сессиях
+ * независим), переносится копиями/дублями/JSON и не влияет на totals/тоннаж. Движок правок —
+ * `strength-sport-supersets.engine.ts`, валидация — `strength-sport-plan-validate.engine.ts`.
  */
 
 export type StrengthSportMode = 'weightlifting' | 'strongman' | 'hybrid';
@@ -306,6 +312,15 @@ export interface StrengthSportExercise {
   restSeconds?: number;
   comment?: string;
   isCompetitionLift?: boolean;
+  /**
+   * Волна 21 (F-7): id группы суперсета внутри сессии (`sg1`, `sg2`…; короткая строка,
+   * сравнивается после trim). Отсутствие/пустая строка = упражнение не в суперсете.
+   * Контракт: обычно 2–4 упражнения, минимум 2; один и тот же id в разных сессиях
+   * независим (группа локальна для сессии); поле переносится копиями/дублями/JSON
+   * (кроме копирования упражнения в другую сессию — там не копируется), не влияет
+   * на totals/тоннаж. Валидатор предупреждает о группах <2 и >4 и нестроковом поле.
+   */
+  supersetGroup?: string;
 }
 
 export interface StrengthSportSession {
@@ -324,6 +339,11 @@ export interface StrengthSportSession {
 export interface StrengthSportWeek {
   week: number;
   phase: StrengthSportPhase;
+  /**
+   * Волна 21 (F-8): пользовательское название блока/фазы (≤60 символов; UI/печать/ICS).
+   * Не влияет на расчёты; валидатор предупреждает о нестроковом/слишком длинном значении.
+   */
+  phaseTitle?: string;
   /** Метка волны объёма для UI: высокая / базовая / низкая (только рабочие недели). */
   volumeTag?: 'high' | 'base' | 'low';
   deload?: boolean;
@@ -367,6 +387,13 @@ export interface StrengthSportPlan {
    * не перезаписывается derived и используется гейтом прогрессии мезоцикла.
    */
   buildWarnings?: string[];
+  /**
+   * Волна 21 (B-8): снимок buildWarnings устарел после ручных правок плана (plan-edit
+   * не перезаписывает снимок — инвариант волны 16). При true гейт мезоцикла игнорирует
+   * снимок и считает живые validation.warnings; сборка/финализация обновляют снимок
+   * и сбрасывают флаг в undefined.
+   */
+  buildWarningsStale?: boolean;
   rationale: string[];
   /**
    * Семьи/лифты, для которых ПМ не задан и вес взят из placeholder-фолбэка (60/80/100/120).
@@ -386,10 +413,22 @@ export interface StrengthSportPlan {
   mockMeet?: StrengthSportMockMeet | null;
   /** Неделя-источник mock-старта; хранится отдельно, чтобы пережить временный mockMeet=null. */
   mockMeetWeek?: number;
+  /**
+   * Волна 21 (B-7): якорь проекционной mock-карточки ТА (buildMockMeet от ПМ, без недели).
+   * true — карточка была построена как проекция; после погасания при обнулённых ПМ derived
+   * пересоберёт её при появлении валидных ПМ. Для явной mock-недели не ставится
+   * (её якорь — mockMeetWeek; у явной/generated карточки есть week).
+   */
+  mockMeetProjected?: boolean;
   /** IWF-warnings mock-старта; переживают временный mockMeet=null. */
   mockMeetWarnings?: string[];
   /** Стронг-mock: симуляция ивентов по факту mock-недели (не IWF 3+3). */
   strongmanMock?: import('./strength-sport-sm-mock.engine').StrengthSportStrongmanMock | null;
+  /**
+   * Волна 21 (B-7): якорь проекционной strongman-mock-карточки (buildStrongmanMock с
+   * week undefined — проекция по ПМ, не факт недели). Аналогичен mockMeetProjected.
+   */
+  strongmanMockProjected?: boolean;
   autoregulation?: StrengthSportAutoregulationInfo;
   attemptBasis?: 'current' | 'projected';
   wlMeetPlan?: import('./strength-sport-attempts.engine').WLMeetPlan | null;

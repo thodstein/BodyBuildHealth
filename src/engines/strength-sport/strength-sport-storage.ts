@@ -284,8 +284,10 @@ export interface StrengthSportCloudSyncResult {
  * Полный список ключей данных зоны ТА/стронга для ручного облачного синка.
  * Включает overlay-данные годовых планов (`he_ta_annual_sync_v1`, `he_sm_annual_sync_v1`):
  * их читают loadTAAnnualOverlay/loadSMAnnualOverlay и применяет годовая сборка.
- * Не входят служебные sync-meta: флаг миграции `he_strength_sport_migrated_v3` и
- * вспомогательная сводка `he_strength_annual_sync_v1` (её никто не читает — не данные).
+ * Всё, что SS-движки/UI читают или пишут через `localStorage`, но не входит сюда,
+ * перечислено в `SS_CLOUD_SYNC_EXCLUDED_KEYS` с причиной (общие ключи других зон,
+ * служебные sync-meta). Guard-тест ss-wave19-replan-cloud следит, чтобы новые
+ * `he_*`-ключи SS не терялись между этими двумя списками.
  */
 export const SS_CLOUD_SYNC_KEYS: readonly string[] = [
   KEY,
@@ -306,6 +308,8 @@ export const SS_CLOUD_SYNC_KEYS: readonly string[] = [
   'he_ss_pro_autodeload',
   'he_ss_pro_condday',
   'he_ss_session_log_v1',
+  'he_ss_session_notes_v1',
+  'he_ss_event_goals_v1',
   'he_ss_meet_day_session_v1',
   'he_ss_pain_log_v1',
   'he_ss_pelvic_log_v1',
@@ -328,6 +332,7 @@ export const SS_CLOUD_SYNC_KEYS: readonly string[] = [
   'he_strongman_diagnostics_hub_v1',
   'he_ss_wizard_draft_v1',
   'he_ss_wizard_state_v1',
+  'he_ss_demo_ack_v1',
   'he_ss_gym_profiles_v1',
   'he_ss_annual_cycles_v1',
   'he_ss_attempts_forecast_v1',
@@ -346,6 +351,25 @@ export const SS_CLOUD_SYNC_KEYS: readonly string[] = [
   'he_strength_sport_mode',
   'he_strength_nutrition_payload',
 ];
+
+/**
+ * Ключи `he_*`, которые читаются/пишутся кодом зоны ТА/стронга, но НЕ входят в
+ * ручной SS-синк. Причина обязательна: служебные sync-meta или общие ключи
+ * других зон приложения (не данные SS — у них свой владелец/механизм синка).
+ */
+export const SS_CLOUD_SYNC_EXCLUDED_KEYS: Readonly<Record<string, string>> = {
+  he_strength_sport_migrated_v3: 'служебный флаг миграции storage v3 — sync-meta, не данные',
+  he_strength_annual_sync_v1: 'вспомогательная сводка годового синка; её никто не читает — sync-meta, не данные',
+  he_annual_training_plan_v1: 'общий годовой план (владелец — annual-training; SS только дописывает блоки мостом)',
+  he_workout_log_v2: 'общий дневник тренировок приложения (не зона SS; SS только читает в тренды)',
+  he_srpe_sessions: 'общий дневник sRPE (не зона SS; читается в тренды/фолбэк дневника)',
+  he_training_log: 'легаси общего дневника тренировок (фолбэк чтения; не зона SS)',
+  he_sleep_diary: 'общий дневник сна (не зона SS; читается в тренды)',
+  he_profile_v2: 'общий профиль пользователя (не зона SS; SS только читает параметры)',
+  he_training_profile: 'легаси общего тренировочного профиля (фолбэк чтения; не зона SS)',
+  he_planner_apply: 'одноразовый cross-zone handoff от планировщика (transient-сигнал, не данные SS)',
+  he_ss_session_log_backup: 'маркер kind JSON-бэкапа журнала (he_ss_session_log_backup), не ключ localStorage',
+};
 
 // Cloud explicit helper — he_strength_* уже авто-синк через cloud-kv (he_ prefix, не в EXCLUDED), но для явного вызова из UI.
 // Возвращает статус по факту: 'queued' — ключи поставлены в очередь flush; 'unavailable' — синк не активен

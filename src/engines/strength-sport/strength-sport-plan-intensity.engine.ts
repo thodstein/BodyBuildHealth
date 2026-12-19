@@ -4,7 +4,7 @@
  * Чистые функции без DOM/storage; пороги зон берутся из bandForPct (session-runner), не дублируются.
  */
 import type { StrengthSportPlan } from './strength-sport.types';
-import { canonicalPlanLogs } from './strength-sport-plan-history.engine';
+import { canonicalPlanLogs, isSkippedLog } from './strength-sport-plan-history.engine';
 import {
   bandForPct,
   plannedPctForLogEntry,
@@ -263,6 +263,9 @@ export function buildPlanIntensityFact(
   // при пустом plan.id — все записи (как в sessionLogAnalytics). Дубли не завышают факт.
   const entries = canonicalPlanLogs(plan, Array.isArray(logs) ? logs : []);
   for (const entry of entries) {
+    // Волна 20 (B-3): skipped-запись закрывает слот, но не является попыткой —
+    // в факт по %-зонам не входит (согласовано с sessionLogAnalytics.byBand).
+    if (isSkippedLog(entry as { skipped?: unknown })) continue;
     const band = bandForPct(plannedPctForLogEntry(plan, entry as SSessionSetLog));
     const isMade = entry.made === true;
     attempts += 1;

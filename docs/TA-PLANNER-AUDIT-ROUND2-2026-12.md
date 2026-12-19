@@ -758,6 +758,65 @@ Prettier по 33 изменённым/новым файлам зоны — clean
 
 ---
 
+## 4n. Волны 19–21 — полное выполнение backlog (2026-12-19)
+
+По `docs/TA-PLANNER-BACKLOG-2026-12.md` выполнены все открытые баги/честностные дыры (B-1…B-28; B-13 — осознанное
+решение), продуктовые доработки F-1…F-14 (F-15 i18n и F-9 repeating weeks — решения/кандидаты отдельных волн), техдолг
+T-1/T-2 (T-3 рефакторинг — отдельная рискованная волна). Подробные отчёты: `docs/TA-PLANNER-WAVE19-2026-12.md`,
+`docs/TA-PLANNER-WAVE20-2026-12.md`, `docs/TA-PLANNER-WAVE21-2026-12.md`; матрица статусов — backlog §6.
+
+1. **Волна 19 (баги/честность/техдолг):** B-1 (ключи дублей `exerciseId` в `StrengthTechniqueCard`), B-10 (fallback меты
+   из FULL-каталога/алиасов + разделение warning веса), B-22 (UI-тест копирования техники), B-11 (`canReplanRemainder` по
+   `weeksData`), B-20 (disabled `duplicate-week` при ≥16), B-21 («Показать все (N)» для build-warnings/validation), B-28
+   (регрессия календаря/напоминаний/ICS), B-15 (`strength-sport-labels.ts` — русские подписи `sessionTag` в CSV/HTML/карточке),
+   B-14 (`shared`-исход печати), B-16 (единый `escCsv` с `\r`), B-24 (регрессия `inolAudit`/`volumeAudit` после
+   `replanRemainder`), B-26 (`he_ss_demo_ack_v1` в sync, `SS_CLOUD_SYNC_EXCLUDED_KEYS`, source-guard `he_*`-литералов),
+   T-1 (переписаны 5 наборов слабых/тавтологичных тестов). 5 новых тест-файлов `ss-wave19-*`.
+2. **Волна 20 (модель лога, экспорт истории, UI):** B-3 (`skipped`-флаг пропусков во всех движках + `skip-missed-set`/undo,
+   `skippedSets` в отчётах, canonical «реальная запись > skipped»), B-4 (`occurrence` дублей `exerciseId` в слоте/id лога
+   `#occ` при >0, canonical/upsert/missing/previous/suggestNextWeight, дубли — отдельные слоты), F-4 (новый
+   `strength-sport-log-io.engine.ts`: `buildSessionLogCsv`/`buildSessionLogBackupJson`/`parseSessionLogImportJson`/
+   `mergeSessionLogImport`/`importSessionLogJson`/обёртки `saveCsvApk`/`saveTextFileApk`, cap 5000; UI
+   `log-progress-history-*`/`import-*` + событие `he-ss-session-log-updated`), B-17 (группировка/фильтр `copy-exercise-panel`),
+   F-12 (выбор источника «из другой сессии»), B-25 (replan `factSig`/статус «Факт журнала изменился…»), подписка PlanView
+   на `he-ss-session-log-updated`/`storage`/`focus`. Лид: `he_ss_session_log_backup` в `SS_CLOUD_SYNC_EXCLUDED_KEYS`,
+   `buildPlanIntensityFact` пропускает skipped. 5 новых тест-файлов `ss-wave20-*`.
+3. **Волна 21 (планирование/силовые/карточка/техдолг):** W21-A — F-1 (`moveWeekInPlan`/`moveDayInWeek`), B-5
+   (`strength-sport-log-remap.engine.ts` `remapLogsAfterWeekShift`), B-6 (mock-rationale при сдвиге), B-7 (якоря
+   `mockMeetProjected`/`strongmanMockProjected` — проекция «воскресает» после нулевых ПМ), B-8 (`buildWarningsStale` +
+   fallback гейта мезоцикла), B-19 (warning о неизменной `competitionDate`), F-8 (`phaseTitle?`/`setWeekPhaseTitleInPlan`/
+   валидация); W21-B — UI reorder (`move-week-up/down`, `move-day-up/down`), `dup-week-logs-confirm` (remap/plain/cancel),
+   phaseTitle-редактор + печать HTML/плановый ICS, B-2 (`normalizeRestoredEquipment` в хуке); W21-R — B-9
+   (`setsForExercise` = `plannedSetsForExerciseSS`), B-12 (`suggestNextWeight` по setIndex), F-2 (`set-prev-value`,
+   `fill-previous-session`), F-6 (`repeat-workout`), B-18 (`fill-previous-ex-overwrite`), F-3 (заметки: `he_ss_session_notes_v1`
+   в sync, `exercise-note` в `note` логов, `session-note`, секция «Заметки» в отчёте); W21-C — skipped-UI в карточке, F-10
+   (`strength-sport-progression-suggest.engine.ts`, `progress-hints`), F-11 (`strength-sport-sparkline.engine.ts`,
+   `svg[data-ss="lift-sparkline"]` `role="img"`/aria); W21-S + W21-E — F-5 (единицы ивента: `actualDistanceM`/`actualTimeSec`
+   в логе, `dist-input`/`time-input` в раннере, `strength-sport-event-units.engine.ts` — рекорды/PR/цели
+   `he_ss_event_goals_v1`, CSV истории += колонки, блок `event-units` в карточке; событие-записи исключены из силового
+   тоннажа/e1RM/весовых PR/7д-объёма, а также из `plannedTonnageForExerciseSS`/`recomputeWeekTotals`/`buildWeekProgress`/
+   `comparePlanWeeks` — обновлены ожидания `ta-dup-aggregates`/`ta-annual-overlay-read`); W21-D — T-2 (guard-матрица 58
+   контрола, `type="button"` ужесточён, `window.confirm/alert/prompt`, aria/role=status/aria-live) + F-14/B-27 (e2e:
+   reorder+undo, phaseTitle save/clear, copy-панель фильтр/источник/пусто, импорт JSON журнала + событийная перерисовка,
+   390px overflow с открытыми панелями). 10 новых тест-файлов `ss-wave21-*`, 6 новых чистых модулей.
+   W21-F — F-7 суперсеты (`StrengthSportExercise.supersetGroup?`, новый `strength-sport-supersets.engine.ts`:
+   `linkSupersetWithNext`/`unlinkSuperset`/`supersetGroupLabel`/`supersetGroupOrder`, лимит 4, occurrence, no-op/error,
+   immutable + `buildWarningsStale`; валидатор 2–4 участников; `superset-toggle` + `superset-badge` в PlanView и раннере;
+   маркер в печати HTML/«Копировать неделю»; снятие группы при `copyExerciseToSession` + warning; 21+6 тестов).
+   Ревью-фикс-раунд после `reviewer` (P0/P1 нет; 2 P2 + 5 P3 закрыты): `buildWarningsStale` на замене/инлайн-правках/
+   медли/калибровке/replan; `#occ` в генерируемых `id` импорта; e2e `ensureWeekOpen` без гонки; тоннаж шапки недели
+   PlanView = `wk.totalTonnage`/без event-сетов; `focus` → `reloadLogs()` + `onLogChange`; merge легаси-дублей слота с
+   идемпотентным round-trip; нормализация `skipped` при импорте; тесты `ss-wave21-review-fixes*` (12+3).
+4. **CI/e2e:** CI-шаг 93 → **117** тест-файлов (24 новых `ss-wave19/20/21-*`); `e2e/ta-planner-smoke.mjs` расширен
+   (см. W21-D). Движковых модулей 183, engine-тестов 203, UI-файлов 34, UI-тестов 103; тест-файлов 306.
+
+**Проверки (финальный снапшот волн 19–21):** `npm run test:ta` — **306 файлов / 3777 тестов passed**, exit 0; `npm run type-check` — **exit 0**, 0 ошибок;
+`npm run verify:apk-design` — OK; `node scripts/check-apk-workflow.mjs` — OK; `node e2e/ta-planner-smoke.mjs` (vite dev) —
+OK, 0 page/React errors; Prettier по 90 изменённым/новым файлам зоны и доков — clean; `git diff --check` — 0. Волны 19–21 —
+изменения в рабочем дереве (коммит/пуш не выполнялись).
+
+---
+
 ## 5. Что осталось / следующие шаги
 
 - Внешние данные: Robi/BVDG/официальные рекорды и полный текст правил федераций — только при появлении

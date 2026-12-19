@@ -26,8 +26,12 @@ export interface StrengthTechniqueCardProps {
 }
 
 interface PlanExerciseItem {
+  /** Полный ключ вхождения в плане: week|day|exIdx|occurrence|id (дубли id не смешиваются). */
+  key: string;
   id: string;
   name: string;
+  /** Подпись чипа: имя; при нескольких вариантах одного id в плане — «Имя (2)», «Имя (3)»… */
+  label: string;
   restSeconds?: number;
   tempo?: string;
 }
@@ -87,13 +91,28 @@ const MUSCLE_GROUP_RU: Record<string, string> = {
 
 function collectPlanExercises(plan?: StrengthSportPlan | null): PlanExerciseItem[] {
   const out: PlanExerciseItem[] = [];
-  const seen = new Set<string>();
-  for (const wk of plan?.weeksData || []) {
-    for (const sess of wk?.sessions || []) {
-      for (const ex of sess?.exercises || []) {
+  // Схлопываем только полностью одинаковые по отображаемым plan-полям вхождения
+  // (например, повтор упражнения по неделям с тем же темпом/отдыхом). Разные
+  // tempo/rest/name у одного id остаются отдельными пунктами со своим ключом.
+  const seenVariant = new Set<string>();
+  const weeks = Array.isArray(plan?.weeksData) ? plan.weeksData : [];
+  for (let wi = 0; wi < weeks.length; wi++) {
+    const wk: any = weeks[wi];
+    if (!wk || typeof wk !== 'object') continue;
+    const weekNo = Number.isFinite(Number(wk.week)) ? Number(wk.week) : wi + 1;
+    const sessions = Array.isArray(wk.sessions) ? wk.sessions : [];
+    for (let di = 0; di < sessions.length; di++) {
+      const sess: any = sessions[di];
+      if (!sess || typeof sess !== 'object') continue;
+      const dayNo = Number.isFinite(Number(sess.day)) ? Number(sess.day) : di + 1;
+      const occById = new Map<string, number>();
+      const exs = Array.isArray(sess.exercises) ? sess.exercises : [];
+      for (let exIdx = 0; exIdx < exs.length; exIdx++) {
+        const ex: any = exs[exIdx];
         const id = String(ex?.id ?? '').trim();
-        if (!id || seen.has(id)) continue;
-        seen.add(id);
+        if (!id) continue;
+        const occurrence = occById.get(id) ?? 0;
+        occById.set(id, occurrence + 1);
         const fallbackName = getExerciseInstructions(id)?.name || id;
         const rest =
           typeof ex?.restSeconds === 'number' && Number.isFinite(ex.restSeconds) && ex.restSeconds > 0
@@ -103,19 +122,35 @@ function collectPlanExercises(plan?: StrengthSportPlan | null): PlanExerciseItem
         const setTempo = exTempo
           ? ''
           : (ex?.workSets || [])
-              .map((ws) => (typeof ws?.tempo === 'string' ? ws.tempo.trim() : ''))
-              .find((t) => t.length > 0) || '';
+              .map((ws: any) => (typeof ws?.tempo === 'string' ? ws.tempo.trim() : ''))
+              .find((t: string) => t.length > 0) || '';
         const tempo = exTempo || setTempo;
+        const name = String(ex?.name ?? '').trim() || fallbackName;
+        const variantKey = [id, name, rest ?? '', tempo].join('|');
+        if (seenVariant.has(variantKey)) continue;
+        seenVariant.add(variantKey);
         out.push({
+          key: `${weekNo}|${dayNo}|${exIdx}|${occurrence}|${id}`,
           id,
-          name: String(ex?.name ?? '').trim() || fallbackName,
+          name,
+          label: name,
           ...(rest !== undefined ? { restSeconds: rest } : {}),
           ...(tempo ? { tempo } : {}),
         });
       }
     }
   }
-  return out.slice(0, MAX_PLAN_EXERCISES);
+  const limited = out.slice(0, MAX_PLAN_EXERCISES);
+  const totals = new Map<string, number>();
+  for (const it of limited) totals.set(it.id, (totals.get(it.id) || 0) + 1);
+  const consumed = new Map<string, number>();
+  return limited.map((it) => {
+    const total = totals.get(it.id) || 1;
+    if (total <= 1) return it;
+    const n = (consumed.get(it.id) || 0) + 1;
+    consumed.set(it.id, n);
+    return n > 1 ? { ...it, label: `${it.name} (${n})` } : it;
+  });
 }
 
 function resolveFixedInstruction(
@@ -151,7 +186,10 @@ function resolvePlanInstruction(item: PlanExerciseItem): SSExerciseInstruction |
 export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ plan, exerciseId, exerciseName }) => {
   const fixed = resolveFixedInstruction(exerciseId, exerciseName);
   const items = React.useMemo(() => collectPlanExercises(plan), [plan]);
-  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  // План-элемент выбирается по полному ключу вхождения (week/day/exIdx/occurrence/id),
+  // а результат поиска — по id: дубли одного exerciseId не смешивают planTempo/отдых.
+  const [selectedKey, setSelectedKey] = React.useState<string | null>(null);
+  const [selectedSearchId, setSelectedSearchId] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState('');
   const [copyStatus, setCopyStatus] = React.useState<'ok' | 'fail' | null>(null);
 
@@ -173,14 +211,13 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
           ? 'Ничего не найдено — попробуйте другое название'
           : `Найдено ${searchResults.length} из ${TOTAL_INSTRUCTION_COUNT}`;
 
-  const selectedPlanItem = selectedId ? items.find((it) => it.id === selectedId) || null : null;
-  const selectedInstruction = selectedId
-    ? selectedPlanItem
-      ? resolvePlanInstruction(selectedPlanItem)
-      : getExerciseInstructions(selectedId)
-    : null;
+  const selectedPlanItem = selectedKey ? items.find((it) => it.key === selectedKey) || null : null;
+  const selectedSearchInstruction = selectedSearchId ? getExerciseInstructions(selectedSearchId) : null;
+  const selectedInstruction = selectedPlanItem ? resolvePlanInstruction(selectedPlanItem) : selectedSearchInstruction;
   const activeItem = selectedPlanItem || items[0] || null;
-  // Явно выбранный из поиска id (даже вне плана) имеет приоритет над чипами плана.
+  // Активный чип плана: выбранный ключ, а без явного выбора — первый пункт;
+  // выбранный из поиска id (даже вне плана) имеет приоритет над чипами плана.
+  const activeKey = selectedPlanItem ? selectedPlanItem.key : selectedSearchId ? null : items[0]?.key || null;
   const instr =
     selectedInstruction ||
     fixed ||
@@ -260,11 +297,14 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
 
   React.useEffect(() => {
     setCopyStatus(null);
-  }, [instr?.exerciseId]);
+  }, [instr?.exerciseId, selectedKey, selectedSearchId, planTempo, restSeconds]);
 
   const handleCopy = async () => {
     if (!instr) return;
-    const ok = await copyText(formatExerciseInstruction(instr));
+    // Одинаковые профильный guidance и темп плана в карточке не дублируются
+    // (showPlanTempo) — в копии тоже оставляем только «Темп: …» без повтора значения.
+    const copyInstr = planTempo.length > 0 && planTempo === profileTempo ? { ...instr, planTempo: null } : instr;
+    const ok = await copyText(formatExerciseInstruction(copyInstr));
     setCopyStatus(ok ? 'ok' : 'fail');
   };
 
@@ -321,7 +361,10 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                         data-ss="technique-result"
                         data-ss-ex-id={r.id}
                         aria-pressed={active}
-                        onClick={() => setSelectedId(r.id)}
+                        onClick={() => {
+                          setSelectedSearchId(r.id);
+                          setSelectedKey(null);
+                        }}
                         style={active ? CHIP_ACTIVE : CHIP}
                       >
                         {r.name}
@@ -341,17 +384,21 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
             style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
           >
             {items.map((it) => {
-              const active = activeExerciseId === it.id;
+              const active = activeKey === it.key;
               return (
                 <button
-                  key={it.id}
+                  key={it.key}
                   type="button"
                   data-ss-ex-id={it.id}
+                  data-ss-ex-key={it.key}
                   aria-pressed={active}
-                  onClick={() => setSelectedId(it.id)}
+                  onClick={() => {
+                    setSelectedKey(it.key);
+                    setSelectedSearchId(null);
+                  }}
                   style={active ? CHIP_ACTIVE : CHIP}
                 >
-                  {it.name}
+                  {it.label}
                 </button>
               );
             })}

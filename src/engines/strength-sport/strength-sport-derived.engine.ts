@@ -8,7 +8,11 @@
  * (IWF 3+3 из фактических заявок недели или проекция по ПМ), прогноз, wlMeetPlan,
  * аудиты и живую validation (волна 15).
  */
-import { buildStrongmanMock, buildStrongmanMockFromWeek } from './strength-sport-sm-mock.engine';
+import {
+  buildStrongmanMock,
+  buildStrongmanMockFromWeek,
+  isStrongmanMockEventId,
+} from './strength-sport-sm-mock.engine';
 import { buildMockMeet, mockMeetFromExplicitWeek } from './strength-sport-ta-mock.engine';
 import { buildWLMeetPlan } from './strength-sport-attempts.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
@@ -17,6 +21,33 @@ import { forecastPeak } from './strength-sport-ta-forecast.engine';
 import { usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
 import { checkStrengthSportPlanLive } from './strength-sport-plan-validate.engine';
 import type { StrengthSportPlan } from './strength-sport.types';
+
+/**
+ * Волна 21 (B-7): eventIds для восстановления погасшей проекции стронга, когда
+ * карточки (и её events) уже нет. Источник — те же сессии, что у builder
+ * (event_day/overhead_day/deadlift_day); если таких тегов нет (цикл/импорт) —
+ * все сессии плана. Только id соревновательных ивентов стронга, без дублей.
+ */
+function collectStrongmanProjectionEventIds(plan: StrengthSportPlan): string[] {
+  const weeks = Array.isArray(plan.weeksData) ? plan.weeksData : [];
+  const collect = (tagFilter?: (tag: string) => boolean): string[] => {
+    const ids: string[] = [];
+    for (const wk of weeks) {
+      if (!wk || typeof wk !== 'object' || !Array.isArray(wk.sessions)) continue;
+      for (const sess of wk.sessions) {
+        if (!sess || typeof sess !== 'object' || !Array.isArray(sess.exercises)) continue;
+        if (tagFilter && !tagFilter(String(sess.sessionTag || ''))) continue;
+        for (const ex of sess.exercises) {
+          const id = ex && typeof ex === 'object' ? ex.id : undefined;
+          if (typeof id === 'string' && id && isStrongmanMockEventId(id) && !ids.includes(id)) ids.push(id);
+        }
+      }
+    }
+    return ids;
+  };
+  const tagged = collect((tag) => tag === 'event_day' || tag === 'overhead_day' || tag === 'deadlift_day');
+  return tagged.length ? tagged : collect();
+}
 
 export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSportPlan {
   // Прогноз — ДО mock-карточек и заявок: при attemptBasis='projected' и mock-проекции,
@@ -93,6 +124,38 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
           /* проекция необязательна: оставляем прежнюю карточку */
         }
       }
+    }
+  } else if (plan.strongmanMockProjected === true) {
+    // Волна 21 (B-7): проекционная карточка стронга погасла при обнулённых ПМ
+    // (buildStrongmanMock → null), но якорь strongmanMockProjected сохранился.
+    // ПМ снова валидны — пересобираем проекцию от нового attemptMax/стратегии
+    // builder (inputSnapshot.contestStrategy) и eventIds текущих недель. Заметка/
+    // пользовательские переопределения проекции после null невосстановимы —
+    // остаётся стандартная заметка buildStrongmanMock; якорь не снимаем, чтобы
+    // цепочка 0 → ПМ → 0 → ПМ работала.
+    try {
+      const eventIds = collectStrongmanProjectionEventIds(plan);
+      if (eventIds.length) {
+        const next = buildStrongmanMock(attemptMax, eventIds, plan.inputSnapshot?.contestStrategy || 'balanced');
+        if (next) {
+          plan.strongmanMock = next;
+          const compDate = plan.inputSnapshot?.competitionDate;
+          if (
+            typeof compDate === 'string' &&
+            compDate.trim() !== '' &&
+            Array.isArray(plan.rationale) &&
+            !plan.rationale.some((r) => typeof r === 'string' && r.startsWith('🏁 Mock-старт (стронг) к '))
+          ) {
+            plan.rationale.push(
+              `🏁 Mock-старт (стронг) к ${compDate}: ${next.events.map((e) => e.label).join(', ')} — проекция по ПМ, не IWF 3+3`,
+            );
+          }
+        } else {
+          plan.strongmanMock = null;
+        }
+      }
+    } catch {
+      /* проекция необязательна: остаёмся с null до следующего refresh */
     }
   }
 
@@ -176,6 +239,39 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
       }
     } catch {
       /* проекция необязательна: оставляем прежнюю карточку */
+    }
+  } else if (plan.mockMeetProjected === true) {
+    // Волна 21 (B-7): проекционная карточка ТА погасла при обнулённых ПМ
+    // (mockMeet=null, якорь mockMeetProjected сохранён) — ПМ снова валидны,
+    // пересобираем проекцию от нового attemptMax + strategy/entryTotalKg
+    // builder (inputSnapshot). Заметка/разминка/переопределения проекции после
+    // null невосстановимы — карточка строится заново buildMockMeet; якорь
+    // остаётся true (цепочка 0 → ПМ → 0 → ПМ работает).
+    try {
+      const next = buildMockMeet(
+        attemptMax,
+        plan.inputSnapshot?.contestStrategy ?? strategy,
+        plan.inputSnapshot?.entryTotalKg,
+      );
+      if (next) {
+        plan.mockMeet = next;
+        plan.mockMeetWarnings = next.warnings.length ? [...next.warnings] : undefined;
+        const compDate = plan.inputSnapshot?.competitionDate;
+        if (
+          typeof compDate === 'string' &&
+          compDate.trim() !== '' &&
+          Array.isArray(plan.rationale) &&
+          !plan.rationale.some((r) => typeof r === 'string' && r.startsWith('🏁 Mock-старт к '))
+        ) {
+          plan.rationale.push(
+            `🏁 Mock-старт к ${compDate}: 3+3 (opener 90% / 2-й 96% / 3-й 101%, 1 кг, 20-кг правило); симуляция, не реальный старт`,
+          );
+        }
+      } else {
+        plan.mockMeet = null;
+      }
+    } catch {
+      /* проекция необязательна: остаёмся с null до следующего refresh */
     }
   }
 

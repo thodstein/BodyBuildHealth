@@ -1456,6 +1456,9 @@ export function buildSSCyclePlan(
     plan.mockMeet =
       fromExplicitWeek || generatedMock || buildMockMeet(attemptMax, strategy, (input as any).entryTotalKg);
     if (plan.mockMeet && mockWeekNo != null) plan.mockMeet.week = mockWeekNo;
+    // Волна 21 (B-7): карточка без недели-источника — проекция по ПМ (buildMockMeet
+    // или явная mock-неделя без распознанных заявок): якорь для восстановления derived.
+    if (plan.mockMeet && plan.mockMeet.week == null) (plan as any).mockMeetProjected = true;
     if (fromExplicitWeek) {
       rationale.push(
         `🏁 Mock-неделя ${explicitMockWeekNo}: заявки из явной разметки недели (карточка = план: ${fromExplicitWeek.snatch.join('/')} + ${fromExplicitWeek.cleanJerk.join('/')})`,
@@ -1490,6 +1493,9 @@ export function buildSSCyclePlan(
         );
     }
     plan.strongmanMock = smMock;
+    // Волна 21 (B-7): fallback buildStrongmanMock даёт проекцию без week — якорь
+    // для восстановления derived после погасания при обнулённых ПМ.
+    if (smMock && smMock.week == null) (plan as any).strongmanMockProjected = true;
     if (smMock) {
       const evLabels = smMock.events.map((e) => e.label || e.id).join(', ');
       rationale.push(`🏁 Mock-неделя ${mockWeekNo}: симуляция ивентов (${evLabels}) — не IWF 3+3`);

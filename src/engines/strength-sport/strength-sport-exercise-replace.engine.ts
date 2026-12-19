@@ -902,6 +902,9 @@ export function replaceExerciseInPlan(
   recomputeWeekTotals(newWeek);
   const newWeeksData = plan.weeksData.map((w, i) => (i === found.weekIndex ? newWeek : w));
   const newPlan: StrengthSportPlan = { ...plan, weeksData: newWeeksData };
+  // Волна 21 (B-8): успешная ручная замена делает снимок buildWarnings устаревшим
+  // (ошибки/no-op выше возвращаются раньше и вход не помечают).
+  newPlan.buildWarningsStale = true;
 
   return {
     ok: true,

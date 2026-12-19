@@ -335,6 +335,17 @@ describe('Волна 17: addExerciseToSession', () => {
     const expectedRep = Math.round((repsRange[0] + repsRange[1]) / 2);
     expect(next.weeksData[0].totalSets).toBe(weekSets(weekBefore) + ex.sets);
     expect(next.weeksData[0].totalTonnage).toBe(weekTonnage(weekBefore) + ex.weight * expectedRep * ex.sets);
+    // Волна 19 (T-1): конкретные ожидания валидации, а не только самосогласованность.
+    const liveValidation = validateStrengthSportPlan(next);
+    const beforeValidation = validateStrengthSportPlan(plan);
+    expect(beforeValidation.errors).toEqual([]);
+    expect(liveValidation.errors).toEqual([]);
+    expect(liveValidation.ok).toBe(true);
+    // Добавление ohp с реальным ПМ не добавляет ошибок/предупреждений по неделе 1
+    // и не меняет уже существующие предупреждения (устаревшие totals недели 2).
+    expect(liveValidation.warnings.filter((w) => w.includes('Нед 1'))).toEqual([]);
+    expect(liveValidation.warnings).toEqual(beforeValidation.warnings);
+    expect(next.validation).toEqual(liveValidation);
     expect(next.validation).toEqual(validateStrengthSportPlan(next));
     // Другие недели не тронуты.
     expect(next.weeksData[1]).toEqual(plan.weeksData[1]);
@@ -349,7 +360,13 @@ describe('Волна 17: addExerciseToSession', () => {
     expect(ex.id).toBe('snatch');
     expect(ex.isCompetitionLift).toBe(true);
     expect(ex.workSets.length).toBeGreaterThanOrEqual(3);
+    const snatchLive = validateStrengthSportPlan(next);
+    expect(snatchLive.errors).toEqual([]);
+    expect(snatchLive.ok).toBe(true);
+    expect(snatchLive.warnings.filter((w) => w.includes('snatch') || w.includes('Нед 1'))).toEqual([]);
+    expect(next.validation).toEqual(snatchLive);
     expect(next.validation).toEqual(validateStrengthSportPlan(next));
+    expect(next.weeksData[0].totalSets).toBe(weekSets(plan.weeksData[0]) + ex.sets);
 
     const before = JSON.stringify(next);
     const dup = addExerciseToSession(next, { week: 1, day: 2, exerciseId: 'snatch' }, 'snatch');
@@ -401,6 +418,14 @@ describe('Волна 17: addExerciseToSession', () => {
     expect(ex.workSets.every((s) => s.pct === undefined)).toBe(true);
     expect(next.weeksData[0].totalSets).toBe(weekSets(plan.weeksData[0]) + ex.sets);
     expect(next.weeksData[0].totalTonnage).toBe(weekTonnage(plan.weeksData[0]));
+    // Конкретные ожидания: ошибок нет, а живая проверка честно видит placeholder-базу overheadPress.
+    const noPmLive = validateStrengthSportPlan(next);
+    expect(noPmLive.errors).toEqual([]);
+    expect(noPmLive.ok).toBe(true);
+    expect(noPmLive.warnings.some((w) => w.includes('ПМ не заданы/некорректны') && w.includes('overheadPress'))).toBe(
+      true,
+    );
+    expect(next.validation).toEqual(noPmLive);
     expect(next.validation).toEqual(validateStrengthSportPlan(next));
     expect(JSON.stringify(plan)).toBe(before);
 
@@ -414,7 +439,14 @@ describe('Волна 17: addExerciseToSession', () => {
     expect(bwEx.id).toBe('plank');
     expect(bwEx.weight).toBe(0);
     expect(bwEx.workSets.every((s) => s.weight === 0 && s.pct === 0)).toBe(true);
+    const bwLive = validateStrengthSportPlan(bwNext);
+    expect(bwLive.errors).toEqual([]);
+    expect(bwLive.ok).toBe(true);
+    expect(bwLive.warnings.some((w) => w.includes('bodyweight-упражнение'))).toBe(false);
+    expect(bwLive.warnings.some((w) => w.includes('ПМ не заданы/некорректны'))).toBe(false);
+    expect(bwNext.validation).toEqual(bwLive);
     expect(bwNext.validation).toEqual(validateStrengthSportPlan(bwNext));
+    expect(bwNext.weeksData[0].totalSets).toBe(weekSets(bwPlan.weeksData[0]) + bwEx.sets);
     expect(JSON.stringify(bwPlan)).toBe(bwBefore);
   });
 
@@ -430,7 +462,16 @@ describe('Волна 17: addExerciseToSession', () => {
     expect(ex.reps).toBe(`${ex.sets}×${ev.defaultDistanceM}м`);
     expect(ex.workSets.every((s) => s.reps === 1 && s.distanceM === ev.defaultDistanceM)).toBe(true);
     expect(ex.workSets.every((s) => s.timeCapS === ev.defaultTimeCapS)).toBe(true);
+    expect(ex.weight).toBeGreaterThan(0);
+    expect(ex.role).toBe('primary');
+    expect(ex.isCompetitionLift).toBe(true);
+    const carryLive = validateStrengthSportPlan(next);
+    expect(carryLive.errors).toEqual([]);
+    expect(carryLive.ok).toBe(true);
+    expect(carryLive.warnings.some((w) => w.includes('ПМ не заданы/некорректны'))).toBe(false);
+    expect(next.validation).toEqual(carryLive);
     expect(next.validation).toEqual(validateStrengthSportPlan(next));
+    expect(next.weeksData[0].totalSets).toBe(weekSets(plan.weeksData[0]) + ex.sets);
   });
 });
 

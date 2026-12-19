@@ -6,6 +6,7 @@
 import { filterByTier, filterByInjury } from './strength-sport-selection';
 import { filterByMobility, isAxialLoadExerciseSS } from './strength-sport-mobility';
 import { getExerciseByIdFull as getExerciseById } from '../../core/exercise-catalog';
+import { EXERCISE_ALIAS_MAP } from '../../data/lms-cycles/exercise-alias-map';
 import { isBodyweightExerciseSS } from './strength-sport-load-model';
 import { pmForWeek } from './strength-sport-progression';
 import { STRONG_FALLBACK_COEFF, isCarry } from './strength-sport-event-types';
@@ -1007,16 +1008,37 @@ function primaryEquipment(main: any): string {
   return equipmentPrimarySS(main?.equipment);
 }
 
+/**
+ * Запись полного каталога для id вне SS_EX_META: прямой id в EXERCISE_CATALOG_FULL
+ * (getExerciseByIdFull), затем алиас из EXERCISE_ALIAS_MAP (название/алиас → catalog id).
+ * Используется только как источник существующих group/pattern/equipment/name.
+ */
+function catalogExerciseForMetaSS(id: string): any | null {
+  const key = String(id ?? '').trim();
+  if (!key) return null;
+  try {
+    const direct = (getExerciseById as any)(key);
+    if (direct) return direct;
+  } catch {
+    /* нет записи в каталоге */
+  }
+  try {
+    const aliasTarget = EXERCISE_ALIAS_MAP[key.toLowerCase()] || EXERCISE_ALIAS_MAP[key];
+    if (aliasTarget && aliasTarget !== key) {
+      const byAlias = (getExerciseById as any)(aliasTarget);
+      if (byAlias) return byAlias;
+    }
+  } catch {
+    /* алиас не разрешился */
+  }
+  return null;
+}
+
 export function getExerciseMeta(
   id: string,
 ): { name: string; group: string; pattern: string; equipment: string; technique?: string } | null {
   const m = SS_EX_META[id];
-  let main: any = null;
-  try {
-    main = (getExerciseById as any)(id) || null;
-  } catch {
-    main = null;
-  }
+  const main: any = catalogExerciseForMetaSS(id);
   if (m) {
     return {
       name: main?.name || m.name,

@@ -122,18 +122,49 @@ describe('волна 17: formatExerciseInstruction — отдых/биомеха
     expect(genericText).not.toContain('Целевая мышца (справочник)');
   });
 
-  it('форматирование детерминировано (повторный вызов даёт тот же текст)', () => {
+  it('форматирование детерминировано; порядок секций безусловный (отдых → темп плана → биомеханика → мышца → источник)', () => {
     const instr = getExerciseInstructions('deadlift')!;
     const a = formatExerciseInstruction(instr);
     const b = formatExerciseInstruction(instr);
     expect(a).toBe(b);
-    // порядок секций: отдых → биомеханика → целевая мышца → источник
-    const iRest = a.indexOf('Отдых:');
+
+    // deadlift без opts: секции «Отдых» нет вовсе — явная проверка, а не пропуск условия.
+    expect(a.indexOf('Отдых:')).toBe(-1);
+    expect(a).not.toContain('Отдых:');
+    expect(a).not.toContain('Темп плана:');
     const iBio = a.indexOf('Биомеханика (справочник):');
     const iTarget = a.indexOf('Целевая мышца (справочник):');
     const iSource = a.indexOf('Источник:');
-    if (iRest >= 0) expect(iRest).toBeLessThan(iBio);
+    expect(iBio).toBeGreaterThanOrEqual(0);
+    expect(iTarget).toBeGreaterThanOrEqual(0);
+    expect(iSource).toBeGreaterThanOrEqual(0);
     expect(iBio).toBeLessThan(iTarget);
     expect(iTarget).toBeLessThan(iSource);
+
+    // deadlift с opts: «Отдых» и «Темп плана» есть и идут ДО биомеханики/мышцы/источника.
+    const withRest = getExerciseInstructions('deadlift', { restSeconds: 180, tempo: '3-1-1' })!;
+    const r = formatExerciseInstruction(withRest);
+    expect(r).toContain('Отдых: 180 с');
+    expect(r).toContain('Темп плана: 3-1-1');
+    const iRest = r.indexOf('Отдых: 180 с');
+    const iPlanTempo = r.indexOf('Темп плана: 3-1-1');
+    const rBio = r.indexOf('Биомеханика (справочник):');
+    const rTarget = r.indexOf('Целевая мышца (справочник):');
+    const rSource = r.indexOf('Источник:');
+    expect(iRest).toBeGreaterThanOrEqual(0);
+    expect(iPlanTempo).toBeGreaterThanOrEqual(0);
+    expect(rBio).toBeGreaterThanOrEqual(0);
+    expect(rTarget).toBeGreaterThanOrEqual(0);
+    expect(rSource).toBeGreaterThanOrEqual(0);
+    expect(iRest).toBeLessThan(iPlanTempo);
+    expect(iPlanTempo).toBeLessThan(rBio);
+    expect(rBio).toBeLessThan(rTarget);
+    expect(rTarget).toBeLessThan(rSource);
+
+    // opts не мутируют кэш: базовый deadlift по-прежнему без отдыха и темпа плана.
+    const baseAgain = getExerciseInstructions('deadlift')!;
+    expect(baseAgain.restSeconds).toBeNull();
+    expect(baseAgain.planTempo ?? null).toBeNull();
+    expect(formatExerciseInstruction(baseAgain)).not.toContain('Отдых:');
   });
 });

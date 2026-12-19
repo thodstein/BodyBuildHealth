@@ -20,6 +20,7 @@ import { loadAnnualSS } from '../../../engines/strength-sport/strength-sport-ann
 import { rankSSCycle } from '../../../engines/strength-sport/strength-sport-ss-selector.engine';
 import { simulateContest } from '../../../engines/strength-sport/strength-sport-contest-simulator.engine';
 import { getSSCycleById } from '../../../data/ss-cycles/ss-cycle-index';
+import { normalizeRestoredEquipment } from '../../../engines/strength-sport/strength-sport-gym-profiles.engine';
 import { subscribePlannerApply, getPlannerApply } from '../TrainingScreen_parts/planner-bridge';
 import { parseSmBridgePayload } from './sm-bridge-intake';
 import type { StrongmanContest } from '../../../engines/strength-sport/strength-sport-contest.types';
@@ -160,7 +161,10 @@ export function useStrengthSportWizard() {
   const [workMax, setWorkMax] = useState<StrengthSportInput['workMax']>(
     () => ({ ...SS_DEMO_WORKMAX_SEEDS, ...(bootWorkMax || {}) }) as any,
   );
-  const [equipment, setEquipment] = useState<string[]>(() => stringList(boot.equipment) || []);
+  // Волна 21 (B-2): boot-оборудование нормализуется сразу в инициализаторе состояния
+  // (legacy-алиасы → канон; ['bodyweight']/неизвестные токены сохраняются как есть),
+  // чтобы первый же рендер rankedCycles/recommendStrengthSportPattern видел канон.
+  const [equipment, setEquipment] = useState<string[]>(() => normalizeRestoredEquipment(boot.equipment));
   const [mobility, setMobility] = useState<string[]>(() => stringList(boot.mobility) || []);
   const [injuries, setInjuries] = useState<any[]>(() =>
     Array.isArray(boot.injuries) ? boot.injuries.slice(0, 50) : [],

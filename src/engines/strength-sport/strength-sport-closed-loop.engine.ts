@@ -173,7 +173,9 @@ export function buildClosedLoopAdvice(
     }
   }
   const canScaleUp = blockers.length === 0;
-  const noLogs = analytics.totalSets === 0;
+  // Политика skipped: пропуски не попытки и не дают advisories sessionLogAnalytics;
+  // журнал только из skipped-записей — не «пустой» (totalSets=0, но skippedSets>0).
+  const noLogs = analytics.totalSets === 0 && analytics.skippedSets === 0;
   const note =
     noLogs && items.length === 0
       ? CLOSED_LOOP_EMPTY_NOTE

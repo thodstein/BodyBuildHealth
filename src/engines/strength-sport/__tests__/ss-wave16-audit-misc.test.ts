@@ -137,6 +137,7 @@ describe('P2-4: плановые упражнения без факта видн
       plannedTonnageKg: 600,
       doneTonnageKg: 0,
       adherencePct: 0,
+      skipped: 0,
       byWeek: [],
     });
 

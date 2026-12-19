@@ -39,9 +39,13 @@
  *    4 в рабочей фазе), character deload-недели = 'лёг'; workSets.tempo у oly-
  *    движений получает суффикс ` · RPE ${10 - rir}` как builder:422-423. Обычные
  *    аксессуары — прежние параметры (role='accessory', 'памп', 3 сета и т.д.).
- *    Вес — только при реальном ПМ (basePmFallbackKey === null) через
- *    resolveStrengthSportWeight; bodyweight — вес 0/pct 0; иначе вес 0, pct не
- *    пишем, warning «ПМ не задан — задай вес вручную». Неизвестный id, дубль id в
+ *    Мета упражнения — SS_EX_META → полный каталог EXERCISE_CATALOG_FULL/алиасы
+ *    (getExerciseMeta) → честный generic pattern 'unknown' (волна 19). Вес — только
+ *    при реальном ПМ (basePmFallbackKey === null) через resolveStrengthSportWeight;
+ *    bodyweight — вес 0/pct 0; иначе вес 0, pct не пишем. Warning различает причины
+ *    (волна 19): нет реального ПМ — «ПМ не задан — задай вес вручную»; реальный ПМ
+ *    есть, но резолвер дал 0 (округление/процент) — «Вес не рассчитан по ПМ — задай
+ *    вес вручную». Неизвестный id, дубль id в
  *    сессии или отсутствующая сессия → error (дубль выбран error'ом, чтобы не
  *    плодить коллизии key={ex.id}/replaceKey и предупреждение живой валидации).
  *  - searchAddableExercisesSS (волна 17/18): детерминированный поиск по каталогу
@@ -92,7 +96,35 @@
  *    refreshStrengthSportDerived; changedWeeks: [целевая неделя]. Warnings: целевая
  *    deload/taper-неделя — «Веса скопированы как есть (deload/taper)…»; character
  *    копии отличается от character целевой сессии — «Характер сессии другой —
- *    проверьте RIR/отдых».
+ *    проверьте RIR/отдых». Волна 21 (F-7): `supersetGroup` при копировании в ДРУГУЮ
+ *    сессию снимается у копии (группа локальна для сессии); если у исходного была
+ *    непустая группа — warning «Суперсет не копируется между сессиями».
+ *
+ *  - Волна 21 (B-8): все успешные ручные правки выставляют plan.buildWarningsStale = true
+ *    (снимок buildWarnings не перезаписывается — инвариант волны 16; гейт мезоцикла
+ *    при stale считает живые validation.warnings). No-op/error снимок не помечают.
+ *  - Волна 21 (B-6): при сдвиге номера mock-недели (duplicateWeekInPlan: oldN → oldN+1)
+ *    rationale-строки `🏁 Mock-неделя N: ...` получают новый номер (число после
+ *    «Mock-неделя» в начале строки; чужие строки не трогаются).
+ *  - Волна 21 (B-19): duplicateWeekInPlan при валидной inputSnapshot.competitionDate
+ *    добавляет честный warning «Дата соревнований не изменена при дублировании недели…»
+ *    (дата не пересчитывается).
+ *  - Волна 21 (F-1): moveWeekInPlan/moveDayInWeek — обмен недели/дня с соседним по
+ *    порядку массива (dir −1 — выше/раньше, +1 — ниже/позже), перенумерация прежним
+ *    отсортированным набором номеров (1..N или с пропусками), mock-ссылки и
+ *    rationale-номер переносятся вместе с контентом недели, даты сессий остаются
+ *    как есть (warning), warning о журнале, totals/derived, immutable; на краях —
+ *    no-op ok:true с warning.
+ *  - Волна 21 (F-8): setWeekPhaseTitleInPlan — задать/очистить пользовательское
+ *    название блока недели (phaseTitle): trim, пустая строка/null удаляют поле,
+ *    длинная строка сохраняется как есть (валидатор предупредит >60), без изменений —
+ *    no-op ok:true / changedWeeks: []; ошибка недели → error; refreshStrengthSportDerived
+ *    (validation) + buildWarningsStale = true при реальной правке.
+ *  - Волна 21 (F-7): суперсеты (supersetGroup) — linkSupersetWithNext/unlinkSuperset
+ *    живут в strength-sport-supersets.engine.ts; здесь duplicateWeekInPlan/
+ *    duplicateDayInPlan/applyExerciseToWeeks/removeExerciseFromPlan переносят поле
+ *    как часть упражнения (cloneValue; группа остаётся локальной для сессии),
+ *    copyExerciseToSession снимает supersetGroup у копии в другую сессию + warning.
  *
  * После правок: recomputeWeekTotals только изменённых недель и
  * refreshStrengthSportDerived(copy) (аудиты/валидация/placeholder/производные).
@@ -167,6 +199,10 @@ const ERROR_UNKNOWN_EXERCISE = 'Упражнение не найдено в ка
 const ERROR_DUPLICATE_EXERCISE = 'Упражнение уже есть в этой сессии';
 const ERROR_WEEK_NOT_FOUND = 'Неделя не найдена в плане';
 const ERROR_DUPLICATE_WEEK_NUMBER = 'После дублирования недели возникли дубли номеров недель — правка отменена';
+const ERROR_MOVE_DIR = 'Направление перестановки должно быть -1 или 1';
+const ERROR_REORDER_WEEK_NUMBERS = 'Перестановка недель невозможна: в плане есть дубли или некорректные номера недель';
+const ERROR_REORDER_DAY_NUMBERS = 'Перестановка дней невозможна: в неделе есть дубли или некорректные номера дней';
+const WARN_COMPETITION_DATE_UNCHANGED = 'Дата соревнований не изменена при дублировании недели — проверьте календарь.';
 
 function finiteNum(v: unknown): number | null {
   if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
@@ -667,6 +703,7 @@ export function applyExerciseToWeeks(
   }
 
   refreshStrengthSportDerived(copy);
+  copy.buildWarningsStale = true;
   return { ok: true, plan: copy, changedWeeks, warnings };
 }
 
@@ -689,6 +726,7 @@ export function removeExerciseFromPlan(plan: StrengthSportPlan, loc: PlanEditLoc
   session.exercises = session.exercises.filter((_, i) => i !== src.exerciseIndex);
   recomputeWeekTotals(week);
   refreshStrengthSportDerived(copy);
+  copy.buildWarningsStale = true;
 
   const weekNo = finiteNum(week.week) ?? (finiteNum(loc.week) as number);
   const warnings: string[] = [];
@@ -710,6 +748,26 @@ export function removeExerciseFromPlan(plan: StrengthSportPlan, loc: PlanEditLoc
   if (!remains) warnings.push(`Упражнение «${removed.name}» больше не встречается в плане`);
 
   return { ok: true, plan: copy, changedWeeks: [weekNo], warnings };
+}
+
+/**
+ * Волна 19 (B-10): мета для добавления упражнения. Приоритет — SS_EX_META,
+ * затем полный каталог/алиасы (getExerciseMeta читает EXERCISE_CATALOG_FULL и
+ * EXERCISE_ALIAS_MAP), иначе — честный generic 'unknown' (значения не выдумываются).
+ */
+function resolveAddableExerciseMetaSS(
+  id: string,
+  fallbackName: string,
+): { name: string; group: string; pattern: string } {
+  const meta = getExerciseMeta(id);
+  if (meta) {
+    return {
+      name: String(meta.name || '').trim() || fallbackName || id,
+      group: String(meta.group || '').trim() || 'legs',
+      pattern: String(meta.pattern || '').trim() || 'unknown',
+    };
+  }
+  return { name: fallbackName || id, group: 'legs', pattern: 'unknown' };
 }
 
 /**
@@ -760,12 +818,7 @@ export function addExerciseToSession(
   const week = copy.weeksData[weekIndex];
   const session = week.sessions[sessionIndex];
 
-  const meta = getExerciseMeta(rawId) || {
-    name: entry.name,
-    group: 'legs',
-    pattern: 'unknown',
-    equipment: 'barbell',
-  };
+  const meta = resolveAddableExerciseMetaSS(rawId, entry.name);
   const name = meta.name || entry.name;
   const goal = String(plan.goal || 'strength');
   const rawPhase = String(week.phase || 'accumulation');
@@ -829,7 +882,9 @@ export function addExerciseToSession(
     if (resolved > 0) {
       weight = resolved;
     } else {
-      warnings.push(`ПМ не задан — задай вес вручную: «${name}» добавлено с весом 0`);
+      // Реальный ПМ есть (basePmFallbackKey === null), но расчёт/округление дали 0 —
+      // это не «ПМ не задан», формулировка должна быть честной.
+      warnings.push(`Вес не рассчитан по ПМ — задай вес вручную: «${name}» добавлено с весом 0`);
     }
   } else {
     const keyText = fallbackKey ? ` (${fallbackKey})` : '';
@@ -884,6 +939,7 @@ export function addExerciseToSession(
   session.exercises.push(newExercise);
   recomputeWeekTotals(week);
   refreshStrengthSportDerived(copy);
+  copy.buildWarningsStale = true;
 
   const weekNo = finiteNum(week.week) ?? weekNum;
   return {
@@ -929,6 +985,52 @@ function setWeekNumberSS(week: StrengthSportWeek, weekNo: number): void {
 }
 
 /**
+ * Волна 21 (B-6): обновить rationale-строки `🏁 Mock-неделя N: ...` по карте
+ * старый номер → новый (число после «Mock-неделя» в начале строки). Чужие строки
+ * и строки с другими номерами не трогаются.
+ */
+function renameMockRationaleLinesSS(plan: StrengthSportPlan, rename: Map<number, number>): void {
+  if (!rename.size || !Array.isArray(plan.rationale)) return;
+  let changed = false;
+  const next = plan.rationale.map((raw) => {
+    if (typeof raw !== 'string') return raw;
+    const m = /^(🏁 Mock-неделя\s+)(\d+)/.exec(raw);
+    if (!m) return raw;
+    const oldNo = Number(m[2]);
+    const newNo = rename.get(oldNo);
+    if (newNo === undefined || newNo === oldNo) return raw;
+    changed = true;
+    return raw.replace(/^(🏁 Mock-неделя\s+)\d+/, `$1${newNo}`);
+  });
+  if (changed) plan.rationale = next;
+}
+
+/**
+ * Волна 21 (B-6/F-1): перенести ссылки mock-карточек (mockMeetWeek/mockMeet.week/
+ * strongmanMock.week) и rationale-номера `🏁 Mock-неделя N` по карте старый → новый.
+ */
+function renameMockWeekRefsSS(plan: StrengthSportPlan, rename: Map<number, number>): void {
+  if (!rename.size) return;
+  const remapRef = (v: unknown): number | undefined => {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+    const next = rename.get(v);
+    return next !== undefined && next !== v ? next : undefined;
+  };
+  const anyPlan = plan as any;
+  const mockWeek = remapRef(anyPlan.mockMeetWeek);
+  if (mockWeek !== undefined) anyPlan.mockMeetWeek = mockWeek;
+  if (anyPlan.mockMeet && typeof anyPlan.mockMeet === 'object') {
+    const w = remapRef(anyPlan.mockMeet.week);
+    if (w !== undefined) anyPlan.mockMeet.week = w;
+  }
+  if (anyPlan.strongmanMock && typeof anyPlan.strongmanMock === 'object') {
+    const w = remapRef(anyPlan.strongmanMock.week);
+    if (w !== undefined) anyPlan.strongmanMock.week = w;
+  }
+  renameMockRationaleLinesSS(plan, rename);
+}
+
+/**
  * Волна 18: продублировать неделю плана (глубокая копия сразу после исходной).
  * Копия получает week = source.week + 1; существующие недели с week > source.week
  * сдвигаются +1 (week и session.week). При дублях номеров после перенумерации —
@@ -960,6 +1062,9 @@ export function duplicateWeekInPlan(plan: StrengthSportPlan, loc: { week: number
   const shiftedWeeks: StrengthSportWeek[] = [];
   const changed = new Set<number>();
   changed.add(dupWeekNo);
+  // Волна 21 (B-6): все недели с номером > source.week сдвигаются oldN → oldN+1;
+  // по этой карте обновляем mock-ссылки и rationale-строки `🏁 Mock-неделя oldN`.
+  const mockWeekRename = new Map<number, number>();
   for (const wk of copy.weeksData) {
     if (!wk || typeof wk !== 'object') continue;
     const wkNo = finiteNum(wk.week);
@@ -969,6 +1074,7 @@ export function duplicateWeekInPlan(plan: StrengthSportPlan, loc: { week: number
     shiftWeekSessionDatesSS(wk, 7);
     shiftedWeeks.push(wk);
     changed.add(newNo);
+    mockWeekRename.set(wkNo, newNo);
   }
 
   copy.weeksData.splice(sourceIndex + 1, 0, dupWeek);
@@ -991,22 +1097,9 @@ export function duplicateWeekInPlan(plan: StrengthSportPlan, loc: { week: number
     copy.inputSnapshot.weeks = copy.weeksData.length;
   }
 
-  // Ссылки mock-карточек на номер недели-источника сдвигаем вместе с неделями
-  // (только если поле — конечное число > source.week).
-  const shiftWeekRef = (v: unknown): number | undefined => {
-    if (typeof v !== 'number' || !Number.isFinite(v) || !(v > sourceWeekNo)) return undefined;
-    return v + 1;
-  };
-  const nextMockMeetWeek = shiftWeekRef((copy as any).mockMeetWeek);
-  if (nextMockMeetWeek !== undefined) (copy as any).mockMeetWeek = nextMockMeetWeek;
-  if ((copy as any).mockMeet && typeof (copy as any).mockMeet === 'object') {
-    const nextWeek = shiftWeekRef((copy as any).mockMeet.week);
-    if (nextWeek !== undefined) (copy as any).mockMeet.week = nextWeek;
-  }
-  if ((copy as any).strongmanMock && typeof (copy as any).strongmanMock === 'object') {
-    const nextWeek = shiftWeekRef((copy as any).strongmanMock.week);
-    if (nextWeek !== undefined) (copy as any).strongmanMock.week = nextWeek;
-  }
+  // Ссылки mock-карточек на номер недели-источника сдвигаются вместе с неделями
+  // (недели > source.week → +1), rationale-номер `🏁 Mock-неделя oldN` — тоже (B-6).
+  renameMockWeekRefsSS(copy, mockWeekRename);
 
   for (const wk of [dupWeek, ...shiftedWeeks]) recomputeWeekTotals(wk);
 
@@ -1024,8 +1117,20 @@ export function duplicateWeekInPlan(plan: StrengthSportPlan, loc: { week: number
     const shown = nextLength > 16 ? nextLength : weeksBefore + 1;
     warnings.push(`Длина плана ${shown} недель превышает типичный диапазон мастера (2..16)`);
   }
+  // Волна 21 (B-19): competitionDate не пересчитывается при дубле недели — честный warning
+  // (только для валидной ISO-даты; без даты — не добавляем; одинаковый не дублируем).
+  const snapAny: any = copy.inputSnapshot && typeof copy.inputSnapshot === 'object' ? copy.inputSnapshot : null;
+  const competitionDateRaw = snapAny ? snapAny.competitionDate : undefined;
+  if (
+    typeof competitionDateRaw === 'string' &&
+    isIsoDate(competitionDateRaw.trim()) &&
+    !warnings.includes(WARN_COMPETITION_DATE_UNCHANGED)
+  ) {
+    warnings.push(WARN_COMPETITION_DATE_UNCHANGED);
+  }
 
   refreshStrengthSportDerived(copy);
+  copy.buildWarningsStale = true;
   const changedWeeks = Array.from(changed).sort((a, b) => a - b);
   return { ok: true, plan: copy, changedWeeks, warnings };
 }
@@ -1092,6 +1197,7 @@ export function duplicateDayInPlan(plan: StrengthSportPlan, loc: { week: number;
   }
 
   refreshStrengthSportDerived(copy);
+  copy.buildWarningsStale = true;
   return { ok: true, plan: copy, changedWeeks: [weekNo], warnings };
 }
 
@@ -1102,6 +1208,9 @@ export function duplicateDayInPlan(plan: StrengthSportPlan, loc: { week: number;
  * сессия с тем же exerciseId — error (без дублей id). Иначе — полная глубокая
  * копия упражнения; пересчёт totals целевой недели и derived; changedWeeks:
  * [целевая неделя]; warnings про deload/taper и иной character сессии.
+ * Волна 21 (F-7): `supersetGroup` у копии в другую сессию снимается (группа
+ * локальна для сессии); при непустой группе у источника — warning
+ * «Суперсет не копируется между сессиями».
  */
 export function copyExerciseToSession(
   plan: StrengthSportPlan,
@@ -1148,11 +1257,19 @@ export function copyExerciseToSession(
   const copy = cloneValue(plan);
   const dstWeek = copy.weeksData[dstWeekIndex];
   const dstSession = dstWeek.sessions[dstSessionIndex];
-  dstSession.exercises.push(cloneValue(source.exercise));
+  const copiedExercise = cloneValue(source.exercise);
+  // Волна 21 (F-7): группа суперсета локальна для сессии — в другую сессию не переносим.
+  const hadSupersetGroup =
+    typeof copiedExercise.supersetGroup === 'string' && copiedExercise.supersetGroup.trim() !== '';
+  if ('supersetGroup' in copiedExercise) delete (copiedExercise as { supersetGroup?: string }).supersetGroup;
+  dstSession.exercises.push(copiedExercise);
   recomputeWeekTotals(dstWeek);
 
   const weekNo = finiteNum(dstWeek.week) ?? dstWeekNum;
   const warnings: string[] = [];
+  if (hadSupersetGroup) {
+    warnings.push('Суперсет не копируется между сессиями');
+  }
   if (isDeloadOrTaperWeek(dstWeek)) {
     warnings.push('Веса скопированы как есть (deload/taper) — проверьте объём/интенсивность недели');
   }
@@ -1163,5 +1280,210 @@ export function copyExerciseToSession(
   }
 
   refreshStrengthSportDerived(copy);
+  copy.buildWarningsStale = true;
   return { ok: true, plan: copy, changedWeeks: [weekNo], warnings };
+}
+
+// ── Волна 21 (F-1): перестановка недель и дней ─────────────────────────────────
+
+/**
+ * Волна 21 (F-1): переставить неделю с соседней по порядку weeksData.
+ * dir = -1 — выше/раньше, dir = +1 — ниже/позже. На краях — no-op ok:true,
+ * changedWeeks: [], warning «Неделя уже первая/последняя».
+ * Контент (сессии/даты/упражнения/phaseTitle и т.д.) переезжает вместе с неделей;
+ * после обмена позиции получают прежний отсортированный набор номеров недель
+ * (для 1..N это 1..N по позициям; пропуски вида [1,3,5] сохраняются; дубли/битые
+ * номера до операции → error). mockMeetWeek/mockMeet.week/strongmanMock.week и
+ * rationale-номера `🏁 Mock-неделя oldN` переносятся на новый номер контента.
+ * Даты сессий сохраняются как есть (без сдвига) + честные warnings о календаре
+ * и журнале (записи журнала привязаны к номерам недель). totals затронутых недель,
+ * refreshStrengthSportDerived, buildWarningsStale = true; вход не мутирован.
+ */
+export function moveWeekInPlan(plan: StrengthSportPlan, loc: { week: number; dir: -1 | 1 }): PlanEditResult {
+  if (!plan || typeof plan !== 'object' || !Array.isArray(plan.weeksData)) return fail(ERROR_WEEK_NOT_FOUND);
+  const weekNum = finiteNum(loc?.week);
+  if (weekNum === null) return fail(ERROR_WEEK_NOT_FOUND);
+  const rawDir = (loc as any)?.dir;
+  const dir = rawDir === -1 || rawDir === 1 ? (rawDir as -1 | 1) : null;
+  if (dir === null) return fail(ERROR_MOVE_DIR);
+
+  const weeksData = plan.weeksData;
+  const index = weeksData.findIndex((w) => w && typeof w === 'object' && finiteNum(w.week) === weekNum);
+  if (index < 0) return fail(ERROR_WEEK_NOT_FOUND);
+  const targetIndex = index + dir;
+  if (targetIndex < 0) {
+    return { ok: true, plan: cloneValue(plan), changedWeeks: [], warnings: ['Неделя уже первая'] };
+  }
+  if (targetIndex >= weeksData.length) {
+    return { ok: true, plan: cloneValue(plan), changedWeeks: [], warnings: ['Неделя уже последняя'] };
+  }
+
+  // Прежний отсортированный набор номеров недель: позиции после перестановки
+  // получают те же номера по возрастанию (1..N → 1..N; [1,3,5] → [1,3,5]).
+  // Дубли/некорректные номера не «лечим» молча — отменяем правку с error.
+  const oldNumbers: number[] = [];
+  for (const wk of weeksData) {
+    const n = wk && typeof wk === 'object' ? finiteNum(wk.week) : null;
+    if (n === null) return fail(ERROR_REORDER_WEEK_NUMBERS);
+    oldNumbers.push(n);
+  }
+  if (new Set(oldNumbers).size !== oldNumbers.length) return fail(ERROR_REORDER_WEEK_NUMBERS);
+  const sortedNumbers = [...oldNumbers].sort((a, b) => a - b);
+
+  const copy = cloneValue(plan);
+  const oldNoByCloneWeek = new Map<StrengthSportWeek, number>();
+  for (let i = 0; i < copy.weeksData.length; i++) oldNoByCloneWeek.set(copy.weeksData[i], oldNumbers[i]);
+
+  const tmpWeek = copy.weeksData[index];
+  copy.weeksData[index] = copy.weeksData[targetIndex];
+  copy.weeksData[targetIndex] = tmpWeek;
+
+  const rename = new Map<number, number>();
+  for (let i = 0; i < copy.weeksData.length; i++) {
+    const wk = copy.weeksData[i];
+    if (!wk || typeof wk !== 'object') return fail(ERROR_REORDER_WEEK_NUMBERS);
+    const oldNo = oldNoByCloneWeek.get(wk);
+    const nextNo = sortedNumbers[i];
+    if (oldNo !== undefined && oldNo !== nextNo) rename.set(oldNo, nextNo);
+    setWeekNumberSS(wk, nextNo);
+  }
+  renameMockWeekRefsSS(copy, rename);
+
+  copy.weeks = copy.weeksData.length;
+  recomputeWeekTotals(copy.weeksData[index]);
+  recomputeWeekTotals(copy.weeksData[targetIndex]);
+  refreshStrengthSportDerived(copy);
+  copy.buildWarningsStale = true;
+
+  const changedWeeks = [sortedNumbers[index], sortedNumbers[targetIndex]].sort((a, b) => a - b);
+  const warnings = [
+    'Даты сессий сохранены как есть при перестановке недель — проверьте календарь.',
+    'Записи журнала привязаны к номерам недель — проверьте прогресс после перестановки.',
+  ];
+  return { ok: true, plan: copy, changedWeeks, warnings };
+}
+
+/**
+ * Волна 21 (F-1): переставить день (сессию) с соседним по порядку week.sessions.
+ * dir = -1 — выше/раньше, dir = +1 — ниже/позже. На краях — no-op ok:true,
+ * changedWeeks: [], warning «День уже первый/последний».
+ * После обмена сессии перенумеровываются по порядку массива прежним отсортированным
+ * набором day-номеров (обычно 1..K; дубли/битые номера до операции → error),
+ * session.week = номер недели. Даты переезжают с сессиями как есть (+ warning),
+ * warning о журнале (слоты привязаны к номерам дней). totals недели,
+ * refreshStrengthSportDerived, buildWarningsStale = true; вход не мутирован.
+ */
+export function moveDayInWeek(
+  plan: StrengthSportPlan,
+  loc: { week: number; day: number; dir: -1 | 1 },
+): PlanEditResult {
+  if (!plan || typeof plan !== 'object' || !Array.isArray(plan.weeksData)) return fail(ERROR_SESSION_NOT_FOUND);
+  const weekNum = finiteNum(loc?.week);
+  const dayNum = finiteNum(loc?.day);
+  if (weekNum === null || dayNum === null) return fail(ERROR_SESSION_NOT_FOUND);
+  const rawDir = (loc as any)?.dir;
+  const dir = rawDir === -1 || rawDir === 1 ? (rawDir as -1 | 1) : null;
+  if (dir === null) return fail(ERROR_MOVE_DIR);
+
+  const weekIndex = findWeekIndexSS(plan, weekNum);
+  if (weekIndex < 0) return fail(ERROR_WEEK_NOT_FOUND);
+  const weekInput = plan.weeksData[weekIndex];
+  if (!weekInput || typeof weekInput !== 'object' || !Array.isArray(weekInput.sessions)) {
+    return fail(ERROR_SESSION_NOT_FOUND);
+  }
+  const sessionIndex = weekInput.sessions.findIndex((s) => s && typeof s === 'object' && finiteNum(s.day) === dayNum);
+  if (sessionIndex < 0) return fail(ERROR_SESSION_NOT_FOUND);
+  const targetIndex = sessionIndex + dir;
+  if (targetIndex < 0) {
+    return { ok: true, plan: cloneValue(plan), changedWeeks: [], warnings: ['День уже первый'] };
+  }
+  if (targetIndex >= weekInput.sessions.length) {
+    return { ok: true, plan: cloneValue(plan), changedWeeks: [], warnings: ['День уже последний'] };
+  }
+
+  const oldDays: number[] = [];
+  for (const s of weekInput.sessions) {
+    const n = s && typeof s === 'object' ? finiteNum(s.day) : null;
+    if (n === null) return fail(ERROR_REORDER_DAY_NUMBERS);
+    oldDays.push(n);
+  }
+  if (new Set(oldDays).size !== oldDays.length) return fail(ERROR_REORDER_DAY_NUMBERS);
+  const sortedDays = [...oldDays].sort((a, b) => a - b);
+
+  const copy = cloneValue(plan);
+  const week = copy.weeksData[weekIndex];
+  if (!week || typeof week !== 'object' || !Array.isArray(week.sessions)) return fail(ERROR_SESSION_NOT_FOUND);
+  const tmpSession = week.sessions[sessionIndex];
+  week.sessions[sessionIndex] = week.sessions[targetIndex];
+  week.sessions[targetIndex] = tmpSession;
+  const weekNo = finiteNum(week.week) ?? weekNum;
+  for (let i = 0; i < week.sessions.length; i++) {
+    const sess = week.sessions[i];
+    if (sess && typeof sess === 'object') {
+      sess.day = sortedDays[i];
+      sess.week = weekNo;
+    }
+  }
+
+  recomputeWeekTotals(week);
+  refreshStrengthSportDerived(copy);
+  copy.buildWarningsStale = true;
+  const warnings = [
+    'Даты сессий сохранены как есть — проверьте календарь.',
+    'Слоты журнала привязаны к номерам дней — проверьте прогресс',
+  ];
+  return { ok: true, plan: copy, changedWeeks: [weekNo], warnings };
+}
+
+// ── Волна 21 (F-8): пользовательское название блока/фазы недели ───────────────
+
+/**
+ * Волна 21 (F-8): задать или очистить пользовательское название блока недели
+ * (`phaseTitle`). Вход не мутируется; строка триммится; `null`/пустая/только
+ * пробелы удаляют поле `phaseTitle` (пустая строка не хранится). Допустимая длина
+ * не обрезается молча — сохраняется как есть после trim, валидатор плана даст
+ * warning при >60 символах. Если нормализованное значение совпадает с текущим —
+ * no-op: ok:true, changedWeeks: [], warning «Название блока не изменилось»
+ * (снимок/buildWarningsStale не трогаются). При реальной правке — refreshStrengthSportDerived
+ * (обновляет живую validation) и buildWarningsStale = true, как у остальных
+ * ручных правок плана. Неделя не найдена → error.
+ */
+export function setWeekPhaseTitleInPlan(
+  plan: StrengthSportPlan,
+  loc: { week: number; title: string | null },
+): PlanEditResult {
+  if (!plan || typeof plan !== 'object' || !Array.isArray(plan.weeksData)) return fail(ERROR_WEEK_NOT_FOUND);
+  const weekNum = finiteNum(loc?.week);
+  if (weekNum === null) return fail(ERROR_WEEK_NOT_FOUND);
+  const weekIndex = findWeekIndexSS(plan, weekNum);
+  if (weekIndex < 0) return fail(ERROR_WEEK_NOT_FOUND);
+  const weekInput = plan.weeksData[weekIndex];
+  if (!weekInput || typeof weekInput !== 'object') return fail(ERROR_WEEK_NOT_FOUND);
+
+  const rawTitle = loc?.title;
+  const trimmed = typeof rawTitle === 'string' ? rawTitle.trim() : '';
+  const currentRaw = (weekInput as any).phaseTitle;
+  const current = typeof currentRaw === 'string' ? currentRaw.trim() : '';
+  if (trimmed === current) {
+    // Пустая/пробельная строка в старых данных нормализуется к отсутствию поля;
+    // иначе значение не изменилось — no-op без истории/пересборки derived.
+    const hasStoredField = Object.prototype.hasOwnProperty.call(weekInput, 'phaseTitle') && currentRaw !== undefined;
+    if (!(trimmed === '' && hasStoredField)) {
+      return {
+        ok: true,
+        plan: cloneValue(plan),
+        changedWeeks: [],
+        warnings: ['Название блока не изменилось'],
+      };
+    }
+  }
+
+  const copy = cloneValue(plan);
+  const week = copy.weeksData[weekIndex];
+  if (!week || typeof week !== 'object') return fail(ERROR_WEEK_NOT_FOUND);
+  if (trimmed === '') delete (week as any).phaseTitle;
+  else week.phaseTitle = trimmed;
+  refreshStrengthSportDerived(copy);
+  copy.buildWarningsStale = true;
+  return { ok: true, plan: copy, changedWeeks: [weekNum], warnings: [] };
 }

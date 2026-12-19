@@ -241,6 +241,24 @@ describe('StrengthLogProgressCard: кнопки экспорта «план vs �
     expect(status.getAttribute('aria-live')).toBe('polite');
   });
 
+  it('Печать: fallback передан через «Поделиться» (shared) → честный статус, не ошибка и не copied', async () => {
+    const { container } = render(<StrengthLogProgressCard plan={planFixture()} logs={[logRow()]} defaultOpen />);
+    const printBtn = container.querySelector('[data-ss="log-progress-print"]') as HTMLButtonElement;
+    share.printHtmlApk.mockResolvedValueOnce('shared');
+    fireEvent.click(printBtn);
+    await waitFor(() => {
+      expect(container.querySelector('[data-ss="log-progress-export-status"]')?.getAttribute('data-export-ok')).toBe(
+        'ok',
+      );
+    });
+    const status = container.querySelector('[data-ss="log-progress-export-status"]') as HTMLElement;
+    expect(status.textContent).toBe('Печать не открыта — отчёт передан через «Поделиться»');
+    expect(status.textContent).not.toContain('Печать открыта');
+    expect(status.textContent).not.toContain('скопирован');
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+  });
+
   it('Печать: failed / reject → честный статус «Не удалось открыть печать»', async () => {
     const { container } = render(<StrengthLogProgressCard plan={planFixture()} logs={[logRow()]} defaultOpen />);
     const printBtn = container.querySelector('[data-ss="log-progress-print"]') as HTMLButtonElement;

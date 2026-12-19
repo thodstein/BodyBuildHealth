@@ -6,17 +6,23 @@
  *
  * Правила:
  * - история плана — канонические логи canonicalPlanLogs (фильтр planId + дедуп слота
- *   planId|week|day|exerciseId|setIndex): те же записи, что видят sessionSummary/cycleReport;
+ *   planId|week|day|exerciseId|setIndex + `#occ` при occurrence > 0): те же записи,
+ *   что видят sessionSummary/cycleReport;
  * - «прошлое» для текущей сессии — только СТРОГО более ранние сессии
  *   (week < текущей или week === текущей && day < текущего дня): текущая и будущие не подставляются;
  * - для подстановки в черновики берётся только последняя УСПЕШНАЯ запись слота
  *   (made === true, конечные actualWeightKg >= 0 и actualReps > 0): промах (made:false)
- *   не подставляется как «прошлые значения». Нет успешных записей — null (без подстановки).
- *   Bodyweight (вес 0, повторы > 0) считается валидной нагрузкой;
+ *   и пропуск (skipped:true) не подставляются как «прошлые значения». Нет успешных записей —
+ *   null (без подстановки). Bodyweight (вес 0, повторы > 0) считается валидной нагрузкой;
  * - плановые слоты сессии — по единой политике plannedSetsForExerciseSS (workSets.length,
- *   иначе целое sets >= 0; workSets: [] → 0 сетов), warmupSets не входят.
- * - дубли exerciseId в одной сессии неоднозначны (ключ лога не различает упражнения):
- *   такие слоты помечаются ambiguous и исключаются из total/logged/missing и авто-подстановки.
+ *   иначе целое sets >= 0; workSets: [] → 0 сетов), warmupSets не входят;
+ * - skipped-запись закрывает плановый слот (входит в logged, не в missing), но не является
+ *   попыткой/прошлым значением; total === logged + missing.length сохраняется;
+ * - дубли exerciseId в одной сессии различаются occurrence (0-based вхождение в порядке
+ *   упражнений сессии): слоты каждого вхождения считаются отдельно, история/прошлые значения
+ *   матчатся по occurrence (occurrence 0/undefined матчит только записи с occurrence 0/undefined —
+ *   legacy-логи читаются как первое вхождение). Поле `ambiguous` оставлено для совместимости
+ *   и всегда false, ambiguousSlots всегда пуст, исключение дублей снято.
  */
 import type {
   StrengthSportExercise,
@@ -25,7 +31,7 @@ import type {
   StrengthSportWeek,
 } from './strength-sport.types';
 import { plannedSetsForExerciseSS } from './strength-sport-aggregates';
-import { canonicalPlanLogs } from './strength-sport-plan-history.engine';
+import { canonicalPlanLogs, isSkippedLog, normalizeLogOccurrence } from './strength-sport-plan-history.engine';
 import type { SSessionSetLog } from './strength-sport-session-runner.engine';
 
 export interface SessionRef {
@@ -55,11 +61,13 @@ export interface PlannedSessionSlot {
   exerciseName: string;
   exIdx: number;
   setIndex: number;
+  /** 0-based вхождение exerciseId в сессии (порядок упражнений); 0 — первое/единственное. */
+  occurrence: number;
   plannedWeightKg: number;
   plannedReps: number;
   /** Реальный workSet плана (если слот взят из workSets, а не из legacy-фолбэка sets/weight/reps). */
   targetWorkSet?: StrengthSportSet;
-  /** true — exerciseId повторяется в сессии: слот-ключ журнала не различает дубли. */
+  /** @deprecated дубли различаются occurrence; поле оставлено для совместимости и всегда false. */
   ambiguous: boolean;
 }
 
@@ -68,23 +76,25 @@ export interface MissingPlannedSlot {
   exerciseName: string;
   exIdx: number;
   setIndex: number;
+  /** 0-based вхождение exerciseId в сессии (ключ слота журнала: exerciseId|setIndex|occurrence). */
+  occurrence: number;
   plannedWeightKg: number;
   plannedReps: number;
   targetWorkSet?: StrengthSportSet;
-  /** Последняя успешная запись этого слота в строго более ранних сессиях (для «Прошлое»); null — нет. */
+  /** Последняя успешная запись этого слота (то же occurrence) в строго более ранних сессиях; null — нет. */
   previous: SlotActualHistory | null;
 }
 
 export interface MissingPlannedSlotsResult {
-  /** Плановые слоты сессии без неоднозначных дублей exerciseId (total === logged + missing.length). */
+  /** Все плановые слоты сессии, включая дубли exerciseId по occurrence (total === logged + missing.length). */
   total: number;
-  /** Из них отмечены в каноническом журнале (planId+week+day+exerciseId+setIndex). */
+  /** Из них отмечены в каноническом журнале (planId+week+day+exerciseId+setIndex+occurrence), включая skipped. */
   logged: number;
   /** Неотмеченные слоты (с прошлым успешным значением, если оно есть). */
   missing: MissingPlannedSlot[];
-  /** Слоты дублирующихся exerciseId: не входят в total/logged/missing и не предлагаются к действиям. */
+  /** @deprecated дубли обрабатываются по occurrence; всегда пуст (совместимость формы результата). */
   ambiguousSlots: PlannedSessionSlot[];
-  /** Честные предупреждения (например, дубль exerciseId в сессии). */
+  /** Честные предупреждения (сейчас пуст: дубли больше не исключаются). */
   warnings: string[];
 }
 
@@ -123,8 +133,9 @@ function findPlanSession(
 
 /**
  * Канонические логи плана (та же политика, что sessionSummary/cycleReport/buildWeekProgress):
- * фильтр по planId (строковый) + дедуп слота planId|week|day|exerciseId|setIndex:
- * валидная нагрузка > больший ts > более поздняя позиция. Вход не мутируется.
+ * фильтр по planId (строковый) + дедуп слота planId|week|day|exerciseId|setIndex (+ `#occ`
+ * при occurrence > 0): не-skipped > skipped; валидная нагрузка > больший ts > более поздняя
+ * позиция. Вход не мутируется.
  */
 export function historyLogsForPlan<T extends Partial<SSessionSetLog>>(
   plan: StrengthSportPlan | null | undefined,
@@ -143,9 +154,13 @@ export function isSessionBefore(a: SessionRef, b: SessionRef): boolean {
   return aw < bw || (aw === bw && ad < bd);
 }
 
-/** Валидная успешная нагрузка записи с конечными week/day/setIndex → фактическое значение слота. */
+/**
+ * Валидная успешная нагрузка записи с конечными week/day/setIndex → фактическое значение слота.
+ * Пропуск (skipped: true) и промах (made !== true) прошлым значением не являются → null.
+ */
 function slotActualFromLog(log: Partial<SSessionSetLog>): SlotActualHistory | null {
   if (!log || typeof log !== 'object' || Array.isArray(log)) return null;
+  if (isSkippedLog(log as { skipped?: unknown })) return null;
   if (log.made !== true) return null;
   const weightKg = finiteNum(log.actualWeightKg);
   const reps = finiteNum(log.actualReps);
@@ -167,17 +182,21 @@ interface SlotCandidate {
 
 function findLastActualCandidate(
   history: Array<Partial<SSessionSetLog>> | null | undefined,
-  slot: { exerciseId: string; setIndex: number },
+  slot: { exerciseId: string; setIndex: number; occurrence?: number },
 ): SlotCandidate | null {
   const list = Array.isArray(history) ? history : [];
   const exId = String(slot?.exerciseId ?? '');
   const targetSet = finiteNum(slot?.setIndex);
+  const targetOccurrence = normalizeLogOccurrence(slot?.occurrence);
   if (!exId || targetSet === null) return null;
   let best: SlotCandidate | null = null;
   for (let i = 0; i < list.length; i++) {
     const log = list[i];
     if (!log || typeof log !== 'object' || Array.isArray(log)) continue;
     if (String(log.exerciseId ?? '') !== exId) continue;
+    // Матч по occurrence: 0/undefined матчит только 0/undefined (legacy = первое вхождение),
+    // occurrence > 0 — только записи того же вхождения (дубли упражнения не смешиваются).
+    if (normalizeLogOccurrence((log as { occurrence?: unknown }).occurrence) !== targetOccurrence) continue;
     const logSet = finiteNum(log.setIndex);
     if (logSet === null || logSet !== targetSet) continue;
     const actual = slotActualFromLog(log);
@@ -201,11 +220,12 @@ function findLastActualCandidate(
  * Последняя (по конечному ts, затем по порядку в history) УСПЕШНАЯ запись слота
  * (made === true, actualWeightKg >= 0, actualReps > 0) из переданной истории.
  * history ожидается канонической (см. historyLogsForPlan/logs) — дедуп уже выполнен.
- * Промахи (made:false) не возвращаются: как «прошлые значения» они не подставляются.
+ * Промахи (made:false) и пропуски (skipped:true) не возвращаются: как «прошлые значения»
+ * они не подставляются. occurrence (опционально, default 0) различает дубли exerciseId.
  */
 export function lastActualForSlot(
   history: Array<Partial<SSessionSetLog>> | null | undefined,
-  slot: { exerciseId: string; setIndex: number },
+  slot: { exerciseId: string; setIndex: number; occurrence?: number },
 ): SlotActualHistory | null {
   const best = findLastActualCandidate(history, slot);
   return best ? { ...best.actual } : null;
@@ -214,17 +234,20 @@ export function lastActualForSlot(
 /**
  * Прошлые успешные значения упражнения для слотов 0..setCount-1 текущей сессии
  * из СТРОГО более ранних сессий (канонические логи плана, тот же planId).
- * Нет истории — slots заполнены null, source null.
+ * `occurrence` (опционально, default 0) — вхождение exerciseId в текущей сессии:
+ * история матчится только по записям того же вхождения (0/undefined — legacy/первое).
+ * Пропуски (skipped) и промахи не подставляются. Нет истории — slots заполнены null, source null.
  */
 export function previousValuesForExercise(
   plan: StrengthSportPlan | null | undefined,
   logs: Array<Partial<SSessionSetLog>> | null | undefined,
-  params: { week: number; day: number; exerciseId: string; setCount: number },
+  params: { week: number; day: number; exerciseId: string; setCount: number; occurrence?: number },
 ): ExercisePreviousValues {
   const exId = String(params?.exerciseId ?? '');
   const countRaw = finiteNum(params?.setCount);
   const count = countRaw !== null && countRaw > 0 ? Math.trunc(countRaw) : 0;
   const current = normalizeSessionRef(params);
+  const occurrence = normalizeLogOccurrence(params?.occurrence);
   const slots: Array<SlotActualHistory | null> = new Array(count).fill(null);
   if (!current || !exId || count === 0) {
     return { exerciseId: exId, slots, source: null };
@@ -238,7 +261,7 @@ export function previousValuesForExercise(
   });
   let sourceBest: { week: number; day: number; ts: number; index: number } | null = null;
   for (let setIndex = 0; setIndex < count; setIndex++) {
-    const cand = findLastActualCandidate(earlier, { exerciseId: exId, setIndex });
+    const cand = findLastActualCandidate(earlier, { exerciseId: exId, setIndex, occurrence });
     if (!cand) continue;
     slots[setIndex] = { ...cand.actual };
     if (!sourceBest) {
@@ -273,7 +296,9 @@ function legacySetForExercise(ex: StrengthSportExercise): StrengthSportSet {
  * Плановые рабочие слоты сессии (без warmupSets) в порядке упражнений и сетов.
  * Число сетов — единая политика plannedSetsForExerciseSS: workSets.length (даже [] → 0),
  * иначе целое sets >= 0. Для каждого слота вес/повторы — из workSets[i] (или legacy-полей
- * упражнения — как recordSet/рендерер раннера). Дубли exerciseId в сессии помечаются ambiguous.
+ * упражнения — как recordSet/рендерер раннера). Дубли exerciseId получают occurrence
+ * (0-based номер вхождения в порядке упражнений сессии; счётчик растёт для каждого
+ * упражнения с этим id, даже если у него 0 сетов — как в UI раннера); ambiguous всегда false.
  */
 export function plannedSlotsForSession(
   plan: StrengthSportPlan | null | undefined,
@@ -284,20 +309,16 @@ export function plannedSlotsForSession(
   const session = findPlanSession(plan, current);
   if (!session) return [];
   const exercises = Array.isArray(session.exercises) ? session.exercises : [];
-  const idCounts = new Map<string, number>();
-  for (const ex of exercises) {
-    if (!ex || typeof ex !== 'object') continue;
-    const id = String(ex.id ?? '');
-    idCounts.set(id, (idCounts.get(id) ?? 0) + 1);
-  }
+  const seenById = new Map<string, number>();
   const out: PlannedSessionSlot[] = [];
   exercises.forEach((ex, exIdx) => {
     if (!ex || typeof ex !== 'object') return;
     const exId = String(ex.id ?? '');
+    const occurrence = seenById.get(exId) ?? 0;
+    seenById.set(exId, occurrence + 1);
     const exName = String(ex.name ?? '') || exId;
     const count = plannedSetsForExerciseSS(ex);
     if (count <= 0) return;
-    const ambiguous = (idCounts.get(exId) ?? 0) > 1;
     const workSets = Array.isArray(ex.workSets) ? ex.workSets : null;
     const legacy = legacySetForExercise(ex);
     for (let setIndex = 0; setIndex < count; setIndex++) {
@@ -310,9 +331,10 @@ export function plannedSlotsForSession(
         exerciseName: exName,
         exIdx,
         setIndex,
+        occurrence,
         plannedWeightKg,
         plannedReps,
-        ambiguous,
+        ambiguous: false,
       };
       if (rawWs && typeof rawWs === 'object') slot.targetWorkSet = rawWs;
       out.push(slot);
@@ -323,10 +345,11 @@ export function plannedSlotsForSession(
 
 /**
  * Неотмеченные плановые слоты текущей сессии по каноническим логам плана
- * (отметка = запись planId+week+day+exerciseId+setIndex). total/logged/missing считаются
- * по неоднозначным exerciseId; дубли exerciseId вынесены в ambiguousSlots + warnings и
- * не предлагаются к авто-подстановке/«промаху». Для каждого missing — последняя успешная
- * запись слота из строго более ранних сессий (previous) или null.
+ * (отметка = запись planId+week+day+exerciseId+setIndex+occurrence; skipped-запись тоже
+ * закрывает слот). total/logged/missing считаются по всем слотам, включая дубли exerciseId
+ * (различаются occurrence). Для каждого missing — последняя успешная запись того же
+ * вхождения из строго более ранних сессий (previous; skipped/промах не подставляются) или null.
+ * ambiguousSlots всегда пуст, warnings пуст (дубли больше не исключаются).
  */
 export function missingPlannedSlots(
   plan: StrengthSportPlan | null | undefined,
@@ -350,7 +373,8 @@ export function missingPlannedSlots(
     const exId = String(e.exerciseId ?? '');
     const setIdx = finiteNum(e.setIndex);
     if (!exId || setIdx === null || !Number.isInteger(setIdx) || setIdx < 0) continue;
-    loggedKeys.add(`${exId}|${setIdx}`);
+    const occ = normalizeLogOccurrence((e as { occurrence?: unknown }).occurrence);
+    loggedKeys.add(`${exId}|${setIdx}|${occ}`);
   }
   const earlier = canonical.filter((e) => {
     const w = finiteNum(e.week);
@@ -358,28 +382,26 @@ export function missingPlannedSlots(
     if (w === null || d === null) return false;
     return isSessionBefore({ week: w, day: d }, current);
   });
-  const ambiguousSlots: PlannedSessionSlot[] = [];
-  const ambiguousIds: string[] = [];
   const missing: MissingPlannedSlot[] = [];
   let total = 0;
   let logged = 0;
   for (const slot of planned) {
-    if (slot.ambiguous) {
-      ambiguousSlots.push(slot);
-      if (!ambiguousIds.includes(slot.exerciseId)) ambiguousIds.push(slot.exerciseId);
-      continue;
-    }
     total += 1;
-    if (loggedKeys.has(`${slot.exerciseId}|${slot.setIndex}`)) {
+    if (loggedKeys.has(`${slot.exerciseId}|${slot.setIndex}|${slot.occurrence}`)) {
       logged += 1;
       continue;
     }
-    const previous = lastActualForSlot(earlier, { exerciseId: slot.exerciseId, setIndex: slot.setIndex });
+    const previous = lastActualForSlot(earlier, {
+      exerciseId: slot.exerciseId,
+      setIndex: slot.setIndex,
+      occurrence: slot.occurrence,
+    });
     const row: MissingPlannedSlot = {
       exerciseId: slot.exerciseId,
       exerciseName: slot.exerciseName,
       exIdx: slot.exIdx,
       setIndex: slot.setIndex,
+      occurrence: slot.occurrence,
       plannedWeightKg: slot.plannedWeightKg,
       plannedReps: slot.plannedReps,
       previous,
@@ -387,12 +409,5 @@ export function missingPlannedSlots(
     if (slot.targetWorkSet) row.targetWorkSet = slot.targetWorkSet;
     missing.push(row);
   }
-  const warnings: string[] = [];
-  for (const id of ambiguousIds) {
-    const name = ambiguousSlots.find((s) => s.exerciseId === id)?.exerciseName || id;
-    warnings.push(
-      `В сессии несколько упражнений с id «${id}» (${name}) — слоты дублирующегося упражнения не проверяются и не подставляются автоматически.`,
-    );
-  }
-  return { total, logged, missing, ambiguousSlots, warnings };
+  return { total, logged, missing, ambiguousSlots: [], warnings: [] };
 }

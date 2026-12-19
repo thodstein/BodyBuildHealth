@@ -93,7 +93,7 @@ import {
   gymProfilesForDisplay,
   gymProfileMatchesEquipment,
   equipmentForGymProfile,
-  normalizeGymEquipment,
+  normalizeRestoredEquipment,
   type SSGymProfile,
 } from '../../../engines/strength-sport/strength-sport-gym-profiles.engine';
 import { applyMesocycleProgression } from '../../../engines/strength-sport/strength-sport-mesocycle';
@@ -301,20 +301,6 @@ function safeWorkMaxPatch(raw: unknown): Record<string, number> {
 
 function safeStringList(raw: unknown): string[] | null {
   return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string').slice(0, 40) : null;
-}
-
-/**
- * Волна 17: нормализация оборудования из внешних источников (снапшот плана, профиль,
- * персист): legacy-алиасы (specialty/sled/kettlebell/…) → канонический чип 'other',
- * db/dumbbells → dumbbell. Если после нормализации ничего не осталось ('bodyweight'/
- * неизвестные токены), оставляем исходный список: пустой набор в UI значит «всё доступно»,
- * и подмена ограниченного легаси-набора на пустой молча расширила бы доступ.
- */
-function normalizeRestoredEquipment(raw: unknown): string[] {
-  const list = safeStringList(raw);
-  if (!list) return [];
-  const normalized = normalizeGymEquipment(list);
-  return normalized.length ? normalized : list;
 }
 
 function safeIsoDate(raw: unknown): string | null {
@@ -2357,7 +2343,10 @@ export const StrengthSportConstructor: React.FC = () => {
       recomputeWeekTotals(wk);
       // Карточки mock/заявок читают производные поля плана — пересобрать их
       // после правки сета, иначе показывают старые веса.
-      return refreshStrengthSportDerived(copy);
+      const next = refreshStrengthSportDerived(copy);
+      // Волна 21 (B-8): ручная правка делает снимок buildWarnings устаревшим.
+      next.buildWarningsStale = true;
+      return next;
     });
   };
 
@@ -2441,7 +2430,10 @@ export const StrengthSportConstructor: React.FC = () => {
       recomputeWeekTotals(wk);
       // Карточки mock/заявок читают производные поля плана — пересобрать их
       // после правки сета, иначе показывают старые веса.
-      return refreshStrengthSportDerived(copy);
+      const next = refreshStrengthSportDerived(copy);
+      // Волна 21 (B-8): ручная правка делает снимок buildWarnings устаревшим.
+      next.buildWarningsStale = true;
+      return next;
     });
   };
   const moveEx = (wkIdx: number, day: number, exId: string, dir: -1 | 1, occurrence?: number) => {
@@ -2468,6 +2460,8 @@ export const StrengthSportConstructor: React.FC = () => {
       const tmp = sess.exercises[idx];
       sess.exercises[idx] = sess.exercises[nIdx];
       sess.exercises[nIdx] = tmp;
+      // Волна 21 (B-8): ручная перестановка делает снимок buildWarnings устаревшим.
+      copy.buildWarningsStale = true;
       return copy;
     });
   };
@@ -2625,6 +2619,8 @@ export const StrengthSportConstructor: React.FC = () => {
       return;
     }
     if (!refreshed) return;
+    // Волна 21 (B-8): ручная правка медли делает снимок buildWarnings устаревшим.
+    refreshed.buildWarningsStale = true;
     const ok = saveStrengthSportPlan(refreshed);
     if (!ok) {
       setMsg('⚠ Правка не сохранена (квота)');

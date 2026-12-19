@@ -22,17 +22,24 @@
  * - completedThroughWeek: целое > 0 (кламп сверху к plan.weeks) либо, если не задано,
  *   максимальная неделя плана с положительными записями planId === plan.id;
  * - журнал до определения прожитых недель и расчёта факта приводится к каноническому
- *   виду canonicalPlanLogs (planId + дедуп слота: валидная нагрузка > больший ts > позиция):
+ *   виду canonicalPlanLogs (planId + дедуп слота: не-skipped > skipped; валидная нагрузка >
+ *   больший ts > позиция; occurrence различает дубли exerciseId):
  *   дубли повторно/исправленного сета не завышают фактический e1RM; в прожитый факт идут
- *   только положительные нагрузки (вес > 0 и повторы > 0) — нулевые/NaN-записи неделю
- *   прожитой не делают и валидную запись того же слота не перебивают;
+ *   только положительные нагрузки (вес > 0 и повторы > 0) — нулевые/NaN/skipped-записи
+ *   неделю прожитой не делают и валидную запись того же слота не перебивают;
+ *   skipped (пропуск) — не попытка и не факт: игнорируется при определении прожитых недель и e1RM;
  * - маркер в rationale содержит completedThroughWeek и сигнатуру содержимого недель
  *   `[sig:<hash>]`; повторный вызов — no-op только если есть маркер с ТЕМ ЖЕ неделя и sig
  *   (старые маркеры без `[sig:` не блокируют пересборку и заменяются актуальным — без дублей).
  *   Ручная правка весов/сетов меняет sig → повторный вызов снова применяет пересборку;
  * - после применения изменений производные поля (mockMeet/wlMeetPlan/прогноз/аудиты/
  *   placeholder/validation) пересобираются через refreshStrengthSportDerived(copy);
- *   прожитые недели (<= completedThroughWeek) остаются deep-equal исходным.
+ *   inolAudit/volumeAudit пересчитываются от НОВЫХ weeksData (auditInol/
+ *   auditVolumeAndIntensity), а не остаются от исходной сборки; прожитые недели
+ *   (<= completedThroughWeek) остаются deep-equal исходным;
+ * - rationale: переписывается только строка-маркер пересборки (старые маркеры
+ *   заменяются одной актуальной); прочие тексты rationale не переписываются
+ *   (решение WAVE14) — даже когда derived обновил аудиты/прогноз/карточки.
  */
 import type {
   StrengthSportExercise,
@@ -42,7 +49,7 @@ import type {
 } from './strength-sport.types';
 import type { SSessionSetLog } from './strength-sport-session-runner.engine';
 import { estimateE1RM } from './strength-sport-session-runner.engine';
-import { canonicalPlanLogs } from './strength-sport-plan-history.engine';
+import { canonicalPlanLogs, isSkippedLog } from './strength-sport-plan-history.engine';
 import { recomputeWeekTotals } from './strength-sport-aggregates';
 import { PCT_MAX, PCT_MIN } from './strength-sport-load-edit.engine';
 import { refreshStrengthSportDerived } from './strength-sport-derived.engine';
@@ -140,6 +147,7 @@ function filterPlanLogs(
   for (const raw of list) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
     const entry = raw as Partial<SSessionSetLog>;
+    if (isSkippedLog(entry as { skipped?: unknown })) continue;
     if (String(entry.planId ?? '') !== planId) continue;
     const week = finiteNum(entry.week);
     if (week === null || !Number.isInteger(week) || week < 1) continue;
@@ -152,10 +160,14 @@ function filterPlanLogs(
   return out;
 }
 
-/** Положительная нагрузка для факта e1RM: конечные вес > 0 и повторы > 0. */
+/**
+ * Положительная нагрузка для факта e1RM: конечные вес > 0 и повторы > 0.
+ * Пропуск (skipped: true) — не попытка/не факт: всегда false.
+ */
 function hasPositiveReplanLoad(raw: unknown): boolean {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
   const entry = raw as Partial<SSessionSetLog>;
+  if (isSkippedLog(entry as { skipped?: unknown })) return false;
   const loadWeight = finiteNum(entry.actualWeightKg);
   const loadReps = finiteNum(entry.actualReps);
   return loadWeight !== null && loadReps !== null && loadWeight > 0 && loadReps > 0;
@@ -573,7 +585,8 @@ export function replanRemainder(
 
   if (changedWeeks.length > 0) {
     // Производные поля (mockMeet/wlMeetPlan/прогноз/аудиты/placeholder/validation)
-    // обязаны следовать за новыми весами остатка. derived не трогает weeksData и
+    // обязаны следовать за новыми весами остатка: derived пересчитывает inolAudit/
+    // volumeAudit от актуальных weeksData (B-24). derived не трогает weeksData и
     // не импортирует replan — цикла импортов нет.
     refreshStrengthSportDerived(copy);
     const nextSig = planContentSig(copy.weeksData);
@@ -581,6 +594,9 @@ export function replanRemainder(
     // Старые строки-маркеры пересборки (включая legacy без [sig:) заменяем одной актуальной — без дублей.
     const kept = Array.isArray(copy.rationale) ? copy.rationale.filter((r) => !isReplanMarkerLine(r)) : [];
     copy.rationale = [...kept, line];
+    // Волна 21 (B-8): реальные изменения остатка делают снимок buildWarnings устаревшим
+    // (no-op ниже и ранние возвраты changedWeeks: [] флаг не выставляют).
+    copy.buildWarningsStale = true;
     return { ok: true, plan: copy, changedWeeks, changedExercises, warnings, note: REPLAN_NOTE };
   }
 

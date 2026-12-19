@@ -251,6 +251,46 @@ describe('wave16 P2-2: buildWarnings — снимок сборки/финали�
     expect(next.workMax.snatch).toBe(100);
   });
 
+  it('волна 21 (B-8): buildWarningsStale=true → гейт игнорирует устаревший снимок и считает validation.warnings', () => {
+    // Свежий/непомеченный снимок >4 по-прежнему блокирует.
+    for (const stale of [undefined, false]) {
+      const fresh = gatePlan({
+        buildWarnings: ['w1', 'w2', 'w3', 'w4', 'w5'],
+        buildWarningsStale: stale,
+        validation: { ok: true, warnings: ['s1', 's2'], errors: [] },
+      });
+      const blocked = applyMesocycleProgression(fresh, { workMax: { snatch: 100, backSquat: 150 } });
+      expect(String(blocked.mesocycleNote)).toContain('Без прогрессии');
+    }
+    // stale + ≤4 живых warnings → fallback на validation.warnings → прогрессия разрешена.
+    const staleOk = gatePlan({
+      buildWarnings: ['w1', 'w2', 'w3', 'w4', 'w5'],
+      buildWarningsStale: true,
+      validation: { ok: true, warnings: ['s1', 's2'], errors: [] },
+    });
+    const nextOk = applyMesocycleProgression(staleOk, { workMax: { snatch: 100, backSquat: 150 } });
+    expect(String(nextOk.mesocycleNote)).toContain('Прогрессия');
+    expect(nextOk.workMax.snatch).toBeGreaterThan(100);
+    // stale + >4 живых warnings → блок.
+    const staleBusy = gatePlan({
+      buildWarnings: ['w1', 'w2', 'w3', 'w4', 'w5'],
+      buildWarningsStale: true,
+      validation: { ok: true, warnings: ['s1', 's2', 's3', 's4', 's5'], errors: [] },
+    });
+    const nextBusy = applyMesocycleProgression(staleBusy, { workMax: { snatch: 100, backSquat: 150 } });
+    expect(String(nextBusy.mesocycleNote)).toContain('Без прогрессии');
+    expect(nextBusy.workMax.snatch).toBe(100);
+  });
+
+  it('волна 21 (B-8): builder не ставит stale, finalize сбрасывает stale в undefined', () => {
+    const built = makeBuilt();
+    expect(built.buildWarningsStale).toBeUndefined();
+    built.buildWarningsStale = true;
+    const fin = finalizeStrengthSportPlan(built);
+    expect(fin.buildWarningsStale).toBeUndefined();
+    expect(fin.buildWarnings).toBeDefined();
+  });
+
   it('гейт: buildWarnings-строка/число/объект не считаются длиной и падают в fallback на validation.warnings', () => {
     for (const bad of ['строка предупреждений', 123, { w: 1 }]) {
       const prev = gatePlan({

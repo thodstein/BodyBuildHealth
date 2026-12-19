@@ -587,7 +587,7 @@ describe('Волна 17 (ревью, P3-1): plannedSets/plannedTonnage согл�
     expect(plannedTonnageForExerciseSS(ws)).toBe(440);
   });
 
-  it('recomputeWeekTotals согласован с парой хелперов (пустой workSets не даёт тоннаж)', () => {
+  it('recomputeWeekTotals: независимые суммы из входных данных (пустой workSets не даёт тоннаж)', () => {
     const week: StrengthSportWeek = {
       week: 1,
       phase: 'accumulation',
@@ -615,9 +615,29 @@ describe('Волна 17 (ревью, P3-1): plannedSets/plannedTonnage согл�
         },
       ],
     };
+    // Прежние (битые) итоги недели должны быть перезаписаны, а не сохранены.
+    week.totalSets = 999;
+    week.totalTonnage = 999999;
+    const [emptyEx, legacyEx, wsEx] = week.sessions[0].exercises;
+
+    // Ожидания посчитаны вручную из входных данных, а не сравнением хелперов с самими собой:
+    //  empty_ws: workSets: [] → 0 сетов / 0 кг (legacy sets=4, reps=3, weight=80 не считаются);
+    //  legacy: без workSets → 4 сета / 4×3×80 = 960 кг;
+    //  ws: два сета → 2 сета / 80×3 + 100×2 = 440 кг.
+    expect(plannedSetsForExerciseSS(emptyEx)).toBe(0);
+    expect(plannedTonnageForExerciseSS(emptyEx)).toBe(0);
+    expect(plannedSetsForExerciseSS(legacyEx)).toBe(4);
+    expect(plannedTonnageForExerciseSS(legacyEx)).toBe(4 * 3 * 80);
+    expect(plannedSetsForExerciseSS(wsEx)).toBe(2);
+    expect(plannedTonnageForExerciseSS(wsEx)).toBe(80 * 3 + 100 * 2);
+
     recomputeWeekTotals(week);
-    expect(week.totalSets).toBe(6); // 0 + 4 + 2
-    expect(week.totalTonnage).toBe(1400); // 0 + 960 + 440
+    const expectedSets = 0 + 4 + 2;
+    const expectedTonnage = 0 + 4 * 3 * 80 + (80 * 3 + 100 * 2);
+    expect(expectedSets).toBe(6);
+    expect(expectedTonnage).toBe(1400);
+    expect(week.totalSets).toBe(expectedSets);
+    expect(week.totalTonnage).toBe(expectedTonnage);
   });
 });
 

@@ -397,18 +397,39 @@ describe('Волна 18: PlanView — дублирование недели и �
     await waitFor(() => expect(control.msg).toContain('Дублирование не сохранено (квота)'));
   });
 
-  it('логи плана для недель > source → предупреждение о несдвинутых номерах в сообщении (4000 мс)', async () => {
+  it('логи плана для недель > source → inline-confirm без изменений; plain оставляет номера и предупреждает (4000 мс)', async () => {
     const plan = makeCopyPlan('p-w18-dup-logs');
     const logWeek2 = sessionLogRow(plan.id, 2, 'l-w2');
     localStorage.setItem(SESSION_LOG_KEY, JSON.stringify([logWeek2]));
     const { container, control } = renderHarness(plan);
 
     fireEvent.click(container.querySelector('[data-ss="duplicate-week"]') as HTMLButtonElement);
+    expect(control.calls).toHaveLength(0);
+    expect(control.current).toBe(plan);
+    const confirm = container.querySelector('[data-ss="dup-week-logs-confirm"]') as HTMLElement | null;
+    expect(confirm).toBeTruthy();
+    expect(textOf(confirm)).toContain(
+      'В журнале есть записи для недель > 1. При дублировании их номера нужно сдвинуть?',
+    );
+    expect(confirm!.querySelector('[data-ss="dup-week-logs-remap"]')).toBeTruthy();
+    expect(confirm!.querySelector('[data-ss="dup-week-logs-plain"]')).toBeTruthy();
+    expect(confirm!.querySelector('[data-ss="dup-week-logs-cancel"]')).toBeTruthy();
+
+    // Повторный клик duplicate-week при открытом confirm закрывает его (без дубля).
+    fireEvent.click(container.querySelector('[data-ss="duplicate-week"]') as HTMLButtonElement);
+    expect(container.querySelector('[data-ss="dup-week-logs-confirm"]')).toBeNull();
+    expect(control.calls).toHaveLength(0);
+
+    // Снова открываем confirm и выбираем «Оставить логи как есть».
+    fireEvent.click(container.querySelector('[data-ss="duplicate-week"]') as HTMLButtonElement);
+    fireEvent.click(container.querySelector('[data-ss="dup-week-logs-plain"]') as HTMLButtonElement);
     expect(control.calls).toHaveLength(1);
     await waitFor(() => expect(control.msg).toContain('Неделя продублирована'));
     expect(control.msg).toContain('⚠ В журнале есть записи для недель > 1');
     expect(control.msg).toContain('их номера не сдвинуты');
     expect(control.msg).toContain('проверьте прогресс');
+    // Журнал не изменён.
+    expect(JSON.parse(localStorage.getItem(SESSION_LOG_KEY) || '[]')).toEqual([logWeek2]);
   });
 
   it('без записей плана для недель > source предупреждения нет (логи исходной недели/чужого planId игнорируются)', async () => {
@@ -425,17 +446,17 @@ describe('Волна 18: PlanView — дублирование недели и �
     expect(control.msg).not.toContain('В журнале есть записи');
   });
 
-  it('план длиннее 16 недель: дубль последней недели даёт 17 и честную строку про лимит мастера', async () => {
-    const plan = makeSixteenWeekPlan('p-w18-dup-17');
+  it('план 16 недель: кнопка дубля disabled с причиной «Лимит плана — 16 недель», клик не дублирует', () => {
+    const plan = makeSixteenWeekPlan('p-w18-dup-16');
     const { container, control } = renderHarness(plan, { expandedWeek: 15 });
     const btn = container.querySelector('[data-ss="duplicate-week"]') as HTMLButtonElement;
     expect(btn).toBeTruthy();
+    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute('aria-disabled')).toBe('true');
+    expect(btn.getAttribute('title')).toBe('Лимит плана — 16 недель');
     fireEvent.click(btn);
-    expect(control.calls).toHaveLength(1);
-    expect(control.calls[0].weeks).toBe(17);
-    await waitFor(() => expect(control.msg).toContain('План длиннее 16 недель — мастер ограничен 16'));
-    expect(control.msg).toContain('17 недель');
-    expect(control.toggleCalls).toContain(16);
+    expect(control.calls).toHaveLength(0);
+    expect(control.current).toBe(plan);
   });
 });
 

@@ -111,6 +111,22 @@ export function normalizeGymEquipment(eq: unknown): string[] {
   return SS_EQUIPMENT_VALUES.filter((v) => present.has(v));
 }
 
+/**
+ * Волна 21 (B-2): нормализация оборудования, восстановленного из внешних
+ * источников (снапшот плана, профиль, boot-персист хука/черновик): legacy-алиасы
+ * (specialty/sled/kettlebell/…) → канонический чип 'other', db/dumbbells → dumbbell.
+ * Если после нормализации ничего не осталось ('bodyweight'/неизвестные токены),
+ * оставляем исходный список строк: пустой набор в UI значит «всё доступно», и
+ * подмена ограниченного легаси-набора на пустой молча расширила бы доступ.
+ * Не-массив → []. Не мутирует вход.
+ */
+export function normalizeRestoredEquipment(raw: unknown): string[] {
+  const list = Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string').slice(0, 40) : null;
+  if (!list) return [];
+  const normalized = normalizeGymEquipment(list);
+  return normalized.length ? normalized : list;
+}
+
 /** Детерминированный хеш имени (FNV-1a 32-bit, base36) — без Date/random. */
 function nameHash(name: string): string {
   const s = nameKey(name);

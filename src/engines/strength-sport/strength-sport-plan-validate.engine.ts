@@ -22,6 +22,13 @@
  * - bodyweight-упражнение с весом/pct > 0 — предупреждение (модель нагрузки: 0 кг / pct 0;
  *   план остаётся исполняемым, но цифры расходятся с каталогом);
  * - при структурных ошибках недели по sessions/exercises/workSets недельные суммы не пересчитываются;
+ * - Волна 21 (F-7): группы суперсетов (`supersetGroup`) — нестроковое поле → warning
+ *   «supersetGroup не строка» (null/undefined/пустая/пробельная строка игнорируются);
+ *   для каждой непустой группы после trim в сессии: < 2 участников → warning
+ *   «…содержит менее 2 упражнений», > 4 → warning «…больше 4 упражнений» (UX-лимиты
+ *   SUPERSET_MIN_MEMBERS/SUPERSET_MAX_MEMBERS, не медчисла; метка группы A/B/… по
+ *   порядку первых вхождений). Существующие warnings/errors не меняются; ok по-прежнему
+ *   зависит только от errors;
  * - ok === (errors.length === 0).
  */
 import type { StrengthSportPlan, StrengthSportWeek } from './strength-sport.types';
@@ -36,6 +43,11 @@ export interface LivePlanValidation {
   warnings: string[];
   live: true;
 }
+
+// Волна 21 (F-7): UX-лимит участников суперсета (синхронно SUPERSET_MIN/MAX_MEMBERS
+// в strength-sport-supersets.engine.ts; не медицинское число — импорт движка создал бы цикл).
+const SUPERSET_MIN_MEMBERS_SS = 2;
+const SUPERSET_MAX_MEMBERS_SS = 4;
 
 function isFiniteNum(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
@@ -119,6 +131,13 @@ export function checkStrengthSportPlanLive(plan: StrengthSportPlan): LivePlanVal
         seenWeekNumbers.add(weekNo);
       }
       const wLabel = weekNo !== null ? `Нед ${weekNo}` : `weeksData[${wi}]`;
+
+      // Волна 21 (F-8): пользовательское название блока/фазы — только строка ≤60 символов;
+      // пустая/пробельная строка допустима (игнор, UI покажет обычный заголовок).
+      if (wk.phaseTitle !== undefined) {
+        if (typeof wk.phaseTitle !== 'string') addWarning(`${wLabel}: phaseTitle не строка`);
+        else if (wk.phaseTitle.length > 60) addWarning(`${wLabel}: phaseTitle длиннее 60 символов`);
+      }
 
       const sessionsRaw = wk.sessions;
       let sessions: any[] | null = null;
@@ -281,6 +300,43 @@ export function checkStrengthSportPlanLive(plan: StrengthSportPlan): LivePlanVal
               addWarning(
                 `${sPrefix}: bodyweight-упражнение ${id} задано с внешней нагрузкой (${parts.join(', ')}) — в модели нагрузки bodyweight вес не назначается (0 кг / pct 0)`,
               );
+            }
+          }
+
+          // Волна 21 (F-7): группы суперсетов сессии — метки A/B/… по порядку первых
+          // вхождений (тот же алгоритм, что supersetGroupLabel в supersets-движке;
+          // импорт движка здесь не нужен, чтобы не замыкать граф derived → validate).
+          const supersetOrder: string[] = [];
+          const supersetCounts = new Map<string, number>();
+          let nonStringSupersetReported = false;
+          for (const rawEx of exsRaw) {
+            if (!rawEx || typeof rawEx !== 'object' || Array.isArray(rawEx)) continue;
+            const rawGroup = (rawEx as { supersetGroup?: unknown }).supersetGroup;
+            if (rawGroup === undefined || rawGroup === null) continue;
+            if (typeof rawGroup !== 'string') {
+              if (!nonStringSupersetReported) {
+                addWarning(`${sPrefix}: supersetGroup не строка`);
+                nonStringSupersetReported = true;
+              }
+              continue;
+            }
+            const g = rawGroup.trim();
+            if (!g) continue;
+            if (!supersetCounts.has(g)) {
+              supersetOrder.push(g);
+              supersetCounts.set(g, 0);
+            }
+            supersetCounts.set(g, (supersetCounts.get(g) || 0) + 1);
+          }
+          for (let gi = 0; gi < supersetOrder.length; gi++) {
+            const g = supersetOrder[gi];
+            const count = supersetCounts.get(g) || 0;
+            const label =
+              gi < 26 ? String.fromCharCode(65 + gi) : `${String.fromCharCode(65 + (gi % 26))}${Math.floor(gi / 26)}`;
+            if (count < SUPERSET_MIN_MEMBERS_SS) {
+              addWarning(`${sPrefix}: суперсет ${label} («${g}») содержит менее 2 упражнений — минимум 2`);
+            } else if (count > SUPERSET_MAX_MEMBERS_SS) {
+              addWarning(`${sPrefix}: суперсет ${label} («${g}») содержит больше 4 упражнений — максимум 4`);
             }
           }
         }

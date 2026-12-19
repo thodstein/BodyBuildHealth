@@ -144,7 +144,8 @@ describe('applyDUP: синхронизация и пересчёт недель'
     expect(ex.weight).toBe(105);
     expect(ex.reps).toBe('3×20м');
     expect(plan.weeksData[0].totalSets).toBe(3);
-    expect(plan.weeksData[0].totalTonnage).toBe(3 * 105);
+    // Event-тоннаж исключён (F-5): workSets переноски с distanceM дают сеты/слоты, но не силовой тоннаж.
+    expect(plan.weeksData[0].totalTonnage).toBe(0);
   });
 });
 

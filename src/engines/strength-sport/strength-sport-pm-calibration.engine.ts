@@ -13,7 +13,7 @@
 import type { StrengthSportPlan, StrengthSportWorkMax } from './strength-sport.types';
 import type { SSessionSetLog } from './strength-sport-session-runner.engine';
 import { estimateE1RM } from './strength-sport-session-runner.engine';
-import { canonicalPlanLogs } from './strength-sport-plan-history.engine';
+import { canonicalPlanLogs, isSkippedLog } from './strength-sport-plan-history.engine';
 
 export interface CalibrationBasisSS {
   exerciseId: string;
@@ -251,9 +251,11 @@ function compareCandidates(a: CalibrationCandidate, b: CalibrationCandidate): nu
 
 /**
  * Предложения калибровки ПМ по журналу (advisory, без автоприменения).
- * Журнал приводится к каноническому виду canonicalPlanLogs (фильтр planId + дедуп слота),
- * учитываются только made === true с конечными actualWeightKg > 0 и actualReps > 0.
- * Порядок suggestions — по ключам workMax по алфавиту; вход не мутируется.
+ * Журнал приводится к каноническому виду canonicalPlanLogs (фильтр planId + дедуп слота,
+ * включая occurrence; skipped не перебивает реальную запись слота), учитываются только
+ * made === true с конечными actualWeightKg > 0 и actualReps > 0. Пропуски (skipped: true) —
+ * не попытки: в кандидаты/предложения не входят. Порядок suggestions — по ключам workMax
+ * по алфавиту; вход не мутируется.
  */
 export function calibrateWorkMaxFromLogs(
   plan: StrengthSportPlan,
@@ -275,6 +277,7 @@ export function calibrateWorkMaxFromLogs(
 
   for (const raw of entries) {
     if (!raw || typeof raw !== 'object') continue;
+    if (isSkippedLog(raw as { skipped?: unknown })) continue;
     if (raw.made !== true) continue;
     const w = finiteNum(raw.actualWeightKg);
     const r = finiteNum(raw.actualReps);
@@ -418,6 +421,8 @@ export function applyWorkMaxSuggestions(
       }
     }
     snap.userWorkMaxKeys = nextKeys;
+    // Волна 21 (B-8): ПМ изменены вручную — снимок buildWarnings устарел; пустой список не помечает.
+    copy.buildWarningsStale = true;
   }
 
   return copy;

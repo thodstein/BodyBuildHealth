@@ -1376,7 +1376,9 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
   const finalWarnings = [...new Set(warnings)];
   plan.validation = { ok: errors.length === 0, warnings: finalWarnings, errors };
   // Волна 16 (P2-2): buildWarnings обновляется вместе с validation (мерж без дублей).
+  // Волна 21 (B-8): финализатор обновил снимок — флаг «устарел после ручных правок» сбрасываем.
   plan.buildWarnings = finalWarnings.length ? finalWarnings : undefined;
+  plan.buildWarningsStale = undefined;
   plan.rationale = [...plan.rationale, ...warnings.map((w) => `⚠ ${w}`)];
   // Placeholder-ПМ — после всех правок финализатора (удалённые/добавленные сеты
   // меняют фактический набор упражнений), на возвращаемом плане.

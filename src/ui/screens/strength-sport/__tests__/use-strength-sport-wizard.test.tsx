@@ -269,6 +269,34 @@ describe('useStrengthSportWizard', () => {
     expect(h2.result.current.cycleMode).toBe('adapt');
   });
 
+  it('B-2: boot-оборудование нормализуется уже на первом рендере (legacy-алиасы → канон)', () => {
+    localStorage.setItem('he_ss_wizard_state_v1', JSON.stringify({ equipment: ['barbell', 'kettlebell', 'sled'] }));
+    const { result } = renderHook(() => useStrengthSportWizard());
+    expect(result.current.equipment).toEqual(['barbell', 'other']);
+  });
+
+  it('B-2: boot [kettlebell] → [other] на первом рендере', () => {
+    localStorage.setItem('he_ss_wizard_state_v1', JSON.stringify({ equipment: ['kettlebell'] }));
+    const { result } = renderHook(() => useStrengthSportWizard());
+    expect(result.current.equipment).toEqual(['other']);
+  });
+
+  it('B-2: boot [bodyweight]/неизвестные токены не затираются пустым набором', () => {
+    localStorage.setItem('he_ss_wizard_state_v1', JSON.stringify({ equipment: ['bodyweight'] }));
+    const h1 = renderHook(() => useStrengthSportWizard());
+    expect(h1.result.current.equipment).toEqual(['bodyweight']);
+    h1.unmount();
+
+    localStorage.setItem('he_ss_wizard_state_v1', JSON.stringify({ equipment: ['bodyweight', 'unknown_token'] }));
+    const h2 = renderHook(() => useStrengthSportWizard());
+    expect(h2.result.current.equipment).toEqual(['bodyweight', 'unknown_token']);
+    h2.unmount();
+
+    localStorage.removeItem('he_ss_wizard_state_v1');
+    const h3 = renderHook(() => useStrengthSportWizard());
+    expect(h3.result.current.equipment).toEqual([]);
+  });
+
   it('HRV: валидный he_hrv_log → отчёт; очистка/мало значений/битый JSON сбрасывают stale hrv', () => {
     const samples = Array.from({ length: 10 }, (_, i) => ({
       date: `2026-11-${String(i + 1).padStart(2, '0')}`,

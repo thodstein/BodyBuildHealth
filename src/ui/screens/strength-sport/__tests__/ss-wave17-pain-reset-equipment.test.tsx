@@ -14,6 +14,7 @@ import { StrengthSportConstructor } from '../StrengthSportConstructor';
 import { EQUIP_RU } from '../StrengthUI';
 import { SS_PAIN_LOG_KEY } from '../../../../engines/strength-sport/strength-sport-safety-advisory.engine';
 import { buildStrengthSportPlan } from '../../../../engines/strength-sport/strength-sport-builder.engine';
+import { hasSpecialtyEquipment } from '../../../../engines/strength-sport/strength-sport-pool.engine';
 import { SS_WIZARD_DRAFT_KEY, serializeSsWizardDraft } from '../strength-sport-wizard-nav';
 
 const PLAN_KEY = 'he_strength_sport_plan_v1';
@@ -185,6 +186,15 @@ describe('Волна 17: P3 — legacy-оборудование нормализ
   it(
     "старый персист хука equipment ['kettlebell'] → ['other']; ['bodyweight'] (пустой канон) не затирается",
     async () => {
+      // Семантика, а не только персист: ['bodyweight'] — НЕ спецснаряд (pool/builder
+      // трактуют его как «без спецснарядов»), а legacy 'kettlebell' — спецснаряд.
+      expect(hasSpecialtyEquipment(['bodyweight'])).toBe(false);
+      expect(hasSpecialtyEquipment(['kettlebell'])).toBe(true);
+      const bodyweightPlan = makeLegacyPlan(['bodyweight']);
+      expect(bodyweightPlan.buildWarnings || []).toContain(
+        'Нет спец-снарядов (лог/йок/камни) — стронг-ивенты заменены на штангу/фермер.',
+      );
+
       localStorage.setItem(WIZARD_STATE_KEY, JSON.stringify({ equipment: ['kettlebell'] }));
       localStorage.setItem(SS_WIZARD_DRAFT_KEY, serializeSsWizardDraft({ step: 'split', mode: 'strongman' }));
       const first = render(<StrengthSportConstructor />);

@@ -1,17 +1,22 @@
 # Планировщик ТА/стронга — полный перечень оставшихся доработок (backlog) после волны 18
 
-> **Статус на 2026-12-19 (после волн 13–18).** Документ — сводный реестр всего, что осталось доработать, внедрить и
-> исправить в силовом планировщике (ТА/стронг): открытые баги/честностные дыры, продуктовые доработки (ориентир рынка
-> 2026), технический долг, внешние данные и осознанно отложенное. Источники: `docs/TA-PLANNER-WAVE{14..18}-2026-12.md`
-> (§3 «Осталось»), `TA-PLANNER-AUDIT-ROUND2-2026-12.md` (§4l/§4m/§5), `TA-PLANNER-TOP-GAP-ANALYSIS-2026-12.md` (§5/§6),
-> `TA-PLANNER-PRO-HARDENING-2026-12.md`, `TA-PLANNER-BB-AUTO-PARITY-2026-12.md`, explore-аудиты волн 17–18 и ревью.
-> Коммиты волн: `a7bb36cd8` (13), `7205e5043` (14), `4a5845a74` (15), `4599f2b0e` (16), `a668a4da7` (17), `08c51b990` (18);
-> пуш не выполнялся.
+> **Статус на 2026-12-19 (после волн 13–21).** Документ — сводный реестр всего, что осталось доработать, внедрить и
+> исправить в силовом планировщике (ТА/стронг) после волны 18. **Волны 19–21 выполнили backlog** — актуальный статус
+> каждого пункта и осознанные решения/остаточные follow-up см. в **§6 «Статус выполнения»** в конце документа; сами
+> разделы 1–4 ниже сохранены как исходная постановка. Новые отчёты: `docs/TA-PLANNER-WAVE19-2026-12.md`,
+> `TA-PLANNER-WAVE20-2026-12.md`, `TA-PLANNER-WAVE21-2026-12.md` (волны 19–21 — в рабочем дереве, не закоммичены;
+> пуш не выполнялся).
 >
-> **Текущие числа (2026-12-19):** движковых модулей **176**, engine-тестов **190**, UI-файлов **34** (29 `.tsx` + 5 `.ts`),
-> UI-тестов **92**; полный прогон зоны **282 файла / 3477 тестов passed** (`npm run test:ta`, exit 0); `npm run type-check`
-> exit 0; `verify:apk-design` / `check-apk-workflow` / e2e `ta-planner-smoke.mjs` (vite dev) OK; CI-шаг «Run TA/Strong
-> planner regression tests» — **93** тест-файла; каталог `EXERCISE_CATALOG_FULL` — 661 запись (99 SS-id).
+> Источники: `docs/TA-PLANNER-WAVE{14..21}-2026-12.md` (§3 «Осталось»), `TA-PLANNER-AUDIT-ROUND2-2026-12.md`
+> (§4l–§4n/§5), `TA-PLANNER-TOP-GAP-ANALYSIS-2026-12.md` (§5/§6), `TA-PLANNER-PRO-HARDENING-2026-12.md`,
+> `TA-PLANNER-BB-AUTO-PARITY-2026-12.md`, explore-аудиты волн 17–18, ревью. Коммиты волн: `a7bb36cd8` (13),
+> `7205e5043` (14), `4a5845a74` (15), `4599f2b0e` (16), `a668a4da7` (17), `08c51b990` (18), `7ec219000` (docs: backlog).
+>
+> **Текущие числа (2026-12-19, после волн 19–21 и ревью-фикс-раунда):** движковых модулей **183**, engine-тестов **203**,
+> UI-файлов **34** (29 `.tsx` + 5 `.ts`), UI-тестов **103**; полный прогон зоны **306 файлов / 3777 тестов passed** (`npm run test:ta`, exit 0);
+> `npm run type-check` — в зоне strength-sport 0 ошибок; `verify:apk-design` / `check-apk-workflow` / e2e
+> `ta-planner-smoke.mjs` (vite dev) OK; CI-шаг «Run TA/Strong planner regression tests» — **117** тест-файлов;
+> каталог `EXERCISE_CATALOG_FULL` — 661 запись (99 SS-id).
 >
 > Приоритеты: **P1** — блокирующее/вводит в заблуждение в основном потоке; **P2** — заметный баг или честностная дыра;
 > **P3** — edge/косметика/UX-долг. Формат пункта: ID · факт (файл) · что сделать · критерий приёмки.
@@ -291,3 +296,94 @@
 > `WAVE<N>` + сводные (`TOP-GAP`, `AUDIT-ROUND2`, `BB-AUTO-PARITY`, `WAVE<N-1>`) → отчёт.
 >
 > **Коммит/пуш** — только по отдельной просьбе пользователя; чужой WIP других сессий не включать в коммиты.
+
+---
+
+## 6. Статус выполнения (2026-12-19, после волн 19–21)
+
+> Волны 19–21 выполнены (изменения в рабочем дереве, не закоммичены). Подробности — `docs/TA-PLANNER-WAVE19-2026-12.md`,
+> `docs/TA-PLANNER-WAVE20-2026-12.md`, `docs/TA-PLANNER-WAVE21-2026-12.md`; итоговый снапшот проверок — в `WAVE21` §2.
+
+### 6.1. Баги/честностность (раздел 1)
+
+| ID | Статус | Где закрыто / примечание |
+|---|---|---|
+| B-1 | ✅ сделано | W19-A: полный ключ вхождений в `StrengthTechniqueCard` (дубли с разным tempo/rest — отдельные чипы «(2)») |
+| B-2 | ✅ сделано | W21-B: `normalizeRestoredEquipment` (gym-profiles) в инициализаторе `useStrengthSportWizard`; `['bodyweight']` сохраняется |
+| B-3 | ✅ сделано | W20-A модель лога (`skipped` во всех движках + `skip-missed-set`/undo/квота) + W21-C UI «пропущено N» |
+| B-4 | ✅ сделано | W20-A: `occurrence` в `SSessionSetLog`/слоте/id (`#occ` при >0), canonical/upsert/missing/previous/suggestNextWeight; дубли — отдельные слоты |
+| B-5 | ✅ сделано | W21-A `strength-sport-log-remap.engine.ts` (`remapLogsAfterWeekShift`) + W21-B UI `dup-week-logs-confirm` (remap/plain/cancel, событие) |
+| B-6 | ✅ сделано | W21-A: `renameMockWeekRefsSS`/`renameMockRationaleLinesSS` в `duplicateWeekInPlan` |
+| B-7 | ✅ сделано | W21-A: якоря `mockMeetProjected`/`strongmanMockProjected`, пересборка проекции при возврате ПМ (см. §3 WAVE21 — переопределения невосстановимы) |
+| B-8 | ✅ сделано | W21-A: `buildWarningsStale` в plan-edit/finalize/mesocycle (fallback на live validation.warnings) |
+| B-9 | ✅ сделано | W21-R: `setsForExercise` = `plannedSetsForExerciseSS` (`workSets: []` → 0 слотов, `exercise-no-sets`) |
+| B-10 | ✅ сделано | W19-A: fallback меты (FULL-каталог/алиасы), разделение warning «ПМ не задан»/«Вес не рассчитан по ПМ» |
+| B-11 | ✅ сделано | W19-B: `canReplanRemainder` по длине `weeksData` |
+| B-12 | ✅ сделано | W21-R: `suggestNextWeight` по `setIndex` (fallback на упражнение того же occurrence) |
+| B-13 | ✅ решение | Сброс замера не меняет сохранённую запись до «Сохранить» — осознанно (hint `pain-reset-note`); поведение оставлено |
+| B-14 | ✅ сделано | W19-C: `outcome === 'shared'` → «Печать не открыта — отчёт передан через „Поделиться“» |
+| B-15 | ✅ сделано | W19-C: `strength-sport-labels.ts` (`SESSION_TAG_RU`/`sessionTagRu`) в CSV/HTML и карточке |
+| B-16 | ✅ сделано | W19-C: единый `escCsv` (с `\r`) из log-export в старом export |
+| B-17 | ✅ сделано | W20-C: группировка `copy-exercise-week`, фильтр `copy-exercise-filter`, `copy-exercise-empty`, счётчик/подсказка |
+| B-18 | ✅ сделано | W21-R: `fill-previous-ex-overwrite` (перезапись занятых черновиков; обычная `fill-previous-ex` не меняется) |
+| B-19 | ✅ сделано | W21-A: warning о неизменной `competitionDate` при дубле недели |
+| B-20 | ✅ сделано | W19-B: `duplicate-week` disabled при ≥16 неделях (+guard в обработчике) |
+| B-21 | ✅ сделано | W19-B: `plan-build-warnings-toggle`/`plan-validation-toggle` «Показать все (N)» ↔ «Свернуть» |
+| B-22 | ✅ сделано | W19-A: UI-тест копирования техники (секции/без дублей/без пустых) |
+| B-23 | ✅ сделано | → F-3 (W21-R): `exercise-note` в `note` логов + `session-note` + секция «Заметки» в отчёте |
+| B-24 | ✅ сделано | W19-D: регрессия `inolAudit`/`volumeAudit`/rationale после `replanRemainder` (логика derived уже пересчитывала) |
+| B-25 | ✅ сделано | W20-C: `factSig` канонических логов в `replanInfo`, статус «Факт журнала изменился…» (`data-stale`), кнопка доступна |
+| B-26 | ✅ сделано | W19-D: `he_ss_demo_ack_v1` в sync; `SS_CLOUD_SYNC_EXCLUDED_KEYS` с причинами; source-guard `he_*`-литералов |
+| B-27 | ✅ сделано (программно) | W21-D: overflow 390×844 с открытыми `add-exercise`/`copy-exercise`/`import`/`phase-title` в e2e; визуальные скриншоты chrome-devtools не снимались (отдельная задача) |
+| B-28 | ✅ сделано | W19-B: регрессия календаря/напоминаний/ICS после дубля недели (баг не выявлен) |
+
+### 6.2. Продуктовые доработки (раздел 2)
+
+| ID | Статус | Примечание |
+|---|---|---|
+| F-1 | ✅ сделано | W21-A `moveWeekInPlan`/`moveDayInWeek` + W21-B UI (`move-week-up/down`, `move-day-up/down`, undo, раскрытие) |
+| F-2 | ✅ сделано | W21-R: `set-prev-value` у сета, `fill-previous-session`, статусы с источниками |
+| F-3 | ✅ сделано | W21-R: `exercise-note` (`note` логов), `session-note` (`he_ss_session_notes_v1` в sync), «Заметки» в отчёте |
+| F-4 | ✅ сделано | W20-B: `strength-sport-log-io.engine.ts` (CSV истории + JSON-бэкап/импорт, merge/cap 5000) + UI `log-progress-history-*`/`import-*` |
+| F-5 | ✅ сделано | W21-S (event-units engine, раннер `dist-input`/`time-input`, рекорды/PR/цели `he_ss_event_goals_v1`, исключение из тоннажа/e1RM) + W21-E (aggregates/plan-history: plannedTonnage/recomputeWeekTotals/buildWeekProgress/comparePlanWeeks) |
+| F-6 | ✅ сделано | W21-R: `repeat-workout` (последняя по max ts сессия строго раньше, только успешные `made:true`, только пустые черновики) |
+| F-7 | ✅ сделано | W21-F: `supersetGroup?` + `strength-sport-supersets.engine.ts` (`linkSupersetWithNext`/`unlinkSuperset`/`supersetGroupLabel`), валидация 2–4, `superset-toggle` + бейджи в PlanView/раннере, снятие группы при `copyExerciseToSession` |
+| F-8 | ✅ сделано | W21-A `phaseTitle?`/`setWeekPhaseTitleInPlan`/валидация + W21-B `week-phase-title`/редактор `phase-title-*`/печать HTML/плановый ICS |
+| F-9 | ⏸ решение | Repeating weeks — крупный дизайн поверх periodized-модели; в текущую волну не входило (кандидат отдельной волны по ROI) |
+| F-10 | ✅ сделано | W21-C: `suggestAccessoryProgression` (advisory, без выдуманных инкрементов) + `progress-hints` (≤5) |
+| F-11 | ✅ сделано | W21-C: `buildSparkline` + `svg[data-ss="lift-sparkline"]` (`role="img"`, aria, ≤8, e1RM→вес) |
+| F-12 | ✅ сделано | W20-C: выбор источника `copy-exercise-source-open` → сессия → упражнение (с «дубль N» по occurrence) → цель |
+| F-13 | ✅ сделано | Регрессия календаря/напоминаний/ICS (W19-B); отдельный код не требовался |
+| F-14 | ✅ сделано | W21-D: e2e — reorder+undo, phaseTitle save/clear, copy-панель фильтр/источник/пусто, импорт JSON журнала + событийная перерисовка, 390px открытых панелей |
+| F-15 | ⏸ решение | i18n RU/EN — продуктовое решение вне паритета с BB-Auto (RU-only); отдельная волна при выходе на EN-рынок |
+
+### 6.3. Техдолг (раздел 3) и внешнее/вне объёма (раздел 4)
+
+| ID | Статус | Примечание |
+|---|---|---|
+| T-1 | ✅ сделано | W19-A/W19-D: переписаны 5 наборов слабых/тавтологичных тестов (equipment-semantics, review-fixes, technique-format, pain-reset-equipment, plan-edit-catalog) |
+| T-2 | ✅ сделано | W21-D: `ss-apk-controls` (58 маркеров: 48 кнопок + 10 полей, `type="button"` ужесточён, `window.confirm/alert/prompt`, minHeight ≥44 через стилевые константы) + `ss-a11y-dialogs` (`aria-expanded` ×8/`aria-pressed`/`role=status`/`aria-live`/`aria-label` ×51) |
+| T-3 | ⏸ решение | Рефакторинг крупных файлов (Constructor/PlanView/plan-edit/finalize) — рискованная отдельная волна с полным `test:ta` до/после; не выполнялся, чтобы не смешивать с функциональными волнами |
+| T-4 | ✅ решение | Legacy compact-каталог `src/core/exercise-catalog*.ts` оставлен как есть (prettier не прогонять; `EXERCISE_CATALOG_FULL` 661 не тронут) |
+| T-5 | ✅ решение | `pose.engine` (stub+CDN) и `@experimental`-модули — статус «эксперимент/ориентир» сохранён (`POSE_STATUS_NOTE`), в UI-поток не добавлены |
+| T-6 | ✅ соблюдено | Паритет worker↔sync builder проверяется существующим тестом (144 комбинации) на каждой волне — зелёный |
+| T-7 | ℹ внешнее | 5 предсуществующих чужих BB source-guard падений на HEAD + untracked `tsc-out.txt` — не наша зона, не трогались |
+| T-8 | ✅ соблюдено | `validateStrengthSportPlan` и `buildWarnings` согласованы (в т.ч. `buildWarningsStale`, F-8/фазы, F-7-суперсеты добавлены в оба/явно документированы) |
+| E-1 | ⏸ нет данных | Robi/BVDG/официальные рекорды — только при проверяемом источнике; UI честно «нет данных» |
+| E-2 | ⏸ anti-scope | CV-видео/облако-коучинг/LLM/соцсеть — вне объёма по позиции продукта |
+| E-3 | ⏸ по запросу | Глубокие wearable-API — не добавлялись; `he_hrv_log` + ACWR/тренды достаточно |
+| E-4 | ✅ соблюдено | Платные подписки/ярлыки «AI»/«валидировано» не используются |
+| E-5 | ✅ соблюдено | Симулятор стронга — эвристика, не прогноз; подписи сохранены |
+
+### 6.4. Остаточные follow-up (за пределами волн 19–21)
+
+- F-5: собственные формулы тоннажа в `strength-sport-plan-io.engine.ts` (`sumWeekTonnage` — фолбэк импорта),
+  `strength-sport-plan-library.engine.ts` (`totalTonnageKg`), `strength-sport-ta-plan-audit.engine.ts` ещё суммируют
+  event-workSets; в `buildLogProgress`/`buildWeekProgress`/`recomputeWeekTotals`/`comparePlanWeeks` — исключены.
+- B-27: визуальные скриншоты 390×844/1440×900 (chrome-devtools/playwright) в `%TEMP%` не снимались — программная
+  overflow-проверка e2e выполнена.
+- B-7: после погасания проекционной mock-карточки пользовательские переопределения (заметка/ручная разминка/кастомная
+  заметка) невосстановимы — проекция пересобирается по `inputSnapshot`/текущим неделям.
+- B-25: маркер `[sig:…]` движка по-прежнему только от содержимого плана (UI честно показывает устаревание статуса).
+- F-9, F-15, T-3, E-1 — осознанные решения/кандидаты отдельных волн (см. таблицы выше).
+- Во всех волнах 19–21 коммит/пуш не выполнялись (по правилу — только по отдельной просьбе).

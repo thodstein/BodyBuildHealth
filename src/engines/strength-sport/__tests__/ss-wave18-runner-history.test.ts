@@ -570,7 +570,7 @@ describe('plannedSlotsForSession: плановые рабочие слоты', (
     expect(plannedSetsForExerciseSS(emptyWsPlan.weeksData[0].sessions[0].exercises[0])).toBe(0);
   });
 
-  it('дубли exerciseId в сессии помечаются ambiguous (слоты не предлагаются)', () => {
+  it('дубли exerciseId различаются occurrence (волна 20: ambiguous=false, слоты обоих вхождений)', () => {
     const base = planFixture();
     const ex = base.weeksData[0].sessions[0].exercises[0];
     const squat = base.weeksData[0].sessions[0].exercises[1];
@@ -591,9 +591,18 @@ describe('plannedSlotsForSession: плановые рабочие слоты', (
     const slots = plannedSlotsForSession(plan, { week: 1, day: 1 });
     const snatchSlots = slots.filter((s) => s.exerciseId === 'snatch');
     expect(snatchSlots).toHaveLength(6);
-    expect(snatchSlots.every((s) => s.ambiguous)).toBe(true);
+    expect(snatchSlots.map((s) => [s.occurrence, s.setIndex])).toEqual([
+      [0, 0],
+      [0, 1],
+      [0, 2],
+      [1, 0],
+      [1, 1],
+      [1, 2],
+    ]);
+    expect(snatchSlots.every((s) => s.ambiguous === false)).toBe(true);
     const squatSlots = slots.filter((s) => s.exerciseId === 'back_squat');
     expect(squatSlots).toHaveLength(1);
+    expect(squatSlots[0].occurrence).toBe(0);
     expect(squatSlots[0].ambiguous).toBe(false);
   });
 });
@@ -734,7 +743,7 @@ describe('missingPlannedSlots: неотмеченные плановые сет�
     expect(emptyRes).toEqual({ total: 0, logged: 0, missing: [], ambiguousSlots: [], warnings: [] });
   });
 
-  it('дубль exerciseId в сессии: слоты в ambiguousSlots + warning, в total/logged/missing не входят', () => {
+  it('дубль exerciseId в сессии (волна 20): слоты обоих occurrence в total/missing; legacy-лог без occurrence закрывает только первое вхождение', () => {
     const base = planFixture();
     const ex = base.weeksData[0].sessions[0].exercises[0];
     const squat = base.weeksData[0].sessions[0].exercises[1];
@@ -752,16 +761,36 @@ describe('missingPlannedSlots: неотмеченные плановые сет�
         },
       ],
     };
-    // Лог по дублирующемуся id не делает слот «отмеченным» для ambiguous-ветки.
+    // Старый лог без occurrence читается как первое вхождение (occ 0) и закрывает только его слот.
     const logs: SSessionSetLog[] = [logEntry({ id: 'sn-log', setIndex: 0, ts: 1000 })];
     const res = missingPlannedSlots(plan, logs, { week: 1, day: 1 });
-    expect(res.total).toBe(1);
-    expect(res.logged).toBe(0);
-    expect(res.missing.map((m) => [m.exerciseId, m.setIndex])).toEqual([['back_squat', 0]]);
-    expect(res.ambiguousSlots.length).toBe(6);
-    expect(res.ambiguousSlots.every((s) => s.exerciseId === 'snatch' && s.ambiguous)).toBe(true);
-    expect(res.warnings.length).toBe(1);
-    expect(res.warnings[0]).toContain('snatch');
+    expect(res.total).toBe(7); // 2 карточки Рывка × 3 сета + Присед 1
+    expect(res.logged).toBe(1);
+    expect(res.missing.map((m) => [m.exerciseId, m.occurrence, m.setIndex])).toEqual([
+      ['snatch', 0, 1],
+      ['snatch', 0, 2],
+      ['snatch', 1, 0],
+      ['snatch', 1, 1],
+      ['snatch', 1, 2],
+      ['back_squat', 0, 0],
+    ]);
+    expect(res.ambiguousSlots).toEqual([]);
+    expect(res.warnings).toEqual([]);
+    expect(res.total).toBe(res.logged + res.missing.length);
+
+    // Лог второго вхождения (occurrence: 1) закрывает только слоты второй карточки.
+    const occ1 = logEntry({ id: 'sn-log-2', setIndex: 0, occurrence: 1, ts: 2000 });
+    const res2 = missingPlannedSlots(plan, [...logs, occ1], { week: 1, day: 1 });
+    expect(res2.total).toBe(7);
+    expect(res2.logged).toBe(2);
+    expect(res2.missing.map((m) => [m.exerciseId, m.occurrence, m.setIndex])).toEqual([
+      ['snatch', 0, 1],
+      ['snatch', 0, 2],
+      ['snatch', 1, 1],
+      ['snatch', 1, 2],
+      ['back_squat', 0, 0],
+    ]);
+    expect(res2.missing).toHaveLength(5);
   });
 
   it('несуществующая сессия → честные нули', () => {
@@ -826,7 +855,7 @@ describe('suggestNextWeight по канонической истории про�
     expect(suggestNextWeight(week2Snatch, 1, canonical, plan.id)).toBe(95);
   });
 
-  it('последняя запись прошлой недели miss → фактический вес без автоповышения; чужой planId игнорируется', () => {
+  it('B-12: miss сета 0 → фактический вес без автоповышения; без истории сета — fallback; чужой planId игнорируется', () => {
     const plan = planFixture();
     const week2Snatch = plan.weeksData[1].sessions[0].exercises[0];
     const logs: SSessionSetLog[] = [
@@ -855,9 +884,12 @@ describe('suggestNextWeight по канонической истории про�
       }),
     ];
     const canonical = historyLogsForPlan(plan, logs);
-    expect(suggestNextWeight(week2Snatch, 0, canonical, plan.id)).toBe(77.5);
-    // Сырые логи: без planId чужой промах (60, ts 9999) был бы учтён — фильтр planId обязателен (как в UI).
-    expect(suggestNextWeight(week2Snatch, 0, logs, plan.id)).toBe(77.5);
+    // B-12 (волна 21): у сета 0 есть своя запись (made, 80) → плановый вес 90;
+    // для сета 1 своей истории нет → fallback на последнюю запись упражнения по ts (miss 77.5).
+    expect(suggestNextWeight(week2Snatch, 0, canonical, plan.id)).toBe(90);
+    expect(suggestNextWeight(week2Snatch, 1, canonical, plan.id)).toBe(77.5);
+    // Сырые логи: без planId чужой промах (60, ts 9999, сет 0) был бы учтён — фильтр planId обязателен (как в UI).
+    expect(suggestNextWeight(week2Snatch, 0, logs, plan.id)).toBe(90);
     expect(suggestNextWeight(week2Snatch, 0, logs)).toBe(60);
   });
 

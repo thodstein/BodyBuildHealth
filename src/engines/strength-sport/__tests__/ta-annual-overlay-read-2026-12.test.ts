@@ -167,7 +167,24 @@ describe('SM-инъекция: бюджет и пересчёт аудитов',
       (a, s) => a + s.exercises.reduce((x, e) => x + e.workSets.reduce((y, ws) => y + ws.weight * ws.reps, 0), 0),
       0,
     );
-    expect(after.totalTonnage).toBe(sum);
+    // Event-тоннаж исключён (F-5): workSets с дистанцией/лимитом времени (переноски/йок) не входят
+    // в силовой тоннаж недели — вычитаем их из общей суммы weight*reps.
+    const eventSum = after.sessions.reduce(
+      (a, s) =>
+        a +
+        s.exercises.reduce(
+          (x, e) =>
+            x +
+            e.workSets.reduce(
+              (y, ws) => y + (Number(ws.distanceM) > 0 || Number(ws.timeCapS) > 0 ? ws.weight * ws.reps : 0),
+              0,
+            ),
+          0,
+        ),
+      0,
+    );
+    expect(eventSum).toBeGreaterThan(0);
+    expect(after.totalTonnage).toBe(sum - eventSum);
     expect(r.plan.volumeAudit?.weeks.length).toBe(plan.weeksData.length);
     expect(r.plan.inolAudit?.weeks.length).toBe(plan.weeksData.length);
   });

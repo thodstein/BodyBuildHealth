@@ -38,8 +38,10 @@ export function applyMesocycleProgression(prev: StrengthSportPlan, nextInput: an
   // там исчезают. Старые планы без поля — fallback на validation.warnings как раньше.
   // Только непустой массив: строка/число/объект и пустой [] (импорт/старые данные/край
   // finalize) не должны отключать fallback на validation.warnings.
+  // Волна 21 (B-8): после ручных правок снимок помечен buildWarningsStale — он устарел,
+  // гейт не должен на него опираться (fallback на живые validation.warnings).
   const bw =
-    Array.isArray(prev.buildWarnings) && prev.buildWarnings.length
+    !prev.buildWarningsStale && Array.isArray(prev.buildWarnings) && prev.buildWarnings.length
       ? prev.buildWarnings
       : Array.isArray(prev.validation?.warnings)
         ? prev.validation.warnings

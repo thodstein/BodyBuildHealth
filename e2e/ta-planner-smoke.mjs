@@ -61,6 +61,180 @@ async function requireSelector(page, sel, state = 'attached') {
   return loc;
 }
 
+/**
+ * Волна 15 (F-14/B-27): мобильная ширина 390px — реальное переполнение контента
+ * (не только html scrollWidth, который скрыт overflow:hidden у main). Ищем видимые
+ * элементы плана, выходящие за viewport, и scrollWidth контейнера [data-ss="root"];
+ * намеренные горизонтальные скроллеры (overflow-x: auto/scroll) не считаются ошибкой.
+ */
+async function assertNoMobileOverflow(page, label) {
+  const mobileOverflow = await page.evaluate(() => {
+    const vw = window.innerWidth;
+    const root = document.querySelector('[data-ss="root"]');
+    const offenders = [];
+    if (root) {
+      for (const el of Array.from(root.querySelectorAll('*'))) {
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        if (r.right <= vw + 2) continue;
+        let insideScroll = false;
+        let p = el.parentElement;
+        while (p && p !== document.body) {
+          const ox = getComputedStyle(p).overflowX;
+          if (ox === 'auto' || ox === 'scroll') {
+            insideScroll = true;
+            break;
+          }
+          p = p.parentElement;
+        }
+        if (insideScroll) continue;
+        offenders.push({
+          tag: el.tagName,
+          cls: String(el.className || '').slice(0, 48),
+          right: Math.round(r.right),
+        });
+        if (offenders.length >= 3) break;
+      }
+    }
+    return {
+      vw,
+      offenders,
+      rootScrollWidth: root ? root.scrollWidth : 0,
+      rootClientWidth: root ? root.clientWidth : 0,
+    };
+  });
+  if (
+    mobileOverflow.offenders.length > 0 ||
+    (mobileOverflow.rootClientWidth > 0 && mobileOverflow.rootScrollWidth > mobileOverflow.rootClientWidth + 2)
+  ) {
+    throw new Error(`Горизонтальное переполнение на 390px (${label}): ${JSON.stringify(mobileOverflow)}`);
+  }
+}
+
+/** Чтение сохранённого плана из localStorage. */
+async function readStoredPlan(page) {
+  return page.evaluate(() => {
+    try {
+      return JSON.parse(localStorage.getItem('he_strength_sport_plan_v1') || 'null');
+    } catch {
+      return null;
+    }
+  });
+}
+
+/** Отпечаток содержимого недели (без номера недели у сессий) для проверки перестановки. */
+function weekFingerprint(w, weekOverride) {
+  if (!w || typeof w !== 'object') return '';
+  const week = weekOverride !== undefined ? weekOverride : Number(w.week);
+  return JSON.stringify({
+    week,
+    phase: w.phase,
+    deload: w.deload === true,
+    phaseTitle: typeof w.phaseTitle === 'string' ? w.phaseTitle : null,
+    sessions: (Array.isArray(w.sessions) ? w.sessions : []).map((s) => ({
+      day: s.day,
+      sessionTag: s.sessionTag,
+      character: s.character,
+      exercises: (Array.isArray(s.exercises) ? s.exercises : []).map((e) => [e.id, e.sets, e.reps, e.weight]),
+    })),
+  });
+}
+
+/** Дождаться, пока weeksData в localStorage совпадёт с ожидаемыми отпечатками (тот же формат, что weekFingerprint). */
+async function waitPlanWeeksFingerprints(page, expected, timeoutMs = 15000) {
+  await page.waitForFunction(
+    (expectedList) => {
+      try {
+        const p = JSON.parse(localStorage.getItem('he_strength_sport_plan_v1') || 'null');
+        if (!p || !Array.isArray(p.weeksData) || p.weeksData.length !== expectedList.length) return false;
+        for (let i = 0; i < expectedList.length; i += 1) {
+          const w = p.weeksData[i];
+          if (!w || typeof w !== 'object') return false;
+          const fp = JSON.stringify({
+            week: Number(w.week),
+            phase: w.phase,
+            deload: w.deload === true,
+            phaseTitle: typeof w.phaseTitle === 'string' ? w.phaseTitle : null,
+            sessions: (Array.isArray(w.sessions) ? w.sessions : []).map((s) => ({
+              day: s.day,
+              sessionTag: s.sessionTag,
+              character: s.character,
+              exercises: (Array.isArray(s.exercises) ? s.exercises : []).map((e) => [e.id, e.sets, e.reps, e.weight]),
+            })),
+          });
+          if (fp !== expectedList[i]) return false;
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    expected,
+    { timeout: timeoutMs },
+  );
+}
+
+/** Открыта ли неделя с данным номером (по aria-label кнопки phase-title-open открытой недели). */
+async function openWeekNumber(page) {
+  const btn = page.locator('[data-ss="phase-title-open"]').first();
+  if ((await btn.count()) === 0) return null;
+  const aria = (await btn.getAttribute('aria-label')) || '';
+  const m = aria.match(/(\d+)\s*$/);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * Дождаться, пока открытая неделя станет targetWeek (тот же DOM-маркер, что openWeekNumber:
+ * aria-label кнопки phase-title-open открытой недели заканчивается на номер недели).
+ * true — дождались, false — таймаут (решение о повторе/ошибке принимает ensureWeekOpen).
+ */
+async function waitForWeekOpen(page, targetWeek, timeoutMs = 8000) {
+  try {
+    await page.waitForFunction(
+      (week) => {
+        const btn = document.querySelector('[data-ss="phase-title-open"]');
+        if (!btn) return false;
+        const aria = btn.getAttribute('aria-label') || '';
+        const m = aria.match(/(\d+)\s*$/);
+        return !!m && Number(m[1]) === week;
+      },
+      targetWeek,
+      { timeout: timeoutMs },
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Раскрыть неделю по индексу в weeksData (onToggleWeek: одновременно открыта только одна неделя). */
+async function ensureWeekOpen(page, index) {
+  const plan = await readStoredPlan(page);
+  if (!plan || !Array.isArray(plan.weeksData) || !plan.weeksData[index]) {
+    throw new Error(`ensureWeekOpen: неделя с индексом ${index} не найдена в сохранённом плане`);
+  }
+  const targetWeek = Number(plan.weeksData[index].week);
+  if ((await openWeekNumber(page)) === targetWeek) return targetWeek;
+  const header = page.locator('[data-ss="week"] > button').nth(index).first();
+  await header.waitFor({ state: 'visible', timeout: 30000 });
+  await header.click();
+  // Ждём фактического открытия targetWeek (waitForFunction, не фиксированную паузу):
+  // иначе на медленном CI повторный клик мог прийти по уже открытой неделе и закрыть её.
+  if (!(await waitForWeekOpen(page, targetWeek, 8000))) {
+    // Неделя уже открыта (просто не успели увидеть в окне ожидания)? Второй клик не делаем.
+    if ((await openWeekNumber(page)) !== targetWeek) {
+      // Одна повторная попытка клика с тем же ожиданием; затем — явная ошибка.
+      await header.click();
+      await waitForWeekOpen(page, targetWeek, 8000);
+    }
+  }
+  const openWeek = await openWeekNumber(page);
+  if (openWeek !== targetWeek) {
+    throw new Error(`ensureWeekOpen: не удалось открыть неделю ${targetWeek} (открыта ${openWeek})`);
+  }
+  return targetWeek;
+}
+
 async function run() {
   let playwrightMod;
   try {
@@ -197,6 +371,12 @@ async function run() {
       '[data-ss="duplicate-week"]',
       '[data-ss="duplicate-day"]',
       '[data-ss="copy-exercise"]',
+      // Волна 21 (T-2/F-14): перестановка недель/дней и название блока недели в открытой неделе.
+      '[data-ss="move-week-up"]',
+      '[data-ss="move-week-down"]',
+      '[data-ss="move-day-up"]',
+      '[data-ss="move-day-down"]',
+      '[data-ss="phase-title-open"]',
     ]) {
       await requireSelector(page, sel, 'attached');
     }
@@ -411,53 +591,334 @@ async function run() {
     }
 
     // Волна 15: мобильная ширина 390px — реальное переполнение контента (не только html scrollWidth,
-    // который скрыт overflow:hidden у main). Ищем видимые элементы плана, выходящие за viewport,
-    // и scrollWidth контейнера [data-ss="root"]; намеренные горизонтальные скроллеры
-    // (overflow-x: auto/scroll) не считаются ошибкой.
+    // который скрыт overflow:hidden у main). Критерий вынесен в assertNoMobileOverflow.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
-    const mobileOverflow = await page.evaluate(() => {
-      const vw = window.innerWidth;
-      const root = document.querySelector('[data-ss="root"]');
-      const offenders = [];
-      if (root) {
-        for (const el of Array.from(root.querySelectorAll('*'))) {
-          const r = el.getBoundingClientRect();
-          if (r.width <= 0 || r.height <= 0) continue;
-          if (r.right <= vw + 2) continue;
-          let insideScroll = false;
-          let p = el.parentElement;
-          while (p && p !== document.body) {
-            const ox = getComputedStyle(p).overflowX;
-            if (ox === 'auto' || ox === 'scroll') {
-              insideScroll = true;
-              break;
-            }
-            p = p.parentElement;
+    await assertNoMobileOverflow(page, 'план, закрытые панели');
+    await page.setViewportSize({ width: 430, height: 932 });
+
+    // === Волна 21c (F-14 + B-27): интеракции новых контролов (перестановка/undo, phaseTitle,
+    // copy-exercise, 390px с открытыми панелями, импорт журнала). Всё — внутри шага «План» до
+    // перехода на «Экспорт»/«Качество», чтобы не менять условия уже пройденных проверок. ===
+
+    // F-14 (F-1): перестановка недели (move-week-down) + undo через plan-undo.
+    {
+      await ensureWeekOpen(page, 0);
+      const beforePlan = await readStoredPlan(page);
+      if (!beforePlan || !Array.isArray(beforePlan.weeksData) || beforePlan.weeksData.length < 2) {
+        throw new Error('F-14 reorder: в плане меньше 2 недель');
+      }
+      const beforeWeeks = beforePlan.weeksData;
+      const beforeFps = beforeWeeks.map((w) => weekFingerprint(w));
+      const sortedNumbers = beforeWeeks.map((w) => Number(w.week)).sort((a, b) => a - b);
+      // moveWeekInPlan: контент недель 0 и 1 меняется местами, номера недель по позициям остаются
+      // прежним отсортированным набором (для 1..N — 1..N).
+      const expectedAfterMove = beforeFps.slice();
+      expectedAfterMove[0] = weekFingerprint(beforeWeeks[1], sortedNumbers[0]);
+      expectedAfterMove[1] = weekFingerprint(beforeWeeks[0], sortedNumbers[1]);
+
+      const moveUp = page.locator('[data-ss="move-week-up"]').first();
+      const moveDown = page.locator('[data-ss="move-week-down"]').first();
+      await moveUp.waitFor({ state: 'visible', timeout: 30000 });
+      await moveDown.waitFor({ state: 'visible', timeout: 30000 });
+      if (!(await moveUp.isDisabled())) {
+        throw new Error('F-14 reorder: move-week-up у первой недели должна быть disabled');
+      }
+      if (await moveDown.isDisabled()) {
+        throw new Error('F-14 reorder: move-week-down у первой недели должна быть enabled');
+      }
+      await moveDown.click();
+      await waitPlanWeeksFingerprints(page, expectedAfterMove);
+      const afterMovePlan = await readStoredPlan(page);
+      if (
+        afterMovePlan.weeksData[0].week !== sortedNumbers[0] ||
+        afterMovePlan.weeksData[1].week !== sortedNumbers[1]
+      ) {
+        throw new Error(
+          `F-14 reorder: номера недель после переноса не 1..N: ${afterMovePlan.weeksData
+            .map((w) => w.week)
+            .slice(0, 3)
+            .join(',')}`,
+        );
+      }
+      // UI не упал: неделя осталась отрисована, карточка плана на месте.
+      await requireSelector(page, '[data-ss="week"]', 'attached');
+
+      const undoBtn = page.locator('[data-ss="plan-undo"]').first();
+      await undoBtn.waitFor({ state: 'visible', timeout: 30000 });
+      await page.waitForFunction(() => {
+        const b = document.querySelector('[data-ss="plan-undo"]');
+        return !!b && !b.disabled;
+      });
+      await undoBtn.click();
+      await waitPlanWeeksFingerprints(page, beforeFps);
+      await page.waitForFunction(
+        () => {
+          const b = document.querySelector('[data-ss="plan-undo"]');
+          return !!b && b.disabled;
+        },
+        null,
+        { timeout: 10000 },
+      );
+    }
+
+    // F-8: пользовательское название блока недели (phase-title-*): сохранить → показать → очистить.
+    {
+      const targetWeek = await ensureWeekOpen(page, 0);
+      const title = 'E2E блок';
+      const phaseOpen = page.locator('[data-ss="phase-title-open"]').first();
+      await phaseOpen.waitFor({ state: 'visible', timeout: 30000 });
+      await phaseOpen.click();
+      const phaseInput = page.locator('[data-ss="phase-title-input"]').first();
+      await phaseInput.waitFor({ state: 'visible', timeout: 15000 });
+      await phaseInput.fill(title);
+      await page.locator('[data-ss="phase-title-save"]').first().click();
+      await page.waitForFunction(
+        ({ week, text }) => {
+          try {
+            const p = JSON.parse(localStorage.getItem('he_strength_sport_plan_v1') || 'null');
+            const w = p && Array.isArray(p.weeksData) ? p.weeksData.find((x) => Number(x.week) === week) : null;
+            return !!w && w.phaseTitle === text;
+          } catch {
+            return false;
           }
-          if (insideScroll) continue;
-          offenders.push({
-            tag: el.tagName,
-            cls: String(el.className || '').slice(0, 48),
-            right: Math.round(r.right),
-          });
-          if (offenders.length >= 3) break;
+        },
+        { week: targetWeek, text: title },
+      );
+      const phaseTitleEl = page.locator('[data-ss="week-phase-title"]').first();
+      await phaseTitleEl.waitFor({ state: 'visible', timeout: 15000 });
+      const phaseTitleText = ((await phaseTitleEl.textContent()) || '').trim();
+      if (phaseTitleText !== title) {
+        throw new Error(`F-8 phaseTitle: в DOM «${phaseTitleText}» вместо «${title}»`);
+      }
+      // Редактор закрылся после сохранения.
+      await page.locator('[data-ss="phase-title-editor"]').first().waitFor({ state: 'detached', timeout: 15000 });
+      // Очистка: открыть редактор → «Очистить» → поле снято из плана и из DOM.
+      await page.locator('[data-ss="phase-title-open"]').first().click();
+      await page.locator('[data-ss="phase-title-input"]').first().waitFor({ state: 'visible', timeout: 15000 });
+      await page.locator('[data-ss="phase-title-clear"]').first().click();
+      await page.waitForFunction((week) => {
+        try {
+          const p = JSON.parse(localStorage.getItem('he_strength_sport_plan_v1') || 'null');
+          const w = p && Array.isArray(p.weeksData) ? p.weeksData.find((x) => Number(x.week) === week) : null;
+          return !!w && (w.phaseTitle === undefined || w.phaseTitle === null || w.phaseTitle === '');
+        } catch {
+          return false;
+        }
+      }, targetWeek);
+      await page.waitForFunction(() => document.querySelectorAll('[data-ss="week-phase-title"]').length === 0);
+      await page.locator('[data-ss="phase-title-editor"]').first().waitFor({ state: 'detached', timeout: 15000 });
+    }
+
+    // F-12 / B-17: панель copy-exercise — фильтр (пусто/сброс), выбор источника из другой сессии,
+    // закрытие без копирования (план не меняется).
+    {
+      const copyBtn = page.locator('[data-ss="copy-exercise"]').first();
+      await copyBtn.waitFor({ state: 'visible', timeout: 30000 });
+      await copyBtn.click();
+      const copyPanel = page.locator('[data-ss="copy-exercise-panel"]').first();
+      await copyPanel.waitFor({ state: 'visible', timeout: 15000 });
+      await copyPanel.locator('[data-ss="copy-exercise-target"]').first().waitFor({ state: 'visible', timeout: 15000 });
+      const copyFilter = copyPanel.locator('[data-ss="copy-exercise-filter"]').first();
+      await copyFilter.waitFor({ state: 'visible', timeout: 15000 });
+      await copyFilter.fill('zzzz');
+      await copyPanel.locator('[data-ss="copy-exercise-empty"]').first().waitFor({ state: 'visible', timeout: 15000 });
+      await copyFilter.fill('');
+      await copyPanel.locator('[data-ss="copy-exercise-target"]').first().waitFor({ state: 'visible', timeout: 15000 });
+      if ((await copyPanel.locator('[data-ss="copy-exercise-week"]').count()) < 1) {
+        throw new Error('B-17 copy-exercise: после сброса фильтра нет заголовков недель copy-exercise-week');
+      }
+      await copyPanel.locator('[data-ss="copy-exercise-source-open"]').first().click();
+      await copyPanel
+        .locator('[data-ss="copy-exercise-source-session"]')
+        .first()
+        .waitFor({ state: 'visible', timeout: 15000 });
+      await copyPanel.locator('[data-ss="copy-exercise-close"]').first().click();
+      await copyPanel.waitFor({ state: 'detached', timeout: 15000 });
+    }
+
+    // B-27: 390px с ОТКРЫТЫМИ панелями (add-exercise, copy-exercise + источник, импорт журнала,
+    // редактор phase-title) — без горизонтального переполнения и падений.
+    {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(300);
+      await ensureWeekOpen(page, 0);
+
+      // 1) Панель «＋ Упражнение».
+      await page.locator('[data-ss="add-exercise"]').first().click();
+      const addPanel = page.locator('[data-ss="add-exercise-panel"]').first();
+      await addPanel.waitFor({ state: 'visible', timeout: 15000 });
+      await page.waitForTimeout(200);
+      await assertNoMobileOverflow(page, 'add-exercise-panel');
+      await addPanel.locator('[data-ss="add-exercise-close"]').first().click();
+      await addPanel.waitFor({ state: 'detached', timeout: 15000 });
+
+      // 2) Панель copy-exercise (список целей) и режим выбора источника (список сессий).
+      await page.locator('[data-ss="copy-exercise"]').first().click();
+      const copyPanel = page.locator('[data-ss="copy-exercise-panel"]').first();
+      await copyPanel.waitFor({ state: 'visible', timeout: 15000 });
+      await copyPanel.locator('[data-ss="copy-exercise-target"]').first().waitFor({ state: 'visible', timeout: 15000 });
+      await page.waitForTimeout(200);
+      await assertNoMobileOverflow(page, 'copy-exercise-panel');
+      await copyPanel.locator('[data-ss="copy-exercise-source-open"]').first().click();
+      await copyPanel
+        .locator('[data-ss="copy-exercise-source-session"]')
+        .first()
+        .waitFor({ state: 'visible', timeout: 15000 });
+      await page.waitForTimeout(200);
+      await assertNoMobileOverflow(page, 'copy-exercise-panel (источник)');
+      await copyPanel.locator('[data-ss="copy-exercise-close"]').first().click();
+      await copyPanel.waitFor({ state: 'detached', timeout: 15000 });
+
+      // 3) Панель импорта истории в log-progress (карточка уже раскрыта выше; lazyBody).
+      const logRoot390 = page.locator('[data-ss="log-progress"]').first();
+      if ((await logRoot390.locator('[data-ss="log-progress-import-open"]').count()) === 0) {
+        await logRoot390.locator('.ss-sec-head').first().click();
+      }
+      const importOpenBtn = logRoot390.locator('[data-ss="log-progress-import-open"]').first();
+      await importOpenBtn.waitFor({ state: 'visible', timeout: 15000 });
+      await importOpenBtn.click();
+      const importPanel = logRoot390.locator('[data-ss="log-progress-import-panel"]').first();
+      await importPanel.waitFor({ state: 'visible', timeout: 15000 });
+      await page.waitForTimeout(200);
+      await assertNoMobileOverflow(page, 'log-progress-import-panel');
+      await logRoot390.locator('[data-ss="log-progress-import-cancel"]').first().click();
+      await importPanel.waitFor({ state: 'detached', timeout: 15000 });
+
+      // 4) Inline-редактор названия блока недели.
+      await page.locator('[data-ss="phase-title-open"]').first().click();
+      const phaseEditor = page.locator('[data-ss="phase-title-editor"]').first();
+      await phaseEditor.waitFor({ state: 'visible', timeout: 15000 });
+      await page.waitForTimeout(200);
+      await assertNoMobileOverflow(page, 'phase-title-editor');
+      await phaseEditor.locator('[data-ss="phase-title-cancel"]').first().click();
+      await phaseEditor.waitFor({ state: 'detached', timeout: 15000 });
+
+      await page.setViewportSize({ width: 430, height: 932 });
+      await page.waitForTimeout(300);
+    }
+
+    // F-14 (F-4): импорт JSON-журнала через UI в самом конце шага «План» (после всех проверок
+    // пустого журнала) — проверяет запись в localStorage, статус «Импортировано» и интеграцию
+    // W20 (событие he-ss-session-log-updated → PlanView перечитывает журнал → кнопки CSV/печать
+    // становятся enabled, пустое состояние исчезает).
+    {
+      const logRootImport = page.locator('[data-ss="log-progress"]').first();
+      if ((await logRootImport.locator('[data-ss="log-progress-import-open"]').count()) === 0) {
+        await logRootImport.locator('.ss-sec-head').first().click();
+      }
+      const storedBefore = await page.evaluate(() => {
+        try {
+          const raw = localStorage.getItem('he_ss_session_log_v1');
+          const arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr.length : -1;
+        } catch {
+          return -1;
+        }
+      });
+      if (storedBefore !== 0) {
+        throw new Error(`Log Progress import: журнал до импорта не пуст (${storedBefore})`);
+      }
+      const planForLog = await readStoredPlan(page);
+      if (!planForLog || !planForLog.id) throw new Error('Log Progress import: у плана нет id');
+      const wk1 = planForLog.weeksData[0];
+      const sess1 = wk1 && wk1.sessions && wk1.sessions[0];
+      const ex1 = sess1 && sess1.exercises && sess1.exercises[0];
+      if (!wk1 || !sess1 || !ex1) throw new Error('Log Progress import: в плане нет недели/дня/упражнения');
+      const ws1 = (Array.isArray(ex1.workSets) && ex1.workSets[0]) || {};
+      const weightNum = Number(ws1.weight);
+      const weightKg = Number.isFinite(weightNum) && weightNum >= 0 ? weightNum : Math.max(0, Number(ex1.weight) || 0);
+      const repsNumRaw = Number(ws1.reps);
+      const repsNum = Number.isFinite(repsNumRaw) && repsNumRaw >= 0 && Number.isInteger(repsNumRaw) ? repsNumRaw : 5;
+      const logEntry = {
+        planId: String(planForLog.id),
+        date: '2026-01-01',
+        week: Number(wk1.week),
+        day: Number(sess1.day),
+        sessionTag: String(sess1.sessionTag || ''),
+        exerciseId: String(ex1.id),
+        exerciseName: String(ex1.name || ex1.id),
+        setIndex: 0,
+        targetWeightKg: weightKg,
+        targetReps: repsNum,
+        actualWeightKg: weightKg,
+        actualReps: repsNum,
+        missedReps: 0,
+        made: true,
+        ts: 1700000000000,
+      };
+      const payload = {
+        version: 1,
+        kind: 'he_ss_session_log_backup',
+        exportedCount: 1,
+        logs: [logEntry],
+      };
+      // До импорта кнопки экспорта «план vs факт» честно disabled (пустой журнал).
+      for (const expSel of ['[data-ss="log-progress-csv"]', '[data-ss="log-progress-print"]']) {
+        const expBtn = logRootImport.locator(expSel).first();
+        await expBtn.waitFor({ state: 'attached', timeout: 15000 });
+        if (!(await expBtn.isDisabled())) {
+          throw new Error(`Log Progress import: ${expSel} должна быть disabled до импорта`);
         }
       }
-      return {
-        vw,
-        offenders,
-        rootScrollWidth: root ? root.scrollWidth : 0,
-        rootClientWidth: root ? root.clientWidth : 0,
-      };
-    });
-    if (
-      mobileOverflow.offenders.length > 0 ||
-      (mobileOverflow.rootClientWidth > 0 && mobileOverflow.rootScrollWidth > mobileOverflow.rootClientWidth + 2)
-    ) {
-      throw new Error(`Горизонтальное переполнение на 390px: ${JSON.stringify(mobileOverflow)}`);
+      await logRootImport.locator('[data-ss="log-progress-import-open"]').first().click();
+      const importText = logRootImport.locator('[data-ss="log-progress-import-text"]').first();
+      await importText.waitFor({ state: 'visible', timeout: 15000 });
+      await importText.fill(JSON.stringify(payload));
+      await logRootImport.locator('[data-ss="log-progress-import-apply"]').first().click();
+      const historyStatus = logRootImport.locator('[data-ss="log-progress-history-status"]').first();
+      await historyStatus.waitFor({ state: 'visible', timeout: 15000 });
+      const historyStatusText = ((await historyStatus.textContent()) || '').trim();
+      if (!historyStatusText.includes('Импортировано')) {
+        throw new Error(`Log Progress import: статус без «Импортировано»: «${historyStatusText.slice(0, 160)}»`);
+      }
+      const historyOk = await historyStatus.getAttribute('data-history-ok');
+      if (historyOk !== 'ok') {
+        throw new Error(`Log Progress import: data-history-ok=${historyOk} (ожидалось ok)`);
+      }
+      const storedAfter = await page.evaluate(() => {
+        try {
+          const arr = JSON.parse(localStorage.getItem('he_ss_session_log_v1') || '[]');
+          return Array.isArray(arr) ? arr : [];
+        } catch {
+          return [];
+        }
+      });
+      if (
+        !storedAfter.some(
+          (l) => l && String(l.exerciseId) === String(logEntry.exerciseId) && Number(l.week) === logEntry.week,
+        )
+      ) {
+        throw new Error('Log Progress import: запись не попала в localStorage he_ss_session_log_v1');
+      }
+      // W20-интеграция: событие he-ss-session-log-updated → PlanView перечитывает журнал →
+      // отчёт не пуст, CSV/печать и экспорт истории становятся enabled.
+      await page.waitForFunction(
+        () => {
+          const card = document.querySelector('[data-ss="log-progress"]');
+          if (!card) return false;
+          const csv = card.querySelector('[data-ss="log-progress-csv"]');
+          const pr = card.querySelector('[data-ss="log-progress-print"]');
+          const empty = card.querySelector('[data-ss="log-progress-empty"]');
+          return !!csv && !!pr && !csv.disabled && !pr.disabled && !empty;
+        },
+        null,
+        { timeout: 15000 },
+      );
+      await page.waitForFunction(
+        () => {
+          const card = document.querySelector('[data-ss="log-progress"]');
+          if (!card) return false;
+          const hCsv = card.querySelector('[data-ss="log-progress-history-csv"]');
+          const hJson = card.querySelector('[data-ss="log-progress-history-json"]');
+          return !!hCsv && !!hJson && !hCsv.disabled && !hJson.disabled;
+        },
+        null,
+        { timeout: 15000 },
+      );
+      await requireSelector(page, '[data-ss="log-progress-total"]', 'attached');
     }
-    await page.setViewportSize({ width: 430, height: 932 });
+
     // Шаг «Экспорт»: мультистарт, пакет тренеру, библиотека сохранённых планов, подсказка сезона.
     await clickStep(page, /Экспорт/);
     for (const sel of [
