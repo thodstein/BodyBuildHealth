@@ -790,7 +790,7 @@ export const EQUIP_RU: Record<string, string> = {
   dumbbell: 'Гантели',
   machine: 'Тренажёр',
   cable: 'Блоки',
-  other: 'Прочее',
+  other: 'Прочее (спецснаряды: йок/камни/лог…)',
   sled: 'Сани',
   specialty: 'Спецснаряд',
 };

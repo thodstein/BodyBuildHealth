@@ -12,7 +12,7 @@ import { validateContestPassports } from './strength-sport-passport.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
 import { calcGAMX } from './strength-sport-gamx.engine';
 import { buildStrongmanMockFromWeek } from './strength-sport-sm-mock.engine';
-import { usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
+import { hasSpecialtyEquipment, usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
 import { recomputeAllWeekTotals, recomputeWeekTotals } from './strength-sport-aggregates';
 
 // Sinclair: текущий цикл 01.01.2025-31.12.2028 (M. Poretti, Rev 1.0, 03.03.2025) —
@@ -103,6 +103,11 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
 
   const onCourse = Array.isArray(plan.inputSnapshot?.peds) && plan.inputSnapshot!.peds!.length > 0;
   const lim = sessionLimitsFor(plan.level, plan.inputSnapshot?.trainingYears, onCourse);
+  // Спецснаряды плана — единая семантика pool/builder (`hasSpecialtyEquipment`:
+  // пустой/undefined equipment = доступно всё; 'other'/'specialty'/алиасы = есть).
+  // Инъекции саней/покрышки/мешка ниже без них не делаем: иначе в план без
+  // оборудования попадали спец-упражнения с захардкоженным весом.
+  const hasSpecEquip = hasSpecialtyEquipment(plan.inputSnapshot?.equipment);
   for (const wk of plan.weeksData) {
     for (const sess of wk.sessions) {
       // P0-9: per-exercise cap enforce
@@ -768,8 +773,10 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
           : `Нед ${wk.week}: осевая ${axialSets} сетов + ${carryMeters}м + ${stoneLifts} камней · load ${axialLoad} (yoke 1.5×) — высокая компрессия, добавьте кор 2× и +1 отдых.`;
       if (!warnings.includes(axWarn)) warnings.push(axWarn);
     }
-    // Grip prehab auto — резка accessory как combat face_pull, без maxSets блока
-    if (!faithfulCycle && gripSets > 12 && plan.mode === 'strongman') {
+    // Grip prehab auto — резка accessory как combat face_pull, без maxSets блока.
+    // Волна 17 (ревью): без спецснарядов не инжектим plate_pinch (вес 5) / вис — хват-сеты
+    // приходят только из спец-ивентов; при отсутствии снарядов авто-инъекция не честна.
+    if (!faithfulCycle && hasSpecEquip && gripSets > 12 && plan.mode === 'strongman') {
       const hasGripPrehab = wk.sessions.some((s) =>
         s.exercises.some(
           (e) => e.id.includes('wrist') || e.id.includes('hang') || e.id.includes('pinch') || e.id.includes('plank'),
@@ -1059,8 +1066,10 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
         }
       }
     }
-    // QL mandate pro: если йок/фермер heavy — suitcase carry + side plank auto-inject
-    if (!faithfulCycle && plan.mode === 'strongman' && (carryMeters > 200 || axialSets >= 10)) {
+    // QL mandate pro: если йок/фермер heavy — suitcase carry + side plank auto-inject.
+    // Без спецснарядов ветку пропускаем: инъекция — это sandbag_carry с весом 32,
+    // которого в зале без спецоборудования нет.
+    if (!faithfulCycle && hasSpecEquip && plan.mode === 'strongman' && (carryMeters > 200 || axialSets >= 10)) {
       const hasQl = wk.sessions.some((s) =>
         s.exercises.some(
           (e) =>
@@ -1149,7 +1158,11 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
       const condNote = `Кондиция: ${['alactic 8×10с/50с', 'lactic 5×60с/90с', 'aerobic Zone2 30′'][wk.week % 3]} — по фазе`;
       if (wk.week === 1 && !warnings.some((w) => w.includes('Кондиция'))) warnings.push(condNote);
       const hasCondDay = wk.sessions.some((s) => s.sessionTag === 'cond_day');
-      if (wk.week % 2 === 0 && !hasCondDay) {
+      // Инъекция саней/покрышки — только при спецснарядах. Без них честнее не
+      // вставлять спец-упражнение с захардкоженным весом 40 кг: кондиция уже
+      // дана рекомендацией condNote выше (и отдельным cond_day, если builder его
+      // создал с bodyweight-фолбэком box_jump).
+      if (hasSpecEquip && wk.week % 2 === 0 && !hasCondDay) {
         const hasCond = wk.sessions.some((s) =>
           s.exercises.some((e) => e.id.includes('sled') || e.id.includes('tire') || e.id.includes('sprint')),
         );

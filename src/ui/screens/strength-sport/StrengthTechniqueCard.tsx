@@ -13,6 +13,7 @@ import {
   listInstructionIds,
   searchInstructionIds,
   type SSExerciseInstruction,
+  type SSInstructionOptions,
 } from '../../../engines/strength-sport/strength-sport-exercise-instructions.engine';
 import { evidenceTagText } from '../../../engines/strength-sport/strength-sport-evidence';
 import { SectionCard, Badge, InfoBanner, TEXT_3, CHIP, CHIP_ACTIVE, BTN_SMALL, INPUT } from './StrengthUI';
@@ -28,6 +29,7 @@ interface PlanExerciseItem {
   id: string;
   name: string;
   restSeconds?: number;
+  tempo?: string;
 }
 
 const MAX_PLAN_EXERCISES = 24;
@@ -97,10 +99,18 @@ function collectPlanExercises(plan?: StrengthSportPlan | null): PlanExerciseItem
           typeof ex?.restSeconds === 'number' && Number.isFinite(ex.restSeconds) && ex.restSeconds > 0
             ? ex.restSeconds
             : undefined;
+        const exTempo = typeof ex?.tempo === 'string' ? ex.tempo.trim() : '';
+        const setTempo = exTempo
+          ? ''
+          : (ex?.workSets || [])
+              .map((ws) => (typeof ws?.tempo === 'string' ? ws.tempo.trim() : ''))
+              .find((t) => t.length > 0) || '';
+        const tempo = exTempo || setTempo;
         out.push({
           id,
           name: String(ex?.name ?? '').trim() || fallbackName,
           ...(rest !== undefined ? { restSeconds: rest } : {}),
+          ...(tempo ? { tempo } : {}),
         });
       }
     }
@@ -108,14 +118,18 @@ function collectPlanExercises(plan?: StrengthSportPlan | null): PlanExerciseItem
   return out.slice(0, MAX_PLAN_EXERCISES);
 }
 
-function resolveFixedInstruction(exerciseId?: string, exerciseName?: string): SSExerciseInstruction | null {
+function resolveFixedInstruction(
+  exerciseId?: string,
+  exerciseName?: string,
+  opts?: SSInstructionOptions,
+): SSExerciseInstruction | null {
   const exId = typeof exerciseId === 'string' ? exerciseId.trim() : '';
   const exName = typeof exerciseName === 'string' ? exerciseName.trim() : '';
   if (!exId && !exName) return null;
-  let instr = getExerciseInstructions(exId || exName);
+  let instr = getExerciseInstructions(exId || exName, opts);
   if (!instr) return null;
   if (exId && exName && !isKnownInstructionId(exId) && instr.source === 'generic') {
-    const byName = getExerciseInstructions(exName);
+    const byName = getExerciseInstructions(exName, opts);
     if (byName && byName.source !== 'generic') return byName;
     instr = { ...instr, name: exName };
   }
@@ -123,10 +137,10 @@ function resolveFixedInstruction(exerciseId?: string, exerciseName?: string): SS
 }
 
 function resolvePlanInstruction(item: PlanExerciseItem): SSExerciseInstruction | null {
-  const instr = getExerciseInstructions(
-    item.id,
-    item.restSeconds !== undefined ? { restSeconds: item.restSeconds } : undefined,
-  );
+  const opts: SSInstructionOptions = {};
+  if (item.restSeconds !== undefined) opts.restSeconds = item.restSeconds;
+  if (item.tempo) opts.tempo = item.tempo;
+  const instr = getExerciseInstructions(item.id, opts.restSeconds !== undefined || opts.tempo ? opts : undefined);
   if (!instr) return null;
   if (instr.source === 'generic' && item.name && item.name !== item.id) {
     return { ...instr, name: item.name };
@@ -172,6 +186,8 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
     fixed ||
     (activeItem ? resolvePlanInstruction(activeItem) : getExerciseInstructions('snatch'));
   const activeExerciseId = instr?.exerciseId || activeItem?.id || '';
+  const resolvedPlanItem = selectedId ? selectedPlanItem : fixed ? null : activeItem;
+  const planTempo = resolvedPlanItem?.tempo || null;
   const profileRows = instr
     ? PROFILE_FIELDS.map((f) => ({ hook: f.hook, label: f.label, value: String(instr[f.field] || '').trim() })).filter(
         (row) => row.value.length > 0,
@@ -395,6 +411,12 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
             {restSeconds !== null && (
               <div data-ss="technique-rest" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
                 Отдых: {restSeconds} с
+              </div>
+            )}
+
+            {planTempo && (
+              <div data-ss="technique-plan-tempo" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
+                Темп: {planTempo}
               </div>
             )}
 

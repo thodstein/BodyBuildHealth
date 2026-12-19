@@ -191,8 +191,28 @@ async function run() {
       '[data-ss="plan-intensity-host"]',
       '[data-ss="plan-intensity"]',
       '[data-ss="ta-rules-pro-host"]',
+      // Волна 17: добавление упражнения из каталога в сессию (кнопка в открытой неделе/дне).
+      '[data-ss="add-exercise"]',
     ]) {
       await requireSelector(page, sel, 'attached');
+    }
+
+    // Волна 17: панель «＋ Упражнение» — открытие, поиск по каталогу, закрытие без правки плана.
+    {
+      const addExBtn = page.locator('[data-ss="add-exercise"]').first();
+      await addExBtn.waitFor({ state: 'visible', timeout: 45000 });
+      await addExBtn.click();
+      const addPanel = page.locator('[data-ss="add-exercise-panel"]').first();
+      await addPanel.waitFor({ state: 'visible', timeout: 30000 });
+      const addSearch = addPanel.locator('[data-ss="add-exercise-search"]').first();
+      await addSearch.fill('присед');
+      const addOpts = addPanel.locator('[data-ss="add-exercise-option"]');
+      await addOpts.first().waitFor({ state: 'visible', timeout: 30000 });
+      if ((await addOpts.count()) < 1) {
+        throw new Error('Добавление упражнения: поиск «присед» не дал вариантов каталога');
+      }
+      await addPanel.locator('[data-ss="add-exercise-close"]').first().click();
+      await addPanel.waitFor({ state: 'detached', timeout: 15000 });
     }
 
     // Волна 9: интерактивные проверки честности — Rules Pro (копирование в буфер),

@@ -5,6 +5,15 @@
  *
  * Чистые функции: без Date/random, вход не мутируется. Медицинских чисел/норм нет:
  * оборудование — это только значения чипов конструктора (SS_EQUIPMENT_VALUES).
+ *
+ * Семантика чипов (5 значений UI не меняются):
+ *  - 'other' — «Прочее (спецснаряды)»: йок/камни/лог/сани/покрышка/гиря/диски/резинки и т.п.;
+ *    в пуле и builder это единый признак «спецснаряды доступны» (`hasSpecialtyEquipment`).
+ *  - legacy-алиасы (`specialty`, `sled`, `kettlebell`, `plate`, `band`, `suspension`, `smith`,
+ *    `rope`, `strongman`, а также `db`/`dumbbells` → `dumbbell`) при сохранении/чтении/сравнении
+ *    профиля приводятся к канону из SS_EQUIPMENT_VALUES — данные не теряются молча.
+ *  - `bodyweight` — не чип-снаряд (вес тела доступен всегда), в профиль не сохраняется.
+ *  - сравнение наборов точное: `['barbell']` ≠ `['barbell','specialty']` (последний = `['barbell','other']`).
  */
 
 export const SS_GYM_PROFILES_KEY = 'he_ss_gym_profiles_v1';
@@ -15,6 +24,26 @@ export const SS_GYM_PROFILE_NAME_MAX = 40;
 
 /** Фактические значения чипов оборудования в конструкторе ТА/стронг. */
 export const SS_EQUIPMENT_VALUES: readonly string[] = ['barbell', 'dumbbell', 'machine', 'cable', 'other'];
+
+/**
+ * Legacy-алиасы оборудования → канонический чип из SS_EQUIPMENT_VALUES.
+ * Спецснаряды (как в SS_SPECIALTY_EQUIPMENT пула) сведены к 'other';
+ * иначе старый профиль с 'specialty'/'sled'/'kettlebell' терял бы спецснаряды
+ * и ложно совпадал с набором без них.
+ */
+const LEGACY_EQUIPMENT_ALIASES: Readonly<Record<string, string>> = {
+  specialty: 'other',
+  strongman: 'other',
+  sled: 'other',
+  kettlebell: 'other',
+  plate: 'other',
+  band: 'other',
+  suspension: 'other',
+  smith: 'other',
+  rope: 'other',
+  db: 'dumbbell',
+  dumbbells: 'dumbbell',
+};
 
 export interface SSGymProfile {
   id: string;
@@ -40,7 +69,8 @@ export const BUILTIN_GYM_PROFILES: readonly SSGymProfile[] = [
   {
     id: 'builtin_travel_min',
     name: 'В поездке / минимум',
-    equipment: ['dumbbell', 'other'],
+    // Честный минимум без спецснарядов: йок/камни/лог/сани заменяются фолбэком.
+    equipment: ['dumbbell'],
     builtin: true,
   },
 ];
@@ -64,8 +94,9 @@ export function sanitizeGymProfileName(name: unknown): string {
 }
 
 /**
- * Нормализация списка оборудования: только известные значения чипов,
- * дедуп, стабильный канонический порядок (как SS_EQUIPMENT_VALUES).
+ * Нормализация списка оборудования: значения чипов + legacy-алиасы → канон
+ * (см. LEGACY_EQUIPMENT_ALIASES), дедуп, стабильный порядок (как SS_EQUIPMENT_VALUES).
+ * Неизвестные токены и 'bodyweight' (не чип) отбрасываются.
  */
 export function normalizeGymEquipment(eq: unknown): string[] {
   if (!Array.isArray(eq)) return [];
@@ -73,7 +104,9 @@ export function normalizeGymEquipment(eq: unknown): string[] {
   for (const raw of eq) {
     if (typeof raw !== 'string') continue;
     const v = raw.trim().toLowerCase();
-    if (v) present.add(v);
+    if (!v) continue;
+    const canon = LEGACY_EQUIPMENT_ALIASES[v] ?? v;
+    if (SS_EQUIPMENT_VALUES.includes(canon)) present.add(canon);
   }
   return SS_EQUIPMENT_VALUES.filter((v) => present.has(v));
 }
@@ -143,7 +176,11 @@ export function equipmentForGymProfile(profile: { equipment?: unknown } | null |
   return normalizeGymEquipment(profile?.equipment);
 }
 
-/** Совпадает ли профиль с текущим набором оборудования (нормализованное сравнение наборов). */
+/**
+ * Совпадает ли профиль с текущим набором оборудования: точное равенство
+ * канонических наборов (legacy-алиасы сведены к канону, поэтому
+ * `['barbell']` не матчит `['barbell','specialty']` = `['barbell','other']`).
+ */
 export function gymProfileMatchesEquipment(
   profile: { equipment?: unknown } | null | undefined,
   equipment: unknown,

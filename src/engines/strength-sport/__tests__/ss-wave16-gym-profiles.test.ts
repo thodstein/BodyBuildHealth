@@ -27,6 +27,7 @@ import {
   type SSGymProfile,
 } from '../strength-sport-gym-profiles.engine';
 import { buildStrengthSportPlan } from '../strength-sport-builder.engine';
+import { isStrong, hasSpecialtyEquipment } from '../strength-sport-pool.engine';
 
 function memStorage(initial: Record<string, string> = {}) {
   const data = new Map<string, string>(Object.entries(initial));
@@ -118,6 +119,9 @@ describe('Волна 16: встроенные профили зала', () => {
     expect(travel.equipment.length).toBeGreaterThan(0);
     expect(travel.equipment.length).toBeLessThan(SS_EQUIPMENT_VALUES.length);
     for (const eq of travel.equipment) expect(SS_EQUIPMENT_VALUES).toContain(eq);
+    // Волна 17: «минимум» — честный минимум без спецснарядов ('other' = йок/камни/лог…).
+    expect(travel.equipment).not.toContain('other');
+    expect(hasSpecialtyEquipment(travel.equipment)).toBe(false);
   });
 
   it('gymProfilesForDisplay: builtin + user, возвращает копии (мутация не меняет константу/вход)', () => {
@@ -163,7 +167,9 @@ describe('Волна 16: sanitize/normalize/equipment/matches', () => {
     const all = ['other', 'cable', 'machine', 'dumbbell', 'barbell'];
     expect(normalizeGymEquipment(all)).toEqual([...SS_EQUIPMENT_VALUES]);
 
-    expect(normalizeGymEquipment(['kettlebell', 'sled', 'specialty'])).toEqual([]);
+    // Волна 17: legacy-алиасы спецснарядов сводятся к канону 'other' (не теряются молча).
+    expect(normalizeGymEquipment(['kettlebell', 'sled', 'specialty'])).toEqual(['other']);
+    expect(normalizeGymEquipment(['bodyweight', 'unknown'])).toEqual([]);
     expect(normalizeGymEquipment([])).toEqual([]);
     expect(normalizeGymEquipment(null)).toEqual([]);
     expect(normalizeGymEquipment(undefined)).toEqual([]);
@@ -186,7 +192,11 @@ describe('Волна 16: sanitize/normalize/equipment/matches', () => {
   it('gymProfileMatchesEquipment: нормализованное сравнение наборов (порядок/дубли/мусор не важны)', () => {
     const p = { equipment: ['dumbbell', 'barbell'] };
     expect(gymProfileMatchesEquipment(p, ['barbell', 'dumbbell'])).toBe(true);
-    expect(gymProfileMatchesEquipment(p, ['barbell', 'barbell', 'dumbbell', 'kettlebell'])).toBe(true);
+    expect(gymProfileMatchesEquipment(p, ['barbell', 'barbell', 'dumbbell', 'unknown'])).toBe(true);
+    // kettlebell = спецснаряд ('other') — это уже другой набор.
+    expect(gymProfileMatchesEquipment(p, ['barbell', 'barbell', 'dumbbell', 'kettlebell'])).toBe(false);
+    expect(gymProfileMatchesEquipment({ equipment: ['barbell'] }, ['barbell', 'specialty'])).toBe(false);
+    expect(gymProfileMatchesEquipment({ equipment: ['barbell', 'specialty'] }, ['barbell', 'other'])).toBe(true);
     expect(gymProfileMatchesEquipment(p, ['barbell'])).toBe(false);
     expect(gymProfileMatchesEquipment(p, ['barbell', 'dumbbell', 'cable'])).toBe(false);
     expect(gymProfileMatchesEquipment(p, [])).toBe(false);
@@ -259,7 +269,7 @@ describe('Волна 16: upsertGymProfile', () => {
     expect(emptyName.error || '').toMatch(/название/i);
     expect(emptyName.profiles).toEqual(base);
 
-    const badEquip = upsertGymProfile(base, { name: 'Новый', equipment: ['kettlebell', 'unknown'] });
+    const badEquip = upsertGymProfile(base, { name: 'Новый', equipment: ['unknown', 'bodyweight'] });
     expect(badEquip.ok).toBe(false);
     expect(badEquip.error || '').toMatch(/снаряд/i);
     expect(badEquip.profiles).toEqual(base);
@@ -409,7 +419,7 @@ describe('Волна 16: loadGymProfiles / saveGymProfiles', () => {
       'строка',
       { id: 'no-name', name: '   ', equipment: ['barbell'] },
       { id: 'no-eq', name: 'Без снарядов', equipment: [] },
-      { id: 'bad-eq', name: 'Чужой снаряд', equipment: ['kettlebell'] },
+      { id: 'bad-eq', name: 'Чужой снаряд', equipment: ['unknown'] },
       { id: BUILTIN_GYM_PROFILES[0].id, name: 'Подмена builtin', equipment: ['barbell'] },
       { id: 'builtin-flag', name: 'Флаг builtin', equipment: ['barbell'], builtin: true },
       { id: 'builtin-name', name: 'только штанга', equipment: ['barbell'] },
@@ -464,8 +474,42 @@ describe('Волна 16: loadGymProfiles / saveGymProfiles', () => {
   });
 });
 
+// Спец-ивенты/снаряды, которым нужны йок/камни/лог/сани/мешок/покрышка и т.п.
+const HARD_SPECIALTY_IDS = new Set([
+  'log_press',
+  'axle_press',
+  'viking_press',
+  'circus_db_press',
+  'circus_db_medley',
+  'yoke_walk',
+  'frame_carry',
+  'husafell_carry',
+  'conan_wheel',
+  'shield_carry',
+  'duck_walk',
+  'atlas_stone_load',
+  'atlas_stone_over_bar',
+  'natural_stone_shoulder',
+  'stone_lift',
+  'sandbag_load',
+  'sandbag_over_bar',
+  'sandbag_shoulder',
+  'sandbag_carry',
+  'keg_toss',
+  'keg_over_bar',
+  'keg_load',
+  'tire_flip',
+  'truck_pull',
+  'arm_over_arm',
+  'car_deadlift_18',
+  'car_deadlift_side',
+  'sled_push_sprint',
+  'sled_drag',
+  'sled_push',
+]);
+
 describe('Волна 16: сборка планов с оборудованием профилей', () => {
-  it('все встроенные профили (включая «Только штанга» и «В поездке / минимум») дают непустые сессии', () => {
+  it('все встроенные профили (включая «Только штанга» и «В поездке / минимум») дают непустые сессии; без спецснарядов ивенты заменяются/помечаются', () => {
     for (const profile of BUILTIN_GYM_PROFILES) {
       const equipment = equipmentForGymProfile(profile);
       expect(equipment.length, profile.name).toBeGreaterThan(0);
@@ -488,6 +532,30 @@ describe('Волна 16: сборка планов с оборудованием
           ).toBeGreaterThan(0);
         }
         expect(plan.inputSnapshot?.equipment, `${profile.name}/${mode}`).toEqual(equipment);
+
+        // Волна 17: профиль без спецснарядов не оставляет молча йок/камни/лог/сани.
+        if (!hasSpecialtyEquipment(equipment) && mode !== 'weightlifting') {
+          const exs = sessions.flatMap((s) => s.exercises);
+          const hard = exs.filter((e) => HARD_SPECIALTY_IDS.has(e.id));
+          expect(
+            hard.map((e) => e.id),
+            `${profile.name}/${mode}: спец-ивенты без замены`,
+          ).toEqual([]);
+          for (const e of exs.filter((x) => isStrong(x.id))) {
+            // Заменитель — канонический фолбэк-перенос «фермер», штанговые strong-упражнения
+            // (deadlift_max/zercher_carry) или явная пометка в комментарии.
+            const fallbackCarry = e.id === 'farmers_walk_heavy';
+            const barbellOnly = e.id === 'deadlift_max' || e.id === 'zercher_carry';
+            const marked = /замена|без снаряда/i.test(e.comment || '');
+            expect(fallbackCarry || barbellOnly || marked, `${profile.name}/${mode}: ${e.id} без замены/пометки`).toBe(
+              true,
+            );
+          }
+          expect(
+            plan.buildWarnings || [],
+            `${profile.name}/${mode}: нет предупреждения о замене спецснарядов`,
+          ).toContain('Нет спец-снарядов (лог/йок/камни) — стронг-ивенты заменены на штангу/фермер.');
+        }
       }
     }
   }, 30000);

@@ -274,9 +274,16 @@ export const STRONG_FALLBACK: Record<string, string> = {
   sled_push: 'farmers_walk_heavy',
 };
 
-const SS_SPECIALTY_EQUIPMENT = new Set([
+/**
+ * Токены, означающие спецснаряды (йок/камни/лог/сани/покрышка/гиря/диски…).
+ * Канонический чип UI — `'other'` («Прочее (спецснаряды…)»); legacy-алиасы
+ * (`specialty`/`sled`/`kettlebell`/`plate`/`band`/`suspension`/`smith`/`rope`/`strongman`)
+ * трактуются так же. Единая семантика для pool и builder.
+ */
+export const SS_SPECIALTY_EQUIPMENT: ReadonlySet<string> = new Set([
   'other',
   'specialty',
+  'strongman',
   'plate',
   'kettlebell',
   'band',
@@ -286,6 +293,22 @@ const SS_SPECIALTY_EQUIPMENT = new Set([
   'sled',
 ]);
 
+/**
+ * Доступны ли спецснаряды в наборе оборудования.
+ * Пустой/null/undefined список — ограничений нет («доступно всё», как в UI) → true.
+ * `'other'` или legacy-алиас спецснаряда → true; только обычные снаряды → false.
+ */
+export function hasSpecialtyEquipment(eq: readonly string[] | null | undefined): boolean {
+  if (!Array.isArray(eq) || eq.length === 0) return true;
+  for (const raw of eq) {
+    const t = String(raw ?? '')
+      .trim()
+      .toLowerCase();
+    if (SS_SPECIALTY_EQUIPMENT.has(t)) return true;
+  }
+  return false;
+}
+
 export function filterPool(ids: string[], input: StrengthSportInput): string[] {
   let out = [...ids];
   if (input.excludedExercises?.length) {
@@ -294,7 +317,7 @@ export function filterPool(ids: string[], input: StrengthSportInput): string[] {
   }
   const eq = (input.equipment || []).map((s) => String(s).toLowerCase()).filter(Boolean);
   const eqSet = new Set(eq);
-  const hasOther = eq.includes('other') || eq.includes('specialty') || eq.length === 0;
+  const hasOther = hasSpecialtyEquipment(eq);
   // Травма/мобильность — жёсткий safety-гейт: упражнение, исключённое им, не
   // возвращается fallback-ом. Раньше пустой пул «добивался» через beforeInjury,
   // то есть ровно исключёнными движениями (жим стоя при ограничении плеча).
@@ -311,16 +334,20 @@ export function filterPool(ids: string[], input: StrengthSportInput): string[] {
     const nonAxial = pool.filter((id) => !isAxialLoadExerciseSS(id));
     return nonAxial.length > 0 ? nonAxial : pool.slice(0, 2); // всё осевое — как раньше
   };
-  // P2 (волна 15): непустой список оборудования фильтрует не-стронг кандидатов
-  // по реальному снаряду (getExerciseByIdFull/SS_EX_META), а не только стронг-фолбэк.
+  // P2 (волна 15): непустой список оборудования фильтрует кандидатов по реальному
+  // снаряду (getExerciseByIdFull/SS_EX_META), а не только стронг-фолбэк.
   // bodyweight доступен всегда; barbell — только при явном 'barbell';
-  // other/specialty (и прочий нестандартный инвентарь) — при 'other'/'specialty';
-  // неизвестный/пустой снаряд не отбрасываем. Стронг-кандидаты не фильтруем —
-  // у них своя логика fallback/замены без снаряда. Применяется ПОСЛЕ стронг-
-  // фолбэка (чтобы не путать пустой из-за оборудования пул с пустым пулом tier).
+  // спецснаряды (канон 'other' + legacy-алиасы, см. hasSpecialtyEquipment) —
+  // только при наличии спецснаряда в наборе; неизвестный/пустой снаряд не
+  // отбрасываем. Применяется ПОСЛЕ стронг-фолбэка (чтобы не путать пустой
+  // из-за оборудования пул с пустым пулом tier).
   const equipmentAllows = (id: string): boolean => {
     if (eq.length === 0) return true;
-    if (isStrong(id)) return true;
+    // Спецснаряды есть → стронг-кандидаты доступны как раньше. Без спецснарядов
+    // стронг-ивенты идут через фолбэк пула: пропускаем только канонический
+    // фолбэк-перенос «фермер», остальные стронг-id проверяются по реальному
+    // снаряду каталога (сани/мешок/бочка/утиная — спецснаряды → отсекаются).
+    if (isStrong(id) && (hasOther || id === 'farmers_walk_heavy')) return true;
     let rawEq: unknown = '';
     try {
       const hit = getExerciseById(id);
@@ -1060,8 +1087,7 @@ export function resolveStrengthSportWeight(
   }
   if (!(pm > 0)) return 0;
   let w = Math.round((pm * pct) / 2.5) * 2.5;
-  const eq = (input.equipment || []).map((s: string) => String(s).toLowerCase());
-  const hasOther = eq.includes('other') || eq.includes('specialty') || eq.length === 0;
+  const hasOther = hasSpecialtyEquipment(input.equipment);
   if (!hasOther && isStrong(id)) {
     const coeff = (STRONG_FALLBACK_COEFF as any)[id] ?? 0.85;
     w = Math.round((w * coeff) / 2.5) * 2.5;

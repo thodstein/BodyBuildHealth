@@ -32,6 +32,7 @@ import { printHtmlApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/
 import { copyText } from './clipboard';
 import {
   basePmFallbackKey,
+  hasSpecialtyEquipment,
   SS_EX_META,
   usedPlaceholderKeysForPlan,
 } from '../../../engines/strength-sport/strength-sport-pool.engine';
@@ -92,6 +93,7 @@ import {
   gymProfilesForDisplay,
   gymProfileMatchesEquipment,
   equipmentForGymProfile,
+  normalizeGymEquipment,
   type SSGymProfile,
 } from '../../../engines/strength-sport/strength-sport-gym-profiles.engine';
 import { applyMesocycleProgression } from '../../../engines/strength-sport/strength-sport-mesocycle';
@@ -299,6 +301,20 @@ function safeWorkMaxPatch(raw: unknown): Record<string, number> {
 
 function safeStringList(raw: unknown): string[] | null {
   return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string').slice(0, 40) : null;
+}
+
+/**
+ * Волна 17: нормализация оборудования из внешних источников (снапшот плана, профиль,
+ * персист): legacy-алиасы (specialty/sled/kettlebell/…) → канонический чип 'other',
+ * db/dumbbells → dumbbell. Если после нормализации ничего не осталось ('bodyweight'/
+ * неизвестные токены), оставляем исходный список: пустой набор в UI значит «всё доступно»,
+ * и подмена ограниченного легаси-набора на пустой молча расширила бы доступ.
+ */
+function normalizeRestoredEquipment(raw: unknown): string[] {
+  const list = safeStringList(raw);
+  if (!list) return [];
+  const normalized = normalizeGymEquipment(list);
+  return normalized.length ? normalized : list;
 }
 
 function safeIsoDate(raw: unknown): string | null {
@@ -754,7 +770,7 @@ export const StrengthSportConstructor: React.FC = () => {
     // для старых/импортированных планов без поля — только ключи, отличающиеся от
     // seed-демо (иначе после reload демо-значения становились «пользовательскими»).
     setUserWorkMaxKeys(userWorkMaxKeysOf(wmPatch, s.userWorkMaxKeys));
-    setEquipment(safeStringList(s.equipment) || []);
+    setEquipment(normalizeRestoredEquipment(s.equipment));
     setInjuries(Array.isArray(s.injuries) ? s.injuries.slice(0, 50) : []);
     setMobility(safeStringList(s.mobilityRestrictions) || []);
 
@@ -992,6 +1008,15 @@ export const StrengthSportConstructor: React.FC = () => {
       if (planMedleyRows.length) setMedleyPreview(planMedleyRows);
       setMedleyTouched({});
     }
+  }, []);
+  // Волна 17: legacy-алиасы оборудования из старого персиста хука (`he_ss_wizard_state_v1`)
+  // → канонические чипы. Объявлено до эффекта загрузки плана: если сохранённый план есть,
+  // ниже он применит свой нормализованный снапшот и перекроет boot-значение.
+  React.useEffect(() => {
+    setEquipment((prev) => {
+      const normalized = normalizeRestoredEquipment(prev);
+      return normalized.length === prev.length && normalized.every((v, i) => v === prev[i]) ? prev : normalized;
+    });
   }, []);
   React.useEffect(() => {
     let saved: StrengthSportPlan | null = null;
@@ -1499,8 +1524,9 @@ export const StrengthSportConstructor: React.FC = () => {
           ? legacyObj.injuries
           : null;
     if (injuriesRaw) setInjuries(injuriesRaw.slice(0, 50));
-    const eq =
+    const eqRaw =
       safeStringList(training.equipment) || safeStringList(personal.equipment) || safeStringList(legacyObj.equipment);
+    const eq = eqRaw ? normalizeRestoredEquipment(eqRaw) : null;
     if (eq) setEquipment(eq);
     const mob =
       safeStringList(health.mobilityRestrictions) ||
@@ -5168,17 +5194,11 @@ export const StrengthSportConstructor: React.FC = () => {
                       </div>
                       <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.45 }}>{tpl.meta.description}</div>
                       <div style={{ fontSize: 10, color: '#fff' }}>{tpl.meta.howItWorks}</div>
-                      {tpl.meta.needsSpecialty &&
-                        !(
-                          ['other', 'specialty'].some((e) =>
-                            equipment.map((x) => String(x).toLowerCase()).includes(e),
-                          ) || equipment.length === 0
-                        ) && (
-                          <InfoBanner tone="warn">
-                            Нет спец-снарядов — ивенты заменятся (йок→фермер ×0.73, камень→мешок ×0.66) с бейджем в
-                            плане
-                          </InfoBanner>
-                        )}
+                      {tpl.meta.needsSpecialty && !hasSpecialtyEquipment(equipment) && (
+                        <InfoBanner tone="warn">
+                          Нет спец-снарядов — ивенты заменятся (йок→фермер ×0.73, камень→мешок ×0.66) с бейджем в плане
+                        </InfoBanner>
+                      )}
                       {competitionDate && (tpl.meta.mockWeeks?.length || tpl.meta.taperWeeks?.length) && (
                         <InfoBanner tone="info">
                           ⚓ Якорь к старту {competitionDate}: mock нед {tpl.meta.mockWeeks?.join(',') || '—'} · тейпер

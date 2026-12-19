@@ -613,7 +613,69 @@ clean; `git diff --check` — 0; каталог-чувствительные BB/
 `src/engines/arm/arm-annual.ts`/`arm-report.engine.ts` временно давали exit 2, к финалу исправлены другой сессией); `npm run verify:apk-design` — OK;
 `node scripts/check-apk-workflow.mjs` — OK; `node e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors;
 Prettier по 33 изменённым/новым файлам зоны — clean; `git diff --check` по зоне — 0. Волна 15 закоммичена —
-`4a5845a74` (80 файлов); волна 16 — изменения в рабочем дереве (коммит не выполнялся; пуш не выполнялся).
+`4a5845a74` (80 файлов); волна 16 закоммичена — `4599f2b0e` (40 файлов, +5686/−150; пуш не выполнялся).
+
+---
+
+## 4l. Волна 17 — добавление упражнений из каталога, safety-контур, честное оборудование, техника, аудит-фиксы (2026-12-19)
+
+1. **Аудит и рынок 2026:** свежий read-only `explore` по коду (P1 нет; P2×5, P3×6) + интернет-обзор (Boostcamp Program
+   Builder — дублирование недели/дня, копирование упражнений, фазы; Gript — warm-up ramps, plate calculator, e1RM,
+   RPE/RIR; Ægir Iron — стронг-ивенты в дистанции/времени как PR, цели в единицах ивента, ACWR без time/distance;
+   Catalyst Athletics/Olympic Lifting AI — проценты от 1ПМ соревновательного лифта); только ориентир по фичам, без новых
+   медчисел.
+2. **WS-A — «＋ Упражнение из каталога» + PlanView:** `strength-sport-plan-edit.engine.ts` — `searchAddableExercisesSS`
+   (детерминированный поиск по 99 id/алиасам, limit 12) и `addExerciseToSession` (immutable, `role:'accessory'`, reps/rir/pct/
+   tempo/rest через существующие хелперы, вес через `resolveStrengthSportWeight` только при реальном ПМ, иначе 0 + warning
+   «ПМ не задан — задай вес вручную», `recomputeWeekTotals` + `refreshStrengthSportDerived`, ошибки на дубль/неизвестный id);
+   edge-фиксы батч-правок (warning fallback дня, «Позже недель нет» на последней неделе, нормализованный no-op, error на
+   дубль id + обновление всех вхождений в целевой, warning deload/taper); `StrengthSportPlanView.tsx` — `session-add`
+   (кнопка `add-exercise` 44px, панель `add-exercise-panel` с `add-exercise-search`/чипами `add-exercise-option`/`add-exercise-close`/
+   `add-exercise-empty`, статус `add-exercise-status role="status"`, undo через `rememberBeforeEdit`/`commitWholePlan`,
+   сброс при смене `plan.id`, ключ карточки `${ex.id}-${exIdx}`); блок `plan-build-warnings` (снимок `buildWarnings`, дедуп с live,
+   cap 6); safety-гейт `pm-calibration-apply`/`replan-run` при `safety_stop`/`safety_caution` + inline-override
+   `safety-override` → `safety-override-ok`/`safety-override-cancel` и реактивность (`he-ss-pain-updated`, `storage` по
+   `SS_PAIN_LOG_KEY`, `focus`, cleanup); не-safety блокеры действия не гейтят.
+3. **WS-B — движковые фиксы:** `refreshStrengthSportDerived` пересобирает проекционные `mockMeet`/`strongmanMock` (без `week`)
+   от нового `attemptMax` с сохранением пользовательских полей (после калибровки/undo mock-карточки согласованы с ПМ; явная
+   mock-неделя — как раньше); гейт мезоцикла учитывает `buildWarnings` только непустым массивом (пустой/битый → fallback
+   `validation.warnings`); общие `plannedSetsForExerciseSS`/`plannedTonnageForExerciseSS` в `aggregates.ts` (реэкспорт из
+   `plan-history.engine.ts`) — `recomputeWeekTotals`, `weekPlannedStats` и planned-агрегация `log-progress` используют единую
+   политику (валидные workSets `weight>0, reps>0`, legacy-фолбэк `sets*reps*weight`); `formatLogProgressText` добавляет к строке
+   лифта `план N сетов · тоннаж T кг · adherence P%` (включая zero-lift `0%`). Осознанно обновлён
+   `ss-wave14-planview-integration.test.tsx` (`totalSets=0 ≠ пересчёт 2`).
+4. **WS-C1 — честное оборудование/профили:** travel-пресет = `['dumbbell']` (без `'other'` = спецснаряды); `LEGACY_EQUIPMENT_ALIASES`
+   (`specialty/sled/kettlebell/… → other`, `db/dumbbells → dumbbell`) в `normalizeGymEquipment`; `gymProfileMatchesEquipment`
+   сравнивает канонические наборы (exact set); `SS_SPECIALTY_EQUIPMENT`/`hasSpecialtyEquipment` в pool (используется в
+   `filterPool`/`resolveStrengthSportWeight`) и builder (починен `:1712` для `'specialty'`, гейт контест-инъекций, `box_jump`
+   cond_day без спецснарядов); подпись чипа «Прочее (спецснаряды: йок/камни/лог…)» в `StrengthUI.tsx`; обновлён
+   `ss-wave16-gym-profiles.test.ts` (legacy-алиасы, travel × дисциплины без немаркированных спец-ивентов).
+5. **WS-C2 — боль/техника:** `StrengthPainAdvisoryCard.tsx` — кнопки `pain-during-zero`/`pain-morning-zero` («0 — боли нет»,
+   44px, `aria-pressed`) + фиксация значения при первом `onPointerDown`/`onKeyDown` слайдера из `null` (измеренный 0/10
+   достижим из «не заполнено», формат `SS_PAIN_LOG_KEY` не изменён) + `window.dispatchEvent(new Event('he-ss-pain-updated'))`
+   после сохранения/сброса; `StrengthTechniqueCard.tsx` — `PlanExerciseItem.tempo` (из `ex.tempo`, fallback `workSets[].tempo`),
+   `{restSeconds, tempo}` в `getExerciseInstructions`, строка `technique-plan-tempo`; `formatExerciseInstruction` печатает
+   «Отдых: N с» и секции «Биомеханика (справочник)»/«Целевая мышца (справочник)» по непустым полям (только существующие данные).
+6. **Ревью-раунд (P1/P2/P3 закрыты):** P1 — `finalize` гейтит QL (`sandbag_carry`), cond (`sled_push_sprint`/`tire_flip`) и
+   grip-prehab (`plate_pinch`/`dead_hang`) единым `hasSpecEquip = hasSpecialtyEquipment(plan.inputSnapshot?.equipment)`
+   (без спецснарядов — только рекомендация `condNote`, без захардкоженных весов); P2 — очистка stale `mockMeetWarnings`/
+   mock-rationale при `mockMeetFromExplicitWeek → null` (и для `strongmanMock`), `PlanEditLoc.occurrence` + передача
+   occurrence из `StrengthSportPlanView` (`removeKey` разведён по occurrence, `replaceKey` не менялся) для правки дублей
+   `exerciseId` в импортированных сессиях; P3 — `plannedTonnageForExerciseSS` согласован с `plannedSetsForExerciseSS` на
+   `workSets: []` (0/0, legacy-фолбэк только без массива), `addExerciseToSession` заполняет `distanceM`/`timeCapS` из
+   `EVENT_META` для любого event-упражнения (как builder), явная mock-неделя предпочитает свежую разминку при смене opener,
+   «Сбросить замер» боли не шлёт ложное событие до сохранения (+ hint `pain-reset-note`), гидратация legacy-оборудования
+   в `StrengthSportConstructor` через `normalizeGymEquipment` и `hasSpecialtyEquipment` в `split-patterns`.
+7. **Тесты/CI/e2e:** 9 новых `ss-wave17-*.test.ts(x)` (6 движковых + 3 UI); CI-шаг 74→**83** файлов; e2e `ta-planner-smoke.mjs`
+   дополнен проверкой панели «＋ Упражнение» (кнопка, поиск «присед», варианты, закрытие без правки плана); движковых модулей 174,
+   engine-тестов 185, UI-файлов 34, UI-тестов 87.
+
+**Проверки (финальный снапшот волны 17):** `npm run test:ta` — **272 файла / 3346 тестов passed**, exit 0;
+`npm run type-check` — **exit 0**, 0 ошибок (в ходе работы чужие незакоммиченные правки другой сессии в
+`src/ui/screens/TrainingScreen_parts/*` временно давали exit 2 — к финалу исправлены другой сессией); `npm run verify:apk-design` — OK;
+`node scripts/check-apk-workflow.mjs` — OK; `node e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors; Prettier по
+изменённым/новым файлам зоны — clean; `git diff --check` по зоне — 0. Волна 16 закоммичена — `4599f2b0e` (40 файлов);
+волна 17 — изменения в рабочем дереве (коммит не выполнялся; пуш не выполнялся).
 
 ---
 
@@ -634,7 +696,16 @@ Prettier по 33 изменённым/новым файлам зоны — clean
 - Статус 2026-12-19 (волна 16): батч-правки плана (`applyExerciseToWeeks`/`removeExerciseFromPlan`), глубина техники
   (biomech 31/99, targetMuscle 22/99), профили зала/поездки (`he_ss_gym_profiles_v1`), аудит-фиксы (buildWarnings,
   дельта-синк ПМ, closed-loop labels+safety, adherence нулевых лифтов, сброс боли/ACWR/MeetDay allowance) —
-  `docs/TA-PLANNER-WAVE16-2026-12.md`; остаточные ограничения — там же §3.
+  `docs/TA-PLANNER-WAVE16-2026-12.md` (закоммичена `4599f2b0e`); остаточные ограничения — там же §3.
+- Статус 2026-12-19 (волна 17): «＋ Упражнение из каталога» (`searchAddableExercisesSS`/`addExerciseToSession`, панель
+  `add-exercise`), блок `plan-build-warnings`, safety-гейт `pm-calibration-apply`/`replan-run` с override и реактивностью,
+  честный travel-профиль `['dumbbell']` + `hasSpecialtyEquipment`, legacy-алиасы оборудования, измеренный 0/10 боли,
+  tempo плана и печать справочных блоков в технике, пересчёт проекционных mock-карточек, fallback гейта мезоцикла при
+  пустом `buildWarnings`, единые planned sets/тоннаж, план в текстовой строке zero-lift; ревью-раунд — P1 гейт
+  `hasSpecEquip` в finalize (QL/cond/grip-prehab), stale mock-warnings/rationale, occurrence для дублей `exerciseId`,
+  согласование агрегатов на `workSets: []`, `EVENT_META` для всех event-id, warmup при смене opener, reset боли без
+  ложного события, нормализация legacy-оборудования в Constructor/split-patterns — `docs/TA-PLANNER-WAVE17-2026-12.md`;
+  остаточные ограничения — там же §3.
 
 ---
 
@@ -647,6 +718,14 @@ Prettier по 33 изменённым/новым файлам зоны — clean
 - Код/доки: `src/engines/strength-sport/**`, `src/ui/screens/strength-sport/**`, `src/engines/bb/**`,
   `src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx`, `bb-step-*.tsx`, `src/core/apk-share.ts`,
   `scripts/check-apk-markers.mjs`, `.github/workflows/ci.yml`, `docs/TA-PLANNER-*.md`, `docs/AGENTS-MEMORY.md`.
+- Контент волны 17: `docs/TA-PLANNER-WAVE17-2026-12.md`; движки — `strength-sport-plan-edit.engine.ts`
+  (`searchAddableExercisesSS`/`addExerciseToSession`), `strength-sport-derived.engine.ts`, `strength-sport-aggregates.ts`,
+  `strength-sport-pool.engine.ts`/`builder.engine.ts` (`hasSpecialtyEquipment`), `strength-sport-gym-profiles.engine.ts`,
+  `strength-sport-exercise-instructions.engine.ts`; UI — `StrengthSportPlanView.tsx` (`add-exercise`, `plan-build-warnings`,
+  `safety-override`), `StrengthPainAdvisoryCard.tsx` (`pain-during-zero`/`pain-morning-zero`, `he-ss-pain-updated`),
+  `StrengthTechniqueCard.tsx` (`technique-plan-tempo`), `StrengthUI.tsx`; интернет-ориентир 2026 (маркетинг): Boostcamp
+  Program Builder (https://www.boostcamp.app/features/program-builder), Gript (https://griptapp.com/use-cases/weight-lifting-app),
+  Ægir Iron (https://www.aegirlab.com/strongman-training-app.html), Catalyst Athletics / Olympic Lifting AI (поиск).
 - Контент волны 16: `docs/TA-PLANNER-WAVE16-2026-12.md`; движки — `strength-sport-plan-edit.engine.ts`,
   `strength-sport-gym-profiles.engine.ts`; техника — `biomech`/`targetMuscle` из `EXERCISE_BIOMECHANICS_DB`/
   `TARGET_MUSCLE_DB`; аудит-фиксы — `buildWarnings`, `blockerLabels`/`safety`, `plannedSetsForExerciseSS`;

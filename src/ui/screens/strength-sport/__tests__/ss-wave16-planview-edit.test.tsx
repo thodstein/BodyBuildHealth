@@ -293,6 +293,32 @@ describe('Волна 16: PlanView — применить упражнение к
     expect(control.msg).toContain('Изменений нет');
   });
 
+  it('волна 17: дубль id в сессии — «В недели» со второй карточки берёт веса второго вхождения', async () => {
+    const plan = makeEditPlan('p-w17-dup-apply');
+    const dup = JSON.parse(JSON.stringify(plan.weeksData[0].sessions[0].exercises[0])) as StrengthSportExercise;
+    dup.name = 'Присед (дубль)';
+    dup.sets = 1;
+    dup.reps = '5';
+    dup.rir = 3;
+    dup.weight = 95;
+    dup.workSets = [mkSet(95, 5, 3, { pct: 63 })];
+    dup.warmupSets = [];
+    plan.weeksData[0].sessions[0].exercises.push(dup);
+    const before = JSON.stringify(plan);
+    const { container, control } = renderHarness(plan);
+
+    const card = findCard(container, 'Присед (дубль)');
+    fireEvent.click(card.querySelector('[data-ss="apply-weeks"]') as HTMLButtonElement);
+    expect(control.calls).toHaveLength(1);
+    const w2 = control.calls[0].weeksData[1].sessions[0].exercises[0];
+    expect(w2.id).toBe('back_squat');
+    expect(w2.name).toBe('Присед (дубль)');
+    expect(w2.weight).toBe(95);
+    expect(w2.workSets).toEqual([mkSet(95, 5, 3, { pct: 63 })]);
+    expect(JSON.stringify(plan)).toBe(before);
+    await waitFor(() => expect(control.msg).toContain('✅ Схема применена в 1 нед.'));
+  });
+
   it('отказ родителя (return false) → warn-сообщение, план не меняется, история пуста', async () => {
     const plan = makeEditPlan('p-w16-apply-reject');
     const { container, control } = renderHarness(plan);
@@ -361,6 +387,36 @@ describe('Волна 16: PlanView — удаление упражнения', ()
     expect(JSON.stringify(plan)).toBe(before);
     await waitFor(() => expect(control.msg).toContain('🗑 Удалено: Взятие на грудь'));
     expect(container.querySelector('[data-ss="remove-exercise-confirm"]')).toBeNull();
+  });
+
+  it('волна 17: дубль id в сессии — «Удалить» на второй карточке удаляет именно её (не error-тост)', async () => {
+    const plan = makeEditPlan('p-w17-dup-remove');
+    const dup = JSON.parse(JSON.stringify(plan.weeksData[0].sessions[0].exercises[0])) as StrengthSportExercise;
+    dup.name = 'Присед (дубль)';
+    dup.sets = 1;
+    dup.reps = '5';
+    dup.rir = 3;
+    dup.weight = 95;
+    dup.workSets = [mkSet(95, 5, 3, { pct: 63 })];
+    dup.warmupSets = [];
+    plan.weeksData[0].sessions[0].exercises.push(dup);
+    const before = JSON.stringify(plan);
+    const { container, control } = renderHarness(plan);
+
+    const card = findCard(container, 'Присед (дубль)');
+    fireEvent.click(card.querySelector('[data-ss="remove-exercise"]') as HTMLButtonElement);
+    const okBtn = container.querySelector('[data-ss="remove-exercise-ok"]') as HTMLButtonElement;
+    expect(okBtn).toBeTruthy();
+    fireEvent.click(okBtn);
+    expect(control.calls).toHaveLength(1);
+    const exs = control.calls[0].weeksData[0].sessions[0].exercises;
+    expect(exs.map((e) => e.id)).toEqual(['back_squat', 'clean']);
+    // Остался первый (оригинальный) присед, удалён именно дубль.
+    expect(exs[0].name).toBe('Присед со штангой');
+    expect(exs[0].weight).toBe(120);
+    expect(JSON.stringify(plan)).toBe(before);
+    await waitFor(() => expect(control.msg).toContain('🗑 Удалено: Присед (дубль)'));
+    expect(control.msg).not.toContain('неоднозначна');
   });
 
   it('удаление единственного упражнения сессии → error-сообщение, onUpdatePlan не вызывается', async () => {

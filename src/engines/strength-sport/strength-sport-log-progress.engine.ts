@@ -12,6 +12,7 @@ import {
   buildWeekProgress,
   canonicalPlanLogs,
   plannedSetsForExerciseSS,
+  plannedTonnageForExerciseSS,
   uniquePlanLogsByWeek,
   type SSWeekProgress,
 } from './strength-sport-plan-history.engine';
@@ -43,7 +44,7 @@ export interface LogLiftWeekProgress {
   bestWeightKg: number;
   /** Плановое число сетов упражнения в этой неделе плана (workSets.length, иначе sets); 0 — недели/упражнения нет в плане. */
   plannedSets: number;
-  /** Плановый тоннаж упражнения за неделю плана, кг (сумма weight*reps по workSets с конечными числами; round1). */
+  /** Плановый тоннаж упражнения за неделю плана, кг (валидные workSets weight>0, reps>0; legacy-фолбэк sets*reps*weight; round1). */
   plannedTonnageKg: number;
   /** Фактический тоннаж по уникальным сетам лифта за неделю, кг (round1). */
   doneTonnageKg: number;
@@ -58,7 +59,7 @@ export interface LogLiftProgress extends SessionAnalyticsExercise {
   bestWeightKg: number;
   /** Плановое число сетов упражнения по ВСЕМ неделям плана (включая недели без факта; workSets.length, иначе sets). */
   plannedSets: number;
-  /** Плановый тоннаж упражнения по всем неделям плана, кг (round1). */
+  /** Плановый тоннаж упражнения по всем неделям плана, кг (round1; валидные workSets, legacy-фолбэк sets*reps*weight). */
   plannedTonnageKg: number;
   /** Фактический тоннаж по уникальным сетам лифта (валидные week>=1, day>=1), кг (round1). */
   doneTonnageKg: number;
@@ -185,9 +186,10 @@ export function buildLogProgress(
   }
   const weekOrderOf = (weekNo: number): number => planWeekOrder.get(weekNo) ?? Number.MAX_SAFE_INTEGER;
 
-  // План по лифту (exerciseId) из plan.weeksData: сеты — workSets.length, иначе sets;
-  // тоннаж — сумма weight*reps по workSets с конечными числами. Только недели плана
-  // (целые >= 1), включая недели без факта — они входят в итоговые planned* тоталы.
+  // План по лифту (exerciseId) из plan.weeksData: единая политика planned sets/тоннажа
+  // (plannedSetsForExerciseSS/plannedTonnageForExerciseSS — как в recomputeWeekTotals
+  // и buildWeekProgress). Только недели плана (целые >= 1), включая недели без факта —
+  // они входят в итоговые planned* тоталы.
   interface PlanLiftWeekAgg {
     plannedSets: number;
     plannedTonnage: number;
@@ -203,16 +205,8 @@ export function buildLogProgress(
       for (const ex of Array.isArray(sess?.exercises) ? sess.exercises : []) {
         const exId = String((ex as any)?.id ?? '');
         if (!exId) continue;
-        const workSets = Array.isArray((ex as any)?.workSets) ? ((ex as any).workSets as any[]) : null;
         const plannedSets = plannedSetsForExerciseSS(ex);
-        let plannedTonnage = 0;
-        if (workSets) {
-          for (const ws of workSets) {
-            const w = finiteNum(ws?.weight);
-            const r = finiteNum(ws?.reps);
-            if (w !== null && r !== null) plannedTonnage += w * r;
-          }
-        }
+        const plannedTonnage = plannedTonnageForExerciseSS(ex);
         let row = planLiftAgg.get(exId);
         if (!row) {
           row = { name: '', plannedSets: 0, plannedTonnage: 0, weeks: new Map() };
@@ -500,8 +494,12 @@ export function formatLogProgressText(report: LogProgressReport | null | undefin
     );
   }
   for (const l of report.lifts) {
+    const planPart =
+      l.plannedSets > 0 || l.plannedTonnageKg > 0
+        ? `; план ${l.plannedSets} сетов · тоннаж ${l.plannedTonnageKg} кг · adherence ${l.adherencePct != null ? `${l.adherencePct}%` : '—'}`
+        : '';
     lines.push(
-      `- ${l.exerciseName}: ${l.made}/${l.attempts}${l.makePct != null ? ` (${l.makePct}%)` : ''}; лучший e1RM ${l.bestE1rmKg > 0 ? `${l.bestE1rmKg} кг (Эпли)` : '—'}; лучший вес ${l.bestWeightKg > 0 ? `${l.bestWeightKg} кг` : '—'}`,
+      `- ${l.exerciseName}: ${l.made}/${l.attempts}${l.makePct != null ? ` (${l.makePct}%)` : ''}; лучший e1RM ${l.bestE1rmKg > 0 ? `${l.bestE1rmKg} кг (Эпли)` : '—'}; лучший вес ${l.bestWeightKg > 0 ? `${l.bestWeightKg} кг` : '—'}${planPart}`,
     );
     if (l.byWeek.length > 0) {
       lines.push(

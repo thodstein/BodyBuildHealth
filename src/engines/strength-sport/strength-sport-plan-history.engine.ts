@@ -7,8 +7,11 @@
  * Даты — только локальный ISO-канон (core/local-date), без new Date('YYYY-MM-DD').
  */
 import { isIsoDate, shiftIsoDate } from '../../core/local-date';
+import { plannedSetsForExerciseSS, plannedTonnageForExerciseSS } from './strength-sport-aggregates';
 import type { StrengthSportPlan, StrengthSportWeek } from './strength-sport.types';
 import type { SSessionSetLog } from './strength-sport-session-runner.engine';
+
+export { plannedSetsForExerciseSS, plannedTonnageForExerciseSS } from './strength-sport-aggregates';
 
 export interface SSPlanHistory {
   past: StrengthSportPlan[];
@@ -171,19 +174,6 @@ function finiteNum(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/**
- * Плановое число сетов упражнения ТА/стронга: длина workSets-массива,
- * иначе конечное целое `sets` ≥ 0 (дробные/NaN/Infinity/отрицательные → 0).
- * Общая политика для weekPlannedStats (buildWeekProgress) и planned-агрегации log-progress.
- */
-export function plannedSetsForExerciseSS(ex: unknown): number {
-  if (!ex || typeof ex !== 'object' || Array.isArray(ex)) return 0;
-  const e = ex as { workSets?: unknown; sets?: unknown };
-  if (Array.isArray(e.workSets)) return e.workSets.length;
-  const n = finiteNum(e.sets);
-  return n !== null && Number.isInteger(n) && n >= 0 ? n : 0;
-}
-
 function round1(n: number): number {
   return Math.round((Number(n) || 0) * 10) / 10;
 }
@@ -302,13 +292,8 @@ function weekPlannedStats(wk: StrengthSportWeek): { plannedSets: number; tonnage
   let tonnage = 0;
   for (const sess of Array.isArray(wk.sessions) ? wk.sessions : []) {
     for (const ex of Array.isArray(sess.exercises) ? sess.exercises : []) {
-      const sets = Array.isArray(ex.workSets) ? ex.workSets : [];
       plannedSets += plannedSetsForExerciseSS(ex);
-      for (const ws of sets) {
-        const w = finiteNum(ws?.weight);
-        const r = finiteNum(ws?.reps);
-        if (w !== null && r !== null) tonnage += w * r;
-      }
+      tonnage += plannedTonnageForExerciseSS(ex);
     }
   }
   return { plannedSets, tonnageKg: round1(tonnage) };

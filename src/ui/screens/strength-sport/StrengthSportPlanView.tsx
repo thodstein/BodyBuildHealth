@@ -46,8 +46,10 @@ import {
   type ExerciseAlternative,
 } from '../../../engines/strength-sport/strength-sport-exercise-replace.engine';
 import {
+  addExerciseToSession,
   applyExerciseToWeeks,
   removeExerciseFromPlan,
+  searchAddableExercisesSS,
 } from '../../../engines/strength-sport/strength-sport-plan-edit.engine';
 import { validateStrengthSportPlan } from '../../../engines/strength-sport/strength-sport-builder.engine';
 import { replanRemainder } from '../../../engines/strength-sport/strength-sport-replan.engine';
@@ -161,6 +163,8 @@ function planWeeksSignature(p: StrengthSportPlan): string {
 const SS_DEMO_ACK_STORAGE_KEY = 'he_ss_demo_ack_v1';
 /** Волна 15 (ревью): честная строка после явного применения калибровки ПМ. */
 const PM_CALIBRATION_APPLIED_TEXT = 'ПМ применены к текущему плану и синхронизируются с мастером.';
+/** Волна 17 (P2-5): почему кнопки повышения заблокированы safety-сигналом (стоп/осторожно). */
+const SAFETY_RAISE_HINT = 'Повышение отложено по безопасности/боли — см. блок Закрытый цикл';
 
 /**
  * Волна 16 (P2-3): сохранённая отметка боли/красные флаги (SS_PAIN_LOG_KEY) →
@@ -901,6 +905,24 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     () => calibrateWorkMaxFromLogs(plan || ({} as StrengthSportPlan), sessionLogs),
     [plan, sessionLogs],
   );
+  /** Волна 17 (P2-5): тик перечитывания отметки боли после сохранения в карточке боли/другом табе. */
+  const [painTick, setPainTick] = React.useState(0);
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPainUpdated = () => setPainTick((t) => t + 1);
+    const onStorage = (ev: StorageEvent) => {
+      if (ev && ev.key === SS_PAIN_LOG_KEY) setPainTick((t) => t + 1);
+    };
+    const onFocus = () => setPainTick((t) => t + 1);
+    window.addEventListener('he-ss-pain-updated', onPainUpdated);
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener('he-ss-pain-updated', onPainUpdated);
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, []);
   const closedLoop = React.useMemo(
     () =>
       buildClosedLoopAdvice(plan || ({} as StrengthSportPlan), sessionLogs, {
@@ -908,8 +930,25 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         // Волна 16 (P2-3): сохранённая отметка боли/красные флаги → stop/caution.
         safety: savedPainSafetySS(),
       }),
-    [plan, sessionLogs],
+    // painTick: перечитать сохранённую отметку боли без ремаунта (событие/фокус/другой таб).
+    [plan, sessionLogs, painTick],
   );
+  /** Волна 17 (P2-5): safety-блокеры (стоп/осторожно) гейтят действия повышения; override — только явный. */
+  const safetyBlockers = closedLoop.blockers.filter((b) => b === 'safety_stop' || b === 'safety_caution');
+  const safetyBlockerKey = safetyBlockers.join(',');
+  const safetyBlockedLive = safetyBlockers.length > 0;
+  const [safetyOverride, setSafetyOverride] = React.useState<{ planId: string; key: string } | null>(null);
+  const [safetyOverrideConfirm, setSafetyOverrideConfirm] = React.useState(false);
+  React.useEffect(() => {
+    setSafetyOverride(null);
+    setSafetyOverrideConfirm(false);
+  }, [plan.id, safetyBlockerKey]);
+  const safetyOverrideActive =
+    safetyBlockedLive &&
+    safetyOverride != null &&
+    safetyOverride.planId === plan.id &&
+    safetyOverride.key === safetyBlockerKey;
+  const safetyGated = safetyBlockedLive && !safetyOverrideActive;
   /** Снятые пользователем ключи калибровки (дефолт — все предложения выбраны). */
   const [pmDeselected, setPmDeselected] = React.useState<Set<string>>(new Set());
   const togglePmKey = (key: string) =>
@@ -978,6 +1017,15 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   const [replaceFor, setReplaceFor] = React.useState<string | null>(null);
   /** Волна 16: ключ упражнения, для которого открыто inline-подтверждение удаления. */
   const [removeFor, setRemoveFor] = React.useState<string | null>(null);
+  /** Волна 17: ключ сессии `${week}:${day}`, где открыта панель «＋ Упражнение» из каталога. */
+  const [addFor, setAddFor] = React.useState<string | null>(null);
+  const [addQuery, setAddQuery] = React.useState('');
+  const [addStatus, setAddStatus] = React.useState<{
+    sessionKey: string;
+    tone: 'ok' | 'warn' | 'err';
+    text: string;
+  } | null>(null);
+  const addResults = React.useMemo(() => searchAddableExercisesSS(addQuery, 12), [addQuery]);
   const [demoAckForId, setDemoAckForId] = React.useState<string | null>(() => {
     try {
       return localStorage.getItem(SS_DEMO_ACK_STORAGE_KEY) === plan.id ? plan.id : null;
@@ -1004,6 +1052,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     setCollapsedEx(new Set());
     setReplaceFor(null);
     setRemoveFor(null);
+    setAddFor(null);
+    setAddQuery('');
+    setAddStatus(null);
     setPmDeselected(new Set());
     try {
       setDemoAckForId(localStorage.getItem(SS_DEMO_ACK_STORAGE_KEY) === plan.id ? plan.id : null);
@@ -1031,9 +1082,13 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       doMsg(res.error || 'Замена не удалась', 2400);
     }
   };
-  /** Волна 16: применить упражнение из этой недели/дня ко всем другим неделям плана. */
-  const applyExerciseToAllWeeks = (week: number, day: number, ex: { id: string; name: string }) => {
-    const res = applyExerciseToWeeks(plan, { week, day, exerciseId: ex.id }, 'all');
+  /**
+   * Волна 16: применить упражнение из этой недели/дня ко всем другим неделям плана.
+   * Волна 17: occurrence — 0-based вхождение среди дублей id в сессии (импортированные
+   * планы), чтобы источник выбирался однозначно; в целевых неделях обновляются все вхождения.
+   */
+  const applyExerciseToAllWeeks = (week: number, day: number, ex: { id: string; name: string }, occurrence: number) => {
+    const res = applyExerciseToWeeks(plan, { week, day, exerciseId: ex.id, occurrence }, 'all');
     if (!res.ok || !res.plan) {
       doMsg('⚠ ' + (res.error || 'Не удалось применить упражнение к неделям'), 2400);
       return;
@@ -1056,9 +1111,13 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
     doMsg(`✅ Схема применена в ${res.changedWeeks.length} нед.${warnings}`, 2400);
   };
-  /** Волна 16: удалить упражнение из сессии после inline-подтверждения. */
-  const confirmRemoveExercise = (week: number, day: number, ex: { id: string; name: string }) => {
-    const res = removeExerciseFromPlan(plan, { week, day, exerciseId: ex.id });
+  /**
+   * Волна 16: удалить упражнение из сессии после inline-подтверждения.
+   * Волна 17: occurrence — 0-based вхождение среди дублей id в сессии; удаляется
+   * ровно выбранная карточка, остальные дубли остаются.
+   */
+  const confirmRemoveExercise = (week: number, day: number, ex: { id: string; name: string }, occurrence: number) => {
+    const res = removeExerciseFromPlan(plan, { week, day, exerciseId: ex.id, occurrence });
     if (!res.ok || !res.plan) {
       doMsg('⚠ ' + (res.error || 'Не удалось удалить упражнение'), 2400);
       return;
@@ -1074,6 +1133,34 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     setRemoveFor(null);
     const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
     doMsg(`🗑 Удалено: ${ex.name}${warnings}`, 2400);
+  };
+  /** Волна 17: добавить упражнение из каталога ТА/стронга в сессию (undo как у остальных правок). */
+  const handleAddExerciseInSession = (week: number, day: number, opt: { id: string; name: string }) => {
+    const sessionKey = `${week}:${day}`;
+    const res = addExerciseToSession(plan, { week, day, exerciseId: opt.id }, opt.id);
+    if (!res.ok || !res.plan) {
+      const text = '⚠ ' + (res.error || 'Не удалось добавить упражнение');
+      setAddStatus({ sessionKey, tone: 'err', text });
+      doMsg(text, 2400);
+      return;
+    }
+    rememberBeforeEdit();
+    clearReplanInfo();
+    const saved = commitWholePlan(res.plan);
+    if (!saved) {
+      pendingBeforeRef.current = null;
+      const text = '⚠ Добавление не сохранено (квота)';
+      setAddStatus({ sessionKey, tone: 'err', text });
+      doMsg(text, 2400);
+      return;
+    }
+    const name = res.exerciseName || opt.name;
+    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
+    const text = `✅ Добавлено: ${name}${warnings}`;
+    setAddStatus({ sessionKey, tone: res.warnings.length ? 'warn' : 'ok', text });
+    doMsg(text, 2400);
+    setAddFor(null);
+    setAddQuery('');
   };
   /** Волна 14: пересборка остатка плана по журналу — прожитые недели не меняются. */
   const hasPlanLogs = sessionLogs.some((l) => l && l.planId === plan.id);
@@ -1161,6 +1248,15 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   ];
   const validationShown = validationItems.slice(0, 6);
   const validationHiddenCount = validationItems.length - validationShown.length;
+  // Волна 17 (аудит P2-3): снимок buildWarnings сборки/финализации отдельно от live-проверки:
+  // дедуп по точному тексту с live-ошибками/предупреждениями, cap 6 + «ещё K».
+  const buildWarningsAll: string[] = Array.isArray(plan.buildWarnings)
+    ? plan.buildWarnings.filter((w): w is string => typeof w === 'string' && w.trim().length > 0)
+    : [];
+  const liveValidationTexts = new Set<string>([...validationErrors, ...validationWarnings]);
+  const buildWarningsUnique = buildWarningsAll.filter((w) => !liveValidationTexts.has(w));
+  const buildWarningsShown = buildWarningsUnique.slice(0, 6);
+  const buildWarningsHiddenCount = buildWarningsUnique.length - buildWarningsShown.length;
   const medleyEvents = medleyEventsForPlan(plan);
   const eventDaysCount = plan.weeksData.filter((w) => w.sessions.some((s) => s.sessionTag === 'event_day')).length;
   return (
@@ -1208,6 +1304,35 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           <InfoBanner tone="warn" live={false}>
             ⚠ ПМ совпадают с демо-набором ({demoWorkMax.join(', ')}): если вы ввели свои значения — обновите ПМ в
             конструкторе; иначе веса плана неперсональные.
+          </InfoBanner>
+        </div>
+      )}
+      {buildWarningsUnique.length > 0 && (
+        <div data-ss="plan-build-warnings">
+          <InfoBanner tone="warn" live={false}>
+            <div style={{ fontWeight: 700, marginBottom: 2 }}>
+              Предупреждения сборки/финализации: {buildWarningsUnique.length}
+            </div>
+            <div
+              data-ss="plan-build-warnings-note"
+              style={{ fontSize: 11.5, color: TEXT_2, lineHeight: 1.45, marginBottom: 4 }}
+            >
+              снимок на момент сборки/правок; live-проверка — ниже
+            </div>
+            {buildWarningsShown.map((text, i) => (
+              <div
+                key={`build-warning-${i}`}
+                data-build-warning="1"
+                style={{ fontSize: 12.5, lineHeight: 1.45, overflowWrap: 'anywhere' }}
+              >
+                ⚠ {text}
+              </div>
+            ))}
+            {buildWarningsHiddenCount > 0 && (
+              <div data-ss="plan-build-warnings-more" style={{ fontSize: 12, color: TEXT_3, marginTop: 2 }}>
+                ещё {buildWarningsHiddenCount}
+              </div>
+            )}
           </InfoBanner>
         </div>
       )}
@@ -1291,25 +1416,32 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               type="button"
               data-ss="replan-run"
               aria-label="Пересобрать остаток по журналу"
-              disabled={!canReplanRemainder}
+              disabled={!canReplanRemainder || safetyGated}
               title={
-                canReplanRemainder
-                  ? undefined
-                  : Number(plan.weeks) < 2
+                !canReplanRemainder
+                  ? Number(plan.weeks) < 2
                     ? 'Нужно минимум 2 недели'
                     : 'В журнале нет записей по этому плану'
+                  : safetyGated
+                    ? SAFETY_RAISE_HINT
+                    : undefined
               }
               onClick={handleReplanRemainder}
               style={{
                 ...BTN_SMALL,
                 minHeight: 44,
-                opacity: canReplanRemainder ? 1 : 0.45,
-                cursor: canReplanRemainder ? 'pointer' : 'not-allowed',
+                opacity: !canReplanRemainder || safetyGated ? 0.45 : 1,
+                cursor: !canReplanRemainder || safetyGated ? 'not-allowed' : 'pointer',
               }}
             >
               ♻ Пересобрать остаток по журналу
             </button>
           </div>
+          {safetyGated && (
+            <div data-ss="safety-raise-hint" style={{ fontSize: 11.5, color: '#ff9f0a', lineHeight: 1.45 }}>
+              {SAFETY_RAISE_HINT}
+            </div>
+          )}
           {replanInfo && (
             <div
               data-ss="replan-status"
@@ -1384,18 +1516,24 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     type="button"
                     data-ss="pm-calibration-apply"
                     aria-label="Применить выбранные ПМ"
-                    disabled={selectedPmSuggestions.length === 0}
+                    disabled={selectedPmSuggestions.length === 0 || safetyGated}
+                    title={safetyGated ? SAFETY_RAISE_HINT : undefined}
                     onClick={applyCalibration}
                     style={{
                       ...BTN_SMALL,
                       minHeight: 44,
-                      opacity: selectedPmSuggestions.length === 0 ? 0.45 : 1,
-                      cursor: selectedPmSuggestions.length === 0 ? 'not-allowed' : 'pointer',
+                      opacity: selectedPmSuggestions.length === 0 || safetyGated ? 0.45 : 1,
+                      cursor: selectedPmSuggestions.length === 0 || safetyGated ? 'not-allowed' : 'pointer',
                     }}
                   >
                     Применить выбранные ПМ
                   </button>
                 </div>
+                {safetyGated && (
+                  <div data-ss="safety-raise-hint" style={{ fontSize: 11.5, color: '#ff9f0a', lineHeight: 1.45 }}>
+                    {SAFETY_RAISE_HINT}
+                  </div>
+                )}
               </>
             )}
             {pmCalibration.warnings.length > 0 && (
@@ -1452,6 +1590,98 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           ) : (
             <div data-ss="closed-loop-no-data" style={{ fontSize: 11.5, lineHeight: 1.45, color: TEXT_2 }}>
               Нет данных журнала для оценки — сигналы появятся после тренировок
+            </div>
+          )}
+          {safetyBlockedLive && (
+            <div
+              data-ss="safety-override-block"
+              style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}
+            >
+              {safetyOverrideActive ? (
+                <div data-ss="safety-override-active" style={{ fontSize: 11.5, lineHeight: 1.45, color: '#ff9f0a' }}>
+                  Повышение разблокировано вручную («Всё равно применить»): сигнал безопасности/боли остаётся в силе.
+                </div>
+              ) : safetyOverrideConfirm ? (
+                <div
+                  data-ss="safety-override-confirm"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                    alignItems: 'flex-start',
+                    background: 'rgba(255,159,10,0.08)',
+                    border: '0.5px solid rgba(255,159,10,0.25)',
+                    borderRadius: 8,
+                    padding: '8px 10px',
+                    fontSize: 11.5,
+                    color: '#fff',
+                    lineHeight: 1.45,
+                    maxWidth: '100%',
+                  }}
+                >
+                  <span>
+                    Сигнал безопасности/боли активен. Всё равно разблокировать повышение (калибровку ПМ и пересборку
+                    остатка)?
+                  </span>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      data-ss="safety-override-ok"
+                      aria-label="Да, применить повышение вопреки сигналу безопасности"
+                      onClick={() => {
+                        setSafetyOverride({ planId: plan.id, key: safetyBlockerKey });
+                        setSafetyOverrideConfirm(false);
+                      }}
+                      style={{
+                        ...BTN_SMALL,
+                        minHeight: 44,
+                        padding: '8px 12px',
+                        fontSize: 12,
+                        background: 'rgba(255,159,10,0.22)',
+                        border: '0.5px solid rgba(255,159,10,0.4)',
+                        color: '#fff',
+                      }}
+                    >
+                      Да, применить
+                    </button>
+                    <button
+                      type="button"
+                      data-ss="safety-override-cancel"
+                      aria-label="Отмена разблокировки повышения"
+                      onClick={() => setSafetyOverrideConfirm(false)}
+                      style={{
+                        ...BTN_SMALL,
+                        minHeight: 44,
+                        padding: '8px 12px',
+                        fontSize: 12,
+                        background: 'rgba(255,255,255,0.06)',
+                        color: '#fff',
+                      }}
+                    >
+                      Отмена
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  data-ss="safety-override"
+                  aria-label="Всё равно применить повышение вопреки сигналу безопасности"
+                  onClick={() => setSafetyOverrideConfirm(true)}
+                  style={{
+                    ...BTN_SMALL,
+                    minHeight: 44,
+                    padding: '8px 10px',
+                    fontSize: 12,
+                    background: 'transparent',
+                    border: '0.5px solid rgba(255,159,10,0.4)',
+                    color: '#ffb340',
+                    textDecoration: 'underline',
+                  }}
+                >
+                  Всё равно применить
+                </button>
+              )}
             </div>
           )}
           <div data-ss="closed-loop-note" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}>
@@ -2488,18 +2718,192 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                             flexDirection: 'column',
                           }}
                         >
+                          {(() => {
+                            const sessKey = `${wk.week}:${sess.day}`;
+                            const addOpen = addFor === sessKey;
+                            return (
+                              <>
+                                <div
+                                  data-ss="session-add"
+                                  style={{
+                                    display: 'flex',
+                                    gap: 6,
+                                    flexWrap: 'wrap',
+                                    alignItems: 'center',
+                                    marginBottom: 8,
+                                  }}
+                                >
+                                  <button
+                                    type="button"
+                                    data-ss="add-exercise"
+                                    aria-label={`Добавить упражнение из каталога в сессию дня ${sess.day}`}
+                                    aria-expanded={addOpen}
+                                    onClick={() => {
+                                      setRemoveFor(null);
+                                      setReplaceFor(null);
+                                      setAddStatus(null);
+                                      setAddQuery('');
+                                      setAddFor((prev) => (prev === sessKey ? null : sessKey));
+                                    }}
+                                    style={{
+                                      ...BTN_SMALL,
+                                      minHeight: 44,
+                                      padding: '8px 12px',
+                                      fontSize: 12,
+                                      background: 'rgba(255,255,255,0.06)',
+                                      color: '#fff',
+                                    }}
+                                  >
+                                    ＋ Упражнение
+                                  </button>
+                                </div>
+                                {addStatus && addStatus.sessionKey === sessKey && (
+                                  <div
+                                    data-ss="add-exercise-status"
+                                    role="status"
+                                    aria-live="polite"
+                                    style={{
+                                      fontSize: 11.5,
+                                      lineHeight: 1.45,
+                                      color:
+                                        addStatus.tone === 'err'
+                                          ? '#ff453a'
+                                          : addStatus.tone === 'warn'
+                                            ? '#ff9f0a'
+                                            : '#30d158',
+                                      marginBottom: 8,
+                                      overflowWrap: 'anywhere',
+                                    }}
+                                  >
+                                    {addStatus.text}
+                                  </div>
+                                )}
+                                {addOpen && (
+                                  <div
+                                    data-ss="add-exercise-panel"
+                                    style={{
+                                      marginBottom: 8,
+                                      display: 'flex',
+                                      flexDirection: 'column',
+                                      gap: 6,
+                                      background: 'rgba(255,255,255,0.04)',
+                                      border: '0.5px solid rgba(255,255,255,0.08)',
+                                      borderRadius: 8,
+                                      padding: '8px 10px',
+                                    }}
+                                  >
+                                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                                      <input
+                                        data-ss="add-exercise-search"
+                                        type="text"
+                                        value={addQuery}
+                                        onChange={(e) => setAddQuery(e.target.value)}
+                                        placeholder="Поиск упражнения (рус/англ)…"
+                                        aria-label="Поиск упражнения в каталоге"
+                                        autoComplete="off"
+                                        style={{
+                                          ...INPUT,
+                                          minHeight: 44,
+                                          padding: '8px 10px',
+                                          fontSize: 13,
+                                          flex: '1 1 170px',
+                                          minWidth: 0,
+                                        }}
+                                      />
+                                      <button
+                                        type="button"
+                                        data-ss="add-exercise-close"
+                                        aria-label="Закрыть добавление упражнения"
+                                        onClick={() => {
+                                          setAddFor(null);
+                                          setAddQuery('');
+                                        }}
+                                        style={{
+                                          ...BTN_SMALL,
+                                          minHeight: 44,
+                                          padding: '8px 12px',
+                                          fontSize: 12,
+                                          background: 'rgba(255,255,255,0.06)',
+                                          color: '#fff',
+                                        }}
+                                      >
+                                        ✕ Закрыть
+                                      </button>
+                                    </div>
+                                    {addResults.length === 0 ? (
+                                      <div
+                                        data-ss="add-exercise-empty"
+                                        style={{ fontSize: 11.5, color: TEXT_2, lineHeight: 1.45 }}
+                                      >
+                                        Ничего не найдено — попробуйте другое название
+                                      </div>
+                                    ) : (
+                                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                        {addResults.map((opt) => (
+                                          <button
+                                            key={opt.id}
+                                            type="button"
+                                            data-ss="add-exercise-option"
+                                            data-exercise-id={opt.id}
+                                            aria-label={`Добавить ${opt.name}`}
+                                            onClick={() => handleAddExerciseInSession(wk.week, sess.day, opt)}
+                                            style={{
+                                              ...BTN_SMALL,
+                                              minHeight: 44,
+                                              padding: '6px 10px',
+                                              fontSize: 12,
+                                              background: 'rgba(255,255,255,0.06)',
+                                              color: '#fff',
+                                              display: 'flex',
+                                              flexDirection: 'column',
+                                              alignItems: 'flex-start',
+                                              gap: 2,
+                                              textAlign: 'left',
+                                              maxWidth: '100%',
+                                            }}
+                                          >
+                                            <span style={{ fontWeight: 700 }}>{opt.name}</span>
+                                            <span
+                                              style={{
+                                                fontSize: 10,
+                                                fontWeight: 500,
+                                                color: TEXT_2,
+                                                lineHeight: 1.3,
+                                              }}
+                                            >
+                                              {opt.id}
+                                            </span>
+                                          </button>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </>
+                            );
+                          })()}
                           {sess.exercises.map((ex, exIdx) => {
                             const exKey = `${dayKey}-${exIdx}`;
                             const exOpen = !collapsedEx.has(exKey);
                             const replaceKey = `${wk.week}:${sess.day}:${ex.id}`;
+                            // Волна 17: 0-based вхождение среди дублей id в сессии (число
+                            // более ранних упражнений с тем же id) — правка/удаление дубля
+                            // из импортированного плана выбирает именно эту карточку.
+                            const occurrence = sess.exercises
+                              .slice(0, exIdx)
+                              .filter((prev) => prev.id === ex.id).length;
                             const replaceOpen = replaceFor === replaceKey;
-                            const removeOpen = removeFor === replaceKey;
+                            // Подтверждение удаления — per-вхождение: при дублях id иначе
+                            // панель открывалась бы сразу на всех карточках с тем же
+                            // replaceKey и можно было удалить не ту. replaceKey не меняем.
+                            const removeKey = occurrence === 0 ? replaceKey : `${replaceKey}#${occurrence}`;
+                            const removeOpen = removeFor === removeKey;
                             const why = exerciseWhy(ex.id);
                             const dist = (ex.workSets[0] as any)?.distanceM;
                             const cap = (ex.workSets[0] as any)?.timeCapS;
                             return (
                               <div
-                                key={ex.id}
+                                key={`${ex.id}-${exIdx}`}
                                 data-ss="exercise"
                                 style={{
                                   padding: '10px 12px',
@@ -2811,7 +3215,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         type="button"
                                         data-ss="apply-weeks"
                                         aria-label="Применить упражнение ко всем неделям"
-                                        onClick={() => applyExerciseToAllWeeks(wk.week, sess.day, ex)}
+                                        onClick={() => applyExerciseToAllWeeks(wk.week, sess.day, ex, occurrence)}
                                         style={{
                                           ...BTN_SMALL,
                                           minHeight: 44,
@@ -2830,7 +3234,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         aria-expanded={removeOpen}
                                         onClick={() => {
                                           setReplaceFor(null);
-                                          setRemoveFor((prev) => (prev === replaceKey ? null : replaceKey));
+                                          setAddFor(null);
+                                          setAddQuery('');
+                                          setRemoveFor((prev) => (prev === removeKey ? null : removeKey));
                                         }}
                                         style={{
                                           ...BTN_SMALL,
@@ -2848,6 +3254,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         type="button"
                                         onClick={() => {
                                           setRemoveFor(null);
+                                          setAddFor(null);
+                                          setAddQuery('');
                                           setReplaceFor((prev) => (prev === replaceKey ? null : replaceKey));
                                         }}
                                         aria-label={`Заменить: ${ex.name}`}
@@ -2886,7 +3294,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         <button
                                           type="button"
                                           data-ss="remove-exercise-ok"
-                                          onClick={() => confirmRemoveExercise(wk.week, sess.day, ex)}
+                                          onClick={() => confirmRemoveExercise(wk.week, sess.day, ex, occurrence)}
                                           style={{
                                             ...BTN_SMALL,
                                             minHeight: 44,

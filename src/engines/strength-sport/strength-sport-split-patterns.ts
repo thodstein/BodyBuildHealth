@@ -3,6 +3,7 @@
  * Ротация 7 дней, характер тяж/памп/лёг, sessionTag — доменные.
  */
 import type { StrengthSportMode } from './strength-sport.types';
+import { hasSpecialtyEquipment } from './strength-sport-pool.engine';
 
 export type SlotKind = 'тренировка' | 'отдых';
 export interface ScheduleDay {
@@ -28,7 +29,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'wl_3',
     name: 'ТА 3×/нед — база',
     mode: 'weightlifting',
-    rotationDays: 7, sessionsPerRotation: 3,
+    rotationDays: 7,
+    sessionsPerRotation: 3,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'snatch_day' },
       { kind: 'отдых', character: null },
@@ -45,7 +47,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'wl_2',
     name: 'ТА 2×/нед — минимум',
     mode: 'weightlifting',
-    rotationDays: 7, sessionsPerRotation: 2,
+    rotationDays: 7,
+    sessionsPerRotation: 2,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'snatch_day' },
       { kind: 'отдых', character: null },
@@ -62,7 +65,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'wl_4',
     name: 'ТА 4×/нед — расширенный',
     mode: 'weightlifting',
-    rotationDays: 7, sessionsPerRotation: 4,
+    rotationDays: 7,
+    sessionsPerRotation: 4,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'snatch_day' },
       { kind: 'тренировка', character: 'тяж', sessionTag: 'clean_day' },
@@ -79,7 +83,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'wl_5',
     name: 'ТА 5×/нед — частота',
     mode: 'weightlifting',
-    rotationDays: 7, sessionsPerRotation: 5,
+    rotationDays: 7,
+    sessionsPerRotation: 5,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'snatch_day' },
       { kind: 'тренировка', character: 'тяж', sessionTag: 'clean_day' },
@@ -96,7 +101,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'wl_6',
     name: 'ТА 6×/нед — сборная',
     mode: 'weightlifting',
-    rotationDays: 7, sessionsPerRotation: 6,
+    rotationDays: 7,
+    sessionsPerRotation: 6,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'snatch_day' },
       { kind: 'тренировка', character: 'тяж', sessionTag: 'clean_day' },
@@ -114,7 +120,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'sm_3',
     name: 'Стронг 3×/нед — база',
     mode: 'strongman',
-    rotationDays: 7, sessionsPerRotation: 3,
+    rotationDays: 7,
+    sessionsPerRotation: 3,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'overhead_day' },
       { kind: 'отдых', character: null },
@@ -131,7 +138,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'sm_4',
     name: 'Стронг 4×/нед — объём',
     mode: 'strongman',
-    rotationDays: 7, sessionsPerRotation: 4,
+    rotationDays: 7,
+    sessionsPerRotation: 4,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'overhead_day' },
       { kind: 'тренировка', character: 'тяж', sessionTag: 'deadlift_day' },
@@ -148,7 +156,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'sm_2',
     name: 'Стронг 2×/нед — минимум',
     mode: 'strongman',
-    rotationDays: 7, sessionsPerRotation: 2,
+    rotationDays: 7,
+    sessionsPerRotation: 2,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'overhead_day' },
       { kind: 'отдых', character: null },
@@ -168,7 +177,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'sm_5',
     name: 'Стронг 5×/нед — объём + жим',
     mode: 'strongman',
-    rotationDays: 7, sessionsPerRotation: 5,
+    rotationDays: 7,
+    sessionsPerRotation: 5,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'overhead_day' },
       { kind: 'тренировка', character: 'тяж', sessionTag: 'deadlift_day' },
@@ -186,7 +196,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'sm_6',
     name: 'Стронг 6×/нед — максимум частоты',
     mode: 'strongman',
-    rotationDays: 7, sessionsPerRotation: 6,
+    rotationDays: 7,
+    sessionsPerRotation: 6,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'overhead_day' },
       { kind: 'тренировка', character: 'тяж', sessionTag: 'deadlift_day' },
@@ -207,7 +218,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'hyb_2',
     name: 'Гибрид 2×/нед — минимум',
     mode: 'hybrid',
-    rotationDays: 7, sessionsPerRotation: 2,
+    rotationDays: 7,
+    sessionsPerRotation: 2,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'oly_day' },
       { kind: 'отдых', character: null },
@@ -224,7 +236,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'hyb_3',
     name: 'Гибрид 3×/нед',
     mode: 'hybrid',
-    rotationDays: 7, sessionsPerRotation: 3,
+    rotationDays: 7,
+    sessionsPerRotation: 3,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'oly_day' },
       { kind: 'отдых', character: null },
@@ -241,7 +254,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'hyb_4',
     name: 'Гибрид 4×/нед',
     mode: 'hybrid',
-    rotationDays: 7, sessionsPerRotation: 4,
+    rotationDays: 7,
+    sessionsPerRotation: 4,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'snatch_day' },
       { kind: 'тренировка', character: 'тяж', sessionTag: 'clean_day' },
@@ -259,7 +273,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'hyb_5',
     name: 'Гибрид 5×/нед',
     mode: 'hybrid',
-    rotationDays: 7, sessionsPerRotation: 5,
+    rotationDays: 7,
+    sessionsPerRotation: 5,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'snatch_day' },
       { kind: 'тренировка', character: 'тяж', sessionTag: 'clean_day' },
@@ -276,7 +291,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'hyb_6',
     name: 'Гибрид 6×/нед',
     mode: 'hybrid',
-    rotationDays: 7, sessionsPerRotation: 6,
+    rotationDays: 7,
+    sessionsPerRotation: 6,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'snatch_day' },
       { kind: 'тренировка', character: 'тяж', sessionTag: 'clean_day' },
@@ -294,7 +310,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'wl_rolling_3_1',
     name: 'ТА Rolling 3/1',
     mode: 'weightlifting',
-    rotationDays: 4, sessionsPerRotation: 3,
+    rotationDays: 4,
+    sessionsPerRotation: 3,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'snatch_day' },
       { kind: 'тренировка', character: 'тяж', sessionTag: 'clean_day' },
@@ -308,7 +325,8 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     id: 'sm_rolling_3_1',
     name: 'Стронг Rolling 3/1',
     mode: 'strongman',
-    rotationDays: 4, sessionsPerRotation: 3,
+    rotationDays: 4,
+    sessionsPerRotation: 3,
     schedule: [
       { kind: 'тренировка', character: 'тяж', sessionTag: 'overhead_day' },
       { kind: 'тренировка', character: 'тяж', sessionTag: 'deadlift_day' },
@@ -321,11 +339,11 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
 ];
 
 export function getStrengthSportPattern(id: string): StrengthSportPattern | undefined {
-  return STRENGTH_SPORT_PATTERNS.find(p => p.id === id);
+  return STRENGTH_SPORT_PATTERNS.find((p) => p.id === id);
 }
 
 export function patternsForMode(mode: StrengthSportMode): StrengthSportPattern[] {
-  return STRENGTH_SPORT_PATTERNS.filter(p => p.mode === mode || p.mode === 'any');
+  return STRENGTH_SPORT_PATTERNS.filter((p) => p.mode === mode || p.mode === 'any');
 }
 
 /**
@@ -336,30 +354,39 @@ export const isRollingPattern = (p: StrengthSportPattern): boolean => p.rotation
 
 /** Среднее число сессий в календарной неделе для паттерна (5.25 для rolling 3/1). */
 export const weeklySessionEquivalent = (p: StrengthSportPattern): number =>
-  Math.round((p.sessionsPerRotation * 7 / p.rotationDays) * 100) / 100;
+  Math.round(((p.sessionsPerRotation * 7) / p.rotationDays) * 100) / 100;
 
-export function recommendStrengthSportPattern(mode: StrengthSportMode, daysPerWeek: number, level: string, goal?: string, equipment?: string[]): StrengthSportPattern {
+export function recommendStrengthSportPattern(
+  mode: StrengthSportMode,
+  daysPerWeek: number,
+  level: string,
+  goal?: string,
+  equipment?: string[],
+): StrengthSportPattern {
   const pool = patternsForMode(mode);
   // PRO: goal учитывается (technique нужен 4×, peaking 3×), equipment без specialty не рекомендует SM 3×
-  let scored = pool.map(p => {
+  let scored = pool.map((p) => {
     let score = 0;
     if (p.sessionsPerRotation === daysPerWeek) score += 10;
     else score -= Math.abs(p.sessionsPerRotation - daysPerWeek) * 2;
     if (p.level.includes(level)) score += 5;
     if (goal === 'technique' && p.sessionsPerRotation >= 4) score += 3;
     if (goal === 'peaking' && p.sessionsPerRotation <= 4) score += 2;
-    const hasSpecialty = equipment?.includes('other') || equipment?.includes('specialty') || (equipment && equipment.length === 0);
+    const hasSpecialty = hasSpecialtyEquipment(equipment);
     if (!hasSpecialty && p.mode === 'strongman' && p.sessionsPerRotation >= 3) score -= 3;
     if (hasSpecialty && p.mode === 'strongman') score += 1;
     return { p, score };
   });
-  scored.sort((a,b)=> b.score - a.score);
+  scored.sort((a, b) => b.score - a.score);
   if (scored.length) return scored[0].p;
   let best = pool[0];
   let bestDiff = Math.abs(pool[0].sessionsPerRotation - daysPerWeek);
   for (const p of pool) {
     const d = Math.abs(p.sessionsPerRotation - daysPerWeek);
-    if (d < bestDiff) { best = p; bestDiff = d; }
+    if (d < bestDiff) {
+      best = p;
+      bestDiff = d;
+    }
   }
   return best;
 }
@@ -367,9 +394,11 @@ export function recommendStrengthSportPattern(mode: StrengthSportMode, daysPerWe
 export function validateStrengthSportPatterns(): string[] {
   const errs: string[] = [];
   for (const p of STRENGTH_SPORT_PATTERNS) {
-    if (p.schedule.length !== p.rotationDays) errs.push(`${p.id}: schedule.length ${p.schedule.length} !== rotationDays ${p.rotationDays}`);
-    const training = p.schedule.filter(d => d.kind === 'тренировка').length;
-    if (training !== p.sessionsPerRotation) errs.push(`${p.id}: training ${training} !== sessionsPerRotation ${p.sessionsPerRotation}`);
+    if (p.schedule.length !== p.rotationDays)
+      errs.push(`${p.id}: schedule.length ${p.schedule.length} !== rotationDays ${p.rotationDays}`);
+    const training = p.schedule.filter((d) => d.kind === 'тренировка').length;
+    if (training !== p.sessionsPerRotation)
+      errs.push(`${p.id}: training ${training} !== sessionsPerRotation ${p.sessionsPerRotation}`);
   }
   return errs;
 }

@@ -982,6 +982,40 @@ export function searchInstructionIds(query: string, opts?: { limit?: number }): 
   return out;
 }
 
+const FORMAT_CATEGORY_RU: Record<string, string> = {
+  powerlifting: 'пауэрлифтинг',
+  bodybuilding: 'бодибилдинг',
+  weightlifting: 'тяжёлая атлетика',
+  strongman: 'силовой экстрим',
+  accessory: 'вспомогательное',
+  rehab: 'реабилитация',
+  cardio: 'кардио',
+  conditioning: 'кондиционирование',
+};
+const FORMAT_RISK_RU: Record<string, string> = { low: 'низкий', medium: 'средний', high: 'высокий' };
+const FORMAT_MUSCLE_GROUP_RU: Record<string, string> = {
+  chest: 'грудь',
+  back: 'спина',
+  legs: 'ноги',
+  shoulders: 'плечи',
+  arms: 'руки',
+  core: 'кор',
+};
+const FORMAT_JOINT_KEYS = ['knee', 'hip', 'spine', 'shoulder', 'elbow', 'ankle'] as const;
+const FORMAT_JOINT_LABELS: Record<string, string> = {
+  knee: 'колено',
+  hip: 'бедро',
+  spine: 'спина',
+  shoulder: 'плечо',
+  elbow: 'локоть',
+  ankle: 'голеностоп',
+  wrist: 'запястье',
+};
+
+function cleanList(values?: string[] | null): string[] {
+  return (values || []).map((v) => String(v ?? '').trim()).filter(Boolean);
+}
+
 /** Человекочитаемый текст инструкции для копирования/печати. */
 export function formatExerciseInstruction(instr: SSExerciseInstruction): string {
   const lines: string[] = [];
@@ -1010,6 +1044,95 @@ export function formatExerciseInstruction(instr: SSExerciseInstruction): string 
   if (filledProfile.length > 0) {
     filledProfile.forEach(([label, value]) => lines.push(`${label}: ${value.trim()}`));
   }
+  // Отдых из opts плана (если передан) — без выдуманных чисел.
+  const restSeconds =
+    typeof instr.restSeconds === 'number' && Number.isFinite(instr.restSeconds) && instr.restSeconds > 0
+      ? instr.restSeconds
+      : null;
+  if (restSeconds !== null) lines.push(`Отдых: ${restSeconds} с`);
+
+  // Биомеханика — только непустые поля справочника, детерминированный порядок.
+  const biomech = instr.biomech || null;
+  if (biomech) {
+    const bioLines: string[] = [];
+    const category = String(biomech.category || '').trim();
+    if (category) bioLines.push(`Категория: ${FORMAT_CATEGORY_RU[category] || category}`);
+    if (typeof biomech.difficulty === 'number' && Number.isFinite(biomech.difficulty)) {
+      bioLines.push(`Сложность: ${biomech.difficulty}/5`);
+    }
+    if (typeof biomech.cnsDemand === 'number' && Number.isFinite(biomech.cnsDemand)) {
+      bioLines.push(`CNS: ${biomech.cnsDemand}/5`);
+    }
+    const risk = String(biomech.riskProfile || '').trim();
+    if (risk) bioLines.push(`Риск: ${FORMAT_RISK_RU[risk] || risk}`);
+    if (biomech.jointStress) {
+      const stress = biomech.jointStress as Record<string, unknown>;
+      const jointPairs: string[] = [];
+      const seen = new Set<string>();
+      for (const key of [...FORMAT_JOINT_KEYS, ...Object.keys(stress).sort()]) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const value = stress[key];
+        if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+          jointPairs.push(`${FORMAT_JOINT_LABELS[key] || key} ${value}/10`);
+        }
+      }
+      if (jointPairs.length > 0) bioLines.push(`Нагрузка на суставы: ${jointPairs.join(' · ')}`);
+    }
+    const primary = cleanList(biomech.primaryMuscles);
+    if (primary.length > 0) bioLines.push(`Первичные мышцы: ${primary.join(', ')}`);
+    const secondary = cleanList(biomech.secondaryMuscles);
+    if (secondary.length > 0) bioLines.push(`Вторичные мышцы: ${secondary.join(', ')}`);
+    const stabilizers = cleanList(biomech.stabilizers);
+    if (stabilizers.length > 0) bioLines.push(`Стабилизаторы: ${stabilizers.join(', ')}`);
+    if (biomech.romRequirements) {
+      const romRaw = biomech.romRequirements as Record<string, unknown>;
+      const keys = Object.keys(romRaw);
+      const ordered = [
+        ...FORMAT_JOINT_KEYS.filter((k) => keys.includes(k)),
+        ...keys.filter((k) => !(FORMAT_JOINT_KEYS as readonly string[]).includes(k)).sort(),
+      ];
+      const romPairs: string[] = [];
+      for (const key of ordered) {
+        const value = romRaw[key];
+        if (typeof value === 'number' && Number.isFinite(value)) {
+          romPairs.push(`${FORMAT_JOINT_LABELS[key] || key}: ${value}°`);
+        }
+      }
+      if (romPairs.length > 0) bioLines.push(`ROM: ${romPairs.join(' · ')}`);
+    }
+    const bioCues = cleanList(biomech.techniqueCues);
+    if (bioCues.length > 0) bioLines.push(`Cue справочника: ${bioCues.join(' → ')}`);
+    const subs = cleanList(biomech.substitutions).map((sub) => (KNOWN_SET.has(sub) ? knownName(sub) : sub));
+    if (subs.length > 0) bioLines.push(`Замены: ${subs.join(', ')}`);
+    if (bioLines.length > 0) {
+      lines.push('Биомеханика (справочник):');
+      bioLines.forEach((line) => lines.push(line));
+    }
+  }
+
+  // Целевая мышца — MMC/cues/ошибки из справочника, только непустые поля.
+  const target = instr.targetMuscle || null;
+  if (target) {
+    const targetLines: string[] = [];
+    const nameRu = String(target.nameRu || '').trim();
+    const group = String(target.group || '').trim();
+    if (nameRu || group) {
+      const groupRu = group ? FORMAT_MUSCLE_GROUP_RU[group] || group : '';
+      targetLines.push([nameRu, groupRu].filter(Boolean).join(' · '));
+    }
+    const mmc = String(target.mmc || '').trim();
+    if (mmc) targetLines.push(`MMC: ${mmc}`);
+    const targetCues = cleanList(target.techniqueCues);
+    if (targetCues.length > 0) targetLines.push(`Cue справочника: ${targetCues.join(' → ')}`);
+    const targetMistakes = cleanList(target.commonMistakes);
+    if (targetMistakes.length > 0) targetLines.push(`Ошибки справочника: ${targetMistakes.join('; ')}`);
+    if (targetLines.length > 0) {
+      lines.push('Целевая мышца (справочник):');
+      targetLines.forEach((line) => lines.push(line));
+    }
+  }
+
   if (instr.safety && instr.safety.length > 0) lines.push(`Безопасность: ${instr.safety.join(' ')}`);
   lines.push(`Источник: ${instr.sourceNote} · ${evidenceTagText(instr.evidence)}`);
   return lines.join('\n');

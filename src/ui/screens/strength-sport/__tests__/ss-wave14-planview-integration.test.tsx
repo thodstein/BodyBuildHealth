@@ -372,7 +372,7 @@ const LIVE_VALIDATION_NOTE =
 function liveValidationPlan(): StrengthSportPlan {
   const plan = replacePlan();
   const ex = plan.weeksData[0].sessions[0].exercises[0];
-  ex.sets = 3; // workSets.length = 2 → ошибка живой проверки
+  ex.sets = 3; // workSets.length = 2 → ошибка живой проверки; пересчёт недели идёт по workSets (2)
   (plan.weeksData[0] as any).totalSets = 0;
   (plan.weeksData[0] as any).totalTonnage = 0;
   return plan;
@@ -385,7 +385,7 @@ describe('Волна 14/15: PlanView — блок живой проверки п
     expect(live.errors.length).toBe(1);
     expect(live.errors[0]).toContain('sets=3 ≠ workSets.length=2');
     expect(live.warnings.length).toBe(2);
-    expect(live.warnings.join(' | ')).toContain('totalSets=0 ≠ пересчёт 3');
+    expect(live.warnings.join(' | ')).toContain('totalSets=0 ≠ пересчёт 2');
     expect(live.warnings.join(' | ')).toContain('totalTonnage=0 ≠ пересчёт 720');
 
     const { container } = renderView(plan);
@@ -394,7 +394,7 @@ describe('Волна 14/15: PlanView — блок живой проверки п
     const txt = textOf(block);
     expect(txt).toContain(`Проверка плана: ошибок ${live.errors.length} · предупреждений ${live.warnings.length}`);
     expect(txt).toContain('sets=3 ≠ workSets.length=2');
-    expect(txt).toContain('totalSets=0 ≠ пересчёт 3');
+    expect(txt).toContain('totalSets=0 ≠ пересчёт 2');
     const note = block!.querySelector('[data-ss="plan-validation-note"]') as HTMLElement | null;
     expect(note).toBeTruthy();
     expect(note!.textContent).toBe(LIVE_VALIDATION_NOTE);
@@ -406,7 +406,7 @@ describe('Волна 14/15: PlanView — блок живой проверки п
     expect(warnRow).toBeTruthy();
     expect(textOf(warnRow)).toContain('⚠');
     // Предупреждение движка показывается один раз (старые отдельные баннеры убраны).
-    expect((container.textContent || '').split('totalSets=0 ≠ пересчёт 3').length - 1).toBe(1);
+    expect((container.textContent || '').split('totalSets=0 ≠ пересчёт 2').length - 1).toBe(1);
     // Статический баннер проверки не создаёт live-region (role=status) — только динамический msg.
     expect(block!.querySelector('[role="status"]')).toBeNull();
   });

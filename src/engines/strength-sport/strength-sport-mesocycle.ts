@@ -36,12 +36,14 @@ export function applyMesocycleProgression(prev: StrengthSportPlan, nextInput: an
   // а не plan.validation: refreshStrengthSportDerived перезаписывает validation живой
   // структурной проверкой, и build/finalize warnings (ratio/volume/taper/оборудование)
   // там исчезают. Старые планы без поля — fallback на validation.warnings как раньше.
-  // Только массивы: строка/число/объект в buildWarnings не должны считаться длиной.
-  const bw = Array.isArray(prev.buildWarnings)
-    ? prev.buildWarnings
-    : Array.isArray(prev.validation?.warnings)
-      ? prev.validation.warnings
-      : [];
+  // Только непустой массив: строка/число/объект и пустой [] (импорт/старые данные/край
+  // finalize) не должны отключать fallback на validation.warnings.
+  const bw =
+    Array.isArray(prev.buildWarnings) && prev.buildWarnings.length
+      ? prev.buildWarnings
+      : Array.isArray(prev.validation?.warnings)
+        ? prev.validation.warnings
+        : [];
   const buildWarnCount = bw.length;
   const hasDangerous = (prev as any).inputSnapshot?.acwr?.zone === 'dangerous';
   const hasTaperFail = prev.rationale?.some((r: string) => r.includes('перебор') || r.includes('> MRV'));

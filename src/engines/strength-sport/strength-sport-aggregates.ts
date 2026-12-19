@@ -6,26 +6,71 @@
  */
 import type { StrengthSportExercise, StrengthSportWeek } from './strength-sport.types';
 
+function finiteNum(v: unknown): number | null {
+  if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Плановое число сетов упражнения ТА/стронга: длина workSets-массива,
+ * иначе конечное целое `sets` ≥ 0 (дробные/NaN/Infinity/отрицательные → 0).
+ * Общая политика для recomputeWeekTotals, weekPlannedStats (buildWeekProgress)
+ * и planned-агрегации log-progress.
+ */
+export function plannedSetsForExerciseSS(ex: unknown): number {
+  if (!ex || typeof ex !== 'object' || Array.isArray(ex)) return 0;
+  const e = ex as { workSets?: unknown; sets?: unknown };
+  if (Array.isArray(e.workSets)) return e.workSets.length;
+  const n = finiteNum(e.sets);
+  return n !== null && Number.isInteger(n) && n >= 0 ? n : 0;
+}
+
+/**
+ * Плановый тоннаж упражнения ТА/стронга: только валидные workSets
+ * (конечные weight>0 и reps>0). Если workSets — массив (в т.ч. пустой `[]`),
+ * тоннаж считается только по нему: пустой массив → 0 (та же семантика, что
+ * plannedSetsForExerciseSS: 0 сетов ↔ 0 тоннажа). Legacy-фолбэк
+ * sets*reps*weight — только когда workSets отсутствует/не массив (undefined/null).
+ */
+export function plannedTonnageForExerciseSS(ex: unknown): number {
+  if (!ex || typeof ex !== 'object' || Array.isArray(ex)) return 0;
+  const e = ex as { workSets?: unknown; sets?: unknown; reps?: unknown; weight?: unknown };
+  if (Array.isArray(e.workSets)) {
+    let tonnage = 0;
+    for (const raw of e.workSets) {
+      if (!raw || typeof raw !== 'object') continue;
+      const s = raw as { weight?: unknown; reps?: unknown };
+      const w = finiteNum(s.weight);
+      const r = finiteNum(s.reps);
+      if (w !== null && r !== null && w > 0 && r > 0) tonnage += w * r;
+    }
+    return tonnage;
+  }
+  // workSets отсутствует/не массив — legacy-фолбэк по полям упражнения.
+  const setsRaw = finiteNum(e.sets);
+  const sets = setsRaw !== null && Number.isInteger(setsRaw) && setsRaw > 0 ? setsRaw : 0;
+  const reps = finiteNum(e.reps);
+  const weight = finiteNum(e.weight);
+  if (sets > 0 && reps !== null && reps > 0 && weight !== null && weight > 0) return sets * reps * weight;
+  return 0;
+}
+
 export function recomputeWeekTotals(wk: StrengthSportWeek): void {
   if (!wk || typeof wk !== 'object') return;
   let sets = 0;
   let tonnage = 0;
   // Устойчивость к структурно битому плану (живая валидация проверяет его до пересчёта):
   // null/не-массивы в sessions/exercises/workSets и null-элементы пропускаются, а не бросают TypeError.
+  // Единая политика planned sets/тоннажа — та же, что в buildWeekProgress и log-progress.
   const sessions = Array.isArray(wk.sessions) ? wk.sessions : [];
   for (const s of sessions) {
     if (!s || typeof s !== 'object') continue;
     const exercises = Array.isArray(s.exercises) ? s.exercises : [];
     for (const e of exercises) {
       if (!e || typeof e !== 'object') continue;
-      sets += Math.max(0, Number(e.sets) || 0);
-      const workSets = Array.isArray(e.workSets) ? e.workSets : [];
-      for (const ws of workSets) {
-        if (!ws || typeof ws !== 'object') continue;
-        const w = Number(ws.weight);
-        const r = Number(ws.reps);
-        if (Number.isFinite(w) && Number.isFinite(r) && w > 0 && r > 0) tonnage += w * r;
-      }
+      sets += plannedSetsForExerciseSS(e);
+      tonnage += plannedTonnageForExerciseSS(e);
     }
   }
   wk.totalSets = sets;

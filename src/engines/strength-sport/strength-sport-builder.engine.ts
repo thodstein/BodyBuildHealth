@@ -87,6 +87,7 @@ import {
   isStrong,
   STRONG_FALLBACK,
   filterPool,
+  hasSpecialtyEquipment,
   gentleFactor,
   basePmFor,
   usedPlaceholderKeysForPlan,
@@ -519,6 +520,8 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
   const level = (input.level as string) || 'intermediate';
   const mode = input.mode || 'weightlifting';
   const goal = input.goal || 'strength';
+  // Единая семантика спецснарядов (pool + builder): 'other' и legacy-алиасы.
+  const hasSpecEquip = hasSpecialtyEquipment(input.equipment);
   // PRO-гейты (Nov 2026): готовность новичка, masters, женский скрининг.
   const readiness =
     mode === 'weightlifting' && level === 'beginner'
@@ -837,7 +840,8 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
             'circus_db_medley',
           ].includes(id);
         const missingCarryContest = contestIds.filter(
-          (id: string) => isCarryEvent(id) && !chosen.includes(id) && (pool.includes(id) || EVENT_META[id]),
+          (id: string) =>
+            isCarryEvent(id) && !chosen.includes(id) && (pool.includes(id) || (hasSpecEquip && EVENT_META[id])),
         );
         for (const cid of missingCarryContest.slice(0, 2)) {
           // заменяем generic carry на contest carry если нужно
@@ -866,7 +870,9 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
             else chosen[chosen.length - 1] = cid;
           }
         }
-        const missingStoneContest = contestIds.filter((id: string) => isStoneContest(id) && !chosen.includes(id));
+        const missingStoneContest = contestIds.filter(
+          (id: string) => isStoneContest(id) && !chosen.includes(id) && (hasSpecEquip || pool.includes(id)),
+        );
         for (const cid of missingStoneContest.slice(0, 1)) {
           const hasContestStone = chosen.some((id) => contestIds.includes(id) && isStoneContest(id));
           if (hasContestStone) break;
@@ -880,7 +886,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
               continue;
             }
           } else if (chosen.some(isStoneContest)) break;
-          if (!chosen.includes(cid) && (pool.includes(cid) || EVENT_META[cid])) {
+          if (!chosen.includes(cid) && (pool.includes(cid) || (hasSpecEquip && EVENT_META[cid]))) {
             const pushIdx = chosen.findIndex((id) =>
               [
                 'tire_flip',
@@ -987,7 +993,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
             ].includes(id),
           );
         for (const did of dlContest) {
-          if (!chosen.includes(did) && (pool.includes(did) || EVENT_META[did])) {
+          if (!chosen.includes(did) && (pool.includes(did) || (hasSpecEquip && EVENT_META[did]))) {
             const repIdx = chosen.findIndex(
               (id) =>
                 ![
@@ -1188,9 +1194,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
               : 'вес — прокси сопротивления; укажите вес саней в ПМ';
           techniqueNote = techniqueNote ? `${techniqueNote} · ${note}` : note;
         }
-        const eqFallback = (input.equipment || []).map((s: string) => String(s).toLowerCase());
-        const hasSpec = eqFallback.includes('other') || eqFallback.includes('specialty') || eqFallback.length === 0;
-        if (!hasSpec && isStrong(id)) {
+        if (!hasSpecEquip && isStrong(id)) {
           const coeff = (STRONG_FALLBACK_COEFF as any)[id];
           if (coeff && coeff !== 1 && coeff < 0.86) {
             const fallbackNote = `(замена: вес ×${coeff} без снаряда)`;
@@ -1374,8 +1378,14 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
               );
             }
           } else {
-            const condExId = cond.system === 'alactic' ? 'sled_push_sprint' : 'tire_flip';
+            // Без спецснарядов (сани/покрышка) кондиция не подменяется ими молча:
+            // bodyweight-прыжок из SS_EX_META; cond_day остаётся, чтобы finalize
+            // не инжектил сани/покрышку в неделю.
+            const condExId = !hasSpecEquip ? 'box_jump' : cond.system === 'alactic' ? 'sled_push_sprint' : 'tire_flip';
             const condMeta = getExerciseMeta(condExId) || { name: cond.protocol, group: 'legs', pattern: 'carry' };
+            const condComment = hasSpecEquip
+              ? `Кондиция ${cond.system}: ${cond.protocol} ${cond.durationMin}′ RPE${cond.rpe} · ${cond.note}`
+              : `Кондиция ${cond.system} без спецснаряда: ${cond.protocol} ${cond.durationMin}′ RPE${cond.rpe} · собственный вес (прыжки/спринт), не сани/покрышка`;
             const condSets = 3;
             const ws = {
               reps: cond.system === 'lactic' ? 1 : condSets,
@@ -1400,7 +1410,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
               warmupSets: [],
               tempo: 'X-0-X-0',
               restSeconds: cond.restS || 60,
-              comment: `Кондиция ${cond.system}: ${cond.protocol} ${cond.durationMin}′ RPE${cond.rpe} · ${cond.note}`,
+              comment: condComment,
             };
             sessions.push({
               day: 7,
@@ -1708,9 +1718,8 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
     warnings.push('CRITICAL diagnostic gate: объём ×0.85 RIR+1 (score≤49)');
   }
 
-  // Спец-снаряды без оборудования
-  const hasSpecialty = (input.equipment || []).includes('other') || (input.equipment || []).length === 0;
-  if (!hasSpecialty && mode !== 'weightlifting') {
+  // Спец-снаряды без оборудования (единая семантика с pool: 'other' + legacy-алиасы)
+  if (!hasSpecEquip && mode !== 'weightlifting') {
     const hasStrongEx = weeksData.some((w) => w.sessions.some((s) => s.exercises.some((e) => isStrong(e.id))));
     if (hasStrongEx) warnings.push('Нет спец-снарядов (лог/йок/камни) — стронг-ивенты заменены на штангу/фермер.');
   }

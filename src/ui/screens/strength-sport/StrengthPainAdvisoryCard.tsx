@@ -29,6 +29,8 @@ import {
   Highlight,
   Badge,
   BTN_SMALL,
+  CHIP,
+  CHIP_ACTIVE,
   TEXT_3,
 } from './StrengthUI';
 
@@ -187,13 +189,37 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
   const gateTone = gate.level === 'stop' ? 'warn' : gate.level === 'caution' ? 'strong' : 'ok';
   const returnTone = flagsResult.active || painVerdict.level === 'red' ? 'warn' : 'info';
 
+  const notifyPainUpdated = () => {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('he-ss-pain-updated'));
+  };
+
   const saveMark = () => {
     try {
       localStorage.setItem(SS_PAIN_LOG_KEY, JSON.stringify(state));
       setSaveStatus('Отметка сохранена');
+      notifyPainUpdated();
     } catch {
       setSaveStatus('Не удалось сохранить отметку (хранилище недоступно)');
     }
+  };
+
+  // Первое взаимодействие со слайдером из «не заполнено» фиксирует текущее значение
+  // (включая 0/10 — иначе браузер не шлёт change и замер остаётся null).
+  const handleRangeArmFromNull = (
+    current: number | null,
+    apply: (v: number) => void,
+    e: React.PointerEvent<HTMLInputElement> | React.KeyboardEvent<HTMLInputElement>,
+  ) => {
+    if (current != null) return;
+    if (e.type === 'keydown') {
+      const key = (e as React.KeyboardEvent<HTMLInputElement>).key;
+      if (key === 'Home') apply(0);
+      else if (key === 'End') apply(10);
+      else if (key === 'ArrowRight' || key === 'ArrowUp' || key === 'PageUp') apply(Math.min(10, 1));
+      else if (key === 'ArrowLeft' || key === 'ArrowDown' || key === 'PageDown') apply(0);
+      return;
+    }
+    apply(painScore010((e as React.PointerEvent<HTMLInputElement>).currentTarget.value) ?? 0);
   };
 
   const numColor = (v: number | null) => (v == null ? TEXT_3 : v > 5 ? '#FF9F0A' : '#30D158');
@@ -259,12 +285,24 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
                   max={10}
                   step={1}
                   value={state.during010 ?? 0}
+                  onPointerDown={(e) => handleRangeArmFromNull(state.during010, (v) => patch({ during010: v }), e)}
+                  onKeyDown={(e) => handleRangeArmFromNull(state.during010, (v) => patch({ during010: v }), e)}
                   onChange={(e) => patch({ during010: painScore010(e.target.value) })}
                   style={{ flex: 1, minHeight: 44 }}
                 />
                 <Highlight color={numColor(state.during010)}>
                   {state.during010 == null ? '—' : state.during010}
                 </Highlight>
+                <button
+                  type="button"
+                  data-ss="pain-during-zero"
+                  aria-label="Боль во время нагрузки: 0 — боли нет"
+                  aria-pressed={state.during010 === 0}
+                  onClick={() => patch({ during010: 0 })}
+                  style={{ ...(state.during010 === 0 ? CHIP_ACTIVE : CHIP), minHeight: 44 }}
+                >
+                  0 — боли нет
+                </button>
                 <button
                   type="button"
                   data-ss="pain-during-reset"
@@ -289,12 +327,28 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
                   max={10}
                   step={1}
                   value={state.nextMorning010 ?? 0}
+                  onPointerDown={(e) =>
+                    handleRangeArmFromNull(state.nextMorning010, (v) => patch({ nextMorning010: v }), e)
+                  }
+                  onKeyDown={(e) =>
+                    handleRangeArmFromNull(state.nextMorning010, (v) => patch({ nextMorning010: v }), e)
+                  }
                   onChange={(e) => patch({ nextMorning010: painScore010(e.target.value) })}
                   style={{ flex: 1, minHeight: 44 }}
                 />
                 <Highlight color={numColor(state.nextMorning010)}>
                   {state.nextMorning010 == null ? '—' : state.nextMorning010}
                 </Highlight>
+                <button
+                  type="button"
+                  data-ss="pain-morning-zero"
+                  aria-label="Боль на следующее утро: 0 — боли нет"
+                  aria-pressed={state.nextMorning010 === 0}
+                  onClick={() => patch({ nextMorning010: 0 })}
+                  style={{ ...(state.nextMorning010 === 0 ? CHIP_ACTIVE : CHIP), minHeight: 44 }}
+                >
+                  0 — боли нет
+                </button>
                 <button
                   type="button"
                   data-ss="pain-morning-reset"
@@ -306,6 +360,9 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
                 </button>
               </div>
             </Field>
+            <div data-ss="pain-reset-note" style={noteStyle}>
+              Сброс применится к сохранённой отметке после «Сохранить отметку».
+            </div>
             <div style={chipRow}>
               <ChipToggle
                 active={state.nightPain}

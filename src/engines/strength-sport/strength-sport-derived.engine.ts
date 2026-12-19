@@ -4,11 +4,12 @@
  * веса, которых в плане уже нет.
  *
  * Чистый движок: не читает storage/UI, не мутирует weeksData; меняет только
- * strongmanMock (из фактической mock-недели), mockMeet (IWF 3+3 из фактических
- * заявок недели), прогноз, wlMeetPlan, аудиты и живую validation (волна 15).
+ * strongmanMock (из фактической mock-недели или проекция по ПМ), mockMeet
+ * (IWF 3+3 из фактических заявок недели или проекция по ПМ), прогноз, wlMeetPlan,
+ * аудиты и живую validation (волна 15).
  */
-import { buildStrongmanMockFromWeek } from './strength-sport-sm-mock.engine';
-import { mockMeetFromExplicitWeek } from './strength-sport-ta-mock.engine';
+import { buildStrongmanMock, buildStrongmanMockFromWeek } from './strength-sport-sm-mock.engine';
+import { buildMockMeet, mockMeetFromExplicitWeek } from './strength-sport-ta-mock.engine';
 import { buildWLMeetPlan } from './strength-sport-attempts.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
 import { auditInol } from './strength-sport-ta-inol.engine';
@@ -18,50 +19,8 @@ import { checkStrengthSportPlanLive } from './strength-sport-plan-validate.engin
 import type { StrengthSportPlan } from './strength-sport.types';
 
 export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSportPlan {
-  // Стронг-mock: только если у сводки есть неделя-источник. Projection по ПМ
-  // (week === undefined) от правки сетов не зависит.
-  if (plan.strongmanMock?.week) {
-    const week = plan.weeksData.find((w) => w.week === plan.strongmanMock!.week);
-    plan.strongmanMock = buildStrongmanMockFromWeek(week, plan.workMax, plan.strongmanMock.strategy);
-  }
-
-  // Сохранённые планы до 2026-12 не имеют mockMeetWeek: бэкфиллим из card.week,
-  // иначе первый же refresh с null потеряет неделю навсегда.
-  if (plan.mockMeetWeek == null && plan.mockMeet?.week != null) plan.mockMeetWeek = plan.mockMeet.week;
-
-  // IWF mockMeet: неделя-источник — у самой карточки или на уровне плана (после
-  // временного mockMeet=null). Fallback-проекция по ПМ (недели нет) от правки
-  // сетов не зависит. Нет 3+3 синглов — карточка честно гаснет, но mockMeetWeek
-  // сохраняется: вернут вес — вернётся и карточка.
-  const prevMockMeet = plan.mockMeet;
-  const mockWeekNo = plan.mockMeet?.week ?? plan.mockMeetWeek;
-  if (mockWeekNo != null) {
-    const week = plan.weeksData.find((w) => w.week === mockWeekNo);
-    const strategy = plan.mockMeet?.strategy ?? plan.inputSnapshot?.contestStrategy ?? 'balanced';
-    const attemptMax = plan.attemptBasis === 'projected' && plan.forecast ? plan.forecast.projectedMax : plan.workMax;
-    const next = mockMeetFromExplicitWeek(week, strategy, {
-      entryTotalKg: plan.inputSnapshot?.entryTotalKg,
-      snatchMax: Number(attemptMax.snatch) || undefined,
-      cleanJerkMax: Number(attemptMax.cleanJerk || attemptMax.clean) || undefined,
-    });
-    if (next) {
-      // Разминка и IWF-правила не выводятся из синглов недели — переносим из прежней карточки.
-      if (prevMockMeet?.snatchWarmup) next.snatchWarmup = prevMockMeet.snatchWarmup;
-      if (prevMockMeet?.cleanJerkWarmup) next.cleanJerkWarmup = prevMockMeet.cleanJerkWarmup;
-      // Warnings пересчитываются из новых попыток (20-кг правило/прыжки/порядок),
-      // а не переносятся от старой проекции.
-      plan.mockMeetWarnings = next.warnings.length ? [...next.warnings] : undefined;
-      // Rationale «карточка = план» тоже должен обновиться, иначе текст врёт.
-      const prefix = `🏁 Mock-неделя ${mockWeekNo}: заявки из явной разметки недели`;
-      if (plan.rationale.some((r) => r.startsWith(prefix))) {
-        const line = `${prefix} (карточка = план: ${next.snatch.join('/')} + ${next.cleanJerk.join('/')})`;
-        plan.rationale = plan.rationale.map((r) => (r.startsWith(prefix) ? line : r));
-      }
-    }
-    plan.mockMeet = next;
-  }
-
-  // Прогноз — ДО заявок: при attemptBasis='projected' wlMeetPlan берёт projectedMax.
+  // Прогноз — ДО mock-карточек и заявок: при attemptBasis='projected' и mock-проекции,
+  // и wlMeetPlan берут projectedMax, и после смены ПМ/калибровки он должен быть новым.
   if (plan.forecast) {
     try {
       const next = forecastPeak(plan.workMax, {
@@ -78,11 +37,127 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
     }
   }
 
+  // Тот же attemptMax, что использовал builder/finalize (current/projected).
+  const attemptMax = plan.attemptBasis === 'projected' && plan.forecast ? plan.forecast.projectedMax : plan.workMax;
+  const strategy = plan.inputSnapshot?.contestStrategy ?? 'balanced';
+
+  // Стронг-mock: явная неделя-источник пересобирается из факта недели (как раньше).
+  // Проекция по ПМ (week === undefined) — от нового attemptMax + eventIds/strategy,
+  // чтобы после калибровки ПМ/undo карточка не показывала старые веса.
+  const prevStrongmanMock = plan.strongmanMock;
+  if (prevStrongmanMock) {
+    if (prevStrongmanMock.week != null) {
+      const week = plan.weeksData.find((w) => w.week === prevStrongmanMock.week);
+      const refreshedSm = buildStrongmanMockFromWeek(week, plan.workMax, prevStrongmanMock.strategy);
+      plan.strongmanMock = refreshedSm;
+      if (!refreshedSm) {
+        // Карточка стронг-mock погасла (веса ивентов обнулены/убраны) — её
+        // rationale-строка про симуляцию конкретной недели больше не актуальна.
+        const smPrefix = `🏁 Mock-неделя ${prevStrongmanMock.week}: симуляция ивентов`;
+        if (Array.isArray(plan.rationale) && plan.rationale.some((r) => r.startsWith(smPrefix))) {
+          plan.rationale = plan.rationale.filter((r) => !r.startsWith(smPrefix));
+        }
+      }
+    } else {
+      const eventIds = Array.isArray(prevStrongmanMock.events)
+        ? prevStrongmanMock.events
+            .map((e) => (e && typeof e === 'object' ? e.id : undefined))
+            .filter((id): id is string => typeof id === 'string' && id.length > 0)
+        : [];
+      if (eventIds.length) {
+        try {
+          const next = buildStrongmanMock(attemptMax, eventIds, prevStrongmanMock.strategy ?? strategy);
+          if (next) {
+            // Заметка карточки (в т.ч. авторская «проекция для параметрического пика») сохраняется.
+            if (prevStrongmanMock.note) next.note = prevStrongmanMock.note;
+            // Если проекция не изменилась (например, правили только неделю), не плодим новый объект.
+            if (JSON.stringify(next) !== JSON.stringify(prevStrongmanMock)) plan.strongmanMock = next;
+          }
+        } catch {
+          /* проекция необязательна: оставляем прежнюю карточку */
+        }
+      }
+    }
+  }
+
+  // Сохранённые планы до 2026-12 не имеют mockMeetWeek: бэкфиллим из card.week,
+  // иначе первый же refresh с null потеряет неделю навсегда.
+  if (plan.mockMeetWeek == null && plan.mockMeet?.week != null) plan.mockMeetWeek = plan.mockMeet.week;
+
+  // IWF mockMeet: неделя-источник — у самой карточки или на уровне плана (после
+  // временного mockMeet=null). Fallback-проекция по ПМ (недели нет) пересобирается
+  // от нового attemptMax + сохранённых strategy/entryTotalKg (после калибровки ПМ/undo).
+  // Нет 3+3 синглов — карточка честно гаснет, но mockMeetWeek сохраняется:
+  // вернут вес — вернётся и карточка.
+  const prevMockMeet = plan.mockMeet;
+  const mockWeekNo = prevMockMeet?.week ?? plan.mockMeetWeek;
+  if (mockWeekNo != null) {
+    const week = plan.weeksData.find((w) => w.week === mockWeekNo);
+    const mockStrategy = prevMockMeet?.strategy ?? strategy;
+    const next = mockMeetFromExplicitWeek(week, mockStrategy, {
+      entryTotalKg: plan.inputSnapshot?.entryTotalKg,
+      snatchMax: Number(attemptMax.snatch) || undefined,
+      cleanJerkMax: Number(attemptMax.cleanJerk || attemptMax.clean) || undefined,
+    });
+    const mockRationalePrefix = `🏁 Mock-неделя ${mockWeekNo}: заявки из явной разметки недели`;
+    if (next) {
+      // Разминка: свежая из недели (mockMeetFromExplicitWeek уже построил её от
+      // нового opener/warmupSets) приоритетнее; старую переносим только если
+      // opener тот же и свежей нет — иначе карточка показывала бы разминку к
+      // старому opener.
+      if (!next.snatchWarmup && prevMockMeet?.snatchWarmup && prevMockMeet.snatch?.[0] === next.snatch[0]) {
+        next.snatchWarmup = prevMockMeet.snatchWarmup;
+      }
+      if (!next.cleanJerkWarmup && prevMockMeet?.cleanJerkWarmup && prevMockMeet.cleanJerk?.[0] === next.cleanJerk[0]) {
+        next.cleanJerkWarmup = prevMockMeet.cleanJerkWarmup;
+      }
+      // Warnings пересчитываются из новых попыток (20-кг правило/прыжки/порядок),
+      // а не переносятся от старой проекции.
+      plan.mockMeetWarnings = next.warnings.length ? [...next.warnings] : undefined;
+      // Rationale «карточка = план» тоже должен обновиться, иначе текст врёт.
+      if (plan.rationale.some((r) => r.startsWith(mockRationalePrefix))) {
+        const line = `${mockRationalePrefix} (карточка = план: ${next.snatch.join('/')} + ${next.cleanJerk.join('/')})`;
+        plan.rationale = plan.rationale.map((r) => (r.startsWith(mockRationalePrefix) ? line : r));
+      }
+    } else {
+      // Mock-неделя размечена явно, но валидных синглов больше нет (вес обнулён
+      // и т.п.): карточка честно гаснет — stale warnings/rationale от прошлой
+      // карточки не должны висеть в отчёте/коуче. Чужие rationale-строки не трогаем.
+      plan.mockMeetWarnings = undefined;
+      if (Array.isArray(plan.rationale) && plan.rationale.some((r) => r.startsWith(mockRationalePrefix))) {
+        plan.rationale = plan.rationale.filter((r) => !r.startsWith(mockRationalePrefix));
+      }
+    }
+    plan.mockMeet = next;
+  } else if (prevMockMeet) {
+    // Проекционная карточка по ПМ (без недели-источника).
+    try {
+      const next = buildMockMeet(attemptMax, prevMockMeet.strategy ?? strategy, plan.inputSnapshot?.entryTotalKg);
+      if (next) {
+        // Заметка и пользовательская разминка сохраняются; но при смене opener разминка
+        // должна соответствовать новым попыткам, поэтому переносим её только при том же opener.
+        if (prevMockMeet.note) next.note = prevMockMeet.note;
+        if (prevMockMeet.snatchWarmup && prevMockMeet.snatch?.[0] === next.snatch[0]) {
+          next.snatchWarmup = prevMockMeet.snatchWarmup;
+        }
+        if (prevMockMeet.cleanJerkWarmup && prevMockMeet.cleanJerk?.[0] === next.cleanJerk[0]) {
+          next.cleanJerkWarmup = prevMockMeet.cleanJerkWarmup;
+        }
+        // Если проекция не изменилась (правили только неделю), не плодим новый объект.
+        if (JSON.stringify(next) !== JSON.stringify(prevMockMeet)) {
+          plan.mockMeetWarnings = next.warnings.length ? [...next.warnings] : undefined;
+          plan.mockMeet = next;
+        }
+      }
+    } catch {
+      /* проекция необязательна: оставляем прежнюю карточку */
+    }
+  }
+
   // ТА-заявки: тот же attemptMax, что использовал builder/finalize (current/projected).
   const snatch = Number(plan.workMax?.snatch);
   const cleanJerk = Number(plan.workMax?.cleanJerk || plan.workMax?.clean);
   if (plan.mode === 'weightlifting' && snatch > 0 && cleanJerk > 0) {
-    const attemptMax = plan.attemptBasis === 'projected' && plan.forecast ? plan.forecast.projectedMax : plan.workMax;
     const aSnatch = Number(attemptMax.snatch || snatch);
     const aCleanJerk = Number(attemptMax.cleanJerk || attemptMax.clean || cleanJerk);
     const wcProto: any = (plan.inputSnapshot as any)?.weightCutProtocolSS || (plan as any).weightCutProtocol;
