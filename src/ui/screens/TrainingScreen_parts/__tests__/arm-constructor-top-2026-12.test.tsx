@@ -216,12 +216,12 @@ describe('ARM constructor: restore полей формы из inputSnapshot', ()
     expect((within(topSec).getByLabelText(/Часов с тяж/) as HTMLInputElement).value).toBe('48');
     expect(
       within(topSec)
-        .getByRole('switch', { name: /RFD speed-блок/ })
+        .getByRole('switch', { name: /RFD-скорость/ })
         .getAttribute('aria-checked'),
     ).toBe('true');
     expect(
       within(topSec)
-        .getByRole('switch', { name: /Contest-sim/ })
+        .getByRole('switch', { name: /Симуляция старта/ })
         .getAttribute('aria-checked'),
     ).toBe('true');
     expect(

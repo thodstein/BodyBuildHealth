@@ -32,7 +32,7 @@ export function flatPyramidStep(state: FlatPyramidState, completedAllSets: boole
       prescription: `${w} кг ${state.sets || 5}×${reps} — повторить вес (не все сеты закрыты)`,
       next: { weightKg: w, sets: state.sets || 5, reps, stepKg: step },
       addWeight: false,
-      note: 'Flat pyramid: объём держится, вес не растёт до закрытия всех сетов.',
+      note: 'Плоская пирамида: объём держится, вес не растёт до закрытия всех сетов.',
     };
   }
   const sets = state.sets || 5;

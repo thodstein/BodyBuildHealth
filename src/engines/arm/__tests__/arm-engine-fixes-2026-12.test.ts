@@ -52,7 +52,9 @@ describe('wave 14 · competition-prep: нет даты старта — нет �
     expect(weeksUntilStart(undefined, '2026-02-31')).toBeNull();
     expect(weeksUntilStart('2026-02-31', '2026-03-01')).toBeNull();
     expect(weeksUntilStart('2026-01-01', '2026-01-15')).toBe(2);
-    expect(weeksUntilStart('2026-01-15', '2026-01-01')).toBe(1);
+    // P3 #19: прошедшая/сегодняшняя дата → 0 (было: кламп к 1).
+    expect(weeksUntilStart('2026-01-15', '2026-01-01')).toBe(0);
+    expect(weeksUntilStart('2026-01-15', '2026-01-15')).toBe(0);
   });
 
   it('planWeightCut без weeksOut/null/0/отрицательного → no_data с честной пометкой', () => {

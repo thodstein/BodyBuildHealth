@@ -740,7 +740,7 @@ export const OrthoScreenCard: React.FC<{ compact?: boolean }> = ({ compact = fal
       )}
       <div style={{ fontSize: 9, color: '#fff', opacity: 0.8 }}>
         История: {loadOrthoFlags().length > 0 ? `${ruCount(loadOrthoFlags().length, RU_FLAGS)} сохранено` : 'пусто'}.
-        Прошлый скрининг подгружается автоматически.
+        Сохранённые флаги учитываются в профиле и плане.
       </div>
     </div>
   );

@@ -6,6 +6,7 @@
 import type { ArmliftSpecWeek } from './armlift-correction.engine';
 import { icsFoldLine, icsProperty } from '../ics-format';
 import { ARM_IMPLEMENT_LABEL, ARM_MUSCLE_RU } from './arm-types';
+import { getArmExerciseById } from '../../core/exercise-catalog-arm';
 
 /** TEXT-значение ICS: CRLF/CR нормализуем в LF (дальше icsProperty экранирует в \\n). */
 function icsText(v: unknown): string {
@@ -30,6 +31,12 @@ export interface ArmliftIcsOpts {
   startDate?: string; // ISO yyyy-mm-dd — неделя 1 (дефолт сегодня)
   title?: string;
   implement?: string;
+  /**
+   * Явный «сейчас» для DTSTAMP/UID, когда startDate не передана (детерминизм
+   * тестов). Если передана валидная startDate — DTSTAMP берётся от неё (как в
+   * ARM-ICS buildArmIcs), см. P3 #20.
+   */
+  now?: Date;
 }
 
 /**
@@ -61,23 +68,32 @@ export function buildArmliftIcs(
   opts: ArmliftIcsOpts & { now?: Date } = {},
 ): string | null {
   if (!Array.isArray(spec) || spec.length === 0) return null;
-  const nowRaw = opts.now instanceof Date && Number.isFinite(opts.now.getTime()) ? opts.now : new Date();
+  const startRef = parseIsoDate(opts.startDate || '');
+  const explicitNow = opts.now instanceof Date && Number.isFinite(opts.now.getTime()) ? opts.now : null;
+  const nowRaw = explicitNow || new Date();
   const ref =
-    parseIsoDate(opts.startDate || '') ||
+    startRef ||
     (() => {
       const n = nowRaw;
       return new Date(n.getFullYear(), n.getMonth(), n.getDate(), 12);
     })();
   const title = opts.title || 'Армлифтинг спец-блок';
-  const stamp = toDateStr(nowRaw);
-  const dtstamp = icsUtcStamp(nowRaw);
+  // UID-штамп — от ref (дата старта, если задана; иначе локальная дата now), чтобы
+  // экспорт с явной startDate был байт-идентичным между запусками.
+  const stamp = toDateStr(ref);
+  // DTSTAMP (RFC 5545 UTC c Z), P3 #20:
+  //  - валидная startDate → детерминированная полночь даты старта (как ARM-ICS
+  //    buildArmIcs: дата старта + T000000Z, без зависимости от даты генерации/TZ);
+  //  - иначе явный opts.now → реальный UTC-таймстемп (тесты/инъекция времени);
+  //  - иначе текущее время new Date() (fallback для вызова без даты старта).
+  const dtstamp = startRef ? `${toDateStr(startRef)}T000000Z` : icsUtcStamp(nowRaw);
   const events = spec.map((w: any) => {
     const safeW = w && typeof w === 'object' ? w : ({} as any);
     const weekNum = Number.isFinite(Number(safeW.week)) && Number(safeW.week) > 0 ? Math.round(Number(safeW.week)) : 1;
     const dt = toDateStr(mondayOfWeek(ref, weekNum - 1));
     const targetSets = safeW.targetSets && typeof safeW.targetSets === 'object' ? safeW.targetSets : {};
     const sets = Object.entries(targetSets)
-      .map(([k, v]) => `${ARM_MUSCLE_RU[k] || k} ${v}×`)
+      .map(([k, v]) => `${ARM_MUSCLE_RU[k] || getArmExerciseById(k)?.name || k} ${v}×`)
       .join(', ');
     const summary = `${title}: нед ${weekNum} — ${sets || safeW.volume || 'техника'}`;
     const implLabel = opts.implement ? ARM_IMPLEMENT_LABEL[opts.implement] || opts.implement : '';

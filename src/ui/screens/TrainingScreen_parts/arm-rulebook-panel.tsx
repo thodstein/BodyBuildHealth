@@ -32,6 +32,9 @@ import { evaluateWafEligibility } from '../../../engines/arm/arm-rulebook-eligib
 import { buildAttemptStrategy, simulateImplementProtocol } from '../../../engines/arm/arm-rulebook-simulation.engine';
 import { ARM_EVIDENCE_LEVEL_RU, ARM_METHODOLOGY_PRINCIPLES } from '../../../engines/arm/arm-methodology';
 import { buildArmAutocoach } from '../../../engines/arm/arm-autocoach.engine';
+import { PLATFORM_RULES_2026, platformRuleFor } from '../../../engines/arm/arm-pro5-platform-rules.engine';
+import { platformIsInternal, platformWrKnown } from '../../../engines/arm/arm-platform.engine';
+import { ARM_CONTEST_PREP_EVIDENCE_NOTES } from '../../../engines/arm/arm-competition-prep.engine';
 import { buildArmMeetDayPlan } from '../../../engines/arm/arm-competition-prep.engine';
 import {
   ARM_PRETABLE_ROUTINE,
@@ -100,6 +103,29 @@ const PROTOCOL_LABELS_RU: Record<string, string> = {
   'super-series-blue-fat-gripz-2026': 'Super Series 2026, этап 2: Blue Fat Gripz DOH, две руки',
   'super-series-freestyle-hub-2026': 'Super Series 2026, этап 2: Freestyle Hub (Grip Genie / IronMind)',
 };
+
+/** Короткие подписи снарядов для чипов правил помоста 2026 (без сырых id). */
+const PLATFORM_RULE_CHIP_LABEL: Record<string, string> = {
+  rolling_thunder: 'Rolling Thunder',
+  apollon_axle: 'Apollon Axle',
+  saxon_bar: 'Saxon Bar',
+  hub: 'IronMind Hub',
+  ironmind_block: 'IronMind Block',
+  raptor_1h: 'Raptor 1.75"',
+  grandfather_clock: 'Grandfather Clock',
+  anvil: 'SSE Anvil',
+  country_crush: 'Country Crush 2"',
+  fat_gripz_doh: 'Fat Gripz DOH',
+};
+
+/** Статус шкалы правила: внутренний ориентир приложения, WR или классовый лидерборд. */
+function platformRuleStatus(implement: string, wrNote: string): string {
+  if (platformIsInternal(implement)) return 'внутренний ориентир приложения (не WR)';
+  if (platformWrKnown(implement)) return 'WR IronMind / официальный ориентир (см. примечание)';
+  if (/^Ориентира нет/i.test(wrNote)) return 'ориентира нет — только кг';
+  if (/классов|лидерборд/i.test(wrNote)) return 'классовый лидерборд (не абсолютный WR)';
+  return 'правила без числового ориентира';
+}
 
 /** Подписи фокуса и цели мобилити: движок отдаёт ключи none/general/wrist/forearm/elbow. */
 const MOBILITY_TARGET_LABELS_RU: Record<string, string> = {
@@ -179,6 +205,9 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
   const [warmMobFocus, setWarmMobFocus] = React.useState<ArmMobilityFocus>('none');
 
   const [impl, setImpl] = React.useState<ArmliftingUsaImplement>('axle_60mm');
+  const [platformRuleImpl, setPlatformRuleImpl] = React.useState<string>(
+    PLATFORM_RULES_2026[0]?.implement || 'rolling_thunder',
+  );
   const [startKg, setStartKg] = React.useState('');
   const [targetKg, setTargetKg] = React.useState('');
   const [stepKg, setStepKg] = React.useState('2.5');
@@ -196,6 +225,77 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
   }, [wafWeight, wafAge, wafSex, wafArm]);
 
   const protocol = React.useMemo(() => getImplementProtocolFor(ARMLIFTING_USA_2026_SNAPSHOT, impl), [impl]);
+  const platformRule = React.useMemo(() => platformRuleFor(platformRuleImpl), [platformRuleImpl]);
+
+  const platformRulesSection = (
+    <AdSec
+      title="🏋️ Правила снарядов 2026: IronMind / Armlifting USA"
+      hook="platform-rules"
+      collapsible
+      defaultOpen={false}
+      summary={
+        platformRule
+          ? PLATFORM_RULE_CHIP_LABEL[platformRule.implement] || platformRule.name
+          : `${PLATFORM_RULES_2026.length} снарядов`
+      }
+    >
+      <AdField label="Снаряд">
+        <div className="ad-chips">
+          {PLATFORM_RULES_2026.map((r) => (
+            <AdChip
+              key={r.implement}
+              active={platformRuleImpl === r.implement}
+              data-arm={`platform-rule-chip-${r.implement}`}
+              onClick={() => setPlatformRuleImpl(r.implement)}
+            >
+              {PLATFORM_RULE_CHIP_LABEL[r.implement] || r.name}
+            </AdChip>
+          ))}
+        </div>
+      </AdField>
+      {platformRule ? (
+        <AdCard data-arm="platform-rule-card" data-rule-implement={platformRule.implement}>
+          <div className="ad-finding" data-level="info">
+            <b>{platformRule.name}</b>
+          </div>
+          <div className="ad-muted" data-arm="platform-rule-status">
+            Статус шкалы: {platformRuleStatus(platformRule.implement, platformRule.wrNote)}
+          </div>
+          <div className="ad-muted" data-arm="platform-rule-grip">
+            <b>Хват:</b> {platformRule.grip}
+          </div>
+          <div className="ad-muted" data-arm="platform-rule-timing">
+            <b>Тайминг:</b> {platformRule.timing}
+          </div>
+          <div className="ad-muted" data-arm="platform-rule-attempts">
+            <b>Попытки:</b> {platformRule.attempts}
+          </div>
+          <div className="ad-muted" data-arm="platform-rule-wr">
+            <b>Рекорд/шкала:</b> {platformRule.wrNote}
+          </div>
+          <div className="ad-list" data-arm="platform-rule-fouls">
+            <div className="ad-finding" data-level="warn">
+              <b>Фолы / запреты</b>
+            </div>
+            {platformRule.fouls.map((f, i) => (
+              <div key={`${platformRule.implement}-foul-${i}`} className="ad-muted">
+                • {f}
+              </div>
+            ))}
+          </div>
+        </AdCard>
+      ) : (
+        <div className="ad-muted" data-arm="platform-rule-empty">
+          Правила для выбранного снаряда не найдены.
+        </div>
+      )}
+      <AdBanner>
+        Источник: IronMind live (2026-12-19) и официальные Google Docs/PDF Armlifting USA (Wayback 2026-09-05 + live
+        2026-12-19). Организатор может ограничить число попыток или шаг веса; финальный регламент — у организатора.
+        Внутренние ориентиры приложения — не WR.
+      </AdBanner>
+    </AdSec>
+  );
 
   const strategy = React.useMemo(() => {
     if (!protocol) return null;
@@ -437,6 +537,36 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       <div className="ad-muted" data-arm="meet-day-disclaimer">
         {meetDay.disclaimer}
       </div>
+      {/* P2 #14 (волна 21): проверенные источники и границы contest-prep — только
+          предупреждения/практика, без протоколов воды/натрия/сауны/диуретиков. */}
+      <details data-arm="meet-evidence-notes" style={{ marginTop: 8 }}>
+        <summary
+          style={{
+            minHeight: 44,
+            display: 'flex',
+            alignItems: 'center',
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          Источники и границы contest-prep ({ARM_CONTEST_PREP_EVIDENCE_NOTES.length})
+        </summary>
+        <div className="ad-list">
+          {ARM_CONTEST_PREP_EVIDENCE_NOTES.map((note) => (
+            <div
+              key={note.id}
+              className="ad-muted"
+              data-arm={`meet-evidence-${note.id}`}
+              style={{ fontSize: 11, lineHeight: 1.45 }}
+            >
+              <b>{note.citation}</b>
+              {note.pmid ? ` · PMID ${note.pmid}` : ''}
+              {note.doi ? ` · doi:${note.doi}` : ''}. {note.thesis} {note.appRule}
+            </div>
+          ))}
+        </div>
+      </details>
     </AdSec>
   );
 
@@ -796,6 +926,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
             финальный протокол — у организатора.
           </AdBanner>
         </AdSec>
+        {platformRulesSection}
         {methodologySection}
         {warmupSection}
         {autocoachSection}

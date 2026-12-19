@@ -351,8 +351,8 @@ describe('buildArmliftIcs — DTSTAMP UTC и складывание строк',
       focus: 'x',
       target: 'цель',
       volume: '3×',
-      targetSets: { thumb: 3 },
-      dayMap: { thumb: 'Пн' },
+      targetSets: { plate_pinch_hold: 3 },
+      dayMap: { plate_pinch_hold: 'Пн' },
       detail: 'строка1\nстрока2',
     },
   ];
@@ -387,13 +387,17 @@ describe('buildArmliftIcs — DTSTAMP UTC и складывание строк',
     expect(unfolded).toContain('строка1\\nстрока2');
   });
 
-  it('DTSTAMP — реальный UTC-таймстемп (не локальная дата), null-недели не роняют', () => {
-    const ics = buildArmliftIcs([null as any, { week: 1, target: 'цель' }], {
+  it('DTSTAMP: c startDate — детерминирован от даты старта (P3 #20), без startDate — opts.now UTC; null-недели не роняют', () => {
+    const withStart = buildArmliftIcs([null as any, { week: 1, target: 'цель' }], {
       startDate: '2026-09-21',
       now: new Date('2026-12-18T01:02:03Z'),
     }) as string;
-    expect(ics).toContain('DTSTAMP:20261218T010203Z');
-    expect(ics).toContain('DTSTART;VALUE=DATE:20260921');
+    expect(withStart).toContain('DTSTAMP:20260921T000000Z');
+    expect(withStart).toContain('DTSTART;VALUE=DATE:20260921');
+    const withNowOnly = buildArmliftIcs([null as any, { week: 1, target: 'цель' }], {
+      now: new Date('2026-12-18T01:02:03Z'),
+    }) as string;
+    expect(withNowOnly).toContain('DTSTAMP:20261218T010203Z');
     expect(() =>
       buildArmliftIcs([{ week: 2, target: null, targetSets: null } as any], { startDate: '2026-09-21' }),
     ).not.toThrow();

@@ -58,8 +58,8 @@ describe('arm-pro-integration (A–J сквозной)', () => {
     expect(pain.rationale.join(' ')).toMatch(/Дневник/);
     expect(pain.safetyWarnings.join(' ')).toMatch(/Авторегуляция/);
   });
-  it('спарринг 100% без ограничений допущен; дневник с высокой sRPE даёт отдельное предупреждение авторегуляции', () => {
-    // diary-sRPE сам по себе спарринг не запрещает (applyArmPro не знает про deload-неделю):
+  it('спарринг 100% без недельного контекста допущен; дневник с высокой sRPE даёт отдельное предупреждение авторегуляции', () => {
+    // diary-sRPE сам по себе спарринг не запрещает; без недельного контекста — прежняя оговорка:
     const pro = applyArmPro({
       ...BASE,
       sparring: { intensityPct: 100, partnerDeltaKg: 0 },
@@ -69,6 +69,40 @@ describe('arm-pro-integration (A–J сквозной)', () => {
     expect(proPlain.sparringLine).toMatch(/допущен/);
     expect(pro.sparringLine).toMatch(/допущен/);
     expect(pro.warnings.join(' ')).toMatch(/Авторегуляция/);
+  });
+  it('P3 #19: недельный контекст (deload/пик/недели плана) учитывается applyArmPro и приходит из builder', () => {
+    // Явный недельный контекст: неделя-делод запрещает 100% спарринг (существующая логика planSparring).
+    const proDeload = applyArmPro({
+      ...BASE,
+      sparring: { intensityPct: 100, partnerDeltaKg: 0 },
+      weekContext: { week: 4, phase: 'deload' },
+    } as any);
+    expect(proDeload.sparringLine).toMatch(/ЗАПРЕЩЁН/);
+    expect(proDeload.warnings.join(' ')).toMatch(/запрещён в делоде/i);
+    const sumDeload = buildArmProSummary({
+      ...BASE,
+      sparring: { intensityPct: 100, partnerDeltaKg: 0 },
+      weekContext: { isPeakingLast: true },
+    } as any);
+    expect(sumDeload.sparring?.allowed).toBe(false);
+    // План-уровень: недели делода/пика из builder → предупреждение о 100% в эти недели.
+    const proPlan = applyArmPro({
+      ...BASE,
+      weeks: 8,
+      sparring: { intensityPct: 100, partnerDeltaKg: 0 },
+      weekContext: { week: 1, phase: 'accumulation', deloadWeeks: [4], peakingWeeks: [8] },
+    } as any);
+    expect(proPlan.sparringLine).toMatch(/допущен/);
+    expect(proPlan.warnings.join(' ')).toMatch(/нед 4, 8/);
+    // Builder сам передаёт контекст: план, начинающийся с делода (красная готовность), → ЗАПРЕЩЁН.
+    const red = buildArmPlan({
+      ...BASE,
+      weeks: 8,
+      readinessStatus: 'red',
+      sparring: { intensityPct: 100, partnerDeltaKg: 0 },
+    } as any);
+    expect(red.rationale.some((l: string) => l.startsWith('Спарринг 100%') && l.includes('ЗАПРЕЩЁН'))).toBe(true);
+    expect((red.safetyWarnings || []).join(' ')).toMatch(/Спарринг 100%.*нед/);
   });
   it('спарринг 100% в deload/пиковую неделю — реальный запрет (sparringAllowed/planSparring)', () => {
     // Реальный гейт 100% живёт в sparringAllowed/planSparring: isDeload / isPeakingLast.

@@ -13,7 +13,11 @@ import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ArmRulebookPanel } from '../arm-rulebook-panel';
-import { ARM_MEET_DAY_CHECKLIST, ARM_MEET_DAY_DISCLAIMER } from '../../../../engines/arm/arm-competition-prep.engine';
+import {
+  ARM_CONTEST_PREP_EVIDENCE_NOTES,
+  ARM_MEET_DAY_CHECKLIST,
+  ARM_MEET_DAY_DISCLAIMER,
+} from '../../../../engines/arm/arm-competition-prep.engine';
 
 const SRC = fs.readFileSync(path.resolve(__dirname, '..', 'arm-rulebook-panel.tsx'), 'utf8');
 const PHASES = ['week', 'day_before', 'weigh_in', 'warmup', 'table'];
@@ -30,6 +34,8 @@ describe('ArmRulebookPanel — source guard meet-day', () => {
     expect(SRC).toContain('hook="meet-day"');
     expect(SRC).toContain('🏆 День старта (meet-day)');
     expect(SRC).toContain('defaultOpen={false}');
+    expect(SRC).toContain('data-arm="meet-evidence-notes"');
+    expect(SRC).toContain('ARM_CONTEST_PREP_EVIDENCE_NOTES');
     expect(SRC).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 });
@@ -80,6 +86,18 @@ describe('ArmRulebookPanel — день старта (meet-day)', () => {
     expect(disclaimer.textContent).toContain(ARM_MEET_DAY_DISCLAIMER);
     expect(disclaimer.textContent).toMatch(/водой\/натрием/);
     expect(disclaimer.textContent).toMatch(/врачу/);
+
+    // Волна 21 (P2 #14): источники и границы contest-prep в раскрывающемся блоке
+    const evidence = sec.querySelector("[data-arm='meet-evidence-notes']") as HTMLElement;
+    expect(evidence).not.toBeNull();
+    expect(evidence.textContent).toContain(`(${ARM_CONTEST_PREP_EVIDENCE_NOTES.length})`);
+    expect(evidence.textContent).toContain('PMID 21669104');
+    expect(evidence.textContent).toContain('doi:10.1097/JSM.0000000000000221');
+    expect(evidence.textContent).toContain('PMID 42827936');
+    expect(evidence.textContent).toContain('BB-позирование');
+    expect(evidence.textContent).toContain('не применимо');
+    // протоколов/дозировок воды и натрия в UI нет (только отрицание)
+    expect(evidence.textContent).not.toMatch(/мл\/кг|г натрия/);
 
     // вес из профиля попадает в шаг взвешивания
     const weighIn = sec.querySelector("[data-arm='meet-day-step-weigh_in']") as HTMLElement;

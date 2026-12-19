@@ -82,7 +82,7 @@ import { loadHubDiarySessions } from '../../../engines/hub-diary.engine';
 import { localIsoDate, isIsoDate } from '../../../core/local-date';
 import { GRIP_IMPLEMENTS, type ArmImplement } from '../../../engines/arm/arm-grip.engine';
 import { ARM_MEDLEYS, getMedley } from '../../../engines/arm/arm-medley.engine';
-import { buildArmProSummary } from '../../../engines/arm/arm-pro-integration.engine';
+import { buildArmProSummary, localizeArmCycleFitText } from '../../../engines/arm/arm-pro-integration.engine';
 import { resolveArmMovementIntake } from '../../../engines/arm/arm-movement-intake.engine';
 import { armliftMovementFlashLines, readArmliftMovementPack } from '../../../engines/arm/armlift-movement-lines.engine';
 import { loadArmliftAnnualOverlay } from '../../../engines/arm/armlift-annual-bridge.engine';
@@ -150,6 +150,8 @@ import { buildArmAdaptiveTaper } from '../../../engines/arm/arm-adaptive-taper.e
 import { taperStateFor } from '../../../engines/arm/arm-pro5-core.engine';
 import { recommendArmPedMethodology, ARM_PED_HONESTY_DISCLAIMER } from '../../../engines/arm/arm-ped-methodology';
 import { ArmProgramLibraryPicker } from './ArmProgramLibraryPicker';
+import { ArmProgramLibraryScreen } from './ArmProgramLibraryScreen';
+import { matchPhaseRu } from './arm-hub-shared';
 import { ArmTechniqueCard } from './ArmTechniqueCard';
 import { ArmGripCard } from './ArmGripCard';
 import { ArmHeatmap } from './ArmHeatmap';
@@ -911,11 +913,14 @@ export function saveArmVariants(list: ArmPlanVariant[]): boolean {
 }
 
 /**
- * Wave 14: нормализует импортированный/сохранённый вариант до проверки
- * `refreshArmPlanSnapshot`. Чинит поля, на которых падал рендер/валидатор
- * (`repsRange`, `safetyWarnings`), и синхронизирует `sets === workSets.length`.
- * Возвращает `{ ok: false, error }`, если план структурно непригоден — такой
- * план нельзя ни загружать, ни сохранять как активный.
+ * Wave 14 / Wave 21 (P3 #19): нормализует импортированный/сохранённый вариант до
+ * проверки `refreshArmPlanSnapshot`. Чинит `safetyWarnings`/строковые поля и
+ * синхронизирует `sets === workSets.length`. Отсутствующий/битый `repsRange` не
+ * выдумывается (остаётся отсутствующим — UI/экспорт показывают «—»). `sets` и
+ * `workSets` ограничены защитным пределом 200 с предупреждением в `safetyWarnings`
+ * (защита WebView от `{sets: 1e9}`, а не произвольные 50). Возвращает
+ * `{ ok: false, error }`, если план структурно непригоден — такой план нельзя ни
+ * загружать, ни сохранять как активный.
  */
 export function normalizeImportedArmPlan(raw: unknown): { ok: true; plan: any } | { ok: false; error: string } {
   try {
@@ -931,6 +936,14 @@ export function normalizeImportedArmPlan(raw: unknown): { ok: true; plan: any } 
     if (src.weeks.length > 52) {
       return { ok: false, error: 'в плане слишком много недель (максимум 52)' };
     }
+    // Wave 21 (P3 #19): защита WebView от `{sets: 1e9}` (Array.from(length: 1e9)).
+    // 200 — заведомо выше любого реального плана (валидатор предупреждает уже >6),
+    // но не рубит нормальный импорт на произвольных 50; при обрезке — предупреждение.
+    const IMPORT_MAX_SETS = 200;
+    const importWarnings: string[] = [];
+    const warnImport = (msg: string) => {
+      if (importWarnings.length < 10) importWarnings.push(msg);
+    };
     const patternRaw = src.pattern;
     if (!patternRaw || typeof patternRaw !== 'object' || Array.isArray(patternRaw)) {
       return { ok: false, error: 'в плане нет pattern' };
@@ -981,23 +994,34 @@ export function normalizeImportedArmPlan(raw: unknown): { ok: true; plan: any } 
           const workSets = (Array.isArray(ex.workSets) ? ex.workSets : [])
             .filter((ws: any) => ws && typeof ws === 'object' && !Array.isArray(ws))
             .map((ws: any) => ({ ...ws }));
+          // Wave 21 (P3 #19): не выдумываем диапазон повторов. Нет валидных границ —
+          // поле остаётся отсутствующим (UI/экспорт показывают «—»); одна граница
+          // нормализуется в [a, a], перевёрнутый диапазон выравнивается.
           const rr = Array.isArray(ex.repsRange) ? ex.repsRange : [];
           const aRaw = Number(rr[0]);
           const bRaw = Number(rr[1]);
-          const isIso = ex.isStatic === true || ex.loadMode === 'isometric';
-          const defA = isIso ? 1 : 6;
-          const defB = isIso ? 1 : 8;
           const aFinite = Number.isFinite(aRaw) && aRaw > 0;
           const bFinite = Number.isFinite(bRaw) && bRaw > 0;
-          const a = aFinite ? Math.max(1, Math.round(aRaw)) : bFinite ? Math.max(1, Math.round(bRaw)) : defA;
-          let b = bFinite ? Math.max(1, Math.round(bRaw)) : aFinite ? a : defB;
-          if (b < a) b = a;
-          ex.repsRange = [a, b];
-          // Wave 14 (review): `sets` из импорта ограничен 1..50 и workSets не длиннее
-          // 50 — иначе файл `{sets: 1e9}` запускал Array.from(length: 1e9) и вешал WebView.
-          const IMPORT_MAX_SETS = 50;
+          if (aFinite || bFinite) {
+            const a = aFinite ? Math.max(1, Math.round(aRaw)) : Math.max(1, Math.round(bRaw));
+            let b = bFinite ? Math.max(1, Math.round(bRaw)) : a;
+            if (b < a) b = a;
+            ex.repsRange = [a, b];
+          } else {
+            delete ex.repsRange;
+          }
+          // Wave 14 (review) / Wave 21 (P3 #19): `sets` из импорта ограничен 1..200 и
+          // workSets не длиннее 200 — иначе `{sets: 1e9}` вешал WebView; при обрезке
+          // честно пишем предупреждение в safetyWarnings (раньше 50 резало молча).
+          const workSetsTruncated = workSets.length > IMPORT_MAX_SETS;
           const safeWorkSets = workSets.slice(0, IMPORT_MAX_SETS);
           const setsRaw = Number(ex.sets);
+          const setsTooLarge = Number.isFinite(setsRaw) && setsRaw > IMPORT_MAX_SETS;
+          if (setsTooLarge) {
+            warnImport(`Импорт: «${name.slice(0, 60)}» — sets ${Math.round(setsRaw)} ограничено до ${IMPORT_MAX_SETS}`);
+          } else if (workSetsTruncated) {
+            warnImport(`Импорт: «${name.slice(0, 60)}» — workSets урезаны до ${IMPORT_MAX_SETS}`);
+          }
           const setsNum =
             Number.isFinite(setsRaw) && setsRaw >= 1 ? Math.min(IMPORT_MAX_SETS, Math.max(1, Math.round(setsRaw))) : 0;
           ex.sets = setsNum > 0 ? setsNum : safeWorkSets.length > 0 ? safeWorkSets.length : 3;
@@ -1035,7 +1059,7 @@ export function normalizeImportedArmPlan(raw: unknown): { ok: true; plan: any } 
       return out;
     };
     const rationale = safeLines(src.rationale);
-    const safetyWarnings = safeLines(src.safetyWarnings);
+    const safetyWarnings = [...safeLines(src.safetyWarnings), ...importWarnings];
     return {
       ok: true,
       plan: {
@@ -1466,20 +1490,13 @@ const SplitList = React.memo(function SplitList({
   return (
     <div className="ad-list" data-arm="split-list">
       {ranked.slice(0, 6).map((r, i) => (
-        <div
+        <button
           key={r.pattern.id}
+          type="button"
           className="ad-sec ad-split"
           data-active={patternId === r.pattern.id || (!patternId && i === 0)}
           onClick={() => onPick(r.pattern.id)}
-          role="button"
-          tabIndex={0}
           aria-pressed={patternId === r.pattern.id}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onPick(r.pattern.id);
-            }
-          }}
         >
           <div className="ad-split-top">
             <span className="ad-split-radio" aria-hidden />
@@ -1513,7 +1530,7 @@ const SplitList = React.memo(function SplitList({
           </div>
           {r.rationale.length > 0 && <div className="ad-tip">{r.rationale.join(' · ')}</div>}
           {r.warnings.length > 0 && <div className="ad-tip">⚠ {r.warnings.join(' · ')}</div>}
-        </div>
+        </button>
       ))}
     </div>
   );
@@ -1535,21 +1552,14 @@ const CyclePickerList = React.memo(function CyclePickerList({
   return (
     <div className="ad-list" data-arm="cycle-picker">
       {items.map(({ cycle: c, score, reasons }, ci) => (
-        <div
+        <button
           key={c.id}
+          type="button"
           className="ad-sec ad-split"
           data-active={cycId === c.id}
           onClick={() => onPick(c.id)}
-          role="button"
-          tabIndex={0}
           aria-pressed={cycId === c.id}
           aria-label={`Цикл ${c.name}`}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onPick(c.id);
-            }
-          }}
         >
           <div className="ad-split-top">
             <span className="ad-split-radio" aria-hidden />
@@ -1584,7 +1594,7 @@ const CyclePickerList = React.memo(function CyclePickerList({
             })}
           </div>
           <div className="ad-muted">{reasons.slice(0, 2).join(' · ')}</div>
-        </div>
+        </button>
       ))}
     </div>
   );
@@ -1945,6 +1955,7 @@ export function ArmAutoConstructor() {
   const [proBenchRt, setProBenchRt] = useState<string>('');
   const [proBenchAxle, setProBenchAxle] = useState<string>('');
   const [proBenchPinch, setProBenchPinch] = useState<string>('');
+  const [proBenchHub, setProBenchHub] = useState<string>('');
   const [proBenchWristLb, setProBenchWristLb] = useState<string>('');
   const [proBenchPron, setProBenchPron] = useState<string>('');
   const [proBenchSide, setProBenchSide] = useState<string>('');
@@ -2194,7 +2205,7 @@ export function ArmAutoConstructor() {
   const [topLadder, setTopLadder] = useState<string>('');
   const [topLadderVal, setTopLadderVal] = useState<string>('');
   const [topSim, setTopSim] = useState<boolean>(false);
-  const [topCalPrio, setTopCalPrio] = useState<string>('B');
+  const [topCalPrio, setTopCalPrio] = useState<string>('A');
   const [topCalSeries, setTopCalSeries] = useState<string>('local');
   const [topGripWeek, setTopGripWeek] = useState<string>('');
   const [topGripPhase, setTopGripPhase] = useState<string>('auto');
@@ -2238,6 +2249,8 @@ export function ArmAutoConstructor() {
   // P0-3: блоки специализации (explicit schedule: цели/доноры по неделям).
   const [specBlocks, setSpecBlocks] = useState<UiSpecBlock[]>([]);
   // P1-5/P1-9/P2-11: ротация, интенсификация, строгая частота сплита.
+  // P2 #11 (волна 21): отдельный полноэкранный экран библиотеки программ ARM.
+  const [libraryScreenOpen, setLibraryScreenOpen] = useState<boolean>(false);
   const [rotMode, setRotMode] = useState<boolean>(false);
   const [intensityT, setIntensityT] = useState<boolean>(false);
   const [strictDays, setStrictDays] = useState<boolean>(false);
@@ -2391,6 +2404,7 @@ export function ArmAutoConstructor() {
     const rtKg = parseFloat(proBenchRt);
     const axleKg = parseFloat(proBenchAxle);
     const pinchKg = parseFloat(proBenchPinch);
+    const hubKg = parseFloat(proBenchHub);
     const wristCurlLb = parseFloat(proBenchWristLb);
     const pronHoldSec = parseFloat(proBenchPron);
     const sideKg = parseFloat(proBenchSide);
@@ -2402,6 +2416,7 @@ export function ArmAutoConstructor() {
       rtKg > 0 ||
       axleKg > 0 ||
       pinchKg > 0 ||
+      hubKg > 0 ||
       wristCurlLb > 0 ||
       pronHoldSec > 0 ||
       sideKg > 0 ||
@@ -2412,6 +2427,7 @@ export function ArmAutoConstructor() {
       rtKg: rtKg > 0 ? rtKg : undefined,
       axleKg: axleKg > 0 ? axleKg : undefined,
       pinchKg: pinchKg > 0 ? pinchKg : undefined,
+      hubKg: hubKg > 0 ? hubKg : undefined,
       wristCurlLb: wristCurlLb > 0 ? wristCurlLb : undefined,
       pronHoldSec: pronHoldSec > 0 ? pronHoldSec : undefined,
       sideKg: sideKg > 0 ? sideKg : undefined,
@@ -2422,6 +2438,7 @@ export function ArmAutoConstructor() {
     proBenchRt,
     proBenchAxle,
     proBenchPinch,
+    proBenchHub,
     proBenchWristLb,
     proBenchPron,
     proBenchSide,
@@ -2779,6 +2796,10 @@ export function ArmAutoConstructor() {
             const apPinch = Number((ap as any).pinchKg);
             if (Number.isFinite(apPinch) && apPinch > 0)
               setProBenchPinch((prev) => (String(prev).trim() === '' || !(Number(prev) > 0) ? String(apPinch) : prev));
+            // Волна 21: hubKg из армлифтинг-хаба → bench.hubKg (пустое ручное поле не затираем).
+            const apHub = Number((ap as any).hubKg);
+            if (Number.isFinite(apHub) && apHub > 0)
+              setProBenchHub((prev) => (String(prev).trim() === '' || !(Number(prev) > 0) ? String(apHub) : prev));
             // PRO-4 добивка: pinch/RT из армлифтинг-хаба в рабочие максимумы (пустые не затираем)
             if (Number((ap as any).pinchKg) > 0)
               setWorkMaxEdit((prev: any) =>
@@ -3200,7 +3221,7 @@ export function ArmAutoConstructor() {
       setWeeks(8);
       setWeeksInput('8');
       setDaysPerWeek(4);
-      setTopCalPrio('B');
+      setTopCalPrio('A');
       setTopCalSeries('local');
       const str = (key: string, set: (v: string) => void, reset = false) => {
         const v = snap[key];
@@ -3441,6 +3462,7 @@ export function ArmAutoConstructor() {
       restoreBench('rtKg', setProBenchRt);
       restoreBench('axleKg', setProBenchAxle);
       restoreBench('pinchKg', setProBenchPinch);
+      restoreBench('hubKg', setProBenchHub);
       restoreBench('wristCurlLb', setProBenchWristLb);
       restoreBench('pronHoldSec', setProBenchPron);
       restoreBench('sideKg', setProBenchSide);
@@ -3647,6 +3669,9 @@ export function ArmAutoConstructor() {
         ...profileNutritionInputs,
         // Аудит 2026-11: калибровочная неделя 1 и тестовая неделя каждые N нед.
         calibrationPending: calPending || undefined,
+        // Волна 21 (P1 10a): калибровка из сохранённого снапшота — часть входа
+        // одиночной сборки, как и годовой (иначе пересборка теряла workMax-патч).
+        calibration: snapshotCalibration || undefined,
         testWeekEvery: parseFloat(testEvery) > 0 ? parseFloat(testEvery) : undefined,
         // Аудит 2026-11: +1 упражнение к лимиту сессии для частоты 2×/нед.
         coveragePriority: covPrio || undefined,
@@ -3755,8 +3780,13 @@ export function ArmAutoConstructor() {
       const applyBuiltPlan = (rawPlan: any) => {
         let plan: any = rawPlan;
         plan = finalizeArmPlan(plan, { level });
-        // Волна 20: инъекции видят тот же итоговый максимум, что и билдер (бенчи → workMax).
-        const injectionWorkMax = effectiveArmWorkMax({ workMax: armWorkMax, bench: benchInput });
+        // Волна 20/21: инъекции видят тот же итоговый максимум, что и билдер
+        // (бенчи → workMax → калибровка из снапшота в пустые ключи).
+        const injectionWorkMax = effectiveArmWorkMax({
+          workMax: armWorkMax,
+          bench: benchInput,
+          calibration: (rawPlan?.inputSnapshot as any)?.calibration ?? snapshotCalibration,
+        });
         // PRO инъекция 12 мёртвых точек (если пришли из хаба) — parity с TA
         try {
           const toInject: ArmWeakPoint[] = diagWeakPoints.length
@@ -4231,6 +4261,13 @@ export function ArmAutoConstructor() {
     const candidate = applyArmEdits(base, armEdits, armWorkMax);
     return candidate === base ? base : refreshArmPlanSnapshot(candidate, level);
   }, [replanPlan, builtPlan, armEdits, armWorkMax, level]);
+  // Волна 21 (P1 10a): единственный источник калибровки в конструкторе — снапшот
+  // сохранённого/загруженного плана (отдельного массива calibration в форме нет:
+  // ручная форма пишет рассчитанные значения в workMax). Fallback на него нужен
+  // одиночной сборке, инъекциям и ручной добивке — effectiveArmWorkMax докидывает
+  // патч только в пустые ключи (явный workMax/бенчи приоритетнее).
+  const snapshotCalibration =
+    (viewPlan?.inputSnapshot as any)?.calibration ?? (builtPlan?.inputSnapshot as any)?.calibration;
   // Wave 10: профиль оборудования и сводка доступности плана под него.
   const gymProfile = armGymProfileOrDefault(gymProfileId);
   const gymFit = useMemo(() => {
@@ -4666,7 +4703,8 @@ export function ArmAutoConstructor() {
   // и хвостовому окну плана (taperStateFor — как у билдера, эвристика). Недели до
   // старта берём только для настоящей будущей даты (иначе weeksUntilStart клампит
   // прошлое к 1). Для non-classic пресета цикла множители к плану не применяются
-  // (хвост режет кривая финализатора) — карточка это честно отражает (1/1).
+  // (хвост режет кривая финализатора) — карточка это честно отражает (1/1), но
+  // только если цикл реально применён билдером: fit === 'exact' || cycleConsent.
   const adaptiveTaper = useMemo(() => {
     try {
       let weeksUntilMeet: number | undefined;
@@ -4698,9 +4736,27 @@ export function ArmAutoConstructor() {
         ...(weeksUntilMeet != null ? { weeksUntilMeet } : {}),
         ...(baseWeeks != null ? { baseWeeks } : {}),
       });
-      const planCycleId = String(plan?.inputSnapshot?.cycleId ?? cycId ?? '');
-      const cyclePreset = planCycleId ? getArmCycle(planCycleId)?.taperPreset : undefined;
-      const cycleOwnsTaper = !!cyclePreset && cyclePreset !== 'classic' && cyclePreset !== 'none';
+      const snap: any = plan?.inputSnapshot;
+      const snapCycleId = String(snap?.cycleId ?? '').trim();
+      const formCycleId = String(cycId ?? '').trim();
+      // Legacy пустая строка cycleId в снимке не глушит выбор в форме.
+      const planCycleId = snapCycleId || formCycleId;
+      const usingFormCycle = !snapCycleId && !!formCycleId;
+      const snapWeeksRaw = Number(snap?.weeks);
+      const planWeeksCount = Array.isArray(plan?.weeks) && plan.weeks.length ? plan.weeks.length : weeks;
+      const fitWeeks = usingFormCycle
+        ? Math.max(1, Math.min(52, Math.round(weeks || planWeeksCount)))
+        : Number.isFinite(snapWeeksRaw) && snapWeeksRaw > 0
+          ? Math.max(1, Math.min(52, Math.round(snapWeeksRaw)))
+          : Math.max(1, Math.min(52, Math.round(planWeeksCount)));
+      const cycle = planCycleId ? getArmCycle(planCycleId) : undefined;
+      const cyclePreset = cycle?.taperPreset;
+      // Условие билдера (arm-builder.engine.ts): цикл применён только при exact-fit
+      // или явном согласии на extend/shrink. Non-exact без согласия → generic-план,
+      // адаптивные множители превью реально применяются (не 1/1).
+      const cycleConsent = usingFormCycle ? cycConsent === true : snap?.cycleConsent === true;
+      const cycleApplied = !!cycle && (fitCycleToWeeks(planCycleId, fitWeeks).fit === 'exact' || cycleConsent === true);
+      const cycleOwnsTaper = cycleApplied && !!cyclePreset && cyclePreset !== 'classic' && cyclePreset !== 'none';
       if (!cycleOwnsTaper) return res;
       return {
         ...res,
@@ -4718,7 +4774,7 @@ export function ArmAutoConstructor() {
     } catch {
       return null;
     }
-  }, [pro7Readiness, pro7AcwrSafeRatio, proDate, viewPlan, builtPlan, cycId]);
+  }, [pro7Readiness, pro7AcwrSafeRatio, proDate, viewPlan, builtPlan, cycId, cycConsent, weeks]);
 
   // Дашборд выдачи — чистые производные плана (логики нет).
   const planDash = useMemo(() => {
@@ -4833,7 +4889,7 @@ export function ArmAutoConstructor() {
 
   const GRIP_GROUPS: Array<{ title: string; ids: ArmImplement[] }> = [
     { title: '✊ Support — удержание', ids: ['rolling_thunder', 'apollon_axle', 'farmer_handles', 'fat_gripz'] },
-    { title: '🤏 Pinch — щипок', ids: ['saxon_bar', 'pinch_block', 'hub'] },
+    { title: '🤏 Pinch — щипок', ids: ['saxon_bar', 'pinch_block', 'ironmind_block', 'hub'] },
     { title: '🗜 Crush — дробление', ids: ['coc_bullet'] },
   ];
   const summFocus = (() => {
@@ -5715,7 +5771,7 @@ export function ArmAutoConstructor() {
                     { id: 'off', label: 'Выкл' },
                     { id: '70', label: '70% техника' },
                     { id: '90', label: '90% контроль' },
-                    { id: '100', label: '100% (heavy-нед)' },
+                    { id: '100', label: '100% (тяжёлая неделя)' },
                   ].map((o) => (
                     <AdChip key={o.id} active={proSpar === o.id} onClick={() => setProSpar(o.id)}>
                       {o.label}
@@ -5767,6 +5823,15 @@ export function ArmAutoConstructor() {
                 <input
                   value={proBenchPinch}
                   onChange={(e) => setProBenchPinch(e.target.value)}
+                  placeholder="—"
+                  inputMode="decimal"
+                />
+              </AdField>
+              <AdField label="Hub, кг">
+                <input
+                  data-arm="bench-hub"
+                  value={proBenchHub}
+                  onChange={(e) => setProBenchHub(e.target.value)}
                   placeholder="—"
                   inputMode="decimal"
                 />
@@ -6151,8 +6216,8 @@ export function ArmAutoConstructor() {
               </AdField>
             </AdGrid>
             <div className="ad-row">
-              <AdSwitch checked={topRfd} onChange={setTopRfd} label="RFD speed-блок (5×3 RPE8)" />
-              <AdSwitch checked={topSim} onChange={setTopSim} label="Contest-sim неделя" />
+              <AdSwitch checked={topRfd} onChange={setTopRfd} label="RFD-скорость (5×3 RPE8)" />
+              <AdSwitch checked={topSim} onChange={setTopSim} label="Симуляция старта — неделя" />
               <AdSwitch checked={topContinuity} onChange={setTopContinuity} label="🔗 С прошлого плана (+2.5% веса)" />
               <AdSwitch checked={topGripAuto} onChange={setTopGripAuto} label="🌊 Grip-RPE авто-волна" />
             </div>
@@ -6175,7 +6240,12 @@ export function ArmAutoConstructor() {
                   });
                   return (
                     <div className="ad-tip">
-                      Матчап: {mp.note} Приоритет: {mp.priorityMuscles.slice(0, 3).join(', ')}.
+                      Матчап: {mp.note} Приоритет:{' '}
+                      {mp.priorityMuscles
+                        .slice(0, 3)
+                        .map((m: string) => ARM_MUSCLE_RU[m as keyof typeof ARM_MUSCLE_RU] || m)
+                        .join(', ')}
+                      .
                     </div>
                   );
                 } catch {
@@ -6277,7 +6347,7 @@ export function ArmAutoConstructor() {
           </AdSec>
           <AdSec
             title="📚 Именной цикл"
-            hint="Выбор цикла ставит его недели (exact-fit, согласие не нужно). Пусто = обычный план."
+            hint="Выбор цикла ставит его недели (точное совпадение, согласие не нужно). Пусто = обычный план."
             collapsible
             defaultOpen={false}
             summary={summCyc}
@@ -6371,7 +6441,7 @@ export function ArmAutoConstructor() {
                 ]}
               />
               <div>
-                <div className="ad-fl">Pumpkin-рука (Larratt)</div>
+                <div className="ad-fl">Тыквенная рука (Ларратт)</div>
                 <div className="ad-chips">
                   {[
                     { id: '', label: '—' },
@@ -6533,7 +6603,7 @@ export function ArmAutoConstructor() {
                   return (
                     <>
                       <div className="ad-tip">
-                        Цикл: {f.note}
+                        Цикл: {localizeArmCycleFitText(f.note)}
                         {f.needsConsent && !cycConsent ? ' — поставьте согласие или недели = длине цикла.' : ''}
                       </div>
                       {prev &&
@@ -6563,7 +6633,23 @@ export function ArmAutoConstructor() {
             defaultOpen={false}
             lazyMount
           >
+            <div className="ad-chips" style={{ marginBottom: 8 }}>
+              <AdBtn
+                type="button"
+                variant="ghost"
+                data-arm="program-library-expand"
+                onClick={() => setLibraryScreenOpen(true)}
+              >
+                ⛶ Открыть полноэкранную библиотеку
+              </AdBtn>
+            </div>
             <ArmProgramLibraryPicker onPick={handleProgramPick} onPickBuild={handleProgramPickBuild} />
+            <ArmProgramLibraryScreen
+              open={libraryScreenOpen}
+              onClose={() => setLibraryScreenOpen(false)}
+              onPick={handleProgramPick}
+              onPickBuild={handleProgramPickBuild}
+            />
           </AdSec>
           {/* Wave 10: профиль оборудования (зал/дом/поездка), сводка доступности и адаптация недели. */}
           <AdSec
@@ -6770,7 +6856,7 @@ export function ArmAutoConstructor() {
                           setPeaks([
                             {
                               week: pw,
-                              priority: (['A', 'B', 'C'].includes(topCalPrio) ? topCalPrio : 'B') as 'A' | 'B' | 'C',
+                              priority: (['A', 'B', 'C'].includes(topCalPrio) ? topCalPrio : 'A') as 'A' | 'B' | 'C',
                               name: 'Старт из даты',
                             },
                           ])
@@ -6896,7 +6982,7 @@ export function ArmAutoConstructor() {
             <AdEmpty
               icon="📋"
               title="План не собран."
-              sub="Нажми «⚡ Собрать план» на шаге «Сплит и цикл» — соберём периодизацию 3/2/1 с tendon-cap и humerus-guard."
+              sub="Нажми «⚡ Собрать план» на шаге «Сплит и цикл» — соберём периодизацию 3/2/1 с лимитом сухожилий и защитой плечевой кости."
             >
               <AdBtn variant="primary" block onClick={() => setStep('split')}>
                 📚 К «Сплит и цикл»
@@ -7189,7 +7275,7 @@ export function ArmAutoConstructor() {
                                 </div>
                               )}
                               {ex.comment &&
-                                /RFD speed|Contest-sim|унилатерально|Table-IQ|overcrush|negatives|🔄 Замена|🧭 Техника/.test(
+                                /RFD-скорость|Симуляция старта|унилатерально|Table-IQ|пережим|негативы|🔄 Замена|🧭 Техника/.test(
                                   ex.comment,
                                 ) && <div className="ad-tip">💡 {ex.comment}</div>}
                               {why && (
@@ -8270,8 +8356,13 @@ export function ArmAutoConstructor() {
                             }
                             const inj = injectArmCorrections(injectionBase, [worst], {
                               level,
-                              // Волна 20: ручная добивка видит тот же итоговый максимум (бенчи → workMax).
-                              workMax: effectiveArmWorkMax({ workMax: armWorkMax, bench: benchInput }),
+                              // Волна 20/21: ручная добивка видит тот же итоговый максимум
+                              // (бенчи → workMax → калибровка из снапшота в пустые ключи).
+                              workMax: effectiveArmWorkMax({
+                                workMax: armWorkMax,
+                                bench: benchInput,
+                                calibration: snapshotCalibration,
+                              }),
                               weekIdxs: (injectionBase.weeks || []).map((_: any, i: number) => i),
                             });
                             // Волна 20 (review): ручная добивка — тоже пост-builder инъекция;
@@ -8813,7 +8904,7 @@ export function ArmAutoConstructor() {
                         const mv = dg?.movement;
                         if (mv && typeof mv === 'object') {
                           const bits: string[] = [];
-                          if (mv.matchPhase) bits.push(`фаза ${mv.matchPhase}`);
+                          if (mv.matchPhase) bits.push(`фаза ${matchPhaseRu(mv.matchPhase)}`);
                           if (mv.startNote) bits.push('старт');
                           if (mv.vectorNote) bits.push('векторы');
                           if (mv.tableStrengthNote) bits.push('сила стола');

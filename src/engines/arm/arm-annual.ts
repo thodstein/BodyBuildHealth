@@ -4,6 +4,7 @@
  */
 import type { ArmBuilderInput, ArmInjury, ArmPlan } from './arm-types';
 import { ARM_MUSCLES } from './arm-types';
+import { ARM_SESSION_TAG_LABEL } from './arm-day-types';
 import { buildArmPlan } from './arm-builder.engine';
 import { finalizeArmPlan } from './arm-finalize.engine';
 import { applyArmTaperToWeeks, buildArmTaperCurve } from './arm-taper.engine';
@@ -249,6 +250,15 @@ export interface ArmAnnualBuildResult {
   peakApplied: boolean;
 }
 
+/** Русская display-подпись тега сессии ARM (машинный тег хранится в armMetadata.sessionTag). */
+function armSessionTagDisplay(tag: string): string {
+  const raw = String(tag || '');
+  if (!raw) return '';
+  if (Object.prototype.hasOwnProperty.call(ARM_SESSION_TAG_LABEL, raw)) return ARM_SESSION_TAG_LABEL[raw];
+  if (raw.toLowerCase() === 'test') return 'Тест';
+  return raw;
+}
+
 export function armPlanToUserWeeks(plan: ArmPlan): UserWeek[] {
   return plan.weeks.map((wk, idx) => ({
     week: idx + 1,
@@ -268,8 +278,10 @@ export function armPlanToUserWeeks(plan: ArmPlan): UserWeek[] {
     },
     sessions: wk.sessions.map((sess, si) => ({
       id: `arm-w${idx + 1}-s${si + 1}`,
-      name: sess.sessionTag,
-      focus: sess.sessionTag,
+      // name/focus — display-подписи (UserSession.name/focus в типах — свободный текст);
+      // машинный тег программы остаётся в armMetadata.sessionTag.
+      name: armSessionTagDisplay(sess.sessionTag),
+      focus: armSessionTagDisplay(sess.sessionTag),
       dayOfWeek: (sess.day - 1) % 7,
       character: sess.character === 'техника' ? 'лёг' : sess.character,
       estimatedMin: sess.durationMin,
@@ -601,8 +613,13 @@ export function buildArmBlock(
   if (taperWeeksEff > 0) {
     let cycleOwnsTaper = false;
     try {
-      const preset = getArmCycle(String((config as any).cycleId || ''))?.taperPreset;
-      cycleOwnsTaper = !!preset && preset !== 'classic' && preset !== 'none';
+      const cid = String((config as any).cycleId || '');
+      const preset = getArmCycle(cid)?.taperPreset;
+      // Волна 21 (review): как builder/finalize — цикл реально применён только
+      // при exact-fit или явном согласии; иначе идёт классический тейпер.
+      const fitExact = !!cid && fitCycleToWeeks(cid, weeks).fit === 'exact';
+      const cycleConsent = (config as any).cycleConsent === true || (opts as any)?.cycleConsent === true;
+      cycleOwnsTaper = !!preset && preset !== 'classic' && preset !== 'none' && (fitExact || cycleConsent);
     } catch {
       cycleOwnsTaper = false;
     }

@@ -62,7 +62,8 @@ export function calWeeksOut(fromIso?: string, startIso?: string): number {
 }
 
 function normPrio(v: unknown): CalPriority {
-  const s = String(v || 'B').toUpperCase();
+  // Волна 21 (review): дефолт календаря = 'A', как builder/UI (раньше 'B').
+  const s = String(v || 'A').toUpperCase();
   return s === 'A' ? 'A' : s === 'C' ? 'C' : 'B';
 }
 

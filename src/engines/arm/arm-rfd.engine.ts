@@ -11,6 +11,12 @@
 
 export type RfdStartType = 'fast' | 'tempo' | 'grind';
 
+const RFD_START_TYPE_RU: Record<RfdStartType, string> = {
+  fast: 'быстрый старт',
+  tempo: 'темп',
+  grind: 'медленная сила',
+};
+
 export interface RfdInput {
   explosivePct?: number; // F100/Fmax % (Bezkorovainyi)
   fastPct?: number; // F500/Fmax %
@@ -65,7 +71,7 @@ export function buildRfdSession(input: RfdInput = {}): RfdSession {
       ? 'Ускорение через весь диапазон максимально быстро — грайнд скорость не строит.'
       : startType === 'grind'
         ? 'Медленная сила: удержания + статика в позиции срыва (Mithril), не рвать.'
-        : 'Темп: ускорение без потери позиции кисти, 90с отдых между speed-подходами.';
+        : 'Темп: ускорение без потери позиции кисти, 90с отдых между скоростными подходами.';
   return {
     startType,
     speedCloses,
@@ -73,7 +79,7 @@ export function buildRfdSession(input: RfdInput = {}): RfdSession {
     cue,
     allowed,
     note: allowed
-      ? `RFD (${startType}): speed ${speedCloses.sets}×3 RPE${speedCloses.rpe} + пронация ${explosivePron.sets}×${explosivePron.reps}.`
-      : 'RFD запрещён в deload/peaking (CNS-цена) — только техника+изометрия.',
+      ? `RFD (${RFD_START_TYPE_RU[startType]}): скорость ${speedCloses.sets}×3 RPE${speedCloses.rpe} + пронация ${explosivePron.sets}×${explosivePron.reps}.`
+      : 'RFD запрещён в делоде/пике (CNS-цена) — только техника+изометрия.',
   };
 }

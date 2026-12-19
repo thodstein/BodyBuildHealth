@@ -13,7 +13,14 @@ import type {
   ArmReturnToLoadApply,
 } from './arm-types';
 import { ruCount, ruAdjCount, RU_ADJ_UNILATERAL, RU_SETS } from '../ru-plural';
-import { ARM_IMPLEMENT_LABEL, ARM_MUSCLES, ARM_MUSCLE_RU } from './arm-types';
+import {
+  ARM_DISCIPLINE_LABEL,
+  ARM_GOAL_LABEL,
+  ARM_IMPLEMENT_LABEL,
+  ARM_MUSCLES,
+  ARM_MUSCLE_RU,
+  ARM_TECHNIQUE_LABEL,
+} from './arm-types';
 import { TAG_MUSCLES_ARM, ARM_MUSCLE_SIBLINGS } from './arm-day-types';
 import { ARM_SPLIT_PATTERNS, getArmPattern } from './arm-split-patterns';
 import { getArmLandmarks, isTendonMuscle, TENDON_CAP, tendonWeeklyLimit } from './arm-volume-landmarks.engine';
@@ -25,7 +32,16 @@ import { classifyPed } from '../../data/ped-potency-table';
 import { buildArmSchedule, specializationMrvFactor, specForWeek } from './arm-specialization.engine';
 import { adaptForPEDs } from '../bb/bb-ped-adaptation.engine';
 import { tableWeekKind, tableTimeSummary } from './arm-table.engine';
-import { applyArmPro } from './arm-pro-integration.engine';
+import {
+  applyArmPro,
+  armCycleFitRu,
+  armHandRu,
+  armImplementRu,
+  localizeArmCycleFitText,
+  localizeArmHandsText,
+  localizeContestSimText,
+  localizeRfdText,
+} from './arm-pro-integration.engine';
 import { ensureRadialFingers, workMaxFromBenchmarks } from './arm-load-quant.engine';
 import { profileOpponent, matchupVolumeFor } from './arm-matchup.engine';
 import { buildRfdSession } from './arm-rfd.engine';
@@ -452,6 +468,7 @@ const IMPLEMENT_BIAS_IDS: Record<string, string[]> = {
   saxon_bar: ['saxon_bar', 'country_crush_2', 'euro_pinch_2h'],
   hub: ['hub_pinch', 'anvil_hub', 'little_big_horn'],
   pinch_block: ['pinch_block_80', 'blockbuster_pinch', 'plate_pinch_hold'],
+  ironmind_block: ['blockbuster_pinch', 'pinch_block_80', 'plate_pinch_hold'],
   coc_bullet: ['coc_gripper', 'coc_no1', 'coc_no1_5', 'coc_no2', 'silver_bullet_hold'],
   farmer_handles: ['farmer_walk_fat', 'kettlebell_hold', 'bodyweight_dead_hang'],
   fat_gripz: ['fat_gripz_curl', 'farmer_walk_fat'],
@@ -815,6 +832,29 @@ const ARM_ADAPTIVE_TAPER_MODE_RU: Record<string, string> = {
   extended: 'расширенный',
 };
 
+/** Русские подписи уровня для rationale (машинные level-коды не меняются). */
+const ARM_BUILDER_LEVEL_RU: Record<string, string> = {
+  beginner: 'новичок',
+  intermediate: 'средний',
+  advanced: 'продвинутый',
+  enhanced: 'на курсе',
+};
+
+/** Русские подписи фаз в строке периодизации rationale. */
+const ARM_BUILDER_PHASE_RU: Record<string, string> = {
+  accumulation: 'накопление',
+  intensification: 'интенсификация',
+  deload: 'делод',
+  peaking: 'пик',
+};
+
+/** Таблица 3/2/1: машинные tableKind (moderate/heavy/stress) → русские подписи. */
+const ARM_TABLE_KIND_RU: Record<string, string> = {
+  moderate: 'умеренная',
+  heavy: 'тяжёлая',
+  stress: 'стресс',
+};
+
 export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   const weeks = Math.max(1, Math.min(52, Math.round(input.weeks || 8)));
   const discipline = input.discipline || 'armwrestling';
@@ -846,35 +886,13 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     }
   })();
 
-  // PRO A–J: оркестратор (аддитивно, try/catch внутри — ядро не падает)
+  // PRO A–J: оркестратор вызывается после расчёта фаз/тейпера (ниже) — чтобы передать
+  // недельный контекст спарринг-гейту (P3 #19); без него поведение applyArmPro прежнее.
   // PRO-5 G1: честная деградация — каждая опциональная ветка пишет причину, а не молчит.
   const degraded: string[] = [];
   const markDegraded = (reason: string) => {
     degraded.push(reason);
   };
-  let pro: {
-    rationale: string[];
-    warnings: string[];
-    volumeMult: number;
-    rirShift: number;
-    replaceSideWithIso: boolean;
-    replaceHeavyPronWithPulses: boolean;
-    workMaxPatch: Record<string, number>;
-  };
-  try {
-    pro = applyArmPro(input);
-  } catch {
-    pro = {
-      rationale: [],
-      warnings: [],
-      volumeMult: 1,
-      rirShift: 0,
-      replaceSideWithIso: false,
-      replaceHeavyPronWithPulses: false,
-      workMaxPatch: {},
-    };
-    markDegraded('PRO-оркестратор недоступен — план generic');
-  }
   // PRO-5 P1: safety-гейты (без входов — no-op, старые планы целы).
   let pro5safety = applyPro5Safety({});
   try {
@@ -972,11 +990,11 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
         level,
         phase: 'intensification',
       });
-      rfdNote = rfd.allowed ? rfd.note : null;
+      rfdNote = rfd.allowed ? localizeRfdText(rfd.note) : null;
     }
   } catch {
     rfdNote = null;
-    markDegraded('RFD-блок недоступен — speed-протокол пропущен');
+    markDegraded('RFD-блок недоступен — скоростной протокол пропущен');
   }
   const rfdOn = rfdNote != null;
   let lrNote: string | null = null;
@@ -986,8 +1004,8 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     if (input.leftKg != null || input.rightKg != null) {
       const lr = planLrSplit({ leftKg: input.leftKg, rightKg: input.rightKg });
       if (lr.asymmetryPct != null && lr.asymmetryPct >= 7) {
-        lrNote = `L/R сплит: ${lr.note}`;
-        lrWeak = lr.weakArm;
+        lrNote = `L/R сплит: ${localizeArmHandsText(lr.note)}`;
+        lrWeak = lr.weakArm ? armHandRu(lr.weakArm) : null;
         lrPct = lr.asymmetryPct;
       }
     }
@@ -1302,7 +1320,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
         const cm = cyclePhaseMap(cid, weeks);
         if (cm) {
           phaseMap = cm as Record<number, string>;
-          cycleNote = `Цикл ${c.name} (${fit.fit}${(input as any).cycleConsent === true && fit.fit !== 'exact' ? ', по согласию' : ''}): ${c.rpe}.`;
+          cycleNote = `Цикл ${c.name} (${armCycleFitRu(fit.fit)}${(input as any).cycleConsent === true && fit.fit !== 'exact' ? ', по согласию' : ''}): ${c.rpe}.`;
           if (c.taperPreset && c.taperPreset !== 'classic' && c.taperPreset !== 'none') {
             cycleTaperPreset = c.taperPreset;
             cycleNote += ` Тейпер-пресет: ${c.taperPreset} (финализатор, делоад/пик не режутся заранее).`;
@@ -1313,11 +1331,11 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           }
         }
       } else if (c) {
-        cycleNote = `Цикл ${c.name}: ${fit.note} — без согласия построен generic (фазы по умолчанию).`;
+        cycleNote = `Цикл ${c.name}: ${localizeArmCycleFitText(fit.note)} — без согласия построен базовый план (фазы по умолчанию).`;
       }
     }
   } catch {
-    markDegraded('цикл недоступен — фазы generic');
+    markDegraded('цикл недоступен — фазы по умолчанию');
   }
   // PRO-PLAN: авто-ставка по умолчанию. 26.10.2026 было→стало: без cycleId и без
   // явной ставки план НЕ прогрессировал вовсе (множитель 1.0 все недели), хотя
@@ -1347,9 +1365,9 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
       const isoStart = String((input as any).planStartWeek || '');
       const startOk = /^\d{4}-\d{2}-\d{2}$/.test(isoStart);
       const wOut = startOk ? weeksUntilStart(isoStart, iso) : weeksUntilStart(undefined, iso);
-      // 26.10.2026 было→стало: weeksUntilStart клампит результат вниз до 1, поэтому
-      // дата в прошлом (=0 или отрицательная) давала «пик на неделе 1» — план строил
-      // тейпер на первую неделю, а ветка «вне окна плана» была недостижима для прошлого.
+      // 26.10.2026 было→стало: weeksUntilStart больше не клампит прошлое к 1 (сегодня/прошлое → 0),
+      // поэтому дата в прошлом не даёт «пик на неделе 1» — план не строит тейпер на первую
+      // неделю, а ветка «вне окна плана» достижима для прошлого.
       const anchorMs = Date.parse(`${startOk ? isoStart : localIsoDate()}T00:00:00Z`);
       const startMs = Date.parse(`${iso}T00:00:00Z`);
       const rawWeeks =
@@ -1606,6 +1624,50 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
       adaptiveTaperLine = null;
       markDegraded('адаптивный тейпер недоступен — хвостовое окно без адаптации');
     }
+  }
+  // PRO A–J: оркестратор (аддитивно, try/catch внутри — ядро не падает).
+  // P3 #19: передаём недельный контекст (фаза 1-й недели + недели делода/пика/тейпера),
+  // чтобы спарринг-гейт внутри applyArmPro знал план и не требовал отдельного warning.
+  const planWeekContext = (() => {
+    const deloadWeeks: number[] = [];
+    const peakingWeeks: number[] = [];
+    const taperWeeks: number[] = [];
+    for (let pw = 1; pw <= weeks; pw++) {
+      const ph = String((phaseMap as Record<number, string>)[pw] || '');
+      if (ph === 'deload') deloadWeeks.push(pw);
+      if (ph === 'peaking') peakingWeeks.push(pw);
+      if (peaksRuntime.taperWeeks.includes(pw)) taperWeeks.push(pw);
+    }
+    return {
+      week: 1,
+      phase: String((phaseMap as Record<number, string>)[1] || 'accumulation'),
+      deloadWeeks,
+      peakingWeeks,
+      taperWeeks,
+    };
+  })();
+  let pro: {
+    rationale: string[];
+    warnings: string[];
+    volumeMult: number;
+    rirShift: number;
+    replaceSideWithIso: boolean;
+    replaceHeavyPronWithPulses: boolean;
+    workMaxPatch: Record<string, number>;
+  };
+  try {
+    pro = applyArmPro({ ...input, weekContext: planWeekContext });
+  } catch {
+    pro = {
+      rationale: [],
+      warnings: [],
+      volumeMult: 1,
+      rirShift: 0,
+      replaceSideWithIso: false,
+      replaceHeavyPronWithPulses: false,
+      workMaxPatch: {},
+    };
+    markDegraded('PRO-оркестратор недоступен — базовый план');
   }
   const tableRatio = input.tableTimeRatio ?? (discipline === 'armlifting' ? 0.2 : 0.55);
 
@@ -2159,11 +2221,13 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           ...(warmupSets && warmupSets.length ? { warmupSets } : {}),
           comment:
             (rfdSpeed
-              ? `RFD speed ${rfdSets}×3 @RPE8: ускорение через весь диапазон, отдых 90с · ${exTpl.technique || ''}`
+              ? `RFD-скорость ${rfdSets}×3 @RPE8: ускорение через весь диапазон, отдых 90с · ${exTpl.technique || ''}`
               : exTpl.technique || '') +
-              (gripShow === 'over' ? ' · overcrush hold 8–12с (дожим)' : gripShow === 'neg' ? ' · negatives 5с' : '') +
+              (gripShow === 'over' ? ' · пережим 8–12с (дожим)' : gripShow === 'neg' ? ' · негативы 5с' : '') +
               (dropSet ? ' · 💧 drop-set: −30% вес, без отдыха' : '') +
-              (wantSingles && larratt ? ` · ${larratt.comment}` : '') +
+              (wantSingles && larratt
+                ? ` · ${String(larratt.comment || '').replace(/^Larratt-синглы/i, 'Синглы Ларратта')}`
+                : '') +
               (noKg ? ' · нагрузка по RIR (кг для этого снаряда не задаются)' : '') +
               (wEstimated ? ' · вес ориентир — задайте workMax' : '') || undefined,
         });
@@ -2234,7 +2298,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
       const mid = String((input as any).medleyId || '');
       if (mid && getMedley(mid)) {
         const impl = medleyRotationForWeek(mid, w);
-        if (impl) weekNote = `🎯 Медли-фокус: ${impl}`;
+        if (impl) weekNote = `🎯 Медли-фокус: ${armImplementRu(impl)}`;
       }
     } catch {
       weekNote = undefined;
@@ -2335,13 +2399,15 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
       });
       if (applied.applied) {
         for (let i = 0; i < planWeeks.length; i++) planWeeks[i] = applied.plan.weeks[i];
-        simRationale = (applied.plan.rationale || []).filter((l: string) => /Contest-sim/.test(l));
-        if (applied.warning) simRationale.push(applied.warning);
+        simRationale = (applied.plan.rationale || [])
+          .filter((l: string) => /Contest-sim|Симуляция старта/.test(l))
+          .map((l: string) => localizeContestSimText(l));
+        if (applied.warning) simRationale.push(localizeContestSimText(applied.warning));
       } else if (applied.warning) {
-        simRationale = [applied.warning];
+        simRationale = [localizeContestSimText(applied.warning)];
       }
     } catch {
-      markDegraded('contest-sim недоступен — финальная неделя без симуляции');
+      markDegraded('симуляция старта недоступна — финальная неделя без симуляции');
     }
   }
 
@@ -2447,11 +2513,15 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
 
   // Rationale — расширено table 3/2/1 и tendon
   const rationale: string[] = [];
-  rationale.push(`Дисциплина: ${discipline}, техника: ${technique}, цель: ${goal}, уровень: ${level}`);
+  rationale.push(
+    `Дисциплина: ${(ARM_DISCIPLINE_LABEL as Record<string, string>)[discipline] || discipline}, техника: ${
+      (ARM_TECHNIQUE_LABEL as Record<string, string>)[technique] || technique
+    }, цель: ${(ARM_GOAL_LABEL as Record<string, string>)[goal] || goal}, уровень: ${ARM_BUILDER_LEVEL_RU[level] || level}`,
+  );
   rationale.push(`Сплит: ${pattern.name} (${pattern.sessionsPerRotation}x/${pattern.rotationDays}дн)`);
   rationale.push(
     `Периодизация: ${Object.entries(phaseMap)
-      .map(([wk, ph]) => `Н${wk}:${ph}`)
+      .map(([wk, ph]) => `Н${wk}:${ARM_BUILDER_PHASE_RU[String(ph)] || String(ph)}`)
       .join(', ')}`,
   );
   if (cycleNote) rationale.push(cycleNote);
@@ -2602,21 +2672,28 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   }
   if (mastersDeload) rationale.push('Masters 50+: делоад каждая 3-я неделя (longevity Devon-трек).');
   if (specSchedule.active) rationale.push(`Специализация: ${specSchedule.rationale}`);
-  const tableKinds = planWeeks.map((wk) => `${(wk as any).tableKind || tableWeekKind(wk.week, weeks)}`).join('/');
+  const tableKinds = planWeeks
+    .map((wk) => {
+      const rawKind = String((wk as any).tableKind || tableWeekKind(wk.week, weeks));
+      return ARM_TABLE_KIND_RU[rawKind] || rawKind;
+    })
+    .join('/');
   rationale.push(
-    `Table 3/2/1: ${tableKinds} (moderate 50-75% 1-3мин / heavy 75-100% 10с-1мин / stress 100-125% 5-10с)`,
+    `Стол 3/2/1: ${tableKinds} (умеренная 50-75% 1-3 мин / тяжёлая 75-100% 10с-1мин / стресс 100-125% 5-10с)`,
   );
   const tableSummary = tableTimeSummary(planWeeks, tableRatio);
   rationale.push(
-    `Table sessions: target ${(tableRatio * 100).toFixed(0)}%, fact ${(tableSummary.tableSessionShare * 100).toFixed(0)}%; minutes ${tableSummary.tableMinutesShare == null ? 'нет данных' : `${(tableSummary.tableMinutesShare * 100).toFixed(0)}%`}; target applies to session share.`,
+    `Сессии за столом: цель ${(tableRatio * 100).toFixed(0)}%, факт ${(tableSummary.tableSessionShare * 100).toFixed(0)}%; минуты ${tableSummary.tableMinutesShare == null ? 'нет данных' : `${(tableSummary.tableMinutesShare * 100).toFixed(0)}%`}; цель применяется к доле сессий.`,
   );
   rationale.push(
-    `Бюджет: recovery×${recoveryMult.toFixed(2)} lab×${labMult.toFixed(2)} nutrition×${nutritionMult.toFixed(2)} ped×${pedMult.toFixed(2)} tendon×${tendonMultGlobal.toFixed(2)} (tendonCap 1.2×)`,
+    `Бюджет: recovery×${recoveryMult.toFixed(2)} lab×${labMult.toFixed(2)} nutrition×${nutritionMult.toFixed(2)} ped×${pedMult.toFixed(2)} tendon×${tendonMultGlobal.toFixed(2)} (кап сухожилий 1.2×)`,
   );
   if (isTendonMuscle('wrist_flexors'))
-    rationale.push(`Tendon лимит ${ruCount(tendonWeeklyLimit(level), RU_SETS)}/нед для wrist/pron/sup`);
+    rationale.push(
+      `Лимит сухожилий ${ruCount(tendonWeeklyLimit(level), RU_SETS)}/нед для сгибателей кисти, пронаторов и супинаторов`,
+    );
   if (crossMesoWorkMax)
-    rationale.push(`Cross-meso: веса +2.5% от предыдущего мезоцикла (${Object.keys(crossMesoWorkMax).length} групп)`);
+    rationale.push(`Кросс-мезо: веса +2.5% от предыдущего мезоцикла (${Object.keys(crossMesoWorkMax).length} групп)`);
   // TOP wave-6: кросс-мезо лестницы — прогресс имплемента между мезоциклами
   try {
     const prevSnap = (input.previousPlan as any)?.inputSnapshot;
@@ -2627,7 +2704,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
         const d = Math.round(((cur - prev) / prev) * 1000) / 10;
         const nx = nextImplement(input.ladderFrom, cur, (input.sex as string) || 'male');
         rationale.push(
-          `Лестница ${input.ladderFrom}: ${d >= 0 ? '+' : ''}${d}% за мезоцикл — ${nx.ready && nx.next ? `готов к ${nx.next}` : 'держать базу'}.`,
+          `Лестница ${armImplementRu(input.ladderFrom)}: ${d >= 0 ? '+' : ''}${d}% за мезоцикл — ${nx.ready && nx.next ? `готов к ${armImplementRu(nx.next)}` : 'держать базу'}.`,
         );
       }
     }
@@ -2656,7 +2733,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     rationale.push('PRO-5: RIR по карте StrengthLog (W1–4 RPE7–8 → RIR2–3; W5–8 RPE8–9 → RIR1–2).');
   if (larrattWeeks > 0)
     rationale.push(
-      `PRO-5: Larratt-синглы 5×1 @92% в ${larrattWeeks} нед. (полная лесенка 17–18 — практика, микрошаг ${Number((input as any).larrattStepKg) || 0.57} кг).`,
+      `PRO-5: синглы Ларратта 5×1 @92% в ${larrattWeeks} нед. (полная лесенка 17–18 — практика, микрошаг ${Number((input as any).larrattStepKg) || 0.57} кг).`,
     );
   if (degraded.length > 0) rationale.push(`Честная деградация: ${degraded.join('; ')}.`);
   try {
@@ -2728,32 +2805,23 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   } catch {
     markDegraded('CoC-гейты недоступны');
   }
-  // Спарринг 100% — контекст недели: если в плане есть делод/пик, глобальные
-  // 100% в эти недели запрещены (arm-sparring: isDeload/isPeakingLast).
-  try {
-    const spRaw = (input as any).sparring;
-    const spPct = spRaw && spRaw.intensityPct != null ? Number(spRaw.intensityPct) : null;
-    if (spPct === 100) {
-      const light = planWeeks
-        .filter(
-          (w: any) =>
-            !!w.deload ||
-            !!w.taper ||
-            String(w.phase || '').toLowerCase() === 'deload' ||
-            String(w.phase || '').toLowerCase() === 'peaking',
-        )
-        .map((w: any) => Number(w.week));
-      if (light.length)
-        proWarnings.push(
-          `Спарринг 100%: в плане есть делод/тейпер/пик (нед ${light.join(', ')}) — в эти недели 100% запрещён, только 70% (arm-sparring).`,
-        );
+  // P3 #19: недельный контекст спарринга передан в applyArmPro (planWeekContext) —
+  // предупреждение о 100% в делод/пик/тейпер неделях приходит из pro.warnings.
+  // Contest-sim заметки/комментарии недель пришли из arm-sim-apply: нормализуем
+  // отображаемые строки здесь (после внутренних проверок, которым нужен сырой маркер).
+  if ((input as any).contestSim === true) {
+    for (const wk of planWeeks) {
+      if (wk.note) wk.note = localizeContestSimText(wk.note);
+      for (const sess of wk.sessions || []) {
+        for (const ex of sess.exercises || []) {
+          if (ex.comment) ex.comment = localizeContestSimText(ex.comment);
+        }
+      }
     }
-  } catch {
-    markDegraded('спарринг-контекст недоступен');
   }
   if (pro5safety.warmupRequired && planWeeks.length > 0) {
     const w1 = planWeeks[0];
-    w1.note = `${w1.note || ''} 🧤 Warmup-блок 10–15 мин обязателен (холод/без разминки).`.trim();
+    w1.note = `${w1.note || ''} 🧤 Блок разминки 10–15 мин обязателен (холод/без разминки).`.trim();
   }
 
   for (const wk of planWeeks) {

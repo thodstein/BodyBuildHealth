@@ -3,23 +3,22 @@
  * Отдельный дом снарядов: раньше жили гостем в табе «Хват» арм-хаба.
  * PRO-4: честные WR (A1), pinch кг+сек (A2), Silver Bullet (A3), L/R (A7),
  * новые снаряды фактом без % (A6), раздельный avg (A9), тренд/рецепт (A10).
- * Без выдуманных чисел: WR — существующий PLATFORM_WR (`arm-platform`, сверено 14.10.2026
- * с IronMind: RT Тюкалов 130.5/2013, Apollon Майерско 237.5/Гайдученко 137.9,
- * Hub Толонен 44.80/Кулагина 28.51, IronMind Block 51.40/31.55),
- * pinch-сек/CoC/Silver — внутренние ориентиры, несверенные снаряды — факт без %.
- * Оговорка: женский RT 80.0 (Hafsa Mason 2024, Wikipedia) — страница правил IronMind
- * на ту же дату всё ещё числит 77.2 (Гайдученко 2012); подпись показывает оба факта.
+ * Без выдуманных чисел: WR — существующий PLATFORM_WR (`arm-platform`, сверено 2026-12-19
+ * с IronMind live: RT Тюкалов 130.5/2013 и Гайдученко 77.2/2012, Apollon Майерско
+ * 237.5/Гайдученко 137.9, Hub Толонен 44.80/Кулагина 28.51, IronMind Block
+ * 51.40/31.55 — отдельный имплемент ironmind_block), pinch-сек/CoC/Silver —
+ * внутренние ориентиры, несверенные снаряды — факт без %.
+ * Оговорка: женский RT — IronMind WR 77.2 (Гайдученко 22.09.2012); AUSA W80+
+ * Hafsa Mason 80.0 (21.08.2024) — классовый лидерборд, не абсолютный WR;
+ * подпись показывает оба факта.
  */
 import { platformWrFor, platformWrRef, planAttempts, COC_ORDINAL_KG } from './arm-platform.engine';
 
-/** Аудит 2026-10 было→стало: женский WR — Hafsa Mason 80.0 кг, 21.08.2024
- * (West Coast Arm Sports «Hands of Doom II», Wikipedia ред. 24.12.2025);
- * прежний 77.2 Гайдученко 22.09.2012 побит. Честная оговорка: страница
- * правил IronMind на сверку 14.10.2026 всё ещё числит 77.2 — рекорд признан
- * не всеми органами. */
+/** Женский RT: IronMind WR 77.2 (Гайдученко 22.09.2012, live 2026-12-19);
+ * AUSA W80+ Hafsa Mason 80.0 (21.08.2024) — классовый лидерборд, не WR. */
 function wrHolderNote(sex: ArmliftSex): string {
   return sex === 'female'
-    ? 'Ж Hafsa Mason 80.0, 21.08.2024 (стр. IronMind: Гайдученко 77.2, 2012)'
+    ? 'Ж Гайдученко 77.2, 22.09.2012 (AUSA W80+ Hafsa Mason 80.0, 21.08.2024 — классовый лидерборд, не WR)'
     : 'Тюкалов 130.5, 30.06.2013';
 }
 export type ArmliftSex = 'male' | 'female';
@@ -103,6 +102,7 @@ const IMPLEMENT_LABEL: Record<string, string> = {
   pinch_block: 'Pinch-блок кг',
   pinch_block_L: 'Pinch левая',
   pinch_block_R: 'Pinch правая',
+  ironmind_block: 'IronMind Block',
   pinch_hold: 'Pinch-удержание',
   coc_gripper: 'CoC гриппер',
   silver_bullet: 'Silver Bullet',
@@ -213,6 +213,8 @@ export function prescriptionForWeakest(weakest: string | null): string {
   if (
     weakest === 'saxon_bar' ||
     weakest === 'pinch_block' ||
+    weakest === 'ironmind_block' ||
+    weakest.startsWith('ironmind_block_') ||
     weakest === 'pinch_hold' ||
     weakest === 'hub' ||
     weakest.startsWith('hub_') ||
@@ -354,8 +356,9 @@ export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
   // Pinch кг отдельно от удержания (A2 + добивка): щипковые блоки различаются
   // шириной/высотой/1H-2H и по федерациям (Gods of Grip 2024–2025), поэтому 80/45 —
   // внутренний ориентир хаба, в avgWR не входит. Действующий WR канонического
-  // IronMind Block (сверено 14.10.2026): М 51.40 Толонен 09.06.2018 /
-  // Ж 31.55 Робертс 13.05.2017 — идёт в note-строку, чтобы «80» не выглядело рекордом.
+  // IronMind Block (live 2026-12-19): М 51.40 Толонен 09.06.2018 /
+  // Ж 31.55 Робертс 13.05.2017 — отдельный имплемент ironmind_block (идёт в
+  // note-строку, чтобы «80» не выглядело рекордом).
   // Pinch: по-рукам приоритетнее общего (D13, прецедент RT/Hub A7)
   const pinchL = num(input.pinchL);
   const pinchR = num(input.pinchR);
@@ -588,7 +591,8 @@ export function buildArmliftingReport(input: ArmliftInput): ArmliftingReport {
     totalKg,
     verdict,
     prescription,
-    normSource: 'Нормы: % от WR IronMind/Armlifting USA; уровни base/comp/elite по %WR; внутренние ориентиры — хаб',
+    normSource:
+      'Нормы: % от WR IronMind/Armlifting USA; уровни base/comp/elite по шкале (WR или ориентира); внутренние ориентиры — хаб',
   };
 }
 
@@ -694,7 +698,7 @@ export function buildArmliftingHtml(data: ArmliftExportData): string {
   return (
     head +
     meta +
-    '<table><thead><tr><th>Снаряд</th><th>Замер</th><th>%WR</th><th>Уровень</th><th>Попытки</th><th>Норма</th></tr></thead><tbody>' +
+    '<table><thead><tr><th>Снаряд</th><th>Замер</th><th>% WR/ориентира</th><th>Уровень</th><th>Попытки</th><th>Норма</th></tr></thead><tbody>' +
     body +
     '</tbody></table>' +
     foot

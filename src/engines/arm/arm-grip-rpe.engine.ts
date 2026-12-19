@@ -76,7 +76,7 @@ export function buildGripRpe(input: GripRpeInput = {}): GripRpePlan {
       stickingIso: null,
       extensor,
       maxAttemptsPerWeek: 0,
-      note: 'Объём: рабочие закрытия RPE7 + negatives 5с 2×/нед; максимумы запрещены.',
+      note: 'Объём: рабочие закрытия RPE7 + негативы 5с 2×/нед; максимумы запрещены.',
     };
   }
   if (phase === 'peak') {
@@ -90,7 +90,7 @@ export function buildGripRpe(input: GripRpeInput = {}): GripRpePlan {
       maxAttemptsPerWeek: jointPain ? 0 : 1,
       note: jointPain
         ? 'Суставная боль: пик отменён — только объём RPE7, к врачу при >недели.'
-        : 'Пик: 1 max-попытка/нед как главное событие + overcrush + sticking iso ≤3 сетов.',
+        : 'Пик: 1 макс-попытка/нед как главное событие + пережим + удержание в слабом угле ≤3 сетов.',
     };
   }
   // intensification
@@ -110,8 +110,10 @@ export function buildGripRpe(input: GripRpeInput = {}): GripRpePlan {
 export function triageGripPain(kind: string): { action: 'train' | 'reduce' | 'stop'; note: string } {
   const k = String(kind || '').toLowerCase();
   if (/сустав|связк|пуль|щелч|joint|tendon|pulley/i.test(k))
-    return { action: 'stop', note: 'Сустав/связка/пуль: стоп движение, 3–5 дней отдых, возврат на сниженной. >недели — к врачу.' };
-  if (/остр|резк|стреля|sharp/i.test(k))
-    return { action: 'stop', note: 'Острая/стреляющая боль: немедленный стоп.' };
+    return {
+      action: 'stop',
+      note: 'Сустав/связка/пуль: стоп движение, 3–5 дней отдых, возврат на сниженной. >недели — к врачу.',
+    };
+  if (/остр|резк|стреля|sharp/i.test(k)) return { action: 'stop', note: 'Острая/стреляющая боль: немедленный стоп.' };
   return { action: 'train', note: 'Мышечная крепатура 24–48ч — норма адаптации.' };
 }

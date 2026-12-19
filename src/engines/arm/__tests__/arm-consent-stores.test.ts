@@ -1,7 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { loadArmCheckins, saveArmCheckin, removeArmCheckin } from '../arm-weekly-checkin.engine';
 import { loadArmAnnotations, saveArmAnnotations, addArmAnnotation } from '../arm-annotations.engine';
-import { saveDiagSnapshot, loadDiagHistory, clearDiagHistory } from '../armlift-history.engine';
+import {
+  DIAG_HISTORY_CLEARED_KEY,
+  clearDiagHistory,
+  isDiagHistoryCleared,
+  loadDiagHistory,
+  saveDiagSnapshot,
+} from '../armlift-history.engine';
 
 const CONSENT_KEY = 'he_arm_consent_v1';
 
@@ -120,18 +126,21 @@ describe('ARM consent: check-ins и аннотации требуют явное
     expect(loadDiagHistory().length).toBe(1);
   });
 
-  it('clearDiagHistory без согласия / при «0»: удаление — не утечка, маркер не трогаем, не бросает', () => {
+  it('clearDiagHistory без согласия / при «0»: удаление — не утечка, маркер согласия не трогаем, маркер очистки ставится', () => {
     localStorage.setItem(CONSENT_KEY, '1');
     saveDiagSnapshot({ date: '2026-12-10', implement: 'hub', weakLink: 'thumb', cause: 'volume' });
     expect(localStorage.getItem('he_armlifting_diag_history')).not.toBeNull();
+    expect(isDiagHistoryCleared()).toBe(false);
 
     // Отказ «0»: история физически удаляется, маркер согласия остаётся «0».
     localStorage.setItem(CONSENT_KEY, '0');
     expect(() => clearDiagHistory()).not.toThrow();
     expect(localStorage.getItem('he_armlifting_diag_history')).toBeNull();
     expect(localStorage.getItem(CONSENT_KEY)).toBe('0');
+    expect(localStorage.getItem(DIAG_HISTORY_CLEARED_KEY)).toBe('1');
+    expect(isDiagHistoryCleared()).toBe(true);
 
-    // Маркера нет вовсе: удаление тоже безопасно и новый маркер не появляется.
+    // Маркера согласия нет вовсе: удаление тоже безопасно и новый consent-маркер не появляется.
     localStorage.removeItem(CONSENT_KEY);
     localStorage.setItem(
       'he_armlifting_diag_history',
@@ -140,5 +149,38 @@ describe('ARM consent: check-ins и аннотации требуют явное
     expect(() => clearDiagHistory()).not.toThrow();
     expect(localStorage.getItem('he_armlifting_diag_history')).toBeNull();
     expect(localStorage.getItem(CONSENT_KEY)).toBeNull();
+    expect(isDiagHistoryCleared()).toBe(true);
+  });
+
+  it('маркер очистки: «очищено» ≠ «никогда не было», stale-ключ не воскресает, новый save снимает маркер', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    // Никогда не было: пустая история и маркера очистки нет.
+    expect(loadDiagHistory()).toEqual([]);
+    expect(isDiagHistoryCleared()).toBe(false);
+
+    saveDiagSnapshot({ date: '2026-12-10', implement: 'hub', weakLink: 'thumb', cause: 'volume' });
+    clearDiagHistory();
+    expect(isDiagHistoryCleared()).toBe(true);
+    expect(loadDiagHistory()).toEqual([]);
+
+    // Stale-запись по ключу истории после очистки не «воскресает» (tombstone).
+    localStorage.setItem(
+      'he_armlifting_diag_history',
+      JSON.stringify([{ date: '2026-12-11', implement: 'hub', weakLink: 'thumb', cause: 'volume' }]),
+    );
+    expect(loadDiagHistory()).toEqual([]);
+
+    // Новый явный снапшот после очистки начинает чистую историю и снимает маркер.
+    const saved = saveDiagSnapshot({
+      date: '2026-12-12',
+      implement: 'rolling_thunder',
+      weakLink: 'fingers',
+      cause: 'volume',
+    });
+    expect(saved).toHaveLength(1);
+    expect(saved[0].date).toBe('2026-12-12');
+    expect(isDiagHistoryCleared()).toBe(false);
+    expect(localStorage.getItem(DIAG_HISTORY_CLEARED_KEY)).toBeNull();
+    expect(loadDiagHistory()).toEqual(saved);
   });
 });

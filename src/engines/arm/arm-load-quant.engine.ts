@@ -41,13 +41,16 @@ export interface BenchToWorkMaxInput {
   axleKg?: number;
   /** Щипок (plate pinch) — пинч-максимум. */
   pinchKg?: number;
+  /** IronMind Hub — канон мышцы grip_pinch (как у щипка); один пул с pinchKg → min. */
+  hubKg?: number;
   sideKg?: number;
 }
 
 /**
  * Бенчи → workMax (оценочно, вместо default-30):
  * wrist_flexors из фунтов, grip_support = min(RT, Axle) при обоих (один пул),
- * grip_pinch из щипка, side = sideKg, crush из CoC-уровня, pron/cup из удержаний.
+ * grip_pinch = min(pinch, Hub) при обоих (один пул — канон hub→grip_pinch),
+ * side = sideKg, crush из CoC-уровня, pron/cup из удержаний.
  */
 export function workMaxFromBenchmarks(input: BenchToWorkMaxInput): Record<string, number> {
   const wm: Record<string, number> = {};
@@ -64,6 +67,15 @@ export function workMaxFromBenchmarks(input: BenchToWorkMaxInput): Record<string
   }
   if (Number.isFinite(Number(input.pinchKg)) && Number(input.pinchKg) > 0)
     wm['grip_pinch'] = Math.round(Number(input.pinchKg) * 2) / 2;
+  // Hub канонически относится к grip_pinch (arm-selector: hub → grip_pinch; каталог
+  // hub_pinch substitutionGroup/movementPattern = grip_pinch; builder: hub → grip_pinch),
+  // но это отдельный имплемент от щипка/блока. Как RT/Axle для grip_support, берём min —
+  // консервативно, чтобы Hub-день не получал >100% pinch 1RM; точный per-implement вес —
+  // через workMaxByExercise.
+  if (Number.isFinite(Number(input.hubKg)) && Number(input.hubKg) > 0) {
+    const hub = Math.round(Number(input.hubKg) * 2) / 2;
+    wm['grip_pinch'] = wm['grip_pinch'] != null ? Math.min(wm['grip_pinch'], hub) : hub;
+  }
   if (Number.isFinite(Number(input.sideKg)) && Number(input.sideKg) > 0)
     wm['side_pressure'] = Math.round(Number(input.sideKg) * 2) / 2;
   if (Number.isFinite(Number(input.cocLevel)) && Number(input.cocLevel) >= 0)

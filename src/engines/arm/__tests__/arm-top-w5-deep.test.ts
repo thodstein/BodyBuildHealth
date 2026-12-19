@@ -30,7 +30,7 @@ describe('arm TOP wave-5 deep', () => {
     const speed = intens
       .flatMap((w: any) => w.sessions)
       .flatMap((s: any) => s.exercises)
-      .filter((e: any) => String(e.comment || '').startsWith('RFD speed 4×3'));
+      .filter((e: any) => String(e.comment || '').startsWith('RFD-скорость 4×3'));
     expect(speed.length).toBeGreaterThan(0);
     for (const e of speed) {
       expect(e.sets).toBeLessThanOrEqual(5);
@@ -51,24 +51,24 @@ describe('arm TOP wave-5 deep', () => {
       .find((e: any) => e.muscle === 'grip_support');
     if (gripEx && gripBase) expect(gripEx.rir).toBeGreaterThanOrEqual(gripBase.rir);
   });
-  it('Grip-RPE исполнение: peak → overcrush, intensification → negatives', () => {
+  it('Grip-RPE исполнение: peak → пережим, intensification → негативы', () => {
     const peak: any = buildArmPlan({ ...BASE, gripPhase: 'peak' });
     const over = peak.weeks
       .flatMap((w: any) => w.sessions)
       .flatMap((s: any) => s.exercises)
-      .filter((e: any) => String(e.comment || '').includes('overcrush'));
+      .filter((e: any) => String(e.comment || '').includes('пережим'));
     expect(over.length).toBeGreaterThan(0);
     expect(over[0].holdSeconds).toBe(12);
     const inten: any = buildArmPlan({ ...BASE, gripPhase: 'intensification' });
     const neg = inten.weeks
       .flatMap((w: any) => w.sessions)
       .flatMap((s: any) => s.exercises)
-      .filter((e: any) => String(e.comment || '').includes('negatives 5'));
+      .filter((e: any) => String(e.comment || '').includes('негативы 5'));
     expect(neg.length).toBeGreaterThan(0);
     expect(neg[0].workSets[0].tempo).toBe('5-1-1-0');
     const base: any = buildArmPlan({ ...BASE });
     const all = base.weeks.flatMap((w: any) => w.sessions).flatMap((s: any) => s.exercises);
-    expect(all.some((e: any) => /overcrush|negatives 5/.test(String(e.comment || '')))).toBe(false);
+    expect(all.some((e: any) => /пережим|негативы 5/.test(String(e.comment || '')))).toBe(false);
   });
   it('Table-IQ: фолы режут side, срывы растят containment', () => {
     const base: any = buildArmPlan({ ...BASE });
@@ -88,7 +88,7 @@ describe('arm TOP wave-5 deep', () => {
     const f: any = finalizeArmPlan(p, { level: 'intermediate' });
     const last = f.weeks[f.weeks.length - 1];
     expect(last.taper).toBe(true);
-    expect(String(last.note || '')).toMatch(/Contest-sim/);
+    expect(String(last.note || '')).toMatch(/Симуляция старта/);
     for (const s of last.sessions) for (const e of s.exercises) expect(e.workSets.length).toBe(e.sets);
     expect(validateArmPlan(f, 'intermediate').valid).toBe(true);
   });
@@ -96,7 +96,7 @@ describe('arm TOP wave-5 deep', () => {
     const p: any = buildArmPlan({ ...BASE, oppStyle: 'toproll', rfd: true });
     const html = buildArmPrintHtml(p);
     expect(html).toContain('Матчап:');
-    expect(html).toContain('RFD speed 4×3');
+    expect(html).toContain('RFD-скорость 4×3');
   });
   it('инвариант sets===workSets после finalize на матрице (балансные добивки)', () => {
     const pats = ['arm_4_upper_lower', 'arm_3_full', 'arm_2_table_support', 'arm_5_specialized'];

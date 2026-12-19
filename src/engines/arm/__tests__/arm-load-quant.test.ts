@@ -26,12 +26,25 @@ describe('arm-load-quant (эпик F)', () => {
     expect(holdE1RM(0, 10)).toBeNull();
   });
   it('бенчи → workMax вместо 30', () => {
-    const wm = workMaxFromBenchmarks({ wristCurlLb: 100, rtKg: 80, sideKg: 50, cocLevel: 2, pronHoldSec: 45, cupHoldSec: 30 });
+    const wm = workMaxFromBenchmarks({
+      wristCurlLb: 100,
+      rtKg: 80,
+      sideKg: 50,
+      cocLevel: 2,
+      pronHoldSec: 45,
+      cupHoldSec: 30,
+    });
     expect(wm['wrist_flexors']).toBeCloseTo(45.4, 0);
     expect(wm['grip_support']).toBe(80);
     expect(wm['side_pressure']).toBe(50);
     expect(wm['grip_crush']).toBe(50);
     expect(wm['pronators']).toBe(28);
+  });
+  it('Hub → grip_pinch консервативно: min(pinch, hub), один пул разных имплементов', () => {
+    expect(workMaxFromBenchmarks({ hubKg: 30 }).grip_pinch).toBe(30);
+    expect(workMaxFromBenchmarks({ pinchKg: 20, hubKg: 30 }).grip_pinch).toBe(20);
+    expect(workMaxFromBenchmarks({ pinchKg: 30, hubKg: 22.4 }).grip_pinch).toBe(22.5);
+    expect(workMaxFromBenchmarks({ pinchKg: 30, hubKg: 0 }).grip_pinch).toBe(30);
   });
   it('radial/fingers обязательны', () => {
     expect(ensureRadialFingers(['wrist_flexors'])).toEqual(

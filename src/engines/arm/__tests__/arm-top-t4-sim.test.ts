@@ -3,7 +3,12 @@ import { buildContestSimWeek, refereeFlow, simAttempts } from '../arm-contest-si
 
 describe('arm TOP T4 contest-sim', () => {
   it('процедура WAF: set→ready→go→stop', () => {
-    expect(refereeFlow()).toEqual(['Set (закрыть ладонь, большой виден, запястье прямо)', 'Ready (замереть, локоть-якорь)', 'Go (старт без фальстарта)', 'Stop → мгновенное замирание']);
+    expect(refereeFlow()).toEqual([
+      'Set (закрыть ладонь, большой виден, запястье прямо)',
+      'Ready (замереть, локоть-якорь)',
+      'Go (старт без фальстарта)',
+      'Stop → мгновенное замирание',
+    ]);
   });
   it('попытки 90/96/102', () => {
     expect(simAttempts(100)).toEqual([90, 96, 102]);
@@ -13,7 +18,7 @@ describe('arm TOP T4 contest-sim', () => {
     const w = buildContestSimWeek({ discipline: 'armwrestling', level: 'advanced', supermatch: true });
     expect(w.days.length).toBe(3);
     expect(w.rounds).toBe(5);
-    expect(w.checklist.join(' ')).toMatch(/2 warnings|60с/i);
+    expect(w.checklist.join(' ')).toMatch(/2 предупреждения|60с/i);
     expect(w.note).toMatch(/красная линия запрещена/i);
   });
   it('помост: attempts + opener без максимума', () => {

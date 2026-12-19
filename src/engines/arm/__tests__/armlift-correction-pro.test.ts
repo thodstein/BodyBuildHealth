@@ -2,16 +2,19 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { rankArmliftCorrections, buildArmliftSpecBlock, armliftCorrectionPoolIds } from '../armlift-correction.engine';
-import {
-  injectArmliftCorrections,
-  correctionsToInjectionItems,
-  rirForCause,
-} from '../armlift-injection.engine';
+import { injectArmliftCorrections, correctionsToInjectionItems, rirForCause } from '../armlift-injection.engine';
 import { getArmExerciseById } from '../../../core/exercise-catalog-arm';
 import type { ArmliftWeakLink } from '../armlift-diagnosis.engine';
 
 const LINKS: ArmliftWeakLink[] = [
-  'thumb', 'fingers', 'wrist_ext', 'support_endurance', 'crush', 'technique', 'asymmetry', 'conditioning',
+  'thumb',
+  'fingers',
+  'wrist_ext',
+  'support_endurance',
+  'crush',
+  'technique',
+  'asymmetry',
+  'conditioning',
 ];
 
 describe('PRO-CORR K1: библиотека PRO на реальных id', () => {
@@ -30,13 +33,15 @@ describe('PRO-CORR K1: библиотека PRO на реальных id', () =>
   });
   it('ROUND-10: у каждой записи есть equipmentAlt (фолбэк домашнему залу) + токены канонические', () => {
     const src = readFileSync(resolve(process.cwd(), 'src/engines/arm/armlift-correction.engine.ts'), 'utf8');
-    const entries = src.split('\n').filter((l) => l.trim().startsWith('{ exId:'));
+    // Prettier раскладывает объект-запись на строки: берём блоки «{ → exId: '…' → },».
+    const entries = src.match(/^\s*\{\s*\n\s*exId: '[^']+',[\s\S]*?^\s*\},?$/gm) || [];
+    expect(entries.length).toBeGreaterThanOrEqual(50);
     const VALID = new Set(['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'band', 'kettlebell', 'grip_tool']);
-    const noAlt = entries.filter((l) => !l.includes('equipmentAlt:')).length;
+    const noAlt = entries.filter((e) => !e.includes('equipmentAlt:')).length;
     expect(noAlt).toBe(0);
     const bad: string[] = [];
-    for (const l of entries) {
-      const m = l.match(/equipmentAlt: \[([^\]]*)\]/);
+    for (const e of entries) {
+      const m = e.match(/equipmentAlt: \[([^\]]*)\]/);
       if (!m) continue;
       for (const t of m[1].replace(/[^a-z_,]/g, '').split(',')) {
         if (t && !VALID.has(t)) bad.push(t);
@@ -46,36 +51,43 @@ describe('PRO-CORR K1: библиотека PRO на реальных id', () =>
   });
   it('ROUND-10: каждая причина × фаза ≥2 (6 ячеек были по 1) + причины только канонические', () => {
     const src = readFileSync(resolve(process.cwd(), 'src/engines/arm/armlift-correction.engine.ts'), 'utf8');
+    const entries = src.match(/^\s*\{\s*\n\s*exId: '[^']+',[\s\S]*?^\s*\},?$/gm) || [];
     const VALID = new Set(['technique', 'max_strength', 'endurance', 'volume', 'mobility', 'fatigue', 'pain']);
     const counts: Record<string, number> = {};
     const bad: string[] = [];
-    for (const line of src.split('\n')) {
-      const m = line.match(/causes: \[([^\]]*)\].*?phase: '([a-z]+)'/);
-      if (!m) continue;
-      for (const c of m[1].replace(/[^a-z_,]/g, '').split(',')) {
+    for (const entry of entries) {
+      const causeM = entry.match(/causes: \[([^\]]*)\]/);
+      const phaseM = entry.match(/phase: '([a-z]+)'/);
+      if (!causeM || !phaseM) continue;
+      for (const c of causeM[1].replace(/[^a-z_,]/g, '').split(',')) {
         if (!c) continue;
         if (!VALID.has(c)) bad.push(c);
-        const k = `${c}/${m[2]}`;
+        const k = `${c}/${phaseM[1]}`;
         counts[k] = (counts[k] || 0) + 1;
       }
     }
     expect(Array.from(new Set(bad))).toEqual([]);
+    expect(Object.keys(counts).length).toBeGreaterThan(0);
     // ROUND-10 третья ступень: порог поднят ≥2 → ≥3 → ≥4 (объявленная причина обязана давать выбор в каждой фазе)
-    const thin = Object.entries(counts).filter(([, n]) => n < 4).map(([k, n]) => `${k}:${n}`);
+    const thin = Object.entries(counts)
+      .filter(([, n]) => n < 4)
+      .map(([k, n]) => `${k}:${n}`);
     expect(thin).toEqual([]);
   });
   it('ROUND-9: библиотека 42→≥50 записей; Excalibur покрыт коррекциями', () => {
     const src = readFileSync(resolve(process.cwd(), 'src/engines/arm/armlift-correction.engine.ts'), 'utf8');
-    expect((src.match(/\{ exId:/g) || []).length).toBeGreaterThanOrEqual(50);
+    const entries = src.match(/^\s*\{\s*\n\s*exId: '[^']+',[\s\S]*?^\s*\},?$/gm) || [];
+    expect(entries.length).toBeGreaterThanOrEqual(50);
     for (const phase of ['technique', 'strength', 'stability']) {
       expect((src.match(new RegExp(`phase: '${phase}'`, 'g')) || []).length).toBeGreaterThanOrEqual(10);
     }
     const ids = armliftCorrectionPoolIds();
     expect(ids).toContain('excalibur_handle');
     // Excalibur покрыт в самой библиотеке (снаряд был в каталоге без практики).
-    expect((src.match(/\{ exId: 'excalibur_handle'/g) || []).length).toBeGreaterThanOrEqual(2);
-    const exLines = src.split('\n').filter((l) => l.includes("exId: 'excalibur_handle'"));
-    expect(exLines.every((l) => l.includes('cues:') && l.includes('progression:'))).toBe(true);
+    expect((src.match(/\bexId: 'excalibur_handle'/g) || []).length).toBeGreaterThanOrEqual(2);
+    const exEntries = entries.filter((e) => e.includes("exId: 'excalibur_handle'"));
+    expect(exEntries.length).toBeGreaterThanOrEqual(2);
+    expect(exEntries.every((e) => e.includes('cues:') && e.includes('progression:'))).toBe(true);
   });
   it('топ несёт кью и прогрессию (показ в табе)', () => {
     const top = rankArmliftCorrections('thumb', 'saxon_bar', {});
@@ -86,8 +98,11 @@ describe('PRO-CORR K1: библиотека PRO на реальных id', () =>
     expect(rankArmliftCorrections('thumb')[0].id).toBe('plate_pinch_hold');
   });
   it('lock: support_endurance дефолт [farmer, towel, fat_gripz] цел', () => {
-    expect(rankArmliftCorrections('support_endurance', 'rolling_thunder', {}).map((c) => c.id))
-      .toEqual(['farmer_walk_fat', 'towel_pullup', 'fat_gripz_curl']);
+    expect(rankArmliftCorrections('support_endurance', 'rolling_thunder', {}).map((c) => c.id)).toEqual([
+      'farmer_walk_fat',
+      'towel_pullup',
+      'fat_gripz_curl',
+    ]);
   });
   it('lock: crush generic топ coc_trainer цел', () => {
     expect(rankArmliftCorrections('crush')[0].exId).toMatch(/coc_|silver/);
@@ -154,10 +169,16 @@ describe('PRO-CORR добивка: лесенка и малые пулы', () =>
     expect(ids).toContain('wrist_curl_db');
   });
   it('дефолт малых пулов цел: technique [rolling, plate, farmer]', () => {
-    expect(rankArmliftCorrections('technique', 'rolling_thunder', {}).map((c) => c.exId))
-      .toEqual(['rolling_thunder', 'plate_pinch_hold', 'farmer_walk_fat']);
-    expect(rankArmliftCorrections('asymmetry', 'rolling_thunder', {}).map((c) => c.exId))
-      .toEqual(['plate_pinch_hold', 'rolling_thunder', 'wrist_ext_bb']);
+    expect(rankArmliftCorrections('technique', 'rolling_thunder', {}).map((c) => c.exId)).toEqual([
+      'rolling_thunder',
+      'plate_pinch_hold',
+      'farmer_walk_fat',
+    ]);
+    expect(rankArmliftCorrections('asymmetry', 'rolling_thunder', {}).map((c) => c.exId)).toEqual([
+      'plate_pinch_hold',
+      'rolling_thunder',
+      'wrist_ext_bb',
+    ]);
   });
 });
 
@@ -188,13 +209,16 @@ describe('PRO-CORR K4: спец-волна с подсказкой', () => {
     expect(buildArmliftSpecBlock('thumb', 'saxon_bar').length).toBe(4);
     expect(buildArmliftSpecBlock('thumb', 'saxon_bar', undefined, 6).length).toBe(6);
     expect(buildArmliftSpecBlock('thumb', 'saxon_bar')[3].focus).toContain('Делод');
-    expect(buildArmliftSpecBlock('fingers', 'rolling_thunder', undefined, 4, { fatigueFirst: true })[0].focus).toContain('Делод');
+    expect(
+      buildArmliftSpecBlock('fingers', 'rolling_thunder', undefined, 4, { fatigueFirst: true })[0].focus,
+    ).toContain('Делод');
   });
 });
 
 describe('PRO-CORR K5: инъекция держит дозу коррекции', () => {
   const plan = () => ({
-    level: 'intermediate', rationale: [] as string[],
+    level: 'intermediate',
+    rationale: [] as string[],
     weeks: [{ week: 1, sessions: [{ sessionTag: 'PinchGrip', exercises: [] }] }],
   });
   it('rirForCause: боль/усталость/мобильность 3, сила 1, остальное 2', () => {
@@ -213,7 +237,11 @@ describe('PRO-CORR K5: инъекция держит дозу коррекции
     expect(plate?.holdSeconds).toBe(25);
   });
   it('инъекция ставит холд 25с из коррекции, а не фикс 20с', () => {
-    const r = injectArmliftCorrections(plan(), [{ exId: 'plate_pinch_hold', sets: 3, dayTag: 'PinchGrip', holdSeconds: 25, rir: 3 }], { workMax: { grip_pinch: 40 } });
+    const r = injectArmliftCorrections(
+      plan(),
+      [{ exId: 'plate_pinch_hold', sets: 3, dayTag: 'PinchGrip', holdSeconds: 25, rir: 3 }],
+      { workMax: { grip_pinch: 40 } },
+    );
     expect(r.injected).toBe(1);
     const ex = r.plan.weeks[0].sessions[0].exercises[0];
     expect(ex.workSets[0].holdSeconds).toBe(25);
@@ -221,7 +249,9 @@ describe('PRO-CORR K5: инъекция держит дозу коррекции
     expect(ex.workSets[0].rir).toBe(3);
   });
   it('без holdSeconds — дефолт 20с как раньше', () => {
-    const r = injectArmliftCorrections(plan(), [{ exId: 'plate_pinch_hold', sets: 3, dayTag: 'PinchGrip' }], { workMax: { grip_pinch: 40 } });
+    const r = injectArmliftCorrections(plan(), [{ exId: 'plate_pinch_hold', sets: 3, dayTag: 'PinchGrip' }], {
+      workMax: { grip_pinch: 40 },
+    });
     expect(r.plan.weeks[0].sessions[0].exercises[0].workSets[0].holdSeconds).toBe(20);
   });
 });

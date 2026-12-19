@@ -30,7 +30,7 @@ describe('arm TOP wave-6 unilateral + meso-ladder + annual', () => {
   it('унилатеральная добивка: реальные бонусные сеты в клампе MRV', () => {
     const base: any = buildArmPlan({ ...BASE });
     const asym: any = buildArmPlan({ ...BASE, leftKg: 80, rightKg: 100 });
-    expect(allComments(asym).some((c) => c.includes('унилатерально слабой (left)'))).toBe(true);
+    expect(allComments(asym).some((c) => c.includes('унилатерально слабой (левая)'))).toBe(true);
     expect(allComments(base).some((c) => c.includes('унилатерально'))).toBe(false);
     // бонус ≥0 и ≤2/сессия; недельный объём мышцы не выше MRV
     expect(totalSets(asym)).toBeGreaterThanOrEqual(totalSets(base));
@@ -57,14 +57,14 @@ describe('arm TOP wave-6 unilateral + meso-ladder + annual', () => {
   it('лестница кросс-мезо: рост → готов, стагнация → держать', () => {
     const prev: any = buildArmPlan({ ...BASE, ladderFrom: 'rolling_thunder', ladderValue: 60 });
     const up: any = buildArmPlan({ ...BASE, ladderFrom: 'rolling_thunder', ladderValue: 75, previousPlan: prev });
-    expect(up.rationale.join(' ')).toMatch(/Лестница rolling_thunder: \+25%.*готов/);
+    expect(up.rationale.join(' ')).toMatch(/Лестница Rolling Thunder: \+25%.*готов/);
     const flat: any = buildArmPlan({ ...BASE, ladderFrom: 'rolling_thunder', ladderValue: 62, previousPlan: prev });
     expect(flat.rationale.join(' ')).toMatch(/держать базу/);
   });
   it('кросс-мезо веса: прошлый план даёт +2.5% базу', () => {
     const prev: any = buildArmPlan({ ...BASE, workMax: { wrist_flexors: 40 } });
     const next: any = buildArmPlan({ ...BASE, previousPlan: prev });
-    expect(next.rationale.join(' ')).toMatch(/Cross-meso/);
+    expect(next.rationale.join(' ')).toMatch(/Кросс-мезо/);
   });
   it('годовой блок пропускает TOP-поля', () => {
     const res = buildArmBlock({ blockKey: 'top', weeks: 4, phase: 'strength' }, {
@@ -82,7 +82,7 @@ describe('arm TOP wave-6 unilateral + meso-ladder + annual', () => {
     } as any);
     const last = res.armPlan.weeks[res.armPlan.weeks.length - 1];
     expect(last.taper).toBe(true);
-    expect(String(last.note || '')).toMatch(/Contest-sim/);
+    expect(String(last.note || '')).toMatch(/Симуляция старта/);
   });
   it('годовой sim + тейпер: пик не режется кривой', () => {
     const res = buildArmBlock({ blockKey: 'simt', weeks: 6, phase: 'strength' }, {
@@ -92,7 +92,7 @@ describe('arm TOP wave-6 unilateral + meso-ladder + annual', () => {
       taperWeeks: 2,
     } as any);
     const last = res.armPlan.weeks[res.armPlan.weeks.length - 1];
-    expect(String(last.note || '')).toMatch(/Contest-sim/);
+    expect(String(last.note || '')).toMatch(/Симуляция старта/);
     expect(String(last.note || '')).not.toContain('[arm-taper:0.45]');
     expect(res.taperApplied).toBe(true);
   });
@@ -101,7 +101,7 @@ describe('arm TOP wave-6 unilateral + meso-ladder + annual', () => {
     const ics = buildArmIcs(p, '2026-09-01');
     expect(ics).toContain('BEGIN:VCALENDAR');
     // Строка DESCRIPTION может складываться по 75 октетов — проверяем после разворота.
-    expect(ics.replace(/\r\n[ \t]/g, '')).toContain('RFD speed 4');
+    expect(ics.replace(/\r\n[ \t]/g, '')).toContain('RFD-скорость 4');
   });
   it('год из шаблона: сумма недель и фазы', () => {
     const year = buildArmYearBlocks('waf_worlds', 52, { level: 'intermediate' });

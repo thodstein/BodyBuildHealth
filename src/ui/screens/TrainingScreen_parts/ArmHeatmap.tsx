@@ -37,6 +37,9 @@ export function colorFor(sets: number, lm: { mev: number; mav: number; mrv: numb
 
 export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => void }> = ({ plan, onToast }) => {
   const [hoverCell, setHoverCell] = useState<{ m: string; w: number } | null>(null);
+  // Roving tabindex: в Tab-порядке ровно одна ячейка (иначе 12×52 = 624 остановки),
+  // фокус переезжает стрелками/Home/End и остаётся на последней активной ячейке.
+  const [focusCell, setFocusCell] = useState<{ mi: number; wi: number } | null>(null);
 
   const data = useMemo(() => {
     if (!plan || !plan.weeks) return null;
@@ -72,12 +75,24 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
   const svgW = labelW + cellW * weeks + 4;
   const svgH = cellH * ARM_MUSCLES.length + 16;
 
-  // Клавиатура: один tab-стоп на сетку + стрелки (иначе недели × группы — сотни
-  // остановок). role="img" у svg делал бы ячейки презентационными для скринридера.
+  // Клавиатура: один tab-стоп на сетку + стрелки/Home/End (иначе недели × группы —
+  // сотни остановок). role="img" у svg делал бы ячейки презентационными для
+  // скринридера. Ячейка — momentary action (toast), не переключатель, поэтому
+  // aria-pressed не ставим (ложный toggle для скринридера).
+  const muscleLabelRu = (m: string): string => ARM_MUSCLE_RU[m] || 'Мышца';
+  const statusFor = (sets: number, lm: { mev: number; mav: number; mrv: number } | undefined): string => {
+    if (!lm) return 'нет ориентира';
+    if (sets <= 0) return 'нет объёма';
+    if (sets > lm.mrv) return 'выше MRV';
+    if (sets > lm.mav) return 'MAV→MRV';
+    if (sets >= lm.mev) return 'MEV→MAV';
+    return 'ниже MEV';
+  };
   const describeCell = (m: string, wi: number): string => {
     const sets = grid[m]?.[wi] ?? 0;
     const lm = lmByMuscle[m];
-    return `${ARM_MUSCLE_RU[m] ?? m}, нед ${wi + 1}: ${ruCount(sets, RU_SETS)}${lm ? ` (MRV ${lm.mrv})` : ''}`;
+    const status = statusFor(sets, lm);
+    return `${muscleLabelRu(m)}, нед ${wi + 1}: ${ruCount(sets, RU_SETS)}, ${status}${lm ? ` (MEV ${lm.mev}, MRV ${lm.mrv})` : ''}`;
   };
   const showCell = (m: string, wi: number) => onToast?.(describeCell(m, wi));
   const firstFocus = (() => {
@@ -88,10 +103,62 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
     }
     return { mi: 0, wi: 0 };
   })();
-  const focusNeighbour = (event: React.KeyboardEvent<SVGRectElement>, mi: number, wi: number) => {
+  const activeFocus =
+    focusCell && focusCell.mi >= 0 && focusCell.mi < ARM_MUSCLES.length && focusCell.wi >= 0 && focusCell.wi < weeks
+      ? focusCell
+      : firstFocus;
+  const focusCellAt = (event: React.KeyboardEvent<SVGRectElement>, mi: number, wi: number) => {
+    const rows = ARM_MUSCLES.length;
+    const nextMi = ((mi % rows) + rows) % rows;
+    const nextWi = ((wi % weeks) + weeks) % weeks;
+    setFocusCell({ mi: nextMi, wi: nextWi });
+    setHoverCell({ m: ARM_MUSCLES[nextMi], w: nextWi });
     const svg = (event.currentTarget as SVGRectElement).ownerSVGElement;
-    if (!svg) return;
-    svg.querySelector<SVGRectElement>(`[data-arm-cell-m="${mi}"][data-arm-cell-w="${wi}"]`)?.focus();
+    svg?.querySelector<SVGRectElement>(`[data-arm-cell-m="${nextMi}"][data-arm-cell-w="${nextWi}"]`)?.focus();
+  };
+  const handleCellKeyDown = (event: React.KeyboardEvent<SVGRectElement>, m: string, mi: number, wi: number) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      showCell(m, wi);
+      return;
+    }
+    const rows = ARM_MUSCLES.length;
+    let nextMi = mi;
+    let nextWi = wi;
+    switch (event.key) {
+      case 'ArrowRight':
+        nextWi = wi + 1;
+        if (nextWi >= weeks) {
+          nextWi = 0;
+          nextMi = (mi + 1) % rows;
+        }
+        break;
+      case 'ArrowLeft':
+        nextWi = wi - 1;
+        if (nextWi < 0) {
+          nextWi = weeks - 1;
+          nextMi = (mi - 1 + rows) % rows;
+        }
+        break;
+      case 'ArrowDown':
+        nextMi = (mi + 1) % rows;
+        break;
+      case 'ArrowUp':
+        nextMi = (mi - 1 + rows) % rows;
+        break;
+      case 'Home':
+        if (event.ctrlKey) nextMi = 0;
+        nextWi = 0;
+        break;
+      case 'End':
+        if (event.ctrlKey) nextMi = rows - 1;
+        nextWi = weeks - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    focusCellAt(event, nextMi, nextWi);
   };
 
   return (
@@ -122,7 +189,7 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
             height={svgH}
             viewBox={`0 0 ${svgW} ${svgH}`}
             role="group"
-            aria-label="Тепловая карта объёма"
+            aria-label="Тепловая карта объёма арм-групп по неделям"
           >
             {Array.from({ length: weeks }, (_, wi) => (
               <text
@@ -147,7 +214,7 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
                     fill="var(--text-light, var(--ad-dim))"
                     textAnchor="end"
                   >
-                    {ARM_MUSCLE_RU[m] ?? m}
+                    {muscleLabelRu(m)}
                   </text>
                   {Array.from({ length: weeks }, (_, wi) => {
                     const sets = grid[m]?.[wi] ?? 0;
@@ -165,35 +232,18 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
                           stroke={isHover ? 'var(--ad-text)' : 'transparent'}
                           strokeWidth={isHover ? 1.5 : 0}
                           role="button"
-                          tabIndex={mi === firstFocus.mi && wi === firstFocus.wi ? 0 : -1}
+                          tabIndex={activeFocus.mi === mi && activeFocus.wi === wi ? 0 : -1}
                           data-arm-cell-m={mi}
                           data-arm-cell-w={wi}
                           aria-label={describeCell(m, wi)}
                           onMouseEnter={() => setHoverCell({ m, w: wi })}
                           onMouseLeave={() => setHoverCell(null)}
-                          onFocus={() => setHoverCell({ m, w: wi })}
-                          onBlur={() => setHoverCell(null)}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                              event.preventDefault();
-                              showCell(m, wi);
-                              return;
-                            }
-                            const keys: Record<string, [number, number]> = {
-                              ArrowRight: [mi, wi + 1],
-                              ArrowLeft: [mi, wi - 1],
-                              ArrowDown: [mi + 1, wi],
-                              ArrowUp: [mi - 1, wi],
-                              Home: [mi, 0],
-                              End: [mi, weeks - 1],
-                            };
-                            const target = keys[event.key];
-                            if (!target) return;
-                            event.preventDefault();
-                            const [nextMi, nextWi] = target;
-                            if (nextMi < 0 || nextMi >= ARM_MUSCLES.length || nextWi < 0 || nextWi >= weeks) return;
-                            focusNeighbour(event, nextMi, nextWi);
+                          onFocus={() => {
+                            setFocusCell({ mi, wi });
+                            setHoverCell({ m, w: wi });
                           }}
+                          onBlur={() => setHoverCell(null)}
+                          onKeyDown={(event) => handleCellKeyDown(event, m, mi, wi)}
                           onClick={() => showCell(m, wi)}
                           style={{ cursor: 'pointer' }}
                         />
@@ -217,7 +267,7 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
         </div>
         {hoverCell && (
           <div className="ad-muted ad-code">
-            {ARM_MUSCLE_RU[hoverCell.m] ?? hoverCell.m} · нед {hoverCell.w + 1}:{' '}
+            {muscleLabelRu(hoverCell.m)} · нед {hoverCell.w + 1}:{' '}
             {ruCount(grid[hoverCell.m]?.[hoverCell.w] ?? 0, RU_SETS)}
             {lmByMuscle[hoverCell.m] &&
               ` (MEV ${lmByMuscle[hoverCell.m]!.mev} MAV ${lmByMuscle[hoverCell.m]!.mav} MRV ${lmByMuscle[hoverCell.m]!.mrv})`}

@@ -82,11 +82,14 @@ describe('ArmDiagnosticsHub PRO', () => {
     expect(sec).toContain('--ad-bg: #0a1629');
     expect(sec).toContain('--ad-edge: #1f3a5f');
     expect(sec).toContain('--ad-acc: #3b82f6');
-    // активная пилюля таба/чипа — синяя (TA), не зелёная/янтарная
-    expect(sec).toMatch(/\.ad-step\[data-active='true'\][\s\S]{0,200}#3b82f6/);
-    expect(sec).toMatch(/\.ad-chip\[data-active='true'\][\s\S]{0,200}#3b82f6/);
-    // «Применить» (variant=amber) = градиент ТА 135° #3b82f6→#a855f7
-    expect(sec).toMatch(/data-variant='amber'[\s\S]{0,160}linear-gradient\(135deg, #3b82f6, #a855f7\)/);
+    // активная пилюля таба/чипа — синяя (TA), не зелёная/янтарная (волна 21:
+    // правила используют токены, а не raw hex — значения заданы выше/в root).
+    expect(sec).toMatch(/\.ad-step\[data-active='true'\][\s\S]{0,240}var\(--ad-blue\)/);
+    expect(sec).toMatch(/\.ad-chip\[data-active='true'\][\s\S]{0,240}var\(--ad-blue\)/);
+    // «Применить» (variant=amber) = градиент ТА 135° синий→фиолетовый
+    expect(sec).toMatch(
+      /data-variant='amber'[\s\S]{0,180}linear-gradient\(135deg, var\(--ad-blue\), var\(--ad-c-purple\)\)/,
+    );
     // НИЗ = обычный flex-ряд без подложки (как в ТА): моя прежняя «панель действий» с кромкой — выдумка
     expect(sec).toMatch(/\[data-arm='hub-action-bar'\] \{[^}]*background: none;[^}]*border: 0/);
     expect(sec).toMatch(/:is\(\.train-armdiag\) \.ad-cta \{[^}]*position: static/);

@@ -17,7 +17,7 @@ export interface GripForceRecord {
 }
 
 export interface ForceVector {
-  gripSupport: number; // 0..100 (RT vs World Class 130.5 M / 80.0 F)
+  gripSupport: number; // 0..100 (RT vs World Class 130.5 M / 77.2 F)
   gripPinch: number; // 0..100 (pinch 10с = 100%)
   sidePressure: number; // 0..100 (side vs bodyweight*0.6)
   backPressure: number; // 0..100 (back vs bodyweight*0.8)
@@ -34,11 +34,10 @@ export interface ForceVector {
   axleInternal?: boolean;
 }
 
-// Аудит 2026-10 было→стало: 77.2 (Гайдученко 22.09.2012) — рекорд побит: Hafsa Mason 80.0 кг,
-// West Coast Arm Sports «Hands of Doom II», 21.08.2024 (Wikipedia, ред. 24.12.2025). Женщина на
-// уровне мирового рекорда получала 96.5/100 — «world class» была недостижима.
-// 14.10.2026: третья копия чисел RT демонтирована — читается из канона PLATFORM_WR
-// (ironmind.com на ту же дату всё ещё числит 77.2, поэтому note показывает оба факта).
+// Канон женского RT (live 2026-12-19): IronMind WR 77.2 (Гайдученко 22.09.2012);
+// AUSA Rolling Thunder leaderboard W80+ Hafsa Mason 80.0 — классовый лидерборд, не
+// абсолютный WR (в PLATFORM_WR 77.2, поэтому % считается от IronMind WR).
+// 14.10.2026: третья копия чисел RT демонтирована — читается из канона PLATFORM_WR.
 export const RT_WORLD_CLASS_M = platformWrFor('rolling_thunder', 'male');
 export const RT_WORLD_CLASS_F = platformWrFor('rolling_thunder', 'female');
 const RT_WORLD_CLASS = RT_WORLD_CLASS_M; // backward compat
@@ -81,7 +80,16 @@ export function recordGripForce(r: GripForceRecord): GripForceRecord {
   return { ...r, dateIso: r.dateIso || localIsoDate() };
 }
 
-export function estimateForceVector(r: GripForceRecord & { bodyWeightKg?: number; sex?: string; weightClass?: string; leftKg?: number; rightKg?: number; axleImplement?: string }): ForceVector {
+export function estimateForceVector(
+  r: GripForceRecord & {
+    bodyWeightKg?: number;
+    sex?: string;
+    weightClass?: string;
+    leftKg?: number;
+    rightKg?: number;
+    axleImplement?: string;
+  },
+): ForceVector {
   const wc = (r.weightClass || '').toString();
   const world = getRtWorldClass(r.sex);
   // 26.10.2026 было→стало: axle считался от Saxon-ориентира 133, тогда как хаб
@@ -91,19 +99,29 @@ export function estimateForceVector(r: GripForceRecord & { bodyWeightKg?: number
   const axleImpl = String(r.axleImplement || 'apollon_axle');
   const axleWorld = platformWrFor(axleImpl, r.sex || 'male');
   const axleInternal = platformIsInternal(axleImpl);
-  const gripSupport = r.rtKg != null ? Math.max(0, Math.min(100, ((r.rtKg - RT_AVG) / (world - RT_AVG)) * 50 + 50)) : r.axleKg != null ? Math.max(0, Math.min(100, (r.axleKg / axleWorld) * 100)) : 0;
+  const gripSupport =
+    r.rtKg != null
+      ? Math.max(0, Math.min(100, ((r.rtKg - RT_AVG) / (world - RT_AVG)) * 50 + 50))
+      : r.axleKg != null
+        ? Math.max(0, Math.min(100, (r.axleKg / axleWorld) * 100))
+        : 0;
   // Аудит 2026-10 было→стало: знаменатель щипка был фиксированный 30 кг — любой атлет выше
   // промежуточного уровня видел 100/100, вектор переставал различать. Теперь единый канон
   // pinch_block (80/45 — ВНУТРЕННИЙ ориентир хаба для блоков разной ширины; действующий
-  // WR канонического IronMind Block — 51.40/31.55, см. platformWrRef).
+  // WR канонического IronMind Block — 51.40/31.55, отдельный имплемент ironmind_block).
   const pinchRef = platformWrFor('pinch_block', r.sex || 'male');
-  const gripPinch = r.pinchSec != null ? Math.max(0, Math.min(100, (r.pinchSec / PINCH_GOOD_SEC) * 100)) : r.pinchKg != null ? Math.max(0, Math.min(100, (r.pinchKg / pinchRef) * 100)) : 0;
+  const gripPinch =
+    r.pinchSec != null
+      ? Math.max(0, Math.min(100, (r.pinchSec / PINCH_GOOD_SEC) * 100))
+      : r.pinchKg != null
+        ? Math.max(0, Math.min(100, (r.pinchKg / pinchRef) * 100))
+        : 0;
   const bw = r.bodyWeightKg && r.bodyWeightKg > 30 ? r.bodyWeightKg : 80;
   const sideRef = getSideRef(bw, wc);
   const backRef = getBackRef(bw);
   const sidePressure = r.sideKg != null ? Math.max(0, Math.min(100, (r.sideKg / sideRef) * 100)) : 0;
   const backPressure = r.backKg != null ? Math.max(0, Math.min(100, (r.backKg / backRef) * 100)) : 0;
-  const vals = [gripSupport, gripPinch, sidePressure, backPressure].filter(v => v > 0);
+  const vals = [gripSupport, gripPinch, sidePressure, backPressure].filter((v) => v > 0);
   const totalScore = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
   // PRO-3 P2: один вектор 100 давал total 100 — честно только при ≥2 заполненных
   const filledCount = vals.length;
@@ -136,7 +154,10 @@ export function estimateForceVector(r: GripForceRecord & { bodyWeightKg?: number
  * внутреннего ориентира (Apollon = WR, Saxon/pinch_block = внутренний ориентир хаба).
  * Префикс ✓ — факт (UI не эскалирует в warn), → — нейтральная техническая подсказка.
  */
-export function forceAdvice(v: ForceVector, r?: (GripForceRecord & { axleImplement?: string; sex?: string; bodyWeightKg?: number })): string[] {
+export function forceAdvice(
+  v: ForceVector,
+  r?: GripForceRecord & { axleImplement?: string; sex?: string; bodyWeightKg?: number },
+): string[] {
   const adv: string[] = [];
   if (r?.rtKg != null) adv.push(`✓ Support ${v.gripSupport}/100 — RT ${r.rtKg}кг vs WR ${getRtWorldClass(r?.sex)}кг`);
   else if (r?.axleKg != null) {
@@ -145,7 +166,10 @@ export function forceAdvice(v: ForceVector, r?: (GripForceRecord & { axleImpleme
     adv.push(`✓ Support ${v.gripSupport}/100 — Axle ${r.axleKg}кг${note}`);
   } else adv.push(`✓ Support ${v.gripSupport}/100 — нет замера RT/Axle`);
   if (r?.pinchSec != null) adv.push(`✓ Pinch ${v.gripPinch}/100 — удержание ${r.pinchSec}с`);
-  else if (r?.pinchKg != null) adv.push(`✓ Pinch ${v.gripPinch}/100 — ${r.pinchKg}кг (внутренний ориентир ${v.pinchRefKg ?? '—'}кг, единого WR нет)`);
+  else if (r?.pinchKg != null)
+    adv.push(
+      `✓ Pinch ${v.gripPinch}/100 — ${r.pinchKg}кг (внутренний ориентир ${v.pinchRefKg ?? '—'}кг; WR IronMind Block 51.40/31.55 — отдельный имплемент)`,
+    );
   else adv.push(`✓ Pinch ${v.gripPinch}/100 — нет замера`);
   if (r?.sideKg != null) adv.push(`✓ Side ${v.sidePressure}/100 — ${r.sideKg}кг (ориентир по массе тела)`);
   else adv.push(`✓ Side ${v.sidePressure}/100 — нет замера`);

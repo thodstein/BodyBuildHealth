@@ -413,4 +413,20 @@ describe('ArmliftingDiagnosticsHub: consent-чип синхронизирует�
     expect(chip().getAttribute('aria-pressed')).toBe('false');
     expect(card()?.getAttribute('data-on')).toBe('false');
   });
+
+  it('маркер очистки истории: после «Очистить историю» показывается состояние «История очищена»', () => {
+    localStorage.setItem(CONSENT_KEY, '1');
+    localStorage.setItem(
+      HISTORY_KEY,
+      JSON.stringify([{ date: '2026-08-01', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'volume' }]),
+    );
+    render(<ArmliftingDiagnosticsHub />);
+    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    expect(document.querySelector('[data-arm="lift-history"]')).not.toBeNull();
+    fireEvent.click(screen.getByText(/Очистить историю/));
+    expect(document.querySelector('[data-arm="lift-history"]')).toBeNull();
+    const cleared = document.querySelector('[data-arm="lift-history-cleared"]');
+    expect(cleared).not.toBeNull();
+    expect(cleared!.textContent).toContain('История очищена');
+  });
 });

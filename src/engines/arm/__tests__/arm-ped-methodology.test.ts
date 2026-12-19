@@ -170,7 +170,7 @@ describe('arm-ped-methodology: tendonCap 1.5× / потолок 1.7× согла
     expect(tendon.lines.join(' ')).toContain('1.7×');
     expect(tendon.rationale).toContain('arm-builder.engine.ts:865-909');
     const volume = r.sections.find((s) => s.id === 'volume')!;
-    expect(volume.lines.join(' ')).toContain('tendonCap 1.5×');
+    expect(volume.lines.join(' ')).toContain('кап сухожилий 1.5×');
     expect(volume.lines.join(' ')).toContain('потолком 1.7×');
   });
 

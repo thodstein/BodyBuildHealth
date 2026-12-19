@@ -12,7 +12,7 @@ import type { ArmProSummary } from './arm-pro-integration.engine';
 import { auditArmPlan } from './arm-plan-audit.engine';
 import { isIsoDate, parseLocalIsoDate } from '../../core/local-date';
 import { icsFoldLine, icsProperty } from '../ics-format';
-import { PLATFORM_WR } from './arm-platform.engine';
+import { PLATFORM_WR, platformPctUnit } from './arm-platform.engine';
 import { armExerciseWhy, type ArmExerciseWhy } from './arm-exercise-why';
 import { ARM_EVIDENCE_LEVEL_RU, ARM_METHODOLOGY_PRINCIPLES } from './arm-methodology';
 import { ARM_SESSION_TAG_LABEL } from './arm-day-types';
@@ -22,12 +22,12 @@ import { ARM_EXERCISES } from '../../core/exercise-catalog-arm';
 import { ARM_PLAN_SCORE_KEYS, ARM_PLAN_SCORE_LABELS, scoreArmPlan } from './arm-plan-score.engine';
 import { armExerciseQuality } from './arm-exercise-quality';
 import { buildArmRecommendations } from './arm-recommendations.engine';
+import { ARM_MATCH_PHASE_RU } from './arm-match-phases.engine';
 
-/** Подпись WR Rolling Thunder из канона PLATFORM_WR (было: зашито 130.5/77.2 — женский устарел). */
-// Подпись WR Rolling Thunder из канона PLATFORM_WR. 28.11.2026: женский 80.0 признан
-// не всеми органами (IronMind на момент сверки всё ещё числит 77.2 — Гайдученко 2012),
-// поэтому подпись показывает оба факта, а не выбирает один за пользователя.
-const RT_WR_TEXT = `M ${PLATFORM_WR.rolling_thunder.maleKg} / F ${PLATFORM_WR.rolling_thunder.femaleKg} (IronMind 77.2)`;
+/** Подпись WR Rolling Thunder из канона PLATFORM_WR: IronMind WR M 130.5 / F 77.2
+ *  (Гайдученко 22.09.2012, live 2026-12-19). AUSA W80+ Hafsa Mason 80.0 — классовый
+ *  лидерборд, не WR (см. PLATFORM_WR.rolling_thunder.wrRef). */
+const RT_WR_TEXT = `M ${PLATFORM_WR.rolling_thunder.maleKg} / F ${PLATFORM_WR.rolling_thunder.femaleKg}`;
 
 // ── Русские подписи пользовательских значений в печати/экспорте ─────────────
 // Неизвестные значения остаются как есть (fallback в ruLabel/exportVal).
@@ -37,13 +37,8 @@ const EXPORT_DIRECTION_RU: Record<string, string> = {
   to_thumb: 'к большому',
 };
 const EXPORT_FINDING_LEVEL_RU: Record<string, string> = { ok: 'норма', warn: 'внимание', critical: 'критично' };
-const EXPORT_MATCH_PHASE_RU: Record<string, string> = {
-  setup: 'постановка',
-  readygo: 'Ready…Go',
-  start: 'старт',
-  mid: 'середина',
-  pin: 'пин',
-};
+// Единая карта фаз схватки — из движка (волна 21, F3), без локального дубля.
+const EXPORT_MATCH_PHASE_RU: Record<string, string> = ARM_MATCH_PHASE_RU;
 const EXPORT_BENCH_LEVEL_RU: Record<string, string> = {
   beginner: 'новичок',
   intermediate: 'средний',
@@ -202,7 +197,7 @@ export function buildArmProSummaryHtml(s: ArmProSummary | null | undefined): str
     rows.push(`Спарринг ${esc(s.sparring.intensityPct)}%: ${s.sparring.allowed ? 'допущен' : 'ЗАПРЕЩЁН'}`);
   if (s.attempts)
     rows.push(
-      `Помост ${esc(exportVal(ARM_IMPLEMENT_LABEL, s.attempts.implement))}: ${esc(s.attempts.attempts.join(' / '))} (${esc(s.attempts.wrPct)}% WR)`,
+      `Помост ${esc(exportVal(ARM_IMPLEMENT_LABEL, s.attempts.implement))}: ${esc(s.attempts.attempts.join(' / '))} (${esc(s.attempts.wrPct)}${platformPctUnit(s.attempts.implement)})`,
     );
   if (s.autoreg) rows.push(`Авторегуляция: объём ×${esc(s.autoreg.volumeMult)}, RIR+${esc(s.autoreg.rirShift)}`);
   if (rows.length === 0) return '';
@@ -386,7 +381,7 @@ export function buildArmPrintHtml(
     ? `<div class="rows"><b>🏋️ Движение армлифтинга:</b> ${alm.map(esc).join(' · ')}</div>`
     : '';
   const diagBlock = diagnostics
-    ? `<div class="card"><h3>🔬 Диагностика — сустав/сухожилие (механизм)</h3><div class="rows">${jointFindings || '<div>Нет данных</div>'}${humerusBlock}${balanceBlock}${mvBlock}${almBlock}<div>Асимметрия ${esc(diagnostics.asymmetryPct ?? '—')}% · Bench ${esc(diagnostics.benchLevel ? exportVal(EXPORT_BENCH_LEVEL_RU, diagnostics.benchLevel) : '—')}</div><div>${esc(diagnostics.fatigue || '')} ${esc(diagnostics.trend || '')}</div></div><div class="meta">WR Rolling Thunder ${RT_WR_TEXT} · WAF весовые · каталог ARM · tendonCap 1.2× vs Muscle 1.7×</div>${infoBlock}</div>`
+    ? `<div class="card"><h3>🔬 Диагностика — сустав/сухожилие (механизм)</h3><div class="rows">${jointFindings || '<div>Нет данных</div>'}${humerusBlock}${balanceBlock}${mvBlock}${almBlock}<div>Асимметрия ${esc(diagnostics.asymmetryPct ?? '—')}% · Bench ${esc(diagnostics.benchLevel ? exportVal(EXPORT_BENCH_LEVEL_RU, diagnostics.benchLevel) : '—')}</div><div>${esc(diagnostics.fatigue || '')} ${esc(diagnostics.trend || '')}</div></div><div class="meta">WR Rolling Thunder ${RT_WR_TEXT} · весовые WAF · каталог ARM · потолок сухожилий 1.2× против мышц 1.7×</div>${infoBlock}</div>`
     : '';
   // Аудит покрытия 12 точек — в шапке печати (паритет с карточкой конструктора).
   let auditChip = '';
@@ -412,7 +407,7 @@ export function buildArmPrintHtml(
     : '';
   const css =
     '@page{margin:12mm}body{font-family:system-ui,-apple-system,sans-serif;padding:24px;max-width:960px;margin:0 auto;color:#0f172a;background:#fff}.head h1{margin:0;font-size:24px;letter-spacing:-.5px}.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chips span{font-size:11px;font-weight:700;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:999px;padding:3px 10px;color:#334155}.rat{font-size:11px;color:#334155;line-height:1.6}.wtot{font-size:10px;font-weight:700;color:#64748b}.qr{text-align:center;font-size:9px;color:#94a3b8}.qr img{border:1px solid #e2e8f0;border-radius:8px}.card{margin:12px 0;padding:12px 14px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc}.card h3{margin:0 0 8px;font-size:14px}.pro{margin:12px 0;padding:12px 14px;border:1px solid #bbf7d0;border-radius:12px;background:#f0fdf4}.pro h3{margin:0 0 8px;font-size:14px;color:#15803d}.pro-rows{font-size:11px;color:#334155;line-height:1.7}.rows{font-size:11px;color:#334155;line-height:1.7}.meta{font-size:10px;color:#64748b;margin-top:6px}.gantt{margin:12px 0}.legend{display:flex;gap:10px;font-size:10px;color:#64748b;margin-top:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}.week{margin:16px 0;page-break-inside:avoid}.week h3{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:8px}.ph{font-size:10px;font-weight:800;color:#fff;border-radius:6px;padding:2px 8px;text-transform:uppercase;letter-spacing:.5px}.note{font-size:10px;color:#334155;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:6px 10px;margin:6px 0}.sess{margin:10px 0;page-break-inside:avoid}.sess h4{font-size:13px;margin:0 0 6px}.chip{font-size:10px;font-weight:700;background:#eef2ff;border:1px solid #c7d2fe;color:#3730a3;border-radius:999px;padding:2px 8px}.chip.table{background:#ecfdf5;border-color:#6ee7b7;color:#065f46}table.t{border-collapse:collapse;width:100%;font-size:11px}table.t thead{display:table-header-group}table.t th{background:#0f172a;color:#fff;text-align:left;padding:7px 9px}table.t th:first-child{border-radius:8px 0 0 0}table.t th:last-child{border-radius:0 8px 0 0}table.t td{border:1px solid #e2e8f0;padding:6px 9px;vertical-align:top}table.t tbody tr:nth-child(even){background:#f8fafc}table.t .num{white-space:nowrap;font-variant-numeric:tabular-nums}.ex-c{font-size:9px;color:#64748b;margin-top:2px}.ex-why{font-size:9px;color:#475569;margin-top:3px;line-height:1.45}.f-critical{color:#dc2626}.f-warn{color:#b45309}.f-ok{color:#16a34a}.foot{margin-top:16px;font-size:10px;color:#94a3b8;border-top:1px solid #e2e8f0;padding-top:8px}.head{border-bottom:3px solid #0f172a;padding-bottom:12px;margin-bottom:4px}.head h1{background:linear-gradient(135deg,#0f172a,#1e3a5f);-webkit-background-clip:text;background-clip:text}.card{box-shadow:0 1px 3px rgba(15,23,42,.08)}.pro{border-left:4px solid #22c55e}.pro h3{letter-spacing:-.2px}.note{border-left:3px solid #f59e0b}.gantt{padding:10px 12px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc}table.t tbody tr:nth-child(even){background:#f8fafc}table.t tbody tr:hover{background:#eef2ff}@page{margin:12mm}.foot{display:flex;justify-content:space-between;gap:12px}::selection{background:#fde68a}@media print{body{padding:10px}img{max-width:110px}.week,.sess,.card,.pro{break-inside:avoid}.gantt{break-inside:avoid}}';
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Арм-план ${esc(pattern.name)}</title><style>${css}</style></head><body>${header}${proBlock}${methodologyBlock}${diagBlock}${gantt}${rows}<p class="foot">PRO: РУ/РА/РН, tendonCap 1.2× vs Muscle 1.7×, humerus guard: side ≤3/упр первые 4 нед, >6/нед warning, >9/нед блок, table ≥50% — Кузнецов VIII, WR Rolling Thunder ${RT_WR_TEXT}, каталог ARM. Печать: Ctrl+P → Save as PDF.</p><script>window.onload=()=>window.print()</script></body></html>`;
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Арм-план ${esc(pattern.name)}</title><style>${css}</style></head><body>${header}${proBlock}${methodologyBlock}${diagBlock}${gantt}${rows}<p class="foot">Профессиональный блок: РУ/РА/РН, потолок сухожилий 1.2× против мышц 1.7×, защита плечевой кости: боковая ≤3/упр первые 4 нед, >6/нед предупреждение, >9/нед блок, стол ≥50% — Кузнецов VIII, WR Rolling Thunder ${RT_WR_TEXT}, каталог ARM. Печать: откройте диалог печати и выберите «Сохранить как PDF».</p><script>window.onload=()=>window.print()</script></body></html>`;
 }
 
 export function buildArmIcs(plan: ArmPlan, startDateIso?: string): string {

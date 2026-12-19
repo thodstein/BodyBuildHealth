@@ -7,7 +7,7 @@ import { ARM_MUSCLES } from './arm-types';
 import { ruCount, RU_EXERCISES, RU_SETS } from '../ru-plural';
 import { getArmLandmarks } from './arm-volume-landmarks.engine';
 import { perExerciseCap, aggregateArmVolume, sessionLimitsForArm, armWeeklyVolumeFor } from './arm-volume.engine';
-import { getArmCycle } from './arm-cycle-library.engine';
+import { fitCycleToWeeks, getArmCycle } from './arm-cycle-library.engine';
 import { buildArmTaperCurve, applyArmTaperToWeeks, type ArmTaperMode } from './arm-taper.engine';
 import { buildArmWarmupSets } from './arm-periodization.engine';
 import {
@@ -218,6 +218,21 @@ function tryTableSwap(plan: ArmPlan, wkIdx: number, why: string, level: string):
   return false;
 }
 
+/** Волна 21 (review): цикл реально применён билдером только при exact-fit или
+ *  явном согласии; иначе finalize не должен применять пресет/столовый floor. */
+function cycleAppliedToPlan(plan: ArmPlan): boolean {
+  try {
+    const snap: any = plan.inputSnapshot;
+    const cid = String(snap?.cycleId || '');
+    if (!cid) return false;
+    const weeks = Number(snap?.weeks) || plan.weeks.length || 1;
+    const fit = fitCycleToWeeks(cid, weeks);
+    return fit.fit === 'exact' || snap?.cycleConsent === true;
+  } catch {
+    return false;
+  }
+}
+
 function ensureTableTime(plan: ArmPlan, targetRatio: number): void {
   // R8: минимум столовых сессий из именного цикла — только с cycleId и кроме
   // чистого армлифтинга (там стол другой природы; маппинг мутный — см. R7).
@@ -227,7 +242,7 @@ function ensureTableTime(plan: ArmPlan, targetRatio: number): void {
   try {
     const cid = String((plan.inputSnapshot as any)?.cycleId || '');
     const c = cid ? getArmCycle(cid) : undefined;
-    if (c && c.tablePerWeek > 0 && plan.discipline !== 'armlifting') {
+    if (c && c.tablePerWeek > 0 && plan.discipline !== 'armlifting' && cycleAppliedToPlan(plan)) {
       cycleTableFloor = c.tablePerWeek;
       cycleName = c.name;
     }
@@ -620,6 +635,8 @@ function applyCycleTaperPreset(plan: ArmPlan): void {
   // applyArmTaperToWeeks идемпотентен по маркеру [arm-taper:].
   const cid = String((plan.inputSnapshot as any)?.cycleId || '');
   if (!cid) return;
+  // Не-applied цикл (non-exact без согласия) строит generic-план — пресет не наш.
+  if (!cycleAppliedToPlan(plan)) return;
   const preset = getArmCycle(cid)?.taperPreset;
   if (!preset || preset === 'classic' || preset === 'none') return;
   // Хвост = непрерывный run делоад/пик с конца (паритет с билдером).

@@ -14,9 +14,17 @@ import { ARM_CORRECTIONS } from './arm-weakpoint-corrections';
 
 export type ArmMatchPhase = 'setup' | 'readygo' | 'start' | 'mid' | 'pin';
 
-export const ARM_MATCH_PHASES: readonly ArmMatchPhase[] = [
-  'setup', 'readygo', 'start', 'mid', 'pin',
-] as const;
+export const ARM_MATCH_PHASES: readonly ArmMatchPhase[] = ['setup', 'readygo', 'start', 'mid', 'pin'] as const;
+
+/** Единая карта русских подписей фаз схватки (хаб, печать, сводка конструктора).
+ *  Волна 21 (ретро волны 19, F3): раньше hub-shared и export расходились в pin/setup. */
+export const ARM_MATCH_PHASE_RU: Record<ArmMatchPhase, string> = {
+  setup: 'установка',
+  readygo: 'Ready…Go',
+  start: 'старт',
+  mid: 'середина',
+  pin: 'пин',
+};
 
 export function isArmMatchPhase(v: unknown): v is ArmMatchPhase {
   return typeof v === 'string' && (ARM_MATCH_PHASES as readonly string[]).includes(v);

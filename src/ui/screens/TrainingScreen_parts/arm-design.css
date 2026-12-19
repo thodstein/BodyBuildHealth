@@ -66,6 +66,20 @@
   --ad-r: 18px;
   --ad-r-sm: 12px;
   --ad-shadow: var(--glass-shadow, 0 10px 30px rgba(0, 0, 0, 0.35));
+  --ad-orange: #f97316;
+  --ad-ink-dark: #1a0e02;
+  --ad-bg-deep: #0a1424;
+  --ad-white: #ffffff;
+  --ad-black: #000;
+  --ad-green-soft: #4ade80;
+  --ad-red-soft: #fca5a5;
+  --ad-amber-soft: #fcd34d;
+  --ad-acc-deep-2: #009e7e;
+  --ad-acc-deep-3: #00b894;
+  --ad-acc-deep-4: #00a37e;
+  --ad-bg-solid: #0a1629;
+  --ad-edge-solid: #1f3a5f;
+  --ad-blue: #3b82f6;
 }
 
 /* ─── Корень ─────────────────────────────────────────────────────── */
@@ -101,7 +115,7 @@
   align-items: center;
   justify-content: center;
   font-size: 27px;
-  background: linear-gradient(135deg, var(--ad-acc), #00c8a0 60%, #009e7e);
+  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep) 60%, var(--ad-acc-deep-2));
   box-shadow:
     0 10px 26px rgba(0, 230, 138, 0.38),
     inset 0 1px 0 rgba(255, 255, 255, 0.35),
@@ -177,7 +191,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--ad-acc), #00c8a0);
+  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep));
   color: var(--ad-acc-ink);
   font-variant-numeric: tabular-nums;
   box-shadow:
@@ -287,7 +301,7 @@
 }
 
 :is(.train-arm, .train-armdiag) .ad-step[data-active='true'] {
-  background: linear-gradient(135deg, var(--ad-acc), #00c8a0 65%, #00b894);
+  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep) 65%, var(--ad-acc-deep-3));
   color: var(--ad-acc-ink);
   font-weight: 800;
   box-shadow:
@@ -302,8 +316,8 @@
 }
 
 :is(.train-armdiag) .ad-step[data-active='true'] {
-  background: linear-gradient(135deg, var(--ad-amber), #f97316);
-  color: #1a0e02;
+  background: linear-gradient(135deg, var(--ad-amber), var(--ad-orange));
+  color: var(--ad-ink-dark);
   box-shadow: 0 6px 18px rgba(245, 158, 11, 0.3);
 }
 
@@ -544,8 +558,8 @@
 }
 
 :is(.train-arm, .train-armdiag) select option {
-  background-color: #0a1424;
-  color: #fff;
+  background-color: var(--ad-bg-deep);
+  color: var(--ad-white);
 }
 
 :is(.train-arm, .train-armdiag) input[type='date']::-webkit-calendar-picker-indicator {
@@ -613,7 +627,7 @@
 }
 
 :is(.train-arm, .train-armdiag) .ad-switch[data-on='true'] .ad-switch-track {
-  background: linear-gradient(135deg, var(--ad-acc), #00c8a0);
+  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep));
   border-color: transparent;
   box-shadow:
     0 4px 14px rgba(0, 230, 138, 0.35),
@@ -621,7 +635,7 @@
 }
 
 :is(.train-armdiag) .ad-switch[data-on='true'] .ad-switch-track {
-  background: linear-gradient(135deg, var(--ad-amber), #f97316);
+  background: linear-gradient(135deg, var(--ad-amber), var(--ad-orange));
   box-shadow:
     0 4px 14px rgba(245, 158, 11, 0.35),
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
@@ -631,7 +645,7 @@
   width: 24px;
   height: 24px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--ad-white);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
   transition: transform 0.2s cubic-bezier(0.22, 0.68, 0, 1);
 }
@@ -867,7 +881,7 @@
 }
 
 :is(.train-arm, .train-armdiag) .ad-chip[data-active='true'] {
-  background: linear-gradient(135deg, var(--ad-acc), #00c8a0);
+  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep));
   border-color: transparent;
   color: var(--ad-acc-ink);
   font-weight: 800;
@@ -877,9 +891,9 @@
 }
 
 :is(.train-armdiag) .ad-chip[data-active='true'] {
-  background: linear-gradient(135deg, var(--ad-amber), #f97316);
+  background: linear-gradient(135deg, var(--ad-amber), var(--ad-orange));
   border-color: transparent;
-  color: #1a0e02;
+  color: var(--ad-ink-dark);
   box-shadow:
     0 6px 18px rgba(245, 158, 11, 0.4),
     inset 0 1px 0 rgba(255, 255, 255, 0.4);
@@ -895,7 +909,7 @@
 :is(.train-arm, .train-armdiag) .ad-chip[data-tone='green'][data-active='true'] {
   background: rgba(34, 197, 94, 0.14);
   border-color: var(--ad-green);
-  color: #4ade80;
+  color: var(--ad-green-soft);
   box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.12);
 }
 
@@ -930,7 +944,7 @@
 }
 
 :is(.train-arm, .train-armdiag) .ad-btn[data-variant='primary'] {
-  background: linear-gradient(135deg, var(--ad-acc), #00c8a0 60%, #00a37e);
+  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep) 60%, var(--ad-acc-deep-4));
   color: var(--ad-acc-ink);
   box-shadow:
     0 10px 28px rgba(0, 230, 138, 0.42),
@@ -940,8 +954,8 @@
 }
 
 :is(.train-arm, .train-armdiag) .ad-btn[data-variant='amber'] {
-  background: linear-gradient(135deg, var(--ad-amber), #f97316);
-  color: #1a0e02;
+  background: linear-gradient(135deg, var(--ad-amber), var(--ad-orange));
+  color: var(--ad-ink-dark);
   box-shadow:
     0 8px 24px rgba(245, 158, 11, 0.3),
     inset 0 1px 0 rgba(255, 255, 255, 0.25);
@@ -962,7 +976,7 @@
 :is(.train-arm, .train-armdiag) .ad-btn[data-variant='danger'] {
   background: rgba(239, 68, 68, 0.12);
   border-color: rgba(239, 68, 68, 0.4);
-  color: #fca5a5;
+  color: var(--ad-red-soft);
 }
 
 :is(.train-arm, .train-armdiag) .ad-btn-block {
@@ -1136,7 +1150,7 @@
 }
 
 :is(.train-arm, .train-armdiag) .ad-pill[data-active='true'] {
-  background: linear-gradient(135deg, var(--ad-acc), #00c8a0);
+  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep));
   border-color: transparent;
   color: var(--ad-acc-ink);
   font-weight: 800;
@@ -1144,8 +1158,8 @@
 }
 
 :is(.train-armdiag) .ad-pill[data-active='true'] {
-  background: linear-gradient(135deg, var(--ad-amber), #f97316);
-  color: #1a0e02;
+  background: linear-gradient(135deg, var(--ad-amber), var(--ad-orange));
+  color: var(--ad-ink-dark);
   box-shadow: 0 6px 18px rgba(245, 158, 11, 0.3);
 }
 
@@ -1189,7 +1203,7 @@
   align-items: center;
   justify-content: center;
   background: var(--ad-acc);
-  color: #000;
+  color: var(--ad-black);
   font-weight: 900;
   font-size: 14px;
   flex-shrink: 0;
@@ -1345,7 +1359,7 @@
 :is(.train-armdiag) .ad-video {
   border-radius: var(--ad-r-sm);
   border: 1px solid var(--ad-edge);
-  background: #000;
+  background: var(--ad-black);
   width: 100%;
   max-height: 220px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
@@ -1442,17 +1456,17 @@
 /* ─── Выдача: фазные пилюли и теги ──────────────────────────────── */
 :is(.train-arm) .ad-pill[data-phase='deload']:not([data-active='true']) {
   border-color: rgba(96, 165, 250, 0.5);
-  color: #93c5fd;
+  color: var(--ad-c-blue-light);
 }
 
 :is(.train-arm) .ad-pill[data-phase='peaking']:not([data-active='true']) {
   border-color: rgba(239, 68, 68, 0.5);
-  color: #fca5a5;
+  color: var(--ad-red-soft);
 }
 
 :is(.train-arm) .ad-pill[data-phase='intensification']:not([data-active='true']) {
   border-color: rgba(245, 158, 11, 0.45);
-  color: #fcd34d;
+  color: var(--ad-amber-soft);
 }
 
 :is(.train-arm, .train-armdiag) .ad-tag {
@@ -1540,15 +1554,15 @@
 }
 
 :is(.train-arm) .ad-wpill[data-phase='deload'] .ad-wpill-fill {
-  background: linear-gradient(180deg, #93c5fd, rgba(96, 165, 250, 0.45));
+  background: linear-gradient(180deg, var(--ad-c-blue-light), rgba(96, 165, 250, 0.45));
 }
 
 :is(.train-arm) .ad-wpill[data-phase='peaking'] .ad-wpill-fill {
-  background: linear-gradient(180deg, #fca5a5, rgba(239, 68, 68, 0.45));
+  background: linear-gradient(180deg, var(--ad-red-soft), rgba(239, 68, 68, 0.45));
 }
 
 :is(.train-arm) .ad-wpill[data-phase='intensification'] .ad-wpill-fill {
-  background: linear-gradient(180deg, #fcd34d, rgba(245, 158, 11, 0.45));
+  background: linear-gradient(180deg, var(--ad-amber-soft), rgba(245, 158, 11, 0.45));
 }
 
 :is(.train-arm) .ad-wpill-t {
@@ -1730,7 +1744,7 @@
 /* ─── PRO ТАБЫ: force/vbt/видео/группы/журналы ─────────────────────── */
 :is(.train-arm, .train-armdiag) .ad-tag[data-sev='ok'] {
   border-color: rgba(34, 197, 94, 0.45);
-  color: #4ade80;
+  color: var(--ad-green-soft);
   background: rgba(34, 197, 94, 0.1);
 }
 
@@ -1742,32 +1756,32 @@
 
 :is(.train-arm, .train-armdiag) .ad-tag[data-sev='bad'] {
   border-color: rgba(239, 68, 68, 0.5);
-  color: #fca5a5;
+  color: var(--ad-red-soft);
   background: rgba(239, 68, 68, 0.12);
 }
 
 /* ─── PRO: heatmap-легенда ───────────────────────────────────────── */
 :is(.train-armheatmap) .ad-tag[data-hm='low'] {
   border-color: rgba(96, 165, 250, 0.5);
-  color: #93c5fd;
+  color: var(--ad-c-blue-light);
   background: rgba(96, 165, 250, 0.1);
 }
 
 :is(.train-armheatmap) .ad-tag[data-hm='mev'] {
   border-color: rgba(34, 197, 94, 0.5);
-  color: #4ade80;
+  color: var(--ad-green-soft);
   background: rgba(34, 197, 94, 0.1);
 }
 
 :is(.train-armheatmap) .ad-tag[data-hm='mav'] {
   border-color: rgba(245, 158, 11, 0.5);
-  color: #fcd34d;
+  color: var(--ad-amber-soft);
   background: rgba(245, 158, 11, 0.1);
 }
 
 :is(.train-armheatmap) .ad-tag[data-hm='over'] {
   border-color: rgba(239, 68, 68, 0.5);
-  color: #fca5a5;
+  color: var(--ad-red-soft);
   background: rgba(239, 68, 68, 0.12);
 }
 
@@ -1867,25 +1881,25 @@
 :is(.train-arm) .ad-ph[data-phase='accumulation'] {
   background: rgba(34, 197, 94, 0.16);
   border-color: rgba(34, 197, 94, 0.45);
-  color: #4ade80;
+  color: var(--ad-green-soft);
 }
 
 :is(.train-arm) .ad-ph[data-phase='intensification'] {
   background: rgba(245, 158, 11, 0.16);
   border-color: rgba(245, 158, 11, 0.45);
-  color: #fcd34d;
+  color: var(--ad-amber-soft);
 }
 
 :is(.train-arm) .ad-ph[data-phase='deload'] {
   background: rgba(96, 165, 250, 0.16);
   border-color: rgba(96, 165, 250, 0.45);
-  color: #93c5fd;
+  color: var(--ad-c-blue-light);
 }
 
 :is(.train-arm) .ad-ph[data-phase='peaking'] {
   background: rgba(239, 68, 68, 0.16);
   border-color: rgba(239, 68, 68, 0.5);
-  color: #fca5a5;
+  color: var(--ad-red-soft);
 }
 
 /* ─── PRO: ротация сплита (тренировки/отдых) ───────────────────────── */
@@ -1914,19 +1928,19 @@
 :is(.train-arm) .ad-rot[data-ch='тяж'] {
   background: rgba(239, 68, 68, 0.13);
   border-color: rgba(239, 68, 68, 0.45);
-  color: #fca5a5;
+  color: var(--ad-red-soft);
 }
 
 :is(.train-arm) .ad-rot[data-ch='памп'] {
   background: rgba(34, 197, 94, 0.13);
   border-color: rgba(34, 197, 94, 0.45);
-  color: #4ade80;
+  color: var(--ad-green-soft);
 }
 
 :is(.train-arm) .ad-rot[data-ch='техника'] {
   background: rgba(96, 165, 250, 0.13);
   border-color: rgba(96, 165, 250, 0.45);
-  color: #93c5fd;
+  color: var(--ad-c-blue-light);
 }
 
 :is(.train-arm) .ad-rest {
@@ -1948,12 +1962,12 @@
 }
 
 :is(.train-arm, .train-armdiag) .ad-dot[data-s='ok'] {
-  background: linear-gradient(135deg, var(--ad-acc), #00c8a0);
+  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep));
   box-shadow: 0 0 10px rgba(0, 230, 138, 0.7);
 }
 
 :is(.train-arm, .train-armdiag) .ad-dot[data-s='warn'] {
-  background: linear-gradient(135deg, var(--ad-amber), #f97316);
+  background: linear-gradient(135deg, var(--ad-amber), var(--ad-orange));
   box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
 }
 
@@ -2042,7 +2056,7 @@
 
 :is(.train-arm) .ad-split[data-active='true'] .ad-split-radio {
   border-color: var(--ad-acc);
-  background: linear-gradient(135deg, var(--ad-acc), #00c8a0);
+  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep));
   box-shadow: 0 0 12px rgba(0, 230, 138, 0.55);
 }
 
@@ -2091,7 +2105,7 @@
 }
 
 :is(.train-arm) .ad-split[data-active='true'] .ad-split-score {
-  background: linear-gradient(135deg, var(--ad-acc), #00c8a0);
+  background: linear-gradient(135deg, var(--ad-acc), var(--ad-acc-deep));
   border-color: transparent;
   color: var(--ad-acc-ink);
   box-shadow: 0 6px 16px rgba(0, 230, 138, 0.35);
@@ -2190,12 +2204,12 @@
   display: block;
   height: 100%;
   border-radius: 99px;
-  background: linear-gradient(90deg, var(--ad-acc), #00c8a0);
+  background: linear-gradient(90deg, var(--ad-acc), var(--ad-acc-deep));
   box-shadow: 0 0 10px rgba(0, 230, 138, 0.5);
 }
 
 :is(.train-armdiag) .ad-volbar > span {
-  background: linear-gradient(90deg, var(--ad-amber), #f97316);
+  background: linear-gradient(90deg, var(--ad-amber), var(--ad-orange));
   box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
 }
 
@@ -2506,8 +2520,8 @@
 
 /* Плоские карточки ТА: без стекла/блюра, кромка + синяя полоса сверху */
 :is(.train-armdiag) .ad-card {
-  background: #0a1629;
-  border: 1px solid #1f3a5f;
+  background: var(--ad-bg-solid);
+  border: 1px solid var(--ad-edge-solid);
   border-top: 2px solid rgba(59, 130, 246, 0.45);
   border-radius: 14px;
   box-shadow: none;
@@ -2518,8 +2532,8 @@
 
 /* Секции — те же плоские блоки, шапка 12/700 белым */
 :is(.train-armdiag) .ad-sec {
-  background: #0a1629;
-  border: 1px solid #1f3a5f;
+  background: var(--ad-bg-solid);
+  border: 1px solid var(--ad-edge-solid);
   border-radius: 10px;
   box-shadow: none;
   padding: 10px;
@@ -2528,7 +2542,7 @@
 :is(.train-armdiag) .ad-sec-head {
   font-size: 12px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--ad-white);
 }
 
 /* Пилюли табов и чипы: min-height 44, radius 999, 10/14, 12/600 */
@@ -2536,43 +2550,43 @@
   min-height: 44px;
   padding: 10px 14px;
   border-radius: 999px;
-  border: 1px solid #1f3a5f;
-  background: #0a1629;
-  color: #ffffff;
+  border: 1px solid var(--ad-edge-solid);
+  background: var(--ad-bg-solid);
+  color: var(--ad-white);
   font-size: 12px;
   font-weight: 600;
 }
 :is(.train-armdiag) .ad-step[data-active='true'] {
-  border-color: #3b82f6;
+  border-color: var(--ad-blue);
   background: rgba(59, 130, 246, 0.14);
-  color: #3b82f6;
+  color: var(--ad-blue);
   font-weight: 600;
 }
 :is(.train-armdiag) .ad-chip {
   min-height: 44px;
   padding: 10px 14px;
   border-radius: 999px;
-  border: 1px solid #1f3a5f;
-  background: #0a1629;
-  color: #ffffff;
+  border: 1px solid var(--ad-edge-solid);
+  background: var(--ad-bg-solid);
+  color: var(--ad-white);
   font-size: 12px;
   font-weight: 600;
 }
 :is(.train-armdiag) .ad-chip[data-active='true'] {
-  border-color: #3b82f6;
+  border-color: var(--ad-blue);
   background: rgba(59, 130, 246, 0.14);
-  color: #3b82f6;
+  color: var(--ad-blue);
   font-weight: 600;
 }
 :is(.train-armdiag) .ad-chip[data-tone='red'] {
-  border-color: #ef4444;
+  border-color: var(--ad-red);
   background: rgba(239, 68, 68, 0.12);
-  color: #ef4444;
+  color: var(--ad-red);
 }
 :is(.train-armdiag) .ad-chip[data-tone='green'] {
-  border-color: #22c55e;
+  border-color: var(--ad-green);
   background: rgba(34, 197, 94, 0.12);
-  color: #22c55e;
+  color: var(--ad-green);
 }
 
 /* Кнопки: метрики ТА (44 / 10×14 / radius 10 / 12px), иерархия сохранена */
@@ -2584,19 +2598,19 @@
   letter-spacing: 0;
 }
 :is(.train-armdiag) .ad-btn[data-variant='amber'] {
-  background: linear-gradient(135deg, #3b82f6, #a855f7);
-  color: #ffffff;
+  background: linear-gradient(135deg, var(--ad-blue), var(--ad-c-purple));
+  color: var(--ad-white);
   box-shadow: none;
 }
 :is(.train-armdiag) .ad-btn[data-variant='primary'] {
-  background: #3b82f6;
-  color: #ffffff;
+  background: var(--ad-blue);
+  color: var(--ad-white);
   box-shadow: none;
 }
 :is(.train-armdiag) .ad-btn[data-variant='ghost'] {
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  color: var(--ad-white);
 }
 /* Нижний ряд действий в ТА — обычный flex-ряд (не липкая панель) */
 :is(.train-armdiag) .ad-cta {
@@ -2604,8 +2618,8 @@
 }
 :is(.train-armdiag) .ad-btn[data-variant='dark'] {
   background: rgba(255, 255, 255, 0.05);
-  border-color: #1f3a5f;
-  color: #ffffff;
+  border-color: var(--ad-edge-solid);
+  color: var(--ad-white);
 }
 
 /* Поля ввода — дословно метрики ТА (bg .05 / border .12 / r10 / p10 / 16px) */
@@ -2618,7 +2632,7 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 10px;
   padding: 10px;
-  color: #ffffff;
+  color: var(--ad-white);
   font-size: 16px;
   min-height: 44px;
 }
@@ -2632,18 +2646,18 @@
   padding: 8px 10px;
   font-size: 11px;
   line-height: 1.5;
-  color: #ffffff;
+  color: var(--ad-white);
 }
 
 /* Герой: иконка и боковая сводка в синем, не в янтарном */
 :is(.train-armdiag) .ad-head-ic {
-  background: linear-gradient(135deg, #3b82f6, #a855f7);
+  background: linear-gradient(135deg, var(--ad-blue), var(--ad-c-purple));
   box-shadow: 0 6px 18px rgba(59, 130, 246, 0.3);
-  border-color: #1f3a5f;
+  border-color: var(--ad-edge-solid);
 }
 :is(.train-armdiag) .ad-head-side {
-  background: #0a1629;
-  border: 1px solid #1f3a5f;
+  background: var(--ad-bg-solid);
+  border: 1px solid var(--ad-edge-solid);
   border-top: 2px solid rgba(59, 130, 246, 0.45);
   border-radius: 10px;
   box-shadow: none;
@@ -2651,7 +2665,7 @@
 :is(.train-armdiag) .ad-tag {
   background: rgba(59, 130, 246, 0.07);
   border: 1px solid rgba(59, 130, 246, 0.16);
-  color: #ffffff;
+  color: var(--ad-white);
 }
 
 /* Нижняя панель действий — плоская полоса с кромкой сверху */
@@ -2669,6 +2683,6 @@
 :is(.train-armdiag) .ad-step:focus-visible,
 :is(.train-armdiag) .ad-field > input:focus-visible,
 :is(.train-armdiag) input:focus-visible {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid var(--ad-blue);
   outline-offset: 1px;
 }

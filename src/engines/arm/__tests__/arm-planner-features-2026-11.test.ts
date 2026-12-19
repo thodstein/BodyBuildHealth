@@ -624,10 +624,13 @@ describe('cup-холд в бенчмарках (данные, а не мёртв
 });
 
 describe('Axle/щипок в бенчмарках (armlifting)', () => {
-  it('axle → grip_support как min(RT, Axle), pinch → grip_pinch', () => {
+  it('axle → grip_support как min(RT, Axle), pinch/hub → grip_pinch как min', () => {
     expect(workMaxFromBenchmarks({ rtKg: 80, axleKg: 90 }).grip_support).toBe(80);
     expect(workMaxFromBenchmarks({ rtKg: 100, axleKg: 90 }).grip_support).toBe(90);
     expect(workMaxFromBenchmarks({ pinchKg: 20 }).grip_pinch).toBe(20);
+    expect(workMaxFromBenchmarks({ hubKg: 25 }).grip_pinch).toBe(25);
+    expect(workMaxFromBenchmarks({ pinchKg: 20, hubKg: 25 }).grip_pinch).toBe(20);
+    expect(workMaxFromBenchmarks({ pinchKg: 25, hubKg: 20 }).grip_pinch).toBe(20);
   });
 });
 

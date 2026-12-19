@@ -55,7 +55,7 @@ describe('Arm TOP UI: матчап + Table-IQ', () => {
     openPressure();
     pickSheet(/^Оппонент:/, /Топролл/);
     expect(document.body.textContent).toContain('Матчап:');
-    expect(document.body.textContent).toContain('pronators');
+    expect(document.body.textContent).toContain('пронаторы + разгибатели пальцев');
   });
 
   it('конструктор показывает TOP-карточку', () => {
@@ -107,13 +107,16 @@ describe('Arm TOP UI: матчап + Table-IQ', () => {
     expect(screen.getByDisplayValue('85')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '3 Стол и хват' }));
     fireEvent.click(screen.getByRole('button', { name: /TOP: матчап/ }));
-    expect(screen.getByRole('switch', { name: /RFD speed-блок/ }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('switch', { name: /RFD-скорость/ }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('кросс-мезо: сборка с прошлым планом', () => {
-    localStorage.setItem('he_arm_last_plan', JSON.stringify({
-      weeks: [{ sessions: [{ exercises: [{ muscle: 'wrist_flexors', workSets: [{ weight: 40 }] }] }] }],
-    }));
+    localStorage.setItem(
+      'he_arm_last_plan',
+      JSON.stringify({
+        weeks: [{ sessions: [{ exercises: [{ muscle: 'wrist_flexors', workSets: [{ weight: 40 }] }] }] }],
+      }),
+    );
     render(<ArmAutoConstructor />);
     fireEvent.click(screen.getByRole('button', { name: '3 Стол и хват' }));
     fireEvent.click(screen.getByRole('button', { name: /TOP: матчап/ }));
@@ -121,18 +124,18 @@ describe('Arm TOP UI: матчап + Table-IQ', () => {
     fireEvent.click(screen.getByRole('button', { name: '4 Сплит и цикл' }));
     fireEvent.click(screen.getByText('⚡ Собрать план'));
     fireEvent.click(screen.getByRole('button', { name: '📤 Экспорт' }));
-    expect(document.body.textContent).toContain('Cross-meso');
+    expect(document.body.textContent).toContain('Кросс-мезо');
   });
 
   it('sim-план: заметки недели видны в плане', () => {
     render(<ArmAutoConstructor />);
     fireEvent.click(screen.getByRole('button', { name: '3 Стол и хват' }));
     fireEvent.click(screen.getByRole('button', { name: /TOP: матчап/ }));
-    flipSwitch(/Contest-sim неделя/);
+    flipSwitch(/Симуляция старта/);
     fireEvent.click(screen.getByRole('button', { name: '4 Сплит и цикл' }));
     fireEvent.click(screen.getByText('⚡ Собрать план'));
     fireEvent.click(screen.getByRole('button', { name: '📤 Экспорт' }));
-    expect(document.body.textContent).toContain('Contest-sim');
+    expect(document.body.textContent).toContain('Симуляция старта');
   });
 
   it('FOR-7: включение показывает селект домена', () => {
@@ -154,8 +157,8 @@ describe('Arm TOP UI: матчап + Table-IQ', () => {
     openSec(/Именной цикл/);
     fireEvent.click(screen.getByRole('button', { name: /^Цикл:/ }));
     fireEvent.click(within(screen.getByRole('dialog')).getByText(/Toproll 6-week/));
-    // недели подтянулись под цикл → exact без согласия, сборка с циклом
-    expect(document.body.textContent).toMatch(/exact 6 нед/);
+    // недели подтянулись под цикл → точное совпадение без согласия, сборка с циклом
+    expect(document.body.textContent).toMatch(/точно 6 нед/);
     fireEvent.click(screen.getByText('⚡ Собрать план'));
     fireEvent.click(screen.getByRole('button', { name: '📤 Экспорт' }));
     expect(document.body.textContent).toMatch(/Toproll/);
@@ -170,7 +173,7 @@ describe('Arm TOP UI: матчап + Table-IQ', () => {
     fireEvent.click(screen.getByText('⚡ Собрать план'));
     fireEvent.click(screen.getByRole('button', { name: '📤 Экспорт' }));
     // строка оси в rationale плана (предупреждение — в safetyWarnings шага качества)
-    expect(document.body.textContent).toMatch(/Ось: риск guarded/);
+    expect(document.body.textContent).toMatch(/Ось: риск осторожный/);
   });
 
   it('медли: ввод попыток даёт Медли-факт в плане', () => {

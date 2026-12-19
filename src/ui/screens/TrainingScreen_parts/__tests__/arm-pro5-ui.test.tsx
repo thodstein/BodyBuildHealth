@@ -106,8 +106,8 @@ describe('Arm PRO-5 UI (controls + blocked)', () => {
     expect(container.querySelector('[data-arm="gates-blocked"]')).toBeNull();
     const stored = JSON.parse(localStorage.getItem('he_arm_last_plan') || '{}');
     const plan = stored.plan || stored;
-    expect((plan.validation?.blocked || []).some((b: string) => b.includes('Ось high'))).toBe(false);
-    expect((plan.validation?.warnings || []).some((w: string) => w.includes('Ось high'))).toBe(true);
+    expect((plan.validation?.blocked || []).some((b: string) => b.includes('Ось: высокий риск'))).toBe(false);
+    expect((plan.validation?.warnings || []).some((w: string) => w.includes('Ось: высокий риск'))).toBe(true);
   });
 
   it('hook-кап: значение сквозит в гейты', () => {

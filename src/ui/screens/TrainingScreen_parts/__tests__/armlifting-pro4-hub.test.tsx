@@ -89,4 +89,13 @@ describe('PRO-4 UI: хаб армлифтинга', () => {
     expect(screen.getByText('🖨 HTML')).toBeTruthy();
     expect(screen.getByText('📥 CSV')).toBeTruthy();
   });
+  it('волна 21: селектор диагностики содержит отдельный IronMind Block (IM Block)', () => {
+    clear();
+    render(<ArmliftingDiagnosticsHub />);
+    fireEvent.click(screen.getByText('🔍 Диагностика'));
+    const chip = screen.getByText('IM Block');
+    expect(chip).toBeTruthy();
+    fireEvent.click(chip);
+    expect(document.body.textContent).toContain('Стойка 1с');
+  });
 });

@@ -499,17 +499,77 @@ describe('arm-replan: ставка прогрессии snapshot (mirror arm-bui
     expect(lines).not.toMatch(/\+0\.5%\/нед/);
   });
 
-  it('wave: шаг +1.5% за блок (source wave), без подмены линейной ставкой', () => {
+  it('wave: шаг — реальная явная базовая ставка builder (+2%/нед), без выдуманного +1.5%/блок', () => {
     const res = replanArmMesoFromFact(
-      planWithSnapshot(8, { progressionStyle: 'wave', cyclePctPerWeek: 0 }),
+      planWithSnapshot(8, { progressionStyle: 'wave', cyclePctPerWeek: 2 }),
       aheadFacts,
       { fromWeek: 2 },
     );
     expect(res.changed).toBe(true);
-    expect(res.plan.weeks[1].sessions[0].exercises[0].workSets[0].weight).toBe(83);
+    // 82 × 1.02 = 83.64 → округление до 0.5 кг = 83.5
+    expect(res.plan.weeks[1].sessions[0].exercises[0].workSets[0].weight).toBe(83.5);
     const lines = armReplanLines(res).join('\n');
-    expect(lines).toContain('wave +1.5% за блок');
+    expect(lines).toContain('wave +2%/нед (базовая ставка builder, явная');
+    expect(lines).toMatch(/блочный шаг \+1\.5% не моделируется/);
+    expect(lines).not.toContain('wave +1.5% за блок');
     expect(lines).not.toMatch(/linear \+/);
     expect(lines).not.toMatch(/\+0\.5%\/нед/);
+  });
+
+  it('wave без явной ставки: база builder 0%/нед — вес не накручивается, +1.5%/блок не выдумывается', () => {
+    const res = replanArmMesoFromFact(planWithSnapshot(8, { progressionStyle: 'wave' }), aheadFacts, { fromWeek: 2 });
+    expect(res.changed).toBe(false);
+    expect(res.plan.weeks[1].sessions[0].exercises[0].workSets[0].weight).toBe(82);
+    const lines = armReplanLines(res).join('\n');
+    expect(lines).toMatch(/wave: ставка 0%\/нед/);
+    expect(lines).toMatch(/блочный шаг builder \+1\.5% не моделируется/);
+    expect(lines).not.toMatch(/\+1\.5%\/нед/);
+    expect(lines).not.toMatch(/\+0\.5%\/нед/);
+  });
+
+  it('wave + cycleId (fit exact): дефолт цикла в builder только для auto — wave остаётся 0%/нед', () => {
+    const res = replanArmMesoFromFact(
+      planWithSnapshot(8, { progressionStyle: 'wave', cycleId: 'strengthlog_8' }),
+      aheadFacts,
+      { fromWeek: 2 },
+    );
+    expect(res.changed).toBe(false);
+    expect(res.plan.weeks[1].sessions[0].exercises[0].workSets[0].weight).toBe(82);
+    const lines = armReplanLines(res).join('\n');
+    expect(lines).toMatch(/wave: ставка 0%\/нед/);
+    expect(lines).not.toMatch(/дефолт цикла/);
+    expect(lines).not.toMatch(/\+1\.5%\/нед/);
+  });
+
+  it('reason pain + returnToLoad: forwarding snapshot.workMaxByExercise (exercise-only max) режет вес остатка по cap', () => {
+    const plan = makePlan(4) as any;
+    // Мышечного workMax для pronators нет — только per-exercise максимум по exerciseId.
+    delete plan.inputSnapshot.workMax.pronators;
+    plan.inputSnapshot.workMaxByExercise = { pron_90: 100 };
+    plan.inputSnapshot.returnToLoad = {
+      phase: 'low_load',
+      allowed: true,
+      maxLoadPct: 40,
+      minRir: 3,
+      maxHoldSeconds: 30,
+    };
+    // Инъецированный тяжёлый сет в остатке (неделя 3) — должен быть обрезан до cap.
+    plan.weeks[2].sessions[0].exercises[0].workSets[0].weight = 90;
+    const res = replanArmMesoFromFact(plan, aheadFacts, { fromWeek: 2, reason: 'pain' });
+    expect(res.changed).toBe(true);
+    expect(res.plan.returnToLoadApplied?.applied).toBe(true);
+    // cap = floor_to_0.5(100 × 40%) = 40 кг; без forwarding (baseMax=0) вес 90 остался бы.
+    for (const wk of res.plan.weeks.slice(1)) {
+      for (const ws of wk.sessions[0].exercises[0].workSets) {
+        expect(Number(ws.weight)).toBeLessThanOrEqual(40);
+      }
+    }
+    expect(res.plan.weeks[2].sessions[0].exercises[0].workSets[0].weight).toBe(40);
+    // wrist_flexors: мышевый workMax 40 × 40% = 16 — прежний путь капа цел.
+    for (const wk of res.plan.weeks.slice(1)) {
+      for (const ws of wk.sessions[0].exercises[1].workSets) {
+        expect(Number(ws.weight)).toBeLessThanOrEqual(16);
+      }
+    }
   });
 });

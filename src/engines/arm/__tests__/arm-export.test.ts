@@ -31,11 +31,57 @@ describe('arm-export', () => {
     const html = buildArmPrintHtml(plan);
     expect(html).toContain(plan.pattern.name);
     expect(html).toContain('Неделя 1');
-    expect(html).toContain('PRO:');
-    // было→стало: WR RT берётся из канона PLATFORM_WR, а не из зашитых 130.5/77.2.
+    expect(html).toContain('Профессиональный блок:');
+    // WR RT берётся из канона PLATFORM_WR: IronMind 130.5/77.2 (AUSA W80+ 80.0 — классовый, не WR).
     const rt = PLATFORM_WR.rolling_thunder;
+    expect(rt.femaleKg).toBe(77.2);
     expect(html).toContain(`WR Rolling Thunder M ${rt.maleKg} / F ${rt.femaleKg}`);
-    expect(html).not.toContain('F 77.2');
+    expect(html).not.toContain('F 80.0');
+  });
+  it('футер печати локализован: без tendonCap/humerus guard/table/warning/PRO/Ctrl+P/Save as PDF', () => {
+    const html = buildArmPrintHtml(plan);
+    for (const token of [
+      'tendonCap',
+      'vs Muscle',
+      'humerus guard',
+      'warning',
+      'table ≥50%',
+      'PRO:',
+      'Ctrl+P',
+      'Save as PDF',
+    ]) {
+      expect(html, token).not.toContain(token);
+    }
+    expect(html).toContain('потолок сухожилий 1.2× против мышц 1.7×');
+    expect(html).toContain('защита плечевой кости: боковая ≤3/упр первые 4 нед');
+    expect(html).toContain('>6/нед предупреждение, >9/нед блок, стол ≥50% — Кузнецов VIII');
+    expect(html).toContain('Сохранить как PDF');
+  });
+  it('PRO-сводка: внутренний ориентир называется «ориентир», а не WR', () => {
+    const base: any = {
+      waf: null,
+      bilateral: null,
+      cut: null,
+      cycle: null,
+      medley: null,
+      coc: null,
+      regimen: null,
+      supermatch: null,
+      sparring: null,
+      autoreg: null,
+    };
+    const internal = buildArmProSummaryHtml({
+      ...base,
+      attempts: { implement: 'saxon_bar', attempts: [90, 96, 102], wrPct: 75 },
+    } as any);
+    expect(internal).toContain('Saxon Bar');
+    expect(internal).toContain('75% ориентира');
+    expect(internal).not.toContain('75% WR');
+    const rt = buildArmProSummaryHtml({
+      ...base,
+      attempts: { implement: 'rolling_thunder', attempts: [90, 96, 102], wrPct: 75 },
+    } as any);
+    expect(rt).toContain('75% WR');
   });
   it('печать офлайн: без внешнего QR-сервиса и без stale «каталог 91»', () => {
     const html = buildArmPrintHtml(plan);

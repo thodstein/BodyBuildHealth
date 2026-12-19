@@ -160,4 +160,18 @@ describe('arm P1: localStorage-history (jsdom)', () => {
     expect(p.health.mobilityRestrictions).toContain('wrist');
     expect(p.health.chronic).toBe(1);
   });
+
+  it('applyMobilitySafe: структурированный статус (no_consent/ok), legacy-строка = отображение Safe', async () => {
+    const { applyArmMobilityToProfile, applyArmMobilityToProfileSafe } = await import('../arm-mobility.engine');
+    expect(applyArmMobilityToProfileSafe(['wrist'])).toEqual({
+      ok: false,
+      status: 'no_consent',
+      restrictions: ['wrist'],
+    });
+    expect(applyArmMobilityToProfile(['wrist'])).toBe('NO_CONSENT');
+    localStorage.setItem('he_arm_consent_v1', '1');
+    localStorage.setItem('he_profile_v2', JSON.stringify({ health: {}, training: {} }));
+    expect(applyArmMobilityToProfileSafe(['wrist'])).toEqual({ ok: true, status: 'ok', restrictions: ['wrist'] });
+    expect(applyArmMobilityToProfile(['forearm'])).toBe('OK');
+  });
 });

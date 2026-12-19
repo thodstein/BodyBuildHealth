@@ -22,6 +22,7 @@ const BASE_FILES = [
   'ArmGripCard.tsx',
   'ArmTechniqueCard.tsx',
   'ArmProgramLibraryPicker.tsx',
+  'ArmProgramLibraryScreen.tsx',
   'arm-design-system.tsx',
   'arm-annotations-panel.tsx',
   'arm-rulebook-panel.tsx',
@@ -248,6 +249,48 @@ describe('APK-контролы ARM (source-guard)', () => {
       s.file === 'arm-video-tracker.tsx' ? s.code.split('\n').filter((line) => CANVAS_BLACK_ALLOW.test(line)) : [],
     );
     expect(allowed).toHaveLength(2);
+  });
+
+  it('arm-design.css: raw hex только в определениях CSS-токенов и комментариях, правила — через var()', () => {
+    // Волна 21 (P3 #21): гард расширен с TSX на CSS — вне строк-определений
+    // `--ad-*: #…` (и комментариев) raw-hex цветов быть не должно, иначе темы
+    // не переопределяют цвета и значения расходятся с токенами.
+    const cssLines = DESIGN_CSS.split(/\r?\n/);
+    const hits: string[] = [];
+    let inComment = false;
+    cssLines.forEach((line, i) => {
+      const t = line.trim();
+      if (inComment) {
+        if (t.includes('*/')) inComment = false;
+        return;
+      }
+      if (t.startsWith('/*')) {
+        if (!t.includes('*/')) inComment = true;
+        return;
+      }
+      if (t.startsWith('*') || /^\s*--[a-z0-9-]+\s*:/.test(line)) return;
+      for (const c of line.match(HEX_COLOR_RE) || []) hits.push(`arm-design.css:${i + 1}: ${c} — ${t.slice(0, 120)}`);
+    });
+    expect(hits).toEqual([]);
+    // Токены, которыми заменены прежние hex-литералы, реально определены.
+    for (const decl of [
+      '--ad-orange: #f97316;',
+      '--ad-ink-dark: #1a0e02;',
+      '--ad-bg-deep: #0a1424;',
+      '--ad-white: #ffffff;',
+      '--ad-black: #000;',
+      '--ad-green-soft: #4ade80;',
+      '--ad-red-soft: #fca5a5;',
+      '--ad-amber-soft: #fcd34d;',
+      '--ad-acc-deep-2: #009e7e;',
+      '--ad-acc-deep-3: #00b894;',
+      '--ad-acc-deep-4: #00a37e;',
+      '--ad-bg-solid: #0a1629;',
+      '--ad-edge-solid: #1f3a5f;',
+      '--ad-blue: #3b82f6;',
+    ]) {
+      expect(DESIGN_CSS, decl).toContain(decl);
+    }
   });
 
   it('никакого color-mix() в ARM TSX (старые WebView): альфа только через rgba(var(--ad-…-rgb))', () => {

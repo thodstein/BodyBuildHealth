@@ -290,8 +290,8 @@ describe('arm-pro5 safety (P1)', () => {
 });
 
 describe('arm-pro5 platform rules (P2)', () => {
-  it('9 снарядов 2026 с правилами', () => {
-    expect(PLATFORM_RULES_2026.length).toBe(9);
+  it('10 снарядов 2026 с правилами (включая отдельный IronMind Block)', () => {
+    expect(PLATFORM_RULES_2026.length).toBe(10);
     for (const r of PLATFORM_RULES_2026) {
       expect(r.grip.length).toBeGreaterThan(0);
       expect(r.fouls.length).toBeGreaterThan(0);
@@ -310,6 +310,7 @@ describe('arm-pro5 platform rules (P2)', () => {
     expect(rt).toContain('80.0');
     expect(rt).toMatch(/Hafsa Mason/);
     expect(rt).toMatch(/классов/i);
+    expect(rt).toMatch(/77\.2.*IronMind|IronMind.*77\.2/i);
     expect(rt).not.toContain('80.0 (верифицирован)');
     expect(LADDER_SCALE_NOTE).toContain('77.2');
     expect(LADDER_SCALE_NOTE).toContain('80.0');
@@ -321,6 +322,31 @@ describe('arm-pro5 platform rules (P2)', () => {
     expect(platformRuleFor('fat_gripz')?.implement).toBe('fat_gripz_doh');
     expect(platformRuleFor('blue_fat_gripz')?.implement).toBe('fat_gripz_doh');
     expect(platformRuleFor('raptor_175')?.wrNote).toBe(platformRuleFor('raptor_1h')?.wrNote);
+    expect(platformRuleFor('block')?.implement).toBe('ironmind_block');
+    expect(platformRuleFor('im_block')?.implement).toBe('ironmind_block');
+    expect(platformRuleFor('ironmind_block')?.implement).toBe('ironmind_block');
+    expect(platformRuleFor('IronMind Block')?.implement).toBe('ironmind_block');
+    expect(platformRuleFor('block')?.wrNote).toBe(platformRuleFor('ironmind_block')?.wrNote);
+  });
+  it('IronMind Block: правила IronMind live (1 мин/без лимита/1с/thumbless/pin 15"/~параллель/мел) + отличие AUSA Blockbuster PDF', () => {
+    const rule = platformRuleFor('ironmind_block')!;
+    expect(rule.name).toContain('IronMind Block');
+    expect(rule.timing).toContain('IronMind live');
+    expect(rule.timing).toContain('1 минута после вызова');
+    expect(rule.timing).toContain('контроль 1с до down-сигнала');
+    expect(rule.timing).toContain('только обычный мел');
+    expect(rule.timing).toContain('AUSA-hosted Blockbuster Pinch Block PDF');
+    expect(rule.timing).toMatch(/явного «1с» в PDF нет/i);
+    expect(rule.attempts).toMatch(/без лимита|неограниченное/i);
+    expect(rule.grip).toContain('thumbless запрещён');
+    expect(rule.grip).toContain('15" Olympic pin IronMind');
+    expect(rule.grip).toContain('~параллельно');
+    expect(rule.fouls.join(' | ')).toMatch(/Thumbless/);
+    expect(rule.wrNote).toContain('51.40');
+    expect(rule.wrNote).toContain('31.55');
+    expect(rule.wrNote).toContain('Толонен 09.06.2018');
+    expect(rule.wrNote).toContain('Робертс 13.05.2017');
+    expect(rule.wrNote).toContain('Blockbuster');
   });
   it('LMS-канон: 60с, без лимита попыток, шаг — эвристика приложения; лесенка только вверх', () => {
     expect(LMS_RULES_2026).toContain('60с');
@@ -496,7 +522,7 @@ describe('arm-pro5 builder wiring', () => {
       ...BASE,
       axisCheck: { trunkRotatedTowardAttack: true, wristBehindShoulder: true, wristExtendedDorsally: true },
     });
-    expect(p.rationale.some((r: string) => r.includes('ось high'))).toBe(true);
+    expect(p.rationale.some((r: string) => r.includes('ось — высокий риск'))).toBe(true);
     expect(p.safetyWarnings.some((w: string) => w.startsWith('⛔'))).toBe(true);
     for (const wk of p.weeks)
       for (const s of wk.sessions)
@@ -518,7 +544,7 @@ describe('arm-pro5 builder wiring', () => {
   });
   it('без axisCheck — тихо (байт-в-байт)', () => {
     const p: any = buildArmPlan({ ...BASE });
-    expect(p.rationale.some((r: string) => r.includes('ось high'))).toBe(false);
+    expect(p.rationale.some((r: string) => r.includes('ось — высокий риск'))).toBe(false);
     expect(p.safetyWarnings.some((w: string) => w.startsWith('⛔'))).toBe(false);
   });
   it('ось high: безопасный план (side в технике) не блокирует экспорт', () => {
@@ -527,8 +553,8 @@ describe('arm-pro5 builder wiring', () => {
       axisCheck: { trunkRotatedTowardAttack: true, wristBehindShoulder: true, wristExtendedDorsally: true },
     });
     const v = validateArmPlan(p);
-    expect(v.blocked.some((b: string) => b.includes('Ось high'))).toBe(false);
-    expect(v.warnings.some((w: string) => w.includes('Ось high'))).toBe(true);
+    expect(v.blocked.some((b: string) => b.includes('Ось: высокий риск'))).toBe(false);
+    expect(v.warnings.some((w: string) => w.includes('Ось: высокий риск'))).toBe(true);
   });
   it('ось high + ручной тяжёлый side → blocked остаётся', () => {
     const p: any = buildArmPlan({
@@ -551,7 +577,7 @@ describe('arm-pro5 builder wiring', () => {
       ],
     });
     const v = validateArmPlan(p);
-    expect(v.blocked.some((b: string) => b.includes('Ось high'))).toBe(true);
+    expect(v.blocked.some((b: string) => b.includes('Ось: высокий риск'))).toBe(true);
   });
   it('PED unknown id — честная строка, поведение то же', () => {
     const p: any = buildArmPlan({ ...BASE, pedDoses: { mystery_xyz: 100 }, courseIntensity: 'moderate' });
@@ -564,13 +590,13 @@ describe('arm-pro5 builder wiring', () => {
     const comments = p.weeks.flatMap((w: any) =>
       w.sessions.flatMap((s: any) => s.exercises.map((e: any) => e.comment || '')),
     );
-    expect(comments.some((c: string) => c.includes('Larratt-синглы'))).toBe(true);
-    expect(p.rationale.some((r: string) => r.includes('Larratt-синглы 5×1'))).toBe(true);
+    expect(comments.some((c: string) => c.includes('Синглы Ларратта'))).toBe(true);
+    expect(p.rationale.some((r: string) => r.includes('синглы Ларратта 5×1'))).toBe(true);
     const off: any = buildArmPlan({ ...BASE, level: 'advanced' });
     expect(
       off.weeks
         .flatMap((w: any) => w.sessions.flatMap((s: any) => s.exercises.map((e: any) => e.comment || '')))
-        .some((c: string) => c.includes('Larratt-синглы')),
+        .some((c: string) => c.includes('Синглы Ларратта')),
     ).toBe(false);
   });
   it('rpeParity: RIR выше в первой половине', () => {
@@ -669,8 +695,8 @@ describe('arm-pro5 builder wiring', () => {
       axisCheck: { trunkRotatedTowardAttack: true, wristBehindShoulder: true, wristExtendedDorsally: true },
     });
     const v = validateArmPlan(p);
-    expect(v.blocked?.some((b) => b.includes('Ось high'))).toBe(false);
-    expect(v.warnings.some((w) => w.includes('Ось high'))).toBe(true);
+    expect(v.blocked?.some((b) => b.includes('Ось: высокий риск'))).toBe(false);
+    expect(v.warnings.some((w) => w.includes('Ось: высокий риск'))).toBe(true);
     const plain: any = buildArmPlan({ ...BASE });
     expect(validateArmPlan(plain).blocked).toEqual([]);
   });

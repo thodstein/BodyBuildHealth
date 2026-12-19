@@ -3,30 +3,32 @@
  *
  * Правила/форматы (сверено 2026-12-19): живой сайт Armlifting USA на 2026-12-19
  * недоступен (зависает ~14.9KB); страницы — Wayback 2026-09-05 + официальные
- * Google Docs / Drive PDF / Sheets live 2026-12-19, плюс PDF IronMind.
+ * Google Docs / Drive PDF / Sheets live 2026-12-19, плюс IronMind live (RT/Axle/Hub/Block).
  * General LMS: 60с после вызова имени, без лимита попыток в минуту, промах =
  * попыток больше нет; Super Series: «all for max weight in one minute», промах =
  * закончил / ниже нельзя. Симулятор приложения: 3 попытки на снаряд, выбор веса,
- * итог + % от ориентира/WR (числа PLATFORM_WR и скоринг не менялись).
+ * итог + % от ориентира/WR (числа PLATFORM_WR сверены 2026-12-19; скоринг прежний).
  * Даты журнала — канон core/local-date (26.10.2026 было→стало: UTC-«сегодня»).
  *
  * Источники чисел PLATFORM_WR:
  *  - Rolling Thunder: IronMind WR (live 2026-12-19) M 130.5 (Тюкалов 30.06.2013) /
  *    F 77.2 (Гайдученко 22.09.2012); AUSA Rolling Thunder leaderboard официально
- *    даёт W80+ Hafsa Mason 80.0 (классовый лидерборд, не абсолютный WR) —
- *    в каноне оставлено 80.0; подпись показывает оба факта.
+ *    даёт W80+ Hafsa Mason 80.0 (классовый лидерборд, не абсолютный WR) — в
+ *    каноне 77.2 (шкала % WR — от IronMind WR); подпись показывает оба факта.
  *  - Apollon Axle: IronMind WR M 237.5 Carl Myerscough 16.12.2022 / F 137.9
  *    Lyudmila Gaiduchenko 02.03.2019; AUSA Axle leaderboard W80+ top 132.5 /
  *    M125+ 237.5 (классовый). Worlds 2026 — отдельный Axle 60мм (2 3/8"):
  *    60с на завершение подъёма после вызова, без пункта miss=eliminate.
  *  - Hub: IronMind WR M 44.80 Harri Tolonen 10.02.2019 / F 28.51 Anzhela Kulagina
  *    20.12.2021; AUSA Traditional Hub leaderboard top 40.8 / 23.0 (классовый).
- *  - IronMind Block (щипковый блок) 51.40 Harri Tolonen 09.06.2018 /
- *    Ж 31.55 Rebecca Roberts 13.05.2017 (IronMind) — блоки разной ширины/высоты
- *    к одному % не сводятся, поэтому pinch_block 80/45 — внутренний ориентир.
+ *  - IronMind Block (отдельный имплемент `ironmind_block`): IronMind WR
+ *    51.40 Harri Tolonen 09.06.2018 / Ж 31.55 Rebecca Roberts 13.05.2017
+ *    (live 2026-12-19); обобщённый `pinch_block` 80/45 остаётся внутренним
+ *    ориентиром хаба (блоки разной ширины/высоты к одному % не сводятся).
  *  - CoC-ступени — официальная poundage-таблица IronMind (No.3 = 280 lb =
  *    127.0 кг = плоскость сертификации), гриппер в кг не меряется напрямую.
- *  - ВНУТРЕННИЕ ориентиры хаба (`platformIsInternal`, НЕ WR):
+ *  - ВНУТРЕННИЕ ориентиры хаба (`platformIsInternal`, НЕ WR; UI/экспорт
+ *    называют их «% ориентира»/«ориентир», не «%WR»):
  *    Saxon 133/70 (AUSA 3"×4" leaderboard top 142.5/83; 2"×5" top 140.6/78 —
  *      классовые; единого абсолютного WR нет);
  *    Grandfather Clock 90/50 (AUSA Rogue GFC leaderboard top 137.2/100.2);
@@ -54,7 +56,7 @@ export interface PlatformResult {
   attemptsUsed: number;
   totalScore: number; // сумма лучших по снарядам (для многоборья считает вызывающий)
   worldRecordKg: number;
-  wrPct: number; // best/WR*100
+  wrPct: number; // best/ориентир*100 (WR или внутренний ориентир хаба)
   note: string;
 }
 
@@ -65,10 +67,10 @@ export interface PlatformResult {
 export const PLATFORM_WR: Record<string, { maleKg: number; femaleKg: number; name: string; wrRef?: string }> = {
   rolling_thunder: {
     maleKg: 130.5,
-    femaleKg: 80.0,
+    femaleKg: 77.2,
     name: 'Rolling Thunder',
     wrRef:
-      'IronMind WR: Тюкалов 130.5, 30.06.2013 · Ж 80.0 Hafsa Mason — AUSA RT leaderboard W80+ (классовый; стр. IronMind: Гайдученко 77.2, 2012)',
+      'IronMind WR: Тюкалов 130.5, 30.06.2013 · Ж Гайдученко 77.2, 22.09.2012 (live 2026-12-19; AUSA RT leaderboard W80+ Hafsa Mason 80.0 — классовый лидерборд, не абсолютный WR)',
   },
   apollon_axle: {
     maleKg: 237.5,
@@ -97,7 +99,18 @@ export const PLATFORM_WR: Record<string, { maleKg: number; femaleKg: number; nam
     maleKg: 80,
     femaleKg: 45,
     name: 'Pinch Block',
-    wrRef: 'внутренний ориентир хаба, не WR · WR IronMind Block 51.40/31.55 (Толонен 2018 / Робертс 2017)',
+    wrRef:
+      'внутренний ориентир хаба, не WR · WR IronMind Block 51.40/31.55 (Толонен 09.06.2018 / Робертс 13.05.2017; отдельный имплемент IronMind Block)',
+  },
+  // Отдельный имплемент IronMind Block (Blockbuster Pinch Grip Block) — НЕ обобщённый pinch_block 80/45.
+  // IronMind live 2026-12-19: WR M 51.40 Harri Tolonen 09.06.2018 / F 31.55 Rebecca Roberts 13.05.2017;
+  // AUSA IronMind Block leaderboard top 46.49 Tanner Merkle / 21.1 Christina Petit — ниже WR, классовый.
+  ironmind_block: {
+    maleKg: 51.4,
+    femaleKg: 31.55,
+    name: 'IronMind Block',
+    wrRef:
+      'IronMind WR: Толонен 51.40, 09.06.2018 · Ж Робертс 31.55, 13.05.2017 (live 2026-12-19; AUSA IronMind Block leaderboard top 46.49 Т. Меркл / 21.1 К. Пети — классовый, ниже WR; AUSA-hosted Blockbuster Pinch Block PDF — отдельный документ)',
   },
   // Гриппер в кг не меряется: знаменатель — официальная poundage-оценка No.3 (280 lb),
   // на которой стоит программа сертификации IronMind.
@@ -189,6 +202,16 @@ export function platformIsInternal(implement: string): boolean {
   return !!PLATFORM_INTERNAL[String(implement || '')];
 }
 
+/** Подпись шкалы для UI/экспорта: «WR» — только для мировых рекордов, внутренние — «ориентир». */
+export function platformRefLabel(implement: string): 'WR' | 'ориентир' {
+  return platformIsInternal(implement) ? 'ориентир' : 'WR';
+}
+
+/** Единица процента для UI/экспорта: «% WR» или «% ориентира» (внутренние шкалы не называем WR). */
+export function platformPctUnit(implement: string): '% WR' | '% ориентира' {
+  return platformIsInternal(implement) ? '% ориентира' : '% WR';
+}
+
 /**
  * Канон лесенницы попыток помоста: opener / вторая / третья в долях лучшего
  * результата. Один источник для хаба, конструктора и плана попыток — раньше
@@ -239,6 +262,7 @@ export function scorePlatform(input: {
   const bestKg = ok.length ? Math.max(...ok.map((a) => Number(a.weightKg))) : 0;
   const wrPct = wr > 0 ? Math.round((bestKg / wr) * 1000) / 10 : 0;
   const internal = platformIsInternal(implement);
+  const pctUnit = platformPctUnit(implement);
   const suffix = internal ? ' (внутренний ориентир, не WR)' : '';
   return {
     implement,
@@ -251,10 +275,10 @@ export function scorePlatform(input: {
       (ok.length === 0
         ? 'Все попытки сорваны — занизить opener до 85%.'
         : wrPct >= 90
-          ? `Элита: ${wrPct}% WR.`
+          ? `Элита: ${wrPct}${pctUnit}.`
           : wrPct >= 70
-            ? `Соревновательный уровень: ${wrPct}% WR.`
-            : `База: ${wrPct}% WR — работать opener.`) + suffix,
+            ? `Соревновательный уровень: ${wrPct}${pctUnit}.`
+            : `База: ${wrPct}${pctUnit} — работать opener.`) + suffix,
   };
 }
 

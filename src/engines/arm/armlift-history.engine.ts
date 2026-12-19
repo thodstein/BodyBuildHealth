@@ -29,6 +29,8 @@ import { localIsoDate } from '../../core/local-date';
 import { armConsentGranted } from './arm-consent';
 
 const HISTORY_KEY = 'he_armlifting_diag_history';
+/** Маркер «история очищена» (не health-данные): отличает «никогда не было» от «очищено» и не даёт stale-ключу «воскреснуть». */
+export const DIAG_HISTORY_CLEARED_KEY = 'he_armlifting_diag_history_cleared';
 const HISTORY_CAP = 12;
 
 function num(v: unknown): number | null {
@@ -36,12 +38,34 @@ function num(v: unknown): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+function diagHistoryClearedRaw(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(DIAG_HISTORY_CLEARED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * true — историю диагнозов явно очищали (clearDiagHistory) и после этого ещё не
+ * сохраняли новый снапшот. Пустая история + false = «никогда не было»; пустая +
+ * true = «очищено». Маркер не содержит health-данных.
+ */
+export function isDiagHistoryCleared(): boolean {
+  return diagHistoryClearedRaw();
+}
+
 export function saveDiagSnapshot(s: ArmliftDiagSnapshot): ArmliftDiagSnapshot[] {
   if (!armConsentGranted()) return [];
+  // После явной очистки начинаем с чистого листа (stale-ключ не «воскресает»)
+  // и снимаем маркер только после успешной записи нового снапшота.
+  const wasCleared = diagHistoryClearedRaw();
+  const base = wasCleared ? [] : loadDiagHistory();
   // 26.10.2026: локальная дата (UTC давал «вчера» в вечерние часы UTC+X)
-  const next = [...loadDiagHistory(), { ...s, date: s.date || localIsoDate() }].slice(-HISTORY_CAP);
+  const next = [...base, { ...s, date: s.date || localIsoDate() }].slice(-HISTORY_CAP);
   try {
     localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+    if (wasCleared) localStorage.removeItem(DIAG_HISTORY_CLEARED_KEY);
   } catch {
     /* noop */
   }
@@ -49,13 +73,16 @@ export function saveDiagSnapshot(s: ArmliftDiagSnapshot): ArmliftDiagSnapshot[] 
 }
 
 /**
- * Удаление истории диагнозов. Consent-гейт чтения/записи здесь не нужен: удаление —
- * не утечка данных, поэтому очистка безопасна и без маркера/при `'0'`; сам маркер
- * согласия не трогаем, ошибки хранилища глушим.
+ * Удаление истории диагнозов + маркер очистки. Consent-гейт чтения/записи здесь
+ * не нужен: удаление — не утечка данных, поэтому очистка безопасна и без
+ * маркера/при `'0'`; сам маркер согласия не трогаем, ошибки хранилища глушим.
+ * Маркер `DIAG_HISTORY_CLEARED_KEY='1'` отличает «очищено» от «никогда не было»
+ * и блокирует чтение stale-записей по HISTORY_KEY до нового saveDiagSnapshot.
  */
 export function clearDiagHistory(): void {
   try {
     localStorage.removeItem(HISTORY_KEY);
+    localStorage.setItem(DIAG_HISTORY_CLEARED_KEY, '1');
   } catch {
     /* noop */
   }
@@ -63,6 +90,8 @@ export function clearDiagHistory(): void {
 
 export function loadDiagHistory(): ArmliftDiagSnapshot[] {
   if (!armConsentGranted()) return [];
+  // Маркер очистки: даже если stale-ключ существует, очищенная история не «воскресает».
+  if (diagHistoryClearedRaw()) return [];
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(HISTORY_KEY) : null;
     const arr = raw ? JSON.parse(raw) : [];

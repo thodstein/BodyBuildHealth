@@ -12,7 +12,11 @@ const BASE: any = {
 };
 
 const weekSets = (pl: any, week: number, muscle: string) =>
-  pl.weeks[week - 1].sessions.reduce((a: number, s: any) => a + s.exercises.filter((e: any) => e.muscle === muscle).reduce((aa: number, e: any) => aa + e.sets, 0), 0);
+  pl.weeks[week - 1].sessions.reduce(
+    (a: number, s: any) =>
+      a + s.exercises.filter((e: any) => e.muscle === muscle).reduce((aa: number, e: any) => aa + e.sets, 0),
+    0,
+  );
 
 describe('arm TOP T9 встройка в билдер', () => {
   it('без TOP-входов — нет TOP-строк', () => {
@@ -32,13 +36,17 @@ describe('arm TOP T9 встройка в билдер', () => {
   it('RFD-метка только в intensification и только с флагом', () => {
     const plain: any = buildArmPlan({ ...BASE });
     const rfd: any = buildArmPlan({ ...BASE, rfd: true });
-    const hasRfd = (pl: any) => pl.weeks.some((w: any) => w.sessions.some((s: any) => s.exercises.some((e: any) => String(e.comment || '').includes('RFD speed'))));
+    const hasRfd = (pl: any) =>
+      pl.weeks.some((w: any) =>
+        w.sessions.some((s: any) => s.exercises.some((e: any) => String(e.comment || '').includes('RFD-скорость'))),
+      );
     expect(hasRfd(plain)).toBe(false);
     expect(hasRfd(rfd)).toBe(true);
     // метка не в делоаде/пике
     for (const w of rfd.weeks) {
       if (w.deload || w.phase === 'peaking') {
-        for (const s of w.sessions) for (const e of s.exercises) expect(String(e.comment || '')).not.toMatch(/RFD speed/);
+        for (const s of w.sessions)
+          for (const e of s.exercises) expect(String(e.comment || '')).not.toMatch(/RFD-скорость/);
       }
     }
     expect(rfd.rationale.join(' ')).toMatch(/RFD:/);

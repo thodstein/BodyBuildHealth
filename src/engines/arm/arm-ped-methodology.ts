@@ -10,7 +10,7 @@
  *    WADA/WAF (waf-armwrestling.com).
  *
  * Числа и правила переиспользованы из существующих модулей репозитория:
- *  - `arm-builder.engine.ts:865-909` — PED-MRV через adaptForPEDs, tendonCap 1.5×,
+ *  - `arm-builder.engine.ts:865-909` — PED-MRV через adaptForPEDs, кап сухожилий 1.5×,
  *    мягкое сжатие выше капа (0.4) и комбинированный потолок 1.7×, pedHonestyNote;
  *  - `bb-ped-adaptation.engine.ts` — adaptForPEDs / PED_EFFECTS / PED_META / risks;
  *  - `arm-methodology.ts` — RIR 1–2, техника/ось, tendon-heuristic, объём/частота;
@@ -28,7 +28,7 @@ export type ArmPedType = 'AAS' | 'insulin' | 'MGF' | 'IGF1' | 'GH';
 export const ARM_PED_TYPES: readonly ArmPedType[] = ['AAS', 'insulin', 'MGF', 'IGF1', 'GH'] as const;
 
 /**
- * Поправка ARM-билдера (arm-builder.engine.ts:865-909): tendonCap 1.5×,
+ * Поправка ARM-билдера (arm-builder.engine.ts:865-909): кап сухожилий 1.5×,
  * выше капа — только 40% прибавки (0.4), итоговый потолок 1.7×.
  * Не новые числа: зеркало констант локальной логики билдера.
  */
@@ -70,7 +70,7 @@ export interface ArmPedMethodologyResult {
 }
 
 const SOURCE_REFS: string[] = [
-  'src/engines/arm/arm-builder.engine.ts:865-909 (adaptForPEDs, tendonCap 1.5×, clamp 1.7×, pedHonestyNote)',
+  'src/engines/arm/arm-builder.engine.ts:865-909 (adaptForPEDs, кап сухожилий 1.5×, clamp 1.7×, pedHonestyNote)',
   'src/engines/bb/bb-ped-adaptation.engine.ts (adaptForPEDs, PED_EFFECTS, PED_META, risks)',
   'src/engines/arm/arm-methodology.ts (specificity-technique, rir-proximity, tendon-heuristic, volume-frequency)',
   'src/engines/arm/arm-volume-landmarks.engine.ts (TENDON_CAP, tendonWeeklyLimit)',
@@ -213,7 +213,7 @@ export function recommendArmPedMethodology(input?: ArmPedMethodologyInput | null
   }
   const rawMrv = adaptation && Number.isFinite(adaptation.combinedMrvMultiplier) ? adaptation.combinedMrvMultiplier : 1;
   // Копия локальной логики ARM-билдера (arm-builder.engine.ts:894-896):
-  // выше tendonCap 1.5× — только 40% прибавки, итог клампится в [1, 1.7].
+  // выше кап сухожилий 1.5× — только 40% прибавки, итог клампится в [1, 1.7].
   let pedMult =
     rawMrv <= ARM_PED_TENDON_CAP ? rawMrv : ARM_PED_TENDON_CAP + (rawMrv - ARM_PED_TENDON_CAP) * ARM_PED_SOFT_ABOVE_CAP;
   pedMult = Math.max(1, Math.min(ARM_PED_COMBINED_CLAMP, pedMult));
@@ -248,7 +248,7 @@ export function recommendArmPedMethodology(input?: ArmPedMethodologyInput | null
     id: 'tendon',
     title: '🦵 Сухожилия и связки на курсе',
     lines: [
-      `Потолок сухожилий в ARM-билдере: tendonCap ${ARM_PED_TENDON_CAP}× к MRV и комбинированный потолок ${ARM_PED_COMBINED_CLAMP}× — мышцы на PED растут быстрее, чем адаптируются сухожилия (arm-builder.engine.ts:865-909).`,
+      `Потолок сухожилий в ARM-билдере: кап сухожилий ${ARM_PED_TENDON_CAP}× к MRV и комбинированный потолок ${ARM_PED_COMBINED_CLAMP}× — мышцы на PED растут быстрее, чем адаптируются сухожилия (arm-builder.engine.ts:865-909).`,
       'Приоритет сухожильной работы: эксцентрика и изометрия (arm-methodology: tendon-heuristic — практика/эвристика); недельный лимит кондиционирования сухожилий ведёт tendonWeeklyLimit(level) из arm-volume-landmarks — на курсе его не поднимаем вручную.',
       'Боль контролируем по 24/48ч правилу arm-pain-monitor (пороги из BB pain-monitor): ночная/резкая боль — стоп-нагрузка и врач.',
       tendonFlag
@@ -256,7 +256,7 @@ export function recommendArmPedMethodology(input?: ArmPedMethodologyInput | null
         : 'Сухожильный флаг не поднят: это не значит «сухожилия готовы» — следите за локтем/плечом (arm-pain-monitor).',
     ],
     rationale:
-      'Источник: arm-builder.engine.ts:865-909 (tendonCap 1.5×, потолок 1.7×); arm-methodology.ts (tendon-heuristic — практика/эвристика); arm-volume-landmarks.engine.ts (TENDON_CAP, tendonWeeklyLimit); arm-pain-monitor.engine.ts.',
+      'Источник: arm-builder.engine.ts:865-909 (кап сухожилий 1.5×, потолок 1.7×); arm-methodology.ts (tendon-heuristic — практика/эвристика); arm-volume-landmarks.engine.ts (TENDON_CAP, tendonWeeklyLimit); arm-pain-monitor.engine.ts.',
   });
 
   // 2) Интенсивность и техника
@@ -284,7 +284,7 @@ export function recommendArmPedMethodology(input?: ArmPedMethodologyInput | null
 
   // 3) Объём и MRV
   const volumeLines: string[] = [
-    `Адаптация MRV: adaptForPEDs (bb-ped-adaptation) + поправка ARM-билдера — сырой множитель ×${fmt2(rawMrv)} → с tendonCap ${ARM_PED_TENDON_CAP}× и потолком ${ARM_PED_COMBINED_CLAMP}× итог MRV ×${fmt2(pedMult)} (arm-builder.engine.ts:865-909).`,
+    `Адаптация MRV: adaptForPEDs (bb-ped-adaptation) + поправка ARM-билдера — сырой множитель ×${fmt2(rawMrv)} → с кап сухожилий ${ARM_PED_TENDON_CAP}× и потолком ${ARM_PED_COMBINED_CLAMP}× итог MRV ×${fmt2(pedMult)} (arm-builder.engine.ts:865-909).`,
     doseSummary
       ? `Распознанные PED: ${activeLabel}; канонические дозы: ${doseSummary} (сумма по типам, как в ARM-билдере).`
       : `Распознанные PED: ${activeLabel}; дозы не заданы — оценка по базовым PED_EFFECTS (как adaptForPEDs без доз), дозы не выдумываются.`,
@@ -305,7 +305,7 @@ export function recommendArmPedMethodology(input?: ArmPedMethodologyInput | null
     title: '📈 Объём и MRV',
     lines: volumeLines,
     rationale:
-      'Источник: bb-ped-adaptation.engine.ts (adaptForPEDs, PED_EFFECTS, COURSE_INTENSITY_MULT, PED_META); arm-builder.engine.ts:865-909 (tendonCap 1.5×, clamp 1.7×, pedHonestyNote).',
+      'Источник: bb-ped-adaptation.engine.ts (adaptForPEDs, PED_EFFECTS, COURSE_INTENSITY_MULT, PED_META); arm-builder.engine.ts:865-909 (кап сухожилий 1.5×, clamp 1.7×, pedHonestyNote).',
   });
 
   // 4) Мониторинг и лаборатория

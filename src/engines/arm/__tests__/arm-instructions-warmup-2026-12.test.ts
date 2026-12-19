@@ -173,32 +173,32 @@ describe('applyArmPro — разминка в rationale (не дефолтный
   it('armlifting → grip-разминка (Rice-bucket) в applyArmPro, плане и печати', () => {
     const pro = applyArmPro({ ...BASE, discipline: 'armlifting' } as any);
     const line = warmupLine(pro.rationale);
-    expect(line).toContain('Разминка (grip, 10 мин)');
+    expect(line).toContain('Разминка (хват, 10 мин)');
     expect(line).toContain('Rice-bucket');
-    expect(line).not.toContain('Разминка (heavy');
+    expect(line).not.toContain('Разминка (тяжёлая');
 
     const plan = makePlan('armlifting');
-    expect(plan.rationale.some((l: string) => l.startsWith('Разминка (grip'))).toBe(true);
+    expect(plan.rationale.some((l: string) => l.startsWith('Разминка (хват'))).toBe(true);
     const html = buildArmPrintHtml(plan);
-    expect(html).toContain('Разминка (grip');
+    expect(html).toContain('Разминка (хват');
     expect(html).toContain('Rice-bucket');
   });
 
   it('armwrestling: тяж/памп/техника/стол дают разные kind и чеклист', () => {
     const heavy = warmupLine(applyArmPro({ ...BASE, dayCharacter: 'тяж' } as any).rationale);
-    expect(heavy).toContain('Разминка (heavy, 10 мин)');
+    expect(heavy).toContain('Разминка (тяжёлая, 10 мин)');
     expect(heavy).toContain('Разминочные подходы первого упражнения');
 
     const pump = warmupLine(applyArmPro({ ...BASE, character: 'памп' } as any).rationale);
-    expect(pump).toContain('Разминка (pump, 10 мин)');
+    expect(pump).toContain('Разминка (памп, 10 мин)');
     expect(pump).toContain('Тяж/памп');
 
     const tech = warmupLine(applyArmPro({ ...BASE, sessionCharacter: 'техника' } as any).rationale);
-    expect(tech).toContain('Разминка (tech, 8 мин)');
+    expect(tech).toContain('Разминка (техника, 8 мин)');
     expect(tech).toContain('спец-дрилла');
 
     const table = warmupLine(applyArmPro({ ...BASE, tableDay: true } as any).rationale);
-    expect(table).toContain('Разминка (table, 12 мин)');
+    expect(table).toContain('Разминка (стол, 12 мин)');
     expect(table).toContain('Изометрия у стола 50%');
 
     // Реальная форма входа UI: tendon-fuel tableSession + дефолтный gripFocus
@@ -206,7 +206,7 @@ describe('applyArmPro — разминка в rationale (не дефолтный
     const uiDefault = warmupLine(
       applyArmPro({ ...BASE, discipline: 'armwrestling', gripFocus: 'support', tableSession: true } as any).rationale,
     );
-    expect(uiDefault).toContain('Разминка (heavy, 10 мин)');
+    expect(uiDefault).toContain('Разминка (тяжёлая, 10 мин)');
   });
 });
 

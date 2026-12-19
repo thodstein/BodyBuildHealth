@@ -14,7 +14,11 @@ describe('arm-cycle-safety-medley (P2)', () => {
     expect(r.warnings.length).toBe(0);
   });
   it('axis: ротация + разрыв + запястье = high', () => {
-    const r = checkHumerusAxis({ trunkRotatedTowardAttack: true, wristElbowShoulderAligned: false, wristBehindShoulder: true });
+    const r = checkHumerusAxis({
+      trunkRotatedTowardAttack: true,
+      wristElbowShoulderAligned: false,
+      wristBehindShoulder: true,
+    });
     expect(r.risk).toBe('high');
     expect(r.score).toBe(3);
     expect(r.warnings.length).toBe(3);
@@ -24,15 +28,24 @@ describe('arm-cycle-safety-medley (P2)', () => {
     expect(r.warnings.some((w) => /62%/.test(w))).toBe(true);
   });
   it('antagonist: flex без ext — warning', () => {
-    const r = checkAntagonistMinimum({ wristFlex: 8, wristExt: 0, pron: 0, sup: 0, fingerFlexSets: 0, fingerExtSets: 0, shoulderIntSets: 0 }, 1);
+    const r = checkAntagonistMinimum(
+      { wristFlex: 8, wristExt: 0, pron: 0, sup: 0, fingerFlexSets: 0, fingerExtSets: 0, shoulderIntSets: 0 },
+      1,
+    );
     expect(r.warnings.some((w) => /wrist_ext/.test(w))).toBe(true);
   });
   it('antagonist: баланс — чисто', () => {
-    const r = checkAntagonistMinimum({ wristFlex: 8, wristExt: 4, pron: 6, sup: 4, fingerFlexSets: 8, fingerExtSets: 3, shoulderIntSets: 4 }, 2);
+    const r = checkAntagonistMinimum(
+      { wristFlex: 8, wristExt: 4, pron: 6, sup: 4, fingerFlexSets: 8, fingerExtSets: 3, shoulderIntSets: 4 },
+      2,
+    );
     expect(r.warnings.length).toBe(0);
   });
   it('antagonist plan: по неделям', () => {
-    const r = checkAntagonistPlan({ 1: { wrist_flexors: 8, wrist_extensors: 0 }, 2: { wrist_flexors: 4, wrist_extensors: 4 } });
+    const r = checkAntagonistPlan({
+      1: { wrist_flexors: 8, wrist_extensors: 0 },
+      2: { wrist_flexors: 4, wrist_extensors: 4 },
+    });
     expect(r.warnings.length).toBeGreaterThan(0);
     expect(r.notes.length).toBe(2);
   });
@@ -59,7 +72,7 @@ describe('arm-cycle-safety-medley (P2)', () => {
   it('FOR: 7 дней, rebound + retest', () => {
     const p = buildForWeek('pinch');
     expect(p.days.length).toBe(7);
-    expect(p.rebound).toMatch('Rebound');
+    expect(p.rebound).toMatch('Откат');
     expect(p.retest).toMatch('10–14');
   });
   it('FOR gate: новичкам запрет, advanced чисто', () => {
@@ -70,8 +83,16 @@ describe('arm-cycle-safety-medley (P2)', () => {
   });
   it('pro-integration: axis/medley/for строки', () => {
     const r: any = applyArmPro({
-      discipline: 'armlifting', patternId: 'grip_3_support', level: 'advanced', goal: 'strength', technique: 'balanced', weeks: 4,
-      axisCheck: { trunkRotatedTowardAttack: true }, medleyId: 'worlds_2026', forMode: true, forSpecialization: 'support',
+      discipline: 'armlifting',
+      patternId: 'grip_3_support',
+      level: 'advanced',
+      goal: 'strength',
+      technique: 'balanced',
+      weeks: 4,
+      axisCheck: { trunkRotatedTowardAttack: true },
+      medleyId: 'worlds_2026',
+      forMode: true,
+      forSpecialization: 'support',
     } as any);
     expect(r.axisLine).toBeTruthy();
     expect(r.medleyLine).toBeTruthy();
@@ -79,7 +100,14 @@ describe('arm-cycle-safety-medley (P2)', () => {
     expect(r.warnings.some((w: string) => /Ось/.test(w))).toBe(true);
   });
   it('validator: антагонисты — только warnings, valid не ломается', () => {
-    const p: any = buildArmPlan({ discipline: 'armwrestling', patternId: 'arm_3_full', level: 'intermediate', goal: 'strength', technique: 'balanced', weeks: 2 });
+    const p: any = buildArmPlan({
+      discipline: 'armwrestling',
+      patternId: 'arm_3_full',
+      level: 'intermediate',
+      goal: 'strength',
+      technique: 'balanced',
+      weeks: 2,
+    });
     const v = validateArmPlan(p, 'intermediate');
     expect(Array.isArray(v.warnings)).toBe(true);
     // valid определяется только errors+mrvOverflow — антагонисты его не меняют

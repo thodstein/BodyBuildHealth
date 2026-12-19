@@ -136,7 +136,7 @@ describe('arm PRO max — table 3/2/1', () => {
     });
     // moderate 3, heavy 2, stress 1 по Кузнецову — проверяем что все 3 вида встречаются
     const notes = plan.rationale.join(' ');
-    expect(notes).toContain('Table 3/2/1');
+    expect(notes).toContain('Стол 3/2/1');
     expect(plan.weeks.length).toBe(12);
   });
   it('table time ≥30% для armwrestling', () => {

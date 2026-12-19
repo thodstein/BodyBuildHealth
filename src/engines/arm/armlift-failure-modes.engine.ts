@@ -12,6 +12,7 @@ export type ArmliftDiagImplement =
   | 'saxon_bar'
   | 'hub'
   | 'pinch_block'
+  | 'ironmind_block'
   | 'coc_gripper'
   | 'silver_bullet'
   | 'excalibur'
@@ -50,12 +51,12 @@ const FAIL_LOCKOUT: ArmliftFailurePoint = {
   label: 'Локаут',
   hint: 'Дотянул, но не удержал лок-аут / нет down-сигнала',
 };
-/** IronMind-снаряды, для которых в приложении есть отдельный имплемент
- *  (RT, Apollon's Axle, Hub — live-страницы 2026-12-19 требуют контроль 1 с до
- *  down-signal). AUSA-hosted PDF для Axle/Hub 1с явно не прописывают, но IronMind
- *  live — да. IronMind Block в `ArmliftDiagImplement` не моделируется:
- *  `pinch_block` — обобщённый блок хаба (ориентир 80/45, не WR 51.40/31.55),
- *  поэтому у него и остальных снарядов — down-сигнал без секунды. */
+/** IronMind-снаряды с отдельным имплементом (RT, Apollon's Axle, Hub, IronMind
+ *  Block — live-страницы 2026-12-19 требуют контроль 1 с до down-signal).
+ *  AUSA-hosted PDF для Axle/Hub/Blockbuster 1с явно не прописывают, но IronMind
+ *  live — да. `pinch_block` — обобщённый блок хаба (ориентир 80/45, не WR
+ *  51.40/31.55): 1с-контроль к нему НЕ применяется; отдельный `ironmind_block`
+ *  получает FAIL_LOCKOUT_RT и «Стойка 1с». */
 const FAIL_LOCKOUT_RT: ArmliftFailurePoint = {
   id: 'lockout',
   label: 'Локаут 1 с',
@@ -132,6 +133,7 @@ export const ARMLIFT_FAILURES: Record<ArmliftDiagImplement, ArmliftFailurePoint[
   saxon_bar: [FAIL_OFF_FLOOR, FAIL_MID, FAIL_LOCKOUT],
   hub: [FAIL_OFF_FLOOR, FAIL_HOLD_SHORT, FAIL_LOCKOUT_RT],
   pinch_block: [FAIL_OFF_FLOOR, FAIL_HOLD_SHORT, FAIL_HOLD_LONG],
+  ironmind_block: [FAIL_OFF_FLOOR, FAIL_HOLD_SHORT, FAIL_LOCKOUT_RT],
   coc_gripper: [FAIL_CLOSE, FAIL_HOLD_SHORT],
   silver_bullet: [FAIL_HOLD_SHORT, FAIL_HOLD_LONG],
   excalibur: [FAIL_OFF_FLOOR, FAIL_MID, FAIL_LOCKOUT],
@@ -209,6 +211,7 @@ export const ARMLIFT_FAULTS: Record<ArmliftDiagImplement, ArmliftFault[]> = {
     F_BREATH,
   ],
   pinch_block: [F_CENTER, F_THUMBLESS, F_PARALLEL, F_WIPE, F_BODY, F_BREATH],
+  ironmind_block: [F_CENTER, F_THUMBLESS, F_PARALLEL, F_WIPE, F_BODY, F_BREATH],
   coc_gripper: [
     {
       id: 'bad_set',
@@ -350,6 +353,17 @@ export const ARMLIFT_MOVEMENT: Record<ArmliftDiagImplement, ArmliftMovePhase[]> 
       faultIds: ['not_parallel', 'body_drag'],
     },
   ],
+  ironmind_block: [
+    { ...SETUP, faultIds: ['not_center', 'no_wipe'] },
+    { id: 'off_floor', label: 'Отрыв', good: 'Центр блока, полный замок', faultIds: ['thumbless'] },
+    { id: 'hold_short', label: 'Холд 0–3с', good: 'Блок параллелен земле', faultIds: ['thumbless', 'not_parallel'] },
+    {
+      id: 'lockout',
+      label: 'Стойка 1с',
+      good: 'В рост, плоскость держится, down-сигнал',
+      faultIds: ['not_parallel', 'body_drag'],
+    },
+  ],
   coc_gripper: [
     { ...SETUP, faultIds: ['bad_set', 'old_gripper'] },
     { id: 'close_fail', label: 'Закрытие', good: 'Сет не глубже кромки, дожим', faultIds: ['bad_set'] },
@@ -437,6 +451,7 @@ const RELEVANT_TESTS: Record<string, string[]> = {
   saxon_bar: ['Pinch-hold'],
   hub: ['Pinch-hold'],
   pinch_block: ['Pinch-hold'],
+  ironmind_block: ['Pinch-hold'],
   country_crush: ['Pinch-hold'],
   anvil: ['Pinch-hold'],
   coc_gripper: ['CoC', 'Silver'],
@@ -462,6 +477,7 @@ const PINCH_IMPLEMENTS = new Set<string>([
   'saxon_bar',
   'hub',
   'pinch_block',
+  'ironmind_block',
   'anvil',
   'grandfather_clock',
   'country_crush',
@@ -485,6 +501,7 @@ export const ARMLIFT_DIAG_IMPLEMENT_OPTS: Array<{ id: ArmliftDiagImplement; labe
   { id: 'saxon_bar', label: 'Saxon' },
   { id: 'hub', label: 'Hub' },
   { id: 'pinch_block', label: 'Pinch' },
+  { id: 'ironmind_block', label: 'IM Block' },
   { id: 'coc_gripper', label: 'CoC' },
   { id: 'silver_bullet', label: 'Silver' },
   { id: 'excalibur', label: 'Excal' },

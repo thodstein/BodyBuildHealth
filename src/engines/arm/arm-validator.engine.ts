@@ -244,8 +244,11 @@ export function validateArmPlan(plan: ArmPlan, level?: string): ArmValidationRes
           ),
         ),
       );
-      if (sideMax) blocked.push(`Ось high (флагов: ${axisScoreOf(ax)}): side_pressure только техника, макс запрещён.`);
-      else warnings.push('Ось high: side переведён в технику/изометрию — силового максимума в плане нет.');
+      if (sideMax)
+        blocked.push(
+          `Ось: высокий риск (флагов: ${axisScoreOf(ax)}): боковое давление — только техника, максимум запрещён.`,
+        );
+      else warnings.push('Ось: высокий риск: боковое переведено в технику/изометрию — силового максимума в плане нет.');
     }
   } catch {
     /* опционально */

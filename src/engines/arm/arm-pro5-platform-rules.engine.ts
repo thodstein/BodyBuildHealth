@@ -4,10 +4,13 @@
  * Источники (проверено 2026-12-19): живой сайт Armlifting USA на 2026-12-19
  * недоступен (зависает ~14.9KB); страницы сверены по Wayback-снимкам 2026-09-05
  * и прилинкованным официальным Google Docs / Drive PDF / Sheets (открыты live
- * 2026-12-19), плюс PDF IronMind (RT / Apollon Axle / Hub).
+ * 2026-12-19), плюс IronMind live (RT / Apollon Axle / Hub / Block).
  * Честно: абсолютного WR нет у Raptor 1.75" (классовый лидерборд AUSA) и
  * Fat Gripz DOH (лидерборда нет); % от абсолютного WR для них не считается —
- * только кг + правила. PLATFORM_WR не трогаем.
+ * только кг + правила. RT женский: IronMind WR 77.2 (Гайдученко 2012), AUSA
+ * W80+ Hafsa Mason 80.0 — классовый лидерборд, не WR. IronMind Block —
+ * отдельный имплемент (WR 51.40/31.55) от обобщённого pinch_block 80/45.
+ * PLATFORM_WR — канон `arm-platform.engine.ts`.
  */
 
 export interface ImplementRule {
@@ -36,11 +39,11 @@ export const PLATFORM_RULES_2026: ImplementRule[] = [
       'Thumbless',
       'Кроме мела — ничего',
     ],
-    // IronMind live 2026-12-19: WR M 130.5 / F 77.2 (Гайдученко 2012);
+    // IronMind live 2026-12-19: WR M 130.5 / F 77.2 (Гайдученко 22.09.2012);
     // AUSA Rolling Thunder leaderboard официально: W80+ Hafsa Mason 80.0
     // (классовый лидерборд; M125+ Тюкалов 130.5) — не единый абсолютный WR.
     wrNote:
-      'IronMind WR (live 2026-12-19): M 130.5 / F 77.2 (Гайдученко 2012); AUSA Rolling Thunder leaderboard: W80+ Hafsa Mason 80.0 — классовый лидерборд, не абсолютный WR (M125+ Тюкалов 130.5)',
+      'IronMind WR (live 2026-12-19): M 130.5 / F 77.2 (Гайдученко 22.09.2012); AUSA Rolling Thunder leaderboard: W80+ Hafsa Mason 80.0 — классовый лидерборд, не абсолютный WR (M125+ Тюкалов 130.5); шкала приложения — 77.2',
   },
   {
     implement: 'apollon_axle',
@@ -99,6 +102,24 @@ export const PLATFORM_RULES_2026: ImplementRule[] = [
     ],
     wrNote:
       'IronMind WR: M 44.80 / F 28.51; AUSA Traditional Hub leaderboard top: M 40.8 / F 23.0 (классовый лидерборд)',
+  },
+  {
+    implement: 'ironmind_block',
+    name: 'IronMind Block (Blockbuster Pinch Grip Block)',
+    grip: 'Хват по центру блока; 15" Olympic pin IronMind + карабин; блок ~параллельно земле; thumbless запрещён; вес включает Block + pin + карабин = 7.5 lb / 3.4 кг',
+    timing:
+      'IronMind live (2026-12-19): 1 минута после вызова; контроль 1с до down-сигнала; ждать down-сигнал; только обычный мел (жидкий запрещён). AUSA-hosted Blockbuster Pinch Block PDF — отдельный документ/событие: 1 минута после вызова, без лимита попыток, thumbless запрещён, pin 15" IronMind, ~параллель, ждать down-сигнал, только мел (явного «1с» в PDF нет)',
+    attempts: '60с после вызова: неограниченное число попыток в эту минуту (без лимита попыток)',
+    fouls: [
+      'Thumbless',
+      'Сброс/движение вниз до down-сигнала / нет 1с контроля (IronMind live)',
+      'Не по центру блока',
+      'Блок не ~параллелен земле',
+      'Касание тела / опора',
+      'Кроме обычного мела — ничего (жидкий мел запрещён)',
+    ],
+    wrNote:
+      'IronMind WR (live 2026-12-19): M 51.40 (Толонен 09.06.2018) / F 31.55 (Робертс 13.05.2017); AUSA IronMind Block leaderboard top M 46.49 / F 21.1 — классовый, ниже WR; AUSA-hosted Blockbuster Pinch Block PDF — отдельный документ; обобщённый блок хаба 80/45 — не WR IronMind Block',
   },
   {
     implement: 'raptor_1h',
@@ -185,6 +206,10 @@ const PLATFORM_RULE_ALIASES: Record<string, string> = {
   raptor: 'raptor_1h',
   fat_gripz: 'fat_gripz_doh',
   blue_fat_gripz: 'fat_gripz_doh',
+  block: 'ironmind_block',
+  im_block: 'ironmind_block',
+  'ironmind block': 'ironmind_block',
+  ironmind_block: 'ironmind_block',
 };
 
 export function platformRuleFor(implement: string): ImplementRule | undefined {

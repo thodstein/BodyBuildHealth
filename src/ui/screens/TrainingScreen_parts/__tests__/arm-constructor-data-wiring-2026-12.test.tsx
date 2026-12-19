@@ -489,7 +489,8 @@ describe('ARM constructor wave 20: годовые конфиги несут жи
     expect(cfg.acwrDangerMuscles).toEqual(['supinators']);
     expect(cfg.mevCalibration).toBeTruthy();
     expect(cfg.adaptiveTaper).toBe(true);
-    expect(cfg.calPriority).toBe('B');
+    // Волна 21: UI default/reset calPriority = 'A' (как builder).
+    expect(cfg.calPriority).toBe('A');
     expect(cfg.calSeries).toBe('local');
 
     // Persisted-конфиг общего годового плана несёт те же живые поля.
@@ -504,7 +505,7 @@ describe('ARM constructor wave 20: годовые конфиги несут жи
     expect(storedCfg.painMonitor).toEqual(painMonitor);
     expect(storedCfg.acwrDangerMuscles).toEqual(['supinators']);
     expect(storedCfg.adaptiveTaper).toBe(true);
-    expect(storedCfg.calPriority).toBe('B');
+    expect(storedCfg.calPriority).toBe('A');
     expect(storedCfg.calSeries).toBe('local');
   }, 90000);
 
@@ -564,6 +565,27 @@ describe('ARM constructor wave 20: armProfile хаба (армлифтинг)', 
     expect((screen.getByLabelText('Щипок, кг') as HTMLInputElement).value).toBe('40');
     expect((screen.getByLabelText('RT бенч, кг') as HTMLInputElement).value).toBe('80');
   });
+
+  it('hubKg из armProfile хаба заполняет пустое поле Hub и доезжает до bench в inputSnapshot', async () => {
+    localStorage.setItem('he_profile_v2', JSON.stringify({ id: 'test-user', settings: {} }));
+    applyToPlanner({
+      kind: 'weakpoints',
+      label: 'армлифтинг профиль hub',
+      data: {
+        groups: [],
+        armDiscipline: 'armlifting',
+        armProfile: { age: 30, hubKg: 22 },
+      } as any,
+      source: 'intellectual',
+    });
+    render(<ArmAutoConstructor />);
+    fireEvent.click(screen.getByRole('button', { name: '2 Атлет' }));
+    openSec(/PRO: старт WAF/);
+    expect((screen.getByLabelText('Hub, кг') as HTMLInputElement).value).toBe('22');
+    await buildPlan(4);
+    const snap = savedPlanFromStorage().inputSnapshot;
+    expect(snap.bench.hubKg).toBe(22);
+  }, 60000);
 
   it('ручные возраст/RT/Pinch важнее armProfile из хаба', () => {
     localStorage.setItem('he_profile_v2', JSON.stringify({ id: 'test-user', settings: {} }));

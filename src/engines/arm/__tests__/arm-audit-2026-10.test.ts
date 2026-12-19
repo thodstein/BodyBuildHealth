@@ -236,9 +236,9 @@ describe('P2: константы хвата/платформы — единый 
     expect(platformIsInternal('saxon_bar')).toBe(true);
     expect(platformIsInternal('apollon_axle')).toBe(false);
   });
-  it('RT WR по полу (IronMind)', () => {
+  it('RT WR по полу (IronMind; AUSA W80+ 80.0 — классовый лидерборд, не WR)', () => {
     expect(getRtWorldClass('male')).toBe(130.5);
-    expect(getRtWorldClass('female')).toBe(80.0); // аудит 2026-10 было→стало: 77.2 → 80.0 (Mason 2024)
+    expect(getRtWorldClass('female')).toBe(77.2);
   });
 });
 
@@ -254,9 +254,11 @@ describe('P2: armlift пул/причины — RU-канон и полнота'
   it('PINCH: причина mobility теперь >= 2 записей', () => {
     const src = new SourceFileReader('src/engines/arm/armlift-correction.engine.ts');
     const pinch = src.blockBetween('const PINCH: PoolEntry[] = [', 'const CRUSH: PoolEntry[] = [');
-    const mobility = pinch
-      .split('\n')
-      .filter((l) => l.includes('exId:') && l.includes('causes:') && /causes: \[[^\]]*'mobility'/.test(l));
+    // Prettier раскладывает записи на несколько строк — ищем по записи (exId → causes),
+    // не пересекая границу следующего exId.
+    const mobility = [...pinch.matchAll(/exId:\s*'([^']+)'(?:(?!exId:)[\s\S])*?causes:\s*\[[^\]]*'mobility'/g)].map(
+      (m) => m[1],
+    );
     expect(mobility.length).toBeGreaterThanOrEqual(2);
   });
   it('все fixes — валидные id точек срыва', () => {
@@ -303,11 +305,10 @@ describe('P2: отчёт и честность данных', () => {
   it('подпись RT несёт владельца по полу', () => {
     const src = new SourceFileReader('src/engines/arm/armlifting-diagnostics.engine.ts');
     expect(src.text).toContain('wrHolderNote');
-    // Аудит 2026-10 было→стало: «Mason 80.0, 2024» → «Ж Hafsa Mason 80.0, 21.08.2024».
-    // Имя открыто: раньше подпись не давала найти рекорд, а расхождение со страницей
-    // IronMind (всё ещё 77.2 Гайдученко 2012) не было видно пользователю.
-    expect(src.text).toMatch(/Ж Hafsa Mason 80\.0, 21\.08\.2024/);
-    expect(src.text).toMatch(/Гайдученко 77\.2, 2012/);
+    // IronMind WR Ж 77.2 (Гайдученко 22.09.2012); AUSA W80+ Hafsa Mason 80.0
+    // (21.08.2024) — классовый лидерборд, не абсолютный WR.
+    expect(src.text).toMatch(/Гайдученко 77\.2, 22\.09\.2012/);
+    expect(src.text).toMatch(/Hafsa Mason 80\.0, 21\.08\.2024/);
     expect(src.text).toMatch(/Тюкалов 130\.5, 30\.06\.2013/);
   });
   it('apollon диаметр = 2" (51 мм), не 58', () => {
@@ -353,8 +354,8 @@ describe('P2: прочие регрессии раунда', () => {
       }
     }
   });
-  it('weeksUntilStart клампит вниз — авто-пик прошлой даты отсекается в билдере', () => {
-    expect(weeksUntilStart('2026-01-01', '2026-01-01')).toBe(1);
+  it('weeksUntilStart прошлое/сегодня → 0 (P3 #19), авто-пик прошлой даты отсекается в билдере', () => {
+    expect(weeksUntilStart('2026-01-01', '2026-01-01')).toBe(0);
     const p: any = buildArmPlan({ ...BASE, weeks: 8, competitionDateIso: '2020-01-01' });
     expect(p.rationale.some((r: string) => r.includes('уже прошла'))).toBe(true);
   });

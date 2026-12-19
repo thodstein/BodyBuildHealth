@@ -18,7 +18,12 @@ import {
 import type { ArmWeakPoint } from '../../../engines/arm/arm-biomechanics.engine';
 import { ARM_CORRECTIONS } from '../../../engines/arm/arm-weakpoint-corrections';
 import { saveArmMeasureSnapshot } from '../../../engines/arm/arm-force-history.store';
-import { savePlatformLogEntry, platformRotationForWeek } from '../../../engines/arm/arm-platform.engine';
+import {
+  savePlatformLogEntry,
+  platformRotationForWeek,
+  platformPctUnit,
+  platformRefLabel,
+} from '../../../engines/arm/arm-platform.engine';
 import { AdSec, AdGrid, AdField, AdChip, AdBtn, AdBanner } from './arm-design-system';
 import {
   WEAK_GROUPS,
@@ -191,7 +196,8 @@ export function HubGripTab({ H }: { H: any }) {
             const rtRow = normRow('rolling_thunder');
             if (Number.isFinite(rt) && rt > 0 && rtRow) {
               const pct = normPct(rt, rtRow.wrKg);
-              rows.push({ n: `RT vs WR (${rtRow.source})`, v: `${rt}кг = ${pct}% WR (${rtRow.wrKg}кг)` });
+              const unit = platformPctUnit('rolling_thunder');
+              rows.push({ n: `RT vs WR (${rtRow.source})`, v: `${rt}кг = ${pct}${unit} (${rtRow.wrKg}кг)` });
             }
             const ax = parseFloat(state.axleKg);
             if (Number.isFinite(ax) && ax > 0) {
@@ -199,10 +205,11 @@ export function HubGripTab({ H }: { H: any }) {
               const axRow = normRow(ap ? 'apollon_axle' : 'saxon_bar');
               if (axRow) {
                 const pct = normPct(ax, axRow.wrKg);
+                const unit = platformPctUnit(ap ? 'apollon_axle' : 'saxon_bar');
                 const mark = axRow.internal ? ' (внутренний ориентир, не WR)' : '';
                 rows.push({
                   n: ap ? 'Axle vs Apollon WR' : 'Axle vs Saxon-ориентир',
-                  v: `${ax}кг = ${pct}% (${axRow.wrKg}кг)${mark}`,
+                  v: `${ax}кг = ${pct}${unit} (${axRow.wrKg}кг)${mark}`,
                 });
               }
             }
@@ -246,8 +253,9 @@ export function HubGripTab({ H }: { H: any }) {
           {platformP0 && (
             <>
               <div className="ad-muted">
-                🏟 Помост RT: {platformP0.bestKg}кг = <b>{platformP0.wrPct}% WR</b> ({platformP0.worldRecordKg}кг) ·
-                попытки {platformP0.plan.join('/')}
+                🏟 Помост RT: {platformP0.bestKg}кг ={' '}
+                <b>{`${platformP0.wrPct}${platformPctUnit(platformP0.implement || 'rolling_thunder')}`}</b> (
+                {platformP0.worldRecordKg}кг) · попытки {platformP0.plan.join('/')}
                 {platformP0.fromLog
                   ? ` · журнал: ${platformP0.attemptsUsed}`
                   : ' · нет журнала — по текущему RT'} · {platformP0.note}
@@ -348,7 +356,10 @@ export function HubGripTab({ H }: { H: any }) {
                 Попытки:{' '}
                 {attHistP0
                   .slice(-5)
-                  .map((h: any) => `${h.weightKg}${h.success ? '✓' : '✗'} ${h.wrPct}%`)
+                  .map(
+                    (h: any) =>
+                      `${h.weightKg}${h.success ? '✓' : '✗'} ${h.wrPct}% ${platformRefLabel(h.implement || 'rolling_thunder')}`,
+                  )
                   .join(' · ')}
               </span>
             )}

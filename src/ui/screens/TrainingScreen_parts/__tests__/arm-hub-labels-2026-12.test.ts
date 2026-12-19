@@ -20,9 +20,9 @@ describe('arm hub labels (wave 19)', () => {
   });
 
   it('matchPhaseRu переводит фазы срыва движения; неизвестное — как есть', () => {
-    expect(matchPhaseRu('setup')).toBe('постановка');
+    expect(matchPhaseRu('setup')).toBe('установка');
     expect(matchPhaseRu('mid')).toBe('середина');
-    expect(matchPhaseRu('pin')).toBe('дожим');
+    expect(matchPhaseRu('pin')).toBe('пин');
     expect(matchPhaseRu('')).toBe('—');
     expect(matchPhaseRu('custom_phase')).toBe('custom_phase');
     expect(Object.keys(MATCH_PHASE_RU)).toEqual(expect.arrayContaining(['setup', 'readygo', 'start', 'mid', 'pin']));

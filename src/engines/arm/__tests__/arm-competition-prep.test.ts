@@ -1,10 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  planWeightCut,
-  weeksUntilStart,
-  prepPhaseForWeeksOut,
-  legsAnchorBlock,
-} from '../arm-competition-prep.engine';
+import { planWeightCut, weeksUntilStart, prepPhaseForWeeksOut, legsAnchorBlock } from '../arm-competition-prep.engine';
 
 describe('arm-competition-prep (эпик H)', () => {
   it('сгонка в плане', () => {
@@ -34,7 +29,10 @@ describe('arm-competition-prep (эпик H)', () => {
   it('weeksUntilStart: date-only в локальном календаре, не зависит от TZ-смещения', () => {
     // было→стало: new Date('YYYY-MM-DD') = UTC-полночь, в UTC+X давало +1 неделю.
     expect(weeksUntilStart('2026-01-01', '2026-01-15')).toBe(2);
-    expect(weeksUntilStart('2026-01-15', '2026-01-01')).toBe(1); // прошлое → срочный пик
+    // P3 #19: прошлое/сегодня → детерминированный 0, без молчаливого клампа к 1.
+    expect(weeksUntilStart('2026-01-15', '2026-01-01')).toBe(0);
+    expect(weeksUntilStart('2026-01-15', '2026-01-15')).toBe(0);
+    expect(weeksUntilStart('2026-01-15', '2026-01-22')).toBe(1);
   });
   it('ноги-якорь: 3 упражнения', () => {
     const b = legsAnchorBlock('intermediate');

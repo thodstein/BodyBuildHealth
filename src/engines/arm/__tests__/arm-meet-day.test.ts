@@ -18,6 +18,7 @@ import {
   weeksUntilStart,
 } from '../arm-competition-prep.engine';
 import { WAF_WEIGH_IN_WINDOW_HOURS, wafAgeGroupFor, wafMultiEntryNote } from '../arm-waf.engine';
+import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
 import { SourceFileReader } from './helpers/source-reader';
 
 const PHASES = ['week', 'day_before', 'weigh_in', 'warmup', 'table'];
@@ -289,6 +290,15 @@ describe('arm-competition-prep: buildArmMeetDayPlan', () => {
     expect(typeof prepPhaseForWeeksOut).toBe('function');
     expect(typeof legsAnchorBlock).toBe('function');
     expect(typeof buildArmMeetDayPlan).toBe('function');
+  });
+
+  it('weeksUntilStart: прошедшая/сегодняшняя дата → 0, будущее ≥ 1 (P3 #19)', () => {
+    const today = localIsoDate();
+    expect(weeksUntilStart(today, today)).toBe(0);
+    expect(weeksUntilStart(shiftIsoDate(today, 10), today)).toBe(0);
+    expect(weeksUntilStart(today, shiftIsoDate(today, 1))).toBe(1);
+    expect(weeksUntilStart(today, shiftIsoDate(today, 14))).toBe(2);
+    expect(weeksUntilStart(undefined, 'not-a-date')).toBeNull();
   });
 });
 

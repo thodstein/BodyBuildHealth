@@ -64,6 +64,14 @@ export type {
   WafWeightClass,
 } from './arm-rulebook';
 export type { WafAgeGroup as RulebookWafAgeGroup, WafParaClass as RulebookWafParaClass } from './arm-rulebook';
+export {
+  ARMLIFTING_USA_2026_FLIGHTS_AND_ROUNDS,
+  armliftingFlightsRoundsCompensatoryMinutes,
+  compareArmliftingFlightsRoundsOrder,
+  armliftingFlightsRoundsNextAttemptWeight,
+} from './arm-rulebook';
+export type { ArmliftingCompensatoryTimeRule, ArmliftingFlightsAndRoundsRules } from './arm-rulebook';
+export { DIAG_HISTORY_CLEARED_KEY, isDiagHistoryCleared } from './armlift-history.engine';
 export * from './arm-rulebook-eligibility.engine';
 export * from './arm-rulebook-simulation.engine';
 export * from './arm-rulebook-registry.storage';

@@ -114,6 +114,7 @@ describe('arm-coach-report', () => {
     expect(md).toContain('## Качество и безопасность');
     expect(md).toContain(`**${score.score}/100**`);
     expect(md).not.toContain(`(${score.band})`);
+    expect(md).toMatch(/(?:—|-) (?:отлично|хорошо|удовлетворительно|слабо)/);
     expect(md).toMatch(/эвристика репозитория, не медицинская норма/);
     expect(md).toContain(`Н1 · ${score.weekly[0].sets} сетов`);
   });

@@ -28,10 +28,17 @@ describe('PRO-4 A1: честные WR (добивка: сверены с IronMin
     expect(r.rows[0].scorePct).toBe(100);
     expect(r.rows[0].internal).toBe(false);
   });
-  it('RT WR неизменен 130.5/80.0', () => {
-    // аудит 2026-10 было→стало: 77.2 → 80.0 (Mason 2024)
+  it('RT WR — IronMind 130.5/77.2 (Гайдученко 2012; AUSA W80+ 80.0 — классовый лидерборд)', () => {
     expect(platformWrFor('rolling_thunder', 'male')).toBe(130.5);
-    expect(platformWrFor('rolling_thunder', 'female')).toBe(80.0);
+    expect(platformWrFor('rolling_thunder', 'female')).toBe(77.2);
+    const rf = buildArmliftingReport({ rtKg: 77.2, sex: 'female' });
+    expect(rf.rows[0].scorePct).toBe(100);
+    expect(rf.rows[0].note).toContain('Гайдученко 77.2');
+    expect(rf.rows[0].note).toContain('Hafsa Mason 80.0');
+  });
+  it('IronMind Block — отдельный WR 51.4/31.55 (Толонен 2018 / Робертс 2017)', () => {
+    expect(platformWrFor('ironmind_block', 'male')).toBe(51.4);
+    expect(platformWrFor('ironmind_block', 'female')).toBe(31.55);
   });
   // Аудит 2026-10 было→стало: опорное время №3 было «~55.6с (Суховаров 2017)» —
   // ни число, ни год не сходились с официальной таблицей IronMind.

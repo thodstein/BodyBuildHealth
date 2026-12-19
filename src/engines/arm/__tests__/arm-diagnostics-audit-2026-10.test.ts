@@ -3,7 +3,7 @@
  * (октябрь 2026). Покрывает дефекты, найденные чтением всех движков хаба + живым UI и
  * подтверждённые первоисточниками:
  *  - VBT MetricVBT/Perch (velocity loss только между ДВУМЯ реальными замерами),
- *  - Bezkorovainyi 2023 (динамика силы, асимметрия 7.16/12.47, RT WR 80.0 Mason 2024),
+ *  - Bezkorovainyi 2023 (динамика силы, асимметрия 7.16/12.47, RT WR 77.2 IronMind; AUSA W80+ 80.0 — классовый),
  *  - IronMind (RT/Axle/Hub/Saxon/PinchBlock), Gabbett ACWR 1.3/1.5.
  *
  * Каждый тест = один дефект: падает на старом коде, зелёный на исправленном.
@@ -114,13 +114,13 @@ describe('A3: forceAdvice печатает КГ, а не скор', () => {
   });
 });
 
-// ─── A4: женский WR — действующий рекорд ───
-describe('A4: женский WR RT = 80.0 (Mason 2024)', () => {
-  it('Gaiduchenko 77.2 (2012) побит — хаб не занижает world class', () => {
-    expect(getRtWorldClass('female')).toBe(80.0);
+// ─── A4: женский WR — IronMind 77.2 (Гайдученко 2012); 80.0 Mason — классовый лидерборд AUSA ───
+describe('A4: женский WR RT = 77.2 (IronMind, Гайдученко 2012)', () => {
+  it('IronMind WR 77.2 — хаб считает % от него; 80.0 Mason (AUSA W80+) = 103.6%, не занижение', () => {
+    expect(getRtWorldClass('female')).toBe(77.2);
     expect(getRtWorldClass('male')).toBe(130.5);
     const wr = estimateForceVector({ rtKg: 80, bodyWeightKg: 70, sex: 'female' });
-    expect(wr.gripSupport).toBeGreaterThan(95); // было 96.5 при 77.2 → «почти»
+    expect(wr.gripSupport).toBe(100);
   });
 });
 
@@ -601,11 +601,11 @@ describe('раунд-3: трекер корректно питает VBT', () =>
 
 // ─── Раунд-3: нормы хаба — единый движок ───
 describe('раунд-3: нормы из arm-norms-table', () => {
-  it('armliftNormsFor тянет WR по полу из канона (80.0 Mason 2024)', () => {
+  it('armliftNormsFor тянет WR по полу из канона (IronMind 77.2; AUSA W80+ 80.0 — классовый)', () => {
     const m = armliftNormsFor('male');
     const f = armliftNormsFor('female');
     expect(m.find((x) => x.implement === 'rolling_thunder')?.wrKg).toBe(130.5);
-    expect(f.find((x) => x.implement === 'rolling_thunder')?.wrKg).toBe(80.0);
+    expect(f.find((x) => x.implement === 'rolling_thunder')?.wrKg).toBe(77.2);
     // Apollon — WR, Saxon — внутренний ориентир (маркер для UI)
     expect(m.find((x) => x.implement === 'apollon_axle')?.internal).toBe(false);
     expect(m.find((x) => x.implement === 'saxon_bar')?.internal).toBe(true);

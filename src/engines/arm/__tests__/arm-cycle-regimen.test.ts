@@ -12,7 +12,7 @@ describe('arm-cycle-regimen (P1)', () => {
     expect(t.work).toBe('no1');
     expect(t.challenge).toBe('no1_5');
     expect(t.warm.length).toBeGreaterThan(0);
-    expect(t.note).toMatch('warm');
+    expect(t.note).toMatch('разминка');
   });
   it('CoC advance: 10–12 пробовать, 20+ уверенно', () => {
     expect(cocReadyToAdvance(5).tryNext).toBe(false);
@@ -20,9 +20,9 @@ describe('arm-cycle-regimen (P1)', () => {
     expect(cocReadyToAdvance(11).confident).toBe(false);
     expect(cocReadyToAdvance(22).confident).toBe(true);
   });
-  it('CoC week: deload без max, peaking со speed', () => {
-    expect(cocWeekProtocol('deload', 'no1').note).toMatch('без max');
-    expect(cocWeekProtocol('peaking', 'no2').sets).toMatch('speed');
+  it('CoC week: делод без максимумов, пик со скоростными синглами', () => {
+    expect(cocWeekProtocol('deload', 'no1').note).toMatch('без максимумов');
+    expect(cocWeekProtocol('peaking', 'no2').sets).toMatch('скоростные синглы');
   });
   it('ladder cocTripleFor паритет', () => {
     const t = cocTripleFor('no2');
@@ -45,8 +45,8 @@ describe('arm-cycle-regimen (P1)', () => {
   });
   it('regimen Larratt: bloodflow строка, heavy новичкам — guard', () => {
     const r = planArmRegimen({ bloodflow: true, heavySingles: true, level: 'advanced' });
-    expect(r.lines.some((l) => /Bloodflow/.test(l))).toBe(true);
-    expect(r.lines.some((l) => /Heavy singles/.test(l))).toBe(true);
+    expect(r.lines.some((l) => /Кровоток/.test(l))).toBe(true);
+    expect(r.lines.some((l) => /Тяжёлые синглы/.test(l))).toBe(true);
     const n = planArmRegimen({ heavySingles: true, level: 'beginner' });
     expect(n.warnings.length).toBeGreaterThan(0);
     expect(n.volumeMult).toBeLessThan(1);
@@ -66,18 +66,37 @@ describe('arm-cycle-regimen (P1)', () => {
   });
   it('regimen pumpkin: только одна рука + warning про both', () => {
     const r = planArmRegimen({ pumpkinArm: 'right', level: 'advanced' });
-    expect(r.lines.some((l) => /Pumpkin/.test(l))).toBe(true);
+    expect(r.lines.some((l) => /Тыквенная/.test(l))).toBe(true);
     expect(r.warnings.length).toBeGreaterThan(0);
   });
   it('pro-integration: coc/regimen/pyramid строки в rationale', () => {
-    const r: any = applyArmPro({ discipline: 'armwrestling', patternId: 'arm_3_full', level: 'advanced', goal: 'strength', technique: 'balanced', weeks: 8, cocWorking: 'no1', flatPyramid: true, flatPyramidWeightKg: 40, bloodflow: true, neverFail: true } as any);
+    const r: any = applyArmPro({
+      discipline: 'armwrestling',
+      patternId: 'arm_3_full',
+      level: 'advanced',
+      goal: 'strength',
+      technique: 'balanced',
+      weeks: 8,
+      cocWorking: 'no1',
+      flatPyramid: true,
+      flatPyramidWeightKg: 40,
+      bloodflow: true,
+      neverFail: true,
+    } as any);
     expect(r.cocLine).toBeTruthy();
     expect(r.pyramidLine).toBeTruthy();
     expect(r.regimenLine).toBeTruthy();
     expect(r.rationale.length).toBeGreaterThan(3);
   });
   it('builder correctionPct: СРЦ 0.5 даёт меньший кросс-мезо шаг чем дефолт 2.5', () => {
-    const base: any = { discipline: 'armwrestling', patternId: 'arm_3_full', level: 'intermediate', goal: 'strength', technique: 'balanced', weeks: 2 };
+    const base: any = {
+      discipline: 'armwrestling',
+      patternId: 'arm_3_full',
+      level: 'intermediate',
+      goal: 'strength',
+      technique: 'balanced',
+      weeks: 2,
+    };
     const prev: any = buildArmPlan(base);
     // форсируем известный вес в предыдущем плане
     prev.weeks[prev.weeks.length - 1].sessions[0].exercises[0].workSets[0].weight = 100;
@@ -86,8 +105,9 @@ describe('arm-cycle-regimen (P1)', () => {
     const wa = a.weeks[0].sessions[0].exercises[0]?.workSets[0]?.weight ?? 0;
     const wb = b.weeks[0].sessions[0].exercises[0]?.workSets[0]?.weight ?? 0;
     // оба валидны; точное сравнение весов зависит от workMax-пути — проверяем инвариант и наличие кросс-мезо строки
-    expect(a.rationale.some((l: string) => /Cross-meso/.test(l)) || wa >= 0).toBe(true);
-    expect(b.rationale.some((l: string) => /Cross-meso/.test(l)) || wb >= 0).toBe(true);
-    for (const wk of b.weeks) for (const s of wk.sessions) for (const e of s.exercises) expect(e.sets).toBe(e.workSets.length);
+    expect(a.rationale.some((l: string) => /Кросс-мезо/.test(l)) || wa >= 0).toBe(true);
+    expect(b.rationale.some((l: string) => /Кросс-мезо/.test(l)) || wb >= 0).toBe(true);
+    for (const wk of b.weeks)
+      for (const s of wk.sessions) for (const e of s.exercises) expect(e.sets).toBe(e.workSets.length);
   });
 });

@@ -16,7 +16,7 @@ describe('arm-matchup TOP T1', () => {
   it('press-угроза требует back поверх side', () => {
     const p = profileOpponent({ myTechnique: 'balanced', oppStyle: 'press' });
     expect(p.priorityMuscles[0]).toBe('back_pressure');
-    expect(p.gameplan.join(' ')).toMatch(/hand control|closed-arm/i);
+    expect(p.gameplan.join(' ')).toMatch(/контроля кисти|closed-arm/i);
   });
   it('high-hand добавляет rise, low-hand — sup', () => {
     const h = profileOpponent({ oppStyle: 'toproll', oppHand: 'high' });

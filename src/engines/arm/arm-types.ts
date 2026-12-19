@@ -16,6 +16,7 @@ export type ArmImplement =
   | 'saxon_bar'
   | 'hub'
   | 'pinch_block'
+  | 'ironmind_block'
   | 'coc_bullet'
   | 'farmer_handles'
   | 'fat_gripz'
@@ -29,6 +30,7 @@ export const ARM_IMPLEMENT_LABEL: Record<string, string> = {
   saxon_bar: 'Saxon Bar',
   hub: 'IronMind Hub',
   pinch_block: 'Pinch Block',
+  ironmind_block: 'IronMind Block',
   coc_bullet: 'CoC Silver Bullet',
   coc_gripper: 'CoC (No.3 = 280 lb)',
   silver_bullet: 'Silver Bullet',
@@ -232,6 +234,8 @@ export interface ArmBuilderInput {
     rtKg?: number;
     axleKg?: number;
     pinchKg?: number;
+    /** IronMind Hub кг (канон мышцы — grip_pinch, как у щипка; в workMax — min с pinchKg). */
+    hubKg?: number;
     sideKg?: number;
   };
   // ── TOP T1–T8 (все опциональны, движок обратно совместим) ──

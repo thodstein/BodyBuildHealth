@@ -8,19 +8,35 @@ import { injectArmCorrections } from '../arm-diagnostics-injection.engine';
 import type { ArmWeakPoint } from '../arm-biomechanics.engine';
 
 function basePlan(level = 'intermediate', weeks = 2) {
-  const p = buildArmPlan({ discipline: 'armwrestling', patternId: 'arm_3_full', level, goal: 'strength', technique: 'toproll', weeks, gripFocus: 'support' } as any);
+  const p = buildArmPlan({
+    discipline: 'armwrestling',
+    patternId: 'arm_3_full',
+    level,
+    goal: 'strength',
+    technique: 'toproll',
+    weeks,
+    gripFocus: 'support',
+  } as any);
   return finalizeArmPlan(p, { level });
 }
 
 describe('arm P2 E13: platform', () => {
   it('%WR: 68кг RT = 52.1% M', () => {
-    const r = scorePlatform({ implement: 'rolling_thunder', sex: 'male', attempts: [{ attempt: 1, weightKg: 68, success: true }] });
+    const r = scorePlatform({
+      implement: 'rolling_thunder',
+      sex: 'male',
+      attempts: [{ attempt: 1, weightKg: 68, success: true }],
+    });
     expect(r.wrPct).toBe(52.1);
     expect(r.worldRecordKg).toBe(130.5);
   });
-  it('female WR 80.0', () => { // аудит 2026-10 было→стало: 77.2 → 80.0 (Mason 2024)
-    expect(platformWrFor('rolling_thunder', 'female')).toBe(80.0);
-    const r = scorePlatform({ implement: 'rolling_thunder', sex: 'female', attempts: [{ attempt: 1, weightKg: 80.0, success: true }] });
+  it('female WR 77.2 (IronMind; AUSA W80+ 80.0 — классовый лидерборд)', () => {
+    expect(platformWrFor('rolling_thunder', 'female')).toBe(77.2);
+    const r = scorePlatform({
+      implement: 'rolling_thunder',
+      sex: 'female',
+      attempts: [{ attempt: 1, weightKg: 77.2, success: true }],
+    });
     expect(r.wrPct).toBe(100);
   });
   it('planAttempts 90/96/102', () => {
@@ -31,10 +47,30 @@ describe('arm P2 E13: platform', () => {
 
 describe('arm P2 E14: export', () => {
   const data: any = {
-    date: '2026-09-04', level: 'intermediate', technique: 'toproll', score: 72, scoreLevel: 'warn',
-    verificationPct: 35, floors: ['Side >9 — humerus cap 49'], asymmetryPct: 8, forceTotal: 60,
-    dynamicTactic: 'Быстрый', acwr: 1.1, tendonAcwr: 1.2,
-    points: [{ weakPoint: 'pron_open', label: 'Пронация — вход', angleRangeDeg: [90, 120], keyJoint: 'пронация', cause: 'volume (60%)', causeFix: 'Добрать объём', topCorrections: [{ id: 'pronation_cable', score: 100 }], simDelta: '+3 сета' }],
+    date: '2026-09-04',
+    level: 'intermediate',
+    technique: 'toproll',
+    score: 72,
+    scoreLevel: 'warn',
+    verificationPct: 35,
+    floors: ['Side >9 — humerus cap 49'],
+    asymmetryPct: 8,
+    forceTotal: 60,
+    dynamicTactic: 'Быстрый',
+    acwr: 1.1,
+    tendonAcwr: 1.2,
+    points: [
+      {
+        weakPoint: 'pron_open',
+        label: 'Пронация — вход',
+        angleRangeDeg: [90, 120],
+        keyJoint: 'пронация',
+        cause: 'volume (60%)',
+        causeFix: 'Добрать объём',
+        topCorrections: [{ id: 'pronation_cable', score: 100 }],
+        simDelta: '+3 сета',
+      },
+    ],
     injectionNotes: ['✓ pron_open → pronation_cable'],
   };
   it('HTML: точки + причины + инъекция', () => {
@@ -63,7 +99,10 @@ describe('arm P2 E14: export', () => {
 });
 
 describe('arm P2 E15: snapshots', () => {
-  beforeEach(() => { localStorage.clear(); localStorage.setItem('he_arm_consent_v1', '1'); });
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('he_arm_consent_v1', '1');
+  });
   it('roundtrip RT/side/back/L/R', () => {
     saveArmMeasureSnapshot({ rtKg: 68, sideKg: 30, backKg: 50, leftKg: 40, rightKg: 50 });
     const h = loadArmMeasureHistory();

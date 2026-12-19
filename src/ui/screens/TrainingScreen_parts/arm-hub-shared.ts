@@ -5,6 +5,7 @@
  */
 import type { ArmWeakPoint } from '../../../engines/arm/arm-biomechanics.engine';
 import { ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
+import { ARM_MATCH_PHASE_RU } from '../../../engines/arm/arm-match-phases.engine';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
 
 export type HubTab = 'grip' | 'wrist' | 'pressure' | 'strength' | 'recovery' | 'correction';
@@ -87,14 +88,9 @@ export const HUB_DIRECTION_RU: Record<string, string> = {
   to_thumb: 'к большому',
 };
 
-/** Фазы срыва движения схватки (arm-movement-intake) → русские подписи. */
-export const MATCH_PHASE_RU: Record<string, string> = {
-  setup: 'постановка',
-  readygo: 'Ready…Go',
-  start: 'старт',
-  mid: 'середина',
-  pin: 'дожим',
-};
+/** Фазы срыва движения схватки (arm-movement-intake) → русские подписи.
+ *  Единый источник — `ARM_MATCH_PHASE_RU` (arm-match-phases), не локальный дубль. */
+export const MATCH_PHASE_RU: Record<string, string> = ARM_MATCH_PHASE_RU;
 export function matchPhaseRu(phase: unknown): string {
   const key = String(phase ?? '');
   if (!key) return '—';

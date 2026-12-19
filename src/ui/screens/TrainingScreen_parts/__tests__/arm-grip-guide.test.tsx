@@ -24,17 +24,27 @@ function openSec(re: RegExp) {
 }
 
 describe('Arm grip guide', () => {
-  it('шаг хвата: 3 группы и 8 снарядов с диаметрами', () => {
+  it('шаг хвата: 3 группы и 9 снарядов с диаметрами', () => {
     const { container } = render(<ArmAutoConstructor />);
     fireEvent.click(screen.getByRole('button', { name: '3 Стол и хват' }));
     expect(document.body.textContent).toContain('Хват — диагностика');
     for (const g of ['Support', 'Pinch', 'Crush']) {
       expect(document.body.textContent, g).toContain(g);
     }
-    for (const impl of ['Rolling Thunder', 'Apollon Axle', 'Saxon Bar', 'IronMind Hub', 'Pinch Block', 'CoC Silver Bullet', 'Farmer Handles', 'Fat Gripz']) {
+    for (const impl of [
+      'Rolling Thunder',
+      'Apollon Axle',
+      'Saxon Bar',
+      'IronMind Hub',
+      'Pinch Block',
+      'IronMind Block',
+      'CoC Silver Bullet',
+      'Farmer Handles',
+      'Fat Gripz',
+    ]) {
       expect(document.body.textContent, impl).toContain(impl);
     }
-    expect(container.querySelectorAll("[data-arm='grip-impl']").length).toBe(8);
+    expect(container.querySelectorAll("[data-arm='grip-impl']").length).toBe(9);
     expect(document.body.textContent).toMatch(/⌀60|⌀76/);
   });
 
@@ -52,7 +62,7 @@ describe('Arm grip guide', () => {
     const { container } = render(<ArmAutoConstructor />);
     fireEvent.click(screen.getByRole('button', { name: '3 Стол и хват' }));
     openSec(/TOP: матчап/);
-    fireEvent.click(screen.getByRole('switch', { name: /RFD speed-блок/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /RFD-скорость/ }));
     expect(okDots(container)).toBeGreaterThan(0);
   });
 

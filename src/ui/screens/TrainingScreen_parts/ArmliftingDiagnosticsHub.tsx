@@ -75,6 +75,7 @@ import {
   weeksBetween,
   loadDiagHistory,
   clearDiagHistory,
+  isDiagHistoryCleared,
   historyDeltaFor,
   completenessTrend,
 } from '../../../engines/arm/armlift-history.engine';
@@ -92,7 +93,7 @@ import {
 import { orderCorrectionsForDay, sessionOrderNote } from '../../../engines/arm/armlift-session-rules.engine';
 import { diagnosticCompleteness } from '../../../engines/arm/armlift-completeness.engine';
 import { applyToPlanner } from './planner-bridge';
-import { AdRoot, AdCard, AdSec, AdGrid, AdChip, AdBtn, AdBanner, AdCta, AdStat } from './arm-design-system';
+import { AdRoot, AdCard, AdSec, AdGrid, AdChip, AdBtn, AdBanner, AdCta, AdStat, AdEmpty } from './arm-design-system';
 import { haptics } from '../../../core/native-bridge';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 
@@ -115,6 +116,7 @@ const ARMLIFT_IMPL_RU: Record<string, string> = {
   pinch_block: 'Pinch-блок',
   pinch_block_L: 'Pinch левая',
   pinch_block_R: 'Pinch правая',
+  ironmind_block: 'IronMind Block',
   pinch_hold: 'Pinch-удержание',
   coc_gripper: 'CoC гриппер',
   silver_bullet: 'Silver Bullet',
@@ -177,7 +179,10 @@ const localizeArmliftText = (text: string): string => {
       /промах = выбыл \(AUSA\/IronMind\)/g,
       'промах = попыток больше нет (General LMS); Super Series — закончил, Worlds medley — можно вернуться к предыдущему пину',
     )
-    .replace('уровни base/comp/elite по %WR', 'уровни: база/соревн./элита по %WR')
+    .replace(
+      'уровни base/comp/elite по шкале (WR или ориентира)',
+      'уровни: база/соревн./элита по шкале (WR или ориентира)',
+    )
     .replace(/\s*\((?:arm-acwr|arm-readiness|arm-adaptive-taper[^)]*)\)/g, '');
   const maps: Array<Record<string, string>> = [
     ARMLIFT_WEAK_LINK_SHORT_RU as Record<string, string>,
@@ -1100,6 +1105,15 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [histTick, state.consent]);
+  /** P3 #18 (волна 21): маркер очистки — «очищено» ≠ «никогда не было». */
+  const diagHistoryCleared = useMemo(() => {
+    try {
+      return armliftConsentGranted() ? isDiagHistoryCleared() : false;
+    } catch {
+      return false;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [histTick, state.consent]);
   /** D11 E4 / D12 E7: перетест против прошлого снапшота + история. */
   const retests = useMemo(() => {
     const prev = armliftConsentGranted() ? lastSnapshotFor(diag.implement) : null;
@@ -1456,7 +1470,12 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
   const handleExportIcs = async () => {
     if (!requireConsent()) return;
     try {
-      const ics = buildArmliftIcs(specBlock, { implement: diag.implement, title: 'Армлифтинг спец-блок' });
+      const startIso = localIsoDate();
+      const ics = buildArmliftIcs(specBlock, {
+        implement: diag.implement,
+        title: 'Армлифтинг спец-блок',
+        startDate: startIso,
+      });
       if (!ics) {
         setToast('⚠ Спец-блок пуст — нечего выгружать');
         setTimeout(() => setToast(''), 2500);
@@ -1687,7 +1706,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
             const FAMILIES: Array<{ id: string; label: string; ids: string[] }> = [
               { id: 'rt', label: 'RT', ids: ['rolling_thunder'] },
               { id: 'axle', label: 'Axle', ids: ['apollon_axle', 'saxon_bar'] },
-              { id: 'pinch', label: 'Pinch', ids: ['pinch_hold', 'pinch_block'] },
+              { id: 'pinch', label: 'Pinch', ids: ['pinch_hold', 'pinch_block', 'ironmind_block'] },
               { id: 'hub', label: 'Hub', ids: ['hub'] },
               { id: 'coc', label: 'CoC', ids: ['coc_gripper'] },
               { id: 'silver', label: 'Silver', ids: ['silver_bullet'] },
@@ -2029,7 +2048,8 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
               </div>
               <div className="ad-muted">
                 CoC — ordinal (№1≈140 … №3≈280 фунтов, не калибровка) · Excalibur — факт без % (SAR по весовой) · Saxon
-                — внутренний ориентир (лидерборд) · Apollon WR М237.5/Ж137.9 · Hub WR М44.8/Ж28.51
+                — внутренний ориентир (лидерборд) · Apollon WR М237.5/Ж137.9 · Hub WR М44.8/Ж28.51 · IronMind Block WR
+                М51.4/Ж31.55 (отдельный имплемент, не обобщённый Pinch-блок)
               </div>
               <div className="ad-muted">
                 Замеры подтягиваются из арм-хаба при первом входе (свой ввод приоритетнее, обратно не пишем)
@@ -2480,6 +2500,15 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                   </>
                 );
               })()}
+              {diagHistoryCleared && diagHistory.length === 0 && (
+                <div data-arm="lift-history-cleared">
+                  <AdEmpty
+                    icon="🧹"
+                    title="История очищена"
+                    sub="Сохранённые диагнозы удалены — очистка зафиксирована, новые замеры начнут историю заново."
+                  />
+                </div>
+              )}
               {diagHistory.length > 0 && (
                 <div className="ad-list" data-arm="lift-history" aria-label="Диагностика: история диагнозов">
                   {diagHistory

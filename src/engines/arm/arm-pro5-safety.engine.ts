@@ -68,23 +68,27 @@ export function applyPro5Safety(input: Pro5SafetyInput = {}): Pro5SafetyResult {
   // S1: axis-gate — high-риск режет боковое в процедуру.
   if (score >= 3) {
     res.forceSideTechnique = true;
-    res.blocked.push(`Ось high (флагов: ${score}): side_pressure только техника/изометрия, макс запрещён.`);
-    res.notes.push('PRO-5 safety: ось high — боковое переведено в технику (процедура без лифта).');
+    res.blocked.push(
+      `Ось: высокий риск (флагов: ${score}): боковое давление — только техника/изометрия, максимум запрещён.`,
+    );
+    res.notes.push(
+      'PRO-5 безопасность: ось — высокий риск, боковое давление переведено в технику (процедура без лифта).',
+    );
   } else if (score >= 1) {
-    res.warnings.push(`Ось guarded (флагов: ${score}): держать локоть-якорь, side без максимума.`);
+    res.warnings.push(`Ось: риск осторожный (флагов: ${score}): держать локоть-якорь, боковое без максимума.`);
   }
   // S3: warmup-gate — холод без разминки.
   if (input.axisCheck?.coldNoWarmup && input.warmupDone !== true) {
     res.warmupRequired = true;
     res.warnings.push('Холод без разминки: блок 10–15 мин (кисть/локоть/плечо) обязателен перед столом.');
-    res.notes.push('PRO-5 safety: warmup-блок назначен (холод/без разминки).');
+    res.notes.push('PRO-5 безопасность: блок разминки назначен (холод/без разминки).');
   }
   // S2: hook-cap — боль медиального локтя или превышение капа.
   const pain = Number(input.elbowPain ?? 0);
   if (pain >= 3) {
     res.hookRirShift = 1;
     res.notes.push(
-      'PRO-5 safety: боль локтя ≥3 — hook RIR+1 + эксцентрик flexor-pronator (практика; при острой боли — к врачу).',
+      'PRO-5 безопасность: боль локтя ≥3 — hook RIR+1 + эксцентрик сгибателей-пронаторов (практика; при острой боли — к врачу).',
     );
     res.warnings.push(
       'Медиальный локоть: hook-объём урезан, добавить эксцентрик сгибателей-пронаторов 3×12 (практика).',
@@ -93,7 +97,9 @@ export function applyPro5Safety(input: Pro5SafetyInput = {}): Pro5SafetyResult {
   // S4: losing-gate — защита + близкий старт = без стресс-синглов.
   if (input.axisCheck?.fightingFromDefense && input.weeksToStart != null && input.weeksToStart <= 2) {
     res.forbidStressSingles = true;
-    res.notes.push('PRO-5 safety: защита + старт ≤2 нед — стресс-синглы 100–125% запрещены (только heavy).');
+    res.notes.push(
+      'PRO-5 безопасность: защита + старт ≤2 нед — стресс-синглы 100–125% запрещены (только тяжёлая неделя).',
+    );
   }
   return res;
 }
@@ -154,7 +160,7 @@ export function checkHookCap(
   }
   if (peak > cap)
     return [
-      `Н${peakWeek}: hook-объём ${peak} > капа ${cap} — flexor-pronator перегруз (Melkonyan 2026, PMID 42741895; кап 12 — практика/эвристика клуба), часть перенести в toproll.`,
+      `Н${peakWeek}: hook-объём ${peak} > капа ${cap} — перегруз сгибателей-пронаторов (Melkonyan 2026, PMID 42741895; кап 12 — практика/эвристика клуба), часть перенести в toproll.`,
     ];
   return [];
 }

@@ -18,10 +18,11 @@ describe('W-AL движок: вердикт по снарядам', () => {
     expect(rt.internal).toBe(false);
     expect(rt.attempts.length).toBe(3);
   });
-  it('RT жен — женский WR 80.0', () => {
-    // аудит 2026-10 было→стало: 77.2 → 80.0 (Mason 2024)
+  it('RT жен — IronMind WR 77.2 (AUSA W80+ 80.0 — классовый лидерборд)', () => {
     const r = buildArmliftingReport({ rtKg: 40.0, sex: 'female' });
-    expect(r.rows[0].scorePct).toBe(50);
+    expect(r.rows[0].scorePct).toBe(51.8);
+    const full = buildArmliftingReport({ rtKg: 77.2, sex: 'female' });
+    expect(full.rows[0].scorePct).toBe(100);
   });
   it('Axle saxon (ориентир) vs apollon (WR 237.5, добивка PRO-4)', () => {
     const s = buildArmliftingReport({ axleKg: 100, axleImpl: 'saxon', sex: 'male' });

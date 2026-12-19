@@ -1553,7 +1553,7 @@ export const TrainingScreen: React.FC<{
                                       ? 'ТА • стронг • лог'
                                       : m.id === 'combat'
                                         ? 'ММА • бокс • хват'
-                                        : 'Стол • хваты • tendon-cap'}
+                                        : 'Стол • хваты • сухожильный лимит'}
                           </div>
                         </div>
                         {active && (

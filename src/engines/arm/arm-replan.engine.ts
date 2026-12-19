@@ -17,7 +17,10 @@
  *    `armSetFeedbackFromFacts` (per-exercise, недели < fromWeek), с капом
  *    `workMax` из `inputSnapshot` (`armWorkMaxOnly`) и существующими шагами
  *    прогрессии (`resolveProgressionRates` / `DOUBLE_BLOCK_STEP` / авто-дефолт
- *    0.5%/нед как в `arm-builder`).
+ *    0.5%/нед как в `arm-builder`). Для `wave` шаг — реальная базовая ставка
+ *    builder (явная `cyclePctPerWeek`/`correctionPct`; авто-дефолт/цикл-дефолт
+ *    в builder включаются только для `auto`), а блочный `+1.5%` не выдумывается:
+ *    replan не моделирует волновой профиль/границы блоков, база уже в весах.
  *
  * Контракт:
  *  - недели с номером < fromWeek не меняются (deep-equal замороженный префикс);
@@ -108,8 +111,8 @@ const REASON_LABEL: Record<ArmReplanReason, string> = {
 const RIR_CAP = 5;
 /** Порог «лёгких» весов из arm-builder canBump (wgt < 20 кг): шаг минимум +0.5 кг. */
 const LIGHT_WEIGHT_KG = 20;
-/** Шаг веса между блоками wave из arm-periodization.progressionForWeek (+1.5% за блок). */
-const WAVE_BLOCK_STEP_PCT = 1.5;
+/** Шаг веса между блоками double из arm-periodization.progressionForWeek (+2.5%). */
+const DOUBLE_STEP_PCT = Math.round(DOUBLE_BLOCK_STEP * 1000) / 10;
 /** Авто-дефолт ставки прогрессии arm-builder (progressionStyle auto без явной ставки). */
 const AUTO_RATE_DEFAULT_PCT = 0.5;
 
@@ -170,58 +173,96 @@ function workMaxCapFor(muscle: string, workMax: Record<string, number>): number 
 }
 
 /**
- * Шаг веса по опережению — зеркало резолва ставки arm-builder для снимка:
- * progressionStyle (double/wave/auto/linear), явные correctionPct/cyclePctPerWeek/
- * mesoRatePct (через resolveProgressionRates), дефолт активного цикла
- * (cycleId + fit exact/cycleConsent + auto) и авто-дефолт 0.5%/нед только когда
- * явной ставки нет и effective cycle pct не > 0. Подпись/source честные: линейная
- * подпись только для явной ставки, не +0.5%/нед при фактическом 0 и не «дефолт
- * arm-builder» для дефолта цикла. mesoRate в недельный шаг не подменяет cyclePct.
+ * Резолв базовой недельной ставки прогрессии arm-builder для снимка:
+ * explicit correctionPct/cyclePctPerWeek/mesoRatePct (через resolveProgressionRates),
+ * дефолт активного цикла (cycleId + fit exact/cycleConsent) и авто-дефолт
+ * 0.5%/нед — оба дефолта builder включает ТОЛЬКО для progressionStyle 'auto'
+ * (см. arm-builder.effectiveCyclePct + progressionForWeek, где wave/double
+ * берут base из cyclePctPerWeek, а double его игнорирует). mesoRate в недельный
+ * шаг не подменяет cyclePct.
+ */
+function resolveBaseWeeklyRate(
+  raw: any,
+  applyStyleDefaults: boolean,
+): {
+  pct: number;
+  source: string;
+  cycleDefaultUsed: boolean;
+  autoDefaultUsed: boolean;
+  explicitRate: boolean;
+  cid: string;
+} {
+  const rates = resolveProgressionRates(raw);
+  let effectivePct = Number.isFinite(rates.cyclePctPerWeek) ? Math.max(0, rates.cyclePctPerWeek) : 0;
+  let cycleDefaultUsed = false;
+  const cid = String(raw?.cycleId || '');
+  if (applyStyleDefaults && cid) {
+    const cycle = getArmCycle(cid);
+    const weeks = Math.max(1, Math.min(52, Math.round(Number(raw?.weeks) || 8)));
+    const fit = fitCycleToWeeks(cid, weeks);
+    if (cycle && (fit.fit === 'exact' || raw?.cycleConsent === true)) {
+      if (cyclePhaseMap(cid, weeks) && effectivePct === 0 && cycle.correctionPctDefault > 0) {
+        effectivePct = cycle.correctionPctDefault;
+        cycleDefaultUsed = true;
+      }
+    }
+  }
+  const explicitRate = raw?.correctionPct != null || raw?.cyclePctPerWeek != null || raw?.mesoRatePct != null;
+  let autoDefaultUsed = false;
+  if (applyStyleDefaults && !explicitRate && !(effectivePct > 0)) {
+    effectivePct = AUTO_RATE_DEFAULT_PCT;
+    autoDefaultUsed = true;
+  }
+  let source: string;
+  if (effectivePct > 0) {
+    if (cycleDefaultUsed) source = `дефолт цикла ${cid} +${effectivePct}%/нед`;
+    else if (autoDefaultUsed) source = `auto +${AUTO_RATE_DEFAULT_PCT}%/нед (дефолт arm-builder)`;
+    else source = `linear +${effectivePct}%/нед (явная ставка)`;
+  } else {
+    source = explicitRate ? 'ставка 0%/нед (явно отключена)' : 'ставка 0%/нед (не задана)';
+  }
+  return { pct: effectivePct, source, cycleDefaultUsed, autoDefaultUsed, explicitRate, cid };
+}
+
+/**
+ * Шаг веса по опережению — зеркало резолва ставки arm-builder для снимка.
+ * Подпись/source честные: линейная подпись только для явной ставки, не +0.5%/нед
+ * при фактическом 0 и не «дефолт arm-builder» для дефолта цикла.
+ *
+ * P3 #17 (2026-12): для wave убрано выдуманное приближение «+1.5%/блок» —
+ * в builder волновой вес = недельная база (cyclePctPerWeek; цикл-дефолт и
+ * авто-дефолт 0.5 включаются только для style auto) × wave-профиль ×
+ * (1 + 1.5% × (phaseInstance − 1)), т.е. +1.5% относится к номеру блока
+ * (phaseInstance), а не к неделе, и база уже в весах плана. Replan не двигает
+ * веса по wave-профилю/границам блоков, поэтому шаг wave = реальная базовая
+ * явная ставка builder (если задана > 0), иначе 0%/нед — без выдуманного +1.5%.
+ * double: шаг веса между блоками +2.5% (повторы +1/нед в блоке не моделируются).
  */
 function progressionStep(snapshot: Partial<ArmBuilderInput>): { pct: number; source: string } {
   const raw = (snapshot || {}) as any;
   const style = String(raw.progressionStyle || 'auto').toLowerCase();
   try {
     if (style === 'double') {
-      return { pct: Math.round(DOUBLE_BLOCK_STEP * 1000) / 10, source: 'double +2.5% между блоками' };
+      return {
+        pct: DOUBLE_STEP_PCT,
+        source: `double +${DOUBLE_STEP_PCT}% между блоками (повторы +1/нед в блоке не моделируются)`,
+      };
     }
     if (style === 'wave') {
-      return { pct: WAVE_BLOCK_STEP_PCT, source: `wave +${WAVE_BLOCK_STEP_PCT}% за блок` };
-    }
-    const rates = resolveProgressionRates(raw);
-    let effectivePct = Number.isFinite(rates.cyclePctPerWeek) ? Math.max(0, rates.cyclePctPerWeek) : 0;
-    let cycleDefaultUsed = false;
-    const cid = String(raw.cycleId || '');
-    if (cid) {
-      const cycle = getArmCycle(cid);
-      const weeks = Math.max(1, Math.min(52, Math.round(Number(raw.weeks) || 8)));
-      const fit = fitCycleToWeeks(cid, weeks);
-      if (cycle && (fit.fit === 'exact' || raw.cycleConsent === true)) {
-        if (cyclePhaseMap(cid, weeks) && style === 'auto' && effectivePct === 0 && cycle.correctionPctDefault > 0) {
-          effectivePct = cycle.correctionPctDefault;
-          cycleDefaultUsed = true;
-        }
+      const base = resolveBaseWeeklyRate(raw, false);
+      if (base.pct > 0) {
+        return {
+          pct: base.pct,
+          source: `wave +${base.pct}%/нед (базовая ставка builder${base.explicitRate ? ', явная' : ''}; блочный шаг +1.5% не моделируется)`,
+        };
       }
+      return {
+        pct: 0,
+        source: 'wave: ставка 0%/нед (блочный шаг builder +1.5% не моделируется, база уже в весах)',
+      };
     }
-    const explicitRate = raw.correctionPct != null || raw.cyclePctPerWeek != null || raw.mesoRatePct != null;
-    let autoDefaultUsed = false;
-    if (style === 'auto' && !explicitRate && !(effectivePct > 0)) {
-      effectivePct = AUTO_RATE_DEFAULT_PCT;
-      autoDefaultUsed = true;
-    }
-    if (effectivePct > 0) {
-      if (cycleDefaultUsed) {
-        return { pct: effectivePct, source: `дефолт цикла ${cid} +${effectivePct}%/нед` };
-      }
-      if (autoDefaultUsed) {
-        return { pct: effectivePct, source: `auto +${AUTO_RATE_DEFAULT_PCT}%/нед (дефолт arm-builder)` };
-      }
-      return { pct: effectivePct, source: `linear +${effectivePct}%/нед (явная ставка)` };
-    }
-    return {
-      pct: 0,
-      source: explicitRate ? 'ставка 0%/нед (явно отключена)' : 'ставка 0%/нед (не задана)',
-    };
+    const base = resolveBaseWeeklyRate(raw, style === 'auto');
+    return { pct: base.pct, source: base.source };
   } catch {
     return { pct: 0, source: 'ставка прогрессии недоступна' };
   }
@@ -571,7 +612,7 @@ export function replanArmMesoFromFact(
     );
   }
   if (step.pct === 0 && sawAheadFeedback) {
-    rationale.push('ℹ️ Ставка прогрессии 0%/нед — веса по опережению не повышались.');
+    rationale.push(`ℹ️ Ставка прогрессии 0%/нед — веса по опережению не повышались (${step.source}).`);
   }
   if (changes.length === 0 && changedTailWeeks.length === 0 && !returnToLoadApplied) {
     rationale.push('Изменений нагрузки нет — план оставлен без изменений (только обоснование).');

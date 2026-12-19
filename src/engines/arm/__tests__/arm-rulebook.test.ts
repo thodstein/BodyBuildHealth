@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARM_RULEBOOK_REGISTRY,
+  ARMLIFTING_USA_2026_FLIGHTS_AND_ROUNDS,
   ARMLIFTING_USA_2026_GENERAL_RULES,
   ARMLIFTING_USA_2026_SNAPSHOT,
+  armliftingFlightsRoundsCompensatoryMinutes,
+  armliftingFlightsRoundsNextAttemptWeight,
+  compareArmliftingFlightsRoundsOrder,
   WAF_2025_SNAPSHOT,
   WAF_2026_FOULS,
   WAF_2026_GENERAL_RULES,
@@ -754,6 +758,126 @@ describe('Armlifting USA 2026: General Rules, Worlds и World Super Series', () 
     );
     expect(hubText).toMatch(/not all fingers must touch at start/);
     expect(hubText).toMatch(/10–15" loading pin/);
+  });
+});
+
+describe('Armlifting USA 2026 Flights & Rounds (General Rules, edited 12/7/25)', () => {
+  it('структурированные правила совпадают с официальным Google Doc', () => {
+    const rules = ARMLIFTING_USA_2026_FLIGHTS_AND_ROUNDS;
+    expect(rules.rounds).toBe(3);
+    expect(rules.maxFlightSize).toBe(14);
+    expect(rules.groupFormation).toEqual({
+      mayFormAtSessionLifters: 10,
+      requiredAtSessionLifters: 15,
+      approximatelyEqualSize: true,
+    });
+    expect(rules.openingAttemptAtWeighIn).toBe(true);
+    expect(rules.attemptSubmissionSeconds).toBe(60);
+    expect(rules.submissionClockStarts).toBe('lights_activated');
+    expect(rules.missedSubmission).toEqual({
+      incrementKg: 2.5,
+      incrementLb: 5,
+      afterFailedAttempt: 'failed_weight',
+    });
+    expect(rules.secondRoundChangeAllowed).toBe(false);
+    expect(rules.firstAttemptChangesAllowed).toBe(1);
+    expect(rules.firstAttemptChange).toEqual({
+      direction: 'higher_or_lower',
+      firstGroupDeadlineMinutesBeforeRound: 3,
+      followingGroupsDeadlineAttemptsBeforePreviousGroupEnd: 3,
+      afterLateAnnouncementSeconds: 60,
+    });
+    expect(rules.thirdRoundDeadliftChangesAllowed).toBe(2);
+    expect(rules.thirdRoundChangeCondition).toBe('not_called_to_bar');
+    expect(rules.weightOrder).toBe('chosen_weight_rising_bar');
+    expect(rules.tieBreak).toBe('lowest_lot_number_drawn_at_weigh_in');
+    expect(rules.lowerWithinRound).toBe(false);
+    expect(rules.compensatoryTime).toEqual({
+      appliesBelowGroupSize: 6,
+      byGroupSize: [
+        { groupSize: 5, minutes: 1 },
+        { groupSize: 4, minutes: 2 },
+        { groupSize: 3, minutes: 3 },
+      ],
+      maxMinutesAtRoundEnd: 3,
+      selfFollowingMaxMinutes: 3,
+      reloadAfterCompensatoryThenOneMinuteToBegin: true,
+    });
+    expect(rules.followingSelfClockMinutes).toEqual({ self: 4, lastButOne: 3, lastButTwo: 2, others: 1 });
+    expect(rules.incorrectLoadOrEquipmentFailure).toEqual({
+      furtherAttemptAtCorrectWeight: true,
+      extraAttemptAtEndOfRound: true,
+      lastLifterRestMinutes: 3,
+    });
+    expect(rules.notSpecified.join(' ')).toMatch(/1–2/);
+    expect(rules.notSpecified.join(' ')).toMatch(/нет данных/);
+    if (ARMLIFTING_USA_2026_SNAPSHOT.rules.kind !== 'armlifting_usa') {
+      throw new Error('Armlifting USA snapshot must be an Armlifting USA ruleset');
+    }
+    expect(ARMLIFTING_USA_2026_SNAPSHOT.rules.flightsAndRounds).toBe(rules);
+    const generalText = ARMLIFTING_USA_2026_GENERAL_RULES.join(' ');
+    expect(generalText).toContain(
+      'groups of approximately equal size may be formed at 10+ lifters in a session and must be formed at 15+',
+    );
+    expect(generalText).toContain('clock starts when lights activate');
+    expect(generalText).toContain(
+      'or the failed weight if the previous attempt failed and the lifter is not eliminated',
+    );
+    expect(generalText).toContain('lowest lot number drawn at weigh-in');
+    expect(generalText).toContain('5 = +1 min, 4 = +2 min, 3 = +3 min');
+    expect(generalText).toContain('max 3 min at the end of a round');
+    expect(generalText).toContain('one change of the first attempt per lift');
+    expect(generalText).toContain('two changes of the third-round deadlift attempt');
+    const limitations = ARMLIFTING_USA_2026_SNAPSHOT.limitations.join(' ');
+    expect(limitations).toMatch(/Compensatory time for groups of 1–2 lifters is not specified/);
+    expect(limitations).toContain('нет данных');
+    expect(ARMLIFTING_USA_2026_SNAPSHOT.sources[0].sections.join(' | ')).toMatch(
+      /FLIGHTS AND ROUNDS \(3 rounds, flights <= 14/,
+    );
+  });
+
+  it('компенсационное время: 5→1, 4→2, 3→3, 6+→0; 1–2 и мусор → null (нет данных)', () => {
+    expect(armliftingFlightsRoundsCompensatoryMinutes(5)).toBe(1);
+    expect(armliftingFlightsRoundsCompensatoryMinutes(4)).toBe(2);
+    expect(armliftingFlightsRoundsCompensatoryMinutes(3)).toBe(3);
+    expect(armliftingFlightsRoundsCompensatoryMinutes(6)).toBe(0);
+    expect(armliftingFlightsRoundsCompensatoryMinutes(14)).toBe(0);
+    expect(armliftingFlightsRoundsCompensatoryMinutes(2)).toBeNull();
+    expect(armliftingFlightsRoundsCompensatoryMinutes(1)).toBeNull();
+    expect(armliftingFlightsRoundsCompensatoryMinutes(0)).toBeNull();
+    expect(armliftingFlightsRoundsCompensatoryMinutes(Number.NaN)).toBeNull();
+  });
+
+  it('порядок в раунде: вес по возрастанию, равный вес — меньший lot number', () => {
+    const order = [
+      { name: 'c', weightKg: 100, lotNumber: 5 },
+      { name: 'b', weightKg: 100, lotNumber: 2 },
+      { name: 'a', weightKg: 90, lotNumber: 9 },
+    ].sort(compareArmliftingFlightsRoundsOrder);
+    expect(order.map((x) => x.name)).toEqual(['a', 'b', 'c']);
+    expect(compareArmliftingFlightsRoundsOrder({ weightKg: 80, lotNumber: 7 }, { weightKg: 80, lotNumber: 7 })).toBe(0);
+  });
+
+  it('следующий вес: заявка → как есть; нет заявки → +2.5 кг (5 lb) или прежний неудачный вес', () => {
+    expect(armliftingFlightsRoundsNextAttemptWeight({ submittedKg: 102.5 })).toMatchObject({
+      nextWeightKg: 102.5,
+      appliedRule: 'submitted',
+    });
+    const inc = armliftingFlightsRoundsNextAttemptWeight({ previousAttemptKg: 100, previousAttemptSuccess: true });
+    expect(inc.nextWeightKg).toBe(102.5);
+    expect(inc.appliedRule).toBe('increment_2_5kg');
+    expect(inc.note).toContain('+2.5 кг (5 lb)');
+    const failed = armliftingFlightsRoundsNextAttemptWeight({ previousAttemptKg: 100, previousAttemptSuccess: false });
+    expect(failed.nextWeightKg).toBe(100);
+    expect(failed.appliedRule).toBe('repeat_failed_weight');
+    expect(failed.note).toMatch(/неудачный/);
+    expect(
+      armliftingFlightsRoundsNextAttemptWeight({ previousAttemptKg: 82.5, previousAttemptSuccess: true }).nextWeightKg,
+    ).toBe(85);
+    const empty = armliftingFlightsRoundsNextAttemptWeight({});
+    expect(empty.nextWeightKg).toBeNull();
+    expect(empty.appliedRule).toBe('none');
+    expect(empty.note).toMatch(/Нет данных/);
   });
 });
 

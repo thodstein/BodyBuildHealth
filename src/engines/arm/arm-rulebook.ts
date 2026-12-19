@@ -168,6 +168,63 @@ export interface ImplementProtocol {
   readonly verified: true;
 }
 
+export interface ArmliftingCompensatoryTimeRule {
+  readonly groupSize: 3 | 4 | 5;
+  readonly minutes: number;
+}
+
+/** Структурированные правила FLIGHTS AND ROUNDS (Armlifting USA General Rules, edited 12/7/25). */
+export interface ArmliftingFlightsAndRoundsRules {
+  readonly rounds: 3;
+  readonly maxFlightSize: 14;
+  readonly flightsByWeightClassIfPossible: true;
+  readonly groupFormation: {
+    readonly mayFormAtSessionLifters: 10;
+    readonly requiredAtSessionLifters: 15;
+    readonly approximatelyEqualSize: true;
+  };
+  readonly openingAttemptAtWeighIn: true;
+  readonly attemptSubmissionSeconds: 60;
+  readonly submissionClockStarts: 'lights_activated';
+  readonly missedSubmission: {
+    readonly incrementKg: 2.5;
+    readonly incrementLb: 5;
+    readonly afterFailedAttempt: 'failed_weight';
+  };
+  readonly secondRoundChangeAllowed: false;
+  readonly firstAttemptChangesAllowed: 1;
+  readonly firstAttemptChange: {
+    readonly direction: 'higher_or_lower';
+    readonly firstGroupDeadlineMinutesBeforeRound: 3;
+    readonly followingGroupsDeadlineAttemptsBeforePreviousGroupEnd: 3;
+    readonly afterLateAnnouncementSeconds: 60;
+  };
+  readonly thirdRoundDeadliftChangesAllowed: 2;
+  readonly thirdRoundChangeCondition: 'not_called_to_bar';
+  readonly weightOrder: 'chosen_weight_rising_bar';
+  readonly tieBreak: 'lowest_lot_number_drawn_at_weigh_in';
+  readonly lowerWithinRound: false;
+  readonly compensatoryTime: {
+    readonly appliesBelowGroupSize: 6;
+    readonly byGroupSize: readonly ArmliftingCompensatoryTimeRule[];
+    readonly maxMinutesAtRoundEnd: 3;
+    readonly selfFollowingMaxMinutes: 3;
+    readonly reloadAfterCompensatoryThenOneMinuteToBegin: true;
+  };
+  readonly followingSelfClockMinutes: {
+    readonly self: 4;
+    readonly lastButOne: 3;
+    readonly lastButTwo: 2;
+    readonly others: 1;
+  };
+  readonly incorrectLoadOrEquipmentFailure: {
+    readonly furtherAttemptAtCorrectWeight: true;
+    readonly extraAttemptAtEndOfRound: true;
+    readonly lastLifterRestMinutes: 3;
+  };
+  readonly notSpecified: readonly string[];
+}
+
 export interface ArmliftingUsaRuleset {
   readonly kind: 'armlifting_usa';
   readonly version: '2026';
@@ -175,6 +232,8 @@ export interface ArmliftingUsaRuleset {
   readonly globalRulesDefined: boolean;
   /** Concise verified summary of the Armlifting USA General Rules (Google Doc, edited 12/7/25). */
   readonly generalRules: readonly string[];
+  /** Структурированные детали формата FLIGHTS AND ROUNDS из General Rules. */
+  readonly flightsAndRounds: ArmliftingFlightsAndRoundsRules;
   readonly sourceSections: readonly string[];
 }
 
@@ -1382,6 +1441,7 @@ const ARMLIFTING_USA_GENERAL_RULES_SOURCE: RulebookSource = {
     'age/divisions (Open 13+, Teen 13–19, Master I–IV 50–80+)',
     'weight classes (men 60–125/125+, women 55–100/100+)',
     'formats (LAST MAN STANDING, RISING BAR, FLIGHTS AND ROUNDS)',
+    'FLIGHTS AND ROUNDS (3 rounds, flights <= 14, groups at 10+/15+, 1-minute attempt submission, +2.5 kg (5 lb) on missed submission, remaining-failed-attempt weight, rising-bar order + lowest lot number, first-attempt change, third-round deadlift changes, compensatory time <6 lifters, following-self clock, faulty-load extra attempt)',
     'equipment/technique (wrist wraps not allowed; chalk only; no body support/hitching)',
     'records (0.25 kg / 0.1 lb increment; calibrated or weighed plates)',
     'no video protest or challenge of a referee decision',
@@ -1686,11 +1746,157 @@ const ARMLIFTING_USA_PROTOCOLS: readonly ImplementProtocol[] = [
   },
 ];
 
+/**
+ * Armlifting USA - General Rules (Google Doc, edited 12/7/25), FLIGHTS AND
+ * ROUNDS section: структурированная выжимка проверенных пунктов (live 2026-12-19).
+ * Нотацию источника «2.5kg (5#)» кодируем как 2.5 кг (5 lb).
+ */
+export const ARMLIFTING_USA_2026_FLIGHTS_AND_ROUNDS: ArmliftingFlightsAndRoundsRules = {
+  rounds: 3,
+  maxFlightSize: 14,
+  flightsByWeightClassIfPossible: true,
+  groupFormation: {
+    mayFormAtSessionLifters: 10,
+    requiredAtSessionLifters: 15,
+    approximatelyEqualSize: true,
+  },
+  openingAttemptAtWeighIn: true,
+  attemptSubmissionSeconds: 60,
+  submissionClockStarts: 'lights_activated',
+  missedSubmission: {
+    incrementKg: 2.5,
+    incrementLb: 5,
+    afterFailedAttempt: 'failed_weight',
+  },
+  secondRoundChangeAllowed: false,
+  firstAttemptChangesAllowed: 1,
+  firstAttemptChange: {
+    direction: 'higher_or_lower',
+    firstGroupDeadlineMinutesBeforeRound: 3,
+    followingGroupsDeadlineAttemptsBeforePreviousGroupEnd: 3,
+    afterLateAnnouncementSeconds: 60,
+  },
+  thirdRoundDeadliftChangesAllowed: 2,
+  thirdRoundChangeCondition: 'not_called_to_bar',
+  weightOrder: 'chosen_weight_rising_bar',
+  tieBreak: 'lowest_lot_number_drawn_at_weigh_in',
+  lowerWithinRound: false,
+  compensatoryTime: {
+    appliesBelowGroupSize: 6,
+    byGroupSize: [
+      { groupSize: 5, minutes: 1 },
+      { groupSize: 4, minutes: 2 },
+      { groupSize: 3, minutes: 3 },
+    ],
+    maxMinutesAtRoundEnd: 3,
+    selfFollowingMaxMinutes: 3,
+    reloadAfterCompensatoryThenOneMinuteToBegin: true,
+  },
+  followingSelfClockMinutes: {
+    self: 4,
+    lastButOne: 3,
+    lastButTwo: 2,
+    others: 1,
+  },
+  incorrectLoadOrEquipmentFailure: {
+    furtherAttemptAtCorrectWeight: true,
+    extraAttemptAtEndOfRound: true,
+    lastLifterRestMinutes: 3,
+  },
+  notSpecified: [
+    'Компенсационное время для групп из 1–2 атлетов: в документе перечислены только группы 5/4/3 (+1/+2/+3 мин) и общий максимум 3 мин в конце раунда — нет данных, не выводим.',
+    'Точные окна/порядок объявлений спикера после дедлайнов смены первого веса сверх указанных 3 мин / 3 попыток / 1 мин — нет данных, детали на усмотрение организаторов.',
+  ],
+};
+
+/**
+ * Компенсационное время FLIGHTS AND ROUNDS по размеру группы (Armlifting USA
+ * General Rules, edited 12/7/25): групп <6 — 5→1 мин, 4→2 мин, 3→3 мин;
+ * 6+ → 0. Для 1–2 атлетов документ значение не задаёт → null (нет данных;
+ * общий максимум в конце раунда — 3 мин, но конкретное число не выдумываем).
+ */
+export function armliftingFlightsRoundsCompensatoryMinutes(groupSize: number): number | null {
+  const n = Math.floor(Number(groupSize));
+  if (!Number.isFinite(n) || n < 1) return null;
+  if (n >= 6) return 0;
+  if (n === 5) return 1;
+  if (n === 4) return 2;
+  if (n === 3) return 3;
+  return null;
+}
+
+/**
+ * Порядок подъёма в раунде FLIGHTS AND ROUNDS: по заявленному весу (по
+ * возрастанию, rising bar); при равном весе — меньший номер жребия (lot number),
+ * вытянутый на взвешивании, поднимает первым. Чистая детерминированная функция.
+ */
+export function compareArmliftingFlightsRoundsOrder(
+  a: { weightKg: number; lotNumber: number },
+  b: { weightKg: number; lotNumber: number },
+): number {
+  const wa = Number.isFinite(Number(a?.weightKg)) ? Number(a.weightKg) : Number.POSITIVE_INFINITY;
+  const wb = Number.isFinite(Number(b?.weightKg)) ? Number(b.weightKg) : Number.POSITIVE_INFINITY;
+  if (wa !== wb) return wa < wb ? -1 : 1;
+  const la = Number.isFinite(Number(a?.lotNumber)) ? Number(a.lotNumber) : Number.POSITIVE_INFINITY;
+  const lb = Number.isFinite(Number(b?.lotNumber)) ? Number(b.lotNumber) : Number.POSITIVE_INFINITY;
+  if (la === lb) return 0;
+  return la < lb ? -1 : 1;
+}
+
+/**
+ * Вес следующей попытки FLIGHTS AND ROUNDS при минутном лимите заявки
+ * (Armlifting USA General Rules, edited 12/7/25):
+ *  - заявка передана → берётся заявленный вес;
+ *  - заявки нет после успешной (или с неизвестным исходом) предыдущей попытки →
+ *    +2.5 кг (5 lb) к предыдущему весу;
+ *  - заявки нет после неудачной попытки (атлет не выбыл) → снаряд грузится на
+ *    прежний (неудачный) вес.
+ * Без веса заявки и без предыдущего веса → null + «нет данных».
+ */
+export function armliftingFlightsRoundsNextAttemptWeight(input: {
+  submittedKg?: number | null;
+  previousAttemptKg?: number | null;
+  previousAttemptSuccess?: boolean | null;
+}): {
+  nextWeightKg: number | null;
+  appliedRule: 'submitted' | 'increment_2_5kg' | 'repeat_failed_weight' | 'none';
+  note: string;
+} {
+  const submitted = Number(input?.submittedKg);
+  if (Number.isFinite(submitted) && submitted > 0) {
+    return {
+      nextWeightKg: Math.round(submitted * 100) / 100,
+      appliedRule: 'submitted',
+      note: 'Заявленный вес передан в течение 1 минуты — грузится он.',
+    };
+  }
+  const prev = Number(input?.previousAttemptKg);
+  if (Number.isFinite(prev) && prev > 0) {
+    if (input?.previousAttemptSuccess === false) {
+      return {
+        nextWeightKg: Math.round(prev * 100) / 100,
+        appliedRule: 'repeat_failed_weight',
+        note: 'Заявки нет после неудачной попытки (не выбыл) — снаряд грузится на прежний (неудачный) вес (General Rules, Flights and Rounds).',
+      };
+    }
+    return {
+      nextWeightKg: Math.round((prev + 2.5) * 100) / 100,
+      appliedRule: 'increment_2_5kg',
+      note: 'Заявки нет в течение 1 минуты — +2.5 кг (5 lb) к следующей попытке (General Rules, Flights and Rounds).',
+    };
+  }
+  return {
+    nextWeightKg: null,
+    appliedRule: 'none',
+    note: 'Нет данных: нужен заявленный вес или предыдущая попытка.',
+  };
+}
+
 /** Armlifting USA - General Rules (Google Doc, edited 12/7/25): concise verified summary. */
 export const ARMLIFTING_USA_2026_GENERAL_RULES: readonly string[] = [
   'Age divisions (calendar years): Open from the day the athlete turns 13; Teen from 13 through the full calendar year of age 19; Master I 50–59, Master II 60–69, Master III 70–79, Master IV 80+. "Novice" is mentioned but not defined.',
   'Weight classes: Men 60, 70, 80, 90, 100, 110, 125, 125+ kg; Women 55, 60, 70, 80, 90, 100, 100+ kg; organizers may combine classes.',
-  'Formats: LAST MAN STANDING (opening weight mandatory; 1 minute after name called with no limit to tries within that minute; fail = no further attempts), RISING BAR (opening weight then subsequent attempts on success; 4 attempts max if successful; fail = no further attempts), FLIGHTS AND ROUNDS (3 rounds; flights <= 14 athletes; 2nd/3rd attempts submitted within 1 minute; no submission = +2.5 kg (5 lb) on the next attempt).',
+  'Formats: LAST MAN STANDING (opening weight mandatory; 1 minute after name called with no limit to tries within that minute; fail = no further attempts), RISING BAR (opening weight then subsequent attempts on success; 4 attempts max if successful; fail = no further attempts), FLIGHTS AND ROUNDS (3 rounds in flights by weight class if possible, flights <= 14 athletes; groups of approximately equal size may be formed at 10+ lifters in a session and must be formed at 15+; opening attempt for all three lifts declared at weigh-in; 2nd/3rd attempts submitted within 1 minute of completing the preceding attempt — clock starts when lights activate; no submission = +2.5 kg (5 lb) increase on the next attempt, or the failed weight if the previous attempt failed and the lifter is not eliminated; 2nd-round weights cannot be changed; one change of the first attempt per lift is allowed (higher or lower), and up to two changes of the third-round deadlift attempt before the lifter is called to the loaded bar; lifting order within a round by chosen weight on a rising bar, equal weights broken by the lowest lot number drawn at weigh-in; no lowering the bar within a round except corrected loading errors at round end; compensatory time for groups under 6 lifters: 5 = +1 min, 4 = +2 min, 3 = +3 min, max 3 min at the end of a round, then reload and 1 minute to begin; lifters following themselves have 4 minutes on the clock, last-but-one 3 min, last-but-two 2 min, others 1 min; faulty loading/spotter/equipment failure grants a further attempt at the correct weight at the end of the round, with 3 min rest for the last lifter).',
   'Wrist wraps are NOT allowed in all disciplines; ordinary chalk (magnesium carbonate) may be used on hands; no implement may be supported by the body; no hitching to lockout; downward movement requires a restart if time permits.',
   'World records: minimum increment 0.25 kg or 0.1 lb; calibrated or weighed plates required for records. No video protest or challenge of a referee decision is allowed in any discipline.',
   'Traditional disciplines: Round = DOH Axle DL/rolling handle or similar; Rectangle = Saxon Bar/pinch block; Vertical = Rogue Grandfather Clock/Anvil; Hub, Silver Bullet, or a medley may be added.',
@@ -1705,6 +1911,7 @@ const ARMLIFTING_USA_RULES: ArmliftingUsaRuleset = {
   protocols: ARMLIFTING_USA_PROTOCOLS,
   globalRulesDefined: true,
   generalRules: ARMLIFTING_USA_2026_GENERAL_RULES,
+  flightsAndRounds: ARMLIFTING_USA_2026_FLIGHTS_AND_ROUNDS,
   sourceSections: [
     'Armlifting USA - General Rules (edited 12/7/25)',
     '2026 World Championships event information',
@@ -1767,7 +1974,8 @@ export const ARMLIFTING_USA_2026_SNAPSHOT: RulebookSnapshot = {
     'Scope: only the cited verified rules are encoded (concise General Rules summary + the listed 2026 Worlds / 2026 World Super Series event protocols); rules, divisions, formats or events not covered by these cited documents are not inferred.',
     'Retrieval: live armliftingusa.com/rules stalled on 2026-12-19; official pages were read from Wayback snapshots archived 2026-09-05 (rules page, 2026 World Championships, 2026 World Super Series Rules), and the linked official Google Docs/Drive PDFs (General Rules Google Doc edited 12/7/25 and per-implement rules) were fetched live on 2026-12-19.',
     'Organizers may combine weight classes; Super Series hosts must disclose if the number of attempts is limited, and weight increases have no minimum unless the host discloses a limit.',
-    'Not encoded: full contest-running procedure, scoring beyond the cited medley notes, Armlifting USA eligibility/registration categories, records leaderboards or host-specific substitutions. "Novice" is mentioned in the General Rules but is not defined.',
+    'Not encoded: contest-running details outside the cited General Rules clauses (e.g. referee mechanics, Strongman LMS exception, bench-press single-lift notes), overall Silver Bullet table mechanics beyond the summary, Armlifting USA eligibility/registration categories, records leaderboards or host-specific substitutions. "Novice" is mentioned in the General Rules but is not defined.',
+    'FLIGHTS AND ROUNDS (General Rules, edited 12/7/25, live 2026-12-19): structured rules encode 3 rounds, flights <= 14, group formation at 10+ (may) / 15+ (must), 1-minute 2nd/3rd attempt submission, +2.5 kg (5 lb) on a missed submission (or the failed weight after an unsuccessful attempt when not eliminated), one first-attempt change (higher or lower), two third-round deadlift changes before being called to the loaded bar, order by chosen weight on a rising bar with ties by lowest lot number drawn at weigh-in, and compensatory time for groups of 5 (+1 min), 4 (+2 min), 3 (+3 min) with a 3-minute maximum at the end of a round. Compensatory time for groups of 1–2 lifters is not specified in the document (нет данных) and is not inferred. The source writes the increment as "2.5kg (5#)" and mixes powerlifting-style bar/bench-press clauses; these are encoded as written without assuming applicability beyond organizers’ instructions.',
     'Master (division/world) vs individual leaderboard conflicts are not rulebook data and are not encoded; no records-page leaderboard was found for the Blue Fat Gripz DOH event.',
     'Archived 2026-09-05 snapshots may lag later edits and each protocol lists its own sourceSections; event-specific formats are not merged across documents (e.g. Worlds 2"x5" Saxon Medley vs Super Series 3"x4" Saxon Bar DL; the Worlds 60mm Axle document states no multiple-attempts clause and no miss consequence, so no consequence is inferred).',
     'The app models Worlds 60mm Axle as one max lift within 60 s (mode one_minute_max, maxAttempts 1); that single-attempt shape is an app model — the source only specifies 60 seconds to complete the lift after the athlete is called and gives no multiple-attempts procedure.',

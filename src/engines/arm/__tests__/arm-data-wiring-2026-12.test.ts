@@ -611,6 +611,18 @@ describe('волна 20 · effectiveArmWorkMax: порядок слияния', 
   });
 });
 
+describe('волна 21 · hubKg в bench (канон hub → grip_pinch)', () => {
+  it('effectiveArmWorkMax: hubKg и pinchKg делят grip_pinch через min', () => {
+    expect(effectiveArmWorkMax({ bench: { hubKg: 28 } }).grip_pinch).toBe(28);
+    expect(effectiveArmWorkMax({ bench: { pinchKg: 35, hubKg: 28 } }).grip_pinch).toBe(28);
+    expect(effectiveArmWorkMax({ bench: { pinchKg: 25, hubKg: 28 } }).grip_pinch).toBe(25);
+  });
+  it('buildArmPlan с bench.hubKg сохраняет bench в inputSnapshot', () => {
+    const p = make({ workMax: {}, bench: { hubKg: 28 } });
+    expect((p as any).inputSnapshot?.bench?.hubKg).toBe(28);
+  });
+});
+
 describe('волна 20 · детерминизм с новыми входами', () => {
   it('повторная сборка с painMonitor/acwrDangerMuscles/mevCalibration/adaptiveTaper/workMaxByExercise совпадает', () => {
     const mevCalibration = {

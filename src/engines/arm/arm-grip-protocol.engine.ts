@@ -43,7 +43,10 @@ export function injectGripProtocol(plan: any, kind: GripProtocolKind, opts: Grip
   const wantPhase = kind === 'over' ? 'peaking' : 'intensification';
   // Wave-9 fix: пик-протокол живёт в пиковой неделе (там низко — гарды проходят);
   // sim-неделя исключена явно (у неё своя процедура, не ломать).
-  const isSim = (w: any) => String(w.note || '').includes('Contest-sim');
+  const isSim = (w: any) => {
+    const note = String(w.note || '');
+    return note.includes('[arm-taper:sim]') || note.includes('Симуляция старта') || note.includes('Contest-sim');
+  };
   const week =
     weeks.find((w: any) => w.phase === wantPhase && !w.deload && !isSim(w)) ||
     weeks.find((w: any) => w.phase === 'intensification' && !w.deload && !isSim(w)) ||
@@ -54,7 +57,11 @@ export function injectGripProtocol(plan: any, kind: GripProtocolKind, opts: Grip
   let hostSess: any = null;
   for (const s of week.sessions || []) {
     host = (s.exercises || []).find(
-      (e: any) => e.muscle === muscle && !/Overcrush-протокол|Negatives-протокол/.test(String(e.comment || '')),
+      (e: any) =>
+        e.muscle === muscle &&
+        !/Протокол пережима в пике|Протокол негативов|Overcrush-протокол|Negatives-протокол/.test(
+          String(e.comment || ''),
+        ),
     );
     if (host) {
       hostSess = s;
@@ -112,14 +119,14 @@ export function injectGripProtocol(plan: any, kind: GripProtocolKind, opts: Grip
     provenanceSource: `arm-grip-protocol:${kind}`,
     comment:
       kind === 'over'
-        ? 'Overcrush-протокол пика: 3×3 hold 8–12с, 1 max-попытка главным событием.'
-        : 'Negatives-протокол: 4×3, эксцентрик 5с.',
+        ? 'Протокол пережима в пике: 3×3 удержание 8–12с, 1 макс-попытка главным событием.'
+        : 'Протокол негативов: 4×3, эксцентрик 5с.',
   };
   hostSess.exercises.splice(idx, 1, proto);
   const note =
     kind === 'over'
-      ? `Grip-протокол: overcrush вместо «${host.name}» (${hostSess.sessionTag}, нед ${week.week}).`
-      : `Grip-протокол: negatives вместо «${host.name}» (${hostSess.sessionTag}, нед ${week.week}).`;
+      ? `Grip-протокол: пережим вместо «${host.name}» (${hostSess.sessionTag}, нед ${week.week}).`
+      : `Grip-протокол: негативы вместо «${host.name}» (${hostSess.sessionTag}, нед ${week.week}).`;
   if (!Array.isArray(copy.rationale)) copy.rationale = [];
   copy.rationale.push(note);
   return { plan: copy, injected: true, note };

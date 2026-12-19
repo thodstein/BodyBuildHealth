@@ -11,7 +11,8 @@ const BASE: any = {
   weeks: 6,
 };
 
-const vol = (wk: any) => wk.sessions.reduce((a: number, s: any) => a + s.exercises.reduce((aa: number, e: any) => aa + e.sets, 0), 0);
+const vol = (wk: any) =>
+  wk.sessions.reduce((a: number, s: any) => a + s.exercises.reduce((aa: number, e: any) => aa + e.sets, 0), 0);
 
 describe('arm TOP wave-4 sim-apply', () => {
   it('абсолютная цель 50% базы, остальные целы, маркер тейпера', () => {
@@ -19,7 +20,11 @@ describe('arm TOP wave-4 sim-apply', () => {
     const r = applyContestSimToPlan(p, { level: 'intermediate' });
     expect(r.applied).toBe(true);
     expect(r.plan.weeks.length).toBe(p.weeks.length);
-    const baseAvg = p.weeks.slice(0, -1).filter((w: any) => !w.deload).reduce((a: number, w: any) => a + vol(w), 0) /
+    const baseAvg =
+      p.weeks
+        .slice(0, -1)
+        .filter((w: any) => !w.deload)
+        .reduce((a: number, w: any) => a + vol(w), 0) /
       Math.max(1, p.weeks.slice(0, -1).filter((w: any) => !w.deload).length);
     const lastVol = vol(r.plan.weeks[r.plan.weeks.length - 1]);
     expect(lastVol).toBeLessThanOrEqual(Math.ceil(baseAvg * 0.5) + 2); // допуск округления до мин 1
@@ -33,13 +38,18 @@ describe('arm TOP wave-4 sim-apply', () => {
       expect(s.character).toBe('техника');
       for (const e of s.exercises) {
         expect(e.workSets.length).toBe(e.sets);
-        expect(String(e.comment)).toMatch(/Contest-sim/);
+        expect(String(e.comment)).toMatch(/Симуляция старта/);
       }
     }
-    expect(r.plan.rationale.join(' ')).toMatch(/Contest-sim/);
+    expect(r.plan.rationale.join(' ')).toMatch(/Симуляция старта/);
   });
   it('armlifting даёт попытки', () => {
-    const p: any = buildArmPlan({ ...BASE, discipline: 'armlifting', patternId: 'grip_3_support', workMax: { grip_support: 100 } });
+    const p: any = buildArmPlan({
+      ...BASE,
+      discipline: 'armlifting',
+      patternId: 'grip_3_support',
+      workMax: { grip_support: 100 },
+    });
     const r = applyContestSimToPlan(p, { discipline: 'armlifting', targetKg: 100 });
     expect(r.attempts).toEqual([90, 96, 102]);
   });
@@ -47,12 +57,13 @@ describe('arm TOP wave-4 sim-apply', () => {
     const p: any = buildArmPlan({ ...BASE, weeks: 1 });
     const r = applyContestSimToPlan(p, {});
     expect(r.applied).toBe(false);
+    expect(r.warning).toMatch(/Симуляция старта пропущена/);
     expect(r.warning).toMatch(/короче 2 недель/);
   });
   it('билдер с contestSim применяет sim', () => {
     const p: any = buildArmPlan({ ...BASE, contestSim: true });
     const last = p.weeks[p.weeks.length - 1];
     expect(last.taper).toBe(true);
-    expect(String(last.note || '')).toMatch(/Contest-sim/);
+    expect(String(last.note || '')).toMatch(/Симуляция старта/);
   });
 });

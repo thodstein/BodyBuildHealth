@@ -217,7 +217,7 @@ export function diagnoseArmlift(i: ArmliftDiagInput): ArmliftDiagnosis {
         cause: 'strength',
         confidence: 'low',
         title: TITLES.crush,
-        cues: ['CoC: warm 10–12 → work 5–7 до отказа 1–3 сета → негативы'],
+        cues: ['CoC: разминка 10–12 → рабочий 5–7 до отказа 1–3 сета → негативы'],
         ruleNote: 'Не закрыл — пик crush (нужен уровень CoC для уверенности).',
       };
     }
@@ -254,11 +254,10 @@ export function diagnoseArmlift(i: ArmliftDiagInput): ArmliftDiagnosis {
   }
   if (fp === 'lockout') {
     // 1 с контроля до down-сигнала требуют живые правила IronMind (сверено 2026-12-19):
-    // Rolling Thunder, Apollon Axle, IronMind Hub. IronMind Block в приложении не
-    // моделируется: pinch_block — обобщённый блок хаба (80/45, не WR IronMind Block
-    // 51.40/31.55), поэтому у него и у AUSA-линейки/открытых классов — down-сигнал
-    // без счёта 1 с.
-    const ironMindLockout = new Set(['rolling_thunder', 'apollon_axle', 'hub']);
+    // Rolling Thunder, Apollon Axle, IronMind Hub и IronMind Block (отдельный имплемент
+    // ironmind_block). pinch_block — обобщённый блок хаба (80/45, не WR IronMind Block
+    // 51.40/31.55), у него и у AUSA-линейки/открытых классов — down-сигнал без счёта 1 с.
+    const ironMindLockout = new Set(['rolling_thunder', 'apollon_axle', 'hub', 'ironmind_block']);
     const lockoutCue = ironMindLockout.has(impl.replace(/_[LR]$/, ''))
       ? 'Локаут: стойка прямо, 1 с контроль до down-сигнала'
       : 'Локаут: стойка прямо, ждать down-сигнал (без счёта 1 с)';

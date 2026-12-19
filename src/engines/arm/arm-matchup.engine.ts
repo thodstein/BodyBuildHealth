@@ -33,6 +33,34 @@ export interface ArmMatchupPlan {
   note: string;
 }
 
+/** Русские подписи стилей/руки/мышц для display-поля note (машинные поля остаются id). */
+const MATCHUP_STYLE_RU: Record<string, string> = {
+  hook: 'хук',
+  toproll: 'топролл',
+  press: 'пресс',
+  balanced: 'сбалансированный',
+  unknown: 'неизвестный',
+};
+
+const MATCHUP_HAND_RU: Record<string, string> = {
+  high: 'высокая рука',
+  low: 'низкая рука',
+  neutral: 'нейтральная рука',
+  unknown: 'неизвестно',
+};
+
+const MATCHUP_MUSCLE_RU: Record<string, string> = {
+  supinators: 'супинаторы',
+  wrist_flexors: 'сгибатели кисти',
+  brachialis: 'брахиалис',
+  back_pressure: 'тяга на себя',
+  pronators: 'пронаторы',
+  risers: 'разгибатели пальцев',
+  brachioradialis: 'брахиорадиалис',
+  side_pressure: 'боковое давление',
+  shoulder_stab: 'стабилизаторы плеча',
+};
+
 function normStyle(v: unknown): MatchupOppStyle {
   const s = String(v || 'unknown').toLowerCase();
   if (s === 'hook' || s === 'inside_hook' || s === 'хук') return 'hook';
@@ -56,7 +84,9 @@ function normMy(v: unknown): MatchupMyStyle {
 }
 
 /** Базовый контр-план по стилю оппонента (без учёта руки/веса). */
-function baseCounter(opp: MatchupOppStyle): Pick<ArmMatchupPlan, 'threat' | 'priorityMuscles' | 'drills' | 'avoid' | 'gameplan'> {
+function baseCounter(
+  opp: MatchupOppStyle,
+): Pick<ArmMatchupPlan, 'threat' | 'priorityMuscles' | 'drills' | 'avoid' | 'gameplan'> {
   switch (opp) {
     case 'hook':
       return {
@@ -87,10 +117,10 @@ function baseCounter(opp: MatchupOppStyle): Pick<ArmMatchupPlan, 'threat' | 'pri
         threat: 'Пресс: side pressure + вес тела вперёд, финишёр (опасен при неправильном угле).',
         priorityMuscles: ['back_pressure', 'side_pressure', 'shoulder_stab', 'wrist_flexors'],
         drills: ['lat_drag_belt', 'cable_side_pressure', 'internal_rotation_band', 'isometric_table_pushdown_10s'],
-        avoid: ['Ранний all-in вбок без hand control', 'открытые углы под нагрузкой'],
+        avoid: ['Ранний all-in вбок без контроля кисти', 'открытые углы под нагрузкой'],
         gameplan: [
           'Не давать занять центр: back pressure + drag, не press в ответ.',
-          'Side только поверх hand control: сначала cup/pron, затем бок (Ezreal).',
+          'Side только поверх контроля кисти: сначала cup/pron, затем бок (Ezreal).',
           'Держать closed-arm: кисть/локоть внутри линии плеча, глаза на кисти (GoldenGrip).',
         ],
       };
@@ -103,7 +133,7 @@ function baseCounter(opp: MatchupOppStyle): Pick<ArmMatchupPlan, 'threat' | 'pri
         gameplan: [
           'Готовить переходы: pron↔sup и cup в каждой неделе (баланс ≤1.5×).',
           'Слабую линию держать по правилу взаимозависимости Кузнецова (слабые пучки тормозят сильные).',
-          'Table sessions ≥50%: умеренная/тяжёлая/стресс недели 3/2/1.',
+          'Сессии за столом ≥50%: умеренная/тяжёлая/стресс недели 3/2/1.',
         ],
       };
     default:
@@ -136,18 +166,20 @@ export function profileOpponent(input: ArmMatchupInput = {}): ArmMatchupPlan {
   for (const m of base.priorityMuscles) volumePatch[m] = 1.25;
   // Коррекция под руку оппонента (Grokipedia high vs low hand)
   if (hand === 'high') {
-    gameplan.push('High-hand: выигрывает leverage — отвечать rise + пронация, не тянуться вверх плечом.');
+    gameplan.push('Высокая рука: выигрывает leverage — отвечать rise + пронация, не тянуться вверх плечом.');
     volumePatch['risers'] = Math.max(volumePatch['risers'] || 1, 1.25);
     volumePatch['pronators'] = Math.max(volumePatch['pronators'] || 1, 1.2);
   } else if (hand === 'low') {
-    gameplan.push('Low-hand: агрессивная ротация — держать closed-arm, встречать супинацией+cup.');
+    gameplan.push('Низкая рука: агрессивная ротация — держать closed-arm, встречать супинацией+cup.');
     volumePatch['supinators'] = Math.max(volumePatch['supinators'] || 1, 1.25);
     volumePatch['wrist_flexors'] = Math.max(volumePatch['wrist_flexors'] || 1, 1.2);
   }
   // Вес оппонента: тяжелее → drain-стратегия Larratt (длинные сеты, изометрия), легче → скорость
   const dw = Number(input.weightDeltaKg ?? 0);
   if (Number.isFinite(dw) && dw >= 5) {
-    gameplan.push(`Оппонент +${dw} кг: drain — длинные pronation+rising сеты, статика в позиции срыва, не взрывать старт.`);
+    gameplan.push(
+      `Оппонент +${dw} кг: drain — длинные pronation+rising сеты, статика в позиции срыва, не взрывать старт.`,
+    );
     avoid.push('Взрывной старт в лоб против более тяжёлого');
   } else if (Number.isFinite(dw) && dw <= -5) {
     gameplan.push(`Оппонент ${dw} кг: скорость — быстрый старт, F100-линия, короткий пиковый цикл.`);
@@ -158,10 +190,18 @@ export function profileOpponent(input: ArmMatchupInput = {}): ArmMatchupPlan {
     volumePatch['risers'] = Math.max(volumePatch['risers'] || 1, 1.15);
   }
   // Мой стиль vs его: подсказка перехода
-  if (my === 'hook' && opp === 'toproll') gameplan.push('Хук vs топролл: нейтрализуй leverage — супинация+cup, не давай раскрыть кисть.');
-  if (my === 'toproll' && opp === 'hook') gameplan.push('Топролл vs хук: классический эквалайзер — pronation+rise поверх, атака пальцев.');
-  if (my === 'press' && opp !== 'press') gameplan.push('Пресс — финиш: сначала hand+back, бок только по выигранной позиции.');
-  const note = `Матчап ${my} vs ${opp}${hand !== 'unknown' ? ` (${hand}-hand)` : ''}: приоритет ${base.priorityMuscles.slice(0, 2).join('+')}.`;
+  if (my === 'hook' && opp === 'toproll')
+    gameplan.push('Хук против топролла: нейтрализуй leverage — супинация+cup, не давай раскрыть кисть.');
+  if (my === 'toproll' && opp === 'hook')
+    gameplan.push('Топролл против хука: классический эквалайзер — pronation+rise поверх, атака пальцев.');
+  if (my === 'press' && opp !== 'press')
+    gameplan.push('Пресс — финиш: сначала кисть + тяга, бок только по выигранной позиции.');
+  const note = `${MATCHUP_STYLE_RU[my] || my} / ${MATCHUP_STYLE_RU[opp] || opp}${
+    hand !== 'unknown' ? ` (${MATCHUP_HAND_RU[hand] || hand})` : ''
+  }; приоритет — ${base.priorityMuscles
+    .slice(0, 2)
+    .map((m) => MATCHUP_MUSCLE_RU[m] || m)
+    .join(' + ')}.`;
   return {
     oppStyle: opp,
     oppHand: hand,

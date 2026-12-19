@@ -2,7 +2,8 @@
  * arm-constructor-wave14-2026-12.test.tsx — wave 14 (ARM-конструктор):
  *  - загрузка варианта и импорт JSON проходят normalizeImportedArmPlan +
  *    refreshArmPlanSnapshot: без валидации план не применяется/не персистится;
- *  - импорт сырого плана без repsRange не роняет рендер, sets === workSets.length;
+ *  - импорт сырого плана без repsRange не роняет рендер, repsRange не выдумывается
+ *    (UI показывает «—»), sets === workSets.length;
  *  - restoreUiFromSnapshot сбрасывает stale-поля формы, если снимок отсутствует;
  *  - source-guards: planDash в useMemo, нет swallow ошибки refresh в импорте.
  */
@@ -126,7 +127,7 @@ describe('ARM wave 14: source-guard', () => {
 });
 
 describe('ARM wave 14: normalizeImportedArmPlan', () => {
-  it('чинит repsRange/sets/workSets/safetyWarnings/rationale и отбрасывает непригодное', () => {
+  it('чинит sets/workSets/safetyWarnings/rationale, не выдумывает repsRange и отбрасывает непригодное', () => {
     const bad = normalizeImportedArmPlan({
       pattern: { name: 'N' },
       weeks: [
@@ -146,7 +147,8 @@ describe('ARM wave 14: normalizeImportedArmPlan', () => {
     if (bad.ok) {
       const ex = bad.plan.weeks[0].sessions[0].exercises[0];
       expect(bad.plan.weeks[0].week).toBe(1);
-      expect(ex.repsRange).toEqual([6, 8]);
+      // Wave 21 (P3 #19): отсутствующий repsRange не заменяется дефолтом [6,8].
+      expect(ex.repsRange).toBeUndefined();
       expect(ex.sets).toBe(3);
       expect(ex.workSets).toHaveLength(3);
       expect(ex.sets).toBe(ex.workSets.length);
@@ -168,7 +170,7 @@ describe('ARM wave 14: normalizeImportedArmPlan', () => {
     expect(normalizeImportedArmPlan({ weeks: [{ week: 1, sessions: [] }] }).ok).toBe(false);
   });
 
-  it('гигантские sets/workSets ограничиваются 50 (не вешают WebView), >52 недель отклоняется', () => {
+  it('гигантские sets/workSets ограничиваются 200 с предупреждением (не вешают WebView), >52 недель отклоняется', () => {
     const huge = normalizeImportedArmPlan({
       pattern: { name: 'Huge' },
       weeks: [
@@ -181,13 +183,52 @@ describe('ARM wave 14: normalizeImportedArmPlan', () => {
     expect(huge.ok).toBe(true);
     if (huge.ok) {
       const ex = huge.plan.weeks[0].sessions[0].exercises[0];
-      expect(ex.sets).toBe(50);
-      expect(ex.workSets).toHaveLength(50);
+      expect(ex.sets).toBe(200);
+      expect(ex.workSets).toHaveLength(200);
+      expect(huge.plan.safetyWarnings.join(' ')).toMatch(/ограничено до 200/);
     }
     const manyWeeks = Array.from({ length: 53 }, (_, i) => ({ week: i + 1, sessions: [] }));
     const tooMany = normalizeImportedArmPlan({ pattern: { name: 'Many' }, weeks: manyWeeks });
     expect(tooMany.ok).toBe(false);
     if (!tooMany.ok) expect(tooMany.error).toMatch(/много недель/);
+  });
+
+  it('P3 #19 регрессия: repsRange не выдумывается (частичный/битый/изометрия), 80 сетов не режется до 50', () => {
+    const r = normalizeImportedArmPlan({
+      pattern: { name: 'Honest' },
+      weeks: [
+        {
+          week: 1,
+          sessions: [
+            {
+              exercises: [
+                { name: 'NoRange', sets: 1 },
+                { name: 'IsoNoRange', sets: 1, isStatic: true },
+                { name: 'BadRange', sets: 1, repsRange: 'oops' },
+                { name: 'ZeroRange', sets: 1, repsRange: [0, 0] },
+                { name: 'OneBound', sets: 1, repsRange: [10] },
+                { name: 'Reversed', sets: 1, repsRange: [12, 8] },
+                { name: 'Pair', sets: 1, repsRange: ['6', '8'] },
+                { name: 'Eighty', sets: 80, workSets: [] },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const ex = r.plan.weeks[0].sessions[0].exercises;
+    expect(ex[0].repsRange).toBeUndefined();
+    expect(ex[1].repsRange).toBeUndefined();
+    expect(ex[2].repsRange).toBeUndefined();
+    expect(ex[3].repsRange).toBeUndefined();
+    expect(ex[4].repsRange).toEqual([10, 10]);
+    expect(ex[5].repsRange).toEqual([12, 12]);
+    expect(ex[6].repsRange).toEqual([6, 8]);
+    expect(ex[7].sets).toBe(80);
+    expect(ex[7].workSets).toHaveLength(80);
+    expect(r.plan.safetyWarnings).toEqual([]);
   });
 
   it('строковые списки: null/объекты/бросающий toString не дают «null» и не роняют', () => {
@@ -265,10 +306,10 @@ describe('ARM wave 14: загрузка варианта', () => {
     expect(loaded.metrics).toBeTruthy();
     expect(loaded.planSnapshotId).toBeTruthy();
     const ex = loaded.weeks[0].sessions[0].exercises[0];
-    expect(ex.repsRange).toEqual([6, 8]);
+    expect(ex.repsRange).toBeUndefined();
     expect(ex.sets).toBe(ex.workSets.length);
     expect(document.body.textContent || '').toContain('VariantX');
-    expect(document.body.textContent || '').toContain('3×6-8');
+    expect(document.body.textContent || '').toContain('3×—-—');
 
     // blocked-вариант: снимок строится при загрузке → export gate реально блокирует.
     fireEvent.click(screen.getByRole('button', { name: '📤 Экспорт' }));
@@ -351,11 +392,11 @@ describe('ARM wave 14: импорт JSON-плана', () => {
     expect(plan.validation).toBeTruthy();
     expect(plan.planSnapshotId).toBeTruthy();
     const ex = plan.weeks[0].sessions[0].exercises[0];
-    expect(ex.repsRange).toEqual([6, 8]);
+    expect(ex.repsRange).toBeUndefined();
     expect(ex.sets).toBe(ex.workSets.length);
     expect(ex.workSets).toHaveLength(3);
     expect(document.body.textContent || '').toContain('RawPat');
-    expect(document.body.textContent || '').toContain('3×6-8');
+    expect(document.body.textContent || '').toContain('3×—-—');
   }, 30000);
 
   it('структурно непригодный план отклоняется, хранилище не тронуто', async () => {
@@ -407,7 +448,7 @@ describe('ARM wave 14: restoreUiFromSnapshot сбрасывает stale-форм
     openSec(/Именной цикл/);
     const picker = document.querySelector('[data-arm="cycle-picker"]') as HTMLElement | null;
     expect(picker, 'cycle-picker').toBeTruthy();
-    const cycleItem = picker!.querySelector<HTMLElement>('[role="button"][aria-label^="Цикл "]');
+    const cycleItem = picker!.querySelector<HTMLElement>('button[aria-label^="Цикл "]');
     expect(cycleItem, 'элемент цикла').toBeTruthy();
     fireEvent.click(cycleItem!);
     expect(cycleItem!.getAttribute('aria-pressed')).toBe('true');

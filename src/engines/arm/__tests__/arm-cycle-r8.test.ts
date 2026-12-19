@@ -100,13 +100,27 @@ describe('arm-cycle-r8 (weekly pct + table floor)', () => {
     for (const wk of p.weeks)
       for (const s of wk.sessions) for (const e of s.exercises) expect(e.sets).toBe(e.workSets.length);
   });
-  it('table-floor: kuznica (2×) дотягивает Support до TableTech', () => {
-    const p: any = finalizeArmPlan(handPlan('armwrestling', { cycleId: 'kuznica_6_8' }), { level: 'intermediate' });
+  it('table-floor: kuznica (2×) дотягивает Support до TableTech (цикл применён по согласию)', () => {
+    // Волна 21 (review): non-exact цикл без согласия — generic-план, floor не наш;
+    // применённый цикл (здесь consent) даёт минимум столовых сессий как раньше.
+    const p: any = finalizeArmPlan(handPlan('armwrestling', { cycleId: 'kuznica_6_8', cycleConsent: true }), {
+      level: 'intermediate',
+    });
     for (const wk of p.weeks) {
       expect(wk.sessions.filter((s: any) => s.tableTime).length).toBeGreaterThanOrEqual(2);
       expect(wk.sessions.some((s: any) => s.sessionTag === 'TableTech')).toBe(true);
     }
     expect(p.rationale.some((l: string) => /цикл .* просит стол/.test(l))).toBe(true);
+
+    // Без согласия/не exact — floor цикла не применяется (review P1 #3).
+    const generic: any = finalizeArmPlan(handPlan('armwrestling', { cycleId: 'kuznica_6_8' }), {
+      level: 'intermediate',
+    });
+    for (const wk of generic.weeks) {
+      expect(wk.sessions.filter((s: any) => s.tableTime).length).toBe(1);
+      expect(wk.sessions.some((s: any) => s.sessionTag === 'TableTech')).toBe(false);
+    }
+    expect(generic.rationale.some((l: string) => /просит стол/.test(l))).toBe(false);
   });
   it('table-floor: без цикла Support не трогается (байт-в-байт)', () => {
     const p: any = finalizeArmPlan(handPlan('armwrestling', {}), { level: 'intermediate' });
@@ -117,7 +131,9 @@ describe('arm-cycle-r8 (weekly pct + table floor)', () => {
     expect(p.rationale.some((l: string) => /просит стол/.test(l))).toBe(false);
   });
   it('table-floor: чистый armlifting скипается (стол другой природы)', () => {
-    const p: any = finalizeArmPlan(handPlan('armlifting', { cycleId: 'kuznica_6_8' }), { level: 'intermediate' });
+    const p: any = finalizeArmPlan(handPlan('armlifting', { cycleId: 'kuznica_6_8', cycleConsent: true }), {
+      level: 'intermediate',
+    });
     for (const wk of p.weeks) {
       expect(wk.sessions.some((s: any) => s.sessionTag === 'TableTech')).toBe(false);
     }

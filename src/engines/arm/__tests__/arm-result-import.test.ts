@@ -8,7 +8,10 @@ import {
 import { loadPlatformLog } from '../arm-platform.engine';
 
 describe('arm-result-import', () => {
-  beforeEach(() => { localStorage.clear(); localStorage.setItem('he_arm_consent_v1', '1'); });
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('he_arm_consent_v1', '1');
+  });
 
   it('normalizeArmImplement: алиасы и мусор', () => {
     expect(normalizeArmImplement('RT')).toBe('rolling_thunder');
@@ -16,6 +19,11 @@ describe('arm-result-import', () => {
     expect(normalizeArmImplement('Axle')).toBe('apollon_axle');
     expect(normalizeArmImplement('Saxon')).toBe('saxon_bar');
     expect(normalizeArmImplement('CoC')).toBe('coc_gripper');
+    expect(normalizeArmImplement('IronMind Block')).toBe('ironmind_block');
+    expect(normalizeArmImplement('ironmind_block')).toBe('ironmind_block');
+    expect(normalizeArmImplement('im_block')).toBe('ironmind_block');
+    expect(normalizeArmImplement('block')).toBe('ironmind_block');
+    expect(normalizeArmImplement('pinch')).toBe('pinch_block');
     expect(normalizeArmImplement('канат')).toBeNull();
     expect(normalizeArmImplement('')).toBeNull();
   });
@@ -42,9 +50,11 @@ describe('arm-result-import', () => {
   it('JSON: битый файл / нет попыток / неизвестный снаряд — честные ошибки', () => {
     expect(parseArmResultJson('{oops').errors[0]).toMatch(/не читается как JSON/);
     const noAttempts = parseArmResultJson(JSON.stringify({ implement: 'saxon_bar' }));
-    expect(noAttempts.errors.some(e => /нет списка попыток/.test(e))).toBe(true);
-    const badImpl = parseArmResultJson(JSON.stringify({ implement: 'канат', attempts: [{ weightKg: 100, success: true }] }));
-    expect(badImpl.errors.some(e => /не распознан/.test(e))).toBe(true);
+    expect(noAttempts.errors.some((e) => /нет списка попыток/.test(e))).toBe(true);
+    const badImpl = parseArmResultJson(
+      JSON.stringify({ implement: 'канат', attempts: [{ weightKg: 100, success: true }] }),
+    );
+    expect(badImpl.errors.some((e) => /не распознан/.test(e))).toBe(true);
     expect(badImpl.entries).toEqual([]);
   });
 
@@ -64,12 +74,7 @@ describe('arm-result-import', () => {
   });
 
   it('CSV: четыре колонки со снарядом и три без; промахи распознаются', () => {
-    const raw = [
-      'снаряд,попытка,вес,результат',
-      'RT,1,100,промах',
-      'RT,2,107.5,1',
-      '3,110,0',
-    ].join('\n');
+    const raw = ['снаряд,попытка,вес,результат', 'RT,1,100,промах', 'RT,2,107.5,1', '3,110,0'].join('\n');
     const res = parseArmResultCsv(raw, '');
     expect(res.implement).toBe('rolling_thunder');
     expect(res.entries).toEqual([
@@ -99,11 +104,16 @@ describe('arm-result-import', () => {
   });
 
   it('applyArmResultImport: попытки попадают в журнал помоста с датой соревнования', () => {
-    const res = parseArmResultJson(JSON.stringify({
-      date: '2026-09-20',
-      implement: 'rolling_thunder',
-      attempts: [{ attempt: 1, weightKg: 100, success: false }, { attempt: 2, weightKg: 110, success: true }],
-    }));
+    const res = parseArmResultJson(
+      JSON.stringify({
+        date: '2026-09-20',
+        implement: 'rolling_thunder',
+        attempts: [
+          { attempt: 1, weightKg: 100, success: false },
+          { attempt: 2, weightKg: 110, success: true },
+        ],
+      }),
+    );
     const log = applyArmResultImport(res);
     expect(log).toHaveLength(2);
     expect(log[0].date).toBe('2026-09-20');

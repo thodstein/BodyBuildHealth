@@ -53,7 +53,7 @@ describe('PRO-5 D1: точки срыва и фолы per-implement', () => {
     expect(failuresFor('zzz').length).toBeGreaterThan(0);
     expect(faultsFor('zzz').length).toBeGreaterThan(0);
   });
-  it('«1 с» локаута — у IronMind-снарядов (RT/Axle/Hub live 2026-12-19), у остальных правил 1с нет', () => {
+  it('«1 с» локаута — у IronMind-снарядов (RT/Axle/Hub/Block live 2026-12-19), у остальных правил 1с нет', () => {
     const nonIronMind = [
       'saxon_bar',
       'pinch_block',
@@ -77,7 +77,7 @@ describe('PRO-5 D1: точки срыва и фолы per-implement', () => {
       expect(failText, `${impl}: failures`).not.toMatch(/1\s*с/i);
       expect(moveText, `${impl}: movement`).not.toMatch(/1\s*с/i);
     }
-    for (const impl of ['rolling_thunder', 'apollon_axle', 'hub']) {
+    for (const impl of ['rolling_thunder', 'apollon_axle', 'hub', 'ironmind_block']) {
       const lock = failuresFor(impl).find((f) => f.id === 'lockout');
       expect(lock?.label, `${impl}: failures`).toContain('1 с');
       expect(movementFor(impl).find((m) => m.id === 'lockout')?.label, `${impl}: movement`).toContain('1с');
@@ -92,6 +92,7 @@ describe('PRO-5 D8: карта движений', () => {
     'saxon_bar',
     'hub',
     'pinch_block',
+    'ironmind_block',
     'coc_gripper',
     'silver_bullet',
     'excalibur',
@@ -187,8 +188,8 @@ describe('PRO-5 D1: диагноз слабого звена', () => {
     expect(top[0].exId).toMatch(/coc_|silver/);
     expect(top.every((c) => getArmExerciseById(c.exId) != null)).toBe(true);
   });
-  it('локаут: 1 с до down-сигнала у IronMind-снарядов (RT/Axle/Hub); у остальных — down-сигнал без секунды', () => {
-    for (const impl of ['rolling_thunder', 'rolling_thunder_L', 'apollon_axle', 'hub']) {
+  it('локаут: 1 с до down-сигнала у IronMind-снарядов (RT/Axle/Hub/Block); у остальных — down-сигнал без секунды', () => {
+    for (const impl of ['rolling_thunder', 'rolling_thunder_L', 'apollon_axle', 'hub', 'ironmind_block']) {
       const d = diagnoseArmlift({ implement: impl, failurePoint: 'lockout' });
       expect(d.cues.join(' | '), impl).toMatch(/1 с контроль до down-сигнала/);
     }

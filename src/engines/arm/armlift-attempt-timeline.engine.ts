@@ -71,20 +71,14 @@ export function attemptTimelineFor(implement: string): ArmliftTimelinePhase[] {
 }
 
 /** Фаза по точке срыва (id совпадают 1-в-1); setup/down точками срыва не бывают. */
-export function phaseForFailurePoint(
-  implement: string,
-  failurePoint: string,
-): ArmliftTimelinePhase | null {
+export function phaseForFailurePoint(implement: string, failurePoint: string): ArmliftTimelinePhase | null {
   const fp = String(failurePoint || '');
   if (!fp || fp === 'setup' || fp === 'down') return null;
   return attemptTimelineFor(implement).find((ph) => ph.id === fp) || null;
 }
 
 /** Первая фаза таймлайна, содержащая фол; нет — null. */
-export function phaseForFault(
-  implement: string,
-  faultId: string,
-): ArmliftTimelinePhase | null {
+export function phaseForFault(implement: string, faultId: string): ArmliftTimelinePhase | null {
   const fid = String(faultId || '');
   if (!fid) return null;
   return attemptTimelineFor(implement).find((ph) => ph.faultIds.includes(fid)) || null;
@@ -93,9 +87,21 @@ export function phaseForFault(
 /** Все известные снаряды таймлайна (канон — из failure-modes). */
 export function timelineImplements(): ArmliftDiagImplement[] {
   return [
-    'rolling_thunder', 'apollon_axle', 'saxon_bar', 'hub', 'pinch_block',
-    'coc_gripper', 'silver_bullet', 'excalibur', 'raptor_175', 'country_crush',
-    'grandfather_clock', 'anvil', 'saxon_medley', 'fat_gripz',
+    'rolling_thunder',
+    'apollon_axle',
+    'saxon_bar',
+    'hub',
+    'pinch_block',
+    'ironmind_block',
+    'coc_gripper',
+    'silver_bullet',
+    'excalibur',
+    'raptor_175',
+    'country_crush',
+    'grandfather_clock',
+    'anvil',
+    'saxon_medley',
+    'fat_gripz',
   ];
 }
 

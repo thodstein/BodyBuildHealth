@@ -4,11 +4,12 @@
  * Источники (сверено 2026-12-19): живой сайт Armlifting USA на 2026-12-19
  * недоступен (зависает ~14.9KB); страницы — Wayback-снимки 2026-09-05 +
  * прилинкованные официальные Google Docs / Drive PDF / Sheets live 2026-12-19;
- * IronMind live 2026-12-19: RT WR M 130.5 / F 77.2 (Гайдученко 2012), но AUSA
- * Rolling Thunder leaderboard официально даёт W80+ Hafsa Mason 80.0 (классовый
- * лидерборд) — в каноне LADDER_WR оставлено 80.0, см. PLATFORM_WR; Apollon Axle
- * WR 237.5/137.9, Hub WR 44.80/28.51; Fat Gripz DOH — официальное событие
- * Super Series Stage 2, но рекордов/лидерборда нет.
+ * IronMind live 2026-12-19: RT WR M 130.5 / F 77.2 (Гайдученко 22.09.2012);
+ * AUSA Rolling Thunder leaderboard официально даёт W80+ Hafsa Mason 80.0
+ * (классовый лидерборд, не абсолютный WR) — в каноне LADDER_WR 77.2 (как в
+ * PLATFORM_WR); Apollon Axle WR 237.5/137.9, Hub WR 44.80/28.51; IronMind
+ * Block WR 51.40/31.55 — отдельный имплемент, не ступень лестницы; Fat Gripz
+ * DOH — официальное событие Super Series Stage 2, но рекордов/лидерборда нет.
  * ВАЖНО: кроме RT, ступени LADDER_WR — пороговые ориентиры приложения, а не WR
  * (Apollon 210 — устаревший порог, не WR; Saxon и Hub — внутренние ориентиры).
  *
@@ -54,7 +55,7 @@ export const LADDER_GRIP: Record<LadderRung, 'support' | 'pinch' | 'crush' | 'hu
  *
  * ВНИМАНИЕ (честность шкал, P2-13): это НЕ единая WR-таблица помоста.
  *  - `rolling_thunder` — IronMind WR: M 130.5 (Тюкалов 2013) / F 77.2 (Гайдученко 2012);
- *    в LADDER_WR оставлено F 80.0 — AUSA Rolling Thunder leaderboard официально
+ *    в LADDER_WR F 77.2 (как в PLATFORM_WR); AUSA Rolling Thunder leaderboard официально
  *    даёт W80+ Hafsa Mason 80.0 (классовый лидерборд, не абсолютный WR; см. PLATFORM_WR);
  *  - `apollon_axle` 210/110 — устаревший порог приложения, НЕ WR: действующий
  *    IronMind WR 237.5 (M) / 137.9 (F);
@@ -66,18 +67,18 @@ export const LADDER_GRIP: Record<LadderRung, 'support' | 'pinch' | 'crush' | 'hu
  *    сверяйтесь с PLATFORM_WR.
  */
 export const LADDER_SCALE_NOTE =
-  'Лестница: RT — IronMind WR M 130.5 / F 77.2 (live 2026-12-19), но в LADDER_WR оставлено F 80.0 — AUSA RT leaderboard W80+ Hafsa Mason 80.0 (классовый лидерборд, не абсолютный WR); остальные ступени — пороговые ориентиры приложения, а не WR (Apollon 210 — устаревший порог; действующий IronMind WR 237.5/137.9; Saxon и Hub — внутренние ориентиры).';
+  'Лестница: RT — IronMind WR M 130.5 / F 77.2 (live 2026-12-19; AUSA RT leaderboard W80+ Hafsa Mason 80.0 — классовый лидерборд, не абсолютный WR; в LADDER_WR F 77.2); остальные ступени — пороговые ориентиры приложения, а не WR (Apollon 210 — устаревший порог; действующий IronMind WR 237.5/137.9; Saxon и Hub — внутренние ориентиры).';
 
 export const LADDER_WR: Record<LadderRung, { male: number; female: number; unit: 'kg' | 'sec' }> = {
   fat_gripz: { male: 0, female: 0, unit: 'kg' }, // стартер без WR/лидерборда
-  // 80.0 — AUSA Rolling Thunder leaderboard W80+ Hafsa Mason (классовый лидерборд);
-  // IronMind live 2026-12-19 = 77.2 (Гайдученко 2012)
-  rolling_thunder: { male: 130.5, female: 80.0, unit: 'kg' },
+  // IronMind WR M 130.5 / F 77.2 (Гайдученко 22.09.2012, live 2026-12-19);
+  // AUSA W80+ Hafsa Mason 80.0 — классовый лидерборд, не абсолютный WR
+  rolling_thunder: { male: 130.5, female: 77.2, unit: 'kg' },
   // устаревший порог приложения, НЕ WR; IronMind WR 237.5 / 137.9
   apollon_axle: { male: 210, female: 110, unit: 'kg' },
   // внутренний ориентир приложения, НЕ WR; AUSA 3"×4" 142.5/83, 2"×5" 140.6/78 (классовые)
   saxon_bar: { male: 100, female: 55, unit: 'kg' },
-  // порог приложения; канонический IronMind Block WR 51.40/31.55 (см. PLATFORM_WR)
+  // порог приложения; канонический IronMind Block WR 51.40/31.55 — отдельный имплемент ironmind_block (см. PLATFORM_WR)
   pinch_block: { male: 60, female: 32, unit: 'kg' },
   // внутренний ориентир приложения, НЕ WR; IronMind Hub WR 44.80 / 28.51
   hub: { male: 25, female: 14, unit: 'kg' },
@@ -216,7 +217,7 @@ export function cocTripleFor(working: string): {
     warm,
     work: w,
     challenge,
-    note: `CoC: разминка ${warm.join('→') || 'мяч/резина'} 1–2×10–12 → рабочий ${w} 1–3×5–7 в отказ → вызов ${challenge || '—'} партиалы/негативы + expanders.`,
+    note: `CoC: разминка ${warm.join('→') || 'мяч/резина'} 1–2×10–12 → рабочий ${w} 1–3×5–7 в отказ → вызов ${challenge || '—'} партиалы/негативы + эспандеры.`,
   };
 }
 
