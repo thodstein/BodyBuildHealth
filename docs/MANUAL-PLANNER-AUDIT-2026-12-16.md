@@ -581,6 +581,20 @@
 
 ## 14. Что осталось (бэклог)
 
+- **Закрыто волной 18 (2026-12-19):** выборочное восстановление бэкапа (`restoreManualBackup` `selection`:
+  `programs: 'all' | string[] merge | false`, `checkpoints/runtime/history`, scope-сироты и preflight с байтами
+  ключей, безопасная семантика partial/`false`: локальные данные невыбранных не удаляются, `[]`→`false`,
+  rollback; UI `ManualBackupCard` — переключатели категорий/всех программ `aria-pressed` 44px, счётчики по
+  выбранным, честный confirm, `onRestored(false)` при откате с сиротами); PLEditor — полноценная доступная
+  перестановка недель/дней/упражнений (desktop DnD с PL MIME и guard'ами, клавиатура ↑↓/Home/End с фокусом,
+  touch long-press с `touchAction:'pan-y'` и non-passive `preventDefault` только после активации, cleanup
+  таймеров/подсветки, `moveWeek` с перенумерацией/schedule, `moveDayTo`/`moveExerciseTo`); `HybridPlanPanel`
+  выровнен на `available`-канон (override > внешний `meta.weeks` > fallback min(declared, available)); сквозной
+  `manual-journey.test.tsx` (BB и PL: создать → quick-add → Итог → сохранить → reopen → проверить → экспорт);
+  удалены мёртвые легаси `ProgramEditorPanels.tsx` и `ExerciseCalcTab.tsx`; §14 почищен от устаревших пунктов.
+- **Осознанно вне ручного планировщика (документировано с оценками):** PRO-инструменты ББ-авто — MEV-калибровка,
+  prep-season/prep-cycle, travel-адаптация, execution corrections, калибровка весов (другой shape данных
+  `BBPlan`/внешние источники — отдельные волны).
 - **Закрыто волной 17 (2026-12-19):** `BBEditor` сохраняет контекст `BlockList` по неделе/дню (`selected`,
   `quickGroup/quickSearch/quickLimit`, `expandedBlockId`) с точечной чисткой кэша и keyed-множеством раскрытых
   дней (`expandedDayKeys`, StrictMode-устойчивый guard); «🔎 Поиск упражнения по неделям»
@@ -643,28 +657,24 @@
   PDF-печать (ПЛ-часть hybrid формы 2, детали сессии, заметка/техника блока), колонка CSV/XLSX `taperApplied`,
   DUP для hybrid-ББ-части. Новые колонки опциональны — схема файла вариативна по составу (импорт читает по
   заголовку).
-- **Гибрид:** ПР-группа цикла в hybrid-объёме маппится в `quads` (как у embedded), тогда как чистый PL LMS
-  считает `legs` (композит) — осознанно для совместимости ключей; ОФП/СФП цикла не оцениваются.
+- **Гибрид/PL:** ПР-группа цикла в hybrid-объёме и в quality PL LMS считается как `quads` (общая карта
+  `lmsGroupToMuscleKey` из `manual-volume.engine.ts`, волна 15); custom-PL с явным `muscle` в данных остаётся как
+  задан; ОФП/СФП цикла не оцениваются.
 - **`QualityChecklistCard.tsx`** содержит и чужие правки параллельной сессии (они вошли в коммит волны 2), и нашу
   строку `resizeTrainingSessionsTail` + проп `quality`.
-- **Ручной планировщик vs ББ-авто (наполнение):** библиотека/шаблоны/авто-заполнение/визард/редактор доведены до
-  паритета по контенту и параметрам (сплиты, фокус, прогрессия, объём, интенсивность, специализация focusGroup/
-  specializationMode, PED-профиль, BB-циклы), добавлены DUP-оверлей (bb + hybrid ББ-часть) и недельная динамика.
-  Вне ручного планировщика остаются специфичные PRO-инструменты ББ-авто, требующие своих экранов/данных
-  (MEV-калибровка, prep-season, travel-адаптация, execution-corrections, калибровка весов).
-- **Числовые поля без строкового черновика:** числовые инпуты редактора/сетов контролируемые (parse→clamp→write),
-  поэтому очистка поля backspace до пустого значения сразу возвращает число (пустое значение принимается только
-  при потере фокуса/не считается 0); для полноценного ввода с пустым промежуточным состоянием нужен локальный
-  строковый draft на каждый инпут — отложено осознанно (объём правок в `SetEditor`/`ProgramEditorComponents`).
-  Сюда же: RIR-инпут (`s.rir ?? ''`) нельзя очистить до «не задано» — пустой ввод игнорируется.
-- **Специализация (`applySpecializationToProgram`):** блоки с `muscle:'shoulders'` и упражнением «задняя дельта»
-  не отождествляются с `delt_rear` (сравнение по сырому `b.muscle`, тогда как объёмный движок умеет относить их к
-  `delt_rear`); донор/цель `delt_rear` такие блоки не находит.
-- **Авторегуляция (`applyAutoregToManualProgram`):** повторное применение одного и того же не-делодного
-  `AutoRegOutput` не идемпотентно (веса/подходы/RIR сдвигаются повторно) — функция рассчитана на одноразовое
-  применение недельного вывода; делод-ветка идемпотентна и делод-недели (в любой ветке) пропускаются.
-- **PDF-печать PL LMS:** фазы берутся из `sourcePhases`/`phases`/`deloadWeeks`/`period` — как в HTML-экспорте;
-  общая сводка объёма (effective, пик/нед) есть в PDF с волны 10, без разбивки по фазам цикла.
+- **Ручной планировщик vs ББ-авто:** библиотека/шаблоны/авто-заполнение/визард/редактор доведены до паритета по
+  контенту и параметрам (сплиты, фокус, прогрессия, объём, интенсивность, специализация focusGroup/
+  specializationMode, PED-профиль, BB-циклы), добавлены DUP-оверлей (bb + hybrid ББ-часть), недельная динамика,
+  поиск по неделям, контекст недель, сводная таблица, экспорт-панель, предпросмотр/undo импорта и выборочное
+  восстановление бэкапа.
+- **Осознанно вне ручного планировщика (оценка — отдельные волны):** MEV-калибровка (`bb-mev-calibration.engine.ts`:
+  хранилище читают только BB-сборщик/финализация, в ручных расчётах объёма/качества потребителя нет — M/L с
+  протяжкой калиброванных landmarks во все направления), prep-season/prep-cycle (`bb-prep-cycle.engine.ts`, ~1.5k
+  строк + отдельный многошаговый UI под соревнования/питание — L), travel-адаптация (`bb-gym-profiles.engine.ts`
+  работает над `BBPlan`/снапшотами, а ручной редактор хранит `UserWeek` — нужен безопасный адаптер M+), execution
+  corrections (`bb-execution-corrections.engine.ts` — источник `BBDiagnosticsHub`/`he_bb_execution_corrections`,
+  в ручном редакторе без хаба ценности нет), калибровка весов (`bb-weight-calibration.engine.ts` — другой shape
+  `BBPlan`/`workMaxByExercise`, риск двойного масштабирования — M+).
 
 ## 15. Правки 2026-12-19: липкая шапка планировщика и выбор упражнений по группам
 
@@ -1022,6 +1032,61 @@
   `git diff --check` — exit 0; независимый `verifier`: 20 файлов / 291 тест PASS, полный type-check 0, scoped tsc
   (10 файлов) 0, APK OK, prettier/diff-scope чисто, `.skip/.only/console.log` нет, tmp удалён.
 
+### Волна 18 (2026-12-19): выборочный бэкап, PLEditor reorder, HybridPlanPanel канон, journey, чистка легаси
+
+- **Выборочное восстановление бэкапа (`manual-backup.ts`, `ManualBackupCard.tsx`):** `restoreManualBackup` получил
+  `options.selection?: { programs: 'all' | readonly string[] | false; checkpoints; runtime; history }` и
+  `restoredProgramIds?`; без `selection` — прежний полный путь. `programs: 'all'` — прежнее замещение
+  `he_user_programs`; `string[]` — merge выбранных в текущие (нормализация, ошибка при битом JSON до записи, лимиты
+  ≤30/8МБ), `false` — программы не трогаются; `[]` нормализуется в `false`. `programs: false` отключает
+  per-program категории (`checkpoints`/`history` не пишутся и не удаляются как сироты; `runtime` независим),
+  partial `string[]` только заменяет/добавляет присутствующее в файле для выбранных id (локальные данные
+  невыбранных и отсутствующие в файле не удаляются; orphan-удаление истории в partial отключено); full-режим
+  сохраняет прежнее orphan-поведение. Preflight и лимиты считают байты имён ключей (`key+value`), scope-aware
+  сироты/reclaimable, снапшот/rollback откатывает merge и удалённых сирот. UI: переключатели категорий и ВСЕХ
+  программ файла (до 30, скролл) — `aria-pressed`, 44px, без checkbox/select; дефолт = всё выбрано (полный
+  режим, старые тесты без правок); partial показывает «остальные останутся» (`data-manual-backup-partial-note`),
+  счётчики категорий по выбранным программам, при снятых программах checkpoints/history disabled с пояснением,
+  всё снято → restore disabled + «Выберите, что восстановить»; confirm собирается из фактически активных
+  категорий («Восстановить бэкап?» / «Восстановить выбранное?», confirmLabel «Восстановить» — других кнопок с
+  таким именем нет); `onRestored(false)` при `!rolledBack && (restored.length>0 || removed.length>0)`; статус по
+  фактическим `restoredProgramIds`/ключам. Новый `manual-backup-selection.test.tsx` (33: движок merge/partial/
+  false/runtime/сироты/preflight/rollback/`[]`/confirm/UI).
+- **PLEditor reorder (`ProgramEditorComponents.tsx`):** `moveWeek` (splice + перенумерация `week: i+1` +
+  `buildPlSchedule`, `expandedWeek` следует за неделей), `moveDayTo` (через `updateWeek`), `moveExerciseTo`
+  (immutable); старые `moveDay`/`moveExercise` делегируют; фокус `moveWeekByKey`/`moveDayByKey`/`moveExerciseByKey`
+  + `plFocusRef` возвращает фокус на ручку новой позиции. Ручки `Перетащить неделю/день/упражнение` — `role=button`,
+  `tabIndex=0`, ArrowUp/Down/Home/End, 44×44; desktop DnD с MIME `application/x-pl-week-index`/`-day-index`/
+  `-exercise-index` + `text/plain`, guard'ы вложенности (чужие/смешанные MIME игнорируются, self-drop no-op);
+  touch `useTouchReorder` (недели/дни) и `useScopedTouchReorder` (упражнения, scope=день): `touchAction:'pan-y'`,
+  native non-passive `touchmove` на корне PL с `preventDefault()` только когда `armed`, long-press 300мс/отмена
+  >8px, `clearPending`/cleanup таймера на unmount, сброс по `resetKey`/`scopeKey` (сворачивание/смена недели/
+  состава). Новый `manual-pl-reorder.test.tsx` (21).
+- **`HybridPlanPanel.tsx`:** недельный fallback на `available`-канон (`expandCycleWeeks`/`getCycleById`):
+  `weeksOverride` приоритетнее внешнего `meta.weeks`; без override внешний `meta.weeks` меняет fallback в
+  пределах available; `sourceWeeks`/выбор цикла — по длине цикла; потолок ввода 16 сохранён. `hybrid-panel-sync`
+  (10: синтетический 8×4 → 4 нед, override=6 → предупреждение и 6, смена цикла в селекторе → 4 нед).
+- **Сквозной `manual-journey.test.tsx`:** BB-путь (реальный `ProgramManagerPanelWithProvider`: `new-bb` → скелет →
+  quick-add `chest` → экспорт-панель → Параметры `Journey BB` → Итог → сохранить → `loadUserPrograms` → reopen →
+  упражнение на месте → Итог) и PL-путь (`new-pl` с управляемым no-op mock `autoFillDraftDispatchAsync` →
+  PLEditor «Неделя 1» → quick-add → `Journey PL` → Итог → сохранить → reopen); убран фиксированный
+  `setTimeout(20)`.
+- **Чистка легаси:** удалены мёртвые `ProgramEditorPanels.tsx` (импортов не было; убраны 2 строки из списков
+  `planner-new-features`) и `ExerciseCalcTab.tsx` (прод-импортов не было; из `manual-wave14-catalog-replace`
+  убраны 2 теста калькулятора, осталось 3 про `ProSubstituteTab`). §14 почищен от устаревших пунктов (числовые
+  черновики, специализация, авторегуляция, PDF PL LMS — закрыты волнами 13/15/16), out-of-scope PRO-инструменты
+  ББ-авто зафиксированы с причинами и оценками.
+- **По ревью (fix-first):** (1) `programs:false` не трогает per-program категории; partial не удаляет локальные
+  данные вне файла/невыбранных; счётчики/confirm по активным категориям и выбранным программам; `onRestored(false)`
+  при откате с удалёнными сиротами; (2) preflight учитывает байты имён ключей; (3) PL-ручки `touchAction:'pan-y'`
+  + non-passive `preventDefault` только после long-press (скролл до активации работает), cleanup таймеров и
+  сброс подсветки по resetKey/scopeKey; (4) тесты: self-drop/смешанные MIME/фокус после обычной правки/unmount;
+  hybrid 8×4 и смена цикла; `programs:false`/partial без ключей/`[]`/точный preflight/`rolledBack=false`.
+- **Проверки:** целевой vitest (после follow-up'ов) 75 файлов / 943 теста — `Test Files 75 passed (75)`,
+  `Tests 943 passed (943)`, `VITEST_EXIT=0`; полный `npm run type-check` — exit 0, 0 ошибок; `verify:apk-design`
+  — OK; `prettier --check` по 11 файлам и доку — `All matched files use Prettier code style!`; `git diff --check`
+  — exit 0.
+
 ## 16. Как проверять
 
 ```
@@ -1108,7 +1173,5 @@ npm run type-check   # полный tsc; при нехватке памяти �
   — чисто;
 - третья волна (наполнение, с добором по review): целевой vitest **140 файлов / 1507 тестов — `EXIT=0`**;
   `npm run type-check` — exit 0 (0 ошибок); `prettier --check` — чисто; `verify:apk-design` — OK; `git diff --check`
-  — чисто; web Playwright: в визарде шага 2 видны новые селекты «Сплит программы», «Фокус тренировки», «Стратегия
-  прогрессии», «Цель объёма» (по умолчанию «Авто»), `pageerror` — 0.
   — чисто; web Playwright: в визарде шага 2 видны новые селекты «Сплит программы», «Фокус тренировки», «Стратегия
   прогрессии», «Цель объёма» (по умолчанию «Авто»), `pageerror` — 0.

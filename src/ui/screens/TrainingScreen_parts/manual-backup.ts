@@ -27,6 +27,7 @@
  *    `restored/skipped/removed/droppedCheckpoints/error/rolledBack`.
  */
 import { CHECKPOINTS_KEY, isCheckpoint, sanitizeCheckpoints, trimCheckpoints } from './checkpoints';
+import type { ProgramCheckpoint } from './checkpoints';
 import { UNDO_HISTORY_KEY, notifyEditorHistoryChanged } from './hooks/program-undo-history';
 import { PL_RUNTIME_KEY, notifyPlRuntimeSaved } from '../../../core/pl-runtime-events';
 import { PL_RUNTIME_SRC_KEY } from '../../../engines/user-program/plan-auto-advance';
@@ -458,11 +459,221 @@ export interface ManualBackupRestoreResult {
   error: string | null;
   /** Запись упала, и изменения откачены к снапшоту. */
   rolledBack: boolean;
+  /** id программ, реально записанных в `he_user_programs`: для 'all' — все из файла,
+   *  для списка id — выбранные и записанные, для false/ошибки — []. */
+  restoredProgramIds?: string[];
+}
+
+/** Что делать с массивом программ: 'all' — полное замещение, string[] — merge
+ *  выбранных по id (остальные локальные сохраняются), false — не трогать. */
+export type ManualBackupProgramSelection = 'all' | readonly string[] | false;
+
+export interface ManualBackupRestoreSelection {
+  programs: ManualBackupProgramSelection;
+  checkpoints: boolean;
+  runtime: boolean;
+  history: boolean;
 }
 
 export interface ManualBackupRestoreOptions {
   /** Оценка квоты localStorage в UTF-16 байтах (тесты/диагностика). */
   limitBytes?: number;
+  /** Выборочное восстановление; без него — прежнее полное поведение. */
+  selection?: ManualBackupRestoreSelection;
+}
+
+function isPartialPrograms(programs: ManualBackupProgramSelection): programs is readonly string[] {
+  return Array.isArray(programs);
+}
+
+interface RestoreScope {
+  programs: ManualBackupProgramSelection;
+  checkpoints: boolean;
+  runtime: boolean;
+  history: boolean;
+  /** id выбранных программ в частичном режиме; null — программы не фильтруются. */
+  selectedProgramIds: ReadonlySet<string> | null;
+}
+
+function normalizeRestoreScope(selection: ManualBackupRestoreSelection | undefined): RestoreScope {
+  if (!selection) {
+    return { programs: 'all', checkpoints: true, runtime: true, history: true, selectedProgramIds: null };
+  }
+  const rawPrograms: ManualBackupProgramSelection = isPartialPrograms(selection.programs)
+    ? Array.from(new Set(selection.programs.map(String)))
+    : selection.programs;
+  // Пустой список программ = «программы не выбраны» (то же, что false).
+  const programs: ManualBackupProgramSelection =
+    isPartialPrograms(rawPrograms) && rawPrograms.length === 0 ? false : rawPrograms;
+  // Без выбранных программ per-program категории (чекпоинты/история) не применяются:
+  // иначе можно молча удалить данные программ, которые пользователь не выбирал.
+  const perProgramAllowed = programs !== false;
+  return {
+    programs,
+    checkpoints: perProgramAllowed && selection.checkpoints === true,
+    runtime: selection.runtime === true,
+    history: perProgramAllowed && selection.history === true,
+    selectedProgramIds: isPartialPrograms(programs) ? new Set(programs) : null,
+  };
+}
+
+/** id программ файла (нормализованные, без дублей) в порядке бэкапа. */
+function backupProgramIds(backup: ManualBackup): string[] {
+  const ids: string[] = [];
+  for (const program of backupProgramsForPreview(backup)) {
+    const id = String(program.meta.id);
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+/** Прочитать текущие программы для merge. Ошибка чтения/битый JSON — до записи. */
+function readStoredProgramsForMerge(
+  storage: ManualBackupWriteStorage,
+): { ok: true; programs: UserProgram[] } | { ok: false; error: string } {
+  let raw: string | null;
+  try {
+    raw = storage.getItem(USER_PROGRAMS_KEY);
+  } catch {
+    return {
+      ok: false,
+      error:
+        'Не удалось прочитать текущие программы из локального хранилища — восстановление отменено, данные не тронуты.',
+    };
+  }
+  if (typeof raw !== 'string' || raw.length === 0) return { ok: true, programs: [] };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return {
+      ok: false,
+      error: 'Текущие программы в хранилище повреждены (не JSON) — восстановление отменено, данные не тронуты.',
+    };
+  }
+  if (!Array.isArray(parsed)) {
+    return {
+      ok: false,
+      error: 'Текущие программы в хранилище повреждены (ожидался массив) — восстановление отменено, данные не тронуты.',
+    };
+  }
+  const programs: UserProgram[] = [];
+  for (const item of parsed) {
+    if (isUserProgramShape(item)) {
+      programs.push(item as UserProgram);
+      continue;
+    }
+    const normalized = normalizeUserProgram(item);
+    if (normalized) programs.push(normalized);
+  }
+  return { ok: true, programs };
+}
+
+/** Merge выбранных программ бэкапа в локальный массив: выбранные заменяют/дополняют
+ *  по id, остальные локальные остаются. Итог ≤30 программ и лимит 8 МБ — до записи. */
+function mergeSelectedPrograms(
+  storage: ManualBackupWriteStorage,
+  backup: ManualBackup,
+  selectedIds: ReadonlySet<string>,
+): { ok: true; value: string; ids: string[] } | { ok: false; error: string } {
+  const outgoing: UserProgram[] = [];
+  const seen = new Set<string>();
+  for (const program of backupProgramsForPreview(backup)) {
+    const id = String(program.meta.id);
+    if (!selectedIds.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    outgoing.push(program);
+  }
+  if (outgoing.length === 0) return { ok: true, value: '', ids: [] };
+  const current = readStoredProgramsForMerge(storage);
+  if (!current.ok) return current;
+  const incoming = new Map(outgoing.map((program) => [String(program.meta.id), program]));
+  const merged: UserProgram[] = current.programs.map((program) => {
+    const id = String(program.meta.id);
+    const replacement = incoming.get(id);
+    if (replacement) {
+      incoming.delete(id);
+      return replacement;
+    }
+    return program;
+  });
+  for (const program of outgoing) {
+    if (incoming.has(String(program.meta.id))) merged.push(program);
+  }
+  if (merged.length > MANUAL_BACKUP_MAX_PROGRAMS) {
+    return {
+      ok: false,
+      error: `После объединения получится ${merged.length} программ — больше ${MANUAL_BACKUP_MAX_PROGRAMS}. Удалите лишние программы и повторите — текущие данные не тронуты.`,
+    };
+  }
+  return { ok: true, value: JSON.stringify(merged), ids: outgoing.map((program) => String(program.meta.id)) };
+}
+
+interface PartialCheckpointsResult {
+  value: string;
+  dropped: number;
+  /** Нужно ли писать ключ: в файле есть выбранные записи, которые заменят локальные. */
+  include: boolean;
+  error: string | null;
+}
+
+/** Частичный merge `he_planner_checkpoints`: записи выбранных id, которые реально
+ *  есть в файле, заменяют локальные точки этих программ; точки остальных
+ *  программ сохраняются. Если для выбранных id в файле точек нет (или ключа нет
+ *  вовсе) — локальные точки не трогаем и не удаляем. */
+function mergePartialCheckpoints(
+  rawBackup: string | null,
+  selectedIds: ReadonlySet<string>,
+  storage: ManualBackupWriteStorage,
+): PartialCheckpointsResult {
+  const backupPoints: ProgramCheckpoint[] = [];
+  let dropped = 0;
+  if (rawBackup) {
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(rawBackup);
+    } catch {
+      parsed = null;
+    }
+    if (Array.isArray(parsed)) {
+      const candidates = parsed.filter(
+        (item): item is ProgramCheckpoint => isCheckpoint(item) && selectedIds.has(String(item.programId)),
+      );
+      const sanitized = sanitizeCheckpoints(candidates);
+      dropped = sanitized.dropped;
+      backupPoints.push(...sanitized.points);
+    }
+  }
+  if (backupPoints.length === 0) {
+    return { value: '', dropped, include: false, error: null };
+  }
+  const localKept: ProgramCheckpoint[] = [];
+  try {
+    const localRaw = storage.getItem(CHECKPOINTS_KEY);
+    if (localRaw) {
+      let parsedLocal: unknown = null;
+      try {
+        parsedLocal = JSON.parse(localRaw);
+      } catch {
+        parsedLocal = null;
+      }
+      if (Array.isArray(parsedLocal)) {
+        for (const item of parsedLocal) {
+          if (!isCheckpoint(item)) continue;
+          if (!selectedIds.has(String(item.programId))) localKept.push(item);
+        }
+      }
+    }
+  } catch {
+    return {
+      value: '',
+      dropped,
+      include: false,
+      error: 'Не удалось прочитать текущие контрольные точки — восстановление отменено, данные не тронуты.',
+    };
+  }
+  const combined = trimCheckpoints([...backupPoints, ...localKept]);
+  return { value: JSON.stringify(combined.points), dropped: dropped + combined.dropped, include: true, error: null };
 }
 
 /** Снапшот текущих allowlisted-ключей: без него откат после ошибки невозможен. */
@@ -490,15 +701,22 @@ function takeSnapshot(
   }
 }
 
-/** Сирота — allowlisted-ключ не из бэкапа: чекпоинты, рантайм недели или undo-история. */
-function isOrphanKey(key: string, backupKeys: ReadonlySet<string>): boolean {
+/** Сирота в выбранном scope: allowlisted-ключ не из бэкапа (чекпоинты, рантайм
+ *  недели или undo-история). Невыбранные категории не трогаем; в частичном
+ *  merge-режиме общий ключ чекпоинтов не удаляем целиком — его собирает
+ *  `mergePartialCheckpoints`, сохраняя точки невыбранных программ. */
+function isScopedOrphanKey(key: string, backupKeys: ReadonlySet<string>, scope: RestoreScope): boolean {
   if (backupKeys.has(key)) return false;
-  return (
-    key === CHECKPOINTS_KEY ||
-    key === PL_RUNTIME_KEY ||
-    key === PL_RUNTIME_SRC_KEY ||
-    key.startsWith(MANUAL_BACKUP_HISTORY_PREFIX)
-  );
+  if (key === CHECKPOINTS_KEY) return scope.checkpoints && scope.selectedProgramIds === null;
+  if (key === PL_RUNTIME_KEY || key === PL_RUNTIME_SRC_KEY) return scope.runtime;
+  if (key.startsWith(MANUAL_BACKUP_HISTORY_PREFIX)) {
+    if (!scope.history) return false;
+    // Частичный merge: пишем только ключи выбранных id из файла; локальную
+    // историю (в т.ч. выбранных id, которых нет в файле) не удаляем.
+    if (scope.selectedProgramIds !== null) return false;
+    return true;
+  }
+  return false;
 }
 
 interface StorageUsage {
@@ -507,8 +725,12 @@ interface StorageUsage {
   reclaimableBytes: number;
 }
 
-/** Занятое место (ключ + значение) и сколько из него освободит restore. */
-function readStorageUsage(storage: ManualBackupWriteStorage, backupKeys: ReadonlySet<string>): StorageUsage | null {
+/** Занятое место (ключ + значение) и сколько из него освободит restore в выбранном scope. */
+function readStorageUsage(
+  storage: ManualBackupWriteStorage,
+  entryKeys: ReadonlySet<string>,
+  isOrphan: (key: string) => boolean,
+): StorageUsage | null {
   try {
     if (typeof storage.key !== 'function' || typeof storage.length !== 'number') return null;
     const len = storage.length;
@@ -520,7 +742,7 @@ function readStorageUsage(storage: ManualBackupWriteStorage, backupKeys: Readonl
       const bytes = manualBackupBytes(key) + manualBackupBytes(storage.getItem(key) ?? '');
       usedBytes += bytes;
       if (!isManualBackupKeyAllowed(key)) continue;
-      if (backupKeys.has(key) || isOrphanKey(key, backupKeys)) reclaimableBytes += bytes;
+      if (entryKeys.has(key) || isOrphan(key)) reclaimableBytes += bytes;
     }
     return { usedBytes, reclaimableBytes };
   } catch {
@@ -554,21 +776,21 @@ function rollbackTouched(
   return ok;
 }
 
-/** Перечислить сирот без удаления: allowlisted-ключи, которых нет в бэкапе.
+/** Перечислить сирот без удаления: allowlisted-ключи вне выбранного scope, которых нет в бэкапе.
  *  Хранилище без перечисления даёт только три известных ключа (историю не найти). */
-function listOrphanKeys(storage: ManualBackupWriteStorage, backupKeys: ReadonlySet<string>): string[] {
+function listOrphanKeys(storage: ManualBackupWriteStorage, isOrphan: (key: string) => boolean): string[] {
   const candidates: string[] = [];
   try {
     if (typeof storage.key !== 'function' || typeof storage.length !== 'number') {
       for (const key of [CHECKPOINTS_KEY, PL_RUNTIME_KEY, PL_RUNTIME_SRC_KEY]) {
-        if (isOrphanKey(key, backupKeys) && storage.getItem(key) !== null) candidates.push(key);
+        if (isOrphan(key) && storage.getItem(key) !== null) candidates.push(key);
       }
       return candidates;
     }
     const len = storage.length;
     for (let i = 0; i < len; i += 1) {
       const key = storage.key(i);
-      if (typeof key !== 'string' || !isManualBackupKeyAllowed(key) || !isOrphanKey(key, backupKeys)) continue;
+      if (typeof key !== 'string' || !isManualBackupKeyAllowed(key) || !isOrphan(key)) continue;
       candidates.push(key);
     }
   } catch {
@@ -583,9 +805,9 @@ function listOrphanKeys(storage: ManualBackupWriteStorage, backupKeys: ReadonlyS
  * место, иначе первый `setItem` у квоты падал раньше уборки. Снапшот уже
  * содержит их значения — при ошибке записи `rollbackTouched` вернёт их.
  */
-function removeOrphans(storage: ManualBackupWriteStorage, backupKeys: ReadonlySet<string>): string[] {
+function removeOrphans(storage: ManualBackupWriteStorage, isOrphan: (key: string) => boolean): string[] {
   const removed: string[] = [];
-  for (const key of listOrphanKeys(storage, backupKeys)) {
+  for (const key of listOrphanKeys(storage, isOrphan)) {
     try {
       storage.removeItem(key);
       removed.push(key);
@@ -619,55 +841,161 @@ export function restoreManualBackup(
   storage: ManualBackupWriteStorage,
   options: ManualBackupRestoreOptions = {},
 ): ManualBackupRestoreResult {
+  const scope = normalizeRestoreScope(options.selection);
+  const partialIds = scope.selectedProgramIds;
+
   const entries: Array<[string, string]> = [];
   const ignored: string[] = [];
+  /** Allowlisted-непустые ключи файла (даже не выбранные): они не сироты. */
+  const backupKeysPresent = new Set<string>();
   let backupBytes = 0;
   let droppedCheckpoints = backup.droppedCheckpoints ?? 0;
   let oversizeKey: { key: string; bytes: number } | null = null;
+  let restoredProgramIds: string[] = [];
+  let selectionError: string | null = null;
 
   for (const [key, value] of Object.entries(backup.keys)) {
     if (!isManualBackupKeyAllowed(key) || typeof value !== 'string' || value.length === 0) {
       ignored.push(key);
       continue;
     }
-    let prepared = value;
-    if (key === CHECKPOINTS_KEY) {
-      const checkpoints = prepareRestoredCheckpoints(value);
-      prepared = checkpoints.value;
-      droppedCheckpoints += checkpoints.dropped;
+    backupKeysPresent.add(key);
+
+    if (key === USER_PROGRAMS_KEY) {
+      if (scope.programs === false) {
+        ignored.push(key);
+        continue;
+      }
+      let prepared = value;
+      if (isPartialPrograms(scope.programs)) {
+        if (!partialIds || partialIds.size === 0) {
+          ignored.push(key);
+          continue;
+        }
+        const merged = mergeSelectedPrograms(storage, backup, partialIds);
+        if (!merged.ok) {
+          selectionError = merged.error;
+          break;
+        }
+        if (!merged.value) {
+          ignored.push(key);
+          continue;
+        }
+        prepared = merged.value;
+        restoredProgramIds = merged.ids;
+      } else {
+        restoredProgramIds = backupProgramIds(backup);
+      }
+      const bytes = manualBackupBytes(prepared);
+      if (bytes > MANUAL_BACKUP_TOTAL_MAX_BYTES) {
+        oversizeKey = { key, bytes };
+        break;
+      }
+      backupBytes += manualBackupBytes(key) + bytes;
+      entries.push([key, prepared]);
+      continue;
     }
-    const bytes = manualBackupBytes(prepared);
-    const limit = key === USER_PROGRAMS_KEY ? MANUAL_BACKUP_TOTAL_MAX_BYTES : MANUAL_BACKUP_VALUE_MAX_BYTES;
-    if (bytes > limit) {
+
+    if (key === CHECKPOINTS_KEY) {
+      if (!scope.checkpoints) {
+        ignored.push(key);
+        continue;
+      }
+      if (partialIds) {
+        if (partialIds.size === 0) {
+          ignored.push(key);
+          continue;
+        }
+        const merged = mergePartialCheckpoints(value, partialIds, storage);
+        if (merged.error) {
+          selectionError = merged.error;
+          break;
+        }
+        droppedCheckpoints += merged.dropped;
+        if (!merged.include) {
+          ignored.push(key);
+          continue;
+        }
+        const bytes = manualBackupBytes(merged.value);
+        if (bytes > MANUAL_BACKUP_VALUE_MAX_BYTES) {
+          oversizeKey = { key, bytes };
+          break;
+        }
+        backupBytes += manualBackupBytes(key) + bytes;
+        entries.push([key, merged.value]);
+        continue;
+      }
+      const checkpoints = prepareRestoredCheckpoints(value);
+      const prepared = checkpoints.value;
+      droppedCheckpoints += checkpoints.dropped;
+      const bytes = manualBackupBytes(prepared);
+      if (bytes > MANUAL_BACKUP_VALUE_MAX_BYTES) {
+        oversizeKey = { key, bytes };
+        break;
+      }
+      backupBytes += manualBackupBytes(key) + bytes;
+      entries.push([key, prepared]);
+      continue;
+    }
+
+    if (key === PL_RUNTIME_KEY || key === PL_RUNTIME_SRC_KEY) {
+      if (!scope.runtime) {
+        ignored.push(key);
+        continue;
+      }
+      const bytes = manualBackupBytes(value);
+      if (bytes > MANUAL_BACKUP_VALUE_MAX_BYTES) {
+        oversizeKey = { key, bytes };
+        break;
+      }
+      backupBytes += manualBackupBytes(key) + bytes;
+      entries.push([key, value]);
+      continue;
+    }
+
+    // he_editor_history:<programId>
+    if (!scope.history) {
+      ignored.push(key);
+      continue;
+    }
+    if (partialIds && !partialIds.has(key.slice(MANUAL_BACKUP_HISTORY_PREFIX.length))) {
+      ignored.push(key);
+      continue;
+    }
+    const bytes = manualBackupBytes(value);
+    if (bytes > MANUAL_BACKUP_VALUE_MAX_BYTES) {
       oversizeKey = { key, bytes };
       break;
     }
-    backupBytes += bytes;
-    entries.push([key, prepared]);
+    backupBytes += manualBackupBytes(key) + bytes;
+    entries.push([key, value]);
   }
 
+  const failBeforeWrite = (message: string): ManualBackupRestoreResult => ({
+    restored: [],
+    skipped: Object.keys(backup.keys),
+    removed: [],
+    droppedCheckpoints,
+    error: message,
+    rolledBack: false,
+    restoredProgramIds: [],
+  });
+
+  if (selectionError) return failBeforeWrite(selectionError);
   if (oversizeKey) {
-    return {
-      restored: [],
-      skipped: Object.keys(backup.keys),
-      removed: [],
-      droppedCheckpoints,
-      error: `Значение «${oversizeKey.key}» (${manualBackupMb(oversizeKey.bytes)} МБ) больше лимита — восстановление отменено.`,
-      rolledBack: false,
-    };
-  }
-  if (backupBytes > MANUAL_BACKUP_TOTAL_MAX_BYTES) {
-    return {
-      restored: [],
-      skipped: Object.keys(backup.keys),
-      removed: [],
-      droppedCheckpoints,
-      error: `Бэкап больше ${manualBackupMb(MANUAL_BACKUP_TOTAL_MAX_BYTES)} МБ — восстановление отменено.`,
-      rolledBack: false,
-    };
+    return failBeforeWrite(
+      `Значение «${oversizeKey.key}» (${manualBackupMb(oversizeKey.bytes)} МБ) больше лимита — восстановление отменено.`,
+    );
   }
 
-  const backupKeys = new Set(entries.map(([key]) => key));
+  if (backupBytes > MANUAL_BACKUP_TOTAL_MAX_BYTES) {
+    return failBeforeWrite(
+      `Бэкап больше ${manualBackupMb(MANUAL_BACKUP_TOTAL_MAX_BYTES)} МБ — восстановление отменено.`,
+    );
+  }
+
+  const isOrphan = (key: string) => isScopedOrphanKey(key, backupKeysPresent, scope);
+  const entryKeys = new Set(entries.map(([key]) => key));
   // Снапшот включает и сирот: перечисляемые ключи снимаются целиком, а для
   // хранилища без перечисления добавляем три известных ключа-сироты.
   const snapshot = takeSnapshot(storage, [
@@ -677,40 +1005,31 @@ export function restoreManualBackup(
     PL_RUNTIME_SRC_KEY,
   ]);
   if (!snapshot) {
-    return {
-      restored: [],
-      skipped: Object.keys(backup.keys),
-      removed: [],
-      droppedCheckpoints,
-      error: 'Не удалось прочитать текущее состояние хранилища — восстановление отменено, данные не тронуты.',
-      rolledBack: false,
-    };
+    return failBeforeWrite(
+      'Не удалось прочитать текущее состояние хранилища — восстановление отменено, данные не тронуты.',
+    );
   }
 
   // Preflight: не начинаем писать, если бэкап заведомо не влезет в свободное
   // место (localStorage бросает QuotaExceeded только на записи, посреди restore).
-  const usage = readStorageUsage(storage, backupKeys);
+  // В выбранном scope reclaimable считаются только ключи, которые реально
+  // перезапишутся или удалятся как сироты.
+  const usage = readStorageUsage(storage, entryKeys, isOrphan);
   if (usage) {
     const limitBytes = options.limitBytes ?? MANUAL_BACKUP_STORAGE_LIMIT_BYTES;
     const freeBytes = Math.max(0, limitBytes - (usage.usedBytes - usage.reclaimableBytes));
     if (backupBytes > freeBytes) {
-      return {
-        restored: [],
-        skipped: Object.keys(backup.keys),
-        removed: [],
-        droppedCheckpoints,
-        error:
-          `Не хватает места в локальном хранилище: бэкап ${manualBackupMb(backupBytes)} МБ, ` +
+      return failBeforeWrite(
+        `Не хватает места в локальном хранилище: бэкап ${manualBackupMb(backupBytes)} МБ, ` +
           `свободно ${manualBackupMb(freeBytes)} МБ. Освободите данные и повторите — текущие данные не тронуты.`,
-        rolledBack: false,
-      };
+      );
     }
   }
 
   // Сирот удаляем ДО записи: preflight рассчитывает на освобождённое ими место,
   // иначе первый setItem у квоты падает раньше уборки. Снапшот уже содержит их
   // значения — при ошибке записи откат вернёт и записанное, и сирот.
-  const removedOrphans = removeOrphans(storage, backupKeys);
+  const removedOrphans = removeOrphans(storage, isOrphan);
 
   const restored: string[] = [];
   const written: string[] = [];
@@ -739,6 +1058,7 @@ export function restoreManualBackup(
         ? `${error} Изменения откачены — текущие данные остались как были.`
         : `${error} Откатить изменения не удалось — проверьте программы перед продолжением.`,
       rolledBack,
+      restoredProgramIds: rolledBack || !persisted.includes(USER_PROGRAMS_KEY) ? [] : restoredProgramIds,
     };
   }
 
@@ -753,7 +1073,15 @@ export function restoreManualBackup(
     notifyPlRuntimeSaved();
   }
 
-  return { restored, skipped: ignored, removed, droppedCheckpoints, error: null, rolledBack: false };
+  return {
+    restored,
+    skipped: ignored,
+    removed,
+    droppedCheckpoints,
+    error: null,
+    rolledBack: false,
+    restoredProgramIds,
+  };
 }
 
 /** Человекочитаемое имя ключа для статусов в UI. */

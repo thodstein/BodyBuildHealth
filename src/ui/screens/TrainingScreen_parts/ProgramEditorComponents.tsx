@@ -1016,7 +1016,8 @@ interface TouchReorderHandlers {
 function useTouchReorder(
   refs: React.MutableRefObject<(HTMLDivElement | null)[]>,
   onMove: (from: number, to: number) => void,
-): { overIdx: number | null; handlers: TouchReorderHandlers } {
+  resetKey?: unknown,
+): { overIdx: number | null; handlers: TouchReorderHandlers; isArmed: () => boolean } {
   const srcRef = React.useRef<number | null>(null);
   const armedRef = React.useRef<number | null>(null);
   const timerRef = React.useRef<number | null>(null);
@@ -1025,7 +1026,7 @@ function useTouchReorder(
   const overRef = React.useRef<number | null>(null);
   const [overIdx, setOverIdx] = useState<number | null>(null);
 
-  const reset = () => {
+  const clearPending = () => {
     if (timerRef.current != null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
@@ -1034,8 +1035,25 @@ function useTouchReorder(
     armedRef.current = null;
     startRef.current = null;
     overRef.current = null;
+  };
+  const reset = () => {
+    clearPending();
     setOverIdx(null);
   };
+  // Unmount: гасим таймер long-press, иначе он выстрелит уже после размонтирования.
+  React.useEffect(
+    () => () => {
+      clearPending();
+    },
+    [],
+  );
+  // Смена области/списка (свернули неделю, сменили набор дней): отменяем удержание и stale-подсветку.
+  React.useEffect(() => {
+    clearPending();
+    setOverIdx(null);
+  }, [resetKey]);
+
+  const isArmed = () => armedRef.current != null;
 
   const onTouchStart = (index: number) => (e: React.TouchEvent) => {
     if (e.touches.length !== 1) return;
@@ -1102,6 +1120,133 @@ function useTouchReorder(
   return {
     overIdx,
     handlers: { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel: reset },
+    isArmed,
+  };
+}
+
+/**
+ * Тот же long-press reorder, но для нескольких списков в одном рендере
+ * (упражнения разных дней ПЛ): scope = индекс дня, карточки берутся из refsFor(scope).
+ */
+function useScopedTouchReorder(
+  refsFor: (scope: number) => (HTMLDivElement | null)[],
+  onMove: (scope: number, from: number, to: number) => void,
+  scopeKey?: unknown,
+): {
+  over: { scope: number; index: number } | null;
+  handlers: {
+    onTouchStart: (scope: number, index: number) => (e: React.TouchEvent) => void;
+    onTouchMove: (e: React.TouchEvent) => void;
+    onTouchEnd: (e: React.TouchEvent) => void;
+    onTouchCancel: () => void;
+  };
+  isArmed: () => boolean;
+} {
+  const srcRef = React.useRef<{ scope: number; index: number } | null>(null);
+  const armedRef = React.useRef<{ scope: number; index: number } | null>(null);
+  const timerRef = React.useRef<number | null>(null);
+  const startRef = React.useRef<{ x: number; y: number } | null>(null);
+  // Цель дублируется в ref: touchend не должен зависеть от того, успел ли отрендериться последний touchmove.
+  const overRef = React.useRef<{ scope: number; index: number } | null>(null);
+  const [over, setOver] = React.useState<{ scope: number; index: number } | null>(null);
+
+  const clearPending = () => {
+    if (timerRef.current != null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    srcRef.current = null;
+    armedRef.current = null;
+    startRef.current = null;
+    overRef.current = null;
+  };
+  const reset = () => {
+    clearPending();
+    setOver(null);
+  };
+  // Unmount: гасим таймер long-press, иначе он выстрелит уже после размонтирования.
+  React.useEffect(
+    () => () => {
+      clearPending();
+    },
+    [],
+  );
+  // Смена области (другой день/неделя/набор упражнений): отменяем удержание и stale-подсветку.
+  React.useEffect(() => {
+    clearPending();
+    setOver(null);
+  }, [scopeKey]);
+
+  const isArmed = () => armedRef.current != null;
+
+  const onTouchStart = (scope: number, index: number) => (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    reset();
+    srcRef.current = { scope, index };
+    const t = e.touches[0];
+    startRef.current = { x: t.clientX, y: t.clientY };
+    const startedAt = Date.now();
+    const arm = () => {
+      const src = srcRef.current;
+      if (!src || src.scope !== scope || src.index !== index || !startRef.current) return;
+      const elapsed = Date.now() - startedAt;
+      if (!isLongPress(elapsed)) {
+        timerRef.current = window.setTimeout(arm, Math.max(0, TOUCH_LONG_PRESS_MS - elapsed));
+        return;
+      }
+      timerRef.current = null;
+      armedRef.current = { scope, index };
+      overRef.current = { scope, index };
+      setOver({ scope, index });
+      try {
+        navigator.vibrate?.(15);
+      } catch {
+        /* ignore */
+      }
+    };
+    timerRef.current = window.setTimeout(arm, TOUCH_LONG_PRESS_MS);
+  };
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    const src = srcRef.current;
+    if (!src) return;
+    const t = e.touches[0];
+    if (!t) return;
+    if (armedRef.current == null) {
+      const start = startRef.current;
+      if (!start) return;
+      // Сдвиг до срабатывания long-press — это скролл: отменяем удержание.
+      if (
+        Math.abs(t.clientX - start.x) > TOUCH_MOVE_CANCEL_PX ||
+        Math.abs(t.clientY - start.y) > TOUCH_MOVE_CANCEL_PX
+      ) {
+        reset();
+      }
+      return;
+    }
+    // preventDefault только после активации long-press: до неё скролл должен работать.
+    if (e.cancelable) e.preventDefault();
+    const next = nearestIndex(touchRects({ current: refsFor(src.scope) }), t.clientY);
+    if (next >= 0 && (overRef.current?.scope !== src.scope || overRef.current?.index !== next)) {
+      overRef.current = { scope: src.scope, index: next };
+      setOver({ scope: src.scope, index: next });
+    }
+  };
+
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const armed = armedRef.current;
+    const target = overRef.current;
+    if (armed && target && armed.scope === target.scope && armed.index !== target.index) {
+      if (e.cancelable) e.preventDefault();
+      onMove(armed.scope, armed.index, target.index);
+    }
+    reset();
+  };
+
+  return {
+    over,
+    handlers: { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel: reset },
+    isArmed,
   };
 }
 
@@ -7076,6 +7221,19 @@ function plDayLabel(day: Pick<PLDay, 'name'> | undefined, index: number): string
   return !name || name === fallback ? fallback : `${fallback} · ${name}`;
 }
 
+/** MIME-типы drag-and-drop ПЛ-редактора: отдельные от BB, чтобы вложенные drop'ы не путались. */
+const PL_WEEK_DRAG_MIME = 'application/x-pl-week-index';
+const PL_DAY_DRAG_MIME = 'application/x-pl-day-index';
+const PL_EXERCISE_DRAG_MIME = 'application/x-pl-exercise-index';
+
+/** Индексы из dataTransfer (`wi:di:ei`); null — чужая/битая строка. */
+function parsePlDragPayload(raw: string | null | undefined): number[] | null {
+  if (!raw) return null;
+  const parts = raw.split(':').map((part) => Number(part));
+  if (parts.length === 0 || parts.some((n) => !Number.isInteger(n) || n < 0)) return null;
+  return parts;
+}
+
 const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => void }> = ({ body, onChange }) => {
   const { confirm } = useConfirmDialog();
   const bodyRef = React.useRef(body);
@@ -7403,13 +7561,27 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     );
     set({ customWeeks: weeks });
   };
-  /** Перестановка упражнения в дне на ±1 (↑/↓); расписание не меняется. */
-  const moveExercise = (wi: number, di: number, ei: number, delta: -1 | 1) => {
+  // ── Reorder custom-ПЛ: refs для DnD/touch/фокуса (недели, дни, упражнения) ──
+  const plRootRef = React.useRef<HTMLDivElement | null>(null);
+  const plFocusRef = React.useRef<
+    | { kind: 'week'; index: number }
+    | { kind: 'day'; index: number }
+    | { kind: 'exercise'; di: number; index: number }
+    | null
+  >(null);
+  const plWeekDragRef = React.useRef<number | null>(null);
+  const plDayDragRef = React.useRef<{ wi: number; di: number } | null>(null);
+  const plExerciseDragRef = React.useRef<{ wi: number; di: number; ei: number } | null>(null);
+  const plWeekCardRefs = React.useRef<(HTMLDivElement | null)[]>([]);
+  const plDayCardRefs = React.useRef<(HTMLDivElement | null)[]>([]);
+  const plExerciseCardRefs = React.useRef<Record<number, (HTMLDivElement | null)[]>>({});
+  /** Перестановка упражнения в дне на произвольный индекс; расписание не меняется. */
+  const moveExerciseTo = (wi: number, di: number, from: number, to: number) => {
     const current = bodyRef.current;
     const day = current.customWeeks?.[wi]?.days?.[di];
     if (!day) return;
-    const to = ei + delta;
-    if (to < 0 || to >= day.exercises.length) return;
+    const len = day.exercises?.length ?? 0;
+    if (from === to || from < 0 || to < 0 || from >= len || to >= len) return;
     const weeks = (current.customWeeks ?? []).map((w, i) =>
       i === wi
         ? {
@@ -7417,7 +7589,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
             days: w.days.map((d, j) => {
               if (j !== di) return d;
               const exercises = [...d.exercises];
-              const [moved] = exercises.splice(ei, 1);
+              const [moved] = exercises.splice(from, 1);
               exercises.splice(to, 0, moved);
               return { ...d, exercises };
             }),
@@ -7426,16 +7598,75 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     );
     set({ customWeeks: weeks });
   };
-  /** Перестановка дня в неделе на ±1 (↑/↓); updateWeek пересобирает плоское расписание. */
-  const moveDay = (wi: number, di: number, delta: -1 | 1) => {
+  /** Перестановка упражнения в дне на ±1 (↑/↓); расписание не меняется. */
+  const moveExercise = (wi: number, di: number, ei: number, delta: -1 | 1) => {
+    moveExerciseTo(wi, di, ei, ei + delta);
+  };
+  /** Перестановка дня в неделе на произвольный индекс; updateWeek пересобирает плоское расписание. */
+  const moveDayTo = (wi: number, from: number, to: number) => {
     const week = bodyRef.current.customWeeks?.[wi];
     if (!week) return;
-    const to = di + delta;
-    if (to < 0 || to >= week.days.length) return;
+    const len = week.days.length;
+    if (from === to || from < 0 || to < 0 || from >= len || to >= len) return;
     const days = [...week.days];
-    const [moved] = days.splice(di, 1);
+    const [moved] = days.splice(from, 1);
     days.splice(to, 0, moved);
     updateWeek(wi, { days });
+    // Выбранный день «Слабых точек»/«Быстрого добавления» следует за перемещённым днём
+    // (та же семантика, что у expandedWeek при переносе недели).
+    const targetWeekIdx = expandedWeek != null && expandedWeek >= 0 ? expandedWeek : 0;
+    if (wi === targetWeekIdx) {
+      setPlTargetDayIdx((cur) => {
+        if (cur === from) return to;
+        if (from < to && cur > from && cur <= to) return cur - 1;
+        if (to < from && cur >= to && cur < from) return cur + 1;
+        return cur;
+      });
+    }
+  };
+  /** Перестановка дня в неделе на ±1 (↑/↓); updateWeek пересобирает плоское расписание. */
+  const moveDay = (wi: number, di: number, delta: -1 | 1) => {
+    moveDayTo(wi, di, di + delta);
+  };
+  /** Перестановка недель (DnD/touch): нумерация 1..N и расписание пересобираются. */
+  const moveWeek = (from: number, to: number) => {
+    const current = bodyRef.current.customWeeks ?? [];
+    if (from === to || from < 0 || to < 0 || from >= current.length || to >= current.length) return;
+    const arr = [...current];
+    const [moved] = arr.splice(from, 1);
+    arr.splice(to, 0, moved);
+    const weeks = arr.map((w, i) => ({ ...w, week: i + 1 }));
+    set({
+      customWeeks: weeks,
+      schedule: buildPlSchedule(weeks),
+    });
+    // Раскрытие следует за перемещённой неделей, а не за старым индексом.
+    setExpandedWeek((cur) => {
+      if (cur == null) return cur;
+      if (cur === from) return to;
+      if (from < to && cur > from && cur <= to) return cur - 1;
+      if (to < from && cur >= to && cur < from) return cur + 1;
+      return cur;
+    });
+  };
+  /** Клавиатурный move: запоминаем новый индекс — эффект ниже вернёт фокус на ручку элемента. */
+  const moveWeekByKey = (from: number, to: number) => {
+    const len = bodyRef.current.customWeeks?.length ?? 0;
+    if (from === to || from < 0 || to < 0 || from >= len || to >= len) return;
+    plFocusRef.current = { kind: 'week', index: to };
+    moveWeek(from, to);
+  };
+  const moveDayByKey = (wi: number, di: number, to: number) => {
+    const len = bodyRef.current.customWeeks?.[wi]?.days?.length ?? 0;
+    if (di === to || di < 0 || to < 0 || di >= len || to >= len) return;
+    plFocusRef.current = { kind: 'day', index: to };
+    moveDayTo(wi, di, to);
+  };
+  const moveExerciseByKey = (wi: number, di: number, ei: number, to: number) => {
+    const len = bodyRef.current.customWeeks?.[wi]?.days?.[di]?.exercises?.length ?? 0;
+    if (ei === to || ei < 0 || to < 0 || ei >= len || to >= len) return;
+    plFocusRef.current = { kind: 'exercise', di, index: to };
+    moveExerciseTo(wi, di, ei, to);
   };
   /** Добавить упражнения диагностики слабой точки в выбранный день недели (expandedWeek ?? 0). */
   const addWeakPointAssistance = (names: string[], intensityPct: number, muscle: string) => {
@@ -7501,6 +7732,68 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     updateDay(wi, di, { exercises: [...(day.exercises ?? []), newExercise] });
     setQuickNotice(`✅ «${ex.name}» → «${plDayLabel(day, di)}» (нед. ${week.week})`);
   };
+
+  // Touch-фолбэк (long-press): недели, дни раскрытой недели, упражнения дня.
+  // Ключи сброса: сворачивание/смена недели или состава дней/упражнений отменяет
+  // незавершённое удержание и снимает stale-подсветку.
+  const plTouchWeeksNow = body.customWeeks ?? [];
+  const plTouchDaysNow =
+    expandedWeek != null && expandedWeek >= 0 && expandedWeek < plTouchWeeksNow.length
+      ? (plTouchWeeksNow[expandedWeek]?.days ?? [])
+      : [];
+  const plTouchDaysKey = `${expandedWeek ?? 'none'}:${plTouchDaysNow
+    .map((d) => `${d.name}:${d.dayOfWeek ?? ''}:${d.exercises.length}`)
+    .join(',')}`;
+  const plWeekTouchResetKey = plTouchWeeksNow.length;
+  const plWeekTouch = useTouchReorder(plWeekCardRefs, (from, to) => moveWeek(from, to), plWeekTouchResetKey);
+  const plDayTouch = useTouchReorder(
+    plDayCardRefs,
+    (from, to) => {
+      if (expandedWeek != null) moveDayTo(expandedWeek, from, to);
+    },
+    plTouchDaysKey,
+  );
+  const plExerciseTouch = useScopedTouchReorder(
+    (di) => plExerciseCardRefs.current[di] ?? [],
+    (di, from, to) => {
+      if (expandedWeek != null) moveExerciseTo(expandedWeek, di, from, to);
+    },
+    plTouchDaysKey,
+  );
+  // Non-passive native touchmove на корне PL: React-обработчик touchmove пассивен, поэтому
+  // после активации long-press скролл страницы гасим здесь (до активации — не мешаем скроллу).
+  const plAnyTouchArmedRef = React.useRef<() => boolean>(() => false);
+  plAnyTouchArmedRef.current = () => plWeekTouch.isArmed() || plDayTouch.isArmed() || plExerciseTouch.isArmed();
+  React.useEffect(() => {
+    if (!isCustom) return;
+    const root = plRootRef.current;
+    if (!root) return;
+    const onNativeTouchMove = (e: TouchEvent) => {
+      if (!plAnyTouchArmedRef.current()) return;
+      if (e.cancelable) e.preventDefault();
+    };
+    root.addEventListener('touchmove', onNativeTouchMove, { passive: false });
+    return () => root.removeEventListener('touchmove', onNativeTouchMove);
+  }, [isCustom]);
+  // Возврат фокуса после клавиатурной перестановки: ref заполняют только *ByKey-хелперы.
+  React.useEffect(() => {
+    const target = plFocusRef.current;
+    if (!target) return;
+    plFocusRef.current = null;
+    const root = plRootRef.current;
+    if (!root) return;
+    if (target.kind === 'week') {
+      root.querySelector<HTMLElement>(`[data-pl-week-drag-index="${target.index}"]`)?.focus();
+    } else if (target.kind === 'day') {
+      root.querySelector<HTMLElement>(`[data-pl-day-drag-index="${target.index}"]`)?.focus();
+    } else {
+      root
+        .querySelector<HTMLElement>(
+          `[data-pl-day-card-index="${target.di}"] [data-pl-exercise-drag-index="${target.index}"]`,
+        )
+        ?.focus();
+    }
+  }, [body.customWeeks]);
 
   // ── Immutable cycle: current overlay-only behavior ──
   if (!isCustom) {
@@ -7650,7 +7943,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
   const weakDays = weakWeek?.days ?? [];
   const weakDayIdx = weakDays.length > 0 ? Math.min(plTargetDayIdx, weakDays.length - 1) : 0;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div ref={plRootRef} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ ...panelStyle('#a78bfa'), padding: 10 }}>
         <div style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa', marginBottom: 4 }}>
           ✏ Свой ПЛ-цикл — полное редактирование ({weeks.length} нед)
@@ -7970,10 +8263,100 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
         return (
           <div
             key={wi}
+            ref={(el) => {
+              plWeekCardRefs.current[wi] = el;
+            }}
             className={`editor-week-card${isExp ? ' is-open' : ''}`}
-            style={{ ...CARD, padding: 10, borderLeft: `3px solid ${phaseColor}` }}
+            onDragOver={(e) => {
+              const types = Array.from(e.dataTransfer?.types ?? []);
+              if (!types.includes(PL_WEEK_DRAG_MIME)) return;
+              if (types.includes(PL_DAY_DRAG_MIME) || types.includes(PL_EXERCISE_DRAG_MIME)) return;
+              e.preventDefault();
+              e.stopPropagation();
+              if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            }}
+            onDrop={(e) => {
+              const types = Array.from(e.dataTransfer?.types ?? []);
+              // Вложенные drag'и дней/упражнений не должны переставлять недели.
+              if (!types.includes(PL_WEEK_DRAG_MIME)) return;
+              if (types.includes(PL_DAY_DRAG_MIME) || types.includes(PL_EXERCISE_DRAG_MIME)) return;
+              e.preventDefault();
+              e.stopPropagation();
+              const stored = plWeekDragRef.current;
+              plWeekDragRef.current = null;
+              const payload = parsePlDragPayload(e.dataTransfer?.getData?.(PL_WEEK_DRAG_MIME));
+              const from = stored ?? payload?.[0] ?? null;
+              if (from != null) moveWeek(from, wi);
+            }}
+            style={{
+              ...CARD,
+              padding: 10,
+              borderLeft: `3px solid ${phaseColor}`,
+              outline: plWeekTouch.overIdx === wi ? '2px solid var(--accent, #00e68a)' : undefined,
+              outlineOffset: plWeekTouch.overIdx === wi ? -2 : undefined,
+            }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label={`Перетащить неделю ${wi + 1}`}
+                title="Перетащите или ↑/↓/Home/End — изменить порядок недель"
+                draggable
+                data-pl-week-drag-index={wi}
+                onDragStart={(e) => {
+                  e.stopPropagation();
+                  plWeekDragRef.current = wi;
+                  if (e.dataTransfer) {
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData(PL_WEEK_DRAG_MIME, String(wi));
+                    e.dataTransfer.setData('text/plain', String(wi));
+                  }
+                }}
+                onDragEnd={(e) => {
+                  e.stopPropagation();
+                  plWeekDragRef.current = null;
+                }}
+                onKeyDown={(event) => {
+                  const len = bodyRef.current.customWeeks?.length ?? 0;
+                  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const to = wi + (event.key === 'ArrowUp' ? -1 : 1);
+                    if (to >= 0 && to < len) moveWeekByKey(wi, to);
+                  } else if (event.key === 'Home') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (wi !== 0) moveWeekByKey(wi, 0);
+                  } else if (event.key === 'End') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (wi !== len - 1) moveWeekByKey(wi, len - 1);
+                  }
+                }}
+                onTouchStart={plWeekTouch.handlers.onTouchStart(wi)}
+                onTouchMove={plWeekTouch.handlers.onTouchMove}
+                onTouchEnd={plWeekTouch.handlers.onTouchEnd}
+                onTouchCancel={plWeekTouch.handlers.onTouchCancel}
+                style={{
+                  cursor: 'grab',
+                  fontSize: 12,
+                  color: 'rgba(255,255,255,0.35)',
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                  WebkitTouchCallout: 'none',
+                  padding: '4px',
+                  touchAction: 'pan-y',
+                  minWidth: 44,
+                  minHeight: 44,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                ☰
+              </span>
               <button
                 onClick={() => setExpandedWeek(isExp ? null : wi)}
                 style={{
@@ -8038,15 +8421,103 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                 {w.days.map((d, di) => (
                   <div
                     key={di}
+                    ref={(el) => {
+                      plDayCardRefs.current[di] = el;
+                    }}
                     className="editor-session-card"
+                    data-pl-day-card-index={di}
+                    onDragOver={(e) => {
+                      const types = Array.from(e.dataTransfer?.types ?? []);
+                      if (!types.includes(PL_DAY_DRAG_MIME)) return;
+                      // Смешанный/чужой MIME (неделя/упражнение) — не день: игнорируем.
+                      if (types.includes(PL_WEEK_DRAG_MIME) || types.includes(PL_EXERCISE_DRAG_MIME)) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                    }}
+                    onDrop={(e) => {
+                      const types = Array.from(e.dataTransfer?.types ?? []);
+                      if (!types.includes(PL_DAY_DRAG_MIME)) return;
+                      if (types.includes(PL_WEEK_DRAG_MIME) || types.includes(PL_EXERCISE_DRAG_MIME)) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const stored = plDayDragRef.current;
+                      plDayDragRef.current = null;
+                      const payload = parsePlDragPayload(e.dataTransfer?.getData?.(PL_DAY_DRAG_MIME));
+                      const parsedFrom = payload && payload.length >= 2 && payload[0] === wi ? payload[1] : null;
+                      const from = stored && stored.wi === wi ? stored.di : parsedFrom;
+                      if (from != null) moveDayTo(wi, from, di);
+                    }}
                     style={{
                       padding: 8,
                       borderRadius: 8,
                       background: 'rgba(255,255,255,0.03)',
                       border: '1px solid rgba(255,255,255,0.05)',
+                      outline: plDayTouch.overIdx === di ? '2px solid var(--accent, #00e68a)' : undefined,
+                      outlineOffset: plDayTouch.overIdx === di ? -2 : undefined,
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Перетащить день ${di + 1}`}
+                        title="Перетащите или ↑/↓/Home/End — изменить порядок дней"
+                        draggable
+                        data-pl-day-drag-index={di}
+                        onDragStart={(e) => {
+                          e.stopPropagation();
+                          plDayDragRef.current = { wi, di };
+                          if (e.dataTransfer) {
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData(PL_DAY_DRAG_MIME, `${wi}:${di}`);
+                            e.dataTransfer.setData('text/plain', `${wi}:${di}`);
+                          }
+                        }}
+                        onDragEnd={(e) => {
+                          e.stopPropagation();
+                          plDayDragRef.current = null;
+                        }}
+                        onKeyDown={(event) => {
+                          const len = bodyRef.current.customWeeks?.[wi]?.days?.length ?? 0;
+                          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            const to = di + (event.key === 'ArrowUp' ? -1 : 1);
+                            if (to >= 0 && to < len) moveDayByKey(wi, di, to);
+                          } else if (event.key === 'Home') {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            if (di !== 0) moveDayByKey(wi, di, 0);
+                          } else if (event.key === 'End') {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            if (di !== len - 1) moveDayByKey(wi, di, len - 1);
+                          }
+                        }}
+                        onTouchStart={plDayTouch.handlers.onTouchStart(di)}
+                        onTouchMove={plDayTouch.handlers.onTouchMove}
+                        onTouchEnd={plDayTouch.handlers.onTouchEnd}
+                        onTouchCancel={plDayTouch.handlers.onTouchCancel}
+                        style={{
+                          cursor: 'grab',
+                          fontSize: 12,
+                          color: 'rgba(255,255,255,0.35)',
+                          userSelect: 'none',
+                          WebkitUserSelect: 'none',
+                          WebkitTouchCallout: 'none',
+                          padding: '4px',
+                          touchAction: 'pan-y',
+                          minWidth: 44,
+                          minHeight: 44,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        ☰
+                      </span>
                       <input
                         style={{ ...IN, padding: '5px 8px', fontSize: 11, flex: 1, minHeight: 44 }}
                         value={d.name}
@@ -8137,18 +8608,119 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                     {d.exercises.map((ex, ei) => (
                       <div
                         key={ei}
+                        ref={(el) => {
+                          const list = (plExerciseCardRefs.current[di] ??= []);
+                          list[ei] = el;
+                        }}
                         className="editor-exercise-card"
+                        onDragOver={(e) => {
+                          const types = Array.from(e.dataTransfer?.types ?? []);
+                          if (!types.includes(PL_EXERCISE_DRAG_MIME)) return;
+                          // Смешанный/чужой MIME (неделя/день) — не упражнение: игнорируем.
+                          if (types.includes(PL_WEEK_DRAG_MIME) || types.includes(PL_DAY_DRAG_MIME)) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                        }}
+                        onDrop={(e) => {
+                          const types = Array.from(e.dataTransfer?.types ?? []);
+                          if (!types.includes(PL_EXERCISE_DRAG_MIME)) return;
+                          if (types.includes(PL_WEEK_DRAG_MIME) || types.includes(PL_DAY_DRAG_MIME)) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const stored = plExerciseDragRef.current;
+                          plExerciseDragRef.current = null;
+                          const payload = parsePlDragPayload(e.dataTransfer?.getData?.(PL_EXERCISE_DRAG_MIME));
+                          const parsedFrom =
+                            payload && payload.length >= 3 && payload[0] === wi && payload[1] === di
+                              ? payload[2]
+                              : null;
+                          const from = stored && stored.wi === wi && stored.di === di ? stored.ei : parsedFrom;
+                          if (from != null) moveExerciseTo(wi, di, from, ei);
+                        }}
                         style={{
                           marginBottom: 6,
                           padding: '8px 10px',
                           borderRadius: 10,
                           background: 'rgba(167,139,250,0.06)',
                           border: '1px solid rgba(167,139,250,0.14)',
+                          outline:
+                            plExerciseTouch.over &&
+                            plExerciseTouch.over.scope === di &&
+                            plExerciseTouch.over.index === ei
+                              ? '2px solid var(--accent, #00e68a)'
+                              : undefined,
+                          outlineOffset:
+                            plExerciseTouch.over &&
+                            plExerciseTouch.over.scope === di &&
+                            plExerciseTouch.over.index === ei
+                              ? -2
+                              : undefined,
                         }}
                       >
                         <div
                           style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 4, flexWrap: 'wrap' }}
                         >
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`Перетащить упражнение ${ei + 1} из ${d.exercises.length}: ${ex.name || 'Упражнение'}`}
+                            title="Перетащите или ↑/↓/Home/End — изменить порядок упражнений"
+                            draggable
+                            data-pl-exercise-drag-index={ei}
+                            onDragStart={(e) => {
+                              e.stopPropagation();
+                              plExerciseDragRef.current = { wi, di, ei };
+                              if (e.dataTransfer) {
+                                e.dataTransfer.effectAllowed = 'move';
+                                e.dataTransfer.setData(PL_EXERCISE_DRAG_MIME, `${wi}:${di}:${ei}`);
+                                e.dataTransfer.setData('text/plain', `${wi}:${di}:${ei}`);
+                              }
+                            }}
+                            onDragEnd={(e) => {
+                              e.stopPropagation();
+                              plExerciseDragRef.current = null;
+                            }}
+                            onKeyDown={(event) => {
+                              const len = bodyRef.current.customWeeks?.[wi]?.days?.[di]?.exercises?.length ?? 0;
+                              if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                const to = ei + (event.key === 'ArrowUp' ? -1 : 1);
+                                if (to >= 0 && to < len) moveExerciseByKey(wi, di, ei, to);
+                              } else if (event.key === 'Home') {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                if (ei !== 0) moveExerciseByKey(wi, di, ei, 0);
+                              } else if (event.key === 'End') {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                if (ei !== len - 1) moveExerciseByKey(wi, di, ei, len - 1);
+                              }
+                            }}
+                            onTouchStart={plExerciseTouch.handlers.onTouchStart(di, ei)}
+                            onTouchMove={plExerciseTouch.handlers.onTouchMove}
+                            onTouchEnd={plExerciseTouch.handlers.onTouchEnd}
+                            onTouchCancel={plExerciseTouch.handlers.onTouchCancel}
+                            style={{
+                              cursor: 'grab',
+                              fontSize: 12,
+                              color: 'rgba(255,255,255,0.35)',
+                              userSelect: 'none',
+                              WebkitUserSelect: 'none',
+                              WebkitTouchCallout: 'none',
+                              padding: '4px',
+                              touchAction: 'pan-y',
+                              minWidth: 44,
+                              minHeight: 44,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            ☰
+                          </span>
                           <span
                             style={{
                               fontSize: 9,

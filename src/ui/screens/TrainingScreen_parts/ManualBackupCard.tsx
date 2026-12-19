@@ -22,7 +22,10 @@ import { useConfirmDialog } from './ConfirmDialog';
 import {
   CHECKPOINTS_KEY,
   MANUAL_BACKUP_FILE_MAX_BYTES,
+  MANUAL_BACKUP_HISTORY_PREFIX,
   MANUAL_BACKUP_TOTAL_MAX_BYTES,
+  PL_RUNTIME_KEY,
+  PL_RUNTIME_SRC_KEY,
   USER_PROGRAMS_KEY,
   backupProgramsForPreview,
   collectManualBackup,
@@ -33,6 +36,8 @@ import {
   restoreManualBackup,
   storedProgramsForPreview,
   type ManualBackup,
+  type ManualBackupProgramSelection,
+  type ManualBackupRestoreSelection,
 } from './manual-backup';
 import { ACCENT, ACCENT_BORDER, BTN, BTN_PRIMARY, CARD, DIM, DIM_STRONG, HINT_SM, ONE_LINE } from './ManualUI';
 
@@ -112,15 +117,86 @@ function countCheckpoints(backup: ManualBackup): number {
   }
 }
 
-/** Перечислить только фактически записанные ключи, без «обещанных» фич. */
-function describeBackupKeys(backup: ManualBackup, keys: readonly string[]): string {
+/** Ключи undo-истории, реально лежащие в бэкапе. */
+function backupHistoryKeys(backup: ManualBackup): string[] {
+  return Object.keys(backup.keys).filter(
+    (key) =>
+      key.startsWith(MANUAL_BACKUP_HISTORY_PREFIX) &&
+      typeof backup.keys[key] === 'string' &&
+      backup.keys[key].length > 0,
+  );
+}
+
+function hasBackupCheckpoints(backup: ManualBackup): boolean {
+  return typeof backup.keys[CHECKPOINTS_KEY] === 'string' && backup.keys[CHECKPOINTS_KEY].length > 0;
+}
+
+function hasBackupRuntime(backup: ManualBackup): boolean {
+  return (
+    (typeof backup.keys[PL_RUNTIME_KEY] === 'string' && backup.keys[PL_RUNTIME_KEY].length > 0) ||
+    (typeof backup.keys[PL_RUNTIME_SRC_KEY] === 'string' && backup.keys[PL_RUNTIME_SRC_KEY].length > 0)
+  );
+}
+
+interface BackupPick {
+  programs: string[];
+  checkpoints: boolean;
+  runtime: boolean;
+  history: boolean;
+}
+
+/** Дефолт предпросмотра: все программы и все категории, которые реально есть в файле. */
+function initialBackupPick(backup: ManualBackup): BackupPick {
+  return {
+    programs: validPrograms(backup).map((program) => String(program.meta.id)),
+    checkpoints: hasBackupCheckpoints(backup),
+    runtime: hasBackupRuntime(backup),
+    history: backupHistoryKeys(backup).length > 0,
+  };
+}
+
+function sameBackupPick(a: BackupPick, b: BackupPick): boolean {
+  if (a.checkpoints !== b.checkpoints || a.runtime !== b.runtime || a.history !== b.history) return false;
+  if (a.programs.length !== b.programs.length) return false;
+  const other = new Set(b.programs);
+  return a.programs.every((id) => other.has(id));
+}
+
+/** Сколько точек бэкапа относится к выбранным программам (для честного статуса). */
+function countCheckpointsForIds(backup: ManualBackup, ids: ReadonlySet<string>): number {
+  try {
+    const parsed = JSON.parse(backup.keys[CHECKPOINTS_KEY] ?? '[]');
+    if (!Array.isArray(parsed)) return 0;
+    return parsed.filter(
+      (item) => isCheckpoint(item) && ids.has(String(item.programId)) && parseCheckpoint(item) !== null,
+    ).length;
+  } catch {
+    return 0;
+  }
+}
+
+/** Перечислить только фактически записанные ключи, без «обещанных» фич.
+ *  `restored` помогает показать фактически записанные программы/точки при
+ *  выборочном восстановлении, а не весь файл. */
+function describeBackupKeys(
+  backup: ManualBackup,
+  keys: readonly string[],
+  restored?: { programIds?: readonly string[]; programIdSet?: ReadonlySet<string> },
+): string {
   const present = new Set(keys);
   const parts: string[] = [];
-  if (present.has(USER_PROGRAMS_KEY)) parts.push(ruCount(countPrograms(backup), RU_PROGRAMS));
+  if (present.has(USER_PROGRAMS_KEY)) {
+    const count = restored?.programIds ? restored.programIds.length : countPrograms(backup);
+    parts.push(ruCount(count, RU_PROGRAMS));
+  }
   for (const key of keys) {
     if (key === USER_PROGRAMS_KEY) continue;
-    if (key === CHECKPOINTS_KEY) parts.push(ruCount(countCheckpoints(backup), RU_POINTS));
-    else parts.push(manualBackupKeyLabel(key));
+    if (key === CHECKPOINTS_KEY) {
+      const count = restored?.programIdSet
+        ? countCheckpointsForIds(backup, restored.programIdSet)
+        : countCheckpoints(backup);
+      parts.push(ruCount(count, RU_POINTS));
+    } else parts.push(manualBackupKeyLabel(key));
   }
   return parts.join(', ');
 }
@@ -149,6 +225,8 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
   const [open, setOpen] = useState(false);
   // Предпросмотр: файл разобран, но НЕ записан — восстановление только по кнопке.
   const [preview, setPreview] = useState<ManualBackup | null>(null);
+  // Выбор в предпросмотре; null — дефолт (все программы и доступные категории).
+  const [pick, setPick] = useState<BackupPick | null>(null);
 
   const handleDownload = async () => {
     if (busy) return;
@@ -231,6 +309,7 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
     setBusy(true);
     setStatus(null);
     setPreview(null);
+    setPick(null);
     try {
       if (file.size > MANUAL_BACKUP_FILE_MAX_BYTES) {
         setStatus({
@@ -269,6 +348,7 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
   const cancelRestore = () => {
     if (busy) return;
     setPreview(null);
+    setPick(null);
     if (inputRef.current) inputRef.current.value = '';
     setStatus({ tone: 'info', text: 'Восстановление отменено — текущие данные не изменены.' });
   };
@@ -276,14 +356,76 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
   const handleRestore = async () => {
     const backup = preview;
     if (!backup || busy) return;
+    const programs = validPrograms(backup);
+    const programIdSet = new Set(programs.map((program) => String(program.meta.id)));
+    const initial = initialBackupPick(backup);
+    const active = pick ?? initial;
+    const selectedIds = active.programs.filter((id) => programIdSet.has(id));
+    const selectedPrograms = programs.filter((program) => selectedIds.includes(String(program.meta.id)));
+    const selectedIdSet = new Set(selectedIds);
+    const allProgramsSelected = selectedPrograms.length === programs.length;
+    const anyProgramSelected = selectedPrograms.length > 0;
+    const programsSelection: ManualBackupProgramSelection = allProgramsSelected
+      ? 'all'
+      : anyProgramSelected
+        ? selectedPrograms.map((program) => String(program.meta.id))
+        : false;
+    const allHistoryKeys = backupHistoryKeys(backup);
+    const checkpointsForSelection = !anyProgramSelected
+      ? 0
+      : allProgramsSelected
+        ? countCheckpoints(backup)
+        : countCheckpointsForIds(backup, selectedIdSet);
+    const historyForSelection = !anyProgramSelected
+      ? []
+      : allProgramsSelected
+        ? allHistoryKeys
+        : allHistoryKeys.filter((key) => selectedIdSet.has(key.slice(MANUAL_BACKUP_HISTORY_PREFIX.length)));
+    // Per-program категории восстанавливаются только вместе с программами:
+    // при programs:false и без данных для выбранных id они не применяются.
+    const checkpointsAvailable =
+      anyProgramSelected && hasBackupCheckpoints(backup) && (allProgramsSelected || checkpointsForSelection > 0);
+    const historyAvailable =
+      anyProgramSelected && (allProgramsSelected ? allHistoryKeys.length > 0 : historyForSelection.length > 0);
+    const runtimeAvailable = hasBackupRuntime(backup);
+    const checkpointsSelected = checkpointsAvailable && active.checkpoints;
+    const historySelected = historyAvailable && active.history;
+    const runtimeSelected = runtimeAvailable && active.runtime;
+    const nothingSelected = !anyProgramSelected && !runtimeSelected;
+    if (nothingSelected) {
+      setStatus({ tone: 'info', text: 'Выберите, что восстановить.' });
+      return;
+    }
+    const selection: ManualBackupRestoreSelection = {
+      programs: programsSelection,
+      checkpoints: checkpointsSelected,
+      runtime: runtimeSelected,
+      history: historySelected,
+    };
     const confirmStorage = localStore();
-    const confirmRemoved = confirmStorage ? removedPrograms(backup, confirmStorage).length : 0;
+    const confirmRemoved =
+      programsSelection === 'all' && confirmStorage ? removedPrograms(backup, confirmStorage).length : 0;
     const removeNote = confirmRemoved > 0 ? ` Программы, которых нет в файле (${confirmRemoved}), будут удалены.` : '';
+    const isDefault = sameBackupPick(active, initial);
+    const fullAll = programsSelection === 'all' && checkpointsSelected && runtimeSelected && historySelected;
+    const targets: string[] = [];
+    if (programsSelection === 'all') targets.push('программы');
+    else if (Array.isArray(programsSelection)) {
+      targets.push(`выбранные программы (${ruCount(selectedPrograms.length, RU_PROGRAMS)})`);
+    }
+    if (checkpointsSelected) targets.push('контрольные точки');
+    if (runtimeSelected) targets.push('план недели и авто-переход недель');
+    if (historySelected) targets.push('история правок');
+    const message = fullAll
+      ? `Текущие программы, контрольные точки, план недели, авто-переход недель и история правок будут перезаписаны данными из файла.${removeNote} Это действие нельзя отменить.`
+      : `Будут перезаписаны данными из файла: ${targets.join(', ')}.${removeNote}${
+          programsSelection === 'all' ? '' : ' Остальные программы в хранилище останутся без изменений.'
+        } Остальные данные не изменятся. Это действие нельзя отменить.`;
     const ok = await confirm({
-      title: 'Восстановить бэкап?',
-      message: `Текущие программы, контрольные точки, план недели, авто-переход недель и история правок будут перезаписаны данными из файла.${removeNote} Это действие нельзя отменить.`,
+      title: isDefault ? 'Восстановить бэкап?' : 'Восстановить выбранное?',
+      message,
       confirmLabel: 'Восстановить',
-      danger: true,
+      danger: programsSelection === 'all' || confirmRemoved > 0,
     });
     if (!ok) {
       setStatus({ tone: 'info', text: 'Восстановление отменено — текущие данные не изменены.' });
@@ -298,7 +440,7 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
         return;
       }
 
-      const result = restoreManualBackup(backup, storage);
+      const result = restoreManualBackup(backup, storage, { selection });
       const skippedNote = result.skipped.length
         ? `\nНе записано: ${result.skipped.map(manualBackupKeyLabel).join(', ')}.`
         : '';
@@ -308,12 +450,17 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
           : '';
       if (result.error) {
         setStatus({ tone: 'error', text: `⚠ ${result.error}${skippedNote}${checkpointNote}` });
-        if (!result.rolledBack && result.restored.length > 0) onRestored(false);
+        if (!result.rolledBack && (result.restored.length > 0 || result.removed.length > 0)) onRestored(false);
         return;
       }
+      const partialIdSet = Array.isArray(programsSelection) ? new Set(programsSelection) : undefined;
+      const restoredSummary = describeBackupKeys(backup, result.restored, {
+        programIds: result.restoredProgramIds,
+        programIdSet: partialIdSet,
+      });
       setStatus({
         tone: 'ok',
-        text: `✅ Восстановлено: ${describeBackupKeys(backup, result.restored)}.${skippedNote}${checkpointNote}`,
+        text: `✅ Восстановлено: ${restoredSummary || 'изменений нет'}.${skippedNote}${checkpointNote}`,
       });
       onRestored(true);
     } catch (err) {
@@ -323,6 +470,7 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
       });
     } finally {
       setPreview(null);
+      setPick(null);
       setBusy(false);
     }
   };
@@ -481,10 +629,87 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
       {preview &&
         (() => {
           const programs = validPrograms(preview);
+          const programIds = programs.map((program) => String(program.meta.id));
           const storage = localStore();
           const existing = new Set(storage ? storedPrograms(storage).map((program) => program.id) : []);
-          const overwrites = programs.filter((program) => existing.has(program.meta.id));
+          const initialPick = initialBackupPick(preview);
+          const activePick = pick ?? initialPick;
+          const selectedIdSet = new Set(activePick.programs.filter((id) => programIds.includes(id)));
+          const selectedPrograms = programs.filter((program) => selectedIdSet.has(String(program.meta.id)));
+          const allProgramsSelected = selectedPrograms.length === programs.length;
+          const anyProgramSelected = selectedPrograms.length > 0;
+          const overwrites = selectedPrograms.filter((program) => existing.has(String(program.meta.id)));
           const removed = storage ? removedPrograms(preview, storage) : [];
+          const checkpointsInFile = hasBackupCheckpoints(preview);
+          const runtimeInFile = hasBackupRuntime(preview);
+          const allHistoryKeys = backupHistoryKeys(preview);
+          const historyKeysForSelection = !anyProgramSelected
+            ? []
+            : allProgramsSelected
+              ? allHistoryKeys
+              : allHistoryKeys.filter((key) => selectedIdSet.has(key.slice(MANUAL_BACKUP_HISTORY_PREFIX.length)));
+          const checkpointsCount = !anyProgramSelected
+            ? 0
+            : allProgramsSelected
+              ? countCheckpoints(preview)
+              : countCheckpointsForIds(preview, selectedIdSet);
+          const historyCount = historyKeysForSelection.length;
+          const checkpointsAvailable =
+            anyProgramSelected && checkpointsInFile && (allProgramsSelected || checkpointsCount > 0);
+          const historyAvailable =
+            anyProgramSelected &&
+            (allProgramsSelected ? allHistoryKeys.length > 0 : historyKeysForSelection.length > 0);
+          const runtimeAvailable = runtimeInFile;
+          const checkpointsOn = checkpointsAvailable && activePick.checkpoints;
+          const historyOn = historyAvailable && activePick.history;
+          const runtimeOn = runtimeAvailable && activePick.runtime;
+          const partialPrograms = !allProgramsSelected;
+          const nothingSelected = !anyProgramSelected && !runtimeOn;
+
+          const applyPick = (patch: Partial<BackupPick>) => setPick({ ...activePick, ...patch });
+          const toggleProgram = (id: string) => {
+            const next = selectedIdSet.has(id)
+              ? activePick.programs.filter((item) => item !== id)
+              : [...activePick.programs, id];
+            applyPick({ programs: programIds.filter((item) => next.includes(item)) });
+          };
+          const toggleProgramsCategory = () => {
+            applyPick({ programs: allProgramsSelected ? [] : programIds });
+          };
+          const toggleCategory = (category: 'checkpoints' | 'runtime' | 'history') => {
+            if (busy) return;
+            const available =
+              category === 'checkpoints'
+                ? checkpointsAvailable
+                : category === 'history'
+                  ? historyAvailable
+                  : runtimeAvailable;
+            if (!available) return;
+            applyPick({ [category]: !activePick[category] });
+          };
+          const pickButtonStyle = (pressed: boolean, disabled = false): React.CSSProperties => ({
+            ...BTN,
+            flex: '1 1 auto',
+            minHeight: 44,
+            minWidth: 0,
+            padding: '8px 10px',
+            borderRadius: 10,
+            border: `1px solid ${pressed ? ACCENT_BORDER : 'rgba(255,255,255,0.14)'}`,
+            background: pressed ? 'rgba(0,230,138,0.10)' : 'rgba(255,255,255,0.03)',
+            color: pressed ? '#fff' : DIM_STRONG,
+            opacity: disabled ? 0.45 : 1,
+            cursor: disabled ? 'not-allowed' : busy ? 'wait' : 'pointer',
+            fontSize: 11,
+            fontWeight: 800,
+            lineHeight: 1.3,
+            textAlign: 'left',
+            whiteSpace: 'normal',
+          });
+          const unavailableNotes = [
+            !checkpointsInFile ? 'в файле нет контрольных точек' : '',
+            !runtimeInFile ? 'в файле нет плана недели' : '',
+            allHistoryKeys.length === 0 ? 'в файле нет истории правок' : '',
+          ].filter(Boolean);
           return (
             <div
               data-manual-backup-preview="open"
@@ -509,30 +734,146 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
               <span style={{ fontSize: 10, color: DIM }}>
                 Версия {preview.version} · создан {backupCreatedLabel(preview)}
               </span>
-              <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {programs.slice(0, 6).map((program) => (
-                  <span
-                    key={program.meta.id}
-                    data-manual-backup-preview-program="1"
-                    style={{ display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 }}
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, marginTop: 2 }}>
+                <span style={{ fontSize: 10, color: DIM_STRONG }}>Что восстановить:</span>
+                <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, minWidth: 0 }}>
+                  <button
+                    type="button"
+                    data-manual-backup-pick="1"
+                    data-manual-backup-pick-category="programs"
+                    aria-pressed={anyProgramSelected}
+                    disabled={busy}
+                    onClick={toggleProgramsCategory}
+                    style={pickButtonStyle(anyProgramSelected)}
                   >
-                    <span style={{ color: '#fff', flex: '1 1 auto', ...ONE_LINE }} title={program.meta.title}>
-                      {program.meta.title}
-                    </span>
-                    {programDateLabel(program) && (
-                      <span style={{ fontSize: 10, color: DIM, flexShrink: 0 }}>{programDateLabel(program)}</span>
-                    )}
-                    {existing.has(program.meta.id) && (
-                      <span
-                        data-manual-backup-overwrite="1"
-                        style={{ fontSize: 9.5, fontWeight: 800, color: '#fbbf24', flexShrink: 0 }}
-                      >
-                        перезапишется
-                      </span>
-                    )}
+                    Программы ({programs.length})
+                    {partialPrograms && anyProgramSelected ? ` · выбрано ${selectedPrograms.length}` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    data-manual-backup-pick="1"
+                    data-manual-backup-pick-category="checkpoints"
+                    aria-pressed={checkpointsOn}
+                    disabled={busy || !checkpointsAvailable}
+                    onClick={() => toggleCategory('checkpoints')}
+                    title={
+                      !anyProgramSelected && checkpointsInFile
+                        ? 'Восстанавливаются только вместе с программами'
+                        : checkpointsAvailable
+                          ? undefined
+                          : checkpointsInFile
+                            ? 'В файле нет точек для выбранных программ'
+                            : 'В файле нет контрольных точек'
+                    }
+                    style={pickButtonStyle(checkpointsOn, !checkpointsAvailable)}
+                  >
+                    Точки сохранения ({checkpointsCount})
+                  </button>
+                  <button
+                    type="button"
+                    data-manual-backup-pick="1"
+                    data-manual-backup-pick-category="runtime"
+                    aria-pressed={runtimeOn}
+                    disabled={busy || !runtimeAvailable}
+                    onClick={() => toggleCategory('runtime')}
+                    title={runtimeAvailable ? undefined : 'В файле нет плана недели и авто-перехода недель'}
+                    style={pickButtonStyle(runtimeOn, !runtimeAvailable)}
+                  >
+                    Рантайм/план выполнения
+                  </button>
+                  <button
+                    type="button"
+                    data-manual-backup-pick="1"
+                    data-manual-backup-pick-category="history"
+                    aria-pressed={historyOn}
+                    disabled={busy || !historyAvailable}
+                    onClick={() => toggleCategory('history')}
+                    title={
+                      !anyProgramSelected && allHistoryKeys.length > 0
+                        ? 'Восстанавливаются только вместе с программами'
+                        : historyAvailable
+                          ? undefined
+                          : allHistoryKeys.length > 0
+                            ? 'В файле нет истории правок для выбранных программ'
+                            : 'В файле нет истории правок'
+                    }
+                    style={pickButtonStyle(historyOn, !historyAvailable)}
+                  >
+                    История правок ({historyCount})
+                  </button>
+                </span>
+                {!anyProgramSelected && (checkpointsInFile || allHistoryKeys.length > 0) && (
+                  <span data-manual-backup-pick-note="per-program" style={{ fontSize: 9.5, color: DIM }}>
+                    Точки сохранения и история правок восстанавливаются только вместе с программами — при снятых
+                    программах они не изменятся.
                   </span>
-                ))}
-                {programs.length > 6 && <span style={{ fontSize: 10, color: DIM }}>…и ещё {programs.length - 6}</span>}
+                )}
+                {unavailableNotes.length > 0 && (
+                  <span style={{ fontSize: 9.5, color: DIM }}>
+                    {unavailableNotes.join(' · ')} — категории недоступны и не изменят текущие данные.
+                  </span>
+                )}
+                <span
+                  data-manual-backup-program-list="1"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 4,
+                    maxHeight: 240,
+                    overflowY: 'auto',
+                    minWidth: 0,
+                  }}
+                >
+                  {programs.map((program) => {
+                    const id = String(program.meta.id);
+                    const pressed = selectedIdSet.has(id);
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        data-manual-backup-preview-program="1"
+                        data-manual-backup-pick-program={id}
+                        aria-pressed={pressed}
+                        disabled={busy}
+                        onClick={() => toggleProgram(id)}
+                        style={{
+                          ...BTN,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          minHeight: 44,
+                          minWidth: 0,
+                          width: '100%',
+                          padding: '6px 8px',
+                          borderRadius: 8,
+                          border: `1px solid ${pressed ? ACCENT_BORDER : 'rgba(255,255,255,0.12)'}`,
+                          background: pressed ? 'rgba(0,230,138,0.10)' : 'rgba(255,255,255,0.03)',
+                          color: pressed ? '#fff' : DIM_STRONG,
+                          textAlign: 'left',
+                          cursor: busy ? 'wait' : 'pointer',
+                        }}
+                      >
+                        <span aria-hidden style={{ fontSize: 11, color: pressed ? ACCENT : DIM, flexShrink: 0 }}>
+                          {pressed ? '✓' : '○'}
+                        </span>
+                        <span style={{ flex: '1 1 auto', minWidth: 0, ...ONE_LINE }} title={program.meta.title}>
+                          {program.meta.title}
+                        </span>
+                        {programDateLabel(program) && (
+                          <span style={{ fontSize: 10, color: DIM, flexShrink: 0 }}>{programDateLabel(program)}</span>
+                        )}
+                        {pressed && existing.has(id) && (
+                          <span
+                            data-manual-backup-overwrite="1"
+                            style={{ fontSize: 9.5, fontWeight: 800, color: '#fbbf24', flexShrink: 0 }}
+                          >
+                            перезапишется
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </span>
               </span>
               <span style={{ fontSize: 10, color: DIM_STRONG, overflowWrap: 'anywhere' }}>
                 В файле: {describeBackupKeys(preview, Object.keys(preview.keys))}.
@@ -542,9 +883,9 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
                   Перезапишется {ruCount(overwrites.length, RU_PROGRAMS)} — id уже есть в хранилище.
                 </span>
               )}
-              {/* Восстановление пишет `he_user_programs` целиком: программы,
+              {/* Полное восстановление пишет `he_user_programs` целиком: программы,
                   которых нет в файле, исчезнут — предупреждаем ДО кнопки. */}
-              {removed.length > 0 && (
+              {allProgramsSelected && removed.length > 0 && (
                 <span data-manual-backup-remove-count="1" style={{ fontSize: 10, color: '#fca5a5' }}>
                   Удалится {ruCount(removed.length, RU_PROGRAMS)}, которых нет в файле:{' '}
                   {removed
@@ -554,11 +895,27 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
                   {removed.length > 3 ? ` …и ещё ${removed.length - 3}` : ''}.
                 </span>
               )}
+              {partialPrograms && (
+                <span data-manual-backup-partial-note="1" style={{ fontSize: 10, color: '#93c5fd' }}>
+                  {anyProgramSelected
+                    ? `Будут восстановлены: ${[
+                        `выбранные программы (${ruCount(selectedPrograms.length, RU_PROGRAMS)})`,
+                        checkpointsOn ? 'точки сохранения выбранных программ' : '',
+                        historyOn ? 'история правок выбранных программ' : '',
+                        runtimeOn ? 'план недели и авто-переход недель' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(', ')} — остальные программы и данные в хранилище останутся без изменений.`
+                    : runtimeOn
+                      ? 'Программы не выбраны — программы, точки сохранения и история правок останутся без изменений. Будет восстановлен план недели и авто-переход недель.'
+                      : 'Программы не выбраны — текущие программы останутся без изменений.'}
+                </span>
+              )}
               <span style={{ display: 'flex', gap: 6, marginTop: 2 }}>
                 <button
                   type="button"
                   data-manual-backup-restore="1"
-                  disabled={busy}
+                  disabled={busy || nothingSelected}
                   onClick={() => void handleRestore()}
                   style={{
                     ...BTN_PRIMARY,
@@ -567,11 +924,11 @@ export const ManualBackupCard: React.FC<ManualBackupCardProps> = ({
                     padding: '8px 12px',
                     fontSize: 12,
                     fontWeight: 800,
-                    opacity: busy ? 0.6 : 1,
-                    cursor: busy ? 'wait' : 'pointer',
+                    opacity: busy || nothingSelected ? 0.6 : 1,
+                    cursor: busy ? 'wait' : nothingSelected ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  ⬆ Восстановить
+                  {nothingSelected ? 'Выберите, что восстановить' : '⬆ Восстановить'}
                 </button>
                 <button
                   type="button"

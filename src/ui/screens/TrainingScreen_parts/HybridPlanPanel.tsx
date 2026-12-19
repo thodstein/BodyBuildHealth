@@ -7,7 +7,9 @@
  * и данные терялись при сохранении.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { LMS_CYCLES } from '../../../data/lms-cycles/lms-cycle-index';
+import { LMS_CYCLES, getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
+import type { SRCycleTemplate } from '../../../data/lms-cycles/lms-types';
+import { expandCycleWeeks } from '../../../engines/lms/lms-to-pl';
 import { buildHybridPlan, type HybridPlan, type HybridDay } from '../../../engines/bb/hybrid-plan.engine';
 import type { LMSPlanExercise, LMSPlanWeek, LMSWorkSet } from '../../../engines/lms/lms-builder.engine';
 import type { UserProgram, HybridProgramBody, Phase } from '../../../engines/user-program/user-program.types';
@@ -33,6 +35,37 @@ const clampHybridWeeks = (value: number): number => {
   if (!Number.isFinite(value)) return 8;
   return Math.max(1, Math.min(HYBRID_MAX_WEEKS, Math.round(value)));
 };
+
+/**
+ * Available-канон волны 17: meta.weeks цикла доверяем только в пределах реально
+ * развёрнутой раскладки (`expandCycleWeeks`). `declaredRaw` — объявленная длина
+ * (программа / цикл); fallback без weeksOverride ограничен available.
+ */
+function hybridFallbackWeeks(cycle: SRCycleTemplate | undefined, declaredRaw: number): number {
+  const available = cycle ? expandCycleWeeks(cycle).length : 0;
+  const declared = Math.max(1, Number.isFinite(declaredRaw) && declaredRaw > 0 ? declaredRaw : 4);
+  return available > 0 ? Math.min(declared, available) : declared;
+}
+
+/** Длина цикла для UI (sourceWeeks / выбор цикла): сам цикл (meta.weeks → available). */
+function cycleOwnWeeks(cycle: SRCycleTemplate | undefined, programMetaWeeks: number): number {
+  return hybridFallbackWeeks(cycle, cycle?.meta.weeks || programMetaWeeks || 4);
+}
+
+/**
+ * Дефолт недель панели: явный `weeksOverride` — приоритетнее всего (внешняя
+ * правка meta.weeks его не перебивает); без override — fallback от meta.weeks
+ * программы, ограниченный available-раскладкой выбранного цикла.
+ */
+function defaultHybridWeeks(
+  programMetaWeeks: number,
+  cycle: SRCycleTemplate | undefined,
+  override: number | undefined,
+): number {
+  if (typeof override === 'number' && Number.isFinite(override)) return clampHybridWeeks(override);
+  const fallback = hybridFallbackWeeks(cycle, programMetaWeeks || cycle?.meta.weeks || 4);
+  return clampHybridWeeks(fallback);
+}
 
 function fmtHeavy(ex: LMSPlanExercise): string {
   const sets = ex.workSets.reduce((s: number, w: LMSWorkSet) => s + w.sets, 0);
@@ -63,9 +96,14 @@ export const HybridPlanPanel: React.FC<{
     () => LMS_CYCLES.filter((c) => c.meta.direction === 'powerlifting' || c.meta.period === 'strength'),
     [],
   );
+  const resolveCycle = (id: string): SRCycleTemplate | undefined => {
+    if (!id) return plCycles[0];
+    return getCycleById(id) ?? plCycles.find((c) => c.meta.id === id);
+  };
   const initial = program.hybrid;
-  const initialWeeks = clampHybridWeeks(program.meta.weeks || initial?.weeksOverride || plCycles[0]?.meta.weeks || 8);
-  const [cycleId, setCycleId] = useState<string>(initial?.plRef?.sourceCycleId || plCycles[0]?.meta.id || '');
+  const initialCycleId = initial?.plRef?.sourceCycleId || plCycles[0]?.meta.id || '';
+  const initialWeeks = defaultHybridWeeks(program.meta.weeks, resolveCycle(initialCycleId), initial?.weeksOverride);
+  const [cycleId, setCycleId] = useState<string>(initialCycleId);
   const [squat, setSquat] = useState(initial?.workMax?.squat ?? 120);
   const [bench, setBench] = useState(initial?.workMax?.bench ?? 100);
   const [dead, setDead] = useState(initial?.workMax?.deadlift ?? 140);
@@ -77,8 +115,12 @@ export const HybridPlanPanel: React.FC<{
   const [buildError, setBuildError] = useState('');
   const [applyError, setApplyError] = useState('');
   const [notes, setNotes] = useState(initial?.notes || '');
-  const sourceCycle = useMemo(() => plCycles.find((c) => c.meta.id === cycleId), [plCycles, cycleId]);
-  const sourceWeeks = sourceCycle?.meta.weeks ?? weeks;
+  const sourceCycle = useMemo(
+    () => (cycleId ? (getCycleById(cycleId) ?? plCycles.find((c) => c.meta.id === cycleId)) : plCycles[0]),
+    [plCycles, cycleId],
+  );
+  // Показываем реальную длину цикла (available-канон), а не раздутый meta.weeks.
+  const sourceWeeks = sourceCycle ? cycleOwnWeeks(sourceCycle, program.meta.weeks) : weeks;
   const sourceLengthChanged = sourceCycle ? weeks !== sourceWeeks : false;
 
   // Синхронизация с props: не только смена id, но и внешние правки hybrid/meta
@@ -86,11 +128,14 @@ export const HybridPlanPanel: React.FC<{
   useEffect(() => {
     const next = program.hybrid;
     if (!next) return;
-    setCycleId(next.plRef?.sourceCycleId || plCycles[0]?.meta.id || '');
+    const nextCycleId = next.plRef?.sourceCycleId || plCycles[0]?.meta.id || '';
+    setCycleId(nextCycleId);
     setSquat(next.workMax?.squat ?? 120);
     setBench(next.workMax?.bench ?? 100);
     setDead(next.workMax?.deadlift ?? 140);
-    const syncedWeeks = clampHybridWeeks(program.meta.weeks || next.weeksOverride || plCycles[0]?.meta.weeks || 8);
+    // Явный weeksOverride — приоритетнее внешнего meta.weeks; без override
+    // внешняя правка meta.weeks меняет fallback (в пределах available-раскладки).
+    const syncedWeeks = defaultHybridWeeks(program.meta.weeks, resolveCycle(nextCycleId), next.weeksOverride);
     setWeeks(syncedWeeks);
     setWeeksDraft(String(syncedWeeks));
     setLevel(program.meta.level || next.level || 'intermediate');
@@ -243,15 +288,19 @@ export const HybridPlanPanel: React.FC<{
             value={cycleId}
             options={plCycles.map((c) => ({
               id: c.meta.id,
-              label: `${c.meta.title} · ${c.meta.sessionsPerWeek}д/нед · ${c.meta.weeks}нед · ${c.meta.level}`,
+              label: `${c.meta.title} · ${c.meta.sessionsPerWeek}д/нед · ${cycleOwnWeeks(c, program.meta.weeks)}нед · ${c.meta.level}`,
             }))}
             onChange={(v) => {
               setCycleId(v);
               setSourceConsent(false);
               setBuilt(null);
               setBuildError('');
-              const c = LMS_CYCLES.find((x) => x.meta.id === v);
-              if (c) setWeeks(c.meta.weeks);
+              const c = resolveCycle(v);
+              if (c) {
+                const nextWeeks = clampHybridWeeks(cycleOwnWeeks(c, program.meta.weeks));
+                setWeeks(nextWeeks);
+                setWeeksDraft(String(nextWeeks));
+              }
             }}
             ariaLabel="ПЛ-цикл (источник силы)"
             title="ПЛ-цикл (источник силы)"

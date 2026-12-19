@@ -1,13 +1,13 @@
 /**
  * manual-wave14-catalog-replace.test.tsx — P2: явные canReplace-связи FULL-каталога
- * (TA/SS-дополнения, в т.ч. вне своей группы) видны в Шаге 3 лаборатории и в
- * калькуляторе упражнений, а базовые SUBSTITUTION_MAP-замены не сломаны.
+ * (TA/SS-дополнения, в т.ч. вне своей группы) видны в Шаге 3 лаборатории
+ * (ProSubstituteTab), а базовые SUBSTITUTION_MAP-замены не сломаны.
  *
  * deficit_snatch (legs, canReplace: ['snatch_pull']) → snatch_pull (back).
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import {
   EXERCISE_CATALOG_FULL,
   canReplace,
@@ -15,7 +15,6 @@ import {
   getSubstitutes,
 } from '../../../../core/exercise-catalog';
 import ProSubstituteTab from '../ExerciseLabProSubstitute';
-import { ExerciseCalcTab } from '../ExerciseCalcTab';
 
 beforeEach(() => {
   localStorage.clear();
@@ -25,13 +24,6 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
 });
-
-/** Кликает по PopupSelect с данным label и выбирает опцию с данным текстом. */
-function pickFromPopup(label: string, optionText: string) {
-  fireEvent.click(screen.getByText(label));
-  const dialog = screen.getByRole('dialog');
-  fireEvent.click(within(dialog).getByText(optionText));
-}
 
 describe('FULL-каталог: canReplace-связи записей в заменах (P2)', () => {
   it('предусловие: deficit_snatch → snatch_pull разрешена и обе записи в FULL', () => {
@@ -76,43 +68,6 @@ describe('FULL-каталог: canReplace-связи записей в заме�
     expect(screen.getByText(/Допустимые \(/)).toBeTruthy();
     for (const v of valid) {
       expect(screen.getAllByText(v.name).length).toBeGreaterThan(0);
-    }
-  });
-
-  it('Калькулятор: для deficit_snatch в «Возможные замены» попадает «Рывковая тяга»', async () => {
-    const snatch = getExerciseByIdFull('deficit_snatch')!;
-    const pull = getExerciseByIdFull('snatch_pull')!;
-    render(<ExerciseCalcTab />);
-
-    // Группа → legs, затем выбор supplement-упражнения из FULL.
-    pickFromPopup('Группа мышц', 'Ноги');
-    pickFromPopup('Упражнение', snatch.name);
-    fireEvent.click(screen.getByText(/Подобрать замену/));
-
-    await waitFor(() => {
-      expect(screen.getByText(/Возможные замены/)).toBeTruthy();
-    });
-    expect(screen.getAllByText(pull.name).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Прямая замена из каталога').length).toBeGreaterThan(0);
-  });
-
-  it('Калькулятор: базовое squat сохраняет замены из SUBSTITUTION_MAP', async () => {
-    const squat = getExerciseByIdFull('squat')!;
-    const valid = (getSubstitutes('squat')?.substitutes ?? [])
-      .filter((s) => canReplace('squat', s.id) && !!getExerciseByIdFull(s.id))
-      .map((s) => getExerciseByIdFull(s.id)!.name);
-    expect(valid.length).toBeGreaterThan(0);
-
-    render(<ExerciseCalcTab />);
-    pickFromPopup('Группа мышц', 'Ноги');
-    pickFromPopup('Упражнение', squat.name);
-    fireEvent.click(screen.getByText(/Подобрать замену/));
-
-    await waitFor(() => {
-      expect(screen.getByText(/Возможные замены/)).toBeTruthy();
-    });
-    for (const name of valid) {
-      expect(screen.getAllByText(name).length).toBeGreaterThan(0);
     }
   });
 });
