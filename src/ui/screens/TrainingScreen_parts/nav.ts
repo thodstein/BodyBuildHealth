@@ -107,7 +107,7 @@ export const PLANNER_MODES: { id: PlannerMode; label: string; icon: NativeIconNa
   { id: 'cardio', label: 'Кардио', icon: 'activity', hint: 'Кардио-цикл: Zone 2/HIIT, фазы, taper' },
   { id: 'strength', label: 'Стронг+ТА', icon: 'target', hint: 'Тяжёлая атлетика / Стронг: рывок, толчок, лог, камни, outside-load' },
   { id: 'combat', label: 'Единоборства', icon: 'shield', hint: 'Бокс/ММА/Борьба: шея, хват, ротация, внезальная 4-5×/нед' },
-  { id: 'arm', label: 'Арм', icon: 'move', hint: 'Армрестлинг / Армлифтинг: стол + хваты, РУ/РА, tendon-cap' },
+  { id: 'arm', label: 'Арм', icon: 'move', hint: 'Армрестлинг / Армлифтинг: стол + хваты, РУ/РА, сухожильный лимит' },
 ];
 
 /** Порядок вывода зон на hero-экране. */
