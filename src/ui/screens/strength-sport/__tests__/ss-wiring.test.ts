@@ -104,11 +104,11 @@ describe('PlanView: правки упражнений и сетов реальн
     expect(rirField).toContain('onUpdateEx(');
   });
 
-  it('onMoveEx привязан к кнопкам ↑ и ↓', () => {
-    const upIdx = VIEW.search(/onMoveEx\([^)]*-1\)/);
+  it('onMoveEx привязан к кнопкам ↑ и ↓ (с occurrence для дублей)', () => {
+    const upIdx = VIEW.search(/onMoveEx\([^)]*-1(?:,\s*\w+)?\)/);
     expect(upIdx).toBeGreaterThan(-1);
     expect(VIEW.slice(upIdx, VIEW.indexOf('</button>', upIdx))).toContain('↑');
-    const downIdx = VIEW.search(/onMoveEx\([^)]*,\s*1\)/);
+    const downIdx = VIEW.search(/onMoveEx\([^)]*,\s*1(?:,\s*\w+)?\)/);
     expect(downIdx).toBeGreaterThan(-1);
     expect(VIEW.slice(downIdx, VIEW.indexOf('</button>', downIdx))).toContain('↓');
   });

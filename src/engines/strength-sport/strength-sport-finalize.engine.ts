@@ -108,6 +108,21 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
   // Инъекции саней/покрышки/мешка ниже без них не делаем: иначе в план без
   // оборудования попадали спец-упражнения с захардкоженным весом.
   const hasSpecEquip = hasSpecialtyEquipment(plan.inputSnapshot?.equipment);
+  // Гантельный аксессуар (hammer curl 12 кг): доступен при пустом/undefined
+  // equipment («ограничений нет»), явном 'dumbbell' (алиасы db/dumbbells) или
+  // спецснарядах ('other'/алиасы, как в pool/builder). В строгом barbell-only
+  // наборе гантелей нет — инъекцию не делаем и accessory ради неё не режем.
+  const eqRaw = plan.inputSnapshot?.equipment;
+  const hasDumbbellEquip =
+    !Array.isArray(eqRaw) ||
+    eqRaw.length === 0 ||
+    hasSpecEquip ||
+    eqRaw.some((raw) => {
+      const token = String(raw ?? '')
+        .trim()
+        .toLowerCase();
+      return token === 'dumbbell' || token === 'db' || token === 'dumbbells';
+    });
   for (const wk of plan.weeksData) {
     for (const sess of wk.sessions) {
       // P0-9: per-exercise cap enforce
@@ -1001,68 +1016,76 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
           s.exercises.some((e) => e.id.includes('hammer') || e.id.includes('bicep') || e.id.includes('curl')),
         );
         if (!hasHammer) {
-          let targetBi = [...wk.sessions].sort(
-            (a, b) => a.exercises.reduce((x, e) => x + e.sets, 0) - b.exercises.reduce((x, e) => x + e.sets, 0),
-          )[0];
-          let injected = false;
-          if (targetBi) {
-            let curBi = wk.sessions.reduce((a, s) => a + s.exercises.reduce((x, e) => x + e.sets, 0), 0);
-            while (curBi + 2 > lim.maxSets) {
-              let cut = false;
-              for (let si = wk.sessions.length - 1; si >= 0 && curBi + 2 > lim.maxSets; si--) {
-                const sess = wk.sessions[si];
-                for (let ei = sess.exercises.length - 1; ei >= 0 && curBi + 2 > lim.maxSets; ei--) {
-                  const ex = sess.exercises[ei];
-                  if ((ex as any).role === 'accessory' && ex.sets > 2) {
-                    ex.sets -= 1;
-                    ex.workSets = ex.workSets.slice(0, ex.sets);
-                    curBi -= 1;
-                    cut = true;
+          if (!hasDumbbellEquip) {
+            // В строгом barbell-only наборе гантелей нет: захардкоженный hammer
+            // 12 кг не инжектим и accessory под него не режем — только честная строка.
+            warnings.push(
+              `Нед ${wk.week}: 🦾 бицепс риск (камень/покрышка) — prehab hammer curl пропущен: нет гантелей; добавьте альтернативу вручную.`,
+            );
+          } else {
+            let targetBi = [...wk.sessions].sort(
+              (a, b) => a.exercises.reduce((x, e) => x + e.sets, 0) - b.exercises.reduce((x, e) => x + e.sets, 0),
+            )[0];
+            let injected = false;
+            if (targetBi) {
+              let curBi = wk.sessions.reduce((a, s) => a + s.exercises.reduce((x, e) => x + e.sets, 0), 0);
+              while (curBi + 2 > lim.maxSets) {
+                let cut = false;
+                for (let si = wk.sessions.length - 1; si >= 0 && curBi + 2 > lim.maxSets; si--) {
+                  const sess = wk.sessions[si];
+                  for (let ei = sess.exercises.length - 1; ei >= 0 && curBi + 2 > lim.maxSets; ei--) {
+                    const ex = sess.exercises[ei];
+                    if ((ex as any).role === 'accessory' && ex.sets > 2) {
+                      ex.sets -= 1;
+                      ex.workSets = ex.workSets.slice(0, ex.sets);
+                      curBi -= 1;
+                      cut = true;
+                    }
                   }
                 }
+                if (!cut) break;
               }
-              if (!cut) break;
+              while (targetBi.exercises.length + 1 > lim.maxExercises) {
+                let idx = -1;
+                for (let i = targetBi.exercises.length - 1; i >= 0; i--)
+                  if ((targetBi.exercises[i] as any).role === 'accessory') {
+                    idx = i;
+                    break;
+                  }
+                if (idx >= 0) targetBi.exercises.splice(idx, 1);
+                else targetBi.exercises.pop();
+              }
+              if (targetBi.exercises.length + 1 <= lim.maxExercises) {
+                targetBi.exercises.push({
+                  id: 'hammer_curl',
+                  name: 'Молоток',
+                  group: 'arms',
+                  pattern: 'carry',
+                  role: 'accessory',
+                  character: 'памп',
+                  sets: 2,
+                  reps: '12',
+                  rir: 2,
+                  weight: 12,
+                  workSets: [
+                    { reps: 12, rir: 2, weight: 12, pct: 60, tempo: '2-0-1-0', restSeconds: 60 } as any,
+                    { reps: 12, rir: 2, weight: 12, pct: 60, tempo: '2-0-1-0', restSeconds: 60 } as any,
+                  ],
+                  tempo: '2-0-1-0',
+                  restSeconds: 60,
+                  isCompetitionLift: false,
+                  comment: 'Biceps prehab hammer 2×12',
+                } as any);
+                recomputeWeekTotals(wk);
+                injected = true;
+              }
             }
-            while (targetBi.exercises.length + 1 > lim.maxExercises) {
-              let idx = -1;
-              for (let i = targetBi.exercises.length - 1; i >= 0; i--)
-                if ((targetBi.exercises[i] as any).role === 'accessory') {
-                  idx = i;
-                  break;
-                }
-              if (idx >= 0) targetBi.exercises.splice(idx, 1);
-              else targetBi.exercises.pop();
-            }
-            if (targetBi.exercises.length + 1 <= lim.maxExercises) {
-              targetBi.exercises.push({
-                id: 'hammer_curl',
-                name: 'Молоток',
-                group: 'arms',
-                pattern: 'carry',
-                role: 'accessory',
-                character: 'памп',
-                sets: 2,
-                reps: '12',
-                rir: 2,
-                weight: 12,
-                workSets: [
-                  { reps: 12, rir: 2, weight: 12, pct: 60, tempo: '2-0-1-0', restSeconds: 60 } as any,
-                  { reps: 12, rir: 2, weight: 12, pct: 60, tempo: '2-0-1-0', restSeconds: 60 } as any,
-                ],
-                tempo: '2-0-1-0',
-                restSeconds: 60,
-                isCompetitionLift: false,
-                comment: 'Biceps prehab hammer 3×12',
-              } as any);
-              recomputeWeekTotals(wk);
-              injected = true;
-            }
+            warnings.push(
+              injected
+                ? `Нед ${wk.week}: 🦾 бицепс риск (камень/покрышка) — добавлен hammer curl 2×12, без супинации, lap 2с.`
+                : `Нед ${wk.week}: 🦾 бицепс риск (камень/покрышка) — hammer curl не влез в лимиты сессии; добавьте вручную 2×12 без супинации.`,
+            );
           }
-          warnings.push(
-            injected
-              ? `Нед ${wk.week}: 🦾 бицепс риск (камень/покрышка) — добавлен hammer curl 3×12, без супинации, lap 2с.`
-              : `Нед ${wk.week}: 🦾 бицепс риск (камень/покрышка) — hammer curl не влез в лимиты сессии; добавьте вручную 2×12 без супинации.`,
-          );
         }
       }
     }

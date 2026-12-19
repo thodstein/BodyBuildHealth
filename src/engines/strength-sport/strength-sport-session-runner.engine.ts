@@ -18,6 +18,7 @@ import type {
   StrengthSportWeek,
 } from './strength-sport.types';
 import { canonicalPlanLogs } from './strength-sport-plan-history.engine';
+import { plannedSetsForExerciseSS } from './strength-sport-aggregates';
 
 export const SESSION_LOG_KEY = 'he_ss_session_log_v1';
 export const SESSION_LOG_CAP = 5000;
@@ -188,19 +189,39 @@ export function estimateE1RM(weightKg: number, reps: number): number {
   return w * (1 + r / 30);
 }
 
+/**
+ * Подсказка веса следующего сета: если последняя (по ts, затем порядку в массиве) запись
+ * упражнения в переданной истории сделана (made) — плановый вес workSets[setIndex] (или
+ * вес упражнения), если промах — фактический вес последней записи (без автоповышения).
+ * Для пользы на первой сессии недели передавайте все канонические логи плана
+ * (historyLogsForPlan) с planId: фильтр по exerciseId + planId, история прошлых недель
+ * учитывается. Сравнение по сетам/неделям — как раньше: последняя запись упражнения по ts.
+ * Если передан currentSession ({ week, day }), записи будущих сессий (позже текущей)
+ * игнорируются: просмотр более ранней недели не должен брать вес из будущих логов.
+ */
 export function suggestNextWeight(
   exercise: StrengthSportExercise,
   setIndex: number,
   log: SSessionSetLog[],
   planId?: string,
+  currentSession?: { week: number; day: number },
 ): number {
   const workSets = exercise.workSets || [];
   const idx = Math.max(0, Math.trunc(numOrZero(setIndex)));
   const plannedRaw = workSets[idx]?.weight ?? exercise.weight;
   const planned = Number.isFinite(Number(plannedRaw)) ? Number(plannedRaw) : 0;
-  const entries = (Array.isArray(log) ? log : []).filter(
-    (e) => e && e.exerciseId === exercise.id && (planId ? e.planId === planId : true),
-  );
+  const curWeek = currentSession ? Number(currentSession.week) : NaN;
+  const curDay = currentSession ? Number(currentSession.day) : NaN;
+  const hasCurrent = Number.isFinite(curWeek) && Number.isFinite(curDay);
+  const entries = (Array.isArray(log) ? log : []).filter((e) => {
+    if (!e || e.exerciseId !== exercise.id) return false;
+    if (planId && e.planId !== planId) return false;
+    if (!hasCurrent) return true;
+    const w = Number(e.week);
+    const d = Number(e.day);
+    if (!Number.isFinite(w) || !Number.isFinite(d)) return false;
+    return w < curWeek || (w === curWeek && d <= curDay);
+  });
   if (!entries.length) return planned;
   let last = entries[0];
   for (const e of entries) {
@@ -211,16 +232,11 @@ export function suggestNextWeight(
   return Number.isFinite(actual) ? actual : planned;
 }
 
-function plannedSetsForExercise(ex: StrengthSportExercise): number {
-  const wsLen = Array.isArray(ex.workSets) ? ex.workSets.length : 0;
-  if (wsLen > 0) return wsLen;
-  const sets = Math.round(numOrZero(ex.sets));
-  return sets > 0 ? sets : 0;
-}
-
+// Плановые сеты — единая политика plannedSetsForExerciseSS (strength-sport-aggregates):
+// workSets.length (даже [] → 0), иначе целое sets >= 0; согласовано с weekPlannedStats/buildLogProgress.
 function sessionPlannedSets(session: StrengthSportSession | null | undefined): number {
   if (!session) return 0;
-  return (session.exercises || []).reduce((a, ex) => a + plannedSetsForExercise(ex), 0);
+  return (session.exercises || []).reduce((a, ex) => a + plannedSetsForExerciseSS(ex), 0);
 }
 
 function findWeek(plan: StrengthSportPlan, weekNo: number): StrengthSportWeek | undefined {

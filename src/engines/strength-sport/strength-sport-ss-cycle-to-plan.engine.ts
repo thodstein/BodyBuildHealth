@@ -1466,8 +1466,10 @@ export function buildSSCyclePlan(
       );
     }
     if (plan.mockMeet?.warnings.length) warnings.push(...plan.mockMeet.warnings);
-    // Warnings переживают временный mockMeet=null (для карточки после восстановления).
-    plan.mockMeetWarnings = plan.mockMeet?.warnings?.length ? [...plan.mockMeet.warnings] : plan.mockMeetWarnings;
+    // Warnings карточки = фактическим warnings нового mockMeet: при пустых
+    // warnings или отсутствии карточки старые не залипают (после восстановления
+    // карточки derived пересчитает их из новых попыток).
+    plan.mockMeetWarnings = plan.mockMeet?.warnings?.length ? [...plan.mockMeet.warnings] : undefined;
   }
   // Стронг-mock = симуляция ивентов, а не IWF 3+3: сводка строится из ФАКТИЧЕСКОЙ
   // mock-недели (после DUP/интенсив-техники). Сессии не заменяем и не добавляем —

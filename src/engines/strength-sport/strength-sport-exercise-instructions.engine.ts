@@ -79,7 +79,7 @@ export interface SSExerciseInstruction {
   peak: string;
   /** Фокус ощущения (mind-muscle cue); ориентир, не диагноз. */
   mmc: string;
-  /** Где тормозить/контролировать фазу (темп). */
+  /** Где тормозить/контролировать фазу (темп) — методический guidance профиля; темп плана — в planTempo. */
   tempo: string;
   /** Место в сессии/порядок по семейству (из exercise-why). */
   order: string;
@@ -91,6 +91,8 @@ export interface SSExerciseInstruction {
   targetMuscle?: SSExerciseTargetMuscle | null;
   /** Отдых из opts (если передан конечный > 0); null — не задано. */
   restSeconds?: number | null;
+  /** Темп из opts плана (если передан непустой, trim); null — не задано; профильный guidance — в tempo. */
+  planTempo?: string | null;
   source: 'ss-meta' | 'methodology' | 'generic';
   sourceNote: string;
   evidence: StrengthSportEvidenceTag;
@@ -708,6 +710,7 @@ function cloneInstruction(instr: SSExerciseInstruction): SSExerciseInstruction {
     biomech: cloneBiomech(instr.biomech),
     targetMuscle: cloneTargetMuscle(instr.targetMuscle),
     restSeconds: instr.restSeconds ?? null,
+    planTempo: instr.planTempo ?? null,
     evidence: { ...instr.evidence },
   };
 }
@@ -758,6 +761,7 @@ function buildForKnownId(id: string): SSExerciseInstruction {
     biomech: biomechFor(id),
     targetMuscle: targetMuscleFor(id),
     restSeconds: null,
+    planTempo: null,
     source: meta ? 'ss-meta' : 'methodology',
     sourceNote: KNOWN_SOURCE_NOTE,
     evidence: { ...KNOWN_EVIDENCE },
@@ -794,6 +798,7 @@ function genericInstruction(raw: string): SSExerciseInstruction {
     biomech: null,
     targetMuscle: null,
     restSeconds: null,
+    planTempo: null,
     source: 'generic',
     sourceNote: GENERIC_SOURCE_NOTE,
     evidence: { ...GENERIC_EVIDENCE },
@@ -815,7 +820,10 @@ for (const id of KNOWN_IDS) {
   if (nameKey && !NAME_INDEX.has(nameKey)) NAME_INDEX.set(nameKey, id);
 }
 
-/** Применить opts (restSeconds/tempo) к готовой копии инструкции, не мутируя вход и кэш. */
+/**
+ * Применить opts (restSeconds/tempo) к готовой копии инструкции, не мутируя вход и кэш.
+ * Профильный методический `instr.tempo` не перезаписывается: темп плана идёт в `planTempo`.
+ */
 function withInstructionOptions(
   instr: SSExerciseInstruction,
   opts?: SSInstructionOptions | null,
@@ -825,12 +833,12 @@ function withInstructionOptions(
     typeof opts.restSeconds === 'number' && Number.isFinite(opts.restSeconds) && opts.restSeconds > 0
       ? opts.restSeconds
       : null;
-  const tempo = typeof opts.tempo === 'string' ? opts.tempo.trim() : '';
-  if (rest === null && tempo.length === 0) return instr;
+  const planTempo = typeof opts.tempo === 'string' ? opts.tempo.trim() : '';
+  if (rest === null && planTempo.length === 0) return instr;
   return {
     ...instr,
     restSeconds: rest !== null ? rest : (instr.restSeconds ?? null),
-    tempo: tempo.length > 0 ? tempo : instr.tempo,
+    planTempo: planTempo.length > 0 ? planTempo : (instr.planTempo ?? null),
   };
 }
 
@@ -1050,6 +1058,9 @@ export function formatExerciseInstruction(instr: SSExerciseInstruction): string 
       ? instr.restSeconds
       : null;
   if (restSeconds !== null) lines.push(`Отдых: ${restSeconds} с`);
+  // Темп плана из opts (если передан) — отдельной строкой, не подменяет профильный guidance.
+  const planTempo = String(instr.planTempo ?? '').trim();
+  if (planTempo.length > 0) lines.push(`Темп плана: ${planTempo}`);
 
   // Биомеханика — только непустые поля справочника, детерминированный порядок.
   const biomech = instr.biomech || null;

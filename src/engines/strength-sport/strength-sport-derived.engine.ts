@@ -31,7 +31,10 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
         peds: plan.inputSnapshot?.peds,
         courseIntensity: plan.inputSnapshot?.courseIntensity,
       });
+      // ПМ рывка/толчка обнулены/не заданы — forecastPeak честно null: старый
+      // прогноз (и projected attemptMax) не должен держать проекционные карточки.
       if (next) plan.forecast = next;
+      else plan.forecast = undefined;
     } catch {
       /* прогноз необязателен */
     }
@@ -72,6 +75,19 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
             if (prevStrongmanMock.note) next.note = prevStrongmanMock.note;
             // Если проекция не изменилась (например, правили только неделю), не плодим новый объект.
             if (JSON.stringify(next) !== JSON.stringify(prevStrongmanMock)) plan.strongmanMock = next;
+          } else {
+            // ПМ обнулены/не заданы — buildStrongmanMock честно null: проекционная
+            // карточка со старыми весами гаснет, её rationale-строка удаляется
+            // (чужие строки не трогаем).
+            plan.strongmanMock = null;
+            if (Array.isArray(plan.rationale)) {
+              plan.rationale = plan.rationale.filter(
+                (r) =>
+                  typeof r === 'string' &&
+                  !r.startsWith('🏁 Mock-старт (стронг)') &&
+                  !/^🏁 Mock-неделя \d+: симуляция ивентов/.test(r),
+              );
+            }
           }
         } catch {
           /* проекция необязательна: оставляем прежнюю карточку */
@@ -115,7 +131,7 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
       // а не переносятся от старой проекции.
       plan.mockMeetWarnings = next.warnings.length ? [...next.warnings] : undefined;
       // Rationale «карточка = план» тоже должен обновиться, иначе текст врёт.
-      if (plan.rationale.some((r) => r.startsWith(mockRationalePrefix))) {
+      if (Array.isArray(plan.rationale) && plan.rationale.some((r) => r.startsWith(mockRationalePrefix))) {
         const line = `${mockRationalePrefix} (карточка = план: ${next.snatch.join('/')} + ${next.cleanJerk.join('/')})`;
         plan.rationale = plan.rationale.map((r) => (r.startsWith(mockRationalePrefix) ? line : r));
       }
@@ -148,6 +164,15 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
           plan.mockMeetWarnings = next.warnings.length ? [...next.warnings] : undefined;
           plan.mockMeet = next;
         }
+      } else {
+        // ПМ рывка/толчка обнулены/не заданы — проекционная карточка по ПМ
+        // честно гаснет (весов, которых в плане уже нет, она не показывает);
+        // stale warnings/rationale про mock-старт убираем, чужие строки целы.
+        plan.mockMeet = null;
+        plan.mockMeetWarnings = undefined;
+        if (Array.isArray(plan.rationale)) {
+          plan.rationale = plan.rationale.filter((r) => typeof r === 'string' && !r.startsWith('🏁 Mock-старт к '));
+        }
       }
     } catch {
       /* проекция необязательна: оставляем прежнюю карточку */
@@ -168,6 +193,10 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
       entryTotalKg: plan.inputSnapshot?.entryTotalKg,
       weighInHours: wcProto?.weighInType === 'same_day_2h' ? 2 : undefined,
     });
+  } else if (plan.mode === 'weightlifting' && plan.wlMeetPlan) {
+    // ПМ рывка/толчка обнулены/не заданы — прежние заявки показывали бы веса,
+    // которых в плане уже нет (builder/цикл строят wlMeetPlan только при обоих ПМ).
+    plan.wlMeetPlan = undefined;
   }
 
   // Аудиты тоже зависят от весов: без пересборки карточки показывают

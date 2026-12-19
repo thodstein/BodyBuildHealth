@@ -14,8 +14,16 @@ import {
   buildLogProgress,
   formatLogProgressText,
 } from '../../../engines/strength-sport/strength-sport-log-progress.engine';
+import {
+  exportLogProgressCsv,
+  printLogProgressHtml,
+  type LogProgressPrintOutcome,
+} from '../../../engines/strength-sport/strength-sport-log-export.engine';
 import { ACCENT, Badge, BTN_SMALL, SectionCard, SESSION_TAG_RU, TEXT_3 } from './StrengthUI';
 import { copyText } from './clipboard';
+
+/** Подсказка disabled-кнопок экспорта, когда журнал пуст (нет факта для отчёта). */
+const LOG_PROGRESS_EMPTY_HINT = 'Журнал пуст — нет факта для отчёта';
 
 /** Теги сессий, которых ещё нет в SESSION_TAG_RU (карта волны 15 дополняется безопасно). */
 const SESSION_TAG_RU_FALLBACK: Record<string, string> = {
@@ -123,6 +131,10 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
   const [tick, setTick] = React.useState(0);
   const [copyStatus, setCopyStatus] = React.useState<{ ok: boolean; label: 'report' | 'analytics' } | null>(null);
   const copySeqRef = React.useRef(0);
+  const [exportStatus, setExportStatus] = React.useState<
+    { ok: boolean; kind: 'csv' } | { ok: boolean; kind: 'print'; outcome: LogProgressPrintOutcome } | null
+  >(null);
+  const exportSeqRef = React.useRef(0);
   const resolvedLogs = React.useMemo<SSessionSetLog[]>(() => {
     if (logs !== undefined) return logs;
     try {
@@ -134,6 +146,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
 
   const report = React.useMemo(() => buildLogProgress(plan ?? null, resolvedLogs), [plan, resolvedLogs]);
   const analytics = report?.analytics;
+  const hasLogs = !!(report && report.hasLogs);
   const summary =
     !report || !report.hasLogs
       ? 'журнал пуст'
@@ -152,6 +165,22 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
     const ok = text ? await copyText(text) : false;
     if (seq !== copySeqRef.current) return;
     setCopyStatus({ ok, label: 'analytics' });
+  };
+
+  const handleExportCsv = async () => {
+    if (!plan || !report || !report.hasLogs) return;
+    const seq = ++exportSeqRef.current;
+    const ok = await exportLogProgressCsv(plan, report);
+    if (seq !== exportSeqRef.current) return;
+    setExportStatus({ ok, kind: 'csv' });
+  };
+
+  const handlePrintReport = async () => {
+    if (!plan || !report || !report.hasLogs) return;
+    const seq = ++exportSeqRef.current;
+    const res = await printLogProgressHtml(plan, report, formatLogProgressText(report));
+    if (seq !== exportSeqRef.current) return;
+    setExportStatus({ ok: res.ok, kind: 'print', outcome: res.outcome });
   };
 
   return (
@@ -393,6 +422,28 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
             >
               📋 Копировать аналитику
             </button>
+            <button
+              type="button"
+              data-ss="log-progress-csv"
+              aria-label="Экспортировать CSV план vs факт"
+              title={hasLogs ? undefined : LOG_PROGRESS_EMPTY_HINT}
+              disabled={!hasLogs}
+              onClick={() => void handleExportCsv()}
+              style={{ ...BTN_SMALL, minHeight: 44, opacity: hasLogs ? 1 : 0.5 }}
+            >
+              ⤓ CSV план vs факт
+            </button>
+            <button
+              type="button"
+              data-ss="log-progress-print"
+              aria-label="Печать или PDF план vs факт"
+              title={hasLogs ? undefined : LOG_PROGRESS_EMPTY_HINT}
+              disabled={!hasLogs}
+              onClick={() => void handlePrintReport()}
+              style={{ ...BTN_SMALL, minHeight: 44, opacity: hasLogs ? 1 : 0.5 }}
+            >
+              ⎙ Печать/PDF план vs факт
+            </button>
             {onOpenRunner && (
               <button
                 type="button"
@@ -417,6 +468,25 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                   ? 'Скопировано: аналитика сессий'
                   : 'Скопировано: отчёт прогресса'
                 : 'Не удалось скопировать — буфер недоступен'}
+            </div>
+          )}
+          {exportStatus && (
+            <div
+              data-ss="log-progress-export-status"
+              data-export-ok={exportStatus.ok ? 'ok' : 'fail'}
+              role="status"
+              aria-live="polite"
+              style={{ fontSize: 11, color: exportStatus.ok ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
+            >
+              {exportStatus.kind === 'csv'
+                ? exportStatus.ok
+                  ? 'CSV сохранён'
+                  : 'Не удалось сохранить CSV'
+                : exportStatus.outcome === 'copied'
+                  ? 'Печать не открыта — отчёт скопирован в буфер'
+                  : exportStatus.ok
+                    ? 'Печать открыта'
+                    : 'Не удалось открыть печать'}
             </div>
           )}
         </div>

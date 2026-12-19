@@ -141,9 +141,16 @@ export interface StrengthPainAdvisoryCardProps {
 export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> = ({ defaultOpen = false }) => {
   const [state, setState] = React.useState<PainLogState>(() => readSavedPainLog() || emptyPainLog());
   const [saveStatus, setSaveStatus] = React.useState('');
-  const patch = (p: Partial<PainLogState>) => setState((prev) => ({ ...prev, ...p }));
-  const patchFlag = (k: keyof RedFlagsSS) =>
+  // Любое изменение формы после сохранения делает статус «Отметка сохранена»
+  // устаревшим: сбрасываем его здесь (не в saveMark, который его выставляет).
+  const patch = (p: Partial<PainLogState>) => {
+    setSaveStatus('');
+    setState((prev) => ({ ...prev, ...p }));
+  };
+  const patchFlag = (k: keyof RedFlagsSS) => {
+    setSaveStatus('');
     setState((prev) => ({ ...prev, flags: { ...prev.flags, [k]: !prev.flags[k] } }));
+  };
 
   const painInput: PainCheckInputSS = {
     location: state.location,

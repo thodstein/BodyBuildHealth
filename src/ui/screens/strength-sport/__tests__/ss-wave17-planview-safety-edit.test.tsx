@@ -371,7 +371,8 @@ describe('Волна 17: PlanView — «＋ Упражнение» из ката
     const added = sess.exercises[sess.exercises.length - 1];
     expect(added.id).toBe('snatch');
     expect(added.name).toBe(getExerciseMeta('snatch')?.name);
-    expect(added.role).toBe('accessory');
+    // Волна 18 (движок): олимпийские/силовые движения получают primary-параметры builder.
+    expect(added.role).toBe('primary');
     expect(added.sets).toBe(added.workSets.length);
     expect(added.weight).toBeGreaterThan(0);
     expect(added.isCompetitionLift).toBe(true);
@@ -414,7 +415,8 @@ describe('Волна 17: PlanView — «＋ Упражнение» из ката
     fireEvent.click(closeBtn);
     expect(container.querySelector('[data-ss="add-exercise-panel"]')).toBeNull();
 
-    // Дубль: back_squat уже есть в сессии дня 1.
+    // Дубль: back_squat уже есть в сессии дня 1 — опция disabled с причиной
+    // (волна 18: не получаем ошибку только по клику, клик ничего не делает).
     fireEvent.click(container.querySelector('[data-ss="add-exercise"]') as HTMLButtonElement);
     const search = container.querySelector('[data-ss="add-exercise-search"]') as HTMLInputElement;
     fireEvent.change(search, { target: { value: 'back_squat' } });
@@ -422,13 +424,12 @@ describe('Волна 17: PlanView — «＋ Упражнение» из ката
       '[data-ss="add-exercise-option"][data-exercise-id="back_squat"]',
     ) as HTMLButtonElement | null;
     expect(dupOpt).toBeTruthy();
+    expect(dupOpt!.disabled).toBe(true);
+    expect(dupOpt!.getAttribute('data-available')).toBe('false');
+    expect(textOf(dupOpt)).toContain('уже есть в сессии');
     fireEvent.click(dupOpt!);
     expect(control.calls).toHaveLength(0);
     expect(JSON.stringify(control.current)).toBe(before);
-    const status = container.querySelector('[data-ss="add-exercise-status"]') as HTMLElement | null;
-    expect(status).toBeTruthy();
-    expect(status!.getAttribute('role')).toBe('status');
-    expect(textOf(status)).toContain('уже есть');
     // Панель остаётся открытой, чтобы выбрать другое упражнение.
     expect(container.querySelector('[data-ss="add-exercise-panel"]')).toBeTruthy();
 

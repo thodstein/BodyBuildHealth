@@ -205,15 +205,18 @@ describe('глубина карточки техники ТА/стронга (20
     expect(hipThrust.targetMuscle?.group).toBe('legs');
   });
 
-  it('opts restSeconds/tempo применяются к копии; без opts — прежнее поведение; невалидные значения игнорируются', () => {
+  it('opts restSeconds/tempo применяются к копии (planTempo отдельно от профильного tempo); без opts — прежнее поведение; невалидные значения игнорируются', () => {
     const base = getExerciseInstructions('back_squat')!;
     expect(base.restSeconds).toBeNull();
+    expect(base.planTempo ?? null).toBeNull();
     const baseTempo = base.tempo;
     expect(baseTempo.length).toBeGreaterThan(0);
 
     const withOpts = getExerciseInstructions('back_squat', { restSeconds: 120, tempo: '3-1-1-0' })!;
     expect(withOpts.restSeconds).toBe(120);
-    expect(withOpts.tempo).toBe('3-1-1-0');
+    // профильный guidance не перезаписывается темпом плана
+    expect(withOpts.tempo).toBe(baseTempo);
+    expect(withOpts.planTempo).toBe('3-1-1-0');
     expect(withOpts.name).toBe(base.name);
     expect(withOpts.steps).toEqual(base.steps);
 
@@ -221,33 +224,40 @@ describe('глубина карточки техники ТА/стронга (20
     const after = getExerciseInstructions('back_squat')!;
     expect(after.restSeconds).toBeNull();
     expect(after.tempo).toBe(baseTempo);
+    expect(after.planTempo ?? null).toBeNull();
 
     // невалидный restSeconds / пустой tempo игнорируются
     for (const bad of [0, -10, Number.NaN, Number.POSITIVE_INFINITY]) {
       const r = getExerciseInstructions('back_squat', { restSeconds: bad })!;
       expect(r.restSeconds, String(bad)).toBeNull();
       expect(r.tempo, String(bad)).toBe(baseTempo);
+      expect(r.planTempo ?? null, String(bad)).toBeNull();
     }
     expect(getExerciseInstructions('back_squat', { tempo: '   ' })!.tempo).toBe(baseTempo);
+    expect(getExerciseInstructions('back_squat', { tempo: '   ' })!.planTempo ?? null).toBeNull();
     expect(getExerciseInstructions('back_squat', {})!.tempo).toBe(baseTempo);
+    expect(getExerciseInstructions('back_squat', {})!.planTempo ?? null).toBeNull();
     expect(getExerciseInstructions('back_squat', {})!.restSeconds).toBeNull();
 
-    // opts не мутируются и не теряют пробелы на входе (tempo тримится в результате)
+    // opts не мутируются и не теряют пробелы на входе (tempo тримится в planTempo)
+    const deadliftTempo = getExerciseInstructions('deadlift')!.tempo;
     const opts = Object.freeze({ restSeconds: 90, tempo: ' 2-0-1-0 ' });
     const fromName = getExerciseInstructions('Становая', opts)!;
     expect(fromName.exerciseId).toBe('deadlift');
     expect(fromName.restSeconds).toBe(90);
-    expect(fromName.tempo).toBe('2-0-1-0');
+    expect(fromName.tempo).toBe(deadliftTempo);
+    expect(fromName.planTempo).toBe('2-0-1-0');
     expect(opts.restSeconds).toBe(90);
     expect(opts.tempo).toBe(' 2-0-1-0 ');
 
-    // generic с явными opts остаётся generic, но использует переданный rest/tempo
+    // generic с явными opts остаётся generic, но использует переданный rest/planTempo
     const generic = getExerciseInstructions('unknown_custom_lift_depth_xyz', { restSeconds: 75, tempo: '2-0-1-0' })!;
     expect(generic.source).toBe('generic');
     expect(generic.biomech).toBeNull();
     expect(generic.targetMuscle).toBeNull();
     expect(generic.restSeconds).toBe(75);
-    expect(generic.tempo).toBe('2-0-1-0');
+    expect(generic.tempo).toBe('');
+    expect(generic.planTempo).toBe('2-0-1-0');
 
     // null/пустой вход по-прежнему null
     expect(getExerciseInstructions(null, { restSeconds: 60 })).toBeNull();

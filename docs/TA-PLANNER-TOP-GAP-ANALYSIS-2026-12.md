@@ -7,18 +7,18 @@
 > Все PMID из §9.3 сверены с PubMed; ключевые 16 перепроверены лидом через `evidence.citation` 2026-12-16 (отозванных нет), остальные новые ссылки — через `evidence.citation` в WS-B. Даты доступа к URL — 2026-12-16.
 > Утверждения о фичах приложений — «по описанию в сторе/на сайте» (маркетинг вендоров), не результат тестирования.
 >
-> **Статус на 2026-12-19 (после волн P0–P17):** документ — исследование 16.12; реализация и повторный аудит —
-> §10 ниже и `docs/TA-PLANNER-AUDIT-ROUND2-2026-12.md`. Актуальные числа: **174** движковых модуля, **185** engine-тестов,
-> **34** UI-файла (29 `.tsx` + 5 `.ts`), **87** UI-тестов; полный прогон зоны **272 файла / 3346 тестов**;
-> `npm run type-check` — exit 0 (в зоне strength-sport 0 ошибок; чужие WIP-правки других сессий в ходе работы временно давали exit 2 — к финалу исправлены);
+> **Статус на 2026-12-19 (после волн P0–P18):** документ — исследование 16.12; реализация и повторный аудит —
+> §10 ниже и `docs/TA-PLANNER-AUDIT-ROUND2-2026-12.md`. Актуальные числа: **176** движковых модулей, **190** engine-тестов,
+> **34** UI-файла (29 `.tsx` + 5 `.ts`), **92** UI-теста; полный прогон зоны **282 файла / 3477 тестов**;
+> `npm run type-check` — exit 0 (в зоне strength-sport 0 ошибок);
 > `EXERCISE_CATALOG_FULL` — 661 запись (0 дублей id/имён, все 99 SS-id резолвятся; основной `EXERCISE_CATALOG` 576 для BB-Auto не изменён);
-> коммиты `2d974a37f`, `2efe44de9`, `f20cb7add`, `50b364184`, `8b4f15c47`, `689d15295`, `fcae4b649`, `d6990685d`, `a865760f2`, `985409a9c`, `263f0900e`, `a7bb36cd8`, `7205e5043`, `4a5845a74`, `4599f2b0e` созданы; волна 17 — изменения в рабочем дереве (коммит не выполнялся; пуш не выполнялся).
+> коммиты `2d974a37f`, `2efe44de9`, `f20cb7add`, `50b364184`, `8b4f15c47`, `689d15295`, `fcae4b649`, `d6990685d`, `a865760f2`, `985409a9c`, `263f0900e`, `a7bb36cd8`, `7205e5043`, `4a5845a74`, `4599f2b0e`, `a668a4da7` созданы; волна 18 — изменения в рабочем дереве (коммит не выполнялся; пуш не выполнялся).
 
 ---
 
 ## 0. Резюме (TL;DR)
 
-**Что уже сильно (факт по коду, на 2026-12-19 — 174 движковых модуля, 185 engine- и 87 UI-тест-файла; на 16.12 было 145/125/36; каталог 661 запись):**
+**Что уже сильно (факт по коду, на 2026-12-19 — 176 движковых модулей, 190 engine- и 92 UI-тест-файла; на 16.12 было 145/125/36; каталог 661 запись):**
 32 цикла (14 ТА + 14 стронг + 4 гибрид), 7-шаговый мастер, property-тест «192 комбинации»;
 среди просмотренных приложений рынка 2026 не найдено сочетания: офлайн без аккаунта, ТА + стронгмен в одном планировщике, цикл → сезон → год (мультипик),
 прозрачные правила периодизации/тейпера/попыток IWF, Sinclair/GAMX, дневник попыток с Beta-постериором,
@@ -736,17 +736,43 @@ stale mock-warnings/rationale, occurrence-адресация дублей `exerc
 нормализация legacy-оборудования в Constructor/split-patterns; 9 новых `ss-wave17-*.test.ts(x)`; CI-шаг 74→83 файла;
 e2e + проверка панели «＋ Упражнение»; полный прогон зоны **272 файла / 3346 тестов pass**,
 `verify:apk-design`/`check-apk-workflow`/e2e dev OK; новый док `docs/TA-PLANNER-WAVE17-2026-12.md`; подробности —
-`docs/TA-PLANNER-AUDIT-ROUND2-2026-12.md` §4l.
+`docs/TA-PLANNER-AUDIT-ROUND2-2026-12.md` §4l (закоммичена `a668a4da7`).
+
+**Волна 18 (2026-12-19, дублирование в плане, прошлые значения в раннере, экспорт «план vs факт», техника, аудит-фиксы):**
+движок: `duplicateWeekInPlan`/`duplicateDayInPlan`/`copyExerciseToSession` (перенумерация недель, даты +7д, mock-недели,
+warnings deload/taper/последняя/>16, immutable), контекстный каталог `searchAddableExercisesSS(query, limit, plan)` →
+`{id,name,available,reason}` (оборудование/режим/исключения/травмы/мобильность) + `addExerciseToSession` отказ при
+недоступном и primary-параметры builder для oly/strong, `ExerciseLocation.occurrence` в `replaceExerciseInPlan`; UI:
+кнопки `duplicate-week`/`duplicate-day` / панель `copy-exercise` (undo, тосты, 44px/aria), реальный `wkIdx` вместо
+`wk.week - 1` (не-1..N/пропуски), `occurrence` для веса/повторов/RIR/сетов/↑↓/«Заменить» (`replaceKey`/`removeKey`/`copyKey`
+с `#occ` только для >0), `savedPainSafetySS` через `evaluateReturnCriteriaSS`/`scaleUpGateSS` (утренняя скованность/
+плиометрика), `safetyBlockerKey` = `id:text` + сброс override после успешных калибровки/пересборки, каталог с
+disabled-опциями/причиной/подсказкой 12/`aria-controls`/фокусом, синк `plan.weeks` в мастер (2..16/>16-кламп),
+`recommendStrengthSportPattern(goal, equipment)` в 4 вызовах; техника: `planTempo` отдельно от методического `tempo`-cue
+(`technique-plan-tempo`, печать обоих, динамическое «99»); экспорт: новый `strength-sport-log-export.engine.ts`
+(CSV/HTML «план vs факт», `null` без логов, экранирование формул/`\r`/HTML, `data-print="log-progress"`, оговорка Эпли;
+`saveCsvApk`/`printHtmlApk`) + кнопки `log-progress-csv`/`log-progress-print`/`log-progress-export-status` в карточке;
+раннер: новый `strength-sport-runner-history.engine.ts` (канонические логи плана, строго ранние успешные записи,
+`previousValuesForExercise`, `plannedSlotsForSession`/`missingPlannedSlots`, дубли → ambiguous), единый
+`plannedSetsForExerciseSS` в `sessionSummary`, `suggestNextWeight` по истории (+опц. `currentSession`), кнопки
+`fill-previous-ex`/`fill-previous-set`/`mark-missed-set` и блок `missing-sets`; derived: проекционные mock-карточки
+гаснут при нулевых ПМ (+`Array.isArray(rationale)`, очистка `forecast`/`wlMeetPlan`, stale `mockMeetWarnings` в
+cycle-to-plan); finalize: гейт `hammer_curl` по доступности гантелей (+честное «2×12»); карточка боли: сброс `saveStatus`
+при правке; 10 новых `ss-wave18-*.test.ts(x)`; CI-шаг 83→93 файла; e2e + `duplicate-week`/`duplicate-day`/`copy-exercise`
+и disabled `log-progress-csv`/`log-progress-print` на пустом журнале; полный прогон зоны **282 файла / 3477 тестов pass**;
+`verify:apk-design`/`check-apk-workflow`/e2e dev/`type-check` exit 0; новый док
+`docs/TA-PLANNER-WAVE18-2026-12.md`; подробности — `docs/TA-PLANNER-AUDIT-ROUND2-2026-12.md` §4m.
 
 **Осталось:** i18n — как и BB-Auto (RU-only); официальные данные федераций/Robi/BVDG/рекорды — «нет данных» (P2-9);
 CV/облако-коучинг/LLM — осознанно вне (P2-10, §6); расширение курируемого SS-каталога сверх 99 id (FULL-каталог
-`EXERCISE_CATALOG_FULL` 661 запись уже резолвит все SS-id) — опционально; остаточные ограничения волны 17
-(`addExerciseToSession` — `accessory` с весом от реального ПМ, иначе 0 + warning; в weightlifting/hybrid с `['dumbbell']`
-P1-фолбэк пула возвращает штанговые движения; справочники техники 31/99 и 22/99; `plan-build-warnings` — снимок на момент
-сборки/правок; `collectPlanExercises` берёт первое вхождение id для tempo; калибровка ПМ advisory; `safety.caution`
-консервативно блокирует; MeetDay reload не вычитает простой; дублирование недели/дня и «повторить тренировку» — кандидаты
-следующих волн; предсуществующие 5 BB source-guard падений на неизменённых файлах HEAD; чужие WIP-правки других сессий
-в ходе работы временно ломали общий `tsc` — к финалу exit 0) — `docs/TA-PLANNER-WAVE17-2026-12.md` §3.
+`EXERCISE_CATALOG_FULL` 661 запись уже резолвит все SS-id) — опционально; остаточные ограничения волны 18
+(дата копии дня остаётся исходной + warning; `startDate`/`competitionDate` при дубле недели не меняются; записи журнала
+привязаны к номерам недель — при сдвиге недель логи «уедут» (warning в результате); `rationale`-строка старой mock-недели
+может сохранить старый номер; `skipped`-флаг пропусков не вводился — «✕ Промах» пишет реальный `made:false`; reorder
+дней/недель drag&drop нет; CSV/HTML экспорт печатает сырой `sessionTag`; печатный HTML без `<script>`; проекция mock
+после `= null` не «воскресает» без нового ПМ до обнуления; справочники техники 31/99 и 22/99; калибровка ПМ advisory;
+`safety.caution` консервативно блокирует; MeetDay reload не вычитает простой; предсуществующие 5 BB source-guard падений
+на неизменённых файлах HEAD) — `docs/TA-PLANNER-WAVE18-2026-12.md` §3.
 Коммиты `2d974a37f`, `2efe44de9`, `f20cb7add`, `50b364184`, `8b4f15c47`, `689d15295`, `fcae4b649`, `d6990685d`,
-`a865760f2`, `985409a9c`, `263f0900e`, `a7bb36cd8`, `7205e5043`, `4a5845a74`, `4599f2b0e` созданы; волна 17 — изменения
-в рабочем дереве (коммит не выполнялся; пуш не выполнялся).
+`a865760f2`, `985409a9c`, `263f0900e`, `a7bb36cd8`, `7205e5043`, `4a5845a74`, `4599f2b0e`, `a668a4da7` созданы; волна 18 —
+изменения в рабочем дереве (коммит не выполнялся; пуш не выполнялся).

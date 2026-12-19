@@ -83,33 +83,41 @@ describe('волна 17: formatExerciseInstruction — отдых/биомеха
     }
   });
 
-  it('opts restSeconds/tempo печатаются, не мутируют кэш и не оставляют пустых секций', () => {
+  it('opts restSeconds/tempo печатаются (план отдельно от guidance), не мутируют кэш и не оставляют пустых секций', () => {
     const baseBefore = getExerciseInstructions('back_squat')!;
     const baseTempo = baseBefore.tempo;
     expect(baseBefore.restSeconds).toBeNull();
+    expect(baseBefore.planTempo ?? null).toBeNull();
 
     const withOpts = getExerciseInstructions('back_squat', { restSeconds: 120, tempo: '2-1-1' })!;
+    expect(withOpts.tempo).toBe(baseTempo);
+    expect(withOpts.planTempo).toBe('2-1-1');
     const text = formatExerciseInstruction(withOpts);
     expect(text).toContain('Отдых: 120 с');
-    expect(text).toContain('Темп: 2-1-1');
+    // профильный guidance остаётся в «Темп:», темп плана — отдельной строкой
+    expect(text).toContain(`Темп: ${baseTempo}`);
+    expect(text).toContain('Темп плана: 2-1-1');
     expect(text).toContain('Биомеханика (справочник):');
 
     // кэш и базовый формат не изменились
     const after = getExerciseInstructions('back_squat')!;
     expect(after.restSeconds).toBeNull();
     expect(after.tempo).toBe(baseTempo);
+    expect(after.planTempo ?? null).toBeNull();
     const baseText = formatExerciseInstruction(after);
     expect(baseText).not.toContain('Отдых:');
+    expect(baseText).not.toContain('Темп плана:');
     expect(baseText).not.toContain('Темп: 2-1-1');
     expect(baseText).toContain(`Темп: ${baseTempo}`);
 
-    // невалидный/нулевой rest не печатает секцию; generic с opts получает только rest/tempo
+    // невалидный/нулевой rest не печатает секцию; generic с opts получает только rest/planTempo
     const zeroRest = getExerciseInstructions('back_squat', { restSeconds: 0 })!;
     expect(formatExerciseInstruction(zeroRest)).not.toContain('Отдых:');
     const genericOpts = getExerciseInstructions('unknown_custom_lift_wave17', { restSeconds: 75, tempo: '2-0-1-0' })!;
     const genericText = formatExerciseInstruction(genericOpts);
     expect(genericText).toContain('Отдых: 75 с');
-    expect(genericText).toContain('Темп: 2-0-1-0');
+    expect(genericText).toContain('Темп плана: 2-0-1-0');
+    expect(genericText).not.toContain('Темп: 2-0-1-0');
     expect(genericText).not.toContain('Биомеханика (справочник)');
     expect(genericText).not.toContain('Целевая мышца (справочник)');
   });

@@ -48,8 +48,12 @@ import {
 import {
   addExerciseToSession,
   applyExerciseToWeeks,
+  copyExerciseToSession,
+  duplicateDayInPlan,
+  duplicateWeekInPlan,
   removeExerciseFromPlan,
   searchAddableExercisesSS,
+  type AddableExerciseOptionSS,
 } from '../../../engines/strength-sport/strength-sport-plan-edit.engine';
 import { validateStrengthSportPlan } from '../../../engines/strength-sport/strength-sport-builder.engine';
 import { replanRemainder } from '../../../engines/strength-sport/strength-sport-replan.engine';
@@ -60,6 +64,7 @@ import {
   buildWeekProgress,
   canRedoPlanHistory,
   canUndoPlanHistory,
+  canonicalPlanLogs,
   clonePlanSnapshot,
   comparePlanWeeks,
   comparePlanWeeksActual,
@@ -80,8 +85,11 @@ import {
   SS_PAIN_LOG_KEY,
   assessPainSS,
   assessRedFlagsSS,
+  evaluateReturnCriteriaSS,
+  scaleUpGateSS,
   type PainCheckInputSS,
   type RedFlagsSS,
+  type ReturnCriteriaSSInput,
 } from '../../../engines/strength-sport/strength-sport-safety-advisory.engine';
 import {
   loadSessionLog,
@@ -194,13 +202,36 @@ function savedPainSafetySS(): { level: 'ok' | 'caution' | 'stop'; reason: string
       numbness: f.numbness === true,
       jointClickPain: f.jointClickPain === true,
     };
+    const criteriaInput: ReturnCriteriaSSInput = {
+      painDuringLoad: painInput.during010 ?? null,
+      painNextMorning: painInput.nextMorning010 ?? null,
+      morningStiffness:
+        inputSrc.morningStiffness === 'better' ||
+        inputSrc.morningStiffness === 'same' ||
+        inputSrc.morningStiffness === 'worse'
+          ? inputSrc.morningStiffness
+          : null,
+      plyoTolerated: inputSrc.plyoTolerated === true ? true : inputSrc.plyoTolerated === false ? false : null,
+    };
     const pain = assessPainSS(painInput);
     const flagsRes = assessRedFlagsSS(flags);
-    if (flagsRes.blocked || pain.level === 'red') {
-      const reason = [flagsRes.blocked ? flagsRes.text : '', pain.level === 'red' ? pain.text : '']
-        .filter(Boolean)
-        .join(' · ');
-      return { level: 'stop', reason };
+    const criteria = evaluateReturnCriteriaSS(criteriaInput);
+    // Стоп по безопасности/боли: red-боль, hard red flags или проваленные критерии
+    // возврата (утренняя скованность растёт / плиометрика не переносится) — как в
+    // StrengthPainAdvisoryCard, без дублирования порогов.
+    const gate = scaleUpGateSS({ pain: painInput, flags, returnCriteria: criteriaInput });
+    if (gate.level === 'stop' || flagsRes.blocked || pain.level === 'red' || criteria.blocked) {
+      const reasons: string[] = [];
+      if (flagsRes.blocked) reasons.push(flagsRes.text);
+      if (pain.level === 'red') reasons.push(pain.text);
+      if (criteria.blocked) {
+        const failed = criteria.criteria
+          .filter((c) => c.state === 'not_met')
+          .map((c) => c.label)
+          .join(', ');
+        reasons.push(`критерии возврата не выполнены${failed ? `: ${failed}` : ''}`);
+      }
+      return { level: 'stop', reason: reasons.filter(Boolean).join(' · ') };
     }
     if (pain.level === 'yellow') return { level: 'caution', reason: pain.text };
     const morningRaw = painInput.nextMorning010;
@@ -533,6 +564,7 @@ type Props = {
     day: number,
     exId: string,
     patch: Partial<{ weight: number; reps: string; rir: number }>,
+    occurrence?: number,
   ) => void;
   onUpdateSet: (
     wkIdx: number,
@@ -540,8 +572,9 @@ type Props = {
     exId: string,
     setIdx: number,
     patch: Partial<{ weight: number; reps: number; rir: number; distanceM: number; timeCapS: number }>,
+    occurrence?: number,
   ) => void;
-  onMoveEx: (wkIdx: number, day: number, exId: string, dir: -1 | 1) => void;
+  onMoveEx: (wkIdx: number, day: number, exId: string, dir: -1 | 1, occurrence?: number) => void;
   /** P1-8: замена упражнения — новый план (вход не мутирован) сохраняется как правка. */
   onReplaceExercise?: (next: StrengthSportPlan) => boolean | void;
   /** Волна 6: применить целый план (undo/redo, сдвиг дат); иначе fallback на onReplaceExercise. */
@@ -862,20 +895,20 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     doMsg(`Даты сдвинуты: старт ${planStartDateIso(next) || '—'}`, 2400);
   };
 
-  const onUpdateEx: Props['onUpdateEx'] = (wkIdx, day, exId, patch) => {
+  const onUpdateEx: Props['onUpdateEx'] = (wkIdx, day, exId, patch, occurrence) => {
     rememberBeforeEdit();
     clearReplanInfo();
-    onUpdateExProp(wkIdx, day, exId, patch);
+    onUpdateExProp(wkIdx, day, exId, patch, occurrence);
   };
-  const onUpdateSet: Props['onUpdateSet'] = (wkIdx, day, exId, setIdx, patch) => {
+  const onUpdateSet: Props['onUpdateSet'] = (wkIdx, day, exId, setIdx, patch, occurrence) => {
     rememberBeforeEdit();
     clearReplanInfo();
-    onUpdateSetProp(wkIdx, day, exId, setIdx, patch);
+    onUpdateSetProp(wkIdx, day, exId, setIdx, patch, occurrence);
   };
-  const onMoveEx: Props['onMoveEx'] = (wkIdx, day, exId, dir) => {
+  const onMoveEx: Props['onMoveEx'] = (wkIdx, day, exId, dir, occurrence) => {
     rememberBeforeEdit();
     clearReplanInfo();
-    onMoveExProp(wkIdx, day, exId, dir);
+    onMoveExProp(wkIdx, day, exId, dir, occurrence);
   };
   const onMedleyChange: Props['onMedleyChange'] = (id, patch) => {
     rememberBeforeEdit();
@@ -933,9 +966,12 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     // painTick: перечитать сохранённую отметку боли без ремаунта (событие/фокус/другой таб).
     [plan, sessionLogs, painTick],
   );
-  /** Волна 17 (P2-5): safety-блокеры (стоп/осторожно) гейтят действия повышения; override — только явный. */
-  const safetyBlockers = closedLoop.blockers.filter((b) => b === 'safety_stop' || b === 'safety_caution');
-  const safetyBlockerKey = safetyBlockers.join(',');
+  /** Волна 17 (P2-5): safety-блокеры (стоп/осторожно) гейтят действия повышения; override — только явный.
+   *  Волна 18: ключ включает id и текст сигнала — смена причины внутри того же id
+   *  (красная боль → hard red flag; жёлтая боль → мягкий флаг) сбрасывает override. */
+  const safetyItems = closedLoop.items.filter((b) => b.id === 'safety_stop' || b.id === 'safety_caution');
+  const safetyBlockers = safetyItems.map((b) => b.id);
+  const safetyBlockerKey = safetyItems.map((b) => `${b.id}:${b.text}`).join('|');
   const safetyBlockedLive = safetyBlockers.length > 0;
   const [safetyOverride, setSafetyOverride] = React.useState<{ planId: string; key: string } | null>(null);
   const [safetyOverrideConfirm, setSafetyOverrideConfirm] = React.useState(false);
@@ -1025,7 +1061,44 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     tone: 'ok' | 'warn' | 'err';
     text: string;
   } | null>(null);
-  const addResults = React.useMemo(() => searchAddableExercisesSS(addQuery, 12), [addQuery]);
+  const ADD_LIMIT = 12;
+  const addResults: AddableExerciseOptionSS[] = React.useMemo(
+    () => searchAddableExercisesSS(addQuery, ADD_LIMIT, plan),
+    [addQuery, plan],
+  );
+  const addPanelId = React.useId();
+  const addSearchRef = React.useRef<HTMLInputElement | null>(null);
+  const addBtnRefs = React.useRef<Map<string, HTMLButtonElement | null>>(new Map());
+  const addOpenerRef = React.useRef<{ key: string; el: HTMLButtonElement | null } | null>(null);
+  const addReturnFocusRef = React.useRef(false);
+  const addWasOpenRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const prev = addWasOpenRef.current;
+    if (addFor) {
+      if (prev !== addFor) {
+        try {
+          addSearchRef.current?.focus();
+        } catch {}
+      }
+    } else if (prev && addReturnFocusRef.current) {
+      addReturnFocusRef.current = false;
+      const opener = addOpenerRef.current;
+      if (opener && opener.key === prev) {
+        try {
+          opener.el?.focus();
+        } catch {}
+      }
+    }
+    addWasOpenRef.current = addFor;
+    if (!addFor) addReturnFocusRef.current = false;
+  }, [addFor]);
+  /** Волна 18: inline-панель «Копировать в другую сессию» (ключ карточки, как removeKey). */
+  const [copyFor, setCopyFor] = React.useState<string | null>(null);
+  const [copyStatus, setCopyStatus] = React.useState<{
+    key: string;
+    tone: 'ok' | 'warn' | 'err';
+    text: string;
+  } | null>(null);
   const [demoAckForId, setDemoAckForId] = React.useState<string | null>(() => {
     try {
       return localStorage.getItem(SS_DEMO_ACK_STORAGE_KEY) === plan.id ? plan.id : null;
@@ -1055,6 +1128,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     setAddFor(null);
     setAddQuery('');
     setAddStatus(null);
+    setCopyFor(null);
+    setCopyStatus(null);
+    addReturnFocusRef.current = false;
+    addOpenerRef.current = null;
     setPmDeselected(new Set());
     try {
       setDemoAckForId(localStorage.getItem(SS_DEMO_ACK_STORAGE_KEY) === plan.id ? plan.id : null);
@@ -1065,8 +1142,14 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     setRunnerFromLog(false);
     setMeetOpen(false);
   }, [plan.id]);
-  const applyExerciseReplace = (week: number, day: number, exId: string, alt: ExerciseAlternative) => {
-    const res = replaceExerciseInPlan(plan, { week, day, exerciseId: exId }, alt);
+  const applyExerciseReplace = (
+    week: number,
+    day: number,
+    exId: string,
+    alt: ExerciseAlternative,
+    occurrence?: number,
+  ) => {
+    const res = replaceExerciseInPlan(plan, { week, day, exerciseId: exId, occurrence }, alt);
     if (res.ok && res.plan) {
       rememberBeforeEdit();
       clearReplanInfo();
@@ -1081,6 +1164,101 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     } else {
       doMsg(res.error || 'Замена не удалась', 2400);
     }
+  };
+  /** Волна 18: продублировать неделю (undo/отказ — как у остальных правок плана). */
+  const duplicateWeek = (week: number, sourceIdx: number) => {
+    const res = duplicateWeekInPlan(plan, { week });
+    if (!res.ok || !res.plan) {
+      doMsg('⚠ ' + (res.error || 'Не удалось продублировать неделю'), 2400);
+      return;
+    }
+    rememberBeforeEdit();
+    clearReplanInfo();
+    const saved = commitWholePlan(res.plan);
+    if (!saved) {
+      pendingBeforeRef.current = null;
+      doMsg('⚠ Дублирование не сохранено (квота)', 2400);
+      return;
+    }
+    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
+    const overLimitNote = Number(res.plan.weeks) > 16 ? ' · План длиннее 16 недель — мастер ограничен 16' : '';
+    // Журнал/прогресс привязаны к номерам недель: при сдвиге недель > source их записи
+    // остаются на старых номерах — честно предупреждаем, если такие записи уже есть.
+    const planLogs = canonicalPlanLogs(plan, sessionLogs);
+    const hasLaterLogs = planLogs.some((l) => {
+      const w = Number(l?.week);
+      return Number.isFinite(w) && w > week;
+    });
+    const logsShiftWarning = hasLaterLogs
+      ? ` · ⚠ В журнале есть записи для недель > ${week} — их номера не сдвинуты: проверьте прогресс или не дублируйте прожитые недели.`
+      : '';
+    doMsg(`✅ Неделя продублирована${warnings}${overLimitNote}${logsShiftWarning}`, logsShiftWarning ? 4000 : 2400);
+    // Копия вставлена сразу после исходной недели (индекс sourceIdx + 1 в новом массиве).
+    onToggleWeek(sourceIdx + 1);
+  };
+  /** Волна 18: продублировать день (сессию) недели — inline-кнопка в шапке дня. */
+  const duplicateDay = (week: number, day: number) => {
+    const res = duplicateDayInPlan(plan, { week, day });
+    if (!res.ok || !res.plan) {
+      doMsg('⚠ ' + (res.error || 'Не удалось продублировать день'), 2400);
+      return;
+    }
+    rememberBeforeEdit();
+    clearReplanInfo();
+    const saved = commitWholePlan(res.plan);
+    if (!saved) {
+      pendingBeforeRef.current = null;
+      doMsg('⚠ Дублирование не сохранено (квота)', 2400);
+      return;
+    }
+    const targetWeek = res.plan.weeksData.find((w) => w && w.week === week);
+    const days = targetWeek ? targetWeek.sessions.map((s) => Number(s.day)).filter((n) => Number.isFinite(n)) : [];
+    const newDay = days.length ? Math.max(...days) : day + 1;
+    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
+    doMsg(`✅ День продублирован (нед ${week} · день ${day}→${newDay})${warnings}`, 2400);
+  };
+  /** Волна 18: скопировать упражнение (с учётом occurrence) в другую сессию плана. */
+  const handleCopyExercise = (
+    srcWeek: number,
+    srcDay: number,
+    ex: { id: string; name: string },
+    occurrence: number,
+    srcKey: string,
+    dstWeek: number,
+    dstDay: number,
+  ) => {
+    const res = copyExerciseToSession(
+      plan,
+      { week: srcWeek, day: srcDay, exerciseId: ex.id, occurrence },
+      { week: dstWeek, day: dstDay },
+    );
+    if (!res.ok || !res.plan) {
+      const text = '⚠ ' + (res.error || 'Не удалось скопировать упражнение');
+      setCopyStatus({ key: srcKey, tone: 'err', text });
+      doMsg(text, 2400);
+      return;
+    }
+    if (res.changedWeeks.length === 0) {
+      const text = 'ℹ ' + (res.warnings[0] || 'Упражнение уже есть в этой сессии');
+      setCopyStatus({ key: srcKey, tone: 'warn', text });
+      doMsg(text, 2400);
+      return;
+    }
+    rememberBeforeEdit();
+    clearReplanInfo();
+    const saved = commitWholePlan(res.plan);
+    if (!saved) {
+      pendingBeforeRef.current = null;
+      const text = '⚠ Копирование не сохранено (квота)';
+      setCopyStatus({ key: srcKey, tone: 'err', text });
+      doMsg(text, 2400);
+      return;
+    }
+    const warnings = res.warnings.length ? ` · ${res.warnings.join('; ')}` : '';
+    const text = `✅ Скопировано в нед ${dstWeek} · дн ${dstDay}${warnings}`;
+    setCopyStatus({ key: srcKey, tone: res.warnings.length ? 'warn' : 'ok', text });
+    doMsg(text, 2400);
+    setCopyFor(null);
   };
   /**
    * Волна 16: применить упражнение из этой недели/дня ко всем другим неделям плана.
@@ -1159,6 +1337,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     const text = `✅ Добавлено: ${name}${warnings}`;
     setAddStatus({ sessionKey, tone: res.warnings.length ? 'warn' : 'ok', text });
     doMsg(text, 2400);
+    addReturnFocusRef.current = true;
     setAddFor(null);
     setAddQuery('');
   };
@@ -1190,6 +1369,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     }
     // Ревью волны 14: эффект [plan] не должен принять этот же результат за внешнюю правку.
     replanAppliedSigRef.current = planWeeksSignature(res.plan);
+    // Волна 18: успешное gated-действие сбрасывает ручной override — сигнал нужно подтверждать заново.
+    setSafetyOverride(null);
+    setSafetyOverrideConfirm(false);
     const text = `♻ Остаток пересобран: нед ${res.changedWeeks.join(', ')} (упр ${res.changedExercises.length})`;
     setReplanInfo({ tone: 'ok', text, warnings: res.warnings || [] });
     doMsg(text, 2800);
@@ -1209,6 +1391,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       return;
     }
     setPmAppliedNote(PM_CALIBRATION_APPLIED_TEXT);
+    // Волна 18: после успешной калибровки ручной override сбрасывается.
+    setSafetyOverride(null);
+    setSafetyOverrideConfirm(false);
     doMsg('ПМ обновлены (веса недель не пересчитаны — пересоберите остаток)', 2800);
   };
   /** «Где я в сезоне»: активный блок по дате старта годового плана. */
@@ -2338,8 +2523,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       )}
 
       {/* Недели — collapsible Apple accordion */}
-      {plan.weeksData.map((wk) => {
-        const isOpen = expandedWeek === wk.week - 1;
+      {plan.weeksData.map((wk, wkIdx) => {
+        const isOpen = expandedWeek === wkIdx;
         const tone = wk.deload ? '#f59e0b' : (wk as any).taper ? '#60a5fa' : '#30d158';
         const prog = progressByWeek.get(wk.week);
         const tonnage = Math.round(
@@ -2364,7 +2549,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           >
             <button
               type="button"
-              onClick={() => onToggleWeek(isOpen ? null : wk.week - 1)}
+              onClick={() => onToggleWeek(isOpen ? null : wkIdx)}
               aria-expanded={isOpen}
               style={{
                 width: '100%',
@@ -2568,7 +2753,33 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   gap: 10,
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <div
+                  data-ss="week-actions"
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    gap: 6,
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                  }}
+                >
+                  <button
+                    type="button"
+                    data-ss="duplicate-week"
+                    aria-label={`Дублировать неделю ${wk.week}`}
+                    onClick={() => duplicateWeek(wk.week, wkIdx)}
+                    style={{
+                      ...BTN_SMALL,
+                      minHeight: 44,
+                      padding: '6px 10px',
+                      fontSize: 11,
+                      background: 'rgba(255,255,255,0.06)',
+                      color: '#fff',
+                      border: '0.5px solid rgba(255,255,255,0.08)',
+                    }}
+                  >
+                    ⧉ Дублировать неделю
+                  </button>
                   <button
                     type="button"
                     onClick={async () => {
@@ -2610,6 +2821,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                         border: `1px solid ${tone}30`,
                         borderLeft: `4px solid ${tone}`,
                         overflow: 'hidden',
+                        display: 'grid',
+                        gridTemplateColumns: 'minmax(0, 1fr) auto',
+                        alignItems: 'stretch',
                       }}
                     >
                       <button
@@ -2617,7 +2831,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                         onClick={() => toggleDay(dayKey)}
                         aria-expanded={dayOpen}
                         style={{
+                          gridColumn: 1,
+                          gridRow: 1,
                           width: '100%',
+                          minWidth: 0,
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
@@ -2709,9 +2926,33 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           ▼
                         </span>
                       </button>
+                      <button
+                        type="button"
+                        data-ss="duplicate-day"
+                        aria-label={`Дублировать день ${sess.day} недели ${wk.week}`}
+                        onClick={() => duplicateDay(wk.week, sess.day)}
+                        style={{
+                          ...BTN_SMALL,
+                          gridColumn: 2,
+                          gridRow: 1,
+                          alignSelf: 'center',
+                          marginRight: 10,
+                          minHeight: 44,
+                          padding: '8px 10px',
+                          fontSize: 11,
+                          background: `linear-gradient(135deg, ${tone}18, rgba(255,255,255,0.02))`,
+                          color: '#fff',
+                          border: '0.5px solid rgba(255,255,255,0.08)',
+                          flexShrink: 0,
+                        }}
+                      >
+                        ⧉ День
+                      </button>
                       {dayOpen && (
                         <div
                           style={{
+                            gridColumn: '1 / -1',
+                            gridRow: 2,
                             padding: '8px 10px',
                             borderTop: `1px solid ${tone}15`,
                             display: 'flex',
@@ -2738,12 +2979,28 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                     data-ss="add-exercise"
                                     aria-label={`Добавить упражнение из каталога в сессию дня ${sess.day}`}
                                     aria-expanded={addOpen}
+                                    aria-controls={addPanelId}
+                                    ref={(el) => {
+                                      addBtnRefs.current.set(sessKey, el);
+                                    }}
                                     onClick={() => {
+                                      const willOpen = addFor !== sessKey;
                                       setRemoveFor(null);
                                       setReplaceFor(null);
+                                      setCopyFor(null);
+                                      setCopyStatus(null);
                                       setAddStatus(null);
                                       setAddQuery('');
-                                      setAddFor((prev) => (prev === sessKey ? null : sessKey));
+                                      if (willOpen) {
+                                        addOpenerRef.current = {
+                                          key: sessKey,
+                                          el: addBtnRefs.current.get(sessKey) ?? null,
+                                        };
+                                        setAddFor(sessKey);
+                                      } else {
+                                        addReturnFocusRef.current = true;
+                                        setAddFor(null);
+                                      }
                                     }}
                                     style={{
                                       ...BTN_SMALL,
@@ -2780,6 +3037,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                 )}
                                 {addOpen && (
                                   <div
+                                    id={addPanelId}
                                     data-ss="add-exercise-panel"
                                     style={{
                                       marginBottom: 8,
@@ -2794,6 +3052,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                   >
                                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                                       <input
+                                        ref={addSearchRef}
                                         data-ss="add-exercise-search"
                                         type="text"
                                         value={addQuery}
@@ -2815,6 +3074,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         data-ss="add-exercise-close"
                                         aria-label="Закрыть добавление упражнения"
                                         onClick={() => {
+                                          addReturnFocusRef.current = true;
                                           setAddFor(null);
                                           setAddQuery('');
                                         }}
@@ -2830,6 +3090,14 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         ✕ Закрыть
                                       </button>
                                     </div>
+                                    {addQuery.trim() === '' && addResults.length === ADD_LIMIT && (
+                                      <div
+                                        data-ss="add-exercise-hint"
+                                        style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}
+                                      >
+                                        Показаны первые {addResults.length} — введите запрос, чтобы найти нужное
+                                      </div>
+                                    )}
                                     {addResults.length === 0 ? (
                                       <div
                                         data-ss="add-exercise-empty"
@@ -2839,42 +3107,72 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       </div>
                                     ) : (
                                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                                        {addResults.map((opt) => (
-                                          <button
-                                            key={opt.id}
-                                            type="button"
-                                            data-ss="add-exercise-option"
-                                            data-exercise-id={opt.id}
-                                            aria-label={`Добавить ${opt.name}`}
-                                            onClick={() => handleAddExerciseInSession(wk.week, sess.day, opt)}
-                                            style={{
-                                              ...BTN_SMALL,
-                                              minHeight: 44,
-                                              padding: '6px 10px',
-                                              fontSize: 12,
-                                              background: 'rgba(255,255,255,0.06)',
-                                              color: '#fff',
-                                              display: 'flex',
-                                              flexDirection: 'column',
-                                              alignItems: 'flex-start',
-                                              gap: 2,
-                                              textAlign: 'left',
-                                              maxWidth: '100%',
-                                            }}
-                                          >
-                                            <span style={{ fontWeight: 700 }}>{opt.name}</span>
-                                            <span
+                                        {addResults.map((opt) => {
+                                          const alreadyInSession = sess.exercises.some((e) => e.id === opt.id);
+                                          const blocked = !opt.available || alreadyInSession;
+                                          const reason = alreadyInSession
+                                            ? 'уже есть в сессии'
+                                            : opt.reason || 'Недоступно';
+                                          return (
+                                            <button
+                                              key={opt.id}
+                                              type="button"
+                                              data-ss="add-exercise-option"
+                                              data-exercise-id={opt.id}
+                                              data-available={blocked ? 'false' : 'true'}
+                                              disabled={blocked}
+                                              title={blocked ? reason : undefined}
+                                              aria-label={
+                                                blocked ? `${opt.name} — недоступно: ${reason}` : `Добавить ${opt.name}`
+                                              }
+                                              onClick={() => {
+                                                if (blocked) return;
+                                                handleAddExerciseInSession(wk.week, sess.day, opt);
+                                              }}
                                               style={{
-                                                fontSize: 10,
-                                                fontWeight: 500,
-                                                color: TEXT_2,
-                                                lineHeight: 1.3,
+                                                ...BTN_SMALL,
+                                                minHeight: 44,
+                                                padding: '6px 10px',
+                                                fontSize: 12,
+                                                background: 'rgba(255,255,255,0.06)',
+                                                color: '#fff',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                alignItems: 'flex-start',
+                                                gap: 2,
+                                                textAlign: 'left',
+                                                maxWidth: '100%',
+                                                opacity: blocked ? 0.5 : 1,
+                                                cursor: blocked ? 'not-allowed' : 'pointer',
                                               }}
                                             >
-                                              {opt.id}
-                                            </span>
-                                          </button>
-                                        ))}
+                                              <span style={{ fontWeight: 700 }}>{opt.name}</span>
+                                              <span
+                                                style={{
+                                                  fontSize: 10,
+                                                  fontWeight: 500,
+                                                  color: TEXT_2,
+                                                  lineHeight: 1.3,
+                                                }}
+                                              >
+                                                {opt.id}
+                                              </span>
+                                              {blocked && (
+                                                <span
+                                                  data-ss="add-exercise-option-reason"
+                                                  style={{
+                                                    fontSize: 10,
+                                                    fontWeight: 600,
+                                                    color: '#ff9f0a',
+                                                    lineHeight: 1.3,
+                                                  }}
+                                                >
+                                                  · {reason}
+                                                </span>
+                                              )}
+                                            </button>
+                                          );
+                                        })}
                                       </div>
                                     )}
                                   </div>
@@ -2885,19 +3183,22 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                           {sess.exercises.map((ex, exIdx) => {
                             const exKey = `${dayKey}-${exIdx}`;
                             const exOpen = !collapsedEx.has(exKey);
-                            const replaceKey = `${wk.week}:${sess.day}:${ex.id}`;
                             // Волна 17: 0-based вхождение среди дублей id в сессии (число
                             // более ранних упражнений с тем же id) — правка/удаление дубля
                             // из импортированного плана выбирает именно эту карточку.
                             const occurrence = sess.exercises
                               .slice(0, exIdx)
                               .filter((prev) => prev.id === ex.id).length;
+                            // Волна 18: ключ карточки включает #occ для дублей — панели
+                            // замены/удаления/копирования открываются только на выбранной
+                            // (для первого вхождения — прежний формат wk:day:id).
+                            const baseExKey = `${wk.week}:${sess.day}:${ex.id}`;
+                            const replaceKey = occurrence === 0 ? baseExKey : `${baseExKey}#${occurrence}`;
                             const replaceOpen = replaceFor === replaceKey;
-                            // Подтверждение удаления — per-вхождение: при дублях id иначе
-                            // панель открывалась бы сразу на всех карточках с тем же
-                            // replaceKey и можно было удалить не ту. replaceKey не меняем.
-                            const removeKey = occurrence === 0 ? replaceKey : `${replaceKey}#${occurrence}`;
+                            const removeKey = replaceKey;
                             const removeOpen = removeFor === removeKey;
+                            const copyKey = replaceKey;
+                            const copyOpen = copyFor === copyKey;
                             const why = exerciseWhy(ex.id);
                             const dist = (ex.workSets[0] as any)?.distanceM;
                             const cap = (ex.workSets[0] as any)?.timeCapS;
@@ -3111,7 +3412,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                     >
                                       <DraftNumberInput
                                         value={ex.weight}
-                                        commit={(v) => onUpdateEx(wk.week - 1, sess.day, ex.id, { weight: v })}
+                                        commit={(v) => onUpdateEx(wkIdx, sess.day, ex.id, { weight: v }, occurrence)}
                                         min={0}
                                         max={500}
                                         msg="⚠ Вес 0–500"
@@ -3133,7 +3434,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       />
                                       <DraftRepsInput
                                         value={ex.reps}
-                                        commit={(v) => onUpdateEx(wk.week - 1, sess.day, ex.id, { reps: v })}
+                                        commit={(v) => onUpdateEx(wkIdx, sess.day, ex.id, { reps: v }, occurrence)}
                                         inputMode="numeric"
                                         doMsg={doMsg}
                                         style={{
@@ -3150,7 +3451,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       />
                                       <DraftNumberInput
                                         value={ex.rir}
-                                        commit={(v) => onUpdateEx(wk.week - 1, sess.day, ex.id, { rir: v })}
+                                        commit={(v) => onUpdateEx(wkIdx, sess.day, ex.id, { rir: v }, occurrence)}
                                         min={0}
                                         max={5}
                                         msg="⚠ RIR 0–5"
@@ -3173,7 +3474,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       <div style={{ display: 'flex', gap: 6 }}>
                                         <button
                                           type="button"
-                                          onClick={() => onMoveEx(wk.week - 1, sess.day, ex.id, -1)}
+                                          onClick={() => onMoveEx(wkIdx, sess.day, ex.id, -1, occurrence)}
                                           aria-label={`Выше: ${ex.name}`}
                                           style={{
                                             width: 44,
@@ -3190,7 +3491,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         </button>
                                         <button
                                           type="button"
-                                          onClick={() => onMoveEx(wk.week - 1, sess.day, ex.id, 1)}
+                                          onClick={() => onMoveEx(wkIdx, sess.day, ex.id, 1, occurrence)}
                                           aria-label={`Ниже: ${ex.name}`}
                                           style={{
                                             width: 44,
@@ -3236,6 +3537,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           setReplaceFor(null);
                                           setAddFor(null);
                                           setAddQuery('');
+                                          setCopyFor(null);
                                           setRemoveFor((prev) => (prev === removeKey ? null : removeKey));
                                         }}
                                         style={{
@@ -3252,10 +3554,35 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       </button>
                                       <button
                                         type="button"
+                                        data-ss="copy-exercise"
+                                        aria-label="Копировать упражнение в другую сессию"
+                                        aria-expanded={copyOpen}
+                                        onClick={() => {
+                                          setRemoveFor(null);
+                                          setReplaceFor(null);
+                                          setAddFor(null);
+                                          setAddQuery('');
+                                          setCopyStatus(null);
+                                          setCopyFor((prev) => (prev === copyKey ? null : copyKey));
+                                        }}
+                                        style={{
+                                          ...BTN_SMALL,
+                                          minHeight: 44,
+                                          padding: '8px 10px',
+                                          fontSize: 11,
+                                          background: 'rgba(255,255,255,0.06)',
+                                          color: '#fff',
+                                        }}
+                                      >
+                                        ⧉ В сессию…
+                                      </button>
+                                      <button
+                                        type="button"
                                         onClick={() => {
                                           setRemoveFor(null);
                                           setAddFor(null);
                                           setAddQuery('');
+                                          setCopyFor(null);
                                           setReplaceFor((prev) => (prev === replaceKey ? null : replaceKey));
                                         }}
                                         aria-label={`Заменить: ${ex.name}`}
@@ -3272,6 +3599,134 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         ⇄ Заменить
                                       </button>
                                     </div>
+                                    {copyOpen && (
+                                      <div
+                                        data-ss="copy-exercise-panel"
+                                        style={{
+                                          marginTop: 8,
+                                          display: 'flex',
+                                          flexDirection: 'column',
+                                          gap: 6,
+                                          background: 'rgba(255,255,255,0.04)',
+                                          border: '0.5px solid rgba(255,255,255,0.08)',
+                                          borderRadius: 8,
+                                          padding: '8px 10px',
+                                        }}
+                                      >
+                                        <div
+                                          style={{
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            gap: 6,
+                                            flexWrap: 'wrap',
+                                          }}
+                                        >
+                                          <div style={{ fontSize: 10, color: TEXT_3 }}>
+                                            Копировать «{ex.name}» в сессию:
+                                          </div>
+                                          <button
+                                            type="button"
+                                            data-ss="copy-exercise-close"
+                                            aria-label="Закрыть копирование упражнения"
+                                            onClick={() => setCopyFor(null)}
+                                            style={{
+                                              ...BTN_SMALL,
+                                              minHeight: 44,
+                                              padding: '8px 12px',
+                                              fontSize: 12,
+                                              background: 'rgba(255,255,255,0.06)',
+                                              color: '#fff',
+                                            }}
+                                          >
+                                            ✕ Закрыть
+                                          </button>
+                                        </div>
+                                        <div
+                                          data-ss="copy-exercise-targets"
+                                          style={{
+                                            maxHeight: 180,
+                                            overflowY: 'auto',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: 6,
+                                          }}
+                                        >
+                                          {plan.weeksData.map((tw) => {
+                                            const targets = (tw.sessions || []).filter(
+                                              (ts) => !(tw.week === wk.week && ts.day === sess.day),
+                                            );
+                                            if (targets.length === 0) return null;
+                                            return (
+                                              <div
+                                                key={tw.week}
+                                                style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+                                              >
+                                                <div style={{ fontSize: 10, fontWeight: 700, color: TEXT_2 }}>
+                                                  Неделя {tw.week} · {ruLabel(PHASE_RU, tw.phase)}
+                                                </div>
+                                                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                                  {targets.map((ts) => (
+                                                    <button
+                                                      key={ts.day}
+                                                      type="button"
+                                                      data-ss="copy-exercise-target"
+                                                      data-week={tw.week}
+                                                      data-day={ts.day}
+                                                      aria-label={`Копировать в неделю ${tw.week} день ${ts.day}`}
+                                                      onClick={() =>
+                                                        handleCopyExercise(
+                                                          wk.week,
+                                                          sess.day,
+                                                          ex,
+                                                          occurrence,
+                                                          copyKey,
+                                                          tw.week,
+                                                          ts.day,
+                                                        )
+                                                      }
+                                                      style={{
+                                                        ...BTN_SMALL,
+                                                        minHeight: 44,
+                                                        padding: '8px 10px',
+                                                        fontSize: 11,
+                                                        background: 'rgba(255,255,255,0.06)',
+                                                        color: '#fff',
+                                                        maxWidth: '100%',
+                                                        overflowWrap: 'anywhere',
+                                                      }}
+                                                    >
+                                                      Нед {tw.week} · День {ts.day} · {sessionTagRu(ts.sessionTag)}
+                                                    </button>
+                                                  ))}
+                                                </div>
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                    )}
+                                    {copyStatus && copyStatus.key === copyKey && (
+                                      <div
+                                        data-ss="copy-exercise-status"
+                                        role="status"
+                                        aria-live="polite"
+                                        style={{
+                                          marginTop: 6,
+                                          fontSize: 11.5,
+                                          lineHeight: 1.45,
+                                          color:
+                                            copyStatus.tone === 'err'
+                                              ? '#ff453a'
+                                              : copyStatus.tone === 'warn'
+                                                ? '#ff9f0a'
+                                                : '#30d158',
+                                          overflowWrap: 'anywhere',
+                                        }}
+                                      >
+                                        {copyStatus.text}
+                                      </div>
+                                    )}
                                     {removeOpen && (
                                       <div
                                         data-ss="remove-exercise-confirm"
@@ -3373,7 +3828,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                                     }
                                                     aria-label={`Заменить на ${alt.name}`}
                                                     title={alt.reason || alt.note}
-                                                    onClick={() => applyExerciseReplace(wk.week, sess.day, ex.id, alt)}
+                                                    onClick={() =>
+                                                      applyExerciseReplace(wk.week, sess.day, ex.id, alt, occurrence)
+                                                    }
                                                     style={{
                                                       ...BTN_SMALL,
                                                       minHeight: 44,
@@ -3490,7 +3947,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           <span style={{ color: '#86efac', fontWeight: 800 }}>#{si + 1}</span>
                                           <DraftNumberInput
                                             value={s.weight}
-                                            commit={(v) => onUpdateSet(wk.week - 1, sess.day, ex.id, si, { weight: v })}
+                                            commit={(v) =>
+                                              onUpdateSet(wkIdx, sess.day, ex.id, si, { weight: v }, occurrence)
+                                            }
                                             min={0}
                                             max={600}
                                             msg="⚠ Вес 0–600"
@@ -3515,7 +3974,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           кг
                                           <DraftNumberInput
                                             value={s.reps}
-                                            commit={(v) => onUpdateSet(wk.week - 1, sess.day, ex.id, si, { reps: v })}
+                                            commit={(v) =>
+                                              onUpdateSet(wkIdx, sess.day, ex.id, si, { reps: v }, occurrence)
+                                            }
                                             min={1}
                                             max={20}
                                             integer
@@ -3541,7 +4002,9 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                           ×
                                           <DraftNumberInput
                                             value={s.rir}
-                                            commit={(v) => onUpdateSet(wk.week - 1, sess.day, ex.id, si, { rir: v })}
+                                            commit={(v) =>
+                                              onUpdateSet(wkIdx, sess.day, ex.id, si, { rir: v }, occurrence)
+                                            }
                                             min={0}
                                             max={5}
                                             msg="⚠ RIR 0–5"
@@ -3577,9 +4040,16 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                               <DraftNumberInput
                                                 value={(s as any).distanceM}
                                                 commit={(v) =>
-                                                  onUpdateSet(wk.week - 1, sess.day, ex.id, si, {
-                                                    distanceM: v,
-                                                  } as any)
+                                                  onUpdateSet(
+                                                    wkIdx,
+                                                    sess.day,
+                                                    ex.id,
+                                                    si,
+                                                    {
+                                                      distanceM: v,
+                                                    } as any,
+                                                    occurrence,
+                                                  )
                                                 }
                                                 min={5}
                                                 max={100}
@@ -3606,9 +4076,16 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                               <DraftNumberInput
                                                 value={(s as any).timeCapS}
                                                 commit={(v) =>
-                                                  onUpdateSet(wk.week - 1, sess.day, ex.id, si, {
-                                                    timeCapS: v,
-                                                  } as any)
+                                                  onUpdateSet(
+                                                    wkIdx,
+                                                    sess.day,
+                                                    ex.id,
+                                                    si,
+                                                    {
+                                                      timeCapS: v,
+                                                    } as any,
+                                                    occurrence,
+                                                  )
                                                 }
                                                 min={10}
                                                 max={300}

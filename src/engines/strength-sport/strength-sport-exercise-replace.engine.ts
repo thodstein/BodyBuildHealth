@@ -17,9 +17,18 @@
  *  - замена на bodyweight-упражнение (каталог loadModel='bodyweight' или bodyweight:true
  *    в шаблоне цикла) — вес 0, чужой pct очищен, без предупреждения про ПМ/placeholder;
  *  - warmupSets старого упражнения не переносятся; pct при весе 0 очищается;
- *  - замена на другой паттерн/роль разрешена с предупреждением (не блокирует).
+ *  - замена на другой паттерн/роль разрешена с предупреждением (не блокирует);
+ *  - волна 18: ExerciseLocation.occurrence — 0-based вхождение exerciseId в сессии
+ *    (для импортированных планов с дублями id). Без occurrence дубль id в сессии —
+ *    error «встречается несколько раз — правка неоднозначна» (неоднозначную правку
+ *    не применяем); с occurrence заменяется ровно выбранное вхождение, остальные
+ *    дубли не трогаются; occurrence вне диапазона → not found. Без дублей поведение
+ *    прежнее (байт-в-байт). findExerciseInPlan тоже учитывает occurrence, а при
+ *    дублях без occurrence возвращает null.
  *
  * Только чтение каталога (SS_EX_META) для подсказок альтернатив.
+ * replacementEquipment/normalizeEquipmentToken экспортируются для переиспользования
+ * в plan-edit (доступность упражнений каталога по оборудованию).
  */
 
 import type { StrengthSportExercise, StrengthSportPlan, StrengthSportSet } from './strength-sport.types';
@@ -42,6 +51,12 @@ export interface ExerciseLocation {
   week: number;
   day: number;
   exerciseId: string;
+  /**
+   * Волна 18: 0-based вхождение exerciseId в сессии (для дублей id).
+   * Не задан → при дублях ошибка «правка неоднозначна»; вне диапазона/нецелое —
+   * упражнение не найдено.
+   */
+  occurrence?: number;
 }
 
 export interface ExerciseReplacement {
@@ -98,6 +113,7 @@ export interface ReplaceExerciseResult {
 }
 
 const ERROR_NOT_FOUND = 'Упражнение/сессия не найдены в плане';
+const ERROR_AMBIGUOUS = 'Упражнение встречается в сессии несколько раз — правка неоднозначна';
 
 interface LocatedExercise {
   weekIndex: number;
@@ -108,41 +124,64 @@ interface LocatedExercise {
   exercise: StrengthSportExercise;
 }
 
+type LocateOutcome = { found: LocatedExercise; ambiguous: false } | { found: null; ambiguous: boolean };
+
 function locateExercise(
   plan: StrengthSportPlan | null | undefined,
   loc: ExerciseLocation | null | undefined,
-): LocatedExercise | null {
-  if (!plan || !Array.isArray(plan.weeksData) || !loc) return null;
+): LocateOutcome {
+  if (!plan || !Array.isArray(plan.weeksData) || !loc) return { found: null, ambiguous: false };
   const weekNum = Number(loc.week);
   const dayNum = Number(loc.day);
   const exId = typeof loc.exerciseId === 'string' ? loc.exerciseId : '';
-  if (!Number.isFinite(weekNum) || !Number.isFinite(dayNum) || !exId) return null;
+  if (!Number.isFinite(weekNum) || !Number.isFinite(dayNum) || !exId) return { found: null, ambiguous: false };
   const weekIndex = plan.weeksData.findIndex((w) => w && Number(w.week) === weekNum);
-  if (weekIndex < 0) return null;
+  if (weekIndex < 0) return { found: null, ambiguous: false };
   const week = plan.weeksData[weekIndex];
-  if (!Array.isArray(week.sessions)) return null;
+  if (!Array.isArray(week.sessions)) return { found: null, ambiguous: false };
   const sessionIndex = week.sessions.findIndex((s) => s && Number(s.day) === dayNum);
-  if (sessionIndex < 0) return null;
+  if (sessionIndex < 0) return { found: null, ambiguous: false };
   const session = week.sessions[sessionIndex];
-  if (!Array.isArray(session.exercises)) return null;
-  const exerciseIndex = session.exercises.findIndex((e) => e && e.id === exId);
-  if (exerciseIndex < 0) return null;
+  if (!Array.isArray(session.exercises)) return { found: null, ambiguous: false };
+  const matches: number[] = [];
+  for (let i = 0; i < session.exercises.length; i++) {
+    const e = session.exercises[i];
+    if (e && typeof e === 'object' && e.id === exId) matches.push(i);
+  }
+  if (matches.length === 0) return { found: null, ambiguous: false };
+  let exerciseIndex: number;
+  if (loc.occurrence !== undefined && loc.occurrence !== null) {
+    const occ = Number(loc.occurrence);
+    if (!Number.isFinite(occ) || !Number.isInteger(occ) || occ < 0 || occ >= matches.length) {
+      return { found: null, ambiguous: false };
+    }
+    exerciseIndex = matches[occ];
+  } else {
+    if (matches.length > 1) return { found: null, ambiguous: true };
+    exerciseIndex = matches[0];
+  }
   return {
-    weekIndex,
-    sessionIndex,
-    exerciseIndex,
-    week,
-    session,
-    exercise: session.exercises[exerciseIndex],
+    found: {
+      weekIndex,
+      sessionIndex,
+      exerciseIndex,
+      week,
+      session,
+      exercise: session.exercises[exerciseIndex],
+    },
+    ambiguous: false,
   };
 }
 
-/** Найти упражнение в плане по неделе/дню/id; null если не найдено. */
+/**
+ * Найти упражнение в плане по неделе/дню/id (с учётом occurrence); null если
+ * не найдено или id встречается несколько раз без occurrence.
+ */
 export function findExerciseInPlan(
   plan: StrengthSportPlan | null | undefined,
   loc: ExerciseLocation,
 ): StrengthSportExercise | null {
-  return locateExercise(plan, loc)?.exercise ?? null;
+  return locateExercise(plan, loc).found?.exercise ?? null;
 }
 
 function movementTags(text: string): Set<string> {
@@ -250,7 +289,7 @@ const SS_REPLACE_FORBIDDEN_IDS: Record<string, string[]> = {
   front_squat: ['calf_raise', 'leg_ext'],
 };
 
-function normalizeEquipmentToken(raw: string): string {
+export function normalizeEquipmentToken(raw: string): string {
   const t = String(raw ?? '')
     .trim()
     .toLowerCase();
@@ -261,7 +300,7 @@ function normalizeEquipmentToken(raw: string): string {
   return t;
 }
 
-function replacementEquipment(id: string): string | null {
+export function replacementEquipment(id: string): string | null {
   // Модель нагрузки из каталога (bodyweight) приоритетнее hint-карты и generic-фолбэка.
   try {
     if (isBodyweightExerciseSS(id)) return 'bodyweight';
@@ -683,7 +722,9 @@ export function replaceExerciseInPlan(
   loc: ExerciseLocation,
   replacement: ExerciseReplacement,
 ): ReplaceExerciseResult {
-  const found = locateExercise(plan, loc);
+  const located = locateExercise(plan, loc);
+  if (located.ambiguous) return { ok: false, warnings: [], error: ERROR_AMBIGUOUS };
+  const found = located.found;
   if (!found) return { ok: false, warnings: [], error: ERROR_NOT_FOUND };
 
   const rep = replacement ?? ({} as ExerciseReplacement);

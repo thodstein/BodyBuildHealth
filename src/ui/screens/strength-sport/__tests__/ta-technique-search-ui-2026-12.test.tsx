@@ -79,8 +79,9 @@ describe('карточка техники: поиск среди 99 упражн
     const input = container.querySelector('[data-ss="technique-search"]') as HTMLInputElement;
     expect(input).toBeTruthy();
     expect(input.getAttribute('type')).toBe('search');
-    expect(input.getAttribute('aria-label')).toBe('Поиск упражнения из 99');
-    expect(input.getAttribute('placeholder')).toBe('Поиск среди 99 упражнений…');
+    const total = listInstructionIds().length;
+    expect(input.getAttribute('aria-label')).toBe(`Поиск упражнения из ${total}`);
+    expect(input.getAttribute('placeholder')).toBe(`Поиск среди ${total} упражнений…`);
     expect(parseFloat(input.style.minHeight)).toBeGreaterThanOrEqual(44);
 
     const status = container.querySelector('[data-ss="technique-search-status"]') as HTMLElement;
@@ -265,6 +266,15 @@ describe('карточка техники: поиск среди 99 упражн
     for (const id of ids) {
       expect(listInstructionIds()).toContain(id);
     }
+  });
+
+  it('aria-label/placeholder поиска согласованы с фактическим числом id каталога (не хардкод)', () => {
+    const total = listInstructionIds().length;
+    const { container } = render(<StrengthTechniqueCard />);
+    openCard();
+    const input = container.querySelector('[data-ss="technique-search"]') as HTMLInputElement;
+    expect(input.getAttribute('aria-label')).toBe(`Поиск упражнения из ${total}`);
+    expect(input.getAttribute('placeholder')).toBe(`Поиск среди ${total} упражнений…`);
   });
 });
 

@@ -742,7 +742,20 @@ export const StrengthSportConstructor: React.FC = () => {
       typeof (s.patternId ?? planObj?.patternId) === 'string' ? String(s.patternId ?? planObj?.patternId) : '';
     setPatternId(savedPatternId);
     const savedPattern = getStrengthSportPattern(savedPatternId);
-    const savedWeeksRaw = Number(s.weeks ?? planObj?.weeks ?? fallback?.weeks);
+    // Длина сохранённого плана важнее снимка мастера: после duplicateWeekInPlan
+    // план может быть длиннее устаревшего inputSnapshot.weeks — иначе reload/библиотека
+    // откатывали слайдер и следующая сборка теряла дубль недели.
+    const planWeeksRaw = planObj?.weeks;
+    const planWeeksNum = planObj ? Number(planWeeksRaw) : NaN;
+    const planWeeks =
+      planObj &&
+      planWeeksRaw !== undefined &&
+      planWeeksRaw !== null &&
+      Number.isFinite(planWeeksNum) &&
+      planWeeksNum >= 2
+        ? planWeeksNum
+        : null;
+    const savedWeeksRaw = planWeeks !== null ? planWeeks : Number(s.weeks ?? planObj?.weeks ?? fallback?.weeks);
     setWeeks(
       Number.isFinite(savedWeeksRaw) && savedWeeksRaw > 0 ? Math.max(2, Math.min(16, Math.round(savedWeeksRaw))) : 8,
     );
@@ -2285,6 +2298,7 @@ export const StrengthSportConstructor: React.FC = () => {
     day: number,
     exId: string,
     patch: Partial<{ weight: number; reps: string; rir: number }>,
+    occurrence?: number,
   ) => {
     // Валидация — ДО setPlan: updater-функция должна оставаться чистой
     // (никаких setState/сообщений внутри неё).
@@ -2306,7 +2320,14 @@ export const StrengthSportConstructor: React.FC = () => {
       if (!wk) return prev;
       const sess = wk.sessions.find((s) => s.day === day);
       if (!sess) return prev;
-      const ex = sess.exercises.find((e) => e.id === exId);
+      // Волна 18: occurrence — 0-based вхождение id в сессии; без него — первое (как раньше).
+      const matches = sess.exercises.filter((e) => e.id === exId);
+      const ex =
+        occurrence == null
+          ? matches[0]
+          : Number.isInteger(Number(occurrence)) && Number(occurrence) >= 0
+            ? matches[Number(occurrence)]
+            : undefined;
       if (!ex) return prev;
       if (patch.weight != null) {
         ex.weight = patch.weight;
@@ -2346,6 +2367,7 @@ export const StrengthSportConstructor: React.FC = () => {
     exId: string,
     setIdx: number,
     patch: Partial<{ weight: number; reps: number; rir: number; distanceM: number; timeCapS: number }>,
+    occurrence?: number,
   ) => {
     // Валидация диапазонов ДО setPlan (updater чистый; как updateEx): при отбрасывании/
     // клампе показываем понятное сообщение, а не молча меняем значение.
@@ -2379,7 +2401,14 @@ export const StrengthSportConstructor: React.FC = () => {
       if (!prev) return prev;
       const copy: StrengthSportPlan = JSON.parse(JSON.stringify(prev));
       const wk = copy.weeksData[wkIdx];
-      const ex = wk?.sessions.find((s) => s.day === day)?.exercises.find((e) => e.id === exId);
+      const sess = wk?.sessions.find((s) => s.day === day);
+      const matches = sess ? sess.exercises.filter((e) => e.id === exId) : [];
+      const ex =
+        occurrence == null
+          ? matches[0]
+          : Number.isInteger(Number(occurrence)) && Number(occurrence) >= 0
+            ? matches[Number(occurrence)]
+            : undefined;
       if (!ex || !ex.workSets[setIdx]) return prev;
       if (patch.weight != null) {
         if (patch.weight < 0 || patch.weight > 600) return prev;
@@ -2415,14 +2444,24 @@ export const StrengthSportConstructor: React.FC = () => {
       return refreshStrengthSportDerived(copy);
     });
   };
-  const moveEx = (wkIdx: number, day: number, exId: string, dir: -1 | 1) => {
+  const moveEx = (wkIdx: number, day: number, exId: string, dir: -1 | 1, occurrence?: number) => {
     planEditDirty.current = true;
     setPlan((prev) => {
       if (!prev) return prev;
       const copy: StrengthSportPlan = JSON.parse(JSON.stringify(prev));
       const sess = copy.weeksData[wkIdx]?.sessions.find((s) => s.day === day);
       if (!sess) return prev;
-      const idx = sess.exercises.findIndex((e) => e.id === exId);
+      // Волна 18: occurrence — 0-based вхождение id в сессии; без него — первое (как раньше).
+      const hitIdx: number[] = [];
+      sess.exercises.forEach((e, i) => {
+        if (e.id === exId) hitIdx.push(i);
+      });
+      const idx =
+        occurrence == null
+          ? (hitIdx[0] ?? -1)
+          : Number.isInteger(Number(occurrence)) && Number(occurrence) >= 0
+            ? (hitIdx[Number(occurrence)] ?? -1)
+            : -1;
       if (idx < 0) return prev;
       const nIdx = idx + dir;
       if (nIdx < 0 || nIdx >= sess.exercises.length) return prev;
@@ -5031,15 +5070,17 @@ export const StrengthSportConstructor: React.FC = () => {
             summary={
               patternId
                 ? `Выбран: ${STRENGTH_SPORT_PATTERNS.find((p) => p.id === patternId)?.name}`
-                : recommendStrengthSportPattern(mode, days, level).name
+                : recommendStrengthSportPattern(mode, days, level, goal, equipment).name
             }
             status="ok"
           >
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <span style={{ fontSize: 12, color: '#fff' }}>Рекомендуем:</span>
-              <Highlight color={modeColor}>{recommendStrengthSportPattern(mode, days, level).name}</Highlight>
+              <Highlight color={modeColor}>
+                {recommendStrengthSportPattern(mode, days, level, goal, equipment).name}
+              </Highlight>
               <Badge color={modeColor} bg={`${modeColor}12`} border={`${modeColor}22`}>
-                {patternFrequencyLabel(recommendStrengthSportPattern(mode, days, level))}
+                {patternFrequencyLabel(recommendStrengthSportPattern(mode, days, level, goal, equipment))}
               </Badge>
             </div>
             <div style={{ fontSize: 11, color: '#fff' }}>
@@ -5638,7 +5679,7 @@ export const StrengthSportConstructor: React.FC = () => {
             {STRENGTH_SPORT_PATTERNS.filter((p) => p.mode === mode || p.mode === 'any').map((p) => {
               const active = patternId
                 ? patternId === p.id
-                : p.id === recommendStrengthSportPattern(mode, days, level).id;
+                : p.id === recommendStrengthSportPattern(mode, days, level, goal, equipment).id;
               // Rolling-цикл не выравнивается по календарной неделе: показываем 7 дней
               // (4-дневный цикл + его продолжение), чтобы сдвиг сессий был виден.
               const previewDays = isRollingPattern(p) ? [...p.schedule, ...p.schedule].slice(0, 7) : p.schedule;
@@ -6982,6 +7023,21 @@ export const StrengthSportConstructor: React.FC = () => {
                 return false;
               }
               setPlan(refreshed);
+              // Волна 18: дублирование недели меняет длину плана — синкаем weeks мастера,
+              // не трогая остальные (возможно несохранённые) поля мастера. Слайдер ограничен 16.
+              try {
+                const prevWeeks = Number((plan as any)?.weeks);
+                const nextWeeks = Number((refreshed as any)?.weeks);
+                if (Number.isFinite(nextWeeks) && nextWeeks !== prevWeeks) {
+                  if (nextWeeks >= 2 && nextWeeks <= 16) {
+                    if (nextWeeks !== weeks) setWeeks(nextWeeks);
+                  } else if (nextWeeks > 16) {
+                    if (weeks !== 16) setWeeks(16);
+                    setMsg('⚠ План длиннее 16 недель — мастер ограничен 16');
+                    clearMsgLater(3200);
+                  }
+                }
+              } catch {}
               // Волна 15: калибровка ПМ в PlanView меняет plan.workMax — синкаем ПМ мастера.
               // Волна 16 (P2-1): только ДЕЛЬТА относительно предыдущего плана (plan.workMax),
               // а не сравнение с мастером. Обычные правки/undo/сдвиг дат workMax плана не

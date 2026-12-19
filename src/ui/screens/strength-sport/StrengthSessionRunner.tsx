@@ -3,7 +3,8 @@
  *
  * Самодостаточная панель: выбор недели/сессии, сет-за-сетом (вес/повторы/RPE,
  * «✓ Сделано» / «✗ Промах»), таймер отдыха, авто-блины, warm-up генератор,
- * «следующий вес», итоги сессии (e1RM/объём/PR) и отчёт цикла с копированием текста.
+ * «следующий вес» (с историей прошлых недель), подстановка прошлых успешных значений
+ * (↺) и список неотмеченных плановых сетов, итоги сессии (e1RM/объём/PR) и отчёт цикла.
  * Всё хранится локально (localStorage через strength-sport-session-runner.engine),
  * сетевых запросов нет. e1RM — оценка Эпли (ориентир, не результат).
  */
@@ -27,6 +28,12 @@ import {
   upsertSessionSetLog,
   type SSessionSetLog,
 } from '../../../engines/strength-sport/strength-sport-session-runner.engine';
+import {
+  historyLogsForPlan,
+  missingPlannedSlots,
+  previousValuesForExercise,
+  type MissingPlannedSlot,
+} from '../../../engines/strength-sport/strength-sport-runner-history.engine';
 import { platesFor, platesLabel } from '../../../engines/strength-sport/strength-sport-plates.engine';
 import { warmupRampFor } from '../../../engines/strength-sport/strength-sport-warmup';
 import {
@@ -103,6 +110,19 @@ function parseNum(raw: string | undefined): number {
   return Number(s);
 }
 
+type DraftFields = { weight?: string; reps?: string; rpe?: string };
+
+/** Черновик слота занят, если пользователь уже ввёл хотя бы одно поле (вес/повторы/RPE). */
+function isDraftOccupied(d: DraftFields | undefined): boolean {
+  return !!d && (d.weight !== undefined || d.reps !== undefined || d.rpe !== undefined);
+}
+
+function draftPatchFromActual(actual: { weightKg: number; reps: number; rpe: number | null }): DraftFields {
+  const patch: DraftFields = { weight: String(actual.weightKg), reps: String(actual.reps) };
+  if (actual.rpe != null) patch.rpe = String(actual.rpe);
+  return patch;
+}
+
 /** workSets; если пусто — fallback из exercise.sets/weight (+ повторы из ex.reps). */
 function setsForExercise(ex: StrengthSportExercise): StrengthSportSet[] {
   if (Array.isArray(ex.workSets) && ex.workSets.length) return ex.workSets;
@@ -156,6 +176,8 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
   /** Отдельное состояние отказа отмены: не смешивается с баннером «сет в памяти» (saveError). */
   const [undoError, setUndoError] = React.useState<string | null>(null);
   const [saveError, setSaveError] = React.useState(false);
+  /** Статус подстановки прошлых значений (только черновики; в журнал пишется лишь по «Сделано/Промах»). */
+  const [historyStatus, setHistoryStatus] = React.useState<string | null>(null);
   // Очередь сетов, которые не удалось записать в localStorage: не теряем их
   // и досохраняем вместе со следующим успешным сохранением.
   const pendingRef = React.useRef<SSessionSetLog[]>([]);
@@ -177,6 +199,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     setSaveError(false);
     setUndoMsg(null);
     setUndoError(null);
+    setHistoryStatus(null);
     setDrafts({});
     setCopyMsg(null);
     setCopyStatus(null);
@@ -236,6 +259,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     setCopyStatus(null);
     setUndoMsg(null);
     setUndoError(null);
+    setHistoryStatus(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planId, effWeek, effDay]);
 
@@ -267,9 +291,11 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     if (restRunning && restLeft <= 0) setRestRunning(false);
   }, [restLeft, restRunning]);
 
+  // Канонические логи плана (фильтр planId + дедуп слота): та же политика, что summary/отчёт.
+  const planLogs = React.useMemo(() => historyLogsForPlan(plan, logs), [plan, logs]);
   const sessionLogs = React.useMemo(
-    () => logs.filter((l) => l && l.planId === planId && Number(l.week) === effWeek && Number(l.day) === effDay),
-    [logs, planId, effWeek, effDay],
+    () => planLogs.filter((l) => Number(l.week) === effWeek && Number(l.day) === effDay),
+    [planLogs, effWeek, effDay],
   );
 
   const summary = React.useMemo(
@@ -278,6 +304,25 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
   );
   const report = React.useMemo(() => cycleReport(plan, logs), [plan, logs]);
   const analytics = React.useMemo(() => sessionLogAnalytics(plan, logs), [plan, logs]);
+  const missingInfo = React.useMemo(
+    () => missingPlannedSlots(plan, logs, { week: effWeek, day: effDay }),
+    [plan, logs, effWeek, effDay],
+  );
+  const prevValuesByExIdx = React.useMemo(() => {
+    const map = new Map<number, ReturnType<typeof previousValuesForExercise>>();
+    exerciseList.forEach((ex, exIdx) => {
+      map.set(
+        exIdx,
+        previousValuesForExercise(plan, logs, {
+          week: effWeek,
+          day: effDay,
+          exerciseId: ex.id,
+          setCount: setsForExercise(ex).length,
+        }),
+      );
+    });
+    return map;
+  }, [plan, logs, effWeek, effDay, exerciseList]);
   const hasPendingForPlan = pendingRef.current.some((p) => p && p.planId === planId);
   const hasPlanLogs =
     React.useMemo(() => logs.some((l) => l && l.planId === planId), [logs, planId]) || hasPendingForPlan;
@@ -427,6 +472,76 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     return best;
   };
 
+  // «↺ Прошлые значения»: заполняет ТОЛЬКО пустые черновики слотов значениями последних
+  // успешных записей из строго более ранних сессий (made:true). Занятые вручную слоты
+  // не трогаем. В журнал ничего не пишется до «Сделано/Промах».
+  const fillPreviousForExercise = (ex: StrengthSportExercise, exIdx: number, sets: StrengthSportSet[]) => {
+    const prev = previousValuesForExercise(plan, logs, {
+      week: effWeek,
+      day: effDay,
+      exerciseId: ex.id,
+      setCount: sets.length,
+    });
+    if (!prev.source) {
+      setHistoryStatus('Нет прошлых записей по этому упражнению');
+      return;
+    }
+    const patch: Record<string, DraftFields> = {};
+    const groups = new Map<string, { week: number; day: number; values: string[] }>();
+    let skipped = 0;
+    for (let i = 0; i < sets.length; i++) {
+      const actual = prev.slots[i];
+      if (!actual) continue;
+      const key = `${effWeek}:${effDay}:${exIdx}:${ex.id}:${i}`;
+      if (isDraftOccupied(drafts[key])) {
+        skipped += 1;
+        continue;
+      }
+      patch[key] = draftPatchFromActual(actual);
+      const gKey = `${actual.week}:${actual.day}`;
+      const valueText = `${fmtKg(actual.weightKg)}×${actual.reps}`;
+      const group = groups.get(gKey);
+      if (group) group.values.push(valueText);
+      else groups.set(gKey, { week: actual.week, day: actual.day, values: [valueText] });
+    }
+    if (Object.keys(patch).length === 0) {
+      setHistoryStatus('Слоты уже заполнены — прошлые значения не перезаписаны');
+      return;
+    }
+    setDrafts((p) => ({ ...p, ...patch }));
+    const parts = Array.from(groups.values()).map((g) => `нед ${g.week} · дн ${g.day}: ${g.values.join(', ')}`);
+    const tail = skipped > 0 ? ` · занятые слоты не тронуты: ${skipped}` : '';
+    setHistoryStatus(`Подставлено из ${parts.join('; ')}${tail}`);
+  };
+
+  // «↺ Прошлое» в строке неотмеченного сета: тот же принцип «только пустой черновик».
+  const fillPreviousSlot = (row: MissingPlannedSlot) => {
+    const prev = row.previous;
+    if (!prev) return;
+    const key = `${effWeek}:${effDay}:${row.exIdx}:${row.exerciseId}:${row.setIndex}`;
+    if (isDraftOccupied(drafts[key])) {
+      setHistoryStatus('Слот уже заполнен — прошлое значение не перезаписано');
+      return;
+    }
+    const patch = draftPatchFromActual(prev);
+    setDrafts((p) => ({ ...p, [key]: { ...(p[key] || {}), ...patch } }));
+    setHistoryStatus(`Подставлено из нед ${prev.week} · дн ${prev.day}: ${fmtKg(prev.weightKg)}×${prev.reps}`);
+  };
+
+  // «✕ Промах» в списке неотмеченных: существующий путь recordSet(..., 'miss')
+  // (та же логика повторов/квоты/undo/статуса, что у кнопки в сетке).
+  const markMissedSlot = (row: MissingPlannedSlot) => {
+    const ex = exerciseList[row.exIdx];
+    if (!ex || ex.id !== row.exerciseId) return;
+    const ws = row.targetWorkSet ??
+      setsForExercise(ex)[row.setIndex] ?? {
+        reps: row.plannedReps,
+        rir: 0,
+        weight: row.plannedWeightKg,
+      };
+    recordSet(ex, row.exIdx, row.setIndex, ws, 'miss');
+  };
+
   const startRest = () => {
     if (restRunning) return;
     const nextLeft = restLeft <= 0 ? restDuration : restLeft;
@@ -560,6 +675,103 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                   </div>
                 </div>
 
+                {missingInfo.missing.length > 0 && (
+                  <div
+                    data-ss="missing-sets"
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                      padding: '10px 12px',
+                      borderRadius: RADIUS_MD,
+                      background: 'rgba(255,159,10,0.08)',
+                      border: '0.5px solid rgba(255,159,10,0.30)',
+                    }}
+                  >
+                    <div
+                      data-ss="missing-count"
+                      role="status"
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: TEXT_1,
+                        lineHeight: 1.4,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      В журнале отмечено {missingInfo.logged} из {missingInfo.total} плановых сетов · не отмечено{' '}
+                      {missingInfo.missing.length}
+                    </div>
+                    {missingInfo.warnings.map((w, i) => (
+                      <div
+                        key={i}
+                        data-ss="missing-warning"
+                        style={{ ...HINT_SM, color: '#FF9F0A', fontWeight: 600, lineHeight: 1.45 }}
+                      >
+                        ⚠ {w}
+                      </div>
+                    ))}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {missingInfo.missing.map((row) => {
+                        const rowKey = `${row.exIdx}:${row.exerciseId}:${row.setIndex}`;
+                        const setLabel = `${row.exerciseName} сет ${row.setIndex + 1}`;
+                        return (
+                          <div
+                            key={rowKey}
+                            data-ss="missing-set-row"
+                            data-exercise-id={row.exerciseId}
+                            data-set-index={row.setIndex}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <span style={{ ...HINT_SM, color: TEXT_1, fontSize: 12, flex: '1 1 150px' }}>
+                              {row.exerciseName} · сет {row.setIndex + 1} · план {fmtKg(row.plannedWeightKg)} кг ×{' '}
+                              {row.plannedReps}
+                            </span>
+                            <button
+                              type="button"
+                              data-ss="fill-previous-set"
+                              aria-label={`Прошлое: ${setLabel}`}
+                              disabled={!row.previous}
+                              title={
+                                row.previous
+                                  ? `Подставить прошлое: нед ${row.previous.week} · дн ${row.previous.day}`
+                                  : 'Нет прошлой успешной записи этого сета'
+                              }
+                              onClick={() => fillPreviousSlot(row)}
+                              style={{ ...BTN_SMALL, minHeight: 44, opacity: row.previous ? 1 : 0.45 }}
+                            >
+                              ↺ Прошлое
+                            </button>
+                            <button
+                              type="button"
+                              data-ss="mark-missed-set"
+                              aria-label={`Отметить промах: ${setLabel}`}
+                              onClick={() => markMissedSlot(row)}
+                              style={{ ...MISS_BTN_STYLE, flex: '0 1 auto' }}
+                            >
+                              ✕ Промах
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                {historyStatus && (
+                  <div
+                    data-ss="runner-history-status"
+                    role="status"
+                    style={{ ...HINT_SM, color: TEXT_1, fontWeight: 600, lineHeight: 1.45 }}
+                  >
+                    {historyStatus}
+                  </div>
+                )}
+
                 <div
                   data-ss="rest-timer"
                   style={{
@@ -651,7 +863,16 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                       sessionLogs.filter((l) => l.exerciseId === ex.id).map((l) => Number(l.setIndex)),
                     );
                     const nextIdx = sets.findIndex((_, i) => !loggedIdx.has(i));
-                    const nextWeightKg = nextIdx >= 0 ? suggestNextWeight(ex, nextIdx, sessionLogs, planId) : null;
+                    // «След. вес» учитывает историю прошлых недель плана (канонические логи),
+                    // но не логи будущих сессий относительно выбранной недели/дня.
+                    const nextWeightKg =
+                      nextIdx >= 0
+                        ? suggestNextWeight(ex, nextIdx, planLogs, planId, { week: effWeek, day: effDay })
+                        : null;
+                    const isDupExerciseId = exerciseList.filter((e) => e && e.id === ex.id).length > 1;
+                    const exPrev = prevValuesByExIdx.get(exIdx);
+                    const prevSource = exPrev?.source ?? null;
+                    const canFillPrevious = !!prevSource && !isDupExerciseId;
                     return (
                       <div
                         key={`${ex.id}:${exIdx}`}
@@ -689,8 +910,34 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                 </Badge>
                               </span>
                             )}
+                            <button
+                              type="button"
+                              data-ss="fill-previous-ex"
+                              aria-label={`Прошлые значения: ${ex.name}`}
+                              disabled={!canFillPrevious}
+                              title={
+                                isDupExerciseId
+                                  ? 'ID упражнения повторяется в сессии — прошлые значения не подставляются автоматически'
+                                  : prevSource
+                                    ? `Подставить прошлые успешные значения (нед ${prevSource.week} · дн ${prevSource.day})`
+                                    : 'Нет прошлых записей по этому упражнению'
+                              }
+                              onClick={() => fillPreviousForExercise(ex, exIdx, sets)}
+                              style={{ ...BTN_SMALL, minHeight: 44, opacity: canFillPrevious ? 1 : 0.45 }}
+                            >
+                              ↺ Прошлые значения
+                            </button>
                           </div>
                         </div>
+                        {isDupExerciseId && (
+                          <div
+                            data-ss="runner-dup-warning"
+                            style={{ ...HINT_SM, color: '#FF9F0A', fontWeight: 600, lineHeight: 1.45 }}
+                          >
+                            ⚠ ID упражнения «{ex.id}» повторяется в сессии — прошлые значения и «Промах» из списка не
+                            предлагаются автоматически.
+                          </div>
+                        )}
                         {ex.comment && <div style={HINT_SM}>{ex.comment}</div>}
                         {sets.map((ws, i) => {
                           const targetWeight = Math.max(0, Number(ws.weight) || 0);

@@ -152,7 +152,7 @@ describe('P2-1: проекционные mock-карточки пересоби�
     expect(JSON.stringify(plan.weeksData)).toBe(weeksBefore);
   });
 
-  it('проекция без нужных ПМ: refresh не падает и оставляет прежнюю карточку', () => {
+  it('проекция без нужных ПМ: refresh не падает и честно гасит карточку (stale весов не остаётся)', () => {
     const plan = buildStrengthSportPlan({
       mode: 'weightlifting',
       goal: 'peaking',
@@ -164,10 +164,16 @@ describe('P2-1: проекционные mock-карточки пересоби�
       startDate: '2026-10-25',
       equipment: ['barbell', 'other'],
     } as any);
-    const prev = plan.mockMeet;
+    expect(plan.mockMeet).toBeTruthy();
+    plan.rationale.push('чужой rationale');
+    plan.mockMeetWarnings = ['STALE_MOCK_WARN'];
     plan.workMax = { snatch: 0, cleanJerk: 0 } as any;
     expect(() => refreshStrengthSportDerived(plan)).not.toThrow();
-    expect(plan.mockMeet).toBe(prev);
+    // Волна 18: проекционная карточка гаснет, stale warnings/rationale убраны.
+    expect(plan.mockMeet ?? null).toBeNull();
+    expect(plan.mockMeetWarnings).toBeUndefined();
+    expect(plan.rationale.some((r) => r.startsWith('🏁 Mock-старт к '))).toBe(false);
+    expect(plan.rationale).toContain('чужой rationale');
   });
 
   it('явная mock-неделя: смена workMax не подменяет заявки из недели', () => {

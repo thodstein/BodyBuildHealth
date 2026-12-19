@@ -4,8 +4,8 @@
  *    измеренный 0/10; сохранение в localStorage[SS_PAIN_LOG_KEY] — прежний плоский формат;
  *    событие he-ss-pain-updated только после успешного сохранения (сброс замера — без события
  *    и без изменения сохранённой записи до «Сохранить отметку»);
- *  - P3-6: tempo из плана (exercise.tempo / workSets[].tempo) доходит до карточки техники,
- *    без tempo — прежний профильный темп.
+ *  - P3-6: tempo из плана (exercise.tempo / workSets[].tempo) доходит до карточки техники
+ *    строкой «Темп плана», не подменяя профильный guidance; без tempo — прежний профильный темп.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -172,7 +172,9 @@ describe('P2-4: измеренный 0/10 боли из «не заполнен�
   });
 });
 
-function tempoPlan(opts: { tempo?: string; workTempo?: string; restSeconds?: number } = {}): StrengthSportPlan {
+function tempoPlan(
+  opts: { tempo?: string; workTempo?: string; restSeconds?: number; id?: string; name?: string } = {},
+): StrengthSportPlan {
   return {
     id: 'p-wave17-tempo',
     mode: 'weightlifting',
@@ -193,8 +195,8 @@ function tempoPlan(opts: { tempo?: string; workTempo?: string; restSeconds?: num
             character: 'тяж',
             exercises: [
               {
-                id: 'back_squat',
-                name: 'Присед со штангой',
+                id: opts.id || 'back_squat',
+                name: opts.name || 'Присед со штангой',
                 group: 'legs',
                 pattern: 'squat',
                 role: 'primary',
@@ -228,23 +230,31 @@ function openCard(): void {
 }
 
 describe('P3-6: tempo из плана в карточке техники', () => {
-  it('exercise.tempo = 2-1-1 → карточка показывает темп плана (и rest)', () => {
+  it('exercise.tempo = 2-1-1 → профильный guidance в technique-tempo, «Темп плана: 2-1-1» один раз (и rest)', () => {
+    const profile = getExerciseInstructions('back_squat')!.tempo;
     const { container } = render(<StrengthTechniqueCard plan={tempoPlan({ tempo: '2-1-1', restSeconds: 120 })} />);
     openCard();
 
-    expect(container.querySelector('[data-ss="technique-tempo"]')?.textContent).toContain('2-1-1');
+    const tempoEl = container.querySelector('[data-ss="technique-tempo"]') as HTMLElement;
+    expect(tempoEl).toBeTruthy();
+    expect(tempoEl.textContent).toContain(profile);
+    expect(tempoEl.textContent).not.toContain('2-1-1');
     const planTempo = container.querySelector('[data-ss="technique-plan-tempo"]') as HTMLElement;
     expect(planTempo).toBeTruthy();
-    expect(planTempo.textContent).toBe('Темп: 2-1-1');
+    expect(planTempo.textContent).toBe('Темп плана: 2-1-1');
+    expect((container.textContent || '').split('2-1-1').length - 1).toBe(1);
     // существующий data-ss техники-rest не ломается
     expect(container.querySelector('[data-ss="technique-rest"]')?.textContent).toBe('Отдых: 120 с');
   });
 
-  it('tempo только в workSets[] — тоже доходит до карточки', () => {
+  it('tempo только в workSets[] — тоже доходит до карточки строкой плана, guidance не подменён', () => {
+    const profile = getExerciseInstructions('back_squat')!.tempo;
     const { container } = render(<StrengthTechniqueCard plan={tempoPlan({ workTempo: '3-0-1' })} />);
     openCard();
-    expect(container.querySelector('[data-ss="technique-tempo"]')?.textContent).toContain('3-0-1');
-    expect(container.querySelector('[data-ss="technique-plan-tempo"]')?.textContent).toBe('Темп: 3-0-1');
+    const tempoEl = container.querySelector('[data-ss="technique-tempo"]') as HTMLElement;
+    expect(tempoEl.textContent).toContain(profile);
+    expect(tempoEl.textContent).not.toContain('3-0-1');
+    expect(container.querySelector('[data-ss="technique-plan-tempo"]')?.textContent).toBe('Темп плана: 3-0-1');
   });
 
   it('без tempo в плане — прежнее поведение: профильный темп справочника, строки плана нет', () => {
@@ -254,5 +264,19 @@ describe('P3-6: tempo из плана в карточке техники', () =>
     expect(container.querySelector('[data-ss="technique-tempo"]')?.textContent).toContain(profile);
     expect(container.querySelector('[data-ss="technique-plan-tempo"]')).toBeNull();
     expect(container.querySelector('[data-ss="technique-rest"]')).toBeNull();
+  });
+
+  it('упражнение без профильного guidance + темп плана → только technique-plan-tempo, пустых блоков нет', () => {
+    const { container } = render(
+      <StrengthTechniqueCard
+        plan={tempoPlan({ id: 'unknown_custom_lift_wave18_ui', name: 'Неизвестный лифт', tempo: '2-1-1' })}
+      />,
+    );
+    openCard();
+    expect(container.querySelector('[data-ss="technique-profile"]')).toBeNull();
+    expect(container.querySelector('[data-ss="technique-tempo"]')).toBeNull();
+    const planTempo = container.querySelector('[data-ss="technique-plan-tempo"]') as HTMLElement;
+    expect(planTempo).toBeTruthy();
+    expect(planTempo.textContent).toBe('Темп плана: 2-1-1');
   });
 });

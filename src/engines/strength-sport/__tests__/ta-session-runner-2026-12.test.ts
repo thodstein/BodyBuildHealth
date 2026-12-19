@@ -403,7 +403,8 @@ describe('sessionSummary: сводка сессии, e1RM и PR', () => {
     expect(lower.prs).toHaveLength(0);
   });
 
-  it('пустой workSets → плановые сеты из exercise.sets', () => {
+  it('единая политика (волна 18): workSets: [] → 0 плановых сетов, legacy без workSets → sets', () => {
+    const baseEx = plan.weeksData[0].sessions[0].exercises[0];
     const p: StrengthSportPlan = {
       ...plan,
       weeksData: [
@@ -414,7 +415,7 @@ describe('sessionSummary: сводка сессии, e1RM и PR', () => {
               ...plan.weeksData[0].sessions[0],
               exercises: [
                 {
-                  ...plan.weeksData[0].sessions[0].exercises[0],
+                  ...baseEx,
                   workSets: [],
                   sets: 4,
                 },
@@ -424,11 +425,36 @@ describe('sessionSummary: сводка сессии, e1RM и PR', () => {
         },
       ],
     };
+    // workSets — массив (даже пустой): plannedSetsForExerciseSS → 0 сетов,
+    // как в buildWeekProgress/weekPlannedStats (обновлено осознанно, волна 18).
     const s = sessionSummary(p, [], { week: 1, day: 1 });
-    expect(s.plannedSets).toBe(4);
+    expect(s.plannedSets).toBe(0);
     expect(s.loggedSets).toBe(0);
     expect(s.completionPct).toBe(0);
     expect(s.volumeKg).toBe(0);
+
+    // Legacy-план без workSets: количество берётся из целого sets ≥ 0.
+    const legacyEx: Record<string, unknown> = { ...baseEx, sets: 4 };
+    delete legacyEx.workSets;
+    const pLegacy: StrengthSportPlan = {
+      ...plan,
+      weeksData: [
+        {
+          ...plan.weeksData[0],
+          sessions: [
+            {
+              ...plan.weeksData[0].sessions[0],
+              exercises: [legacyEx as unknown as typeof baseEx],
+            },
+          ],
+        },
+      ],
+    };
+    const legacy = sessionSummary(pLegacy, [], { week: 1, day: 1 });
+    expect(legacy.plannedSets).toBe(4);
+    expect(legacy.loggedSets).toBe(0);
+    expect(legacy.completionPct).toBe(0);
+    expect(legacy.volumeKg).toBe(0);
   });
 });
 

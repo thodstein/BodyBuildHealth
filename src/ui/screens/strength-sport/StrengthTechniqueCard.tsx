@@ -186,8 +186,10 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
     fixed ||
     (activeItem ? resolvePlanInstruction(activeItem) : getExerciseInstructions('snatch'));
   const activeExerciseId = instr?.exerciseId || activeItem?.id || '';
-  const resolvedPlanItem = selectedId ? selectedPlanItem : fixed ? null : activeItem;
-  const planTempo = resolvedPlanItem?.tempo || null;
+  // Профильный guidance и темп плана — разные поля; не дублируем значение, если они совпали.
+  const profileTempo = String(instr?.tempo || '').trim();
+  const planTempo = String(instr?.planTempo || '').trim();
+  const showPlanTempo = planTempo.length > 0 && planTempo !== profileTempo;
   const profileRows = instr
     ? PROFILE_FIELDS.map((f) => ({ hook: f.hook, label: f.label, value: String(instr[f.field] || '').trim() })).filter(
         (row) => row.value.length > 0,
@@ -283,8 +285,8 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
           <input
             type="search"
             data-ss="technique-search"
-            aria-label="Поиск упражнения из 99"
-            placeholder="Поиск среди 99 упражнений…"
+            aria-label={`Поиск упражнения из ${TOTAL_INSTRUCTION_COUNT}`}
+            placeholder={`Поиск среди ${TOTAL_INSTRUCTION_COUNT} упражнений…`}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             style={{ ...INPUT, minHeight: 44, fontSize: 15 }}
@@ -414,9 +416,9 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
               </div>
             )}
 
-            {planTempo && (
+            {showPlanTempo && (
               <div data-ss="technique-plan-tempo" style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
-                Темп: {planTempo}
+                Темп плана: {planTempo}
               </div>
             )}
 

@@ -675,7 +675,86 @@ Prettier по 33 изменённым/новым файлам зоны — clean
 `src/ui/screens/TrainingScreen_parts/*` временно давали exit 2 — к финалу исправлены другой сессией); `npm run verify:apk-design` — OK;
 `node scripts/check-apk-workflow.mjs` — OK; `node e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors; Prettier по
 изменённым/новым файлам зоны — clean; `git diff --check` по зоне — 0. Волна 16 закоммичена — `4599f2b0e` (40 файлов);
-волна 17 — изменения в рабочем дереве (коммит не выполнялся; пуш не выполнялся).
+волна 17 закоммичена — `a668a4da7` (36 файлов, +5267/−258; пуш не выполнялся).
+
+---
+
+## 4m. Волна 18 — дублирование в плане, прошлые значения в раннере, экспорт «план vs факт», техника, аудит-фиксы (2026-12-19)
+
+1. **Аудит и рынок 2026:** свежий read-only `explore` по коду (5 P2 + 6 P3 + тестовые пробелы) + интернет-обзор
+   (Boostcamp Program Builder — duplicate a whole week into later weeks / duplicate a single day / copy exercises from
+   another day; Hevy — past values per set и тап «подставить»; Strong/Hevy/myHEP — CSV-экспорт истории и duplicate
+   week); только ориентир по фичам, без новых медчисел.
+2. **WS-A движок (`strength-sport-plan-edit.engine.ts`, `strength-sport-exercise-replace.engine.ts`):**
+   `duplicateWeekInPlan` (копия после источника, `week = source + 1`, сдвиг последующих `week`/`session.week` +1,
+   `plan.weeks = weeksData.length`, ISO-даты +7д, `mockMeetWeek`/`mockMeet.week`/`strongmanMock.week` +1, `changedWeeks`,
+   warnings deload/taper/последняя/≥16/>16, детект коллизий, immutable, totals+derived), `duplicateDayInPlan`
+   (`day = max + 1`, дата с warning, `changedWeeks: [week]`), `copyExerciseToSession` (глубокая копия, дубль id в dst →
+   error, same-session no-op+warning, `occurrence` источника); контекстный каталог `searchAddableExercisesSS(query, limit,
+   plan?)` → `{ id, name, available, reason? }` (исключения, режим ТА, травмы/мобильность через гейты builder,
+   спецснаряды `hasSpecialtyEquipment`, оборудование; без `plan` все `available:true`), `addExerciseToSession` — отказ при
+   недоступном/исключении, warning при мягких травмах, primary-параметры builder для `isOly || isStrong` (role/sets/
+   `repsForSS(..., isPrimary)`/`restForSS/tempoForSS` 'тяж'/RPE-суффикс oly), `validateStrengthSportPlan(next).errors` пуст;
+   `ExerciseLocation.occurrence?` в `replaceExerciseInPlan` (поиск по вхождению, error при дублях без occurrence).
+3. **WS-B UI (`StrengthSportPlanView.tsx`, `StrengthSportConstructor.tsx`):** кнопки `duplicate-week` (с раскрытием новой
+   недели `onToggleWeek(sourceIdx + 1)`), `duplicate-day` (без вложенных `<button>`), `copy-exercise` → панель
+   `copy-exercise-panel` со списком целевых сессий (`copy-exercise-target`, исключая источник; `copy-exercise-close`;
+   скролл/`maxHeight`, flex-wrap), `copy-exercise-status role="status"`, undo `rememberBeforeEdit`/`commitWholePlan`
+   (отказ → `pendingBeforeRef` очищен, тост), `doMsg` с warnings, сброс по `plan.id`, взаимное закрытие панелей;
+   реальный индекс `wkIdx` вместо `wk.week - 1` для `expandedWeek`/`onToggleWeek`/`onUpdateEx`/`onUpdateSet`/`onMoveEx`
+   (не-1..N и пропуски); `occurrence` вычисляется по карточке и передаётся в вес/повторы/RIR/сеты/↑↓/«Заменить»,
+   `replaceKey`/`removeKey`/`copyKey` с `#occ` только при `occ > 0` (первый дубль — прежний формат), Constructor
+   `updateEx/updateSet/moveEx` ищут по occurrence (без него — первое вхождение); `savedPainSafetySS` через
+   `evaluateReturnCriteriaSS`/`scaleUpGateSS` (учитываются `morningStiffness`/`plyoTolerated`: blocked → `stop`; red/hard
+   flags → `stop`; yellow/зелёная без утра/мягкий флаг → `caution`); `safetyBlockerKey` = `id + ':' + text` safety-элементов
+   (смена причины в том же id сбрасывает override) + сброс override после успешных `pm-calibration-apply`/`replan-run`;
+   каталог: `searchAddableExercisesSS(addQuery, 12, plan)`, disabled-опции с причиной и `data-available`, «уже есть в
+   сессии» disabled, подсказка `add-exercise-hint` («Показаны первые 12 — введите запрос…»), `aria-controls` через
+   `React.useId`, фокус в поиск при открытии и возврат на кнопку, warnings в статусе; Constructor `onUpdatePlan` синкает
+   длину плана в мастер (2..16 → `setWeeks`, >16 → кламп 16 + `msg`, обычные правки `weeks` мастера не трогаются),
+   `recommendStrengthSportPattern(mode, days, level, goal, equipment)` в 4 вызовах.
+4. **WS-C техника (`strength-sport-exercise-instructions.engine.ts`, `StrengthTechniqueCard.tsx`):** `planTempo?: string |
+   null` в `SSExerciseInstruction` (инициализация `null`, `cloneInstruction` копирует); `withInstructionOptions` больше не
+   перезаписывает профильный `instr.tempo` (методический guidance), пишет нормализованный `opts.tempo` в `planTempo`;
+   `formatExerciseInstruction` печатает профильный `Темп: …` и отдельную строку `Темп плана: …`; карточка:
+   `technique-tempo` — guidance, `technique-plan-tempo` — `planTempo` («Темп плана: …», не дублируется при пустом/
+   совпадении), `aria-label`/`placeholder` — динамический `TOTAL_INSTRUCTION_COUNT` вместо «99».
+5. **WS-D экспорт (`strength-sport-log-export.engine.ts` новый, `StrengthLogProgressCard.tsx`):** `buildLogProgressCsv(report)`
+   (`null` при `!hasLogs`, `;` + `\n`, `escCsv` с `\r` и префиксом `'` для `= + - @`, секции Недели/Лифты/Сессии/Заметки,
+   `null` → пусто, числа из отчёта, без BOM), `buildLogProgressHtml(plan, report)` (автономный HTML без ресурсов/скриптов,
+   `data-print="log-progress"`, `escHtml`, `note`/warnings, `null` при пустом), обёртки `exportLogProgressCsv`/`printLogProgressHtml`
+   (`saveCsvApk`/`printHtmlApk`, санитайз имени `strength_<mode>_<weeks>w_plan_vs_fact.*`, честный `boolean`, без вызова
+   apk-share при пустом, fallback `formatLogProgressText`); карточка — кнопки `log-progress-csv`/`log-progress-print`
+   (44px, `aria-label`, disabled при пустом журнале + `title`), статус `log-progress-export-status` (`data-export-ok`, `role=status`),
+   `exportSeqRef` (гонки), без `navigator.clipboard`/`a.download`/`URL.createObjectURL`.
+6. **WS-E раннер (`strength-sport-runner-history.engine.ts` новый, `strength-sport-session-runner.engine.ts`,
+   `StrengthSessionRunner.tsx`):** `historyLogsForPlan` (канонические логи плана), `isSessionBefore`, `lastActualForSlot`
+   (последняя по `ts` успешная валидная запись; промахи не подставляются), `previousValuesForExercise` (строго ранние
+   сессии), `plannedSlotsForSession` (`plannedSetsForExerciseSS`, warmupSets не входят, дубли → ambiguous),
+   `missingPlannedSlots` (`total === logged + missing.length`, `previous`, `ambiguousSlots`+warnings); `sessionPlannedSets`
+   на `plannedSetsForExerciseSS` (приватная удалена); `suggestNextWeight(..., planId?, currentSession?)` — опциональный
+   фильтр «не позже текущей сессии», UI передаёт канонические логи плана; кнопка `fill-previous-ex` (заполняет только
+   пустые черновики, в журнал не пишет; disabled/title при отсутствии истории/дубле), статус `runner-history-status
+   role="status"` (сброс при смене плана/сессии), блок `missing-sets` (сводка `missing-count role="status"`, строки
+   `missing-set-row` с `fill-previous-set` и `mark-missed-set` → `recordSet(..., 'miss')` — реальная запись `made:false`,
+   квота/undo), дубли id исключены из слотов + предупреждение; существующие `data-ss`/undo/pending не сломаны.
+7. **WS-F + лид (`derived`, `finalize`, `ss-cycle-to-plan`, `StrengthPainAdvisoryCard`):** `refreshStrengthSportDerived` при
+   `next === null` — проекционные `mockMeet`/`strongmanMock` → `null`, очистка `mockMeetWarnings` и собственных
+   rationale-строк (чужие целы), `Array.isArray(plan.rationale)` везде, очистка stale `forecast` при `forecastPeak === null`
+   и `wlMeetPlan` при обнулённых рывке/толчке, при совпадении объекта — та же ссылка; `buildSSCyclePlan` — `mockMeetWarnings`
+   только фактические; `finalize` — `hasDumbbellEquip` (пустой/undefined, `dumbbell`/`db`/`dumbbells`, спецснаряды через
+   `hasSpecEquip`): в barbell-only `hammer_curl` не инжектится, accessory не режется, честный warning; текст успешной
+   инъекции исправлен на «2×12» (лид; было «3×12» при 2 сетах); `StrengthPainAdvisoryCard` — сброс `saveStatus` в
+   `patch`/`patchFlag` (не в `saveMark`).
+8. **Тесты/CI/e2e:** 10 новых `ss-wave18-*.test.ts(x)` (5 движковых + 5 UI); CI-шаг 83→**93** файла; e2e `ta-planner-smoke.mjs` —
+   `duplicate-week`/`duplicate-day`/`copy-exercise` в списке селекторов и проверка `disabled` у `log-progress-csv`/
+   `log-progress-print` на пустом журнале; движковых модулей 176, engine-тестов 190, UI-файлов 34, UI-тестов 92.
+
+**Проверки (финальный снапшот волны 18):** `npm run test:ta` — **282 файла / 3477 тестов passed**, exit 0;
+`npm run type-check` — **exit 0**, 0 ошибок; `npm run verify:apk-design` — OK; `node scripts/check-apk-workflow.mjs` — OK;
+`node e2e/ta-planner-smoke.mjs` (vite dev) — OK, 0 page/React errors; Prettier по изменённым/новым файлам зоны — clean;
+`git diff --check` — 0. Волна 17 закоммичена — `a668a4da7` (36 файлов); волна 18 — изменения в рабочем дереве
+(коммит не выполнялся; пуш не выполнялся).
 
 ---
 
@@ -704,8 +783,19 @@ Prettier по 33 изменённым/новым файлам зоны — clean
   пустом `buildWarnings`, единые planned sets/тоннаж, план в текстовой строке zero-lift; ревью-раунд — P1 гейт
   `hasSpecEquip` в finalize (QL/cond/grip-prehab), stale mock-warnings/rationale, occurrence для дублей `exerciseId`,
   согласование агрегатов на `workSets: []`, `EVENT_META` для всех event-id, warmup при смене opener, reset боли без
-  ложного события, нормализация legacy-оборудования в Constructor/split-patterns — `docs/TA-PLANNER-WAVE17-2026-12.md`;
-  остаточные ограничения — там же §3.
+  ложного события, нормализация legacy-оборудования в Constructor/split-patterns — `docs/TA-PLANNER-WAVE17-2026-12.md`
+  (закоммичена `a668a4da7`); остаточные ограничения — там же §3.
+- Статус 2026-12-19 (волна 18): дублирование недели/дня и копирование упражнения в сессию (`duplicateWeekInPlan`/
+  `duplicateDayInPlan`/`copyExerciseToSession` + UI `duplicate-week`/`duplicate-day`/`copy-exercise`), контекстный каталог
+  (`available`/`reason`: оборудование/режим/исключения/травмы/мобильность; primary-параметры oly/strong),
+  `occurrence` для всех правок/↑↓/«Заменить» и реальный индекс недели `wkIdx`, safety с критериями возврата
+  (`evaluateReturnCriteriaSS`/`scaleUpGateSS`) и override по `id:text` со сбросом после gated-действий, `planTempo`
+  отдельно от методического cue, экспорт «план vs факт» CSV/HTML (`strength-sport-log-export.engine.ts`,
+  `log-progress-csv`/`log-progress-print`), раннер-история (`strength-sport-runner-history.engine.ts`: past values,
+  `missing-sets`, `suggestNextWeight` по истории, единый `plannedSetsForExerciseSS`), derived: погасание проекционных
+  mock-карточек при нулевых ПМ, finalize: гейт `hammer_curl` (+честное «2×12»), карточка боли: сброс `saveStatus`,
+  Constructor: синк `plan.weeks` в мастер и `recommendStrengthSportPattern(goal, equipment)` —
+  `docs/TA-PLANNER-WAVE18-2026-12.md`; остаточные ограничения — там же §3.
 
 ---
 
@@ -718,6 +808,13 @@ Prettier по 33 изменённым/новым файлам зоны — clean
 - Код/доки: `src/engines/strength-sport/**`, `src/ui/screens/strength-sport/**`, `src/engines/bb/**`,
   `src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx`, `bb-step-*.tsx`, `src/core/apk-share.ts`,
   `scripts/check-apk-markers.mjs`, `.github/workflows/ci.yml`, `docs/TA-PLANNER-*.md`, `docs/AGENTS-MEMORY.md`.
+- Контент волны 18: `docs/TA-PLANNER-WAVE18-2026-12.md`; движки — `strength-sport-log-export.engine.ts`
+  (новый), `strength-sport-runner-history.engine.ts` (новый), `strength-sport-plan-edit.engine.ts`,
+  `strength-sport-exercise-replace.engine.ts`, `strength-sport-derived.engine.ts`, `strength-sport-finalize.engine.ts`,
+  `strength-sport-exercise-instructions.engine.ts`; UI — `StrengthSportPlanView.tsx`, `StrengthSportConstructor.tsx`,
+  `StrengthTechniqueCard.tsx`, `StrengthLogProgressCard.tsx`, `StrengthSessionRunner.tsx`, `StrengthPainAdvisoryCard.tsx`;
+  интернет-ориентир 2026 (маркетинг/справка): Boostcamp Program Builder (https://www.boostcamp.app/features/program-builder),
+  Hevy (https://www.hevyapp.com/features/track-exercises/), Strong/Hevy/myHEP (CSV-экспорт, duplicate week — поиск).
 - Контент волны 17: `docs/TA-PLANNER-WAVE17-2026-12.md`; движки — `strength-sport-plan-edit.engine.ts`
   (`searchAddableExercisesSS`/`addExerciseToSession`), `strength-sport-derived.engine.ts`, `strength-sport-aggregates.ts`,
   `strength-sport-pool.engine.ts`/`builder.engine.ts` (`hasSpecialtyEquipment`), `strength-sport-gym-profiles.engine.ts`,

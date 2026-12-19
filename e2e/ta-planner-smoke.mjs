@@ -193,6 +193,10 @@ async function run() {
       '[data-ss="ta-rules-pro-host"]',
       // Волна 17: добавление упражнения из каталога в сессию (кнопка в открытой неделе/дне).
       '[data-ss="add-exercise"]',
+      // Волна 18: дублирование недели/дня и копирование упражнения в другую сессию.
+      '[data-ss="duplicate-week"]',
+      '[data-ss="duplicate-day"]',
+      '[data-ss="copy-exercise"]',
     ]) {
       await requireSelector(page, sel, 'attached');
     }
@@ -279,6 +283,15 @@ async function run() {
     const logEmptyText = (await logEmpty.textContent()) || '';
     if (!logEmptyText.includes('Журнал сессий пуст')) {
       throw new Error(`Log Progress: пустое состояние без текста «Журнал сессий пуст»: ${logEmptyText.slice(0, 160)}`);
+    }
+
+    // Волна 18: экспорт «план vs факт» на пустом журнале — кнопки есть и честно disabled (нет факта).
+    for (const expSel of ['[data-ss="log-progress-csv"]', '[data-ss="log-progress-print"]']) {
+      const expBtn = logProgressRoot.locator(expSel).first();
+      await expBtn.waitFor({ state: 'attached', timeout: 30000 });
+      if (!(await expBtn.isDisabled())) {
+        throw new Error(`Log Progress: ${expSel} должна быть disabled при пустом журнале`);
+      }
     }
 
     // Волна 12: копирование отчёта прогресса на чистом профиле — честный текст «Журнал сессий пуст».
