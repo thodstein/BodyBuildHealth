@@ -30,6 +30,7 @@ import { COMPLETENESS_FIELDS, calcProfileGap, openProfileSection, readLatestDiar
 import { coachSummary, readCoachState } from '../../../engines/coach/coach-mode.engine';
 import { PROFILE_SEARCH_EVENT } from './profile-search-index';
 import { ProfileAvatarButton } from './ProfileAvatarButton';
+import { useLocale, pick } from '../../../data/interactions-labels';
 
 const COACH_COLOR = '#22d3ee';
 
@@ -53,16 +54,50 @@ interface TabDef {
   id: 'user' | 'diaries' | 'reports' | 'settings';
   icon: NativeIconName;
   label: string;
+  labelEn: string;
   desc: string;
+  descEn: string;
   color: string;
 }
 
 /** Основные разделы профиля. Инструменты тренера — отдельные экраны. */
 const TABS: TabDef[] = [
-  { id: 'user', icon: 'user', label: 'Пользователь', desc: 'Параметры, здоровье, цели', color: colors.primary },
-  { id: 'diaries', icon: 'notebook', label: 'Дневники', desc: 'Сон, давление, вес, замеры', color: colors.orange },
-  { id: 'reports', icon: 'chart', label: 'Отчёты', desc: 'Для врача и тренера', color: colors.blue },
-  { id: 'settings', icon: 'sliders', label: 'Настройки', desc: 'Уведомления, данные, APK', color: colors.purple },
+  {
+    id: 'user',
+    icon: 'user',
+    label: 'Пользователь',
+    labelEn: 'User',
+    desc: 'Параметры, здоровье, цели',
+    descEn: 'Parameters, health, goals',
+    color: colors.primary,
+  },
+  {
+    id: 'diaries',
+    icon: 'notebook',
+    label: 'Дневники',
+    labelEn: 'Diaries',
+    desc: 'Сон, давление, вес, замеры',
+    descEn: 'Sleep, BP, weight, measurements',
+    color: colors.orange,
+  },
+  {
+    id: 'reports',
+    icon: 'chart',
+    label: 'Отчёты',
+    labelEn: 'Reports',
+    desc: 'Для врача и тренера',
+    descEn: 'For doctor and coach',
+    color: colors.blue,
+  },
+  {
+    id: 'settings',
+    icon: 'sliders',
+    label: 'Настройки',
+    labelEn: 'Settings',
+    desc: 'Уведомления, данные, APK',
+    descEn: 'Notifications, data, APK',
+    color: colors.purple,
+  },
 ];
 
 interface QuickLinkDef {
@@ -71,9 +106,12 @@ interface QuickLinkDef {
   screen: string;
   icon: NativeIconName;
   label: string;
+  labelEn: string;
   /** Короткая подпись на плитке (полная остаётся в aria-label). */
   tileLabel: string;
+  tileLabelEn: string;
   desc: string;
+  descEn: string;
   color: string;
 }
 
@@ -84,8 +122,11 @@ const QUICK_LINKS: QuickLinkDef[] = [
     screen: 'planner',
     icon: 'clock',
     label: 'Календарь',
+    labelEn: 'Calendar',
     tileLabel: 'Календарь',
+    tileLabelEn: 'Calendar',
     desc: 'Задачи и события: тренировки, инъекции, БАДы, еда, анализы, взвешивание',
+    descEn: 'Tasks and events: workouts, injections, supplements, food, labs, weigh-ins',
     color: '#60a5fa',
   },
   {
@@ -93,8 +134,11 @@ const QUICK_LINKS: QuickLinkDef[] = [
     screen: 'notes',
     icon: 'file',
     label: 'Заметки',
+    labelEn: 'Notes',
     tileLabel: 'Заметки',
+    tileLabelEn: 'Notes',
     desc: 'Списки, сроки, теги, фото и голосовые заметки',
+    descEn: 'Lists, due dates, tags, photos and voice notes',
     color: '#f59e0b',
   },
   {
@@ -102,8 +146,11 @@ const QUICK_LINKS: QuickLinkDef[] = [
     screen: 'athlete-log',
     icon: 'activity',
     label: 'Журнал',
+    labelEn: 'Journal',
     tileLabel: 'Журнал',
+    tileLabelEn: 'Journal',
     desc: 'Подходы, вес тела и итоги по атлетам',
+    descEn: 'Sets, body weight and athlete summaries',
     color: '#a78bfa',
   },
   {
@@ -111,8 +158,11 @@ const QUICK_LINKS: QuickLinkDef[] = [
     screen: 'coach',
     icon: 'award',
     label: 'Режим тренера',
+    labelEn: 'Coach mode',
     tileLabel: 'Режим тренера',
+    tileLabelEn: 'Coach mode',
     desc: '',
+    descEn: 'Athletes, programs, week and reminders',
     color: COACH_COLOR,
   },
   {
@@ -120,8 +170,11 @@ const QUICK_LINKS: QuickLinkDef[] = [
     screen: 'add-meal',
     icon: 'bowl',
     label: 'Записать приём пищи',
+    labelEn: 'Log a meal',
     tileLabel: 'Приём пищи',
+    tileLabelEn: 'Meal',
     desc: 'Дневник питания — сразу к добавлению еды',
+    descEn: 'Food diary — straight to adding food',
     color: colors.primary,
   },
   {
@@ -129,8 +182,11 @@ const QUICK_LINKS: QuickLinkDef[] = [
     screen: 'notifications',
     icon: 'bell',
     label: 'Уведомления',
+    labelEn: 'Notifications',
     tileLabel: 'Уведомления',
+    tileLabelEn: 'Notifications',
     desc: 'Напоминания и их параметры: время, дни, разрешения',
+    descEn: 'Reminders and their settings: time, days, permissions',
     color: colors.blue,
   },
 ];
@@ -157,6 +213,21 @@ const GOAL_LABELS: Record<string, string> = {
   health: 'Здоровье',
 };
 
+const GOAL_LABELS_EN: Record<string, string> = {
+  bulk: 'Bulking',
+  cut: 'Cutting',
+  maintenance: 'Maintenance',
+  strength: 'Strength',
+  hypertrophy: 'Hypertrophy',
+  rehab: 'Rehab',
+  recomposition: 'Recomposition',
+  recomp: 'Recomposition',
+  health: 'Health',
+};
+
+type HeroSyncState =
+  { kind: 'local' } | { kind: 'syncing' } | { kind: 'error' } | { kind: 'synced'; hhmm: string } | { kind: 'cloud' };
+
 export const ProfileHero: React.FC<{
   onSelectTab: (id: TabDef['id']) => void;
   /** Переход на самостоятельный экран/действие (Календарь, Заметки, Журнал, Тренер, еда, уведомления). */
@@ -164,6 +235,7 @@ export const ProfileHero: React.FC<{
   /** Необязательный прямой обработчик поиска; без него hero шлёт событие PROFILE_SEARCH_EVENT. */
   onOpenSearch?: () => void;
 }> = ({ onSelectTab, onNavigate, onOpenSearch }) => {
+  const locale = useLocale();
   const openProfileSearch = () => {
     if (onOpenSearch) {
       onOpenSearch();
@@ -189,7 +261,7 @@ export const ProfileHero: React.FC<{
   const [filledCount, setFilledCount] = useState(0);
   const [firstMissingSection, setFirstMissingSection] = useState<string | undefined>(undefined);
   const [undoAvailable, setUndoAvailable] = useState(false);
-  const [syncLabel, setSyncLabel] = useState('Авто-сохранение · данные на устройстве');
+  const [syncState, setSyncState] = useState<HeroSyncState>({ kind: 'local' });
   // Последний вес из дневника важнее устаревшего personal.weight в профиле.
   const [diaryWeight, setDiaryWeight] = useState<number | null>(() => readLatestDiaryWeight());
   useEffect(() => {
@@ -225,20 +297,18 @@ export const ProfileHero: React.FC<{
             // выводится из tg-идентичности без getLinkedTgToken().
             const cloudOn = m.isKvCloudConfigured() && m.isKvSyncEnabled();
             if (s.status === 'syncing') {
-              setSyncLabel('Авто-сохранение · синхронизация…');
+              setSyncState({ kind: 'syncing' });
             } else if (s.status === 'error') {
-              setSyncLabel('Авто-сохранение · облако недоступно, данные на устройстве');
+              setSyncState({ kind: 'error' });
             } else if (s.status === 'idle' && cloudOn) {
               const at = s.lastSyncAt ? new Date(s.lastSyncAt) : null;
               const hhmm =
                 at && !Number.isNaN(at.getTime())
                   ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
                   : '';
-              setSyncLabel(
-                hhmm ? `Авто-сохранение · облако синхронизировано ${hhmm}` : 'Авто-сохранение · облако подключено',
-              );
+              setSyncState(hhmm ? { kind: 'synced', hhmm } : { kind: 'cloud' });
             } else {
-              setSyncLabel('Авто-сохранение · данные на устройстве');
+              setSyncState({ kind: 'local' });
             }
           } catch {
             /* ignore */
@@ -362,21 +432,40 @@ export const ProfileHero: React.FC<{
   const units = normalizeProfileUnits(settings.system?.preferredUnits);
   const effectiveWeight = diaryWeight ?? p.weight;
   const parts: string[] = [];
-  if (p.age) parts.push(`${p.age} лет`);
+  if (p.age) parts.push(pick(locale, `${p.age} лет`, `${p.age} years`));
   if (effectiveWeight) parts.push(formatWeight(Number(effectiveWeight), units));
-  if (p.bodyFat) parts.push(`${p.bodyFat}% жира`);
+  if (p.bodyFat) parts.push(pick(locale, `${p.bodyFat}% жира`, `${p.bodyFat}% fat`));
   const goalCode = tr.primaryGoal || goals.primaryGoal || '';
-  const goalLabel = goalCode ? GOAL_LABELS[goalCode] || goalCode : '';
+  const goalLabel = goalCode ? pick(locale, GOAL_LABELS[goalCode], GOAL_LABELS_EN[goalCode]) || goalCode : '';
 
-  const phaseBadge = ph.phase === 'course' ? { label: 'КУРС', color: colors.warning } : null;
+  const phaseBadge = ph.phase === 'course' ? { label: pick(locale, 'КУРС', 'CYCLE'), color: colors.warning } : null;
   const filled = filledCount;
+  const fallbackInitial = pick(locale, 'П', 'P');
   const initials =
-    (profile.name || 'П')
+    (profile.name || fallbackInitial)
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 2)
       .map((w) => w[0]?.toUpperCase())
-      .join('') || 'П';
+      .join('') || fallbackInitial;
+  const syncLabel =
+    syncState.kind === 'syncing'
+      ? pick(locale, 'Авто-сохранение · синхронизация…', 'Auto-save · syncing…')
+      : syncState.kind === 'error'
+        ? pick(
+            locale,
+            'Авто-сохранение · облако недоступно, данные на устройстве',
+            'Auto-save · cloud unavailable, data on device',
+          )
+        : syncState.kind === 'synced'
+          ? pick(
+              locale,
+              `Авто-сохранение · облако синхронизировано ${syncState.hhmm}`,
+              `Auto-save · cloud synced ${syncState.hhmm}`,
+            )
+          : syncState.kind === 'cloud'
+            ? pick(locale, 'Авто-сохранение · облако подключено', 'Auto-save · cloud connected')
+            : pick(locale, 'Авто-сохранение · данные на устройстве', 'Auto-save · data on device');
   const bmi =
     effectiveWeight && p.height && p.height > 0
       ? (Number(effectiveWeight) / Math.pow(Number(p.height) / 100, 2)).toFixed(1)
@@ -462,7 +551,7 @@ export const ProfileHero: React.FC<{
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {profile.name || 'Профиль'}
+                  {profile.name || pick(locale, 'Профиль', 'Profile')}
                 </span>
                 {sexIcon && (
                   <span style={{ fontSize: 14, color: 'var(--profile-accent, #34d399)', flexShrink: 0 }}>
@@ -499,7 +588,7 @@ export const ProfileHero: React.FC<{
               >
                 {parts.length > 0 || goalLabel
                   ? [parts.join(' · '), goalLabel].filter(Boolean).join(' · ')
-                  : 'Заполните профиль, чтобы видеть сводку'}
+                  : pick(locale, 'Заполните профиль, чтобы видеть сводку', 'Fill in your profile to see a summary')}
               </div>
             </div>
             <button
@@ -507,8 +596,8 @@ export const ProfileHero: React.FC<{
               className="pf-hero-search"
               data-hero-search="1"
               onClick={openProfileSearch}
-              aria-label="Поиск по профилю"
-              title="Поиск по профилю"
+              aria-label={pick(locale, 'Поиск по профилю', 'Search profile')}
+              title={pick(locale, 'Поиск по профилю', 'Search profile')}
               style={{
                 background: 'rgba(0,0,0,0.45)',
                 border: '1px solid rgba(255,255,255,0.18)',
@@ -535,8 +624,8 @@ export const ProfileHero: React.FC<{
                   undoLastSnapshot();
                   setUndoAvailable(getSnapshotsCount() > 0);
                 }}
-                title="Отменить последнее изменение"
-                aria-label="Отменить последнее изменение"
+                title={pick(locale, 'Отменить последнее изменение', 'Undo last change')}
+                aria-label={pick(locale, 'Отменить последнее изменение', 'Undo last change')}
                 style={{
                   background: 'rgba(0,0,0,0.45)',
                   border: '1px solid rgba(59,130,246,0.4)',
@@ -584,7 +673,7 @@ export const ProfileHero: React.FC<{
                   <span
                     style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.9px', color: 'rgba(255,255,255,0.62)' }}
                   >
-                    ЗАПОЛНЕНИЕ
+                    {pick(locale, 'ЗАПОЛНЕНИЕ', 'COMPLETION')}
                   </span>
                   <span style={{ fontSize: 12, color: '#fff', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
                     {completeness}%
@@ -599,7 +688,7 @@ export const ProfileHero: React.FC<{
                   aria-valuenow={completeness}
                   aria-valuemin={0}
                   aria-valuemax={100}
-                  aria-label={`Профиль заполнен на ${completeness}%`}
+                  aria-label={pick(locale, `Профиль заполнен на ${completeness}%`, `Profile ${completeness}% complete`)}
                   className="profile-hero-progress"
                   style={{
                     height: 6,
@@ -645,7 +734,7 @@ export const ProfileHero: React.FC<{
                           color: 'rgba(255,255,255,0.55)',
                         }}
                       >
-                        ИМТ
+                        {pick(locale, 'ИМТ', 'BMI')}
                       </div>
                     </div>
                   )}
@@ -672,7 +761,7 @@ export const ProfileHero: React.FC<{
                           color: 'rgba(255,255,255,0.55)',
                         }}
                       >
-                        ЖИР
+                        {pick(locale, 'ЖИР', 'FAT')}
                       </div>
                     </div>
                   )}
@@ -702,7 +791,7 @@ export const ProfileHero: React.FC<{
                   minHeight: 44,
                 }}
               >
-                ✨ Дозаполнить профиль →
+                {pick(locale, '✨ Дозаполнить профиль →', '✨ Complete profile →')}
               </button>
             )}
           </div>
@@ -710,7 +799,7 @@ export const ProfileHero: React.FC<{
           {/* ── 3. 4 раздела профиля — сетка 2×2 ── */}
           <div
             role="navigation"
-            aria-label="Разделы профиля"
+            aria-label={pick(locale, 'Разделы профиля', 'Profile sections')}
             className="profile-hero-nav pf-hero-nav pf-hero-grid"
             style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}
           >
@@ -772,7 +861,7 @@ export const ProfileHero: React.FC<{
                       letterSpacing: '-0.1px',
                     }}
                   >
-                    {t.label}
+                    {pick(locale, t.label, t.labelEn)}
                   </div>
                   <div
                     style={{
@@ -785,7 +874,7 @@ export const ProfileHero: React.FC<{
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {t.desc}
+                    {pick(locale, t.desc, t.descEn)}
                   </div>
                 </div>
                 <span
@@ -815,16 +904,18 @@ export const ProfileHero: React.FC<{
                 paddingLeft: 2,
               }}
             >
-              БЫСТРЫЕ ПЕРЕХОДЫ
+              {pick(locale, 'БЫСТРЫЕ ПЕРЕХОДЫ', 'QUICK LINKS')}
             </div>
             <div
               role="navigation"
-              aria-label="Быстрые переходы"
+              aria-label={pick(locale, 'Быстрые переходы', 'Quick links')}
               className="pf-quick-grid"
               style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}
             >
               {QUICK_LINKS.map((q) => {
-                const desc = q.id === 'coach' ? coachDesc : q.desc;
+                const label = pick(locale, q.label, q.labelEn);
+                const tileLabel = pick(locale, q.tileLabel, q.tileLabelEn);
+                const desc = q.id === 'coach' ? pick(locale, coachDesc, q.descEn) : pick(locale, q.desc, q.descEn);
                 const counter =
                   q.id === 'calendar' ? quickCounts.calendar : q.id === 'notes' ? quickCounts.notes : null;
                 const badgeCount = counter?.status === 'ready' ? counter.count : 0;
@@ -833,12 +924,12 @@ export const ProfileHero: React.FC<{
                 const badgeAria =
                   counter?.status === 'ready' && badgeCount > 0
                     ? q.id === 'calendar'
-                      ? ` · Задач на сегодня: ${badgeCount}`
+                      ? pick(locale, ` · Задач на сегодня: ${badgeCount}`, ` · Tasks today: ${badgeCount}`)
                       : q.id === 'notes'
-                        ? ` · Заметок к сроку: ${badgeCount}`
+                        ? pick(locale, ` · Заметок к сроку: ${badgeCount}`, ` · Notes due: ${badgeCount}`)
                         : ''
                     : counter?.status === 'error'
-                      ? ' · счётчик недоступен'
+                      ? pick(locale, ' · счётчик недоступен', ' · counter unavailable')
                       : '';
                 return (
                   <button
@@ -848,8 +939,8 @@ export const ProfileHero: React.FC<{
                     data-quick={q.id}
                     disabled={!onNavigate}
                     onClick={() => onNavigate?.(q.screen)}
-                    aria-label={`${q.label}: ${desc}${badgeAria}`}
-                    title={`${q.label}: ${desc}`}
+                    aria-label={`${label}: ${desc}${badgeAria}`}
+                    title={`${label}: ${desc}`}
                     style={{
                       position: 'relative',
                       display: 'flex',
@@ -899,7 +990,7 @@ export const ProfileHero: React.FC<{
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      {q.tileLabel}
+                      {tileLabel}
                     </span>
                     {badgeCount > 0 && (
                       <span

@@ -29,6 +29,7 @@ import { SyncLinkSection } from './SyncLinkSection';
 import { copyOrShareText, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { toastStore } from '../../../core/toast';
 import { ConfirmDialogProvider, useConfirmDialog } from '../TrainingScreen_parts/ConfirmDialog';
+import { useLocale, pick, setLocale } from '../../../data/interactions-labels';
 
 const EMPTY_SETTINGS = {} as any;
 
@@ -577,6 +578,7 @@ async function cancelForProfileReplaceAndReschedule(): Promise<boolean> {
 }
 
 const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSection }) => {
+  const locale = useLocale();
   const { confirm: confirmDialog } = useConfirmDialog();
   const profile = useProfileRefresh();
   const openSection = resolveOpenSection(initialSection);
@@ -1085,8 +1087,12 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
   return (
     <div className="profile-settings" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <AccordionSection
-        title="Уведомления"
-        subtitle="Напоминания о взвешивании, еде, тренировках, заметках и задачах"
+        title={pick(locale, 'Уведомления', 'Notifications')}
+        subtitle={pick(
+          locale,
+          'Напоминания о взвешивании, еде, тренировках, заметках и задачах',
+          'Reminders for weigh-ins, meals, workouts, notes and tasks',
+        )}
         icon={<NativeIcon name="bell" size={20} />}
         color={colors.blue}
         id="profile-settings-notifications"
@@ -1096,8 +1102,8 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       </AccordionSection>
 
       <AccordionSection
-        title="4.1 Системные"
-        subtitle="Имя пользователя и параметры расчётов"
+        title={pick(locale, '4.1 Системные', '4.1 System')}
+        subtitle={pick(locale, 'Имя пользователя и параметры расчётов', 'Username and calculation parameters')}
         icon={<NativeIcon name="sliders" size={20} />}
         color={colors.blue}
         id="profile-settings-system"
@@ -1105,7 +1111,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       >
         <FieldRow cols={2}>
           <PopupValueEditor
-            label="Monte Carlo прогонов"
+            label={pick(locale, 'Monte Carlo прогонов', 'Monte Carlo runs')}
             value={system.mcRuns ? String(system.mcRuns) : undefined}
             type="select"
             options={MC_RUNS}
@@ -1113,38 +1119,68 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             placeholder="—"
           />
           <PopupValueEditor
-            label="Имя пользователя"
+            label={pick(locale, 'Имя пользователя', 'Username')}
             value={profile.name}
             type="text"
             onChange={(v) => updateProfile({ name: v })}
-            placeholder="Имя"
+            placeholder={pick(locale, 'Имя', 'Name')}
           />
         </FieldRow>
         <FieldRow cols={2}>
           <PopupValueEditor
-            label="Единицы измерения"
+            label={pick(locale, 'Единицы измерения', 'Units')}
             value={normalizeProfileUnits(system.preferredUnits)}
             type="select"
             options={[
-              { id: 'metric', label: 'Метрические (кг, см)' },
-              { id: 'imperial', label: 'Имперские (lb, ft/in)' },
+              { id: 'metric', label: pick(locale, 'Метрические (кг, см)', 'Metric (kg, cm)') },
+              { id: 'imperial', label: pick(locale, 'Имперские (lb, ft/in)', 'Imperial (lb, ft/in)') },
             ]}
             onChange={(v) => update({ preferredUnits: normalizeProfileUnits(v) })}
-            placeholder="Метрические"
+            placeholder={pick(locale, 'Метрические', 'Metric')}
           />
+          <div data-settings="locale">
+            <PopupValueEditor
+              label={pick(locale, 'Язык интерфейса профиля', 'Profile language')}
+              value={locale}
+              type="select"
+              options={[
+                { id: 'ru', label: 'Русский' },
+                { id: 'en', label: 'English' },
+              ]}
+              onChange={(v) => setLocale(v === 'en' ? 'en' : 'ru')}
+              placeholder="—"
+            />
+          </div>
         </FieldRow>
         <div
           data-settings="units-hint"
           style={{ marginTop: 8, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
         >
-          Влияет на показ и ввод веса/роста в профиле (герой, «Основное», «Цели»). В дневниках, отчётах и бэкапах
-          значения по-прежнему хранятся в кг и см — пересчёт только при отображении.
+          {pick(
+            locale,
+            'Влияет на показ и ввод веса/роста в профиле (герой, «Основное», «Цели»). В дневниках, отчётах и бэкапах значения по-прежнему хранятся в кг и см — пересчёт только при отображении.',
+            'Affects weight/height display and input in the profile (hero, "Basics", "Goals"). Diaries, reports and backups still store values in kg and cm — converted for display only.',
+          )}
+        </div>
+        <div
+          data-settings="locale-hint"
+          style={{ marginTop: 6, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
+        >
+          {pick(
+            locale,
+            'Язык интерфейса профиля. Остальные разделы приложения пока на русском.',
+            'Profile interface language. Other app sections are still in Russian for now.',
+          )}
         </div>
       </AccordionSection>
 
       <AccordionSection
-        title="4.2 Экспорт / Импорт"
-        subtitle="Профиль или ВСЕ данные приложения — в файл и обратно"
+        title={pick(locale, '4.2 Экспорт / Импорт', '4.2 Export / Import')}
+        subtitle={pick(
+          locale,
+          'Профиль или ВСЕ данные приложения — в файл и обратно',
+          'Profile or ALL app data — to file and back',
+        )}
         icon={<NativeIcon name="inbox" size={20} />}
         color={colors.primary}
         id="profile-settings-export"
@@ -1180,7 +1216,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             >
               <NativeIcon name="share" size={14} />
             </span>
-            Экспорт в файл
+            {pick(locale, 'Экспорт в файл', 'Export to file')}
           </button>
           <button
             onClick={handleImport}
@@ -1209,7 +1245,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             >
               <NativeIcon name="inbox" size={14} />
             </span>
-            Импорт из файла
+            {pick(locale, 'Импорт из файла', 'Import from file')}
           </button>
           <button
             onClick={() => {
@@ -1240,15 +1276,24 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             >
               <NativeIcon name="file" size={14} />
             </span>
-            Копировать в буфер
+            {pick(locale, 'Копировать в буфер', 'Copy to clipboard')}
           </button>
         </div>
 
         {/* Полная копия — отдельный ряд: профиль без дневников и анализов не
             спасает после смены телефона, а человек читает «экспорт» как «всё». */}
         <div style={{ marginTop: 10, fontSize: 11.5, color: colors.textMuted, lineHeight: 1.5 }}>
-          Копия профиля выше несёт только профиль. Ниже — копия <strong>всех</strong> данных: дневники, планы, анализы и
-          пространства атлетов.
+          {pick(
+            locale,
+            'Копия профиля выше несёт только профиль. Ниже — копия ',
+            'The profile backup above contains only the profile. Below is a backup of ',
+          )}
+          <strong>{pick(locale, 'всех', 'all')}</strong>
+          {pick(
+            locale,
+            ' данных: дневники, планы, анализы и пространства атлетов.',
+            ' data: diaries, plans, labs and athlete spaces.',
+          )}
         </div>
         <div
           style={{
@@ -1289,7 +1334,9 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             >
               <NativeIcon name="share" size={14} />
             </span>
-            {backupBusy ? 'Собираем копию…' : 'Полная копия данных'}
+            {backupBusy
+              ? pick(locale, 'Собираем копию…', 'Building backup…')
+              : pick(locale, 'Полная копия данных', 'Full data backup')}
           </button>
           <button
             onClick={handleFullImport}
@@ -1319,21 +1366,27 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             >
               <NativeIcon name="inbox" size={14} />
             </span>
-            {fullImportBusy ? 'Восстанавливаем…' : 'Восстановить всё из файла'}
+            {fullImportBusy
+              ? pick(locale, 'Восстанавливаем…', 'Restoring…')
+              : pick(locale, 'Восстановить всё из файла', 'Restore everything from file')}
           </button>
         </div>
         <div style={{ marginTop: 8, fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.5 }} data-backup="note">
-          В копию входят все пространства: ваши данные и данные всех атлетов, включая фотографии веса, а также фото и
-          голос из заметок — пока они влезают в лимит копии (иначе файл прямо скажет, что вложения не вошли). Чего в
-          файле нет: недописанных черновиков и ключей входа, биометрии, PIN, синхронизации и самого устройства — они
-          остаются на этом телефоне, а при восстановлении локальные значения не перетираются (старый файл мог их
-          содержать, такие ключи игнорируются). Но личные данные в копии всё равно есть: храните файл как документ.
+          {pick(
+            locale,
+            'В копию входят все пространства: ваши данные и данные всех атлетов, включая фотографии веса, а также фото и голос из заметок — пока они влезают в лимит копии (иначе файл прямо скажет, что вложения не вошли). Чего в файле нет: недописанных черновиков и ключей входа, биометрии, PIN, синхронизации и самого устройства — они остаются на этом телефоне, а при восстановлении локальные значения не перетираются (старый файл мог их содержать, такие ключи игнорируются). Но личные данные в копии всё равно есть: храните файл как документ.',
+            'The backup includes all spaces: your data and all athletes’ data, including weight photos, plus photos and voice from notes — as long as they fit the backup limit (otherwise the file will state that attachments were omitted). Not included: unfinished drafts and login keys, biometrics, PIN, sync and the device itself — they stay on this phone, and local values are not overwritten on restore (an old file might contain them; such keys are ignored). Personal data is still in the backup: keep the file like a document.',
+          )}
         </div>
       </AccordionSection>
 
       <AccordionSection
-        title="4.3 Сброс"
-        subtitle="Очистить кэши, дневники или весь профиль"
+        title={pick(locale, '4.3 Сброс', '4.3 Reset')}
+        subtitle={pick(
+          locale,
+          'Очистить кэши, дневники или весь профиль',
+          'Clear caches, diaries or the whole profile',
+        )}
         icon={<NativeIcon name="trash" size={20} />}
         color={colors.danger}
         id="profile-settings-reset"
@@ -1369,7 +1422,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             >
               <NativeIcon name="trash" size={14} />
             </span>
-            Очистить дневники
+            {pick(locale, 'Очистить дневники', 'Clear diaries')}
           </button>
           <button
             onClick={() => {
@@ -1405,7 +1458,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             >
               <NativeIcon name="clock" size={14} />
             </span>
-            Очистить историю
+            {pick(locale, 'Очистить историю', 'Clear history')}
           </button>
           <button
             onClick={() => {
@@ -1436,7 +1489,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             >
               <NativeIcon name="alertTriangle" size={14} />
             </span>
-            Сбросить профиль
+            {pick(locale, 'Сбросить профиль', 'Reset profile')}
           </button>
         </div>
       </AccordionSection>
@@ -1445,8 +1498,12 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
           В Telegram Mini App этот раздел не рендерится вообще. */}
       {isNativeApp() && (
         <AccordionSection
-          title="4.4 Телефон · APK"
-          subtitle="Виджеты рабочего стола, биометрия и камера"
+          title={pick(locale, '4.4 Телефон · APK', '4.4 Phone · APK')}
+          subtitle={pick(
+            locale,
+            'Виджеты рабочего стола, биометрия и камера',
+            'Home screen widgets, biometrics and camera',
+          )}
           icon={<NativeIcon name="phone" size={20} />}
           color={colors.primary}
           id="profile-settings-apk"
@@ -1464,8 +1521,12 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
 
       {/* 4.5 — синхронизация ТГ ↔ АПК: общая секция, внутри — ветвление по платформе. */}
       <AccordionSection
-        title="4.5 Синхронизация"
-        subtitle="Общие данные в Telegram и АПК по коду — без логина"
+        title={pick(locale, '4.5 Синхронизация', '4.5 Sync')}
+        subtitle={pick(
+          locale,
+          'Общие данные в Telegram и АПК по коду — без логина',
+          'Shared data in Telegram and APK via code — no login',
+        )}
         icon={<NativeIcon name="share" size={20} />}
         color={colors.primary}
         id="profile-settings-sync"
