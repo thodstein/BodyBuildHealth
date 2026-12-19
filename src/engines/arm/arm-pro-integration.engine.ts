@@ -6,7 +6,7 @@
  * workMaxPatch, legsAnchor, wafCard, supermatch, strap, sparring, video }.
  * Билдер вызывает ОДНУ функцию и применяет результат — инварианты ядра целы.
  */
-import { buildWafStartCard } from './arm-waf.engine';
+import { buildWafStartCard, WAF_AGE_GROUP_RU } from './arm-waf.engine';
 import { ruCount, RU_FLAGS, RU_POINTS } from '../ru-plural';
 import { planBilateralVolume } from './arm-bilateral.engine';
 import { buildSupermatchPlan } from './arm-supermatch.engine';
@@ -249,7 +249,7 @@ export function applyArmPro(input: ArmBuilderInput): ArmProResult {
         strapExpected: input.strapExpected,
       });
       const wafParts = [
-        `WAF ${card.ageGroup} · кат. ${card.weightClass.label} кг · зачётов: ${card.entriesCount} (${card.arms.join('+')}) · ${card.weighInNote}`,
+        `WAF ${WAF_AGE_GROUP_RU[card.ageGroup] || card.ageGroup} · кат. ${card.weightClass.label} кг · зачётов: ${card.entriesCount} (${card.arms.join('+')}) · ${card.weighInNote}`,
       ];
       if (card.weightNote) wafParts.push(card.weightNote);
       if (card.eligibilityNote) wafParts.push(card.eligibilityNote);

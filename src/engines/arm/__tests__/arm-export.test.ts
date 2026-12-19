@@ -3,7 +3,7 @@ import { buildArmPlan } from '../arm-builder.engine';
 import { finalizeArmPlan } from '../arm-finalize.engine';
 import { PLATFORM_WR } from '../arm-platform.engine';
 import { armExerciseWhy } from '../arm-exercise-why';
-import { ARM_METHODOLOGY_PRINCIPLES } from '../arm-methodology';
+import { ARM_EVIDENCE_LEVEL_RU, ARM_METHODOLOGY_PRINCIPLES } from '../arm-methodology';
 import {
   armPlanExportBlockReasons,
   ArmPlanExportBlockedError,
@@ -141,7 +141,8 @@ describe('arm-export', () => {
     expect(html).toContain(esc(principle.title));
     expect(html).toContain(esc(principle.text));
     expect(html).toContain(esc(principle.source));
-    expect(html).toContain(esc(principle.level));
+    expect(html).toContain(esc(ARM_EVIDENCE_LEVEL_RU[principle.level]));
+    expect(html).not.toContain(`уровень: ${principle.level}`);
   });
 
   it('print: cues/tempo экранируются (<=120 в подсказке → &lt;=120)', () => {
@@ -334,7 +335,7 @@ describe('arm-export', () => {
       ...base,
       waf: { ageGroup: 'senior', weightClass: '80', entries: 1, weighInNote: 'ок', approxNote: null },
     } as any);
-    expect(senior).toContain('WAF senior');
+    expect(senior).toContain('WAF Senior');
     expect(senior).not.toContain('упрощённая');
   });
 });

@@ -30,7 +30,7 @@ import {
 } from '../../../engines/arm/arm-rulebook';
 import { evaluateWafEligibility } from '../../../engines/arm/arm-rulebook-eligibility.engine';
 import { buildAttemptStrategy, simulateImplementProtocol } from '../../../engines/arm/arm-rulebook-simulation.engine';
-import { ARM_METHODOLOGY_PRINCIPLES } from '../../../engines/arm/arm-methodology';
+import { ARM_EVIDENCE_LEVEL_RU, ARM_METHODOLOGY_PRINCIPLES } from '../../../engines/arm/arm-methodology';
 import { buildArmAutocoach } from '../../../engines/arm/arm-autocoach.engine';
 import { buildArmMeetDayPlan } from '../../../engines/arm/arm-competition-prep.engine';
 import {
@@ -83,20 +83,9 @@ const MOBILITY_FOCUS_OPTIONS: Array<{ id: ArmMobilityFocus; label: string }> = [
   { id: 'elbow', label: 'Локоть' },
 ];
 
-/** Русские подписи уровней доказательности (методика и автокоуч); неизвестный уровень — как есть. */
-const EVIDENCE_LEVEL_LABELS_RU: Record<string, string> = {
-  'SR/MA': 'обзор/метаанализ',
-  RCT: 'РКИ',
-  observational: 'наблюдательное',
-  practice: 'практика',
-  review: 'обзор',
-  systematic_review: 'систематический обзор',
-  cohort: 'когорта',
-  cross_sectional: 'поперечное',
-};
-
+/** Русские подписи уровней доказательности (общая карта с экспортом/печатью ARM). */
 function evidenceLevelLabel(level: string): string {
-  return EVIDENCE_LEVEL_LABELS_RU[level] ?? level;
+  return ARM_EVIDENCE_LEVEL_RU[level] ?? level;
 }
 
 /** Русские названия протоколов Armlifting USA 2026; исходное имя остаётся в title и data-атрибуте. */

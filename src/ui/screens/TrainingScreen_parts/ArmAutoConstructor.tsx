@@ -59,7 +59,7 @@ import {
   applyArmliftSpecWave,
   type ArmliftInjectionItem,
 } from '../../../engines/arm/armlift-injection.engine';
-import { buildWafStartCard, WafParaClass } from '../../../engines/arm/arm-waf.engine';
+import { buildWafStartCard, WAF_AGE_GROUP_RU, WafParaClass } from '../../../engines/arm/arm-waf.engine';
 import { WAF_FOULS, WAF_FOULS_OUT_AFTER } from '../../../engines/arm/arm-start-strap.engine';
 import { buildSupermatchPlan } from '../../../engines/arm/arm-supermatch.engine';
 import { profileOpponent } from '../../../engines/arm/arm-matchup.engine';
@@ -1469,7 +1469,10 @@ const SplitList = React.memo(function SplitList({
           tabIndex={0}
           aria-pressed={patternId === r.pattern.id}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') onPick(r.pattern.id);
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onPick(r.pattern.id);
+            }
           }}
         >
           <div className="ad-split-top">
@@ -1536,7 +1539,10 @@ const CyclePickerList = React.memo(function CyclePickerList({
           aria-pressed={cycId === c.id}
           aria-label={`Цикл ${c.name}`}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') onPick(c.id);
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onPick(c.id);
+            }
           }}
         >
           <div className="ad-split-top">
@@ -5670,7 +5676,7 @@ export function ArmAutoConstructor() {
                   });
                   return (
                     <div className="ad-tip">
-                      WAF {card.ageGroup} · кат. {card.weightClass.label}
+                      WAF {WAF_AGE_GROUP_RU[card.ageGroup] || card.ageGroup} · кат. {card.weightClass.label}
                       {card.weightClass.label !== 'Open' ? ' кг' : ''} · {card.weighInNote}
                       {proPara !== 'none' ? ` · Para ${proPara}` : ''}
                       {card.weightNote ? (

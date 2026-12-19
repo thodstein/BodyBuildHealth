@@ -87,6 +87,20 @@ export const HUB_DIRECTION_RU: Record<string, string> = {
   to_thumb: 'к большому',
 };
 
+/** Фазы срыва движения схватки (arm-movement-intake) → русские подписи. */
+export const MATCH_PHASE_RU: Record<string, string> = {
+  setup: 'постановка',
+  readygo: 'Ready…Go',
+  start: 'старт',
+  mid: 'середина',
+  pin: 'дожим',
+};
+export function matchPhaseRu(phase: unknown): string {
+  const key = String(phase ?? '');
+  if (!key) return '—';
+  return MATCH_PHASE_RU[key] || key;
+}
+
 /* ─── Русские подписи для отображения (сырые id движков не показываем) ─── */
 
 const WP_LABEL_BY_ID = WP_LABEL_SHORT as Record<string, string>;
@@ -209,15 +223,34 @@ export function mobilityFailRu(fail: unknown): string {
   return MOBILITY_FAIL_RU[key] || key;
 }
 
-/** Группы подстановки коррекций (ARM_CORRECTIONS.substitutionGroup). */
+/** Группы подстановки коррекций (ARM_CORRECTIONS.substitutionGroup и каталог ARM). */
 export const ARM_SUBGROUP_RU: Record<string, string> = {
-  cup_iso: 'кисть (cup)',
-  rising: 'разгибатели (rising)',
-  pronation: 'пронация',
-  supination: 'супинация',
-  side_press: 'боковое давление',
   back_drag: 'тяга на себя',
-  grip_pinch: 'щипок',
+  bicep_curl: 'сгибание бицепса',
+  bicep_curl_long: 'бицепс (длинная головка)',
+  bicep_curl_short: 'бицепс (короткая головка)',
+  core_anti: 'антиротация кора',
+  cup_iso: 'кисть (cup)',
+  endurance_iso: 'выносливость (изометрия)',
+  grip_crush: 'хват — дробление',
+  grip_pinch: 'хват — щипок',
+  grip_support: 'хват — поддержка',
+  hammer: 'молот',
+  hook_drag: 'крюк — тяга',
+  pron_sup: 'пронация/супинация',
+  pronation: 'пронация',
+  radial_iso: 'лучевые (изометрия)',
+  reverse_curl: 'обратное сгибание',
+  rising: 'разгибатели (rising)',
+  shoulder_ext: 'плечо — разгибание',
+  shoulder_int: 'плечо — внутренняя ротация',
+  side_press: 'боковое давление',
+  supination: 'супинация',
+  test: 'тест',
+  thumb_iso: 'большой палец (изометрия)',
+  ulnar_iso: 'локтевые (изометрия)',
+  wrist_ext: 'разгибание кисти',
+  wrist_roll: 'прокатка кисти',
 };
 
 export function subGroupRu(group: unknown): string {

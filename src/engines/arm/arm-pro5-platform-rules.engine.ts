@@ -179,8 +179,18 @@ export const PLATFORM_RULES_2026: ImplementRule[] = [
   },
 ];
 
+/** Алиасы ключей снарядов: UI/каталог (`raptor_175`, `fat_gripz`) → ключи PLATFORM_RULES_2026. */
+const PLATFORM_RULE_ALIASES: Record<string, string> = {
+  raptor_175: 'raptor_1h',
+  raptor: 'raptor_1h',
+  fat_gripz: 'fat_gripz_doh',
+  blue_fat_gripz: 'fat_gripz_doh',
+};
+
 export function platformRuleFor(implement: string): ImplementRule | undefined {
-  return PLATFORM_RULES_2026.find((r) => r.implement === String(implement || '').toLowerCase());
+  const raw = String(implement || '').toLowerCase();
+  const key = PLATFORM_RULE_ALIASES[raw] || raw;
+  return PLATFORM_RULES_2026.find((r) => r.implement === key);
 }
 
 /** Канон LMS-формата 2026 одной строкой (честно: шаг — эвристика приложения,

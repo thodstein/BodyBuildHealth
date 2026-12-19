@@ -2793,7 +2793,6 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                             fontSize: 11,
                             color: 'var(--ad-c-blue-light)',
                             fontWeight: 800,
-                            whiteSpace: 'nowrap',
                             flexShrink: 0,
                           }}
                         >
@@ -2804,7 +2803,6 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                             fontSize: 11,
                             fontWeight: 800,
                             color: sel ? 'var(--ad-c-blue-light)' : 'var(--ad-text)',
-                            whiteSpace: 'nowrap',
                             flexShrink: 0,
                           }}
                         >
@@ -2902,7 +2900,6 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
                             fontSize: 11,
                             fontWeight: 800,
                             color: sel ? 'var(--ad-c-blue-light)' : 'var(--ad-text)',
-                            whiteSpace: 'nowrap',
                             flexShrink: 0,
                           }}
                         >

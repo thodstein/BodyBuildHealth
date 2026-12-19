@@ -18,7 +18,8 @@ describe('W-AL движок: вердикт по снарядам', () => {
     expect(rt.internal).toBe(false);
     expect(rt.attempts.length).toBe(3);
   });
-  it('RT жен — женский WR 80.0', () => { // аудит 2026-10 было→стало: 77.2 → 80.0 (Mason 2024)
+  it('RT жен — женский WR 80.0', () => {
+    // аудит 2026-10 было→стало: 77.2 → 80.0 (Mason 2024)
     const r = buildArmliftingReport({ rtKg: 40.0, sex: 'female' });
     expect(r.rows[0].scorePct).toBe(50);
   });
@@ -84,7 +85,8 @@ describe('W-AL движок: вердикт по снарядам', () => {
     expect(html).toContain('Excalibur');
     const csv = buildArmliftingCsv(data);
     expect(csv.charCodeAt(0)).toBe(65279);
-    expect(csv).toContain('rolling_thunder');
+    expect(csv).toContain('Rolling Thunder');
+    expect(csv).not.toContain('rolling_thunder');
     expect(csv).toContain('verdict;');
   });
   it('W5c: XSS в вердикте экранируется', () => {

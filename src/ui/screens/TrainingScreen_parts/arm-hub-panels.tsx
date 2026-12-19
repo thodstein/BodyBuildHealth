@@ -44,6 +44,7 @@ import {
   armExerciseRu,
   fTestRu,
   HUB_TECHNIQUE_RU,
+  matchPhaseRu,
 } from './arm-hub-shared';
 import { ruCount, ruAdjCount, RU_ADJ_DEAD, RU_FACTS, RU_MUSCLES, RU_POINTS, RU_SETS } from '../../../engines/ru-plural';
 
@@ -67,8 +68,8 @@ export function HubHead({ H }: { H: any }) {
         <div className="ad-head-tx">
           <h2 className="ad-head-title">Арм-диагностика — хаб движения PRO</h2>
           <p className="ad-head-sub">
-            6 табов × РУ/РА/РН × VBT × Force + Динамика F/t F100/F500 × Асимметрия × Бенчмарки × Fatigue × Tendon ACWR +
-            Коррекция
+            6 вкладок: хват · сила · кисть/ротация · давление · сухожилия и восстановление · коррекция — замеры, VBT,
+            F/t (F100/F500), бенчмарки, утомление и сухожильный ACWR
           </p>
         </div>
         <div className="ad-head-side">
@@ -127,7 +128,7 @@ export function HubHead({ H }: { H: any }) {
       </div>
       <div className="ad-row" data-arm="hub-tags">
         <span className="ad-tag">
-          Table {(report.tableRatio * 100).toFixed(0)}% (3/2/1) · Tendon {report.tendonLoad ?? '—'}/
+          Стол {(report.tableRatio * 100).toFixed(0)}% (3/2/1) · Сухожилия {report.tendonLoad ?? '—'}/
           {report.tendonLimit ?? '—'} · WAF {weightClassAuto}кг
         </span>
         <span className="ad-tag">
@@ -374,7 +375,7 @@ export function HubOutput({ H }: { H: any }) {
                 <div className="ad-muted">{p.reason}</div>
                 <div className="ad-tip">{p.exercises.join(' · ')}</div>
                 <div className="ad-muted">
-                  Tendon {getArmLandmarks(state.level, p.muscle).mrv <= 9 ? 'низкий (humerus)' : 'в норме'}
+                  Сухожилия: {getArmLandmarks(state.level, p.muscle).mrv <= 9 ? 'низкий лимит (плечо)' : 'в норме'}
                 </div>
               </div>
             ))}
@@ -958,7 +959,7 @@ export function HubScenarios({ H }: { H: any }) {
                       ? ' · '
                       : ''}
                     {(s as DiagScenario).movement?.mvPhase
-                      ? `движение: фаза ${(s as DiagScenario).movement?.mvPhase}`
+                      ? `движение: фаза ${matchPhaseRu((s as DiagScenario).movement?.mvPhase)}`
                       : ''}
                   </div>
                 )}

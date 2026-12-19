@@ -46,7 +46,8 @@ describe('arm-coach-report', () => {
     const md = buildArmCoachReportMd(basePlan);
     expect(md.startsWith(`# ARM-план: ${basePlan.pattern.name}`)).toBe(true);
     expect(md).toContain('**Дисциплина:** Армрестлинг');
-    expect(md).toContain('**Уровень:** средний (intermediate)');
+    expect(md).toContain('**Уровень:** средний');
+    expect(md).not.toContain('(intermediate)');
     expect(md).toContain('**Недель:** 2');
     expect(md).toContain('## Сводка');
   });
@@ -56,7 +57,8 @@ describe('arm-coach-report', () => {
     const firstSessions = basePlan.weeks[0].sessions.length;
     const totalEx = allExercises(basePlan).length;
     const totalSets = allExercises(basePlan).reduce((a: number, e: any) => a + (Number(e.sets) || 0), 0);
-    expect(md).toContain(`(${basePlan.pattern.id})`);
+    expect(md).toContain(`- Паттерн: ${basePlan.pattern.name}`);
+    expect(md).not.toContain(basePlan.pattern.id);
     expect(md).toContain('сессий/нед:');
     expect(md).toContain(`(первая неделя: ${firstSessions})`);
     expect(md).toContain(`Упражнений: ${totalEx} · сетов всего: ${totalSets}`);
@@ -74,7 +76,8 @@ describe('arm-coach-report', () => {
     const sess = firstSessionWithExercises(basePlan);
     const ex = sess.exercises[0];
     const [lo, hi] = ex.repsRange;
-    expect(md).toContain(sess.sessionTag);
+    expect(md).toContain('Стол — тяж');
+    expect(md).not.toContain(sess.sessionTag);
     expect(md).toContain(`: ${ex.name} — ${ex.sets}×${lo}-${hi}`);
     expect(md).not.toContain('~0 кг');
   });
@@ -93,7 +96,7 @@ describe('arm-coach-report', () => {
     expect(known).toBeTruthy();
     const q = armExerciseQuality(String(known.exerciseId))!;
     const md = buildArmCoachReportMd(basePlan);
-    expect(md).toContain(`Tier ${q.tier} · SFR ${q.sfr}/5`);
+    expect(md).toContain(`Класс ${q.tier} · SFR ${q.sfr}/5`);
 
     const clone = clonePlan();
     const firstEx = firstSessionWithExercises(clone).exercises[0];
@@ -102,7 +105,7 @@ describe('arm-coach-report', () => {
     const md2 = buildArmCoachReportMd(clone);
     const line = md2.split('\n').find((l: string) => l.includes(`: ${name} —`));
     expect(line).toBeTruthy();
-    expect(line).not.toContain('Tier ');
+    expect(line).not.toContain('Класс ');
   });
 
   it('качество: score/100, band, weekly-строки и эвристическая пометка', () => {
@@ -110,7 +113,7 @@ describe('arm-coach-report', () => {
     const md = buildArmCoachReportMd(basePlan);
     expect(md).toContain('## Качество и безопасность');
     expect(md).toContain(`**${score.score}/100**`);
-    expect(md).toContain(`(${score.band})`);
+    expect(md).not.toContain(`(${score.band})`);
     expect(md).toMatch(/эвристика репозитория, не медицинская норма/);
     expect(md).toContain(`Н1 · ${score.weekly[0].sets} сетов`);
   });
@@ -130,7 +133,7 @@ describe('arm-coach-report', () => {
     expect(md).toContain('**Экспорт заблокирован:**');
     expect(md).toContain('Ось humerus high');
     expect(md).toContain('Плечо: стоп-сигнал');
-    expect(md).toContain('Статус: blocked');
+    expect(md).toContain('Статус: заблокирован');
     expect(md).toContain('блокировки: 2');
   });
 
@@ -189,7 +192,8 @@ describe('arm-coach-report', () => {
     expect(rec.items.length).toBeGreaterThan(0);
     const text = rec.items[0].text;
     expect(md).toContain(text.slice(0, Math.min(80, text.length)));
-    expect(md).toContain(`источник: ${rec.items[0].source}`);
+    expect(md).toContain('источник: ACWR');
+    expect(md).not.toMatch(/источник: arm-/);
   });
 
   it('todayIso только когда передан; без него даты нет; два вызова детерминированы', () => {

@@ -699,7 +699,8 @@ describe('ArmDiagnosticsHub PRO', () => {
     );
     render(<ArmDiagnosticsHub />);
     const head = document.body.querySelector('[data-arm="hub-head"]')!.textContent || '';
-    expect(head).toContain('Table 33% (3/2/1)');
-    expect(document.body.textContent).not.toContain('Table 25%');
+    expect(head).toContain('Стол 33% (3/2/1)');
+    expect(document.body.textContent).not.toContain('Стол 25%');
+    expect(head).not.toContain('Table 33%');
   });
 });

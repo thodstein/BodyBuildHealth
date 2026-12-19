@@ -932,6 +932,43 @@ research §7.1–7.2, §8):
   числа/логика `PLATFORM_WR`/`LADDER_WR`, симуляция rulebook, скоринг и пороги не
   менялись. Проверки — см. §29.2 аудита.
 
+**Волна 19 — локализация экспорта/печати, хаб/a11y, алиасы ключей правил**
+(в рабочем дереве, не закоммичена; см. §30 аудита):
+- **Экспорт/печать**: `arm-export.engine.ts` — чипы шапки печати
+  (level/discipline/technique), штамп плана по имени, `direction`, «холд Nс»,
+  `sessionTag` (HTML/ICS/CSV/MD, `ARM_SESSION_TAG_LABEL`, `test→Тест`), уровень
+  finding, фаза движения, `benchLevel`, уровень доказательности методики
+  (`ARM_EVIDENCE_LEVEL_RU`), PRO-сводка (WAF-возраст, слабая рука, fit/taper,
+  CoC через `COC_RU`, снаряд помоста), CSV (фаза/мышца/тег), MD (tableKind,
+  sessionTag, severity `[СТОП]/[ВНИМАНИЕ]/[ИНФО]`, источник, статус валидации,
+  «Класс N · SFR», без сырых дублей в скобках); `arm-xlsx-export.ts` — фаза/
+  мышца/тег/уровень методики, «Холд с», имя в футере; `armlifting-diagnostics.
+  engine.ts` — уровень/пол в HTML и снаряд в CSV; `armlift-ics.engine.ts` —
+  мышцы/снаряд; `arm-macrocycle.engine.ts` — фаза в описании/ rationale;
+  `arm-methodology.ts` — общая `ARM_EVIDENCE_LEVEL_RU` (панель правил переведена
+  на неё); `arm-waf.engine.ts` — `WAF_AGE_GROUP_RU` (печать, rationale
+  `arm-pro-integration`, WAF-карточка конструктора).
+- **Хаб/UI/a11y**: `arm-hub-panels.tsx` — подзаголовок «6 вкладок: …» вместо
+  «6 табов × …», тег «Стол …% (3/2/1) · Сухожилия …/… · WAF …кг»,
+  «Сухожилия: …», фаза движения через `matchPhaseRu`; `arm-hub-shared.ts` —
+  `ARM_SUBGROUP_RU` на все группы каталога ARM + `test`/`endurance_iso`,
+  `MATCH_PHASE_RU`/`matchPhaseRu`; `arm-hub-correction-tab.tsx` — «Фаза схватки»
+  по-русски; убраны inline `whiteSpace: 'nowrap'` (`arm-hub-correction-tab`,
+  `arm-hub-pick`, `ArmliftingDiagnosticsHub`), guard `arm-apk-controls`
+  расширен на `nowrap`; `ArmAutoConstructor.tsx` — `preventDefault()` на
+  Space/Enter выбора сплита/цикла; `OrthoScreenCard.tsx` — без имени
+  localStorage-ключа; `arm-diag-next-actions.engine.ts` — `[стоп]/[внимание]/
+  [инфо]` в `armDiagNextActionsSummary` (поле severity машинное).
+- **Правила**: `arm-pro5-platform-rules.engine.ts` `platformRuleFor` —
+  алиасы `raptor_175`/`raptor` → `raptor_1h`, `fat_gripz`/`blue_fat_gripz` →
+  `fat_gripz_doh`; числа/скоринг не менялись.
+- **Тесты/проверки**: engines **160/2255 EXIT=0**, ARM UI **84/714 EXIT=0**,
+  type-check EXIT=0, markers OK, Prettier/diff-check clean (33 файла), браузер
+  390×844 — хаб без вылетов/мелких целей, подзаголовок и теги локализованы.
+  Субагенты (worker/reviewer/verifier) были недоступны по лимиту провайдера —
+  разведка экспорта (explore) + реализация/проверки лида; подробности и остаток —
+  §30 аудита.
+
 ## 6. Осознанные границы
 
 - SFR/персональный SFR, female-layer, contest-prep вода/натрий/углеводы, BFR/DC/методы BB —

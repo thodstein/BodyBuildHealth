@@ -1,14 +1,23 @@
 /**
  * arm-export.engine.ts — экспорт арм-плана (print / ics), как bb-export / pl-export.
  */
-import { ARM_DISCIPLINE_LABEL, ARM_MUSCLE_RU, type ArmPlan } from './arm-types';
+import {
+  ARM_DISCIPLINE_LABEL,
+  ARM_IMPLEMENT_LABEL,
+  ARM_MUSCLE_RU,
+  ARM_TECHNIQUE_LABEL,
+  type ArmPlan,
+} from './arm-types';
 import type { ArmProSummary } from './arm-pro-integration.engine';
 import { auditArmPlan } from './arm-plan-audit.engine';
 import { isIsoDate, parseLocalIsoDate } from '../../core/local-date';
 import { icsFoldLine, icsProperty } from '../ics-format';
 import { PLATFORM_WR } from './arm-platform.engine';
 import { armExerciseWhy, type ArmExerciseWhy } from './arm-exercise-why';
-import { ARM_METHODOLOGY_PRINCIPLES } from './arm-methodology';
+import { ARM_EVIDENCE_LEVEL_RU, ARM_METHODOLOGY_PRINCIPLES } from './arm-methodology';
+import { ARM_SESSION_TAG_LABEL } from './arm-day-types';
+import { COC_RU } from './arm-coc-ladder.engine';
+import { WAF_AGE_GROUP_RU } from './arm-waf.engine';
 import { ARM_EXERCISES } from '../../core/exercise-catalog-arm';
 import { ARM_PLAN_SCORE_KEYS, ARM_PLAN_SCORE_LABELS, scoreArmPlan } from './arm-plan-score.engine';
 import { armExerciseQuality } from './arm-exercise-quality';
@@ -19,6 +28,60 @@ import { buildArmRecommendations } from './arm-recommendations.engine';
 // не всеми органами (IronMind на момент сверки всё ещё числит 77.2 — Гайдученко 2012),
 // поэтому подпись показывает оба факта, а не выбирает один за пользователя.
 const RT_WR_TEXT = `M ${PLATFORM_WR.rolling_thunder.maleKg} / F ${PLATFORM_WR.rolling_thunder.femaleKg} (IronMind 77.2)`;
+
+// ── Русские подписи пользовательских значений в печати/экспорте ─────────────
+// Неизвестные значения остаются как есть (fallback в ruLabel/exportVal).
+const EXPORT_DIRECTION_RU: Record<string, string> = {
+  to_little: 'к мизинцу',
+  to_middle: 'к середине',
+  to_thumb: 'к большому',
+};
+const EXPORT_FINDING_LEVEL_RU: Record<string, string> = { ok: 'норма', warn: 'внимание', critical: 'критично' };
+const EXPORT_MATCH_PHASE_RU: Record<string, string> = {
+  setup: 'постановка',
+  readygo: 'Ready…Go',
+  start: 'старт',
+  mid: 'середина',
+  pin: 'пин',
+};
+const EXPORT_BENCH_LEVEL_RU: Record<string, string> = {
+  beginner: 'новичок',
+  intermediate: 'средний',
+  advanced: 'продвинутый',
+  competitive: 'соревновательный',
+  elite: 'элита',
+};
+const EXPORT_TABLE_KIND_RU: Record<string, string> = { moderate: 'умеренная', heavy: 'тяжёлая', stress: 'стресс' };
+const EXPORT_FIT_RU: Record<string, string> = {
+  exact: 'точно',
+  proposed_extend: 'продлить',
+  proposed_shrink: 'ужать',
+  strict_skip: 'пропустить',
+};
+const EXPORT_TAPER_PRESET_RU: Record<string, string> = {
+  classic: 'классический',
+  tableready_deload: 'стол-делод',
+  coc_deload: 'CoC-делод',
+  toproll_taper: 'топролл-тейпер',
+  none: 'нет',
+};
+const EXPORT_VALIDATION_STATUS_RU: Record<string, string> = {
+  ok: 'ок',
+  warning: 'есть предупреждения',
+  blocked: 'заблокирован',
+  invalid: 'невалиден',
+};
+const EXPORT_REC_SEVERITY_RU: Record<string, string> = { stop: 'СТОП', warn: 'ВНИМАНИЕ', info: 'ИНФО' };
+const EXPORT_REC_SOURCE_RU: Record<string, string> = {
+  'arm-plan-score': 'оценка плана',
+  'arm-set-feedback': 'обратная связь по сетам',
+  'arm-readiness': 'готовность',
+  'arm-acwr': 'ACWR',
+  'arm-pain-monitor': 'болевой монитор',
+  'arm-waf-2026': 'WAF 2026',
+  'arm-recommendations': 'рекомендации',
+};
+const EXPORT_SIDE_RU: Record<string, string> = { left: 'левая', right: 'правая' };
 
 /** Дата старта: date-only — локальная полночь (канон), таймстемп — как есть; без валидной даты — null. */
 function parseStartDate(iso?: string): Date | null {
@@ -113,31 +176,33 @@ export function buildArmProSummaryHtml(s: ArmProSummary | null | undefined): str
       (x): x is string => typeof x === 'string' && x.trim().length > 0,
     );
     rows.push(
-      `WAF ${esc(s.waf.ageGroup)} · кат. ${esc(s.waf.weightClass)} кг · зачётов ${esc(s.waf.entries)} — ${esc(s.waf.weighInNote)}${
+      `WAF ${esc(exportVal(WAF_AGE_GROUP_RU, s.waf.ageGroup))} · кат. ${esc(s.waf.weightClass)} кг · зачётов ${esc(s.waf.entries)} — ${esc(s.waf.weighInNote)}${
         wafNotes.length ? ` · ${wafNotes.map((n) => esc(n)).join(' · ')}` : ''
       }`,
     );
   }
   if (s.bilateral)
     rows.push(
-      `L/R: асимметрия ${esc(s.bilateral.asymmetryPct)}% (слабая ${esc(s.bilateral.weakArm)} ${esc(s.bilateral.weakSets)}/${esc(s.bilateral.strongSets)})`,
+      `L/R: асимметрия ${esc(s.bilateral.asymmetryPct)}% (слабая ${esc(exportVal(EXPORT_SIDE_RU, s.bilateral.weakArm))} ${esc(s.bilateral.weakSets)}/${esc(s.bilateral.strongSets)})`,
     );
   if (s.cut) rows.push(`Сгонка: ${esc(s.cut.note)}`);
   if (s.cycle)
     rows.push(
-      `Цикл: ${esc(s.cycle.name)} (${esc(s.cycle.weeks)} нед, fit ${esc(s.cycle.fit)}, тейпер ${esc(s.cycle.taperPreset)})`,
+      `Цикл: ${esc(s.cycle.name)} (${esc(s.cycle.weeks)} нед, подгонка ${esc(exportVal(EXPORT_FIT_RU, s.cycle.fit))}, тейпер ${esc(exportVal(EXPORT_TAPER_PRESET_RU, s.cycle.taperPreset))})`,
     );
   if (s.medley)
     rows.push(`Медли: ${esc(s.medley.name)} — лучшие ${esc(s.medley.best.join(' + '))} = ${esc(s.medley.total)}`);
   if (s.coc)
-    rows.push(`CoC: work ${esc(s.coc.working)}${s.coc.challenge ? ` → challenge ${esc(s.coc.challenge)}` : ''}`);
+    rows.push(
+      `CoC: рабочая ${esc(exportVal(COC_RU, s.coc.working))}${s.coc.challenge ? ` → челлендж ${esc(exportVal(COC_RU, s.coc.challenge))}` : ''}`,
+    );
   if (s.regimen) rows.push(`Режим: ${s.regimen.lines.map(esc).join(' · ')}`);
   if (s.supermatch) rows.push(`Суперматч: ${esc(s.supermatch.rounds)} раундов, TUT ${esc(s.supermatch.tutSec)}с`);
   if (s.sparring)
     rows.push(`Спарринг ${esc(s.sparring.intensityPct)}%: ${s.sparring.allowed ? 'допущен' : 'ЗАПРЕЩЁН'}`);
   if (s.attempts)
     rows.push(
-      `Помост ${esc(s.attempts.implement)}: ${esc(s.attempts.attempts.join(' / '))} (${esc(s.attempts.wrPct)}% WR)`,
+      `Помост ${esc(exportVal(ARM_IMPLEMENT_LABEL, s.attempts.implement))}: ${esc(s.attempts.attempts.join(' / '))} (${esc(s.attempts.wrPct)}% WR)`,
     );
   if (s.autoreg) rows.push(`Авторегуляция: объём ×${esc(s.autoreg.volumeMult)}, RIR+${esc(s.autoreg.rirShift)}`);
   if (rows.length === 0) return '';
@@ -223,8 +288,10 @@ export function buildArmPrintHtml(
           const exRows = exercisesOf(sess)
             .map((ex: any) => {
               const wAngle = ex.workingAngle;
-              const angle = wAngle ? `РУ ${safeString(wAngle.elbowDeg)}° ${safeString(wAngle.direction)}` : '';
-              const hold = ex.holdSeconds ? ` hold ${safeString(ex.holdSeconds)}с` : '';
+              const angle = wAngle
+                ? `РУ ${safeString(wAngle.elbowDeg)}° ${exportVal(EXPORT_DIRECTION_RU, wAngle.direction)}`
+                : '';
+              const hold = ex.holdSeconds ? ` холд ${safeString(ex.holdSeconds)}с` : '';
               const table = ex.isTable ? ' 🖐️' : '';
               const comment = ex.comment ? `<div class="ex-c">💡 ${esc(ex.comment)}</div>` : '';
               const why = exerciseWhyFor(ex);
@@ -256,7 +323,7 @@ export function buildArmPrintHtml(
             })
             .join('');
           const sessNote = sess.note ? `<div class="note">📝 ${esc(sess.note)}</div>` : '';
-          return `<section class="sess"><h4>День ${esc(sess.day)} — ${esc(sess.sessionTag)} <span class="chip">${esc(sess.character)}</span> ${sess.tableTime ? '<span class="chip table">🖐️ стол</span>' : ''} <span class="wtot">${esc(sessSets(sess))} сетов</span></h4>${sessNote}<table class="t"><thead><tr><th>Упражнение</th><th>Мышца</th><th>Сеты×Повт</th><th>РУ</th><th>Темп</th></tr></thead><tbody>${exRows}</tbody></table></section>`;
+          return `<section class="sess"><h4>День ${esc(sess.day)} — ${esc(exportSessionTag(sess.sessionTag))} <span class="chip">${esc(sess.character)}</span> ${sess.tableTime ? '<span class="chip table">🖐️ стол</span>' : ''} <span class="wtot">${esc(sessSets(sess))} сетов</span></h4>${sessNote}<table class="t"><thead><tr><th>Упражнение</th><th>Мышца</th><th>Сеты×Повт</th><th>РУ</th><th>Темп</th></tr></thead><tbody>${exRows}</tbody></table></section>`;
         })
         .join('');
       const blockLine = wk.block ? ` · 🧱 ${esc(wk.block)}` : '';
@@ -273,14 +340,17 @@ export function buildArmPrintHtml(
   // pattern.id/weeks/level уходили на сторонний сервер (аудит 2026-12).
   // Печатаем локальный штамп плана — без сетевого запроса.
   const planLevelRu = ruLabel(ARM_COACH_REPORT_LEVEL_RU, safeString(p.level).toLowerCase(), safeString(p.level));
-  const planStamp = `${safeString(pattern.id)} · ${weeks.length} нед · ${planLevelRu}`;
+  const planStamp = `${safeString(pattern.name || pattern.id)} · ${weeks.length} нед · ${planLevelRu}`;
   const diag: any = diagnostics;
   const findings: any[] = Array.isArray(diag?.findings) ? diag.findings : [];
   const jointFindings = findings.length
     ? findings
         .slice(0, 6)
         .filter((f) => f && typeof f === 'object')
-        .map((f) => `<div class="f-${esc(f?.level)}">• ${esc(f?.text)} (${esc(f?.level)})</div>`)
+        .map(
+          (f) =>
+            `<div class="f-${esc(f?.level)}">• ${esc(f?.text)} (${esc(exportVal(EXPORT_FINDING_LEVEL_RU, f?.level))})</div>`,
+        )
         .join('')
     : '';
   const humerusList: any[] = Array.isArray(diag?.humerusWarnings) ? diag.humerusWarnings : [];
@@ -296,7 +366,7 @@ export function buildArmPrintHtml(
   const mv = diagnostics?.movement;
   const mvLines: string[] = [];
   if (mv) {
-    if (mv.matchPhase) mvLines.push(`Фаза: ${esc(mv.matchPhase)}`);
+    if (mv.matchPhase) mvLines.push(`Фаза: ${esc(exportVal(EXPORT_MATCH_PHASE_RU, mv.matchPhase))}`);
     if (mv.startNote) mvLines.push(`Старт: ${esc(mv.startNote)}`);
     if (mv.vectorNote) mvLines.push(`Векторы: ${esc(mv.vectorNote)}`);
     if (mv.tableStrengthNote) mvLines.push(`Сила стола: ${esc(mv.tableStrengthNote)}`);
@@ -312,7 +382,7 @@ export function buildArmPrintHtml(
     ? `<div class="rows"><b>🏋️ Движение армлифтинга:</b> ${alm.map(esc).join(' · ')}</div>`
     : '';
   const diagBlock = diagnostics
-    ? `<div class="card"><h3>🔬 Диагностика — сустав/сухожилие (механизм)</h3><div class="rows">${jointFindings || '<div>Нет данных</div>'}${humerusBlock}${balanceBlock}${mvBlock}${almBlock}<div>Асимметрия ${esc(diagnostics.asymmetryPct ?? '—')}% · Bench ${esc(diagnostics.benchLevel || '—')}</div><div>${esc(diagnostics.fatigue || '')} ${esc(diagnostics.trend || '')}</div></div><div class="meta">WR Rolling Thunder ${RT_WR_TEXT} · WAF весовые · каталог ARM · tendonCap 1.2× vs Muscle 1.7×</div>${infoBlock}</div>`
+    ? `<div class="card"><h3>🔬 Диагностика — сустав/сухожилие (механизм)</h3><div class="rows">${jointFindings || '<div>Нет данных</div>'}${humerusBlock}${balanceBlock}${mvBlock}${almBlock}<div>Асимметрия ${esc(diagnostics.asymmetryPct ?? '—')}% · Bench ${esc(diagnostics.benchLevel ? exportVal(EXPORT_BENCH_LEVEL_RU, diagnostics.benchLevel) : '—')}</div><div>${esc(diagnostics.fatigue || '')} ${esc(diagnostics.trend || '')}</div></div><div class="meta">WR Rolling Thunder ${RT_WR_TEXT} · WAF весовые · каталог ARM · tendonCap 1.2× vs Muscle 1.7×</div>${infoBlock}</div>`
     : '';
   // Аудит покрытия 12 точек — в шапке печати (паритет с карточкой конструктора).
   let auditChip = '';
@@ -326,12 +396,14 @@ export function buildArmPrintHtml(
     /* опционально */
   }
   const rationale = Array.isArray(p?.rationale) ? p.rationale : [];
-  const header = `<header class="head"><div style="display:flex;align-items:flex-start;gap:16px"><div style="flex:1"><h1>🤝 Арм-план — ${esc(pattern.name)}</h1><div class="chips"><span>${esc(weeks.length)} нед</span><span>${esc(p.level || '')}</span><span>${esc(p.discipline || '')}</span><span>${esc(p.technique || '')}</span>${auditChip}<span>${new Date().toLocaleDateString('ru-RU')}</span></div><div class="rat">${rationale.map((r: unknown) => esc(r)).join('<br/>')}</div></div><div class="qr"><div>План</div><div>${esc(planStamp)}</div></div></div></header>`;
+  const planDisciplineChip = exportVal(ARM_DISCIPLINE_LABEL, p.discipline);
+  const planTechniqueChip = exportVal(ARM_TECHNIQUE_LABEL, p.technique);
+  const header = `<header class="head"><div style="display:flex;align-items:flex-start;gap:16px"><div style="flex:1"><h1>🤝 Арм-план — ${esc(pattern.name)}</h1><div class="chips"><span>${esc(weeks.length)} нед</span><span>${esc(planLevelRu)}</span><span>${esc(planDisciplineChip)}</span><span>${esc(planTechniqueChip)}</span>${auditChip}<span>${new Date().toLocaleDateString('ru-RU')}</span></div><div class="rat">${rationale.map((r: unknown) => esc(r)).join('<br/>')}</div></div><div class="qr"><div>План</div><div>${esc(planStamp)}</div></div></div></header>`;
   const proBlock = buildArmProSummaryHtml(proSummary);
   const methodologyBlock = ARM_METHODOLOGY_PRINCIPLES.length
     ? `<div class="card method"><h3>📚 Методика</h3><div class="rows">${ARM_METHODOLOGY_PRINCIPLES.map(
         (p) =>
-          `<div><b>${esc(p.title)}</b> — ${esc(p.text)} <span class="meta">Источник: ${esc(p.source)} · уровень: ${esc(p.level)}</span></div>`,
+          `<div><b>${esc(p.title)}</b> — ${esc(p.text)} <span class="meta">Источник: ${esc(p.source)} · уровень: ${esc(ruLabel(ARM_EVIDENCE_LEVEL_RU, p.level, p.level))}</span></div>`,
       ).join('')}</div></div>`
     : '';
   const css =
@@ -376,7 +448,7 @@ export function buildArmIcs(plan: ArmPlan, startDateIso?: string): string {
         : '';
       const peak = (wk as any).peak && typeof (wk as any).peak === 'object' ? (wk as any).peak : null;
       const peakTag = peak ? ` · 🏁 старт ${safeString(peak.priority)}` : '';
-      const summary = `Арм Н${weekNo} ${safeString((sess as any).sessionTag)} ${safeString((sess as any).character)}${blockTag}${peakTag}`;
+      const summary = `Арм Н${weekNo} ${exportSessionTag((sess as any).sessionTag)} ${safeString((sess as any).character)}${blockTag}${peakTag}`;
       const exercises = (Array.isArray((sess as any).exercises) ? (sess as any).exercises : []).filter(
         (e: any) => e && typeof e === 'object',
       );
@@ -475,15 +547,15 @@ export function buildArmPlanCsv(plan: ArmPlan): string {
           [
             wk.week,
             wk.block || '',
-            wk.phase,
+            exportVal(ARM_COACH_REPORT_PHASE_RU, wk.phase),
             peak ? `${peak.priority}:${peak.name}` : '',
             wk.deload ? 'да' : '',
             sess.day,
-            sess.sessionTag,
+            exportSessionTag(sess.sessionTag),
             sess.character,
             sess.tableTime ? 'да' : '',
             ex.name,
-            ex.muscle,
+            exportVal(ARM_MUSCLE_RU, ex.muscle),
             ex.sets,
             repsRange[0] ?? '',
             repsRange[1] ?? '',
@@ -555,6 +627,21 @@ function safeString(value: unknown): string {
 function ruLabel(map: Record<string, string>, key: unknown, fallback: string): string {
   const k = safeString(key);
   return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : fallback;
+}
+
+/** Значение из карты подписей; неизвестное/пустое — как есть. */
+function exportVal(map: Record<string, string>, value: unknown): string {
+  const raw = safeString(value);
+  return raw ? ruLabel(map, raw, raw) : '';
+}
+
+/** Тег сессии из канона ARM_SESSION_TAG_LABEL; `test`/`Test` → «Тест», неизвестный — как есть. */
+function exportSessionTag(value: unknown): string {
+  const raw = safeString(value);
+  if (!raw) return '';
+  if (Object.prototype.hasOwnProperty.call(ARM_SESSION_TAG_LABEL, raw)) return ARM_SESSION_TAG_LABEL[raw];
+  if (raw.toLowerCase() === 'test') return 'Тест';
+  return raw;
 }
 
 /** Безопасное число для полей плана: злой valueOf/getter → NaN, а не throw. */
@@ -652,7 +739,7 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
   const disciplineLabel = disciplineRaw ? ruLabel(ARM_DISCIPLINE_LABEL, disciplineRaw, disciplineRaw) : '—';
   const levelRaw = mdSafe(reportField(p, 'level'), 40) || mdSafe(reportField(snap, 'level'), 40);
   const levelRu = levelRaw ? ruLabel(ARM_COACH_REPORT_LEVEL_RU, levelRaw.toLowerCase(), '') : '';
-  const levelLabel = levelRaw ? (levelRu ? `${levelRu} (${levelRaw})` : levelRaw) : '—';
+  const levelLabel = levelRaw ? levelRu || levelRaw : '—';
 
   out.push(`# ARM-план: ${patternName || patternId || '—'}`);
   out.push('');
@@ -684,7 +771,7 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
   out.push('');
   out.push('## Сводка');
   out.push('');
-  out.push(`- Паттерн: ${patternName || '—'}${patternId ? ` (${patternId})` : ''}`);
+  out.push(`- Паттерн: ${patternName || patternId || '—'}`);
   out.push(
     `- Недель: ${weeks.length} · сессий всего: ${totalSessions} · сессий/нед: ${avgSessions} (первая неделя: ${weekStats[0]?.sessions ?? 0})`,
   );
@@ -714,7 +801,7 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
   if (score) {
     const bandKey = mdSafe(score.band, 40);
     const bandRu = ruLabel(ARM_COACH_REPORT_BAND_RU, bandKey, bandKey);
-    out.push(`- Оценка: **${score.score}/100** — ${bandRu} (${score.band})`);
+    out.push(`- Оценка: **${score.score}/100** — ${bandRu}`);
     const subRows = ARM_PLAN_SCORE_KEYS.map((key, idx) => ({
       key,
       idx,
@@ -772,10 +859,11 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
     const blockedList = mdUniqueStrings(blockedArr, 240, 10);
     const warningsList = mdUniqueStrings(warningsArr, 240, 10);
     const valid = reportField(val, 'valid');
-    const status =
+    const statusRaw =
       mdSafe(reportField(val, 'status'), 30) || (valid === true ? 'ok' : valid === false ? 'invalid' : '—');
+    const statusLabel = statusRaw === '—' ? '—' : exportVal(EXPORT_VALIDATION_STATUS_RU, statusRaw);
     out.push(
-      `- Статус: ${status} · ошибки: ${errorsList.total} · блокировки: ${blockedList.total} · предупреждения: ${warningsList.total}`,
+      `- Статус: ${statusLabel} · ошибки: ${errorsList.total} · блокировки: ${blockedList.total} · предупреждения: ${warningsList.total}`,
     );
     for (const line of errorsList.lines) out.push(`  - ошибка: ${line}`);
     if (errorsList.extra) out.push(`  - … ещё ${errorsList.extra} ошибок`);
@@ -849,7 +937,7 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
     const blockRaw = mdSafe(reportField(wk, 'block'), 120);
     if (blockRaw) tags.push(`блок: ${blockRaw}`);
     const tableKind = mdSafe(reportField(wk, 'tableKind'), 40);
-    if (tableKind) tags.push(`стол: ${tableKind}`);
+    if (tableKind) tags.push(`стол: ${exportVal(EXPORT_TABLE_KIND_RU, tableKind)}`);
 
     out.push('');
     out.push(`### Неделя ${wNo}${tags.length ? ` — ${tags.join(' · ')}` : ''}`);
@@ -864,8 +952,10 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
     out.push('');
     for (const sess of sessions) {
       const dayRaw = safeNumber(reportField(sess, 'day'));
-      const sessTag =
-        mdSafe(reportField(sess, 'sessionTag'), 60) || `День ${Number.isFinite(dayRaw) && dayRaw > 0 ? dayRaw : '?'}`;
+      const sessTagRaw = mdSafe(reportField(sess, 'sessionTag'), 60);
+      const sessTag = sessTagRaw
+        ? exportSessionTag(sessTagRaw)
+        : `День ${Number.isFinite(dayRaw) && dayRaw > 0 ? dayRaw : '?'}`;
       const character = mdSafe(reportField(sess, 'character'), 30);
       const sessLabel = character ? `${sessTag} (${character})` : sessTag;
       const exs = reportExercises(sess);
@@ -895,7 +985,7 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
         if (exId) {
           try {
             const q = armExerciseQuality(exId);
-            if (q) line += ` · Tier ${q.tier} · SFR ${q.sfr}/5`;
+            if (q) line += ` · Класс ${q.tier} · SFR ${q.sfr}/5`;
           } catch {
             /* нет данных качества — суффикс не рисуем */
           }
@@ -922,10 +1012,12 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
   if (recItems.length) {
     const shown = recItems.slice(0, 5);
     for (const item of shown) {
-      const severity = mdSafe(reportField(item, 'severity'), 12) || 'info';
+      const severityRaw = mdSafe(reportField(item, 'severity'), 12) || 'info';
+      const severity = exportVal(EXPORT_REC_SEVERITY_RU, severityRaw);
       const text = mdSafe(reportField(item, 'text'), 320);
       if (!text) continue;
-      const source = mdSafe(reportField(item, 'source'), 60);
+      const sourceRaw = mdSafe(reportField(item, 'source'), 60);
+      const source = sourceRaw ? exportVal(EXPORT_REC_SOURCE_RU, sourceRaw) : '';
       out.push(`- [${severity}] ${text}${source ? ` — источник: ${source}` : ''}`);
     }
     if (recItems.length > shown.length) {

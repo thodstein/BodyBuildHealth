@@ -80,15 +80,12 @@ export function ArmPickBlock({
               {sel ? '⭐' : '☆'}
             </span>
             <b style={{ flex: 1, minWidth: 0, fontSize: 12 }}>{armExerciseRu(t.id)}</b>
-            <span style={{ fontSize: 11, color: 'var(--ad-c-blue)', fontWeight: 800, whiteSpace: 'nowrap' }}>
-              балл {t.score}
-            </span>
+            <span style={{ fontSize: 11, color: 'var(--ad-c-blue)', fontWeight: 800 }}>балл {t.score}</span>
             <span
               style={{
                 fontSize: 11,
                 fontWeight: 800,
                 color: sel ? 'var(--ad-c-blue)' : 'var(--ad-text)',
-                whiteSpace: 'nowrap',
               }}
             >
               {sel ? '✓' : 'Выбрать'}

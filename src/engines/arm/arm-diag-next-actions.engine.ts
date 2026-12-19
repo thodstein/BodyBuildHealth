@@ -509,7 +509,10 @@ export function armDiagNextActions(input?: ArmDiagNextActionsInput | null): ArmD
   return actions;
 }
 
-/** Короткие строки-сводка для UI/отчёта: `1. [stop] Заголовок — действие`. */
+/** Русские токены severity в строке-сводке (поле `severity` остаётся машинным). */
+const NEXT_ACTION_SEVERITY_RU: Record<string, string> = { stop: 'стоп', warn: 'внимание', info: 'инфо' };
+
+/** Короткие строки-сводка для UI/отчёта: `1. [стоп] Заголовок — действие`. */
 export function armDiagNextActionsSummary(actions: ArmDiagNextAction[] | null | undefined): string[] {
   const list = Array.isArray(actions)
     ? actions.filter(
@@ -517,5 +520,7 @@ export function armDiagNextActionsSummary(actions: ArmDiagNextAction[] | null | 
       )
     : [];
   if (list.length === 0) return ['Действий по диагностике нет — явных приоритетов не найдено.'];
-  return [...list].sort(compareActions).map((a, i) => `${i + 1}. [${a.severity}] ${a.title} — ${a.actionLabel}`);
+  return [...list]
+    .sort(compareActions)
+    .map((a, i) => `${i + 1}. [${NEXT_ACTION_SEVERITY_RU[a.severity] || a.severity}] ${a.title} — ${a.actionLabel}`);
 }

@@ -66,7 +66,8 @@ describe('Arm movement hub UI', () => {
     fireEvent.click(screen.getByRole('button', { name: /Середина/ }));
     fireEvent.change(screen.getByLabelText('Деталь срыва'), { target: { value: 'открывают пальцы' } });
     fireEvent.click(screen.getByRole('button', { name: /Снапшот текущего/ }));
-    expect(document.body.textContent).toContain('движение: фаза mid');
+    expect(document.body.textContent).toContain('движение: фаза середина');
+    expect(document.body.textContent).not.toContain('движение: фаза mid');
     fireEvent.change(screen.getByLabelText('Деталь срыва'), { target: { value: 'другое' } });
     fireEvent.click(screen.getByRole('button', { name: /Загрузить/ }));
     expect((screen.getByLabelText('Деталь срыва') as HTMLInputElement).value).toBe('открывают пальцы');
@@ -77,6 +78,7 @@ describe('Arm movement hub UI', () => {
     fireEvent.click(screen.getByRole('button', { name: /Где сыпешься/ }));
     fireEvent.click(screen.getByRole('button', { name: /Середина/ }));
     fireEvent.click(screen.getByRole('button', { name: /Коррекция/ }));
-    expect(document.body.textContent).toContain('Фаза схватки: mid');
+    expect(document.body.textContent).toContain('Фаза схватки: середина');
+    expect(document.body.textContent).not.toContain('Фаза схватки: mid');
   });
 });

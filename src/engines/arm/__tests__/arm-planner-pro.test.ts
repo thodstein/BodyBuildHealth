@@ -480,7 +480,8 @@ describe('arm-planner PRO: каталог и CSV', () => {
     const csv = buildArmPlanCsv(plan);
     expect(csv.charCodeAt(0)).toBe(65279);
     expect(csv).toContain('"Неделя";"Блок";"Фаза"');
-    expect(csv).toContain('"TableHeavy"');
+    expect(csv).toContain('"Стол — тяж"');
+    expect(csv).not.toContain('"TableHeavy"');
     const mutated = JSON.parse(JSON.stringify(plan));
     mutated.weeks[0].sessions[0].exercises[0].comment = '=SUM(A1)';
     const csv2 = buildArmPlanCsv(mutated);

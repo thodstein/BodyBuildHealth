@@ -295,11 +295,12 @@ describe('APK-контролы ARM (source-guard)', () => {
     expect(ctor).toContain("!nm.includes('ориентир')");
   });
 
-  it('нет inline overflow:hidden в ARM TSX (mobile-рул styles.css делает visible) — скрытие классами', () => {
+  it('нет inline overflow:hidden/whiteSpace:nowrap в ARM TSX (mobile-рулы styles.css делают visible/normal) — классами', () => {
     for (const { file, code } of SOURCES) {
       expect(code, `${file}: inline overflow hidden`).not.toMatch(
         /(?:overflow|overflowX|overflowY)\s*:\s*['"]hidden['"]/,
       );
+      expect(code, `${file}: inline whiteSpace nowrap`).not.toMatch(/whiteSpace\s*:\s*['"]nowrap['"]/);
     }
     expect(DESIGN_CSS).toMatch(/\.ad-sheet-card\s*\{[\s\S]*?overflow:\s*hidden/);
   });

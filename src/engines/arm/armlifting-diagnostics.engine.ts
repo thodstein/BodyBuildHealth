@@ -117,6 +117,15 @@ const IMPLEMENT_LABEL: Record<string, string> = {
   saxon_medley: 'Saxon 2×5 medley',
 };
 
+/** Русские подписи уровня и пола для HTML/CSV-экспорта (значения полей не меняем). */
+const ARMLIFT_ROW_LEVEL_RU: Record<string, string> = {
+  none: 'факт',
+  base: 'базовый',
+  comp: 'соревновательный',
+  elite: 'элита',
+};
+const ARMLIFT_SEX_RU: Record<string, string> = { male: 'мужской', female: 'женский' };
+
 function lvlOf(pct: number | null): ArmliftRow['level'] {
   if (pct == null) return 'none';
   if (pct >= 90) return 'elite';
@@ -632,7 +641,7 @@ export function buildArmliftingHtml(data: ArmliftExportData): string {
         '</td><td>' +
         esc(x.scorePct != null ? x.scorePct + '%' : '—') +
         '</td><td>' +
-        esc(x.level === 'none' ? 'факт' : x.level) +
+        esc(ARMLIFT_ROW_LEVEL_RU[x.level] || x.level) +
         '</td><td>' +
         esc(x.attempts.length ? x.attempts.join('/') : '—') +
         '</td><td>' +
@@ -652,7 +661,7 @@ export function buildArmliftingHtml(data: ArmliftExportData): string {
     '<h1>Армлифтинг-диагностика — ' +
     esc(data.date) +
     '</h1><div class="meta">Пол: ' +
-    esc(data.sex) +
+    esc(ARMLIFT_SEX_RU[String(data.sex || '').toLowerCase()] || data.sex) +
     ' · снарядов: ' +
     r.filled +
     (r.avgPct != null ? ' · среднее ' + esc(r.avgPct) + '%' : '') +
@@ -695,7 +704,16 @@ export function buildArmliftingHtml(data: ArmliftExportData): string {
 export function buildArmliftingCsv(data: ArmliftExportData): string {
   const head = 'implement;label;value;wr_pct;level;attempts';
   const lines = data.report.rows.map((x) =>
-    [x.implement, x.label, x.display, x.scorePct ?? '', x.level, x.attempts.join('/')].map(csvCell).join(';'),
+    [
+      IMPLEMENT_LABEL[x.implement] || x.implement,
+      x.label,
+      x.display,
+      x.scorePct ?? '',
+      ARMLIFT_ROW_LEVEL_RU[x.level] || x.level,
+      x.attempts.join('/'),
+    ]
+      .map(csvCell)
+      .join(';'),
   );
   const verdict = 'verdict;' + csvCell(data.report.verdict);
   const recipe = data.report.prescription ? '\nprescription;' + csvCell(data.report.prescription) : '';

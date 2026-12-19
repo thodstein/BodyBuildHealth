@@ -5,6 +5,7 @@
  */
 import type { ArmliftSpecWeek } from './armlift-correction.engine';
 import { icsFoldLine, icsProperty } from '../ics-format';
+import { ARM_IMPLEMENT_LABEL, ARM_MUSCLE_RU } from './arm-types';
 
 /** TEXT-значение ICS: CRLF/CR нормализуем в LF (дальше icsProperty экранирует в \\n). */
 function icsText(v: unknown): string {
@@ -76,10 +77,11 @@ export function buildArmliftIcs(
     const dt = toDateStr(mondayOfWeek(ref, weekNum - 1));
     const targetSets = safeW.targetSets && typeof safeW.targetSets === 'object' ? safeW.targetSets : {};
     const sets = Object.entries(targetSets)
-      .map(([k, v]) => `${k} ${v}×`)
+      .map(([k, v]) => `${ARM_MUSCLE_RU[k] || k} ${v}×`)
       .join(', ');
     const summary = `${title}: нед ${weekNum} — ${sets || safeW.volume || 'техника'}`;
-    const desc = `${safeW.target ?? ''}${opts.implement ? `\nСнаряд: ${opts.implement}` : ''}${safeW.detail ? `\n${safeW.detail}` : ''}`;
+    const implLabel = opts.implement ? ARM_IMPLEMENT_LABEL[opts.implement] || opts.implement : '';
+    const desc = `${safeW.target ?? ''}${implLabel ? `\nСнаряд: ${implLabel}` : ''}${safeW.detail ? `\n${safeW.detail}` : ''}`;
     const uidWeek = String(safeW.week ?? '').replace(/[^A-Za-z0-9_-]/g, '') || '1';
     return [
       'BEGIN:VEVENT',

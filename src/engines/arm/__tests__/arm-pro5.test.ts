@@ -316,6 +316,12 @@ describe('arm-pro5 platform rules (P2)', () => {
     expect(LADDER_SCALE_NOTE).not.toContain('RT — действующий WR');
     expect(platformRuleFor('nope')).toBeUndefined();
   });
+  it('platformRuleFor: алиасы ключей UI/каталога (raptor_175, fat_gripz) резолвятся', () => {
+    expect(platformRuleFor('raptor_175')?.implement).toBe('raptor_1h');
+    expect(platformRuleFor('fat_gripz')?.implement).toBe('fat_gripz_doh');
+    expect(platformRuleFor('blue_fat_gripz')?.implement).toBe('fat_gripz_doh');
+    expect(platformRuleFor('raptor_175')?.wrNote).toBe(platformRuleFor('raptor_1h')?.wrNote);
+  });
   it('LMS-канон: 60с, без лимита попыток, шаг — эвристика приложения; лесенка только вверх', () => {
     expect(LMS_RULES_2026).toContain('60с');
     expect(LMS_RULES_2026).toMatch(/эвристика приложения/);

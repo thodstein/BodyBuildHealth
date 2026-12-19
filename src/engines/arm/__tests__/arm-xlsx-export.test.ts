@@ -10,7 +10,7 @@ import * as XLSXNS from 'xlsx';
 import { buildArmXlsxBuffer, buildArmXlsxHtml, downloadArmXlsx } from '../arm-xlsx-export';
 import { ArmPlanExportBlockedError } from '../arm-export.engine';
 import { armExerciseWhy } from '../arm-exercise-why';
-import { ARM_METHODOLOGY_PRINCIPLES } from '../arm-methodology';
+import { ARM_EVIDENCE_LEVEL_RU, ARM_METHODOLOGY_PRINCIPLES } from '../arm-methodology';
 import type { ArmExercise, ArmPlan, ArmSession, ArmWeek } from '../arm-types';
 
 const XLSX: any = (XLSXNS as any).default || XLSXNS;
@@ -161,7 +161,7 @@ describe('buildArmXlsxBuffer: листы, заголовки, строки', () 
       'RIR',
       'Вес кг',
       'Темп',
-      'Hold с',
+      'Холд с',
       'Комментарий',
     ]);
     // 2 упражнения + 1 упражнение + 2 упражнения = 5 строк + заголовок
@@ -169,10 +169,10 @@ describe('buildArmXlsxBuffer: листы, заголовки, строки', () 
 
     expect(plan[1]).toEqual([
       1,
-      'accumulation',
+      'накопление',
       'День 1 · Upper',
       'Сгибание кисти',
-      'wrist_flexors',
+      'Сгибатели кисти (cup)',
       4,
       '8-12',
       2,
@@ -199,7 +199,7 @@ describe('buildArmXlsxBuffer: листы, заголовки, строки', () 
     expect(plan[3][2]).toBe('День 2 · Grip');
     expect(plan[3][3]).toBe('Неизвестное упражнение');
     expect(plan[4][0]).toBe(2);
-    expect(plan[4][1]).toBe('intensification');
+    expect(plan[4][1]).toBe('интенсификация');
     expect(plan[5][0]).toBe(2);
     expect(plan[5][8]).toBe(85);
   });
@@ -256,7 +256,7 @@ describe('buildArmXlsxBuffer: листы, заголовки, строки', () 
       expect(meth[i + 1][0]).toBe(p.title);
       expect(meth[i + 1][1]).toBe(p.text);
       expect(meth[i + 1][2]).toBe(p.source);
-      expect(meth[i + 1][3]).toBe(p.level);
+      expect(meth[i + 1][3]).toBe(ARM_EVIDENCE_LEVEL_RU[p.level]);
     });
     const all = meth.flat().join('\n');
     expect(all).toContain('PMID 33996446');

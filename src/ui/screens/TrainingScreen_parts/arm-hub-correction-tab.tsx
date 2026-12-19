@@ -19,7 +19,7 @@ import {
 } from '../../../engines/arm/arm-correction-pro2.engine';
 import { simulateArmInjection } from '../../../engines/arm/arm-simulator.engine';
 import { AdSec, AdBtn, AdBanner } from './arm-design-system';
-import { WP_LABEL_SHORT, armExerciseRu, causeRu, subGroupRu } from './arm-hub-shared';
+import { WP_LABEL_SHORT, armExerciseRu, causeRu, subGroupRu, matchPhaseRu } from './arm-hub-shared';
 
 const FAILURE_POINTS = [
   { id: '', label: '— без фазы' },
@@ -122,7 +122,7 @@ export function HubCorrectionTab({ H }: { H: any }) {
         {waveChips}
         {mvPhase ? (
           <div className="ad-muted" data-arm="correction-matchphase">
-            Фаза схватки: {mvPhase} — топ-3 получит +4 точкам фазы.
+            Фаза схватки: {matchPhaseRu(mvPhase)} — топ-3 получит +4 точкам фазы.
           </div>
         ) : null}
         {angleSuggest}
@@ -141,7 +141,7 @@ export function HubCorrectionTab({ H }: { H: any }) {
       {waveChips}
       {mvPhase ? (
         <div className="ad-muted" data-arm="correction-matchphase">
-          Фаза схватки: {mvPhase} — топ-3 получил +4 точкам фазы (метка «точка слабой фазы» в причинах).
+          Фаза схватки: {matchPhaseRu(mvPhase)} — топ-3 получил +4 точкам фазы (метка «точка слабой фазы» в причинах).
         </div>
       ) : null}
       {angleSuggest}
@@ -274,7 +274,6 @@ export function HubCorrectionTab({ H }: { H: any }) {
                               fontSize: 11,
                               fontWeight: 800,
                               color: pref ? 'var(--ad-c-blue)' : 'var(--ad-text)',
-                              whiteSpace: 'nowrap',
                               flexShrink: 0,
                             }}
                           >

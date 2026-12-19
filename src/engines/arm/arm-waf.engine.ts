@@ -26,6 +26,18 @@ export type WafAgeGroup =
 
 export type WafParaClass = 'none' | 'PID' | 'PIU' | 'PIDH' | 'PIUH' | 'VI' | 'HI' | 'CPD' | 'CPU';
 
+/** Человекочитаемые названия возрастных групп WAF (официальные имена категорий). */
+export const WAF_AGE_GROUP_RU: Record<WafAgeGroup, string> = {
+  subjunior: 'Sub-Junior (14–15)',
+  junior: 'Junior (16–18)',
+  youth23: 'Youth 23 (19–23)',
+  senior: 'Senior',
+  master40: 'Master 40+',
+  grandmaster50: 'Grand Master 50+',
+  sgrandmaster60: 'Senior Grand Master 60+',
+  ssgrandmaster70: 'Super Senior Grand Master 70+',
+};
+
 export interface WafClassInfo {
   label: string; // '85' | '+110' | '70+' | 'Open'
   ceilingKg: number; // верхняя граница (Infinity для открытой)

@@ -15,9 +15,10 @@
  * при недоступности хранилища/Blob-URL честно возвращает `false`. Гейт экспорта — тот же
  * `assertArmPlanExportable`, что у print/ICS/CSV (safety-`blocked[]` и `errors[]`).
  */
-import type { ArmExercise, ArmPlan, ArmSession, ArmWeek } from './arm-types';
+import { ARM_MUSCLE_RU, type ArmExercise, type ArmPlan, type ArmSession, type ArmWeek } from './arm-types';
 import { armExerciseWhy } from './arm-exercise-why';
-import { ARM_METHODOLOGY_PRINCIPLES } from './arm-methodology';
+import { ARM_EVIDENCE_LEVEL_RU, ARM_METHODOLOGY_PRINCIPLES } from './arm-methodology';
+import { ARM_SESSION_TAG_LABEL } from './arm-day-types';
 import { ARM_EXERCISES } from '../../core/exercise-catalog-arm';
 import { assertArmPlanExportable } from './arm-export.engine';
 import { saveBlobApk, saveTextFileApk } from '../../core/apk-share';
@@ -25,6 +26,25 @@ import { saveBlobApk, saveTextFileApk } from '../../core/apk-share';
 const NO_DATA = 'нет данных';
 /** Формульный префикс Excel/Sheets (OWASP: = + - @, а также TAB/CR/LF). */
 const FORMULA_PREFIX = /^[=+\-@\t\r\n]/;
+
+const XLSX_PHASE_RU: Record<string, string> = {
+  accumulation: 'накопление',
+  intensification: 'интенсификация',
+  deload: 'делод',
+  peaking: 'пик',
+};
+function xlsxLabel(map: Record<string, string>, value: unknown): string {
+  const raw = String(value ?? '');
+  if (!raw) return '';
+  return Object.prototype.hasOwnProperty.call(map, raw) ? map[raw] : raw;
+}
+function xlsxSessionTag(tag: unknown): string {
+  const raw = String(tag ?? '').trim();
+  if (!raw) return '';
+  if (Object.prototype.hasOwnProperty.call(ARM_SESSION_TAG_LABEL, raw)) return ARM_SESSION_TAG_LABEL[raw];
+  if (raw.toLowerCase() === 'test') return 'Тест';
+  return raw;
+}
 
 /** Безопасная часть имени файла: [A-Za-z0-9_.-], остальное → '-', пустое → 'plan'. */
 function safeFilePart(v: unknown, maxLen = 64): string {
@@ -53,7 +73,7 @@ const PLAN_HEADER = [
   'RIR',
   'Вес кг',
   'Темп',
-  'Hold с',
+  'Холд с',
   'Комментарий',
 ] as const;
 
@@ -82,7 +102,7 @@ function repsOf(ex: ArmExercise): string | number {
 
 function sessionLabel(sess: ArmSession): string {
   const day = sess?.day !== undefined && sess?.day !== null ? `День ${sess.day}` : '';
-  const tag = String(sess?.sessionTag || '').trim();
+  const tag = xlsxSessionTag(sess?.sessionTag);
   if (day && tag) return `${day} · ${tag}`;
   return day || tag;
 }
@@ -107,10 +127,10 @@ function buildPlanRows(plan: ArmPlan): (string | number)[][] {
         rows.push(
           [
             wk.week,
-            wk.phase,
+            xlsxLabel(XLSX_PHASE_RU, wk.phase),
             sessionLabel(sess),
             ex?.name || '',
-            ex?.muscle || '',
+            xlsxLabel(ARM_MUSCLE_RU, ex?.muscle),
             ex?.sets ?? '',
             repsOf(ex),
             ex?.rir ?? '',
@@ -152,7 +172,7 @@ function buildExerciseRows(plan: ArmPlan): (string | number)[][] {
           [
             name || id || NO_DATA,
             id,
-            ex?.muscle || '',
+            xlsxLabel(ARM_MUSCLE_RU, ex?.muscle),
             why?.what || NO_DATA,
             why?.why || NO_DATA,
             why?.mistakes || NO_DATA,
@@ -172,7 +192,7 @@ function buildMethodologyRows(): (string | number)[][] {
   const rows: (string | number)[][] = [METHODOLOGY_HEADER.map(safeXlsxCell)];
   const principles = Array.isArray(ARM_METHODOLOGY_PRINCIPLES) ? ARM_METHODOLOGY_PRINCIPLES : [];
   for (const p of principles) {
-    rows.push([p.title, p.text, p.source, p.level].map(safeXlsxCell));
+    rows.push([p.title, p.text, p.source, xlsxLabel(ARM_EVIDENCE_LEVEL_RU, p.level)].map(safeXlsxCell));
   }
   return rows;
 }
@@ -269,7 +289,7 @@ export function buildArmXlsxHtml(plan: ArmPlan): string {
   assertArmPlanExportable(plan);
   const weeksCount = Array.isArray(plan?.weeks) ? plan.weeks.length : 0;
   const title = `Арм-план ${escHtml(plan?.pattern?.name || plan?.pattern?.id || '')} · ${weeksCount} нед — ${new Date().toLocaleDateString('ru-RU')}`;
-  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><style>table{border-collapse:collapse} td{vertical-align:top}</style></head><body><h2 style="font-family:Arial">${title}</h2><h3>План</h3>${excelTable(buildPlanRows(plan))}<h3>Упражнения</h3>${excelTable(buildExerciseRows(plan))}<h3>Методика</h3>${excelTable(buildMethodologyRows())}<p style="font-size:9px;color:#6b7280">BodyBuildHealth · ARM · ${escHtml(plan?.pattern?.id || 'plan')} · ${weeksCount} нед</p></body></html>`;
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><style>table{border-collapse:collapse} td{vertical-align:top}</style></head><body><h2 style="font-family:Arial">${title}</h2><h3>План</h3>${excelTable(buildPlanRows(plan))}<h3>Упражнения</h3>${excelTable(buildExerciseRows(plan))}<h3>Методика</h3>${excelTable(buildMethodologyRows())}<p style="font-size:9px;color:#6b7280">BodyBuildHealth · ARM · ${escHtml(plan?.pattern?.name || plan?.pattern?.id || 'plan')} · ${weeksCount} нед</p></body></html>`;
 }
 
 /**

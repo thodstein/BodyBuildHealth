@@ -326,7 +326,7 @@ describe('arm-diag-next-actions: пробелы данных, детермини
     });
     const lines = armDiagNextActionsSummary(actions);
     expect(lines).toHaveLength(actions.length);
-    expect(lines[0]).toContain('1. [stop]');
+    expect(lines[0]).toContain('1. [стоп]');
     expect(lines[0]).toContain('Стоп');
     expect(lines.join('\n')).toContain('ACWR');
     expect(lines.join('\n')).toContain('зона «опасно»');

@@ -2855,3 +2855,135 @@ id/поля/`data-*` хуки не менялись):
   поза без источников; BB-секция `MacrocyclePanel`; raw-hex литералы в
   определениях токенов `arm-design.css` (guard — TSX); canvas `#000` — 2
   разрешённых исключения.
+
+## 30. Волна 19: локализация экспорта/печати (HTML/CSV/XLSX/MD/ICS), хаб и a11y, алиасы правил (2026-12-19)
+
+База — коммит `a1951feda` (марка волны 18; сама волна 18 — `8ac803521`). Волна 19 —
+**в рабочем дереве, не закоммичена**. 33 файла: 10 движков, 10 engine-тестов,
+8 UI-файлов, 5 UI-тестов (4 изменённых + 1 новый). Субагенты `worker`/`reviewer`/
+`verifier` в этой сессии были недоступны (лимит провайдера OpenCode Go на
+субагентские вызовы — 2 `explore` завершились ошибкой лимита), поэтому разведка
+экспорта (1 успешный `explore`) и реализация/проверки выполнены лидом напрямую;
+протокол проверок (type-check, полные сьюты, markers, Prettier, diff-check,
+браузерный QA) соблюдён.
+
+### 30.1. Что сделано
+
+**A. Экспорт/печать/отчёты — русские подписи вместо сырых enum/id:**
+
+- `arm-export.engine.ts`:
+  - HTML-печать: чипы шапки (`level`, `discipline`, `technique` → RU), штамп
+    плана — `pattern.name || pattern.id`, `workingAngle.direction` → RU
+    (`к мизинцу/к середине/к большому`), `hold Nс` → `холд Nс`, `sessionTag` в
+    заголовке сессии → `ARM_SESSION_TAG_LABEL` (`test/Test` → «Тест», неизвестный —
+    как есть), уровень finding (`ok/warn/critical` → норма/внимание/критично),
+    фаза движения схватки (`setup/readygo/start/mid/pin`), `benchLevel` → RU,
+    уровень доказательности блока «Методика» — `ARM_EVIDENCE_LEVEL_RU`;
+  - PRO-сводка: WAF-возраст (`WAF_AGE_GROUP_RU`), слабая рука (левая/правая),
+    подгонка цикла (`fit`) и тейпер-пресет, CoC-уровни через `COC_RU`
+    («рабочая … → челлендж …»), снаряд помоста через `ARM_IMPLEMENT_LABEL`;
+  - ICS: `sessionTag` в SUMMARY (UID `-Test` оставлен машинным);
+  - CSV: фаза (`ARM_COACH_REPORT_PHASE_RU`), `sessionTag`, мышца
+    (`ARM_MUSCLE_RU`);
+  - Markdown coach-report: `tableKind` → умеренная/тяжёлая/стресс, `sessionTag`
+    → RU, severity рекомендаций → `[СТОП]/[ВНИМАНИЕ]/[ИНФО]`, источник
+    рекомендации → человекочитаемый (`EXPORT_REC_SOURCE_RU`, неизвестный — как
+    есть), статус валидации → ок/предупреждения/заблокирован/невалиден,
+    «Класс N · SFR» вместо «Tier N», убраны сырые дубли в скобках
+    (`(intermediate)`, `(band)`, `(pattern.id)`).
+- `arm-xlsx-export.ts`: фаза/мышца/тег сессии/уровень методики по-русски,
+  колонка «Холд с», футер HTML-XLS — имя паттерна.
+- `armlifting-diagnostics.engine.ts`: HTML/CSV-экспорт — уровень (`none/base/
+  comp/elite`) и пол по-русски; в CSV снаряд через `IMPLEMENT_LABEL`.
+- `armlift-ics.engine.ts`: мышцы в SUMMARY через `ARM_MUSCLE_RU`, «Снаряд:» через
+  `ARM_IMPLEMENT_LABEL`.
+- `arm-macrocycle.engine.ts`: `description` блока и rationale — `ARM_MACRO_PHASE_LABEL_RU` (база (гипертрофия)/сила/пик/переход).
+- `arm-methodology.ts`: экспортируемая `ARM_EVIDENCE_LEVEL_RU` (единая карта с
+  панелью правил; `arm-rulebook-panel.tsx` переведён на неё — дубль удалён).
+- `arm-waf.engine.ts`: экспортируемая `WAF_AGE_GROUP_RU`; используется в
+  PRO-сводке/печати, rationale `arm-pro-integration.engine.ts` и WAF-карточке
+  `ArmAutoConstructor.tsx` (`WAF senior` → `WAF Senior` и т.д.).
+
+**B. Хаб/UI, a11y, guard:**
+
+- `arm-hub-panels.tsx`: подзаголовок героя переписан («6 вкладок: хват · сила ·
+  кисть/ротация · давление · сухожилия и восстановление · коррекция — замеры,
+  VBT, F/t (F100/F500), бенчмарки, утомление и сухожильный ACWR» — без «табов» и
+  старой англ. мешанины); чип-тег «Стол …% (3/2/1) · Сухожилия …/… · WAF …кг»;
+  «Сухожилия: …» в приоритетах; фаза движения в сценариях — `matchPhaseRu`.
+- `arm-hub-shared.ts`: `ARM_SUBGROUP_RU` покрывает все `substitutionGroup`
+  каталога ARM + `test`/`endurance_iso`; добавлены `MATCH_PHASE_RU` и
+  `matchPhaseRu`.
+- `arm-hub-correction-tab.tsx`: «Фаза схватки: …» через `matchPhaseRu`.
+- Убраны inline `whiteSpace: 'nowrap'` в ARM TSX (`arm-hub-correction-tab.tsx`,
+  `arm-hub-pick.tsx` ×2, `ArmliftingDiagnosticsHub.tsx` ×3) — на мобильном
+  глобальный рул `styles.css` всё равно делал их `normal`; теперь перенос
+  штатный. `arm-apk-controls.test.ts`: guard расширен на inline
+  `whiteSpace: 'nowrap'` (рядом с `overflow: hidden`).
+- `ArmAutoConstructor.tsx`: `e.preventDefault()` в Space/Enter выбора сплита и
+  цикла (Space не прокручивает страницу); WAF-карточка — `WAF_AGE_GROUP_RU`.
+- `OrthoScreenCard.tsx`: «Прошлый скрининг подгружается автоматически» (убрано
+  имя localStorage-ключа `he_ortho_screen_v1` из текста).
+- `arm-diag-next-actions.engine.ts`: `armDiagNextActionsSummary` — русские
+  токены severity `[стоп]/[внимание]/[инфо]` (поле `severity` машинное).
+
+**C. Данные правил:**
+
+- `arm-pro5-platform-rules.engine.ts`: `platformRuleFor` резолвит алиасы ключей
+  UI/каталога (`raptor_175`/`raptor` → `raptor_1h`, `fat_gripz`/`blue_fat_gripz`
+  → `fat_gripz_doh`); правила, числа WR и скоринг не менялись.
+
+**D. Тесты.** Обновлены 10 engine-тестов (`arm-coach-report`, `arm-cycle-r6`,
+`arm-diag-next-actions`, `arm-export`, `arm-planner-pro`, `arm-pro-integration`,
+`arm-pro5` (+ новый тест алиасов), `arm-xlsx-export`, `armlift-ics`,
+`armlifting-hub`) и 4 UI-теста (`arm-apk-controls` — guard на `nowrap`,
+`arm-diagnostics-hub`, `arm-hub-next-actions-2026-12`, `arm-movement-hub`);
+добавлен `__tests__/arm-hub-labels-2026-12.test.ts` (покрытие `ARM_SUBGROUP_RU`
+по каталогу ARM + `test`/`endurance_iso`, `matchPhaseRu`). Часть остатков §29.3
+закрыта: `subGroupRu`/`test`, `OrthoScreenCard` `he_ortho_screen_v1`,
+`nextSummary` severity-токены, inline `nowrap`.
+
+### 30.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` (полный) | **160 файлов / 2255 тестов, EXIT=0** (`arm_w19_eng_full.log`) |
+| полный ARM UI (arm-* + armlifting-* + apk-arm-pack + macrocycle-panel) | **84 файла / 714 тестов, EXIT=0** (`arm_w19_ui_full.log`) |
+| `npm run type-check` | **EXIT=0** (`arm_w19_tc1.log`, `arm_w19_tc2.log`) |
+| `npm run verify:apk-design` | **OK** (`[check-apk-markers] OK`) |
+| Prettier / `git diff --check` | **All matched files use Prettier code style** (33 наших файла) / **0** |
+| точечные прогоны в ходе работы | 23 engine-файла / 444 теста (после фиксов — 1 файл/4, EXIT=0); 22 UI-файла → после фиксов 5 UI-файлов / 101 тест, EXIT=0 |
+| визуальный QA (chrome-devtools, Vite dev, 390×844 touch) | ARM-хаб: корень найден, `docW=390`, вылетов 0, тач-целей <44 px в корне 0; подзаголовок «6 вкладок: …», тег-чип «Стол 0% (3/2/1) · Сухожилия —/— · WAF 80кг»; `6 табов`/`Table `/`Tendon `/`Fatigue` в тексте отсутствуют; консоль — только внешние Supabase 402/WS (сеть среды). 1440×900: страница перезагрузилась на home, `docW=1440`, вылетов 0 (CSS хаба в волне не менялся; 1440-QA конструктора — волна 18) |
+| субагенты | `explore` по экспорту — успешно; 2 `explore` + dispatch-канал субагентов упали на лимите провайдера (OpenCode Go weekly) → реализация, тесты и проверки сделаны лидом; `reviewer`/`verifier` субагентами не запускались |
+| APK debug сборка/smoke | локально невозможно (нет java/gradle/ANDROID_HOME); CI не запускался |
+
+### 30.3. Остаток и риски
+
+- **Волна 19 не закоммичена** (рабочее дерево); пуш и CI не запускались.
+- **Экспорт — остаточное**: свободный текст движков (`rationale`, `comment`,
+  `note` из `arm-builder.engine.ts`/`arm-pro-integration.engine.ts`) всё ещё
+  содержит англ. токены (`Table sessions: …`, `fit`, `Warmup-блок`,
+  `Contest-sim`, `RFD speed`, `CoC: work` и т.п.), которые попадают в `.rat`
+  печати, ICS DESCRIPTION и MD; `arm-annual.ts` `UserWeek.name/focus` =
+  `sessionTag` (машинное поле программы) не менялось; `arm-diagnostics-export.
+  engine.ts` (HTML/CSV «Диагностики движения», вызывается из `ArmDiagnosticsHub`)
+  — значения `level`/`technique`/`cause`/`weakPoint`/`matchPhase` пока сырые;
+  CSV-заголовки/ключи экспорта (`weak_point;label;…`, `implement;label;…`)
+  оставлены машинными; доменные латинские термины `RIR`, `RPE`, `WR`, `WAF`,
+  `Ready…Go`, `CoC`, `SFR`, `TUT`, `Bench`, `LMS`/`Last-man-standing` оставлены;
+  неизвестные теги/статусы — fallback «как есть» (by design).
+- **UI — остаточное**: `keyJoint` в `ARM_BIOMECH` (`arm-biomechanics.engine.ts`)
+  — смешанные рус/англ. анатомические фразы (`лучезапястный flexion …`),
+  показываются в `arm-hub-tabs1/tabs2/correction-tab` — не переписывались;
+  `WAF_AGE_GROUP_RU` использует официальные англ. имена категорий WAF
+  (Senior/Master/…); `arm-matchup` `note` и `mp.note` не проверялись на англ.
+  токены; `arm-hub-panels.tsx` по-прежнему содержит доменные `VBT`, `F/t`,
+  `F100/F500`, `ACWR`, `MEV/MAV/MRV`, `WAF` как принятые аббревиатуры.
+- **Правила/данные** (без изменений с волны 18): `pinch_block` — обобщённый блок
+  хаба (80/45), не IronMind Block; смешанная шкала `%WR` (RT Ж 80.0 — AUSA
+  класс-лидерборд при IronMind 77.2); `PLATFORM_RULES_2026` в UI пока не
+  подключён (алиасы ключей готовы); Flights & Rounds, medley-скоринг и
+  хост-лимиты Super Series — осознанные ограничения модели.
+- **Процесс**: `reviewer`/`verifier` субагентами не прогонялись из-за лимита
+  провайдера; при сбросе лимита желателен независимый повторный проход. APK
+  smoke — только через CI. Чужие WIP-файлы в общем дереве не тронуты.

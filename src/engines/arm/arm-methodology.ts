@@ -16,6 +16,19 @@ export interface ArmMethodologyPrinciple {
   level: 'SR/MA' | 'RCT' | 'observational' | 'practice';
 }
 
+/** Русские подписи уровней доказательности (печать/экспорт и панель правил);
+ *  неизвестный уровень остаётся как есть. */
+export const ARM_EVIDENCE_LEVEL_RU: Record<string, string> = {
+  'SR/MA': 'обзор/метаанализ',
+  RCT: 'РКИ',
+  observational: 'наблюдательное',
+  practice: 'практика',
+  review: 'обзор',
+  systematic_review: 'систематический обзор',
+  cohort: 'когорта',
+  cross_sectional: 'поперечное',
+};
+
 export const ARM_METHODOLOGY_PRINCIPLES: ArmMethodologyPrinciple[] = [
   {
     id: 'specificity-technique',

@@ -20,11 +20,21 @@ describe('armlift-ics ROUND-10', () => {
     expect((body.match(/BEGIN:VEVENT/g) || []).length).toBe(spec.length);
     expect(body).toContain('DTSTART;VALUE=DATE:20260921');
     expect(body).toMatch(/SUMMARY:Тест: нед 1/);
-    expect(body).toContain('Снаряд: saxon_bar');
+    expect(body).toContain('Снаряд: Saxon Bar');
   });
 
   it('ICS-экранирование: запятые/точки с запятой/переводы строк в note', () => {
-    const ics = buildArmliftIcs([{ week: 1, focus: 'x', target: 'а, б; в', volume: '3×', targetSets: { thumb: 3 }, dayMap: { thumb: 'Пн' }, detail: 'строка1\nстрока2' }]);
+    const ics = buildArmliftIcs([
+      {
+        week: 1,
+        focus: 'x',
+        target: 'а, б; в',
+        volume: '3×',
+        targetSets: { thumb: 3 },
+        dayMap: { thumb: 'Пн' },
+        detail: 'строка1\nстрока2',
+      },
+    ]);
     const body = ics as string;
     expect(body).toContain('а\\, б\\; в');
     expect(body).toContain('строка1\\nстрока2');

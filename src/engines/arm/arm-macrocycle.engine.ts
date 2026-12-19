@@ -4,6 +4,14 @@
  */
 export type ArmMacroPhase = 'hypertrophy' | 'strength' | 'peaking' | 'transition';
 
+/** Русские подписи фаз макроцикла (описание блока и rationale). */
+const ARM_MACRO_PHASE_LABEL_RU: Record<string, string> = {
+  hypertrophy: 'база (гипертрофия)',
+  strength: 'сила',
+  peaking: 'пик',
+  transition: 'переход',
+};
+
 export interface ArmMacroBlock {
   phase: ArmMacroPhase;
   weeks: number;
@@ -97,7 +105,12 @@ export function buildArmMacrocycle(input: {
 
   for (const ph of fixed) {
     if (ph.weeks <= 0) continue;
-    blocks.push({ phase: ph.phase, weeks: ph.weeks, weekOffset: offset, description: `${ph.phase} ${ph.weeks} нед` });
+    blocks.push({
+      phase: ph.phase,
+      weeks: ph.weeks,
+      weekOffset: offset,
+      description: `${ARM_MACRO_PHASE_LABEL_RU[ph.phase] || ph.phase} ${ph.weeks} нед`,
+    });
     offset += ph.weeks;
   }
 
@@ -145,10 +158,7 @@ export function buildArmMacrocycle(input: {
     totalWeeks: total,
     rationale: [
       `Арм-макро ${total} нед: ${blocks
-        .map(
-          (b) =>
-            `${({ hypertrophy: 'база (гипертрофия)', strength: 'сила', peaking: 'пик', transition: 'переход' } as Record<string, string>)[String(b.phase)] || b.phase} ${b.weeks}н`,
-        )
+        .map((b) => `${ARM_MACRO_PHASE_LABEL_RU[String(b.phase)] || b.phase} ${b.weeks}н`)
         .join(' → ')}`,
     ],
   };

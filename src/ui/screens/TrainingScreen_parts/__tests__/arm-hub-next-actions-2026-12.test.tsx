@@ -56,7 +56,7 @@ describe('ArmDiagnosticsHub: wave 6 — «что делать дальше»', (
     expect(card.querySelectorAll('[data-arm="next-action-go"]').length).toBe(0);
     const summary = document.querySelector('[data-arm="hub-next-actions-summary"]');
     expect(summary).not.toBeNull();
-    expect(summary!.textContent).toContain('[info]');
+    expect(summary!.textContent).toContain('[инфо]');
   });
 
   it('safety-first: red flags + blocked/warnings плана → стоп первым, сводка и порядок', () => {
@@ -107,7 +107,7 @@ describe('ArmDiagnosticsHub: wave 6 — «что делать дальше»', (
     expect(card.textContent).toContain('Кондиционирование сухожилий');
     expect(card.textContent).toContain('Ось humerus high');
     const summary = document.querySelector('[data-arm="hub-next-actions-summary"]')!;
-    expect(summary.textContent).toContain('1. [stop]');
+    expect(summary.textContent).toContain('1. [стоп]');
     expect(summary.textContent).toContain('Стоп');
   });
 
