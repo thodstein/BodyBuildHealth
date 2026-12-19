@@ -3159,3 +3159,210 @@ W3 constructor UI, W4 bridge/keyJoint/export) + фиксы лида по `review
 - **Риск**: behavioral baseline плана при новых входах меняется намеренно
   (adaptive volume, MEV-кламп, exercise caps, ACWR-гейт); без новых входов
   поведение прежнее (byte-equal тесты в `arm-annual-forwarding`/`arm-data-wiring`).
+
+## 32. Волна 21: полное закрытие остатка ARM-планировщика (2026-12-20)
+
+Цель: закрыть весь оставшийся бэклог ARM из
+`docs/ARM-PLANNER-BACKLOG-2026-12-19.md` (P0–P3), включая находки ретро-аудита
+волны 19, и довести результат до production-готовности. Волна 20 закоммичена
+`2e334f86b` + доки `7c7a64483` и отправлена в `origin/main`; CI Pipeline и
+`android-apk` (build, `publish=false`) прошли успешно. Волна 21 — отдельный
+коммит `23129e157 (+ nav-фикс `8af104e85`)` (`117 (+1 nav +8 P3)` файлов) + доки
+`docs-коммит волны 21`.
+
+### 32.1. Что сделано
+
+**A. Платформа, имплементы, шкала WR (P1 #5–7, P3 #16):**
+- `ironmind_block` — отдельный имплемент (аддитивно; `pinch_block` остаётся
+  обобщённым блоком хаба 80/45): `ArmImplement`, `ARM_IMPLEMENT_LABEL`,
+  `PLATFORM_WR` (WR M 51.40 / Ж 31.55, Толонен 2018 / Робертс 2017),
+  `PLATFORM_RULES_2026` (IronMind live: 1 мин после вызова, без лимита попыток
+  в минуту, контроль 1 с до down-signal, thumbless запрещён, pin 15", ~параллель,
+  только мел; отличие от AUSA Blockbuster Pinch Block PDF), cue «1 с»/«Стойка 1с»
+  в `armlift-failure-modes`/`armlift-diagnosis` (только RT/Axle/Hub/ironmind_block;
+  `pinch_block` без 1 с), лестница/результат-импорт/коррекция/attempt timeline/
+  session rules, селектор помоста и UI-группа `GRIP_GROUPS` (`IronMind Block`).
+- Шкала `%WR`: `PLATFORM_WR.rolling_thunder.femaleKg` 80.0 → **77.2** (IronMind
+  WR Ж, Гайдученко 2012); AUSA W80+ Hafsa Mason 80.0 остаётся только в
+  `wrRef`/примечании как классовый лидерборд. Для internal-ориентиров
+  (`platformIsInternal`: saxon_bar, pinch_block, coc_gripper, grandfather_clock,
+  anvil, country_crush) UI/печать выводят «% ориентира»/«ориентир», не «%WR»
+  (`platformPctUnit`/`platformRefLabel`); числовые ориентиры не менялись.
+- `PLATFORM_RULES_2026`/`platformRuleFor` подключены к UI: секция «🏋️ Правила
+  снарядов 2026: IronMind / Armlifting USA» в `arm-rulebook-panel.tsx`
+  (`hook="platform-rules"`, чипы, карточка снаряда, статус шкалы, хват/тайминг/
+  попытки/рекорд/фолы/источник, без сырых id).
+- `arm-norms-table.engine.ts` — дублирование WAF-сетки уже устранено (канон
+  `arm-waf.engine.ts`, подтверждено `arm-waf-canon`/`arm-residual-p3`); код не
+  менялся.
+
+**B. Локализация (P1 #8–9, P3 #22):**
+- `arm-builder.engine.ts`: rationale/comment/note — `RFD-скорость`, `пережим`,
+  `негативы`, `🎯 Медли-фокус` через `ARM_IMPLEMENT_LABEL`/`PLATFORM_WR`, `Стол
+  3/2/1`, `Сессии за столом`, `кап сухожилий`, `Лимит сухожилий`, `Кросс-мезо`,
+  `синглы Ларратта`, `Блок разминки`, `Симуляция старта`, `Лестница` без raw id,
+  фит-подписи цикла, левая/правая, подписи дисциплины/техники/цели/уровня/фаз/
+  tableKind; sim-rationale фильтр `/Contest-sim|Симуляция старта/`.
+- `arm-pro-integration.engine.ts`: `fit` → RU-подписи (машинное
+  `ArmProSummary.cycle.fit` сохранено), разминка по типу, `слабая левая/правая`,
+  `Помост Rolling Thunder`, CoC-строки, `Плоская пирамида`, `Ось: риск
+  низкий/осторожный/высокий`, `Медли-ротация → Rolling Thunder`, Contest-sim/
+  RFD/Grip-RPE/autoreg display-строки; `weekContext` для спарринг-гейта.
+- `arm-matchup.engine.ts` — `note` полностью по-русски (`против`, `Высокая/
+  Низкая рука`, `контроль кисти`), машинные поля не тронуты.
+- `arm-annual.ts` — `UserWeek.name/focus` теперь display-подписи через
+  `ARM_SESSION_TAG_LABEL` (`test→Тест`), машинный тег сохранён в
+  `armMetadata.sessionTag`.
+- Прямые движки: `arm-pro5-safety`, `arm-rfd`, `arm-grip-rpe`, `arm-coc-ladder`,
+  `arm-flat-pyramid`, `arm-contest-sim`, `arm-sim-apply`, `arm-validator`,
+  `arm-grip-protocol` (`Протокол пережима в пике`/`Протокол негативов`),
+  `arm-ped-methodology` (`кап сухожилий`), `arm-cycle-library` (Ларратт/KTA),
+  `arm-for` (AM/PM/откат/гейт), `arm-regimen` (Кровоток/Тяжёлые синглы/
+  Тыквенная рука), `armlift-correction` (`Пережим-холд`, `CoC: пережим`),
+  `arm-implement-ladder`, `armlift-diagnosis`, `arm-pro5-singles`.
+- `arm-export.engine.ts`: футер печати локализован (`потолок сухожилий`, `защита
+  плечевой кости`, `Профессиональный блок`, `Сохранить как PDF`), RT WR
+  130.5/77.2, `% ориентира` для internal; машинные CSV/XLSX-ключи и fallback
+  неизвестных значений оставлены by design; доменные `RIR/RPE/WR/WAF/CoC/SFR/
+  TUT/Bench` — осознанно.
+- UI: `ArmAutoConstructor.tsx` — приоритет матчапа через `ARM_MUSCLE_RU`,
+  пустое состояние без `tendon-cap`/`humerus-guard`, подсказки/ярлыки под
+  русские строки, сводка движения через `matchPhaseRu`; `nav.ts` и
+  `TrainingScreen.tsx` — `tendon-cap` → «сухожильный лимит» (минимальный diff
+  по 1 строке, без переформатирования `nav.ts`).
+
+**C. Правила, скоринг, contest-prep (P2 #12–14, P0 #4):**
+- `arm-medley.engine.ts`: официальный групповой скоринг `scoreMedleyGroup`/
+  `simulateMedleyOfficial` по документу AUSA «Medley Scoring explained» — больше
+  снарядов всегда выше; 1/2/3 = 50/70/80; после 3-х повторы на финальном до
+  +20 (10 повторов = 100), лучший группы = 100; Example 2 (никто не сделал 3-й:
+  лучший на 2-м = 100, 80–100 пропорционально, только 1-й = 70); границы вне
+  документа (0 снарядов = 0; максимум 1 снаряд — расширение; top=2 + 0 снарядов
+  = 0; top=1 и >10 повторов → лучший = 100) явно задокументированы и покрыты
+  тестами. Упрощённой осталась только `simulateMedley` (вес/попытки).
+- `arm-rulebook.ts`: `ARMLIFTING_USA_2026_FLIGHTS_AND_ROUNDS` + helpers
+  `armliftingFlightsRoundsCompensatoryMinutes` (5/4/3 атлета = 1/2/3 мин; 1–2 —
+  нет данных), `compareArmliftingFlightsRoundsOrder` (вес ↑, равный вес —
+  меньший lot), `armliftingFlightsRoundsNextAttemptWeight` (+2.5 кг (5#) при
+  отсутствии заявки / прежний неудачный вес), 3 раунда, флайты ≤14, группы
+  10+/15+, заявка 2-й/3-й попытки за 1 мин с момента lights, запрет смены 2-го
+  раунда, 1 смена первого веса, 2 смены 3-й попытки, rising bar, компенсация/
+  following-self, доп. попытка при ошибке загрузки; источники — live General
+  Rules (edited 12/7/25) + Wayback 2026-09-05.
+- Contest-prep (`arm-competition-prep.engine.ts`, P2 #14): только предупреждения
+  и проверенные ссылки — `ARM_CONTEST_PREP_NO_PROTOCOL_NOTE`,
+  `ARM_CONTEST_PREP_EVIDENCE_NOTES` (Helms 2014 PMID 24864135; ACSM 1996 PMID
+  8926865; NATA 2011 PMID 21669104 / doi:10.4085/1062-6050-46.3.322; ISSN 2025
+  PMID 40059405; ACSM 2007 PMID 17277604; ACSM/AND/DC 2016 PMID 26891166;
+  Savoie 2015 PMID 26178327; EAH Consensus 2015 PMID 26102445; Sun 2026 SR/MA
+  PMID 42827936; pose-arm — WAF 2026 §5.3.6/§7.1/§8.2, BB-позирование не
+  применимо). Протоколов воды/натрия/сауны/диуретиков и новых доз нет; чек-лист
+  сохраняет 18 ключей; NATA 2–3% тезис удалён (не подтверждён full-text).
+  UI: раскрывающийся блок «Источники и границы contest-prep» в
+  `arm-rulebook-panel.tsx` (карточка meet-day).
+- Armlifting USA live (P0 #4): сайт по-прежнему отдаёт 14 925 байт и обрывается
+  (2026-12-20); более новых Wayback-снимков после 2026-09-05 нет; официальные
+  Google Docs/PDF/Sheets живые и сверены. Кодировать больше нечего —
+  мониторить восстановление сайта.
+
+**D. Конструктор, библиотека, a11y, CSS (P1 #10, P2 #11, P3 #19/#21):**
+- Остатки волны 20: `calibration` из снимка доходит до `effectiveArmWorkMax`
+  одиночной сборки/инъекций/ручной добивки; `calPriority` дефолт UI и движков
+  (`arm-pro-integration`, `arm-calendar`) — `'A'` как у builder; preview
+  `cycleOwnsTaper` учитывает `fit==='exact' || cycleConsent` и пустой `cycleId`;
+  **consent-гейт цикла** в `arm-finalize.engine.ts` (`cycleAppliedToPlan` для
+  `ensureTableTime` и `applyCycleTaperPreset`) и `arm-annual.ts`
+  (`cycleOwnsTaper` требует exact/consent) — non-exact цикл без согласия строит
+  generic-план без чужого пресета/floor; `normPrio`/`calPriority` дефолт `A`.
+- `hubKg`: `ArmBuilderInput.bench.hubKg` + `workMaxFromBenchmarks` (консервативно
+  `grip_pinch = min(pinchKg, hubKg)`), поле «Hub, кг», restore из снимка,
+  `armProfile.hubKg` из хаба только в пустое ручное поле.
+- `normalizeImportedArmPlan`: больше не выдумывает `repsRange` (`[6,8]/[1,1]`)
+  при отсутствии валидных границ; предел sets/workSets 50→200 с предупреждением
+  в `safetyWarnings`.
+- `ArmHeatmap.tsx`: roving tabindex через state (ровно одна ячейка tabIndex=0),
+  полный цикл стрелками с переносом строк/вертикальным wrap, Home/End/
+  Ctrl+Home/End, Enter/Space/клик, русские `aria-label` с мышцей/неделей/
+  значением/статусом MEV/MAV/MRV без сырых id, видимый focus-stroke; размер
+  сетки прежний (touch-цель rect ~27×23 остаётся как ограничение SVG-сетки).
+- `ArmAutoConstructor.tsx`: `div role="button"` карточек сплита/цикла → нативные
+  `<button type="button">` без ручного `onKeyDown`; пустое состояние и подсказки
+  без `tendon-cap`/`humerus-guard`.
+- **Отдельный экран библиотеки ARM** (P2 #11): `ArmProgramLibraryScreen.tsx` —
+  portal в body, `role="dialog" aria-modal="true"`, `aria-labelledby`, Escape/
+  Tab-трап, `useAndroidBackHandler` (стабильный `closeStable`), возврат фокуса,
+  `onCloseRef` (inline-onClose не сбрасывает фокус при ре-рендере), safe-area,
+  без raw hex; кнопка «⛶ Открыть полноэкранную библиотеку» в секции
+  `program-library` конструктора; 6 тестов.
+- CSS (P3 #21): `arm-design.css` — все raw-hex литералы вне определений
+  токенов/комментариев заменены на `var(--ad-*)` (82 строки), добавлены
+  недостающие токены (`--ad-orange`, `--ad-ink-dark`, `--ad-bg-deep`,
+  `--ad-white`, `--ad-black`, `--ad-green-soft`, `--ad-red-soft`,
+  `--ad-amber-soft`, `--ad-acc-deep-2/3/4`, `--ad-bg-solid`, `--ad-edge-solid`,
+  `--ad-blue`); гард в `arm-apk-controls.test.ts` расширен сканированием CSS
+  вне token-строк/комментариев; `ArmProgramLibraryScreen.tsx` добавлен в
+  BASE_FILES guard.
+
+**E. Техдолг (P3 #17–20) и фиксы ретро-аудита волны 19:**
+- `weeksUntilStart`: сегодня/прошлое → детерминированный `0`, будущее →
+  `ceil(дней/7)`; date-only считается через `Date.UTC` (DST-safe); контракт
+  внешних вызывающих сохранён.
+- `arm-replan.engine.ts`: убрано выдуманное приближение `+1.5%/блок`; wave-шаг =
+  реальная явная базовая ставка builder (`cyclePctPerWeek`/`correctionPct`,
+  авто-дефолт 0.5% только для auto), иначе честные 0%/нед; `double` — +2.5% с
+  оговоркой; добавлен тест forwarding `workMaxByExercise` в caps.
+- `armlift-history.engine.ts`: `DIAG_HISTORY_CLEARED_KEY`/`isDiagHistoryCleared`,
+  очистка ставит маркер, `loadDiagHistory` не воскрешает stale-ключ, новый save
+  снимает маркер; UI `ArmliftingDiagnosticsHub.tsx` показывает «История
+  очищена» (`data-arm="lift-history-cleared"`), тест в
+  `armlifting-consent-2026-12.test.tsx`.
+- `armlift-ics.engine.ts`: `DTSTAMP`/UID детерминированы от валидной `startDate`
+  (как ARM-ICS), fallback `opts.now`; продакшн-вызов в
+  `ArmliftingDiagnosticsHub.tsx` передаёт `startDate: localIsoDate()`.
+- `arm-competition-prep`/`arm-annual` уже имели структурированный статус
+  mobility (`applyArmMobilityToProfileSafe`) и детерминированные даты
+  annotations/force-history — проверено, не менялось; consent-чип внешнего
+  отзыва покрыт тестами (`focus`/`storage`/`visibilitychange`).
+- **Ретро-аудит волны 19 (`f2772f034`)**: PASS-with-notes, 5 находок закрыты:
+  F1 — `armlift-ics` SUMMARY теперь мапит exercise-id через
+  `getArmExerciseById(k)?.name` (раньше `ARM_MUSCLE_RU` по targetSets был no-op);
+  F2 — `OrthoScreenCard` честный текст «Сохранённые флаги учитываются в профиле
+  и плане»; F3 — единая `ARM_MATCH_PHASE_RU` (`setup: установка`, `pin: пин`) в
+  `arm-match-phases.engine.ts`, используется `arm-hub-shared.ts` и
+  `arm-export.engine.ts`; F4 — сводка движения конструктора через
+  `matchPhaseRu`; F5 — `arm-coach-report.test.ts` позитивный RU-band ассерт.
+
+### 32.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` (полный) | **169 файлов / 2424 теста, EXIT=0** (`arm_w21_eng_final2.log`) |
+| полный ARM UI (arm-* + apk-arm-pack + macrocycle-panel-actions) | **88 файлов / 757 тестов, EXIT=0** (`arm_w21_ui_final2.log`) |
+| `macrocycle-panel-*` (SRCBBScreen) | **6 файлов / 91 тест, EXIT=0** (`arm_w21_mc1.log`, файлы не менялись) |
+| `npm run type-check` | **EXIT=0** (`arm_w21_tc_final.log`) |
+| `npm run verify:apk-design` | **OK** (`arm_w21_apk_final.log`) |
+| Prettier / `git diff --check` | Prettier clean по нашим изменённым/новым файлам; `git diff --check` clean (`nav.ts` — минимальный 1-строчный diff, исторически не prettier-clean) |
+| точечные прогоны | 21 файл / 275 тестов (EXIT=0), затем финальные полные прогоны; новые тесты: `arm-platform-wave21` (12), `arm-medley-wave21` (11), `arm-wave21-engine-fixes` (9), `arm-contest-prep-evidence` (16), `arm-localization-wave21` (18), `arm-rulebook` (34), `arm-constructor-wave21` (10), `arm-program-library-screen` (6), `arm-rulebook-platform-rules` (3), UI `lift-history-cleared` и др. |
+| субагенты волны 21 | 4 `worker` (платформа, локализация, правила/медли/P3, конструктор/теплокарта) + 2 добивочных прохода; независимый research (contest-prep PMID/DOI + live AUSA); ретро-аудит волны 19 (read-only) — PASS-with-notes (F1–F5 закрыты); `reviewer` — **ship** (P0–P2 нет; 4 P3-замечания закрыты `9e64b2b24`: opts.cycleConsent, DST date-only, невалидный calPriority, остатки локализации); `verifier` — **PASS** (повторный проход: scope/статика/28 файлов-505 тестов; после P3 — полные engines 169/2424, ARM UI 88/757, macrocycle 6/91) |
+| APK debug build + эмулятор-smoke | **PASS**: локальный debug-APK (138.4 MB) собран (`npm run build` 1m40s → `cap sync android` → `gradlew assembleDebug` 42s), установлен на `bbh_api36` (Android 16 AOSP, headless); WebView-smoke через CDP: приложение запустилось (Health Engine 3.0.5/build 7), ARM-конструктор собрал план 8 нед / 33 сессии / 150 упр., полноэкранная библиотека открылась/закрылась, шаги 5–6 `sw=cw=412`, HTML-интерактив <44 px — 0, вылетов 0, `NaN/undefined` нет, карточка тейпера на месте, `localStorage` сохранил план и согласие; logcat без FATAL/Uncaught/TypeError; эмулятор остановлен |
+| пуш / CI волны 21 | код в `origin/main` (`7c7a64483..8af104e85`; CI Pipeline run 50512319651 — **success**); финальные коммиты `9e64b2b24` + docs-коммит отправлены отдельным push, CI Pipeline запускается на финальном head (см. GitHub Actions / отчёт сессии) |
+
+### 32.3. Остаток и риски
+
+- **Закрыто волной 21**: весь P1 (1–10, включая 10a), P2 (11–14), P3 (16–22),
+  P0 #3 (ретро-аудит волны 19) и проверка P0 #4 (Armlifting USA live — сайт
+  недоступен, официальные документы живые; кодировать нечего). P2 #15
+  (BB-секция `MacrocyclePanel`) — вне ARM по определению.
+- **Внешние ограничения/осознанные границы**: Armlifting USA live-сайт всё ещё
+  обрывается (14 925 байт; мониторить, при восстановлении перепроверить
+  `/rules` и лидерборды); Arm/SVG-теплокарта сохраняет touch-цель ~27×23 px
+  (сетка/лейаут не менялись, клавиатура/aria доведены); `npm run type-check` по
+  `tsconfig.json` не включает тестовые файлы (типы тестов проверяются
+  транспиляцией vitest); BB-позирование/вода/натрий в ARM не добавлялись
+  (источников для ARM-специфичных протоколов нет, приложение даёт только
+  предупреждения/ссылки).
+- **Процесс**: в общем дереве продолжают работать другие сессии (их коммиты/
+  WIP не тронуты; волна 21 коммитится только нашими путями). Медицинские факты
+  в новых текстах — только с PMID/DOI из research-проверки; новых порогов и
+  `Date.now`/`Math.random` в детерминированных путях нет (единственный
+  `new Date()` — документированный fallback armlift-ICS без `startDate`).
