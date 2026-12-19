@@ -57,15 +57,15 @@ export function planArmRegimen(input: ArmRegimenInput = {}): ArmRegimenResult {
   }
   if (input.pumpkinArm === 'left' || input.pumpkinArm === 'right') {
     lines.push(
-      `Тыквенная рука (${input.pumpkinArm === 'left' ? 'левая' : 'правая'}): вся специфика в зачётную руку, вторая — maintenance (Larratt). Энергия конечна.`,
+      `Тыквенная рука (${input.pumpkinArm === 'left' ? 'левая' : 'правая'}): вся специфика в зачётную руку, вторая — поддержка (Ларратт). Энергия конечна.`,
     );
     warnings.push(
-      'Тыквенная рука — только при однополом зачёте; при обеих руках — асимметрия вырастет (следить bilateral ≥12%).',
+      'Тыквенная рука — только при однополом зачёте; при обеих руках — асимметрия вырастет (следить двусторонний баланс ≥12%).',
     );
   }
   if (input.neverFail) {
     rirShift = Math.max(rirShift, 1);
-    lines.push('Never fail: RIR≥1 всегда, без PR в цикле — форма и сухожилилия важнее цифры (русская школа).');
+    lines.push('Никогда не срываться: RIR≥1 всегда, без PR в цикле — форма и сухожилия важнее цифры (русская школа).');
   }
   if (input.brzenkMode) {
     volumeMult = Math.min(volumeMult, 0.9);

@@ -25,6 +25,14 @@ export interface ForPlan {
   note: string;
 }
 
+const FOR_DOMAIN_RU: Record<ForDomain, string> = {
+  crush: 'сжатие',
+  support: 'поддержка',
+  pinch: 'щипок',
+  open: 'открытая кисть',
+  wrist: 'кисть',
+};
+
 const AM: Record<number, string> = {
   1: 'Объём сжатия: CoC рабочий 4×5–7 RPE8 + эспандеры',
   2: 'Поддержка: RT/Axle 5×3 тяжело + фермерская ходьба 3×40 фт',
@@ -64,7 +72,7 @@ export function buildForWeek(specialization: ForDomain = 'support'): ForPlan {
     days,
     rebound: 'Откат 7–10 дней: хват 1–2×/нед на базу/ниже, без частоты и негативов; сон/магний/массаж.',
     retest: 'Ретест тех же метрик (сведения/удержание/перенос) на 10–14 день — фиксирует, какой домен откликнулся.',
-    note: `ФОР-7 (${specialization} — специализация, остальное поддержка): 11 сессий утро/вечер, затем откат. Только продвинутый/на курсе с чистыми ЦНС/сухожилиями.`,
+    note: `ФОР-7 (${FOR_DOMAIN_RU[specialization] || specialization} — специализация, остальное поддержка): 11 сессий утро/вечер, затем откат. Только продвинутый/на курсе с чистыми ЦНС/сухожилиями.`,
   };
 }
 
@@ -80,6 +88,6 @@ export function forGate(input: { level?: string; cnsHeavyDays?: number; tendonOv
   if (lvl !== 'advanced' && lvl !== 'enhanced')
     warnings.push('ФОР только продвинутый/на курсе (нагрузка 11 сессий/нед).');
   if (Number(input.cnsHeavyDays || 0) >= 2) warnings.push('ЦНС: 2+ тяжёлых за 7 дней — сначала откат, потом ФОР.');
-  if (input.tendonOver) warnings.push('Сухожилия: перегруз (tendon >18/нед) — ФОР запрещён до нормализации.');
+  if (input.tendonOver) warnings.push('Сухожилия: перегруз (>18 сетов/нед) — ФОР запрещён до нормализации.');
   return { allowed: warnings.length === 0, warnings };
 }

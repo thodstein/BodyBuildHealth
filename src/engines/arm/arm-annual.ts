@@ -618,7 +618,7 @@ export function buildArmBlock(
       // Волна 21 (review): как builder/finalize — цикл реально применён только
       // при exact-fit или явном согласии; иначе идёт классический тейпер.
       const fitExact = !!cid && fitCycleToWeeks(cid, weeks).fit === 'exact';
-      const cycleConsent = (config as any).cycleConsent === true || (opts as any)?.cycleConsent === true;
+      const cycleConsent = (config as any).cycleConsent === true;
       cycleOwnsTaper = !!preset && preset !== 'classic' && preset !== 'none' && (fitExact || cycleConsent);
     } catch {
       cycleOwnsTaper = false;

@@ -49,6 +49,17 @@ describe('wave 21 · weeksUntilStart (P3 #19): без молчаливого к�
     expect(weeksUntilStart('2027-03-27', '2027-04-04')).toBe(2);
   });
 
+  it('review: пустой fromIso + date-only старт идёт по календарной ветке (без ms/DST off-by-one)', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-30T12:00:00'));
+    try {
+      expect(weeksUntilStart(undefined, '2026-11-06')).toBe(1);
+      expect(weeksUntilStart('', '2026-11-06')).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('потребители сохраняют контракт: planWeightCut(weeksOut: 0) → no_data, не фейковая сгонка', () => {
     const plan = planWeightCut({ startKg: 90, targetKg: 85, weeksOut: weeksUntilStart('2026-01-15', '2026-01-01') });
     expect(plan.weeksOut).toBe(0);

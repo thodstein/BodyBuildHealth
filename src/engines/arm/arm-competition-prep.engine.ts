@@ -21,7 +21,7 @@
  * restriction / сауны / диуретиков и новых числовых «норм» приложение НЕ даёт.
  */
 
-import { isIsoDate, parseLocalIsoDate } from '../../core/local-date';
+import { isIsoDate, localIsoDate, parseLocalIsoDate } from '../../core/local-date';
 import { WAF_WEIGH_IN_WINDOW_HOURS, wafAgeGroupFor, wafMultiEntryNote, type WafParaClass } from './arm-waf.engine';
 import { buildArmWarmup } from './arm-warmup.engine';
 
@@ -123,8 +123,11 @@ export function weeksUntilStart(fromIso?: string, startIso?: string): number | n
     if (!from || !to || !Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime())) return null;
     // Волна 21 (review): date-only считаем календарными днями через UTC-компоненты,
     // чтобы переход на зимнее/летнее время не давал 169ч → ceil 2 вместо 1.
-    if (/^\d{4}-\d{2}-\d{2}$/.test(fromRaw) && /^\d{4}-\d{2}-\d{2}$/.test(toRaw)) {
-      const [fy, fm, fd] = fromRaw.split('-').map(Number);
+    // Если дата отсчёта не задана, а старт — date-only, берём локальную дату
+    // (без времени), чтобы не ловить DST-сдвиг в миллисекундной разнице.
+    const fromDateOnly = fromRaw !== '' ? fromRaw : localIsoDate();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(fromDateOnly) && /^\d{4}-\d{2}-\d{2}$/.test(toRaw)) {
+      const [fy, fm, fd] = fromDateOnly.split('-').map(Number);
       const [ty, tm, td] = toRaw.split('-').map(Number);
       const dayDiff = Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86400000);
       if (!(dayDiff > 0)) return 0;
