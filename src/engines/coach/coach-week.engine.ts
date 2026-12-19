@@ -240,24 +240,36 @@ export function coachTaskReminderKey(task: CoachTask): string | null {
   return `${task.date}:${time}:${task.title.trim().toLowerCase()}`;
 }
 
+/** Технический лимит плана напоминаний тренера по умолчанию (не «норма»). */
+export const DEFAULT_COACH_REMINDER_LIMIT = 20;
+/** Потолок технического лимита `max` (больше не планируем даже по запросу). */
+export const MAX_COACH_REMINDER_LIMIT = 40;
+
+function resolveCoachReminderMax(max?: number): number {
+  const requested = Math.trunc(max ?? DEFAULT_COACH_REMINDER_LIMIT);
+  if (!Number.isFinite(requested)) return DEFAULT_COACH_REMINDER_LIMIT;
+  return Math.max(1, Math.min(MAX_COACH_REMINDER_LIMIT, requested));
+}
+
+export interface PlanCoachRemindersInfo {
+  /** Попавшие в лимит `max` (отсортированы по дате+времени). */
+  items: PlannedCoachReminder[];
+  /** Все валидные уникальные кандидаты до среза по `max`. */
+  total: number;
+  /** Сколько кандидатов сверх `max` не попало в `items`. */
+  truncated: number;
+}
+
 /**
- * Какие задачи станут разовыми напоминаниями на дату+время задачи.
- *
- * Правила:
- *  • только незакрытые задачи, у которых есть время (`reminder` или `time`);
- *  • только сегодня и будущее (прошлое напоминать бессмысленно);
- *  • если передан `now`, сегодняшние времена, которые уже наступили
- *    (`atMs <= now`), пропускаются — ставить напоминание в прошлом нельзя;
- *  • один и тот же день+время+заголовок — одно напоминание (иначе телефон
- *    покажет два одинаковых);
- *  • не больше `max` (технический лимит ОС/плагина, а не «норма»).
+ * Все валидные уникальные кандидаты напоминаний (без среза по `max`), в порядке
+ * даты+времени. Нужны синку, чтобы отсеять прошедшие/тихие/отложенные
+ * срабатывания ДО применения лимита плана и не терять слоты на уже прошедших.
  */
-export function planCoachReminders(
+export function collectCoachReminderCandidates(
   tasks: readonly CoachTask[],
-  opts: { today: string; max?: number; now?: number },
+  opts: { today: string; now?: number },
 ): PlannedCoachReminder[] {
-  const max = Math.max(1, Math.min(40, Math.trunc(opts.max ?? 20)));
-  const out: PlannedCoachReminder[] = [];
+  const candidates: PlannedCoachReminder[] = [];
   const seen = new Set<string>();
   const sorted = [...tasks]
     .filter((t) => !t.done && t.date >= opts.today)
@@ -281,7 +293,7 @@ export function planCoachReminders(
     if (!key) continue;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({
+    candidates.push({
       key,
       date: task.date,
       weekdayIndex: weekdayIndexOf(task.date),
@@ -291,7 +303,42 @@ export function planCoachReminders(
       title: 'Тренер: задача',
       body: task.title,
     });
-    if (out.length >= max) break;
   }
-  return out;
+  return candidates;
+}
+
+/**
+ * План напоминаний тренера + честная метаинформация о техническом лимите.
+ * `total` — все валидные уникальные задачи (незакрытые, со временем, начиная с
+ * `today`, с учётом `now`), `truncated` — сколько из них не поместилось в `max`
+ * (по умолчанию 20, максимум 40).
+ */
+export function planCoachRemindersInfo(
+  tasks: readonly CoachTask[],
+  opts: { today: string; max?: number; now?: number },
+): PlanCoachRemindersInfo {
+  const max = resolveCoachReminderMax(opts.max);
+  const candidates = collectCoachReminderCandidates(tasks, opts);
+  const items = candidates.slice(0, max);
+  return { items, total: candidates.length, truncated: Math.max(0, candidates.length - items.length) };
+}
+
+/**
+ * Какие задачи станут разовыми напоминаниями на дату+время задачи.
+ *
+ * Правила:
+ *  • только незакрытые задачи, у которых есть время (`reminder` или `time`);
+ *  • только сегодня и будущее (прошлое напоминать бессмысленно);
+ *  • если передан `now`, сегодняшние времена, которые уже наступили
+ *    (`atMs <= now`), пропускаются — ставить напоминание в прошлом нельзя;
+ *  • один и тот же день+время+заголовок — одно напоминание (иначе телефон
+ *    покажет два одинаковых);
+ *  • не больше `max` (технический лимит ОС/плагина, а не «норма»).
+ * Метаинформация о лимите — в `planCoachRemindersInfo`.
+ */
+export function planCoachReminders(
+  tasks: readonly CoachTask[],
+  opts: { today: string; max?: number; now?: number },
+): PlannedCoachReminder[] {
+  return planCoachRemindersInfo(tasks, opts).items;
 }

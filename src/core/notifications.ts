@@ -616,19 +616,25 @@ function quietShiftNoResurrect(atMs: number, prefs: QuietHoursPrefs | null | und
   return naturalEnd;
 }
 
+export interface PlanDueNotificationsInfo {
+  /** Успели в лимит (отсортированы по времени, затем по ключу). */
+  planned: PlannedDueNotification[];
+  /** Кандидаты после фильтров (прошедшие/тихие часы/snooze) до среза по лимиту. */
+  total: number;
+  /** Сколько кандидатов сверх лимита не попало в `planned`. */
+  truncated: number;
+}
+
 /**
- * Чистое планирование ближайших напоминаний.
- *  • заметка: срок — дата (`YYYY-MM-DD`), напоминание в `noteTime` (по умолчанию 09:00) по местному времени;
- *  • задача: дата + `reminder` (или `time`), выполненные и без времени пропускаются;
- *  • snooze (`opts.snooze`): отложенное время `until > rawAtMs` становится
- *    кандидатом (в т.ч. для уже прошедшего сегодня raw-напоминания); разово — после `until` не повторяется;
- *  • срабатывания, попавшие в тихие часы, переносятся на время их окончания (и snooze-кандидат тоже),
- *    но только если этот конец ещё впереди (вчерашнее сырое не «воскрешается»);
- *  • прошедшие моменты не планируются (не «догоняем» пользователя пачкой).
+ * Чистое планирование ближайших напоминаний + честная метаинформация о лимите.
+ * `total` — кандидаты после фильтров (тихие часы/snooze уже применены, прошедшие
+ * не считаются), `truncated` — сколько из них не поместилось в `limit`
+ * (по умолчанию 60, максимум 200).
  */
-export function planDueNotifications(opts: PlanDueOptions): PlannedDueNotification[] {
+export function planDueNotificationsInfo(opts: PlanDueOptions): PlanDueNotificationsInfo {
   const now = Number.isFinite(opts.now) ? Number(opts.now) : Date.now();
-  const limit = Math.max(0, Math.min(200, opts.limit ?? 60));
+  const requestedLimit = Math.trunc(opts.limit ?? 60);
+  const limit = Number.isFinite(requestedLimit) ? Math.max(0, Math.min(200, requestedLimit)) : 60;
   const out: PlannedDueNotification[] = [];
   const noteTime = parseHm(opts.noteTime) ?? { hour: 9, minute: 0 };
   const quiet: QuietHoursPrefs = {
@@ -683,7 +689,23 @@ export function planDueNotifications(opts: PlanDueOptions): PlannedDueNotificati
   }
 
   out.sort((a, b) => a.atMs - b.atMs || a.key.localeCompare(b.key));
-  return out.slice(0, limit);
+  const planned = out.slice(0, limit);
+  return { planned, total: out.length, truncated: Math.max(0, out.length - planned.length) };
+}
+
+/**
+ * Чистое планирование ближайших напоминаний (массив, как раньше).
+ *  • заметка: срок — дата (`YYYY-MM-DD`), напоминание в `noteTime` (по умолчанию 09:00) по местному времени;
+ *  • задача: дата + `reminder` (или `time`), выполненные и без времени пропускаются;
+ *  • snooze (`opts.snooze`): отложенное время `until > rawAtMs` становится
+ *    кандидатом (в т.ч. для уже прошедшего сегодня raw-напоминания); разово — после `until` не повторяется;
+ *  • срабатывания, попавшие в тихие часы, переносятся на время их окончания (и snooze-кандидат тоже),
+ *    но только если этот конец ещё впереди (вчерашнее сырое не «воскрешается»);
+ *  • прошедшие моменты не планируются (не «догоняем» пользователя пачкой).
+ * Метаинформация о лимите — в `planDueNotificationsInfo`.
+ */
+export function planDueNotifications(opts: PlanDueOptions): PlannedDueNotification[] {
+  return planDueNotificationsInfo(opts).planned;
 }
 
 function readTrackedIds(): number[] {
@@ -712,6 +734,8 @@ export interface CoachSyncSummary {
   planned: number;
   /** Есть ли у задач время вообще — чтобы честно отличить «всё уже прошло». */
   hasTimed: boolean;
+  /** Сколько подходящих напоминаний не попало в план (лимит канала и/или уже прошли); нет поля при 0. */
+  truncated?: number;
 }
 
 export interface SyncDueResult {
@@ -721,6 +745,8 @@ export interface SyncDueResult {
   permission: NotifyPermission;
   /** Итог канала тренера (730000+), если he_coach_reminders.enabled. */
   coach?: CoachSyncSummary;
+  /** Сколько напоминаний заметок/задач не поместилось в лимит планировщика; нет поля при 0. */
+  dueTruncated?: number;
 }
 
 const ls = (): Storage | null => {
@@ -1020,6 +1046,7 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
   // раскладывает готовые atMs по фиксированным id 730000+.
   let coachItems: Array<{ title: string; body: string; atMs: number }> = [];
   let coachHasTimed = false;
+  let coachTruncated = 0;
   if (coachEnabled) {
     try {
       const [plannerMod, weekMod] = await Promise.all([
@@ -1034,29 +1061,38 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
       // «спасает» quietShiftNoResurrect (конец тихих часов ещё впереди) или
       // snooze; вчерашние отсекаются по date >= today, а всё оставшееся в
       // прошлом — проверкой atMs <= now ниже.
-      const raw = weekMod.planCoachReminders(coachTasks, { today });
+      // Берём ВСЕХ кандидатов (без среза по лимиту), чтобы отсеять прошедшие/
+      // тихие/отложенные до применения лимита плана: иначе уже прошедшие
+      // сегодня занимали бы слоты будущих напоминаний.
+      const coachCandidates = weekMod.collectCoachReminderCandidates(coachTasks, { today });
       const quiet: QuietHoursPrefs = {
         quietEnabled: prefs.quietEnabled === true,
         quietStart: prefs.quietStart,
         quietEnd: prefs.quietEnd,
       };
-      const shifted: typeof raw = [];
-      for (const item of raw) {
+      const shifted: typeof coachCandidates = [];
+      for (const item of coachCandidates) {
         // Snooze канала тренера: тот же контракт, что у заметок/задач, базовый
         // ключ coachSnoozeKey(item.key) (`coach:<key>` из planCoachReminders).
         const candidateAt = snoozedCandidateAt(item.atMs, coachSnoozeKey(item.key), snooze);
         const atMs = quietShiftNoResurrect(candidateAt, quiet, now);
         if (atMs > now) shifted.push({ ...item, atMs });
       }
-      coachItems = shifted;
-      coachHasTimed = weekMod.planCoachReminders(coachTasks, { today }).length > 0;
+      // Лимит плана канала — как planCoachReminders по умолчанию (20), а не
+      // весь диапазон id 730000+ (50): больше 20 напоминаний тренера не планируем.
+      coachItems = shifted.slice(0, weekMod.DEFAULT_COACH_REMINDER_LIMIT);
+      coachHasTimed = coachCandidates.length > 0;
+      // Честно: `planned + truncated` = все валидные кандидаты (`total`):
+      // срез по лимиту плана + кандидаты, отсеянные тихими часами/прошедшим.
+      coachTruncated = Math.max(0, coachCandidates.length - coachItems.length);
     } catch {
       coachItems = [];
       coachHasTimed = false;
+      coachTruncated = 0;
     }
   }
 
-  const planned = planDueNotifications({
+  const dueInfo = planDueNotificationsInfo({
     notesEnabled,
     tasksEnabled,
     notes,
@@ -1067,9 +1103,16 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
     quietEnd: prefs.quietEnd,
     snooze,
   });
+  const planned = dueInfo.planned;
+  const truncationFields = dueInfo.truncated > 0 ? { dueTruncated: dueInfo.truncated } : {};
 
   const coachSummary: CoachSyncSummary | undefined = coachEnabled
-    ? { scheduled: 0, planned: coachItems.length, hasTimed: coachHasTimed }
+    ? {
+        scheduled: 0,
+        planned: coachItems.length,
+        hasTimed: coachHasTimed,
+        ...(coachTruncated > 0 ? { truncated: coachTruncated } : {}),
+      }
     : undefined;
 
   if (cap.platform === 'native') {
@@ -1100,6 +1143,7 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
             scheduled: 0,
             platform: 'native',
             permission: cap.permission,
+            ...truncationFields,
             ...(coachSummary ? { coach: { ...coachSummary, scheduled: 0 } } : {}),
           };
         }
@@ -1119,6 +1163,7 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
               scheduled: 0,
               platform: 'native',
               permission: cap.permission,
+              ...truncationFields,
               ...(coachSummary ? { coach: { ...coachSummary, scheduled: 0 } } : {}),
             };
           }
@@ -1147,6 +1192,7 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
         scheduled: 0,
         platform: 'native',
         permission: cap.permission,
+        ...truncationFields,
         ...(coachSummary ? { coach: { ...coachSummary, scheduled: 0 } } : {}),
       };
     }
@@ -1157,6 +1203,7 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
       scheduled: scheduled + coachScheduled,
       platform: 'native',
       permission: cap.permission,
+      ...truncationFields,
       ...(coachSummary ? { coach: { ...coachSummary, scheduled: coachScheduled } } : {}),
     };
   }
@@ -1170,6 +1217,7 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
       scheduled: 0,
       platform: 'web',
       permission: cap.permission,
+      ...truncationFields,
       ...(coachSummary ? { coach: { ...coachSummary, scheduled: 0 } } : {}),
     };
   }
@@ -1194,6 +1242,7 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
     scheduled,
     platform: 'web',
     permission: cap.permission,
+    ...truncationFields,
     ...(coachSummary ? { coach: { ...coachSummary, scheduled: 0 } } : {}),
   };
 }

@@ -40,8 +40,10 @@ import {
   syncDueNotifications,
   type FeatureNotifyPrefs,
   type NotifyCapability,
+  type SyncDueResult,
 } from '../../core/notifications';
 import { readCoachReminderSettings } from '../../engines/coach/coach-reminders.engine';
+import { ruCount, ruForm } from '../../engines/ru-plural';
 
 const MEAL_TITLES = ['Завтрак', 'Обед', 'Ужин'];
 // Дефолты тихих часов (см. DEFAULT_QUIET_START/END в core/notifications). Локально,
@@ -153,6 +155,49 @@ function notifyMasterChanged(): void {
   }
 }
 
+const RU_REMINDERS = ['напоминание', 'напоминания', 'напоминаний'] as const;
+const RU_DID_NOT_FIT = ['не поместилось', 'не поместились', 'не поместились'] as const;
+const RU_DID_NOT_ENTER = ['не попало', 'не попали', 'не попали'] as const;
+
+function positiveInt(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
+}
+
+/**
+ * Честное предупреждение о срезе по лимиту: если планировщик отбросил часть
+ * напоминаний (dueTruncated / coach.truncated), дописываем это к статусу,
+ * не выдавая неполное расписание за полное.
+ */
+function withTruncationWarning(base: string, res: SyncDueResult | null | undefined): string {
+  if (!res) return base;
+  const parts: string[] = [];
+  const due = positiveInt(res.dueTruncated);
+  if (due > 0) {
+    parts.push(
+      `Заметки/задачи: ещё ${ruCount(due, RU_REMINDERS)} ${ruForm(due, RU_DID_NOT_FIT)} в лимит — в план вошли ближайшие`,
+    );
+  }
+  const coach = res.coach;
+  const coachTruncated = positiveInt(coach?.truncated);
+  if (coachTruncated > 0) {
+    const plannedRaw = coach?.planned;
+    const planned =
+      typeof plannedRaw === 'number' && Number.isFinite(plannedRaw) ? Math.max(0, Math.trunc(plannedRaw)) : 0;
+    // На web/TG канал тренера — no-op (фоновой доставки нет): «в плане» не
+    // должно читаться как «уже запланировано в системе».
+    const isWeb = res.platform === 'web';
+    const lead = isWeb ? 'в плане канала' : 'в плане';
+    const webNote = isWeb ? '; в браузере фоновые напоминания не ставятся — только пока приложение открыто' : '';
+    parts.push(
+      `Тренер: ${lead} ${planned} из ${planned + coachTruncated}, ещё ${ruCount(
+        coachTruncated,
+        RU_REMINDERS,
+      )} ${ruForm(coachTruncated, RU_DID_NOT_ENTER)} (лимит или время уже прошло)${webNote}`,
+    );
+  }
+  return parts.length > 0 ? `${base} · ${parts.join(' · ')}` : base;
+}
+
 export const RemindersCard: React.FC = () => {
   const profile = useProfileRefresh();
   const masterOn = (profile.settings as any)?.system?.notificationsEnabled === true;
@@ -206,34 +251,47 @@ export const RemindersCard: React.FC = () => {
         if (!mountedRef.current) return;
         const latest = featureRef.current;
         if (!masterEnabledNow()) {
-          setFeatureStatus('Напоминания о заметках и задачах не ставятся — мастер-переключатель выключен');
+          setFeatureStatus(
+            withTruncationWarning('Напоминания о заметках и задачах не ставятся — мастер-переключатель выключен', res),
+          );
         } else if (res && res.permission !== 'granted') {
           // При включении мастера разрешение может ещё запрашиваться в
           // applyPrefs — не показываем устаревшую ошибку от гонки; после
           // выдачи разрешения синк повторится и обновит статус.
-          if (!suppressPermissionError) setFeatureStatus('Напоминания не поставлены — нет разрешения');
+          if (!suppressPermissionError) {
+            setFeatureStatus(withTruncationWarning('Напоминания не поставлены — нет разрешения', res));
+          }
         } else if (res && res.scheduled > 0) {
           setFeatureStatus(
-            res.platform === 'web'
-              ? `Запланировано напоминаний: ${res.scheduled} (пока приложение открыто)`
-              : `Запланировано напоминаний: ${res.scheduled}`,
+            withTruncationWarning(
+              res.platform === 'web'
+                ? `Запланировано напоминаний: ${res.scheduled} (пока приложение открыто)`
+                : `Запланировано напоминаний: ${res.scheduled}`,
+              res,
+            ),
           );
         } else if (latest.notes || latest.tasks) {
           if (coachRemindersEnabledNow() && latest.tasks) {
             setFeatureStatus(
-              latest.notes
-                ? 'Ближайших заметок нет; задачи календаря напоминает «Неделя» тренера — дубли не создаются'
-                : 'Задачи календаря напоминает «Неделя» тренера — дубли не создаются',
+              withTruncationWarning(
+                latest.notes
+                  ? 'Ближайших заметок нет; задачи календаря напоминает «Неделя» тренера — дубли не создаются'
+                  : 'Задачи календаря напоминает «Неделя» тренера — дубли не создаются',
+                res,
+              ),
             );
           } else {
             setFeatureStatus(
-              res?.platform === 'web'
-                ? 'Ближайших напоминаний нет — в браузере работают только ближайшие 24 ч, пока приложение открыто'
-                : 'Ближайших напоминаний нет',
+              withTruncationWarning(
+                res?.platform === 'web'
+                  ? 'Ближайших напоминаний нет — в браузере работают только ближайшие 24 ч, пока приложение открыто'
+                  : 'Ближайших напоминаний нет',
+                res,
+              ),
             );
           }
         } else {
-          setFeatureStatus('Напоминания о заметках и задачах выключены');
+          setFeatureStatus(withTruncationWarning('Напоминания о заметках и задачах выключены', res));
         }
       } catch {
         if (mountedRef.current) setFeatureStatus('Не удалось пересчитать напоминания');

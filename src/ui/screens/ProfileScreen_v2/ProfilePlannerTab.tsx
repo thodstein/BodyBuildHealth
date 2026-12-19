@@ -66,6 +66,9 @@ import {
   COACH_SMART_LISTS,
   COACH_SUBTASKS_MAX,
   COACH_SUBTASK_TITLE_MAX,
+  COACH_TASK_DURATION_MAX,
+  COACH_TASK_DURATION_MIN,
+  COACH_TASK_DURATION_STEP,
   COACH_TASK_LIST_LABELS,
   COACH_TASK_LISTS,
   COACH_TASK_NOTE_MAX,
@@ -97,6 +100,8 @@ import {
   formatCoachTag,
   groupCoachTasks,
   moveCoachTask,
+  normalizeCoachTaskDuration,
+  normalizeCoachTime,
   normalizeTags,
   overdueCoachTasks,
   parseCoachQuickAdd,
@@ -158,6 +163,8 @@ const AGENDA_HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PLANNER_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
 /** Сколько результатов глобального поиска рисуем за раз: остальные — через уточнение запроса. */
 const SEARCH_RENDER_CAP = 200;
+/** Пресеты длительности тайм-блока в карточке задачи (минуты); null — без длительности. */
+const DURATION_PRESETS: readonly (number | null)[] = [null, 15, 30, 45, 60, 90, 120];
 
 /** id атлета из пропа: принимаем и `athlete:<id>` (диплинк), и просто id. */
 const normalizeAthleteIdProp = (raw?: string): string | undefined => {
@@ -268,6 +275,9 @@ interface CoachTaskDraft {
   note: string;
   date: string;
   time: string;
+  durationMin: number | null;
+  /** Текст поля «Своя длительность»: хранит и невалидный ввод для честной подсказки. */
+  durationText: string;
   reminder: string;
   priority: CoachTaskPriority;
   list: CoachTaskList;
@@ -283,6 +293,8 @@ const draftFromTask = (t: CoachTask): CoachTaskDraft => ({
   note: t.note,
   date: t.date,
   time: t.time ?? '',
+  durationMin: t.durationMin ?? null,
+  durationText: t.durationMin != null ? String(t.durationMin) : '',
   reminder: t.reminder ?? '',
   priority: coachTaskPriority(t),
   list: coachTaskList(t),
@@ -380,6 +392,31 @@ export const taskReminderHm = (task: Pick<CoachTask, 'reminder' | 'time'>): Task
     return { hour, minute, hm: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` };
   }
   return null;
+};
+
+export interface TaskTimeRange {
+  /** «HH:MM–HH:MM»; если конец попадает на следующие сутки — с суффиксом « +1д». */
+  text: string;
+  crossesMidnight: boolean;
+}
+
+/**
+ * Тайм-блок задачи: начало из валидного времени + длительность 5..720 мин.
+ * Без валидного времени или длительности → null. Через полночь — «+1д».
+ */
+export const taskTimeRange = (
+  time: string | null | undefined,
+  durationMin: number | null | undefined,
+): TaskTimeRange | null => {
+  const start = normalizeCoachTime(time);
+  const duration = normalizeCoachTaskDuration(durationMin);
+  if (!start || !duration) return null;
+  const [hh, mm] = start.split(':').map(Number);
+  const total = hh * 60 + mm + duration;
+  const crossesMidnight = total >= 24 * 60;
+  const end = total % (24 * 60);
+  const endHm = `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+  return { text: `${start}–${endHm}${crossesMidnight ? ' +1д' : ''}`, crossesMidnight };
 };
 
 const localTaskReminderMs = (date: string, hm: TaskReminderHm): number | null => {
@@ -1983,6 +2020,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     note: d.note,
     date: d.date,
     time: d.time || null,
+    // Длительность — часть тайм-блока: без времени не хранится (null снимает поле).
+    durationMin: normalizeCoachTime(d.time) ? d.durationMin : null,
     reminder: d.reminder || null,
     priority: d.priority,
     list: d.list,
@@ -2075,6 +2114,25 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     // В «Сделано» копия ещё не сделана — список её не покажет. Уходим в её день,
     // иначе после закрытия карточки она выглядела бы потерянной.
     if (smart === 'done') selectIso(copy.date);
+  };
+
+  /** Выбор пресета длительности в черновике карточки (null — «Нет»). */
+  const pickDraftDuration = (min: number | null) => {
+    setDraft((d) => (d ? { ...d, durationMin: min, durationText: min === null ? '' : String(min) } : d));
+  };
+
+  /**
+   * Своя длительность: только целое 5..720. Пусто/невалидно → null без
+   * молчаливого округления/зажима; текст остаётся, чтобы показать подсказку.
+   */
+  const changeDraftDuration = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      setDraft((d) => (d ? { ...d, durationMin: null, durationText: '' } : d));
+      return;
+    }
+    const parsed = /^\d+$/.test(trimmed) ? normalizeCoachTaskDuration(Number(trimmed)) : undefined;
+    setDraft((d) => (d ? { ...d, durationMin: parsed ?? null, durationText: raw } : d));
   };
 
   const moveTomorrow = (t: CoachTask) => {
@@ -2176,6 +2234,31 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     // в хранилище навсегда и сработала бы при следующем включении напоминаний.
     const showSnooze = canSnooze || hasSnooze;
     const clearOnlySnooze = !canSnooze && hasSnooze;
+    // Тайм-блок: при заданной длительности чип времени показывает диапазон «HH:MM–HH:MM»
+    // (через полночь — «+1д»), а явное напоминание в другое время остаётся видно рядом.
+    const durationRange = taskTimeRange(t.time, t.durationMin);
+    const durationMinutes = normalizeCoachTaskDuration(t.durationMin);
+    const taskStartHm = normalizeCoachTime(t.time);
+    const explicitReminderDiffers =
+      reminderKind === 'explicit' && reminderHm !== null && durationRange !== null && reminderHm.hm !== taskStartHm;
+    const durationAria = durationRange && durationMinutes ? `, длительность ${durationMinutes} мин` : '';
+    const reminderChipText = !reminderHm
+      ? ''
+      : durationRange
+        ? explicitReminderDiffers
+          ? `⏰ ${reminderHm.hm} · ${durationRange.text}`
+          : `⏰ ${durationRange.text}`
+        : `⏰ ${reminderHm.hm}`;
+    const reminderChipAria = !reminderHm
+      ? ''
+      : reminderKind === 'explicit'
+        ? `Напоминание в ${reminderHm.hm}${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`
+        : `Время задачи ${durationRange ? durationRange.text : reminderHm.hm}${durationAria} — напоминание сработает по времени задачи`;
+    const reminderChipTitle = !reminderHm
+      ? ''
+      : reminderKind === 'explicit'
+        ? `Время напоминания: ${reminderHm.hm} (уведомление ставится при включённых уведомлениях и разрешении)${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`
+        : `Отдельное напоминание не задано — уведомление сработает по времени задачи ${durationRange ? durationRange.text : reminderHm.hm}${durationAria} при включённых уведомлениях`;
     return (
       <div
         key={t.id}
@@ -2336,27 +2419,23 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 <span
                   data-planner="task-reminder"
                   data-reminder-kind={reminderKind}
-                  aria-label={
-                    reminderKind === 'explicit'
-                      ? `Напоминание в ${reminderHm.hm}`
-                      : `Время задачи ${reminderHm.hm} — напоминание сработает по времени задачи`
-                  }
-                  title={
-                    reminderKind === 'explicit'
-                      ? `Время напоминания: ${reminderHm.hm} (уведомление ставится при включённых уведомлениях и разрешении)`
-                      : `Отдельное напоминание не задано — уведомление сработает по времени задачи ${reminderHm.hm} при включённых уведомлениях`
-                  }
+                  data-duration-min={durationRange && durationMinutes ? durationMinutes : undefined}
+                  aria-label={reminderChipAria}
+                  title={reminderChipTitle}
                   style={{
                     fontSize: 10,
+                    maxWidth: '100%',
+                    boxSizing: 'border-box',
                     padding: '2px 7px',
                     borderRadius: 999,
                     color: '#fbcfe8',
                     background: 'rgba(236,72,153,0.12)',
                     border: '1px solid rgba(236,72,153,0.3)',
                     fontVariantNumeric: 'tabular-nums',
+                    overflowWrap: 'anywhere',
                   }}
                 >
-                  ⏰ {reminderHm.hm}
+                  {reminderChipText}
                 </span>
               )}
               {tags.map((tag) => (
@@ -2634,6 +2713,11 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       </div>
     );
   };
+
+  // Тайм-блок в карточке: длительность доступна только при валидном времени.
+  const detailTimeValid = draft ? normalizeCoachTime(draft.time) !== null : false;
+  const detailDurationPreview = draft ? taskTimeRange(draft.time, draft.durationMin) : null;
+  const detailDurationInvalid = draft ? draft.durationText.trim().length > 0 && draft.durationMin === null : false;
 
   return (
     <div
@@ -3949,7 +4033,16 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   type="time"
                   className="pf-input"
                   value={draft.time}
-                  onChange={(e) => setDraft((d) => (d ? { ...d, time: e.target.value } : d))}
+                  onChange={(e) => {
+                    const nextTime = e.target.value;
+                    setDraft((d) =>
+                      d
+                        ? nextTime
+                          ? { ...d, time: nextTime }
+                          : { ...d, time: '', durationMin: null, durationText: '' }
+                        : d,
+                    );
+                  }}
                   aria-label="Время задачи в карточке"
                   title="Время задачи"
                   data-planner="detail-time"
@@ -4017,6 +4110,122 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   options={COACH_REPEATS.map((r) => ({ value: r, label: COACH_REPEAT_LABELS[r] }))}
                   style={{ flex: '0 0 auto' }}
                 />
+              </div>
+              <div
+                data-planner="detail-duration"
+                role="group"
+                aria-label="Длительность задачи"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                  padding: '8px 10px',
+                  borderRadius: 12,
+                  border: '1px solid rgba(255,255,255,0.10)',
+                  background: detailTimeValid ? 'rgba(255,255,255,0.025)' : 'rgba(255,255,255,0.012)',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: 800,
+                      color: detailTimeValid ? '#fff' : colors.textMuted,
+                    }}
+                  >
+                    Длительность
+                  </span>
+                  {detailDurationPreview && (
+                    <span
+                      data-planner="detail-duration-preview"
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 700,
+                        color: '#bfdbfe',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {detailDurationPreview.text}
+                    </span>
+                  )}
+                </div>
+                {!detailTimeValid && (
+                  <div data-planner="detail-duration-hint" style={{ fontSize: 10.5, color: colors.textSubtle }}>
+                    Сначала укажите время
+                  </div>
+                )}
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {DURATION_PRESETS.map((min) => {
+                    const active = draft.durationMin === min;
+                    const disabled = !detailTimeValid;
+                    return (
+                      <button
+                        key={min === null ? 'none' : min}
+                        type="button"
+                        className="pf-focus"
+                        data-planner="detail-duration-chip"
+                        data-min={min === null ? 'none' : String(min)}
+                        aria-pressed={active}
+                        aria-label={min === null ? 'Нет' : `${min} мин`}
+                        disabled={disabled}
+                        onClick={() => pickDraftDuration(min)}
+                        style={{
+                          minHeight: 44,
+                          minWidth: 44,
+                          padding: '4px 10px',
+                          borderRadius: 12,
+                          cursor: disabled ? 'not-allowed' : 'pointer',
+                          fontSize: 11.5,
+                          fontWeight: 800,
+                          fontFamily: 'inherit',
+                          opacity: disabled ? 0.45 : 1,
+                          border: `1px solid ${active ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.14)'}`,
+                          background: active ? withAlpha(BLUE, '26') : 'rgba(255,255,255,0.04)',
+                          color: active ? '#fff' : colors.textMuted,
+                        }}
+                      >
+                        {min === null ? 'Нет' : `${min} мин`}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    className="pf-input"
+                    min={COACH_TASK_DURATION_MIN}
+                    max={COACH_TASK_DURATION_MAX}
+                    step={COACH_TASK_DURATION_STEP}
+                    value={draft.durationText}
+                    onChange={(e) => changeDraftDuration(e.target.value)}
+                    placeholder="Своя, мин"
+                    aria-label="Своя длительность, мин"
+                    data-planner="detail-duration-custom"
+                    disabled={!detailTimeValid}
+                    style={{ ...inputStyle, width: 110, minWidth: 44 }}
+                  />
+                  <span style={{ fontSize: 10.5, color: colors.textSubtle }}>
+                    целое от {COACH_TASK_DURATION_MIN} до {COACH_TASK_DURATION_MAX} мин, шаг {COACH_TASK_DURATION_STEP}
+                  </span>
+                </div>
+                {detailDurationInvalid && detailTimeValid && (
+                  <div
+                    data-planner="detail-duration-invalid"
+                    role="status"
+                    style={{ fontSize: 10.5, color: '#fde68a', lineHeight: 1.45 }}
+                  >
+                    Своя длительность — целое число минут от {COACH_TASK_DURATION_MIN} до {COACH_TASK_DURATION_MAX}.
+                  </div>
+                )}
               </div>
               {draft.repeat === 'weekdays' && (
                 <div

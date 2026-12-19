@@ -7,6 +7,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
 
+type SyncResultMock = {
+  scheduled: number;
+  platform: 'web' | 'native';
+  permission: 'granted' | 'denied' | 'prompt' | 'unsupported';
+  dueTruncated?: number;
+  coach?: { scheduled: number; planned: number; hasTimed: boolean; truncated?: number };
+};
+
 const nm = vi.hoisted(() => {
   const state = {
     capability: {
@@ -16,7 +24,7 @@ const nm = vi.hoisted(() => {
       background: false,
     },
     requestResult: 'granted' as 'granted' | 'denied' | 'prompt' | 'unsupported',
-    syncResult: { scheduled: 0, platform: 'web' as 'web' | 'native', permission: 'granted' },
+    syncResult: { scheduled: 0, platform: 'web' as 'web' | 'native', permission: 'granted' } as SyncResultMock,
     prefs: { version: 1, notes: false, tasks: false } as {
       version: number;
       notes: boolean;
@@ -496,6 +504,114 @@ describe('заметки/задачи и тестовое уведомление
     fireEvent.click(screen.getByRole('switch', { name: 'Заметки со сроком' }));
     await waitFor(() =>
       expect(screen.getByText(/задачи календаря напоминает «Неделя» тренера — дубли не создаются/i)).not.toBeNull(),
+    );
+  });
+
+  it('усечение лимита: статус честно предупреждает про dueTruncated и coach.truncated', async () => {
+    seedProfile(true);
+    nm.state.prefs = { version: 1, notes: true, tasks: true };
+    nm.state.syncResult = {
+      scheduled: 3,
+      platform: 'native',
+      permission: 'granted',
+      dueTruncated: 2,
+      coach: { scheduled: 1, planned: 2, hasTimed: true, truncated: 1 },
+    };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Заметки со сроком' }));
+    await waitFor(() => expect(nm.syncDueNotifications).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          /Запланировано напоминаний: 3 · Заметки\/задачи: ещё 2 напоминания не поместились в лимит — в план вошли ближайшие/,
+        ),
+      ).not.toBeNull(),
+    );
+    expect(
+      screen.getByText(/Тренер: в плане 2 из 3, ещё 1 напоминание не попало \(лимит или время уже прошло\)/),
+    ).not.toBeNull();
+  });
+
+  it('без усечения предупреждения о лимите нет — статус прежний', async () => {
+    seedProfile(true);
+    nm.state.prefs = { version: 1, notes: true, tasks: false };
+    nm.state.syncResult = { scheduled: 1, platform: 'web', permission: 'granted' };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Заметки со сроком' }));
+    await waitFor(() =>
+      expect(screen.getByText('Запланировано напоминаний: 1 (пока приложение открыто)')).not.toBeNull(),
+    );
+    expect(screen.queryByText(/в лимит/)).toBeNull();
+    expect(screen.queryByText(/в плане \d+ из \d+/)).toBeNull();
+  });
+
+  it('web + scheduled=0 + coach.truncated: копия честно уточняет про браузер', async () => {
+    seedProfile(true);
+    nm.state.prefs = { version: 1, notes: true, tasks: false, noteTime: '09:00' };
+    nm.state.syncResult = {
+      scheduled: 0,
+      platform: 'web',
+      permission: 'granted',
+      coach: { scheduled: 0, planned: 2, hasTimed: true, truncated: 1 },
+    };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    fireEvent.change(screen.getByLabelText('Время напоминания о заметке'), { target: { value: '07:30' } });
+    await waitFor(() => expect(nm.syncDueNotifications).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          /Ближайших напоминаний нет — в браузере работают только ближайшие 24 ч, пока приложение открыто · Тренер: в плане канала 2 из 3, ещё 1 напоминание не попало \(лимит или время уже прошло\); в браузере фоновые напоминания не ставятся — только пока приложение открыто/,
+        ),
+      ).not.toBeNull(),
+    );
+    expect(screen.queryByText(/Тренер: в плане 2 из 3/)).toBeNull();
+  });
+
+  it('web + scheduled=0 + dueTruncated: предупреждение видно в статусе «ближайших нет»', async () => {
+    seedProfile(true);
+    nm.state.prefs = { version: 1, notes: true, tasks: false, noteTime: '09:00' };
+    nm.state.syncResult = {
+      scheduled: 0,
+      platform: 'web',
+      permission: 'granted',
+      dueTruncated: 2,
+    };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    fireEvent.change(screen.getByLabelText('Время напоминания о заметке'), { target: { value: '07:30' } });
+    await waitFor(() => expect(nm.syncDueNotifications).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          /Ближайших напоминаний нет — в браузере работают только ближайшие 24 ч, пока приложение открыто · Заметки\/задачи: ещё 2 напоминания не поместились в лимит — в план вошли ближайшие/,
+        ),
+      ).not.toBeNull(),
+    );
+  });
+
+  it('склонения хвоста: 21 напоминание «не поместилось», 5 «не попали»', async () => {
+    seedProfile(true);
+    nm.state.prefs = { version: 1, notes: true, tasks: true };
+    nm.state.syncResult = {
+      scheduled: 1,
+      platform: 'web',
+      permission: 'granted',
+      dueTruncated: 21,
+      coach: { scheduled: 0, planned: 20, hasTimed: true, truncated: 5 },
+    };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Заметки со сроком' }));
+    await waitFor(() => expect(nm.syncDueNotifications).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          /Запланировано напоминаний: 1 \(пока приложение открыто\) · Заметки\/задачи: ещё 21 напоминание не поместилось в лимит — в план вошли ближайшие · Тренер: в плане канала 20 из 25, ещё 5 напоминаний не попали \(лимит или время уже прошло\); в браузере фоновые напоминания не ставятся — только пока приложение открыто/,
+        ),
+      ).not.toBeNull(),
     );
   });
 });

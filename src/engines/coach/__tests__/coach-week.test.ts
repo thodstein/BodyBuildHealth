@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildCoachWeek,
   coachTaskReminderKey,
+  collectCoachReminderCandidates,
   planCoachReminders,
+  planCoachRemindersInfo,
   weekDayLabel,
   weekdayIndexOf,
 } from '../coach-week.engine';
@@ -362,5 +364,94 @@ describe('напоминания', () => {
     expect(coachTaskReminderKey(task({ title: 'Битое время', date: TODAY, time: '25:99' }))).toBeNull();
     expect(coachTaskReminderKey(task({ title: 'Битый reminder', date: TODAY, reminder: '9:05' }))).toBeNull();
     expect(coachTaskReminderKey(task({ title: 'Битая дата', date: 'не-дата', time: '10:00' }))).toBeNull();
+  });
+
+  it('planCoachRemindersInfo: total до среза, truncated и max; массив совпадает с planCoachReminders', () => {
+    const tasks = Array.from({ length: 5 }, (_, i) =>
+      task({ title: `Задача ${i}`, date: TODAY, time: `${String(8 + i).padStart(2, '0')}:00` }),
+    );
+    const capped = planCoachRemindersInfo(tasks, { today: TODAY, max: 2 });
+    expect(capped.total).toBe(5);
+    expect(capped.items).toHaveLength(2);
+    expect(capped.truncated).toBe(3);
+    expect(capped.items).toEqual(planCoachReminders(tasks, { today: TODAY, max: 2 }));
+
+    const all = planCoachRemindersInfo(tasks, { today: TODAY, max: 10 });
+    expect(all.total).toBe(5);
+    expect(all.items).toHaveLength(5);
+    expect(all.truncated).toBe(0);
+    expect(all.items).toEqual(planCoachReminders(tasks, { today: TODAY, max: 10 }));
+  });
+
+  it('planCoachRemindersInfo: total считает только валидные уникальные кандидаты', () => {
+    const info = planCoachRemindersInfo(
+      [
+        task({ title: 'A', date: TODAY, time: '18:00' }),
+        task({ title: 'Присед', date: TODAY, time: '09:00' }),
+        task({ title: '  присед ', date: TODAY, time: '09:00' }), // дубль по ключу
+        task({ title: 'Без времени', date: TODAY }),
+        task({ title: 'Закрыта', date: TODAY, time: '10:00', done: true }),
+        task({ title: 'Вчера', date: '2026-11-03', time: '10:00' }),
+        task({ title: 'Завтра', date: '2026-11-05', time: '07:00' }),
+      ],
+      { today: TODAY, max: 2 },
+    );
+    expect(info.items.map((i) => i.body)).toEqual(['Присед', 'A']);
+    expect(info.total).toBe(3);
+    expect(info.truncated).toBe(1);
+  });
+
+  it('planCoachRemindersInfo: по умолчанию max=20, потолок 40', () => {
+    const tasks = Array.from({ length: 45 }, (_, i) =>
+      task({ title: `Задача ${i}`, date: TODAY, time: `${String(8 + (i % 10)).padStart(2, '0')}:00` }),
+    );
+    const def = planCoachRemindersInfo(tasks, { today: TODAY });
+    expect(def.items).toHaveLength(20);
+    expect(def.total).toBe(45);
+    expect(def.truncated).toBe(25);
+
+    const capped = planCoachRemindersInfo(tasks, { today: TODAY, max: 100 });
+    expect(capped.items).toHaveLength(40);
+    expect(capped.total).toBe(45);
+    expect(capped.truncated).toBe(5);
+  });
+
+  it('planCoachRemindersInfo: now отсекает прошедшее до подсчёта total', () => {
+    const now = new Date(2026, 10, 4, 18, 0, 0, 0).getTime();
+    const info = planCoachRemindersInfo(
+      [
+        task({ title: 'Прошло', date: TODAY, time: '17:59' }),
+        task({ title: 'Ровно сейчас', date: TODAY, time: '18:00' }),
+        task({ title: 'Позже', date: TODAY, time: '18:01' }),
+        task({ title: 'Завтра', date: '2026-11-05', time: '07:00' }),
+      ],
+      { today: TODAY, now, max: 1 },
+    );
+    expect(info.total).toBe(2);
+    expect(info.items.map((i) => i.body)).toEqual(['Позже']);
+    expect(info.truncated).toBe(1);
+  });
+
+  it('planCoachRemindersInfo: дробный/NaN/∞ max нормализуются', () => {
+    const tasks = Array.from({ length: 5 }, (_, i) =>
+      task({ title: `Задача ${i}`, date: TODAY, time: `${String(8 + i).padStart(2, '0')}:00` }),
+    );
+    const frac = planCoachRemindersInfo(tasks, { today: TODAY, max: 2.9 });
+    expect(frac.items).toHaveLength(2);
+    expect(frac.truncated).toBe(3);
+    expect(planCoachRemindersInfo(tasks, { today: TODAY, max: Number.NaN }).items).toHaveLength(5);
+    expect(planCoachRemindersInfo(tasks, { today: TODAY, max: Number.POSITIVE_INFINITY }).items).toHaveLength(5);
+    expect(planCoachRemindersInfo(tasks, { today: TODAY, max: 0 }).items).toHaveLength(1);
+  });
+
+  it('collectCoachReminderCandidates: отдаёт всех валидных уникальных кандидатов без среза по max', () => {
+    const tasks = Array.from({ length: 45 }, (_, i) =>
+      task({ title: `Задача ${i}`, date: TODAY, time: `${String(8 + (i % 10)).padStart(2, '0')}:00` }),
+    );
+    const all = collectCoachReminderCandidates(tasks, { today: TODAY });
+    expect(all).toHaveLength(45);
+    expect(all.slice(0, 20)).toEqual(planCoachReminders(tasks, { today: TODAY }));
+    expect(all.map((i) => i.body)).toContain('Задача 44');
+    expect(all.every((i) => i.title === 'Тренер: задача')).toBe(true);
   });
 });

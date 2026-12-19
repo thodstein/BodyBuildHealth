@@ -36,6 +36,10 @@ export const COACH_PLANNER_DAMAGED_KEY = 'he_coach_planner_damaged';
 export const COACH_PLANNER_MAX = 2000;
 export const COACH_TASK_TITLE_MAX = 140;
 export const COACH_TASK_NOTE_MAX = 2000;
+/** Длительность задачи-тайм-блока в минутах: границы 5..720 и шаг степпера в UI. */
+export const COACH_TASK_DURATION_MIN = 5;
+export const COACH_TASK_DURATION_MAX = 720;
+export const COACH_TASK_DURATION_STEP = 5;
 
 export type CoachTaskPriority = 'none' | 'low' | 'medium' | 'high';
 /**
@@ -150,6 +154,11 @@ export interface CoachTask {
   date: string;
   /** Время HH:MM или null — «на весь день». */
   time: string | null;
+  /**
+   * Длительность задачи-тайм-блока в минутах: целое 5..720. Осмысленна только
+   * при валидном `time` (`HH:MM`) — без времени поле не хранится.
+   */
+  durationMin?: number;
   athleteId: string | null;
   done: boolean;
   note: string;
@@ -202,6 +211,10 @@ export const coachTaskList = (t: CoachTask): CoachTaskList => t.list ?? 'inbox';
 
 /** Дни недели повтора (пустой массив, если повтор не «по дням»). */
 export const coachTaskRepeatDays = (t: CoachTask): number[] => t.repeatDays ?? [];
+/** Длительность тайм-блока задачи (минуты); без валидного времени — undefined. */
+export function coachTaskDuration(t: CoachTask): number | undefined {
+  return normalizeCoachTime(t.time) ? normalizeCoachTaskDuration(t.durationMin) : undefined;
+}
 /** Теги задачи (пустой массив для старых записей). */
 export const coachTaskTags = (t: CoachTask): string[] => t.tags ?? [];
 /** Подзадачи задачи. */
@@ -243,6 +256,20 @@ export function isValidCoachDate(v: unknown): boolean {
 export function normalizeCoachTime(v: unknown): string | null {
   const s = String(v ?? '').trim();
   return TIME_RE.test(s) ? s : null;
+}
+
+/**
+ * Длительность тайм-блока: только конечное целое 5..720 минут. Дробные,
+ * строки и значения вне границ не округляем и не зажимаем — undefined.
+ */
+export function normalizeCoachTaskDuration(v: unknown): number | undefined {
+  return typeof v === 'number' &&
+    Number.isFinite(v) &&
+    Number.isInteger(v) &&
+    v >= COACH_TASK_DURATION_MIN &&
+    v <= COACH_TASK_DURATION_MAX
+    ? v
+    : undefined;
 }
 
 export function normalizePriority(v: unknown): CoachTaskPriority {
@@ -906,6 +933,9 @@ function normalizeTask(raw: unknown): CoachTask | null {
   const tags = normalizeTags(t.tags);
   const subtasks = normalizeSubtasks(t.subtasks);
   const reminder = normalizeCoachTime(t.reminder);
+  const time = normalizeCoachTime(t.time);
+  // Длительность — свойство тайм-блока: без валидного времени не хранится.
+  const durationMin = time ? normalizeCoachTaskDuration(t.durationMin) : undefined;
   const order = Number.isFinite(Number(t.order)) && Number(t.order) >= 0 ? Math.trunc(Number(t.order)) : undefined;
   const spawnedFrom = repeat !== 'none' ? text(t.spawnedFrom, 80) : '';
   const spawnedForRaw = text(t.spawnedFor, 10);
@@ -914,7 +944,8 @@ function normalizeTask(raw: unknown): CoachTask | null {
     id,
     title,
     date,
-    time: normalizeCoachTime(t.time),
+    time,
+    ...(durationMin !== undefined ? { durationMin } : {}),
     athleteId: text(t.athleteId, 80) || null,
     done: t.done === true,
     note: text(t.note, COACH_TASK_NOTE_MAX),
@@ -1066,6 +1097,8 @@ export function addCoachTask(
     title?: string;
     date?: string;
     time?: string | null;
+    /** Длительность тайм-блока (минуты, 5..720); без валидного времени не хранится. */
+    durationMin?: number | null;
     athleteId?: string | null;
     note?: string;
     priority?: CoachTaskPriority;
@@ -1092,6 +1125,8 @@ export function addCoachTask(
   const tags = normalizeTags(input.tags);
   const subtasks = normalizeSubtasks(input.subtasks);
   const reminder = normalizeCoachTime(input.reminder);
+  const time = normalizeCoachTime(input.time);
+  const durationMin = time ? normalizeCoachTaskDuration(input.durationMin) : undefined;
   // Новую карточку кладём в конец ручного порядка, если он уже задан в дне.
   const sameDayOrders = store.items
     .filter((t) => t.date === date && typeof t.order === 'number')
@@ -1106,7 +1141,8 @@ export function addCoachTask(
     id: opts.id ?? nextCoachTaskId(store.items, now),
     title,
     date,
-    time: normalizeCoachTime(input.time),
+    time,
+    ...(durationMin !== undefined ? { durationMin } : {}),
     athleteId: text(input.athleteId, 80) || null,
     done: false,
     note: text(input.note, COACH_TASK_NOTE_MAX),
@@ -1134,6 +1170,12 @@ export function updateCoachTask(
     title?: string;
     date?: string;
     time?: string | null;
+    /**
+     * Длительность тайм-блока (минуты, целое 5..720): число задаёт, `null`
+     * снимает; невалидное значение тоже снимает поле. `undefined` — оставить
+     * как было, пока время остаётся валидным; без времени поле не хранится.
+     */
+    durationMin?: number | null;
     athleteId?: string | null;
     done?: boolean;
     note?: string;
@@ -1167,6 +1209,12 @@ export function updateCoachTask(
   const tags = patch.tags === undefined ? coachTaskTags(prev) : normalizeTags(patch.tags);
   const subtasks = patch.subtasks === undefined ? coachTaskSubtasks(prev) : normalizeSubtasks(patch.subtasks);
   const reminder = patch.reminder === undefined ? (prev.reminder ?? null) : normalizeCoachTime(patch.reminder);
+  const time = patch.time === undefined ? prev.time : normalizeCoachTime(patch.time);
+  // Длительность — свойство тайм-блока: без валидного времени не хранится.
+  // Явный патч (число или null) нормализуем, невалидное значение снимает поле;
+  // без durationMin в патче длительность сохраняется, пока время валидно.
+  const rawDuration = patch.durationMin === undefined ? prev.durationMin : patch.durationMin;
+  const durationMin = normalizeCoachTime(time) ? normalizeCoachTaskDuration(rawDuration) : undefined;
   const pinned = patch.pinned === undefined ? prev.pinned === true : patch.pinned === true;
   const dateChanged = date !== prev.date;
   const repeatChanged = repeat !== coachTaskRepeat(prev);
@@ -1180,7 +1228,7 @@ export function updateCoachTask(
     ...prev,
     title,
     date,
-    time: patch.time === undefined ? prev.time : normalizeCoachTime(patch.time),
+    time,
     athleteId: patch.athleteId === undefined ? prev.athleteId : text(patch.athleteId, 80) || null,
     done: patch.done === undefined ? prev.done : patch.done === true,
     note: patch.note === undefined ? prev.note : text(patch.note, COACH_TASK_NOTE_MAX),
@@ -1209,10 +1257,12 @@ export function updateCoachTask(
   delete next.pinned;
   delete next.reminder;
   delete next.order;
+  delete next.durationMin;
   if (tags.length > 0) next.tags = tags;
   if (subtasks.length > 0) next.subtasks = subtasks;
   if (pinned) next.pinned = true;
   if (reminder) next.reminder = reminder;
+  if (durationMin !== undefined) next.durationMin = durationMin;
   // Отключили повтор — вхождение больше не «хвост» серии: снимать его нельзя.
   // Перенос на другую дату сбрасывает целевую дату порождения: вхождение
   // больше не «нетронутый ребёнок» и чисткой серии не стирается.
@@ -1490,6 +1540,7 @@ function isUntouchedSpawnedChild(child: CoachTask, parent: CoachTask): boolean {
   if (child.title !== parent.title) return false;
   if ((child.note ?? '') !== (parent.note ?? '')) return false;
   if ((child.time ?? null) !== (parent.time ?? null)) return false;
+  if ((coachTaskDuration(child) ?? null) !== (coachTaskDuration(parent) ?? null)) return false;
   if ((child.reminder ?? null) !== (parent.reminder ?? null)) return false;
   if (coachTaskPriority(child) !== coachTaskPriority(parent)) return false;
   if (coachTaskList(child) !== coachTaskList(parent)) return false;
@@ -1785,7 +1836,16 @@ export function restoreCoachTask(store: CoachPlannerStore, task: CoachTask): Coa
   if (!task || !task.id || store.items.some((t) => t.id === task.id)) return store;
   if (store.items.length >= COACH_PLANNER_MAX) return store;
   if (!isValidCoachDate(task.date) || !text(task.title, COACH_TASK_TITLE_MAX)) return store;
-  return { version: 1, items: [...store.items, { ...task }] };
+  const restored: CoachTask = { ...task };
+  // Инвариант тайм-блока: время нормализуем, длительность храним только при
+  // валидном времени и только целую 5..720 — сырой объект из отмены удаления
+  // не должен протащить durationMin без времени или вне границ.
+  const time = normalizeCoachTime(task.time);
+  restored.time = time;
+  delete restored.durationMin;
+  const durationMin = time ? normalizeCoachTaskDuration(task.durationMin) : undefined;
+  if (durationMin !== undefined) restored.durationMin = durationMin;
+  return { version: 1, items: [...store.items, restored] };
 }
 
 /**

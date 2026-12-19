@@ -13,12 +13,13 @@
  *    совпадающий id с другим содержимым получает новый уникальный id, лимит
  *    `COACH_PLANNER_MAX` соблюдается;
  *  • ICS — минимальный, но честный: VEVENT на задачу, всё-время-дня
- *    (`VALUE=DATE` + следующий день как DTEND) или время (`DTSTART` + 30 минут),
- *    RRULE по модели повтора планёра (daily/eod/weekdays/weekly/biweekly/
- *    monthly/yearly/custom → FREQ/INTERVAL/BYDAY; для none RRULE нет, текст
- *    «Повтор: …» остаётся в DESCRIPTION), стабильный UID от id задачи,
- *    напоминание — VALARM с абсолютным UTC-триггером, текст экранируется и
- *    складывается через общий `ics-format`, строки разделяются CRLF;
+ *    (`VALUE=DATE` + следующий день как DTEND) или время (`DTSTART` +
+ *    `DURATION:PT<durationMin>M`, по умолчанию 30 минут), RRULE по модели
+ *    повтора планёра (daily/eod/weekdays/weekly/biweekly/monthly/yearly/
+ *    custom → FREQ/INTERVAL/BYDAY; для none RRULE нет, текст «Повтор: …»
+ *    остаётся в DESCRIPTION), стабильный UID от id задачи, напоминание —
+ *    VALARM с абсолютным UTC-триггером, текст экранируется и складывается
+ *    через общий `ics-format`, строки разделяются CRLF;
  *  • метаданные планёра (заметка, список, приоритет, теги, повтор с
  *    интервалом/днями, подзадачи, выполнено, напоминание, атлет, закрепление,
  *    ручной порядок) пишутся машиночитаемыми свойствами `X-BBH-*` и
@@ -34,17 +35,23 @@
  *    id со спецсимволами → `planner-<safe>-~<encodeURIComponent(id)>@…`;
  *    старый `planner-<safe>-<hash>@…` и внешние UID тоже читаются; совпавший
  *    id получает суффикс `_2`…, не выходя за лимит id в 80 символов;
- *  • ограничения импорта (без расширения схемы): DTEND/DURATION принимаются,
- *    но не хранятся (у задачи только дата/время старта); внешний VALARM не
- *    импортируется и не протекает в заметку (заметка — только DESCRIPTION
- *    события, напоминание — из `X-BBH-REMINDER`); `STATUS:CANCELLED` события
- *    пропускаются; COUNT/UNTIL и прочие неподдерживаемые части RRULE
- *    остаются текстом в note; LOCATION/TZID не хранятся (время переводится
- *    в локальное при импорте);
+ *  • импорт длительности: для событий со временем `DURATION` (RFC 5545,
+ *    ISO 8601 `PT45M`/`PT1H30M`/`P0DT2H`/`PT300S`…) или разница
+ *    `DTEND − DTSTART` дают `durationMin` (целое 5..720; значения меньше 5
+ *    или больше 720 минут, а также нецелые минуты отбрасываются — поле не
+ *    задаётся); при обоих свойствах приоритет у валидного `DURATION`, затем
+ *    `DTEND`; всё-время-дня
+ *    длительность игнорирует; внешний VALARM не импортируется и не протекает
+ *    в заметку (заметка — только DESCRIPTION события, напоминание — из
+ *    `X-BBH-REMINDER`); `STATUS:CANCELLED` события пропускаются; COUNT/UNTIL
+ *    и прочие неподдерживаемые части RRULE остаются текстом в note;
+ *    LOCATION/TZID не хранятся (время переводится в локальное при импорте);
  *  • даты — календарные (`YYYY-MM-DD`), без `toISOString()`-сдвига дня;
- *    `Z` и `±HHMM` в DTSTART переводятся в локальное время устройства,
+ *    `Z` и `±HHMM` в DTSTART/DTEND переводятся в локальное время устройства,
  *    TZID — через Intl (неизвестный TZID остаётся настенным временем файла,
- *    т.е. читается как локальное — без догадочного сдвига даты).
+ *    т.е. читается как локальное — без догадочного сдвига даты); в смешанной
+ *    паре плавающее время для разницы DTEND−DTSTART разрешается через
+ *    локальный пояс устройства.
  */
 import { isIsoDate, localIsoDate, shiftIsoDate } from '../../../core/local-date';
 import { icsEscape, icsFoldLine, icsProperty, icsUnfold } from '../../../engines/ics-format';
@@ -53,6 +60,7 @@ import {
   COACH_PRIORITY_LABELS,
   COACH_TASK_LIST_LABELS,
   coachRepeatLabel,
+  coachTaskDuration,
   coachTaskList,
   coachTaskPriority,
   coachTaskRepeat,
@@ -60,6 +68,7 @@ import {
   coachTaskSubtasks,
   coachTaskTags,
   coachWeekdayIndex,
+  normalizeCoachTaskDuration,
   normalizeRepeat,
   normalizeRepeatDays,
   normalizeRepeatInterval,
@@ -107,6 +116,8 @@ const utcStamp = (d: Date): string =>
   )}${pad2(d.getUTCSeconds())}Z`;
 
 const ICS_UID_DOMAIN = '@bodybuildhealth';
+/** Длительность тайм-блока по умолчанию для задач со временем (исторический PT30M). */
+const DEFAULT_TIMED_DURATION_MIN = 30;
 const safeUidPart = (id: string): string => id.replace(/[^A-Za-z0-9_.-]/g, '_');
 
 const icsUid = (id: string): string => {
@@ -197,7 +208,8 @@ export function buildPlannerIcs(store: CoachPlannerStore, now: Date = new Date()
     const reminder = timeParts(task.reminder);
     lines.push('BEGIN:VEVENT', icsProperty('UID', icsUid(task.id)), `DTSTAMP:${stamp}`);
     if (time) {
-      lines.push(`DTSTART:${dateCompact}T${time[0]}${time[1]}00`, 'DURATION:PT30M');
+      const durationMin = coachTaskDuration(task) ?? DEFAULT_TIMED_DURATION_MIN;
+      lines.push(`DTSTART:${dateCompact}T${time[0]}${time[1]}00`, `DURATION:PT${durationMin}M`);
     } else {
       const next = isoCompact(shiftIsoDate(task.date, 1)) ?? dateCompact;
       lines.push(`DTSTART;VALUE=DATE:${dateCompact}`, `DTEND;VALUE=DATE:${next}`);
@@ -440,20 +452,38 @@ function zonedWallTimeToInstant(
   return null;
 }
 
+interface ParsedIcsDate {
+  date: string;
+  time: string | null;
+  /**
+   * Момент для разницы DTEND−DTSTART: UTC-мс для `Z`/`±HHMM`/TZID и
+   * «настенные» мс (как UTC) для плавающего времени без зоны; у DATE — null.
+   */
+  ms: number | null;
+  /** Время плавающее (нет зоны или TZID не распознан) — его база не UTC-момент. */
+  floating: boolean;
+  /**
+   * Плавающее настенное время, разрешённое через локальный пояс устройства
+   * (`new Date(y, m-1, d, h, mi, s)`); нужно для смешанной пары с абсолютным
+   * временем. У абсолютного времени и DATE — null.
+   */
+  localMs: number | null;
+}
+
 /**
- * Дата/время DTSTART: `YYYYMMDD` → без времени, `YYYYMMDDTHHMMSS[Z|±HHMM]` → HH:MM.
+ * Дата/время DTSTART/DTEND: `YYYYMMDD` → без времени, `YYYYMMDDTHHMMSS[Z|±HHMM]` → HH:MM.
  * `Z` и `±HHMM` переводятся в локальное время устройства через Date; `TZID` —
  * через Intl (IANA). Неизвестный TZID не угадываем: оставляем настенное время
  * файла как локальное (ограничение: экзотический пояс не сконвертирован, но
  * дата не сдвигается догадкой). Некорректное время (T259900) → null: событие
  * пропускается, а не превращается в задачу на весь день.
  */
-function parseIcsDateValue(value: string, params = ''): { date: string; time: string | null } | null {
+function parseIcsDateValue(value: string, params = ''): ParsedIcsDate | null {
   const raw = String(value ?? '').trim();
   const dateOnly = /^(\d{4})(\d{2})(\d{2})$/.exec(raw);
   if (dateOnly) {
     const iso = `${dateOnly[1]}-${dateOnly[2]}-${dateOnly[3]}`;
-    return isIsoDate(iso) ? { date: iso, time: null } : null;
+    return isIsoDate(iso) ? { date: iso, time: null, ms: null, floating: false, localMs: null } : null;
   }
   const dateTime = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z|[+-]\d{2}:?\d{2})?$/i.exec(raw);
   if (!dateTime) return null;
@@ -466,17 +496,33 @@ function parseIcsDateValue(value: string, params = ''): { date: string; time: st
   const iso = `${dateTime[1]}-${dateTime[2]}-${dateTime[3]}`;
   const time = `${dateTime[4]}:${dateTime[5]}`;
   if (!isIsoDate(iso) || hour > 23 || minute > 59 || second > 59) return null;
+  const wallMs = utcMsOfWallParts(year, month, day, hour, minute, second);
+  if (wallMs === null) return null;
+  // Плавающее время позже может встретиться в паре с абсолютным DTEND/DTSTART:
+  // разрешаем его через локальный пояс устройства (с секундами).
+  const deviceLocalMs = new Date(year, month - 1, day, hour, minute, second).getTime();
+  const floatingDate = (): ParsedIcsDate => ({
+    date: iso,
+    time,
+    ms: wallMs,
+    floating: true,
+    localMs: Number.isFinite(deviceLocalMs) ? deviceLocalMs : null,
+  });
   const suffix = (dateTime[7] ?? '').toUpperCase();
   if (!suffix) {
     const tzid = parseTzidParam(params);
-    if (!tzid) return { date: iso, time };
+    if (!tzid) return floatingDate();
     const zoned = zonedWallTimeToInstant(year, month, day, hour, minute, second, tzid);
-    if (!zoned) return { date: iso, time };
-    return { date: localIsoDate(zoned), time: localTimeOf(zoned) };
+    if (!zoned) return floatingDate();
+    return {
+      date: localIsoDate(zoned),
+      time: localTimeOf(zoned),
+      ms: zoned.getTime(),
+      floating: false,
+      localMs: null,
+    };
   }
-  const baseMs = utcMsOfWallParts(year, month, day, hour, minute, second);
-  if (baseMs === null) return null;
-  let utcMs = baseMs;
+  let utcMs = wallMs;
   if (suffix !== 'Z') {
     const offset = /^([+-])(\d{2}):?(\d{2})$/.exec(suffix);
     if (!offset) return null;
@@ -484,10 +530,58 @@ function parseIcsDateValue(value: string, params = ''): { date: string; time: st
     const offsetMinutes = Number(offset[3]);
     if (offsetHours > 23 || offsetMinutes > 59) return null;
     const sign = offset[1] === '+' ? 1 : -1;
-    utcMs = baseMs - sign * (offsetHours * 60 + offsetMinutes) * 60_000;
+    utcMs = wallMs - sign * (offsetHours * 60 + offsetMinutes) * 60_000;
   }
   const local = new Date(utcMs);
-  return { date: localIsoDate(local), time: localTimeOf(local) };
+  return { date: localIsoDate(local), time: localTimeOf(local), ms: utcMs, floating: false, localMs: null };
+}
+
+/**
+ * `DURATION` (RFC 5545 §3.3.6 / ISO 8601): `PT45M`, `PT1H30M`, `P0DT2H`,
+ * `PT300S`, `PT720M`… → целое число минут 5..720. Отрицательные,
+ * нестандартные, нецелые минуты и значения вне диапазона (например `PT4M`,
+ * `PT721M`, `P1DT2H`, `P2W`) отбрасываются → undefined (поле durationMin не
+ * задаём).
+ */
+function parseIcsDurationMinutes(value: string | undefined): number | undefined {
+  const raw = String(value ?? '')
+    .trim()
+    .toUpperCase();
+  if (!raw) return undefined;
+  const match = /^([+-])?P(?:(\d+)W|(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?)$/.exec(raw);
+  if (!match) return undefined;
+  const [, sign, weeks, days, hours, mins, secs] = match;
+  if (sign === '-') return undefined;
+  // «P», «+P», «PT», «P1DT» без единиц времени — не длительность.
+  if (![weeks, days, hours, mins, secs].some((part) => part !== undefined)) return undefined;
+  if (raw.includes('T') && ![hours, mins, secs].some((part) => part !== undefined)) return undefined;
+  const totalSeconds =
+    ((Number(weeks ?? 0) * 7 + Number(days ?? 0)) * 24 + Number(hours ?? 0)) * 3600 +
+    Number(mins ?? 0) * 60 +
+    Number(secs ?? 0);
+  if (!Number.isSafeInteger(totalSeconds) || totalSeconds <= 0 || totalSeconds % 60 !== 0) return undefined;
+  return normalizeCoachTaskDuration(totalSeconds / 60);
+}
+
+/**
+ * Длительность из пары DTSTART/DTEND (только для событий со временем).
+ * Однотипные пары вычитаются в своей базе (настенная−настенная или
+ * момент−момент); у смешанной пары плавающее время разрешается через
+ * локальный пояс устройства, чтобы не вычитать псевдо-UTC из UTC-момента.
+ */
+function parseIcsDtendMinutes(dt: ParsedIcsDate | null, dtEnd: ParsedIcsDate | null): number | undefined {
+  if (!dt?.time || !dtEnd?.time || dt.ms === null || dtEnd.ms === null) return undefined;
+  let diffMs: number;
+  if (dt.floating === dtEnd.floating) {
+    diffMs = dtEnd.ms - dt.ms;
+  } else {
+    const startMs = dt.floating ? dt.localMs : dt.ms;
+    const endMs = dtEnd.floating ? dtEnd.localMs : dtEnd.ms;
+    if (startMs === null || endMs === null) return undefined;
+    diffMs = endMs - startMs;
+  }
+  if (diffMs <= 0 || diffMs % 60_000 !== 0) return undefined;
+  return normalizeCoachTaskDuration(diffMs / 60_000);
 }
 
 /**
@@ -655,9 +749,12 @@ function parseJsonArray(value: string): unknown[] | null {
  * машиночитаемых свойств и заметку из `X-BBH-NOTE`; внешний ICS без `X-BBH-*`
  * читает DESCRIPTION как заметку целиком (без вырезания строк), повтор из
  * RRULE, теги из `CATEGORIES`. VALARM внешних событий игнорируется целиком
- * (`extractIcsEventBlocks`), DTEND/DURATION принимаются без ошибок, но не
- * хранятся, `STATUS:CANCELLED` пропускается. Задачи нормализуются движком
- * планёра, чтобы битые поля не попали в стор.
+ * (`extractIcsEventBlocks`). Для событий со временем `DURATION` (приоритет)
+ * или разница `DTEND − DTSTART` дают `durationMin` (целое 5..720; значения
+ * меньше 5 или больше 720 минут и нецелые минуты отбрасываются — поле не
+ * задаётся); всё-время-дня длительность игнорирует. `STATUS:CANCELLED`
+ * пропускается. Задачи нормализуются движком планёра, чтобы битые поля не
+ * попали в стор.
  */
 export function parsePlannerIcs(text: string): PlannerImportResult {
   const normalized = String(text ?? '')
@@ -686,8 +783,8 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
         (parsedLine.name === 'SUMMARY' ||
           parsedLine.name === 'DESCRIPTION' ||
           parsedLine.name === 'DTSTART' ||
-          // Принимаем молча: модель планёра хранит только старт (дата/время),
-          // поэтому DTEND/DURATION/STATUS не расширяют схему.
+          // DTEND/DURATION нужны для durationMin тайм-блока; STATUS — для
+          // пропуска отменённых событий.
           parsedLine.name === 'DTEND' ||
           parsedLine.name === 'DURATION' ||
           parsedLine.name === 'STATUS' ||
@@ -709,6 +806,12 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
     const ownFile = [...props.keys()].some((name) => name.startsWith('X-BBH-'));
     const summary = icsUnescape(propValue('SUMMARY') ?? '').trim();
     const dt = parseIcsDateValue(propValue('DTSTART') ?? '', props.get('DTSTART')?.params ?? '');
+    // Длительность — только у событий со временем: валидный DURATION
+    // приоритетнее разницы DTEND − DTSTART; всё-время-дня игнорирует оба.
+    const durationMin = dt?.time
+      ? (parseIcsDurationMinutes(propValue('DURATION')) ??
+        parseIcsDtendMinutes(dt, parseIcsDateValue(propValue('DTEND') ?? '', props.get('DTEND')?.params ?? '')))
+      : undefined;
     const rule = parseIcsRrule(propValue('RRULE'));
     let note: string;
     let repeat: CoachRepeat = 'none';
@@ -828,6 +931,7 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
       title: summary,
       date: dt?.date ?? '',
       time: dt?.time ?? null,
+      ...(durationMin !== undefined ? { durationMin } : {}),
       note,
       repeat,
       ...(repeat === 'weekdays' && repeatDays && repeatDays.length > 0 ? { repeatDays } : {}),
@@ -902,6 +1006,11 @@ function taskFingerprint(t: CoachTask): string {
     t.title,
     t.date,
     t.time ?? null,
+    // Длительность входит в содержимое (иначе задачи, отличающиеся только
+    // длительностью, слились бы как дубликаты). Для задач со временем
+    // отсутствие поля эквивалентно экспортируемым по умолчанию 30 минутам —
+    // повторный импорт своего ICS не плодит копию; у all-day — null.
+    coachTaskDuration(t) ?? (timeParts(t.time) ? DEFAULT_TIMED_DURATION_MIN : null),
     t.athleteId ?? null,
     t.note ?? '',
     t.priority ?? 'none',

@@ -56,6 +56,7 @@ import {
   normalizeQuietTime,
   noteSnoozeKey,
   planDueNotifications,
+  planDueNotificationsInfo,
   queueDueNotificationSync,
   readNotifySnooze,
   readNotifySnoozeRaw,
@@ -282,6 +283,88 @@ describe('planDueNotifications', () => {
       tasks: [{ id: 't1', title: 'Т', date: '2026-12-20', time: '10:00', done: false }],
     });
     expect(out).toEqual([]);
+  });
+
+  it('planDueNotificationsInfo: total/truncated и срез по limit (включая limit=0 и limit=2)', () => {
+    const notes = [1, 2, 3, 4].map((i) => ({ id: `n${i}`, title: `Заметка ${i}`, dueAt: `2026-12-${15 + i}` }));
+    const base = { now, notesEnabled: true, tasksEnabled: false, notes };
+
+    const all = planDueNotificationsInfo({ ...base, limit: 10 });
+    expect(all.total).toBe(4);
+    expect(all.planned).toHaveLength(4);
+    expect(all.truncated).toBe(0);
+    expect(all.planned).toEqual(planDueNotifications({ ...base, limit: 10 }));
+
+    const two = planDueNotificationsInfo({ ...base, limit: 2 });
+    expect(two.total).toBe(4);
+    expect(two.planned).toHaveLength(2);
+    expect(two.truncated).toBe(2);
+    // В лимит попадают ближайшие (сортировка по времени), а не первые по списку.
+    expect(two.planned.map((x) => x.key.split(':')[1])).toEqual(['n1', 'n2']);
+    expect(two.planned).toEqual(planDueNotifications({ ...base, limit: 2 }));
+
+    const zero = planDueNotificationsInfo({ ...base, limit: 0 });
+    expect(zero.planned).toEqual([]);
+    expect(zero.total).toBe(4);
+    expect(zero.truncated).toBe(4);
+    expect(planDueNotifications({ ...base, limit: 0 })).toEqual([]);
+  });
+
+  it('planDueNotificationsInfo: дробный/NaN/∞ limit нормализуются (дефолт 60, потолок 200)', () => {
+    const notes = Array.from({ length: 205 }, (_, i) => ({
+      id: `n${i}`,
+      title: `Заметка ${i}`,
+      dueAt: '2026-12-16',
+    }));
+    const base = { now, notesEnabled: true, tasksEnabled: false, notes };
+
+    const def = planDueNotificationsInfo(base);
+    expect(def.total).toBe(205);
+    expect(def.planned).toHaveLength(60); // дефолт 60, не пустой срез
+    expect(def.truncated).toBe(145);
+
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      const info = planDueNotificationsInfo({ ...base, limit: bad });
+      expect(info.total).toBe(205);
+      expect(info.planned).toHaveLength(60);
+      expect(info.truncated).toBe(145);
+    }
+
+    const frac = planDueNotificationsInfo({ ...base, limit: 2.9 });
+    expect(frac.planned).toHaveLength(2);
+    expect(frac.truncated).toBe(203);
+    expect(frac.planned).toEqual(planDueNotifications({ ...base, limit: 2.9 }));
+
+    const capped = planDueNotificationsInfo({ ...base, limit: 500 });
+    expect(capped.total).toBe(205);
+    expect(capped.planned).toHaveLength(200);
+    expect(capped.truncated).toBe(5);
+    expect(capped.planned).toEqual(planDueNotifications({ ...base, limit: 500 }));
+
+    const zero = planDueNotificationsInfo({ ...base, limit: 0 });
+    expect(zero.planned).toEqual([]);
+    expect(zero.total).toBe(205);
+    expect(zero.truncated).toBe(205);
+
+    const negative = planDueNotificationsInfo({ ...base, limit: -5 });
+    expect(negative.planned).toEqual([]);
+    expect(negative.truncated).toBe(205);
+  });
+
+  it('planDueNotificationsInfo: прошедшие/выключенные не входят в total', () => {
+    const info = planDueNotificationsInfo({
+      now,
+      notesEnabled: true,
+      tasksEnabled: false,
+      notes: [
+        { id: 'past', title: 'Прошла', dueAt: '2026-12-15' },
+        { id: 'ok', title: 'Будущая', dueAt: '2026-12-16' },
+      ],
+      limit: 1,
+    });
+    expect(info.total).toBe(1);
+    expect(info.truncated).toBe(0);
+    expect(info.planned.map((x) => x.key.split(':')[1])).toEqual(['ok']);
   });
 });
 
@@ -1246,7 +1329,9 @@ describe('syncDueNotifications', () => {
       scheduled: 0,
       platform: 'native',
       permission: 'granted',
-      coach: { scheduled: 0, planned: 0, hasTimed: true },
+      // Задача была в плане, но к моменту синка уже прошла — честно видно,
+      // что 1 подходящее по времени напоминание не попало в план.
+      coach: { scheduled: 0, planned: 0, hasTimed: true, truncated: 1 },
     });
     expect(h.cancelReminders).toHaveBeenCalledWith(coachReminderRange());
     expect(h.scheduleAt).not.toHaveBeenCalled();
@@ -1598,6 +1683,243 @@ describe('syncDueNotifications', () => {
     expect(res).toEqual({ scheduled: 1, platform: 'web', permission: 'granted' });
     expect(h.scheduleAt).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBeGreaterThanOrEqual(1);
+  });
+
+  it('native: dueTruncated = кандидаты сверх лимита 60; без усечения поля нет', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false });
+    const due = futureDate(2);
+    writeNotes(Array.from({ length: 62 }, (_, i) => ({ id: `n${i}`, title: `Заметка ${i}`, dueAt: due })));
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({
+      scheduled: 60,
+      platform: 'native',
+      permission: 'granted',
+      dueTruncated: 2,
+    });
+    expect(h.scheduleAt).toHaveBeenCalledTimes(60);
+  });
+
+  it('web: dueTruncated отражается так же честно, как на native', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    setMaster(true);
+    h.native = false;
+    stubNotification('granted');
+    saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false });
+    writeNotes(Array.from({ length: 62 }, (_, i) => ({ id: `w${i}`, title: `Заметка ${i}`, dueAt: '2026-12-17' })));
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({
+      scheduled: 0,
+      platform: 'web',
+      permission: 'granted',
+      dueTruncated: 2,
+    });
+    expect(h.scheduleAt).not.toHaveBeenCalled();
+  });
+
+  it('канал тренера: truncated = срез по лимиту 20; без усечения поля coach.truncated нет', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: false });
+    writeCoachRemindersEnabled(true);
+    const due = futureDate(2);
+    writePlannerTasks(
+      Array.from({ length: 25 }, (_, i) => ({ id: `c${i}`, title: `Задача ${i}`, date: due, time: '10:00' })),
+    );
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({
+      scheduled: 20,
+      platform: 'native',
+      permission: 'granted',
+      coach: { scheduled: 20, planned: 20, hasTimed: true, truncated: 5 },
+    });
+    expect('dueTruncated' in res).toBe(false);
+
+    h.cancelReminders.mockClear();
+    h.scheduleAt.mockClear();
+    writePlannerTasks([{ id: 'one', title: 'Одна', date: due, time: '10:00' }]);
+    const small = await syncDueNotifications();
+    expect(small).toEqual({
+      scheduled: 1,
+      platform: 'native',
+      permission: 'granted',
+      coach: { scheduled: 1, planned: 1, hasTimed: true },
+    });
+    expect('truncated' in (small.coach ?? {})).toBe(false);
+  });
+
+  it('канал тренера: прошедшая сегодня задача не занимает слот будущей (20 будущих планируются)', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 19, 0, 0));
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: false, tasks: false });
+    writeCoachRemindersEnabled(true);
+    // 21 валидный кандидат: 1 прошедший сегодня + 20 будущих. Прошедший
+    // отсеивается ДО среза лимита, поэтому все 20 будущих попали в план,
+    // а truncated = 1 (21 − 20).
+    writePlannerTasks([
+      { id: 'past', title: 'Прошедшая', date: '2026-12-15', time: '18:00' },
+      ...Array.from({ length: 20 }, (_, i) => ({
+        id: `f${i}`,
+        title: `Будущая ${i}`,
+        date: '2026-12-16',
+        time: '10:00',
+      })),
+    ]);
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({
+      scheduled: 20,
+      platform: 'native',
+      permission: 'granted',
+      coach: { scheduled: 20, planned: 20, hasTimed: true, truncated: 1 },
+    });
+    expect(h.scheduleAt).toHaveBeenCalledTimes(20);
+    const bodies = h.scheduleAt.mock.calls.map((c) => c[2]);
+    expect(bodies).not.toContain('Прошедшая');
+    expect(bodies).toContain('Будущая 19');
+  });
+
+  it('канал тренера: тихие/прошедшие отсеиваются до лимита, overflow честно в truncated', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9, 0, 0));
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({
+      version: 1,
+      notes: false,
+      tasks: false,
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+    });
+    writeCoachRemindersEnabled(true);
+    // 24 валидных кандидата: 3 сегодняшних уже прошли (07:00 в тихих часах с
+    // уже прошедшим концом 08:00, 08:00 и 08:30 вне тихих), 1 сегодня в 10:00
+    // и 20 завтра. После фильтра 21 → в план входят 20, truncated = 4.
+    writePlannerTasks([
+      { id: 'q07', title: 'Рано', date: '2026-12-15', time: '07:00' },
+      { id: 'q08', title: 'Граница', date: '2026-12-15', time: '08:00' },
+      { id: 'q0830', title: 'Прошла', date: '2026-12-15', time: '08:30' },
+      { id: 'today', title: 'Сегодня позже', date: '2026-12-15', time: '10:00' },
+      ...Array.from({ length: 20 }, (_, i) => ({
+        id: `t${i}`,
+        title: `Завтра ${i}`,
+        date: '2026-12-16',
+        time: '10:00',
+      })),
+    ]);
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({
+      scheduled: 20,
+      platform: 'native',
+      permission: 'granted',
+      coach: { scheduled: 20, planned: 20, hasTimed: true, truncated: 4 },
+    });
+    expect(h.scheduleAt).toHaveBeenCalledTimes(20);
+    const bodies = h.scheduleAt.mock.calls.map((c) => c[2]);
+    expect(bodies).toContain('Сегодня позже');
+    expect(bodies).not.toContain('Рано');
+    expect(bodies).not.toContain('Граница');
+    expect(bodies).not.toContain('Прошла');
+    expect(bodies).not.toContain('Завтра 19');
+  });
+
+  it('master off во время синка: ранний abort сохраняет dueTruncated и coach.truncated', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false });
+    writeCoachRemindersEnabled(true);
+    const due = futureDate(2);
+    writeNotes(Array.from({ length: 61 }, (_, i) => ({ id: `n${i}`, title: `Заметка ${i}`, dueAt: due })));
+    writePlannerTasks(
+      Array.from({ length: 21 }, (_, i) => ({ id: `c${i}`, title: `Задача ${i}`, date: due, time: '10:00' })),
+    );
+    h.scheduleAt.mockImplementationOnce(async () => {
+      setMaster(false);
+      return true;
+    });
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({
+      scheduled: 0,
+      platform: 'native',
+      permission: 'granted',
+      dueTruncated: 1,
+      coach: { scheduled: 0, planned: 20, hasTimed: true, truncated: 1 },
+    });
+    expect(h.scheduleAt).toHaveBeenCalledTimes(1);
+  });
+
+  it('канал тренера выключили во время синка: abort сохраняет dueTruncated и coach.truncated', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false });
+    writeCoachRemindersEnabled(true);
+    const due = futureDate(2);
+    writeNotes(Array.from({ length: 61 }, (_, i) => ({ id: `n${i}`, title: `Заметка ${i}`, dueAt: due })));
+    writePlannerTasks(
+      Array.from({ length: 21 }, (_, i) => ({ id: `c${i}`, title: `Задача ${i}`, date: due, time: '10:00' })),
+    );
+    h.scheduleAt.mockImplementationOnce(async () => {
+      writeCoachRemindersEnabled(false);
+      return true;
+    });
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({
+      scheduled: 0,
+      platform: 'native',
+      permission: 'granted',
+      dueTruncated: 1,
+      coach: { scheduled: 0, planned: 20, hasTimed: true, truncated: 1 },
+    });
+    expect(h.scheduleAt).toHaveBeenCalledTimes(60);
+  });
+
+  it('смена epoch на последнем напоминании: abort после цикла сохраняет dueTruncated/coach.truncated', async () => {
+    setMaster(true);
+    h.native = true;
+    saveFeatureNotifyPrefs({ version: 1, notes: true, tasks: false });
+    writeCoachRemindersEnabled(true);
+    const due = futureDate(2);
+    writeNotes(Array.from({ length: 61 }, (_, i) => ({ id: `n${i}`, title: `Заметка ${i}`, dueAt: due })));
+    writePlannerTasks(
+      Array.from({ length: 21 }, (_, i) => ({ id: `c${i}`, title: `Задача ${i}`, date: due, time: '10:00' })),
+    );
+    // 60 due + 20 coach = 80 вызовов; epoch меняем на последнем, чтобы
+    // сработал abort после цикла (проверка epoch вне цикла).
+    let calls = 0;
+    h.scheduleAt.mockImplementation(async () => {
+      calls += 1;
+      if (calls === 80) void cancelDueNotifications();
+      return true;
+    });
+
+    const res = await syncDueNotifications();
+
+    expect(res).toEqual({
+      scheduled: 0,
+      platform: 'native',
+      permission: 'granted',
+      dueTruncated: 1,
+      coach: { scheduled: 0, planned: 20, hasTimed: true, truncated: 1 },
+    });
+    expect(h.scheduleAt).toHaveBeenCalledTimes(80);
   });
 
   it('префы функций читаются/пишутся и переживают битый JSON', () => {
