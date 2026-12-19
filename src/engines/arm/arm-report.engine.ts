@@ -1,19 +1,32 @@
 /**
  * arm-report.engine.ts — отчёт по арм-плану (как bb-report).
  */
-import type { ArmPlan, ArmReport } from './arm-types';
+import { ARM_DISCIPLINE_LABEL, ARM_GOAL_LABEL, ARM_TECHNIQUE_LABEL, type ArmPlan, type ArmReport } from './arm-types';
 import { calcArmMetrics, armMetricsSummary } from './arm-metrics.engine';
 import { armTendonBudgetFor } from './arm-tendon-budget.engine';
 import { aggregateArmVolume } from './arm-volume.engine';
 import { getArmLandmarks, tendonWeeklyLimit } from './arm-volume-landmarks.engine';
 
+/** Русские подписи фаз недели для отчёта качества (в UI не должно быть
+ *  сырых токенов accumulation/deload/intensification/peaking). */
+const REPORT_PHASE_RU: Record<string, string> = {
+  accumulation: 'накопление',
+  intensification: 'интенсификация',
+  deload: 'делод',
+  peaking: 'пик',
+};
+
 export function buildArmReport(plan: ArmPlan): ArmReport {
   const metrics = calcArmMetrics(plan);
-  const summary = `Арм-план: ${plan.discipline || 'armwrestling'} / ${plan.technique || 'balanced'} / ${plan.goal || 'strength'} — ${plan.weeks.length} нед, сплит ${plan.pattern.name}`;
+  const disciplineRu =
+    (plan.discipline ? ARM_DISCIPLINE_LABEL[plan.discipline] : '') || plan.discipline || 'Армрестлинг';
+  const techniqueRu = (plan.technique ? ARM_TECHNIQUE_LABEL[plan.technique] : '') || plan.technique || 'Сбалансировано';
+  const goalRu = (plan.goal ? ARM_GOAL_LABEL[plan.goal] : '') || plan.goal || 'Сила';
+  const summary = `Арм-план: ${disciplineRu} · ${techniqueRu} · ${goalRu} — ${plan.weeks.length} нед, сплит ${plan.pattern.name}`;
   const phaseRationale: string[] = [];
   const byPhase: Record<string, number> = {};
   for (const wk of plan.weeks) byPhase[wk.phase] = (byPhase[wk.phase] || 0) + 1;
-  for (const [ph, cnt] of Object.entries(byPhase)) phaseRationale.push(`${ph}: ${cnt} нед`);
+  for (const [ph, cnt] of Object.entries(byPhase)) phaseRationale.push(`${REPORT_PHASE_RU[ph] || ph}: ${cnt} нед`);
 
   const volumeSummary = armMetricsSummary(metrics);
 
@@ -34,9 +47,9 @@ export function buildArmReport(plan: ArmPlan): ArmReport {
     if (plan.inputSnapshot?.gripImplement) gripRationale.push(`Имплемент: ${plan.inputSnapshot.gripImplement}`);
   }
   gripRationale.push(
-    `Table sessions: ${(metrics.tableSessionShare * 100).toFixed(0)}% · table minutes: ${metrics.tableMinutesShare == null ? 'нет данных' : `${(metrics.tableMinutesShare * 100).toFixed(0)}%`} · table volume: ${(metrics.tableVolumeShare * 100).toFixed(0)}%.`,
+    `Стол: сессии ${(metrics.tableSessionShare * 100).toFixed(0)}% · минуты: ${metrics.tableMinutesShare == null ? 'нет данных' : `${(metrics.tableMinutesShare * 100).toFixed(0)}%`} · объём: ${(metrics.tableVolumeShare * 100).toFixed(0)}%.`,
   );
-  gripRationale.push(`Политика стола: target — доля сессий; минуты отображаются только при наличии длительностей.`);
+  gripRationale.push(`Политика стола: цель задаёт долю сессий; минуты показываются только при наличии длительностей.`);
 
   const warnings: string[] = [];
   // 26.10.2026 было→стало: пороги сравнивали СУММУ всех недель плана с недельными

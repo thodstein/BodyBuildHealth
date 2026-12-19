@@ -31,7 +31,7 @@ const HUB_HERO: React.CSSProperties = {
   padding: '14px',
 };
 const HUB_SECTION_GAP: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 };
-import { LEVEL_OPTS, TAB_DEFS, WP_LABEL_SHORT } from './arm-hub-shared';
+import { LEVEL_OPTS, TAB_DEFS, WP_LABEL_SHORT, benchLevelRu } from './arm-hub-shared';
 import { ruCount, ruAdjCount, RU_ADJ_DEAD, RU_FACTS, RU_MUSCLES, RU_POINTS, RU_SETS } from '../../../engines/ru-plural';
 
 const TECHNIQUE_OPTS = [
@@ -118,7 +118,7 @@ export function HubHead({ H }: { H: any }) {
           {report.tendonLimit ?? '—'} · WAF {weightClassAuto}кг
         </span>
         <span className="ad-tag">
-          {benchRes.level} · {Math.round(benchRes.avgScore * 10) / 10} (сила{' '}
+          {benchLevelRu(benchRes.level)} · {Math.round(benchRes.avgScore * 10) / 10} (сила{' '}
           {forceVecPro.scoreReliable ? forceVecPro.totalScore : '—'})
         </span>
         {report.asymmetryPct != null && <span className="ad-tag">Асимметрия {report.asymmetryPct}%</span>}
@@ -913,7 +913,7 @@ export function HubScenarios({ H }: { H: any }) {
                   (s.tiq && s.tiq.length) ||
                   (s as DiagScenario).movement?.mvPhase) && (
                   <div className="ad-muted">
-                    Подробно: {s.bench?.level ? `бенч ${s.bench.level}` : ''}
+                    Подробно: {s.bench?.level ? `бенч ${benchLevelRu(s.bench.level)}` : ''}
                     {s.bench?.level && (s.matchup?.opp || (s.tiq && s.tiq.length)) ? ' · ' : ''}
                     {s.matchup && s.matchup.opp !== 'unknown' ? `матчап ${s.matchup.opp}` : ''}
                     {s.matchup && s.matchup.opp !== 'unknown' && s.tiq && s.tiq.length ? ' · ' : ''}

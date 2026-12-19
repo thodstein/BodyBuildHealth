@@ -276,27 +276,61 @@ describe('arm-pro5 platform rules (P2)', () => {
       expect(r.wrNote.length).toBeGreaterThan(0);
     }
   });
-  it('raptor/fat_gripz честно без %', () => {
-    expect(platformRuleFor('raptor_1h')?.wrNote).toContain('Ориентира нет');
+  it('raptor/fat_gripz честно: Raptor — классовый лидерборд, Fat Gripz — без рекордов (только кг)', () => {
+    const raptor = platformRuleFor('raptor_1h')?.wrNote || '';
+    expect(raptor).toContain('127.5');
+    expect(raptor).toContain('82.5');
+    expect(raptor).not.toMatch(/ориентира нет/i);
     expect(platformRuleFor('fat_gripz_doh')?.wrNote).toContain('только кг');
     const rt = platformRuleFor('rolling_thunder')?.wrNote || '';
     expect(rt).toContain('130.5');
     expect(rt).toContain('77.2');
     expect(rt).toContain('80.0');
-    expect(rt).toMatch(/альт\. признание/);
+    expect(rt).toMatch(/Hafsa Mason/);
+    expect(rt).toMatch(/классов/i);
     expect(rt).not.toContain('80.0 (верифицирован)');
     expect(LADDER_SCALE_NOTE).toContain('77.2');
     expect(LADDER_SCALE_NOTE).toContain('80.0');
     expect(LADDER_SCALE_NOTE).not.toContain('RT — действующий WR');
     expect(platformRuleFor('nope')).toBeUndefined();
   });
-  it('LMS-канон и лесенка только вверх', () => {
+  it('LMS-канон: 60с, без лимита попыток, шаг — эвристика приложения; лесенка только вверх', () => {
     expect(LMS_RULES_2026).toContain('60с');
+    expect(LMS_RULES_2026).toMatch(/эвристика приложения/);
     const lad = lmsLadderTo(100);
     expect(lad[0]).toBe(85);
     expect(lad[lad.length - 1]).toBe(100);
     for (let i = 1; i < lad.length; i++) expect(lad[i]).toBeGreaterThan(lad[i - 1]);
     expect(lmsLadderTo(0)).toEqual([]);
+  });
+  it('правила снарядов честные по проверенным источникам 2026-12-19', () => {
+    const axle = platformRuleFor('apollon_axle')!;
+    expect(axle.timing).toContain('60с');
+    expect(axle.timing).not.toContain('1с контроль');
+    expect(axle.attempts).not.toMatch(/До 4 заявок|шаг ≥5\/10/);
+    expect(axle.wrNote).toContain('60мм');
+    const saxon = platformRuleFor('saxon_bar')!;
+    expect(saxon.name).toContain('3"×4"');
+    expect(saxon.grip).not.toContain('thumbless запрещён');
+    expect(saxon.attempts).toContain('хост');
+    expect(saxon.wrNote).toContain('142.5');
+    expect(saxon.wrNote).toContain('140.6');
+    const hub = platformRuleFor('hub')!;
+    expect(hub.attempts).toContain('Freestyle');
+    expect(hub.wrNote).toContain('40.8');
+    const gfc = platformRuleFor('grandfather_clock')!;
+    expect(gfc.timing).not.toContain('Arnold');
+    expect(gfc.attempts).not.toContain('2.5');
+    expect(gfc.wrNote).toContain('137.2');
+    const anvil = platformRuleFor('anvil')!;
+    expect(anvil.name).toContain('SSE');
+    expect(anvil.attempts).not.toMatch(/До 4 заявок/);
+    expect(anvil.wrNote).toContain('117.9');
+    const cc = platformRuleFor('country_crush')!;
+    expect(cc.timing).not.toContain('2 платформы');
+    expect(cc.wrNote).toContain('220.4');
+    expect(cc.wrNote).not.toContain('~198 — выше');
+    expect(platformRuleFor('fat_gripz_doh')!.timing).toContain('Super Series');
   });
 });
 
@@ -618,10 +652,10 @@ describe('arm-pro5 builder wiring', () => {
   it('annual: фазовый пресет виден в warnings блока', () => {
     const t = buildArmBlock({ blockKey: 'b1', weeks: 4, phase: 'transition' }, {});
     expect(t.warnings.some((w) => w.includes('Фаза года'))).toBe(true);
-    expect(t.warnings.some((w) => w.includes('transition'))).toBe(true);
+    expect(t.warnings.some((w) => w.includes('Переход'))).toBe(true);
     const p = buildArmBlock({ blockKey: 'b2', weeks: 4, phase: 'peaking' }, {});
     expect(p.peakApplied).toBe(true);
-    expect(p.warnings.some((w) => w.includes('peaking'))).toBe(true);
+    expect(p.warnings.some((w) => w.includes('Пик'))).toBe(true);
   });
   it('annual: PRO-5 passthrough (ставки/RPE/hook-кап)', () => {
     const r = buildArmBlock({ blockKey: 'r', weeks: 8, phase: 'strength' }, {

@@ -18,10 +18,16 @@ superseded в части армлифтинга, физически не уда�
 
 ## Интернет-синтез (только проверяемое, 2024–2026)
 
-- **Armlifting USA 2026** (Super Series Rules / Info / Beginners): last-man-standing, 60 сек на
-  попытку, промах = выбыл, вниз нельзя; снаряды 2026: Raptor 1.75" 1H, Saxon 3×4, Hub freestyle,
-  Country Crush 2H, Grandfather Clock, Anvil, Axle 60мм, Saxon medley 2×5, Fat Gripz DOH;
-  классы М 60–125+, Ж 55–100+; только мел, калиброванные диски.
+- **Armlifting USA 2026** (сверено 2026-12-19: Wayback 2026-09-05 + официальные Google Docs/Drive
+  PDF/Sheets; подробно — `docs/ARM-WAF-2026-RESEARCH-2026-12.md` §7.2): General Rules — форматы
+  LMS / Rising Bar / Flights & Rounds (LMS: 60 с после вызова, без лимита попыток в минуту,
+  промах = дальнейших попыток нет; в Super Series «all for max weight in one minute», промах =
+  закончил, ниже нельзя, лимит попыток/шаг хост обязан объявить, если он есть). 2026 Worlds:
+  60mm Axle max, SSE (Staniewicz) Anvil max, 2"×5" Saxon Bar DL Medley (возврат к предыдущему
+  пину; очки 50/70/80→100). 2026 Super Series: Stage 1 — 1.75" Raptor, 3"×4" Saxon, Rogue
+  Grandfather Clock; Stage 2 — 2" Country Crush, Two Hand DOH Blue Fat Gripz, Freestyle Hub.
+  Классы М 60–125+, Ж 55–100+; wrist wraps запрещены; мел (магния карбонат) — на кистях;
+  диски для рекордов калиброванные/взвешенные; шаг WR ≥0.25 кг/0.1 lb; видео-протестов нет.
 - **IronMind** (RT / Axle / Hub / Block / Silver Bullet rules + CoC FAQ + CTD Cube booklet):
   RT 60мм вращающаяся, центр, thumbless запрещён, ~параллельно земле, 1с локаут, протирка;
   Axle — только DOH костяшки вперёд, без hook/thumbless/лямок, полка на бёдра = нет;

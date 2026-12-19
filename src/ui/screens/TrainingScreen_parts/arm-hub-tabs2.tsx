@@ -12,7 +12,7 @@ import { HUMERUS_CHECKS, checkHumerusChecklist } from '../../../engines/arm/arm-
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
 import { erIrVerdict } from '../../../engines/arm/arm-shoulder-erir.engine';
 import { AdSec, AdGrid, AdField, AdChip, AdSwitch, AdSheetSelect, AdBtn, AdBanner } from './arm-design-system';
-import { WP_LABEL_SHORT } from './arm-hub-shared';
+import { WP_LABEL_SHORT, benchLevelRu, HUB_TECHNIQUE_RU, HUB_DIRECTION_RU, LEVEL_OPTS } from './arm-hub-shared';
 import { ArmPickBlock } from './arm-hub-pick';
 import { ArmVideoTracker } from './arm-video-tracker';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
@@ -1182,9 +1182,9 @@ export function HubStrengthTab({ H }: { H: any }) {
           />
         </AdField>
       </AdGrid>
-      <AdSec title={`Авто-уровень: ${benchRes.level} · score ${benchRes.avgScore}`}>
+      <AdSec title={`Авто-уровень: ${benchLevelRu(benchRes.level)} · score ${benchRes.avgScore}`}>
         <div className="ad-muted">
-          {benchRes.details.map((d: any) => `${d.id}:${d.value}→${d.level}`).join(' · ') || '—'}
+          {benchRes.details.map((d: any) => `${d.id}:${d.value}→${benchLevelRu(d.level)}`).join(' · ') || '—'}
         </div>
         <div className="ad-muted">
           Пороги: wrist curl 0/25/45/70/95 lb · pron 0/10/25/45/65с · cup 0/15/30/50/70с · CoC 0/1/1.5/2/2.5 · RT
@@ -1326,8 +1326,10 @@ export function HubRecoveryTab({ H }: { H: any }) {
           </AdSec>
           <AdSec title="Дополнительно">
             <div className="ad-muted">
-              Техника: {state.technique} · Уровень: {state.level} · Направление: {state.direction} · Углы:{' '}
-              {angles.elbowDeg}°/{angles.forearmDeg}°/{angles.wristDeg}°
+              Техника: {HUB_TECHNIQUE_RU[state.technique] || state.technique} · Уровень:{' '}
+              {LEVEL_OPTS.find((o) => o.id === state.level)?.label || benchLevelRu(state.level)} · Направление:{' '}
+              {HUB_DIRECTION_RU[state.direction] || state.direction} · Углы: {angles.elbowDeg}°/{angles.forearmDeg}°/
+              {angles.wristDeg}°
             </div>
             <div className="ad-muted">
               Ввод углов: ручной · {anglesVerified ? 'в допуске' : 'вне допуска (исправь значения)'}

@@ -678,9 +678,29 @@
   transform: scale(0.99);
 }
 
+/* Аудит 2026-12 (390px): в 2-кол. .ad-grid (inline auto-fit 150px) ширины
+   ~155px не хватало на label 134px + value + шеврон 28px — контент триггера
+   вылезал за карточку (шеврон «Имплемент (лестница)»/«Grip-RPE неделя»
+   обрезался). Сетка: .ad-sheet занимает всю строку на телефоне (ниже),
+   а здесь — запас прочности: подпись сжимается с многоточием, value и
+   шеврон всегда внутри кнопки. */
+:is(.train-arm, .train-armdiag) .ad-sheet {
+  min-width: 0;
+}
+
 :is(.train-arm, .train-armdiag) .ad-sheet-trigger .ad-fl {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  :is(.train-arm, .train-armdiag) .ad-grid > .ad-sheet {
+    grid-column: 1 / -1;
+  }
 }
 
 :is(.train-arm, .train-armdiag) .ad-sheet-value {
@@ -798,6 +818,9 @@
 /* ─── Чипы ───────────────────────────────────────────────────────── */
 :is(.train-arm, .train-armdiag) .ad-chip {
   min-height: 44px;
+  /* Тач-цель ≥44×44: глобальный мобильный `button { min-width: 38px }`
+     иначе сжимал короткие чипы (Хук/VI/HI) до 38px по ширине. */
+  min-width: 44px;
   padding: 8px 14px;
   border-radius: 999px;
   border: 1px solid var(--ad-edge2);
@@ -1439,7 +1462,14 @@
   background: var(--ad-bg3);
   border: 1px solid var(--ad-edge);
   color: var(--ad-dim);
-  white-space: nowrap;
+  /* Аудит 2026-12 (390px): длинные RPE/делоад-подсказки из библиотеки циклов
+     (до ~80 символов) в .ad-row не влезали в nowrap и вылезали за карточку
+     (горизонтальный скролл .tp-cbody до 429px). Короткие теги не меняются,
+     длинные переносятся внутри пилюли. */
+  white-space: normal;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 :is(.train-arm) .ad-tag[data-ch='table'] {

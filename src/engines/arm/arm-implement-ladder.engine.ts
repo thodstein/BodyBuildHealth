@@ -1,11 +1,16 @@
 /**
  * arm-implement-ladder.engine.ts — TOP T3: лестница инвентаря + нормы.
  *
- * Источники: ArmliftingUSA (Fat Gripz — стартер; RT/Axle/Saxon — база; 2026
- * правила на 2026-12-19 не перепроверены — сайт таймаутил), IronMind (проверено
- * 2026-12-19: RT WR M130.5 Tyukalov 2013 / F77.2 Gaiduchenko 2012; Axle, Hub,
- * Silver Bullet — секунды, не кг; F80.0 Mason 2024 — альт. признание), GodsOfGrip 6-week RT (max-таблица),
- * SAR 2024 (разряды по имплементам).
+ * Источники (сверено 2026-12-19): живой сайт Armlifting USA на 2026-12-19
+ * недоступен (зависает ~14.9KB); страницы — Wayback-снимки 2026-09-05 +
+ * прилинкованные официальные Google Docs / Drive PDF / Sheets live 2026-12-19;
+ * IronMind live 2026-12-19: RT WR M 130.5 / F 77.2 (Гайдученко 2012), но AUSA
+ * Rolling Thunder leaderboard официально даёт W80+ Hafsa Mason 80.0 (классовый
+ * лидерборд) — в каноне LADDER_WR оставлено 80.0, см. PLATFORM_WR; Apollon Axle
+ * WR 237.5/137.9, Hub WR 44.80/28.51; Fat Gripz DOH — официальное событие
+ * Super Series Stage 2, но рекордов/лидерборда нет.
+ * ВАЖНО: кроме RT, ступени LADDER_WR — пороговые ориентиры приложения, а не WR
+ * (Apollon 210 — устаревший порог, не WR; Saxon и Hub — внутренние ориентиры).
  *
  * Лестница: fat_gripz → rolling_thunder → apollon_axle → saxon_bar/pinch_block
  * → hub → coc_bullet (support → pinch → crush).
@@ -28,7 +33,7 @@ export const LADDER_RU: Record<LadderRung, string> = {
   fat_gripz: 'Fat Gripz (стартер)',
   rolling_thunder: 'Rolling Thunder 60мм',
   apollon_axle: 'Apollon Axle 2″ (51 мм)',
-  saxon_bar: 'Saxon Bar 3"',
+  saxon_bar: 'Saxon Bar 3"×4"',
   pinch_block: 'Pinch Block',
   hub: 'IronMind Hub',
   coc_bullet: 'CoC Silver Bullet (сек)',
@@ -49,22 +54,34 @@ export const LADDER_GRIP: Record<LadderRung, 'support' | 'pinch' | 'crush' | 'hu
  *
  * ВНИМАНИЕ (честность шкал, P2-13): это НЕ единая WR-таблица помоста.
  *  - `rolling_thunder` — IronMind WR: M 130.5 (Тюкалов 2013) / F 77.2 (Гайдученко 2012);
- *    80.0 Mason 2024 — альтернативное признание (в LADDER_WR оставлено 80.0, см. PLATFORM_WR);
- *  - остальные — пороговые/исторические ориентиры промоушена (например, Axle 210 —
- *    истор. рекорд, действующий WR площадки 237.5/137.9; Hub/Pinch — другие снаряды
- *    и ширина, чем в PLATFORM_WR). Для процентов помоста сверяйтесь с PLATFORM_WR.
+ *    в LADDER_WR оставлено F 80.0 — AUSA Rolling Thunder leaderboard официально
+ *    даёт W80+ Hafsa Mason 80.0 (классовый лидерборд, не абсолютный WR; см. PLATFORM_WR);
+ *  - `apollon_axle` 210/110 — устаревший порог приложения, НЕ WR: действующий
+ *    IronMind WR 237.5 (M) / 137.9 (F);
+ *  - `saxon_bar` 100/55 и `hub` 25/14 — внутренние пороги приложения, НЕ WR:
+ *    AUSA 3"×4" Saxon leaderboard top 142.5/83, 2"×5" top 140.6/78 (классовые),
+ *    IronMind Hub WR 44.80/28.51;
+ *  - `pinch_block`, `coc_bullet` — пороговые/исторические ориентиры приложения
+ *    (другие снаряды и ширина, чем в PLATFORM_WR). Для процентов помоста
+ *    сверяйтесь с PLATFORM_WR.
  */
 export const LADDER_SCALE_NOTE =
-  'Лестница: RT — ориентир WR (M 130.5 IronMind; F 77.2 IronMind / альт. 80.0 Mason 2024); остальные ступени — пороговые ориентиры промоушена (шкала может отличаться от помоста).';
+  'Лестница: RT — IronMind WR M 130.5 / F 77.2 (live 2026-12-19), но в LADDER_WR оставлено F 80.0 — AUSA RT leaderboard W80+ Hafsa Mason 80.0 (классовый лидерборд, не абсолютный WR); остальные ступени — пороговые ориентиры приложения, а не WR (Apollon 210 — устаревший порог; действующий IronMind WR 237.5/137.9; Saxon и Hub — внутренние ориентиры).';
 
 export const LADDER_WR: Record<LadderRung, { male: number; female: number; unit: 'kg' | 'sec' }> = {
-  fat_gripz: { male: 0, female: 0, unit: 'kg' }, // стартер без WR
-  // 80.0 Mason 2024 — альт. признание; IronMind live 2026-12-19 = 77.2 (Гайдученко 2012)
+  fat_gripz: { male: 0, female: 0, unit: 'kg' }, // стартер без WR/лидерборда
+  // 80.0 — AUSA Rolling Thunder leaderboard W80+ Hafsa Mason (классовый лидерборд);
+  // IronMind live 2026-12-19 = 77.2 (Гайдученко 2012)
   rolling_thunder: { male: 130.5, female: 80.0, unit: 'kg' },
+  // устаревший порог приложения, НЕ WR; IronMind WR 237.5 / 137.9
   apollon_axle: { male: 210, female: 110, unit: 'kg' },
+  // внутренний ориентир приложения, НЕ WR; AUSA 3"×4" 142.5/83, 2"×5" 140.6/78 (классовые)
   saxon_bar: { male: 100, female: 55, unit: 'kg' },
+  // порог приложения; канонический IronMind Block WR 51.40/31.55 (см. PLATFORM_WR)
   pinch_block: { male: 60, female: 32, unit: 'kg' },
+  // внутренний ориентир приложения, НЕ WR; IronMind Hub WR 44.80 / 28.51
   hub: { male: 25, female: 14, unit: 'kg' },
+  // порог приложения по секундам, НЕ WR
   coc_bullet: { male: 60, female: 30, unit: 'sec' },
 };
 
@@ -84,7 +101,7 @@ function normRung(v: unknown): LadderRung | null {
   return (IMPLEMENT_LADDER as string[]).includes(s) ? (s as LadderRung) : null;
 }
 
-/** Метка опорной шкалы ступени: RT — WR, остальные — ориентир промоушена. */
+/** Метка опорной шкалы ступени: RT — WR, остальные — ориентир приложения (не WR). */
 export function ladderRefLabel(rung: string): string {
   const r = normRung(rung);
   if (!r || r === 'fat_gripz') return '';
@@ -114,7 +131,7 @@ export function nextImplement(
     return {
       next: 'fat_gripz',
       ready: true,
-      note: 'Старт лестницы: Fat Gripz на тяги/шраги/сгибания (ArmliftingUSA).',
+      note: 'Старт лестницы: Two Hand DOH Blue Fat Gripz DL — официальное событие Super Series Stage 2 (в зале: тяги/шраги/сгибания DOH).',
     };
   const idx = IMPLEMENT_LADDER.indexOf(r);
   if (r === 'fat_gripz')

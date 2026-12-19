@@ -100,11 +100,13 @@ describe('Arm PRO-7 readiness / return-to-load', () => {
 
   it('безболевые дни + зелёные сигналы дают контролируемый возврат', () => {
     const container = goQuality();
-    fireEvent.change(container.querySelector("[aria-label='Безболевых дней']") as HTMLInputElement, { target: { value: '30' } });
+    fireEvent.change(container.querySelector("[aria-label='Безболевых дней']") as HTMLInputElement, {
+      target: { value: '30' },
+    });
     const section = container.querySelector("[data-arm='pro7']")!;
     // 30 безболевых дней при зелёной готовности = фаза load, 100% плановой нагрузки
     // (контракт движка arm-return-to-load, а не текст подписи).
-    expect(section.textContent).toContain('фаза «load»');
+    expect(section.textContent).toContain('фаза «полная нагрузка»');
     expect(section.textContent).toContain('можно до 100%');
   });
 
@@ -113,10 +115,10 @@ describe('Arm PRO-7 readiness / return-to-load', () => {
     const input = container.querySelector("[aria-label='Безболевых дней']") as HTMLInputElement;
     const section = container.querySelector("[data-arm='pro7']")!;
     fireEvent.change(input, { target: { value: '7' } });
-    expect(section.textContent).toContain('фаза «isometric»');
+    expect(section.textContent).toContain('фаза «изометрия»');
     fireEvent.change(input, { target: { value: '14' } });
-    expect(section.textContent).toContain('фаза «build»');
+    expect(section.textContent).toContain('фаза «наращивание»');
     fireEvent.change(input, { target: { value: '30' } });
-    expect(section.textContent).toContain('фаза «load»');
+    expect(section.textContent).toContain('фаза «полная нагрузка»');
   });
 });

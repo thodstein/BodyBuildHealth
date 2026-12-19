@@ -20,7 +20,7 @@ import { ARM_CORRECTIONS } from '../../../engines/arm/arm-weakpoint-corrections'
 import { saveArmMeasureSnapshot } from '../../../engines/arm/arm-force-history.store';
 import { savePlatformLogEntry, platformRotationForWeek } from '../../../engines/arm/arm-platform.engine';
 import { AdSec, AdGrid, AdField, AdChip, AdBtn, AdBanner } from './arm-design-system';
-import { WEAK_GROUPS, WP_LABEL_SHORT } from './arm-hub-shared';
+import { WEAK_GROUPS, WP_LABEL_SHORT, benchLevelRu, HUB_TECHNIQUE_RU, HUB_DIRECTION_RU } from './arm-hub-shared';
 import { ArmPickBlock } from './arm-hub-pick';
 import {
   summarizeArmPoseFrames,
@@ -419,9 +419,15 @@ export function HubGripTab({ H }: { H: any }) {
           </AdSec>
         </AdSec>
       </AdGrid>
-      <AdSec title={`Бенчмарки · ${benchRes.level}`} collapsible defaultOpen={false} summary={benchRes.level}>
+      <AdSec
+        title={`Бенчмарки · ${benchLevelRu(benchRes.level)}`}
+        collapsible
+        defaultOpen={false}
+        summary={benchLevelRu(benchRes.level)}
+      >
         <div className="ad-muted" data-arm="bench">
-          {benchRes.details.map((d: any) => `${d.id}:${d.value}→${d.level}`).join(' · ') || 'введи WristCurl/Coc'}
+          {benchRes.details.map((d: any) => `${d.id}:${d.value}→${benchLevelRu(d.level)}`).join(' · ') ||
+            'введи WristCurl/Coc'}
         </div>
         <div className="ad-muted">{benchAdviceForLevel(benchRes.level)}</div>
         <div className="ad-muted">
@@ -749,12 +755,13 @@ export function HubWristTab({ H }: { H: any }) {
       </AdGrid>
       <AdBanner tone={angleValid.valid ? 'ok' : 'bad'}>
         <b>
-          РУ: {angles.elbowDeg}° · {angles.direction} · pron {angles.pronDeg}° sup {angles.supDeg}° ·{' '}
-          {anglesVerified ? '✓ верифицировано' : '○ ручной ввод'}
+          РУ: {angles.elbowDeg}° · {HUB_DIRECTION_RU[angles.direction] || angles.direction} · pron {angles.pronDeg}° sup{' '}
+          {angles.supDeg}° · {anglesVerified ? '✓ верифицировано' : '○ ручной ввод'}
         </b>
         <div>{angleValid.valid ? '✓ В допуске' : angleValid.warnings.join(' · ')}</div>
         <div>
-          Рекомендация для {state.technique}: {recAngles.elbowDeg}° {recAngles.direction}
+          Рекомендация для {HUB_TECHNIQUE_RU[state.technique] || state.technique}: {recAngles.elbowDeg}°{' '}
+          {HUB_DIRECTION_RU[recAngles.direction] || recAngles.direction}
         </div>
       </AdBanner>
       {autoPoint && !state.weakPoints.includes(autoPoint) && (
@@ -771,7 +778,7 @@ export function HubWristTab({ H }: { H: any }) {
       <ArmPoseVideoCard summary={H.poseSummary ?? null} onSummary={H.setPoseSummary} />
       <AdSec
         title="🎯 12 мёртвых точек (1–3)"
-        hint={`Группы Кисть/Ротация/Давление · техника ${state.technique} · до 3`}
+        hint={`Группы Кисть/Ротация/Давление · техника ${HUB_TECHNIQUE_RU[state.technique] || state.technique} · до 3`}
         status={state.weakPoints.length ? 'ok' : undefined}
       >
         <div className="ad-row" data-arm="wp-groups">
@@ -814,7 +821,9 @@ export function HubWristTab({ H }: { H: any }) {
               ✕ Сбросить
             </AdChip>
           )}
-          <span className="ad-muted">Фильтр ● = для техники {state.technique}</span>
+          <span className="ad-muted">
+            Фильтр ● = для техники {HUB_TECHNIQUE_RU[state.technique] || state.technique}
+          </span>
         </div>
         {state.weakPoints.length > 0 && (
           <div className="ad-list">

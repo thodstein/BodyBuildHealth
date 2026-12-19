@@ -138,6 +138,19 @@ function generateUnlimitedWeights(input: ArmAttemptStrategyInput): number[] | nu
   return weights.length > 0 ? weights : null;
 }
 
+function generateSingleMaxWeights(input: ArmAttemptStrategyInput): number[] | null {
+  // UI-поля пустой строкой дают 0 — трактуем 0 как «поле не заполнено», а не как ошибку.
+  if (input.stepKg !== undefined && input.stepKg !== 0 && !isPositiveFinite(input.stepKg)) return null;
+  if (input.targetWeightKg !== undefined && input.targetWeightKg !== 0 && !isPositiveFinite(input.targetWeightKg))
+    return null;
+  if (input.attemptCount !== undefined && input.attemptCount !== 1) return null;
+  const start = positiveOrUndefined(input.startWeightKg);
+  const target = positiveOrUndefined(input.targetWeightKg);
+  const weight = start ?? target;
+  if (weight === null) return null;
+  return [Math.round(weight * 100) / 100];
+}
+
 function generateClockWeights(input: ArmAttemptStrategyInput): number[] | null {
   const supplied = input.weightsKg ? normalizeWeights(input.weightsKg) : null;
   if (input.weightsKg && supplied === null) return null;
@@ -179,16 +192,30 @@ export function buildAttemptStrategy(
   const warnings: string[] = [];
   let weightsKg: number[] | null = null;
 
-  if (policy.mode === 'unlimited') {
+  if (policy.mode === 'unlimited' || policy.mode === 'medley_60s') {
     if (input.weightsKg) {
       weightsKg = normalizeWeights(input.weightsKg);
       if (weightsKg === null) errors.push('All supplied weights must be positive finite numbers.');
     } else {
       weightsKg = generateUnlimitedWeights(input);
       if (weightsKg === null)
-        errors.push('Unlimited strategy needs positive weights, or a start weight with a target or count.');
+        errors.push(
+          policy.mode === 'unlimited'
+            ? 'Unlimited strategy needs positive weights, or a start weight with a target or count.'
+            : 'Medley strategy needs positive weights, or a start weight with a target or count.',
+        );
     }
     if (policy.weightOrder === 'not_specified') warnings.push('Weight order is not specified for this event example.');
+  } else if (policy.mode === 'one_minute_max') {
+    if (input.weightsKg) {
+      const supplied = normalizeWeights(input.weightsKg);
+      if (supplied === null) errors.push('All supplied weights must be positive finite numbers.');
+      else if (supplied.length !== 1) errors.push('One-minute max strategy accepts exactly one weight.');
+      else weightsKg = supplied;
+    } else {
+      weightsKg = generateSingleMaxWeights(input);
+      if (weightsKg === null) errors.push('One-minute max strategy needs one positive weight (opener or target).');
+    }
   } else {
     const generatedWeights = generateClockWeights(input);
     weightsKg = generatedWeights;

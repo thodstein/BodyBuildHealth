@@ -2313,9 +2313,10 @@ WIP не тронут — pathspec-commit).
 
 ## 27. Волна 16: дизайн-токены вместо raw-hex, consent-гидратация, IronMind/PubMed-верификация (2026-12-19)
 
-База — коммит `30bcc5094` (волна 15). Волна 16 в рабочем дереве (не закоммичена:
-отдельной просьбы на коммит этих изменений не было; другие сессии параллельно
-добавили свои коммиты — их файлы не тронуты).
+База — коммит `30bcc5094` (волна 15). Волна 16 закоммичена **`a74900608`**
+(27 файлов: ARM UI/движки/тесты/3 дока; коммит по просьбе пользователя,
+pathspec только наши пути — чужой WIP и чужие коммиты других сессий не тронуты;
+пуш не выполнялся).
 
 ### 27.1. Что сделано
 
@@ -2404,5 +2405,215 @@ WIP не тронут — pathspec-commit).
   в коде только пометка; `arm-replan` wave-шаг остаётся приближением
   (+1.5%/блок, база ставки уже в весах); `buildArmIcs` без даты старта —
   пустой валидный VCALENDAR (осознанно).
-- **Коммит**: волна 16 не закоммичена (по отдельной просьбе; `30bcc5094` —
-  волна 15).
+- **Коммит**: волна 16 — **`a74900608`** (27 файлов; коммит по просьбе
+  пользователя, pathspec только ARM/docs-пути; чужой WIP не тронут; пуш не
+  выполнялся; `30bcc5094` — волна 15).
+
+
+## 28. Волна 17: визуальный QA 390×844/1440×900, Armlifting USA 2026 через Wayback, правки багов UI и данных (2026-12-19)
+
+База — коммит `a74900608` (волна 16). Волна 17 в рабочем дереве (**не
+закоммичена**: отдельной просьбы на коммит после волны 16 не было; другие
+сессии параллельно ведут свой WIP — их файлы не тронуты).
+
+### 28.1. Что сделано
+
+**A. Визуальный QA (chrome-devtools, Vite dev, 390×844 mobile touch и
+1440×900 desktop) — найдено и исправлено:**
+
+1. **Баннер «Облако недоступно» накрывал шапку конструктора.** `KvErrorBanner`
+   (position: relative, z-index 6, сосед `renderContent`) рисовался поверх
+   `.training-constructor` (fixed inset 0, z-index 102), запертого в
+   stacking-context `.screen.training-screen` (CSS `position:relative; z-index:1`):
+   на 390 px текст баннера перекрывал «← К выбору», «Арм», «3/3», «✕».
+   `TrainingScreen.tsx`: для `page === 'constructor' || page === 'hero'`
+   inline `zIndex: 7` (7 > 6 — полноэкранное окно выше баннера; на
+   `tabs`/`planning` остаётся CSS-значение 1, регресса нет). Проверено:
+   `elementFromPoint` в шапке → `.tp-cback/.tp-cbar`, скриншот чистый.
+2. **Короткие `.ad-chip` уже 44 px на тач-вьюпорте.** Глобальный мобильный
+   рул `button { min-width: 38px }` сжимал «Хук», VI, HI до 38×44.
+   `arm-design.css`: `.ad-chip { min-width: 44px }` — тач-цель ≥44×44.
+3. **Свёрнутый kit-`AdSec` оставлял пустую высоту.** `arm-design-system.tsx`
+   кладёт `hint` + `children` прямыми детьми `.ad-sec-body`, а CSS-коллапс
+   `grid-template-rows: 0fr` схлопывает только первого; остальные implicit-
+   строки занимали место при `opacity:0`. В экспорте — пустой блок 338 px,
+   шаг 6 — `scrollHeight 13874`; после обёртки в один `<div>`: 68 px / 5235.
+   Также исчезли «фантомные» свёрнутые секции (проверка `phantom=0`).
+4. **Свёрнутый ARM-`AdSec` с inline `overflow: hidden`.** Глобальный
+   мобильный рул `.training-screen div[style*='overflow: hidden']
+   { overflow: visible !important }` (styles.css, чужая зона — не правился)
+   отменял inline-скрытие: скрытый список циклов 8110 px создавал пустой
+   скролл и горизонтальный вылет. `ArmAutoConstructor.tsx`: inline убран,
+   скрытие — CSS-правилом `.ad-sec-body > *` (arm-design.css).
+5. **Sheet-триггеры вылезали за карточку в 2-кол. `.ad-grid`.** В `.ad-grid`
+   с inline `repeat(auto-fit, minmax(150px, 1fr))` ячейка 155 px не вмещала
+   label 134 px + value + шеврон 28 px: «Имплемент (лестница)» и
+   «Grip-RPE неделя» обрезали шеврон, `body scrollWidth` 393–429.
+   `arm-design.css`: на ≤560 px `.ad-grid > .ad-sheet { grid-column: 1 / -1 }`,
+   `.ad-sheet { min-width: 0 }`, label в триггере сжимается с ellipsis.
+   После: триггер 316 px, `scrollWidth = 390`, значение и шеврон внутри.
+6. **Длинные `.ad-tag` вылезали за карточку.** RPE/делоад-подсказки циклов
+   (~80 символов) с `white-space: nowrap` не влезали в `.ad-row` (step 4).
+   `.ad-tag { white-space: normal; max-width: 100%; min-width: 0;
+   overflow-wrap: anywhere }` — короткие теги не изменились, длинные
+   переносятся внутри пилюли; `scrollWidth = 390`.
+7. **Дубль CTA на шаге 6 «Веса и качество».** «Далее: Экспорт → / ← Назад»
+   стояли и после отчёта качества, и внизу карточки «Веса — детали» —
+   первый разрывал шаг и прятал веса под кнопкой. Дубль из quality-card
+   удалён; CTA одна, внизу.
+8. **Пустые состояния шагов 5/6/Экспорт вели не туда.** Тексты «План не
+   собран — вернись в «Параметры»» и кнопки на `params` при выбранных по
+   умолчанию параметрах: план собирается кнопкой «⚡ Собрать план» на шаге
+   «Сплит и цикл». Новые тексты «План не собран.» + primary-кнопка
+   «📚 К «Сплит и цикл»»; на экспорте ghost «🎛 К параметрам» и импорт JSON
+   сохранены (фразы «План не собран» в тестах сохранены).
+9. **Сырые английские токены в русском UI** (390 px):
+   - `ArmAutoConstructor.tsx`: пилюли недель (`· делод`/`· пик`), заголовок
+     «Неделя N — накопление/интенсификация/делод/пик» (`CYC_PHASE_RU`),
+     «Возврат к нагрузке: фаза «полная нагрузка/изометрия/наращивание»»»
+     (`RETURN_PHASE_RU`), год (`YEAR_PHASE_RU`: База/Сила/Пик/Переход) в
+     оверлее, блоках, «Итоге года», hint без `buildArmBlock`/`annual-training`,
+     сводка копирования (дисциплина/техника/уровень/цель — русские подписи,
+     цикл — название через `getArmCycle`), `ARM_LEVEL_LABEL`.
+   - `arm-annual.ts`: `YEAR_PHASE_RU` — заголовок блока «Блок: База (… нед)»,
+     «Фаза года «База»…», `annualBlockCycleSuggestion` note «Годовой блок
+     «База» → цикл …».
+   - `arm-report.engine.ts` / `arm-metrics.engine.ts`: summary («Арм-план:
+     Армрестлинг · Сбалансировано · Сила»), `phaseRationale`
+     («накопление: 4 нед · делод: 1 нед…»), `gripRationale` («Стол: сессии
+     73% · минуты: нет данных · объём: 30%», «Политика стола: цель задаёт…»),
+     `volumeSummary` («Стол — сессии/минуты/объём», «Сухожилия (всего,
+     спорт+кондиц.)», «Боковое давление»).
+   - `arm-hub-shared.ts` / `arm-hub-panels.tsx` / `arm-hub-tabs1.tsx` /
+     `arm-hub-tabs2.tsx`: уровни бенчмарков (`benchLevelRu`: Новичок/Средний/
+     Продвинутый/Соревновательный/Элита), «Техника/Уровень/Направление» в
+     сводке — `HUB_TECHNIQUE_RU`/`HUB_DIRECTION_RU`/`LEVEL_OPTS`.
+   - Обновлены source-тесты: `arm-quality-gates.test.tsx` (фазы возврата),
+     `arm-constructor-wave6-2026-12.test.tsx` («Сила»/«Пик» в оверлее),
+     `arm-cycle-r5.test.ts` (note «База»), `arm-diagnostics-hub.test.tsx`
+     (клики по чипам через `getAllByText(...).find(BUTTON)` — «Новичок»
+     теперь встречается и в summary свёрнутой секции бенчмарков).
+10. **Десктоп 1440×900.** Inline `maxWidth: '100%'` на корне конструктора
+    перебивал `.ad-wrap { max-width: 980px }` → карточка растягивалась на
+    1416 px. `maxWidth: 980` (на телефоне 980 > экрана — фактически 100%;
+    на 1440 корень 980 px по центру, `left=230`).
+
+**B. Armlifting USA 2026 — проверено через Wayback + официальные Docs/PDF/Sheets
+(2026-12-19).** Live-сайт по-прежнему обрывается (14.9 КБ из 207 КБ), поэтому
+использованы Wayback-снимки 2026-09-05 (`/rules`, `/2026-world-championships`,
+`/world-super-series-rules-1`, `/records-%26-leaderboards`) и прилинкованные
+официальные Google Docs / Drive PDF / Google Sheets (live HTTP 200, PDF
+распарсены pdfjs-dist, Sheets — published CSV). Ключевые факты и полный
+разбор — `docs/ARM-WAF-2026-RESEARCH-2026-12.md` §7.2.
+
+- `arm-rulebook.ts`: типы расширены (`ArmliftingUsaImplement` — 9 снарядов;
+  `ArmliftingAttemptMode` + `one_minute_max`/`medley_60s`; `missConsequence`
+  + `no_elimination`); вместо 3 ошибочных протоколов — 9 документированных:
+  2026 Worlds — `worlds-axle-60mm-2026` (`one_minute_max`, 1 вес, miss
+  `not_specified` — в PDF нет пунктов про unlimited/miss), `worlds-sse-anvil-2026`
+  (unlimited, 60с, `eliminate_from_event`), `worlds-saxon-medley-2x5-2026`
+  (`medley_60s`, `no_elimination`, возврат к предыдущему пину/очки 50/70/80→100
+  в sourceSections); Super Series Stage 1 — Raptor 1.75", Saxon 3"×4", Rogue
+  Grandfather Clock; Stage 2 — 2" Country Crush, Two Hand DOH Blue Fat Gripz,
+  Freestyle Hub (все: unlimited, 60с, `eliminate_from_event`, `increasing`;
+  «хост обязан объявить лимит попыток/прибавок» — в sourceSections).
+  `globalRulesDefined: true` + `ARMLIFTING_USA_2026_GENERAL_RULES` (6 пунктов:
+  возрасты Open/Teen/Master I–IV + Novice не определён; классы М 60–125+,
+  Ж 55–100+; форматы LMS/Rising Bar/Flights&Rounds; wrist wraps запрещены,
+  мел, no hitching; WR increment 0.25 кг/0.1 lb, калиброванные диски, no video
+  protest; традиционные дисциплины). 4 источника (General Rules Doc, Worlds,
+  Super Series, per-implement docs) с `verifiedAt: '2026-12-19'`; limitations
+  честно фиксируют Wayback 2026-09-05 / live 2026-12-19, stalled live, scope,
+  Novice undefined и что лидерборды/конфликты master-vs-individual не rulebook
+  data.
+- `arm-rulebook-simulation.engine.ts`: `one_minute_max` (ровно один вес),
+  `medley_60s` (стратегия как у unlimited), `no_elimination` не завершает
+  симуляцию; legacy `three_increasing_weights`/`unlimited` сохранены.
+- `arm-rulebook-panel.tsx`: 9 implement-чипов, каждый маппится на реальный
+  протокол; подписи режимов/последствий промаха (`∞ (60 с)`, `без выбывания`,
+  `не указан`); баннер «нет глобальных правил» убран; data-arm/aria сохранены.
+- `arm-pro5-platform-rules.engine.ts`: все 9 `PLATFORM_RULES_2026` переписаны
+  по источникам (RT: 1с — RT-специфика, «только вверх» — не правило RT;
+  Apollon: 60с начать после загрузки, без 1с/4 заявок/шага 5–10 кг; Saxon:
+  нет thumbless-запрета, руки под гриф нельзя, PDF vs Google Doc формулировки
+  времени, Worlds 2"×5" Medley отдельно; Hub vs Freestyle Hub; GFC: 1 мин,
+  без лимита попыток, промах = без дальнейших, без «2.5 кг»/«Arnold»; SSE Anvil:
+  без лимита 4, thumbless/широкое сумо/спин/блоки; Country Crush: без 2 платформ
+  и шага 2.5/5; Raptor: thumbless+hook запрещены, 60с завершить; Blue Fat Gripz:
+  официальное событие Stage 2 с правилами); `LMS_RULES_2026` = General Rules
+  LMS + явные оговорки (шаг 2.5/5 — эвристика приложения, 1с — RT; в Super
+  Series минимального шага нет, хост объявляет лимиты); `lmsLadderTo` не тронут.
+- `arm-platform.engine.ts`: **числа `PLATFORM_WR` и скоринг не менялись**;
+  шапка/`wrRef`/names честно разделяют IronMind WR (RT M 130.5 / F 77.2;
+  Axle 237.5/137.9; Hub 44.80/28.51), официальный класс-лидерборд AUSA RT
+  W80+ Hafsa Mason 80.0, классовые лидерборды (Saxon 3"×4" 142.5/83 и
+  2"×5" 140.6/78; Rogue GFC 137.2/100.2; Rogue Anvil 117.9/90.7 ≠ SSE Anvil;
+  2" Country Crush 220.4/132.5; Raptor 1.75" 127.5/82.5) и внутренние
+  ориентиры; устаревший блок «сверено 14.10.2026 / ~198» удалён;
+  `planLastManStanding` помечен эвристикой приложения.
+- `arm-implement-ladder.engine.ts`: шапка/`LADDER_SCALE_NOTE`/комментарии
+  (IronMind F 77.2 vs AUSA W80+ 80.0; Apollon 210 — устаревший порог;
+  Saxon/Hub — внутренние); `LADDER_WR` числа не менялись; `LADDER_RU.saxon_bar`
+  → `Saxon Bar 3"×4"`.
+- `arm-medley.engine.ts` + `armlift-failure-modes.engine.ts`: `MEDLEY_MODEL_NOTE`
+  и оговорки (упрощённая модель приложения; официальные Stage 1/2; Worlds
+  2"×5" medley scoring); `F_BREATH` — по формату (LMS/Super Series 60с
+  промах=закончил; Worlds medley — возврат к предыдущему пину; Flights/Rounds —
+  3 раунда). Расчётная логика не менялась.
+- Документы: `docs/ARM-WAF-2026-RESEARCH-2026-12.md` §7.1–7.2 переписаны
+  (Wayback URL/время/размеры, General Rules/Worlds/Super Series, таблица
+  «подтверждено vs чего нет» по 12 снарядам, лидерборды, конфликты
+  master/individual, список исправлений); `docs/ARMLIFTING-DIAGNOSTICS-PRO-5.md`
+  и `docs/ARM-PLANNER-PRO-5.md` — убраны устаревшие обобщения «до 4 попыток /
+  only chalk / Arnold».
+
+**C. Тесты волны 17.** Обновлены под факты/локализацию:
+`arm-rulebook.test.ts`, `arm-rulebook-simulation.test.ts` (legacy
+`three_increasing_weights` — синтетической фикстурой, без ослабления
+покрытия), `arm-pro5.test.ts`, `arm-cycle-r5.test.ts`,
+`arm-rulebook-panel.test.tsx`, `arm-quality-gates.test.tsx`,
+`arm-constructor-wave6-2026-12.test.tsx`, `arm-diagnostics-hub.test.tsx`.
+
+### 28.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` (полный, после слияния воркеров) | **160 файлов / 2246 тестов, EXIT=0** (`arm_w17_engines.log`); финальный после фиксов reviewer — **160 / 2247, EXIT=0** (`arm_w17_final_engines.log`) |
+| полный ARM UI (arm-* + armlifting-* + apk-arm-pack + macrocycle-panel) | **82/83 файлов, 704/705** на первом прогоне (1 тест ждал `strength`/`peaking` в оверлее — обновлён на «Сила»/«Пик»); после фикса **83 / 705, EXIT=0**; финальный после фиксов reviewer — **83 / 706, EXIT=0** (`arm_w17_final_ui.log`) |
+| точечные тесты после UI-правок (metrics/consistency/quality-gates/annual-ui) | **4 файла / 39 тестов, EXIT=0**; `arm-diagnostics-hub` **57/57, EXIT=0**; после фиксов reviewer — `armlift-diagnosis-pro5`+`armlift-attempt-timeline`+`arm-apk-controls` **121/121, EXIT=0** |
+| `npm run type-check` | **EXIT=0** (`arm_typecheck_w17c.log`) |
+| Prettier / `git diff --check` | **All matched files use Prettier code style** / **0** |
+| `npm run verify:apk-design` | **OK** (`[check-apk-markers] OK`) |
+| визуальный QA (chrome-devtools, Vite dev) | 390×844 touch: шаги 1–6, Экспорт, Год, ARM-хаб (390) — шапка не перекрыта баннером, `scrollWidth = 390`, тач-цели <44 px — 0, фантомных свёрнутых секций — 0, шевроны sheet-триггеров внутри, длинные теги переносятся; 1440×900: шаги 1 и 5 — корень 980 px по центру, `scrollWidth = 1440`; консоль — только внешние Supabase 402/WS (сеть среды) |
+| `arm-rulebook-panel` / `rulebook` + `simulation` (воркер 1) | 3 файла / 69 тестов, EXIT=0; доп. смежные 7 файлов / 69 тестов, EXIT=0 |
+| `arm-pro5` / смежные (воркер 2) | 8 файлов / 197 тестов, EXIT=0 (до фикса `arm-cycle-r5`, исправлен лидом) |
+| reviewer волны 17 | **Fix-first** → 2 блокера: (1) в `armlift-failure-modes.engine.ts` оставался «Локаут 1 с»/«Стойка 1с» для снарядов без 1с-правила → `FAIL_LOCKOUT` нейтральный + `FAIL_LOCKOUT_RT` только для RT, не-RT «Стойка», guard-тест `/1\s*с/i` в `armlift-diagnosis-pro5.test.ts`; (2) двойное «(ориентир) (ориентир)» в пикере помоста → дедуп по `nm.includes('ориентир')`; плюс заметки (сводка помоста «ориентир … % ориентира» вместо «WR» для внутренних; убран общий штамп «промах = выбыл, только DOH»; `CYC_LEVEL_RU.enhanced`/`LEVEL_OPTS.enhanced` → «На курсе»; локализация direction/technique в `arm-hub-tabs1`; limitations про модель `one_minute_max`; guard-тесты CSS-контрактов в `arm-apk-controls.test.ts`). Повторный reviewer: **новых блокеров нет, verdict ship** |
+| verifier волны 17 | **PASS** на состоянии после воркеров: 14 файлов / **354 теста**, EXIT=0; `type-check` EXIT=0; `verify:apk-design` OK; `git diff --check` 0; Prettier — 38 файлов clean (caveat: 158 нетронутых baseline-файлов ARM вне волны не отформатированы — не наши); scope 32 файла, `PLATFORM_WR`/`LADDER_WR` числа без изменений vs HEAD; HEAD `d7c94bce…` (чужие коммиты после `a74900608`, ARM-файлы не затронуты). **Повторный verifier после фиксов reviewer: PASS** — 16 файлов / **415 тестов**, EXIT=0; type-check EXIT=0; markers OK; diff-check 0; Prettier clean на всех **34** изменённых ARM/doc-файлах; scope 34 файла, без untracked/staged и без посторонних файлов (HEAD к тому моменту `61ee18a6a` — чужие коммиты, ARM-файлы не затронуты) |
+| APK debug сборка/smoke | локально невозможно (нет java/gradle/ANDROID_HOME); CI не запускался |
+
+### 28.3. Остаток и риски
+
+- **На момент записи волна 17 не закоммичена**; пуш не выполнялся.
+- **Визуальный QA** покрыл ARM-конструктор (390×844: шаги 1–6, Экспорт, Год,
+  ARM-хаб; 1440×900: шаги 1, 5). Armlifting-хаб отдельным скриншотом не
+  проверялся (тесты + raw-hex/44px guard); скриншоты — выборочные, не
+  попиксельный diff.
+- **Armlifting USA**: live-сайт недоступен 19.12, факты — из Wayback 2026-09-05
+  и live-документов (Google Docs/PDF/Sheets) на 2026-12-19; возможны более
+  поздние правки после 2026-09-05. `one_minute_max` (1 вес) — трактовка «60с на
+  завершение подъёма» без пункта о множественных попытках; в limitations это
+  оговорено. `arm-medley` остаётся упрощённой моделью (очки medley не
+  симулируются). Лидерборды AUSA классовые и местами конфликтуют
+  master/individual — числа `PLATFORM_WR`/`LADDER_WR` сознательно не менялись
+  (зависят % и тесты), подписи честно указывают источник.
+- **Глобальные мобильные рулы `styles.css`** (`[style*='overflow: hidden'] →
+  visible !important`, `nowrap → normal !important`) — чужая зона, не
+  правились; ARM обходит их классами, но любой будущий inline-`overflow:
+  hidden`/`nowrap` в новых ARM-элементах может снова дать вылет. Guard на это
+  не добавлен.
+- Не менялись: отдельный экран библиотеки программ; contest-prep
+  вода/натрий/поза без источников; BB-секция `MacrocyclePanel`; raw-hex
+  литералы в определениях токенов `arm-design.css` (guard — TSX); canvas
+  `#000` — 2 разрешённых исключения.
+- **Коммит**: волна 17 не закоммичена (`a74900608` — последний наш коммит,
+  волна 16).

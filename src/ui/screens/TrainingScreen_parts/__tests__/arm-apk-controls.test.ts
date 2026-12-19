@@ -279,4 +279,19 @@ describe('APK-контролы ARM (source-guard)', () => {
       expect(DESIGN_CSS, decl).toContain(decl);
     }
   });
+
+  it('контракты волны 17: AdSec-обёртка, чипы 44px, sheet во всю строку, без двойного «(ориентир)»', () => {
+    // kit AdSec: hint+children в одном child — иначе grid-template-rows: 0fr
+    // схлопывает только первого, а остальные implicit-строки занимают пустую высоту.
+    expect(KIT).toMatch(/<div className="ad-sec-body" data-collapsed=\{!open\}>\s*<div>/);
+    const cssNoComments = DESIGN_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+    const chipRule = /\.ad-chip\s*\{([\s\S]*?)\}/.exec(cssNoComments);
+    expect(chipRule && /min-width:\s*44px/.test(chipRule[1])).toBe(true);
+    expect(DESIGN_CSS).toMatch(
+      /@media\s*\(max-width:\s*560px\)\s*\{[\s\S]*?\.ad-grid\s*>\s*\.ad-sheet[\s\S]*?grid-column:\s*1\s*\/\s*-1/,
+    );
+    expect(DESIGN_CSS).toMatch(/\.ad-sheet-trigger\s+\.ad-fl\s*\{[\s\S]*?min-width:\s*0/);
+    const ctor = SOURCES.find((s) => s.file === 'ArmAutoConstructor.tsx')!.code;
+    expect(ctor).toContain("!nm.includes('ориентир')");
+  });
 });

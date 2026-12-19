@@ -30,6 +30,15 @@ import { createBlank } from '../user-program/program-store';
  * и не ломает явный transfer-контракт (downstream с явным workMax = ровно он).
  */
 
+/** Русские подписи фаз годового блока (в UI/заголовках не должно быть
+ *  сырых токенов base/strength/peaking/transition). */
+const YEAR_PHASE_RU: Record<string, string> = {
+  base: 'База',
+  strength: 'Сила',
+  peaking: 'Пик',
+  transition: 'Переход',
+};
+
 /** Доля рабочего веса от максимума по характеру дня (как arm-builder:
  *  тяж 82%, техника 60%, памп 68%, лёгкое 65%). */
 function armCharacterPct(character: unknown): number {
@@ -595,7 +604,7 @@ export function buildArmBlock(
   try {
     const key = block.phase === 'peaking' ? 'peaking' : block.phase === 'transition' ? 'off_season' : 'strength_power';
     const preset = ARM_PHASE_PRESETS[key];
-    if (preset) warnings.push(`Фаза года «${block.phase}»: ${preset.note}`);
+    if (preset) warnings.push(`Фаза года «${YEAR_PHASE_RU[block.phase] || block.phase}»: ${preset.note}`);
   } catch {
     /* опционально */
   }
@@ -610,7 +619,7 @@ export function buildArmBlock(
     kind: 'ARM',
     weeks: weeksOut,
     program: armPlanToUserProgram(plan, {
-      title: `Блок: ${block.description ?? block.phase} (${weeks} нед)`,
+      title: `Блок: ${block.description ?? YEAR_PHASE_RU[block.phase] ?? block.phase} (${weeks} нед)`,
       goal: input.goal,
       level: input.level,
     }),
@@ -721,7 +730,7 @@ export function annualBlockCycleSuggestion(
   return {
     cycleId: ids[0],
     note: top
-      ? `Годовой блок «${phase}» → цикл ${top.name} (${top.weeks} нед, ${top.rpe})`
-      : `Годовой блок «${phase}» → цикл ${ids[0]}`,
+      ? `Годовой блок «${YEAR_PHASE_RU[phase] || phase}» → цикл ${top.name} (${top.weeks} нед, ${top.rpe})`
+      : `Годовой блок «${YEAR_PHASE_RU[phase] || phase}» → цикл ${ids[0]}`,
   };
 }

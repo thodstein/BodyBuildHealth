@@ -455,8 +455,8 @@ describe('ARM wave 6: годовой оверлей армлифтинга (read
     const hint = document.querySelector('[data-arm="armlift-annual-overlay-hint"]') as HTMLElement | null;
     expect(hint, 'подсказка покрытия').not.toBeNull();
     expect(hint!.getAttribute('data-coverage')).toBe('full');
-    expect(hint!.textContent).toContain('strength');
-    expect(hint!.textContent).toContain('peaking');
+    expect(hint!.textContent).toContain('Сила');
+    expect(hint!.textContent).toContain('Пик');
     expect(hint!.textContent).toContain('покрывают недели оверлея 40–50');
   });
 

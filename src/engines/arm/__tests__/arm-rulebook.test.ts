@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARM_RULEBOOK_REGISTRY,
+  ARMLIFTING_USA_2026_GENERAL_RULES,
   ARMLIFTING_USA_2026_SNAPSHOT,
   WAF_2025_SNAPSHOT,
   WAF_2026_FOULS,
@@ -14,6 +15,8 @@ import {
   WAF_2026_UNIVERSAL_WORD_SHOULDER_NOTE,
   WAF_2026_WARNINGS,
   getImplementProtocol,
+  getImplementProtocolFor,
+  type ImplementProtocol,
 } from '../arm-rulebook';
 import { evaluateWafEligibility, evaluateWafEntries, type WafWeighInRecord } from '../arm-rulebook-eligibility.engine';
 import { buildAttemptStrategy, simulateImplementProtocol, simulateWafBracket } from '../arm-rulebook-simulation.engine';
@@ -90,7 +93,39 @@ describe('arm rulebook registry', () => {
     expect(limitations).toContain('404');
     expect(limitations).toContain('Last-Modified 2026-10-23, 457056 байт, 19 PDF-страниц');
     expect(limitations).toContain('§5.3.4 описывает спортивное последствие травмы, а не медицинскую рекомендацию');
-    expect(ARMLIFTING_USA_2026_SNAPSHOT.sources).toHaveLength(2);
+    expect(ARMLIFTING_USA_2026_SNAPSHOT.sources).toHaveLength(4);
+    expect(ARMLIFTING_USA_2026_SNAPSHOT.verifiedAt).toBe('2026-12-19');
+    expect(ARMLIFTING_USA_2026_SNAPSHOT.sources.map((source) => source.title)).toEqual([
+      'Armlifting USA - General Rules (Google Doc, edited 12/7/25)',
+      '2026 World Championships event information',
+      '2026 World Super Series Rules',
+      'Armlifting USA rules page and per-implement rule documents (Google Docs / Drive PDFs)',
+    ]);
+    for (const source of ARMLIFTING_USA_2026_SNAPSHOT.sources) expect(source.verifiedAt).toBe('2026-12-19');
+    expect(ARMLIFTING_USA_2026_SNAPSHOT.sources[0].sections.join(' | ')).toMatch(/Open 13\+/);
+    expect(ARMLIFTING_USA_2026_SNAPSHOT.sources[1].sections).toEqual([
+      '60mm Axle max',
+      'SSE Anvil max',
+      '2"x5" Saxon Bar DL Medley',
+    ]);
+    expect(ARMLIFTING_USA_2026_SNAPSHOT.sources[2].sections).toEqual([
+      'Stage 1 events',
+      'Stage 2 events',
+      'attempts (host may limit)',
+      'weight increases (no minimum; host may disclose)',
+      'miss = done / no lower weight',
+    ]);
+    const ausaLimitations = ARMLIFTING_USA_2026_SNAPSHOT.limitations.join(' ');
+    expect(ausaLimitations).toContain('Wayback snapshots archived 2026-09-05');
+    expect(ausaLimitations).toContain('fetched live on 2026-12-19');
+    expect(ausaLimitations).toMatch(/stalled on 2026-12-19/);
+    expect(ausaLimitations).toContain('"Novice" is mentioned in the General Rules but is not defined');
+    expect(ausaLimitations).toContain(
+      'Master (division/world) vs individual leaderboard conflicts are not rulebook data',
+    );
+    expect(ausaLimitations).toContain('Organizers may combine weight classes');
+    expect(ausaLimitations).not.toMatch(/not a global Armlifting USA rulebook/i);
+    expect(ausaLimitations).not.toMatch(/No global weight classes/i);
     expect(Object.isFrozen(ARM_RULEBOOK_REGISTRY)).toBe(true);
     expect(Object.isFrozen(WAF_2025_SNAPSHOT.rules.categories[0].weightClassesBySex.male)).toBe(true);
   });
@@ -521,22 +556,302 @@ describe('WAF eligibility', () => {
   });
 });
 
+describe('Armlifting USA 2026: General Rules, Worlds и World Super Series', () => {
+  it('фиксирует General Rules, глобальный флаг и ограничения без вымысла', () => {
+    if (ARMLIFTING_USA_2026_SNAPSHOT.rules.kind !== 'armlifting_usa') {
+      throw new Error('Armlifting USA snapshot must be an Armlifting USA ruleset');
+    }
+    const rules = ARMLIFTING_USA_2026_SNAPSHOT.rules;
+    expect(rules.globalRulesDefined).toBe(true);
+    expect(rules.generalRules).toBe(ARMLIFTING_USA_2026_GENERAL_RULES);
+    expect(rules.generalRules.length).toBeGreaterThanOrEqual(5);
+    const text = rules.generalRules.join(' ');
+    expect(text).toContain('Open from the day the athlete turns 13');
+    expect(text).toContain('Teen from 13 through the full calendar year of age 19');
+    expect(text).toContain('Master I 50–59, Master II 60–69, Master III 70–79, Master IV 80+');
+    expect(text).toContain('"Novice" is mentioned but not defined');
+    expect(text).toContain('Men 60, 70, 80, 90, 100, 110, 125, 125+ kg');
+    expect(text).toContain('Women 55, 60, 70, 80, 90, 100, 100+ kg');
+    expect(text).toContain('organizers may combine classes');
+    expect(text).toContain('LAST MAN STANDING');
+    expect(text).toContain('RISING BAR');
+    expect(text).toContain('FLIGHTS AND ROUNDS');
+    expect(text).toContain('4 attempts max if successful');
+    expect(text).toContain('+2.5 kg (5 lb)');
+    expect(text).toContain('Wrist wraps are NOT allowed in all disciplines');
+    expect(text).toContain('ordinary chalk (magnesium carbonate)');
+    expect(text).toContain('minimum increment 0.25 kg or 0.1 lb');
+    expect(text).toContain('calibrated or weighed plates required for records');
+    expect(text).toContain('No video protest or challenge of a referee decision');
+    expect(rules.sourceSections.join(' ')).toMatch(/General Rules/);
+  });
+
+  it('протоколы: Worlds и Super Series Stage 1–2, старые ошибочные id удалены', () => {
+    if (ARMLIFTING_USA_2026_SNAPSHOT.rules.kind !== 'armlifting_usa') {
+      throw new Error('Armlifting USA snapshot must be an Armlifting USA ruleset');
+    }
+    const protocols = ARMLIFTING_USA_2026_SNAPSHOT.rules.protocols;
+    expect(protocols.map((protocol) => protocol.id)).toEqual([
+      'worlds-axle-60mm-2026',
+      'worlds-sse-anvil-2026',
+      'worlds-saxon-medley-2x5-2026',
+      'super-series-raptor-175-2026',
+      'super-series-saxon-3x4-2026',
+      'super-series-grandfather-clock-2026',
+      'super-series-country-crush-2026',
+      'super-series-blue-fat-gripz-2026',
+      'super-series-freestyle-hub-2026',
+    ]);
+    expect(getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'axle-unlimited-2026')).toBeNull();
+    expect(getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'saxon-unlimited-2026')).toBeNull();
+    expect(getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'grandfather-clock-three-2026')).toBeNull();
+    expect(new Set(protocols.map((protocol) => protocol.implement)).size).toBe(protocols.length);
+    for (const protocol of protocols) {
+      expect(protocol.verified).toBe(true);
+      expect(protocol.scope).toBe('event_specific');
+      expect(protocol.attemptPolicy.timeLimitSeconds).toBe(60);
+      expect(protocol.sourceSections.length).toBeGreaterThan(0);
+      expect(getImplementProtocolFor(ARMLIFTING_USA_2026_SNAPSHOT, protocol.implement)?.id).toBe(protocol.id);
+    }
+
+    const axle = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'worlds-axle-60mm-2026')!;
+    expect(axle.implement).toBe('axle_60mm');
+    expect(axle.attemptPolicy.mode).toBe('one_minute_max');
+    expect(axle.attemptPolicy.mode).not.toBe('unlimited');
+    expect(axle.attemptPolicy.maxAttempts).toBe(1);
+    expect(axle.attemptPolicy.missConsequence).toBe('not_specified');
+    expect(axle.attemptPolicy.weightOrder).toBe('not_specified');
+    expect(JSON.stringify(axle).toLowerCase()).not.toContain('unlimited');
+    const axleText = axle.sourceSections.join(' ');
+    expect(axleText).toMatch(/IWF\/IPF 450mm/);
+    expect(axleText).toMatch(/DOH knuckles forward/);
+    expect(axleText).toMatch(/thumbless and hook grips prohibited/);
+    expect(axleText).toMatch(/no knee rebending at lockout/);
+    expect(axleText).toMatch(/no video appeal/);
+    expect(axleText).toMatch(/no multiple-attempts procedure and no miss consequence/);
+
+    const anvil = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'worlds-sse-anvil-2026')!;
+    expect(anvil.attemptPolicy).toEqual({
+      mode: 'unlimited',
+      maxAttempts: 'unlimited',
+      timeLimitSeconds: 60,
+      missConsequence: 'eliminate_from_event',
+      weightOrder: 'not_specified',
+    });
+    const anvilText = anvil.sourceSections.join(' ');
+    expect(anvilText).toMatch(/no limit to how many times/);
+    expect(anvilText).toMatch(/has no further attempts/);
+    expect(anvilText).toMatch(/extremely wide sumo stance not permitted/);
+    expect(anvilText).toMatch(/blocks under feet allowed/);
+    expect(anvilText).toMatch(/thumbless not permitted/);
+    expect(anvilText).toMatch(/no down signal if spinning at lockout/);
+
+    const medley = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'worlds-saxon-medley-2x5-2026')!;
+    expect(medley.implement).toBe('saxon_bar_2x5');
+    expect(medley.attemptPolicy.mode).toBe('medley_60s');
+    expect(medley.attemptPolicy.missConsequence).toBe('no_elimination');
+    expect(medley.attemptPolicy.timeLimitSeconds).toBe(60);
+    const medleyText = medley.sourceSections.join(' ');
+    expect(medleyText).toMatch(/3 loading pins\/bars/);
+    expect(medleyText).toMatch(/may go back to the 1st and perform reps/);
+    expect(medleyText).toMatch(/1 rep on the second pin beats 100 reps on the first pin/);
+    expect(medleyText).toMatch(/does not eliminate/);
+    expect(medleyText).toMatch(/50\/70\/80 points/);
+    expect(medleyText).toMatch(/group-best gets 100/);
+    expect(medleyText).toMatch(/hands\/fingers may not go underneath the bar/);
+    expect(medleyText).toMatch(/disqualified from event/);
+
+    const saxon3x4 = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'super-series-saxon-3x4-2026')!;
+    expect(saxon3x4.attemptPolicy).toEqual({
+      mode: 'unlimited',
+      maxAttempts: 'unlimited',
+      timeLimitSeconds: 60,
+      missConsequence: 'eliminate_from_event',
+      weightOrder: 'increasing',
+    });
+    const saxon3x4Text = saxon3x4.sourceSections.join(' ');
+    expect(saxon3x4Text).toMatch(/host must disclose if the number of attempts is limited/);
+    expect(saxon3x4Text).toMatch(/no minimum weight for increases/);
+    expect(saxon3x4Text).toMatch(/may not go to a lower weight/);
+    expect(saxon3x4Text).toMatch(/hands\/fingers may not go underneath the bar/);
+    expect(saxon3x4Text).toMatch(/rebending knees prohibited/);
+    expect(saxon3x4Text).not.toMatch(/thumbless/i);
+
+    const gfc = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'super-series-grandfather-clock-2026')!;
+    expect(gfc.attemptPolicy).toEqual({
+      mode: 'unlimited',
+      maxAttempts: 'unlimited',
+      timeLimitSeconds: 60,
+      missConsequence: 'eliminate_from_event',
+      weightOrder: 'increasing',
+    });
+    const gfcText = gfc.sourceSections.join(' ');
+    expect(gfcText).toMatch(/no limit to how many times/);
+    expect(gfcText).toMatch(/has no further attempts/);
+    expect(gfcText).toMatch(/loading pin <= 15"/);
+    expect(gfcText).toMatch(/thumbless not permitted/);
+    expect(gfcText).toMatch(/blocks under feet allowed/);
+    expect(JSON.stringify(gfc)).not.toMatch(/three increasing|2\.5|Arnold/i);
+
+    const raptor = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'super-series-raptor-175-2026')!;
+    expect(raptor.attemptPolicy).toEqual({
+      mode: 'unlimited',
+      maxAttempts: 'unlimited',
+      timeLimitSeconds: 60,
+      missConsequence: 'eliminate_from_event',
+      weightOrder: 'increasing',
+    });
+    const raptorText = raptor.sourceSections.join(' ');
+    expect(raptorText).toMatch(/10–15" loading pin/);
+    expect(raptorText).toMatch(/thumbless NOT permitted/);
+    expect(raptorText).toMatch(/hook grip NOT permitted/);
+    expect(raptorText).toMatch(/60 seconds to complete the lift once their name is called/);
+    expect(raptorText).toMatch(/dragging hand\/handle up leg = no lift/);
+
+    const countryCrush = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'super-series-country-crush-2026')!;
+    expect(countryCrush.attemptPolicy).toEqual({
+      mode: 'unlimited',
+      maxAttempts: 'unlimited',
+      timeLimitSeconds: 60,
+      missConsequence: 'eliminate_from_event',
+      weightOrder: 'increasing',
+    });
+    const countryCrushText = countryCrush.sourceSections.join(' ');
+    expect(countryCrushText).toMatch(/authentic current handle/);
+    expect(countryCrushText).toMatch(/15" loading pin/);
+    expect(countryCrushText).toMatch(/thumbless not permitted/);
+    expect(countryCrushText).toMatch(/body contact prohibited except incidental/);
+    expect(countryCrushText).toMatch(/fail = no further attempts/);
+    expect(JSON.stringify(countryCrush)).not.toMatch(/platform|2\.5|5 kg/i);
+
+    const blueFatGripz = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'super-series-blue-fat-gripz-2026')!;
+    expect(blueFatGripz.attemptPolicy).toEqual({
+      mode: 'unlimited',
+      maxAttempts: 'unlimited',
+      timeLimitSeconds: 60,
+      missConsequence: 'eliminate_from_event',
+      weightOrder: 'increasing',
+    });
+    const blueFatGripzText = blueFatGripz.sourceSections.join(' ');
+    expect(blueFatGripzText).toMatch(/genuine Blue Fat Gripz/);
+    expect(blueFatGripzText).toMatch(/bar 20 kg or 45 lb, diameter >= 27 mm/);
+    expect(blueFatGripzText).toMatch(/thumbless and hook grips prohibited/);
+    expect(blueFatGripzText).toMatch(/resting on thighs or downward movement disqualify/);
+    expect(blueFatGripzText).toMatch(/sumo allowed/);
+
+    const hub = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'super-series-freestyle-hub-2026')!;
+    expect(hub.attemptPolicy).toEqual({
+      mode: 'unlimited',
+      maxAttempts: 'unlimited',
+      timeLimitSeconds: 60,
+      missConsequence: 'eliminate_from_event',
+      weightOrder: 'increasing',
+    });
+    const hubText = hub.sourceSections.join(' ');
+    expect(hubText).toMatch(/Grip Genie or IronMind Hub/);
+    expect(hubText).toMatch(
+      /fingers in any combination above the flange\/around the perimeter \(not inside the circle\)/,
+    );
+    expect(hubText).toMatch(/not all fingers must touch at start/);
+    expect(hubText).toMatch(/10–15" loading pin/);
+  });
+});
+
+const FIXED_THREE_PROTOCOL: ImplementProtocol = {
+  id: 'synthetic-three-increasing',
+  implement: 'axle_60mm',
+  name: 'Synthetic three increasing weights protocol',
+  eventExampleId: 'synthetic-test',
+  scope: 'event_specific',
+  attemptPolicy: {
+    mode: 'three_increasing_weights',
+    maxAttempts: 3,
+    timeLimitSeconds: 60,
+    missConsequence: 'not_specified',
+    weightOrder: 'increasing',
+  },
+  sourceSections: ['synthetic test fixture'],
+  verified: true,
+};
+
 describe('event attempt simulation', () => {
   it('builds an unlimited strategy without inventing a global order', () => {
-    const protocol = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'axle-unlimited-2026');
+    const protocol = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'worlds-sse-anvil-2026');
     expect(protocol).not.toBeNull();
     const result = buildAttemptStrategy(protocol!, { startWeightKg: 80, stepKg: 5, attemptCount: 3 });
     expect(result.valid).toBe(true);
+    expect(result.strategy?.mode).toBe('unlimited');
     expect(result.strategy?.maxAttempts).toBe('unlimited');
     expect(result.strategy?.weightsKg).toEqual([80, 85, 90]);
     expect(result.warnings.join(' ')).toMatch(/not specified/i);
   });
 
-  it('builds and simulates three increasing clock attempts', () => {
-    const protocol = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'grandfather-clock-three-2026');
-    const strategy = buildAttemptStrategy(protocol!, { startWeightKg: 80, stepKg: 5 });
+  it('Worlds 60mm Axle: 60-секундный максимум без unlimited и без выдуманного выбывания', () => {
+    const protocol = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'worlds-axle-60mm-2026')!;
+    expect(protocol.attemptPolicy.mode).toBe('one_minute_max');
+    const strategy = buildAttemptStrategy(protocol, { startWeightKg: 100, targetWeightKg: 110 });
+    expect(strategy.valid).toBe(true);
+    expect(strategy.strategy?.mode).toBe('one_minute_max');
+    expect(strategy.strategy?.maxAttempts).toBe(1);
+    expect(strategy.strategy?.weightsKg).toEqual([100]);
+
+    const miss = simulateImplementProtocol(protocol, [{ weightKg: 100, success: false, durationSeconds: 30 }]);
+    expect(miss.status).toBe('completed');
+    expect(miss.missConsequence).toBe('not_specified');
+    expect(miss.warnings.join(' ')).toMatch(/does not infer elimination/i);
+
+    const overLimit = simulateImplementProtocol(protocol, [
+      { weightKg: 100, success: true },
+      { weightKg: 105, success: true },
+    ]);
+    expect(overLimit.status).toBe('invalid');
+    expect(overLimit.errors.join(' ')).toMatch(/at most 1/);
+  });
+
+  it('Worlds SSE Anvil: unlimited within 60s, miss = eliminate_from_event', () => {
+    const protocol = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'worlds-sse-anvil-2026')!;
+    const simulation = simulateImplementProtocol(protocol, [
+      { weightKg: 80, success: true },
+      { weightKg: 85, success: false },
+      { weightKg: 90, success: true },
+    ]);
+    expect(simulation.status).toBe('eliminated');
+    expect(simulation.ignoredAttempts).toBe(1);
+    expect(simulation.bestWeightKg).toBe(80);
+  });
+
+  it('Worlds 2"x5" Saxon Medley: промах на верхнем пине не выбивает из события', () => {
+    const protocol = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'worlds-saxon-medley-2x5-2026')!;
+    expect(protocol.attemptPolicy.mode).toBe('medley_60s');
+    expect(protocol.attemptPolicy.missConsequence).toBe('no_elimination');
+    const simulation = simulateImplementProtocol(protocol, [
+      { weightKg: 80, success: true },
+      { weightKg: 100, success: false },
+      { weightKg: 90, success: true },
+    ]);
+    expect(simulation.status).toBe('completed');
+    expect(simulation.ignoredAttempts).toBe(0);
+    expect(simulation.bestWeightKg).toBe(90);
+    expect(simulation.warnings.join(' ')).not.toMatch(/does not infer elimination/i);
+  });
+
+  it('Super Series Grandfather Clock: unlimited attempts, miss = no further attempts, increasing metadata', () => {
+    const protocol = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'super-series-grandfather-clock-2026')!;
+    expect(protocol.attemptPolicy).toMatchObject({
+      mode: 'unlimited',
+      maxAttempts: 'unlimited',
+      missConsequence: 'eliminate_from_event',
+      weightOrder: 'increasing',
+    });
+    const strategy = buildAttemptStrategy(protocol, { startWeightKg: 80, stepKg: 5, targetWeightKg: 90 });
     expect(strategy.strategy?.weightsKg).toEqual([80, 85, 90]);
-    const simulation = simulateImplementProtocol(protocol!, [
+    expect(strategy.strategy?.maxAttempts).toBe('unlimited');
+    expect(strategy.warnings).toEqual([]);
+    // Unlimited mode is not capped at three weights.
+    expect(
+      buildAttemptStrategy(protocol, { startWeightKg: 80, stepKg: 5, targetWeightKg: 95 }).strategy?.weightsKg,
+    ).toEqual([80, 85, 90, 95]);
+    const simulation = simulateImplementProtocol(protocol, [
       { weightKg: 80, success: true, durationSeconds: 30 },
       { weightKg: 85, success: true, durationSeconds: 30 },
       { weightKg: 90, success: true, durationSeconds: 30 },
@@ -546,8 +861,8 @@ describe('event attempt simulation', () => {
   });
 
   it('stops an event after a miss only when the scoped policy says so', () => {
-    const protocol = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'saxon-unlimited-2026');
-    const simulation = simulateImplementProtocol(protocol!, [
+    const protocol = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'super-series-saxon-3x4-2026')!;
+    const simulation = simulateImplementProtocol(protocol, [
       { weightKg: 80, success: true },
       { weightKg: 85, success: false },
       { weightKg: 90, success: true },
@@ -558,15 +873,15 @@ describe('event attempt simulation', () => {
   });
 
   it('rejects invalid clock order and over-limit durations', () => {
-    const protocol = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'grandfather-clock-three-2026');
     expect(
-      simulateImplementProtocol(protocol!, [
+      simulateImplementProtocol(FIXED_THREE_PROTOCOL, [
         { weightKg: 90, success: true },
         { weightKg: 85, success: true },
         { weightKg: 95, success: true },
       ]).status,
     ).toBe('invalid');
-    expect(simulateImplementProtocol(protocol!, [{ weightKg: 80, success: true, durationSeconds: 61 }]).status).toBe(
+    const protocol = getImplementProtocol(ARMLIFTING_USA_2026_SNAPSHOT, 'worlds-axle-60mm-2026')!;
+    expect(simulateImplementProtocol(protocol, [{ weightKg: 80, success: true, durationSeconds: 61 }]).status).toBe(
       'invalid',
     );
   });

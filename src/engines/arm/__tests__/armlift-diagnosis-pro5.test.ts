@@ -53,6 +53,36 @@ describe('PRO-5 D1: точки срыва и фолы per-implement', () => {
     expect(failuresFor('zzz').length).toBeGreaterThan(0);
     expect(faultsFor('zzz').length).toBeGreaterThan(0);
   });
+  it('«1 с» локаута — только Rolling Thunder (IronMind PDF), у остальных правил 1с нет', () => {
+    const nonRt = [
+      'apollon_axle',
+      'saxon_bar',
+      'hub',
+      'pinch_block',
+      'coc_gripper',
+      'silver_bullet',
+      'excalibur',
+      'raptor_175',
+      'country_crush',
+      'grandfather_clock',
+      'anvil',
+      'saxon_medley',
+      'fat_gripz',
+    ];
+    for (const impl of nonRt) {
+      const failText = failuresFor(impl)
+        .map((f) => `${f.label} ${f.hint}`)
+        .join(' | ');
+      const moveText = movementFor(impl)
+        .map((m) => `${m.label} ${m.good}`)
+        .join(' | ');
+      expect(failText, `${impl}: failures`).not.toMatch(/1\s*с/i);
+      expect(moveText, `${impl}: movement`).not.toMatch(/1\s*с/i);
+    }
+    const rt = failuresFor('rolling_thunder').find((f) => f.id === 'lockout');
+    expect(rt?.label).toContain('1 с');
+    expect(movementFor('rolling_thunder').find((m) => m.id === 'lockout')?.label).toContain('1с');
+  });
 });
 
 describe('PRO-5 D8: карта движений', () => {

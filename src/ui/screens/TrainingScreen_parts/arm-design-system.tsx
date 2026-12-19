@@ -174,8 +174,14 @@ export function AdSec({
         {!open && summary ? <span className="ad-sec-sum">{summary}</span> : null}
       </button>
       <div className="ad-sec-body" data-collapsed={!open}>
-        {hint ? <div className="ad-sec-hint">{hint}</div> : null}
-        {children}
+        {/* Один ребёнок для grid-template-rows: 0fr/1fr (как в AdSec конструктора):
+            раньше hint+children лежали отдельными детьми, 0fr схлопывал только
+            первого, а остальные оставались implicit-строками — свёрнутая секция
+            занимала пустую высоту (аудит 2026-12: 338px пустого блока в экспорте). */}
+        <div>
+          {hint ? <div className="ad-sec-hint">{hint}</div> : null}
+          {children}
+        </div>
       </div>
     </div>
   );

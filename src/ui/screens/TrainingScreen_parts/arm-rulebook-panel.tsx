@@ -3,8 +3,8 @@
  *
  * Армрестлинг: WAF 2026 (снапшот) — категория/весовая по полу, возрасту, весу и
  * рабочей руке + честный статус проверок (без взвешивания = needs_review).
- * Армлифтинг: Armlifting USA 2026 event-specific протоколы снаряда — попытки
- * (unlimited / three increasing) и симуляция попыток с последствием промаха.
+ * Армлифтинг: Armlifting USA 2026 протоколы снаряда (Worlds / World Super Series) —
+ * попытки (unlimited / one minute max / medley 60s) и симуляция с последствием промаха.
  *
  * Ничего не додумывается: снапшот WAF 2026 неполон (женские 60+/70+ в правилах
  * не выделены, Junior 23 Para — fallback взрослой сетки; см. limitations),
@@ -22,6 +22,8 @@ import {
   WAF_2026_UNIVERSAL_WORD_SHOULDER_NOTE,
   WAF_2026_WARNINGS,
   getImplementProtocolFor,
+  type ArmliftingAttemptMode,
+  type ArmliftingMissConsequence,
   type ArmliftingUsaImplement,
   type ArmSide,
   type ArmSex,
@@ -41,10 +43,29 @@ import {
 } from '../../../engines/arm/arm-warmup.engine';
 
 const IMPLEMENTS: Array<{ id: ArmliftingUsaImplement; label: string }> = [
-  { id: 'apollon_axle', label: 'Axle (аполлон)' },
-  { id: 'saxon_bar', label: 'Saxon' },
-  { id: 'grandfather_clock', label: 'Grandfather Clock' },
+  { id: 'axle_60mm', label: 'Axle 60 мм (Worlds)' },
+  { id: 'sse_anvil', label: 'SSE Anvil (Worlds)' },
+  { id: 'saxon_bar_2x5', label: 'Saxon 2×5" медли (Worlds)' },
+  { id: 'saxon_bar_3x4', label: 'Saxon 3×4" (Super Series)' },
+  { id: 'grandfather_clock', label: 'Grandfather Clock (Super Series)' },
+  { id: 'raptor_175', label: 'Raptor 1.75" (Super Series)' },
+  { id: 'country_crush_2', label: 'Country Crush 2" (Super Series)' },
+  { id: 'blue_fat_gripz', label: 'Blue Fat Gripz DOH (Super Series)' },
+  { id: 'hub_freestyle', label: 'Freestyle Hub (Super Series)' },
 ];
+
+const ATTEMPT_MODE_LABELS: Record<ArmliftingAttemptMode, string> = {
+  unlimited: 'без лимита попыток в минуту',
+  three_increasing_weights: 'фиксированные 3 попытки',
+  one_minute_max: '1 попытка за 60 с',
+  medley_60s: 'медли 60 с',
+};
+
+const MISS_CONSEQUENCE_LABELS: Record<ArmliftingMissConsequence, string> = {
+  eliminate_from_event: 'выбывание',
+  no_elimination: 'без выбывания',
+  not_specified: 'не указан',
+};
 
 const WARMUP_KIND_OPTIONS: Array<{ id: WarmupSessionKind; label: string }> = [
   { id: 'heavy', label: 'Тяжёлая' },
@@ -108,7 +129,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
   const [warmKind, setWarmKind] = React.useState<WarmupSessionKind>('heavy');
   const [warmMobFocus, setWarmMobFocus] = React.useState<ArmMobilityFocus>('none');
 
-  const [impl, setImpl] = React.useState<ArmliftingUsaImplement>('apollon_axle');
+  const [impl, setImpl] = React.useState<ArmliftingUsaImplement>('axle_60mm');
   const [startKg, setStartKg] = React.useState('');
   const [targetKg, setTargetKg] = React.useState('');
   const [stepKg, setStepKg] = React.useState('2.5');
@@ -578,7 +599,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
           hook="rulebook-lift"
           collapsible
           defaultOpen={false}
-          summary={protocol ? protocol.attemptPolicy.mode : '—'}
+          summary={protocol ? ATTEMPT_MODE_LABELS[protocol.attemptPolicy.mode] : '—'}
         >
           <AdGrid cols="2">
             <AdField label="Снаряд">
@@ -620,16 +641,22 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
           </AdGrid>
           {protocol ? (
             <>
+              <div className="ad-muted" data-arm="rulebook-protocol-name">
+                Протокол: {protocol.name}
+              </div>
               <div className="ad-stats">
                 <AdStat
-                  value={protocol.attemptPolicy.mode === 'unlimited' ? '∞' : protocol.attemptPolicy.maxAttempts}
+                  value={
+                    protocol.attemptPolicy.mode === 'unlimited'
+                      ? '∞'
+                      : protocol.attemptPolicy.mode === 'medley_60s'
+                        ? '∞ (60 с)'
+                        : protocol.attemptPolicy.maxAttempts
+                  }
                   label="Попыток"
                 />
                 <AdStat value={`${protocol.attemptPolicy.timeLimitSeconds} с`} label="Лимит подъёма" />
-                <AdStat
-                  value={protocol.attemptPolicy.missConsequence === 'eliminate_from_event' ? 'выбывание' : 'не указан'}
-                  label="Промах"
-                />
+                <AdStat value={MISS_CONSEQUENCE_LABELS[protocol.attemptPolicy.missConsequence]} label="Промах" />
               </div>
               <div className="ad-list" data-arm="rulebook-strategy">
                 {strategy?.valid && strategy.strategy ? (
@@ -637,11 +664,12 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
                     <div className="ad-finding" data-level="info">
                       Попытки: {strategy.strategy.weightsKg.join(' / ')} кг
                     </div>
-                    {strategy.strategy.maxAttempts === 'unlimited' && (
-                      <div className="ad-muted">
-                        Порядок весов в источнике не задан — приложение не упорядочивает их за тебя.
-                      </div>
-                    )}
+                    {strategy.strategy.maxAttempts === 'unlimited' &&
+                      protocol.attemptPolicy.weightOrder === 'not_specified' && (
+                        <div className="ad-muted">
+                          Порядок весов в источнике не задан — приложение не упорядочивает их за тебя.
+                        </div>
+                      )}
                   </>
                 ) : (
                   (strategy?.errors ?? ['Введи опенер — покажем попытки по протоколу.']).map((line, i) => (
@@ -706,8 +734,10 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
             </>
           ) : null}
           <AdBanner>
-            Снапшот событийный: глобальных правил Armlifting USA в источнике нет, весовых категорий и порядка попыток
-            приложение не выдумывает. Финальный протокол — у организатора.
+            Снапшот Armlifting USA 2026: только проверенные правила из General Rules (ред. 12/7/25), 2026 Worlds и 2026
+            World Super Series (Wayback 2026-09-05; официальные Google Docs/PDF получены 2026-12-19; живой сайт не
+            ответил). Организатор может объединять весовые категории и ограничивать число попыток или шаг веса;
+            финальный протокол — у организатора.
           </AdBanner>
         </AdSec>
         {methodologySection}

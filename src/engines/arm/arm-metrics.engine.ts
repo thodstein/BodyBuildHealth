@@ -79,12 +79,12 @@ export function armMetricsSummary(
       .map(([w, s]) => `Н${w}:${s}`)
       .join(' ')}`,
     `Ср. интенсивность: RPE ${m.avgIntensity.toFixed(1)}`,
-    `Table sessions: ${(m.tableSessionShare * 100).toFixed(0)}%`,
-    `Table minutes: ${m.tableMinutesShare == null ? 'нет данных' : `${(m.tableMinutesShare * 100).toFixed(0)}%`}`,
-    `Table volume: ${(m.tableVolumeShare * 100).toFixed(0)}%`,
-    `Tendon (всего, sport+кондиц.): ${ruCount(m.tendonLoad, RU_SETS)} (пиковая неделя)`,
+    `Стол — сессии: ${(m.tableSessionShare * 100).toFixed(0)}%`,
+    `Стол — минуты: ${m.tableMinutesShare == null ? 'нет данных' : `${(m.tableMinutesShare * 100).toFixed(0)}%`}`,
+    `Стол — объём: ${(m.tableVolumeShare * 100).toFixed(0)}%`,
+    `Сухожилия (всего, спорт+кондиц.): ${ruCount(m.tendonLoad, RU_SETS)} (пиковая неделя)`,
     `Сухожилия — кондиционирование (гард): ${ruCount(m.tendonConditioningLoad ?? 0, RU_SETS)} (пиковая неделя)`,
     `Сухожилия — спорт (без капа): ${ruCount(m.tendonSportLoad ?? 0, RU_SETS)} (пиковая неделя)`,
-    `Side pressure: ${ruCount(m.sidePressureLoad, RU_SETS)} (пиковая неделя)`,
+    `Боковое давление: ${ruCount(m.sidePressureLoad, RU_SETS)} (пиковая неделя)`,
   ];
 }

@@ -5,7 +5,14 @@ import { getArmCycle } from '../arm-cycle-library.engine';
 
 describe('arm-cycle-r5 (summary + annual suggestion)', () => {
   it('summary: пусто без цикловых входов (байт-в-байт)', () => {
-    const s = buildArmProSummary({ discipline: 'armwrestling', patternId: 'arm_3_full', level: 'intermediate', goal: 'strength', technique: 'balanced', weeks: 8 });
+    const s = buildArmProSummary({
+      discipline: 'armwrestling',
+      patternId: 'arm_3_full',
+      level: 'intermediate',
+      goal: 'strength',
+      technique: 'balanced',
+      weeks: 8,
+    });
     expect(s.cycle).toBeNull();
     expect(s.medley).toBeNull();
     expect(s.coc).toBeNull();
@@ -16,10 +23,17 @@ describe('arm-cycle-r5 (summary + annual suggestion)', () => {
   });
   it('summary: цикл + медли + coc + режим заполняются теми же движками', () => {
     const s = buildArmProSummary({
-      discipline: 'armlifting', patternId: 'grip_3_support', level: 'advanced', goal: 'strength', technique: 'balanced', weeks: 12,
-      cycleId: 'coc_12', medleyId: 'rt_saxon_hub',
+      discipline: 'armlifting',
+      patternId: 'grip_3_support',
+      level: 'advanced',
+      goal: 'strength',
+      technique: 'balanced',
+      weeks: 12,
+      cycleId: 'coc_12',
+      medleyId: 'rt_saxon_hub',
       medleyAttempts: [{ eventIdx: 0, weightKg: 100, success: true }],
-      cocWorking: 'no2', brzenkMode: true,
+      cocWorking: 'no2',
+      brzenkMode: true,
     } as any);
     expect(s.cycle?.id).toBe('coc_12');
     expect(s.cycle?.taperPreset).toBe('coc_deload');
@@ -32,7 +46,7 @@ describe('arm-cycle-r5 (summary + annual suggestion)', () => {
   it('annualBlockCycleSuggestion: 4 фазы + armlifting-пик', () => {
     const base = annualBlockCycleSuggestion('base');
     expect(getArmCycle(base.cycleId)).toBeTruthy();
-    expect(base.note).toMatch('base');
+    expect(base.note).toMatch('База');
     expect(annualBlockCycleSuggestion('strength').cycleId).toBe('src_toproll_12');
     expect(annualBlockCycleSuggestion('peaking').cycleId).toBe('toproll_6');
     expect(annualBlockCycleSuggestion('transition').cycleId).toBe('brzenk_1_1');

@@ -417,8 +417,8 @@ describe('ArmDiagnosticsHub PRO', () => {
     fireEvent.click(screen.getByText('Острая боль'));
     expect(document.body.textContent).toContain('🔴 Стоп');
     expect(document.body.textContent).toContain('не диагноз');
-    fireEvent.click(screen.getByText('Новичок'));
-    fireEvent.click(screen.getByText('Пресс'));
+    fireEvent.click(screen.getAllByText('Новичок').find((el) => el.tagName === 'BUTTON')!);
+    fireEvent.click(screen.getAllByText('Пресс').find((el) => el.tagName === 'BUTTON')!);
     expect(document.body.textContent).toContain('Новичкам пресс опасен');
   });
 

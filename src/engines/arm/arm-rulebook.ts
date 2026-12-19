@@ -135,9 +135,18 @@ export interface WafRuleset {
   readonly sourceSections: readonly string[];
 }
 
-export type ArmliftingUsaImplement = 'apollon_axle' | 'saxon_bar' | 'grandfather_clock';
-export type ArmliftingAttemptMode = 'unlimited' | 'three_increasing_weights';
-export type ArmliftingMissConsequence = 'eliminate_from_event' | 'not_specified';
+export type ArmliftingUsaImplement =
+  | 'axle_60mm'
+  | 'sse_anvil'
+  | 'saxon_bar_2x5'
+  | 'saxon_bar_3x4'
+  | 'grandfather_clock'
+  | 'raptor_175'
+  | 'country_crush_2'
+  | 'blue_fat_gripz'
+  | 'hub_freestyle';
+export type ArmliftingAttemptMode = 'unlimited' | 'three_increasing_weights' | 'one_minute_max' | 'medley_60s';
+export type ArmliftingMissConsequence = 'eliminate_from_event' | 'no_elimination' | 'not_specified';
 export type ArmliftingWeightOrder = 'increasing' | 'not_specified';
 
 export interface ArmliftingAttemptPolicy {
@@ -163,7 +172,9 @@ export interface ArmliftingUsaRuleset {
   readonly kind: 'armlifting_usa';
   readonly version: '2026';
   readonly protocols: readonly ImplementProtocol[];
-  readonly globalRulesDefined: false;
+  readonly globalRulesDefined: boolean;
+  /** Concise verified summary of the Armlifting USA General Rules (Google Doc, edited 12/7/25). */
+  readonly generalRules: readonly string[];
   readonly sourceSections: readonly string[];
 }
 
@@ -1362,20 +1373,59 @@ const WAF_2026_SOURCE: RulebookSource = {
   ],
 };
 
+const ARMLIFTING_USA_GENERAL_RULES_SOURCE: RulebookSource = {
+  authority: 'Armlifting USA',
+  title: 'Armlifting USA - General Rules (Google Doc, edited 12/7/25)',
+  url: 'https://docs.google.com/document/d/e/2PACX-1vRRbEAHqoNH_JR9np5guU59drJMsCKMisxeEC2wlqVkI6hJNqj4zMyRCUxItpfgSueqFR844SB5iarH/pub',
+  verifiedAt: '2026-12-19',
+  sections: [
+    'age/divisions (Open 13+, Teen 13–19, Master I–IV 50–80+)',
+    'weight classes (men 60–125/125+, women 55–100/100+)',
+    'formats (LAST MAN STANDING, RISING BAR, FLIGHTS AND ROUNDS)',
+    'equipment/technique (wrist wraps not allowed; chalk only; no body support/hitching)',
+    'records (0.25 kg / 0.1 lb increment; calibrated or weighed plates)',
+    'no video protest or challenge of a referee decision',
+  ],
+};
+
 const ARMLIFTING_USA_SOURCE: RulebookSource = {
   authority: 'Armlifting USA',
   title: '2026 World Super Series Rules',
   url: 'https://armliftingusa.com/world-super-series-rules-1',
-  verifiedAt: '2026-09-25',
-  sections: ['Axle/Saxon unlimited attempts', 'Grandfather Clock'],
+  verifiedAt: '2026-12-19',
+  sections: [
+    'Stage 1 events',
+    'Stage 2 events',
+    'attempts (host may limit)',
+    'weight increases (no minimum; host may disclose)',
+    'miss = done / no lower weight',
+  ],
 };
 
 const ARMLIFTING_USA_WORLDS_SOURCE: RulebookSource = {
   authority: 'Armlifting USA',
   title: '2026 World Championships event information',
   url: 'https://armliftingusa.com/2026-world-championships',
-  verifiedAt: '2026-09-25',
-  sections: ['Axle/Saxon unlimited attempts', 'Grandfather Clock'],
+  verifiedAt: '2026-12-19',
+  sections: ['60mm Axle max', 'SSE Anvil max', '2"x5" Saxon Bar DL Medley'],
+};
+
+const ARMLIFTING_USA_IMPLEMENT_DOCS_SOURCE: RulebookSource = {
+  authority: 'Armlifting USA',
+  title: 'Armlifting USA rules page and per-implement rule documents (Google Docs / Drive PDFs)',
+  url: 'https://armliftingusa.com/rules',
+  verifiedAt: '2026-12-19',
+  sections: [
+    'General Rules Google Doc (edited 12/7/25)',
+    '1.75" Raptor rules',
+    'Rolling Thunder rules',
+    'Saxon Bar 3"x4" rules (PDF + Google Doc)',
+    'Hub and Freestyle Hub rules',
+    'GFC/Hilt rules',
+    'Country Crush rules',
+    'Blue Fat Gripz DOH rules',
+    '2026 Worlds 60mm Axle, SSE Anvil and 2"x5" Saxon Bar DL Medley PDFs/Doc',
+  ],
 };
 
 const WAF_RULES: WafRuleset = {
@@ -1459,61 +1509,205 @@ const WAF_2026_RULES: WafRuleset = {
 
 const ARMLIFTING_USA_PROTOCOLS: readonly ImplementProtocol[] = [
   {
-    id: 'axle-unlimited-2026',
-    implement: 'apollon_axle',
-    name: 'Axle 2026 event-specific unlimited attempts',
-    eventExampleId: 'axle-saxon-unlimited-2026',
+    id: 'worlds-axle-60mm-2026',
+    implement: 'axle_60mm',
+    name: '2026 Worlds 60mm Axle max',
+    eventExampleId: 'armlifting-usa-2026-worlds',
     scope: 'event_specific',
     attemptPolicy: {
-      mode: 'unlimited',
-      maxAttempts: 'unlimited',
-      timeLimitSeconds: 60,
-      missConsequence: 'eliminate_from_event',
-      weightOrder: 'not_specified',
-    },
-    sourceSections: ['Axle/Saxon unlimited attempts'],
-    verified: true,
-  },
-  {
-    id: 'saxon-unlimited-2026',
-    implement: 'saxon_bar',
-    name: 'Saxon 2026 event-specific unlimited attempts',
-    eventExampleId: 'axle-saxon-unlimited-2026',
-    scope: 'event_specific',
-    attemptPolicy: {
-      mode: 'unlimited',
-      maxAttempts: 'unlimited',
-      timeLimitSeconds: 60,
-      missConsequence: 'eliminate_from_event',
-      weightOrder: 'not_specified',
-    },
-    sourceSections: ['Axle/Saxon unlimited attempts'],
-    verified: true,
-  },
-  {
-    id: 'grandfather-clock-three-2026',
-    implement: 'grandfather_clock',
-    name: 'Grandfather Clock 2026 event-specific three increasing weights',
-    eventExampleId: 'grandfather-clock-2026',
-    scope: 'event_specific',
-    attemptPolicy: {
-      mode: 'three_increasing_weights',
-      maxAttempts: 3,
+      mode: 'one_minute_max',
+      maxAttempts: 1,
       timeLimitSeconds: 60,
       missConsequence: 'not_specified',
-      weightOrder: 'increasing',
+      weightOrder: 'not_specified',
     },
-    sourceSections: ['Grandfather Clock'],
+    sourceSections: [
+      '2026 World Championships event information: 60mm (2 3/8") Axle for max',
+      '2026 Worlds 60mm Axle PDF: full-size IWF/IPF 450mm plates; time starts when the athlete is called, athletes have 60 seconds to complete the lift; DOH knuckles forward; thumbless and hook grips prohibited; no knee rebending at lockout; no video appeal',
+      '2026 Worlds 60mm Axle PDF: 60 seconds to complete the lift after the athlete is called; the document states no multiple-attempts procedure and no miss consequence, so neither is inferred',
+    ],
     verified: true,
   },
+  {
+    id: 'worlds-sse-anvil-2026',
+    implement: 'sse_anvil',
+    name: '2026 Worlds SSE (Staniewicz) Anvil max',
+    eventExampleId: 'armlifting-usa-2026-worlds',
+    scope: 'event_specific',
+    attemptPolicy: {
+      mode: 'unlimited',
+      maxAttempts: 'unlimited',
+      timeLimitSeconds: 60,
+      missConsequence: 'eliminate_from_event',
+      weightOrder: 'not_specified',
+    },
+    sourceSections: [
+      '2026 World Championships event information: Staniewicz (SSE) Anvil for max',
+      '2026 Worlds SSE (Staniewicz) Anvil PDF: official SSE Anvil, Olympic loading pin <= 15", carabiner; thumbless not permitted; extremely wide sumo stance not permitted; off hand may not contact body; weight may spin but no down signal if spinning at lockout; incidental leg/plate contact allowed but supporting weight on legs prohibited; blocks under feet allowed; no video appeal',
+      '2026 Worlds SSE (Staniewicz) Anvil PDF: "The lifter is given 1 minute to complete the lift after his/her name is called; during that minute, there is no limit to how many times the lifter may try to complete the lift. If a lifter fails to complete a lift, the lifter has no further attempts."',
+    ],
+    verified: true,
+  },
+  {
+    id: 'worlds-saxon-medley-2x5-2026',
+    implement: 'saxon_bar_2x5',
+    name: '2026 Worlds 2"x5" Saxon Bar DL Medley',
+    eventExampleId: 'armlifting-usa-2026-worlds',
+    scope: 'event_specific',
+    attemptPolicy: {
+      mode: 'medley_60s',
+      maxAttempts: 'unlimited',
+      timeLimitSeconds: 60,
+      missConsequence: 'no_elimination',
+      weightOrder: 'not_specified',
+    },
+    sourceSections: [
+      '2026 World Championships event information: 2"x5" Saxon Bar DL Medley',
+      '2026 Worlds 2"x5" Saxon Bar DL Medley (Google Doc): 2"x5" Saxon Bar, IWF/IPF 450mm plates calibrated/weighed; time starts when the athlete is called, athletes have 60 seconds to complete the lift; DOH knuckles forward; hands/fingers may not go underneath the bar (violation = disqualified from event); head up, hips/knees locked, shoulders back, wait for down signal',
+      'Medley (Google Doc): usually 3 loading pins/bars; on GO attempt the 1st pin/bar; athletes that cannot do the 2nd pin/bar may go back to the 1st and perform reps; 1 rep on the second pin beats 100 reps on the first pin/bar; usually 60-second time limit; a missed higher pin does not eliminate and the athlete may return to the prior pin',
+      'Medley scoring (Google Doc): more implements always scores ahead; completing all three allows reps on the final implement to increase score up to max 100 points; 50/70/80 points for the 1st/2nd/3rd implement completed; group-best gets 100',
+    ],
+    verified: true,
+  },
+  {
+    id: 'super-series-raptor-175-2026',
+    implement: 'raptor_175',
+    name: '2026 World Super Series Stage 1: One Hand 1.75" Raptor DL',
+    eventExampleId: 'armlifting-usa-2026-super-series-stage-1',
+    scope: 'event_specific',
+    attemptPolicy: {
+      mode: 'unlimited',
+      maxAttempts: 'unlimited',
+      timeLimitSeconds: 60,
+      missConsequence: 'eliminate_from_event',
+      weightOrder: 'increasing',
+    },
+    sourceSections: [
+      '2026 World Super Series Rules: Stage 1 event — One Hand 1.75" Raptor DL; all for max weight in one minute; "When you miss, you are done and may not go to a lower weight."; "An unlimited of attempts is allowed. However, the venue host must disclose if the number of attempts is limited to a certain number."; "There is no minimum weight for increases. However, the venue host must disclose if the weight increases are limited to a certain number."',
+      '1.75" Raptor rules: authentic current implement; 10–15" loading pin; center grab, handle approx parallel; thumbless NOT permitted; hook grip NOT permitted; off hand clear; contact with non-revolving portion disqualifies; dragging hand/handle up leg = no lift; "The athlete has 60 seconds to complete the lift once their name is called."',
+    ],
+    verified: true,
+  },
+  {
+    id: 'super-series-saxon-3x4-2026',
+    implement: 'saxon_bar_3x4',
+    name: '2026 World Super Series Stage 1: 3"x4" Saxon Bar DL',
+    eventExampleId: 'armlifting-usa-2026-super-series-stage-1',
+    scope: 'event_specific',
+    attemptPolicy: {
+      mode: 'unlimited',
+      maxAttempts: 'unlimited',
+      timeLimitSeconds: 60,
+      missConsequence: 'eliminate_from_event',
+      weightOrder: 'increasing',
+    },
+    sourceSections: [
+      '2026 World Super Series Rules: Stage 1 event — 3"x4" Saxon Bar DL; all for max weight in one minute; "When you miss, you are done and may not go to a lower weight."; "An unlimited of attempts is allowed. However, the venue host must disclose if the number of attempts is limited to a certain number."; "There is no minimum weight for increases. However, the venue host must disclose if the weight increases are limited to a certain number."',
+      'Saxon Bar 3"x4" rules (PDF + Google Doc): DOH knuckles forward; hands/fingers may not go underneath the bar; rebending knees prohibited; PDF says 60 seconds to begin the lift after the bar is loaded, Google Doc says 60 seconds to complete the lift after the athlete is called',
+    ],
+    verified: true,
+  },
+  {
+    id: 'super-series-grandfather-clock-2026',
+    implement: 'grandfather_clock',
+    name: '2026 World Super Series Stage 1: Rogue Grandfather Clock DL',
+    eventExampleId: 'armlifting-usa-2026-super-series-stage-1',
+    scope: 'event_specific',
+    attemptPolicy: {
+      mode: 'unlimited',
+      maxAttempts: 'unlimited',
+      timeLimitSeconds: 60,
+      missConsequence: 'eliminate_from_event',
+      weightOrder: 'increasing',
+    },
+    sourceSections: [
+      '2026 World Super Series Rules: Stage 1 event — Rogue Grandfather Clock DL; all for max weight in one minute; "When you miss, you are done and may not go to a lower weight."; "An unlimited of attempts is allowed. However, the venue host must disclose if the number of attempts is limited to a certain number."; "There is no minimum weight for increases. However, the venue host must disclose if the weight increases are limited to a certain number."',
+      'GFC/Hilt rules (Google Doc): authentic Rogue Grandfather Clock or Grip Genie Hilt; loading pin <= 15"; thumbless not permitted; fingers may not go under the bottom; off hand may not contact body; weight may spin, no down signal if spinning at lockout; incidental leg/plate contact allowed but supporting weight on legs prohibited; blocks under feet allowed; no video appeal',
+      'GFC/Hilt rules (Google Doc): "1 minute after his/her name is called; during that minute, there is no limit to how many times the lifter may try to complete the lift. If a lifter fails to complete a lift, the lifter has no further attempts."',
+    ],
+    verified: true,
+  },
+  {
+    id: 'super-series-country-crush-2026',
+    implement: 'country_crush_2',
+    name: '2026 World Super Series Stage 2: 2" Country Crush DL',
+    eventExampleId: 'armlifting-usa-2026-super-series-stage-2',
+    scope: 'event_specific',
+    attemptPolicy: {
+      mode: 'unlimited',
+      maxAttempts: 'unlimited',
+      timeLimitSeconds: 60,
+      missConsequence: 'eliminate_from_event',
+      weightOrder: 'increasing',
+    },
+    sourceSections: [
+      '2026 World Super Series Rules: Stage 2 event — 2" Country Crush DL; all for max weight in one minute; "When you miss, you are done and may not go to a lower weight."; "An unlimited of attempts is allowed. However, the venue host must disclose if the number of attempts is limited to a certain number."; "There is no minimum weight for increases. However, the venue host must disclose if the weight increases are limited to a certain number."',
+      'Country Crush rules: authentic current handle; 15" loading pin; center grab, handle approx parallel; thumbless not permitted; body contact prohibited except incidental; dragging up leg = no lift; 1 minute after name called with no limit on tries in that minute; fail = no further attempts',
+    ],
+    verified: true,
+  },
+  {
+    id: 'super-series-blue-fat-gripz-2026',
+    implement: 'blue_fat_gripz',
+    name: '2026 World Super Series Stage 2: Two Hand DOH Blue Fat Gripz DL',
+    eventExampleId: 'armlifting-usa-2026-super-series-stage-2',
+    scope: 'event_specific',
+    attemptPolicy: {
+      mode: 'unlimited',
+      maxAttempts: 'unlimited',
+      timeLimitSeconds: 60,
+      missConsequence: 'eliminate_from_event',
+      weightOrder: 'increasing',
+    },
+    sourceSections: [
+      '2026 World Super Series Rules: Stage 2 event — Two Hand DOH Blue Fat Gripz DL; all for max weight in one minute; "When you miss, you are done and may not go to a lower weight."; "An unlimited of attempts is allowed. However, the venue host must disclose if the number of attempts is limited to a certain number."; "There is no minimum weight for increases. However, the venue host must disclose if the weight increases are limited to a certain number."',
+      'Blue Fat Gripz DOH rules: genuine Blue Fat Gripz; bar 20 kg or 45 lb, diameter >= 27 mm; DOH knuckles forward; thumbless and hook grips prohibited; resting on thighs or downward movement disqualify; sumo allowed',
+    ],
+    verified: true,
+  },
+  {
+    id: 'super-series-freestyle-hub-2026',
+    implement: 'hub_freestyle',
+    name: '2026 World Super Series Stage 2: Freestyle Hub DL (Grip Genie / IronMind)',
+    eventExampleId: 'armlifting-usa-2026-super-series-stage-2',
+    scope: 'event_specific',
+    attemptPolicy: {
+      mode: 'unlimited',
+      maxAttempts: 'unlimited',
+      timeLimitSeconds: 60,
+      missConsequence: 'eliminate_from_event',
+      weightOrder: 'increasing',
+    },
+    sourceSections: [
+      '2026 World Super Series Rules: Stage 2 event — Grip Genie/IronMind Hub (Freestyle) DL; all for max weight in one minute; "When you miss, you are done and may not go to a lower weight."; "An unlimited of attempts is allowed. However, the venue host must disclose if the number of attempts is limited to a certain number."; "There is no minimum weight for increases. However, the venue host must disclose if the weight increases are limited to a certain number."',
+      'Freestyle Hub rules (Google Doc): Grip Genie or IronMind Hub; fingers in any combination above the flange/around the perimeter (not inside the circle); not all fingers must touch at start; 10–15" loading pin; 1 minute after name called with no limit on tries in that minute',
+    ],
+    verified: true,
+  },
+];
+
+/** Armlifting USA - General Rules (Google Doc, edited 12/7/25): concise verified summary. */
+export const ARMLIFTING_USA_2026_GENERAL_RULES: readonly string[] = [
+  'Age divisions (calendar years): Open from the day the athlete turns 13; Teen from 13 through the full calendar year of age 19; Master I 50–59, Master II 60–69, Master III 70–79, Master IV 80+. "Novice" is mentioned but not defined.',
+  'Weight classes: Men 60, 70, 80, 90, 100, 110, 125, 125+ kg; Women 55, 60, 70, 80, 90, 100, 100+ kg; organizers may combine classes.',
+  'Formats: LAST MAN STANDING (opening weight mandatory; 1 minute after name called with no limit to tries within that minute; fail = no further attempts), RISING BAR (opening weight then subsequent attempts on success; 4 attempts max if successful; fail = no further attempts), FLIGHTS AND ROUNDS (3 rounds; flights <= 14 athletes; 2nd/3rd attempts submitted within 1 minute; no submission = +2.5 kg (5 lb) on the next attempt).',
+  'Wrist wraps are NOT allowed in all disciplines; ordinary chalk (magnesium carbonate) may be used on hands; no implement may be supported by the body; no hitching to lockout; downward movement requires a restart if time permits.',
+  'World records: minimum increment 0.25 kg or 0.1 lb; calibrated or weighed plates required for records. No video protest or challenge of a referee decision is allowed in any discipline.',
+  'Traditional disciplines: Round = DOH Axle DL/rolling handle or similar; Rectangle = Saxon Bar/pinch block; Vertical = Rogue Grandfather Clock/Anvil; Hub, Silver Bullet, or a medley may be added.',
 ];
 
 const ARMLIFTING_USA_RULES: ArmliftingUsaRuleset = {
   kind: 'armlifting_usa',
   version: '2026',
   protocols: ARMLIFTING_USA_PROTOCOLS,
-  globalRulesDefined: false,
-  sourceSections: ['2026 World Super Series Rules', '2026 event examples'],
+  globalRulesDefined: true,
+  generalRules: ARMLIFTING_USA_2026_GENERAL_RULES,
+  sourceSections: [
+    'Armlifting USA - General Rules (edited 12/7/25)',
+    '2026 World Championships event information',
+    '2026 World Super Series Rules',
+    'per-implement rule documents (Google Docs / Drive PDFs)',
+  ],
 };
 
 export const WAF_2025_SNAPSHOT: RulebookSnapshot = {
@@ -1557,14 +1751,23 @@ export const ARMLIFTING_USA_2026_SNAPSHOT: RulebookSnapshot = {
   id: 'armlifting-usa-2026-examples',
   authority: 'Armlifting USA',
   version: '2026',
-  title: 'Armlifting USA 2026 event-specific examples',
+  title: 'Armlifting USA 2026 rules snapshot (General Rules, Worlds, World Super Series)',
   scope: 'event_specific_examples',
-  verifiedAt: '2026-09-25',
-  sources: [ARMLIFTING_USA_SOURCE, ARMLIFTING_USA_WORLDS_SOURCE],
+  verifiedAt: '2026-12-19',
+  sources: [
+    ARMLIFTING_USA_GENERAL_RULES_SOURCE,
+    ARMLIFTING_USA_WORLDS_SOURCE,
+    ARMLIFTING_USA_SOURCE,
+    ARMLIFTING_USA_IMPLEMENT_DOCS_SOURCE,
+  ],
   limitations: [
-    'These are event-specific examples, not a global Armlifting USA rulebook.',
-    'No global weight classes, attempt order, or miss consequences are inferred for other events.',
-    'Grandfather Clock miss consequence is not encoded because it is not specified in the source snapshot.',
+    'Scope: only the cited verified rules are encoded (concise General Rules summary + the listed 2026 Worlds / 2026 World Super Series event protocols); rules, divisions, formats or events not covered by these cited documents are not inferred.',
+    'Retrieval: live armliftingusa.com/rules stalled on 2026-12-19; official pages were read from Wayback snapshots archived 2026-09-05 (rules page, 2026 World Championships, 2026 World Super Series Rules), and the linked official Google Docs/Drive PDFs (General Rules Google Doc edited 12/7/25 and per-implement rules) were fetched live on 2026-12-19.',
+    'Organizers may combine weight classes; Super Series hosts must disclose if the number of attempts is limited, and weight increases have no minimum unless the host discloses a limit.',
+    'Not encoded: full contest-running procedure, scoring beyond the cited medley notes, Armlifting USA eligibility/registration categories, records leaderboards or host-specific substitutions. "Novice" is mentioned in the General Rules but is not defined.',
+    'Master (division/world) vs individual leaderboard conflicts are not rulebook data and are not encoded; no records-page leaderboard was found for the Blue Fat Gripz DOH event.',
+    'Archived 2026-09-05 snapshots may lag later edits and each protocol lists its own sourceSections; event-specific formats are not merged across documents (e.g. Worlds 2"x5" Saxon Medley vs Super Series 3"x4" Saxon Bar DL; the Worlds 60mm Axle document states no multiple-attempts clause and no miss consequence, so no consequence is inferred).',
+    'The app models Worlds 60mm Axle as one max lift within 60 s (mode one_minute_max, maxAttempts 1); that single-attempt shape is an app model — the source only specifies 60 seconds to complete the lift after the athlete is called and gives no multiple-attempts procedure.',
   ],
   rules: ARMLIFTING_USA_RULES,
 };

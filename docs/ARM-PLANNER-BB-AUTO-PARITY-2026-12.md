@@ -794,7 +794,7 @@
   перелом плеча, n=1), Crossref-метаданные проверены.
 
 **Волна 16 — дизайн-токены ARM UI, consent-гидратация, IronMind/PubMed-верификация**
-(не закоммичена — коммит не запрашивался; см. §27 аудита):
+(закоммичена `a74900608`; см. §27 аудита):
 - **Токены**: raw-hex в ARM TSX заменены на `var(--ad-*)`; в `arm-design.css`
   добавлены палитра `--ad-c-*`, `--ad-sheet-bg`, `--ad-video-bg` и RGB-тройки
   `--ad-*-rgb`; inline-альфа через `rgba(var(…-rgb), α)` (без `color-mix()` —
@@ -813,6 +813,47 @@
 - **P3**: `toStart` проверяет `isIsoDate` (без rollover битой даты), сообщение
   авто-пика «уже прошла или сегодня», `loadForceTrials` проверяет массив,
   `WAF_RULES_2026_SOURCE` синхронизирован (2026-12-19).
+
+**Волна 17 — визуальный QA 390×844/1440×900, Armlifting USA 2026 через Wayback,
+правки UI и данных** (не закоммичена; см. §28 аудита):
+- **UI-баги из QA**: `TrainingScreen` — `zIndex: 7` для `constructor`/`hero`
+  (баннер «Облако недоступно» больше не накрывает шапку конструктора);
+  `.ad-chip { min-width: 44px }`; kit-`AdSec` (`arm-design-system.tsx`) обёрнут
+  в один child (свёрнутое тело больше не занимает пустую высоту: экспорт
+  338→68 px, шаг 6 `scrollHeight` 13874→5235); ARM-`AdSec` — inline
+  `overflow: hidden` убран (глобальный mobile-рул делал его visible → пустой
+  скролл 8110 px и вылет); `.ad-sheet` в `.ad-grid` на ≤560 px — вся строка +
+  ellipsis label + `min-width:0` (шеврон/значение внутри, `scrollWidth` 429→390);
+  `.ad-tag` — перенос длинных подсказок вместо вылета; дубль CTA шага 6 убран;
+  пустые состояния 5/6/Экспорт ведут на «Сплит и цикл» (кнопка «Собрать план»);
+  локализованы фазы недель/делод, фазы возврата к нагрузке, фазы года
+  (`arm-annual.ts`), отчёт качества (`arm-report`/`arm-metrics`: «Арм-план:
+  Армрестлинг · …», «накопление/делод/…», «Стол — сессии/минуты/объём»,
+  «Сухожилия…», «Боковое давление»), уровни бенчмарков/техника/направление
+  хаба (`benchLevelRu`, `HUB_TECHNIQUE_RU`, `HUB_DIRECTION_RU`), сводка
+  копирования; десктоп — корень `maxWidth: 980` по центру.
+- **Armlifting USA 2026** (Wayback 2026-09-05 + официальные Google Docs/Drive
+  PDF/Sheets live 2026-12-19; live-сайт обрывается): `arm-rulebook.ts` — 9
+  протоколов (Worlds: 60mm Axle max `one_minute_max` без unlimited/miss; SSE
+  Anvil unlimited/60с/eliminate; 2"×5" Saxon Medley `medley_60s`/no_elimination;
+  Super Series Stage 1/2 — Raptor 1.75", Saxon 3"×4", Rogue GFC, 2" Country
+  Crush, Blue Fat Gripz DOH, Freestyle Hub), `globalRulesDefined: true` +
+  `ARMLIFTING_USA_2026_GENERAL_RULES`, 4 источника `verifiedAt: 2026-12-19`;
+  симулятор/панель — новые режимы/9 чипов; `arm-pro5-platform-rules` — тексты
+  правил и `LMS_RULES_2026` по источникам (убраны неподтверждённые «1 с»,
+  «до 4 заявок», «шаг 2.5/5 кг», «thumbless запрещён» для Saxon, «2 платформы»
+  CC, «2.5 кг»/«Arnold» GFC); `arm-platform`/`arm-implement-ladder` — числа
+  `PLATFORM_WR`/`LADDER_WR` и скоринг не менялись, шапка/`wrRef` честно
+  разделяют IronMind WR, официальный AUSA RT leaderboard W80+ Hafsa Mason 80.0,
+  классовые лидерборды и внутренние ориентиры; `arm-medley`/`armlift-failure-modes`
+  — оговорки (упрощённая модель, форматные последствия промаха); research §7.1–7.2
+  переписан (Wayback URL/время, факты, таблица снарядов, лидерборды, конфликты
+  master/individual); docs PRO-5 обновлены.
+- **Тесты**: обновлены/добавлены `arm-rulebook*`, `arm-pro5`, `arm-cycle-r5`,
+  `arm-rulebook-panel`, `arm-quality-gates`, `arm-constructor-wave6`,
+  `arm-diagnostics-hub`; воркеры + лид: engines **160/2246 EXIT=0**, type-check
+  EXIT=0, `verify:apk-design` OK, Prettier/diff-check OK; UI-прогон — 1 тест
+  ждал старые англ. подписи (исправлен), финальный прогон — см. §28.
 
 ## 6. Осознанные границы
 

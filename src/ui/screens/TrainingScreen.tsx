@@ -1072,6 +1072,13 @@ export const TrainingScreen: React.FC<{
           overflow: 'auto',
           padding: '0 0 calc(var(--nav-height) + env(safe-area-inset-bottom) + 16px) 0',
           WebkitOverflowScrolling: 'touch',
+          // Полноэкранные окна (hero/constructor) — position: fixed внутри этого
+          // stacking-context (.screen z-index:1). Глобальный баннер «Облако
+          // недоступно» (KvErrorBanner) — сосед с z-index:6, поэтому без подъёма
+          // контекста он накрывал шапку конструктора (аудит 2026-12: «← К выбору»,
+          // «✕» и счётчик шага). 7 > 6 — окно выше баннера; на обычных вкладках
+          // (tabs/planning) остаётся CSS-значение 1, регресса нет.
+          zIndex: page === 'constructor' || page === 'hero' ? 7 : undefined,
         }}
       >
         {/* ─── HERO PAGE ─── */}

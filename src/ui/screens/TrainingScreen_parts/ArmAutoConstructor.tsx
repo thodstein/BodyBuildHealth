@@ -370,7 +370,10 @@ function AdRoot({ rootClass, children, busy }: { rootClass: string; children: Re
         gap: 8,
         width: '100%',
         minWidth: 0,
-        maxWidth: '100%',
+        // Как задумано в arm-design.css (.ad-wrap max-width: 980px): на десктопе
+        // конструктор центрируется, а не растягивается на 1400+ px пустой карточкой.
+        // На телефоне 980 > ширины экрана — фактически 100%.
+        maxWidth: 980,
         ...(busy ? { pointerEvents: 'none', userSelect: 'none', opacity: 0.94 } : {}),
       }}
       aria-busy={busy ? 'true' : undefined}
@@ -548,7 +551,12 @@ function AdSec({
         </div>
       ) : null}
       <div className="ad-sec-body" data-collapsed={!open} style={bodyStyle}>
-        <div style={open ? undefined : { minHeight: 0, overflow: 'hidden' }}>
+        {/* Скрытие свёрнутого тела — только CSS-правилом `.ad-sec-body > *`
+            (arm-design.css). Инлайновый `overflow: hidden` здесь глобальный
+            мобильный рул styles.css (`[style*='overflow: hidden'] { overflow:
+            visible !important }`) превращал в visible: скрытый список циклов
+            (8k px) создавал пустой скролл и горизонтальный вылет (аудит 2026-12). */}
+        <div>
           {!lazyMount || everOpened ? (
             <PlannerNestedCardContext.Provider value={ownTitle || parentTitle || ''}>
               {children}
@@ -739,6 +747,13 @@ function AdCta({ children }: { children: React.ReactNode }) {
 type Step = 'params' | 'athlete' | 'grip' | 'split' | 'plan' | 'quality' | 'export' | 'year';
 
 const LEVELS = ['beginner', 'intermediate', 'advanced', 'enhanced'] as const;
+/** Русские подписи уровня для текстовых сводок (в UI не должно быть сырых токенов). */
+const ARM_LEVEL_LABEL: Record<string, string> = {
+  beginner: 'Новичок',
+  intermediate: 'Средний',
+  advanced: 'Продвинутый',
+  enhanced: 'На курсе',
+};
 /** BenchLevel (arm-benchmarks) → шкала конструктора: competitive сжимается в advanced,
  *  elite — в enhanced. Один маппинг на мост диагностики и обе калибровки. */
 const BENCH_LEVEL_TO_ARM: Record<string, string> = {
@@ -4581,13 +4596,29 @@ export function ArmAutoConstructor() {
     beginner: 'Новичок',
     intermediate: 'Средний',
     advanced: 'Продвинутый',
-    enhanced: 'Enhanced',
+    enhanced: 'На курсе',
   };
   const CYC_PHASE_RU: Record<string, string> = {
     accumulation: 'накопление',
     intensification: 'интенсификация',
     deload: 'делод',
     peaking: 'пик',
+  };
+  /** Фазы годовых блоков (base/strength/peaking/transition) — по-русски в UI. */
+  const YEAR_PHASE_RU: Record<string, string> = {
+    base: 'База',
+    strength: 'Сила',
+    peaking: 'Пик',
+    transition: 'Переход',
+  };
+  /** Фазы возврата к нагрузке после боли (arm-types ArmReturnPhase) — по-русски. */
+  const RETURN_PHASE_RU: Record<string, string> = {
+    hold: 'удержание',
+    isometric: 'изометрия',
+    low_load: 'лёгкая нагрузка',
+    build: 'наращивание',
+    return: 'возврат',
+    load: 'полная нагрузка',
   };
 
   const GRIP_GROUPS: Array<{ title: string; ids: ArmImplement[] }> = [
@@ -6653,10 +6684,13 @@ export function ArmAutoConstructor() {
           {!builtPlan ? (
             <AdEmpty
               icon="📋"
-              title="План не собран — вернись в «Параметры»."
-              sub="Выбери дисциплину, уровень и цель — соберём периодизацию 3/2/1 с tendon-cap и humerus-guard."
+              title="План не собран."
+              sub="Нажми «⚡ Собрать план» на шаге «Сплит и цикл» — соберём периодизацию 3/2/1 с tendon-cap и humerus-guard."
             >
-              <AdBtn variant="primary" block onClick={() => setStep('params')}>
+              <AdBtn variant="primary" block onClick={() => setStep('split')}>
+                📚 К «Сплит и цикл»
+              </AdBtn>
+              <AdBtn variant="ghost" block onClick={() => setStep('params')}>
                 🎛 К параметрам
               </AdBtn>
             </AdEmpty>
@@ -6729,7 +6763,7 @@ export function ArmAutoConstructor() {
                         </span>
                         <span className="ad-wpill-t" style={{ fontVariantNumeric: 'tabular-nums' }}>
                           {w.peak ? '🏁 ' : ''}Н{w.week} · {v}{' '}
-                          {w.phase === 'deload' ? '· deload' : w.phase === 'peaking' ? '· пик' : ''}
+                          {w.phase === 'deload' ? '· делод' : w.phase === 'peaking' ? '· пик' : ''}
                         </span>
                       </button>
                     );
@@ -6788,7 +6822,7 @@ export function ArmAutoConstructor() {
               </AdSec>
               {curWeek && (
                 <AdSec
-                  title={`🗓 Неделя ${curWeek.week} — ${curWeek.phase}${curWeek.deload ? ' (deload)' : ''}`}
+                  title={`🗓 Неделя ${curWeek.week} — ${CYC_PHASE_RU[curWeek.phase] || curWeek.phase}${curWeek.deload && curWeek.phase !== 'deload' ? ' (делод)' : ''}`}
                   status={curWeek.deload ? 'warn' : undefined}
                 >
                   {curWeek.block && (
@@ -7246,11 +7280,11 @@ export function ArmAutoConstructor() {
         <AdCard className="ad-stepview">
           <AdEmpty
             icon="🏋️"
-            title="План не собран — вернись в «Сплит и цикл»."
-            sub="Собери план — здесь появятся гейты качества, тепловая карта и веса."
+            title="План не собран."
+            sub="Нажми «⚡ Собрать план» на шаге «Сплит и цикл» — здесь появятся гейты качества, тепловая карта и веса."
           >
             <AdBtn variant="primary" block onClick={() => setStep('split')}>
-              📚 К сплиту
+              📚 К «Сплит и цикл»
             </AdBtn>
           </AdEmpty>
         </AdCard>
@@ -7454,7 +7488,7 @@ export function ArmAutoConstructor() {
                             : 'ok'
                       }
                     >
-                      Возврат к нагрузке: фаза «{pro7Return.phase}» ·{' '}
+                      Возврат к нагрузке: фаза «{RETURN_PHASE_RU[pro7Return.phase] || pro7Return.phase}» ·{' '}
                       {pro7Return.allowed
                         ? `можно до ${pro7Return.maxLoadPct}%`
                         : `стоп — нагрузка не разрешена, до ${pro7Return.maxLoadPct}%`}{' '}
@@ -8064,14 +8098,8 @@ export function ArmAutoConstructor() {
               <b>4 гейта:</b> humerus (side ≤3 сета/упр, ≤10%/нед, RIR≥2) · UCL (hook n00b) · shoulder (≥4, 12-20,
               RIR≥2) · tendon (12/16/18/22) — все в валидации.
             </AdBanner>
-            <AdCta>
-              <AdBtn variant="primary" block hero onClick={() => setStep('export')}>
-                Далее: Экспорт →
-              </AdBtn>
-              <AdBtn variant="ghost" block onClick={() => setStep('plan')}>
-                ← Назад
-              </AdBtn>
-            </AdCta>
+            {/* CTA шага — одна, внизу карточки «Веса — детали» (ниже): дубль
+                «Далее: Экспорт» здесь разрывал шаг и прятал веса под кнопкой. */}
           </>
         </AdCard>
       )}
@@ -8120,10 +8148,13 @@ export function ArmAutoConstructor() {
                       label="Снаряд"
                       value={proPlatImpl}
                       onChange={setProPlatImpl}
-                      options={Object.entries(PLATFORM_WR).map(([id, r]) => ({
-                        id,
-                        label: (r as any).name + (platformIsInternal(id) ? ' (ориентир)' : ''),
-                      }))}
+                      options={Object.entries(PLATFORM_WR).map(([id, r]) => {
+                        const nm = String((r as any).name || id);
+                        return {
+                          id,
+                          label: platformIsInternal(id) && !nm.includes('ориентир') ? `${nm} (ориентир)` : nm,
+                        };
+                      })}
                     />
                     <AdField label="Цель, кг">
                       <input
@@ -8172,7 +8203,9 @@ export function ArmAutoConstructor() {
                               </div>
                             ))}
                           </div>
-                          {`Попытки: ${att.join(' / ')} кг · WR ${wr} кг · цель ${pct}% WR — ${lvl}. Правило помоста: промах = выбыл, только DOH, без лямок.`}
+                          {`Попытки: ${att.join(' / ')} кг · ${
+                            orientir ? `ориентир ${wr} кг · цель ${pct}% ориентира` : `WR ${wr} кг · цель ${pct}% WR`
+                          } — ${lvl}. Формат и последствия промаха зависят от регламента события.`}
                         </>
                       );
                     })()}
@@ -8274,10 +8307,13 @@ export function ArmAutoConstructor() {
           {!builtPlan ? (
             <AdEmpty
               icon="📤"
-              title="План не собран — вернись в «Параметры»."
+              title="План не собран."
               sub="Собери план на шаге «Сплит и цикл» — здесь появятся печать, календарь и обоснование."
             >
-              <AdBtn variant="primary" block onClick={() => setStep('params')}>
+              <AdBtn variant="primary" block onClick={() => setStep('split')}>
+                📚 К «Сплит и цикл»
+              </AdBtn>
+              <AdBtn variant="ghost" block onClick={() => setStep('params')}>
                 🎛 К параметрам
               </AdBtn>
               <AdBtn
@@ -8519,9 +8555,9 @@ export function ArmAutoConstructor() {
 
                       const lines = [
                         `🤝 Арм-план — ${viewPlan.pattern.name} (${viewPlan.weeks.length} нед)`,
-                        `${discipline} · ${technique} · ${level} · ${goal}`,
+                        `${DISCIPLINES.find((d) => d.id === discipline)?.label || discipline} · ${TECHNIQUES.find((t) => t.id === technique)?.label || technique} · ${ARM_LEVEL_LABEL[level] || level} · ${GOALS.find((g) => g.id === goal)?.label || goal}`,
                         weakPoints.length ? `Слабые: ${weakPoints.join(', ')}` : 'Без специализации',
-                        cycId ? `Цикл: ${cycId}` : 'Обычный план',
+                        cycId ? `Цикл: ${getArmCycle(cycId)?.name || cycId}` : 'Обычный план',
                         ...(Array.isArray(viewPlan.blocks) && viewPlan.blocks.length
                           ? [
                               `Блоки: ${viewPlan.blocks.map((b: any) => `${b.name} (${b.weekStart}–${b.weekEnd})`).join(' → ')}`,
@@ -8534,7 +8570,7 @@ export function ArmAutoConstructor() {
                         (viewPlan.weeks || [])
                           .map(
                             (w: any) =>
-                              `Н${w.week} (${w.phase}): ${(w.sessions || []).reduce((x: number, s: any) => x + (s.exercises || []).reduce((y: number, e: any) => y + (e.sets || 0), 0), 0)}`,
+                              `Н${w.week} (${CYC_PHASE_RU[w.phase] || w.phase}): ${(w.sessions || []).reduce((x: number, s: any) => x + (s.exercises || []).reduce((y: number, e: any) => y + (e.sets || 0), 0), 0)}`,
                           )
                           .join(' · '),
                         // Заметки/видео к упражнениям — тот же источник, что у печати.
@@ -8932,7 +8968,7 @@ export function ArmAutoConstructor() {
         <AdCard className="ad-stepview">
           <AdSec
             title="🗓 Год по блокам"
-            hint="Серия → блоки base/strength/peaking (+тейпер A/B) → сборка каждым buildArmBlock. Год собирается в общий годовой план (annual-training, направление «Арм») — плюс остаётся превью здесь."
+            hint="Серия задаёт блоки: база → сила → пик (+тейпер для приоритетов A/B). Каждый блок собирается своим планом, а весь год уходит в общий годовой план (направление «Арм») — превью блоков остаётся здесь."
           >
             {armliftAnnualOverlay && armliftAnnualRange && (
               <div className="ad-tip" data-arm="armlift-annual-overlay">
@@ -8950,7 +8986,7 @@ export function ArmAutoConstructor() {
                   <div className="ad-muted" data-arm="armlift-annual-overlay-hint" data-coverage="partial">
                     Блоки года{' '}
                     {armliftAnnualRange.overlaps
-                      .map((o) => `«${o.phase}» (нед ${o.blockFrom}–${o.blockTo})`)
+                      .map((o) => `«${YEAR_PHASE_RU[o.phase] || o.phase}» (нед ${o.blockFrom}–${o.blockTo})`)
                       .join(', ')}{' '}
                     покрывают недели оверлея {`${armliftAnnualRange.start}–${armliftAnnualRange.end}`} частично: покрыто{' '}
                     {armliftAnnualRange.coveredRanges}, не покрыто {armliftAnnualRange.uncoveredRanges} — учтите фокус
@@ -8960,8 +8996,9 @@ export function ArmAutoConstructor() {
                   <div className="ad-muted" data-arm="armlift-annual-overlay-hint" data-coverage="full">
                     {armliftAnnualRange.overlaps.length === 1 ? (
                       <>
-                        Блок года «{armliftAnnualRange.overlaps[0].phase}» (нед{' '}
-                        {`${armliftAnnualRange.overlaps[0].blockFrom}–${armliftAnnualRange.overlaps[0].blockTo}`})
+                        Блок года «
+                        {YEAR_PHASE_RU[armliftAnnualRange.overlaps[0].phase] || armliftAnnualRange.overlaps[0].phase}»
+                        (нед {`${armliftAnnualRange.overlaps[0].blockFrom}–${armliftAnnualRange.overlaps[0].blockTo}`})
                         покрывает недели оверлея {`${armliftAnnualRange.start}–${armliftAnnualRange.end}`} — учтите
                         фокус при сборке.
                       </>
@@ -8969,7 +9006,7 @@ export function ArmAutoConstructor() {
                       <>
                         Блоки года{' '}
                         {armliftAnnualRange.overlaps
-                          .map((o) => `«${o.phase}» (нед ${o.blockFrom}–${o.blockTo})`)
+                          .map((o) => `«${YEAR_PHASE_RU[o.phase] || o.phase}» (нед ${o.blockFrom}–${o.blockTo})`)
                           .join(', ')}{' '}
                         покрывают недели оверлея {`${armliftAnnualRange.start}–${armliftAnnualRange.end}`} — учтите
                         фокус при сборке.
@@ -9034,7 +9071,7 @@ export function ArmAutoConstructor() {
                 <div key={b.blockKey} className="ad-sec ad-bio" data-valid="na">
                   <div className="ad-row" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span>
-                      <b>{b.phase}</b>{' '}
+                      <b>{YEAR_PHASE_RU[b.phase] || b.phase}</b>{' '}
                       <span className="ad-muted">
                         · {b.weeks} нед · приоритет {b.priority}
                       </span>
@@ -9056,11 +9093,11 @@ export function ArmAutoConstructor() {
               summary={`${ruCount(yearBuilt.length, RU_BLOCKS)}`}
             >
               <div className="ad-list" data-arm="year-result">
-                {yearBuilt.map((r: any) => (
+                {yearBuilt.map((r: any, ri: number) => (
                   <div key={r.blockKey} className="ad-sec ad-bio" data-valid={r.warnings.length ? 'warn' : 'ok'}>
                     <div className="ad-row" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                       <span>
-                        <b>{r.blockKey}</b>{' '}
+                        <b>{YEAR_PHASE_RU[yearBlocks[ri]?.phase] || YEAR_PHASE_RU[r.phase] || r.blockKey}</b>{' '}
                         <span className="ad-muted">
                           · {r.weeks.length} нед{r.taperApplied ? ' · тейпер' : ''}
                           {r.peakApplied ? ' · пик' : ''}
