@@ -621,7 +621,10 @@ describe('UI-конструктор (source-guard)', () => {
   it('восстановление варианта несёт сплит/хват/PED/флаги цикла', () => {
     const idx = ui.text.indexOf('const restoreUiFromSnapshot');
     expect(idx).toBeGreaterThan(0);
-    const src = ui.text.slice(idx, idx + 6500);
+    // Волна 20: функция выросла (новые состояния) — границу берём по следующему
+    // объявлению, а не фиксированным окном 6500 (иначе setPedDoses выпадал из среза).
+    const end = ui.text.indexOf('\n  const restoredFormRef', idx);
+    const src = ui.text.slice(idx, end > idx ? end : idx + 6500);
     expect(src).toContain('setPatternId');
     expect(src).toContain('setGripFocus');
     expect(src).toContain('setPedDoses');

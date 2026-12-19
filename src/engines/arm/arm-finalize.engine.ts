@@ -20,7 +20,7 @@ import { isArmTendonMuscle } from './arm-tendon-sets.engine';
 import { applyArmTradeoffToPlan } from './arm-tradeoff.engine';
 import { ARM_MUSCLE_SG } from './arm-day-types';
 import { ARM_EXERCISES } from '../../core/exercise-catalog-arm';
-import { armEquipmentAllows, applyArmReturnToLoadCapsToPlan } from './arm-builder.engine';
+import { armEquipmentAllows, applyArmReturnToLoadCapsToPlan, armMevCalibrationOverrides } from './arm-builder.engine';
 import { hookVolumeOf, isHookVolumeExercise } from './arm-pro5-safety.engine';
 import { injectArmTestWeek } from './arm-test-week.engine';
 import { applyArmTechniqueCurriculum } from './arm-technique-curriculum.engine';
@@ -695,6 +695,9 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
   if ((plan as any)._mevFloorApplied) return;
   (plan as any)._mevFloorApplied = true;
   const snap: any = plan.inputSnapshot || {};
+  // Волна 20: калибровка MEV по факту подходов (`arm-mev-calibration`) меняет
+  // нижний порог добора MEV-floor (в пределах [0; MRV]); без неё — как раньше.
+  const mevOverrides = armMevCalibrationOverrides(snap.mevCalibration, level);
   const restrictions: string[] = Array.isArray(snap.mobilityRestrictions) ? snap.mobilityRestrictions : [];
   const equipment: string[] = Array.isArray(snap.equipment) ? snap.equipment : [];
   const excludedExercises = new Set<string>(
@@ -760,7 +763,9 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
       const lm = getArmLandmarks(level, mus);
       const target = Number(plan.volumeTargets?.[mus]?.targetSets ?? 0);
       const mrv = Number(plan.mrvByMuscle?.[mus] ?? lm.mrv);
-      const floor = Math.round(Math.min(lm.mev, target > 0 ? target : lm.mev, mrv) * scale);
+      // Волна 20 (review): калиброванный MEV клампится эффективным MRV плана.
+      const mevEff = Math.min(mevOverrides[mus] ?? lm.mev, mrv);
+      const floor = Math.round(Math.min(mevEff, target > 0 ? target : mevEff, mrv) * scale);
       const cur = totals[mus] || 0;
       const zeroOptIn = cur === 0 && zeroFloorAllow.has(mus);
       if (floor <= 0 || cur >= floor) continue;
@@ -1250,6 +1255,9 @@ export function finalizeArmPlan(plan: ArmPlan, opts?: { level?: string; tableRat
   // (floor → hook-кап → rebalance). Раньше причина «канон сессии» писалась до
   // этих пассов и врала, когда сет срезал rebalance (review 2026-11).
   try {
+    // Волна 20: эффективный MEV с учётом калибровки MEV по факту (иначе диагностика
+    // ругалась бы на объём ниже калиброванного порога/выше сниженного).
+    const mevOverrides = armMevCalibrationOverrides((plan.inputSnapshot as any)?.mevCalibration, level);
     const below: Record<string, number[]> = {};
     for (const wk of plan.weeks) {
       if (wk.deload || wk.taper || wk.phase === 'deload' || wk.phase === 'peaking') continue;
@@ -1259,7 +1267,10 @@ export function finalizeArmPlan(plan: ArmPlan, opts?: { level?: string; tableRat
       const agg = aggregateArmVolume([wk as any]);
       for (const m of ARM_MUSCLES) {
         const sets = agg[m]?.directSets || 0;
-        const mev = Math.round(getArmLandmarks(level, m).mev * wkScale);
+        const lmDiag = getArmLandmarks(level, m);
+        const mrvDiag = Number(plan.mrvByMuscle?.[m] ?? lmDiag.mrv);
+        const mevEff = Math.min(mevOverrides[m] ?? lmDiag.mev, mrvDiag);
+        const mev = Math.round(mevEff * wkScale);
         if (sets > 0 && sets < mev) (below[m] ||= []).push(wk.week);
       }
     }

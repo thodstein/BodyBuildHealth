@@ -79,7 +79,7 @@ function seedSavedPlanAt(plan: any, week1Iso: string): any {
   return saved;
 }
 
-/** План 8 недель со стартом A на 8-й (peakWindows: 3-нед тейпер-окно). */
+/** План 8 недель со стартом A на 8-й (peakWindows leadWeeks=3; хвост фаз в тесте задаётся явно). */
 function makePlanWithPeak(): any {
   const workMax = Object.fromEntries(ARM_MUSCLES.map((m) => [m, 50]));
   return finalizeArmPlan(
@@ -238,7 +238,7 @@ describe('ARM wave 7: source-guard', () => {
     expect(SRC).toContain('pro7Readiness ?? null');
     expect(SRC).toContain('weeksUntilMeet');
     expect(SRC).toContain('baseWeeks');
-    expect(SRC).toContain('leadWeeks');
+    expect(SRC).toContain('taperStateFor(');
     expect(SRC).toContain('hook="adaptive-taper"');
     expect(SRC).toContain('data-arm="adaptive-taper-note"');
     // MEV-калибровка — рядом с «План vs факт», до оценки качества.
@@ -471,16 +471,21 @@ describe('ARM wave 7: адаптивный тейпер по готовност�
 });
 
 describe('ARM wave 7: адаптивный тейпер — дата старта и окно плана (P1b)', () => {
-  it('будущая дата старта ужимает окно тейпера из peakWindows и показывает заметку', () => {
+  it('будущая дата старта ужимает окно тейпера из trailing-хвоста плана и показывает заметку', () => {
     const plan = makePlanWithPeak();
     expect(plan.peakWindows?.[0]?.leadWeeks?.length, 'окно старта A = 3 нед').toBe(3);
+    // Волна 20 (review): превью берёт окно из taperStateFor (trailing deload/peaking),
+    // как билдер, а не из peakWindows.leadWeeks — выставляем хвост из 3 недель.
+    plan.weeks[5].phase = 'deload';
+    plan.weeks[6].phase = 'peaking';
+    plan.weeks[7].phase = 'peaking';
     seedSavedPlanWithDate(plan, shiftIsoDate(localIsoDate(), 10)); // 2 нед до старта
     render(<ArmAutoConstructor />);
     fireEvent.click(screen.getByRole('button', { name: '6 Веса и качество' }));
 
     const taper = () => document.querySelector('[data-arm="adaptive-taper"]') as HTMLElement | null;
     expect(taper(), 'карточка адаптивного тейпера').not.toBeNull();
-    // baseWeeks=3 из peakWindows, weeksUntilMeet=2 → окно ужато до 2 нед.
+    // baseWeeks=3 из trailing-фаз плана (taperStateFor), weeksUntilMeet=2 → окно ужато до 2 нед.
     expect(taper()!.textContent || '').toContain('стандартный · 2 нед');
     expect(taper()!.textContent || '').toContain('Режим: стандартный · 2 нед');
     expect(taper()!.textContent || '').toContain('до старта 2 нед — окно ужато с 3 до 2 нед');

@@ -332,7 +332,11 @@ export function buildArmPrintHtml(
         ? ` · 🏁 старт ${esc(peak.priority)}${peak.name ? ` «${esc(peak.name)}»` : ''} (тейпер-окно)`
         : '';
       const wkPhaseRu = ruLabel(phaseRu, wk.phase, safeString(wk.phase));
-      return `<section class="week"><h3><span class="ph" style="background:${phaseBg(wk.phase)}">${esc(wkPhaseRu)}</span> Неделя ${esc(wk.week)}${wk.deload ? ' (делод)' : wk.taper ? ' (тейпер)' : ''}${blockLine}${peakLine} <span class="wtot">${esc(weekSets(wk))} сетов · ${esc(sessions.length)} сесс.</span></h3>${wk.note ? `<div class="note">📝 ${esc(wk.note)}</div>` : ''}${sessRows}</section>`;
+      // Бейдж «делод» уже в фазе — не дублируем «(делод)» в заголовке недели.
+      const deloadTag = wk.deload && wkPhaseRu !== 'делод' ? ' (делод)' : '';
+      const taperTag = wk.taper ? ' (тейпер)' : '';
+      const weekTag = deloadTag || taperTag;
+      return `<section class="week"><h3><span class="ph" style="background:${phaseBg(wk.phase)}">${esc(wkPhaseRu)}</span> Неделя ${esc(wk.week)}${weekTag}${blockLine}${peakLine} <span class="wtot">${esc(weekSets(wk))} сетов · ${esc(sessions.length)} сесс.</span></h3>${wk.note ? `<div class="note">📝 ${esc(wk.note)}</div>` : ''}${sessRows}</section>`;
     })
     .join('');
 

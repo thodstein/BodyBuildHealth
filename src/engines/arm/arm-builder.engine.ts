@@ -13,7 +13,7 @@ import type {
   ArmReturnToLoadApply,
 } from './arm-types';
 import { ruCount, ruAdjCount, RU_ADJ_UNILATERAL, RU_SETS } from '../ru-plural';
-import { ARM_IMPLEMENT_LABEL, ARM_MUSCLES } from './arm-types';
+import { ARM_IMPLEMENT_LABEL, ARM_MUSCLES, ARM_MUSCLE_RU } from './arm-types';
 import { TAG_MUSCLES_ARM, ARM_MUSCLE_SIBLINGS } from './arm-day-types';
 import { ARM_SPLIT_PATTERNS, getArmPattern } from './arm-split-patterns';
 import { getArmLandmarks, isTendonMuscle, TENDON_CAP, tendonWeeklyLimit } from './arm-volume-landmarks.engine';
@@ -26,7 +26,7 @@ import { buildArmSchedule, specializationMrvFactor, specForWeek } from './arm-sp
 import { adaptForPEDs } from '../bb/bb-ped-adaptation.engine';
 import { tableWeekKind, tableTimeSummary } from './arm-table.engine';
 import { applyArmPro } from './arm-pro-integration.engine';
-import { ensureRadialFingers } from './arm-load-quant.engine';
+import { ensureRadialFingers, workMaxFromBenchmarks } from './arm-load-quant.engine';
 import { profileOpponent, matchupVolumeFor } from './arm-matchup.engine';
 import { buildRfdSession } from './arm-rfd.engine';
 import { speedClosesFor } from './arm-rfd.engine';
@@ -75,6 +75,10 @@ import { armFactFeedback, factRateFor, armPerMuscleLoadAlerts } from './arm-plan
 import { armCheckinTrend } from './arm-weekly-checkin.engine';
 import { calibrateArmWorkMax } from './arm-calibration.engine';
 import { injectArmTestWeek } from './arm-test-week.engine';
+import { canonicalizeArmMuscle } from './arm-tendon-sets.engine';
+import { armPainMonitor } from './arm-pain-monitor.engine';
+import { buildArmAdaptiveTaper } from './arm-adaptive-taper.engine';
+import type { ArmMevCalibrationResult } from './arm-mev-calibration.engine';
 
 function distributeArmPhases(totalWeeks: number, goal: string, deloadEvery = 4): Record<number, string> {
   const map: Record<number, string> = {};
@@ -246,8 +250,28 @@ function hasExternalLoad(mode: ArmExercise['loadMode']): boolean {
  */
 export function applyArmReturnToLoadCapsToPlan(plan: ArmPlan, apply: ArmReturnToLoadApply): void {
   if (!plan || !Array.isArray(plan.weeks)) return;
-  const workMax = ((plan.inputSnapshot as any)?.workMax || {}) as Record<string, number>;
-  applyArmReturnToLoadCaps(plan.weeks, workMax, apply);
+  const snap: any = plan.inputSnapshot;
+  const rawWorkMax = (snap?.workMax || {}) as Record<string, number>;
+  // Волна 20 (review): caps считают итоговый максимум так же, как билдер/инъекции —
+  // явный workMax снимка приоритетнее бенчей (bench в inputSnapshot), калибровка
+  // добивает пустые ключи. Иначе bench-only профиль после пост-инъекций обходил потолок.
+  let workMax: Record<string, number> = rawWorkMax;
+  try {
+    workMax = effectiveArmWorkMax({
+      workMax: rawWorkMax,
+      bench: snap?.bench,
+      calibration: snap?.calibration,
+    });
+  } catch {
+    workMax = rawWorkMax;
+  }
+  // Волна 20 (review): caps учитывают per-exercise максимумы (workMaxByExercise) —
+  // иначе упражнение с profile-only max по exerciseId оставалось без потолка.
+  const workMaxByExercise =
+    snap?.workMaxByExercise && typeof snap.workMaxByExercise === 'object'
+      ? (snap.workMaxByExercise as Record<string, number>)
+      : undefined;
+  applyArmReturnToLoadCaps(plan.weeks, workMax, apply, workMaxByExercise);
   plan.returnToLoadApplied = { ...apply, applied: true };
 }
 
@@ -269,21 +293,37 @@ function armWorkMaxForMuscle(muscle: string, workMax: Record<string, number>): n
 }
 
 /** Граница веса возврата к нагрузке: floor_to_0.5(workMax × %) — шаг весов 0.5 кг. */
-function armReturnLoadCapKg(workMax: Record<string, number>, muscle: string, maxLoadPct: number): number {
-  const max = armWorkMaxForMuscle(muscle, workMax);
+function armReturnLoadCapKg(max: number, maxLoadPct: number): number {
   if (!(max > 0)) return 0;
   return Math.floor(((max * maxLoadPct) / 100) * 2 + 1e-9) / 2;
+}
+
+/** Максимум для упражнения: точный workMaxByExercise (exerciseId) приоритетнее мышцы. */
+function armExerciseWorkMax(
+  ex: any,
+  workMax: Record<string, number>,
+  workMaxByExercise?: Record<string, number>,
+): number {
+  const id = String(ex?.exerciseId ?? ex?.id ?? '');
+  if (id && workMaxByExercise && typeof workMaxByExercise === 'object') {
+    const byEx = Number(workMaxByExercise[id]);
+    if (Number.isFinite(byEx) && byEx > 0) return byEx;
+  }
+  return armWorkMaxForMuscle(String(ex?.muscle || ''), workMax);
 }
 
 /**
  * Возврат к нагрузке (практика/эвристика, не медицинское назначение): верхние
  * границы веса/RIR/холда на ВСЕ недели (caps — потолок, делод/тейпер/пик тоже).
  * bodyweight/band и 0-веса не трогаем; hold_max=0 обнуляет холд/внешний вес.
+ * Волна 20: `workMaxByExercise` (опционально) — точный максимум упражнения
+ * приоритетнее мышцевого (иначе profile-only max оставался без потолка).
  */
 export function applyArmReturnToLoadCaps(
   planWeeks: ArmWeek[],
   workMax: Record<string, number>,
   rt: ArmReturnToLoadApply,
+  workMaxByExercise?: Record<string, number>,
 ): void {
   const pctRaw = Number(rt.maxLoadPct);
   const maxLoadPct = Number.isFinite(pctRaw) ? Math.max(0, Math.min(100, pctRaw)) : 100;
@@ -297,8 +337,8 @@ export function applyArmReturnToLoadCaps(
         // Вес: только внешняя нагрузка (bodyweight/band/0 кг пропускаем).
         const external = ex.loadMode !== 'bodyweight' && ex.loadMode !== 'band';
         if (external) {
-          const baseMax = armWorkMaxForMuscle(ex.muscle, workMax);
-          const maxKg = armReturnLoadCapKg(workMax, ex.muscle, maxLoadPct);
+          const baseMax = armExerciseWorkMax(ex, workMax, workMaxByExercise);
+          const maxKg = armReturnLoadCapKg(baseMax, maxLoadPct);
           const canCap = baseMax > 0 || maxLoadPct <= 0;
           if (canCap) {
             for (const ws of ex.workSets || []) {
@@ -681,6 +721,100 @@ function weightForMuscle(muscle: string, workMax: Record<string, number>, pct: n
   return Math.round(value * pct * 2) / 2;
 }
 
+/**
+ * Волна 20: единый итоговый workMax (ключи мышц/legacy) для сборки, инъекций и UI.
+ * Порядок слияния 1-в-1 с `buildArmPlan` (`arm-builder.engine.ts` — «Бенчи → workMax»):
+ *   1) бенчи (`workMaxFromBenchmarks(bench)`) — оценочная база;
+ *   2) явный `workMax` пользователя — приоритетнее бенчей;
+ *   3) калибровка (`calibrateArmWorkMax(calibration)`) — только там, где явного
+ *      максимума ещё нет.
+ * `workMaxByExercise` (вес по exerciseId) сюда НЕ входит: он применяется точечно
+ * к весу конкретного упражнения в `buildArmPlan`.
+ */
+export function effectiveArmWorkMax(input: {
+  workMax?: Record<string, number> | null;
+  bench?: ArmBuilderInput['bench'];
+  calibration?: ArmBuilderInput['calibration'];
+}): Record<string, number> {
+  const merged: Record<string, number> = {};
+  try {
+    if (input?.bench && typeof input.bench === 'object' && Object.keys(input.bench).length > 0) {
+      const patch = workMaxFromBenchmarks(input.bench as any) || {};
+      for (const [k, v] of Object.entries(patch)) {
+        const n = Number(v);
+        if (Number.isFinite(n) && n > 0) merged[k] = n;
+      }
+    }
+  } catch {
+    /* бенчи недоступны — пустая база */
+  }
+  if (input?.workMax && typeof input.workMax === 'object') {
+    for (const [k, v] of Object.entries(input.workMax)) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0) merged[k] = n;
+    }
+  }
+  try {
+    if (Array.isArray(input?.calibration) && input.calibration.length) {
+      const cal = calibrateArmWorkMax(input.calibration);
+      for (const [k, v] of Object.entries(cal?.workMaxPatch || {})) {
+        const n = Number(v);
+        if (!(Number(merged[k]) > 0) && Number.isFinite(n) && n > 0) merged[k] = n;
+      }
+    }
+  } catch {
+    /* калибровка недоступна — веса без патча */
+  }
+  return merged;
+}
+
+/**
+ * Волна 20: валидированная карта MEV-оверрайдов из калибровки MEV по факту
+ * (`arm-mev-calibration`): конечный целый `mevSuggested` ≥ 0, ключ — каноническая
+ * ARM-мышца, кламп [0; MRV лендмарксов уровня]. Битый/пустой вход → {}.
+ * Один источник для билдера (volumeTargets) и финализатора (MEV-floor/диагностика).
+ */
+export function armMevCalibrationOverrides(
+  calibration: ArmMevCalibrationResult | null | undefined,
+  level: string,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  try {
+    const rows: unknown[] = Array.isArray(calibration?.perMuscle) ? calibration!.perMuscle : [];
+    for (const raw of rows) {
+      if (!raw || typeof raw !== 'object') continue;
+      const row = raw as { muscle?: unknown; mevSuggested?: unknown };
+      const muscle = canonicalizeArmMuscle(row.muscle);
+      if (!muscle || !(ARM_MUSCLES as readonly string[]).includes(muscle)) continue;
+      const suggested = row.mevSuggested;
+      if (typeof suggested !== 'number' || !Number.isFinite(suggested) || !Number.isInteger(suggested) || suggested < 0)
+        continue;
+      const lm = getArmLandmarks(level, muscle);
+      out[muscle] = Math.max(0, Math.min(Math.round(lm.mrv), suggested));
+    }
+  } catch {
+    return {};
+  }
+  return out;
+}
+
+/** Волна 20: русские подписи вердикта боль-монитора для rationale (без машинных токенов). */
+const ARM_PAIN_VERDICT_RU: Record<string, string> = {
+  ok: 'норма',
+  caution: 'осторожно',
+  deload: 'разгрузка',
+  stop: 'стоп-нагрузка',
+  no_data: 'нет данных',
+};
+
+/** Волна 20: русские подписи режима адаптивного тейпера для rationale. */
+const ARM_ADAPTIVE_TAPER_MODE_RU: Record<string, string> = {
+  standard: 'стандартный',
+  deload: 'разгрузочный',
+  hold: 'удержание',
+  extended: 'расширенный',
+};
+
 export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   const weeks = Math.max(1, Math.min(52, Math.round(input.weeks || 8)));
   const discipline = input.discipline || 'armwrestling';
@@ -777,8 +911,16 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   } catch {
     markDegraded('PRO-5 safety недоступен — гейты пропущены');
   }
-  // Бенчи → workMax: явный workMax пользователя приоритетнее
-  const mergedWorkMax: Record<string, number> = { ...(pro.workMaxPatch || {}), ...(input.workMax || {}) };
+  // Бенчи → workMax: явный workMax пользователя приоритетнее.
+  // Волна 20: единый хелпер `effectiveArmWorkMax` — тот же merge-порядок
+  // (бенчи → явный workMax → калибровка только в пустые ключи), что в UI/хабе.
+  // Карта до калибровки нужна для точного `calibrationLines.applied`.
+  const preCalibrationWorkMax = effectiveArmWorkMax({ bench: input.bench, workMax: input.workMax });
+  const mergedWorkMax: Record<string, number> = effectiveArmWorkMax({
+    bench: input.bench,
+    workMax: input.workMax,
+    calibration: input.calibration,
+  });
   // Аудит 2026-11 (P0-1): калибровка из теста — только там, где пользователь не задал
   // максимум явно. Значения оценочные/замеренные, confidence честно едет в rationale.
   let calibrationLines: string[] = [];
@@ -786,10 +928,9 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     try {
       const cal = calibrateArmWorkMax(input.calibration);
       const applied: Record<string, number> = {};
-      for (const [k, v] of Object.entries(cal.workMaxPatch)) {
-        if (!(Number(mergedWorkMax[k]) > 0)) {
-          mergedWorkMax[k] = v;
-          applied[k] = v;
+      for (const k of Object.keys(cal.workMaxPatch)) {
+        if (!(Number(preCalibrationWorkMax[k]) > 0) && Number(mergedWorkMax[k]) > 0) {
+          applied[k] = mergedWorkMax[k];
         }
       }
       calibrationLines = [
@@ -1084,21 +1225,28 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   }
 
   // Volume targets
+  // Волна 20: калибровка MEV по факту подходов (`arm-mev-calibration`) — нижний
+  // клэмп цели и MEV-floor; битый/пустой вход → {} (поведение как раньше).
+  const mevOverrides = armMevCalibrationOverrides(input.mevCalibration, level);
   const volumeTargets: Record<string, any> = {};
   for (const m of ARM_MUSCLES) {
     const lm = getArmLandmarks(level, m);
     const freq = muscleFreq[m] || 1;
     const mrv = mrvByMuscle[m] || lm.mrv;
+    // Волна 20 (review): калиброванный MEV клампится эффективным MRV плана
+    // (recovery/lab/спец/сухожилия), а не только лендмарком уровня — иначе
+    // MEV мог превышать targetSets/MRV при сниженном MRV.
+    const mevEff = Math.min(mevOverrides[m] ?? lm.mev, mrv);
     // target — базовая норма без спец-буста: буст/поддержка применяются по неделе
     // (баланс-недели не должны нести объём активного блока — аудит 2026-12).
     const target = Math.min(
-      lm.mrv,
-      Math.max(lm.mev, Math.round(lm.mav * (goal === 'hypertrophy' ? 1 : goal === 'strength' ? 0.9 : 0.85))),
+      mrv,
+      Math.max(mevEff, Math.round(lm.mav * (goal === 'hypertrophy' ? 1 : goal === 'strength' ? 0.9 : 0.85))),
     );
     volumeTargets[m] = {
       muscle: m,
       frequency: freq,
-      mev: lm.mev,
+      mev: mevEff,
       mav: lm.mav,
       mrv,
       targetSets: target,
@@ -1273,6 +1421,27 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     readinessDeload = true;
     if (String(phaseMap[1] || '') !== 'deload') (phaseMap as Record<number, string>)[1] = 'deload';
   }
+  // Волна 20: боль-монитор 24/48ч (Silbernagel, как BB pain-monitor): движок
+  // пересчитывает вердикт; stop/deload → первая неделя разгрузочная (как
+  // readiness red/чек-ин-боль), caution/no_data — честная строка, ok — тихо.
+  let painMonitorResult: ReturnType<typeof armPainMonitor> | null = null;
+  if (input.painMonitor != null && typeof input.painMonitor === 'object') {
+    try {
+      painMonitorResult = armPainMonitor(input.painMonitor);
+    } catch {
+      painMonitorResult = null;
+      markDegraded('боль-монитор недоступен — вердикт боли не применён');
+    }
+  }
+  let painMonitorDeload = false;
+  if (
+    painMonitorResult &&
+    (painMonitorResult.verdict === 'stop' || painMonitorResult.verdict === 'deload') &&
+    weeks >= 3
+  ) {
+    painMonitorDeload = true;
+    if (String(phaseMap[1] || '') !== 'deload') (phaseMap as Record<number, string>)[1] = 'deload';
+  }
   // P1-7: локальная перегрузка мышцы по дневнику (сеты 7д vs среднее 28д ≥1.5) —
   // первые две недели целевой объём мышцы ×0.8 + честная строка.
   let muscleLoadAlerts: ReturnType<typeof armPerMuscleLoadAlerts> = [];
@@ -1283,6 +1452,18 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     markDegraded('per-muscle нагрузка недоступна');
   }
   const overloadedMuscles = new Set(muscleLoadAlerts.map((a) => a.muscle));
+  // Волна 20: per-muscle ACWR danger из хаба (канонические ARM-мышцы) — тот же
+  // коэффициент ×0.8 на первые 2 недели, что diary-перегрузка (armPerMuscleLoadAlerts).
+  const acwrDangerCanonical: string[] = [];
+  if (Array.isArray(input.acwrDangerMuscles)) {
+    for (const raw of input.acwrDangerMuscles) {
+      const muscle = canonicalizeArmMuscle(raw);
+      if (muscle && (ARM_MUSCLES as readonly string[]).includes(muscle) && !acwrDangerCanonical.includes(muscle)) {
+        acwrDangerCanonical.push(muscle);
+      }
+    }
+  }
+  for (const muscle of acwrDangerCanonical) overloadedMuscles.add(muscle);
   // PRO-PLAN: мезо-блоки (явные цикловые или выведенные из фаз).
   let planBlocks: ReturnType<typeof deriveArmBlocks> = [];
   try {
@@ -1364,6 +1545,68 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   } catch {
     markDegraded('тейпер-стейт по умолчанию');
   }
+  // Волна 20: адаптивный тейпер (`arm-adaptive-taper`) — множители объёма/интенсивности
+  // к последним неделям хвостового окна taper/deload/peaking по готовности и ACWR;
+  // практика/эвристика, не медицинская норма. Без `adaptiveTaper` — no-op.
+  let adaptiveTaperResult: ReturnType<typeof buildArmAdaptiveTaper> | null = null;
+  let adaptiveTaperFromWeek = weeks + 1;
+  let adaptiveTaperLine: string | null = null;
+  if (input.adaptiveTaper === true) {
+    try {
+      const tailLength = taperState.tailPhases.length;
+      const baseWeeks = taperState.hasTail ? Math.max(1, Math.min(4, tailLength)) : 0;
+      // weeksUntilMeet — только от явного якоря planStartWeek (без часов «сегодня»),
+      // сырая разница недель ≥1 (как авто-пик); прошедшая/сегодняшняя дата не клампится.
+      let weeksUntilMeet: number | undefined;
+      try {
+        const isoMeet = String((input as any).competitionDateIso || (input as any).calStartIso || '');
+        const isoStart = String((input as any).planStartWeek || '');
+        if (/^\d{4}-\d{2}-\d{2}$/.test(isoStart) && /^\d{4}-\d{2}-\d{2}$/.test(isoMeet)) {
+          const anchorMs = Date.parse(`${isoStart}T00:00:00Z`);
+          const meetMs = Date.parse(`${isoMeet}T00:00:00Z`);
+          if (Number.isFinite(anchorMs) && Number.isFinite(meetMs) && meetMs >= anchorMs) {
+            const rawWeeks = Math.ceil((meetMs - anchorMs) / (7 * 86400000));
+            if (rawWeeks >= 1) weeksUntilMeet = rawWeeks;
+          }
+        }
+      } catch {
+        weeksUntilMeet = undefined;
+      }
+      const acwrRaw = Number(input.acwrRatio);
+      const acwrRatio = Number.isFinite(acwrRaw) && acwrRaw > 0 ? acwrRaw : null;
+      adaptiveTaperResult = buildArmAdaptiveTaper({
+        readiness: { status: readinessStatus || 'unknown' } as any,
+        acwr: acwrRatio,
+        ...(weeksUntilMeet != null ? { weeksUntilMeet } : {}),
+        baseWeeks: baseWeeks || 1,
+      });
+      const modeRu = ARM_ADAPTIVE_TAPER_MODE_RU[adaptiveTaperResult.mode] || 'стандартный';
+      const modeMeta = `режим «${modeRu}», ${adaptiveTaperResult.weeks} нед, объём ×${adaptiveTaperResult.volumeMult}, интенсивность ×${adaptiveTaperResult.intensityMult}`;
+      // Non-classic пресет цикла уже режет хвост своей кривой в финализаторе —
+      // адаптивный объём к нему не примешиваем (иначе двойной срез).
+      const cycleOwnsTaper = !!cycleTaperPreset && cycleTaperPreset !== 'classic' && cycleTaperPreset !== 'none';
+      if (taperState.hasTail) {
+        const applyWeeks = Math.min(adaptiveTaperResult.weeks, tailLength);
+        if (applyWeeks > 0 && !cycleOwnsTaper) adaptiveTaperFromWeek = weeks - applyWeeks + 1;
+        const spanStart = weeks - applyWeeks + 1;
+        const span = applyWeeks <= 1 ? `Н${weeks}` : `Н${spanStart}–Н${weeks}`;
+        const extNote =
+          adaptiveTaperResult.mode === 'extended'
+            ? ' Движок рекомендует +1 нед, но окно в плане не расширяется (множители 1/1).'
+            : '';
+        adaptiveTaperLine = cycleOwnsTaper
+          ? `Адаптивный тейпер (практика/эвристика, не медицинская норма): ${modeMeta} — хвост управляется пресетом цикла, адаптивные множители не применялись (${applyWeeks} нед).`
+          : `Адаптивный тейпер (практика/эвристика, не медицинская норма): ${modeMeta} — объём к цели и интенсивность к весу хвоста ${span} (${applyWeeks} нед, поверх фазового среза).${extNote}`;
+      } else {
+        adaptiveTaperLine = `Адаптивный тейпер (практика/эвристика, не медицинская норма): хвостового окна тейпера в конце плана нет — множители не применялись (${modeMeta}).`;
+      }
+    } catch {
+      adaptiveTaperResult = null;
+      adaptiveTaperFromWeek = weeks + 1;
+      adaptiveTaperLine = null;
+      markDegraded('адаптивный тейпер недоступен — хвостовое окно без адаптации');
+    }
+  }
   const tableRatio = input.tableTimeRatio ?? (discipline === 'armlifting' ? 0.2 : 0.55);
 
   let planWeeks: ArmWeek[] = [];
@@ -1424,6 +1667,17 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     // PRO-PLAN: тейпер-окна и RIR стартов внутри плана (не поверх кривой пресета).
     const peakVol = peaksRuntime.volumeOverrides[w];
     if (peakVol != null && !cycleTaperActive) weekMult = Math.min(weekMult, peakVol);
+    // Волна 20 (review): адаптивный тейпер — множители только к последним неделям
+    // хвоста; standard (1/1) оставляет числа байт-в-байт. Объём применяется
+    // ОТДЕЛЬНЫМ множителем к цели (не в weekMult), чтобы годовая классическая
+    // нормализация (÷weekMult) не отменяла адаптивный срез; на хвосте non-classic
+    // пресета цикла адаптивные множители не применяются (кривая финализатора уже
+    // режет хвост — без двойного среза).
+    let adaptiveVolMult = 1;
+    if (adaptiveTaperResult && w >= adaptiveTaperFromWeek && !cycleTaperActive) {
+      adaptiveVolMult = adaptiveTaperResult.volumeMult;
+      weekLoadMult *= adaptiveTaperResult.intensityMult;
+    }
     const peakRir = peaksRuntime.rirOverrides[w] ?? 0;
     const taper = isPeaking || peaksRuntime.taperWeeks.includes(w);
     // TOP wave-5/12: Grip-RPE фаза недели (явная или авто-волна по неделям плана)
@@ -1526,6 +1780,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           ? Math.round(
               volumeTargets[mus].targetSets *
                 weekMult *
+                adaptiveVolMult *
                 specWeek *
                 (pro.volumeMult || 1) *
                 matchupMult *
@@ -1713,6 +1968,13 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
             effectiveWorkMax = { ...effectiveWorkMax, [mus]: baseFromPrev };
           }
         }
+        // Волна 20: фактические веса по exerciseId профиля (`workMaxByExercise`)
+        // перекрывают мышцевую базу ТОЛЬКО для этого упражнения; остальные факторы те же.
+        const byExerciseRaw = input.workMaxByExercise ? input.workMaxByExercise[String(exTpl.id || '')] : undefined;
+        const byExerciseMax = Number(byExerciseRaw);
+        if (byExerciseRaw != null && Number.isFinite(byExerciseMax) && byExerciseMax > 0) {
+          effectiveWorkMax = { ...effectiveWorkMax, [mus]: byExerciseMax };
+        }
         const injuryWeightFactor = armInjuryWeightFactor(injuries, mus);
         // 26.10.2026: вес только для внешнего отягощения. Резина/свой вес не
         // измеряются килограммами на грифе — иначе «внутренняя ротация на резине»
@@ -1848,7 +2110,10 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
         // PRO-5 G7: честная пометка веса-ориентира (workMax пуст — прогрессия не ведётся).
         let wEstimated = false;
         try {
-          wEstimated = weightHonestyMark(mus, mergedWorkMax) && !(crossMesoWorkMax && crossMesoWorkMax[mus] != null);
+          // Волна 20 (review): «ориентир» считается по effectiveWorkMax — он включает
+          // per-exercise max (workMaxByExercise) и cross-meso базу этой мышцы; иначе
+          // упражнение с реальным max по exerciseId ложно получало «вес ориентир».
+          wEstimated = weightHonestyMark(mus, effectiveWorkMax) && !(crossMesoWorkMax && crossMesoWorkMax[mus] != null);
         } catch {
           wEstimated = true;
           markDegraded('проверка workMax недоступна — вес отмечен как ориентир');
@@ -2171,7 +2436,10 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     // смерженный (калибровка/PRO-патч), rationale добавим ниже один раз.
     const capsCarrier = {
       weeks: planWeeks,
-      inputSnapshot: { workMax: mergedWorkMax },
+      inputSnapshot: {
+        workMax: mergedWorkMax,
+        ...(input.workMaxByExercise ? { workMaxByExercise: input.workMaxByExercise } : {}),
+      },
     } as unknown as ArmPlan;
     applyArmReturnToLoadCapsToPlan(capsCarrier, returnToLoadInput);
     returnToLoadApplied = capsCarrier.returnToLoadApplied;
@@ -2196,6 +2464,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     rationale.push('Прогрессия wave: тяжёлая/средняя/лёгкая недели внутри блока (+1.5% базы за блок).');
   for (const line of peaksRuntime.notes) rationale.push(line);
   if (autoPeakNote) rationale.push(autoPeakNote);
+  if (adaptiveTaperLine) rationale.push(adaptiveTaperLine);
   if (implementBias)
     rationale.push(
       `🖐️ Снаряд платформы: приоритет «${
@@ -2240,6 +2509,33 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
       rationale.push('Готовность жёлтая: неделя 1 уже делод/тейпер/пик — авторегуляция не применена (практика).');
     }
   }
+  // Волна 20: боль-монитор — честная строка по вердикту движка (stop/deload →
+  // разгрузка недели 1; caution/no_data — только строка; ok — тихо).
+  if (painMonitorResult) {
+    const verdictRu = ARM_PAIN_VERDICT_RU[painMonitorResult.verdict] || 'нет данных';
+    const reasons = Array.isArray(painMonitorResult.reasons) ? painMonitorResult.reasons.join('; ') : '';
+    if (painMonitorResult.verdict === 'stop' || painMonitorResult.verdict === 'deload') {
+      const deloadText = painMonitorDeload
+        ? 'Неделя 1 — разгрузка (как при красной готовности).'
+        : 'План короче 3 нед — разгрузка недели 1 не применялась.';
+      rationale.push(
+        `🩹 Боль-монитор (Silbernagel, правило прогрессии, не диагноз): вердикт «${verdictRu}»${
+          reasons ? ` — ${reasons}` : ''
+        }. ${deloadText}`,
+      );
+    } else if (painMonitorResult.verdict === 'caution') {
+      const nextStep = String(painMonitorResult.nextStep || '').trim();
+      rationale.push(
+        `🩹 Боль-монитор (Silbernagel, правило прогрессии, не диагноз): вердикт «${verdictRu}»${
+          reasons ? ` — ${reasons}` : ''
+        }. Изменений в плане нет${nextStep ? `: ${nextStep}` : ''}`,
+      );
+    } else if (painMonitorResult.verdict === 'no_data') {
+      rationale.push(
+        `🩹 Боль-монитор (Silbernagel, правило прогрессии, не диагноз): нет данных — ${reasons || 'правило не применено'}.`,
+      );
+    }
+  }
   if (returnToLoadApplied) {
     let rtLine = `Возврат к нагрузке (${returnToLoadApplied.phase}): вес ≤ ${returnToLoadApplied.maxLoadPct}% workMax, RIR ≥ ${returnToLoadApplied.minRir}, холд ≤ ${returnToLoadApplied.maxHoldSeconds}с (практика/эвристика)`;
     if (!returnToLoadApplied.allowed)
@@ -2272,6 +2568,13 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
       .join('; ');
     rationale.push(`⚖️ Локальная перегрузка дневника: ${txt} — первые 2 недели объём ×0.8, контроль восстановления.`);
     feedbackWarnings.push(`Локальная перегрузка дневника: ${txt}.`);
+  }
+  if (acwrDangerCanonical.length) {
+    const txt = acwrDangerCanonical.map((m) => `${ARM_MUSCLE_RU[m] || m} [${m}]`).join(', ');
+    rationale.push(
+      `⚖️ ACWR danger (хаб): ${txt} — первые 2 недели объём ×0.8 (тот же коэффициент, что перегрузка дневника), контроль восстановления.`,
+    );
+    feedbackWarnings.push(`ACWR danger по мышцам: ${txt}.`);
   }
   if (dropSetsApplied > 0)
     rationale.push(`💧 Drop-set: +${dropSetsApplied} мини-сетов на памп-изоляции (гипертрофия, без отдыха).`);

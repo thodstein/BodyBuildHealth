@@ -48,6 +48,15 @@ export interface ArmBridgeInput {
   acwrDanger: string[];
   bilateral: { weakArm: string | null; weakSets: number; strongSets: number } | null;
   attempts: Array<{ weightKg: number; success: boolean; wrPct: number }>;
+  /** 24/48ч болевой монитор: сырые вводы хаба (вердикт/дозу считает приёмник). */
+  painMonitor?: {
+    painBefore?: number | null;
+    painDuring?: number | null;
+    painNextMorning?: number | null;
+    day?: string | null;
+    nightPain?: boolean;
+    sharp?: boolean;
+  } | null;
   /** PRO-3 P4: red-flags скрининга (id меток) — конструктор показывает стоп-баннер. */
   redFlags?: string[];
   /** Движения P1–P6 (опционально, аддитивно): фаза/старт/векторы/фолы/сила стола. */
@@ -112,6 +121,8 @@ export function buildArmBridgeData(i: ArmBridgeInput): Record<string, unknown> {
     armSpecDayMap: i.spec?.dayMap || {},
     armMobilityFails: i.mobilityFails,
     armAcwrDanger: i.acwrDanger,
+    // 24/48ч болевой монитор: ключ всегда присутствует (null — вводов нет)
+    armPainMonitor: i.painMonitor ?? null,
     armBilateral: i.bilateral,
     armAttempts: i.attempts,
     // PRO-3 P4

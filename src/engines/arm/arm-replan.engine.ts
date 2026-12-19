@@ -493,7 +493,11 @@ export function replanArmMesoFromFact(
   const rtRaw = (snapshot as any)?.returnToLoad;
   if (o.reason === 'pain' && rtRaw && typeof rtRaw === 'object') {
     try {
-      applyArmReturnToLoadCaps(tailWeeks, workMax, rtRaw as ArmReturnToLoadApply);
+      // Волна 20 (review): caps учитывают per-exercise максимумы из снимка плана.
+      const rawByEx = (snapshot as any)?.workMaxByExercise;
+      const workMaxByExercise =
+        rawByEx && typeof rawByEx === 'object' ? (rawByEx as Record<string, number>) : undefined;
+      applyArmReturnToLoadCaps(tailWeeks, workMax, rtRaw as ArmReturnToLoadApply, workMaxByExercise);
       cloned.returnToLoadApplied = { ...(rtRaw as ArmReturnToLoadApply), applied: true };
       returnToLoadApplied = true;
       const rt = rtRaw as ArmReturnToLoadApply;

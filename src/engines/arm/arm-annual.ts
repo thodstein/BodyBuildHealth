@@ -396,6 +396,18 @@ export function buildArmBlock(
     returnToLoad?: ArmBuilderInput['returnToLoad'];
     mevFloorZeroMuscles?: ArmBuilderInput['mevFloorZeroMuscles'];
     sparring?: ArmBuilderInput['sparring'];
+    // Волна 20: live-фолбэки UI/хаба (config важнее opts; без них — как раньше).
+    bodyWeightKg?: ArmBuilderInput['bodyWeightKg'];
+    targetWeightKg?: ArmBuilderInput['targetWeightKg'];
+    diarySessions?: ArmBuilderInput['diarySessions'];
+    workMaxByExercise?: ArmBuilderInput['workMaxByExercise'];
+    painMonitor?: ArmBuilderInput['painMonitor'];
+    acwrDangerMuscles?: ArmBuilderInput['acwrDangerMuscles'];
+    mevCalibration?: ArmBuilderInput['mevCalibration'];
+    adaptiveTaper?: ArmBuilderInput['adaptiveTaper'];
+    acwrRatio?: ArmBuilderInput['acwrRatio'];
+    bouts?: ArmBuilderInput['bouts'];
+    previousPlan?: ArmBuilderInput['previousPlan'];
   },
 ): ArmAnnualBuildResult {
   const weeks = Math.max(1, Math.min(52, block.weeks || 4));
@@ -521,6 +533,52 @@ export function buildArmBlock(
     shoulderPriority: config.shoulderPriority ?? opts?.shoulderPriority,
     bench: config.bench ?? opts?.bench,
     diary: config.diary ?? opts?.diary,
+    // Волна 20: годовой блок терял контекст ArmBuilderInput из config/opts —
+    // вес/цель/дата старта, пара-класс/суперматч/ремень, RFD/динамика, CNS-гард,
+    // стол/топливо/CNS-факт, фолы/id стола, блоки специализации, факт-контур
+    // (diarySessions/previousPlan), календарь серии. config важнее opts;
+    // отсутствующие поля = undefined (дефолтов не добавляем, JSON-снапшот как раньше).
+    bodyWeightKg: config.bodyWeightKg ?? opts?.bodyWeightKg,
+    targetWeightKg: config.targetWeightKg ?? opts?.targetWeightKg,
+    dominantArm: config.dominantArm,
+    paraClass: config.paraClass,
+    supermatch: config.supermatch,
+    strapExpected: config.strapExpected,
+    explosivePct: config.explosivePct,
+    fastPct: config.fastPct,
+    slowIndex: config.slowIndex,
+    cnsCheck: config.cnsCheck,
+    heavyGripThisWeek: config.heavyGripThisWeek,
+    plannedHeavy: config.plannedHeavy,
+    hoursSinceHeavyPull: config.hoursSinceHeavyPull,
+    bouts: config.bouts ?? opts?.bouts,
+    diarySessions: config.diarySessions ?? opts?.diarySessions,
+    previousPlan: config.previousPlan ?? opts?.previousPlan,
+    specializationSchedule: config.specializationSchedule,
+    calStartIso: config.calStartIso,
+    calPriority: config.calPriority,
+    calSeries: config.calSeries,
+    foulIds: config.foulIds,
+    tableSession: config.tableSession,
+    tendonFuel: config.tendonFuel,
+    // Волна 20: live-данные хаба/факта реально участвуют в сборке (gated в движке;
+    // без них план байт-в-байт как раньше). config важнее opts.
+    painMonitor: config.painMonitor ?? opts?.painMonitor,
+    acwrDangerMuscles: config.acwrDangerMuscles ?? opts?.acwrDangerMuscles,
+    mevCalibration: config.mevCalibration ?? opts?.mevCalibration,
+    adaptiveTaper: config.adaptiveTaper ?? opts?.adaptiveTaper,
+    acwrRatio: config.acwrRatio ?? opts?.acwrRatio,
+    workMaxByExercise: config.workMaxByExercise ?? opts?.workMaxByExercise,
+    // Волна 20: остальные сквозные поля ArmBuilderInput больше не теряются в году
+    // (gated в движке; без них — как раньше).
+    tableTimeRatio: config.tableTimeRatio,
+    pedDoses: config.pedDoses,
+    courseIntensity: config.courseIntensity,
+    enableHumerusGuard: config.enableHumerusGuard,
+    arm: config.arm,
+    trackCsv: config.trackCsv,
+    gripWeek: config.gripWeek,
+    gripAuto: config.gripAuto,
     // 2026-12-16 (топ-волна 2): BB-паритет lab/nutrition — годовой блок тоже
     // уважает labMrvMultiplier/labWarnings и нутри-множители; config важнее opts.
     labMrvMultiplier: (config as any).labMrvMultiplier ?? (opts as any)?.labMrvMultiplier,

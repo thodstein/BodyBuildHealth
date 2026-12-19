@@ -4,6 +4,8 @@
  */
 import type { SplitPattern } from '../bb/bb-split-patterns';
 import type { VolumeLandmarkRow } from '../volume-landmarks.engine';
+import type { ArmPainMonitorInput } from './arm-pain-monitor.engine';
+import type { ArmMevCalibrationResult } from './arm-mev-calibration.engine';
 
 export type ArmDiscipline = 'armwrestling' | 'armlifting' | 'hybrid';
 export type ArmTechnique = 'hook' | 'toproll' | 'press' | 'balanced';
@@ -337,6 +339,27 @@ export interface ArmBuilderInput {
   /** Акценты головок бицепса: чётные/нечётные недели чередуют наклон (длинная)
    *  и скамью Скотта (короткая). Объём один — меняется вариант упражнения. */
   bicepsEmphasis?: boolean;
+  // ── Волна 20: данные хаба/факта реально участвуют в сборке плана ──
+  /** Боль-монитор 24/48ч (Silbernagel, как BB pain-monitor): движок пересчитывает
+   *  вердикт (`armPainMonitor`); stop/deload → неделя 1 разгрузочная (как
+   *  readiness red), caution — честная строка в rationale. */
+  painMonitor?: ArmPainMonitorInput;
+  /** Per-muscle ACWR danger из хаба (канонические ARM-мышцы): объём ×0.8 первые
+   *  2 недели — тот же коэффициент, что diary-перегрузка (`armPerMuscleLoadAlerts`). */
+  acwrDangerMuscles?: string[];
+  /** Калибровка MEV по факту подходов (`arm-mev-calibration`): `mevSuggested`
+   *  меняет нижний клэмп цели и MEV-floor финализатора (кламп [0; mrv] — понижение
+   *  ниже базового MEV допускается). */
+  mevCalibration?: ArmMevCalibrationResult;
+  /** Адаптивный тейпер (`arm-adaptive-taper`): к хвостовому окну taper/deload/peaking
+   *  применяются `volumeMult`/`intensityMult` по готовности (`readinessStatus`) и ACWR. */
+  adaptiveTaper?: boolean;
+  /** Явный ACWR-ratio из UI (`arm-acwr`/readiness) — вход адаптивного тейпера;
+   *  не пересчитывается из дневника (в отличие от diary-множителя ACWR). */
+  acwrRatio?: number;
+  /** Фактические веса по `exerciseId` (`workMaxByExercise` профиля): перекрывают
+   *  мышцевую базу workMax для конкретного упражнения (как BB autoCalibrateFromStored). */
+  workMaxByExercise?: Record<string, number>;
 }
 
 export type ArmCalibrationExercise =

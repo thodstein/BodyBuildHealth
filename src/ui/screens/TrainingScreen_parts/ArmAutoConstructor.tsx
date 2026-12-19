@@ -8,7 +8,11 @@
  * DOM-контракты (классы .ad-*, data-arm хуки, строки, aria) сохранены.
  */
 import React, { useMemo, useState, useEffect } from 'react';
-import { applyArmReturnToLoadCapsToPlan, buildArmPlan } from '../../../engines/arm/arm-builder.engine';
+import {
+  applyArmReturnToLoadCapsToPlan,
+  buildArmPlan,
+  effectiveArmWorkMax,
+} from '../../../engines/arm/arm-builder.engine';
 import { finalizeArmPlan } from '../../../engines/arm/arm-finalize.engine';
 import { rankArmSplits, armSplitReport } from '../../../engines/arm/arm-selector.engine';
 import { buildArmSchedule } from '../../../engines/arm/arm-specialization.engine';
@@ -44,6 +48,7 @@ import {
   type ArmSpecializationBlock,
   type ArmWeeklyCheckin,
 } from '../../../engines/arm/arm-types';
+import type { ArmPainMonitorInput } from '../../../engines/arm/arm-pain-monitor.engine';
 import { calibrateArmWorkMax, calibrationFromTestWeek } from '../../../engines/arm/arm-calibration.engine';
 import { ARM_TECHNIQUE_DRILLS } from '../../../engines/arm/arm-technique-curriculum.engine';
 import {
@@ -142,6 +147,7 @@ import { scoreArmPlan } from '../../../engines/arm/arm-plan-score.engine';
 import { buildArmCorrectiveBlock, ARM_CORRECTIVE_PHASE_LABEL } from '../../../engines/arm/arm-corrective-block.engine';
 import { calibrateArmMevFromFact, ARM_MEV_CALIBRATION_LABEL } from '../../../engines/arm/arm-mev-calibration.engine';
 import { buildArmAdaptiveTaper } from '../../../engines/arm/arm-adaptive-taper.engine';
+import { taperStateFor } from '../../../engines/arm/arm-pro5-core.engine';
 import { recommendArmPedMethodology, ARM_PED_HONESTY_DISCLAIMER } from '../../../engines/arm/arm-ped-methodology';
 import { ArmProgramLibraryPicker } from './ArmProgramLibraryPicker';
 import { ArmTechniqueCard } from './ArmTechniqueCard';
@@ -1671,6 +1677,94 @@ export function armYearWorkMaxLine(
   return 'WorkMax: не задан';
 }
 
+/** Волна 20: список мышц ACWR-danger из моста/снапшота — строки, trim+lowercase, без пустых и дублей. */
+function normalizeArmAcwrDanger(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const m = String(item ?? '')
+      .trim()
+      .toLowerCase();
+    if (!m || seen.has(m)) continue;
+    seen.add(m);
+    out.push(m);
+  }
+  return out;
+}
+
+/** Волна 20: дневник sRPE для входа ARM-плана (одиночная сборка и год).
+ *  Сохраняет VBT (velocityLossPct) и боль из записей хранилища; ручной ввод
+ *  sRPE/боли локтя остаётся перекрытием последнего дня. */
+function buildArmDiaryInput(manualSrpeRaw: string, manualElbowRaw: string): any[] | undefined {
+  try {
+    const arr = loadSRPESessions()
+      .slice(-28)
+      .map((s: any) => {
+        const rawLoss = s?.velocityLossPct;
+        const lossNum = rawLoss == null || rawLoss === '' ? NaN : Number(rawLoss);
+        const entry: any = {
+          dateIso: s?.date,
+          srpe: s?.sRPE ?? s?.srpe,
+          durationMin: s?.durationMin,
+          velocityLossPct: Number.isFinite(lossNum) ? lossNum : null,
+        };
+        const rawElbow = s?.elbowPain;
+        const elbowNum = rawElbow == null || rawElbow === '' ? NaN : Number(rawElbow);
+        if (Number.isFinite(elbowNum)) entry.elbowPain = elbowNum;
+        const rawWrist = s?.wristPain;
+        const wristNum = rawWrist == null || rawWrist === '' ? NaN : Number(rawWrist);
+        if (Number.isFinite(wristNum)) entry.wristPain = wristNum;
+        return entry;
+      });
+    const srpe = parseFloat(manualSrpeRaw);
+    const elbow = parseFloat(manualElbowRaw);
+    const manual =
+      srpe > 0 || elbow > 0
+        ? [
+            {
+              dateIso: localIsoDate(),
+              srpe: srpe || undefined,
+              elbowPain: elbow || undefined,
+            },
+          ]
+        : [];
+    const all = [...arr, ...manual];
+    return all.length ? (all as any) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Волна 20: фактический журнал Table-IQ для входа ARM-плана (ограничен 60 схватками). */
+function readStoredArmBouts(): any[] | undefined {
+  try {
+    const raw = armHealthGet('he_arm_table_iq');
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr) && arr.length) return arr.slice(0, 60);
+    }
+  } catch {
+    /* noop */
+  }
+  return undefined;
+}
+
+/** Волна 20: прошлый план для кросс-мезо (тот же гейт дисциплины/возраста, что в сборке). */
+function loadArmContinuityPlan(discipline: string): any | undefined {
+  try {
+    return (
+      armContinuityPlan({
+        raw: localStorage.getItem('he_arm_last_plan'),
+        discipline,
+        builtAt: localStorage.getItem('he_arm_plan_built_at'),
+      }).plan || undefined
+    );
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Аудит 2026-11: план/инъекция хаба переживают перезагрузку. `he_arm_last_plan`
  * пишут и конструктор (сам план), и хаб диагностики (план или `{...meta, plan}`);
@@ -1709,6 +1803,8 @@ export function ArmAutoConstructor() {
   const [weakPoints, setWeakPoints] = useState<string[]>([]);
   const [mevFloorZeroMuscles, setMevFloorZeroMuscles] = useState<string[]>([]);
   const [diagWeakPoints, setDiagWeakPoints] = useState<ArmWeakPoint[]>([]);
+  // Волна 20: per-muscle ACWR danger из хаба — вход билдера (объём ×0.8 первые 2 нед).
+  const [diagAcwrDangerMuscles, setDiagAcwrDangerMuscles] = useState<string[]>([]);
   /** PRO-5 real: grip-коррекции из армлифтинг-хаба (только дисциплина armlifting; стол не трогаем). */
   const [armliftCorrections, setArmliftCorrections] = useState<{
     items: ArmliftInjectionItem[];
@@ -1866,6 +1962,8 @@ export function ArmAutoConstructor() {
   const [proPara, setProPara] = useState<WafParaClass>('none');
   const [proPlatImpl, setProPlatImpl] = useState<string>('rolling_thunder');
   const [proPain, setProPain] = useState('');
+  // Волна 20: 24/48ч болевой монитор из хаба (сырые вводы; вердикт считает билдер).
+  const [proPainMonitor, setProPainMonitor] = useState<ArmPainMonitorInput | null>(null);
   const [proClearDays, setProClearDays] = useState('');
   const [readinessAutoApply, setReadinessAutoApply] = useState<boolean>(true);
   const [wearableTick, setWearableTick] = useState(0);
@@ -1916,17 +2014,43 @@ export function ArmAutoConstructor() {
     try {
       const sessions = loadSRPESessions();
       if (!Array.isArray(sessions) || sessions.length === 0) return null;
-      const r = acuteChronicRatio(toDailyLoads(sessions));
+      // Волна 20 (review): валидные загрузки считаем тем же фильтром, что acwrMultFor
+      // (rpe>0, минуты>0, ISO-дата) — мусорные записи не пропускают гейт ≥8 сессий.
+      const validSessions = sessions
+        .map((s: any) => {
+          const rpe = Number(s?.sRPE ?? s?.srpe);
+          const mins = Number(s?.durationMin ?? s?.minutes ?? 60);
+          const date = String(s?.date ?? '');
+          if (
+            !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+            !Number.isFinite(rpe) ||
+            rpe <= 0 ||
+            !Number.isFinite(mins) ||
+            mins <= 0
+          )
+            return null;
+          return { date, sRPE: rpe, durationMin: mins };
+        })
+        .filter(Boolean) as Array<{ date: string; sRPE: number; durationMin: number }>;
+      if (!validSessions.length) return null;
+      const r = acuteChronicRatio(toDailyLoads(validSessions));
       if (!Number.isFinite(r?.ratio) || r.ratio <= 0) return null;
       return {
         value: r.ratio,
         zone: r.zone,
+        lowBase: r.lowBase === true,
+        sessions: validSessions.length,
         method: `ACWR ${r.method === 'ewma_uncoupled' ? 'EWMA' : 'coupled'} · острая ${r.acute} / хроническая ${r.chronic} (${r.acuteDays}/${r.chronicDays} дн)`,
       };
     } catch {
       return null;
     }
   }, [step, builtPlan]);
+  // Волна 20 (review): тонкая база (lowBase — хроника ниже пола) или <8 записей
+  // sRPE → сырой ratio НЕ кормит готовность/адаптивный тейпер/возврат к нагрузке
+  // (порог записей — как в acwrMultFor); карточка по-прежнему показывает ratio/zone.
+  const pro7AcwrReliable = !!pro7Acwr && pro7Acwr.lowBase !== true && pro7Acwr.sessions >= 8;
+  const pro7AcwrSafeRatio = pro7AcwrReliable ? pro7Acwr.value : undefined;
   // Wave 12/13: локальная дата пересчитывается на каждом рендере и входит в deps —
   // конструктор, оставленный открытым за полночь, перечитывается по таймеру полуночи
   // и возврату вкладки (visibilitychange/focus), не держит вчерашнюю «свежесть».
@@ -2005,7 +2129,7 @@ export function ArmAutoConstructor() {
         : manualProfile;
       return assessArmReadiness({
         diary: days,
-        acwrRatio: pro7Acwr?.value,
+        acwrRatio: pro7AcwrSafeRatio,
         profile,
       });
     } catch {
@@ -2019,7 +2143,7 @@ export function ArmAutoConstructor() {
         pain: Number(proPain) || 0,
         painFreeDays: Number.isFinite(days) && days > 0 ? days : undefined,
         readiness: pro7Readiness?.status as any,
-        acwrRatio: pro7Acwr?.value,
+        acwrRatio: pro7AcwrSafeRatio,
       });
     } catch {
       return null;
@@ -2250,6 +2374,17 @@ export function ArmAutoConstructor() {
     }
     return out;
   }, [workMax, armWorkMax]);
+  // Волна 20: веса по exerciseId из профиля/ручных максимумов — точечно перекрывают
+  // мышцевую базу workMax для конкретного упражнения (билдер: workMaxByExercise).
+  const workMaxByExercise = useMemo(() => {
+    const exIds = new Set((ARM_EXERCISES as any[]).map((e) => String(e.id)));
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(workMax)) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0 && exIds.has(k)) out[k] = n;
+    }
+    return out;
+  }, [workMax]);
 
   // Бенчмарки (gripStrength/armlifting): общий вход для сборки плана и годовых блоков.
   const benchInput = useMemo(() => {
@@ -2588,9 +2723,18 @@ export function ArmAutoConstructor() {
           /* noop */
         }
         if (added > 0) flash(`↩ Попытки помоста из диагностики: +${added} — в журнал платформы`);
-        // (3) per-muscle ACWR danger — info-слой (математику добора считает билдер сам)
-        const acw = Array.isArray(d?.armAcwrDanger) ? (d.armAcwrDanger as unknown[]).map(String) : [];
-        if (acw.length) flash(`⚡ Диагностика: перегруз по мышцам (${acw.join(', ')}) — учтено при доборе объёма`);
+        // (2b) Волна 20: 24/48ч болевой монитор — сырые вводы хаба (вердикт считает билдер).
+        const pmRaw = d?.armPainMonitor;
+        if (pmRaw === null) setProPainMonitor(null);
+        else if (pmRaw && typeof pmRaw === 'object' && !Array.isArray(pmRaw))
+          setProPainMonitor(pmRaw as ArmPainMonitorInput);
+        // (3) per-muscle ACWR danger — вход билдера (объём ×0.8 первые 2 недели)
+        if (Array.isArray(d?.armAcwrDanger)) {
+          const acw = normalizeArmAcwrDanger(d.armAcwrDanger);
+          setDiagAcwrDangerMuscles(acw);
+          if (acw.length)
+            flash(`⚡ Диагностика: перегруз по мышцам (${acw.join(', ')}) — учтено в объёме первых 2 нед (×0.8)`);
+        }
         // (4) L/R-вердикт хаба — info-слой, двойного перераспределения нет (билдер сам от left/right)
         const bil = d?.armBilateral;
         if (bil && typeof bil === 'object') {
@@ -2620,7 +2764,21 @@ export function ArmAutoConstructor() {
             if (Number(ap.leftKg) > 0) setProLeft(String(ap.leftKg));
             if (Number(ap.rightKg) > 0) setProRight(String(ap.rightKg));
             if (Number(ap.bwKg) > 0) setProBw(String(ap.bwKg));
-            if (Number(ap.rtKg) > 0) setProBenchRt(String(ap.rtKg));
+            // Волна 20: возраст из армлифтинг-хаба — только если поле пустое/0.
+            const apAge = Number((ap as any).age);
+            if (Number.isFinite(apAge) && apAge > 0)
+              setProAge((prev) =>
+                String(prev).trim() === '' || !Number.isFinite(Number(prev)) || Number(prev) === 0
+                  ? String(apAge)
+                  : prev,
+              );
+            // Бенчмарки хаба — только в пустые ручные поля (введённое не затираем).
+            const apRt = Number(ap.rtKg);
+            if (Number.isFinite(apRt) && apRt > 0)
+              setProBenchRt((prev) => (String(prev).trim() === '' || !(Number(prev) > 0) ? String(apRt) : prev));
+            const apPinch = Number((ap as any).pinchKg);
+            if (Number.isFinite(apPinch) && apPinch > 0)
+              setProBenchPinch((prev) => (String(prev).trim() === '' || !(Number(prev) > 0) ? String(apPinch) : prev));
             // PRO-4 добивка: pinch/RT из армлифтинг-хаба в рабочие максимумы (пустые не затираем)
             if (Number((ap as any).pinchKg) > 0)
               setWorkMaxEdit((prev: any) =>
@@ -3036,6 +3194,8 @@ export function ArmAutoConstructor() {
       setProPlatImpl('rolling_thunder');
       setProArm('both');
       setProPara('none');
+      setProPainMonitor(null);
+      setDiagAcwrDangerMuscles([]);
       setProgStyle('auto');
       setWeeks(8);
       setWeeksInput('8');
@@ -3086,6 +3246,13 @@ export function ArmAutoConstructor() {
       if (snap.gripImplement) setProPlatImpl(String(snap.gripImplement) as any);
       if (snap.arm === 'left' || snap.arm === 'right' || snap.arm === 'both') setProArm(snap.arm);
       if (snap.paraClass) setProPara(String(snap.paraClass) as WafParaClass);
+      // Волна 20: данные хаба из снапшота — болевой монитор и per-muscle ACWR danger.
+      setProPainMonitor(
+        snap.painMonitor && typeof snap.painMonitor === 'object' && !Array.isArray(snap.painMonitor)
+          ? (snap.painMonitor as ArmPainMonitorInput)
+          : null,
+      );
+      setDiagAcwrDangerMuscles(normalizeArmAcwrDanger(snap.acwrDangerMuscles));
       // 2026-12: спарринг — тоже вход плана; без restore терялся при reload/варианте.
       const sparSnap = snap.sparring && typeof snap.sparring === 'object' ? (snap.sparring as any) : null;
       const sparPct = Number(sparSnap?.intensityPct);
@@ -3234,6 +3401,20 @@ export function ArmAutoConstructor() {
           if (Number.isFinite(n) && n > 0 && isArmWorkMaxKey(k)) nextWorkMax[k] = String(n);
         }
       }
+      // Волна 20 (review): per-exercise веса лежат в snap.workMaxByExercise (в workMax
+      // их нет — armWorkMaxOnly их отфильтровывает). Восстанавливаем, иначе профиль-
+      // ключи ниже стирались и max по exerciseId молча терялся после reload/варианта.
+      const wmExSnap =
+        snap.workMaxByExercise && typeof snap.workMaxByExercise === 'object'
+          ? (snap.workMaxByExercise as Record<string, unknown>)
+          : null;
+      if (wmExSnap) {
+        const exIds = new Set((ARM_EXERCISES as any[]).map((e) => String(e.id)));
+        for (const [k, v] of Object.entries(wmExSnap)) {
+          const n = Number(v);
+          if (Number.isFinite(n) && n > 0 && exIds.has(k)) nextWorkMax[k] = String(n);
+        }
+      }
       // 2026-12: явная очистка workMax переживает variant/reload. Старые снапшоты
       // без clearedWorkMax: ключ профиля, которого нет в workMax снапшота, тоже
       // считаем очищенным — иначе профиль воскрешает удалённый максимум.
@@ -3244,6 +3425,9 @@ export function ArmAutoConstructor() {
         }
       }
       for (const k of Object.keys(profileWorkMaxRef.current)) {
+        // Только ARM-мышцы/алиасы: exercise-id ключи профиля в snap.workMax не входят
+        // (они восстановлены из workMaxByExercise выше) — иначе чистка их стирала.
+        if (!isArmWorkMaxKey(k)) continue;
         if (!wmSnap || !Object.prototype.hasOwnProperty.call(wmSnap, k)) nextWorkMax[k] = '';
       }
       setWorkMaxEdit(nextWorkMax);
@@ -3367,7 +3551,7 @@ export function ArmAutoConstructor() {
     if (weeksInput !== String(weeksSafe)) setWeeksInput(String(weeksSafe));
     const pid = patternId || best?.id || ARM_SPLIT_PATTERNS[0].id;
     try {
-      const recovery: any = {
+      const recoveryBase: any = {
         bodyFat: profileSnapshot.bodyFat,
         leanMass: profileSnapshot.leanMass,
         hrvMs: profileSnapshot.hrvMs,
@@ -3376,6 +3560,11 @@ export function ArmAutoConstructor() {
         profileWeight: profileSnapshot.bodyWeightKg,
         profileAge: profileSnapshot.ageYears,
       };
+      // Волна 20: свежие носимые (при согласии ARM) перекрывают ручной сон/HRV в
+      // recovery-входе билдера; стресс и незаполненные поля остаются ручными.
+      const recovery: any = armReadinessWearable
+        ? mergeWearableIntoArmReadiness(recoveryBase, armReadinessWearable)
+        : recoveryBase;
       const profilePatch = armBuilderProfilePatch(profileSnapshot);
       // 26.10.2026: sex приходит из профиля (адаптер) — до этого UI читал
       // profile.personal.sex (undefined всегда), женщине строился мужской
@@ -3436,6 +3625,13 @@ export function ArmAutoConstructor() {
             : undefined,
         // 26.10.2026 (§8 п.1): ER:IR risk из диагностики → приоритет shoulder_stab
         shoulderPriority: diagShoulderRisk || undefined,
+        // Волна 20: данные хаба/факта реально доезжают до билдера.
+        painMonitor: proPainMonitor || undefined,
+        acwrDangerMuscles: diagAcwrDangerMuscles.length ? diagAcwrDangerMuscles : undefined,
+        acwrRatio: pro7AcwrSafeRatio,
+        adaptiveTaper: true,
+        mevCalibration: mevCalibration ?? undefined,
+        ...(Object.keys(workMaxByExercise).length ? { workMaxByExercise } : {}),
         ...profilePatch,
         weakPoints,
         // P1-3 было→стало: фокус-мышца даёт ×1.3 только вместе с включённой
@@ -3485,27 +3681,7 @@ export function ArmAutoConstructor() {
             : { intensityPct: Number(proSpar) as any, partnerDeltaKg: parseFloat(proSparDelta) || 0 },
         elbowPain: parseFloat(proElbow) > 0 ? parseFloat(proElbow) : undefined,
         // P0-1: живой sRPE-дневник + ручные сигналы (ACWR/CNS/боль работают в сборке).
-        diary: (() => {
-          try {
-            const arr = loadSRPESessions()
-              .slice(-28)
-              .map((s) => ({ dateIso: s.date, srpe: s.sRPE, durationMin: s.durationMin }));
-            const manual =
-              parseFloat(proSrpe) > 0 || parseFloat(proElbow) > 0
-                ? [
-                    {
-                      dateIso: localIsoDate(),
-                      srpe: parseFloat(proSrpe) || undefined,
-                      elbowPain: parseFloat(proElbow) || undefined,
-                    },
-                  ]
-                : [];
-            const all = [...arr, ...manual];
-            return all.length ? (all as any) : undefined;
-          } catch {
-            return undefined;
-          }
-        })(),
+        diary: buildArmDiaryInput(proSrpe, proElbow),
         // P0-1: факт дневника для per-muscle кросс-мезо ставки (используется с previousPlan).
         diarySessions: diarySessions.length ? (diarySessions as any) : undefined,
         bench: benchInput,
@@ -3573,35 +3749,14 @@ export function ArmAutoConstructor() {
         cnsCheck: topHeavy !== '' || topPullH !== '' ? true : undefined,
         heavyGripThisWeek: parseInt(topHeavy) >= 0 ? parseInt(topHeavy) : undefined,
         hoursSinceHeavyPull: parseFloat(topPullH) > 0 ? parseFloat(topPullH) : undefined,
-        previousPlan: topContinuity
-          ? ((): any => {
-              try {
-                return (
-                  armContinuityPlan({
-                    raw: localStorage.getItem('he_arm_last_plan'),
-                    discipline: discipline as string,
-                    builtAt: localStorage.getItem('he_arm_plan_built_at'),
-                  }).plan || undefined
-                );
-              } catch {
-                return undefined;
-              }
-            })()
-          : undefined,
-        bouts: (() => {
-          try {
-            const raw = armHealthGet('he_arm_table_iq');
-            if (raw) {
-              const arr = JSON.parse(raw);
-              if (Array.isArray(arr) && arr.length) return arr.slice(0, 60);
-            }
-          } catch {}
-          return undefined;
-        })(),
+        previousPlan: topContinuity ? loadArmContinuityPlan(discipline as string) : undefined,
+        bouts: readStoredArmBouts(),
       };
       const applyBuiltPlan = (rawPlan: any) => {
         let plan: any = rawPlan;
         plan = finalizeArmPlan(plan, { level });
+        // Волна 20: инъекции видят тот же итоговый максимум, что и билдер (бенчи → workMax).
+        const injectionWorkMax = effectiveArmWorkMax({ workMax: armWorkMax, bench: benchInput });
         // PRO инъекция 12 мёртвых точек (если пришли из хаба) — parity с TA
         try {
           const toInject: ArmWeakPoint[] = diagWeakPoints.length
@@ -3665,7 +3820,7 @@ export function ArmAutoConstructor() {
             const specByPlanWeek = specTargetSetsByPlanWeek(doseOpts.specSets, plan, toInject as ArmWeakPoint[]);
             const inj = injectArmCorrections(plan, toInject as ArmWeakPoint[], {
               level,
-              workMax: armWorkMax,
+              workMax: injectionWorkMax,
               weekIdxs: (plan.weeks || []).map((_: any, i: number) => i),
               ...doseOpts,
               ...(Object.keys(specByPlanWeek).length ? { targetSetsByWeek: specByPlanWeek } : {}),
@@ -3683,14 +3838,14 @@ export function ArmAutoConstructor() {
             const inj = armliftCorrections.spec.length
               ? applyArmliftSpecWave(plan, armliftCorrections.spec, armliftCorrections.items, {
                   level,
-                  workMax: armWorkMax,
+                  workMax: injectionWorkMax,
                   weekIdxs: allWeekIdxs,
                   weakArmNote: (armliftCorrections as any).weakArmNote,
                   orderNote: (armliftCorrections as any).orderNote,
                 })
               : injectArmliftCorrections(plan, armliftCorrections.items, {
                   level,
-                  workMax: armWorkMax,
+                  workMax: injectionWorkMax,
                   weekIdxs: allWeekIdxs,
                   weakArmNote: (armliftCorrections as any).weakArmNote,
                   orderNote: (armliftCorrections as any).orderNote,
@@ -4508,9 +4663,10 @@ export function ArmAutoConstructor() {
   const curWeek = viewPlan?.weeks?.find((w: any) => w.week === weekSel) || viewPlan?.weeks?.[0];
 
   // Wave 7 (P1b): адаптивный тейпер по готовности/ACWR + реальному окну до старта
-  // и базовой длине тейпера из плана (эвристика). Недели до старта берём только
-  // для настоящей будущей даты (иначе weeksUntilStart клампит прошлое к 1);
-  // baseWeeks — окно ближайшего старта (leadWeeks) или хвост taper/deload/peaking.
+  // и хвостовому окну плана (taperStateFor — как у билдера, эвристика). Недели до
+  // старта берём только для настоящей будущей даты (иначе weeksUntilStart клампит
+  // прошлое к 1). Для non-classic пресета цикла множители к плану не применяются
+  // (хвост режет кривая финализатора) — карточка это честно отражает (1/1).
   const adaptiveTaper = useMemo(() => {
     try {
       let weeksUntilMeet: number | undefined;
@@ -4522,37 +4678,47 @@ export function ArmAutoConstructor() {
       let baseWeeks: number | undefined;
       const plan: any = viewPlan ?? builtPlan;
       if (plan) {
-        const windows: any[] = Array.isArray(plan.peakWindows) ? plan.peakWindows : [];
-        if (windows.length) {
-          const curNo = Number(curWeek?.week ?? weekSel) || 1;
-          const upcoming = windows
-            .filter((pw: any) => Number(pw?.week) >= curNo)
-            .sort((a: any, b: any) => Number(a.week) - Number(b.week));
-          const chosen: any = upcoming[0] || windows[windows.length - 1];
-          const lead = Array.isArray(chosen?.leadWeeks) ? chosen.leadWeeks.length : 0;
-          if (lead >= 1) baseWeeks = Math.min(4, lead);
-        }
-        if (baseWeeks == null) {
-          const ws: any[] = Array.isArray(plan.weeks) ? plan.weeks : [];
-          let tail = 0;
-          for (let i = ws.length - 1; i >= 0; i--) {
-            const w = ws[i];
-            if (w?.deload || w?.taper || w?.phase === 'deload' || w?.phase === 'peaking') tail++;
-            else break;
-          }
-          if (tail >= 1) baseWeeks = Math.min(4, tail);
+        // Волна 20 (review): то же окно, что у билдера — taperStateFor по trailing
+        // фазам deload/peaking (раньше превью брало peakWindows.leadWeeks и w.taper,
+        // из-за чего карточка могла расходиться с применённым к плану окном).
+        const ws: any[] = Array.isArray(plan.weeks) ? plan.weeks : [];
+        if (ws.length) {
+          const phaseMap: Record<number, string> = {};
+          ws.forEach((w: any) => {
+            const no = Number(w?.week);
+            if (Number.isFinite(no)) phaseMap[no] = String(w?.phase || 'accumulation');
+          });
+          const st = taperStateFor(phaseMap, ws.length);
+          if (st.hasTail) baseWeeks = Math.min(4, Math.max(1, st.tailPhases.length));
         }
       }
-      return buildArmAdaptiveTaper({
+      const res = buildArmAdaptiveTaper({
         readiness: pro7Readiness ?? null,
-        acwr: pro7Acwr?.value ?? null,
+        acwr: pro7AcwrSafeRatio ?? null,
         ...(weeksUntilMeet != null ? { weeksUntilMeet } : {}),
         ...(baseWeeks != null ? { baseWeeks } : {}),
       });
+      const planCycleId = String(plan?.inputSnapshot?.cycleId ?? cycId ?? '');
+      const cyclePreset = planCycleId ? getArmCycle(planCycleId)?.taperPreset : undefined;
+      const cycleOwnsTaper = !!cyclePreset && cyclePreset !== 'classic' && cyclePreset !== 'none';
+      if (!cycleOwnsTaper) return res;
+      return {
+        ...res,
+        volumeMult: 1,
+        intensityMult: 1,
+        notes: [
+          ...res.notes,
+          'Хвост плана управляется пресетом цикла — адаптивные множители объёма/интенсивности к плану не применены.',
+        ],
+        rationale: [
+          ...res.rationale,
+          'Рекомендация движка показана для справки; в плане действует кривая пресета цикла (множители 1/1).',
+        ],
+      };
     } catch {
       return null;
     }
-  }, [pro7Readiness, pro7Acwr, proDate, viewPlan, builtPlan, curWeek, weekSel]);
+  }, [pro7Readiness, pro7AcwrSafeRatio, proDate, viewPlan, builtPlan, cycId]);
 
   // Дашборд выдачи — чистые производные плана (логики нет).
   const planDash = useMemo(() => {
@@ -4604,7 +4770,9 @@ export function ArmAutoConstructor() {
     : Object.keys(pedDoses).length
       ? `${Object.values(pedDoses).reduce((a, b) => a + (Number(b) || 0), 0)} мг/нед`
       : 'Вкл';
-  const summWm = `${Object.values(workMaxEdit).filter((v) => v !== '').length}/6 задано`;
+  // Счётчик — только ARM-мышцы/алиасы (exercise-id из restore workMaxByExercise
+  // не входят в 6 полей формы и не должны раздувать «N/6 задано»).
+  const summWm = `${Object.entries(workMaxEdit).filter(([k, v]) => v !== '' && isArmWorkMaxKey(k)).length}/6 задано`;
   const summPro = `${proBw || '—'} кг · ${proArm === 'both' ? 'обе' : proArm === 'left' ? 'левая' : 'правая'} · ${proDate || 'без даты'}`;
   const summTop =
     [
@@ -8102,9 +8270,13 @@ export function ArmAutoConstructor() {
                             }
                             const inj = injectArmCorrections(injectionBase, [worst], {
                               level,
-                              workMax: armWorkMax,
+                              // Волна 20: ручная добивка видит тот же итоговый максимум (бенчи → workMax).
+                              workMax: effectiveArmWorkMax({ workMax: armWorkMax, bench: benchInput }),
                               weekIdxs: (injectionBase.weeks || []).map((_: any, i: number) => i),
                             });
+                            // Волна 20 (review): ручная добивка — тоже пост-builder инъекция;
+                            // caps возврата к нагрузке применяем и здесь (идемпотентно).
+                            if (returnToLoadInput) applyArmReturnToLoadCapsToPlan(inj.plan, returnToLoadInput);
                             const next = refreshArmPlanSnapshot(inj.plan, level);
                             if (replanPlan) {
                               setReplanPlan(next);
@@ -9192,6 +9364,15 @@ export function ArmAutoConstructor() {
                   // Сборка блоков — arm-build-worker-handler.ts: для каждого блока
                   // buildArmBlock(...) последовательно; workMax следующего переносится
                   // из предыдущего собранного (тот же гейт, что у buildAnnualPlan §5 P2).
+                  // Волна 20: годовой вход получает те же свежие носимые, что и одиночная сборка.
+                  const annualRecoveryBase = {
+                    hrvMs: profileSnapshot.hrvMs,
+                    sleepHours: profileSnapshot.sleepHours,
+                    stressLevel: profileSnapshot.stressLevel,
+                  };
+                  const annualRecovery: any = armReadinessWearable
+                    ? mergeWearableIntoArmReadiness(annualRecoveryBase, armReadinessWearable)
+                    : annualRecoveryBase;
                   const configs = (yearBlocks as any[]).map((b: any) => ({
                     blockKey: b.blockKey,
                     weeks: b.weeks,
@@ -9222,10 +9403,10 @@ export function ArmAutoConstructor() {
                       // recoveryMult=1 и без masters-делод (review 2026-12).
                       bodyFat: profileSnapshot.bodyFat,
                       leanMass: profileSnapshot.leanMass,
-                      hrvMs: profileSnapshot.hrvMs,
-                      sleepHours: profileSnapshot.sleepHours,
+                      hrvMs: annualRecovery.hrvMs,
+                      sleepHours: annualRecovery.sleepHours,
                       stressLevel: profileSnapshot.stressLevel,
-                      ageYears: profileSnapshot.ageYears,
+                      ageYears: parseFloat(proAge) > 0 ? parseFloat(proAge) : profileSnapshot.ageYears,
                       planStartWeek: isIsoDate(planStartDate) ? planStartDate : localIsoDate(),
                       competitionDate: proDate || undefined,
                       axisCheck: cycAxisOn
@@ -9267,6 +9448,37 @@ export function ArmAutoConstructor() {
                         proPain.trim() !== '' && Number.isFinite(Number(proPain)) ? Number(proPain) : undefined,
                       mevFloorZeroMuscles: mevFloorZeroMuscles.length ? mevFloorZeroMuscles : undefined,
                       shoulderPriority: diagShoulderRisk || undefined,
+                      // Волна 20: живые поля формы/хаба/факта доезжают до годового блока.
+                      diary: buildArmDiaryInput(proSrpe, proElbow),
+                      diarySessions: diarySessions.length ? (diarySessions as any) : undefined,
+                      bodyWeightKg: parseFloat(proBw) > 0 ? parseFloat(proBw) : profileSnapshot.bodyWeightKg,
+                      targetWeightKg: parseFloat(proTargetW) > 0 ? parseFloat(proTargetW) : undefined,
+                      leftKg: parseFloat(proLeft) > 0 ? parseFloat(proLeft) : undefined,
+                      rightKg: parseFloat(proRight) > 0 ? parseFloat(proRight) : undefined,
+                      paraClass: proPara !== 'none' ? proPara : undefined,
+                      supermatch: proSupermatch || undefined,
+                      strapExpected: proStrap || undefined,
+                      oppStyle: topOpp !== 'unknown' ? topOpp : undefined,
+                      oppHand: topOppHand !== 'unknown' ? topOppHand : undefined,
+                      weightDeltaKg:
+                        parseFloat(topWD) !== 0 && Number.isFinite(parseFloat(topWD)) ? parseFloat(topWD) : undefined,
+                      explosivePct: parseFloat(topExpl) > 0 ? parseFloat(topExpl) : undefined,
+                      cnsCheck: topHeavy !== '' || topPullH !== '' ? true : undefined,
+                      heavyGripThisWeek: parseInt(topHeavy) >= 0 ? parseInt(topHeavy) : undefined,
+                      hoursSinceHeavyPull: parseFloat(topPullH) > 0 ? parseFloat(topPullH) : undefined,
+                      bouts: readStoredArmBouts(),
+                      specializationSchedule:
+                        specialization && specBlocks.length ? specBlocksToSchedule(specBlocks) : undefined,
+                      previousPlan: topContinuity ? loadArmContinuityPlan(discipline as string) : undefined,
+                      calStartIso: proDate || undefined,
+                      calPriority: topCalPrio,
+                      calSeries: topCalSeries,
+                      painMonitor: proPainMonitor || undefined,
+                      acwrDangerMuscles: diagAcwrDangerMuscles.length ? diagAcwrDangerMuscles : undefined,
+                      mevCalibration: mevCalibration ?? undefined,
+                      adaptiveTaper: true,
+                      acwrRatio: pro7AcwrSafeRatio,
+                      workMaxByExercise: Object.keys(workMaxByExercise).length ? workMaxByExercise : undefined,
                       bench: benchInput,
                       equipment: profileSnapshot.equipment,
                       injuries: profileSnapshot.injuries,
@@ -9325,10 +9537,10 @@ export function ArmAutoConstructor() {
                         daysPerWeek,
                         bodyFat: profileSnapshot.bodyFat,
                         leanMass: profileSnapshot.leanMass,
-                        hrvMs: profileSnapshot.hrvMs,
-                        sleepHours: profileSnapshot.sleepHours,
+                        hrvMs: annualRecovery.hrvMs,
+                        sleepHours: annualRecovery.sleepHours,
                         stressLevel: profileSnapshot.stressLevel,
-                        ageYears: profileSnapshot.ageYears,
+                        ageYears: parseFloat(proAge) > 0 ? parseFloat(proAge) : profileSnapshot.ageYears,
                         axisCheck: cycAxisOn
                           ? {
                               ...(axTrunk ? { trunkRotatedTowardAttack: true } : {}),
@@ -9368,6 +9580,37 @@ export function ArmAutoConstructor() {
                           proPain.trim() !== '' && Number.isFinite(Number(proPain)) ? Number(proPain) : undefined,
                         mevFloorZeroMuscles: mevFloorZeroMuscles.length ? mevFloorZeroMuscles : undefined,
                         shoulderPriority: diagShoulderRisk || undefined,
+                        // Волна 20: живые поля формы/хаба/факта persist в общий годовой план.
+                        diary: buildArmDiaryInput(proSrpe, proElbow),
+                        diarySessions: diarySessions.length ? (diarySessions as any) : undefined,
+                        bodyWeightKg: parseFloat(proBw) > 0 ? parseFloat(proBw) : profileSnapshot.bodyWeightKg,
+                        targetWeightKg: parseFloat(proTargetW) > 0 ? parseFloat(proTargetW) : undefined,
+                        leftKg: parseFloat(proLeft) > 0 ? parseFloat(proLeft) : undefined,
+                        rightKg: parseFloat(proRight) > 0 ? parseFloat(proRight) : undefined,
+                        paraClass: proPara !== 'none' ? proPara : undefined,
+                        supermatch: proSupermatch || undefined,
+                        strapExpected: proStrap || undefined,
+                        oppStyle: topOpp !== 'unknown' ? topOpp : undefined,
+                        oppHand: topOppHand !== 'unknown' ? topOppHand : undefined,
+                        weightDeltaKg:
+                          parseFloat(topWD) !== 0 && Number.isFinite(parseFloat(topWD)) ? parseFloat(topWD) : undefined,
+                        explosivePct: parseFloat(topExpl) > 0 ? parseFloat(topExpl) : undefined,
+                        cnsCheck: topHeavy !== '' || topPullH !== '' ? true : undefined,
+                        heavyGripThisWeek: parseInt(topHeavy) >= 0 ? parseInt(topHeavy) : undefined,
+                        hoursSinceHeavyPull: parseFloat(topPullH) > 0 ? parseFloat(topPullH) : undefined,
+                        bouts: readStoredArmBouts(),
+                        specializationSchedule:
+                          specialization && specBlocks.length ? specBlocksToSchedule(specBlocks) : undefined,
+                        previousPlan: topContinuity ? loadArmContinuityPlan(discipline as string) : undefined,
+                        calStartIso: proDate || undefined,
+                        calPriority: topCalPrio,
+                        calSeries: topCalSeries,
+                        painMonitor: proPainMonitor || undefined,
+                        acwrDangerMuscles: diagAcwrDangerMuscles.length ? diagAcwrDangerMuscles : undefined,
+                        mevCalibration: mevCalibration ?? undefined,
+                        adaptiveTaper: true,
+                        acwrRatio: pro7AcwrSafeRatio,
+                        workMaxByExercise: Object.keys(workMaxByExercise).length ? workMaxByExercise : undefined,
                         bench: benchInput,
                         equipment: profileSnapshot.equipment,
                         injuries: profileSnapshot.injuries,

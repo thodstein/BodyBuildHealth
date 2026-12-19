@@ -153,4 +153,22 @@ describe('MacrocyclePanel — ARM профиль и дисциплина', () =>
     });
     await waitFor(() => expect(screen.getByText(/Дисциплина всех ARM: армлифтинг/)).toBeTruthy());
   });
+
+  it('дневник sRPE с VBT/болью доходит до ARM-плана (velocityLossPct/elbowPain/wristPain)', async () => {
+    localStorage.setItem(
+      'he_srpe_sessions',
+      JSON.stringify([
+        { date: '2026-12-01', sRPE: 7, durationMin: 60, velocityLossPct: 25, elbowPain: 2, wristPain: 3 },
+      ]),
+    );
+    await openArmBlock();
+    fireEvent.click(screen.getByText('⚙️ Собрать блок'));
+    await waitFor(() => expect(loadAnnualTrainingPlan()?.blocks[1].status).toBe('built'), { timeout: 30000 });
+    const block = loadAnnualTrainingPlan()!.blocks[1];
+    const snap = block.result?.armPlan?.inputSnapshot as Record<string, any> | undefined;
+    expect(Array.isArray(snap?.diary)).toBe(true);
+    expect(snap!.diary[0].velocityLossPct).toBe(25);
+    expect(snap!.diary[0].elbowPain).toBe(2);
+    expect(snap!.diary[0].wristPain).toBe(3);
+  });
 });

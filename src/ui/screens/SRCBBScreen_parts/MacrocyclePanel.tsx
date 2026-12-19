@@ -5,29 +5,80 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  buildMacrocycle, buildMacrocycleMulti, rebalanceMacrocycle, resizeMacroBlock, splitMacroPhaseIntoCycles, mergeMacroPhase, setMacroBlockCycle, macrocycleToActiveCycle,
-  serializeMacro, deserializeMacro, estimateCompetitionWeek,
-  buildBbMacrocycle, rebalanceBbMacrocycle, resizeBbMacroBlock, serializeBbMacro, deserializeBbMacro,
-  macroWeekStartDate, macroWeekEndDate, weeksUntilWeek, formatMacroDate,
-  projectPmGrowthMultiplier, taperWeeksForBlock, moveMacroBlock,
-  PHASE_COLOR, PHASE_LABEL_RU, BB_PHASE_COLOR, BB_PHASE_LABEL_RU, BB_PHASE_ICON,
-  type Macrocycle, type MacroBlock, type MacroPhase, type MacroInput, type BBMacrocycle, type BBMacroBlock, type BBMacroPhase, type CompetitionEvent,
+  buildMacrocycle,
+  buildMacrocycleMulti,
+  rebalanceMacrocycle,
+  resizeMacroBlock,
+  splitMacroPhaseIntoCycles,
+  mergeMacroPhase,
+  setMacroBlockCycle,
+  macrocycleToActiveCycle,
+  serializeMacro,
+  deserializeMacro,
+  estimateCompetitionWeek,
+  buildBbMacrocycle,
+  rebalanceBbMacrocycle,
+  resizeBbMacroBlock,
+  serializeBbMacro,
+  deserializeBbMacro,
+  macroWeekStartDate,
+  macroWeekEndDate,
+  weeksUntilWeek,
+  formatMacroDate,
+  projectPmGrowthMultiplier,
+  taperWeeksForBlock,
+  moveMacroBlock,
+  PHASE_COLOR,
+  PHASE_LABEL_RU,
+  BB_PHASE_COLOR,
+  BB_PHASE_LABEL_RU,
+  BB_PHASE_ICON,
+  type Macrocycle,
+  type MacroBlock,
+  type MacroPhase,
+  type MacroInput,
+  type BBMacrocycle,
+  type BBMacroBlock,
+  type BBMacroPhase,
+  type CompetitionEvent,
 } from '../../../engines/lms/macrocycle.engine';
 import type { BBTrainingFocus } from '../../../engines/bb/bb-goal-types';
-import { buildPLTaperCurve, TAPER_MODE_LABELS, TAPER_WEIGHT_GOAL_LABELS, type TaperMode, type TaperWeightGoal } from '../../../engines/lms/lms-taper.engine';
+import {
+  buildPLTaperCurve,
+  TAPER_MODE_LABELS,
+  TAPER_WEIGHT_GOAL_LABELS,
+  type TaperMode,
+  type TaperWeightGoal,
+} from '../../../engines/lms/lms-taper.engine';
 import { getCycleById, LMS_CYCLES, normalizeCycleDirection } from '../../../data/lms-cycles/lms-cycle-index';
 import { originalCycleWeeks } from '../../../engines/lms/lms-builder.engine';
 import { reanchorCompetitionWeeks } from '../../../engines/lms/pl-meet-registry.engine';
 import { periodLabelRu } from '../../../data/lms-cycles/period-labels';
 import { CARD, SMALL, H, IN, BTN, BTN_GHOST, BbCard } from '../TrainingScreen_parts/training-ui';
-import { PL_PHASE_VISUAL, BB_PHASE_VISUAL, COMPETITION_PRIORITY_VISUAL } from '../TrainingScreen_parts/phase-visual-tokens';
+import {
+  PL_PHASE_VISUAL,
+  BB_PHASE_VISUAL,
+  COMPETITION_PRIORITY_VISUAL,
+} from '../TrainingScreen_parts/phase-visual-tokens';
 import { PopupNumber, PopupSelect } from './TrainingPopups';
 import { printHtmlApk, copyOrShareText, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { SPLIT_PATTERNS } from '../../../engines/bb/bb-split-patterns';
 import { rankBBSplits } from '../../../engines/bb/bb-selector.engine';
 import { applyMacrocycleToBBPlan, type BBPlan } from '../../../engines/bb/bb-builder.engine';
-import { applyPeakWeekOverlayToBBPlan, buildBBContestPrep, normalizeContestCategory, isoToday, isoAddDays, PHASE_LABELS_RU, PEAK_PHASE_COLORS, CONTEST_SPECIALIZATION_LABELS, deserializeBBPrepConfig, type BBContestPrepConfig, type BBContestPrepResult } from '../../../engines/bb/bb-contest-prep.engine';
+import {
+  applyPeakWeekOverlayToBBPlan,
+  buildBBContestPrep,
+  normalizeContestCategory,
+  isoToday,
+  isoAddDays,
+  PHASE_LABELS_RU,
+  PEAK_PHASE_COLORS,
+  CONTEST_SPECIALIZATION_LABELS,
+  deserializeBBPrepConfig,
+  type BBContestPrepConfig,
+  type BBContestPrepResult,
+} from '../../../engines/bb/bb-contest-prep.engine';
 import { autodraftBBPlanAsync } from '../../../engines/bb/bb-build-async';
 import { createFromBuild } from '../../../engines/user-program/program-store';
 import { applyToPlanner } from '../TrainingScreen_parts/planner-bridge';
@@ -36,19 +87,46 @@ import { localIsoDate } from '../../../core/local-date';
 import { getWeightLog, type WeightEntry } from '../../../engines/profile-store';
 import { loadSRPESessions } from '../../../engines/pro/srpe-store';
 import { toDailyLoads, acuteChronicRatio, type ACWRZone } from '../../../engines/pro/training-load.engine';
-import { loadCardioCycles, cardioCycleSummary, compareCardioCycles, formatCardioComparison } from '../../../engines/lms/cardio.engine';
 import {
-  annualPlanFromMacro, syncAnnualPlan, buildAnnualBlock, buildAnnualPlan,
-  composeAnnualProgram, planStatusFromBlocks, setAnnualBlockConfig, setAnnualBlockKind,
+  loadCardioCycles,
+  cardioCycleSummary,
+  compareCardioCycles,
+  formatCardioComparison,
+} from '../../../engines/lms/cardio.engine';
+import {
+  annualPlanFromMacro,
+  syncAnnualPlan,
+  buildAnnualBlock,
+  buildAnnualPlan,
+  composeAnnualProgram,
+  planStatusFromBlocks,
+  setAnnualBlockConfig,
+  setAnnualBlockKind,
   annualProgramFromBlock,
-  validateAnnualPlan, activeBlockForWeek, recommendKindForPhase, cloneBlockConfigFrom,
-  importProgramIntoAnnualBlock, weekForDate, bbPlanFromUserWeeks,
+  validateAnnualPlan,
+  activeBlockForWeek,
+  recommendKindForPhase,
+  cloneBlockConfigFrom,
+  importProgramIntoAnnualBlock,
+  weekForDate,
+  bbPlanFromUserWeeks,
 } from '../../../engines/annual-training/block-builders.engine';
 import { buildAnnualPrintHtml } from '../../../engines/annual-training/annual-training-print';
-import { annualCardioSpecs, annualCardioText, annualCardioWeekMinutes } from '../../../engines/annual-training/annual-training-cardio.engine';
 import {
-  saveAnnualScenario, loadAnnualScenarios, removeAnnualScenario, restoreAnnualScenario,
-  compareAnnualScenarios, annualPlanStorageBytes, loadAnnualCardioCycles, type AnnualScenario, type AnnualScenarioDiff,
+  annualCardioSpecs,
+  annualCardioText,
+  annualCardioWeekMinutes,
+} from '../../../engines/annual-training/annual-training-cardio.engine';
+import {
+  saveAnnualScenario,
+  loadAnnualScenarios,
+  removeAnnualScenario,
+  restoreAnnualScenario,
+  compareAnnualScenarios,
+  annualPlanStorageBytes,
+  loadAnnualCardioCycles,
+  type AnnualScenario,
+  type AnnualScenarioDiff,
 } from '../../../engines/annual-training/annual-training-storage';
 import type {
   AnnualTrainingPlan,
@@ -56,19 +134,36 @@ import type {
   AnnualBlockKind,
   AnnualBuildOptions,
 } from '../../../engines/annual-training/annual-training.types';
-import { loadAnnualTrainingPlan, saveAnnualTrainingPlan } from '../../../engines/annual-training/annual-training-storage';
+import {
+  loadAnnualTrainingPlan,
+  saveAnnualTrainingPlan,
+} from '../../../engines/annual-training/annual-training-storage';
 import { ARM_CYCLE_LIBRARY } from '../../../engines/arm/arm-cycle-library.engine';
 import { annualBlockCycleSuggestion, armWorkMaxOnly } from '../../../engines/arm/arm-annual';
 import { armProfileSnapshot } from '../../../engines/arm/arm-profile.adapter';
 import { loadArmliftAnnualOverlay } from '../../../engines/arm/armlift-annual-bridge.engine';
-import { ruAdjCount, ruCount, RU_ADJ_BUILT, RU_BLOCKS, RU_CYCLES, RU_SESSIONS, RU_WEEKS } from '../../../engines/ru-plural';
+import {
+  ruAdjCount,
+  ruCount,
+  RU_ADJ_BUILT,
+  RU_BLOCKS,
+  RU_CYCLES,
+  RU_SESSIONS,
+  RU_WEEKS,
+} from '../../../engines/ru-plural';
 
 /** Единый канон недели для даты (P2-1): движок block-builders.engine, не дублируем. */
 export const macroWeekForDate = weekForDate;
 
 /** Кардио-фазы (кардио-слой в «Итог года»). */
 const CARDIO_PHASE_LABEL_RU: Record<string, string> = {
-  base: 'База', build: 'Наращивание', maintenance: 'Поддержание', contest_prep: 'Prep', taper: 'Taper', peak: 'Пик', transition: 'Переход',
+  base: 'База',
+  build: 'Наращивание',
+  maintenance: 'Поддержание',
+  contest_prep: 'Prep',
+  taper: 'Taper',
+  peak: 'Пик',
+  transition: 'Переход',
 };
 
 /** Периоды СРЦ-циклов, подходящие фазам макроцикла (канон pickCycleForPhase). */
@@ -82,13 +177,22 @@ const PHASE_CYCLE_PERIODS: Record<MacroPhase, string[]> = {
 
 /** Маппинг названий категорий профиля → id категорий движка пик-недели. */
 const PEAK_CATEGORY_MAP: Record<string, string> = {
-  'mens_physique': 'mens_physique', "men's physique": 'mens_physique', 'менс физик': 'mens_physique',
-  'classic': 'classic', 'classic physique': 'classic', 'классик': 'classic',
-  'bb_212': 'bb_212', '212': 'bb_212',
-  'open': 'open', 'open bodybuilding': 'open',
-  'bikini': 'bikini', 'бикини': 'bikini',
-  'figure': 'figure', 'фигура': 'figure',
-  'wellness': 'wellness', 'велнес': 'wellness',
+  mens_physique: 'mens_physique',
+  "men's physique": 'mens_physique',
+  'менс физик': 'mens_physique',
+  classic: 'classic',
+  'classic physique': 'classic',
+  классик: 'classic',
+  bb_212: 'bb_212',
+  '212': 'bb_212',
+  open: 'open',
+  'open bodybuilding': 'open',
+  bikini: 'bikini',
+  бикини: 'bikini',
+  figure: 'figure',
+  фигура: 'figure',
+  wellness: 'wellness',
+  велнес: 'wellness',
 };
 
 export const PEAK_CATEGORY_OPTIONS: { id: string; label: string }[] = [
@@ -104,23 +208,27 @@ export const PEAK_CATEGORY_OPTIONS: { id: string; label: string }[] = [
 /** Параметры пик-недели из профиля (вес/пол/категория) с безопасными дефолтами. */
 export function profilePeakDefaults(): { weight: number; category: string; sex: 'male' | 'female' } {
   try {
-    const settings = getProfile()?.settings as (Record<string, any> | undefined);
+    const settings = getProfile()?.settings as Record<string, any> | undefined;
     const rawWeight = Number(settings?.personal?.weight);
     const weight = Number.isFinite(rawWeight) && rawWeight > 30 ? rawWeight : 80;
     const sex: 'male' | 'female' = settings?.personal?.sex === 'female' ? 'female' : 'male';
     const rawCat = String(settings?.goals?.bbCategory ?? '').toLowerCase();
     const category = PEAK_CATEGORY_MAP[rawCat] ?? 'mens_physique';
     return { weight, category, sex };
-  } catch { return { weight: 80, category: 'mens_physique', sex: 'male' }; }
+  } catch {
+    return { weight: 80, category: 'mens_physique', sex: 'male' };
+  }
 }
 
 /** Доступные дни тренировок из профиля (BB: 3–6, дефолт 4). */
 export function profileTrainingDays(): number {
   try {
-    const settings = getProfile()?.settings as (Record<string, any> | undefined);
+    const settings = getProfile()?.settings as Record<string, any> | undefined;
     const raw = Number(settings?.training?.daysPerWeek);
     return Number.isFinite(raw) && raw > 0 ? Math.min(6, Math.max(3, Math.round(raw))) : 4;
-  } catch { return 4; }
+  } catch {
+    return 4;
+  }
 }
 
 /** Снимок профиля для ARM-блока (возраст/состав тела/восстановление); null — недоступен. */
@@ -138,7 +246,15 @@ function currentArmProfile(): ReturnType<typeof armProfileSnapshot> | null {
  * дописывание полей в config помечало бы собранные блоки stale при каждой сборке.
  * Дисциплина: явный config ARM-блока (выбранного/первого), иначе армрестлинг.
  */
-function armBuildOpts(plan: AnnualTrainingPlan | null, preferredBlockKey?: string): Partial<AnnualBuildOptions> {
+function armBuildOpts(
+  plan: AnnualTrainingPlan | null,
+  preferredBlockKey?: string,
+): Partial<AnnualBuildOptions> & {
+  bodyWeightKg?: number;
+  targetWeightKg?: number;
+  workMaxByExercise?: Record<string, number>;
+  diary?: Array<{ dateIso: string; srpe?: number; durationMin?: number }>;
+} {
   const snap = currentArmProfile();
   const armBlocks = plan?.blocks.filter((b) => b.ref.kind === 'ARM') ?? [];
   const preferred = preferredBlockKey ? armBlocks.find((b) => b.ref.blockKey === preferredBlockKey) : undefined;
@@ -148,8 +264,62 @@ function armBuildOpts(plan: AnnualTrainingPlan | null, preferredBlockKey?: strin
   // BB-ключи (chest/back/…) не должны попадать в ARM-план: профиль общий,
   // а планировщик ARM знает только свои мышцы/legacy-алиасы.
   const workMax = snap ? armWorkMaxOnly(snap.workMax) : {};
+  // Волна 20: live-данные профиля/дневника для ARM-блока (opts не входят в
+  // configHash — config блока не мутируем, stale не появляется). Вес тела уже в
+  // снимке; целевой вес и веса по exerciseId — из профиля, sRPE-дневник — тот же
+  // источник, что у «📈 Дневник»/одиночной сборки ArmAutoConstructor.
+  let targetWeightKg: number | undefined;
+  let workMaxByExercise: Record<string, number> | undefined;
+  try {
+    const settings = getProfile()?.settings as Record<string, any> | undefined;
+    const tw = Number(settings?.goals?.targetWeight);
+    if (Number.isFinite(tw) && tw > 30) targetWeightKg = tw;
+    const rawByEx = settings?.training?.workMaxByExercise;
+    if (rawByEx && typeof rawByEx === 'object') {
+      const clean: Record<string, number> = {};
+      for (const [key, value] of Object.entries(rawByEx)) {
+        const n = Number(value);
+        if (key && Number.isFinite(n) && n > 0) clean[key] = n;
+      }
+      if (Object.keys(clean).length) workMaxByExercise = clean;
+    }
+  } catch {
+    /* профиль недоступен */
+  }
+  let diary:
+    | Array<{
+        dateIso: string;
+        srpe?: number;
+        durationMin?: number;
+        velocityLossPct?: number;
+        elbowPain?: number;
+        wristPain?: number;
+      }>
+    | undefined;
+  try {
+    const sessions = loadSRPESessions();
+    if (sessions.length) {
+      diary = sessions.slice(-28).map((s: any) => ({
+        dateIso: s.date,
+        ...(Number.isFinite(Number(s.sRPE)) && Number(s.sRPE) > 0 ? { srpe: Number(s.sRPE) } : {}),
+        ...(Number.isFinite(Number(s.durationMin)) && Number(s.durationMin) > 0
+          ? { durationMin: Number(s.durationMin) }
+          : {}),
+        // Волна 20 (review): те же поля, что в конструкторе — VBT-потеря и боль
+        // из импортированных/legacy sRPE-записей не теряются в годовых блоках панели.
+        ...(s?.velocityLossPct != null && Number.isFinite(Number(s.velocityLossPct))
+          ? { velocityLossPct: Number(s.velocityLossPct) }
+          : {}),
+        ...(Number.isFinite(Number(s?.elbowPain)) && Number(s.elbowPain) > 0 ? { elbowPain: Number(s.elbowPain) } : {}),
+        ...(Number.isFinite(Number(s?.wristPain)) && Number(s.wristPain) > 0 ? { wristPain: Number(s.wristPain) } : {}),
+      }));
+    }
+  } catch {
+    /* дневник недоступен */
+  }
   return {
     ...(snap?.ageYears != null ? { ageYears: snap.ageYears } : {}),
+    ...(snap?.bodyWeightKg != null ? { bodyWeightKg: snap.bodyWeightKg } : {}),
     ...(snap?.bodyFat != null ? { bodyFat: snap.bodyFat } : {}),
     ...(snap?.leanMass != null ? { leanMass: snap.leanMass } : {}),
     ...(snap?.hrvMs != null ? { hrvMs: snap.hrvMs } : {}),
@@ -162,6 +332,9 @@ function armBuildOpts(plan: AnnualTrainingPlan | null, preferredBlockKey?: strin
     ...(snap?.equipment?.length ? { equipment: snap.equipment } : {}),
     ...(snap?.sex ? { sex: snap.sex } : {}),
     ...(Object.keys(workMax).length ? { workMax } : {}),
+    ...(targetWeightKg != null ? { targetWeightKg } : {}),
+    ...(workMaxByExercise ? { workMaxByExercise } : {}),
+    ...(diary?.length ? { diary } : {}),
     ...(discipline ? { discipline } : {}),
   };
 }
@@ -181,7 +354,8 @@ const ARM_DISCIPLINE_ALL_LABELS: Record<'armwrestling' | 'armlifting' | 'hybrid'
   hybrid: 'гибрид',
 };
 
-export interface MacroScenario {  id: string;
+export interface MacroScenario {
+  id: string;
   label: string;
   ts: number;
   data: Macrocycle | BBMacrocycle;
@@ -191,7 +365,12 @@ const SCENARIOS_KEY = 'he_macro_scenarios';
 const SCENARIOS_CAP = 6;
 
 function scenariosStorage(): MacroScenario[] {
-  try { const v = JSON.parse(localStorage.getItem(SCENARIOS_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+  try {
+    const v = JSON.parse(localStorage.getItem(SCENARIOS_KEY) || '[]');
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Сохранить снимок текущего макро как сценарий (кап 6, новые первыми). */
@@ -201,30 +380,44 @@ export function saveMacroScenario(label: string, src: Macrocycle | BBMacrocycle)
     if (s && s.id && s.data && Array.isArray(s.data.blocks) && s.data.totalWeeks) list.push(s);
   }
   const capped = list.slice(0, SCENARIOS_CAP);
-  try { localStorage.setItem(SCENARIOS_KEY, JSON.stringify(capped)); } catch { /* ignore */ }
+  try {
+    localStorage.setItem(SCENARIOS_KEY, JSON.stringify(capped));
+  } catch {
+    /* ignore */
+  }
   return capped;
 }
 
 export function loadMacroScenarios(): MacroScenario[] {
-  return scenariosStorage().filter(s => s && s.id && s.data && Array.isArray(s.data.blocks));
+  return scenariosStorage().filter((s) => s && s.id && s.data && Array.isArray(s.data.blocks));
 }
 
 export function removeMacroScenario(id: string): MacroScenario[] {
-  const next = loadMacroScenarios().filter(s => s.id !== id);
-  try { localStorage.setItem(SCENARIOS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  const next = loadMacroScenarios().filter((s) => s.id !== id);
+  try {
+    localStorage.setItem(SCENARIOS_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore */
+  }
   return next;
 }
 
-export interface ScenarioPhaseDiff { phase: string; weeksA: number; weeksB: number; diff: number; }
+export interface ScenarioPhaseDiff {
+  phase: string;
+  weeksA: number;
+  weeksB: number;
+  diff: number;
+}
 
 /** Сравнение двух макро по неделям фаз (для снапшотов-сценариев). */
 export function compareMacroScenarios(a: Macrocycle | BBMacrocycle, b: Macrocycle | BBMacrocycle): ScenarioPhaseDiff[] {
   const sum = (src: Macrocycle | BBMacrocycle): Record<string, number> => {
     const m: Record<string, number> = {};
     for (const blk of src.blocks) {
-      const key = 'cycleId' in blk
-        ? (PHASE_LABEL_RU[blk.phase as MacroPhase] ?? blk.phase)
-        : (BB_PHASE_LABEL_RU[blk.phase as BBMacroPhase] ?? blk.phase);
+      const key =
+        'cycleId' in blk
+          ? (PHASE_LABEL_RU[blk.phase as MacroPhase] ?? blk.phase)
+          : (BB_PHASE_LABEL_RU[blk.phase as BBMacroPhase] ?? blk.phase);
       m[key] = (m[key] || 0) + blk.weeks;
     }
     return m;
@@ -232,7 +425,7 @@ export function compareMacroScenarios(a: Macrocycle | BBMacrocycle, b: Macrocycl
   const ma = sum(a);
   const mb = sum(b);
   const keys = Array.from(new Set([...Object.keys(ma), ...Object.keys(mb)]));
-  return keys.map(k => ({ phase: k, weeksA: ma[k] || 0, weeksB: mb[k] || 0, diff: (mb[k] || 0) - (ma[k] || 0) }));
+  return keys.map((k) => ({ phase: k, weeksA: ma[k] || 0, weeksB: mb[k] || 0, diff: (mb[k] || 0) - (ma[k] || 0) }));
 }
 
 /** Сводная строка сценария: «Макроцикл: N нед · M соревн.». */
@@ -241,8 +434,8 @@ export function scenarioSummary(src: Macrocycle | BBMacrocycle): string {
 }
 
 export interface DiaryMacroStats {
-  sessions7: number;        // сессий за последние 7 дней
-  sessions28: number;       // за 28 дней
+  sessions7: number; // сессий за последние 7 дней
+  sessions28: number; // за 28 дней
   acwr: { ratio: number; zone: ACWRZone } | null;
   lastSessionDate: string | null;
   lastSessionWeek: number | null; // неделя макро по последней сессии (неделя 1 = reference/сегодня)
@@ -257,9 +450,9 @@ export const ACWR_ZONE_LABEL: Record<ACWRZone, string> = {
 
 export interface PrepCheckInStats {
   last: { date: string; weight: number } | null;
-  change7: number | null;    // кг: последний вес минус самый ранний за последние 7 дней
-  change14: number | null;   // кг: за 14 дней
-  inPrepCount: number;       // записей с начала prep (prepStartIso)
+  change7: number | null; // кг: последний вес минус самый ранний за последние 7 дней
+  change14: number | null; // кг: за 14 дней
+  inPrepCount: number; // записей с начала prep (prepStartIso)
   inPrepStart: { date: string; weight: number } | null;
   target: number | null;
   progressPct: number | null; // (start − last) / (start − target) × 100
@@ -272,24 +465,35 @@ export function prepCheckInStats(
   target?: number | null,
   reference?: Date | string,
 ): PrepCheckInStats {
-  const entries = log
-    .filter(e => Number.isFinite(e.weight))
-    .sort((a, b) => (a.date < b.date ? -1 : 1));
-  if (entries.length === 0) return { last: null, change7: null, change14: null, inPrepCount: 0, inPrepStart: null, target: target ?? null, progressPct: null };
+  const entries = log.filter((e) => Number.isFinite(e.weight)).sort((a, b) => (a.date < b.date ? -1 : 1));
+  if (entries.length === 0)
+    return {
+      last: null,
+      change7: null,
+      change14: null,
+      inPrepCount: 0,
+      inPrepStart: null,
+      target: target ?? null,
+      progressPct: null,
+    };
   const last = entries[entries.length - 1];
-  const now = reference == null ? Date.now() : (reference instanceof Date ? reference.getTime() : new Date(reference).getTime());
+  const now =
+    reference == null ? Date.now() : reference instanceof Date ? reference.getTime() : new Date(reference).getTime();
   const dayMs = 86400000;
   const earliestIn = (windowDays: number): { date: string; weight: number } | null => {
-    const inWindow = entries.filter(e => now - new Date(e.date).getTime() <= windowDays * dayMs);
+    const inWindow = entries.filter((e) => now - new Date(e.date).getTime() <= windowDays * dayMs);
     return inWindow.length > 0 ? inWindow[0] : null;
   };
   const e7 = earliestIn(7);
   const e14 = earliestIn(14);
-  const prepEntries = prepStartIso ? entries.filter(e => e.date >= prepStartIso) : [];
+  const prepEntries = prepStartIso ? entries.filter((e) => e.date >= prepStartIso) : [];
   const inPrepStart = prepEntries.length > 0 ? prepEntries[0] : null;
   let progressPct: number | null = null;
   if (inPrepStart && target != null && target > 0 && inPrepStart.weight !== target) {
-    progressPct = Math.max(0, Math.min(100, Math.round(((inPrepStart.weight - last.weight) / (inPrepStart.weight - target)) * 100)));
+    progressPct = Math.max(
+      0,
+      Math.min(100, Math.round(((inPrepStart.weight - last.weight) / (inPrepStart.weight - target)) * 100)),
+    );
   }
   return {
     last: { date: last.date, weight: last.weight },
@@ -305,18 +509,24 @@ export function prepCheckInStats(
 /** Статистика дневника (sRPE) для макроцикла: сессии, ACWR, последняя неделя. */
 export function diaryMacroStats(reference?: Date | string): DiaryMacroStats {
   const sessions = loadSRPESessions();
-  if (sessions.length === 0) return { sessions7: 0, sessions28: 0, acwr: null, lastSessionDate: null, lastSessionWeek: null };
-  const now = reference == null ? Date.now() : (reference instanceof Date ? reference.getTime() : new Date(reference).getTime());
+  if (sessions.length === 0)
+    return { sessions7: 0, sessions28: 0, acwr: null, lastSessionDate: null, lastSessionWeek: null };
+  const now =
+    reference == null ? Date.now() : reference instanceof Date ? reference.getTime() : new Date(reference).getTime();
   const dayMs = 86400000;
   const last = sessions.reduce((a, b) => (a.date > b.date ? a : b));
   return {
-    sessions7: sessions.filter(s => now - new Date(s.date).getTime() <= 7 * dayMs).length,
-    sessions28: sessions.filter(s => now - new Date(s.date).getTime() <= 28 * dayMs).length,
+    sessions7: sessions.filter((s) => now - new Date(s.date).getTime() <= 7 * dayMs).length,
+    sessions28: sessions.filter((s) => now - new Date(s.date).getTime() <= 28 * dayMs).length,
     acwr: (() => {
       try {
         const r = acuteChronicRatio(toDailyLoads(sessions), undefined, 7, 28);
-        return r && Number.isFinite(r.ratio) && r.ratio > 0 ? { ratio: Math.round(r.ratio * 100) / 100, zone: r.zone } : null;
-      } catch { return null; }
+        return r && Number.isFinite(r.ratio) && r.ratio > 0
+          ? { ratio: Math.round(r.ratio * 100) / 100, zone: r.zone }
+          : null;
+      } catch {
+        return null;
+      }
     })(),
     lastSessionDate: last.date,
     lastSessionWeek: macroWeekForDate(last.date, reference),
@@ -324,16 +534,38 @@ export function diaryMacroStats(reference?: Date | string): DiaryMacroStats {
 }
 
 /** Фокусируемые элементы попапа параметра (Tab-ловушка). */
-const POPUP_FOCUSABLE_SELECTOR = 'button:not([disabled]):not([tabindex="-1"]), [href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const POPUP_FOCUSABLE_SELECTOR =
+  'button:not([disabled]):not([tabindex="-1"]), [href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const focusableInPopup = (root: HTMLElement): HTMLElement[] =>
   Array.from(root.querySelectorAll<HTMLElement>(POPUP_FOCUSABLE_SELECTOR));
 const CONTROL_POPUP_TITLE_ID = 'macrocycle-control-popup-title';
 
 /** Заголовок секции годового планировщика (акцентная линия слева). */
 const SectionHead: React.FC<{ icon: string; title: string; right?: React.ReactNode }> = ({ icon, title, right }) => (
-  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: 6 }}>
+  <div
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: 6,
+      marginBottom: 8,
+      borderBottom: '1px solid rgba(255,255,255,0.08)',
+      paddingBottom: 6,
+    }}
+  >
     <span style={{ fontSize: 13 }}>{icon}</span>
-    <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.3, color: '#fff', flex: 1, minWidth: 0 }}>{title}</span>
+    <span
+      style={{
+        fontSize: 11,
+        fontWeight: 800,
+        textTransform: 'uppercase',
+        letterSpacing: 0.3,
+        color: '#fff',
+        flex: 1,
+        minWidth: 0,
+      }}
+    >
+      {title}
+    </span>
     {right}
   </div>
 );
@@ -344,7 +576,11 @@ const SectionHead: React.FC<{ icon: string; title: string; right?: React.ReactNo
 const PL_PHASES: MacroPhase[] = ['endurance', 'strength', 'peak', 'competition', 'transition'];
 const BB_PHASES: BBMacroPhase[] = ['hypertrophy', 'strength', 'contest_prep', 'transition'];
 const PHASE_ICON: Record<MacroPhase, string> = {
-  endurance: '🏃', strength: '🏋️', peak: '⛰️', competition: '🏁', transition: '🧘',
+  endurance: '🏃',
+  strength: '🏋️',
+  peak: '⛰️',
+  competition: '🏁',
+  transition: '🧘',
 };
 const PL_VISUAL = PL_PHASE_VISUAL as Record<MacroPhase, { color: string; icon: string; label: string }>;
 const BB_VISUAL = BB_PHASE_VISUAL as Record<BBMacroPhase, { color: string; icon: string; label: string }>;
@@ -363,7 +599,7 @@ interface MacrocycleUiPrefs {
 const DEFAULT_UI_PREFS: MacrocycleUiPrefs = { density: 'comfortable', contrast: 'normal', showIcons: true };
 
 export function normalizeMacrocycleUiPrefs(value: unknown): MacrocycleUiPrefs {
-  const parsed = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const parsed = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
   return {
     density: parsed.density === 'compact' ? 'compact' : DEFAULT_UI_PREFS.density,
     contrast: parsed.contrast === 'high' ? 'high' : DEFAULT_UI_PREFS.contrast,
@@ -375,7 +611,9 @@ function loadUiPrefs(): MacrocycleUiPrefs {
   try {
     const parsed = JSON.parse(localStorage.getItem(UI_PREFS_KEY) || 'null');
     return normalizeMacrocycleUiPrefs(parsed);
-  } catch { return DEFAULT_UI_PREFS; }
+  } catch {
+    return DEFAULT_UI_PREFS;
+  }
 }
 
 /**
@@ -388,13 +626,15 @@ export function buildMacroSummary(src: Macrocycle | BBMacrocycle): string[] {
   lines.push(`🗓 Макроцикл: ${total} нед (${Math.round((total / 7) * 10) / 10} мес)`);
   for (const b of src.blocks) {
     const pct = Math.round((b.weeks / total) * 100);
-    const phaseLabel = 'cycleId' in b
-      ? (PHASE_LABEL_RU[b.phase as MacroPhase] ?? b.phase)
-      : (BB_PHASE_LABEL_RU[b.phase as BBMacroPhase] ?? b.phase);
-    const cycleInfo = 'cycleId' in b && b.cycleId
-      ? ` · цикл «${getCycleById(b.cycleId)?.meta.title ?? b.cycleId}»`
-      : '';
-    lines.push(`  ${phaseLabel}: нед ${b.weekOffset}–${b.weekOffset + b.weeks - 1} (${b.weeks} нед, ${pct}%)${cycleInfo}`);
+    const phaseLabel =
+      'cycleId' in b
+        ? (PHASE_LABEL_RU[b.phase as MacroPhase] ?? b.phase)
+        : (BB_PHASE_LABEL_RU[b.phase as BBMacroPhase] ?? b.phase);
+    const cycleInfo =
+      'cycleId' in b && b.cycleId ? ` · цикл «${getCycleById(b.cycleId)?.meta.title ?? b.cycleId}»` : '';
+    lines.push(
+      `  ${phaseLabel}: нед ${b.weekOffset}–${b.weekOffset + b.weeks - 1} (${b.weeks} нед, ${pct}%)${cycleInfo}`,
+    );
   }
   const comps = src.competitions ?? [];
   if (comps.length > 0) {
@@ -409,11 +649,7 @@ export function buildMacroSummary(src: Macrocycle | BBMacrocycle): string[] {
 
 /** HTML-экранирование пользовательского ввода (названия соревнований и т.п.) для печати. */
 function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 /** Экранирование значений ICS (запятая/точка с запятой/перевод строки). */
@@ -450,9 +686,10 @@ export function buildMacroIcs(src: Macrocycle | BBMacrocycle, reference?: Date |
     'CALSCALE:GREGORIAN',
   ];
   for (const b of src.blocks) {
-    const label = 'cycleId' in b
-      ? (PHASE_LABEL_RU[b.phase as MacroPhase] ?? b.phase)
-      : (BB_PHASE_LABEL_RU[b.phase as BBMacroPhase] ?? b.phase);
+    const label =
+      'cycleId' in b
+        ? (PHASE_LABEL_RU[b.phase as MacroPhase] ?? b.phase)
+        : (BB_PHASE_LABEL_RU[b.phase as BBMacroPhase] ?? b.phase);
     const ds = icsDate(macroWeekStartDate(b.weekOffset, reference));
     const de = icsDatePlusOne(macroWeekEndDate(b.weekOffset + b.weeks - 1, reference));
     if (!ds || !de) continue;
@@ -464,7 +701,7 @@ export function buildMacroIcs(src: Macrocycle | BBMacrocycle, reference?: Date |
       'END:VEVENT',
     );
   }
-  for (const c of (src.competitions ?? [])) {
+  for (const c of src.competitions ?? []) {
     const dd = c.date ? c.date.replace(/-/g, '') : icsDate(macroWeekEndDate(c.week, reference));
     if (!dd) continue;
     lines.push(
@@ -490,12 +727,14 @@ function addIcsDay(yyyymmdd: string): string {
 /** HTML-страница для печати макроцикла (фазы, циклы, соревнования, итог года). */
 export function buildMacroPrintHtml(src: Macrocycle | BBMacrocycle): string {
   const lines = buildMacroSummary(src);
-  const body = lines.map(l => escapeHtml(l)).join('\n');
-  return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Макроцикл — ${src.totalWeeks} нед</title>` +
+  const body = lines.map((l) => escapeHtml(l)).join('\n');
+  return (
+    `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Макроцикл — ${src.totalWeeks} нед</title>` +
     `<style>body{font-family:system-ui,-apple-system,sans-serif;padding:24px;color:#111;max-width:720px;margin:0 auto}` +
     `h1{font-size:18px;border-bottom:2px solid #00c853;padding-bottom:8px}` +
     `.l{font-size:13px;line-height:1.65;white-space:pre-wrap}` +
-    `</style></head><body><h1>🗓 Годовой макроцикл (${src.totalWeeks} нед)</h1><div class="l">${body}</div></body></html>`;
+    `</style></head><body><h1>🗓 Годовой макроцикл (${src.totalWeeks} нед)</h1><div class="l">${body}</div></body></html>`
+  );
 }
 
 /** Миграция storage: v1 → v2 (добавлен kind в массив блоков). */
@@ -520,11 +759,17 @@ function migrateStorage(raw: string | null): string | null {
       // поддерживает все эти версии, а новые поля должны сохраниться.
       const version = Number.isInteger(o.v) && o.v >= SCHEMA_VERSION ? o.v : SCHEMA_VERSION;
       const updated = JSON.stringify({ ...o, b, v: version });
-      try { localStorage.setItem(STORAGE_KEY, updated); } catch { /* ignore */ }
+      try {
+        localStorage.setItem(STORAGE_KEY, updated);
+      } catch {
+        /* ignore */
+      }
       return updated;
     }
     return raw;
-  } catch { return raw; }
+  } catch {
+    return raw;
+  }
 }
 
 interface Props {
@@ -548,7 +793,17 @@ interface Props {
   onEditMicrocycle?: (cycleId: string, weeks: number, phase: string, isBB: boolean, blockIdx?: number) => void;
 }
 
-export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, onApplyMacrocycle, onLevelChange, onGoalChange, storageKey, taperMode, onEditMicrocycle }) => {
+export const MacrocyclePanel: React.FC<Props> = ({
+  level,
+  goal,
+  onApplyCycle,
+  onApplyMacrocycle,
+  onLevelChange,
+  onGoalChange,
+  storageKey,
+  taperMode,
+  onEditMicrocycle,
+}) => {
   // Локальные редактируемые значения (если onLevelChange/onGoalChange не переданы — селекторы disabled)
   const [localLevel, setLocalLevel] = useState<string>(level);
   const [localGoal, setLocalGoal] = useState<'powerlifting' | 'bodybuilding' | 'general'>(goal);
@@ -565,13 +820,17 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
       const raw = localStorage.getItem(plKey);
       const migrated = migrateStorage(raw);
       return migrated ? deserializeMacro(migrated) : null;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   });
   const [bbMacro, setBbMacro] = useState<BBMacrocycle | null>(() => {
     try {
       const raw = localStorage.getItem(bbKey);
       return raw ? deserializeBbMacro(raw) : null;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   });
   const macroSerializedRef = useRef<string | null>(null);
   const bbSerializedRef = useRef<string | null>(null);
@@ -585,7 +844,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
   const [splitCycles, setSplitCycles] = useState<Array<{ cycleId: string; weeks: number }>>([
     { cycleId: '', weeks: 0 },
     { cycleId: '', weeks: 0 },
-  ]);  // Явное сохранение: кратковременный флеш «Сохранено» (автосохранение уже есть).
+  ]); // Явное сохранение: кратковременный флеш «Сохранено» (автосохранение уже есть).
   const [macroSavedFlash, setMacroSavedFlash] = useState(false);
   const [macroSaveError, setMacroSaveError] = useState(false);
   // Флеш «Сводка скопирована» / «Отправлено» (copyOrShareText outcome).
@@ -609,12 +868,19 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
   // Маркер текущей недели (1-индекс). По умолчанию неделя 1 = "сегодня" (начало макро).
   const [currentWeekIdx, setCurrentWeekIdx] = useState<number>(1);
   // Несколько соревнований: восстанавливаем из macro.competitions (если есть) или одиночное compWeek.
-  const [competitions, setCompetitions] = useState<CompetitionEvent[]>(macro?.competitions ?? bbMacro?.competitions ?? []);
+  const [competitions, setCompetitions] = useState<CompetitionEvent[]>(
+    macro?.competitions ?? bbMacro?.competitions ?? [],
+  );
   const [buildError, setBuildError] = useState<string | null>(null);
   // ⚙️ Сборка цикла ББ: индекс блока, выбранный сплит, недели фаз, собранный план.
   const [builderForBlock, setBuilderForBlock] = useState<number>(-1);
   const [builderSplit, setBuilderSplit] = useState<string>('');
-  const [builderWeeks, setBuilderWeeks] = useState<Record<BBMacroPhase, number>>({ hypertrophy: 0, strength: 0, contest_prep: 0, transition: 0 });
+  const [builderWeeks, setBuilderWeeks] = useState<Record<BBMacroPhase, number>>({
+    hypertrophy: 0,
+    strength: 0,
+    contest_prep: 0,
+    transition: 0,
+  });
   const [builderPlan, setBuilderPlan] = useState<{ plan: BBPlan; total: number; label: string } | null>(null);
   const [builderMsg, setBuilderMsg] = useState<string | null>(null);
   const [uiPrefs, setUiPrefs] = useState<MacrocycleUiPrefs>(loadUiPrefs);
@@ -630,43 +896,72 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
   const isCompact = uiPrefs.density === 'compact';
   const isHighContrast = uiPrefs.contrast === 'high';
   const cardStyle = { ...CARD, padding: isCompact ? 8 : 12 };
-  const levelOptions = ['beginner', 'novice', 'III-KMS', 'II-KMS', 'I-KMS', 'MS', 'intermediate', 'advanced', 'enhanced'];
-  const macroLevelRu = (v: string): string => ({
-    beginner: 'Новичок',
-    novice: 'Новичок',
-    intermediate: 'Средний',
-    advanced: 'Продвинутый',
-    enhanced: 'На курсе (продвинутый+)',
-    'III-KMS': 'III–КМС',
-    'II-KMS': 'II–КМС',
-    'I-KMS': 'I–КМС',
-    MS: 'МС',
-    'KMS-MS': 'КМС–МС',
-    elite: 'Элита',
-  } as Record<string, string>)[v] || v;
+  const levelOptions = [
+    'beginner',
+    'novice',
+    'III-KMS',
+    'II-KMS',
+    'I-KMS',
+    'MS',
+    'intermediate',
+    'advanced',
+    'enhanced',
+  ];
+  const macroLevelRu = (v: string): string =>
+    (
+      ({
+        beginner: 'Новичок',
+        novice: 'Новичок',
+        intermediate: 'Средний',
+        advanced: 'Продвинутый',
+        enhanced: 'На курсе (продвинутый+)',
+        'III-KMS': 'III–КМС',
+        'II-KMS': 'II–КМС',
+        'I-KMS': 'I–КМС',
+        MS: 'МС',
+        'KMS-MS': 'КМС–МС',
+        elite: 'Элита',
+      }) as Record<string, string>
+    )[v] || v;
   const levelLabel = effLevel ? macroLevelRu(effLevel) : 'Не выбран';
   const goalLabel = effGoal === 'powerlifting' ? 'Пауэрлифтинг' : effGoal === 'bodybuilding' ? 'Бодибилдинг' : 'Общее';
-  const focusLabel = trainingFocus === 'strength' ? 'Сила' : trainingFocus === 'endurance' ? 'Выносливость' : 'Гипертрофия';
+  const focusLabel =
+    trainingFocus === 'strength' ? 'Сила' : trainingFocus === 'endurance' ? 'Выносливость' : 'Гипертрофия';
   // 🔒 ОРИГИНАЛ ЦИКЛА: применение макроцикла с подгонкой недель под блоки
   // (растяжение/сжатие/повтор) допускается только по явному согласию пользователя.
   // Сам шаблон при этом не изменяется — строится производная раскладка.
   const macroFitChanges = useMemo(() => {
-    if (isBB || !macro) return [] as Array<{ blockIdx: number; cycleId: string; title: string; cycleWeeks: number; blockWeeks: number; weekFrom: number; weekTo: number }>;
+    if (isBB || !macro)
+      return [] as Array<{
+        blockIdx: number;
+        cycleId: string;
+        title: string;
+        cycleWeeks: number;
+        blockWeeks: number;
+        weekFrom: number;
+        weekTo: number;
+      }>;
     return macro.blocks.flatMap((block, blockIdx) => {
       if (block.kind !== 'SRC' || !block.cycleId) return [];
       const cycle = getCycleById(block.cycleId);
       if (!cycle) return [];
       const cycleWeeks = originalCycleWeeks(cycle);
       if (cycleWeeks === block.weeks) return [];
-      return [{
-        blockIdx, cycleId: block.cycleId, title: cycle.meta.title,
-        cycleWeeks, blockWeeks: block.weeks,
-        weekFrom: block.weekOffset, weekTo: block.weekOffset + block.weeks - 1,
-      }];
+      return [
+        {
+          blockIdx,
+          cycleId: block.cycleId,
+          title: cycle.meta.title,
+          cycleWeeks,
+          blockWeeks: block.weeks,
+          weekFrom: block.weekOffset,
+          weekTo: block.weekOffset + block.weeks - 1,
+        },
+      ];
     });
   }, [isBB, macro]);
   const [macroFitConsent, setMacroFitConsent] = useState(false);
-  const macroFitSignature = macroFitChanges.map(ch => `${ch.blockIdx}:${ch.cycleId}:${ch.blockWeeks}`).join('|');
+  const macroFitSignature = macroFitChanges.map((ch) => `${ch.blockIdx}:${ch.cycleId}:${ch.blockWeeks}`).join('|');
   useEffect(() => {
     setMacroFitConsent(false);
   }, [macroFitSignature]);
@@ -692,8 +987,8 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
         setCompetitions(restored?.competitions ?? []);
       }
       setSelectedBlockIdx(-1);
-       setEditWeeks({});
-       setEditBlockWeeks(null);
+      setEditWeeks({});
+      setEditBlockWeeks(null);
     } catch {
       setMacro(null);
       setBbMacro(null);
@@ -701,7 +996,11 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
   }, [isBB, plKey, bbKey]);
 
   useEffect(() => {
-    try { localStorage.setItem(UI_PREFS_KEY, JSON.stringify(uiPrefs)); } catch { /* ignore */ }
+    try {
+      localStorage.setItem(UI_PREFS_KEY, JSON.stringify(uiPrefs));
+    } catch {
+      /* ignore */
+    }
   }, [uiPrefs]);
   useAndroidBackHandler(activePopup !== null, () => setActivePopup(null));
   // Escape закрывает попап параметра; Tab/Shift+Tab циклически ходят только внутри него.
@@ -746,8 +1045,8 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
       const initial =
         activePopup === 'duration'
           ? popup.querySelector<HTMLElement>('input')
-          : popup.querySelector<HTMLElement>('.macrocycle-popup-options button.is-active') ??
-            popup.querySelector<HTMLElement>('.macrocycle-popup-options button');
+          : (popup.querySelector<HTMLElement>('.macrocycle-popup-options button.is-active') ??
+            popup.querySelector<HTMLElement>('.macrocycle-popup-options button'));
       (initial ?? focusableInPopup(popup)[0] ?? popup).focus();
       return;
     }
@@ -797,7 +1096,9 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
         macroSerializedRef.current = serialized;
         localStorage.setItem(plKey, serialized);
         window.dispatchEvent(new CustomEvent('he-pl-macrocycle-updated', { detail: serialized }));
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
   }, [macro, isBB, plKey]);
   useEffect(() => {
@@ -807,7 +1108,9 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
         bbSerializedRef.current = serialized;
         localStorage.setItem(bbKey, serialized);
         window.dispatchEvent(new CustomEvent('he-bb-macrocycle-updated', { detail: serialized }));
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
   }, [bbMacro, isBB, bbKey]);
 
@@ -824,8 +1127,8 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
       setCompWeek(restored.competitionWeek ?? 44);
       setCompetitions(restored.competitions ?? []);
       setSelectedBlockIdx(-1);
-       setEditWeeks({});
-       setEditBlockWeeks(null);
+      setEditWeeks({});
+      setEditBlockWeeks(null);
     };
     const syncBb = (raw?: string | null) => {
       const serialized = raw ?? localStorage.getItem(bbKey);
@@ -837,8 +1140,8 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
       setTrainingFocus(restored.trainingFocus);
       setCompetitions(restored.competitions ?? []);
       setSelectedBlockIdx(-1);
-       setEditWeeks({});
-       setEditBlockWeeks(null);
+      setEditWeeks({});
+      setEditBlockWeeks(null);
     };
     const onStorage = (event: StorageEvent) => {
       if (event.key === plKey) sync(event.newValue);
@@ -869,12 +1172,11 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
       // Недели стартов хранятся как АБСОЛЮТНЫЕ недели прошлой сборки. План строится
       // от «сегодня = неделя 1», поэтому перед сборкой пере-привязываем week к датам,
       // иначе старый старт уедет в прошлое и buildMacrocycleMulti упадёт.
-      const anchored = competitions.length > 0
-        ? reanchorCompetitionWeeks(competitions, isoToday())
-        : competitions;
+      const anchored = competitions.length > 0 ? reanchorCompetitionWeeks(competitions, isoToday()) : competitions;
       if (isBB) {
         const m = buildBbMacrocycle({
-          level: effLevel, totalWeeks,
+          level: effLevel,
+          totalWeeks,
           competitions: anchored.length > 0 ? anchored : undefined,
           trainingFocus,
         });
@@ -910,8 +1212,10 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
     if (!macro) return;
     const edits = PL_PHASES.map((phase: MacroPhase) => ({
       phase,
-      weeks: editWeeks[phase] ?? macro.blocks.filter(block => block.phase === phase).reduce((sum, block) => sum + block.weeks, 0),
-    })).filter(edit => edit.weeks > 0);
+      weeks:
+        editWeeks[phase] ??
+        macro.blocks.filter((block) => block.phase === phase).reduce((sum, block) => sum + block.weeks, 0),
+    })).filter((edit) => edit.weeks > 0);
     const next = rebalanceMacrocycle(macro, edits, { preserveTotalWeeks: false });
     setMacro(next);
     setTotalWeeks(next.totalWeeks);
@@ -966,7 +1270,12 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
     // M2 (аудит женского слоя): пол профиля — иначе селектор считает пол
     // неизвестным и не предлагает женские glute-сплиты (а на 5 днях раньше
     // отдавал «Женский Glute Focus» даже без пола).
-    const ranked = rankBBSplits({ level: effLevel, goal: 'hypertrophy' as any, daysPerWeek: profileTrainingDays(), sex: profilePeakDefaults().sex });
+    const ranked = rankBBSplits({
+      level: effLevel,
+      goal: 'hypertrophy' as any,
+      daysPerWeek: profileTrainingDays(),
+      sex: profilePeakDefaults().sex,
+    });
     setBuilderForBlock(blockIdx);
     setBuilderSplit(ranked[0]?.pattern.id ?? SPLIT_PATTERNS[0].id);
     setBuilderWeeks({ hypertrophy: 0, strength: 0, contest_prep: 0, transition: 0, [block.phase]: block.weeks });
@@ -978,9 +1287,12 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
     if (!bbMacro || builderForBlock < 0) return;
     const block = bbMacro.blocks[builderForBlock];
     if (!block) return;
-    const pattern = SPLIT_PATTERNS.find(p => p.id === builderSplit) ?? SPLIT_PATTERNS[0];
+    const pattern = SPLIT_PATTERNS.find((p) => p.id === builderSplit) ?? SPLIT_PATTERNS[0];
     const total = BB_PHASES.reduce((s, phase) => s + (builderWeeks[phase] || 0), 0);
-    if (total < 4) { setBuilderMsg('Суммарно нужно минимум 4 недели — добавьте недели фазам.'); return; }
+    if (total < 4) {
+      setBuilderMsg('Суммарно нужно минимум 4 недели — добавьте недели фазам.');
+      return;
+    }
     try {
       // Черновик = полная сборка BB-плана (~240 мс) — считаем в воркере.
       const draft = await autodraftBBPlanAsync({
@@ -996,24 +1308,35 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
       });
       // Синтезируем ББ-макроцикл из настроенных фаз → объём/RIR по фазам (Helms 2022).
       let offset = 1;
-      const phaseBlocks: BBMacrocycle['blocks'] = BB_PHASES
-        .filter(phase => (builderWeeks[phase] || 0) > 0)
-        .map(phase => {
+      const phaseBlocks: BBMacrocycle['blocks'] = BB_PHASES.filter((phase) => (builderWeeks[phase] || 0) > 0).map(
+        (phase) => {
           const weeks = builderWeeks[phase] || 0;
-          const b = { phase, weeks, weekOffset: offset, description: '', trainingFocus: (phase === 'contest_prep' ? 'endurance' : phase) as BBTrainingFocus };
+          const b = {
+            phase,
+            weeks,
+            weekOffset: offset,
+            description: '',
+            trainingFocus: (phase === 'contest_prep' ? 'endurance' : phase) as BBTrainingFocus,
+          };
           offset += weeks;
           return b;
-        });
-      const phaseMacro: BBMacrocycle = { totalWeeks: total, trainingFocus: block.trainingFocus ?? 'hypertrophy', blocks: phaseBlocks, rationale: [] };
+        },
+      );
+      const phaseMacro: BBMacrocycle = {
+        totalWeeks: total,
+        trainingFocus: block.trainingFocus ?? 'hypertrophy',
+        blocks: phaseBlocks,
+        rationale: [],
+      };
       let plan = applyMacrocycleToBBPlan(draft, phaseMacro);
       // 🎭 Пик-неделя (тапер ББ): единая система — применяем к последней неделе contest_prep.
       if (builderPeakWeek) {
-        const prepBlock = phaseBlocks.find(b => b.phase === 'contest_prep');
+        const prepBlock = phaseBlocks.find((b) => b.phase === 'contest_prep');
         const lastPrepWeek = prepBlock ? prepBlock.weekOffset + prepBlock.weeks - 1 : null;
         if (lastPrepWeek != null) {
           const pk = profilePeakDefaults();
           const category = normalizeContestCategory(builderCategory || pk.category, pk.sex);
-          const comp = (bbMacro?.competitions ?? []).find(c => c.id === block.competitionId);
+          const comp = (bbMacro?.competitions ?? []).find((c) => c.id === block.competitionId);
           const showDate = comp?.date ?? isoAddDays(isoToday(), Math.max(0, lastPrepWeek - 1) * 7);
           // База — конфиг из профиля (goals.bbPeakConfig): стратегии, специализация,
           // соревнования и главный старт переиспользуются единой системой.
@@ -1037,8 +1360,12 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
           plan = applyPeakWeekOverlayToBBPlan(plan, prepCfg, { weekNumber: lastPrepWeek });
         }
       }
-      const phasesLabel = phaseBlocks.map(b => `${BB_PHASE_LABEL_RU[b.phase]} ${b.weeks}н`).join(' → ');
-      setBuilderPlan({ plan, total, label: `${pattern.name} · ${phasesLabel}${builderPeakWeek && phaseBlocks.some(b => b.phase === 'contest_prep') ? ' · 🎭 пик-неделя' : ''}` });
+      const phasesLabel = phaseBlocks.map((b) => `${BB_PHASE_LABEL_RU[b.phase]} ${b.weeks}н`).join(' → ');
+      setBuilderPlan({
+        plan,
+        total,
+        label: `${pattern.name} · ${phasesLabel}${builderPeakWeek && phaseBlocks.some((b) => b.phase === 'contest_prep') ? ' · 🎭 пик-неделя' : ''}`,
+      });
       setBuilderMsg(null);
     } catch (error) {
       setBuilderMsg(`Ошибка сборки: ${(error as Error).message}`);
@@ -1047,7 +1374,11 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
   const sendCycleToManual = () => {
     if (!builderPlan) return;
     try {
-      const prog = createFromBuild(builderPlan.plan, { goal: 'hypertrophy', level: effLevel, title: 'Сборка цикла ББ: ' + builderPlan.label });
+      const prog = createFromBuild(builderPlan.plan, {
+        goal: 'hypertrophy',
+        level: effLevel,
+        title: 'Сборка цикла ББ: ' + builderPlan.label,
+      });
       applyToPlanner({ kind: 'program', label: builderPlan.label, data: { program: prog } });
       setBuilderMsg('✅ Передано в ручной конструктор — подтвердите в баннере «Калькулятор рекомендует».');
       setBuilderForBlock(-1);
@@ -1058,10 +1389,15 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
   const sendCycleToBbAuto = () => {
     if (!builderPlan) return;
     try {
-      localStorage.setItem('he_bb_plan_saved', JSON.stringify({ plan: builderPlan.plan, date: new Date().toISOString() }));
+      localStorage.setItem(
+        'he_bb_plan_saved',
+        JSON.stringify({ plan: builderPlan.plan, date: new Date().toISOString() }),
+      );
       window.dispatchEvent(new CustomEvent('he-bb-plan-saved'));
       setBuilderMsg('🚀 План передан в ББ-авто — откройте шаг «План».');
-    } catch { setBuilderMsg('Не удалось сохранить план в ББ-авто.'); }
+    } catch {
+      setBuilderMsg('Не удалось сохранить план в ББ-авто.');
+    }
   };
 
   // ── 🧩 Сборка года по конструкторам: каждый блок — своим конструктором ──
@@ -1077,7 +1413,9 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
       // Сохраняем сразу: подписчики he-annual-training-plan-updated (питание и др.)
       // и повторные сессии видят актуальную разметку, а не только память.
       setAnnualPlan(saveAnnualTrainingPlan(plan));
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }, [macro, bbMacro, isBB]);
   // Живое обновление: ручной конструктор вернул блок (completeAnnualBlockImport)
   // или другой экран изменил план → перечитать хранилище.
@@ -1090,7 +1428,9 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
     const onQuota = (e: Event) => {
       const bytes = (e as CustomEvent<{ bytes?: number }>).detail?.bytes ?? 0;
       const mb = (bytes / 1024 / 1024).toFixed(1);
-      setAnnualStatusNote(`⚠ План не сохранён — превышен лимит хранилища (~5 МБ, сейчас ${mb} МБ). Уменьшите год или соберите блоки по отдельности.`);
+      setAnnualStatusNote(
+        `⚠ План не сохранён — превышен лимит хранилища (~5 МБ, сейчас ${mb} МБ). Уменьшите год или соберите блоки по отдельности.`,
+      );
     };
     window.addEventListener('he-annual-training-plan-updated', onUpdated);
     window.addEventListener('he-annual-plan-quota-error', onQuota);
@@ -1102,11 +1442,15 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
 
   /** Пик-неделя по умолчанию для BB-блока: профиль (вес/пол/категория) +
    *  сохранённый bbPeakConfig; дата шоу из соревнования блока или оценка. */
-  const defaultPrepConfigForBlock = (startWeek: number, weeks: number, competitionId?: string): Record<string, unknown> => {
+  const defaultPrepConfigForBlock = (
+    startWeek: number,
+    weeks: number,
+    competitionId?: string,
+  ): Record<string, unknown> => {
     const pk = profilePeakDefaults();
     const category = normalizeContestCategory(pk.category, pk.sex);
     const src = currentMacroSource();
-    const comp = (src?.competitions ?? []).find(c => c.id === competitionId);
+    const comp = (src?.competitions ?? []).find((c) => c.id === competitionId);
     const lastWeek = startWeek + weeks - 1;
     const showDate = comp?.date ?? isoAddDays(isoToday(), Math.max(0, lastWeek - 1) * 7);
     const goals = (getProfile()?.settings as any)?.goals;
@@ -1131,7 +1475,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
    *  дефолтный из профиля (единая система bb-contest-prep). */
   const withDefaultPeakConfigs = (plan: AnnualTrainingPlan): AnnualTrainingPlan => ({
     ...plan,
-    blocks: plan.blocks.map(b => {
+    blocks: plan.blocks.map((b) => {
       if (b.ref.kind === 'BB' && b.config.peakWeek && !b.config.peakConfig) {
         return {
           ...b,
@@ -1147,7 +1491,10 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
 
   const applyAnnualConfig = (blockKey: string, patch: Partial<AnnualBlockConfig>) => {
     const plan = annualPlan;
-    if (!plan) { setAnnualStatusNote('⚠ Сначала постройте макроцикл'); return; }
+    if (!plan) {
+      setAnnualStatusNote('⚠ Сначала постройте макроцикл');
+      return;
+    }
     const next = saveAnnualTrainingPlan(setAnnualBlockConfig(plan, blockKey, patch));
     setAnnualPlan(next);
     setAnnualStatusNote('⚙️ Настройки блока сохранены — блок помечен устаревшим: пересоберите («⚙️ Собрать блок»)');
@@ -1176,34 +1523,57 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
 
   const applyAnnualKind = (blockKey: string, kind: AnnualBlockKind) => {
     const plan = annualPlan;
-    if (!plan) { setAnnualStatusNote('⚠ Сначала постройте макроцикл'); return; }
+    if (!plan) {
+      setAnnualStatusNote('⚠ Сначала постройте макроцикл');
+      return;
+    }
     const next = saveAnnualTrainingPlan(setAnnualBlockKind(plan, blockKey, kind));
     setAnnualPlan(next);
-    setAnnualStatusNote(`⚙️ Конструктор блока изменён на ${kind === 'PL' ? 'ПЛ' : kind === 'BB' ? 'ББ' : kind === 'ARM' ? '💪 Арм' : 'ручной'} — пересоберите блок`);
+    setAnnualStatusNote(
+      `⚙️ Конструктор блока изменён на ${kind === 'PL' ? 'ПЛ' : kind === 'BB' ? 'ББ' : kind === 'ARM' ? '💪 Арм' : 'ручной'} — пересоберите блок`,
+    );
   };
 
   // ➕ Кросс-направление: смена конструктора + конфиг атомарно (иначе повторный
   // saveAnnualTrainingPlan из замыкания затрёт предыдущую правку).
   const applyAnnualCross = (blockKey: string, kind: AnnualBlockKind, patch: Partial<AnnualBlockConfig>) => {
     const plan = annualPlan;
-    if (!plan) { setAnnualStatusNote('⚠ Сначала постройте макроцикл'); return; }
+    if (!plan) {
+      setAnnualStatusNote('⚠ Сначала постройте макроцикл');
+      return;
+    }
     let next = setAnnualBlockKind(plan, blockKey, kind);
     next = setAnnualBlockConfig(next, blockKey, patch);
     next = saveAnnualTrainingPlan(next);
     setAnnualPlan(next);
-    setAnnualStatusNote(`➕ Блок переключён на ${kind === 'PL' ? 'ПЛ (СРЦ-цикл)' : 'ББ (масса/сушка)'} и помечен устаревшим — «⚙️ Собрать блок»`);
+    setAnnualStatusNote(
+      `➕ Блок переключён на ${kind === 'PL' ? 'ПЛ (СРЦ-цикл)' : 'ББ (масса/сушка)'} и помечен устаревшим — «⚙️ Собрать блок»`,
+    );
   };
 
   // 📥 Импорт сохранённого плана ББ-авто (he_bb_plan_saved) в выбранный блок.
   const importBbSavedIntoBlock = (blockKey: string) => {
     try {
       const raw = localStorage.getItem('he_bb_plan_saved');
-      if (!raw) { setAnnualStatusNote('⚠ Нет сохранённого плана ББ-авто — соберите его в ББ-авто (шаг «План»), затем повторите'); return; }
+      if (!raw) {
+        setAnnualStatusNote('⚠ Нет сохранённого плана ББ-авто — соберите его в ББ-авто (шаг «План»), затем повторите');
+        return;
+      }
       const parsed = JSON.parse(raw);
-      if (!parsed || !parsed.plan) { setAnnualStatusNote('⚠ Сохранённый план ББ-авто пуст'); return; }
+      if (!parsed || !parsed.plan) {
+        setAnnualStatusNote('⚠ Сохранённый план ББ-авто пуст');
+        return;
+      }
       const plan = annualPlan;
-      if (!plan) { setAnnualStatusNote('⚠ Сначала постройте макроцикл'); return; }
-      const prog = createFromBuild(parsed.plan, { title: `Импорт ББ-авто в блок`, goal: 'hypertrophy', level: effLevel });
+      if (!plan) {
+        setAnnualStatusNote('⚠ Сначала постройте макроцикл');
+        return;
+      }
+      const prog = createFromBuild(parsed.plan, {
+        title: `Импорт ББ-авто в блок`,
+        goal: 'hypertrophy',
+        level: effLevel,
+      });
       const next = saveAnnualTrainingPlan(importProgramIntoAnnualBlock(plan, blockKey, prog));
       setAnnualPlan(next);
       setAnnualStatusNote('📥 План из ББ-авто импортирован в блок — статус «собран»');
@@ -1215,7 +1585,10 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
   // 🖨 Печать сводки годового плана по блокам (APK: .html в Documents + Share, web: окно печати).
   const printAnnualPlan = async () => {
     const plan = annualPlan;
-    if (!plan) { setAnnualStatusNote('⚠ Сначала постройте макроцикл'); return; }
+    if (!plan) {
+      setAnnualStatusNote('⚠ Сначала постройте макроцикл');
+      return;
+    }
     // ❤️ Кардио-сводка года (Этап 4): если кардио-циклы собраны по блокам (he_annual_cardio_cycles).
     const specs = annualCardioSpecs(plan);
     const cardioMap = loadAnnualCardioCycles();
@@ -1223,7 +1596,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
     const cycles: Record<string, ReturnType<typeof loadCardioCycles>[number]> = {};
     for (const s of specs) {
       const cid = cardioMap[s.blockKey];
-      const c = cid ? lib.find(x => x.id === cid) : undefined;
+      const c = cid ? lib.find((x) => x.id === cid) : undefined;
       if (c) cycles[s.blockKey] = c;
     }
     const cardioText = annualCardioText(specs, cycles);
@@ -1243,28 +1616,43 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
   const [scenarioCompare, setScenarioCompare] = useState<{ label: string; diffs: AnnualScenarioDiff[] } | null>(null);
   const snapshotAnnual = () => {
     const plan = annualPlan;
-    if (!plan) { setAnnualStatusNote('⚠ Сначала постройте макроцикл'); return; }
+    if (!plan) {
+      setAnnualStatusNote('⚠ Сначала постройте макроцикл');
+      return;
+    }
     setScenarioList(saveAnnualScenario(plan, `Снапшот ${plan.status} · ${plan.totalWeeks} нед`));
-    setScenarioNote(`📸 Снапшот сохранён (${ruCount(plan.blocks.filter(b => b.status === 'built').length, RU_BLOCKS)} собрано)`);
+    setScenarioNote(
+      `📸 Снапшот сохранён (${ruCount(plan.blocks.filter((b) => b.status === 'built').length, RU_BLOCKS)} собрано)`,
+    );
   };
   const compareScenario = (id: string) => {
     const current = annualPlan;
-    const other = loadAnnualScenarios().find(s => s.id === id);
-    if (!current || !other) { setScenarioNote('⚠ Снапшот не найден'); return; }
+    const other = loadAnnualScenarios().find((s) => s.id === id);
+    if (!current || !other) {
+      setScenarioNote('⚠ Снапшот не найден');
+      return;
+    }
     const { summary, diffs } = compareAnnualScenarios({ id, label: '', ts: 0, plan: current }, other);
     setScenarioCompare({ label: other.label, diffs });
     const first = diffs[0];
-    setScenarioNote(`⇄ ${other.label}: ${summary}${first ? ` · нед ${first.startWeek}: ${first.kindA ?? '—'}→${first.kindB ?? '—'} ${first.statusA ?? '—'}→${first.statusB ?? '—'}` : ''}`);
+    setScenarioNote(
+      `⇄ ${other.label}: ${summary}${first ? ` · нед ${first.startWeek}: ${first.kindA ?? '—'}→${first.kindB ?? '—'} ${first.statusA ?? '—'}→${first.statusB ?? '—'}` : ''}`,
+    );
   };
   const restoreScenario = (id: string) => {
     const restored = restoreAnnualScenario(id);
-    if (!restored) { setScenarioNote('⚠ Снапшот не найден'); return; }
+    if (!restored) {
+      setScenarioNote('⚠ Снапшот не найден');
+      return;
+    }
     // Ресинхронизация с текущей макро-разметкой (снапшот мог ссылаться на старую).
     const src = currentMacroSource();
     const plan = src ? syncAnnualPlan(restored, src) : restored;
     saveAnnualTrainingPlan(plan);
     setAnnualPlan(plan);
-    setScenarioNote(`📥 Снапшот восстановлен — ${ruAdjCount(plan.blocks.filter(b => b.status === 'built').length, RU_ADJ_BUILT, RU_BLOCKS)}, статус ${plan.status}`);
+    setScenarioNote(
+      `📥 Снапшот восстановлен — ${ruAdjCount(plan.blocks.filter((b) => b.status === 'built').length, RU_ADJ_BUILT, RU_BLOCKS)}, статус ${plan.status}`,
+    );
   };
   const dropScenario = (id: string) => setScenarioList(removeAnnualScenario(id));
 
@@ -1276,12 +1664,17 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
     if (sourceKey === targetKey) return;
     const next = saveAnnualTrainingPlan(cloneBlockConfigFrom(plan, targetKey, sourceKey));
     setAnnualPlan(next);
-    setAnnualStatusNote(`⧉ Настройки скопированы в блок «${next.blocks[selectedBlockIdx].ref.description ?? next.blocks[selectedBlockIdx].ref.phase}» — пересоберите`);
+    setAnnualStatusNote(
+      `⧉ Настройки скопированы в блок «${next.blocks[selectedBlockIdx].ref.description ?? next.blocks[selectedBlockIdx].ref.phase}» — пересоберите`,
+    );
   };
 
   const runAnnualBuild = (mode: 'all' | 'stale' | 'block' | 'export' | 'editor') => {
     const src = currentMacroSource();
-    if (!src) { setAnnualStatusNote('⚠ Сначала постройте макроцикл'); return; }
+    if (!src) {
+      setAnnualStatusNote('⚠ Сначала постройте макроцикл');
+      return;
+    }
     try {
       if (mode === 'editor') {
         const plan = annualPlan;
@@ -1309,16 +1702,23 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
       }
       if (mode === 'export') {
         const plan = loadAnnualTrainingPlan();
-        if (!plan || !plan.blocks.some(b => b.status === 'built' && b.result)) {
+        if (!plan || !plan.blocks.some((b) => b.status === 'built' && b.result)) {
           setAnnualStatusNote('⚠ Сначала соберите хотя бы один блок («📦 Собрать весь год» или «⚙️ Собрать блок»)');
           return;
         }
         const prog = composeAnnualProgram(plan);
-        if (!prog) { setAnnualStatusNote('⚠ Не удалось собрать программу года'); return; }
+        if (!prog) {
+          setAnnualStatusNote('⚠ Не удалось собрать программу года');
+          return;
+        }
         applyToPlanner({ kind: 'program', label: prog.meta.title, data: { program: prog } });
         // P1-1: несобранные блоки заполнены пустыми неделями — честно сообщаем.
-        const missing = plan.blocks.filter(b => b.status !== 'built')
-          .map(b => `«${b.ref.description ?? b.ref.phase}» (нед ${b.ref.startWeek}–${b.ref.startWeek + b.ref.weeks - 1})`);
+        const missing = plan.blocks
+          .filter((b) => b.status !== 'built')
+          .map(
+            (b) =>
+              `«${b.ref.description ?? b.ref.phase}» (нед ${b.ref.startWeek}–${b.ref.startWeek + b.ref.weeks - 1})`,
+          );
         const note = missing.length
           ? `✅ «${prog.meta.title}» передана в ручной конструктор · ⚠ блоки ${missing.join(', ')} не собраны — их недели пустые`
           : `✅ «${prog.meta.title}» передана в ручной конструктор — подтвердите в баннере «Калькулятор рекомендует»`;
@@ -1342,7 +1742,12 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
           ...armBuildOpts(plan, target.ref.blockKey),
         });
         const blocks = plan.blocks.map((b, i) => (i === selectedBlockIdx ? next : b));
-        plan = saveAnnualTrainingPlan({ ...plan, blocks, status: planStatusFromBlocks(blocks), updatedAt: new Date().toISOString() });
+        plan = saveAnnualTrainingPlan({
+          ...plan,
+          blocks,
+          status: planStatusFromBlocks(blocks),
+          updatedAt: new Date().toISOString(),
+        });
         setAnnualPlan(plan);
         if (next.status === 'built') {
           const warn = next.result?.warnings?.length ? ` · ⚠ ${next.result.warnings[0]}` : '';
@@ -1354,8 +1759,9 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
       }
       // п.21: «Собрать stale» — пересборка только устаревших/несобранных/ошибочных,
       // готовые built не пересобираются (дефолтное поведение buildAnnualPlan).
-      const staleBefore = mode === 'stale' ? plan.blocks.filter(b => b.status === 'stale').length : 0;
-      const unbuiltBefore = mode === 'stale' ? plan.blocks.filter(b => b.status === 'unbuilt' || b.status === 'error').length : 0;
+      const staleBefore = mode === 'stale' ? plan.blocks.filter((b) => b.status === 'stale').length : 0;
+      const unbuiltBefore =
+        mode === 'stale' ? plan.blocks.filter((b) => b.status === 'unbuilt' || b.status === 'error').length : 0;
       // ARM-блокам года — профиль/дисциплина через opts сборки (не в config:
       // иначе configHash меняется и блоки stale; fallback в движке — на его стороне).
       const outcome = buildAnnualPlan(plan, src, {
@@ -1369,9 +1775,11 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
       const parts = [`собрано +${outcome.built}`];
       if (outcome.skipped) parts.push(`готовых пропущено ${outcome.skipped}`);
       if (outcome.failed) parts.push(`ошибок ${outcome.failed}`);
-      setAnnualStatusNote(mode === 'stale'
-        ? `📦 Stale-блоки пересобраны: ${parts.join(' · ')}${staleBefore || unbuiltBefore ? ` (устарело ${staleBefore} · не собрано ${unbuiltBefore})` : ''}`
-        : `📦 Годовой план: ${parts.join(' · ')}${outcome.failed ? ` (первая: ${outcome.errors[0]?.message})` : ''}`);
+      setAnnualStatusNote(
+        mode === 'stale'
+          ? `📦 Stale-блоки пересобраны: ${parts.join(' · ')}${staleBefore || unbuiltBefore ? ` (устарело ${staleBefore} · не собрано ${unbuiltBefore})` : ''}`
+          : `📦 Годовой план: ${parts.join(' · ')}${outcome.failed ? ` (первая: ${outcome.errors[0]?.message})` : ''}`,
+      );
     } catch (e) {
       setAnnualStatusNote(`⚠ Сборка года: ${(e as Error).message}`);
     }
@@ -1398,7 +1806,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
         const cycles: Record<string, ReturnType<typeof loadCardioCycles>[number]> = {};
         for (const s of specs) {
           const cid = cardioMap[s.blockKey];
-          const c = cid ? lib.find(x => x.id === cid) : undefined;
+          const c = cid ? lib.find((x) => x.id === cid) : undefined;
           if (c) cycles[s.blockKey] = c;
         }
         const cardioText = annualCardioText(specs, cycles);
@@ -1406,7 +1814,9 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
           lines.push('', '❤️ Кардио-сводка года:', ...cardioText);
         }
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     const text = lines.join('\n');
     try {
       const outcome = await copyOrShareText(text, 'Макроцикл');
@@ -1452,7 +1862,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
   const buildWholeYearPlan = async (): Promise<{ plan: BBPlan; total: number; label: string } | null> => {
     if (!bbMacro) return null;
     const total = bbMacro.totalWeeks;
-    const pattern = SPLIT_PATTERNS.find(p => p.id === builderSplit) ?? SPLIT_PATTERNS[0];
+    const pattern = SPLIT_PATTERNS.find((p) => p.id === builderSplit) ?? SPLIT_PATTERNS[0];
     const draft = await autodraftBBPlanAsync({
       level: effLevel,
       goal: 'hypertrophy',
@@ -1472,7 +1882,11 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
     try {
       const built = await buildWholeYearPlan();
       if (!built) return;
-      const prog = createFromBuild(built.plan, { goal: 'hypertrophy', level: effLevel, title: 'Годовой план ББ: ' + built.label });
+      const prog = createFromBuild(built.plan, {
+        goal: 'hypertrophy',
+        level: effLevel,
+        title: 'Годовой план ББ: ' + built.label,
+      });
       applyToPlanner({ kind: 'program', label: built.label, data: { program: prog } });
       setYearNote('✅ Год отправлен в ручной конструктор — подтвердите в баннере «Калькулятор рекомендует».');
     } catch (error) {
@@ -1501,131 +1915,300 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
   return (
     <div className="macrocycle-panel">
       {/* Параметры */}
-      <div style={{ ...cardStyle, borderColor: isHighContrast ? 'rgba(255,255,255,0.14)' : 'var(--glass-border, rgba(255,255,255,0.09))' }}>
+      <div
+        style={{
+          ...cardStyle,
+          borderColor: isHighContrast ? 'rgba(255,255,255,0.14)' : 'var(--glass-border, rgba(255,255,255,0.09))',
+        }}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <div style={H}>🗓 Годовое планирование {isBB ? 'ББ' : 'ПЛ'}</div>
-          <button type="button" onClick={() => setShowUiPrefs(value => !value)} style={{ ...BTN_GHOST, minHeight: 44, padding: '5px 8px', fontSize: 10 }} aria-expanded={showUiPrefs}>
+          <button
+            type="button"
+            onClick={() => setShowUiPrefs((value) => !value)}
+            style={{ ...BTN_GHOST, minHeight: 44, padding: '5px 8px', fontSize: 10 }}
+            aria-expanded={showUiPrefs}
+          >
             ⚙ Вид
           </button>
         </div>
         {showUiPrefs && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6, marginBottom: 8, padding: 8, borderRadius: 8, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+              gap: 6,
+              marginBottom: 8,
+              padding: 8,
+              borderRadius: 8,
+              background: 'rgba(255,255,255,0.04)',
+              border: '1px solid rgba(255,255,255,0.08)',
+            }}
+          >
             <PopupSelect
               label="Плотность"
               value={uiPrefs.density}
               hint="Плотность карточек и отступов годового плана"
-              options={[{ id: 'comfortable', label: 'Комфортная' }, { id: 'compact', label: 'Компактная' }]}
-              onChange={v => setUiPrefs(prev => ({ ...prev, density: v === 'compact' ? 'compact' : 'comfortable' }))}
+              options={[
+                { id: 'comfortable', label: 'Комфортная' },
+                { id: 'compact', label: 'Компактная' },
+              ]}
+              onChange={(v) =>
+                setUiPrefs((prev) => ({ ...prev, density: v === 'compact' ? 'compact' : 'comfortable' }))
+              }
             />
             <PopupSelect
               label="Контраст"
               value={uiPrefs.contrast}
               hint="Контраст границ карточек годового плана"
-              options={[{ id: 'normal', label: 'Обычный' }, { id: 'high', label: 'Высокий' }]}
-              onChange={v => setUiPrefs(prev => ({ ...prev, contrast: v === 'high' ? 'high' : 'normal' }))}
+              options={[
+                { id: 'normal', label: 'Обычный' },
+                { id: 'high', label: 'Высокий' },
+              ]}
+              onChange={(v) => setUiPrefs((prev) => ({ ...prev, contrast: v === 'high' ? 'high' : 'normal' }))}
             />
-            <button type="button" role="switch" aria-checked={uiPrefs.showIcons} aria-label="Иконки фаз"
-              onClick={() => setUiPrefs(prev => ({ ...prev, showIcons: !prev.showIcons }))}
-              style={{ ...BTN_GHOST, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-                width: '100%', minHeight: 44, minWidth: 44, padding: '10px 12px', fontSize: 11, fontWeight: 700,
+            <button
+              type="button"
+              role="switch"
+              aria-checked={uiPrefs.showIcons}
+              aria-label="Иконки фаз"
+              onClick={() => setUiPrefs((prev) => ({ ...prev, showIcons: !prev.showIcons }))}
+              style={{
+                ...BTN_GHOST,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                width: '100%',
+                minHeight: 44,
+                minWidth: 44,
+                padding: '10px 12px',
+                fontSize: 11,
+                fontWeight: 700,
                 borderColor: uiPrefs.showIcons ? 'var(--accent-line, rgba(0,230,138,0.45))' : 'rgba(255,255,255,0.12)',
-                color: uiPrefs.showIcons ? 'var(--accent)' : 'var(--text, #fff)' }}>
+                color: uiPrefs.showIcons ? 'var(--accent)' : 'var(--text, #fff)',
+              }}
+            >
               <span>Иконки фаз</span>
               <span aria-hidden="true">{uiPrefs.showIcons ? '✓' : '○'}</span>
             </button>
           </div>
         )}
-        <div style={{ ...SMALL, marginBottom: 8 }}>{isBB
-          ? 'Последовательность фаз ББ: гипертрофия → сила → contest prep → переход. Клик по блоку → применить макроцикл.'
-          : 'Последовательность фаз ПЛ: выносливость → силовой → выход на пик → соревнования → переход. Клик по блоку → применить цикл.'}</div>
-        <div className="macrocycle-control-cards">
-          <button type="button" className="macrocycle-control-card" onClick={event => openControlPopup('level', event.currentTarget)}>
-            <span>🎓 Уровень спортсмена</span><strong>{levelLabel}</strong><small>Изменить</small>
-          </button>
-          <button type="button" className="macrocycle-control-card" onClick={event => openControlPopup('goal', event.currentTarget)}>
-            <span>🎯 Направление</span><strong>{goalLabel}</strong><small>Изменить</small>
-          </button>
-          <button type="button" className="macrocycle-control-card" onClick={event => openControlPopup('duration', event.currentTarget)}>
-            <span>🗓 Горизонт</span><strong>{ruCount(totalWeeks, RU_WEEKS)}</strong><small>Ввести значение</small>
-          </button>
-          {isBB && <button type="button" className="macrocycle-control-card" onClick={event => openControlPopup('focus', event.currentTarget)}>
-            <span>💪 Фокус ББ</span><strong>{focusLabel}</strong><small>Изменить</small>
-          </button>}
+        <div style={{ ...SMALL, marginBottom: 8 }}>
+          {isBB
+            ? 'Последовательность фаз ББ: гипертрофия → сила → contest prep → переход. Клик по блоку → применить макроцикл.'
+            : 'Последовательность фаз ПЛ: выносливость → силовой → выход на пик → соревнования → переход. Клик по блоку → применить цикл.'}
         </div>
-{activePopup && (
-          <div ref={popupRef} className="macrocycle-control-popup" role="dialog" aria-modal="true" aria-labelledby={CONTROL_POPUP_TITLE_ID} tabIndex={-1}>
+        <div className="macrocycle-control-cards">
+          <button
+            type="button"
+            className="macrocycle-control-card"
+            onClick={(event) => openControlPopup('level', event.currentTarget)}
+          >
+            <span>🎓 Уровень спортсмена</span>
+            <strong>{levelLabel}</strong>
+            <small>Изменить</small>
+          </button>
+          <button
+            type="button"
+            className="macrocycle-control-card"
+            onClick={(event) => openControlPopup('goal', event.currentTarget)}
+          >
+            <span>🎯 Направление</span>
+            <strong>{goalLabel}</strong>
+            <small>Изменить</small>
+          </button>
+          <button
+            type="button"
+            className="macrocycle-control-card"
+            onClick={(event) => openControlPopup('duration', event.currentTarget)}
+          >
+            <span>🗓 Горизонт</span>
+            <strong>{ruCount(totalWeeks, RU_WEEKS)}</strong>
+            <small>Ввести значение</small>
+          </button>
+          {isBB && (
+            <button
+              type="button"
+              className="macrocycle-control-card"
+              onClick={(event) => openControlPopup('focus', event.currentTarget)}
+            >
+              <span>💪 Фокус ББ</span>
+              <strong>{focusLabel}</strong>
+              <small>Изменить</small>
+            </button>
+          )}
+        </div>
+        {activePopup && (
+          <div
+            ref={popupRef}
+            className="macrocycle-control-popup"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={CONTROL_POPUP_TITLE_ID}
+            tabIndex={-1}
+          >
             <div className="macrocycle-control-popup__header">
-              <strong id={CONTROL_POPUP_TITLE_ID}>{activePopup === 'level' ? '🎓 Уровень спортсмена' : activePopup === 'goal' ? '🎯 Направление' : activePopup === 'duration' ? '🗓 Горизонт планирования' : '💪 Фокус ББ'}</strong>
-              <button type="button" aria-label="Закрыть" onClick={() => setActivePopup(null)}>✕</button>
+              <strong id={CONTROL_POPUP_TITLE_ID}>
+                {activePopup === 'level'
+                  ? '🎓 Уровень спортсмена'
+                  : activePopup === 'goal'
+                    ? '🎯 Направление'
+                    : activePopup === 'duration'
+                      ? '🗓 Горизонт планирования'
+                      : '💪 Фокус ББ'}
+              </strong>
+              <button type="button" aria-label="Закрыть" onClick={() => setActivePopup(null)}>
+                ✕
+              </button>
             </div>
-            {activePopup === 'level' && <div className="macrocycle-popup-options">
-              {levelOptions.map(option => <button type="button" key={option} className={option === effLevel ? 'is-active' : ''} onClick={() => { onLevelChange?.(option); setLocalLevel(option); setActivePopup(null); }}>{macroLevelRu(option)}</button>)}
-            </div>}
-            {activePopup === 'goal' && <div className="macrocycle-popup-options">
-              {(['powerlifting', 'bodybuilding', 'general'] as const).map(option => <button type="button" key={option} className={option === effGoal ? 'is-active' : ''} onClick={() => {
-                const v = option;
-                if (onGoalChange) onGoalChange(v);
-                else setLocalGoal(v);
-                // Сбросить cycleId/cycleIds в соревнованиях, не подходящих под новое направление.
-                const newWantStrength = v === 'powerlifting';
-                const newWantBB = v === 'bodybuilding';
-                const dropBad = (cid?: string): string | undefined => {
-                  if (!cid) return undefined;
-                  const cyc = getCycleById(cid);
-                  if (!cyc) return undefined;
-                  const nd = normalizeCycleDirection(cyc.meta.direction);
-                  if (newWantStrength && nd !== 'strength') return undefined;
-                  if (newWantBB && nd !== 'bodybuilding') return undefined;
-                  return cid;
-                };
-                setCompetitions(prev => prev.map(comp => {
-                  const cleanCycleIds = comp.cycleIds
-                    ? (comp.cycleIds.map(dropBad).filter((x): x is string => Boolean(x)))
-                    : undefined;
-                  const cleanCycleId = cleanCycleIds && cleanCycleIds.length > 0
-                    ? cleanCycleIds[0]
-                    : dropBad(comp.cycleId);
-                  return { ...comp, cycleId: cleanCycleId, cycleIds: cleanCycleIds && cleanCycleIds.length > 0 ? cleanCycleIds : undefined };
-                }));
-                setActivePopup(null);
-              }}>{option === 'powerlifting' ? 'Пауэрлифтинг' : option === 'bodybuilding' ? 'Бодибилдинг' : 'Общее'}</button>)}
-            </div>}
-            {activePopup === 'duration' && <label className="macrocycle-popup-input">Недель (12–104)
-              <input type="number" min={12} max={104} value={totalWeeks} onChange={e => { const value = Number(e.target.value); if (Number.isFinite(value)) setTotalWeeks(Math.max(12, Math.min(104, Math.round(value)))); }} />
-              <button type="button" onClick={() => setActivePopup(null)}>Готово</button>
-            </label>}
-            {activePopup === 'focus' && <div className="macrocycle-popup-options">
-              {(['hypertrophy', 'strength', 'endurance'] as BBTrainingFocus[]).map(option => <button type="button" key={option} className={option === trainingFocus ? 'is-active' : ''} onClick={() => { setTrainingFocus(option); setActivePopup(null); }}>{option === 'hypertrophy' ? 'Гипертрофия' : option === 'strength' ? 'Сила' : 'Выносливость / детализация'}</button>)}
-            </div>}
+            {activePopup === 'level' && (
+              <div className="macrocycle-popup-options">
+                {levelOptions.map((option) => (
+                  <button
+                    type="button"
+                    key={option}
+                    className={option === effLevel ? 'is-active' : ''}
+                    onClick={() => {
+                      onLevelChange?.(option);
+                      setLocalLevel(option);
+                      setActivePopup(null);
+                    }}
+                  >
+                    {macroLevelRu(option)}
+                  </button>
+                ))}
+              </div>
+            )}
+            {activePopup === 'goal' && (
+              <div className="macrocycle-popup-options">
+                {(['powerlifting', 'bodybuilding', 'general'] as const).map((option) => (
+                  <button
+                    type="button"
+                    key={option}
+                    className={option === effGoal ? 'is-active' : ''}
+                    onClick={() => {
+                      const v = option;
+                      if (onGoalChange) onGoalChange(v);
+                      else setLocalGoal(v);
+                      // Сбросить cycleId/cycleIds в соревнованиях, не подходящих под новое направление.
+                      const newWantStrength = v === 'powerlifting';
+                      const newWantBB = v === 'bodybuilding';
+                      const dropBad = (cid?: string): string | undefined => {
+                        if (!cid) return undefined;
+                        const cyc = getCycleById(cid);
+                        if (!cyc) return undefined;
+                        const nd = normalizeCycleDirection(cyc.meta.direction);
+                        if (newWantStrength && nd !== 'strength') return undefined;
+                        if (newWantBB && nd !== 'bodybuilding') return undefined;
+                        return cid;
+                      };
+                      setCompetitions((prev) =>
+                        prev.map((comp) => {
+                          const cleanCycleIds = comp.cycleIds
+                            ? comp.cycleIds.map(dropBad).filter((x): x is string => Boolean(x))
+                            : undefined;
+                          const cleanCycleId =
+                            cleanCycleIds && cleanCycleIds.length > 0 ? cleanCycleIds[0] : dropBad(comp.cycleId);
+                          return {
+                            ...comp,
+                            cycleId: cleanCycleId,
+                            cycleIds: cleanCycleIds && cleanCycleIds.length > 0 ? cleanCycleIds : undefined,
+                          };
+                        }),
+                      );
+                      setActivePopup(null);
+                    }}
+                  >
+                    {option === 'powerlifting' ? 'Пауэрлифтинг' : option === 'bodybuilding' ? 'Бодибилдинг' : 'Общее'}
+                  </button>
+                ))}
+              </div>
+            )}
+            {activePopup === 'duration' && (
+              <label className="macrocycle-popup-input">
+                Недель (12–104)
+                <input
+                  type="number"
+                  min={12}
+                  max={104}
+                  value={totalWeeks}
+                  onChange={(e) => {
+                    const value = Number(e.target.value);
+                    if (Number.isFinite(value)) setTotalWeeks(Math.max(12, Math.min(104, Math.round(value))));
+                  }}
+                />
+                <button type="button" onClick={() => setActivePopup(null)}>
+                  Готово
+                </button>
+              </label>
+            )}
+            {activePopup === 'focus' && (
+              <div className="macrocycle-popup-options">
+                {(['hypertrophy', 'strength', 'endurance'] as BBTrainingFocus[]).map((option) => (
+                  <button
+                    type="button"
+                    key={option}
+                    className={option === trainingFocus ? 'is-active' : ''}
+                    onClick={() => {
+                      setTrainingFocus(option);
+                      setActivePopup(null);
+                    }}
+                  >
+                    {option === 'hypertrophy'
+                      ? 'Гипертрофия'
+                      : option === 'strength'
+                        ? 'Сила'
+                        : 'Выносливость / детализация'}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
         {/* Менеджер соревнований (несколько) */}
-        <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
+        <div
+          style={{
+            marginTop: 10,
+            padding: 10,
+            borderRadius: 8,
+            background: 'rgba(255,255,255,0.02)',
+            border: '1px solid rgba(255,255,255,0.06)',
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>🏁 Соревнования ({competitions.length})</span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+              🏁 Соревнования ({competitions.length})
+            </span>
             <button
-               onClick={() => {
-                 const newId = 'comp_' + Date.now().toString(36);
-                 const usedWeeks = new Set(competitions.map(competition => competition.week));
-                  const lastCompetitionWeek = competitions.reduce(
-                    (latest, competition) => Math.max(latest, competition.week),
-                    compWeek,
+              onClick={() => {
+                const newId = 'comp_' + Date.now().toString(36);
+                const usedWeeks = new Set(competitions.map((competition) => competition.week));
+                const lastCompetitionWeek = competitions.reduce(
+                  (latest, competition) => Math.max(latest, competition.week),
+                  compWeek,
+                );
+                const preferredWeek = Math.min(totalWeeks, lastCompetitionWeek + 8);
+                const week =
+                  Array.from({ length: totalWeeks }, (_, index) => index + 1).find(
+                    (candidate) => candidate >= preferredWeek && !usedWeeks.has(candidate),
+                  ) ??
+                  Array.from({ length: totalWeeks }, (_, index) => index + 1).find(
+                    (candidate) => !usedWeeks.has(candidate),
                   );
-                  const preferredWeek = Math.min(totalWeeks, lastCompetitionWeek + 8);
-                 const week = Array.from({ length: totalWeeks }, (_, index) => index + 1)
-                   .find(candidate => candidate >= preferredWeek && !usedWeeks.has(candidate))
-                   ?? Array.from({ length: totalWeeks }, (_, index) => index + 1).find(candidate => !usedWeeks.has(candidate));
-                 const newComp: CompetitionEvent = {
-                   id: newId,
-                   name: 'Соревнование ' + (competitions.length + 1),
-                   week: week ?? 1,
+                const newComp: CompetitionEvent = {
+                  id: newId,
+                  name: 'Соревнование ' + (competitions.length + 1),
+                  week: week ?? 1,
                   priority: competitions.length === 0 ? 'A' : 'B',
                 };
                 setCompetitions([...competitions, newComp]);
               }}
-               style={{ ...BTN_GHOST, padding: '4px 10px', fontSize: 10, minHeight: 44 }}
-            >+ Добавить</button>
+              style={{ ...BTN_GHOST, padding: '4px 10px', fontSize: 10, minHeight: 44 }}
+            >
+              + Добавить
+            </button>
           </div>
           <div style={{ fontSize: 10, color: SMALL.color, marginBottom: 6 }}>
             {competitions.length === 0
@@ -1634,126 +2217,241 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
           </div>
           {competitions.length === 0 && (
             <div style={{ marginBottom: 6 }}>
-              <PopupNumber label="Неделя главного соревнования" value={compWeek} min={1} max={totalWeeks}
+              <PopupNumber
+                label="Неделя главного соревнования"
+                value={compWeek}
+                min={1}
+                max={totalWeeks}
                 hint={`Неделя соревнований в макроцикле (1–${totalWeeks}). Пик подстраивается автоматически.`}
-                onChange={v => setCompWeek(Number.isFinite(v) ? Math.max(1, Math.min(totalWeeks, Math.round(v))) : compWeek)} />
+                onChange={(v) =>
+                  setCompWeek(Number.isFinite(v) ? Math.max(1, Math.min(totalWeeks, Math.round(v))) : compWeek)
+                }
+              />
             </div>
           )}
           {competitions.map((c, i) => {
             // Фильтр циклов по направлению: powerlifting → strength, bodybuilding → bodybuilding, general → все.
             const wantStrength = effGoal === 'powerlifting';
             const wantBB = effGoal === 'bodybuilding';
-            const filteredCycles = LMS_CYCLES.filter(cyc => {
+            const filteredCycles = LMS_CYCLES.filter((cyc) => {
               const nd = normalizeCycleDirection(cyc.meta.direction);
               if (wantStrength) return nd === 'strength';
               if (wantBB) return nd === 'bodybuilding';
               return true; // general — все
             });
-            const setComp = (patch: Partial<CompetitionEvent>) => setCompetitions(competitions.map((cc, j) => j === i ? { ...cc, ...patch } : cc));
+            const setComp = (patch: Partial<CompetitionEvent>) =>
+              setCompetitions(competitions.map((cc, j) => (j === i ? { ...cc, ...patch } : cc)));
             // Список слотов циклов: cycleIds[] (новое) или [cycleId] (legacy); пусто → один слот «Авто».
-            const slots: string[] = c.cycleIds && c.cycleIds.length > 0
-              ? [...c.cycleIds]
-              : (c.cycleId ? [c.cycleId] : ['']);
-            const setSlot = (k: number, val: string) => setCompetitions(competitions.map((cc, j) => {
-              if (j !== i) return cc;
-              const cur = cc.cycleIds && cc.cycleIds.length > 0
-                ? [...cc.cycleIds]
-                : (cc.cycleId ? [cc.cycleId] : ['']);
-              cur[k] = val;
-              // Не выкидываем пустые слоты («Авто»): иначе после выбора цикла
-              // в одном слоте остальные строки схлопывались в одну.
-              const hasCycle = cur.some(x => Boolean(x));
-              return { ...cc, cycleIds: hasCycle ? cur : undefined, cycleId: cur.find(x => Boolean(x)) ?? undefined };
-            }));
-            const removeSlot = (k: number) => setCompetitions(competitions.map((cc, j) => {
-              if (j !== i) return cc;
-              const cur = (cc.cycleIds && cc.cycleIds.length > 0 ? [...cc.cycleIds] : (cc.cycleId ? [cc.cycleId] : []));
-              cur.splice(k, 1);
-              const cleaned = cur.filter((x): x is string => Boolean(x));
-              return { ...cc, cycleIds: cleaned.length > 0 ? cleaned : undefined, cycleId: cleaned[0] };
-            }));
+            const slots: string[] =
+              c.cycleIds && c.cycleIds.length > 0 ? [...c.cycleIds] : c.cycleId ? [c.cycleId] : [''];
+            const setSlot = (k: number, val: string) =>
+              setCompetitions(
+                competitions.map((cc, j) => {
+                  if (j !== i) return cc;
+                  const cur =
+                    cc.cycleIds && cc.cycleIds.length > 0 ? [...cc.cycleIds] : cc.cycleId ? [cc.cycleId] : [''];
+                  cur[k] = val;
+                  // Не выкидываем пустые слоты («Авто»): иначе после выбора цикла
+                  // в одном слоте остальные строки схлопывались в одну.
+                  const hasCycle = cur.some((x) => Boolean(x));
+                  return {
+                    ...cc,
+                    cycleIds: hasCycle ? cur : undefined,
+                    cycleId: cur.find((x) => Boolean(x)) ?? undefined,
+                  };
+                }),
+              );
+            const removeSlot = (k: number) =>
+              setCompetitions(
+                competitions.map((cc, j) => {
+                  if (j !== i) return cc;
+                  const cur = cc.cycleIds && cc.cycleIds.length > 0 ? [...cc.cycleIds] : cc.cycleId ? [cc.cycleId] : [];
+                  cur.splice(k, 1);
+                  const cleaned = cur.filter((x): x is string => Boolean(x));
+                  return { ...cc, cycleIds: cleaned.length > 0 ? cleaned : undefined, cycleId: cleaned[0] };
+                }),
+              );
             const cycleOptions = [
               { id: '', label: 'Авто', desc: 'Авто-подбор цикла под фазу пика' },
               // Сначала циклы с совпадающим уровнем, затем остальные (по алфавиту).
-              ...[...filteredCycles].sort((a, b) => {
-                const am = a.meta.level === effLevel ? 0 : 1;
-                const bm = b.meta.level === effLevel ? 0 : 1;
-                return am - bm || a.meta.title.localeCompare(b.meta.title, 'ru');
-              }).map(cyc => ({
-                id: cyc.meta.id,
-                label: cyc.meta.title,
-                desc: `${cyc.meta.level} · ${cyc.meta.sessionsPerWeek} д/нед · ${cyc.meta.weeks} нед · период «${periodLabelRu(cyc.meta.period)}»`,
-              })),
+              ...[...filteredCycles]
+                .sort((a, b) => {
+                  const am = a.meta.level === effLevel ? 0 : 1;
+                  const bm = b.meta.level === effLevel ? 0 : 1;
+                  return am - bm || a.meta.title.localeCompare(b.meta.title, 'ru');
+                })
+                .map((cyc) => ({
+                  id: cyc.meta.id,
+                  label: cyc.meta.title,
+                  desc: `${cyc.meta.level} · ${cyc.meta.sessionsPerWeek} д/нед · ${cyc.meta.weeks} нед · период «${periodLabelRu(cyc.meta.period)}»`,
+                })),
             ];
             const chosenCycles = slots.filter(Boolean).length || (c.cycleId ? 1 : 0);
             return (
-              <div key={c.id} style={{ marginBottom: 8, padding: 10, borderRadius: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+              <div
+                key={c.id}
+                style={{
+                  marginBottom: 8,
+                  padding: 10,
+                  borderRadius: 12,
+                  background: 'rgba(255,255,255,0.03)',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                }}
+              >
                 {/* Название + неделя (попап) + дублировать + удалить */}
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
-                  <input aria-label={`Название соревнования ${c.name}`} style={{ ...IN, flex: 1, padding: '4px 10px', fontSize: 12, minHeight: 44 }}
-                    value={c.name} placeholder="Название (например, «Первенство области»)"
-                    onChange={e => setComp({ name: e.target.value })} />
+                  <input
+                    aria-label={`Название соревнования ${c.name}`}
+                    style={{ ...IN, flex: 1, padding: '4px 10px', fontSize: 12, minHeight: 44 }}
+                    value={c.name}
+                    placeholder="Название (например, «Первенство области»)"
+                    onChange={(e) => setComp({ name: e.target.value })}
+                  />
                   <div style={{ width: 104, flexShrink: 0 }}>
-                    <PopupNumber label="Неделя" value={c.week} min={1} max={totalWeeks}
+                    <PopupNumber
+                      label="Неделя"
+                      value={c.week}
+                      min={1}
+                      max={totalWeeks}
                       hint={`Неделя соревнования в макроцикле (1–${totalWeeks}). При вводе даты неделя пересчитается автоматически.`}
-                      onChange={v => setComp({ week: Math.max(1, Math.min(totalWeeks, Math.round(v))), date: undefined })} />
+                      onChange={(v) =>
+                        setComp({ week: Math.max(1, Math.min(totalWeeks, Math.round(v))), date: undefined })
+                      }
+                    />
                   </div>
-                  <button aria-label={`Дублировать соревнование ${c.name}`} onClick={() => {
-                    const used = new Set(competitions.map(x => x.week));
-                    let w = Math.min(totalWeeks, c.week + 8);
-                    while (used.has(w) && w < totalWeeks) w += 1;
-                    if (used.has(w)) w = Array.from({ length: totalWeeks }, (_, i) => i + 1).find(x => !used.has(x)) ?? 1;
-                    const dup: CompetitionEvent = {
-                      ...c,
-                      id: 'comp_' + Date.now().toString(36) + '_dup',
-                      name: c.name + ' (копия)',
-                      week: w,
-                      date: undefined,
-                      priority: c.priority === 'A' ? 'B' : c.priority,
-                    };
-                    setCompetitions([...competitions, dup]);
-                  }}
-                    style={{ border: 'none', background: 'transparent', color: '#fff', cursor: 'pointer', fontSize: 14, padding: 4, minHeight: 44, minWidth: 44, flexShrink: 0 }}
-                    title="Дублировать соревнование">⧉</button>
-                  <button aria-label={`Удалить соревнование ${c.name}`} onClick={() => setCompetitions(competitions.filter((_, j) => j !== i))}
-                    style={{ border: 'none', background: 'transparent', color: '#ef4444', cursor: 'pointer', fontSize: 14, padding: 4, minHeight: 44, minWidth: 44, flexShrink: 0 }}
-                    title="Удалить соревнование">✕</button>
+                  <button
+                    aria-label={`Дублировать соревнование ${c.name}`}
+                    onClick={() => {
+                      const used = new Set(competitions.map((x) => x.week));
+                      let w = Math.min(totalWeeks, c.week + 8);
+                      while (used.has(w) && w < totalWeeks) w += 1;
+                      if (used.has(w))
+                        w = Array.from({ length: totalWeeks }, (_, i) => i + 1).find((x) => !used.has(x)) ?? 1;
+                      const dup: CompetitionEvent = {
+                        ...c,
+                        id: 'comp_' + Date.now().toString(36) + '_dup',
+                        name: c.name + ' (копия)',
+                        week: w,
+                        date: undefined,
+                        priority: c.priority === 'A' ? 'B' : c.priority,
+                      };
+                      setCompetitions([...competitions, dup]);
+                    }}
+                    style={{
+                      border: 'none',
+                      background: 'transparent',
+                      color: '#fff',
+                      cursor: 'pointer',
+                      fontSize: 14,
+                      padding: 4,
+                      minHeight: 44,
+                      minWidth: 44,
+                      flexShrink: 0,
+                    }}
+                    title="Дублировать соревнование"
+                  >
+                    ⧉
+                  </button>
+                  <button
+                    aria-label={`Удалить соревнование ${c.name}`}
+                    onClick={() => setCompetitions(competitions.filter((_, j) => j !== i))}
+                    style={{
+                      border: 'none',
+                      background: 'transparent',
+                      color: '#ef4444',
+                      cursor: 'pointer',
+                      fontSize: 14,
+                      padding: 4,
+                      minHeight: 44,
+                      minWidth: 44,
+                      flexShrink: 0,
+                    }}
+                    title="Удалить соревнование"
+                  >
+                    ✕
+                  </button>
                 </div>
                 {/* Дата → авто-расчёт недели */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                   <span style={{ fontSize: 10, color: '#fff', flexShrink: 0 }}>📅 Дата:</span>
-                  <input type="date" aria-label={`Дата соревнования ${c.name}`} value={c.date ?? ''}
-                    style={{ ...IN, flex: 1, padding: '4px 8px', fontSize: 11, minHeight: 44, color: c.date ? '#00e68a' : '#fff' }}
-                    onChange={e => {
+                  <input
+                    type="date"
+                    aria-label={`Дата соревнования ${c.name}`}
+                    value={c.date ?? ''}
+                    style={{
+                      ...IN,
+                      flex: 1,
+                      padding: '4px 8px',
+                      fontSize: 11,
+                      minHeight: 44,
+                      color: c.date ? '#00e68a' : '#fff',
+                    }}
+                    onChange={(e) => {
                       const d = e.target.value;
-                      if (!d) { setComp({ date: undefined }); return; }
-                      setComp({ date: d, week: Math.max(1, Math.min(totalWeeks, estimateCompetitionWeek(d, totalWeeks))) });
-                    }} />
+                      if (!d) {
+                        setComp({ date: undefined });
+                        return;
+                      }
+                      setComp({
+                        date: d,
+                        week: Math.max(1, Math.min(totalWeeks, estimateCompetitionWeek(d, totalWeeks))),
+                      });
+                    }}
+                  />
                   {c.date && <span style={{ fontSize: 10, color: '#00e68a', flexShrink: 0 }}>→ нед {c.week}</span>}
                 </div>
                 {/* ⏳ Обратный отсчёт до старта + дата недели */}
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8, fontSize: 10, color: '#fff' }}>
-                  <span>{(() => {
-                    const left = weeksUntilWeek(c.week, currentWeekIdx);
-                    if (left < 0) return '⏳ старт прошёл';
-                    if (left === 0) return '⏳ эта неделя — старт!';
-                    return `⏳ до старта: ${left} нед`;
-                  })()}</span>
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: 6,
+                    alignItems: 'center',
+                    marginBottom: 8,
+                    fontSize: 10,
+                    color: '#fff',
+                  }}
+                >
+                  <span>
+                    {(() => {
+                      const left = weeksUntilWeek(c.week, currentWeekIdx);
+                      if (left < 0) return '⏳ старт прошёл';
+                      if (left === 0) return '⏳ эта неделя — старт!';
+                      return `⏳ до старта: ${left} нед`;
+                    })()}
+                  </span>
                   <span>·</span>
                   <span>📅 {c.date ?? `~ ${formatMacroDate(macroWeekStartDate(c.week))}`}</span>
                 </div>
                 {/* Приоритет — сегментные чипы с цветами */}
-                <div role="radiogroup" aria-label={`Приоритет соревнования ${c.name}`} style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
-                  {(['A', 'B', 'C'] as const).map(p => {
+                <div
+                  role="radiogroup"
+                  aria-label={`Приоритет соревнования ${c.name}`}
+                  style={{ display: 'flex', gap: 4, marginBottom: 8 }}
+                >
+                  {(['A', 'B', 'C'] as const).map((p) => {
                     const v = COMPETITION_PRIORITY_VISUAL[p];
                     const active = c.priority === p;
                     return (
-                      <button key={p} type="button" role="radio" aria-checked={active} aria-label={`Приоритет ${p} — ${v.label}`}
+                      <button
+                        key={p}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        aria-label={`Приоритет ${p} — ${v.label}`}
                         onClick={() => setComp({ priority: p })}
-                        style={{ flex: 1, minHeight: 44, borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: 11, textAlign: 'center',
+                        style={{
+                          flex: 1,
+                          minHeight: 44,
+                          borderRadius: 10,
+                          cursor: 'pointer',
+                          fontWeight: 700,
+                          fontSize: 11,
+                          textAlign: 'center',
                           background: active ? v.color + '1f' : 'rgba(255,255,255,0.03)',
                           border: active ? `1px solid ${v.color}` : '1px solid rgba(255,255,255,0.08)',
-                          color: active ? v.color : '#fff' }}>
+                          color: active ? v.color : '#fff',
+                        }}
+                      >
                         {v.icon} {p} — {v.label}
                       </button>
                     );
@@ -1762,23 +2460,34 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                 {/* Циклы на пик (только A и B): карточки-попапы */}
                 {c.priority !== 'C' && (
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginBottom: 4,
+                      }}
+                    >
                       <span style={{ fontSize: 10, color: '#fff', fontWeight: 700 }}>
                         🔗 Циклы на пик: {chosenCycles} выбр.
                       </span>
-                      <button type="button"
+                      <button
+                        type="button"
                         onClick={() => {
                           // Добавить ещё один цикл (пустой = автоподбор).
                           // Неявная строка «Авто» становится явным слотом (''),
                           // иначе первый клик не давал видимого результата.
-                          const current = c.cycleIds && c.cycleIds.length > 0
-                            ? [...c.cycleIds]
-                            : (c.cycleId ? [c.cycleId] : ['']);
-                          setCompetitions(competitions.map((cc, j) => j === i ? { ...cc, cycleIds: [...current, ''] } : cc));
+                          const current =
+                            c.cycleIds && c.cycleIds.length > 0 ? [...c.cycleIds] : c.cycleId ? [c.cycleId] : [''];
+                          setCompetitions(
+                            competitions.map((cc, j) => (j === i ? { ...cc, cycleIds: [...current, ''] } : cc)),
+                          );
                         }}
                         style={{ ...BTN_GHOST, padding: '4px 10px', fontSize: 10, minHeight: 44 }}
                         title="Добавить ещё один цикл на пик"
-                      >+ Цикл</button>
+                      >
+                        + Цикл
+                      </button>
                     </div>
                     {slots.map((cid, k) => {
                       const sel = cid ? getCycleById(cid) : undefined;
@@ -1790,16 +2499,34 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                               label={`Цикл ${k + 1}${mismatch ? ' ⚠' : ''}`}
                               value={cid}
                               options={cycleOptions}
-                              hint={mismatch
-                                ? `Уровень выбранного цикла (${macroLevelRu(sel?.meta.level || '')}) не совпадает с уровнем ${macroLevelRu(effLevel)}.`
-                                : 'Цикл для под-фазы пика соревнования. «Авто» — подбор по фазе и уровню.'}
-                              onChange={v => setSlot(k, v)}
+                              hint={
+                                mismatch
+                                  ? `Уровень выбранного цикла (${macroLevelRu(sel?.meta.level || '')}) не совпадает с уровнем ${macroLevelRu(effLevel)}.`
+                                  : 'Цикл для под-фазы пика соревнования. «Авто» — подбор по фазе и уровню.'
+                              }
+                              onChange={(v) => setSlot(k, v)}
                             />
                           </div>
                           {slots.length > 1 && (
-                            <button aria-label={`Удалить цикл ${k + 1}`} onClick={() => removeSlot(k)}
-                              style={{ border: 'none', background: 'transparent', color: '#ef4444', cursor: 'pointer', fontSize: 11, padding: 2, minHeight: 44, minWidth: 44, lineHeight: 1, flexShrink: 0 }}
-                              title="Удалить цикл">✕</button>
+                            <button
+                              aria-label={`Удалить цикл ${k + 1}`}
+                              onClick={() => removeSlot(k)}
+                              style={{
+                                border: 'none',
+                                background: 'transparent',
+                                color: '#ef4444',
+                                cursor: 'pointer',
+                                fontSize: 11,
+                                padding: 2,
+                                minHeight: 44,
+                                minWidth: 44,
+                                lineHeight: 1,
+                                flexShrink: 0,
+                              }}
+                              title="Удалить цикл"
+                            >
+                              ✕
+                            </button>
                           )}
                         </div>
                       );
@@ -1812,8 +2539,29 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
         </div>
 
         <div className="macrocycle-actions" style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-          <button onClick={build} style={BTN}>Построить макроцикл</button>
-          {(isBB ? bbMacro : macro) && <button onClick={() => { if (isBB) { setBbMacro(null); try { localStorage.removeItem(bbKey); } catch {} } else { setMacro(null); try { localStorage.removeItem(plKey); } catch {} } }} style={BTN_GHOST}>Сбросить</button>}
+          <button onClick={build} style={BTN}>
+            Построить макроцикл
+          </button>
+          {(isBB ? bbMacro : macro) && (
+            <button
+              onClick={() => {
+                if (isBB) {
+                  setBbMacro(null);
+                  try {
+                    localStorage.removeItem(bbKey);
+                  } catch {}
+                } else {
+                  setMacro(null);
+                  try {
+                    localStorage.removeItem(plKey);
+                  } catch {}
+                }
+              }}
+              style={BTN_GHOST}
+            >
+              Сбросить
+            </button>
+          )}
         </div>
         {competitionValidation && (
           <div role="alert" style={{ marginTop: 8, color: '#fca5a5', fontSize: 11 }}>
@@ -1830,91 +2578,191 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
       {/* Таймлайн */}
       {(isBB ? bbMacro : macro) && (
         <div style={CARD}>
-          <div style={H}>📅 Таймлайн ({(isBB ? bbMacro!.totalWeeks : macro!.totalWeeks)} нед)</div>
+          <div style={H}>📅 Таймлайн ({isBB ? bbMacro!.totalWeeks : macro!.totalWeeks} нед)</div>
           {/* 🔔 «Что тренировать сегодня»: активный блок + ближайший старт + быстрые действия */}
           {(() => {
             const src = isBB ? bbMacro! : macro!;
-            const blockIdx = src.blocks.findIndex(b => currentWeekIdx >= b.weekOffset && currentWeekIdx < b.weekOffset + b.weeks);
+            const blockIdx = src.blocks.findIndex(
+              (b) => currentWeekIdx >= b.weekOffset && currentWeekIdx < b.weekOffset + b.weeks,
+            );
             const block = blockIdx >= 0 ? src.blocks[blockIdx] : null;
-            const nextComp = (src.competitions ?? []).filter(c => c.week >= currentWeekIdx).sort((a, b) => a.week - b.week)[0];
+            const nextComp = (src.competitions ?? [])
+              .filter((c) => c.week >= currentWeekIdx)
+              .sort((a, b) => a.week - b.week)[0];
             const blockLabel = block
-              ? ('cycleId' in block
-                  ? (PHASE_LABEL_RU[block.phase as MacroPhase] ?? block.phase)
-                  : (BB_PHASE_LABEL_RU[block.phase as BBMacroPhase] ?? block.phase))
+              ? 'cycleId' in block
+                ? (PHASE_LABEL_RU[block.phase as MacroPhase] ?? block.phase)
+                : (BB_PHASE_LABEL_RU[block.phase as BBMacroPhase] ?? block.phase)
               : null;
-            const cycleTitle = block && 'cycleId' in block && block.cycleId
-              ? (getCycleById(block.cycleId)?.meta.title ?? block.cycleId)
-              : null;
+            const cycleTitle =
+              block && 'cycleId' in block && block.cycleId
+                ? (getCycleById(block.cycleId)?.meta.title ?? block.cycleId)
+                : null;
             // 🧠 Готовность недели к старту (мини-тренерский score): ближе к старту —
             // выше готовность в зоне пика; после старта — пост-восстановление.
             const compWeek = nextComp?.week ?? null;
             const weeksLeft = compWeek != null ? compWeek - currentWeekIdx : null;
-            const pastComp = (src.competitions ?? []).filter(c => c.week < currentWeekIdx).sort((a, b) => b.week - a.week)[0];
+            const pastComp = (src.competitions ?? [])
+              .filter((c) => c.week < currentWeekIdx)
+              .sort((a, b) => b.week - a.week)[0];
             const isPostMeet = pastComp != null && compWeek == null;
-            const readiness = compWeek == null
-              ? (isPostMeet ? { score: 70, label: '🔄 пост-старт восстановление' } : null)
-              : (weeksLeft ?? 99) === 0
-                ? { score: 100, label: '🏁 Старт сегодня — пик формы' }
-                : (weeksLeft ?? 99) <= 2
-                  ? { score: 92, label: '📉 Тапер — разгрузка к пику' }
-                  : (weeksLeft ?? 99) <= 4
-                    ? { score: 85, label: '🎯 Пик-блок — готовность растёт' }
-                    : { score: 75, label: '✅ База/подготовка' };
-            const rdColor = readiness ? (readiness.score >= 90 ? '#22c55e' : readiness.score >= 80 ? '#eab308' : '#93c5fd') : '#fff';
+            const readiness =
+              compWeek == null
+                ? isPostMeet
+                  ? { score: 70, label: '🔄 пост-старт восстановление' }
+                  : null
+                : (weeksLeft ?? 99) === 0
+                  ? { score: 100, label: '🏁 Старт сегодня — пик формы' }
+                  : (weeksLeft ?? 99) <= 2
+                    ? { score: 92, label: '📉 Тапер — разгрузка к пику' }
+                    : (weeksLeft ?? 99) <= 4
+                      ? { score: 85, label: '🎯 Пик-блок — готовность растёт' }
+                      : { score: 75, label: '✅ База/подготовка' };
+            const rdColor = readiness
+              ? readiness.score >= 90
+                ? '#22c55e'
+                : readiness.score >= 80
+                  ? '#eab308'
+                  : '#93c5fd'
+              : '#fff';
             return (
-              <div style={{ marginBottom: 8, padding: 10, borderRadius: 12, background: 'rgba(0,230,138,0.05)', border: '1px solid rgba(0,230,138,0.18)' }} className="macrocycle-today-card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
+              <div
+                style={{
+                  marginBottom: 8,
+                  padding: 10,
+                  borderRadius: 12,
+                  background: 'rgba(0,230,138,0.05)',
+                  border: '1px solid rgba(0,230,138,0.18)',
+                }}
+                className="macrocycle-today-card"
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                    marginBottom: 4,
+                  }}
+                >
                   <div style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>
                     🔔 Сегодня — нед {currentWeekIdx} ({formatMacroDate(macroWeekStartDate(currentWeekIdx))})
                   </div>
                   {readiness && (
-                    <span title={readiness.label} style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 8, background: rdColor + '18', border: `1px solid ${rdColor}44`, color: rdColor }}>
+                    <span
+                      title={readiness.label}
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 800,
+                        padding: '2px 8px',
+                        borderRadius: 8,
+                        background: rdColor + '18',
+                        border: `1px solid ${rdColor}44`,
+                        color: rdColor,
+                      }}
+                    >
                       🧠 готовность {readiness.score}% · {readiness.label}
                     </span>
                   )}
                 </div>
                 <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.5 }}>
-                  {blockLabel ? `Фаза: ${blockLabel}${cycleTitle ? ` · цикл «${cycleTitle}»` : ''}` : 'Макроцикл ещё не покрывает эту неделю'}
-                  {nextComp ? ` · ⏳ до старта «${nextComp.name}»: ${Math.max(0, nextComp.week - currentWeekIdx)} нед` : ''}
+                  {blockLabel
+                    ? `Фаза: ${blockLabel}${cycleTitle ? ` · цикл «${cycleTitle}»` : ''}`
+                    : 'Макроцикл ещё не покрывает эту неделю'}
+                  {nextComp
+                    ? ` · ⏳ до старта «${nextComp.name}»: ${Math.max(0, nextComp.week - currentWeekIdx)} нед`
+                    : ''}
                 </div>
                 {block && blockIdx >= 0 && (
                   <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                    {isBB
-                      ? <>
-                          <button type="button" onClick={() => openBuilder(blockIdx)} style={{ ...BTN_GHOST, fontSize: 10, padding: '6px 10px', minHeight: 44 }}>⚙️ Собрать этот блок</button>
-                          <button type="button" onClick={() => onEditMicrocycle?.('', block.weeks, block.phase, true, blockIdx)} style={{ ...BTN_GHOST, fontSize: 10, padding: '6px 10px', minHeight: 44, marginLeft: 8 }}>✏️ Редактировать микроцикл</button>
-                        </>
-                      : ('cycleId' in block && block.cycleId
-                          ? <>
-                              <button type="button" onClick={() => applyBlock(blockIdx)} style={{ ...BTN_GHOST, fontSize: 10, padding: '6px 10px', minHeight: 44 }}>✓ Применить цикл</button>
-                              <button type="button" onClick={() => onEditMicrocycle?.(block.cycleId as string, block.weeks, block.phase, false, blockIdx)} style={{ ...BTN_GHOST, fontSize: 10, padding: '6px 10px', minHeight: 44, marginLeft: 8 }}>✏️ Редактировать микроцикл</button>
-                            </>
-                          : null)}
+                    {isBB ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openBuilder(blockIdx)}
+                          style={{ ...BTN_GHOST, fontSize: 10, padding: '6px 10px', minHeight: 44 }}
+                        >
+                          ⚙️ Собрать этот блок
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onEditMicrocycle?.('', block.weeks, block.phase, true, blockIdx)}
+                          style={{ ...BTN_GHOST, fontSize: 10, padding: '6px 10px', minHeight: 44, marginLeft: 8 }}
+                        >
+                          ✏️ Редактировать микроцикл
+                        </button>
+                      </>
+                    ) : 'cycleId' in block && block.cycleId ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => applyBlock(blockIdx)}
+                          style={{ ...BTN_GHOST, fontSize: 10, padding: '6px 10px', minHeight: 44 }}
+                        >
+                          ✓ Применить цикл
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onEditMicrocycle?.(block.cycleId as string, block.weeks, block.phase, false, blockIdx)
+                          }
+                          style={{ ...BTN_GHOST, fontSize: 10, padding: '6px 10px', minHeight: 44, marginLeft: 8 }}
+                        >
+                          ✏️ Редактировать микроцикл
+                        </button>
+                      </>
+                    ) : null}
                   </div>
                 )}
               </div>
             );
           })()}
           {/* Карточки блоков года (в несколько строк, не ужимаются) + маркер текущей недели */}
-          <div className="macrocycle-week-cards" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(172px, 1fr))', gap: 8, marginBottom: 4 }}>
+          <div
+            className="macrocycle-week-cards"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(172px, 1fr))',
+              gap: 8,
+              marginBottom: 4,
+            }}
+          >
             {(isBB ? bbMacro!.blocks : macro!.blocks).map((b: MacroBlock | BBMacroBlock, i: number) => {
               const src = isBB ? bbMacro! : macro!;
               const isSel = selectedBlockIdx === i;
               const isCompBlock = b.phase === 'competition' || b.phase === 'contest_prep';
-              const compForThisBlock = isCompBlock && b.competitionId
-                ? src.competitions?.find(c => c.id === b.competitionId)
-                : undefined;
-              const isCompWeek = 'competitionWeek' in src && src.competitionWeek != null && src.competitionWeek >= b.weekOffset && src.competitionWeek < b.weekOffset + b.weeks;
+              const compForThisBlock =
+                isCompBlock && b.competitionId ? src.competitions?.find((c) => c.id === b.competitionId) : undefined;
+              const isCompWeek =
+                'competitionWeek' in src &&
+                src.competitionWeek != null &&
+                src.competitionWeek >= b.weekOffset &&
+                src.competitionWeek < b.weekOffset + b.weeks;
               const isComp = isCompBlock || isCompWeek;
-               const phaseVisual = isBB ? BB_VISUAL[b.phase as BBMacroPhase] : PL_VISUAL[b.phase as MacroPhase];
-               const phaseColor = phaseVisual?.color ?? (isBB ? BB_PHASE_COLOR[b.phase as BBMacroPhase] : PHASE_COLOR[b.phase as MacroPhase]) ?? '#888';
-               const phaseLabel = phaseVisual?.label ?? (isBB ? BB_PHASE_LABEL_RU[b.phase as BBMacroPhase] : PHASE_LABEL_RU[b.phase as MacroPhase]) ?? b.phase;
-               const phaseIcon = phaseVisual?.icon ?? (isBB ? BB_PHASE_ICON[b.phase as BBMacroPhase] : PHASE_ICON[b.phase as MacroPhase]) ?? '';
-              const cycTitle = 'cycleId' in b && b.cycleId
-                ? (getCycleById(b.cycleId)?.meta.title ?? b.cycleId)
-                : ('trainingFocus' in b && b.trainingFocus
-                  ? (b.trainingFocus === 'strength' ? 'Сила' : b.trainingFocus === 'endurance' ? 'Выносливость' : 'Гипертрофия')
-                  : null);
+              const phaseVisual = isBB ? BB_VISUAL[b.phase as BBMacroPhase] : PL_VISUAL[b.phase as MacroPhase];
+              const phaseColor =
+                phaseVisual?.color ??
+                (isBB ? BB_PHASE_COLOR[b.phase as BBMacroPhase] : PHASE_COLOR[b.phase as MacroPhase]) ??
+                '#888';
+              const phaseLabel =
+                phaseVisual?.label ??
+                (isBB ? BB_PHASE_LABEL_RU[b.phase as BBMacroPhase] : PHASE_LABEL_RU[b.phase as MacroPhase]) ??
+                b.phase;
+              const phaseIcon =
+                phaseVisual?.icon ??
+                (isBB ? BB_PHASE_ICON[b.phase as BBMacroPhase] : PHASE_ICON[b.phase as MacroPhase]) ??
+                '';
+              const cycTitle =
+                'cycleId' in b && b.cycleId
+                  ? (getCycleById(b.cycleId)?.meta.title ?? b.cycleId)
+                  : 'trainingFocus' in b && b.trainingFocus
+                    ? b.trainingFocus === 'strength'
+                      ? 'Сила'
+                      : b.trainingFocus === 'endurance'
+                        ? 'Выносливость'
+                        : 'Гипертрофия'
+                    : null;
               const isCurrent = currentWeekIdx >= b.weekOffset && currentWeekIdx < b.weekOffset + b.weeks;
               return (
                 <div
@@ -1923,7 +2771,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                   role="button"
                   tabIndex={0}
                   aria-label={`${phaseLabel}: недели ${b.weekOffset}-${b.weekOffset + b.weeks - 1}${cycTitle ? ` · ${cycTitle}` : ''}`}
-                  onKeyDown={event => {
+                  onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault();
                       setSelectedBlockIdx(i);
@@ -1932,8 +2780,15 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                   className="macrocycle-week-card"
                   style={{
                     background: `linear-gradient(180deg, ${phaseColor}30, ${phaseColor}10)`,
-                    border: isSel ? `1.5px solid ${phaseColor}` : isCurrent ? `1px solid #fff` : `1px solid ${phaseColor}40`,
-                    borderRadius: 12, cursor: 'pointer', padding: '8px 10px', position: 'relative',
+                    border: isSel
+                      ? `1.5px solid ${phaseColor}`
+                      : isCurrent
+                        ? `1px solid #fff`
+                        : `1px solid ${phaseColor}40`,
+                    borderRadius: 12,
+                    cursor: 'pointer',
+                    padding: '8px 10px',
+                    position: 'relative',
                     boxShadow: isSel ? `0 3px 14px ${phaseColor}40` : 'none',
                     outline: isCurrent ? '1.5px solid rgba(255,255,255,0.28)' : 'none',
                   }}
@@ -1941,19 +2796,76 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                     {uiPrefs.showIcons && <span style={{ fontSize: 14 }}>{phaseIcon}</span>}
-                    <span style={{ fontSize: 11, fontWeight: 800, color: phaseColor, flex: 1, minWidth: 0, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{phaseLabel}</span>
-                    {isComp && <span aria-label={compForThisBlock ? `Соревнование ${compForThisBlock.name}, приоритет ${compForThisBlock.priority}` : 'Соревновательный блок'} className="macrocycle-competition-badge" style={{ fontSize: 10, lineHeight: 1, color: compForThisBlock ? COMPETITION_PRIORITY_VISUAL[compForThisBlock.priority].color : '#ef4444', flexShrink: 0 }} title={compForThisBlock?.name}>{compForThisBlock ? COMPETITION_PRIORITY_VISUAL[compForThisBlock.priority].icon : '🏁'}<b>{compForThisBlock?.priority ?? ''}</b></span>}
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: phaseColor,
+                        flex: 1,
+                        minWidth: 0,
+                        overflowWrap: 'anywhere',
+                        wordBreak: 'break-word',
+                      }}
+                    >
+                      {phaseLabel}
+                    </span>
+                    {isComp && (
+                      <span
+                        aria-label={
+                          compForThisBlock
+                            ? `Соревнование ${compForThisBlock.name}, приоритет ${compForThisBlock.priority}`
+                            : 'Соревновательный блок'
+                        }
+                        className="macrocycle-competition-badge"
+                        style={{
+                          fontSize: 10,
+                          lineHeight: 1,
+                          color: compForThisBlock
+                            ? COMPETITION_PRIORITY_VISUAL[compForThisBlock.priority].color
+                            : '#ef4444',
+                          flexShrink: 0,
+                        }}
+                        title={compForThisBlock?.name}
+                      >
+                        {compForThisBlock ? COMPETITION_PRIORITY_VISUAL[compForThisBlock.priority].icon : '🏁'}
+                        <b>{compForThisBlock?.priority ?? ''}</b>
+                      </span>
+                    )}
                   </div>
                   {cycTitle && (
-                    <div style={{ fontSize: 10.5, fontWeight: 700, color: '#fff', lineHeight: 1.35, marginBottom: 4, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                    <div
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        color: '#fff',
+                        lineHeight: 1.35,
+                        marginBottom: 4,
+                        overflowWrap: 'anywhere',
+                        wordBreak: 'break-word',
+                      }}
+                    >
                       {cycTitle}
                     </div>
                   )}
                   <div style={{ fontSize: 9.5, color: '#fff', lineHeight: 1.4 }}>
-                    Нед {b.weekOffset}–{b.weekOffset + b.weeks - 1} ({b.weeks}н) · 📅 {formatMacroDate(macroWeekStartDate(b.weekOffset))}
+                    Нед {b.weekOffset}–{b.weekOffset + b.weeks - 1} ({b.weeks}н) · 📅{' '}
+                    {formatMacroDate(macroWeekStartDate(b.weekOffset))}
                   </div>
                   {isCurrent && (
-                    <span style={{ position: 'absolute', top: 5, right: 6, fontSize: 9, fontWeight: 800, color: '#06281c', background: '#fff', padding: '1px 5px', borderRadius: 6, boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }}>
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: 5,
+                        right: 6,
+                        fontSize: 9,
+                        fontWeight: 800,
+                        color: '#06281c',
+                        background: '#fff',
+                        padding: '1px 5px',
+                        borderRadius: 6,
+                        boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
+                      }}
+                    >
                       📍 нед {currentWeekIdx}
                     </span>
                   )}
@@ -1963,48 +2875,139 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
           </div>
 
           {/* Линейка недель — выровнена по границам блоков */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'var(--text-dim, #fff)' }}>
+          <div
+            style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'var(--text-dim, #fff)' }}
+          >
             {(() => {
               const src = isBB ? bbMacro! : macro!;
               const total = src.totalWeeks;
-              const ticks = [1, Math.ceil(total / 4), Math.ceil(total / 2), Math.ceil(total * 3 / 4), total];
+              const ticks = [1, Math.ceil(total / 4), Math.ceil(total / 2), Math.ceil((total * 3) / 4), total];
               return ticks.map((t, i) => <span key={i}>Нед {t}</span>);
             })()}
           </div>
           {/* Линейка дат (неделя 1 = сегодня) */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 8, color: 'var(--text-dim, rgba(255,255,255,0.3))', marginBottom: 8 }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: 8,
+              color: 'var(--text-dim, rgba(255,255,255,0.3))',
+              marginBottom: 8,
+            }}
+          >
             {(() => {
               const src = isBB ? bbMacro! : macro!;
               const total = src.totalWeeks;
-              const ticks = [1, Math.ceil(total / 4), Math.ceil(total / 2), Math.ceil(total * 3 / 4), total];
+              const ticks = [1, Math.ceil(total / 4), Math.ceil(total / 2), Math.ceil((total * 3) / 4), total];
               return ticks.map((t, i) => <span key={i}>· {formatMacroDate(macroWeekStartDate(t))}</span>);
             })()}
           </div>
           {/* Маркер текущей недели — редактор (степпер-кнопки) */}
-          <div className="macrocycle-current-week" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, fontSize: 10, color: '#fff' }}>
+          <div
+            className="macrocycle-current-week"
+            style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10, fontSize: 10, color: '#fff' }}
+          >
             <span>📍 Текущая неделя:</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-              <button type="button" aria-label="Предыдущая неделя" title="Предыдущая неделя"
-                onClick={() => setCurrentWeekIdx(w => Math.max(1, w - 1))}
-                style={{ minHeight: 44, minWidth: 44, borderRadius: 10, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)', color: '#fff', cursor: 'pointer', fontSize: 14 }}>−</button>
-              <span aria-label={`Текущая неделя ${currentWeekIdx}`} style={{ minWidth: 52, textAlign: 'center', fontWeight: 800, fontSize: 13, color: 'var(--accent, #00e68a)', padding: '10px 6px', borderRadius: 10, border: '1px solid rgba(0,230,138,0.25)', background: 'rgba(0,230,138,0.06)' }}>
-                {currentWeekIdx} / {(isBB ? bbMacro!.totalWeeks : macro!.totalWeeks)}
+              <button
+                type="button"
+                aria-label="Предыдущая неделя"
+                title="Предыдущая неделя"
+                onClick={() => setCurrentWeekIdx((w) => Math.max(1, w - 1))}
+                style={{
+                  minHeight: 44,
+                  minWidth: 44,
+                  borderRadius: 10,
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: 'rgba(255,255,255,0.04)',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  fontSize: 14,
+                }}
+              >
+                −
+              </button>
+              <span
+                aria-label={`Текущая неделя ${currentWeekIdx}`}
+                style={{
+                  minWidth: 52,
+                  textAlign: 'center',
+                  fontWeight: 800,
+                  fontSize: 13,
+                  color: 'var(--accent, #00e68a)',
+                  padding: '10px 6px',
+                  borderRadius: 10,
+                  border: '1px solid rgba(0,230,138,0.25)',
+                  background: 'rgba(0,230,138,0.06)',
+                }}
+              >
+                {currentWeekIdx} / {isBB ? bbMacro!.totalWeeks : macro!.totalWeeks}
               </span>
-              <button type="button" aria-label="Следующая неделя" title="Следующая неделя"
-                onClick={() => setCurrentWeekIdx(w => Math.min(isBB ? (bbMacro?.totalWeeks ?? 1) : (macro?.totalWeeks ?? 1), w + 1))}
-                style={{ minHeight: 44, minWidth: 44, borderRadius: 10, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)', color: '#fff', cursor: 'pointer', fontSize: 14 }}>+</button>
-              <button type="button" aria-label="К началу макроцикла" title="К началу макроцикла (неделя 1)"
+              <button
+                type="button"
+                aria-label="Следующая неделя"
+                title="Следующая неделя"
+                onClick={() =>
+                  setCurrentWeekIdx((w) =>
+                    Math.min(isBB ? (bbMacro?.totalWeeks ?? 1) : (macro?.totalWeeks ?? 1), w + 1),
+                  )
+                }
+                style={{
+                  minHeight: 44,
+                  minWidth: 44,
+                  borderRadius: 10,
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: 'rgba(255,255,255,0.04)',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  fontSize: 14,
+                }}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                aria-label="К началу макроцикла"
+                title="К началу макроцикла (неделя 1)"
                 onClick={() => setCurrentWeekIdx(1)}
-                style={{ minHeight: 44, minWidth: 44, borderRadius: 10, border: '1px solid rgba(0,230,138,0.2)', background: 'rgba(0,230,138,0.06)', color: '#00e68a', cursor: 'pointer', fontSize: 13 }}>⟲</button>
+                style={{
+                  minHeight: 44,
+                  minWidth: 44,
+                  borderRadius: 10,
+                  border: '1px solid rgba(0,230,138,0.2)',
+                  background: 'rgba(0,230,138,0.06)',
+                  color: '#00e68a',
+                  cursor: 'pointer',
+                  fontSize: 13,
+                }}
+              >
+                ⟲
+              </button>
             </div>
             {(() => {
               const d = diaryMacroStats();
               if (!d.lastSessionWeek) return null;
               return (
-                <button type="button" aria-label="По дневнику"
-                  onClick={() => { const w = diaryMacroStats().lastSessionWeek; if (w != null) setCurrentWeekIdx(w); }}
+                <button
+                  type="button"
+                  aria-label="По дневнику"
+                  onClick={() => {
+                    const w = diaryMacroStats().lastSessionWeek;
+                    if (w != null) setCurrentWeekIdx(w);
+                  }}
                   title={`Последняя сессия: ${d.lastSessionDate ?? ''} — неделя ${d.lastSessionWeek}. Кнопка переведёт маркер на неё.`}
-                  style={{ minHeight: 44, padding: '0 10px', borderRadius: 10, border: '1px solid rgba(139,92,246,0.3)', background: 'rgba(139,92,246,0.07)', color: '#a78bfa', cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>
+                  style={{
+                    minHeight: 44,
+                    padding: '0 10px',
+                    borderRadius: 10,
+                    border: '1px solid rgba(139,92,246,0.3)',
+                    background: 'rgba(139,92,246,0.07)',
+                    color: '#a78bfa',
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    fontWeight: 700,
+                  }}
+                >
                   📈 По дневнику (нед {d.lastSessionWeek})
                 </button>
               );
@@ -2013,322 +3016,826 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
           </div>
 
           {/* Обзор соревнований (если есть) */}
-          {(isBB ? bbMacro!.competitions : macro!.competitions) && (isBB ? bbMacro!.competitions!.length : macro!.competitions!.length) > 0 && (
-            <div style={{ marginBottom: 10, padding: 8, borderRadius: 8, background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)' }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: '#ef4444', marginBottom: 4 }}>🏁 Соревнования в макроцикле:</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                {[...(isBB ? bbMacro!.competitions : macro!.competitions)!].sort((a, b) => a.week - b.week).map(c => {
-                  const src = isBB ? bbMacro! : macro!;
-                  const block = src.blocks.find(b => b.competitionId === c.id && b.phase === (isBB ? 'contest_prep' : 'competition'));
-                  const priorityColor = c.priority === 'A' ? '#ef4444' : c.priority === 'B' ? '#f59e0b' : '#a78bfa';
-                  return (
-                      <div key={c.id} aria-label={`${c.name}, неделя ${c.week}, приоритет ${c.priority}`} className="macrocycle-competition-summary-row" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, color: 'var(--text-light, #fff)' }}>
-                       <span style={{ color: priorityColor, fontWeight: 700 }}>{c.priority === 'A' ? '🔴' : c.priority === 'B' ? '🟡' : '🟣'} [{c.priority}]</span>
-                      <span style={{ fontWeight: 600 }}>{c.name}</span>
-                      <span style={{ color: '#fff' }}>· нед {c.week}{block ? ` (блок ${block.weekOffset})` : ''}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Детали выбранного блока */}
-          {activeBlock && (() => {
-            const abColor = isBB ? (BB_PHASE_COLOR[activeBlock.phase as BBMacroPhase] ?? '#888') : PHASE_COLOR[activeBlock.phase as MacroPhase];
-            const abIcon = isBB ? (BB_PHASE_ICON[activeBlock.phase as BBMacroPhase] ?? '') : PHASE_ICON[activeBlock.phase as MacroPhase];
-            const abLabel = isBB ? (BB_PHASE_LABEL_RU[activeBlock.phase as BBMacroPhase] ?? '') : PHASE_LABEL_RU[activeBlock.phase as MacroPhase];
-            return (
-             <div className="macrocycle-active-block" style={{ padding: 10, borderRadius: 8, background: abColor + '15', border: `1px solid ${abColor}40`, marginBottom: 8 }}>
-                <div className="macrocycle-active-block__header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-light, #fff)', borderLeft: `3px solid ${abColor}`, paddingLeft: 6 }}>{abIcon} {abLabel}</span>
-                 <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                   <span style={{ fontSize: 11, color: '#fff' }}>Нед {activeBlock.weekOffset}–{activeBlock.weekOffset + activeBlock.weeks - 1} ({activeBlock.weeks} нед · {Math.round((activeBlock.weeks / Math.max(1, (isBB ? bbMacro!.totalWeeks : macro!.totalWeeks))) * 100)}% года)</span>
-                   {(isBB ? bbMacro!.blocks.length : macro!.blocks.length) > 1 && (
-                     <span style={{ display: 'flex', gap: 2 }}>
-                       <button type="button" aria-label="Переместить блок влево" title="Переместить блок раньше"
-                         onClick={() => moveBlock(-1)}
-                         style={{ minHeight: 44, minWidth: 44, borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)', color: '#fff', cursor: 'pointer', fontSize: 12 }}>◀</button>
-                       <button type="button" aria-label="Переместить блок вправо" title="Переместить блок позже"
-                         onClick={() => moveBlock(1)}
-                         style={{ minHeight: 44, minWidth: 44, borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)', color: '#fff', cursor: 'pointer', fontSize: 12 }}>▶</button>
-                     </span>
-                   )}
-                 </span>
-              </div>
-              <div className="macrocycle-active-block__description" style={{ ...SMALL, marginBottom: 6 }}>{activeBlock.description}</div>
-              <div style={{ ...SMALL, marginBottom: 6, fontSize: 10, color: '#fff' }}>
-                🗓 {formatMacroDate(macroWeekStartDate(activeBlock.weekOffset))}–{formatMacroDate(macroWeekEndDate(activeBlock.weekOffset + activeBlock.weeks - 1))}
-              </div>
-              {'cycleId' in activeBlock && activeBlock.cycleId && (() => {
-                const cyc = getCycleById(activeBlock.cycleId);
-                return (
-                  <div style={{ ...SMALL, marginBottom: 8 }}>
-                    {cyc ? (
-                      <>
-                        <div><b style={{ color: '#fff' }}>Цикл:</b> «{cyc.meta.title}»</div>
-                        <div style={{ marginTop: 2, color: '#fff' }}>{cyc.meta.sessionsPerWeek} дн/нед · {macroLevelRu(cyc.meta.level)} · {periodLabelRu(cyc.meta.period)}</div>
-                        {cyc.meta.howItWorks && <div style={{ marginTop: 4, color: '#fff', fontSize: 10 }}>{cyc.meta.howItWorks.slice(0, 160)}{cyc.meta.howItWorks.length > 160 ? '…' : ''}</div>}
-                      </>
-                    ) : <div style={{ color: '#ef4444' }}>Цикл {activeBlock.cycleId} не найден</div>}
-                  </div>
-                );
-              })()}
-              {/* 🏁 Тапер к старту + 📈 прогрессия ПМ (ПЛ-блоки с циклом) */}
-              {!isBB && 'cycleId' in activeBlock && activeBlock.cycleId && (() => {
-                const cyc = getCycleById(activeBlock.cycleId);
-                if (!cyc) return null;
-                // Канон (lms-taper.engine): реальные цифры выбранной схемы тапера.
-                const taper = buildPLTaperCurve({ taperWeeks: 2, mode: taperMode ?? 'classic' });
-                const weeksToStart = Math.max(0, activeBlock.weekOffset + activeBlock.weeks - 1 - currentWeekIdx + 1);
-                const pmMult = projectPmGrowthMultiplier(cyc, weeksToStart);
-                return (
-                  <div style={{ marginTop: 6, padding: 8, borderRadius: 8, background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.15)', fontSize: 10, color: '#fff', lineHeight: 1.6 }}>
-                    <div>🏁 Тапер к старту ({(taperMode ?? 'classic') === 'pl' ? 'ПЛ-пик-протокол' : (taperMode ?? 'classic') === 'pro' ? 'про-тапер' : (taperMode ?? 'classic') === 'wf' ? 'Classic WF' : 'классика Bosquet'}): {taper.map(t => `нед ${t.week} — ${t.label.toLowerCase()}, объём ×${t.volumePct}, RIR ${t.rirTarget != null ? `→${t.rirTarget}` : `+${t.rirShift}`}`).join(' · ')}</div>
-                    <div>📈 Прогрессия цикла {Math.round((cyc.meta.correctionPct ?? 0.005) * 1000) / 10}%/нед → к старту ПМ ×{pmMult.toFixed(2)}</div>
-                  </div>
-                );
-              })()}
-              {'cycleId' in activeBlock && activeBlock.cycleId && (
-                  <div style={{ display: 'flex', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
-                  <button onClick={() => applyBlock(selectedBlockIdx)} style={{ ...BTN, fontSize: 11, padding: '8px 12px', minHeight: 44, flex: 1 }}>
-                    ✓ Применить как активный цикл
-                  </button>
-                  <button type="button" onClick={() => onEditMicrocycle?.(activeBlock.cycleId as string, activeBlock.weeks, activeBlock.phase, false, selectedBlockIdx)} style={{ ...BTN_GHOST, fontSize: 11, padding: '8px 12px', minHeight: 44, flex: 1 }}>
-                    ✏️ Редактировать микроцикл
-                  </button>
+          {(isBB ? bbMacro!.competitions : macro!.competitions) &&
+            (isBB ? bbMacro!.competitions!.length : macro!.competitions!.length) > 0 && (
+              <div
+                style={{
+                  marginBottom: 10,
+                  padding: 8,
+                  borderRadius: 8,
+                  background: 'rgba(239,68,68,0.06)',
+                  border: '1px solid rgba(239,68,68,0.15)',
+                }}
+              >
+                <div style={{ fontSize: 10, fontWeight: 700, color: '#ef4444', marginBottom: 4 }}>
+                  🏁 Соревнования в макроцикле:
                 </div>
-               )}
-               <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
-                 <PopupNumber label="Недель блока" value={editBlockWeeks ?? activeBlock.weeks} min={1} max={104} suffix=" нед"
-                   onChange={v => setEditBlockWeeks(Number.isFinite(v) ? Math.max(1, Math.round(v)) : editBlockWeeks)} />
-                 <button type="button" onClick={() => applyBlockEdit(selectedBlockIdx)} style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }}>Пересчитать блок</button>
-               </div>
-               {!isBB && (
-                <div style={{ ...SMALL, marginTop: 6, color: '#fff', fontSize: 10 }}>
-                  Тапер и прикидки применяются автоматически при «✓ Применить макроцикл»: тапер к финалу peak-блока, meet-неделя (прикиды + разминка) на неделе соревнований, mock meet и пост-старт разгрузка. Раскладка/весовая цель — настройки над панелью; отдельный тапер-калькулятор — вкладка «🏁 Пик/Соревнования».
-                </div>
-              )}
-              {!isBB && activeBlock && (() => {
-                const phaseBlocks = (macro?.blocks ?? []).map((b, i) => ({ block: b, index: i })).filter(x => x.block.phase === activeBlock.phase);
-                const phaseTotal = phaseBlocks.reduce((sum, x) => sum + x.block.weeks, 0);
-                const cycleOptions = [
-                  { id: '', label: '— цикл —', desc: '' },
-                  ...LMS_CYCLES.filter(c => normalizeCycleDirection(c.meta.direction) === 'strength'
-                    && (PHASE_CYCLE_PERIODS[activeBlock.phase as MacroPhase] ?? []).includes(c.meta.period))
-                    .map(c => ({ id: c.meta.id, label: c.meta.title, desc: `${macroLevelRu(c.meta.level)} · ${c.meta.sessionsPerWeek} д/нед · ${c.meta.weeks} нед` })),
-                ];
-                const splitTotal = splitCycles.reduce((sum, slot) => sum + (slot.weeks || 0), 0);
-                const splitReady = splitCycles.filter(slot => slot.cycleId).length >= 2;
-                const persistCycles = (next: Macrocycle, note: string) => {
-                  setMacro(next);
-                  setTotalWeeks(next.totalWeeks);
-                  try {
-                    const existing = loadAnnualTrainingPlan();
-                    const synced = syncAnnualPlan(existing ?? annualPlanFromMacro(next), next);
-                    setAnnualPlan(synced);
-                    saveAnnualTrainingPlan(synced);
-                    setAnnualStatusNote(`${note} — блоки помечены устаревшими, пересоберите год`);
-                  } catch {
-                    setAnnualStatusNote(`${note} (годовой план пересинхронизируется при сборке)`);
-                  }
-                };
-                return (
-                  <div style={{ marginTop: 8, padding: 8, borderRadius: 10, background: 'rgba(139,92,246,0.05)', border: '1px solid rgba(139,92,246,0.2)' }} className="macrocycle-phase-cycles">
-                    <div style={{ fontSize: 10, fontWeight: 800, color: '#a78bfa', marginBottom: 4 }}>
-                      🔄 Циклы фазы «{PHASE_LABEL_RU[activeBlock.phase as MacroPhase] ?? activeBlock.phase}» · {ruCount(phaseBlocks.length, RU_BLOCKS)} · всего {phaseTotal} нед
-                    </div>
-                    {phaseBlocks.map(({ block, index }) => (
-                      <div key={index} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, marginBottom: 4, padding: 6, borderRadius: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                        <div style={{ fontSize: 9, color: '#fff', gridColumn: '1 / -1' }}>
-                          Блок {index + 1} · нед {block.weekOffset}–{block.weekOffset + block.weeks - 1} · {block.cycleId ? `«${getCycleById(block.cycleId)?.meta.title ?? block.cycleId}»` : 'без цикла'}
-                        </div>
-                        <PopupSelect label={`Цикл блока ${index + 1}`} value={block.cycleId ?? ''} options={cycleOptions}
-                          onChange={v => { if (!macro) return; persistCycles(setMacroBlockCycle(macro, index, v), '✅ Цикл блока изменён'); }} />
-                        <PopupNumber label="Недель блока" value={block.weeks} min={1} max={104} suffix=" нед"
-                          onChange={v => { if (!macro) return; persistCycles(resizeMacroBlock(macro, index, v), '✅ Длина блока изменена'); }} />
-                      </div>
-                    ))}
-                    <div style={{ marginTop: 4 }}>
-                      {phaseBlocks.length === 1 ? (
-                        <>
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 6 }}>
-                            {splitCycles.map((slot, index) => (
-                              <div key={index} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                                <PopupSelect label={`Новый цикл ${index + 1}`} value={slot.cycleId} options={cycleOptions}
-                                  onChange={v => setSplitCycles(prev => prev.map((p, i) => i === index ? { ...p, cycleId: v } : p))} />
-                                <PopupNumber label={`Недель ${index + 1} (0 = поровну)`} value={slot.weeks} min={0} max={52} suffix=" нед"
-                                  onChange={v => setSplitCycles(prev => prev.map((p, i) => i === index ? { ...p, weeks: Number.isFinite(v) ? Math.max(0, Math.round(v)) : p.weeks } : p))} />
-                              </div>
-                            ))}
-                          </div>
-                          <button type="button" disabled={!splitReady} onClick={() => {
-                            if (!macro) return;
-                            const next = splitMacroPhaseIntoCycles(macro, activeBlock.phase as MacroPhase, splitCycles.map(s => s.cycleId), splitCycles.map(s => s.weeks || 0));
-                            setSplitCycles([{ cycleId: '', weeks: 0 }, { cycleId: '', weeks: 0 }]);
-                            persistCycles(next, '✂️ Фаза разбита на 2 цикла и сохранена');
-                          }} style={{ ...BTN_GHOST, width: '100%', minHeight: 44, fontSize: 10, marginTop: 6, opacity: splitReady ? 1 : 0.5, cursor: splitReady ? 'pointer' : 'not-allowed' }}>
-                            ✂️ Разбить и сохранить
-                          </button>
-                        </>
-                      ) : (
-                        <button type="button" onClick={() => { if (!macro) return; persistCycles(mergeMacroPhase(macro, activeBlock.phase as MacroPhase), '↔ Фаза сведена в один цикл и сохранена'); }}
-                          style={{ ...BTN_GHOST, width: '100%', minHeight: 44, fontSize: 10 }}>
-                          ↔ Свести в один цикл
-                        </button>
-                      )}
-                      <div style={{ fontSize: 9, color: '#fff', marginTop: 4, textAlign: 'center' }}>Изменения сохраняются сразу</div>
-                    </div>
-                  </div>
-                );
-              })()}
-              {isBB && activeBlock && (
-                <>
-                  <button type="button" onClick={() => openBuilder(selectedBlockIdx)} style={{ ...BTN_GHOST, fontSize: 11, padding: '8px 12px', minHeight: 44, marginTop: 6, width: '100%', borderColor: 'rgba(0,230,138,0.3)', color: '#00e68a' }}>
-                    ⚙️ Собрать этот цикл (сплит + фазы)
-                  </button>
-                  <button type="button" onClick={() => onEditMicrocycle?.('', activeBlock.weeks, activeBlock.phase, true, selectedBlockIdx)} style={{ ...BTN_GHOST, fontSize: 11, padding: '8px 12px', minHeight: 44, marginTop: 6, width: '100%' }}>
-                    ✏️ Редактировать микроцикл
-                  </button>
-                  {/* 🎭 Пик-неделя (тапер ББ): единая система — протокол для prep-блока */}
-                  {activeBlock.phase === 'contest_prep' && (() => {
-                    const pk = profilePeakDefaults();
-                    const category = normalizeContestCategory(pk.category, pk.sex);
-                    const comp = (bbMacro?.competitions ?? []).find(c => c.id === activeBlock.competitionId);
-                    const showDate = comp?.date ?? isoAddDays(isoToday(), Math.max(0, activeBlock.weekOffset + activeBlock.weeks - 2) * 7);
-                    let res: BBContestPrepResult | null = null;
-                    try {
-                      // База — конфиг из профиля (специализация/соревнования/стратегии).
-                      const goals = (getProfile()?.settings as any)?.goals;
-                      const storedCfg = goals?.bbPeakConfig ? deserializeBBPrepConfig(goals.bbPeakConfig) : null;
-                      const prepCfg: BBContestPrepConfig = {
-                        ...(storedCfg ?? {}),
-                        sex: pk.sex,
-                        category,
-                        weightKg: Math.max(40, Math.min(200, pk.weight)),
-                        experienceLevel: storedCfg?.experienceLevel ?? 'intermediate',
-                        enhanced: storedCfg?.enhanced ?? false,
-                        prepCount: storedCfg?.prepCount ?? 0,
-                        showDate,
-                        weeksOut: Math.min(storedCfg?.weeksOut ?? 3, activeBlock.weeks ?? 3),
-                        trainingProtocol: storedCfg?.trainingProtocol ?? 'bb',
-                        carbLoadStrategy: storedCfg?.carbLoadStrategy ?? 'moderate',
-                        waterStrategy: storedCfg?.waterStrategy ?? 'minimal',
-                        sodiumStrategy: storedCfg?.sodiumStrategy ?? 'constant',
-                      };
-                      res = buildBBContestPrep(prepCfg);
-                    } catch { res = null; }
-                    const proto = res?.peakWeek ?? [];
-                    return (
-                      <div style={{ marginTop: 6, padding: 10, borderRadius: 10, background: 'linear-gradient(135deg, rgba(245,158,11,0.07), rgba(24,24,27,0.4))', border: '1px solid rgba(245,158,11,0.25)', fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                          {proto.length > 0 && (
-                            <div style={{ display: 'flex', gap: 3, alignItems: 'center', order: 1 }} title="Фазы пик-недели: деплеция → загрузка → пик → шоу">
-                              {proto.map(d => (
-                                <span key={d.day} title={`День ${d.day}: ${PHASE_LABELS_RU[d.phase]}`} style={{
-                                  width: 10, height: 10, borderRadius: 3,
-                                  background: PEAK_PHASE_COLORS[d.phase],
-                                  boxShadow: d.day === 7 ? `0 0 6px ${PEAK_PHASE_COLORS[d.phase]}` : 'none',
-                                }} />
-                              ))}
-                            </div>
-                          )}
-                          <button type="button" onClick={() => setPeakWeekOpen(v => !v)} style={{ order: 2, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 11, fontWeight: 800, color: '#f59e0b', marginLeft: 'auto' }}
-                            title="Пик-неделя (тапер ББ): вода/натрий/карбы/позы — 7 дней к сцене">
-                            {peakWeekOpen ? '▼' : '▶'} 🎭 Пик-неделя (тапер ББ)
-                          </button>
-                        </div>
-                        {res?.config?.specialization && res.config.specialization !== 'none' && (
-                          <div style={{ marginTop: 4, fontSize: 9, color: '#c084fc' }}>
-                            ⭐ Специализация: {CONTEST_SPECIALIZATION_LABELS[res.config.specialization]} — упор в тапере и пик-неделе.
-                          </div>
-                        )}
-                        {peakWeekOpen && (
-                          <>
-                            <div style={{ marginTop: 6, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 3 }}>
-                              {proto.map(d => {
-                                const phColor = PEAK_PHASE_COLORS[d.phase];
-                                return (
-                                  <div key={d.day} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '3px 6px', borderRadius: 6, borderLeft: `3px solid ${phColor}`, background: d.day === 7 ? 'rgba(251,191,36,0.08)' : 'rgba(255,255,255,0.02)' }}>
-                                    <span style={{ fontWeight: 700, minWidth: 34, color: d.day === 7 ? '#fbbf24' : '#fff' }}>День {d.day}</span>
-                                    <span style={{ minWidth: 74, padding: '1px 6px', borderRadius: 999, fontSize: 8, fontWeight: 700, textAlign: 'center', background: phColor + '18', color: phColor, border: `1px solid ${phColor}40` }}>{PHASE_LABELS_RU[d.phase]}</span>
-                                    <span style={{ color: '#fff', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                      💧{d.waterLiters}л · 🧂{d.sodiumMg}мг · 🍚{d.carbsG}г · {d.training.minutes ? `🏋️${d.training.minutes}м` : 'отдых'} · 🎭{d.posingMinutes}м
-                                    </span>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                            {res && res.rationale.length > 0 && (
-                              <div style={{ marginTop: 6, color: '#fff' }}>
-                                {res.rationale.slice(0, 2).map((r, i) => <div key={i}>• {r}</div>)}
-                              </div>
-                            )}
-                            {res && res.warnings.length > 0 && <div style={{ marginTop: 4, color: '#f59e0b' }}>⚠ {res.warnings[0]}</div>}
-                            <div style={{ marginTop: 4, color: '#fff' }}>Протокол на {pk.weight} кг · {pk.category} — при сборке цикла применяется автоматически (галочка в попапе).</div>
-                          </>
-                        )}
-                      </div>
-                    );
-                  })()}
-                  {/* ⚖️ Чек-ин prep (D15): динамика веса из дневника к целевому */}
-                  {activeBlock.phase === 'contest_prep' && (() => {
-                    const prepStartIso = (() => { const d = macroWeekStartDate(activeBlock.weekOffset); return d ? localIsoDate(d) : ''; })();
-                    const targetW = (() => {
-                      try { const s = getProfile()?.settings as any; const w = Number(s?.goals?.targetWeight); return Number.isFinite(w) && w > 30 ? w : null; } catch { return null; }
-                    })();
-                    const ci = prepCheckInStats(getWeightLog(), prepStartIso, targetW);
-                    if (!ci.last) {
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  {[...(isBB ? bbMacro!.competitions : macro!.competitions)!]
+                    .sort((a, b) => a.week - b.week)
+                    .map((c) => {
+                      const src = isBB ? bbMacro! : macro!;
+                      const block = src.blocks.find(
+                        (b) => b.competitionId === c.id && b.phase === (isBB ? 'contest_prep' : 'competition'),
+                      );
+                      const priorityColor = c.priority === 'A' ? '#ef4444' : c.priority === 'B' ? '#f59e0b' : '#a78bfa';
                       return (
-                        <div style={{ marginTop: 6, padding: 8, borderRadius: 8, background: 'rgba(34,197,94,0.04)', border: '1px dashed rgba(34,197,94,0.25)', fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
-                          ⚖️ <b style={{ color: '#22c55e' }}>Чек-ин prep</b>: записывайте вес в «📓 Дневники → Вес» — динамика и прогресс к цели появятся здесь.
+                        <div
+                          key={c.id}
+                          aria-label={`${c.name}, неделя ${c.week}, приоритет ${c.priority}`}
+                          className="macrocycle-competition-summary-row"
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            fontSize: 10,
+                            color: 'var(--text-light, #fff)',
+                          }}
+                        >
+                          <span style={{ color: priorityColor, fontWeight: 700 }}>
+                            {c.priority === 'A' ? '🔴' : c.priority === 'B' ? '🟡' : '🟣'} [{c.priority}]
+                          </span>
+                          <span style={{ fontWeight: 600 }}>{c.name}</span>
+                          <span style={{ color: '#fff' }}>
+                            · нед {c.week}
+                            {block ? ` (блок ${block.weekOffset})` : ''}
+                          </span>
                         </div>
                       );
-                    }
-                    const delta7 = ci.change7 != null ? `${ci.change7 > 0 ? '+' : ''}${ci.change7} кг/7д` : null;
-                    const delta14 = ci.change14 != null ? `${ci.change14 > 0 ? '+' : ''}${ci.change14} кг/14д` : null;
-                    return (
-                      <div style={{ marginTop: 6, padding: 8, borderRadius: 8, background: 'rgba(34,197,94,0.04)', border: '1px solid rgba(34,197,94,0.2)', fontSize: 10, color: '#fff', lineHeight: 1.6 }} className="macrocycle-prep-checkin">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
-                          <span><b style={{ color: '#22c55e' }}>⚖️ Чек-ин prep:</b> {ci.last.weight} кг ({ci.last.date})</span>
-                          <span style={{ color: '#fff' }}>{ci.inPrepCount > 0 ? `замеров в prep: ${ci.inPrepCount}` : ''}</span>
-                        </div>
-                        <div style={{ color: '#fff' }}>
-                          {[delta7, delta14].filter(Boolean).join(' · ') || 'нет замеров за 14 дней'}
-                          {ci.target != null && ` · цель ${ci.target} кг`}
-                        </div>
-                        {ci.target != null && ci.progressPct != null && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                            <div style={{ flex: 1, height: 5, borderRadius: 3, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-                              <div style={{ width: `${ci.progressPct}%`, height: '100%', background: 'linear-gradient(90deg,#22c55e,#00e68a)', borderRadius: 3 }} />
-                            </div>
-                            <span style={{ fontSize: 9, color: '#22c55e', fontWeight: 700 }}>{ci.progressPct}%</span>
-                          </div>
+                    })}
+                </div>
+              </div>
+            )}
+
+          {/* Детали выбранного блока */}
+          {activeBlock &&
+            (() => {
+              const abColor = isBB
+                ? (BB_PHASE_COLOR[activeBlock.phase as BBMacroPhase] ?? '#888')
+                : PHASE_COLOR[activeBlock.phase as MacroPhase];
+              const abIcon = isBB
+                ? (BB_PHASE_ICON[activeBlock.phase as BBMacroPhase] ?? '')
+                : PHASE_ICON[activeBlock.phase as MacroPhase];
+              const abLabel = isBB
+                ? (BB_PHASE_LABEL_RU[activeBlock.phase as BBMacroPhase] ?? '')
+                : PHASE_LABEL_RU[activeBlock.phase as MacroPhase];
+              return (
+                <div
+                  className="macrocycle-active-block"
+                  style={{
+                    padding: 10,
+                    borderRadius: 8,
+                    background: abColor + '15',
+                    border: `1px solid ${abColor}40`,
+                    marginBottom: 8,
+                  }}
+                >
+                  <div
+                    className="macrocycle-active-block__header"
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 13,
+                        fontWeight: 700,
+                        color: 'var(--text-light, #fff)',
+                        borderLeft: `3px solid ${abColor}`,
+                        paddingLeft: 6,
+                      }}
+                    >
+                      {abIcon} {abLabel}
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ fontSize: 11, color: '#fff' }}>
+                        Нед {activeBlock.weekOffset}–{activeBlock.weekOffset + activeBlock.weeks - 1} (
+                        {activeBlock.weeks} нед ·{' '}
+                        {Math.round(
+                          (activeBlock.weeks / Math.max(1, isBB ? bbMacro!.totalWeeks : macro!.totalWeeks)) * 100,
                         )}
-                      </div>
-                    );
-                  })()}
-                </>
-              )}
-            </div>
-            );
-          })()}
+                        % года)
+                      </span>
+                      {(isBB ? bbMacro!.blocks.length : macro!.blocks.length) > 1 && (
+                        <span style={{ display: 'flex', gap: 2 }}>
+                          <button
+                            type="button"
+                            aria-label="Переместить блок влево"
+                            title="Переместить блок раньше"
+                            onClick={() => moveBlock(-1)}
+                            style={{
+                              minHeight: 44,
+                              minWidth: 44,
+                              borderRadius: 8,
+                              border: '1px solid rgba(255,255,255,0.1)',
+                              background: 'rgba(255,255,255,0.04)',
+                              color: '#fff',
+                              cursor: 'pointer',
+                              fontSize: 12,
+                            }}
+                          >
+                            ◀
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Переместить блок вправо"
+                            title="Переместить блок позже"
+                            onClick={() => moveBlock(1)}
+                            style={{
+                              minHeight: 44,
+                              minWidth: 44,
+                              borderRadius: 8,
+                              border: '1px solid rgba(255,255,255,0.1)',
+                              background: 'rgba(255,255,255,0.04)',
+                              color: '#fff',
+                              cursor: 'pointer',
+                              fontSize: 12,
+                            }}
+                          >
+                            ▶
+                          </button>
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                  <div className="macrocycle-active-block__description" style={{ ...SMALL, marginBottom: 6 }}>
+                    {activeBlock.description}
+                  </div>
+                  <div style={{ ...SMALL, marginBottom: 6, fontSize: 10, color: '#fff' }}>
+                    🗓 {formatMacroDate(macroWeekStartDate(activeBlock.weekOffset))}–
+                    {formatMacroDate(macroWeekEndDate(activeBlock.weekOffset + activeBlock.weeks - 1))}
+                  </div>
+                  {'cycleId' in activeBlock &&
+                    activeBlock.cycleId &&
+                    (() => {
+                      const cyc = getCycleById(activeBlock.cycleId);
+                      return (
+                        <div style={{ ...SMALL, marginBottom: 8 }}>
+                          {cyc ? (
+                            <>
+                              <div>
+                                <b style={{ color: '#fff' }}>Цикл:</b> «{cyc.meta.title}»
+                              </div>
+                              <div style={{ marginTop: 2, color: '#fff' }}>
+                                {cyc.meta.sessionsPerWeek} дн/нед · {macroLevelRu(cyc.meta.level)} ·{' '}
+                                {periodLabelRu(cyc.meta.period)}
+                              </div>
+                              {cyc.meta.howItWorks && (
+                                <div style={{ marginTop: 4, color: '#fff', fontSize: 10 }}>
+                                  {cyc.meta.howItWorks.slice(0, 160)}
+                                  {cyc.meta.howItWorks.length > 160 ? '…' : ''}
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <div style={{ color: '#ef4444' }}>Цикл {activeBlock.cycleId} не найден</div>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  {/* 🏁 Тапер к старту + 📈 прогрессия ПМ (ПЛ-блоки с циклом) */}
+                  {!isBB &&
+                    'cycleId' in activeBlock &&
+                    activeBlock.cycleId &&
+                    (() => {
+                      const cyc = getCycleById(activeBlock.cycleId);
+                      if (!cyc) return null;
+                      // Канон (lms-taper.engine): реальные цифры выбранной схемы тапера.
+                      const taper = buildPLTaperCurve({ taperWeeks: 2, mode: taperMode ?? 'classic' });
+                      const weeksToStart = Math.max(
+                        0,
+                        activeBlock.weekOffset + activeBlock.weeks - 1 - currentWeekIdx + 1,
+                      );
+                      const pmMult = projectPmGrowthMultiplier(cyc, weeksToStart);
+                      return (
+                        <div
+                          style={{
+                            marginTop: 6,
+                            padding: 8,
+                            borderRadius: 8,
+                            background: 'rgba(59,130,246,0.05)',
+                            border: '1px solid rgba(59,130,246,0.15)',
+                            fontSize: 10,
+                            color: '#fff',
+                            lineHeight: 1.6,
+                          }}
+                        >
+                          <div>
+                            🏁 Тапер к старту (
+                            {(taperMode ?? 'classic') === 'pl'
+                              ? 'ПЛ-пик-протокол'
+                              : (taperMode ?? 'classic') === 'pro'
+                                ? 'про-тапер'
+                                : (taperMode ?? 'classic') === 'wf'
+                                  ? 'Classic WF'
+                                  : 'классика Bosquet'}
+                            ):{' '}
+                            {taper
+                              .map(
+                                (t) =>
+                                  `нед ${t.week} — ${t.label.toLowerCase()}, объём ×${t.volumePct}, RIR ${t.rirTarget != null ? `→${t.rirTarget}` : `+${t.rirShift}`}`,
+                              )
+                              .join(' · ')}
+                          </div>
+                          <div>
+                            📈 Прогрессия цикла {Math.round((cyc.meta.correctionPct ?? 0.005) * 1000) / 10}%/нед → к
+                            старту ПМ ×{pmMult.toFixed(2)}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  {'cycleId' in activeBlock && activeBlock.cycleId && (
+                    <div style={{ display: 'flex', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
+                      <button
+                        onClick={() => applyBlock(selectedBlockIdx)}
+                        style={{ ...BTN, fontSize: 11, padding: '8px 12px', minHeight: 44, flex: 1 }}
+                      >
+                        ✓ Применить как активный цикл
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onEditMicrocycle?.(
+                            activeBlock.cycleId as string,
+                            activeBlock.weeks,
+                            activeBlock.phase,
+                            false,
+                            selectedBlockIdx,
+                          )
+                        }
+                        style={{ ...BTN_GHOST, fontSize: 11, padding: '8px 12px', minHeight: 44, flex: 1 }}
+                      >
+                        ✏️ Редактировать микроцикл
+                      </button>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
+                    <PopupNumber
+                      label="Недель блока"
+                      value={editBlockWeeks ?? activeBlock.weeks}
+                      min={1}
+                      max={104}
+                      suffix=" нед"
+                      onChange={(v) =>
+                        setEditBlockWeeks(Number.isFinite(v) ? Math.max(1, Math.round(v)) : editBlockWeeks)
+                      }
+                    />
+                    <button
+                      type="button"
+                      onClick={() => applyBlockEdit(selectedBlockIdx)}
+                      style={{ ...BTN_GHOST, minHeight: 44, fontSize: 10 }}
+                    >
+                      Пересчитать блок
+                    </button>
+                  </div>
+                  {!isBB && (
+                    <div style={{ ...SMALL, marginTop: 6, color: '#fff', fontSize: 10 }}>
+                      Тапер и прикидки применяются автоматически при «✓ Применить макроцикл»: тапер к финалу peak-блока,
+                      meet-неделя (прикиды + разминка) на неделе соревнований, mock meet и пост-старт разгрузка.
+                      Раскладка/весовая цель — настройки над панелью; отдельный тапер-калькулятор — вкладка «🏁
+                      Пик/Соревнования».
+                    </div>
+                  )}
+                  {!isBB &&
+                    activeBlock &&
+                    (() => {
+                      const phaseBlocks = (macro?.blocks ?? [])
+                        .map((b, i) => ({ block: b, index: i }))
+                        .filter((x) => x.block.phase === activeBlock.phase);
+                      const phaseTotal = phaseBlocks.reduce((sum, x) => sum + x.block.weeks, 0);
+                      const cycleOptions = [
+                        { id: '', label: '— цикл —', desc: '' },
+                        ...LMS_CYCLES.filter(
+                          (c) =>
+                            normalizeCycleDirection(c.meta.direction) === 'strength' &&
+                            (PHASE_CYCLE_PERIODS[activeBlock.phase as MacroPhase] ?? []).includes(c.meta.period),
+                        ).map((c) => ({
+                          id: c.meta.id,
+                          label: c.meta.title,
+                          desc: `${macroLevelRu(c.meta.level)} · ${c.meta.sessionsPerWeek} д/нед · ${c.meta.weeks} нед`,
+                        })),
+                      ];
+                      const splitTotal = splitCycles.reduce((sum, slot) => sum + (slot.weeks || 0), 0);
+                      const splitReady = splitCycles.filter((slot) => slot.cycleId).length >= 2;
+                      const persistCycles = (next: Macrocycle, note: string) => {
+                        setMacro(next);
+                        setTotalWeeks(next.totalWeeks);
+                        try {
+                          const existing = loadAnnualTrainingPlan();
+                          const synced = syncAnnualPlan(existing ?? annualPlanFromMacro(next), next);
+                          setAnnualPlan(synced);
+                          saveAnnualTrainingPlan(synced);
+                          setAnnualStatusNote(`${note} — блоки помечены устаревшими, пересоберите год`);
+                        } catch {
+                          setAnnualStatusNote(`${note} (годовой план пересинхронизируется при сборке)`);
+                        }
+                      };
+                      return (
+                        <div
+                          style={{
+                            marginTop: 8,
+                            padding: 8,
+                            borderRadius: 10,
+                            background: 'rgba(139,92,246,0.05)',
+                            border: '1px solid rgba(139,92,246,0.2)',
+                          }}
+                          className="macrocycle-phase-cycles"
+                        >
+                          <div style={{ fontSize: 10, fontWeight: 800, color: '#a78bfa', marginBottom: 4 }}>
+                            🔄 Циклы фазы «{PHASE_LABEL_RU[activeBlock.phase as MacroPhase] ?? activeBlock.phase}» ·{' '}
+                            {ruCount(phaseBlocks.length, RU_BLOCKS)} · всего {phaseTotal} нед
+                          </div>
+                          {phaseBlocks.map(({ block, index }) => (
+                            <div
+                              key={index}
+                              style={{
+                                display: 'grid',
+                                gridTemplateColumns: '1fr 1fr',
+                                gap: 4,
+                                marginBottom: 4,
+                                padding: 6,
+                                borderRadius: 8,
+                                background: 'rgba(255,255,255,0.02)',
+                                border: '1px solid rgba(255,255,255,0.06)',
+                              }}
+                            >
+                              <div style={{ fontSize: 9, color: '#fff', gridColumn: '1 / -1' }}>
+                                Блок {index + 1} · нед {block.weekOffset}–{block.weekOffset + block.weeks - 1} ·{' '}
+                                {block.cycleId
+                                  ? `«${getCycleById(block.cycleId)?.meta.title ?? block.cycleId}»`
+                                  : 'без цикла'}
+                              </div>
+                              <PopupSelect
+                                label={`Цикл блока ${index + 1}`}
+                                value={block.cycleId ?? ''}
+                                options={cycleOptions}
+                                onChange={(v) => {
+                                  if (!macro) return;
+                                  persistCycles(setMacroBlockCycle(macro, index, v), '✅ Цикл блока изменён');
+                                }}
+                              />
+                              <PopupNumber
+                                label="Недель блока"
+                                value={block.weeks}
+                                min={1}
+                                max={104}
+                                suffix=" нед"
+                                onChange={(v) => {
+                                  if (!macro) return;
+                                  persistCycles(resizeMacroBlock(macro, index, v), '✅ Длина блока изменена');
+                                }}
+                              />
+                            </div>
+                          ))}
+                          <div style={{ marginTop: 4 }}>
+                            {phaseBlocks.length === 1 ? (
+                              <>
+                                <div
+                                  style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                                    gap: 6,
+                                  }}
+                                >
+                                  {splitCycles.map((slot, index) => (
+                                    <div key={index} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                      <PopupSelect
+                                        label={`Новый цикл ${index + 1}`}
+                                        value={slot.cycleId}
+                                        options={cycleOptions}
+                                        onChange={(v) =>
+                                          setSplitCycles((prev) =>
+                                            prev.map((p, i) => (i === index ? { ...p, cycleId: v } : p)),
+                                          )
+                                        }
+                                      />
+                                      <PopupNumber
+                                        label={`Недель ${index + 1} (0 = поровну)`}
+                                        value={slot.weeks}
+                                        min={0}
+                                        max={52}
+                                        suffix=" нед"
+                                        onChange={(v) =>
+                                          setSplitCycles((prev) =>
+                                            prev.map((p, i) =>
+                                              i === index
+                                                ? {
+                                                    ...p,
+                                                    weeks: Number.isFinite(v) ? Math.max(0, Math.round(v)) : p.weeks,
+                                                  }
+                                                : p,
+                                            ),
+                                          )
+                                        }
+                                      />
+                                    </div>
+                                  ))}
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={!splitReady}
+                                  onClick={() => {
+                                    if (!macro) return;
+                                    const next = splitMacroPhaseIntoCycles(
+                                      macro,
+                                      activeBlock.phase as MacroPhase,
+                                      splitCycles.map((s) => s.cycleId),
+                                      splitCycles.map((s) => s.weeks || 0),
+                                    );
+                                    setSplitCycles([
+                                      { cycleId: '', weeks: 0 },
+                                      { cycleId: '', weeks: 0 },
+                                    ]);
+                                    persistCycles(next, '✂️ Фаза разбита на 2 цикла и сохранена');
+                                  }}
+                                  style={{
+                                    ...BTN_GHOST,
+                                    width: '100%',
+                                    minHeight: 44,
+                                    fontSize: 10,
+                                    marginTop: 6,
+                                    opacity: splitReady ? 1 : 0.5,
+                                    cursor: splitReady ? 'pointer' : 'not-allowed',
+                                  }}
+                                >
+                                  ✂️ Разбить и сохранить
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!macro) return;
+                                  persistCycles(
+                                    mergeMacroPhase(macro, activeBlock.phase as MacroPhase),
+                                    '↔ Фаза сведена в один цикл и сохранена',
+                                  );
+                                }}
+                                style={{ ...BTN_GHOST, width: '100%', minHeight: 44, fontSize: 10 }}
+                              >
+                                ↔ Свести в один цикл
+                              </button>
+                            )}
+                            <div style={{ fontSize: 9, color: '#fff', marginTop: 4, textAlign: 'center' }}>
+                              Изменения сохраняются сразу
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  {isBB && activeBlock && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openBuilder(selectedBlockIdx)}
+                        style={{
+                          ...BTN_GHOST,
+                          fontSize: 11,
+                          padding: '8px 12px',
+                          minHeight: 44,
+                          marginTop: 6,
+                          width: '100%',
+                          borderColor: 'rgba(0,230,138,0.3)',
+                          color: '#00e68a',
+                        }}
+                      >
+                        ⚙️ Собрать этот цикл (сплит + фазы)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onEditMicrocycle?.('', activeBlock.weeks, activeBlock.phase, true, selectedBlockIdx)
+                        }
+                        style={{
+                          ...BTN_GHOST,
+                          fontSize: 11,
+                          padding: '8px 12px',
+                          minHeight: 44,
+                          marginTop: 6,
+                          width: '100%',
+                        }}
+                      >
+                        ✏️ Редактировать микроцикл
+                      </button>
+                      {/* 🎭 Пик-неделя (тапер ББ): единая система — протокол для prep-блока */}
+                      {activeBlock.phase === 'contest_prep' &&
+                        (() => {
+                          const pk = profilePeakDefaults();
+                          const category = normalizeContestCategory(pk.category, pk.sex);
+                          const comp = (bbMacro?.competitions ?? []).find((c) => c.id === activeBlock.competitionId);
+                          const showDate =
+                            comp?.date ??
+                            isoAddDays(isoToday(), Math.max(0, activeBlock.weekOffset + activeBlock.weeks - 2) * 7);
+                          let res: BBContestPrepResult | null = null;
+                          try {
+                            // База — конфиг из профиля (специализация/соревнования/стратегии).
+                            const goals = (getProfile()?.settings as any)?.goals;
+                            const storedCfg = goals?.bbPeakConfig ? deserializeBBPrepConfig(goals.bbPeakConfig) : null;
+                            const prepCfg: BBContestPrepConfig = {
+                              ...(storedCfg ?? {}),
+                              sex: pk.sex,
+                              category,
+                              weightKg: Math.max(40, Math.min(200, pk.weight)),
+                              experienceLevel: storedCfg?.experienceLevel ?? 'intermediate',
+                              enhanced: storedCfg?.enhanced ?? false,
+                              prepCount: storedCfg?.prepCount ?? 0,
+                              showDate,
+                              weeksOut: Math.min(storedCfg?.weeksOut ?? 3, activeBlock.weeks ?? 3),
+                              trainingProtocol: storedCfg?.trainingProtocol ?? 'bb',
+                              carbLoadStrategy: storedCfg?.carbLoadStrategy ?? 'moderate',
+                              waterStrategy: storedCfg?.waterStrategy ?? 'minimal',
+                              sodiumStrategy: storedCfg?.sodiumStrategy ?? 'constant',
+                            };
+                            res = buildBBContestPrep(prepCfg);
+                          } catch {
+                            res = null;
+                          }
+                          const proto = res?.peakWeek ?? [];
+                          return (
+                            <div
+                              style={{
+                                marginTop: 6,
+                                padding: 10,
+                                borderRadius: 10,
+                                background: 'linear-gradient(135deg, rgba(245,158,11,0.07), rgba(24,24,27,0.4))',
+                                border: '1px solid rgba(245,158,11,0.25)',
+                                fontSize: 10,
+                                color: '#fff',
+                                lineHeight: 1.5,
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  flexWrap: 'wrap',
+                                  gap: 6,
+                                }}
+                              >
+                                {proto.length > 0 && (
+                                  <div
+                                    style={{ display: 'flex', gap: 3, alignItems: 'center', order: 1 }}
+                                    title="Фазы пик-недели: деплеция → загрузка → пик → шоу"
+                                  >
+                                    {proto.map((d) => (
+                                      <span
+                                        key={d.day}
+                                        title={`День ${d.day}: ${PHASE_LABELS_RU[d.phase]}`}
+                                        style={{
+                                          width: 10,
+                                          height: 10,
+                                          borderRadius: 3,
+                                          background: PEAK_PHASE_COLORS[d.phase],
+                                          boxShadow: d.day === 7 ? `0 0 6px ${PEAK_PHASE_COLORS[d.phase]}` : 'none',
+                                        }}
+                                      />
+                                    ))}
+                                  </div>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setPeakWeekOpen((v) => !v)}
+                                  style={{
+                                    order: 2,
+                                    background: 'none',
+                                    border: 'none',
+                                    padding: 0,
+                                    cursor: 'pointer',
+                                    fontSize: 11,
+                                    fontWeight: 800,
+                                    color: '#f59e0b',
+                                    marginLeft: 'auto',
+                                  }}
+                                  title="Пик-неделя (тапер ББ): вода/натрий/карбы/позы — 7 дней к сцене"
+                                >
+                                  {peakWeekOpen ? '▼' : '▶'} 🎭 Пик-неделя (тапер ББ)
+                                </button>
+                              </div>
+                              {res?.config?.specialization && res.config.specialization !== 'none' && (
+                                <div style={{ marginTop: 4, fontSize: 9, color: '#c084fc' }}>
+                                  ⭐ Специализация: {CONTEST_SPECIALIZATION_LABELS[res.config.specialization]} — упор в
+                                  тапере и пик-неделе.
+                                </div>
+                              )}
+                              {peakWeekOpen && (
+                                <>
+                                  <div
+                                    style={{
+                                      marginTop: 6,
+                                      display: 'grid',
+                                      gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
+                                      gap: 3,
+                                    }}
+                                  >
+                                    {proto.map((d) => {
+                                      const phColor = PEAK_PHASE_COLORS[d.phase];
+                                      return (
+                                        <div
+                                          key={d.day}
+                                          style={{
+                                            display: 'flex',
+                                            gap: 6,
+                                            alignItems: 'center',
+                                            padding: '3px 6px',
+                                            borderRadius: 6,
+                                            borderLeft: `3px solid ${phColor}`,
+                                            background:
+                                              d.day === 7 ? 'rgba(251,191,36,0.08)' : 'rgba(255,255,255,0.02)',
+                                          }}
+                                        >
+                                          <span
+                                            style={{
+                                              fontWeight: 700,
+                                              minWidth: 34,
+                                              color: d.day === 7 ? '#fbbf24' : '#fff',
+                                            }}
+                                          >
+                                            День {d.day}
+                                          </span>
+                                          <span
+                                            style={{
+                                              minWidth: 74,
+                                              padding: '1px 6px',
+                                              borderRadius: 999,
+                                              fontSize: 8,
+                                              fontWeight: 700,
+                                              textAlign: 'center',
+                                              background: phColor + '18',
+                                              color: phColor,
+                                              border: `1px solid ${phColor}40`,
+                                            }}
+                                          >
+                                            {PHASE_LABELS_RU[d.phase]}
+                                          </span>
+                                          <span
+                                            style={{
+                                              color: '#fff',
+                                              flex: 1,
+                                              minWidth: 0,
+                                              overflow: 'hidden',
+                                              textOverflow: 'ellipsis',
+                                              whiteSpace: 'nowrap',
+                                            }}
+                                          >
+                                            💧{d.waterLiters}л · 🧂{d.sodiumMg}мг · 🍚{d.carbsG}г ·{' '}
+                                            {d.training.minutes ? `🏋️${d.training.minutes}м` : 'отдых'} · 🎭
+                                            {d.posingMinutes}м
+                                          </span>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                  {res && res.rationale.length > 0 && (
+                                    <div style={{ marginTop: 6, color: '#fff' }}>
+                                      {res.rationale.slice(0, 2).map((r, i) => (
+                                        <div key={i}>• {r}</div>
+                                      ))}
+                                    </div>
+                                  )}
+                                  {res && res.warnings.length > 0 && (
+                                    <div style={{ marginTop: 4, color: '#f59e0b' }}>⚠ {res.warnings[0]}</div>
+                                  )}
+                                  <div style={{ marginTop: 4, color: '#fff' }}>
+                                    Протокол на {pk.weight} кг · {pk.category} — при сборке цикла применяется
+                                    автоматически (галочка в попапе).
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })()}
+                      {/* ⚖️ Чек-ин prep (D15): динамика веса из дневника к целевому */}
+                      {activeBlock.phase === 'contest_prep' &&
+                        (() => {
+                          const prepStartIso = (() => {
+                            const d = macroWeekStartDate(activeBlock.weekOffset);
+                            return d ? localIsoDate(d) : '';
+                          })();
+                          const targetW = (() => {
+                            try {
+                              const s = getProfile()?.settings as any;
+                              const w = Number(s?.goals?.targetWeight);
+                              return Number.isFinite(w) && w > 30 ? w : null;
+                            } catch {
+                              return null;
+                            }
+                          })();
+                          const ci = prepCheckInStats(getWeightLog(), prepStartIso, targetW);
+                          if (!ci.last) {
+                            return (
+                              <div
+                                style={{
+                                  marginTop: 6,
+                                  padding: 8,
+                                  borderRadius: 8,
+                                  background: 'rgba(34,197,94,0.04)',
+                                  border: '1px dashed rgba(34,197,94,0.25)',
+                                  fontSize: 10,
+                                  color: '#fff',
+                                  lineHeight: 1.5,
+                                }}
+                              >
+                                ⚖️ <b style={{ color: '#22c55e' }}>Чек-ин prep</b>: записывайте вес в «📓 Дневники →
+                                Вес» — динамика и прогресс к цели появятся здесь.
+                              </div>
+                            );
+                          }
+                          const delta7 = ci.change7 != null ? `${ci.change7 > 0 ? '+' : ''}${ci.change7} кг/7д` : null;
+                          const delta14 =
+                            ci.change14 != null ? `${ci.change14 > 0 ? '+' : ''}${ci.change14} кг/14д` : null;
+                          return (
+                            <div
+                              style={{
+                                marginTop: 6,
+                                padding: 8,
+                                borderRadius: 8,
+                                background: 'rgba(34,197,94,0.04)',
+                                border: '1px solid rgba(34,197,94,0.2)',
+                                fontSize: 10,
+                                color: '#fff',
+                                lineHeight: 1.6,
+                              }}
+                              className="macrocycle-prep-checkin"
+                            >
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'baseline',
+                                  gap: 6,
+                                  flexWrap: 'wrap',
+                                }}
+                              >
+                                <span>
+                                  <b style={{ color: '#22c55e' }}>⚖️ Чек-ин prep:</b> {ci.last.weight} кг (
+                                  {ci.last.date})
+                                </span>
+                                <span style={{ color: '#fff' }}>
+                                  {ci.inPrepCount > 0 ? `замеров в prep: ${ci.inPrepCount}` : ''}
+                                </span>
+                              </div>
+                              <div style={{ color: '#fff' }}>
+                                {[delta7, delta14].filter(Boolean).join(' · ') || 'нет замеров за 14 дней'}
+                                {ci.target != null && ` · цель ${ci.target} кг`}
+                              </div>
+                              {ci.target != null && ci.progressPct != null && (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                                  <div
+                                    style={{
+                                      flex: 1,
+                                      height: 5,
+                                      borderRadius: 3,
+                                      background: 'rgba(255,255,255,0.08)',
+                                      overflow: 'hidden',
+                                    }}
+                                  >
+                                    <div
+                                      style={{
+                                        width: `${ci.progressPct}%`,
+                                        height: '100%',
+                                        background: 'linear-gradient(90deg,#22c55e,#00e68a)',
+                                        borderRadius: 3,
+                                      }}
+                                    />
+                                  </div>
+                                  <span style={{ fontSize: 9, color: '#22c55e', fontWeight: 700 }}>
+                                    {ci.progressPct}%
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+                    </>
+                  )}
+                </div>
+              );
+            })()}
 
           {/* ⚙️ Фазы: правка длительности фаз (перенесено после активного блока) */}
           <BbCard icon="⚙️" accent="#60a5fa" title="Фазы" style={{ marginTop: 12 }}>
             <div className="macrocycle-phase-editor">
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#fff', marginBottom: 6 }}>Правка длительности фаз</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(82px, 1fr))', gap: isCompact ? 4 : 6 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#fff', marginBottom: 6 }}>
+                Правка длительности фаз
+              </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(82px, 1fr))',
+                  gap: isCompact ? 4 : 6,
+                }}
+              >
                 {(isBB ? BB_PHASES : PL_PHASES).map((phase: BBMacroPhase | MacroPhase) => {
                   const src = isBB ? bbMacro! : macro!;
-                  const phaseWeeks = src.blocks.filter(b => b.phase === phase).reduce((sum, b) => sum + b.weeks, 0);
+                  const phaseWeeks = src.blocks.filter((b) => b.phase === phase).reduce((sum, b) => sum + b.weeks, 0);
                   if (phaseWeeks === 0) return null;
                   const pc = isBB ? BB_PHASE_COLOR[phase as BBMacroPhase] : PHASE_COLOR[phase as MacroPhase];
                   const pi = isBB ? BB_PHASE_ICON[phase as BBMacroPhase] : PHASE_ICON[phase as MacroPhase];
                   const pl = isBB ? BB_PHASE_LABEL_RU[phase as BBMacroPhase] : PHASE_LABEL_RU[phase as MacroPhase];
                   return (
                     <div key={phase}>
-                      <div style={{ fontSize: 9, color: pc, textAlign: 'center', fontWeight: 700, marginBottom: 3 }}>{pi} {pl}</div>
+                      <div style={{ fontSize: 9, color: pc, textAlign: 'center', fontWeight: 700, marginBottom: 3 }}>
+                        {pi} {pl}
+                      </div>
                       <PopupNumber
                         label="Недель"
                         value={editWeeks[phase] ?? phaseWeeks}
@@ -2336,49 +3843,105 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                         max={Math.max(1, src.totalWeeks)}
                         suffix=" нед"
                         hint={`Длительность фазы «${pl}» (сумма блоков сейчас: ${phaseWeeks})`}
-                        onChange={v => { if (Number.isFinite(v) && v >= 1) setEditWeeks(prev => ({ ...prev, [phase]: Math.min(src.totalWeeks, Math.round(v)) })); }}
+                        onChange={(v) => {
+                          if (Number.isFinite(v) && v >= 1)
+                            setEditWeeks((prev) => ({ ...prev, [phase]: Math.min(src.totalWeeks, Math.round(v)) }));
+                        }}
                       />
                       <div style={{ fontSize: 8, color: '#fff', textAlign: 'center' }}>сумма блоков: {phaseWeeks}</div>
                     </div>
                   );
                 })}
               </div>
-              <button onClick={applyEdit} style={{ ...BTN_GHOST, fontSize: 11, padding: '6px 12px', minHeight: 44, marginTop: 6 }}>Пересчитать</button>
+              <button
+                onClick={applyEdit}
+                style={{ ...BTN_GHOST, fontSize: 11, padding: '6px 12px', minHeight: 44, marginTop: 6 }}
+              >
+                Пересчитать
+              </button>
             </div>
           </BbCard>
 
           {/* 🧩 Сборка года по конструкторам: каждый блок — своим конструктором (ПЛ/ББ/ручной) */}
           {(isBB ? bbMacro : macro) && (
-            <BbCard icon="🧩" accent="#a855f7" title="Сборка года по конструкторам" className="macrocycle-annual-build"
+            <BbCard
+              icon="🧩"
+              accent="#a855f7"
+              title="Сборка года по конструкторам"
+              className="macrocycle-annual-build"
               desc="Каждый блок года собирается СВОИМ конструктором: ПЛ-блоки — СРЦ-циклами, ББ-блоки — ББ-авто, ручные — в редакторе. Собранные блоки не пересобираются без изменений; правка макро помечает блок «устарел»."
-              style={{ marginTop: 12, background: 'rgba(139,92,246,0.04)' }}>
-              <div className="macrocycle-build-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
-                <button type="button" onClick={() => runAnnualBuild('all')} style={{ ...BTN_GHOST, width: '100%', fontSize: 11, padding: '9px 10px', minHeight: 44, border: '1px solid rgba(139,92,246,0.4)', color: 'var(--accent)' }}
-                  title="Собрать все несобранные/устаревшие блоки их конструкторами">
+              style={{ marginTop: 12, background: 'rgba(139,92,246,0.04)' }}
+            >
+              <div
+                className="macrocycle-build-grid"
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}
+              >
+                <button
+                  type="button"
+                  onClick={() => runAnnualBuild('all')}
+                  style={{
+                    ...BTN_GHOST,
+                    width: '100%',
+                    fontSize: 11,
+                    padding: '9px 10px',
+                    minHeight: 44,
+                    border: '1px solid rgba(139,92,246,0.4)',
+                    color: 'var(--accent)',
+                  }}
+                  title="Собрать все несобранные/устаревшие блоки их конструкторами"
+                >
                   📦 Собрать весь год
                 </button>
-                <button type="button" onClick={() => runAnnualBuild('block')} style={{ ...BTN_GHOST, width: '100%', fontSize: 11, padding: '9px 10px', minHeight: 44 }}
-                  title="Собрать выбранный блок его конструктором">
+                <button
+                  type="button"
+                  onClick={() => runAnnualBuild('block')}
+                  style={{ ...BTN_GHOST, width: '100%', fontSize: 11, padding: '9px 10px', minHeight: 44 }}
+                  title="Собрать выбранный блок его конструктором"
+                >
                   ⚙️ Собрать блок
                 </button>
-                <button type="button" onClick={() => runAnnualBuild('stale')} style={{ ...BTN_GHOST, width: '100%', fontSize: 11, padding: '9px 10px', minHeight: 44, border: '1px solid rgba(251,191,36,0.4)', color: 'var(--warning)' }}
-                  title="Пересобрать только устаревшие/несобранные блоки, готовые не трогать">
+                <button
+                  type="button"
+                  onClick={() => runAnnualBuild('stale')}
+                  style={{
+                    ...BTN_GHOST,
+                    width: '100%',
+                    fontSize: 11,
+                    padding: '9px 10px',
+                    minHeight: 44,
+                    border: '1px solid rgba(251,191,36,0.4)',
+                    color: 'var(--warning)',
+                  }}
+                  title="Пересобрать только устаревшие/несобранные блоки, готовые не трогать"
+                >
                   📦 Собрать stale
                 </button>
-                <button type="button" onClick={() => runAnnualBuild('export')} style={{ ...BTN_GHOST, width: '100%', fontSize: 11, padding: '9px 10px', minHeight: 44 }}
-                  title="Объединить собранные блоки в одну программу и передать в ручной конструктор">
+                <button
+                  type="button"
+                  onClick={() => runAnnualBuild('export')}
+                  style={{ ...BTN_GHOST, width: '100%', fontSize: 11, padding: '9px 10px', minHeight: 44 }}
+                  title="Объединить собранные блоки в одну программу и передать в ручной конструктор"
+                >
                   📥 В ручной режим
                 </button>
-                <button type="button" onClick={printAnnualPlan} style={{ ...BTN_GHOST, width: '100%', fontSize: 11, padding: '9px 10px', minHeight: 44 }}
-                  title="Открыть сводку года по блокам в окне печати (PDF)">
+                <button
+                  type="button"
+                  onClick={printAnnualPlan}
+                  style={{ ...BTN_GHOST, width: '100%', fontSize: 11, padding: '9px 10px', minHeight: 44 }}
+                  title="Открыть сводку года по блокам в окне печати (PDF)"
+                >
                   🖨 Сводка (PDF)
                 </button>
-                <button type="button" onClick={snapshotAnnual} style={{ ...BTN_GHOST, width: '100%', fontSize: 11, padding: '9px 10px', minHeight: 44 }}
-                  title="Сохранить снимок сборки года (кап 6)">
+                <button
+                  type="button"
+                  onClick={snapshotAnnual}
+                  style={{ ...BTN_GHOST, width: '100%', fontSize: 11, padding: '9px 10px', minHeight: 44 }}
+                  title="Сохранить снимок сборки года (кап 6)"
+                >
                   📸 Снапшот
                 </button>
-               </div>
-                {annualPlan &&
+              </div>
+              {annualPlan &&
                 (() => {
                   // Массовая дисциплина: один селект на год, не на блок.
                   // ПЛ/ББ/ручные блоки не трогаем — только config.discipline ARM.
@@ -2400,86 +3963,171 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                     </div>
                   );
                 })()}
-              {annualPlan && (() => {
-                // Read-only потребитель годового overlay армлифтинга (armlift-annual-bridge):
-                // показываем ориентир для ARM-блока, план автоматически не мутируем.
-                const hasArm = annualPlan.blocks.some((b) => b.ref.kind === 'ARM');
-                if (!hasArm) return null;
-                const overlay = loadArmliftAnnualOverlay();
-                if (!overlay || !Array.isArray(overlay.weeks) || overlay.weeks.length === 0) return null;
-                const weeks = overlay.weeks;
-                const focusWeeks = weeks.filter((w) =>
-                  w && ((Array.isArray(w.focus) && w.focus.length > 0) || (typeof w.note === 'string' && /спец/i.test(w.note))),
-                );
-                const shown = focusWeeks.slice(0, 4);
-                const rest = focusWeeks.length - shown.length;
-                return (
-                  <div data-arm="armlift-annual-overlay" style={{ marginTop: 6, padding: '6px 8px', borderRadius: 8, fontSize: 10, lineHeight: 1.5, background: 'rgba(255,255,255,0.03)', border: '1px dashed rgba(255,255,255,0.14)', color: 'var(--text)' }}>
-                    <div>🎯 Армлифтинг-ориентир года: старт с нед {overlay.startWeek} · {weeks.length} нед</div>
-                    {shown.length > 0 && (
+              {annualPlan &&
+                (() => {
+                  // Read-only потребитель годового overlay армлифтинга (armlift-annual-bridge):
+                  // показываем ориентир для ARM-блока, план автоматически не мутируем.
+                  const hasArm = annualPlan.blocks.some((b) => b.ref.kind === 'ARM');
+                  if (!hasArm) return null;
+                  const overlay = loadArmliftAnnualOverlay();
+                  if (!overlay || !Array.isArray(overlay.weeks) || overlay.weeks.length === 0) return null;
+                  const weeks = overlay.weeks;
+                  const focusWeeks = weeks.filter(
+                    (w) =>
+                      w &&
+                      ((Array.isArray(w.focus) && w.focus.length > 0) ||
+                        (typeof w.note === 'string' && /спец/i.test(w.note))),
+                  );
+                  const shown = focusWeeks.slice(0, 4);
+                  const rest = focusWeeks.length - shown.length;
+                  return (
+                    <div
+                      data-arm="armlift-annual-overlay"
+                      style={{
+                        marginTop: 6,
+                        padding: '6px 8px',
+                        borderRadius: 8,
+                        fontSize: 10,
+                        lineHeight: 1.5,
+                        background: 'rgba(255,255,255,0.03)',
+                        border: '1px dashed rgba(255,255,255,0.14)',
+                        color: 'var(--text)',
+                      }}
+                    >
                       <div>
-                        {shown.map((w) => {
-                          const focus = Array.isArray(w.focus) && w.focus.length > 0 ? `${w.focus.join(', ')} — ` : '';
-                          const note = typeof w.note === 'string' ? w.note : '';
-                          return `нед ${w.week}: ${focus}${note}`;
-                        }).join(' · ')}
-                        {rest > 0 ? ` · +${rest} нед` : ''}
+                        🎯 Армлифтинг-ориентир года: старт с нед {overlay.startWeek} · {weeks.length} нед
                       </div>
-                    )}
-                    <div style={{ opacity: 0.75 }}>Учтено как ориентир для ARM-блока (план автоматически не меняется).</div>
-                  </div>
-                );
-              })()}
-              {annualPlan && (() => {
-                const v = validateAnnualPlan(annualPlan);
-                if (v.warnings.length === 0) return null;
-                return (
-                  <div style={{ marginTop: 6, padding: '6px 8px', borderRadius: 8, fontSize: 10, lineHeight: 1.5, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: 'var(--danger)' }}>
-                    ⚠ Разметка года: {v.warnings.join('; ')}
-                  </div>
-                );
-              })()}
-              {annualPlan && (() => {
-                const ds = diaryMacroStats();
-                if (ds.sessions7 === 0 && ds.sessions28 === 0) return null;
-                const zone = ds.acwr ? ACWR_ZONE_LABEL[ds.acwr.zone] : null;
-                return (
-                  <div style={{ marginTop: 6, padding: '6px 8px', borderRadius: 8, fontSize: 10, lineHeight: 1.5,
-                    background: 'rgba(34,197,94,0.04)', border: '1px solid rgba(34,197,94,0.18)', color: '#fff' }}>
-                    📈 Дневник: {ruCount(ds.sessions7, RU_SESSIONS)} (7д) · {ds.sessions28} (28д)
-                    {ds.acwr ? ` · ⚡ ACWR ${ds.acwr.ratio} — ${zone}` : ''}
-                    {ds.lastSessionWeek != null && (
-                      <button type="button" onClick={() => setCurrentWeekIdx(ds.lastSessionWeek!)}
-                        style={{ ...BTN_GHOST, marginLeft: 6, fontSize: 9, padding: '2px 6px', minHeight: 44 }}
-                        title={`Перевести маркер на неделю последней сессии (${ds.lastSessionWeek})`}>
-                        📍 по дневнику: нед {ds.lastSessionWeek}
-                      </button>
-                    )}
-                  </div>
-                );
-              })()}
-              {annualPlan && (() => {
-                const active = activeBlockForWeek(annualPlan, currentWeekIdx);
-                if (!active) return null;
-                const statusIcon = active.status === 'built' ? '✅' : active.status === 'stale' ? '⚠' : active.status === 'error' ? '❌' : '·';
-                const statusLabel = active.status === 'built' ? 'собран' : active.status === 'stale' ? 'устарел' : active.status === 'error' ? 'ошибка' : 'не собран';
-                const kindIcon = active.ref.kind === 'PL' ? 'ПЛ' : active.ref.kind === 'BB' ? 'ББ' : active.ref.kind === 'ARM' ? '💪' : '✍';
-                return (
-                  <div onClick={() => {
-                    const idx = annualPlan.blocks.findIndex(x => x.ref.blockKey === active.ref.blockKey);
-                    if (idx >= 0) setSelectedBlockIdx(idx);
-                  }} style={{ marginTop: 6, padding: '6px 8px', borderRadius: 8, fontSize: 10, lineHeight: 1.5, cursor: 'pointer',
-                    background: 'rgba(96,165,250,0.06)', border: '1px solid rgba(96,165,250,0.22)', color: '#fff' }}>
-                    📍 Текущая неделя {currentWeekIdx}: нед {active.ref.startWeek}–{active.ref.startWeek + active.ref.weeks - 1} · {active.ref.phase} · {kindIcon} {statusIcon} {statusLabel} — клик: выбрать блок
-                  </div>
-                );
-              })()}
+                      {shown.length > 0 && (
+                        <div>
+                          {shown
+                            .map((w) => {
+                              const focus =
+                                Array.isArray(w.focus) && w.focus.length > 0 ? `${w.focus.join(', ')} — ` : '';
+                              const note = typeof w.note === 'string' ? w.note : '';
+                              return `нед ${w.week}: ${focus}${note}`;
+                            })
+                            .join(' · ')}
+                          {rest > 0 ? ` · +${rest} нед` : ''}
+                        </div>
+                      )}
+                      <div style={{ opacity: 0.75 }}>
+                        Учтено как ориентир для ARM-блока (план автоматически не меняется).
+                      </div>
+                    </div>
+                  );
+                })()}
+              {annualPlan &&
+                (() => {
+                  const v = validateAnnualPlan(annualPlan);
+                  if (v.warnings.length === 0) return null;
+                  return (
+                    <div
+                      style={{
+                        marginTop: 6,
+                        padding: '6px 8px',
+                        borderRadius: 8,
+                        fontSize: 10,
+                        lineHeight: 1.5,
+                        background: 'rgba(239,68,68,0.08)',
+                        border: '1px solid rgba(239,68,68,0.25)',
+                        color: 'var(--danger)',
+                      }}
+                    >
+                      ⚠ Разметка года: {v.warnings.join('; ')}
+                    </div>
+                  );
+                })()}
+              {annualPlan &&
+                (() => {
+                  const ds = diaryMacroStats();
+                  if (ds.sessions7 === 0 && ds.sessions28 === 0) return null;
+                  const zone = ds.acwr ? ACWR_ZONE_LABEL[ds.acwr.zone] : null;
+                  return (
+                    <div
+                      style={{
+                        marginTop: 6,
+                        padding: '6px 8px',
+                        borderRadius: 8,
+                        fontSize: 10,
+                        lineHeight: 1.5,
+                        background: 'rgba(34,197,94,0.04)',
+                        border: '1px solid rgba(34,197,94,0.18)',
+                        color: '#fff',
+                      }}
+                    >
+                      📈 Дневник: {ruCount(ds.sessions7, RU_SESSIONS)} (7д) · {ds.sessions28} (28д)
+                      {ds.acwr ? ` · ⚡ ACWR ${ds.acwr.ratio} — ${zone}` : ''}
+                      {ds.lastSessionWeek != null && (
+                        <button
+                          type="button"
+                          onClick={() => setCurrentWeekIdx(ds.lastSessionWeek!)}
+                          style={{ ...BTN_GHOST, marginLeft: 6, fontSize: 9, padding: '2px 6px', minHeight: 44 }}
+                          title={`Перевести маркер на неделю последней сессии (${ds.lastSessionWeek})`}
+                        >
+                          📍 по дневнику: нед {ds.lastSessionWeek}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
+              {annualPlan &&
+                (() => {
+                  const active = activeBlockForWeek(annualPlan, currentWeekIdx);
+                  if (!active) return null;
+                  const statusIcon =
+                    active.status === 'built'
+                      ? '✅'
+                      : active.status === 'stale'
+                        ? '⚠'
+                        : active.status === 'error'
+                          ? '❌'
+                          : '·';
+                  const statusLabel =
+                    active.status === 'built'
+                      ? 'собран'
+                      : active.status === 'stale'
+                        ? 'устарел'
+                        : active.status === 'error'
+                          ? 'ошибка'
+                          : 'не собран';
+                  const kindIcon =
+                    active.ref.kind === 'PL'
+                      ? 'ПЛ'
+                      : active.ref.kind === 'BB'
+                        ? 'ББ'
+                        : active.ref.kind === 'ARM'
+                          ? '💪'
+                          : '✍';
+                  return (
+                    <div
+                      onClick={() => {
+                        const idx = annualPlan.blocks.findIndex((x) => x.ref.blockKey === active.ref.blockKey);
+                        if (idx >= 0) setSelectedBlockIdx(idx);
+                      }}
+                      style={{
+                        marginTop: 6,
+                        padding: '6px 8px',
+                        borderRadius: 8,
+                        fontSize: 10,
+                        lineHeight: 1.5,
+                        cursor: 'pointer',
+                        background: 'rgba(96,165,250,0.06)',
+                        border: '1px solid rgba(96,165,250,0.22)',
+                        color: '#fff',
+                      }}
+                    >
+                      📍 Текущая неделя {currentWeekIdx}: нед {active.ref.startWeek}–
+                      {active.ref.startWeek + active.ref.weeks - 1} · {active.ref.phase} · {kindIcon} {statusIcon}{' '}
+                      {statusLabel} — клик: выбрать блок
+                    </div>
+                  );
+                })()}
               {annualPlan && (
                 <div style={{ marginTop: 6, fontSize: 10, color: '#fff', lineHeight: 1.6 }}>
                   {(() => {
-                    const built = annualPlan.blocks.filter(b => b.status === 'built').length;
-                    const stale = annualPlan.blocks.filter(b => b.status === 'stale').length;
-                    const errs = annualPlan.blocks.filter(b => b.status === 'error').length;
+                    const built = annualPlan.blocks.filter((b) => b.status === 'built').length;
+                    const stale = annualPlan.blocks.filter((b) => b.status === 'stale').length;
+                    const errs = annualPlan.blocks.filter((b) => b.status === 'error').length;
                     return `Блоки: ${annualPlan.blocks.length} · ✅ ${built}${stale ? ` · ⚠ устарело ${stale}` : ''}${errs ? ` · ❌ ошибок ${errs}` : ''} · статус: ${annualPlan.status}`;
                   })()}
                   {(() => {
@@ -2488,70 +4136,201 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                     const mb = bytes / 1024 / 1024;
                     const danger = mb > 4;
                     return (
-                      <div style={{ marginTop: 4, fontSize: 9, fontWeight: 700, color: danger ? 'var(--danger)' : '#fff' }}
-                        title="Компактная форма: без снапшотов BBPlan/program BB-блоков (восстанавливаются при передаче)">
-                        🗄 План: {(mb * 1024).toFixed(0)} КБ (лимит ~5 МБ){danger ? ' — близко к лимиту, соберите блоки по отдельности' : ''}
+                      <div
+                        style={{ marginTop: 4, fontSize: 9, fontWeight: 700, color: danger ? 'var(--danger)' : '#fff' }}
+                        title="Компактная форма: без снапшотов BBPlan/program BB-блоков (восстанавливаются при передаче)"
+                      >
+                        🗄 План: {(mb * 1024).toFixed(0)} КБ (лимит ~5 МБ)
+                        {danger ? ' — близко к лимиту, соберите блоки по отдельности' : ''}
                       </div>
                     );
                   })()}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 6, marginTop: 6 }}>
-                  {annualPlan.blocks.map((b, i) => {
-                    const statusIcon = b.status === 'built' ? '✅' : b.status === 'stale' ? '⚠' : b.status === 'error' ? '❌' : '·';
-                    const kindLabel = b.ref.kind === 'PL' ? 'ПЛ' : b.ref.kind === 'BB' ? 'ББ' : b.ref.kind === 'ARM' ? '💪 Арм' : '✍ Ручной';
-                    const note = b.status === 'stale' ? 'изменился — пересоберите' : b.status === 'error' ? (b.error ?? 'ошибка') : b.status === 'unbuilt' ? 'не собран' : 'собран';
-                    const phaseColor = (isBB ? BB_PHASE_COLOR[b.ref.phase as BBMacroPhase] : PHASE_COLOR[b.ref.phase as MacroPhase]) ?? '#888';
-                    const phaseIcon = isBB ? (BB_PHASE_ICON[b.ref.phase as BBMacroPhase] ?? '') : (PHASE_ICON[b.ref.phase as MacroPhase] ?? '');
-                    const phaseLabel = isBB ? (BB_PHASE_LABEL_RU[b.ref.phase as BBMacroPhase] ?? b.ref.phase) : (PHASE_LABEL_RU[b.ref.phase as MacroPhase] ?? b.ref.phase);
-                    const isSel = selectedBlockIdx === i;
-                    return (
-                      <div key={b.ref.blockKey} role="button" tabIndex={0}
-                        onClick={() => setSelectedBlockIdx(i)}
-                        onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedBlockIdx(i); } }}
-                        aria-label={`Блок ${phaseLabel}: недели ${b.ref.startWeek}-${b.ref.startWeek + b.ref.weeks - 1} · ${kindLabel} · ${note}`}
-                        className="macrocycle-week-card"
-                        style={{
-                          background: `linear-gradient(180deg, ${phaseColor}30, ${phaseColor}10)`,
-                          border: isSel ? `1.5px solid ${phaseColor}` : `1px solid ${phaseColor}40`,
-                          borderRadius: 10, padding: '8px 10px', cursor: 'pointer',
-                          opacity: b.status === 'built' ? 1 : 0.8, display: 'flex', flexDirection: 'column', gap: 3,
-                        }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
-                          <span style={{ fontSize: 10, fontWeight: 800, color: phaseColor, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{phaseIcon} {phaseLabel}</span>
-                          <span style={{ fontSize: 10, flexShrink: 0 }} title={note}>{statusIcon}</span>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))',
+                      gap: 6,
+                      marginTop: 6,
+                    }}
+                  >
+                    {annualPlan.blocks.map((b, i) => {
+                      const statusIcon =
+                        b.status === 'built' ? '✅' : b.status === 'stale' ? '⚠' : b.status === 'error' ? '❌' : '·';
+                      const kindLabel =
+                        b.ref.kind === 'PL'
+                          ? 'ПЛ'
+                          : b.ref.kind === 'BB'
+                            ? 'ББ'
+                            : b.ref.kind === 'ARM'
+                              ? '💪 Арм'
+                              : '✍ Ручной';
+                      const note =
+                        b.status === 'stale'
+                          ? 'изменился — пересоберите'
+                          : b.status === 'error'
+                            ? (b.error ?? 'ошибка')
+                            : b.status === 'unbuilt'
+                              ? 'не собран'
+                              : 'собран';
+                      const phaseColor =
+                        (isBB ? BB_PHASE_COLOR[b.ref.phase as BBMacroPhase] : PHASE_COLOR[b.ref.phase as MacroPhase]) ??
+                        '#888';
+                      const phaseIcon = isBB
+                        ? (BB_PHASE_ICON[b.ref.phase as BBMacroPhase] ?? '')
+                        : (PHASE_ICON[b.ref.phase as MacroPhase] ?? '');
+                      const phaseLabel = isBB
+                        ? (BB_PHASE_LABEL_RU[b.ref.phase as BBMacroPhase] ?? b.ref.phase)
+                        : (PHASE_LABEL_RU[b.ref.phase as MacroPhase] ?? b.ref.phase);
+                      const isSel = selectedBlockIdx === i;
+                      return (
+                        <div
+                          key={b.ref.blockKey}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setSelectedBlockIdx(i)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              setSelectedBlockIdx(i);
+                            }
+                          }}
+                          aria-label={`Блок ${phaseLabel}: недели ${b.ref.startWeek}-${b.ref.startWeek + b.ref.weeks - 1} · ${kindLabel} · ${note}`}
+                          className="macrocycle-week-card"
+                          style={{
+                            background: `linear-gradient(180deg, ${phaseColor}30, ${phaseColor}10)`,
+                            border: isSel ? `1.5px solid ${phaseColor}` : `1px solid ${phaseColor}40`,
+                            borderRadius: 10,
+                            padding: '8px 10px',
+                            cursor: 'pointer',
+                            opacity: b.status === 'built' ? 1 : 0.8,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 3,
+                          }}
+                        >
+                          <div
+                            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}
+                          >
+                            <span
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 800,
+                                color: phaseColor,
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {phaseIcon} {phaseLabel}
+                            </span>
+                            <span style={{ fontSize: 10, flexShrink: 0 }} title={note}>
+                              {statusIcon}
+                            </span>
+                          </div>
+                          <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                            Нед {b.ref.startWeek}–{b.ref.startWeek + b.ref.weeks - 1}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 9,
+                              color: '#fff',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {kindLabel} · {note}
+                          </span>
                         </div>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>Нед {b.ref.startWeek}–{b.ref.startWeek + b.ref.weeks - 1}</span>
-                        <span style={{ fontSize: 9, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{kindLabel} · {note}</span>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
                   </div>
                 </div>
               )}
               {/* 📸 Снапшоты сборки года: сравнение и восстановление */}
               {scenarioList.length > 0 && (
                 <div style={{ marginTop: 6, fontSize: 10, color: '#fff', lineHeight: 1.6 }}>
-                  {scenarioList.map(s => (
-                    <div key={s.id} style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap', padding: '2px 0' }}>
-                      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>📸 {s.label}</span>
-                      <button type="button" onClick={() => compareScenario(s.id)} style={{ ...BTN_GHOST, fontSize: 9, padding: '2px 6px', minHeight: 44 }} title="Сравнить с текущим планом">⇄ Сравнить</button>
-                      <button type="button" onClick={() => restoreScenario(s.id)} style={{ ...BTN_GHOST, fontSize: 9, padding: '2px 6px', minHeight: 44, minWidth: 44 }} title="Восстановить этот снапшот">📥</button>
-                      <button type="button" onClick={() => dropScenario(s.id)} style={{ ...BTN_GHOST, fontSize: 9, padding: '2px 6px', minHeight: 44, minWidth: 44 }} title="Удалить снапшот">✕</button>
+                  {scenarioList.map((s) => (
+                    <div
+                      key={s.id}
+                      style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap', padding: '2px 0' }}
+                    >
+                      <span
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        📸 {s.label}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => compareScenario(s.id)}
+                        style={{ ...BTN_GHOST, fontSize: 9, padding: '2px 6px', minHeight: 44 }}
+                        title="Сравнить с текущим планом"
+                      >
+                        ⇄ Сравнить
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => restoreScenario(s.id)}
+                        style={{ ...BTN_GHOST, fontSize: 9, padding: '2px 6px', minHeight: 44, minWidth: 44 }}
+                        title="Восстановить этот снапшот"
+                      >
+                        📥
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => dropScenario(s.id)}
+                        style={{ ...BTN_GHOST, fontSize: 9, padding: '2px 6px', minHeight: 44, minWidth: 44 }}
+                        title="Удалить снапшот"
+                      >
+                        ✕
+                      </button>
                     </div>
                   ))}
                   {scenarioNote && <div style={{ color: '#fff', marginTop: 2 }}>{scenarioNote}</div>}
                   {scenarioCompare && (
-                    <div style={{ marginTop: 4, padding: 6, borderRadius: 8, background: 'rgba(139,92,246,0.06)', border: '1px solid rgba(139,92,246,0.2)' }} className="macrocycle-scenario-compare-detail">
-                      <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent)', marginBottom: 3 }}>⇄ {scenarioCompare.label} — блоки:</div>
-                      {scenarioCompare.diffs.length === 0 && <div style={{ fontSize: 10, color: '#fff' }}>идентичны — изменений нет</div>}
-                      {scenarioCompare.diffs.map(d => (
+                    <div
+                      style={{
+                        marginTop: 4,
+                        padding: 6,
+                        borderRadius: 8,
+                        background: 'rgba(139,92,246,0.06)',
+                        border: '1px solid rgba(139,92,246,0.2)',
+                      }}
+                      className="macrocycle-scenario-compare-detail"
+                    >
+                      <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent)', marginBottom: 3 }}>
+                        ⇄ {scenarioCompare.label} — блоки:
+                      </div>
+                      {scenarioCompare.diffs.length === 0 && (
+                        <div style={{ fontSize: 10, color: '#fff' }}>идентичны — изменений нет</div>
+                      )}
+                      {scenarioCompare.diffs.map((d) => (
                         <div key={d.blockKey} style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
                           <span style={{ fontWeight: 700, color: '#fff' }}>Нед {d.startWeek}:</span> {d.phase}
-                          {d.kindA && d.kindB && <span> · {d.kindA}→{d.kindB}</span>}
-                          {d.statusA && d.statusB && <span> · {d.statusA}→{d.statusB}</span>}
+                          {d.kindA && d.kindB && (
+                            <span>
+                              {' '}
+                              · {d.kindA}→{d.kindB}
+                            </span>
+                          )}
+                          {d.statusA && d.statusB && (
+                            <span>
+                              {' '}
+                              · {d.statusA}→{d.statusB}
+                            </span>
+                          )}
                           {d.configChanged && d.configFields && d.configFields.length > 0 && (
                             <div style={{ marginLeft: 10, color: 'rgba(251,191,36,0.9)' }}>
-                              {d.configFields.map(f => (
-                                <div key={f.field}>⚙ {f.label}: {f.a} → {f.b}</div>
+                              {d.configFields.map((f) => (
+                                <div key={f.field}>
+                                  ⚙ {f.label}: {f.a} → {f.b}
+                                </div>
                               ))}
                             </div>
                           )}
@@ -2562,137 +4341,327 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                 </div>
               )}
               {/* ⚙️ Настройки выбранного блока (конструктор/цикл/сплит/taper/пик) */}
-              {annualPlan && selectedBlockIdx >= 0 && selectedBlockIdx < annualPlan.blocks.length && (() => {
-                const b = annualPlan.blocks[selectedBlockIdx];
-                const taperCfg = b.config.taper;
-                const recommended = recommendKindForPhase(b.ref.phase, isBB ? 'bb' : 'pl');
-                const otherBlocks = annualPlan.blocks.filter(x => x.ref.blockKey !== b.ref.blockKey);
-                const kindOptions: { id: AnnualBlockKind; label: string }[] = [
-                  { id: 'PL', label: 'ПЛ (СРЦ-цикл)' },
-                  { id: 'BB', label: 'ББ (ББ-авто)' },
-                  { id: 'ARM', label: '💪 Арм (арм-авто)' },
-                  { id: 'MANUAL', label: '✍ Ручной' },
-                ];
-                const templateBlocks = annualPlan.blocks.filter(x => x.ref.blockKey !== b.ref.blockKey && x.status === 'built' && x.result?.weeks?.length);
-                return (
-                  <div style={{ marginTop: 6, padding: 8, borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(139,92,246,0.18)' }} className="macrocycle-annual-block-config">
-                    <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent)', marginBottom: 4 }}>
-                      ⚙️ Блок: нед {b.ref.startWeek}–{b.ref.startWeek + b.ref.weeks - 1} · {b.ref.phase}
-                      {recommended !== b.ref.kind && (
-                        <button type="button" onClick={() => applyAnnualKind(b.ref.blockKey, recommended)}
-                          style={{ marginLeft: 6, padding: '2px 6px', borderRadius: 8, fontSize: 9, fontWeight: 700, minHeight: 44, cursor: 'pointer',
-                            border: '1px dashed rgba(34,197,94,0.4)', background: 'rgba(34,197,94,0.08)', color: 'var(--success)' }}
-                          title="Рекомендуемый конструктор по фазе года">
-                          💡 Рекомендуем: {recommended === 'PL' ? 'ПЛ' : recommended === 'BB' ? 'ББ' : 'ручной'}
-                        </button>
-                      )}
-                    </div>
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
-                      {kindOptions.map(k => (
-                        <button key={k.id} type="button" onClick={() => applyAnnualKind(b.ref.blockKey, k.id)}
-                          style={{ padding: '4px 8px', borderRadius: 8, fontSize: 10, fontWeight: 700, minHeight: 44, cursor: 'pointer',
-                            border: b.ref.kind === k.id ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.1)',
-                            background: b.ref.kind === k.id ? 'rgba(139,92,246,0.25)' : 'transparent',
-                            color: b.ref.kind === k.id ? 'var(--accent)' : '#fff' }}>
-                          {k.label}
-                        </button>
-                      ))}
-                    </div>
-                    {/* ➕ Кросс-направление: вставить цикл другого конструктора (ПЛ←→ББ) */}
-                    <div style={{ marginTop: 6, padding: 8, borderRadius: 10, background: 'rgba(255,255,255,0.02)', border: '1px dashed rgba(255,255,255,0.14)' }}>
-                      <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5, marginBottom: 4 }}>
-                        ➕ Вставить цикл другого направления: в ПЛ-год можно поставить ББ-цикл (масса/сушка), в ББ-год — ПЛ-цикл из каталога.
-                      </div>
-                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                        {b.ref.kind !== 'BB' && (
-                          <button type="button" onClick={() => setCrossPick({ key: b.ref.blockKey, kind: 'bb' })}
-                            style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: 'rgba(52,211,153,0.35)', color: 'var(--success)' }}
-                            title="Блок будет собран ББ-конструктором (масса/сушка)">
-                            🏋️ ББ-цикл (масса/сушка)
-                          </button>
-                        )}
-                        {b.ref.kind !== 'PL' && (
-                          <button type="button" onClick={() => setCrossPick({ key: b.ref.blockKey, kind: 'pl' })}
-                            style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: 'rgba(96,165,250,0.35)', color: 'var(--info)' }}
-                            title="Выбрать ПЛ-цикл из каталога СРЦ">
-                            🏋️ ПЛ-цикл из каталога
+              {annualPlan &&
+                selectedBlockIdx >= 0 &&
+                selectedBlockIdx < annualPlan.blocks.length &&
+                (() => {
+                  const b = annualPlan.blocks[selectedBlockIdx];
+                  const taperCfg = b.config.taper;
+                  const recommended = recommendKindForPhase(b.ref.phase, isBB ? 'bb' : 'pl');
+                  const otherBlocks = annualPlan.blocks.filter((x) => x.ref.blockKey !== b.ref.blockKey);
+                  const kindOptions: { id: AnnualBlockKind; label: string }[] = [
+                    { id: 'PL', label: 'ПЛ (СРЦ-цикл)' },
+                    { id: 'BB', label: 'ББ (ББ-авто)' },
+                    { id: 'ARM', label: '💪 Арм (арм-авто)' },
+                    { id: 'MANUAL', label: '✍ Ручной' },
+                  ];
+                  const templateBlocks = annualPlan.blocks.filter(
+                    (x) => x.ref.blockKey !== b.ref.blockKey && x.status === 'built' && x.result?.weeks?.length,
+                  );
+                  return (
+                    <div
+                      style={{
+                        marginTop: 6,
+                        padding: 8,
+                        borderRadius: 10,
+                        background: 'rgba(255,255,255,0.03)',
+                        border: '1px solid rgba(139,92,246,0.18)',
+                      }}
+                      className="macrocycle-annual-block-config"
+                    >
+                      <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent)', marginBottom: 4 }}>
+                        ⚙️ Блок: нед {b.ref.startWeek}–{b.ref.startWeek + b.ref.weeks - 1} · {b.ref.phase}
+                        {recommended !== b.ref.kind && (
+                          <button
+                            type="button"
+                            onClick={() => applyAnnualKind(b.ref.blockKey, recommended)}
+                            style={{
+                              marginLeft: 6,
+                              padding: '2px 6px',
+                              borderRadius: 8,
+                              fontSize: 9,
+                              fontWeight: 700,
+                              minHeight: 44,
+                              cursor: 'pointer',
+                              border: '1px dashed rgba(34,197,94,0.4)',
+                              background: 'rgba(34,197,94,0.08)',
+                              color: 'var(--success)',
+                            }}
+                            title="Рекомендуемый конструктор по фазе года"
+                          >
+                            💡 Рекомендуем: {recommended === 'PL' ? 'ПЛ' : recommended === 'BB' ? 'ББ' : 'ручной'}
                           </button>
                         )}
                       </div>
-                      {crossPick && crossPick.key === b.ref.blockKey && (
-                        crossPick.kind === 'bb' ? (
-                          <div style={{ marginTop: 6 }}>
-                            <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>Какой ББ-цикл вставить в этот блок?</div>
-                            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                              {([['mass', 'Масса'], ['cut', 'Сушка'], ['hypertrophy', 'Гипертрофия'], ['strength_mass', 'Сила+масса']] as [string, string][]).map(([goal, label]) => (
-                                <button key={goal} type="button" onClick={() => { applyAnnualCross(b.ref.blockKey, 'BB', { goal, cycleId: undefined, splitPattern: undefined }); setCrossPick(null); }}
-                                  style={{ padding: '5px 10px', borderRadius: 8, fontSize: 10, fontWeight: 700, minHeight: 44, cursor: 'pointer', border: '1px solid rgba(52,211,153,0.4)', background: 'rgba(52,211,153,0.1)', color: 'var(--success)' }}>
-                                  {label}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        ) : (
-                          <div style={{ marginTop: 6 }}>
-                            <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>Какой ПЛ-цикл из каталога вставить?</div>
-                            <PopupSelect
-                              label="ПЛ-цикл из каталога"
-                              value=""
-                              options={LMS_CYCLES.filter(c => normalizeCycleDirection(c.meta.direction) === 'strength').map(c => ({ id: c.meta.id, label: c.meta.title, desc: `${macroLevelRu(c.meta.level)} · ${c.meta.sessionsPerWeek} д/нед · ${c.meta.weeks} нед` }))}
-                              onChange={v => { if (v) { applyAnnualCross(b.ref.blockKey, 'PL', { cycleId: v, goal: undefined, splitPattern: undefined }); setCrossPick(null); } }}
-                            />
-                          </div>
-                        )
-                      )}
-                    </div>
-                    {b.ref.kind === 'PL' && (
-                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}>
-                        <PopupSelect label="СРЦ-цикл блока" value={b.config.cycleId ?? b.ref.cycleId ?? ''}
-                          hint="Цикл СРЦ для блока; «— авто-цикл по фазе —» — подбор по фазе при сборке"
-                          options={[{ id: '', label: '— авто-цикл по фазе —', desc: '' }, ...LMS_CYCLES.map(c => ({ id: c.meta.id, label: c.meta.title, desc: `${macroLevelRu(c.meta.level)} · ${c.meta.sessionsPerWeek} д/нед · ${c.meta.weeks} нед` }))]}
-                           onChange={v => applyAnnualConfig(b.ref.blockKey, { cycleId: v || undefined, cycleConsent: undefined })} />
-                        <button type="button" aria-pressed={!!b.config.cycleConsent}
-                          onClick={() => applyAnnualConfig(b.ref.blockKey, { cycleConsent: b.config.cycleConsent ? undefined : true })}
-                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: b.config.cycleConsent ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.12)', color: b.config.cycleConsent ? 'var(--success)' : '#fff' }}
-                          title="Разрешить производную подгонку длины цикла; исходный цикл останется неизменным">
-                          {b.config.cycleConsent ? '✓ Изменение длины разрешено' : '⚠ Нужно согласие на длину цикла'}
-                        </button>
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
+                        {kindOptions.map((k) => (
+                          <button
+                            key={k.id}
+                            type="button"
+                            onClick={() => applyAnnualKind(b.ref.blockKey, k.id)}
+                            style={{
+                              padding: '4px 8px',
+                              borderRadius: 8,
+                              fontSize: 10,
+                              fontWeight: 700,
+                              minHeight: 44,
+                              cursor: 'pointer',
+                              border:
+                                b.ref.kind === k.id ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.1)',
+                              background: b.ref.kind === k.id ? 'rgba(139,92,246,0.25)' : 'transparent',
+                              color: b.ref.kind === k.id ? 'var(--accent)' : '#fff',
+                            }}
+                          >
+                            {k.label}
+                          </button>
+                        ))}
                       </div>
-                    )}
-                    {b.ref.kind === 'ARM' && (() => {
-                      // Потребитель suggest-моста: совет именного арм-цикла по фазе
-                      // блока + селект. Конфиг уходит в buildArmBlock (цикл реально
-                      // строится, R4-passthrough); пусто — generic-план как раньше.
-                      let sugg: { cycleId: string; note: string } | null = null;
-                      try {
-                        const ph = String(b.ref.phase || '');
-                        const mapped = ph === 'strength' ? 'strength' : ph === 'peak' || ph === 'competition' ? 'peaking' : ph === 'transition' ? 'transition' : 'base';
-                        sugg = annualBlockCycleSuggestion(mapped as 'base' | 'strength' | 'peaking' | 'transition');
-                      } catch { sugg = null; }
-                      // Чужая ПЛ-метка (напр. cycle-16 после смены конструктора) — не арм-цикл:
-                      // селект её не показывает, совет не прячется, билдер неизвестные id игнорит.
-                      const cur = ARM_CYCLE_LIBRARY.some(c => c.id === b.config.cycleId) ? (b.config.cycleId as string) : '';
-                      return (
-                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}>
-                          <PopupSelect label="Арм-цикл блока" value={cur}
-                            hint="Именной цикл (StrengthLog/СРЦ №4/CoC/...) для блока; пусто — generic-план"
-                            options={[{ id: '', label: '— generic-план —', desc: '' }, ...ARM_CYCLE_LIBRARY.map(c => ({ id: c.id, label: c.name, desc: `${c.weeks} нед · ${c.daysPerWeek}×/нед` }))]}
-                          onChange={v => applyAnnualConfig(b.ref.blockKey, { cycleId: v || undefined, cycleConsent: undefined })} />
-                          {sugg && !cur && (
-                            <span style={{ fontSize: 10, color: 'var(--success)' }}>
-                              💡 Совет: {sugg.note}{' '}
-                              <button type="button" onClick={() => applyAnnualConfig(b.ref.blockKey, { cycleId: sugg!.cycleId })}
-                                style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: 'rgba(34,197,94,0.4)', color: 'var(--success)' }}>
-                                Применить цикл
-                              </button>
-                            </span>
+                      {/* ➕ Кросс-направление: вставить цикл другого конструктора (ПЛ←→ББ) */}
+                      <div
+                        style={{
+                          marginTop: 6,
+                          padding: 8,
+                          borderRadius: 10,
+                          background: 'rgba(255,255,255,0.02)',
+                          border: '1px dashed rgba(255,255,255,0.14)',
+                        }}
+                      >
+                        <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5, marginBottom: 4 }}>
+                          ➕ Вставить цикл другого направления: в ПЛ-год можно поставить ББ-цикл (масса/сушка), в ББ-год
+                          — ПЛ-цикл из каталога.
+                        </div>
+                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                          {b.ref.kind !== 'BB' && (
+                            <button
+                              type="button"
+                              onClick={() => setCrossPick({ key: b.ref.blockKey, kind: 'bb' })}
+                              style={{
+                                ...BTN_GHOST,
+                                fontSize: 10,
+                                padding: '4px 10px',
+                                minHeight: 44,
+                                borderColor: 'rgba(52,211,153,0.35)',
+                                color: 'var(--success)',
+                              }}
+                              title="Блок будет собран ББ-конструктором (масса/сушка)"
+                            >
+                              🏋️ ББ-цикл (масса/сушка)
+                            </button>
+                          )}
+                          {b.ref.kind !== 'PL' && (
+                            <button
+                              type="button"
+                              onClick={() => setCrossPick({ key: b.ref.blockKey, kind: 'pl' })}
+                              style={{
+                                ...BTN_GHOST,
+                                fontSize: 10,
+                                padding: '4px 10px',
+                                minHeight: 44,
+                                borderColor: 'rgba(96,165,250,0.35)',
+                                color: 'var(--info)',
+                              }}
+                              title="Выбрать ПЛ-цикл из каталога СРЦ"
+                            >
+                              🏋️ ПЛ-цикл из каталога
+                            </button>
                           )}
                         </div>
-                      );
-                    })()}
-                    {b.ref.kind === 'ARM' && (
-                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}>
-                        <PopupSelect
+                        {crossPick &&
+                          crossPick.key === b.ref.blockKey &&
+                          (crossPick.kind === 'bb' ? (
+                            <div style={{ marginTop: 6 }}>
+                              <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>
+                                Какой ББ-цикл вставить в этот блок?
+                              </div>
+                              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                                {(
+                                  [
+                                    ['mass', 'Масса'],
+                                    ['cut', 'Сушка'],
+                                    ['hypertrophy', 'Гипертрофия'],
+                                    ['strength_mass', 'Сила+масса'],
+                                  ] as [string, string][]
+                                ).map(([goal, label]) => (
+                                  <button
+                                    key={goal}
+                                    type="button"
+                                    onClick={() => {
+                                      applyAnnualCross(b.ref.blockKey, 'BB', {
+                                        goal,
+                                        cycleId: undefined,
+                                        splitPattern: undefined,
+                                      });
+                                      setCrossPick(null);
+                                    }}
+                                    style={{
+                                      padding: '5px 10px',
+                                      borderRadius: 8,
+                                      fontSize: 10,
+                                      fontWeight: 700,
+                                      minHeight: 44,
+                                      cursor: 'pointer',
+                                      border: '1px solid rgba(52,211,153,0.4)',
+                                      background: 'rgba(52,211,153,0.1)',
+                                      color: 'var(--success)',
+                                    }}
+                                  >
+                                    {label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          ) : (
+                            <div style={{ marginTop: 6 }}>
+                              <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>
+                                Какой ПЛ-цикл из каталога вставить?
+                              </div>
+                              <PopupSelect
+                                label="ПЛ-цикл из каталога"
+                                value=""
+                                options={LMS_CYCLES.filter(
+                                  (c) => normalizeCycleDirection(c.meta.direction) === 'strength',
+                                ).map((c) => ({
+                                  id: c.meta.id,
+                                  label: c.meta.title,
+                                  desc: `${macroLevelRu(c.meta.level)} · ${c.meta.sessionsPerWeek} д/нед · ${c.meta.weeks} нед`,
+                                }))}
+                                onChange={(v) => {
+                                  if (v) {
+                                    applyAnnualCross(b.ref.blockKey, 'PL', {
+                                      cycleId: v,
+                                      goal: undefined,
+                                      splitPattern: undefined,
+                                    });
+                                    setCrossPick(null);
+                                  }
+                                }}
+                              />
+                            </div>
+                          ))}
+                      </div>
+                      {b.ref.kind === 'PL' && (
+                        <div
+                          style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}
+                        >
+                          <PopupSelect
+                            label="СРЦ-цикл блока"
+                            value={b.config.cycleId ?? b.ref.cycleId ?? ''}
+                            hint="Цикл СРЦ для блока; «— авто-цикл по фазе —» — подбор по фазе при сборке"
+                            options={[
+                              { id: '', label: '— авто-цикл по фазе —', desc: '' },
+                              ...LMS_CYCLES.map((c) => ({
+                                id: c.meta.id,
+                                label: c.meta.title,
+                                desc: `${macroLevelRu(c.meta.level)} · ${c.meta.sessionsPerWeek} д/нед · ${c.meta.weeks} нед`,
+                              })),
+                            ]}
+                            onChange={(v) =>
+                              applyAnnualConfig(b.ref.blockKey, { cycleId: v || undefined, cycleConsent: undefined })
+                            }
+                          />
+                          <button
+                            type="button"
+                            aria-pressed={!!b.config.cycleConsent}
+                            onClick={() =>
+                              applyAnnualConfig(b.ref.blockKey, {
+                                cycleConsent: b.config.cycleConsent ? undefined : true,
+                              })
+                            }
+                            style={{
+                              ...BTN_GHOST,
+                              fontSize: 10,
+                              padding: '4px 10px',
+                              minHeight: 44,
+                              borderColor: b.config.cycleConsent ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.12)',
+                              color: b.config.cycleConsent ? 'var(--success)' : '#fff',
+                            }}
+                            title="Разрешить производную подгонку длины цикла; исходный цикл останется неизменным"
+                          >
+                            {b.config.cycleConsent ? '✓ Изменение длины разрешено' : '⚠ Нужно согласие на длину цикла'}
+                          </button>
+                        </div>
+                      )}
+                      {b.ref.kind === 'ARM' &&
+                        (() => {
+                          // Потребитель suggest-моста: совет именного арм-цикла по фазе
+                          // блока + селект. Конфиг уходит в buildArmBlock (цикл реально
+                          // строится, R4-passthrough); пусто — generic-план как раньше.
+                          let sugg: { cycleId: string; note: string } | null = null;
+                          try {
+                            const ph = String(b.ref.phase || '');
+                            const mapped =
+                              ph === 'strength'
+                                ? 'strength'
+                                : ph === 'peak' || ph === 'competition'
+                                  ? 'peaking'
+                                  : ph === 'transition'
+                                    ? 'transition'
+                                    : 'base';
+                            sugg = annualBlockCycleSuggestion(mapped as 'base' | 'strength' | 'peaking' | 'transition');
+                          } catch {
+                            sugg = null;
+                          }
+                          // Чужая ПЛ-метка (напр. cycle-16 после смены конструктора) — не арм-цикл:
+                          // селект её не показывает, совет не прячется, билдер неизвестные id игнорит.
+                          const cur = ARM_CYCLE_LIBRARY.some((c) => c.id === b.config.cycleId)
+                            ? (b.config.cycleId as string)
+                            : '';
+                          return (
+                            <div
+                              style={{
+                                display: 'flex',
+                                gap: 4,
+                                flexWrap: 'wrap',
+                                alignItems: 'center',
+                                marginBottom: 4,
+                              }}
+                            >
+                              <PopupSelect
+                                label="Арм-цикл блока"
+                                value={cur}
+                                hint="Именной цикл (StrengthLog/СРЦ №4/CoC/...) для блока; пусто — generic-план"
+                                options={[
+                                  { id: '', label: '— generic-план —', desc: '' },
+                                  ...ARM_CYCLE_LIBRARY.map((c) => ({
+                                    id: c.id,
+                                    label: c.name,
+                                    desc: `${c.weeks} нед · ${c.daysPerWeek}×/нед`,
+                                  })),
+                                ]}
+                                onChange={(v) =>
+                                  applyAnnualConfig(b.ref.blockKey, {
+                                    cycleId: v || undefined,
+                                    cycleConsent: undefined,
+                                  })
+                                }
+                              />
+                              {sugg && !cur && (
+                                <span style={{ fontSize: 10, color: 'var(--success)' }}>
+                                  💡 Совет: {sugg.note}{' '}
+                                  <button
+                                    type="button"
+                                    onClick={() => applyAnnualConfig(b.ref.blockKey, { cycleId: sugg!.cycleId })}
+                                    style={{
+                                      ...BTN_GHOST,
+                                      fontSize: 10,
+                                      padding: '4px 10px',
+                                      minHeight: 44,
+                                      borderColor: 'rgba(34,197,94,0.4)',
+                                      color: 'var(--success)',
+                                    }}
+                                  >
+                                    Применить цикл
+                                  </button>
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
+                      {b.ref.kind === 'ARM' && (
+                        <div
+                          style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}
+                        >
+                          <PopupSelect
                             label="Дисциплина блока"
                             value={b.config.discipline || 'armwrestling'}
                             hint="Специализация ARM-блока: стол (армрестлинг), гриф (армлифтинг) или гибрид"
@@ -2707,23 +4676,60 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                               })
                             }
                           />
-                          <PopupNumber label="PRO-5 цикл %/нед" value={Number(b.config.cyclePctPerWeek ?? 0)} min={0} max={5} step={0.5}
-                          hint="Внутрицикловой % (0 — legacy-коррекция)"
-                          onChange={v => applyAnnualConfig(b.ref.blockKey, { cyclePctPerWeek: v > 0 ? Math.min(5, v) : undefined })} />
-                        <PopupNumber label="PRO-5 мезо %" value={Number(b.config.mesoRatePct ?? 0)} min={0} max={5} step={0.5}
-                          hint="Кросс-мезо ставка (0 — legacy/дефолт)"
-                          onChange={v => applyAnnualConfig(b.ref.blockKey, { mesoRatePct: v > 0 ? Math.min(5, v) : undefined })} />
-                        <PopupNumber label="PRO-5 hook-кап" value={Number(b.config.hookCapSets ?? 0)} min={0} max={30} step={1}
-                          hint="Кап hook-объёма/нед (0 — по умолчанию)"
-                          onChange={v => applyAnnualConfig(b.ref.blockKey, { hookCapSets: v > 0 ? Math.round(v) : undefined })} />
-                        <button type="button" aria-pressed={!!b.config.rpeParity} aria-label="PRO-5 RIR-паритет"
-                          onClick={() => applyAnnualConfig(b.ref.blockKey, { rpeParity: !b.config.rpeParity ? true : undefined })}
-                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: b.config.rpeParity ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.12)', color: b.config.rpeParity ? 'var(--success)' : 'var(--text)' }}>
-                          📊 RIR-паритет{b.config.rpeParity ? ' ✓' : ''}
-                        </button>
-                      </div>
-                    )}
-                    {b.ref.kind === 'ARM' &&
+                          <PopupNumber
+                            label="PRO-5 цикл %/нед"
+                            value={Number(b.config.cyclePctPerWeek ?? 0)}
+                            min={0}
+                            max={5}
+                            step={0.5}
+                            hint="Внутрицикловой % (0 — legacy-коррекция)"
+                            onChange={(v) =>
+                              applyAnnualConfig(b.ref.blockKey, { cyclePctPerWeek: v > 0 ? Math.min(5, v) : undefined })
+                            }
+                          />
+                          <PopupNumber
+                            label="PRO-5 мезо %"
+                            value={Number(b.config.mesoRatePct ?? 0)}
+                            min={0}
+                            max={5}
+                            step={0.5}
+                            hint="Кросс-мезо ставка (0 — legacy/дефолт)"
+                            onChange={(v) =>
+                              applyAnnualConfig(b.ref.blockKey, { mesoRatePct: v > 0 ? Math.min(5, v) : undefined })
+                            }
+                          />
+                          <PopupNumber
+                            label="PRO-5 hook-кап"
+                            value={Number(b.config.hookCapSets ?? 0)}
+                            min={0}
+                            max={30}
+                            step={1}
+                            hint="Кап hook-объёма/нед (0 — по умолчанию)"
+                            onChange={(v) =>
+                              applyAnnualConfig(b.ref.blockKey, { hookCapSets: v > 0 ? Math.round(v) : undefined })
+                            }
+                          />
+                          <button
+                            type="button"
+                            aria-pressed={!!b.config.rpeParity}
+                            aria-label="PRO-5 RIR-паритет"
+                            onClick={() =>
+                              applyAnnualConfig(b.ref.blockKey, { rpeParity: !b.config.rpeParity ? true : undefined })
+                            }
+                            style={{
+                              ...BTN_GHOST,
+                              fontSize: 10,
+                              padding: '4px 10px',
+                              minHeight: 44,
+                              borderColor: b.config.rpeParity ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.12)',
+                              color: b.config.rpeParity ? 'var(--success)' : 'var(--text)',
+                            }}
+                          >
+                            📊 RIR-паритет{b.config.rpeParity ? ' ✓' : ''}
+                          </button>
+                        </div>
+                      )}
+                      {b.ref.kind === 'ARM' &&
                         (() => {
                           // Профиль, который реально уходит в блок: явный config (если
                           // задан) важнее снимка профиля, иначе — снимок из настроек.
@@ -2746,242 +4752,461 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                           );
                         })()}
                       {b.ref.kind === 'BB' && (
-                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}>
-                        <PopupSelect label="Сплит блока" value={b.config.splitPattern ?? ''}
-                          hint="Сплит ББ-блока; «— авто-сплит —» — подбор по фазе при сборке"
-                          options={[{ id: '', label: '— авто-сплит —', desc: '' }, ...SPLIT_PATTERNS.map(p => ({ id: p.id, label: p.name, desc: '' }))]}
-                          onChange={v => applyAnnualConfig(b.ref.blockKey, { splitPattern: v || undefined })} />
-                        <PopupSelect label="Цель блока" value={b.config.goal ?? ''}
-                          hint="Цель ББ-блока; «— цель по фазе —» — по фазе макроцикла"
-                           options={[{ id: '', label: '— цель по фазе —', desc: '' },
-                             { id: 'mass', label: 'Масса', desc: '' },
-                             { id: 'cut', label: 'Сушка', desc: '' },
-                             { id: 'recomp', label: 'Рекомпозиция', desc: '' },
-                             { id: 'maintenance', label: 'Поддержание', desc: '' },
-                             { id: 'strength_mass', label: 'Сила + масса', desc: '' }]}
-                          onChange={v => applyAnnualConfig(b.ref.blockKey, { goal: v || undefined })} />
-                        <button type="button" aria-pressed={!!b.config.peakWeek} aria-label="Пик-неделя"
-                          onClick={() => applyAnnualConfig(b.ref.blockKey, { peakWeek: !b.config.peakWeek, peakConfig: !b.config.peakWeek ? b.config.peakConfig : undefined })}
-                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: b.config.peakWeek ? 'rgba(245,158,11,0.45)' : 'rgba(255,255,255,0.12)', color: b.config.peakWeek ? 'var(--warning)' : '#fff' }}>
-                          🎭 Пик-неделя{b.config.peakWeek ? ' ✓' : ''}
-                        </button>
-                        <button type="button" aria-pressed={!!b.config.prep} aria-label="Prep-цикл"
-                          onClick={() => {
-                            if (b.config.prep) { applyAnnualConfig(b.ref.blockKey, { prep: undefined }); return; }
-                            let cat = 'mens_physique', accent: string[] = [], minimal: string[] = [], minMode = 'reduce_direct_to_floor';
-                            try {
-                              const stored = JSON.parse(localStorage.getItem('he_prep_cycle_v1') || '{}');
-                              if (stored?.cat) cat = String(stored.cat);
-                              if (Array.isArray(stored?.accent)) accent = stored.accent;
-                              if (Array.isArray(stored?.minimal)) minimal = stored.minimal;
-                              if (stored?.minMode) minMode = String(stored.minMode);
-                            } catch { /* silent */ }
-                            const showDate = isoAddDays(isoToday(), b.ref.weeks * 7);
-                            applyAnnualConfig(b.ref.blockKey, { prep: { category: cat, showDate, accentMuscles: accent, minimalMuscles: minimal, minimalMode: minMode, taperWeeks: 3 } });
-                            setAnnualStatusNote('🏁 Prep-цикл для блока включён (акценты/минимум из сохранённого Prep-цикла, дата = конец блока). Соберите блок.');
-                          }}
-                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: b.config.prep ? 'rgba(236,72,153,0.5)' : 'rgba(255,255,255,0.12)', color: b.config.prep ? '#ec4899' : '#fff' }}>
-                          🏁 Prep-цикл{b.config.prep ? ' ✓' : ''}
-                        </button>
-                      </div>
-                    )}
-                    {b.ref.kind === 'MANUAL' && (
-                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}>
-                        <PopupSelect label="Шаблон ручного блока" value={b.config.templateFromBlockKey ?? ''}
-                          hint="Шаблон структуры из собранного блока; «— пустой скелет —» — чистые сессии"
-                          options={[{ id: '', label: '— пустой скелет —', desc: '' }, ...templateBlocks.map(t => ({ id: t.ref.blockKey, label: `нед ${t.ref.startWeek}–${t.ref.startWeek + t.ref.weeks - 1} · ${t.ref.phase}`, desc: '' }))]}
-                          onChange={v => applyAnnualConfig(b.ref.blockKey, { templateFromBlockKey: v || undefined })} />
-                      </div>
-                    )}
-                    <div style={{ marginTop: 2 }}>
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                        <button type="button" aria-pressed={!!taperCfg?.enabled}
-                          onClick={() => applyAnnualConfig(b.ref.blockKey, { taper: { ...(taperCfg ?? { weeks: 2, mode: 'classic' }), enabled: !taperCfg?.enabled } })}
-                          style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: taperCfg?.enabled ? 'rgba(245,158,11,0.45)' : 'rgba(255,255,255,0.12)', color: taperCfg?.enabled ? 'var(--warning)' : '#fff' }}>
-                          📉 Taper внутри блока{taperCfg?.enabled ? ` (${taperCfg.weeks ?? 2} нед) ✓` : ''}
-                        </button>
-                        <div style={{ marginLeft: 'auto', display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                          {b.ref.kind === 'BB' && b.status === 'built' && Boolean(b.result) && (
-                            <button type="button" onClick={() => {
-                              try {
-                                // P0-1: после перезагрузки bbPlan не хранится (компактное хранение) —
-                                // пересобираем блок (движок детерминирован) и берём свежий снапшот.
-                                let bbPlan = b.result?.bbPlan ?? null;
-                                if (!bbPlan && b.result?.editedFromProgram && b.result.weeks?.length) {
-                                  bbPlan = bbPlanFromUserWeeks(b.result.weeks, b.config.level ?? effLevel);
-                                }
-                                if (!bbPlan) {
-                                  const src = currentMacroSource();
-                                  const planForRebuild = loadAnnualTrainingPlan() ?? annualPlanFromMacro(src!);
-                                  const rebuilt = src
-                                    ? buildAnnualBlock(planForRebuild.blocks.find(x => x.ref.blockKey === b.ref.blockKey) ?? planForRebuild.blocks[0], planForRebuild, src, { daysPerWeek: 4, level: effLevel, strictCycleConsent: true })
-                                    : null;
-                                  bbPlan = rebuilt?.result?.bbPlan ?? null;
-                                  if (rebuilt?.status !== 'built' || !bbPlan) {
-                                    setAnnualStatusNote('⚠ Не удалось пересобрать блок для передачи — «⚙️ Собрать блок» и повторите');
-                                    return;
-                                  }
-                                }
-                                localStorage.setItem('he_bb_plan_saved', JSON.stringify({ plan: bbPlan, date: new Date().toISOString() }));
-                                // Контекст передачи блока: ББ-авто предзаполняет шаг «🏁 Contest prep».
-                                localStorage.setItem('he_bb_plan_saved_ctx', JSON.stringify({
-                                  blockKey: b.ref.blockKey,
-                                  phase: b.ref.phase,
-                                  weeks: b.ref.weeks,
-                                  peakWeek: !!b.config.peakWeek,
-                                  peakConfig: b.config.peakConfig ?? null,
-                                  taper: b.config.taper ?? null,
-                                  // Аудит навигации 2026-11: метка времени передачи.
-                                  // ББ-авто предзаполняет «🏁 Contest prep» только по
-                                  // свежему контексту (иначе старый хвост в хранилище
-                                  // выглядел как самопроизвольный переход в тапер).
-                                  ts: Date.now(),
-                                }));
-                                window.dispatchEvent(new CustomEvent('he-bb-plan-saved'));
-                                setAnnualStatusNote('🚀 Блок передан в ББ-авто — откройте шаг «План»' + (b.config.peakWeek ? ' (пик-неделя предзаполнена в «🏁 Contest prep»)' : ''));
-                              } catch { setAnnualStatusNote('⚠ Не удалось передать блок в ББ-авто'); }
+                        <div
+                          style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}
+                        >
+                          <PopupSelect
+                            label="Сплит блока"
+                            value={b.config.splitPattern ?? ''}
+                            hint="Сплит ББ-блока; «— авто-сплит —» — подбор по фазе при сборке"
+                            options={[
+                              { id: '', label: '— авто-сплит —', desc: '' },
+                              ...SPLIT_PATTERNS.map((p) => ({ id: p.id, label: p.name, desc: '' })),
+                            ]}
+                            onChange={(v) => applyAnnualConfig(b.ref.blockKey, { splitPattern: v || undefined })}
+                          />
+                          <PopupSelect
+                            label="Цель блока"
+                            value={b.config.goal ?? ''}
+                            hint="Цель ББ-блока; «— цель по фазе —» — по фазе макроцикла"
+                            options={[
+                              { id: '', label: '— цель по фазе —', desc: '' },
+                              { id: 'mass', label: 'Масса', desc: '' },
+                              { id: 'cut', label: 'Сушка', desc: '' },
+                              { id: 'recomp', label: 'Рекомпозиция', desc: '' },
+                              { id: 'maintenance', label: 'Поддержание', desc: '' },
+                              { id: 'strength_mass', label: 'Сила + масса', desc: '' },
+                            ]}
+                            onChange={(v) => applyAnnualConfig(b.ref.blockKey, { goal: v || undefined })}
+                          />
+                          <button
+                            type="button"
+                            aria-pressed={!!b.config.peakWeek}
+                            aria-label="Пик-неделя"
+                            onClick={() =>
+                              applyAnnualConfig(b.ref.blockKey, {
+                                peakWeek: !b.config.peakWeek,
+                                peakConfig: !b.config.peakWeek ? b.config.peakConfig : undefined,
+                              })
+                            }
+                            style={{
+                              ...BTN_GHOST,
+                              fontSize: 10,
+                              padding: '4px 10px',
+                              minHeight: 44,
+                              borderColor: b.config.peakWeek ? 'rgba(245,158,11,0.45)' : 'rgba(255,255,255,0.12)',
+                              color: b.config.peakWeek ? 'var(--warning)' : '#fff',
                             }}
-                              style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44 }}
-                              title="Передать собранный BBPlan блока в ББ-авто (шаг «План»)">
-                              🚀 В ББ-авто
-                            </button>
-                          )}
-                          {b.ref.kind === 'PL' && b.status === 'built' && (b.config.cycleId ?? b.ref.cycleId) && (
-                            <button type="button" onClick={() => {
-                              const cycleId = b.config.cycleId ?? b.ref.cycleId;
-                              if (cycleId && onApplyCycle) {
-                                onApplyCycle(cycleId, b.ref.weeks);
-                                setAnnualStatusNote('✓ СРЦ-цикл блока передан в ПЛ-авто');
-                              } else {
-                                setAnnualStatusNote('⚠ Применение цикла недоступно в этом контексте');
+                          >
+                            🎭 Пик-неделя{b.config.peakWeek ? ' ✓' : ''}
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={!!b.config.prep}
+                            aria-label="Prep-цикл"
+                            onClick={() => {
+                              if (b.config.prep) {
+                                applyAnnualConfig(b.ref.blockKey, { prep: undefined });
+                                return;
                               }
+                              let cat = 'mens_physique',
+                                accent: string[] = [],
+                                minimal: string[] = [],
+                                minMode = 'reduce_direct_to_floor';
+                              try {
+                                const stored = JSON.parse(localStorage.getItem('he_prep_cycle_v1') || '{}');
+                                if (stored?.cat) cat = String(stored.cat);
+                                if (Array.isArray(stored?.accent)) accent = stored.accent;
+                                if (Array.isArray(stored?.minimal)) minimal = stored.minimal;
+                                if (stored?.minMode) minMode = String(stored.minMode);
+                              } catch {
+                                /* silent */
+                              }
+                              const showDate = isoAddDays(isoToday(), b.ref.weeks * 7);
+                              applyAnnualConfig(b.ref.blockKey, {
+                                prep: {
+                                  category: cat,
+                                  showDate,
+                                  accentMuscles: accent,
+                                  minimalMuscles: minimal,
+                                  minimalMode: minMode,
+                                  taperWeeks: 3,
+                                },
+                              });
+                              setAnnualStatusNote(
+                                '🏁 Prep-цикл для блока включён (акценты/минимум из сохранённого Prep-цикла, дата = конец блока). Соберите блок.',
+                              );
                             }}
-                              style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44 }}
-                              title="Передать СРЦ-цикл блока в ПЛ-авто (построить план)">
-                              ✓ В ПЛ-авто
-                            </button>
-                          )}
-                          {b.ref.kind === 'BB' && (
-                            <button type="button" onClick={() => importBbSavedIntoBlock(b.ref.blockKey)}
-                              style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44 }}
-                              title="Импортировать последний сохранённый план из ББ-авто (he_bb_plan_saved) в этот блок">
-                              📥 Из ББ-авто
-                            </button>
-                          )}
-                          <button type="button" onClick={() => runAnnualBuild('editor')}
-                            style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44 }}
-                            title="Открыть собранный блок в ручном конструкторе; после сохранения изменения вернутся в блок">
-                            ✍ В редактор
+                            style={{
+                              ...BTN_GHOST,
+                              fontSize: 10,
+                              padding: '4px 10px',
+                              minHeight: 44,
+                              borderColor: b.config.prep ? 'rgba(236,72,153,0.5)' : 'rgba(255,255,255,0.12)',
+                              color: b.config.prep ? '#ec4899' : '#fff',
+                            }}
+                          >
+                            🏁 Prep-цикл{b.config.prep ? ' ✓' : ''}
                           </button>
                         </div>
-                      </div>
-                      {taperCfg?.enabled && (
-                        <div style={{ marginTop: 6, padding: 8, borderRadius: 10, background: 'rgba(245,158,11,0.05)', border: '1px solid rgba(245,158,11,0.2)' }}>
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 6 }}>
-                            <PopupNumber label="Недель тапера" value={taperCfg.weeks ?? 2} min={1} max={4} suffix=" нед"
-                              hint="Реальная taper-кривая (Bosquet / ПЛ-пик / про / Classic WF) на финале блока"
-                              onChange={v => applyAnnualConfig(b.ref.blockKey, { taper: { ...taperCfg, weeks: Math.max(1, Math.min(4, Math.round(v))) } })} />
+                      )}
+                      {b.ref.kind === 'MANUAL' && (
+                        <div
+                          style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}
+                        >
+                          <PopupSelect
+                            label="Шаблон ручного блока"
+                            value={b.config.templateFromBlockKey ?? ''}
+                            hint="Шаблон структуры из собранного блока; «— пустой скелет —» — чистые сессии"
+                            options={[
+                              { id: '', label: '— пустой скелет —', desc: '' },
+                              ...templateBlocks.map((t) => ({
+                                id: t.ref.blockKey,
+                                label: `нед ${t.ref.startWeek}–${t.ref.startWeek + t.ref.weeks - 1} · ${t.ref.phase}`,
+                                desc: '',
+                              })),
+                            ]}
+                            onChange={(v) =>
+                              applyAnnualConfig(b.ref.blockKey, { templateFromBlockKey: v || undefined })
+                            }
+                          />
+                        </div>
+                      )}
+                      <div style={{ marginTop: 2 }}>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                          <button
+                            type="button"
+                            aria-pressed={!!taperCfg?.enabled}
+                            onClick={() =>
+                              applyAnnualConfig(b.ref.blockKey, {
+                                taper: { ...(taperCfg ?? { weeks: 2, mode: 'classic' }), enabled: !taperCfg?.enabled },
+                              })
+                            }
+                            style={{
+                              ...BTN_GHOST,
+                              fontSize: 10,
+                              padding: '4px 10px',
+                              minHeight: 44,
+                              borderColor: taperCfg?.enabled ? 'rgba(245,158,11,0.45)' : 'rgba(255,255,255,0.12)',
+                              color: taperCfg?.enabled ? 'var(--warning)' : '#fff',
+                            }}
+                          >
+                            📉 Taper внутри блока{taperCfg?.enabled ? ` (${taperCfg.weeks ?? 2} нед) ✓` : ''}
+                          </button>
+                          <div style={{ marginLeft: 'auto', display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                            {b.ref.kind === 'BB' && b.status === 'built' && Boolean(b.result) && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  try {
+                                    // P0-1: после перезагрузки bbPlan не хранится (компактное хранение) —
+                                    // пересобираем блок (движок детерминирован) и берём свежий снапшот.
+                                    let bbPlan = b.result?.bbPlan ?? null;
+                                    if (!bbPlan && b.result?.editedFromProgram && b.result.weeks?.length) {
+                                      bbPlan = bbPlanFromUserWeeks(b.result.weeks, b.config.level ?? effLevel);
+                                    }
+                                    if (!bbPlan) {
+                                      const src = currentMacroSource();
+                                      const planForRebuild = loadAnnualTrainingPlan() ?? annualPlanFromMacro(src!);
+                                      const rebuilt = src
+                                        ? buildAnnualBlock(
+                                            planForRebuild.blocks.find((x) => x.ref.blockKey === b.ref.blockKey) ??
+                                              planForRebuild.blocks[0],
+                                            planForRebuild,
+                                            src,
+                                            { daysPerWeek: 4, level: effLevel, strictCycleConsent: true },
+                                          )
+                                        : null;
+                                      bbPlan = rebuilt?.result?.bbPlan ?? null;
+                                      if (rebuilt?.status !== 'built' || !bbPlan) {
+                                        setAnnualStatusNote(
+                                          '⚠ Не удалось пересобрать блок для передачи — «⚙️ Собрать блок» и повторите',
+                                        );
+                                        return;
+                                      }
+                                    }
+                                    localStorage.setItem(
+                                      'he_bb_plan_saved',
+                                      JSON.stringify({ plan: bbPlan, date: new Date().toISOString() }),
+                                    );
+                                    // Контекст передачи блока: ББ-авто предзаполняет шаг «🏁 Contest prep».
+                                    localStorage.setItem(
+                                      'he_bb_plan_saved_ctx',
+                                      JSON.stringify({
+                                        blockKey: b.ref.blockKey,
+                                        phase: b.ref.phase,
+                                        weeks: b.ref.weeks,
+                                        peakWeek: !!b.config.peakWeek,
+                                        peakConfig: b.config.peakConfig ?? null,
+                                        taper: b.config.taper ?? null,
+                                        // Аудит навигации 2026-11: метка времени передачи.
+                                        // ББ-авто предзаполняет «🏁 Contest prep» только по
+                                        // свежему контексту (иначе старый хвост в хранилище
+                                        // выглядел как самопроизвольный переход в тапер).
+                                        ts: Date.now(),
+                                      }),
+                                    );
+                                    window.dispatchEvent(new CustomEvent('he-bb-plan-saved'));
+                                    setAnnualStatusNote(
+                                      '🚀 Блок передан в ББ-авто — откройте шаг «План»' +
+                                        (b.config.peakWeek ? ' (пик-неделя предзаполнена в «🏁 Contest prep»)' : ''),
+                                    );
+                                  } catch {
+                                    setAnnualStatusNote('⚠ Не удалось передать блок в ББ-авто');
+                                  }
+                                }}
+                                style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44 }}
+                                title="Передать собранный BBPlan блока в ББ-авто (шаг «План»)"
+                              >
+                                🚀 В ББ-авто
+                              </button>
+                            )}
+                            {b.ref.kind === 'PL' && b.status === 'built' && (b.config.cycleId ?? b.ref.cycleId) && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const cycleId = b.config.cycleId ?? b.ref.cycleId;
+                                  if (cycleId && onApplyCycle) {
+                                    onApplyCycle(cycleId, b.ref.weeks);
+                                    setAnnualStatusNote('✓ СРЦ-цикл блока передан в ПЛ-авто');
+                                  } else {
+                                    setAnnualStatusNote('⚠ Применение цикла недоступно в этом контексте');
+                                  }
+                                }}
+                                style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44 }}
+                                title="Передать СРЦ-цикл блока в ПЛ-авто (построить план)"
+                              >
+                                ✓ В ПЛ-авто
+                              </button>
+                            )}
+                            {b.ref.kind === 'BB' && (
+                              <button
+                                type="button"
+                                onClick={() => importBbSavedIntoBlock(b.ref.blockKey)}
+                                style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44 }}
+                                title="Импортировать последний сохранённый план из ББ-авто (he_bb_plan_saved) в этот блок"
+                              >
+                                📥 Из ББ-авто
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => runAnnualBuild('editor')}
+                              style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44 }}
+                              title="Открыть собранный блок в ручном конструкторе; после сохранения изменения вернутся в блок"
+                            >
+                              ✍ В редактор
+                            </button>
+                          </div>
+                        </div>
+                        {taperCfg?.enabled && (
+                          <div
+                            style={{
+                              marginTop: 6,
+                              padding: 8,
+                              borderRadius: 10,
+                              background: 'rgba(245,158,11,0.05)',
+                              border: '1px solid rgba(245,158,11,0.2)',
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                                gap: 6,
+                              }}
+                            >
+                              <PopupNumber
+                                label="Недель тапера"
+                                value={taperCfg.weeks ?? 2}
+                                min={1}
+                                max={4}
+                                suffix=" нед"
+                                hint="Реальная taper-кривая (Bosquet / ПЛ-пик / про / Classic WF) на финале блока"
+                                onChange={(v) =>
+                                  applyAnnualConfig(b.ref.blockKey, {
+                                    taper: { ...taperCfg, weeks: Math.max(1, Math.min(4, Math.round(v))) },
+                                  })
+                                }
+                              />
+                              {b.ref.kind === 'PL' && (
+                                <>
+                                  <PopupSelect
+                                    label="Раскладка тапера"
+                                    value={taperCfg.mode ?? 'classic'}
+                                    options={(['classic', 'pl', 'pro', 'wf'] as TaperMode[]).map((m) => ({
+                                      id: m,
+                                      label: TAPER_MODE_LABELS[m],
+                                    }))}
+                                    hint="Канон lms-taper.engine: классика — разгрузка Bosquet; ПЛ-пик — интенсификация 90/95/100%; про — усталость-зависимая кривая; Classic WF"
+                                    onChange={(v) =>
+                                      applyAnnualConfig(b.ref.blockKey, { taper: { ...taperCfg, mode: v } })
+                                    }
+                                  />
+                                  <PopupSelect
+                                    label="Весовая цель"
+                                    value={taperCfg.weightGoal ?? 'auto'}
+                                    options={(['auto', 'lose', 'gain', 'maintain'] as TaperWeightGoal[]).map((g) => ({
+                                      id: g,
+                                      label: TAPER_WEIGHT_GOAL_LABELS[g],
+                                    }))}
+                                    hint="Сгонка к категории — объём кривой ×0.9; набор/стабильный — полный объём"
+                                    onChange={(v) =>
+                                      applyAnnualConfig(b.ref.blockKey, { taper: { ...taperCfg, weightGoal: v } })
+                                    }
+                                  />
+                                </>
+                              )}
+                            </div>
                             {b.ref.kind === 'PL' && (
-                              <>
-                                <PopupSelect label="Раскладка тапера" value={taperCfg.mode ?? 'classic'}
-                                  options={(['classic', 'pl', 'pro', 'wf'] as TaperMode[]).map(m => ({ id: m, label: TAPER_MODE_LABELS[m] }))}
-                                  hint="Канон lms-taper.engine: классика — разгрузка Bosquet; ПЛ-пик — интенсификация 90/95/100%; про — усталость-зависимая кривая; Classic WF"
-                                  onChange={v => applyAnnualConfig(b.ref.blockKey, { taper: { ...taperCfg, mode: v } })} />
-                                <PopupSelect label="Весовая цель" value={taperCfg.weightGoal ?? 'auto'}
-                                  options={(['auto', 'lose', 'gain', 'maintain'] as TaperWeightGoal[]).map(g => ({ id: g, label: TAPER_WEIGHT_GOAL_LABELS[g] }))}
-                                  hint="Сгонка к категории — объём кривой ×0.9; набор/стабильный — полный объём"
-                                  onChange={v => applyAnnualConfig(b.ref.blockKey, { taper: { ...taperCfg, weightGoal: v } })} />
-                              </>
+                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                                <button
+                                  type="button"
+                                  aria-pressed={!!taperCfg.mockMeet}
+                                  onClick={() =>
+                                    applyAnnualConfig(b.ref.blockKey, {
+                                      taper: { ...taperCfg, mockMeet: !taperCfg.mockMeet },
+                                    })
+                                  }
+                                  style={{
+                                    ...BTN_GHOST,
+                                    fontSize: 10,
+                                    padding: '4px 10px',
+                                    minHeight: 44,
+                                    borderColor: taperCfg.mockMeet ? 'rgba(167,139,250,0.5)' : 'rgba(255,255,255,0.12)',
+                                    color: taperCfg.mockMeet ? 'var(--accent)' : '#fff',
+                                  }}
+                                >
+                                  🎯 Mock meet (прикиды){taperCfg.mockMeet ? ' ✓' : ''}
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-pressed={!!taperCfg.postMeet}
+                                  onClick={() =>
+                                    applyAnnualConfig(b.ref.blockKey, {
+                                      taper: { ...taperCfg, postMeet: !taperCfg.postMeet },
+                                    })
+                                  }
+                                  style={{
+                                    ...BTN_GHOST,
+                                    fontSize: 10,
+                                    padding: '4px 10px',
+                                    minHeight: 44,
+                                    borderColor: taperCfg.postMeet ? 'rgba(52,211,153,0.5)' : 'rgba(255,255,255,0.12)',
+                                    color: taperCfg.postMeet ? 'var(--success)' : '#fff',
+                                  }}
+                                >
+                                  🔄 Пост-старт{taperCfg.postMeet ? ' ✓' : ''}
+                                </button>
+                              </div>
                             )}
                           </div>
-                          {b.ref.kind === 'PL' && (
-                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-                              <button type="button" aria-pressed={!!taperCfg.mockMeet}
-                                onClick={() => applyAnnualConfig(b.ref.blockKey, { taper: { ...taperCfg, mockMeet: !taperCfg.mockMeet } })}
-                                style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: taperCfg.mockMeet ? 'rgba(167,139,250,0.5)' : 'rgba(255,255,255,0.12)', color: taperCfg.mockMeet ? 'var(--accent)' : '#fff' }}>
-                                🎯 Mock meet (прикиды){taperCfg.mockMeet ? ' ✓' : ''}
-                              </button>
-                              <button type="button" aria-pressed={!!taperCfg.postMeet}
-                                onClick={() => applyAnnualConfig(b.ref.blockKey, { taper: { ...taperCfg, postMeet: !taperCfg.postMeet } })}
-                                style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px', minHeight: 44, borderColor: taperCfg.postMeet ? 'rgba(52,211,153,0.5)' : 'rgba(255,255,255,0.12)', color: taperCfg.postMeet ? 'var(--success)' : '#fff' }}>
-                                🔄 Пост-старт{taperCfg.postMeet ? ' ✓' : ''}
-                              </button>
+                        )}
+                      </div>
+                      {(() => {
+                        // 📉 Отображение taper/пик-недель блока (как в ББ-авто «Недели taper»).
+                        const weeks = b.result?.weeks;
+                        if (!weeks || weeks.length === 0) return null;
+                        const rows = weeks.filter((w) => {
+                          const hasTaper = w.sessions.some((s) =>
+                            s.blocks.some(
+                              (bl) => bl.note?.includes('[annual-taper:') || bl.note?.includes('[annual-pl-taper:'),
+                            ),
+                          );
+                          const isPeak = (w as { phase?: string }).phase === 'peaking';
+                          return hasTaper || isPeak || w.deload;
+                        });
+                        if (rows.length === 0) return null;
+                        return (
+                          <div style={{ marginTop: 6 }}>
+                            <div style={{ fontSize: 10, fontWeight: 700, color: '#f472b6', marginBottom: 4 }}>
+                              📉 Недели taper (тренировочный цикл в плане)
                             </div>
-                          )}
+                            <div style={{ overflowX: 'auto' }}>
+                              <table style={{ width: '100%', fontSize: 10, borderCollapse: 'collapse', minWidth: 420 }}>
+                                <thead>
+                                  <tr style={{ color: '#fff', textAlign: 'left' }}>
+                                    <th style={{ padding: '4px 6px' }}>Нед</th>
+                                    <th style={{ padding: '4px 6px' }}>Фаза</th>
+                                    <th style={{ padding: '4px 6px', textAlign: 'right' }}>Сетов</th>
+                                    <th style={{ padding: '4px 6px', textAlign: 'right' }}>RIR</th>
+                                    <th style={{ padding: '4px 6px' }}>Нагрузка</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {rows.map((w) => {
+                                    const totalSets = w.sessions.reduce(
+                                      (a, s) => a + s.blocks.reduce((bb, blk) => bb + blk.sets.length, 0),
+                                      0,
+                                    );
+                                    const rirs = w.sessions
+                                      .flatMap((s) => s.blocks.flatMap((blk) => blk.sets.map((st) => Number(st.rir))))
+                                      .filter(Number.isFinite);
+                                    const rirMin = rirs.length ? Math.min(...rirs) : 3;
+                                    const firstBlock = w.sessions[0]?.blocks?.[0];
+                                    const isPeak = (w as { phase?: string }).phase === 'peaking';
+                                    const phaseLabel = isPeak ? '🎭 Пик-неделя' : w.deload ? '📉 Делод' : '📉 Тапер';
+                                    const phaseColor = isPeak ? '#ec4899' : '#f472b6';
+                                    return (
+                                      <tr key={w.week} style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                                        <td style={{ padding: '4px 6px', fontWeight: 700 }}>{w.week}</td>
+                                        <td style={{ padding: '4px 6px', color: phaseColor, fontWeight: 700 }}>
+                                          {phaseLabel}
+                                        </td>
+                                        <td style={{ padding: '4px 6px', textAlign: 'right' }}>{totalSets}</td>
+                                        <td style={{ padding: '4px 6px', textAlign: 'right' }}>{rirMin}–4</td>
+                                        <td style={{ padding: '4px 6px', color: '#fff' }}>
+                                          {firstBlock
+                                            ? `${firstBlock.exerciseName}${firstBlock.sets?.[0]?.weight ? ` · ${firstBlock.sets[0].weight} кг` : ''}`
+                                            : 'памп/отдых'}
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                            <div style={{ fontSize: 9, color: '#fff', marginTop: 3 }}>
+                              Объём снижается, веса сохраняются, RIR 2–4, без отказа и новых упражнений. Изменения
+                              настроек выше пересобирают эти недели.
+                            </div>
+                          </div>
+                        );
+                      })()}
+                      {otherBlocks.length > 0 && (
+                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginTop: 4 }}>
+                          <PopupSelect
+                            label="⧉ Копировать настройки из блока…"
+                            value=""
+                            hint="Скопировать конструктор/конфиг (цикл, сплит, taper, пик, шаблон) из другого блока"
+                            options={otherBlocks.map((x) => ({
+                              id: x.ref.blockKey,
+                              label: `нед ${x.ref.startWeek}–${x.ref.startWeek + x.ref.weeks - 1} · ${x.ref.phase} · ${x.ref.kind === 'PL' ? 'ПЛ' : x.ref.kind === 'BB' ? 'ББ' : x.ref.kind === 'ARM' ? '💪 Арм' : '✍'}`,
+                              desc: '',
+                            }))}
+                            onChange={(v) => {
+                              if (v) copyBlockFrom(v);
+                            }}
+                          />
                         </div>
                       )}
                     </div>
-                    {(() => {
-                      // 📉 Отображение taper/пик-недель блока (как в ББ-авто «Недели taper»).
-                      const weeks = b.result?.weeks;
-                      if (!weeks || weeks.length === 0) return null;
-                      const rows = weeks.filter(w => {
-                        const hasTaper = w.sessions.some(s => s.blocks.some(bl =>
-                          bl.note?.includes('[annual-taper:') || bl.note?.includes('[annual-pl-taper:')));
-                        const isPeak = (w as { phase?: string }).phase === 'peaking';
-                        return hasTaper || isPeak || w.deload;
-                      });
-                      if (rows.length === 0) return null;
-                      return (
-                        <div style={{ marginTop: 6 }}>
-                          <div style={{ fontSize: 10, fontWeight: 700, color: '#f472b6', marginBottom: 4 }}>📉 Недели taper (тренировочный цикл в плане)</div>
-                          <div style={{ overflowX: 'auto' }}>
-                            <table style={{ width: '100%', fontSize: 10, borderCollapse: 'collapse', minWidth: 420 }}>
-                              <thead>
-                                <tr style={{ color: '#fff', textAlign: 'left' }}>
-                                  <th style={{ padding: '4px 6px' }}>Нед</th>
-                                  <th style={{ padding: '4px 6px' }}>Фаза</th>
-                                  <th style={{ padding: '4px 6px', textAlign: 'right' }}>Сетов</th>
-                                  <th style={{ padding: '4px 6px', textAlign: 'right' }}>RIR</th>
-                                  <th style={{ padding: '4px 6px' }}>Нагрузка</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {rows.map(w => {
-                                  const totalSets = w.sessions.reduce((a, s) => a + s.blocks.reduce((bb, blk) => bb + blk.sets.length, 0), 0);
-                                  const rirs = w.sessions.flatMap(s => s.blocks.flatMap(blk => blk.sets.map(st => Number(st.rir)))).filter(Number.isFinite);
-                                  const rirMin = rirs.length ? Math.min(...rirs) : 3;
-                                  const firstBlock = w.sessions[0]?.blocks?.[0];
-                                  const isPeak = (w as { phase?: string }).phase === 'peaking';
-                                  const phaseLabel = isPeak ? '🎭 Пик-неделя' : w.deload ? '📉 Делод' : '📉 Тапер';
-                                  const phaseColor = isPeak ? '#ec4899' : '#f472b6';
-                                  return (
-                                    <tr key={w.week} style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-                                      <td style={{ padding: '4px 6px', fontWeight: 700 }}>{w.week}</td>
-                                      <td style={{ padding: '4px 6px', color: phaseColor, fontWeight: 700 }}>{phaseLabel}</td>
-                                      <td style={{ padding: '4px 6px', textAlign: 'right' }}>{totalSets}</td>
-                                      <td style={{ padding: '4px 6px', textAlign: 'right' }}>{rirMin}–4</td>
-                                      <td style={{ padding: '4px 6px', color: '#fff' }}>
-                                        {firstBlock ? `${firstBlock.exerciseName}${firstBlock.sets?.[0]?.weight ? ` · ${firstBlock.sets[0].weight} кг` : ''}` : 'памп/отдых'}
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
-                          </div>
-                          <div style={{ fontSize: 9, color: '#fff', marginTop: 3 }}>
-                            Объём снижается, веса сохраняются, RIR 2–4, без отказа и новых упражнений. Изменения настроек выше пересобирают эти недели.
-                          </div>
-                        </div>
-                      );
-                    })()}
-                    {otherBlocks.length > 0 && (
-                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginTop: 4 }}>
-                        <PopupSelect label="⧉ Копировать настройки из блока…" value=""
-                          hint="Скопировать конструктор/конфиг (цикл, сплит, taper, пик, шаблон) из другого блока"
-                           options={otherBlocks.map(x => ({ id: x.ref.blockKey, label: `нед ${x.ref.startWeek}–${x.ref.startWeek + x.ref.weeks - 1} · ${x.ref.phase} · ${x.ref.kind === 'PL' ? 'ПЛ' : x.ref.kind === 'BB' ? 'ББ' : x.ref.kind === 'ARM' ? '💪 Арм' : '✍'}`, desc: '' }))}
-                          onChange={v => { if (v) copyBlockFrom(v); }} />
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
+                  );
+                })()}
               {annualStatusNote && (
-                <div role="status" style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, fontSize: 11, lineHeight: 1.5,
-                  background: annualStatusNote.startsWith('⚠') ? 'rgba(245,158,11,0.08)' : 'rgba(0,230,138,0.08)',
-                  border: `1px solid ${annualStatusNote.startsWith('⚠') ? 'rgba(245,158,11,0.3)' : 'rgba(0,230,138,0.25)'}`,
-                  color: annualStatusNote.startsWith('⚠') ? 'var(--warning)' : 'var(--accent)' }}>
+                <div
+                  role="status"
+                  style={{
+                    marginTop: 6,
+                    padding: '8px 10px',
+                    borderRadius: 8,
+                    fontSize: 11,
+                    lineHeight: 1.5,
+                    background: annualStatusNote.startsWith('⚠') ? 'rgba(245,158,11,0.08)' : 'rgba(0,230,138,0.08)',
+                    border: `1px solid ${annualStatusNote.startsWith('⚠') ? 'rgba(245,158,11,0.3)' : 'rgba(0,230,138,0.25)'}`,
+                    color: annualStatusNote.startsWith('⚠') ? 'var(--warning)' : 'var(--accent)',
+                  }}
+                >
                   {annualStatusNote}
                 </div>
               )}
@@ -2989,374 +5214,856 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
           )}
 
           {/* 📖 Обоснование (rationale) — тренерская карточка на русском */}
-          {(isBB ? bbMacro : macro) && (() => {
-            const src = isBB ? (bbMacro as unknown as { blocks: Array<{ phase: string; weeks: number; weekOffset: number; description?: string; cycleId?: string }>; totalWeeks: number; trainingFocus?: string; rationale: string[] }) : (macro as unknown as { blocks: Array<{ phase: string; weeks: number; weekOffset: number; description?: string; cycleId?: string }>; totalWeeks: number; rationale: string[] });
-            const rationale = src.rationale ?? [];
-            const coachByPhase: Record<string, string> = {
-              endurance: 'базовая выносливость и техника: нарабатываем объём, укрепляем связки и суставы, готовим тело к более тяжёлой работе',
-              strength: 'силовой блок: растим рабочие веса и адаптируем нервную систему к максимальным усилиям',
-              peak: 'пик формы: концентрируемся на готовности к старту, снижаем утомление, сохраняем интенсивность',
-              competition: 'старт: выход на пик к дате соревнования, контроль веса и психологическая настройка',
-              transition: 'восстановление: снимаем объём, даём организму перестроиться и не допускаем перетренированности',
-              hypertrophy: 'гипертрофия: объёмная работа в целевом диапазоне повторов для роста мышечной массы',
-              contest_prep: 'сушка: дефицит калорий при сохранении мышечной ткани, подготовка к сцене',
-            };
-            return (
-              <div className="macrocycle-rationale" style={{ marginTop: 12, padding: 12, borderRadius: 14, background: 'linear-gradient(180deg, rgba(0,230,138,0.09), rgba(0,230,138,0.02))', border: '1px solid rgba(0,230,138,0.25)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 18 }}>📖</span>
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: 0.4 }}>Обоснование плана</div>
-                    <div style={{ fontSize: 10, color: '#fff' }}>Тренерская логика года — почему он устроен именно так</div>
+          {(isBB ? bbMacro : macro) &&
+            (() => {
+              const src = isBB
+                ? (bbMacro as unknown as {
+                    blocks: Array<{
+                      phase: string;
+                      weeks: number;
+                      weekOffset: number;
+                      description?: string;
+                      cycleId?: string;
+                    }>;
+                    totalWeeks: number;
+                    trainingFocus?: string;
+                    rationale: string[];
+                  })
+                : (macro as unknown as {
+                    blocks: Array<{
+                      phase: string;
+                      weeks: number;
+                      weekOffset: number;
+                      description?: string;
+                      cycleId?: string;
+                    }>;
+                    totalWeeks: number;
+                    rationale: string[];
+                  });
+              const rationale = src.rationale ?? [];
+              const coachByPhase: Record<string, string> = {
+                endurance:
+                  'базовая выносливость и техника: нарабатываем объём, укрепляем связки и суставы, готовим тело к более тяжёлой работе',
+                strength: 'силовой блок: растим рабочие веса и адаптируем нервную систему к максимальным усилиям',
+                peak: 'пик формы: концентрируемся на готовности к старту, снижаем утомление, сохраняем интенсивность',
+                competition: 'старт: выход на пик к дате соревнования, контроль веса и психологическая настройка',
+                transition:
+                  'восстановление: снимаем объём, даём организму перестроиться и не допускаем перетренированности',
+                hypertrophy: 'гипертрофия: объёмная работа в целевом диапазоне повторов для роста мышечной массы',
+                contest_prep: 'сушка: дефицит калорий при сохранении мышечной ткани, подготовка к сцене',
+              };
+              return (
+                <div
+                  className="macrocycle-rationale"
+                  style={{
+                    marginTop: 12,
+                    padding: 12,
+                    borderRadius: 14,
+                    background: 'linear-gradient(180deg, rgba(0,230,138,0.09), rgba(0,230,138,0.02))',
+                    border: '1px solid rgba(0,230,138,0.25)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontSize: 18 }}>📖</span>
+                    <div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 800,
+                          color: 'var(--accent)',
+                          textTransform: 'uppercase',
+                          letterSpacing: 0.4,
+                        }}
+                      >
+                        Обоснование плана
+                      </div>
+                      <div style={{ fontSize: 10, color: '#fff' }}>
+                        Тренерская логика года — почему он устроен именно так
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div style={{ marginTop: 8, padding: 8, borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-                  <div style={{ fontSize: 10, fontWeight: 800, color: '#fff' }}>
-                    🎯 Периодизация на {src.totalWeeks} нед{isBB ? ` · фокус: ${(src as { trainingFocus?: string }).trainingFocus ?? 'гипертрофия'}` : ''}
+                  <div
+                    style={{
+                      marginTop: 8,
+                      padding: 8,
+                      borderRadius: 10,
+                      background: 'rgba(255,255,255,0.03)',
+                      border: '1px solid rgba(255,255,255,0.07)',
+                    }}
+                  >
+                    <div style={{ fontSize: 10, fontWeight: 800, color: '#fff' }}>
+                      🎯 Периодизация на {src.totalWeeks} нед
+                      {isBB ? ` · фокус: ${(src as { trainingFocus?: string }).trainingFocus ?? 'гипертрофия'}` : ''}
+                    </div>
+                    <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.55, marginTop: 3 }}>
+                      Год — это последовательность фаз, где каждая готовит фундамент для следующей. Тренировочный стимул
+                      меняется, а разгрузочные периоды защищают от перетренированности и накопления усталости — так
+                      прогресс становится устойчивым, а не «взрывным и с откатом».
+                    </div>
                   </div>
-                  <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.55, marginTop: 3 }}>
-                    Год — это последовательность фаз, где каждая готовит фундамент для следующей. Тренировочный
-                    стимул меняется, а разгрузочные периоды защищают от перетренированности и накопления усталости —
-                    так прогресс становится устойчивым, а не «взрывным и с откатом».
-                  </div>
-                </div>
-                <div style={{ marginTop: 8 }}>
-                  <div style={{ fontSize: 10, fontWeight: 800, color: '#fff', marginBottom: 4 }}>🗓 Фазы и их роль</div>
-                  {src.blocks.map((b, i) => {
-                    const phase = b.phase as string;
-                    const label = isBB ? (BB_PHASE_LABEL_RU[phase as BBMacroPhase] ?? phase) : (PHASE_LABEL_RU[phase as MacroPhase] ?? phase);
-                    const color = isBB ? (BB_PHASE_COLOR[phase as BBMacroPhase] ?? '#888') : (PHASE_COLOR[phase as MacroPhase] ?? '#888');
-                    const icon = isBB ? (BB_PHASE_ICON[phase as BBMacroPhase] ?? '') : (PHASE_ICON[phase as MacroPhase] ?? '');
-                    return (
-                      <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '5px 0', borderTop: i === 0 ? 'none' : '1px solid rgba(255,255,255,0.05)' }}>
-                        <span style={{ fontSize: 13, width: 18, textAlign: 'center', flexShrink: 0 }}>{icon}</span>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 10.5, fontWeight: 700, color }}>
-                            {label} · нед {b.weekOffset}–{b.weekOffset + b.weeks - 1}{b.cycleId ? ' · цикл' : ''}
+                  <div style={{ marginTop: 8 }}>
+                    <div style={{ fontSize: 10, fontWeight: 800, color: '#fff', marginBottom: 4 }}>
+                      🗓 Фазы и их роль
+                    </div>
+                    {src.blocks.map((b, i) => {
+                      const phase = b.phase as string;
+                      const label = isBB
+                        ? (BB_PHASE_LABEL_RU[phase as BBMacroPhase] ?? phase)
+                        : (PHASE_LABEL_RU[phase as MacroPhase] ?? phase);
+                      const color = isBB
+                        ? (BB_PHASE_COLOR[phase as BBMacroPhase] ?? '#888')
+                        : (PHASE_COLOR[phase as MacroPhase] ?? '#888');
+                      const icon = isBB
+                        ? (BB_PHASE_ICON[phase as BBMacroPhase] ?? '')
+                        : (PHASE_ICON[phase as MacroPhase] ?? '');
+                      return (
+                        <div
+                          key={i}
+                          style={{
+                            display: 'flex',
+                            gap: 8,
+                            alignItems: 'flex-start',
+                            padding: '5px 0',
+                            borderTop: i === 0 ? 'none' : '1px solid rgba(255,255,255,0.05)',
+                          }}
+                        >
+                          <span style={{ fontSize: 13, width: 18, textAlign: 'center', flexShrink: 0 }}>{icon}</span>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 10.5, fontWeight: 700, color }}>
+                              {label} · нед {b.weekOffset}–{b.weekOffset + b.weeks - 1}
+                              {b.cycleId ? ' · цикл' : ''}
+                            </div>
+                            <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
+                              {coachByPhase[phase] ?? 'период плана'}
+                            </div>
                           </div>
-                          <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>{coachByPhase[phase] ?? 'период плана'}</div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div style={{ marginTop: 8 }}>
-                  <div style={{ fontSize: 10, fontWeight: 800, color: '#fff', marginBottom: 4 }}>✅ Что учтено в расчёте</div>
-                  {rationale.length > 0 ? rationale.map((r, i) => (
-                    <div key={i} style={{ fontSize: 10, color: '#fff', lineHeight: 1.55, padding: '2px 0 2px 14px', position: 'relative' }}>
-                      <span style={{ position: 'absolute', left: 2, top: 4, color: 'var(--accent)', fontSize: 10 }}>▸</span>
-                      {r}
-                    </div>
-                  )) : (
-                    <div style={{ fontSize: 10, color: '#fff' }}>Обоснование появится после построения макроцикла.</div>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* ❤️ Кардио: привязанный CardioCycle (ссылка в macrocycle.cardioCycleId) */}
-          {(isBB ? bbMacro : macro) && (() => {
-            const src = isBB ? bbMacro! : macro!;
-            const total = Math.max(1, src.totalWeeks);
-            return (
-              <div style={{ marginTop: 12, padding: 10, borderRadius: 12, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }} className="macro-cardio-layer">
-                <SectionHead icon="❤️" title="Кардио" />
-                {(() => {
-                  const cardioId = (src as { cardioCycleId?: string }).cardioCycleId;
-                  if (!cardioId) return <div style={{ fontSize: 10, color: '#fff' }}>Кардио-цикл не привязан. Постройте цикл в конструкторе кардио и привяжите его (🔗 Интеграции → годовой план).</div>;
-                  const cardio = loadCardioCycles().find(c => c.id === cardioId);
-                  if (!cardio) {
-                    return <div style={{ marginTop: 8, fontSize: 10, color: '#fff' }}>❤️ Кардио привязано ({cardioId}), но цикл не найден в библиотеке.</div>;
-                  }
-                  const cs = cardioCycleSummary(cardio);
-                  const cardioPhaseColor: Record<string, string> = {
-                    base: '#22c55e', build: '#3b82f6', maintenance: '#8b5cf6', contest_prep: '#f59e0b', taper: '#eab308', peak: '#ef4444', transition: '#71717a',
-                  };
-                  const cw = cardio.weeks.find(x => x.week === Math.min(cardio.totalWeeks, Math.max(1, currentWeekIdx)));
-                  return (
-                    <div style={{ fontSize: 10, color: '#fff' }}>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
-                        <span style={{ fontWeight: 700 }}>❤️ Кардио: {cardio.name}</span>
-                        <span>{cardio.totalWeeks} нед · {cs.avgMinutesPerWeek} мин/нед · {cs.avgKcalPerWeek} ккал/нед · {cs.hiitWeeks} HIIT-нед</span>
-                        {cw && <span style={{ color: '#fff' }}>📍 сейчас: {CARDIO_PHASE_LABEL_RU[cw.phase]}{cw.deload ? ' · делод' : ''}{cw.taper ? ' · taper' : ''}</span>}
-                      </div>
-                      <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-                        {Array.from({ length: total }, (_, i) => {
-                          const w = i + 1;
-                          const c = cardio.weeks.find(x => x.week === w);
-                          const active = w === currentWeekIdx;
-                          return (
-                            <div key={w} title={c ? `Нед ${w}: ${CARDIO_PHASE_LABEL_RU[c.phase]} · ${c.totalMinutes} мин` : `Нед ${w}: вне кардио-цикла`}
-                              aria-label={`Нед ${w}: ${c ? CARDIO_PHASE_LABEL_RU[c.phase] : '—'}`}
-                              style={{ width: 8, height: 8, borderRadius: 2, background: c ? (cardioPhaseColor[c.phase] ?? '#888') : 'rgba(255,255,255,0.04)', outline: active ? '1.5px solid #fff' : 'none' }} />
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })()}
-              </div>
-            );
-          })()}
-
-          {/* 📸 Сценарии года: снапшоты для сравнения планов */}
-          {(isBB ? bbMacro : macro) && (
-            <div style={{ marginTop: 10, padding: 10, borderRadius: 12, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }} className="macrocycle-scenarios">
-              <SectionHead icon="📸" title="Сценарии года" right={<button type="button" onClick={() => {
-                  const src = isBB ? bbMacro : macro;
-                  if (!src) return;
-                  setScenarios(saveMacroScenario(`Сценарий ${scenarios.length + 1} · ${src.totalWeeks} нед`, src));
-                }} style={{ ...BTN_GHOST, padding: '4px 10px', fontSize: 10, minHeight: 44 }} title="Снимок текущего макроцикла как сценарий">📸 Снимок</button>} />
-              {scenarios.length === 0 && (
-                <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
-                  Сохраните сценарий (например, соревнование в июне), перестройте план (например, сентябрь) — и сравните фазы.
-                </div>
-              )}
-              {scenarios.map(s => (
-                <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                  <span style={{ fontSize: 10, color: '#fff', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.label}</span>
-                  <span style={{ fontSize: 9, color: '#fff', flexShrink: 0 }}>{new Date(s.ts).toLocaleDateString('ru-RU')}</span>
-                  <button type="button" onClick={() => setCompareWith(compareWith?.id === s.id ? null : s)} style={{ ...BTN_GHOST, padding: '4px 8px', fontSize: 10, minHeight: 44 }} title="Сравнить с текущим макроциклом">{compareWith?.id === s.id ? '✕ Закрыть' : '⇄ Сравнить'}</button>
-                  <button type="button" aria-label={`Удалить сценарий ${s.label}`} onClick={() => setScenarios(removeMacroScenario(s.id))} style={{ border: 'none', background: 'transparent', color: '#ef4444', cursor: 'pointer', fontSize: 11, padding: 4, minHeight: 44, minWidth: 44, flexShrink: 0 }}>✕</button>
-                </div>
-              ))}
-              {compareWith && (() => {
-                const src = isBB ? bbMacro : macro;
-                if (!src) return null;
-                const diffs = compareMacroScenarios(compareWith.data, src);
-                return (
-                  <div style={{ marginTop: 8, padding: 8, borderRadius: 8, background: 'rgba(0,230,138,0.04)', border: '1px solid rgba(0,230,138,0.15)' }} className="macrocycle-scenario-compare">
-                    <div style={{ fontSize: 10, fontWeight: 800, color: '#00e68a', marginBottom: 4 }}>⇄ {compareWith.label} → текущий ({src.totalWeeks} нед)</div>
-                    <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>{scenarioSummary(compareWith.data)} → {scenarioSummary(src)}</div>
-                    {diffs.map(d => (
-                      <div key={d.phase} style={{ display: 'flex', gap: 6, fontSize: 10, alignItems: 'baseline' }}>
-                        <span style={{ flex: 1, color: '#fff', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.phase}</span>
-                        <span style={{ color: '#fff', flexShrink: 0 }}>{d.weeksA} → {d.weeksB} нед</span>
-                        <span style={{ fontWeight: 700, flexShrink: 0, color: d.diff > 0 ? '#00e68a' : d.diff < 0 ? '#ef4444' : 'rgba(255,255,255,0.35)' }}>{d.diff > 0 ? `+${d.diff}` : d.diff}</span>
-                      </div>
-                    ))}
-                    {(() => {
-                      // E4: сравнение кардио-циклов двух сценариев (если оба привязаны и в библиотеке).
-                      const caId = (compareWith.data as { cardioCycleId?: string }).cardioCycleId;
-                      const cbId = (src as { cardioCycleId?: string }).cardioCycleId;
-                      if (!caId || !cbId) return null;
-                      const lib = loadCardioCycles();
-                      const ca = lib.find(x => x.id === caId);
-                      const cb = lib.find(x => x.id === cbId);
-                      if (!ca || !cb) return null;
-                      const cmp = compareCardioCycles(ca, cb);
-                      return (
-                        <div style={{ marginTop: 4, fontSize: 10, color: 'rgba(249,115,22,0.9)', fontWeight: 600 }}>
-                          ❤️ Кардио: {ca.name} → {cb.name} · {formatCardioComparison(cmp)}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                );
-              })()}
-            </div>
-          )}
-
-          {/* 📊 Итог года: фазы с долями и прогресс-барами */}
-          {(isBB ? bbMacro : macro) && (() => {
-            const src = isBB ? bbMacro! : macro!;
-            const total = Math.max(1, src.totalWeeks);
-            const comps = src.competitions ?? [];
-            const blocks = src.blocks.map(b => {
-              const pct = Math.round((b.weeks / total) * 100);
-              const color = 'cycleId' in b ? (PHASE_COLOR[b.phase as MacroPhase] ?? '#888') : (BB_PHASE_COLOR[b.phase as BBMacroPhase] ?? '#888');
-              const label = 'cycleId' in b ? (PHASE_LABEL_RU[b.phase as MacroPhase] ?? b.phase) : (BB_PHASE_LABEL_RU[b.phase as BBMacroPhase] ?? b.phase);
-              const icon = 'cycleId' in b ? (PHASE_ICON[b.phase as MacroPhase] ?? '') : (BB_PHASE_ICON[b.phase as BBMacroPhase] ?? '');
-              const cycleTitle = 'cycleId' in b && b.cycleId ? (getCycleById(b.cycleId)?.meta.title ?? b.cycleId) : '';
-              const isActive = currentWeekIdx >= b.weekOffset && currentWeekIdx < b.weekOffset + b.weeks;
-              return { ...b, pct, color, label, icon, cycleTitle, isActive };
-            });
-            const activeLabel = blocks.find(b => b.isActive)?.label ?? null;
-            return (
-              <div style={{ marginTop: 12, padding: 10, borderRadius: 12, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }} className="macrocycle-year-stats">
-                <SectionHead icon="📊" title={`Итог года — ${total} нед`} right={<span style={{ fontSize: 9, color: '#fff', fontWeight: 600 }}>{comps.length > 0 ? `🏁 ${comps.length} соревн.` : ''}{activeLabel ? ` · 📍 сейчас: ${activeLabel}` : ''}</span>} />
-                {blocks.map((b, i) => (
-                  <div key={i} style={{ marginBottom: 4, padding: b.isActive ? '4px 6px' : 0, borderRadius: 6, background: b.isActive ? b.color + '14' : 'transparent', border: b.isActive ? `1px solid ${b.color}40` : '1px solid transparent' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 6, fontSize: 10 }}>
-                      <span style={{ color: '#fff', fontWeight: b.isActive ? 800 : 600, flex: 1, minWidth: 0, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
-                        {b.isActive ? '📍 ' : ''}{b.icon} {b.label}{b.cycleTitle ? ` — ${b.cycleTitle}` : ''}
-                      </span>
-                      <span style={{ color: '#fff', flexShrink: 0 }}>нед {b.weekOffset}–{b.weekOffset + b.weeks - 1} · {b.weeks}н · {b.pct}%</span>
-                    </div>
-                    <div style={{ height: 5, borderRadius: 3, background: 'rgba(255,255,255,0.06)', overflow: 'hidden', marginTop: 2 }}>
-                      <div style={{ width: `${b.pct}%`, height: '100%', background: b.color, borderRadius: 3 }} />
-                    </div>
-                  </div>
-                ))}
-                {comps.length > 0 && (
-                  <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 3, fontSize: 10, color: '#fff' }}>
-                    {[...comps].sort((a, b) => a.week - b.week).map(c => {
-                      const v = COMPETITION_PRIORITY_VISUAL[c.priority];
-                      // 🧠 Матрица готовности старта: тапер-окно (непрерывные peak/competition недели перед стартом).
-                      let taperWeeks = 0;
-                      for (let wk = c.week - 1; wk >= 1; wk--) {
-                        const b = blocks.find(x => wk >= x.weekOffset && wk < x.weekOffset + x.weeks);
-                        if (b && (b.phase === 'peak' || b.phase === 'contest_prep' || b.phase === 'competition')) taperWeeks++;
-                        else break;
-                      }
-                      const taperOk = taperWeeks >= 2;
-                      const rdColor = taperOk ? '#22c55e' : taperWeeks === 1 ? '#eab308' : '#ef4444';
-                      return (
-                        <div key={c.id} style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
-                          <span>{v.icon}</span><span style={{ fontWeight: 700, color: v.color }}>[{c.priority}]</span>
-                          <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{c.name}</span>
-                          <span style={{ color: '#fff' }}>нед {c.week}{c.date ? ` (${c.date})` : ''}</span>
-                          <span title={taperOk ? 'Тапер-окно ≥2 нед перед стартом — разгрузка выполнена' : taperWeeks === 1 ? 'Тапер-окно 1 нед — разгрузка короткая, увеличьте peak-блок' : 'Нет тапер-окна перед стартом — добавьте peak-блок ≥2 нед'} style={{ padding: '1px 6px', borderRadius: 6, fontSize: 9, fontWeight: 800, background: rdColor + '16', border: `1px solid ${rdColor}44`, color: rdColor }}>
-                            🧠 готовность {taperOk ? '100%' : taperWeeks === 1 ? '75%' : '50%'} · тапер {taperWeeks} нед
-                          </span>
                         </div>
                       );
                     })}
                   </div>
-                )}
-                {/* 🗺 Heatmap фаз по неделям (интенсивность) + ❤️ кардио-слой */}
-                {(() => {
-                  // Кардио-слой heatmap: минуты недели из годовых кардио-циклов (he_annual_cardio_cycles),
-                  // fallback — одиночный цикл, привязанный к макро (macro.cardioCycleId).
-                  const cardioByBlock: Record<string, ReturnType<typeof loadCardioCycles>[number]> = {};
-                  if (annualPlan) {
-                    const amap = loadAnnualCardioCycles();
-                    const lib = loadCardioCycles();
-                    for (const s of annualCardioSpecs(annualPlan)) {
-                      const cid = amap[s.blockKey];
-                      const c = cid ? lib.find(x => x.id === cid) : undefined;
-                      if (c) cardioByBlock[s.blockKey] = c;
-                    }
-                  }
-                  const singleCardio = !annualPlan && (src as { cardioCycleId?: string }).cardioCycleId
-                    ? loadCardioCycles().find(c => c.id === (src as { cardioCycleId?: string }).cardioCycleId)
-                    : undefined;
-                  const cardioMin = (w: number): number => {
-                    if (annualPlan && Object.keys(cardioByBlock).length > 0) {
-                      return annualCardioWeekMinutes(annualPlan, cardioByBlock, w);
-                    }
-                    if (singleCardio) {
-                      const cw = singleCardio.weeks.find(x => x.week === Math.min(singleCardio.totalWeeks, Math.max(1, w)));
-                      return cw ? cw.totalMinutes : 0;
-                    }
-                    return 0;
-                  };
-                  let cardioMax = 0;
-                  for (let w = 1; w <= total; w++) cardioMax = Math.max(cardioMax, cardioMin(w));
-                  const hasCardio = cardioMax > 0;
-                  return (
-                    <div style={{ marginTop: 8 }}>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2 }} className="macro-week-heatmap">
-                        {Array.from({ length: total }, (_, i) => {
-                          const w = i + 1;
-                          const block = blocks.find(b => w >= b.weekOffset && w < b.weekOffset + b.weeks);
-                          const active = w === currentWeekIdx;
-                          const cmin = cardioMin(w);
-                          return (
-                            <div key={w} className="macro-week-cell" aria-label={`Нед ${w}: ${block?.label ?? '—'}${cmin > 0 ? ` · ❤️ кардио ${cmin} мин` : ''}`}
-                              title={`Нед ${w}: ${block?.label ?? '—'}${block ? ` · ${block.weeks}н` : ''}${cmin > 0 ? ` · ❤️ кардио ${cmin} мин` : ''}`}
-                              style={{ position: 'relative', width: 8, height: 8, borderRadius: 2, background: block?.color ?? 'rgba(255,255,255,0.05)', outline: active ? '1.5px solid #fff' : 'none', overflow: 'hidden' }}>
-                              {hasCardio && cmin > 0 && (
-                                <div style={{ position: 'absolute', left: 0, bottom: 0, height: 3, width: `${Math.max(25, Math.round((cmin / cardioMax) * 100))}%`, background: '#f97316', borderRadius: 1 }} />
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                      {hasCardio && (
-                        <div style={{ fontSize: 9, color: 'rgba(249,115,22,0.85)', marginTop: 3, fontWeight: 600 }}>
-                          ▮ Кардио-слой: минуты/нед (макс {cardioMax} мин{annualPlan ? ' · по блокам года' : ' · цикл макро'})
-                        </div>
-                      )}
+                  <div style={{ marginTop: 8 }}>
+                    <div style={{ fontSize: 10, fontWeight: 800, color: '#fff', marginBottom: 4 }}>
+                      ✅ Что учтено в расчёте
                     </div>
-                  );
-                })()}
-                {/* ⚡ ACWR из дневника (sRPE) + сессии */}
-                {(() => {
-                  const d = diaryMacroStats();
-                  if (!d.acwr && d.sessions7 === 0) {
-                    return <div style={{ fontSize: 9, color: '#fff', marginTop: 4 }}>🗺 Фазы по неделям (ACWR появится, когда в дневнике будут sRPE-сессии).</div>;
-                  }
-                  const zoneColor = d.acwr?.zone === 'dangerous' ? '#ef4444' : d.acwr?.zone === 'caution' ? '#f59e0b' : d.acwr?.zone === 'undertrained' ? '#fff' : '#00e68a';
-                  return (
-                    <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 2, fontSize: 10, color: '#fff' }}>
-                      <div>
-                        📈 Дневник: {ruCount(d.sessions7, RU_SESSIONS)} (7д) · {d.sessions28} (28д){d.lastSessionDate ? ` · последняя ${d.lastSessionDate}` : ''}
-                      </div>
-                      {d.acwr && (
-                        <div style={{ color: zoneColor, fontWeight: 700 }}>
-                          ⚡ ACWR {d.acwr.ratio} — {ACWR_ZONE_LABEL[d.acwr.zone]}
-                          {d.acwr.zone === 'caution' && ' · перед пиком снизьте объём'}
-                          {d.acwr.zone === 'dangerous' && ' · обязателен делод перед стартом'}
+                    {rationale.length > 0 ? (
+                      rationale.map((r, i) => (
+                        <div
+                          key={i}
+                          style={{
+                            fontSize: 10,
+                            color: '#fff',
+                            lineHeight: 1.55,
+                            padding: '2px 0 2px 14px',
+                            position: 'relative',
+                          }}
+                        >
+                          <span style={{ position: 'absolute', left: 2, top: 4, color: 'var(--accent)', fontSize: 10 }}>
+                            ▸
+                          </span>
+                          {r}
                         </div>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-            );
-          })()}
+                      ))
+                    ) : (
+                      <div style={{ fontSize: 10, color: '#fff' }}>
+                        Обоснование появится после построения макроцикла.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
 
-          {/* 📈 Макроцикл (вертикальная картинка-график) */}
-          {(isBB ? bbMacro : macro) && (() => {
-            const src = isBB ? bbMacro! : macro!;
-            const total = Math.max(1, src.totalWeeks);
-            return (
-              <BbCard icon="📈" accent="#60a5fa" title={`Макроцикл (вертикально) — ${total} нед`} style={{ marginTop: 12 }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {src.blocks.map((b, i) => {
-                    const pct = (b.weeks / total) * 100;
-                    const isBBb = 'cycleId' in b;
-                    const color = isBBb ? (PHASE_COLOR[b.phase as MacroPhase] ?? '#888') : (BB_PHASE_COLOR[b.phase as BBMacroPhase] ?? '#888');
-                    const label = isBBb ? (PHASE_LABEL_RU[b.phase as MacroPhase] ?? b.phase) : (BB_PHASE_LABEL_RU[b.phase as BBMacroPhase] ?? b.phase);
-                    const icon = isBBb ? (PHASE_ICON[b.phase as MacroPhase] ?? '') : (BB_PHASE_ICON[b.phase as BBMacroPhase] ?? '');
-                    const cycTitle = 'cycleId' in b && b.cycleId ? (getCycleById(b.cycleId)?.meta.title ?? b.cycleId) : null;
-                    const isCurrent = currentWeekIdx >= b.weekOffset && currentWeekIdx < b.weekOffset + b.weeks;
+          {/* ❤️ Кардио: привязанный CardioCycle (ссылка в macrocycle.cardioCycleId) */}
+          {(isBB ? bbMacro : macro) &&
+            (() => {
+              const src = isBB ? bbMacro! : macro!;
+              const total = Math.max(1, src.totalWeeks);
+              return (
+                <div
+                  style={{
+                    marginTop: 12,
+                    padding: 10,
+                    borderRadius: 12,
+                    background: 'rgba(255,255,255,0.02)',
+                    border: '1px solid rgba(255,255,255,0.06)',
+                  }}
+                  className="macro-cardio-layer"
+                >
+                  <SectionHead icon="❤️" title="Кардио" />
+                  {(() => {
+                    const cardioId = (src as { cardioCycleId?: string }).cardioCycleId;
+                    if (!cardioId)
+                      return (
+                        <div style={{ fontSize: 10, color: '#fff' }}>
+                          Кардио-цикл не привязан. Постройте цикл в конструкторе кардио и привяжите его (🔗 Интеграции →
+                          годовой план).
+                        </div>
+                      );
+                    const cardio = loadCardioCycles().find((c) => c.id === cardioId);
+                    if (!cardio) {
+                      return (
+                        <div style={{ marginTop: 8, fontSize: 10, color: '#fff' }}>
+                          ❤️ Кардио привязано ({cardioId}), но цикл не найден в библиотеке.
+                        </div>
+                      );
+                    }
+                    const cs = cardioCycleSummary(cardio);
+                    const cardioPhaseColor: Record<string, string> = {
+                      base: '#22c55e',
+                      build: '#3b82f6',
+                      maintenance: '#8b5cf6',
+                      contest_prep: '#f59e0b',
+                      taper: '#eab308',
+                      peak: '#ef4444',
+                      transition: '#71717a',
+                    };
+                    const cw = cardio.weeks.find(
+                      (x) => x.week === Math.min(cardio.totalWeeks, Math.max(1, currentWeekIdx)),
+                    );
                     return (
-                      <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
-                        <div style={{ width: 6, borderRadius: 3, background: color, minHeight: 20, flexShrink: 0 }} />
-                        <div onClick={() => setSelectedBlockIdx(i)} role="button" tabIndex={0}
-                          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedBlockIdx(i); } }}
-                          style={{ flex: 1, minWidth: 0, padding: '6px 10px', borderRadius: 8, cursor: 'pointer', background: `${color}14`, border: `1px solid ${isCurrent ? '#fff' : `${color}30`}`, outline: isCurrent ? '1.5px solid rgba(255,255,255,0.25)' : 'none' }}
-                          title={`${label}: нед ${b.weekOffset}-${b.weekOffset + b.weeks - 1}`}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'baseline' }}>
-                            <span style={{ fontSize: 11, fontWeight: 800, color }}>{icon} {label}</span>
-                            <span style={{ fontSize: 9, color: '#fff', fontWeight: 700 }}>нед {b.weekOffset}–{b.weekOffset + b.weeks - 1} · {b.weeks}н · {Math.round(pct)}%</span>
-                          </div>
-                          {cycTitle && <div style={{ fontSize: 10, color: '#fff', fontWeight: 700, marginTop: 2, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{cycTitle}</div>}
-                          <div style={{ fontSize: 9, color: '#fff', marginTop: 2 }}>📅 {formatMacroDate(macroWeekStartDate(b.weekOffset))}</div>
+                      <div style={{ fontSize: 10, color: '#fff' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
+                          <span style={{ fontWeight: 700 }}>❤️ Кардио: {cardio.name}</span>
+                          <span>
+                            {cardio.totalWeeks} нед · {cs.avgMinutesPerWeek} мин/нед · {cs.avgKcalPerWeek} ккал/нед ·{' '}
+                            {cs.hiitWeeks} HIIT-нед
+                          </span>
+                          {cw && (
+                            <span style={{ color: '#fff' }}>
+                              📍 сейчас: {CARDIO_PHASE_LABEL_RU[cw.phase]}
+                              {cw.deload ? ' · делод' : ''}
+                              {cw.taper ? ' · taper' : ''}
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+                          {Array.from({ length: total }, (_, i) => {
+                            const w = i + 1;
+                            const c = cardio.weeks.find((x) => x.week === w);
+                            const active = w === currentWeekIdx;
+                            return (
+                              <div
+                                key={w}
+                                title={
+                                  c
+                                    ? `Нед ${w}: ${CARDIO_PHASE_LABEL_RU[c.phase]} · ${c.totalMinutes} мин`
+                                    : `Нед ${w}: вне кардио-цикла`
+                                }
+                                aria-label={`Нед ${w}: ${c ? CARDIO_PHASE_LABEL_RU[c.phase] : '—'}`}
+                                style={{
+                                  width: 8,
+                                  height: 8,
+                                  borderRadius: 2,
+                                  background: c ? (cardioPhaseColor[c.phase] ?? '#888') : 'rgba(255,255,255,0.04)',
+                                  outline: active ? '1.5px solid #fff' : 'none',
+                                }}
+                              />
+                            );
+                          })}
                         </div>
                       </div>
                     );
-                  })}
+                  })()}
                 </div>
-                <div style={{ fontSize: 9, color: '#fff', marginTop: 6 }}>Клик по блоку — выбрать его. Маркер «📍 нед N» показывает текущую неделю.</div>
-              </BbCard>
-            );
-          })()}
+              );
+            })()}
+
+          {/* 📸 Сценарии года: снапшоты для сравнения планов */}
+          {(isBB ? bbMacro : macro) && (
+            <div
+              style={{
+                marginTop: 10,
+                padding: 10,
+                borderRadius: 12,
+                background: 'rgba(255,255,255,0.02)',
+                border: '1px solid rgba(255,255,255,0.06)',
+              }}
+              className="macrocycle-scenarios"
+            >
+              <SectionHead
+                icon="📸"
+                title="Сценарии года"
+                right={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const src = isBB ? bbMacro : macro;
+                      if (!src) return;
+                      setScenarios(saveMacroScenario(`Сценарий ${scenarios.length + 1} · ${src.totalWeeks} нед`, src));
+                    }}
+                    style={{ ...BTN_GHOST, padding: '4px 10px', fontSize: 10, minHeight: 44 }}
+                    title="Снимок текущего макроцикла как сценарий"
+                  >
+                    📸 Снимок
+                  </button>
+                }
+              />
+              {scenarios.length === 0 && (
+                <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
+                  Сохраните сценарий (например, соревнование в июне), перестройте план (например, сентябрь) — и сравните
+                  фазы.
+                </div>
+              )}
+              {scenarios.map((s) => (
+                <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                  <span
+                    style={{
+                      fontSize: 10,
+                      color: '#fff',
+                      flex: 1,
+                      minWidth: 0,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {s.label}
+                  </span>
+                  <span style={{ fontSize: 9, color: '#fff', flexShrink: 0 }}>
+                    {new Date(s.ts).toLocaleDateString('ru-RU')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCompareWith(compareWith?.id === s.id ? null : s)}
+                    style={{ ...BTN_GHOST, padding: '4px 8px', fontSize: 10, minHeight: 44 }}
+                    title="Сравнить с текущим макроциклом"
+                  >
+                    {compareWith?.id === s.id ? '✕ Закрыть' : '⇄ Сравнить'}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Удалить сценарий ${s.label}`}
+                    onClick={() => setScenarios(removeMacroScenario(s.id))}
+                    style={{
+                      border: 'none',
+                      background: 'transparent',
+                      color: '#ef4444',
+                      cursor: 'pointer',
+                      fontSize: 11,
+                      padding: 4,
+                      minHeight: 44,
+                      minWidth: 44,
+                      flexShrink: 0,
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+              {compareWith &&
+                (() => {
+                  const src = isBB ? bbMacro : macro;
+                  if (!src) return null;
+                  const diffs = compareMacroScenarios(compareWith.data, src);
+                  return (
+                    <div
+                      style={{
+                        marginTop: 8,
+                        padding: 8,
+                        borderRadius: 8,
+                        background: 'rgba(0,230,138,0.04)',
+                        border: '1px solid rgba(0,230,138,0.15)',
+                      }}
+                      className="macrocycle-scenario-compare"
+                    >
+                      <div style={{ fontSize: 10, fontWeight: 800, color: '#00e68a', marginBottom: 4 }}>
+                        ⇄ {compareWith.label} → текущий ({src.totalWeeks} нед)
+                      </div>
+                      <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>
+                        {scenarioSummary(compareWith.data)} → {scenarioSummary(src)}
+                      </div>
+                      {diffs.map((d) => (
+                        <div key={d.phase} style={{ display: 'flex', gap: 6, fontSize: 10, alignItems: 'baseline' }}>
+                          <span
+                            style={{
+                              flex: 1,
+                              color: '#fff',
+                              minWidth: 0,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {d.phase}
+                          </span>
+                          <span style={{ color: '#fff', flexShrink: 0 }}>
+                            {d.weeksA} → {d.weeksB} нед
+                          </span>
+                          <span
+                            style={{
+                              fontWeight: 700,
+                              flexShrink: 0,
+                              color: d.diff > 0 ? '#00e68a' : d.diff < 0 ? '#ef4444' : 'rgba(255,255,255,0.35)',
+                            }}
+                          >
+                            {d.diff > 0 ? `+${d.diff}` : d.diff}
+                          </span>
+                        </div>
+                      ))}
+                      {(() => {
+                        // E4: сравнение кардио-циклов двух сценариев (если оба привязаны и в библиотеке).
+                        const caId = (compareWith.data as { cardioCycleId?: string }).cardioCycleId;
+                        const cbId = (src as { cardioCycleId?: string }).cardioCycleId;
+                        if (!caId || !cbId) return null;
+                        const lib = loadCardioCycles();
+                        const ca = lib.find((x) => x.id === caId);
+                        const cb = lib.find((x) => x.id === cbId);
+                        if (!ca || !cb) return null;
+                        const cmp = compareCardioCycles(ca, cb);
+                        return (
+                          <div style={{ marginTop: 4, fontSize: 10, color: 'rgba(249,115,22,0.9)', fontWeight: 600 }}>
+                            ❤️ Кардио: {ca.name} → {cb.name} · {formatCardioComparison(cmp)}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  );
+                })()}
+            </div>
+          )}
+
+          {/* 📊 Итог года: фазы с долями и прогресс-барами */}
+          {(isBB ? bbMacro : macro) &&
+            (() => {
+              const src = isBB ? bbMacro! : macro!;
+              const total = Math.max(1, src.totalWeeks);
+              const comps = src.competitions ?? [];
+              const blocks = src.blocks.map((b) => {
+                const pct = Math.round((b.weeks / total) * 100);
+                const color =
+                  'cycleId' in b
+                    ? (PHASE_COLOR[b.phase as MacroPhase] ?? '#888')
+                    : (BB_PHASE_COLOR[b.phase as BBMacroPhase] ?? '#888');
+                const label =
+                  'cycleId' in b
+                    ? (PHASE_LABEL_RU[b.phase as MacroPhase] ?? b.phase)
+                    : (BB_PHASE_LABEL_RU[b.phase as BBMacroPhase] ?? b.phase);
+                const icon =
+                  'cycleId' in b
+                    ? (PHASE_ICON[b.phase as MacroPhase] ?? '')
+                    : (BB_PHASE_ICON[b.phase as BBMacroPhase] ?? '');
+                const cycleTitle =
+                  'cycleId' in b && b.cycleId ? (getCycleById(b.cycleId)?.meta.title ?? b.cycleId) : '';
+                const isActive = currentWeekIdx >= b.weekOffset && currentWeekIdx < b.weekOffset + b.weeks;
+                return { ...b, pct, color, label, icon, cycleTitle, isActive };
+              });
+              const activeLabel = blocks.find((b) => b.isActive)?.label ?? null;
+              return (
+                <div
+                  style={{
+                    marginTop: 12,
+                    padding: 10,
+                    borderRadius: 12,
+                    background: 'rgba(255,255,255,0.02)',
+                    border: '1px solid rgba(255,255,255,0.06)',
+                  }}
+                  className="macrocycle-year-stats"
+                >
+                  <SectionHead
+                    icon="📊"
+                    title={`Итог года — ${total} нед`}
+                    right={
+                      <span style={{ fontSize: 9, color: '#fff', fontWeight: 600 }}>
+                        {comps.length > 0 ? `🏁 ${comps.length} соревн.` : ''}
+                        {activeLabel ? ` · 📍 сейчас: ${activeLabel}` : ''}
+                      </span>
+                    }
+                  />
+                  {blocks.map((b, i) => (
+                    <div
+                      key={i}
+                      style={{
+                        marginBottom: 4,
+                        padding: b.isActive ? '4px 6px' : 0,
+                        borderRadius: 6,
+                        background: b.isActive ? b.color + '14' : 'transparent',
+                        border: b.isActive ? `1px solid ${b.color}40` : '1px solid transparent',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'baseline',
+                          gap: 6,
+                          fontSize: 10,
+                        }}
+                      >
+                        <span
+                          style={{
+                            color: '#fff',
+                            fontWeight: b.isActive ? 800 : 600,
+                            flex: 1,
+                            minWidth: 0,
+                            overflowWrap: 'anywhere',
+                            wordBreak: 'break-word',
+                          }}
+                        >
+                          {b.isActive ? '📍 ' : ''}
+                          {b.icon} {b.label}
+                          {b.cycleTitle ? ` — ${b.cycleTitle}` : ''}
+                        </span>
+                        <span style={{ color: '#fff', flexShrink: 0 }}>
+                          нед {b.weekOffset}–{b.weekOffset + b.weeks - 1} · {b.weeks}н · {b.pct}%
+                        </span>
+                      </div>
+                      <div
+                        style={{
+                          height: 5,
+                          borderRadius: 3,
+                          background: 'rgba(255,255,255,0.06)',
+                          overflow: 'hidden',
+                          marginTop: 2,
+                        }}
+                      >
+                        <div style={{ width: `${b.pct}%`, height: '100%', background: b.color, borderRadius: 3 }} />
+                      </div>
+                    </div>
+                  ))}
+                  {comps.length > 0 && (
+                    <div
+                      style={{
+                        marginTop: 6,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 3,
+                        fontSize: 10,
+                        color: '#fff',
+                      }}
+                    >
+                      {[...comps]
+                        .sort((a, b) => a.week - b.week)
+                        .map((c) => {
+                          const v = COMPETITION_PRIORITY_VISUAL[c.priority];
+                          // 🧠 Матрица готовности старта: тапер-окно (непрерывные peak/competition недели перед стартом).
+                          let taperWeeks = 0;
+                          for (let wk = c.week - 1; wk >= 1; wk--) {
+                            const b = blocks.find((x) => wk >= x.weekOffset && wk < x.weekOffset + x.weeks);
+                            if (b && (b.phase === 'peak' || b.phase === 'contest_prep' || b.phase === 'competition'))
+                              taperWeeks++;
+                            else break;
+                          }
+                          const taperOk = taperWeeks >= 2;
+                          const rdColor = taperOk ? '#22c55e' : taperWeeks === 1 ? '#eab308' : '#ef4444';
+                          return (
+                            <div key={c.id} style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                              <span>{v.icon}</span>
+                              <span style={{ fontWeight: 700, color: v.color }}>[{c.priority}]</span>
+                              <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                                {c.name}
+                              </span>
+                              <span style={{ color: '#fff' }}>
+                                нед {c.week}
+                                {c.date ? ` (${c.date})` : ''}
+                              </span>
+                              <span
+                                title={
+                                  taperOk
+                                    ? 'Тапер-окно ≥2 нед перед стартом — разгрузка выполнена'
+                                    : taperWeeks === 1
+                                      ? 'Тапер-окно 1 нед — разгрузка короткая, увеличьте peak-блок'
+                                      : 'Нет тапер-окна перед стартом — добавьте peak-блок ≥2 нед'
+                                }
+                                style={{
+                                  padding: '1px 6px',
+                                  borderRadius: 6,
+                                  fontSize: 9,
+                                  fontWeight: 800,
+                                  background: rdColor + '16',
+                                  border: `1px solid ${rdColor}44`,
+                                  color: rdColor,
+                                }}
+                              >
+                                🧠 готовность {taperOk ? '100%' : taperWeeks === 1 ? '75%' : '50%'} · тапер {taperWeeks}{' '}
+                                нед
+                              </span>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
+                  {/* 🗺 Heatmap фаз по неделям (интенсивность) + ❤️ кардио-слой */}
+                  {(() => {
+                    // Кардио-слой heatmap: минуты недели из годовых кардио-циклов (he_annual_cardio_cycles),
+                    // fallback — одиночный цикл, привязанный к макро (macro.cardioCycleId).
+                    const cardioByBlock: Record<string, ReturnType<typeof loadCardioCycles>[number]> = {};
+                    if (annualPlan) {
+                      const amap = loadAnnualCardioCycles();
+                      const lib = loadCardioCycles();
+                      for (const s of annualCardioSpecs(annualPlan)) {
+                        const cid = amap[s.blockKey];
+                        const c = cid ? lib.find((x) => x.id === cid) : undefined;
+                        if (c) cardioByBlock[s.blockKey] = c;
+                      }
+                    }
+                    const singleCardio =
+                      !annualPlan && (src as { cardioCycleId?: string }).cardioCycleId
+                        ? loadCardioCycles().find((c) => c.id === (src as { cardioCycleId?: string }).cardioCycleId)
+                        : undefined;
+                    const cardioMin = (w: number): number => {
+                      if (annualPlan && Object.keys(cardioByBlock).length > 0) {
+                        return annualCardioWeekMinutes(annualPlan, cardioByBlock, w);
+                      }
+                      if (singleCardio) {
+                        const cw = singleCardio.weeks.find(
+                          (x) => x.week === Math.min(singleCardio.totalWeeks, Math.max(1, w)),
+                        );
+                        return cw ? cw.totalMinutes : 0;
+                      }
+                      return 0;
+                    };
+                    let cardioMax = 0;
+                    for (let w = 1; w <= total; w++) cardioMax = Math.max(cardioMax, cardioMin(w));
+                    const hasCardio = cardioMax > 0;
+                    return (
+                      <div style={{ marginTop: 8 }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2 }} className="macro-week-heatmap">
+                          {Array.from({ length: total }, (_, i) => {
+                            const w = i + 1;
+                            const block = blocks.find((b) => w >= b.weekOffset && w < b.weekOffset + b.weeks);
+                            const active = w === currentWeekIdx;
+                            const cmin = cardioMin(w);
+                            return (
+                              <div
+                                key={w}
+                                className="macro-week-cell"
+                                aria-label={`Нед ${w}: ${block?.label ?? '—'}${cmin > 0 ? ` · ❤️ кардио ${cmin} мин` : ''}`}
+                                title={`Нед ${w}: ${block?.label ?? '—'}${block ? ` · ${block.weeks}н` : ''}${cmin > 0 ? ` · ❤️ кардио ${cmin} мин` : ''}`}
+                                style={{
+                                  position: 'relative',
+                                  width: 8,
+                                  height: 8,
+                                  borderRadius: 2,
+                                  background: block?.color ?? 'rgba(255,255,255,0.05)',
+                                  outline: active ? '1.5px solid #fff' : 'none',
+                                  overflow: 'hidden',
+                                }}
+                              >
+                                {hasCardio && cmin > 0 && (
+                                  <div
+                                    style={{
+                                      position: 'absolute',
+                                      left: 0,
+                                      bottom: 0,
+                                      height: 3,
+                                      width: `${Math.max(25, Math.round((cmin / cardioMax) * 100))}%`,
+                                      background: '#f97316',
+                                      borderRadius: 1,
+                                    }}
+                                  />
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {hasCardio && (
+                          <div style={{ fontSize: 9, color: 'rgba(249,115,22,0.85)', marginTop: 3, fontWeight: 600 }}>
+                            ▮ Кардио-слой: минуты/нед (макс {cardioMax} мин
+                            {annualPlan ? ' · по блокам года' : ' · цикл макро'})
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                  {/* ⚡ ACWR из дневника (sRPE) + сессии */}
+                  {(() => {
+                    const d = diaryMacroStats();
+                    if (!d.acwr && d.sessions7 === 0) {
+                      return (
+                        <div style={{ fontSize: 9, color: '#fff', marginTop: 4 }}>
+                          🗺 Фазы по неделям (ACWR появится, когда в дневнике будут sRPE-сессии).
+                        </div>
+                      );
+                    }
+                    const zoneColor =
+                      d.acwr?.zone === 'dangerous'
+                        ? '#ef4444'
+                        : d.acwr?.zone === 'caution'
+                          ? '#f59e0b'
+                          : d.acwr?.zone === 'undertrained'
+                            ? '#fff'
+                            : '#00e68a';
+                    return (
+                      <div
+                        style={{
+                          marginTop: 6,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 2,
+                          fontSize: 10,
+                          color: '#fff',
+                        }}
+                      >
+                        <div>
+                          📈 Дневник: {ruCount(d.sessions7, RU_SESSIONS)} (7д) · {d.sessions28} (28д)
+                          {d.lastSessionDate ? ` · последняя ${d.lastSessionDate}` : ''}
+                        </div>
+                        {d.acwr && (
+                          <div style={{ color: zoneColor, fontWeight: 700 }}>
+                            ⚡ ACWR {d.acwr.ratio} — {ACWR_ZONE_LABEL[d.acwr.zone]}
+                            {d.acwr.zone === 'caution' && ' · перед пиком снизьте объём'}
+                            {d.acwr.zone === 'dangerous' && ' · обязателен делод перед стартом'}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              );
+            })()}
+
+          {/* 📈 Макроцикл (вертикальная картинка-график) */}
+          {(isBB ? bbMacro : macro) &&
+            (() => {
+              const src = isBB ? bbMacro! : macro!;
+              const total = Math.max(1, src.totalWeeks);
+              return (
+                <BbCard
+                  icon="📈"
+                  accent="#60a5fa"
+                  title={`Макроцикл (вертикально) — ${total} нед`}
+                  style={{ marginTop: 12 }}
+                >
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {src.blocks.map((b, i) => {
+                      const pct = (b.weeks / total) * 100;
+                      const isBBb = 'cycleId' in b;
+                      const color = isBBb
+                        ? (PHASE_COLOR[b.phase as MacroPhase] ?? '#888')
+                        : (BB_PHASE_COLOR[b.phase as BBMacroPhase] ?? '#888');
+                      const label = isBBb
+                        ? (PHASE_LABEL_RU[b.phase as MacroPhase] ?? b.phase)
+                        : (BB_PHASE_LABEL_RU[b.phase as BBMacroPhase] ?? b.phase);
+                      const icon = isBBb
+                        ? (PHASE_ICON[b.phase as MacroPhase] ?? '')
+                        : (BB_PHASE_ICON[b.phase as BBMacroPhase] ?? '');
+                      const cycTitle =
+                        'cycleId' in b && b.cycleId ? (getCycleById(b.cycleId)?.meta.title ?? b.cycleId) : null;
+                      const isCurrent = currentWeekIdx >= b.weekOffset && currentWeekIdx < b.weekOffset + b.weeks;
+                      return (
+                        <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+                          <div style={{ width: 6, borderRadius: 3, background: color, minHeight: 20, flexShrink: 0 }} />
+                          <div
+                            onClick={() => setSelectedBlockIdx(i)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setSelectedBlockIdx(i);
+                              }
+                            }}
+                            style={{
+                              flex: 1,
+                              minWidth: 0,
+                              padding: '6px 10px',
+                              borderRadius: 8,
+                              cursor: 'pointer',
+                              background: `${color}14`,
+                              border: `1px solid ${isCurrent ? '#fff' : `${color}30`}`,
+                              outline: isCurrent ? '1.5px solid rgba(255,255,255,0.25)' : 'none',
+                            }}
+                            title={`${label}: нед ${b.weekOffset}-${b.weekOffset + b.weeks - 1}`}
+                          >
+                            <div
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                gap: 8,
+                                flexWrap: 'wrap',
+                                alignItems: 'baseline',
+                              }}
+                            >
+                              <span style={{ fontSize: 11, fontWeight: 800, color }}>
+                                {icon} {label}
+                              </span>
+                              <span style={{ fontSize: 9, color: '#fff', fontWeight: 700 }}>
+                                нед {b.weekOffset}–{b.weekOffset + b.weeks - 1} · {b.weeks}н · {Math.round(pct)}%
+                              </span>
+                            </div>
+                            {cycTitle && (
+                              <div
+                                style={{
+                                  fontSize: 10,
+                                  color: '#fff',
+                                  fontWeight: 700,
+                                  marginTop: 2,
+                                  overflowWrap: 'anywhere',
+                                  wordBreak: 'break-word',
+                                }}
+                              >
+                                {cycTitle}
+                              </div>
+                            )}
+                            <div style={{ fontSize: 9, color: '#fff', marginTop: 2 }}>
+                              📅 {formatMacroDate(macroWeekStartDate(b.weekOffset))}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div style={{ fontSize: 9, color: '#fff', marginTop: 6 }}>
+                    Клик по блоку — выбрать его. Маркер «📍 нед N» показывает текущую неделю.
+                  </div>
+                </BbCard>
+              );
+            })()}
 
           {/* 🎯 Действия: применение макроцикла, сохранение, экспорт, год → конструкторы */}
           <SectionHead icon="🎯" title="Действия" />
           {!isBB && macroFitChanges.length > 0 && (
-            <div data-pl="macro-fit-consent" role="alert" style={{ marginTop: 6, padding: 10, borderRadius: 10, background: macroFitConsent ? 'rgba(34,197,94,0.08)' : 'rgba(245,158,11,0.08)', border: `1px solid ${macroFitConsent ? 'rgba(34,197,94,0.3)' : 'rgba(245,158,11,0.35)'}` }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: macroFitConsent ? '#22c55e' : '#f59e0b', marginBottom: 4 }}>
+            <div
+              data-pl="macro-fit-consent"
+              role="alert"
+              style={{
+                marginTop: 6,
+                padding: 10,
+                borderRadius: 10,
+                background: macroFitConsent ? 'rgba(34,197,94,0.08)' : 'rgba(245,158,11,0.08)',
+                border: `1px solid ${macroFitConsent ? 'rgba(34,197,94,0.3)' : 'rgba(245,158,11,0.35)'}`,
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 11,
+                  fontWeight: 800,
+                  color: macroFitConsent ? '#22c55e' : '#f59e0b',
+                  marginBottom: 4,
+                }}
+              >
                 {macroFitConsent
                   ? `✓ Согласие дано: ${ruCount(macroFitChanges.length, RU_CYCLES)} будут адаптированы под длину блоков`
                   : `⚠️ Требуется согласие: ${ruCount(macroFitChanges.length, RU_CYCLES)} будут растянуты/сжаты/повторены под блоки`}
               </div>
               <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.5, marginBottom: 4 }}>
-                {macroFitChanges.map(ch => (
-                  <div key={`${ch.blockIdx}-${ch.cycleId}`}>• «{ch.title}» — {ch.cycleWeeks} нед цикла → {ch.blockWeeks} нед блока (нед {ch.weekFrom}–{ch.weekTo})</div>
+                {macroFitChanges.map((ch) => (
+                  <div key={`${ch.blockIdx}-${ch.cycleId}`}>
+                    • «{ch.title}» — {ch.cycleWeeks} нед цикла → {ch.blockWeeks} нед блока (нед {ch.weekFrom}–
+                    {ch.weekTo})
+                  </div>
                 ))}
               </div>
               <div style={{ fontSize: 9.5, color: '#fff', lineHeight: 1.45, marginBottom: 6 }}>
-                Оригинал цикла не изменяется — строится производная раскладка. Либо отредактируйте длину блока (⚙️ Фазы), чтобы совпала с длиной цикла.
+                Оригинал цикла не изменяется — строится производная раскладка. Либо отредактируйте длину блока (⚙️
+                Фазы), чтобы совпала с длиной цикла.
               </div>
               {!macroFitConsent ? (
-                <button data-pl="macro-fit-consent-ok" onClick={() => setMacroFitConsent(true)} style={{ ...BTN, fontSize: 11, padding: '8px 12px', minHeight: 44 }}>✓ Согласен, применить адаптацию</button>
+                <button
+                  data-pl="macro-fit-consent-ok"
+                  onClick={() => setMacroFitConsent(true)}
+                  style={{ ...BTN, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
+                >
+                  ✓ Согласен, применить адаптацию
+                </button>
               ) : (
-                <button data-pl="macro-fit-consent-revoke" onClick={() => setMacroFitConsent(false)} style={{ ...BTN_GHOST, fontSize: 11, padding: '8px 12px', minHeight: 44 }}>↩ Отозвать согласие</button>
+                <button
+                  data-pl="macro-fit-consent-revoke"
+                  onClick={() => setMacroFitConsent(false)}
+                  style={{ ...BTN_GHOST, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
+                >
+                  ↩ Отозвать согласие
+                </button>
               )}
             </div>
           )}
@@ -3364,9 +6071,25 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
             <button
               data-pl="apply-macro"
               disabled={macroFitLocked}
-              title={macroFitLocked ? 'Сначала подтвердите адаптацию циклов под блоки (оригинал не изменяется)' : undefined}
-               onClick={() => { if (macroFitLocked) return; const source = isBB ? bbMacro : macro; if (source) onApplyMacrocycle(source, isBB ? true : macroFitConsent); }}
-              style={{ ...BTN_GHOST, fontSize: 11, padding: '8px 12px', minHeight: 44, marginTop: 6, width: '100%', opacity: macroFitLocked ? 0.5 : 1, cursor: macroFitLocked ? 'not-allowed' : 'pointer' }}>
+              title={
+                macroFitLocked ? 'Сначала подтвердите адаптацию циклов под блоки (оригинал не изменяется)' : undefined
+              }
+              onClick={() => {
+                if (macroFitLocked) return;
+                const source = isBB ? bbMacro : macro;
+                if (source) onApplyMacrocycle(source, isBB ? true : macroFitConsent);
+              }}
+              style={{
+                ...BTN_GHOST,
+                fontSize: 11,
+                padding: '8px 12px',
+                minHeight: 44,
+                marginTop: 6,
+                width: '100%',
+                opacity: macroFitLocked ? 0.5 : 1,
+                cursor: macroFitLocked ? 'not-allowed' : 'pointer',
+              }}
+            >
               🗓 Применить весь макроцикл
             </button>
           )}
@@ -3374,204 +6097,432 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
           {/* Действия годового плана: сохранить + сводка + «Начать работу по циклу» */}
           {(isBB ? bbMacro : macro) && (
             <>
-            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-              <button
-                onClick={() => {
-                  setMacroSaveError(false);
-                  try {
-                    if (isBB && bbMacro) { localStorage.setItem(bbKey, serializeBbMacro(bbMacro)); }
-                    else if (macro) { localStorage.setItem(plKey, serializeMacro(macro)); }
-                    else { throw new Error('no macro'); }
-                    setMacroSavedFlash(true);
-                    window.setTimeout(() => setMacroSavedFlash(false), 2000);
-                  } catch {
-                    setMacroSavedFlash(false);
-                    setMacroSaveError(true);
-                    window.setTimeout(() => setMacroSaveError(false), 3000);
+              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                <button
+                  onClick={() => {
+                    setMacroSaveError(false);
+                    try {
+                      if (isBB && bbMacro) {
+                        localStorage.setItem(bbKey, serializeBbMacro(bbMacro));
+                      } else if (macro) {
+                        localStorage.setItem(plKey, serializeMacro(macro));
+                      } else {
+                        throw new Error('no macro');
+                      }
+                      setMacroSavedFlash(true);
+                      window.setTimeout(() => setMacroSavedFlash(false), 2000);
+                    } catch {
+                      setMacroSavedFlash(false);
+                      setMacroSaveError(true);
+                      window.setTimeout(() => setMacroSaveError(false), 3000);
+                    }
+                  }}
+                  style={{ ...BTN_GHOST, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
+                >
+                  {macroSavedFlash ? '✅ Сохранено' : '💾 Сохранить'}
+                </button>
+                <button
+                  onClick={copyMacroSummary}
+                  style={{ ...BTN_GHOST, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
+                  title="Скопировать текстовую сводку макроцикла"
+                >
+                  {copyFlash === 'copied'
+                    ? '✅ Сводка скопирована'
+                    : copyFlash === 'shared'
+                      ? '📤 Отправлено'
+                      : '📋 Сводка'}
+                </button>
+                <button
+                  data-pl="start-macro"
+                  disabled={macroFitLocked}
+                  title={
+                    macroFitLocked
+                      ? 'Сначала подтвердите адаптацию циклов под блоки (оригинал не изменяется)'
+                      : undefined
                   }
-                }}
-                style={{ ...BTN_GHOST, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
-              >
-                {macroSavedFlash ? '✅ Сохранено' : '💾 Сохранить'}
-              </button>
-              <button
-                onClick={copyMacroSummary}
-                style={{ ...BTN_GHOST, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
-                title="Скопировать текстовую сводку макроцикла"
-              >
-                {copyFlash === 'copied' ? '✅ Сводка скопирована' : copyFlash === 'shared' ? '📤 Отправлено' : '📋 Сводка'}
-              </button>
-              <button
-                data-pl="start-macro"
-                disabled={macroFitLocked}
-                title={macroFitLocked ? 'Сначала подтвердите адаптацию циклов под блоки (оригинал не изменяется)' : undefined}
-                onClick={() => {
-                  if (macroFitLocked) return;
-                  const source = isBB ? bbMacro : macro;
-                  if (!source) return;
-                   if (onApplyMacrocycle) onApplyMacrocycle(source, isBB ? true : macroFitConsent);
-                  else if (onApplyCycle) {
-                    const cid = (source as any).blocks?.[0]?.cycleId;
-                    if (cid) onApplyCycle(cid, source.totalWeeks);
-                  }
-                }}
-                style={{ ...BTN, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
-              >
-                ▶️ Начать работу по циклу
-              </button>
-            </div>
-            {macroSaveError && (
-              <div role="alert" data-testid="macro-save-error" style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, fontSize: 11, lineHeight: 1.5,
-                background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)', color: 'var(--warning)' }}>
-                ⚠ Не сохранено: хранилище недоступно
+                  onClick={() => {
+                    if (macroFitLocked) return;
+                    const source = isBB ? bbMacro : macro;
+                    if (!source) return;
+                    if (onApplyMacrocycle) onApplyMacrocycle(source, isBB ? true : macroFitConsent);
+                    else if (onApplyCycle) {
+                      const cid = (source as any).blocks?.[0]?.cycleId;
+                      if (cid) onApplyCycle(cid, source.totalWeeks);
+                    }
+                  }}
+                  style={{ ...BTN, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
+                >
+                  ▶️ Начать работу по циклу
+                </button>
               </div>
-            )}
-            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-              <button onClick={printMacro} style={{ ...BTN_GHOST, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
-                title="Открыть макроцикл в окне печати">
-                🖨 Печать макроцикла
-              </button>
-              <button onClick={downloadIcs} style={{ ...BTN_GHOST, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
-                title="Скачать макроцикл как календарь (.ics)">
-                📅 Календарь (.ics)
-              </button>
-            </div>
-            {macroIoNote && (
-              <div role="status" style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, fontSize: 11, lineHeight: 1.5,
-                background: 'var(--glass-bg, rgba(255,255,255,0.04))', border: '1px solid var(--glass-border, rgba(255,255,255,0.09))', color: 'var(--text, #fff)' }}>
-                {macroIoNote}
-              </div>
-            )}
-            {isBB && (
-              <>
-                <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                  <button type="button" onClick={sendWholeYearToManual} style={{ ...BTN_GHOST, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
-                    title="Собрать весь год в одну программу и отправить в ручной конструктор">
-                    📦 Год → ручной режим
-                  </button>
-                  <button type="button" onClick={sendWholeYearToBbAuto} style={{ ...BTN_GHOST, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
-                    title="Собрать весь год в одну программу и передать в ББ-авто">
-                    📦 Год → ББ-авто
-                  </button>
+              {macroSaveError && (
+                <div
+                  role="alert"
+                  data-testid="macro-save-error"
+                  style={{
+                    marginTop: 6,
+                    padding: '8px 10px',
+                    borderRadius: 8,
+                    fontSize: 11,
+                    lineHeight: 1.5,
+                    background: 'rgba(245,158,11,0.08)',
+                    border: '1px solid rgba(245,158,11,0.3)',
+                    color: 'var(--warning)',
+                  }}
+                >
+                  ⚠ Не сохранено: хранилище недоступно
                 </div>
-                {yearNote && (
-                  <div role="status" style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, fontSize: 11, lineHeight: 1.5,
-                    background: yearNote.startsWith('✅') || yearNote.startsWith('🚀') ? 'rgba(0,230,138,0.08)' : 'rgba(245,158,11,0.08)',
-                    border: `1px solid ${yearNote.startsWith('✅') || yearNote.startsWith('🚀') ? 'rgba(0,230,138,0.25)' : 'rgba(245,158,11,0.3)'}`,
-                    color: yearNote.startsWith('✅') || yearNote.startsWith('🚀') ? '#00e68a' : '#f59e0b' }}>
-                    {yearNote}
+              )}
+              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                <button
+                  onClick={printMacro}
+                  style={{ ...BTN_GHOST, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
+                  title="Открыть макроцикл в окне печати"
+                >
+                  🖨 Печать макроцикла
+                </button>
+                <button
+                  onClick={downloadIcs}
+                  style={{ ...BTN_GHOST, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
+                  title="Скачать макроцикл как календарь (.ics)"
+                >
+                  📅 Календарь (.ics)
+                </button>
+              </div>
+              {macroIoNote && (
+                <div
+                  role="status"
+                  style={{
+                    marginTop: 6,
+                    padding: '8px 10px',
+                    borderRadius: 8,
+                    fontSize: 11,
+                    lineHeight: 1.5,
+                    background: 'var(--glass-bg, rgba(255,255,255,0.04))',
+                    border: '1px solid var(--glass-border, rgba(255,255,255,0.09))',
+                    color: 'var(--text, #fff)',
+                  }}
+                >
+                  {macroIoNote}
+                </div>
+              )}
+              {isBB && (
+                <>
+                  <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                    <button
+                      type="button"
+                      onClick={sendWholeYearToManual}
+                      style={{ ...BTN_GHOST, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
+                      title="Собрать весь год в одну программу и отправить в ручной конструктор"
+                    >
+                      📦 Год → ручной режим
+                    </button>
+                    <button
+                      type="button"
+                      onClick={sendWholeYearToBbAuto}
+                      style={{ ...BTN_GHOST, flex: 1, fontSize: 11, padding: '8px 12px', minHeight: 44 }}
+                      title="Собрать весь год в одну программу и передать в ББ-авто"
+                    >
+                      📦 Год → ББ-авто
+                    </button>
                   </div>
-                )}
-              </>
-            )}
+                  {yearNote && (
+                    <div
+                      role="status"
+                      style={{
+                        marginTop: 6,
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        fontSize: 11,
+                        lineHeight: 1.5,
+                        background:
+                          yearNote.startsWith('✅') || yearNote.startsWith('🚀')
+                            ? 'rgba(0,230,138,0.08)'
+                            : 'rgba(245,158,11,0.08)',
+                        border: `1px solid ${yearNote.startsWith('✅') || yearNote.startsWith('🚀') ? 'rgba(0,230,138,0.25)' : 'rgba(245,158,11,0.3)'}`,
+                        color: yearNote.startsWith('✅') || yearNote.startsWith('🚀') ? '#00e68a' : '#f59e0b',
+                      }}
+                    >
+                      {yearNote}
+                    </div>
+                  )}
+                </>
+              )}
             </>
           )}
         </div>
       )}
 
       {/* ⚙️ Сборка цикла ББ: сплит + фазы → расписать в ручной режим / ББ-авто */}
-      {isBB && builderForBlock >= 0 && bbMacro && (() => {
-        const block = bbMacro.blocks[builderForBlock];
-        if (!block) return null;
-        const total = BB_PHASES.reduce((s, phase) => s + (builderWeeks[phase] || 0), 0);
-        const splitOptions = SPLIT_PATTERNS.map(p => ({
-          id: p.id,
-          label: p.name,
-          desc: `${p.sessionsPerRotation} дн/нед · ${p.description ?? ''}`,
-        }));
-        return (
-          <div role="dialog" aria-modal="true" aria-label="Сборка цикла ББ" onClick={() => setBuilderForBlock(-1)}
-            style={{ position: 'fixed', inset: 0, zIndex: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.85)', padding: 12 }}>
-            <div onClick={e => e.stopPropagation()} style={{ width: '92%', maxWidth: 440, maxHeight: '84vh', overflow: 'auto', borderRadius: 16, background: '#18181b', border: '1px solid rgba(255,255,255,0.12)' }}>
-              <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
-              <div style={{ padding: '14px 16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#00e68a' }}>⚙️ Сборка цикла ББ</div>
-                  <button type="button" aria-label="Закрыть" onClick={() => setBuilderForBlock(-1)} style={{ minWidth: 44, minHeight: 44, border: 'none', background: 'transparent', color: '#fff', cursor: 'pointer', fontSize: 15 }}>✕</button>
-                </div>
-                <div style={{ fontSize: 11, color: '#fff', marginBottom: 10, lineHeight: 1.5 }}>
-                  Блок «{BB_PHASE_LABEL_RU[block.phase]}» ({block.weeks} нед). Выберите сплит, настройте фазы ББ-макроцикла и соберите цикл — затем отправьте его в ручной конструктор или ББ-авто.
-                </div>
-                <div style={{ marginBottom: 10 }}>
-                  <PopupSelect
-                    label="Сплит (генератор сплитов)"
-                    value={builderSplit}
-                    options={splitOptions}
-                    hint="Раскладка тренировочных дней цикла. Рекомендуемый — первым в списке."
-                    onChange={v => { setBuilderSplit(v); setBuilderPlan(null); setBuilderMsg(null); }}
-                  />
-                </div>
-                <div style={{ fontSize: 10, fontWeight: 800, color: '#fff', textTransform: 'uppercase', letterSpacing: 0.3, margin: '8px 0 6px' }}>
-                  Фазы ББ-макроцикла (недель)
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                  {BB_PHASES.map(phase => (
-                    <div key={phase}>
-                      <PopupNumber
-                        label={`${BB_PHASE_ICON[phase]} ${BB_PHASE_LABEL_RU[phase]}`}
-                        value={builderWeeks[phase] || 0}
-                        min={0}
-                        max={52}
-                        suffix=" нед"
-                        hint={`Недель фазы «${BB_PHASE_LABEL_RU[phase]}» в цикле (0 — фаза не входит).`}
-                        onChange={v => { setBuilderWeeks(prev => ({ ...prev, [phase]: Math.max(0, Math.round(v)) })); setBuilderPlan(null); setBuilderMsg(null); }}
-                      />
-                    </div>
-                  ))}
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '8px 0' }}>
-                  <span style={{ fontSize: 11, color: '#fff' }}>Итого недель:</span>
-                  <span style={{ fontSize: 16, fontWeight: 800, color: total >= 4 ? '#00e68a' : '#f59e0b' }}>{total}</span>
-                </div>
-                {(builderWeeks.contest_prep || 0) > 0 && (
-                  <>
-                    <div style={{ marginBottom: 8 }}>
-                      <PopupSelect
-                        label="🎭 Категория шоу"
-                        value={builderCategory}
-                        options={PEAK_CATEGORY_OPTIONS}
-                        hint="Категория влияет на протокол пик-недели (лёгкие категории — меньше натрия/углеводов). Значение — из профиля."
-                        onChange={v => { setBuilderCategory(v); setBuilderPlan(null); setBuilderMsg(null); }}
-                      />
-                    </div>
-                    <button type="button" role="switch" aria-checked={builderPeakWeek} aria-label="Применить пик-неделю (тапер ББ)"
-                      onClick={() => { setBuilderPeakWeek(v => !v); setBuilderPlan(null); setBuilderMsg(null); }}
-                      style={{ ...BTN_GHOST, display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 8, padding: '8px 10px', minHeight: 44, minWidth: 44, borderRadius: 8, textAlign: 'left', fontSize: 11, color: 'var(--text, #fff)',
-                        background: 'rgba(245,158,11,0.05)', border: '1px solid rgba(245,158,11,0.25)' }}>
-                      <span aria-hidden="true" style={{ flexShrink: 0, width: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 4, border: '1px solid rgba(245,158,11,0.5)', color: 'var(--warning)' }}>{builderPeakWeek ? '✓' : ''}</span>
-                      <span>🎭 Применить пик-неделю (тапер ББ) к последней неделе contest prep — вода/натрий/карбы/позы</span>
+      {isBB &&
+        builderForBlock >= 0 &&
+        bbMacro &&
+        (() => {
+          const block = bbMacro.blocks[builderForBlock];
+          if (!block) return null;
+          const total = BB_PHASES.reduce((s, phase) => s + (builderWeeks[phase] || 0), 0);
+          const splitOptions = SPLIT_PATTERNS.map((p) => ({
+            id: p.id,
+            label: p.name,
+            desc: `${p.sessionsPerRotation} дн/нед · ${p.description ?? ''}`,
+          }));
+          return (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Сборка цикла ББ"
+              onClick={() => setBuilderForBlock(-1)}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 260,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(0,0,0,0.85)',
+                padding: 12,
+              }}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  width: '92%',
+                  maxWidth: 440,
+                  maxHeight: '84vh',
+                  overflow: 'auto',
+                  borderRadius: 16,
+                  background: '#18181b',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                }}
+              >
+                <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
+                <div style={{ padding: '14px 16px' }}>
+                  <div
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}
+                  >
+                    <div style={{ fontSize: 14, fontWeight: 800, color: '#00e68a' }}>⚙️ Сборка цикла ББ</div>
+                    <button
+                      type="button"
+                      aria-label="Закрыть"
+                      onClick={() => setBuilderForBlock(-1)}
+                      style={{
+                        minWidth: 44,
+                        minHeight: 44,
+                        border: 'none',
+                        background: 'transparent',
+                        color: '#fff',
+                        cursor: 'pointer',
+                        fontSize: 15,
+                      }}
+                    >
+                      ✕
                     </button>
-                  </>
-                )}
-                <button type="button" onClick={() => { void buildCycleFromBuilder(); }} style={{ ...BTN, width: '100%', minHeight: 44, fontSize: 13 }}>
-                  ⚙️ Собрать и расписать ({total} нед)
-                </button>
-                {builderMsg && (
-                  <div role="status" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, fontSize: 11, lineHeight: 1.5,
-                    background: builderMsg.startsWith('✅') || builderMsg.startsWith('🚀') ? 'rgba(0,230,138,0.08)' : 'rgba(245,158,11,0.08)',
-                    border: `1px solid ${builderMsg.startsWith('✅') || builderMsg.startsWith('🚀') ? 'rgba(0,230,138,0.25)' : 'rgba(245,158,11,0.3)'}`,
-                    color: builderMsg.startsWith('✅') || builderMsg.startsWith('🚀') ? '#00e68a' : '#f59e0b' }}>
-                    {builderMsg}
                   </div>
-                )}
-                {builderPlan && (
-                  <div style={{ marginTop: 10, padding: 10, borderRadius: 10, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.2)' }}>
-                    <div style={{ fontSize: 11, fontWeight: 800, color: '#00e68a', marginBottom: 4 }}>✅ Цикл собран:</div>
-                    <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.5, marginBottom: 8 }}>{builderPlan.label}</div>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button type="button" onClick={sendCycleToManual} style={{ ...BTN_GHOST, flex: 1, minHeight: 44, fontSize: 11 }}>📥 В ручной режим</button>
-                      <button type="button" onClick={sendCycleToBbAuto} style={{ ...BTN, flex: 1, minHeight: 44, fontSize: 11 }}>🚀 В ББ-авто</button>
+                  <div style={{ fontSize: 11, color: '#fff', marginBottom: 10, lineHeight: 1.5 }}>
+                    Блок «{BB_PHASE_LABEL_RU[block.phase]}» ({block.weeks} нед). Выберите сплит, настройте фазы
+                    ББ-макроцикла и соберите цикл — затем отправьте его в ручной конструктор или ББ-авто.
+                  </div>
+                  <div style={{ marginBottom: 10 }}>
+                    <PopupSelect
+                      label="Сплит (генератор сплитов)"
+                      value={builderSplit}
+                      options={splitOptions}
+                      hint="Раскладка тренировочных дней цикла. Рекомендуемый — первым в списке."
+                      onChange={(v) => {
+                        setBuilderSplit(v);
+                        setBuilderPlan(null);
+                        setBuilderMsg(null);
+                      }}
+                    />
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 800,
+                      color: '#fff',
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.3,
+                      margin: '8px 0 6px',
+                    }}
+                  >
+                    Фазы ББ-макроцикла (недель)
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                    {BB_PHASES.map((phase) => (
+                      <div key={phase}>
+                        <PopupNumber
+                          label={`${BB_PHASE_ICON[phase]} ${BB_PHASE_LABEL_RU[phase]}`}
+                          value={builderWeeks[phase] || 0}
+                          min={0}
+                          max={52}
+                          suffix=" нед"
+                          hint={`Недель фазы «${BB_PHASE_LABEL_RU[phase]}» в цикле (0 — фаза не входит).`}
+                          onChange={(v) => {
+                            setBuilderWeeks((prev) => ({ ...prev, [phase]: Math.max(0, Math.round(v)) }));
+                            setBuilderPlan(null);
+                            setBuilderMsg(null);
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '8px 0' }}
+                  >
+                    <span style={{ fontSize: 11, color: '#fff' }}>Итого недель:</span>
+                    <span style={{ fontSize: 16, fontWeight: 800, color: total >= 4 ? '#00e68a' : '#f59e0b' }}>
+                      {total}
+                    </span>
+                  </div>
+                  {(builderWeeks.contest_prep || 0) > 0 && (
+                    <>
+                      <div style={{ marginBottom: 8 }}>
+                        <PopupSelect
+                          label="🎭 Категория шоу"
+                          value={builderCategory}
+                          options={PEAK_CATEGORY_OPTIONS}
+                          hint="Категория влияет на протокол пик-недели (лёгкие категории — меньше натрия/углеводов). Значение — из профиля."
+                          onChange={(v) => {
+                            setBuilderCategory(v);
+                            setBuilderPlan(null);
+                            setBuilderMsg(null);
+                          }}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={builderPeakWeek}
+                        aria-label="Применить пик-неделю (тапер ББ)"
+                        onClick={() => {
+                          setBuilderPeakWeek((v) => !v);
+                          setBuilderPlan(null);
+                          setBuilderMsg(null);
+                        }}
+                        style={{
+                          ...BTN_GHOST,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          width: '100%',
+                          marginBottom: 8,
+                          padding: '8px 10px',
+                          minHeight: 44,
+                          minWidth: 44,
+                          borderRadius: 8,
+                          textAlign: 'left',
+                          fontSize: 11,
+                          color: 'var(--text, #fff)',
+                          background: 'rgba(245,158,11,0.05)',
+                          border: '1px solid rgba(245,158,11,0.25)',
+                        }}
+                      >
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            flexShrink: 0,
+                            width: 18,
+                            height: 18,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            borderRadius: 4,
+                            border: '1px solid rgba(245,158,11,0.5)',
+                            color: 'var(--warning)',
+                          }}
+                        >
+                          {builderPeakWeek ? '✓' : ''}
+                        </span>
+                        <span>
+                          🎭 Применить пик-неделю (тапер ББ) к последней неделе contest prep — вода/натрий/карбы/позы
+                        </span>
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void buildCycleFromBuilder();
+                    }}
+                    style={{ ...BTN, width: '100%', minHeight: 44, fontSize: 13 }}
+                  >
+                    ⚙️ Собрать и расписать ({total} нед)
+                  </button>
+                  {builderMsg && (
+                    <div
+                      role="status"
+                      style={{
+                        marginTop: 8,
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        fontSize: 11,
+                        lineHeight: 1.5,
+                        background:
+                          builderMsg.startsWith('✅') || builderMsg.startsWith('🚀')
+                            ? 'rgba(0,230,138,0.08)'
+                            : 'rgba(245,158,11,0.08)',
+                        border: `1px solid ${builderMsg.startsWith('✅') || builderMsg.startsWith('🚀') ? 'rgba(0,230,138,0.25)' : 'rgba(245,158,11,0.3)'}`,
+                        color: builderMsg.startsWith('✅') || builderMsg.startsWith('🚀') ? '#00e68a' : '#f59e0b',
+                      }}
+                    >
+                      {builderMsg}
                     </div>
+                  )}
+                  {builderPlan && (
+                    <div
+                      style={{
+                        marginTop: 10,
+                        padding: 10,
+                        borderRadius: 10,
+                        background: 'rgba(0,230,138,0.06)',
+                        border: '1px solid rgba(0,230,138,0.2)',
+                      }}
+                    >
+                      <div style={{ fontSize: 11, fontWeight: 800, color: '#00e68a', marginBottom: 4 }}>
+                        ✅ Цикл собран:
+                      </div>
+                      <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.5, marginBottom: 8 }}>
+                        {builderPlan.label}
+                      </div>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button
+                          type="button"
+                          onClick={sendCycleToManual}
+                          style={{ ...BTN_GHOST, flex: 1, minHeight: 44, fontSize: 11 }}
+                        >
+                          📥 В ручной режим
+                        </button>
+                        <button
+                          type="button"
+                          onClick={sendCycleToBbAuto}
+                          style={{ ...BTN, flex: 1, minHeight: 44, fontSize: 11 }}
+                        >
+                          🚀 В ББ-авто
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  <div
+                    style={{
+                      marginTop: 10,
+                      padding: 8,
+                      borderRadius: 8,
+                      background: 'rgba(245,158,11,0.05)',
+                      border: '1px solid rgba(245,158,11,0.2)',
+                      fontSize: 10,
+                      color: '#fff',
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    🏁 <b style={{ color: '#f59e0b' }}>Тапер для ББ — единая система</b>: галочка выше накладывает
+                    пик-неделю на последнюю неделю contest prep (вода/натрий/карбы/позы). Полный протокол с настройками
+                    (категория, стратегии загрузки, день шоу по часам) — во вкладке «🏁 Тапер ББ» блока питания.
                   </div>
-                )}
-                <div style={{ marginTop: 10, padding: 8, borderRadius: 8, background: 'rgba(245,158,11,0.05)', border: '1px solid rgba(245,158,11,0.2)', fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
-                  🏁 <b style={{ color: '#f59e0b' }}>Тапер для ББ — единая система</b>: галочка выше накладывает пик-неделю на последнюю неделю contest prep (вода/натрий/карбы/позы). Полный протокол с настройками (категория, стратегии загрузки, день шоу по часам) — во вкладке «🏁 Тапер ББ» блока питания.
                 </div>
               </div>
             </div>
-          </div>
-        );
-      })()}
+          );
+        })()}
     </div>
   );
 };

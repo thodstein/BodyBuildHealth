@@ -91,12 +91,12 @@ describe('MacrocyclePanel — APK-safe source guards', () => {
     expect(SOURCE).toMatch(/useAndroidBackHandler\(activePopup !== null/);
     expect(SOURCE).toContain('aria-modal="true"');
     expect(SOURCE).toContain('aria-labelledby={CONTROL_POPUP_TITLE_ID}');
-    expect(SOURCE).toMatch(/role="switch" aria-checked=\{uiPrefs\.showIcons\}/);
+    expect(SOURCE).toMatch(/role="switch"\s+aria-checked=\{uiPrefs\.showIcons\}/);
     expect(SOURCE).not.toContain('--macro-card-border');
   });
 
   it('ARM-специфичный блок без сырых hex; годовые кнопки ≥44px', () => {
-    const armStart = SOURCE.indexOf("b.ref.kind === 'ARM' && (() => {");
+    const armStart = SOURCE.match(/b\.ref\.kind === 'ARM' &&\s*\(\(\) => \{/)?.index ?? -1;
     const armEnd = SOURCE.indexOf("b.ref.kind === 'BB' && (", armStart);
     expect(armStart).toBeGreaterThan(0);
     expect(armEnd).toBeGreaterThan(armStart);

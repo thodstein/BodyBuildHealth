@@ -2989,6 +2989,15 @@ export const ArmDiagnosticsHub: React.FC = () => {
       spec: armSpecP0 as any,
       mobilityFails: armMobility.fails,
       acwrDanger: perMuscleAcwrSumP0.danger,
+      // 24/48ч болевой монитор: сырые вводы локальной карточки (разбор тот же, что в painMonitor memo)
+      painMonitor: {
+        painBefore: parsePainScore(pmBefore),
+        painDuring: parsePainScore(pmDuring),
+        painNextMorning: parsePainScore(pmMorning),
+        day: pmDay,
+        nightPain: pmNight,
+        sharp: pmSharp,
+      },
       // D5 PRO-2: v2-флаги дозы/волны в мост (приёмник применит к инъекции)
       tendonOverload: (() => {
         try {

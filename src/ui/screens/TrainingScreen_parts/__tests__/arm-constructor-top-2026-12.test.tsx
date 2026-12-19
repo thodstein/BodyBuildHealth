@@ -665,7 +665,7 @@ describe('ARM constructor: post-injection caps и годовые поля', () =
     expect(capsIdx).toBeGreaterThan(injectIdx);
     expect(clearIdx).toBeGreaterThan(capsIdx);
     expect(SRC).toContain(
-      "import { applyArmReturnToLoadCapsToPlan, buildArmPlan } from '../../../engines/arm/arm-builder.engine';",
+      "import {\n  applyArmReturnToLoadCapsToPlan,\n  buildArmPlan,\n  effectiveArmWorkMax,\n} from '../../../engines/arm/arm-builder.engine';",
     );
   });
 
