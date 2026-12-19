@@ -581,6 +581,16 @@
 
 ## 14. Что осталось (бэклог)
 
+- **Закрыто волной 17 (2026-12-19):** `BBEditor` сохраняет контекст `BlockList` по неделе/дню (`selected`,
+  `quickGroup/quickSearch/quickLimit`, `expandedBlockId`) с точечной чисткой кэша и keyed-множеством раскрытых
+  дней (`expandedDayKeys`, StrictMode-устойчивый guard); «🔎 Поиск упражнения по неделям»
+  (`searchExercisesAcrossWeeks`, лимит 12, статусы, jump → неделя/день/раскрытый блок + `scrollIntoView` + фокус);
+  `PlanSummaryTable` — ARIA `tablist/tab/tabpanel`, roving tabindex и стрелки/Home/End (с guard модификаторов),
+  строка блока — `<button>` с `aria-expanded/aria-controls`, табы/строки 44px, сброс раскрытия при смене
+  недели/программы; единый `available`-канон недель PL LMS/hybrid в PDF/ICS/таблице/`manual-export-pro`/
+  `manual-volume`/`program-counts`/`buildEditorGuide` (`weeksOverride` не клампится); `ManualImportCard` —
+  drag-and-drop CSV/XLSX (enhancement к кнопке), `pickSeqRef` от гонки async-парсинга, устойчивость
+  `confirmImport` к пост-исключениям; `docs/MANUAL-PLANNER-AUDIT-2026-12-16.md` обновлён.
 - **Закрыто волной 16 (2026-12-19):** `PlanSummaryTable` для всех направлений (BB 1:1, ARM/COMBAT/HYBRID
   `bbWeeks`, PL custom с `%1RM`/`R—` без подстановки, PL LMS с циклом по кругу и фазами/делодом; модель
   `plan-summary-model.ts`); топбар редактора разгружен — одна кнопка «📤 Экспорт» с панелью Файлы/ICS/Данные
@@ -958,6 +968,59 @@
   сессия); `verify:apk-design` — OK; `prettier --check` по 16 code-файлам и доку — `All matched files use
   Prettier code style!` (`src/styles-native.css` не Prettier-совместим в HEAD — правка точечная, 4+/2−);
   `git diff --check` — exit 0.
+
+### Волна 17 (2026-12-19): контекст недель и поиск по неделям, a11y сводной таблицы, available-канон, DnD импорта
+
+- **Контекст `BlockList` при переключении недель (`ProgramEditorComponents.tsx`):** `BBEditor` держит
+  `weekUiCacheRef` (`Map<`${week.week}:${session.id}`, {expandedBlockId, selectedIds, quickGroup, quickSearch,
+  quickLimit}`>`); `SessionList`/`BlockList` получили опциональные `uiCacheRef`/`uiKey` (прямые рендеры в тестах
+  не ломаются), восстанавливают `selected`/quick-состояние/раскрытый блок; запись — в эффектах без подъёма
+  состояния. Чистка точечная по `weeksShapeSig` (удаляются только ключи исчезнувших недель/дней, контекст
+  нетронутых недель остаётся). Раскрытые дни — множество `expandedDayKeys` (ключ `${week.week}:${session.id}`,
+  `blockExpanded = size > 0`) с `onExpandedChangeKey(key, open)`; `BlockList` шлёт `false` только если блок
+  реально был раскрыт (эффекты `blockIdsKey`/clamp, unmount, удаление/перенос) — изменение блока в дне B
+  больше не сбрасывает раскрытие дня A и не ломает Delete-инвариант (упражнение vs неделя). Guard
+  `prevBlockIdsRef` вместо boolean — StrictMode-устойчив. Добавлены `data-session-id`/`data-block-id`.
+- **Поиск упражнения по неделям:** чистая `searchExercisesAcrossWeeks(weeks, query, {limit=12})` в
+  `program-editor-logic.ts` (регистр/подстрока/`ё→е`, порог 2 символа, порядок неделя→день→блок, пустые имена
+  пропускаются, общий `total`) + memo-компонент `WeekExerciseSearch` (локальный запрос — ввод не ререндерит
+  карту 52 недель): `[data-week-ex-search]`, `[data-week-ex-status]` (`role=status`, «Найдено: N» /
+  «Показано 12 из N» / «Ничего не найдено»), `[data-week-ex-hit]` 44px, очистка «✕». Клик → `showAllWeeks(false)`,
+  `expandedWeekIdx`, jump-запрос `{sessionId, blockId, dayKey, nonce}` → `BlockList` раскрывает блок, через
+  `setTimeout(0)` скроллит `rowRefs[bi].scrollIntoView({block:'center', inline:'nearest'})` и фокусирует
+  `.bb-block-expand`; невалидный jump очищает запрос и оптимистичный ключ, обычный маунт/переключение недель
+  `scrollIntoView` не вызывает. Новый `manual-wave17-bb-context-search.test.tsx` (17).
+- **`PlanSummaryTable` a11y/тач (`editor-panels/summary.tsx`):** `role="tablist"` («Недели плана»), табы
+  `role="tab"` с `aria-selected` по эффективной неделе, `aria-controls="plan-summary-panel"`, roving `tabIndex`,
+  ArrowLeft/Right (циклично)/Home/End + фокус (модификаторы Alt/Ctrl/Meta игнорируются), контент —
+  `role="tabpanel" aria-labelledby`; табы и строки блоков 44px (web и APK), строка блока — native
+  `<button type="button">` с `aria-expanded`/`aria-controls` и id панели деталей (Enter/Space с guard
+  модификаторов, без двойного клика); сброс `expandedEx` при смене недели/программы; `summary.tsx` добавлен в
+  статические гейты `planner-new-features`. Тесты a11y добавлены в `manual-wave16-plan-summary` (28).
+- **Единый `available`-канон недель PL LMS/hybrid:** `fallback = available>0 ? min(declared, available) :
+  declared`, `total = max(1, min(52, weeksOverride ?? fallback))` (override не клампится) — применён в
+  `ProgramEditorView` (PDF PL LMS, PDF hybrid форма 2, `buildEditorGuide`), `ManualExport.ts` (ICS LMS/hybrid),
+  `plan-summary-model.ts` (hybrid fallback, комментарий), `manual-export-pro.engine.ts` (`hybridMergedUserWeeks`),
+  `manual-volume.engine.ts` (`hybridWeeksForVolume`), `program-counts.ts` (`cycleFallbackWeeks`). Для всех 141
+  реального цикла каталога `meta.weeks === available` — вывод не меняется; синтетический клон `bulgarian`
+  (4 нед раскладка, `meta.weeks: 8`) везде даёт 4 недели, `weeksOverride: 6` — 6. Обновлён
+  `manual-export-apk.test.ts` (`test-cycle-shorter-8` → 4 недели; hybrid без override / override=6), новый
+  `manual-wave17-hybrid-canon.test.tsx` (4: JSON/HTML/QR/объём/счётчики/гид + ICS LMS/hybrid fallback и override).
+- **`ManualImportCard.tsx`:** drag-and-drop CSV/XLSX в раскрытую карточку — `data-manual-import-drop="idle|over"`,
+  `handlePickedFile(file)` общий для input/drop (сброс value, лимит 5 МБ, первый файл из нескольких, collapsed/busy
+  игнорируют drop, подсказка «…или перетащите файл CSV/XLSX сюда…», подсветка через accent-переменные);
+  `pickSeqRef` — «последний выбор побеждает», после каждого `await` проверка seq (поздний резолв/reject старого
+  файла не перетирает превью/статус нового, busy снимает только актуальный вызов). `confirmImport` устойчив к
+  пост-исключениям (`cleanupEvictedPrograms`/`buildImportReport`/`onImported` в try/catch, `importingRef` в
+  `finally`, `savedProgramRef` от дубля, error-статус «Программа сохранена, но не удалось обновить…» с undo).
+  Тесты `manual-wave16-import-preview.test.tsx` (10 → 19: drop/ошибки/размер/несколько файлов/пост-исключение/
+  гонка async-парсинга).
+- **Проверки:** целевой vitest (после follow-up'ов) 65 файлов / 815 тестов — `Test Files 65 passed (65)`,
+  `Tests 815 passed (815)`, `VITEST_EXIT=0`; после `verifier` добавлен ICS-кейс в
+  `manual-wave17-hybrid-canon.test.tsx` (4 passed; итого 816); полный `npm run type-check` — exit 0, 0 ошибок;
+  `verify:apk-design` — OK; `prettier --check` по 16 файлам и доку — `All matched files use Prettier code style!`;
+  `git diff --check` — exit 0; независимый `verifier`: 20 файлов / 291 тест PASS, полный type-check 0, scoped tsc
+  (10 файлов) 0, APK OK, prettier/diff-scope чисто, `.skip/.only/console.log` нет, tmp удалён.
 
 ## 16. Как проверять
 

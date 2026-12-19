@@ -657,10 +657,10 @@ describe('HTML/XSS', () => {
     expect(sourceHtml).toMatch(/<h2>Неделя 3 <span class="phase"[^>]*>peaking<\/span><\/h2>/);
   });
 
-  it('печать PL LMS: цикл короче/длиннее totalWeeks — повтор и обрезка сводки фаз по cycleWeek', () => {
-    // Цикл короче totalWeeks: 4-недельная раскладка (bulgarian) при meta.weeks=8
-    // (plCycleWeeks = expandCycleWeeks(cycle).length = 4) повторяется по кругу;
-    // пик конца цикла (нед 4) и пик начала следующего (нед 5) сливаются в один диапазон.
+  it('печать PL LMS: available-канон числа недель (раскладка короче meta.weeks) и обрезка по totalWeeks', () => {
+    // Раскладка короче meta.weeks: 4-недельный bulgarian при meta.weeks=8.
+    // Единый available-канон (runtime/CSV/PDF, как lmsWeeksAsUserWeeks) печатает
+    // 4 недели реальной раскладки, а не 8 по meta.weeks.
     const base4 = getCycleById('bulgarian');
     expect(base4).toBeTruthy();
     expect(base4!.weeks).toHaveLength(4);
@@ -675,11 +675,10 @@ describe('HTML/XSS', () => {
     ];
     cycleOverrides.set(shorter.meta.id, shorter);
     const shorterHtml = buildPrintedProgramHtml(lmsPlProgram(shorter.meta.id));
-    expect(printedPhaseSummaryOf(shorterHtml)).toBe(
-      'Фазы цикла: Пик — нед 1 · Интенсификация — нед 2–3 · Пик — нед 4–5 · Интенсификация — нед 6–7 · Пик — нед 8',
-    );
-    expect(shorterHtml).toMatch(/<h2>Неделя 5 \(цикл 1\) <span class="phase"[^>]*>peaking<\/span><\/h2>/);
-    expect(shorterHtml).toMatch(/<h2>Неделя 6 \(цикл 2\) <span class="phase"[^>]*>intensification<\/span><\/h2>/);
+    expect(printedPhaseSummaryOf(shorterHtml)).toBe('Фазы цикла: Пик — нед 1 · Интенсификация — нед 2–3 · Пик — нед 4');
+    expect(shorterHtml).toMatch(/<h2>Неделя 4 <span class="phase"[^>]*>peaking<\/span><\/h2>/);
+    expect(shorterHtml).not.toContain('Неделя 5');
+    expect(shorterHtml).not.toContain('(цикл ');
 
     // Цикл длиннее totalWeeks: 12-недельная раскладка (cycle-01) при meta.weeks=4 —
     // сводка и таблицы берут только первые 4 недели (cycleWeek 1..4), без заворота.
@@ -713,6 +712,43 @@ describe('HTML/XSS', () => {
     expect(embeddedHtml).not.toContain('ПЛ-часть (цикл');
     expect(embeddedHtml).not.toContain('Становая тяга');
     expect(embeddedHtml).toContain('Жим штанги лёжа');
+  });
+
+  it('печать hybrid форма 2: без weeksOverride — available-канон; weeksOverride не клампится к раскладке', () => {
+    // 4-недельная раскладка bulgarian с meta.weeks=8: без weeksOverride fallback
+    // идёт по available-канону (4 недели, как runtime/CSV/PL LMS), а не по meta.weeks.
+    const base4 = getCycleById('bulgarian');
+    expect(base4).toBeTruthy();
+    expect(base4!.weeks).toHaveLength(4);
+    const cycle = cloneCycleTemplate(base4!);
+    cycle.meta.id = 'test-hybrid-available';
+    cycle.meta.weeks = 8;
+    cycle.meta.deloadWeeks = [];
+    cycle.meta.sourcePhases = [
+      { weekStart: 1, weekEnd: 1, phase: 'peak' },
+      { weekStart: 2, weekEnd: 3, phase: 'build' },
+      { weekStart: 4, weekEnd: 4, phase: 'peak' },
+    ];
+    cycleOverrides.set(cycle.meta.id, cycle);
+
+    const program = hybridProgram(false);
+    program.hybrid!.plRef = { sourceCycleId: cycle.meta.id, sessionIndices: [0, 1, 2] };
+    program.hybrid!.bbWeeks = [];
+    program.hybrid!.workMax = { squat: 150, bench: 100, deadlift: 180 };
+    delete (program.hybrid as { weeksOverride?: number }).weeksOverride;
+
+    const autoHtml = buildPrintedProgramHtml(program);
+    expect(autoHtml).toContain('ПЛ-часть (цикл');
+    expect(autoHtml).toContain('ПЛ-часть · Неделя 4 ');
+    expect(autoHtml).not.toContain('ПЛ-часть · Неделя 5');
+    expect(autoHtml).not.toContain('(цикл 1)');
+    expect(printedPhaseSummaryOf(autoHtml)).toBe('Фазы цикла: Пик — нед 1 · Интенсификация — нед 2–3 · Пик — нед 4');
+
+    // Явный weeksOverride (6) не клампится к 4-недельной раскладке: недели 5–6 повторяют цикл.
+    program.hybrid!.weeksOverride = 6;
+    const overrideHtml = buildPrintedProgramHtml(program);
+    expect(overrideHtml).toContain('ПЛ-часть · Неделя 6 (цикл 2)');
+    expect(overrideHtml).not.toContain('ПЛ-часть · Неделя 7');
   });
 
   it('печать сессии выводит длительность/разминку/заминку только когда они заданы', () => {

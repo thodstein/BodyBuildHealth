@@ -7,7 +7,9 @@
  * `pl` — дни в `customWeeks` или внешний LMS-цикл), и раньше PL/hybrid показывали «0 нед».
  */
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
+import type { SRCycleTemplate } from '../../../data/lms-cycles/lms-types';
 import { getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
+import { expandCycleWeeks } from '../../../engines/lms/lms-to-pl';
 import { hybridPlEmbeddedInBbWeeks } from '../../../engines/manual-constructor/hybrid-export.shared';
 
 export interface ProgramCounts {
@@ -15,11 +17,21 @@ export interface ProgramCounts {
   sessions: number;
 }
 
-function cycleMeta(cycleId: string | null | undefined): { weeks: number; sessionsPerWeek: number } | null {
+function cycleMeta(cycleId: string | null | undefined): { cycle: SRCycleTemplate; sessionsPerWeek: number } | null {
   if (!cycleId) return null;
   const cycle = getCycleById(cycleId);
   if (!cycle) return null;
-  return { weeks: cycle.meta.weeks, sessionsPerWeek: cycle.meta.sessionsPerWeek };
+  return { cycle, sessionsPerWeek: cycle.meta.sessionsPerWeek };
+}
+
+/**
+ * Runtime/CSV/PDF-канон availableWeeks: meta.weeks доверяем только в пределах
+ * реально развёрнутой раскладки цикла (`expandCycleWeeks`).
+ */
+function cycleFallbackWeeks(cycle: SRCycleTemplate, program: UserProgram): number {
+  const available = expandCycleWeeks(cycle).length;
+  const declared = Math.max(1, cycle.meta.weeks || program.meta.weeks || 4);
+  return available > 0 ? Math.min(declared, available) : declared;
 }
 
 /** Недели и тренировки для любого направления; 0/0 — данных нет. */
@@ -47,7 +59,7 @@ export function programCounts(program: UserProgram | null | undefined): ProgramC
     const cycleWeeks =
       typeof override === 'number' && Number.isFinite(override) && override > 0
         ? Math.max(1, Math.min(52, Math.round(override)))
-        : cycle.weeks;
+        : Math.max(1, Math.min(52, cycleFallbackWeeks(cycle.cycle, program)));
     const weeks = Math.max(bbWeeks.length, cycleWeeks);
     return {
       weeks,
@@ -57,7 +69,8 @@ export function programCounts(program: UserProgram | null | undefined): ProgramC
   // PL-LMS: источник — иммутабельный цикл из реестра, customWeeks может быть пустым/стартером.
   const plCycle = cycleMeta(program.pl?.sourceCycleId);
   if (plCycle) {
-    return { weeks: plCycle.weeks, sessions: plCycle.sessionsPerWeek * plCycle.weeks };
+    const weeks = Math.max(1, Math.min(52, cycleFallbackWeeks(plCycle.cycle, program)));
+    return { weeks, sessions: plCycle.sessionsPerWeek * weeks };
   }
   const plWeeks = program.pl?.customWeeks;
   if (Array.isArray(plWeeks) && plWeeks.length) {

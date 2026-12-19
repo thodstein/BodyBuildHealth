@@ -13,7 +13,7 @@
  */
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createBlank } from '../../../../engines/user-program/program-store';
 import type { PLWeek, UserProgram, UserWeek } from '../../../../engines/user-program/user-program.types';
 import type { SRCycleTemplate } from '../../../../data/lms-cycles/lms-types';
@@ -271,6 +271,37 @@ describe('PlanSummaryTable: HYBRID форма 2 (bbWeeks + plRef.sourceCycleId)'
     expect(container.textContent).toContain('Интенсификация');
     expect(container.textContent).toContain(sched[0].exercises[0].name);
     expect((container.textContent?.match(/ подх\./g) ?? []).length).toBe(1 + sched.length);
+  });
+
+  it('без weeksOverride: meta.weeks > раскладки → available-канон; weeksOverride не клампится', () => {
+    const base4 = getCycleById('bulgarian')!;
+    expect(base4.weeks).toHaveLength(4);
+    const cycle = cloneCycleTemplate(base4);
+    cycle.meta.id = 'test-summary-hybrid-available';
+    cycle.meta.weeks = 8;
+    cycleOverrides.set(cycle.meta.id, cycle);
+
+    const program = createBlank('hybrid');
+    program.meta.id = 'hybrid-available-summary';
+    program.hybrid!.plRef = { sourceCycleId: cycle.meta.id, sessionIndices: [0, 1, 2] };
+    program.hybrid!.bbWeeks = [];
+    program.hybrid!.weeksOverride = undefined;
+
+    const model = buildPlanSummaryModel(program, 1)!;
+    expect(model.weeks.map((w) => w.week)).toEqual([1, 2, 3, 4]);
+
+    const { container, rerender } = render(<PlanSummaryTable program={program} showWeek={1} />);
+    expect(container.querySelectorAll('.panel-week-tab')).toHaveLength(4);
+    expect(container.textContent).not.toContain('Неделя 5');
+
+    // Явный override (6) не клампится к 4-недельной раскладке: недели 5–6 повторяют цикл.
+    const withOverride: UserProgram = {
+      ...program,
+      hybrid: { ...program.hybrid!, weeksOverride: 6 },
+    };
+    expect(buildPlanSummaryModel(withOverride, 1)!.weeks.map((w) => w.week)).toEqual([1, 2, 3, 4, 5, 6]);
+    rerender(<PlanSummaryTable program={withOverride} showWeek={1} />);
+    expect(container.querySelectorAll('.panel-week-tab')).toHaveLength(6);
   });
 
   it('форма 1 (embedded: plInBbWeeks) — только bbWeeks, цикл не разворачивается', () => {
@@ -683,5 +714,226 @@ describe('PlanSummaryTable: PL LMS (sourceCycleId)', () => {
 describe('PlanSummaryTable: memo', () => {
   it('экспорт обёрнут в React.memo', () => {
     expect((PlanSummaryTable as unknown as { $$typeof?: symbol }).$$typeof).toBe(Symbol.for('react.memo'));
+  });
+});
+
+describe('PlanSummaryTable: доступность (ARIA tabs/tabpanel, 44px, клавиатура)', () => {
+  function bbA11yProgram(): UserProgram {
+    const program = createBlank('bb');
+    program.meta.id = 'bb-a11y';
+    program.meta.title = 'ББ доступность';
+    program.bb!.weeks = [
+      bbWeek(1, 'Жим лёжа'),
+      bbWeek(2, 'Тяга', { phase: 'deload', deload: true }),
+      bbWeek(3, 'Присед'),
+    ];
+    return program;
+  }
+
+  it('табы недель — role=tab в tablist, aria-selected/tabIndex/aria-controls, 44px, tabpanel', () => {
+    const program = bbA11yProgram();
+    const onShowWeekChange = vi.fn();
+    const { container } = render(
+      <PlanSummaryTable program={program} showWeek={1} onShowWeekChange={onShowWeekChange} />,
+    );
+
+    const tablist = screen.getByRole('tablist', { name: 'Недели плана' });
+    expect(tablist).toBeTruthy();
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs).toHaveLength(3);
+    expect(container.querySelectorAll('.panel-week-tab')).toHaveLength(3);
+    // Видимый текст табов не изменился.
+    expect(tabs.map((t) => t.textContent)).toEqual(['Н1', 'Н2🟢', 'Н3']);
+
+    tabs.forEach((tab) => {
+      expect(tab.tagName).toBe('BUTTON');
+      expect(tab.getAttribute('aria-controls')).toBe('plan-summary-panel');
+      expect((tab as HTMLElement).style.minHeight).toBe('44px');
+      expect((tab as HTMLElement).style.minWidth).toBe('44px');
+    });
+    expect(tabs[0].id).toBe('plan-summary-tab-1');
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[0].getAttribute('tabindex')).toBe('0');
+    expect(tabs[0].getAttribute('aria-label')).toBe('Неделя 1');
+    expect(tabs[1].getAttribute('aria-selected')).toBe('false');
+    expect(tabs[1].getAttribute('tabindex')).toBe('-1');
+    expect(tabs[1].getAttribute('aria-label')).toBe('Неделя 2, разгрузка');
+    expect(tabs[2].id).toBe('plan-summary-tab-3');
+    expect(tabs[2].getAttribute('aria-label')).toBe('Неделя 3');
+
+    const panel = screen.getByRole('tabpanel');
+    expect(panel.id).toBe('plan-summary-panel');
+    expect(panel.getAttribute('aria-labelledby')).toBe('plan-summary-tab-1');
+    expect(panel.getAttribute('tabindex')).toBe('0');
+    expect(panel.textContent).toContain('Фаза:');
+    expect(panel.textContent).toContain('Жим лёжа');
+
+    // Заголовки плана (h2) и дня (h3) доступны скринридеру.
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('📋 План: ББ доступность');
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toContain('ПН — День 1');
+
+    fireEvent.click(tabs[1]);
+    expect(onShowWeekChange).toHaveBeenCalledWith(2);
+  });
+
+  it('showWeek вне диапазона: выбран ровно один таб — эффективной первой недели', () => {
+    const program = bbA11yProgram();
+    const { container } = render(<PlanSummaryTable program={program} showWeek={99} onShowWeekChange={vi.fn()} />);
+    const tabs = Array.from(container.querySelectorAll('.panel-week-tab'));
+    expect(tabs.filter((t) => t.getAttribute('aria-selected') === 'true')).toHaveLength(1);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[0].getAttribute('tabindex')).toBe('0');
+    expect(tabs[1].getAttribute('aria-selected')).toBe('false');
+    expect(tabs[1].getAttribute('tabindex')).toBe('-1');
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe('plan-summary-tab-1');
+  });
+
+  it('клавиатура: ArrowRight/ArrowLeft (циклично), Home, End меняют неделю и фокус', async () => {
+    const program = bbA11yProgram();
+    const Harness: React.FC = () => {
+      const [week, setWeek] = React.useState(1);
+      return <PlanSummaryTable program={program} showWeek={week} onShowWeekChange={setWeek} />;
+    };
+    const { container } = render(<Harness />);
+    const tab = (n: number) => document.getElementById(`plan-summary-tab-${n}`) as HTMLElement;
+    const selected = () =>
+      Array.from(container.querySelectorAll('.panel-week-tab')).findIndex(
+        (t) => t.getAttribute('aria-selected') === 'true',
+      ) + 1;
+
+    expect(selected()).toBe(1);
+
+    fireEvent.keyDown(tab(1), { key: 'ArrowRight' });
+    expect(selected()).toBe(2);
+    await waitFor(() => expect(document.activeElement).toBe(tab(2)));
+
+    fireEvent.keyDown(tab(2), { key: 'ArrowRight' });
+    expect(selected()).toBe(3);
+    await waitFor(() => expect(document.activeElement).toBe(tab(3)));
+
+    // С последней недели вправо — заворот на первую.
+    fireEvent.keyDown(tab(3), { key: 'ArrowRight' });
+    expect(selected()).toBe(1);
+    await waitFor(() => expect(document.activeElement).toBe(tab(1)));
+
+    // С первой влево — заворот на последнюю.
+    fireEvent.keyDown(tab(1), { key: 'ArrowLeft' });
+    expect(selected()).toBe(3);
+    await waitFor(() => expect(document.activeElement).toBe(tab(3)));
+
+    fireEvent.keyDown(tab(3), { key: 'Home' });
+    expect(selected()).toBe(1);
+    await waitFor(() => expect(document.activeElement).toBe(tab(1)));
+
+    fireEvent.keyDown(tab(1), { key: 'End' });
+    expect(selected()).toBe(3);
+    await waitFor(() => expect(document.activeElement).toBe(tab(3)));
+
+    fireEvent.click(tab(2));
+    expect(selected()).toBe(2);
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe('plan-summary-tab-2');
+  });
+
+  it('модификаторы Alt/Ctrl/Meta не перехватываются (навигация браузера работает)', () => {
+    const program = bbA11yProgram();
+    const Harness: React.FC = () => {
+      const [week, setWeek] = React.useState(1);
+      return <PlanSummaryTable program={program} showWeek={week} onShowWeekChange={setWeek} />;
+    };
+    const { container } = render(<Harness />);
+    const tab = (n: number) => document.getElementById(`plan-summary-tab-${n}`) as HTMLElement;
+    const selected = () =>
+      Array.from(container.querySelectorAll('.panel-week-tab')).findIndex(
+        (t) => t.getAttribute('aria-selected') === 'true',
+      ) + 1;
+
+    for (const mod of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+      const left = new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true, ...mod });
+      fireEvent(tab(1), left);
+      expect(left.defaultPrevented).toBe(false);
+      expect(selected()).toBe(1);
+
+      const right = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true, ...mod });
+      fireEvent(tab(1), right);
+      expect(right.defaultPrevented).toBe(false);
+      expect(selected()).toBe(1);
+
+      const home = new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true, ...mod });
+      fireEvent(tab(1), home);
+      expect(home.defaultPrevented).toBe(false);
+      expect(selected()).toBe(1);
+
+      const end = new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true, ...mod });
+      fireEvent(tab(1), end);
+      expect(end.defaultPrevented).toBe(false);
+      expect(selected()).toBe(1);
+    }
+
+    const row = screen.getByRole('button', { name: /Жим лёжа/ });
+    for (const mod of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...mod });
+      fireEvent(row, enter);
+      expect(enter.defaultPrevented).toBe(false);
+      expect(row.getAttribute('aria-expanded')).toBe('false');
+
+      const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true, ...mod });
+      fireEvent(row, space);
+      expect(space.defaultPrevented).toBe(false);
+      expect(row.getAttribute('aria-expanded')).toBe('false');
+    }
+  });
+
+  it('строка блока — button с aria-expanded/aria-controls; клик и Enter/Space раскрывают', () => {
+    const program = bbA11yProgram();
+    const { container } = render(<PlanSummaryTable program={program} showWeek={1} onShowWeekChange={vi.fn()} />);
+    const row = screen.getByRole('button', { name: /Жим лёжа/ });
+    expect(row.tagName).toBe('BUTTON');
+    expect(row.getAttribute('type')).toBe('button');
+    expect(row.getAttribute('aria-expanded')).toBe('false');
+    expect(row.getAttribute('aria-controls')).toBe('plan-ex-details-0-0');
+    expect((row as HTMLElement).style.minHeight).toBe('44px');
+    expect(row.querySelectorAll('button')).toHaveLength(0);
+    expect(document.getElementById('plan-ex-details-0-0')).toBeNull();
+
+    fireEvent.click(row);
+    expect(row.getAttribute('aria-expanded')).toBe('true');
+    const details = document.getElementById('plan-ex-details-0-0');
+    expect(details).not.toBeNull();
+    expect(details!.textContent).toContain('Мышца:');
+
+    fireEvent.keyDown(row, { key: 'Enter' });
+    expect(row.getAttribute('aria-expanded')).toBe('false');
+    expect(document.getElementById('plan-ex-details-0-0')).toBeNull();
+
+    fireEvent.keyDown(row, { key: ' ' });
+    expect(row.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelector('#plan-ex-details-0-0')).not.toBeNull();
+
+    fireEvent.click(row); // повторный клик сворачивает
+    expect(row.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('раскрытый блок сбрасывается при смене недели и программы (не «переезжает»)', () => {
+    const program = bbA11yProgram();
+    const { container, rerender } = render(
+      <PlanSummaryTable program={program} showWeek={1} onShowWeekChange={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Жим лёжа/ }));
+    expect(container.querySelector('#plan-ex-details-0-0')).not.toBeNull();
+
+    rerender(<PlanSummaryTable program={program} showWeek={2} onShowWeekChange={vi.fn()} />);
+    expect(container.querySelector('#plan-ex-details-0-0')).toBeNull();
+    const rowWeek2 = screen.getByRole('button', { name: /Тяга/ });
+    expect(rowWeek2.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(rowWeek2);
+    expect(container.querySelector('#plan-ex-details-0-0')).not.toBeNull();
+
+    const another: UserProgram = {
+      ...program,
+      meta: { ...program.meta, id: 'bb-a11y-other', title: 'Другая программа' },
+    };
+    rerender(<PlanSummaryTable program={another} showWeek={2} onShowWeekChange={vi.fn()} />);
+    expect(container.querySelector('#plan-ex-details-0-0')).toBeNull();
+    expect(screen.getByRole('button', { name: /Тяга/ }).getAttribute('aria-expanded')).toBe('false');
   });
 });

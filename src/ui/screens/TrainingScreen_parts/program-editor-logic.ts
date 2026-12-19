@@ -736,3 +736,67 @@ export function resizeProgramWeeks(program: UserProgram, target: number): UserPr
   const weeks = resizeBbWeeks(program.bb.weeks ?? []);
   return withMeta(weeks.length, { bb: { ...program.bb, weeks } });
 }
+
+export interface WeekExerciseHit {
+  weekIdx: number;
+  week: number;
+  sessionIdx: number;
+  sessionId: string;
+  sessionName: string;
+  blockIdx: number;
+  blockId: string;
+  exerciseName: string;
+  muscle?: string;
+}
+
+const WEEK_EXERCISE_SEARCH_LIMIT = 12;
+const normalizeSearchText = (value: string): string => value.toLowerCase().replace(/ё/g, 'е');
+
+/**
+ * Поиск упражнений по названию через все недели/дни/блоки (регистр и «ё/е» не важны).
+ * Пустой запрос или короче 2 символов → пустой результат. `total` — все совпадения,
+ * `hits` — первые `limit` (по умолчанию 12) в порядке недель → дней → блоков.
+ */
+export function searchExercisesAcrossWeeks(
+  weeks: UserWeek[],
+  query: string,
+  opts?: { limit?: number },
+): { hits: WeekExerciseHit[]; total: number } {
+  const q = normalizeSearchText(String(query ?? '').trim());
+  if (q.length < 2) return { hits: [], total: 0 };
+  const limit =
+    opts?.limit != null && Number.isFinite(opts.limit)
+      ? Math.max(0, Math.floor(opts.limit))
+      : WEEK_EXERCISE_SEARCH_LIMIT;
+  const hits: WeekExerciseHit[] = [];
+  let total = 0;
+  for (let weekIdx = 0; weekIdx < (weeks ?? []).length; weekIdx += 1) {
+    const week = weeks[weekIdx];
+    const sessions = week?.sessions ?? [];
+    for (let sessionIdx = 0; sessionIdx < sessions.length; sessionIdx += 1) {
+      const session = sessions[sessionIdx];
+      const blocks = session?.blocks ?? [];
+      for (let blockIdx = 0; blockIdx < blocks.length; blockIdx += 1) {
+        const block = blocks[blockIdx];
+        const name = String(block?.exerciseName ?? '').trim();
+        if (!name) continue;
+        if (!normalizeSearchText(name).includes(q)) continue;
+        total += 1;
+        if (hits.length < limit) {
+          hits.push({
+            weekIdx,
+            week: week.week,
+            sessionIdx,
+            sessionId: session.id,
+            sessionName: session.name ?? '',
+            blockIdx,
+            blockId: block.id,
+            exerciseName: name,
+            ...(block.muscle ? { muscle: block.muscle } : {}),
+          });
+        }
+      }
+    }
+  }
+  return { hits, total };
+}

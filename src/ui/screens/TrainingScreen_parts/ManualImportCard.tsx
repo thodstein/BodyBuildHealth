@@ -6,6 +6,11 @@
  * (`buildImportReport`), запись — только по кнопке «📥 Импортировать» через
  * `trySaveUserProgram`, чтобы не показывать «сохранено», когда запись не легла
  * (invalid / нет места). «Отмена» закрывает превью и ничего не пишет.
+ * Файл можно выбрать кнопкой (основной клавиатурный путь) или перетащить в
+ * раскрытую карточку (drag-and-drop — только дополнение; при нескольких файлах
+ * берётся первый). Если после успешной записи `buildImportReport`/`onImported`
+ * бросают исключение, статус честно говорит «программа сохранена», импорт не
+ * залипает, а `importedId` остаётся для «↩ Отменить импорт».
  *
  * После успешного импорта статус показывает ОДНУ сводку (программ, недель,
  * сессий, подходов) и явный список потерь формата: туда попадает только то, что
@@ -33,6 +38,12 @@ import { cleanupEvictedPrograms } from './eviction-cleanup';
 import { ACCENT, ACCENT_BORDER, BTN, BTN_PRIMARY, CARD, DIM, DIM_STRONG, HINT_SM, ONE_LINE } from './ManualUI';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+/** Перетаскивают ли файлы (а не текст/ссылку): только тогда перехватываем drag. */
+function hasDraggedFiles(event: React.DragEvent): boolean {
+  const types = Array.from(event.dataTransfer?.types ?? []);
+  return types.includes('Files') || (event.dataTransfer?.files?.length ?? 0) > 0;
+}
 
 /** Сводка импорта: только то, что пришло из `parseProgramCsv`/`parseProgramXlsx`. */
 interface ImportSummary {
@@ -172,30 +183,57 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
   // Файл разобран, но ещё НЕ записан: предпросмотр до подтверждения.
   const [pending, setPending] = useState<UserProgram | null>(null);
   const pendingReport = pending ? buildImportReport(pending) : null;
-  // Защита от повторного подтверждения до перерисовки (два клика в одном тике):
-  // после успеха остаётся true до нового файла/отмены, после ошибки снимается.
+  // Drag-and-drop — только дополнение к кнопке выбора файла (клавиатурный путь
+  // остаётся кнопкой); подсветка активна только в раскрытой карточке.
+  const [dragOver, setDragOver] = useState(false);
+  // Защита от повторного подтверждения до перерисовки (два клика в одном тике).
   const importingRef = useRef(false);
+  // Уже сохранённый pending: после успеха (даже если onImported/buildImportReport
+  // бросили) повторный confirm того же файла не создаёт дубль.
+  const savedProgramRef = useRef<UserProgram | null>(null);
+  // Порядковый номер выбора файла: асинхронный разбор предыдущего файла не
+  // должен перетирать статус/превью более нового выбора («последний побеждает»).
+  const pickSeqRef = useRef(0);
 
   const resetInput = () => {
     if (inputRef.current) inputRef.current.value = '';
   };
 
-  const handleFile = async (file: File) => {
+  /**
+   * Общий путь для `<input type="file">` и drop: сброс input (повторный выбор
+   * того же файла работает), лимит 5 МБ, разбор CSV/XLSX, превью без записи.
+   * Гонка async-разбора: последний выбор побеждает (seq guard), поздний
+   * результат/ошибка старого запроса отбрасываются и не снимают `busy`.
+   */
+  const handlePickedFile = async (file: File) => {
+    const seq = ++pickSeqRef.current;
+    resetInput();
     importingRef.current = false;
+    savedProgramRef.current = null;
+    setDragOver(false);
     setBusy(true);
     setStatus(null);
     setPending(null);
     try {
       if (file.size > MAX_FILE_BYTES) {
+        if (seq !== pickSeqRef.current) return;
         setStatus({ tone: 'error', text: '⚠ Файл больше 5 МБ — это не похоже на экспорт программы.' });
         return;
       }
       const name = file.name.toLowerCase();
       const title = file.name.replace(/\.(csv|xlsx)$/i, '').trim() || undefined;
       const looksXlsx = name.endsWith('.xlsx') || file.type.includes('spreadsheet');
-      const parsed = looksXlsx
-        ? parseProgramXlsx(await file.arrayBuffer(), { title })
-        : parseProgramCsv(await file.text(), { title });
+      let parsed: ReturnType<typeof parseProgramCsv>;
+      if (looksXlsx) {
+        const data = await file.arrayBuffer();
+        if (seq !== pickSeqRef.current) return;
+        parsed = parseProgramXlsx(data, { title });
+      } else {
+        const text = await file.text();
+        if (seq !== pickSeqRef.current) return;
+        parsed = parseProgramCsv(text, { title });
+      }
+      if (seq !== pickSeqRef.current) return;
       if (!parsed.ok) {
         setStatus({ tone: 'error', text: parsed.error });
         return;
@@ -204,21 +242,24 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
       // потеряется), запись — только по кнопке «📥 Импортировать».
       setPending(parsed.program);
     } catch (err) {
+      // Ошибка устаревшего запроса не должна перетирать статус нового файла.
+      if (seq !== pickSeqRef.current) return;
       setStatus({
         tone: 'error',
         text: `⚠ Не удалось прочитать файл: ${err instanceof Error && err.message ? err.message : 'неизвестная ошибка'}`,
       });
     } finally {
-      setBusy(false);
+      // Снимаем busy только актуальным запросом: старый не «отпускает» спиннер
+      // посреди разбора нового файла.
+      if (seq === pickSeqRef.current) setBusy(false);
     }
   };
 
   const confirmImport = () => {
     const program = pending;
-    if (!program || busy || importingRef.current) return;
+    if (!program || busy || importingRef.current || savedProgramRef.current === program) return;
     importingRef.current = true;
     setBusy(true);
-    let savedOk = false;
     try {
       let saved: ReturnType<typeof trySaveUserProgram>;
       try {
@@ -244,33 +285,51 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
         });
         return;
       }
-      savedOk = true;
-      // Лимит 30 мог вытеснить старую программу: чистим её историю/точки,
-      // чтобы сироты не занимали квоту, и честно сообщаем об этом.
-      const evictedIds = saved.evictedIds ?? [];
-      if (evictedIds.length) cleanupEvictedPrograms(evictedIds);
-      const report = buildImportReport(program);
-      const losses = [...report.losses];
-      if (evictedIds.length > 0) {
-        losses.push({
-          key: 'evicted',
-          text: `Вытеснено старых программ из-за лимита 30: ${evictedIds.length} — их история правок и контрольные точки очищены.`,
-        });
-      }
-      setStatus({
-        tone: 'ok',
-        summary: report.summary,
-        losses,
-        importedId: program.meta.id,
-        evictedCount: evictedIds.length,
-      });
+      // Программа уже в хранилище: превью закрываем и помечаем pending
+      // сохранённым, чтобы исключение в пост-обработке не дало сохранить дубль.
+      savedProgramRef.current = program;
       setPending(null);
       resetInput();
-      onImported(program);
+      const importedId = program.meta.id;
+      const evictedIds = saved.evictedIds ?? [];
+      try {
+        // Лимит 30 мог вытеснить старую программу: чистим её историю/точки,
+        // чтобы сироты не занимали квоту, и честно сообщаем об этом.
+        if (evictedIds.length) cleanupEvictedPrograms(evictedIds);
+        const report = buildImportReport(program);
+        const losses = [...report.losses];
+        if (evictedIds.length > 0) {
+          losses.push({
+            key: 'evicted',
+            text: `Вытеснено старых программ из-за лимита 30: ${evictedIds.length} — их история правок и контрольные точки очищены.`,
+          });
+        }
+        setStatus({
+          tone: 'ok',
+          summary: report.summary,
+          losses,
+          importedId,
+          evictedCount: evictedIds.length,
+        });
+        onImported(program);
+      } catch (err) {
+        // Запись уже прошла: не притворяемся, что импорт не состоялся, и не
+        // оставляем UI в подвешенном состоянии — честная ошибка + importedId
+        // для кнопки «↩ Отменить импорт».
+        const reason = err instanceof Error && err.message ? err.message : 'неизвестная ошибка';
+        setStatus({
+          tone: 'error',
+          text:
+            `⚠ Программа сохранена, но не удалось обновить список/отчёт: ${reason}. ` +
+            'Она уже в «Мои программы» — не импортируйте файл повторно; при необходимости отмените импорт ниже.',
+          importedId,
+          evictedCount: evictedIds.length,
+        });
+      }
     } finally {
-      // После успеха importingRef остаётся true (до выбора нового файла или
-      // отмены): синхронный повторный клик до перерисовки не запишет дважды.
-      if (!savedOk) importingRef.current = false;
+      // Импорт не залипает после исключения: importingRef всегда снимается,
+      // а от синхронного дубля того же pending защищает savedProgramRef.
+      importingRef.current = false;
       setBusy(false);
     }
   };
@@ -278,9 +337,41 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
   const cancelImport = () => {
     if (busy) return;
     importingRef.current = false;
+    savedProgramRef.current = null;
+    setDragOver(false);
     setPending(null);
     resetInput();
     setStatus({ tone: 'info', text: 'Импорт отменён — программа не создана.' });
+  };
+
+  const handleDragEnter = (event: React.DragEvent<HTMLElement>) => {
+    if (!open || !hasDraggedFiles(event)) return;
+    event.preventDefault();
+    if (!busy) setDragOver(true);
+  };
+
+  const handleDragOver = (event: React.DragEvent<HTMLElement>) => {
+    if (!open || !hasDraggedFiles(event)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    if (!busy) setDragOver(true);
+  };
+
+  const handleDragLeave = (event: React.DragEvent<HTMLElement>) => {
+    if (!open) return;
+    const next = event.relatedTarget as Node | null;
+    if (next instanceof Node && event.currentTarget.contains(next)) return;
+    setDragOver(false);
+  };
+
+  const handleDrop = (event: React.DragEvent<HTMLElement>) => {
+    if (!open || !hasDraggedFiles(event)) return;
+    event.preventDefault();
+    setDragOver(false);
+    if (busy) return;
+    // Несколько файлов за раз: берём первый (это сказано в подсказке).
+    const file = event.dataTransfer?.files?.[0];
+    if (file) void handlePickedFile(file);
   };
 
   const undoImport = () => {
@@ -321,8 +412,19 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
 
   return (
     <section
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
       style={{
         ...CARD,
+        ...(open && dragOver
+          ? {
+              border: `1px dashed ${ACCENT}`,
+              background: 'linear-gradient(180deg, rgba(0,230,138,0.14), rgba(0,230,138,0.05))',
+              boxShadow: '0 0 0 2px rgba(0,230,138,0.18), inset 0 1px 0 rgba(255,255,255,0.06)',
+            }
+          : {}),
         padding: open ? 12 : '4px 10px',
         display: 'flex',
         flexDirection: 'column',
@@ -331,6 +433,7 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
       }}
       aria-labelledby="manual-import-title"
       data-manual-import={open ? 'open' : 'collapsed'}
+      data-manual-import-drop={open && dragOver ? 'over' : 'idle'}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
         <button
@@ -338,7 +441,10 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
           data-manual-import-toggle="1"
           aria-expanded={open}
           aria-label="Импорт CSV или XLSX — подробности"
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => {
+            setDragOver(false);
+            setOpen((v) => !v);
+          }}
           title="Формат: одна строка = один подход (Неделя, День, Упражнение, Сеты, Повт, RIR, кг, %1RM)"
           style={{
             flex: '1 1 auto',
@@ -415,7 +521,7 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = '';
-          if (file) void handleFile(file);
+          if (file) void handlePickedFile(file);
         }}
       />
 
@@ -423,6 +529,9 @@ export const ManualImportCard: React.FC<ManualImportCardProps> = ({
         <div style={{ ...HINT_SM, flex: '1 1 100%' }}>
           Экспортируйте программу на шаге «Итог» (CSV или XLSX) и загрузите файл сюда. Формат: одна строка = один подход
           (Неделя, День, Упражнение, Сеты, Повт, RIR, кг, %1RM). Строки с ошибками покажут номер и колонку.
+          <span data-manual-import-drop-hint="1" style={{ display: 'block', color: dragOver ? ACCENT : undefined }}>
+            …или перетащите файл CSV/XLSX сюда (если файлов несколько — берётся первый).
+          </span>
         </div>
       )}
 

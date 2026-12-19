@@ -387,8 +387,12 @@ function hybridWeeksForVolume(program: UserProgram): UserWeek[] {
   if (!cycleId) return bbWeeks;
   const cycle = getCycleById(cycleId);
   if (!cycle) return bbWeeks;
+  // available-канон: meta.weeks доверяем только в пределах раскладки цикла;
+  // явный weeksOverride не клампим к раскладке. Тот же расчёт, что в экспорте/PDF/ICS.
+  const available = expandCycleWeeks(cycle).length;
   const declared = Math.max(1, cycle.meta.weeks || program.meta.weeks || 4);
-  const totalWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? declared));
+  const fallback = available > 0 ? Math.min(declared, available) : declared;
+  const totalWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? fallback));
   const wm = hybrid.workMax;
   const plWeeks = lmsCycleToVolumeWeeks(
     cycleId,

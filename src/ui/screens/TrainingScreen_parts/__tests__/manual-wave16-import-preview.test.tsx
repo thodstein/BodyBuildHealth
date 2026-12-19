@@ -50,6 +50,21 @@ async function findPreview(container: HTMLElement): Promise<HTMLElement> {
   });
 }
 
+/** Раскрыть карточку импорта кликом по заголовку (drop работает только в open). */
+function openImportCard(container: HTMLElement): HTMLElement {
+  const toggle = container.querySelector('[data-manual-import-toggle]') as HTMLElement | null;
+  expect(toggle).toBeTruthy();
+  fireEvent.click(toggle!);
+  const card = container.querySelector('[data-manual-import]') as HTMLElement | null;
+  expect(card).toBeTruthy();
+  expect(card!.getAttribute('data-manual-import')).toBe('open');
+  return card!;
+}
+
+function dropFiles(target: HTMLElement, files: Array<ReturnType<typeof fakeFile>>, types: string[] = ['Files']) {
+  fireEvent.drop(target, { dataTransfer: { files, types } });
+}
+
 beforeEach(() => {
   localStorage.clear();
 });
@@ -345,5 +360,247 @@ describe('ManualImportCard — предпросмотр, подтвержден�
       .join('\n');
     expect(code).not.toMatch(/<select[\s>]/);
     expect(code).not.toMatch(/type=["']checkbox["']/);
+  });
+});
+
+describe('ManualImportCard — drag-and-drop и устойчивость после сохранения', () => {
+  it('drop валидного CSV на раскрытую карточку: превью и потери без записи, confirm создаёт программу', async () => {
+    const { container, onImported } = renderCard();
+    const card = openImportCard(container);
+    expect(card.getAttribute('data-manual-import-drop')).toBe('idle');
+
+    dropFiles(card, [fakeFile('dropped.csv', VALID_CSV)]);
+
+    const preview = await findPreview(container);
+    expect(preview.textContent).toContain('dropped');
+    expect(preview.textContent).toContain('1 неделя');
+    expect(preview.textContent).toContain('2 сессии');
+    expect(preview.textContent).toContain('7 подходов');
+    expect(preview.querySelector('[data-import-losses]')?.textContent).toContain('Суперсеты не переносятся');
+    expect(container.querySelector('[data-manual-import]')!.getAttribute('data-manual-import-drop')).toBe('idle');
+    // Drop только разбирает файл: записи и колбэка импорта ещё нет.
+    expect(loadUserPrograms()).toHaveLength(0);
+    expect(onImported).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-import-status]')).toBeNull();
+
+    fireEvent.click(preview.querySelector('[data-manual-import-confirm]') as HTMLElement);
+
+    const status = await screen.findByRole('status');
+    expect(status.getAttribute('data-import-status')).toBe('ok');
+    const stored = loadUserPrograms();
+    expect(stored).toHaveLength(1);
+    expect(stored[0].meta.title).toBe('dropped');
+    expect(onImported).toHaveBeenCalledTimes(1);
+  });
+
+  it('drop не-CSV/XLSX или файла больше 5 МБ — alert без превью и без записи', async () => {
+    const { container, onImported } = renderCard();
+    const card = openImportCard(container);
+
+    dropFiles(card, [fakeFile('notes.txt', 'это не таблица программы', 'text/plain')]);
+    const alert = await screen.findByRole('alert');
+    expect(alert.getAttribute('data-import-status')).toBe('error');
+    expect(container.querySelector('[data-manual-import-preview="open"]')).toBeNull();
+
+    const big = {
+      name: 'big.csv',
+      size: 5 * 1024 * 1024 + 1,
+      type: 'text/csv',
+      text: async () => VALID_CSV,
+    };
+    dropFiles(card, [big]);
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('больше 5 МБ');
+    });
+    expect(screen.getByRole('alert').getAttribute('data-import-status')).toBe('error');
+    expect(container.querySelector('[data-manual-import-preview="open"]')).toBeNull();
+    expect(loadUserPrograms()).toHaveLength(0);
+    expect(onImported).not.toHaveBeenCalled();
+  });
+
+  it('dragOver/dragEnter с файлами даёт drop="over", dragLeave возвращает idle; свёрнутая карточка drop игнорирует', async () => {
+    const { container, onImported } = renderCard();
+    const collapsed = container.querySelector('[data-manual-import]') as HTMLElement;
+    expect(collapsed.getAttribute('data-manual-import-drop')).toBe('idle');
+
+    // Свёрнутая карточка не принимает drop и не открывает превью.
+    dropFiles(collapsed, [fakeFile('plan.csv', VALID_CSV)]);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(container.querySelector('[data-manual-import-preview]')).toBeNull();
+    expect(container.querySelector('[data-import-status]')).toBeNull();
+    expect(container.querySelector('[data-manual-import]')!.getAttribute('data-manual-import-drop')).toBe('idle');
+
+    const card = openImportCard(container);
+
+    // Обычный текст (не файлы) не перехватываем и не подсвечиваем.
+    fireEvent.dragOver(card, { dataTransfer: { files: [], types: ['text/plain'] } });
+    expect(container.querySelector('[data-manual-import]')!.getAttribute('data-manual-import-drop')).toBe('idle');
+
+    fireEvent.dragOver(card, { dataTransfer: { files: [], types: ['Files'] } });
+    expect(container.querySelector('[data-manual-import]')!.getAttribute('data-manual-import-drop')).toBe('over');
+
+    fireEvent.dragLeave(card);
+    expect(container.querySelector('[data-manual-import]')!.getAttribute('data-manual-import-drop')).toBe('idle');
+
+    fireEvent.dragEnter(card, { dataTransfer: { files: [fakeFile('plan.csv', VALID_CSV)], types: ['Files'] } });
+    expect(container.querySelector('[data-manual-import]')!.getAttribute('data-manual-import-drop')).toBe('over');
+
+    dropFiles(card, [fakeFile('plan.csv', VALID_CSV)]);
+    await findPreview(container);
+    expect(container.querySelector('[data-manual-import]')!.getAttribute('data-manual-import-drop')).toBe('idle');
+    expect(loadUserPrograms()).toHaveLength(0);
+    expect(onImported).not.toHaveBeenCalled();
+  });
+
+  it('drop нескольких файлов: берётся только первый (валидный CSV + битый → превью)', async () => {
+    const { container, onImported } = renderCard();
+    const card = openImportCard(container);
+    const broken = [CSV_HEADER, '1,День 1,,3,8'].join('\n');
+
+    dropFiles(card, [fakeFile('first.csv', VALID_CSV), fakeFile('broken.csv', broken)]);
+
+    const preview = await findPreview(container);
+    expect(preview.textContent).toContain('first');
+    expect(container.querySelector('[data-import-status]')).toBeNull();
+    expect(loadUserPrograms()).toHaveLength(0);
+    expect(onImported).not.toHaveBeenCalled();
+  });
+
+  it('в раскрытой карточке есть подсказка «перетащите»; drop-зона не фокус-ловушка, форматный текст на месте', () => {
+    const { container } = renderCard();
+    expect(container.querySelector('[data-manual-import-drop-hint]')).toBeNull();
+
+    const card = openImportCard(container);
+    expect(screen.getByText(/одна строка = один подход/)).toBeInTheDocument();
+    expect(container.querySelector('[data-manual-import-drop-hint]')?.textContent).toContain('перетащите');
+    expect(container.querySelector('[data-manual-import-drop-hint]')?.textContent).toContain(
+      'если файлов несколько — берётся первый',
+    );
+    // Секция-карточка не получает tabindex/role: клавиатурный путь — кнопка выбора файла.
+    expect(card.getAttribute('tabindex')).toBeNull();
+    expect(card.getAttribute('role')).toBeNull();
+  });
+
+  it('кнопка выбора файла и все кнопки раскрытой карточки 44px, нативных select/checkbox нет', () => {
+    const { container } = renderCard();
+    const card = openImportCard(container);
+    const choose = screen.getByLabelText('Выбрать файл программы CSV или XLSX') as HTMLButtonElement;
+    expect(choose.style.minHeight).toBe('44px');
+    const buttons = Array.from(card.querySelectorAll('button')) as HTMLButtonElement[];
+    expect(buttons.length).toBe(2);
+    for (const btn of buttons) {
+      expect(Number.parseInt(btn.style.minHeight || '0', 10)).toBeGreaterThanOrEqual(44);
+    }
+    expect(container.querySelector('select, input[type="checkbox"]')).toBeNull();
+  });
+
+  it('исключение onImported после сохранения: честный error-статус, undo есть, новый файл и confirm не залипают', async () => {
+    const onImported = vi.fn(() => {
+      throw new Error('родитель упал');
+    });
+    const onImportUndone = vi.fn();
+    const view = render(createElement(ManualImportCard, { onImported, onImportUndone }));
+    const { container } = view;
+    const input = container.querySelector('input[data-manual-import-input]') as HTMLInputElement;
+    chooseFile(input, fakeFile('plan.csv', VALID_CSV));
+    const preview = await findPreview(container);
+
+    fireEvent.click(preview.querySelector('[data-manual-import-confirm]') as HTMLElement);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.getAttribute('data-import-status')).toBe('error');
+    expect(alert.textContent).toContain('Программа сохранена');
+    expect(alert.textContent).toContain('не удалось обновить список/отчёт');
+    expect(alert.textContent).toContain('родитель упал');
+    // Программа уже в хранилище; превью закрыто, чтобы нельзя было сохранить дубль.
+    expect(loadUserPrograms()).toHaveLength(1);
+    expect(container.querySelector('[data-manual-import-preview]')).toBeNull();
+    const undo = alert.querySelector('[data-import-undo]') as HTMLButtonElement | null;
+    expect(undo).toBeTruthy();
+    expect(undo!.style.minHeight).toBe('44px');
+    expect(onImported).toHaveBeenCalledTimes(1);
+
+    // Новый файл не залипает: confirm снова сохраняет (колбэк снова падает, но запись проходит).
+    chooseFile(input, fakeFile('second.csv', VALID_CSV));
+    const preview2 = await findPreview(container);
+    expect(container.querySelector('[data-import-status]')).toBeNull();
+    fireEvent.click(preview2.querySelector('[data-manual-import-confirm]') as HTMLElement);
+    await waitFor(() => {
+      expect(loadUserPrograms()).toHaveLength(2);
+    });
+    expect(onImported).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('alert').textContent).toContain('Программа сохранена');
+  });
+
+  it('гонка async-разбора: последний выбор побеждает — поздний первый файл не перезаписывает превью второго', async () => {
+    const { container, input, onImported } = renderCard();
+    let resolveFirst!: (value: string) => void;
+    const firstText = new Promise<string>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const slow = { name: 'slow.csv', size: 64, type: 'text/csv', text: () => firstText };
+
+    chooseFile(input, slow);
+    const choose = screen.getByLabelText('Выбрать файл программы CSV или XLSX') as HTMLButtonElement;
+    expect(choose.disabled).toBe(true);
+    expect(choose.textContent).toContain('Читаем');
+
+    // Второй выбор, пока первый ещё читается: должен победить по seq.
+    chooseFile(input, fakeFile('fast.csv', VALID_CSV));
+
+    const preview = await findPreview(container);
+    expect(preview.textContent).toContain('fast');
+    expect(preview.textContent).not.toContain('slow');
+    expect(preview.textContent).toContain('2 сессии');
+    expect(preview.textContent).toContain('7 подходов');
+
+    // Поздний ответ первого файла (другая программа) приходит после второго.
+    resolveFirst([CSV_HEADER, '1,День 1,Приседания,4,5', '1,День 1,Жим лёжа,3,8', '1,День 1,Тяга,3,8'].join('\n'));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const after = container.querySelector('[data-manual-import-preview="open"]') as HTMLElement | null;
+    expect(after).toBeTruthy();
+    expect(after!.textContent).toContain('fast');
+    expect(after!.textContent).not.toContain('slow');
+    expect(after!.textContent).toContain('2 сессии');
+    expect(after!.textContent).toContain('7 подходов');
+    expect(container.querySelector('[data-import-status]')).toBeNull();
+    expect(choose.disabled).toBe(false);
+    expect(choose.textContent).not.toContain('Читаем');
+    expect(loadUserPrograms()).toHaveLength(0);
+    expect(onImported).not.toHaveBeenCalled();
+  });
+
+  it('гонка async-разбора: поздняя ошибка первого файла не перетирает превью второго', async () => {
+    const { container, input } = renderCard();
+    let rejectFirst!: (err: Error) => void;
+    const firstText = new Promise<string>((_, reject) => {
+      rejectFirst = reject;
+    });
+    const slow = { name: 'slow-broken.csv', size: 64, type: 'text/csv', text: () => firstText };
+
+    chooseFile(input, slow);
+    chooseFile(input, fakeFile('fast.csv', VALID_CSV));
+    const preview = await findPreview(container);
+    expect(preview.textContent).toContain('fast');
+
+    rejectFirst(new Error('старый сбой чтения'));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(container.querySelector('[data-import-status]')).toBeNull();
+    const after = container.querySelector('[data-manual-import-preview="open"]') as HTMLElement | null;
+    expect(after?.textContent).toContain('fast');
+    expect(after?.textContent).not.toContain('slow-broken');
+    const choose = screen.getByLabelText('Выбрать файл программы CSV или XLSX') as HTMLButtonElement;
+    expect(choose.disabled).toBe(false);
+    expect(loadUserPrograms()).toHaveLength(0);
   });
 });

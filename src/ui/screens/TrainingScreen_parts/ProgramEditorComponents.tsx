@@ -68,9 +68,11 @@ import {
   resizeTrainingSessionsTail,
   rirFloorForWeeks,
   rirForWeekIndex,
+  searchExercisesAcrossWeeks,
   sessionDayOfWeek,
   trainingDayForIndex,
   withPhaseFlags,
+  type WeekExerciseHit,
 } from './program-editor-logic';
 import {
   applySupersetPartners,
@@ -152,6 +154,24 @@ const DAY_COLORS = ['#f59e0b', '#3b82f6', '#22c55e', '#a78bfa', '#ef4444', '#06b
 const QUICK_ADD_PAGE = 48;
 /** Широкие группы каталога (совпадают с EXERCISE_CATALOG.group). */
 const QUICK_BROAD_GROUPS = new Set(['chest', 'back', 'legs', 'shoulders', 'arms', 'core']);
+
+/** Контекст дня (раскрытый блок, выделение, быстрое добавление) для возврата на неделю. */
+interface BlockListUiState {
+  expandedBlockId?: string | null;
+  selectedIds?: string[];
+  quickGroup?: string | null;
+  quickSearch?: string;
+  quickLimit?: number;
+}
+
+/** Запрос перехода к упражнению из поиска по неделям. */
+interface WeekExerciseJumpRequest {
+  sessionId: string;
+  blockId: string;
+  nonce: number;
+  /** Ключ целевого дня `${week.week}:${session.id}` (для отката оптимистичного раскрытия). */
+  dayKey?: string;
+}
 
 /** Delete/Enter-хоткеи не должны перехватывать ввод в полях и contentEditable. */
 function isEditableKeyboardTarget(target: EventTarget | null): boolean {
@@ -1111,6 +1131,141 @@ function computeBBLiveQuality(body: BBProgramBody, level: string): ReturnType<ty
   }
 }
 
+/**
+ * Поиск упражнения по всем неделям + переход к результату.
+ * Состояние запроса живёт ТОЛЬКО здесь (memo): ввод не ререндерит карту недель BBEditor.
+ */
+const WeekExerciseSearch: React.FC<{
+  weeks: UserWeek[];
+  onJump: (hit: WeekExerciseHit) => void;
+}> = React.memo(({ weeks, onJump }) => {
+  const [query, setQuery] = useState('');
+  const trimmed = query.trim();
+  const result = useMemo(() => searchExercisesAcrossWeeks(weeks, query), [weeks, query]);
+  const hasQuery = trimmed.length >= 2;
+  const shortQuery = trimmed.length > 0 && trimmed.length < 2;
+  let statusText = '';
+  if (shortQuery) statusText = 'Введите минимум 2 символа';
+  else if (hasQuery && result.total === 0) statusText = 'Ничего не найдено — проверьте название';
+  else if (hasQuery && result.total > result.hits.length)
+    statusText = `Показано ${result.hits.length} из ${result.total}`;
+  else if (hasQuery) statusText = `Найдено: ${result.total}`;
+  return (
+    <div style={{ ...CARD, padding: 8, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <input
+          type="search"
+          data-week-ex-search="1"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="Поиск упражнения по неделям"
+          placeholder="🔍 Поиск упражнения по неделям…"
+          style={{
+            ...IN,
+            flex: 1,
+            minWidth: 0,
+            minHeight: 44,
+            fontSize: 12,
+            padding: '8px 10px',
+          }}
+        />
+        {query.length > 0 && (
+          <button
+            type="button"
+            aria-label="Очистить поиск"
+            onClick={() => setQuery('')}
+            style={{
+              ...BTN_GHOST,
+              minWidth: 44,
+              minHeight: 44,
+              width: 44,
+              height: 44,
+              padding: 0,
+              fontSize: 13,
+              flexShrink: 0,
+            }}
+          >
+            ✕
+          </button>
+        )}
+      </div>
+      <div
+        role="status"
+        aria-live="polite"
+        data-week-ex-status="1"
+        style={{
+          fontSize: 10,
+          fontWeight: 600,
+          color: shortQuery || (hasQuery && result.total === 0) ? '#f59e0b' : DIM,
+        }}
+      >
+        {statusText}
+      </div>
+      {hasQuery && result.hits.length > 0 && (
+        <div
+          data-week-ex-results="1"
+          style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 260, overflowY: 'auto' }}
+        >
+          {result.hits.map((hit) => (
+            <button
+              key={`${hit.weekIdx}:${hit.sessionId}:${hit.blockId}`}
+              type="button"
+              data-week-ex-hit="1"
+              onClick={() => onJump(hit)}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: 2,
+                textAlign: 'left',
+                minHeight: 44,
+                minWidth: 44,
+                padding: '6px 8px',
+                borderRadius: 8,
+                border: '1px solid rgba(255,255,255,0.10)',
+                background: 'rgba(255,255,255,0.04)',
+                color: '#fff',
+                cursor: 'pointer',
+              }}
+            >
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>{hit.exerciseName}</span>
+              <span
+                style={{
+                  fontSize: 10,
+                  color: DIM,
+                  display: 'flex',
+                  gap: 6,
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span>
+                  Н{hit.week} · {hit.sessionName || `День ${hit.sessionIdx + 1}`}
+                </span>
+                {hit.muscle && (
+                  <span
+                    style={{
+                      fontSize: 9,
+                      fontWeight: 700,
+                      color: '#60a5fa',
+                      background: 'rgba(59,130,246,0.12)',
+                      border: '1px solid rgba(59,130,246,0.25)',
+                      borderRadius: 6,
+                      padding: '1px 5px',
+                    }}
+                  >
+                    {GROUP_RU[hit.muscle] ?? hit.muscle}
+                  </span>
+                )}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});
+
 const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => void; level: string }> = ({
   body,
   onChange,
@@ -1135,9 +1290,25 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
     }
   });
   const [showHeatmap, setShowHeatmap] = useState(false);
-  // Раскрыт ли блок в любом дне: Delete принадлежит блоку, а не неделе (иначе оба
-  // глобальных keydown-обработчика срабатывают и удаляют неделю вместе с упражнением).
-  const [blockExpanded, setBlockExpanded] = useState(false);
+  // Раскрытые дни недели: ключ `${week.week}:${session.id}`. Delete принадлежит блоку,
+  // пока раскрыт хотя бы один день; закрытие/изменение блока в одном дне не сбрасывает
+  // флаг другого дня (иначе оба Delete-обработчика срабатывают на удаление).
+  const [expandedDayKeys, setExpandedDayKeys] = useState<Set<string>>(new Set());
+  const blockExpanded = expandedDayKeys.size > 0;
+  const reportDayExpanded = React.useCallback((key: string, open: boolean) => {
+    setExpandedDayKeys((prev) => {
+      if (open === prev.has(key)) return prev;
+      const next = new Set(prev);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
+  // Кэш UI-контекста BlockList по ключу `${week.week}:${session.id}`: возврат на неделю
+  // восстанавливает раскрытый блок/выделение/быстрое добавление. Ссылка стабильна для memo.
+  const weekUiCacheRef = React.useRef<Map<string, BlockListUiState>>(new Map());
+  const [jumpRequest, setJumpRequest] = useState<WeekExerciseJumpRequest | null>(null);
+  const jumpNonceRef = React.useRef(0);
   // MesoHeatmap мемоизирован по `program`: объект должен пересобираться только
   // при изменении тела/уровня, а не на каждый рендер BBEditor.
   const heatmapProgram = React.useMemo(() => {
@@ -1166,20 +1337,87 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
     );
     setVolWeekIdx((current) => (current != null && current < body.weeks.length ? current : null));
   }, [body.weeks.length]);
-  // Переключение недели/режима размонтирует BlockList — снимаем флаг раскрытого
-  // блока, иначе Delete продолжил бы считаться «удалением упражнения».
+  // Переключение недели размонтирует BlockList — его unmount-cleanup снимает флаг
+  // раскрытого блока, а восстановленный из кэша блок снова выставляет его на маунте.
   const weeksShapeSig = body.weeks.map((w) => `${w.week}:${(w.sessions ?? []).map((s) => s.id).join(',')}`).join('|');
   React.useEffect(() => {
-    // Структурное изменение недель (перестановка/удаление/добавление): индексные
-    // заметка/овал-метрика больше не указывают на прежнюю неделю.
+    // Структурное изменение недель (перестановка/удаление/добавление/клон/копия дня):
+    // индексные заметка/овал-метрика больше не указывают на прежнюю неделю, а кэш/флаги
+    // дней чистятся ТОЧЕЧНО — только ключи исчезнувших дней; нетронутые недели/дни сохраняются.
     setNoteWeekIdx(null);
     setVolWeekIdx(null);
+    const validKeys = new Set(body.weeks.flatMap((w) => (w.sessions ?? []).map((s) => `${w.week}:${s.id}`)));
+    const cache = weekUiCacheRef.current;
+    for (const key of Array.from(cache.keys())) {
+      if (!validKeys.has(key)) cache.delete(key);
+    }
+    setExpandedDayKeys((prev) => {
+      let changed = false;
+      const next = new Set<string>();
+      for (const key of prev) {
+        if (validKeys.has(key)) next.add(key);
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
   }, [weeksShapeSig]);
-  React.useEffect(() => {
-    setBlockExpanded(false);
-  }, [expandedWeekIdx, showAllWeeks]);
   const bodyRef = React.useRef(body);
   bodyRef.current = body;
+  const handleExerciseJump = React.useCallback((hit: WeekExerciseHit) => {
+    const weeks = bodyRef.current.weeks;
+    if (weeks.length === 0) return;
+    const weekIdx = Math.max(0, Math.min(hit.weekIdx, weeks.length - 1));
+    const targetWeek = weeks[weekIdx];
+    const dayKey = `${targetWeek.week}:${hit.sessionId}`;
+    jumpNonceRef.current += 1;
+    setShowAllWeeks(false);
+    setExpandedWeekIdx(weekIdx);
+    setJumpRequest({ sessionId: hit.sessionId, blockId: hit.blockId, nonce: jumpNonceRef.current, dayKey });
+    setExpandedDayKeys((prev) => {
+      if (prev.has(dayKey)) return prev;
+      const next = new Set(prev);
+      next.add(dayKey);
+      return next;
+    });
+  }, []);
+  const handleJumpHandled = React.useCallback(() => {
+    setJumpRequest(null);
+  }, []);
+  React.useEffect(() => {
+    if (!jumpRequest) return;
+    const weeks = bodyRef.current.weeks;
+    const targetWeekIdx = weeks.findIndex((w) =>
+      (w.sessions ?? []).some(
+        (s) => s.id === jumpRequest.sessionId && (s.blocks ?? []).some((b) => b.id === jumpRequest.blockId),
+      ),
+    );
+    const dropOptimisticKey = () => {
+      const key = jumpRequest.dayKey;
+      if (!key) return;
+      setExpandedDayKeys((prev) => {
+        if (!prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+    };
+    if (targetWeekIdx < 0) {
+      // Структура изменилась, пока запрос был в полёте: чистим запрос. Если день ещё есть
+      // и смонтирован, его BlockList сам сообщит актуальное состояние (false/true);
+      // ключ исчезнувшего/несмонтированного дня убираем, чтобы не висел флаг Delete.
+      setJumpRequest(null);
+      const key = jumpRequest.dayKey;
+      const dayWeekIdx = key ? weeks.findIndex((w) => (w.sessions ?? []).some((s) => `${w.week}:${s.id}` === key)) : -1;
+      const dayMounted = dayWeekIdx >= 0 && (showAllWeeks || dayWeekIdx === expandedWeekIdx);
+      if (!dayMounted) dropOptimisticKey();
+      return;
+    }
+    if (!showAllWeeks && expandedWeekIdx !== targetWeekIdx) {
+      // Пользователь сам переключил неделю, не дожидаясь перехода.
+      setJumpRequest(null);
+      dropOptimisticKey();
+    }
+  }, [jumpRequest, expandedWeekIdx, showAllWeeks]);
   const weekDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
   const setWeeks = (weeks: UserWeek[]) => onChange({ ...bodyRef.current, weeks });
   const addWeek = () => {
@@ -1524,6 +1762,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
           </button>
         )}
       </div>
+      {body.weeks.length > 0 && <WeekExerciseSearch weeks={body.weeks} onJump={handleExerciseJump} />}
       {body.weeks.length > 0 && (
         <div
           style={{
@@ -2451,8 +2690,12 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
                   level={level}
                   weekTargets={weekTargetsByWeek[wi]}
                   onCopyToWeek={sessionHandlersFor(wi).onCopyToWeek}
-                  onBlockExpandChange={setBlockExpanded}
+                  onExpandedChangeKey={reportDayExpanded}
                   onChange={sessionHandlersFor(wi).onChange}
+                  uiCacheRef={weekUiCacheRef}
+                  uiKey={String(w.week)}
+                  jumpRequest={expandedWeekIdx === wi ? jumpRequest : null}
+                  onJumpHandled={handleJumpHandled}
                 />
               </div>
             )}
@@ -2611,10 +2854,33 @@ const SessionListInner: React.FC<{
   /** Другие недели программы для «копировать день в неделю» (текущая исключена). */
   weekTargets?: Array<{ index: number; label: string; disabled?: boolean }>;
   onCopyToWeek?: (si: number, targetWeekIdx: number) => void;
-  /** Прокидывает наверх «открыто упражнение» — Delete принадлежит только блоку. */
+  /** Прокидывает наверх «открыто упражнение» — Delete принадлежит только блоку (legacy boolean). */
   onBlockExpandChange?: (expanded: boolean) => void;
+  /** Keyed-режим: `(uiKey дня, open)` — закрытие дня B не сбрасывает раскрытие дня A. */
+  onExpandedChangeKey?: (key: string, open: boolean) => void;
   onChange: (s: UserSession[]) => void;
-}> = ({ sessions, phase, boardMode, level: levelProp, onChange, weekTargets, onCopyToWeek, onBlockExpandChange }) => {
+  /** Кэш UI-контекста BlockList (по неделе/дню) — ссылка стабильна. */
+  uiCacheRef?: React.MutableRefObject<Map<string, BlockListUiState>>;
+  /** Префикс ключа недели (номер недели); ключ блока = `${uiKey}:${session.id}`. */
+  uiKey?: string;
+  /** Запрос перехода из поиска по неделям (только для текущей недели). */
+  jumpRequest?: WeekExerciseJumpRequest | null;
+  onJumpHandled?: () => void;
+}> = ({
+  sessions,
+  phase,
+  boardMode,
+  level: levelProp,
+  onChange,
+  weekTargets,
+  onCopyToWeek,
+  onBlockExpandChange,
+  onExpandedChangeKey,
+  uiCacheRef,
+  uiKey,
+  jumpRequest,
+  onJumpHandled,
+}) => {
   const { confirm } = useConfirmDialog();
   const [noteOpenIdx, setNoteOpenIdx] = useState<number | null>(null);
   const [copyOpenIdx, setCopyOpenIdx] = useState<number | null>(null);
@@ -2625,6 +2891,23 @@ const SessionListInner: React.FC<{
     setNoteOpenIdx(null);
     setCopyOpenIdx(null);
   }, [sessionsShapeSig]);
+  const onJumpHandledRef = React.useRef(onJumpHandled);
+  onJumpHandledRef.current = onJumpHandled;
+  const onExpandedChangeKeyRef = React.useRef(onExpandedChangeKey);
+  onExpandedChangeKeyRef.current = onExpandedChangeKey;
+  const uiKeyRef = React.useRef(uiKey);
+  uiKeyRef.current = uiKey;
+  React.useEffect(() => {
+    if (!jumpRequest) return;
+    // Пока запрос в полёте структура могла измениться: дня с таким id уже нет.
+    if (!sessions.some((s) => s.id === jumpRequest.sessionId)) {
+      const keyed = onExpandedChangeKeyRef.current;
+      const weekPrefix = uiKeyRef.current;
+      if (keyed && weekPrefix) keyed(`${weekPrefix}:${jumpRequest.sessionId}`, false);
+      else onBlockExpandChange?.(false);
+      onJumpHandledRef.current?.();
+    }
+  }, [jumpRequest, sessions, onBlockExpandChange]);
   const atSessionLimit = sessions.length >= MAX_SESSIONS_PER_WEEK;
   const addSession = () => {
     if (atSessionLimit) return;
@@ -2878,6 +3161,7 @@ const SessionListInner: React.FC<{
               sessionCardRefs.current[si] = el;
             }}
             className="editor-session-card"
+            data-session-id={s.id}
             style={{
               padding: 0,
               overflow: 'hidden',
@@ -3403,7 +3687,12 @@ const SessionListInner: React.FC<{
                   .filter((_, oi) => oi !== si)}
                 onMoveBlock={(bi, targetSi) => moveBlockToSession(si, bi, targetSi)}
                 onExpandedChange={onBlockExpandChange}
+                onExpandedChangeKey={onExpandedChangeKey}
                 onChange={(blocks) => updateSession(si, { blocks })}
+                uiCacheRef={uiCacheRef}
+                uiKey={uiKey != null ? `${uiKey}:${s.id}` : undefined}
+                jumpRequest={jumpRequest && jumpRequest.sessionId === s.id ? jumpRequest : null}
+                onJumpHandled={onJumpHandled}
               />
             </div>
           </div>
@@ -3478,11 +3767,48 @@ const BlockList: React.FC<{
   sessionName?: string;
   otherSessions?: Array<{ idx: number; name: string }>;
   onMoveBlock?: (bi: number, targetSi: number) => void;
-  /** Сообщает наверх, что открыт/закрыт блок: только один Delete-обработчик активен. */
+  /** Сообщает наверх, что открыт/закрыт блок: только один Delete-обработчик активен (legacy). */
   onExpandedChange?: (expanded: boolean) => void;
+  /** Keyed-режим: `(uiKey дня, open)` — каждый день управляет только своим ключом. */
+  onExpandedChangeKey?: (key: string, open: boolean) => void;
   onChange: (b: UserBlock[]) => void;
-}> = ({ blocks, phase, sessionFocus, sessionName, otherSessions, onMoveBlock, onExpandedChange, onChange }) => {
+  /** Кэш UI-контекста дня (по неделе/дню) — ссылка стабильна. */
+  uiCacheRef?: React.MutableRefObject<Map<string, BlockListUiState>>;
+  /** Ключ `${week.week}:${session.id}` для сохранения/восстановления контекста. */
+  uiKey?: string;
+  /** Запрос перехода к блоку из поиска по неделям. */
+  jumpRequest?: WeekExerciseJumpRequest | null;
+  onJumpHandled?: () => void;
+}> = ({
+  blocks,
+  phase,
+  sessionFocus,
+  sessionName,
+  otherSessions,
+  onMoveBlock,
+  onExpandedChange,
+  onExpandedChangeKey,
+  onChange,
+  uiCacheRef,
+  uiKey,
+  jumpRequest,
+  onJumpHandled,
+}) => {
   const { confirm } = useConfirmDialog();
+  const cachedUi = uiCacheRef && uiKey ? uiCacheRef.current.get(uiKey) : undefined;
+  const onExpandedChangeRef = React.useRef(onExpandedChange);
+  onExpandedChangeRef.current = onExpandedChange;
+  const onExpandedChangeKeyRef = React.useRef(onExpandedChangeKey);
+  onExpandedChangeKeyRef.current = onExpandedChangeKey;
+  const uiKeyRef = React.useRef(uiKey);
+  uiKeyRef.current = uiKey;
+  const expandedBlockRef = React.useRef<number | null>(null);
+  const reportExpanded = (open: boolean) => {
+    const keyed = onExpandedChangeKeyRef.current;
+    const key = uiKeyRef.current;
+    if (keyed && key) keyed(key, open);
+    else onExpandedChangeRef.current?.(open);
+  };
   const inferMuscleFromSession = (focus?: string, name?: string): string => {
     const txt = (focus || name || '').toLowerCase();
     if (txt.includes('грудь') || txt.includes('груд')) return 'chest';
@@ -3530,7 +3856,11 @@ const BlockList: React.FC<{
   };
   const updateBlock = (bi: number, patch: Partial<UserBlock>) =>
     onChange(blocks.map((b, i) => (i === bi ? { ...b, ...patch } : b)));
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(() => {
+    const validIds = new Set(blocks.map((b) => b.id));
+    const saved = cachedUi?.selectedIds ?? [];
+    return new Set(saved.filter((id) => validIds.has(id)));
+  });
   const toggleSelect = (id: string) =>
     setSelected((prev) => {
       const n = new Set(prev);
@@ -3572,8 +3902,9 @@ const BlockList: React.FC<{
     });
     if (!ok) return;
     onChange(detachSuperset(blocks, selected).filter((b) => !selected.has(b.id)));
+    const wasExpanded = expandedBlockRef.current != null;
     setExpandedBlock(null);
-    onExpandedChange?.(false);
+    if (wasExpanded) reportExpanded(false);
     clearSel();
   };
   const bulkTempo = (tempo: string) =>
@@ -3595,10 +3926,13 @@ const BlockList: React.FC<{
   };
   const bulkUnlinkSuperset = () => onChange(detachSuperset(blocks, selected));
   // P0-3: быстрый старт — группа мышц → упражнения из движка подбора + поиск
-  const [quickGroup, setQuickGroup] = useState<string | null>(null);
-  const [quickSearch, setQuickSearch] = useState('');
+  const [quickGroup, setQuickGroup] = useState<string | null>(() => cachedUi?.quickGroup ?? null);
+  const [quickSearch, setQuickSearch] = useState(() => cachedUi?.quickSearch ?? '');
   // Пагинация показа: у «Общего» ~600 упражнений, нельзя монтировать все разом.
-  const [quickLimit, setQuickLimit] = useState(QUICK_ADD_PAGE);
+  const [quickLimit, setQuickLimit] = useState(() => {
+    const saved = cachedUi?.quickLimit;
+    return typeof saved === 'number' && Number.isFinite(saved) && saved > 0 ? saved : QUICK_ADD_PAGE;
+  });
   // Базовый пул считается один раз на группу (не на каждый символ поиска).
   const quickBase = useMemo<QuickAddExercise[]>(() => {
     if (!quickGroup) return [];
@@ -3678,8 +4012,9 @@ const BlockList: React.FC<{
     // Сначала рвём всю superset-группу (партнёры не должны ссылаться на удалённый id),
     // затем удаляем сам блок; раскрытие сбрасываем, чтобы повторный Delete не бил по stale-индексу.
     onChange(detachSuperset(blocks, [b.id]).filter((_, i) => i !== bi));
+    const wasExpanded = expandedBlockRef.current != null;
     setExpandedBlock(null);
-    onExpandedChange?.(false);
+    if (wasExpanded) reportExpanded(false);
   };
   // U12: клонировать блок
   const cloneBlock = (bi: number) => {
@@ -3711,17 +4046,29 @@ const BlockList: React.FC<{
   };
   // 🔄 Замена упражнения: findSubstitutions подбирает альтернативы
   const [substFor, setSubstFor] = useState<number | null>(null);
-  const [expandedBlock, setExpandedBlock] = useState<number | null>(null);
+  const [expandedBlock, setExpandedBlock] = useState<number | null>(() => {
+    const savedId = cachedUi?.expandedBlockId;
+    if (!savedId) return null;
+    const idx = blocks.findIndex((b) => b.id === savedId);
+    return idx >= 0 ? idx : null;
+  });
+  expandedBlockRef.current = expandedBlock;
   const [movePicker, setMovePicker] = useState<number | null>(null);
-  // Unmount (смена недели/удаление дня) не должен оставлять наверху «блок раскрыт».
-  const onExpandedChangeRef = React.useRef(onExpandedChange);
-  onExpandedChangeRef.current = onExpandedChange;
-  React.useEffect(
-    () => () => {
-      onExpandedChangeRef.current?.(false);
-    },
-    [],
-  );
+  const blocksRef = React.useRef(blocks);
+  blocksRef.current = blocks;
+  // Unmount (смена недели/удаление дня) не должен оставлять наверху «блок раскрыт»;
+  // восстановленный из кэша раскрытый блок снова сообщает наверх, что Delete — для упражнения.
+  const onJumpHandledRef = React.useRef(onJumpHandled);
+  onJumpHandledRef.current = onJumpHandled;
+  const initialExpandedRef = React.useRef(expandedBlock);
+  React.useEffect(() => {
+    if (initialExpandedRef.current != null) reportExpanded(true);
+    return () => {
+      // Снимаем только свой ключ и только если блок реально был раскрыт.
+      if (expandedBlockRef.current != null) reportExpanded(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Порядок/состав блоков изменился (drag/▲▼/удаление/вставка/перенос):
   // индексные состояния закрываем, а выбранные id пруним по актуальным блокам.
   const blockIdsKey = blocks.map((b) => b.id).join('|');
@@ -3732,19 +4079,50 @@ const BlockList: React.FC<{
       return next.size === prev.size ? prev : next;
     });
   }, [blockIdsKey]);
+  // Сравнение с предыдущим ключом (StrictMode-устойчиво: двойной setup на маунте ничего
+  // не сбрасывает, восстановленный из кэша блок остаётся раскрыт).
+  const prevBlockIdsRef = React.useRef(blockIdsKey);
   React.useEffect(() => {
-    setExpandedBlock(null);
-    onExpandedChangeRef.current?.(false);
+    if (prevBlockIdsRef.current === blockIdsKey) return;
+    prevBlockIdsRef.current = blockIdsKey;
     setSubstFor(null);
     setMovePicker(null);
+    if (expandedBlockRef.current == null) return;
+    setExpandedBlock(null);
+    reportExpanded(false);
+    const map = uiCacheRef?.current;
+    if (map && uiKey) {
+      const entry = map.get(uiKey);
+      if (entry) map.set(uiKey, { ...entry, expandedBlockId: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blockIdsKey]);
   // Список блоков стал короче (удаление/перенос) — stale-индекс раскрытия не должен жить.
   React.useEffect(() => {
     if (expandedBlock != null && expandedBlock >= blocks.length) {
       setExpandedBlock(null);
-      onExpandedChange?.(false);
+      reportExpanded(false);
     }
-  }, [blocks.length, expandedBlock, onExpandedChange]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blocks.length, expandedBlock]);
+  // Кэш UI-контекста BlockList: только то, что переживает переключение недель.
+  // Поповеры (замена/перенос/заметка/копия) не сохраняем.
+  React.useEffect(() => {
+    const map = uiCacheRef?.current;
+    if (!map || !uiKey) return;
+    map.set(uiKey, { ...(map.get(uiKey) ?? {}), selectedIds: Array.from(selected) });
+  }, [selected, uiCacheRef, uiKey]);
+  React.useEffect(() => {
+    const map = uiCacheRef?.current;
+    if (!map || !uiKey) return;
+    const id = expandedBlock != null ? (blocksRef.current[expandedBlock]?.id ?? null) : null;
+    map.set(uiKey, { ...(map.get(uiKey) ?? {}), expandedBlockId: id });
+  }, [expandedBlock, uiCacheRef, uiKey]);
+  React.useEffect(() => {
+    const map = uiCacheRef?.current;
+    if (!map || !uiKey) return;
+    map.set(uiKey, { ...(map.get(uiKey) ?? {}), quickGroup, quickSearch, quickLimit });
+  }, [quickGroup, quickSearch, quickLimit, uiCacheRef, uiKey]);
   const substResults = useMemo(() => {
     if (substFor == null) return [];
     const b = blocks[substFor];
@@ -3816,6 +4194,35 @@ const BlockList: React.FC<{
   const touchStartPosRef = React.useRef<{ x: number; y: number } | null>(null);
   const rowRefs = React.useRef<(HTMLDivElement | null)[]>([]);
   const [overIdx, setOverIdx] = useState<number | null>(null);
+
+  // Переход из поиска по неделям: раскрываем целевой блок, скроллим к строке и
+  // возвращаем фокус. На обычном монтировании/переключении недель не срабатывает.
+  React.useEffect(() => {
+    if (!jumpRequest) return;
+    const bi = blocks.findIndex((b) => b.id === jumpRequest.blockId);
+    if (bi < 0) {
+      if (expandedBlockRef.current == null) reportExpanded(false);
+      onJumpHandledRef.current?.();
+      return;
+    }
+    setExpandedBlock(bi);
+    setSubstFor(null);
+    setMovePicker(null);
+    reportExpanded(true);
+    const map = uiCacheRef?.current;
+    if (map && uiKey) {
+      map.set(uiKey, { ...(map.get(uiKey) ?? {}), expandedBlockId: jumpRequest.blockId });
+    }
+    const timer = window.setTimeout(() => {
+      const row = rowRefs.current[bi];
+      row?.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+      const focusTarget = row?.querySelector<HTMLElement>('.bb-block-expand') ?? row ?? null;
+      focusTarget?.focus?.({ preventScroll: true });
+      onJumpHandledRef.current?.();
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpRequest?.nonce]);
 
   const onTouchStart = (bi: number) => (e: React.TouchEvent) => {
     const targetEl = e.target as HTMLElement | null;
@@ -4768,6 +5175,7 @@ const BlockList: React.FC<{
       {blocks.map((b, bi) => (
         <div
           key={b.id}
+          data-block-id={b.id}
           ref={(el) => {
             rowRefs.current[bi] = el;
           }}
@@ -5031,7 +5439,7 @@ const BlockList: React.FC<{
               onClick={() => {
                 const next = expandedBlock === bi ? null : bi;
                 setExpandedBlock(next);
-                onExpandedChange?.(next != null);
+                reportExpanded(next != null);
               }}
               aria-expanded={expandedBlock === bi}
             >
@@ -5058,8 +5466,9 @@ const BlockList: React.FC<{
                   onClick={() => {
                     onMoveBlock(bi, os.idx);
                     setMovePicker(null);
+                    const wasExpanded = expandedBlockRef.current != null;
                     setExpandedBlock(null);
-                    onExpandedChange?.(false);
+                    if (wasExpanded) reportExpanded(false);
                   }}
                   style={{
                     ...BTN_GHOST,

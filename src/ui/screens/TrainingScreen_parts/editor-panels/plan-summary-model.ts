@@ -10,9 +10,9 @@
  *    [...bb, ...pl]`, фаза/делод из ПЛ-недели, note из bb);
  *  - PL custom (`pl.customWeeks`) — упражнения/подходы/%1RM/RIR из PLWeek;
  *  - PL LMS (`pl.sourceCycleId`) — недели/фазы/делод и подходы через
- *    `expandCycleWeeks` / `lmsCycleToSchedule`; число недель — runtime/CSV-канон
- *    `availableWeeks` (как `lmsWeeksAsUserWeeks` в export-pro; PDF-ветка
- *    ProgramEditorView может показывать больше недель цикла по meta.weeks).
+ *    `expandCycleWeeks` / `lmsCycleToSchedule`; число недель — единый
+ *    runtime/CSV/PDF-канон `availableWeeks`: meta.weeks доверяем только в
+ *    пределах реально развёрнутой раскладки (как `lmsWeeksAsUserWeeks` в export-pro).
  *
  * Тяжёлые вычисления (lmsCycleToSchedule) выполняются только для выбранной недели:
  * заголовки табов получают метаданные всех недель, сессии — только выбранной.
@@ -278,7 +278,7 @@ function mapLmsDay(day: PLScheduledDay, di: number, dowBySession: Record<number,
 }
 
 /**
- * Число недель LMS для таблицы — runtime/CSV-канон `availableWeeks`
+ * Число недель LMS для таблицы — runtime/CSV/PDF-канон `availableWeeks`
  * (program-runtime.ts lmsWeeksCount / manual-export-pro.engine.ts lmsWeeksAsUserWeeks):
  * meta.weeks доверяем только в пределах реально развёрнутой раскладки.
  */
@@ -338,10 +338,15 @@ function buildHybridModel(program: UserProgram, hybrid: HybridProgramBody, showW
   if (!cycleId || !cycle) {
     return bbWeeks.length > 0 ? buildBbLikeModel(program, bbWeeks, showWeek) : null;
   }
-  const totalWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? cycle.meta.weeks ?? program.meta.weeks ?? 4));
+  // weeksOverride не клампим к раскладке (явный выбор пользователя); fallback без
+  // override — тот же available-канон, что у LMS (runtime/CSV/PDF).
+  const cycleAvailable = expandCycleWeeks(cycle).length;
+  const declaredWeeks = Math.max(1, cycle.meta.weeks || program.meta.weeks || 4);
+  const fallbackWeeks = cycleAvailable > 0 ? Math.min(declaredWeeks, cycleAvailable) : declaredWeeks;
+  const totalWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? fallbackWeeks));
   const wm = hybrid.workMax;
   const plWorkMax = { squat: wm?.squat, bench: wm?.bench, dead: wm?.deadlift };
-  const cycleWeeks = Math.max(1, expandCycleWeeks(cycle).length || cycle.meta.weeks || 1);
+  const cycleWeeks = Math.max(1, cycleAvailable || cycle.meta.weeks || 1);
   const cycleSessions = cycle.meta.sessionsPerWeek ?? program.meta.daysPerWeek ?? 3;
   const dowForWeek = (weekNumber: number) => hybridPlDowBySession(hybrid, cycleSessions, weekNumber);
   // Как lmsCycleUserWeeks в export-pro: пустая первая неделя цикла → ПЛ-недель нет,

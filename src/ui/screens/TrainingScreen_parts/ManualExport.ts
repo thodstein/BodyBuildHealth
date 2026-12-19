@@ -247,7 +247,14 @@ export function buildProgramIcs(
     // иначе в календарь уезжала одна неделя стартера с тремя пустыми упражнениями.
     const cycleId = program.pl.sourceCycleId;
     const cycle = getReferencedCycle(program);
-    const totalWeeks = Math.max(1, Math.min(52, cycle?.meta.weeks ?? program.meta.weeks ?? 4));
+    // Runtime/CSV/PDF-канон availableWeeks: meta.weeks доверяем только в пределах
+    // реально развёрнутой раскладки цикла.
+    const cycleAvailable = cycle ? expandCycleWeeks(cycle).length : 0;
+    const declaredWeeks = Math.max(1, cycle?.meta.weeks || program.meta.weeks || 4);
+    const totalWeeks = Math.max(
+      1,
+      Math.min(52, cycleAvailable > 0 ? Math.min(declaredWeeks, cycleAvailable) : declaredWeeks),
+    );
     const dowBySession: Record<number, number> = {};
     for (const s of program.pl.schedule ?? []) dowBySession[s.sessionIdx] = s.dayOfWeek;
     addLmsWeeks(cycleId, program.pl.workMax ?? {}, dowBySession, totalWeeks, cycle?.meta.period ?? 'цикл');
@@ -310,10 +317,11 @@ export function buildProgramIcs(
     const cycleId = program.hybrid.plRef?.sourceCycleId;
     if (cycleId && !hybridPlEmbeddedInBbWeeks(program.hybrid)) {
       const cycle = getCycleById(cycleId);
-      const totalWeeks = Math.max(
-        1,
-        Math.min(52, program.hybrid.weeksOverride ?? cycle?.meta.weeks ?? program.meta.weeks ?? 4),
-      );
+      // weeksOverride не клампим к раскладке; fallback — available-канон LMS.
+      const cycleAvailable = cycle ? expandCycleWeeks(cycle).length : 0;
+      const declaredWeeks = Math.max(1, cycle?.meta.weeks || program.meta.weeks || 4);
+      const fallbackWeeks = cycleAvailable > 0 ? Math.min(declaredWeeks, cycleAvailable) : declaredWeeks;
+      const totalWeeks = Math.max(1, Math.min(52, program.hybrid.weeksOverride ?? fallbackWeeks));
       const wm = program.hybrid.workMax;
       // hybrid.workMax называет становую «deadlift», lmsCycleToSchedule ждёт «dead».
       addLmsWeeks(

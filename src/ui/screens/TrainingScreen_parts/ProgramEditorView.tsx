@@ -997,12 +997,19 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
       const cycleId = program.pl.sourceCycleId;
       const dowBySession: Record<number, number> = {};
       for (const s of program.pl.schedule ?? []) dowBySession[s.sessionIdx] = s.dayOfWeek;
-      const totalWeeks = Math.max(1, Math.min(52, cycle?.meta.weeks ?? program.meta.weeks ?? 4));
+      // Число недель — runtime/CSV/PDF-канон: meta.weeks доверяем только в пределах
+      // реально развёрнутой раскладки цикла (availableWeeks, как lmsWeeksAsUserWeeks).
+      const cycleAvailable = cycle ? expandCycleWeeks(cycle).length : 0;
+      const declaredWeeks = Math.max(1, cycle?.meta.weeks || program.meta.weeks || 4);
+      const totalWeeks = Math.max(
+        1,
+        Math.min(52, cycleAvailable > 0 ? Math.min(declaredWeeks, cycleAvailable) : declaredWeeks),
+      );
       html.push(`<h2>ПЛ-цикл: ${escapeHtml(cycle?.meta.title || String(cycleId))}</h2>`);
       html.push(
         `<div class="meta">ПМ: присед ${escapeHtml(program.pl.workMax?.squat ?? '-')} · жим ${escapeHtml(program.pl.workMax?.bench ?? '-')} · тяга ${escapeHtml(program.pl.workMax?.dead ?? '-')} кг</div>`,
       );
-      const plCycleWeeks = cycle ? Math.max(1, expandCycleWeeks(cycle).length || cycle.meta.weeks || 1) : 1;
+      const plCycleWeeks = Math.max(1, cycleAvailable || cycle?.meta.weeks || 1);
       if (cycle) {
         const phaseSummary = printedCyclePhaseSummary(cycle, totalWeeks, plCycleWeeks);
         if (phaseSummary) html.push(`<div class="meta">${escapeHtml(phaseSummary)}</div>`);
@@ -1066,15 +1073,17 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
     if (!hybridPlEmbeddedInBbWeeks(hybrid) && hybridCycleId) {
       const cycle = getCycleById(hybridCycleId);
       const wm = hybrid.workMax;
-      const totalWeeks = Math.max(
-        1,
-        Math.min(52, hybrid.weeksOverride ?? cycle?.meta.weeks ?? program.meta.weeks ?? 4),
-      );
+      // Явный weeksOverride не клампим к раскладке; fallback — available-канон,
+      // как у PL LMS (runtime/CSV/PDF).
+      const cycleAvailable = cycle ? expandCycleWeeks(cycle).length : 0;
+      const declaredWeeks = Math.max(1, cycle?.meta.weeks || program.meta.weeks || 4);
+      const fallbackWeeks = cycleAvailable > 0 ? Math.min(declaredWeeks, cycleAvailable) : declaredWeeks;
+      const totalWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? fallbackWeeks));
       html.push(`<h2>ПЛ-часть (цикл ${escapeHtml(cycle?.meta.title || String(hybridCycleId))})</h2>`);
       html.push(
         `<div class="meta">ПМ: присед ${escapeHtml(wm?.squat ?? '-')} · жим ${escapeHtml(wm?.bench ?? '-')} · тяга ${escapeHtml(wm?.deadlift ?? '-')} кг</div>`,
       );
-      const hybridCycleWeeks = cycle ? Math.max(1, expandCycleWeeks(cycle).length || cycle.meta.weeks || 1) : 1;
+      const hybridCycleWeeks = Math.max(1, cycleAvailable || cycle?.meta.weeks || 1);
       if (cycle) {
         // Как в PL LMS-ветке: сводка фаз цикла перед таблицами недель.
         const phaseSummary = printedCyclePhaseSummary(cycle, totalWeeks, hybridCycleWeeks);
@@ -1167,7 +1176,12 @@ export function buildEditorGuide(program: UserProgram): EditorGuideInfo {
     const cycle = cycleId ? getCycleById(cycleId) : undefined;
     // bbWeeks пусты, но есть валидный цикл — программа не пустая: недели/сессии из цикла.
     if (weeks === 0 && cycle) {
-      const cycleWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? cycle.meta.weeks ?? program.meta.weeks ?? 1));
+      // available-канон: meta.weeks доверяем только в пределах раскладки цикла;
+      // явный weeksOverride не клампим к раскладке (только потолок 1..52).
+      const cycleAvailable = expandCycleWeeks(cycle).length;
+      const declaredWeeks = Math.max(1, cycle.meta.weeks || program.meta.weeks || 4);
+      const fallbackWeeks = cycleAvailable > 0 ? Math.min(declaredWeeks, cycleAvailable) : declaredWeeks;
+      const cycleWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? fallbackWeeks));
       weeks = cycleWeeks;
       sessions = (cycle.meta.sessionsPerWeek || 0) * cycleWeeks;
     }
@@ -1191,7 +1205,10 @@ export function buildEditorGuide(program: UserProgram): EditorGuideInfo {
       hasEmptySession = !cycleHasExercises(cycle);
       sessionsPerWeek = cycle.meta.sessionsPerWeek || program.meta.daysPerWeek || 1;
       if (weeks === 0) {
-        weeks = Math.max(1, cycle.meta.weeks || program.meta.weeks || 1);
+        // available-канон (как runtime/CSV/PDF): meta.weeks в пределах раскладки.
+        const cycleAvailable = expandCycleWeeks(cycle).length;
+        const declaredWeeks = Math.max(1, cycle.meta.weeks || program.meta.weeks || 4);
+        weeks = Math.max(1, Math.min(52, cycleAvailable > 0 ? Math.min(declaredWeeks, cycleAvailable) : declaredWeeks));
         sessions = sessionsPerWeek * weeks;
       }
     } else {

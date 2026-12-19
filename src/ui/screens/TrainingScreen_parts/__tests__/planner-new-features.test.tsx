@@ -335,6 +335,7 @@ describe('APK-safe контролы (без нативных select/checkbox)', 
       'ManualProgramWizard.tsx',
       'ManualUI.tsx',
       'ManualLibraryDrawer.tsx',
+      'editor-panels/summary.tsx',
     ];
     const offenders = files.filter((file) => {
       const text = readFileSync(`src/ui/screens/TrainingScreen_parts/${file}`, 'utf8');
@@ -386,6 +387,7 @@ describe('APK-safe контролы (без нативных select/checkbox)', 
       'ProgramEditorView.tsx',
       'ProgramEditorPanels.tsx',
       'BulkApplyCard.tsx',
+      'editor-panels/summary.tsx',
     ];
     const offenders = files.flatMap((file) => {
       const text = readFileSync(`${dir}/${file}`, 'utf8');

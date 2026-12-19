@@ -240,7 +240,12 @@ function hybridMergedUserWeeks(program: UserProgram): UserWeek[] {
   if (!cycleId) return bbWeeks;
   const cycle = getCycleById(cycleId);
   if (!cycle) return bbWeeks;
-  const totalWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? cycle.meta.weeks ?? program.meta.weeks ?? 4));
+  // available-канон: meta.weeks доверяем только в пределах раскладки цикла;
+  // явный weeksOverride не клампим к раскладке (только общий потолок 1..52).
+  const available = expandCycleWeeks(cycle).length;
+  const declared = Math.max(1, cycle.meta.weeks || program.meta.weeks || 4);
+  const fallback = available > 0 ? Math.min(declared, available) : declared;
+  const totalWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? fallback));
   const wm = hybrid.workMax;
   // hybrid.workMax называет становую «deadlift», lmsCycleToSchedule ждёт «dead».
   const plWeeks = lmsCycleUserWeeks(
