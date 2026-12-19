@@ -1048,18 +1048,26 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
       } catch {
         notifyFailed = true;
       }
-      // Фото веса лежат в отдельной IndexedDB — без их очистки «дневники» остаются не пустыми.
+      // Фото веса и фото прогресса отчётов лежат в IndexedDB — без их очистки данные остаются не пустыми.
       let photoFailed = false;
+      let reportPhotoFailed = false;
       try {
         const mod = await import('../../../engines/weight-photo-store');
         if (typeof mod.clearAllWeightPhotos === 'function') await mod.clearAllWeightPhotos();
       } catch {
         photoFailed = true;
       }
+      try {
+        const mod = await import('../../../engines/report-photo-store');
+        await mod.clearReportPhotos();
+      } catch {
+        reportPhotoFailed = true;
+      }
       // Честный тост: показываем ВСЕ частичные сбои, а не только первый.
       const failures: string[] = [];
       if (clearFailed) failures.push('часть ключей удалить не удалось');
       if (photoFailed) failures.push('фото веса удалить не удалось');
+      if (reportPhotoFailed) failures.push('фото отчётов удалить не удалось');
       if (notifyFailed) failures.push('напоминания отключить не удалось');
       if (failures.length > 0) {
         toastStore.warning(`Дневники очищены не полностью: ${failures.join('; ')}`);

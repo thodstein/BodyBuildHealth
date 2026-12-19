@@ -925,4 +925,44 @@ describe('wave23 review fixes', () => {
     const parsed = parseCoachNotes(serializeCoachNotes(store([note({ id: 'x', folderId: 'none' })])));
     expect(parsed.items[0].folderId).toBeNull();
   });
+
+  it('импорт заметок: reserved-id папки входящей (all/none) переименовывается и перепривязывает заметку', () => {
+    const currentFolders = addCoachNoteFolder(
+      emptyCoachNoteFolders(),
+      { name: 'Мои', color: 'green' },
+      { id: 'f1', now: NOW },
+    ).store;
+    const currentNotes = addCoachNote(
+      emptyCoachNotes(),
+      { title: 'Текущая', folderId: 'f1' },
+      { id: 'n1', now: NOW },
+    ).store;
+    const incomingFolders: CoachNoteFolderStore = {
+      version: 1,
+      items: [
+        { id: 'all', name: 'Служебная ALL', createdAt: NOW, updatedAt: NOW },
+        { id: 'none', name: 'Служебная NONE', createdAt: NOW, updatedAt: NOW },
+      ],
+    };
+    const incoming: CoachNote[] = [
+      note({ id: 'i1', title: 'Заметка из ALL', folderId: 'all' }),
+      note({ id: 'i2', title: 'Заметка из NONE', folderId: 'none' }),
+    ];
+    const res = mergeCoachNotesImport(currentNotes, incoming, { currentFolders, incomingFolders });
+    const folderIds = res.folders.items.map((f) => f.id);
+    expect(folderIds).not.toContain('all');
+    expect(folderIds).not.toContain('none');
+    expect(folderIds).toContain('f1');
+    const allFolder = res.folders.items.find((f) => f.name === 'Служебная ALL');
+    const noneFolder = res.folders.items.find((f) => f.name === 'Служебная NONE');
+    expect(allFolder?.id).toBeTruthy();
+    expect(allFolder!.id).not.toBe('all');
+    expect(noneFolder?.id).toBeTruthy();
+    expect(noneFolder!.id).not.toBe('none');
+    expect(res.store.items.find((n) => n.id === 'n1')?.folderId).toBe('f1');
+    expect(res.store.items.find((n) => n.id === 'i1')?.folderId).toBe(allFolder!.id);
+    expect(res.store.items.find((n) => n.id === 'i2')?.folderId).toBe(noneFolder!.id);
+    expect(res.added).toBe(2);
+    expect(res.duplicates).toBe(0);
+  });
 });

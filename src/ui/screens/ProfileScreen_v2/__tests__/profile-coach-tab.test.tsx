@@ -233,6 +233,38 @@ describe('разделы', () => {
     expect(athleteCards(container)[0].textContent).toContain('Питание');
   });
 
+  it('редактор разделов конкретного атлета: меняет только его набор, не глобальные и не других', () => {
+    seed(2);
+    const { container } = render(<ProfileCoachTab />);
+    const firstCard = athleteCards(container)[0];
+    fireEvent.click(firstCard.querySelector('[data-coach="edit"]') as HTMLElement);
+
+    const block = container.querySelector('[data-coach="athlete-sections"]') as HTMLElement;
+    expect(block).not.toBeNull();
+    expect(block.textContent).toContain('Разделы атлета');
+    const chip = block.querySelector('[data-coach="athlete-section"][data-section="nutrition"]') as HTMLButtonElement;
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    expect(chip.style.minHeight).toBe('44px');
+    fireEvent.click(chip);
+    expect(chip.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(container.querySelector('[data-coach="save"]') as HTMLElement);
+
+    const st = readCoachState(localStorage);
+    expect(st.sections).toContain('nutrition');
+    expect(st.athletes.find((a) => a.id === 'a1')?.sections).not.toContain('nutrition');
+    expect(st.athletes.find((a) => a.id === 'a2')?.sections).toContain('nutrition');
+    expect(st.athletes.find((a) => a.id === 'a1')?.sections).toHaveLength(COACH_SECTIONS.length - 1);
+    const cards = athleteCards(container);
+    expect(cards[0].textContent).not.toContain('Питание');
+    expect(cards[1].textContent).toContain('Питание');
+
+    // Повторное открытие показывает сохранённый индивидуальный набор.
+    fireEvent.click(cards[0].querySelector('[data-coach="edit"]') as HTMLElement);
+    expect(
+      container.querySelector('[data-coach="athlete-section"][data-section="nutrition"]')?.getAttribute('aria-pressed'),
+    ).toBe('false');
+  });
+
   it('подсказка говорит, что инструменты открываются отдельными экранами', () => {
     seed(0);
     const { container } = render(<ProfileCoachTab />);

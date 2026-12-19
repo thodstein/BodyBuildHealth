@@ -34,6 +34,7 @@ const nm = vi.hoisted(() => {
       quietStart?: string;
       quietEnd?: string;
     },
+    clearSnoozeFails: false,
   };
   const savePrefs = (p: {
     notes?: boolean;
@@ -95,12 +96,22 @@ const bm = vi.hoisted(() => ({
   jsDayToCapacitorWeekday: (d: number) => ((d + 1) % 7) + 1,
 }));
 
-vi.mock('../../core/notifications', () => nm);
+vi.mock('../../core/notifications', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../core/notifications')>();
+  return {
+    ...actual,
+    ...nm,
+    clearNotifySnooze: (key: string, storage?: Storage | null, nowMs?: number) =>
+      nm.state.clearSnoozeFails ? false : actual.clearNotifySnooze(key, storage, nowMs),
+  };
+});
 vi.mock('../../core/native-bridge', () => bm);
 
 import { ProfileSettingsTab } from '../screens/ProfileScreen_v2/ProfileSettingsTab';
 import { _resetProfileModuleStateForTests, getProfile } from '../../core/profile-manager';
 import { getDefaultSettings } from '../../core/types';
+import { NOTIFY_SNOOZE_KEY, noteSnoozeKey } from '../../core/notifications';
+import { addCoachNote, emptyCoachNotes, writeCoachNotes } from '../../engines/coach/coach-notes.engine';
 
 function seedProfile(notificationsEnabled: boolean) {
   const settings = getDefaultSettings();
@@ -126,6 +137,7 @@ beforeEach(async () => {
   nm.state.requestResult = 'granted';
   nm.state.syncResult = { scheduled: 0, platform: 'web', permission: 'granted' };
   nm.state.prefs = { version: 1, notes: false, tasks: false };
+  nm.state.clearSnoozeFails = false;
   nm.getNotifyCapability.mockClear();
   nm.requestNotifyPermission.mockClear();
   nm.sendTestNotification.mockReset().mockResolvedValue(true);
@@ -1186,5 +1198,69 @@ describe('надёжность отмены и применение префов
 
     await waitFor(() => expect(screen.getByText(/Не удалось снять старые напоминания/)).not.toBeNull());
     expect(screen.queryByText('Уведомления выключены')).toBeNull();
+  });
+});
+
+describe('смена глобального времени заметок — очистка осиротевших snooze', () => {
+  function localToday(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function seedNoteForSnooze(due: string) {
+    let notes = emptyCoachNotes();
+    notes = addCoachNote(
+      notes,
+      { title: 'Заметка со snooze', dueAt: due, remindTime: null },
+      { id: 'n1', now: '2026-12-19T10:00:00.000Z' },
+    ).store;
+    writeCoachNotes(localStorage, notes);
+  }
+
+  it('noteTime 08:00 → 04:00: старые time-keyed/чужие note-ключи снимаются, legacy и task-ключи живы', async () => {
+    seedProfile(true);
+    nm.state.capability = { platform: 'native', permission: 'granted', supported: true, background: true };
+    nm.state.prefs = { version: 1, notes: true, tasks: false, noteTime: '08:00' };
+    const due = localToday();
+    seedNoteForSnooze(due);
+    const future = Date.now() + 3_600_000;
+    const oldKey = noteSnoozeKey('n1', due, '08:00');
+    const legacy = noteSnoozeKey('n1', due);
+    const ghost = noteSnoozeKey('ghost', due, '08:00');
+    const taskKey = `task:t1:${due}:09:00`;
+    localStorage.setItem(
+      NOTIFY_SNOOZE_KEY,
+      JSON.stringify({ [oldKey]: future, [legacy]: future, [ghost]: future, [taskKey]: future }),
+    );
+    render(<ProfileSettingsTab initialSection="notifications" />);
+    const input = screen.getByLabelText('Время напоминания о заметке') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '04:00' } });
+
+    await waitFor(() => expect(nm.saveFeatureNotifyPrefsChecked).toHaveBeenCalled());
+    await waitFor(() => {
+      const raw = JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}') as Record<string, number>;
+      expect(raw[oldKey]).toBeUndefined();
+      expect(raw[ghost]).toBeUndefined();
+      expect(raw[legacy]).toBe(future);
+      expect(raw[taskKey]).toBe(future);
+    });
+  });
+
+  it('сбой clearNotifySnooze: честная ошибка, noteTime применён, старый ключ не удалён молча', async () => {
+    seedProfile(true);
+    nm.state.capability = { platform: 'native', permission: 'granted', supported: true, background: true };
+    nm.state.prefs = { version: 1, notes: true, tasks: false, noteTime: '08:00' };
+    nm.state.clearSnoozeFails = true;
+    const due = localToday();
+    seedNoteForSnooze(due);
+    const future = Date.now() + 3_600_000;
+    const oldKey = noteSnoozeKey('n1', due, '08:00');
+    localStorage.setItem(NOTIFY_SNOOZE_KEY, JSON.stringify({ [oldKey]: future }));
+    render(<ProfileSettingsTab initialSection="notifications" />);
+    fireEvent.change(screen.getByLabelText('Время напоминания о заметке'), { target: { value: '04:00' } });
+
+    await waitFor(() => expect(screen.getByText(/Не удалось убрать устаревшее отложенное напоминание/)).not.toBeNull());
+    const raw = JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}') as Record<string, number>;
+    expect(raw[oldKey]).toBe(future);
   });
 });

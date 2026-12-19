@@ -22,6 +22,10 @@ import { ProfileReportsTab } from '../ProfileReportsTab';
 import { applyReportTemplate } from '../report-templates';
 import { generateComprehensiveReportHTML } from '../../../../engines/comprehensive-report-html';
 import { localIsoDate, localIsoDateOffset } from '../../../../core/local-date';
+import { currentSpaceId } from '../../../../core/data-space';
+import { _setReportPhotoWriteModeForTests, reportPhotosMemoryStore } from '../../../../engines/report-photo-store';
+
+const savedPhotos = () => reportPhotosMemoryStore.get(currentSpaceId())?.photos ?? [];
 
 const XLSX: any = (XLSXNS as any).default || XLSXNS;
 
@@ -126,6 +130,8 @@ async function blobBytes(blob: Blob): Promise<Uint8Array> {
 
 beforeEach(() => {
   localStorage.clear();
+  reportPhotosMemoryStore.clear();
+  _setReportPhotoWriteModeForTests('ok');
   generateMock.mockReset();
   copyMock.mockReset();
   printMock.mockReset();
@@ -155,6 +161,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  _setReportPhotoWriteModeForTests('ok');
+  reportPhotosMemoryStore.clear();
 });
 
 describe('ReportsScreen — архив he_profile_reports', () => {
@@ -262,10 +270,11 @@ describe('ReportsScreen — ошибки, фото и снимок', () => {
     Object.defineProperty(input, 'files', { value: files, configurable: true });
     fireEvent.change(input);
     await waitFor(() => {
-      expect(JSON.parse(localStorage.getItem('he_progress_photos') || '[]')).toHaveLength(3);
+      expect(savedPhotos()).toHaveLength(3);
     });
-    const saved = JSON.parse(localStorage.getItem('he_progress_photos') || '[]') as Array<{ dataUrl: string }>;
-    const decoded = saved.map((p) => Buffer.from(p.dataUrl.split(',')[1] || '', 'base64').toString('utf8'));
+    // Фото живут в IndexedDB-хранилище, а не в localStorage.
+    expect(localStorage.getItem('he_progress_photos')).toBeNull();
+    const decoded = savedPhotos().map((p) => Buffer.from(p.dataUrl.split(',')[1] || '', 'base64').toString('utf8'));
     expect(decoded).toEqual(['one', 'two', 'three']);
   });
 
@@ -279,14 +288,13 @@ describe('ReportsScreen — ошибки, фото и снимок', () => {
     Object.defineProperty(input, 'files', { value: files, configurable: true });
     fireEvent.change(input);
     await waitFor(() => {
-      expect(JSON.parse(localStorage.getItem('he_progress_photos') || '[]')).toHaveLength(4);
+      expect(savedPhotos()).toHaveLength(4);
     });
-    const saved = JSON.parse(localStorage.getItem('he_progress_photos') || '[]') as Array<{ dataUrl: string }>;
-    const decoded = saved.map((p) => Buffer.from(p.dataUrl.split(',')[1] || '', 'base64').toString('utf8'));
+    const decoded = savedPhotos().map((p) => Buffer.from(p.dataUrl.split(',')[1] || '', 'base64').toString('utf8'));
     expect(decoded).toEqual(['one', 'two', 'three', 'four']);
   });
 
-  it('загруженное фото сжимается перед сохранением в localStorage', async () => {
+  it('загруженное фото сжимается перед сохранением в IndexedDB', async () => {
     compressMock.mockResolvedValueOnce('data:image/jpeg;base64,Y29tcHJlc3NlZA==');
     render(<ReportsScreen />);
     await screen.findByRole('button', { name: /PDF/ });
@@ -295,32 +303,28 @@ describe('ReportsScreen — ошибки, фото и снимок', () => {
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     fireEvent.change(input);
     await waitFor(() => {
-      expect(JSON.parse(localStorage.getItem('he_progress_photos') || '[]')).toHaveLength(1);
+      expect(savedPhotos()).toHaveLength(1);
     });
-    const saved = JSON.parse(localStorage.getItem('he_progress_photos') || '[]') as Array<{ dataUrl: string }>;
-    expect(saved[0].dataUrl).toBe('data:image/jpeg;base64,Y29tcHJlc3NlZA==');
+    expect(savedPhotos()[0].dataUrl).toBe('data:image/jpeg;base64,Y29tcHJlc3NlZA==');
     expect(compressMock).toHaveBeenCalledTimes(1);
     expect(String(compressMock.mock.calls[0][0])).toMatch(/^data:image\/png;base64,/);
   });
 
   it('переполнение квоты при сохранении фото показывает честную ошибку и не меняет список', async () => {
+    _setReportPhotoWriteModeForTests('throw');
     render(<ReportsScreen />);
     await screen.findByRole('button', { name: /PDF/ });
-    const originalSetItem = localStorage.setItem.bind(localStorage);
-    const setSpy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
-      if (key === 'he_progress_photos') throw new Error('QuotaExceededError');
-      originalSetItem(key, value);
-    });
     try {
       const input = document.querySelector('input[type="file"]') as HTMLInputElement;
       const file = new File(['one'], '1.png', { type: 'image/png' });
       Object.defineProperty(input, 'files', { value: [file], configurable: true });
       fireEvent.change(input);
       await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Не удалось сохранить фото'));
+      expect(savedPhotos()).toEqual([]);
       expect(localStorage.getItem('he_progress_photos')).toBeNull();
       expect(screen.getByText(/Нет фото/)).toBeTruthy();
     } finally {
-      setSpy.mockRestore();
+      _setReportPhotoWriteModeForTests('ok');
     }
   });
 
@@ -1170,24 +1174,20 @@ describe('ReportsScreen — квота архива, фото и снимок', 
     }
   });
 
-  it('молчаливая потеря фото (setItem без исключения) не показывает «Фото сохранены»', async () => {
+  it('молчаливая потеря фото (read-back не совпал) не показывает «Фото сохранены»', async () => {
+    _setReportPhotoWriteModeForTests('silent');
     render(<ReportsScreen />);
     await screen.findByRole('button', { name: /PDF/ });
-    const originalSetItem = localStorage.setItem.bind(localStorage);
-    const setSpy = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
-      if (key === 'he_progress_photos') return;
-      originalSetItem(key, value);
-    });
     try {
       const input = document.querySelector('input[type="file"]') as HTMLInputElement;
       const file = new File(['one'], '1.png', { type: 'image/png' });
       Object.defineProperty(input, 'files', { value: [file], configurable: true });
       fireEvent.change(input);
       await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Не удалось сохранить фото'));
-      expect(localStorage.getItem('he_progress_photos')).toBeNull();
+      expect(savedPhotos()).toEqual([]);
       expect(screen.getByText(/Нет фото/)).toBeTruthy();
     } finally {
-      setSpy.mockRestore();
+      _setReportPhotoWriteModeForTests('ok');
     }
   });
 
@@ -1200,7 +1200,7 @@ describe('ReportsScreen — квота архива, фото и снимок', 
     Object.defineProperty(input, 'files', { value: files, configurable: true });
     fireEvent.change(input);
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('превышен суммарный лимит'));
-    expect(localStorage.getItem('he_progress_photos')).toBeNull();
+    expect(savedPhotos()).toEqual([]);
     expect(screen.getByText(/Нет фото/)).toBeTruthy();
   });
 
@@ -1213,7 +1213,7 @@ describe('ReportsScreen — квота архива, фото и снимок', 
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     fireEvent.change(input);
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain('неподдерживаемый формат'));
-    expect(localStorage.getItem('he_progress_photos')).toBeNull();
+    expect(savedPhotos()).toEqual([]);
     expect(screen.getByText(/Нет фото/)).toBeTruthy();
   });
 });

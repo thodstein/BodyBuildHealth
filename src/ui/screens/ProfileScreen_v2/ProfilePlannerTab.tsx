@@ -69,21 +69,30 @@ import {
   COACH_TASK_DURATION_MAX,
   COACH_TASK_DURATION_MIN,
   COACH_TASK_DURATION_STEP,
-  COACH_TASK_LIST_LABELS,
   COACH_TASK_LISTS,
   COACH_TASK_NOTE_MAX,
   COACH_TASK_TITLE_MAX,
+  COACH_USER_LISTS_MAX,
+  COACH_LIST_NAME_MAX,
   COACH_WEEKDAY_LABELS,
   addCoachSubtask,
   addCoachFilter,
   addCoachTask,
+  addCoachUserList,
   buildCoachMonthGrid,
+  clearCoachTaskList,
   coachPlannerStats,
   coachQuadrant,
   coachQuickAddHints,
   coachRepeatLabel,
   coachSubtaskProgress,
   coachTaskList,
+  coachTaskListLabel,
+  readCoachUserLists,
+  removeCoachUserList,
+  renameCoachUserList,
+  writeCoachUserListsChecked,
+  type CoachUserListStore,
   coachTaskPriority,
   coachTaskRepeat,
   coachTaskSeriesIds,
@@ -137,6 +146,7 @@ import {
   type CoachTaskPriority,
 } from '../../../engines/coach/coach-planner.engine';
 import { coachTaskReminderKey } from '../../../engines/coach/coach-week.engine';
+import { speechSupport, speechSupportSync, startDictation, type DictationSession } from '../../../engines/note-speech';
 import {
   AGENDA_SOURCES,
   agendaSourceMeta,
@@ -164,6 +174,8 @@ const PLANNER_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
 const TASK_DEEPLINK_NOT_FOUND = 'Задача не найдена — возможно, удалена';
 /** Сколько результатов глобального поиска рисуем за раз: остальные — через уточнение запроса. */
 const SEARCH_RENDER_CAP = 200;
+/** Сколько ждём старт распознавания (разрешение микрофона/движок), прежде чем честно сказать «не вышло». */
+const QUICK_VOICE_START_TIMEOUT_MS = 30_000;
 /** Пресеты длительности тайм-блока в карточке задачи (минуты); null — без длительности. */
 const DURATION_PRESETS: readonly (number | null)[] = [null, 15, 30, 45, 60, 90, 120];
 
@@ -679,12 +691,29 @@ export const ProfilePlannerTab: React.FC<{
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [title, setTitle] = useState('');
   const [time, setTime] = useState('');
+  // Голосовой быстрый ввод задачи: распознанный текст дописывается в `title`,
+  // а NLP-разбор (`quick`) сам превращает «завтра 18:30» в дату/время.
+  const [voiceState, setVoiceState] = useState<'idle' | 'starting' | 'listening' | 'error'>('idle');
+  const [voiceInterim, setVoiceInterim] = useState('');
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [voiceSupported, setVoiceSupported] = useState(() => speechSupportSync().dictation !== 'none');
+  const voiceSessionRef = useRef<DictationSession | null>(null);
+  const voiceStartingRef = useRef(false);
   const [priority, setPriority] = useState<CoachTaskPriority>('none');
   const [repeat, setRepeat] = useState<CoachRepeat>('none');
   const [repeatDays, setRepeatDays] = useState<number[]>([]);
   const [repeatInterval, setRepeatInterval] = useState<number>(COACH_REPEAT_INTERVAL_DEFAULT);
   const [list, setList] = useState<CoachTaskList>('inbox');
   const [filterList, setFilterList] = useState<CoachTaskList | 'all'>('all');
+  // Пользовательские списки/проекты (встроенные остаются всегда).
+  const [userLists, setUserLists] = useState<CoachUserListStore>(() => readCoachUserLists(ls()));
+  const [listsOpen, setListsOpen] = useState(false);
+  const [listDraftName, setListDraftName] = useState('');
+  const [listRenameId, setListRenameId] = useState<string | null>(null);
+  const [listRenameName, setListRenameName] = useState('');
+  const [listDeleteId, setListDeleteId] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [listNotice, setListNotice] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   // TickTick-паритет: умные списки, теги, вид (список/канбан/матрица),
   // группировка и сортировка.
@@ -769,6 +798,19 @@ export const ProfilePlannerTab: React.FC<{
   const snoozeMap = useMemo<Record<string, number>>(() => readNotifySnooze(ls()), [snoozeMenuFor, refreshTick, store]);
 
   useEffect(() => {
+    let alive = true;
+    void speechSupport().then((next) => {
+      if (alive) setVoiceSupported(next.dictation !== 'none');
+    });
+    return () => {
+      alive = false;
+      // Уход с вкладки/размонтирование не оставляет микрофон включённым.
+      voiceSessionRef.current?.stop();
+      voiceSessionRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
     // Фокус — другой модуль мог изменить план/дневник: перечитываем поправки
     // времени и данные разделов. Событие storage (другая вкладка) — ещё и
     // сами задачи с фильтрами, иначе вкладки расходятся.
@@ -794,6 +836,7 @@ export const ProfilePlannerTab: React.FC<{
         setFilters(readCoachFilters(ls()));
         setFilterAthletes(readFilterAthletes(ls()));
         setSources(readAgendaSources(ls()));
+        setUserLists(readCoachUserLists(ls()));
       }
       setTimeOverrides(readAgendaTimeOverrides(ls()));
       setRefreshTick((t) => t + 1);
@@ -1269,8 +1312,11 @@ export const ProfilePlannerTab: React.FC<{
     // поиске по всем дням — по всей выдаче), иначе цифра на чипе не совпадает
     // с тем, что видно после нажатия. Текущий фильтр списка не учитываем —
     // иначе остальные чипы показывали бы 0 и переключить список было бы нельзя.
-    const out = { all: scopeFilteredByAttrs.length, inbox: 0, training: 0, health: 0, work: 0, personal: 0 };
-    for (const t of scopeFilteredByAttrs) out[coachTaskList(t)] += 1;
+    const out: Record<string, number> = { all: scopeFilteredByAttrs.length };
+    for (const t of scopeFilteredByAttrs) {
+      const id = coachTaskList(t);
+      out[id] = (out[id] ?? 0) + 1;
+    }
     return out;
   }, [scopeFilteredByAttrs]);
 
@@ -1610,7 +1656,177 @@ export const ProfilePlannerTab: React.FC<{
   const quickTargetDate =
     smart === 'today' || smart === 'next7' ? today : smart === 'tomorrow' ? shiftIsoDate(today, 1) : selected;
 
+  const toggleQuickVoice = () => {
+    setVoiceError(null);
+    if (voiceSessionRef.current) {
+      voiceSessionRef.current.stop();
+      voiceSessionRef.current = null;
+      setVoiceState('idle');
+      setVoiceInterim('');
+      return;
+    }
+    if (voiceStartingRef.current) return;
+    if (!voiceSupported) {
+      setVoiceState('error');
+      setVoiceError(
+        'Голосовой ввод здесь недоступен: распознавание речи не подключено — нет системного движка и поддержки в браузере. Напишите задачу текстом.',
+      );
+      return;
+    }
+    voiceStartingRef.current = true;
+    setVoiceState('starting');
+    let settled = false;
+    const watchdog = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      voiceStartingRef.current = false;
+      setVoiceState('error');
+      setVoiceError(
+        'Распознавание не запустилось за 30 секунд: микрофон не подтвердил запуск. Проверьте разрешение и нажмите ещё раз.',
+      );
+    }, QUICK_VOICE_START_TIMEOUT_MS);
+
+    void (async () => {
+      let reported = false;
+      const session = await startDictation({
+        lang: 'ru-RU',
+        onText: (text, final) => {
+          if (!final) {
+            setVoiceInterim(text);
+            return;
+          }
+          setVoiceInterim('');
+          setTitle((prev) => {
+            const base = prev.trimEnd();
+            return (base ? `${base} ${text}` : text).slice(0, COACH_TASK_TITLE_MAX);
+          });
+        },
+        onError: (message) => {
+          reported = true;
+          setVoiceState('error');
+          setVoiceError(message);
+        },
+        onEnd: () => {
+          voiceSessionRef.current = null;
+          setVoiceInterim('');
+          setVoiceState('idle');
+        },
+      });
+      clearTimeout(watchdog);
+      voiceStartingRef.current = false;
+      if (settled) {
+        session?.stop();
+        return;
+      }
+      settled = true;
+      if (!session) {
+        if (!reported) {
+          setVoiceState('error');
+          setVoiceError(
+            'Голосовой ввод здесь недоступен: распознавание речи не подключено — нет системного движка и поддержки в браузере. Напишите задачу текстом.',
+          );
+        }
+        return;
+      }
+      voiceSessionRef.current = session;
+      setVoiceState('listening');
+    })();
+  };
+
+  const allListIds: CoachTaskList[] = [...COACH_TASK_LISTS, ...userLists.items.map((l) => l.id)];
+  const listLabel = (id: CoachTaskList): string => coachTaskListLabel(id, userLists.items);
+  const listOptions = allListIds.map((id) => ({ value: id, label: listLabel(id) }));
+
+  const LIST_ERROR_TEXT: Record<string, string> = {
+    name: `Название списка пустое или длиннее ${COACH_LIST_NAME_MAX} символов.`,
+    duplicate: 'Список с таким названием уже есть (или совпадает со встроенным).',
+    limit: `Достигнут лимит ${COACH_USER_LISTS_MAX} своих списков — удалите лишний.`,
+    not_found: 'Список не найден — обновите страницу.',
+    quota: 'Не удалось сохранить список — проверьте свободное место.',
+  };
+
+  const persistUserLists = (nextStore: CoachUserListStore): boolean => {
+    const st = ls();
+    if (!st || !writeCoachUserListsChecked(st, nextStore)) {
+      setListError(LIST_ERROR_TEXT.quota);
+      return false;
+    }
+    setUserLists(readCoachUserLists(st));
+    return true;
+  };
+
+  const createUserList = () => {
+    setListNotice(null);
+    setListError(null);
+    const res = addCoachUserList(userLists, { name: listDraftName });
+    if (!res.ok || !res.list) {
+      setListError(LIST_ERROR_TEXT[res.error ?? 'name'] ?? LIST_ERROR_TEXT.name);
+      return;
+    }
+    if (!persistUserLists(res.store)) return;
+    setListDraftName('');
+    setListNotice(`Список «${res.list.name}» создан — выбирайте его в фильтре, карточке и быстром вводе.`);
+  };
+
+  const startRenameUserList = (l: CoachUserList) => {
+    setListRenameId(l.id);
+    setListRenameName(l.name);
+    setListError(null);
+    setListNotice(null);
+    setListDeleteId(null);
+  };
+
+  const commitRenameUserList = () => {
+    if (!listRenameId) return;
+    setListError(null);
+    const res = renameCoachUserList(userLists, listRenameId, listRenameName);
+    if (!res.ok || !res.list) {
+      setListError(LIST_ERROR_TEXT[res.error ?? 'name'] ?? LIST_ERROR_TEXT.name);
+      return;
+    }
+    if (!persistUserLists(res.store)) return;
+    setListNotice(`Список переименован в «${res.list.name}».`);
+    setListRenameId(null);
+    setListRenameName('');
+  };
+
+  const deleteUserList = (id: string) => {
+    setListError(null);
+    setListNotice(null);
+    const listName = userLists.items.find((l) => l.id === id)?.name ?? 'Список';
+    // Сначала возвращаем задачи списка во «Входящие» (checked-запись планёра),
+    // затем удаляем сам список. При сбое реестра откатываем планёр.
+    const plannerNext = clearCoachTaskList(store, id);
+    if (plannerNext !== store) {
+      if (!apply(plannerNext)) {
+        setListError(LIST_ERROR_TEXT.quota);
+        return;
+      }
+    }
+    const res = removeCoachUserList(userLists, id);
+    if (!res.ok) {
+      if (plannerNext !== store) apply(store);
+      setListError(LIST_ERROR_TEXT[res.error ?? 'not_found'] ?? LIST_ERROR_TEXT.not_found);
+      return;
+    }
+    if (!persistUserLists(res.store)) {
+      if (plannerNext !== store) apply(store);
+      return;
+    }
+    if (filterList === id) setFilterList('all');
+    if (list === id) setList('inbox');
+    setDraft((d) => (d && d.list === id ? { ...d, list: 'inbox' } : d));
+    setListDeleteId(null);
+    setListNotice(`Список «${listName}» удалён, его задачи перенесены во «Входящие».`);
+  };
+
   const add = () => {
+    if (voiceSessionRef.current) {
+      voiceSessionRef.current.stop();
+      voiceSessionRef.current = null;
+      setVoiceState('idle');
+      setVoiceInterim('');
+    }
     // Быстрый ввод: «завтра 18:30 #здоровье !высокий @работа» разбирается здесь.
     // Распознанное в строке важнее полей формы; форма — запасной вариант.
     const parsed = quick;
@@ -2475,7 +2691,7 @@ export const ProfilePlannerTab: React.FC<{
                     border: '1px solid rgba(99,102,241,0.35)',
                   }}
                 >
-                  {COACH_TASK_LIST_LABELS[coachTaskList(t)]}
+                  {listLabel(coachTaskList(t))}
                 </span>
               )}
               {coachTaskRepeat(t) !== 'none' && (
@@ -3152,7 +3368,7 @@ export const ProfilePlannerTab: React.FC<{
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
           {[
             { id: 'all' as const, label: 'Все', count: listChipCounts.all },
-            ...COACH_TASK_LISTS.map((id) => ({ id, label: COACH_TASK_LIST_LABELS[id], count: listChipCounts[id] })),
+            ...allListIds.map((id) => ({ id, label: listLabel(id), count: listChipCounts[id] ?? 0 })),
           ].map((chip) => {
             const active = filterList === chip.id;
             return (
@@ -3182,6 +3398,197 @@ export const ProfilePlannerTab: React.FC<{
             );
           })}
         </div>
+
+        <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            type="button"
+            data-planner="lists-toggle"
+            onClick={() => {
+              setListsOpen((v) => !v);
+              setListError(null);
+              setListNotice(null);
+              setListDeleteId(null);
+              setListRenameId(null);
+            }}
+            aria-expanded={listsOpen}
+            aria-label="Мои списки и проекты"
+            style={{ ...btn('ghost'), fontSize: 12 }}
+          >
+            {listsOpen ? 'Скрыть списки' : `＋ Списки (${userLists.items.length})`}
+          </button>
+        </div>
+
+        {listsOpen && (
+          <div
+            data-planner="lists-manager"
+            role="group"
+            aria-label="Пользовательские списки"
+            style={{
+              marginTop: 8,
+              padding: 10,
+              borderRadius: 12,
+              background: 'rgba(255,255,255,0.03)',
+              border: '1px solid rgba(255,255,255,0.10)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}>
+              Свои списки/проекты для задач. Встроенные списки остаются всегда; при удалении своего задачи переносятся
+              во «Входящие».
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <input
+                className="pf-input"
+                data-planner="list-new-name"
+                value={listDraftName}
+                onChange={(e) => setListDraftName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') createUserList();
+                }}
+                placeholder="Новый список: проект, курс, поездка…"
+                aria-label="Название нового списка"
+                maxLength={COACH_LIST_NAME_MAX}
+                style={{ ...inputStyle, flex: '1 1 180px', minWidth: 0 }}
+              />
+              <button
+                type="button"
+                data-planner="list-add"
+                onClick={createUserList}
+                disabled={!listDraftName.trim()}
+                style={{ ...btn('primary'), opacity: listDraftName.trim() ? 1 : 0.55 }}
+              >
+                Добавить список
+              </button>
+            </div>
+            {userLists.items.length === 0 && (
+              <div data-planner="lists-empty" style={{ fontSize: 11.5, color: colors.textSubtle }}>
+                Своих списков ещё нет. Создайте первый — он появится в фильтре, карточке задачи, канбане и быстром
+                вводе.
+              </div>
+            )}
+            {userLists.items.map((l) => (
+              <div
+                key={l.id}
+                data-planner="list-row"
+                data-list-id={l.id}
+                style={{
+                  display: 'flex',
+                  gap: 8,
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  padding: '6px 8px',
+                  borderRadius: 10,
+                  background: 'rgba(255,255,255,0.03)',
+                  border: '1px solid rgba(255,255,255,0.07)',
+                }}
+              >
+                {listRenameId === l.id ? (
+                  <>
+                    <input
+                      className="pf-input"
+                      data-planner="list-rename-input"
+                      value={listRenameName}
+                      onChange={(e) => setListRenameName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') commitRenameUserList();
+                        if (e.key === 'Escape') setListRenameId(null);
+                      }}
+                      aria-label={`Новое название списка ${l.name}`}
+                      maxLength={COACH_LIST_NAME_MAX}
+                      style={{ ...inputStyle, flex: '1 1 160px', minWidth: 0 }}
+                    />
+                    <button
+                      type="button"
+                      data-planner="list-rename-save"
+                      onClick={commitRenameUserList}
+                      style={btn('primary')}
+                    >
+                      Сохранить
+                    </button>
+                    <button
+                      type="button"
+                      data-planner="list-rename-cancel"
+                      onClick={() => setListRenameId(null)}
+                      style={btn('ghost')}
+                    >
+                      Отмена
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      style={{
+                        flex: '1 1 120px',
+                        minWidth: 0,
+                        fontSize: 12.5,
+                        fontWeight: 800,
+                        color: '#fff',
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      {l.name}
+                    </span>
+                    <button
+                      type="button"
+                      data-planner="list-rename"
+                      onClick={() => startRenameUserList(l)}
+                      aria-label={`Переименовать список ${l.name}`}
+                      style={{ ...btn('ghost'), minWidth: 44 }}
+                    >
+                      ✎
+                    </button>
+                    {listDeleteId === l.id ? (
+                      <>
+                        <button
+                          type="button"
+                          data-planner="list-delete-confirm"
+                          onClick={() => deleteUserList(l.id)}
+                          aria-label={`Подтвердить удаление списка ${l.name}`}
+                          style={{ ...btn('danger'), minWidth: 44 }}
+                        >
+                          Удалить
+                        </button>
+                        <button
+                          type="button"
+                          data-planner="list-delete-cancel"
+                          onClick={() => setListDeleteId(null)}
+                          style={btn('ghost')}
+                        >
+                          Отмена
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        data-planner="list-delete"
+                        onClick={() => {
+                          setListDeleteId(l.id);
+                          setListRenameId(null);
+                        }}
+                        aria-label={`Удалить список ${l.name}`}
+                        style={{ ...btn('ghost'), minWidth: 44 }}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            ))}
+            {(listError || listNotice) && (
+              <div
+                data-planner="lists-status"
+                role="status"
+                aria-live="polite"
+                style={{ fontSize: 11.5, lineHeight: 1.45, color: listError ? '#fecaca' : '#bbf7d0' }}
+              >
+                {listError ?? listNotice}
+              </div>
+            )}
+          </div>
+        )}
 
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
           <span style={{ fontSize: 10.5, color: colors.textSubtle }}>Атлет:</span>
@@ -3806,7 +4213,7 @@ export const ProfilePlannerTab: React.FC<{
             data-planner="kanban"
             style={{ display: 'flex', gap: 8, overflowX: 'auto', marginTop: 10, paddingBottom: 4 }}
           >
-            {COACH_TASK_LISTS.map((listId) => {
+            {allListIds.map((listId) => {
               const items = renderedTasks.filter((t) => coachTaskList(t) === listId);
               return (
                 <div
@@ -3836,7 +4243,7 @@ export const ProfilePlannerTab: React.FC<{
                       color: '#c7d2fe',
                     }}
                   >
-                    <span>{COACH_TASK_LIST_LABELS[listId]}</span>
+                    <span>{listLabel(listId)}</span>
                     <span style={{ color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}>{items.length}</span>
                   </div>
                   {items.length === 0 && (
@@ -4199,7 +4606,7 @@ export const ProfilePlannerTab: React.FC<{
                   onChange={(value) => setDraft((d) => (d ? { ...d, list: value as CoachTaskList } : d))}
                   ariaLabel="Список задачи в карточке"
                   plannerHook="detail-list"
-                  options={COACH_TASK_LISTS.map((l) => ({ value: l, label: COACH_TASK_LIST_LABELS[l] }))}
+                  options={listOptions}
                   style={{ flex: '0 0 auto' }}
                 />
                 <PlannerSelect
@@ -4886,19 +5293,81 @@ export const ProfilePlannerTab: React.FC<{
             gap: 8,
           }}
         >
-          <input
-            className="pf-input"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') add();
-            }}
-            placeholder={`Задача на ${fmtHuman(quickTargetDate)}`}
-            aria-label="Название задачи"
-            maxLength={COACH_TASK_TITLE_MAX}
-            data-planner="title"
-            style={{ ...inputStyle, width: '100%' }}
-          />
+          <div style={{ display: 'flex', gap: 8, alignItems: 'stretch', flexWrap: 'wrap' }}>
+            <input
+              className="pf-input"
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (voiceError) setVoiceError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') add();
+              }}
+              placeholder={`Задача на ${fmtHuman(quickTargetDate)}`}
+              aria-label="Название задачи"
+              maxLength={COACH_TASK_TITLE_MAX}
+              data-planner="title"
+              style={{ ...inputStyle, flex: '1 1 220px', minWidth: 0 }}
+            />
+            <button
+              type="button"
+              onClick={toggleQuickVoice}
+              data-planner="quick-voice"
+              data-voice-state={voiceState}
+              aria-label={
+                voiceState === 'listening'
+                  ? 'Остановить голосовой ввод задачи'
+                  : voiceState === 'starting'
+                    ? 'Запуск голосового ввода задачи'
+                    : 'Голосовой ввод задачи'
+              }
+              aria-pressed={voiceState === 'listening'}
+              title={
+                voiceSupported
+                  ? 'Скажите задачу: «завтра в 18:30 тренировка» — текст попадёт в поле и разберётся'
+                  : 'Голосовой ввод недоступен на этом устройстве'
+              }
+              disabled={voiceState === 'starting'}
+              style={{
+                ...btn('ghost'),
+                flex: '0 0 auto',
+                minWidth: 44,
+                minHeight: 44,
+                padding: '8px 12px',
+                fontSize: 18,
+                opacity: voiceSupported ? 1 : 0.58,
+              }}
+            >
+              {voiceState === 'listening' ? '⏹' : voiceState === 'starting' ? '…' : '🎤'}
+            </button>
+          </div>
+          {(voiceState !== 'idle' || voiceError) && (
+            <div
+              data-planner="quick-voice-status"
+              data-voice-state={voiceState}
+              role="status"
+              aria-live="polite"
+              style={{
+                fontSize: 11.5,
+                lineHeight: 1.45,
+                color: voiceState === 'error' ? '#fecaca' : '#bfdbfe',
+              }}
+            >
+              {voiceError ??
+                (voiceState === 'starting'
+                  ? 'Запрашиваю доступ к микрофону…'
+                  : voiceInterim
+                    ? `Слышу: ${voiceInterim}`
+                    : 'Слушаю… Скажите задачу — текст добавится в поле.')}
+            </div>
+          )}
+          {!voiceSupported && !voiceError && (
+            <div data-planner="quick-voice-hint" style={{ fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
+              Голосовой ввод здесь недоступен: распознавание речи не подключено. Напишите задачу текстом — NLP-разбор
+              дат, времени, повторов и тегов работает и так.
+            </div>
+          )}
           {quickHints.length > 0 && (
             <div data-planner="quick-hints" style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
               {quickHints.map((hint, index) => (
@@ -4950,7 +5419,7 @@ export const ProfilePlannerTab: React.FC<{
               onChange={(value) => setList(value as CoachTaskList)}
               ariaLabel="Список задачи"
               plannerHook="list"
-              options={COACH_TASK_LISTS.map((l) => ({ value: l, label: COACH_TASK_LIST_LABELS[l] }))}
+              options={listOptions}
               style={{ flex: '0 0 auto' }}
             />
             <PlannerSelect

@@ -15,10 +15,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 
-const notify = vi.hoisted(() => ({ queue: vi.fn() }));
+const notify = vi.hoisted(() => ({ queue: vi.fn(), clearFails: false }));
 vi.mock('../../../../core/notifications', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../core/notifications')>();
-  return { ...actual, queueDueNotificationSync: notify.queue };
+  return {
+    ...actual,
+    queueDueNotificationSync: notify.queue,
+    clearNotifySnooze: (...args: Parameters<typeof actual.clearNotifySnooze>) =>
+      notify.clearFails ? false : actual.clearNotifySnooze(...args),
+  };
 });
 
 import { ProfileNotesTab } from '../ProfileNotesTab';
@@ -106,6 +111,7 @@ beforeEach(() => {
     /* ignore */
   }
   notify.queue.mockClear();
+  notify.clearFails = false;
 });
 
 afterEach(() => {
@@ -451,5 +457,30 @@ describe('строка и snooze: своё время', () => {
     fireEvent.click(container.querySelector('[data-notes="save"]') as HTMLElement);
     expect(readNote('n1')?.title).toBe('Внешний заголовок');
     expect(readNote('n1')?.body).toBe('Внешний текст');
+  });
+
+  it('сбой очистки устаревшего snooze при смене срока: заметка сохранена, ошибка показана, ключ не удалён молча', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 10, 0, 0));
+    enableNotesNotifications();
+    const due = localDay(0);
+    const nextDue = localDay(1);
+    seedNotes([{ id: 'n1', title: 'Заметка', dueAt: due, remindTime: null }]);
+    const oldKey = noteSnoozeKey('n1', due, '09:00');
+    setNotifySnooze(oldKey, new Date(2026, 11, 15, 13, 0, 0, 0).getTime(), localStorage);
+    notify.clearFails = true;
+
+    const { container } = render(<ProfileNotesTab />);
+    fireEvent.click(container.querySelector('[data-note-id="n1"] [data-notes="edit"]') as HTMLElement);
+    fireEvent.change(container.querySelector('[data-notes="due"]') as HTMLInputElement, {
+      target: { value: nextDue },
+    });
+    fireEvent.click(container.querySelector('[data-notes="save"]') as HTMLElement);
+
+    expect(readNote('n1')?.dueAt).toBe(nextDue);
+    expect(container.querySelector('[data-notes="notice"]')?.textContent).toContain(
+      'Не удалось снять устаревшее отложенное напоминание',
+    );
+    expect(readNotifySnoozeRaw(localStorage)[oldKey]).toBe(new Date(2026, 11, 15, 13, 0, 0, 0).getTime());
   });
 });

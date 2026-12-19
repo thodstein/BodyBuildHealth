@@ -85,6 +85,26 @@ describe('shared layer WCAG', () => {
     expect(ratio(paint(light, 'accent-contrast', paper), paint(light, 'accent-2', paper))).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('THEME V2 :root не перекрывает light-токены, светлый фон и поверхности заданы', () => {
+    const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    // Поздний блок THEME V2 обязан быть скоуплен на тёмные темы.
+    expect(clean).not.toMatch(/(^|\})\s*:root\s*\{[^}]*--bg:\s*#050b16/);
+    expect(clean).toMatch(
+      /:root:not\(\[data-theme=['"]light['"]\]\):not\(\[data-apk-theme=['"]light['"]\]\)\s*\{[^}]*--bg:\s*#050b16/,
+    );
+    expect(clean).toMatch(/\[data-theme=['"]light['"]\] body\s*\{[^}]*#f5f5f7/);
+    expect(clean).toMatch(/\[data-theme=['"]light['"]\] \.tabs\s*\{[^}]*rgba\(255, 255, 255/);
+    // Симуляция каскада для html[data-theme='light']: :root без :not не матчится
+    // после скоупа, поэтому побеждают светлые значения из [data-theme='light'].
+    const lightOnly = { ...base, ...vars(block(css, '[data-theme="light"]')) };
+    expect(lightOnly['bg']).toBe('#f5f5f7');
+    expect(lightOnly['bg-primary']).toBe('#f5f5f7');
+    expect(lightOnly['text']).toBe('#1d1d1f');
+    expect(lightOnly['card-bg']).toBe('#ffffff');
+    expect(lightOnly['accent']).toBe('#006b45');
+    expect(lightOnly['accent-contrast']).toBe('#ffffff');
+  });
+
   it('APK light: токены из styles-native.css держат AA на светлом фоне', () => {
     const native = fs.readFileSync(path.join(process.cwd(), 'src', 'styles-native.css'), 'utf-8');
     const apkLight = vars(block(native, "html.app-native[data-apk-theme='light']"));

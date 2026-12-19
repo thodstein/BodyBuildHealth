@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { generateComprehensiveReport } from '../../engines/comprehensive-report.engine';
 import { generateComprehensiveReportHTML } from '../../engines/comprehensive-report-html';
+import { loadReportPhotosWithMigration, saveReportPhotos } from '../../engines/report-photo-store';
 import { ReportSparkline } from '../../ui/components/ReportSparkline';
 import { MetricCard } from '../../ui/components/MetricCard';
 import type { ComprehensiveReport, ProgressPhoto, ReportMetric } from '../../engines/comprehensive-report.engine';
@@ -35,7 +36,6 @@ import {
 } from './ProfileScreen_v2/report-export';
 
 const STORAGE_KEY = 'he_comprehensive_report_notes';
-const PHOTOS_KEY = 'he_progress_photos';
 const PROFILE_REPORTS_KEY = 'he_profile_reports';
 const PROFILE_REPORTS_MAX = 20;
 const REPORT_SNAPSHOT_MAX_CHARS = 60_000;
@@ -358,24 +358,7 @@ function readFileAsDataURL(file: File): Promise<string> {
   });
 }
 
-function readStoredProgressPhotos(): ProgressPhoto[] {
-  try {
-    const raw = localStorage.getItem(PHOTOS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (item): item is ProgressPhoto =>
-          !!item && typeof item === 'object' && typeof (item as ProgressPhoto).dataUrl === 'string',
-      )
-      .slice(-PROGRESS_PHOTOS_MAX);
-  } catch {
-    return [];
-  }
-}
-
-/** Сжать фото перед записью в localStorage; при недоступности canvas/ошибке — честный фолбэк на оригинал. */
+/** Сжать фото перед записью в IndexedDB; при недоступности canvas/ошибке — честный фолбэк на оригинал. */
 async function compressProgressPhoto(dataUrl: string): Promise<string> {
   try {
     const mod = await import('../../engines/note-media.engine');
@@ -456,8 +439,8 @@ export const ReportsScreen: React.FC = () => {
   });
   const userNotesRef = useRef(userNotes);
   userNotesRef.current = userNotes;
-  const [photos, setPhotos] = useState<ProgressPhoto[]>(() => readStoredProgressPhotos());
-  const photosRef = useRef<ProgressPhoto[]>(photos);
+  const [photos, setPhotos] = useState<ProgressPhoto[]>([]);
+  const photosRef = useRef<ProgressPhoto[]>([]);
   const reportRef = useRef<ComprehensiveReport | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [copyOutcome, setCopyOutcome] = useState<ApkShareOutcome | null>(null);
@@ -471,6 +454,26 @@ export const ReportsScreen: React.FC = () => {
   useEffect(() => {
     photosRef.current = photos;
   }, [photos]);
+  // Фото прогресса живут в IndexedDB (не в localStorage): читаем асинхронно,
+  // легаси-ключ `he_progress_photos` мигрируется один раз внутри загрузчика.
+  useEffect(() => {
+    let alive = true;
+    void loadReportPhotosWithMigration()
+      .then((list) => {
+        if (!alive) return;
+        // Пока читали IDB, пользователь мог успеть загрузить новые фото —
+        // не затираем их пустым/старым ответом.
+        if (photosRef.current.length > 0 && list.length === 0) return;
+        photosRef.current = list;
+        setPhotos(list);
+      })
+      .catch(() => {
+        /* IDB недоступна — фото просто пусты, отчёт строится без них */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
   useEffect(() => {
     reportRef.current = report;
   }, [report]);
@@ -706,13 +709,17 @@ export const ReportsScreen: React.FC = () => {
     setAttempt((n) => n + 1);
   }, [customFrom, customTo]);
 
-  const persistPhotos = useCallback((next: ProgressPhoto[]): boolean => {
+  const persistPhotos = useCallback(async (next: ProgressPhoto[]): Promise<boolean> => {
     const totalChars = next.reduce((sum, p) => sum + (typeof p.dataUrl === 'string' ? p.dataUrl.length : 0), 0);
     if (totalChars > PROGRESS_PHOTOS_TOTAL_DATA_URL_CHARS) {
       setIoStatus(PROGRESS_PHOTO_BUDGET_ERROR);
       return false;
     }
-    if (!safeSetItemWithReadBack(PHOTOS_KEY, JSON.stringify(next))) {
+    try {
+      // saveReportPhotos проверяет свободное место и делает read-back:
+      // молчаливая потеря записи/квота → исключение → честная ошибка ниже.
+      await saveReportPhotos(next);
+    } catch {
       setIoStatus(PROGRESS_PHOTO_STORE_ERROR);
       return false;
     }
@@ -785,7 +792,7 @@ export const ReportsScreen: React.FC = () => {
           setIoStatus(PROGRESS_PHOTO_BUDGET_ERROR);
           return;
         }
-        const saved = persistPhotos(updated);
+        const saved = await persistPhotos(updated);
         if (saved) {
           const notes: string[] = [];
           if (overflowCount > 0) {
@@ -809,7 +816,7 @@ export const ReportsScreen: React.FC = () => {
   const handleDeletePhoto = useCallback(
     (idx: number) => {
       const updated = photosRef.current.filter((_, i) => i !== idx);
-      persistPhotos(updated);
+      void persistPhotos(updated);
     },
     [persistPhotos],
   );
@@ -1266,8 +1273,8 @@ export const ReportsScreen: React.FC = () => {
               📷 Загрузить фото
             </button>
             <div style={{ fontSize: 10, color: colors.textMuted, marginTop: 6 }}>
-              До 4 фото; перед сохранением сжимаются (длинная сторона до 1600px), чтобы не переполнить память
-              устройства.
+              До 4 фото; перед сохранением сжимаются (длинная сторона до 1600px) и хранятся в IndexedDB устройства —
+              localStorage больше не раздувается base64.
             </div>
           </div>
         ) : (

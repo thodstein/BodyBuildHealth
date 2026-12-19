@@ -58,8 +58,8 @@ import { icsEscape, icsFoldLine, icsProperty, icsUnfold } from '../../../engines
 import {
   COACH_PLANNER_MAX,
   COACH_PRIORITY_LABELS,
-  COACH_TASK_LIST_LABELS,
   coachRepeatLabel,
+  coachTaskListLabel,
   coachTaskDuration,
   coachTaskList,
   coachTaskPriority,
@@ -68,7 +68,11 @@ import {
   coachTaskSubtasks,
   coachTaskTags,
   coachWeekdayIndex,
+  normalizeCoachRepeatCount,
+  normalizeCoachRepeatUntil,
   normalizeCoachTaskDuration,
+  normalizeCoachTaskLocation,
+  normalizeCoachTaskTimeZone,
   normalizeRepeat,
   normalizeRepeatDays,
   normalizeRepeatInterval,
@@ -190,9 +194,75 @@ function plannerRrule(task: CoachTask): string | null {
   }
 }
 
+const deviceTimeZone = (): string | null => {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return normalizeCoachTaskTimeZone(tz) ?? null;
+  } catch {
+    return null;
+  }
+};
+
+/** Момент из локальных даты/времени устройства (как их видит `new Date`). */
+function localTaskInstant(dateIso: string, time: string): Date | null {
+  const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateIso);
+  const hm = timeParts(time);
+  if (!date || !hm) return null;
+  const d = new Date(Number(date[1]), Number(date[2]) - 1, Number(date[3]), Number(hm[0]), Number(hm[1]), 0, 0);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** Настенные дата/время момента в указанном IANA-поясе. */
+function wallPartsInZone(instant: Date, timeZone: string): { dateCompact: string; timeCompact: string } | null {
+  try {
+    const fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    const parts = fmt.formatToParts(instant);
+    const num = (type: string): string => parts.find((p) => p.type === type)?.value ?? '';
+    const y = num('year');
+    const mo = num('month');
+    const d = num('day');
+    const h = num('hour');
+    const mi = num('minute');
+    const s = num('second');
+    if (![y, mo, d, h, mi, s].every((v) => /^\d+$/.test(v))) return null;
+    return { dateCompact: `${y}${mo}${d}`, timeCompact: `${h === '24' ? '00' : h}${mi}${s}` };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * UNTIL для RRULE: COUNT приоритетнее (RFC 5545 запрещает оба сразу).
+ * Для DTSTART с TZID UNTIL обязан быть UTC (`Z`); для плавающего — местный.
+ */
+function plannerRuleLimit(task: CoachTask, allDay: boolean, tz: string | null): string | null {
+  const count = normalizeCoachRepeatCount(task.repeatCount);
+  if (count !== undefined) return `COUNT=${count}`;
+  const until = normalizeCoachRepeatUntil(task.repeatUntil);
+  if (!until) return null;
+  if (allDay) return `UNTIL=${until.slice(0, 10).replace(/-/g, '')}`;
+  const dateIso = until.slice(0, 10);
+  const time = until.length >= 16 ? until.slice(11, 16) : '23:59';
+  if (tz) {
+    const instant = localTaskInstant(dateIso, time);
+    if (instant) return `UNTIL=${utcStamp(instant)}`;
+  }
+  return `UNTIL=${isoCompact(dateIso)}T${time.replace(':', '')}00`;
+}
+
 /** Минимальный ICS-календарь задач (RFC 5545): VEVENT + VALARM, CRLF. */
 export function buildPlannerIcs(store: CoachPlannerStore, now: Date = new Date()): string {
   const stamp = utcStamp(now);
+  const tzDevice = deviceTimeZone();
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -200,23 +270,38 @@ export function buildPlannerIcs(store: CoachPlannerStore, now: Date = new Date()
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     icsProperty('X-WR-CALNAME', 'Планёр задач'),
+    ...(tzDevice ? [`X-WR-TIMEZONE:${tzDevice}`] : []),
   ];
   for (const task of store.items) {
     const dateCompact = isoCompact(task.date);
     if (!dateCompact) continue;
     const time = timeParts(task.time);
     const reminder = timeParts(task.reminder);
+    const taskTz = time ? (normalizeCoachTaskTimeZone(task.timeZone) ?? null) : null;
     lines.push('BEGIN:VEVENT', icsProperty('UID', icsUid(task.id)), `DTSTAMP:${stamp}`);
     if (time) {
       const durationMin = coachTaskDuration(task) ?? DEFAULT_TIMED_DURATION_MIN;
-      lines.push(`DTSTART:${dateCompact}T${time[0]}${time[1]}00`, `DURATION:PT${durationMin}M`);
+      if (taskTz) {
+        const instant = localTaskInstant(task.date, `${time[0]}:${time[1]}`);
+        const wall = instant ? wallPartsInZone(instant, taskTz) : null;
+        if (wall) {
+          lines.push(`DTSTART;TZID=${taskTz}:${wall.dateCompact}T${wall.timeCompact}`, `DURATION:PT${durationMin}M`);
+        } else {
+          lines.push(`DTSTART:${dateCompact}T${time[0]}${time[1]}00`, `DURATION:PT${durationMin}M`);
+        }
+      } else {
+        lines.push(`DTSTART:${dateCompact}T${time[0]}${time[1]}00`, `DURATION:PT${durationMin}M`);
+      }
     } else {
       const next = isoCompact(shiftIsoDate(task.date, 1)) ?? dateCompact;
       lines.push(`DTSTART;VALUE=DATE:${dateCompact}`, `DTEND;VALUE=DATE:${next}`);
     }
     // RRULE не экранируем: `;` и `,` здесь разделители правила, а не текст.
-    const rrule = plannerRrule(task);
-    if (rrule) lines.push(`RRULE:${rrule}`);
+    const baseRrule = plannerRrule(task);
+    if (baseRrule) {
+      const limit = plannerRuleLimit(task, !time, taskTz);
+      lines.push(`RRULE:${limit ? `${baseRrule};${limit}` : baseRrule}`);
+    }
     lines.push(icsProperty('SUMMARY', task.title));
     // Машиночитаемые метаданные планёра: DESCRIPTION ниже остаётся
     // человекочитаемым для внешних календарей, а свои файлы восстанавливают
@@ -228,7 +313,7 @@ export function buildPlannerIcs(store: CoachPlannerStore, now: Date = new Date()
     const list = coachTaskList(task);
     if (list !== 'inbox') {
       lines.push(icsProperty('X-BBH-LIST', list));
-      desc.push(`Список: ${COACH_TASK_LIST_LABELS[list]}`);
+      desc.push(`Список: ${coachTaskListLabel(list)}`);
     }
     const priority = coachTaskPriority(task);
     if (priority !== 'none') {
@@ -253,7 +338,17 @@ export function buildPlannerIcs(store: CoachPlannerStore, now: Date = new Date()
       } else if (repeat === 'custom') {
         lines.push(icsProperty('X-BBH-REPEAT-INTERVAL', customRepeatInterval(task)));
       }
+      const repeatCount = normalizeCoachRepeatCount(task.repeatCount);
+      if (repeatCount !== undefined) lines.push(icsProperty('X-BBH-REPEAT-COUNT', repeatCount));
+      const repeatUntil = normalizeCoachRepeatUntil(task.repeatUntil);
+      if (repeatUntil) lines.push(icsProperty('X-BBH-REPEAT-UNTIL', repeatUntil));
       desc.push(`Повтор: ${coachRepeatLabel(task)}`);
+    }
+    if (time && taskTz) lines.push(icsProperty('X-BBH-TZID', taskTz));
+    const location = normalizeCoachTaskLocation(task.location);
+    if (location) {
+      lines.push(icsProperty('LOCATION', location));
+      desc.push(`Место: ${location}`);
     }
     const subtasks = coachTaskSubtasks(task);
     if (subtasks.length > 0) {
@@ -609,21 +704,25 @@ function parseIcsLine(line: string): { name: string; params: string; value: stri
   return { name, value, params: semi >= 0 ? left.slice(semi + 1) : '' };
 }
 
-/** VEVENT-блоки без вложенных VALARM (их DESCRIPTION — не заметка задачи). */
-function extractIcsEventBlocks(unfolded: string): string[][] {
-  const blocks: string[][] = [];
+/** VEVENT/VTODO-блоки без вложенных VALARM (их DESCRIPTION — не заметка задачи). */
+function extractIcsEventBlocks(unfolded: string): Array<{ lines: string[]; todo: boolean }> {
+  const blocks: Array<{ lines: string[]; todo: boolean }> = [];
   let current: string[] | null = null;
+  let todo = false;
+  let endToken = 'END:VEVENT';
   let inAlarm = false;
   for (const rawLine of unfolded.split(/\r?\n/)) {
     const line = rawLine.trimEnd();
     const upper = line.trim().toUpperCase();
-    if (upper === 'BEGIN:VEVENT') {
+    if (upper === 'BEGIN:VEVENT' || upper === 'BEGIN:VTODO') {
       current = [];
+      todo = upper === 'BEGIN:VTODO';
+      endToken = todo ? 'END:VTODO' : 'END:VEVENT';
       inAlarm = false;
       continue;
     }
-    if (upper === 'END:VEVENT') {
-      if (current) blocks.push(current);
+    if (upper === endToken) {
+      if (current) blocks.push({ lines: current, todo });
       current = null;
       inAlarm = false;
       continue;
@@ -648,10 +747,56 @@ function extractIcsEventBlocks(unfolded: string): string[][] {
  * Ограничения, которых модель не умеет хранить, не теряются молча: они
  * возвращаются в `notes` и дописываются в заметку внешней задачи.
  */
+/**
+ * UNTIL: `YYYYMMDD` (дата), `YYYYMMDDTHHMMSS` (плавающее локальное) или
+ * `...Z`/`±HHMM` (момент → локальное время устройства). Возвращает
+ * `YYYY-MM-DD` / `YYYY-MM-DDTHH:MM`, которые хранит модель.
+ */
+function parseIcsUntil(value: string | undefined): string | undefined {
+  const raw = String(value ?? '')
+    .trim()
+    .toUpperCase();
+  if (!raw) return undefined;
+  const dateOnly = /^(\d{4})(\d{2})(\d{2})$/.exec(raw);
+  if (dateOnly) {
+    const iso = `${dateOnly[1]}-${dateOnly[2]}-${dateOnly[3]}`;
+    return isIsoDate(iso) ? iso : undefined;
+  }
+  const dateTime = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z|[+-]\d{2}:?\d{2})?$/.exec(raw);
+  if (!dateTime) return undefined;
+  const iso = `${dateTime[1]}-${dateTime[2]}-${dateTime[3]}`;
+  const time = `${dateTime[4]}:${dateTime[5]}`;
+  if (!isIsoDate(iso) || Number(dateTime[4]) > 23 || Number(dateTime[5]) > 59) return undefined;
+  const wallMs = utcMsOfWallParts(
+    Number(dateTime[1]),
+    Number(dateTime[2]),
+    Number(dateTime[3]),
+    Number(dateTime[4]),
+    Number(dateTime[5]),
+    dateTime[6] ? Number(dateTime[6]) : 0,
+  );
+  if (wallMs === null) return undefined;
+  const suffix = dateTime[7] ?? '';
+  if (!suffix) return `${iso}T${time}`;
+  let utcMs = wallMs;
+  if (suffix !== 'Z') {
+    const off = /^([+-])(\d{2}):?(\d{2})$/.exec(suffix);
+    if (!off) return undefined;
+    const oh = Number(off[2]);
+    const om = Number(off[3]);
+    if (oh > 23 || om > 59) return undefined;
+    utcMs = wallMs - (off[1] === '+' ? 1 : -1) * (oh * 60 + om) * 60_000;
+  }
+  const local = new Date(utcMs);
+  return `${localIsoDate(local)}T${localTimeOf(local)}`;
+}
+
 function parseIcsRrule(value: string | undefined): {
   repeat: CoachRepeat;
   repeatDays?: number[];
   repeatInterval?: number;
+  repeatCount?: number;
+  repeatUntil?: string;
   notes: string[];
 } {
   if (!value) return { repeat: 'none', notes: [] };
@@ -718,8 +863,17 @@ function parseIcsRrule(value: string | undefined): {
       result = { repeat: 'none' };
       break;
   }
-  if (result.repeat !== 'none' && (parts.has('COUNT') || parts.has('UNTIL'))) {
-    notes.push('Повтор ограничен (COUNT/UNTIL) — серия импортирована без ограничения.');
+  if (result.repeat !== 'none') {
+    const countRaw = parts.get('COUNT');
+    const repeatCount =
+      countRaw !== undefined && /^\d+$/.test(countRaw) ? normalizeCoachRepeatCount(Number(countRaw)) : undefined;
+    const repeatUntil = parts.has('UNTIL') ? parseIcsUntil(parts.get('UNTIL')) : undefined;
+    return {
+      ...result,
+      ...(repeatCount !== undefined ? { repeatCount } : {}),
+      ...(repeatUntil ? { repeatUntil } : {}),
+      notes,
+    };
   }
   return { ...result, notes };
 }
@@ -767,7 +921,7 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
   }
   const blocks = extractIcsEventBlocks(unfolded);
   if (blocks.length === 0) {
-    return { ok: false, error: 'В файле календаря нет событий (VEVENT) для импорта.' };
+    return { ok: false, error: 'В файле календаря нет событий (VEVENT/VTODO) для импорта.' };
   }
   const used = new Set<string>();
   const rows: Array<Record<string, unknown>> = [];
@@ -775,7 +929,8 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
     const props = new Map<string, { value: string; params: string }>();
     // CATEGORIES может встречаться несколько раз — копим все значения.
     const categories: string[] = [];
-    for (const line of block) {
+    const lines = block.lines;
+    for (const line of lines) {
       const parsedLine = parseIcsLine(line);
       if (!parsedLine) continue;
       if (parsedLine.name === 'CATEGORIES') categories.push(parsedLine.value);
@@ -784,10 +939,14 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
           parsedLine.name === 'DESCRIPTION' ||
           parsedLine.name === 'DTSTART' ||
           // DTEND/DURATION нужны для durationMin тайм-блока; STATUS — для
-          // пропуска отменённых событий.
+          // пропуска отменённых событий и VTODO COMPLETED; DUE — дата VTODO.
           parsedLine.name === 'DTEND' ||
+          parsedLine.name === 'DUE' ||
           parsedLine.name === 'DURATION' ||
           parsedLine.name === 'STATUS' ||
+          parsedLine.name === 'LOCATION' ||
+          parsedLine.name === 'PRIORITY' ||
+          parsedLine.name === 'PERCENT-COMPLETE' ||
           parsedLine.name === 'UID' ||
           parsedLine.name === 'RRULE' ||
           parsedLine.name.startsWith('X-BBH-')) &&
@@ -797,7 +956,8 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
       }
     }
     // Отменённое событие — не активная задача: пропускаем (попадёт в skipped).
-    if ((props.get('STATUS')?.value ?? '').trim().toUpperCase() === 'CANCELLED') return;
+    const statusUp = (props.get('STATUS')?.value ?? '').trim().toUpperCase();
+    if (statusUp === 'CANCELLED') return;
     const propValue = (name: string): string | undefined => props.get(name)?.value;
     const ownMeta = (name: string): string | undefined => {
       const raw = propValue(name);
@@ -805,7 +965,11 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
     };
     const ownFile = [...props.keys()].some((name) => name.startsWith('X-BBH-'));
     const summary = icsUnescape(propValue('SUMMARY') ?? '').trim();
-    const dt = parseIcsDateValue(propValue('DTSTART') ?? '', props.get('DTSTART')?.params ?? '');
+    const dtStartProps = props.get('DTSTART');
+    const dtDueProps = props.get('DUE');
+    const dt =
+      parseIcsDateValue(propValue('DTSTART') ?? '', dtStartProps?.params ?? '') ??
+      (block.todo ? parseIcsDateValue(propValue('DUE') ?? '', dtDueProps?.params ?? '') : null);
     // Длительность — только у событий со временем: валидный DURATION
     // приоритетнее разницы DTEND − DTSTART; всё-время-дня игнорирует оба.
     const durationMin = dt?.time
@@ -813,6 +977,19 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
         parseIcsDtendMinutes(dt, parseIcsDateValue(propValue('DTEND') ?? '', props.get('DTEND')?.params ?? '')))
       : undefined;
     const rule = parseIcsRrule(propValue('RRULE'));
+    const tzParam = dt?.time ? parseTzidParam(dtStartProps?.params ?? '') : null;
+    const tzForTask = tzParam && normalizeCoachTaskTimeZone(tzParam) ? tzParam : null;
+    const locationRaw = propValue('LOCATION');
+    const location = locationRaw !== undefined ? normalizeCoachTaskLocation(icsUnescape(locationRaw)) : undefined;
+    const externalPriorityRaw = Number.parseInt((propValue('PRIORITY') ?? '').trim(), 10);
+    const externalPriority =
+      Number.isFinite(externalPriorityRaw) && externalPriorityRaw >= 1 && externalPriorityRaw <= 4
+        ? 'high'
+        : externalPriorityRaw === 5
+          ? 'medium'
+          : externalPriorityRaw >= 6 && externalPriorityRaw <= 9
+            ? 'low'
+            : undefined;
     let note: string;
     let repeat: CoachRepeat = 'none';
     let repeatDays: number[] | undefined;
@@ -842,10 +1019,24 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
       if (list !== undefined) extra.list = list.trim();
       const athlete = ownMeta('X-BBH-ATHLETE');
       if (athlete !== undefined) extra.athleteId = athlete;
-      if (isTruthyFlag(ownMeta('X-BBH-DONE'))) extra.done = true;
+      if (isTruthyFlag(ownMeta('X-BBH-DONE')) || statusUp === 'COMPLETED') extra.done = true;
       const reminder = ownMeta('X-BBH-REMINDER');
       if (reminder !== undefined) extra.reminder = reminder.trim();
       if (isTruthyFlag(ownMeta('X-BBH-PINNED'))) extra.pinned = true;
+      if (location) extra.location = location;
+      const ownCount = ownMeta('X-BBH-REPEAT-COUNT');
+      const repeatCountOwn =
+        ownCount !== undefined && /^\d+$/.test(ownCount.trim())
+          ? normalizeCoachRepeatCount(Number(ownCount.trim()))
+          : rule.repeatCount;
+      if (repeat !== 'none' && repeatCountOwn !== undefined) extra.repeatCount = repeatCountOwn;
+      const ownUntil = ownMeta('X-BBH-REPEAT-UNTIL');
+      const repeatUntilOwn = ownUntil !== undefined ? normalizeCoachRepeatUntil(ownUntil) : rule.repeatUntil;
+      if (repeat !== 'none' && repeatUntilOwn) extra.repeatUntil = repeatUntilOwn;
+      const ownTz = ownMeta('X-BBH-TZID');
+      const timeZoneOwn =
+        (ownTz !== undefined ? normalizeCoachTaskTimeZone(ownTz) : undefined) ?? tzForTask ?? undefined;
+      if (dt?.time && timeZoneOwn) extra.timeZone = timeZoneOwn;
       const order = ownMeta('X-BBH-ORDER');
       if (order !== undefined) {
         const parsedOrder = Number(order.trim());
@@ -878,6 +1069,12 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
       }
       const categoryTags = parseIcsCategories(categories);
       if (categoryTags.length > 0) extra.tags = categoryTags;
+      if (repeat !== 'none' && rule.repeatCount !== undefined) extra.repeatCount = rule.repeatCount;
+      if (repeat !== 'none' && rule.repeatUntil) extra.repeatUntil = rule.repeatUntil;
+      if (dt?.time && tzForTask) extra.timeZone = tzForTask;
+      if (location) extra.location = location;
+      if (externalPriority) extra.priority = externalPriority;
+      if (statusUp === 'COMPLETED' || (propValue('PERCENT-COMPLETE') ?? '').trim() === '100') extra.done = true;
     }
     const uid = (propValue('UID') ?? '').trim();
     // 1) Новый обратимый UID `planner-<safe>-~<encodeURIComponent(id)>@…`.
@@ -1022,6 +1219,10 @@ function taskFingerprint(t: CoachTask): string {
     (t.subtasks ?? []).map((s) => [s.title, s.done === true]),
     t.pinned === true,
     t.reminder ?? null,
+    t.location ?? null,
+    t.repeatCount ?? null,
+    t.repeatUntil ?? null,
+    t.timeZone ?? null,
   ]);
 }
 

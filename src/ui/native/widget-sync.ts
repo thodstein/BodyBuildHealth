@@ -94,6 +94,12 @@ import {
 } from '../../engines/coach/coach-planner.engine';
 import { coachTaskReminderKey } from '../../engines/coach/coach-week.engine';
 import {
+  collectAgenda,
+  readAgendaSources,
+  type AgendaSourceId,
+  type CoachAgendaEvent,
+} from '../../engines/coach/coach-agenda.engine';
+import {
   clearNotifySnooze,
   coachSnoozeKey,
   queueDueNotificationSync,
@@ -920,6 +926,50 @@ function pharmaCalendarItems(from: string, to: string): CalendarEventItem[] {
   return out;
 }
 
+/**
+ * Нативный календарь знает 4 вида-фильтра (Дела/Трени/БАДы/Фарма). Полная
+ * агенда (`collectAgenda`) отдаёт 12 источников — раскладываем их по этим
+ * группам; интерактивно отмечать (`kind=task`) можно только личные задачи.
+ */
+function calendarKindForSource(source: AgendaSourceId): CalendarEventKind {
+  switch (source) {
+    case 'training':
+    case 'cardio':
+      return 'training';
+    case 'injections':
+    case 'pharma_shop':
+      return 'pharma';
+    case 'supplements':
+    case 'lifestyle':
+    case 'meals':
+    case 'food_shop':
+    case 'supp_shop':
+    case 'labs':
+    case 'weigh':
+    case 'habits':
+      return 'supp';
+    default:
+      return 'supp';
+  }
+}
+
+function agendaCalendarItems(today: string): CalendarEventItem[] {
+  const from = addDaysIso(today, -90);
+  const to = addDaysIso(today, 365);
+  const storage = localStorageRef();
+  const sources = readAgendaSources(storage);
+  const events = collectAgenda(storage, { from, to, today, sources });
+  return events.map((ev) => ({
+    id: ev.id,
+    date: ev.date,
+    title: (ev.detail ? `${ev.title} · ${ev.detail}` : ev.title).slice(0, 120),
+    time: ev.time || '',
+    done: ev.done,
+    priority: ev.source === 'injections' || ev.source === 'pharma_shop' ? 'high' : 'none',
+    kind: calendarKindForSource(ev.source),
+  }));
+}
+
 export function collectCalendar(): {
   date: string;
   dateLabel: string;
@@ -961,20 +1011,43 @@ export function collectCalendar(): {
       kind: 'task',
     });
   }
+  // Единая агенда: те же источники, что в планёре/календаре приложения, с
+  // учётом включённых пользователем источников и правок времени событий.
+  let agendaAdded = 0;
   try {
-    merged.push(...trainingCalendarItems(addDaysIso(today, -90), addDaysIso(today, 365), playedDates));
+    const agenda = agendaCalendarItems(today);
+    // Ежедневные потоки (БАДы/еда/привычки/взвешивание/закупки) не тянем на
+    // весь год — иначе они вытеснят задачи и тренировки из капа виджета.
+    const recurring = new Set([
+      'agenda:supplements:',
+      'agenda:lifestyle:',
+      'agenda:meals:',
+      'agenda:food_shop:',
+      'agenda:supp_shop:',
+      'agenda:weigh:',
+      'agenda:habits:',
+    ]);
+    const recurringFrom = addDaysIso(today, -30);
+    const recurringTo = addDaysIso(today, 14);
+    for (const item of agenda) {
+      const isRecurring = [...recurring].some((prefix) => item.id.startsWith(prefix));
+      if (isRecurring && (item.date < recurringFrom || item.date > recurringTo)) continue;
+      merged.push(item);
+      agendaAdded += 1;
+    }
+  } catch {
+    /* агенда — дополнительный слой; личные задачи уже в списке */
+  }
+  // Совместимость: если план тренировок ещё не сохранён (у агенды нет дней),
+  // но в профиле включён график тренировок — рисуем дни по графику, как раньше.
+  try {
+    const enabledSources = safe(() => readAgendaSources(localStorageRef()), [] as AgendaSourceId[]);
+    const hasAgendaTraining = merged.some((it) => it.kind === 'training' && it.id.startsWith('agenda:training:'));
+    if (agendaAdded === 0 && !hasAgendaTraining && enabledSources.includes('training')) {
+      merged.push(...trainingCalendarItems(addDaysIso(today, -90), addDaysIso(today, 365), playedDates));
+    }
   } catch {
     /* график тренировок — дополнительный слой */
-  }
-  try {
-    merged.push(...supplementCalendarItems(today));
-  } catch {
-    /* БАДы — дополнительный слой */
-  }
-  try {
-    merged.push(...pharmaCalendarItems(addDaysIso(today, -90), addDaysIso(today, 365)));
-  } catch {
-    /* фарма — дополнительный слой */
   }
   merged.sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? -1 : 1;

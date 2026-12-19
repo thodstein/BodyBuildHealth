@@ -43,9 +43,10 @@ function tgUserId(): string | null {
 }
 
 /**
- * REST-запросы к link_codes через fetch (как в cloud-kv.SupabaseKvTransport):
- * без тяжёлого Supabase-клиента в профильном чанке. Заголовки/семантика те же:
- * apikey + Bearer anon, x-user-token только там, где он нужен (insert).
+ * Запросы к link_codes через fetch (как в cloud-kv.SupabaseKvTransport):
+ * без тяжёлого Supabase-клиента в профильном чанке. INSERT — напрямую в таблицу
+ * с x-user-token владельца; погашение/отзыв — только через RPC claim_link_code /
+ * revoke_link_code (прямые SELECT/UPDATE/DELETE для anon закрыты RLS).
  */
 function restHeaders(userToken?: string, extra: Record<string, string> = {}): Record<string, string> {
   return {
@@ -58,6 +59,15 @@ function restHeaders(userToken?: string, extra: Record<string, string> = {}): Re
 
 function linkCodesUrl(params?: Record<string, string>): string {
   return `${SUPABASE_URL}/rest/v1/link_codes${params ? `?${new URLSearchParams(params).toString()}` : ''}`;
+}
+
+/**
+ * RPC-функции link_codes (20261220_link_codes_rls_hardening.sql): прямые
+ * SELECT/UPDATE/DELETE для anon отозваны — погашение и отзыв идут только
+ * через SECURITY DEFINER, чтобы нельзя было перечислить живые коды.
+ */
+function linkCodesRpcUrl(fn: 'claim_link_code' | 'revoke_link_code'): string {
+  return `${SUPABASE_URL}/rest/v1/rpc/${fn}`;
 }
 
 /** Текст ошибки PostgREST (как error.message) или HTTP-статус. */
@@ -206,9 +216,13 @@ export const SyncLinkSection: React.FC = () => {
   const revokeCode = async () => {
     if (!code) return;
     try {
-      const resp = await fetch(linkCodesUrl({ code: `eq.${code}` }), {
-        method: 'DELETE',
-        headers: restHeaders(),
+      const tgId = tgUserId();
+      if (!tgId) throw new Error('Откройте приложение через Telegram-бота');
+      const tgToken = await deriveSyncToken(tgId);
+      const resp = await fetch(linkCodesRpcUrl('revoke_link_code'), {
+        method: 'POST',
+        headers: restHeaders(tgToken, { 'Content-Type': 'application/json', Accept: 'application/json' }),
+        body: JSON.stringify({ p_code: code }),
       });
       if (!resp.ok) throw await linkRestError(resp);
     } catch (e) {
@@ -231,42 +245,22 @@ export const SyncLinkSection: React.FC = () => {
     setBusy(true);
     notice(null);
     try {
-      const resp = await fetch(linkCodesUrl({ select: 'code,tg_token,expires_at,used', code: `eq.${c}`, limit: '1' }), {
-        headers: restHeaders(undefined, { Accept: 'application/json' }),
+      // One-time: RPC атомарно находит live-код, проверяет срок и удаляет его,
+      // возвращая tg_token. Прямой SELECT link_codes для anon закрыт (нельзя
+      // перечислить все коды), поэтому читать строку до погашения нельзя.
+      const resp = await fetch(linkCodesRpcUrl('claim_link_code'), {
+        method: 'POST',
+        headers: restHeaders(undefined, {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        }),
+        body: JSON.stringify({ p_code: c }),
       });
       if (!resp.ok) throw await linkRestError(resp);
-      const data = (await readJsonOrThrow(resp)) as any[] | null;
-      const row = (data || [])[0] as any;
-      if (!row) throw new Error('Код не найден — проверьте цифры или создайте новый в ТГ.');
-      if (row.used) throw new Error('Код уже использован — создайте новый в ТГ.');
-      if (Date.parse(row.expires_at) <= Date.now()) throw new Error('Код истёк — создайте новый в ТГ.');
+      const data = (await readJsonOrThrow(resp)) as any[] | Record<string, unknown> | null;
+      const row = (Array.isArray(data) ? data[0] : data) as any;
+      if (!row) throw new Error('Код не найден, уже использован или истёк — создайте новый в ТГ.');
       if (!row.tg_token || !String(row.tg_token).startsWith('tk_')) throw new Error('Битый код — создайте новый в ТГ.');
-      // One-time: атомарно забираем код (used=false → true) и требуем, чтобы
-      // PostgREST вернул обновлённую строку — иначе два устройства могли бы
-      // одновременно пройти проверку row.used=false и получить один токен.
-      try {
-        const claimResp = await fetch(linkCodesUrl({ code: `eq.${c}`, used: 'eq.false' }), {
-          method: 'PATCH',
-          headers: restHeaders(undefined, {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            Prefer: 'return=representation',
-          }),
-          body: JSON.stringify({ used: true }),
-        });
-        if (!claimResp.ok) throw await linkRestError(claimResp);
-        const claimData = await readJsonOrThrow(claimResp);
-        const claimedRows = Array.isArray(claimData) ? claimData : claimData ? [claimData] : [];
-        if (claimedRows.length === 0) throw new Error('код уже использован');
-        // Удаление best-effort: used=true уже не позволит использовать код повторно.
-        try {
-          await fetch(linkCodesUrl({ code: `eq.${c}` }), { method: 'DELETE', headers: restHeaders() });
-        } catch {
-          /* ignore */
-        }
-      } catch (e) {
-        throw new Error('Не удалось подтвердить одноразовость кода: ' + ((e as Error).message || 'ошибка сети'));
-      }
       const tgToken = String(row.tg_token);
       saveLinkedTgToken(tgToken);
       // saveLinkedTgToken/clearLinkedTgToken глотают ошибки localStorage (quota/приватный режим):

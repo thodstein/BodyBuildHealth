@@ -709,9 +709,10 @@ describe('виджет: день плана на дату по якорю startD
     vi.setSystemTime(new Date(2026, 0, 7, 10, 0, 0)); // Ср 2026-01-07, день отдыха цикла
 
     const cal = collectCalendar();
-    expect(cal.items.some((i) => i.id === 'tr:2026-01-06')).toBe(true);
-    expect(cal.items.some((i) => i.id === 'tr:2026-01-07')).toBe(false);
-    expect(cal.items.some((i) => i.id === 'tr:2026-01-08')).toBe(true);
+    // События тренировок теперь приходят из единой агенды (collectAgenda).
+    expect(cal.items.some((i) => i.id === 'agenda:training:2026-01-06')).toBe(true);
+    expect(cal.items.some((i) => i.id === 'agenda:training:2026-01-07')).toBe(false);
+    expect(cal.items.some((i) => i.id === 'agenda:training:2026-01-08')).toBe(true);
 
     const plan = resolveWorkoutPlan('2026-01-07');
     expect(plan?.dayIndex).toBe(2);

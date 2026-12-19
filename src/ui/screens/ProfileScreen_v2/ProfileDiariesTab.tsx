@@ -38,6 +38,7 @@ import {
   replaceInjectionDiaryChecked,
 } from '../../../engines/injection-diary.engine';
 import { DiaryCard } from './diary-ui';
+import { ProfileHabitsCard } from './ProfileHabitsCard';
 import { TodayCheckinCard } from './TodayCheckinCard';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import {
@@ -1696,6 +1697,7 @@ export const ProfileDiariesTab: React.FC<{
         />
       ) : (
         <>
+          <ProfileHabitsCard />
           {/* Виджет «Сегодня заполнено» */}
           {(() => {
             const completionKeys = builtInDiaries.map((d) => {
@@ -2920,6 +2922,22 @@ export const ProfileDiariesTab: React.FC<{
                   }
                   if (!loadedPhotoStore) return;
                   const storeModule = loadedPhotoStore;
+                  // Фото прогресса отчётов тоже в IndexedDB: снимок до очистки,
+                  // удаление после записей, восстановление при undo.
+                  let reportPhotoModule: typeof import('../../../engines/report-photo-store') | null = null;
+                  let reportPhotosSnap: import('../../../engines/comprehensive-report.engine').ProgressPhoto[] = [];
+                  try {
+                    const mod = await import('../../../engines/report-photo-store');
+                    const snapshot = await mod.getReportPhotosSnapshot();
+                    if (snapshot === null) throw new Error('report photos unavailable');
+                    reportPhotoModule = mod;
+                    reportPhotosSnap = snapshot;
+                  } catch {
+                    toastStore.error('⚠ Не удалось очистить фото отчётов — дневники не тронуты');
+                    return;
+                  }
+                  if (!reportPhotoModule) return;
+                  const reportPhotoStore = reportPhotoModule;
                   if (resetPhotoGeneration.current !== generation) return;
                   let failed = false;
                   for (const k of resetKeys) {
@@ -2981,6 +2999,24 @@ export const ProfileDiariesTab: React.FC<{
                       }
                     }
                     toastStore.error('⚠ Не удалось очистить фото веса — дневники не тронуты');
+                    return;
+                  }
+                  let reportPhotoClearFailed = false;
+                  try {
+                    await reportPhotoStore.clearReportPhotos();
+                  } catch {
+                    reportPhotoClearFailed = true;
+                  }
+                  if (reportPhotoClearFailed) {
+                    restoreRaw();
+                    if (resetPhotoGeneration.current === generation) {
+                      try {
+                        await enqueuePhotoOp(() => storeModule.restoreWeightPhotos(photosSnap));
+                      } catch {
+                        /* ignore */
+                      }
+                    }
+                    toastStore.error('⚠ Не удалось очистить фото отчётов — дневники не тронуты');
                     return;
                   }
                   if (resetPhotoGeneration.current !== generation) return;
@@ -3046,6 +3082,13 @@ export const ProfileDiariesTab: React.FC<{
                       } catch {
                         if (resetPhotoGeneration.current === undoGeneration) {
                           toastStore.error('⚠ Не удалось восстановить фото веса');
+                        }
+                      }
+                      try {
+                        await reportPhotoStore.restoreReportPhotos(reportPhotosSnap);
+                      } catch {
+                        if (resetPhotoGeneration.current === undoGeneration) {
+                          toastStore.error('⚠ Не удалось восстановить фото отчётов');
                         }
                       }
                     })();

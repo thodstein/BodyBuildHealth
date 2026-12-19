@@ -793,10 +793,16 @@ describe('импорт ICS (parsePlannerIcs)', () => {
     expect(byId.m2.note).toContain('Повтор ограничен (INTERVAL)');
     expect(byId.y2).toMatchObject({ repeat: 'yearly' });
     expect(byId.y2.note).toContain('Повтор ограничен (INTERVAL)');
-    expect(byId.cnt).toMatchObject({ repeat: 'daily' });
-    expect(byId.cnt.note).toContain('Повтор ограничен (COUNT/UNTIL)');
-    expect(byId.until).toMatchObject({ repeat: 'weekly' });
-    expect(byId.until.note).toContain('Повтор ограничен (COUNT/UNTIL)');
+    expect(byId.cnt).toMatchObject({ repeat: 'daily', repeatCount: 3 });
+    expect(byId.cnt.note).not.toContain('COUNT/UNTIL');
+    // UNTIL с Z переводится в локальное время устройства и хранится в модели.
+    const untilLocal = new Date(Date.UTC(2027, 0, 1, 0, 0, 0));
+    const p2 = (n: number) => String(n).padStart(2, '0');
+    const expectedUntil = `${untilLocal.getFullYear()}-${p2(untilLocal.getMonth() + 1)}-${p2(untilLocal.getDate())}T${p2(
+      untilLocal.getHours(),
+    )}:${p2(untilLocal.getMinutes())}`;
+    expect(byId.until).toMatchObject({ repeat: 'weekly', repeatUntil: expectedUntil });
+    expect(byId.until.note).not.toContain('COUNT/UNTIL');
   });
 
   it('внешний ICS: DESCRIPTION — заметка как есть, строки «Список:/Приоритет:/Повтор:» не вырезаются', () => {

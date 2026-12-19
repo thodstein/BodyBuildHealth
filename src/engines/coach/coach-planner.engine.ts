@@ -49,7 +49,40 @@ export type CoachTaskPriority = 'none' | 'low' | 'medium' | 'high';
  */
 export type CoachRepeat =
   'none' | 'daily' | 'eod' | 'weekdays' | 'weekly' | 'biweekly' | 'monthly' | 'yearly' | 'custom';
-export type CoachTaskList = 'inbox' | 'training' | 'health' | 'work' | 'personal';
+export type CoachBuiltInTaskList = 'inbox' | 'training' | 'health' | 'work' | 'personal';
+/** Список задачи: встроенный или пользовательский (`ul_…`). */
+export type CoachTaskList = CoachBuiltInTaskList | string;
+export const COACH_BUILT_IN_TASK_LISTS: readonly CoachBuiltInTaskList[] = [
+  'inbox',
+  'training',
+  'health',
+  'work',
+  'personal',
+];
+const USER_LIST_ID_RE = /^ul_[A-Za-z0-9_-]{1,40}$/;
+export const COACH_USER_LISTS_MAX = 30;
+export const COACH_LIST_NAME_MAX = 40;
+export const COACH_USER_LISTS_KEY = 'he_coach_planner_lists';
+export interface CoachUserList {
+  id: string;
+  name: string;
+  color?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CoachUserListStore {
+  version: 1;
+  items: CoachUserList[];
+}
+export const isBuiltInCoachTaskList = (v: unknown): v is CoachBuiltInTaskList =>
+  COACH_BUILT_IN_TASK_LISTS.includes(v as CoachBuiltInTaskList);
+export const isUserCoachListId = (v: unknown): v is string => typeof v === 'string' && USER_LIST_ID_RE.test(v);
+export const isValidCoachListId = (v: unknown): v is CoachTaskList => isBuiltInCoachTaskList(v) || isUserCoachListId(v);
+export function coachTaskListLabel(list: CoachTaskList, lists?: readonly CoachUserList[]): string {
+  if (isBuiltInCoachTaskList(list)) return COACH_TASK_LIST_LABELS[list];
+  const found = lists?.find((l) => l.id === list);
+  return found?.name || COACH_TASK_LIST_LABELS.inbox;
+}
 
 export const COACH_PRIORITY_LABELS: Record<CoachTaskPriority, string> = {
   none: 'Обычная',
@@ -70,7 +103,7 @@ export const COACH_REPEAT_LABELS: Record<CoachRepeat, string> = {
   custom: 'Свой интервал',
 };
 
-export const COACH_TASK_LIST_LABELS: Record<CoachTaskList, string> = {
+export const COACH_TASK_LIST_LABELS: Record<CoachBuiltInTaskList, string> = {
   inbox: 'Входящие',
   training: 'Тренировки',
   health: 'Здоровье',
@@ -78,7 +111,7 @@ export const COACH_TASK_LIST_LABELS: Record<CoachTaskList, string> = {
   personal: 'Личное',
 };
 
-export const COACH_TASK_LISTS: readonly CoachTaskList[] = ['inbox', 'training', 'health', 'work', 'personal'];
+export const COACH_TASK_LISTS: readonly CoachBuiltInTaskList[] = COACH_BUILT_IN_TASK_LISTS;
 export const COACH_PRIORITIES: readonly CoachTaskPriority[] = ['none', 'low', 'medium', 'high'];
 export const COACH_REPEATS: readonly CoachRepeat[] = [
   'none',
@@ -188,6 +221,14 @@ export interface CoachTask {
   order?: number;
   /** Время-подсказка в карточке, `HH:MM`. Планёр не отправляет уведомлений. */
   reminder?: string | null;
+  /** Место/локация задачи (ICS LOCATION), до 160 символов. */
+  location?: string;
+  /** Ограничение повтора COUNT (1..999): сколько вхождений в серии. */
+  repeatCount?: number;
+  /** Ограничение повтора UNTIL: `YYYY-MM-DD` или `YYYY-MM-DDTHH:MM` (локально). */
+  repeatUntil?: string;
+  /** IANA-пояс для экспорта времени (`DTSTART;TZID=…`); без него время плавающее. */
+  timeZone?: string;
   /** Когда задачу закрыли (ISO-время) — для честной статистики. */
   completedAt?: string;
   /**
@@ -256,6 +297,49 @@ export function isValidCoachDate(v: unknown): boolean {
 export function normalizeCoachTime(v: unknown): string | null {
   const s = String(v ?? '').trim();
   return TIME_RE.test(s) ? s : null;
+}
+
+export const COACH_TASK_LOCATION_MAX = 160;
+export const COACH_TASK_REPEAT_COUNT_MAX = 999;
+const REPEAT_UNTIL_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const REPEAT_UNTIL_DATETIME_RE = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)$/;
+
+export function normalizeCoachTaskLocation(v: unknown): string | undefined {
+  const s = text(v, COACH_TASK_LOCATION_MAX);
+  return s || undefined;
+}
+
+/** COUNT повтора: целое 1..999; прочее → undefined (не зажимаем). */
+export function normalizeCoachRepeatCount(v: unknown): number | undefined {
+  if (typeof v !== 'number' || !Number.isFinite(v) || !Number.isInteger(v)) return undefined;
+  if (v < 1 || v > COACH_TASK_REPEAT_COUNT_MAX) return undefined;
+  return v;
+}
+
+/** UNTIL повтора: валидная дата или локальные дата+время `YYYY-MM-DDTHH:MM`. */
+export function normalizeCoachRepeatUntil(v: unknown): string | undefined {
+  const s = String(v ?? '').trim();
+  if (!s) return undefined;
+  if (REPEAT_UNTIL_DATE_RE.test(s)) return isValidCoachDate(s) ? s : undefined;
+  const m = REPEAT_UNTIL_DATETIME_RE.exec(s);
+  if (!m || !isValidCoachDate(m[1])) return undefined;
+  return s;
+}
+
+export function isValidCoachTimeZone(v: unknown): boolean {
+  const s = String(v ?? '').trim();
+  if (!s || s.length > 64 || !/^[A-Za-z0-9_+\-/]+$/.test(s)) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: s }).format(new Date(0));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeCoachTaskTimeZone(v: unknown): string | undefined {
+  const s = String(v ?? '').trim();
+  return isValidCoachTimeZone(s) ? s : undefined;
 }
 
 /**
@@ -548,7 +632,7 @@ export function parseCoachQuickAdd(input: string, today = localIsoDate()): Coach
     const found = listFromWord(word);
     if (!found || list !== null) return m;
     list = found;
-    matched.push(COACH_TASK_LIST_LABELS[found]);
+    matched.push(coachTaskListLabel(found));
     return space;
   });
 
@@ -890,7 +974,7 @@ export function coachQuickAddHints(q: CoachQuickAdd, today = localIsoDate()): st
   }
   if (q.time) out.push(q.time);
   if (q.priority) out.push(`приоритет: ${COACH_PRIORITY_LABELS[q.priority]}`);
-  if (q.list) out.push(COACH_TASK_LIST_LABELS[q.list]);
+  if (q.list) out.push(coachTaskListLabel(q.list));
   if (q.repeat) {
     const days = q.repeat === 'weekdays' ? (q.repeatDays ?? []) : [];
     out.push(
@@ -917,7 +1001,9 @@ export function coachRepeatLabel(t: CoachTask): string {
 }
 
 export function normalizeList(v: unknown): CoachTaskList {
-  return COACH_TASK_LISTS.includes(v as CoachTaskList) ? (v as CoachTaskList) : 'inbox';
+  if (isBuiltInCoachTaskList(v)) return v;
+  if (isUserCoachListId(v)) return v;
+  return 'inbox';
 }
 
 function normalizeTask(raw: unknown): CoachTask | null {
@@ -937,6 +1023,10 @@ function normalizeTask(raw: unknown): CoachTask | null {
   // Длительность — свойство тайм-блока: без валидного времени не хранится.
   const durationMin = time ? normalizeCoachTaskDuration(t.durationMin) : undefined;
   const order = Number.isFinite(Number(t.order)) && Number(t.order) >= 0 ? Math.trunc(Number(t.order)) : undefined;
+  const location = normalizeCoachTaskLocation(t.location);
+  const repeatCount = repeat !== 'none' ? normalizeCoachRepeatCount(t.repeatCount) : undefined;
+  const repeatUntil = repeat !== 'none' ? normalizeCoachRepeatUntil(t.repeatUntil) : undefined;
+  const timeZone = time ? normalizeCoachTaskTimeZone(t.timeZone) : undefined;
   const spawnedFrom = repeat !== 'none' ? text(t.spawnedFrom, 80) : '';
   const spawnedForRaw = text(t.spawnedFor, 10);
   const spawnedFor = repeat !== 'none' && isValidCoachDate(spawnedForRaw) ? spawnedForRaw : '';
@@ -962,6 +1052,10 @@ function normalizeTask(raw: unknown): CoachTask | null {
     ...(t.pinned === true ? { pinned: true } : {}),
     ...(order !== undefined ? { order } : {}),
     ...(reminder ? { reminder } : {}),
+    ...(location ? { location } : {}),
+    ...(repeatCount !== undefined ? { repeatCount } : {}),
+    ...(repeatUntil ? { repeatUntil } : {}),
+    ...(timeZone ? { timeZone } : {}),
     ...(t.completedAt ? { completedAt: text(t.completedAt, 40) } : {}),
     ...(spawnedFrom ? { spawnedFrom } : {}),
     ...(spawnedFor ? { spawnedFor } : {}),
@@ -1111,6 +1205,10 @@ export function addCoachTask(
     pinned?: boolean;
     reminder?: string | null;
     order?: number;
+    location?: string | null;
+    repeatCount?: number | null;
+    repeatUntil?: string | null;
+    timeZone?: string | null;
   },
   opts: { id?: string; now?: string } = {},
 ): AddCoachTaskResult {
@@ -1127,6 +1225,10 @@ export function addCoachTask(
   const reminder = normalizeCoachTime(input.reminder);
   const time = normalizeCoachTime(input.time);
   const durationMin = time ? normalizeCoachTaskDuration(input.durationMin) : undefined;
+  const location = normalizeCoachTaskLocation(input.location);
+  const repeatCount = repeat !== 'none' ? normalizeCoachRepeatCount(input.repeatCount) : undefined;
+  const repeatUntil = repeat !== 'none' ? normalizeCoachRepeatUntil(input.repeatUntil) : undefined;
+  const timeZone = time ? normalizeCoachTaskTimeZone(input.timeZone) : undefined;
   // Новую карточку кладём в конец ручного порядка, если он уже задан в дне.
   const sameDayOrders = store.items
     .filter((t) => t.date === date && typeof t.order === 'number')
@@ -1159,6 +1261,10 @@ export function addCoachTask(
     ...(input.pinned === true ? { pinned: true } : {}),
     ...(order !== undefined ? { order } : {}),
     ...(reminder ? { reminder } : {}),
+    ...(location ? { location } : {}),
+    ...(repeatCount !== undefined ? { repeatCount } : {}),
+    ...(repeatUntil ? { repeatUntil } : {}),
+    ...(timeZone ? { timeZone } : {}),
   };
   return { store: { version: 1, items: [...store.items, task] }, task, error: null };
 }
@@ -1190,6 +1296,10 @@ export function updateCoachTask(
     pinned?: boolean;
     reminder?: string | null;
     order?: number;
+    location?: string | null;
+    repeatCount?: number | null;
+    repeatUntil?: string | null;
+    timeZone?: string | null;
   },
   opts: { now?: string } = {},
 ): CoachPlannerStore {
@@ -1215,6 +1325,27 @@ export function updateCoachTask(
   // без durationMin в патче длительность сохраняется, пока время валидно.
   const rawDuration = patch.durationMin === undefined ? prev.durationMin : patch.durationMin;
   const durationMin = normalizeCoachTime(time) ? normalizeCoachTaskDuration(rawDuration) : undefined;
+  const location =
+    patch.location === undefined
+      ? normalizeCoachTaskLocation(prev.location)
+      : normalizeCoachTaskLocation(patch.location);
+  const repeatCount =
+    repeat === 'none'
+      ? undefined
+      : patch.repeatCount === undefined
+        ? normalizeCoachRepeatCount(prev.repeatCount)
+        : normalizeCoachRepeatCount(patch.repeatCount);
+  const repeatUntil =
+    repeat === 'none'
+      ? undefined
+      : patch.repeatUntil === undefined
+        ? normalizeCoachRepeatUntil(prev.repeatUntil)
+        : normalizeCoachRepeatUntil(patch.repeatUntil);
+  const timeZone = time
+    ? patch.timeZone === undefined
+      ? normalizeCoachTaskTimeZone(prev.timeZone)
+      : normalizeCoachTaskTimeZone(patch.timeZone)
+    : undefined;
   const pinned = patch.pinned === undefined ? prev.pinned === true : patch.pinned === true;
   const dateChanged = date !== prev.date;
   const repeatChanged = repeat !== coachTaskRepeat(prev);
@@ -1258,11 +1389,19 @@ export function updateCoachTask(
   delete next.reminder;
   delete next.order;
   delete next.durationMin;
+  delete next.location;
+  delete next.repeatCount;
+  delete next.repeatUntil;
+  delete next.timeZone;
   if (tags.length > 0) next.tags = tags;
   if (subtasks.length > 0) next.subtasks = subtasks;
   if (pinned) next.pinned = true;
   if (reminder) next.reminder = reminder;
   if (durationMin !== undefined) next.durationMin = durationMin;
+  if (location) next.location = location;
+  if (repeat !== 'none' && repeatCount !== undefined) next.repeatCount = repeatCount;
+  if (repeat !== 'none' && repeatUntil) next.repeatUntil = repeatUntil;
+  if (time && timeZone) next.timeZone = timeZone;
   // Отключили повтор — вхождение больше не «хвост» серии: снимать его нельзя.
   // Перенос на другую дату сбрасывает целевую дату порождения: вхождение
   // больше не «нетронутый ребёнок» и чисткой серии не стирается.
@@ -2084,10 +2223,7 @@ function normalizeSavedFilter(raw: unknown): CoachSavedFilter | null {
   const name = text(row.name, COACH_FILTER_NAME_MAX);
   if (!id || !name) return null;
   const smart = COACH_SMART_LISTS.some((s) => s.id === row.smart) ? (row.smart as CoachSmartListId) : 'all';
-  const list =
-    row.list === 'all' || COACH_TASK_LISTS.includes(row.list as CoachTaskList)
-      ? (row.list as CoachTaskList | 'all')
-      : 'all';
+  const list = row.list === 'all' || isValidCoachListId(row.list) ? (row.list as CoachTaskList | 'all') : 'all';
   const priority =
     row.priority === 'all' || COACH_PRIORITIES.includes(row.priority as CoachTaskPriority)
       ? (row.priority as CoachTaskPriority | 'all')
@@ -2395,8 +2531,13 @@ export function groupCoachTasks(items: readonly CoachTask[], by: CoachGroupBy, s
     }
   }
   const keys = [...map.keys()];
-  if (by === 'list')
-    keys.sort((a, b) => COACH_TASK_LISTS.indexOf(a as CoachTaskList) - COACH_TASK_LISTS.indexOf(b as CoachTaskList));
+  if (by === 'list') {
+    const listIdx = (x: string): number => {
+      const i = COACH_BUILT_IN_TASK_LISTS.indexOf(x as CoachBuiltInTaskList);
+      return i >= 0 ? i : COACH_BUILT_IN_TASK_LISTS.length;
+    };
+    keys.sort((a, b) => listIdx(a) - listIdx(b) || a.localeCompare(b, 'ru'));
+  }
   if (by === 'priority')
     keys.sort(
       (a, b) =>
@@ -2407,7 +2548,7 @@ export function groupCoachTasks(items: readonly CoachTask[], by: CoachGroupBy, s
   return keys.map((key) => {
     const label =
       by === 'list'
-        ? COACH_TASK_LIST_LABELS[key as CoachTaskList]
+        ? coachTaskListLabel(key as CoachTaskList)
         : by === 'priority'
           ? COACH_PRIORITY_LABELS[key as CoachTaskPriority]
           : by === 'date'
@@ -2641,3 +2782,173 @@ export const COACH_MONTH_LABELS = [
   'Ноябрь',
   'Декабрь',
 ] as const;
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Пользовательские списки/проекты (встроенные списки остаются всегда)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+export function emptyCoachUserLists(): CoachUserListStore {
+  return { version: 1, items: [] };
+}
+
+function sanitizeListColor(v: unknown): string | undefined {
+  const s = String(v ?? '').trim();
+  if (!s) return undefined;
+  return /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{2,16})$/.test(s) ? s.slice(0, 20) : undefined;
+}
+
+export function parseCoachUserLists(raw: unknown): CoachUserListStore {
+  let parsed: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw) as unknown;
+    } catch {
+      return emptyCoachUserLists();
+    }
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return emptyCoachUserLists();
+  const obj = parsed as { version?: unknown; items?: unknown };
+  if (obj.version !== 1 || !Array.isArray(obj.items)) return emptyCoachUserLists();
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  const items: CoachUserList[] = [];
+  for (const row of obj.items) {
+    if (!row || typeof row !== 'object') continue;
+    const r = row as Partial<CoachUserList>;
+    if (!isUserCoachListId(r.id) || seenIds.has(r.id)) continue;
+    const name = String(r.name ?? '')
+      .trim()
+      .slice(0, COACH_LIST_NAME_MAX);
+    if (!name || seenNames.has(name.toLowerCase())) continue;
+    seenIds.add(r.id);
+    seenNames.add(name.toLowerCase());
+    const createdAt = text(r.createdAt, 40) || nowIso();
+    items.push({
+      id: r.id,
+      name,
+      ...(sanitizeListColor(r.color) ? { color: sanitizeListColor(r.color) } : {}),
+      createdAt,
+      updatedAt: text(r.updatedAt, 40) || createdAt,
+    });
+    if (items.length >= COACH_USER_LISTS_MAX) break;
+  }
+  return { version: 1, items };
+}
+
+export function readCoachUserLists(storage: Pick<Storage, 'getItem'> | null | undefined): CoachUserListStore {
+  if (!storage) return emptyCoachUserLists();
+  try {
+    const raw = storage.getItem(COACH_USER_LISTS_KEY);
+    return raw ? parseCoachUserLists(raw) : emptyCoachUserLists();
+  } catch {
+    return emptyCoachUserLists();
+  }
+}
+
+export function writeCoachUserListsChecked(
+  storage:
+    { setItem?: (key: string, value: string) => void; getItem?: (key: string) => string | null } | null | undefined,
+  store: CoachUserListStore,
+): boolean {
+  if (!storage || typeof storage.setItem !== 'function') return false;
+  const clean = parseCoachUserLists({ version: 1, items: store.items });
+  const payload = JSON.stringify({ version: 1, items: clean.items });
+  try {
+    storage.setItem(COACH_USER_LISTS_KEY, payload);
+    return typeof storage.getItem === 'function' ? storage.getItem(COACH_USER_LISTS_KEY) === payload : true;
+  } catch {
+    return false;
+  }
+}
+
+export interface CoachListMutationResult {
+  ok: boolean;
+  store: CoachUserListStore;
+  list: CoachUserList | null;
+  error?: 'name' | 'duplicate' | 'limit' | 'not_found' | 'quota';
+}
+
+function listNameTaken(store: CoachUserListStore, name: string, exceptId?: string): boolean {
+  const normalized = name.trim().toLowerCase();
+  if (COACH_BUILT_IN_TASK_LISTS.some((id) => COACH_TASK_LIST_LABELS[id].toLowerCase() === normalized)) return true;
+  return store.items.some((l) => l.id !== exceptId && l.name.toLowerCase() === normalized);
+}
+
+export function addCoachUserList(
+  store: CoachUserListStore,
+  input: { name: string; color?: string },
+  opts: { id?: string; now?: string } = {},
+): CoachListMutationResult {
+  const base = parseCoachUserLists({ version: 1, items: store.items });
+  const name = String(input?.name ?? '')
+    .trim()
+    .slice(0, COACH_LIST_NAME_MAX);
+  if (!name) return { ok: false, store: base, list: null, error: 'name' };
+  if (listNameTaken(base, name)) return { ok: false, store: base, list: null, error: 'duplicate' };
+  if (base.items.length >= COACH_USER_LISTS_MAX) return { ok: false, store: base, list: null, error: 'limit' };
+  const now = opts.now ?? nowIso();
+  const used = new Set(base.items.map((l) => l.id));
+  let id = isUserCoachListId(opts.id) ? opts.id : '';
+  if (!id) {
+    const stamp = now.replace(/[^0-9]/g, '').slice(0, 12) || Date.now().toString(36);
+    id = `ul_${stamp}`;
+    let n = 1;
+    while (used.has(id)) id = `ul_${stamp}_${n++}`;
+  }
+  if (used.has(id)) {
+    const stem = id.slice(0, 34);
+    let n = 2;
+    while (used.has(`${stem}_${n}`)) n += 1;
+    id = `${stem}_${n}`;
+  }
+  const list: CoachUserList = {
+    id,
+    name,
+    ...(sanitizeListColor(input.color) ? { color: sanitizeListColor(input.color) } : {}),
+    createdAt: now,
+    updatedAt: now,
+  };
+  return { ok: true, store: { version: 1, items: [...base.items, list] }, list };
+}
+
+export function renameCoachUserList(
+  store: CoachUserListStore,
+  id: string,
+  nameRaw: string,
+  opts: { now?: string } = {},
+): CoachListMutationResult {
+  const base = parseCoachUserLists({ version: 1, items: store.items });
+  const idx = base.items.findIndex((l) => l.id === id);
+  if (idx < 0) return { ok: false, store: base, list: null, error: 'not_found' };
+  const name = String(nameRaw ?? '')
+    .trim()
+    .slice(0, COACH_LIST_NAME_MAX);
+  if (!name) return { ok: false, store: base, list: null, error: 'name' };
+  if (listNameTaken(base, name, id)) return { ok: false, store: base, list: null, error: 'duplicate' };
+  const prev = base.items[idx];
+  if (prev.name === name) return { ok: true, store: base, list: prev };
+  const list: CoachUserList = { ...prev, name, updatedAt: opts.now ?? nowIso() };
+  const items = [...base.items];
+  items[idx] = list;
+  return { ok: true, store: { version: 1, items }, list };
+}
+
+export function removeCoachUserList(store: CoachUserListStore, id: string): CoachListMutationResult {
+  const base = parseCoachUserLists({ version: 1, items: store.items });
+  const found = base.items.find((l) => l.id === id) ?? null;
+  if (!found) return { ok: false, store: base, list: null, error: 'not_found' };
+  return { ok: true, store: { version: 1, items: base.items.filter((l) => l.id !== id) }, list: found };
+}
+
+/** Удаляемый пользовательский список: задачи из него возвращаются во «Входящие». */
+export function clearCoachTaskList(store: CoachPlannerStore, listId: string): CoachPlannerStore {
+  if (!isUserCoachListId(listId)) return store;
+  let changed = false;
+  const items = store.items.map((t) => {
+    if (normalizeList(t.list) !== listId) return t;
+    changed = true;
+    const next = { ...t, list: 'inbox' as CoachTaskList };
+    return next;
+  });
+  return changed ? { version: 1, items } : store;
+}

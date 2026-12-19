@@ -76,6 +76,9 @@ function strings() {
       refreshSets: (n: number) => `widget sets: ${n}`,
       refreshWorkouts: (started: number, finished: number) => `workouts: started ${started}, saved ${finished}`,
       refreshPending: (n: number) => `sets waiting to be saved: ${n}`,
+      refreshTasksPending: (n: number) => `tasks waiting to be saved: ${n}`,
+      refreshRetryWriteFailed: 'could not save the retry queue — refresh again',
+      refreshSnoozeClearFailed: 'could not clear snoozes of completed tasks',
       opacityTitle: 'Widget background opacity',
       opacityHint: 'One setting for every widget — applied immediately, no app restart.',
       opacityApplied: (n: number) => `widget background: ${n}%`,
@@ -116,6 +119,9 @@ function strings() {
     refreshSets: (n: number) => `подходов с виджета: ${n}`,
     refreshWorkouts: (started: number, finished: number) => `тренировок: начато ${started}, записано ${finished}`,
     refreshPending: (n: number) => `подходов ждут сохранения: ${n}`,
+    refreshTasksPending: (n: number) => `задач ждут сохранения: ${n}`,
+    refreshRetryWriteFailed: 'не удалось сохранить очередь повторов — обновите ещё раз',
+    refreshSnoozeClearFailed: 'не удалось снять отложенные напоминания закрытых задач',
     opacityTitle: 'Прозрачность фона виджетов',
     opacityHint: 'Одна настройка на все виджеты — применяется сразу, без перезапуска.',
     opacityApplied: (n: number) => `фон виджетов: ${n}%`,
@@ -202,6 +208,9 @@ export const WidgetsSetupCard: React.FC = () => {
         parts.push(T.refreshWorkouts(r.workoutsStarted, r.workoutsFinished));
       }
       if (r.setsPending > 0) parts.push(T.refreshPending(r.setsPending));
+      if ((r.tasksPending ?? 0) > 0) parts.push(T.refreshTasksPending(r.tasksPending ?? 0));
+      if (r.retryWriteFailed) parts.push(T.refreshRetryWriteFailed);
+      if (r.snoozeClearFailed) parts.push(T.refreshSnoozeClearFailed);
       setMsg(parts.join(' · '));
     } catch {
       setMsg(T.refreshFail);

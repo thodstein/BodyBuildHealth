@@ -288,6 +288,8 @@ interface AthleteForm {
   tags: string;
   contact: string;
   startedAt: string;
+  /** Индивидуальный набор разделов атлета (независимо от глобальных). */
+  sections: CoachSectionId[];
 }
 
 const EMPTY_FORM: AthleteForm = {
@@ -304,6 +306,7 @@ const EMPTY_FORM: AthleteForm = {
   tags: '',
   contact: '',
   startedAt: '',
+  sections: [],
 };
 
 const formFromAthlete = (a: CoachAthlete): AthleteForm => ({
@@ -320,6 +323,7 @@ const formFromAthlete = (a: CoachAthlete): AthleteForm => ({
   tags: a.tags.join(', '),
   contact: a.contact,
   startedAt: a.startedAt,
+  sections: [...a.sections],
 });
 
 const cardStyle: React.CSSProperties = {
@@ -1390,6 +1394,13 @@ export const ProfileCoachTab: React.FC<{
 
   const allSelected = state.sections.length === COACH_SECTIONS.length;
 
+  const toggleFormSection = (id: CoachSectionId) => {
+    setForm((f) => ({
+      ...f,
+      sections: f.sections.includes(id) ? f.sections.filter((s) => s !== id) : [...f.sections, id],
+    }));
+  };
+
   const startEdit = (a: CoachAthlete) => {
     setEditingId(a.id);
     setForm(formFromAthlete(a));
@@ -1428,6 +1439,7 @@ export const ProfileCoachTab: React.FC<{
         direction: form.direction,
         goal: form.goal,
         note: form.note,
+        sections: form.sections,
         ...extras,
       });
       if (!apply(next, { silent: true })) {
@@ -1451,6 +1463,9 @@ export const ProfileCoachTab: React.FC<{
       direction: form.direction,
       goal: form.goal,
       note: form.note,
+      // Новый атлет без явного выбора получает глобальные разделы, как раньше;
+      // отметить пустой набор можно уже в правке карточки.
+      sections: form.sections.length > 0 ? form.sections : state.sections,
       ...extras,
     });
     if (res.error === 'name') {
@@ -3095,6 +3110,54 @@ export const ProfileCoachTab: React.FC<{
                     style={inputStyle}
                     data-coach="tags"
                   />
+                </div>
+                <div style={{ gridColumn: '1 / -1' }} data-coach="athlete-sections">
+                  <div style={labelStyle} id="coach-athlete-sections-label">
+                    Разделы атлета
+                  </div>
+                  <div
+                    role="group"
+                    aria-labelledby="coach-athlete-sections-label"
+                    style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}
+                  >
+                    {COACH_SECTIONS.map((s) => {
+                      const on = form.sections.includes(s.id);
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          data-coach="athlete-section"
+                          data-section={s.id}
+                          data-on={on}
+                          aria-pressed={on}
+                          aria-label={`Раздел атлета ${s.label}`}
+                          onClick={() => toggleFormSection(s.id)}
+                          style={{
+                            minHeight: 44,
+                            minWidth: 44,
+                            padding: '8px 12px',
+                            borderRadius: 12,
+                            cursor: 'pointer',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            border: `1px solid ${on ? withAlpha(ACCENT, '70') : 'rgba(255,255,255,0.12)'}`,
+                            background: on ? withAlpha(ACCENT, '1f') : 'rgba(255,255,255,0.04)',
+                            color: on ? '#fff' : 'rgba(255,255,255,0.62)',
+                          }}
+                        >
+                          {on ? '✓ ' : ''}
+                          {s.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div style={{ marginTop: 6, fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
+                    Глобальные разделы выше применяются ко всем атлетам; здесь набор можно изменить только для этого
+                    атлета.
+                    {!editingId && form.sections.length === 0
+                      ? ' Для нового атлета без выбора будут использованы глобальные разделы.'
+                      : ''}
+                  </div>
                 </div>
                 <div style={{ gridColumn: '1 / -1' }}>
                   <label style={labelStyle} htmlFor="coach-note">
