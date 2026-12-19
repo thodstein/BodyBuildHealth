@@ -221,6 +221,12 @@ export interface CoachTask {
   order?: number;
   /** Время-подсказка в карточке, `HH:MM`. Планёр не отправляет уведомлений. */
   reminder?: string | null;
+  /**
+   * Все времена напоминаний задачи (`HH:MM`, 1..3, отсортированы). `reminder`
+   * всегда равен первому из них — для совместимости со старыми читателями.
+   * Хранится только когда времён больше одного.
+   */
+  reminders?: string[];
   /** Место/локация задачи (ICS LOCATION), до 160 символов. */
   location?: string;
   /** Ограничение повтора COUNT (1..999): сколько вхождений в серии. */
@@ -297,6 +303,28 @@ export function isValidCoachDate(v: unknown): boolean {
 export function normalizeCoachTime(v: unknown): string | null {
   const s = String(v ?? '').trim();
   return TIME_RE.test(s) ? s : null;
+}
+
+/** Максимум напоминаний на одну задачу. */
+export const COACH_TASK_REMINDERS_MAX = 3;
+
+/** Нормализовать список времён напоминаний: валидные HH:MM, без дублей, по возрастанию, до 3. */
+export function normalizeCoachReminders(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  const set = new Set<string>();
+  for (const raw of v) {
+    const hm = normalizeCoachTime(raw);
+    if (hm) set.add(hm);
+  }
+  return [...set].sort().slice(0, COACH_TASK_REMINDERS_MAX);
+}
+
+/** Все времена напоминаний задачи (включая `reminder`); пусто, если их нет. */
+export function coachTaskReminders(t: Pick<CoachTask, 'reminder' | 'reminders'>): string[] {
+  return normalizeCoachReminders([
+    ...(Array.isArray(t.reminders) ? t.reminders : []),
+    ...(t.reminder ? [t.reminder] : []),
+  ]);
 }
 
 export const COACH_TASK_LOCATION_MAX = 160;
@@ -1018,8 +1046,12 @@ function normalizeTask(raw: unknown): CoachTask | null {
   const repeatDays = normalizeRepeatDays(t.repeatDays);
   const tags = normalizeTags(t.tags);
   const subtasks = normalizeSubtasks(t.subtasks);
-  const reminder = normalizeCoachTime(t.reminder);
   const time = normalizeCoachTime(t.time);
+  const reminders = normalizeCoachReminders([
+    ...(Array.isArray(t.reminders) ? t.reminders : []),
+    ...(t.reminder ? [t.reminder] : []),
+  ]);
+  const reminder = reminders[0] ?? null;
   // Длительность — свойство тайм-блока: без валидного времени не хранится.
   const durationMin = time ? normalizeCoachTaskDuration(t.durationMin) : undefined;
   const order = Number.isFinite(Number(t.order)) && Number(t.order) >= 0 ? Math.trunc(Number(t.order)) : undefined;
@@ -1052,6 +1084,7 @@ function normalizeTask(raw: unknown): CoachTask | null {
     ...(t.pinned === true ? { pinned: true } : {}),
     ...(order !== undefined ? { order } : {}),
     ...(reminder ? { reminder } : {}),
+    ...(reminders.length > 1 ? { reminders } : {}),
     ...(location ? { location } : {}),
     ...(repeatCount !== undefined ? { repeatCount } : {}),
     ...(repeatUntil ? { repeatUntil } : {}),
@@ -1204,6 +1237,8 @@ export function addCoachTask(
     subtasks?: readonly CoachSubtask[];
     pinned?: boolean;
     reminder?: string | null;
+    /** Полный список времён напоминаний (1..3): `reminder` станет первым. */
+    reminders?: readonly string[] | null;
     order?: number;
     location?: string | null;
     repeatCount?: number | null;
@@ -1222,8 +1257,12 @@ export function addCoachTask(
   const repeatDays = normalizeRepeatDays(input.repeatDays);
   const tags = normalizeTags(input.tags);
   const subtasks = normalizeSubtasks(input.subtasks);
-  const reminder = normalizeCoachTime(input.reminder);
   const time = normalizeCoachTime(input.time);
+  const reminders = normalizeCoachReminders([
+    ...(normalizeCoachTime(input.reminder) ? [normalizeCoachTime(input.reminder)] : []),
+    ...(Array.isArray(input.reminders) ? input.reminders : []),
+  ]);
+  const reminder = reminders[0] ?? null;
   const durationMin = time ? normalizeCoachTaskDuration(input.durationMin) : undefined;
   const location = normalizeCoachTaskLocation(input.location);
   const repeatCount = repeat !== 'none' ? normalizeCoachRepeatCount(input.repeatCount) : undefined;
@@ -1261,6 +1300,7 @@ export function addCoachTask(
     ...(input.pinned === true ? { pinned: true } : {}),
     ...(order !== undefined ? { order } : {}),
     ...(reminder ? { reminder } : {}),
+    ...(reminders.length > 1 ? { reminders } : {}),
     ...(location ? { location } : {}),
     ...(repeatCount !== undefined ? { repeatCount } : {}),
     ...(repeatUntil ? { repeatUntil } : {}),
@@ -1295,6 +1335,8 @@ export function updateCoachTask(
     subtasks?: readonly CoachSubtask[];
     pinned?: boolean;
     reminder?: string | null;
+    /** Полный список времён напоминаний (1..3): `reminder` станет первым. */
+    reminders?: readonly string[] | null;
     order?: number;
     location?: string | null;
     repeatCount?: number | null;
@@ -1318,7 +1360,26 @@ export function updateCoachTask(
       : normalizeRepeatInterval(patch.repeatInterval);
   const tags = patch.tags === undefined ? coachTaskTags(prev) : normalizeTags(patch.tags);
   const subtasks = patch.subtasks === undefined ? coachTaskSubtasks(prev) : normalizeSubtasks(patch.subtasks);
-  const reminder = patch.reminder === undefined ? (prev.reminder ?? null) : normalizeCoachTime(patch.reminder);
+  // Напоминания: `reminders` — полный список (UI шлёт его), иначе правим
+  // только первое `reminder`, сохраняя остальные. `reminder` = первое время.
+  const explicitPrimary = patch.reminder === undefined ? undefined : normalizeCoachTime(patch.reminder);
+  const prevReminders = coachTaskReminders(prev);
+  const baseReminders =
+    patch.reminders === undefined
+      ? patch.reminder === undefined
+        ? prevReminders
+        : prevReminders.filter((hm) => hm !== (prev.reminder ?? ''))
+      : Array.isArray(patch.reminders)
+        ? patch.reminders
+        : [];
+  const keepPrevPrimary =
+    patch.reminder === undefined && patch.reminders === undefined ? (prev.reminder ?? null) : null;
+  const reminders = normalizeCoachReminders([
+    ...(explicitPrimary ? [explicitPrimary] : []),
+    ...(keepPrevPrimary ? [keepPrevPrimary] : []),
+    ...baseReminders,
+  ]);
+  const reminder = reminders[0] ?? null;
   const time = patch.time === undefined ? prev.time : normalizeCoachTime(patch.time);
   // Длительность — свойство тайм-блока: без валидного времени не хранится.
   // Явный патч (число или null) нормализуем, невалидное значение снимает поле;
@@ -1387,6 +1448,7 @@ export function updateCoachTask(
   delete next.subtasks;
   delete next.pinned;
   delete next.reminder;
+  delete next.reminders;
   delete next.order;
   delete next.durationMin;
   delete next.location;
@@ -1397,6 +1459,7 @@ export function updateCoachTask(
   if (subtasks.length > 0) next.subtasks = subtasks;
   if (pinned) next.pinned = true;
   if (reminder) next.reminder = reminder;
+  if (reminders.length > 1) next.reminders = reminders;
   if (durationMin !== undefined) next.durationMin = durationMin;
   if (location) next.location = location;
   if (repeat !== 'none' && repeatCount !== undefined) next.repeatCount = repeatCount;
@@ -1680,7 +1743,7 @@ function isUntouchedSpawnedChild(child: CoachTask, parent: CoachTask): boolean {
   if ((child.note ?? '') !== (parent.note ?? '')) return false;
   if ((child.time ?? null) !== (parent.time ?? null)) return false;
   if ((coachTaskDuration(child) ?? null) !== (coachTaskDuration(parent) ?? null)) return false;
-  if ((child.reminder ?? null) !== (parent.reminder ?? null)) return false;
+  if (!sameListValues(coachTaskReminders(child), coachTaskReminders(parent))) return false;
   if (coachTaskPriority(child) !== coachTaskPriority(parent)) return false;
   if (coachTaskList(child) !== coachTaskList(parent)) return false;
   if ((child.athleteId ?? null) !== (parent.athleteId ?? null)) return false;

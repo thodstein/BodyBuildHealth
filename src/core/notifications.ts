@@ -310,6 +310,8 @@ export interface DueTaskLike {
   date?: string;
   time?: string | null;
   reminder?: string | null;
+  /** Дополнительные времена напоминаний (`HH:MM`), до 3 вместе с `reminder`. */
+  reminders?: readonly string[] | null;
   done?: boolean;
 }
 
@@ -753,22 +755,35 @@ export function planDueNotificationsInfo(opts: PlanDueOptions): PlanDueNotificat
       if (!t || !t.id || t.done) continue;
       const date = typeof t.date === 'string' ? t.date.slice(0, 10) : '';
       if (!date) continue;
-      const hm = parseHm(t.reminder) || parseHm(t.time);
-      if (!hm) continue;
-      const rawAtMs = localDateTimeMs(date, hm.hour, hm.minute);
-      if (rawAtMs == null) continue;
-      const hmText = `${String(hm.hour).padStart(2, '0')}:${String(hm.minute).padStart(2, '0')}`;
-      const candidateAt = snoozedCandidateAt(rawAtMs, taskSnoozeKey(t.id, date, hmText), opts.snooze);
-      const atMs = quietShiftNoResurrect(candidateAt, quiet, now);
-      if (atMs <= now) continue;
+      // Несколько напоминаний задачи: все валидные времена (reminders + reminder),
+      // иначе время самой задачи. Дубли и невалидные значения отбрасываются.
+      const hmList: { hour: number; minute: number }[] = [];
+      const rawList = [...(Array.isArray(t.reminders) ? t.reminders : []), t.reminder ?? ''];
+      for (const raw of rawList) {
+        const parsed = parseHm(raw);
+        if (parsed && !hmList.some((x) => x.hour === parsed.hour && x.minute === parsed.minute)) hmList.push(parsed);
+      }
+      if (hmList.length === 0) {
+        const fallback = parseHm(t.time);
+        if (fallback) hmList.push(fallback);
+      }
+      hmList.sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute));
       const title = (t.title || '').trim() || 'Задача';
-      out.push({
-        key: `task:${t.id}:${atMs}`,
-        source: 'task',
-        title: `Задача: ${title}`.slice(0, 120),
-        body: (t.note || '').trim().slice(0, 140) || 'Пора выполнить задачу из календаря',
-        atMs,
-      });
+      for (const hm of hmList) {
+        const rawAtMs = localDateTimeMs(date, hm.hour, hm.minute);
+        if (rawAtMs == null) continue;
+        const hmText = `${String(hm.hour).padStart(2, '0')}:${String(hm.minute).padStart(2, '0')}`;
+        const candidateAt = snoozedCandidateAt(rawAtMs, taskSnoozeKey(t.id, date, hmText), opts.snooze);
+        const atMs = quietShiftNoResurrect(candidateAt, quiet, now);
+        if (atMs <= now) continue;
+        out.push({
+          key: `task:${t.id}:${atMs}`,
+          source: 'task',
+          title: `Задача: ${title}`.slice(0, 120),
+          body: (t.note || '').trim().slice(0, 140) || 'Пора выполнить задачу из календаря',
+          atMs,
+        });
+      }
     }
   }
 

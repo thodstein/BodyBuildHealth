@@ -100,6 +100,9 @@ grant select, insert, update, delete on table user_kv to anon, authenticated;
   `npm run build:native` + `cap sync` из окружения с теми же ключами, что у ТГ-билда.
 - Переустановка АПК: локальное стирается, облако цело → новый код из ТГ возвращает все данные.
 - Таблица `link_codes` (миграция `supabase/migrations/20260912_link_codes.sql`) — применить в SQL Editor.
+- Затем обязательно применить `supabase/migrations/20261220_link_codes_rls_hardening.sql`
+  (или `supabase/bootstrap.sql` целиком): прямые select/update/delete для anon сняты,
+  погашение/отзыв кода идут через `rpc/claim_link_code` и `rpc/revoke_link_code`.
 - `dev_*` без токена — локальный режим `off` как раньше; с токеном — полный синк.
 
 ## Файлы

@@ -95,7 +95,9 @@ import {
   type CoachUserList,
   type CoachUserListStore,
   coachTaskPriority,
+  coachTaskReminders,
   coachTaskRepeat,
+  COACH_TASK_REMINDERS_MAX,
   coachTaskSeriesIds,
   coachTaskSubtasks,
   coachTaskTags,
@@ -292,7 +294,7 @@ interface CoachTaskDraft {
   durationMin: number | null;
   /** Текст поля «Своя длительность»: хранит и невалидный ввод для честной подсказки. */
   durationText: string;
-  reminder: string;
+  reminders: string[];
   priority: CoachTaskPriority;
   list: CoachTaskList;
   athleteId: string;
@@ -309,7 +311,7 @@ const draftFromTask = (t: CoachTask): CoachTaskDraft => ({
   time: t.time ?? '',
   durationMin: t.durationMin ?? null,
   durationText: t.durationMin != null ? String(t.durationMin) : '',
-  reminder: t.reminder ?? '',
+  reminders: coachTaskReminders(t),
   priority: coachTaskPriority(t),
   list: coachTaskList(t),
   athleteId: t.athleteId ?? '',
@@ -2339,7 +2341,8 @@ export const ProfilePlannerTab: React.FC<{
     time: d.time || null,
     // Длительность — часть тайм-блока: без времени не хранится (null снимает поле).
     durationMin: normalizeCoachTime(d.time) ? d.durationMin : null,
-    reminder: d.reminder || null,
+    reminder: d.reminders[0] || null,
+    reminders: d.reminders,
     priority: d.priority,
     list: d.list,
     athleteId: d.athleteId || null,
@@ -2431,6 +2434,36 @@ export const ProfilePlannerTab: React.FC<{
     // В «Сделано» копия ещё не сделана — список её не покажет. Уходим в её день,
     // иначе после закрытия карточки она выглядела бы потерянной.
     if (smart === 'done') selectIso(copy.date);
+  };
+
+  /** Добавить ещё одно время напоминания в черновик (до COACH_TASK_REMINDERS_MAX). */
+  const addDraftReminder = () => {
+    setDraft((d) => {
+      if (!d) return d;
+      const list = coachTaskReminders({ reminder: null, reminders: d.reminders });
+      if (list.length >= COACH_TASK_REMINDERS_MAX) return d;
+      const toHm = (total: number) =>
+        `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+      const last = list[list.length - 1];
+      let next = '09:00';
+      if (last) {
+        const [h, m] = last.split(':').map(Number);
+        const shifted = Math.min(23 * 60 + 30, h * 60 + m + 60);
+        next = toHm(shifted);
+        if (list.includes(next)) {
+          // Слот занят — берём первый свободный получасовой интервал 09:00..21:00.
+          for (let t = 9 * 60; t <= 21 * 60; t += 30) {
+            const candidate = toHm(t);
+            if (!list.includes(candidate)) {
+              next = candidate;
+              break;
+            }
+          }
+        }
+        if (list.includes(next)) return d;
+      }
+      return { ...d, reminders: [...list, next].sort() };
+    });
   };
 
   /** Выбор пресета длительности в черновике карточки (null — «Нет»). */
@@ -2650,23 +2683,30 @@ export const ProfilePlannerTab: React.FC<{
     const explicitReminderDiffers =
       reminderKind === 'explicit' && reminderHm !== null && durationRange !== null && reminderHm.hm !== taskStartHm;
     const durationAria = durationRange && durationMinutes ? `, длительность ${durationMinutes} мин` : '';
+    const explicitReminders = coachTaskReminders(t);
     const reminderChipText = !reminderHm
       ? ''
-      : durationRange
-        ? explicitReminderDiffers
-          ? `⏰ ${reminderHm.hm} · ${durationRange.text}`
-          : `⏰ ${durationRange.text}`
-        : `⏰ ${reminderHm.hm}`;
+      : explicitReminders.length > 1
+        ? `⏰ ${explicitReminders.join(', ')}${durationRange && taskStartHm && !explicitReminders.includes(taskStartHm) ? ` · ${durationRange.text}` : ''}`
+        : durationRange
+          ? explicitReminderDiffers
+            ? `⏰ ${reminderHm.hm} · ${durationRange.text}`
+            : `⏰ ${durationRange.text}`
+          : `⏰ ${reminderHm.hm}`;
     const reminderChipAria = !reminderHm
       ? ''
-      : reminderKind === 'explicit'
-        ? `Напоминание в ${reminderHm.hm}${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`
-        : `Время задачи ${durationRange ? durationRange.text : reminderHm.hm}${durationAria} — напоминание сработает по времени задачи`;
+      : explicitReminders.length > 1
+        ? `Напоминания в ${explicitReminders.join(', ')}${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`
+        : reminderKind === 'explicit'
+          ? `Напоминание в ${reminderHm.hm}${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`
+          : `Время задачи ${durationRange ? durationRange.text : reminderHm.hm}${durationAria} — напоминание сработает по времени задачи`;
     const reminderChipTitle = !reminderHm
       ? ''
-      : reminderKind === 'explicit'
-        ? `Время напоминания: ${reminderHm.hm} (уведомление ставится при включённых уведомлениях и разрешении)${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`
-        : `Отдельное напоминание не задано — уведомление сработает по времени задачи ${durationRange ? durationRange.text : reminderHm.hm}${durationAria} при включённых уведомлениях`;
+      : explicitReminders.length > 1
+        ? `Времена напоминаний: ${explicitReminders.join(', ')} (уведомления ставятся при включённых уведомлениях и разрешении)${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`
+        : reminderKind === 'explicit'
+          ? `Время напоминания: ${reminderHm.hm} (уведомление ставится при включённых уведомлениях и разрешении)${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`
+          : `Отдельное напоминание не задано — уведомление сработает по времени задачи ${durationRange ? durationRange.text : reminderHm.hm}${durationAria} при включённых уведомлениях`;
     return (
       <div
         key={t.id}
@@ -4706,16 +4746,84 @@ export const ProfilePlannerTab: React.FC<{
                   data-planner="detail-time"
                   style={{ ...inputStyle, minWidth: 108 }}
                 />
-                <input
-                  type="time"
-                  className="pf-input"
-                  value={draft.reminder}
-                  onChange={(e) => setDraft((d) => (d ? { ...d, reminder: e.target.value } : d))}
-                  aria-label="Время напоминания задачи"
-                  title="Время напоминания: уведомление ставится при включённых уведомлениях и разрешении"
-                  data-planner="detail-reminder"
-                  style={{ ...inputStyle, minWidth: 108 }}
-                />
+                <div
+                  data-planner="detail-reminders"
+                  style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
+                >
+                  {draft.reminders.map((hm, index) => (
+                    <span key={`${index}-${hm}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <input
+                        type="time"
+                        className="pf-input"
+                        value={hm}
+                        onChange={(e) => {
+                          const nextTime = e.target.value;
+                          setDraft((d) => {
+                            if (!d) return d;
+                            const list = [...d.reminders];
+                            if (!nextTime) list.splice(index, 1);
+                            else list[index] = nextTime;
+                            return { ...d, reminders: list };
+                          });
+                        }}
+                        aria-label={
+                          draft.reminders.length > 1
+                            ? `Время напоминания ${index + 1} из ${draft.reminders.length}`
+                            : 'Время напоминания задачи'
+                        }
+                        title="Время напоминания: уведомление ставится при включённых уведомлениях и разрешении"
+                        data-planner="detail-reminder"
+                        style={{ ...inputStyle, minWidth: 108 }}
+                      />
+                      <button
+                        type="button"
+                        className="pf-focus"
+                        data-planner="detail-reminder-remove"
+                        aria-label={`Убрать напоминание ${hm}`}
+                        onClick={() =>
+                          setDraft((d) => {
+                            if (!d) return d;
+                            const list = [...d.reminders];
+                            list.splice(index, 1);
+                            return { ...d, reminders: list };
+                          })
+                        }
+                        style={{
+                          minWidth: 44,
+                          minHeight: 44,
+                          borderRadius: 10,
+                          border: '1px solid rgba(255,255,255,0.14)',
+                          background: 'transparent',
+                          color: colors.textMuted,
+                          cursor: 'pointer',
+                          fontSize: 16,
+                        }}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                  {draft.reminders.length < COACH_TASK_REMINDERS_MAX && (
+                    <button
+                      type="button"
+                      className="pf-focus"
+                      data-planner="detail-reminder-add"
+                      onClick={addDraftReminder}
+                      style={{
+                        minHeight: 44,
+                        padding: '0 12px',
+                        borderRadius: 10,
+                        border: `1px dashed ${withAlpha(BLUE, '59')}`,
+                        background: 'transparent',
+                        color: colors.textMuted,
+                        fontSize: 12,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      + Напоминание
+                    </button>
+                  )}
+                </div>
                 <PlannerSelect
                   value={draft.priority}
                   onChange={(value) => setDraft((d) => (d ? { ...d, priority: value as CoachTaskPriority } : d))}

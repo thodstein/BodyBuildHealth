@@ -19,7 +19,7 @@
  * разовое — на конкретную дату и время задачи, а не еженедельный повтор.
  */
 import { parseLocalIsoDate, shiftIsoDate } from '../../core/local-date';
-import type { CoachTask } from './coach-planner.engine';
+import { coachTaskReminders, type CoachTask } from './coach-planner.engine';
 import type { AthleteSnapshot } from './coach-athlete-snapshot.engine';
 import type { AdherenceResult } from './coach-adherence.engine';
 import type { CoachNote } from './coach-notes.engine';
@@ -218,13 +218,23 @@ export interface PlannedCoachReminder {
 
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-/** Время напоминания: явное `reminder`, иначе время самой задачи. */
+/** Все времена напоминаний: явные (`reminders`/`reminder`), иначе время задачи. */
+function reminderTimesOf(task: CoachTask): string[] {
+  const explicit = coachTaskReminders(task);
+  if (explicit.length > 0) return explicit;
+  const value = String(task.time ?? '').trim();
+  return TIME_RE.test(value) ? [value] : [];
+}
+
+/** Первое время напоминания (для snooze-ключа и сортировки). */
 function reminderTimeOf(task: CoachTask): string | null {
-  for (const candidate of [task.reminder, task.time]) {
-    const value = String(candidate ?? '').trim();
-    if (TIME_RE.test(value)) return value;
-  }
-  return null;
+  return reminderTimesOf(task)[0] ?? null;
+}
+
+/** Ключи всех напоминаний задачи (по одному на время). */
+export function coachTaskReminderKeys(task: CoachTask): string[] {
+  if (!parseLocalIsoDate(task.date)) return [];
+  return reminderTimesOf(task).map((time) => `${task.date}:${time}:${task.title.trim().toLowerCase()}`);
 }
 
 /**
@@ -278,31 +288,32 @@ export function collectCoachReminderCandidates(
     );
 
   for (const task of sorted) {
-    const time = reminderTimeOf(task);
-    if (!time) continue;
-    const m = TIME_RE.exec(time);
-    if (!m) continue;
+    const times = reminderTimesOf(task);
+    if (times.length === 0) continue;
     const day = parseLocalIsoDate(task.date);
     if (!day) continue;
-    const hour = Number(m[1]);
-    const minute = Number(m[2]);
-    const atMs = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute, 0, 0).getTime();
-    if (!Number.isFinite(atMs)) continue;
-    if (opts.now !== undefined && atMs <= opts.now) continue;
-    const key = coachTaskReminderKey(task);
-    if (!key) continue;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    candidates.push({
-      key,
-      date: task.date,
-      weekdayIndex: weekdayIndexOf(task.date),
-      hour,
-      minute,
-      atMs,
-      title: 'Тренер: задача',
-      body: task.title,
-    });
+    for (const time of times) {
+      const m = TIME_RE.exec(time);
+      if (!m) continue;
+      const hour = Number(m[1]);
+      const minute = Number(m[2]);
+      const atMs = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute, 0, 0).getTime();
+      if (!Number.isFinite(atMs)) continue;
+      if (opts.now !== undefined && atMs <= opts.now) continue;
+      const key = `${task.date}:${time}:${task.title.trim().toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      candidates.push({
+        key,
+        date: task.date,
+        weekdayIndex: weekdayIndexOf(task.date),
+        hour,
+        minute,
+        atMs,
+        title: 'Тренер: задача',
+        body: task.title,
+      });
+    }
   }
   return candidates;
 }

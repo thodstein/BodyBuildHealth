@@ -144,7 +144,11 @@ html.app-telegram .my-block { /* только Mini App */ }
    `VITE_CRYPTO_KEY`. Без них шаг **Guard cloud secrets** роняет сборку —
    специально, чтобы не выпустить APK без облака.
 2. Схема: выполнить `supabase/bootstrap.sql` в Supabase → SQL Editor
-   (идемпотентно; создаёт `user_kv` + `link_codes` с RLS).
+   (идемпотентно; создаёт `user_kv` + `link_codes` с RLS). Для уже развёрнутого
+   проекта применить `supabase/migrations/20261220_link_codes_rls_hardening.sql`
+   (закрывает anon-перечисление кодов, добавляет RPC `claim_link_code` /
+   `revoke_link_code` / `purge_expired_link_codes`; без неё привязка через
+   `rpc/claim_link_code` не заработает, а старая дыра B11.2 останется открытой).
 3. Проверка: `GET /rest/v1/user_kv?select=key&limit=1` с заголовками
    `apikey` и `x-user-token` должен вернуть `200 []` (а не `PGRST205`).
 4. Пауза бесплатного проекта: Supabase усыпляет проект после простоя —
