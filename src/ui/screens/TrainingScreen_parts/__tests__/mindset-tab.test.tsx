@@ -897,16 +897,18 @@ describe('Визуальные улучшения (степпер, кольца,
     expect(html).not.toContain('Тренд лучшего e1RM');
   });
 
-  it('nav: зона diary имеет категории', () => {
-    const cats = ZONES.diary.categories;
-    expect(cats).toBeTruthy();
-    expect(cats!.length).toBe(4);
-    const all = cats!.flatMap(c => c.tabs);
+  it('nav: зона diary — плоская лента вкладок без дублирующей ленты категорий', () => {
+    // D1: меню дневника живёт внутри TrainingDiaryHub (5 разделов + «Ещё»);
+    // вторая лента категорий зоны над хабом дублировала меню и убрана.
+    expect(ZONES.diary.categories).toBeUndefined();
+    const all = ZONES.diary.tabs;
+    expect(all).toEqual(['diary', 'history', 'progress', 'analytics_lite', 'rituals', 'tools']);
     // практики объединены в одну вкладку rituals (вместо mindset/mobility/warmup/cooldown)
     expect(all).toContain('rituals');
     expect(all).not.toContain('mindset');
     expect(all).not.toContain('mobility');
     expect(all).not.toContain('warmup');
+    expect(all).not.toContain('cooldown');
   });
 
   it('tabToHubMode маппит вкладку warmup в объединённую rituals', () => {
@@ -918,7 +920,7 @@ describe('Визуальные улучшения (степпер, кольца,
   });
 
   it('nav: зона diary включает rituals (объединённые практики)', () => {
-    const all = ZONES.diary.categories!.flatMap(c => c.tabs);
+    const all = ZONES.diary.tabs;
     expect(all).toContain('rituals');
     expect(all).not.toContain('cooldown');
   });

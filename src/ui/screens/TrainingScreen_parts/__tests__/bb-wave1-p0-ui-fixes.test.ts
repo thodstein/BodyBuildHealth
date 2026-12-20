@@ -57,8 +57,14 @@ describe('Wave 1 P0 UI audit locks', () => {
     const ctor = readPart('BbAutoConstructor.tsx');
     const prepSec = readPart('bb-contest-prep-sections.tsx');
     expect(ctor).toMatch(/contestWizard\s*===\s*4\s*\|\|\s*contestWizard\s*===\s*5/);
-    expect(prepSec).toContain("contestWizard===4 ? 'block' : 'none'");
-    expect(prepSec).toContain("contestWizard===5 ? 'block' : 'none'");
+    // После модуляризации шаг 4/безопасность живут в bb-contest-prep-post-sections и
+    // рендерятся конструктором при contestWizard === 4 || 5; в секциях остался
+    // честный плейсхолдер шага 4, когда prepPlan ещё не собран.
+    expect(ctor).toContain("display: contestWizard === 4 || contestWizard === 5 ? 'block' : 'none'");
+    expect(ctor).toContain('<BbContestPrepTrialSafety ctx={contestCtx} />');
+    expect(prepSec).toContain(
+      "contestWizard === 4 && 'Шаг 4: репетиция trial peak за 21-28д (фото/вес) → рекомендация'",
+    );
   });
 
   it('P0-9, P0-12, P0-16, P0-18, P0-19: структурные замки в BbAutoConstructor.tsx', () => {
