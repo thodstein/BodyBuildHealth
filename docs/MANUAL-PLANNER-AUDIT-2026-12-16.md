@@ -581,6 +581,17 @@
 
 ## 14. Что осталось (бэклог)
 
+- **Закрыто волной 22 (2026-12-21):** остатки §14 после волны 21 — Prep: позирование и недельные чек-ины
+  (`PrepPosingCard`/`PrepWeeklyCheckinCard`, ключи `he_prep_posing_v1`/`he_prep_week_checkins_v1`), печать/ICS/JSON
+  и варианты Prep-плана (`he_manual_prep_variants_v1`), асинхронная сборка (`buildPrepCycleAsync`/`buildPrepSeasonAsync`
+  + sync-fallback); калибровка весов — явная кнопка «💾 Сохранить в профиль» (`settings.training.workMaxByExercise`
+  через `getProfile`/`updateProfile`, только по клику); travel — диапазон недель N–M (`adaptUserWeeksRangeForTravel`/
+  `collectTravelRangePlan`, один undo); execution corrections — структурные ROM-флаги (`UserBlock.pauseSeconds`/
+  `stretchPhase` → `RuntimeExercise`); BB deep-link из `bb-hub-volume-tab` в `volume_hub` с `division='bb'` (глобальный
+  хаб остаётся популяционным); 11 legacy-файлов приведены к Prettier отдельным коммитом `3f06a83f1`. Фичи волны 22:
+  визуализация недельного MEV-протокола (график сигналов, сводка, проекция «Старт → MEV»), пресеты и «дельта»
+  Prep-применения, экспорт/варианты Prep, диапазон travel, e2e-проверки новых карточек. Итог и проверки — в
+  «Волне 22» ниже.
 - **Закрыто волной 21 (2026-12-20):** полный перечень `docs/MANUAL-PLANNER-BACKLOG-2026-12-19.md` — M-B1 (красный
   `pl-effective-plan.test.ts`: ключи `edits` по кумулятивному индексу подхода, 14/14 passed); M-B2
   (`key={program.meta.id}` combat-`ArmEditor`); M-P1 (шаг редактора сохраняется при замене программы); M-B3
@@ -704,12 +715,12 @@
   specializationMode, PED-профиль, BB-циклы), добавлены DUP-оверлей (bb + hybrid ББ-часть), недельная динамика,
   поиск по неделям, контекст недель, сводная таблица, экспорт-панель, предпросмотр/undo импорта и выборочное
   восстановление бэкапа.
-- **Осознанно вне ручного планировщика (оценка — отдельные волны):** после волны 21 вне ручного контура остались
-  расширения, не входившие в критерии паритета: полный 5-шаговый визард prep-цикла с позированием/чек-инами
-  (`he_prep_posing_v1`/`he_prep_week_checkins_v1`), PDF/ICS/JSON-экспорт и сохранение вариантов prep-плана,
-  асинхронная сборка prep в Web Worker для ручного UI, сохранение реальных весов в
-  `settings.training.workMaxByExercise` из ручной карточки и диапазон «недели N–M» в travel-адаптере; push и
-  CI-прогон APK-сборки — по отдельной команде пользователя (M-R1).
+- **Осознанно вне ручного планировщика (после волны 22):** перечисленные выше хвосты Prep/весов/travel/ROM
+  закрыты волной 22 (позирование/чек-ины, печать/ICS/JSON и варианты Prep, async-сборка, сохранение весов в
+  профиль, диапазон travel N–M, ROM-флаги, BB deep-link с `division`, Prettier). Вне ручного контура остаются:
+  отображение структурных ROM-флагов `pauseSeconds`/`stretchPhase` в SRCBB-плеере (`SessionPlayer` — чужая зона;
+  поля уже проброшены в `RuntimeExercise` и сохраняются в блоках) и push / CI-прогон APK-сборки — по отдельной
+  команде пользователя (M-R1).
 
 ## 15. Правки 2026-12-19: липкая шапка планировщика и выбор упражнений по группам
 
@@ -1366,6 +1377,115 @@
   — `ok` (все пункты `fix-first` закрыты, новых регрессий нет); финальный `verifier` — `PASS` (полный `type-check`
   exit 0, 0 ошибок; наши файлы типово чистые; дублирующихся key нет; travel legacy `%1RM` не масштабируется; доки
   согласованы; артефакты `dist`/APK свежие; точечный vitest 2 файла / 26 тестов passed).
+
+### Волна 22 (2026-12-21): закрытие остатков §14 и фичи (Prep-расширения, MEV-визуализация, веса→профиль, travel N–M, ROM-флаги, BB deep-link, Prettier legacy)
+
+- **Prep-цикл (`manual-bb-prep.engine.ts`, `PrepCycleCard.tsx`, новые `PrepPosingCard.tsx`/`PrepWeeklyCheckinCard.tsx`):**
+  `handleBuild` — асинхронная сборка `buildPrepCycleAsync`/`buildPrepSeasonAsync` с sync-fallback (без Worker/при
+  ошибке) и seq-guard; чистые билдеры `buildManualPrepJson`/`buildManualPrepIcs`/`buildManualPrepPrintHtml`
+  (экранирование, CRLF, all-day VEVENT, детерминированные UID, фазы/taper/шоу) + кнопки «📄 Печать»/«📅 ICS»/«📥 JSON»
+  (44px, `apk-share`, честные статусы `failed`/исключений); варианты Prep-плана (`load/save/deleteManualPrepVariant`,
+  ключ `he_manual_prep_variants_v1` в `MANUAL_STORAGE_KEYS`, лимит 5, defensive parse, валидация при загрузке, сброс
+  stale-превью); секции позирования (`posingPlanForCategory`, `savePosingCheckin` → `he_prep_posing_v1`, 7-дневная
+  статистика `posingWeekStats`, проверка persist) и недельных чек-инов (`prepWeekRefs` — чипы недель, форма
+  вес/сон/шаги/заметка с fallback `avgWeight7d`/`avgSleep7d`, `savePrepWeekCheckin` → `he_prep_week_checkins_v1`,
+  сводка `prepStepsTrend`/`prepStrengthTrend`); запись в storage только по клику, ошибки → `role="alert"`.
+- **Фичи Prep:** пресеты `MANUAL_PREP_PRESETS`/`manualPrepPresetConfig` (чипы 44px, валидный конфиг, не перетирают
+  введённую дату шоу); «дельта» изменений до применения `prepApplyDelta` («Было N нед → станет M нед · сессии ·
+  упражнения · подходы · фазы», без мутаций, `null` для embedded-гибрида/неприменимых).
+- **MEV-визуализация (`MevWeeklyProtocolCard.tsx`):** график записанных недель (`data-manual-mev-weekly-chart`,
+  3 сигнала 0–5 с значениями/`aria-label`, подсветка и текст деградации), сводка «Недель: N · с деградацией: K ·
+  без деградации: M» + подсказка про 2 подряд, проекция `data-manual-mev-weekly-projection` «Старт → MEV»
+  (факт после фиксации; в `in-progress` — прогноз через чистый клон `resolveMEVAfterCalibration` в `useMemo`, без
+  записи; при отсутствии калибровки секции нет); существующие confirm/строгая запись/state-only sync сохранены.
+- **Калибровка весов → профиль (`BbWeightCalibrationCard.tsx`):** кнопка «💾 Сохранить в профиль»
+  (`data-manual-bb-weights-profile-save`, 44px) активна только при заполненных фактических весах > 0 с catalog-id и
+  kg-опорой (pct-only/bodyweight/без id — disabled); по клику `getProfile()` → копия `settings` →
+  `training.workMaxByExercise` → `updateProfile` → обратное чтение `getProfile()`; ошибка → честный статус, профиль не
+  повреждён; на mount/применение/дневник/сброс профиль не пишется; подсказка обновлена.
+- **Travel N–M (`manual-bb-travel.engine.ts`, `TravelWeekCard.tsx`):** `adaptUserWeeksRangeForTravel`/
+  `collectTravelRangePlan` (нормализация from/to, недели вне диапазона не тронуты, вход не мутирован,
+  идемпотентность, сумма `replaced/changedIds`); UI — переключатель «Одна неделя»/«Диапазон недель» (чипы
+  `aria-pressed`), выбор from/to (своп при from>to), суммарное превью, один `onChange(res.weeks)` на диапазон (один
+  undo-шаг), no-op → `onChange` не вызывается; single-режим и прежние `data-*` сохранены.
+- **ROM-флаги (`user-program.types.ts`, `program-runtime.ts`, `manual-bb-corrections.engine.ts`,
+  `ExecutionCorrectionsCard.tsx`):** опциональные `UserBlock.pauseSeconds/stretchPhase` (как `BBExercise`) и их проброс
+  в `RuntimeExercise` (только валидные значения); `modifyROM` выставляет `pauseSeconds` (1 с по умолчанию, существующее
+  значение не перетирается) и `stretchPhase: true` + прежние comment/technique, идемпотентность сохранена; подпись в
+  карточке обновлена (отображение в SRCBB-плеере — внешняя зона).
+- **BB deep-link в `volume_hub` (`training-open-tab.ts`, `TrainingScreen.tsx`, `bb-hub-volume-tab.tsx`):**
+  `parseTrainingOpenTabDetail`/`dispatchTrainingOpenTab` — detail строкой (обратная совместимость) или
+  `{ tab, division? }`; `division` из белого списка `'bb' | 'pl' | 'general'` учитывается только для `volume_hub`.
+  Клик `volume_hub` из BB-хаба шлёт `{ tab: 'volume_hub', division: 'bb' }` → `VolumeHub division="bb"` (личная
+  MEV-калибровка); строка `'volume_hub'`, `initialSubTab='volume_hub'`, обычный вход/уход с вкладки и
+  `training-exit-constructor`/`he_training_tab`/`__navigateToTrainingTab` сбрасывают контекст — глобальный хаб
+  популяционный. Существующие deep-links не изменены.
+- **Prettier-хвост:** 11 legacy-файлов (`volume-canonical.engine.ts`, `volume-optimizer-pro.engine.ts`,
+  `volume-sra.engine.ts`, `bb-gym-profiles.engine.ts`, `CalcQualityTab.tsx`, `QualityHub.tsx`, `PlannerToolsPanel.tsx`,
+  `VolumeHub.tsx`, `quality-hub-helpers.ts`, `plan-quality-score.ts`, `program-types.ts`) приведены к Prettier отдельным
+  коммитом `3f06a83f1` (только форматирование, U+FFFD не изменился).
+- **E2E (`e2e/manual-planner-smoke.mjs`):** блок 5c — stateless-проверки `[data-manual-mev-weekly]`,
+  `[data-manual-bb-prep]` (форма/кнопка сборки, без запуска), `[data-manual-bb-pro-tools]` (travel/correction/weights
+  тогглы 44px + `aria-expanded`, apply 44px, без применения), ключи `he_bb_mev_calibration`/
+  `he_manual_prep_variants_v1`/`he_prep_posing_v1`/`he_prep_week_checkins_v1` не создаются, `he_profile_v2`/
+  `he_user_programs` не изменились.
+- **Фикс-раунд ревью волны 22 (`reviewer`: 2 Major + 7 Minor):**
+  - **P1 (веса→профиль на свежей установке):** `BbWeightCalibrationCard` больше не копирует `getProfile().settings`
+    целиком (там seeded-демо 30 лет/70 кг/15%/демо-ПМ); существующая карта `workMaxByExercise` берётся только при
+    `hasStoredProfile()`, иначе из `getFreshInstallSettings()`, запись — `updateSection('training', { workMaxByExercise })`
+    поверх `minimalWriteProfile()`; обратное чтение `getProfile()` для подтверждения; тест свежей установки проверяет
+    сырой `he_profile_v2` без демо-дефолтов.
+  - **P1 (дубли id стартов сезона после загрузки варианта):** `addComp` генерирует следующий свободный `comp_N`
+    (проверка по `comps`), `handleLoadVariant` синхронизирует `compSeqRef` с максимальным суффиксом (сброс при смене
+    `program.meta.id`), `sanitizeManualPrepVariantCompetitions` ведёт `usedIds`/`reservedExplicit`; тесты ремоунта +
+    загрузки варианта + добавления/удаления старта и коллизий санитайзера.
+  - **P2 (недельный чек-ин при редактировании):** `selectWeek` подставляет `existing?.date`, `handleSave` мержит
+    существующую запись (`waistCm/sessionsDone/psyche/cycle/advice` сохраняются, очищенные поля затираются);
+    тесты существующей/новой недели.
+  - **P3 (битые `weeks` MEV):** `MevWeeklyProtocolCard` нормализует `weeks` (отбрасывает `null`/без `signal`) и
+    использует `safeCal` для `progress`/`complete`/прогноза/записи — битый `he_bb_mev_calibration` не роняет рендер
+    (честное «Пока нет записанных недель»), storage не перезаписывается; тесты `weeks:[null]` и без `weeks`.
+  - **P3 (ICS `UID` > 75 октетов):** `buildManualPrepIcs` пишет `UID` через `icsProperty` (складка строк); тест с
+    длинным `programId` — все физические строки ≤75 октетов UTF-8, `icsUnfold` возвращает полный UID.
+  - **P3 (travel-чипы <44px по ширине):** `chipStyle` получил `minWidth: 44` (числовые «С»/«По» ≥44×44); тест
+    `minWidth/minHeight`.
+  - **P3 (ROM-подпись):** формулировки «пауза по умолчанию 1 с; существующее значение `pauseSeconds` сохраняется» без
+    безусловного `pauseSeconds=1`; историческая фраза «без структурного флага» сохранена для теста волны 21; тест
+    блока с существующей `pauseSeconds: 2`.
+  - **P3 (тесты):** тест «пустой диапазон» реально проверяет ветку `rangeHasWeeks=false` (disabled + «В диапазоне 1–1
+    нет недель программы», один `onChange` не вызывается) через `rerender` с `weeks=[]`; async-тесты Prep покрывают
+    двойной клик (одна задача/один результат, busy), правку формы во время pending (инвалидация сборки, устаревший
+    результат не применяется), смену `program.meta.id` и размонтирование (console.error без ошибок/предупреждений,
+    применения нет; в `PrepCycleCard` добавлены `mountedRef`/guard'ы после `await` и в `catch`).
+- **Проверки волны 22 (после фикс-раунда):** полный `npm run type-check` — `TYPECHECK_EXIT=2`, 2 ошибки, обе в чужом
+  WIP `src/ui/screens/SupportScreen_parts/SupportDiaryView.tsx` (TS2440 `MoodLevel`/`TimeSlot`), по нашим файлам 0
+  (scoped tsc фикс-воркеров и лида — `TSC_EXIT=0`); целевой vitest (31 файл — карточки/движки/рантайм/deep-link) —
+  `Test Files 31 passed`, `Tests 558 passed`, `VITEST_EXIT=0`; `npm run test:manual` — 249 файлов / 3538 тестов passed
+  (`TEST_MANUAL_EXIT=0`, 566s; до фикс-раунда — 249 / 3526); полный `npm test` (после фиксов) — 2830 файлов: `2798 passed`,
+  `28 failed`, `4 skipped`; 34 698 тестов: `34 645 passed`, `33 failed`, `20 skipped` (`TEST_FULL_EXIT=1`), из 28
+  красных файлов 27 — чужие/предсуществующие зоны (support-*, profile-settings-native, labs-profile-sync,
+  date-canon-census, ru-plural, sleep-facts, periodization-habits, training-recommendations, apk-share, native-empty,
+  barcode-scanner-apk, hct-thresholds-single-source, intelligence-contracts-tz, bb-auto-audit-2026-10-p0,
+  bb-taper-pro3-e6/e8/e9/e12b, bb-wave5-pharma-prep-labs-nutrition (date-rot «Дата шоу в прошлом»),
+  bb-wave1-p0-ui-fixes, pl-card-design, mindset-tab), 1 — `manual-wave17-bb-context-search.test.tsx`, упавший под
+  параллельной нагрузкой полного прогона (27s vs 5s; в изоляции — `Test Files 1 passed`, `Tests 17 passed`,
+  `VITEST_EXIT=0`, и в `test:manual` — passed); `npm run build` — exit 0; `npm run e2e:manual` (vite dev) и
+  `E2E_USE_DIST=1 npm run e2e:manual` (vite preview) — OK (включая новый блок `wave22 cards (weekly/prep/pro-tools
+  44px, stateless)`, 0 page/React errors); `npm run verify:apk-design` и `npm run verify:apk-ci` — OK; debug APK:
+  `npx cap sync android` OK, `gradlew assembleDebug` — `BUILD SUCCESSFUL` (30s, 550 tasks; перед этим пришлось снять
+  ReadOnly-атрибут с 134 элементов `android/**/build`, из-за которых падал `:app:mergeDebugResources`), APK 140.3 МБ
+  (mtime 2026-12-21 02:41:42); эмулятор `bbh_api36` (headless): переустановка APK (`adb uninstall` из-за
+  несовпадения подписи с прежним CI-APK + `install -r -t`), `pm clear`, запуск, CDP-смоук `[apk-smoke:wave21] OK` —
+  хаб/бэкап (open/drop idle/input/hint, 3 кнопки min 44px), экспорт-панель (7 кнопок min 44px, Escape закрывает и
+  возвращает фокус), «Недели» (MEV-карточка population 44/44, `MevWeeklyProtocolCard`/`PrepCycleCard`/
+  `ManualBbProToolsCard` на месте, overflow 0, ключ калибровки null), недельный MEV
+  start→finish→бейдж `Грудь: MEV 6 · MAV 11 · MRV 15`→confirm-сброс→population, таблица плана (8 табов,
+  1 selected), 0 page/console errors; `prettier --check` по нашим чистым файлам и докам — clean
+  (`bb-hub-volume-tab.tsx` был DIRTY в HEAD, правка точечная +2/−1); `git diff --check` — exit 0;
+  `reviewer` — первый проход `needs-fix` (2 Major + 7 Minor — см. фикс-раунд выше), повторный проход — `ok` (все 8
+  пунктов закрыты, новых регрессий нет); `verifier` — `PASS` (независимо перезапустил целевой vitest 8 файлов /
+  163 теста passed, scoped tsc `TSC_EXIT=0`, `git diff --check` 0, prettier clean, staged пуст, чужих файлов в
+  составе нет, числа в логах лида совпали; ослаблений тестов нет; на момент проверки ещё шёл фоновый `test:manual`).
 
 ## 16. Как проверять
 

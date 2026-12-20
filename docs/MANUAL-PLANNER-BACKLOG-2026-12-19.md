@@ -1,5 +1,15 @@
 # Ручной планировщик — полный перечень остатка (после волн 19–20, 2026-12-19)
 
+> **Статус на 2026-12-21 (волна 22):** остатки §14 после волны 21 закрыты — Prep: позирование/недельные чек-ины
+> (`he_prep_posing_v1`/`he_prep_week_checkins_v1`), печать/ICS/JSON и варианты Prep-плана (`he_manual_prep_variants_v1`),
+> async-сборка (`buildPrepCycleAsync`/`buildPrepSeasonAsync` + sync-fallback); калибровка весов — явная кнопка
+> «Сохранить в профиль» (`settings.training.workMaxByExercise`, только по клику); travel — диапазон недель N–M (один
+> undo); execution corrections — структурные ROM-флаги (`pauseSeconds`/`stretchPhase` → `RuntimeExercise`); BB
+> deep-link в `volume_hub` с `division='bb'` (глобальный хаб популяционный); 11 legacy-файлов приведены к Prettier
+> отдельным коммитом `3f06a83f1`. Добавлены фичи: визуализация недельного MEV-протокола (график/сводка/проекция),
+> пресеты и «дельта» Prep-применения, экспорт/варианты Prep, диапазон travel, e2e-проверки новых карточек. Детали и
+> финальные проверки — `docs/MANUAL-PLANNER-AUDIT-2026-12-16.md`, §14 и «Волна 22».
+
 > **Статус на 2026-12-20 (волна 21):** весь перечень ниже закрыт волной 21 (детали и проверки —
 > `docs/MANUAL-PLANNER-AUDIT-2026-12-16.md`, «Волна 21»). Итог по пунктам:
 > - **M-B1** — закрыто: `pl-effective-plan.test.ts` исправлен (ключи `edits` по кумулятивному индексу подхода),
