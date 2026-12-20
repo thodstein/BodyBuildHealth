@@ -23,6 +23,8 @@ import { spawn, spawnSync } from 'node:child_process';
 const PORT = Number(process.env.E2E_PORT || 4182);
 const BASE_URL = process.env.BASE_URL || `http://127.0.0.1:${PORT}/`;
 const USE_DIST = process.env.E2E_USE_DIST === '1';
+/** Тач-цель ≥44px: допускаем субпиксельную погрешность замера (transform-анимация экрана даёт 43.9999). */
+const tapOk = (value, min = 44) => typeof value === 'number' && Number.isFinite(value) && value >= min - 0.05;
 
 async function waitForServer(url, state, timeoutMs = 90000) {
   const start = Date.now();
@@ -213,7 +215,7 @@ async function run() {
       throw new Error(`Панель экспорта: кнопок ${exportButtons.length}, ожидалось ≥7`);
     }
     for (const btn of exportButtons) {
-      if (!(btn.height >= 40 || btn.minHeight >= 44)) {
+      if (!(btn.height >= 40 || tapOk(btn.minHeight))) {
         throw new Error(
           `Панель экспорта: кнопка «${btn.text}» ниже тач-нормы (height=${btn.height}, minHeight=${btn.minHeight})`,
         );
@@ -286,10 +288,10 @@ async function run() {
     if (!mevCardInfo.text.includes('Популяционные MEV/MAV/MRV')) {
       throw new Error(`MEV-карточка: нет текста «Популяционные MEV/MAV/MRV»: ${mevCardInfo.text.slice(0, 200)}`);
     }
-    if (!(mevCardInfo.calibrateHeight >= 44)) {
+    if (!tapOk(mevCardInfo.calibrateHeight)) {
       throw new Error(`MEV-карточка: кнопка «Калибровать» height=${mevCardInfo.calibrateHeight}, ожидалось ≥44`);
     }
-    if (!(mevCardInfo.resetHeight >= 44)) {
+    if (!tapOk(mevCardInfo.resetHeight)) {
       throw new Error(`MEV-карточка: кнопка «Сбросить» height=${mevCardInfo.resetHeight}, ожидалось ≥44`);
     }
     const mevKeyAfterCard = await page.evaluate(() => localStorage.getItem('he_bb_mev_calibration'));
@@ -322,7 +324,7 @@ async function run() {
       await toggle.scrollIntoViewIfNeeded();
       await toggle.waitFor({ state: 'visible', timeout: 15000 });
       const h = await boxHeight(toggle);
-      if (!(h >= 44)) {
+      if (!tapOk(h)) {
         throw new Error(`${label}: тоггл ${toggleSel} height=${h}, ожидалось ≥44`);
       }
       await toggle.click();
@@ -357,7 +359,7 @@ async function run() {
     const weeklyStart = weeklyCard.locator('[data-manual-mev-weekly-start]').first();
     await weeklyStart.waitFor({ state: 'visible', timeout: 5000 });
     const weeklyStartH = await boxHeight(weeklyStart);
-    if (!(weeklyStartH >= 44)) {
+    if (!tapOk(weeklyStartH)) {
       throw new Error(`Карточка недельного MEV: кнопка старта height=${weeklyStartH}, ожидалось ≥44`);
     }
     // Старт/финиш/сброс не нажимаем — карточка остаётся stateless.
@@ -371,7 +373,7 @@ async function run() {
     const prepBuild = prepCard.locator('[data-manual-bb-prep-build]').first();
     await prepBuild.waitFor({ state: 'visible', timeout: 5000 });
     const prepBuildH = await boxHeight(prepBuild);
-    if (!(prepBuildH >= 44)) {
+    if (!tapOk(prepBuildH)) {
       throw new Error(`Prep-цикл: кнопка сборки height=${prepBuildH}, ожидалось ≥44`);
     }
     const prepFields = await prepCard.locator('input, textarea').count();
@@ -394,7 +396,7 @@ async function run() {
     const travelAdapt = proTools.locator('[data-manual-bb-travel-adapt]').first();
     if ((await travelAdapt.count()) > 0 && (await travelAdapt.isVisible().catch(() => false))) {
       const h = await boxHeight(travelAdapt);
-      if (!(h >= 44)) throw new Error(`Командировка: кнопка адаптации height=${h}, ожидалось ≥44`);
+      if (!tapOk(h)) throw new Error(`Командировка: кнопка адаптации height=${h}, ожидалось ≥44`);
     }
     await collapseCard(travelToggle, '[data-manual-bb-travel-toggle]');
 
@@ -406,7 +408,7 @@ async function run() {
     const correctionApply = proTools.locator('[data-manual-bb-correction-apply]').first();
     if ((await correctionApply.count()) > 0 && (await correctionApply.isVisible().catch(() => false))) {
       const h = await boxHeight(correctionApply);
-      if (!(h >= 44)) throw new Error(`Коррекции выполнения: кнопка применения height=${h}, ожидалось ≥44`);
+      if (!tapOk(h)) throw new Error(`Коррекции выполнения: кнопка применения height=${h}, ожидалось ≥44`);
     }
     await collapseCard(correctionToggle, '[data-manual-bb-correction-toggle]');
 
@@ -414,7 +416,7 @@ async function run() {
     const weightsApply = proTools.locator('[data-manual-bb-weights-apply]').first();
     await weightsApply.waitFor({ state: 'visible', timeout: 5000 });
     const weightsApplyH = await boxHeight(weightsApply);
-    if (!(weightsApplyH >= 44)) {
+    if (!tapOk(weightsApplyH)) {
       throw new Error(`Калибровка весов: кнопка применения height=${weightsApplyH}, ожидалось ≥44`);
     }
     await collapseCard(weightsToggle, '[data-manual-bb-weights-toggle]');
@@ -685,7 +687,7 @@ async function run() {
     if (apkMetrics.input.fontSize !== '16px') {
       throw new Error(`APK-симуляция: input fontSize=${apkMetrics.input.fontSize}, ожидалось 16px`);
     }
-    if (apkMetrics.input.height < 44) {
+    if (!tapOk(apkMetrics.input.height)) {
       throw new Error(
         `APK-симуляция: input height=${apkMetrics.input.height}, ожидалось ≥44 (${JSON.stringify(apkMetrics.input)})`,
       );
@@ -693,7 +695,7 @@ async function run() {
     if (apkMetrics.input.borderRadius !== '12px') {
       throw new Error(`APK-симуляция: input borderRadius=${apkMetrics.input.borderRadius}, ожидалось 12px`);
     }
-    if (apkMetrics.button.height < 44 || apkMetrics.button.width < 44) {
+    if (!tapOk(apkMetrics.button.height) || !tapOk(apkMetrics.button.width)) {
       throw new Error(`APK-симуляция: button ${apkMetrics.button.width}×${apkMetrics.button.height}, ожидалось ≥44×44`);
     }
     if (apkMetrics.button.borderRadius !== '12px') {

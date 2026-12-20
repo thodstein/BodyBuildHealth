@@ -1483,6 +1483,10 @@
     `44acc5c6b` отличается только type-only строкой `ScreenId`). Локальный полный `npm run type-check` после
     хвостов: 16 ошибок — все в чужих WIP-файлах (`ProfileNotesTab.tsx` — 6, `ProfilePlannerTab.tsx` — 6,
     `combat-explanations.ts` — 2, `support-diary-logic.ts` — 1, `MedScheduleCalendar.tsx` — 1), по нашим файлам 0.
+    Документный прогон CI (`05a5f466d`) выявил флейк `e2e:manual` на шаге «APK-симуляция»: субпиксельный замер
+    `getBoundingClientRect().height = 43.99988` при `offsetHeight = 44` из-за `transform: matrix(0.999999, …)`
+    анимации `.screen.training-screen`; в `e2e/manual-planner-smoke.mjs` добавлен единый допуск `tapOk`
+    (≥44 − 0.05px) для всех проверок 44px-целей, локальные `e2e:manual` (dev и preview) — OK.
 - **Проверки волны 22 (после фикс-раунда):** полный `npm run type-check` — `TYPECHECK_EXIT=2`, 2 ошибки, обе в чужом
   WIP `src/ui/screens/SupportScreen_parts/SupportDiaryView.tsx` (TS2440 `MoodLevel`/`TimeSlot`), по нашим файлам 0
   (scoped tsc фикс-воркеров и лида — `TSC_EXIT=0`); целевой vitest (31 файл — карточки/движки/рантайм/deep-link) —
