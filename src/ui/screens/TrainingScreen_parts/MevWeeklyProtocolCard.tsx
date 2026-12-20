@@ -23,8 +23,15 @@
  *
  * Сброс (`🗑 Сбросить`) и запуск нового протокола поверх существующей калибровки
  * подтверждаются через `useConfirmDialog` (отмена/Escape ничего не меняют).
+ *
+ * Визуализация (волна 22): в раскрытой карточке — доступный график записанных недель
+ * (`data-manual-mev-weekly-chart`, `data-manual-mev-weekly-week`) с тремя сигналами 0–5,
+ * подсветкой деградации и сводкой «Недель / с деградацией / без деградации»; проекция
+ * MEV по мышцам (`data-manual-mev-weekly-projection`) «Старт → MEV» — фактические значения
+ * после фиксации или прогноз при завершении (клон `resolveMEVAfterCalibration` в useMemo,
+ * НЕ сохраняется: рендер/эффекты не пишут в storage).
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { CARD, BTN, BTN_GHOST, DIM, ACCENT } from './training-ui';
 import { useConfirmDialog } from './ConfirmDialog';
 import { MUSCLE_LABEL_RU } from '../../../engines/volume-landmarks.engine';
@@ -39,6 +46,7 @@ import {
   resolveMEVAfterCalibration,
   saveMEVCalibration,
   type MEVCalibration,
+  type MEVCalibrationWeek,
   type MEVSignal,
 } from '../../../engines/bb/bb-mev-calibration.engine';
 import {
@@ -61,6 +69,11 @@ const SIGNAL_ROWS: ReadonlyArray<readonly [keyof MEVSignal, string]> = [
   ['pump', 'Накачка 0-5'],
   ['soreness', 'Крепатура 0-5'],
   ['performance', 'Производительность 0-5'],
+];
+const SIGNAL_CHART_ROWS: ReadonlyArray<readonly [keyof MEVSignal, string]> = [
+  ['pump', 'Накачка'],
+  ['soreness', 'Крепатура'],
+  ['performance', 'Производительность'],
 ];
 
 const SAVE_UNCONFIRMED_RU = '⚠ Не удалось подтвердить сохранение калибровки (хранилище недоступно) — проверьте позже.';
@@ -122,10 +135,32 @@ export const MevWeeklyProtocolCard: React.FC<MevWeeklyProtocolCardProps> = ({ le
   const [status, setStatus] = useState<MevStatus | null>(null);
   const [collapsed, setCollapsed] = useState(true);
 
-  const complete = isMEVCalibrationComplete(cal);
-  const progress = mevCalibrationProgress(cal);
-  const state: MevPeriodState = complete ? 'calibrated' : cal ? 'in-progress' : 'population';
-  const stateBadge = complete ? '✅ калиброван' : cal ? `📈 нед ${progress.weeksDone}` : 'популяционные';
+  // Defensive-нормализация повреждённого he_bb_mev_calibration: weeks может отсутствовать,
+  // быть не-массивом или содержать null/записи без signal. Чиним только локальный клон для
+  // рендера/расчётов (в storage ничего не пишем).
+  const weeks = useMemo<MEVCalibrationWeek[]>(() => {
+    if (!cal || !Array.isArray(cal.weeks)) return [];
+    return cal.weeks.filter(
+      (w): w is MEVCalibrationWeek => !!w && typeof w === 'object' && !!w.signal && typeof w.signal === 'object',
+    );
+  }, [cal]);
+  const safeCal = useMemo<MEVCalibration | null>(() => (cal ? { ...cal, weeks } : null), [cal, weeks]);
+  const complete = isMEVCalibrationComplete(safeCal);
+  const progress = mevCalibrationProgress(safeCal);
+  const state: MevPeriodState = complete ? 'calibrated' : safeCal ? 'in-progress' : 'population';
+  const stateBadge = complete ? '✅ калиброван' : safeCal ? `📈 нед ${progress.weeksDone}` : 'популяционные';
+  const degradedWeeks = weeks.filter((w) => mevSignalDegradation(w.signal)).length;
+  const cleanWeeks = weeks.length - degradedWeeks;
+  // Прогноз для in-progress: чистый клон результата, НЕ сохраняется (никакого saveMEVCalibration
+  // в рендере/эффекте). После фиксации показываем фактические userMevByMuscle.
+  const forecast = useMemo(() => {
+    if (!safeCal || complete) return null;
+    try {
+      return resolveMEVAfterCalibration(safeCal);
+    } catch {
+      return null;
+    }
+  }, [safeCal, complete]);
 
   const syncFromStorage = useCallback(() => {
     try {
@@ -221,9 +256,9 @@ export const MevWeeklyProtocolCard: React.FC<MevWeeklyProtocolCardProps> = ({ le
   };
 
   const handleRecord = () => {
-    if (!cal || complete) return;
+    if (!safeCal || complete) return;
     try {
-      const next = recordMEVCalibrationWeek(cal, draft);
+      const next = recordMEVCalibrationWeek(safeCal, draft);
       const stored = persistAndVerify(next);
       if (!stored) return;
       setCal(stored);
@@ -251,10 +286,10 @@ export const MevWeeklyProtocolCard: React.FC<MevWeeklyProtocolCardProps> = ({ le
   };
 
   const handleFinish = () => {
-    if (!cal || complete) return;
+    if (!safeCal || complete) return;
     try {
-      const weeksCount = cal.weeks.length;
-      const resolved = resolveMEVAfterCalibration(cal);
+      const weeksCount = safeCal.weeks.length;
+      const resolved = resolveMEVAfterCalibration(safeCal);
       const stored = persistAndVerify(resolved);
       if (!stored) return;
       setCal(stored);
@@ -450,12 +485,245 @@ export const MevWeeklyProtocolCard: React.FC<MevWeeklyProtocolCardProps> = ({ le
             </div>
           )}
 
+          {/* Визуализация записанных недель: три сигнала 0–5, деградация, сводка. */}
+          <div
+            data-manual-mev-weekly-chart=""
+            style={{
+              minWidth: 0,
+              maxWidth: '100%',
+              boxSizing: 'border-box',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+            }}
+          >
+            <div style={{ fontSize: 10, fontWeight: 700, color: '#93c5fd', overflowWrap: 'anywhere' }}>
+              📊 Записанные недели протокола
+            </div>
+            <div
+              data-manual-mev-weekly-summary=""
+              style={{ fontSize: 10, color: 'var(--text, #fff)', lineHeight: 1.45, overflowWrap: 'anywhere' }}
+            >
+              {`Недель: ${weeks.length} · с деградацией: ${degradedWeeks} · без деградации: ${cleanWeeks}`}
+            </div>
+            <div style={{ fontSize: 9.5, color: DIM, lineHeight: 1.4, overflowWrap: 'anywhere' }}>
+              2 недели деградации подряд → авто-фиксация личного MEV
+            </div>
+            {weeks.length === 0 ? (
+              <div
+                data-manual-mev-weekly-chart-empty=""
+                style={{ fontSize: 10, color: DIM, lineHeight: 1.45, overflowWrap: 'anywhere' }}
+              >
+                Пока нет записанных недель
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+                {weeks.map((week, idx) => {
+                  const weekNo =
+                    Number.isFinite(Number(week?.weekNumber)) && Number(week.weekNumber) > 0
+                      ? Number(week.weekNumber)
+                      : idx + 1;
+                  const degraded = mevSignalDegradation(week?.signal);
+                  return (
+                    <div
+                      key={`${weekNo}-${idx}`}
+                      data-manual-mev-weekly-week={String(weekNo)}
+                      data-manual-mev-weekly-week-degradation={degraded ? 'true' : 'false'}
+                      aria-label={`Неделя ${weekNo}: накачка ${week?.signal?.pump}, крепатура ${
+                        week?.signal?.soreness
+                      }, производительность ${week?.signal?.performance}${degraded ? ', деградация' : ''}`}
+                      style={{
+                        border: degraded
+                          ? '1px solid rgba(245,158,11,0.4)'
+                          : '1px solid var(--border, rgba(255,255,255,0.1))',
+                        background: degraded ? 'rgba(245,158,11,0.08)' : 'rgba(255,255,255,0.02)',
+                        borderRadius: 8,
+                        padding: '6px 8px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 3,
+                        minWidth: 0,
+                        boxSizing: 'border-box',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          flexWrap: 'wrap',
+                          minWidth: 0,
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            color: degraded ? '#fbbf24' : 'var(--text, #fff)',
+                            overflowWrap: 'anywhere',
+                          }}
+                        >
+                          Неделя {weekNo}
+                        </span>
+                        {degraded && (
+                          <span style={{ fontSize: 9.5, fontWeight: 700, color: '#fbbf24', overflowWrap: 'anywhere' }}>
+                            ⚠ деградация
+                          </span>
+                        )}
+                      </div>
+                      {SIGNAL_CHART_ROWS.map(([key, label]) => {
+                        const raw = Number(week?.signal?.[key]);
+                        const val = Number.isFinite(raw) ? Math.max(0, Math.min(5, Math.round(raw))) : 0;
+                        const barColor =
+                          degraded && (key === 'soreness' || key === 'performance') ? '#fbbf24' : '#60a5fa';
+                        return (
+                          <div
+                            key={key}
+                            data-manual-mev-weekly-chart-bar={key}
+                            role="img"
+                            aria-label={`Неделя ${weekNo}, ${label}: ${val} из 5`}
+                            style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}
+                          >
+                            <span
+                              style={{
+                                fontSize: 9.5,
+                                color: DIM,
+                                flex: '0 0 auto',
+                                maxWidth: '45%',
+                                overflowWrap: 'anywhere',
+                              }}
+                            >
+                              {label}
+                            </span>
+                            <span
+                              style={{
+                                flex: '1 1 60px',
+                                minWidth: 0,
+                                height: 8,
+                                borderRadius: 999,
+                                background: 'rgba(255,255,255,0.08)',
+                                overflow: 'hidden',
+                                display: 'block',
+                              }}
+                            >
+                              <span
+                                style={{
+                                  display: 'block',
+                                  height: '100%',
+                                  width: `${val * 20}%`,
+                                  background: barColor,
+                                  borderRadius: 999,
+                                }}
+                              />
+                            </span>
+                            <span
+                              data-manual-mev-weekly-chart-value={key}
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 800,
+                                color: 'var(--text, #fff)',
+                                minWidth: 14,
+                                textAlign: 'right',
+                              }}
+                            >
+                              {val}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Проекция MEV по мышцам «Старт → MEV»: факт после фиксации / прогноз в процессе. */}
+          {cal && (
+            <div
+              data-manual-mev-weekly-projection=""
+              style={{
+                minWidth: 0,
+                maxWidth: '100%',
+                boxSizing: 'border-box',
+                overflowX: 'auto',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+              }}
+            >
+              <div style={{ fontSize: 10, fontWeight: 700, color: '#93c5fd', overflowWrap: 'anywhere' }}>
+                🎯 Проекция MEV «Старт → MEV» · {complete ? 'фактические значения' : 'прогноз при завершении'}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+                {Object.entries(cal.startSetsByMuscle || {}).map(([muscle, start]) => {
+                  const actual = complete ? cal.userMevByMuscle?.[muscle] : undefined;
+                  const predicted = !complete ? forecast?.userMevByMuscle?.[muscle] : undefined;
+                  const mev = complete ? actual : predicted;
+                  const mevText = mev != null && Number.isFinite(Number(mev)) ? String(mev) : '—';
+                  return (
+                    <div
+                      key={muscle}
+                      data-manual-mev-weekly-projection-row={muscle}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        flexWrap: 'wrap',
+                        minWidth: 0,
+                        padding: '3px 6px',
+                        borderRadius: 6,
+                        background: 'rgba(96,165,250,0.06)',
+                        border: '1px solid rgba(96,165,250,0.16)',
+                        boxSizing: 'border-box',
+                        fontSize: 10,
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontWeight: 700,
+                          color: 'var(--text, #fff)',
+                          minWidth: 0,
+                          overflowWrap: 'anywhere',
+                        }}
+                      >
+                        {MUSCLE_LABEL_RU[muscle] || muscle}
+                      </span>
+                      <span
+                        style={{
+                          color: 'var(--text, #fff)',
+                          opacity: 0.85,
+                          minWidth: 0,
+                          overflowWrap: 'anywhere',
+                        }}
+                      >
+                        Старт {start} → MEV {mevText}
+                      </span>
+                      <span
+                        style={{
+                          marginLeft: 'auto',
+                          fontSize: 9,
+                          fontWeight: 700,
+                          color: complete ? ACCENT : '#fbbf24',
+                          overflowWrap: 'anywhere',
+                        }}
+                      >
+                        {complete ? 'факт' : 'прогноз'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {cal && !complete && (
             <div style={{ minWidth: 0 }}>
               <div
                 style={{ fontSize: 10, fontWeight: 700, color: '#93c5fd', marginBottom: 4, overflowWrap: 'anywhere' }}
               >
-                Сигнал этой недели (после недели №{cal.weeks.length + 1}):
+                Сигнал этой недели (после недели №{weeks.length + 1}):
               </div>
               {SIGNAL_ROWS.map(([k, label]) => (
                 <div

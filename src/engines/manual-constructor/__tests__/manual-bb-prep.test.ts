@@ -3,7 +3,7 @@
  * дефолты из профиля, валидация без throw, сборка цикла/сезона, конвертация в UserProgram,
  * сохранение метаданных/PL-части гибрида, отсутствие записи в storage.
  */
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   prepProfileDefaults,
   validateManualPrepConfig,
@@ -15,11 +15,26 @@ import {
   prepCycleConfigToSeasonConfig,
   prepApplyTarget,
   prepHybridEmbeddedInBb,
+  prepApplyDelta,
+  MANUAL_PREP_PRESETS,
+  manualPrepPresetConfig,
+  MAX_MANUAL_PREP_VARIANTS,
+  MANUAL_PREP_VARIANTS_KEY,
+  loadManualPrepVariants,
+  saveManualPrepVariant,
+  deleteManualPrepVariant,
+  sanitizeManualPrepVariantForm,
+  sanitizeManualPrepVariantCompetitions,
+  buildManualPrepJson,
+  buildManualPrepIcs,
+  buildManualPrepPrintHtml,
+  type ManualPrepVariantFormValues,
 } from '../manual-bb-prep.engine';
 import { createBlank, validateProgram } from '../../user-program/program-store';
+import { icsUnfold } from '../../ics-format';
 import { DEFAULT_WORKMAX } from '../../bb/bb-builder.engine';
+import { isoToday, type ContestEventEntry } from '../../bb/bb-contest-prep.engine';
 import type { PrepCycleConfig, PrepCycleResult, PrepSeasonConfig } from '../../bb/bb-prep-cycle.engine';
-import type { ContestEventEntry } from '../../bb/bb-contest-prep.engine';
 import type { UserProgram } from '../../user-program/user-program.types';
 
 const EQ = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight'];
@@ -589,3 +604,554 @@ describe('prepSummaryForUi / sync payload / season config', () => {
     expect(s.experienceLevel).toBe(cfg.experienceLevel);
   });
 });
+
+describe('Пресеты Prep-плана — валидные конфиги', () => {
+  it('каждый пресет даёт валидный конфиг и собирается buildManualPrepCycle', () => {
+    expect(MANUAL_PREP_PRESETS.map((p) => p.id)).toEqual(['classic12', 'mens_physique10', 'bikini8']);
+    for (const preset of MANUAL_PREP_PRESETS) {
+      const presetCfg = manualPrepPresetConfig(preset.id, { showDate: '2027-05-01' });
+      expect(presetCfg.category).toBe(preset.category);
+      expect(presetCfg.sex).toBe(preset.sex);
+      expect(presetCfg.showDate).toBe('2027-05-01');
+      const cfg = base({ ...presetCfg });
+      const v = validateManualPrepConfig(cfg);
+      expect(v.ok, `${preset.id}: ${v.errors.join('; ')}`).toBe(true);
+      const res = buildManualPrepCycle(cfg);
+      expect(res.ok, `${preset.id}: ${!res.ok ? res.errors.join('; ') : ''}`).toBe(true);
+      if (!res.ok) continue;
+      expect(res.result.bbPlan.weeks.length).toBe(preset.weeks);
+      expect(res.result.config.category).toBe(preset.category);
+      expect(res.result.config.weeks).toBe(preset.weeks);
+      expect(res.result.config.taperWeeks).toBe(preset.taperWeeks);
+      expect(res.result.config.accentMuscles).toEqual(preset.accentMuscles);
+      // normalizePrepCycle раскрывает композиты минимальной нагрузки (arms → biceps/triceps/forearms)
+      expect(res.result.config.minimalMuscles.length).toBeGreaterThan(0);
+      expect(res.result.config.prepVolumeStrategy).toBe(preset.prepVolumeStrategy);
+      expect(res.result.config.prepDeloadEvery).toBe(preset.prepDeloadEvery);
+    }
+  });
+
+  it('пустая/битая дата → будущая дата с запасом; валидная сохраняется; вес/%жира/enhanced валидируются', () => {
+    const today = isoToday();
+    for (const bad of [undefined, '', 'not-a-date']) {
+      const cfg = manualPrepPresetConfig('classic12', { showDate: bad });
+      expect(cfg.showDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(cfg.showDate! > today).toBe(true);
+    }
+    const kept = manualPrepPresetConfig('mens_physique10', { showDate: '2027-08-08' });
+    expect(kept.showDate).toBe('2027-08-08');
+
+    const tuned = manualPrepPresetConfig('bikini8', {
+      weightKg: 58,
+      bodyFatPct: 22,
+      enhanced: true,
+    });
+    expect(tuned.weightKg).toBe(58);
+    expect(tuned.bodyFatPct).toBe(22);
+    expect(tuned.bodyFat).toBe(22);
+    expect(tuned.enhanced).toBe(true);
+
+    const fallback = manualPrepPresetConfig('bikini8', { weightKg: 10, bodyFatPct: 99 });
+    expect(fallback.weightKg).toBe(80);
+    expect(fallback.bodyFatPct).toBeUndefined();
+    expect(fallback.bodyFat).toBeUndefined();
+  });
+});
+
+describe('prepApplyDelta — счётчики до/после применения', () => {
+  it('BB: считает недели/сессии/упражнения/подходы по конвертеру, входы не мутирует', () => {
+    const p = createBlank('bb');
+    p.meta.id = 'delta-bb';
+    const snap = JSON.stringify(p);
+    const snapRes = JSON.stringify(validResult.bbPlan.weeks.map((w: any) => w.week));
+    const next = prepCycleResultToUserProgram(p, validResult);
+    const after = next.bb!.weeks;
+    const sessionsAfter = after.reduce((a, w) => a + w.sessions.length, 0);
+    const blocksAfter = after.reduce((a, w) => a + w.sessions.reduce((b, s) => b + s.blocks.length, 0), 0);
+    const setsAfter = after.reduce(
+      (a, w) => a + w.sessions.reduce((b, s) => b + s.blocks.reduce((c, bl) => c + bl.sets.length, 0), 0),
+      0,
+    );
+
+    const delta = prepApplyDelta(p, validResult);
+    expect(delta).not.toBeNull();
+    expect(delta!.target).toBe('bb');
+    expect(delta!.weeksBefore).toBe(p.bb!.weeks.length);
+    expect(delta!.weeksAfter).toBe(after.length);
+    expect(delta!.weeksAfter).toBe(validResult.bbPlan.weeks.length);
+    expect(delta!.sessionsBefore).toBe(p.bb!.weeks.reduce((a, w) => a + w.sessions.length, 0));
+    expect(delta!.sessionsAfter).toBe(sessionsAfter);
+    expect(delta!.blocksBefore).toBe(0);
+    expect(delta!.blocksAfter).toBe(blocksAfter);
+    expect(delta!.blocksAfter).toBeGreaterThan(0);
+    expect(delta!.setsBefore).toBe(0);
+    expect(delta!.setsAfter).toBe(setsAfter);
+    expect(delta!.setsAfter).toBeGreaterThan(0);
+    expect(delta!.phases).toEqual(validResult.phases.map((ph) => ph.label));
+    expect(delta!.phases).toContain('Taper');
+    expect(JSON.stringify(p)).toBe(snap);
+    expect(JSON.stringify(validResult.bbPlan.weeks.map((w: any) => w.week))).toBe(snapRes);
+  });
+
+  it('hybrid: считает BB-недели гибрида; embedded-гибрид/PL → null (без обещаний)', () => {
+    const h = createBlank('hybrid');
+    h.meta.id = 'delta-hybrid';
+    h.hybrid!.plRef = { sourceCycleId: 'cycle-01', sessionIndices: [0, 1] };
+    h.hybrid!.bbWeeks = [createBlank('bb').bb!.weeks[0]];
+    h.hybrid!.weeksOverride = 1;
+    const snap = JSON.stringify(h);
+
+    const delta = prepApplyDelta(h, validResult);
+    expect(delta).not.toBeNull();
+    expect(delta!.target).toBe('hybrid');
+    expect(delta!.weeksBefore).toBe(1);
+    expect(delta!.weeksAfter).toBe(validResult.bbPlan.weeks.length);
+    expect(delta!.sessionsBefore).toBe(h.hybrid!.bbWeeks[0].sessions.length);
+    expect(delta!.blocksBefore).toBe(0);
+    expect(delta!.blocksAfter).toBeGreaterThan(0);
+    expect(delta!.phases.length).toBeGreaterThan(0);
+    expect(JSON.stringify(h)).toBe(snap);
+
+    const embedded = JSON.parse(snap) as UserProgram;
+    embedded.hybrid!.plInBbWeeks = true;
+    expect(prepApplyDelta(embedded, validResult)).toBeNull();
+
+    const pl = createBlank('pl');
+    expect(prepApplyDelta(pl, validResult)).toBeNull();
+  });
+});
+
+describe('Варианты Prep-плана — storage / defensive parse / лимит', () => {
+  const form: Record<string, unknown> = {
+    category: 'mens_physique',
+    sex: 'male',
+    showDate: '2027-05-01',
+    weeks: 10,
+    taperWeeks: 2,
+    accentMuscles: ['shoulders', 'back'],
+    minimalMuscles: ['quads', 'arms'],
+    minimalMode: 'reduce_direct_to_floor',
+    prepVolumeStrategy: 'balanced',
+    prepDeloadEvery: 5,
+    weightKg: 82,
+    bodyFatPct: '14',
+    enhanced: false,
+    seasonMode: false,
+    unknownField: 'ignored',
+  };
+
+  it('ключ storage зарегистрирован; пустой storage → []', () => {
+    expect(MANUAL_PREP_VARIANTS_KEY).toBe('he_manual_prep_variants_v1');
+    expect(loadManualPrepVariants()).toEqual([]);
+  });
+
+  it('save/load/delete: id/createdAt/форма (только известные поля)/соревнования, вход не мутирован', () => {
+    const comps: ContestEventEntry[] = [{ id: 'c1', name: 'Весна', date: '2027-05-01', priority: 'A' }];
+    const formSnap = JSON.stringify({ ...form, comps });
+    const res = saveManualPrepVariant({ name: '  Весна 2027  ', form, competitions: comps });
+    expect(res.ok).toBe(true);
+    expect(res.variants).toHaveLength(1);
+    expect(res.variant?.id).toMatch(/^prepvar_/);
+    expect(res.variant?.name).toBe('Весна 2027');
+    expect(res.variant?.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(res.variant?.form.weeks).toBe(10);
+    expect(res.variant?.form.unknownField).toBeUndefined();
+    expect(res.variant?.competitions).toEqual(comps);
+    expect(res.variant?.competitions).not.toBe(comps);
+    expect(JSON.stringify({ ...form, comps })).toBe(formSnap);
+
+    const loaded = loadManualPrepVariants();
+    expect(loaded).toHaveLength(1);
+    expect(loaded[0].id).toBe(res.variant!.id);
+    expect(loaded[0].name).toBe('Весна 2027');
+    expect(loaded[0].form).toEqual(res.variant!.form);
+
+    const del = deleteManualPrepVariant(res.variant!.id);
+    expect(del.ok).toBe(true);
+    expect(del.variants).toEqual([]);
+    expect(loadManualPrepVariants()).toEqual([]);
+    // удаление неизвестного id — идемпотентно
+    expect(deleteManualPrepVariant('nope').ok).toBe(true);
+  });
+
+  it('пустое имя → ok:false без записи; лимит MAX — вытесняется самый старый', () => {
+    const empty = saveManualPrepVariant({ name: '   ', form });
+    expect(empty.ok).toBe(false);
+    expect(empty.error).toContain('имя');
+    expect(localStorage.getItem(MANUAL_PREP_VARIANTS_KEY)).toBeNull();
+
+    for (let i = 1; i <= MAX_MANUAL_PREP_VARIANTS + 1; i += 1) {
+      const res = saveManualPrepVariant({ name: `V${i}`, form: { ...form, weeks: 6 + (i % 3) } });
+      expect(res.ok).toBe(true);
+      expect(res.variants.length).toBeLessThanOrEqual(MAX_MANUAL_PREP_VARIANTS);
+    }
+    const loaded = loadManualPrepVariants();
+    expect(loaded.map((v) => v.name)).toEqual(['V2', 'V3', 'V4', 'V5', 'V6']);
+    expect(new Set(loaded.map((v) => v.id)).size).toBe(5);
+  });
+
+  it('битый JSON и мусорные записи игнорируются; валидные подчищаются', () => {
+    localStorage.setItem(MANUAL_PREP_VARIANTS_KEY, '{broken json');
+    expect(loadManualPrepVariants()).toEqual([]);
+
+    localStorage.setItem(
+      MANUAL_PREP_VARIANTS_KEY,
+      JSON.stringify([
+        {
+          id: 'v-good',
+          name: ' Good ',
+          createdAt: '2026-01-02T00:00:00.000Z',
+          form: { weeks: 8, showDate: '2027-05-01' },
+          competitions: [
+            { id: 'c1', name: 'Cup', date: '2027-05-01', priority: 'A' },
+            { id: 'bad', name: '', date: 'x' },
+            null,
+          ],
+        },
+        null,
+        { id: '', name: 'NoId' },
+        { id: 'v-form', name: 'BadForm', createdAt: 123, form: 'oops', competitions: 'nope' },
+      ]),
+    );
+    const list = loadManualPrepVariants();
+    expect(list).toHaveLength(2);
+    expect(list[0].name).toBe('Good');
+    expect(list[0].competitions).toEqual([{ id: 'c1', name: 'Cup', date: '2027-05-01', priority: 'A' }]);
+    expect(list[1].id).toBe('v-form');
+    expect(list[1].form).toEqual({});
+    expect(list[1].competitions).toEqual([]);
+
+    // после битого JSON сохранение снова работает (перезапись)
+    localStorage.setItem(MANUAL_PREP_VARIANTS_KEY, '{broken');
+    const res = saveManualPrepVariant({ name: 'After corrupt', form });
+    expect(res.ok).toBe(true);
+    expect(loadManualPrepVariants().map((v) => v.name)).toEqual(['After corrupt']);
+  });
+
+  it('ошибка хранилища (setItem бросает) → ok:false с ошибкой, список не подменяется', () => {
+    const first = saveManualPrepVariant({ name: 'Base', form });
+    expect(first.ok).toBe(true);
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    try {
+      const res = saveManualPrepVariant({ name: 'New', form });
+      expect(res.ok).toBe(false);
+      expect(res.error).toBeTruthy();
+      expect(res.variants.map((v) => v.name)).toEqual(['Base']);
+      const del = deleteManualPrepVariant(first.variant!.id);
+      expect(del.ok).toBe(false);
+      expect(del.variants.map((v) => v.name)).toEqual(['Base']);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('sanitizeManualPrepVariantForm / competitions — валидация полей', () => {
+  const fallback: ManualPrepVariantFormValues = {
+    category: 'mens_physique',
+    sex: 'male',
+    showDate: '2027-03-01',
+    weeks: 8,
+    taperWeeks: 2,
+    accentMuscles: ['shoulders'],
+    minimalMuscles: ['quads'],
+    minimalMode: 'reduce_direct_to_floor',
+    prepVolumeStrategy: 'balanced',
+    prepDeloadEvery: 5,
+    weightKg: 80,
+    bodyFatPct: '',
+    enhanced: false,
+    seasonMode: false,
+  };
+
+  it('валидные поля восстанавливаются, неизвестные игнорируются, битые → fallback', () => {
+    const out = sanitizeManualPrepVariantForm(
+      {
+        sex: 'female',
+        category: 'bikini',
+        weeks: 9,
+        taperWeeks: 30,
+        accentMuscles: ['glutes', 'bogus', 'glutes'],
+        minimalMuscles: 'nope',
+        minimalMode: 'remove_direct_when_indirect_covers_floor',
+        prepVolumeStrategy: 'gentle',
+        prepDeloadEvery: 6,
+        weightKg: 55,
+        bodyFatPct: '20,5',
+        enhanced: true,
+        seasonMode: true,
+        showDate: '2027-05-01',
+        hacked: 'x',
+      },
+      fallback,
+    );
+    expect(out).toEqual({
+      category: 'bikini',
+      sex: 'female',
+      showDate: '2027-05-01',
+      weeks: 9,
+      taperWeeks: 2, // 30 вне 1-4 → fallback 2
+      accentMuscles: ['glutes'],
+      minimalMuscles: ['quads'],
+      minimalMode: 'remove_direct_when_indirect_covers_floor',
+      prepVolumeStrategy: 'gentle',
+      prepDeloadEvery: 6,
+      weightKg: 55,
+      bodyFatPct: '20.5',
+      enhanced: true,
+      seasonMode: true,
+    });
+    expect((out as any).hacked).toBeUndefined();
+  });
+
+  it('битые значения: категория не подходит полу, недели/тап/вес/жир/флаги → fallback или безопасные', () => {
+    const out = sanitizeManualPrepVariantForm(
+      {
+        sex: 'male',
+        category: 'bikini',
+        weeks: 'oops',
+        taperWeeks: 0,
+        accentMuscles: ['nope'],
+        minimalMuscles: [123],
+        minimalMode: 'bad',
+        prepVolumeStrategy: 'zigzag',
+        prepDeloadEvery: 3,
+        weightKg: 999,
+        bodyFatPct: '99',
+        enhanced: 'yes',
+        seasonMode: 0,
+        showDate: 'not-a-date',
+      },
+      fallback,
+    );
+    expect(out.sex).toBe('male');
+    expect(out.category).toBe('mens_physique');
+    expect(out.weeks).toBe(8);
+    expect(out.taperWeeks).toBe(2);
+    expect(out.accentMuscles).toEqual([]);
+    expect(out.minimalMuscles).toEqual([]);
+    expect(out.minimalMode).toBe('none');
+    expect(out.prepVolumeStrategy).toBe('balanced');
+    expect(out.prepDeloadEvery).toBe(5);
+    expect(out.weightKg).toBe(80);
+    expect(out.bodyFatPct).toBe('');
+    expect(out.enhanced).toBe(false);
+    expect(out.seasonMode).toBe(false);
+    expect(out.showDate).toBe('2027-03-01');
+
+    // недели/тапер: валидные, но противоречивые (weeks 4, taper 4) → тапер ужимается до weeks-2
+    const clamped = sanitizeManualPrepVariantForm({ weeks: 4, taperWeeks: 4 }, fallback);
+    expect(clamped.weeks).toBe(4);
+    expect(clamped.taperWeeks).toBe(2);
+    expect(validateManualPrepConfig(base({ weeks: clamped.weeks, taperWeeks: clamped.taperWeeks })).ok).toBe(true);
+
+    // пустой bodyFatPct — валидное «не указано», не подменяется fallback'ом
+    const cleared = sanitizeManualPrepVariantForm({ bodyFatPct: '' }, { ...fallback, bodyFatPct: '15' });
+    expect(cleared.bodyFatPct).toBe('');
+  });
+
+  it('competitions: фильтр битых, приоритет по умолчанию B, id-фолбэк, лимит 3', () => {
+    const out = sanitizeManualPrepVariantCompetitions([
+      { id: 'c1', name: '  Весна ', date: '2027-03-01', priority: 'A' },
+      { name: 'Без id', date: '2027-04-01', priority: 'X' },
+      { id: 'bad-date', name: 'Битая дата', date: '01.04.2027' },
+      { id: 'empty', name: '', date: '2027-05-01' },
+      null,
+      { id: 'c4', name: 'Четвёртый', date: '2027-06-01', priority: 'C' },
+      { id: 'c5', name: 'Пятый', date: '2027-07-01' },
+    ]);
+    expect(out).toEqual([
+      { id: 'c1', name: 'Весна', date: '2027-03-01', priority: 'A' },
+      { id: 'comp_2', name: 'Без id', date: '2027-04-01', priority: 'B' },
+      { id: 'c4', name: 'Четвёртый', date: '2027-06-01', priority: 'C' },
+    ]);
+    expect(sanitizeManualPrepVariantCompetitions('nope')).toEqual([]);
+  });
+
+  it('competitions: дубли/коллизии id → уникальные comp_N, явные id сохраняются', () => {
+    // дубль явного id: второй экземпляр получает следующий свободный comp_N
+    expect(
+      sanitizeManualPrepVariantCompetitions([
+        { id: 'comp_1', name: 'Первый', date: '2027-03-01', priority: 'A' },
+        { id: 'comp_1', name: 'Второй', date: '2027-04-01', priority: 'B' },
+      ]).map((c) => c.id),
+    ).toEqual(['comp_1', 'comp_2']);
+
+    // пропуск id не занимает явный id, идущий дальше в списке
+    expect(
+      sanitizeManualPrepVariantCompetitions([
+        { name: 'Без id', date: '2027-03-01', priority: 'B' },
+        { id: 'comp_1', name: 'Явный', date: '2027-04-01', priority: 'A' },
+      ]).map((c) => c.id),
+    ).toEqual(['comp_2', 'comp_1']);
+
+    // явный comp_2 + пропуск id → следующий свободный comp_3
+    expect(
+      sanitizeManualPrepVariantCompetitions([
+        { id: 'comp_2', name: 'Явный', date: '2027-03-01', priority: 'B' },
+        { name: 'Без id', date: '2027-04-01', priority: 'C' },
+      ]).map((c) => c.id),
+    ).toEqual(['comp_2', 'comp_3']);
+
+    // смесь дублей и пропусков → все id уникальны
+    const out = sanitizeManualPrepVariantCompetitions([
+      { id: 'comp_1', name: 'A', date: '2027-03-01' },
+      { name: 'B', date: '2027-04-01' },
+      { id: 'comp_1', name: 'C', date: '2027-05-01' },
+    ]);
+    expect(out).toHaveLength(3);
+    expect(new Set(out.map((c) => c.id)).size).toBe(3);
+    expect(out.map((c) => c.id)).toEqual(['comp_1', 'comp_2', 'comp_3']);
+  });
+});
+
+describe('Экспорт Prep-плана: JSON / ICS / печать', () => {
+  const meta = {
+    programId: 'prog/1 <x>',
+    programTitle: '<script>alert("x")</script>',
+    seasonLabel: 'Сезон <b>',
+    exportedAt: '2026-12-20T10:00:00.000Z',
+  };
+
+  it('JSON: структурированный снимок v1 без функций/циклов; экспорт-поля и блоки результата', () => {
+    const json = buildManualPrepJson(validResult, meta);
+    const obj = JSON.parse(json);
+    expect(obj.kind).toBe('manual-prep-plan');
+    expect(obj.version).toBe(1);
+    expect(obj.exportedAt).toBe('2026-12-20T10:00:00.000Z');
+    expect(obj.programId).toBe('prog/1 <x>');
+    expect(obj.programTitle).toBe(meta.programTitle);
+    expect(obj.seasonLabel).toBe('Сезон <b>');
+    expect(obj.result.config.category).toBe('mens_physique');
+    expect(obj.result.config.weeks).toBe(8);
+    expect(Array.isArray(obj.result.phases)).toBe(true);
+    expect(obj.result.phases.length).toBeGreaterThan(0);
+    expect(obj.result.volumePlan.phases.length).toBeGreaterThan(0);
+    expect(Array.isArray(obj.result.warnings)).toBe(true);
+    expect(Array.isArray(obj.result.rationale)).toBe(true);
+    expect(obj.result.summary.showDate).toBe('2027-03-01');
+    expect(obj.result.summary.totalWeeks).toBe(8);
+    expect(obj.result.summary.posing).toBeTruthy();
+    expect(obj.result.prepPlan.id).toBe(validResult.prepPlan.id);
+    expect(obj.result.prepPlan.preparation.weeks).toBe(validResult.prepPlan.preparation.weeks);
+    expect(obj.result.prepPlan.phases.length).toBe(validResult.prepPlan.phases.length);
+    expect(() => JSON.stringify(obj)).not.toThrow();
+    expect(typeof obj.result.config).toBe('object');
+    // программы/UI-поля не протекают
+    expect(json).not.toContain('function');
+  });
+
+  it('JSON: без meta — exportedAt ISO, programId null', () => {
+    const obj = JSON.parse(buildManualPrepJson(validResult));
+    expect(obj.exportedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
+    expect(obj.programId).toBeNull();
+    expect(obj.programTitle).toBeNull();
+    expect(obj.seasonLabel).toBeNull();
+  });
+
+  it('ICS: CRLF, детерминированные UID, all-day события старта/фаз/тапера/шоу, экранирование', () => {
+    const icsMeta = {
+      programId: 'prog/1 <x>',
+      programTitle: 'Кубок; "Весна", 2027\nстрока',
+      seasonLabel: 'Сезон; A, B',
+      exportedAt: '2026-12-20T10:00:00.000Z',
+    };
+    const a = buildManualPrepIcs(validResult, icsMeta);
+    const b = buildManualPrepIcs(validResult, icsMeta);
+    expect(a).toBe(b);
+    expect(a.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
+    expect(a.endsWith('END:VCALENDAR')).toBe(true);
+    expect(a.replace(/\r\n/g, '')).not.toContain('\n');
+    expect(a).toContain('DTSTAMP:20261220T100000Z');
+    expect(a).toContain('PRODID:-//BodyBuildHealth//ManualPrep//RU');
+
+    const unfolded = a.replace(/\r\n[ \t]/g, '');
+    const events = unfolded.split('BEGIN:VEVENT').slice(1);
+    expect(events.length).toBeGreaterThan(3);
+    const uids = unfolded.match(/^UID:.+$/gm) || [];
+    expect(new Set(uids).size).toBe(uids.length);
+
+    const startEv = events.find((e) => e.includes('-start-'))!;
+    expect(startEv).toBeTruthy();
+    expect(startEv).toContain('UID:manual-prep-prog_1__x_-start-');
+    expect(startEv).toContain('SUMMARY:🏁 Старт подготовки');
+    expect(startEv).toContain(`DTSTART;VALUE=DATE:${validResult.prepPlan.preparation.startDate.replace(/-/g, '')}`);
+    expect(startEv).toContain('DTEND;VALUE=DATE:');
+    expect(startEv).toContain('\\;');
+    expect(startEv).toContain('\\,');
+    expect(startEv).toContain('\\n');
+
+    const taperEv = events.find((e) => e.includes('-phase-taper-'))!;
+    expect(taperEv).toBeTruthy();
+    expect(taperEv).toContain('SUMMARY:🏁 Taper');
+    const taperPhase = validResult.phases.find((p) => p.key === 'taper')!;
+    expect(taperEv).toContain(`DTSTART;VALUE=DATE:${taperPhase.dateStart.replace(/-/g, '')}`);
+    expect(taperEv).toContain(`DTEND;VALUE=DATE:${isoAddDaysForTest(taperPhase.dateEnd, 1).replace(/-/g, '')}`);
+
+    const showEv = events.find((e) => e.includes('-show-'))!;
+    expect(showEv).toBeTruthy();
+    const showYmd = validResult.prepPlan.showDate.replace(/-/g, '');
+    expect(showEv).toContain(`UID:manual-prep-prog_1__x_-show-${showYmd}@bodybuildhealth`);
+    expect(showEv).toContain(`DTSTART;VALUE=DATE:${showYmd}`);
+    expect(showEv).toContain(
+      `DTEND;VALUE=DATE:${isoAddDaysForTest(validResult.prepPlan.showDate, 1).replace(/-/g, '')}`,
+    );
+    expect(showEv).toContain('SUMMARY:🎬 День шоу');
+    // show_day не дублируется как фаза
+    expect(events.some((e) => e.includes('-phase-show_day-'))).toBe(false);
+    expect(events.filter((e) => e.includes('-show-')).length).toBe(1);
+  });
+
+  it('ICS: длинный programId складывается по 75 октетов (UID), icsUnfold возвращает полный UID', () => {
+    const longId = 'p'.repeat(80);
+    const ics = buildManualPrepIcs(validResult, {
+      programId: longId,
+      exportedAt: '2026-12-20T10:00:00.000Z',
+    });
+    // Все физические строки (включая продолжения с ведущим пробелом) ≤ 75 октетов UTF-8.
+    const physical = ics.split('\r\n');
+    expect(physical.length).toBeGreaterThan(20);
+    for (const line of physical) {
+      expect(Buffer.byteLength(line, 'utf8'), line).toBeLessThanOrEqual(75);
+    }
+    // UID длиннее 75 байт — значит, он реально сложен с CRLF+пробел.
+    expect(ics).toContain('\r\n ');
+
+    const unfolded = icsUnfold(ics);
+    const uids = unfolded.match(/^UID:.+$/gm) || [];
+    expect(uids.length).toBeGreaterThan(3);
+    const expectedBase = `UID:manual-prep-${'p'.repeat(64)}-`;
+    for (const uid of uids) {
+      expect(uid.startsWith(expectedBase)).toBe(true);
+      expect(uid.endsWith('@bodybuildhealth')).toBe(true);
+    }
+    expect(new Set(uids).size).toBe(uids.length);
+    const showYmd = validResult.prepPlan.showDate.replace(/-/g, '');
+    expect(uids).toContain(`${expectedBase}show-${showYmd}@bodybuildhealth`);
+  });
+
+  it('HTML печати: экранирует пользовательский текст, содержит фазы/объём/позирование/дисклеймер', () => {
+    const html = buildManualPrepPrintHtml(validResult, meta);
+    expect(html.startsWith('<!DOCTYPE html>')).toBe(true);
+    expect(html).toContain('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
+    expect(html).not.toContain('<script>alert');
+    expect(html).toContain('Сезон &lt;b&gt;');
+    expect(html).toContain('Men&#39;s Physique');
+    expect(html).toContain('2027-03-01');
+    expect(html).toContain('Taper');
+    expect(html).toContain('Peak week');
+    expect(html).toContain('Объём подготовки');
+    expect(html).toContain('Позирование');
+    expect(html).toContain('2026-12-20T10:00:00.000Z');
+    expect(html).toContain('Расчёт не заменяет работу с врачом и тренером');
+    expect(html).toContain('</body></html>');
+  });
+});
+
+function isoAddDaysForTest(iso: string, days: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + days);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}

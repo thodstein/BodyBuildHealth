@@ -241,7 +241,7 @@ describe('manual-bb-corrections.engine — modifyExecution / modifyROM', () => {
     expect(noCues.touched).toBe(0);
   });
 
-  it('modifyROM: маркер в comment + cue в technique, без структурных pauseSeconds/stretchPhase; default-подпись', () => {
+  it('modifyROM: структурные pauseSeconds=1/stretchPhase=true + маркер в comment + cue в technique; default-подпись; идемпотентность', () => {
     const weeks = makeWeeks();
     const corr: ExecutionCorrection = {
       type: 'modifyROM',
@@ -253,12 +253,23 @@ describe('manual-bb-corrections.engine — modifyExecution / modifyROM', () => {
     const block = res.weeks[0].sessions[0].blocks[0];
     expect(block.comment).toBe('базовый комментарий · 🧬 PROF глубокий наклон');
     expect(block.technique).toBe('глубокий наклон');
-    expect((block as unknown as Record<string, unknown>).pauseSeconds).toBeUndefined();
-    expect((block as unknown as Record<string, unknown>).stretchPhase).toBeUndefined();
+    expect(block.pauseSeconds).toBe(1);
+    expect(block.stretchPhase).toBe(true);
+    const block2 = res.weeks[1].sessions[0].blocks[0];
+    expect(block2.pauseSeconds).toBe(1);
+    expect(block2.stretchPhase).toBe(true);
+    // Присед не тронут.
+    expect(res.weeks[0].sessions[0].blocks[1].pauseSeconds).toBeUndefined();
+    expect(res.weeks[0].sessions[0].blocks[1].stretchPhase).toBeUndefined();
 
     const second = applyExecutionCorrectionsToUserWeeks(res.weeks, [corr]);
     expect(second.touched).toBe(0);
-    expect((String(second.weeks[0].sessions[0].blocks[0].technique).match(/глубокий наклон/g) || []).length).toBe(1);
+    expect(JSON.stringify(second.weeks)).toBe(JSON.stringify(res.weeks));
+    const again = second.weeks[0].sessions[0].blocks[0];
+    expect((String(again.technique).match(/глубокий наклон/g) || []).length).toBe(1);
+    expect((String(again.comment).match(/🧬 PROF глубокий наклон/g) || []).length).toBe(1);
+    expect(again.pauseSeconds).toBe(1);
+    expect(again.stretchPhase).toBe(true);
 
     const def = applyExecutionCorrectionsToUserWeeks(makeWeeks(), [
       { type: 'modifyROM', targetName: 'Присед со штангой на спине' },
@@ -267,7 +278,47 @@ describe('manual-bb-corrections.engine — modifyExecution / modifyROM', () => {
     const squat = def.weeks[0].sessions[0].blocks[1];
     expect(squat.comment).toContain('🧬 PROF пауза 1с в растянутой');
     expect(squat.technique).toBe('пауза 1с в растянутой');
+    expect(squat.pauseSeconds).toBe(1);
+    expect(squat.stretchPhase).toBe(true);
     expect(def.weeks[0].sessions[0].blocks[0].comment).toBe('базовый комментарий');
+    expect(def.weeks[0].sessions[0].blocks[0].pauseSeconds).toBeUndefined();
+  });
+
+  it('modifyROM: несколько целей/все блоки; существующий pauseSeconds не перетирается; corr.pauseSeconds учитывается', () => {
+    const weeks = makeWeeks();
+    weeks[0].sessions[0].blocks[0].pauseSeconds = 2;
+    weeks[0].sessions[0].blocks[0].stretchPhase = true;
+
+    const targeted = applyExecutionCorrectionsToUserWeeks(weeks, [
+      { type: 'modifyROM', targetId: 'bench_bar', pauseSeconds: 3 },
+    ]);
+    expect(targeted.touched).toBe(2);
+    // Неделя 1 уже имела паузу 2 с — сохраняем её; stretchPhase уже был true.
+    const w1 = targeted.weeks[0].sessions[0].blocks[0];
+    expect(w1.pauseSeconds).toBe(2);
+    expect(w1.stretchPhase).toBe(true);
+    expect(w1.comment).toContain('🧬 PROF пауза 1с в растянутой');
+    // Неделя 2 получает значение коррекции 3 с.
+    const w2 = targeted.weeks[1].sessions[0].blocks[0];
+    expect(w2.pauseSeconds).toBe(3);
+    expect(w2.stretchPhase).toBe(true);
+    // Вход не мутирован.
+    expect(weeks[1].sessions[0].blocks[0].pauseSeconds).toBeUndefined();
+
+    const legacy = applyExecutionCorrectionsToUserWeeks(makeWeeks(), [{ type: 'modifyROM' }]);
+    expect(legacy.touched).toBe(4);
+    expect(legacy.applied).toEqual(['Жим штанги лёжа', 'Присед со штангой на спине']);
+    for (const w of legacy.weeks) {
+      for (const b of w.sessions[0].blocks) {
+        expect(b.pauseSeconds).toBe(1);
+        expect(b.stretchPhase).toBe(true);
+        expect(b.comment).toContain('🧬 PROF пауза 1с в растянутой');
+        expect(b.technique).toBe('пауза 1с в растянутой');
+      }
+    }
+    const legacyAgain = applyExecutionCorrectionsToUserWeeks(legacy.weeks, [{ type: 'modifyROM' }]);
+    expect(legacyAgain.touched).toBe(0);
+    expect(JSON.stringify(legacyAgain.weeks)).toBe(JSON.stringify(legacy.weeks));
   });
 
   it('technique/comment с существующим текстом дополняются через разделитель « · »', () => {

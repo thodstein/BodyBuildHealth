@@ -776,3 +776,262 @@ describe('MevWeeklyProtocolCard — внешняя синхронизация', 
     expect(onChangedB).not.toHaveBeenCalled();
   });
 });
+
+describe('MevWeeklyProtocolCard — визуализация недель и проекция MEV (волна 22)', () => {
+  function makeInProgressCal(weeks: MEVCalibration['weeks'] = []): MEVCalibration {
+    return {
+      id: 'mev-pre-w22',
+      level: 'intermediate',
+      startedAt: '2026-01-01T00:00:00.000Z',
+      startSetsByMuscle: { chest: 6, back: 8 },
+      weeks,
+    };
+  }
+
+  it('пустое состояние (!cal): «Пока нет записанных недель», сводка 0/0/0, проекции нет; mount не пишет storage', () => {
+    const onChanged = vi.fn();
+    const { container } = renderCard({ level: 'intermediate', onChanged });
+    expand(container);
+
+    const chart = container.querySelector('[data-manual-mev-weekly-chart]') as HTMLElement;
+    expect(chart).toBeTruthy();
+    expect(chart.textContent).toContain('Пока нет записанных недель');
+    const summary = container.querySelector('[data-manual-mev-weekly-summary]') as HTMLElement;
+    expect(summary.textContent).toBe('Недель: 0 · с деградацией: 0 · без деградации: 0');
+    expect(chart.textContent).toContain('2 недели деградации подряд');
+    expect(container.querySelectorAll('[data-manual-mev-weekly-week]').length).toBe(0);
+    expect(container.querySelector('[data-manual-mev-weekly-projection]')).toBeNull();
+    expect(localStorage.getItem(MEV_KEY)).toBeNull();
+    expect(onChanged).not.toHaveBeenCalled();
+    expectLegacySelectorsUnused(container);
+  });
+
+  it('stateless mount при сохранённой in-progress калибровке: storage не перезаписывается, проекция — прогноз (Старт → MEV)', () => {
+    const cal = makeInProgressCal([]);
+    saveMEVCalibration(cal);
+    const raw = localStorage.getItem(MEV_KEY);
+    const setSpy = vi.spyOn(localStorage, 'setItem');
+    const onChanged = vi.fn();
+    const { container } = renderCard({ level: 'intermediate', onChanged });
+    expand(container);
+
+    expect(setSpy).not.toHaveBeenCalled();
+    expect(localStorage.getItem(MEV_KEY)).toBe(raw);
+    expect(container.querySelector('[data-manual-mev-weekly-chart]')?.textContent).toContain(
+      'Пока нет записанных недель',
+    );
+    const projection = container.querySelector('[data-manual-mev-weekly-projection]') as HTMLElement;
+    expect(projection).toBeTruthy();
+    expect(projection.textContent).toContain('Старт → MEV');
+    expect(projection.textContent).toContain('прогноз при завершении');
+    const chest = projection.querySelector('[data-manual-mev-weekly-projection-row="chest"]') as HTMLElement;
+    expect(chest).toBeTruthy();
+    expect(chest.textContent).toContain('Старт 6 → MEV 6');
+    expect(chest.textContent).toContain('прогноз');
+    const back = projection.querySelector('[data-manual-mev-weekly-projection-row="back"]') as HTMLElement;
+    expect(back.textContent).toContain('Старт 8 → MEV 8');
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('запись недель: график с aria/значениями, сводка K/M, подсветка деградации; in-progress — прогноз, авто-фиксация — факт', () => {
+    const onChanged = vi.fn();
+    const { container } = renderCard({ level: 'intermediate', onChanged });
+    expand(container);
+    fireEvent.click(startBtn(container)!);
+    const startChest = buildMEVCalibration('intermediate', allCalibrationMuscles('intermediate')).startSetsByMuscle
+      .chest;
+
+    // Неделя 1: дефолтный сигнал 4/2/4 — без деградации.
+    fireEvent.click(recordBtn(container));
+    const summary = () => container.querySelector('[data-manual-mev-weekly-summary]') as HTMLElement;
+    expect(summary().textContent).toBe('Недель: 1 · с деградацией: 0 · без деградации: 1');
+    const row1 = container.querySelector('[data-manual-mev-weekly-week="1"]') as HTMLElement;
+    expect(row1).toBeTruthy();
+    expect(row1.getAttribute('data-manual-mev-weekly-week-degradation')).toBe('false');
+    expect(row1.textContent).toContain('Неделя 1');
+    expect(row1.textContent).not.toContain('деградация');
+    expect(row1.getAttribute('aria-label')).toContain('накачка 4');
+    expect(row1.getAttribute('aria-label')).toContain('крепатура 2');
+    expect(row1.getAttribute('aria-label')).toContain('производительность 4');
+    expect(row1.querySelector('[data-manual-mev-weekly-chart-value="pump"]')?.textContent).toBe('4');
+    expect(row1.querySelector('[data-manual-mev-weekly-chart-value="soreness"]')?.textContent).toBe('2');
+    expect(row1.querySelector('[data-manual-mev-weekly-chart-value="performance"]')?.textContent).toBe('4');
+    const bars = Array.from(row1.querySelectorAll('[data-manual-mev-weekly-chart-bar]'));
+    expect(bars.length).toBe(3);
+    expect(bars[0].getAttribute('aria-label')).toContain('Накачка: 4 из 5');
+    expect(bars[1].getAttribute('aria-label')).toContain('Крепатура: 2 из 5');
+    expect(bars[2].getAttribute('aria-label')).toContain('Производительность: 4 из 5');
+    expect(row1.textContent).toContain('Накачка');
+    expect(row1.textContent).toContain('Крепатура');
+    expect(row1.textContent).toContain('Производительность');
+
+    // In-progress: проекция — прогноз при завершении (неделя без деградации → start+1).
+    let projection = container.querySelector('[data-manual-mev-weekly-projection]') as HTMLElement;
+    expect(projection.textContent).toContain('прогноз при завершении');
+    expect(projection.textContent).toContain('Старт → MEV');
+    let chestRow = projection.querySelector('[data-manual-mev-weekly-projection-row="chest"]') as HTMLElement;
+    expect(chestRow.textContent).toContain(`Старт ${startChest} → MEV ${startChest + 1}`);
+    expect(chestRow.textContent).toContain('прогноз');
+    expect(loadMEVCalibration()?.weeks.length).toBe(1);
+    expect(isMEVCalibrationComplete(loadMEVCalibration())).toBe(false);
+
+    // Неделя 2 с деградацией (soreness 4, performance 2) — ещё in-progress, K=1/M=1.
+    fireEvent.change(slider(container, 'soreness'), { target: { value: '4' } });
+    fireEvent.change(slider(container, 'performance'), { target: { value: '2' } });
+    fireEvent.click(recordBtn(container));
+    expect(summary().textContent).toBe('Недель: 2 · с деградацией: 1 · без деградации: 1');
+    const row2 = container.querySelector('[data-manual-mev-weekly-week="2"]') as HTMLElement;
+    expect(row2).toBeTruthy();
+    expect(row2.getAttribute('data-manual-mev-weekly-week-degradation')).toBe('true');
+    expect(row2.textContent).toContain('⚠ деградация');
+    expect(row2.getAttribute('aria-label')).toContain('деградация');
+    expect(isMEVCalibrationComplete(loadMEVCalibration())).toBe(false);
+
+    // Неделя 3 снова деградация → 2 подряд → авто-фиксация.
+    fireEvent.click(recordBtn(container));
+    const cal = loadMEVCalibration()!;
+    expect(isMEVCalibrationComplete(cal)).toBe(true);
+    expect(cal.weeks.length).toBe(3);
+    expect(summary().textContent).toBe('Недель: 3 · с деградацией: 2 · без деградации: 1');
+    const rows = Array.from(container.querySelectorAll('[data-manual-mev-weekly-week]'));
+    expect(rows.length).toBe(3);
+    const row3 = container.querySelector('[data-manual-mev-weekly-week="3"]') as HTMLElement;
+    expect(row3.textContent).toContain('⚠ деградация');
+    expect(row3.getAttribute('data-manual-mev-weekly-week-degradation')).toBe('true');
+
+    // После фиксации проекция показывает фактические userMevByMuscle (не прогноз).
+    projection = container.querySelector('[data-manual-mev-weekly-projection]') as HTMLElement;
+    expect(projection.textContent).toContain('фактические значения');
+    expect(projection.textContent).not.toContain('прогноз');
+    chestRow = projection.querySelector('[data-manual-mev-weekly-projection-row="chest"]') as HTMLElement;
+    expect(chestRow.textContent).toContain(`Старт ${startChest} → MEV ${cal.userMevByMuscle!.chest}`);
+    expect(chestRow.textContent).toContain('факт');
+    expect(cal.userMevByMuscle!.chest).toBe(startChest + 1);
+    // Бейджи и прочие старые селекторы на месте.
+    expect(container.querySelector('[data-manual-mev-weekly-badge="chest"]')?.textContent).toBe(
+      `Грудь: ${cal.userMevByMuscle!.chest}`,
+    );
+    expectLegacySelectorsUnused(container);
+  });
+
+  it('finish вручную без недель: проекция переключается на фактические значения (MEV = старт), график пуст', () => {
+    const { container } = renderCard({ level: 'intermediate', onChanged: vi.fn() });
+    expand(container);
+    fireEvent.click(startBtn(container)!);
+    const before = container.querySelector('[data-manual-mev-weekly-projection]') as HTMLElement;
+    expect(before.textContent).toContain('прогноз при завершении');
+    fireEvent.click(finishBtn(container));
+
+    const cal = loadMEVCalibration()!;
+    expect(isMEVCalibrationComplete(cal)).toBe(true);
+    expect(container.querySelector('[data-manual-mev-weekly-chart]')?.textContent).toContain(
+      'Пока нет записанных недель',
+    );
+    expect(container.querySelector('[data-manual-mev-weekly-summary]')?.textContent).toBe(
+      'Недель: 0 · с деградацией: 0 · без деградации: 0',
+    );
+    const projection = container.querySelector('[data-manual-mev-weekly-projection]') as HTMLElement;
+    expect(projection.textContent).toContain('фактические значения');
+    expect(projection.textContent).not.toContain('прогноз');
+    const chest = projection.querySelector('[data-manual-mev-weekly-projection-row="chest"]') as HTMLElement;
+    expect(chest.textContent).toContain(`Старт ${cal.startSetsByMuscle.chest} → MEV ${cal.userMevByMuscle!.chest}`);
+    expect(cal.userMevByMuscle!.chest).toBe(cal.startSetsByMuscle.chest);
+    expect(chest.textContent).toContain('факт');
+  });
+
+  it('390px-контракт: minWidth 0/maxWidth 100%, overflowX auto у проекции, overflowWrap, нет фиксированных ширин > 320', () => {
+    saveMEVCalibration(
+      makeInProgressCal([
+        {
+          weekNumber: 1,
+          signal: { pump: 4, soreness: 2, performance: 4 },
+          completed: true,
+        },
+      ]),
+    );
+    const { container } = renderCard({ level: 'intermediate', onChanged: vi.fn() });
+    expand(container);
+
+    const card = container.querySelector('[data-manual-mev-weekly]') as HTMLElement;
+    expect(card.style.minWidth).toBe('0');
+    expect(card.style.maxWidth).toBe('100%');
+    expect(card.style.boxSizing).toBe('border-box');
+    const chart = container.querySelector('[data-manual-mev-weekly-chart]') as HTMLElement;
+    expect(chart.style.minWidth).toBe('0');
+    expect(chart.style.maxWidth).toBe('100%');
+    expect(chart.style.boxSizing).toBe('border-box');
+    const projection = container.querySelector('[data-manual-mev-weekly-projection]') as HTMLElement;
+    expect(projection.style.overflowX).toBe('auto');
+    expect(projection.style.minWidth).toBe('0');
+    expect(projection.style.maxWidth).toBe('100%');
+    expect(projection.style.boxSizing).toBe('border-box');
+
+    for (const el of Array.from(card.querySelectorAll<HTMLElement>('*'))) {
+      const w = parseFloat(el.style.width || '');
+      const minW = parseFloat(el.style.minWidth || '');
+      if (Number.isFinite(w)) expect(w).toBeLessThanOrEqual(320);
+      if (Number.isFinite(minW)) expect(minW).toBeLessThanOrEqual(320);
+    }
+    expect(card.querySelector('select')).toBeNull();
+    expect(card.querySelector('input[type="checkbox"]')).toBeNull();
+    expectAllButtons44(card);
+  });
+
+  it('повреждённый he_bb_mev_calibration с weeks:[null] → рендер не падает, «Пока нет записанных недель», storage не перезаписан', () => {
+    const raw = JSON.stringify({ startSetsByMuscle: { chest: 10 }, weeks: [null] });
+    localStorage.setItem(MEV_KEY, raw);
+    const setSpy = vi.spyOn(localStorage, 'setItem');
+    const onChanged = vi.fn();
+    const { container } = renderCard({ level: 'intermediate', onChanged });
+    expand(container);
+
+    expect(container.querySelector('[data-manual-mev-weekly]')).toBeTruthy();
+    const chart = container.querySelector('[data-manual-mev-weekly-chart]') as HTMLElement;
+    expect(chart).toBeTruthy();
+    expect(chart.textContent).toContain('Пока нет записанных недель');
+    expect(container.querySelector('[data-manual-mev-weekly-summary]')?.textContent).toBe(
+      'Недель: 0 · с деградацией: 0 · без деградации: 0',
+    );
+    expect(container.querySelectorAll('[data-manual-mev-weekly-week]').length).toBe(0);
+    expect(container.querySelector('[data-manual-mev-weekly-state="in-progress"]')).toBeTruthy();
+    expect(container.querySelector('[data-manual-mev-weekly-state]')?.textContent).toContain('нед 0');
+    // Существующие элементы/кнопки на месте.
+    expect(recordBtn(container)).toBeTruthy();
+    expect(finishBtn(container)).toBeTruthy();
+    expect(resetBtn(container)).toBeTruthy();
+    expectAllButtons44(container);
+    expectLegacySelectorsUnused(container);
+    // Рендер/раскрытие не пишут в storage и не вызывают onChanged.
+    expect(setSpy).not.toHaveBeenCalled();
+    expect(localStorage.getItem(MEV_KEY)).toBe(raw);
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('повреждённый he_bb_mev_calibration без weeks → рендер не падает, честный пустой график, storage не перезаписан', () => {
+    const raw = JSON.stringify({ startSetsByMuscle: { chest: 10 } });
+    localStorage.setItem(MEV_KEY, raw);
+    const setSpy = vi.spyOn(localStorage, 'setItem');
+    const onChanged = vi.fn();
+    const { container } = renderCard({ level: 'intermediate', onChanged });
+    expand(container);
+
+    expect(container.querySelector('[data-manual-mev-weekly]')).toBeTruthy();
+    const chart = container.querySelector('[data-manual-mev-weekly-chart]') as HTMLElement;
+    expect(chart).toBeTruthy();
+    expect(chart.textContent).toContain('Пока нет записанных недель');
+    expect(container.querySelector('[data-manual-mev-weekly-summary]')?.textContent).toBe(
+      'Недель: 0 · с деградацией: 0 · без деградации: 0',
+    );
+    expect(container.querySelectorAll('[data-manual-mev-weekly-week]').length).toBe(0);
+    expect(container.querySelector('[data-manual-mev-weekly-state="in-progress"]')).toBeTruthy();
+    expect(container.querySelector('[data-manual-mev-weekly-state]')?.textContent).toContain('нед 0');
+    expect(recordBtn(container)).toBeTruthy();
+    expect(finishBtn(container)).toBeTruthy();
+    expect(resetBtn(container)).toBeTruthy();
+    expectAllButtons44(container);
+    expectLegacySelectorsUnused(container);
+    expect(setSpy).not.toHaveBeenCalled();
+    expect(localStorage.getItem(MEV_KEY)).toBe(raw);
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+});

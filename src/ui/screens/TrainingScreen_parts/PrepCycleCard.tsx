@@ -35,10 +35,13 @@ import {
   recommendMinimalMode,
   type PrepCycleConfig,
   type PrepCycleResult,
+  type PrepSeasonConfig,
   type PrepSeasonResult,
   type PrepVolumeStrategy,
 } from '../../../engines/bb/bb-prep-cycle.engine';
 import { storeContestPrepPlan } from '../../../engines/bb/bb-contest-prep-sync';
+import { buildPrepCycleAsync, buildPrepSeasonAsync } from '../../../engines/bb/bb-build-async';
+import { printHtmlApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { loadSessions } from '../../../engines/workout-logger.engine';
 import {
   prepProfileDefaults,
@@ -51,12 +54,31 @@ import {
   prepCycleConfigToSeasonConfig,
   prepApplyTarget,
   prepHybridEmbeddedInBb,
+  prepApplyDelta,
+  MANUAL_PREP_PRESETS,
+  manualPrepPresetConfig,
+  MAX_MANUAL_PREP_VARIANTS,
+  loadManualPrepVariants,
+  saveManualPrepVariant,
+  deleteManualPrepVariant,
+  sanitizeManualPrepVariantForm,
+  sanitizeManualPrepVariantCompetitions,
+  buildManualPrepPrintHtml,
+  buildManualPrepIcs,
+  buildManualPrepJson,
   type ManualPrepSummary,
   type PrepProfileSettingsLike,
+  type ManualPrepVariant,
+  type ManualPrepVariantFormValues,
+  type ManualPrepPresetId,
+  type ManualPrepExportMeta,
+  type ManualPrepBuildResult,
 } from '../../../engines/manual-constructor/manual-bb-prep.engine';
 import { loadTrainingProfile, type TrainingProfile } from './training-profile';
 import { getProfile, hasStoredProfile } from '../../../core/profile-manager';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
+import { PrepPosingCard } from './PrepPosingCard';
+import { PrepWeeklyCheckinCard } from './PrepWeeklyCheckinCard';
 
 export interface PrepCycleCardProps {
   program: UserProgram;
@@ -200,22 +222,7 @@ function parseBodyFatInput(raw: string): { value?: number; error?: string } {
   return { value: n };
 }
 
-interface PrepFormState {
-  category: BBContestCategory;
-  sex: 'male' | 'female';
-  showDate: string;
-  weeks: number;
-  taperWeeks: number;
-  accentMuscles: string[];
-  minimalMuscles: string[];
-  minimalMode: PrepMinimalMode;
-  prepVolumeStrategy: PrepVolumeStrategy;
-  prepDeloadEvery: number;
-  weightKg: number;
-  bodyFatPct: string;
-  enhanced: boolean;
-  seasonMode: boolean;
-}
+type PrepFormState = ManualPrepVariantFormValues;
 
 interface PrepProfileContext {
   profile: TrainingProfile | null;
@@ -275,6 +282,17 @@ function buildDefaultsBundle(program: UserProgram): PrepDefaultsBundle {
   return { defaults: d, form, fromProfile: ctx.fromProfile };
 }
 
+function maxCompSeqIn(comps: ContestEventEntry[]): number {
+  let max = 0;
+  for (const c of comps) {
+    const m = /^comp_(\d+)$/.exec(String(c.id || ''));
+    if (!m) continue;
+    const n = Number(m[1]);
+    if (Number.isFinite(n) && n > max) max = n;
+  }
+  return max;
+}
+
 function formSignature(form: PrepFormState, comps: ContestEventEntry[]): string {
   return JSON.stringify({
     category: form.category,
@@ -299,6 +317,37 @@ function formSignature(form: PrepFormState, comps: ContestEventEntry[]): string 
 
 function muscleRu(m: string): string {
   return PREP_MUSCLE_RU[m] || m;
+}
+
+/** Есть ли в окружении конструктор Worker (jsdom/старый WebView → sync-fallback без await). */
+function hasWorkerCtor(): boolean {
+  return typeof Worker !== 'undefined';
+}
+
+/** Сборка Prep-цикла в Worker (как ББ-авто); при ошибке — синхронный wrapper без throw. */
+async function buildCycleViaWorker(cfg: PrepCycleConfig): Promise<ManualPrepBuildResult<PrepCycleResult>> {
+  try {
+    const result = await buildPrepCycleAsync(cfg);
+    if (!result || !Array.isArray(result.bbPlan?.weeks) || result.bbPlan.weeks.length === 0) {
+      return { ok: false, errors: ['Движок вернул пустой план подготовки.'], warnings: [] };
+    }
+    return { ok: true, result };
+  } catch {
+    return buildManualPrepCycle(cfg);
+  }
+}
+
+/** Сезон в Worker (N циклов); при ошибке — синхронный wrapper без throw. */
+async function buildSeasonViaWorker(cfg: PrepSeasonConfig): Promise<ManualPrepBuildResult<PrepSeasonResult>> {
+  try {
+    const result = await buildPrepSeasonAsync(cfg);
+    if (!result || !Array.isArray(result.cycles) || result.cycles.length === 0) {
+      return { ok: false, errors: ['Движок вернул пустой сезон подготовки.'], warnings: [] };
+    }
+    return { ok: true, result };
+  } catch {
+    return buildManualPrepSeason(cfg);
+  }
 }
 
 export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange, showToast }) => {
@@ -327,18 +376,44 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
   const [connectNutrition, setConnectNutrition] = useState(false);
   const [busy, setBusy] = useState(false);
   const [builtSig, setBuiltSig] = useState<string | null>(null);
+  const [variants, setVariants] = useState<ManualPrepVariant[]>(() => {
+    try {
+      return loadManualPrepVariants();
+    } catch {
+      return [];
+    }
+  });
+  const [variantName, setVariantName] = useState('');
+  const [variantStatus, setVariantStatus] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [exportStatus, setExportStatus] = useState<{
+    tone: 'ok' | 'info' | 'warning' | 'error';
+    text: string;
+  } | null>(null);
   const busyRef = useRef(false);
   const programIdRef = useRef(program.meta.id);
   const compSeqRef = useRef(0);
+  const buildSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  // Размонтирование — погасить in-flight сборку, чтобы её результат не писал в размонтированный компонент.
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      buildSeqRef.current += 1;
+    };
+  }, []);
 
   // Смена программы (другой meta.id) — сброс формы/результата; apply внутри той же программы не сбрасывает.
   useEffect(() => {
     if (programIdRef.current === program.meta.id) return;
     programIdRef.current = program.meta.id;
+    buildSeqRef.current += 1;
     const next = buildDefaultsBundle(program);
     bundleRef.current = next;
     setForm(next.form);
     setComps([]);
+    compSeqRef.current = 0;
     setCompDraft({ name: '', date: '', priority: 'B' });
     setResult(null);
     setSeason(null);
@@ -349,6 +424,9 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
     setConnectNutrition(false);
     setBuiltSig(null);
     setBusy(false);
+    setVariantName('');
+    setVariantStatus(null);
+    setExportStatus(null);
     busyRef.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [program.meta.id]);
@@ -384,6 +462,15 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
     }
   }, [chosenResult]);
 
+  const delta = useMemo(() => {
+    if (!chosenResult) return null;
+    try {
+      return prepApplyDelta(program, chosenResult);
+    } catch {
+      return null;
+    }
+  }, [program, chosenResult]);
+
   const minRec = useMemo(
     () =>
       recommendMinimalMode({
@@ -398,6 +485,17 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
 
   const categoryProfile = useMemo(() => prepSplitProfile(form.category), [form.category]);
   const currentSig = useMemo(() => formSignature(form, comps), [form, comps]);
+  // Правка формы/стартов во время pending-сборки отменяет её: устаревший результат не применится.
+  const sigRef = useRef(currentSig);
+  useEffect(() => {
+    if (sigRef.current === currentSig) return;
+    sigRef.current = currentSig;
+    buildSeqRef.current += 1;
+    if (busyRef.current) {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }, [currentSig]);
   const stale = Boolean(chosenResult && builtSig != null && builtSig !== currentSig);
   const applied = chosenResult != null && appliedResult === chosenResult;
   const isHybrid = target === 'hybrid';
@@ -416,6 +514,7 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
     setSelectedSeasonIdx(0);
     setBuiltSig(null);
     setAppliedResult(null);
+    setExportStatus(null);
   };
 
   const applyCategoryDefaults = (cat: BBContestCategory, enhanced: boolean) => {
@@ -535,9 +634,15 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
     const name = compDraft.name.trim();
     const date = compDraft.date;
     if (!name || !date || comps.length >= MAX_SEASON_COMPS) return;
-    compSeqRef.current += 1;
+    let seq = compSeqRef.current;
+    let id = '';
+    do {
+      seq += 1;
+      id = `comp_${seq}`;
+    } while (comps.some((c) => c.id === id));
+    compSeqRef.current = seq;
     const entry: ContestEventEntry = {
-      id: `comp_${compSeqRef.current}`,
+      id,
       name,
       date,
       priority: compDraft.priority,
@@ -554,6 +659,128 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
     clearBuiltState();
     setErrors([]);
     setStatus(null);
+  };
+
+  const applyPreset = (id: ManualPrepPresetId) => {
+    const bfCurrent = parseBodyFatInput(form.bodyFatPct).value;
+    const currentWeightValid = Number.isFinite(form.weightKg) && form.weightKg >= 30 && form.weightKg <= 250;
+    const cfg = manualPrepPresetConfig(id, {
+      showDate: form.showDate,
+      weightKg: currentWeightValid ? form.weightKg : defaults.weightKg,
+      bodyFatPct: bfCurrent ?? defaults.bodyFatPct,
+      enhanced: form.enhanced,
+    });
+    setForm((f) => {
+      const fBf = parseBodyFatInput(f.bodyFatPct).value;
+      const presetBf = cfg.bodyFatPct;
+      const minimal = [...(cfg.minimalMuscles ?? [])];
+      return {
+        ...f,
+        category: cfg.category ?? f.category,
+        sex: cfg.sex ?? f.sex,
+        showDate: cfg.showDate ?? f.showDate,
+        weeks: cfg.weeks ?? f.weeks,
+        taperWeeks: cfg.taperWeeks ?? f.taperWeeks,
+        accentMuscles: [...(cfg.accentMuscles ?? [])],
+        minimalMuscles: minimal,
+        minimalMode: cfg.minimalMode ?? (minimal.length > 0 ? 'reduce_direct_to_floor' : 'none'),
+        prepVolumeStrategy: cfg.prepVolumeStrategy ?? f.prepVolumeStrategy,
+        prepDeloadEvery: cfg.prepDeloadEvery ?? f.prepDeloadEvery,
+        weightKg: cfg.weightKg ?? f.weightKg,
+        bodyFatPct: presetBf != null ? String(presetBf) : fBf != null ? f.bodyFatPct.trim().replace(',', '.') : '',
+      };
+    });
+    clearBuiltState();
+    setErrors([]);
+    setStatus(null);
+    setVariantStatus(null);
+  };
+
+  const variantMetaText = (v: ManualPrepVariant): string => {
+    const parts: string[] = [];
+    const cat = v.form?.category;
+    if (typeof cat === 'string' && CATEGORY_PROFILES[cat as BBContestCategory]) {
+      parts.push(CATEGORY_PROFILES[cat as BBContestCategory].label);
+    }
+    const w = Number(v.form?.weeks);
+    if (Number.isFinite(w) && w > 0) parts.push(`${w} нед`);
+    if (v.competitions.length > 0) parts.push(`стартов: ${v.competitions.length}`);
+    if (v.createdAt) parts.push(String(v.createdAt).slice(0, 10));
+    return parts.join(' · ') || '—';
+  };
+
+  const handleSaveVariant = () => {
+    const name = variantName.trim();
+    if (!name) {
+      setVariantStatus({ tone: 'error', text: 'Укажите имя варианта перед сохранением — запись не выполнена.' });
+      return;
+    }
+    try {
+      const res = saveManualPrepVariant({
+        name,
+        form: { ...form },
+        competitions: comps.map((c) => ({ ...c })),
+      });
+      if (!res.ok) {
+        setVariants(res.variants);
+        setVariantStatus({ tone: 'error', text: res.error || 'Не удалось сохранить вариант.' });
+        return;
+      }
+      const wasFull = variants.length >= MAX_MANUAL_PREP_VARIANTS;
+      setVariants(res.variants);
+      setVariantName('');
+      setVariantStatus({
+        tone: 'ok',
+        text: `Вариант «${res.variant?.name ?? name}» сохранён (${res.variants.length} из ${MAX_MANUAL_PREP_VARIANTS}${
+          wasFull ? '; самый старый вытеснен' : ''
+        }).`,
+      });
+    } catch (e) {
+      setVariantStatus({
+        tone: 'error',
+        text: `Не удалось сохранить вариант: ${e instanceof Error && e.message ? e.message : 'ошибка хранилища'}`,
+      });
+    }
+  };
+
+  const handleLoadVariant = (v: ManualPrepVariant) => {
+    try {
+      const nextForm = sanitizeManualPrepVariantForm(v.form, form);
+      const nextComps = sanitizeManualPrepVariantCompetitions(v.competitions);
+      compSeqRef.current = Math.max(compSeqRef.current, maxCompSeqIn(nextComps));
+      setForm({ ...nextForm });
+      setComps(nextComps);
+      setCompDraft({ name: '', date: '', priority: 'B' });
+      clearBuiltState();
+      setErrors([]);
+      setStatus(null);
+      setVariantStatus({
+        tone: 'ok',
+        text: `Вариант «${v.name}» загружен в форму. Нажмите «Собрать», чтобы обновить превью.`,
+      });
+    } catch (e) {
+      setVariantStatus({
+        tone: 'error',
+        text: `Не удалось загрузить вариант: ${e instanceof Error && e.message ? e.message : 'ошибка данных'}`,
+      });
+    }
+  };
+
+  const handleDeleteVariant = (v: ManualPrepVariant) => {
+    try {
+      const res = deleteManualPrepVariant(v.id);
+      setVariants(res.variants);
+      if (!res.ok) {
+        setVariantStatus({ tone: 'error', text: res.error || 'Не удалось удалить вариант.' });
+        return;
+      }
+      setVariantStatus({ tone: 'ok', text: `Вариант «${v.name}» удалён.` });
+    } catch (e) {
+      setVariantStatus({
+        tone: 'error',
+        text: `Не удалось удалить вариант: ${e instanceof Error && e.message ? e.message : 'ошибка хранилища'}`,
+      });
+    }
   };
 
   const buildConfigFromForm = (): PrepCycleConfig => {
@@ -591,7 +818,7 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
     return errs;
   };
 
-  const handleBuild = () => {
+  const handleBuild = async () => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
@@ -602,6 +829,8 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
     setResult(null);
     setSeason(null);
     setSelectedSeasonIdx(0);
+    setExportStatus(null);
+    const seq = ++buildSeqRef.current;
     try {
       const inputErrors = collectInputErrors();
       if (inputErrors.length > 0) {
@@ -629,7 +858,14 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
           prepWeeksPerComp: form.weeks,
           taperWeeks: form.taperWeeks,
         });
-        const res = buildManualPrepSeason(seasonCfg);
+        let res: ManualPrepBuildResult<PrepSeasonResult>;
+        if (hasWorkerCtor()) {
+          // Сезон = N циклов — в Worker; без Worker (jsdom/старый WebView) синхронно, без await.
+          res = await buildSeasonViaWorker(seasonCfg);
+          if (seq !== buildSeqRef.current || !mountedRef.current) return;
+        } else {
+          res = buildManualPrepSeason(seasonCfg);
+        }
         if (!res.ok) {
           setErrors(res.errors.length > 0 ? res.errors : ['Не удалось собрать сезон.']);
           return;
@@ -649,7 +885,14 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
         setErrors(v.errors.length > 0 ? v.errors : ['Проверьте параметры Prep-цикла.']);
         return;
       }
-      const res = buildManualPrepCycle(cfg);
+      let res: ManualPrepBuildResult<PrepCycleResult>;
+      if (hasWorkerCtor()) {
+        // Полный BB-план (~350 мс) — в Worker; без Worker синхронно, без await.
+        res = await buildCycleViaWorker(cfg);
+        if (seq !== buildSeqRef.current || !mountedRef.current) return;
+      } else {
+        res = buildManualPrepCycle(cfg);
+      }
       if (!res.ok) {
         setErrors(res.errors.length > 0 ? res.errors : ['Не удалось собрать Prep-цикл.']);
         return;
@@ -661,10 +904,13 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
         text: `Prep-цикл собран: ${res.result.bbPlan.weeks.length} нед. Проверьте превью и примените к программе.`,
       });
     } catch (e) {
+      if (seq !== buildSeqRef.current || !mountedRef.current) return;
       setErrors([e instanceof Error && e.message ? e.message : 'Не удалось собрать Prep-цикл. Попробуйте ещё раз.']);
     } finally {
-      busyRef.current = false;
-      setBusy(false);
+      if (seq === buildSeqRef.current && mountedRef.current) {
+        busyRef.current = false;
+        setBusy(false);
+      }
     }
   };
 
@@ -712,6 +958,80 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
           : '🏁 Prep-цикл: недели программы заменены'
         : '⚠ Prep-цикл применён, но план не записан в профиль',
     );
+  };
+
+  const makeExportMeta = (): ManualPrepExportMeta => {
+    let seasonLabel: string | undefined;
+    if (season) {
+      const s = season.summary[selectedSeasonIdx] ?? season.summary[0];
+      if (s) seasonLabel = `Сезон · [${s.priority ?? '—'}] ${s.name} · ${s.date}`;
+    }
+    return {
+      programId: program.meta.id,
+      programTitle: program.meta.title,
+      ...(seasonLabel ? { seasonLabel } : {}),
+    };
+  };
+
+  const exportErr = (e: unknown): string => (e instanceof Error && e.message ? e.message : 'неизвестная ошибка');
+
+  const handlePrintPrep = async () => {
+    if (!chosenResult || !summary) return;
+    setExportStatus(null);
+    try {
+      const html = buildManualPrepPrintHtml(chosenResult, makeExportMeta());
+      const outcome = await printHtmlApk(html, `manual-prep-${summary.showDate || 'prep'}.html`);
+      if (outcome === 'failed') {
+        setExportStatus({
+          tone: 'error',
+          text: '⚠ Не удалось открыть печать Prep-сводки (разрешите всплывающие окна или сохраните HTML-файл).',
+        });
+        return;
+      }
+      setExportStatus({ tone: 'ok', text: `📄 Prep-сводка: ${shareOutcomeLabel(outcome).toLowerCase()}.` });
+    } catch (e) {
+      setExportStatus({ tone: 'error', text: `Не удалось подготовить печать Prep-сводки: ${exportErr(e)}` });
+    }
+  };
+
+  const handleExportPrepIcs = async () => {
+    if (!chosenResult || !summary) return;
+    setExportStatus(null);
+    try {
+      const ics = buildManualPrepIcs(chosenResult, makeExportMeta());
+      const outcome = await saveTextFileApk(
+        `manual-prep-${summary.showDate || 'prep'}.ics`,
+        ics,
+        'text/calendar;charset=utf-8',
+      );
+      if (outcome === 'failed') {
+        setExportStatus({ tone: 'error', text: '⚠ Не удалось сохранить календарь .ics.' });
+        return;
+      }
+      setExportStatus({ tone: 'ok', text: `📅 Календарь .ics: ${shareOutcomeLabel(outcome).toLowerCase()}.` });
+    } catch (e) {
+      setExportStatus({ tone: 'error', text: `Не удалось создать календарь .ics: ${exportErr(e)}` });
+    }
+  };
+
+  const handleExportPrepJson = async () => {
+    if (!chosenResult || !summary) return;
+    setExportStatus(null);
+    try {
+      const json = buildManualPrepJson(chosenResult, makeExportMeta());
+      const outcome = await saveTextFileApk(
+        `manual-prep-${summary.showDate || 'prep'}.json`,
+        json,
+        'application/json;charset=utf-8',
+      );
+      if (outcome === 'failed') {
+        setExportStatus({ tone: 'error', text: '⚠ Не удалось экспортировать JSON Prep-плана.' });
+        return;
+      }
+      setExportStatus({ tone: 'ok', text: `📥 JSON Prep-плана: ${shareOutcomeLabel(outcome).toLowerCase()}.` });
+    } catch (e) {
+      setExportStatus({ tone: 'error', text: `Не удалось экспортировать JSON: ${exportErr(e)}` });
+    }
   };
 
   const breakdownPrepWeeks =
@@ -778,6 +1098,124 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
 
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 10, minWidth: 0 }}>
+          {/* Пресеты формы */}
+          <div data-manual-bb-prep-presets style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+            <SectionLabel>⚡ Быстрые пресеты</SectionLabel>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, minWidth: 0 }}>
+              {MANUAL_PREP_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  data-manual-bb-prep-preset={p.id}
+                  onClick={() => applyPreset(p.id)}
+                  style={chipStyle(false)}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <Hint>
+              Пресет заполнит пол/категорию, недели, тапер, акцент/минимум, режим, стратегию, делоды и вес; уже
+              введённую дату шоу сохранит, пустую — поставит в будущем с запасом.
+            </Hint>
+          </div>
+
+          {/* Варианты Prep-плана (локально, до 5) */}
+          <div
+            data-manual-bb-prep-variants
+            style={{ ...subCardStyle, display: 'flex', flexDirection: 'column', gap: 6 }}
+          >
+            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text, #fff)', overflowWrap: 'anywhere' }}>
+              💾 Варианты Prep-плана ({variants.length}/{MAX_MANUAL_PREP_VARIANTS})
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, minWidth: 0 }}>
+              <input
+                type="text"
+                data-manual-bb-prep-variant-name
+                aria-label="Имя варианта Prep-плана"
+                placeholder="Имя варианта (напр. «Весна 2027»)"
+                value={variantName}
+                onChange={(e) => setVariantName(e.target.value)}
+                style={{ ...fieldStyle, flex: '1 1 140px' }}
+              />
+              <button
+                type="button"
+                data-manual-bb-prep-variant-save
+                onClick={handleSaveVariant}
+                style={{ ...BTN_GHOST, minHeight: 44, minWidth: 0, flex: '1 1 120px', overflowWrap: 'anywhere' }}
+              >
+                💾 Сохранить вариант
+              </button>
+            </div>
+            <Hint>
+              Хранятся локально (до {MAX_MANUAL_PREP_VARIANTS} последних): форма и старты сезона. Запись — только по
+              кнопке; загрузка сбрасывает собранное превью.
+            </Hint>
+            {variantStatus && (
+              <div
+                role={variantStatus.tone === 'error' ? 'alert' : 'status'}
+                data-manual-bb-prep-variant-status={variantStatus.tone}
+                style={{
+                  ...STATUS_STYLE[variantStatus.tone],
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  fontSize: 10.5,
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                {variantStatus.text}
+              </div>
+            )}
+            {variants.length > 0 ? (
+              <div
+                data-manual-bb-prep-variants-list
+                style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}
+              >
+                {variants.map((v) => (
+                  <div
+                    key={v.id}
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '6px 8px',
+                      borderRadius: 10,
+                      border: '1px solid var(--border, rgba(255,255,255,0.1))',
+                      background: 'rgba(255,255,255,0.03)',
+                      minWidth: 0,
+                    }}
+                  >
+                    <div style={{ flex: '1 1 120px', minWidth: 0, overflowWrap: 'anywhere', fontSize: 11 }}>
+                      <div style={{ fontWeight: 800, overflowWrap: 'anywhere' }}>{v.name}</div>
+                      <div style={{ fontSize: 10, color: DIM, overflowWrap: 'anywhere' }}>{variantMetaText(v)}</div>
+                    </div>
+                    <button
+                      type="button"
+                      data-manual-bb-prep-variant-load={v.id}
+                      aria-label={`Загрузить вариант ${v.name}`}
+                      onClick={() => handleLoadVariant(v)}
+                      style={chipStyle(false)}
+                    >
+                      📂 Загрузить
+                    </button>
+                    <button
+                      type="button"
+                      data-manual-bb-prep-variant-delete={v.id}
+                      aria-label={`Удалить вариант ${v.name}`}
+                      onClick={() => handleDeleteVariant(v)}
+                      style={chipStyle(false, false, true)}
+                    >
+                      🗑 Удалить
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <Hint>Сохранённых вариантов пока нет.</Hint>
+            )}
+          </div>
+
           {/* 1. Параметры */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
             <SectionLabel>1. Категория и дата шоу</SectionLabel>
@@ -1289,7 +1727,10 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
                       type="button"
                       data-manual-bb-prep-season-cycle={i}
                       aria-pressed={on}
-                      onClick={() => setSelectedSeasonIdx(i)}
+                      onClick={() => {
+                        setSelectedSeasonIdx(i);
+                        setExportStatus(null);
+                      }}
                       style={chipStyle(on)}
                     >
                       [{s.priority ?? '—'}] {s.name} · {s.date} · {s.totalWeeks} нед (подг {s.prepWeeks} + тапер{' '}
@@ -1528,12 +1969,70 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
                 </InfoBox>
               )}
 
-              {/* Позирование (кратко, без чек-инов) */}
-              {summary.posing && (
+              {/* Позирование: профиль категории, 7-дневная статистика, дневные чек-ины */}
+              <PrepPosingCard category={summary.category} />
+
+              {/* Недельные чек-ины: неделя/вес/сон/шаги/заметка + сводка */}
+              <PrepWeeklyCheckinCard
+                key={`week-${program.meta.id}-${chosenResult.prepPlan.id}`}
+                plan={chosenResult.prepPlan}
+                planId={program.meta.id}
+              />
+
+              {/* Экспорт: печать / ICS / JSON */}
+              <div
+                data-manual-bb-prep-export
+                style={{ ...subCardStyle, display: 'flex', flexDirection: 'column', gap: 6 }}
+              >
+                <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text, #fff)', overflowWrap: 'anywhere' }}>
+                  📤 Экспорт Prep-плана
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, minWidth: 0 }}>
+                  <button
+                    type="button"
+                    data-manual-bb-prep-print
+                    onClick={handlePrintPrep}
+                    style={{ ...BTN_GHOST, minHeight: 44, minWidth: 0, flex: '1 1 100px', overflowWrap: 'anywhere' }}
+                  >
+                    📄 Печать Prep-сводки
+                  </button>
+                  <button
+                    type="button"
+                    data-manual-bb-prep-ics
+                    onClick={handleExportPrepIcs}
+                    style={{ ...BTN_GHOST, minHeight: 44, minWidth: 0, flex: '1 1 90px', overflowWrap: 'anywhere' }}
+                  >
+                    📅 ICS
+                  </button>
+                  <button
+                    type="button"
+                    data-manual-bb-prep-json
+                    onClick={handleExportPrepJson}
+                    style={{ ...BTN_GHOST, minHeight: 44, minWidth: 0, flex: '1 1 90px', overflowWrap: 'anywhere' }}
+                  >
+                    📥 JSON
+                  </button>
+                </div>
                 <Hint>
-                  🎭 Позирование: ~{summary.posing.minutesPerDay} мин/день · {summary.posing.poses.join(' · ')}
+                  ICS — фазы, старт подготовки, тапер и день шоу; JSON — структурированный снимок для тренера; печать —
+                  HTML-сводка (на APK — файл + системный share, на web — окно печати).
                 </Hint>
-              )}
+                {exportStatus && (
+                  <div
+                    role={exportStatus.tone === 'error' ? 'alert' : 'status'}
+                    data-manual-bb-prep-export-status={exportStatus.tone}
+                    style={{
+                      ...STATUS_STYLE[exportStatus.tone],
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      fontSize: 10.5,
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {exportStatus.text}
+                  </div>
+                )}
+              </div>
 
               {/* Явное подключение к питанию */}
               <div
@@ -1559,6 +2058,30 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
                   (settings.goals.bbContestPrepPlan). По умолчанию питание и дневные цели НЕ изменяются.
                 </Hint>
               </div>
+
+              {/* Дельта применения (не обещаем для embedded-гибрида / недоступных целей) */}
+              {delta && !applied && (
+                <div
+                  data-manual-bb-prep-delta
+                  style={{
+                    fontSize: 10.5,
+                    lineHeight: 1.45,
+                    color: DIM,
+                    padding: '8px 10px',
+                    borderRadius: 10,
+                    border: '1px solid var(--border, rgba(255,255,255,0.1))',
+                    background: 'rgba(255,255,255,0.03)',
+                    overflowWrap: 'anywhere',
+                    minWidth: 0,
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  {delta.target === 'hybrid' ? 'BB-недели гибрида · ' : ''}Было {delta.weeksBefore} нед → станет{' '}
+                  {delta.weeksAfter} нед · сессии {delta.sessionsBefore}→{delta.sessionsAfter} · упражнения{' '}
+                  {delta.blocksBefore}→{delta.blocksAfter} · подходы {delta.setsBefore}→{delta.setsAfter}
+                  {delta.phases.length > 0 ? ` · фазы: ${delta.phases.join(' → ')}` : ''}
+                </div>
+              )}
 
               {/* Применить */}
               <button

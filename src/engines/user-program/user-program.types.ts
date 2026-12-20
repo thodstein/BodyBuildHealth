@@ -154,6 +154,10 @@ export interface UserBlock {
   repsRange?: [number, number];
   /** PRO-темп (из BBPlan.tempoSpec) — нотация "2-1-1-0". Также может жить в sets[].tempo. */
   tempoSpec?: string;
+  /** ROM-коррекция (PROF modifyROM): пауза в растянутой фазе, сек (как BBExercise.pauseSeconds). */
+  pauseSeconds?: number;
+  /** ROM-коррекция (PROF modifyROM): растянутая фаза с паузой (как BBExercise.stretchPhase). */
+  stretchPhase?: boolean;
   /** Схема разминки compounds (из BBPlan.warmupSets). Пирамида bar×15→50%×10→70%×5→80%×3 как в BB-builder. */
   warmupSets?: { load: number; reps: number }[];
   /** План знает, что вес 0 — это своё тело, а не «неизвестная штанга».

@@ -24,6 +24,7 @@ export const MANUAL_STORAGE_KEYS = {
   TRAINING_GOALS: 'he_training_goals',
   HABITS: 'he_habits',
   CHECKIN_LATEST: 'he_checkin_latest',
+  PREP_VARIANTS: 'he_manual_prep_variants_v1',
 } as const;
 
 export type ManualStorageKey = (typeof MANUAL_STORAGE_KEYS)[keyof typeof MANUAL_STORAGE_KEYS];

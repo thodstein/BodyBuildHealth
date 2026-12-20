@@ -21,7 +21,9 @@
  *  - `holdSeconds` уходит текстом `Холд Nс` и структурным `holdSec` (1..600);
  *  - `pctOf1RM` уходит целым `pct` (% от 1RM) при значении > 0;
  *  - `velocityMs` уходит `targetVelocity` (0..5 м/с, 2 знака) — целевая скорость, не факт;
- *  - `UserBlock.technique` — свободный текст техники (G6), `note` остаётся заметкой.
+ *  - `UserBlock.technique` — свободный текст техники (G6), `note` остаётся заметкой;
+ *  - `UserBlock.pauseSeconds` / `stretchPhase` (PROF modifyROM) пробрасываются в `RuntimeExercise`
+ *    как опциональные структурные поля (пауза в растянутой фазе) — без выдумывания значений.
  */
 import type { ProgramDirection } from './user-program.types';
 import type {
@@ -69,6 +71,10 @@ export interface RuntimeExercise {
   notes: string;
   /** Техника упражнения свободным текстом (`UserBlock.technique`, G6) — отдельно от заметки. */
   technique?: string;
+  /** ROM (PROF modifyROM): пауза в растянутой фазе, сек (`UserBlock.pauseSeconds`). */
+  pauseSeconds?: number;
+  /** ROM (PROF modifyROM): растянутая фаза с паузой (`UserBlock.stretchPhase`). */
+  stretchPhase?: boolean;
   targetSets: RuntimeTargetSet[];
   /** Явный отдых упражнения из `UserSet.restSec` (0 — «без отдыха»); не задан — плеер берёт 90. */
   restSec?: number;
@@ -384,6 +390,12 @@ function runtimeExerciseFromBlock(block: UserBlock): RuntimeExercise {
   // G6: техника — отдельное поле, а не часть заметки: плеер показывает её своей строкой.
   const technique = typeof block.technique === 'string' ? block.technique.trim() : '';
   if (technique) exercise.technique = technique;
+  // ROM (PROF modifyROM): структурные флаги паузы в растянутой фазе — пробрасываем как есть,
+  // только валидные значения (не выдумываем паузу/растяжение при отсутствии полей).
+  if (typeof block.pauseSeconds === 'number' && Number.isFinite(block.pauseSeconds) && block.pauseSeconds > 0) {
+    exercise.pauseSeconds = block.pauseSeconds;
+  }
+  if (block.stretchPhase === true) exercise.stretchPhase = true;
   // Явный флаг плана сильнее угадывания по имени: «Мёртвый жук», «Лодочка», «Щипок
   // блинов», изометрии шеи не подходили под регулярку, и плеер отказывался писать
   // подход с весом 0. Явный `false` не форсим — оставляем прежнюю эвристику.

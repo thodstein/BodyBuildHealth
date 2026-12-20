@@ -7,8 +7,9 @@
  *  - матчинг цели: `targetId` (id каталога / имя) и `targetName` (имя упражнения) против
  *    `block.exerciseName`; без цели (legacy) — все блоки выбранной области;
  *  - идемпотентность: повторная коррекция не дублирует маркер/темп/cue и возвращает `touched: 0`;
- *  - в ручной модели нет `pauseSeconds/stretchPhase`, поэтому ROM пишется в `comment`
- *    (маркер как в BB-авто) и cue в `block.technique` — это честно подписано в UI.
+ *  - ROM (`modifyROM`) выставляет структурные флаги `UserBlock.pauseSeconds` (по умолчанию 1 с;
+ *    существующее значение не перетирается) и `stretchPhase: true` (как BBExercise в BB-авто),
+ *    плюс маркер в `comment` и cue в `block.technique`; поля пробрасываются в `RuntimeExercise`.
  */
 import type { UserBlock, UserWeek } from '../user-program/user-program.types';
 import type { ExecutionCorrection } from '../bb/bb-execution-corrections.engine';
@@ -168,9 +169,22 @@ export function applyExecutionCorrectionsToUserWeeks(
     } else if (t === 'modifyrom') {
       const romLabel = String(corr.rom ?? '').trim() || 'пауза 1с в растянутой';
       const marker = `🧬 PROF ${romLabel}`;
+      // Пауза по умолчанию 1 с (как bb-execution-corrections.engine); явное положительное
+      // значение коррекции допускается, отсутствующее/битое → 1.
+      const corrPause = Number((corr as { pauseSeconds?: unknown }).pauseSeconds);
+      const defaultPause = Number.isFinite(corrPause) && corrPause > 0 ? corrPause : 1;
       forEachBlock((block) => {
         if (!matchesBlockTarget(block, tid, tname)) return;
         let changed = false;
+        // Структурные ROM-флаги: существующее значение pauseSeconds не перетираем.
+        if (block.pauseSeconds == null) {
+          block.pauseSeconds = defaultPause;
+          changed = true;
+        }
+        if (block.stretchPhase !== true) {
+          block.stretchPhase = true;
+          changed = true;
+        }
         const cm = appendComment(block.comment, marker);
         if (cm.changed) {
           block.comment = cm.next;

@@ -192,6 +192,7 @@ import { computeHubDiagnostics } from './TrainingScreen_parts/hub-diagnostics';
 import { acuteChronicRatio, toDailyLoads } from '../../engines/pro/training-load.engine';
 // BB-G-02/08: белый список целей deep-link'а из ББ-диагностики (один источник с движком советов).
 import { BB_DIAG_DEEP_LINKS } from '../../engines/bb/bb-diag-next-actions.engine';
+import { parseTrainingOpenTabDetail, type TrainingOpenTabDivision } from './TrainingScreen_parts/training-open-tab';
 
 /** TrainingHeroStats — полоска статистики hero, ТОЛЬКО APK (isNativeApp гейт в hero).
  *  Telegram её не рендерит вообще. Все источники в try/catch. */
@@ -265,6 +266,9 @@ export const TrainingScreen: React.FC<{
   // (ПЛ-авто / ББ-авто / Ручной сбор) вместо отдельных вкладок-дублей.
   const [planningTrack, setPlanningTrackState] = useState<PlanningTrack>(getPlanningTrack());
   const [tab, setTab] = useState<TrainingTab>('runtime');
+  // Контекст Объём-хаба: 'bb' только при deep-link из ББ-хаба (личная MEV-калибровка).
+  // Обычный вход/уход с вкладки сбрасывает его — глобальный хаб остаётся популяционным.
+  const [volumeHubDivision, setVolumeHubDivision] = useState<TrainingOpenTabDivision | undefined>(undefined);
   // «Готовность» на вкладке проведения свёрнута: карточка на пол-экрана
   // отодвигала большую кнопку старта ниже первого экрана.
   const [readinessOpen, setReadinessOpen] = useState(false);
@@ -338,7 +342,8 @@ export const TrainingScreen: React.FC<{
     return () => window.removeEventListener('planning-track-open', h);
   }, []);
   // Универсальный переход на вкладку с автоматическим выбором её зоны
-  const goTab = useCallback((t: TrainingTab) => {
+  const goTab = useCallback((t: TrainingTab, opts?: { division?: TrainingOpenTabDivision }) => {
+    setVolumeHubDivision(t === 'volume_hub' ? opts?.division : undefined);
     setZone(zoneForTab(t));
     setTab(t);
     setPage('tabs');
@@ -355,7 +360,16 @@ export const TrainingScreen: React.FC<{
   // открывает таб диагностики (обратный путь к planning-track-open из хаба).
   useEffect(() => {
     const h = (e: Event) => {
-      const t = (e as CustomEvent).detail as string | undefined;
+      const parsed = parseTrainingOpenTabDetail((e as CustomEvent).detail);
+      const t = parsed.tab;
+      if (!t) return;
+      // BB-хаб → Объём-хаб: объектный detail `{ tab: 'volume_hub', division: 'bb' }`
+      // открывает хаб с контекстом BB (личная MEV-калибровка); строка `'volume_hub'`
+      // по-прежнему открывает глобальный популяционный хаб.
+      if (t === 'volume_hub') {
+        goTab(t as TrainingTab, parsed.division ? { division: parsed.division } : undefined);
+        return;
+      }
       // Deep-link из homescreen-виджета «Тренировка»: сразу вкладка проведения.
       if (t === 'runtime' || t === 'timers') goTab(t as TrainingTab);
       else if (t === 'bb_diagnostics_hub' || t === 'bb_diagnostics') goTab('bb_diagnostics_hub' as TrainingTab);
@@ -371,6 +385,11 @@ export const TrainingScreen: React.FC<{
     window.addEventListener('training-open-tab', h);
     return () => window.removeEventListener('training-open-tab', h);
   }, [goTab]);
+  // Контекст дивизиона Объём-хаба не «залипает»: уход с вкладки любым путём
+  // (в т.ч. прямым setTab) возвращает глобальный популяционный режим.
+  useEffect(() => {
+    if (tab !== 'volume_hub') setVolumeHubDivision(undefined);
+  }, [tab]);
   // Выход из окна конструктора в плеер (ББ-авто → «Отправить в выполнение»).
   // Конструктор живёт в fixed-окне page='constructor', поэтому переключить одну
   // вкладку мало — нужен и page='tabs'. Раньше это делалось подделкой
@@ -380,6 +399,7 @@ export const TrainingScreen: React.FC<{
       const d = (e as CustomEvent).detail as { tab?: string; openSession?: boolean } | undefined;
       const t = (d?.tab || 'runtime') as TrainingTab;
       if (!(TAB_LABELS as Record<string, string>)[t]) return;
+      setVolumeHubDivision(undefined);
       setZone(zoneForTab(t));
       setTab(t);
       setPage('tabs');
@@ -752,6 +772,12 @@ export const TrainingScreen: React.FC<{
       setZone('diary');
       setPage('tabs');
       setTab(initialSubTab as TrainingTab);
+    } else if (initialSubTab === 'volume_hub') {
+      // Deep-link на Объём-хаб без контекста — глобальный популяционный режим.
+      setVolumeHubDivision(undefined);
+      setZone('calculators');
+      setPage('tabs');
+      setTab('volume_hub');
     } else if (initialSubTab === 'runtime' || initialSubTab === 'timers') {
       setZone('training');
       setPage('tabs');
@@ -917,6 +943,7 @@ export const TrainingScreen: React.FC<{
         const val = localStorage.getItem('he_training_tab') as TrainingTab | null;
         if (val) {
           const z = zoneForTab(val);
+          setVolumeHubDivision(undefined);
           setZone(z);
           if (z !== 'planner') setTab(val);
           setPage('tabs');
@@ -938,6 +965,7 @@ export const TrainingScreen: React.FC<{
       }
       const tabId = t as TrainingTab;
       if (TAB_LABELS[tabId] && zoneForTab(tabId) !== 'planner') {
+        setVolumeHubDivision(undefined);
         setZone(zoneForTab(tabId));
         setTab(tabId);
         setPage('tabs');
@@ -2669,6 +2697,7 @@ export const TrainingScreen: React.FC<{
                         <InfoErrorBoundary label="Объём-хаб">
                           <VolumeHub
                             initialMode={tab === 'tonnage' ? 'tonnage' : tab === 'calc_plates' ? 'plates' : 'volume'}
+                            division={volumeHubDivision}
                           />
                         </InfoErrorBoundary>
                       )}

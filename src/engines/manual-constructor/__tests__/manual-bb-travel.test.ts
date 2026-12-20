@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { UserBlock, UserProgram, UserWeek } from '../../user-program/user-program.types';
 import { catalogIdByName, isManualBbProgram, manualBbWeeksOf, withManualBbWeeks } from '../manual-bb-shared';
-import { adaptUserWeekForTravel, adaptUserWeeksForTravel, collectTravelPlan } from '../manual-bb-travel.engine';
+import {
+  adaptUserWeekForTravel,
+  adaptUserWeeksForTravel,
+  adaptUserWeeksRangeForTravel,
+  collectTravelPlan,
+  collectTravelRangePlan,
+} from '../manual-bb-travel.engine';
 
 function makeWeek(weekNo: number, blocks: UserBlock[]): UserWeek {
   return {
@@ -457,5 +463,143 @@ describe('manual-bb-travel.engine — adaptUserWeekForTravel (одна неде�
     expect(res.replaced).toBe(0);
     expect(res.rationale).toBe('Адаптация недели не потребовалась.');
     expect(JSON.parse(JSON.stringify(res.week))).toEqual(JSON.parse(JSON.stringify(w)));
+  });
+});
+
+describe('manual-bb-travel.engine — диапазон недель N–M', () => {
+  function makeRangeWeeks(): UserWeek[] {
+    return [
+      makeWeek(1, [benchBarbell(1), rowDumbbell(1)]),
+      makeWeek(2, [benchBarbell(2), rowDumbbell(2)]),
+      makeWeek(3, [benchBarbell(3), rowDumbbell(3)]),
+    ];
+  }
+
+  it('адаптирует недели диапазона (1–2), неделю вне диапазона не трогает, вход не мутируется, суммы replaced/changedIds', () => {
+    const weeks = makeRangeWeeks();
+    const snapshot = JSON.parse(JSON.stringify(weeks));
+    const res = adaptUserWeeksRangeForTravel(weeks, 1, 2, ['dumbbell'], { level: 'intermediate' });
+
+    expect(JSON.parse(JSON.stringify(weeks))).toEqual(snapshot);
+    expect(res.weeks).not.toBe(weeks);
+    expect(res.replaced).toBe(2);
+    expect(res.changedIds).toEqual(['bench-1', 'bench-2']);
+    expect(res.rationale).toBe('✈️ Недели 1–2 адаптированы под инвентарь [dumbbell]: заменено 2 упр.');
+
+    for (const idx of [0, 1]) {
+      const block = res.weeks[idx].sessions[0].blocks[0];
+      expect(block.exerciseName).toBe('Жим гантелей лёжа');
+      expect(block.travelAdaptedWeek).toBe(idx + 1);
+      expect(block.travelAdaptedEquipment).toEqual(['dumbbell']);
+      expect(block.comment).toContain(`✈️ Замена под инвентарь недели ${idx + 1}`);
+      const row = res.weeks[idx].sessions[0].blocks[1];
+      expect(row.exerciseName).toBe('Тяга гантели в наклоне одной рукой');
+      expect(row.travelAdaptedWeek).toBeUndefined();
+    }
+    // Неделя 3 вне диапазона — не изменена.
+    expect(res.weeks[2]).toEqual(snapshot[2]);
+  });
+
+  it('from > to нормализуется (своп границ); диапазон 1–2', () => {
+    const weeks = makeRangeWeeks();
+    const res = adaptUserWeeksRangeForTravel(weeks, 2, 1, ['dumbbell'], { level: 'intermediate' });
+    expect(res.replaced).toBe(2);
+    expect(res.changedIds).toEqual(['bench-1', 'bench-2']);
+    expect(res.rationale).toBe('✈️ Недели 1–2 адаптированы под инвентарь [dumbbell]: заменено 2 упр.');
+    expect(res.weeks[0].sessions[0].blocks[0].exerciseName).toBe('Жим гантелей лёжа');
+    expect(res.weeks[1].sessions[0].blocks[0].exerciseName).toBe('Жим гантелей лёжа');
+    expect(res.weeks[2].sessions[0].blocks[0].exerciseName).toBe('Жим штанги лёжа');
+  });
+
+  it('идемпотентность: повтор с тем же инвентарём → replaced 0, «уже совместимы», без изменений', () => {
+    const weeks = makeRangeWeeks();
+    const first = adaptUserWeeksRangeForTravel(weeks, 1, 2, ['dumbbell'], { level: 'intermediate' });
+    expect(first.replaced).toBe(2);
+    const firstJson = JSON.stringify(first.weeks);
+
+    const second = adaptUserWeeksRangeForTravel(first.weeks, 1, 2, ['dumbbell'], { level: 'intermediate' });
+    expect(second.replaced).toBe(0);
+    expect(second.changedIds).toEqual([]);
+    expect(second.rationale).toBe('✈️ Недели 1–2 уже совместимы с инвентарём [dumbbell].');
+    expect(JSON.stringify(first.weeks)).toBe(firstJson);
+    expect(JSON.parse(JSON.stringify(second.weeks))).toEqual(JSON.parse(firstJson));
+  });
+
+  it('пустой диапазон/нет недель/некорректные границы/пустой инвентарь → replaced 0, честный rationale, вход не мутирован', () => {
+    const weeks = makeRangeWeeks();
+    const snapshot = JSON.parse(JSON.stringify(weeks));
+
+    const outside = adaptUserWeeksRangeForTravel(weeks, 4, 5, ['dumbbell'], { level: 'intermediate' });
+    expect(outside.replaced).toBe(0);
+    expect(outside.changedIds).toEqual([]);
+    expect(outside.rationale).toContain('нет недель');
+    expect(JSON.parse(JSON.stringify(outside.weeks))).toEqual(snapshot);
+
+    const invalid = adaptUserWeeksRangeForTravel(weeks, Number.NaN, 2, ['dumbbell'], { level: 'intermediate' });
+    expect(invalid.replaced).toBe(0);
+    expect(invalid.rationale).toContain('не потребовалась');
+    expect(JSON.parse(JSON.stringify(invalid.weeks))).toEqual(snapshot);
+
+    const emptyEquip = adaptUserWeeksRangeForTravel(weeks, 1, 2, [], { level: 'intermediate' });
+    expect(emptyEquip.replaced).toBe(0);
+    expect(emptyEquip.rationale).toBe('Адаптация недели не потребовалась.');
+    expect(JSON.parse(JSON.stringify(emptyEquip.weeks))).toEqual(snapshot);
+
+    const noWeeks = adaptUserWeeksRangeForTravel(null as unknown as UserWeek[], 1, 2, ['dumbbell']);
+    expect(noWeeks).toEqual({
+      weeks: [],
+      replaced: 0,
+      rationale: '✈️ Недели 1–2: в диапазоне нет недель для адаптации.',
+      changedIds: [],
+    });
+    expect(JSON.parse(JSON.stringify(weeks))).toEqual(snapshot);
+  });
+
+  it('pct/legacy-%1RM/bodyweight: та же семантика per-week, что и для одной недели', () => {
+    const legacyBench = benchBarbell(1);
+    legacyBench.sets = [...legacyBench.sets, { reps: 5, rir: 1, weight: 100, pctOf1RM: 0.8 }];
+    const bwWeeks = [makeWeek(1, [legacyBench]), makeWeek(2, [benchBarbell(2)])];
+    const res = adaptUserWeeksRangeForTravel(bwWeeks, 1, 2, ['bodyweight'], { level: 'intermediate' });
+    expect(res.replaced).toBe(2);
+    const w1 = res.weeks[0].sessions[0].blocks[0];
+    expect(w1.isBodyweight).toBe(true);
+    expect(w1.warmupSets).toEqual([]);
+    expect(w1.sets.every((s) => s.weight === 0)).toBe(true);
+    expect(w1.sets[2].pctOf1RM).toBe(0.7);
+    const w2 = res.weeks[1].sessions[0].blocks[0];
+    expect(w2.isBodyweight).toBe(true);
+    expect(w2.sets.every((s) => s.weight === 0)).toBe(true);
+  });
+
+  it('collectTravelRangePlan: суммарный count/unmatched по диапазону, weeksCount, нормализация from>to, пустой диапазон', () => {
+    const weeks = makeRangeWeeks();
+    const p = collectTravelRangePlan(weeks, 2, 1, ['dumbbell'], { level: 'intermediate' });
+    expect(p.fromWeek).toBe(1);
+    expect(p.toWeek).toBe(2);
+    expect(p.weeksCount).toBe(2);
+    expect(p.week).toBeNull();
+    expect(p.count).toBe(2);
+    expect(p.unmatched).toBe(0);
+    expect(p.items.map((i) => i.week)).toEqual([1, 2]);
+    expect(p.rationale).toContain('Недели 1–2');
+    expect(p.rationale).toContain('будет заменено 2');
+
+    const outside = collectTravelRangePlan(weeks, 9, 10, ['dumbbell'], { level: 'intermediate' });
+    expect(outside.count).toBe(0);
+    expect(outside.weeksCount).toBe(0);
+    expect(outside.items).toEqual([]);
+    expect(outside.rationale).toContain('нет недель');
+
+    const emptyEquip = collectTravelRangePlan(weeks, 1, 2, [], { level: 'intermediate' });
+    expect(emptyEquip.count).toBe(0);
+    expect(emptyEquip.weeksCount).toBe(2);
+    expect(emptyEquip.rationale).toBe('Адаптация недели не потребовалась.');
+
+    const compatible = collectTravelRangePlan([makeWeek(1, [rowDumbbell(1)])], 1, 1, ['dumbbell'], {
+      level: 'intermediate',
+    });
+    expect(compatible.count).toBe(0);
+    expect(compatible.weeksCount).toBe(1);
+    expect(compatible.rationale).toContain('замен не требуется');
   });
 });

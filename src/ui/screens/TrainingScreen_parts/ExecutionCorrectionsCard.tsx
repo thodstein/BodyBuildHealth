@@ -6,7 +6,9 @@
  * типа коррекции, значения и области (все недели / неделя N); применение через
  * `applyExecutionCorrectionsToUserWeeks` + `onChange`. Legacy-коррекция из
  * ББ-диагностики без цели требует подтверждения повторным кликом. Повтор не дублирует маркер.
- * В ручной модели нет pauseSeconds/stretchPhase — ROM пишется в comment/technique (честно подписано).
+ * ROM выставляет структурные флаги pauseSeconds (по умолчанию 1 с; существующее значение
+ * сохраняется) / stretchPhase=true (пробрасываются в RuntimeExercise) + маркер в comment и
+ * cue в technique; плеер (SRCBB) — внешняя зона.
  */
 import React, { useState } from 'react';
 import type { UserWeek } from '../../../engines/user-program/user-program.types';
@@ -171,7 +173,11 @@ export const ExecutionCorrectionsCard: React.FC<ExecutionCorrectionsCardProps> =
       });
       if (res.touched > 0) {
         onChange(res.weeks);
-        const text = `✅ Затронуто упражнений: ${res.touched}${res.applied.length ? ` (${res.applied.join(', ')})` : ''}.`;
+        const text = `✅ Затронуто упражнений: ${res.touched}${res.applied.length ? ` (${res.applied.join(', ')})` : ''}.${
+          corr.type === 'modifyROM'
+            ? ' ROM: структурный флаг (pauseSeconds/stretchPhase) паузы в растянутой фазе (по умолчанию 1 с; существующее значение pauseSeconds сохраняется) + подсказка в технике.'
+            : ''
+        }`;
         setStatus({ tone: 'ok', text });
         showToast?.(text);
       } else {
@@ -207,7 +213,12 @@ export const ExecutionCorrectionsCard: React.FC<ExecutionCorrectionsCardProps> =
       if (res.touched > 0) {
         onChange(res.weeks);
         const target = c.targetName || c.targetId ? ` → ${String(c.targetName || c.targetId)}` : ' (все упражнения)';
-        const text = `✅ Из ББ-диагностики применено: ${storedTypeLabel(String(c.type || ''))}${target}; затронуто упражнений: ${res.touched}.`;
+        const isRom = String(c.type || '').toLowerCase() === 'modifyrom';
+        const text = `✅ Из ББ-диагностики применено: ${storedTypeLabel(String(c.type || ''))}${
+          isRom
+            ? ' (структурный флаг pauseSeconds/stretchPhase: пауза по умолчанию 1 с в растянутой; существующее значение pauseSeconds сохраняется)'
+            : ''
+        }${target}; затронуто упражнений: ${res.touched}.`;
         setStatus({ tone: 'ok', text });
         showToast?.(text);
       } else {
@@ -271,9 +282,10 @@ export const ExecutionCorrectionsCard: React.FC<ExecutionCorrectionsCardProps> =
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0, paddingTop: 4 }}>
           <div style={{ fontSize: 10.5, color: DIM, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
-            Коррекция меняет темп, технику и комментарий выбранных блоков. В ручном контуре ROM — это
-            техника/комментарий, без структурного флага паузы/растяжения (как в ББ-авто). Повторное применение не
-            дублирует маркер.
+            Коррекция меняет темп, технику и комментарий выбранных блоков. Раньше ROM был без структурного флага
+            паузы/растяжения — теперь ROM выставляет структурный флаг паузы в растянутой фазе (по умолчанию
+            pauseSeconds=1, stretchPhase=true; существующее значение pauseSeconds сохраняется) для рантайма и подсказку
+            в технике. Повторное применение не дублирует маркер.
           </div>
 
           <div style={{ fontSize: 10, fontWeight: 700, color: DIM }}>Упражнение</div>
@@ -352,7 +364,7 @@ export const ExecutionCorrectionsCard: React.FC<ExecutionCorrectionsCardProps> =
             {corrType === 'modifyTempo'
               ? '(темп, напр. 3-1-1-0)'
               : corrType === 'modifyROM'
-                ? '(подпись ROM; пусто = пауза 1с в растянутой)'
+                ? '(подпись ROM; пусто = пауза по умолчанию 1 с в растянутой + структурный флаг pauseSeconds/stretchPhase; существующее значение pauseSeconds сохраняется)'
                 : '(cues через запятую, первые 2)'}
           </div>
           <input

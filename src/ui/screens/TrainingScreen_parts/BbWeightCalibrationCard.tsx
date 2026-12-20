@@ -4,9 +4,14 @@
  * Сворачиваемая секция (по умолчанию свёрнута, кнопка-заголовок 44px, aria-expanded).
  * Список упражнений по мышцам (группы сворачиваемые), десятичный ввод веса (запятая→точка,
  * inputMode="decimal", regex), «⚡ Из дневника (N)» (оценка по последним 30 сессиям, формула
- * BB-авто), «⚖️ Применить реальные веса» (recalibrateUserWeeksWeights), «⟲ Сбросить поля».
+ * BB-авто), «⚖️ Применить реальные веса» (recalibrateUserWeeksWeights), «⟲ Сбросить поля»,
+ * «💾 Сохранить в профиль» (явное действие: updateSection('training', { workMaxByExercise })
+ * по id каталога для заполненных весов > 0 без копирования демо-дефолтов на свежей установке;
+ * будущие сборки ББ-авто берут их как максимумы; текущая программа не пересобирается;
+ * проверка обратным чтением getProfile()).
  * applied<=0 → предупреждение и onChange НЕ вызывается; повтор с теми же весами (ratio 1) —
- * no-op без onChange. Профиль/workMaxByExercise этот компонент не изменяет.
+ * no-op без onChange. Mount/рендер/apply/«Из дневника»/сброс профиль НЕ пишут — только кнопка
+ * «Сохранить в профиль».
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import type { UserWeek } from '../../../engines/user-program/user-program.types';
@@ -17,6 +22,7 @@ import {
   recalibrateUserWeeksWeights,
   seedWeightsFromDiary,
 } from '../../../engines/manual-constructor/manual-bb-weight-calibration.engine';
+import { getFreshInstallSettings, getProfile, hasStoredProfile, updateSection } from '../../../core/profile-manager';
 import { loadSessions } from '../../../engines/workout-logger.engine';
 import { muscleLabel } from './bb-labels';
 import { ACCENT, BTN, BTN_GHOST, CARD, DIM } from './training-ui';
@@ -140,6 +146,14 @@ export const BbWeightCalibrationCard: React.FC<BbWeightCalibrationCardProps> = (
   );
   const groups = useMemo(() => groupWeightEntries(filledEntries), [filledEntries]);
   const filled = filledEntries.filter((e) => e.actualWeight != null && e.actualWeight > 0).length;
+  const profileSaveCount = filledEntries.filter(
+    (e) =>
+      !!e.id &&
+      Number(e.referenceWeight) > 0 &&
+      e.actualWeight != null &&
+      Number.isFinite(Number(e.actualWeight)) &&
+      Number(e.actualWeight) > 0,
+  ).length;
   const hasAnyField = Object.keys(actuals).length > 0;
 
   const diaryMap = useMemo(() => {
@@ -225,6 +239,60 @@ export const BbWeightCalibrationCard: React.FC<BbWeightCalibrationCardProps> = (
     setStatus({ tone: 'info', text: 'Поля сброшены — введённые веса не применены к программе.' });
   };
 
+  /** Явное сохранение фактических весов в профиль (workMaxByExercise по id каталога). */
+  const handleSaveToProfile = () => {
+    const saved: Record<string, number> = {};
+    for (const e of filledEntries) {
+      const val = Number(e.actualWeight);
+      if (e.id && Number(e.referenceWeight) > 0 && e.actualWeight != null && Number.isFinite(val) && val > 0) {
+        saved[e.id] = val;
+      }
+    }
+    const count = Object.keys(saved).length;
+    if (count === 0) {
+      setStatus({
+        tone: 'warning',
+        text: '⚠ Нет упражнений с id каталога и заполненных весов — сохранять в профиль нечего.',
+      });
+      return;
+    }
+    try {
+      // Не копируем settings из getProfile() целиком: на свежей установке он отдаёт seeded-демо
+      // (30 лет / 70 кг / 15% / демо-ПМ). Берём только существующую карту максимумов (если
+      // профиль уже сохранён), а на свежей установке — реальный seed, и пишем одну секцию training
+      // поверх minimalWriteProfile() через updateSection.
+      const prevWorkMaxRaw = hasStoredProfile()
+        ? getProfile().settings.training?.workMaxByExercise
+        : getFreshInstallSettings().training?.workMaxByExercise;
+      const prevWorkMax =
+        prevWorkMaxRaw && typeof prevWorkMaxRaw === 'object' && !Array.isArray(prevWorkMaxRaw) ? prevWorkMaxRaw : {};
+      updateSection('training', { workMaxByExercise: { ...prevWorkMax, ...saved } });
+      // Подтверждаем фактическое чтение из профиля, а не только возврат вызова.
+      const after = getProfile();
+      const stored = (after?.settings as any)?.training?.workMaxByExercise || {};
+      const allPresent = Object.entries(saved).every(([id, val]) => Number(stored[id]) === Number(val));
+      if (!allPresent) {
+        setStatus({
+          tone: 'error',
+          text: '⚠ Не удалось сохранить веса в профиль: сохранённые значения не подтверждены после записи.',
+        });
+        return;
+      }
+      setStatus({
+        tone: 'ok',
+        text: `Сохранено в профиль: ${count} упражнений (будущие сборки ББ-авто используют эти веса как максимумы). Текущая программа не пересобирается.`,
+      });
+      showToast?.(
+        `💾 Сохранено в профиль: ${count} упражнений (будущие сборки ББ-авто используют эти веса как максимумы).`,
+      );
+    } catch {
+      setStatus({
+        tone: 'error',
+        text: '⚠ Не удалось сохранить веса в профиль: хранилище недоступно или запись отклонена. Значения в профиле не подтверждены.',
+      });
+    }
+  };
+
   return (
     <section
       data-manual-bb-weights=""
@@ -279,7 +347,8 @@ export const BbWeightCalibrationCard: React.FC<BbWeightCalibrationCardProps> = (
             style={{ fontSize: 10.5, color: DIM, lineHeight: 1.45, overflowWrap: 'anywhere' }}
           >
             Справочный вес — максимум по всем неделям; прогрессия между неделями сохраняется; pct/bodyweight/0 кг не
-            масштабируются. Введённый вес становится новым максимумом упражнения.
+            масштабируются. Введённый вес становится новым максимумом упражнения. Запись в профиль (workMaxByExercise) —
+            только по кнопке «Сохранить в профиль»; текущая программа не пересобирается.
           </div>
 
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', minWidth: 0 }}>
@@ -301,6 +370,25 @@ export const BbWeightCalibrationCard: React.FC<BbWeightCalibrationCardProps> = (
               }}
             >
               ⚖️ Применить реальные веса
+            </button>
+            <button
+              type="button"
+              data-manual-bb-weights-profile-save=""
+              aria-label="Сохранить введённые веса в профиль (максимумы упражнений по id каталога)"
+              disabled={profileSaveCount === 0}
+              onClick={handleSaveToProfile}
+              style={{
+                ...BTN_GHOST,
+                minHeight: 44,
+                flex: '1 1 160px',
+                padding: '10px 12px',
+                fontSize: 12,
+                borderRadius: 10,
+                boxSizing: 'border-box',
+                ...(profileSaveCount === 0 ? { opacity: 0.45, cursor: 'not-allowed' } : {}),
+              }}
+            >
+              💾 Сохранить в профиль
             </button>
             <button
               type="button"
@@ -340,6 +428,20 @@ export const BbWeightCalibrationCard: React.FC<BbWeightCalibrationCardProps> = (
             >
               ⟲ Сбросить поля
             </button>
+          </div>
+
+          <div
+            data-manual-bb-weights-profile-hint=""
+            style={{
+              fontSize: 10,
+              color: profileSaveCount > 0 ? DIM : '#fbbf24',
+              lineHeight: 1.45,
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {profileSaveCount > 0
+              ? `В профиль будет сохранено упражнений: ${profileSaveCount} (id каталога, будущие сборки ББ-авто).`
+              : 'Нет упражнений с id каталога и заполненных весов — сохранять в профиль нечего.'}
           </div>
 
           {filled === 0 && (

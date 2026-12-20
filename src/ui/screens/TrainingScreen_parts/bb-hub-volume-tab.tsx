@@ -12,6 +12,7 @@ import React from 'react';
 import { vrZoneBg, vrZoneColor } from './bb-hub-zones';
 import type { VolumeRecoveryPanel } from '../../../engines/bb/bb-volume-recovery.engine';
 import type { CorrectionEffectView } from '../../../engines/bb/bb-diag-effect.engine';
+import { dispatchTrainingOpenTab } from './training-open-tab';
 
 export interface BbVolumeTabProps {
   panel: VolumeRecoveryPanel;
@@ -94,7 +95,7 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({ panel: vrPanel, effect
         ['calc_vbt', '🎯 VBT · Анализ силы'],
         ['diary', '📝 Дневник'],
       ] as const).map(([target, label]) => (
-        <button key={target} type="button" data-bb="vr-link" data-target={target} onClick={() => onGoScreen(target)} style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.14)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{label}</button>
+        <button key={target} type="button" data-bb="vr-link" data-target={target} onClick={() => { if (target === 'volume_hub') dispatchTrainingOpenTab({ tab: 'volume_hub', division: 'bb' }); else onGoScreen(target); }} style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.14)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{label}</button>
       ))}
     </div>
   </div>

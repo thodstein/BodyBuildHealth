@@ -7,6 +7,8 @@
  *   new-bb → редактор → панель экспорта (≥7 кнопок 44px, Escape закрывает и возвращает фокус) →
  *   шаг «Недели» → карточка «🎯 Личный MEV» (stateless: `he_bb_mev_calibration` = null; состояние
  *   «популяционные», 0 бейджей, reset disabled, обе кнопки ≥44px, текст «Популяционные MEV/MAV/MRV») →
+ *   карточки волны 22 (недельный MEV, Prep-цикл, PRO-инструменты: тогглы 44px, раскрытие/сворачивание
+ *   stateless, без записей в localStorage) →
  *   quick-add (группа «Грудь», первое упражнение) → поиск по неделям + jump
  *   (блок раскрыт) → таблица плана (табы недель, aria-selected, переключение недели, возврат в редактор) →
  *   выход в хаб («Выйти без сохранения» / автосейв) → импорт CSV: превью (1 программа, 3 подхода) →
@@ -295,6 +297,148 @@ async function run() {
       throw new Error(`MEV-карточка: проверка изменила he_bb_mev_calibration=${mevKeyAfterCard} (stateless)`);
     }
 
+    // 5c. Волна 22: сворачиваемые карточки шага «Недели» (недельный MEV, Prep, PRO-инструменты).
+    // Раскрываем/сворачиваем только заголовки: никаких старта/сборки/применения — карточки stateless.
+    const wave22Keys = () =>
+      page.evaluate(() => {
+        const get = (k) => localStorage.getItem(k);
+        return {
+          mev: get('he_bb_mev_calibration'),
+          prepVariants: get('he_manual_prep_variants_v1'),
+          prepPosing: get('he_prep_posing_v1'),
+          prepCheckins: get('he_prep_week_checkins_v1'),
+          profile: get('he_profile_v2'),
+          programs: get('he_user_programs'),
+        };
+      });
+    const keysBeforeWave22 = await wave22Keys();
+    const boxHeight = (locator) =>
+      locator.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return r.height;
+      });
+    const expandCard = async (card, toggleSel, label) => {
+      const toggle = card.locator(toggleSel).first();
+      await toggle.scrollIntoViewIfNeeded();
+      await toggle.waitFor({ state: 'visible', timeout: 15000 });
+      const h = await boxHeight(toggle);
+      if (!(h >= 44)) {
+        throw new Error(`${label}: тоггл ${toggleSel} height=${h}, ожидалось ≥44`);
+      }
+      await toggle.click();
+      await page.waitForFunction(
+        (sel) => document.querySelector(sel)?.getAttribute('aria-expanded') === 'true',
+        toggleSel,
+        { timeout: 5000 },
+      );
+      return toggle;
+    };
+    const collapseCard = async (toggle, toggleSel) => {
+      await toggle.click();
+      await page.waitForFunction(
+        (sel) => document.querySelector(sel)?.getAttribute('aria-expanded') === 'false',
+        toggleSel,
+        { timeout: 5000 },
+      );
+    };
+
+    // 5c-1. Недельный протокол личного MEV: population, тоггл 44px, раскрытие → старт 44px → сворачивание.
+    const weeklyCard = page.locator('[data-manual-mev-weekly]').first();
+    await weeklyCard.scrollIntoViewIfNeeded();
+    await weeklyCard.waitFor({ state: 'visible', timeout: 15000 });
+    const weeklyState = await weeklyCard
+      .locator('[data-manual-mev-weekly-state]')
+      .first()
+      .getAttribute('data-manual-mev-weekly-state');
+    if (weeklyState !== 'population') {
+      throw new Error(`Карточка недельного MEV: state=${weeklyState}, ожидалось "population"`);
+    }
+    const weeklyToggle = await expandCard(weeklyCard, '[data-manual-mev-weekly-toggle]', 'Карточка недельного MEV');
+    const weeklyStart = weeklyCard.locator('[data-manual-mev-weekly-start]').first();
+    await weeklyStart.waitFor({ state: 'visible', timeout: 5000 });
+    const weeklyStartH = await boxHeight(weeklyStart);
+    if (!(weeklyStartH >= 44)) {
+      throw new Error(`Карточка недельного MEV: кнопка старта height=${weeklyStartH}, ожидалось ≥44`);
+    }
+    // Старт/финиш/сброс не нажимаем — карточка остаётся stateless.
+    await collapseCard(weeklyToggle, '[data-manual-mev-weekly-toggle]');
+
+    // 5c-2. Prep-цикл: тоггл 44px, раскрытие → кнопка сборки 44px и поля формы, без запуска сборки.
+    const prepCard = page.locator('[data-manual-bb-prep]').first();
+    await prepCard.scrollIntoViewIfNeeded();
+    await prepCard.waitFor({ state: 'visible', timeout: 15000 });
+    const prepToggle = await expandCard(prepCard, '[data-manual-bb-prep-toggle]', 'Prep-цикл');
+    const prepBuild = prepCard.locator('[data-manual-bb-prep-build]').first();
+    await prepBuild.waitFor({ state: 'visible', timeout: 5000 });
+    const prepBuildH = await boxHeight(prepBuild);
+    if (!(prepBuildH >= 44)) {
+      throw new Error(`Prep-цикл: кнопка сборки height=${prepBuildH}, ожидалось ≥44`);
+    }
+    const prepFields = await prepCard.locator('input, textarea').count();
+    if (prepFields < 1) {
+      throw new Error('Prep-цикл: в раскрытой карточке нет полей формы/пресетов');
+    }
+    await collapseCard(prepToggle, '[data-manual-bb-prep-toggle]');
+
+    // 5c-3. PRO-инструменты BB: три сворачиваемые секции — тогглы 44px, aria-expanded, чипы/кнопки
+    // внутри; применение не нажимаем (программа не меняется).
+    const proTools = page.locator('[data-manual-bb-pro-tools]').first();
+    await proTools.scrollIntoViewIfNeeded();
+    await proTools.waitFor({ state: 'visible', timeout: 15000 });
+
+    const travelToggle = await expandCard(proTools, '[data-manual-bb-travel-toggle]', 'Командировка');
+    const travelChips = await proTools.locator('[data-manual-bb-travel-profile]').count();
+    if (travelChips < 1) {
+      throw new Error('Командировка: нет чипов профиля инвентаря ([data-manual-bb-travel-profile])');
+    }
+    const travelAdapt = proTools.locator('[data-manual-bb-travel-adapt]').first();
+    if ((await travelAdapt.count()) > 0 && (await travelAdapt.isVisible().catch(() => false))) {
+      const h = await boxHeight(travelAdapt);
+      if (!(h >= 44)) throw new Error(`Командировка: кнопка адаптации height=${h}, ожидалось ≥44`);
+    }
+    await collapseCard(travelToggle, '[data-manual-bb-travel-toggle]');
+
+    const correctionToggle = await expandCard(proTools, '[data-manual-bb-correction-toggle]', 'Коррекции выполнения');
+    const correctionChips = await proTools.locator('[data-manual-bb-correction-type]').count();
+    if (correctionChips < 1) {
+      throw new Error('Коррекции выполнения: нет чипов типа коррекции ([data-manual-bb-correction-type])');
+    }
+    const correctionApply = proTools.locator('[data-manual-bb-correction-apply]').first();
+    if ((await correctionApply.count()) > 0 && (await correctionApply.isVisible().catch(() => false))) {
+      const h = await boxHeight(correctionApply);
+      if (!(h >= 44)) throw new Error(`Коррекции выполнения: кнопка применения height=${h}, ожидалось ≥44`);
+    }
+    await collapseCard(correctionToggle, '[data-manual-bb-correction-toggle]');
+
+    const weightsToggle = await expandCard(proTools, '[data-manual-bb-weights-toggle]', 'Калибровка весов');
+    const weightsApply = proTools.locator('[data-manual-bb-weights-apply]').first();
+    await weightsApply.waitFor({ state: 'visible', timeout: 5000 });
+    const weightsApplyH = await boxHeight(weightsApply);
+    if (!(weightsApplyH >= 44)) {
+      throw new Error(`Калибровка весов: кнопка применения height=${weightsApplyH}, ожидалось ≥44`);
+    }
+    await collapseCard(weightsToggle, '[data-manual-bb-weights-toggle]');
+
+    const keysAfterWave22 = await wave22Keys();
+    if (keysAfterWave22.mev !== null) {
+      throw new Error(`Карточки волны 22: he_bb_mev_calibration=${keysAfterWave22.mev} (stateless нарушен)`);
+    }
+    if (
+      keysAfterWave22.prepVariants !== null ||
+      keysAfterWave22.prepPosing !== null ||
+      keysAfterWave22.prepCheckins !== null
+    ) {
+      throw new Error(
+        `Prep-цикл: раскрытие создало ключи (variants=${keysAfterWave22.prepVariants}, posing=${keysAfterWave22.prepPosing}, checkins=${keysAfterWave22.prepCheckins})`,
+      );
+    }
+    if (
+      keysAfterWave22.profile !== keysBeforeWave22.profile ||
+      keysAfterWave22.programs !== keysBeforeWave22.programs
+    ) {
+      throw new Error('Карточки волны 22: раскрытие изменило he_profile_v2/he_user_programs');
+    }
+
     // 6. Quick-add: группа «Грудь» → первое упражнение → блок добавлен.
     const blocksBeforeQuick = await page.locator('[data-block-id]').count();
     const chestGroup = page.locator('[data-quick-group="chest"]').first();
@@ -570,7 +714,7 @@ async function run() {
       );
     }
     console.log(
-      `[e2e:manual] OK (${USE_DIST ? 'vite preview' : 'vite dev'}): hub/search → editor/export-escape → MEV card (population, 0 badges, buttons ${Math.round(mevCardInfo.calibrateHeight)}/${Math.round(mevCardInfo.resetHeight)}px) → weeks quick-add («${addedName}») → week-search jump → plan table tabs → back/CSV preview+cancel (programs ${programsBeforeImport}→${programsAfterImport}) → APK export panel (input ${apkMetrics.input.height}px/${apkMetrics.input.fontSize}, button ${Math.round(apkMetrics.button.width)}×${Math.round(apkMetrics.button.height)}, overflow ${apkMetrics.overflow}px), 0 page/React errors.`,
+      `[e2e:manual] OK (${USE_DIST ? 'vite preview' : 'vite dev'}): hub/search → editor/export-escape → MEV card (population, 0 badges, buttons ${Math.round(mevCardInfo.calibrateHeight)}/${Math.round(mevCardInfo.resetHeight)}px) → wave22 cards (weekly/prep/pro-tools 44px, stateless) → weeks quick-add («${addedName}») → week-search jump → plan table tabs → back/CSV preview+cancel (programs ${programsBeforeImport}→${programsAfterImport}) → APK export panel (input ${apkMetrics.input.height}px/${apkMetrics.input.fontSize}, button ${Math.round(apkMetrics.button.width)}×${Math.round(apkMetrics.button.height)}, overflow ${apkMetrics.overflow}px), 0 page/React errors.`,
     );
   } finally {
     if (context) await context.close().catch(() => {});

@@ -11,6 +11,10 @@
  *    не трогаются, разминка не масштабируется (как в BB-авто);
  *  - идемпотентность: `travelAdaptedWeek/travelAdaptedEquipment` на `UserBlock`;
  *    повтор с тем же инвентарём — no-op (`replaced: 0`).
+ *  - диапазон недель N–M (`adaptUserWeeksRangeForTravel`, `collectTravelRangePlan`):
+ *    нормализует порядок from/to, адаптирует каждую неделю диапазона через
+ *    `adaptUserWeekForTravel`, суммирует `replaced/changedIds`, прочие недели не трогает;
+ *    повтор с тем же инвентарём идемпотентен; пустой диапазон/нет недель → `replaced: 0`.
  *
  * Вход не мутируется: все функции возвращают новые недели/неделю.
  */
@@ -77,6 +81,14 @@ export interface TravelAdaptWeekResult {
   replaced: number;
   rationale: string;
   changedIds: string[];
+}
+
+export interface TravelRangePlanPreview extends TravelPlanPreview {
+  /** Нормализованная граница диапазона (from <= to). */
+  fromWeek: number;
+  toWeek: number;
+  /** Сколько недель программы реально попало в диапазон. */
+  weeksCount: number;
 }
 
 interface TravelContext {
@@ -446,4 +458,150 @@ export function adaptUserWeekForTravel(
     rationale: travelRationale(targetNum, equipment, res.replaced),
     changedIds: res.changedIds,
   };
+}
+
+/* ───────────────────────── Диапазон недель N–M ───────────────────────── */
+
+interface TravelWeekRange {
+  lo: number;
+  hi: number;
+}
+
+/** Нормализовать [from..to] (from может быть > to); нечисловое → null. */
+function normalizeTravelWeekRange(fromWeek: number, toWeek: number): TravelWeekRange | null {
+  const a = Number(fromWeek);
+  const b = Number(toWeek);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  return { lo: Math.min(a, b), hi: Math.max(a, b) };
+}
+
+function weeksInTravelRange(weeks: UserWeek[], lo: number, hi: number): UserWeek[] {
+  if (!Array.isArray(weeks)) return [];
+  return weeks.filter((w) => w && Number.isFinite(Number(w.week)) && Number(w.week) >= lo && Number(w.week) <= hi);
+}
+
+function travelRangeRationale(lo: number, hi: number, equipment: string[], replaced: number): string {
+  const eqLabel = equipment.join(', ');
+  return replaced > 0
+    ? `✈️ Недели ${lo}–${hi} адаптированы под инвентарь [${eqLabel}]: заменено ${replaced} упр.`
+    : `✈️ Недели ${lo}–${hi} уже совместимы с инвентарём [${eqLabel}].`;
+}
+
+/**
+ * Адаптировать каждую неделю из диапазона [fromWeek..toWeek] (from/to нормализуются).
+ * Недели вне диапазона возвращаются без изменений (клон); вход не мутируется.
+ * Каждая неделя проходит существующую логику `adaptUserWeekForTravel` (маркер недели,
+ * вес ×0.7 / bodyweight→0, pct/legacy-%1RM не трогаются). `replaced/changedIds` суммируются,
+ * повтор с тем же инвентарём → `replaced: 0` («уже совместимы»).
+ */
+export function adaptUserWeeksRangeForTravel(
+  weeks: UserWeek[],
+  fromWeek: number,
+  toWeek: number,
+  equipment: string[],
+  opts: TravelAdaptOptions = {},
+): TravelAdaptResult {
+  const cloned: UserWeek[] = Array.isArray(weeks) ? structuredClone(weeks) : [];
+  const range = normalizeTravelWeekRange(fromWeek, toWeek);
+  if (!range) {
+    return {
+      weeks: cloned,
+      replaced: 0,
+      rationale: 'Адаптация недель не потребовалась: некорректный диапазон недель.',
+      changedIds: [],
+    };
+  }
+  const { lo, hi } = range;
+  if (!Array.isArray(equipment) || equipment.length === 0) {
+    return { weeks: cloned, replaced: 0, rationale: 'Адаптация недели не потребовалась.', changedIds: [] };
+  }
+  const indices: number[] = [];
+  cloned.forEach((w, idx) => {
+    if (w && Number.isFinite(Number(w.week)) && Number(w.week) >= lo && Number(w.week) <= hi) indices.push(idx);
+  });
+  if (indices.length === 0) {
+    return {
+      weeks: cloned,
+      replaced: 0,
+      rationale: `✈️ Недели ${lo}–${hi}: в диапазоне нет недель для адаптации.`,
+      changedIds: [],
+    };
+  }
+  let replaced = 0;
+  const changedIds: string[] = [];
+  for (const idx of indices) {
+    const current = cloned[idx];
+    const res = adaptUserWeekForTravel(current, Number(current.week), equipment, opts);
+    cloned[idx] = res.week;
+    replaced += res.replaced;
+    changedIds.push(...res.changedIds);
+  }
+  return {
+    weeks: cloned,
+    replaced,
+    rationale: travelRangeRationale(lo, hi, equipment, replaced),
+    changedIds,
+  };
+}
+
+/**
+ * Превью диапазона недель: суммарные `count/unmatched` по неделям [fromWeek..toWeek]
+ * (from/to нормализуются). Возвращает `weeksCount` — число недель программы в диапазоне.
+ */
+export function collectTravelRangePlan(
+  weeks: UserWeek[],
+  fromWeek: number,
+  toWeek: number,
+  equipment: string[],
+  opts: TravelAdaptOptions = {},
+): TravelRangePlanPreview {
+  const range = normalizeTravelWeekRange(fromWeek, toWeek);
+  if (!range) {
+    return {
+      week: null,
+      items: [],
+      count: 0,
+      unmatched: 0,
+      rationale: 'Адаптация недель не потребовалась: некорректный диапазон недель.',
+      fromWeek: Number(fromWeek),
+      toWeek: Number(toWeek),
+      weeksCount: 0,
+    };
+  }
+  const { lo, hi } = range;
+  const inRange = weeksInTravelRange(weeks, lo, hi);
+  if (inRange.length === 0) {
+    return {
+      week: null,
+      items: [],
+      count: 0,
+      unmatched: 0,
+      rationale: `✈️ Недели ${lo}–${hi}: в диапазоне нет недель для адаптации.`,
+      fromWeek: lo,
+      toWeek: hi,
+      weeksCount: 0,
+    };
+  }
+  if (!Array.isArray(equipment) || equipment.length === 0) {
+    return {
+      week: null,
+      items: [],
+      count: 0,
+      unmatched: 0,
+      rationale: 'Адаптация недели не потребовалась.',
+      fromWeek: lo,
+      toWeek: hi,
+      weeksCount: inRange.length,
+    };
+  }
+  const base = collectTravelPlan(inRange, equipment, { ...opts, week: undefined });
+  const rationale =
+    base.count > 0
+      ? `✈️ Недели ${lo}–${hi}: будет заменено ${base.count} упр.${
+          base.unmatched > 0 ? ` (без замены: ${base.unmatched})` : ''
+        }`
+      : base.unmatched > 0
+        ? `✈️ Недели ${lo}–${hi}: несовместимых упражнений: ${base.unmatched}, подходящих замен не найдено.`
+        : `✈️ Недели ${lo}–${hi}: замен не требуется — упражнения совместимы с инвентарём.`;
+  return { ...base, week: null, rationale, fromWeek: lo, toWeek: hi, weeksCount: inRange.length };
 }
