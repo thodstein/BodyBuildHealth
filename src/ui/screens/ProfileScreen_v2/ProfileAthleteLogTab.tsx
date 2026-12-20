@@ -15,6 +15,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
+import { formatProfileDate, pick, tr, useLocale, type Locale } from './profile-i18n';
 import { localIsoDate } from '../../../core/local-date';
 import { readCoachState } from '../../../engines/coach/coach-mode.engine';
 import { saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
@@ -102,9 +103,13 @@ const label = (text: string): React.CSSProperties => ({
   marginBottom: 5,
 });
 
-const fmtKg = (n: number): string => `${n.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} кг`;
+const fmtKg = (n: number, locale: Locale = 'ru'): string =>
+  `${n.toLocaleString(locale === 'en' ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 })}${locale === 'en' ? ' kg' : ' кг'}`;
 
-const fmtDate = (iso: string): string => {
+const fmtDate = (iso: string, locale: Locale = 'ru'): string => {
+  if (locale === 'en') {
+    return formatProfileDate(iso, 'en', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  }
   const [y, m, d] = iso.split('-');
   return `${d}.${m}.${y.slice(2)}`;
 };
@@ -239,6 +244,15 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
   initialAthleteId,
   onOpenCoach,
 }) => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
+  const LErr = (msg: string): string => {
+    if (locale !== 'en') return msg;
+    const lim = /^Лимит (\d+) записей\. Удалите старые — журнал не стирает их сам\.$/.exec(msg);
+    return lim
+      ? `Limit ${lim[1]} entries. Delete old ones — the log does not erase them automatically.`
+      : tr('en', msg);
+  };
   const [athletes, setAthletes] = useState(() => readCoachState(ls()).athletes);
   const [store, setStore] = useState<CoachLogStore>(() => readCoachLog(ls()));
   const [athleteId, setAthleteId] = useState<string>(() => {
@@ -480,13 +494,19 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
       const csv = buildCoachLogCsv(store, athleteId, name);
       const res = await saveTextFileApk(`coach-log-${localIsoDate()}.csv`, csv, 'text/csv;charset=utf-8');
       if (res === 'failed') {
-        toastStore.error('Не удалось сохранить CSV журнала — попробуйте ещё раз.');
+        toastStore.error(L('Не удалось сохранить CSV журнала — попробуйте ещё раз.'));
         return;
       }
       const count = entriesForAthlete(store, athleteId).length;
-      toastStore.success(`Журнал экспортирован в CSV (${count} записей): ${shareOutcomeLabel(res)}`);
+      toastStore.success(
+        pick(
+          locale,
+          `Журнал экспортирован в CSV (${count} записей): ${shareOutcomeLabel(res)}`,
+          `Log exported to CSV (${count} entries): ${shareOutcomeLabel(res)}`,
+        ),
+      );
     } catch {
-      toastStore.error('Не удалось сохранить CSV журнала — попробуйте ещё раз.');
+      toastStore.error(L('Не удалось сохранить CSV журнала — попробуйте ещё раз.'));
     } finally {
       setExportingCsv(false);
     }
@@ -495,8 +515,9 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
   if (athletes.length === 0) {
     return (
       <div data-log="no-athletes" style={{ ...cardStyle, fontSize: 12.5, color: colors.textMuted, lineHeight: 1.55 }}>
-        В режиме тренера пока нет атлетов. Добавьте карточку в «Режим тренера» — журнал ведётся по атлетам, а не «в
-        воздух».
+        {L(
+          'В режиме тренера пока нет атлетов. Добавьте карточку в «Режим тренера» — журнал ведётся по атлетам, а не «в воздух».',
+        )}
         {onOpenCoach && (
           <button
             type="button"
@@ -504,7 +525,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
             onClick={onOpenCoach}
             style={{ ...btn('primary'), marginTop: 10, minHeight: 44, width: '100%' }}
           >
-            Открыть Режим тренера
+            {L('Открыть Режим тренера')}
           </button>
         )}
       </div>
@@ -542,14 +563,14 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
           <span aria-hidden="true" style={{ display: 'inline-flex', color: VIOLET }}>
             <NativeIcon name="activity" size={16} />
           </span>
-          <div style={{ flex: 1, fontSize: 14, fontWeight: 800, color: '#fff' }}>Журнал атлета</div>
+          <div style={{ flex: 1, fontSize: 14, fontWeight: 800, color: '#fff' }}>{L('Журнал атлета')}</div>
           <button
             type="button"
             data-log="export-csv"
             onClick={() => void exportCsv()}
             disabled={entries.length === 0 || exportingCsv}
             aria-disabled={entries.length === 0 || exportingCsv}
-            title="Скачать все записи журнала выбранного атлета в CSV"
+            title={L('Скачать все записи журнала выбранного атлета в CSV')}
             style={{
               ...btn('ghost'),
               fontSize: 11.5,
@@ -557,11 +578,11 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
               cursor: entries.length === 0 ? 'not-allowed' : exportingCsv ? 'wait' : 'pointer',
             }}
           >
-            {exportingCsv ? 'Сохраняю…' : 'Экспорт CSV'}
+            {exportingCsv ? L('Сохраняю…') : L('Экспорт CSV')}
           </button>
         </div>
         <label style={label('Атлет')} htmlFor="log-athlete">
-          Атлет
+          {L('Атлет')}
         </label>
         <div ref={athleteWrapRef} onKeyDown={athleteListbox.onKeyDown}>
           <button
@@ -569,7 +590,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
             type="button"
             id="log-athlete"
             value={athleteId}
-            aria-label="Атлет журнала"
+            aria-label={L('Атлет журнала')}
             aria-haspopup="listbox"
             aria-expanded={athleteOpen}
             aria-controls={athleteOpen ? 'log-athlete-list' : undefined}
@@ -594,7 +615,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
             <div
               id="log-athlete-list"
               role="listbox"
-              aria-label="Атлет журнала"
+              aria-label={L('Атлет журнала')}
               style={{
                 marginTop: 6,
                 display: 'flex',
@@ -659,13 +680,17 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
             }}
           >
             {[
-              { k: 'Записей', v: String(summary.entries) },
-              { k: 'Тоннаж 30 дн.', v: summary.tonnage30 > 0 ? fmtKg(summary.tonnage30) : '—' },
+              { k: L('Записей'), v: String(summary.entries) },
+              { k: L('Тоннаж 30 дн.'), v: summary.tonnage30 > 0 ? fmtKg(summary.tonnage30, locale) : '—' },
               {
-                k: 'Вес тела',
+                k: L('Вес тела'),
                 v: trend
-                  ? `${trend.to.weightKg} кг · ${trend.deltaKg > 0 ? '+' : ''}${trend.deltaKg} кг`
-                  : 'мало данных',
+                  ? pick(
+                      locale,
+                      `${trend.to.weightKg} кг · ${trend.deltaKg > 0 ? '+' : ''}${trend.deltaKg} кг`,
+                      `${trend.to.weightKg} kg · ${trend.deltaKg > 0 ? '+' : ''}${trend.deltaKg} kg`,
+                    )
+                  : L('мало данных'),
               },
             ].map((cell) => (
               <div
@@ -695,13 +720,26 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
         )}
         {summary && summary.entries === 0 && (
           <div style={{ marginTop: 10, fontSize: 12, color: colors.textMuted }}>
-            Записей у {athleteName || 'атлета'} пока нет — добавьте первый подход или вес тела.
+            {pick(
+              locale,
+              `Записей у ${athleteName || 'атлета'} пока нет — добавьте первый подход или вес тела.`,
+              `No entries for ${athleteName || 'athlete'} yet — add the first set or body weight.`,
+            )}
           </div>
         )}
         {best && (
           <div data-log="best" style={{ marginTop: 10, fontSize: 12, color: 'rgba(255,255,255,0.75)' }}>
-            Лучший записанный подход · {bestExercise}: <strong>{best.weightKg} кг</strong> × {best.entry.reps} (
-            {fmtDate(best.entry.date)}) — это максимум среди записей, не расчётный максимум.
+            {locale === 'en' ? (
+              <>
+                Best recorded set · {bestExercise}: <strong>{best.weightKg} kg</strong> × {best.entry.reps} (
+                {fmtDate(best.entry.date, locale)}) — this is the max across entries, not a calculated max.
+              </>
+            ) : (
+              <>
+                Лучший записанный подход · {bestExercise}: <strong>{best.weightKg} кг</strong> × {best.entry.reps} (
+                {fmtDate(best.entry.date, locale)}) — это максимум среди записей, не расчётный максимум.
+              </>
+            )}
           </div>
         )}
       </div>
@@ -710,11 +748,11 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
       <div style={cardStyle} data-log="form">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <div data-log="form-title" style={{ flex: 1, fontSize: 13, fontWeight: 800, color: '#fff' }}>
-            {editingId ? 'Правка записи' : 'Новая запись'}
+            {editingId ? L('Правка записи') : L('Новая запись')}
           </div>
           {editingId && (
             <button type="button" onClick={cancelEdit} data-log="cancel-edit" style={btn('ghost')}>
-              Отмена
+              {L('Отмена')}
             </button>
           )}
         </div>
@@ -742,7 +780,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                 color: kind === k ? '#fff' : colors.textMuted,
               }}
             >
-              {k === 'lift' ? 'Подход' : 'Вес тела'}
+              {k === 'lift' ? L('Подход') : L('Вес тела')}
             </button>
           ))}
         </div>
@@ -750,7 +788,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
         <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))' }}>
           <div style={{ gridColumn: '1 / -1' }}>
             <label style={label('Дата')} htmlFor="log-date">
-              Дата
+              {L('Дата')}
             </label>
             <input
               id="log-date"
@@ -766,14 +804,14 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
             <>
               <div style={{ gridColumn: '1 / -1' }}>
                 <label style={label('Упражнение')} htmlFor="log-exercise">
-                  Упражнение
+                  {L('Упражнение')}
                 </label>
                 <input
                   id="log-exercise"
                   value={exercise}
                   onChange={(e) => setExercise(e.target.value)}
                   autoComplete="off"
-                  placeholder="Присед, жим лёжа, тяга…"
+                  placeholder={L('Присед, жим лёжа, тяга…')}
                   data-log="exercise"
                   style={inputStyle}
                 />
@@ -808,7 +846,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
               </div>
               <div>
                 <label style={label('Подходы')} htmlFor="log-sets">
-                  Подходы
+                  {L('Подходы')}
                 </label>
                 <input
                   id="log-sets"
@@ -821,7 +859,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
               </div>
               <div>
                 <label style={label('Повторы')} htmlFor="log-reps">
-                  Повторы
+                  {L('Повторы')}
                 </label>
                 <input
                   id="log-reps"
@@ -834,7 +872,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
               </div>
               <div>
                 <label style={label('Вес, кг')} htmlFor="log-weight">
-                  Вес, кг
+                  {L('Вес, кг')}
                 </label>
                 <input
                   id="log-weight"
@@ -864,7 +902,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
           ) : (
             <div style={{ gridColumn: '1 / -1' }}>
               <label style={label('Вес тела, кг')} htmlFor="log-bw">
-                Вес тела, кг
+                {L('Вес тела, кг')}
               </label>
               <input
                 id="log-bw"
@@ -880,13 +918,13 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
 
           <div style={{ gridColumn: '1 / -1' }}>
             <label style={label('Заметка')} htmlFor="log-note">
-              Заметка
+              {L('Заметка')}
             </label>
             <input
               id="log-note"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Самочувствие, техника, замечания"
+              placeholder={L('Самочувствие, техника, замечания')}
               data-log="note"
               style={inputStyle}
             />
@@ -895,12 +933,12 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
 
         {error && (
           <div role="alert" data-log="error" style={{ marginTop: 8, fontSize: 12, color: colors.danger }}>
-            {error}
+            {LErr(error)}
           </div>
         )}
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <button type="button" onClick={save} data-log="save" style={btn('primary')}>
-            {editingId ? 'Сохранить изменения' : '+ Записать'}
+            {editingId ? L('Сохранить изменения') : L('+ Записать')}
           </button>
         </div>
       </div>
@@ -911,20 +949,23 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
           <span aria-hidden="true" style={{ display: 'inline-flex', color: VIOLET }}>
             <NativeIcon name="chart" size={16} />
           </span>
-          <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>Прогресс</div>
+          <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{L('Прогресс')}</div>
         </div>
 
         {exercises.length === 0 ? (
           <div data-log="progress-empty" style={{ fontSize: 12, color: colors.textMuted, lineHeight: 1.5 }}>
-            Подходов с упражнениями пока нет. Добавьте первый подход — появится график лучшего записанного веса по
-            датам.
+            {pick(
+              locale,
+              'Подходов с упражнениями пока нет. Добавьте первый подход — появится график лучшего записанного веса по датам.',
+              'No exercise sets yet. Add the first set — a chart of the best recorded weight by date will appear.',
+            )}
           </div>
         ) : (
           <>
             <div
               data-log="progress-exercises"
               role="group"
-              aria-label="Упражнение для графика прогресса"
+              aria-label={L('Упражнение для графика прогресса')}
               style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}
             >
               {exercises.map((x) => {
@@ -956,19 +997,29 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
             </div>
             {progressSeries.length === 0 ? (
               <div data-log="progress-empty" style={{ fontSize: 12, color: colors.textMuted, lineHeight: 1.5 }}>
-                У упражнения «{selectedProgressExercise}» нет записей с весом — график веса не построить. Записи без
-                веса остаются в списке и в тоннаж не входят.
+                {pick(
+                  locale,
+                  `У упражнения «${selectedProgressExercise}» нет записей с весом — график веса не построить. Записи без веса остаются в списке и в тоннаж не входят.`,
+                  `Exercise «${selectedProgressExercise}» has no weighted entries — no weight chart can be built. Entries without weight stay in the list and are excluded from tonnage.`,
+                )}
               </div>
             ) : (
               <>
                 <div data-log="progress-summary" style={{ fontSize: 11.5, color: colors.textMuted, marginBottom: 4 }}>
-                  Лучший записанный вес по датам · {selectedProgressExercise} · точек: {progressSeries.length} (это
-                  максимум среди записей, не расчётный 1ПМ)
+                  {pick(
+                    locale,
+                    `Лучший записанный вес по датам · ${selectedProgressExercise} · точек: ${progressSeries.length} (это максимум среди записей, не расчётный 1ПМ)`,
+                    `Best recorded weight by date · ${selectedProgressExercise} · points: ${progressSeries.length} (this is the max across entries, not a calculated 1RM)`,
+                  )}
                 </div>
                 <svg
                   data-log="progress-chart"
                   role="img"
-                  aria-label={`График лучшего записанного веса: ${selectedProgressExercise}, точек ${progressSeries.length}`}
+                  aria-label={pick(
+                    locale,
+                    `График лучшего записанного веса: ${selectedProgressExercise}, точек ${progressSeries.length}`,
+                    `Best recorded weight chart: ${selectedProgressExercise}, points ${progressSeries.length}`,
+                  )}
                   viewBox={`0 0 ${CHART_W} ${CHART_H}`}
                   width="100%"
                   height={160}
@@ -983,10 +1034,10 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                     strokeWidth={1}
                   />
                   <text x={4} y={CHART_PAD_Y + 4} fill={colors.textSubtle} fontSize={10}>
-                    {chartMax} кг
+                    {chartMax} {locale === 'en' ? 'kg' : 'кг'}
                   </text>
                   <text x={4} y={CHART_H - CHART_PAD_Y + 4} fill={colors.textSubtle} fontSize={10}>
-                    {chartMin} кг
+                    {chartMin} {locale === 'en' ? 'kg' : 'кг'}
                   </text>
                   {progressSeries.length > 1 && (
                     <polyline points={chartPolyline} fill="none" stroke={VIOLET} strokeWidth={2} />
@@ -1027,7 +1078,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
-                      {fmtDate(p.date)} · {p.weightKg} кг × {p.reps}
+                      {fmtDate(p.date, locale)} · {p.weightKg} {locale === 'en' ? 'kg' : 'кг'} × {p.reps}
                     </span>
                   ))}
                 </div>
@@ -1036,11 +1087,15 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
 
             <div style={{ marginTop: 12 }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', marginBottom: 6 }}>
-                Личные рекорды по упражнениям
+                {L('Личные рекорды по упражнениям')}
               </div>
               {prs.length === 0 ? (
                 <div data-log="pr-empty" style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.5 }}>
-                  Записей с весом пока нет — рекорды по упражнениям появятся после первого подхода с весом.
+                  {pick(
+                    locale,
+                    'Записей с весом пока нет — рекорды по упражнениям появятся после первого подхода с весом.',
+                    'No weighted entries yet — exercise records will appear after the first weighted set.',
+                  )}
                 </div>
               ) : (
                 <div data-log="pr-list" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1065,11 +1120,20 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                     >
                       <span style={{ fontWeight: 800, color: '#fff' }}>{row.exercise}</span>
                       <span>
-                        <strong>{row.best.weightKg} кг</strong> × {row.best.entry.reps}
+                        <strong>
+                          {row.best.weightKg} {locale === 'en' ? 'kg' : 'кг'}
+                        </strong>{' '}
+                        × {row.best.entry.reps}
                       </span>
                       <span style={{ color: colors.textSubtle, fontSize: 11 }}>
-                        ({fmtDate(row.best.entry.date)})
-                        {row.best.times > 1 ? ` · вес повторялся ${row.best.times} раз` : ''}
+                        ({fmtDate(row.best.entry.date, locale)})
+                        {row.best.times > 1
+                          ? pick(
+                              locale,
+                              ` · вес повторялся ${row.best.times} раз`,
+                              ` · weight repeated ${row.best.times} times`,
+                            )
+                          : ''}
                       </span>
                     </div>
                   ))}
@@ -1084,7 +1148,11 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {entries.length === 0 && (
           <div data-log="empty" style={{ ...cardStyle, fontSize: 12.5, color: colors.textMuted }}>
-            Записей нет. Первая запись — например, текущий вес тела или рабочий подход.
+            {pick(
+              locale,
+              'Записей нет. Первая запись — например, текущий вес тела или рабочий подход.',
+              'No entries. The first entry could be your current body weight or a working set.',
+            )}
           </div>
         )}
         {shownEntries.map((e) => (
@@ -1099,7 +1167,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', wordBreak: 'break-word' }}>
-                  {e.kind === 'bodyweight' ? 'Вес тела' : e.exercise}
+                  {e.kind === 'bodyweight' ? L('Вес тела') : e.exercise}
                 </div>
                 <div
                   style={{
@@ -1110,17 +1178,17 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                   }}
                 >
                   {e.kind === 'bodyweight'
-                    ? `${e.weightKg} кг`
-                    : `${e.sets}×${e.reps}${e.weightKg !== null ? ` × ${e.weightKg} кг` : ''}${e.rpe !== null ? ` · RPE ${e.rpe}` : ''}`}
+                    ? `${e.weightKg} ${locale === 'en' ? 'kg' : 'кг'}`
+                    : `${e.sets}×${e.reps}${e.weightKg !== null ? ` × ${e.weightKg} ${locale === 'en' ? 'kg' : 'кг'}` : ''}${e.rpe !== null ? ` · RPE ${e.rpe}` : ''}`}
                 </div>
                 {e.note && <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 4 }}>{e.note}</div>}
-                <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 5 }}>{fmtDate(e.date)}</div>
+                <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 5 }}>{fmtDate(e.date, locale)}</div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 }}>
                 <button
                   type="button"
                   onClick={() => startEdit(e)}
-                  aria-label="Изменить запись"
+                  aria-label={pick(locale, 'Изменить запись', 'Edit entry')}
                   data-log="edit"
                   style={{
                     minHeight: 44,
@@ -1140,7 +1208,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                 <button
                   type="button"
                   onClick={() => askDelete(e.id)}
-                  aria-label="Удалить запись"
+                  aria-label={pick(locale, 'Удалить запись', 'Delete entry')}
                   data-log="delete"
                   style={{
                     minHeight: 44,
@@ -1155,7 +1223,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
                     color: confirmDeleteId === e.id ? '#fecaca' : colors.textMuted,
                   }}
                 >
-                  {confirmDeleteId === e.id ? 'Точно?' : '✕'}
+                  {confirmDeleteId === e.id ? L('Точно?') : '✕'}
                 </button>
               </div>
             </div>
@@ -1169,23 +1237,34 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string; onOpenC
               onClick={() => setVisibleCount((n) => n + LOG_PAGE_SIZE)}
               style={btn('ghost')}
             >
-              Показать ещё ({Math.min(LOG_PAGE_SIZE, entries.length - shownEntries.length)})
+              {L('Показать ещё')} ({Math.min(LOG_PAGE_SIZE, entries.length - shownEntries.length)})
             </button>
             <div style={{ fontSize: 11.5, color: colors.textSubtle, textAlign: 'center' }}>
-              Показаны {shownEntries.length} из {entries.length}. Старые записи не удалены — они участвуют в тоннаже.
+              {pick(
+                locale,
+                `Показаны ${shownEntries.length} из ${entries.length}. Старые записи не удалены — они участвуют в тоннаже.`,
+                `Showing ${shownEntries.length} of ${entries.length}. Older entries are not deleted — they count toward tonnage.`,
+              )}
             </div>
           </div>
         )}
         {entries.length > LOG_PAGE_SIZE && entries.length <= shownEntries.length && (
           <div style={{ fontSize: 11.5, color: colors.textSubtle, textAlign: 'center' }}>
-            Показаны все {entries.length} записей. Старые записи не удалены — они участвуют в тоннаже.
+            {pick(
+              locale,
+              `Показаны все ${entries.length} записей. Старые записи не удалены — они участвуют в тоннаже.`,
+              `Showing all ${entries.length} entries. Older entries are not deleted — they count toward tonnage.`,
+            )}
           </div>
         )}
       </div>
 
       <div style={{ fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.55, padding: '0 4px' }}>
-        Тоннаж = подходы × повторы × вес по вашим записям за 30 дней. Записи без веса в тоннаж не входят. Нормативов,
-        процентов от максимума и прогнозов приложение не считает.
+        {pick(
+          locale,
+          'Тоннаж = подходы × повторы × вес по вашим записям за 30 дней. Записи без веса в тоннаж не входят. Нормативов, процентов от максимума и прогнозов приложение не считает.',
+          'Tonnage = sets × reps × weight from your entries over 30 days. Entries without weight are excluded. The app does not calculate standards, percentages of max, or forecasts.',
+        )}
       </div>
     </div>
   );

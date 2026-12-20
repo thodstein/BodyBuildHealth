@@ -14,6 +14,7 @@ import {
   normalizeDateValue,
   normalizeTimeValue,
 } from '../ui';
+import { pick, useLocale } from '../profile-i18n';
 import { NativeIcon } from '../../../native/NativeIcons';
 import { cycleState } from '../../../../engines/female-cycle-phase.engine';
 
@@ -29,6 +30,7 @@ const SLEEP_QUALITY = [
 ];
 
 export const UserLifestyleSection: React.FC = React.memo(function UserLifestyleSection() {
+  const locale = useLocale();
   const [lifestyle, updateLifestyle] = useSectionState('lifestyle');
   const [personal] = useSectionState('personal');
   // Проход 77: дата последней менструации — единственный вход фазовой модели.
@@ -210,10 +212,22 @@ export const UserLifestyleSection: React.FC = React.memo(function UserLifestyleS
           </FieldRow>
           <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 6, lineHeight: 1.5 }}>
             {cycle
-              ? `Сейчас: ${cycle.label.toLowerCase()} фаза, ${cycle.cycleDay}-й день из ${cycle.cycleLength}. По ней считаются женские E2/ЛГ/ФСГ — в анализе лабораторий и в отчёте.`
+              ? pick(
+                  locale,
+                  `Сейчас: ${cycle.label.toLowerCase()} фаза, ${cycle.cycleDay}-й день из ${cycle.cycleLength}. По ней считаются женские E2/ЛГ/ФСГ — в анализе лабораторий и в отчёте.`,
+                  `Now: ${cycle.label} phase, day ${cycle.cycleDay} of ${cycle.cycleLength}. Female E2/LH/FSH are compared to it in lab analysis and reports.`,
+                )
               : cycleDateRaw
-                ? 'Дату не удалось разобрать — нужен формат ГГГГ-ММ-ДД (например 2026-11-01). Пока дата не читается, женские гормоны оцениваются по объединению фаз.'
-                : 'Укажите дату — женские E2/ЛГ/ФСГ будут сравниваться с коридором текущей фазы, а не «по фазе» вообще.'}
+                ? pick(
+                    locale,
+                    'Дату не удалось разобрать — нужен формат ГГГГ-ММ-ДД (например 2026-11-01). Пока дата не читается, женские гормоны оцениваются по объединению фаз.',
+                    'Could not parse the date — use YYYY-MM-DD (e.g. 2026-11-01). Until then female hormones are assessed across combined phases.',
+                  )
+                : pick(
+                    locale,
+                    'Укажите дату — женские E2/ЛГ/ФСГ будут сравниваться с коридором текущей фазы, а не «по фазе» вообще.',
+                    'Enter a date — female E2/LH/FSH will be compared to the current phase range instead of a generic phase.',
+                  )}
           </div>
         </>
       )}

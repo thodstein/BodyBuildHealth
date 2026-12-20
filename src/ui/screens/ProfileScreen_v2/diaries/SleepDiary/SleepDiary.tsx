@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BoolChip, SliderInput, colors, glassCard, inputStyle, withAlpha } from '../../ui';
+import { formatProfileDate, pick, tr, useLocale } from '../../profile-i18n';
 import { NativeIcon, type NativeIconName } from '../../../../native/NativeIcons';
 import { useDiaryDraft } from '../../diary-modals';
 import { saveCsvApk, printHtmlApk } from '../../../../../core/apk-share';
@@ -408,6 +409,8 @@ const SleepForm: React.FC<{
   onSave: (entry: RichSleepEntry) => boolean | void | Promise<boolean | void>;
   targetHours?: number;
 }> = ({ value, onCancel, onSave, targetHours = 8 }) => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   // Персистентный черновик: введённое переживает закрытие формы и переключение вкладок.
   const [draft, setDraft, resetDraft] = useDiaryDraft<RichSleepEntry>(SLEEP_FORM_DRAFT_KEY, () => value);
   const [error, setError] = useState<string | null>(null);
@@ -457,7 +460,7 @@ const SleepForm: React.FC<{
 
   const numField = (label: string, key: keyof RichSleepEntry, extra: Record<string, string> = {}) => (
     <label style={{ display: 'grid', gap: 5, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>
-      {label}
+      {L(label)}
       <input
         style={{ ...inputStyle, width: '100%' }}
         type="number"
@@ -469,7 +472,7 @@ const SleepForm: React.FC<{
   );
   const timeField = (label: string, key: keyof RichSleepEntry) => (
     <label style={{ display: 'grid', gap: 5, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>
-      {label}
+      {L(label)}
       <input
         style={{ ...inputStyle, width: '100%' }}
         type="time"
@@ -481,13 +484,13 @@ const SleepForm: React.FC<{
 
   return (
     <section style={{ ...glassCard, margin: '14px 0', border: `1px solid ${ACCENT_BORDER}` }}>
-      <SectionTitle>{value.date ? '✏️ Запись сна' : '➕ Новая запись'}</SectionTitle>
+      <SectionTitle>{value.date ? L('✏️ Запись сна') : L('➕ Новая запись')}</SectionTitle>
       <div style={{ display: 'grid', gap: 16 }}>
         <div>
-          <SectionTitle>Основное</SectionTitle>
+          <SectionTitle>{L('Основное')}</SectionTitle>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10 }}>
             <label style={{ display: 'grid', gap: 5, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>
-              Дата
+              {L('Дата')}
               <input
                 style={{ ...inputStyle, width: '100%' }}
                 type="date"
@@ -498,7 +501,7 @@ const SleepForm: React.FC<{
             {numField('Часы сна', 'hours', { min: '0', max: '24', step: '0.5' })}
             {numField('Пробуждений', 'awakenings', { min: '0' })}
             <label style={{ display: 'grid', gap: 6, fontSize: 12, color: '#fff', fontWeight: 700 }}>
-              Качество
+              {L('Качество')}
               <div
                 style={{
                   minHeight: 48,
@@ -517,7 +520,7 @@ const SleepForm: React.FC<{
         </div>
 
         <div>
-          <SectionTitle>Режим</SectionTitle>
+          <SectionTitle>{L('Режим')}</SectionTitle>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10 }}>
             {timeField('Легли', 'bedtime')}
             {timeField('Подъём', 'wakeTime')}
@@ -527,11 +530,11 @@ const SleepForm: React.FC<{
         </div>
 
         <div>
-          <SectionTitle>Факторы</SectionTitle>
+          <SectionTitle>{L('Факторы')}</SectionTitle>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10 }}>
             {numField('Экран перед сном, мин', 'screenTime', { min: '0' })}
             <label style={{ display: 'grid', gap: 6, fontSize: 12, color: '#fff', fontWeight: 700 }}>
-              Время тренировки
+              {L('Время тренировки')}
               <input
                 style={{ ...inputStyle, width: '100%' }}
                 type="text"
@@ -543,7 +546,7 @@ const SleepForm: React.FC<{
               <BoolChip
                 checked={!!draft.alcohol}
                 onChange={(v) => set('alcohol', v)}
-                label="Алкоголь"
+                label={L('Алкоголь')}
                 color="#f87171"
               />
             </div>
@@ -555,16 +558,16 @@ const SleepForm: React.FC<{
               min={1}
               max={10}
               step={1}
-              label="Стресс за день"
+              label={L('Стресс за день')}
               color="#f59e0b"
-              minLabel="спокойный день, без напряжения"
-              maxLabel="сильный стресс, на пределе"
+              minLabel={pick(locale, 'спокойный день, без напряжения', 'calm day, no tension')}
+              maxLabel={pick(locale, 'сильный стресс, на пределе', 'severe stress, at the limit')}
             />
           </div>
         </div>
 
         <label style={{ display: 'grid', gap: 6, fontSize: 12, color: '#fff', fontWeight: 700 }}>
-          Заметки
+          {L('Заметки')}
           <textarea
             style={{ ...inputStyle, width: '100%', minHeight: 80, resize: 'vertical' }}
             value={draft.notes || ''}
@@ -604,7 +607,7 @@ const SleepForm: React.FC<{
             color: colors.textMuted,
           }}
         >
-          <b style={{ color: ACCENT, fontWeight: 700 }}>Итог:</b>
+          <b style={{ color: ACCENT, fontWeight: 700 }}>{pick(locale, 'Итог:', 'Total:')}</b>
           <span style={{ fontWeight: 800, color: Number(draft.hours) >= targetHours ? colors.primary : '#fbbf24' }}>
             💤 {Number(draft.hours) || '—'} ч
           </span>
@@ -628,10 +631,10 @@ const SleepForm: React.FC<{
             style={{ ...btnPrimary, display: 'inline-flex', alignItems: 'center', gap: 6 }}
             onClick={() => void submit()}
           >
-            <NativeIcon name="check" size={13} /> Сохранить
+            <NativeIcon name="check" size={13} /> {L('Сохранить')}
           </button>
           <button style={btnGhost} onClick={onCancel}>
-            Отмена
+            {L('Отмена')}
           </button>
         </div>
       </div>
@@ -742,6 +745,8 @@ const ScoreRing: React.FC<{ score: number; label: string }> = ({ score, label })
 /* ── Основной экран ────────────────────────────────────────────────────── */
 
 const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: profileGoals, onDataChange }) => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   const { confirm } = useConfirmDialog();
   const [rows, setRows] = useState<RichSleepEntry[]>(() => {
     const initial = read<unknown[]>(KEY, []);
@@ -1160,7 +1165,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
       className="sleep-window diary-scrollbar"
       role="dialog"
       aria-modal="true"
-      aria-label="Дневник сна"
+      aria-label={L('Дневник сна')}
       tabIndex={-1}
       style={{
         position: 'fixed',
@@ -1212,7 +1217,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         accent={ACCENT}
         title={
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <NativeIcon name="moon" size={18} /> Сон
+            <NativeIcon name="moon" size={18} /> {L('Сон')}
           </span>
         }
         count={rows.length}
@@ -1308,15 +1313,15 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                 setPage(1);
               }}
             >
-              {r === 'all' ? 'Всё время' : `${r} дней`}
+              {r === 'all' ? L('Всё время') : pick(locale, `${r} дней`, `${r} days`)}
             </button>
           ))}
           <div style={{ flex: 1 }} />
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <input
               style={{ ...inputStyle, width: 200, minHeight: 44, fontSize: 16, paddingRight: query ? 48 : undefined }}
-              placeholder="🔍 Поиск"
-              aria-label="Поиск по дневнику сна"
+              placeholder={L('🔍 Поиск')}
+              aria-label={L('Поиск по дневнику сна')}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -1329,7 +1334,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                   setQuery('');
                   setPage(1);
                 }}
-                aria-label="Очистить поиск"
+                aria-label={L('Очистить поиск')}
                 style={{
                   position: 'absolute',
                   right: 2,
@@ -1353,7 +1358,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
             )}
           </div>
           <button style={chip} onClick={() => changeSort('date')}>
-            ↕ Дата
+            {L('↕ Дата')}
           </button>
         </div>
 
@@ -1388,7 +1393,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                   } catch {}
                 }}
               >
-                {icon} {label}
+                {icon} {L(label)}
               </button>
             ))}
           </div>
@@ -1433,7 +1438,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                     letterSpacing: '0.9px',
                   }}
                 >
-                  Сегодня
+                  {pick(locale, 'Сегодня', 'Today')}
                 </div>
                 {todays ? (
                   <>
@@ -1450,27 +1455,45 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                       )}
                     </div>
                     <div style={{ fontSize: 12, color: colors.textSubtle, marginTop: 2 }}>
-                      {todays.hours >= goals.targetHours
-                        ? '✓ Цель по часам достигнута'
-                        : todays.hours >= 6
-                          ? 'Чуть меньше цели — можно лечь пораньше'
-                          : 'Мало сна — попробуйте лечь на час раньше'}
+                      {pick(
+                        locale,
+                        todays.hours >= goals.targetHours
+                          ? '✓ Цель по часам достигнута'
+                          : todays.hours >= 6
+                            ? 'Чуть меньше цели — можно лечь пораньше'
+                            : 'Мало сна — попробуйте лечь на час раньше',
+                        todays.hours >= goals.targetHours
+                          ? '✓ Sleep goal reached'
+                          : todays.hours >= 6
+                            ? 'Slightly below goal — try going to bed earlier'
+                            : 'Too little sleep — try going to bed an hour earlier',
+                      )}
                     </div>
                     {bedtimeRec && (
                       <div style={{ fontSize: 12, color: ACCENT, marginTop: 2, fontWeight: 700 }}>
-                        🌜 Чтобы встать в {todays.wakeTime}, ложитесь в {bedtimeRec}
+                        {pick(
+                          locale,
+                          `🌜 Чтобы встать в ${todays.wakeTime}, ложитесь в ${bedtimeRec}`,
+                          `🌜 To wake up at ${todays.wakeTime}, go to bed at ${bedtimeRec}`,
+                        )}
                       </div>
                     )}
                   </>
                 ) : (
                   <>
-                    <div style={{ fontSize: 15, fontWeight: 700, marginTop: 2 }}>Запись за сегодня отсутствует</div>
+                    <div style={{ fontSize: 15, fontWeight: 700, marginTop: 2 }}>
+                      {L('Запись за сегодня отсутствует')}
+                    </div>
                     <div style={{ fontSize: 12, color: colors.textSubtle, marginTop: 2 }}>
-                      Добавьте сон — статистика и тренды обновятся мгновенно
+                      {L('Добавьте сон — статистика и тренды обновятся мгновенно')}
                     </div>
                     {bedtimeRec && lastWake && (
                       <div style={{ fontSize: 12, color: ACCENT, marginTop: 2, fontWeight: 700 }}>
-                        🌜 Чтобы встать в {lastWake}, ложитесь в {bedtimeRec}
+                        {pick(
+                          locale,
+                          `🌜 Чтобы встать в ${lastWake}, ложитесь в ${bedtimeRec}`,
+                          `🌜 To wake up at ${lastWake}, go to bed at ${bedtimeRec}`,
+                        )}
                       </div>
                     )}
                   </>
@@ -1480,7 +1503,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                 style={todays ? btnBase : btnPrimary}
                 onClick={() => openSleepForm(todays ? { ...todays } : blankEntry(), !!todays)}
               >
-                {todays ? '✏️ Изменить' : '+ Записать сегодня'}
+                {todays ? L('✏️ Изменить') : L('+ Записать сегодня')}
               </button>
             </section>
           );
@@ -1489,7 +1512,7 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
         {/* Статистика */}
         {archivedCount > 0 && (
           <section
-            aria-label="Архив сна"
+            aria-label={L('Архив сна')}
             data-sleep-archive-count={archivedCount}
             style={{
               marginBottom: 8,
@@ -1503,8 +1526,11 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span style={{ flex: 1, minWidth: 200 }}>
-                🗄 В архиве сна: {archivedCount} {ruCount(archivedCount, RU_ENTRIES)} (старше лимита {SLEEP_DIARY_CAP},
-                сохранены в {SLEEP_DIARY_ARCHIVE_KEY})
+                {pick(
+                  locale,
+                  `🗄 В архиве сна: ${archivedCount} ${ruCount(archivedCount, RU_ENTRIES)} (старше лимита ${SLEEP_DIARY_CAP}, сохранены в ${SLEEP_DIARY_ARCHIVE_KEY})`,
+                  `🗄 In sleep archive: ${archivedCount} (older than limit ${SLEEP_DIARY_CAP}, stored in ${SLEEP_DIARY_ARCHIVE_KEY})`,
+                )}
               </span>
               <button
                 type="button"
@@ -1513,23 +1539,25 @@ const SleepDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals: pro
                 aria-controls="sleep-archive-panel"
                 onClick={() => setShowArchive((v) => !v)}
               >
-                {showArchive ? 'Скрыть архив сна' : 'Показать архив сна'}
+                {showArchive ? L('Скрыть архив сна') : L('Показать архив сна')}
               </button>
             </div>
             {showArchive && (
               <div id="sleep-archive-panel" style={{ marginTop: 10, overflowX: 'auto' }}>
-                <table className="sleep-table" aria-label="Записи архива сна">
+                <table className="sleep-table" aria-label={L('Записи архива сна')}>
                   <thead>
                     <tr>
-                      <th>Дата</th>
-                      <th>Часы</th>
-                      <th>Качество</th>
+                      <th>{L('Дата')}</th>
+                      <th>{L('Часы')}</th>
+                      <th>{L('Качество')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {archiveEntries.map((e) => (
                       <tr key={e.date}>
-                        <td style={{ whiteSpace: 'nowrap' }}>{e.date}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          {locale === 'en' ? formatProfileDate(e.date, 'en') || e.date : e.date}
+                        </td>
                         <td style={{ fontWeight: 700 }}>{e.hours} ч</td>
                         <td>{e.quality}/5</td>
                       </tr>

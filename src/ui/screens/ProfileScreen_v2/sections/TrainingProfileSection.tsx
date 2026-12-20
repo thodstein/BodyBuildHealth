@@ -5,6 +5,7 @@
 import React from 'react';
 import { useSectionState } from '../hooks/useSectionState';
 import { AccordionSection, FieldRow, PopupValueEditor, SliderInput, colors } from '../ui';
+import { tr, useLocale } from '../profile-i18n';
 import { NativeIcon } from '../../../native/NativeIcons';
 import { PopupExerciseList } from '../../SRCBBScreen_parts/TrainingPopups';
 
@@ -33,6 +34,7 @@ const GOAL_OPTIONS = [
 ];
 
 export const TrainingProfileSection: React.FC = React.memo(function TrainingProfileSection() {
+  const locale = useLocale();
   const [training, updateTraining] = useSectionState('training');
   const [, updateGoals] = useSectionState('goals');
 
@@ -118,7 +120,7 @@ export const TrainingProfileSection: React.FC = React.memo(function TrainingProf
               marginBottom: 8,
             }}
           >
-            ВОССТАНОВЛЕНИЕ (1–10)
+            {tr(locale, 'ВОССТАНОВЛЕНИЕ (1–10)')}
           </div>
           <SliderInput
             value={training.recovery}
@@ -140,7 +142,7 @@ export const TrainingProfileSection: React.FC = React.memo(function TrainingProf
               marginBottom: 8,
             }}
           >
-            МОТИВАЦИЯ (1–10)
+            {tr(locale, 'МОТИВАЦИЯ (1–10)')}
           </div>
           <SliderInput
             value={training.motivation}
@@ -180,20 +182,23 @@ export const TrainingProfileSection: React.FC = React.memo(function TrainingProf
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <PopupExerciseList
-          label="⭐ Любимые упражнения"
+          label={tr(locale, '⭐ Любимые упражнения')}
           ids={training.favoriteExercises || []}
           onChange={(ids) => updateTraining({ favoriteExercises: ids })}
           accent="#34d399"
         />
         <PopupExerciseList
-          label="✕ Не любимые упражнения"
+          label={tr(locale, '✕ Не любимые упражнения')}
           ids={training.excludedExercises || []}
           onChange={(ids) => updateTraining({ excludedExercises: ids })}
           accent="#ef4444"
         />
       </div>
       <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 10, lineHeight: 1.5 }}>
-        Любимые получают приоритет при отборе упражнений в ББ-авто. Не любимые полностью исключаются из генерации плана.
+        {tr(
+          locale,
+          'Любимые получают приоритет при отборе упражнений в ББ-авто. Не любимые полностью исключаются из генерации плана.',
+        )}
       </div>
     </AccordionSection>
   );

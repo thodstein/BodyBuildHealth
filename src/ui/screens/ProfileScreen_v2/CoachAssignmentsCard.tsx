@@ -24,6 +24,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeIcon } from '../../native/NativeIcons';
 import { isNativeApp } from '../../../core/app-platform';
 import { colors, withAlpha } from './ui';
+import { formatProfileDate, pick as pickText, tr, useLocale, type Locale } from './profile-i18n';
 import { PlannerCheckButton, PlannerSelect } from './planner-controls';
 import { localIsoDate } from '../../../core/local-date';
 import { COACH_COURSE_ID_PREFIX } from '../../../engines/coach/coach-course.engine';
@@ -136,8 +137,9 @@ function ls(): Storage | null {
   }
 }
 
-/** «15.11.2026» из `YYYY-MM-DD`. */
-const ruDate = (iso: string): string => {
+/** «15.11.2026» из `YYYY-MM-DD` (EN — MM/DD/YYYY). */
+const ruDate = (iso: string, locale: Locale = 'ru'): string => {
+  if (locale === 'en') return formatProfileDate(iso, 'en') || iso;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   return m ? `${m[3]}.${m[2]}.${m[1]}` : iso;
 };
@@ -174,6 +176,8 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
   onAudit,
   onLabOrdersChange,
 }) => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   const [panel, setPanel] = useState<PanelTab>('nutrition');
   const [athleteId, setAthleteId] = useState<string>(() => activeAthleteId ?? athletes[0]?.id ?? '');
   const [library, setLibrary] = useState<CoachAssignmentsStore>(() => readCoachAssignments(ls()));
@@ -874,16 +878,16 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
   return (
     <div style={cardStyle} data-coach="assignments">
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>Назначения</div>
-        <div style={{ fontSize: 11, color: colors.textSubtle }}>рацион · БАДы · курс · анализы · лист</div>
+        <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{L('Назначения')}</div>
+        <div style={{ fontSize: 11, color: colors.textSubtle }}>{L('рацион · БАДы · курс · анализы · лист')}</div>
       </div>
       <div style={{ marginTop: 4, fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}>
-        Выдача копирует план в пространство атлета — как выдача тренировки. Дневники и вес не трогаются.
+        {L('Выдача копирует план в пространство атлета — как выдача тренировки. Дневники и вес не трогаются.')}
       </div>
 
       {athletes.length === 0 ? (
         <div data-coach="assign-no-athletes" style={{ marginTop: 10, fontSize: 12, color: colors.textMuted }}>
-          Сначала добавьте атлета — назначать пока некому.
+          {L('Сначала добавьте атлета — назначать пока некому.')}
         </div>
       ) : (
         <>
@@ -891,11 +895,11 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
             htmlFor="coach-assign-athlete"
             style={{ display: 'block', marginTop: 10, fontSize: 11, color: colors.textSubtle, fontWeight: 700 }}
           >
-            Кому
+            {L('Кому')}
           </label>
           <PlannerSelect
             id="coach-assign-athlete"
-            ariaLabel="Кому"
+            ariaLabel={L('Кому')}
             coachHook="assign-athlete"
             value={athlete?.id ?? ''}
             onChange={(value) => {
@@ -908,7 +912,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
             }}
             options={athletes.map((a) => ({
               value: a.id,
-              label: `${a.name}${a.status === 'archived' ? ' (архив)' : a.status === 'paused' ? ' (пауза)' : ''}`,
+              label: `${a.name}${a.status === 'archived' ? pickText(locale, ' (архив)', ' (archived)') : a.status === 'paused' ? pickText(locale, ' (пауза)', ' (paused)') : ''}`,
             }))}
             accent={ACCENT}
             style={{ marginTop: 4 }}
@@ -916,7 +920,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
 
           <div
             role="tablist"
-            aria-label="Тип назначения"
+            aria-label={L('Тип назначения')}
             style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}
           >
             {PANEL_TABS.map((t, index) => {
@@ -945,7 +949,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                   }}
                 >
                   <NativeIcon name={t.icon} size={13} />
-                  {t.label}
+                  {L(t.label)}
                   {t.id === 'labs' && athleteOrders.filter((o) => !o.doneAt).length > 0
                     ? ` · ${athleteOrders.filter((o) => !o.doneAt).length}`
                     : ''}
@@ -960,7 +964,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
               role="status"
               style={{ marginTop: 8, fontSize: 11.5, color: colors.green, lineHeight: 1.45 }}
             >
-              {notice}
+              {L(notice)}
             </div>
           )}
           {error && (
@@ -969,7 +973,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
               role="alert"
               style={{ marginTop: 8, fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}
             >
-              {error}
+              {L(error)}
             </div>
           )}
 
@@ -988,9 +992,13 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                   onClick={() => void takeFromAthlete(kind)}
                   style={btn('primary')}
                   disabled={busy}
-                  title={`Снять ${ASSIGNMENT_LABELS[kind].toLowerCase()} этого атлета в библиотеку`}
+                  title={pickText(
+                    locale,
+                    `Снять ${ASSIGNMENT_LABELS[kind].toLowerCase()} этого атлета в библиотеку`,
+                    `Take this athlete's ${tr(locale, ASSIGNMENT_LABELS[kind]).toLowerCase()} into the library`,
+                  )}
                 >
-                  Взять у атлета
+                  {L('Взять у атлета')}
                 </button>
                 <button
                   type="button"
@@ -999,7 +1007,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                   onClick={() => assignImportInputRef.current?.click()}
                   style={{ ...btn('ghost'), cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}
                 >
-                  {busy ? 'Читаем…' : 'Из файла'}
+                  {busy ? L('Читаем…') : L('Из файла')}
                 </button>
                 <input
                   ref={assignImportInputRef}
@@ -1029,15 +1037,17 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                     background: 'rgba(255,255,255,0.03)',
                   }}
                 >
-                  <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>Собрать курс</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>{L('Собрать курс')}</div>
                   <div style={{ marginTop: 2, fontSize: 11, color: colors.textMuted, lineHeight: 1.45 }}>
-                    Препараты, дозы и недели задаёт тренер: приложение ничего не «подбирает» и не считает безопасным.
+                    {L(
+                      'Препараты, дозы и недели задаёт тренер: приложение ничего не «подбирает» и не считает безопасным.',
+                    )}
                   </div>
 
                   <label
                     style={{ display: 'block', marginTop: 8, fontSize: 11, color: colors.textSubtle, fontWeight: 700 }}
                   >
-                    Старт курса
+                    {L('Старт курса')}
                     <input
                       type="date"
                       value={courseDraft.startDate}
@@ -1051,8 +1061,8 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                     type="search"
                     value={courseQuery}
                     onChange={(e) => setCourseQuery(e.target.value)}
-                    placeholder="Поиск препарата: тестостерон, нандролон…"
-                    aria-label="Поиск препарата"
+                    placeholder={L('Поиск препарата: тестостерон, нандролон…')}
+                    aria-label={L('Поиск препарата')}
                     data-coach="assign-course-search"
                     style={{ ...inputStyle, marginTop: 8 }}
                   />
@@ -1073,7 +1083,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                         role="status"
                         style={{ padding: 10, fontSize: 11.5, color: colors.textMuted }}
                       >
-                        Загружаем каталог препаратов…
+                        {L('Загружаем каталог препаратов…')}
                       </div>
                     ) : courseCatalogStatus === 'error' ? (
                       <div
@@ -1081,7 +1091,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                         role="alert"
                         style={{ padding: 10, fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}
                       >
-                        Каталог препаратов не загрузился — без него выбрать препарат нельзя.
+                        {L('Каталог препаратов не загрузился — без него выбрать препарат нельзя.')}
                         <div style={{ marginTop: 6 }}>
                           <button
                             type="button"
@@ -1092,13 +1102,13 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                             }}
                             style={{ ...btn('ghost'), fontSize: 11 }}
                           >
-                            Повторить
+                            {L('Повторить')}
                           </button>
                         </div>
                       </div>
                     ) : courseCatalogRows.length === 0 ? (
                       <div style={{ padding: 10, fontSize: 11.5, color: colors.textMuted }}>
-                        По запросу ничего не нашлось.
+                        {L('По запросу ничего не нашлось.')}
                       </div>
                     ) : (
                       courseCatalogRows.map((c) => {
@@ -1127,7 +1137,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                             }}
                           >
                             <span style={{ flex: 1 }}>{c.name}</span>
-                            {on && <span style={{ fontSize: 10, color: colors.textMuted }}>выбран</span>}
+                            {on && <span style={{ fontSize: 10, color: colors.textMuted }}>{L('выбран')}</span>}
                           </button>
                         );
                       })
@@ -1136,7 +1146,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
 
                   <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                     <label style={{ flex: '1 1 90px', fontSize: 11, color: colors.textSubtle }}>
-                      Доза
+                      {L('Доза')}
                       <input
                         type="number"
                         inputMode="decimal"
@@ -1148,9 +1158,9 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                       />
                     </label>
                     <div style={{ flex: '0 1 90px', fontSize: 11, color: colors.textSubtle }}>
-                      <div style={{ marginBottom: 4 }}>Единица</div>
+                      <div style={{ marginBottom: 4 }}>{L('Единица')}</div>
                       <PlannerSelect
-                        ariaLabel="Единица дозы"
+                        ariaLabel={L('Единица дозы')}
                         coachHook="assign-unit"
                         value={courseUnit}
                         onChange={(value) => setCourseUnit(value)}
@@ -1159,7 +1169,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                       />
                     </div>
                     <label style={{ flex: '0 1 100px', fontSize: 11, color: colors.textSubtle }}>
-                      В неделю
+                      {L('В неделю')}
                       <input
                         type="number"
                         inputMode="numeric"
@@ -1171,7 +1181,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                       />
                     </label>
                     <label style={{ flex: '0 1 80px', fontSize: 11, color: colors.textSubtle }}>
-                      С недели
+                      {L('С недели')}
                       <input
                         type="number"
                         inputMode="numeric"
@@ -1183,7 +1193,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                       />
                     </label>
                     <label style={{ flex: '0 1 80px', fontSize: 11, color: colors.textSubtle }}>
-                      По неделю
+                      {L('По неделю')}
                       <input
                         type="number"
                         inputMode="numeric"
@@ -1202,7 +1212,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                     onClick={addCourseItem}
                     style={{ ...btn('ghost'), marginTop: 8 }}
                   >
-                    Добавить в курс
+                    {L('Добавить в курс')}
                   </button>
 
                   {courseDraft.items.length > 0 && (
@@ -1223,7 +1233,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                           <span style={{ flex: 1, fontSize: 11.5, color: '#fff' }}>{courseItemLine(item)}</span>
                           <button
                             type="button"
-                            aria-label={`Убрать ${item.name}`}
+                            aria-label={pickText(locale, `Убрать ${item.name}`, `Remove ${item.name}`)}
                             onClick={() => removeCourseItem(index)}
                             style={{
                               ...btn('ghost'),
@@ -1238,20 +1248,28 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                         </div>
                       ))}
                       <div style={{ fontSize: 10.5, color: colors.textMuted }}>
-                        {courseDraft.items.length} преп. · {describeCoursePlan(courseDraft).weeks} нед
+                        {pickText(
+                          locale,
+                          `${courseDraft.items.length} преп. · ${describeCoursePlan(courseDraft).weeks} нед`,
+                          `${courseDraft.items.length} items · ${describeCoursePlan(courseDraft).weeks} wk`,
+                        )}
                       </div>
                     </div>
                   )}
 
                   <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
                     <label style={{ flex: '1 1 180px', fontSize: 11, color: colors.textSubtle }}>
-                      Название шаблона
+                      {L('Название шаблона')}
                       <input
                         type="text"
                         value={templateName}
                         onChange={(e) => setTemplateName(e.target.value)}
                         maxLength={60}
-                        placeholder={`${athlete?.name ?? 'атлет'} · курс`}
+                        placeholder={pickText(
+                          locale,
+                          `${athlete?.name ?? 'атлет'} · курс`,
+                          `${athlete?.name ?? 'athlete'} · cycle`,
+                        )}
                         data-coach="assign-course-name"
                         style={{ ...inputStyle, marginTop: 4 }}
                       />
@@ -1268,15 +1286,19 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                         opacity: courseDraft.items.length ? 1 : 0.55,
                       }}
                     >
-                      В библиотеку
+                      {L('В библиотеку')}
                     </button>
                   </div>
 
                   <div style={{ marginTop: 10, fontSize: 11, color: colors.textMuted, lineHeight: 1.45 }}>
                     {athleteCourse
-                      ? `У атлета в курсе: ${athleteCourse.items.length} преп.`
-                      : 'У атлета курс не задан.'}{' '}
-                    Выдача заменит препараты, выданные тренером раньше; записи, которые атлет вёл сам, останутся.
+                      ? pickText(
+                          locale,
+                          `У атлета в курсе: ${athleteCourse.items.length} преп.`,
+                          `Athlete cycle: ${athleteCourse.items.length} items`,
+                        )
+                      : L('У атлета курс не задан.')}{' '}
+                    {L('Выдача заменит препараты, выданные тренером раньше; записи, которые атлет вёл сам, останутся.')}
                   </div>
                 </div>
               )}
@@ -1307,9 +1329,11 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                           {d.parts.join(' · ')}
                         </div>
                         <div style={{ marginTop: 2, fontSize: 10.5, color: colors.textMuted }}>
-                          {t.sourceLabel ? `источник: ${t.sourceLabel} · ` : ''}
-                          выдано {t.issuedCount}
-                          {t.lastIssuedAt ? ` · ${ruDate(t.lastIssuedAt.slice(0, 10))}` : ''}
+                          {t.sourceLabel
+                            ? pickText(locale, `источник: ${t.sourceLabel} · `, `source: ${t.sourceLabel} · `)
+                            : ''}
+                          {pickText(locale, `выдано ${t.issuedCount}`, `issued ${t.issuedCount}`)}
+                          {t.lastIssuedAt ? ` · ${ruDate(t.lastIssuedAt.slice(0, 10), locale)}` : ''}
                         </div>
                         <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                           <button
@@ -1318,17 +1342,21 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                             onClick={() => startIssue(t)}
                             style={{ ...btn('primary'), background: kind === 'supplements' ? VIOLET : ACCENT }}
                           >
-                            Выдать
+                            {L('Выдать')}
                           </button>
                           <button type="button" onClick={() => void exportTemplate(t)} style={btn('ghost')}>
-                            Файл
+                            {L('Файл')}
                           </button>
                           <button
                             type="button"
                             aria-label={
                               confirmDeleteTemplate === t.id
-                                ? `Подтвердить удаление шаблона ${t.name}`
-                                : `Удалить шаблон ${t.name}`
+                                ? pickText(
+                                    locale,
+                                    `Подтвердить удаление шаблона ${t.name}`,
+                                    `Confirm deleting template ${t.name}`,
+                                  )
+                                : pickText(locale, `Удалить шаблон ${t.name}`, `Delete template ${t.name}`)
                             }
                             onClick={() => {
                               if (confirmDeleteTemplate !== t.id) {
@@ -1356,7 +1384,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                                 confirmDeleteTemplate === t.id ? 'rgba(239,68,68,0.85)' : 'rgba(239,68,68,0.25)',
                             }}
                           >
-                            {confirmDeleteTemplate === t.id ? 'Точно?' : '✕'}
+                            {confirmDeleteTemplate === t.id ? L('Точно?') : '✕'}
                           </button>
                         </div>
                       </div>
@@ -1376,10 +1404,15 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                     background: withAlpha(ACCENT, '12'),
                   }}
                 >
-                  <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>Выдать: {issuing.template.name}</div>
+                  <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>
+                    {pickText(locale, `Выдать: ${issuing.template.name}`, `Issue: ${issuing.template.name}`)}
+                  </div>
                   <div style={{ marginTop: 2, fontSize: 11, color: colors.textMuted, lineHeight: 1.45 }}>
-                    Заменит текущее {ASSIGNMENT_LABELS[issuing.template.kind].toLowerCase()} у выбранных. Дневники, вес
-                    и анализы не тронем.
+                    {pickText(
+                      locale,
+                      `Заменит текущее ${ASSIGNMENT_LABELS[issuing.template.kind].toLowerCase()} у выбранных. Дневники, вес и анализы не тронем.`,
+                      `Replaces the current ${tr(locale, ASSIGNMENT_LABELS[issuing.template.kind]).toLowerCase()} for selected athletes. Diaries, weight and labs are untouched.`,
+                    )}
                   </div>
                   <div style={{ marginTop: 8, display: 'grid', gap: 4, maxHeight: 190, overflowY: 'auto' }}>
                     {athletes.map((a) => (
@@ -1388,7 +1421,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                         coachHook="assign-pick"
                         checked={pick.has(a.id)}
                         onChange={() => togglePick(a.id)}
-                        ariaLabel={`Выбрать атлета ${a.name}`}
+                        ariaLabel={pickText(locale, `Выбрать атлета ${a.name}`, `Select athlete ${a.name}`)}
                         accent={ACCENT}
                         extraData={{ 'data-athlete-id': a.id }}
                         style={{ color: '#fff', fontSize: 12 }}
@@ -1405,7 +1438,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                       disabled={pick.size === 0 || busy}
                       style={{ ...btn('primary'), opacity: pick.size === 0 || busy ? 0.55 : 1 }}
                     >
-                      Выдать выбранным ({pick.size})
+                      {pickText(locale, `Выдать выбранным (${pick.size})`, `Issue to selected (${pick.size})`)}
                     </button>
                     <button
                       type="button"
@@ -1416,7 +1449,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                       }}
                       style={btn('ghost')}
                     >
-                      Отмена
+                      {L('Отмена')}
                     </button>
                   </div>
                 </div>
@@ -1433,16 +1466,16 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
               style={{ marginTop: 10 }}
               data-coach="assign-labs"
             >
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>Назначить анализы</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>{L('Назначить анализы')}</div>
               <div style={{ marginTop: 2, fontSize: 11, color: colors.textMuted, lineHeight: 1.45 }}>
-                Маркеры из каталога приложения. Это список к сдаче, а не медицинское назначение.
+                {L('Маркеры из каталога приложения. Это список к сдаче, а не медицинское назначение.')}
               </div>
               <input
                 type="search"
                 value={labQuery}
                 onChange={(e) => setLabQuery(e.target.value)}
-                placeholder="Поиск: ферритин, АЛТ, тестостерон…"
-                aria-label="Поиск маркера"
+                placeholder={L('Поиск: ферритин, АЛТ, тестостерон…')}
+                aria-label={L('Поиск маркера')}
                 data-coach="assign-lab-search"
                 style={{ ...inputStyle, marginTop: 8 }}
               />
@@ -1453,7 +1486,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                       key={code}
                       type="button"
                       onClick={() => toggleLabCode(code)}
-                      aria-label={`Убрать ${code}`}
+                      aria-label={pickText(locale, `Убрать ${code}`, `Remove ${code}`)}
                       style={{ ...btn('ghost'), padding: '6px 10px', fontSize: 11 }}
                     >
                       {LAB_MARKER_MAP.find((m) => m.marker === code)?.name ?? code} ✕
@@ -1478,7 +1511,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                       coachHook="assign-lab-marker"
                       checked={on}
                       onChange={() => toggleLabCode(m.marker)}
-                      ariaLabel={`Маркер ${m.name}`}
+                      ariaLabel={pickText(locale, `Маркер ${m.name}`, `Marker ${m.name}`)}
                       accent={AMBER}
                       extraData={{ 'data-marker': m.marker }}
                       style={{
@@ -1501,13 +1534,13 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                 })}
                 {markerRows.length === 0 && (
                   <div style={{ padding: 10, fontSize: 11.5, color: colors.textMuted }}>
-                    По запросу ничего не нашлось.
+                    {L('По запросу ничего не нашлось.')}
                   </div>
                 )}
               </div>
               <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                 <label style={{ flex: '1 1 150px', fontSize: 11, color: colors.textSubtle }}>
-                  Срок
+                  {L('Срок')}
                   <input
                     type="date"
                     value={labDue}
@@ -1517,13 +1550,13 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                   />
                 </label>
                 <label style={{ flex: '2 1 200px', fontSize: 11, color: colors.textSubtle }}>
-                  Комментарий
+                  {L('Комментарий')}
                   <input
                     type="text"
                     value={labComment}
                     onChange={(e) => setLabComment(e.target.value)}
                     maxLength={300}
-                    placeholder="натощак, утром, за 3 дня без тренировок"
+                    placeholder={L('натощак, утром, за 3 дня без тренировок')}
                     data-coach="assign-lab-comment"
                     style={{ ...inputStyle, marginTop: 4 }}
                   />
@@ -1542,13 +1575,15 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                   opacity: labCodes.length ? 1 : 0.55,
                 }}
               >
-                Назначить ({labCodes.length})
+                {pickText(locale, `Назначить (${labCodes.length})`, `Order (${labCodes.length})`)}
               </button>
 
-              <div style={{ marginTop: 12, fontSize: 12, fontWeight: 800, color: '#fff' }}>Назначено этому атлету</div>
+              <div style={{ marginTop: 12, fontSize: 12, fontWeight: 800, color: '#fff' }}>
+                {L('Назначено этому атлету')}
+              </div>
               <div style={{ marginTop: 6, display: 'grid', gap: 6 }} data-coach="assign-lab-orders">
                 {athleteOrders.length === 0 ? (
-                  <div style={{ fontSize: 11.5, color: colors.textMuted }}>Пока ничего не назначено.</div>
+                  <div style={{ fontSize: 11.5, color: colors.textMuted }}>{L('Пока ничего не назначено.')}</div>
                 ) : (
                   athleteOrders.map((o) => {
                     const state = labOrderState(o, localIsoDate());
@@ -1582,9 +1617,11 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                             color: state === 'overdue' ? '#fca5a5' : colors.textMuted,
                           }}
                         >
-                          {o.dueDate ? `срок ${ruDate(o.dueDate)}` : 'без срока'}
-                          {state === 'overdue' ? ' · просрочено' : ''}
-                          {state === 'done' ? ' · сдано' : ''}
+                          {o.dueDate
+                            ? pickText(locale, `срок ${ruDate(o.dueDate)}`, `due ${ruDate(o.dueDate, locale)}`)
+                            : L('без срока')}
+                          {state === 'overdue' ? pickText(locale, ' · просрочено', ' · overdue') : ''}
+                          {state === 'done' ? pickText(locale, ' · сдано', ' · done') : ''}
                           {o.comment ? ` · ${o.comment}` : ''}
                         </div>
                         <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
@@ -1593,7 +1630,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                             onClick={() => toggleOrder(o.id)}
                             style={{ ...btn('ghost'), fontSize: 11 }}
                           >
-                            {o.doneAt ? 'Вернуть в работу' : 'Сдано'}
+                            {o.doneAt ? L('Вернуть в работу') : L('Сдано')}
                           </button>
                           <button
                             type="button"
@@ -1601,8 +1638,8 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                             data-confirming={confirmLabDeleteId === o.id}
                             aria-label={
                               confirmLabDeleteId === o.id
-                                ? 'Подтвердить удаление назначения анализов'
-                                : 'Удалить назначение анализов'
+                                ? L('Подтвердить удаление назначения анализов')
+                                : L('Удалить назначение анализов')
                             }
                             onClick={() => {
                               if (confirmLabDeleteId !== o.id) {
@@ -1620,7 +1657,7 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                                 confirmLabDeleteId === o.id ? 'rgba(239,68,68,0.85)' : 'rgba(239,68,68,0.25)',
                             }}
                           >
-                            {confirmLabDeleteId === o.id ? 'Точно?' : '✕'}
+                            {confirmLabDeleteId === o.id ? L('Точно?') : '✕'}
                           </button>
                         </div>
                       </div>
@@ -1640,13 +1677,15 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
               style={{ marginTop: 10 }}
               data-coach="assign-sheet"
             >
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>Лист назначения</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>{L('Лист назначения')}</div>
               <div style={{ marginTop: 2, fontSize: 11, color: colors.textMuted, lineHeight: 1.45 }}>
-                Одна страница: тренировка, рацион, БАДы, курс, анализы и ваш комментарий. Печать → «Сохранить как PDF».
+                {L(
+                  'Одна страница: тренировка, рацион, БАДы, курс, анализы и ваш комментарий. Печать → «Сохранить как PDF».',
+                )}
               </div>
               <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                 <button type="button" data-coach="assign-sheet-build" onClick={buildSheet} style={btn('ghost')}>
-                  Собрать
+                  {L('Собрать')}
                 </button>
                 <button
                   type="button"
@@ -1654,17 +1693,17 @@ export const CoachAssignmentsCard: React.FC<CoachAssignmentsCardProps> = ({
                   onClick={() => void printSheet()}
                   style={btn('primary')}
                 >
-                  {isNativeApp() ? 'Печать / HTML' : 'Печать / PDF'}
+                  {L(isNativeApp() ? 'Печать / HTML' : 'Печать / PDF')}
                 </button>
                 <button type="button" onClick={() => void copySheet()} style={btn('ghost')} disabled={!sheetText}>
-                  Копировать
+                  {L('Копировать')}
                 </button>
               </div>
               {sheetText && (
                 <pre
                   data-coach="assign-sheet-text"
                   tabIndex={0}
-                  aria-label="Текст листа назначения"
+                  aria-label={L('Текст листа назначения')}
                   style={{
                     marginTop: 10,
                     padding: 10,

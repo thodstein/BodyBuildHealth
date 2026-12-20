@@ -122,6 +122,7 @@ import { authenticateWithBiometrics, isBiometricAvailable } from '../../../core/
 import {
   COACH_NOTES_KEY,
   COACH_NOTE_FOLDERS_KEY,
+  COACH_NOTE_LOCK_KEY,
   addCoachNote,
   countLiveCoachNotes,
   countNotesForAthlete,
@@ -1703,6 +1704,7 @@ export const ProfileCoachTab: React.FC<{
     const backupKeys = [
       COACH_NOTES_KEY,
       COACH_NOTE_FOLDERS_KEY,
+      COACH_NOTE_LOCK_KEY,
       COACH_PLANNER_KEY,
       COACH_LOG_KEY,
       COACH_LAB_ORDERS_KEY,
@@ -1803,6 +1805,20 @@ export const ProfileCoachTab: React.FC<{
         key: COACH_NOTE_FOLDERS_KEY,
         label: 'папки заметок',
         write: () => writeCoachNoteFoldersChecked(storage, emptyCoachNoteFolders()),
+      },
+      {
+        // PIN-замок заметок — устройственный ключ; после «забыли всех» заметок
+        // он не нужен и не должен пережить очистку. Снимаем с проверкой чтения.
+        key: COACH_NOTE_LOCK_KEY,
+        label: 'PIN заметок',
+        write: () => {
+          try {
+            if (typeof storage.removeItem === 'function') storage.removeItem(COACH_NOTE_LOCK_KEY);
+            return typeof storage.getItem !== 'function' || storage.getItem(COACH_NOTE_LOCK_KEY) === null;
+          } catch {
+            return false;
+          }
+        },
       },
       {
         key: COACH_PLANNER_KEY,

@@ -2,9 +2,11 @@ import React, { useMemo } from 'react';
 import { colors, withAlpha } from '../../ui';
 import { ruCount, RU_ENTRIES } from '../../../../../engines/ru-plural';
 import { localIsoDate } from '../../../../../core/local-date';
+import { weightRateToDisplay, weightToDisplay, weightUnitLabel, type ProfileUnits } from '../../diary-units';
 
 interface PhaseInsightsProps {
   rows: { date: string; weight: number; bodyFat?: number; muscleMass?: number }[];
+  units?: ProfileUnits;
 }
 
 interface PhaseBlock {
@@ -131,7 +133,8 @@ const getCourseWeek = (date: string, courseStart: string): number => {
   return Math.floor(days / 7) + 1;
 };
 
-export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows }) => {
+export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows, units = 'metric' }) => {
+  const wUnit = weightUnitLabel(units);
   const phases = useMemo<PhaseBlock[]>(() => {
     if (rows.length < 2) return [];
     const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date));
@@ -320,7 +323,7 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows }) => {
               >
                 <span>
                   Вес: {deltaW > 0 ? '+' : ''}
-                  {deltaW.toFixed(1)} кг
+                  {weightToDisplay(deltaW, units).toFixed(1)} {wUnit}
                 </span>
                 {deltaBF !== null && (
                   <span>
@@ -331,12 +334,12 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows }) => {
                 {deltaMuscle !== null && (
                   <span>
                     Мышцы: {deltaMuscle > 0 ? '+' : ''}
-                    {deltaMuscle.toFixed(1)} кг
+                    {weightToDisplay(deltaMuscle, units).toFixed(1)} {wUnit}
                   </span>
                 )}
                 <span style={{ color: colors.textMuted }}>
                   {weeklyW > 0 ? '+' : ''}
-                  {weeklyW.toFixed(2)} кг/нед
+                  {weightRateToDisplay(weeklyW, units).toFixed(2)} {wUnit}/нед
                 </span>
               </div>
               {p.weeks.length > 1 && (
@@ -391,11 +394,12 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows }) => {
                           flexDirection: 'column',
                           gap: 3,
                         }}
-                        title={`${w.weekStart}: ${w.meanWeight.toFixed(1)} кг${w.activeSubstances?.length ? ' · ' + w.activeSubstances.join(', ') : ''}`}
+                        title={`${w.weekStart}: ${weightToDisplay(w.meanWeight, units).toFixed(1)} ${wUnit}${w.activeSubstances?.length ? ' · ' + w.activeSubstances.join(', ') : ''}`}
                       >
                         <span>
                           {w.weekStart.slice(5)}: {w.deltaWeight > 0 ? '+' : ''}
-                          {w.deltaWeight.toFixed(1)}кг
+                          {weightToDisplay(w.deltaWeight, units).toFixed(1)}
+                          {wUnit}
                         </span>
                         {pedBadges && <span style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>{pedBadges}</span>}
                       </span>

@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSectionState } from '../hooks/useSectionState';
 import { AccordionSection, FieldRow, PopupValueEditor, colors, normalizeDateValue, withAlpha } from '../ui';
+import { pick, useLocale } from '../profile-i18n';
 import { NativeIcon } from '../../../native/NativeIcons';
 import { toastStore } from '../../../../core/toast';
 import { readLatestDiaryWeight } from '../profile-completeness';
@@ -64,6 +65,7 @@ const LIFE_STAGES = [
 ];
 
 export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection() {
+  const locale = useLocale();
   const [goals, updateGoals] = useSectionState('goals');
   const [training, updateTraining] = useSectionState('training');
   const [, updatePharma] = useSectionState('pharma');
@@ -172,11 +174,21 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
               if (res.error === 'diary_write_failed') {
                 // Дневник не записан и профиль не зеркалился — не двигаем локальное
                 // состояние, чтобы UI показывал прежнюю цель, а не ложный успех.
-                toastStore.error('⚠ Не удалось сохранить цель по весу: недостаточно места на устройстве');
+                toastStore.error(
+                  pick(
+                    locale,
+                    '⚠ Не удалось сохранить цель по весу: недостаточно места на устройстве',
+                    '⚠ Could not save weight goal: not enough storage on the device',
+                  ),
+                );
                 return;
               }
               toastStore.error(
-                '⚠ Цель сохранена в дневник, но не синхронизирована с профилем: недостаточно места на устройстве',
+                pick(
+                  locale,
+                  '⚠ Цель сохранена в дневник, но не синхронизирована с профилем: недостаточно места на устройстве',
+                  '⚠ Goal saved to the diary but not synced to the profile: not enough storage on the device',
+                ),
               );
             }
             // Синхронизируем локальное состояние с записью/очисткой: иначе после
@@ -268,8 +280,16 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
               }}
             >
               {delta > 0
-                ? `До цели: набрать ${formatWeight(delta, units)}`
-                : `До цели: сбросить ${formatWeight(Math.abs(delta), units)}`}
+                ? pick(
+                    locale,
+                    `До цели: набрать ${formatWeight(delta, units)}`,
+                    `To goal: gain ${formatWeight(delta, units)}`,
+                  )
+                : pick(
+                    locale,
+                    `До цели: сбросить ${formatWeight(Math.abs(delta), units)}`,
+                    `To goal: lose ${formatWeight(Math.abs(delta), units)}`,
+                  )}
             </div>
             <div
               style={{
@@ -279,8 +299,11 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              Текущий вес: {currentWeight != null ? formatWeight(currentWeight, units) : '—'} → цель:{' '}
-              {targetWeight != null ? formatWeight(targetWeight, units) : '—'}
+              {pick(
+                locale,
+                `Текущий вес: ${currentWeight != null ? formatWeight(currentWeight, units) : '—'} → цель: ${targetWeight != null ? formatWeight(targetWeight, units) : '—'}`,
+                `Current weight: ${currentWeight != null ? formatWeight(currentWeight, units) : '—'} → goal: ${targetWeight != null ? formatWeight(targetWeight, units) : '—'}`,
+              )}
             </div>
           </div>
         </div>

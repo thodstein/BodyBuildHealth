@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { colors, withAlpha } from '../../ui';
 import { FIELD_COLORS, FIELD_LABELS, PERCENT_FIELDS } from './WeightChart';
+import { heightInputUnitLabel, lengthToDisplay, type ProfileUnits } from '../../diary-units';
 
 export interface Measurement {
   field: string;
@@ -12,6 +13,7 @@ export interface Measurement {
 interface BodyDiagramProps {
   measurements: Measurement[];
   sex?: 'male' | 'female';
+  units?: ProfileUnits;
 }
 
 const BODY_PATH = `
@@ -77,7 +79,7 @@ const measurementCfg: Record<
   bodyFat: { min: 8, max: 30, cx: 420, cy: 200, angle: 0, label: '% жира' },
 };
 
-export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex }) => {
+export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex, units = 'metric' }) => {
   const latest = measurements.find((m) => m.field === 'weight' || m.field === 'bodyFat' || m.field === 'muscleMass');
   const ratios = useMemo(() => {
     const map = new Map(measurements.map((m) => [m.field, m.value]));
@@ -196,7 +198,7 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex }) =
                   <>
                     <rect x={x1} y={cfg.cy - 6} width={band.width} height={12} rx={6} fill={band.color} opacity={0.9} />
                     <text x={cfg.cx} y={cfg.cy + 3} textAnchor="middle" fill="#000" fontSize="10" fontWeight={700}>
-                      {Number(m.value).toFixed(1)}
+                      {lengthToDisplay(Number(m.value), units).toFixed(1)}
                     </text>
                     <text x={cfg.cx} y={cfg.cy - 10} textAnchor="middle" fill="#ffffff" fontSize="10">
                       {cfg.label}
@@ -211,7 +213,8 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex }) =
           <g>
             {asymmetryWarnings.map((aw, i) => (
               <text key={i} x="300" y={340 + i * 14} textAnchor="middle" fill="#fbbf24" fontSize="10">
-                ⚠ {aw.field}: Δ {aw.diff.toFixed(1)} см ({aw.side} dominant)
+                ⚠ {aw.field}: Δ {lengthToDisplay(aw.diff, units).toFixed(1)} {heightInputUnitLabel(units)} ({aw.side}{' '}
+                dominant)
               </text>
             ))}
           </g>

@@ -405,7 +405,9 @@ describe('W22-C — focus-visible для полей профиля/инстру�
     const allRoots = (css: string): Record<string, string> => {
       const src = clean(css);
       const out: Record<string, string> = {};
-      for (const m of src.matchAll(/(?:^|\})\s*:root\s*\{([^}]*)\}/g)) {
+      // Тёмная база THEME V2 скоуплена `:root:not([data-theme='light']):not([data-apk-theme='light'])`,
+      // чтобы не перекрывать светлую тему; для тёмной базы учитываем и такой селектор.
+      for (const m of src.matchAll(/(?:^|\})\s*:root(?::not\([^)]*\))*\s*\{([^}]*)\}/g)) {
         for (const d of m[1].matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)) out[`--${d[1]}`] = d[2].trim();
       }
       return out;

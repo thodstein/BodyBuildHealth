@@ -21,6 +21,15 @@ import {
   type ReportPeriodMode,
 } from '../../../engines/comprehensive-report-html';
 import { reportTemplateLabel, type ReportTemplate } from './report-templates';
+import {
+  convertKgText,
+  getProfileUnits,
+  heightInputUnitLabel,
+  lengthToDisplay,
+  weightToDisplay,
+  weightUnitLabel,
+  type ProfileUnits,
+} from './diary-units';
 
 const XLSX: any = (XLSXNS as any).default || XLSXNS;
 
@@ -146,7 +155,11 @@ function formatMetricDeltaPct(v: number | null | undefined): string {
 
 const SEX_LABEL: Record<string, string> = { male: 'мужской', female: 'женский' };
 
-function buildSummaryRows(report: ComprehensiveReport, template?: ReportTemplate): unknown[][] {
+function buildSummaryRows(
+  report: ComprehensiveReport,
+  template?: ReportTemplate,
+  units: ProfileUnits = 'metric',
+): unknown[][] {
   const meta = report.meta || ({} as ComprehensiveReport['meta']);
   const rows: unknown[][] = [
     ['Показатель', 'Значение'],
@@ -212,37 +225,52 @@ function buildSummaryRows(report: ComprehensiveReport, template?: ReportTemplate
     ]);
   }
   const notes = typeof report.userNotes === 'string' ? report.userNotes.trim() : '';
-  rows.push(['Дополнительные сведения', notes || '—']);
+  rows.push(['Дополнительные сведения', notes ? convertKgText(notes, units) : '—']);
   return rows;
 }
 
-function buildMetricRows(report: ComprehensiveReport): unknown[][] {
+function buildMetricRows(report: ComprehensiveReport, units: ProfileUnits = 'metric'): unknown[][] {
   const rows: unknown[][] = [['Секция', 'Метрика', 'Ед.', 'Начало', 'Текущее', 'Δ', 'Δ%', 'Статус', 'Примечание']];
   const sections = Array.isArray(report.sections) ? report.sections : [];
   for (const section of sections) {
     const metrics = Array.isArray(section?.metrics) ? section.metrics : [];
     for (const m of metrics) {
+      const hasNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+      const numericValues = hasNumber(m.prev) || hasNumber(m.current) || hasNumber(m.delta);
+      const weightMetric = m.unit === 'кг' && numericValues;
+      const lengthMetric = m.unit === 'см' && numericValues;
+      const convertValue = (v: number | string | null | undefined): number | string | null | undefined => {
+        if (typeof v !== 'number' || !Number.isFinite(v) || units === 'metric') return v;
+        if (weightMetric) return weightToDisplay(v, units);
+        if (lengthMetric) return lengthToDisplay(v, units);
+        return v;
+      };
+      const convertDelta = (v: number | null | undefined): number | null | undefined => {
+        const out = convertValue(v);
+        return typeof out === 'number' || out === null || out === undefined ? out : v;
+      };
+      const unit = weightMetric ? weightUnitLabel(units) : lengthMetric ? heightInputUnitLabel(units) : m.unit || '';
       rows.push([
         section.title || '',
         m.label || '',
-        m.unit || '',
-        metricValue(m.prev),
-        metricValue(m.current),
-        formatMetricDelta(m.delta),
+        unit,
+        metricValue(convertValue(m.prev)),
+        metricValue(convertValue(m.current)),
+        formatMetricDelta(convertDelta(m.delta)),
         formatMetricDeltaPct(m.deltaPct),
         metricStatusLabel(m),
-        m.note || '',
+        convertKgText(m.note || '', units),
       ]);
     }
   }
   return rows;
 }
 
-function buildRecommendationRows(report: ComprehensiveReport): unknown[][] {
+function buildRecommendationRows(report: ComprehensiveReport, units: ProfileUnits = 'metric'): unknown[][] {
   const rows: unknown[][] = [['Приоритет', 'Раздел', 'Текст']];
   const recommendations = Array.isArray(report.recommendations) ? report.recommendations : [];
   for (const r of recommendations) {
-    rows.push([r.priority || '', r.section || '', r.text || '']);
+    rows.push([r.priority || '', r.section || '', convertKgText(r.text || '', units)]);
   }
   return rows;
 }
@@ -298,18 +326,19 @@ function buildSafetyRows(report: ComprehensiveReport): unknown[][] {
  */
 export function buildReportXlsxBuffer(
   report: ComprehensiveReport,
-  options: { template?: ReportTemplate } = {},
+  options: { template?: ReportTemplate; units?: ProfileUnits } = {},
 ): Uint8Array {
   try {
     const wb = XLSX.utils.book_new();
+    const units = options.units ?? getProfileUnits();
 
-    const wsSummary = makeSheet(buildSummaryRows(report, options.template), [28, 90]);
+    const wsSummary = makeSheet(buildSummaryRows(report, options.template, units), [28, 90]);
     XLSX.utils.book_append_sheet(wb, wsSummary, 'Сводка');
 
-    const wsMetrics = makeSheet(buildMetricRows(report), [24, 28, 12, 12, 12, 10, 10, 14, 40]);
+    const wsMetrics = makeSheet(buildMetricRows(report, units), [24, 28, 12, 12, 12, 10, 10, 14, 40]);
     XLSX.utils.book_append_sheet(wb, wsMetrics, 'Метрики');
 
-    const wsRecommendations = makeSheet(buildRecommendationRows(report), [12, 24, 90]);
+    const wsRecommendations = makeSheet(buildRecommendationRows(report, units), [12, 24, 90]);
     XLSX.utils.book_append_sheet(wb, wsRecommendations, 'Рекомендации');
 
     const wsSafety = makeSheet(buildSafetyRows(report), [28, 34, 44, 14, 44]);
@@ -342,11 +371,15 @@ function escapeHtmlCell(value: unknown): string {
  * минимальная HTML-таблица (Excel открывает её как книгу), все ячейки
  * экранированы, формульные строки гасятся safeCell.
  */
-export function buildReportXlsHtml(report: ComprehensiveReport, options: { template?: ReportTemplate } = {}): string {
+export function buildReportXlsHtml(
+  report: ComprehensiveReport,
+  options: { template?: ReportTemplate; units?: ProfileUnits } = {},
+): string {
+  const units = options.units ?? getProfileUnits();
   const sheets: Array<{ name: string; rows: unknown[][] }> = [
-    { name: 'Сводка', rows: buildSummaryRows(report, options.template) },
-    { name: 'Метрики', rows: buildMetricRows(report) },
-    { name: 'Рекомендации', rows: buildRecommendationRows(report) },
+    { name: 'Сводка', rows: buildSummaryRows(report, options.template, units) },
+    { name: 'Метрики', rows: buildMetricRows(report, units) },
+    { name: 'Рекомендации', rows: buildRecommendationRows(report, units) },
     { name: 'Безопасность', rows: buildSafetyRows(report) },
   ];
   const tables = sheets

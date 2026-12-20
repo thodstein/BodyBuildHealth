@@ -3,9 +3,17 @@ import type { WeightEntry } from '../../../../../engines/profile-store';
 import { ruCount, RU_ENTRIES } from '../../../../../engines/ru-plural';
 import { useAndroidBackHandler } from '../../../../../core/use-android-back';
 import { c, glassCard, glassTile, metricLabel, metricValue, flexBetween, glowRing, FONT } from './design';
+import {
+  heightInputUnitLabel,
+  lengthToDisplay,
+  weightToDisplay,
+  weightUnitLabel,
+  type ProfileUnits,
+} from '../../diary-units';
 
 interface PhotoTimelineProps {
   rows: WeightEntry[];
+  units?: ProfileUnits;
 }
 
 interface PhotoEntry {
@@ -16,7 +24,7 @@ interface PhotoEntry {
   waistCm?: number;
 }
 
-export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ rows }) => {
+export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ rows, units = 'metric' }) => {
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const [lightbox, setLightbox] = useState<{ src: string; date: string } | null>(null);
 
@@ -122,7 +130,7 @@ export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ rows }) => {
                           backgroundClip: 'text',
                         }}
                       >
-                        {entry.weight.toFixed(1)} кг
+                        {weightToDisplay(entry.weight, units).toFixed(1)} {weightUnitLabel(units)}
                       </span>
                     )}
                     {entry.bodyFat !== undefined && (
@@ -153,7 +161,7 @@ export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ rows }) => {
                           backgroundClip: 'text',
                         }}
                       >
-                        Талия {entry.waistCm.toFixed(1)} см
+                        Талия {lengthToDisplay(entry.waistCm, units).toFixed(1)} {heightInputUnitLabel(units)}
                       </span>
                     )}
                   </div>

@@ -45,7 +45,12 @@ import {
   COACH_NOTE_FOLDER_NAME_MAX,
   COACH_NOTE_FOLDERS_MAX,
   COACH_NOTE_PIN_LENGTH,
+  COACH_NOTE_REMINDERS_MAX,
   COACH_NOTE_SMART_QUERY_MAX,
+  COACH_NOTE_TABLE_CELL_MAX,
+  COACH_NOTE_TABLE_COLS_MAX,
+  COACH_NOTE_TABLE_ROWS_MAX,
+  COACH_NOTE_TABLES_MAX,
   COACH_NOTE_TAG_MAX,
   COACH_NOTE_TAGS_MAX,
   COACH_NOTE_TITLE_MAX,
@@ -56,6 +61,7 @@ import {
   buildNotesExportJson,
   buildNotesMarkdown,
   clearCoachNoteFolder,
+  coachNoteReminders,
   CoachNotePriority,
   collectCoachNoteFolders,
   collectCoachNoteTags,
@@ -71,10 +77,14 @@ import {
   nextCoachNoteId,
   normalizeNoteFolderSmart,
   normalizeNotePin,
+  normalizeNoteRemindTimes,
+  normalizeNoteTables,
   normalizeRemindTime,
   noteAttachmentIds,
   noteAttachments,
   noteChecklistProgress,
+  noteNextOccurrenceDate,
+  noteOccurrenceDates,
   noteTags,
   parseCoachNotes,
   parseNotesImport,
@@ -106,8 +116,10 @@ import {
   type CoachNoteFolderSmart,
   type CoachNoteFolderStore,
   type CoachNoteLockSettings,
+  type CoachNoteRepeat,
   type CoachNotesStore,
   type CoachNoteSort,
+  type CoachNoteTable,
 } from '../../../engines/coach/coach-notes.engine';
 import {
   NOTE_AUDIO_MAX_MS,
@@ -261,8 +273,14 @@ interface EditorState {
   pinned: boolean;
   /** Срок (`YYYY-MM-DD`), либо null — заметка без дедлайна. */
   dueAt: string | null;
-  /** Время напоминания `HH:MM` (только при заданном сроке) либо null. */
-  remindTime: string | null;
+  /**
+   * Времена напоминаний `HH:MM` (0–3 слота; пустая строка — добавленный, но
+   * ещё не заполненный слот). Только при заданном сроке; первое время после
+   * сохранения становится основным `remindTime`.
+   */
+  remindTimes: string[];
+  /** Повтор заметки (только при заданном сроке). */
+  repeat: CoachNoteRepeat | null;
   /** Приоритет заметки — для сортировки и отображения. */
   priority: CoachNotePriority;
   /** createdAt заметки — только для уже существующих (показ в редакторе). */
@@ -270,6 +288,8 @@ interface EditorState {
   tagsText: string;
   checklist: CoachNoteChecklistItem[];
   attachments: DraftAttachment[];
+  /** Таблицы-блоки черновика (ячейки редактируются до нормализации при сохранении). */
+  tables: CoachNoteTable[];
   /** PIN-замок заметки (после сохранения список/поиск не показывают текст). */
   locked: boolean;
 }
@@ -282,11 +302,13 @@ const EMPTY_EDITOR: EditorState = {
   folderId: '',
   pinned: false,
   dueAt: null,
-  remindTime: null,
+  remindTimes: [],
+  repeat: null,
   priority: 'normal',
   tagsText: '',
   checklist: [],
   attachments: [],
+  tables: [],
   locked: false,
 };
 
@@ -303,12 +325,18 @@ interface EditorBase {
   pinned: boolean;
   dueAt: string | null;
   remindTime: string | null;
+  remindTimes: string[];
+  repeat: CoachNoteRepeat | null;
   priority: CoachNotePriority;
   checklist: CoachNoteChecklistItem[];
   attachments: CoachNoteAttachment[];
   tags: string[];
+  tables: CoachNoteTable[];
   locked: boolean;
 }
+
+const cloneTables = (tables: CoachNoteTable[]): CoachNoteTable[] =>
+  tables.map((t) => ({ id: t.id, header: [...t.header], rows: t.rows.map((r) => [...r]) }));
 
 const editorBaseOf = (n: CoachNote): EditorBase => ({
   title: n.title,
@@ -318,10 +346,13 @@ const editorBaseOf = (n: CoachNote): EditorBase => ({
   pinned: n.pinned === true,
   dueAt: n.dueAt ?? null,
   remindTime: n.remindTime ?? null,
+  remindTimes: coachNoteReminders(n),
+  repeat: n.repeat ?? null,
   priority: n.priority ?? 'normal',
   checklist: (n.checklist ?? []).map((c) => ({ ...c })),
   attachments: noteAttachments(n),
   tags: noteTags(n),
+  tables: cloneTables(normalizeNoteTables(n.tables)),
   locked: n.locked === true,
 });
 
@@ -404,58 +435,97 @@ const readNotifyPrefsSafe = (): ReturnType<typeof loadFeatureNotifyPrefs> => {
   }
 };
 
-/** Эффективное время напоминания заметки (`HH:MM`): своё → глобальное → 09:00. */
-const noteEffectiveHmOf = (note: Pick<CoachNote, 'remindTime'>): string =>
-  noteEffectiveReminderHm(note.remindTime, readNotifyPrefsSafe().noteTime);
+const noteDueDay = (dueAt: string | null | undefined): string => (typeof dueAt === 'string' ? dueAt.slice(0, 10) : '');
 
-/** Ключи snooze заметки: time-keyed (по эффективному времени) и legacy-совместимый. */
+/** Эффективные времена напоминания заметки (`HH:MM`, отсортированы): свои → глобальное → 09:00. */
+const noteEffectiveHmsOf = (
+  note: Pick<CoachNote, 'dueAt' | 'remindTime' | 'remindTimes'>,
+  noteTime?: string | null,
+): string[] => {
+  const globalTime = noteTime === undefined ? readNotifyPrefsSafe().noteTime : noteTime;
+  const own = coachNoteReminders(note);
+  const list = (own.length > 0 ? own : [null]).map((hm) => noteEffectiveReminderHm(hm, globalTime));
+  return Array.from(new Set(list)).sort();
+};
+
+/** Эффективное время напоминания заметки (`HH:MM`, первое): своё → глобальное → 09:00. */
+const noteEffectiveHmOf = (note: Pick<CoachNote, 'dueAt' | 'remindTime' | 'remindTimes'>): string =>
+  noteEffectiveHmsOf(note)[0] ?? noteEffectiveReminderHm(null, readNotifyPrefsSafe().noteTime);
+
+/**
+ * Календарный день срока для показа/снуза: у повторяющейся заметки с якорем
+ * в прошлом — ближайшее будущее срабатывание, у обычной — её срок как есть.
+ */
+const noteEffectiveDueDay = (note: Pick<CoachNote, 'dueAt' | 'repeat'>, today: string = localDayISO()): string => {
+  const raw = noteDueDay(note.dueAt);
+  if (!raw) return '';
+  const next = noteNextOccurrenceDate({ dueAt: raw, repeat: note.repeat }, today);
+  return next ?? raw;
+};
+
+const isNoteRecurring = (note: Pick<CoachNote, 'repeat'>): boolean =>
+  note.repeat === 'daily' || note.repeat === 'weekly' || note.repeat === 'monthly';
+
+/**
+ * Ключи snooze заметки: time-keyed по каждому эффективному времени и
+ * legacy-совместимый `note:<id>:<due>` (без времени).
+ */
 const noteSnoozeInfo = (
-  note: Pick<CoachNote, 'id' | 'dueAt' | 'remindTime'>,
-): { due: string; hm: string; timeKey: string; legacyKey: string } | null => {
-  const due = noteDueDay(note.dueAt);
+  note: Pick<CoachNote, 'id' | 'dueAt' | 'remindTime' | 'remindTimes' | 'repeat'>,
+): { due: string; hm: string; hms: string[]; timeKey: string; timeKeys: string[]; legacyKey: string } | null => {
+  const due = noteEffectiveDueDay(note);
   if (!due) return null;
-  const hm = noteEffectiveHmOf(note);
+  const hms = noteEffectiveHmsOf(note);
+  const timeKeys = hms.map((hm) => noteSnoozeKey(note.id, due, hm));
   return {
     due,
-    hm,
-    timeKey: noteSnoozeKey(note.id, due, hm),
+    hm: hms[0] ?? noteEffectiveHmOf(note),
+    hms,
+    timeKey: timeKeys[0] ?? noteSnoozeKey(note.id, due),
+    timeKeys,
     legacyKey: noteSnoozeKey(note.id, due),
   };
 };
 
-/** Есть ли у заметки активная запись snooze: новая time-keyed или старая legacy. */
+/** Есть ли у заметки активная запись snooze: time-keyed любого времени или старая legacy. */
 const noteHasActiveSnooze = (
-  note: Pick<CoachNote, 'id' | 'dueAt' | 'remindTime'>,
+  note: Pick<CoachNote, 'id' | 'dueAt' | 'remindTime' | 'remindTimes' | 'repeat'>,
   snoozeMap: Record<string, number>,
 ): boolean => {
   const info = noteSnoozeInfo(note);
   if (!info) return false;
-  return typeof snoozeMap[info.timeKey] === 'number' || typeof snoozeMap[info.legacyKey] === 'number';
+  return (
+    info.timeKeys.some((key) => typeof snoozeMap[key] === 'number') || typeof snoozeMap[info.legacyKey] === 'number'
+  );
 };
 
 /**
- * База для snooze заметки: ближайшее фактическое срабатывание — срок в
- * эффективном времени заметки (своё `remindTime` → глобальное `noteTime` →
- * 09:00), сдвинутый из тихих часов, если сырой момент ещё впереди и попадает в
- * них; но не раньше «сейчас». Так «+1 час» и «До утра» всегда позже исходного
+ * База для snooze заметки: ближайшее фактическое срабатывание среди её
+ * эффективных времён (своё `remindTime`/`remindTimes` → глобальное `noteTime`
+ * → 09:00), сдвинутое из тихих часов, если сырой момент ещё впереди и попадает
+ * в них; но не раньше «сейчас». Так «+1 час» и «До утра» всегда позже исходного
  * напоминания (иначе ядро справедливо проигнорировало бы отложку как более
  * раннюю, чем сам срок) и считаются от реального времени, а не от сырого,
  * которое ядро всё равно перенесло бы.
  */
 const noteReminderBaseMs = (note: CoachNote, nowMs: number = Date.now()): number => {
-  const due = noteDueDay(note.dueAt);
+  const due = noteEffectiveDueDay(note);
   if (!due) return nowMs;
   const prefs = readNotifyPrefsSafe();
-  const hm = noteEffectiveReminderHm(note.remindTime, prefs.noteTime);
-  const [hour, minute] = hm.split(':').map(Number);
+  const hms = noteEffectiveHmsOf(note, prefs.noteTime);
   const [y, mo, d] = due.split('-').map(Number);
-  const raw = new Date(y, (mo || 1) - 1, d || 1, hour, minute, 0, 0).getTime();
-  if (!Number.isFinite(raw)) return nowMs;
-  // Как и ядро (quietShiftNoResurrect): сырой момент в тихих часах переносится
-  // на естественный конец этих тихих часов, если он ещё впереди; вчерашний
-  // срок не «воскрешается». Это же лечит 07:00 при тихих 22–08 в 07:50 → 08:00.
-  const effectiveRaw = quietShiftNoResurrect(raw, prefs, nowMs);
-  return Math.max(nowMs, effectiveRaw);
+  const candidates: number[] = [];
+  for (const hm of hms) {
+    const [hour, minute] = hm.split(':').map(Number);
+    const raw = new Date(y, (mo || 1) - 1, d || 1, hour, minute, 0, 0).getTime();
+    if (!Number.isFinite(raw)) continue;
+    // Как и ядро (quietShiftNoResurrect): сырой момент в тихих часах переносится
+    // на естественный конец этих тихих часов, если он ещё впереди; вчерашний
+    // срок не «воскрешается». Это же лечит 07:00 при тихих 22–08 в 07:50 → 08:00.
+    const effectiveRaw = quietShiftNoResurrect(raw, prefs, nowMs);
+    candidates.push(Math.max(nowMs, effectiveRaw));
+  }
+  return candidates.length > 0 ? Math.min(...candidates) : nowMs;
 };
 
 /** Срок сегодня или раньше: только для таких заметок snooze имеет смысл. */
@@ -464,34 +534,56 @@ const isSnoozableDue = (dueAt: string | null | undefined): boolean => {
   return /^\d{4}-\d{2}-\d{2}$/.test(due) && due <= localDayISO();
 };
 
-const noteDueDay = (dueAt: string | null | undefined): string => (typeof dueAt === 'string' ? dueAt.slice(0, 10) : '');
+/**
+ * Активные time-keyed ключи snooze для живой заметки: по каждому эффективному
+ * времени и каждой дате срабатывания (у повторяющейся — в пределах горизонта,
+ * у обычной — её срок). Legacy-ключ без времени считается отдельно.
+ */
+const noteActiveSnoozeTimeKeys = (
+  note: Pick<CoachNote, 'id' | 'dueAt' | 'remindTime' | 'remindTimes' | 'repeat'>,
+  prefs: { noteTime?: string | null },
+  today: string = localDayISO(),
+): string[] => {
+  const rawDue = noteDueDay(note.dueAt);
+  if (!rawDue) return [];
+  const hms = noteEffectiveHmsOf(note, prefs.noteTime);
+  const dates = isNoteRecurring(note) ? noteOccurrenceDates(note, today) : [rawDue];
+  const keys: string[] = [];
+  for (const date of dates) for (const hm of hms) keys.push(noteSnoozeKey(note.id, date, hm));
+  return keys;
+};
 
 /**
  * Снимает snooze-ключи заметок, переставшие соответствовать активному сроку и
- * времени: смена dueAt/remindTime, перенос в корзину/очистка/восстановление,
- * удаление. Активный набор строится по эффективному времени (своё → глобальное).
- * Старый time-keyed ключ при смене времени не совпадает с новым и удаляется;
- * legacy-ключ `note:<id>:<due>` остаётся только пока срок и время не менялись.
+ * времени: смена dueAt/remindTime/remindTimes/repeat, перенос в корзину/очистка/
+ * восстановление, удаление. Активный набор строится по эффективным временам
+ * (своё → глобальное). Старый time-keyed ключ при смене времени не совпадает с
+ * новым и удаляется; legacy-ключ `note:<id>:<due>` остаётся только пока срок и
+ * набор времён не менялись.
  */
 const clearStaleNoteSnoozes = (prev: CoachNotesStore, next: CoachNotesStore): { ok: boolean; cleared: boolean } => {
   if (prev === next) return { ok: true, cleared: false };
   const storage = ls();
   if (!storage) return { ok: false, cleared: false };
   const prefs = readNotifyPrefsSafe();
-  const hmOf = (n: Pick<CoachNote, 'remindTime'>): string => noteEffectiveReminderHm(n.remindTime, prefs.noteTime);
   const prevById = new Map(prev.items.map((n) => [n.id, n]));
   const active = new Set<string>();
   for (const note of next.items) {
     if (isCoachNoteDeleted(note)) continue;
-    const due = noteDueDay(note.dueAt);
+    for (const key of noteActiveSnoozeTimeKeys(note, prefs)) active.add(key);
+  }
+  for (const note of next.items) {
+    if (isCoachNoteDeleted(note)) continue;
+    const due = noteEffectiveDueDay(note);
     if (!due) continue;
-    const hm = hmOf(note);
-    active.add(noteSnoozeKey(note.id, due, hm));
+    const hms = noteEffectiveHmsOf(note, prefs.noteTime).join(',');
     const prevNote = prevById.get(note.id);
-    // Legacy-ключ без времени совместим, только пока срок и время не менялись:
+    // Legacy-ключ без времени совместим, только пока срок и времена не менялись:
     // иначе старая отложка перекрыла бы новое время/дату.
-    if (prevNote && !isCoachNoteDeleted(prevNote) && noteDueDay(prevNote.dueAt) === due && hmOf(prevNote) === hm) {
-      active.add(noteSnoozeKey(note.id, due));
+    if (prevNote && !isCoachNoteDeleted(prevNote)) {
+      const prevDue = noteEffectiveDueDay(prevNote);
+      const prevHms = noteEffectiveHmsOf(prevNote, prefs.noteTime).join(',');
+      if (prevDue === due && prevHms === hms) active.add(noteSnoozeKey(note.id, due));
     }
   }
   const stored = readNotifySnoozeRaw(storage);
@@ -502,7 +594,8 @@ const clearStaleNoteSnoozes = (prev: CoachNotesStore, next: CoachNotesStore): { 
     if (!isCoachNoteDeleted(note)) continue;
     const due = noteDueDay(note.dueAt);
     if (!due) continue;
-    stale.add(noteSnoozeKey(note.id, due, hmOf(note)));
+    for (const key of noteActiveSnoozeTimeKeys(note, prefs)) stale.add(key);
+    for (const hm of noteEffectiveHmsOf(note, prefs.noteTime)) stale.add(noteSnoozeKey(note.id, due, hm));
     stale.add(noteSnoozeKey(note.id, due));
   }
   // Любой сохранённый note:-ключ, которого нет в активном наборе (старое время,
@@ -514,10 +607,15 @@ const clearStaleNoteSnoozes = (prev: CoachNotesStore, next: CoachNotesStore): { 
   // Плюс ключи, вычисленные по прежнему стору: даже если запись уже исчезла,
   // набор stale остаётся прежним для совместимости с ранними вызовами.
   for (const note of prev.items) {
+    for (const key of noteActiveSnoozeTimeKeys(note, prefs)) {
+      if (isCoachNoteDeleted(note) || !active.has(key)) stale.add(key);
+    }
     const due = noteDueDay(note.dueAt);
     if (!due) continue;
-    const key = noteSnoozeKey(note.id, due, hmOf(note));
-    if (isCoachNoteDeleted(note) || !active.has(key)) stale.add(key);
+    for (const hm of noteEffectiveHmsOf(note, prefs.noteTime)) {
+      const key = noteSnoozeKey(note.id, due, hm);
+      if (isCoachNoteDeleted(note) || !active.has(key)) stale.add(key);
+    }
     const legacy = noteSnoozeKey(note.id, due);
     if (isCoachNoteDeleted(note) || !active.has(legacy)) stale.add(legacy);
   }
@@ -544,10 +642,9 @@ const pruneStaleNoteSnoozes = (notes: CoachNotesStore): { ok: boolean; cleared: 
   const active = new Set<string>();
   for (const note of notes.items) {
     if (isCoachNoteDeleted(note)) continue;
+    for (const key of noteActiveSnoozeTimeKeys(note, prefs)) active.add(key);
     const due = noteDueDay(note.dueAt);
-    if (!due) continue;
-    active.add(noteSnoozeKey(note.id, due, noteEffectiveReminderHm(note.remindTime, prefs.noteTime)));
-    active.add(noteSnoozeKey(note.id, due));
+    if (due) active.add(noteSnoozeKey(note.id, due));
   }
   const stored = readNotifySnoozeRaw(storage);
   let cleared = false;
@@ -948,6 +1045,27 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const [lockSetupPin, setLockSetupPin] = useState('');
   const [lockSetupError, setLockSetupError] = useState<string | null>(null);
   const [lockSetupBusy, setLockSetupBusy] = useState(false);
+  /** Сброс черновиков PIN: панель закрыли/свернули/размонтировали — поля пустые. */
+  const resetLockSetupDrafts = (): void => {
+    setLockSetupCurrentPin('');
+    setLockSetupPin('');
+    setLockSetupError(null);
+  };
+  // Панель настроек PIN закрыта/свёрнута — введённые цифры и ошибки не храним:
+  // при повторном открытии поля всегда пустые (никаких старых точек PIN).
+  useEffect(() => {
+    if (!lockSettingsOpen) resetLockSetupDrafts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lockSettingsOpen]);
+  useEffect(
+    () => () => {
+      // Размонтирование вкладки — черновики PIN тоже очищаем.
+      setLockSetupCurrentPin('');
+      setLockSetupPin('');
+      setLockSetupError(null);
+    },
+    [],
+  );
   /** Сначала задали PIN, затем включили замок заметки в редакторе. */
   const pendingLockEnableRef = useRef(false);
   const [query, setQuery] = useState('');
@@ -1443,6 +1561,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       if (!applyLockSettings(res.settings)) return;
       setLockSetupCurrentPin('');
       setLockSetupPin('');
+      setLockSetupError(null);
       if (configured) {
         setNotice('PIN заметок изменён.');
       } else if (pendingLockEnableRef.current && editor) {
@@ -1493,6 +1612,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       setLockSettings(next);
       setLockSetupCurrentPin('');
       setLockSetupPin('');
+      setLockSetupError(null);
       setEditorUnlocked(true);
       setEditorLockError(null);
       setNotice('PIN заметок удалён — блокировка снята со всех заметок.');
@@ -1742,15 +1862,19 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       snoozeTriggerRefs.current.get(note.id)?.focus();
       return;
     }
-    const { timeKey, legacyKey } = info;
+    const { timeKeys, legacyKey } = info;
+    const keys = timeKeys.length > 0 ? timeKeys : [info.timeKey];
     const storage = ls();
     if (untilMs == null) {
       // Снятие отложенного — чистка хранилища, а не постановка напоминания:
       // мастер/notes здесь не гейты, иначе после выключения напоминаний
       // запись осталась бы навсегда и сработала позже при повторном включении.
       const rawBefore = readNotifySnoozeRaw(storage);
-      let ok = clearNotifySnooze(timeKey, storage);
-      if (ok && legacyKey !== timeKey && typeof rawBefore[legacyKey] === 'number') {
+      let ok = true;
+      for (const key of keys) {
+        if (!clearNotifySnooze(key, storage)) ok = false;
+      }
+      if (ok && !keys.includes(legacyKey) && typeof rawBefore[legacyKey] === 'number') {
         ok = clearNotifySnooze(legacyKey, storage);
       }
       snoozeTriggerRefs.current.get(note.id)?.focus();
@@ -1770,20 +1894,26 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       setNotice('Напоминания заметок выключены — отложить нельзя');
       return;
     }
-    const ok = setNotifySnooze(timeKey, untilMs, storage);
-    snoozeTriggerRefs.current.get(note.id)?.focus();
-    if (!ok) {
-      setError(QUOTA_FAIL);
-      setNotice(QUOTA_FAIL);
-      return;
+    const written: string[] = [];
+    for (const key of keys) {
+      if (!setNotifySnooze(key, untilMs, storage)) {
+        // Не оставляем частично записанные времена: откат уже поставленных.
+        for (const done of written) clearNotifySnooze(done, storage);
+        snoozeTriggerRefs.current.get(note.id)?.focus();
+        setError(QUOTA_FAIL);
+        setNotice(QUOTA_FAIL);
+        return;
+      }
+      written.push(key);
     }
+    snoozeTriggerRefs.current.get(note.id)?.focus();
     // Старый legacy-ключ без времени не должен перекрыть новое время заметки
     // после того, как time-keyed запись истечёт/будет снята.
-    if (legacyKey !== timeKey) {
+    if (!keys.includes(legacyKey)) {
       const rawAfter = readNotifySnoozeRaw(storage);
       if (typeof rawAfter[legacyKey] === 'number' && !clearNotifySnooze(legacyKey, storage)) {
-        // Старый legacy-ключ перекрыл бы новое время — откатываем новую запись.
-        clearNotifySnooze(timeKey, storage);
+        // Старый legacy-ключ перекрыл бы новое время — откатываем новые записи.
+        for (const done of written) clearNotifySnooze(done, storage);
         setError(QUOTA_FAIL);
         setNotice('Не удалось обновить отложенное напоминание — проверьте хранилище.');
         return;
@@ -2271,7 +2401,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
 
   /** Пустая новая заметка: только для неё показываем шаблоны. */
   const editorIsBlank = (s: EditorState): boolean =>
-    !s.id && !s.title.trim() && !s.body.trim() && s.checklist.length === 0 && s.attachments.length === 0;
+    !s.id &&
+    !s.title.trim() &&
+    !s.body.trim() &&
+    s.checklist.length === 0 &&
+    s.attachments.length === 0 &&
+    s.tables.length === 0;
 
   /** Шаблон заполняет только пустые поля: уже набранное не затирается. */
   const applyTemplate = (tpl: NoteTemplate) => {
@@ -2304,12 +2439,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       folderId: foldersRef.current.items.some((f) => f.id === n.folderId && !f.smart) ? (n.folderId ?? '') : '',
       pinned: n.pinned,
       dueAt: n.dueAt ?? null,
-      remindTime: n.dueAt ? (n.remindTime ?? null) : null,
+      remindTimes: n.dueAt ? coachNoteReminders(n) : [],
+      repeat: n.dueAt ? (n.repeat ?? null) : null,
       priority: n.priority ?? 'normal',
       createdAt: n.createdAt,
       tagsText: noteTags(n).join(', '),
       checklist: (n.checklist ?? []).map((c) => ({ ...c })),
       attachments,
+      tables: cloneTables(normalizeNoteTables(n.tables)),
       locked: n.locked === true,
     });
     editorBaseRef.current = editorBaseOf(n);
@@ -2388,6 +2525,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (!hasCoachNotePin(lockSettingsRef.current)) {
       pendingLockEnableRef.current = true;
       setLockSettingsOpen(true);
+      resetLockSetupDrafts();
       setNotice('Сначала задайте PIN заметок — после установки заметка будет заблокирована.');
       return;
     }
@@ -2982,6 +3120,84 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     });
   };
 
+  /* ── Таблицы черновика (редактор) ────────────────────────────────── */
+
+  const newDraftTableId = (tables: CoachNoteTable[]): string => {
+    const base = `t_${Date.now().toString(36)}`;
+    let id = `${base}_${tables.length + 1}`;
+    let n = 2;
+    while (tables.some((t) => t.id === id)) id = `${base}_${tables.length + n++}`;
+    return id;
+  };
+
+  const updateTablesDraft = (updater: (tables: CoachNoteTable[]) => CoachNoteTable[]): void => {
+    setEditor((s) => (s ? { ...s, tables: updater(s.tables) } : s));
+  };
+
+  const addTableDraft = (): void => {
+    updateTablesDraft((tables) => {
+      if (tables.length >= COACH_NOTE_TABLES_MAX) return tables;
+      return [...tables, { id: newDraftTableId(tables), header: ['', ''], rows: [['', '']] }];
+    });
+  };
+
+  const removeTableDraft = (ti: number): void => {
+    updateTablesDraft((tables) => (ti >= 0 && ti < tables.length ? tables.filter((_, i) => i !== ti) : tables));
+  };
+
+  const updateTableCellDraft = (ti: number, ri: number, ci: number, value: string): void => {
+    const nextValue = value.slice(0, COACH_NOTE_TABLE_CELL_MAX);
+    updateTablesDraft((tables) =>
+      tables.map((t, i) => {
+        if (i !== ti) return t;
+        if (ri < 0) {
+          return { ...t, header: t.header.map((c, j) => (j === ci ? nextValue : c)) };
+        }
+        return {
+          ...t,
+          rows: t.rows.map((r, j) => (j === ri ? r.map((c, k) => (k === ci ? nextValue : c)) : r)),
+        };
+      }),
+    );
+  };
+
+  const addTableRowDraft = (ti: number): void => {
+    updateTablesDraft((tables) =>
+      tables.map((t, i) => {
+        if (i !== ti || t.rows.length >= COACH_NOTE_TABLE_ROWS_MAX) return t;
+        return { ...t, rows: [...t.rows, t.header.map(() => '')] };
+      }),
+    );
+  };
+
+  const removeTableRowDraft = (ti: number, ri: number): void => {
+    updateTablesDraft((tables) =>
+      tables.map((t, i) => (i === ti ? { ...t, rows: t.rows.filter((_, j) => j !== ri) } : t)),
+    );
+  };
+
+  const addTableColDraft = (ti: number): void => {
+    updateTablesDraft((tables) =>
+      tables.map((t, i) => {
+        if (i !== ti || t.header.length >= COACH_NOTE_TABLE_COLS_MAX) return t;
+        return { ...t, header: [...t.header, ''], rows: t.rows.map((r) => [...r, '']) };
+      }),
+    );
+  };
+
+  const removeTableColDraft = (ti: number, ci: number): void => {
+    updateTablesDraft((tables) =>
+      tables.map((t, i) => {
+        if (i !== ti || t.header.length <= 1) return t;
+        return {
+          ...t,
+          header: t.header.filter((_, j) => j !== ci),
+          rows: t.rows.map((r) => r.filter((_, j) => j !== ci)),
+        };
+      }),
+    );
+  };
+
   /* ── Сохранение ───────────────────────────────────────────────────── */
 
   const trimmedChecklist = (draft: EditorState): CoachNoteChecklistItem[] =>
@@ -3004,6 +3220,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       draft.folderId && foldersRef.current.items.some((f) => f.id === draft.folderId && !f.smart)
         ? draft.folderId
         : null;
+    const reminders = draft.dueAt ? normalizeNoteRemindTimes(draft.remindTimes) : [];
+    const tables = normalizeNoteTables(draft.tables);
     const payload = {
       title: draft.title,
       body: draft.body,
@@ -3011,10 +3229,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       folderId,
       pinned: draft.pinned,
       dueAt: draft.dueAt,
-      remindTime: draft.dueAt ? normalizeRemindTime(draft.remindTime) : null,
+      remindTime: reminders[0] ?? null,
+      remindTimes: reminders,
+      repeat: draft.dueAt ? (draft.repeat ?? null) : null,
       priority: draft.priority,
       checklist: trimmedChecklist(draft),
       attachments,
+      tables,
       // Теги разбираются тем же правилом, что и движок: `#`, дубли и хвосты
       // сверх лимита не должны доезжать до сохранения незаметно.
       tags: parseTagsText(draft.tagsText),
@@ -3037,11 +3258,16 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         if (payload.folderId !== base.folderId) changed.folderId = payload.folderId;
         if (payload.pinned !== base.pinned) changed.pinned = payload.pinned;
         if (payload.dueAt !== base.dueAt) changed.dueAt = payload.dueAt;
-        if (payload.remindTime !== base.remindTime) changed.remindTime = payload.remindTime;
+        if (payload.remindTime !== base.remindTime || differs(payload.remindTimes, base.remindTimes)) {
+          changed.remindTime = payload.remindTime;
+          changed.remindTimes = payload.remindTimes;
+        }
+        if (payload.repeat !== base.repeat) changed.repeat = payload.repeat;
         if (payload.priority !== base.priority) changed.priority = payload.priority;
         if (differs(payload.checklist, base.checklist)) changed.checklist = payload.checklist;
         if (differs(payload.attachments, base.attachments)) changed.attachments = payload.attachments;
         if (differs(payload.tags, base.tags)) changed.tags = payload.tags;
+        if (differs(payload.tables, base.tables)) changed.tables = payload.tables;
         if (payload.locked !== base.locked) changed.locked = payload.locked;
         if (Object.keys(changed).length > 0) patch = changed;
       }
@@ -3538,6 +3764,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   // иначе кнопка «+ Пункт» запрещала бы добавление из-за черновиков.
   const checklistUsed = editor ? editor.checklist.filter((c) => c.text.trim().length > 0).length : 0;
   const checklistFull = checklistUsed >= COACH_NOTE_CHECKLIST_MAX;
+  const tablesFull = editor ? editor.tables.length >= COACH_NOTE_TABLES_MAX : false;
   const attachmentsFull = editor ? editor.attachments.length >= COACH_NOTE_ATTACHMENTS_MAX : false;
   const editorTags = editor ? parseTagsText(editor.tagsText) : [];
   const tagsFull = editorTags.length >= COACH_NOTE_TAGS_MAX;
@@ -3759,8 +3986,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             data-notes="lock-setup"
             aria-expanded={lockSettingsOpen}
             onClick={() => {
-              setLockSettingsOpen((o) => !o);
-              setLockSetupError(null);
+              const next = !lockSettingsOpen;
+              setLockSettingsOpen(next);
+              resetLockSetupDrafts();
             }}
             title="PIN-блокировка заметок: установить, сменить или удалить PIN"
             style={{ ...btn(lockSettingsOpen ? 'primary' : 'ghost'), fontSize: 12 }}
@@ -4952,7 +5180,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   data-notes="lock-setup-link"
                   onClick={() => {
                     setLockSettingsOpen(true);
-                    setLockSetupError(null);
+                    resetLockSetupDrafts();
                   }}
                   style={{ ...btn('ghost'), fontSize: 12 }}
                 >
@@ -5024,7 +5252,16 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   value={editor.dueAt ?? ''}
                   onChange={(e) => {
                     const nextDue = e.target.value || null;
-                    setEditor((s) => (s ? { ...s, dueAt: nextDue, remindTime: nextDue ? s.remindTime : null } : s));
+                    setEditor((s) =>
+                      s
+                        ? {
+                            ...s,
+                            dueAt: nextDue,
+                            remindTimes: nextDue ? s.remindTimes : [],
+                            repeat: nextDue ? s.repeat : null,
+                          }
+                        : s,
+                    );
                   }}
                   style={inputStyle}
                 />
@@ -5076,7 +5313,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       type="button"
                       data-notes="editor-due-clear"
                       aria-label="Снять срок"
-                      onClick={() => setEditor((s) => (s ? { ...s, dueAt: null, remindTime: null } : s))}
+                      onClick={() => setEditor((s) => (s ? { ...s, dueAt: null, remindTimes: [], repeat: null } : s))}
                       style={{ ...btn('ghost'), minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
                     >
                       ✕
@@ -5084,91 +5321,240 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   )}
                 </div>
               </div>
-              {editor.dueAt &&
-                (() => {
-                  const prefs = readNotifyPrefsSafe();
-                  const defaultHm = noteEffectiveReminderHm(null, prefs.noteTime);
-                  const effectiveHm = noteEffectiveReminderHm(editor.remindTime, prefs.noteTime);
-                  const dueToday = editor.dueAt === localDayISO();
-                  const [eh, em] = effectiveHm.split(':').map(Number);
-                  const now = new Date();
-                  const [dy, dmo, dd] = editor.dueAt.split('-').map(Number);
-                  const rawRemindMs = new Date(dy, (dmo || 1) - 1, dd || 1, eh, em, 0, 0).getTime();
-                  const effectiveRemindMs = Number.isFinite(rawRemindMs)
-                    ? quietShiftNoResurrect(rawRemindMs, prefs, now.getTime())
-                    : rawRemindMs;
-                  // Тихие часы могут перенести прошедший «сегодня» raw на будущий конец
-                  // тихого окна — тогда напоминание ещё сработает, и подсказка молчит.
-                  const pastToday =
-                    dueToday && Number.isFinite(effectiveRemindMs) && effectiveRemindMs <= now.getTime();
-                  return (
-                    <div data-notes="remind-time-row" style={{ marginTop: 8 }}>
-                      <label
-                        htmlFor="note-remind-time"
-                        style={{
-                          display: 'block',
-                          fontSize: 11.5,
-                          fontWeight: 700,
-                          color: colors.textMuted,
-                          marginBottom: 5,
-                        }}
-                      >
-                        Время напоминания
-                      </label>
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <input
-                          id="note-remind-time"
-                          type="time"
-                          data-notes="remind-time"
-                          aria-label="Время напоминания"
-                          aria-describedby="note-remind-time-hint"
-                          value={editor.remindTime ?? ''}
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            if (raw === '') {
-                              setEditor((s) => (s ? { ...s, remindTime: null } : s));
-                              return;
-                            }
-                            const normalized = normalizeRemindTime(raw);
-                            // Битое время (например, 25:99) игнорируем — прежнее значение остаётся.
-                            if (!normalized) return;
-                            setEditor((s) => (s ? { ...s, remindTime: normalized } : s));
-                          }}
-                          style={{ ...inputStyle, width: 'auto', minWidth: 132 }}
-                        />
-                        {editor.remindTime && (
+              {editor.dueAt && (
+                <>
+                  <div
+                    data-notes="repeat-row"
+                    style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}
+                  >
+                    <span style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}>Повтор</span>
+                    <div
+                      role="group"
+                      aria-label="Повтор заметки"
+                      style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}
+                    >
+                      {(
+                        [
+                          [null, 'Всегда'],
+                          ['daily', 'Ежедневно'],
+                          ['weekly', 'Еженедельно'],
+                          ['monthly', 'Ежемесячно'],
+                        ] as const
+                      ).map(([value, label]) => {
+                        const active = (editor.repeat ?? null) === value;
+                        return (
                           <button
+                            key={value ?? 'none'}
                             type="button"
-                            data-notes="remind-time-clear"
-                            onClick={() => setEditor((s) => (s ? { ...s, remindTime: null } : s))}
-                            style={{ ...btn('ghost'), fontSize: 11.5 }}
+                            data-notes="repeat"
+                            data-repeat={value ?? 'none'}
+                            aria-pressed={active}
+                            onClick={() => setEditor((s) => (s ? { ...s, repeat: value } : s))}
+                            style={{
+                              ...btn(active ? 'primary' : 'ghost'),
+                              minHeight: 44,
+                              minWidth: 44,
+                              padding: '2px 10px',
+                              fontSize: 11.5,
+                              opacity: active ? 1 : 0.75,
+                            }}
                           >
-                            Сбросить время
+                            {label}
                           </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  {(() => {
+                    const prefs = readNotifyPrefsSafe();
+                    const defaultHm = noteEffectiveReminderHm(null, prefs.noteTime);
+                    const slots = editor.remindTimes.length > 0 ? editor.remindTimes : [''];
+                    const ownHms = normalizeNoteRemindTimes(editor.remindTimes);
+                    const effectiveHms =
+                      ownHms.length > 0
+                        ? ownHms.map((hm) => noteEffectiveReminderHm(hm, prefs.noteTime))
+                        : [noteEffectiveReminderHm(null, prefs.noteTime)];
+                    const effectiveHm = effectiveHms[0] ?? defaultHm;
+                    const dueToday = editor.dueAt === localDayISO();
+                    const displayDue = editor.repeat
+                      ? (noteNextOccurrenceDate({ dueAt: editor.dueAt, repeat: editor.repeat }, localDayISO()) ??
+                        editor.dueAt)
+                      : editor.dueAt;
+                    const [dy, dmo, dd] = displayDue.split('-').map(Number);
+                    const now = new Date();
+                    // Тихие часы могут перенести прошедший «сегодня» raw на будущий конец
+                    // тихого окна — тогда напоминание ещё сработает, и подсказка молчит.
+                    const pastTimes: string[] = [];
+                    for (const hm of effectiveHms) {
+                      const [eh, em] = hm.split(':').map(Number);
+                      const rawRemindMs = new Date(dy, (dmo || 1) - 1, dd || 1, eh, em, 0, 0).getTime();
+                      const effectiveRemindMs = Number.isFinite(rawRemindMs)
+                        ? quietShiftNoResurrect(rawRemindMs, prefs, now.getTime())
+                        : rawRemindMs;
+                      if (
+                        displayDue === localDayISO() &&
+                        Number.isFinite(effectiveRemindMs) &&
+                        effectiveRemindMs <= now.getTime()
+                      ) {
+                        pastTimes.push(hm);
+                      }
+                    }
+                    const pastToday = pastTimes.length > 0 && pastTimes.length === effectiveHms.length;
+                    return (
+                      <div data-notes="remind-time-row" style={{ marginTop: 8 }}>
+                        <label
+                          htmlFor="note-remind-time"
+                          style={{
+                            display: 'block',
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            color: colors.textMuted,
+                            marginBottom: 5,
+                          }}
+                        >
+                          Время напоминания
+                        </label>
+                        <div
+                          data-notes="remind-times"
+                          style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}
+                        >
+                          {slots.map((slotValue, index) => (
+                            <div
+                              key={index}
+                              style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}
+                            >
+                              <input
+                                id={index === 0 ? 'note-remind-time' : `note-remind-time-${index + 1}`}
+                                type="time"
+                                data-notes="remind-time"
+                                data-remind-index={index}
+                                aria-label={index === 0 ? 'Время напоминания' : `Время напоминания ${index + 1}`}
+                                aria-describedby={index === 0 ? 'note-remind-time-hint' : undefined}
+                                value={slotValue ?? ''}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  if (raw === '') {
+                                    setEditor((s) => {
+                                      if (!s) return s;
+                                      const currentSlots = s.remindTimes.length > 0 ? [...s.remindTimes] : [''];
+                                      currentSlots[index] = '';
+                                      return { ...s, remindTimes: currentSlots };
+                                    });
+                                    return;
+                                  }
+                                  const normalized = normalizeRemindTime(raw);
+                                  // Битое время (например, 25:99) игнорируем — прежнее значение остаётся.
+                                  if (!normalized) return;
+                                  setEditor((s) => {
+                                    if (!s) return s;
+                                    const currentSlots = s.remindTimes.length > 0 ? [...s.remindTimes] : [''];
+                                    while (currentSlots.length <= index) currentSlots.push('');
+                                    for (let i = 0; i < currentSlots.length; i++) {
+                                      if (i !== index && currentSlots[i] === normalized) currentSlots[i] = '';
+                                    }
+                                    currentSlots[index] = normalized;
+                                    return { ...s, remindTimes: currentSlots };
+                                  });
+                                }}
+                                style={{ ...inputStyle, width: 'auto', minWidth: 132 }}
+                              />
+                              <button
+                                type="button"
+                                data-notes="remind-time-remove"
+                                aria-label={`Удалить время напоминания ${index + 1}`}
+                                onClick={() =>
+                                  setEditor((s) => {
+                                    if (!s) return s;
+                                    const currentSlots = s.remindTimes.length > 0 ? [...s.remindTimes] : [''];
+                                    currentSlots.splice(index, 1);
+                                    return { ...s, remindTimes: currentSlots };
+                                  })
+                                }
+                                style={{
+                                  ...btn('ghost'),
+                                  minWidth: 44,
+                                  minHeight: 44,
+                                  padding: '4px 10px',
+                                  fontSize: 12,
+                                }}
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          ))}
+                          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              data-notes="remind-time-add"
+                              disabled={slots.length >= COACH_NOTE_REMINDERS_MAX}
+                              aria-disabled={slots.length >= COACH_NOTE_REMINDERS_MAX}
+                              onClick={() =>
+                                setEditor((s) => {
+                                  if (!s) return s;
+                                  const currentSlots = s.remindTimes.length > 0 ? [...s.remindTimes] : [''];
+                                  if (currentSlots.length >= COACH_NOTE_REMINDERS_MAX) return s;
+                                  currentSlots.push('');
+                                  return { ...s, remindTimes: currentSlots };
+                                })
+                              }
+                              style={{
+                                ...btn('ghost'),
+                                minHeight: 44,
+                                padding: '4px 10px',
+                                fontSize: 11.5,
+                                opacity: slots.length >= COACH_NOTE_REMINDERS_MAX ? 0.5 : 1,
+                                cursor: slots.length >= COACH_NOTE_REMINDERS_MAX ? 'not-allowed' : 'pointer',
+                              }}
+                            >
+                              + Добавить время
+                            </button>
+                            {editor.remindTimes.some((v) => v !== '') && (
+                              <button
+                                type="button"
+                                data-notes="remind-time-clear"
+                                onClick={() => setEditor((s) => (s ? { ...s, remindTimes: [] } : s))}
+                                style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11.5 }}
+                              >
+                                Сбросить время
+                              </button>
+                            )}
+                          </div>
+                          {slots.length >= COACH_NOTE_REMINDERS_MAX && (
+                            <div
+                              data-notes="remind-times-limit"
+                              style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
+                            >
+                              Достигнут лимит — {COACH_NOTE_REMINDERS_MAX} времени напоминания.
+                            </div>
+                          )}
+                        </div>
+                        <div
+                          id="note-remind-time-hint"
+                          data-notes="remind-time-hint"
+                          style={{ marginTop: 5, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
+                        >
+                          {ownHms.length === 0
+                            ? `Своё время не задано — используется общее время из настроек напоминаний (${defaultHm}).`
+                            : ownHms.length === 1
+                              ? `Своё время: ${ownHms[0]}${dueToday ? ' (сегодня)' : ''}. В тихие часы срабатывание переносится на их окончание.`
+                              : `Свои времена: ${ownHms.join(', ')}${dueToday ? ' (сегодня)' : ''}. В тихие часы срабатывания перенесутся на их окончание.`}
+                        </div>
+                        {pastToday && (
+                          <div
+                            data-notes="remind-time-past"
+                            role="status"
+                            style={{ marginTop: 5, fontSize: 11, color: AMBER, lineHeight: 1.45 }}
+                          >
+                            {pastTimes.length > 1
+                              ? `Времена ${pastTimes.join(', ')} сегодня уже прошли — напоминания не сработают. Выберите более позднее время или другую дату.`
+                              : `Время ${effectiveHm} сегодня уже прошло — напоминание не сработает. Выберите более позднее время или другую дату.`}
+                          </div>
                         )}
                       </div>
-                      <div
-                        id="note-remind-time-hint"
-                        data-notes="remind-time-hint"
-                        style={{ marginTop: 5, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
-                      >
-                        {editor.remindTime
-                          ? `Своё время: ${editor.remindTime}${dueToday ? ' (сегодня)' : ''}. В тихие часы срабатывание перенесётся на их окончание.`
-                          : `Своё время не задано — используется общее время из настроек напоминаний (${defaultHm}).`}
-                      </div>
-                      {pastToday && (
-                        <div
-                          data-notes="remind-time-past"
-                          role="status"
-                          style={{ marginTop: 5, fontSize: 11, color: AMBER, lineHeight: 1.45 }}
-                        >
-                          Время {effectiveHm} сегодня уже прошло — напоминание не сработает. Выберите более позднее
-                          время или другую дату.
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
+                    );
+                  })()}
+                </>
+              )}
               {editor.createdAt && (
                 <div data-notes="editor-created" style={{ marginTop: 6, fontSize: 11, color: colors.textSubtle }}>
                   Создано {fmtDate(editor.createdAt)}
@@ -5737,6 +6123,250 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   </div>
                 )}
               </div>
+
+              <div data-notes="tables-editor" style={{ marginTop: 12 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                    marginBottom: 6,
+                  }}
+                >
+                  <span style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}>
+                    Таблицы{' '}
+                    <span
+                      data-notes="tables-count"
+                      style={{
+                        fontWeight: 600,
+                        color: tablesFull ? colors.danger : colors.textSubtle,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {editor.tables.length}/{COACH_NOTE_TABLES_MAX}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    data-notes="table-add"
+                    disabled={tablesFull}
+                    aria-disabled={tablesFull}
+                    onClick={addTableDraft}
+                    style={{
+                      ...btn('ghost'),
+                      fontSize: 12,
+                      opacity: tablesFull ? 0.5 : 1,
+                      cursor: tablesFull ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    + Таблица
+                  </button>
+                </div>
+                {editor.tables.length === 0 && (
+                  <div style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}>
+                    Таблица — для анализов, замеров и сравнений: заголовок и строки ячеек.
+                  </div>
+                )}
+                {editor.tables.map((table, ti) => {
+                  const cols = table.header.length;
+                  const rowsFull = table.rows.length >= COACH_NOTE_TABLE_ROWS_MAX;
+                  const colsFull = cols >= COACH_NOTE_TABLE_COLS_MAX;
+                  return (
+                    <div
+                      key={table.id}
+                      data-notes="table-item"
+                      data-table-id={table.id}
+                      style={{
+                        marginTop: ti === 0 ? 0 : 10,
+                        padding: '8px 10px',
+                        borderRadius: 12,
+                        border: '1px solid rgba(255,255,255,0.12)',
+                        background: 'rgba(255,255,255,0.03)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6,
+                      }}
+                    >
+                      <div style={{ overflowX: 'auto' }}>
+                        <div
+                          data-notes="table-row"
+                          data-row="header"
+                          style={{ display: 'flex', gap: 6, alignItems: 'center', minHeight: 44 }}
+                        >
+                          {table.header.map((cell, ci) => (
+                            <div
+                              key={ci}
+                              style={{
+                                display: 'flex',
+                                gap: 4,
+                                alignItems: 'center',
+                                flex: '1 1 110px',
+                                minWidth: 110,
+                              }}
+                            >
+                              <input
+                                value={cell}
+                                maxLength={COACH_NOTE_TABLE_CELL_MAX}
+                                onChange={(e) => updateTableCellDraft(ti, -1, ci, e.target.value)}
+                                placeholder={`Колонка ${ci + 1}`}
+                                aria-label={`Заголовок таблицы ${ti + 1}, колонка ${ci + 1}`}
+                                data-notes="table-cell"
+                                data-table-index={ti}
+                                data-row="header"
+                                data-col-index={ci}
+                                style={{
+                                  ...inputStyle,
+                                  minHeight: 44,
+                                  padding: '7px 8px',
+                                  fontSize: 16,
+                                  fontWeight: 700,
+                                }}
+                              />
+                              <button
+                                type="button"
+                                data-notes="table-col-remove"
+                                data-table-index={ti}
+                                data-col-index={ci}
+                                aria-label={`Удалить колонку ${ci + 1}`}
+                                disabled={cols <= 1}
+                                onClick={() => removeTableColDraft(ti, ci)}
+                                style={{
+                                  ...btn('ghost'),
+                                  minWidth: 44,
+                                  minHeight: 44,
+                                  padding: '4px 8px',
+                                  fontSize: 12,
+                                  opacity: cols <= 1 ? 0.4 : 1,
+                                }}
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                        {table.rows.map((row, ri) => (
+                          <div
+                            key={ri}
+                            data-notes="table-row"
+                            data-row={ri}
+                            style={{
+                              display: 'flex',
+                              gap: 6,
+                              alignItems: 'center',
+                              marginTop: 6,
+                              minHeight: 44,
+                            }}
+                          >
+                            {row.map((cell, ci) => (
+                              <input
+                                key={ci}
+                                value={cell}
+                                maxLength={COACH_NOTE_TABLE_CELL_MAX}
+                                onChange={(e) => updateTableCellDraft(ti, ri, ci, e.target.value)}
+                                placeholder={`Ячейка ${ri + 1}×${ci + 1}`}
+                                aria-label={`Таблица ${ti + 1}, строка ${ri + 1}, колонка ${ci + 1}`}
+                                data-notes="table-cell"
+                                data-table-index={ti}
+                                data-row={ri}
+                                data-col-index={ci}
+                                style={{
+                                  ...inputStyle,
+                                  minHeight: 44,
+                                  padding: '7px 8px',
+                                  fontSize: 16,
+                                  flex: '1 1 110px',
+                                  minWidth: 0,
+                                }}
+                              />
+                            ))}
+                            <button
+                              type="button"
+                              data-notes="table-row-remove"
+                              data-table-index={ti}
+                              data-row={ri}
+                              aria-label={`Удалить строку ${ri + 1}`}
+                              onClick={() => removeTableRowDraft(ti, ri)}
+                              style={{
+                                ...btn('ghost'),
+                                minWidth: 44,
+                                minHeight: 44,
+                                padding: '4px 8px',
+                                fontSize: 12,
+                              }}
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <button
+                          type="button"
+                          data-notes="table-row-add"
+                          data-table-index={ti}
+                          disabled={rowsFull}
+                          aria-disabled={rowsFull}
+                          onClick={() => addTableRowDraft(ti)}
+                          style={{
+                            ...btn('ghost'),
+                            minHeight: 44,
+                            fontSize: 11.5,
+                            opacity: rowsFull ? 0.5 : 1,
+                            cursor: rowsFull ? 'not-allowed' : 'pointer',
+                          }}
+                        >
+                          + Строка
+                        </button>
+                        <button
+                          type="button"
+                          data-notes="table-col-add"
+                          data-table-index={ti}
+                          disabled={colsFull}
+                          aria-disabled={colsFull}
+                          onClick={() => addTableColDraft(ti)}
+                          style={{
+                            ...btn('ghost'),
+                            minHeight: 44,
+                            fontSize: 11.5,
+                            opacity: colsFull ? 0.5 : 1,
+                            cursor: colsFull ? 'not-allowed' : 'pointer',
+                          }}
+                        >
+                          + Колонка
+                        </button>
+                        <button
+                          type="button"
+                          data-notes="table-remove"
+                          data-table-index={ti}
+                          onClick={() => removeTableDraft(ti)}
+                          style={{ ...btn('danger'), minHeight: 44, fontSize: 11.5 }}
+                        >
+                          Удалить таблицу
+                        </button>
+                      </div>
+                      {(rowsFull || colsFull) && (
+                        <div
+                          data-notes="table-limit"
+                          style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
+                        >
+                          {rowsFull ? `Достигнут лимит строк — ${COACH_NOTE_TABLE_ROWS_MAX}. ` : ''}
+                          {colsFull ? `Достигнут лимит колонок — ${COACH_NOTE_TABLE_COLS_MAX}.` : ''}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {tablesFull && (
+                  <div
+                    data-notes="tables-limit"
+                    style={{ marginTop: 6, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
+                  >
+                    Достигнут лимит — {COACH_NOTE_TABLES_MAX} таблиц. Сверх лимита таблицы не сохранятся.
+                  </div>
+                )}
+              </div>
+
               <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
                 {(athletes.length > 0 || editor.athleteId) && (
                   <div
@@ -6059,7 +6689,19 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           const pdfs = attachments.filter((a) => a.kind === 'pdf');
           const audios = attachments.filter((a) => a.kind === 'audio');
           const noteFolder = folderOfNote(n);
-          const effectiveHm = noteEffectiveHmOf(n);
+          const effectiveDue = noteEffectiveDueDay(n);
+          const effectiveHms = noteEffectiveHmsOf(n);
+          const effectiveHm = effectiveHms[0] ?? noteEffectiveHmOf(n);
+          const effectiveHmText = effectiveHms.join(', ') || effectiveHm;
+          const repeatLabel =
+            n.repeat === 'daily'
+              ? 'Ежедневно'
+              : n.repeat === 'weekly'
+                ? 'Еженедельно'
+                : n.repeat === 'monthly'
+                  ? 'Ежемесячно'
+                  : '';
+          const cardTables = isLocked ? [] : normalizeNoteTables(n.tables);
           return (
             <div
               key={n.id}
@@ -6125,7 +6767,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       {isLocked ? (
                         <span data-notes="locked-placeholder">🔒 Заблокировано</span>
                       ) : (
-                        n.title || n.body.split('\n')[0].slice(0, 80) || 'Заметка с вложением'
+                        n.title ||
+                        n.body.split('\n')[0].slice(0, 80) ||
+                        (cardTables.length > 0 ? 'Заметка с таблицей' : 'Заметка с вложением')
                       )}
                     </div>
                     {!isLocked && attachments.length > 0 && (
@@ -6155,7 +6799,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         }}
                         type="button"
                         data-notes="due-quick"
-                        aria-label={`Срок: сегодня или на неделю · напоминание в ${effectiveHm}`}
+                        aria-label={`Срок: сегодня или на неделю · напоминание в ${effectiveHmText}`}
                         aria-expanded={dueMenuFor === n.id}
                         aria-controls={dueMenuFor === n.id ? `note-due-menu-${n.id}` : undefined}
                         onClick={() => {
@@ -6167,7 +6811,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         📅
                       </button>
                     )}
-                    {!isLocked && viewMode === 'active' && editor?.id !== n.id && isSnoozableDue(n.dueAt) && (
+                    {!isLocked && viewMode === 'active' && editor?.id !== n.id && isSnoozableDue(effectiveDue) && (
                       <button
                         ref={(el) => {
                           if (el) snoozeTriggerRefs.current.set(n.id, el);
@@ -6175,7 +6819,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         }}
                         type="button"
                         data-notes="snooze"
-                        aria-label={`Отложить напоминание (${effectiveHm})`}
+                        aria-label={`Отложить напоминание (${effectiveHmText})`}
                         aria-haspopup="menu"
                         aria-expanded={snoozeMenuFor === n.id}
                         aria-controls={snoozeMenuFor === n.id ? `note-snooze-menu-${n.id}` : undefined}
@@ -6329,6 +6973,66 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         </div>
                       );
                     })()}
+
+                  {!isLocked && cardTables.length > 0 && (
+                    <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {cardTables.map((table) => (
+                        <div
+                          key={table.id}
+                          data-notes="note-table"
+                          data-table-id={table.id}
+                          style={{ overflowX: 'auto' }}
+                        >
+                          <table
+                            style={{
+                              borderCollapse: 'collapse',
+                              width: '100%',
+                              fontSize: 12,
+                              color: '#fff',
+                            }}
+                          >
+                            <thead>
+                              <tr>
+                                {table.header.map((cell, ci) => (
+                                  <th
+                                    key={ci}
+                                    style={{
+                                      textAlign: 'left',
+                                      padding: '4px 8px',
+                                      border: '1px solid rgba(255,255,255,0.14)',
+                                      background: 'rgba(255,255,255,0.06)',
+                                      fontWeight: 800,
+                                      wordBreak: 'break-word',
+                                    }}
+                                  >
+                                    {cell}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {table.rows.map((row, ri) => (
+                                <tr key={ri}>
+                                  {row.map((cell, ci) => (
+                                    <td
+                                      key={ci}
+                                      style={{
+                                        padding: '4px 8px',
+                                        border: '1px solid rgba(255,255,255,0.10)',
+                                        wordBreak: 'break-word',
+                                      }}
+                                    >
+                                      {cell}
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   {!isLocked && attachments.length > 0 && (
                     <div
@@ -6733,19 +7437,21 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       </span>
                     )}
                     {!isLocked &&
-                      n.dueAt &&
+                      effectiveDue &&
                       (() => {
                         // Срок — календарный день, поэтому сравниваем с сегодняшним днём в той же
-                        // локальной шкале (toISOString западнее UTC отдал бы вчера).
-                        const overdue = n.dueAt.slice(0, 10) < localDayISO();
-                        const dueLabel = fmtDate(n.dueAt);
+                        // локальной шкале (toISOString западнее UTC отдал бы вчера). У повтора
+                        // effectiveDue — ближайшее срабатывание (якорь мог быть в прошлом).
+                        const overdue = effectiveDue < localDayISO();
+                        const dueLabel = fmtDate(effectiveDue);
+                        const ownReminder = coachNoteReminders(n).length > 0;
                         return (
                           <span
                             data-notes="due"
                             data-overdue={overdue ? 'true' : undefined}
-                            data-remind-time={effectiveHm}
-                            data-own-remind-time={n.remindTime ? 'true' : undefined}
-                            aria-label={`Срок: до ${dueLabel}, напоминание в ${effectiveHm}${overdue ? ', просрочено' : ''}`}
+                            data-remind-time={effectiveHmText}
+                            data-own-remind-time={ownReminder ? 'true' : undefined}
+                            aria-label={`Срок: до ${dueLabel}, напоминание в ${effectiveHmText}${overdue ? ', просрочено' : ''}`}
                             style={{
                               fontSize: 10.5,
                               color: overdue ? colors.danger : colors.textSubtle,
@@ -6753,14 +7459,34 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               fontVariantNumeric: 'tabular-nums',
                             }}
                             title={
-                              overdue ? `Срок прошёл · напоминание в ${effectiveHm}` : `Напоминание в ${effectiveHm}`
+                              overdue
+                                ? `Срок прошёл · напоминание в ${effectiveHmText}`
+                                : `Напоминание в ${effectiveHmText}`
                             }
                           >
-                            До {dueLabel} · ⏰ {effectiveHm}
+                            До {dueLabel} · ⏰ {effectiveHmText}
                             {overdue ? ' · просрочено' : ''}
                           </span>
                         );
                       })()}
+                    {!isLocked && repeatLabel && (
+                      <span
+                        data-notes="repeat-badge"
+                        data-repeat={n.repeat}
+                        title={`Повтор: ${repeatLabel.toLowerCase()}`}
+                        style={{
+                          fontSize: 10.5,
+                          padding: '3px 8px',
+                          borderRadius: 999,
+                          color: AMBER,
+                          background: withAlpha(AMBER, '1f'),
+                          border: `1px solid ${withAlpha(AMBER, '40')}`,
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        🔁 {repeatLabel}
+                      </span>
+                    )}
                     {!isLocked && n.priority === 'high' && (
                       <span data-notes="star" style={{ fontSize: 13, color: colors.danger }} title="Высокий приоритет">
                         ★

@@ -37,6 +37,17 @@ export const COACH_NOTE_AUDIO_MS_MAX = 24 * 60 * 60 * 1000;
 export const COACH_NOTE_TAGS_MAX = 10;
 /** Потолок длины одного тега (без `#`). */
 export const COACH_NOTE_TAG_MAX = 24;
+/** Сколько времён напоминаний можно задать у одной заметки (первое — основное `remindTime`). */
+export const COACH_NOTE_REMINDERS_MAX = 3;
+/** Блоки-таблицы в заметке: лимиты, чтобы localStorage не раздувался. */
+export const COACH_NOTE_TABLES_MAX = 5;
+export const COACH_NOTE_TABLE_COLS_MAX = 12;
+export const COACH_NOTE_TABLE_ROWS_MAX = 50;
+export const COACH_NOTE_TABLE_CELL_MAX = 300;
+export const COACH_NOTE_TABLE_ID_MAX = 80;
+/** Горизонт (дни) и потолок срабатываний повторяющейся заметки при планировании. */
+export const COACH_NOTE_RECURRENCE_HORIZON_DAYS = 60;
+export const COACH_NOTE_RECURRENCE_MAX_OCCURRENCES = 30;
 
 /** Реестр папок заметок — отдельный устройственный ключ (v1, обратно совместимый). */
 export const COACH_NOTE_FOLDERS_KEY = 'he_coach_notes_folders';
@@ -96,6 +107,16 @@ export interface CoachNoteChecklistItem {
   done: boolean;
 }
 
+/** Таблица-блок в теле заметки: заголовок задаёт число колонок, строки — данные. */
+export interface CoachNoteTable {
+  id: string;
+  header: string[];
+  rows: string[][];
+}
+
+/** Повтор заметки: следующее срабатывание после срока с тем же временем. */
+export type CoachNoteRepeat = 'daily' | 'weekly' | 'monthly';
+
 export type CoachNoteAttachmentKind = 'photo' | 'audio' | 'pdf' | 'scan';
 
 /**
@@ -143,6 +164,16 @@ export interface CoachNote {
    * Хранится только когда задан валидный `dueAt`; без срока всегда null.
    */
   remindTime?: string | null;
+  /**
+   * Все времена напоминаний `HH:MM` (отсортированы, 2–3 значения). Основное
+   * время — `remindTime` (первое в списке); при одном времени поля нет
+   * (обратная совместимость). Хранится только при валидном `dueAt`.
+   */
+  remindTimes?: string[];
+  /** Повтор заметки; отсутствует/невалиден без срока. */
+  repeat?: CoachNoteRepeat;
+  /** Таблицы-блоки в теле заметки; пустой список — поля нет (совместимо). */
+  tables?: CoachNoteTable[];
   /** Важность заметки: `high` выше `normal` выше `low`. */
   priority: CoachNotePriority;
   createdAt: string;
@@ -363,6 +394,188 @@ export function normalizeRemindTime(v: unknown): string | null {
 }
 
 /**
+ * Список времён напоминаний: валидные `HH:MM`, дедуп, сортировка по времени,
+ * максимум `COACH_NOTE_REMINDERS_MAX`. Битые/чужие значения отбрасываются.
+ */
+export function normalizeNoteRemindTimes(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  const all: string[] = [];
+  for (const raw of v) {
+    const hm = normalizeRemindTime(raw);
+    if (hm && !all.includes(hm)) all.push(hm);
+  }
+  all.sort();
+  return all.slice(0, COACH_NOTE_REMINDERS_MAX);
+}
+
+/**
+ * Эффективные времена напоминаний заметки (отсортированный список `HH:MM`):
+ * основное `remindTime` + `remindTimes`, только при валидном `dueAt`. Без даты — [].
+ */
+export function coachNoteReminders(note: Pick<CoachNote, 'dueAt' | 'remindTime' | 'remindTimes'>): string[] {
+  if (!parseDueAt(note.dueAt)) return [];
+  const raw: unknown[] = [...(Array.isArray(note.remindTimes) ? note.remindTimes : []), note.remindTime];
+  return normalizeNoteRemindTimes(raw);
+}
+
+/** Повтор заметки: только `daily`/`weekly`/`monthly`, остальное → null. */
+export function normalizeNoteRepeat(v: unknown): CoachNoteRepeat | null {
+  return v === 'daily' || v === 'weekly' || v === 'monthly' ? v : null;
+}
+
+/**
+ * Терпимый разбор таблиц заметки: ширина = максимум из заголовка и строк
+ * (не больше `COACH_NOTE_TABLE_COLS_MAX`), строки выравниваются по ширине,
+ * ячейки обрезаются до `COACH_NOTE_TABLE_CELL_MAX`, пустые/битые таблицы
+ * пропускаются, лимиты `COACH_NOTE_TABLES_MAX`/`COACH_NOTE_TABLE_ROWS_MAX`
+ * соблюдаются, id уникальны.
+ */
+export function normalizeNoteTables(raw: unknown): CoachNoteTable[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: CoachNoteTable[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const row = raw[i];
+    if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const t = row as Partial<CoachNoteTable> & Record<string, unknown>;
+    const rawHeader = Array.isArray(t.header) ? t.header : [];
+    const rawRows = Array.isArray(t.rows) ? t.rows : [];
+    let width = rawHeader.length;
+    for (const rr of rawRows) {
+      if (Array.isArray(rr) && rr.length > width) width = rr.length;
+    }
+    width = Math.min(COACH_NOTE_TABLE_COLS_MAX, width);
+    if (width <= 0) continue;
+    const header: string[] = [];
+    for (let c = 0; c < width; c++) header.push(text(rawHeader[c], COACH_NOTE_TABLE_CELL_MAX));
+    const rows: string[][] = [];
+    for (let ri = 0; ri < rawRows.length && rows.length < COACH_NOTE_TABLE_ROWS_MAX; ri++) {
+      const rr = rawRows[ri];
+      if (!Array.isArray(rr)) continue;
+      const cells: string[] = [];
+      for (let c = 0; c < width; c++) cells.push(text(rr[c], COACH_NOTE_TABLE_CELL_MAX));
+      rows.push(cells);
+    }
+    const hasContent = header.some((c) => c.length > 0) || rows.some((r) => r.some((c) => c.length > 0));
+    if (!hasContent) continue;
+    let id = text(t.id, COACH_NOTE_TABLE_ID_MAX) || `t_${i + 1}`;
+    if (seen.has(id)) id = `t_${i + 1}_${out.length + 1}`;
+    seen.add(id);
+    out.push({ id, header, rows });
+    if (out.length >= COACH_NOTE_TABLES_MAX) break;
+  }
+  return out;
+}
+
+/** Таблицы заметки в нормализованном виде (для UI/экспорта/поиска). */
+export function noteTables(note: Pick<CoachNote, 'tables'>): CoachNoteTable[] {
+  return normalizeNoteTables(note.tables);
+}
+
+const isoUtcMs = (iso: string): number => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return Date.UTC(y, (m || 1) - 1, d || 1);
+};
+
+const daysInMonthOf = (year: number, month0: number): number => new Date(year, month0 + 1, 0).getDate();
+
+const isoFromYmd = (year: number, month0: number, day: number): string =>
+  `${String(year).padStart(4, '0')}-${String(month0 + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
+/** Месяц-сдвиг якоря с детерминированным клампингом дня (31 января → 28/29 февраля). */
+const addMonthsClamped = (anchorIso: string, months: number): string => {
+  const [y, mo, d] = anchorIso.split('-').map(Number);
+  const total = mo - 1 + months;
+  const ty = y + Math.floor(total / 12);
+  const tm = ((total % 12) + 12) % 12;
+  const day = Math.min(d, daysInMonthOf(ty, tm));
+  return isoFromYmd(ty, tm, day);
+};
+
+/**
+ * Ближайшая дата срабатывания заметки (`YYYY-MM-DD`) начиная с `todayIso`:
+ * для повторяющейся — первая-occurrence не раньше сегодня (прошлый якорь
+ * сдвигается вперёд; месячный якорь клампится по длине месяца: 31 янв → 28/29 фев);
+ * для обычной — её срок как есть (или null без валидного срока).
+ */
+export function noteNextOccurrenceDate(
+  note: { dueAt?: string | null; repeat?: CoachNoteRepeat | null },
+  todayIso: string = localIsoDate(),
+): string | null {
+  const anchor = parseDueAt(note.dueAt);
+  if (!anchor) return null;
+  const repeat = normalizeNoteRepeat(note.repeat);
+  if (!repeat) return anchor;
+  const today = isIsoDate(todayIso) ? todayIso : localIsoDate();
+  if (anchor >= today) return anchor;
+  if (repeat === 'monthly') {
+    const [ay, am] = anchor.split('-').map(Number);
+    const [ty, tm] = today.split('-').map(Number);
+    let k = Math.max(1, (ty - ay) * 12 + (tm - am));
+    let occ = addMonthsClamped(anchor, k);
+    let guard = 0;
+    while (occ < today && guard < 10_000) {
+      k += 1;
+      occ = addMonthsClamped(anchor, k);
+      guard += 1;
+    }
+    return occ;
+  }
+  const step = repeat === 'daily' ? 1 : 7;
+  const diffDays = Math.round((isoUtcMs(today) - isoUtcMs(anchor)) / 86_400_000);
+  let k = Math.max(1, Math.ceil(diffDays / step));
+  let occ = shiftIsoDate(anchor, k * step);
+  if (occ < today) occ = shiftIsoDate(anchor, (k + 1) * step);
+  return occ;
+}
+
+/**
+ * Даты срабатываний заметки в окне `[fromIso, fromIso + horizonDays]` (локальные
+ * `YYYY-MM-DD`). Горизонт ограничен `COACH_NOTE_RECURRENCE_HORIZON_DAYS` (60),
+ * число срабатываний — `COACH_NOTE_RECURRENCE_MAX_OCCURRENCES` (30). Обычная
+ * заметка даёт свой срок (если он в окне), повторяющаяся — все occurrence.
+ */
+export function noteOccurrenceDates(
+  note: { dueAt?: string | null; repeat?: CoachNoteRepeat | null },
+  fromIso: string = localIsoDate(),
+  horizonDays: number = COACH_NOTE_RECURRENCE_HORIZON_DAYS,
+): string[] {
+  const anchor = parseDueAt(note.dueAt);
+  if (!anchor) return [];
+  const from = isIsoDate(fromIso) ? fromIso : localIsoDate();
+  const rawHorizon = Number.isFinite(horizonDays) ? Math.trunc(horizonDays) : COACH_NOTE_RECURRENCE_HORIZON_DAYS;
+  const horizon = Math.max(0, Math.min(COACH_NOTE_RECURRENCE_HORIZON_DAYS, rawHorizon));
+  const end = shiftIsoDate(from, horizon);
+  const repeat = normalizeNoteRepeat(note.repeat);
+  if (!repeat) return anchor >= from && anchor <= end ? [anchor] : [];
+  if (anchor > end) return [];
+  const out: string[] = [];
+  if (repeat === 'monthly') {
+    const [ay, am] = anchor.split('-').map(Number);
+    const [fy, fm] = from.split('-').map(Number);
+    const startK = anchor >= from ? 0 : Math.max(1, (fy - ay) * 12 + (fm - am));
+    for (let k = startK; out.length < COACH_NOTE_RECURRENCE_MAX_OCCURRENCES; k++) {
+      const occ = addMonthsClamped(anchor, k);
+      if (occ > end) break;
+      if (occ >= from) out.push(occ);
+    }
+    return out;
+  }
+  const step = repeat === 'daily' ? 1 : 7;
+  let k = 0;
+  if (anchor < from) {
+    const diffDays = Math.round((isoUtcMs(from) - isoUtcMs(anchor)) / 86_400_000);
+    k = Math.max(1, Math.ceil(diffDays / step));
+  }
+  for (let guard = 0; guard < 10_000 && out.length < COACH_NOTE_RECURRENCE_MAX_OCCURRENCES; k++) {
+    const occ = shiftIsoDate(anchor, k * step);
+    if (occ > end) break;
+    if (occ >= from) out.push(occ);
+  }
+  return out;
+}
+
+/**
  * Корзина срока заметки относительно календарного «сегодня» (локальный день
  * `YYYY-MM-DD`, его можно передать для тестов). `dueAt` — календарный день,
  * поэтому сравниваем строки, а не моменты времени. Без срока/битый срок → `none`.
@@ -449,12 +662,15 @@ export function noteAttachmentIds(note: CoachNote): string[] {
   return noteAttachments(note).map((a) => a.id);
 }
 
-/** Текст, по которому ищет заметка: заголовок, тело, пункты чек-листа, теги. */
+/** Текст, по которому ищет заметка: заголовок, тело, чек-лист, таблицы, теги. */
 function noteSearchText(note: CoachNote): string {
   const checkText = normalizeChecklist(note.checklist)
     .map((c) => c.text)
     .join(' ');
-  return `${note.title} ${note.body} ${checkText} ${noteTags(note).join(' ')}`.toLowerCase();
+  const tableText = normalizeNoteTables(note.tables)
+    .map((t) => `${t.header.join(' ')} ${t.rows.map((r) => r.join(' ')).join(' ')}`)
+    .join(' ');
+  return `${note.title} ${note.body} ${checkText} ${tableText} ${noteTags(note).join(' ')}`.toLowerCase();
 }
 
 function matchesSmartCriteria(note: CoachNote, smart: CoachNoteFolderSmart): boolean {
@@ -499,12 +715,20 @@ function normalizeNote(raw: unknown): CoachNote | null {
   const tags = normalizeNoteTags(n.tags);
   const dueAt = parseDueAt(n.dueAt);
   const folderId = normalizeNoteFolderId(n.folderId);
-  // Напоминание имеет смысл только вместе с валидным сроком — без срока отбрасываем.
-  const remindTime = dueAt ? normalizeRemindTime(n.remindTime) : null;
+  const tables = normalizeNoteTables(n.tables);
+  // Напоминания имеют смысл только вместе с валидным сроком — без срока отбрасываем.
+  const reminders = dueAt
+    ? normalizeNoteRemindTimes([...(Array.isArray(n.remindTimes) ? (n.remindTimes as unknown[]) : []), n.remindTime])
+    : [];
+  const remindTime = reminders[0] ?? null;
+  const remindTimes = reminders.length > 1 ? reminders : undefined;
+  const repeat = dueAt ? normalizeNoteRepeat(n.repeat) : null;
   const priority = parsePriority(n.priority);
   const deletedAt = typeof n.deletedAt === 'string' ? text(n.deletedAt, 40) : '';
   const locked = n.locked === true;
-  if (!id || (!title && !body && checklist.length === 0 && attachments.length === 0)) return null;
+  if (!id || (!title && !body && checklist.length === 0 && attachments.length === 0 && tables.length === 0)) {
+    return null;
+  }
   const createdAt = text(n.createdAt, 40) || nowIso();
   return {
     id,
@@ -516,6 +740,9 @@ function normalizeNote(raw: unknown): CoachNote | null {
     dueAt,
     folderId,
     remindTime,
+    ...(remindTimes ? { remindTimes } : {}),
+    ...(repeat ? { repeat } : {}),
+    ...(tables.length ? { tables } : {}),
     priority,
     createdAt,
     updatedAt: text(n.updatedAt, 40) || createdAt,
@@ -1158,6 +1385,12 @@ export function addCoachNote(
     folderId?: string | null;
     /** Время напоминания `HH:MM`; учитывается только при валидном `dueAt`. */
     remindTime?: string | null;
+    /** Все времена напоминаний `HH:MM` (1–3); основное — первое в отсортированном списке. */
+    remindTimes?: string[];
+    /** Повтор заметки (только при валидном `dueAt`). */
+    repeat?: CoachNoteRepeat | null;
+    /** Таблицы-блоки заметки. */
+    tables?: CoachNoteTable[];
     /** Важность: `low`/`normal`/`high` (по умолчанию `normal`). */
     priority?: CoachNotePriority;
     checklist?: CoachNoteChecklistItem[];
@@ -1174,10 +1407,15 @@ export function addCoachNote(
   const checklist = normalizeChecklist(input.checklist);
   const attachments = normalizeAttachments(input.attachments);
   const tags = normalizeNoteTags(input.tags);
+  const tables = normalizeNoteTables(input.tables);
   const dueAt = parseDueAt(input.dueAt);
-  if (!title && !body && checklist.length === 0 && attachments.length === 0) {
+  if (!title && !body && checklist.length === 0 && attachments.length === 0 && tables.length === 0) {
     return { store, note: null, error: 'empty' };
   }
+  const reminders = dueAt
+    ? normalizeNoteRemindTimes([...(Array.isArray(input.remindTimes) ? input.remindTimes : []), input.remindTime])
+    : [];
+  const repeat = dueAt ? normalizeNoteRepeat(input.repeat) : null;
   // лимит считает только живые заметки: корзина не мешает добавить новую
   if (countLiveCoachNotes(store) >= COACH_NOTES_MAX) return { store, note: null, error: 'limit' };
   const now = opts.now ?? nowIso();
@@ -1194,8 +1432,11 @@ export function addCoachNote(
     pinned: input.pinned === true,
     dueAt,
     folderId: normalizeNoteFolderId(input.folderId),
-    // Без срока напоминание не имеет смысла — молча отбрасываем.
-    remindTime: dueAt ? normalizeRemindTime(input.remindTime) : null,
+    // Без срока напоминание/повтор не имеют смысла — молча отбрасываем.
+    remindTime: reminders[0] ?? null,
+    ...(reminders.length > 1 ? { remindTimes: reminders } : {}),
+    ...(repeat ? { repeat } : {}),
+    ...(tables.length ? { tables } : {}),
     priority: parsePriority(input.priority),
     createdAt: now,
     updatedAt: now,
@@ -1226,6 +1467,16 @@ export function updateCoachNote(
      * напоминание игнорируется/сбрасывается в null.
      */
     remindTime?: string | null;
+    /**
+     * Все времена напоминаний `HH:MM` (1–3; `undefined` — не менять). Вместе
+     * с `remindTime` объединяются, сортируются и дедуплицируются; основное
+     * `remindTime` становится первым. Пустой список очищает напоминания.
+     */
+    remindTimes?: string[];
+    /** Повтор заметки (`null` — не повторять; `undefined` — не менять). */
+    repeat?: CoachNoteRepeat | null;
+    /** Таблицы заметки (`undefined` — не менять). */
+    tables?: CoachNoteTable[];
     /** Приоритет: `low`/`normal`/`high` (`undefined` — не менять). */
     priority?: CoachNotePriority;
     checklist?: CoachNoteChecklistItem[];
@@ -1248,21 +1499,42 @@ export function updateCoachNote(
   const attachments =
     patch.attachments === undefined ? normalizeAttachments(prev.attachments) : normalizeAttachments(patch.attachments);
   const tags = patch.tags === undefined ? normalizeNoteTags(prev.tags) : normalizeNoteTags(patch.tags);
-  // пустая заметка — мусор, не сохраняем (но вложение без текста — валидная заметка)
-  if (!title && !body && checklist.length === 0 && attachments.length === 0) return store;
+  const tables = patch.tables === undefined ? normalizeNoteTables(prev.tables) : normalizeNoteTables(patch.tables);
+  // пустая заметка — мусор, не сохраняем (вложение/таблица без текста — валидная заметка)
+  if (!title && !body && checklist.length === 0 && attachments.length === 0 && tables.length === 0) return store;
   const dueAt = patch.dueAt === undefined ? parseDueAt(prev.dueAt) : parseDueAt(patch.dueAt);
   const folderId =
     patch.folderId === undefined ? normalizeNoteFolderId(prev.folderId) : normalizeNoteFolderId(patch.folderId);
-  // Напоминание живёт только при валидном сроке: сняли/испортили срок — снимаем и время.
-  const remindTime =
-    dueAt === null
-      ? null
-      : patch.remindTime === undefined
-        ? normalizeRemindTime(prev.remindTime)
-        : normalizeRemindTime(patch.remindTime);
+  // Напоминания живут только при валидном сроке: сняли/испортили срок — снимаем и времена.
+  let reminders: string[] = [];
+  if (dueAt !== null) {
+    if (patch.remindTimes !== undefined || patch.remindTime !== undefined) {
+      const rawTimes: unknown[] = [];
+      if (patch.remindTimes !== undefined) {
+        if (Array.isArray(patch.remindTimes)) rawTimes.push(...patch.remindTimes);
+      }
+      if (patch.remindTime !== undefined) rawTimes.push(patch.remindTime);
+      reminders = normalizeNoteRemindTimes(rawTimes);
+    } else {
+      reminders = normalizeNoteRemindTimes([
+        ...(Array.isArray(prev.remindTimes) ? prev.remindTimes : []),
+        prev.remindTime,
+      ]);
+    }
+  }
+  const remindTime = reminders[0] ?? null;
+  const remindTimes = reminders.length > 1 ? reminders : undefined;
+  const repeatSource = patch.repeat === undefined ? prev.repeat : patch.repeat;
+  const repeat = dueAt !== null ? normalizeNoteRepeat(repeatSource) : null;
   const prevLocked = prev.locked === true;
   const locked = patch.locked === undefined ? prevLocked : patch.locked === true;
-  const { locked: _prevLocked, ...prevRest } = prev;
+  const {
+    locked: _prevLocked,
+    remindTimes: _prevRemindTimes,
+    tables: _prevTables,
+    repeat: _prevRepeat,
+    ...prevRest
+  } = prev;
   const items = [...store.items];
   items[idx] = {
     ...prevRest,
@@ -1274,6 +1546,9 @@ export function updateCoachNote(
     dueAt,
     folderId,
     remindTime,
+    ...(remindTimes ? { remindTimes } : {}),
+    ...(repeat ? { repeat } : {}),
+    ...(tables.length ? { tables } : {}),
     priority: patch.priority === undefined ? prev.priority : parsePriority(patch.priority),
     checklist,
     attachments,
@@ -1655,6 +1930,9 @@ export function duplicateCoachNote(store: CoachNotesStore, id: string, opts: { n
     id: `a_${dupId}_${i + 1}`,
   }));
   const dueAt = parseDueAt(n.dueAt);
+  const reminders = dueAt ? coachNoteReminders(n) : [];
+  const repeat = dueAt ? normalizeNoteRepeat(n.repeat) : null;
+  const tables = normalizeNoteTables(n.tables);
   const note: CoachNote = {
     id: dupId,
     title: text(n.title, COACH_NOTE_TITLE_MAX),
@@ -1664,7 +1942,10 @@ export function duplicateCoachNote(store: CoachNotesStore, id: string, opts: { n
     pinned: false,
     dueAt,
     folderId: normalizeNoteFolderId(n.folderId),
-    remindTime: dueAt ? normalizeRemindTime(n.remindTime) : null,
+    remindTime: reminders[0] ?? null,
+    ...(reminders.length > 1 ? { remindTimes: reminders } : {}),
+    ...(repeat ? { repeat } : {}),
+    ...(tables.length ? { tables } : {}),
     priority: parsePriority(n.priority),
     createdAt: now,
     updatedAt: now,
@@ -1901,7 +2182,10 @@ export function buildNotesExportJson(
     .filter((n) => !isCoachNoteDeleted(n))
     .map((n) => {
       const dueAt = parseDueAt(n.dueAt);
-      const { locked: rawLocked, ...rest } = n;
+      const reminders = dueAt ? coachNoteReminders(n) : [];
+      const tables = normalizeNoteTables(n.tables);
+      const repeat = dueAt ? normalizeNoteRepeat(n.repeat) : null;
+      const { locked: rawLocked, remindTimes: _rawRemindTimes, tables: _rawTables, repeat: _rawRepeat, ...rest } = n;
       return {
         ...rest,
         ...(rawLocked === true ? { locked: true } : {}),
@@ -1910,7 +2194,10 @@ export function buildNotesExportJson(
         tags: noteTags(n),
         attachments: noteAttachments(n).map((a) => ({ ...a })),
         folderId: normalizeNoteFolderId(n.folderId),
-        remindTime: dueAt ? normalizeRemindTime(n.remindTime) : null,
+        remindTime: reminders[0] ?? null,
+        ...(reminders.length > 1 ? { remindTimes: reminders } : {}),
+        ...(tables.length ? { tables } : {}),
+        ...(repeat ? { repeat } : {}),
       };
     });
   const file: CoachNotesExportFile = {
@@ -1970,8 +2257,12 @@ export function buildNotesMarkdown(
     if (tags.length > 0) meta.push(`Теги: ${tags.map((t) => `#${escapeMdInline(t)}`).join(' ')}`);
     const dueAt = parseDueAt(n.dueAt);
     if (dueAt) meta.push(`Срок: ${dueAt}`);
-    const remindTime = dueAt ? normalizeRemindTime(n.remindTime) : null;
-    if (remindTime) meta.push(`Напоминание: ${remindTime}`);
+    const remindTimes = dueAt ? coachNoteReminders(n) : [];
+    if (remindTimes.length > 0) meta.push(`Напоминание: ${remindTimes.join(', ')}`);
+    const repeat = dueAt ? normalizeNoteRepeat(n.repeat) : null;
+    if (repeat) {
+      meta.push(`Повтор: ${repeat === 'daily' ? 'ежедневно' : repeat === 'weekly' ? 'еженедельно' : 'ежемесячно'}`);
+    }
     if (n.priority === 'high') meta.push('Приоритет: высокий');
     else if (n.priority === 'low') meta.push('Приоритет: низкий');
     if (meta.length > 0) lines.push(meta.join(' · '), '');
@@ -1982,6 +2273,14 @@ export function buildNotesMarkdown(
     }
     const body = n.body.trim();
     if (body) lines.push(body, '');
+    for (const table of normalizeNoteTables(n.tables)) {
+      const mdRow = (cells: string[]): string =>
+        `| ${cells.map((c) => escapeMdInline(c).replace(/\r?\n/g, ' ') || ' ').join(' | ')} |`;
+      lines.push(mdRow(table.header));
+      lines.push(`| ${table.header.map(() => '---').join(' | ')} |`);
+      for (const row of table.rows) lines.push(mdRow(row));
+      lines.push('');
+    }
     const atts = noteAttachments(n);
     if (atts.length > 0) {
       const kindLabel = (kind: CoachNoteAttachmentKind): string =>
@@ -2077,6 +2376,9 @@ function noteImportFingerprint(n: CoachNote): string {
     normalizeNoteFolderId(n.folderId),
     dueAt ? normalizeRemindTime(n.remindTime) : null,
     n.locked === true,
+    normalizeNoteTables(n.tables),
+    dueAt ? coachNoteReminders(n) : [],
+    dueAt ? normalizeNoteRepeat(n.repeat) : null,
   ]);
 }
 
@@ -2139,13 +2441,25 @@ export function mergeCoachNotesImport(
   const normalizeIncomingNote = (raw: CoachNote): CoachNote => {
     const dueAt = parseDueAt(raw.dueAt);
     const locked = raw.locked === true;
-    const { locked: _rawLocked, ...rawRest } = raw;
+    const reminders = dueAt ? coachNoteReminders(raw) : [];
+    const tables = normalizeNoteTables(raw.tables);
+    const repeat = dueAt ? normalizeNoteRepeat(raw.repeat) : null;
+    const {
+      locked: _rawLocked,
+      remindTimes: _rawRemindTimes,
+      tables: _rawTables,
+      repeat: _rawRepeat,
+      ...rawRest
+    } = raw;
     return {
       ...rawRest,
       ...(locked ? { locked: true } : {}),
       dueAt,
       folderId: resolveIncomingFolderId(raw.folderId),
-      remindTime: dueAt ? normalizeRemindTime(raw.remindTime) : null,
+      remindTime: reminders[0] ?? null,
+      ...(reminders.length > 1 ? { remindTimes: reminders } : {}),
+      ...(tables.length ? { tables } : {}),
+      ...(repeat ? { repeat } : {}),
       checklist: normalizeChecklist(raw.checklist),
       tags: noteTags(raw),
     };
@@ -2222,6 +2536,9 @@ const NOTE_REBASE_FIELDS = [
   'dueAt',
   'folderId',
   'remindTime',
+  'remindTimes',
+  'repeat',
+  'tables',
   'priority',
   'createdAt',
   'updatedAt',
@@ -2253,9 +2570,28 @@ function mergeRebasedNote(base: CoachNote, next: CoachNote, latest: CoachNote): 
     if (localValue === undefined) delete out[field];
     else out[field] = localValue;
   }
-  // Инвариант: remindTime существует только при валидном dueAt. Иначе конфликт
+  // Инварианты: напоминания/повтор существуют только при валидном dueAt, а
+  // remindTime — первое из отсортированного списка времен. Иначе конфликт
   // «локально очистил дату / внешне добавил время» оставлял бы время без даты.
-  if (!parseDueAt(out.dueAt)) out.remindTime = null;
+  if (!parseDueAt(out.dueAt)) {
+    out.remindTime = null;
+    delete out.remindTimes;
+    delete out.repeat;
+  } else {
+    const reminders = normalizeNoteRemindTimes([
+      ...(Array.isArray(out.remindTimes) ? (out.remindTimes as unknown[]) : []),
+      typeof out.remindTime === 'string' ? out.remindTime : null,
+    ]);
+    out.remindTime = reminders[0] ?? null;
+    if (reminders.length > 1) out.remindTimes = reminders;
+    else delete out.remindTimes;
+    const repeat = normalizeNoteRepeat(out.repeat);
+    if (repeat) out.repeat = repeat;
+    else delete out.repeat;
+  }
+  const tables = normalizeNoteTables(out.tables);
+  if (tables.length > 0) out.tables = tables;
+  else delete out.tables;
   return out as unknown as CoachNote;
 }
 

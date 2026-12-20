@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { colors, withAlpha } from '../../ui';
+import { formatProfileDate, pick, tr, useLocale } from '../../profile-i18n';
 import { NativeIcon } from '../../../../native/NativeIcons';
 import { AddHealthModal, PAIN_TRIGGERS } from '../../health-diary-modal';
 import {
@@ -511,12 +512,15 @@ const FieldGroup: React.FC<{ title: string; color?: string; children: React.Reac
   title,
   color = colors.primary,
   children,
-}) => (
-  <section style={{ ...card, marginBottom: 10, borderColor: `${withAlpha(color, '55')}` }}>
-    <h3 style={{ margin: '0 0 9px', fontSize: 13, color }}>{title}</h3>
-    {children}
-  </section>
-);
+}) => {
+  const locale = useLocale();
+  return (
+    <section style={{ ...card, marginBottom: 10, borderColor: `${withAlpha(color, '55')}` }}>
+      <h3 style={{ margin: '0 0 9px', fontSize: 13, color }}>{tr(locale, title)}</h3>
+      {children}
+    </section>
+  );
+};
 
 const ToggleGrid: React.FC<{
   items: readonly { id: string; label: string }[];
@@ -554,6 +558,8 @@ const EntryEditor: React.FC<{
   onCancel: () => void;
   onSave: (draft: EntryDraft) => boolean | void;
 }> = ({ entry, onCancel, onSave }) => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   const [draft, setDraft] = useState<EntryDraft>(() =>
     entry
       ? clone({
@@ -696,14 +702,14 @@ const EntryEditor: React.FC<{
         onClick={(e) => e.stopPropagation()}
       >
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <b>{entry ? '✏️ Изменить запись здоровья' : '🩺 Запись здоровья'}</b>
-          <button style={button} onClick={onCancel} aria-label="Закрыть" data-dialog-close>
+          <b>{entry ? L('✏️ Изменить запись здоровья') : L('🩺 Запись здоровья')}</b>
+          <button style={button} onClick={onCancel} aria-label={L('Закрыть')} data-dialog-close>
             ✕
           </button>
         </header>
         <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr', gap: 8, marginBottom: 10 }}>
           <label>
-            Дата
+            {L('Дата')}
             <input
               type="date"
               max={todayIso()}
@@ -713,11 +719,11 @@ const EntryEditor: React.FC<{
             />
           </label>
           <label>
-            Заметка
+            {L('Заметка')}
             <input
               value={draft.notes || ''}
               onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))}
-              placeholder="Триггеры, лечение, наблюдения"
+              placeholder={L('Триггеры, лечение, наблюдения')}
               style={input}
             />
           </label>
@@ -813,7 +819,7 @@ const EntryEditor: React.FC<{
             }}
           >
             <div style={{ fontSize: 11.5, fontWeight: 700, color: 'rgba(255,255,255,0.65)', marginBottom: 8 }}>
-              Нажмите на часть тела — VAS 0–10
+              {L('Нажмите на часть тела — VAS 0–10')}
             </div>
             <PainZone3D
               zones={painZones}
@@ -946,7 +952,9 @@ const EntryEditor: React.FC<{
             onChange={(id) => updateMap('neuro', id)}
             color="#ef4444"
           />
-          <div style={{ marginTop: 7, fontSize: 11 }}>Отмечено: {score(neuroValues)}/10</div>
+          <div style={{ marginTop: 7, fontSize: 11 }}>
+            {pick(locale, `Отмечено: ${score(neuroValues)}/10`, `Marked: ${score(neuroValues)}/10`)}
+          </div>
         </FieldGroup>
         <FieldGroup title="Акне по зонам" color="#f97316">
           <div style={{ display: 'grid', gap: 6 }}>
@@ -980,7 +988,9 @@ const EntryEditor: React.FC<{
             onChange={(id) => updateMap('hemato', id)}
             color="#3b82f6"
           />
-          <div style={{ marginTop: 7, fontSize: 11 }}>Отмечено: {score(hematoValues)}/8</div>
+          <div style={{ marginTop: 7, fontSize: 11 }}>
+            {pick(locale, `Отмечено: ${score(hematoValues)}/8`, `Marked: ${score(hematoValues)}/8`)}
+          </div>
         </FieldGroup>
         <div style={{ display: 'flex', gap: 8 }}>
           <button
@@ -990,7 +1000,7 @@ const EntryEditor: React.FC<{
               onCancel();
             }}
           >
-            Отмена
+            {L('Отмена')}
           </button>
           <button
             disabled={!valid}
@@ -1006,7 +1016,7 @@ const EntryEditor: React.FC<{
               if (onSave(draft) !== false) clearEditDraft();
             }}
           >
-            Сохранить
+            {L('Сохранить')}
           </button>
         </div>
       </div>
@@ -1015,6 +1025,8 @@ const EntryEditor: React.FC<{
 };
 
 const ArchiveModal: React.FC<{ entries: UnifiedHealthEntry[]; onClose: () => void }> = ({ entries, onClose }) => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -1063,7 +1075,7 @@ const ArchiveModal: React.FC<{ entries: UnifiedHealthEntry[]; onClose: () => voi
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Архив дневника здоровья"
+        aria-label={L('Архив дневника здоровья')}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         style={{
@@ -1081,27 +1093,37 @@ const ArchiveModal: React.FC<{ entries: UnifiedHealthEntry[]; onClose: () => voi
         <header
           style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}
         >
-          <b>🗄 Архив дневника здоровья</b>
+          <b>{L('🗄 Архив дневника здоровья')}</b>
           <button
             type="button"
             style={{ ...button, minWidth: 44, minHeight: 44 }}
             onClick={onClose}
-            aria-label="Закрыть архив"
+            aria-label={L('Закрыть архив')}
             data-archive-close
           >
             ✕
           </button>
         </header>
         <p style={{ margin: '0 0 10px', fontSize: 12, color: colors.textMuted }}>
-          Записей в архиве: {entries.length}. Сюда попадают записи старше лимита {UNIFIED_HEALTH_CAP} (самые новые
-          остаются в дневнике).
+          {pick(
+            locale,
+            `Записей в архиве: ${entries.length}. Сюда попадают записи старше лимита ${UNIFIED_HEALTH_CAP} (самые новые остаются в дневнике).`,
+            `Archive entries: ${entries.length}. Entries older than the limit of ${UNIFIED_HEALTH_CAP} move here (the newest stay in the diary).`,
+          )}
         </p>
         {entries.length === 0 ? (
           <p style={{ margin: 0, fontSize: 13, color: colors.textMuted }}>
-            Архив пуст — записей старше лимита {UNIFIED_HEALTH_CAP} нет.
+            {pick(
+              locale,
+              `Архив пуст — записей старше лимита ${UNIFIED_HEALTH_CAP} нет.`,
+              `Archive is empty — no entries older than the limit of ${UNIFIED_HEALTH_CAP}.`,
+            )}
           </p>
         ) : (
-          <ul aria-label="Записи архива" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+          <ul
+            aria-label={L('Записи архива')}
+            style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}
+          >
             {entries.map((entry, index) => (
               <li
                 key={`${entry.id || ''}-${entry.date}-${index}`}
@@ -1134,6 +1156,8 @@ const ArchiveModal: React.FC<{ entries: UnifiedHealthEntry[]; onClose: () => voi
 };
 
 const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataChange, onNavigate }) => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   const { confirm } = useConfirmDialog();
   const [rows, setRows] = useState<UnifiedHealthEntry[]>([]);
   const [addOpen, setAddOpen] = useState(false);
@@ -1687,7 +1711,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
       className="health-window diary-scrollbar"
       role="dialog"
       aria-modal="true"
-      aria-label="Дневник здоровья"
+      aria-label={L('Дневник здоровья')}
       tabIndex={-1}
       style={{
         position: 'fixed',
@@ -1723,7 +1747,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
         accent={ACCENT}
         title={
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <NativeIcon name="cross" size={18} /> Здоровье
+            <NativeIcon name="cross" size={18} /> {L('Здоровье')}
           </span>
         }
         count={rows.length}
@@ -1753,7 +1777,10 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
           </div>
         }
         exportActions={[
-          { label: `🗄 Архив (${archivedCount})`, onClick: () => setArchiveOpen(true) },
+          {
+            label: pick(locale, `🗄 Архив (${archivedCount})`, `🗄 Archive (${archivedCount})`),
+            onClick: () => setArchiveOpen(true),
+          },
           { label: '📥 CSV-файл', onClick: exportCsv },
           { label: isNativeApp() ? '🖨 Печать / HTML' : '🖨 Печать / PDF', onClick: printPdf },
           { label: '📄 Отчёт TXT', onClick: exportReport },
@@ -1793,7 +1820,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
               onClick={() => setSubTab(id)}
               aria-pressed={subTab === id}
             >
-              {label}
+              {L(label)}
             </button>
           ))}
         </div>
@@ -1838,7 +1865,10 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                   gap: 6,
                 }}
               >
-                <b>🧭 План улучшений · {new Date(plan.generatedAt).toLocaleDateString('ru-RU')}</b>
+                <b>
+                  {pick(locale, '🧭 План улучшений', '🧭 Improvement plan')} ·{' '}
+                  {formatProfileDate(plan.generatedAt, locale)}
+                </b>
                 <span style={{ color: colors.textMuted, fontSize: 11 }}>{plan.summary.verdict}</span>
               </div>
               {plan.recommendations.length > 0 && (
@@ -1854,7 +1884,11 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                     }}
                   >
                     <span>
-                      ✅ Выполнено: {doneCount} из {plan.recommendations.length}
+                      {pick(
+                        locale,
+                        `✅ Выполнено: ${doneCount} из ${plan.recommendations.length}`,
+                        `✅ Done: ${doneCount} of ${plan.recommendations.length}`,
+                      )}
                     </span>
                     <span>
                       <b style={{ color: '#fff' }}>{planProgressPct}%</b>
@@ -1907,15 +1941,15 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                   </span>
                 ))}
                 <button style={button} onClick={exportPlan}>
-                  📄 Экспорт плана
+                  {L('📄 Экспорт плана')}
                 </button>
                 <button style={button} onClick={regeneratePlan}>
-                  🔄 Перегенерировать
+                  {L('🔄 Перегенерировать')}
                 </button>
               </div>
               {plan.recommendations.length === 0 ? (
                 <p style={{ color: colors.textMuted, fontSize: 12 }}>
-                  Данных недостаточно — добавьте записи в дневник.
+                  {L('Данных недостаточно — добавьте записи в дневник.')}
                 </p>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -2405,7 +2439,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                     setPage(1);
                   }}
                 >
-                  {r === 'all' ? 'Всё время' : `${r} дней`}
+                  {r === 'all' ? L('Всё время') : pick(locale, `${r} дней`, `${r} days`)}
                 </button>
               ))}
               <div style={{ position: 'relative', flex: 1, minWidth: 180, display: 'flex', alignItems: 'center' }}>
@@ -2415,8 +2449,8 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                     setQuery(e.target.value);
                     setPage(1);
                   }}
-                  placeholder="🔍 Поиск по дате/показателю"
-                  aria-label="Поиск по дневнику здоровья"
+                  placeholder={L('🔍 Поиск по дате/показателю')}
+                  aria-label={L('Поиск по дневнику здоровья')}
                   style={{ ...input, flex: 1, paddingRight: query ? 48 : undefined }}
                 />
                 {query && (
@@ -2425,7 +2459,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                       setQuery('');
                       setPage(1);
                     }}
-                    aria-label="Очистить поиск"
+                    aria-label={L('Очистить поиск')}
                     style={{
                       position: 'absolute',
                       right: 7,
@@ -2452,12 +2486,14 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                 style={chip(ACCENT)}
                 onClick={() => setSort({ key: 'date', dir: sort.dir === 'asc' ? 'desc' : 'asc' })}
               >
-                ↕ Дата
+                {L('↕ Дата')}
               </button>
             </div>
           </section>
           <section style={{ ...card, overflowX: 'auto' }}>
-            <h3 style={{ marginTop: 0 }}>Последние записи ({pageData.total})</h3>
+            <h3 style={{ marginTop: 0 }}>
+              {L('Последние записи')} ({pageData.total})
+            </h3>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
@@ -2476,7 +2512,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                     'Действия',
                   ].map((h) => (
                     <th key={h} style={{ ...tableTh, cursor: 'default' }}>
-                      {h}
+                      {L(h)}
                     </th>
                   ))}
                 </tr>
@@ -2487,7 +2523,9 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                   if (!row) return null;
                   return (
                     <tr key={row.id}>
-                      <td style={tableTd}>{row.date}</td>
+                      <td style={tableTd}>
+                        {locale === 'en' ? formatProfileDate(row.date, 'en') || row.date : row.date}
+                      </td>
                       <td style={tableTd}>
                         {row.pain?.totalScore || 0}/${PAIN_MAX}
                       </td>
@@ -2510,7 +2548,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                         <button
                           style={{ ...button, minHeight: 44, minWidth: 44, padding: '6px 10px' }}
                           onClick={() => setEdit(row)}
-                          aria-label="Редактировать запись"
+                          aria-label={L('Редактировать запись')}
                         >
                           ✏️
                         </button>{' '}
@@ -2525,9 +2563,9 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                           }}
                           onClick={() => {
                             void confirm({
-                              title: 'Удалить запись?',
-                              message: `Удалить запись ${row.date}?`,
-                              confirmLabel: 'Удалить',
+                              title: pick(locale, 'Удалить запись?', 'Delete entry?'),
+                              message: pick(locale, `Удалить запись ${row.date}?`, `Delete entry ${row.date}?`),
+                              confirmLabel: pick(locale, 'Удалить', 'Delete'),
                               danger: true,
                             }).then((ok) => {
                               if (!ok) return;
@@ -2560,7 +2598,13 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
               }}
             >
               <span>
-                {pageData.total ? `${pageData.pageStart + 1}–${pageData.pageEnd} из ${pageData.total}` : 'Нет записей'}
+                {pageData.total
+                  ? pick(
+                      locale,
+                      `${pageData.pageStart + 1}–${pageData.pageEnd} из ${pageData.total}`,
+                      `${pageData.pageStart + 1}–${pageData.pageEnd} of ${pageData.total}`,
+                    )
+                  : pick(locale, 'Нет записей', 'No entries')}
               </span>
               <span>
                 <button style={button} onClick={() => setPage(Math.max(1, page - 1))}>
@@ -2575,7 +2619,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
           </section>
           {rows.length > 0 && (
             <section style={{ ...card, marginTop: 12 }}>
-              <b>🕘 Последние записи</b>
+              <b>{pick(locale, '🕘 Последние записи', '🕘 Recent entries')}</b>
               {rows.slice(0, 3).map((row) => (
                 <div key={`latest-${row.id}`} style={{ marginTop: 7, fontSize: 12, color: colors.textMuted }}>
                   {row.date}: боль {row.pain?.totalScore || 0}/${PAIN_MAX} · симптомов {row.symptoms.length} · нейро{' '}
@@ -2600,10 +2644,10 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
               }}
             >
               <b style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <NativeIcon name="target" size={13} /> Карта зон боли · 3D
+                <NativeIcon name="target" size={13} /> {L('Карта зон боли · 3D')}
               </b>
               <span style={{ color: colors.textMuted, fontSize: 11 }}>
-                Клик по части тела — анализ зоны · Вращайте модель · Σ {score(mapZones)}/{PAIN_MAX}
+                {L('Клик по части тела — анализ зоны · Вращайте модель')} · Σ {score(mapZones)}/{PAIN_MAX}
               </span>
             </div>
             <PainZone3D
@@ -2628,7 +2672,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                 }}
                 onClick={savePainZones}
               >
-                <NativeIcon name="check" size={13} /> Сохранить в запись за сегодня
+                <NativeIcon name="check" size={13} /> {L('Сохранить в запись за сегодня')}
               </button>
               <button
                 style={{ ...button, display: 'inline-flex', alignItems: 'center', gap: 6 }}
@@ -2639,7 +2683,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                   setMapZones(cleared);
                 }}
               >
-                <NativeIcon name="trash" size={13} /> Очистить
+                <NativeIcon name="trash" size={13} /> {L('Очистить')}
               </button>
               <button
                 style={button}
@@ -2648,7 +2692,7 @@ const HealthDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataCha
                   setMapZones(rows[0]?.pain?.zones || {});
                 }}
               >
-                📋 Из последней записи
+                {pick(locale, '📋 Из последней записи', '📋 From last entry')}
               </button>
             </div>
           </section>

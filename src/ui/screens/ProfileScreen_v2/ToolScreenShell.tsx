@@ -9,6 +9,7 @@
 import React from 'react';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
+import { tr, useLocale } from './profile-i18n';
 
 export interface ToolScreenShellProps {
   title: string;
@@ -30,6 +31,7 @@ export const ToolScreenShell: React.FC<ToolScreenShellProps> = ({
   testId,
   children,
 }) => {
+  const locale = useLocale();
   useAndroidBackHandler(!!onBack, () => onBack?.());
 
   return (
@@ -66,7 +68,7 @@ export const ToolScreenShell: React.FC<ToolScreenShellProps> = ({
           <button
             type="button"
             onClick={onBack}
-            aria-label="Назад"
+            aria-label={tr(locale, 'Назад')}
             style={{
               padding: 0,
               cursor: 'pointer',

@@ -8,6 +8,7 @@
  */
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { colors, inputStyle, withAlpha } from './ui';
+import { formatProfileDate, pick, tr, useLocale, type Locale } from './profile-i18n';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { ReportsScreen, type ReportArchiveSnapshot } from '../ReportsScreen';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
@@ -173,8 +174,9 @@ export function reportDateIso(rep: StoredReport): string {
   return '';
 }
 
-function formatReportDate(rep: StoredReport): string {
+function formatReportDate(rep: StoredReport, locale: Locale = 'ru'): string {
   const iso = reportDateIso(rep);
+  if (locale === 'en') return iso ? formatProfileDate(iso, 'en') : '';
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (m) return `${m[3]}.${m[2]}.${m[1]}`;
   return '';
@@ -402,6 +404,8 @@ export const ProfileReportsTab: React.FC<{
   onNavigate?: (screen: string) => void;
   initialView?: ReportsView;
 }> = ({ onNavigate, initialView }) => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   const [view, setView] = useState<ReportsView>(initialView || 'comprehensive');
   const [archiveVersion, setArchiveVersion] = useState(0);
   const [preview, setPreview] = useState<{
@@ -517,16 +521,16 @@ export const ProfileReportsTab: React.FC<{
     return REPORT_SOURCES.map((src) => {
       const list = readReportEntries(src);
       const last = list[0];
-      return { src, count: list.length, lastDate: last ? formatReportDate(last) : '' };
+      return { src, count: list.length, lastDate: last ? formatReportDate(last, locale) : '' };
     });
-  }, [view, archiveVersion]);
+  }, [view, archiveVersion, locale]);
 
   const archiveEntries = useMemo<ReportArchiveEntry[]>(() => {
     if (view !== 'archive') return [];
     return REPORT_SOURCES.flatMap((src): ReportArchiveEntry[] =>
       readReportEntries(src).map((rep, i) => {
         const snapshot = readReportSnapshot(rep);
-        const dateLabel = formatReportDate(rep);
+        const dateLabel = formatReportDate(rep, locale);
         const template = resolveArchiveEntryTemplate(rep, src, snapshot);
         const templateLabel = template ? reportTemplateLabel(template) : '';
         return {
@@ -541,7 +545,7 @@ export const ProfileReportsTab: React.FC<{
         };
       }),
     ).sort((a, b) => reportDateIso(b.rep).localeCompare(reportDateIso(a.rep)));
-  }, [view, archiveVersion]);
+  }, [view, archiveVersion, locale]);
 
   const filteredArchiveEntries = useMemo(() => {
     const q = archiveSearch.trim().toLowerCase();
@@ -614,7 +618,7 @@ export const ProfileReportsTab: React.FC<{
           borderRadius: 16,
         }}
         role="tablist"
-        aria-label="Разделы отчётов"
+        aria-label={L('Разделы отчётов')}
       >
         {VIEW_TABS.map((t) => (
           <button
@@ -654,7 +658,7 @@ export const ProfileReportsTab: React.FC<{
             >
               <NativeIcon name={t.icon} size={13} />
             </span>
-            {t.label}
+            {L(t.label)}
           </button>
         ))}
       </div>
@@ -682,11 +686,12 @@ export const ProfileReportsTab: React.FC<{
             <span style={{ display: 'inline-flex', color: colors.teal }}>
               <NativeIcon name="grid" size={15} />
             </span>{' '}
-            Отчёты по блокам
+            {L('Отчёты по блокам')}
           </div>
           <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginBottom: 12, lineHeight: 1.5 }}>
-            Переход к страницам отчётов модулей: откроется именно отчёт с кнопкой генерации, а не главная страница
-            блока.
+            {L(
+              'Переход к страницам отчётов модулей: откроется именно отчёт с кнопкой генерации, а не главная страница блока.',
+            )}
           </div>
           <ul
             role="list"
@@ -700,7 +705,7 @@ export const ProfileReportsTab: React.FC<{
                     type="button"
                     onClick={() => onNavigate?.(src.target)}
                     className="profile-reports-item"
-                    aria-label={`Открыть ${src.label}`}
+                    aria-label={pick(locale, `Открыть ${src.label}`, `Open ${L(src.label)}`)}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -748,10 +753,10 @@ export const ProfileReportsTab: React.FC<{
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff', letterSpacing: '-0.1px' }}>
-                        {src.label}
+                        {L(src.label)}
                       </div>
                       <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.4 }}>
-                        {src.desc}
+                        {L(src.desc)}
                       </div>
                       <div
                         style={{
@@ -762,8 +767,12 @@ export const ProfileReportsTab: React.FC<{
                         }}
                       >
                         {count === 0
-                          ? 'Нет отчётов'
-                          : `${count} ${count === 1 ? 'отчёт' : count < 5 ? 'отчёта' : 'отчётов'}${lastDate ? ` · последний ${lastDate}` : ''}`}
+                          ? L('Нет отчётов')
+                          : pick(
+                              locale,
+                              `${count} ${count === 1 ? 'отчёт' : count < 5 ? 'отчёта' : 'отчётов'}${lastDate ? ` · последний ${lastDate}` : ''}`,
+                              `${count} ${count === 1 ? 'report' : 'reports'}${lastDate ? ` · last ${lastDate}` : ''}`,
+                            )}
                       </div>
                     </div>
                     <span
@@ -818,7 +827,7 @@ export const ProfileReportsTab: React.FC<{
               <span style={{ display: 'inline-flex', color: colors.orange }}>
                 <NativeIcon name="inbox" size={15} />
               </span>{' '}
-              Архив отчётов
+              {L('Архив отчётов')}
             </div>
             {archiveEntries.length > 0 && (
               <button
@@ -841,13 +850,14 @@ export const ProfileReportsTab: React.FC<{
                   flexShrink: 0,
                 }}
               >
-                Очистить архив
+                {L('Очистить архив')}
               </button>
             )}
           </div>
           <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginBottom: 12, lineHeight: 1.5 }}>
-            Сохранённые отчёты всех блоков. Отчёты со снимком открываются для просмотра; остальные ведут к странице
-            отчёта своего модуля. Любую запись можно удалить.
+            {L(
+              'Сохранённые отчёты всех блоков. Отчёты со снимком открываются для просмотра; остальные ведут к странице отчёта своего модуля. Любую запись можно удалить.',
+            )}
           </div>
           {archiveEntries.length > 0 && (
             <div style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -856,8 +866,8 @@ export const ProfileReportsTab: React.FC<{
                   type="search"
                   value={archiveSearch}
                   onChange={(e) => setArchiveSearch(e.target.value)}
-                  placeholder="Поиск: тип, название, дата (ДД.ММ.ГГГГ)"
-                  aria-label="Поиск по архиву отчётов"
+                  placeholder={L('Поиск: тип, название, дата (ДД.ММ.ГГГГ)')}
+                  aria-label={L('Поиск по архиву отчётов')}
                   style={{
                     ...inputStyle,
                     width: '100%',
@@ -870,7 +880,7 @@ export const ProfileReportsTab: React.FC<{
                   <button
                     type="button"
                     onClick={() => setArchiveSearch('')}
-                    aria-label="Очистить поиск по архиву"
+                    aria-label={L('Очистить поиск по архиву')}
                     style={{
                       position: 'absolute',
                       right: 6,
@@ -898,7 +908,7 @@ export const ProfileReportsTab: React.FC<{
               </div>
               <div
                 role="group"
-                aria-label="Фильтр по типу отчёта"
+                aria-label={L('Фильтр по типу отчёта')}
                 style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}
               >
                 <button
@@ -919,7 +929,7 @@ export const ProfileReportsTab: React.FC<{
                     color: typeFilter === 'all' ? '#fff' : 'rgba(255,255,255,0.7)',
                   }}
                 >
-                  Все
+                  {L('Все')}
                 </button>
                 {REPORT_SOURCES.map((src) => (
                   <button
@@ -941,7 +951,7 @@ export const ProfileReportsTab: React.FC<{
                       color: typeFilter === src.target ? '#fff' : 'rgba(255,255,255,0.7)',
                     }}
                   >
-                    {src.label}
+                    {L(src.label)}
                   </button>
                 ))}
               </div>
@@ -950,7 +960,7 @@ export const ProfileReportsTab: React.FC<{
           {confirmClear && (
             <div
               role="group"
-              aria-label="Подтверждение очистки архива"
+              aria-label={L('Подтверждение очистки архива')}
               style={{
                 marginBottom: 12,
                 padding: 12,
@@ -960,7 +970,7 @@ export const ProfileReportsTab: React.FC<{
               }}
             >
               <div style={{ fontSize: 12, color: '#fff', marginBottom: 10, lineHeight: 1.45 }}>
-                Удалить все сохранённые отчёты из архива? Это действие нельзя отменить.
+                {L('Удалить все сохранённые отчёты из архива? Это действие нельзя отменить.')}
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button
@@ -979,7 +989,7 @@ export const ProfileReportsTab: React.FC<{
                     cursor: 'pointer',
                   }}
                 >
-                  Отмена
+                  {L('Отмена')}
                 </button>
                 <button
                   type="button"
@@ -997,14 +1007,14 @@ export const ProfileReportsTab: React.FC<{
                     cursor: 'pointer',
                   }}
                 >
-                  Очистить
+                  {L('Очистить')}
                 </button>
               </div>
             </div>
           )}
           {archiveMessage && (
             <div role="status" style={{ fontSize: 11, color: 'rgba(255,255,255,0.65)', marginBottom: 10 }}>
-              {archiveMessage}
+              {L(archiveMessage)}
             </div>
           )}
           {archiveEntries.length === 0 ? (
@@ -1019,7 +1029,7 @@ export const ProfileReportsTab: React.FC<{
                 border: '1px dashed rgba(255,255,255,0.14)',
               }}
             >
-              📭 Архив отчётов пуст.
+              {L('📭 Архив отчётов пуст.')}
             </div>
           ) : filteredArchiveEntries.length === 0 ? (
             <div
@@ -1033,7 +1043,7 @@ export const ProfileReportsTab: React.FC<{
                 border: '1px dashed rgba(255,255,255,0.14)',
               }}
             >
-              <div>🔎 Ничего не найдено по фильтру.</div>
+              <div>{L('🔎 Ничего не найдено по фильтру.')}</div>
               <button
                 type="button"
                 onClick={() => {
@@ -1053,7 +1063,7 @@ export const ProfileReportsTab: React.FC<{
                   cursor: 'pointer',
                 }}
               >
-                Сбросить фильтр
+                {L('Сбросить фильтр')}
               </button>
             </div>
           ) : (
@@ -1071,7 +1081,7 @@ export const ProfileReportsTab: React.FC<{
                     {confirmingThis ? (
                       <div
                         role="group"
-                        aria-label="Подтверждение удаления отчёта"
+                        aria-label={L('Подтверждение удаления отчёта')}
                         style={{
                           padding: 12,
                           borderRadius: 14,
@@ -1080,8 +1090,11 @@ export const ProfileReportsTab: React.FC<{
                         }}
                       >
                         <div style={{ fontSize: 12, color: '#fff', marginBottom: 10, lineHeight: 1.45 }}>
-                          Удалить отчёт «{src.label}
-                          {dateLabel ? ` — ${dateLabel}` : ''}» из архива? Это действие нельзя отменить.
+                          {pick(
+                            locale,
+                            `Удалить отчёт «${src.label}${dateLabel ? ` — ${dateLabel}` : ''}» из архива? Это действие нельзя отменить.`,
+                            `Delete report «${L(src.label)}${dateLabel ? ` — ${dateLabel}` : ''}» from the archive? This action cannot be undone.`,
+                          )}
                         </div>
                         <div style={{ display: 'flex', gap: 8 }}>
                           <button
@@ -1100,7 +1113,7 @@ export const ProfileReportsTab: React.FC<{
                               cursor: 'pointer',
                             }}
                           >
-                            Отмена
+                            {L('Отмена')}
                           </button>
                           <button
                             type="button"
@@ -1118,7 +1131,7 @@ export const ProfileReportsTab: React.FC<{
                               cursor: 'pointer',
                             }}
                           >
-                            Удалить
+                            {L('Удалить')}
                           </button>
                         </div>
                       </div>
@@ -1127,7 +1140,11 @@ export const ProfileReportsTab: React.FC<{
                         <button
                           type="button"
                           onClick={(e) => openArchiveEntry(entry, e.currentTarget)}
-                          aria-label={`Открыть архив: ${src.label}${dateLabel ? ` — ${dateLabel}` : ''}`}
+                          aria-label={pick(
+                            locale,
+                            `Открыть архив: ${src.label}${dateLabel ? ` — ${dateLabel}` : ''}`,
+                            `Open archive: ${L(src.label)}${dateLabel ? ` — ${dateLabel}` : ''}`,
+                          )}
                           className="profile-reports-item"
                           style={{
                             flex: 1,
@@ -1153,7 +1170,7 @@ export const ProfileReportsTab: React.FC<{
                               flexWrap: 'wrap',
                             }}
                           >
-                            <span>{src.label}</span>
+                            <span>{L(src.label)}</span>
                             {templateLabel && template && (
                               <span
                                 className="profile-report-template-badge"
@@ -1181,8 +1198,8 @@ export const ProfileReportsTab: React.FC<{
                               fontVariantNumeric: 'tabular-nums',
                             }}
                           >
-                            {dateLabel || 'Архивный отчёт'}
-                            {hasSnapshot ? ' · 📄 снимок' : ''}
+                            {dateLabel || L('Архивный отчёт')}
+                            {hasSnapshot ? L(' · 📄 снимок') : ''}
                           </div>
                         </button>
                         <button
@@ -1192,7 +1209,11 @@ export const ProfileReportsTab: React.FC<{
                             setConfirmClear(false);
                             setPendingDelete(entry);
                           }}
-                          aria-label={`Удалить архив: ${src.label}${dateLabel ? ` — ${dateLabel}` : ''}`}
+                          aria-label={pick(
+                            locale,
+                            `Удалить архив: ${src.label}${dateLabel ? ` — ${dateLabel}` : ''}`,
+                            `Delete archive: ${L(src.label)}${dateLabel ? ` — ${dateLabel}` : ''}`,
+                          )}
                           style={{
                             width: 44,
                             minWidth: 44,
@@ -1243,7 +1264,7 @@ export const ProfileReportsTab: React.FC<{
             ref={previewDialogRef}
             role="dialog"
             aria-modal="true"
-            aria-label={preview.snapshot.title || preview.src.label}
+            aria-label={preview.snapshot.title || L(preview.src.label)}
             tabIndex={-1}
             style={{
               width: '100%',
@@ -1262,16 +1283,16 @@ export const ProfileReportsTab: React.FC<{
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ color: '#fff', fontWeight: 800, fontSize: 14 }}>
-                  {preview.snapshot.title || preview.src.label}
+                  {preview.snapshot.title || L(preview.src.label)}
                 </div>
                 <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: 11.5, marginTop: 4 }}>
                   {[
                     previewTemplate ? reportTemplateLabel(previewTemplate) : '',
                     preview.snapshot.period,
-                    formatReportDate(preview.rep),
+                    formatReportDate(preview.rep, locale),
                   ]
                     .filter(Boolean)
-                    .join(' · ') || preview.src.label}
+                    .join(' · ') || L(preview.src.label)}
                 </div>
               </div>
             </div>
@@ -1302,7 +1323,7 @@ export const ProfileReportsTab: React.FC<{
               </pre>
               {preview.snapshot.truncated && (
                 <div style={{ marginTop: 8, fontSize: 10.5, color: 'rgba(255,255,255,0.5)' }}>
-                  Снимок сокращён для экономии памяти устройства.
+                  {L('Снимок сокращён для экономии памяти устройства.')}
                 </div>
               )}
             </div>
@@ -1318,7 +1339,7 @@ export const ProfileReportsTab: React.FC<{
                       alignSelf: 'center',
                     }}
                   >
-                    Удалить отчёт из архива?
+                    {L('Удалить отчёт из архива?')}
                   </span>
                   <button
                     type="button"
@@ -1335,7 +1356,7 @@ export const ProfileReportsTab: React.FC<{
                       cursor: 'pointer',
                     }}
                   >
-                    Отмена
+                    {L('Отмена')}
                   </button>
                   <button
                     type="button"
@@ -1352,7 +1373,7 @@ export const ProfileReportsTab: React.FC<{
                       cursor: 'pointer',
                     }}
                   >
-                    Удалить навсегда
+                    {L('Удалить навсегда')}
                   </button>
                 </>
               ) : (
@@ -1372,7 +1393,7 @@ export const ProfileReportsTab: React.FC<{
                       cursor: 'pointer',
                     }}
                   >
-                    Удалить
+                    {L('Удалить')}
                   </button>
                   <button
                     ref={previewCloseRef}
@@ -1390,7 +1411,7 @@ export const ProfileReportsTab: React.FC<{
                       cursor: 'pointer',
                     }}
                   >
-                    Закрыть
+                    {L('Закрыть')}
                   </button>
                 </>
               )}

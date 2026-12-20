@@ -58,6 +58,8 @@ export interface OverlayChartProps {
   notes?: { date: string; text: string }[];
   rightAxis?: { min: number; max: number; label?: string; ticks?: number };
   onSwipeField?: (field: string) => void;
+  /** Подписи единиц для тултипа/цели (например, { weight: 'lb' }); пусто — как раньше. */
+  valueSuffixes?: Record<string, string>;
 }
 
 /* ── helpers ───────────────────────────────────────────────── */
@@ -75,7 +77,7 @@ interface TooltipState {
   x: number;
   y: number;
   date: string;
-  values: { field: string; color: string; value: number; label: string }[];
+  values: { field: string; color: string; value: number; label: string; suffix?: string }[];
 }
 
 const Tooltip = React.forwardRef<HTMLDivElement, TooltipState>(function Tooltip({ x, y, date, values }, ref) {
@@ -104,7 +106,10 @@ const Tooltip = React.forwardRef<HTMLDivElement, TooltipState>(function Tooltip(
         <div key={v.field} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
           <span style={{ width: 8, height: 8, borderRadius: 4, background: v.color, display: 'inline-block' }} />
           <span style={{ color: '#ffffff' }}>{v.label}:</span>
-          <b>{Number.isInteger(v.value) ? v.value : v.value.toFixed(1)}</b>
+          <b>
+            {Number.isInteger(v.value) ? v.value : v.value.toFixed(1)}
+            {v.suffix ? ` ${v.suffix}` : ''}
+          </b>
         </div>
       ))}
     </div>
@@ -138,6 +143,7 @@ export const OverlayChart: React.FC<OverlayChartProps> = ({
   notes,
   rightAxis,
   onSwipeField,
+  valueSuffixes,
 }) => {
   const svgRef = useRef<SVGSVGElement>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
@@ -236,7 +242,13 @@ export const OverlayChart: React.FC<OverlayChartProps> = ({
       .map((s) => {
         const pt = s.points[idx];
         if (!pt || !Number.isFinite(pt.value)) return null;
-        return { field: s.field, color: s.color, value: pt.value, label: FIELD_LABELS[s.field] || s.field };
+        return {
+          field: s.field,
+          color: s.color,
+          value: pt.value,
+          label: FIELD_LABELS[s.field] || s.field,
+          suffix: valueSuffixes?.[s.field],
+        };
       })
       .filter((v): v is NonNullable<typeof v> => v !== null);
     setHoverIdx(idx);
@@ -479,6 +491,7 @@ export const OverlayChart: React.FC<OverlayChartProps> = ({
             />
             <text x="578" y={yLeft(target) - 4} textAnchor="end" fill={colors.primary} fontSize="10">
               цель {target}
+              {valueSuffixes?.weight ? ` ${valueSuffixes.weight}` : ''}
             </text>
           </>
         )}

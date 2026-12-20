@@ -12,19 +12,21 @@ import { BodyRecompVelocity } from './BodyRecompVelocity';
 import { WaistHeightRatio } from './WaistHeightRatio';
 import { PhotoTimeline } from './PhotoTimeline';
 import { projectWeight } from '../../../../../engines/body-composition.engine';
+import { heightInputUnitLabel, type ProfileUnits } from '../../diary-units';
 
 interface WeightDiaryVisualsProps {
   rows: WeightEntry[];
   goal: number;
   heightCm?: number;
   sex?: 'male' | 'female';
+  units?: ProfileUnits;
 }
 
 const toScatter = (rows: WeightEntry[]) => {
   const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date));
   const len = sorted.length;
   return sorted
-    .filter(r => Number.isFinite(r.weight) && Number.isFinite(r.bodyFat))
+    .filter((r) => Number.isFinite(r.weight) && Number.isFinite(r.bodyFat))
     .map((r, i) => ({
       x: Number(r.weight),
       y: Number(r.bodyFat),
@@ -37,30 +39,37 @@ const toScatter = (rows: WeightEntry[]) => {
     }));
 };
 
-export const WeightDiaryVisuals: React.FC<WeightDiaryVisualsProps> = ({ rows, goal, heightCm, sex }) => {
+export const WeightDiaryVisuals: React.FC<WeightDiaryVisualsProps> = ({
+  rows,
+  goal,
+  heightCm,
+  sex,
+  units = 'metric',
+}) => {
   const scatter = useMemo(() => toScatter(rows), [rows]);
+  const lengthUnit = heightInputUnitLabel(units);
 
   const measurements = useMemo<Measurement[]>(() => {
     const latest = rows[0];
     if (!latest) return [];
     const items: Measurement[] = [
-      { field: 'waistCm', value: latest.waistCm, unit: 'см' },
-      { field: 'chestCm', value: latest.chestCm, unit: 'см' },
-      { field: 'hipCm', value: latest.hipCm, unit: 'см' },
-      { field: 'bicepCm', value: latest.bicepCm, unit: 'см' },
-      { field: 'bicepLeftCm', value: latest.bicepLeftCm, unit: 'см' },
-      { field: 'bicepRightCm', value: latest.bicepRightCm, unit: 'см' },
-      { field: 'thighCm', value: latest.thighCm, unit: 'см' },
-      { field: 'thighLeftCm', value: latest.thighLeftCm, unit: 'см' },
-      { field: 'thighRightCm', value: latest.thighRightCm, unit: 'см' },
-      { field: 'calfCm', value: latest.calfCm, unit: 'см' },
-      { field: 'calfLeftCm', value: latest.calfLeftCm, unit: 'см' },
-      { field: 'calfRightCm', value: latest.calfRightCm, unit: 'см' },
-      { field: 'neckCm', value: latest.neckCm, unit: 'см' },
-      { field: 'forearmCm', value: latest.forearmCm, unit: 'см' },
+      { field: 'waistCm', value: latest.waistCm, unit: lengthUnit },
+      { field: 'chestCm', value: latest.chestCm, unit: lengthUnit },
+      { field: 'hipCm', value: latest.hipCm, unit: lengthUnit },
+      { field: 'bicepCm', value: latest.bicepCm, unit: lengthUnit },
+      { field: 'bicepLeftCm', value: latest.bicepLeftCm, unit: lengthUnit },
+      { field: 'bicepRightCm', value: latest.bicepRightCm, unit: lengthUnit },
+      { field: 'thighCm', value: latest.thighCm, unit: lengthUnit },
+      { field: 'thighLeftCm', value: latest.thighLeftCm, unit: lengthUnit },
+      { field: 'thighRightCm', value: latest.thighRightCm, unit: lengthUnit },
+      { field: 'calfCm', value: latest.calfCm, unit: lengthUnit },
+      { field: 'calfLeftCm', value: latest.calfLeftCm, unit: lengthUnit },
+      { field: 'calfRightCm', value: latest.calfRightCm, unit: lengthUnit },
+      { field: 'neckCm', value: latest.neckCm, unit: lengthUnit },
+      { field: 'forearmCm', value: latest.forearmCm, unit: lengthUnit },
     ];
-    return items.filter(m => Number.isFinite(m.value as number));
-  }, [rows]);
+    return items.filter((m) => Number.isFinite(m.value as number));
+  }, [rows, lengthUnit]);
 
   const ratios = useMemo<Ratio[]>(() => {
     const latest = rows[0];
@@ -72,7 +81,8 @@ export const WeightDiaryVisuals: React.FC<WeightDiaryVisualsProps> = ({ rows, go
     const hip = w(latest.hipCm);
     const bicep = w(latest.bicepCm);
     const thigh = w(latest.thighCm);
-    const prev = (v: string | undefined) => (previous ? w(previous[v as keyof WeightEntry] as number | undefined) : null);
+    const prev = (v: string | undefined) =>
+      previous ? w(previous[v as keyof WeightEntry] as number | undefined) : null;
     const trend = (curr: number | null, prevVal: number | null): 'up' | 'down' | 'stable' => {
       if (curr === null || prevVal === null) return 'stable';
       const d = curr - prevVal;
@@ -84,22 +94,50 @@ export const WeightDiaryVisuals: React.FC<WeightDiaryVisualsProps> = ({ rows, go
       const v = +(waist / hip).toFixed(2);
       const prevV = prev('hipCm') && prev('waistCm') ? +(prev('waistCm')! / prev('hipCm')!).toFixed(2) : null;
       const ideal: [number, number] = sex === 'female' ? [0.7, 0.8] : [0.85, 0.95];
-      out.push({ id: 'waist-hip', label: 'Талия/Бёдра', value: v, ideal, trend: trend(v, prevV), delta: prevV !== null ? +(v - prevV).toFixed(2) : undefined });
+      out.push({
+        id: 'waist-hip',
+        label: 'Талия/Бёдра',
+        value: v,
+        ideal,
+        trend: trend(v, prevV),
+        delta: prevV !== null ? +(v - prevV).toFixed(2) : undefined,
+      });
     }
     if (chest && waist) {
       const v = +(chest / waist).toFixed(2);
       const prevV = prev('waistCm') && prev('chestCm') ? +(prev('chestCm')! / prev('waistCm')!).toFixed(2) : null;
-      out.push({ id: 'chest-waist', label: 'Грудь/Талия', value: v, ideal: [1.2, 1.6] as [number, number], trend: trend(v, prevV), delta: prevV !== null ? +(v - prevV).toFixed(2) : undefined });
+      out.push({
+        id: 'chest-waist',
+        label: 'Грудь/Талия',
+        value: v,
+        ideal: [1.2, 1.6] as [number, number],
+        trend: trend(v, prevV),
+        delta: prevV !== null ? +(v - prevV).toFixed(2) : undefined,
+      });
     }
     if (bicep && waist) {
       const v = +(bicep / waist).toFixed(2);
       const prevV = prev('waistCm') && prev('bicepCm') ? +(prev('bicepCm')! / prev('waistCm')!).toFixed(2) : null;
-      out.push({ id: 'bicep-waist', label: 'Бицепс/Талия', value: v, ideal: [0.35, 0.55] as [number, number], trend: trend(v, prevV), delta: prevV !== null ? +(v - prevV).toFixed(2) : undefined });
+      out.push({
+        id: 'bicep-waist',
+        label: 'Бицепс/Талия',
+        value: v,
+        ideal: [0.35, 0.55] as [number, number],
+        trend: trend(v, prevV),
+        delta: prevV !== null ? +(v - prevV).toFixed(2) : undefined,
+      });
     }
     if (thigh && waist) {
       const v = +(thigh / waist).toFixed(2);
       const prevV = prev('waistCm') && prev('thighCm') ? +(prev('thighCm')! / prev('waistCm')!).toFixed(2) : null;
-      out.push({ id: 'thigh-waist', label: 'Бедро/Талия', value: v, ideal: [0.55, 0.8] as [number, number], trend: trend(v, prevV), delta: prevV !== null ? +(v - prevV).toFixed(2) : undefined });
+      out.push({
+        id: 'thigh-waist',
+        label: 'Бедро/Талия',
+        value: v,
+        ideal: [0.55, 0.8] as [number, number],
+        trend: trend(v, prevV),
+        delta: prevV !== null ? +(v - prevV).toFixed(2) : undefined,
+      });
     }
     return out;
   }, [rows, sex]);
@@ -110,24 +148,31 @@ export const WeightDiaryVisuals: React.FC<WeightDiaryVisualsProps> = ({ rows, go
 
   return (
     <>
-      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 12, marginBottom: 12 }}>
+      <section
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gap: 12,
+          marginBottom: 12,
+        }}
+      >
         <div style={{ padding: 12, background: '#18181b', borderRadius: 10 }}>
           <b style={{ display: 'block', marginBottom: 8 }}>🧬 Рекомпозиция</b>
-          <RecompScatter points={scatter} />
+          <RecompScatter points={scatter} units={units} />
         </div>
-        <BodyDiagram measurements={measurements} />
+        <BodyDiagram measurements={measurements} units={units} />
       </section>
 
       <MeasurementRatios ratios={ratios} />
-      <PhaseInsights rows={rows} />
+      <PhaseInsights rows={rows} units={units} />
       <FfmiBmiTrend rows={rows} heightCm={heightCm} sex={sex} />
-      <WeeklyHistogramImproved rows={rows} />
+      <WeeklyHistogramImproved rows={rows} units={units} />
       {latest && <CompletenessIndicator entry={latest} />}
-      
+
       {/* New visualizations */}
-      <BodyRecompVelocity rows={rows} heightCm={heightCm} sex={sex} />
-      <WaistHeightRatio rows={rows} heightCm={heightCm} sex={sex} />
-      <PhotoTimeline rows={rows} />
+      <BodyRecompVelocity rows={rows} heightCm={heightCm} sex={sex} units={units} />
+      <WaistHeightRatio rows={rows} heightCm={heightCm} sex={sex} units={units} />
+      <PhotoTimeline rows={rows} units={units} />
     </>
   );
 };

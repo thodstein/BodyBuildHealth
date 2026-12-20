@@ -8,6 +8,7 @@
 import React, { useMemo, useState } from 'react';
 import { useSectionState } from '../hooks/useSectionState';
 import { AccordionSection, FieldRow, PopupValueEditor, GroupHeader, colors } from '../ui';
+import { pick, tr, useLocale } from '../profile-i18n';
 import { NativeIcon } from '../../../native/NativeIcons';
 import {
   WORKMAX_CATEGORIES,
@@ -16,6 +17,7 @@ import {
 } from '../../../../engines/workmax-exercises';
 
 export const TrainingPMSection: React.FC = React.memo(function TrainingPMSection() {
+  const locale = useLocale();
   const [training, updateTraining] = useSectionState('training');
   const workMax = training.workMax || {};
   const workMaxByExercise = training.workMaxByExercise || {};
@@ -25,7 +27,9 @@ export const TrainingPMSection: React.FC = React.memo(function TrainingPMSection
   const filledByCategory = useMemo(() => {
     const out: Record<string, number> = {};
     for (const cat of WORKMAX_CATEGORIES) {
-      out[cat.id] = cat.exercises.filter((ex) => Number.isFinite(workMaxByExercise[ex.id]) && workMaxByExercise[ex.id] > 0).length;
+      out[cat.id] = cat.exercises.filter(
+        (ex) => Number.isFinite(workMaxByExercise[ex.id]) && workMaxByExercise[ex.id] > 0,
+      ).length;
     }
     return out;
   }, [workMaxByExercise]);
@@ -73,8 +77,10 @@ export const TrainingPMSection: React.FC = React.memo(function TrainingPMSection
           value={training.pmSquat}
           unit="кг"
           type="number"
-          min={0} max={500} step={2.5}
-          onChange={v => updateTraining({ pmSquat: v ?? undefined })}
+          min={0}
+          max={500}
+          step={2.5}
+          onChange={(v) => updateTraining({ pmSquat: v ?? undefined })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -82,8 +88,10 @@ export const TrainingPMSection: React.FC = React.memo(function TrainingPMSection
           value={training.pmBench}
           unit="кг"
           type="number"
-          min={0} max={300} step={2.5}
-          onChange={v => updateTraining({ pmBench: v ?? undefined })}
+          min={0}
+          max={300}
+          step={2.5}
+          onChange={(v) => updateTraining({ pmBench: v ?? undefined })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -91,23 +99,32 @@ export const TrainingPMSection: React.FC = React.memo(function TrainingPMSection
           value={training.pmDeadlift}
           unit="кг"
           type="number"
-          min={0} max={400} step={2.5}
-          onChange={v => updateTraining({ pmDeadlift: v ?? undefined })}
+          min={0}
+          max={400}
+          step={2.5}
+          onChange={(v) => updateTraining({ pmDeadlift: v ?? undefined })}
           placeholder="—"
         />
       </FieldRow>
 
       <GroupHeader
         icon={<NativeIcon name="chart" size={14} />}
-        title={`Рабочие максимумы по упражнениям (${filledTotal} заполнено)`}
+        title={pick(
+          locale,
+          `Рабочие максимумы по упражнениям (${filledTotal} заполнено)`,
+          `Working maxes by exercise (${filledTotal} filled)`,
+        )}
         color={colors.orange}
         style={{ marginTop: 12 }}
       />
       <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginBottom: 11, lineHeight: 1.5 }}>
-        Нажмите на группу мышц → выберите упражнение → введите рабочий максимум (кг).
-        Вес группы для ББ-авто считается автоматически как максимальный среди её упражнений.
+        {pick(
+          locale,
+          'Нажмите на группу мышц → выберите упражнение → введите рабочий максимум (кг). Вес группы для ББ-авто считается автоматически как максимальный среди её упражнений.',
+          'Tap a muscle group → pick an exercise → enter the working max (kg). The group weight for BB auto is derived automatically as the max across its exercises.',
+        )}
       </div>
-      {WORKMAX_CATEGORIES.map(cat => {
+      {WORKMAX_CATEGORIES.map((cat) => {
         const open = openCategory === cat.id;
         const filled = filledByCategory[cat.id] || 0;
         return (
@@ -120,8 +137,12 @@ export const TrainingPMSection: React.FC = React.memo(function TrainingPMSection
               borderRadius: 16,
               marginBottom: 10,
               overflow: 'hidden',
-              background: open ? 'linear-gradient(180deg, rgba(249,115,22,0.10), rgba(249,115,22,0.03))' : 'rgba(255,255,255,0.03)',
-              boxShadow: open ? '0 8px 24px rgba(249,115,22,0.14), inset 0 1px 0 rgba(255,255,255,0.07)' : 'inset 0 1px 0 rgba(255,255,255,0.05)',
+              background: open
+                ? 'linear-gradient(180deg, rgba(249,115,22,0.10), rgba(249,115,22,0.03))'
+                : 'rgba(255,255,255,0.03)',
+              boxShadow: open
+                ? '0 8px 24px rgba(249,115,22,0.14), inset 0 1px 0 rgba(255,255,255,0.07)'
+                : 'inset 0 1px 0 rgba(255,255,255,0.05)',
             }}
           >
             <button
@@ -143,9 +164,36 @@ export const TrainingPMSection: React.FC = React.memo(function TrainingPMSection
                 textAlign: 'left',
               }}
             >
-              <span aria-hidden="true" style={{ width: 38, height: 38, borderRadius: 12, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, background: 'rgba(249,115,22,0.12)', border: '1px solid rgba(249,115,22,0.25)' }}>{cat.icon}</span>
-              <span style={{ fontWeight: 800, fontSize: 13.5, flex: 1 }}>{cat.label}</span>
-              <span style={{ fontSize: 11.5, color: filled > 0 ? '#fdba74' : colors.textMuted, fontWeight: 700, fontVariantNumeric: 'tabular-nums', background: filled > 0 ? 'rgba(249,115,22,0.14)' : 'rgba(255,255,255,0.05)', border: `1px solid ${filled > 0 ? 'rgba(249,115,22,0.3)' : 'rgba(255,255,255,0.08)'}`, padding: '3px 10px', borderRadius: 999 }}>
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 12,
+                  flexShrink: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 18,
+                  background: 'rgba(249,115,22,0.12)',
+                  border: '1px solid rgba(249,115,22,0.25)',
+                }}
+              >
+                {cat.icon}
+              </span>
+              <span style={{ fontWeight: 800, fontSize: 13.5, flex: 1 }}>{tr(locale, cat.label)}</span>
+              <span
+                style={{
+                  fontSize: 11.5,
+                  color: filled > 0 ? '#fdba74' : colors.textMuted,
+                  fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
+                  background: filled > 0 ? 'rgba(249,115,22,0.14)' : 'rgba(255,255,255,0.05)',
+                  border: `1px solid ${filled > 0 ? 'rgba(249,115,22,0.3)' : 'rgba(255,255,255,0.08)'}`,
+                  padding: '3px 10px',
+                  borderRadius: 999,
+                }}
+              >
                 {filled}/{cat.exercises.length}
               </span>
               <span style={{ color: colors.textMuted, fontSize: 13 }}>{open ? '▾' : '▸'}</span>
@@ -153,15 +201,17 @@ export const TrainingPMSection: React.FC = React.memo(function TrainingPMSection
             {open && (
               <div style={{ padding: '4px 12px 12px' }}>
                 <FieldRow cols={3} gap={8}>
-                  {cat.exercises.map(ex => (
+                  {cat.exercises.map((ex) => (
                     <PopupValueEditor
                       key={ex.id}
                       label={ex.name}
                       value={workMaxByExercise[ex.id]}
                       unit="кг"
                       type="number"
-                      min={0} max={500} step={2.5}
-                      onChange={v => updateExercise(ex.id, v ?? undefined)}
+                      min={0}
+                      max={500}
+                      step={2.5}
+                      onChange={(v) => updateExercise(ex.id, v ?? undefined)}
                       placeholder="—"
                       color={colors.orange}
                     />
@@ -186,7 +236,7 @@ export const TrainingPMSection: React.FC = React.memo(function TrainingPMSection
                       minHeight: 44,
                     }}
                   >
-                    🗑 Очистить группу «{cat.label}»
+                    {pick(locale, `🗑 Очистить группу «${cat.label}»`, `🗑 Clear group «${tr(locale, cat.label)}»`)}
                   </button>
                 )}
               </div>

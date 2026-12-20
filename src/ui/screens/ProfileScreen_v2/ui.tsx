@@ -5,6 +5,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import { makeAlpha } from '../../native/accent';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
+import { pick, tr, useLocale } from './profile-i18n';
 
 export const colors = {
   // Поверхности/текст — через --pf-*: тёмная тема берёт fallback, а web light
@@ -394,6 +395,7 @@ export const GroupHeader: React.FC<{
   color?: string;
   style?: React.CSSProperties;
 }> = ({ icon, title, color, style }) => {
+  const locale = useLocale();
   const c = color || colors.text;
   return (
     <div
@@ -418,7 +420,7 @@ export const GroupHeader: React.FC<{
       >
         {icon}
       </span>
-      <span style={{ fontSize: 13, fontWeight: 800, color: '#fff', letterSpacing: '-0.1px' }}>{title}</span>
+      <span style={{ fontSize: 13, fontWeight: 800, color: '#fff', letterSpacing: '-0.1px' }}>{tr(locale, title)}</span>
       <span
         aria-hidden="true"
         style={{
@@ -457,6 +459,7 @@ export const NumberInput: React.FC<{
   unit?: string;
   disabled?: boolean;
 }> = ({ value, onChange, min, max, step = 1, placeholder, unit, disabled }) => {
+  const locale = useLocale();
   const [local, setLocal] = useState<string>(value === undefined || value === null ? '' : String(value));
   useEffect(() => {
     setLocal(value === undefined || value === null ? '' : String(value));
@@ -502,7 +505,7 @@ export const NumberInput: React.FC<{
             pointerEvents: 'none',
           }}
         >
-          {unit}
+          {unit ? tr(locale, unit) : unit}
         </span>
       )}
     </div>
@@ -532,6 +535,7 @@ export const BoolChip: React.FC<{
   label: string;
   color?: string;
 }> = ({ checked, onChange, label, color }) => {
+  const locale = useLocale();
   const c = color || colors.primary;
   return (
     <button
@@ -557,7 +561,7 @@ export const BoolChip: React.FC<{
       }}
     >
       {checked ? '✓ ' : ''}
-      {label}
+      {tr(locale, label)}
     </button>
   );
 };
@@ -578,6 +582,7 @@ export const SliderInput: React.FC<{
   /** Подпись максимального значения шкалы (что значит 5/10), например «пик стресса, тревога». */
   maxLabel?: string;
 }> = ({ value: rawValue, onChange, min, max, step = 1, label, unit, color, direction, minLabel, maxLabel }) => {
+  const locale = useLocale();
   const c = color || colors.primary;
   const value = rawValue !== undefined && rawValue !== null && !isNaN(rawValue) ? rawValue : min;
   const pct = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
@@ -586,7 +591,7 @@ export const SliderInput: React.FC<{
     <div className="profile-slider">
       {label && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <span style={{ fontSize: 12, color: '#fff', fontWeight: 700 }}>{label}</span>
+          <span style={{ fontSize: 12, color: '#fff', fontWeight: 700 }}>{tr(locale, label)}</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
             <span
               style={{
@@ -638,7 +643,7 @@ export const SliderInput: React.FC<{
           max={max}
           step={step}
           onChange={(e) => onChange(Number(e.target.value))}
-          aria-label={label}
+          aria-label={label ? tr(locale, label) : undefined}
           style={{
             position: 'relative',
             width: '100%',
@@ -676,8 +681,10 @@ export const SliderInput: React.FC<{
             lineHeight: 1.4,
           }}
         >
-          <span style={{ flex: 1, minWidth: 0 }}>{minLabel ? `${min} — ${minLabel}` : ''}</span>
-          <span style={{ flex: 1, minWidth: 0, textAlign: 'right' }}>{maxLabel ? `${max} — ${maxLabel}` : ''}</span>
+          <span style={{ flex: 1, minWidth: 0 }}>{minLabel ? `${min} — ${tr(locale, minLabel)}` : ''}</span>
+          <span style={{ flex: 1, minWidth: 0, textAlign: 'right' }}>
+            {maxLabel ? `${max} — ${tr(locale, maxLabel)}` : ''}
+          </span>
         </div>
       )}
     </div>
@@ -696,6 +703,7 @@ export const AccordionSection: React.FC<{
   badge?: string;
   id?: string;
 }> = ({ title, subtitle, icon, color, defaultOpen = false, children, badge, id }) => {
+  const locale = useLocale();
   const [open, setOpen] = useState(defaultOpen);
   const c = color || colors.primary;
   // Пакетное «Развернуть все / Свернуть» из ProfileUserTab (без проп-дриллинга)
@@ -791,7 +799,9 @@ export const AccordionSection: React.FC<{
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 15.5, fontWeight: 800, color: '#fff', letterSpacing: -0.2 }}>{title}</span>
+            <span style={{ fontSize: 15.5, fontWeight: 800, color: '#fff', letterSpacing: -0.2 }}>
+              {tr(locale, title)}
+            </span>
             {badge && (
               <span
                 style={{
@@ -806,13 +816,13 @@ export const AccordionSection: React.FC<{
                   letterSpacing: '0.2px',
                 }}
               >
-                {badge}
+                {tr(locale, badge)}
               </span>
             )}
           </div>
           {subtitle && (
             <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.4 }}>
-              {subtitle}
+              {tr(locale, subtitle)}
             </div>
           )}
         </div>
@@ -862,13 +872,23 @@ export const Field: React.FC<{
   children: React.ReactNode;
   fullWidth?: boolean;
   style?: React.CSSProperties;
-}> = ({ label, hint, children, fullWidth, style }) => (
-  <div className="profile-field" style={{ marginBottom: 13, ...(fullWidth ? { gridColumn: '1 / -1' } : {}), ...style }}>
-    <label style={labelStyle}>{label}</label>
-    {children}
-    {hint && <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 5, lineHeight: 1.4 }}>{hint}</div>}
-  </div>
-);
+}> = ({ label, hint, children, fullWidth, style }) => {
+  const locale = useLocale();
+  return (
+    <div
+      className="profile-field"
+      style={{ marginBottom: 13, ...(fullWidth ? { gridColumn: '1 / -1' } : {}), ...style }}
+    >
+      <label style={labelStyle}>{tr(locale, label)}</label>
+      {children}
+      {hint && (
+        <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 5, lineHeight: 1.4 }}>
+          {tr(locale, hint)}
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const FieldRow: React.FC<{
   children: React.ReactNode;
@@ -987,6 +1007,8 @@ export const PopupValueEditor: React.FC<{
   children?: React.ReactNode;
   color?: string;
 }> = ({ label, value, unit, placeholder, type = 'text', options, min, max, step = 1, onChange, children, color }) => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   const [open, setOpen] = useState(false);
   const [local, setLocal] = useState<string>('');
   const [query, setQuery] = useState('');
@@ -1014,11 +1036,11 @@ export const PopupValueEditor: React.FC<{
   const option = type === 'select' && options ? options.find((o) => o.id === String(value)) : undefined;
 
   const displayValue = () => {
-    if (!hasValue) return placeholder || '—';
+    if (!hasValue) return placeholder ? L(placeholder) : '—';
     if (type === 'date') return formatDateDisplay(normalizeDateValue(value));
     if (type === 'time') return normalizeTimeValue(value);
-    if (option) return option.label;
-    if (unit) return `${value} ${unit}`;
+    if (option) return L(option.label);
+    if (unit) return `${value} ${L(unit)}`;
     return String(value);
   };
 
@@ -1151,11 +1173,14 @@ export const PopupValueEditor: React.FC<{
 
   const filtered =
     type === 'select' && options && query.trim()
-      ? options.filter(
-          (o) =>
-            normText(o.label).includes(normText(query)) ||
-            (o.desc ? normText(o.desc).includes(normText(query)) : false),
-        )
+      ? options.filter((o) => {
+          const q = normText(query);
+          return (
+            normText(o.label).includes(q) ||
+            normText(L(o.label)).includes(q) ||
+            (o.desc ? normText(o.desc).includes(q) || normText(L(o.desc)).includes(q) : false)
+          );
+        })
       : options || [];
 
   const sliderVal = (() => {
@@ -1353,25 +1378,31 @@ export const PopupValueEditor: React.FC<{
                           : '✎'}
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: colors.text, letterSpacing: -0.2 }}>{label}</div>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: colors.text, letterSpacing: -0.2 }}>
+                    {L(label)}
+                  </div>
                   <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>
                     {type === 'select'
-                      ? 'Выберите значение'
+                      ? L('Выберите значение')
                       : type === 'number'
                         ? min !== undefined && max !== undefined
-                          ? `Диапазон ${min}–${max}${unit ? ' ' + unit : ''}`
-                          : 'Введите число'
+                          ? pick(
+                              locale,
+                              `Диапазон ${min}–${max}${unit ? ' ' + unit : ''}`,
+                              `Range ${min}–${max}${unit ? ' ' + L(unit) : ''}`,
+                            )
+                          : L('Введите число')
                         : type === 'date'
-                          ? 'Выберите дату'
+                          ? L('Выберите дату')
                           : type === 'time'
-                            ? 'Выберите время'
-                            : 'Введите значение'}
+                            ? L('Выберите время')
+                            : L('Введите значение')}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  aria-label="Закрыть"
+                  aria-label={L('Закрыть')}
                   className="pf-pve-close"
                   style={{
                     width: 44,
@@ -1416,8 +1447,8 @@ export const PopupValueEditor: React.FC<{
                       <input
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Поиск…"
-                        aria-label={`Поиск в ${label}`}
+                        placeholder={L('Поиск…')}
+                        aria-label={pick(locale, `Поиск в ${label}`, `Search in ${L(label)}`)}
                         className="pf-pve-search"
                         style={{
                           width: '100%',
@@ -1436,7 +1467,7 @@ export const PopupValueEditor: React.FC<{
                         <button
                           type="button"
                           onClick={() => setQuery('')}
-                          aria-label="Очистить поиск"
+                          aria-label={L('Очистить поиск')}
                           className="pf-pve-clear"
                           style={{
                             position: 'absolute',
@@ -1529,7 +1560,7 @@ export const PopupValueEditor: React.FC<{
                               textOverflow: 'ellipsis',
                             }}
                           >
-                            {o.label}
+                            {L(o.label)}
                           </span>
                           {o.desc && (
                             <span
@@ -1542,7 +1573,7 @@ export const PopupValueEditor: React.FC<{
                                 fontWeight: 400,
                               }}
                             >
-                              {o.desc}
+                              {L(o.desc)}
                             </span>
                           )}
                         </span>
@@ -1560,7 +1591,7 @@ export const PopupValueEditor: React.FC<{
                               whiteSpace: 'nowrap',
                             }}
                           >
-                            текущее
+                            {L('текущее')}
                           </span>
                         )}
                       </button>
@@ -1568,7 +1599,7 @@ export const PopupValueEditor: React.FC<{
                   })}
                   {filtered.length === 0 && (
                     <div style={{ padding: '20px 12px', textAlign: 'center', fontSize: 12, color: colors.textSubtle }}>
-                      Ничего не найдено
+                      {L('Ничего не найдено')}
                     </div>
                   )}
                 </div>
@@ -1580,7 +1611,7 @@ export const PopupValueEditor: React.FC<{
                     <button
                       type="button"
                       onClick={() => stepBy(-1)}
-                      aria-label="Уменьшить"
+                      aria-label={L('Уменьшить')}
                       className="pf-pve-step"
                       style={{
                         width: 44,
@@ -1620,14 +1651,14 @@ export const PopupValueEditor: React.FC<{
                       {liveNumber ?? '—'}
                       {unit && (
                         <span style={{ fontSize: 15, fontWeight: 700, color: colors.textMuted, marginLeft: 5 }}>
-                          {unit}
+                          {L(unit)}
                         </span>
                       )}
                     </div>
                     <button
                       type="button"
                       onClick={() => stepBy(1)}
-                      aria-label="Увеличить"
+                      aria-label={L('Увеличить')}
                       className="pf-pve-step"
                       style={{
                         width: 44,
@@ -1735,7 +1766,7 @@ export const PopupValueEditor: React.FC<{
                       min={min}
                       max={max}
                       step={step}
-                      placeholder={placeholder}
+                      placeholder={placeholder ? L(placeholder) : undefined}
                       autoFocus
                       style={{ ...inputStyle, marginBottom: 12, fontSize: 18, padding: '12px 42px 12px 14px' }}
                       inputMode="decimal"
@@ -1753,13 +1784,13 @@ export const PopupValueEditor: React.FC<{
                           pointerEvents: 'none',
                         }}
                       >
-                        {unit}
+                        {L(unit)}
                       </span>
                     )}
                   </div>
                   <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
                     <span style={{ fontSize: 10, color: colors.textSubtle, marginRight: 'auto' }}>
-                      Enter — сохранить · Esc — отмена
+                      {L('Enter — сохранить · Esc — отмена')}
                     </span>
                     <button
                       onClick={() => setOpen(false)}
@@ -1773,7 +1804,7 @@ export const PopupValueEditor: React.FC<{
                         padding: '8px 16px',
                       }}
                     >
-                      Отмена
+                      {L('Отмена')}
                     </button>
                     <button
                       onClick={commit}
@@ -1790,7 +1821,7 @@ export const PopupValueEditor: React.FC<{
                         boxShadow: `0 2px 12px ${withAlpha(c, '3d')}`,
                       }}
                     >
-                      Сохранить
+                      {L('Сохранить')}
                     </button>
                   </div>
                 </div>
@@ -1805,8 +1836,8 @@ export const PopupValueEditor: React.FC<{
                         if (e.key === 'Enter') commit();
                         if (e.key === 'Escape') setOpen(false);
                       }}
-                      placeholder={placeholder}
-                      aria-label={isDateTime ? label : undefined}
+                      placeholder={placeholder ? L(placeholder) : undefined}
+                      aria-label={isDateTime ? L(label) : undefined}
                       data-pve-type={type}
                       autoFocus
                       style={{
@@ -1822,7 +1853,7 @@ export const PopupValueEditor: React.FC<{
                       <button
                         type="button"
                         onClick={() => setLocal('')}
-                        aria-label="Очистить"
+                        aria-label={L('Очистить')}
                         className="pf-pve-clear"
                         style={{
                           position: 'absolute',
@@ -1850,7 +1881,7 @@ export const PopupValueEditor: React.FC<{
                   </div>
                   <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
                     <span style={{ fontSize: 10, color: colors.textSubtle, marginRight: 'auto' }}>
-                      Enter — сохранить · Esc — отмена
+                      {L('Enter — сохранить · Esc — отмена')}
                     </span>
                     <button
                       onClick={() => setOpen(false)}
@@ -1864,7 +1895,7 @@ export const PopupValueEditor: React.FC<{
                         padding: '8px 16px',
                       }}
                     >
-                      Отмена
+                      {L('Отмена')}
                     </button>
                     <button
                       onClick={commit}
@@ -1881,7 +1912,7 @@ export const PopupValueEditor: React.FC<{
                         boxShadow: `0 2px 12px ${withAlpha(c, '3d')}`,
                       }}
                     >
-                      Сохранить
+                      {L('Сохранить')}
                     </button>
                   </div>
                 </div>

@@ -5,6 +5,7 @@
 import React from 'react';
 import { useSectionState } from '../hooks/useSectionState';
 import { AccordionSection, FieldRow, PopupValueEditor, BoolChip, GroupHeader, colors, withAlpha } from '../ui';
+import { tr, useLocale } from '../profile-i18n';
 import { NativeIcon } from '../../../native/NativeIcons';
 import { ALLERGEN_LIST } from '../../../../core/contraindications';
 
@@ -33,6 +34,7 @@ export function normalizeCookingSkill(v: unknown): string | undefined {
 }
 
 export const UserDietSection: React.FC = React.memo(function UserDietSection() {
+  const locale = useLocale();
   const [nutrition, updateNutrition] = useSectionState('nutrition');
 
   const toggle = (
@@ -67,13 +69,15 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
             тренировочные peri-окна и окна болюсов идут сверх. Значение в профиле —
             производное от последнего собранного плана (для отчётов), не настройка. */}
         <div>
-          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.85)', marginBottom: 2 }}>Приёмов пищи в день</div>
+          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.85)', marginBottom: 2 }}>
+            {tr(locale, 'Приёмов пищи в день')}
+          </div>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
             {typeof nutrition.mealsPerDay === 'number' && nutrition.mealsPerDay > 0 ? nutrition.mealsPerDay : '—'}
-            <span style={{ fontWeight: 400, fontSize: 10, marginLeft: 4 }}>· авто</span>
+            <span style={{ fontWeight: 400, fontSize: 10, marginLeft: 4 }}>{tr(locale, '· авто')}</span>
           </div>
           <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
-            Подбирает планировщик по ёмкости тарелки
+            {tr(locale, 'Подбирает планировщик по ёмкости тарелки')}
           </div>
         </div>
         <PopupValueEditor
@@ -219,8 +223,17 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
           💡
         </span>
         <span>
-          БАДы и лекарства управляются в <b>Калькуляторе поддержки</b> (через{' '}
-          <code>nutrition.currentSupplements/Medications</code>). Здесь хранятся общие предпочтения.
+          {locale === 'en' ? (
+            <>
+              Supplements and medications are managed in the <b>Support calculator</b> (via{' '}
+              <code>nutrition.currentSupplements/Medications</code>). General preferences are stored here.
+            </>
+          ) : (
+            <>
+              БАДы и лекарства управляются в <b>Калькуляторе поддержки</b> (через{' '}
+              <code>nutrition.currentSupplements/Medications</code>). Здесь хранятся общие предпочтения.
+            </>
+          )}
         </span>
       </div>
     </AccordionSection>

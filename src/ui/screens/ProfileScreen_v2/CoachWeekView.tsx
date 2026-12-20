@@ -38,6 +38,7 @@ import {
 } from '../../../core/notifications';
 import { localIsoDate, parseLocalIsoDate } from '../../../core/local-date';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
+import { formatProfileDate, pick, tr, useLocale, type Locale } from './profile-i18n';
 
 const ACCENT = colors.primary;
 
@@ -107,12 +108,14 @@ const linkBtn: React.CSSProperties = {
 const PAST_REMINDERS_MESSAGE = 'Все задачи со временем уже прошли — напоминать не о чем.';
 
 /** Время задачи/напоминания для карточки выбранного дня. */
-function taskTimeLabel(task: { time?: string | null; reminder?: string | null }): string {
+function taskTimeLabel(task: { time?: string | null; reminder?: string | null }, locale: Locale = 'ru'): string {
   const time = String(task.time ?? '').trim();
   const reminder = String(task.reminder ?? '').trim();
-  if (time && reminder && reminder !== time) return `${time} · напоминание ${reminder}`;
+  if (time && reminder && reminder !== time) {
+    return locale === 'en' ? `${time} · reminder ${reminder}` : `${time} · напоминание ${reminder}`;
+  }
   if (time) return time;
-  if (reminder) return `напоминание ${reminder}`;
+  if (reminder) return locale === 'en' ? `reminder ${reminder}` : `напоминание ${reminder}`;
   return '';
 }
 
@@ -175,8 +178,14 @@ function formatCoachSnoozeNotice(
     : `Напоминание отложено до ${hh}:${mm} (${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')})`;
 }
 
-function dayAriaLabel(day: CoachWeekDay): string {
+function dayAriaLabel(day: CoachWeekDay, locale: Locale): string {
   const parts = [day.label];
+  if (locale === 'en') {
+    if (day.isToday) parts.push('today');
+    parts.push(`tasks: ${day.tasks.length}`);
+    if (day.trained.length > 0) parts.push(`trained ${day.trained.length}`);
+    return parts.join(', ');
+  }
   if (day.isToday) parts.push('сегодня');
   parts.push(`задач: ${day.tasks.length}`);
   if (day.trained.length > 0) parts.push(`тренировались ${day.trained.length}`);
@@ -219,6 +228,13 @@ export function CoachWeekView({
   onSelectAthlete,
   onAudit,
 }: CoachWeekViewProps) {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
+  const localizeSnooze = (s: string): string => {
+    if (locale !== 'en') return s;
+    const m = /^Напоминание отложено до (\d{2}:\d{2})(?: \((\d{2})\.(\d{2})\))?$/.exec(s);
+    return m ? `Reminder snoozed until ${m[1]}${m[2] ? ` (${m[2]}/${m[3]})` : ''}` : L(s);
+  };
   const [reminders, setReminders] = useState(() => readCoachReminderSettings(ls()));
   const [masterOn, setMasterOn] = useState(() => isMasterNotificationsEnabled());
   const [busy, setBusy] = useState(false);
@@ -692,11 +708,17 @@ export function CoachWeekView({
     <div data-coach="week" data-week-start={week.weekStart} data-week-offset={String(weekOffset)} style={cardStyle}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 140 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>Неделя</div>
+          <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{L('Неделя')}</div>
           <div style={{ fontSize: 11, color: colors.textMuted, fontVariantNumeric: 'tabular-nums' }}>
-            {week.weekStart.slice(8, 10)}.{week.weekStart.slice(5, 7)}–{week.weekEnd.slice(8, 10)}.
-            {week.weekEnd.slice(5, 7)}
-            {' · '}задач: {week.tasksTotal}, закрыто: {week.tasksDone}
+            {locale === 'en'
+              ? `${formatProfileDate(week.weekStart, 'en', { month: 'short', day: 'numeric' })}–${formatProfileDate(week.weekEnd, 'en', { month: 'short', day: 'numeric' })}`
+              : `${week.weekStart.slice(8, 10)}.${week.weekStart.slice(5, 7)}–${week.weekEnd.slice(8, 10)}.${week.weekEnd.slice(5, 7)}`}
+            {' · '}
+            {pick(
+              locale,
+              `задач: ${week.tasksTotal}, закрыто: ${week.tasksDone}`,
+              `tasks: ${week.tasksTotal}, done: ${week.tasksDone}`,
+            )}
           </div>
         </div>
         {isCurrentWeek ? (
@@ -713,16 +735,16 @@ export function CoachWeekView({
               color: reminders.enabled ? ACCENT : '#fff',
               opacity: busy ? 0.6 : 1,
             }}
-            title="Ставит разовые напоминания на дату и время задач (time или reminder)"
+            title={L('Ставит разовые напоминания на дату и время задач (time или reminder)')}
           >
-            {busy ? 'Ставим…' : reminders.enabled ? 'Напоминания включены' : 'Напоминать о задачах'}
+            {busy ? L('Ставим…') : reminders.enabled ? L('Напоминания включены') : L('Напоминать о задачах')}
           </button>
         ) : (
           <div
             data-coach="week-past-hint"
             style={{ fontSize: 10.5, color: colors.textMuted, lineHeight: 1.45, textAlign: 'right', maxWidth: 190 }}
           >
-            Просмотр прошлой недели · напоминания — на текущей
+            {L('Просмотр прошлой недели · напоминания — на текущей')}
           </div>
         )}
       </div>
@@ -733,8 +755,8 @@ export function CoachWeekView({
         <button
           type="button"
           data-coach="week-prev"
-          aria-label="Предыдущая неделя"
-          title="Предыдущая неделя"
+          aria-label={L('Предыдущая неделя')}
+          title={L('Предыдущая неделя')}
           onClick={() => onPrevWeek?.()}
           disabled={!onPrevWeek}
           style={{
@@ -748,8 +770,8 @@ export function CoachWeekView({
         <button
           type="button"
           data-coach="week-next"
-          aria-label="Следующая неделя"
-          title={weekOffset >= 0 ? 'Текущая неделя — вперёд нельзя' : 'Следующая неделя'}
+          aria-label={L('Следующая неделя')}
+          title={weekOffset >= 0 ? L('Текущая неделя — вперёд нельзя') : L('Следующая неделя')}
           onClick={() => onNextWeek?.()}
           disabled={weekOffset >= 0 || !onNextWeek}
           style={{
@@ -765,10 +787,10 @@ export function CoachWeekView({
           style={{ fontSize: 10.5, color: colors.textMuted, fontVariantNumeric: 'tabular-nums' }}
         >
           {weekOffset === 0
-            ? 'Текущая неделя'
+            ? L('Текущая неделя')
             : weekOffset === -1
-              ? 'Прошлая неделя'
-              : `${Math.abs(weekOffset)} нед. назад`}
+              ? L('Прошлая неделя')
+              : pick(locale, `${Math.abs(weekOffset)} нед. назад`, `${Math.abs(weekOffset)} wk ago`)}
         </span>
       </div>
       {isCurrentWeek && result && (
@@ -778,7 +800,7 @@ export function CoachWeekView({
           aria-live="polite"
           style={{ marginTop: 7, fontSize: 10.5, color: colors.textMuted, lineHeight: 1.45 }}
         >
-          {result}
+          {L(result)}
         </div>
       )}
 
@@ -794,14 +816,20 @@ export function CoachWeekView({
           }}
         >
           <div style={{ fontSize: 10.5, fontWeight: 800, color: colors.warning }}>
-            Просрочено: {week.overdue.length}
+            {pick(locale, `Просрочено: ${week.overdue.length}`, `Overdue: ${week.overdue.length}`)}
           </div>
           <div style={{ marginTop: 3, fontSize: 11, color: 'rgba(255,255,255,0.8)', lineHeight: 1.45 }}>
             {week.overdue
               .slice(0, 4)
-              .map((t) => `${t.title} (${t.date.slice(8, 10)}.${t.date.slice(5, 7)})`)
+              .map((t) =>
+                locale === 'en'
+                  ? `${t.title} (${formatProfileDate(t.date, 'en', { month: '2-digit', day: '2-digit' })})`
+                  : `${t.title} (${t.date.slice(8, 10)}.${t.date.slice(5, 7)})`,
+              )
               .join(' · ')}
-            {week.overdue.length > 4 ? ` · и ещё ${week.overdue.length - 4}` : ''}
+            {week.overdue.length > 4
+              ? pick(locale, ` · и ещё ${week.overdue.length - 4}`, ` · and ${week.overdue.length - 4} more`)
+              : ''}
           </div>
         </div>
       )}
@@ -817,7 +845,7 @@ export function CoachWeekView({
               data-coach="week-day"
               data-today={day.isToday}
               aria-pressed={isSelected}
-              aria-label={dayAriaLabel(day)}
+              aria-label={dayAriaLabel(day, locale)}
               onClick={() => setSelectedDate((prev) => (prev === day.date ? null : day.date))}
               style={{
                 appearance: 'none',
@@ -865,7 +893,9 @@ export function CoachWeekView({
                     lineHeight: 1.35,
                   }}
                 >
-                  {day.tasks.length === 1 ? day.tasks[0].title : `задач: ${day.tasks.length}`}
+                  {day.tasks.length === 1
+                    ? day.tasks[0].title
+                    : pick(locale, `задач: ${day.tasks.length}`, `tasks: ${day.tasks.length}`)}
                 </span>
               )}
               {day.trained.length > 0 && (
@@ -879,8 +909,12 @@ export function CoachWeekView({
                   }}
                 >
                   {day.trained.length === 1
-                    ? `тренировался: ${day.trained[0].athleteName}`
-                    : `тренировались: ${day.trained.length}`}
+                    ? pick(
+                        locale,
+                        `тренировался: ${day.trained[0].athleteName}`,
+                        `trained: ${day.trained[0].athleteName}`,
+                      )
+                    : pick(locale, `тренировались: ${day.trained.length}`, `trained: ${day.trained.length}`)}
                 </span>
               )}
               {!hasSomething && (
@@ -895,7 +929,7 @@ export function CoachWeekView({
         <div
           data-coach="week-selected-day"
           role="region"
-          aria-label={`Выбранный день: ${selectedDay.label}`}
+          aria-label={pick(locale, `Выбранный день: ${selectedDay.label}`, `Selected day: ${selectedDay.label}`)}
           style={{
             marginTop: 10,
             borderRadius: 12,
@@ -906,14 +940,14 @@ export function CoachWeekView({
         >
           <div style={{ fontSize: 11.5, fontWeight: 800, color: '#fff' }}>
             {selectedDay.label}
-            {selectedDay.isToday ? ' · сегодня' : ''}
+            {selectedDay.isToday ? pick(locale, ' · сегодня', ' · today') : ''}
           </div>
           {selectedDay.tasks.length > 0 && (
             <div style={{ marginTop: 6 }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: colors.textMuted }}>Задачи</div>
+              <div style={{ fontSize: 11, fontWeight: 800, color: colors.textMuted }}>{L('Задачи')}</div>
               <div style={{ marginTop: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
                 {selectedDay.tasks.map((t) => {
-                  const timeLabel = taskTimeLabel(t);
+                  const timeLabel = taskTimeLabel(t, locale);
                   const reminderKey = coachTaskReminderKey(t);
                   const canSnooze = t.date === remindersToday && reminderKey !== null;
                   const snoozeKey = canSnooze && reminderKey ? coachSnoozeKey(reminderKey) : null;
@@ -931,7 +965,7 @@ export function CoachWeekView({
                           <b style={{ color: '#fff' }}>{t.title}</b>
                           {timeLabel ? ` · ${timeLabel}` : ''}
                           {' · '}
-                          {t.done ? 'сделано' : 'открыто'}
+                          {t.done ? L('сделано') : L('открыто')}
                         </div>
                         {canSnooze && (
                           <button
@@ -941,11 +975,11 @@ export function CoachWeekView({
                             }}
                             type="button"
                             data-coach="day-snooze"
-                            aria-label="Отложить напоминание"
+                            aria-label={L('Отложить напоминание')}
                             aria-haspopup="menu"
                             aria-expanded={menuOpen}
                             aria-controls={menuOpen ? `coach-snooze-menu-${t.id}` : undefined}
-                            title="Отложить напоминание"
+                            title={L('Отложить напоминание')}
                             onClick={() => setSnoozeMenuFor((cur) => (cur === t.id ? null : t.id))}
                             onKeyDown={(event) => {
                               if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
@@ -982,7 +1016,7 @@ export function CoachWeekView({
                           id={`coach-snooze-menu-${t.id}`}
                           data-coach="day-snooze-menu"
                           role="menu"
-                          aria-label="Отложить напоминание"
+                          aria-label={L('Отложить напоминание')}
                           style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}
                         >
                           {(
@@ -1002,7 +1036,7 @@ export function CoachWeekView({
                               }}
                               style={{ ...ghostBtn, minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
                             >
-                              {label}
+                              {L(label)}
                             </button>
                           ))}
                           <button
@@ -1015,7 +1049,7 @@ export function CoachWeekView({
                             }}
                             style={{ ...ghostBtn, minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
                           >
-                            До утра (09:00)
+                            {L('До утра (09:00)')}
                           </button>
                           {hasSnooze ? (
                             <button
@@ -1025,7 +1059,7 @@ export function CoachWeekView({
                               onClick={() => applyCoachSnooze(t, null)}
                               style={{ ...ghostBtn, minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
                             >
-                              Сбросить отложенное
+                              {L('Сбросить отложенное')}
                             </button>
                           ) : null}
                         </div>
@@ -1043,33 +1077,34 @@ export function CoachWeekView({
               aria-live="polite"
               style={{ marginTop: 6, fontSize: 10.5, color: colors.textMuted, lineHeight: 1.45 }}
             >
-              {snoozeNotice}
+              {localizeSnooze(snoozeNotice)}
             </div>
           )}
           {selectedDay.trained.length > 0 && (
             <div style={{ marginTop: 6 }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: colors.textMuted }}>Тренировались</div>
+              <div style={{ fontSize: 11, fontWeight: 800, color: colors.textMuted }}>{L('Тренировались')}</div>
               <div style={{ marginTop: 3, fontSize: 11.5, color: 'rgba(255,255,255,0.86)', lineHeight: 1.45 }}>
                 {selectedDay.trained.map((a) => a.athleteName).join(', ')}
               </div>
             </div>
           )}
           {selectedDay.tasks.length === 0 && selectedDay.trained.length === 0 && (
-            <div style={{ marginTop: 6, fontSize: 11.5, color: colors.textMuted }}>На этот день ничего нет</div>
+            <div style={{ marginTop: 6, fontSize: 11.5, color: colors.textMuted }}>{L('На этот день ничего нет')}</div>
           )}
         </div>
       )}
 
       <div data-coach="week-review" style={{ marginTop: 4 }}>
         <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', marginTop: 8 }}>
-          Обзор недели{reviewCount > 0 ? ` · ${reviewCount}` : ''}
+          {L('Обзор недели')}
+          {reviewCount > 0 ? ` · ${reviewCount}` : ''}
         </div>
         {reviewCount === 0 ? (
-          <div style={{ fontSize: 10.5, color: colors.textMuted, marginTop: 4 }}>Поводов нет.</div>
+          <div style={{ fontSize: 10.5, color: colors.textMuted, marginTop: 4 }}>{L('Поводов нет.')}</div>
         ) : (
           <>
             {week.review.lastWeekMissed.length > 0 && (
-              <WeekNote title="Прошлая неделя не выполнена" tone="warn">
+              <WeekNote title={L('Прошлая неделя не выполнена')} tone="warn">
                 {week.review.lastWeekMissed.slice(0, 6).map((x) => (
                   <button
                     key={x.athleteId}
@@ -1078,13 +1113,14 @@ export function CoachWeekView({
                     onClick={() => onSelectAthlete?.(x.athleteId, x.athleteName)}
                     style={linkBtn}
                   >
-                    <b style={{ color: '#fff' }}>{x.athleteName}</b> — {x.done} из {x.planned}
+                    <b style={{ color: '#fff' }}>{x.athleteName}</b> —{' '}
+                    {pick(locale, `${x.done} из ${x.planned}`, `${x.done} of ${x.planned}`)}
                   </button>
                 ))}
               </WeekNote>
             )}
             {week.review.withoutPlan.length > 0 && (
-              <WeekNote title="Нет программы">
+              <WeekNote title={L('Нет программы')}>
                 {week.review.withoutPlan.slice(0, 6).map((x) => (
                   <button
                     key={x.athleteId}
@@ -1099,7 +1135,7 @@ export function CoachWeekView({
               </WeekNote>
             )}
             {week.review.noCheckinThisWeek.length > 0 && (
-              <WeekNote title="Чек-ина нет на этой неделе">
+              <WeekNote title={L('Чек-ина нет на этой неделе')}>
                 {week.review.noCheckinThisWeek.slice(0, 6).map((x) => (
                   <button
                     key={x.athleteId}
@@ -1108,13 +1144,17 @@ export function CoachWeekView({
                     onClick={() => onSelectAthlete?.(x.athleteId, x.athleteName)}
                     style={linkBtn}
                   >
-                    {x.athleteName} — последний {x.lastCheckin.slice(8, 10)}.{x.lastCheckin.slice(5, 7)}
+                    {pick(
+                      locale,
+                      `${x.athleteName} — последний ${x.lastCheckin.slice(8, 10)}.${x.lastCheckin.slice(5, 7)}`,
+                      `${x.athleteName} — last ${formatProfileDate(x.lastCheckin, 'en', { month: '2-digit', day: '2-digit' })}`,
+                    )}
                   </button>
                 ))}
               </WeekNote>
             )}
             {week.review.comments.length > 0 && (
-              <WeekNote title="Комментарии к неделе">
+              <WeekNote title={L('Комментарии к неделе')}>
                 {week.review.comments.slice(0, 6).map((c) => (
                   <div
                     key={`${c.athleteId}:${c.body}`}

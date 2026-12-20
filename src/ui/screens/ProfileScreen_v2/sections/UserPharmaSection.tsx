@@ -5,6 +5,7 @@
 import React from 'react';
 import { useSectionState } from '../hooks/useSectionState';
 import { AccordionSection, FieldRow, PopupValueEditor, BoolChip, colors, normalizeDateValue } from '../ui';
+import { pick, tr, useLocale } from '../profile-i18n';
 import { NativeIcon } from '../../../native/NativeIcons';
 
 const PHASES = [
@@ -45,6 +46,7 @@ const PHASE_META: Record<string, { icon: string; color: string; note: string }> 
 };
 
 export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection() {
+  const locale = useLocale();
   const [pharma, updatePharma] = useSectionState('pharma');
 
   return (
@@ -97,10 +99,14 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
                 letterSpacing: -0.1,
               }}
             >
-              Фаза: {PHASES.find((p) => p.id === pharma.phase)?.label || pharma.phase}
+              {pick(
+                locale,
+                `Фаза: ${PHASES.find((p) => p.id === pharma.phase)?.label || pharma.phase}`,
+                `Phase: ${tr(locale, PHASES.find((p) => p.id === pharma.phase)?.label || pharma.phase)}`,
+              )}
             </div>
             <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 2, lineHeight: 1.4 }}>
-              {PHASE_META[pharma.phase].note}
+              {tr(locale, PHASE_META[pharma.phase].note)}
             </div>
           </div>
         </div>
@@ -230,8 +236,17 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
           💡
         </span>
         <span>
-          Конкретные препараты с дозами управляются на экране <b>💊 Мой курс</b> (PharmaScreen). Список
-          currentSubstances в этом профиле является зеркалом.
+          {locale === 'en' ? (
+            <>
+              Specific substances with doses are managed on the <b>💊 My cycle</b> screen (PharmaScreen). The
+              currentSubstances list in this profile is a mirror.
+            </>
+          ) : (
+            <>
+              Конкретные препараты с дозами управляются на экране <b>💊 Мой курс</b> (PharmaScreen). Список
+              currentSubstances в этом профиле является зеркалом.
+            </>
+          )}
         </span>
       </div>
     </AccordionSection>

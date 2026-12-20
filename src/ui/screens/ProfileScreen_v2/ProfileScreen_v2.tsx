@@ -47,9 +47,10 @@ const PROFILE_DIARY_VIEWS: ProfileDiaryView[] = [
 ];
 import { colors } from './ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
+import { pick, tr, useLocale, type Locale } from './profile-i18n';
 
 export class ProfileErrorBoundary extends React.Component<
-  { children: React.ReactNode; tabName: string; onRetry?: () => void },
+  { children: React.ReactNode; tabName: string; onRetry?: () => void; locale?: Locale },
   { hasError: boolean; error: any; attempt: number }
 > {
   constructor(props: any) {
@@ -76,14 +77,22 @@ export class ProfileErrorBoundary extends React.Component<
   };
   render() {
     if (this.state.hasError) {
+      const locale = this.props.locale ?? 'ru';
       return (
         <div role="alert" data-profile-error-boundary="1" style={{ padding: 20, color: colors.danger }}>
           <h3 style={{ marginBottom: 8, color: '#fff', fontSize: 16 }}>
-            Не удалось открыть вкладку «{this.props.tabName}»
+            {pick(
+              locale,
+              `Не удалось открыть вкладку «${this.props.tabName}»`,
+              `Could not open the «${this.props.tabName}» tab`,
+            )}
           </h3>
           <div style={{ fontSize: 13, color: colors.textMuted, lineHeight: 1.45, marginBottom: 12 }}>
-            Данные сохранены на устройстве. Попробуйте открыть вкладку заново — если ошибка повторится, перезагрузите
-            приложение.
+            {pick(
+              locale,
+              'Данные сохранены на устройстве. Попробуйте открыть вкладку заново — если ошибка повторится, перезагрузите приложение.',
+              'Your data is saved on the device. Try opening the tab again — if the error repeats, reload the app.',
+            )}
           </div>
           <details style={{ marginBottom: 12 }}>
             <summary
@@ -96,7 +105,7 @@ export class ProfileErrorBoundary extends React.Component<
                 color: colors.textMuted,
               }}
             >
-              Технические детали
+              {tr(locale, 'Технические детали')}
             </summary>
             <pre
               style={{
@@ -127,7 +136,7 @@ export class ProfileErrorBoundary extends React.Component<
               cursor: 'pointer',
             }}
           >
-            Попробовать снова
+            {tr(locale, 'Попробовать снова')}
           </button>
         </div>
       );
@@ -138,11 +147,11 @@ export class ProfileErrorBoundary extends React.Component<
 
 type Tab = 'user' | 'diaries' | 'settings' | 'reports';
 
-const TAB_META: Record<Tab, { icon: NativeIconName; title: string; color: string }> = {
-  user: { icon: 'user', title: 'Пользователь', color: colors.primary },
-  diaries: { icon: 'notebook', title: 'Дневники', color: colors.orange },
-  reports: { icon: 'chart', title: 'Отчёты', color: colors.blue },
-  settings: { icon: 'sliders', title: 'Настройки', color: colors.purple },
+const TAB_META: Record<Tab, { icon: NativeIconName; title: string; titleEn: string; color: string }> = {
+  user: { icon: 'user', title: 'Пользователь', titleEn: 'User', color: colors.primary },
+  diaries: { icon: 'notebook', title: 'Дневники', titleEn: 'Diaries', color: colors.orange },
+  reports: { icon: 'chart', title: 'Отчёты', titleEn: 'Reports', color: colors.blue },
+  settings: { icon: 'sliders', title: 'Настройки', titleEn: 'Settings', color: colors.purple },
 };
 
 /**
@@ -183,6 +192,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
   initialSubTab,
 }) => {
   useProfileRefresh();
+  const locale = useLocale();
   const [tab, setTab] = useState<Tab | null>(null);
   // Счётчик попыток восстановления вкладки: по нему пересоздаются lazy-
   // компоненты, чтобы «Попробовать снова» реально повторял импорт чанка.
@@ -343,6 +353,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
   }
 
   const meta = TAB_META[tab];
+  const metaTitle = pick(locale, meta.title, meta.titleEn);
   const tabs = PROFILE_NAV_TABS;
 
   return (
@@ -380,7 +391,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
         <button
           type="button"
           onClick={openHero}
-          aria-label="Назад к hero"
+          aria-label={tr(locale, 'Назад к hero')}
           className="pf-head-back"
           style={{
             padding: 0,
@@ -419,7 +430,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
         </span>
         <div className="pf-head-title" style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
           <div
-            title={meta.title}
+            title={metaTitle}
             style={{
               fontSize: 16,
               fontWeight: 800,
@@ -431,7 +442,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
               textOverflow: 'ellipsis',
             }}
           >
-            {meta.title}
+            {metaTitle}
           </div>
           <div
             style={{
@@ -445,7 +456,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
               textOverflow: 'ellipsis',
             }}
           >
-            {tab === 'reports' ? 'ОТЧЁТЫ И АРХИВ' : 'АВТО-СОХРАНЕНИЕ ВКЛЮЧЕНО'}
+            {tab === 'reports' ? tr(locale, 'ОТЧЁТЫ И АРХИВ') : tr(locale, 'АВТО-СОХРАНЕНИЕ ВКЛЮЧЕНО')}
           </div>
         </div>
         <button
@@ -459,8 +470,8 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
               /* среда без CustomEvent */
             }
           }}
-          aria-label="Поиск по профилю"
-          title="Поиск по профилю"
+          aria-label={tr(locale, 'Поиск по профилю')}
+          title={tr(locale, 'Поиск по профилю')}
           style={{
             padding: 0,
             cursor: 'pointer',
@@ -486,7 +497,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
       <div
         className="pf-subnav"
         role="navigation"
-        aria-label="Разделы профиля"
+        aria-label={tr(locale, 'Разделы профиля')}
         style={{
           display: 'flex',
           gap: 8,
@@ -500,13 +511,14 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
       >
         {tabs.map((t) => {
           const m = TAB_META[t];
+          const mTitle = pick(locale, m.title, m.titleEn);
           const active = t === tab;
           return (
             <button
               key={t}
               type="button"
               onClick={() => selectTab(t)}
-              aria-label={`Раздел ${m.title}`}
+              aria-label={pick(locale, `Раздел ${m.title}`, `Section ${m.titleEn}`)}
               aria-current={active ? 'page' : undefined}
               data-active={active}
               className="pf-subnav-btn"
@@ -534,7 +546,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
               >
                 <NativeIcon name={m.icon} size={14} />
               </span>
-              {m.title}
+              {mTitle}
             </button>
           );
         })}
@@ -560,7 +572,7 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
           fallback={
             <div
               role="status"
-              aria-label="Загрузка раздела профиля"
+              aria-label={tr(locale, 'Загрузка раздела профиля')}
               style={{ padding: '16px 4px', display: 'flex', flexDirection: 'column', gap: 10 }}
             >
               {[72, 120, 92].map((h, i) => (
@@ -580,12 +592,22 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
           }
         >
           {tab === 'user' && (
-            <ProfileErrorBoundary key="user" tabName="Пользователь" onRetry={() => setTabRetry((n) => n + 1)}>
+            <ProfileErrorBoundary
+              key="user"
+              tabName={pick(locale, 'Пользователь', 'User')}
+              locale={locale}
+              onRetry={() => setTabRetry((n) => n + 1)}
+            >
               <UserTab />
             </ProfileErrorBoundary>
           )}
           {tab === 'diaries' && (
-            <ProfileErrorBoundary key="diaries" tabName="Дневники" onRetry={() => setTabRetry((n) => n + 1)}>
+            <ProfileErrorBoundary
+              key="diaries"
+              tabName={pick(locale, 'Дневники', 'Diaries')}
+              locale={locale}
+              onRetry={() => setTabRetry((n) => n + 1)}
+            >
               <DiariesTab
                 key={`diaries-search-${searchJumpNonce}`}
                 onNavigate={onNavigate}
@@ -594,12 +616,22 @@ export const ProfileScreen_v2: React.FC<{ onNavigate?: (screen: string) => void;
             </ProfileErrorBoundary>
           )}
           {tab === 'settings' && (
-            <ProfileErrorBoundary key="settings" tabName="Настройки" onRetry={() => setTabRetry((n) => n + 1)}>
+            <ProfileErrorBoundary
+              key="settings"
+              tabName={pick(locale, 'Настройки', 'Settings')}
+              locale={locale}
+              onRetry={() => setTabRetry((n) => n + 1)}
+            >
               <SettingsTab onNavigate={onNavigate} initialSection={settingsSection} />
             </ProfileErrorBoundary>
           )}
           {tab === 'reports' && (
-            <ProfileErrorBoundary key="reports" tabName="Отчёты" onRetry={() => setTabRetry((n) => n + 1)}>
+            <ProfileErrorBoundary
+              key="reports"
+              tabName={pick(locale, 'Отчёты', 'Reports')}
+              locale={locale}
+              onRetry={() => setTabRetry((n) => n + 1)}
+            >
               <ReportsTab
                 key={`reports-search-${searchJumpNonce}`}
                 onNavigate={onNavigate}
@@ -618,6 +650,7 @@ const UndoButton: React.FC<{ undoAvailable: boolean; setUndoAvailable: (v: boole
   undoAvailable,
   setUndoAvailable,
 }) => {
+  const locale = useLocale();
   if (!undoAvailable) return null;
   return (
     <button
@@ -630,8 +663,8 @@ const UndoButton: React.FC<{ undoAvailable: boolean; setUndoAvailable: (v: boole
         }
         setUndoAvailable(getSnapshotsCount() > 0);
       }}
-      aria-label="Отменить последнее изменение (Ctrl+Z)"
-      title="Отменить (Ctrl+Z)"
+      aria-label={tr(locale, 'Отменить последнее изменение (Ctrl+Z)')}
+      title={tr(locale, 'Отменить (Ctrl+Z)')}
       className="pf-undo"
       style={{
         background: 'linear-gradient(135deg, rgba(59,130,246,0.22), rgba(59,130,246,0.10))',
@@ -646,7 +679,7 @@ const UndoButton: React.FC<{ undoAvailable: boolean; setUndoAvailable: (v: boole
         flexShrink: 0,
       }}
     >
-      ↩ Отменить
+      {tr(locale, '↩ Отменить')}
     </button>
   );
 };

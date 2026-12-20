@@ -1,0 +1,191 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const cloud = vi.hoisted(() => ({ configured: true, token: 'tk_test' as string | null }));
+const app = vi.hoisted(() => ({ native: false }));
+
+vi.mock('../cloud-kv', () => ({
+  isKvCloudConfigured: () => cloud.configured,
+  getActiveSyncToken: () => cloud.token,
+}));
+vi.mock('../app-platform', () => ({ isNativeApp: () => app.native }));
+
+import {
+  WEB_PUSH_PREFS_KEY,
+  _resetWebPushForTests,
+  describeWebPushReason,
+  disableWebPush,
+  enableWebPush,
+  getWebPushCapability,
+  getWebPushPrefs,
+  isWebPushEnabled,
+  syncWebPushJobs,
+  urlBase64ToUint8Array,
+} from '../web-push';
+
+const okResp = () =>
+  ({
+    ok: true,
+    status: 200,
+    text: async () => '',
+    json: async () => ({}),
+  }) as unknown as Response;
+
+function installBrowserStubs() {
+  vi.stubGlobal('PushManager', function PushManager() {});
+  vi.stubGlobal('Notification', {
+    permission: 'granted',
+    requestPermission: vi.fn(async () => 'granted'),
+  });
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: { register: vi.fn(async () => ({ pushManager: {} })), getRegistration: vi.fn(async () => undefined) },
+  });
+}
+
+function makeSubscription(endpoint = 'https://push.example/sub-1') {
+  return {
+    endpoint,
+    getKey: (name: string) => (name === 'p256dh' ? new Uint8Array([1, 2, 3]).buffer : new Uint8Array([4, 5]).buffer),
+    unsubscribe: vi.fn(async () => true),
+  };
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  cloud.configured = true;
+  cloud.token = 'tk_test';
+  app.native = false;
+  vi.stubEnv('VITE_SUPABASE_URL', 'https://proj.supabase.co');
+  vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
+  vi.stubEnv('VITE_WEB_PUSH_PUBLIC_KEY', 'BPublicKeyTestValue');
+  installBrowserStubs();
+});
+afterEach(() => {
+  _resetWebPushForTests();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+describe('web-push: capability и env-гейты', () => {
+  it('без VAPID ключа — no-config (без имитации)', () => {
+    vi.stubEnv('VITE_WEB_PUSH_PUBLIC_KEY', '');
+    const cap = getWebPushCapability();
+    expect(cap.supported).toBe(false);
+    expect(cap.reason).toBe('no-config');
+    expect(cap.hasVapidKey).toBe(false);
+  });
+
+  it('native (APK) — native; нет токена — no-token', () => {
+    app.native = true;
+    expect(getWebPushCapability()).toMatchObject({ supported: false, reason: 'native' });
+    app.native = false;
+    cloud.token = null;
+    expect(getWebPushCapability()).toMatchObject({ supported: false, reason: 'no-token' });
+    cloud.token = 'tk_test';
+    expect(getWebPushCapability()).toMatchObject({ supported: true, reason: 'ok' });
+  });
+
+  it('urlBase64ToUint8Array декодирует base64url', () => {
+    expect(Array.from(urlBase64ToUint8Array('AQID'))).toEqual([1, 2, 3]);
+  });
+
+  it('describeWebPushReason даёт RU/EN тексты', () => {
+    const cap = getWebPushCapability();
+    expect(describeWebPushReason('no-config', cap, 'ru')).toContain('VAPID');
+    expect(describeWebPushReason('native', cap, 'en')).toContain('APK');
+  });
+});
+
+describe('web-push: enable / sync / disable', () => {
+  it('enableWebPush регистрирует подписку через RPC и сохраняет prefs', async () => {
+    const sub = makeSubscription();
+    const reg = {
+      pushManager: { getSubscription: vi.fn(async () => null), subscribe: vi.fn(async () => sub) },
+    } as unknown as ServiceWorkerRegistration;
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      return okResp();
+    });
+    const res = await enableWebPush({ registration: reg, fetchImpl });
+    expect(res.ok).toBe(true);
+    expect(isWebPushEnabled()).toBe(true);
+    expect(getWebPushPrefs().endpoint).toBe(sub.endpoint);
+    expect(calls[0].url).toBe('https://proj.supabase.co/rest/v1/rpc/web_push_register');
+    const body = JSON.parse(String(calls[0].init?.body));
+    expect(body.p_token).toBe('tk_test');
+    expect(body.p_endpoint).toBe(sub.endpoint);
+    expect(body.p_p256dh).toBe('AQID');
+    expect(body.p_auth).toBe('BAU');
+    expect((calls[0].init?.headers as Record<string, string>)['x-user-token']).toBe('tk_test');
+  });
+
+  it('syncWebPushJobs загружает только будущие уникальные задания; без включения — skipped', async () => {
+    const now = 1_800_000_000_000;
+    expect(await syncWebPushJobs([{ key: 'k', title: 'T', body: 'B', atMs: now + 1000 }])).toMatchObject({
+      ok: false,
+      skipped: 'disabled',
+    });
+    const sub = makeSubscription();
+    const reg = {
+      pushManager: { getSubscription: vi.fn(async () => sub), subscribe: vi.fn(async () => sub) },
+    } as unknown as ServiceWorkerRegistration;
+    const fetchImpl = vi.fn(async () => okResp());
+    await enableWebPush({ registration: reg, fetchImpl });
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const syncFetch = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      return okResp();
+    });
+    const res = await syncWebPushJobs(
+      [
+        { key: 'a', title: 'Утро', body: '1', atMs: now + 60_000 },
+        { key: 'a', title: 'Дубль', body: 'dup', atMs: now + 60_000 },
+        { key: 'past', title: 'Прошло', body: 'x', atMs: now - 1 },
+        { key: 'b', title: 'День', body: '2', atMs: now + 120_000 },
+      ],
+      { fetchImpl: syncFetch, now },
+    );
+    expect(res).toEqual({ ok: true, uploaded: 2 });
+    expect(calls[0].url).toContain('/rpc/web_push_sync_jobs');
+    const body = JSON.parse(String(calls[0].init?.body));
+    expect(body.p_jobs.map((j: { job_key: string }) => j.job_key)).toEqual(['a', 'b']);
+    expect(getWebPushPrefs().lastSyncAt).toBe(now);
+  });
+
+  it('disableWebPush отписывает браузер, вызывает RPC и чистит prefs', async () => {
+    const sub = makeSubscription('https://push.example/sub-2');
+    const reg = {
+      pushManager: { getSubscription: vi.fn(async () => sub), subscribe: vi.fn(async () => sub) },
+    } as unknown as ServiceWorkerRegistration;
+    const enableFetch = vi.fn(async () => okResp());
+    await enableWebPush({ registration: reg, fetchImpl: enableFetch });
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      return okResp();
+    });
+    const res = await disableWebPush({ registration: reg, fetchImpl });
+    expect(res.ok).toBe(true);
+    expect(sub.unsubscribe).toHaveBeenCalled();
+    expect(calls[0].url).toContain('/rpc/web_push_unregister');
+    expect(JSON.parse(String(calls[0].init?.body)).p_endpoint).toBe(sub.endpoint);
+    expect(isWebPushEnabled()).toBe(false);
+    expect(localStorage.getItem(WEB_PUSH_PREFS_KEY)).toContain('"enabled":false');
+  });
+
+  it('enableWebPush при отказе сервера возвращает server и не включает prefs', async () => {
+    const sub = makeSubscription();
+    const reg = {
+      pushManager: { getSubscription: vi.fn(async () => sub), subscribe: vi.fn(async () => sub) },
+    } as unknown as ServiceWorkerRegistration;
+    const fetchImpl = vi.fn(
+      async () => ({ ok: false, status: 402, text: async () => 'egress quota' }) as unknown as Response,
+    );
+    const res = await enableWebPush({ registration: reg, fetchImpl });
+    expect(res).toMatchObject({ ok: false, error: 'server' });
+    expect(res.detail).toContain('402');
+    expect(isWebPushEnabled()).toBe(false);
+  });
+});

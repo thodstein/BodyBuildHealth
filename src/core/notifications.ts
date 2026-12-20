@@ -19,6 +19,7 @@ import { getProfile } from './profile-manager';
 import { isIsoDate, localIsoDate } from './local-date';
 import { isCapacitorNative } from './app-platform';
 import { readCoachReminderSettings } from '../engines/coach/coach-reminders.engine';
+import { noteOccurrenceDates } from '../engines/coach/coach-notes.engine';
 
 export const NOTIFY_PREFS_KEY = 'he_notify_prefs_v1';
 export const NOTIFY_DUE_IDS_KEY = 'he_notify_due_ids_v1';
@@ -300,6 +301,10 @@ export interface DueNoteLike {
   dueAt?: string | null;
   /** Своё время напоминания заметки, `HH:MM` (локальное); нет/битое → глобальное `noteTime`. */
   remindTime?: string | null;
+  /** Дополнительные времена напоминаний заметки (`HH:MM`), до 3 вместе с `remindTime`. */
+  remindTimes?: readonly string[] | null;
+  /** Повтор заметки: следующие срабатывания после `dueAt` в пределах горизонта. */
+  repeat?: 'daily' | 'weekly' | 'monthly' | null;
   /** Заметка под PIN: уведомление не раскрывает заголовок/текст. */
   locked?: boolean;
   deletedAt?: string | null;
@@ -735,23 +740,54 @@ export function planDueNotificationsInfo(opts: PlanDueOptions): PlanDueNotificat
       if (!n || !n.id || n.deletedAt) continue;
       const due = typeof n.dueAt === 'string' ? n.dueAt.slice(0, 10) : '';
       if (!due) continue;
-      const hm = parseHm(n.remindTime) ?? noteTime;
-      const rawAtMs = localDateTimeMs(due, hm.hour, hm.minute);
-      if (rawAtMs == null) continue;
-      const candidateAt = noteSnoozedCandidateAt(rawAtMs, n.id, due, formatHm(hm), opts.snooze);
-      const atMs = quietShiftNoResurrect(candidateAt, quiet, now);
-      if (atMs <= now) continue;
+      // Несколько напоминаний заметки: все валидные времена (remindTimes + remindTime),
+      // иначе глобальное noteTime. Дубли и битые значения отбрасываются.
+      const hmList: { hour: number; minute: number }[] = [];
+      const rawTimes: readonly (string | null | undefined)[] = [
+        ...(Array.isArray(n.remindTimes) ? n.remindTimes : []),
+        n.remindTime ?? '',
+      ];
+      for (const raw of rawTimes) {
+        const parsed = parseHm(raw);
+        if (parsed && !hmList.some((x) => x.hour === parsed.hour && x.minute === parsed.minute)) hmList.push(parsed);
+      }
+      if (hmList.length === 0) hmList.push(noteTime);
+      hmList.sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute));
       const locked = n.locked === true;
       const title = (n.title || '').trim() || 'Заметка со сроком';
-      out.push({
-        key: `note:${n.id}:${atMs}`,
-        source: 'note',
-        title: locked ? 'Заметка: 🔒 Заблокировано' : `Заметка: ${title}`.slice(0, 120),
-        body: locked
-          ? 'Заблокированная заметка — откройте приложение, чтобы разблокировать'
-          : (n.body || '').trim().slice(0, 140) || 'Срок заметки — откройте и проверьте, всё ли сделано',
-        atMs,
-      });
+      const notifTitle = locked ? 'Заметка: 🔒 Заблокировано' : `Заметка: ${title}`.slice(0, 120);
+      const notifBody = locked
+        ? 'Заблокированная заметка — откройте приложение, чтобы разблокировать'
+        : (n.body || '').trim().slice(0, 140) || 'Срок заметки — откройте и проверьте, всё ли сделано';
+      const repeat = n.repeat === 'daily' || n.repeat === 'weekly' || n.repeat === 'monthly' ? n.repeat : null;
+      const seenKeys = new Set<string>();
+      const pushOccurrence = (occDue: string, recurring: boolean): void => {
+        for (const hm of hmList) {
+          const rawAtMs = localDateTimeMs(occDue, hm.hour, hm.minute);
+          if (rawAtMs == null) continue;
+          const hmText = formatHm(hm);
+          // snooze-ключ — по дате и времени срабатывания (как и раньше).
+          const candidateAt = noteSnoozedCandidateAt(rawAtMs, n.id, occDue, hmText, opts.snooze);
+          const atMs = quietShiftNoResurrect(candidateAt, quiet, now);
+          if (atMs <= now) continue;
+          // Разные времена/срабатывания после тихих часов могли слиться в один
+          // момент — не дублируем уведомление и его id для той же заметки.
+          // Обычная заметка сохраняет прежний ключ `note:<id>:<atMs>`; повторяющаяся
+          // добавляет дату срабатывания, чтобы ключи разных дней не совпадали.
+          const key = recurring ? `note:${n.id}:${occDue}:${atMs}` : `note:${n.id}:${atMs}`;
+          if (seenKeys.has(key)) continue;
+          seenKeys.add(key);
+          out.push({ key, source: 'note', title: notifTitle, body: notifBody, atMs });
+        }
+      };
+      if (repeat) {
+        const today = localIsoDate(new Date(now));
+        for (const occDue of noteOccurrenceDates({ dueAt: due, repeat }, today)) {
+          pushOccurrence(occDue, true);
+        }
+      } else {
+        pushOccurrence(due, false);
+      }
     }
   }
 
@@ -1351,19 +1387,50 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
     };
   }
   let scheduled = 0;
+  // Если пользователь включил Web Push — план уходит на push-сервер
+  // (edge-функция push-dispatch доставит его в фоне и при закрытой вкладке),
+  // а локальные таймеры не ставим, чтобы не дублировать уведомления.
+  let webPushActive = false;
+  try {
+    const webPush = await import('./web-push');
+    if (webPush.isWebPushEnabled()) {
+      webPushActive = true;
+      const jobs = [
+        ...planned.map((item) => ({
+          key: String(item.key || `${item.atMs}`),
+          title: String(item.title || ''),
+          body: String(item.body || ''),
+          atMs: Number(item.atMs),
+        })),
+        ...(coachEnabled
+          ? coachItems.map((item) => ({
+              key: `coach:${Number(item.atMs)}:${String(item.title || '')}:${String(item.body || '')}`.slice(0, 120),
+              title: String(item.title || ''),
+              body: String(item.body || ''),
+              atMs: Number(item.atMs),
+            }))
+          : []),
+      ];
+      void webPush.syncWebPushJobs(jobs).catch(() => undefined);
+    }
+  } catch {
+    /* модуль web-push недоступен — остаёмся на локальных таймерах */
+  }
   const horizon = Date.now() + 24 * 3600 * 1000;
-  for (const item of planned) {
-    if (item.atMs > horizon) continue;
-    const delay = item.atMs - Date.now();
-    if (delay <= 0) continue;
-    const timer = setTimeout(
-      () => {
-        void sendTestNotification(item.title, item.body);
-      },
-      Math.min(delay, 2_000_000_000),
-    );
-    webTimers.push(timer);
-    scheduled += 1;
+  if (!webPushActive) {
+    for (const item of planned) {
+      if (item.atMs > horizon) continue;
+      const delay = item.atMs - Date.now();
+      if (delay <= 0) continue;
+      const timer = setTimeout(
+        () => {
+          void sendTestNotification(item.title, item.body);
+        },
+        Math.min(delay, 2_000_000_000),
+      );
+      webTimers.push(timer);
+      scheduled += 1;
+    }
   }
   // В web/TG напоминания тренера — честный no-op: фоновой доставки нет,
   // поэтому scheduled=0, а planned/hasTimed показывают, что было в плане.

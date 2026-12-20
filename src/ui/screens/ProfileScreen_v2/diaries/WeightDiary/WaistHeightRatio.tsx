@@ -13,14 +13,16 @@ import {
   flexBetween,
   FONT,
 } from './design';
+import { heightInputUnitLabel, lengthToDisplay, type ProfileUnits } from '../../diary-units';
 
 interface WaistHeightRatioProps {
   rows: WeightEntry[];
   heightCm?: number;
   sex?: 'male' | 'female';
+  units?: ProfileUnits;
 }
 
-export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({ rows, heightCm, sex }) => {
+export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({ rows, heightCm, sex, units = 'metric' }) => {
   const ratioData = useMemo(() => {
     if (!heightCm || heightCm <= 0) return null;
 
@@ -94,6 +96,7 @@ export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({ rows, height
   }
 
   const { ratio, statusLabel, statusColor, statusGrad, latestWaist, delta, waistThreshold, waistStatus } = ratioData;
+  const sexLabel = sex === 'female' ? 'женщины' : 'мужчины';
 
   const waistStatusColor = waistStatus === 'normal' ? c.green : waistStatus === 'elevated' ? '#fbbf24' : c.red;
   const waistStatusIcon = waistStatus === 'normal' ? '✅' : waistStatus === 'elevated' ? '⚠' : '🔴';
@@ -148,10 +151,10 @@ export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({ rows, height
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            {latestWaist.toFixed(1)} см
+            {lengthToDisplay(latestWaist, units).toFixed(1)} {heightInputUnitLabel(units)}
           </div>
           <div style={metricDelta}>
-            Норма: ≤ {waistThreshold} см ({sex === 'female' ? 'женщины' : 'мужчины'})
+            Норма: ≤ {lengthToDisplay(waistThreshold, units)} {heightInputUnitLabel(units)} ({sexLabel})
             <br />
             <span style={{ color: waistStatusColor, fontWeight: 700 }}>
               {waistStatusIcon} {waistStatusText}

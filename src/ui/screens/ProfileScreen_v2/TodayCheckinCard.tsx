@@ -23,8 +23,18 @@ import {
 } from '../../../engines/profile-settings.engine';
 import { getWeightLog, type WeightEntry } from '../../../engines/profile-store';
 import { toastStore } from '../../../core/toast';
+import { useProfileRefresh } from '../../../core/profile-manager';
 import { colors, withAlpha, BoolChip } from './ui';
 import { computeStreak } from './diary-helpers';
+import {
+  formatWeight,
+  getProfileUnits,
+  weightFromDisplay,
+  weightRateToDisplay,
+  weightToDisplay,
+  weightUnitLabel,
+  type ProfileUnits,
+} from './diary-units';
 
 const DIARY_GOALS_KEY = 'he_diary_goals';
 const PROFILE_KEY = 'he_profile_v2';
@@ -41,7 +51,8 @@ export interface TodayCheckinCardProps {
 
 interface FormState {
   sleepHours: string;
-  weightKg: string;
+  /** Вес в единицах отображения профиля (кг или lb); канон — только при сохранении. */
+  weight: string;
   waterMl: string;
   steps: string;
   energy: number; // 0 = нет данных, 1..5
@@ -50,7 +61,7 @@ interface FormState {
 
 interface ParsedForm {
   sleepHours: number;
-  weightKg: number;
+  weight: number;
   waterMl: number;
   steps: number;
   energy: number;
@@ -59,7 +70,7 @@ interface ParsedForm {
 
 const EMPTY_FORM: FormState = {
   sleepHours: '',
-  weightKg: '',
+  weight: '',
   waterMl: '',
   steps: '',
   energy: 0,
@@ -78,10 +89,10 @@ const QUICK_FIELD_KEYS = [
   'subjectiveStress',
 ] as const;
 
-function metricToForm(m: DailyMetrics): FormState {
+function metricToForm(m: DailyMetrics, units: ProfileUnits): FormState {
   return {
     sleepHours: m.sleepHours > 0 ? String(m.sleepHours) : '',
-    weightKg: m.weightKg > 0 ? String(m.weightKg) : '',
+    weight: m.weightKg > 0 ? String(weightToDisplay(m.weightKg, units)) : '',
     waterMl: m.waterLiters > 0 ? String(Math.round(m.waterLiters * 1000)) : '',
     steps: m.steps > 0 ? String(Math.round(m.steps)) : '',
     energy: m.subjectiveEnergy > 0 ? Math.min(5, Math.max(1, Math.round(m.subjectiveEnergy))) : 0,
@@ -92,7 +103,7 @@ function metricToForm(m: DailyMetrics): FormState {
 function sameForm(a: FormState, b: FormState): boolean {
   return (
     a.sleepHours === b.sleepHours &&
-    a.weightKg === b.weightKg &&
+    a.weight === b.weight &&
     a.waterMl === b.waterMl &&
     a.steps === b.steps &&
     a.energy === b.energy &&
@@ -113,7 +124,7 @@ function readFreshTodayMetric(): DailyMetrics {
 function mergeFormFields(prev: FormState, fresh: FormState, dirty: Set<FormField>): FormState {
   return {
     sleepHours: dirty.has('sleepHours') ? prev.sleepHours : fresh.sleepHours,
-    weightKg: dirty.has('weightKg') ? prev.weightKg : fresh.weightKg,
+    weight: dirty.has('weight') ? prev.weight : fresh.weight,
     waterMl: dirty.has('waterMl') ? prev.waterMl : fresh.waterMl,
     steps: dirty.has('steps') ? prev.steps : fresh.steps,
     energy: dirty.has('energy') ? prev.energy : fresh.energy,
@@ -139,7 +150,7 @@ function sanitizeNumInput(raw: string, allowDecimal: boolean): string {
 function parseForm(f: FormState): ParsedForm {
   return {
     sleepHours: parseInput(f.sleepHours),
-    weightKg: parseInput(f.weightKg),
+    weight: parseInput(f.weight),
     waterMl: parseInput(f.waterMl),
     steps: parseInput(f.steps),
     energy: f.energy >= 1 && f.energy <= 5 ? f.energy : 0,
@@ -147,9 +158,15 @@ function parseForm(f: FormState): ParsedForm {
   };
 }
 
-function validateForm(p: ParsedForm): string | null {
+function validateForm(p: ParsedForm, units: ProfileUnits): string | null {
   if (p.sleepHours > 0 && p.sleepHours > 24) return 'Сон: укажите не больше 24 часов';
-  if (p.weightKg > 0 && (p.weightKg < 20 || p.weightKg > 400)) return 'Вес: укажите от 20 до 400 кг';
+  if (p.weight > 0) {
+    const minDisplay = weightToDisplay(20, units);
+    const maxDisplay = weightToDisplay(400, units);
+    if (p.weight < minDisplay || p.weight > maxDisplay) {
+      return `Вес: укажите от ${minDisplay} до ${maxDisplay} ${weightUnitLabel(units)}`;
+    }
+  }
   if (p.waterMl > 0 && p.waterMl > 10000) return 'Вода: укажите не больше 10 000 мл';
   if (p.steps > 0 && p.steps > 200000) return 'Шаги: укажите не больше 200 000';
   return null;
@@ -436,21 +453,39 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
   goals,
   onDataChanged,
 }) => {
+  useProfileRefresh();
+  const units = getProfileUnits();
+  const prevUnitsRef = useRef<ProfileUnits>(units);
   const [open, setOpen] = useState(true);
-  const [form, setForm] = useState<FormState>(() => metricToForm(readFreshTodayMetric()));
+  const [form, setForm] = useState<FormState>(() => metricToForm(readFreshTodayMetric(), units));
   const [syncToDiaries, setSyncToDiaries] = useState(true);
   const [formError, setFormError] = useState<string | null>(null);
   const [, setTick] = useState(0);
   const dirtyRef = useRef<Set<FormField>>(new Set());
 
   const reloadFormFromDiaries = useCallback(() => {
-    const fresh = metricToForm(readFreshTodayMetric());
+    const fresh = metricToForm(readFreshTodayMetric(), units);
     const dirty = dirtyRef.current;
     setForm((prev) => {
       const next = mergeFormFields(prev, fresh, dirty);
       return sameForm(prev, next) ? prev : next;
     });
-  }, []);
+  }, [units]);
+
+  // Смена единиц профиля: неподтверждённый ввод веса пересчитываем через канон,
+  // чтобы pending-состояние всегда было в актуальных единицах отображения.
+  useEffect(() => {
+    const prev = prevUnitsRef.current;
+    if (prev === units) return;
+    prevUnitsRef.current = units;
+    setForm((f) => {
+      if (!f.weight) return f;
+      const shown = parseInput(f.weight);
+      if (!(shown > 0)) return f;
+      const next = String(weightToDisplay(weightFromDisplay(shown, prev), units));
+      return next === f.weight ? f : { ...f, weight: next };
+    });
+  }, [units]);
 
   // Реактивность: quick-add/undo/сброс/импорт во вкладке меняют ссылки массивов.
   useEffect(() => {
@@ -488,18 +523,19 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
     const todayExisting = readFreshTodayMetric();
     // Неотредактированные поля берём из свежих дневников, а не из устаревшей формы:
     // иначе правка одной воды перезаписала бы более свежий сон/вес.
-    const effectiveForm = mergeFormFields(form, metricToForm(todayExisting), dirty);
+    const effectiveForm = mergeFormFields(form, metricToForm(todayExisting, units), dirty);
     const parsed = parseForm(effectiveForm);
-    const validationError = validateForm(parsed);
+    const validationError = validateForm(parsed, units);
     if (validationError) {
       setFormError(validationError);
       toastStore.error(`⚠ ${validationError}`);
       return;
     }
+    const weightKg = parsed.weight > 0 ? weightFromDisplay(parsed.weight, units) : 0;
     const wouldHaveData =
       hasAnyQuickValue({
         sleepHours: parsed.sleepHours,
-        weightKg: parsed.weightKg,
+        weightKg,
         waterLiters: parsed.waterMl / 1000,
         steps: parsed.steps,
         subjectiveEnergy: parsed.energy,
@@ -517,7 +553,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
     }
     const data: Partial<DailyMetrics> = {
       sleepHours: Math.round(parsed.sleepHours * 10) / 10,
-      weightKg: Math.round(parsed.weightKg * 10) / 10,
+      weightKg: weightKg > 0 ? Math.round(weightKg * 10) / 10 : 0,
       waterLiters: Math.round(parsed.waterMl) / 1000,
       steps: Math.round(parsed.steps),
       subjectiveEnergy: parsed.energy,
@@ -529,7 +565,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
       // не пишет, даже если пульс за сегодня подтянут из дневника (bp: false).
       // Синхронизируются только реально изменённые пользователем вес и сон.
       pushDiaryFields: {
-        weight: dirty.has('weightKg'),
+        weight: dirty.has('weight'),
         sleep: dirty.has('sleepHours'),
         bp: false,
       },
@@ -541,7 +577,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
       return;
     }
     dirtyRef.current.clear();
-    setForm(metricToForm(result.metric));
+    setForm(metricToForm(result.metric, units));
     const synced: string[] = [];
     if (result.pushed.weight) synced.push('вес');
     if (result.pushed.sleep) synced.push('сон');
@@ -592,8 +628,9 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
   const currentWeight = weightSeries.length > 0 ? weightSeries[weightSeries.length - 1].weightKg : 0;
   const hasTrendData = weightSeries.slice(-7).length >= 3;
   const trend = computeWeightTrend(weightSeries, 7);
+  const trendRateDisplay = weightRateToDisplay(trend, units);
   const trendText = hasTrendData
-    ? `${trend > 0 ? '+' : ''}${trend.toFixed(2)} кг/нед${Math.abs(trend) <= 0.05 ? ' · стабильно' : ''}`
+    ? `${trend > 0 ? '+' : ''}${trendRateDisplay.toFixed(2)} ${weightUnitLabel(units)}/нед${Math.abs(trend) <= 0.05 ? ' · стабильно' : ''}`
     : '—';
 
   const weightGoal = readStoredWeightGoal(goals?.weightKg);
@@ -626,7 +663,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
 
   const todayItems: { label: string; value: string }[] = [
     { label: 'Сон', value: today.sleepHours > 0 ? `${fmtNum(today.sleepHours)} ч` : '—' },
-    { label: 'Вес', value: today.weightKg > 0 ? `${fmtNum(today.weightKg)} кг` : '—' },
+    { label: 'Вес', value: today.weightKg > 0 ? formatWeight(today.weightKg, units) : '—' },
     { label: 'Вода', value: today.waterLiters > 0 ? `${fmtNum(today.waterLiters, 2)} л` : '—' },
     { label: 'Шаги', value: today.steps > 0 ? fmtNum(today.steps, 0) : '—' },
     { label: 'Энергия', value: today.subjectiveEnergy > 0 ? `${Math.round(today.subjectiveEnergy)}/5` : '—' },
@@ -635,7 +672,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
 
   const rollingItems: { label: string; value: string }[] = [
     { label: 'Сон', value: rolling.sleep > 0 ? `${fmtNum(rolling.sleep)} ч` : '—' },
-    { label: 'Вес', value: rolling.weight > 0 ? `${fmtNum(rolling.weight)} кг` : '—' },
+    { label: 'Вес', value: rolling.weight > 0 ? formatWeight(rolling.weight, units) : '—' },
     { label: 'Вода', value: rolling.water > 0 ? `${fmtNum(rolling.water, 2)} л` : '—' },
     { label: 'HRV', value: rolling.hrv > 0 ? `${fmtNum(rolling.hrv, 0)} мс` : '—' },
   ];
@@ -838,13 +875,13 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
               />
               <StepperField
                 label="Вес"
-                unit="кг"
-                value={form.weightKg}
-                onChange={(v) => patchForm({ weightKg: v })}
+                unit={weightUnitLabel(units)}
+                value={form.weight}
+                onChange={(v) => patchForm({ weight: v })}
                 step={0.5}
                 min={0}
-                max={400}
-                inputAria="Вес, кг"
+                max={weightToDisplay(400, units)}
+                inputAria={`Вес, ${weightUnitLabel(units)}`}
               />
               <StepperField
                 label="Вода"
@@ -972,7 +1009,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
               <div style={statChipStyle} data-stat="lowest-weight">
                 <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>Мин. вес</div>
                 <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
-                  {stats.lowestWeight > 0 ? `${fmtNum(stats.lowestWeight)} кг` : '—'}
+                  {stats.lowestWeight > 0 ? formatWeight(stats.lowestWeight, units) : '—'}
                 </div>
               </div>
             </div>
@@ -1055,13 +1092,13 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                 </div>
               ) : currentWeight <= 0 ? (
                 <div style={{ fontSize: 11.5, color: colors.textSubtle }}>
-                  Цель: {fmtNum(targetWeight)} кг · нет данных о весе
+                  Цель: {formatWeight(targetWeight, units)} · нет данных о весе
                 </div>
               ) : (
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 12, color: colors.text }}>
-                      Цель: {fmtNum(targetWeight)} кг · сейчас {fmtNum(currentWeight)} кг
+                      Цель: {formatWeight(targetWeight, units)} · сейчас {formatWeight(currentWeight, units)}
                     </span>
                     {pct !== null && (
                       <span
@@ -1096,7 +1133,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                     <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 6 }}>
                       {goalReached
                         ? '🎯 Цель достигнута'
-                        : `≈ ${etaWeeks} нед до цели по тренду (${trend > 0 ? '+' : ''}${trend.toFixed(2)} кг/нед)`}
+                        : `≈ ${etaWeeks} нед до цели по тренду (${trend > 0 ? '+' : ''}${trendRateDisplay.toFixed(2)} ${weightUnitLabel(units)}/нед)`}
                     </div>
                   )}
                 </>

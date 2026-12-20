@@ -22,7 +22,24 @@ import {
   restoreWeightPhotos,
   type WeightPhotoRecord,
 } from '../../../../../engines/weight-photo-store';
-import { getFreshInstallSettings, getProfile, updateSection } from '../../../../../core/profile-manager';
+import {
+  getFreshInstallSettings,
+  getProfile,
+  updateSection,
+  useProfileRefresh,
+} from '../../../../../core/profile-manager';
+import {
+  displayWeightFixed,
+  getProfileUnits,
+  heightInputUnitLabel,
+  lengthFromDisplay,
+  lengthToDisplay,
+  weightFromDisplay,
+  weightRateToDisplay,
+  weightToDisplay,
+  weightUnitLabel,
+  type ProfileUnits,
+} from '../../diary-units';
 import { toastStore } from '../../../../../core/toast';
 import { useAndroidBackHandler } from '../../../../../core/use-android-back';
 import { ConfirmDialogProvider, useConfirmDialog } from '../../../TrainingScreen_parts/ConfirmDialog';
@@ -214,6 +231,26 @@ const FIELDS = [
   'waterMass',
 ] as const;
 type Field = (typeof FIELDS)[number];
+const KG_FIELDS = new Set<Field>(['weight', 'muscleMass']);
+const LENGTH_FIELDS = new Set<Field>([
+  'waistCm',
+  'chestCm',
+  'hipCm',
+  'shoulderCm',
+  'bicepCm',
+  'bicepLeftCm',
+  'bicepRightCm',
+  'thighCm',
+  'thighLeftCm',
+  'thighRightCm',
+  'calfCm',
+  'calfLeftCm',
+  'calfRightCm',
+  'neckCm',
+  'forearmCm',
+  'forearmLeftCm',
+  'forearmRightCm',
+]);
 const LABELS: Record<Field, string> = {
   weight: 'Вес',
   waistCm: 'Талия',
@@ -486,39 +523,69 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     }
     return [...DEFAULT_VISIBLE];
   });
-  const [units, setUnits] = useState<'kg' | 'lbs'>(() => {
+  useProfileRefresh();
+  const [, setProfileTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setProfileTick((t) => t + 1);
+    window.addEventListener('storage', bump);
+    window.addEventListener('focus', bump);
+    return () => {
+      window.removeEventListener('storage', bump);
+      window.removeEventListener('focus', bump);
+    };
+  }, []);
+  const profileUnits = getProfileUnits();
+  /** Явный выбор пользователя в дневнике (he_wd_units_v1); иначе — единицы профиля. */
+  const [unitsOverride, setUnitsOverride] = useState<'kg' | 'lbs' | null>(() => {
     try {
-      return localStorage.getItem('he_wd_units_v1') === 'lbs' ? 'lbs' : 'kg';
+      const raw = localStorage.getItem('he_wd_units_v1');
+      return raw === 'kg' || raw === 'lbs' ? raw : null;
     } catch {
-      return 'kg';
+      return null;
     }
   });
-  useEffect(() => {
+  const units: 'kg' | 'lbs' = unitsOverride ?? (profileUnits === 'imperial' ? 'lbs' : 'kg');
+  const selectUnits = (next: 'kg' | 'lbs') => {
+    setUnitsOverride(next);
     try {
-      localStorage.setItem('he_wd_units_v1', units);
+      localStorage.setItem('he_wd_units_v1', next);
     } catch {
       /* ignore */
     }
-  }, [units]);
-  const KG_IN_LB = 0.45359237;
+  };
   const isLbs = units === 'lbs';
+  const displayUnits: ProfileUnits = isLbs ? 'imperial' : 'metric';
   const dispW = (kg: number | undefined | null): number | null =>
-    kg === undefined || kg === null || !Number.isFinite(kg) ? null : isLbs ? kg / KG_IN_LB : kg;
-  const wUnit = isLbs ? 'lbs' : 'кг';
+    kg === undefined || kg === null || !Number.isFinite(kg) ? null : weightToDisplay(kg, displayUnits);
+  const dispL = (cm: number | undefined | null): number | null =>
+    cm === undefined || cm === null || !Number.isFinite(cm) ? null : lengthToDisplay(cm, displayUnits);
+  const wUnit = weightUnitLabel(displayUnits);
+  const chartValueSuffixes: Record<string, string> | undefined = isLbs
+    ? Object.fromEntries([
+        ...Array.from(KG_FIELDS).map((f): [string, string] => [f, wUnit]),
+        ...Array.from(LENGTH_FIELDS).map((f): [string, string] => [f, heightInputUnitLabel(displayUnits)]),
+      ])
+    : undefined;
+  const displayPointValue = (field: Field, value: number): number => {
+    if (!Number.isFinite(value) || !isLbs) return value;
+    if (KG_FIELDS.has(field)) return weightToDisplay(value, 'imperial');
+    if (LENGTH_FIELDS.has(field)) return lengthToDisplay(value, 'imperial');
+    return value;
+  };
   const fmtW = (kg: number | undefined | null, digits = 1): string => {
-    const v = dispW(kg);
-    return v === null ? '—' : `${v.toFixed(digits)} ${wUnit}`;
+    const v = displayWeightFixed(kg, displayUnits, digits);
+    return v === null ? '—' : `${v} ${wUnit}`;
   };
   // Черновик поля цели: набор свободный (8 → 80 не превращается в 8.0 на лету),
   // коммит — только на blur/Enter, синхронизация с целью — когда поле не в фокусе.
   useEffect(() => {
     if (goalFocusedRef.current) return;
-    const v = goal > 0 ? (units === 'lbs' ? goal / KG_IN_LB : goal) : 0;
+    const v = goal > 0 ? weightToDisplay(goal, displayUnits) : 0;
     setGoalDraft(v > 0 ? v.toFixed(1) : '');
   }, [goal, units]);
   const commitGoalDraft = () => {
     const raw = goalDraft.trim().replace(',', '.');
-    const currentDisp = goal > 0 ? (units === 'lbs' ? goal / KG_IN_LB : goal) : 0;
+    const currentDisp = goal > 0 ? weightToDisplay(goal, displayUnits) : 0;
     const canonical = currentDisp > 0 ? currentDisp.toFixed(1) : '';
     if (raw === canonical) {
       setGoalDraft(canonical);
@@ -527,11 +594,11 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     let nextGoal = 0;
     if (raw !== '') {
       const parsed = Number(raw);
-      if (Number.isFinite(parsed) && parsed > 0) nextGoal = isLbs ? parsed * KG_IN_LB : parsed;
+      if (Number.isFinite(parsed) && parsed > 0) nextGoal = weightFromDisplay(parsed, displayUnits);
     }
     setGoal(nextGoal);
     if (nextGoal > 0) {
-      const v = isLbs ? nextGoal / KG_IN_LB : nextGoal;
+      const v = weightToDisplay(nextGoal, displayUnits);
       setGoalDraft(v.toFixed(1));
     } else {
       setGoalDraft('');
@@ -608,7 +675,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         toastStore.error('⚠ Не удалось сохранить цель по весу: недостаточно места на устройстве');
         const fallback = lastGoodGoalRef.current;
         appliedGoalRef.current = fallback;
-        const disp = fallback > 0 ? (units === 'lbs' ? fallback / KG_IN_LB : fallback) : 0;
+        const disp = fallback > 0 ? weightToDisplay(fallback, displayUnits) : 0;
         setGoalDraft(disp > 0 ? disp.toFixed(1) : '');
         if (fallback !== goal) setGoal(fallback);
         return;
@@ -848,9 +915,10 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
   };
   const quickAdd = async () => {
     const raw = Number(quickW);
-    const maxRaw = isLbs ? 880 : 400;
-    if (!Number.isFinite(raw) || raw <= 0 || raw > maxRaw) return;
-    const w = isLbs ? raw * KG_IN_LB : raw;
+    const minRaw = weightToDisplay(20, displayUnits);
+    const maxRaw = weightToDisplay(400, displayUnits);
+    if (!Number.isFinite(raw) || raw < minRaw || raw > maxRaw) return;
+    const w = weightFromDisplay(raw, displayUnits);
     const today = todayIso();
     const next = rows.some((r) => r.date === today)
       ? rows.map((r) => (r.date === today ? { ...r, weight: w, timeOfDay: quickTod } : r))
@@ -891,7 +959,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     if (activeChartFields.length === 0) return [];
     const series: OverlayChartProps['series'] = activeChartFields.map((f) => ({
       field: f,
-      points: pointsFor(chartRows, f),
+      points: pointsFor(chartRows, f).map((p) => ({ ...p, value: displayPointValue(f, p.value) })),
       color: FIELD_COLORS[f] || '#ffffff',
       useRightAxis: PERCENT_FIELDS.has(f),
     }));
@@ -914,8 +982,15 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       }
     }
     return series;
-  }, [chartRows, activeChartFields, profileHeight]);
-  const ma7 = useMemo(() => movingAverage(pointsFor(chartRows, 'weight'), 7), [chartRows]);
+  }, [chartRows, activeChartFields, profileHeight, displayUnits]);
+  const ma7 = useMemo(
+    () =>
+      movingAverage(pointsFor(chartRows, 'weight'), 7).map((p) => ({
+        ...p,
+        value: displayPointValue('weight', p.value),
+      })),
+    [chartRows, displayUnits],
+  );
   const photoPairs = useMemo(() => {
     const withPhotos = rows.filter((r) => r.photos && r.photos.length > 0);
     if (withPhotos.length < 2) return null;
@@ -947,6 +1022,10 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     }
     return out;
   }, [goal, weightFit]);
+  const chartProjectionDisplay = useMemo(
+    () => (chartProjection ?? []).map((p) => ({ ...p, value: displayPointValue('weight', p.value) })),
+    [chartProjection, displayUnits],
+  );
   const eta = useMemo(() => {
     if (goal <= 0 || !weightFit) return null;
     const days = daysToTarget(weightFit, todayIso(), goal);
@@ -994,7 +1073,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
   const extremes = useMemo(() => computeExtremes('weight', entries), [entries]);
   const weekly = useMemo(() => buildWeeklyHistogram(weightPoints), [weightPoints]);
   const comparison = useMemo(() => compareWithLastWeek(weightPoints), [weightPoints]);
-  const anomalies = useMemo(() => detectAnomalies('weight', entries), [entries]);
+  const anomalies = useMemo(() => detectAnomalies('weight', entries, displayUnits), [entries, displayUnits]);
   const streak = useMemo(() => computeStreak(entries), [entries]);
   const body = useMemo(() => {
     const latest = rows[0];
@@ -1150,7 +1229,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       cols,
       ...rows.map((r) => [
         r.date,
-        isLbs && typeof r.weight === 'number' ? Math.round((r.weight / KG_IN_LB) * 10) / 10 : r.weight,
+        isLbs && typeof r.weight === 'number' ? weightToDisplay(r.weight, 'imperial') : r.weight,
         ...FIELDS.slice(1).map((f) => (r as any)[f]),
         (r as any).timeOfDay,
         (r as any).notes,
@@ -1170,7 +1249,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       cols,
       ...archiveRows.map((r) => [
         r.date,
-        isLbs && typeof r.weight === 'number' ? Math.round((r.weight / KG_IN_LB) * 10) / 10 : r.weight,
+        isLbs && typeof r.weight === 'number' ? weightToDisplay(r.weight, 'imperial') : r.weight,
         r.bodyFat,
         r.notes,
       ]),
@@ -1183,7 +1262,20 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       .catch(() => toastStore.error('⚠ CSV не сохранён'));
   };
   const doPrint = () => {
-    const html = `<!doctype html><html><head><title>Вес и замеры</title><style>body{font:12px sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px}</style></head><body><h1>Вес и замеры</h1><table><tr>${['Дата', ...FIELDS.map((f) => LABELS[f]), 'Заметка'].map((x) => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map((r) => `<tr><td>${esc(r.date)}</td>${FIELDS.map((f) => `<td>${esc(r[f])}</td>`).join('')}<td>${esc(r.notes)}</td></tr>`).join('')}</table></body></html>`;
+    const printValue = (r: WeightEntry, f: Field): any => {
+      const raw = r[f];
+      if (!isLbs || typeof raw !== 'number' || !Number.isFinite(raw)) return raw;
+      if (KG_FIELDS.has(f)) return weightToDisplay(raw, 'imperial');
+      if (LENGTH_FIELDS.has(f)) return lengthToDisplay(raw, 'imperial');
+      return raw;
+    };
+    const printLabel = (f: Field): string => {
+      if (!isLbs) return LABELS[f];
+      if (KG_FIELDS.has(f)) return `${LABELS[f]} (${wUnit})`;
+      if (LENGTH_FIELDS.has(f)) return `${LABELS[f]} (${heightInputUnitLabel('imperial')})`;
+      return LABELS[f];
+    };
+    const html = `<!doctype html><html><head><title>Вес и замеры</title><style>body{font:12px sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px}</style></head><body><h1>Вес и замеры</h1><table><tr>${['Дата', ...FIELDS.map((f) => printLabel(f)), 'Заметка'].map((x) => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map((r) => `<tr><td>${esc(r.date)}</td>${FIELDS.map((f) => `<td>${esc(printValue(r, f))}</td>`).join('')}<td>${esc(r.notes)}</td></tr>`).join('')}</table></body></html>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void printHtmlApk(html, 'weight-diary.html');
   };
@@ -1195,7 +1287,11 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
           entries: rows.map((r) => ({
             date: r.date,
             fields: [
-              { label: 'Вес', value: String(r.weight ?? ''), unit: 'кг' },
+              {
+                label: 'Вес',
+                value: String(dispW(r.weight) ?? ''),
+                unit: wUnit,
+              },
               ...(r.notes ? [{ label: 'Заметки', value: r.notes, unit: '' }] : []),
             ],
           })),
@@ -1235,22 +1331,23 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       };
       const colDate = findIdx('date', 'дата');
       // Колонку веса ищем с единицами: `weight (lbs)` / `вес (lbs)` / `weight_lbs`.
+      // Внутренний канон — кг: фунты из заголовка конвертируются один раз.
       let colWeight = -1;
-      let weightFactor = 1;
+      let weightInLbs = false;
       for (let i = 0; i < headerRaw.length; i++) {
         const h = headerRaw[i];
         const base = baseHeader(h);
         if (base === 'weight' || base === 'вес' || h.startsWith('weight ') || h.startsWith('вес ')) {
           if (base === 'weight' || base === 'вес') {
             colWeight = i;
-            if (/(lbs?|фунт)/.test(h)) weightFactor = KG_IN_LB;
+            if (/(lbs?|фунт)/.test(h)) weightInLbs = true;
             break;
           }
         }
       }
       if (colWeight < 0) colWeight = findIdx('weight', 'вес', 'weight_lbs', 'weight_lb', 'weight_kg');
-      if (colWeight >= 0 && weightFactor === 1 && /(lbs?|фунт)/.test(headerRaw[colWeight] || '')) {
-        weightFactor = KG_IN_LB;
+      if (colWeight >= 0 && !weightInLbs && /(lbs?|фунт)/.test(headerRaw[colWeight] || '')) {
+        weightInLbs = true;
       }
       if (colDate < 0 || colWeight < 0) {
         toastStore.warning('⚠️ Нужны колонки date/дата и weight/вес');
@@ -1281,7 +1378,10 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         const date = cols[colDate].trim();
         // Настоящая календарная дата: `2026-02-31` регулярка пропускала.
         if (!isIsoDate(date)) continue;
-        const w = Number(String(cols[colWeight]).replace(',', '.')) * weightFactor;
+        const rawW = weightInLbs
+          ? weightFromDisplay(Number(String(cols[colWeight]).replace(',', '.')), 'imperial')
+          : Number(String(cols[colWeight]).replace(',', '.'));
+        const w = rawW;
         if (!Number.isFinite(w) || w <= 0) continue;
         const e: WeightEntry = { date, weight: w } as WeightEntry;
         for (const [field, cIdx] of Object.entries(colMap)) {
@@ -1369,9 +1469,10 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       case 'muscleMass': {
         const median = isMale ? 34 : 24;
         const diff = value - median;
+        const diffDisplay = isLbs ? weightToDisplay(diff, 'imperial') : diff;
         if (Math.abs(diff) < 3) return <span style={badge('green')}>≈med</span>;
-        if (diff > 0) return <span style={badge('green')}>▲ +{diff.toFixed(1)}</span>;
-        return <span style={badge('red')}>▼ {diff.toFixed(1)}</span>;
+        if (diff > 0) return <span style={badge('green')}>▲ +{diffDisplay.toFixed(1)}</span>;
+        return <span style={badge('red')}>▼ {diffDisplay.toFixed(1)}</span>;
       }
       case 'waistCm': {
         if (isMale) {
@@ -1408,8 +1509,9 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
           Number.isFinite(right as number)
         ) {
           const diff = Math.abs((left as number) - (right as number));
-          if (diff > 1) return <span style={badge('red')}>Δ {diff.toFixed(1)}</span>;
-          if (diff > 0.5) return <span style={badge('orange')}>Δ {diff.toFixed(1)}</span>;
+          const diffDisplay = isLbs ? lengthToDisplay(diff, 'imperial') : diff;
+          if (diff > 1) return <span style={badge('red')}>Δ {diffDisplay.toFixed(1)}</span>;
+          if (diff > 0.5) return <span style={badge('orange')}>Δ {diffDisplay.toFixed(1)}</span>;
         }
         return null;
       }
@@ -1438,6 +1540,14 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     lineHeight: '16px',
     whiteSpace: 'nowrap',
   });
+  /** Число поля записи в единицах отображения; канон в row/draft остаётся кг/см. */
+  const displayFieldValue = (field: Field, value: number | undefined): string | number => {
+    if (value === undefined || !Number.isFinite(value)) return '';
+    if (field === 'weight') return weightToDisplay(value, displayUnits).toFixed(1);
+    if (KG_FIELDS.has(field)) return isLbs ? weightToDisplay(value, 'imperial').toFixed(1) : String(value);
+    if (LENGTH_FIELDS.has(field)) return isLbs ? lengthToDisplay(value, 'imperial').toFixed(1) : String(value);
+    return value;
+  };
   const fieldCell = (row: WeightEntry, field: Field) =>
     editing === row.date ? (
       <input
@@ -1445,16 +1555,24 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         type="number"
         step="0.1"
         aria-label={LABELS[field]}
-        value={
-          field === 'weight' && draft.weight !== undefined
-            ? (dispW(draft.weight) as number).toFixed(1)
-            : (draft[field] ?? '')
-        }
+        value={displayFieldValue(field, draft[field] as number | undefined)}
         onChange={(e) => {
           const v = e.target.value;
           if (field === 'weight') {
-            const n = Number(v);
-            setDraft({ ...draft, weight: v === '' ? undefined : isLbs ? n * KG_IN_LB : n });
+            setDraft({
+              ...draft,
+              weight: v === '' ? undefined : weightFromDisplay(Number(v), displayUnits),
+            });
+          } else if (KG_FIELDS.has(field) || LENGTH_FIELDS.has(field)) {
+            const n =
+              v === ''
+                ? undefined
+                : isLbs
+                  ? KG_FIELDS.has(field)
+                    ? weightFromDisplay(Number(v), 'imperial')
+                    : lengthFromDisplay(Number(v), 'imperial')
+                  : Number(v);
+            setDraft({ ...draft, [field]: n });
           } else {
             setDraft({ ...draft, [field]: v === '' ? undefined : Number(v) });
           }
@@ -1463,9 +1581,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     ) : (
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
         <span style={tnum}>
-          {field === 'weight' && row.weight !== undefined
-            ? (dispW(row.weight) as number).toFixed(1)
-            : (row[field] ?? '—')}
+          {row[field] !== undefined ? displayFieldValue(field, row[field] as number | undefined) : '—'}
         </span>
         {badgeFor(field, row[field] as number | undefined, row)}
       </span>
@@ -1765,10 +1881,10 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 role="radio"
                 aria-checked={units === u}
                 style={{ ...segBtn(units === u), minHeight: 44 }}
-                onClick={() => setUnits(u)}
+                onClick={() => selectUnits(u)}
                 title={u === 'kg' ? 'Килограммы' : 'Фунты'}
               >
-                {u === 'kg' ? 'кг' : 'lbs'}
+                {u === 'kg' ? 'кг' : weightUnitLabel('imperial')}
               </button>
             ))}
           </div>
@@ -1829,8 +1945,8 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               style={{ ...input, width: 96, minHeight: 44, fontSize: 16 }}
               type="number"
               step="0.1"
-              min={isLbs ? 44 : 20}
-              max={isLbs ? 880 : 400}
+              min={weightToDisplay(20, displayUnits)}
+              max={weightToDisplay(400, displayUnits)}
               placeholder={`Вес, ${wUnit}`}
               value={quickW}
               onChange={(e) => setQuickW(e.target.value)}
@@ -1880,7 +1996,12 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               className="wt-quick-add"
               style={{ ...btnPrimary, minHeight: 44 }}
               onClick={quickAdd}
-              disabled={!(Number(quickW) > 0 && Number(quickW) <= (isLbs ? 880 : 400))}
+              disabled={
+                !(
+                  Number(quickW) >= weightToDisplay(20, displayUnits) &&
+                  Number(quickW) <= weightToDisplay(400, displayUnits)
+                )
+              }
             >
               + Записать
             </button>
@@ -1948,7 +2069,12 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 ['Δ жира', body.fatDelta, '%', interpretFat(body.fatDelta)],
                 ['Мышцы', dispW(body.latest.muscleMass), wUnit, interpretMuscle(body.leanDelta)],
                 ['Δ мышц', dispW(body.leanDelta), wUnit, interpretMuscle(body.leanDelta)],
-                ['Δ талии', body.waistDelta, 'см', interpretWaist(body.waistDelta)],
+                [
+                  'Δ талии',
+                  dispL(body.waistDelta),
+                  heightInputUnitLabel(displayUnits),
+                  interpretWaist(body.waistDelta),
+                ],
               ].map(([k, val, unit, insight]) => {
                 const numVal = typeof val === 'number' && Number.isFinite(val) ? val : null;
                 const isDelta = String(k).startsWith('Δ');
@@ -1963,7 +2089,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                       ) : (
                         <AnimatedCounter
                           value={Math.abs(numVal)}
-                          decimals={unit === 'кг' || unit === 'см' ? 1 : 0}
+                          decimals={unit === '%' ? 0 : 1}
                           duration={400}
                           prefix={isDelta ? (numVal > 0 ? '+' : '') : ''}
                           suffix={` ${unit}`}
@@ -2069,7 +2195,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                   <small style={{ color: c.orange, fontSize: 11 }}>
                     {weightFit
                       ? (weightFit.slopePerDay * 7 >= 0 ? '+' : '') +
-                        (dispW(weightFit.slopePerDay * 7) as number).toFixed(2)
+                        weightRateToDisplay(weightFit.slopePerDay * 7, displayUnits).toFixed(2)
                       : ''}{' '}
                     {wUnit}/нед · ETA ≈ {eta.weeks} нед
                   </small>
@@ -2079,7 +2205,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 {pace && (
                   <small style={{ color: Math.abs(pace.kgPerWeek) >= 0.25 ? c.orange : c.green, fontSize: 11 }}>
                     Нужно {pace.kgPerWeek > 0 ? '+' : ''}
-                    {(dispW(pace.kgPerWeek) as number).toFixed(2)} {wUnit}/нед · {pace.days} дн.
+                    {weightRateToDisplay(pace.kgPerWeek, displayUnits).toFixed(2)} {wUnit}/нед · {pace.days} дн.
                   </small>
                 )}
               </div>
@@ -2143,12 +2269,13 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
           <div className="wd-chart-wrap">
             <OverlayChart
               series={chartSeries}
-              target={activeChartFields.includes('weight') && goal > 0 ? goal : undefined}
-              targetZone={0.5}
-              projections={chartProjection}
+              target={activeChartFields.includes('weight') && goal > 0 ? displayPointValue('weight', goal) : undefined}
+              targetZone={displayPointValue('weight', 0.5)}
+              projections={chartProjectionDisplay}
               movingAverage={showMA && activeChartFields.includes('weight') ? ma7 : undefined}
               rightAxis={rightAxis}
               notes={chartNotes}
+              valueSuffixes={chartValueSuffixes}
               onSvg={(x) => exportSvgAsFile(x, `${svgName}.svg`)}
               onPng={(x) => exportSvgAsPng(x, `${svgName}.png`)}
               onSwipeField={(field) => {
@@ -2534,7 +2661,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         )}
 
         <h2 style={sectionHeader}>Состав тела</h2>
-        <WeightDiaryVisuals rows={rows} goal={goal} heightCm={profileHeight} sex={profileSex} />
+        <WeightDiaryVisuals rows={rows} goal={goal} heightCm={profileHeight} sex={profileSex} units={displayUnits} />
 
         {bodyCorrelations.length > 0 && (
           <details style={card}>

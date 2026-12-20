@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ruCount, RU_ENTRIES, RU_MEASUREMENTS } from '../../../../../engines/ru-plural';
 import { colors, withAlpha } from '../../ui';
+import { formatProfileDate, pick, tr, useLocale } from '../../profile-i18n';
 import { NativeIcon } from '../../../../native/NativeIcons';
 import {
   btnBase,
@@ -277,6 +278,8 @@ const defaultDraft = (): BPForm => ({
 });
 
 const BPDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDataChange }) => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   const { confirm } = useConfirmDialog();
   const profileVersion = useSyncExternalStore(onProfileChange, getProfileVersion);
   const [rows, setRows] = useState<BPEntry[]>([]);
@@ -989,7 +992,7 @@ ${archiveNote}
       className="bp-window diary-scrollbar"
       role="dialog"
       aria-modal="true"
-      aria-label="Дневник давления"
+      aria-label={L('Дневник давления')}
       tabIndex={-1}
       style={{
         position: 'fixed',
@@ -1027,7 +1030,7 @@ ${archiveNote}
         accent={ACCENT}
         title={
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <NativeIcon name="heart" size={18} /> Давление
+            <NativeIcon name="heart" size={18} /> {L('Давление')}
           </span>
         }
         count={rows.length}
@@ -1078,7 +1081,7 @@ ${archiveNote}
               onClick={() => dismissAllAlerts()}
               style={{ ...btn, padding: '10px 12px', minHeight: 44, minWidth: 44, fontSize: 12.5 }}
             >
-              Скрыть все
+              {L('Скрыть все')}
             </button>
           </div>
           {alerts
@@ -1108,7 +1111,7 @@ ${archiveNote}
                 <button
                   style={{ ...btn, padding: '10px 12px', minHeight: 44, minWidth: 44, fontSize: 13 }}
                   onClick={() => dismissAlert(alert.id)}
-                  aria-label="Закрыть предупреждение"
+                  aria-label={L('Закрыть предупреждение')}
                 >
                   ✕
                 </button>
@@ -1122,24 +1125,30 @@ ${archiveNote}
           <section
             ref={archivePanelRef}
             id="bp-archive-panel"
-            aria-label="Архив АД"
+            aria-label={L('Архив АД')}
             data-bp-archive-count={archiveEntries.length}
             tabIndex={-1}
             style={{ ...card, marginBottom: 12, borderColor: 'rgba(239,68,68,.35)' }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>🗄 Архив АД</h3>
+              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>
+                {pick(locale, '🗄 Архив АД', '🗄 BP archive')}
+              </h3>
               <span style={{ fontSize: 12, color: colors.textMuted }}>
-                В архиве: {ruCount(archiveEntries.length, RU_ENTRIES)} (старше лимита {BP_DIARY_CAP})
+                {pick(
+                  locale,
+                  `В архиве: ${ruCount(archiveEntries.length, RU_ENTRIES)} (старше лимита ${BP_DIARY_CAP})`,
+                  `In archive: ${archiveEntries.length} (older than limit ${BP_DIARY_CAP})`,
+                )}
               </span>
               <div style={{ flex: 1, minWidth: 8 }} />
               <button
                 type="button"
                 style={{ ...btn, minHeight: 44, minWidth: 44, padding: '8px 12px' }}
                 onClick={() => setShowArchive(false)}
-                aria-label="Закрыть архив АД"
+                aria-label={L('Закрыть архив АД')}
               >
-                ✕ Закрыть
+                {L('✕ Закрыть')}
               </button>
             </div>
             {archiveEntries.length === 0 ? (
@@ -1148,17 +1157,22 @@ ${archiveNote}
                 data-archive="empty"
                 style={{ color: colors.textMuted, fontSize: 12.5, lineHeight: 1.5 }}
               >
-                Архив пуст — записи старше лимита {BP_DIARY_CAP} появятся здесь
+                {pick(
+                  locale,
+                  `Архив пуст — записи старше лимита ${BP_DIARY_CAP} появятся здесь`,
+                  `Archive is empty — entries older than the limit of ${BP_DIARY_CAP} will appear here`,
+                )}
               </div>
             ) : (
               <div style={{ overflowX: 'auto' }}>
                 <table
-                  aria-label="Записи архива АД"
+                  aria-label={L('Записи архива АД')}
                   style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}
                 >
                   <thead>
                     <tr>
                       {['Дата', 'Время', 'АД', 'Пульс', 'Заметки'].map((title) => (
+                        // title переводится ниже через L с сохранением data-label-ключей
                         <th
                           key={title}
                           style={{
@@ -1168,7 +1182,7 @@ ${archiveNote}
                             borderBottom: `1px solid ${colors.border}`,
                           }}
                         >
-                          {title}
+                          {L(title)}
                         </th>
                       ))}
                     </tr>
@@ -1177,7 +1191,7 @@ ${archiveNote}
                     {archiveEntries.map((entry, index) => (
                       <tr key={entry.id || `${entry.date}-${entry.systolic}-${entry.diastolic}-${index}`}>
                         <td data-label="Дата" style={{ padding: 8, whiteSpace: 'nowrap' }}>
-                          {entry.date}
+                          {locale === 'en' ? formatProfileDate(entry.date, 'en') || entry.date : entry.date}
                         </td>
                         <td data-label="Время" style={{ padding: 8, whiteSpace: 'nowrap' }}>
                           {bpEntryTimeLabel(entry)}
@@ -1212,20 +1226,20 @@ ${archiveNote}
                 setPage(1);
               }}
             >
-              {x === 'all' ? 'Всё' : `${x} дней`}
+              {x === 'all' ? L('Всё') : pick(locale, `${x} дней`, `${x} days`)}
             </button>
           ))}
           <div style={{ flex: 1 }} />
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <input
               style={{ ...input, width: 180, paddingRight: query ? 48 : undefined }}
-              placeholder="🔍 Поиск"
+              placeholder={L('🔍 Поиск')}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              aria-label="Поиск по дате и показателям АД"
+              aria-label={pick(locale, 'Поиск по дате и показателям АД', 'Search by BP date and values')}
             />
             {query && (
               <button
@@ -1234,7 +1248,7 @@ ${archiveNote}
                   setQuery('');
                   setPage(1);
                 }}
-                aria-label="Очистить поиск"
+                aria-label={L('Очистить поиск')}
                 style={{
                   position: 'absolute',
                   right: 2,
@@ -1260,7 +1274,7 @@ ${archiveNote}
           <button
             type="button"
             style={chip(ACCENT)}
-            aria-label="Сортировать по дате"
+            aria-label={L('Сортировать по дате')}
             onClick={() => setSort({ key: 'date', dir: sort.dir === 'asc' ? 'desc' : 'asc' })}
           >
             ↕ Дата
@@ -2143,7 +2157,7 @@ ${archiveNote}
       {rows.length > 0 && (
         <section style={{ padding: '0 16px 16px', maxWidth: 1100, margin: 'auto' }}>
           <div style={{ ...card, padding: 14 }}>
-            <h3 style={{ marginTop: 0 }}>Последние записи</h3>
+            <h3 style={{ marginTop: 0 }}>{L('Последние записи')}</h3>
             {sortEntriesByTimestamp(rows)
               .slice(0, 3)
               .map((row) => {
@@ -2158,7 +2172,8 @@ ${archiveNote}
                       paddingLeft: 12,
                     }}
                   >
-                    <b>{row.date}</b> · {row.systolic}/{row.diastolic} · {row.hr} уд/мин · MAP{' '}
+                    <b>{locale === 'en' ? formatProfileDate(row.date, 'en') || row.date : row.date}</b> · {row.systolic}
+                    /{row.diastolic} · {row.hr} {locale === 'en' ? 'bpm' : 'уд/мин'} · MAP{' '}
                     {calcMAP(row.systolic, row.diastolic)}
                     {row.position ? ` · ${bpPositionLabel(row.position)}` : ''}
                     {row.timeOfDay ? ` · ${bpTimeLabel(row.timeOfDay)}` : ''}
@@ -2191,7 +2206,7 @@ ${archiveNote}
             ref={modalRef}
             role="dialog"
             aria-modal="true"
-            aria-label={editing ? 'Редактирование АД' : 'Добавить запись АД'}
+            aria-label={editing ? L('Редактирование АД') : L('Добавить запись АД')}
             tabIndex={-1}
             onSubmit={(e) => {
               e.preventDefault();
@@ -2209,7 +2224,7 @@ ${archiveNote}
               boxShadow: '0 24px 70px rgba(0,0,0,0.6)',
             }}
           >
-            <h3>{editing ? '✏️ Редактирование АД' : '➕ Добавить запись АД'}</h3>
+            <h3>{editing ? L('✏️ Редактирование АД') : L('➕ Добавить запись АД')}</h3>
             {validationErrors.length > 0 && (
               <div
                 style={{
@@ -2502,7 +2517,7 @@ ${archiveNote}
               </div>
             </div>
             <label style={{ display: 'block', marginTop: 8 }}>
-              Заметки
+              {L('Заметки')}
               <textarea
                 style={{ ...input, minHeight: 60 }}
                 value={draft.notes || ''}
@@ -2511,10 +2526,10 @@ ${archiveNote}
             </label>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
               <button type="button" style={btn} onClick={() => setModal(false)}>
-                Отмена
+                {L('Отмена')}
               </button>
               <button type="submit" style={btnPrimary(ACCENT)}>
-                {editing ? 'Сохранить' : 'Добавить'}
+                {editing ? L('Сохранить') : L('Добавить')}
               </button>
             </div>
           </form>

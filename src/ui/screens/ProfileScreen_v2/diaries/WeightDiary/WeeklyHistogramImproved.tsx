@@ -3,9 +3,11 @@ import { colors, withAlpha } from '../../ui';
 import type { WeightEntry } from '../../../../../engines/profile-store';
 import { localIsoDate, parseLocalIsoDate } from '../../../../../core/local-date';
 import { detectAnomalies } from '../../diary-helpers';
+import { weightToDisplay, weightUnitLabel, type ProfileUnits } from '../../diary-units';
 
 interface WeeklyHistogramImprovedProps {
   rows: WeightEntry[];
+  units?: ProfileUnits;
 }
 
 interface WeekData {
@@ -17,7 +19,8 @@ interface WeekData {
   anomaly?: boolean;
 }
 
-const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows }) => {
+const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows, units = 'metric' }) => {
+  const disp = (kg: number) => weightToDisplay(kg, units).toFixed(1);
   const [hover, setHover] = useState<{
     week: string;
     mean: number;
@@ -49,6 +52,7 @@ const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows 
     const anomalies = detectAnomalies(
       'weight',
       rows.map((r) => ({ date: r.date, fields: [{ label: 'Вес', value: String(r.weight), unit: 'кг' }] })),
+      units,
     );
     const anomalyDates = new Set(anomalies.map((a) => a.date));
     return Object.entries(groups)
@@ -64,7 +68,7 @@ const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows 
         };
       })
       .sort((a, b) => a.week.localeCompare(b.week));
-  }, [rows]);
+  }, [rows, units]);
 
   if (!weeks.length) return null;
 
@@ -102,9 +106,9 @@ const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows 
             fontVariantNumeric: 'tabular-nums',
           }}
         >
-          <span>{maxMean.toFixed(1)}</span>
-          <span>{((maxMean + minMean) / 2).toFixed(1)}</span>
-          <span>{minMean.toFixed(1)}</span>
+          <span>{disp(maxMean)}</span>
+          <span>{disp((maxMean + minMean) / 2)}</span>
+          <span>{disp(minMean)}</span>
         </div>
         {/* Grid lines */}
         <div
@@ -144,7 +148,7 @@ const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows 
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
-                  {w.mean.toFixed(1)}
+                  {disp(w.mean)}
                 </div>
                 <div style={{ height: h, background: bg, borderRadius: '4px 4px 0 0', transition: 'opacity 0.15s' }} />
                 <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginTop: 3, whiteSpace: 'nowrap' }}>
@@ -175,10 +179,13 @@ const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows 
           >
             <div style={{ color: '#ffffff', marginBottom: 2 }}>{hover.week}</div>
             <div>
-              Среднее: <b>{hover.mean.toFixed(1)} кг</b>
+              Среднее:{' '}
+              <b>
+                {disp(hover.mean)} {weightUnitLabel(units)}
+              </b>
             </div>
             <div>
-              Мин/макс: {hover.min.toFixed(1)} / {hover.max.toFixed(1)}
+              Мин/макс: {disp(hover.min)} / {disp(hover.max)}
             </div>
             <div>Записей: {hover.count}</div>
             {hover.anomaly && <div style={{ color: '#ef4444', marginTop: 2 }}>⚠ Аномалия</div>}

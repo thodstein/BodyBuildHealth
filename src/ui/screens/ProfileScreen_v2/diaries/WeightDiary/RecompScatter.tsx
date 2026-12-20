@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { colors } from '../../ui';
+import { formatWeight, weightToDisplay, weightUnitLabel, type ProfileUnits } from '../../diary-units';
 
 export interface RectLike {
   left: number;
@@ -41,6 +42,7 @@ interface Point {
 
 interface RecompScatterProps {
   points: Point[];
+  units?: ProfileUnits;
 }
 
 const PAD = 50;
@@ -80,7 +82,7 @@ const tickValues = (min: number, max: number, n: number): number[] => {
   return arr;
 };
 
-export const RecompScatter: React.FC<RecompScatterProps> = ({ points }) => {
+export const RecompScatter: React.FC<RecompScatterProps> = ({ points, units = 'metric' }) => {
   const data = useMemo(() => toPoint(points), [points]);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [tooltip, setTooltip] = useState<{ x: number; y: number; text: string; date: string } | null>(null);
@@ -115,7 +117,7 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points }) => {
     const clientX = 'touches' in ev ? ev.touches[0].clientX : ev.clientX;
     const clientY = 'touches' in ev ? ev.touches[0].clientY : ev.clientY;
     const pt = clientToViewBoxPoint(clientX, clientY, rect, SVG_W, SVG_H);
-    const text = `${p.date}\n${p.weight} кг, ${p.bf}% жира${p.muscle ? `\nмышцы ${p.muscle} кг` : ''}`;
+    const text = `${p.date}\n${formatWeight(p.weight, units)}, ${p.bf}% жира${p.muscle ? `\nмышцы ${formatWeight(p.muscle, units)}` : ''}`;
     setTooltip({ x: pt.x, y: pt.y, text, date: p.date });
   };
 
@@ -257,7 +259,7 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points }) => {
 
         {/* axes labels */}
         <text x={SVG_W / 2} y={SVG_H - 6} textAnchor="middle" fill="#ffffff" fontSize="10">
-          Вес, кг
+          Вес, {weightUnitLabel(units)}
         </text>
         <text
           x={12}
@@ -271,11 +273,14 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points }) => {
         </text>
 
         {/* tick labels */}
-        {xTicks.map((v, i) => (
-          <text key={`xl-${i}`} x={tx(v)} y={SVG_H - PAD + 16} textAnchor="middle" fill="#888" fontSize="10">
-            {Number.isInteger(v) ? v : v.toFixed(1)}
-          </text>
-        ))}
+        {xTicks.map((v, i) => {
+          const dv = weightToDisplay(v, units);
+          return (
+            <text key={`xl-${i}`} x={tx(v)} y={SVG_H - PAD + 16} textAnchor="middle" fill="#888" fontSize="10">
+              {Number.isInteger(dv) ? dv : dv.toFixed(1)}
+            </text>
+          );
+        })}
         {yTicks.map((v, i) => (
           <text key={`yl-${i}`} x={PAD - 6} y={ty(v) + 3} textAnchor="end" fill="#888" fontSize="10">
             {Number.isInteger(v) ? v : v.toFixed(1)}%

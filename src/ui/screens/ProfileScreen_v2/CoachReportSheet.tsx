@@ -30,6 +30,7 @@ import { isNativeApp } from '../../../core/app-platform';
 import { coachLocalDayOf, type CoachAthlete } from '../../../engines/coach/coach-mode.engine';
 import type { CoachNote } from '../../../engines/coach/coach-notes.engine';
 import type { CoachLogEntry } from '../../../engines/coach/coach-athlete-log.engine';
+import { formatProfileDate, pick, tr, useLocale, type Locale } from './profile-i18n';
 
 const ACCENT = colors.primary;
 
@@ -379,11 +380,19 @@ function rangeRu(from: string, to: string): string {
     : `${formatIsoDateRu(from)}–${formatIsoDateRu(to)}`;
 }
 
+function rangeEn(from: string, to: string): string {
+  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+  return from.slice(0, 4) === to.slice(0, 4)
+    ? `${formatProfileDate(from, 'en', opts)}–${formatProfileDate(to, 'en', opts)}`
+    : `${formatProfileDate(from, 'en', { ...opts, year: 'numeric' })}–${formatProfileDate(to, 'en', { ...opts, year: 'numeric' })}`;
+}
+
 /** Пресет периода: 7д — календарная неделя Пн–Вс от anchor, 30/90д — окно по anchor (по умолчанию сегодня). */
 export function presetCoachReportPeriod(
   kind: Exclude<CoachReportPeriodKind, 'custom'>,
   today: string,
   weekAnchor?: string,
+  locale: Locale = 'ru',
 ): ReportPeriod {
   const base = isIsoDate(today) ? today : localIsoDate();
   const anchor = weekAnchor && isIsoDate(weekAnchor) ? weekAnchor : base;
@@ -392,41 +401,88 @@ export function presetCoachReportPeriod(
     const offset = d ? (d.getDay() + 6) % 7 : 0;
     const from = shiftIsoDate(anchor, -offset);
     const to = shiftIsoDate(from, 6);
-    return { from, to, label: `неделя ${rangeRu(from, to)}` };
+    return {
+      from,
+      to,
+      label: locale === 'en' ? `week ${rangeEn(from, to)}` : `неделя ${rangeRu(from, to)}`,
+    };
   }
   const days = kind === '30d' ? 30 : 90;
   const from = shiftIsoDate(anchor, -(days - 1));
-  return { from, to: anchor, label: `${days} дней ${rangeRu(from, anchor)}` };
+  return {
+    from,
+    to: anchor,
+    label: locale === 'en' ? `${days} days ${rangeEn(from, anchor)}` : `${days} дней ${rangeRu(from, anchor)}`,
+  };
 }
 
 /** Произвольный период: обе даты — настоящие календарные, начало не позже конца. */
 export function customCoachReportPeriod(
   fromRaw: string,
   toRaw: string,
+  locale: Locale = 'ru',
 ): { period: ReportPeriod | null; error: string | null } {
   const from = String(fromRaw ?? '').trim();
   const to = String(toRaw ?? '').trim();
-  if (!from || !to) return { period: null, error: 'Укажите начало и конец периода.' };
+  if (!from || !to) {
+    return {
+      period: null,
+      error: pick(locale, 'Укажите начало и конец периода.', 'Enter the period start and end.'),
+    };
+  }
   if (!isIsoDate(from) || !isIsoDate(to)) {
-    return { period: null, error: 'Дата должна быть настоящей календарной датой (ГГГГ-ММ-ДД).' };
+    return {
+      period: null,
+      error: pick(
+        locale,
+        'Дата должна быть настоящей календарной датой (ГГГГ-ММ-ДД).',
+        'The date must be a real calendar date (YYYY-MM-DD).',
+      ),
+    };
   }
   const span = reportDaySpan(from, to);
   if (span === null || span < 0) {
-    return { period: null, error: 'Дата начала позже даты окончания.' };
+    return {
+      period: null,
+      error: pick(locale, 'Дата начала позже даты окончания.', 'Start date is later than end date.'),
+    };
   }
   if (to > localIsoDate()) {
-    return { period: null, error: 'Дата окончания в будущем — отчёт строится по прошедшим дням.' };
+    return {
+      period: null,
+      error: pick(
+        locale,
+        'Дата окончания в будущем — отчёт строится по прошедшим дням.',
+        'End date is in the future — the report is built from past days.',
+      ),
+    };
   }
   if (span > 365) {
-    return { period: null, error: 'Период длиннее 366 дней — выберите диапазон короче.' };
+    return {
+      period: null,
+      error: pick(
+        locale,
+        'Период длиннее 366 дней — выберите диапазон короче.',
+        'Period is longer than 366 days — pick a shorter range.',
+      ),
+    };
   }
   return {
-    period: { from, to, label: `свой период ${formatIsoDateRu(from)}–${formatIsoDateRu(to)}` },
+    period: {
+      from,
+      to,
+      label:
+        locale === 'en'
+          ? `custom period ${formatProfileDate(from, 'en')}–${formatProfileDate(to, 'en')}`
+          : `свой период ${formatIsoDateRu(from)}–${formatIsoDateRu(to)}`,
+    },
     error: null,
   };
 }
 
 export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceLine, onClose }: CoachReportSheetProps) {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   const today = localIsoDate();
   const [kind, setKind] = useState<CoachReportPeriodKind>('7d');
   // Якорь листания — смещение от «сегодня» (всегда <= 0). Так смена суток не
@@ -471,9 +527,9 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
   const anchorAtToday = anchor >= today;
 
   const periodResult = useMemo(() => {
-    if (kind === 'custom') return customCoachReportPeriod(customFrom, customTo);
-    return { period: presetCoachReportPeriod(kind, today, anchor), error: null as string | null };
-  }, [kind, today, anchor, customFrom, customTo]);
+    if (kind === 'custom') return customCoachReportPeriod(customFrom, customTo, locale);
+    return { period: presetCoachReportPeriod(kind, today, anchor, locale), error: null as string | null };
+  }, [kind, today, anchor, customFrom, customTo, locale]);
   const period = periodResult.period;
   const periodError = periodResult.error;
 
@@ -508,10 +564,10 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
   const text = useMemo(() => (report ? buildCoachReportText(report) : ''), [report]);
   const html = useMemo(() => (report ? buildCoachReportHtml(report) : ''), [report]);
   const fileBase = `${athlete.name.replace(/[^\p{L}\p{N}_-]+/gu, '_')}_${period?.from ?? today}_${period?.to ?? today}`;
-  const printLabel = isNativeApp() ? 'Печать / HTML' : 'Печать / PDF';
+  const printLabel = L(isNativeApp() ? 'Печать / HTML' : 'Печать / PDF');
   /** Шаг листания периода: неделя/30/90 дней — тот же якорь, что и у пресета. */
   const navDays = kind === '7d' ? 7 : kind === '30d' ? 30 : 90;
-  const navLabel = kind === '7d' ? 'Неделя' : kind === '30d' ? '30 дней' : '90 дней';
+  const navLabel = L(kind === '7d' ? 'Неделя' : kind === '30d' ? '30 дней' : '90 дней');
   /** Сдвиг якоря в пределах прошлого: newAnchor = shiftIsoDate(anchor, step), не позже сегодня. */
   const stepAnchor = (deltaDays: number) => {
     setAnchorOffsetDays((offset) => {
@@ -541,11 +597,17 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
       } else if (action === 'xlsx') {
         setOutcome(await saveCoachReportXlsx(report, weights, text, fileBase, mod));
       } else {
-        const res = await mod.copyOrShareText(text, `Отчёт: ${athlete.name}`);
+        const res = await mod.copyOrShareText(text, pick(locale, `Отчёт: ${athlete.name}`, `Report: ${athlete.name}`));
         setOutcome(mod.shareOutcomeLabel(res));
       }
     } catch {
-      setOutcome('Не удалось поделиться — текст отчёта остаётся на экране.');
+      setOutcome(
+        pick(
+          locale,
+          'Не удалось поделиться — текст отчёта остаётся на экране.',
+          'Could not share — the report text stays on screen.',
+        ),
+      );
     }
   };
 
@@ -557,14 +619,14 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
             <span aria-hidden="true" style={{ display: 'inline-flex', color: ACCENT }}>
               <NativeIcon name="activity" size={14} />
             </span>
-            Отчёт: {athlete.name}
+            {pick(locale, `Отчёт: ${athlete.name}`, `Report: ${athlete.name}`)}
           </div>
           <div data-coach="report-period-label" style={{ fontSize: 11, color: colors.textMuted }}>
-            {period?.label ?? 'период не выбран'}
+            {period?.label ?? L('период не выбран')}
           </div>
         </div>
         <button type="button" data-coach="report-close" onClick={onClose} style={{ ...btn('ghost'), fontSize: 11.5 }}>
-          Закрыть
+          {L('Закрыть')}
         </button>
       </div>
 
@@ -582,7 +644,7 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
               padding: '6px 10px',
             }}
           >
-            {p.label}
+            {L(p.label)}
           </button>
         ))}
       </div>
@@ -592,7 +654,11 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
           <button
             type="button"
             data-coach="report-prev-week"
-            aria-label={kind === '7d' ? 'Предыдущая неделя' : `Предыдущие ${navDays} дней`}
+            aria-label={
+              kind === '7d'
+                ? L('Предыдущая неделя')
+                : pick(locale, `Предыдущие ${navDays} дней`, `Previous ${navDays} days`)
+            }
             onClick={() => stepAnchor(-navDays)}
             style={{ ...btn('ghost'), fontSize: 11.5, padding: '6px 10px' }}
           >
@@ -601,7 +667,9 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
           <button
             type="button"
             data-coach="report-next-week"
-            aria-label={kind === '7d' ? 'Следующая неделя' : `Следующие ${navDays} дней`}
+            aria-label={
+              kind === '7d' ? L('Следующая неделя') : pick(locale, `Следующие ${navDays} дней`, `Next ${navDays} days`)
+            }
             disabled={anchorAtToday}
             aria-disabled={anchorAtToday}
             onClick={() => stepAnchor(navDays)}
@@ -621,22 +689,22 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
         <div data-coach="report-custom" style={{ marginTop: 8 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <label style={{ flex: '1 1 130px', fontSize: 11, color: colors.textSubtle }}>
-              С даты
+              {L('С даты')}
               <input
                 type="date"
                 data-coach="report-custom-from"
-                aria-label="Начало периода"
+                aria-label={L('Начало периода')}
                 value={customFrom}
                 onChange={(e) => setCustomFrom(e.target.value)}
                 style={{ ...dateInputStyle, marginTop: 4 }}
               />
             </label>
             <label style={{ flex: '1 1 130px', fontSize: 11, color: colors.textSubtle }}>
-              По дату
+              {L('По дату')}
               <input
                 type="date"
                 data-coach="report-custom-to"
-                aria-label="Конец периода"
+                aria-label={L('Конец периода')}
                 value={customTo}
                 onChange={(e) => setCustomTo(e.target.value)}
                 style={{ ...dateInputStyle, marginTop: 4 }}
@@ -661,7 +729,7 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
           role="status"
           style={{ marginTop: 10, fontSize: 11.5, color: colors.textMuted }}
         >
-          считаем по дневнику атлета…
+          {L('считаем по дневнику атлета…')}
         </div>
       ) : loadError ? (
         <div
@@ -669,7 +737,7 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
           role="alert"
           style={{ marginTop: 10, fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}
         >
-          {loadError}
+          {L(loadError)}
           <div style={{ marginTop: 6 }}>
             <button
               type="button"
@@ -677,7 +745,7 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
               onClick={() => setReloadTick((v) => v + 1)}
               style={{ ...btn('ghost'), fontSize: 11.5 }}
             >
-              Повторить
+              {L('Повторить')}
             </button>
           </div>
         </div>
@@ -686,7 +754,7 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
           <pre
             data-coach="report-text"
             tabIndex={0}
-            aria-label="Текст отчёта"
+            aria-label={L('Текст отчёта')}
             style={{
               marginTop: 10,
               whiteSpace: 'pre-wrap',
@@ -720,7 +788,7 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
               onClick={() => void share('save')}
               style={{ ...btn('ghost'), fontSize: 11.5 }}
             >
-              Сохранить HTML
+              {L('Сохранить HTML')}
             </button>
             <button
               type="button"
@@ -744,7 +812,7 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
               onClick={() => void share('copy')}
               style={{ ...btn('ghost'), fontSize: 11.5 }}
             >
-              Копировать текст
+              {L('Копировать текст')}
             </button>
           </div>
           {outcome && (
@@ -757,7 +825,7 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
             </div>
           )}
           <div style={{ marginTop: 6, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}>
-            Максимумы — по записям в дневнике на этом устройстве, а не «настоящий ПМ».
+            {L('Максимумы — по записям в дневнике на этом устройстве, а не «настоящий ПМ».')}
           </div>
         </>
       )}

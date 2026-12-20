@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { colors, withAlpha } from '../ui';
 import { useAndroidBackHandler } from '../../../../core/use-android-back';
 import { btnBase, btnPrimary, btnGhost, menuItem } from './diary-page-styles';
+import { tr, useLocale } from '../profile-i18n';
 
 export interface DiaryHeaderAction {
   label: string;
@@ -52,6 +53,8 @@ export const DiaryHeader: React.FC<{
   badge,
   extra,
 }) => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -161,10 +164,10 @@ export const DiaryHeader: React.FC<{
           whiteSpace: 'nowrap',
         }}
         onClick={onClose}
-        aria-label="Назад к дневникам"
+        aria-label={L('Назад к дневникам')}
         data-diary-close
       >
-        ← Назад
+        {L('← Назад')}
       </button>
 
       <b
@@ -193,7 +196,7 @@ export const DiaryHeader: React.FC<{
             letterSpacing: '0.2px',
           }}
         >
-          {count} {countLabel}
+          {count} {L(countLabel)}
         </span>
       </b>
 
@@ -211,12 +214,12 @@ export const DiaryHeader: React.FC<{
         }}
         onClick={onAdd}
       >
-        {addLabel}
+        {L(addLabel)}
       </button>
 
       {onToday && (
         <button className="diary-header-btn" style={{ ...btnBase(accent), minHeight: 44 }} onClick={onToday}>
-          {todayLabel}
+          {L(todayLabel)}
         </button>
       )}
 
@@ -233,7 +236,7 @@ export const DiaryHeader: React.FC<{
           }}
           onClick={onUndo}
         >
-          {undoLabel}
+          {L(undoLabel)}
         </button>
       )}
 
@@ -246,9 +249,9 @@ export const DiaryHeader: React.FC<{
           aria-expanded={open}
           aria-haspopup="menu"
           aria-controls={menuId}
-          aria-label={exportLabel}
+          aria-label={L(exportLabel)}
         >
-          {exportLabel}
+          {L(exportLabel)}
         </button>
         {open && (
           <>
@@ -261,7 +264,7 @@ export const DiaryHeader: React.FC<{
               ref={menuRef}
               id={menuId}
               role="menu"
-              aria-label={exportTitle}
+              aria-label={L(exportTitle)}
               onKeyDown={onMenuKeyDown}
               style={{
                 position: 'absolute',
@@ -293,7 +296,7 @@ export const DiaryHeader: React.FC<{
                   padding: '8px 11px 5px',
                 }}
               >
-                {exportTitle}
+                {L(exportTitle)}
               </div>
               {exportActions.map((a) => (
                 <button
@@ -310,7 +313,7 @@ export const DiaryHeader: React.FC<{
                     a.onClick();
                   }}
                 >
-                  {a.label}
+                  {L(a.label)}
                 </button>
               ))}
             </div>

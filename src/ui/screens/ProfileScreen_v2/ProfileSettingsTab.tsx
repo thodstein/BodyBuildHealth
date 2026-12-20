@@ -25,6 +25,8 @@ import { BiometrySetupCard } from '../../../ui/native/BiometrySetupCard';
 import { NativeFeaturesCard } from '../../../ui/native/NativeFeaturesCard';
 import { UpdateCheckCard } from '../../../ui/native/UpdateCheckCard';
 import { RemindersCard } from '../../../ui/native/RemindersCard';
+import { WebPushCard } from './WebPushCard';
+import { ProfilePrivacyCard } from './ProfilePrivacyCard';
 import { SyncLinkSection } from './SyncLinkSection';
 import { copyOrShareText, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { toastStore } from '../../../core/toast';
@@ -1099,6 +1101,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
         defaultOpen={openSection === 'notifications'}
       >
         <RemindersCard />
+        <WebPushCard />
       </AccordionSection>
 
       <AccordionSection
@@ -1172,6 +1175,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             'Profile interface language. Other app sections are still in Russian for now.',
           )}
         </div>
+        <ProfilePrivacyCard />
       </AccordionSection>
 
       <AccordionSection

@@ -5,6 +5,14 @@
 
 import { ruCount, RU_ENTRIES } from '../../../engines/ru-plural';
 import { isIsoDate, localIsoDate, mondayOfIso, parseLocalIsoDate, shiftIsoDate } from '../../../core/local-date';
+import {
+  heightInputUnitLabel,
+  lengthToDisplay,
+  weightRateToDisplay,
+  weightToDisplay,
+  weightUnitLabel,
+  type ProfileUnits,
+} from './diary-units';
 
 /**
  * Календарный день записи (`YYYY-MM-DD`) без UTC-сдвига: `Date.parse('2026-01-01')`
@@ -343,6 +351,7 @@ export const defaultGoals = (): DiaryGoals => ({ sleepHours: 0, weightKg: 0, sys
 export const computeSummary = (
   key: DiaryKey,
   entries: DiaryEntryLike[],
+  units: ProfileUnits = 'metric',
 ): { label: string; value: string; color: string }[] | null => {
   if (entries.length === 0) return null;
   const out: { label: string; value: string; color: string }[] = [];
@@ -387,10 +396,14 @@ export const computeSummary = (
       const last = w[0];
       const delta = last - first;
       out.push({ label: 'Записей', value: String(w.length), color: '#22c55e' });
-      out.push({ label: 'Текущий', value: `${last.toFixed(1)} кг`, color: '#22c55e' });
+      out.push({
+        label: 'Текущий',
+        value: `${weightToDisplay(last, units).toFixed(1)} ${weightUnitLabel(units)}`,
+        color: '#22c55e',
+      });
       out.push({
         label: 'Δ за период',
-        value: `${delta > 0 ? '+' : ''}${delta.toFixed(1)} кг`,
+        value: `${delta > 0 ? '+' : ''}${weightToDisplay(delta, units).toFixed(1)} ${weightUnitLabel(units)}`,
         color: delta > 0 ? '#22c55e' : delta < 0 ? '#ef4444' : '#22c55e',
       });
 
@@ -420,10 +433,14 @@ export const computeSummary = (
         const lastLm = lmEntries[0];
         const firstLm = lmEntries[lmEntries.length - 1];
         const lmDelta = lastLm - firstLm;
-        out.push({ label: 'Мышечная масса', value: `${lastLm.toFixed(1)} кг`, color: '#3b82f6' });
+        out.push({
+          label: 'Мышечная масса',
+          value: `${weightToDisplay(lastLm, units).toFixed(1)} ${weightUnitLabel(units)}`,
+          color: '#3b82f6',
+        });
         out.push({
           label: 'Δ мышц',
-          value: `${lmDelta > 0 ? '+' : ''}${lmDelta.toFixed(1)} кг`,
+          value: `${lmDelta > 0 ? '+' : ''}${weightToDisplay(lmDelta, units).toFixed(1)} ${weightUnitLabel(units)}`,
           color: lmDelta > 0 ? '#22c55e' : lmDelta < 0 ? '#ef4444' : '#3b82f6',
         });
       }
@@ -437,10 +454,14 @@ export const computeSummary = (
         const lastWaist = waistEntries[0];
         const firstWaist = waistEntries[waistEntries.length - 1];
         const waistDelta = lastWaist - firstWaist;
-        out.push({ label: 'Талия', value: `${lastWaist.toFixed(1)} см`, color: '#8b5cf6' });
+        out.push({
+          label: 'Талия',
+          value: `${lengthToDisplay(lastWaist, units).toFixed(1)} ${heightInputUnitLabel(units)}`,
+          color: '#8b5cf6',
+        });
         out.push({
           label: 'Δ талия',
-          value: `${waistDelta > 0 ? '+' : ''}${waistDelta.toFixed(1)} см`,
+          value: `${waistDelta > 0 ? '+' : ''}${lengthToDisplay(waistDelta, units).toFixed(1)} ${heightInputUnitLabel(units)}`,
           color: waistDelta < 0 ? '#22c55e' : waistDelta > 0 ? '#ef4444' : '#8b5cf6',
         });
       }
@@ -453,7 +474,7 @@ export const computeSummary = (
           const weeklyRate = (delta / daysDiff) * 7;
           out.push({
             label: 'Темп/нед',
-            value: `${weeklyRate > 0 ? '+' : ''}${weeklyRate.toFixed(2)} кг/нед`,
+            value: `${weeklyRate > 0 ? '+' : ''}${weightRateToDisplay(weeklyRate, units).toFixed(2)} ${weightUnitLabel(units)}/нед`,
             color: weeklyRate > 0.5 ? '#ef4444' : weeklyRate < -0.5 ? '#f59e0b' : '#22c55e',
           });
         }
@@ -507,6 +528,7 @@ export const targetHit = (
   key: DiaryKey,
   entries: DiaryEntryLike[],
   goals: DiaryGoals,
+  units: ProfileUnits = 'metric',
 ): { onTarget: boolean; details: string } | null => {
   const last = entries[0];
   if (!last) return null;
@@ -523,7 +545,9 @@ export const targetHit = (
     const onTarget = Math.abs(diff) <= 0.5;
     return {
       onTarget,
-      details: `${w.toFixed(1)} кг / цель ${goals.weightKg} кг (Δ ${diff > 0 ? '+' : ''}${diff.toFixed(1)})`,
+      details: `${weightToDisplay(w, units).toFixed(1)} ${weightUnitLabel(units)} / цель ${
+        units === 'imperial' ? weightToDisplay(goals.weightKg, units).toFixed(1) : goals.weightKg
+      } ${weightUnitLabel(units)} (Δ ${diff > 0 ? '+' : ''}${weightToDisplay(diff, units).toFixed(1)})`,
     };
   }
   if (key === 'bp' && goals.systolicTarget > 0) {
@@ -539,6 +563,7 @@ export const targetHit = (
 export const detectAnomalies = (
   key: DiaryKey,
   entries: DiaryEntryLike[],
+  units: ProfileUnits = 'metric',
 ): { date: string; severity: 'warn' | 'danger'; message: string }[] => {
   const issues: { date: string; severity: 'warn' | 'danger'; message: string }[] = [];
   if (entries.length === 0) return issues;
@@ -558,17 +583,18 @@ export const detectAnomalies = (
       if (dayDiff <= 0 || dayDiff > 2) continue; // пропуски в ведении не считаем скачком
       const delta = vals[i].w - vals[i - 1].w;
       const pct = vals[i - 1].w > 0 ? (Math.abs(delta) / vals[i - 1].w) * 100 : 0;
+      const deltaDisplay = weightToDisplay(delta, units).toFixed(1);
       if (pct >= 5 || Math.abs(delta) >= 5) {
         issues.push({
           date: vals[i].date,
           severity: 'danger',
-          message: `Скачок веса ${delta > 0 ? '+' : ''}${delta.toFixed(1)} кг за день`,
+          message: `Скачок веса ${delta > 0 ? '+' : ''}${deltaDisplay} ${weightUnitLabel(units)} за день`,
         });
       } else if (pct >= 2 || Math.abs(delta) >= 2) {
         issues.push({
           date: vals[i].date,
           severity: 'warn',
-          message: `Скачок веса ${delta > 0 ? '+' : ''}${delta.toFixed(1)} кг за день`,
+          message: `Скачок веса ${delta > 0 ? '+' : ''}${deltaDisplay} ${weightUnitLabel(units)} за день`,
         });
       }
     }
@@ -578,7 +604,7 @@ export const detectAnomalies = (
         issues.push({
           date: e.date,
           severity: 'warn',
-          message: `Вес ${w.toFixed(1)} кг вне правдоподобного диапазона (25–350)`,
+          message: `Вес ${weightToDisplay(w, units).toFixed(1)} ${weightUnitLabel(units)} вне правдоподобного диапазона (${weightToDisplay(25, units)}–${weightToDisplay(350, units)})`,
         });
       }
     }

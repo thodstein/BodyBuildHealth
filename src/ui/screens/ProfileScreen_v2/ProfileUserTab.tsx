@@ -6,6 +6,7 @@
  */
 import React from 'react';
 import { colors, withAlpha } from './ui';
+import { pick, useLocale } from './profile-i18n';
 import { UserPersonalSection } from './sections/UserPersonalSection';
 import { UserHealthSection } from './sections/UserHealthSection';
 import { UserDietSection } from './sections/UserDietSection';
@@ -17,6 +18,7 @@ import { TrainingPMSection } from './sections/TrainingPMSection';
 import { TrainingWeakPointsSection } from './sections/TrainingWeakPointsSection';
 
 export const ProfileUserTab: React.FC = React.memo(function ProfileUserTab() {
+  const locale = useLocale();
   const toggleAll = (open: boolean) => {
     window.dispatchEvent(new CustomEvent('profile-accordion-toggle', { detail: open }));
   };
@@ -52,7 +54,7 @@ export const ProfileUserTab: React.FC = React.memo(function ProfileUserTab() {
             boxShadow: `0 4px 14px ${withAlpha(colors.primary, '4d')}, inset 0 1px 0 rgba(255,255,255,0.35)`,
           }}
         >
-          ⤢ Развернуть все
+          {pick(locale, '⤢ Развернуть все', '⤢ Expand all')}
         </button>
         <button
           type="button"
@@ -70,7 +72,7 @@ export const ProfileUserTab: React.FC = React.memo(function ProfileUserTab() {
             border: '1px solid rgba(255,255,255,0.10)',
           }}
         >
-          ⤡ Свернуть
+          {pick(locale, '⤡ Свернуть', '⤡ Collapse')}
         </button>
       </div>
 

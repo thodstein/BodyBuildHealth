@@ -6,6 +6,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { colors, withAlpha } from './ui';
+import { pick, tr, useLocale } from './profile-i18n';
 import { localIsoDate, parseLocalIsoDate } from '../../../core/local-date';
 import {
   HABIT_CATEGORIES,
@@ -27,13 +28,30 @@ const CATEGORY_LABELS: Record<DailyHabit['category'], string> = {
   health: 'Здоровье',
 };
 
-const ERROR_TEXT: Record<string, string> = {
-  name: 'Название привычки пустое или слишком длинное.',
-  target: 'Цель слишком длинная.',
-  duplicate: 'Такая привычка уже есть — отметьте её в списке.',
-  limit: 'Достигнут лимит 30 привычек — удалите лишнюю.',
-  not_found: 'Привычка не найдена — обновите список.',
-  quota: 'Не удалось сохранить привычку — проверьте свободное место в хранилище.',
+type HabitMsg = { ru: string; en: string };
+
+const ERROR_TEXT: Record<string, HabitMsg> = {
+  name: {
+    ru: 'Название привычки пустое или слишком длинное.',
+    en: 'Habit name is empty or too long.',
+  },
+  target: { ru: 'Цель слишком длинная.', en: 'Target is too long.' },
+  duplicate: {
+    ru: 'Такая привычка уже есть — отметьте её в списке.',
+    en: 'This habit already exists — check it in the list.',
+  },
+  limit: {
+    ru: 'Достигнут лимит 30 привычек — удалите лишнюю.',
+    en: 'Limit of 30 habits reached — delete one.',
+  },
+  not_found: {
+    ru: 'Привычка не найдена — обновите список.',
+    en: 'Habit not found — refresh the list.',
+  },
+  quota: {
+    ru: 'Не удалось сохранить привычку — проверьте свободное место в хранилище.',
+    en: 'Could not save the habit — check available storage space.',
+  },
 };
 
 function shiftIso(iso: string, days: number): string {
@@ -55,6 +73,8 @@ const hit = (extra: React.CSSProperties = {}): React.CSSProperties => ({
 });
 
 export const ProfileHabitsCard: React.FC = () => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   const [habits, setHabits] = useState<DailyHabit[]>(() => loadHabits());
   const [today, setToday] = useState<string>(() => localIsoDate());
   const [adding, setAdding] = useState(false);
@@ -62,8 +82,8 @@ export const ProfileHabitsCard: React.FC = () => {
   const [target, setTarget] = useState('');
   const [category, setCategory] = useState<DailyHabit['category']>('health');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<HabitMsg | null>(null);
+  const [error, setError] = useState<HabitMsg | null>(null);
 
   const reload = () => {
     setToday(localIsoDate());
@@ -91,12 +111,21 @@ export const ProfileHabitsCard: React.FC = () => {
     setConfirmDeleteId(null);
     const res = toggleHabitChecked(habitId);
     if (!res.ok) {
-      setError('Не удалось сохранить отметку привычки — проверьте свободное место в хранилище.');
+      setError({
+        ru: 'Не удалось сохранить отметку привычки — проверьте свободное место в хранилище.',
+        en: 'Could not save the habit check-in — check available storage space.',
+      });
       return;
     }
     setHabits(res.habits);
     const h = res.habits.find((x) => x.id === habitId);
-    if (h) setNotice(`«${h.name}»: ${isDoneOn(h, today) ? 'отмечено на сегодня' : 'отметка снята'}.`);
+    if (h) {
+      const done = isDoneOn(h, today);
+      setNotice({
+        ru: `«${h.name}»: ${done ? 'отмечено на сегодня' : 'отметка снята'}.`,
+        en: `«${h.name}»: ${done ? 'checked for today' : 'check removed'}.`,
+      });
+    }
   };
 
   const addHabit = () => {
@@ -112,7 +141,7 @@ export const ProfileHabitsCard: React.FC = () => {
     setTarget('');
     setCategory('health');
     setAdding(false);
-    setNotice('Привычка добавлена — отмечайте её каждый день.');
+    setNotice({ ru: 'Привычка добавлена — отмечайте её каждый день.', en: 'Habit added — check it off every day.' });
   };
 
   const removeHabit = (habitId: string) => {
@@ -125,14 +154,14 @@ export const ProfileHabitsCard: React.FC = () => {
     }
     setHabits(res.habits);
     setConfirmDeleteId(null);
-    setNotice('Привычка удалена.');
+    setNotice({ ru: 'Привычка удалена.', en: 'Habit deleted.' });
   };
 
   return (
     <section
       className="pf-habits"
       data-habits="card"
-      aria-label="Привычки дня"
+      aria-label={L('Привычки дня')}
       style={{
         borderRadius: 16,
         padding: 14,
@@ -143,10 +172,13 @@ export const ProfileHabitsCard: React.FC = () => {
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 900, color: '#fff' }}>🔥 Привычки дня</div>
+          <div style={{ fontSize: 13, fontWeight: 900, color: '#fff' }}>{L('🔥 Привычки дня')}</div>
           <div data-habits="summary" style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 2 }}>
-            Сегодня {stats.todayCompleted} из {stats.todayTotal} · за 7 дней {stats.weekCompletionRate}% · лучшая серия{' '}
-            {bestStreak}
+            {pick(
+              locale,
+              `Сегодня ${stats.todayCompleted} из ${stats.todayTotal} · за 7 дней ${stats.weekCompletionRate}% · лучшая серия ${bestStreak}`,
+              `Today ${stats.todayCompleted} of ${stats.todayTotal} · 7 days ${stats.weekCompletionRate}% · best streak ${bestStreak}`,
+            )}
           </div>
         </div>
         <button
@@ -158,7 +190,7 @@ export const ProfileHabitsCard: React.FC = () => {
             setNotice(null);
           }}
           aria-expanded={adding}
-          aria-label={adding ? 'Скрыть форму новой привычки' : 'Добавить свою привычку'}
+          aria-label={L(adding ? 'Скрыть форму новой привычки' : 'Добавить свою привычку')}
           style={hit({
             padding: '8px 12px',
             borderRadius: 12,
@@ -169,7 +201,7 @@ export const ProfileHabitsCard: React.FC = () => {
             fontWeight: 800,
           })}
         >
-          {adding ? 'Скрыть' : '+ Привычка'}
+          {L(adding ? 'Скрыть' : '+ Привычка')}
         </button>
       </div>
 
@@ -192,8 +224,8 @@ export const ProfileHabitsCard: React.FC = () => {
             data-habits="new-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Например: Растяжка 10 минут"
-            aria-label="Название новой привычки"
+            placeholder={L('Например: Растяжка 10 минут')}
+            aria-label={L('Название новой привычки')}
             maxLength={HABIT_NAME_MAX}
             style={{
               minHeight: 44,
@@ -212,8 +244,8 @@ export const ProfileHabitsCard: React.FC = () => {
             data-habits="new-target"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
-            placeholder="Цель (необязательно): 10 минут, 2 литра…"
-            aria-label="Цель новой привычки"
+            placeholder={L('Цель (необязательно): 10 минут, 2 литра…')}
+            aria-label={L('Цель новой привычки')}
             maxLength={HABIT_TARGET_MAX}
             style={{
               minHeight: 44,
@@ -227,7 +259,7 @@ export const ProfileHabitsCard: React.FC = () => {
               boxSizing: 'border-box',
             }}
           />
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Категория привычки">
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label={L('Категория привычки')}>
             {HABIT_CATEGORIES.map((cat) => {
               const active = category === cat;
               return (
@@ -249,7 +281,7 @@ export const ProfileHabitsCard: React.FC = () => {
                     fontWeight: 800,
                   })}
                 >
-                  {CATEGORY_LABELS[cat]}
+                  {L(CATEGORY_LABELS[cat])}
                 </button>
               );
             })}
@@ -268,7 +300,7 @@ export const ProfileHabitsCard: React.FC = () => {
               fontWeight: 900,
             })}
           >
-            Добавить привычку
+            {L('Добавить привычку')}
           </button>
         </div>
       )}
@@ -285,13 +317,13 @@ export const ProfileHabitsCard: React.FC = () => {
             color: error ? '#fecaca' : '#bbf7d0',
           }}
         >
-          {error ?? notice}
+          {pick(locale, (error ?? notice)?.ru ?? '', (error ?? notice)?.en ?? '')}
         </div>
       )}
 
       {habits.length === 0 ? (
         <div data-habits="empty" style={{ marginTop: 10, fontSize: 12, color: colors.textMuted }}>
-          Привычек нет. Добавьте свою — отметки попадут в повестку дня.
+          {L('Привычек нет. Добавьте свою — отметки попадут в повестку дня.')}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
@@ -320,7 +352,11 @@ export const ProfileHabitsCard: React.FC = () => {
                   data-habits="toggle"
                   onClick={() => toggle(h.id)}
                   aria-pressed={doneToday}
-                  aria-label={`${doneToday ? 'Снять отметку' : 'Отметить'} привычку «${h.name}» на сегодня`}
+                  aria-label={pick(
+                    locale,
+                    `${doneToday ? 'Снять отметку' : 'Отметить'} привычку «${h.name}» на сегодня`,
+                    `${doneToday ? 'Uncheck' : 'Check'} habit «${h.name}» for today`,
+                  )}
                   style={hit({
                     borderRadius: 12,
                     border: `1px solid ${doneToday ? colors.primary : 'rgba(255,255,255,0.22)'}`,
@@ -338,9 +374,11 @@ export const ProfileHabitsCard: React.FC = () => {
                     {h.name}
                   </div>
                   <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 1 }}>
-                    {CATEGORY_LABELS[h.category]}
-                    {h.target ? ` · ${h.target}` : ''} · 🔥 {h.streak} · рек. {h.bestStreak} · {h.completionRate}% за
-                    30д
+                    {pick(
+                      locale,
+                      `${CATEGORY_LABELS[h.category]}${h.target ? ` · ${h.target}` : ''} · 🔥 ${h.streak} · рек. ${h.bestStreak} · ${h.completionRate}% за 30д`,
+                      `${L(CATEGORY_LABELS[h.category])}${h.target ? ` · ${h.target}` : ''} · 🔥 ${h.streak} · best ${h.bestStreak} · ${h.completionRate}% in 30d`,
+                    )}
                   </div>
                   <div
                     data-habits="week-dots"
@@ -367,7 +405,11 @@ export const ProfileHabitsCard: React.FC = () => {
                       type="button"
                       data-habits="delete-confirm"
                       onClick={() => removeHabit(h.id)}
-                      aria-label={`Подтвердить удаление привычки «${h.name}»`}
+                      aria-label={pick(
+                        locale,
+                        `Подтвердить удаление привычки «${h.name}»`,
+                        `Confirm deleting habit «${h.name}»`,
+                      )}
                       style={hit({
                         padding: '6px 10px',
                         borderRadius: 10,
@@ -378,13 +420,17 @@ export const ProfileHabitsCard: React.FC = () => {
                         fontWeight: 800,
                       })}
                     >
-                      Удалить
+                      {L('Удалить')}
                     </button>
                     <button
                       type="button"
                       data-habits="delete-cancel"
                       onClick={() => setConfirmDeleteId(null)}
-                      aria-label={`Отменить удаление привычки «${h.name}»`}
+                      aria-label={pick(
+                        locale,
+                        `Отменить удаление привычки «${h.name}»`,
+                        `Cancel deleting habit «${h.name}»`,
+                      )}
                       style={hit({
                         padding: '6px 10px',
                         borderRadius: 10,
@@ -395,7 +441,7 @@ export const ProfileHabitsCard: React.FC = () => {
                         fontWeight: 800,
                       })}
                     >
-                      Отмена
+                      {L('Отмена')}
                     </button>
                   </div>
                 ) : (
@@ -403,7 +449,7 @@ export const ProfileHabitsCard: React.FC = () => {
                     type="button"
                     data-habits="delete"
                     onClick={() => setConfirmDeleteId(h.id)}
-                    aria-label={`Удалить привычку «${h.name}»`}
+                    aria-label={pick(locale, `Удалить привычку «${h.name}»`, `Delete habit «${h.name}»`)}
                     style={hit({
                       padding: '6px 10px',
                       borderRadius: 10,
@@ -425,8 +471,9 @@ export const ProfileHabitsCard: React.FC = () => {
       )}
 
       <div style={{ marginTop: 8, fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.4 }}>
-        Серия считается по дням подряд и жива до конца сегодняшнего дня; «лучшая» — по всей истории. Отметки хранятся в
-        этом профиле и видны в повестке планировщика.
+        {L(
+          'Серия считается по дням подряд и жива до конца сегодняшнего дня; «лучшая» — по всей истории. Отметки хранятся в этом профиле и видны в повестке планировщика.',
+        )}
       </div>
     </section>
   );

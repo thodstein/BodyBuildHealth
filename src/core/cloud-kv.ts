@@ -328,6 +328,14 @@ export function isKvCloudConfigured(): boolean {
 }
 
 /** Прочитать сохранённый tg-токен привязки АПК (null — не привязано). */
+/** Активный sync-токен облака (привязанный или текущей сессии) либо null. */
+export function getActiveSyncToken(): string | null {
+  const linked = getLinkedTgToken();
+  if (linked) return linked;
+  if (typeof token === 'string' && token.startsWith('tk_')) return token;
+  return null;
+}
+
 export function getLinkedTgToken(): string | null {
   try {
     if (typeof localStorage === 'undefined') return null;

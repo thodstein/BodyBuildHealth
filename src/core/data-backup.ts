@@ -414,6 +414,9 @@ const RESTORE_PRESERVED_KEYS = new Set<string>([
   'he_crypto_key',
   'he_last_active',
   'he_coach_lock',
+  // PIN-замок заметок — свойство ЭТОГО устройства, как и PIN режима тренера:
+  // в копию не попадает и при восстановлении не перезаписывается/не удаляется.
+  'he_coach_notes_lock',
   'he_coach_space_tokens',
   'he_sync_tg_token_v1',
   'he_sync_meta_v1',

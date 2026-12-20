@@ -13,7 +13,7 @@ import { DataSpaceBanner } from './ui/DataSpaceBanner';
 import { CoachCornerButton } from './ui/CoachCornerButton';
 import { rememberScreen, restoreScreen } from './core/space-return';
 import { KvSyncButton } from './ui/KvSyncButton';
-import { setLocale, getLocale } from './data/interactions-labels';
+import { setLocale, useLocale } from './data/interactions-labels';
 import { isNativeApp } from './core/app-platform';
 import {
   setupNativeBackButton,
@@ -475,6 +475,35 @@ export function resolveNavTarget(screen: string): NavTarget {
  * «сломался» бы только в разработке.
  */
 const BOOT_START = restoredStart();
+
+/**
+ * Переключатель языка EN/RU в правом верхнем углу. Отдельный компонент с
+ * useLocale(): подпись/подсказка обновляются сразу при setLocale(), не
+ * перерисовывая всё дерево App.
+ */
+function LocaleToggle() {
+  const locale = useLocale();
+  return (
+    <button
+      onClick={() => setLocale(locale === 'ru' ? 'en' : 'ru')}
+      style={{
+        padding: '6px 10px',
+        borderRadius: 20,
+        fontSize: 11,
+        fontWeight: 600,
+        background: 'rgba(96,165,250,0.12)',
+        border: '1px solid rgba(96,165,250,0.25)',
+        color: '#60a5fa',
+        cursor: 'pointer',
+        backdropFilter: 'blur(8px)',
+        whiteSpace: 'nowrap',
+      }}
+      title={locale === 'ru' ? 'Switch to English' : 'Переключить на русский'}
+    >
+      {locale === 'ru' ? 'EN' : 'RU'}
+    </button>
+  );
+}
 
 export default function App() {
   const [tab, setTab] = useState<Tab>(BOOT_START.tab);
@@ -1218,24 +1247,7 @@ export default function App() {
             }}
           >
             <KvSyncButton />
-            <button
-              onClick={() => setLocale(getLocale() === 'ru' ? 'en' : 'ru')}
-              style={{
-                padding: '6px 10px',
-                borderRadius: 20,
-                fontSize: 11,
-                fontWeight: 600,
-                background: 'rgba(96,165,250,0.12)',
-                border: '1px solid rgba(96,165,250,0.25)',
-                color: '#60a5fa',
-                cursor: 'pointer',
-                backdropFilter: 'blur(8px)',
-                whiteSpace: 'nowrap',
-              }}
-              title={getLocale() === 'ru' ? 'Switch to English' : 'Переключить на русский'}
-            >
-              {getLocale() === 'ru' ? 'EN' : 'RU'}
-            </button>
+            <LocaleToggle />
           </div>
           {/* Пока открыто пространство атлета — полоса предупреждения сверху. */}
           <DataSpaceBanner />

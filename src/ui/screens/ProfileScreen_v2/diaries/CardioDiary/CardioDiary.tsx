@@ -7,6 +7,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { colors, glassCard, inputStyle, labelStyle, selectStyle, withAlpha } from '../../ui';
+import { formatProfileDate, pick, tr, useLocale } from '../../profile-i18n';
 import { NativeIcon } from '../../../../native/NativeIcons';
 import {
   btnBase,
@@ -149,6 +150,8 @@ function restoreCardioSnapshot(snapshot: CardioUndoSnapshot): boolean {
 }
 
 const CardioDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataChange }) => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   const { confirm } = useConfirmDialog();
   const [log, setLog] = useState<CardioLogEntry[]>(() => loadCardioLog());
   const [date, setDate] = useState(todayIso());
@@ -739,7 +742,7 @@ ${archiveNote}
       className="cardio-window diary-scrollbar"
       role="dialog"
       aria-modal="true"
-      aria-label="Кардио-дневник"
+      aria-label={L('Кардио-дневник')}
       tabIndex={-1}
       style={{
         ...diaryShell(ACCENT),
@@ -759,7 +762,7 @@ ${archiveNote}
         accent={ACCENT}
         title={
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <NativeIcon name="activity" size={18} /> Кардио-дневник
+            <NativeIcon name="activity" size={18} /> {L('Кардио-дневник')}
           </span>
         }
         count={log.length}
@@ -836,25 +839,30 @@ ${archiveNote}
           <section
             ref={archivePanelRef}
             id="cardio-archive-panel"
-            aria-label="Архив кардио"
+            aria-label={L('Архив кардио')}
             data-cardio-archive-count={archiveEntries.length}
             tabIndex={-1}
             style={{ ...glassCard, padding: 16, marginBottom: 12, borderColor: withAlpha(ACCENT, '59') }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>🗄 Архив кардио</h3>
+              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>
+                {pick(locale, '🗄 Архив кардио', '🗄 Cardio archive')}
+              </h3>
               <span style={{ fontSize: 12, color: colors.textMuted }}>
-                В архиве: {archiveEntries.length} {ruCount(archiveEntries.length, RU_SESSIONS)} (старше лимита{' '}
-                {CARDIO_LOG_CAP})
+                {pick(
+                  locale,
+                  `В архиве: ${archiveEntries.length} ${ruCount(archiveEntries.length, RU_SESSIONS)} (старше лимита ${CARDIO_LOG_CAP})`,
+                  `In archive: ${archiveEntries.length} (older than limit ${CARDIO_LOG_CAP})`,
+                )}
               </span>
               <div style={{ flex: 1, minWidth: 8 }} />
               <button
                 type="button"
                 style={{ ...btnBase(ACCENT), minHeight: 44, minWidth: 44, padding: '8px 12px' }}
                 onClick={() => setShowArchive(false)}
-                aria-label="Закрыть архив кардио"
+                aria-label={L('Закрыть архив кардио')}
               >
-                ✕ Закрыть
+                {L('✕ Закрыть')}
               </button>
             </div>
             {archiveEntries.length === 0 ? (
@@ -863,12 +871,16 @@ ${archiveNote}
                 data-archive="empty"
                 style={{ color: colors.textMuted, fontSize: 12.5, lineHeight: 1.5 }}
               >
-                Архив пуст — записи старше лимита {CARDIO_LOG_CAP} сессий появятся здесь
+                {pick(
+                  locale,
+                  `Архив пуст — записи старше лимита ${CARDIO_LOG_CAP} сессий появятся здесь`,
+                  `Archive is empty — entries older than the limit of ${CARDIO_LOG_CAP} sessions will appear here`,
+                )}
               </div>
             ) : (
               <div style={{ overflowX: 'auto' }}>
                 <table
-                  aria-label="Записи архива кардио"
+                  aria-label={L('Записи архива кардио')}
                   style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}
                 >
                   <thead>
@@ -883,7 +895,7 @@ ${archiveNote}
                             borderBottom: `1px solid ${colors.border}`,
                           }}
                         >
-                          {title}
+                          {L(title)}
                         </th>
                       ))}
                     </tr>
@@ -892,16 +904,18 @@ ${archiveNote}
                     {archiveEntries.map((e, index) => (
                       <tr key={e.id || `${e.date}-${e.type}-${e.durationMin}-${index}`}>
                         <td data-label="Дата" style={{ padding: 8, whiteSpace: 'nowrap' }}>
-                          {e.date}
+                          {locale === 'en' ? formatProfileDate(e.date, 'en') || e.date : e.date}
                         </td>
                         <td data-label="Тип" style={{ padding: 8 }}>
                           {TYPES.find((t) => t.id === e.type)?.label ?? e.type}
                         </td>
                         <td data-label="Минуты" style={{ padding: 8 }}>
-                          {e.durationMin} мин
+                          {e.durationMin} {locale === 'en' ? 'min' : 'мин'}
                         </td>
                         <td data-label="Км" style={{ padding: 8 }}>
-                          {e.distanceKm != null && e.distanceKm > 0 ? `${e.distanceKm} км` : '—'}
+                          {e.distanceKm != null && e.distanceKm > 0
+                            ? `${e.distanceKm} ${locale === 'en' ? 'km' : 'км'}`
+                            : '—'}
                         </td>
                         <td data-label="Заметки" style={{ padding: 8 }}>
                           {e.notes || '—'}
@@ -932,7 +946,8 @@ ${archiveNote}
               boxShadow: '0 6px 20px rgba(0,0,0,0.2)',
             }}
           >
-            {HINT_ICON[weekHint.kind] ?? '💡'} Нед {weekHint.week}: {weekHint.text}
+            {HINT_ICON[weekHint.kind] ?? '💡'} {pick(locale, `Нед ${weekHint.week}:`, `Wk ${weekHint.week}:`)}{' '}
+            {weekHint.text}
           </div>
         )}
 
@@ -948,7 +963,11 @@ ${archiveNote}
                 marginBottom: 8,
               }}
             >
-              📈 Активный цикл — план vs факт · нед {adherence.week}
+              {pick(
+                locale,
+                `📈 Активный цикл — план vs факт · нед ${adherence.week}`,
+                `📈 Active cycle — plan vs actual · wk ${adherence.week}`,
+              )}
             </div>
             <div
               style={{
@@ -1201,16 +1220,16 @@ ${archiveNote}
             background: `linear-gradient(135deg, ${withAlpha(ACCENT, '0f')}, transparent 68%), rgba(28,28,32,0.74)`,
           }}
         >
-          <div style={{ ...sectionTitle, color: ACCENT, marginBottom: 10 }}>✍️ Записать сессию</div>
+          <div style={{ ...sectionTitle, color: ACCENT, marginBottom: 10 }}>{L('✍️ Записать сессию')}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
             <label style={{ display: 'block' }}>
-              <span style={labelStyle}>Дата</span>
+              <span style={labelStyle}>{L('Дата')}</span>
               <input
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 style={inputStyle}
-                aria-label="Дата сессии"
+                aria-label={L('Дата сессии')}
               />
             </label>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', paddingBottom: 6 }}>
@@ -1223,7 +1242,7 @@ ${archiveNote}
                       : chip(ACCENT)
                   }
                   onClick={() => setType(t.id)}
-                  aria-label={`Тип: ${t.label}`}
+                  aria-label={pick(locale, `Тип: ${t.label}`, `Type: ${t.label}`)}
                 >
                   {t.label}
                 </button>
@@ -1233,7 +1252,7 @@ ${archiveNote}
               style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', paddingBottom: 6 }}
               data-cardio="diary-sport"
             >
-              <span style={{ fontSize: 10, color: '#fff' }}>Дисциплина:</span>
+              <span style={{ fontSize: 10, color: '#fff' }}>{L('Дисциплина:')}</span>
               {CARDIO_SPORTS.map((s) => (
                 <button
                   key={s}
@@ -1241,30 +1260,30 @@ ${archiveNote}
                   style={sport === s ? chipActive(ACCENT) : chip(ACCENT)}
                   onClick={() => setSport(s)}
                   aria-pressed={sport === s}
-                  aria-label={`Дисциплина: ${CARDIO_SPORT_RU[s]}`}
+                  aria-label={pick(locale, `Дисциплина: ${CARDIO_SPORT_RU[s]}`, `Discipline: ${CARDIO_SPORT_RU[s]}`)}
                 >
                   {CARDIO_SPORT_RU[s]}
                 </button>
               ))}
             </div>
             <label style={{ display: 'block' }}>
-              <span style={labelStyle}>Минуты</span>
+              <span style={labelStyle}>{L('Минуты')}</span>
               <input
                 value={minutes}
                 onChange={(e) => setMinutes(e.target.value)}
                 inputMode="numeric"
                 style={{ ...inputStyle, width: 70, borderColor: warnings.minutes ? '#f87171' : undefined }}
-                aria-label="Минуты сессии"
+                aria-label={L('Минуты сессии')}
               />
             </label>
             <label style={{ display: 'block' }}>
-              <span style={labelStyle}>ЧСС ср.</span>
+              <span style={labelStyle}>{L('ЧСС ср.')}</span>
               <input
                 value={hr}
                 onChange={(e) => setHr(e.target.value)}
                 inputMode="numeric"
                 style={{ ...inputStyle, width: 70, borderColor: warnings.hr ? '#f87171' : undefined }}
-                aria-label="ЧСС сессии"
+                aria-label={L('ЧСС сессии')}
               />
             </label>
             <label style={{ display: 'block' }}>
@@ -1274,50 +1293,50 @@ ${archiveNote}
                 onChange={(e) => setRpe(e.target.value)}
                 inputMode="numeric"
                 style={{ ...inputStyle, width: 70, borderColor: warnings.rpe ? '#f87171' : undefined }}
-                aria-label="RPE сессии"
+                aria-label={L('RPE сессии')}
               />
             </label>
             <label style={{ display: 'block' }}>
-              <span style={labelStyle}>км</span>
+              <span style={labelStyle}>{L('км')}</span>
               <input
                 value={km}
                 onChange={(e) => setKm(e.target.value)}
                 inputMode="decimal"
                 style={{ ...inputStyle, width: 70, borderColor: warnings.km ? '#f87171' : undefined }}
-                aria-label="Км сессии"
-                title="Дистанция (для бега/езды)"
+                aria-label={L('Км сессии')}
+                title={L('Дистанция (для бега/езды)')}
               />
             </label>
             <label style={{ display: 'block' }}>
-              <span style={labelStyle}>Подходов</span>
+              <span style={labelStyle}>{L('Подходов')}</span>
               <input
                 value={intPlanned}
                 onChange={(e) => setIntPlanned(e.target.value)}
                 inputMode="numeric"
                 style={{ ...inputStyle, width: 70 }}
-                aria-label="Подходов план"
-                title="Сколько отрезков было в плане (если записываете без таймера)"
+                aria-label={L('Подходов план')}
+                title={L('Сколько отрезков было в плане (если записываете без таймера)')}
               />
             </label>
             <label style={{ display: 'block' }}>
-              <span style={labelStyle}>Сделано</span>
+              <span style={labelStyle}>{L('Сделано')}</span>
               <input
                 value={intDone}
                 onChange={(e) => setIntDone(e.target.value)}
                 inputMode="numeric"
                 style={{ ...inputStyle, width: 70 }}
-                aria-label="Подходов сделано"
-                title="Сколько отрезков выполнено; пусто = все по плану"
+                aria-label={L('Подходов сделано')}
+                title={L('Сколько отрезков выполнено; пусто = все по плану')}
               />
             </label>
             <label style={{ display: 'block', flex: '1 1 180px', minWidth: 160 }}>
-              <span style={labelStyle}>Заметка</span>
+              <span style={labelStyle}>{L('Заметка')}</span>
               <input
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Самочувствие, погода, интервалы…"
+                placeholder={L('Самочувствие, погода, интервалы…')}
                 style={{ ...inputStyle, width: '100%' }}
-                aria-label="Заметка сессии"
+                aria-label={L('Заметка сессии')}
                 maxLength={300}
               />
             </label>
@@ -1326,7 +1345,7 @@ ${archiveNote}
               onClick={add}
             >
               <NativeIcon name="check" size={13} />
-              {editingId ? 'Обновить' : 'Записать'}
+              {editingId ? L('Обновить') : L('Записать')}
             </button>
             {editingId && (
               <button
@@ -1338,7 +1357,7 @@ ${archiveNote}
                   setIntDone('');
                 }}
               >
-                ✕ Отмена
+                {L('✕ Отмена')}
               </button>
             )}
           </div>
@@ -1394,7 +1413,7 @@ ${archiveNote}
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-            <div style={{ ...sectionTitle, color: '#fff', marginBottom: 0 }}>⌚ Импорт с часов</div>
+            <div style={{ ...sectionTitle, color: '#fff', marginBottom: 0 }}>{L('⌚ Импорт с часов')}</div>
             <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>
               Apple Watch · Huawei · Samsung · Garmin · Polar · Suunto · Fitbit · Xiaomi
             </span>
@@ -1424,7 +1443,7 @@ ${archiveNote}
               {importBusy ? '⏳ Чтение…' : '📥 Выбрать файл'}
             </button>
             <button style={btnBase(ACCENT)} onClick={() => setShowImportHelp((v) => !v)}>
-              {showImportHelp ? 'Скрыть справку' : 'ℹ️ Как экспортировать'}
+              {showImportHelp ? L('Скрыть справку') : `ℹ️ ${L('Как экспортировать')}`}
             </button>
             {importPreview && importPreview.entries.length > 0 && (
               <button
@@ -1577,15 +1596,15 @@ ${archiveNote}
                 setPage(1);
               }}
             >
-              {r === 'all' ? 'Всё' : `${r}д`}
+              {r === 'all' ? L('Всё') : pick(locale, `${r}д`, `${r}d`)}
             </button>
           ))}
           <div style={{ flex: 1 }} />
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <input
               style={{ ...inputStyle, width: 180, fontSize: 16, minHeight: 44, paddingRight: query ? 38 : undefined }}
-              placeholder="🔍 Поиск"
-              aria-label="Поиск по кардио-журналу"
+              placeholder={L('🔍 Поиск')}
+              aria-label={L('Поиск по кардио-журналу')}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -1598,7 +1617,7 @@ ${archiveNote}
                   setQuery('');
                   setPage(1);
                 }}
-                aria-label="Очистить поиск"
+                aria-label={L('Очистить поиск')}
                 style={{
                   position: 'absolute',
                   right: 0,
@@ -1626,12 +1645,13 @@ ${archiveNote}
         </div>
         <div className="diary-card" style={{ ...glassCard, padding: 16 }}>
           <div style={{ ...sectionTitle, marginBottom: 12, fontSize: 12 }}>
-            📓 Журнал <span style={{ color: ACCENT, fontWeight: 800 }}>{filteredLog.length}</span>
+            {pick(locale, '📓 Журнал', '📓 Journal')}{' '}
+            <span style={{ color: ACCENT, fontWeight: 800 }}>{filteredLog.length}</span>
             <span style={{ color: 'rgba(255,255,255,0.4)', fontWeight: 600 }}>/{log.length}</span>
           </div>
           {filteredLog.length === 0 && (
             <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', padding: '14px 4px' }}>
-              {log.length === 0 ? 'Пока пусто — запишите первую кардио-сессию.' : 'Нет записей по фильтру.'}
+              {log.length === 0 ? L('Пока пусто — запишите первую кардио-сессию.') : L('Нет записей по фильтру.')}
             </div>
           )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -1653,15 +1673,15 @@ ${archiveNote}
                   }}
                 >
                   <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}>
-                    {e.date}
+                    {locale === 'en' ? formatProfileDate(e.date, 'en') || e.date : e.date}
                   </span>
                   <span style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{t?.label ?? e.type}</span>
                   <span style={{ fontSize: 12.5, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
-                    {e.durationMin} мин
+                    {e.durationMin} {locale === 'en' ? 'min' : 'мин'}
                   </span>
                   {e.calories != null && e.calories > 0 && (
                     <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}>
-                      {e.calories} ккал
+                      {e.calories} {locale === 'en' ? 'kcal' : 'ккал'}
                     </span>
                   )}
                   {e.distanceKm != null && e.distanceKm > 0 && (
@@ -1669,7 +1689,7 @@ ${archiveNote}
                       <span
                         style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}
                       >
-                        {e.distanceKm} км
+                        {e.distanceKm} {locale === 'en' ? 'km' : 'км'}
                       </span>
                       <span
                         style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}
@@ -1715,13 +1735,13 @@ ${archiveNote}
                         borderRadius: 999,
                       }}
                     >
-                      пропущена
+                      {L('пропущена')}
                     </span>
                   )}
                   <span style={{ flex: 1 }} />
                   <button
                     onClick={() => startEdit(e)}
-                    aria-label={`Редактировать ${e.date}`}
+                    aria-label={pick(locale, `Редактировать ${e.date}`, `Edit ${e.date}`)}
                     style={{
                       ...btnBase(ACCENT),
                       minHeight: 44,
@@ -1738,7 +1758,7 @@ ${archiveNote}
                       if (editingId === e.id) setEditingId(null);
                       remove(e.id);
                     }}
-                    aria-label={`Удалить ${e.date}`}
+                    aria-label={pick(locale, `Удалить ${e.date}`, `Delete ${e.date}`)}
                     style={{
                       ...btnBase(ACCENT),
                       minHeight: 44,
@@ -1764,7 +1784,7 @@ ${archiveNote}
                 ←
               </button>
               <span style={{ fontSize: 12, color: colors.textMuted }}>
-                {safePage} / {totalPages} · {filteredLog.length} зап.
+                {safePage} / {totalPages} · {filteredLog.length} {locale === 'en' ? 'rec.' : 'зап.'}
               </span>
               <button
                 style={btnBase(ACCENT)}

@@ -7,6 +7,7 @@ import React from 'react';
 import { useProfileSection, useProfileRefresh, updateProfile } from '../../../../core/profile-manager';
 import { useSectionState } from '../hooks/useSectionState';
 import { AccordionSection, FieldRow, PopupValueEditor, colors, withAlpha } from '../ui';
+import { pick, tr, useLocale } from '../profile-i18n';
 import { NativeIcon } from '../../../native/NativeIcons';
 import {
   formatWeight,
@@ -35,6 +36,7 @@ const SEX_OPTIONS = [
 ];
 
 export const UserPersonalSection: React.FC = React.memo(function UserPersonalSection() {
+  const locale = useLocale();
   const [personal, updatePersonal] = useSectionState('personal');
   const [system, setSystem] = useProfileSection('system');
   const profile = useProfileRefresh();
@@ -53,7 +55,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
       icon={<NativeIcon name="user" size={20} />}
       color={colors.primary}
       defaultOpen
-      badge={`${filled}/5 заполнено`}
+      badge={pick(locale, `${filled}/5 заполнено`, `${filled}/5 filled`)}
     >
       <FieldRow cols={3}>
         <PopupValueEditor
@@ -128,11 +130,13 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
         }}
       >
         <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', marginBottom: 3, letterSpacing: '-0.1px' }}>
-          📐 Антропометрия для техники
+          {tr(locale, '📐 Антропометрия для техники')}
         </div>
         <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginBottom: 11, lineHeight: 1.45 }}>
-          Размах рук и ширина плеч → подсказка по хвату в мастере «Жим — единый инструмент»; длина бедра и торса →
-          ортопедический калькулятор JSI.
+          {tr(
+            locale,
+            'Размах рук и ширина плеч → подсказка по хвату в мастере «Жим — единый инструмент»; длина бедра и торса → ортопедический калькулятор JSI.',
+          )}
         </div>
         <FieldRow cols={4}>
           <PopupValueEditor
@@ -236,7 +240,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
           />
         </FieldRow>
         <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.5)', marginTop: 8, lineHeight: 1.45 }}>
-          Хват, локти и мост — заметки о технике жима; в расчётах пока не используются.
+          {tr(locale, 'Хват, локти и мост — заметки о технике жима; в расчётах пока не используются.')}
         </div>
         {typeof personal.armSpanCm === 'number' && typeof personal.height === 'number' && personal.height > 0 && (
           <div
@@ -258,10 +262,22 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
               const shown = lengthToDisplay(diffCm, units);
               const lenUnit = heightInputUnitLabel(units);
               return diffCm > limit
-                ? `🦴 Длинные руки +${shown} ${lenUnit} → рекомендуем узкий хват (1.0×) + прижатые локти`
+                ? pick(
+                    locale,
+                    `🦴 Длинные руки +${shown} ${lenUnit} → рекомендуем узкий хват (1.0×) + прижатые локти`,
+                    `🦴 Long arms +${shown} ${lenUnit} → narrow grip (1.0×) + tucked elbows recommended`,
+                  )
                 : diffCm < -limit
-                  ? `🦴 Короткие руки ${shown} ${lenUnit} → шире хват + разведённые локти`
-                  : '🦴 Пропорциональное сложение — баланс 45–60°';
+                  ? pick(
+                      locale,
+                      `🦴 Короткие руки ${shown} ${lenUnit} → шире хват + разведённые локти`,
+                      `🦴 Short arms ${shown} ${lenUnit} → wider grip + flared elbows`,
+                    )
+                  : pick(
+                      locale,
+                      '🦴 Пропорциональное сложение — баланс 45–60°',
+                      '🦴 Proportional build — 45–60° balance',
+                    );
             })()}
           </div>
         )}
@@ -270,7 +286,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
       <div style={{ height: 1, background: 'rgba(255,255,255,0.07)', margin: '14px 0' }} />
 
       <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', marginBottom: 10, letterSpacing: '-0.1px' }}>
-        📇 Контакты
+        {tr(locale, '📇 Контакты')}
       </div>
       <FieldRow cols={2}>
         <PopupValueEditor
@@ -323,7 +339,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
               letterSpacing: '-0.1px',
             }}
           >
-            📊 Композиция тела
+            {tr(locale, '📊 Композиция тела')}
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <span
@@ -346,7 +362,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
                   marginBottom: 3,
                 }}
               >
-                ИМТ
+                {pick(locale, 'ИМТ', 'BMI')}
               </span>
               <b style={{ color: colors.green, fontSize: 17, fontVariantNumeric: 'tabular-nums' }}>
                 {(personal.weight / Math.pow(personal.height / 100, 2)).toFixed(1)}
@@ -380,7 +396,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
                         marginBottom: 3,
                       }}
                     >
-                      ТОЩАЯ МАССА
+                      {pick(locale, 'ТОЩАЯ МАССА', 'LEAN MASS')}
                     </span>
                     <b style={{ color: colors.green, fontSize: 17, fontVariantNumeric: 'tabular-nums' }}>
                       {formatWeight(lbm, units)}

@@ -4,6 +4,15 @@
  */
 
 import { parseLocalIsoDate } from '../../../core/local-date';
+import {
+  getProfileUnits,
+  heightInputUnitLabel,
+  lengthToDisplay,
+  normalizeProfileUnits,
+  weightToDisplay,
+  weightUnitLabel,
+  type ProfileUnits,
+} from './diary-units';
 
 /** Дата записи дневника — календарная (локальная), без UTC-разбора `new Date('YYYY-MM-DD')`. */
 function parseDiaryEntryDate(raw: unknown): Date | null {
@@ -24,6 +33,8 @@ export interface DiaryPdfData {
   healthArchive?: any[];
   bpArchive?: any[];
   cardioArchive?: any[];
+  /** Единицы отображения; по умолчанию — текущие единицы профиля. */
+  units?: ProfileUnits;
 }
 
 function esc(v: unknown): string {
@@ -62,6 +73,9 @@ function trend(arr: any[]): string {
 
 /** Генерация HTML для PDF экспорта всех дневников */
 export function buildDiariesExportHtml(data: any): string {
+  const rawUnits = data?.units;
+  const units: ProfileUnits =
+    rawUnits === 'metric' || rawUnits === 'imperial' ? normalizeProfileUnits(rawUnits) : getProfileUnits();
   const sleepEntries = Array.isArray(data.sleepEntries) ? data.sleepEntries : [];
   const bpEntries = Array.isArray(data.bpEntries) ? data.bpEntries : [];
   const weights = Array.isArray(data.weights) ? data.weights : [];
@@ -268,14 +282,32 @@ export function buildDiariesExportHtml(data: any): string {
     ) +
     table(
       '⚖️ Вес',
-      ['Дата', 'Вес', 'Жир %', 'Мышцы', 'Талия', 'Заметки', 'Архив'],
+      [
+        'Дата',
+        units === 'imperial' ? `Вес (${weightUnitLabel(units)})` : 'Вес',
+        'Жир %',
+        units === 'imperial' ? `Мышцы (${weightUnitLabel(units)})` : 'Мышцы',
+        units === 'imperial' ? `Талия (${heightInputUnitLabel(units)})` : 'Талия',
+        'Заметки',
+        'Архив',
+      ],
       withArchive(weights, weightArchive).map(function ({ entry: e, archived }) {
         return [
           e.date,
-          String(e.weight),
+          e.weight !== undefined && e.weight !== null && Number.isFinite(Number(e.weight))
+            ? String(weightToDisplay(Number(e.weight), units))
+            : String(e.weight ?? ''),
           e.bodyFat !== undefined ? String(e.bodyFat) : '',
-          e.muscleMass !== undefined ? String(e.muscleMass) : '',
-          e.waistCm !== undefined ? String(e.waistCm) : '',
+          e.muscleMass !== undefined
+            ? units === 'imperial'
+              ? String(weightToDisplay(Number(e.muscleMass), units))
+              : String(e.muscleMass)
+            : '',
+          e.waistCm !== undefined
+            ? units === 'imperial'
+              ? String(lengthToDisplay(Number(e.waistCm), units))
+              : String(e.waistCm)
+            : '',
           e.notes || '',
           archived ? 'да' : 'нет',
         ];

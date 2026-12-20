@@ -17,6 +17,7 @@ import {
   withAlpha,
 } from '../ui';
 import { NativeIcon } from '../../../native/NativeIcons';
+import { pick, tr, useLocale } from '../profile-i18n';
 import { localIsoDate } from '../../../../core/local-date';
 import { ruCount, RU_ENTRIES } from '../../../../engines/ru-plural';
 import {
@@ -185,6 +186,7 @@ const HealthChipEditor: React.FC<HealthChipEditorProps> = ({
   addAriaLabel,
   color,
 }) => {
+  const locale = useLocale();
   const [draft, setDraft] = useState('');
 
   const knownTokens = new Set<string>();
@@ -249,13 +251,13 @@ const HealthChipEditor: React.FC<HealthChipEditorProps> = ({
           marginBottom: 8,
         }}
       >
-        {label}
+        {tr(locale, label)}
       </div>
       {knownOptions && knownOptions.length > 0 && (
         <div
           className="health-chip-group"
           role="group"
-          aria-label={`${label}: известные`}
+          aria-label={pick(locale, `${label}: известные`, `${tr(locale, label)}: known`)}
           style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}
         >
           {knownOptions.map((opt) => {
@@ -276,7 +278,7 @@ const HealthChipEditor: React.FC<HealthChipEditorProps> = ({
         <div
           className="health-chip-group"
           role="group"
-          aria-label={`${label}: выбранные`}
+          aria-label={pick(locale, `${label}: выбранные`, `${tr(locale, label)}: selected`)}
           style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}
         >
           {customValues.map((v) => (
@@ -285,7 +287,7 @@ const HealthChipEditor: React.FC<HealthChipEditorProps> = ({
               type="button"
               onClick={() => removeValue(v)}
               aria-pressed={true}
-              aria-label={`Убрать ${v}`}
+              aria-label={pick(locale, `Убрать ${v}`, `Remove ${v}`)}
               data-custom-chip={v}
               style={{
                 minHeight: 44,
@@ -327,15 +329,15 @@ const HealthChipEditor: React.FC<HealthChipEditorProps> = ({
             if (e.key === 'Escape') setDraft('');
           }}
           onBlur={commitDraft}
-          placeholder={placeholder}
-          aria-label={inputAriaLabel}
+          placeholder={tr(locale, placeholder)}
+          aria-label={tr(locale, inputAriaLabel)}
           className="profile-textinput health-chip-input"
           style={{ ...inputStyle, flex: 1, width: 'auto', minWidth: 0, minHeight: 44, fontSize: 16 }}
         />
         <button
           type="button"
           onClick={commitDraft}
-          aria-label={addAriaLabel}
+          aria-label={tr(locale, addAriaLabel)}
           className="health-chip-add"
           style={{
             minHeight: 44,
@@ -351,7 +353,7 @@ const HealthChipEditor: React.FC<HealthChipEditorProps> = ({
             flexShrink: 0,
           }}
         >
-          Добавить
+          {tr(locale, 'Добавить')}
         </button>
       </div>
     </div>
@@ -359,6 +361,7 @@ const HealthChipEditor: React.FC<HealthChipEditorProps> = ({
 };
 
 export const UserHealthSection: React.FC = React.memo(function UserHealthSection() {
+  const locale = useLocale();
   const [health, updateHealth] = useSectionState('health');
   const [editInjury, setEditInjury] = useState<number | null>(null);
   const injuries: any[] = Array.isArray(health.injuries) ? (health.injuries as any[]) : [];
@@ -377,7 +380,11 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
       subtitle="Хроника, аллергии, генетика, риски, системные показатели"
       icon={<NativeIcon name="heart" size={20} />}
       color={colors.danger}
-      badge={ruCount((health.chronicConditions?.length || 0) + (health.injuries?.length || 0), RU_ENTRIES)}
+      badge={pick(
+        locale,
+        ruCount((health.chronicConditions?.length || 0) + (health.injuries?.length || 0), RU_ENTRIES),
+        `${(health.chronicConditions?.length || 0) + (health.injuries?.length || 0)} total`,
+      )}
     >
       {/* Хронические заболевания */}
       <div style={{ marginBottom: 16 }}>
@@ -701,7 +708,7 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
             marginBottom: 8,
           }}
         >
-          ТРАВМЫ
+          {pick(locale, 'ТРАВМЫ', 'INJURIES')}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
           {injuries.filter(Boolean).map((inj, i) => (
@@ -727,7 +734,11 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
                 type="button"
                 onClick={() => setEditInjury(editInjury === i ? null : i)}
                 aria-expanded={editInjury === i}
-                aria-label={`Изменить травму ${inj?.location || ''}`}
+                aria-label={pick(
+                  locale,
+                  `Изменить травму ${inj?.location || ''}`,
+                  `Edit injury ${inj?.location || ''}`,
+                )}
                 style={{
                   background: 'transparent',
                   border: 'none',
@@ -740,12 +751,20 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
                   textAlign: 'left',
                 }}
               >
-                {inj?.location || '—'} · боль {inj?.painLevel ?? 0}/10 · {injuryLabel(INJURY_SIDES, inj?.side)}
+                {pick(
+                  locale,
+                  `${inj?.location || '—'} · боль ${inj?.painLevel ?? 0}/10 · ${injuryLabel(INJURY_SIDES, inj?.side)}`,
+                  `${inj?.location || '—'} · pain ${inj?.painLevel ?? 0}/10 · ${tr(locale, injuryLabel(INJURY_SIDES, inj?.side))}`,
+                )}
               </button>
               <button
                 type="button"
                 onClick={() => removeInjury(i)}
-                aria-label={`Убрать травму ${inj?.location || ''}`}
+                aria-label={pick(
+                  locale,
+                  `Убрать травму ${inj?.location || ''}`,
+                  `Remove injury ${inj?.location || ''}`,
+                )}
                 style={{
                   cursor: 'pointer',
                   width: 44,
@@ -840,7 +859,7 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
                   cursor: 'pointer',
                 }}
               >
-                Готово
+                {pick(locale, 'Готово', 'Done')}
               </button>
             </div>
           </div>
@@ -883,7 +902,7 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
                 minHeight: 44,
               }}
             >
-              + {loc}
+              + {tr(locale, loc)}
             </button>
           ))}
         </div>
@@ -957,7 +976,10 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
           color={colors.pink}
         />
         <div style={{ fontSize: 11, color: colors.textMuted, marginBottom: 10, lineHeight: 1.45 }}>
-          Отметьте известные аллергены или добавьте свои значения через запятую. Нажмите на чип, чтобы убрать его.
+          {tr(
+            locale,
+            'Отметьте известные аллергены или добавьте свои значения через запятую. Нажмите на чип, чтобы убрать его.',
+          )}
         </div>
         <HealthChipEditor
           field="drugAllergies"

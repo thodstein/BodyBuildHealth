@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BoolChip, colors, glassCard, inputStyle, labelStyle, withAlpha } from '../../ui';
+import { formatProfileDate, pick, tr, useLocale } from '../../profile-i18n';
 import { NativeIcon } from '../../../../native/NativeIcons';
 import { btnBase, btnPrimary, chip, chipActive, main as pageMain } from '../diary-page-styles';
 import { DiaryHeader } from '../DiaryHeader';
@@ -169,54 +170,60 @@ const hasOpenNestedLayer = (): boolean =>
   typeof document !== 'undefined' &&
   !!document.querySelector('.train-confirm, [data-cardio="select-backdrop"], [role="menu"]');
 
-const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <label style={{ display: 'block' }}>
-    <span style={labelStyle}>{label}</span>
-    {children}
-  </label>
-);
+const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => {
+  const locale = useLocale();
+  return (
+    <label style={{ display: 'block' }}>
+      <span style={labelStyle}>{tr(locale, label)}</span>
+      {children}
+    </label>
+  );
+};
 
 const Metric: React.FC<{ label: string; value: React.ReactNode; tone?: string }> = ({
   label,
   value,
   tone = colors.primary,
-}) => (
-  <div
-    className="diary-card"
-    style={{
-      ...card,
-      minWidth: 138,
-      flex: '1 1 138px',
-      background: `linear-gradient(135deg, ${withAlpha(tone, '14')}, transparent 70%), rgba(28,28,32,0.72)`,
-      borderLeft: `2px solid ${withAlpha(tone, '88')}`,
-      position: 'relative',
-      overflow: 'hidden',
-    }}
-  >
+}) => {
+  const locale = useLocale();
+  return (
     <div
-      aria-hidden="true"
+      className="diary-card"
       style={{
-        position: 'absolute',
-        inset: 0,
-        background: `radial-gradient(360px 80px at 14% 0%, ${withAlpha(tone, '12')}, transparent 62%)`,
-        pointerEvents: 'none',
-      }}
-    />
-    <div
-      style={{
-        ...labelStyle,
-        marginBottom: 6,
+        ...card,
+        minWidth: 138,
+        flex: '1 1 138px',
+        background: `linear-gradient(135deg, ${withAlpha(tone, '14')}, transparent 70%), rgba(28,28,32,0.72)`,
+        borderLeft: `2px solid ${withAlpha(tone, '86')}`,
         position: 'relative',
-        color: 'rgba(255,255,255,0.44)',
-        fontWeight: 700,
-        letterSpacing: '0.5px',
+        overflow: 'hidden',
       }}
     >
-      {label}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: `radial-gradient(360px 80px at 14% 0%, ${withAlpha(tone, '12')}, transparent 62%)`,
+          pointerEvents: 'none',
+        }}
+      />
+      <div
+        style={{
+          ...labelStyle,
+          marginBottom: 6,
+          position: 'relative',
+          color: 'rgba(255,255,255,0.44)',
+          fontWeight: 700,
+          letterSpacing: '0.5px',
+        }}
+      >
+        {tr(locale, label)}
+      </div>
+      <strong style={{ fontSize: 21, color: tone, position: 'relative', letterSpacing: '-0.3px' }}>{value}</strong>
     </div>
-    <strong style={{ fontSize: 21, color: tone, position: 'relative', letterSpacing: '-0.3px' }}>{value}</strong>
-  </div>
-);
+  );
+};
 
 const scoreTone = (value: number) => (value >= 7 ? colors.danger : value >= 4 ? colors.warning : colors.green);
 
@@ -387,6 +394,8 @@ const InjectionEditor: React.FC<{
   onSave: (draft: Draft) => boolean | void;
   onSaveMore?: (draft: Draft) => boolean | void;
 }> = ({ open, initial, suggestedZone, editing, onClose, onSave, onSaveMore }) => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   const { confirm } = useConfirmDialog();
   const [draft, setDraft] = useState<Draft>(initial);
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -498,7 +507,7 @@ const InjectionEditor: React.FC<{
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={editing ? 'Редактировать инъекцию' : 'Новая инъекция'}
+        aria-label={editing ? L('Редактировать инъекцию') : L('Новая инъекция')}
         tabIndex={-1}
         style={{
           ...card,
@@ -510,8 +519,8 @@ const InjectionEditor: React.FC<{
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <h2 style={{ margin: 0, fontSize: 19 }}>💉 {editing ? 'Редактировать инъекцию' : 'Новая инъекция'}</h2>
-          <button style={button} onClick={onClose} aria-label="Закрыть">
+          <h2 style={{ margin: 0, fontSize: 19 }}>💉 {editing ? L('Редактировать инъекцию') : L('Новая инъекция')}</h2>
+          <button style={button} onClick={onClose} aria-label={L('Закрыть')}>
             ✕
           </button>
         </div>
@@ -523,7 +532,7 @@ const InjectionEditor: React.FC<{
             <input
               value={draft.substance}
               onChange={(e) => set('substance', e.target.value)}
-              placeholder="Тестостерон энантат"
+              placeholder={pick(locale, 'Тестостерон энантат', 'Testosterone enanthate')}
               style={inputStyle}
             />
           </Field>
@@ -543,15 +552,23 @@ const InjectionEditor: React.FC<{
               options={INJECTION_ZONES.map((zone) => ({ value: zone.id, label: zone.label }))}
               width={220}
             />
-            {draft.zone === suggestedZone && <small style={{ color: colors.green }}>✓ рекомендована ротацией</small>}
+            {draft.zone === suggestedZone && (
+              <small style={{ color: colors.green }}>
+                {pick(locale, '✓ рекомендована ротацией', '✓ recommended by rotation')}
+              </small>
+            )}
             {(() => {
               const advice = getZoneTechniqueAdvice(draft.zone);
               if (!advice) return null;
               const over = draft.volumeMl > advice.maxVolumeMl;
               return (
                 <small style={{ display: 'block', marginTop: 3, color: over ? '#fca5a5' : colors.textMuted }}>
-                  💡 {over ? '⚠ ' : ''}Макс. объём зоны: {advice.maxVolumeMl} мл · игла {advice.needleGauge} ×{' '}
-                  {advice.needleLength} · {advice.angle}
+                  💡 {over ? '⚠ ' : ''}
+                  {pick(
+                    locale,
+                    `Макс. объём зоны: ${advice.maxVolumeMl} мл · игла ${advice.needleGauge} × ${advice.needleLength} · ${advice.angle}`,
+                    `Zone max volume: ${advice.maxVolumeMl} ml · needle ${advice.needleGauge} × ${advice.needleLength} · ${advice.angle}`,
+                  )}
                 </small>
               );
             })()}
@@ -562,8 +579,8 @@ const InjectionEditor: React.FC<{
               value={draft.side}
               onChange={(v) => set('side', v as Draft['side'])}
               options={[
-                { value: 'left', label: 'Левая' },
-                { value: 'right', label: 'Правая' },
+                { value: 'left', label: L('Левая') },
+                { value: 'right', label: L('Правая') },
               ]}
               width={160}
             />
@@ -629,7 +646,7 @@ const InjectionEditor: React.FC<{
         </div>
         <div
           role="group"
-          aria-label="Реакции после инъекции"
+          aria-label={L('Реакции после инъекции')}
           style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '14px 0' }}
         >
           {(
@@ -640,7 +657,7 @@ const InjectionEditor: React.FC<{
               ['fever', '🌡 Температура'],
             ] as const
           ).map(([key, text]) => (
-            <BoolChip key={key} checked={!!draft[key]} onChange={(v) => set(key, v)} label={text} color={ACCENT} />
+            <BoolChip key={key} checked={!!draft[key]} onChange={(v) => set(key, v)} label={L(text)} color={ACCENT} />
           ))}
         </div>
         {compatIssues.length > 0 && (
@@ -669,12 +686,12 @@ const InjectionEditor: React.FC<{
             onChange={(e) => set('notes', e.target.value)}
             rows={3}
             style={{ ...inputStyle, resize: 'vertical' }}
-            placeholder="Реакция, техника, самочувствие, ротация..."
+            placeholder={L('Реакция, техника, самочувствие, ротация...')}
           />
         </Field>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
           <button style={button} onClick={onClose}>
-            Отмена
+            {L('Отмена')}
           </button>
           {onSaveMore && (
             <button
@@ -686,9 +703,17 @@ const InjectionEditor: React.FC<{
               }}
               onClick={() => void saveAndMore()}
               disabled={!draft.date || !draft.substance.trim() || !draft.dose.trim() || overVolume}
-              title={overVolume ? `Объём превышает максимум ${advice?.maxVolumeMl} мл для зоны` : undefined}
+              title={
+                overVolume
+                  ? pick(
+                      locale,
+                      `Объём превышает максимум ${advice?.maxVolumeMl} мл для зоны`,
+                      `Volume exceeds the zone maximum of ${advice?.maxVolumeMl} ml`,
+                    )
+                  : undefined
+              }
             >
-              ➕ Сохранить и ещё
+              {L('➕ Сохранить и ещё')}
             </button>
           )}
           <button
@@ -706,10 +731,16 @@ const InjectionEditor: React.FC<{
             onClick={() => void save()}
             disabled={!draft.date || !draft.substance.trim() || !draft.dose.trim() || overVolume}
             title={
-              overVolume ? `Объём превышает максимум ${advice?.maxVolumeMl} мл для зоны — уменьшите объём` : undefined
+              overVolume
+                ? pick(
+                    locale,
+                    `Объём превышает максимум ${advice?.maxVolumeMl} мл для зоны — уменьшите объём`,
+                    `Volume exceeds the zone maximum of ${advice?.maxVolumeMl} ml — reduce the volume`,
+                  )
+                : undefined
             }
           >
-            <NativeIcon name="check" size={13} /> Сохранить
+            <NativeIcon name="check" size={13} /> {L('Сохранить')}
           </button>
         </div>
       </div>
@@ -722,6 +753,8 @@ const ScheduleItemEditor: React.FC<{
   onClose: () => void;
   onSave: (item: InjectionScheduleItem) => void;
 }> = ({ initial, onClose, onSave }) => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   const [item, setItem] = useState<InjectionScheduleItem>(() =>
     initial
       ? { ...initial }
@@ -753,12 +786,12 @@ const ScheduleItemEditor: React.FC<{
         style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 10 }}
       >
         <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>
-          {initial ? '✎ Редактировать пункт расписания' : '➕ Новый пункт расписания'}
+          {initial ? L('✎ Редактировать пункт расписания') : L('➕ Новый пункт расписания')}
         </h3>
         <button
           style={{ ...button, minHeight: 44, minWidth: 44, padding: '6px 10px' }}
           onClick={onClose}
-          aria-label="Закрыть редактор расписания"
+          aria-label={L('Закрыть редактор расписания')}
         >
           ✕
         </button>
@@ -802,7 +835,7 @@ const ScheduleItemEditor: React.FC<{
         </Field>
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
-        <span style={{ fontSize: 12, color: colors.textMuted }}>Дни недели:</span>
+        <span style={{ fontSize: 12, color: colors.textMuted }}>{L('Дни недели:')}</span>
         {SCHEDULE_WEEKDAYS.map((label, day) => {
           const on = item.daysOfWeek.includes(day);
           return (
@@ -829,7 +862,7 @@ const ScheduleItemEditor: React.FC<{
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <button style={button} onClick={onClose}>
-          Отмена
+          {L('Отмена')}
         </button>
         <button
           style={{
@@ -845,7 +878,7 @@ const ScheduleItemEditor: React.FC<{
           onClick={() => valid() && onSave(item)}
           disabled={!valid()}
         >
-          <NativeIcon name="check" size={13} /> Сохранить
+          <NativeIcon name="check" size={13} /> {L('Сохранить')}
         </button>
       </div>
     </div>
@@ -853,6 +886,8 @@ const ScheduleItemEditor: React.FC<{
 };
 
 const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onDataChange }) => {
+  const locale = useLocale();
+  const L = (ru: string) => tr(locale, ru);
   const { confirm } = useConfirmDialog();
   const [entries, setEntries] = useState<InjectionEntry[]>([]);
   const [mode, setMode] = useState<ViewMode>('journal');
@@ -1314,7 +1349,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
       className="injection-window diary-scrollbar"
       role="dialog"
       aria-modal="true"
-      aria-label="Дневник инъекций"
+      aria-label={L('Дневник инъекций')}
       tabIndex={-1}
       style={{
         position: 'fixed',
@@ -1350,7 +1385,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
         accent={ACCENT}
         title={
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <NativeIcon name="syringe" size={18} /> Инъекции
+            <NativeIcon name="syringe" size={18} /> {L('Инъекции')}
           </span>
         }
         count={entries.length}
@@ -1399,25 +1434,30 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
           <section
             ref={archivePanelRef}
             id="injection-archive-panel"
-            aria-label="Архив инъекций"
+            aria-label={L('Архив инъекций')}
             data-injection-archive-count={archiveEntries.length}
             tabIndex={-1}
             style={{ ...card, marginBottom: 12, borderColor: 'rgba(245,158,11,.35)' }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>🗄 Архив инъекций</h3>
+              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>
+                {pick(locale, '🗄 Архив инъекций', '🗄 Injection archive')}
+              </h3>
               <span style={{ fontSize: 12, color: colors.textMuted }}>
-                В архиве: {archiveEntries.length} {ruCount(archiveEntries.length, RU_ENTRIES)} (старше лимита{' '}
-                {INJECTION_DIARY_CAP})
+                {pick(
+                  locale,
+                  `В архиве: ${archiveEntries.length} ${ruCount(archiveEntries.length, RU_ENTRIES)} (старше лимита ${INJECTION_DIARY_CAP})`,
+                  `In archive: ${archiveEntries.length} (older than limit ${INJECTION_DIARY_CAP})`,
+                )}
               </span>
               <div style={{ flex: 1, minWidth: 8 }} />
               <button
                 type="button"
                 style={{ ...button, minHeight: 44, minWidth: 44, padding: '8px 12px' }}
                 onClick={() => setShowArchive(false)}
-                aria-label="Закрыть архив инъекций"
+                aria-label={L('Закрыть архив инъекций')}
               >
-                ✕ Закрыть
+                {L('✕ Закрыть')}
               </button>
             </div>
             {archiveEntries.length === 0 ? (
@@ -1426,12 +1466,16 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                 data-archive="empty"
                 style={{ color: colors.textMuted, fontSize: 12.5, lineHeight: 1.5 }}
               >
-                Архив пуст — записи старше {INJECTION_DIARY_CAP} инъекций появятся здесь
+                {pick(
+                  locale,
+                  `Архив пуст — записи старше ${INJECTION_DIARY_CAP} инъекций появятся здесь`,
+                  `Archive is empty — entries older than ${INJECTION_DIARY_CAP} injections will appear here`,
+                )}
               </div>
             ) : (
               <div style={{ overflowX: 'auto' }}>
                 <table
-                  aria-label="Записи архива инъекций"
+                  aria-label={L('Записи архива инъекций')}
                   style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}
                 >
                   <thead>
@@ -1446,7 +1490,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                             borderBottom: `1px solid ${colors.border}`,
                           }}
                         >
-                          {title}
+                          {L(title)}
                         </th>
                       ))}
                     </tr>
@@ -1455,7 +1499,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                     {[...archiveEntries].reverse().map((entry, index) => (
                       <tr key={entry.id || `${entry.date}-${entry.substance}-${index}`}>
                         <td data-label="Дата" style={{ padding: 8, whiteSpace: 'nowrap' }}>
-                          {entry.date}
+                          {locale === 'en' ? formatProfileDate(entry.date, 'en') || entry.date : entry.date}
                         </td>
                         <td data-label="Препарат" style={{ padding: 8 }}>
                           {entry.substance}
@@ -1485,12 +1529,12 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
               onClick={() => setMode(value)}
             >
               {value === 'journal'
-                ? '📋 Журнал'
+                ? L('📋 Журнал')
                 : value === 'stats'
-                  ? '📊 Статистика'
+                  ? L('📊 Статистика')
                   : value === 'chart'
-                    ? '📈 График боли / PIP'
-                    : '📅 Расписание'}
+                    ? L('📈 График боли / PIP')
+                    : L('📅 Расписание')}
             </button>
           ))}
         </div>
@@ -1510,22 +1554,28 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
               <div style={{ flex: 1, minWidth: 180 }}>
                 <strong style={{ color: anomalies.some((a) => a.severity === 'danger') ? '#fca5a5' : '#fcd34d' }}>
                   {anomalies.filter((a) => a.severity === 'danger').length > 0
-                    ? `Критических аномалий: ${anomalies.filter((a) => a.severity === 'danger').length}`
-                    : `Предупреждений: ${anomalies.length}`}
+                    ? pick(
+                        locale,
+                        `Критических аномалий: ${anomalies.filter((a) => a.severity === 'danger').length}`,
+                        `Critical anomalies: ${anomalies.filter((a) => a.severity === 'danger').length}`,
+                      )
+                    : pick(locale, `Предупреждений: ${anomalies.length}`, `Warnings: ${anomalies.length}`)}
                 </strong>
                 <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.65)', marginTop: 3, lineHeight: 1.5 }}>
                   {anomalies
                     .slice(0, 3)
                     .map((a) => a.message)
                     .join(' · ')}
-                  {anomalies.length > 3 && ` · ещё ${anomalies.length - 3}`}
+                  {anomalies.length > 3
+                    ? pick(locale, ` · ещё ${anomalies.length - 3}`, ` · ${anomalies.length - 3} more`)
+                    : ''}
                 </div>
               </div>
               <button
                 style={{ ...button, fontSize: 12.5, padding: '10px 14px', minHeight: 44 }}
                 onClick={() => setMode('stats')}
               >
-                📊 Детали
+                {L('📊 Детали')}
               </button>
             </div>
           </div>
@@ -1570,8 +1620,8 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                     setQuery(e.target.value);
                     setPage(1);
                   }}
-                  placeholder="Поиск: препарат, зона, дата, заметка"
-                  aria-label="Поиск по журналу инъекций"
+                  placeholder={L('Поиск: препарат, зона, дата, заметка')}
+                  aria-label={L('Поиск по журналу инъекций')}
                   style={{ ...inputStyle, flex: 1, fontSize: 16, minHeight: 44, paddingRight: query ? 48 : undefined }}
                 />
                 {query && (
@@ -1580,7 +1630,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                       setQuery('');
                       setPage(1);
                     }}
-                    aria-label="Очистить поиск"
+                    aria-label={L('Очистить поиск')}
                     style={{
                       position: 'absolute',
                       right: 2,
@@ -1616,11 +1666,11 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                     setPage(1);
                   }}
                 >
-                  {value === 'all' ? 'Все' : `${value} дней`}
+                  {value === 'all' ? L('Все') : pick(locale, `${value} дней`, `${value} days`)}
                 </button>
               ))}
               <CardioSelectSheet
-                ariaLabel="Сортировка журнала"
+                ariaLabel={L('Сортировка журнала')}
                 value={sortKey}
                 onChange={(v) => setSortKey(v as SortKey)}
                 options={[
@@ -1634,10 +1684,10 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                 width={145}
               />
               <button style={button} onClick={() => setSortDesc((value) => !value)}>
-                ↕ {sortDesc ? 'убыв.' : 'возр.'}
+                ↕ {sortDesc ? pick(locale, 'убыв.', 'desc.') : pick(locale, 'возр.', 'asc.')}
               </button>
               <CardioSelectSheet
-                ariaLabel="Записей на странице"
+                ariaLabel={L('Записей на странице')}
                 value={String(pageSize)}
                 onChange={(v) => {
                   setPageSize(Number(v));
@@ -1698,7 +1748,9 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                       <td data-label="Зона" style={{ padding: 8 }}>
                         {zoneLabel(entry.zone)}
                         <br />
-                        <span style={{ color: colors.textMuted }}>{entry.side === 'left' ? 'левая' : 'правая'}</span>
+                        <span style={{ color: colors.textMuted }}>
+                          {entry.side === 'left' ? pick(locale, 'левая', 'left') : pick(locale, 'правая', 'right')}
+                        </span>
                       </td>
                       <td data-label="Техника" style={{ padding: 8 }}>
                         {techniqueLabel(entry.technique)}
@@ -1706,7 +1758,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                         {entry.needleGauge}
                       </td>
                       <td data-label="Объём" style={{ padding: 8 }}>
-                        {entry.volumeMl} мл
+                        {entry.volumeMl} {locale === 'en' ? 'ml' : 'мл'}
                       </td>
                       <td data-label="PIP / Боль / Отёк" style={{ padding: 8 }}>
                         {entry.painLevel} / {entry.pipLevel} / {entry.swelling}
@@ -1731,14 +1783,22 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                         <button
                           style={{ ...button, minHeight: 44, minWidth: 44, padding: '8px 10px' }}
                           onClick={() => setEditor({ open: true, entry })}
-                          aria-label={`Редактировать запись от ${entry.date}`}
+                          aria-label={pick(
+                            locale,
+                            `Редактировать запись от ${entry.date}`,
+                            `Edit entry from ${entry.date}`,
+                          )}
                         >
                           ✎
                         </button>{' '}
                         <button
                           style={{ ...dangerButton, minHeight: 44, minWidth: 44, padding: '8px 10px' }}
                           onClick={() => remove(entry)}
-                          aria-label={`Удалить запись от ${entry.date}`}
+                          aria-label={pick(
+                            locale,
+                            `Удалить запись от ${entry.date}`,
+                            `Delete entry from ${entry.date}`,
+                          )}
                         >
                           🗑
                         </button>
@@ -1750,7 +1810,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
             </div>
             {!current.length && (
               <div style={{ textAlign: 'center', padding: 40, color: colors.textMuted }}>
-                Нет записей. Добавьте первую инъекцию, чтобы начать отслеживание.
+                {L('Нет записей. Добавьте первую инъекцию, чтобы начать отслеживание.')}
               </div>
             )}
             <div style={{ display: 'flex', justifyContent: 'center', gap: 8, alignItems: 'center', marginTop: 12 }}>
@@ -1758,7 +1818,11 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                 ←
               </button>
               <span style={{ color: colors.textMuted, fontSize: 12 }}>
-                Страница {page} из {pages} · {ruCount(visible.length, RU_ENTRIES)}
+                {pick(
+                  locale,
+                  `Страница ${page} из ${pages} · ${ruCount(visible.length, RU_ENTRIES)}`,
+                  `Page ${page} of ${pages} · ${visible.length} entries`,
+                )}
               </span>
               <button style={button} disabled={page >= pages} onClick={() => setPage((value) => value + 1)}>
                 →
@@ -1771,7 +1835,7 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
           <>
             <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 12 }}>
               <div style={card}>
-                <h3 style={{ margin: '0 0 8px' }}>📍 По зонам</h3>
+                <h3 style={{ margin: '0 0 8px' }}>{L('📍 По зонам')}</h3>
                 {stats.zoneStats.map((item) => (
                   <div
                     key={item.zone}
@@ -1797,10 +1861,10 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                     </strong>
                   </div>
                 ))}
-                {!stats.zoneStats.length && <span style={{ color: colors.textMuted }}>Нет данных</span>}
+                {!stats.zoneStats.length && <span style={{ color: colors.textMuted }}>{L('Нет данных')}</span>}
               </div>
               <div style={card}>
-                <h3 style={{ margin: '0 0 8px' }}>🧪 По веществам</h3>
+                <h3 style={{ margin: '0 0 8px' }}>{L('🧪 По веществам')}</h3>
                 {stats.substanceStats.map((item) => (
                   <div
                     key={item.substance}
@@ -1820,12 +1884,12 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                     <strong>{item.count}×</strong>
                   </div>
                 ))}
-                {!stats.substanceStats.length && <span style={{ color: colors.textMuted }}>Нет данных</span>}
+                {!stats.substanceStats.length && <span style={{ color: colors.textMuted }}>{L('Нет данных')}</span>}
               </div>
             </section>
             {stats.last7 && (
               <div style={{ ...card, marginTop: 12, background: 'rgba(59,130,246,.07)' }}>
-                <b style={{ color: colors.blue }}>📊 Последние 7 дней</b>
+                <b style={{ color: colors.blue }}>{L('📊 Последние 7 дней')}</b>
                 <div style={{ marginTop: 5, color: colors.textMuted }}>
                   {ruCount(stats.last7.count, RU_INJECTIONS)} · средняя боль {stats.last7.avgPain} · средний PIP{' '}
                   {stats.last7.avgPip}
@@ -1834,9 +1898,9 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
             )}
             <div style={{ ...card, marginTop: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <h3 style={{ margin: 0 }}>💊 Суммарные дозы</h3>
+                <h3 style={{ margin: 0 }}>{L('💊 Суммарные дозы')}</h3>
                 <CardioSelectSheet
-                  ariaLabel="Период суммарных доз"
+                  ariaLabel={pick(locale, 'Период суммарных доз', 'Total doses period')}
                   value={String(doseRangeDays)}
                   onChange={(v) => setDoseRangeDays(Number(v))}
                   options={[
@@ -1873,16 +1937,16 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                 </div>
               ) : (
                 <div style={{ color: colors.textMuted, marginTop: 6, fontSize: 12 }}>
-                  Нет доз с распознаваемыми единицами (мг/мл/IU) за выбранный период
+                  {L('Нет доз с распознаваемыми единицами (мг/мл/IU) за выбранный период')}
                 </div>
               )}
             </div>
             {trend && (
               <div style={{ ...card, marginTop: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <h3 style={{ margin: 0 }}>📈 Тренд PIP</h3>
+                  <h3 style={{ margin: 0 }}>{L('📈 Тренд PIP')}</h3>
                   <CardioSelectSheet
-                    ariaLabel="Период тренда PIP"
+                    ariaLabel={pick(locale, 'Период тренда PIP', 'PIP trend period')}
                     value={String(trendDays)}
                     onChange={(v) => setTrendDays(Number(v))}
                     options={[
@@ -1905,10 +1969,10 @@ const InjectionDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, onData
                     }}
                   >
                     {trend.direction === 'up'
-                      ? '↑ Ухудшение'
+                      ? L('↑ Ухудшение')
                       : trend.direction === 'down'
-                        ? '↓ Улучшение'
-                        : '→ Стабильно'}
+                        ? L('↓ Улучшение')
+                        : L('→ Стабильно')}
                   </span>
                 </div>
                 <div style={{ display: 'flex', gap: 16, marginTop: 8, flexWrap: 'wrap' }}>

@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import type { WeightEntry } from '../../../../../engines/profile-store';
 import { withAlpha } from '../../ui';
 import { c, glassCard, glassTile, grid3, metricLabel, metricValueLarge, metricDelta, chartLine, FONT } from './design';
+import { weightRateToDisplay, weightUnitLabel, type ProfileUnits } from '../../diary-units';
 
 interface RecompVelocityPoint {
   date: string;
@@ -17,6 +18,7 @@ interface BodyRecompVelocityProps {
   rows: WeightEntry[];
   heightCm?: number;
   sex?: 'male' | 'female';
+  units?: ProfileUnits;
 }
 
 const computeVelocities = (rows: WeightEntry[], heightCm?: number, sex?: 'male' | 'female'): RecompVelocityPoint[] => {
@@ -60,8 +62,10 @@ const computeVelocities = (rows: WeightEntry[], heightCm?: number, sex?: 'male' 
   });
 };
 
-export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({ rows, heightCm, sex }) => {
+export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({ rows, heightCm, sex, units = 'metric' }) => {
   const velocities = useMemo(() => computeVelocities(rows, heightCm, sex), [rows, heightCm, sex]);
+  const unitRate = `${weightUnitLabel(units)}/нед`;
+  const dispRate = (kgPerWeek: number) => weightRateToDisplay(kgPerWeek, units).toFixed(2);
 
   if (velocities.length < 2) {
     return (
@@ -150,7 +154,7 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({ rows, he
             }}
           >
             {avgFatVel >= 0 ? '+' : ''}
-            {avgFatVel.toFixed(2)} кг/нед
+            {dispRate(avgFatVel)} {unitRate}
           </div>
           <div style={{ ...metricDelta, color: fatColor, fontWeight: 600 }}>
             {avgFatVel < -0.05 ? '🔥 Уходит' : avgFatVel > 0.05 ? '⬆ Набирается' : '⚖ Стабилен'}
@@ -169,7 +173,7 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({ rows, he
             }}
           >
             {avgLeanVel >= 0 ? '+' : ''}
-            {avgLeanVel.toFixed(2)} кг/нед
+            {dispRate(avgLeanVel)} {unitRate}
           </div>
           <div style={{ ...metricDelta, color: leanColor, fontWeight: 600 }}>
             {avgLeanVel > 0.05 ? '💪 Растут' : avgLeanVel < -0.05 ? '⚠ Уходят' : '⚖ Стабильны'}
@@ -188,7 +192,7 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({ rows, he
             }}
           >
             {avgWeightVel >= 0 ? '+' : ''}
-            {avgWeightVel.toFixed(2)} кг/нед
+            {dispRate(avgWeightVel)} {unitRate}
           </div>
           <div style={{ ...metricDelta, color: weightColor, fontWeight: 600 }}>
             {avgWeightVel > 0.1 ? '📈 Набор' : avgWeightVel < -0.1 ? '📉 Потеря' : '⚖ Стабилен'}
@@ -208,8 +212,8 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({ rows, he
             color: c.text3,
           }}
         >
-          <span style={{ color: c.orange }}>Жир (кг/нед)</span>
-          <span style={{ color: c.green }}>Мышцы (кг/нед)</span>
+          <span style={{ color: c.orange }}>Жир ({unitRate})</span>
+          <span style={{ color: c.green }}>Мышцы ({unitRate})</span>
         </div>
         <div style={{ height: 70, position: 'relative' }}>
           <svg width="100%" height="70" style={{ display: 'block' }}>

@@ -13,6 +13,7 @@ import {
 import { readDiaryEntries, saveDiaryEntries } from '../../../engines/diary-storage';
 import { useProfileRefresh } from '../../../core/profile-manager';
 import { toastStore } from '../../../core/toast';
+import { formatWeight, getProfileUnits, weightRateToDisplay, weightUnitLabel } from './diary-units';
 import { AccordionSection, colors, withAlpha } from './ui';
 import {
   dailyCompletion,
@@ -793,6 +794,7 @@ export const ProfileDiariesTab: React.FC<{
   initialView?: string;
 }> = ({ onNavigate, initialView }) => {
   useProfileRefresh();
+  const units = getProfileUnits();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [activeDiary, setActiveDiary] = useState<DiaryKey | null>(() => resolveInitialDiaryView(initialView));
 
@@ -1328,6 +1330,7 @@ export const ProfileDiariesTab: React.FC<{
       healthArchive: loadDiary<any>(UNIFIED_HEALTH_ARCHIVE_KEY),
       bpArchive: loadDiary<any>(BP_DIARY_ARCHIVE_KEY),
       cardioArchive: loadDiary<any>(CARDIO_ARCHIVE_KEY),
+      units,
     });
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void printHtmlApk(html, `diaries-${localIsoDate()}.html`)
@@ -1813,7 +1816,7 @@ export const ProfileDiariesTab: React.FC<{
                         if (w)
                           return (
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                              <NativeIcon name="kettlebell" size={13} /> {w.weight} кг
+                              <NativeIcon name="kettlebell" size={13} /> {formatWeight(w.weight, units)}
                               {w.bodyFat ? ` · ${w.bodyFat}%` : ''}
                             </span>
                           );
@@ -2427,7 +2430,8 @@ export const ProfileDiariesTab: React.FC<{
                     )}
                     {weightTrend && (
                       <span>
-                        Вес Δ {(weightTrend.slopePerDay * 7).toFixed(2)} кг/нед{' '}
+                        Вес Δ {weightRateToDisplay(weightTrend.slopePerDay * 7, units).toFixed(2)}{' '}
+                        {weightUnitLabel(units)}/нед{' '}
                         {weightTrend.slopePerDay > 0.05 ? '↗' : weightTrend.slopePerDay < -0.05 ? '↘' : '→'}
                       </span>
                     )}
