@@ -1472,10 +1472,17 @@
     прошлым → «Некорректный конфиг contest prep: Дата шоу в прошлом»; файл в момент проверки активно правился
     другой сессией (Prettier/WIP), поэтому нашу пробную правку откатили, файл не трогаем — зона владельца
     `bb`-движка.
-  - **Push и CI (M-R1):** по команде пользователя «выполни без остатков» коммиты волны 22 отправлены в `origin/main`
-    (`git push`), запущен workflow `android-apk` (`workflow_dispatch`, `publish=false`, версия patch+1 от
-    последнего релиза); результат CI/APK — в GitHub Actions (в `ci.yml` на момент пуша возможны чужие красные
-    ошибки `DashboardScreen.tsx`/`SupportDiaryView.tsx` из незакоммиченных WIP других сессий).
+  - **Push и CI (M-R1):** по команде пользователя «выполни без остатков» все коммиты волны 22 и хвостов отправлены
+    в `origin/main` (`git push`): `309f4644e`, `ec1905dd8`, `ce6313baf`, `0fbb7cbd9`, `8380e77e2`, `44acc5c6b`.
+    Первый прогон CI на `8380e77e2` упал на чужой type-ошибке `DashboardScreen.tsx(58,33)` (коммит `a71ac54f0`
+    добавил `'training:runtime'` в `DashboardNativeNavId`, но не в `ScreenId`); правка в 1 строку — та же, что уже
+    лежала в незакоммиченном WIP другой сессии — закоммичена через частичный стейджинг (`44acc5c6b`), после чего
+    **CI Pipeline на `44acc5c6b` — `success`** (`verify (20)` + `deploy`, run `50657791865`, 7m17s).
+    `android-apk` (`workflow_dispatch`, `version=3.0.42`, `publish=false`) на `8380e77e2` — **`success`**
+    (`prepare`/`build`/`release`; `publish` skipped, GitHub Release не создавался; run `50657294465`, 5m45s; от
+    `44acc5c6b` отличается только type-only строкой `ScreenId`). Локальный полный `npm run type-check` после
+    хвостов: 16 ошибок — все в чужих WIP-файлах (`ProfileNotesTab.tsx` — 6, `ProfilePlannerTab.tsx` — 6,
+    `combat-explanations.ts` — 2, `support-diary-logic.ts` — 1, `MedScheduleCalendar.tsx` — 1), по нашим файлам 0.
 - **Проверки волны 22 (после фикс-раунда):** полный `npm run type-check` — `TYPECHECK_EXIT=2`, 2 ошибки, обе в чужом
   WIP `src/ui/screens/SupportScreen_parts/SupportDiaryView.tsx` (TS2440 `MoodLevel`/`TimeSlot`), по нашим файлам 0
   (scoped tsc фикс-воркеров и лида — `TSC_EXIT=0`); целевой vitest (31 файл — карточки/движки/рантайм/deep-link) —
