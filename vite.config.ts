@@ -68,8 +68,16 @@ export default defineConfig(({ command }) => ({
         background_color: '#0a0a0f',
         display: 'standalone',
         icons: [
-          { src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192"><rect width="192" height="192" rx="32" fill="%230a1628"/><text x="96" y="120" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="64" fill="%2300e68a">HE</text></svg>', sizes: '192x192', type: 'image/svg+xml' },
-          { src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" rx="64" fill="%230a1628"/><text x="256" y="310" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="160" fill="%2300e68a">HE</text></svg>', sizes: '512x512', type: 'image/svg+xml' },
+          {
+            src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192"><rect width="192" height="192" rx="32" fill="%230a1628"/><text x="96" y="120" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="64" fill="%2300e68a">HE</text></svg>',
+            sizes: '192x192',
+            type: 'image/svg+xml',
+          },
+          {
+            src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" rx="64" fill="%230a1628"/><text x="256" y="310" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="160" fill="%2300e68a">HE</text></svg>',
+            sizes: '512x512',
+            type: 'image/svg+xml',
+          },
         ],
       },
       devOptions: { enabled: true },
@@ -78,16 +86,20 @@ export default defineConfig(({ command }) => ({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
-      '~': path.resolve(__dirname, 'public')
-    }
+      '~': path.resolve(__dirname, 'public'),
+    },
   },
   optimizeDeps: {
     include: ['tesseract.js', 'pdfjs-dist'],
-    exclude: [],
+    // js-rich-body-highlighter ссылается на телесные WebP через new URL(...,
+    // import.meta.url): в предсобранном .vite/deps пути к bodies/* ломаются
+    // (dev отдаёт index.html вместо картинки). Пусть Vite отдаёт ESM пакета
+    // напрямую — тогда ассеты резолвятся и в dev, и в build/APK.
+    exclude: ['js-rich-body-highlighter'],
   },
   server: {
     port: 3000,
-    open: true
+    open: true,
   },
   worker: {
     format: 'es',
@@ -123,7 +135,8 @@ export default defineConfig(({ command }) => ({
           if (id.includes('recipe-decompose')) return 'recipe-db';
           if (id.includes('recipe-db')) return 'recipe-db';
           if (id.includes('symptom-solver.data')) return 'symptom-solver';
-          if (id.includes('programs-data') || id.includes('training-methodology') || id.includes('lms-cycles')) return 'training-data';
+          if (id.includes('programs-data') || id.includes('training-methodology') || id.includes('lms-cycles'))
+            return 'training-data';
           // Хранилище дневника питания — лист без зависимостей, его читает
           // widget-sync на старте. Без отдельного чанка старт приложения тянул
           // через него весь nutrition-ui (1.3 МБ) и nutrition-plan (3.5 МБ).
@@ -137,5 +150,5 @@ export default defineConfig(({ command }) => ({
         },
       },
     },
-  }
+  },
 }));

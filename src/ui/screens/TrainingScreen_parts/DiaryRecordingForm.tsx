@@ -9,7 +9,15 @@ import { MindsetCheckinInline } from '../SRCBBScreen_parts/MindsetSessionPanels'
 import { MobilityCheckinInline } from '../SRCBBScreen_parts/MobilitySessionPanel';
 import { WarmupCheckinInline } from '../SRCBBScreen_parts/WarmupSessionPanel';
 import { CooldownCheckinInline } from '../SRCBBScreen_parts/CooldownSessionPanel';
-import { getPreviousWorkoutData, searchExerciseCatalog, seedForNewExercise } from './diary-shared';
+import {
+  getPreviousWorkoutData,
+  getPreviousSessionSets,
+  getLatestHistoryWorkout,
+  searchExerciseCatalog,
+  seedForNewExercise,
+  toStrengthLogSet,
+} from './diary-shared';
+import { measuredSetRir } from '../../../core/rir-honesty';
 import { EditorPopupSelect } from './EditorPopup';
 import type { StrengthLogEntry, WorkoutLog } from '../../../core/types';
 import { ruCount, RU_APPROACHES, RU_SETS } from '../../../engines/ru-plural';
@@ -43,7 +51,8 @@ const SP_LABELS: Record<string, string> = {
 interface SetRecord {
   weight: number;
   reps: number;
-  rir: number;
+  /** RIR подхода; null — не введён (не выдумываем 2/0). */
+  rir: number | null;
   rpe: number;
   completed: boolean;
   notes?: string;
@@ -70,7 +79,9 @@ interface DiaryRecordingFormProps {
   onSave: () => void;
   historyWorkouts?: WorkoutLog[];
   /** План дня для предзаполнения (кнопка «Записать по плану»). */
-  pendingTemplate?: { exercises: Array<{ name?: string; sets?: number; reps?: string | number; rir?: number }> } | null;
+  pendingTemplate?: {
+    exercises: Array<{ name?: string; sets?: number; reps?: string | number; rir?: number | null }>;
+  } | null;
   templateKey?: number;
   onTemplateApplied?: () => void;
 }
@@ -197,7 +208,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
     } catch {}
   }, []);
 
-  // Load template from tools mode
+  // Load template from tools mode / «Мои рутины» (D5)
   useEffect(() => {
     const handler = () => {
       try {
@@ -212,6 +223,10 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
         localStorage.removeItem('he_diary_template');
       } catch {}
     };
+    // Переход из другого режима хаба («Мои рутины», «Инструменты») монтирует
+    // форму уже после записи одноразового payload — забираем его сразу, а
+    // событие оставляем для уже открытой формы.
+    handler();
     window.addEventListener('diary-template-loaded', handler);
     return () => window.removeEventListener('diary-template-loaded', handler);
   }, []);
@@ -224,11 +239,14 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
     const exs: ExerciseRecord[] = pendingTemplate.exercises.map((e: any) => {
       const cat = EXERCISE_CATALOG.find((c: any) => c.name === e.name);
       const reps = Math.max(1, parseInt(String(e.reps)) || 10);
+      const rawPlanRir = e.rir == null || e.rir === '' ? NaN : Number(e.rir);
+      const planRir = Number.isFinite(rawPlanRir) ? Math.max(0, Math.min(10, rawPlanRir)) : null;
       const sets: SetRecord[] = Array.from({ length: Math.max(1, Number(e.sets) || 3) }, () => ({
         weight: 0,
         reps,
-        rir: Number(e.rir) || 2,
-        rpe: 7,
+        rir: planRir,
+        // RPE не выдумываем: 0 = «не вводили» (10 — только канон RIR 0 = отказ).
+        rpe: planRir === 0 ? 10 : 0,
         completed: false,
       }));
       return { exerciseId: cat?.id || e.name || 'custom', exerciseName: cat?.name || e.name || 'Упражнение', sets };
@@ -315,7 +333,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
         weight: seed.weight,
         reps: seed.reps,
         rir: seed.rir,
-        rpe: 7,
+        rpe: 0,
         completed: false,
       };
       const newEx: ExerciseRecord = { exerciseId: ex.id, exerciseName: ex.name, sets: [firstSet] };
@@ -340,11 +358,12 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
       const ex = exercises[ei];
       if (!ex) return;
       const lastSet = ex.sets[ex.sets.length - 1];
+      const nextRir = lastSet?.rir ?? null;
       const newSet: SetRecord = {
         weight: lastSet?.weight || 0,
         reps: lastSet?.reps || 10,
-        rir: lastSet?.rir || 2,
-        rpe: 7,
+        rir: nextRir,
+        rpe: nextRir === 0 ? 10 : 0,
         completed: false,
       };
       pushUndo(exercises);
@@ -422,27 +441,35 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
     const exList: StrengthLogEntry[] = exercises
       .map((e, i) => {
         const cat = EXERCISE_CATALOG.find((x) => x.id === e.exerciseId);
-        const completedSets = e.sets.filter((s) => s.completed || (s.weight > 0 && s.reps > 0));
+        const exName = cat?.name || e.exerciseName || e.exerciseId;
+        // Свой вес (подтягивания/отжимания/планка) хранится с weight 0 и реальными
+        // повторами: такие подхода не должны отбрасываться фильтром «weight > 0».
+        const bodyweight = isBWExercise({ name: exName, type: cat?.type, equipment: (cat as any)?.equipment });
+        const completedSets = e.sets.filter((s) => s.completed || (s.reps > 0 && (s.weight > 0 || bodyweight)));
         // Суперсеты и заметки хранятся структурно, а не в имени упражнения
         return {
           id: `${wid}_${i}`,
           date: logDate,
           exerciseId: e.exerciseId,
-          exerciseName: cat?.name || e.exerciseId,
-          sets: completedSets.map((s) => ({
-            weight: s.weight,
-            reps: s.reps,
-            rir: s.rir,
-            rpe: s.rpe,
-            pause: s.pause === true ? true : undefined,
-            // VBT-факт: санитизация как в логгере (0..5 м/с), иначе undefined.
-            velocity:
-              Number.isFinite(s.velocity) && (s.velocity ?? 0) > 0 && (s.velocity ?? 0) <= 5
-                ? Math.round((s.velocity as number) * 100) / 100
-                : undefined,
-            notes: s.notes || undefined,
-            techniqueScore: s.technique,
-          })),
+          exerciseName: exName,
+          sets: completedSets.map((s) =>
+            toStrengthLogSet(
+              {
+                weight: s.weight,
+                reps: s.reps,
+                rpe: s.rpe,
+                pause: s.pause === true ? true : undefined,
+                // VBT-факт: санитизация как в логгере (0..5 м/с), иначе undefined.
+                velocity:
+                  Number.isFinite(s.velocity) && (s.velocity ?? 0) > 0 && (s.velocity ?? 0) <= 5
+                    ? Math.round((s.velocity as number) * 100) / 100
+                    : undefined,
+                notes: s.notes || undefined,
+                techniqueScore: s.technique,
+              },
+              s.rir,
+            ),
+          ),
           totalVolume: completedSets.reduce((s, st) => s + st.weight * st.reps, 0),
           estimated1RM: Math.max(...completedSets.map((s) => epley1RM(s.weight, s.reps)), 0),
           isCompound: cat?.type === 'compound',
@@ -452,7 +479,11 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
         };
       })
       .filter((e) => e.sets.length > 0);
-    if (exList.length === 0) return;
+    if (exList.length === 0) {
+      setSaveError('Нет подходов для сохранения: укажите вес и повторы или отметьте подходы');
+      setTimeout(() => setSaveError(null), 4000);
+      return;
+    }
     try {
       await diary.saveWorkoutLog({
         id: wid,
@@ -487,6 +518,16 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
       setTimeout(() => setSaveError(null), 3000);
     }
   };
+
+  // «Повторить тренировку» — самая свежая по дате, а не historyWorkouts[0].
+  const repeatWorkout = useMemo(() => {
+    const latest = getLatestHistoryWorkout(historyWorkouts);
+    if (!latest || !Array.isArray(latest.exercises) || latest.exercises.length === 0) return null;
+    return latest;
+  }, [historyWorkouts]);
+  const repeatDateLabel = repeatWorkout
+    ? new Date(repeatWorkout.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
+    : '';
 
   const totalSets = exercises.reduce((s, e) => s + e.sets.length, 0);
   const totalVolume = exercises.reduce((s, e) => s + e.sets.reduce((ss, st) => ss + st.weight * st.reps, 0), 0);
@@ -726,23 +767,23 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
       </div>
 
       {/* Repeat last workout button */}
-      {exercises.length === 0 && historyWorkouts.length > 0 && (
+      {exercises.length === 0 && repeatWorkout && (
         <button
           onClick={() => {
-            const last = historyWorkouts[0];
-            if (!last?.exercises?.length) return;
+            const last = repeatWorkout;
+            if (!last) return;
             pushUndo(exercises);
             const repeated: ExerciseRecord[] = last.exercises.map((ex: any) => ({
               exerciseId: ex.exerciseId,
-              exerciseName: ex.exerciseName.replace(/\s*\[superset:\d+\]/, ''),
-              sets: (ex.sets || []).map((s: any) => ({
-                weight: s.weight || 0,
-                reps: s.reps || 10,
-                rir: s.rir || 2,
-                rpe: s.rpe || 7,
+              exerciseName: String(ex.exerciseName || '').replace(/\s*\[superset:\d+\]/, ''),
+              sets: (Array.isArray(ex.sets) ? ex.sets : []).map((s: any) => ({
+                weight: s?.weight || 0,
+                reps: s?.reps || 10,
+                rir: measuredSetRir(s),
+                rpe: s?.rpe || 7,
                 completed: false,
                 velocity:
-                  Number.isFinite(s.velocity) && s.velocity > 0 && s.velocity <= 5
+                  Number.isFinite(s?.velocity) && s.velocity > 0 && s.velocity <= 5
                     ? Math.round(s.velocity * 100) / 100
                     : undefined,
               })),
@@ -763,8 +804,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
             marginBottom: 8,
           }}
         >
-          🔄 Повторить тренировку от{' '}
-          {new Date(historyWorkouts[0].date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}
+          🔄 Повторить тренировку от {repeatDateLabel}
         </button>
       )}
 
@@ -1031,6 +1071,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
         const isCurrent = exIdx === currentExIdx;
         const cat = EXERCISE_CATALOG.find((x) => x.id === ex.exerciseId);
         const prev = getPreviousWorkoutData(historyWorkouts, ex.exerciseName);
+        const prevSets = getPreviousSessionSets(historyWorkouts, ex.exerciseName);
         const isSupersetPaired = ex.isSuperset && ex.supersetGroup;
         return (
           <div
@@ -1267,7 +1308,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: '20px 1fr 1fr 1fr 1fr 1fr 96px',
+                    gridTemplateColumns: '18px 48px 1fr 1fr 1fr 1fr 1fr 96px',
                     gap: 3,
                     marginBottom: 4,
                     fontSize: 10,
@@ -1277,6 +1318,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
                   }}
                 >
                   <span>#</span>
+                  <span style={{ textAlign: 'center' }}>Прошлый</span>
                   <span style={{ textAlign: 'center' }}>кг</span>
                   <span style={{ textAlign: 'center' }}>повт</span>
                   <span style={{ textAlign: 'center' }}>RPE</span>
@@ -1284,189 +1326,176 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
                   <span style={{ textAlign: 'center' }}>м/с</span>
                   <span></span>
                 </div>
-                {ex.sets.map((set, setIdx) => (
-                  <React.Fragment key={setIdx}>
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: '20px 1fr 1fr 1fr 1fr 1fr 96px',
-                        gap: 3,
-                        marginBottom: 3,
-                        alignItems: 'center',
-                      }}
-                    >
-                      <span style={{ fontSize: 11, fontWeight: 700, color: ACCENT, textAlign: 'center' }}>
-                        {setIdx + 1}
-                      </span>
-                      <input
-                        type="number"
-                        value={set.weight}
-                        disabled={isBWExercise({ name: ex.exerciseName })}
-                        data-set-input="1"
-                        onChange={(e) => updateSet(exIdx, setIdx, { weight: parseFloat(e.target.value) || 0 })}
+                {ex.sets.map((set, setIdx) => {
+                  const prevSet = prevSets.length > 0 ? prevSets[Math.min(setIdx, prevSets.length - 1)] : null;
+                  return (
+                    <React.Fragment key={setIdx}>
+                      <div
                         style={{
-                          padding: '6px 4px',
-                          borderRadius: 5,
-                          background: '#18181b',
-                          border: '1px solid rgba(255,255,255,0.08)',
-                          color: '#fff',
-                          fontSize: 12,
-                          textAlign: 'center',
-                          minHeight: isMobile ? 44 : 34,
+                          display: 'grid',
+                          gridTemplateColumns: '18px 48px 1fr 1fr 1fr 1fr 1fr 96px',
+                          gap: 3,
+                          marginBottom: 3,
+                          alignItems: 'center',
                         }}
-                      />
-                      <input
-                        type="number"
-                        value={set.reps}
-                        data-set-input="1"
-                        onChange={(e) => updateSet(exIdx, setIdx, { reps: parseInt(e.target.value) || 0 })}
-                        onBlur={(e) => {
-                          // Авто-старт таймера отдыха после ввода повторов последнего подхода
-                          const repsVal = parseInt(e.currentTarget.value) || 0;
-                          const lastSet = exercises[currentExIdx]?.sets;
-                          if (lastSet && setIdx === lastSet.length - 1 && set.weight > 0 && repsVal > 0) {
-                            setRestTimer(restTarget);
-                          }
-                        }}
-                        style={{
-                          padding: '6px 4px',
-                          borderRadius: 5,
-                          background: '#18181b',
-                          border: '1px solid rgba(255,255,255,0.08)',
-                          color: '#fff',
-                          fontSize: 12,
-                          textAlign: 'center',
-                          minHeight: isMobile ? 44 : 34,
-                        }}
-                      />
-                      <input
-                        type="number"
-                        min={1}
-                        max={10}
-                        value={set.rpe}
-                        data-set-input="1"
-                        onChange={(e) => updateSet(exIdx, setIdx, { rpe: parseInt(e.target.value) || 5 })}
-                        style={{
-                          padding: '6px 4px',
-                          borderRadius: 5,
-                          background: '#18181b',
-                          border: '1px solid rgba(255,255,255,0.08)',
-                          color: '#fff',
-                          fontSize: 12,
-                          textAlign: 'center',
-                          minHeight: isMobile ? 44 : 34,
-                        }}
-                      />
-                      <input
-                        type="number"
-                        min={0}
-                        max={5}
-                        value={set.rir}
-                        data-set-input="1"
-                        onChange={(e) => updateSet(exIdx, setIdx, { rir: parseInt(e.target.value) || 0 })}
-                        style={{
-                          padding: '6px 4px',
-                          borderRadius: 5,
-                          background: '#18181b',
-                          border: '1px solid rgba(255,255,255,0.08)',
-                          color: '#fff',
-                          fontSize: 12,
-                          textAlign: 'center',
-                          minHeight: isMobile ? 44 : 34,
-                        }}
-                      />
-                      {/* VBT-факт: скорость штанги подхода (м/с) — пишется в дневник,
-                          отчёты «план vs факт» считают потерю скорости по нему. */}
-                      <input
-                        type="number"
-                        step="0.01"
-                        min={0}
-                        max={5}
-                        value={set.velocity ?? ''}
-                        data-set-input="1"
-                        placeholder="v"
-                        onChange={(e) => {
-                          const v = parseFloat(e.target.value);
-                          updateSet(exIdx, setIdx, {
-                            velocity: Number.isFinite(v) && v > 0 && v <= 5 ? Math.round(v * 100) / 100 : undefined,
-                          });
-                        }}
-                        style={{
-                          padding: '6px 4px',
-                          borderRadius: 5,
-                          background: '#18181b',
-                          border: '1px solid rgba(255,255,255,0.08)',
-                          color: '#fff',
-                          fontSize: 12,
-                          textAlign: 'center',
-                          minHeight: isMobile ? 44 : 34,
-                        }}
-                      />
-                      <div style={{ display: 'flex', gap: 2 }}>
-                        <button
-                          onClick={() =>
-                            setMmcOpen((prev) => ({ ...prev, [`${exIdx}_${setIdx}`]: !prev[`${exIdx}_${setIdx}`] }))
+                      >
+                        <span style={{ fontSize: 11, fontWeight: 700, color: ACCENT, textAlign: 'center' }}>
+                          {setIdx + 1}
+                        </span>
+                        <span
+                          data-prev-set={setIdx}
+                          title={
+                            prevSet
+                              ? 'Прошлый раз: ' + prevSet.weight + ' кг × ' + prevSet.reps
+                              : 'Прошлый раз: нет данных'
                           }
                           style={{
-                            width: 22,
-                            height: 22,
-                            borderRadius: 4,
-                            border: 'none',
-                            cursor: 'pointer',
                             fontSize: 9,
-                            background: mmcOpen[`${exIdx}_${setIdx}`]
-                              ? 'rgba(0,230,138,0.15)'
-                              : 'rgba(255,255,255,0.05)',
-                            color: mmcOpen[`${exIdx}_${setIdx}`] ? '#00e68a' : '#fff',
+                            color: 'rgba(255,255,255,0.55)',
+                            textAlign: 'center',
+                            whiteSpace: 'nowrap',
+                            lineHeight: 1.1,
                           }}
-                          title="MMC/Пампинг/Суставы/Энергия"
                         >
-                          🧠
-                        </button>
-                        <button
-                          onClick={() => {
-                            // Цикл оценки техники: нет → 5 → 4 → 3 → нет
-                            const next =
-                              set.technique === undefined
-                                ? 5
-                                : set.technique === 5
-                                  ? 4
-                                  : set.technique === 4
-                                    ? 3
-                                    : undefined;
-                            updateSet(exIdx, setIdx, { technique: next });
+                          {prevSet ? prevSet.weight + '×' + prevSet.reps : '—'}
+                        </span>
+                        <input
+                          type="number"
+                          value={set.weight}
+                          disabled={isBWExercise({ name: ex.exerciseName })}
+                          data-set-input="1"
+                          onChange={(e) => updateSet(exIdx, setIdx, { weight: parseFloat(e.target.value) || 0 })}
+                          style={{
+                            padding: '6px 4px',
+                            borderRadius: 5,
+                            background: '#18181b',
+                            border: '1px solid rgba(255,255,255,0.08)',
+                            color: '#fff',
+                            fontSize: 12,
+                            textAlign: 'center',
+                            minHeight: isMobile ? 44 : 34,
+                          }}
+                        />
+                        <input
+                          type="number"
+                          value={set.reps}
+                          data-set-input="1"
+                          onChange={(e) => updateSet(exIdx, setIdx, { reps: parseInt(e.target.value) || 0 })}
+                          onBlur={(e) => {
+                            // Авто-старт таймера отдыха после ввода повторов последнего подхода
+                            const repsVal = parseInt(e.currentTarget.value) || 0;
+                            const lastSet = exercises[currentExIdx]?.sets;
+                            if (lastSet && setIdx === lastSet.length - 1 && set.weight > 0 && repsVal > 0) {
+                              setRestTimer(restTarget);
+                            }
                           }}
                           style={{
-                            width: 22,
-                            height: 22,
-                            borderRadius: 4,
-                            border: 'none',
-                            cursor: 'pointer',
-                            fontSize: 10,
-                            background: set.technique
-                              ? set.technique === 5
-                                ? 'rgba(34,197,94,0.15)'
-                                : set.technique === 4
-                                  ? 'rgba(96,165,250,0.15)'
-                                  : 'rgba(239,68,68,0.15)'
-                              : 'rgba(255,255,255,0.05)',
-                            color: set.technique
-                              ? set.technique === 5
-                                ? '#22c55e'
-                                : set.technique === 4
-                                  ? '#60a5fa'
-                                  : '#ef4444'
-                              : '#fff',
+                            padding: '6px 4px',
+                            borderRadius: 5,
+                            background: '#18181b',
+                            border: '1px solid rgba(255,255,255,0.08)',
+                            color: '#fff',
+                            fontSize: 12,
+                            textAlign: 'center',
+                            minHeight: isMobile ? 44 : 34,
                           }}
-                          title={set.technique ? `Техника: ${set.technique}/5` : 'Оценить технику (нет)'}
-                        >
-                          {set.technique ? (set.technique === 5 ? '✅' : set.technique === 4 ? '🎯' : '⚠️') : '🎯'}
-                        </button>
-                        {/жим.*(леж|груд)|bench|присед|squat|станов|deadlift/i.test(ex.exerciseName) && (
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          max={10}
+                          value={set.rpe > 0 ? set.rpe : ''}
+                          data-set-input="1"
+                          aria-label="RPE"
+                          placeholder="—"
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === '') {
+                              updateSet(exIdx, setIdx, { rpe: 0 });
+                              return;
+                            }
+                            const parsed = Number(raw);
+                            updateSet(exIdx, setIdx, {
+                              rpe: Number.isFinite(parsed) ? Math.min(10, Math.max(1, Math.round(parsed))) : 0,
+                            });
+                          }}
+                          style={{
+                            padding: '6px 4px',
+                            borderRadius: 5,
+                            background: '#18181b',
+                            border: '1px solid rgba(255,255,255,0.08)',
+                            color: '#fff',
+                            fontSize: 12,
+                            textAlign: 'center',
+                            minHeight: isMobile ? 44 : 34,
+                          }}
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          max={10}
+                          value={set.rir ?? ''}
+                          data-set-input="1"
+                          data-set-rir="1"
+                          aria-label="RIR"
+                          placeholder="—"
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === '') {
+                              updateSet(exIdx, setIdx, { rir: null });
+                              return;
+                            }
+                            const parsed = Number(raw);
+                            if (!Number.isFinite(parsed)) {
+                              updateSet(exIdx, setIdx, { rir: null });
+                              return;
+                            }
+                            const nextRir = Math.min(10, Math.max(0, parsed));
+                            updateSet(exIdx, setIdx, nextRir === 0 ? { rir: nextRir, rpe: 10 } : { rir: nextRir });
+                          }}
+                          style={{
+                            padding: '6px 4px',
+                            borderRadius: 5,
+                            background: '#18181b',
+                            border: '1px solid rgba(255,255,255,0.08)',
+                            color: '#fff',
+                            fontSize: 12,
+                            textAlign: 'center',
+                            minHeight: isMobile ? 44 : 34,
+                          }}
+                        />
+                        {/* VBT-факт: скорость штанги подхода (м/с) — пишется в дневник,
+                          отчёты «план vs факт» считают потерю скорости по нему. */}
+                        <input
+                          type="number"
+                          step="0.01"
+                          min={0}
+                          max={5}
+                          value={set.velocity ?? ''}
+                          data-set-input="1"
+                          placeholder="v"
+                          onChange={(e) => {
+                            const v = parseFloat(e.target.value);
+                            updateSet(exIdx, setIdx, {
+                              velocity: Number.isFinite(v) && v > 0 && v <= 5 ? Math.round(v * 100) / 100 : undefined,
+                            });
+                          }}
+                          style={{
+                            padding: '6px 4px',
+                            borderRadius: 5,
+                            background: '#18181b',
+                            border: '1px solid rgba(255,255,255,0.08)',
+                            color: '#fff',
+                            fontSize: 12,
+                            textAlign: 'center',
+                            minHeight: isMobile ? 44 : 34,
+                          }}
+                        />
+                        <div style={{ display: 'flex', gap: 2 }}>
                           <button
-                            onClick={() => updateSet(exIdx, setIdx, { pause: !set.pause })}
-                            title="Пауза: на груди (жим, IPF) / в яме (присед) / ниже колен (тяга)"
-                            aria-pressed={!!set.pause}
+                            onClick={() =>
+                              setMmcOpen((prev) => ({ ...prev, [`${exIdx}_${setIdx}`]: !prev[`${exIdx}_${setIdx}`] }))
+                            }
                             style={{
                               width: 22,
                               height: 22,
@@ -1474,85 +1503,146 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
                               border: 'none',
                               cursor: 'pointer',
                               fontSize: 9,
-                              background: set.pause ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.05)',
-                              color: set.pause ? '#00e68a' : '#fff',
+                              background: mmcOpen[`${exIdx}_${setIdx}`]
+                                ? 'rgba(0,230,138,0.15)'
+                                : 'rgba(255,255,255,0.05)',
+                              color: mmcOpen[`${exIdx}_${setIdx}`] ? '#00e68a' : '#fff',
+                            }}
+                            title="MMC/Пампинг/Суставы/Энергия"
+                          >
+                            🧠
+                          </button>
+                          <button
+                            onClick={() => {
+                              // Цикл оценки техники: нет → 5 → 4 → 3 → нет
+                              const next =
+                                set.technique === undefined
+                                  ? 5
+                                  : set.technique === 5
+                                    ? 4
+                                    : set.technique === 4
+                                      ? 3
+                                      : undefined;
+                              updateSet(exIdx, setIdx, { technique: next });
+                            }}
+                            style={{
+                              width: 22,
+                              height: 22,
+                              borderRadius: 4,
+                              border: 'none',
+                              cursor: 'pointer',
+                              fontSize: 10,
+                              background: set.technique
+                                ? set.technique === 5
+                                  ? 'rgba(34,197,94,0.15)'
+                                  : set.technique === 4
+                                    ? 'rgba(96,165,250,0.15)'
+                                    : 'rgba(239,68,68,0.15)'
+                                : 'rgba(255,255,255,0.05)',
+                              color: set.technique
+                                ? set.technique === 5
+                                  ? '#22c55e'
+                                  : set.technique === 4
+                                    ? '#60a5fa'
+                                    : '#ef4444'
+                                : '#fff',
+                            }}
+                            title={set.technique ? `Техника: ${set.technique}/5` : 'Оценить технику (нет)'}
+                          >
+                            {set.technique ? (set.technique === 5 ? '✅' : set.technique === 4 ? '🎯' : '⚠️') : '🎯'}
+                          </button>
+                          {/жим.*(леж|груд)|bench|присед|squat|станов|deadlift/i.test(ex.exerciseName) && (
+                            <button
+                              onClick={() => updateSet(exIdx, setIdx, { pause: !set.pause })}
+                              title="Пауза: на груди (жим, IPF) / в яме (присед) / ниже колен (тяга)"
+                              aria-pressed={!!set.pause}
+                              style={{
+                                width: 22,
+                                height: 22,
+                                borderRadius: 4,
+                                border: 'none',
+                                cursor: 'pointer',
+                                fontSize: 9,
+                                background: set.pause ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.05)',
+                                color: set.pause ? '#00e68a' : '#fff',
+                              }}
+                            >
+                              ⏸
+                            </button>
+                          )}
+                          <button
+                            onClick={() => {
+                              const updated = [...exercises];
+                              const ex2 = { ...updated[exIdx] };
+                              const sets2 = [...ex2.sets];
+                              sets2[setIdx] = { ...sets2[setIdx], notes: sets2[setIdx].notes ? '' : ' ' };
+                              ex2.sets = sets2;
+                              updated[exIdx] = ex2;
+                              setExercises(updated);
+                            }}
+                            style={{
+                              width: 22,
+                              height: 22,
+                              borderRadius: 4,
+                              border: 'none',
+                              background: set.notes ? 'rgba(168,85,247,0.15)' : 'rgba(255,255,255,0.05)',
+                              color: set.notes ? '#a855f7' : '#fff',
+                              cursor: 'pointer',
+                              fontSize: 9,
                             }}
                           >
-                            ⏸
+                            📝
                           </button>
-                        )}
-                        <button
-                          onClick={() => {
-                            const updated = [...exercises];
-                            const ex2 = { ...updated[exIdx] };
-                            const sets2 = [...ex2.sets];
-                            sets2[setIdx] = { ...sets2[setIdx], notes: sets2[setIdx].notes ? '' : ' ' };
-                            ex2.sets = sets2;
-                            updated[exIdx] = ex2;
-                            setExercises(updated);
-                          }}
+                          <button
+                            onClick={() => removeSet(exIdx, setIdx)}
+                            style={{
+                              width: 22,
+                              height: 22,
+                              borderRadius: 4,
+                              border: 'none',
+                              background: 'rgba(239,68,68,0.1)',
+                              color: '#ef4444',
+                              cursor: 'pointer',
+                              fontSize: 10,
+                            }}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </div>
+                      {set.notes !== undefined && (
+                        <input
+                          type="text"
+                          value={set.notes || ''}
+                          onChange={(e) => updateSet(exIdx, setIdx, { notes: e.target.value })}
+                          placeholder="заметка к подходу..."
                           style={{
-                            width: 22,
-                            height: 22,
+                            width: '100%',
+                            padding: '3px 6px',
                             borderRadius: 4,
-                            border: 'none',
-                            background: set.notes ? 'rgba(168,85,247,0.15)' : 'rgba(255,255,255,0.05)',
-                            color: set.notes ? '#a855f7' : '#fff',
-                            cursor: 'pointer',
+                            background: 'transparent',
+                            border: '1px solid rgba(168,85,247,0.15)',
+                            color: '#fff',
                             fontSize: 9,
+                            marginBottom: 3,
+                            boxSizing: 'border-box' as any,
                           }}
-                        >
-                          📝
-                        </button>
-                        <button
-                          onClick={() => removeSet(exIdx, setIdx)}
-                          style={{
-                            width: 22,
-                            height: 22,
-                            borderRadius: 4,
-                            border: 'none',
-                            background: 'rgba(239,68,68,0.1)',
-                            color: '#ef4444',
-                            cursor: 'pointer',
-                            fontSize: 10,
-                          }}
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    </div>
-                    {set.notes !== undefined && (
-                      <input
-                        type="text"
-                        value={set.notes || ''}
-                        onChange={(e) => updateSet(exIdx, setIdx, { notes: e.target.value })}
-                        placeholder="заметка к подходу..."
-                        style={{
-                          width: '100%',
-                          padding: '3px 6px',
-                          borderRadius: 4,
-                          background: 'transparent',
-                          border: '1px solid rgba(168,85,247,0.15)',
-                          color: '#fff',
-                          fontSize: 9,
-                          marginBottom: 3,
-                          boxSizing: 'border-box' as any,
-                        }}
-                      />
-                    )}
-                    {mmcOpen[`${exIdx}_${setIdx}`] && (
-                      <div style={{ marginBottom: 3 }}>
-                        <MMCSetPanel
-                          exerciseId={ex.exerciseId}
-                          exerciseName={ex.exerciseName}
-                          setNumber={setIdx + 1}
-                          date={logDate}
-                          compact
                         />
-                      </div>
-                    )}
-                  </React.Fragment>
-                ))}
+                      )}
+                      {mmcOpen[`${exIdx}_${setIdx}`] && (
+                        <div style={{ marginBottom: 3 }}>
+                          <MMCSetPanel
+                            exerciseId={ex.exerciseId}
+                            exerciseName={ex.exerciseName}
+                            setNumber={setIdx + 1}
+                            date={logDate}
+                            compact
+                          />
+                        </div>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
                 <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
                   <button
                     onClick={() => addSet()}

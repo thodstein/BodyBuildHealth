@@ -11,6 +11,10 @@ export function pushWorkoutAndTrainingWidgets(): void {
     .then((m) => {
       void m.pushWorkoutWidget();
       void m.pushTrainingWidget();
+      // W2–W4: «Итоги»/«Серия»/«Рекорд» пересобирают summary_json из журнала
+      // после завершения/старта тренировки (коалесцируется внутри push).
+      const pushSummary = (m as { pushSummaryWidget?: () => Promise<boolean> }).pushSummaryWidget;
+      if (typeof pushSummary === 'function') void pushSummary();
     })
     .catch(() => {
       /* web/TG — виджетов нет */

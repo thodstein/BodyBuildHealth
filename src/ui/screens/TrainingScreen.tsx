@@ -732,7 +732,12 @@ export const TrainingScreen: React.FC<{
       'cooldown',
       'reports',
     ]);
-    if (initialSubTab === 'reports') {
+    if (initialSubTab === 'results') {
+      // Deep-link из виджетов W2/W3/W4: «Итоги» дневника (DiarySummaryHub).
+      setZone('diary');
+      setPage('tabs');
+      setTab('reports');
+    } else if (initialSubTab === 'reports') {
       setZone('diary');
       setPage('tabs');
       setTab('reports');
@@ -747,6 +752,33 @@ export const TrainingScreen: React.FC<{
       setZone('diary');
       setPage('tabs');
       setTab(initialSubTab as TrainingTab);
+    } else if (initialSubTab === 'runtime' || initialSubTab === 'timers') {
+      setZone('training');
+      setPage('tabs');
+      setTab(initialSubTab);
+      // Виджет/живое уведомление: one-shot флаг открывает проведение сразу,
+      // не теряясь между remount'ом и событием training-open-tab.
+      if (initialSubTab === 'runtime') {
+        let openOnce = false;
+        try {
+          openOnce = sessionStorage.getItem('he:open-workout-once') === '1';
+          if (openOnce) sessionStorage.removeItem('he:open-workout-once');
+        } catch {
+          /* приватный режим */
+        }
+        if (openOnce) {
+          let hasPl = false;
+          try {
+            const raw = localStorage.getItem('he_pl_runtime');
+            const parsed = raw ? JSON.parse(raw) : null;
+            hasPl = !!parsed && Array.isArray(parsed.days) && parsed.days.length > 0;
+          } catch {
+            hasPl = false;
+          }
+          if (hasPl) setPlRunOpen(true);
+          else setRuntimeStarted(true);
+        }
+      }
     }
   }, [initialSubTab]);
 
@@ -1913,6 +1945,7 @@ export const TrainingScreen: React.FC<{
 
             {zone &&
               zone !== 'planner' &&
+              zone !== 'diary' &&
               (() => {
                 const cats = ZONES[zone].categories;
                 if (cats) {
@@ -2401,7 +2434,9 @@ export const TrainingScreen: React.FC<{
                 tab === 'tools') && (
                 <DiaryAnalyticsZone
                   tab={tab}
-                  initialDiaryMode={initialSubTab === 'diary' ? 'diary' : undefined}
+                  initialDiaryMode={
+                    initialSubTab === 'diary' ? 'diary' : initialSubTab === 'results' ? 'results' : undefined
+                  }
                   diary={diary}
                   diaryStats={diaryStats}
                   diaryProgress={diaryProgress}

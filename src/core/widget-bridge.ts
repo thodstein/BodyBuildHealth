@@ -12,11 +12,83 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export type WidgetKind =
-  'training' | 'workout' | 'timer' | 'compliance' | 'nutrition' | 'nutrition_panel' | 'water' | 'calendar' | 'notes';
+  | 'training'
+  | 'workout'
+  | 'timer'
+  | 'compliance'
+  | 'summary'
+  | 'streak'
+  | 'record'
+  | 'nutrition'
+  | 'nutrition_panel'
+  | 'water'
+  | 'calendar'
+  | 'notes';
+
+/** День агрегата для виджетов «Итоги»/«Серия»/«Рекорд» (90 дней, локальные ISO-даты). */
+export interface SummaryWidgetDay {
+  date: string;
+  sessions: number;
+  sets: number;
+  volumeKg: number;
+  durationMin: number;
+}
+
+/** Неделя агрегата (12 недель с понедельника, по возрастанию даты; последняя — текущая). */
+export interface SummaryWidgetWeek {
+  start: string;
+  sessions: number;
+  sets: number;
+  volumeKg: number;
+  durationMin: number;
+}
+
+export interface SummaryWidgetPr {
+  exercise: string;
+  date: string;
+  type: 'e1rm' | 'weight' | 'reps';
+  weight: number;
+  reps: number;
+  value: number;
+}
+
+export interface SummaryWidgetExercise {
+  bestE1rm: number;
+  bestWeight: number;
+  bestSet: string;
+  lastDate: string;
+  lastSet: string;
+  /** Прирост лучшего e1RM за 4 недели к предыдущим 4 неделям; null — нет базы. */
+  delta4wKg: number | null;
+}
+
+/**
+ * Снапшот `summary_json` для home-виджетов W2–W4 («Итоги», «Серия», «Рекорд»).
+ * Пишется из `collectSummary()`; нативная сторона только форматирует/суммирует
+ * готовые поля — без пересчёта e1RM в Java.
+ */
+export interface SummaryWidgetSnapshot {
+  version: 1;
+  updatedAt: number;
+  goalSessionsPerWeek: number;
+  streakWeeks: number;
+  restDaysThisWeek: number;
+  weeks: SummaryWidgetWeek[];
+  days: SummaryWidgetDay[];
+  prs: SummaryWidgetPr[];
+  weekPr: { exercise: string; text: string; deltaKg: number } | null;
+  /** Порядок упражнений для дефолта виджета «Рекорд» (топ-40, самые свежие/активные первыми). */
+  exerciseOrder: string[];
+  exercises: Record<string, SummaryWidgetExercise>;
+}
 export type WidgetTarget =
   | 'training'
   | 'training_run'
   | 'training_quick'
+  /** Тап по W2/W3: «Итоги» дневника на выбранном периоде (`summaryPeriod`). */
+  | 'training_summary'
+  /** Тап по W4: лист выбранного упражнения (`exercise`). */
+  | 'training_exercise'
   | 'nutrition'
   | 'nutrition_add'
   | 'nutrition_scan'
@@ -494,6 +566,7 @@ interface WidgetBridgeNative {
   syncCalendar(o: CalendarWidgetSnapshot): Promise<{ ok: boolean }>;
   syncNotes(o: NotesWidgetSnapshot): Promise<{ ok: boolean }>;
   syncWorkout(o: WorkoutWidgetSnapshot): Promise<{ ok: boolean }>;
+  syncSummary(o: SummaryWidgetSnapshot): Promise<{ ok: boolean }>;
   queueWater(o: { ml: number }): Promise<{ ok: boolean; queue: number }>;
   queueNutrition(o: {
     name: string;
@@ -523,8 +596,13 @@ interface WidgetBridgeNative {
   queueSize(): Promise<{ queue: number }>;
   timerCommand(o: { action: string; seconds: number }): Promise<TimerState>;
   getTimerState(): Promise<TimerState>;
-  /** День/упражнение из строки виджета «Проведение» (опционально — старые сборки). */
-  getLaunchTarget(): Promise<{ target: string | null; dayIndex?: number; exercise?: string }>;
+  /** День/упражнение/период «Итогов» из виджета (опционально — старые сборки). */
+  getLaunchTarget(): Promise<{
+    target: string | null;
+    dayIndex?: number;
+    exercise?: string;
+    summaryPeriod?: string;
+  }>;
   /** Share-карточка товара из системного «Поделиться» (опционально — старые сборки). */
   getFoodCardShare(): Promise<{ ok: boolean; text: string; imageBase64: string; mime: string; at: number }>;
   /** Системные настройки уведомлений приложения (Android; опционально — старые сборки). */
@@ -725,6 +803,101 @@ export async function syncTrainingWidget(input: TrainingWidgetInput): Promise<bo
     }
   }
   fbSnapshot('training', { ...payload, updatedAt: Date.now() });
+  return false;
+}
+
+function sanitizeSummaryExercise(raw: unknown): SummaryWidgetExercise {
+  const e = (raw && typeof raw === 'object' ? raw : {}) as Partial<SummaryWidgetExercise>;
+  const num = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0);
+  const deltaRaw = e.delta4wKg;
+  const delta =
+    deltaRaw === null || deltaRaw === undefined || !Number.isFinite(Number(deltaRaw))
+      ? null
+      : Math.round(Number(deltaRaw) * 10) / 10;
+  return {
+    bestE1rm: Math.round(num(e.bestE1rm) * 10) / 10,
+    bestWeight: Math.round(num(e.bestWeight) * 10) / 10,
+    bestSet: String(e.bestSet ?? '').slice(0, 40),
+    lastDate: String(e.lastDate ?? '').slice(0, 10),
+    lastSet: String(e.lastSet ?? '').slice(0, 40),
+    delta4wKg: delta,
+  };
+}
+
+/**
+ * Синхронизировать `summary_json`: на APK — в SharedPreferences (нативные
+ * виджеты «Итоги»/«Серия»/«Рекорд»), вне APK — localStorage-фолбэк для тестов.
+ * Все числа/строки клипаются: битый/старый снапшот не должен ломать виджет.
+ */
+export async function syncSummaryWidget(input: SummaryWidgetSnapshot): Promise<boolean> {
+  const num = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v) || 0)) : 0);
+  const exercises: Record<string, SummaryWidgetExercise> = {};
+  const order: string[] = [];
+  for (const rawName of Array.isArray(input.exerciseOrder) ? input.exerciseOrder : []) {
+    const name = String(rawName ?? '').slice(0, 60);
+    if (!name || order.includes(name) || order.length >= 40) continue;
+    const src = input.exercises && typeof input.exercises === 'object' ? input.exercises[rawName] : null;
+    if (!src) continue;
+    order.push(name);
+    exercises[name] = sanitizeSummaryExercise(src);
+  }
+  if (input.exercises && typeof input.exercises === 'object') {
+    for (const [rawName, rawEx] of Object.entries(input.exercises)) {
+      if (order.length >= 40) break;
+      const name = String(rawName ?? '').slice(0, 60);
+      if (!name || order.includes(name)) continue;
+      order.push(name);
+      exercises[name] = sanitizeSummaryExercise(rawEx);
+    }
+  }
+  const payload: SummaryWidgetSnapshot = {
+    version: 1,
+    updatedAt: Math.max(0, Math.round(Number(input.updatedAt) || Date.now())),
+    goalSessionsPerWeek: Math.max(0, Math.min(7, num(input.goalSessionsPerWeek))),
+    streakWeeks: Math.max(0, Math.min(520, num(input.streakWeeks))),
+    restDaysThisWeek: Math.max(0, Math.min(7, num(input.restDaysThisWeek))),
+    weeks: (Array.isArray(input.weeks) ? input.weeks : []).slice(-12).map((w) => ({
+      start: String(w?.start ?? '').slice(0, 10),
+      sessions: num(w?.sessions),
+      sets: num(w?.sets),
+      volumeKg: num(w?.volumeKg),
+      durationMin: num(w?.durationMin),
+    })),
+    days: (Array.isArray(input.days) ? input.days : []).slice(-90).map((d) => ({
+      date: String(d?.date ?? '').slice(0, 10),
+      sessions: num(d?.sessions),
+      sets: num(d?.sets),
+      volumeKg: num(d?.volumeKg),
+      durationMin: num(d?.durationMin),
+    })),
+    prs: (Array.isArray(input.prs) ? input.prs : []).slice(0, 5).map((p) => ({
+      exercise: String(p?.exercise ?? '').slice(0, 60),
+      date: String(p?.date ?? '').slice(0, 10),
+      type: p?.type === 'weight' || p?.type === 'reps' ? p.type : 'e1rm',
+      weight: Math.round(num(p?.weight) * 10) / 10,
+      reps: num(p?.reps),
+      value: Math.round(num(p?.value) * 10) / 10,
+    })),
+    weekPr: input.weekPr
+      ? {
+          exercise: String(input.weekPr.exercise ?? '').slice(0, 60),
+          text: String(input.weekPr.text ?? '').slice(0, 80),
+          deltaKg: Math.round(Number(input.weekPr.deltaKg || 0) * 10) / 10,
+        }
+      : null,
+    exerciseOrder: order,
+    exercises,
+  };
+  const p = plugin();
+  if (p) {
+    try {
+      await p.syncSummary(payload);
+      return true;
+    } catch {
+      /* fallback ниже */
+    }
+  }
+  fbSnapshot('summary', payload);
   return false;
 }
 
@@ -1414,6 +1587,8 @@ function isWidgetTarget(value: unknown): value is WidgetTarget {
     value === 'training' ||
     value === 'training_run' ||
     value === 'training_quick' ||
+    value === 'training_summary' ||
+    value === 'training_exercise' ||
     value === 'nutrition' ||
     value === 'nutrition_add' ||
     value === 'nutrition_scan' ||
@@ -1433,12 +1608,31 @@ function isWidgetTarget(value: unknown): value is WidgetTarget {
  * тапнули: день плана (`dayIndex`, −1 — не задан) и упражнение. По ним экран
  * открывает именно ту тренировку/диалог, а не первый день плана.
  */
+/** Период «Итогов» дневника, в который маппится период нативного виджета. */
+export type SummaryLaunchPeriod = 'week' | 'month' | 'year' | 'all';
+
 export interface WidgetLaunch {
   target: WidgetTarget;
   /** 0-based день плана; −1 — нативная сторона день не передала. */
   dayIndex: number;
   /** Упражнение строки виджета; пусто — не передали. */
   exercise: string;
+  /** Период «Итогов» из W2/W3 (week|7d→week, month|30d→month, 90d→all); пусто — не было. */
+  summaryPeriod: SummaryLaunchPeriod | '';
+}
+
+/**
+ * Период экземпляра виджета (`week|7d|month|30d|90d`) → период экрана «Итоги».
+ * Приближение: 7d/30d/90d на виджете — скользящие окна, а в «Итогах» им
+ * соответствуют календарные week/month/all (отдельных 7/30/90-окон у экрана нет).
+ */
+export function mapWidgetSummaryPeriod(raw: unknown): SummaryLaunchPeriod | '' {
+  const p = typeof raw === 'string' ? raw.trim() : '';
+  if (p === 'week' || p === '7d') return 'week';
+  if (p === 'month' || p === '30d') return 'month';
+  if (p === 'year') return 'year';
+  if (p === 'all' || p === '90d') return 'all';
+  return '';
 }
 
 /**
@@ -1455,7 +1649,8 @@ export async function consumeWidgetLaunch(): Promise<WidgetLaunch | null> {
     const rawDayIndex = Number(r?.dayIndex);
     const dayIndex = Number.isFinite(rawDayIndex) && rawDayIndex >= 0 ? Math.round(rawDayIndex) : -1;
     const exercise = typeof r?.exercise === 'string' ? r.exercise.trim() : '';
-    return { target, dayIndex, exercise };
+    const summaryPeriod = mapWidgetSummaryPeriod(r?.summaryPeriod);
+    return { target, dayIndex, exercise, summaryPeriod };
   } catch {
     return null;
   }

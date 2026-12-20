@@ -103,9 +103,39 @@ public class TrainingWidgetProvider extends AppWidgetProvider {
     }
 
     static PendingIntent openApp(Context context, String target, int code) {
+        return openAppWithExtra(context, target, null, null, code);
+    }
+
+    /**
+     * Уникальный requestCode на экземпляр виджета: extras не входят в
+     * Intent.filterEquals, поэтому без своего кода два виджета «Итоги» (разные
+     * периоды) или «Рекорд» (разные упражнения) делили бы один PendingIntent и
+     * последний build() перетирал бы extras соседа.
+     */
+    static int widgetCode(int base, int widgetId) {
+        return base * 100000 + (widgetId & 0xFFFF);
+    }
+
+    /** Тап по W2/W3: открыть «Итоги» дневника на выбранном периоде. */
+    static PendingIntent openAppSummary(Context context, String period, int code) {
+        return openAppWithExtra(context, WidgetStore.TARGET_TRAINING_SUMMARY,
+                WidgetStore.EXTRA_SUMMARY_PERIOD, period, code);
+    }
+
+    /** Тап по W4: открыть лист упражнения из дневника. */
+    static PendingIntent openAppExercise(Context context, String exercise, int code) {
+        return openAppWithExtra(context, WidgetStore.TARGET_TRAINING_EXERCISE,
+                WidgetStore.EXTRA_EXERCISE, exercise, code);
+    }
+
+    private static PendingIntent openAppWithExtra(Context context, String target,
+                                                  String extraKey, String extraValue, int code) {
         Intent i = new Intent(context, MainActivity.class);
         i.setAction(WidgetStore.ACTION_OPEN);
         i.putExtra(WidgetStore.EXTRA_TARGET, target);
+        if (extraKey != null && extraValue != null && !extraValue.isEmpty()) {
+            i.putExtra(extraKey, extraValue);
+        }
         i.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         return PendingIntent.getActivity(context, code, i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);

@@ -90,6 +90,9 @@ import { DiaryProgressView } from './DiaryProgressView';
 import { DiaryHistoryView } from './DiaryHistoryView';
 import { DiaryReportView } from './DiaryReportView';
 import { DiaryToolsView } from './DiaryToolsView';
+import { DiarySummaryHub } from './DiarySummaryHub';
+import { DiaryDataCenter } from './DiaryDataCenter';
+import { WeeklyDigestCard } from './WeeklyDigestCard';
 import { MixDiarySection } from './MixDiarySection';
 import { MixEffectivenessCard } from './MixEffectivenessCard';
 import { attachMixGoalsToWorkouts } from '../../../engines/training-plan-save.engine';
@@ -119,6 +122,12 @@ import {
 import { loadWarmupLog, upsertWarmupLog, warmupLogForDate } from '../../../engines/warmup.engine';
 import { loadCooldownLog, upsertCooldownLog, cooldownLogForDate } from '../../../engines/cooldown.engine';
 import { InfoErrorBoundary } from '../../components/InfoErrorBoundary';
+import { RoutineTemplatesCard } from './RoutineTemplatesCard';
+import {
+  loadRoutineTemplates,
+  routineForWeekday,
+  routineTemplateToDiaryPayload,
+} from '../../../engines/routine-templates.engine';
 import { getProfile } from '../../../core/profile-manager';
 import { pickPlanDayIndex } from '../../../engines/training-day.engine';
 import { PLAN_DAY_SELECTED_EVENT, planDayWithSelection, todayPlanDate } from '../../../core/plan-day-selection';
@@ -218,10 +227,13 @@ interface DiaryNavItem {
   activeColor: string;
 }
 
+/* Пять разделов верхнего уровня (топ-приложение): всё остальное — в «Ещё».
+ * Глубокие разделы (ритуалы, фидбек, соревнования, рекомендации, мои,
+ * инструменты, данные) остаются доступны как режимы/по deep-link. */
 const DIARY_NAV_ITEMS: DiaryNavItem[] = [
   {
     mode: 'record',
-    label: '📓 Запись',
+    label: '📓 Сегодня',
     color: 'var(--accent)',
     bg: 'rgba(255,255,255,0.04)',
     activeBg: 'linear-gradient(135deg, var(--accent), #00c853)',
@@ -236,8 +248,8 @@ const DIARY_NAV_ITEMS: DiaryNavItem[] = [
     activeColor: 'var(--accent)',
   },
   {
-    mode: 'summary',
-    label: '📊 Отчёт',
+    mode: 'results',
+    label: '📊 Итоги',
     color: '#22d3ee',
     bg: 'rgba(34,211,238,0.06)',
     activeBg: 'rgba(34,211,238,0.14)',
@@ -252,61 +264,30 @@ const DIARY_NAV_ITEMS: DiaryNavItem[] = [
     activeColor: '#34d399',
   },
   {
-    mode: 'analytics_lite',
-    label: '📈 Анализ',
-    color: '#60a5fa',
-    bg: 'rgba(96,165,250,0.06)',
-    activeBg: 'rgba(96,165,250,0.14)',
-    activeColor: '#60a5fa',
-  },
-  {
-    mode: 'rituals',
-    label: '🧘 Ритуалы',
-    color: '#f472b6',
-    bg: 'rgba(244,114,182,0.06)',
-    activeBg: 'rgba(244,114,182,0.14)',
-    activeColor: '#f472b6',
-  },
-  {
-    mode: 'feedback',
-    label: '📊 Фидбек',
-    color: '#a855f7',
-    bg: 'rgba(168,85,247,0.06)',
-    activeBg: 'rgba(168,85,247,0.14)',
-    activeColor: '#a78bfa',
-  },
-  {
-    mode: 'mytraining',
-    label: '⭐ Мои',
-    color: '#f59e0b',
-    bg: 'rgba(245,158,11,0.06)',
-    activeBg: 'rgba(245,158,11,0.14)',
-    activeColor: '#fbbf24',
-  },
-  {
-    mode: 'competition',
-    label: '🏁 Соревн.',
-    color: '#eab308',
-    bg: 'rgba(234,179,8,0.06)',
-    activeBg: 'rgba(234,179,8,0.14)',
-    activeColor: '#fde68a',
-  },
-  {
-    mode: 'recommendations',
-    label: '💡 Рекоменд.',
-    color: '#8b5cf6',
-    bg: 'rgba(139,92,246,0.06)',
-    activeBg: 'rgba(139,92,246,0.14)',
-    activeColor: '#a78bfa',
-  },
-  {
-    mode: 'tools',
-    label: '🛠 Инструменты',
+    mode: 'more',
+    label: '⋯ Ещё',
     color: '#94a3b8',
     bg: 'rgba(148,163,184,0.06)',
-    activeBg: 'rgba(148,163,184,0.14)',
+    activeBg: 'rgba(148,163,184,0.16)',
     activeColor: '#cbd5e1',
   },
+];
+
+const MORE_ITEMS: { mode: HubMode; label: string; desc: string }[] = [
+  { mode: 'analytics_lite', label: '📈 Аналитика', desc: 'Объём, интенсивность, усталость, баланс мышц и тренды' },
+  { mode: 'rituals', label: '🧘 Ритуалы', desc: 'Психология, мобильность, разминка, заминка, чек-ин, MMC' },
+  { mode: 'feedback', label: '📊 Фидбек плана', desc: 'План → факт по ББ-контуру' },
+  { mode: 'mytraining', label: '⭐ Мои тренировки', desc: 'Свои упражнения, планы и циклы' },
+  {
+    mode: 'routines',
+    label: '📋 Мои рутины',
+    desc: 'Библиотека шаблонов: дни недели, состав упражнений, старт с предзаполнением',
+  },
+  { mode: 'competition', label: '🏁 Соревнования', desc: 'Сохранённые соревновательные циклы' },
+  { mode: 'recommendations', label: '💡 Рекомендации', desc: 'Профессиональные рекомендации по тренингу' },
+  { mode: 'summary', label: '📄 Сводный отчёт', desc: 'Полный отчёт по тренировке, неделе, месяцу или всей истории' },
+  { mode: 'data', label: '💾 Данные и бэкап', desc: 'Экспорт всего ZIP, импорт, проверка данных, Health Connect' },
+  { mode: 'tools', label: '🛠 Инструменты', desc: 'CSV-экспорты, шаблоны, дубли, вес, отчёты' },
 ];
 
 const DiarySubnav: React.FC<{ mode: HubMode; onGo: (m: HubMode) => void }> = ({ mode, onGo }) => {
@@ -341,7 +322,7 @@ const DiarySubnav: React.FC<{ mode: HubMode; onGo: (m: HubMode) => void }> = ({ 
       }}
     >
       {DIARY_NAV_ITEMS.map((item) => {
-        const active = mode === item.mode;
+        const active = mode === item.mode || (item.mode === 'results' && mode === 'summary');
         const idleColor = item.mode === 'record' ? '#fff' : item.color;
         return (
           <button
@@ -351,16 +332,16 @@ const DiarySubnav: React.FC<{ mode: HubMode; onGo: (m: HubMode) => void }> = ({ 
             data-active={active ? 'true' : 'false'}
             className="td-subnav-btn"
             style={{
-              flex: '0 0 auto',
-              minWidth: 90,
+              flex: '1 1 0',
+              minWidth: 0,
               whiteSpace: 'nowrap',
-              padding: '8px 12px',
+              padding: '8px 4px',
               borderRadius: 10,
               border: active ? `1px solid ${item.color}` : '1px solid rgba(255,255,255,0.08)',
               background: active ? item.activeBg : item.bg,
               color: active ? item.activeColor : idleColor,
               fontWeight: active ? 800 : 700,
-              fontSize: 11,
+              fontSize: 10,
               cursor: 'pointer',
               boxShadow: active && item.mode === 'record' ? '0 2px 8px rgba(0,230,138,0.25)' : 'none',
             }}
@@ -385,6 +366,9 @@ interface TrainingDiaryHubProps {
     | 'reports'
     | 'history'
     | 'summary'
+    | 'results'
+    | 'more'
+    | 'data'
     | 'analytics'
     | 'analytics_lite'
     | 'rituals'
@@ -422,6 +406,9 @@ type HubMode =
   | 'record'
   | 'history'
   | 'summary'
+  | 'results'
+  | 'more'
+  | 'data'
   | 'analytics'
   | 'analytics_lite'
   | 'progress'
@@ -436,6 +423,7 @@ type HubMode =
   | 'competition'
   | 'recommendations'
   | 'mytraining'
+  | 'routines'
   | 'feedback'
   | 'rituals';
 
@@ -517,6 +505,52 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
   // справка, а не запись: пять карточек подряд растягивали вкладку «Запись».
   const [auxOpen, setAuxOpen] = useState(false);
   const [planToRecord, setPlanToRecord] = useState<{ day: any; nonce: number } | null>(null);
+  // D5: старт рутины/шаблона → payload в `he_diary_template`, полная форма
+  // записи (`DiaryRecordingForm`) сама подхватывает его при монтировании.
+  const startRoutineTemplate = React.useCallback((_tpl: unknown, payload: unknown): boolean => {
+    try {
+      localStorage.setItem('he_diary_template', JSON.stringify(payload));
+    } catch {
+      // Без сохранённого payload не переключаем режим: форма открылась бы пустой
+      // без объяснения (карточка покажет ошибку по возвращённому false).
+      return false;
+    }
+    setPlanToRecord(null);
+    setRecordSub('full');
+    setMode('record');
+    // Если полная форма уже смонтирована (старт из карточки «Рутина на сегодня»
+    // в режиме записи) — событие применит payload сразу; при переходе из
+    // другого режима форма заберёт его при монтировании.
+    try {
+      window.dispatchEvent(new Event('diary-template-loaded'));
+    } catch {
+      /* событие необязательно */
+    }
+    return true;
+  }, []);
+  // D5: «Рутина на сегодня» — подсказка на «Сегодня» (расписание по дням недели).
+  // Дата обновляется при возврате в приложение: ночной resume не показывает вчерашнюю рутину.
+  const [todayIso, setTodayIso] = useState(() => localIsoDate());
+  useEffect(() => {
+    const refreshDay = () =>
+      setTodayIso((prev) => {
+        const now = localIsoDate();
+        return now !== prev ? now : prev;
+      });
+    window.addEventListener('focus', refreshDay);
+    document.addEventListener('visibilitychange', refreshDay);
+    return () => {
+      window.removeEventListener('focus', refreshDay);
+      document.removeEventListener('visibilitychange', refreshDay);
+    };
+  }, []);
+  const todayRoutine = React.useMemo(
+    () => (mode === 'record' ? routineForWeekday(loadRoutineTemplates(), todayIso) : null),
+    [mode, todayIso],
+  );
+  const todayRoutineSets = todayRoutine
+    ? todayRoutine.exercises.reduce((s, ex) => s + (Array.isArray(ex.sets) ? ex.sets.length : 0), 0)
+    : 0;
   const [ritualsSub, setRitualsSub] = useState<'mindset' | 'mobility' | 'warmup' | 'cooldown' | 'checkin' | 'mmc'>(
     'mindset',
   );
@@ -1251,22 +1285,10 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
             <div>
               <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>Дневник тренировок</div>
               <div style={{ fontSize: 10, color: '#fff', opacity: 0.9 }}>
-                Запись · история · аналитика · прогресс · календарь
+                Сегодня · история · итоги · прогресс · ещё
               </div>
             </div>
           </div>
-          <span
-            style={{
-              fontSize: 10,
-              padding: '4px 8px',
-              borderRadius: 20,
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.08)',
-              color: '#fff',
-            }}
-          >
-            {mode}
-          </span>
         </div>
         {/* Program context header */}
         {macrocycle && curPhase && (
@@ -1297,6 +1319,42 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
           {/* ═══ MODE: RECORD ═══ — quick entry + full form */}
           {mode === 'record' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {/* D5: рутина, назначенная на сегодня (расписание Пн–Вс в «Моих рутинах»). */}
+              {todayRoutine && (
+                <div
+                  data-testid="today-routine-card"
+                  style={{ ...style.card, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+                >
+                  <div style={{ flex: '1 1 150px', minWidth: 0 }}>
+                    <div style={{ fontSize: 10, color: 'var(--accent)', fontWeight: 700 }}>РУТИНА НА СЕГОДНЯ</div>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', overflowWrap: 'anywhere' }}>
+                      {todayRoutine.name}
+                    </div>
+                    <div style={{ fontSize: 10, color: '#fff', opacity: 0.75 }}>
+                      {todayRoutine.exercises.length} упр. · {todayRoutineSets} подх.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={todayRoutineSets === 0}
+                    onClick={() => startRoutineTemplate(todayRoutine, routineTemplateToDiaryPayload(todayRoutine))}
+                    style={{
+                      minHeight: 44,
+                      minWidth: 44,
+                      padding: '8px 14px',
+                      borderRadius: 10,
+                      border: 'none',
+                      background: todayRoutineSets > 0 ? 'var(--accent)' : 'rgba(255,255,255,0.08)',
+                      color: todayRoutineSets > 0 ? '#000' : '#fff',
+                      fontWeight: 800,
+                      fontSize: 12,
+                      cursor: todayRoutineSets > 0 ? 'pointer' : 'not-allowed',
+                    }}
+                  >
+                    ▶ Начать
+                  </button>
+                </div>
+              )}
               {/* Главное действие дневника. Раньше тут был только «Записать по плану»
               (форма), а проведение тренировки из дневника открыть было нечем.
               Стартовая кнопка стоит первой, до карточек-отчётов. */}
@@ -2039,6 +2097,13 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                   })()}
                 </>
               </InfoErrorBoundary>
+              <InfoErrorBoundary label="Неделя в цифрах">
+                <WeeklyDigestCard
+                  historyWorkouts={safeHistoryWorkouts}
+                  goalSessionsPerWeek={daysPerWeek}
+                  onOpenResults={() => setMode('results')}
+                />
+              </InfoErrorBoundary>
               <InfoErrorBoundary label="Форма записи">
                 <RecordModeSelector
                   diary={diary}
@@ -2138,6 +2203,85 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
             </div>
           )}
 
+          {/* ═══ MODE: RESULTS ═══ — «Итоги»: периоды, KPI, карта мышц, рекорды */}
+          {mode === 'results' && (
+            <InfoErrorBoundary label="Итоги">
+              <DiarySummaryHub onOpenReport={() => setMode('summary')} />
+            </InfoErrorBoundary>
+          )}
+
+          {/* ═══ MODE: MORE ═══ — глубокие разделы одним листом, без ленты из 11 вкладок */}
+          {mode === 'more' && (
+            <div data-pl="diary-more" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ ...style.card, border: '1px solid rgba(148,163,184,0.18)', padding: '10px 12px' }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>Ещё разделы дневника</div>
+                <div style={{ fontSize: 10, color: '#fff', opacity: 0.8, marginTop: 2 }}>
+                  Глубокие инструменты и отчёты — здесь. Главные разделы всегда в ленте сверху.
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {MORE_ITEMS.map((item) => (
+                  <button
+                    key={item.mode}
+                    type="button"
+                    data-act={`more-${item.mode}`}
+                    onClick={() => setMode(item.mode)}
+                    style={{
+                      width: '100%',
+                      minHeight: 52,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      textAlign: 'left',
+                      padding: '10px 12px',
+                      borderRadius: 12,
+                      border: '1px solid rgba(255,255,255,0.08)',
+                      background: 'rgba(255,255,255,0.035)',
+                      color: '#fff',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{ minWidth: 0 }}>
+                      <span style={{ display: 'block', fontSize: 12, fontWeight: 800 }}>{item.label}</span>
+                      <span style={{ display: 'block', fontSize: 10, opacity: 0.78, marginTop: 2 }}>{item.desc}</span>
+                    </span>
+                    <span aria-hidden="true" style={{ fontSize: 16, opacity: 0.7, flexShrink: 0 }}>
+                      →
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ═══ MODE: DATA ═══ — центр данных: ZIP, бэкап v2, импорт, проверка */}
+          {mode === 'data' && (
+            <InfoErrorBoundary label="Данные и бэкап">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <button
+                  type="button"
+                  onClick={() => setMode('more')}
+                  style={{
+                    alignSelf: 'flex-start',
+                    padding: '8px 14px',
+                    minHeight: 44,
+                    borderRadius: 999,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    color: '#fff',
+                    cursor: 'pointer',
+                  }}
+                >
+                  ← Ещё
+                </button>
+                <DiaryDataCenter />
+              </div>
+            </InfoErrorBoundary>
+          )}
+
           {/* ═══ MODE: SUMMARY ═══ — сводный отчёт по тренировке / периоду */}
           {mode === 'summary' && (
             <InfoErrorBoundary label="Отчёт">
@@ -2147,6 +2291,37 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
 
           {/* ═══ MODE: COMPETITION ═══ — сохранённые соревновательные циклы */}
           {mode === 'competition' && <CompetitionPlansView onBack={() => setMode('record')} />}
+
+          {/* ═══ MODE: ROUTINES ═══ — библиотека шаблонов/рутин (D5) */}
+          {mode === 'routines' && (
+            <InfoErrorBoundary label="Мои рутины">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <button
+                  type="button"
+                  onClick={() => setMode('more')}
+                  style={{
+                    alignSelf: 'flex-start',
+                    padding: '8px 14px',
+                    minHeight: 44,
+                    borderRadius: 999,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    color: '#fff',
+                    cursor: 'pointer',
+                  }}
+                >
+                  ← Ещё
+                </button>
+                <RoutineTemplatesCard
+                  historyWorkouts={safeHistoryWorkouts}
+                  onStartTemplate={startRoutineTemplate}
+                  onClose={() => setMode('more')}
+                />
+              </div>
+            </InfoErrorBoundary>
+          )}
 
           {/* ═══ MODE: RECOMMENDATIONS ═══ — профессиональные рекомендации (ББ) */}
           {mode === 'recommendations' && (

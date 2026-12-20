@@ -1933,9 +1933,42 @@ describe('две очереди и точный запуск из виджета
       target: 'training_run',
       dayIndex: 2,
       exercise: 'Жим лёжа',
+      summaryPeriod: '',
     });
     // Старый потребитель (App/Dashboard) продолжает получать только цель.
     await expect(bridge.consumeWidgetLaunchTarget()).resolves.toBe('training_run');
+  });
+
+  it('consumeWidgetLaunch: training_summary маппит период виджета, training_exercise несёт упражнение', async () => {
+    const cases: Array<[string, string]> = [
+      ['week', 'week'],
+      ['7d', 'week'],
+      ['month', 'month'],
+      ['30d', 'month'],
+      ['90d', 'all'],
+      ['year', 'year'],
+      ['bogus', ''],
+    ];
+    for (const [raw, expected] of cases) {
+      const bridge = await nativeBridge({
+        getLaunchTarget: async () => ({ target: 'training_summary', summaryPeriod: raw }),
+      });
+      await expect(bridge.consumeWidgetLaunch()).resolves.toEqual({
+        target: 'training_summary',
+        dayIndex: -1,
+        exercise: '',
+        summaryPeriod: expected,
+      });
+    }
+    const exBridge = await nativeBridge({
+      getLaunchTarget: async () => ({ target: 'training_exercise', exercise: '  Приседания ' }),
+    });
+    await expect(exBridge.consumeWidgetLaunch()).resolves.toEqual({
+      target: 'training_exercise',
+      dayIndex: -1,
+      exercise: 'Приседания',
+      summaryPeriod: '',
+    });
   });
 
   it('consumeWidgetLaunch: неизвестная цель — безопасный null', async () => {

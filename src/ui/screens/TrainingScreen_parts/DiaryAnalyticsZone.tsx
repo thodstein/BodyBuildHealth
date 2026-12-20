@@ -13,7 +13,26 @@ import type { TrainingTab } from './shared';
 
 interface Props {
   tab: TrainingTab;
-  initialDiaryMode?: 'record' | 'tools' | 'diary' | 'reports' | 'summary' | 'history' | 'analytics' | 'analytics_lite' | 'rituals' | 'progress' | 'calendar' | 'checkin' | 'mmc' | 'mindset' | 'mobility' | 'warmup' | 'cooldown' | 'mytraining';
+  initialDiaryMode?:
+    | 'record'
+    | 'tools'
+    | 'diary'
+    | 'reports'
+    | 'summary'
+    | 'results'
+    | 'history'
+    | 'analytics'
+    | 'analytics_lite'
+    | 'rituals'
+    | 'progress'
+    | 'calendar'
+    | 'checkin'
+    | 'mmc'
+    | 'mindset'
+    | 'mobility'
+    | 'warmup'
+    | 'cooldown'
+    | 'mytraining';
   diary: StrengthDiary;
   diaryStats: StrengthStats[];
   diaryProgress: WeeklyProgress[];
@@ -37,28 +56,65 @@ interface Props {
 
 /** Map tabs to hub modes — 6-pill diary (v3): record/history/progress/analytics_lite/rituals/tools.
  *  Legacy 11 tabs aliased → новые 6 без дублей. */
-export function tabToHubMode(tab: TrainingTab, initialDiaryMode?: string): 'record' | 'tools' | 'history' | 'summary' | 'analytics' | 'progress' | 'calendar' | 'checkin' | 'mmc' | 'mindset' | 'mobility' | 'warmup' | 'cooldown' | 'mytraining' | 'analytics_lite' | 'rituals' {
+export function tabToHubMode(
+  tab: TrainingTab,
+  initialDiaryMode?: string,
+):
+  | 'record'
+  | 'tools'
+  | 'history'
+  | 'summary'
+  | 'analytics'
+  | 'progress'
+  | 'calendar'
+  | 'checkin'
+  | 'mmc'
+  | 'mindset'
+  | 'mobility'
+  | 'warmup'
+  | 'cooldown'
+  | 'mytraining'
+  | 'analytics_lite'
+  | 'rituals' {
   if (initialDiaryMode === 'reports') return 'summary';
   if (initialDiaryMode === 'diary') return 'record';
   switch (tab) {
-    case 'analytics_lite': return 'analytics_lite';
-    case 'rituals': return 'rituals';
-    case 'tools': return 'tools';
-    case 'history': return 'history';
-    case 'analytics': return 'analytics_lite';
-    case 'progress': return 'progress';
-    case 'calendar': return 'calendar';
-    case 'checkin': return 'checkin';
-    case 'mmc_tracking': return 'mmc';
-    case 'mindset': return 'rituals';
-    case 'mobility': return 'rituals';
-    case 'warmup': return 'rituals';
-    case 'cooldown': return 'rituals';
-    case 'mytraining': return 'mytraining';
-    case 'reports': return 'summary';
-    case 'import_data': return 'tools';
-    case 'diary': return 'record';
-    default: return 'record';
+    case 'analytics_lite':
+      return 'analytics_lite';
+    case 'rituals':
+      return 'rituals';
+    case 'tools':
+      return 'tools';
+    case 'history':
+      return 'history';
+    case 'analytics':
+      return 'analytics_lite';
+    case 'progress':
+      return 'progress';
+    case 'calendar':
+      return 'calendar';
+    case 'checkin':
+      return 'checkin';
+    case 'mmc_tracking':
+      return 'mmc';
+    case 'mindset':
+      return 'rituals';
+    case 'mobility':
+      return 'rituals';
+    case 'warmup':
+      return 'rituals';
+    case 'cooldown':
+      return 'rituals';
+    case 'mytraining':
+      return 'mytraining';
+    case 'reports':
+      return 'summary';
+    case 'import_data':
+      return 'tools';
+    case 'diary':
+      return 'record';
+    default:
+      return 'record';
   }
 }
 

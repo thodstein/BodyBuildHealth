@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    EN strings for the Summary (W2), Streak (W3), Record (W4) widgets and their
+    configuration. Same names as values/widget_summary_strings.xml; colors stay
+    in the default values file.
+-->
+<resources>
+    <string name="widget_summary_label">HE · Summary</string>
+    <string name="widget_summary_desc">Workout summary: week, volume, sets, weekly PR</string>
+    <string name="widget_summary_streak_label">HE · Streak</string>
+    <string name="widget_summary_streak_desc">Workout streak, weekly goal and 8-week activity</string>
+    <string name="widget_summary_record_label">HE · Record</string>
+    <string name="widget_summary_record_desc">Best e1RM, best set and 4-week trend for the selected exercise</string>
+
+    <string name="widget_summary_title">HE · SUMMARY</string>
+    <string name="widget_summary_streak_title">HE · STREAK</string>
+    <string name="widget_summary_record_title">HE · RECORD</string>
+    <string name="widget_summary_updated_fmt">updated %1$s</string>
+    <string name="widget_summary_dash">—</string>
+    <string name="widget_summary_empty">No data yet — log a workout</string>
+    <string name="widget_summary_empty_short">No data yet</string>
+    <string name="widget_summary_empty_hint">log a workout</string>
+    <string name="widget_summary_no_pr">No PRs yet</string>
+
+    <string name="widget_summary_today_marker">today · %1$s</string>
+    <string name="widget_summary_wd_mon">Mon</string>
+    <string name="widget_summary_wd_tue">Tue</string>
+    <string name="widget_summary_wd_wed">Wed</string>
+    <string name="widget_summary_wd_thu">Thu</string>
+    <string name="widget_summary_wd_fri">Fri</string>
+    <string name="widget_summary_wd_sat">Sat</string>
+    <string name="widget_summary_wd_sun">Sun</string>
+    <string name="widget_summary_day_cd">%1$s: %2$s</string>
+    <string name="widget_summary_trained_word">workout</string>
+    <string name="widget_summary_no_training_word">rest</string>
+
+    <string name="widget_summary_period_caption">%1$s · %2$s</string>
+    <string name="widget_summary_period_week">Week</string>
+    <string name="widget_summary_period_7d">7 days</string>
+    <string name="widget_summary_period_month">Month</string>
+    <string name="widget_summary_period_30d">30 days</string>
+    <string name="widget_summary_period_90d">90 days</string>
+    <string name="widget_summary_metric_sessions">Workouts</string>
+    <string name="widget_summary_metric_volume">Volume</string>
+    <string name="widget_summary_metric_sets">Sets</string>
+    <string name="widget_summary_unit_sessions">workouts</string>
+    <string name="widget_summary_unit_volume">volume</string>
+    <string name="widget_summary_unit_sets">sets</string>
+    <string name="widget_summary_sessions_goal">%1$d/%2$d</string>
+    <string name="widget_summary_volume_kg">%1$s kg</string>
+    <string name="widget_summary_volume_t">%1$s t</string>
+
+    <string name="widget_summary_delta_up">+%1$d%% vs previous</string>
+    <string name="widget_summary_delta_down">-%1$d%% vs previous</string>
+    <string name="widget_summary_delta_same">= no change</string>
+    <string name="widget_summary_delta_no_base">no base to compare</string>
+    <string name="widget_summary_delta_no_data">no data</string>
+
+    <string name="widget_summary_streak_fmt">🔥 %1$d wk</string>
+    <string name="widget_summary_streak_zero">0 wk</string>
+    <string name="widget_summary_pr_named">🏆 %1$s · %2$s</string>
+    <string name="widget_summary_pr_text">🏆 %1$s</string>
+    <string name="widget_summary_cd">Workout summary: %1$s, %2$s — %3$s, %4$s, %5$s</string>
+
+    <string name="widget_summary_streak_goal_fmt">%1$d of %2$d workouts</string>
+    <string name="widget_summary_streak_goal_plain">%1$d workouts · no goal</string>
+    <string name="widget_summary_streak_week_fmt">%1$d workouts · %2$d rest</string>
+    <string name="widget_summary_streak_week_plain">%1$d workouts</string>
+    <string name="widget_summary_streak_dot_cd">Week %1$d of 8: %2$d workouts</string>
+    <string name="widget_summary_streak_dot_empty_cd">Week %1$d of 8: no workouts</string>
+    <string name="widget_summary_streak_root_cd">Streak: %1$s, %2$s</string>
+
+    <string name="widget_summary_rec_e1rm_label">e1RM</string>
+    <string name="widget_summary_rec_best_label">best</string>
+    <string name="widget_summary_rec_last_label">last</string>
+    <string name="widget_summary_rec_dash">—</string>
+    <string name="widget_summary_rec_kg">%1$s kg</string>
+    <string name="widget_summary_rec_last_fmt">%1$s · %2$s</string>
+    <string name="widget_summary_rec_delta_fmt">%1$s kg in 4 wk</string>
+    <string name="widget_summary_rec_no_base">no base</string>
+    <string name="widget_summary_record_cd">Record: %1$s, e1RM %2$s, best %3$s, last %4$s, %5$s</string>
+
+    <string name="widget_summary_cfg_title">Widget settings</string>
+    <string name="widget_summary_cfg_title_summary">Summary widget settings</string>
+    <string name="widget_summary_cfg_title_record">Record widget settings</string>
+    <string name="widget_summary_cfg_title_streak">Streak widget settings</string>
+    <string name="widget_summary_cfg_metric">Metric</string>
+    <string name="widget_summary_cfg_period">Period</string>
+    <string name="widget_summary_cfg_exercise">Exercise</string>
+    <string name="widget_summary_cfg_exercise_empty">No exercise data yet — log your first workout, then come back to widget settings.</string>
+    <string name="widget_summary_cfg_streak_hint">The weekly workout goal comes from the app profile. Streak counts weeks with the goal met; rest days do not reset it.</string>
+    <string name="widget_summary_cfg_cancel">Cancel</string>
+    <string name="widget_summary_cfg_save">Save</string>
+    <string name="widget_summary_cfg_ready">Done</string>
+    <string name="widget_summary_cfg_selected">selected</string>
+    <string name="widget_summary_cfg_metric_cd">Metric: %1$s</string>
+    <string name="widget_summary_cfg_period_cd">Period: %1$s</string>
+    <string name="widget_summary_cfg_exercise_cd">Exercise: %1$s</string>
+    <string name="widget_summary_cfg_save_cd">Save widget settings</string>
+    <string name="widget_summary_cfg_cancel_cd">Cancel and close without changes</string>
+    <string name="widget_summary_cfg_ready_cd">Done, close settings</string>
+    <string name="widget_summary_cfg_unknown">Widget not found. Open settings from the launcher again.</string>
+</resources>

@@ -38,6 +38,8 @@ public final class WidgetStore {
     public static final String KEY_NOTES = "notes_json";
     /** Снапшот «проведения тренировки»: упражнения дня и прогресс. */
     public static final String KEY_WORKOUT = "workout_json";
+    /** Сводка для виджетов «Итоги»/«Серия»/«Рекорд» (90 дней, 12 недель, рекорды). */
+    public static final String KEY_SUMMARY = "summary_json";
     public static final String KEY_QUEUE = "nutrition_queue";
     /** Очередь «Проведения» (подход/старт/финиш) — отдельно от питания: JS дренит её своим методом. */
     public static final String KEY_WORKOUT_QUEUE = "workout_queue";
@@ -46,6 +48,8 @@ public final class WidgetStore {
     /** One-shot метаданные тапа по строке «Проведения»: день плана и упражнение. */
     public static final String KEY_LAUNCH_DAY_INDEX = "launch_day_index";
     public static final String KEY_LAUNCH_EXERCISE = "launch_exercise";
+    /** Период «Итогов» из тапа по W2/W3 (week|7d|month|30d|90d). */
+    public static final String KEY_LAUNCH_SUMMARY_PERIOD = "launch_summary_period";
     /** Share-target «Поделиться в Health Engine»: текст карточки товара (≤4000 символов). */
     public static final String KEY_FOOD_SHARE_TEXT = "food_share_text";
     /** Скриншот карточки (Base64, NO_WRAP) и его MIME. */
@@ -84,6 +88,8 @@ public final class WidgetStore {
     public static final String EXTRA_DAY_INDEX = "day_index";
     /** Упражнение из тапа по строке виджета «Проведение». */
     public static final String EXTRA_EXERCISE = "exercise";
+    /** Период «Итогов» из тапа по виджету W2/W3: week|7d|month|30d|90d. */
+    public static final String EXTRA_SUMMARY_PERIOD = "summary_period";
 
     /** Targets for JS router (DashboardNative). */
     public static final String TARGET_TRAINING = "training";
@@ -91,6 +97,10 @@ public final class WidgetStore {
     public static final String TARGET_TRAINING_RUN = "training_run";
     /** Открыть проведение и записать следующий подход (быстрый сет с рабочего стола). */
     public static final String TARGET_TRAINING_QUICK = "training_quick";
+    /** Открыть экран «Итоги» дневника на выбранном периоде (W2/W3). */
+    public static final String TARGET_TRAINING_SUMMARY = "training_summary";
+    /** Открыть лист упражнения из дневника (W4 «Рекорд»). */
+    public static final String TARGET_TRAINING_EXERCISE = "training_exercise";
     public static final String TARGET_NUTRITION = "nutrition";
     /** Питание + сразу открыть сканер штрихкода. */
     public static final String TARGET_NUTRITION_ADD = "nutrition_add";
@@ -286,6 +296,11 @@ public final class WidgetStore {
         prefs(ctx).edit().putString(KEY_LAUNCH_TARGET, target).apply();
     }
 
+    /** Обычный ACTION_OPEN без target не должен оставлять старую цель. */
+    public static void clearLaunchTarget(Context ctx) {
+        prefs(ctx).edit().remove(KEY_LAUNCH_TARGET).apply();
+    }
+
     /** Прочитать и сразу очистить (one-shot deep link из виджета). */
     public static String consumeLaunchTarget(Context ctx) {
         String t = prefs(ctx).getString(KEY_LAUNCH_TARGET, null);
@@ -317,9 +332,22 @@ public final class WidgetStore {
         return value;
     }
 
+    public static void setLaunchSummaryPeriod(Context ctx, String period) {
+        if (period == null) return;
+        prefs(ctx).edit().putString(KEY_LAUNCH_SUMMARY_PERIOD, period).apply();
+    }
+
+    /** Прочитать и сразу очистить; null — периода «Итогов» в deep link не было. */
+    public static String consumeLaunchSummaryPeriod(Context ctx) {
+        String value = prefs(ctx).getString(KEY_LAUNCH_SUMMARY_PERIOD, null);
+        if (value != null) prefs(ctx).edit().remove(KEY_LAUNCH_SUMMARY_PERIOD).apply();
+        return value;
+    }
+
     /** Сбросить метаданные строки: обычный тап по виджету не должен унаследовать старый день. */
     public static void clearLaunchMeta(Context ctx) {
-        prefs(ctx).edit().remove(KEY_LAUNCH_DAY_INDEX).remove(KEY_LAUNCH_EXERCISE).apply();
+        prefs(ctx).edit().remove(KEY_LAUNCH_DAY_INDEX).remove(KEY_LAUNCH_EXERCISE)
+                .remove(KEY_LAUNCH_SUMMARY_PERIOD).apply();
     }
 
     // ---- Share-target карточки товара (системное «Поделиться в Health Engine») ----

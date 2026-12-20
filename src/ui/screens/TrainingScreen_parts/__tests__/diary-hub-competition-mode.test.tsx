@@ -30,16 +30,25 @@ const baseProps = {
   splitType: 'auto',
   periodizationType: 'auto',
   mesoLength: 12,
-  tprofile: { weakPoints: [], bodyWeight: 80, onCourse: false, courseIntensity: 1, goal: 'bulk', level: 'intermediate' },
+  tprofile: {
+    weakPoints: [],
+    bodyWeight: 80,
+    onCourse: false,
+    courseIntensity: 1,
+    goal: 'bulk',
+    level: 'intermediate',
+  },
   linked: { profile: { settings: { personal: { height: 175 } } } },
 };
 
 describe('Дневник тренировок — режим «Соревнования» (регрессия после подвкладки)', () => {
-  it('SSR: mode record рендерится с переключателем подвкладок', () => {
+  it('SSR: mode record рендерится с навигацией топ-уровня (5 разделов)', () => {
     const html = renderToStaticMarkup(<TrainingDiaryHub {...baseProps} initialMode="record" />);
-    expect(html).toContain('Запись');
-    expect(html).toContain('Соревн');
     expect(html).toContain('Сегодня');
+    expect(html).toContain('История');
+    expect(html).toContain('Итоги');
+    expect(html).toContain('Прогресс');
+    expect(html).toContain('Ещё');
   });
 
   it('SSR: mode competition рендерится без ошибок (пустое состояние)', () => {
@@ -47,16 +56,24 @@ describe('Дневник тренировок — режим «Соревнов�
     expect(html).toContain('Пока нет сохранённых соревновательных циклов');
   });
 
-  it('CSR: открытие подвкладки «Соревнования» не роняет дневник', async () => {
+  it('CSR: «Соревнования» открываются из «Ещё» и не роняют дневник', async () => {
     render(<TrainingDiaryHub {...baseProps} initialMode="record" />);
-    expect(screen.getAllByText(/Запись/).length).toBeGreaterThan(0);
-    const btn = screen.getByRole('button', { name: /Соревн/ });
-    fireEvent.click(btn);
+    expect(screen.getAllByText(/Сегодня/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: /Ещё/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Соревнования/ }));
     expect(await screen.findByText(/Пока нет сохранённых соревновательных циклов/)).toBeTruthy();
   });
 
   it('legacy-запись без exercises НЕ роняет дневник при открытии («Сегодня») и при фильтре истории', () => {
-    const legacy = { id: 'legacy_1', date: '2025-01-01', duration: 60, overallRPE: 7, recoveryBefore: 5, split: 'fullbody', notes: 'старая запись' } as any;
+    const legacy = {
+      id: 'legacy_1',
+      date: '2025-01-01',
+      duration: 60,
+      overallRPE: 7,
+      recoveryBefore: 5,
+      split: 'fullbody',
+      notes: 'старая запись',
+    } as any;
     const props = { ...baseProps, historyWorkouts: [legacy] as any };
     expect(() => {
       render(<TrainingDiaryHub {...props} initialMode="record" />);
@@ -69,7 +86,16 @@ describe('Дневник тренировок — режим «Соревнов�
 
   it('legacy-запись с exercises={} (объект, не массив) НЕ роняет дневник при открытии', () => {
     // exercises={} — самый опасный legacy-кейс: truthy, но не итерируемый (крашит .reduce/.forEach)
-    const legacy = { id: 'legacy_2', date: '2025-06-01', duration: 60, overallRPE: 7, recoveryBefore: 5, split: 'fullbody', notes: 'старая запись', exercises: {} } as any;
+    const legacy = {
+      id: 'legacy_2',
+      date: '2025-06-01',
+      duration: 60,
+      overallRPE: 7,
+      recoveryBefore: 5,
+      split: 'fullbody',
+      notes: 'старая запись',
+      exercises: {},
+    } as any;
     const props = { ...baseProps, historyWorkouts: [legacy] as any };
     expect(() => {
       render(<TrainingDiaryHub {...props} initialMode="record" />);

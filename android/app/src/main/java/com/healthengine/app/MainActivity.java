@@ -76,21 +76,32 @@ public class MainActivity extends BridgeActivity {
         try {
             if (intent == null) return;
             if (!WidgetStore.ACTION_OPEN.equals(intent.getAction())) return;
-            String target = intent.getStringExtra(WidgetStore.EXTRA_TARGET);
-            if (target != null && !target.isEmpty()) {
-                WidgetStore.setLaunchTarget(this, target);
-            }
-            // Метаданные тапа по строке «Проведения»: день плана и упражнение.
-            // Сначала чистим прошлые значения, чтобы обычный тап по виджету не
-            // унаследовал день от неразобранного ранее deep link'а.
-            WidgetStore.clearLaunchMeta(this);
-            if (intent.hasExtra(WidgetStore.EXTRA_DAY_INDEX)) {
-                WidgetStore.setLaunchDayIndex(this,
-                        intent.getIntExtra(WidgetStore.EXTRA_DAY_INDEX, -1));
-            }
-            String exercise = intent.getStringExtra(WidgetStore.EXTRA_EXERCISE);
-            if (exercise != null && !exercise.trim().isEmpty()) {
-                WidgetStore.setLaunchExercise(this, exercise.trim());
+            // Атомарно с getLaunchTarget (poll раз в 3 с): JS не должен увидеть
+            // новую цель с уже очищенными/старыми метаданными.
+            synchronized (WidgetStore.class) {
+                String target = intent.getStringExtra(WidgetStore.EXTRA_TARGET);
+                // Метаданные тапа по строке «Проведения»: день плана и упражнение.
+                // Сначала чистим прошлые значения, чтобы обычный тап по виджету не
+                // унаследовал день от неразобранного ранее deep link'а.
+                WidgetStore.clearLaunchMeta(this);
+                if (target != null && !target.isEmpty()) {
+                    WidgetStore.setLaunchTarget(this, target);
+                } else {
+                    WidgetStore.clearLaunchTarget(this);
+                }
+                if (intent.hasExtra(WidgetStore.EXTRA_DAY_INDEX)) {
+                    WidgetStore.setLaunchDayIndex(this,
+                            intent.getIntExtra(WidgetStore.EXTRA_DAY_INDEX, -1));
+                }
+                String exercise = intent.getStringExtra(WidgetStore.EXTRA_EXERCISE);
+                if (exercise != null && !exercise.trim().isEmpty()) {
+                    WidgetStore.setLaunchExercise(this, exercise.trim());
+                }
+                // Период «Итогов» из тапа по W2/W3 (week|7d|month|30d|90d).
+                String period = intent.getStringExtra(WidgetStore.EXTRA_SUMMARY_PERIOD);
+                if (period != null && !period.trim().isEmpty()) {
+                    WidgetStore.setLaunchSummaryPeriod(this, period.trim());
+                }
             }
         } catch (Exception ignored) {}
     }

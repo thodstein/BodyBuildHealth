@@ -7,35 +7,141 @@ import { epley1RM } from '../../../engines/e1rm';
 import { exerciseMatchScore, getAliasesForExercise } from '../../../engines/exercise-aliases';
 import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
 import { LEVEL_VOLUMES } from '../../../engines/training.engine';
+import { measuredSetRir } from '../../../core/rir-honesty';
 import { GRP_RU } from './diary-tokens';
-import type { WorkoutLog } from '../../../core/types';
+import type { StrengthLogEntry, WorkoutLog } from '../../../core/types';
 
 export interface PrevWorkoutData {
   weight: number;
   reps: number;
-  rir: number;
+  /** RIR выбранного подхода последней сессии; `null` — оценку не вводили (не выдумываем 2/0). */
+  rir: number | null;
   date?: string;
 }
 
-/** Лучшая прошлая сессия упражнения (по e1RM) из истории тренировок. */
-export function getPreviousWorkoutData(historyWorkouts: WorkoutLog[], exerciseName: string): PrevWorkoutData | null {
-  let best: { weight: number; reps: number; rir: number; date?: string; e1rm: number } | null = null;
-  for (const wl of historyWorkouts) {
+/** Подход последней сессии упражнения (пономерно) — для колонки «прошлый раз». */
+export interface PrevSessionSet {
+  weight: number;
+  reps: number;
+  rir: number | null;
+  date?: string;
+}
+
+interface PrevSessionLookup {
+  date: string;
+  index: number;
+  sets: PrevSessionSet[];
+}
+
+/**
+ * Подходы ПОСЛЕДНЕЙ сессии с упражнением (самая свежая по дате, при равной
+ * дате — поздняя в массиве). Раньше «прошлый раз» брался как лучший e1RM за всю
+ * историю — подсказка обманывала ожидания. Возвращает подходы выбранной сессии
+ * пономерно, с честным RIR (`null`, если оценку не вводили).
+ */
+function lastSessionSets(historyWorkouts: WorkoutLog[], exerciseName: string): PrevSessionSet[] {
+  const list = Array.isArray(historyWorkouts) ? historyWorkouts : [];
+  const query = String(exerciseName ?? '').trim();
+  if (!query) return [];
+
+  let chosen: PrevSessionLookup | null = null;
+  for (let index = 0; index < list.length; index++) {
+    const wl = list[index] as WorkoutLog | null | undefined;
+    if (!wl || typeof wl !== 'object') continue;
     // legacy-записи могут не иметь exercises или иметь не-массив (например, {}) — не роняем форму
     const wlExercises = Array.isArray(wl.exercises) ? wl.exercises : [];
+    const rawDate = typeof wl.date === 'string' ? wl.date : '';
+    let bestScore = 0;
+    let bestSets: PrevSessionSet[] = [];
+
     for (const ex of wlExercises) {
-      const score = exerciseMatchScore(ex.exerciseName, exerciseName);
-      if (score >= 0.5) {
-        for (const set of ex.sets || []) {
-          const e1rm = epley1RM(set.weight, set.reps);
-          if (!best || e1rm > best.e1rm) {
-            best = { weight: set.weight, reps: set.reps, rir: set.rir || 2, date: wl.date, e1rm };
-          }
-        }
+      if (!ex || typeof ex !== 'object') continue;
+      const exName = typeof ex.exerciseName === 'string' ? ex.exerciseName : '';
+      if (!exName.trim()) continue;
+      const score = exerciseMatchScore(exName, query);
+      if (score < 0.5) continue;
+      const rawSets = Array.isArray((ex as { sets?: unknown }).sets) ? (ex as { sets: unknown[] }).sets : [];
+      const sets: PrevSessionSet[] = [];
+      for (const rawSet of rawSets) {
+        if (!rawSet || typeof rawSet !== 'object') continue;
+        const s = rawSet as { weight?: unknown; reps?: unknown };
+        const weight = Number(s.weight);
+        const reps = Number(s.reps);
+        if (!Number.isFinite(weight) || !Number.isFinite(reps) || weight < 0 || reps <= 0) continue;
+        sets.push({
+          weight,
+          reps,
+          rir: measuredSetRir(rawSet as Parameters<typeof measuredSetRir>[0]),
+          date: rawDate || undefined,
+        });
       }
+      if (sets.length === 0) continue;
+      // Если упражнение встречается в одной тренировке несколько раз — берём самое точное совпадение.
+      if (score > bestScore) {
+        bestScore = score;
+        bestSets = sets;
+      }
+    }
+
+    if (bestSets.length === 0) continue;
+    if (!chosen || rawDate > chosen.date || (rawDate === chosen.date && index > chosen.index)) {
+      chosen = { date: rawDate, index, sets: bestSets };
+    }
+  }
+  return chosen ? chosen.sets : [];
+}
+
+/** Подходы последней сессии с упражнением пономерно (weight, reps, rir, date). */
+export function getPreviousSessionSets(historyWorkouts: WorkoutLog[], exerciseName: string): PrevSessionSet[] {
+  return lastSessionSets(historyWorkouts, exerciseName);
+}
+
+/**
+ * Данные ПОСЛЕДНЕЙ сессии с упражнением: лучший подход внутри неё по e1RM
+ * (не лучший за всю историю). RIR — только реально записанный, иначе `null`.
+ */
+export function getPreviousWorkoutData(historyWorkouts: WorkoutLog[], exerciseName: string): PrevWorkoutData | null {
+  const sets = lastSessionSets(historyWorkouts, exerciseName);
+  let best: { weight: number; reps: number; rir: number | null; date?: string; e1rm: number } | null = null;
+  for (const set of sets) {
+    const e1rm = epley1RM(set.weight, set.reps);
+    if (!best || e1rm > best.e1rm) {
+      best = { weight: set.weight, reps: set.reps, rir: set.rir, date: set.date, e1rm };
     }
   }
   return best ? { weight: best.weight, reps: best.reps, rir: best.rir, date: best.date } : null;
+}
+
+/** Самая свежая тренировка истории по дате (при равной дате — поздняя в массиве). */
+export function getLatestHistoryWorkout(historyWorkouts: WorkoutLog[]): WorkoutLog | null {
+  const list = Array.isArray(historyWorkouts) ? historyWorkouts : [];
+  let chosen: { date: string; index: number; wl: WorkoutLog } | null = null;
+  for (let index = 0; index < list.length; index++) {
+    const wl = list[index] as WorkoutLog | null | undefined;
+    if (!wl || typeof wl !== 'object') continue;
+    const date = typeof wl.date === 'string' ? wl.date : '';
+    if (!chosen || date > chosen.date || (date === chosen.date && index > chosen.index)) {
+      chosen = { date, index, wl };
+    }
+  }
+  return chosen ? chosen.wl : null;
+}
+
+/**
+ * Сериализация подхода формы в формат StrengthLogEntry.
+ * `rir` пишется ТОЛЬКО если реально введён/назначен: пусто (`null`) → поля `rir`
+ * нет + `rirMissing: true` (читатели через `measuredSetRir` увидят `null`, а не
+ * выдуманный «до отказа» ноль). Явный `0` — «до отказа»: сохраняется как `0`,
+ * а RPE нормализуется в 10 (`RIR = 10 − RPE`), иначе старые эвристики прочтут
+ * пару `rir:0 + rpe:7` как RIR 3.
+ */
+export function toStrengthLogSet(
+  base: { weight: number; reps: number; rpe?: number } & Record<string, unknown>,
+  rir: number | null,
+): StrengthLogEntry['sets'][number] {
+  const withRpe = rir === 0 ? { ...base, rpe: 10 } : base;
+  const saved = rir == null ? { ...withRpe, rirMissing: true } : { ...withRpe, rir };
+  return saved as unknown as StrengthLogEntry['sets'][number];
 }
 
 export interface PersonalRecord {
@@ -47,14 +153,21 @@ export interface PersonalRecord {
 /** Личный рекорд (лучший e1RM) по упражнению из истории. */
 export function getPersonalRecord(historyWorkouts: WorkoutLog[], exerciseName: string): PersonalRecord | null {
   let best: { weight: number; reps: number; e1rm: number } | null = null;
-  for (const wl of historyWorkouts) {
+  const list = Array.isArray(historyWorkouts) ? historyWorkouts : [];
+  for (const wl of list) {
+    if (!wl || typeof wl !== 'object') continue;
     for (const ex of Array.isArray(wl.exercises) ? wl.exercises : []) {
-      const score = exerciseMatchScore(ex.exerciseName, exerciseName);
+      if (!ex || typeof ex !== 'object') continue;
+      const score = exerciseMatchScore(String(ex.exerciseName ?? ''), String(exerciseName ?? ''));
       if (score >= 0.5) {
-        for (const set of ex.sets || []) {
-          const e1rm = epley1RM(set.weight, set.reps);
+        for (const set of Array.isArray(ex.sets) ? ex.sets : []) {
+          if (!set || typeof set !== 'object') continue;
+          const weight = Number(set.weight);
+          const reps = Number(set.reps);
+          if (!Number.isFinite(weight) || !Number.isFinite(reps)) continue;
+          const e1rm = epley1RM(weight, reps);
           if (!best || e1rm > best.e1rm) {
-            best = { weight: set.weight, reps: set.reps, e1rm };
+            best = { weight, reps, e1rm };
           }
         }
       }
@@ -130,12 +243,14 @@ export function searchExerciseCatalog(query: string, limit = 8): CatalogEntry[] 
 export interface NewExerciseSeed {
   weight: number;
   reps: number;
-  rir: number;
+  /** RIR последней сессии; `null` — оценки не было, не подставляем 2. */
+  rir: number | null;
 }
 
 /**
  * Стартовые вес/повторы/RIR для ДОБАВЛЯЕМОГО упражнения — из ЕГО истории
  * (не из текущего выбранного: иначе второе упражнение наследовало вес первого).
+ * RIR — только реально записанный в последней сессии, иначе `null`.
  */
 export function seedForNewExercise(
   historyWorkouts: WorkoutLog[],
@@ -146,7 +261,7 @@ export function seedForNewExercise(
   return {
     weight: isBodyweight ? 0 : prev?.weight || 0,
     reps: prev?.reps || 10,
-    rir: prev?.rir ?? 2,
+    rir: prev?.rir ?? null,
   };
 }
 

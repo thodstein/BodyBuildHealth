@@ -9,7 +9,15 @@
 import React from 'react';
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import { searchExerciseCatalog, seedForNewExercise, mrvBaseForLevel, localIsoDate, bestE1rmSeriesForWeek, csvCell, weekdayMon0 } from '../diary-shared';
+import {
+  searchExerciseCatalog,
+  seedForNewExercise,
+  mrvBaseForLevel,
+  localIsoDate,
+  bestE1rmSeriesForWeek,
+  csvCell,
+  weekdayMon0,
+} from '../diary-shared';
 import { QuickEntry } from '../QuickEntry';
 import { DiaryRecordingForm } from '../DiaryRecordingForm';
 import { WorkoutWeekCard } from '../diary-cards';
@@ -21,8 +29,18 @@ import { csvImportParsers } from '../CsvImportTab';
 import { TrainingDiaryHub } from '../TrainingDiaryHub';
 import { MindsetTab } from '../MindsetTab';
 import { MobilityTab } from '../MobilityTab';
-import { loadCheckins, buildPresetProtocol, upsertProtocol, setActiveProtocol } from '../../../../engines/mindset-protocol.engine';
-import { loadMobilityCheckins, buildPresetMobility, upsertMobilityProtocol, setActiveMobility } from '../../../../engines/mobility-protocol.engine';
+import {
+  loadCheckins,
+  buildPresetProtocol,
+  upsertProtocol,
+  setActiveProtocol,
+} from '../../../../engines/mindset-protocol.engine';
+import {
+  loadMobilityCheckins,
+  buildPresetMobility,
+  upsertMobilityProtocol,
+  setActiveMobility,
+} from '../../../../engines/mobility-protocol.engine';
 import type { DiaryHubCtx } from '../diary-hub-context';
 import type { WorkoutLog, StrengthLogEntry } from '../../../core/types';
 
@@ -69,26 +87,26 @@ describe('searchExerciseCatalog — единый поиск форм запис�
     const res = searchExerciseCatalog('жим', 8);
     expect(res.length).toBeGreaterThan(0);
     expect(res.length).toBeLessThanOrEqual(8);
-    expect(res.map(e => (e as { name: string }).name)).toContain('Жим штанги лёжа');
+    expect(res.map((e) => (e as { name: string }).name)).toContain('Жим штанги лёжа');
   });
 
   it('групповая метка «грудь» возвращает группу груди (не пусто)', () => {
     const res = searchExerciseCatalog('Грудь');
     expect(res.length).toBeGreaterThan(0);
-    expect(res.every(e => (e as { group: string }).group === 'chest')).toBe(true);
+    expect(res.every((e) => (e as { group: string }).group === 'chest')).toBe(true);
   });
 
   it('метка «бицепс» маппится на группу arms каталога (не пусто)', () => {
     const res = searchExerciseCatalog('Бицепс');
     expect(res.length).toBeGreaterThan(0);
-    expect(res.every(e => (e as { group: string }).group === 'arms')).toBe(true);
+    expect(res.every((e) => (e as { group: string }).group === 'arms')).toBe(true);
   });
 
   it('метка «ноги» возвращает семейство ног', () => {
     const res = searchExerciseCatalog('Ноги');
     expect(res.length).toBeGreaterThan(0);
     const allowed = new Set(['legs', 'quads', 'hamstrings', 'glutes', 'calves']);
-    expect(res.every(e => allowed.has((e as { group: string }).group))).toBe(true);
+    expect(res.every((e) => allowed.has((e as { group: string }).group))).toBe(true);
   });
 });
 
@@ -103,7 +121,11 @@ describe('seedForNewExercise — сид из истории ДОБАВЛЯЕМО
   it('собственный вес → 0, неизвестное упражнение → дефолты', () => {
     const history = mkHistory();
     expect(seedForNewExercise(history, 'Подтягивания', true).weight).toBe(0);
-    expect(seedForNewExercise(history, 'Несуществующее упражнение', false)).toMatchObject({ weight: 0, reps: 10, rir: 2 });
+    expect(seedForNewExercise(history, 'Несуществующее упражнение', false)).toMatchObject({
+      weight: 0,
+      reps: 10,
+      rir: null,
+    });
   });
 });
 
@@ -221,29 +243,37 @@ describe('TrainingCalendarTab — ручные отметки', () => {
   });
 });
 
-describe('Warmup/Cooldown — PRO-хуки при живых записях', () => {  it('разминка: статы, heatmap и фут 48px', () => {
-    localStorage.setItem('he_warmup_diary', JSON.stringify([
-      { id: 'w1', date: '2026-09-06', done: true, quality: 4, doneItems: 3, totalItems: 4 },
-      { id: 'w2', date: '2026-09-07', done: true, quality: 5, doneItems: 4, totalItems: 4 },
-      { id: 'w3', date: '2026-09-08', done: false, quality: null, skippedReason: 'спешка' },
-    ]));
+describe('Warmup/Cooldown — PRO-хуки при живых записях', () => {
+  it('разминка: статы, heatmap и фут 48px', () => {
+    localStorage.setItem(
+      'he_warmup_diary',
+      JSON.stringify([
+        { id: 'w1', date: '2026-09-06', done: true, quality: 4, doneItems: 3, totalItems: 4 },
+        { id: 'w2', date: '2026-09-07', done: true, quality: 5, doneItems: 4, totalItems: 4 },
+        { id: 'w3', date: '2026-09-08', done: false, quality: null, skippedReason: 'спешка' },
+      ]),
+    );
     const { container } = render(<WarmupDiaryView historyWorkouts={[]} />);
     expect(container.querySelector('.wu-stats')).toBeTruthy();
     expect(container.querySelector('.wu-heat')).toBeTruthy();
     expect(container.querySelector('.wu-foot')).toBeTruthy();
   });
   it('заминка: статы и фут 48px', () => {
-    localStorage.setItem('he_cooldown_diary', JSON.stringify([
-      { id: 'c1', date: '2026-09-06', done: true, quality: 4, doneItems: 2, totalItems: 3 },
-      { id: 'c2', date: '2026-09-07', done: true, quality: 5, doneItems: 3, totalItems: 3 },
-    ]));
+    localStorage.setItem(
+      'he_cooldown_diary',
+      JSON.stringify([
+        { id: 'c1', date: '2026-09-06', done: true, quality: 4, doneItems: 2, totalItems: 3 },
+        { id: 'c2', date: '2026-09-07', done: true, quality: 5, doneItems: 3, totalItems: 3 },
+      ]),
+    );
     const { container } = render(<CooldownDiaryView />);
     expect(container.querySelector('.cd-stats')).toBeTruthy();
     expect(container.querySelector('.cd-foot')).toBeTruthy();
   });
 });
 
-describe('Ритуалы — чек-ины датируются ЛОКАЛЬНЫМ днём', () => {  // Инстант, где UTC-дата (09-08) и локальная (09-09, UTC+10) расходятся:
+describe('Ритуалы — чек-ины датируются ЛОКАЛЬНЫМ днём', () => {
+  // Инстант, где UTC-дата (09-08) и локальная (09-09, UTC+10) расходятся:
   // старый toISOString-код клал чек-ин на вчера.
   const PINNED = new Date('2026-09-08T21:30:00Z');
   const mkHub = (historyWorkouts: unknown[] = []) => ({ historyWorkouts }) as unknown as DiaryHubCtx;
@@ -280,7 +310,8 @@ describe('Ритуалы — чек-ины датируются ЛОКАЛЬНЫ
   });
 });
 
-describe('csvCell — гашение формульных инъекций', () => {  it('=,+,-,@ в начале гасятся апострофом', () => {
+describe('csvCell — гашение формульных инъекций', () => {
+  it('=,+,-,@ в начале гасятся апострофом', () => {
     expect(csvCell('=cmd|xxx')).toBe("'=cmd|xxx");
     expect(csvCell('+1+1')).toBe("'+1+1");
     expect(csvCell('-2+3')).toBe("'-2+3");
@@ -297,11 +328,34 @@ describe('csvCell — гашение формульных инъекций', () 
 describe('DiaryProgressView — PRO-хуки', () => {
   it('замеры, история и рекорды с хуками', () => {
     const hub = {
-      measurements: [{ date: '2026-09-08', weightKg: 80, waistCm: 85, chestCm: 100, armLeftCm: 38, armRightCm: 38, thighLeftCm: 60, thighRightCm: 60 }],
+      measurements: [
+        {
+          date: '2026-09-08',
+          weightKg: 80,
+          waistCm: 85,
+          chestCm: 100,
+          armLeftCm: 38,
+          armRightCm: 38,
+          thighLeftCm: 60,
+          thighRightCm: 60,
+        },
+      ],
       setMeasurements: () => {},
-      mWeight: 80, setMWeight: () => {}, mWaist: 85, setMWaist: () => {}, mChest: 100, setMChest: () => {},
-      mArm: 38, setMArm: () => {}, mThigh: 60, setMThigh: () => {}, mDate: '2026-09-08', setMDate: () => {},
-      saveMeasurementHandler: () => {}, measureAnalytics: null, repData: null,
+      mWeight: 80,
+      setMWeight: () => {},
+      mWaist: 85,
+      setMWaist: () => {},
+      mChest: 100,
+      setMChest: () => {},
+      mArm: 38,
+      setMArm: () => {},
+      mThigh: 60,
+      setMThigh: () => {},
+      mDate: '2026-09-08',
+      setMDate: () => {},
+      saveMeasurementHandler: () => {},
+      measureAnalytics: null,
+      repData: null,
       historyWorkouts: [mkHistory()[0], { ...mkHistory()[0], id: 'w2', date: '2026-09-03' }],
     };
     const { container } = render(<DiaryProgressView hub={hub as never} />);
@@ -327,19 +381,26 @@ describe('weekdayMon0 — день недели по локальному кал
 
 describe('csvImportParsers — без потерь и мусора', () => {
   it('hevy: вес 0 (свой вес) сохраняется, пустые поля — пусто, а не undefined', () => {
-    const out = csvImportParsers.parseHevy(JSON.stringify([
-      { start_time: '2026-09-08T10:00:00Z', exercises: [{ title: 'Подтягивания', sets: [{ weight_kg: 0, reps: 10 }] }] },
-    ]));
+    const out = csvImportParsers.parseHevy(
+      JSON.stringify([
+        {
+          start_time: '2026-09-08T10:00:00Z',
+          exercises: [{ title: 'Подтягивания', sets: [{ weight_kg: 0, reps: 10 }] }],
+        },
+      ]),
+    );
     const row = out.split('\n')[1];
     expect(row).toContain(',0,10,');
     expect(out).not.toContain('undefined');
   });
   it('strong/mesomorph: 0 и пропуски без undefined', () => {
-    const s = csvImportParsers.parseStrong(JSON.stringify([
-      { Date: '2026-09-08', Exercises: [{ Name: 'Жим', Sets: [{ WeightKg: 0, Reps: 5 }] }] },
-    ]));
+    const s = csvImportParsers.parseStrong(
+      JSON.stringify([{ Date: '2026-09-08', Exercises: [{ Name: 'Жим', Sets: [{ WeightKg: 0, Reps: 5 }] }] }]),
+    );
     expect(s.split('\n')[1]).toContain(',0,5,');
-    const m = csvImportParsers.parseMesomorph(JSON.stringify({ date: '2026-09-08', exercises: [{ name: 'Тяга', sets: [{ weight: 60 }] }] }));
+    const m = csvImportParsers.parseMesomorph(
+      JSON.stringify({ date: '2026-09-08', exercises: [{ name: 'Тяга', sets: [{ weight: 60 }] }] }),
+    );
     expect(m).not.toContain('undefined');
   });
   it('csvName: запятая в названии — в кавычки', () => {
@@ -348,7 +409,8 @@ describe('csvImportParsers — без потерь и мусора', () => {
   });
 });
 
-describe('DiaryHistoryView — главная карточка истории', () => {  it('history-режим хаба рендерит th-main со статой', async () => {
+describe('DiaryHistoryView — главная карточка истории', () => {
+  it('history-режим хаба рендерит th-main со статой', async () => {
     const { TrainingDiaryHub } = await import('../TrainingDiaryHub');
     const w1 = mkHistory()[0];
     const w2 = { ...w1, id: 'w2', date: '2026-09-03' };
@@ -357,7 +419,17 @@ describe('DiaryHistoryView — главная карточка истории', 
         initialMode="history"
         diary={{ checkProgressionAlerts: async () => [] } as never}
         diaryStats={[]}
-        diaryProgress={[{ week: 36, year: 2026, totalVolume: 5000, workoutCount: 2, compoundWorkouts: 2, isolationWorkouts: 0, total1RM: 100 }]}
+        diaryProgress={[
+          {
+            week: 36,
+            year: 2026,
+            totalVolume: 5000,
+            workoutCount: 2,
+            compoundWorkouts: 2,
+            isolationWorkouts: 0,
+            total1RM: 100,
+          },
+        ]}
         historyWorkouts={[w1, w2] as never}
         macrocycle={null}
         selectedWeek={1}
@@ -386,7 +458,17 @@ describe('DiaryHistoryView — главная карточка истории', 
         initialMode="history"
         diary={{ checkProgressionAlerts: async () => [] } as never}
         diaryStats={[]}
-        diaryProgress={[{ week: 36, year: 2026, totalVolume: 5000, workoutCount: 2, compoundWorkouts: 2, isolationWorkouts: 0, total1RM: 100 }]}
+        diaryProgress={[
+          {
+            week: 36,
+            year: 2026,
+            totalVolume: 5000,
+            workoutCount: 2,
+            compoundWorkouts: 2,
+            isolationWorkouts: 0,
+            total1RM: 100,
+          },
+        ]}
         historyWorkouts={[w1, w2] as never}
         macrocycle={null}
         selectedWeek={1}
@@ -420,7 +502,17 @@ describe('DiarySubnav — сквозная навигация по 10 разде
       <TrainingDiaryHub
         diary={{ checkProgressionAlerts: async () => [] } as never}
         diaryStats={[]}
-        diaryProgress={[{ week: 36, year: 2026, totalVolume: 5000, workoutCount: 2, compoundWorkouts: 2, isolationWorkouts: 0, total1RM: 100 }]}
+        diaryProgress={[
+          {
+            week: 36,
+            year: 2026,
+            totalVolume: 5000,
+            workoutCount: 2,
+            compoundWorkouts: 2,
+            isolationWorkouts: 0,
+            total1RM: 100,
+          },
+        ]}
         historyWorkouts={[w1, { ...w1, id: 'w2', date: '2026-09-03' }] as never}
         macrocycle={null}
         selectedWeek={1}
@@ -438,28 +530,32 @@ describe('DiarySubnav — сквозная навигация по 10 разде
     );
   };
 
-  it('все 10 кнопок на месте', () => {
+  it('все 5 кнопок верхнего уровня на месте', () => {
     renderHub();
-    for (const label of ['📓 Запись', '📜 История', '📏 Прогресс', '📈 Анализ', '🧘 Ритуалы', '📊 Фидбек', '⭐ Мои', '🏁 Соревн.', '💡 Рекоменд.', '🛠 Инструменты']) {
+    for (const label of ['📓 Сегодня', '📜 История', '📊 Итоги', '📏 Прогресс', '⋯ Ещё']) {
       expect(screen.getByRole('button', { name: label })).toBeTruthy();
     }
   });
 
-  it('переходы работают, subnav не пропадает, актив подсвечен', () => {
+  it('переходы работают, subnav не пропадает, актив подсвечен; глубокие разделы — в «Ещё»', () => {
     renderHub();
     fireEvent.click(screen.getByRole('button', { name: '📜 История' }));
     expect(screen.getByText('📜 История тренировок')).toBeTruthy();
     expect(document.querySelector('.td-subnav')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '📜 История' }).getAttribute('data-active')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: '📏 Прогресс' }));
     expect(screen.getByText('📏 Замеры тела')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '📈 Анализ' }));
+    fireEvent.click(screen.getByRole('button', { name: '⋯ Ещё' }));
+    expect(screen.getByText('Ещё разделы дневника')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /📈 Аналитика/ }));
     expect(screen.getByText('Объём/7 дн.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '🧘 Ритуалы' }));
+    fireEvent.click(screen.getByRole('button', { name: '⋯ Ещё' }));
+    fireEvent.click(screen.getByRole('button', { name: /🧘 Ритуалы/ }));
     expect(screen.getByText('Протокол ещё не собран')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '🛠 Инструменты' }));
+    fireEvent.click(screen.getByRole('button', { name: '⋯ Ещё' }));
+    fireEvent.click(screen.getByRole('button', { name: /🛠 Инструменты/ }));
     expect(screen.getByText('📥 Экспорт CSV')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '🛠 Инструменты' }).getAttribute('data-active')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: '📓 Запись' }));
+    fireEvent.click(screen.getByRole('button', { name: '📓 Сегодня' }));
     expect(screen.getByText('⚡ Быстро')).toBeTruthy();
   });
 });

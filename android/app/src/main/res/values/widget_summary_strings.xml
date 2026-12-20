@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Строки и служебные цвета виджетов «Итоги» (W2), «Серия» (W3), «Рекорд» (W4)
+    и их конфигурации. Все имена с префиксом widget_summary_*; EN-версия —
+    values-en/widget_summary_strings.xml с теми же именами.
+-->
+<resources>
+    <!-- Служебные цвета, которых нет в общих токенах widget_colors.xml -->
+    <color name="widget_summary_track">#24405F</color>
+    <color name="widget_summary_surface">#141417</color>
+
+    <!-- Лейблы/описания для лаунчера и манифеста -->
+    <string name="widget_summary_label">HE · Итоги</string>
+    <string name="widget_summary_desc">Итоги тренировок: неделя, тоннаж, подходы, рекорд недели</string>
+    <string name="widget_summary_streak_label">HE · Серия</string>
+    <string name="widget_summary_streak_desc">Серия тренировок, цель недели и активность за 8 недель</string>
+    <string name="widget_summary_record_label">HE · Рекорд</string>
+    <string name="widget_summary_record_desc">Лучший e1RM, лучший подход и динамика выбранного упражнения</string>
+
+    <!-- Заголовки и общие подписи -->
+    <string name="widget_summary_title">HE · ИТОГИ</string>
+    <string name="widget_summary_streak_title">HE · СЕРИЯ</string>
+    <string name="widget_summary_record_title">HE · РЕКОРД</string>
+    <string name="widget_summary_updated_fmt">обновлено %1$s</string>
+    <string name="widget_summary_dash">—</string>
+    <string name="widget_summary_empty">Пока нет данных — запишите тренировку</string>
+    <string name="widget_summary_empty_short">Пока нет данных</string>
+    <string name="widget_summary_empty_hint">запишите тренировку</string>
+    <string name="widget_summary_no_pr">Пока нет рекордов</string>
+
+    <!-- Полоса дней -->
+    <string name="widget_summary_today_marker">сегодня · %1$s</string>
+    <string name="widget_summary_wd_mon">Пн</string>
+    <string name="widget_summary_wd_tue">Вт</string>
+    <string name="widget_summary_wd_wed">Ср</string>
+    <string name="widget_summary_wd_thu">Чт</string>
+    <string name="widget_summary_wd_fri">Пт</string>
+    <string name="widget_summary_wd_sat">Сб</string>
+    <string name="widget_summary_wd_sun">Вс</string>
+    <string name="widget_summary_day_cd">%1$s: %2$s</string>
+    <string name="widget_summary_trained_word">тренировка</string>
+    <string name="widget_summary_no_training_word">без тренировки</string>
+
+    <!-- Метрики и периоды -->
+    <string name="widget_summary_period_caption">%1$s · %2$s</string>
+    <string name="widget_summary_period_week">Неделя</string>
+    <string name="widget_summary_period_7d">7 дней</string>
+    <string name="widget_summary_period_month">Месяц</string>
+    <string name="widget_summary_period_30d">30 дней</string>
+    <string name="widget_summary_period_90d">90 дней</string>
+    <string name="widget_summary_metric_sessions">Тренировки</string>
+    <string name="widget_summary_metric_volume">Тоннаж</string>
+    <string name="widget_summary_metric_sets">Подходы</string>
+    <string name="widget_summary_unit_sessions">тренировки</string>
+    <string name="widget_summary_unit_volume">тоннаж</string>
+    <string name="widget_summary_unit_sets">подходы</string>
+    <string name="widget_summary_sessions_goal">%1$d/%2$d</string>
+    <string name="widget_summary_volume_kg">%1$s кг</string>
+    <string name="widget_summary_volume_t">%1$s т</string>
+
+    <!-- Дельта к прошлому окну -->
+    <string name="widget_summary_delta_up">+%1$d%% к прошлому</string>
+    <string name="widget_summary_delta_down">-%1$d%% к прошлому</string>
+    <string name="widget_summary_delta_same">= без изменений</string>
+    <string name="widget_summary_delta_no_base">нет базы для сравнения</string>
+    <string name="widget_summary_delta_no_data">нет данных</string>
+
+    <!-- Итоги: серия, рекорд недели, TalkBack -->
+    <string name="widget_summary_streak_fmt">🔥 %1$d нед</string>
+    <string name="widget_summary_streak_zero">0 нед</string>
+    <string name="widget_summary_pr_named">🏆 %1$s · %2$s</string>
+    <string name="widget_summary_pr_text">🏆 %1$s</string>
+    <string name="widget_summary_cd">Итоги тренировок: %1$s, %2$s — %3$s, %4$s, %5$s</string>
+
+    <!-- Серия -->
+    <string name="widget_summary_streak_goal_fmt">%1$d из %2$d трен.</string>
+    <string name="widget_summary_streak_goal_plain">%1$d трен. · цель не задана</string>
+    <string name="widget_summary_streak_week_fmt">%1$d трен. · %2$d отд.</string>
+    <string name="widget_summary_streak_week_plain">%1$d трен.</string>
+    <string name="widget_summary_streak_dot_cd">Неделя %1$d из 8: %2$d трен.</string>
+    <string name="widget_summary_streak_dot_empty_cd">Неделя %1$d из 8: нет тренировок</string>
+    <string name="widget_summary_streak_root_cd">Серия: %1$s, %2$s</string>
+
+    <!-- Рекорд -->
+    <string name="widget_summary_rec_e1rm_label">e1RM</string>
+    <string name="widget_summary_rec_best_label">лучший</string>
+    <string name="widget_summary_rec_last_label">последний</string>
+    <string name="widget_summary_rec_dash">—</string>
+    <string name="widget_summary_rec_kg">%1$s кг</string>
+    <string name="widget_summary_rec_last_fmt">%1$s · %2$s</string>
+    <string name="widget_summary_rec_delta_fmt">%1$s кг за 4 нед</string>
+    <string name="widget_summary_rec_no_base">нет базы</string>
+    <string name="widget_summary_record_cd">Рекорд: %1$s, e1RM %2$s, лучший %3$s, последний %4$s, %5$s</string>
+
+    <!-- Конфигурация экземпляра (WidgetSummaryConfigActivity) -->
+    <string name="widget_summary_cfg_title">Настройка виджета</string>
+    <string name="widget_summary_cfg_title_summary">Настройка виджета «Итоги»</string>
+    <string name="widget_summary_cfg_title_record">Настройка виджета «Рекорд»</string>
+    <string name="widget_summary_cfg_title_streak">Настройка виджета «Серия»</string>
+    <string name="widget_summary_cfg_metric">Метрика</string>
+    <string name="widget_summary_cfg_period">Период</string>
+    <string name="widget_summary_cfg_exercise">Упражнение</string>
+    <string name="widget_summary_cfg_exercise_empty">Пока нет данных об упражнениях — запишите первую тренировку, затем вернитесь к настройке виджета.</string>
+    <string name="widget_summary_cfg_streak_hint">Цель тренировок в неделю берётся из профиля приложения. Серия считается по неделям с выполненной целью; дни отдыха её не обнуляют.</string>
+    <string name="widget_summary_cfg_cancel">Отмена</string>
+    <string name="widget_summary_cfg_save">Сохранить</string>
+    <string name="widget_summary_cfg_ready">Готово</string>
+    <string name="widget_summary_cfg_selected">выбрано</string>
+    <string name="widget_summary_cfg_metric_cd">Метрика: %1$s</string>
+    <string name="widget_summary_cfg_period_cd">Период: %1$s</string>
+    <string name="widget_summary_cfg_exercise_cd">Упражнение: %1$s</string>
+    <string name="widget_summary_cfg_save_cd">Сохранить настройки виджета</string>
+    <string name="widget_summary_cfg_cancel_cd">Отмена, закрыть без изменений</string>
+    <string name="widget_summary_cfg_ready_cd">Готово, закрыть настройку</string>
+    <string name="widget_summary_cfg_unknown">Виджет не найден. Откройте настройку из лаунчера ещё раз.</string>
+</resources>

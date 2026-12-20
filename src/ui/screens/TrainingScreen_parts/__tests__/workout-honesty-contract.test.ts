@@ -48,7 +48,9 @@ describe('SessionPlayer: быстрый ввод и пульт', () => {
   it('завершение гасит все таймеры', () => {
     const i = player.indexOf('const finish = (): boolean => {');
     expect(i).toBeGreaterThan(0);
-    const body = player.slice(i, i + 1400);
+    // Окно захватывает весь finish(): после фиксов отката записи (секундомер/пауза/
+    // межподходный таймер) остановка таймеров уехала дальше 1400 символов.
+    const body = player.slice(i, i + 2800);
     expect(body).toContain('setSessionTimerRunning(false)');
     expect(body).toContain('setTimerRunning(false)');
     expect(body).toContain('setInterExTimerRunning(false)');

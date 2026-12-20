@@ -19,6 +19,8 @@ import {
   writeSessionClock,
 } from '../../core/session-clock-store';
 import { activeGymProfile, weightStepForExercise } from '../../engines/gym-profile.engine';
+import { epley1RM } from '../../engines/e1rm';
+import { loadTrainingProfile } from '../screens/TrainingScreen_parts/training-profile';
 import { onPlRuntimeSaved, readPlRuntime, type PlRuntimeLike } from '../../core/pl-runtime-events';
 import {
   getWorkoutStats,
@@ -65,9 +67,15 @@ import {
   syncCalendarWidget,
   syncNotesWidget,
   syncWorkoutWidget,
+  syncSummaryWidget,
   drainWidgetQueue,
   ackWorkoutQueue,
   type NotesWidgetSnapshot,
+  type SummaryWidgetDay,
+  type SummaryWidgetExercise,
+  type SummaryWidgetPr,
+  type SummaryWidgetSnapshot,
+  type SummaryWidgetWeek,
   type QueuedItem,
   type WorkoutWidgetCurrent,
   type WorkoutWidgetExercise,
@@ -3875,6 +3883,349 @@ function mergeWidgetSyncResult(total: WidgetSyncResult, pass: WidgetSyncResult):
   };
 }
 
+/**
+ * Цель недели по тренировкам для «Итогов»/«Серии» — тот же источник, что у
+ * хаба дневника (`useTrainingProfile().daysPerWeek` → `DiarySummaryHub`):
+ * 0 — цель не задана (серия и «N/цель» считаются только по факту, без
+ * выдуманного фолбэка); 1..7 — цель из профиля тренировок.
+ */
+function summaryWeeklyGoal(): number {
+  const raw = safe(() => Number(loadTrainingProfile()?.daysPerWeek), 0);
+  if (!Number.isFinite(raw) || raw <= 0) return 0;
+  return Math.max(1, Math.min(7, Math.round(raw)));
+}
+
+function fmtSummarySet(weight: number, reps: number): string {
+  const w = Math.max(0, Number(weight) || 0);
+  const r = Math.max(0, Math.round(Number(reps) || 0));
+  if (w > 0 && r > 0) return `${Math.round(w * 10) / 10}×${r}`;
+  if (r > 0) return `свой вес × ${r}`;
+  if (w > 0) return `${Math.round(w * 10) / 10} кг`;
+  return '—';
+}
+
+/**
+ * Снапшот `summary_json` для home-виджетов W2–W4 («Итоги», «Серия», «Рекорд»).
+ * Источник — `loadSessions()` (тот же журнал, что у виджетов «Тренировка»/
+ * «Проведение»/«Комплаенс»); 90 дней и 12 недель, локальные ISO-даты,
+ * разминочные подходы исключены из рабочего объёма/e1RM/PR. Ничего не
+ * выдумывает: нет подходов — 0/пустые поля, дельта null без базы.
+ */
+export function collectSummary(): SummaryWidgetSnapshot {
+  const today = todayLocalISO();
+  const sessions = safe(() => loadSessions(), [] as WorkoutSession[]);
+  const list = (Array.isArray(sessions) ? sessions : []).filter(
+    (s): s is WorkoutSession => !!s && typeof s === 'object',
+  );
+  const dateOf = (s: WorkoutSession): string => String((s as { date?: unknown }).date ?? '').slice(0, 10);
+
+  const byDay = new Map<string, { sessions: number; sets: number; volumeKg: number; durationMin: number }>();
+  const perSession: { date: string; sets: number; volumeKg: number; durationMin: number }[] = [];
+
+  type ExStat = {
+    bestE1rm: number;
+    bestSetWeight: number;
+    bestSetReps: number;
+    bestWeight: number;
+    bestReps: number;
+    lastDate: string;
+    lastWeight: number;
+    lastReps: number;
+    recentBest: number;
+    prevBest: number;
+    totalSets: number;
+  };
+  const exMap = new Map<string, ExStat>();
+  const curWeekBest = new Map<string, { e1rm: number; weight: number; reps: number }>();
+  const beforeWeekBest = new Map<string, number>();
+  const prsRaw: SummaryWidgetPr[] = [];
+  const curMon = mondayOfIso(today) || today;
+  const recentFrom = addDaysIso(today, -27);
+  const prevFrom = addDaysIso(today, -55);
+  const prevTo = addDaysIso(today, -28);
+
+  for (const s of list) {
+    const date = dateOf(s);
+    if (!isIsoDate(date)) continue;
+    let sSets = 0;
+    let sVolume = 0;
+    const exercises = Array.isArray((s as { exercises?: unknown }).exercises)
+      ? (s as { exercises: WorkoutSession['exercises'] }).exercises
+      : [];
+    for (const ex of exercises) {
+      const exName = String((ex as { exerciseName?: unknown })?.exerciseName ?? '')
+        .trim()
+        .slice(0, 60);
+      const rawSets = Array.isArray((ex as { sets?: unknown })?.sets)
+        ? (ex as { sets: WorkoutSession['exercises'][number]['sets'] }).sets
+        : [];
+      let exBest = 0;
+      let exBestW = 0;
+      let exBestR = 0;
+      let exBestWeight = 0;
+      let exBestReps = 0;
+      let exLastW = 0;
+      let exLastR = 0;
+      let exSets = 0;
+      let hasSet = false;
+      for (const st of rawSets) {
+        const set = st as {
+          weightKg?: unknown;
+          reps?: unknown;
+          setType?: unknown;
+          isPR?: unknown;
+        };
+        if (String(set?.setType ?? '') === 'warmup') continue;
+        const w = Math.max(0, Number(set?.weightKg) || 0);
+        const r = Math.max(0, Number(set?.reps) || 0);
+        if (w <= 0 && r <= 0) continue;
+        exSets += 1;
+        exLastW = w;
+        exLastR = r;
+        hasSet = true;
+        sSets += 1;
+        sVolume += w * r;
+        if (w > exBestWeight) exBestWeight = w;
+        if (r > exBestReps) exBestReps = r;
+        const e1 = w > 0 && r > 0 ? epley1RM(w, r) : 0;
+        if (e1 > exBest || (e1 === exBest && e1 > 0 && w > exBestW)) {
+          exBest = e1;
+          exBestW = w;
+          exBestR = r;
+        } else if (e1 === 0 && r > exBestR) {
+          exBestW = w;
+          exBestR = r;
+        }
+        if (exName && set?.isPR === true) {
+          const value = w > 0 && r > 0 ? e1 : w > 0 ? w : r;
+          prsRaw.push({
+            exercise: exName,
+            date,
+            type: w > 0 && r > 0 ? 'e1rm' : w > 0 ? 'weight' : 'reps',
+            weight: Math.round(w * 10) / 10,
+            reps: r,
+            value: Math.round(value * 10) / 10,
+          });
+        }
+      }
+      if (!exName || !hasSet) continue;
+      let stat = exMap.get(exName);
+      if (!stat) {
+        stat = {
+          bestE1rm: 0,
+          bestSetWeight: 0,
+          bestSetReps: 0,
+          bestWeight: 0,
+          bestReps: 0,
+          lastDate: '',
+          lastWeight: 0,
+          lastReps: 0,
+          recentBest: 0,
+          prevBest: 0,
+          totalSets: 0,
+        };
+        exMap.set(exName, stat);
+      }
+      if (exBest > stat.bestE1rm || (exBest === stat.bestE1rm && exBest > 0 && exBestW > stat.bestSetWeight)) {
+        stat.bestE1rm = exBest;
+        stat.bestSetWeight = exBestW;
+        stat.bestSetReps = exBestR;
+      } else if (exBest === 0 && exBestR > stat.bestSetReps) {
+        stat.bestSetWeight = exBestW;
+        stat.bestSetReps = exBestR;
+      }
+      if (exBestWeight > stat.bestWeight) stat.bestWeight = exBestWeight;
+      if (exBestReps > stat.bestReps) stat.bestReps = exBestReps;
+      stat.totalSets += exSets;
+      if (date >= stat.lastDate) {
+        stat.lastDate = date;
+        stat.lastWeight = exLastW;
+        stat.lastReps = exLastR;
+      }
+      if (exBest > 0) {
+        if (date >= recentFrom && date <= today && exBest > stat.recentBest) stat.recentBest = exBest;
+        if (date >= prevFrom && date <= prevTo && exBest > stat.prevBest) stat.prevBest = exBest;
+        if (date >= curMon && date <= today) {
+          const prev = curWeekBest.get(exName);
+          if (!prev || exBest > prev.e1rm) {
+            curWeekBest.set(exName, { e1rm: exBest, weight: exBestW, reps: exBestR });
+          }
+        } else if (date < curMon) {
+          beforeWeekBest.set(exName, Math.max(beforeWeekBest.get(exName) || 0, exBest));
+        }
+      }
+    }
+    const durationMin = Math.max(0, Math.round(Number((s as { durationMin?: unknown }).durationMin) || 0));
+    const setsRounded = Math.max(0, Math.round(sSets));
+    const volRounded = Math.max(0, Math.round(sVolume));
+    perSession.push({ date, sets: setsRounded, volumeKg: volRounded, durationMin });
+    const agg = byDay.get(date) || { sessions: 0, sets: 0, volumeKg: 0, durationMin: 0 };
+    agg.sessions += 1;
+    agg.sets += setsRounded;
+    agg.volumeKg += volRounded;
+    agg.durationMin += durationMin;
+    byDay.set(date, agg);
+  }
+
+  const days: SummaryWidgetDay[] = [];
+  for (let i = 89; i >= 0; i -= 1) {
+    const d = addDaysIso(today, -i);
+    const a = byDay.get(d);
+    days.push({
+      date: d,
+      sessions: a?.sessions ?? 0,
+      sets: a?.sets ?? 0,
+      volumeKg: a?.volumeKg ?? 0,
+      durationMin: a?.durationMin ?? 0,
+    });
+  }
+
+  const weeks: SummaryWidgetWeek[] = [];
+  for (let i = 11; i >= 0; i -= 1) {
+    const start = addDaysIso(curMon, -i * 7);
+    let sessions = 0;
+    let sets = 0;
+    let volumeKg = 0;
+    let durationMin = 0;
+    for (let d = 0; d < 7; d += 1) {
+      const a = byDay.get(addDaysIso(start, d));
+      if (!a) continue;
+      sessions += a.sessions;
+      sets += a.sets;
+      volumeKg += a.volumeKg;
+      durationMin += a.durationMin;
+    }
+    weeks.push({ start, sessions, sets, volumeKg, durationMin });
+  }
+
+  const goal = summaryWeeklyGoal();
+  const countByWeek = new Map<string, number>();
+  for (const p of perSession) {
+    const ws = mondayOfIso(p.date);
+    if (!ws) continue;
+    countByWeek.set(ws, (countByWeek.get(ws) || 0) + 1);
+  }
+  const need = Math.max(1, goal);
+  const qualifies = (ws: string) => (countByWeek.get(ws) || 0) >= need;
+  let streakWeeks = 0;
+  if (qualifies(curMon)) {
+    let cur = curMon;
+    while (qualifies(cur) && streakWeeks < 520) {
+      streakWeeks += 1;
+      cur = addDaysIso(cur, -7);
+    }
+  } else {
+    let cur = addDaysIso(curMon, -7);
+    while (qualifies(cur) && streakWeeks < 520) {
+      streakWeeks += 1;
+      cur = addDaysIso(cur, -7);
+    }
+  }
+
+  // Дни отдыха считаем только по завершённым дням (пн..вчера): сегодняшний день
+  // ещё идёт и не может быть «отдыхом» до его окончания (утром в пн — 0, не 1).
+  const trainedBeforeToday = new Set<string>();
+  for (const p of perSession) {
+    if (p.date >= curMon && p.date < today) trainedBeforeToday.add(p.date);
+  }
+  let completedDays = 0;
+  for (let i = 0; i < 7; i += 1) {
+    if (addDaysIso(curMon, i) < today) completedDays += 1;
+  }
+  const restDaysThisWeek = Math.max(0, Math.min(completedDays, completedDays - trainedBeforeToday.size));
+
+  const sorted = Array.from(exMap.entries()).sort((a, b) => {
+    const [na, sa] = a;
+    const [nb, sb] = b;
+    if (sb.lastDate !== sa.lastDate) return sb.lastDate.localeCompare(sa.lastDate);
+    if (sb.totalSets !== sa.totalSets) return sb.totalSets - sa.totalSets;
+    return na.localeCompare(nb);
+  });
+  const exerciseOrder = sorted.slice(0, 40).map(([name]) => name);
+  const exercises: Record<string, SummaryWidgetExercise> = {};
+  for (const [name, stat] of sorted.slice(0, 40)) {
+    const bestSet =
+      stat.bestSetReps > 0 || stat.bestSetWeight > 0 ? fmtSummarySet(stat.bestSetWeight, stat.bestSetReps) : '—';
+    const delta =
+      stat.prevBest > 0 && stat.recentBest > 0 ? Math.round((stat.recentBest - stat.prevBest) * 10) / 10 : null;
+    exercises[name] = {
+      bestE1rm: Math.round(stat.bestE1rm * 10) / 10,
+      bestWeight: Math.round(stat.bestWeight * 10) / 10,
+      bestSet,
+      lastDate: stat.lastDate,
+      lastSet: stat.lastDate ? fmtSummarySet(stat.lastWeight, stat.lastReps) : '',
+      delta4wKg: delta,
+    };
+  }
+
+  const prsSeen = new Set<string>();
+  const prs = prsRaw
+    .slice()
+    .sort((a, b) => b.date.localeCompare(a.date) || b.value - a.value)
+    .filter((p) => {
+      const key = `${p.exercise}|${p.date}|${p.type}|${p.weight}|${p.reps}`;
+      if (prsSeen.has(key)) return false;
+      prsSeen.add(key);
+      return true;
+    })
+    .slice(0, 5);
+
+  let weekPr: SummaryWidgetSnapshot['weekPr'] = null;
+  for (const [name, cur] of curWeekBest) {
+    const prev = beforeWeekBest.get(name) || 0;
+    if (!(prev > 0) || !(cur.e1rm > prev + 0.01)) continue;
+    const deltaKg = Math.round((cur.e1rm - prev) * 10) / 10;
+    if (!weekPr || deltaKg > weekPr.deltaKg) {
+      weekPr = {
+        exercise: name,
+        text: `${fmtSummarySet(cur.weight, cur.reps)} · e1RM ${Math.round(cur.e1rm * 10) / 10}`,
+        deltaKg,
+      };
+    }
+  }
+
+  return {
+    version: 1,
+    updatedAt: Date.now(),
+    goalSessionsPerWeek: Math.max(0, Math.min(7, goal)),
+    streakWeeks,
+    restDaysThisWeek,
+    weeks,
+    days,
+    prs,
+    weekPr,
+    exerciseOrder,
+    exercises,
+  };
+}
+
+let summaryWidgetPushInFlight: Promise<boolean> | null = null;
+let summaryWidgetPushPending = false;
+
+/** Пересобрать и отправить `summary_json` (виджеты «Итоги»/«Серия»/«Рекорд»). */
+export function pushSummaryWidget(): Promise<boolean> {
+  summaryWidgetPushPending = true;
+  if (summaryWidgetPushInFlight) return summaryWidgetPushInFlight;
+  const run = async (): Promise<boolean> => {
+    let ok = true;
+    try {
+      do {
+        summaryWidgetPushPending = false;
+        ok = await syncSummaryWidget(collectSummary());
+      } while (summaryWidgetPushPending);
+    } catch {
+      ok = false;
+    }
+    return ok;
+  };
+  const p = run().finally(() => {
+    summaryWidgetPushInFlight = null;
+    if (summaryWidgetPushPending) void pushSummaryWidget();
+  });
+  summaryWidgetPushInFlight = p;
+  return p;
+}
+
 async function doSyncAllWidgets(): Promise<WidgetSyncResult> {
   let drainedWaterMl = 0;
   let drainedWaterRemovedMl = 0;
@@ -3945,6 +4296,7 @@ async function doSyncAllWidgets(): Promise<WidgetSyncResult> {
   const n = collectNutrition();
   const cal = collectCalendar();
   const nt = collectNotes();
+  const sum = collectSummary();
   const [trainingOk, workoutOk, complianceOk, nutritionOk, calendarOk, notesOk] = await Promise.all([
     syncTrainingWidget(t).catch(() => false),
     syncWorkoutWidget(wo).catch(() => false),
@@ -3969,6 +4321,7 @@ async function doSyncAllWidgets(): Promise<WidgetSyncResult> {
     }).catch(() => false),
     syncCalendarWidget(cal).catch(() => false),
     syncNotesWidget(nt).catch(() => false),
+    syncSummaryWidget(sum).catch(() => false),
   ]);
   // A2: дрень обновил хранилище — живые виджеты должны узнать об этом сразу
   // (снапшот тренировки после дрена подходов уже улетел вызовом выше, виджет

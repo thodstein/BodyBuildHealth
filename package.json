@@ -67,6 +67,7 @@
     "fit-file-parser": "^5.0.2",
     "html5-qrcode": "^2.3.8",
     "iconv-lite": "^0.7.2",
+    "js-rich-body-highlighter": "^0.1.1",
     "pdfjs-dist": "^6.0.227",
     "qrcode": "^1.5.4",
     "react": "^18.2.0",

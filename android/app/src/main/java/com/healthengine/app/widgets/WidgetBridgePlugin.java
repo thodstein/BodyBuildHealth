@@ -69,6 +69,15 @@ public class WidgetBridgePlugin extends Plugin {
         try {
             QuickSetWidgetProvider.updateAll(ctx);
         } catch (Exception ignored) {}
+        try {
+            SummaryWidgetProvider.updateAll(ctx);
+        } catch (Exception ignored) {}
+        try {
+            StreakWidgetProvider.updateAll(ctx);
+        } catch (Exception ignored) {}
+        try {
+            RecordWidgetProvider.updateAll(ctx);
+        } catch (Exception ignored) {}
     }
 
     @PluginMethod
@@ -694,6 +703,79 @@ public class WidgetBridgePlugin extends Plugin {
         }
     }
 
+    /** `summary_json` для виджетов «Итоги»/«Серия»/«Рекорд» (JS уже клипает поля). */
+    @PluginMethod
+    public void syncSummary(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            JSONObject obj = new JSONObject();
+            obj.put("version", 1);
+            // Время сбора снапшота из JS (а не момент доставки через мост):
+            // задержанный/повторный вызов не должен выглядеть «свежим».
+            long summaryUpdatedAt = System.currentTimeMillis();
+            try {
+                Object updatedRaw = call.getData() == null ? null : call.getData().opt("updatedAt");
+                if (updatedRaw instanceof Number) {
+                    long v = ((Number) updatedRaw).longValue();
+                    if (v > 0L) summaryUpdatedAt = v;
+                }
+            } catch (Exception ignored) {}
+            obj.put("updatedAt", summaryUpdatedAt);
+            obj.put("goalSessionsPerWeek", Math.max(0, Math.min(7, call.getInt("goalSessionsPerWeek", 0))));
+            obj.put("streakWeeks", Math.max(0, Math.min(520, call.getInt("streakWeeks", 0))));
+            obj.put("restDaysThisWeek", Math.max(0, Math.min(7, call.getInt("restDaysThisWeek", 0))));
+            JSArray weeks = call.getArray("weeks");
+            obj.put("weeks", copyJsonArray(weeks, 12));
+            JSArray days = call.getArray("days");
+            obj.put("days", copyJsonArray(days, 90));
+            JSArray prs = call.getArray("prs");
+            obj.put("prs", copyJsonArray(prs, 5));
+            JSArray order = call.getArray("exerciseOrder");
+            obj.put("exerciseOrder", copyJsonArray(order, 40));
+            JSObject ex = call.getObject("exercises");
+            obj.put("exercises", ex == null ? new JSONObject() : new JSONObject(ex.toString()));
+            JSObject weekPr = call.getObject("weekPr");
+            if (weekPr != null) {
+                JSONObject w = new JSONObject(weekPr.toString());
+                JSONObject clean = new JSONObject();
+                clean.put("exercise", clip(w.optString("exercise", ""), 60));
+                clean.put("text", clip(w.optString("text", ""), 80));
+                clean.put("deltaKg", w.optDouble("deltaKg", 0.0));
+                obj.put("weekPr", clean);
+            } else {
+                obj.put("weekPr", JSONObject.NULL);
+            }
+            WidgetStore.putJson(ctx, WidgetStore.KEY_SUMMARY, obj);
+            try {
+                SummaryWidgetProvider.updateAll(ctx);
+            } catch (Exception ignored) {}
+            try {
+                StreakWidgetProvider.updateAll(ctx);
+            } catch (Exception ignored) {}
+            try {
+                RecordWidgetProvider.updateAll(ctx);
+            } catch (Exception ignored) {}
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("syncSummary failed");
+        }
+    }
+
+    /** Глубокая копия массива из JS-моста с ограничением длины (битый вход → []). */
+    private static JSONArray copyJsonArray(JSArray raw, int max) {
+        JSONArray out = new JSONArray();
+        if (raw == null) return out;
+        try {
+            JSONArray arr = new JSONArray(raw.toString());
+            for (int i = 0; i < arr.length() && i < max; i++) out.put(arr.opt(i));
+        } catch (Exception ignored) {
+            return new JSONArray();
+        }
+        return out;
+    }
+
     @PluginMethod
     public void syncWorkout(PluginCall call) {
         try {
@@ -1065,15 +1147,25 @@ public class WidgetBridgePlugin extends Plugin {
     public void getLaunchTarget(PluginCall call) {
         try {
             Context ctx = getContext();
-            String t = WidgetStore.consumeLaunchTarget(ctx);
-            // Метаданные тапа по строке «Проведения»: -1/"" — обычный тап, не строка.
-            int dayIndex = WidgetStore.consumeLaunchDayIndex(ctx);
-            String exercise = WidgetStore.consumeLaunchExercise(ctx);
+            String t;
+            int dayIndex;
+            String exercise;
+            String summaryPeriod;
+            // Один захват на все one-shot поля: MainActivity пишет их тоже под
+            // WidgetStore.class, иначе poll мог бы прочитать новую цель без меты.
+            synchronized (WidgetStore.class) {
+                t = WidgetStore.consumeLaunchTarget(ctx);
+                // Метаданные тапа по строке «Проведения»: -1/"" — обычный тап, не строка.
+                dayIndex = WidgetStore.consumeLaunchDayIndex(ctx);
+                exercise = WidgetStore.consumeLaunchExercise(ctx);
+                summaryPeriod = WidgetStore.consumeLaunchSummaryPeriod(ctx);
+            }
             JSObject ret = new JSObject();
             if (t != null) ret.put("target", t);
             else ret.put("target", null);
             ret.put("dayIndex", dayIndex);
             ret.put("exercise", exercise == null ? "" : exercise);
+            ret.put("summaryPeriod", summaryPeriod == null ? "" : summaryPeriod);
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("getLaunchTarget failed");
@@ -1157,6 +1249,9 @@ public class WidgetBridgePlugin extends Plugin {
         if ("workout".equals(kind)) return WorkoutWidgetProvider.class;
         if ("timer".equals(kind)) return TimerWidgetProvider.class;
         if ("compliance".equals(kind)) return ComplianceWidgetProvider.class;
+        if ("summary".equals(kind)) return SummaryWidgetProvider.class;
+        if ("streak".equals(kind)) return StreakWidgetProvider.class;
+        if ("record".equals(kind)) return RecordWidgetProvider.class;
         if ("nutrition".equals(kind)) return NutritionWidgetProvider.class;
         if ("nutrition_panel".equals(kind)) return NutritionPanelWidgetProvider.class;
         if ("water".equals(kind)) return WaterQuickWidgetProvider.class;
@@ -1166,6 +1261,8 @@ public class WidgetBridgePlugin extends Plugin {
     }
 
     private String kindToTarget(String kind) {
+        if ("summary".equals(kind) || "streak".equals(kind)) return WidgetStore.TARGET_TRAINING_SUMMARY;
+        if ("record".equals(kind)) return WidgetStore.TARGET_TRAINING_EXERCISE;
         if ("training".equals(kind) || "timer".equals(kind)) return WidgetStore.TARGET_TRAINING;
         if ("workout".equals(kind)) return WidgetStore.TARGET_TRAINING_RUN;
         if ("nutrition".equals(kind)) return WidgetStore.TARGET_NUTRITION;

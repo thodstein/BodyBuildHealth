@@ -33,6 +33,8 @@ export const WorkoutWeekCard: React.FC<{
   e1rmSeries?: number[];
   /** Уровень спортсмена — для ориентиров объёма в отчёте по тренировке. */
   level?: string;
+  /** Тап по имени упражнения → лист истории упражнения (D3). */
+  onOpenExercise?: (exerciseName: string) => void;
 }> = ({
   weekLabel,
   workouts,
@@ -46,6 +48,7 @@ export const WorkoutWeekCard: React.FC<{
   onCancelDelete,
   e1rmSeries,
   level,
+  onOpenExercise,
 }) => {
   // Отчёт по конкретной тренировке прямо в истории (чекбоксы блоков — внутри).
   const [reportFor, setReportFor] = useState<string | null>(null);
@@ -389,17 +392,45 @@ export const WorkoutWeekCard: React.FC<{
                 const isPR = delta !== null && delta > 0;
                 return (
                   <div key={exercise.id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10 }}>
-                    <span
-                      style={{
-                        flex: 1,
-                        color: '#fff',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {exercise.exerciseName}
-                    </span>
+                    {onOpenExercise ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenExercise(String(exercise.exerciseName || ''));
+                        }}
+                        aria-label={`История упражнения: ${exercise.exerciseName}`}
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          minHeight: 32,
+                          padding: '4px 0',
+                          textAlign: 'left',
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#fff',
+                          font: 'inherit',
+                          cursor: 'pointer',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {exercise.exerciseName}
+                      </button>
+                    ) : (
+                      <span
+                        style={{
+                          flex: 1,
+                          color: '#fff',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {exercise.exerciseName}
+                      </span>
+                    )}
                     <span style={{ color: '#fff', minWidth: 40, textAlign: 'right' }}>{exercise.sets.length}сет</span>
                     <span style={{ color: '#fff', minWidth: 55, textAlign: 'right' }}>
                       {current ? `${Math.round(current)}` : '—'}

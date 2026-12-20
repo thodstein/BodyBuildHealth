@@ -54,7 +54,19 @@
 
         </activity>
 
-
+        <!-- Настройка экземпляра виджетов «Итоги»/«Серия»/«Рекорд» (W2–W4):
+             метрика/период/упражнение на конкретный widgetId (android:configure). -->
+        <activity
+            android:name=".widgets.WidgetSummaryConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:label="@string/widget_summary_cfg_title"
+            android:theme="@style/WidgetQuickAddTheme">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <!-- Быстрый редактор задачи/заметки с рабочего стола: диалог поверх
              лаунчера, без запуска основного WebView-интерфейса. -->
@@ -96,7 +108,6 @@
             android:noHistory="true"
             android:launchMode="singleTop"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
 
         <!-- TOP: Quick Settings Tile «Вода +250» (шторка, без открытия приложения) -->
         <service
@@ -309,6 +320,39 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_week_info" />
         </receiver>
+        <receiver
+            android:name=".widgets.SummaryWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_summary_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_summary_info" />
+        </receiver>
+        <receiver
+            android:name=".widgets.StreakWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_summary_streak_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_summary_streak_info" />
+        </receiver>
+        <receiver
+            android:name=".widgets.RecordWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_summary_record_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_summary_record_info" />
+        </receiver>
     </application>
 
     <!-- Permissions -->
@@ -344,4 +388,5 @@
     <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
 </manifest>

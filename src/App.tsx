@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, Suspense } from 'react';
 import { registry } from './core/data/registry';
 import { localIsoDate } from './core/local-date';
+import { storeExerciseSheetDeepLink, storeSummaryPeriodDeepLink } from './core/widget-deep-link';
 import { DashboardScreen } from './ui/screens/DashboardScreen';
 import { InfoErrorBoundary } from './ui/components/InfoErrorBoundary';
 
@@ -758,6 +759,16 @@ export default function App() {
   // subTab пробрасывается в конкретный экран через props.
   const handleNavigate = useCallback(
     (screen: string) => {
+      if (screen === 'training:runtime') {
+        go('training', 'runtime');
+        return;
+      }
+      if (screen === 'training:results') {
+        // Тап по W2/W3/W4: «Итоги»/лист упражнения дневника (период/упражнение
+        // уже лежат в sessionStorage one-shot ключами).
+        go('training', 'results');
+        return;
+      }
       if (screen === 'add-meal') {
         // «Записать приём пищи»: открываем дневник питания сразу на вкладке
         // «Добавить». Флаг переживает поздний монтаж ленивого экрана.
@@ -782,6 +793,8 @@ export default function App() {
     let lastAt = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let offNutrition: (() => void) | undefined;
+    let queueSizeOf: (() => Promise<number>) | null = null;
+    let queuePoll: number | undefined;
     const push = () => {
       if (!alive) return;
       lastAt = Date.now();
@@ -818,11 +831,32 @@ export default function App() {
       .catch(() => {
         /* виджеты — необязательный слой */
       });
+    void import('./core/widget-bridge')
+      .then((m) => {
+        queueSizeOf = m.queueWidgetSize;
+      })
+      .catch(() => {
+        /* виджеты — необязательный слой */
+      });
+    // Действия из шторки уведомлений (✓ подход, пауза, ±15 отдыха) не меняют
+    // видимость WebView: приложение остаётся поверх, а очередь ждёт синка.
+    // Лёгкий опрос размера очереди (без чтения снимков) дренит её за ≤3 с.
+    queuePoll = window.setInterval(() => {
+      if (!alive || document.visibilityState !== 'visible' || !queueSizeOf) return;
+      void queueSizeOf()
+        .then((n) => {
+          if (alive && n > 0) push();
+        })
+        .catch(() => {
+          /* виджеты — необязательный слой */
+        });
+    }, 3000);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
     return () => {
       alive = false;
       if (timer) clearTimeout(timer);
+      if (queuePoll !== undefined) window.clearInterval(queuePoll);
       if (offNutrition) offNutrition();
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
@@ -846,41 +880,83 @@ export default function App() {
         // Строка виджета несёт день/упражнение: фиксируем день до открытия
         // проведения, иначе плеер откроется на дне из старого выбора.
         if (launch.dayIndex >= 0) writePlanDaySelection(todayPlanDate(), launch.dayIndex);
-        try {
-          if (launch.exercise) sessionStorage.setItem('he:focus-exercise', launch.exercise);
-          else sessionStorage.removeItem('he:focus-exercise');
-        } catch {
-          /* sessionStorage недоступен — фокус упражнения необязателен */
-        }
-        if (launch.exercise) {
-          // Плеер мог уже быть в main: повторный сигнал обработает открытый экран.
-          window.setTimeout(() => window.dispatchEvent(new Event('he-workout-focus-exercise')), 900);
-        }
-        if (target === 'training_run') {
-          go('training', 'runtime');
-          window.dispatchEvent(new CustomEvent('training-open-tab', { detail: 'runtime' }));
-          return;
-        }
-        if (target === 'training_quick') {
-          go('training', 'runtime');
-          window.dispatchEvent(new CustomEvent('training-open-tab', { detail: 'runtime' }));
-          window.setTimeout(() => {
-            if (alive) window.dispatchEvent(new Event('he-workout-quick-set'));
-          }, 700);
-          return;
-        }
-        if (target === 'nutrition_scan' || target === 'nutrition_photo') {
-          // Скан штрихкода и фото этикетки живут в WebView-движках: ведём в
-          // «Питание» и просим экран сразу открыть нужный сценарий. Флаг в
-          // sessionStorage переживает поздний монтаж ленивого экрана.
+        const isPlayerTarget = target === 'training' || target === 'training_run' || target === 'training_quick';
+        if (isPlayerTarget) {
           try {
-            sessionStorage.setItem('he:nut-open', target === 'nutrition_photo' ? 'photo' : 'scan');
+            if (launch.exercise) sessionStorage.setItem('he:focus-exercise', launch.exercise);
+            else sessionStorage.removeItem('he:focus-exercise');
+          } catch {
+            /* sessionStorage недоступен — фокус упражнения необязателен */
+          }
+          if (launch.exercise) {
+            // Плеер мог уже быть в main: повторный сигнал обработает открытый экран.
+            window.setTimeout(() => window.dispatchEvent(new Event('he-workout-focus-exercise')), 900);
+          }
+        }
+        if (target === 'training_summary' || target === 'training_exercise') {
+          // W2/W3 → «Итоги» дневника на периоде виджета; W4 → лист выбранного
+          // упражнения поверх «Итогов». Ключи одноразовые, с TTL 2 мин (см.
+          // widget-deep-link); пустое упражнение снимает старый лист.
+          if (target === 'training_summary') {
+            storeSummaryPeriodDeepLink(launch.summaryPeriod || 'week');
+          } else {
+            storeExerciseSheetDeepLink(launch.exercise);
+          }
+          go('training', 'results');
+          return;
+        }
+        if (target === 'training_run' || target === 'training_quick') {
+          // Флаги переживают remount ленивого TrainingScreen: он сразу откроет
+          // проведение, а SessionPlayer сам подхватит живую сессию (main/focus).
+          try {
+            sessionStorage.setItem('he:open-workout-once', '1');
+            sessionStorage.setItem('he:auto-resume-live', '1');
+          } catch {
+            /* приватный режим */
+          }
+          if (target === 'training_run') {
+            // Сначала применяем нативные действия очереди (✓/отмена/отдых),
+            // затем открываем проведение — иначе откроем сессию без подхода.
+            void import('./ui/native/widget-sync')
+              .then((m) => m.syncAllWidgets())
+              .catch(() => {
+                /* виджеты — необязательный слой */
+              });
+          }
+          go('training', 'runtime');
+          window.dispatchEvent(new CustomEvent('training-open-tab', { detail: 'runtime' }));
+          if (target === 'training_quick') {
+            window.setTimeout(() => {
+              if (alive) window.dispatchEvent(new Event('he-workout-quick-set'));
+            }, 700);
+          }
+          return;
+        }
+        if (
+          target === 'nutrition_scan' ||
+          target === 'nutrition_photo' ||
+          target === 'nutrition_add' ||
+          target === 'nutrition_card_import'
+        ) {
+          // Скан штрихкода, фото этикетки, «Добавить еду» и импорт карточки из
+          // системного «Поделиться» живут в WebView-движках: ведём в «Питание» и
+          // просим экран сразу открыть нужный сценарий. Флаг в sessionStorage
+          // переживает поздний монтаж ленивого экрана.
+          let nutOpen = 'scan';
+          if (target === 'nutrition_photo') nutOpen = 'photo';
+          else if (target === 'nutrition_add' || target === 'nutrition_card_import') nutOpen = 'add';
+          try {
+            sessionStorage.setItem('he:nut-open', nutOpen);
+            if (target === 'nutrition_card_import') sessionStorage.setItem('he:card-share-pending', '1');
           } catch {
             /* приватный режим */
           }
           handleNavigate('nutrition');
           window.setTimeout(() => {
-            if (alive) window.dispatchEvent(new Event('he-nutrition-open'));
+            if (!alive) return;
+            window.dispatchEvent(new Event('he-nutrition-open'));
+            // Карточку забирает AddFoodPanel (монтаж «Добавить» или уже открытый экран).
+            if (target === 'nutrition_card_import') window.dispatchEvent(new Event('he-food-card-share'));
           }, 400);
           return;
         }

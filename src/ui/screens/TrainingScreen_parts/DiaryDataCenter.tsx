@@ -646,6 +646,12 @@ export const DiaryDataCenter: React.FC<DiaryDataCenterProps> = ({ hub: hubProp }
             </div>
             <div style={{ fontSize: 9, color: '#fff', opacity: 0.75 }}>заметки</div>
           </div>
+          <div style={STAT_BOX}>
+            <div style={{ fontSize: 16, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+              {counts ? (counts.routineTemplates ?? 0) : '…'}
+            </div>
+            <div style={{ fontSize: 9, color: '#fff', opacity: 0.75 }}>рутины</div>
+          </div>
         </div>
         {trimWarning && (
           <div style={{ marginTop: 8, fontSize: 10, color: '#f59e0b', lineHeight: 1.4 }}>

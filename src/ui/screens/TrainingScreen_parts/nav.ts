@@ -20,7 +20,11 @@ export const trainAlpha = (c: string, hexAlpha: string): string => {
   return trainAlphaCache(c, hexAlpha);
 };
 
-export interface ZoneCategory { label: string; icon: NativeIconName; tabs: TrainingTab[]; }
+export interface ZoneCategory {
+  label: string;
+  icon: NativeIconName;
+  tabs: TrainingTab[];
+}
 
 export interface ZoneDef {
   title: string;
@@ -53,14 +57,10 @@ export const ZONES: Record<TrainingZone, ZoneDef> = {
     title: 'Дневник',
     icon: 'notebook',
     color: '#a855f7',
-    subtitle: 'Дневник тренировок: запись, история, прогресс, аналитика, практики, инструменты',
+    subtitle: 'Дневник тренировок: сегодня, история, итоги, прогресс и данные',
     tabs: ['diary', 'history', 'progress', 'analytics_lite', 'rituals', 'tools'],
-    categories: [
-      { label: 'Работа', icon: 'file', tabs: ['diary', 'history'] },
-      { label: 'Отслеживание', icon: 'chart', tabs: ['progress', 'analytics_lite'] },
-      { label: 'Практики', icon: 'cpu', tabs: ['rituals'] },
-      { label: 'Управление', icon: 'sliders', tabs: ['tools'] },
-    ],
+    // Навигация дневника живёт внутри TrainingDiaryHub (5 разделов + «Ещё»):
+    // вторая лента категорий зоны над хабом дублировала меню и съедала первый экран.
   },
   calculators: {
     title: 'Интеллект тренировки',
@@ -68,12 +68,39 @@ export const ZONES: Record<TrainingZone, ZoneDef> = {
     color: '#3b82f6',
     subtitle: 'Единый пульт: нагрузка → восстановление → авторегуляция → прогноз (без дублей)',
     tabs: [
-      'intelligence_hub', 'strength_analysis', 'quality_hub', 'diagnostics_hub', 'arm_diagnostics_hub', 'arm_lifting_diagnostics', 'wl_diagnostics_hub', 'strongman_diagnostics_hub', 'bb_diagnostics_hub', 'joints_ortho', 'periodization_taper_hub',
-      'exercise_lab', 'volume_hub', 'tempo_hub', 'mix_hub', 'metabolic_hub',
+      'intelligence_hub',
+      'strength_analysis',
+      'quality_hub',
+      'diagnostics_hub',
+      'arm_diagnostics_hub',
+      'arm_lifting_diagnostics',
+      'wl_diagnostics_hub',
+      'strongman_diagnostics_hub',
+      'bb_diagnostics_hub',
+      'joints_ortho',
+      'periodization_taper_hub',
+      'exercise_lab',
+      'volume_hub',
+      'tempo_hub',
+      'mix_hub',
+      'metabolic_hub',
     ],
     categories: [
       { label: 'Показатели', icon: 'chart', tabs: ['intelligence_hub', 'strength_analysis', 'metabolic_hub'] },
-      { label: 'Качество и диагностика', icon: 'shield', tabs: ['quality_hub', 'diagnostics_hub', 'arm_diagnostics_hub', 'arm_lifting_diagnostics', 'wl_diagnostics_hub', 'strongman_diagnostics_hub', 'bb_diagnostics_hub', 'joints_ortho'] },
+      {
+        label: 'Качество и диагностика',
+        icon: 'shield',
+        tabs: [
+          'quality_hub',
+          'diagnostics_hub',
+          'arm_diagnostics_hub',
+          'arm_lifting_diagnostics',
+          'wl_diagnostics_hub',
+          'strongman_diagnostics_hub',
+          'bb_diagnostics_hub',
+          'joints_ortho',
+        ],
+      },
       { label: 'Инструменты сборки', icon: 'layers', tabs: ['volume_hub', 'exercise_lab', 'tempo_hub'] },
       { label: 'Периодизация', icon: 'target', tabs: ['periodization_taper_hub'] },
       { label: 'Подготовка', icon: 'zap', tabs: ['mix_hub'] },
@@ -102,11 +129,26 @@ export const ZONES: Record<TrainingZone, ZoneDef> = {
 export type PlannerMode = 'pl' | 'bb' | 'manual' | 'cardio' | 'strength' | 'combat' | 'arm';
 export const PLANNER_MODES: { id: PlannerMode; label: string; icon: NativeIconName; hint: string }[] = [
   { id: 'pl', label: 'ПЛ-авто', icon: 'award', hint: 'Пауэрлифтинг: LMS-циклы, ПМ-прогрессия, пик-протоколы' },
-  { id: 'bb', label: 'ББ-авто', icon: 'dumbbell', hint: 'Бодибилдинг: сплиты, объём по группам, PED-адаптация, прогрессия' },
+  {
+    id: 'bb',
+    label: 'ББ-авто',
+    icon: 'dumbbell',
+    hint: 'Бодибилдинг: сплиты, объём по группам, PED-адаптация, прогрессия',
+  },
   { id: 'manual', label: 'Ручной', icon: 'plus', hint: 'Своя программа: создать с нуля, загрузить для правки' },
   { id: 'cardio', label: 'Кардио', icon: 'activity', hint: 'Кардио-цикл: Zone 2/HIIT, фазы, taper' },
-  { id: 'strength', label: 'Стронг+ТА', icon: 'target', hint: 'Тяжёлая атлетика / Стронг: рывок, толчок, лог, камни, outside-load' },
-  { id: 'combat', label: 'Единоборства', icon: 'shield', hint: 'Бокс/ММА/Борьба: шея, хват, ротация, внезальная 4-5×/нед' },
+  {
+    id: 'strength',
+    label: 'Стронг+ТА',
+    icon: 'target',
+    hint: 'Тяжёлая атлетика / Стронг: рывок, толчок, лог, камни, outside-load',
+  },
+  {
+    id: 'combat',
+    label: 'Единоборства',
+    icon: 'shield',
+    hint: 'Бокс/ММА/Борьба: шея, хват, ротация, внезальная 4-5×/нед',
+  },
   { id: 'arm', label: 'Арм', icon: 'move', hint: 'Армрестлинг / Армлифтинг: стол + хваты, РУ/РА, сухожильный лимит' },
 ];
 
