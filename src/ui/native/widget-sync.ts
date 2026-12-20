@@ -1278,6 +1278,7 @@ function mirrorLegacyRestKey(input: {
   remainingSec: number;
   running: boolean;
   timerExIdx: number;
+  timerSetIdx?: number;
   totalSec: number;
   restAddSec: number;
   timerMode?: 'timer' | 'stopwatch';
@@ -1287,6 +1288,30 @@ function mirrorLegacyRestKey(input: {
   try {
     const store = localStorageRef();
     if (!store) return;
+    // Номер подхода живёт только в основном ключе (RestClock его не хранит):
+    // без переноса прежнего значения `r` после убитого WebView взял бы отдых
+    // первого подхода вместо активного.
+    let timerSetIdx = -1;
+    if (typeof input.timerSetIdx === 'number' && Number.isFinite(input.timerSetIdx)) {
+      const v = Math.trunc(input.timerSetIdx);
+      timerSetIdx = v >= -1 && v <= 999 ? v : -1;
+    } else {
+      try {
+        const raw = store.getItem('he_workout_rest_timer_v1');
+        const prev = raw ? (JSON.parse(raw) as { sessionId?: unknown; timerSetIdx?: unknown } | null) : null;
+        if (
+          prev &&
+          prev.sessionId === input.sessionId &&
+          typeof prev.timerSetIdx === 'number' &&
+          Number.isFinite(prev.timerSetIdx)
+        ) {
+          const v = Math.trunc(prev.timerSetIdx);
+          timerSetIdx = v >= -1 && v <= 999 ? v : -1;
+        }
+      } catch {
+        /* битый/недоступный legacy-ключ — пишем как раньше, -1 */
+      }
+    }
     store.setItem(
       'he_workout_rest_timer_v1',
       JSON.stringify({
@@ -1294,7 +1319,7 @@ function mirrorLegacyRestKey(input: {
         remainingSec: Math.max(0, Math.round(Number(input.remainingSec) || 0)),
         running: input.running === true,
         timerExIdx: Number.isFinite(Number(input.timerExIdx)) ? Math.trunc(Number(input.timerExIdx)) : -1,
-        timerSetIdx: -1,
+        timerSetIdx,
         totalSec: Math.max(0, Math.round(Number(input.totalSec) || 0)),
         restAddSec: Math.max(0, Math.round(Number(input.restAddSec) || 0)),
         timerMode: input.timerMode === 'stopwatch' ? 'stopwatch' : 'timer',

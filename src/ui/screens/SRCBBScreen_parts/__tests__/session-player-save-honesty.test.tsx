@@ -21,6 +21,19 @@ import {
   startSession,
 } from '../../../../engines/workout-logger.engine';
 import { applyWidgetQueue, setWorkoutPlayerActive } from '../../../native/widget-sync';
+import { widgetTimerCommand } from '../../../../core/widget-bridge';
+
+vi.mock('../../../../core/widget-bridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../core/widget-bridge')>();
+  return {
+    ...actual,
+    widgetTimerCommand: vi.fn(async (action: string, seconds = 0) => ({
+      running: action === 'preset' || action === 'start',
+      remainingSec: seconds > 0 ? Math.min(3600, seconds) : 90,
+      durationSec: seconds > 0 ? Math.min(3600, seconds) : 90,
+    })),
+  };
+});
 
 const btn = (root: ParentNode, text: string) =>
   Array.from(root.querySelectorAll('button')).find((b) => (b.textContent || '').includes(text)) as
@@ -147,6 +160,126 @@ describe('SessionPlayer — провал записи при завершени�
     expect(rc?.countUpStartedAt).toBeGreaterThan(0);
     // Живой рест остался, а не превратился в «паузу 00:00» из-за zero endAt.
     expect(rc?.pausedSec).toBe(0);
+    unmount();
+  });
+
+  it('провал записи после паузы тренировки не снимает паузу и не запускает часы', async () => {
+    localStorage.setItem('he_timer_settings', JSON.stringify({ preset: 'plan', autoStart: true, mode: 'stopwatch' }));
+    const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    fireEvent.click(btn(container, 'OK')!);
+    await act(async () => {});
+    expect(JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || '{}').running).toBe(true);
+
+    fireEvent.click(container.querySelector('[data-act="session-pause"]') as HTMLElement);
+    await act(async () => {});
+    expect(container.querySelector('[data-session="session-paused"]')).toBeTruthy();
+    const pausedClock = JSON.parse(localStorage.getItem('he_workout_clock_v1') || 'null');
+    expect(pausedClock?.paused).toBe(true);
+    expect(pausedClock?.runningSince).toBeNull();
+    const pausedRest = JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || 'null');
+    expect(pausedRest?.running).toBe(false);
+    expect(pausedRest?.timerMode).toBe('stopwatch');
+
+    failWorkoutLogWrites();
+    fireEvent.click(container.querySelector('[data-act="finish-session"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-act="exit-save"]') as HTMLElement);
+    await act(async () => {});
+
+    expect(container.querySelector('[data-session="save-error"]')).toBeTruthy();
+    expect(container.querySelector('[data-session="session-paused"]')).toBeTruthy();
+    // Часы остались на паузе: время простоя не должно пойти в длительность/sRPE.
+    const clock = JSON.parse(localStorage.getItem('he_workout_clock_v1') || 'null');
+    expect(clock?.paused).toBe(true);
+    expect(clock?.runningSince).toBeNull();
+    // Секундомер отдыха тоже остался на паузе с прежним остатком, а не пошёл заново.
+    const rc = JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || 'null');
+    expect(rc?.running).toBe(false);
+    expect(rc?.timerMode).toBe('stopwatch');
+    expect(rc?.pausedSec).toBe(pausedRest?.pausedSec);
+    unmount();
+  });
+
+  it('провал записи не запускает часы, которые пользователь остановил вручную', async () => {
+    const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    fireEvent.click(btn(container, 'OK')!);
+    await act(async () => {});
+    // Пользователь сам остановил часы сессии (sessionPaused при этом false).
+    fireEvent.click(container.querySelector('[data-act="session-timer"]') as HTMLElement);
+    await act(async () => {});
+    const stopped = JSON.parse(localStorage.getItem('he_workout_clock_v1') || 'null');
+    expect(stopped?.runningSince).toBeNull();
+    expect(stopped?.paused).toBe(false);
+
+    failWorkoutLogWrites();
+    fireEvent.click(container.querySelector('[data-act="finish-session"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-act="exit-save"]') as HTMLElement);
+    await act(async () => {});
+
+    expect(container.querySelector('[data-session="save-error"]')).toBeTruthy();
+    const after = JSON.parse(localStorage.getItem('he_workout_clock_v1') || 'null');
+    expect(after?.runningSince).toBeNull();
+    expect(after?.paused).toBe(false);
+    unmount();
+  });
+
+  it('провал записи на паузе с таймером отдыха возвращает паузу таймера на homescreen', async () => {
+    localStorage.setItem('he_timer_settings', JSON.stringify({ preset: 'plan', autoStart: true, mode: 'timer' }));
+    const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    fireEvent.click(btn(container, 'OK')!);
+    await act(async () => {});
+    fireEvent.click(container.querySelector('[data-act="session-pause"]') as HTMLElement);
+    await act(async () => {});
+    const pausedRest = JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || 'null');
+    expect(pausedRest?.running).toBe(false);
+    expect(pausedRest?.timerMode).toBe('timer');
+    expect(Number(pausedRest?.pausedSec)).toBeGreaterThan(0);
+    vi.mocked(widgetTimerCommand).mockClear();
+
+    failWorkoutLogWrites();
+    fireEvent.click(container.querySelector('[data-act="finish-session"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-act="exit-save"]') as HTMLElement);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(container.querySelector('[data-session="save-error"]')).toBeTruthy();
+    expect(widgetTimerCommand).toHaveBeenCalledWith('reset', 0);
+    expect(widgetTimerCommand).toHaveBeenCalledWith('preset', expect.any(Number));
+    expect(widgetTimerCommand).toHaveBeenCalledWith('pause', 0);
+    const rc = JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || 'null');
+    expect(rc?.running).toBe(false);
+    expect(rc?.timerMode).toBe('timer');
+    expect(rc?.pausedSec).toBe(pausedRest?.pausedSec);
+    unmount();
+  });
+
+  it('провал записи в режиме таймера заново ставит пресет на виджет таймера', async () => {
+    localStorage.setItem('he_timer_settings', JSON.stringify({ preset: 'plan', autoStart: true, mode: 'timer' }));
+    const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    fireEvent.click(btn(container, 'OK')!);
+    await act(async () => {});
+    expect(JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || '{}').running).toBe(true);
+    // Старт отдыха уже отправил пресет — проверяем только вызовы отката после отказа записи.
+    vi.mocked(widgetTimerCommand).mockClear();
+
+    failWorkoutLogWrites();
+    fireEvent.click(container.querySelector('[data-act="finish-session"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-act="exit-save"]') as HTMLElement);
+    await act(async () => {});
+
+    expect(container.querySelector('[data-session="save-error"]')).toBeTruthy();
+    expect(widgetTimerCommand).toHaveBeenCalledWith('reset', 0);
+    expect(widgetTimerCommand).toHaveBeenCalledWith('preset', expect.any(Number));
+    const presetCall = vi.mocked(widgetTimerCommand).mock.calls.find((c) => c[0] === 'preset');
+    expect(Number(presetCall?.[1])).toBeGreaterThan(0);
+    const rc = JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || 'null');
+    expect(rc?.running).toBe(true);
+    expect(rc?.timerMode).toBe('timer');
     unmount();
   });
 });

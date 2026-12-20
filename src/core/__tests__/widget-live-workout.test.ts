@@ -281,7 +281,7 @@ describe('collectWorkout — отдых в режиме «Секундомер»
         remainingSec: 0,
         running: true,
         timerExIdx: 0,
-        timerSetIdx: 0,
+        timerSetIdx: 1,
         totalSec: 0,
         restAddSec: 0,
         timerMode: 'stopwatch',
@@ -306,8 +306,10 @@ describe('collectWorkout — отдых в режиме «Секундомер»
       running: false,
       timerMode: 'stopwatch',
       timerExIdx: 0,
+      timerSetIdx: 1,
       totalSec: 0,
     });
+    expect(pausedMirror.timerSetIdx).toBe(1);
     expect(pausedMirror.remainingSec).toBeGreaterThanOrEqual(29);
     expect(pausedMirror.remainingSec).toBeLessThanOrEqual(31);
 
@@ -326,10 +328,37 @@ describe('collectWorkout — отдых в режиме «Секундомер»
       running: true,
       timerMode: 'stopwatch',
       timerExIdx: 0,
+      timerSetIdx: 1,
       remainingSec: 0,
       totalSec: 0,
     });
+    expect(resumedMirror.timerSetIdx).toBe(1);
     expect(resumedMirror.countUpStartedAt).toBe(resumed.countUpStartedAt);
+  });
+
+  it('mirror legacy не наследует timerSetIdx чужой, битой или вне диапазона записи', () => {
+    const started = Date.now() - 10_000;
+    const mirror = () => JSON.parse(localStorage.getItem('he_workout_rest_timer_v1') || 'null');
+    seedStopwatchRest({ running: true, pausedSec: 0, countUpStartedAt: started });
+    localStorage.setItem(
+      'he_workout_rest_timer_v1',
+      JSON.stringify({ sessionId: 'sess_other', timerSetIdx: 5, remainingSec: 0, running: true }),
+    );
+    applyWidgetQueue([{ type: 'workout_pause', paused: true, ts: Date.now() }]);
+    expect(mirror().timerSetIdx).toBe(-1);
+
+    seedStopwatchRest({ running: true, pausedSec: 0, countUpStartedAt: started });
+    localStorage.setItem('he_workout_rest_timer_v1', '{broken');
+    applyWidgetQueue([{ type: 'workout_pause', paused: true, ts: Date.now() }]);
+    expect(mirror().timerSetIdx).toBe(-1);
+
+    const id = seedStopwatchRest({ running: true, pausedSec: 0, countUpStartedAt: started });
+    localStorage.setItem(
+      'he_workout_rest_timer_v1',
+      JSON.stringify({ sessionId: id, timerSetIdx: 1e9, remainingSec: 0, running: true }),
+    );
+    applyWidgetQueue([{ type: 'workout_pause', paused: true, ts: Date.now() }]);
+    expect(mirror().timerSetIdx).toBe(-1);
   });
 
   it('пауза секундомера в первую секунду (0 с) возобновляется, а не теряется', () => {

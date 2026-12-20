@@ -190,13 +190,30 @@ function fmtRestClock(sec: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Отправить команду отдыха в SessionPlayer (если он смонтирован в том же окне). */
+/**
+ * Отправить команду отдыха: через очередь widget-sync она уходит живому SessionPlayer
+ * (релей события), а без смонтированного плеера (главная/дневник) применяется к
+ * резервному rest-clock. После применения будим in-app виджеты.
+ */
 function sendRestCommand(cmd: { action: 'skip' } | { deltaSec: number }) {
-  try {
-    window.dispatchEvent(new CustomEvent('he-workout-rest-command', { detail: { ...cmd, handled: false } }));
-  } catch {
-    /* noop */
-  }
+  // Динамический импорт: widget-sync тяжёлый и в web/TG не нужен при монтировании.
+  void import('../../native/widget-sync')
+    .then((m) => {
+      const ts = Date.now();
+      if ('deltaSec' in cmd) {
+        m.applyWidgetQueue([{ type: 'rest_add', deltaSec: cmd.deltaSec, ts }]);
+      } else {
+        m.applyWidgetQueue([{ type: 'rest_skip', ts }]);
+      }
+      try {
+        window.dispatchEvent(new Event('he-workout-live-update'));
+      } catch {
+        /* noop */
+      }
+    })
+    .catch(() => {
+      /* web/TG — моста нет */
+    });
 }
 
 /** In-app полоска отдыха: тикает локально (лист), не перерисовывает родителей. */

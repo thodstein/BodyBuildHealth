@@ -2,11 +2,16 @@
  *  строки нативного виджета и подход по упражнению вне плана. */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import React from 'react';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, fireEvent, act } from '@testing-library/react';
 import { saveActiveSession, loadActiveSession, type WorkoutSession } from '../../../../engines/workout-logger.engine';
 import { WorkoutMiniPult } from '../WorkoutSessionWidgets';
-import { applyWidgetQueue, collectWorkout, pushWorkoutWidget } from '../../../native/widget-sync';
-import { writeRestClock } from '../../../../core/session-clock-store';
+import {
+  applyWidgetQueue,
+  collectWorkout,
+  pushWorkoutWidget,
+  setWorkoutPlayerActive,
+} from '../../../native/widget-sync';
+import { writeRestClock, readRestClock } from '../../../../core/session-clock-store';
 
 function liveSession(exerciseName = 'Жим лёжа', sets = 1): WorkoutSession {
   return {
@@ -116,6 +121,7 @@ describe('in-app виджеты — отдых «Секундомер»', () => 
   beforeEach(() => {
     localStorage.clear();
     cleanup();
+    setWorkoutPlayerActive(false);
   });
 
   it('пульт показывает секундомер из rest-clock: без ±15, кнопка «Стоп»', () => {
@@ -170,6 +176,71 @@ describe('in-app виджеты — отдых «Секундомер»', () => 
     expect(strip?.getAttribute('data-rest-mode')).toBe('stopwatch');
     expect(strip?.textContent).toContain('Секундомер');
     expect(strip?.textContent).toContain('00:00');
+    unmount();
+  });
+
+  it('таймер без SessionPlayer: +15 двигает rest-clock, «Пропустить» снимает отдых', async () => {
+    saveActiveSession(liveSession('Жим лёжа', 1));
+    const endAt = Date.now() + 60000;
+    writeRestClock({
+      sessionId: 'sess_widget',
+      endAt,
+      totalSec: 90,
+      pausedSec: 0,
+      timerExIdx: 0,
+      restAddSec: 0,
+      running: true,
+      date: '2026-11-23',
+      sourceKind: 'plan',
+      sourceLabel: 'План · 90 с',
+      timerMode: 'timer',
+    });
+    const { container, unmount } = render(<WorkoutMiniPult />);
+    const plus = container.querySelector('[data-act="pult-rest-plus"]') as HTMLElement | null;
+    expect(plus).not.toBeNull();
+    await act(async () => {
+      fireEvent.click(plus!);
+    });
+    await vi.waitFor(() => {
+      expect(readRestClock('sess_widget')?.totalSec).toBe(105);
+    });
+    expect(readRestClock('sess_widget')!.endAt).toBeGreaterThan(endAt);
+    const skip = container.querySelector('[data-act="pult-rest-skip"]') as HTMLElement | null;
+    expect(skip).not.toBeNull();
+    await act(async () => {
+      fireEvent.click(skip!);
+    });
+    await vi.waitFor(() => {
+      expect(readRestClock('sess_widget')).toBeNull();
+    });
+    unmount();
+  });
+
+  it('секундомер без SessionPlayer: «Стоп» снимает rest-clock', async () => {
+    saveActiveSession(liveSession('Жим лёжа', 1));
+    writeRestClock({
+      sessionId: 'sess_widget',
+      endAt: 0,
+      totalSec: 0,
+      pausedSec: 0,
+      timerExIdx: 0,
+      restAddSec: 0,
+      running: true,
+      date: '2026-11-23',
+      sourceKind: 'plan',
+      sourceLabel: 'План · 90 с',
+      timerMode: 'stopwatch',
+      countUpStartedAt: Date.now() - 5000,
+    });
+    const { container, unmount } = render(<WorkoutMiniPult />);
+    const stop = container.querySelector('[data-act="pult-rest-skip"]') as HTMLElement | null;
+    expect(stop?.textContent).toBe('Стоп');
+    await act(async () => {
+      fireEvent.click(stop!);
+    });
+    await vi.waitFor(() => {
+      expect(readRestClock('sess_widget')).toBeNull();
+    });
     unmount();
   });
 });

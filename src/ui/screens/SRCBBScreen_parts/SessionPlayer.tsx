@@ -1892,6 +1892,13 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
     // Запоминаем идущий секундомер до остановки: при отказе записи (квота) его
     // нельзя превращать в «паузу 00:00» (restEndAt у секундомера всегда 0).
     const stopwatchRestWasRunning = restCountMode === 'stopwatch' && timerRunning && timerExIdx >= 0;
+    // Пауза тренировки, ручная остановка часов и остановленный переход тоже должны пережить
+    // отказ записи: finish() снимает паузу и гасит таймеры, а откат обязан вернуть исходное состояние.
+    const finishSessionWasPaused = sessionPaused;
+    const sessionClockWasRunning = sessionClock.runningSince !== null;
+    const interExWasRunning = interExTimerRunning;
+    const interExEndAtBeforeFinish = interExEndAt;
+    const interExPausedSecBeforeFinish = interExPausedSec;
     try {
       setTimerRunning(false);
       setInterExTimerRunning(false);
@@ -1969,14 +1976,45 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
       savedRef.current = false;
       // Часы/отдых уже остановлены перед попыткой записи — возвращаем их, иначе
       // после неудачи длительность и sRPE навсегда обрежутся на моменте ошибки.
-      setSessionTimerRunning(true);
+      if (finishSessionWasPaused) {
+        // Тренировка была на паузе: возвращаем паузу и оставляем часы сессии стоять.
+        setSessionPaused(true);
+      } else if (sessionClockWasRunning) {
+        // Часы шли до finish(): возвращаем ход. Если пользователь сам их остановил
+        // (runningSince=null при sessionPaused=false) — оставляем стоять.
+        setSessionTimerRunning(true);
+      }
       if (stopwatchRestWasRunning) {
         setTimerRunning(true);
       } else if (timerExIdx >= 0 && restEndAt > Date.now()) {
         setTimerRunning(true);
         scheduleRestNotification(restEndAt);
+        // finish() сбросил homescreen-таймер — возвращаем пресет, иначе виджет
+        // показывает ноль, пока отдых в приложении снова тикает.
+        try {
+          void widgetTimerCommand('preset', Math.max(1, Math.ceil((restEndAt - Date.now()) / 1000)));
+        } catch {
+          /* web/TG no-op */
+        }
+      } else if (finishSessionWasPaused && timerExIdx >= 0 && restCountMode !== 'stopwatch' && restPausedSec > 0) {
+        // Таймер отдыха стоял на паузе: finish() сбросил homescreen-таймер в reset —
+        // возвращаем остаток и снова ставим его на паузу.
+        try {
+          const pausedSec = Math.max(1, Math.round(restPausedSec));
+          void widgetTimerCommand('preset', pausedSec)
+            .then(() => widgetTimerCommand('pause', 0))
+            .catch(() => {
+              /* web/TG no-op */
+            });
+        } catch {
+          /* web/TG no-op */
+        }
       }
-      if (interExEndAt > Date.now()) setInterExTimerRunning(true);
+      if (interExWasRunning && interExEndAtBeforeFinish > Date.now()) {
+        setInterExTimerRunning(true);
+      } else if (interExPausedSecBeforeFinish > 0) {
+        setInterExPausedSec(interExPausedSecBeforeFinish);
+      }
       setSaveError('Не удалось сохранить тренировку в дневник. Освободите место на устройстве и попробуйте ещё раз.');
       return false;
     }
