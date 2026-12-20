@@ -84,11 +84,15 @@ describe('виджет «Питание» 2.0 — нативные контра�
     expect(qa).toContain('optString("br"');
     expect(qa).toContain('optString("al"');
     expect(qa).toContain('typicalG');
+    expect(qa).toContain('String kind = f.optString("kind", "");');
+    expect(qa).toContain('"favorite".equals(kind) || "recent".equals(kind)');
     expect(qa).toMatch(/Math\.min\(8, hits\.size\(\)\)/);
     const plugin = read('android/app/src/main/java/com/healthengine/app/widgets/WidgetBridgePlugin.java');
     expect(plugin).toContain('cf.put("br"');
     expect(plugin).toContain('cf.put("al"');
     expect(plugin).toContain('cf.put("g"');
+    expect(plugin).toContain('clip(f.optString("kind", ""), 16)');
+    expect(plugin).toContain('cf.put("kind"');
     // Каталог еды сохраняется через commit(): kill до flush не должен терять версию.
     const store = read('android/app/src/main/java/com/healthengine/app/widgets/WidgetStore.java');
     expect(store).toContain('putJsonCommit');
@@ -298,5 +302,131 @@ describe('виджет «Питание» 2.0 — нативные контра�
     expect(addPanel).toContain('mergeFoodResults');
     expect(addPanel).toContain('queueAsPresetItems');
     expect(read('src/ui/native/__tests__/nutrition-widget-v2.test.ts')).toContain('Из плана');
+  });
+
+  it('источник/группа быстрых чипов, приём по умолчанию и проверка владельца конфига', () => {
+    const plugin = read('android/app/src/main/java/com/healthengine/app/widgets/WidgetBridgePlugin.java');
+    // source/group переезжают из JS-снапшота в очищенные чипы (legacy quick и quickGroups).
+    expect(plugin.match(/clip\(f\.optString\("source", ""\), 24\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(plugin.match(/clip\(f\.optString\("group", ""\), 16\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(plugin).toContain('cf.put("source", source)');
+
+    const provider = read('android/app/src/main/java/com/healthengine/app/widgets/NutritionWidgetProvider.java');
+    // nutritionMeal: приём per-widget с откатом на время суток; все кнопки «Еда» его используют.
+    expect(provider).toContain('static String nutritionMeal(Context context, int widgetId)');
+    expect(provider).toContain('WidgetStore.getNutritionMeal(context, widgetId)');
+    expect(provider).not.toContain('foodAction(context, mealForNow(), 45)');
+    expect(provider).not.toContain('foodAction(context, nutritionMeal(context, widgetId), 45)');
+    expect(
+      provider.match(/foodAction\(context, widgetId, nutritionMeal\(context, widgetId\), 45\)/g)?.length ?? 0,
+    ).toBe(4);
+    expect(provider).toContain('foodAction(Context context, int widgetId, String meal, int code)');
+    expect(provider).toContain('setData(Uri.parse("he://nutrition-food/"');
+    expect(provider).toContain('DEFAULT_MEAL_SLOTS = {0, 2, 4, 5}');
+    expect(provider).toContain('static String defaultMealKey(int slot)');
+    // Чип несёт widgetId, чтобы addQuickFood знал приём по умолчанию этого экземпляра.
+    const quickAction = provider.slice(
+      provider.indexOf('static PendingIntent quickAddAction'),
+      provider.indexOf('static PendingIntent periodAction'),
+    );
+    expect(quickAction).toContain('i.putExtra(EXTRA_WIDGET_ID, widgetId);');
+    const addQuick = provider.slice(
+      provider.indexOf('static void addQuickFood('),
+      provider.indexOf('private static JSONObject parseQuickItem'),
+    );
+    expect(addQuick).toContain('int widgetId');
+    expect(addQuick).toContain('JSONArray quick = pickQuickFoods(context, widgetId, d);');
+    expect(addQuick).not.toContain('d.optJSONArray("quick")');
+    expect(addQuick).toContain('if (meal.isEmpty()) meal = nutritionMeal(context, widgetId);');
+    expect(addQuick).toContain('String source = q.optString("source", "").trim();');
+    expect(addQuick).toContain('if (source.length() > 24) source = source.substring(0, 24);');
+    expect(addQuick).toContain('item.put("source", source);');
+    expect(addQuick).toContain('String group = q.optString("group", "").trim();');
+    expect(addQuick).toContain('if (group.length() > 16) group = group.substring(0, 16);');
+    expect(addQuick).toContain('item.put("group", group);');
+
+    const store = read('android/app/src/main/java/com/healthengine/app/widgets/WidgetStore.java');
+    expect(store).toContain('KEY_NUT_MEAL_PREFIX = "nutrition_meal_"');
+    expect(store).toContain('public static String getNutritionMeal(Context ctx, int widgetId)');
+    expect(store).toContain('public static void setNutritionMeal(Context ctx, int widgetId, String meal)');
+    const clearNutrition = store.slice(
+      store.indexOf('public static void clearNutritionState'),
+      store.indexOf('// ---- Прозрачность фона виджетов ----'),
+    );
+    expect(clearNutrition).toContain('.remove(KEY_NUT_MEAL_PREFIX + widgetId);');
+
+    const config = read('android/app/src/main/java/com/healthengine/app/widgets/WidgetNutritionConfigActivity.java');
+    expect(config).toContain('getNutritionMeal');
+    expect(config).toContain('setNutritionMeal');
+    expect(config).toContain('R.string.widget_nutrition_config_meal');
+    expect(config).toContain('R.string.nut_cfg_meal_auto');
+    expect(config).toContain('NutritionWidgetProvider.defaultMealKey');
+    // Проверка владельца: чужой/не-виджетный id не открывает настройку (best-effort).
+    expect(config).toContain('getAppWidgetInfo');
+    expect(config).toContain('AppWidgetProviderInfo');
+    expect(config).toContain('info.provider == null');
+    expect(config).toContain('getPackageName().equals(info.provider.getPackageName())');
+    expect(config).toContain('NutritionWidgetProvider.class.getName().equals(info.provider.getClassName())');
+
+    const qa = read('android/app/src/main/java/com/healthengine/app/widgets/WidgetQuickAddActivity.java');
+    expect(qa).toContain('private String pickedFoodSource;');
+    expect(qa).toContain('pickedFoodSource = f.optString("src", "").trim();');
+    expect(qa).toContain('pickedFoodSource = null;');
+    expect(qa).toContain('pickedFoodSource.length() > 24');
+    expect(qa).toContain('if (pickedFoodSource != null && !pickedFoodSource.isEmpty()) {');
+    expect(qa).not.toContain('pickedFoodId != null && pickedFoodSource != null');
+    expect(qa).toContain('item.put("source", source);');
+  });
+
+  it('тач-таргеты чипов/строк ≥44dp и RU/EN-строки приёма по умолчанию', () => {
+    const ru = read('android/app/src/main/res/values/strings.xml');
+    const en = read('android/app/src/main/res/values-en/strings.xml');
+    const entries = (xml: string) => {
+      const out = new Map<string, string>();
+      for (const m of xml.matchAll(/<string name="([^"]+)"[^>]*>([\s\S]*?)<\/string>/g)) out.set(m[1], m[2]);
+      return out;
+    };
+    const ruStrings = entries(ru);
+    const enStrings = entries(en);
+    for (const [key, [ruValue, enValue]] of Object.entries({
+      widget_nutrition_config_meal: ['Приём по умолчанию', 'Default meal'],
+      nut_cfg_meal_auto: ['Авто', 'Auto'],
+      nut_cfg_meal_breakfast: ['Завтрак', 'Breakfast'],
+      nut_cfg_meal_lunch: ['Обед', 'Lunch'],
+      nut_cfg_meal_dinner: ['Ужин', 'Dinner'],
+      nut_cfg_meal_snack: ['Перекус', 'Snack'],
+    })) {
+      expect(ruStrings.get(key), key).toBe(ruValue);
+      expect(enStrings.get(key), key).toBe(enValue);
+    }
+    // RU/EN-паритет и одинаковые плейсхолдеры для всех строк питания.
+    const placeholders = (value: string) => (value.match(/%(?:\d+\$)?[sd]/g) || []).sort();
+    for (const prefix of ['nut_', 'widget_nutrition_']) {
+      const ruKeys = [...ruStrings.keys()].filter((k) => k.startsWith(prefix)).sort();
+      const enKeys = [...enStrings.keys()].filter((k) => k.startsWith(prefix)).sort();
+      expect(enKeys, prefix).toEqual(ruKeys);
+      for (const key of ruKeys) {
+        expect(placeholders(enStrings.get(key) ?? ''), `${prefix}:${key}`).toEqual(
+          placeholders(ruStrings.get(key) ?? ''),
+        );
+      }
+    }
+
+    const tagById = (xml: string, id: string) => xml.match(new RegExp(`<[^>]*@\\+id/${id}[^>]*>`))?.[0] ?? '';
+    const medium = read('android/app/src/main/res/layout/widget_nutrition_medium.xml');
+    for (const id of ['w_nm_q1', 'w_nm_q2', 'w_nm_q3', 'w_nm_q4']) {
+      expect(tagById(medium, id), id).toContain('android:layout_height="44dp"');
+    }
+    expect(medium).not.toContain('android:layout_height="26dp"');
+    const compact = read('android/app/src/main/res/layout/widget_nutrition_compact.xml');
+    expect(tagById(compact, 'w_nc_quick')).toContain('android:layout_height="44dp"');
+    expect(compact).not.toContain('android:layout_height="26dp"');
+    const item = read('android/app/src/main/res/layout/widget_nutrition_item.xml');
+    const itemDel = tagById(item, 'w_nut_item_del');
+    expect(itemDel).toContain('android:layout_width="44dp"');
+    expect(itemDel).toContain('android:layout_height="44dp"');
+    expect(tagById(item, 'w_nut_item_root')).toContain('android:minHeight="44dp"');
+    const full = read('android/app/src/main/res/layout/widget_nutrition.xml');
+    expect(tagById(full, 'w_nut_items_box')).toContain('android:layout_height="44dp"');
   });
 });

@@ -150,6 +150,11 @@ public class WidgetQuickAddActivity extends Activity {
      * id из базы уже не про эту запись (сбрасывается вотчером названия).
      */
     private String pickedFoodId;
+    /**
+     * Источник продукта из каталога (`src`): уходит в очередь `food`, чтобы
+     * дневник сохранил происхождение записи. Сбрасывается вместе с id.
+     */
+    private String pickedFoodSource;
     /** true, пока поля заполняет код: вотчеры не должны считать это ручной правкой. */
     private boolean filling = false;
     /** Двойной тап по «Сохранить» не должен создать два одинаковых подхода. */
@@ -563,7 +568,10 @@ public class WidgetQuickAddActivity extends Activity {
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                if (!filling) pickedFoodId = null;
+                if (!filling) {
+                    pickedFoodId = null;
+                    pickedFoodSource = null;
+                }
             }
 
             @Override
@@ -685,9 +693,13 @@ public class WidgetQuickAddActivity extends Activity {
                 else if (allAny) score = 4;
             }
             if (score >= 0) {
-                // Приоритет пользовательским/брендовым источникам при равном score.
+                // Приоритет пользовательским/брендовым источникам при равном score:
+                // kind (favorite/recent из JS-каталога) или прежний src.
+                String kind = f.optString("kind", "");
                 String src = f.optString("src", "");
-                int boost = ("favorite".equals(src) || "custom".equals(src) || "recent".equals(src)) ? 0 : 1;
+                int boost = ("favorite".equals(kind) || "recent".equals(kind)
+                        || "favorite".equals(src) || "custom".equals(src) || "recent".equals(src))
+                        ? 0 : 1;
                 hits.add(new Object[]{f, score * 10 + boost, i});
             }
         }
@@ -746,6 +758,8 @@ public class WidgetQuickAddActivity extends Activity {
         catalogPer100 = f;
         pickedFoodId = f.optString("id", "").trim();
         if (pickedFoodId.isEmpty()) pickedFoodId = null;
+        pickedFoodSource = f.optString("src", "").trim();
+        if (pickedFoodSource.isEmpty()) pickedFoodSource = null;
         try {
             if (!name.isEmpty()) titleEt.setText(name);
             qtyEt.setText(String.valueOf(grams));
@@ -819,6 +833,7 @@ public class WidgetQuickAddActivity extends Activity {
         }
         String foodId = safeExtra(intent, EXTRA_FOOD_ID);
         pickedFoodId = foodId.isEmpty() ? null : foodId;
+        pickedFoodSource = null;
     }
 
     private int scalePer100(String key, int grams, int max) {
@@ -901,6 +916,11 @@ public class WidgetQuickAddActivity extends Activity {
         item.put("meal", meal);
         // Продукт из каталога: дневник узнает его по id (избранное, состав).
         if (pickedFoodId != null) item.put("foodId", pickedFoodId);
+        if (pickedFoodSource != null && !pickedFoodSource.isEmpty()) {
+            String source = pickedFoodSource.length() > 24
+                    ? pickedFoodSource.substring(0, 24) : pickedFoodSource;
+            item.put("source", source);
+        }
         item.put("ts", now);
         // Отказ записи (очередь переполнена) — не «добавлено»: круги не рисуем.
         if (WidgetStore.enqueue(this, item) < 0) {

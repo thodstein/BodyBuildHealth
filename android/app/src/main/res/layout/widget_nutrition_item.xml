@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Строка списка позиций дня на виджете «Питание»: название, порция с ккал и «✕».
-    Высота минимальная — в блоке 40dp видно ~2 строки, остальное скроллится.
+    Высота минимальная 44dp — в блоке 44dp видна одна полная строка, остальное скроллится.
     Тап по строке открывает правку порции, «✕» — удаление записи.
     Порция в строке («150 г · 248 ккал») заполняется из `qty` снапшота.
 -->
@@ -10,7 +10,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
-    android:minHeight="18dp"
+    android:minHeight="44dp"
     android:orientation="horizontal"
     android:paddingLeft="2dp"
     android:paddingRight="2dp">
@@ -39,8 +39,8 @@
 
     <TextView
         android:id="@+id/w_nut_item_del"
-        android:layout_width="22dp"
-        android:layout_height="22dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
         android:layout_marginStart="2dp"
         android:gravity="center"
         android:includeFontPadding="false"

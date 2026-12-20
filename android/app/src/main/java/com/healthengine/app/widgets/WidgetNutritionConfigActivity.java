@@ -2,6 +2,7 @@ package com.healthengine.app.widgets;
 
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -14,21 +15,36 @@ import android.widget.TextView;
 
 import com.healthengine.app.R;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Настройка экземпляра виджета «Питание» (Android 12+ reconfigurable):
- * период по умолчанию, умные чипы (обычные приёмы/как вчера), блок воды,
- * Б/Ж/У и список еды. Настройки хранятся per-widget в WidgetStore и сразу
- * перерисовывают только этот экземпляр.
+ * период по умолчанию, приём по умолчанию, умные чипы (обычные приёмы/как
+ * вчера), блок воды, Б/Ж/У и список еды. Настройки хранятся per-widget в
+ * WidgetStore и сразу перерисовывают только этот экземпляр.
  */
 public class WidgetNutritionConfigActivity extends Activity {
 
+    /** Подписи четырёх канонических приёмов: порядок слотов как в NutritionWidgetProvider. */
+    private static final int[] MEAL_LABEL_IDS = {
+            R.string.nut_cfg_meal_breakfast,
+            R.string.nut_cfg_meal_lunch,
+            R.string.nut_cfg_meal_dinner,
+            R.string.nut_cfg_meal_snack,
+    };
+
     private int widgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
     private String period = "day";
+    private String defaultMeal = "";
     private boolean smartChips = true;
     private boolean showWater = true;
     private boolean showMacros = true;
     private boolean showList = true;
     private LinearLayout root;
+    private Button mealAuto;
+    private final List<Button> mealChips = new ArrayList<>();
+    private final List<String> mealKeys = new ArrayList<>();
     private Button periodDay;
     private Button periodWeek;
     private Button periodMonth;
@@ -55,8 +71,23 @@ public class WidgetNutritionConfigActivity extends Activity {
             finish();
             return;
         }
+        // Best-effort проверка владельца: не открываем настройку для чужого
+        // или не-виджетного id. null допустим — первичная настройка до привязки.
+        try {
+            AppWidgetManager ownerMgr = AppWidgetManager.getInstance(this);
+            AppWidgetProviderInfo info = ownerMgr.getAppWidgetInfo(widgetId);
+            if (info != null && (info.provider == null
+                    || !getPackageName().equals(info.provider.getPackageName())
+                    || !NutritionWidgetProvider.class.getName().equals(info.provider.getClassName()))) {
+                finish();
+                return;
+            }
+        } catch (Exception ignored) {
+            // Сбой запроса владельца не должен блокировать настройку виджета.
+        }
         setResult(RESULT_CANCELED);
         period = WidgetStore.getNutritionPeriod(this, widgetId);
+        defaultMeal = WidgetStore.getNutritionMeal(this, widgetId);
         smartChips = WidgetStore.getNutritionSmartChips(this, widgetId);
         showWater = WidgetStore.getNutritionWaterVisible(this, widgetId);
         showMacros = WidgetStore.getNutritionShowMacros(this, widgetId);
@@ -121,6 +152,18 @@ public class WidgetNutritionConfigActivity extends Activity {
         periodRow.addView(periodMonth);
         root.addView(periodRow);
 
+        root.addView(title(getString(R.string.widget_nutrition_config_meal), 12, 0xFF8FA3C4));
+        LinearLayout mealRowTop = row();
+        LinearLayout mealRowBottom = row();
+        mealAuto = chip(getString(R.string.nut_cfg_meal_auto), v -> { defaultMeal = ""; refreshSelection(); });
+        mealRowTop.addView(mealAuto);
+        addMealChip(mealRowTop, MEAL_LABEL_IDS[0], 0);
+        addMealChip(mealRowTop, MEAL_LABEL_IDS[1], 1);
+        addMealChip(mealRowBottom, MEAL_LABEL_IDS[2], 2);
+        addMealChip(mealRowBottom, MEAL_LABEL_IDS[3], 3);
+        root.addView(mealRowTop);
+        root.addView(mealRowBottom);
+
         root.addView(title(getString(R.string.widget_nutrition_config_smart), 12, 0xFF8FA3C4));
         LinearLayout smartRow = row();
         smartOn = chip(getString(R.string.nut_cfg_smart_on), v -> { smartChips = true; refreshSelection(); });
@@ -168,10 +211,23 @@ public class WidgetNutritionConfigActivity extends Activity {
         b.setTextColor(active ? 0xFF07111F : 0xFFE2ECFF);
     }
 
+    /** Чип приёма по умолчанию: подпись из ресурсов, значение — канонический ключ дневника. */
+    private void addMealChip(LinearLayout parent, int labelRes, int slot) {
+        String key = NutritionWidgetProvider.defaultMealKey(slot);
+        Button b = chip(getString(labelRes), v -> { defaultMeal = key; refreshSelection(); });
+        mealChips.add(b);
+        mealKeys.add(key);
+        parent.addView(b);
+    }
+
     private void refreshSelection() {
         style(periodDay, "day".equals(period));
         style(periodWeek, "week".equals(period));
         style(periodMonth, "month".equals(period));
+        style(mealAuto, defaultMeal == null || defaultMeal.isEmpty());
+        for (int i = 0; i < mealChips.size(); i++) {
+            style(mealChips.get(i), mealKeys.get(i).equals(defaultMeal));
+        }
         style(smartOn, smartChips);
         style(smartOff, !smartChips);
         style(waterOn, showWater);
@@ -185,6 +241,7 @@ public class WidgetNutritionConfigActivity extends Activity {
     private void saveAndClose() {
         try {
             WidgetStore.setNutritionPeriod(this, widgetId, period);
+            WidgetStore.setNutritionMeal(this, widgetId, defaultMeal);
             WidgetStore.setNutritionSmartChips(this, widgetId, smartChips);
             WidgetStore.setNutritionWaterVisible(this, widgetId, showWater);
             WidgetStore.setNutritionShowMacros(this, widgetId, showMacros);

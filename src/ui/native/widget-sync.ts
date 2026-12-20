@@ -481,20 +481,24 @@ function presetQtyGrams(value: unknown): number {
 }
 
 /**
- * Позиции дня для списка на виджете: порядок как в дневнике (по приёмам),
- * адрес каждой записи — `meal` + `index`. По этому адресу кнопка «✕» удаляет
- * именно эту строку, а не «последнюю вообще».
+ * Позиция дня + source записи: поле нужно только быстрым чипам для провенанса,
+ * в снапшот `days` (`NutritionDayItem`) не попадает.
  */
-function dayItems(diary: Record<string, any>, date: string): NutritionDayItem[] {
+interface DayItemWithSource extends NutritionDayItem {
+  source?: string;
+}
+
+function dayItemsWithSource(diary: Record<string, any>, date: string): DayItemWithSource[] {
   const meals = diary?.[date]?.meals;
   if (!meals || typeof meals !== 'object') return [];
   const num = (value: unknown) => Math.max(0, Math.round(Number(value) || 0));
-  const out: NutritionDayItem[] = [];
+  const out: DayItemWithSource[] = [];
   for (const [meal, list] of orderedMeals(meals)) {
     list.forEach((item, index) => {
       if (!item || !item.name) return;
       const qty = qtyGrams(item.qty);
       const foodId = typeof item.foodId === 'string' ? item.foodId.trim().slice(0, 64) : '';
+      const source = typeof item.source === 'string' ? item.source.trim().slice(0, 24) : '';
       out.push({
         name: String(item.name).slice(0, 40),
         kcal: num(item.kcal),
@@ -505,10 +509,20 @@ function dayItems(diary: Record<string, any>, date: string): NutritionDayItem[] 
         index,
         ...(qty > 0 ? { qty } : {}),
         ...(foodId ? { foodId } : {}),
+        ...(source ? { source } : {}),
       });
     });
   }
   return out.slice(0, WIDGET_DAY_ITEMS_CAP);
+}
+
+/**
+ * Позиции дня для списка на виджете: порядок как в дневнике (по приёмам),
+ * адрес каждой записи — `meal` + `index`. По этому адресу кнопка «✕» удаляет
+ * именно эту строку, а не «последнюю вообще».
+ */
+function dayItems(diary: Record<string, any>, date: string): NutritionDayItem[] {
+  return dayItemsWithSource(diary, date).map(({ source: _source, ...item }) => item);
 }
 
 /**
@@ -539,12 +553,13 @@ function collectQuickFoods(diary: Record<string, any>, today: string): Nutrition
       fav: true,
       // id продукта: тап по чипу добавит именно его, а не «блюдо без продукта».
       ...(fav.id ? { foodId: String(fav.id).slice(0, 64) } : {}),
+      ...(fav.source ? { source: fav.source } : {}),
     });
     if (out.length >= 6) return out;
   }
   for (let n = 0; n < 21 && out.length < 6; n++) {
     const date = addDaysIso(today, -n);
-    for (const it of dayItems(diary, date).reverse()) {
+    for (const it of dayItemsWithSource(diary, date).reverse()) {
       const key = it.name.toLowerCase();
       if (seen.has(key) || it.kcal <= 0) continue;
       seen.add(key);
@@ -556,6 +571,7 @@ function collectQuickFoods(diary: Record<string, any>, today: string): Nutrition
         c: it.c,
         qty: it.qty ?? 100,
         ...(it.foodId ? { foodId: it.foodId } : {}),
+        ...(it.source ? { source: it.source } : {}),
       });
       if (out.length >= 6) break;
     }
@@ -658,6 +674,12 @@ function collectQuickGroups(diary: Record<string, any>, today: string): Nutritio
     if (!key || seen.has(key)) return;
     seen.add(key);
     const num = (v: unknown) => Math.max(0, Math.round(Number(v) || 0));
+    // Провенанс: явный source (избранное/недавнее) важнее синтетического по
+    // группе; usual/repeat — шаблон дневника ('template'), plan — 'plan'.
+    // Для favorite/recent синтетику не выдумываем: нет source — поля нет.
+    const explicitSource = typeof q.source === 'string' ? q.source.trim().slice(0, 24) : '';
+    const groupSource = group === 'plan' ? 'plan' : group === 'usual' || group === 'repeat' ? 'template' : '';
+    const source = explicitSource || groupSource;
     out.push({
       name: String(q.name).slice(0, 28),
       kcal: num(q.kcal),
@@ -669,6 +691,7 @@ function collectQuickGroups(diary: Record<string, any>, today: string): Nutritio
       ...(q.foodId ? { foodId: String(q.foodId).slice(0, 64) } : {}),
       ...(q.fav ? { fav: true } : {}),
       group,
+      ...(source ? { source } : {}),
     });
   };
   const currentMeal = mealForNow();
@@ -702,13 +725,14 @@ function collectQuickGroups(diary: Record<string, any>, today: string): Nutritio
         qty: favQty,
         fav: true,
         foodId: fav.id,
+        ...(fav.source ? { source: fav.source } : {}),
       },
       'favorite',
     );
   }
   for (let n = 0; n < 21 && out.length < 12; n++) {
     const date = addDaysIso(today, -n);
-    for (const it of dayItems(diary, date).reverse()) {
+    for (const it of dayItemsWithSource(diary, date).reverse()) {
       if (it.kcal <= 0) continue;
       push(
         {
@@ -719,6 +743,7 @@ function collectQuickGroups(diary: Record<string, any>, today: string): Nutritio
           c: it.c,
           qty: it.qty ?? 100,
           ...(it.foodId ? { foodId: it.foodId } : {}),
+          ...(it.source ? { source: it.source } : {}),
         },
         'recent',
       );
@@ -2928,9 +2953,14 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         const _micros = _food ? addFiberMicros(_scaledMicros, _food, grams) : undefined;
         const stampTime = timeFromTs(it.ts);
         const explicitSource = typeof it.source === 'string' && it.source.trim() ? it.source.trim() : undefined;
-        // Явный source из очереди важнее; иначе — настоящий источник продукта из
-        // каталога (без него stampDiaryItem ставил 'db' по одному факту foodId).
-        const source = explicitSource ?? _hit?.source;
+        // Старый нативный снапшот мог не прислать source, но прислал группу чипа:
+        // usual/repeat — шаблон дневника ('template'), plan — импорт из плана.
+        const groupSource =
+          it.group === 'plan' ? 'plan' : it.group === 'usual' || it.group === 'repeat' ? 'template' : undefined;
+        // Явный source из очереди важнее; затем группа чипа; иначе — настоящий
+        // источник продукта из каталога (без него stampDiaryItem ставил 'db' по
+        // одному факту foodId).
+        const source = explicitSource ?? groupSource ?? _hit?.source;
         const foodState = typeof it.foodState === 'string' && it.foodState.trim() ? it.foodState.trim() : undefined;
         const opTs = Number(it.ts);
         const widgetTs = Number.isFinite(opTs) && opTs > 0 ? opTs : 0;
@@ -3902,7 +3932,9 @@ function foodCatalog(): NutritionFoodItem[] {
   const num = (value: unknown) => Math.max(0, Math.round(Number(value) || 0));
   const out: NutritionFoodItem[] = [];
   const seen = new Set<string>();
-  const push = (food: any, source: string) => {
+  /** Нормализованные имена всех добавленных позиций: ловит дубли недавних без foodId. */
+  const catalogNames = new Set<string>();
+  const push = (food: any, source?: string, kind?: 'favorite' | 'recent') => {
     if (out.length >= 2000 || !food || typeof food.name !== 'string' || !food.name.trim()) return;
     const kcal = Math.max(0, Number(food.kcal) || 0);
     if (kcal <= 0 || kcal > 900) return;
@@ -3910,10 +3942,12 @@ function foodCatalog(): NutritionFoodItem[] {
       .trim()
       .slice(0, 64);
     const name = String(food.name).trim();
+    const normalizedName = name.toLowerCase().replace(/ё/g, 'е');
     const barcode = String(food.barcode ?? '').replace(/\D/g, '');
-    const key = id ? `id:${id}` : `n:${name.toLowerCase().replace(/ё/g, 'е')}`;
+    const key = id ? `id:${id}` : `n:${normalizedName}`;
     if (seen.has(key)) return;
     seen.add(key);
+    catalogNames.add(normalizedName);
     const aliases = Array.isArray(food.aliases)
       ? food.aliases.filter((x: unknown): x is string => typeof x === 'string' && !!x.trim()).slice(0, 12)
       : Array.isArray(food.tags)
@@ -3924,6 +3958,7 @@ function foodCatalog(): NutritionFoodItem[] {
       servingQtyGrams(food) ??
       (Number.isFinite(fallbackPortion) && fallbackPortion > 0 && fallbackPortion <= 2000 ? fallbackPortion : NaN);
     const portionG = Number.isFinite(portionRaw) && Number(portionRaw) > 0 ? Math.round(Number(portionRaw)) : undefined;
+    const src = typeof source === 'string' ? source.trim().slice(0, 24) : '';
     const item: NutritionFoodItem = {
       ...(id ? { id } : {}),
       name: name.slice(0, 64),
@@ -3936,13 +3971,17 @@ function foodCatalog(): NutritionFoodItem[] {
       ...(portionG ? { portionG } : {}),
       ...(food.servingSize ? { servingLabel: String(food.servingSize).slice(0, 48) } : {}),
       ...(food.category ? { category: String(food.category).slice(0, 24) } : {}),
-      source,
+      ...(src ? { source: src } : {}),
+      ...(kind ? { kind } : {}),
       ...(barcode.length >= 8 ? { verified: false } : {}),
     };
     out.push(item);
   };
   // 1. Свои продукты и избранное — у пользователя под рукой.
-  for (const fav of safe(() => resolveFavorites(), [])) push(fav, 'favorite');
+  for (const fav of safe(() => resolveFavorites(), [])) {
+    const favSource = (fav.source && String(fav.source).trim()) || inferSourceFromFoodId(String(fav.id ?? '')) || '';
+    push(fav, favSource, 'favorite');
+  }
   for (const custom of safe(() => loadCustomFoods(), [])) push(custom, 'custom');
   // 1b. Наборы приёмов (`he_meal_presets`): позиции хранят КБЖУ на 100 г,
   // приводим набор к честному «на 100 г» и помним вес порции-набора.
@@ -4041,8 +4080,10 @@ function foodCatalog(): NutritionFoodItem[] {
   // 3. Базовая FOOD_DB.
   for (const f of FOOD_DB as any[]) push(f, 'db');
   // 4. Недавние записи дневника (на 100 г) — после каталогов: продукт с тем же
-  // foodId уже добавлен выше со своим настоящим source (db/ru_retail/custom/…),
-  // а в каталог попадают только недавние блюда, которых там ещё нет.
+  // foodId (или именем для legacy-записей без id) уже добавлен выше со своим
+  // настоящим source (db/ru_retail/custom/…), а в каталог попадают только
+  // недавние блюда, которых там ещё нет. Настоящий source записи сохраняем,
+  // не подменяя синтетическим 'recent'; для буста поиска — kind: 'recent'.
   let diary: Record<string, any> = {};
   try {
     diary = readDiaryV2() as unknown as Record<string, any>;
@@ -4060,7 +4101,12 @@ function foodCatalog(): NutritionFoodItem[] {
         if (!it || typeof it.name !== 'string') continue;
         const qty = qtyGrams(it.qty) || 100;
         if (!(Number(it.kcal) > 0)) continue;
+        const recentName = it.name.trim().toLowerCase().replace(/ё/g, 'е');
+        // Legacy-запись без foodId не должна дублировать продукт каталога и
+        // раскачивать версию каталога.
+        if (!recentName || catalogNames.has(recentName)) continue;
         const factor = 100 / qty;
+        const recentSource = typeof it.source === 'string' ? it.source.trim().slice(0, 24) : '';
         push(
           {
             id: it.foodId || undefined,
@@ -4071,6 +4117,7 @@ function foodCatalog(): NutritionFoodItem[] {
             carbs: Number(it.c) * factor,
             category: it.category,
           },
+          recentSource,
           'recent',
         );
       }

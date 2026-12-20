@@ -218,6 +218,12 @@ public class WidgetBridgePlugin extends Plugin {
                     // id продукта: тап по чипу добавит продукт, а не безымянное блюдо.
                     String foodId = clip(f.optString("foodId", ""), 64);
                     if (!foodId.isEmpty()) cf.put("foodId", foodId);
+                    // Источник продукта и группа чипа: дневник узнаёт происхождение
+                    // записи, а группа переживает перерисовку чипа.
+                    String source = clip(f.optString("source", ""), 24);
+                    if (!source.isEmpty()) cf.put("source", source);
+                    String group = clip(f.optString("group", ""), 16);
+                    if (!group.isEmpty()) cf.put("group", group);
                     cleanQuick.put(cf);
                 }
                 if (cleanQuick.length() > 0) obj.put("quick", cleanQuick);
@@ -246,6 +252,8 @@ public class WidgetBridgePlugin extends Plugin {
                     if (f.optBoolean("fav", false)) cg.put("fav", true);
                     String foodId = clip(f.optString("foodId", ""), 64);
                     if (!foodId.isEmpty()) cg.put("foodId", foodId);
+                    String source = clip(f.optString("source", ""), 24);
+                    if (!source.isEmpty()) cg.put("source", source);
                     String group = clip(f.optString("group", ""), 16);
                     if ("usual".equals(group) || "repeat".equals(group) || "favorite".equals(group)
                             || "recent".equals(group) || "plan".equals(group)) {
@@ -602,6 +610,9 @@ public class WidgetBridgePlugin extends Plugin {
                 if (!category.isEmpty()) cf.put("cat", category);
                 String source = clip(f.optString("source", ""), 24);
                 if (!source.isEmpty()) cf.put("src", source);
+                // kind из JS-каталога (favorite/recent): приоритет поиска, не источник.
+                String kind = clip(f.optString("kind", ""), 16);
+                if (!kind.isEmpty()) cf.put("kind", kind);
                 cf.put("k", clampInt(f.optInt("kcal", 0)));
                 cf.put("p", clampInt(f.optInt("p", 0)));
                 cf.put("f", clampInt(f.optInt("f", 0)));

@@ -52,6 +52,7 @@ vi.mock('../../../../../engines/barcode-lookup.engine', () => ({
 vi.mock('../../../../../engines/food-catalog-remote', () => ({
   searchFoodCatalogRemote: engineMocks.searchFoodCatalogRemote,
   isFoodCatalogRemoteConfigured: () => false,
+  importFoodCardRemote: vi.fn(async () => ({ ok: false, error: 'not_configured' })),
   contributeFoodClaim: vi.fn(async () => ({ ok: false })),
 }));
 

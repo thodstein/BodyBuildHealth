@@ -33,9 +33,15 @@ describe('виджет «Питание» v2: умные чипы и катал�
     expect(Array.isArray(snap.quickGroups)).toBe(true);
     const usual = snap.quickGroups.filter((q) => q.group === 'usual');
     expect(usual.some((q) => q.name === 'Обычный завтрак' && q.meal === 'Завтрак')).toBe(true);
+    expect(usual.every((q) => q.source === 'template')).toBe(true);
     const repeat = snap.quickGroups.filter((q) => q.group === 'repeat');
     expect(repeat.some((q) => q.name.startsWith('Как вчера') && q.meal === 'Обед')).toBe(true);
     expect(repeat.find((q) => q.meal === 'Обед')?.kcal).toBe(520);
+    expect(repeat.every((q) => q.source === 'template')).toBe(true);
+    // Недавние без source в дневнике не получают синтетический source.
+    const recent = snap.quickGroups.filter((q) => q.group === 'recent');
+    expect(recent.length).toBeGreaterThan(0);
+    expect(recent.every((q) => q.source === undefined)).toBe(true);
     // legacy quick не сломан (избранное/недавние, до 6)
     expect(snap.quick.length).toBeLessThanOrEqual(6);
   });
@@ -76,12 +82,14 @@ describe('виджет «Питание» v2: умные чипы и катал�
       c: 78,
       qty: 320,
       group: 'plan',
+      source: 'plan',
     });
     expect(plan.find((q) => q.name === 'Из плана · Обед')).toMatchObject({
       meal: 'Обед',
       kcal: 250,
       qty: 150,
       group: 'plan',
+      source: 'plan',
     });
     // Legacy quick планом не тронут.
     expect(snap.quick.some((q) => q.group === 'plan')).toBe(false);
@@ -110,6 +118,37 @@ describe('виджет «Питание» v2: умные чипы и катал�
     } as any);
     const afterNamed = collectNutrition().quickGroups.filter((q) => q.group === 'plan');
     expect(afterNamed).toHaveLength(0);
+  });
+
+  it('провенанс умных чипов: favorite и recent несут реальный source, без синтетики', () => {
+    const today = localIsoDate();
+    addFavorite({
+      id: 'off:fav-provenance',
+      name: 'Творог из избранного',
+      kcal: 121,
+      protein: 16,
+      fat: 5,
+      carbs: 3,
+      source: 'label_photo',
+    });
+    writeDiaryV2({
+      [today]: {
+        meals: {
+          Обед: [
+            { name: 'Суперфуд', kcal: 200, p: 10, f: 5, c: 20, qty: 100, source: 'card_text' },
+            { name: 'Домашнее блюдо', kcal: 300, p: 15, f: 10, c: 30, qty: 100 },
+          ],
+        },
+      },
+    } as any);
+    const groups = collectNutrition().quickGroups;
+    const favChip = groups.find((q) => q.group === 'favorite' && q.foodId === 'off:fav-provenance');
+    expect(favChip).toMatchObject({ source: 'label_photo' });
+    const recentWithSource = groups.find((q) => q.group === 'recent' && q.name === 'Суперфуд');
+    expect(recentWithSource).toMatchObject({ source: 'card_text' });
+    const recentNoSource = groups.find((q) => q.group === 'recent' && q.name === 'Домашнее блюдо');
+    expect(recentNoSource).toBeTruthy();
+    expect(recentNoSource).not.toHaveProperty('source');
   });
 
   it('каталог: набор приёма приводится к КБЖУ на 100 г с весом набора', () => {
@@ -244,16 +283,92 @@ describe('виджет «Питание» v2: умные чипы и катал�
     expect(catalog.filter((f) => f.source === 'recipe')).toHaveLength(1);
   });
 
-  it('каталог: недавний продукт FOOD_DB остаётся с source «db», а недавнее блюдо вне каталогов — «recent»', () => {
+  it('каталог: избранное хранит настоящий source и kind «favorite», без синтетики', () => {
+    addFavorite({
+      id: 'off:fav-catalog',
+      name: 'Творог из избранного (каталог)',
+      kcal: 121,
+      protein: 16,
+      fat: 5,
+      carbs: 3,
+      source: 'label_photo',
+    });
+    addFavorite({
+      id: 'off:fav-catalog-infer',
+      name: 'Йогурт из избранного без source',
+      kcal: 60,
+      protein: 5,
+      fat: 3,
+      carbs: 4,
+    });
+    addFavorite({
+      id: 'fav-no-prefix',
+      name: 'Избранное без источника',
+      kcal: 100,
+      protein: 10,
+      fat: 5,
+      carbs: 5,
+    });
+    const catalog = collectWidgetFoodCatalog();
+    expect(catalog.find((f) => f.name === 'Творог из избранного (каталог)')).toMatchObject({
+      source: 'label_photo',
+      kind: 'favorite',
+    });
+    expect(catalog.find((f) => f.name === 'Йогурт из избранного без source')).toMatchObject({
+      source: 'off',
+      kind: 'favorite',
+    });
+    const noSource = catalog.find((f) => f.name === 'Избранное без источника');
+    expect(noSource).toMatchObject({ kind: 'favorite' });
+    expect(noSource).not.toHaveProperty('source');
+    expect(catalog.some((f) => f.source === 'favorite' || f.source === 'recent')).toBe(false);
+  });
+
+  it('каталог: недавний FOOD_DB остаётся source «db» без kind, а недавнее блюдо вне каталогов — реальный source и kind «recent»', () => {
     const today = localIsoDate();
     const chicken = FOOD_DB.find((f) => f.id === 'chicken_breast')!;
     expect(chicken).toBeTruthy();
+    // Недавний продукт, уже существующий в FOOD_DB, не меняет каталог и его
+    // версию: иначе каждая запись дневника пересылала бы виджету весь каталог.
+    const baseCatalog = collectWidgetFoodCatalog();
+    const baseVersion = nutritionFoodsVersion(baseCatalog);
+    writeDiaryV2({
+      [today]: {
+        meals: {
+          Обед: [{ name: chicken.name, foodId: chicken.id, kcal: 165, p: 31, f: 3.6, c: 0, qty: 150 }],
+        },
+      },
+    } as any);
+    const afterDbRecent = collectWidgetFoodCatalog();
+    expect(nutritionFoodsVersion(afterDbRecent)).toBe(baseVersion);
+    const dbRecentItem = afterDbRecent.find((f) => f.id === chicken.id);
+    expect(dbRecentItem?.source).toBe('db');
+    expect(dbRecentItem).not.toHaveProperty('kind');
+
+    // Legacy-запись без foodId с тем же именем не дублирует продукт каталога
+    // и не меняет версию.
+    writeDiaryV2({
+      [today]: {
+        meals: {
+          Обед: [{ name: chicken.name, kcal: 165, p: 31, f: 3.6, c: 0, qty: 150 }],
+        },
+      },
+    } as any);
+    const afterLegacyName = collectWidgetFoodCatalog();
+    expect(nutritionFoodsVersion(afterLegacyName)).toBe(baseVersion);
+    const normalizeName = (v: string) => v.trim().toLowerCase().replace(/ё/g, 'е');
+    expect(afterLegacyName.filter((f) => normalizeName(f.name) === normalizeName(chicken.name))).toHaveLength(1);
+    expect(afterLegacyName.some((f) => f.source === 'favorite' || f.source === 'recent')).toBe(false);
+
+    // Недавнее блюдо вне каталогов сохраняет настоящий source записи (не
+    // синтетический 'recent') и получает kind: 'recent' для буста поиска.
     writeDiaryV2({
       [today]: {
         meals: {
           Обед: [
             { name: chicken.name, foodId: chicken.id, kcal: 165, p: 31, f: 3.6, c: 0, qty: 150 },
-            { name: 'Домашний суп', kcal: 250, p: 10, f: 5, c: 30, qty: 250 },
+            { name: 'Домашний суп', kcal: 250, p: 10, f: 5, c: 30, qty: 250, source: 'manual' },
+            { name: 'Домашняя каша', kcal: 180, p: 6, f: 4, c: 30, qty: 100 },
           ],
         },
       },
@@ -261,11 +376,18 @@ describe('виджет «Питание» v2: умные чипы и катал�
     const catalog = collectWidgetFoodCatalog();
     const dbItem = catalog.find((f) => f.id === chicken.id);
     expect(dbItem?.source).toBe('db');
+    expect(dbItem).not.toHaveProperty('kind');
     expect(catalog.some((f) => f.id === chicken.id && f.source === 'recent')).toBe(false);
     const recentOnly = catalog.find((f) => f.name === 'Домашний суп');
-    expect(recentOnly).toMatchObject({ source: 'recent', kcal: 100, p: 4, f: 2, c: 12 });
+    expect(recentOnly).toMatchObject({ source: 'manual', kind: 'recent', kcal: 100, p: 4, f: 2, c: 12 });
+    // Без source в дневнике синтетику не подставляем: поля source нет, kind остаётся.
+    const recentNoSource = catalog.find((f) => f.name === 'Домашняя каша');
+    expect(recentNoSource).toMatchObject({ kind: 'recent', kcal: 180, p: 6, f: 4, c: 30 });
+    expect(recentNoSource).not.toHaveProperty('source');
+    expect(catalog.some((f) => f.source === 'favorite' || f.source === 'recent')).toBe(false);
     // Недавние идут после каталогов: FOOD_DB-продукт уже занял своё место раньше.
     expect(catalog.indexOf(recentOnly!)).toBeGreaterThan(catalog.indexOf(dbItem!));
+    expect(nutritionFoodsVersion(catalog)).not.toBe(baseVersion);
   });
 
   it('очередь виджета: foodId из сетей/клетчатки/своих/пресетов сохраняет source и микро', () => {
@@ -493,6 +615,70 @@ describe('виджет «Питание» v2: умные чипы и катал�
       source: 'off',
       micros: { Ca: 120, fiber_g: 2 },
     });
+  });
+
+  it('очередь виджета: группа чипа даёт source, если его не прислали; явный source важнее', () => {
+    const today = localIsoDate();
+    const ts = Date.now();
+    const res = applyWidgetQueue([
+      {
+        type: 'food',
+        name: 'Завтрак из плана',
+        kcal: 421,
+        p: 13,
+        f: 7,
+        c: 78,
+        qty: 320,
+        meal: 'breakfast',
+        group: 'plan',
+        ts: ts + 1,
+      },
+      {
+        type: 'food',
+        name: 'Обычный завтрак',
+        kcal: 320,
+        p: 13,
+        f: 6,
+        c: 52,
+        qty: 250,
+        meal: 'breakfast',
+        group: 'usual',
+        ts: ts + 2,
+      },
+      {
+        type: 'food',
+        name: 'Как вчера · Обед',
+        kcal: 520,
+        p: 45,
+        f: 10,
+        c: 60,
+        qty: 350,
+        meal: 'lunch',
+        group: 'repeat',
+        ts: ts + 3,
+      },
+      {
+        type: 'food',
+        name: 'Явный источник',
+        kcal: 100,
+        p: 1,
+        f: 1,
+        c: 1,
+        qty: 100,
+        meal: 'lunch',
+        group: 'plan',
+        source: 'card_text',
+        ts: ts + 4,
+      },
+    ]);
+    expect(res.foods).toBe(4);
+    const diary = readDiaryV2() as Record<string, { meals: Record<string, any[]> }>;
+    const breakfast = diary[today].meals['Завтрак'];
+    expect(breakfast.find((i) => i.name === 'Завтрак из плана')).toMatchObject({ source: 'plan' });
+    expect(breakfast.find((i) => i.name === 'Обычный завтрак')).toMatchObject({ source: 'template' });
+    const lunch = diary[today].meals['Обед'];
+    expect(lunch.find((i) => i.name === 'Как вчера · Обед')).toMatchObject({ source: 'template' });
+    expect(lunch.find((i) => i.name === 'Явный источник')).toMatchObject({ source: 'card_text' });
   });
 
   it('syncNutritionWidget клампит quickGroups до 12 и сохраняет v/updatedAt', async () => {

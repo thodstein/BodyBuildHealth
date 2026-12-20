@@ -1532,6 +1532,61 @@ describe('аналитика питания: день, неделя, месяц'
     expect(chip?.p).toBe(24);
   });
 
+  it('52c. source умного чипа доезжает до quickGroups снапшота (и режется до 24)', async () => {
+    await syncNutritionWidget({
+      kcal: 0,
+      targetKcal: 2000,
+      protein: 0,
+      fat: 0,
+      carbs: 0,
+      targetProtein: 100,
+      targetFat: 60,
+      targetCarbs: 200,
+      waterMl: 0,
+      waterTargetMl: 2000,
+      quick: [{ name: 'Чип', kcal: 100, p: 1, f: 1, c: 1, source: 'manual' }],
+      quickGroups: [
+        { name: 'Из плана · Обед', kcal: 500, p: 40, f: 10, c: 50, group: 'plan', meal: 'Обед', source: 'plan' },
+        {
+          name: 'Обычный завтрак',
+          kcal: 300,
+          p: 12,
+          f: 6,
+          c: 50,
+          group: 'usual',
+          meal: 'Завтрак',
+          source: 'template',
+        },
+        {
+          name: 'Творог',
+          kcal: 121,
+          p: 16,
+          f: 5,
+          c: 3,
+          group: 'favorite',
+          source: 'label_photo_with_a_very_long_source_name',
+        },
+        { name: 'Недавнее', kcal: 100, p: 5, f: 2, c: 10, group: 'recent' },
+      ],
+    });
+
+    const snap = readFallbackSnapshot('nutrition') as {
+      quick?: { name: string; source?: string }[];
+      quickGroups?: { name: string; source?: string; group?: string }[];
+    };
+    expect(snap.quick?.[0]).toMatchObject({ name: 'Чип', source: 'manual' });
+    expect(snap.quickGroups?.find((q) => q.name === 'Из плана · Обед')).toMatchObject({
+      group: 'plan',
+      source: 'plan',
+    });
+    expect(snap.quickGroups?.find((q) => q.name === 'Обычный завтрак')).toMatchObject({
+      group: 'usual',
+      source: 'template',
+    });
+    expect(snap.quickGroups?.find((q) => q.name === 'Творог')?.source).toBe('label_photo_with_a_very_');
+    expect(snap.quickGroups?.find((q) => q.name === 'Недавнее')).not.toHaveProperty('source');
+  });
+
   it('53. предел позиций дня в снапшоте совпадает с Java-мостом', () => {
     const src = readFileSync(
       path.resolve(process.cwd(), 'android/app/src/main/java/com/healthengine/app/widgets/WidgetBridgePlugin.java'),

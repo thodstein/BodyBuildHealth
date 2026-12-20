@@ -18,6 +18,7 @@
     <string name="widget_nutrition_config_smart">Smart chips: usual meals and “same as yesterday”</string>
     <string name="widget_nutrition_config_macros">Show macros</string>
     <string name="widget_nutrition_config_list">Show food list</string>
+    <string name="widget_nutrition_config_meal">Default meal</string>
     <string name="widget_nutrition_config_save">Save</string>
     <string name="widget_nutrition_config_cancel">Cancel</string>
     <string name="tile_nutrition_label">Nutrition</string>
@@ -211,6 +212,11 @@
     <string name="nut_cfg_water_off">Hide</string>
     <string name="nut_cfg_show">Show</string>
     <string name="nut_cfg_hide">Hide</string>
+    <string name="nut_cfg_meal_auto">Auto</string>
+    <string name="nut_cfg_meal_breakfast">Breakfast</string>
+    <string name="nut_cfg_meal_lunch">Lunch</string>
+    <string name="nut_cfg_meal_dinner">Dinner</string>
+    <string name="nut_cfg_meal_snack">Snack</string>
     <string name="nut_share_image_read_failed">Couldn\'t read the image</string>
     <string name="nut_share_save_failed">Couldn\'t save the card</string>
     <string name="nut_share_open_failed">Couldn\'t open the app</string>

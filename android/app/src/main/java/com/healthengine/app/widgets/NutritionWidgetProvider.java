@@ -176,7 +176,9 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
                 return;
             }
             if (ACTION_QUICK.equals(action)) {
-                addQuickFood(context, intent.getIntExtra(EXTRA_INDEX, -1),
+                addQuickFood(context,
+                        intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID),
+                        intent.getIntExtra(EXTRA_INDEX, -1),
                         intent.getStringExtra(EXTRA_QUICK_ITEM));
                 return;
             }
@@ -477,6 +479,18 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             "До тренировки", "После тренировки", "Поздний перекус"
     };
 
+    /** Слоты настройки «приём по умолчанию»: завтрак, обед, ужин, перекус. */
+    private static final int[] DEFAULT_MEAL_SLOTS = {0, 2, 4, 5};
+
+    /**
+     * Канонический ключ приёма (как в дневнике) для слота настройки виджета.
+     * Подписи чипов — в строковых ресурсах, сюда попадают только ключи данных.
+     */
+    static String defaultMealKey(int slot) {
+        if (slot < 0 || slot >= DEFAULT_MEAL_SLOTS.length) return "";
+        return MEAL_ORDER[DEFAULT_MEAL_SLOTS[slot]];
+    }
+
     private static int mealRank(String meal) {
         for (int i = 0; i < MEAL_ORDER.length; i++) {
             if (MEAL_ORDER[i].equals(meal)) return i;
@@ -636,14 +650,15 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
     /**
      * Тап по чипу «недавние / избранное»: пишем блюдо в день без ввода КБЖУ.
      * `raw` — продукт, который был нарисован на чипе. Если его нет (старый
-     * PendingIntent после обновления APK), берём `quick[index]` из снапшота.
+     * PendingIntent после обновления APK), берём `pickQuickFoods(...)[index]` из
+     * снапшота — с умными чипами это `quickGroups`, а не legacy `quick`.
      */
-    static void addQuickFood(Context context, int index, String raw) {
+    static void addQuickFood(Context context, int widgetId, int index, String raw) {
         JSONObject q = parseQuickItem(raw);
         if (q == null) {
             if (index < 0) return;
             JSONObject d = WidgetStore.getJson(context, WidgetStore.KEY_NUTRITION);
-            JSONArray quick = d.optJSONArray("quick");
+            JSONArray quick = pickQuickFoods(context, widgetId, d);
             q = quick == null ? null : quick.optJSONObject(index);
         }
         if (q == null) return;
@@ -658,7 +673,7 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             if (qty <= 0) qty = 100;
             if (qty > 5000) qty = 5000;
             String meal = q.optString("meal", "");
-            if (meal.isEmpty()) meal = mealForNow();
+            if (meal.isEmpty()) meal = nutritionMeal(context, widgetId);
             JSONObject item = new JSONObject();
             item.put("type", "food");
             item.put("name", name);
@@ -671,6 +686,13 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             // Продукт из избранного/дневника: дневник узнает его по id.
             String foodId = q.optString("foodId", "").trim();
             if (!foodId.isEmpty()) item.put("foodId", foodId);
+            // Источник продукта и группа чипа переезжают в очередь как есть.
+            String source = q.optString("source", "").trim();
+            if (source.length() > 24) source = source.substring(0, 24);
+            if (!source.isEmpty()) item.put("source", source);
+            String group = q.optString("group", "").trim();
+            if (group.length() > 16) group = group.substring(0, 16);
+            if (!group.isEmpty()) item.put("group", group);
             item.put("ts", System.currentTimeMillis());
             if (WidgetStore.enqueue(context, item) < 0) {
                 Toast.makeText(context, context.getString(R.string.nut_toast_food_queue_full),
@@ -1009,7 +1031,7 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         v.setTextViewText(R.id.w_ns_kcal, formatNum(kcal) + " / " + (target > 0 ? formatNum(target) : "—"));
         v.setTextViewText(R.id.w_ns_left, leftLine);
         v.setProgressBar(R.id.w_ns_bar, 100, pct, false);
-        v.setOnClickPendingIntent(R.id.w_ns_add, foodAction(context, mealForNow(), 45));
+        v.setOnClickPendingIntent(R.id.w_ns_add, foodAction(context, widgetId, nutritionMeal(context, widgetId), 45));
         v.setOnClickPendingIntent(R.id.w_ns_water, waterAction(context, 250, 41));
         v.setOnClickPendingIntent(R.id.w_ns_root,
                 TrainingWidgetProvider.openApp(context, WidgetStore.TARGET_NUTRITION, 44));
@@ -1071,7 +1093,7 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
                     context.getString(R.string.nut_quick_add_cd, qname, q.optInt("kcal", 0)));
             v.setOnClickPendingIntent(R.id.w_nc_quick, quickAddAction(context, widgetId, 0, q, 70));
         }
-        v.setOnClickPendingIntent(R.id.w_nc_food, foodAction(context, mealForNow(), 45));
+        v.setOnClickPendingIntent(R.id.w_nc_food, foodAction(context, widgetId, nutritionMeal(context, widgetId), 45));
         v.setOnClickPendingIntent(R.id.w_nc_water, waterAction(context, 250, 41));
         v.setOnClickPendingIntent(R.id.w_nc_root,
                 TrainingWidgetProvider.openApp(context, WidgetStore.TARGET_NUTRITION, 44));
@@ -1141,7 +1163,7 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             v.setOnClickPendingIntent(ids[i], quickAddAction(context, widgetId, i, q, 71 + i));
         }
         v.setViewVisibility(R.id.w_nm_quick_row, any ? View.VISIBLE : View.GONE);
-        v.setOnClickPendingIntent(R.id.w_nm_food, foodAction(context, mealForNow(), 45));
+        v.setOnClickPendingIntent(R.id.w_nm_food, foodAction(context, widgetId, nutritionMeal(context, widgetId), 45));
         v.setOnClickPendingIntent(R.id.w_nm_water, waterAction(context, 250, 41));
         v.setOnClickPendingIntent(R.id.w_nm_scan,
                 TrainingWidgetProvider.openApp(context, WidgetStore.TARGET_NUTRITION_SCAN, 46));
@@ -1432,7 +1454,7 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.w_nut_water_minus, waterMinusAction(context, 250, 40));
         v.setOnClickPendingIntent(R.id.w_nut_water, waterAction(context, 250, 41));
         v.setOnClickPendingIntent(R.id.w_nut_water500, waterAction(context, 500, 42));
-        v.setOnClickPendingIntent(R.id.w_nut_food, foodAction(context, mealForNow(), 45));
+        v.setOnClickPendingIntent(R.id.w_nut_food, foodAction(context, widgetId, nutritionMeal(context, widgetId), 45));
         // «↩» показываем только когда в дне есть что отменять: снапшот несёт
         // последнюю запись (`lastFood`), её же снимает JS по `type=food_remove`.
         JSONObject lastFood = d.optJSONObject("lastFood");
@@ -1609,6 +1631,20 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         }
     }
 
+    /**
+     * Приём по умолчанию из настройки экземпляра виджета; пусто или старый
+     * интент без widgetId — приём по времени суток.
+     */
+    static String nutritionMeal(Context context, int widgetId) {
+        try {
+            if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                String meal = WidgetStore.getNutritionMeal(context, widgetId);
+                if (!meal.isEmpty()) return meal;
+            }
+        } catch (Exception ignored) {}
+        return mealForNow();
+    }
+
     static PendingIntent waterAction(Context context, int ml, int code) {
         Intent i = new Intent(context, NutritionWidgetProvider.class);
         i.setAction(ACTION_WATER);
@@ -1654,6 +1690,7 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
     static PendingIntent quickAddAction(Context context, int widgetId, int index, JSONObject food, int code) {
         Intent i = new Intent(context, NutritionWidgetProvider.class);
         i.setAction(ACTION_QUICK);
+        i.putExtra(EXTRA_WIDGET_ID, widgetId);
         i.putExtra(EXTRA_INDEX, index);
         if (food != null) i.putExtra(EXTRA_QUICK_ITEM, food.toString());
         // У каждого экземпляра виджета свои data и requestCode: иначе чипы
@@ -1685,13 +1722,17 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
     }
 
     /** «＋ Еда»: компактный нативный редактор еды поверх лаунчера. */
-    static PendingIntent foodAction(Context context, String meal, int code) {
+    static PendingIntent foodAction(Context context, int widgetId, String meal, int code) {
         Intent i = new Intent(context, WidgetQuickAddActivity.class);
         i.setAction(ACTION_FOOD);
         i.putExtra(WidgetQuickAddActivity.EXTRA_KIND, WidgetQuickAddActivity.KIND_FOOD);
         i.putExtra(WidgetQuickAddActivity.EXTRA_MEAL, meal);
+        // data/requestCode уникальны для экземпляра: иначе FLAG_UPDATE_CURRENT
+        // перетёр бы приём по умолчанию соседнего виджета на столе.
+        i.setData(Uri.parse("he://nutrition-food/" + widgetId));
         i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        return PendingIntent.getActivity(context, code, i,
+        int req = code * 1000 + (Math.abs(widgetId) % 900);
+        return PendingIntent.getActivity(context, req, i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 }

@@ -136,6 +136,8 @@ export const SOURCE_LABEL_RU: Record<string, string> = {
   wb_card: '🏪 WB',
   community: '👥 сообщество',
   template: '⚡ шаблон',
+  preset: '📦 набор',
+  recipe: '📦 рецепт',
   label: '🏷 этикетка',
   manufacturer: '🏭 производитель',
   vkusvill: '🏪 ВкусВилл',

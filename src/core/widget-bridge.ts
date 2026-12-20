@@ -66,6 +66,12 @@ export interface QueuedItem {
   foodId?: string;
   /** Для type='food': явный источник/состояние записи (если прислала нативная сторона). */
   source?: string;
+  /**
+   * Для type='food': группа умного чипа, с которого пришла запись. Если явный
+   * `source` не прислали, из неё выводится источник: plan → 'plan',
+   * usual/repeat → 'template'; favorite/recent синтетику не получают.
+   */
+  group?: 'usual' | 'repeat' | 'favorite' | 'recent' | 'plan';
   foodState?: string;
   /** Для type='food_remove' и type='food_qty': позиция внутри приёма. */
   index?: number;
@@ -223,6 +229,12 @@ export interface NutritionQuickFood {
    * Для usual/repeat `meal` задан явно — тап пишет в тот же приём.
    */
   group?: 'usual' | 'repeat' | 'favorite' | 'recent' | 'plan';
+  /**
+   * Провенанс КБЖУ чипа: template — обычный приём/«как вчера», plan — из
+   * плана, реальный источник продукта у избранного/недавнего (off/ru_retail/
+   * custom/…). Нет данных — поля нет: favorite/recent синтетикой не подменяем.
+   */
+  source?: string;
 }
 
 /**
@@ -839,6 +851,7 @@ function clampQuickFoods(foods?: NutritionQuickFood[]): NutritionQuickFood[] | u
       const qty = num(food.qty);
       const meal = String(food.meal || '').slice(0, 32);
       const foodId = String(food.foodId || '').slice(0, 64);
+      const source = typeof food.source === 'string' ? food.source.trim().slice(0, 24) : '';
       return {
         name: String(food.name).slice(0, 28),
         kcal: num(food.kcal),
@@ -850,6 +863,7 @@ function clampQuickFoods(foods?: NutritionQuickFood[]): NutritionQuickFood[] | u
         ...(foodId ? { foodId } : {}),
         ...(food.fav ? { fav: true } : {}),
         ...(food.group ? { group: food.group } : {}),
+        ...(source ? { source } : {}),
       };
     });
   return out.length > 0 ? out : undefined;
@@ -868,6 +882,7 @@ function clampQuickGroups(foods?: NutritionQuickFood[]): NutritionQuickFood[] | 
       const meal = String(food.meal || '').slice(0, 32);
       const foodId = String(food.foodId || '').slice(0, 64);
       const group = food.group && allowed.has(food.group) ? food.group : undefined;
+      const source = typeof food.source === 'string' ? food.source.trim().slice(0, 24) : '';
       return {
         name: String(food.name).slice(0, 28),
         kcal: num(food.kcal),
@@ -879,6 +894,7 @@ function clampQuickGroups(foods?: NutritionQuickFood[]): NutritionQuickFood[] | 
         ...(foodId ? { foodId } : {}),
         ...(food.fav ? { fav: true } : {}),
         ...(group ? { group } : {}),
+        ...(source ? { source } : {}),
       };
     });
   return out.length > 0 ? out : undefined;
@@ -952,6 +968,11 @@ export interface NutritionFoodItem {
   servingLabel?: string;
   category?: string;
   source?: string;
+  /**
+   * Нативный буст выдачи в поиске виджета (избранное/недавнее). Не источник
+   * записи дневника: `source` для этого не подменяется.
+   */
+  kind?: 'favorite' | 'recent';
   /** true — проверенный/пользовательский продукт (приоритет в выдаче). */
   verified?: boolean;
 }

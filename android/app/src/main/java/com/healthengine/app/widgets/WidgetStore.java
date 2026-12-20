@@ -82,6 +82,8 @@ public final class WidgetStore {
     public static final String KEY_NUT_SHOW_MACROS_PREFIX = "nutrition_show_macros_";
     /** Показывать список еды в полном виджете per-widget: по умолчанию да. */
     public static final String KEY_NUT_SHOW_LIST_PREFIX = "nutrition_show_list_";
+    /** Приём по умолчанию для еды из виджета per-widget: пусто — по времени суток. */
+    public static final String KEY_NUT_MEAL_PREFIX = "nutrition_meal_";
 
     /** Intent action: открыть приложение из виджета. */
     public static final String ACTION_OPEN = "com.healthengine.app.action.WIDGET_OPEN";
@@ -482,6 +484,20 @@ public final class WidgetStore {
         prefs(ctx).edit().putBoolean(KEY_NUT_SHOW_LIST_PREFIX + widgetId, show).apply();
     }
 
+    /** Канонический ключ приёма по умолчанию (как в дневнике); пусто — «Авто». */
+    public static String getNutritionMeal(Context ctx, int widgetId) {
+        String value = prefs(ctx).getString(KEY_NUT_MEAL_PREFIX + widgetId, "");
+        return value == null ? "" : value.trim();
+    }
+
+    public static void setNutritionMeal(Context ctx, int widgetId, String meal) {
+        SharedPreferences.Editor e = prefs(ctx).edit();
+        String value = meal == null ? "" : meal.trim();
+        if (value.isEmpty()) e.remove(KEY_NUT_MEAL_PREFIX + widgetId);
+        else e.putString(KEY_NUT_MEAL_PREFIX + widgetId, value);
+        e.apply();
+    }
+
     /** Метрика половины двойного виджета: kcal / protein / fat / carbs / water. */
     public static String getPanelMetric(Context ctx, int widgetId, int part) {
         String def = part == 2 ? "protein" : "kcal";
@@ -525,7 +541,8 @@ public final class WidgetStore {
                 .remove(KEY_NUT_SMART_PREFIX + widgetId)
                 .remove(KEY_NUT_WATER_PREFIX + widgetId)
                 .remove(KEY_NUT_SHOW_MACROS_PREFIX + widgetId)
-                .remove(KEY_NUT_SHOW_LIST_PREFIX + widgetId);
+                .remove(KEY_NUT_SHOW_LIST_PREFIX + widgetId)
+                .remove(KEY_NUT_MEAL_PREFIX + widgetId);
         for (int part = 1; part <= 2; part++) {
             e.remove(KEY_NP_METRIC_PREFIX + widgetId + "_" + part);
             e.remove(KEY_NP_PERIOD_PREFIX + widgetId + "_" + part);

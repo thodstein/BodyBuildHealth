@@ -19,7 +19,12 @@ import {
   searchByName as searchOFF,
 } from '../../../../engines/openfoodfacts.engine';
 import { searchSharedCatalogByName } from '../../../../engines/food-barcode-catalog.engine';
-import { searchFoodCatalogRemote } from '../../../../engines/food-catalog-remote';
+import {
+  importFoodCardRemote,
+  isFoodCatalogRemoteConfigured,
+  searchFoodCatalogRemote,
+  type FoodCardImportRemoteResult,
+} from '../../../../engines/food-catalog-remote';
 import {
   RETAIL_CHAINS,
   RETAIL_RESULT_LIMIT,
@@ -168,6 +173,38 @@ const POPULAR_QUERIES = ['творог', 'куриная грудка', 'гре�
 
 /** 8–14 цифр — это штрихкод (EAN-8/13, UPC, ITF-14), а не название продукта. */
 const isBarcodeQuery = (q: string) => /^\d{8,14}$/.test((q || '').trim());
+
+/**
+ * Ответ edge food-card-import → черновик карточки. Принимаем только полный
+ * конечный КБЖУ: при любом пропуске/нечисле возвращаем null, и «Разобрать»
+ * честно уходит на локальный парсер (никаких нулей вместо отсутствующих полей).
+ */
+function remoteCardToDraft(r: FoodCardImportRemoteResult | null | undefined): FoodCardParseResult | null {
+  if (!r || !r.ok || !r.per100) return null;
+  const { kcal, protein, fat, carbs } = r.per100;
+  if (![kcal, protein, fat, carbs].every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0)) return null;
+  const rawBasis = typeof r.basis === 'string' ? r.basis.trim() : '';
+  const basis: FoodCardParseResult['basis'] = rawBasis === 'serving' || rawBasis === '100g' ? rawBasis : 'unknown';
+  const warnings = Array.isArray(r.warnings) ? r.warnings.map((w) => String(w)) : [];
+  // Как локальный парсер: без явного базиса не делаем вид, что он точно на 100 г.
+  if (basis === 'unknown') warnings.push('Базис не указан — считаем значения на 100 г');
+  return {
+    ok: true,
+    name: r.name || 'Товар с карточки',
+    ...(r.brand ? { brand: r.brand } : {}),
+    ...(typeof r.packG === 'number' && Number.isFinite(r.packG) && r.packG > 0 ? { packG: r.packG } : {}),
+    ...(typeof r.servingG === 'number' && Number.isFinite(r.servingG) && r.servingG > 0
+      ? { servingG: r.servingG }
+      : {}),
+    per100: { kcal, protein, fat, carbs },
+    partialPer100: { kcal, protein, fat, carbs },
+    missingFields: [],
+    ...(typeof r.fiber === 'number' && Number.isFinite(r.fiber) && r.fiber >= 0 ? { fiber: r.fiber } : {}),
+    warnings,
+    basis,
+    confidence: typeof r.confidence === 'number' && Number.isFinite(r.confidence) ? r.confidence : 0.8,
+  };
+}
 
 /** Строка для единого рейтинга mergeFoodResults: FoodItem + источник/доверие. */
 interface MergeableFood extends SearchCandidate {
@@ -673,6 +710,8 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   const [cardText, setCardText] = useState('');
   const [cardDraft, setCardDraft] = useState<FoodCardParseResult | null>(null);
   const [cardError, setCardError] = useState('');
+  /** Edge food-card-import в полёте: «Разобрать» не шлёт дубль и показывает прогресс. */
+  const [cardParsing, setCardParsing] = useState(false);
   const usualTemplates = useMemo(() => {
     try {
       const diary = readDiaryV2() as any;
@@ -708,10 +747,46 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     if (!mealType) return items.slice(0, 6);
     return [...items.filter((x) => x.meal === mealType), ...items.filter((x) => x.meal !== mealType)].slice(0, 6);
   }, [usualTemplates, mealType]);
-  const parseCard = () => {
-    const draft = parseFoodCardText(cardText);
+  /** Поколение разбора: правка текста/закрытие отменяет опоздавший ответ edge. */
+  const cardParseSeqRef = useRef(0);
+  const cardTextRef = useRef(cardText);
+  useEffect(() => {
+    cardTextRef.current = cardText;
+  }, [cardText]);
+  const invalidateCardParse = () => {
+    cardParseSeqRef.current += 1;
+    setCardParsing(false);
+  };
+  const applyCardDraft = (draft: FoodCardParseResult) => {
     setCardDraft(draft);
     setCardError(draft.ok ? '' : draft.warnings.join('; ') || 'Не удалось разобрать КБЖУ');
+  };
+  const parseCard = () => {
+    const text = cardText;
+    // Без настроенного edge (и для пустого текста) разбор локальный и
+    // синхронный: офлайн-сценарии не ждут сеть.
+    if (!isFoodCatalogRemoteConfigured() || !text.trim()) {
+      invalidateCardParse();
+      applyCardDraft(parseFoodCardText(text));
+      return;
+    }
+    if (cardParsing) return;
+    const seq = ++cardParseSeqRef.current;
+    setCardParsing(true);
+    void (async () => {
+      let draft: FoodCardParseResult | null = null;
+      try {
+        const remote = await importFoodCardRemote(text, 'card_text');
+        if (seq !== cardParseSeqRef.current || cardTextRef.current !== text) return;
+        draft = remoteCardToDraft(remote);
+      } catch {
+        // Сеть/edge недоступны — ниже честный локальный разбор.
+      }
+      if (seq !== cardParseSeqRef.current || cardTextRef.current !== text) return;
+      applyCardDraft(draft || parseFoodCardText(text));
+    })().finally(() => {
+      if (seq === cardParseSeqRef.current) setCardParsing(false);
+    });
   };
   // Share-target Android («Поделиться в Health Engine»): текст карточки товара
   // открывает импорт с готовым разбором, скриншот уходит в OCR-пайплайн. Забор
@@ -735,9 +810,11 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
         if (text) {
           const rawText = share.text;
           const draft = parseFoodCardText(rawText);
+          // Share-текст заменяет поле целиком — отменяем опоздавший edge-разбор старого текста.
+          invalidateCardParse();
+          cardTextRef.current = rawText;
           setCardText(rawText);
-          setCardDraft(draft);
-          setCardError(draft.ok ? '' : draft.warnings.join('; ') || 'Не удалось разобрать КБЖУ');
+          applyCardDraft(draft);
           setCardImportOpen(true);
           shareToastRef.current?.('🏪 Текст карточки загружен — проверьте КБЖУ');
           return;
@@ -802,6 +879,8 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     };
     queueFood(food, cardDraft.servingG || 100);
     onToast?.(`🏪 ${cardDraft.name} → очередь`);
+    invalidateCardParse();
+    cardTextRef.current = '';
     setCardImportOpen(false);
     setCardText('');
     setCardDraft(null);
@@ -1456,6 +1535,8 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     manual: '✍ вручную',
     ai_estimate: '🤖 AI-оценка',
     template: '⚡ шаблон',
+    preset: '📦 набор',
+    recipe: '📦 рецепт',
     unknown: '❔ источник не указан',
   };
   const sourceBadge = (source?: string) => {
@@ -5139,7 +5220,10 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
             padding: 12,
           }}
           onClick={(e) => {
-            if (e.target === e.currentTarget) setCardImportOpen(false);
+            if (e.target === e.currentTarget) {
+              invalidateCardParse();
+              setCardImportOpen(false);
+            }
           }}
         >
           <div
@@ -5161,14 +5245,21 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
             </div>
             <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', lineHeight: 1.4, marginBottom: 10 }}>
               Вставьте описание товара или фрагмент «Пищевая ценность…» (можно скопировать текст карточки/этикетки).
-              Парсер найдёт КБЖУ, массу и пересчитает «на порцию» в «на 100 г». Ничего не отправляется в сеть.
+              Парсер найдёт КБЖУ, массу и пересчитает «на порцию» в «на 100 г».{' '}
+              {isFoodCatalogRemoteConfigured()
+                ? 'Текст отправляется на сервер разбора карточки; если он недоступен — разбор идёт локально.'
+                : 'Разбор локальный: ничего не отправляется в сеть.'}
             </div>
             <textarea
               value={cardText}
               onChange={(e) => {
-                setCardText(e.target.value);
+                const value = e.target.value;
                 // Черновик привязан к старому тексту: после правки нужен новый
                 // «Разобрать», иначе «＋ В очередь» добавит устаревшие КБЖУ.
+                // Заодно отменяем опоздавший edge-ответ на старый текст.
+                cardTextRef.current = value;
+                invalidateCardParse();
+                setCardText(value);
                 setCardDraft(null);
                 setCardError('');
               }}
@@ -5226,6 +5317,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  invalidateCardParse();
                   setCardImportOpen(false);
                   setCardDraft(null);
                   setCardError('');
@@ -5246,6 +5338,8 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               <button
                 type="button"
                 onClick={parseCard}
+                disabled={cardParsing}
+                aria-busy={cardParsing || undefined}
                 aria-label="Разобрать карточку"
                 style={{
                   flex: 1,
@@ -5256,9 +5350,11 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   color: '#93c5fd',
                   fontSize: 12,
                   fontWeight: 700,
+                  opacity: cardParsing ? 0.7 : 1,
+                  cursor: cardParsing ? 'wait' : 'pointer',
                 }}
               >
-                Разобрать
+                {cardParsing ? 'Разбираю…' : 'Разобрать'}
               </button>
               <button
                 type="button"
