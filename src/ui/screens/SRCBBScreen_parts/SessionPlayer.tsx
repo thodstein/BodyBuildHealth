@@ -327,6 +327,10 @@ export interface PlayerExercise {
   notes?: string;
   /** G6: техника выполнения из плана — своей строкой, отдельно от заметки. */
   technique?: string;
+  /** ROM (PROF modifyROM): пауза в растянутой фазе, сек (`RuntimeExercise.pauseSeconds` из `he_pl_runtime`). */
+  pauseSeconds?: number;
+  /** ROM (PROF modifyROM): растянутая фаза с паузой (`RuntimeExercise.stretchPhase` из `he_pl_runtime`). */
+  stretchPhase?: boolean;
   /** Разминочный активатор — не считается в рабочие подходы/дневник (P1-22). */
   warmupActivator?: boolean;
   /** Плановые разминочные подходы. */
@@ -6975,6 +6979,32 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           🎯 {ex.technique.slice(0, 200)}
                         </div>
                       )}
+                      {/* ROM (PROF modifyROM): структурные флаги RuntimeExercise — только валидные значения, без выдумок. */}
+                      {(() => {
+                        const romPause = Number(ex.pauseSeconds);
+                        const hasPause = Number.isFinite(romPause) && romPause > 0;
+                        if (!hasPause && ex.stretchPhase !== true) return null;
+                        const romText =
+                          ex.stretchPhase === true
+                            ? hasPause
+                              ? `пауза ${romPause} с в растянутой фазе`
+                              : 'растянутая фаза с паузой'
+                            : `пауза ${romPause} с`;
+                        return (
+                          <div
+                            data-pl="ex-rom"
+                            style={{
+                              fontSize: 10,
+                              color: '#fbbf24',
+                              fontWeight: 600,
+                              marginTop: 2,
+                              lineHeight: 1.35,
+                            }}
+                          >
+                            🧬 ROM: {romText}
+                          </div>
+                        );
+                      })()}
                       {(ex.progressionRule || ex.notes) && (
                         <div
                           style={{
