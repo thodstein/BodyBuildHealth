@@ -14,8 +14,12 @@
 2. Sync-токен = `tk_<sha256(VITE_CRYPTO_KEY + ':' + tgId)>` — отправляется в заголовке
    `x-user-token` при каждом запросе к Supabase; RLS на сервере отдаёт пользователю
    только его строки (таблица `user_kv`).
-3. **Загрузка (pull):** при входе в приложение скачиваются все ключи пользователя из
-   облака; конфликт решается last-write-wins по времени изменения каждого ключа.
+3. **Загрузка (pull):** при первом входе скачивается полный снимок ключей пользователя из
+   облака; дальше — дельта: RPC `user_kv_sync` отдаёт версию манифеста (отпечатки ключей),
+   и строки качаются только для изменившихся ключей (иначе каждые 30 с открытой вкладки
+   скачивался бы весь блоб и выгорала квота egress). Конфликт решается last-write-wins
+   по времени изменения каждого ключа. Пока RPC не применён, клиент откатывается на
+   прежний полный pull.
 4. **Выгрузка (push):** перехватываются `setItem`/`removeItem` localStorage — изменённые
    ключи уезжают в облако через ~2.5 с; при уходе со страницы — keepalive-запрос;
    при возврате в сеть — повторная синхронизация.
@@ -57,6 +61,10 @@ create policy "kv_self_all" on user_kv for all
 grant select, insert, update, delete on table user_kv to anon, authenticated;
 ```
 
+Затем применить `supabase/migrations/20261220_user_kv_delta_sync.sql` (или
+`supabase/bootstrap.sql` целиком) — RPC `public.user_kv_sync(p_token, p_known_version)`
+включает дельта-синхронизацию без пересборки приложения.
+
 ### 3. Пересобрать и задеплоить приложение
 
 `npm run build` + деплой (Vercel и т.п.). После деплоя открой бота в Telegram —
@@ -72,7 +80,7 @@ grant select, insert, update, delete on table user_kv to anon, authenticated;
 
 Все ключи `he_*` в localStorage, кроме:
 - `he_session_v2` (сессия устройства), `he_crypto_key`, `he_last_active`
-- `he_sync_meta_v1` / `he_sync_ts_*` (служебные)
+- `he_sync_meta_v1` / `he_sync_delta_v1` / `he_sync_ts_*` (служебные)
 - `he_draft_*` (черновики форм), `he_nav_*` (навигация), `he_admin_*`
 
 ## Ограничения и безопасность
@@ -110,4 +118,6 @@ grant select, insert, update, delete on table user_kv to anon, authenticated;
 - `src/core/cloud-kv.ts` — движок синхронизации (pull/push/чанки/конфликты)
 - `src/ui/auth-module.ts` — авто-инициализация синка после входа через Telegram
 - `supabase/migrations/20260818_user_kv.sql` — миграция БД
+- `supabase/migrations/20261220_user_kv_delta_sync.sql` — RPC дельта-синхронизации `user_kv_sync`
 - `src/core/__tests__/cloud-kv.test.ts` — тесты движка (24)
+- `src/core/__tests__/cloud-kv-delta.test.ts` — тесты дельта-pull (версия/манифест/откат)

@@ -142,3 +142,56 @@ end;
 $$;
 
 revoke all on function public.purge_expired_link_codes() from public;
+
+-- user_kv delta-sync (миграция 20261220_user_kv_delta_sync.sql): дешёвая проверка
+-- версии + манифест отпечатков ключей, чтобы клиент не качал весь блоб каждые 30 с.
+create or replace function public.user_kv_sync(p_token text, p_known_version text default null)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  with per_key as (
+    select
+      kv.key,
+      -- floor: те же миллисекунды, что Date.parse() на клиенте (микросекунды отбрасываются)
+      floor(extract(epoch from max(kv.updated_at)) * 1000)::bigint as updated_ms,
+      -- как keyFingerprint в cloud-kv: при отсутствии чанка 0 запасное значение — число строк
+      coalesce(max(kv.chunk_count) filter (where kv.chunk_index = 0), count(*)::integer)::integer as chunk_count,
+      count(*)::integer as chunks
+    from public.user_kv kv
+    where kv.id = p_token
+    group by kv.key
+  ),
+  manifest as (
+    select
+      coalesce(
+        jsonb_object_agg(
+          key,
+          updated_ms::text || ':' || chunk_count::text || ':' || chunks::text
+        ),
+        '{}'::jsonb
+      ) as keys_json,
+      md5(
+        coalesce(
+          string_agg(
+            key || '|' || updated_ms::text || '|' || chunk_count::text || '|' || chunks::text,
+            ','
+            order by key
+          ),
+          ''
+        )
+      ) as version
+    from per_key
+  )
+  select case
+    when p_known_version is not distinct from manifest.version
+      then jsonb_build_object('same', true, 'version', manifest.version)
+    else jsonb_build_object('same', false, 'version', manifest.version, 'manifest', manifest.keys_json)
+  end
+  from manifest;
+$$;
+
+revoke all on function public.user_kv_sync(text, text) from public;
+grant execute on function public.user_kv_sync(text, text) to anon, authenticated;

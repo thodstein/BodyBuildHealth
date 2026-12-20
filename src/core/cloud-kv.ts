@@ -7,8 +7,10 @@
  *   (одинаковый на телефоне и ПК) — никаких логинов/паролей;
  * - sync-токен: tk_<sha256(VITE_CRYPTO_KEY + ':' + tgId)> — отправляется заголовком
  *   x-user-token, RLS на стороне Supabase отдаёт пользователю только его строки;
- * - pull: при входе скачиваются все ключи пользователя, конфликт решается
- *   last-write-wins (по времени изменения каждого ключа);
+ * - pull: при входе скачивается полный снимок, дальше — дельта: серверный RPC
+ *   `user_kv_sync` отдаёт версию манифеста (отпечатки ключей), строки качаются
+ *   только для изменившихся ключей; конфликт решается last-write-wins (по
+ *   времени изменения каждого ключа). Пока RPC не применён — полный pull;
  * - push: перехватываются setItem/removeItem localStorage → изменённые ключи
  *   уезжают в облако с задержкой ~2.5с, при уходе со страницы — keepalive-запрос;
  * - крупные значения (фото) режутся на чанки ~100k символов; реальный chunk_count
@@ -59,6 +61,8 @@ export const FLUSH_DELAY_MS = 2500;
 export const PULL_INTERVAL_MS = 30_000;
 const KEEPALIVE_MAX_BYTES = 48_000;
 export const META_KEY = 'he_sync_meta_v1';
+/** Дельта-состояние Supabase-транспорта (версия + отпечатки ключей по токенам). Не синкается. */
+export const DELTA_STATE_KEY = 'he_sync_delta_v1';
 const CONFLICT_WINDOW_MS = 500;
 
 /** IndexedDB-хранилища с реальными пользовательскими данными (анализы, курс, дневник силы). */
@@ -93,6 +97,7 @@ export const EXCLUDED_KEYS = new Set([
   // пространстве атлета», которого там нет: пустой профиль вместо своих данных.
   DATA_SPACE_KEY,
   META_KEY,
+  DELTA_STATE_KEY,
   IDB_META_KEY,
   LINKED_TG_TOKEN_KEY,
   PURGE_PENDING_KEY,
@@ -134,9 +139,46 @@ export interface KvSyncState {
   pendingUpdate?: { applied: number; at: number };
 }
 
+/** Необязательные подсказки транспорту от ядра синхронизации. */
+export interface KvPullOptions {
+  /** Полный снимок без дельта-оптимизации (миграция/копирование/очистка пространств). */
+  full?: boolean;
+  /**
+   * Полный набор ключей токена на сервере. Дельта-транспорт вызывает его и когда
+   * изменившихся строк нет; фейковые транспорты в тестах могут не вызывать —
+   * тогда ядро берёт ключи из доставленных строк (прежнее поведение).
+   */
+  onRemoteKeys?: (keys: string[]) => void;
+  /**
+   * Транспорт может отложить фиксацию дельта-версии до подтверждения, что ядро
+   * применило доставленные строки. Ядро вызывает commit() после успешного apply;
+   * при сбое цикла commit не вызывается и следующий pull повторит доставку.
+   * `skippedKeys` — ключи, которые ядро сознательно не применило (чужое
+   * пространство/неизвестный атлет/необработанный маркер): транспорт запоминает
+   * их отпечатки как stale и доставляет строки повторно, когда это безопасно.
+   */
+  onDeferredCommit?: (commit: (info?: KvCommitInfo) => void) => void;
+  /**
+   * Ключи, которые ядро сейчас не применит (например, домашние ключи, пока
+   * открыто пространство атлета). Транспорт не качает их значения, запоминает
+   * отпечатки как stale и докачивает, когда предикат перестанет их скрывать.
+   */
+  skipKey?: (key: string) => boolean;
+}
+
+/** Что ядро не применило в этом цикле (ключи остаются «грязными» в дельте). */
+export interface KvCommitInfo {
+  skippedKeys?: Iterable<string>;
+}
+
 /** Транспорт вынесен в интерфейс — тесты подставляют фейковый. */
 export interface KvTransport {
-  pull(token: string, onRows: (rows: KvRow[]) => void, onServerNow?: (ms: number) => void): Promise<void>;
+  pull(
+    token: string,
+    onRows: (rows: KvRow[]) => void,
+    onServerNow?: (ms: number) => void,
+    opts?: KvPullOptions,
+  ): Promise<void>;
   replaceKey(rows: KvRow[]): Promise<void>;
   removeKey(token: string, key: string): Promise<void>;
   /** Пачкой: все ключи с префиксом (нужно для «удалил данные атлета»). */
@@ -1132,7 +1174,12 @@ async function pushIdb(): Promise<void> {
 }
 
 /** Применение удалённых записей IndexedDB (LWW по сигнатуре). */
-async function pullIdb(byKey: Map<string, KvRow[]>, isCurrent: () => boolean): Promise<number> {
+async function pullIdb(
+  byKey: Map<string, KvRow[]>,
+  isCurrent: () => boolean,
+  knownRemoteKeys?: ReadonlySet<string>,
+  unappliedKeys?: Set<string>,
+): Promise<number> {
   if (!started || !idbEnabled || !isCurrent()) return 0;
   const adapter = idbAdapter;
   let applied = 0;
@@ -1141,7 +1188,9 @@ async function pullIdb(byKey: Map<string, KvRow[]>, isCurrent: () => boolean): P
     metaChanged = true;
     idbMetaDirty = true;
   };
-  const remoteKeys = new Set<string>();
+  // Полный набор ключей на сервере (включая неизменившиеся): иначе дельта-pull
+  // принял бы отсутствие строки в byKey за удаление записи в облаке.
+  const remoteKeys = new Set<string>(knownRemoteKeys ?? []);
   const activeSpace = currentSpaceId();
   // Записи ЧУЖИХ пространств (дома): кладём в базу именно того пространства, чтобы
   // сводки в списке атлетов обновлялись без перехода в его данные.
@@ -1171,7 +1220,12 @@ async function pullIdb(byKey: Map<string, KvRow[]>, isCurrent: () => boolean): P
     if (parsed.space !== activeSpace) {
       // Сводки в списке атлетов должны обновляться, не заходя в пространство:
       // тренировки атлета с его телефона лежат в облаке как `idb:<space>:...`.
-      if (!knownSpaces.has(parsed.space)) continue;
+      if (!knownSpaces.has(parsed.space)) {
+        // Чужое пространство, которого нет в реестре устройства: осознанно
+        // пропускаем и считаем «потреблённым» в дельте — иначе осиротевшая
+        // запись докачивалась бы каждые 30 с бесконечно.
+        continue;
+      }
       if (prev?.deleted) continue; // локально удалено — не воскрешаем
       if (prev && prev.sig === remoteSig) {
         if (prev.ts < remoteTs) {
@@ -1230,12 +1284,17 @@ async function pullIdb(byKey: Map<string, KvRow[]>, isCurrent: () => boolean): P
     try {
       const written = await putSpaceRecords(spaceId, bucket.records);
       if (!isCurrent()) return applied;
-      if (written == null) continue; // базу не открыли — локальное состояние не трогаем
+      if (written == null) {
+        // базу не открыли — локальное состояние не трогаем; в дельте не фиксируем
+        for (const m of bucket.meta) unappliedKeys?.add(m.key);
+        continue;
+      }
       for (const m of bucket.meta) idbMeta.set(m.key, { sig: m.sig, ts: m.ts });
       applied += written;
       markMetaChanged();
     } catch {
       /* кэш для сводок — не критично: данные придут при открытии пространства */
+      for (const m of bucket.meta) unappliedKeys?.add(m.key);
     }
   }
   // удаления в облаке: локально не менялось → применяем
@@ -1360,6 +1419,29 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
   activePullRun = run;
   const isCurrent = () => gen === syncGeneration && activePullRun === run;
   const rows: KvRow[] = [];
+  let remoteKeysHook: Set<string> | null = null;
+  const deferredCommits: Array<(info?: KvCommitInfo) => void> = [];
+  const unappliedKeys = new Set<string>();
+  // Ожидаемый токен ключа: старые копии пространства (под токеном тренера) не
+  // должны затирать данные, которые уже живут под токеном пространства.
+  const expectedTokenForKey = (key: string): string => {
+    const space = spaceOfSyncKey(key);
+    if (!space) return token;
+    return spaceTokenFor(space) || token;
+  };
+  // В пространстве атлета домашние ключи не применяем (шов подменил бы профиль
+  // тренера профилем атлета) — транспорт не должен их даже качать, пока мы здесь.
+  const activeSpaceAtPullStart = currentSpaceId();
+  const skipKeyForPull =
+    activeSpaceAtPullStart !== HOME_SPACE_ID
+      ? (key: string) =>
+          // IndexedDB-записи (включая записи активного пространства) и маркеры отзыва
+          // применяются и в чужом пространстве — скрывать их нельзя.
+          !key.startsWith(IDB_KV_PREFIX) &&
+          !key.startsWith(REVOKED_KEY_PREFIX) &&
+          !isDeviceLevelKey(key) &&
+          !spaceIdOfKey(key)
+      : undefined;
   pulling = true;
   let pullError: string | null = null;
   try {
@@ -1373,6 +1455,27 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
         },
         (serverNow) => {
           if (isCurrent()) skewMs = serverNow - Date.now();
+        },
+        {
+          // Полный список ключей токена на сервере (даже если строк нет): дельта-транспорт
+          // доставляет только изменившиеся строки, и по одному byKey «нет ключа»
+          // означало бы «удалён в облаке». Ключи фильтруем по ожидаемому токену и
+          // отбрасываем маркеры отзыва — старые копии под чужим токеном не должны
+          // маскировать удаление записи.
+          onRemoteKeys: (keys) => {
+            if (!isCurrent()) return;
+            remoteKeysHook ??= new Set<string>();
+            for (const k of keys) {
+              if (k.startsWith(REVOKED_KEY_PREFIX)) continue;
+              if (expectedTokenForKey(k) !== t) continue;
+              remoteKeysHook.add(k);
+            }
+          },
+          // Дельта-версию сдвигаем только после успешного применения строк (ниже).
+          onDeferredCommit: (commit) => {
+            if (isCurrent()) deferredCommits.push(commit);
+          },
+          skipKey: skipKeyForPull,
         },
       );
       if (!isCurrent()) return 0;
@@ -1389,17 +1492,9 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
     return 0;
   }
 
-  const reloadNeeded = handleRevokedSpaces(rows);
+  const reloadNeeded = handleRevokedSpaces(rows, unappliedKeys);
 
-  // Строку принимаем, только если она лежит под ОЖИДАЕМЫМ токеном этого ключа.
-  // Иначе старые копии пространства (под токеном тренера) затирали бы данные,
-  // которые уже живут под токеном пространства.
-  const expectedToken = (r: KvRow): string => {
-    const space = spaceOfSyncKey(r.key);
-    if (!space) return token;
-    return spaceTokenFor(space) || token;
-  };
-  const usable = rows.filter((r) => !r.key.startsWith(REVOKED_KEY_PREFIX) && r.id === expectedToken(r));
+  const usable = rows.filter((r) => !r.key.startsWith(REVOKED_KEY_PREFIX) && r.id === expectedTokenForKey(r.key));
 
   const byKey = new Map<string, KvRow[]>();
   for (const r of usable) {
@@ -1407,6 +1502,9 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
     list.push(r);
     byKey.set(r.key, list);
   }
+  // Полный набор удалённых ключей: дельта-транспорт сообщает его отдельно, фейковый
+  // транспорт без подсказки — считаем по доставленным строкам (прежнее поведение).
+  const remoteKeys: ReadonlySet<string> = remoteKeysHook ?? new Set(byKey.keys());
   // Реестр токенов применяем ПЕРВЫМ: от него зависит, какие ключи этого же
   // снимка считать «своими» при первом запуске на новом устройстве.
   const ordered = [...byKey.entries()].sort(([a], [b]) => {
@@ -1424,7 +1522,12 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
       // Домашние ключи (без префикса пространства) нельзя писать, находясь в
       // пространстве атлета: шов превратил бы `he_profile_v2` тренера в профиль
       // атлета. Ключи устройства (тема/журнал/реестр) применяем всегда.
-      if (!isDeviceLevelKey(k) && !spaceIdOfKey(k) && activeSpaceId !== HOME_SPACE_ID) continue;
+      if (!isDeviceLevelKey(k) && !spaceIdOfKey(k) && activeSpaceId !== HOME_SPACE_ID) {
+        // Не применили (мы в пространстве атлета): в дельте ключ остаётся
+        // неотфиксированным, чтобы после возврата домой данные не потерялись.
+        unappliedKeys.add(k);
+        continue;
+      }
       const count = keyRows.find((r) => r.chunk_index === 0)?.chunk_count;
       if (!count || keyRows.filter((r) => r.chunk_index < count).length !== count) {
         // неполная/битая запись в облаке: если локально данные есть — локальные новее,
@@ -1523,12 +1626,21 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
     }
   }
   if (!isCurrent()) return 0;
-  reconcileLocalKeys(byKey);
+  reconcileLocalKeys(remoteKeys);
   if (!isCurrent()) return 0;
   writeMetaNow();
   if (!isCurrent()) return 0;
-  applied += await pullIdb(byKey, isCurrent);
+  applied += await pullIdb(byKey, isCurrent, remoteKeys, unappliedKeys);
   if (!isCurrent()) return 0;
+  // Строки применены и мета сохранена — теперь можно подтвердить транспорту
+  // новую дельта-версию (при сбое выше commit не вызывался, pull повторит доставку).
+  for (const commit of deferredCommits) {
+    try {
+      commit({ skippedKeys: unappliedKeys });
+    } catch {
+      /* no-op: состояние пересоберётся следующим pull */
+    }
+  }
   setState({ status: 'idle', lastPullAt: Date.now(), error: undefined });
   // выгрузка локальных правок IndexedDB (изменения анализов/курса/дневника без LS-триггера)
   await pushIdb();
@@ -1561,14 +1673,19 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
  * может лишь телефон, которому этот токен выдавали. Чужой маркер (другого
  * пространства или под нашим токеном) игнорируется.
  */
-function handleRevokedSpaces(rows: KvRow[]): boolean {
+function handleRevokedSpaces(rows: KvRow[], unapplied?: Set<string>): boolean {
   let activeRevoked = false;
   for (const r of rows) {
     if (!r.key.startsWith(REVOKED_KEY_PREFIX)) continue;
     const spaceId = r.key.slice(REVOKED_KEY_PREFIX.length);
     const rec = spaceTokenRecord(spaceId);
     // Могила — уже отозвано на этом устройстве: маркер больше ничего не меняет.
-    if (!rec || rec.revokedAt || r.id !== rec.token) continue;
+    if (!rec || rec.revokedAt || r.id !== rec.token) {
+      // Маркер не обработан (реестр/токен ещё не доехали) и пространство не в
+      // могиле: в дельте оставляем его неотфиксированным — следующий pull повторит.
+      if (!rec?.revokedAt) unapplied?.add(r.key);
+      continue;
+    }
     const wasActive = currentSpaceId() === spaceId;
     wipeRevokedSpace(spaceId);
     if (wasActive) activeRevoked = true;
@@ -1626,10 +1743,16 @@ async function removeByPrefixFallback(
   if (!transport || !token) return;
   const activeTransport = transport;
   const keys = new Set<string>();
-  await activeTransport.pull(targetToken, (rows) => {
-    if (!isCurrent()) return;
-    for (const r of rows) if (r.key.startsWith(prefix)) keys.add(r.key);
-  });
+  // Нужны ВСЕ ключи префикса → полный снимок, без дельта-оптимизации.
+  await activeTransport.pull(
+    targetToken,
+    (rows) => {
+      if (!isCurrent()) return;
+      for (const r of rows) if (r.key.startsWith(prefix)) keys.add(r.key);
+    },
+    undefined,
+    { full: true },
+  );
   if (!isCurrent()) return;
   let n = 0;
   for (const k of keys) {
@@ -1842,14 +1965,20 @@ async function pullSpaceRows(spaceId: string, fromTokens: readonly string[]): Pr
   if (!transport) return out;
   const prefixes = spacePrefixes(spaceId);
   for (const t of fromTokens) {
-    await transport.pull(t, (rows) => {
-      for (const r of rows) {
-        if (!prefixes.some((p) => r.key.startsWith(p))) continue;
-        const list = out.get(r.key) || [];
-        list.push(r);
-        out.set(r.key, list);
-      }
-    });
+    // Копируем/переносим пространство целиком → полный снимок, без дельты.
+    await transport.pull(
+      t,
+      (rows) => {
+        for (const r of rows) {
+          if (!prefixes.some((p) => r.key.startsWith(p))) continue;
+          const list = out.get(r.key) || [];
+          list.push(r);
+          out.set(r.key, list);
+        }
+      },
+      undefined,
+      { full: true },
+    );
   }
   return out;
 }
@@ -2029,9 +2158,8 @@ export async function rotateSpaceToken(spaceId: string): Promise<string | null> 
 }
 
 /** Локальные ключи, которых нет ни в облаке, ни в mtimes (никогда не синкались) → выгрузить. */
-function reconcileLocalKeys(remoteByKey: Map<string, KvRow[]>): void {
+function reconcileLocalKeys(remoteKeys: ReadonlySet<string>): void {
   if (typeof localStorage === 'undefined') return;
-  const remoteKeys = new Set(remoteByKey.keys());
   for (let i = 0; i < localStorage.length; i++) {
     const logical = localStorage.key(i);
     if (!logical || !logical.startsWith('he_')) continue;
@@ -2186,7 +2314,114 @@ function attachLifecycle(pullIntervalMs: number): void {
  * атлетов это не годится: у каждой строки может быть СВОЙ токен, а клиент один.
  * Заодно из графа ушёл supabase-js (меньше вес APK), запросы не изменились.
  */
-class SupabaseKvTransport implements KvTransport {
+/**
+ * Дельта-состояние по токену: версия серверного манифеста и отпечатки ключей.
+ * `version = null` — версию ещё не подтверждали RPC (после полного снимка).
+ */
+interface DeltaTokenState {
+  version: string | null;
+  keys: Record<string, string>;
+  /**
+   * Ключи, отпечатки которых уже учтены в version, но строки ядру не доставлены
+   * (ядро их сейчас не применит). Докачиваются, когда `skipKey` перестанет их
+   * скрывать; число — сколько раз ядро уже отказалось применить ключ (защита от
+   * бесконечной докачки безнадёжного ключа).
+   */
+  stale?: Record<string, number>;
+}
+type DeltaStateStore = Record<string, DeltaTokenState>;
+
+/** Пауза перед повторной проверкой RPC, если функции ещё нет в проекте. */
+const DELTA_RPC_RETRY_MS = 5 * 60_000;
+/** Если изменилось больше ключей — дешевле забрать полный снимок, чем N запросов. */
+const DELTA_FULL_PULL_THRESHOLD = 40;
+/** Сколько раз ключ, который ядро не применяет, докачивается прежде чем перестать его тянуть. */
+const DELTA_STALE_MAX_ATTEMPTS = 10;
+let deltaRpcUnavailableUntil = 0;
+
+function readDeltaStore(): DeltaStateStore {
+  if (typeof localStorage === 'undefined') return {};
+  try {
+    const raw = origGetItem ? origGetItem(DELTA_STATE_KEY) : localStorage.getItem(DELTA_STATE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: DeltaStateStore = {};
+    for (const [tok, val] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!val || typeof val !== 'object') continue;
+      const rec = val as { version?: unknown; keys?: unknown; stale?: unknown };
+      const keys: Record<string, string> = {};
+      if (rec.keys && typeof rec.keys === 'object' && !Array.isArray(rec.keys)) {
+        for (const [k, fp] of Object.entries(rec.keys as Record<string, unknown>)) {
+          if (typeof fp === 'string') keys[k] = fp;
+        }
+      }
+      const stale: Record<string, number> = {};
+      if (rec.stale && typeof rec.stale === 'object' && !Array.isArray(rec.stale)) {
+        for (const [k, flag] of Object.entries(rec.stale as Record<string, unknown>)) {
+          if (!(k in keys)) continue;
+          if (typeof flag === 'number' && flag > 0) stale[k] = flag;
+          else if (flag === true) stale[k] = 1;
+        }
+      }
+      const entry: DeltaTokenState = { version: typeof rec.version === 'string' ? rec.version : null, keys };
+      if (Object.keys(stale).length) entry.stale = stale;
+      out[tok] = entry;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function writeDeltaStore(store: DeltaStateStore): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const raw = JSON.stringify(store);
+    if (origSetItem) origSetItem(DELTA_STATE_KEY, raw);
+    else localStorage.setItem(DELTA_STATE_KEY, raw);
+  } catch {
+    /* quota — не критично: без состояния будет полный pull */
+  }
+}
+
+/** Отпечаток ключа в формате серверного манифеста: `<updated_ms>:<chunk_count>:<chunks>`. */
+function keyFingerprint(rows: KvRow[]): string {
+  let ms = 0;
+  for (const r of rows) {
+    const t = Date.parse(r.updated_at) || 0;
+    if (t > ms) ms = t;
+  }
+  const count = rows.find((r) => r.chunk_index === 0)?.chunk_count ?? rows.length;
+  return `${ms}:${count}:${rows.length}`;
+}
+
+type DeltaRpcResult =
+  { version: string; same: true } | { version: string; same: false; manifest: Record<string, string> };
+
+function parseDeltaResponse(value: unknown): DeltaRpcResult | null {
+  // PostgREST для скалярной jsonb-функции отдаёт объект; массив из одного элемента
+  // допускаем как защиту от другой обёртки — иначе безопасный откат на полный pull.
+  let payload: unknown = value;
+  if (Array.isArray(payload)) {
+    if (payload.length !== 1) return null;
+    payload = payload[0];
+  }
+  if (!payload || typeof payload !== 'object') return null;
+  const o = payload as Record<string, unknown>;
+  if (typeof o.version !== 'string' || typeof o.same !== 'boolean') return null;
+  if (o.same) return { version: o.version, same: true };
+  const m = o.manifest;
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
+  const manifest: Record<string, string> = {};
+  for (const [k, fp] of Object.entries(m as Record<string, unknown>)) {
+    if (typeof fp !== 'string') return null;
+    manifest[k] = fp;
+  }
+  return { version: o.version, same: false, manifest };
+}
+
+export class SupabaseKvTransport implements KvTransport {
   private headers(targetToken: string, extra: Record<string, string> = {}): Record<string, string> {
     return {
       apikey: SUPABASE_ANON,
@@ -2196,32 +2431,310 @@ class SupabaseKvTransport implements KvTransport {
     };
   }
 
-  async pull(token: string, onRows: (rows: KvRow[]) => void, onServerNow?: (ms: number) => void): Promise<void> {
-    if (!SUPABASE_URL || !SUPABASE_ANON) throw new Error('Supabase not configured');
+  private readServerNow(resp: Response, onServerNow?: (ms: number) => void): void {
+    if (!onServerNow) return;
+    const dateHeader = resp.headers.get('date');
+    const serverNow = dateHeader ? Date.parse(dateHeader) : 0;
+    if (serverNow) onServerNow(serverNow);
+  }
+
+  /** Полный снимок токена: все строки user_kv + манифест отпечатков ключей. */
+  private async pullFull(
+    target: string,
+    onRows: (rows: KvRow[]) => void,
+    onServerNow?: (ms: number) => void,
+  ): Promise<Map<string, string>> {
+    const byKey = new Map<string, KvRow[]>();
     let offset = 0;
     for (;;) {
       const qs = new URLSearchParams({
         select: '*',
-        id: `eq.${token}`,
+        id: `eq.${target}`,
         order: 'key.asc,chunk_index.asc',
         limit: String(PULL_PAGE),
         offset: String(offset),
       });
       const resp = await fetch(`${SUPABASE_URL}/rest/v1/user_kv?${qs.toString()}`, {
-        headers: this.headers(token, { Accept: 'application/json' }),
+        headers: this.headers(target, { Accept: 'application/json' }),
       });
       if (!resp.ok) throw new Error(`pull failed: HTTP ${resp.status}`);
       // серверные часы из Date-заголовка — единый источник правды для LWW
-      if (onServerNow) {
-        const dateHeader = resp.headers.get('date');
-        const serverNow = dateHeader ? Date.parse(dateHeader) : 0;
-        if (serverNow) onServerNow(serverNow);
-      }
+      this.readServerNow(resp, onServerNow);
       const data = (await resp.json()) as KvRow[];
-      onRows(data || []);
-      if (!data || data.length < PULL_PAGE) break;
+      const page = Array.isArray(data) ? data : [];
+      if (page.length) {
+        onRows(page);
+        for (const r of page) {
+          const list = byKey.get(r.key);
+          if (list) list.push(r);
+          else byKey.set(r.key, [r]);
+        }
+      }
+      if (page.length < PULL_PAGE) break;
       offset += PULL_PAGE;
     }
+    const manifest = new Map<string, string>();
+    for (const [k, rows] of byKey) manifest.set(k, keyFingerprint(rows));
+    return manifest;
+  }
+
+  /** Фиксация дельта-состояния: сразу либо после подтверждения apply от ядра. */
+  private deferStateSave(
+    target: string,
+    prev: DeltaTokenState | null,
+    next: DeltaTokenState,
+    opts?: KvPullOptions,
+  ): void {
+    const commit = (info?: KvCommitInfo) => this.commitDeltaState(target, prev, next, info?.skippedKeys);
+    if (opts?.onDeferredCommit) opts.onDeferredCommit(commit);
+    else commit();
+  }
+
+  /**
+   * Записать новое дельта-состояние токена.
+   * - `skippedKeys` ядро не применило: отпечатки фиксируются, ключи помечаются
+   *   stale и будут доставлены повторно, когда ядро сможет их принять;
+   * - ключи, записанные локально во время pull (`noteKeyFingerprint`), не затираются;
+   * - удалённые в облаке ключи выпадают из манифеста вместе со stale-метками.
+   */
+  private commitDeltaState(
+    target: string,
+    prev: DeltaTokenState | null,
+    next: DeltaTokenState,
+    skippedKeys?: Iterable<string>,
+  ): void {
+    const store = readDeltaStore();
+    const cur = store[target];
+    const prevKeys = prev?.keys ?? {};
+    const curKeys = cur?.keys ?? {};
+    const merged: Record<string, string> = {};
+    for (const [k, fp] of Object.entries(next.keys)) {
+      if (cur && k in curKeys && curKeys[k] !== prevKeys[k]) {
+        // Ключ записан локально, пока шёл pull, — не затираем его отпечаток.
+        merged[k] = curKeys[k];
+        continue;
+      }
+      merged[k] = fp;
+    }
+    // Ключи, появившиеся локальными записями во время pull и отсутствующие в манифесте.
+    for (const [k, fp] of Object.entries(curKeys)) {
+      if (k in merged || k in next.keys) continue;
+      if (prevKeys[k] !== fp) merged[k] = fp;
+    }
+    const stale: Record<string, number> = {};
+    for (const [k, n] of Object.entries(next.stale ?? {})) {
+      if (k in merged) stale[k] = n;
+    }
+    for (const k of skippedKeys ?? []) {
+      if (!(k in merged) || k in stale) continue;
+      const attempts = (prev?.stale?.[k] ?? cur?.stale?.[k] ?? 0) + 1;
+      if (attempts <= DELTA_STALE_MAX_ATTEMPTS) stale[k] = attempts;
+    }
+    const entry: DeltaTokenState = { version: next.version, keys: merged };
+    if (Object.keys(stale).length) entry.stale = stale;
+    store[target] = entry;
+    writeDeltaStore(store);
+  }
+
+  /** Полный снимок + запись его манифеста в локальное дельта-состояние. */
+  private async fullPullAndStore(
+    target: string,
+    onRows: (rows: KvRow[]) => void,
+    onServerNow?: (ms: number) => void,
+    prev: DeltaTokenState | null = null,
+    versionOverride?: string | null,
+    opts?: KvPullOptions,
+  ): Promise<Map<string, string>> {
+    const skipKey = opts?.skipKey;
+    // Полный снимок тоже уважает skipKey ядра: скрытые ключи не отдаём, а помечаем stale.
+    const deliverRows = skipKey ? (rows: KvRow[]) => onRows(rows.filter((r) => !skipKey(r.key))) : onRows;
+    const manifest = await this.pullFull(target, deliverRows, onServerNow);
+    const version = versionOverride !== undefined ? versionOverride : prev ? prev.version : null;
+    const stale: Record<string, number> = {};
+    if (skipKey) {
+      for (const k of manifest.keys()) if (skipKey(k)) stale[k] = prev?.stale?.[k] ?? 1;
+    }
+    const next: DeltaTokenState = { version, keys: Object.fromEntries(manifest) };
+    if (Object.keys(stale).length) next.stale = stale;
+    this.deferStateSave(target, prev, next, opts);
+    return manifest;
+  }
+
+  /** Строки одного ключа (все чанки) — дельта-докачка после смены отпечатка. */
+  private async fetchKeyRows(target: string, key: string, onRows: (rows: KvRow[]) => void): Promise<void> {
+    let offset = 0;
+    for (;;) {
+      const qs = new URLSearchParams({
+        select: '*',
+        id: `eq.${target}`,
+        key: `eq.${key}`,
+        order: 'chunk_index.asc',
+        limit: String(PULL_PAGE),
+        offset: String(offset),
+      });
+      const resp = await fetch(`${SUPABASE_URL}/rest/v1/user_kv?${qs.toString()}`, {
+        headers: this.headers(target, { Accept: 'application/json' }),
+      });
+      if (!resp.ok) throw new Error(`pull failed: HTTP ${resp.status}`);
+      const data = (await resp.json()) as KvRow[];
+      const rows = Array.isArray(data) ? data : [];
+      if (rows.length) onRows(rows);
+      if (rows.length < PULL_PAGE) break;
+      offset += PULL_PAGE;
+    }
+  }
+
+  /** Сверка версии с сервером и докачка только изменившихся ключей. */
+  private async pullDelta(
+    target: string,
+    state: DeltaTokenState,
+    onRows: (rows: KvRow[]) => void,
+    onServerNow?: (ms: number) => void,
+    opts?: KvPullOptions,
+  ): Promise<void> {
+    const skipKey = opts?.skipKey;
+    const fallbackFull = async (): Promise<void> => {
+      const manifest = await this.fullPullAndStore(target, onRows, onServerNow, state, state.version, opts);
+      opts?.onRemoteKeys?.([...manifest.keys()]);
+    };
+
+    if (Date.now() < deltaRpcUnavailableUntil) {
+      await fallbackFull();
+      return;
+    }
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/user_kv_sync`, {
+      method: 'POST',
+      headers: this.headers(target, {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      }),
+      body: JSON.stringify({ p_token: target, p_known_version: state.version }),
+    });
+    if (!resp.ok) {
+      let code = '';
+      try {
+        const text = await resp.text();
+        try {
+          code = String((JSON.parse(text) as { code?: unknown })?.code || '');
+        } catch {
+          code = '';
+        }
+      } catch {
+        /* тело не прочиталось — ориентируемся на статус */
+      }
+      if (resp.status === 404 || code === 'PGRST202') {
+        // RPC ещё не применён в проекте: работаем по-старому полным pull и
+        // периодически проверяем, не появилась ли функция.
+        deltaRpcUnavailableUntil = Date.now() + DELTA_RPC_RETRY_MS;
+        await fallbackFull();
+        return;
+      }
+      throw new Error(`pull failed: HTTP ${resp.status}`);
+    }
+    this.readServerNow(resp, onServerNow);
+    const parsed = parseDeltaResponse(await resp.json().catch(() => null));
+    if (!parsed) {
+      // Неожиданный ответ (старая схема функции/PostgREST) — безопасный откат на полный pull.
+      deltaRpcUnavailableUntil = Date.now() + DELTA_RPC_RETRY_MS;
+      await fallbackFull();
+      return;
+    }
+    if (parsed.same) {
+      // Версия не менялась, но могли остаться stale-ключи (ядро раньше их не
+      // применяло — например, пока было открыто чужое пространство). Доставляем
+      // те, что сейчас не скрыты skipKey, и снимаем с них stale после apply.
+      const staleAll = Object.keys(state.stale ?? {});
+      const retry = staleAll.filter((k) => !skipKey || !skipKey(k));
+      if (retry.length) {
+        for (const key of retry) await this.fetchKeyRows(target, key, onRows);
+        const remaining: Record<string, number> = {};
+        for (const k of staleAll) {
+          if (skipKey && skipKey(k)) remaining[k] = state.stale?.[k] ?? 1;
+        }
+        const next: DeltaTokenState = { version: parsed.version, keys: state.keys };
+        if (Object.keys(remaining).length) next.stale = remaining;
+        this.deferStateSave(target, state, next, opts);
+      } else if (state.version !== parsed.version) {
+        const next: DeltaTokenState = { version: parsed.version, keys: state.keys };
+        if (state.stale) next.stale = state.stale;
+        this.deferStateSave(target, state, next, opts);
+      }
+      opts?.onRemoteKeys?.(Object.keys(state.keys));
+      return;
+    }
+    const nextKeys = parsed.manifest;
+    const prevStale = state.stale ?? {};
+    const changed: string[] = [];
+    for (const [k, fp] of Object.entries(nextKeys)) {
+      if (skipKey && skipKey(k)) continue;
+      if (state.keys[k] !== fp || prevStale[k]) changed.push(k);
+    }
+    // Скрытые skipKey ключи не качаем; если их отпечаток изменился или они уже
+    // были stale — запоминаем, чтобы докачать после выхода из чужого пространства.
+    const nextStale: Record<string, number> = {};
+    if (skipKey) {
+      for (const [k, fp] of Object.entries(nextKeys)) {
+        if (!skipKey(k)) continue;
+        if (state.keys[k] !== fp || prevStale[k]) nextStale[k] = prevStale[k] ?? 1;
+      }
+    }
+    if (changed.length > DELTA_FULL_PULL_THRESHOLD && !skipKey) {
+      const manifest = await this.pullFull(target, onRows, onServerNow);
+      const next: DeltaTokenState = { version: parsed.version, keys: Object.fromEntries(manifest) };
+      this.deferStateSave(target, state, next, opts);
+      opts?.onRemoteKeys?.([...manifest.keys()]);
+      return;
+    }
+    for (const key of changed) {
+      await this.fetchKeyRows(target, key, onRows);
+    }
+    // Версию фиксируем только после успешной докачки и apply в ядре.
+    const next: DeltaTokenState = { version: parsed.version, keys: nextKeys };
+    if (Object.keys(nextStale).length) next.stale = nextStale;
+    this.deferStateSave(target, state, next, opts);
+    opts?.onRemoteKeys?.(Object.keys(nextKeys));
+  }
+
+  async pull(
+    target: string,
+    onRows: (rows: KvRow[]) => void,
+    onServerNow?: (ms: number) => void,
+    opts?: KvPullOptions,
+  ): Promise<void> {
+    if (!SUPABASE_URL || !SUPABASE_ANON) throw new Error('Supabase not configured');
+    if (opts?.full) {
+      // Служебный полный снимок (миграция/очистка пространства): дельта-состояние
+      // не трогаем — его обновят обычные pull'ы (иначе зафиксировали бы отпечатки
+      // строк, которые ядро не применяло).
+      const skipKey = opts.skipKey;
+      const deliverRows = skipKey ? (rows: KvRow[]) => onRows(rows.filter((r) => !skipKey(r.key))) : onRows;
+      const manifest = await this.pullFull(target, deliverRows, onServerNow);
+      opts.onRemoteKeys?.([...manifest.keys()]);
+      return;
+    }
+    const existing = readDeltaStore()[target];
+    if (!existing) {
+      // Первый pull на устройстве: полный снимок (как раньше) наполняет манифест.
+      const manifest = await this.fullPullAndStore(target, onRows, onServerNow, null, null, opts);
+      opts?.onRemoteKeys?.([...manifest.keys()]);
+      return;
+    }
+    await this.pullDelta(target, existing, onRows, onServerNow, opts);
+  }
+
+  /** Локально отмечает запись ключа, чтобы следующий pull не качал свои же данные обратно. */
+  private noteKeyFingerprint(target: string, key: string, fp: string | null): void {
+    const store = readDeltaStore();
+    const state = store[target];
+    if (!state) return;
+    if (fp === null) delete state.keys[key];
+    else state.keys[key] = fp;
+    if (state.stale?.[key]) {
+      // Ключ записан локально — старый stale-снимок докачивать больше не нужно.
+      delete state.stale[key];
+      if (!Object.keys(state.stale).length) delete state.stale;
+    }
+    writeDeltaStore(store);
   }
 
   async replaceKey(rows: KvRow[]): Promise<void> {
@@ -2245,6 +2758,7 @@ class SupabaseKvTransport implements KvTransport {
       body: JSON.stringify(rows),
     });
     if (!resp.ok) throw new Error(`push failed: HTTP ${resp.status}`);
+    this.noteKeyFingerprint(rowToken, key, keyFingerprint(rows));
   }
 
   async removeKey(token: string, key: string): Promise<void> {
@@ -2254,6 +2768,7 @@ class SupabaseKvTransport implements KvTransport {
       headers: this.headers(token),
     });
     if (!resp.ok) throw new Error(`delete failed: HTTP ${resp.status}`);
+    this.noteKeyFingerprint(token, key, null);
   }
 
   /**
@@ -2269,6 +2784,20 @@ class SupabaseKvTransport implements KvTransport {
       headers: this.headers(token),
     });
     if (!resp.ok) throw new Error(`delete failed: HTTP ${resp.status}`);
+    const store = readDeltaStore();
+    const state = store[token];
+    if (state) {
+      for (const k of Object.keys(state.keys)) {
+        if (k.startsWith(prefix)) delete state.keys[k];
+      }
+      if (state.stale) {
+        for (const k of Object.keys(state.stale)) {
+          if (k.startsWith(prefix)) delete state.stale[k];
+        }
+        if (!Object.keys(state.stale).length) delete state.stale;
+      }
+      writeDeltaStore(store);
+    }
   }
 
   keepAlivePush(rows: KvRow[]): void {
