@@ -715,12 +715,10 @@
   specializationMode, PED-профиль, BB-циклы), добавлены DUP-оверлей (bb + hybrid ББ-часть), недельная динамика,
   поиск по неделям, контекст недель, сводная таблица, экспорт-панель, предпросмотр/undo импорта и выборочное
   восстановление бэкапа.
-- **Осознанно вне ручного планировщика (после волны 22):** перечисленные выше хвосты Prep/весов/travel/ROM
-  закрыты волной 22 (позирование/чек-ины, печать/ICS/JSON и варианты Prep, async-сборка, сохранение весов в
-  профиль, диапазон travel N–M, ROM-флаги, BB deep-link с `division`, Prettier). Вне ручного контура остаются:
-  отображение структурных ROM-флагов `pauseSeconds`/`stretchPhase` в SRCBB-плеере (`SessionPlayer` — чужая зона;
-  поля уже проброшены в `RuntimeExercise` и сохраняются в блоках) и push / CI-прогон APK-сборки — по отдельной
-  команде пользователя (M-R1).
+- **Осознанно вне ручного планировщика (после волны 22 + хвостов 2026-12-21):** хвосты Prep/весов/travel/ROM,
+  Prettier и отображение ROM-флагов в SRCBB-плеере (`SessionPlayer` — строка `data-pl="ex-rom"` по
+  `pauseSeconds`/`stretchPhase` из `RuntimeExercise`) закрыты. Вне ручного контура остаётся только push /
+  CI-прогон APK-сборки — по отдельной команде пользователя (M-R1; см. хвосты волны 22).
 
 ## 15. Правки 2026-12-19: липкая шапка планировщика и выбор упражнений по группам
 
@@ -1457,6 +1455,27 @@
     двойной клик (одна задача/один результат, busy), правку формы во время pending (инвалидация сборки, устаревший
     результат не применяется), смену `program.meta.id` и размонтирование (console.error без ошибок/предупреждений,
     применения нет; в `PrepCycleCard` добавлены `mountedRef`/guard'ы после `await` и в `catch`).
+- **Хвосты волны 22 (2026-12-21, «без остатков»):**
+  - **Отображение ROM в SRCBB-плеере:** `SessionPlayer.tsx` — `PlayerExercise` получил опциональные
+    `pauseSeconds/stretchPhase` (из `RuntimeExercise` через `he_pl_runtime` JSON; поля уже пробрасывались
+    `program-runtime.ts`), в карточке упражнения рядом с техникой выводится честная строка `data-pl="ex-rom"`
+    («🧬 ROM: пауза N с в растянутой фазе» / «пауза N с» / «растянутая фаза с паузой» без выдуманного числа при
+    битой/нулевой паузе; без флагов строки нет). Правка внесена частичным стейджингом (в `SessionPlayer.tsx`
+    остаются незакоммиченные чужие WIP-хунки другой сессии — `getProfileUnits`). Новый тест
+    `src/ui/screens/SRCBBScreen_parts/__tests__/session-player-rom-hint.test.tsx` (2 теста: прямые флаги и
+    цепочка `modifyROM → buildManualRuntimePayload → JSON → плеер`); все 14 файлов `session-player-*.test.tsx` —
+    `14 passed`, `149 passed` (`VITEST_EXIT=0`).
+  - **Prettier `bb-hub-volume-tab.tsx`:** файл (оставался не-Prettier-clean в HEAD после точечной +2/−1 правки
+    deep-link) приведён к Prettier отдельным коммитом `ce6313baf` (`+198/−31`; проверено,
+    `prettier(HEAD) == рабочий файл` — чистый формат, изменение волны 22 сохранено, U+FFFD 0).
+  - **Чужая date-rot-поломка `bb-wave5-pharma-prep-labs-nutrition.test.ts`:** зашитая дата шоу `2026-12-20` стала
+    прошлым → «Некорректный конфиг contest prep: Дата шоу в прошлом»; файл в момент проверки активно правился
+    другой сессией (Prettier/WIP), поэтому нашу пробную правку откатили, файл не трогаем — зона владельца
+    `bb`-движка.
+  - **Push и CI (M-R1):** по команде пользователя «выполни без остатков» коммиты волны 22 отправлены в `origin/main`
+    (`git push`), запущен workflow `android-apk` (`workflow_dispatch`, `publish=false`, версия patch+1 от
+    последнего релиза); результат CI/APK — в GitHub Actions (в `ci.yml` на момент пуша возможны чужие красные
+    ошибки `DashboardScreen.tsx`/`SupportDiaryView.tsx` из незакоммиченных WIP других сессий).
 - **Проверки волны 22 (после фикс-раунда):** полный `npm run type-check` — `TYPECHECK_EXIT=2`, 2 ошибки, обе в чужом
   WIP `src/ui/screens/SupportScreen_parts/SupportDiaryView.tsx` (TS2440 `MoodLevel`/`TimeSlot`), по нашим файлам 0
   (scoped tsc фикс-воркеров и лида — `TSC_EXIT=0`); целевой vitest (31 файл — карточки/движки/рантайм/deep-link) —
