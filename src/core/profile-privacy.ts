@@ -71,12 +71,70 @@ function supabaseAnon(): string {
 }
 
 /** Локальная настройка профиля (`settings.system.privacyLevel`), нормализованная. */
-export function getLocalPrivacyPreference(): ProfilePrivacyLevel {
+/** Сохранённый локально уровень (может быть устаревшим friends/public от импорта). */
+function readStoredPrivacyPreference(): ProfilePrivacyLevel {
   try {
     const p = getProfile() as { settings?: { system?: { privacyLevel?: unknown } } } | null | undefined;
     return normalizePrivacyLevel(p?.settings?.system?.privacyLevel);
   } catch {
     return 'private';
+  }
+}
+
+/**
+ * Фактически действующий локальный уровень: без серверного ACL всё owner-only,
+ * поэтому устаревшие friends/public из импорта показываем как private.
+ */
+export function getLocalPrivacyPreference(): ProfilePrivacyLevel {
+  const stored = readStoredPrivacyPreference();
+  if (stored === 'private') return 'private';
+  return getProfilePrivacyCapability().serverBacked ? stored : 'private';
+}
+
+/** Алиас фактически действующего уровня (для UI/вызовов). */
+export function getEffectivePrivacyPreference(): ProfilePrivacyLevel {
+  return getLocalPrivacyPreference();
+}
+
+const PUBLIC_PROFILE_CARD_KEY = 'he_public_profile_v1';
+
+/**
+ * Срез профиля для публичной/дружеской карточки (RPC profile_public_card читает
+ * `user_kv[he_public_profile_v1]`). Только безопасные поля, без медицинских данных.
+ */
+export function buildPublicProfileCard(): Record<string, unknown> {
+  try {
+    const p = getProfile() as {
+      name?: unknown;
+      settings?: {
+        goals?: { primaryGoal?: unknown };
+        system?: { preferredUnits?: unknown };
+      };
+    } | null;
+    const name = typeof p?.name === 'string' ? p.name.trim().slice(0, 60) : '';
+    const goal = typeof p?.settings?.goals?.primaryGoal === 'string' ? p.settings.goals.primaryGoal.slice(0, 40) : '';
+    const units = p?.settings?.system?.preferredUnits === 'imperial' ? 'imperial' : 'metric';
+    return { version: 1, name, goal, units };
+  } catch {
+    return { version: 1, name: '', goal: '', units: 'metric' };
+  }
+}
+
+/** Синхронизировать публичную карточку: пишем только для friends/public, иначе удаляем. */
+function syncPublicProfileCard(level: ProfilePrivacyLevel): void {
+  const storage = (() => {
+    try {
+      return typeof localStorage !== 'undefined' ? localStorage : null;
+    } catch {
+      return null;
+    }
+  })();
+  if (!storage) return;
+  try {
+    if (level === 'private') storage.removeItem(PUBLIC_PROFILE_CARD_KEY);
+    else storage.setItem(PUBLIC_PROFILE_CARD_KEY, JSON.stringify(buildPublicProfileCard()));
+  } catch {
+    /* quota — карточка обновится при следующем сохранении */
   }
 }
 
@@ -165,12 +223,26 @@ export async function setPrivacyLevel(
   opts: PrivacyActionOptions = {},
 ): Promise<SetPrivacyResult> {
   const target = normalizePrivacyLevel(level);
+  const stored = readStoredPrivacyPreference();
   const current = getLocalPrivacyPreference();
   const capability = getProfilePrivacyCapability();
   if (!capability.serverBacked) {
     if (target === 'private') {
-      if (current !== 'private') updateSection('system', { privacyLevel: 'private' });
-      return { ok: true, level: 'private', changed: current !== 'private' };
+      if (stored !== 'private') {
+        try {
+          updateSection('system', { privacyLevel: 'private' });
+          syncPublicProfileCard('private');
+        } catch {
+          return {
+            ok: false,
+            level: current,
+            changed: false,
+            error: 'exception',
+            detail: describePrivacyReason('exception', 'ru'),
+          };
+        }
+      }
+      return { ok: true, level: 'private', changed: stored !== 'private' };
     }
     return {
       ok: false,
@@ -200,7 +272,18 @@ export async function setPrivacyLevel(
     if (!resp.ok) {
       return { ok: false, level: current, changed: false, error: 'server', detail: await rpcText(resp) };
     }
-    if (target !== current) updateSection('system', { privacyLevel: target });
+    try {
+      if (target !== stored) updateSection('system', { privacyLevel: target });
+      syncPublicProfileCard(target);
+    } catch {
+      return {
+        ok: false,
+        level: current,
+        changed: false,
+        error: 'exception',
+        detail: describePrivacyReason('exception', 'ru'),
+      };
+    }
     return { ok: true, level: target, changed: target !== current };
   } catch (err) {
     return {
@@ -273,22 +356,37 @@ export async function getPrivacyState(opts: PrivacyActionOptions = {}): Promise<
       };
     }
     const raw = (await resp.json().catch(() => null)) as Record<string, unknown> | null;
-    const level = normalizePrivacyLevel(raw?.level);
+    if (
+      !raw ||
+      typeof raw !== 'object' ||
+      (raw.level !== 'private' && raw.level !== 'friends' && raw.level !== 'public')
+    ) {
+      return {
+        ok: false,
+        serverBacked: true,
+        level: local,
+        friendsAccepted: 0,
+        requestsIncoming: 0,
+        requestsOutgoing: 0,
+        error: 'server',
+        detail: 'Некорректный ответ сервера видимости.',
+      };
+    }
+    const level = normalizePrivacyLevel(raw.level);
     const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.trunc(v) : 0);
-    if (level !== local) {
-      try {
-        updateSection('system', { privacyLevel: level });
-      } catch {
-        /* локальная запись — best effort */
-      }
+    try {
+      if (level !== readStoredPrivacyPreference()) updateSection('system', { privacyLevel: level });
+      syncPublicProfileCard(level);
+    } catch {
+      /* локальная запись — best effort */
     }
     return {
       ok: true,
       serverBacked: true,
       level,
-      friendsAccepted: num(raw?.friends_accepted),
-      requestsIncoming: num(raw?.requests_incoming),
-      requestsOutgoing: num(raw?.requests_outgoing),
+      friendsAccepted: num(raw.friends_accepted),
+      requestsIncoming: num(raw.requests_incoming),
+      requestsOutgoing: num(raw.requests_outgoing),
     };
   } catch (err) {
     return {

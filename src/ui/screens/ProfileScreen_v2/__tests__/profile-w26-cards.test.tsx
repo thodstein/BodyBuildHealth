@@ -90,6 +90,10 @@ vi.mock('../../../../core/profile-manager', () => ({
   useProfileRefresh: () => ({}),
 }));
 
+vi.mock('../../../../core/notifications', () => ({
+  queueDueNotificationSync: vi.fn(async () => null),
+}));
+
 import { WebPushCard } from '../WebPushCard';
 import { ProfilePrivacyCard } from '../ProfilePrivacyCard';
 

@@ -46,12 +46,15 @@ export const WebPushCard: React.FC = () => {
     setBusy(true);
     setError(null);
     setNotice(null);
+    let actionOk = false;
     try {
       if (enabled) {
         const res = await disableWebPush();
         if (!res.ok) {
-          setError(describeWebPushReason(res.error ?? 'exception', cap, locale));
+          const detail = res.detail ? ` (${res.detail})` : '';
+          setError(describeWebPushReason(res.error ?? 'exception', cap, locale) + detail);
         } else {
+          actionOk = true;
           setNotice(pick(locale, 'Web push выключен.', 'Web push disabled.'));
         }
       } else {
@@ -61,6 +64,7 @@ export const WebPushCard: React.FC = () => {
           const detail = res.detail && res.error === 'server' ? ` (${res.detail})` : '';
           setError(describeWebPushReason(reason, cap, locale) + detail);
         } else {
+          actionOk = true;
           setNotice(
             pick(
               locale,
@@ -68,6 +72,18 @@ export const WebPushCard: React.FC = () => {
               'Web push enabled — reminders will arrive in the background.',
             ),
           );
+        }
+      }
+      // Статус обновляем сразу после действия (до фонового пересбора расписания).
+      refresh();
+      // Пересобираем расписание: включение загрузит текущие задания, выключение
+      // снимет их и вернёт локальные таймеры, если push недоступен.
+      if (actionOk) {
+        try {
+          const mod = await import('../../../core/notifications');
+          if (typeof mod.queueDueNotificationSync === 'function') void mod.queueDueNotificationSync(0);
+        } catch {
+          /* ignore */
         }
       }
     } catch (err) {
@@ -126,7 +142,7 @@ export const WebPushCard: React.FC = () => {
             )}`
           : ''}
       </div>
-      {cap.supported && (
+      {(cap.supported || enabled) && (
         <button
           type="button"
           className="pf-focus"

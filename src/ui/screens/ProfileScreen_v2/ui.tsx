@@ -1212,7 +1212,7 @@ export const PopupValueEditor: React.FC<{
         onClick={openPopup}
         className="profile-pve-btn"
         data-filled={hasValue}
-        aria-label={`${label}: ${displayValue()}`}
+        aria-label={`${L(label)}: ${displayValue()}`}
         style={{
           position: 'relative',
           background: hasValue
@@ -1253,7 +1253,7 @@ export const PopupValueEditor: React.FC<{
             lineHeight: 1.35,
           }}
         >
-          {label}
+          {L(label)}
         </span>
         <span
           style={{
@@ -1302,7 +1302,7 @@ export const PopupValueEditor: React.FC<{
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={label}
+            aria-label={L(label)}
             className="pf-pve-overlay"
             style={{
               position: 'fixed',
@@ -1730,7 +1730,7 @@ export const PopupValueEditor: React.FC<{
                       step={step}
                       value={sliderVal}
                       onChange={(e) => setLocal(e.target.value)}
-                      aria-label={label}
+                      aria-label={L(label)}
                       style={{
                         position: 'relative',
                         width: '100%',

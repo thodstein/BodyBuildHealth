@@ -45,8 +45,13 @@ create table if not exists public.web_push_jobs (
   at_ms bigint not null,
   created_at timestamptz not null default now(),
   sent_at timestamptz,
+  claimed_until timestamptz,
+  attempts integer not null default 0,
   primary key (owner_token, job_key)
 );
+
+alter table public.web_push_jobs add column if not exists claimed_until timestamptz;
+alter table public.web_push_jobs add column if not exists attempts integer not null default 0;
 
 create index if not exists idx_web_push_jobs_due on public.web_push_jobs (at_ms)
   where sent_at is null;
@@ -148,9 +153,10 @@ begin
     return 0;
   end if;
 
-  -- Пересинхронизация заменяет только будущие незавершённые задания владельца.
+  -- Пересинхронизация (включая пустой список при выключении уведомлений) снимает
+  -- все незавершённые задания владельца: устаревшие/отменённые тоже не должны уйти.
   delete from public.web_push_jobs
-  where owner_token = p_token and sent_at is null and at_ms > v_now_ms;
+  where owner_token = p_token and sent_at is null;
 
   insert into public.web_push_jobs (owner_token, job_key, title, body, at_ms)
   select p_token,
@@ -169,7 +175,9 @@ begin
         body = excluded.body,
         at_ms = excluded.at_ms,
         created_at = now(),
-        sent_at = null;
+        sent_at = null,
+        claimed_until = null,
+        attempts = 0;
 
   get diagnostics v_count = row_count;
 
@@ -192,18 +200,41 @@ returns table (
   p256dh text,
   auth text
 )
-language sql
-stable
+language plpgsql
 security definer
 set search_path = public
 as $$
-  select j.owner_token, j.job_key, j.title, j.body, j.at_ms, s.endpoint, s.p256dh, s.auth
-  from public.web_push_jobs j
-  join public.web_push_subscriptions s on s.owner_token = j.owner_token
-  where j.sent_at is null
-    and j.at_ms <= floor(extract(epoch from now()) * 1000)::bigint + 60000
-  order by j.at_ms asc, j.job_key asc
-  limit greatest(1, least(coalesce(p_limit, 100), 500));
+declare
+  v_now_ms bigint := floor(extract(epoch from now()) * 1000)::bigint;
+  v_limit integer := greatest(1, least(coalesce(p_limit, 100), 500));
+begin
+  -- Протухшие задания старше 10 минут не отправляем пачкой после паузы.
+  delete from public.web_push_jobs where sent_at is null and at_ms < v_now_ms - 600000;
+  -- Атомарный захват: FOR UPDATE SKIP LOCKED + claimed_until (2 минуты),
+  -- поэтому параллельные cron-вызовы не отправят одно задание дважды.
+  return query
+  with due as (
+    select j.owner_token, j.job_key
+    from public.web_push_jobs j
+    where j.sent_at is null
+      and j.at_ms <= v_now_ms + 60000
+      and j.at_ms >= v_now_ms - 600000
+      and (j.claimed_until is null or j.claimed_until < now())
+    order by j.at_ms asc, j.job_key asc
+    limit v_limit
+    for update skip locked
+  ),
+  claimed as (
+    update public.web_push_jobs j
+      set claimed_until = now() + interval '2 minutes'
+    from due d
+    where j.owner_token = d.owner_token and j.job_key = d.job_key
+    returning j.owner_token, j.job_key, j.title, j.body, j.at_ms
+  )
+  select c.owner_token, c.job_key, c.title, c.body, c.at_ms, s.endpoint, s.p256dh, s.auth
+  from claimed c
+  join public.web_push_subscriptions s on s.owner_token = c.owner_token;
+end;
 $$;
 
 revoke all on function public.web_push_due(integer) from public, anon, authenticated;
@@ -221,20 +252,32 @@ security definer
 set search_path = public
 as $$
 begin
-  update public.web_push_jobs
-    set sent_at = now()
-  where owner_token = p_owner_token and job_key = p_job_key;
-
   if p_ok then
+    update public.web_push_jobs
+      set sent_at = now(), claimed_until = null, attempts = attempts + 1
+    where owner_token = p_owner_token and job_key = p_job_key;
     update public.web_push_subscriptions
       set last_success_at = now(), failure_count = 0
     where owner_token = p_owner_token and endpoint = p_endpoint;
   else
+    -- Временная ошибка: до 3 попыток, затем задание считается отработанным.
+    update public.web_push_jobs
+      set attempts = attempts + 1,
+          claimed_until = null,
+          sent_at = case when attempts + 1 >= 3 then now() else sent_at end
+    where owner_token = p_owner_token and job_key = p_job_key;
     update public.web_push_subscriptions
       set failure_count = failure_count + 1
     where owner_token = p_owner_token and endpoint = p_endpoint;
     delete from public.web_push_subscriptions
     where owner_token = p_owner_token and endpoint = p_endpoint and failure_count >= 5;
+    -- Подписка удалена (все dead) — осиротевшие задания владельца не копим.
+    delete from public.web_push_jobs
+    where owner_token = p_owner_token
+      and sent_at is null
+      and not exists (
+        select 1 from public.web_push_subscriptions s where s.owner_token = p_owner_token
+      );
   end if;
 end;
 $$;

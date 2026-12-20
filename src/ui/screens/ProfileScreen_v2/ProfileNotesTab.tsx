@@ -7340,57 +7340,58 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       );
                     })()}
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
-                    {(() => {
-                      if (!noteFolder) {
+                    {!isLocked &&
+                      (() => {
+                        if (!noteFolder) {
+                          return (
+                            <span
+                              data-notes="folder-badge"
+                              data-folder="none"
+                              style={{
+                                fontSize: 10.5,
+                                padding: '3px 8px',
+                                borderRadius: 999,
+                                color: colors.textSubtle,
+                                background: 'rgba(255,255,255,0.05)',
+                                border: '1px solid rgba(255,255,255,0.12)',
+                              }}
+                            >
+                              Без папки
+                            </span>
+                          );
+                        }
+                        const hex = folderColorHex(noteFolder.color) ?? AMBER;
                         return (
                           <span
                             data-notes="folder-badge"
-                            data-folder="none"
+                            data-folder={noteFolder.id}
+                            title={`Папка: ${noteFolder.name}`}
                             style={{
                               fontSize: 10.5,
                               padding: '3px 8px',
                               borderRadius: 999,
-                              color: colors.textSubtle,
-                              background: 'rgba(255,255,255,0.05)',
-                              border: '1px solid rgba(255,255,255,0.12)',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                              color: hex,
+                              background: withAlpha(hex, '1f'),
+                              border: `1px solid ${withAlpha(hex, '40')}`,
                             }}
                           >
-                            Без папки
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                width: 8,
+                                height: 8,
+                                borderRadius: 999,
+                                background: hex,
+                                display: 'inline-block',
+                              }}
+                            />
+                            {noteFolder.name}
                           </span>
                         );
-                      }
-                      const hex = folderColorHex(noteFolder.color) ?? AMBER;
-                      return (
-                        <span
-                          data-notes="folder-badge"
-                          data-folder={noteFolder.id}
-                          title={`Папка: ${noteFolder.name}`}
-                          style={{
-                            fontSize: 10.5,
-                            padding: '3px 8px',
-                            borderRadius: 999,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            color: hex,
-                            background: withAlpha(hex, '1f'),
-                            border: `1px solid ${withAlpha(hex, '40')}`,
-                          }}
-                        >
-                          <span
-                            aria-hidden="true"
-                            style={{
-                              width: 8,
-                              height: 8,
-                              borderRadius: 999,
-                              background: hex,
-                              display: 'inline-block',
-                            }}
-                          />
-                          {noteFolder.name}
-                        </span>
-                      );
-                    })()}
+                      })()}
                     {!isLocked &&
                       noteTags(n).map((tag) => {
                         const active = tagFilter.toLowerCase() === tag.toLowerCase();

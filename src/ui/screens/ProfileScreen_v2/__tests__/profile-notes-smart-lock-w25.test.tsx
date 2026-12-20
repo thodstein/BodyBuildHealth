@@ -312,7 +312,7 @@ describe('PIN-замок заметок в UI', () => {
     expect(readCoachNotes(localStorage).items[0].title).toBe('Под замком');
   });
 
-  it('заблокированная заметка под папкой остаётся в представлении папки, но без текста', async () => {
+  it('заблокированная заметка под папкой остаётся в представлении папки, но без текста и без имени папки', async () => {
     const lock = await createCoachNoteLock('1234', { now: NOW });
     writeCoachNoteLockSettings(localStorage, lock.settings!);
     const folders = addCoachNoteFolder(emptyCoachNoteFolders(), { name: 'Травмы' }, { id: 'f1', now: NOW }).store;
@@ -332,7 +332,8 @@ describe('PIN-замок заметок в UI', () => {
     expect(card.textContent).toContain('🔒 Заблокировано');
     expect(card.textContent).not.toContain('Скрытый текст');
     expect(card.textContent).not.toContain('не показывать');
-    expect(card.textContent).toContain('Травмы');
+    // Папка тоже скрыта: locked-карточка не светит даже название папки.
+    expect(card.textContent).not.toContain('Травмы');
     expect(container.querySelector('[data-notes="share-note"]')).toBeNull();
   });
 });

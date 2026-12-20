@@ -465,6 +465,8 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Partial<WeightEntry>>({});
+  /** Сырой текст редактируемых ячеек (единицы отображения): не округляем на каждый ввод. */
+  const [draftText, setDraftText] = useState<Partial<Record<Field, string>>>({});
   const [undo, setUndo] = useState<{ rows: WeightEntry[]; photos?: WeightPhotoRecord[] } | null>(null);
   const [viewPhoto, setViewPhoto] = useState<{ src: string; date: string } | null>(null);
   const photoCloseRef = useRef<HTMLButtonElement | null>(null);
@@ -705,6 +707,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
   useAndroidBackHandler(showCols, () => setShowCols(false));
   useAndroidBackHandler(editing !== null, () => {
     setDraft({});
+    setDraftText({});
     setEditing(null);
   });
   useAndroidBackHandler(!!viewPhoto, () => setViewPhoto(null));
@@ -1432,6 +1435,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
   const beginEdit = (row: WeightEntry) => {
     setEditing(row.date);
     setDraft({ ...row });
+    setDraftText({});
   };
   const saveEdit = async () => {
     if (!editing || !draft.weight || !Number.isFinite(Number(draft.weight))) return;
@@ -1447,6 +1451,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     const ok = await commit(rows.filter((r) => r.date !== editing && r.date !== newDate).concat([merged]));
     if (!ok) return; // черновик и режим редактирования остаются открытыми
     setDraft({});
+    setDraftText({});
     setEditing(null);
   };
   const badgeFor = (field: Field, value: number | undefined, row: WeightEntry): React.ReactNode => {
@@ -1555,26 +1560,29 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         type="number"
         step="0.1"
         aria-label={LABELS[field]}
-        value={displayFieldValue(field, draft[field] as number | undefined)}
+        value={draftText[field] ?? String(displayFieldValue(field, draft[field] as number | undefined))}
         onChange={(e) => {
           const v = e.target.value;
+          // Сырой текст — источник истины для инпута: промежуточные «80.»/«176.4»
+          // не пересчитываются и не округляются на каждый символ.
+          setDraftText((prev) => ({ ...prev, [field]: v }));
+          if (v.trim() === '') {
+            setDraft((d) => ({ ...d, [field]: undefined }));
+            return;
+          }
+          const parsed = Number(v);
+          if (!Number.isFinite(parsed)) return;
           if (field === 'weight') {
-            setDraft({
-              ...draft,
-              weight: v === '' ? undefined : weightFromDisplay(Number(v), displayUnits),
-            });
+            setDraft((d) => ({ ...d, weight: weightFromDisplay(parsed, displayUnits) }));
           } else if (KG_FIELDS.has(field) || LENGTH_FIELDS.has(field)) {
-            const n =
-              v === ''
-                ? undefined
-                : isLbs
-                  ? KG_FIELDS.has(field)
-                    ? weightFromDisplay(Number(v), 'imperial')
-                    : lengthFromDisplay(Number(v), 'imperial')
-                  : Number(v);
-            setDraft({ ...draft, [field]: n });
+            const n = isLbs
+              ? KG_FIELDS.has(field)
+                ? weightFromDisplay(parsed, 'imperial')
+                : lengthFromDisplay(parsed, 'imperial')
+              : parsed;
+            setDraft((d) => ({ ...d, [field]: n }));
           } else {
-            setDraft({ ...draft, [field]: v === '' ? undefined : Number(v) });
+            setDraft((d) => ({ ...d, [field]: parsed }));
           }
         }}
       />
@@ -3061,6 +3069,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                               style={btn}
                               onClick={() => {
                                 setDraft({});
+                                setDraftText({});
                                 setEditing(null);
                               }}
                             >

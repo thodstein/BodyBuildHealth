@@ -1158,6 +1158,14 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
     // Мастер выключен/канал тренера выключен/нет разрешения — старый диапазон
     // 730000+ не должен остаться в системе.
     await cancelCoachRange();
+    // Ранее загруженные web push задания тоже снимаем: push-сервер не должен
+    // доставлять напоминания при выключенных уведомлениях/потере разрешения.
+    try {
+      const webPush = await import('./web-push');
+      if (webPush.isWebPushEnabled()) await webPush.clearWebPushJobs();
+    } catch {
+      /* ignore */
+    }
     // Если отменять было нечего (web/TG или пустой список) или отмена прошла —
     // чистим tracked-хвост; при сбое native-отмены id остаются до следующего синка.
     if ((!master || !anyActive) && trackedCancelled && epoch === dueSyncEpoch) {
@@ -1393,8 +1401,9 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
   let webPushActive = false;
   try {
     const webPush = await import('./web-push');
-    if (webPush.isWebPushEnabled()) {
-      webPushActive = true;
+    // Пропускаем локальные таймеры только если push реально доступен и план
+    // успешно загружен; иначе (нет VAPID/токена/сервер вернул ошибку) — таймеры.
+    if (webPush.isWebPushEnabled() && webPush.getWebPushCapability().supported) {
       const jobs = [
         ...planned.map((item) => ({
           key: String(item.key || `${item.atMs}`),
@@ -1411,7 +1420,8 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
             }))
           : []),
       ];
-      void webPush.syncWebPushJobs(jobs).catch(() => undefined);
+      const pushRes = await webPush.syncWebPushJobs(jobs);
+      webPushActive = pushRes.ok;
     }
   } catch {
     /* модуль web-push недоступен — остаёмся на локальных таймерах */

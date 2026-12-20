@@ -313,7 +313,13 @@ export function normalizeChecklist(raw: unknown): CoachNoteChecklistItem[] {
     const textValue = text(item.text, COACH_NOTE_CHECKLIST_TEXT_MAX);
     if (!textValue) continue;
     let id = text(item.id, 80) || `c_${i + 1}`;
-    if (seen.has(id)) id = `c_${i + 1}_${out.length + 1}`;
+    if (seen.has(id)) {
+      let k = 2;
+      do {
+        id = `c_${i + 1}_${k}`;
+        k += 1;
+      } while (seen.has(id));
+    }
     seen.add(id);
     out.push({ id, text: textValue, done: item.done === true });
     if (out.length >= COACH_NOTE_CHECKLIST_MAX) break;
@@ -459,7 +465,13 @@ export function normalizeNoteTables(raw: unknown): CoachNoteTable[] {
     const hasContent = header.some((c) => c.length > 0) || rows.some((r) => r.some((c) => c.length > 0));
     if (!hasContent) continue;
     let id = text(t.id, COACH_NOTE_TABLE_ID_MAX) || `t_${i + 1}`;
-    if (seen.has(id)) id = `t_${i + 1}_${out.length + 1}`;
+    if (seen.has(id)) {
+      let k = 2;
+      do {
+        id = `t_${i + 1}_${k}`;
+        k += 1;
+      } while (seen.has(id));
+    }
     seen.add(id);
     out.push({ id, header, rows });
     if (out.length >= COACH_NOTE_TABLES_MAX) break;
@@ -630,7 +642,13 @@ export function normalizeAttachments(raw: unknown): CoachNoteAttachment[] {
     const size = Number.isFinite(sizeRaw) && sizeRaw > 0 ? Math.round(sizeRaw) : 0;
     if (size > COACH_NOTE_ATTACHMENT_BYTES_MAX) continue;
     let id = text(a.id, COACH_NOTE_ATTACHMENT_ID_MAX) || `a_${i + 1}`;
-    if (seen.has(id)) id = `a_${i + 1}_${out.length + 1}`;
+    if (seen.has(id)) {
+      let k = 2;
+      do {
+        id = `a_${i + 1}_${k}`;
+        k += 1;
+      } while (seen.has(id));
+    }
     const durRaw = Number(a.durationMs);
     const durationMs =
       kind === 'audio' && Number.isFinite(durRaw) && durRaw > 0

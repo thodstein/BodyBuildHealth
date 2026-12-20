@@ -12,6 +12,7 @@ vi.mock('../app-platform', () => ({ isNativeApp: () => app.native }));
 import {
   WEB_PUSH_PREFS_KEY,
   _resetWebPushForTests,
+  clearWebPushJobs,
   describeWebPushReason,
   disableWebPush,
   enableWebPush,
@@ -173,6 +174,55 @@ describe('web-push: enable / sync / disable', () => {
     expect(JSON.parse(String(calls[0].init?.body)).p_endpoint).toBe(sub.endpoint);
     expect(isWebPushEnabled()).toBe(false);
     expect(localStorage.getItem(WEB_PUSH_PREFS_KEY)).toContain('"enabled":false');
+  });
+
+  it('clearWebPushJobs отправляет пустой p_jobs при включённом web push', async () => {
+    const sub = makeSubscription();
+    const reg = {
+      pushManager: { getSubscription: vi.fn(async () => sub), subscribe: vi.fn(async () => sub) },
+    } as unknown as ServiceWorkerRegistration;
+    await enableWebPush({ registration: reg, fetchImpl: vi.fn(async () => okResp()) });
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const res = await clearWebPushJobs({
+      fetchImpl: vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, init });
+        return okResp();
+      }),
+    });
+    expect(res).toMatchObject({ ok: true, uploaded: 0 });
+    expect(calls[0].url).toContain('/rpc/web_push_sync_jobs');
+    expect(JSON.parse(String(calls[0].init?.body)).p_jobs).toEqual([]);
+  });
+
+  it('disableWebPush: сбой RPC/браузера возвращает ошибку, а не ложный успех', async () => {
+    const sub = makeSubscription();
+    const reg = {
+      pushManager: { getSubscription: vi.fn(async () => sub), subscribe: vi.fn(async () => sub) },
+    } as unknown as ServiceWorkerRegistration;
+    await enableWebPush({ registration: reg, fetchImpl: vi.fn(async () => okResp()) });
+    const failFetch = vi.fn(
+      async () => ({ ok: false, status: 402, text: async () => 'egress quota' }) as unknown as Response,
+    );
+    const res = await disableWebPush({ registration: reg, fetchImpl: failFetch });
+    expect(res).toMatchObject({ ok: false, error: 'server' });
+    expect(res.detail).toContain('402');
+    // Браузерная подписка уже снята — локально выключено, но ошибка сервера честно возвращена.
+    expect(isWebPushEnabled()).toBe(false);
+
+    // Браузерная отписка не удалась и RPC упал — enabled остаётся для повтора.
+    await enableWebPush({ registration: reg, fetchImpl: vi.fn(async () => okResp()) });
+    const badSub = {
+      ...makeSubscription(),
+      unsubscribe: vi.fn(async () => {
+        throw new Error('boom');
+      }),
+    };
+    const badReg = {
+      pushManager: { getSubscription: vi.fn(async () => badSub), subscribe: vi.fn(async () => badSub) },
+    } as unknown as ServiceWorkerRegistration;
+    const res2 = await disableWebPush({ registration: badReg, fetchImpl: failFetch });
+    expect(res2.ok).toBe(false);
+    expect(isWebPushEnabled()).toBe(true);
   });
 
   it('enableWebPush при отказе сервера возвращает server и не включает prefs', async () => {

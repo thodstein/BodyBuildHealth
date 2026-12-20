@@ -24,7 +24,17 @@ export function formatProfileDate(
   locale: Locale,
   options: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric' },
 ): string {
-  const d = value instanceof Date ? value : new Date(value);
+  let d: Date;
+  if (value instanceof Date) {
+    d = value;
+  } else if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+    // Дата без времени — локальный календарный день (new Date('YYYY-MM-DD') дал бы
+    // UTC-полночь и сдвиг на западнее UTC).
+    const [y, m, day] = value.trim().split('-').map(Number);
+    d = new Date(y, m - 1, day);
+  } else {
+    d = new Date(value);
+  }
   if (Number.isNaN(d.getTime())) return '';
   try {
     return d.toLocaleDateString(localeTag(locale), options);

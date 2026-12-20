@@ -94,6 +94,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   let sent = 0;
   let failed = 0;
+  let ackFailed = 0;
   for (const job of jobs) {
     let ok = false;
     try {
@@ -118,7 +119,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       failed += 1;
     }
     try {
-      await fetch(`${supabaseUrl}/rest/v1/rpc/web_push_complete`, {
+      const ack = await fetch(`${supabaseUrl}/rest/v1/rpc/web_push_complete`, {
         method: 'POST',
         headers: rpcHeaders,
         body: JSON.stringify({
@@ -128,10 +129,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
           p_ok: ok,
         }),
       });
+      if (!ack.ok) ackFailed += 1;
     } catch {
-      /* повторно задание не дублируем: следующий sync клиента восстановит слот */
+      // Claim истечёт через 2 минуты, и следующий cron повторит попытку.
+      ackFailed += 1;
     }
   }
 
-  return json({ ok: true, due: jobs.length, sent, failed });
+  return json({ ok: true, due: jobs.length, sent, failed, ackFailed });
 });

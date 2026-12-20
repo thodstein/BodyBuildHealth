@@ -299,11 +299,13 @@ export interface DisableWebPushOptions {
   registration?: ServiceWorkerRegistration;
 }
 
-/** Выключить web push: отписка в браузере + RPC снятия подписки (best-effort). */
+/** Выключить web push: отписка в браузере + RPC снятия подписки с честной ошибкой. */
 export async function disableWebPush(opts: DisableWebPushOptions = {}): Promise<WebPushActionResult> {
   const fetchImpl: FetchLike = opts.fetchImpl ?? ((input, init) => fetch(input, init));
   const prev = getWebPushPrefs();
   let endpoint = prev.endpoint;
+  let browserUnsubscribed = false;
+  let failure: { error: WebPushError; detail: string } | null = null;
   try {
     const registration =
       opts.registration ??
@@ -315,25 +317,76 @@ export async function disableWebPush(opts: DisableWebPushOptions = {}): Promise<
       endpoint = subscription.endpoint || endpoint;
       try {
         await subscription.unsubscribe();
-      } catch {
-        /* браузер уже снял подписку */
+        browserUnsubscribed = true;
+      } catch (err) {
+        failure = {
+          error: 'exception',
+          detail: (err instanceof Error ? err.message : String(err)).slice(0, 200),
+        };
       }
+    } else {
+      // Браузерной подписки уже нет — считаем браузерную часть снятой.
+      browserUnsubscribed = true;
     }
     const token = getActiveSyncToken();
-    if (token && endpoint && supabaseUrl() && supabaseAnon()) {
-      await fetchImpl(`${supabaseUrl()}/rest/v1/rpc/web_push_unregister`, {
+    if (!failure && token && endpoint && supabaseUrl() && supabaseAnon()) {
+      const resp = await fetchImpl(`${supabaseUrl()}/rest/v1/rpc/web_push_unregister`, {
         method: 'POST',
         headers: rpcHeaders(token),
         body: JSON.stringify({ p_token: token, p_endpoint: endpoint }),
       });
+      if (!resp.ok) failure = { error: 'server', detail: await readError(resp) };
     }
   } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
-    writeWebPushPrefs({ ...prev, enabled: false, lastError: detail.slice(0, 200) });
-    return { ok: true, detail: detail.slice(0, 200) };
+    failure = {
+      error: 'exception',
+      detail: (err instanceof Error ? err.message : String(err)).slice(0, 200),
+    };
+  }
+  if (failure) {
+    // Если браузерная подписка снята — доставка уже невозможна, но ошибку сервера
+    // показываем честно; если нет — оставляем enabled для повтора.
+    if (browserUnsubscribed) {
+      writeWebPushPrefs({ ...DEFAULT_PREFS, lastError: failure.detail.slice(0, 200) });
+    } else {
+      writeWebPushPrefs({ ...prev, enabled: true, lastError: failure.detail.slice(0, 200) });
+    }
+    return { ok: false, error: failure.error, detail: failure.detail };
   }
   writeWebPushPrefs({ ...DEFAULT_PREFS, lastError: null });
   return { ok: true };
+}
+
+/**
+ * Снять все незавершённые задания владельца на push-сервере (пустой sync).
+ * Нужно при выключении уведомлений, даже если браузерная подписка уже недоступна.
+ */
+export async function clearWebPushJobs(opts: SyncWebPushJobsOptions = {}): Promise<WebPushSyncResult> {
+  const prefs = getWebPushPrefs();
+  if (!prefs.enabled) return { ok: false, uploaded: 0, skipped: 'disabled' };
+  const token = getActiveSyncToken();
+  if (!token || !supabaseUrl() || !supabaseAnon()) {
+    return { ok: false, uploaded: 0, skipped: 'unavailable', error: 'no-token' };
+  }
+  const fetchImpl: FetchLike = opts.fetchImpl ?? ((input, init) => fetch(input, init));
+  try {
+    const resp = await fetchImpl(`${supabaseUrl()}/rest/v1/rpc/web_push_sync_jobs`, {
+      method: 'POST',
+      headers: rpcHeaders(token),
+      body: JSON.stringify({ p_token: token, p_jobs: [] }),
+    });
+    if (!resp.ok) {
+      const detail = await readError(resp);
+      writeWebPushPrefs({ ...prefs, lastError: detail });
+      return { ok: false, uploaded: 0, error: detail };
+    }
+    writeWebPushPrefs({ ...prefs, lastSyncAt: Date.now(), lastError: null });
+    return { ok: true, uploaded: 0 };
+  } catch (err) {
+    const detail = (err instanceof Error ? err.message : String(err)).slice(0, 200);
+    writeWebPushPrefs({ ...prefs, lastError: detail });
+    return { ok: false, uploaded: 0, error: detail };
+  }
 }
 
 export interface SyncWebPushJobsOptions {

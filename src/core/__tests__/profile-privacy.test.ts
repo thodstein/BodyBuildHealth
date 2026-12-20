@@ -8,7 +8,10 @@ vi.mock('../cloud-kv', () => ({
   getActiveSyncToken: () => cloud.token,
 }));
 vi.mock('../profile-manager', () => ({
-  getProfile: () => ({ settings: { system: { privacyLevel: pm.level } } }),
+  getProfile: () => ({
+    name: 'Test User',
+    settings: { system: { privacyLevel: pm.level }, goals: { primaryGoal: 'cut' } },
+  }),
   updateSection: (_section: string, patch: { privacyLevel?: string }) => {
     if (patch.privacyLevel) pm.level = patch.privacyLevel;
     return {};
@@ -148,5 +151,38 @@ describe('profile-privacy: capability и решения', () => {
   it('без сервера friend graph отклоняется с причиной', async () => {
     expect(await sendFriendRequest('tk_friend')).toMatchObject({ ok: false, error: 'server_disabled' });
     expect(await respondFriendRequest('tk_friend', true)).toMatchObject({ ok: false, error: 'server_disabled' });
+  });
+
+  it('устаревший локальный friends/public без сервера показывается как private и мигрирует', async () => {
+    pm.level = 'friends';
+    expect(getLocalPrivacyPreference()).toBe('private');
+    const fixed = await setPrivacyLevel('private');
+    expect(fixed).toMatchObject({ ok: true, level: 'private', changed: true });
+    expect(pm.level).toBe('private');
+  });
+
+  it('публичная карточка пишется только для friends/public и удаляется для private; битый ответ не затирает уровень', async () => {
+    localStorage.clear();
+    vi.stubEnv('VITE_PROFILE_PRIVACY_SERVER', '1');
+    const fetchImpl = vi.fn(async (url: string) => {
+      if (url.endsWith('profile_privacy_set')) return okJson('friends');
+      return okJson('friends');
+    });
+    const res = await setPrivacyLevel('friends', { fetchImpl });
+    expect(res.ok).toBe(true);
+    const card = JSON.parse(localStorage.getItem('he_public_profile_v1') || 'null');
+    expect(card).toMatchObject({ version: 1, name: 'Test User', goal: 'cut', units: 'metric' });
+
+    const badState = vi.fn(
+      async () => ({ ok: true, status: 200, json: async () => ({ level: 'alien' }) }) as unknown as Response,
+    );
+    const state = await getPrivacyState({ fetchImpl: badState });
+    expect(state).toMatchObject({ ok: false, error: 'server', level: 'friends' });
+    expect(pm.level).toBe('friends');
+
+    const back = vi.fn(async () => okJson('private'));
+    await setPrivacyLevel('private', { fetchImpl: back });
+    expect(pm.level).toBe('private');
+    expect(localStorage.getItem('he_public_profile_v1')).toBeNull();
   });
 });
