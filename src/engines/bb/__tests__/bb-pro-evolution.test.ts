@@ -489,4 +489,199 @@ describe('Waves H–I: native Health plugins, cloud sync eligibility & modular r
     expect(typeof prepTrainingCompliance).toBe('function');
     expect(typeof buildContestPrepPrintHtml).toBe('function');
   });
+
+  it('syncNativeHealthTelemetry: Huawei Health в readSamples → source huawei_health, значения распарсены', async () => {
+    const prevCap = (window as any).Capacitor;
+    try {
+      (window as any).Capacitor = {
+        isNativePlatform: () => true,
+        getPlatform: () => 'android',
+        isPluginAvailable: (name: string) => name === 'Health',
+        Plugins: {
+          Health: {
+            requestAuthorization: async () => ({ readAuthorized: [] }),
+            readSamples: async ({ dataType }: { dataType: string }) => {
+              const huaweiMeta = {
+                sourceName: 'Huawei Health',
+                sourceId: 'com.huawei.health',
+                deviceType: 'watch',
+              };
+              if (dataType === 'heartRateVariability') return { samples: [{ value: 64, ...huaweiMeta }] };
+              if (dataType === 'restingHeartRate') return { samples: [{ value: 52, ...huaweiMeta }] };
+              if (dataType === 'sleep') return { samples: [{ value: 420, ...huaweiMeta }] };
+              if (dataType === 'steps') return { samples: [{ value: 8100, ...huaweiMeta }] };
+              return { samples: [] };
+            },
+          },
+        },
+      };
+      const res = await syncNativeHealthTelemetry();
+      expect(res.ok).toBe(true);
+      expect(res.source).toBe('huawei_health');
+      expect(res.data?.source).toBe('huawei_health');
+      expect(res.data?.morningHRV).toBe(64);
+      expect(res.data?.restingHR).toBe(52);
+      expect(res.data?.sleepHours).toBe(7);
+      expect(res.data?.steps).toBe(8100);
+      expect(res.message).toContain('Huawei Health');
+    } finally {
+      if (prevCap === undefined) delete (window as any).Capacitor;
+      else (window as any).Capacitor = prevCap;
+    }
+  });
+
+  it('syncNativeHealthTelemetry: legacy readRecords с Huawei (sourceName / metadata) → huawei_health', async () => {
+    const prevCap = (window as any).Capacitor;
+    try {
+      (window as any).Capacitor = {
+        isNativePlatform: () => true,
+        getPlatform: () => 'android',
+        Plugins: {
+          HealthConnect: {
+            readRecords: async ({ type }: { type: string }) => {
+              // Не- Huawei источники для HRV/сна: единственное доказательство Huawei —
+              // вложенный metadata.manufacturer у RHR (иначе тест маскирует ветку metadata).
+              if (type === 'HeartRateVariabilityRmssd')
+                return {
+                  records: [
+                    {
+                      heartRateVariabilityMillis: 66,
+                      sourceName: 'Garmin Connect',
+                      sourceId: 'com.garmin.android.apps.connectmobile',
+                    },
+                  ],
+                };
+              if (type === 'RestingHeartRate')
+                return { records: [{ beatsPerMinute: 56, metadata: { manufacturer: 'HUAWEI' } }] };
+              if (type === 'SleepSession') {
+                return {
+                  records: [
+                    {
+                      startTime: '2026-12-11T23:00:00Z',
+                      endTime: '2026-12-12T07:00:00Z',
+                      sourceName: 'Sleep App',
+                      sourceId: 'com.example.sleep',
+                    },
+                  ],
+                };
+              }
+              if (type === 'Steps') return { records: [{ count: 7000, sourceId: 'com.android.healthconnect' }] };
+              return { records: [] };
+            },
+          },
+        },
+      };
+      const res = await syncNativeHealthTelemetry();
+      expect(res.ok).toBe(true);
+      expect(res.source).toBe('huawei_health');
+      expect(res.data?.source).toBe('huawei_health');
+      expect(res.data?.morningHRV).toBe(66);
+      expect(res.data?.restingHR).toBe(56);
+      expect(res.data?.sleepHours).toBe(8);
+      expect(res.data?.steps).toBe(7000);
+    } finally {
+      if (prevCap === undefined) delete (window as any).Capacitor;
+      else (window as any).Capacitor = prevCap;
+    }
+  });
+
+  it('syncNativeHealthTelemetry: Huawei-телефон с чужим sourceId не красит данные как huawei_health', async () => {
+    const prevCap = (window as any).Capacitor;
+    try {
+      (window as any).Capacitor = {
+        isNativePlatform: () => true,
+        getPlatform: () => 'android',
+        isPluginAvailable: (name: string) => name === 'Health',
+        Plugins: {
+          Health: {
+            requestAuthorization: async () => ({ readAuthorized: [] }),
+            readSamples: async ({ dataType }: { dataType: string }) => {
+              // Плагин подставляет в sourceName производителя+модель (HUAWEI …),
+              // но dataOrigin/sourceId — чужое приложение.
+              const foreignOnHuaweiPhone = {
+                sourceName: 'HUAWEI WATCH 4',
+                sourceId: 'com.garmin.android.apps.connectmobile',
+                deviceType: 'watch',
+              };
+              if (dataType === 'heartRateVariability') return { samples: [{ value: 62, ...foreignOnHuaweiPhone }] };
+              if (dataType === 'restingHeartRate') return { samples: [{ value: 54, ...foreignOnHuaweiPhone }] };
+              if (dataType === 'sleep') return { samples: [{ value: 450, ...foreignOnHuaweiPhone }] };
+              if (dataType === 'steps') return { samples: [{ value: 6100, ...foreignOnHuaweiPhone }] };
+              return { samples: [] };
+            },
+          },
+        },
+      };
+      const res = await syncNativeHealthTelemetry();
+      expect(res.ok).toBe(true);
+      expect(res.source).toBe('health_connect');
+      expect(res.data?.source).toBe('health_connect');
+    } finally {
+      if (prevCap === undefined) delete (window as any).Capacitor;
+      else (window as any).Capacitor = prevCap;
+    }
+  });
+
+  it('syncNativeHealthTelemetry: iOS + Huawei-метаданные всё равно apple_health', async () => {
+    const prevCap = (window as any).Capacitor;
+    try {
+      (window as any).Capacitor = {
+        isNativePlatform: () => true,
+        getPlatform: () => 'ios',
+        isPluginAvailable: (name: string) => name === 'Health',
+        Plugins: {
+          Health: {
+            requestAuthorization: async () => ({ readAuthorized: [] }),
+            readSamples: async ({ dataType }: { dataType: string }) => {
+              const huaweiMeta = { sourceName: 'Huawei Health', sourceId: 'com.huawei.health' };
+              if (dataType === 'heartRateVariability') return { samples: [{ value: 71, ...huaweiMeta }] };
+              if (dataType === 'restingHeartRate') return { samples: [{ value: 52, ...huaweiMeta }] };
+              if (dataType === 'sleep') return { samples: [{ value: 420, ...huaweiMeta }] };
+              if (dataType === 'steps') return { samples: [{ value: 8800, ...huaweiMeta }] };
+              return { samples: [] };
+            },
+          },
+        },
+      };
+      const res = await syncNativeHealthTelemetry();
+      expect(res.ok).toBe(true);
+      expect(res.source).toBe('apple_health');
+      expect(res.data?.source).toBe('apple_health');
+    } finally {
+      if (prevCap === undefined) delete (window as any).Capacitor;
+      else (window as any).Capacitor = prevCap;
+    }
+  });
+
+  it('syncNativeHealthTelemetry: deviceType "watch" без Huawei-метаданных остаётся health_connect', async () => {
+    const prevCap = (window as any).Capacitor;
+    try {
+      (window as any).Capacitor = {
+        isNativePlatform: () => true,
+        getPlatform: () => 'android',
+        isPluginAvailable: (name: string) => name === 'Health',
+        Plugins: {
+          Health: {
+            requestAuthorization: async () => ({ readAuthorized: [] }),
+            readSamples: async ({ dataType }: { dataType: string }) => {
+              if (dataType === 'heartRateVariability') return { samples: [{ value: 61, deviceType: 'watch' }] };
+              if (dataType === 'restingHeartRate')
+                return { samples: [{ value: 54, sourceName: 'Garmin Connect', deviceType: 'watch' }] };
+              if (dataType === 'sleep') return { samples: [{ value: 450, deviceType: 'watch' }] };
+              if (dataType === 'steps') return { samples: [{ value: 6000, deviceType: 'watch' }] };
+              return { samples: [] };
+            },
+          },
+        },
+      };
+      const res = await syncNativeHealthTelemetry();
+      expect(res.ok).toBe(true);
+      expect(res.source).toBe('health_connect');
+      expect(res.data?.source).toBe('health_connect');
+      expect(res.data?.restingHR).toBe(54);
+    } finally {
+      if (prevCap === undefined) delete (window as any).Capacitor;
+      else (window as any).Capacitor = prevCap;
+    }
+  });
 });

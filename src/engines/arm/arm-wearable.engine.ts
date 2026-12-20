@@ -93,7 +93,8 @@ function toWearableDaily(w: WearableDaily | ArmWearableDaily): WearableDaily {
     w.source === 'manual' ||
     w.source === 'health_connect' ||
     w.source === 'apple_health' ||
-    w.source === 'garmin_import'
+    w.source === 'garmin_import' ||
+    w.source === 'huawei_health'
       ? w.source
       : undefined;
   return {

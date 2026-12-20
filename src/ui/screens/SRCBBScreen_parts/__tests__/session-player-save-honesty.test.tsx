@@ -250,6 +250,9 @@ describe('SessionPlayer — провал записи при завершени�
     expect(widgetTimerCommand).toHaveBeenCalledWith('reset', 0);
     expect(widgetTimerCommand).toHaveBeenCalledWith('preset', expect.any(Number));
     expect(widgetTimerCommand).toHaveBeenCalledWith('pause', 0);
+    // Пресет — именно сохранённый остаток паузы, а не любое число/полная длительность.
+    const pausedPresetCall = vi.mocked(widgetTimerCommand).mock.calls.find((c) => c[0] === 'preset');
+    expect(Number(pausedPresetCall?.[1])).toBe(Math.max(1, Math.round(Number(pausedRest?.pausedSec))));
     const rc = JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || 'null');
     expect(rc?.running).toBe(false);
     expect(rc?.timerMode).toBe('timer');
@@ -266,6 +269,10 @@ describe('SessionPlayer — провал записи при завершени�
     expect(JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || '{}').running).toBe(true);
     // Старт отдыха уже отправил пресет — проверяем только вызовы отката после отказа записи.
     vi.mocked(widgetTimerCommand).mockClear();
+    const rcBefore = JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || 'null');
+    expect(rcBefore?.running).toBe(true);
+    expect(Number(rcBefore?.endAt)).toBeGreaterThan(Date.now());
+    const remainingBeforeFail = Math.ceil((Number(rcBefore?.endAt) - Date.now()) / 1000);
 
     failWorkoutLogWrites();
     fireEvent.click(container.querySelector('[data-act="finish-session"]') as HTMLElement);
@@ -276,10 +283,37 @@ describe('SessionPlayer — провал записи при завершени�
     expect(widgetTimerCommand).toHaveBeenCalledWith('reset', 0);
     expect(widgetTimerCommand).toHaveBeenCalledWith('preset', expect.any(Number));
     const presetCall = vi.mocked(widgetTimerCommand).mock.calls.find((c) => c[0] === 'preset');
-    expect(Number(presetCall?.[1])).toBeGreaterThan(0);
+    const presetSec = Number(presetCall?.[1]);
+    // Пресет — фактический остаток отдыха на момент отказа, а не заглушка/полная длительность.
+    expect(presetSec).toBeGreaterThan(0);
+    expect(presetSec).toBeLessThanOrEqual(remainingBeforeFail);
+    expect(presetSec).toBeGreaterThanOrEqual(remainingBeforeFail - 2);
     const rc = JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || 'null');
     expect(rc?.running).toBe(true);
     expect(rc?.timerMode).toBe('timer');
+    unmount();
+  });
+
+  it('провал записи возвращает идущий таймер перехода между упражнениями', async () => {
+    const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    fireEvent.click(btn(container, 'OK')!);
+    const interExBtn = btn(container, 'Отдых между упражнениями');
+    expect(interExBtn).toBeTruthy();
+    fireEvent.click(interExBtn!);
+    expect(container.querySelector('[data-session="interex-card"]')).toBeTruthy();
+
+    failWorkoutLogWrites();
+    fireEvent.click(container.querySelector('[data-act="finish-session"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-act="exit-save"]') as HTMLElement);
+    await act(async () => {});
+
+    expect(container.querySelector('[data-session="save-error"]')).toBeTruthy();
+    // Откат вернул идущий переход: карточка на месте и отсчёт не сброшен в 00:00.
+    const card = container.querySelector('[data-session="interex-card"]');
+    expect(card).toBeTruthy();
+    expect(card?.textContent).toContain('Переход к следующему');
+    expect(card?.textContent).toMatch(/0[12]:\d{2}/);
     unmount();
   });
 });

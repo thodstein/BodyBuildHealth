@@ -7,13 +7,33 @@
  */
 
 import { isCapacitorNative } from './app-platform';
-import { localIsoDate } from './local-date';
+import { isIsoDate, localIsoDate } from './local-date';
 
 export const WEARABLE_DAILY_KEY = 'he_wearable_daily';
 export const WEARABLE_HISTORY_KEY = 'he_wearable_history_v1';
 export const WEARABLE_UPDATED_EVENT = 'he-wearable-updated';
 
-export type WearableSource = 'manual' | 'health_connect' | 'apple_health' | 'garmin_import';
+export type WearableSource = 'manual' | 'health_connect' | 'apple_health' | 'garmin_import' | 'huawei_health';
+
+/** Человекочитаемая подпись источника носимого для UI. */
+export function wearableSourceLabel(source?: string | null): string {
+  const raw = typeof source === 'string' ? source.trim() : '';
+  if (!raw) return '—';
+  switch (raw) {
+    case 'manual':
+      return 'Ручной ввод';
+    case 'health_connect':
+      return 'Health Connect';
+    case 'apple_health':
+      return 'Apple Health';
+    case 'garmin_import':
+      return 'Garmin / импорт';
+    case 'huawei_health':
+      return 'Huawei Health';
+    default:
+      return raw;
+  }
+}
 
 export interface WearableTelemetryPayload {
   morningHRV?: number;
@@ -82,7 +102,9 @@ export function loadWearableHistory(): WearableTelemetryPayload[] {
     const raw = localStorage.getItem(WEARABLE_HISTORY_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed.filter((x) => x && typeof x === 'object') as WearableTelemetryPayload[]) : [];
+    return Array.isArray(parsed)
+      ? (parsed.filter((x) => x && typeof x === 'object') as WearableTelemetryPayload[])
+      : [];
   } catch {
     return [];
   }
@@ -159,15 +181,20 @@ export function saveWearableDaily(
 }
 
 /**
- * Разобрать экспортированный JSON или CSV (Garmin / Apple Health / Oura / Whoop)
+ * Разобрать экспортированный JSON или CSV (Garmin / Apple Health / Huawei Health / Oura / Whoop)
  * с колонками `date,hrv,rhr,sleep,steps` в массив записей и последний актуальный замер.
+ * Источник по умолчанию — `garmin_import` (обратная совместимость импорта).
  */
-export function parseWearableImportText(rawText: string): {
+export function parseWearableImportText(
+  rawText: string,
+  opts?: { source?: WearableSource },
+): {
   daily: WearableTelemetryPayload | null;
   importedDays: WearableTelemetryPayload[];
 } {
   const txt = String(rawText || '').trim();
   if (!txt) return { daily: null, importedDays: [] };
+  const importSource: WearableSource = opts?.source ?? 'garmin_import';
 
   const normalizeRow = (obj: Record<string, any>): WearableTelemetryPayload | null => {
     const hrv = Number(obj.morningHRV ?? obj.hrv ?? obj.hrvMs ?? obj.rmssd);
@@ -177,7 +204,7 @@ export function parseWearableImportText(rawText: string): {
     const dateRaw = obj.date ?? obj.day ?? obj.calendarDate;
     const out: WearableTelemetryPayload = {
       date: typeof dateRaw === 'string' && dateRaw.length >= 10 ? dateRaw.slice(0, 10) : localIsoDate(),
-      source: 'garmin_import',
+      source: importSource,
     };
     if (Number.isFinite(hrv) && hrv >= 10 && hrv <= 240) out.morningHRV = Math.round(hrv);
     if (Number.isFinite(rhr) && rhr >= 30 && rhr <= 140) out.restingHR = Math.round(rhr);
@@ -200,7 +227,10 @@ export function parseWearableImportText(rawText: string): {
   }
 
   // CSV parse
-  const lines = txt.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = txt
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   if (lines.length < 2) return { daily: null, importedDays: [] };
   const sep = lines[0].includes(';') ? ';' : ',';
   const headers = lines[0].split(sep).map((h) => h.trim().toLowerCase());
@@ -222,6 +252,224 @@ export function parseWearableImportText(rawText: string): {
   }
   const sorted = importedDays.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
   return { daily: sorted[sorted.length - 1] ?? null, importedDays: sorted };
+}
+
+export interface HealthWeightExportResult {
+  ok: boolean;
+  saved: number;
+  failed: number;
+  total: number;
+  message: string;
+}
+
+/**
+ * Записать замеры веса (кг) в Health Connect / Apple Health через
+ * `@capgo/capacitor-health` (`requestAuthorization({write:['weight']})` +
+ * `saveSample({dataType:'weight', unit:'kilogram'})`). Только по явному
+ * действию пользователя; при отсутствии плагина/права/API — честный отказ,
+ * без имитации. Запись самих тренировок плагин не экспонирует (только
+ * чтение workouts) — она не имитируется.
+ */
+const WEIGHT_EXPORTED_KEY = 'he_health_weight_exported_v1';
+
+/** Уже успешно выгруженные в Health замеры (`дата|кг`) — чтобы повторный тап не дублировал записи. */
+function readWeightExported(): Record<string, 1> {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    const raw = localStorage.getItem(WEIGHT_EXPORTED_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, 1> = {};
+    for (const k of Object.keys(parsed).slice(-4000)) out[k] = 1;
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function writeWeightExported(map: Record<string, 1>): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const keys = Object.keys(map).slice(-4000);
+    const out: Record<string, 1> = {};
+    for (const k of keys) out[k] = 1;
+    localStorage.setItem(WEIGHT_EXPORTED_KEY, JSON.stringify(out));
+  } catch {
+    /* маркер необязателен: при квоте просто не запомним */
+  }
+}
+
+export async function exportWeightToHealth(
+  entries: Array<{ date: string; weight: number }>,
+  opts?: { max?: number },
+): Promise<HealthWeightExportResult> {
+  const avail = getHealthBridgeAvailability();
+  const list = (Array.isArray(entries) ? entries : [])
+    .map((e) => ({
+      date: String(e?.date ?? '').slice(0, 10),
+      weight: Math.round((Number(e?.weight) || 0) * 10) / 10,
+    }))
+    // Настоящая календарная дата (2026-02-31 не должен уехать в 3 марта).
+    .filter((e) => isIsoDate(e.date) && e.weight > 0 && e.weight < 500)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-Math.max(1, Math.min(730, Math.round(Number(opts?.max) || 365))));
+  if (list.length === 0) {
+    return { ok: false, saved: 0, failed: 0, total: 0, message: 'Нет валидных замеров веса для выгрузки.' };
+  }
+  if (!avail.available || !avail.pluginName) {
+    return {
+      ok: false,
+      saved: 0,
+      failed: 0,
+      total: list.length,
+      message: avail.reason || 'Health-плагин недоступен — выгрузка веса возможна только в APK.',
+    };
+  }
+  try {
+    const cap = getCapacitorObject();
+    let plugin = cap?.Plugins?.[avail.pluginName];
+    if (!plugin && avail.pluginName === 'Health') {
+      try {
+        const mod = await import('@capgo/capacitor-health');
+        plugin = mod?.Health;
+      } catch {
+        plugin = null;
+      }
+    }
+    if (!plugin || typeof plugin.saveSample !== 'function') {
+      return {
+        ok: false,
+        saved: 0,
+        failed: 0,
+        total: list.length,
+        message: `Плагин ${avail.pluginName} не экспортирует запись sample — выгрузка веса недоступна.`,
+      };
+    }
+    if (typeof plugin.requestAuthorization === 'function') {
+      const auth = await plugin.requestAuthorization({ read: [], write: ['weight'] });
+      const denied = Array.isArray(auth?.writeDenied) && auth.writeDenied.includes('weight');
+      if (denied) {
+        return {
+          ok: false,
+          saved: 0,
+          failed: 0,
+          total: list.length,
+          message: 'Нет разрешения на запись веса в Health — разрешите в настройках здоровья.',
+        };
+      }
+    }
+    // Повторный тап не дублирует уже выгруженные замеры (у saveSample нет
+    // clientRecordId — дедуп держим на своей стороне по «дата|кг»).
+    const exported = readWeightExported();
+    const pending = list.filter((e) => !exported[`${e.date}|${e.weight}`]);
+    if (pending.length === 0) {
+      return {
+        ok: true,
+        saved: 0,
+        failed: 0,
+        total: 0,
+        message: `Все замеры веса уже выгружены в Health ранее (${list.length}) — повторно не записываю.`,
+      };
+    }
+    let saved = 0;
+    let failed = 0;
+    for (const e of pending) {
+      try {
+        const iso = new Date(`${e.date}T12:00:00`).toISOString();
+        await plugin.saveSample({
+          dataType: 'weight',
+          value: e.weight,
+          unit: 'kilogram',
+          startDate: iso,
+          endDate: iso,
+        });
+        saved += 1;
+        exported[`${e.date}|${e.weight}`] = 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    if (saved > 0) writeWeightExported(exported);
+    const skipped = list.length - pending.length;
+    return {
+      ok: saved > 0,
+      saved,
+      failed,
+      total: pending.length,
+      message:
+        saved > 0
+          ? `Выгружено в Health: ${saved} из ${pending.length} замеров веса${failed > 0 ? `, не удалось ${failed}` : ''}${
+              skipped > 0 ? ` (${skipped} уже были выгружены ранее)` : ''
+            }.`
+          : `Не удалось выгрузить вес в Health (${pending.length} замеров).`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      saved: 0,
+      failed: 0,
+      total: list.length,
+      message: `Ошибка выгрузки веса в Health: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+}
+
+const HUAWEI_PACKAGE_FIELDS = ['sourceId', 'packageName', 'origin'] as const;
+const HUAWEI_SOFT_FIELDS = ['sourceName', 'source', 'appName', 'deviceName', 'manufacturer'] as const;
+
+/**
+ * Пакет-источник записи (`sourceId`/`packageName`/`origin` или `metadata.dataOrigin`)
+ * авторитетнее `sourceName`: плагин подставляет в `sourceName` производителя+модель
+ * устройства, поэтому на телефоне Huawei данные другого приложения (Garmin и т.п.)
+ * выглядели бы как «HUAWEI …». Возвращает true/false или null, если пакета нет.
+ */
+function packageHuaweiVerdict(obj: Record<string, unknown> | null | undefined): boolean | null {
+  if (!obj || typeof obj !== 'object') return null;
+  for (const field of HUAWEI_PACKAGE_FIELDS) {
+    const value = obj[field];
+    if (typeof value === 'string' && value.trim()) {
+      return value.toLowerCase().includes('huawei');
+    }
+  }
+  const nested = obj.dataOrigin;
+  if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+    return packageHuaweiVerdict(nested as Record<string, unknown>);
+  }
+  return null;
+}
+
+function objectSoftMentionsHuawei(obj: Record<string, unknown> | null | undefined): boolean {
+  if (!obj || typeof obj !== 'object') return false;
+  for (const field of HUAWEI_SOFT_FIELDS) {
+    const value = obj[field];
+    if (typeof value === 'string' && value.toLowerCase().includes('huawei')) return true;
+  }
+  return false;
+}
+
+/**
+ * Проверить, указывает ли запись/сэмпл Health Connect на источник Huawei
+ * (Huawei Health / HUAWEI WATCH / com.huawei.health), включая вложенный `metadata`.
+ * Если пакет-источник есть и он не Huawei — запись не считается Huawei-источником
+ * (Huawei-телефон с чужим приложением не должен красить день как Huawei Health).
+ * `deviceType` намеренно не учитывается: часы/браслет могут быть любого бренда.
+ */
+function isHuaweiHealthRecord(record: unknown): boolean {
+  if (!record || typeof record !== 'object') return false;
+  const rec = record as Record<string, unknown>;
+  const metadata =
+    rec.metadata && typeof rec.metadata === 'object' && !Array.isArray(rec.metadata)
+      ? (rec.metadata as Record<string, unknown>)
+      : null;
+  const pkgVerdict = packageHuaweiVerdict(rec) ?? (metadata ? packageHuaweiVerdict(metadata) : null);
+  if (pkgVerdict !== null) return pkgVerdict;
+  if (objectSoftMentionsHuawei(rec)) return true;
+  return metadata ? objectSoftMentionsHuawei(metadata) : false;
+}
+
+function recordsHaveHuaweiOrigin(records: unknown[]): boolean {
+  return (Array.isArray(records) ? records : []).some((r) => isHuaweiHealthRecord(r));
 }
 
 /**
@@ -260,7 +508,7 @@ export async function syncNativeHealthTelemetry(): Promise<{
 
     const end = new Date();
     const start = new Date(end.getTime() - 24 * 3600 * 1000);
-    const source: WearableSource = avail.platform === 'ios' ? 'apple_health' : 'health_connect';
+    let huaweiDetected = false;
     const collected: Partial<WearableTelemetryPayload> = {};
 
     // 1. Android Health Connect (`readRecords({ type, timeRangeFilter })`)
@@ -280,6 +528,14 @@ export async function syncNativeHealthTelemetry(): Promise<{
         safeRecords('SleepSession'),
         safeRecords('Steps'),
       ]);
+      if (
+        recordsHaveHuaweiOrigin(hrvRecs) ||
+        recordsHaveHuaweiOrigin(rhrRecs) ||
+        recordsHaveHuaweiOrigin(sleepRecs) ||
+        recordsHaveHuaweiOrigin(stepRecs)
+      ) {
+        huaweiDetected = true;
+      }
       const lastHrv = hrvRecs[hrvRecs.length - 1];
       const hrvVal = Number(lastHrv?.heartRateVariabilityMillis ?? lastHrv?.rmssd ?? lastHrv?.value);
       if (Number.isFinite(hrvVal) && hrvVal > 0) collected.morningHRV = Math.round(hrvVal);
@@ -344,7 +600,11 @@ export async function syncNativeHealthTelemetry(): Promise<{
       }
       const safeCapgo = async (dataType: string): Promise<any[]> => {
         try {
-          const out = await plugin.readSamples({ dataType, startDate: start.toISOString(), endDate: end.toISOString() });
+          const out = await plugin.readSamples({
+            dataType,
+            startDate: start.toISOString(),
+            endDate: end.toISOString(),
+          });
           return Array.isArray(out?.samples) ? out.samples : Array.isArray(out) ? out : [];
         } catch {
           return [];
@@ -356,14 +616,17 @@ export async function syncNativeHealthTelemetry(): Promise<{
         safeCapgo('sleep'),
         safeCapgo('steps'),
       ]);
+      const capgoLists: unknown[][] = [hrvList, rhrList, sleepList, stepList];
       const hrvVal = Number(hrvList[hrvList.length - 1]?.value);
       if (Number.isFinite(hrvVal) && hrvVal > 0) collected.morningHRV = Math.round(hrvVal);
       let rhrVal = Number(rhrList[rhrList.length - 1]?.value);
       if (!Number.isFinite(rhrVal) || rhrVal <= 0) {
         const hrFallback = await safeCapgo('heartRate');
+        capgoLists.push(hrFallback);
         rhrVal = Number(hrFallback[hrFallback.length - 1]?.value);
       }
       if (Number.isFinite(rhrVal) && rhrVal > 0) collected.restingHR = Math.round(rhrVal);
+      if (capgoLists.some((list) => recordsHaveHuaweiOrigin(list))) huaweiDetected = true;
       if (stepList.length > 0) {
         collected.steps = Math.round(stepList.reduce((a, s) => a + (Number(s?.value ?? 0) || 0), 0));
       }
@@ -399,6 +662,9 @@ export async function syncNativeHealthTelemetry(): Promise<{
       }
     }
 
+    const source: WearableSource =
+      avail.platform === 'ios' ? 'apple_health' : huaweiDetected ? 'huawei_health' : 'health_connect';
+
     const rawDaily: WearableTelemetryPayload = {
       date: localIsoDate(),
       source,
@@ -410,7 +676,7 @@ export async function syncNativeHealthTelemetry(): Promise<{
       ok: true,
       source,
       data: saved,
-      message: `Синхронизировано через ${avail.pluginName} (${source}).`,
+      message: `Синхронизировано через ${avail.pluginName} (${wearableSourceLabel(source)}).`,
     };
   } catch (err) {
     return {

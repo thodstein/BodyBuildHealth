@@ -3759,7 +3759,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
             <>
               {!armWearableInfo.available ? (
                 <div className="ad-muted" data-arm="wearable-empty">
-                  Нет данных носимого — импорт из Health Connect/Apple Health/Garmin в профиле
+                  Нет данных носимого — импорт из Health Connect/Apple Health/Garmin в профиле (Huawei Health — через
+                  Health Connect; CSV/JSON с выбором источника «Huawei Health» — в блоке синхронизации BB)
                 </div>
               ) : (
                 <>

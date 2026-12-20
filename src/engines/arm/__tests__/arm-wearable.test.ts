@@ -187,6 +187,34 @@ describe('arm-wearable: armWearableSummary', () => {
     // ratio 0.75 < 0.8 → -0.12 → 0.88 (без baseline popul. порог 45 дал бы 0.93)
     expect(s.factor).toBe(0.88);
   });
+
+  it('источник huawei_health сохраняется в чтении и сводке (raw-подпись не меняется)', () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        morningHRV: 62,
+        restingHR: 54,
+        sleepHours: 7.5,
+        date: TODAY,
+        source: 'huawei_health',
+      }),
+    );
+    const w = readArmWearableDaily();
+    expect(w).not.toBeNull();
+    expect(w?.source).toBe('huawei_health');
+    expect(w?.morningHRV).toBe(62);
+
+    const s = armWearableSummary(
+      { morningHRV: 62, restingHR: 54, sleepHours: 7.5, date: TODAY, source: 'huawei_health' },
+      TODAY,
+    );
+    expect(s.available).toBe(true);
+    expect(s.freshness).toBe('fresh');
+    expect(s.lines[0]).toContain('источник huawei_health');
+    expect(s.factor).not.toBeNull();
+    expect(s.factor!).toBeGreaterThanOrEqual(0.8);
+    expect(s.factor!).toBeLessThanOrEqual(1.05);
+  });
 });
 
 describe('arm-wearable: parseArmWearableImport', () => {
