@@ -756,6 +756,7 @@ export function planDueNotificationsInfo(opts: PlanDueOptions): PlanDueNotificat
   }
 
   if (opts.tasksEnabled && Array.isArray(opts.tasks)) {
+    const seenTaskKeys = new Set<string>();
     for (const t of opts.tasks) {
       if (!t || !t.id || t.done) continue;
       const date = typeof t.date === 'string' ? t.date.slice(0, 10) : '';
@@ -781,8 +782,13 @@ export function planDueNotificationsInfo(opts: PlanDueOptions): PlanDueNotificat
         const candidateAt = snoozedCandidateAt(rawAtMs, taskSnoozeKey(t.id, date, hmText), opts.snooze);
         const atMs = quietShiftNoResurrect(candidateAt, quiet, now);
         if (atMs <= now) continue;
+        // Разные времена после тихих часов/перевода часов могут слиться в один
+        // момент — не дублируем уведомление и его id.
+        const dueKey = `task:${t.id}:${atMs}`;
+        if (seenTaskKeys.has(dueKey)) continue;
+        seenTaskKeys.add(dueKey);
         out.push({
-          key: `task:${t.id}:${atMs}`,
+          key: dueKey,
           source: 'task',
           title: `Задача: ${title}`.slice(0, 120),
           body: (t.note || '').trim().slice(0, 140) || 'Пора выполнить задачу из календаря',
@@ -1190,7 +1196,20 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
       }
       // Лимит плана канала — как planCoachReminders по умолчанию (20), а не
       // весь диапазон id 730000+ (50): больше 20 напоминаний тренера не планируем.
-      coachItems = shifted.slice(0, weekMod.DEFAULT_COACH_REMINDER_LIMIT);
+      // Хронологический порядок после сдвигов + дедуп слившихся моментов.
+      // Стабильная сортировка по моменту: равные времена сохраняют порядок задач.
+      shifted.sort((a, b) => a.atMs - b.atMs);
+      const shiftedUnique: typeof shifted = [];
+      const seenCoachKeys = new Set<string>();
+      for (const item of shifted) {
+        // Разные задачи с одинаковым названием/датой в один момент — разные
+        // уведомления; сливаем только времена одной задачи (body = её название).
+        const k = `${item.date}|${item.body}|${item.atMs}`;
+        if (seenCoachKeys.has(k)) continue;
+        seenCoachKeys.add(k);
+        shiftedUnique.push(item);
+      }
+      coachItems = shiftedUnique.slice(0, weekMod.DEFAULT_COACH_REMINDER_LIMIT);
       coachHasTimed = coachCandidates.length > 0;
       // Честно: `planned + truncated` = все валидные кандидаты (`total`):
       // срез по лимиту плана + кандидаты, отсеянные тихими часами/прошедшим.

@@ -95,8 +95,13 @@ export function formatHeight(cm: number, units: ProfileUnits): string {
   if (!Number.isFinite(cm) || cm <= 0) return '—';
   if (units === 'metric') return `${fmtNum(cm)} см`;
   const totalIn = cmToIn(cm);
-  const ft = Math.floor(totalIn / 12);
-  const inch = round(totalIn - ft * 12, 1);
+  let ft = Math.floor(totalIn / 12);
+  let inch = round(totalIn - ft * 12, 1);
+  // Округление дюймов до 12.0 переносим в футы: «6 ft 0 in», а не «5 ft 12 in».
+  if (inch >= 12) {
+    ft += 1;
+    inch = 0;
+  }
   return `${ft} ft ${fmtNum(inch)} in`;
 }
 

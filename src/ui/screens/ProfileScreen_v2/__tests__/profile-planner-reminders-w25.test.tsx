@@ -105,6 +105,32 @@ describe('напоминания задачи: планирование', () => 
     expect(items.map((i) => `${i.hour}:${i.minute}`)).toEqual(['9:0', '14:0']);
   });
 
+  it('coach-week: кандидаты нескольких задач отсортированы по времени, а не по первому времени задачи', () => {
+    const a = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'A', date: today, reminders: ['09:00', '23:00'] },
+      { id: 'a' },
+    ).task!;
+    const b = addCoachTask(emptyCoachPlanner(), { title: 'B', date: today, reminder: '10:00' }, { id: 'b' }).task!;
+    const items = collectCoachReminderCandidates([a, b], { today, now: 0 });
+    expect(items.map((i) => `${i.hour}:${String(i.minute).padStart(2, '0')}`)).toEqual(['9:00', '10:00', '23:00']);
+    expect(items.map((i) => i.title)).toEqual(['Тренер: задача', 'Тренер: задача', 'Тренер: задача']);
+  });
+
+  it('planDueNotifications: времена, слившиеся после тихих часов, дают одно уведомление', () => {
+    const now = Date.UTC(2026, 0, 1, 0, 0, 0);
+    const items = planDueNotifications({
+      now,
+      notesEnabled: false,
+      tasksEnabled: true,
+      quietEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '08:00',
+      tasks: [{ id: 't1', title: 'Утро', date: '2099-01-01', reminders: ['07:00', '07:30'] }],
+    });
+    expect(items.filter((n) => n.source === 'task')).toHaveLength(1);
+  });
+
   it('planDueNotifications: задача с двумя временами — два уведомления; time-фолбэк не дублирует', () => {
     const now = Date.UTC(2026, 0, 1, 0, 0, 0);
     const base = planDueNotifications({

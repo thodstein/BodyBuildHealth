@@ -3359,6 +3359,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   /** Экспорт заметок: JSON для переноса/бэкапа, Markdown для чтения. */
   const exportNotes = async (format: 'json' | 'md') => {
     setError(null);
+    // Экспорт не обходит PIN-замок: сначала снимите блокировку с заметок.
+    const lockedCount = storeRef.current.items.filter((n) => !isCoachNoteDeleted(n) && n.locked === true).length;
+    if (lockedCount > 0) {
+      toastStore.error(
+        `В заметках есть заблокированные (${lockedCount}) — снимите PIN-замок с них, затем экспортируйте.`,
+      );
+      return;
+    }
     try {
       const filename = `notes-${localDayISO()}.${format}`;
       const text =
@@ -6120,7 +6128,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         n.title || n.body.split('\n')[0].slice(0, 80) || 'Заметка с вложением'
                       )}
                     </div>
-                    {attachments.length > 0 && (
+                    {!isLocked && attachments.length > 0 && (
                       <span
                         data-notes="attach-badge"
                         title={`Вложений: ${attachments.length}${attachBytes > 0 ? ` · ${formatBytes(attachBytes)}` : ''}`}
@@ -6139,7 +6147,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         {attachBytes > 0 ? ` · ${formatBytes(attachBytes)}` : ''}
                       </span>
                     )}
-                    {viewMode === 'active' && editor?.id !== n.id && (
+                    {!isLocked && viewMode === 'active' && editor?.id !== n.id && (
                       <button
                         ref={(el) => {
                           if (el) dueTriggerRefs.current.set(n.id, el);
@@ -6159,7 +6167,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         📅
                       </button>
                     )}
-                    {viewMode === 'active' && editor?.id !== n.id && isSnoozableDue(n.dueAt) && (
+                    {!isLocked && viewMode === 'active' && editor?.id !== n.id && isSnoozableDue(n.dueAt) && (
                       <button
                         ref={(el) => {
                           if (el) snoozeTriggerRefs.current.set(n.id, el);
@@ -6679,37 +6687,38 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         </span>
                       );
                     })()}
-                    {noteTags(n).map((tag) => {
-                      const active = tagFilter.toLowerCase() === tag.toLowerCase();
-                      return (
-                        <button
-                          key={tag}
-                          type="button"
-                          data-notes="note-tag"
-                          data-tag={tag}
-                          aria-pressed={active}
-                          onClick={() => {
-                            setViewMode('active');
-                            setTagFilter(active ? 'all' : tag);
-                          }}
-                          style={{
-                            fontSize: 10.5,
-                            minHeight: 44,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            padding: '3px 10px',
-                            borderRadius: 999,
-                            cursor: 'pointer',
-                            color: AMBER,
-                            background: withAlpha(AMBER, '1f'),
-                            border: `1px solid ${withAlpha(AMBER, '40')}`,
-                          }}
-                        >
-                          #{tag}
-                        </button>
-                      );
-                    })}
-                    {athleteName && (
+                    {!isLocked &&
+                      noteTags(n).map((tag) => {
+                        const active = tagFilter.toLowerCase() === tag.toLowerCase();
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            data-notes="note-tag"
+                            data-tag={tag}
+                            aria-pressed={active}
+                            onClick={() => {
+                              setViewMode('active');
+                              setTagFilter(active ? 'all' : tag);
+                            }}
+                            style={{
+                              fontSize: 10.5,
+                              minHeight: 44,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '3px 10px',
+                              borderRadius: 999,
+                              cursor: 'pointer',
+                              color: AMBER,
+                              background: withAlpha(AMBER, '1f'),
+                              border: `1px solid ${withAlpha(AMBER, '40')}`,
+                            }}
+                          >
+                            #{tag}
+                          </button>
+                        );
+                      })}
+                    {!isLocked && athleteName && (
                       <span
                         style={{
                           fontSize: 10.5,
@@ -6723,7 +6732,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         {athleteName}
                       </span>
                     )}
-                    {n.dueAt &&
+                    {!isLocked &&
+                      n.dueAt &&
                       (() => {
                         // Срок — календарный день, поэтому сравниваем с сегодняшним днём в той же
                         // локальной шкале (toISOString западнее UTC отдал бы вчера).
@@ -6751,12 +6761,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           </span>
                         );
                       })()}
-                    {n.priority === 'high' && (
+                    {!isLocked && n.priority === 'high' && (
                       <span data-notes="star" style={{ fontSize: 13, color: colors.danger }} title="Высокий приоритет">
                         ★
                       </span>
                     )}
-                    {n.priority === 'low' && (
+                    {!isLocked && n.priority === 'low' && (
                       <span
                         data-notes="priority-low"
                         title="Низкий приоритет"

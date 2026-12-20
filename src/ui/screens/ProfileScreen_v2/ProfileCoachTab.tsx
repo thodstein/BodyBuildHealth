@@ -2071,7 +2071,8 @@ export const ProfileCoachTab: React.FC<{
           snapshot: snapshots[a.id],
           adherence: adherence[a.id],
         })),
-        notes: filterCoachNotes(notes, {}),
+        // Заметки под PIN не попадают в недельный обзор/отчёт без разблокировки.
+        notes: filterCoachNotes(notes, {}).filter((n) => n.locked !== true),
       }),
     [planner.items, state.athletes, snapshots, adherence, notes, coachWeekStart],
   );

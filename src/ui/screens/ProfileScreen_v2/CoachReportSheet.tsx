@@ -493,11 +493,13 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
       coachLog: coachLog as CoachLogEntry[],
       // Неделя/период — календарные локальные дни: у ISO-момента createdAt
       // берём местный день, иначе заметка у границы суток уезжает на сутки.
-      notes: notes.map((n) => ({
-        createdAt: coachLocalDayOf(n.createdAt) ?? n.createdAt,
-        title: n.title,
-        body: n.body,
-      })),
+      notes: notes
+        .filter((n) => (n as { locked?: boolean }).locked !== true)
+        .map((n) => ({
+          createdAt: coachLocalDayOf(n.createdAt) ?? n.createdAt,
+          title: n.title,
+          body: n.body,
+        })),
       adherenceLine,
       generatedAt: today,
     });

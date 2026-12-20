@@ -1361,7 +1361,12 @@ export function removeCoachNote(store: CoachNotesStore, id: string): CoachNotesS
 export function weekNoteFor(store: CoachNotesStore, athleteId: string, week: string): CoachNote | null {
   const day = weekDay(week);
   if (!day) return null;
-  return store.items.find((n) => n.athleteId === athleteId && n.week === day && !isCoachNoteDeleted(n)) ?? null;
+  // Заметка под PIN не отдаётся в недельный комментарий/отчёт без разблокировки.
+  return (
+    store.items.find(
+      (n) => n.athleteId === athleteId && n.week === day && !isCoachNoteDeleted(n) && n.locked !== true,
+    ) ?? null
+  );
 }
 
 export function toggleCoachNotePin(store: CoachNotesStore, id: string): CoachNotesStore {
@@ -1533,6 +1538,8 @@ export function collectCoachNoteTags(
   const map = new Map<string, { tag: string; count: number }>();
   for (const n of store.items) {
     if (!opts.includeDeleted && isCoachNoteDeleted(n)) continue;
+    // Теги заблокированных заметок не светим в чипах и умных папках.
+    if (n.locked === true) continue;
     for (const tag of noteTags(n)) {
       const key = tag.toLowerCase();
       const row = map.get(key);

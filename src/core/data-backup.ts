@@ -187,12 +187,21 @@ export async function collectBackup(opts?: { maxPhotoBytes?: number; maxNoteMedi
   let mediaBytesTotal = 0;
   let noteMediaOmitted = false;
   try {
-    const rows = (await listNoteMedia()) ?? [];
+    const listed = await listNoteMedia();
+    // null — хранилище вложений не прочиталось: это потеря данных, а не «пусто».
+    if (listed === null) noteMediaOmitted = true;
+    const rows = listed ?? [];
     for (const row of rows) {
       const bytes = await noteMediaBytes(row);
-      if (!bytes || bytes.byteLength === 0) continue;
+      if (!bytes || bytes.byteLength === 0) {
+        noteMediaOmitted = true;
+        continue;
+      }
       const payload = bytesToBase64(bytes);
-      if (!payload) continue;
+      if (!payload) {
+        noteMediaOmitted = true;
+        continue;
+      }
       // Считаем размер В ФАЙЛЕ (base64), а не сырые байты: иначе лимит файла
       // на 33 % оптимистичнее реальности.
       if (mediaBytesTotal + payload.length > (opts?.maxNoteMediaBytes ?? MAX_BACKUP_NOTE_MEDIA_BYTES)) {

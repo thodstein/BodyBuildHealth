@@ -253,7 +253,8 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
           >
             {(() => {
               const diffCm = personal.armSpanCm - personal.height;
-              const limit = imperial ? 2 : 5;
+              // diffCm — в сантиметрах; имперский порог 2 дюйма переводим в см.
+              const limit = imperial ? 2 * 2.54 : 5;
               const shown = lengthToDisplay(diffCm, units);
               const lenUnit = heightInputUnitLabel(units);
               return diffCm > limit

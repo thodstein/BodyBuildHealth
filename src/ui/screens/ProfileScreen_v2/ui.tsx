@@ -1121,6 +1121,12 @@ export const PopupValueEditor: React.FC<{
         setOpen(false);
         return;
       }
+      // No-op сохранение не меняет канон: 180 см → «70.9 in» → Save не должен
+      // записать 180.1 см (иначе производные BMI/цели «плывут»).
+      if (value !== undefined && n === Number(value)) {
+        setOpen(false);
+        return;
+      }
       let v = n;
       if (min !== undefined) v = Math.max(min, v);
       if (max !== undefined) v = Math.min(max, v);

@@ -315,6 +315,9 @@ export function collectCoachReminderCandidates(
       });
     }
   }
+  // Хронологический порядок по всем временам (не по первому времени задачи):
+  // лимит плана не должен отсекать ранние напоминания из-за поздних чужих.
+  candidates.sort((a, b) => a.date.localeCompare(b.date) || a.atMs - b.atMs);
   return candidates;
 }
 

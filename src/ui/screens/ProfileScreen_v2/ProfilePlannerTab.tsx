@@ -2528,6 +2528,8 @@ export const ProfilePlannerTab: React.FC<{
     if (coachTaskList(task) === targetList) return false;
     if (!apply(updateCoachTask(store, taskId, { list: targetList }))) return false;
     if (filterList !== 'all' && filterList !== targetList) setFilterList('all');
+    // «Входящие» — умный список: перенос в другой список скрыл бы задачу — уходим в «Все».
+    if (smart === 'inbox' && targetList !== 'inbox') setSmart('all');
     setError(null);
     return true;
   };

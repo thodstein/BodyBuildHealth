@@ -89,6 +89,8 @@ describe('profile-units: конвертация metric/imperial', () => {
     expect(heightInputUnitLabel('imperial')).toBe('дюйм');
     expect(formatHeight(180, 'metric')).toBe('180 см');
     expect(formatHeight(180, 'imperial')).toBe('5 ft 10.9 in');
+    // Округление 12.0 in переносится в футы (182.8 см ≈ 71.97 in).
+    expect(formatHeight(182.8, 'imperial')).toBe('6 ft 0 in');
     expect(formatHeight(0, 'imperial')).toBe('—');
   });
 

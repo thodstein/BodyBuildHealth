@@ -9,8 +9,10 @@ import { notesForWidget } from '../../../native/widget-sync';
 import {
   addCoachNote,
   addCoachNoteFolder,
+  collectCoachNoteTags,
   emptyCoachNoteFolders,
   emptyCoachNotes,
+  weekNoteFor,
   writeCoachNoteFoldersChecked,
   writeCoachNotes,
 } from '../../../../engines/coach/coach-notes.engine';
@@ -60,6 +62,16 @@ describe('заметки под PIN — без утечек', () => {
     expect(items[0].title).toContain('Заблокировано');
     expect(items[0].title).not.toContain('Секретный');
     expect(items[0].body).not.toContain('секрет');
+  });
+
+  it('теги locked-заметок не попадают в чипы, недельный комментарий тренера не отдаёт locked-заметку', () => {
+    const store = addCoachNote(
+      emptyCoachNotes(),
+      { title: 'Секрет', body: 'тело', tags: ['болезнь'], athleteId: 'a1', week: '2026-12-14', locked: true },
+      { id: 'n1', now: NOW },
+    ).store;
+    expect(collectCoachNoteTags(store)).toEqual([]);
+    expect(weekNoteFor(store, 'a1', '2026-12-14')).toBeNull();
   });
 
   it('виджет заметок показывает заглушку вместо содержимого locked-заметки', () => {
