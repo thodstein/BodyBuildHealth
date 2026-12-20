@@ -8,28 +8,56 @@ import { localIsoDate, localIsoDateOffset } from '../../../../core/local-date';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { render, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MindsetTab } from '../MindsetTab';
-import { MindsetPreSessionCard, MindsetApproachHint, MindsetCheckinCard, MindsetCheckinInline } from '../../SRCBBScreen_parts/MindsetSessionPanels';
+import {
+  MindsetPreSessionCard,
+  MindsetApproachHint,
+  MindsetCheckinCard,
+  MindsetCheckinInline,
+} from '../../SRCBBScreen_parts/MindsetSessionPanels';
 import { WarmupCheckinInline } from '../../SRCBBScreen_parts/WarmupSessionPanel';
 import { CooldownCheckinInline } from '../../SRCBBScreen_parts/CooldownSessionPanel';
 import { tabToHubMode } from '../DiaryAnalyticsZone';
-import { buildPresetProtocol, createProtocol, upsertProtocol, setActiveProtocol, loadCheckins, loadProtocols, loadActiveProtocol, itemsForDay, MINDSET_PROTOCOLS_KEY, MINDSET_ACTIVE_KEY, MINDSET_CHECKS_KEY } from '../../../../engines/mindset-protocol.engine';
+import {
+  buildPresetProtocol,
+  createProtocol,
+  upsertProtocol,
+  setActiveProtocol,
+  loadCheckins,
+  loadProtocols,
+  loadActiveProtocol,
+  itemsForDay,
+  MINDSET_PROTOCOLS_KEY,
+  MINDSET_ACTIVE_KEY,
+  MINDSET_CHECKS_KEY,
+} from '../../../../engines/mindset-protocol.engine';
 import type { DiaryHubCtx } from '../diary-hub-context';
 import { TrainingDiaryHub } from '../TrainingDiaryHub';
 import type { WorkoutLog } from '../../../../core/types';
 import { MobilityTab } from '../MobilityTab';
 import { WorkoutWeekCard, WarmupRampCard } from '../diary-cards';
 import { ZONES } from '../nav';
-import { MobilitySessionPanel, MobilityPostPanel, MobilityCheckinInline } from '../../SRCBBScreen_parts/MobilitySessionPanel';
+import {
+  MobilitySessionPanel,
+  MobilityPostPanel,
+  MobilityCheckinInline,
+} from '../../SRCBBScreen_parts/MobilitySessionPanel';
 import { SessionPlayer } from '../../SRCBBScreen_parts/SessionPlayer';
 import { TrainingCalendarTab } from '../TrainingCalendarTab';
-import { buildPresetMobility, upsertMobilityProtocol, setActiveMobility, itemsForSlot, loadMobilityProtocols, loadActiveMobility } from '../../../../engines/mobility-protocol.engine';
+import {
+  buildPresetMobility,
+  upsertMobilityProtocol,
+  setActiveMobility,
+  itemsForSlot,
+  loadMobilityProtocols,
+  loadActiveMobility,
+} from '../../../../engines/mobility-protocol.engine';
 import { saveAssessment } from '../../../../engines/mobility-assessment.engine';
 import { loadWarmupLog, upsertWarmupLog, WARMUP_DIARY_KEY } from '../../../../engines/warmup.engine';
 import { loadCooldownLog, upsertCooldownLog, COOLDOWN_DIARY_KEY } from '../../../../engines/cooldown.engine';
 import { WarmupDiaryView } from '../WarmupDiaryView';
 import { CooldownDiaryView } from '../CooldownDiaryView';
 
-const mkHub = (historyWorkouts: any[] = []): DiaryHubCtx => ({ historyWorkouts } as any as DiaryHubCtx);
+const mkHub = (historyWorkouts: any[] = []): DiaryHubCtx => ({ historyWorkouts }) as any as DiaryHubCtx;
 
 describe('MindsetTab (SSR-смок)', () => {
   beforeEach(() => localStorage.clear());
@@ -62,10 +90,13 @@ describe('MindsetTab (SSR-смок)', () => {
     upsertProtocol(p);
     setActiveProtocol(p.id);
     const date = localIsoDate();
-    localStorage.setItem('he_mindset_checks', JSON.stringify([
-      { id: 'c1', date, confidence: 4, arousal: 3, focus: 5, protocolFollowed: true },
-      { id: 'c2', date: '2026-08-01', confidence: 2, arousal: 2, focus: 3, protocolFollowed: false },
-    ]));
+    localStorage.setItem(
+      'he_mindset_checks',
+      JSON.stringify([
+        { id: 'c1', date, confidence: 4, arousal: 3, focus: 5, protocolFollowed: true },
+        { id: 'c2', date: '2026-08-01', confidence: 2, arousal: 2, focus: 3, protocolFollowed: false },
+      ]),
+    );
     const html = renderToStaticMarkup(<MindsetTab hub={mkHub()} />);
     expect(html).toContain('Приверженность протоколу');
   });
@@ -104,10 +135,10 @@ describe('MindsetTab (SSR-смок)', () => {
 
   it('потоки мобильности в пресетах — русские названия', () => {
     const p = buildPresetMobility('pl');
-    const titles = p.items.map(i => i.title);
+    const titles = p.items.map((i) => i.title);
     expect(titles).toContain('Поток раскрытия бёдер');
     expect(titles).toContain('Поток позвоночник и плечи');
-    const flows = p.items.filter(i => i.sourceMethod === 'flow');
+    const flows = p.items.filter((i) => i.sourceMethod === 'flow');
     expect(flows.length).toBe(2);
   });
 });
@@ -232,11 +263,25 @@ describe('Напоминание о психо-чек-ине в блоке «С�
 
   const today = localIsoDate();
   const mkWorkoutToday = (): WorkoutLog => ({
-    id: 'w_today', date: today, duration: 60, overallRPE: 7, recoveryBefore: 5, split: 'fullbody',
-    exercises: [{
-      id: `${today}_bench`, date: today, exerciseId: 'bench_press', exerciseName: 'Жим штанги лёжа', isCompound: true, weekNumber: 1,
-      sets: [{ weight: 80, reps: 8, rir: 2, rpe: 7 }], totalVolume: 640, estimated1RM: 101,
-    } as any],
+    id: 'w_today',
+    date: today,
+    duration: 60,
+    overallRPE: 7,
+    recoveryBefore: 5,
+    split: 'fullbody',
+    exercises: [
+      {
+        id: `${today}_bench`,
+        date: today,
+        exerciseId: 'bench_press',
+        exerciseName: 'Жим штанги лёжа',
+        isCompound: true,
+        weekNumber: 1,
+        sets: [{ weight: 80, reps: 8, rir: 2, rpe: 7 }],
+        totalVolume: 640,
+        estimated1RM: 101,
+      } as any,
+    ],
   });
 
   const baseProps = {
@@ -254,7 +299,14 @@ describe('Напоминание о психо-чек-ине в блоке «С�
     splitType: 'auto',
     periodizationType: 'auto',
     mesoLength: 12,
-    tprofile: { weakPoints: [], bodyWeight: 80, onCourse: false, courseIntensity: 1, goal: 'bulk', level: 'intermediate' },
+    tprofile: {
+      weakPoints: [],
+      bodyWeight: 80,
+      onCourse: false,
+      courseIntensity: 1,
+      goal: 'bulk',
+      level: 'intermediate',
+    },
     linked: { profile: { settings: { personal: { height: 175 } } } },
   };
 
@@ -265,13 +317,18 @@ describe('Напоминание о психо-чек-ине в блоке «С�
   });
 
   it('тренировка сегодня + чек-ин заполнен → напоминания нет', () => {
-    localStorage.setItem(MINDSET_CHECKS_KEY, JSON.stringify([{ id: 'c1', date: today, confidence: 4, arousal: 3, focus: 4, protocolFollowed: true }]));
+    localStorage.setItem(
+      MINDSET_CHECKS_KEY,
+      JSON.stringify([{ id: 'c1', date: today, confidence: 4, arousal: 3, focus: 4, protocolFollowed: true }]),
+    );
     const html = renderToStaticMarkup(<TrainingDiaryHub {...baseProps} initialMode="record" />);
     expect(html).not.toContain('без психо-чек-ина');
   });
 
   it('без тренировки сегодня → напоминания нет', () => {
-    const html = renderToStaticMarkup(<TrainingDiaryHub {...baseProps} initialMode="record" historyWorkouts={[] as any} />);
+    const html = renderToStaticMarkup(
+      <TrainingDiaryHub {...baseProps} initialMode="record" historyWorkouts={[] as any} />,
+    );
     expect(html).not.toContain('без психо-чек-ина');
   });
 });
@@ -281,8 +338,25 @@ describe('Разминка в блоке «Сегодня»', () => {
 
   const today = localIsoDate();
   const mkWorkoutToday = (): WorkoutLog => ({
-    id: 'w_today2', date: today, duration: 60, overallRPE: 7, recoveryBefore: 5, split: 'fullbody',
-    exercises: [{ id: `${today}_squat`, date: today, exerciseId: 'squat', exerciseName: 'Присед', isCompound: true, weekNumber: 1, sets: [{ weight: 100, reps: 5, rir: 2, rpe: 7 }], totalVolume: 500, estimated1RM: 115 } as any],
+    id: 'w_today2',
+    date: today,
+    duration: 60,
+    overallRPE: 7,
+    recoveryBefore: 5,
+    split: 'fullbody',
+    exercises: [
+      {
+        id: `${today}_squat`,
+        date: today,
+        exerciseId: 'squat',
+        exerciseName: 'Присед',
+        isCompound: true,
+        weekNumber: 1,
+        sets: [{ weight: 100, reps: 5, rir: 2, rpe: 7 }],
+        totalVolume: 500,
+        estimated1RM: 115,
+      } as any,
+    ],
   });
 
   const baseProps = {
@@ -300,7 +374,14 @@ describe('Разминка в блоке «Сегодня»', () => {
     splitType: 'auto',
     periodizationType: 'auto',
     mesoLength: 12,
-    tprofile: { weakPoints: [], bodyWeight: 80, onCourse: false, courseIntensity: 1, goal: 'bulk', level: 'intermediate' },
+    tprofile: {
+      weakPoints: [],
+      bodyWeight: 80,
+      onCourse: false,
+      courseIntensity: 1,
+      goal: 'bulk',
+      level: 'intermediate',
+    },
     linked: { profile: { settings: { personal: { height: 175 } } } },
   };
 
@@ -319,7 +400,9 @@ describe('Разминка в блоке «Сегодня»', () => {
   });
 
   it('без тренировки сегодня → напоминания о разминке нет', () => {
-    const html = renderToStaticMarkup(<TrainingDiaryHub {...baseProps} initialMode="record" historyWorkouts={[] as any} />);
+    const html = renderToStaticMarkup(
+      <TrainingDiaryHub {...baseProps} initialMode="record" historyWorkouts={[] as any} />,
+    );
     expect(html).not.toContain('Разминка сегодня не отмечена');
   });
 
@@ -358,9 +441,23 @@ describe('Заминка (чек-ин, бейджи, вкладка)', () => {
   it('WorkoutWeekCard: выполненная заминка → бейдж ❄️', () => {
     upsertCooldownLog({ date: today, done: true, quality: 4, sessionId: 'w_cool1' });
     const workout = {
-      id: 'w_cool1', date: today, exercises: [{ id: 'e1', date: today, exerciseId: 'bench_press', exerciseName: 'Жим', sets: [{ weight: 80, reps: 8 }], totalVolume: 640, estimated1RM: 101 } as any],
+      id: 'w_cool1',
+      date: today,
+      exercises: [
+        {
+          id: 'e1',
+          date: today,
+          exerciseId: 'bench_press',
+          exerciseName: 'Жим',
+          sets: [{ weight: 80, reps: 8 }],
+          totalVolume: 640,
+          estimated1RM: 101,
+        } as any,
+      ],
     } as WorkoutLog;
-    const html = renderToStaticMarkup(<WorkoutWeekCard weekLabel="Неделя 1" workouts={[workout]} expanded onToggle={() => {}} />);
+    const html = renderToStaticMarkup(
+      <WorkoutWeekCard weekLabel="Неделя 1" workouts={[workout]} expanded onToggle={() => {}} />,
+    );
     expect(html).toContain('❄️ ✓ 4/5');
   });
 
@@ -400,11 +497,27 @@ describe('Заминка (чек-ин, бейджи, вкладка)', () => {
 
   it('TrainingDiaryHub с mode rituals рендерит подвкладку заминки и чек-ин', () => {
     upsertCooldownLog({ date: today, done: true, quality: 4 });
-    const html = renderToStaticMarkup(<TrainingDiaryHub
-      diary={{} as any} diaryStats={[]} diaryProgress={[]} historyWorkouts={[]} macrocycle={null} selectedWeek={1}
-      level="intermediate" onRefresh={() => {}} trainingOutput={null} goal="bulk" daysPerWeek={4} splitType="auto"
-      periodizationType="auto" mesoLength={12} tprofile={{} as any} linked={{}} initialMode="rituals"
-    />);
+    const html = renderToStaticMarkup(
+      <TrainingDiaryHub
+        diary={{} as any}
+        diaryStats={[]}
+        diaryProgress={[]}
+        historyWorkouts={[]}
+        macrocycle={null}
+        selectedWeek={1}
+        level="intermediate"
+        onRefresh={() => {}}
+        trainingOutput={null}
+        goal="bulk"
+        daysPerWeek={4}
+        splitType="auto"
+        periodizationType="auto"
+        mesoLength={12}
+        tprofile={{} as any}
+        linked={{}}
+        initialMode="rituals"
+      />,
+    );
     expect(html).toContain('❄️ Заминка');
     expect(html).toContain('🧠 Психология');
     expect(html).toContain('📋 Чек-ин');
@@ -489,11 +602,25 @@ describe('Напоминание о мобильности в блоке «Се�
 
   const today = localIsoDate();
   const mkWorkoutToday = (): WorkoutLog => ({
-    id: 'w_today', date: today, duration: 60, overallRPE: 7, recoveryBefore: 5, split: 'fullbody',
-    exercises: [{
-      id: `${today}_bench`, date: today, exerciseId: 'bench_press', exerciseName: 'Жим штанги лёжа', isCompound: true, weekNumber: 1,
-      sets: [{ weight: 80, reps: 8, rir: 2, rpe: 7 }], totalVolume: 640, estimated1RM: 101,
-    } as any],
+    id: 'w_today',
+    date: today,
+    duration: 60,
+    overallRPE: 7,
+    recoveryBefore: 5,
+    split: 'fullbody',
+    exercises: [
+      {
+        id: `${today}_bench`,
+        date: today,
+        exerciseId: 'bench_press',
+        exerciseName: 'Жим штанги лёжа',
+        isCompound: true,
+        weekNumber: 1,
+        sets: [{ weight: 80, reps: 8, rir: 2, rpe: 7 }],
+        totalVolume: 640,
+        estimated1RM: 101,
+      } as any,
+    ],
   });
 
   const baseProps = {
@@ -511,7 +638,14 @@ describe('Напоминание о мобильности в блоке «Се�
     splitType: 'auto',
     periodizationType: 'auto',
     mesoLength: 12,
-    tprofile: { weakPoints: [], bodyWeight: 80, onCourse: false, courseIntensity: 1, goal: 'bulk', level: 'intermediate' },
+    tprofile: {
+      weakPoints: [],
+      bodyWeight: 80,
+      onCourse: false,
+      courseIntensity: 1,
+      goal: 'bulk',
+      level: 'intermediate',
+    },
     linked: { profile: { settings: { personal: { height: 175 } } } },
   };
 
@@ -528,7 +662,7 @@ describe('Напоминание о мобильности в блоке «Се�
     const p = buildPresetMobility('both');
     upsertMobilityProtocol(p);
     setActiveMobility(p.id);
-    const dailyIds = itemsForSlot(p, 'daily').map(i => i.id);
+    const dailyIds = itemsForSlot(p, 'daily').map((i) => i.id);
     localStorage.setItem('he_mobility_day_progress', JSON.stringify({ date: today, doneItems: dailyIds }));
     const html = renderToStaticMarkup(<TrainingDiaryHub {...baseProps} initialMode="record" />);
     expect(html).not.toContain('рутина мобильности не выполнена');
@@ -558,7 +692,14 @@ describe('Прогресс протоколов в блоке «Сегодня»
     splitType: 'auto',
     periodizationType: 'auto',
     mesoLength: 12,
-    tprofile: { weakPoints: [], bodyWeight: 80, onCourse: false, courseIntensity: 1, goal: 'bulk', level: 'intermediate' },
+    tprofile: {
+      weakPoints: [],
+      bodyWeight: 80,
+      onCourse: false,
+      courseIntensity: 1,
+      goal: 'bulk',
+      level: 'intermediate',
+    },
     linked: { profile: { settings: { personal: { height: 175 } } } },
   };
 
@@ -580,11 +721,14 @@ describe('Прогресс протоколов в блоке «Сегодня»
     upsertProtocol(mp);
     setActiveProtocol(mp.id);
     const allItems = itemsForDay(mp, 'all');
-    localStorage.setItem('he_mindset_day_progress', JSON.stringify({ date: today, doneItems: allItems.map(i => i.id) }));
+    localStorage.setItem(
+      'he_mindset_day_progress',
+      JSON.stringify({ date: today, doneItems: allItems.map((i) => i.id) }),
+    );
     const mob = buildPresetMobility('both');
     upsertMobilityProtocol(mob);
     setActiveMobility(mob.id);
-    const dailyIds = itemsForSlot(mob, 'daily').map(i => i.id);
+    const dailyIds = itemsForSlot(mob, 'daily').map((i) => i.id);
     localStorage.setItem('he_mobility_day_progress', JSON.stringify({ date: today, doneItems: dailyIds }));
     const html = renderToStaticMarkup(<TrainingDiaryHub {...baseProps} initialMode="record" />);
     expect(html).toContain('Психо-протокол: 100%');
@@ -604,9 +748,23 @@ describe('Прогресс протоколов в блоке «Сегодня»
     const mob = buildPresetMobility('pl');
     upsertMobilityProtocol(mob);
     setActiveMobility(mob.id);
-    const html = renderToStaticMarkup(<TrainingDiaryHub {...baseProps} initialMode="record" historyWorkouts={[{
-      id: 'w1', date: today, duration: 60, overallRPE: 7, recoveryBefore: 5, split: 'fullbody', exercises: [],
-    } as any]} />);
+    const html = renderToStaticMarkup(
+      <TrainingDiaryHub
+        {...baseProps}
+        initialMode="record"
+        historyWorkouts={[
+          {
+            id: 'w1',
+            date: today,
+            duration: 60,
+            overallRPE: 7,
+            recoveryBefore: 5,
+            split: 'fullbody',
+            exercises: [],
+          } as any,
+        ]}
+      />,
+    );
     expect(html).not.toContain('Сессия мобильности');
   });
 
@@ -622,7 +780,7 @@ describe('Прогресс протоколов в блоке «Сегодня»
     const mob = buildPresetMobility('both');
     upsertMobilityProtocol(mob);
     setActiveMobility(mob.id);
-    const dailyIds = itemsForSlot(mob, 'daily').map(i => i.id);
+    const dailyIds = itemsForSlot(mob, 'daily').map((i) => i.id);
     expect(dailyIds.length).toBeGreaterThan(0);
     render(<TrainingDiaryHub {...baseProps} initialMode="record" />);
     fireEvent.click(screen.getByRole('button', { name: /Рутина выполнена/ }));
@@ -636,7 +794,8 @@ describe('Сводка недели с психо/мобильностью', () 
   beforeEach(() => localStorage.clear());
 
   const today = localIsoDate();
-  const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 7);
+  const weekAgo = new Date();
+  weekAgo.setDate(weekAgo.getDate() - 7);
   // Дата гарантированно ВНЕ окна последних 7 дней (на сутки раньше)
   const oldDate = localIsoDateOffset(-1, weekAgo);
 
@@ -644,10 +803,29 @@ describe('Сводка недели с психо/мобильностью', () 
     diary: {} as any,
     diaryStats: [],
     diaryProgress: [],
-    historyWorkouts: [{
-      id: 'w1', date: today, duration: 60, overallRPE: 7, recoveryBefore: 5, split: 'fullbody',
-      exercises: [{ id: 'e1', date: today, exerciseId: 'bench_press', exerciseName: 'Жим штанги лёжа', isCompound: true, weekNumber: 1, sets: [{ weight: 80, reps: 8, rir: 2, rpe: 7 }], totalVolume: 640, estimated1RM: 101 } as any],
-    } as any],
+    historyWorkouts: [
+      {
+        id: 'w1',
+        date: today,
+        duration: 60,
+        overallRPE: 7,
+        recoveryBefore: 5,
+        split: 'fullbody',
+        exercises: [
+          {
+            id: 'e1',
+            date: today,
+            exerciseId: 'bench_press',
+            exerciseName: 'Жим штанги лёжа',
+            isCompound: true,
+            weekNumber: 1,
+            sets: [{ weight: 80, reps: 8, rir: 2, rpe: 7 }],
+            totalVolume: 640,
+            estimated1RM: 101,
+          } as any,
+        ],
+      } as any,
+    ],
     macrocycle: null,
     selectedWeek: 1,
     level: 'intermediate',
@@ -658,19 +836,32 @@ describe('Сводка недели с психо/мобильностью', () 
     splitType: 'auto',
     periodizationType: 'auto',
     mesoLength: 12,
-    tprofile: { weakPoints: [], bodyWeight: 80, onCourse: false, courseIntensity: 1, goal: 'bulk', level: 'intermediate' },
+    tprofile: {
+      weakPoints: [],
+      bodyWeight: 80,
+      onCourse: false,
+      courseIntensity: 1,
+      goal: 'bulk',
+      level: 'intermediate',
+    },
     linked: { profile: { settings: { personal: { height: 175 } } } },
   };
 
   it('чек-ины за неделю попадают в копируемую сводку', () => {
-    localStorage.setItem(MINDSET_CHECKS_KEY, JSON.stringify([
-      { id: 'c1', date: today, confidence: 4, arousal: 3, focus: 5, protocolFollowed: true },
-      { id: 'c2', date: oldDate, confidence: 5, arousal: 4, focus: 4, protocolFollowed: true },
-    ]));
-    localStorage.setItem('he_mobility_checks', JSON.stringify([
-      { id: 'm1', date: today, done: true, romScore: 4 },
-      { id: 'm2', date: oldDate, done: false, romScore: null },
-    ]));
+    localStorage.setItem(
+      MINDSET_CHECKS_KEY,
+      JSON.stringify([
+        { id: 'c1', date: today, confidence: 4, arousal: 3, focus: 5, protocolFollowed: true },
+        { id: 'c2', date: oldDate, confidence: 5, arousal: 4, focus: 4, protocolFollowed: true },
+      ]),
+    );
+    localStorage.setItem(
+      'he_mobility_checks',
+      JSON.stringify([
+        { id: 'm1', date: today, done: true, romScore: 4 },
+        { id: 'm2', date: oldDate, done: false, romScore: null },
+      ]),
+    );
     const html = renderToStaticMarkup(<TrainingDiaryHub {...baseProps} initialMode="history" />);
     // Только чек-ин за последние 7 дней (c1/m1)
     expect(html).toContain('Психо: 1 чек-ин(а) · уверенность 4.0/5');
@@ -709,27 +900,59 @@ describe('Бейджи психо/мобильности в карточках �
 
   const today = localIsoDate();
   const workout = {
-    id: 'w_badge', date: today, duration: 60, overallRPE: 7, recoveryBefore: 5, split: 'fullbody',
-    exercises: [{ id: 'e1', date: today, exerciseId: 'bench_press', exerciseName: 'Жим штанги лёжа', isCompound: true, weekNumber: 1, sets: [{ weight: 80, reps: 8, rir: 2, rpe: 7 }], totalVolume: 640, estimated1RM: 101 } as any],
+    id: 'w_badge',
+    date: today,
+    duration: 60,
+    overallRPE: 7,
+    recoveryBefore: 5,
+    split: 'fullbody',
+    exercises: [
+      {
+        id: 'e1',
+        date: today,
+        exerciseId: 'bench_press',
+        exerciseName: 'Жим штанги лёжа',
+        isCompound: true,
+        weekNumber: 1,
+        sets: [{ weight: 80, reps: 8, rir: 2, rpe: 7 }],
+        totalVolume: 640,
+        estimated1RM: 101,
+      } as any,
+    ],
   } as WorkoutLog;
 
-  const renderCard = () => renderToStaticMarkup(
-    <WorkoutWeekCard weekLabel="Неделя 1" workouts={[workout]} expanded onToggle={() => {}} />,
-  );
+  const renderCard = () =>
+    renderToStaticMarkup(<WorkoutWeekCard weekLabel="Неделя 1" workouts={[workout]} expanded onToggle={() => {}} />);
 
   it('чек-ин по sessionId записи → бейдж 🧠 с уверенностью', () => {
-    localStorage.setItem(MINDSET_CHECKS_KEY, JSON.stringify([{ id: 'c1', date: today, sessionId: 'w_badge', confidence: 4, arousal: 3, focus: 5, protocolFollowed: true }]));
+    localStorage.setItem(
+      MINDSET_CHECKS_KEY,
+      JSON.stringify([
+        { id: 'c1', date: today, sessionId: 'w_badge', confidence: 4, arousal: 3, focus: 5, protocolFollowed: true },
+      ]),
+    );
     expect(renderCard()).toContain('🧠 4/5');
   });
 
   it('мобильность выполнена по sessionId → бейдж 🧘 ✓', () => {
-    localStorage.setItem('he_mobility_checks', JSON.stringify([{ id: 'm1', date: today, sessionId: 'w_badge', done: true, romScore: 4 }]));
+    localStorage.setItem(
+      'he_mobility_checks',
+      JSON.stringify([{ id: 'm1', date: today, sessionId: 'w_badge', done: true, romScore: 4 }]),
+    );
     expect(renderCard()).toContain('🧘 ✓');
   });
 
   it('оба чек-ина → оба бейджа', () => {
-    localStorage.setItem(MINDSET_CHECKS_KEY, JSON.stringify([{ id: 'c1', date: today, sessionId: 'w_badge', confidence: 4, arousal: 3, focus: 5, protocolFollowed: true }]));
-    localStorage.setItem('he_mobility_checks', JSON.stringify([{ id: 'm1', date: today, sessionId: 'w_badge', done: true, romScore: 4 }]));
+    localStorage.setItem(
+      MINDSET_CHECKS_KEY,
+      JSON.stringify([
+        { id: 'c1', date: today, sessionId: 'w_badge', confidence: 4, arousal: 3, focus: 5, protocolFollowed: true },
+      ]),
+    );
+    localStorage.setItem(
+      'he_mobility_checks',
+      JSON.stringify([{ id: 'm1', date: today, sessionId: 'w_badge', done: true, romScore: 4 }]),
+    );
     const html = renderCard();
     expect(html).toContain('🧠 4/5');
     expect(html).toContain('🧘 ✓');
@@ -777,18 +1000,51 @@ describe('Разминка (чек-ин, бейджи, рампа)', () => {
   it('WorkoutWeekCard: выполненная разминка → бейдж 🔥 ✓ с качеством', () => {
     upsertWarmupLog({ date: today, done: true, quality: 4, sessionId: 'w_badge2' });
     const workout = {
-      id: 'w_badge2', date: today, exercises: [{ id: 'e1', date: today, exerciseId: 'bench_press', exerciseName: 'Жим', sets: [{ weight: 80, reps: 8 }], totalVolume: 640, estimated1RM: 101 } as any],
+      id: 'w_badge2',
+      date: today,
+      exercises: [
+        {
+          id: 'e1',
+          date: today,
+          exerciseId: 'bench_press',
+          exerciseName: 'Жим',
+          sets: [{ weight: 80, reps: 8 }],
+          totalVolume: 640,
+          estimated1RM: 101,
+        } as any,
+      ],
     } as WorkoutLog;
-    const html = renderToStaticMarkup(<WorkoutWeekCard weekLabel="Неделя 1" workouts={[workout]} expanded onToggle={() => {}} />);
+    const html = renderToStaticMarkup(
+      <WorkoutWeekCard weekLabel="Неделя 1" workouts={[workout]} expanded onToggle={() => {}} />,
+    );
     expect(html).toContain('🔥 ✓ 4/5');
   });
 
   it('WorkoutWeekCard: пропущенная разминка → бейдж 🔥 ✕', () => {
-    localStorage.setItem(WARMUP_DIARY_KEY, JSON.stringify([{ id: 'w1', date: today, sessionId: 'w_badge3', done: false, quality: null, skippedReason: 'устал' }]));
+    localStorage.setItem(
+      WARMUP_DIARY_KEY,
+      JSON.stringify([
+        { id: 'w1', date: today, sessionId: 'w_badge3', done: false, quality: null, skippedReason: 'устал' },
+      ]),
+    );
     const workout = {
-      id: 'w_badge3', date: today, exercises: [{ id: 'e1', date: today, exerciseId: 'squat', exerciseName: 'Присед', sets: [{ weight: 100, reps: 5 }], totalVolume: 500, estimated1RM: 115 } as any],
+      id: 'w_badge3',
+      date: today,
+      exercises: [
+        {
+          id: 'e1',
+          date: today,
+          exerciseId: 'squat',
+          exerciseName: 'Присед',
+          sets: [{ weight: 100, reps: 5 }],
+          totalVolume: 500,
+          estimated1RM: 115,
+        } as any,
+      ],
     } as WorkoutLog;
-    const html = renderToStaticMarkup(<WorkoutWeekCard weekLabel="Неделя 1" workouts={[workout]} expanded onToggle={() => {}} />);
+    const html = renderToStaticMarkup(
+      <WorkoutWeekCard weekLabel="Неделя 1" workouts={[workout]} expanded onToggle={() => {}} />,
+    );
     expect(html).toContain('🔥 ✕');
   });
 
@@ -819,7 +1075,13 @@ describe('Импорт протокола JSON', () => {
     render(<MindsetTab hub={mkHub()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Импорт протокола из JSON' }));
     fireEvent.change(screen.getByLabelText('JSON протокола'), {
-      target: { value: JSON.stringify({ name: 'Импорт-тест', direction: 'both', items: [{ id: 'x1', kind: 'pre', title: 'Т', script: 'С', durationMin: 1, targetDays: ['all'] }] }) },
+      target: {
+        value: JSON.stringify({
+          name: 'Импорт-тест',
+          direction: 'both',
+          items: [{ id: 'x1', kind: 'pre', title: 'Т', script: 'С', durationMin: 1, targetDays: ['all'] }],
+        }),
+      },
     });
     fireEvent.click(screen.getByRole('button', { name: /Импортировать протокол/ }));
     const list = loadProtocols();
@@ -832,7 +1094,13 @@ describe('Импорт протокола JSON', () => {
     render(<MobilityTab hub={mkHub()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Импорт протокола из JSON' }));
     fireEvent.change(screen.getByLabelText('JSON протокола'), {
-      target: { value: JSON.stringify({ name: 'Импорт-тест', direction: 'both', items: [{ id: 'x1', slot: 'daily', title: 'Т', script: 'С', durationMin: 5 }] }) },
+      target: {
+        value: JSON.stringify({
+          name: 'Импорт-тест',
+          direction: 'both',
+          items: [{ id: 'x1', slot: 'daily', title: 'Т', script: 'С', durationMin: 5 }],
+        }),
+      },
     });
     fireEvent.click(screen.getByRole('button', { name: /Импортировать протокол/ }));
     const list = loadMobilityProtocols();
@@ -856,7 +1124,16 @@ describe('Визуальные улучшения (степпер, кольца,
 
   it('SessionPlayer рендерит степпер фаз сессии', () => {
     const html = renderToStaticMarkup(
-      <SessionPlayer days={[{ label: 'День 1', exercises: [{ name: 'Жим', muscleGroup: 'chest', targetSets: [{ weight: 80, reps: 5, rir: 2 }] }] }]} weekNumber={1} focus="X" />,
+      <SessionPlayer
+        days={[
+          {
+            label: 'День 1',
+            exercises: [{ name: 'Жим', muscleGroup: 'chest', targetSets: [{ weight: 80, reps: 5, rir: 2 }] }],
+          },
+        ]}
+        weekNumber={1}
+        focus="X"
+      />,
     );
     expect(html).toContain('Готов');
     expect(html).toContain('Разминка');
@@ -872,13 +1149,36 @@ describe('Визуальные улучшения (степпер, кольца,
     const mob = buildPresetMobility('both');
     upsertMobilityProtocol(mob);
     setActiveMobility(mob.id);
-    const html = renderToStaticMarkup(<TrainingDiaryHub {...{
-      diary: { checkProgressionAlerts: async () => [] } as any, diaryStats: [], diaryProgress: [], historyWorkouts: [],
-      macrocycle: null, selectedWeek: 1, level: 'intermediate', onRefresh: () => {}, trainingOutput: null,
-      goal: 'bulk', daysPerWeek: 4, splitType: 'auto', periodizationType: 'auto', mesoLength: 12,
-      tprofile: { weakPoints: [], bodyWeight: 80, onCourse: false, courseIntensity: 1, goal: 'bulk', level: 'intermediate' },
-      linked: { profile: { settings: { personal: { height: 175 } } } },
-    }} initialMode="record" />);
+    const html = renderToStaticMarkup(
+      <TrainingDiaryHub
+        {...{
+          diary: { checkProgressionAlerts: async () => [] } as any,
+          diaryStats: [],
+          diaryProgress: [],
+          historyWorkouts: [],
+          macrocycle: null,
+          selectedWeek: 1,
+          level: 'intermediate',
+          onRefresh: () => {},
+          trainingOutput: null,
+          goal: 'bulk',
+          daysPerWeek: 4,
+          splitType: 'auto',
+          periodizationType: 'auto',
+          mesoLength: 12,
+          tprofile: {
+            weakPoints: [],
+            bodyWeight: 80,
+            onCourse: false,
+            courseIntensity: 1,
+            goal: 'bulk',
+            level: 'intermediate',
+          },
+          linked: { profile: { settings: { personal: { height: 175 } } } },
+        }}
+        initialMode="record"
+      />,
+    );
     expect(html).toContain('Психо');
     expect(html).toContain('Рутина');
     expect(html).toContain('svg');
@@ -886,27 +1186,47 @@ describe('Визуальные улучшения (степпер, кольца,
 
   it('WorkoutWeekCard рендерит спарклайн e1RM при переданной серии', () => {
     const today = localIsoDate();
-    const w = { id: 'w1', date: today, duration: 60, overallRPE: 7, recoveryBefore: 5, split: 'fullbody', exercises: [] } as WorkoutLog;
-    const html = renderToStaticMarkup(<WorkoutWeekCard weekLabel="Неделя 1" workouts={[w]} e1rmSeries={[80, 85, 90, 95]} expanded onToggle={() => {}} />);
+    const w = {
+      id: 'w1',
+      date: today,
+      duration: 60,
+      overallRPE: 7,
+      recoveryBefore: 5,
+      split: 'fullbody',
+      exercises: [],
+    } as WorkoutLog;
+    const html = renderToStaticMarkup(
+      <WorkoutWeekCard
+        weekLabel="Неделя 1"
+        workouts={[w]}
+        e1rmSeries={[80, 85, 90, 95]}
+        expanded
+        onToggle={() => {}}
+      />,
+    );
     expect(html).toContain('svg');
     expect(html).toContain('Тренд лучшего e1RM');
   });
 
   it('WorkoutWeekCard без серии не рендерит спарклайн', () => {
-    const html = renderToStaticMarkup(<WorkoutWeekCard weekLabel="Неделя 1" workouts={[]} expanded onToggle={() => {}} />);
+    const html = renderToStaticMarkup(
+      <WorkoutWeekCard weekLabel="Неделя 1" workouts={[]} expanded onToggle={() => {}} />,
+    );
     expect(html).not.toContain('Тренд лучшего e1RM');
   });
 
-  it('nav: зона diary имеет категории', () => {
-    const cats = ZONES.diary.categories;
-    expect(cats).toBeTruthy();
-    expect(cats!.length).toBe(4);
-    const all = cats!.flatMap(c => c.tabs);
+  it('nav: зона diary — плоская лента вкладок без дублирующей ленты категорий', () => {
+    // D1: меню дневника живёт внутри TrainingDiaryHub (5 разделов + «Ещё»);
+    // вторая лента категорий зоны над хабом дублировала меню и убрана.
+    expect(ZONES.diary.categories).toBeUndefined();
+    const all = ZONES.diary.tabs;
+    expect(all).toEqual(['diary', 'history', 'progress', 'analytics_lite', 'rituals', 'tools']);
     // практики объединены в одну вкладку rituals (вместо mindset/mobility/warmup/cooldown)
     expect(all).toContain('rituals');
     expect(all).not.toContain('mindset');
     expect(all).not.toContain('mobility');
     expect(all).not.toContain('warmup');
+    expect(all).not.toContain('cooldown');
   });
 
   it('tabToHubMode маппит вкладку warmup в объединённую rituals', () => {
@@ -918,7 +1238,7 @@ describe('Визуальные улучшения (степпер, кольца,
   });
 
   it('nav: зона diary включает rituals (объединённые практики)', () => {
-    const all = ZONES.diary.categories!.flatMap(c => c.tabs);
+    const all = ZONES.diary.tabs;
     expect(all).toContain('rituals');
     expect(all).not.toContain('cooldown');
   });
@@ -942,7 +1262,10 @@ describe('Визуальные улучшения (степпер, кольца,
 
   it('TrainingCalendarTab (CSR) показывает бейджи чек-инов на ячейках', async () => {
     const today = localIsoDate();
-    localStorage.setItem(MINDSET_CHECKS_KEY, JSON.stringify([{ id: 'c1', date: today, confidence: 4, arousal: 3, focus: 5, protocolFollowed: true }]));
+    localStorage.setItem(
+      MINDSET_CHECKS_KEY,
+      JSON.stringify([{ id: 'c1', date: today, confidence: 4, arousal: 3, focus: 5, protocolFollowed: true }]),
+    );
     localStorage.setItem('he_mobility_checks', JSON.stringify([{ id: 'm1', date: today, done: true, romScore: 4 }]));
     render(<TrainingCalendarTab />);
     // Дождаться отрисовки календаря (загрузка журнала)
