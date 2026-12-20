@@ -134,6 +134,9 @@ describe('DiaryDataCenter: source-guard и базовый рендер', () => {
     expect(huaweiBox!.textContent).toContain('CSV/JSON');
     expect(huaweiBox!.textContent).toContain('Прямое облако Huawei Health Kit не используется');
     expect(screen.getByText('⚖️ Единицы измерения')).toBeTruthy();
+    expect(document.body.textContent).toContain(
+      'Отображение и ввод — в выбранных единицах; хранение и экспорт (ZIP/CSV) всегда в кг/см.',
+    );
     await waitFor(() => expect(screen.getByText('заметки').previousElementSibling?.textContent).toBe('1'));
     expect(screen.getByText('сон').previousElementSibling?.textContent).toBe('0');
     expect(screen.getByText('практики').previousElementSibling?.textContent).toBe('1');

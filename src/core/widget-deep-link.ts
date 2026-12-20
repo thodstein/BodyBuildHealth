@@ -9,6 +9,8 @@
  * Обычная строка без метки (старые сборки/тесты) принимается как свежая.
  */
 export const SUMMARY_PERIOD_KEY = 'he:summary-open-period';
+/** Дата-якорь периода «Итогов» (ISO YYYY-MM-DD): например, год баннера «Год в цифрах» в январе. */
+export const SUMMARY_ANCHOR_KEY = 'he:summary-open-anchor';
 export const EXERCISE_SHEET_KEY = 'he:exercise-sheet-open';
 export const WIDGET_DEEP_LINK_TTL_MS = 120_000;
 
@@ -75,9 +77,30 @@ function normalizePeriod(raw: string): WidgetSummaryPeriod | null {
   return raw === 'week' || raw === 'month' || raw === 'year' || raw === 'all' ? raw : null;
 }
 
-export function storeSummaryPeriodDeepLink(period: string): void {
+function normalizeAnchor(raw: string): string {
+  const v = String(raw ?? '').trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if (!m) return '';
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return '';
+  return v;
+}
+
+/**
+ * Сохранить период «Итогов»; необязательный `anchorIso` (YYYY-MM-DD) задаёт
+ * дату-якорь периода (например, `${year}-12-31` для годового баннера в январе).
+ * Пустой/невалидный якорь снимает старый.
+ */
+export function storeSummaryPeriodDeepLink(period: string, anchorIso?: string): void {
   const p = normalizePeriod(String(period ?? '').trim()) || 'week';
   writeStamped(SUMMARY_PERIOD_KEY, p);
+  const anchor = normalizeAnchor(anchorIso ?? '');
+  if (anchor) writeStamped(SUMMARY_ANCHOR_KEY, anchor);
+  else removeKey(SUMMARY_ANCHOR_KEY);
   removeKey(EXERCISE_SHEET_KEY);
 }
 
@@ -92,10 +115,12 @@ export function storeExerciseSheetDeepLink(exercise: string): void {
   }
   writeStamped(EXERCISE_SHEET_KEY, name);
   removeKey(SUMMARY_PERIOD_KEY);
+  removeKey(SUMMARY_ANCHOR_KEY);
 }
 
 export function clearSummaryPeriodDeepLink(): void {
   removeKey(SUMMARY_PERIOD_KEY);
+  removeKey(SUMMARY_ANCHOR_KEY);
 }
 
 export function clearExerciseSheetDeepLink(): void {
@@ -105,6 +130,11 @@ export function clearExerciseSheetDeepLink(): void {
 /** Прочитать (не удаляя) период «Итогов»; протухший/невалидный → null. */
 export function peekSummaryPeriodDeepLink(now: number = Date.now()): WidgetSummaryPeriod | null {
   return normalizePeriod(readStamped(SUMMARY_PERIOD_KEY, now));
+}
+
+/** Прочитать (не удаляя) дату-якорь «Итогов»; протухший/невалидный/пустой → ''. */
+export function peekSummaryAnchorDeepLink(now: number = Date.now()): string {
+  return normalizeAnchor(readStamped(SUMMARY_ANCHOR_KEY, now));
 }
 
 /** Прочитать (не удаляя) упражнение для листа D3; протухшее/пустое → ''. */

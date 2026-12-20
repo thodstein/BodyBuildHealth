@@ -14,7 +14,27 @@ import { MiniLineChart, MiniBarChart } from './DiaryChart';
 import { EditorPopupSelect } from './EditorPopup';
 import { diaryStyles as style, ACCENT, DIM } from './diary-tokens';
 import { ruCount, RU_APPROACHES } from '../../../engines/ru-plural';
+import {
+  formatSetReps,
+  formatTonnage,
+  formatWeight,
+  getProfileUnits,
+  kgToLb,
+  weightFromDisplay,
+  weightNumber,
+  weightUnitLabel,
+} from '../../../core/profile-units';
 import { WorkoutSummaryReport } from './WorkoutSummaryReport';
+
+/** Десятичный разбор ввода веса/цели: запятая — десятичный разделитель; пусто/мусор → null. */
+function parseWeightDraft(raw: string): number | null {
+  const trimmed = String(raw ?? '')
+    .trim()
+    .replace(',', '.');
+  if (!trimmed) return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : null;
+}
 
 /* ─── WorkoutWeekCard — неделя с тренировками, дельты e1RM, edit/delete/copy ─── */
 
@@ -50,6 +70,7 @@ export const WorkoutWeekCard: React.FC<{
   level,
   onOpenExercise,
 }) => {
+  const units = getProfileUnits();
   // Отчёт по конкретной тренировке прямо в истории (чекбоксы блоков — внутри).
   const [reportFor, setReportFor] = useState<string | null>(null);
   const previousByExercise = new Map<string, number>();
@@ -136,13 +157,20 @@ export const WorkoutWeekCard: React.FC<{
         <div style={{ display: 'flex', gap: 8, fontSize: 10, color: '#fff', alignItems: 'center' }}>
           <span>{workouts.length} трен.</span>
           <span>{ruCount(totalSets, RU_APPROACHES)}</span>
-          <span>{(totalVol / 1000).toFixed(1)}т кг</span>
+          <span>{formatTonnage(totalVol, units)}</span>
           {e1rmSeries && e1rmSeries.length >= 2 && (
             <span
               title="Тренд лучшего e1RM по последним сессиям"
               style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
             >
-              <MiniLineChart data={e1rmSeries} width={72} height={20} showDots={false} color="#f59e0b" />
+              <MiniLineChart
+                data={units === 'imperial' ? e1rmSeries.map((v) => kgToLb(v)) : e1rmSeries}
+                width={72}
+                height={20}
+                showDots={false}
+                color="#f59e0b"
+                ySuffix={` ${weightUnitLabel(units)}`}
+              />
             </span>
           )}
         </div>
@@ -245,7 +273,10 @@ export const WorkoutWeekCard: React.FC<{
               </span>
               <div className="ww-act" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <span style={{ fontSize: 10, color: '#fff' }}>
-                  {Math.round(workout.exercises.reduce((sum, e) => sum + e.totalVolume, 0)).toLocaleString()} кг
+                  {formatTonnage(
+                    workout.exercises.reduce((sum, e) => sum + e.totalVolume, 0),
+                    units,
+                  )}
                 </span>
                 <button
                   onClick={(e) => {
@@ -335,7 +366,9 @@ export const WorkoutWeekCard: React.FC<{
                     workout.exercises.forEach((ex) => {
                       lines.push(ex.exerciseName);
                       ex.sets.forEach((s, i) => {
-                        lines.push(`  ${i + 1}. ${s.weight}кг × ${s.reps}${s.rir !== undefined ? ` RIR${s.rir}` : ''}`);
+                        lines.push(
+                          `  ${i + 1}. ${formatSetReps(s.weight, s.reps, units)}${s.rir !== undefined ? ` RIR${s.rir}` : ''}`,
+                        );
                       });
                       lines.push('');
                     });
@@ -433,7 +466,7 @@ export const WorkoutWeekCard: React.FC<{
                     )}
                     <span style={{ color: '#fff', minWidth: 40, textAlign: 'right' }}>{exercise.sets.length}сет</span>
                     <span style={{ color: '#fff', minWidth: 55, textAlign: 'right' }}>
-                      {current ? `${Math.round(current)}` : '—'}
+                      {current ? weightNumber(current, units) : '—'}
                     </span>
                     {deltaPct !== null && (
                       <span
@@ -509,6 +542,7 @@ export const WorkoutWeekCard: React.FC<{
 /* ─── WeeklyTargetsCard — цели недели ─── */
 
 export const WeeklyTargetsCard: React.FC<{ historyWorkouts: WorkoutLog[] }> = ({ historyWorkouts }) => {
+  const units = getProfileUnits();
   const [targets, setTargets] = useState<{ sessions: number; sets: number; tonnage: number }>(() => {
     try {
       return (
@@ -518,6 +552,8 @@ export const WeeklyTargetsCard: React.FC<{ historyWorkouts: WorkoutLog[] }> = ({
       return { sessions: 4, sets: 80, tonnage: 5000 };
     }
   });
+  // Черновик сырого текста цели по тоннажу (в единицах профиля); в storage — кг.
+  const [tonnageDraft, setTonnageDraft] = useState<string | null>(null);
   const today = new Date();
   const weekStart = new Date(today);
   // getDay(): 0 = воскресенье. Неделя начинается в пн: в вс отступаем 6 дней, иначе до ближайшего пн.
@@ -563,7 +599,7 @@ export const WeeklyTargetsCard: React.FC<{ historyWorkouts: WorkoutLog[] }> = ({
       label: 'Тоннаж',
       actual: actualTonnage,
       target: targets.tonnage,
-      unit: 'кг',
+      unit: weightUnitLabel(units),
       color: '#a855f7',
       key: 'tonnage' as const,
     },
@@ -582,16 +618,38 @@ export const WeeklyTargetsCard: React.FC<{ historyWorkouts: WorkoutLog[] }> = ({
               <span style={{ fontSize: 10, color: '#fff' }}>{item.label}</span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                 <span style={{ fontSize: 10, fontWeight: 700, color: p >= 100 ? '#22c55e' : '#fff' }}>
-                  {item.key === 'tonnage' ? (item.actual / 1000).toFixed(1) + 'т' : item.actual}
+                  {item.key === 'tonnage' ? formatTonnage(item.actual, units) : item.actual}
                   <span style={{ color: '#fff', fontWeight: 400 }}>
                     {' '}
-                    / {item.key === 'tonnage' ? (item.target / 1000).toFixed(1) + 'т' : item.target}
+                    / {item.key === 'tonnage' ? formatTonnage(item.target, units) : item.target}
                   </span>
                 </span>
                 <input
-                  type="number"
-                  value={item.target}
-                  onChange={(e) => saveTarget({ [item.key]: Math.max(1, +e.target.value || 1) })}
+                  type={item.key === 'tonnage' ? 'text' : 'number'}
+                  inputMode={item.key === 'tonnage' ? 'decimal' : undefined}
+                  data-target={item.key}
+                  value={
+                    item.key === 'tonnage'
+                      ? tonnageDraft !== null
+                        ? tonnageDraft
+                        : weightNumber(item.target, units)
+                      : item.target
+                  }
+                  onChange={(e) => {
+                    if (item.key === 'tonnage') {
+                      const raw = e.target.value;
+                      setTonnageDraft(raw);
+                      // Цель хранится в кг; ввод — в единицах профиля.
+                      // Пусто/мусор ('.', ',', '-') не затирают текущую цель.
+                      if (!raw.trim()) return;
+                      const n = parseWeightDraft(raw);
+                      if (n == null || n <= 0) return;
+                      saveTarget({ tonnage: Math.max(1, weightFromDisplay(n, units)) });
+                      return;
+                    }
+                    saveTarget({ [item.key]: Math.max(1, +e.target.value || 1) });
+                  }}
+                  onBlur={item.key === 'tonnage' ? () => setTonnageDraft(null) : undefined}
                   style={{
                     width: 40,
                     padding: '1px 3px',
@@ -626,6 +684,7 @@ export const WeeklyTargetsCard: React.FC<{ historyWorkouts: WorkoutLog[] }> = ({
 /* ─── ProgressChartsCard — e1RM + тоннаж по ISO-неделям ─── */
 
 export const ProgressChartsCard: React.FC<{ historyWorkouts: WorkoutLog[] }> = ({ historyWorkouts }) => {
+  const units = getProfileUnits();
   const byEx: Record<string, { date: string; e1rm: number }[]> = {};
   historyWorkouts.forEach((w: any) =>
     (w.exercises || []).forEach((e: any) => {
@@ -672,12 +731,12 @@ export const ProgressChartsCard: React.FC<{ historyWorkouts: WorkoutLog[] }> = (
               <div key={t.n}>
                 <div style={{ fontSize: 10, color: colors[i % colors.length], marginBottom: 2 }}>● {t.n}</div>
                 <MiniLineChart
-                  data={t.arr.map((p) => p.e1rm)}
+                  data={t.arr.map((p) => (units === 'imperial' ? kgToLb(p.e1rm) : p.e1rm))}
                   labels={t.arr.map((p) => p.date)}
                   color={colors[i % colors.length]}
                   width={300}
                   height={50}
-                  ySuffix=" кг"
+                  ySuffix={` ${weightUnitLabel(units)}`}
                 />
               </div>
             ))}
@@ -688,10 +747,14 @@ export const ProgressChartsCard: React.FC<{ historyWorkouts: WorkoutLog[] }> = (
         <>
           <div style={{ fontSize: 10, color: '#fff', marginTop: 8, marginBottom: 4 }}>Тоннаж по неделям:</div>
           <MiniBarChart
-            data={wkArr.map(([wk, v]) => ({ value: v.vol, label: v.label, color: '#00e68a' }))}
+            data={wkArr.map(([wk, v]) => ({
+              value: units === 'imperial' ? kgToLb(v.vol) : v.vol,
+              label: v.label,
+              color: '#00e68a',
+            }))}
             width={300}
             height={60}
-            valueSuffix=" кг"
+            valueSuffix={` ${weightUnitLabel(units)}`}
           />
         </>
       )}
@@ -702,6 +765,7 @@ export const ProgressChartsCard: React.FC<{ historyWorkouts: WorkoutLog[] }> = (
 /* ─── WorkoutComparisonCard — сравнение двух тренировок ─── */
 
 export const WorkoutComparisonCard: React.FC<{ historyWorkouts: WorkoutLog[] }> = ({ historyWorkouts }) => {
+  const units = getProfileUnits();
   const [cmpA, setCmpA] = useState(0);
   const [cmpB, setCmpB] = useState(1);
   const wA = historyWorkouts[cmpA];
@@ -746,14 +810,14 @@ export const WorkoutComparisonCard: React.FC<{ historyWorkouts: WorkoutLog[] }> 
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 4, fontSize: 10, marginBottom: 4 }}>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontWeight: 700, color: '#00e68a' }}>{(volA / 1000).toFixed(1)}т</div>
+          <div style={{ fontWeight: 700, color: '#00e68a' }}>{formatTonnage(volA, units)}</div>
           <div style={{ fontSize: 8, color: '#fff' }}>объём</div>
         </div>
         <div style={{ color: volA > volB ? '#22c55e' : volA < volB ? '#ef4444' : '#fff', fontSize: 10 }}>
           {volA > volB ? '◀' : volA < volB ? '▶' : '='}
         </div>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontWeight: 700, color: '#60a5fa' }}>{(volB / 1000).toFixed(1)}т</div>
+          <div style={{ fontWeight: 700, color: '#60a5fa' }}>{formatTonnage(volB, units)}</div>
           <div style={{ fontSize: 8, color: '#fff' }}>объём</div>
         </div>
         <div style={{ textAlign: 'center' }}>
@@ -966,7 +1030,10 @@ export const DiaryEmptyState: React.FC<{
 );
 
 export const WarmupRampCard: React.FC = () => {
+  const units = getProfileUnits();
+  // Канон и расчёт рампы — в кг; инпут/подписи — в единицах профиля.
   const [wuWeight, setWuWeight] = useState(100);
+  const [wuDraft, setWuDraft] = useState<string | null>(null);
   const ramp = activeRampRows(wuWeight);
   return (
     <div className="wr-card" style={style.card}>
@@ -975,11 +1042,21 @@ export const WarmupRampCard: React.FC = () => {
         Автоподбор разминки по рабочему весу (единый канон: гриф×15 → 50%×10 → 70%×5 → 80%×3 → 90%×1)
       </div>
       <div style={{ marginBottom: 6 }}>
-        <label style={{ fontSize: 9, color: '#fff' }}>Рабочий вес (кг)</label>
+        <label style={{ fontSize: 9, color: '#fff' }}>Рабочий вес ({weightUnitLabel(units)})</label>
         <input
-          type="number"
-          value={wuWeight}
-          onChange={(e) => setWuWeight(Math.max(0, +e.target.value || 0))}
+          type="text"
+          inputMode="decimal"
+          value={wuDraft !== null ? wuDraft : weightNumber(wuWeight, units)}
+          onChange={(e) => {
+            const raw = e.target.value;
+            setWuDraft(raw);
+            // Пусто/нечисло ('.', ',', '-') не обнуляют текущий рабочий вес.
+            if (!raw.trim()) return;
+            const n = parseWeightDraft(raw);
+            if (n == null || n < 0) return;
+            setWuWeight(Math.max(0, weightFromDisplay(n, units)));
+          }}
+          onBlur={() => setWuDraft(null)}
           style={{
             width: '100%',
             padding: '4px 6px',
@@ -1007,7 +1084,13 @@ export const WarmupRampCard: React.FC = () => {
               >
                 {r.bar ? '—' : `${Math.round(r.pct * 100)}%`}
               </span>
-              <span style={{ flex: 1, color: '#fff' }}>{r.bar ? 'Пустой гриф (20 кг)' : `${r.load}кг`}</span>
+              <span style={{ flex: 1, color: '#fff' }}>
+                {r.bar
+                  ? `Пустой гриф (${formatWeight(r.load, units)})`
+                  : units === 'metric'
+                    ? `${r.load}кг`
+                    : formatWeight(r.load, units)}
+              </span>
               <span style={{ color: '#fff' }}>{r.reps} повт</span>
             </div>
           ))}
@@ -1015,7 +1098,9 @@ export const WarmupRampCard: React.FC = () => {
             style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, padding: '3px 0', fontWeight: 700 }}
           >
             <span style={{ minWidth: 30, color: ACCENT }}>100%</span>
-            <span style={{ flex: 1, color: ACCENT }}>{wuWeight}кг × работа</span>
+            <span style={{ flex: 1, color: ACCENT }}>
+              {units === 'metric' ? `${wuWeight}кг × работа` : `${formatWeight(wuWeight, units)} × работа`}
+            </span>
           </div>
         </div>
       )}

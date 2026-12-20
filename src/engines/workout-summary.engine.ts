@@ -14,6 +14,7 @@
  */
 import { EXERCISE_CATALOG } from '../core/exercise-catalog';
 import { measuredSetRir } from '../core/rir-honesty';
+import { formatSetReps, formatTonnage, formatWeight, weightUnitLabel, type ProfileUnits } from '../core/profile-units';
 import { epley1RM } from './e1rm';
 import { getVolumeLandmarks, checkVolumeStatus, type VolumeStatus } from './volume-landmarks.engine';
 import { normalizeExerciseName } from './set-intensity.engine';
@@ -24,9 +25,22 @@ import type { WorkoutLog, StrengthLogEntry } from '../core/types';
 // ───────────────────────────────────────────────────────────────────────────
 
 export type MuscleKey =
-  | 'chest' | 'back' | 'shoulders' | 'biceps' | 'triceps' | 'arms'
-  | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'legs'
-  | 'core' | 'forearms' | 'traps' | 'fullbody' | 'other';
+  | 'chest'
+  | 'back'
+  | 'shoulders'
+  | 'biceps'
+  | 'triceps'
+  | 'arms'
+  | 'quads'
+  | 'hamstrings'
+  | 'glutes'
+  | 'calves'
+  | 'legs'
+  | 'core'
+  | 'forearms'
+  | 'traps'
+  | 'fullbody'
+  | 'other';
 
 export const MUSCLE_LABELS: Record<MuscleKey, string> = {
   chest: 'Грудь',
@@ -104,7 +118,10 @@ for (const c of CATALOG) {
 }
 
 function norm(text: string): string {
-  return String(text || '').toLowerCase().replace(/ё/g, 'е').trim();
+  return String(text || '')
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .trim();
 }
 
 /** Ключ мышцы по свободному тексту (название/таргет каталога). */
@@ -125,7 +142,12 @@ export function muscleFromText(text: string): MuscleKey | null {
   if (/подтягив|pull\s*-?\s*up|pullup|pulldown|тяга\s*верхн/.test(t)) return 'back';
   if (/разводк|пек-?дек|pec\s*deck|\bfly\b|бабочка/.test(t)) return 'chest';
   if (/жим.*?\b(лёжа|лежа)|\bbench\b|отжимани|push\s*-?\s*up|брусь|dips?\b/.test(t)) return 'chest';
-  if (/жим.*?\b(стоя|сидя|армейск|над\s*головой)|overhead\s*press|\bohp\b|махи|разведени[а-яё]*\s*в\s*стороны|lateral\s*raise|front\s*raise|тяга\s*к\s*подбородку/.test(t)) return 'shoulders';
+  if (
+    /жим.*?\b(стоя|сидя|армейск|над\s*головой)|overhead\s*press|\bohp\b|махи|разведени[а-яё]*\s*в\s*стороны|lateral\s*raise|front\s*raise|тяга\s*к\s*подбородку/.test(
+      t,
+    )
+  )
+    return 'shoulders';
   if (/шраг|shrug/.test(t)) return 'traps';
   if (/французск|pushdown|push\s*down|skull|кикбэк|kickback/.test(t)) return 'triceps';
   if (/скручиван|подъ[её]м[а-яё]*\s*ног\s*в\s*висе|планк|plank|пресс\b/.test(t)) return 'core';
@@ -143,8 +165,14 @@ export function muscleFromText(text: string): MuscleKey | null {
 }
 
 const GROUP_TO_MUSCLE: Record<string, MuscleKey> = {
-  chest: 'chest', back: 'back', shoulders: 'shoulders', arms: 'arms',
-  legs: 'legs', core: 'core', calves: 'calves', triceps: 'triceps',
+  chest: 'chest',
+  back: 'back',
+  shoulders: 'shoulders',
+  arms: 'arms',
+  legs: 'legs',
+  core: 'core',
+  calves: 'calves',
+  triceps: 'triceps',
 };
 
 export interface MuscleResolution {
@@ -162,8 +190,14 @@ export function patternFromText(text: string): string | null {
   if (/станова|румынск|\brdl\b|good\s*morning|гиперэкстенз|наклон[а-яё]*\s*со\s*штангой/.test(t)) return 'hinge';
   if (/выпад|lunge|болгарск|зашагиван|step\s*-?\s*up/.test(t)) return 'lunge';
   if (/жим\s*ног|leg\s*press/.test(t)) return 'squat';
-  if (/жим.*?\b(лёжа|лежа)|\bbench\b|отжимани|push\s*-?\s*up|брусь|dips?\b|разводк|пек-?дек|\bfly\b/.test(t)) return 'horizontal_push';
-  if (/жим.*?\b(стоя|сидя|армейск|над\s*головой)|overhead\s*press|\bohp\b|махи|разведени[а-яё]*\s*в\s*стороны|lateral\s*raise|front\s*raise/.test(t)) return 'vertical_push';
+  if (/жим.*?\b(лёжа|лежа)|\bbench\b|отжимани|push\s*-?\s*up|брусь|dips?\b|разводк|пек-?дек|\bfly\b/.test(t))
+    return 'horizontal_push';
+  if (
+    /жим.*?\b(стоя|сидя|армейск|над\s*головой)|overhead\s*press|\bohp\b|махи|разведени[а-яё]*\s*в\s*стороны|lateral\s*raise|front\s*raise/.test(
+      t,
+    )
+  )
+    return 'vertical_push';
   if (/подтягив|pull\s*-?\s*up|pullup|pulldown|тяга\s*верхн/.test(t)) return 'vertical_pull';
   if (/тяга|row|шраг|shrug|face\s*pull|лицом\s*к\s*себе/.test(t)) return 'horizontal_pull';
   if (/переноск|carry|фермер|farmer/.test(t)) return 'carry';
@@ -191,13 +225,21 @@ const ISOLATION_BY_MUSCLE: Record<MuscleKey, string> = {
   other: 'other',
 };
 
-const ISOLATION_HINT = /сгибани|разгибани|curl|pushdown|push\s*down|кикбэк|kickback|разводк|\bfly\b|махи|raise|шраг|shrug|подъ[её]м[а-яё]*\s*на\s*нос|бабочка|пек-?дек|французск|трицепс|бицепс/;
+const ISOLATION_HINT =
+  /сгибани|разгибани|curl|pushdown|push\s*down|кикбэк|kickback|разводк|\bfly\b|махи|raise|шраг|shrug|подъ[её]м[а-яё]*\s*на\s*нос|бабочка|пек-?дек|французск|трицепс|бицепс/;
 
 /** Мышца + паттерн движения для записи упражнения (каталог → эвристики по имени). */
-export function resolveExerciseMeta(ex: { exerciseId?: string; exerciseName?: string; name?: string; muscleGroup?: string; movementPattern?: string }): MuscleResolution {
+export function resolveExerciseMeta(ex: {
+  exerciseId?: string;
+  exerciseName?: string;
+  name?: string;
+  muscleGroup?: string;
+  movementPattern?: string;
+}): MuscleResolution {
   const rawName = String(ex?.exerciseName || ex?.name || '').trim();
   const id = norm(ex?.exerciseId || '');
-  const cat = (id ? catalogById.get(id) : undefined) || (rawName ? catalogByName.get(rawName.toLowerCase()) : undefined);
+  const cat =
+    (id ? catalogById.get(id) : undefined) || (rawName ? catalogByName.get(rawName.toLowerCase()) : undefined);
 
   let muscle: MuscleKey | null = null;
   if (rawName) muscle = muscleFromText(rawName);
@@ -234,9 +276,9 @@ export const REPORT_BLOCKS = [
   { id: 'prs', label: 'Рекорды' },
 ] as const;
 
-export type ReportBlockId = typeof REPORT_BLOCKS[number]['id'];
+export type ReportBlockId = (typeof REPORT_BLOCKS)[number]['id'];
 
-export const ALL_REPORT_BLOCKS: ReportBlockId[] = REPORT_BLOCKS.map(b => b.id);
+export const ALL_REPORT_BLOCKS: ReportBlockId[] = REPORT_BLOCKS.map((b) => b.id);
 
 export interface SummaryExercise {
   name: string;
@@ -441,7 +483,13 @@ export function dominantRepZone(
 }
 
 type LooseSet = { weight?: number; weightKg?: number; reps?: number; rir?: number; rpe?: number } | null | undefined;
-type LooseExercise = Partial<StrengthLogEntry> & { name?: string; totalVolume?: number; sets?: LooseSet[]; muscleGroup?: string; movementPattern?: string };
+type LooseExercise = Partial<StrengthLogEntry> & {
+  name?: string;
+  totalVolume?: number;
+  sets?: LooseSet[];
+  muscleGroup?: string;
+  movementPattern?: string;
+};
 
 const num = (v: unknown): number => {
   const n = Number(v);
@@ -460,7 +508,8 @@ export function weekRangeFor(dateIso: string): { from: string; to: string; label
   from.setDate(d.getDate() - dow);
   const to = new Date(from);
   to.setDate(from.getDate() + 6);
-  const iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  const iso = (x: Date) =>
+    `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
   const fmt = (x: Date) => x.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
   return { from: iso(from), to: iso(to), label: `${fmt(from)}–${fmt(to)}` };
 }
@@ -480,7 +529,7 @@ export function monthRange(ym: string): { from: string; to: string; label: strin
 
 export function filterWorkoutsByRange(workouts: WorkoutLog[], from: string, to: string): WorkoutLog[] {
   if (!from && !to) return workouts.slice();
-  return (workouts || []).filter(w => {
+  return (workouts || []).filter((w) => {
     const d = String(w?.date || '').slice(0, 10);
     if (!d) return false;
     if (from && d < from) return false;
@@ -500,11 +549,25 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
     .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
 
   type ExAgg = {
-    name: string; muscle: MuscleKey; muscleLabel: string; pattern: string; patternLabel: string;
-    sets: number; reps: number; tonnageKg: number; bestWeight: number; bestReps: number; bestE1RM: number;
+    name: string;
+    muscle: MuscleKey;
+    muscleLabel: string;
+    pattern: string;
+    patternLabel: string;
+    sets: number;
+    reps: number;
+    tonnageKg: number;
+    bestWeight: number;
+    bestReps: number;
+    bestE1RM: number;
     /** Подход с лучшим e1RM: реальная пара вес×повторы для «следующей сессии». */
-    topSetWeight: number; topSetReps: number;
-    rirSum: number; rirN: number; rpeSum: number; rpeN: number; sessions: Set<string>;
+    topSetWeight: number;
+    topSetReps: number;
+    rirSum: number;
+    rirN: number;
+    rpeSum: number;
+    rpeN: number;
+    sessions: Set<string>;
     /** Лучший e1RM по тренировкам периода (по возрастанию даты). */
     e1rmSeries: number[];
     /** Метка последней тренировки в серии — чтобы не дублировать одну и ту же. */
@@ -519,26 +582,39 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
     zoneEndurance: number;
   };
   const exMap = new Map<string, ExAgg>();
-  const muscleAgg = new Map<MuscleKey, {
-    sets: number; reps: number; tonnageKg: number; ex: Set<string>; byWeek: Map<string, number>; sessions: Set<string>;
-    /** Зоны повторов мышцы: одна и та же грудь бывает силовой и объёмной. */
-    zoneStrength: number; zoneHypertrophy: number; zoneEndurance: number;
-  }>();
-  const patternAgg = new Map<string, {
-    sets: number;
-    reps: number;
-    tonnageKg: number;
-    byWeek: Map<string, number>;
-    /** Лучший e1RM движения и упражнение, которым он сделан. */
-    bestE1RM: number;
-    bestExercise: string;
-    /** Лучший e1RM по неделям — сила движения, а не только её объём. */
-    e1rmByWeek: Map<string, number>;
-    /** Подходы по зонам повторений — сила, гипертрофия, выносливость. */
-    zoneStrength: number;
-    zoneHypertrophy: number;
-    zoneEndurance: number;
-  }>();
+  const muscleAgg = new Map<
+    MuscleKey,
+    {
+      sets: number;
+      reps: number;
+      tonnageKg: number;
+      ex: Set<string>;
+      byWeek: Map<string, number>;
+      sessions: Set<string>;
+      /** Зоны повторов мышцы: одна и та же грудь бывает силовой и объёмной. */
+      zoneStrength: number;
+      zoneHypertrophy: number;
+      zoneEndurance: number;
+    }
+  >();
+  const patternAgg = new Map<
+    string,
+    {
+      sets: number;
+      reps: number;
+      tonnageKg: number;
+      byWeek: Map<string, number>;
+      /** Лучший e1RM движения и упражнение, которым он сделан. */
+      bestE1RM: number;
+      bestExercise: string;
+      /** Лучший e1RM по неделям — сила движения, а не только её объём. */
+      e1rmByWeek: Map<string, number>;
+      /** Подходы по зонам повторений — сила, гипертрофия, выносливость. */
+      zoneStrength: number;
+      zoneHypertrophy: number;
+      zoneEndurance: number;
+    }
+  >();
   const sessionRows: SummarySession[] = [];
   const weekAgg = new Map<string, SummaryWeek>();
   const prs: SummaryPR[] = [];
@@ -546,7 +622,7 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
   const bestBefore = new Map<string, number>();
   // Внешняя база (история до периода): иначе одиночная тренировка не знает,
   // что было раньше, и «рекорды» либо пропадают, либо выдумываются.
-  for (const bw of (Array.isArray(baselineWorkouts) ? baselineWorkouts : [])) {
+  for (const bw of Array.isArray(baselineWorkouts) ? baselineWorkouts : []) {
     const baseExercises = (Array.isArray(bw?.exercises) ? bw.exercises : []) as LooseExercise[];
     for (const ex of baseExercises) {
       if (!ex) continue;
@@ -636,9 +712,19 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
         exReps += reps;
         exTonnage += weight * reps;
         if (reps > 0) {
-          if (reps <= 5) { zoneStrength += 1; exZoneStrength += 1; sZoneStrength += 1; }
-          else if (reps <= 12) { zoneHypertrophy += 1; exZoneHyp += 1; sZoneHyp += 1; }
-          else { zoneEndurance += 1; exZoneEnd += 1; sZoneEnd += 1; }
+          if (reps <= 5) {
+            zoneStrength += 1;
+            exZoneStrength += 1;
+            sZoneStrength += 1;
+          } else if (reps <= 12) {
+            zoneHypertrophy += 1;
+            exZoneHyp += 1;
+            sZoneHyp += 1;
+          } else {
+            zoneEndurance += 1;
+            exZoneEnd += 1;
+            sZoneEnd += 1;
+          }
         }
         if (weight <= 0) exWl += 1;
         exBestWeight = Math.max(exBestWeight, weight);
@@ -648,7 +734,8 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
         // заполнитель старой сборки (RIR 0 = RPE 10) → RIR из RPE, отказом не считается.
         const rirVal = measuredSetRir(st as any);
         if (rirVal != null) {
-          exRirSum += rirVal; exRirN += 1;
+          exRirSum += rirVal;
+          exRirN += 1;
           if (rirVal <= 2) nearFailSets += 1;
           if (rirVal <= 0) failSets += 1;
         }
@@ -656,7 +743,10 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
         // для разгрузки (avgRPE ≥ 9 ниже).
         const rpeRaw = (st as any)?.rpe;
         const rpeVal = Number(rpeRaw);
-        if (rpeRaw != null && Number.isFinite(rpeVal) && rpeVal > 0) { exRpeSum += rpeVal; exRpeN += 1; }
+        if (rpeRaw != null && Number.isFinite(rpeVal) && rpeVal > 0) {
+          exRpeSum += rpeVal;
+          exRpeN += 1;
+        }
         if (weight > 0 && reps > 0) {
           const e1 = epley1RM(weight, reps);
           if (e1 > exBestE1RM) {
@@ -692,21 +782,38 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
       sSets += exSets;
       sReps += exReps;
       sTonnage += exTonnage;
-      totalRir += exRirSum; totalRirN += exRirN;
-      totalRpe += exRpeSum; totalRpeN += exRpeN;
+      totalRir += exRirSum;
+      totalRirN += exRirN;
+      totalRpe += exRpeSum;
+      totalRpeN += exRpeN;
 
       const key = `${name}|${meta.muscle}`;
       const prev = exMap.get(key) || {
-        name, muscle: meta.muscle, muscleLabel: MUSCLE_LABELS[meta.muscle],
-        pattern: meta.pattern, patternLabel: meta.patternLabel,
-        sets: 0, reps: 0, tonnageKg: 0, bestWeight: 0, bestReps: 0, bestE1RM: 0,
-        topSetWeight: 0, topSetReps: 0,
-        rirSum: 0, rirN: 0, rpeSum: 0, rpeN: 0, sessions: new Set<string>(),
+        name,
+        muscle: meta.muscle,
+        muscleLabel: MUSCLE_LABELS[meta.muscle],
+        pattern: meta.pattern,
+        patternLabel: meta.patternLabel,
+        sets: 0,
+        reps: 0,
+        tonnageKg: 0,
+        bestWeight: 0,
+        bestReps: 0,
+        bestE1RM: 0,
+        topSetWeight: 0,
+        topSetReps: 0,
+        rirSum: 0,
+        rirN: 0,
+        rpeSum: 0,
+        rpeN: 0,
+        sessions: new Set<string>(),
         e1rmSeries: [],
         seriesStamp: '',
         wlSets: 0,
         byWeek: new Map<string, number>(),
-        zoneStrength: 0, zoneHypertrophy: 0, zoneEndurance: 0,
+        zoneStrength: 0,
+        zoneHypertrophy: 0,
+        zoneEndurance: 0,
       };
       prev.sets += exSets;
       prev.reps += exReps;
@@ -735,18 +842,30 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
           prev.seriesStamp = stamp;
         }
       }
-      prev.rirSum += exRirSum; prev.rirN += exRirN;
-      prev.rpeSum += exRpeSum; prev.rpeN += exRpeN;
+      prev.rirSum += exRirSum;
+      prev.rirN += exRirN;
+      prev.rpeSum += exRpeSum;
+      prev.rpeN += exRpeN;
       prev.wlSets += exWl;
       if (wk.from) prev.byWeek.set(wk.from, (prev.byWeek.get(wk.from) || 0) + exSets);
       prev.sessions.add(w.id || date);
       exMap.set(key, prev);
 
       const mPrev = muscleAgg.get(meta.muscle) || {
-        sets: 0, reps: 0, tonnageKg: 0, ex: new Set<string>(), byWeek: new Map<string, number>(), sessions: new Set<string>(),
-        zoneStrength: 0, zoneHypertrophy: 0, zoneEndurance: 0,
+        sets: 0,
+        reps: 0,
+        tonnageKg: 0,
+        ex: new Set<string>(),
+        byWeek: new Map<string, number>(),
+        sessions: new Set<string>(),
+        zoneStrength: 0,
+        zoneHypertrophy: 0,
+        zoneEndurance: 0,
       };
-      mPrev.sets += exSets; mPrev.reps += exReps; mPrev.tonnageKg += exTonnage; mPrev.ex.add(name);
+      mPrev.sets += exSets;
+      mPrev.reps += exReps;
+      mPrev.tonnageKg += exTonnage;
+      mPrev.ex.add(name);
       mPrev.zoneStrength += exZoneStrength;
       mPrev.zoneHypertrophy += exZoneHyp;
       mPrev.zoneEndurance += exZoneEnd;
@@ -755,11 +874,20 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
       muscleAgg.set(meta.muscle, mPrev);
 
       const pPrev = patternAgg.get(meta.pattern) || {
-        sets: 0, reps: 0, tonnageKg: 0, byWeek: new Map<string, number>(),
-        bestE1RM: 0, bestExercise: '', e1rmByWeek: new Map<string, number>(),
-        zoneStrength: 0, zoneHypertrophy: 0, zoneEndurance: 0,
+        sets: 0,
+        reps: 0,
+        tonnageKg: 0,
+        byWeek: new Map<string, number>(),
+        bestE1RM: 0,
+        bestExercise: '',
+        e1rmByWeek: new Map<string, number>(),
+        zoneStrength: 0,
+        zoneHypertrophy: 0,
+        zoneEndurance: 0,
       };
-      pPrev.sets += exSets; pPrev.reps += exReps; pPrev.tonnageKg += exTonnage;
+      pPrev.sets += exSets;
+      pPrev.reps += exReps;
+      pPrev.tonnageKg += exTonnage;
       pPrev.zoneStrength += exZoneStrength;
       pPrev.zoneHypertrophy += exZoneHyp;
       pPrev.zoneEndurance += exZoneEnd;
@@ -785,7 +913,9 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
       date,
       split: String(w.split || 'Тренировка'),
       durationMin: Math.round(duration),
-      exercises: exercises.filter(e => Array.isArray(e?.sets) && e!.sets!.some(s => setReps(s) > 0 || setWeight(s) > 0)).length,
+      exercises: exercises.filter(
+        (e) => Array.isArray(e?.sets) && e!.sets!.some((s) => setReps(s) > 0 || setWeight(s) > 0),
+      ).length,
       sets: sSets,
       reps: sReps,
       tonnageKg: Math.round(sTonnage),
@@ -795,7 +925,10 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
         let best: number | null = null;
         let n = 0;
         weekTally.forEach((count, week) => {
-          if (count > n) { n = count; best = week; }
+          if (count > n) {
+            n = count;
+            best = week;
+          }
         });
         return best;
       })(),
@@ -803,8 +936,20 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
 
     const wkRange = weekRangeFor(date);
     if (wkRange.from) {
-      const wPrev = weekAgg.get(wkRange.from) || { label: wkRange.label, sessions: 0, sets: 0, reps: 0, tonnageKg: 0, durationMin: 0, densityKgPerMin: 0, repZones: { strength: 0, hypertrophy: 0, endurance: 0 } };
-      wPrev.sessions += 1; wPrev.sets += sSets; wPrev.reps += sReps; wPrev.tonnageKg += sTonnage;
+      const wPrev = weekAgg.get(wkRange.from) || {
+        label: wkRange.label,
+        sessions: 0,
+        sets: 0,
+        reps: 0,
+        tonnageKg: 0,
+        durationMin: 0,
+        densityKgPerMin: 0,
+        repZones: { strength: 0, hypertrophy: 0, endurance: 0 },
+      };
+      wPrev.sessions += 1;
+      wPrev.sets += sSets;
+      wPrev.reps += sReps;
+      wPrev.tonnageKg += sTonnage;
       wPrev.durationMin += Math.max(0, Math.round(duration));
       wPrev.repZones.strength += sZoneStrength;
       wPrev.repZones.hypertrophy += sZoneHyp;
@@ -813,7 +958,10 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
     }
   }
 
-  const dateValues = list.map(w => String(w.date || '').slice(0, 10)).filter(Boolean).sort();
+  const dateValues = list
+    .map((w) => String(w.date || '').slice(0, 10))
+    .filter(Boolean)
+    .sort();
   const sessions = list.length;
 
   const activeWeekKeys = Array.from(weekAgg.keys()).sort();
@@ -824,7 +972,8 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
     const first = dateValues[0] ? weekRangeFor(dateValues[0]).from : '';
     const last = dateValues[dateValues.length - 1] ? weekRangeFor(dateValues[dateValues.length - 1]).from : '';
     if (!first || !last) return activeWeekKeys;
-    const fmt = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    const fmt = (x: Date) =>
+      `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
     const cur = new Date(`${first}T00:00:00`);
     const end = new Date(`${last}T00:00:00`);
     const keys: string[] = [];
@@ -838,14 +987,14 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
   // Тренд по активным неделям: перерыв не считается «ростом с нуля», а
   // единственная неделя базы не даёт — сравнивать не с чем.
   const weeklyTrendFrom = (series: number[]): number | null => {
-    const active = series.filter(x => x > 0);
+    const active = series.filter((x) => x > 0);
     if (active.length < 2 || active[0] <= 0) return null;
     return Math.round(((active[active.length - 1] - active[0]) / active[0]) * 1000) / 10;
   };
 
   const exercisesOut: SummaryExercise[] = Array.from(exMap.values())
-    .map(e => {
-      const weeklySets = muscleWeekKeys.map(k => e.byWeek.get(k) || 0);
+    .map((e) => {
+      const weeklySets = muscleWeekKeys.map((k) => e.byWeek.get(k) || 0);
       return {
         name: e.name,
         muscle: e.muscle,
@@ -861,9 +1010,8 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
         topSetReps: e.topSetReps,
         bestE1RM: Math.round(e.bestE1RM),
         avgLoadKg: e.sets > 0 ? Math.round((e.tonnageKg / Math.max(1, e.reps)) * 10) / 10 : 0,
-        avgIntensityPct: e.bestE1RM > 0 && e.reps > 0
-          ? Math.round(((e.tonnageKg / e.reps) / e.bestE1RM) * 1000) / 10
-          : null,
+        avgIntensityPct:
+          e.bestE1RM > 0 && e.reps > 0 ? Math.round((e.tonnageKg / e.reps / e.bestE1RM) * 1000) / 10 : null,
         avgRepsPerSet: e.sets > 0 ? Math.round((e.reps / e.sets) * 10) / 10 : 0,
         avgRIR: e.rirN > 0 ? Math.round((e.rirSum / e.rirN) * 10) / 10 : null,
         avgRPE: e.rpeN > 0 ? Math.round((e.rpeSum / e.rpeN) * 10) / 10 : null,
@@ -888,7 +1036,7 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
 
   const musclesOut: SummaryMuscle[] = Array.from(muscleAgg.entries())
     .map(([muscle, v]) => {
-      const weeklySets = muscleWeekKeys.map(k => v.byWeek.get(k) || 0);
+      const weeklySets = muscleWeekKeys.map((k) => v.byWeek.get(k) || 0);
       const weeklyTrendPct = weeklyTrendFrom(weeklySets);
       return {
         muscle,
@@ -902,7 +1050,8 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
         setsPerSession: sessions > 0 ? Math.round((v.sets / sessions) * 10) / 10 : 0,
         sessions: v.sessions.size,
         setsPerMuscleSession: v.sessions.size > 0 ? Math.round((v.sets / v.sessions.size) * 10) / 10 : 0,
-        frequencyPerWeek: muscleWeekKeys.length > 0 ? Math.round((v.sessions.size / muscleWeekKeys.length) * 10) / 10 : 0,
+        frequencyPerWeek:
+          muscleWeekKeys.length > 0 ? Math.round((v.sessions.size / muscleWeekKeys.length) * 10) / 10 : 0,
         weeklySets,
         weeklyTrendPct,
         repZones: { strength: v.zoneStrength, hypertrophy: v.zoneHypertrophy, endurance: v.zoneEndurance },
@@ -912,8 +1061,8 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
 
   const patternsOut: SummaryPattern[] = Array.from(patternAgg.entries())
     .map(([pattern, v]) => {
-      const weeklySets = muscleWeekKeys.map(k => v.byWeek.get(k) || 0);
-      const e1rmWeekly = muscleWeekKeys.map(k => Math.round(v.e1rmByWeek.get(k) || 0));
+      const weeklySets = muscleWeekKeys.map((k) => v.byWeek.get(k) || 0);
+      const e1rmWeekly = muscleWeekKeys.map((k) => Math.round(v.e1rmByWeek.get(k) || 0));
       return {
         pattern,
         label: PATTERN_LABELS[pattern] || PATTERN_LABELS.other,
@@ -932,7 +1081,7 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
     })
     .sort((a, b) => b.sets - a.sets || b.tonnageKg - a.tonnageKg);
 
-  const weeksOut: SummaryWeek[] = activeWeekKeys.map(k => {
+  const weeksOut: SummaryWeek[] = activeWeekKeys.map((k) => {
     const v = weekAgg.get(k)!;
     return {
       label: v.label,
@@ -976,7 +1125,7 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
         let base = 0;
         for (const e of exercisesOut) {
           if (!(e.bestE1RM > 0) || e.sets <= 0 || e.reps <= 0) continue;
-          weighted += ((e.tonnageKg / e.reps) / e.bestE1RM) * e.sets;
+          weighted += (e.tonnageKg / e.reps / e.bestE1RM) * e.sets;
           base += e.sets;
         }
         return base > 0 ? Math.round((weighted / base) * 1000) / 10 : null;
@@ -997,28 +1146,30 @@ export function buildWorkoutSummary(workouts: WorkoutLog[], baselineWorkouts?: W
 
 /** Адаптер живой сессии (SessionPlayer) → WorkoutLog для отчёта «Итог». */
 export function sessionToWorkoutLog(session: any): WorkoutLog {
-  const exercises: StrengthLogEntry[] = (Array.isArray(session?.exercises) ? session.exercises : []).map((ex: any, i: number) => {
-    const sets: StrengthLogEntry['sets'] = (Array.isArray(ex?.sets) ? ex.sets : []).map((st: any) => ({
-      weight: num(st?.weightKg ?? st?.weight),
-      reps: num(st?.reps),
-      rir: num(st?.rir),
-      rpe: num(st?.rpe),
-      // Метка «RIR не вводили» иначе терялась в отчёте «Итог» и ноль считался отказом.
-      rirMissing: st?.rirMissing === true ? true : undefined,
-    }));
-    return {
-      id: `${session?.sessionId || 'sess'}_${i}`,
-      date: String(session?.date || '').slice(0, 10),
-      exerciseId: String(ex?.exerciseId || ex?.exerciseName || ''),
-      exerciseName: String(ex?.exerciseName || ex?.name || 'Упражнение'),
-      sets,
-      totalVolume: sets.reduce((s, x) => s + x.weight * x.reps, 0),
-      estimated1RM: Math.max(0, ...sets.map(x => epley1RM(x.weight, x.reps))),
-      isCompound: String(ex?.pattern || '').includes('compound'),
-      muscleGroup: ex?.muscleGroup,
-      weekNumber: session?.weekNumber,
-    } as StrengthLogEntry;
-  });
+  const exercises: StrengthLogEntry[] = (Array.isArray(session?.exercises) ? session.exercises : []).map(
+    (ex: any, i: number) => {
+      const sets: StrengthLogEntry['sets'] = (Array.isArray(ex?.sets) ? ex.sets : []).map((st: any) => ({
+        weight: num(st?.weightKg ?? st?.weight),
+        reps: num(st?.reps),
+        rir: num(st?.rir),
+        rpe: num(st?.rpe),
+        // Метка «RIR не вводили» иначе терялась в отчёте «Итог» и ноль считался отказом.
+        rirMissing: st?.rirMissing === true ? true : undefined,
+      }));
+      return {
+        id: `${session?.sessionId || 'sess'}_${i}`,
+        date: String(session?.date || '').slice(0, 10),
+        exerciseId: String(ex?.exerciseId || ex?.exerciseName || ''),
+        exerciseName: String(ex?.exerciseName || ex?.name || 'Упражнение'),
+        sets,
+        totalVolume: sets.reduce((s, x) => s + x.weight * x.reps, 0),
+        estimated1RM: Math.max(0, ...sets.map((x) => epley1RM(x.weight, x.reps))),
+        isCompound: String(ex?.pattern || '').includes('compound'),
+        muscleGroup: ex?.muscleGroup,
+        weekNumber: session?.weekNumber,
+      } as StrengthLogEntry;
+    },
+  );
   return {
     id: String(session?.sessionId || 'session'),
     date: String(session?.date || '').slice(0, 10),
@@ -1115,10 +1266,8 @@ export function buildNextSessionPlan(summary: WorkoutSummary, limit = 6): NextSe
       });
     }
   }
-  const sessions = new Map((summary.exercises || []).map(e => [e.name, e.sessions]));
-  return out
-    .sort((a, b) => (sessions.get(b.name) || 0) - (sessions.get(a.name) || 0))
-    .slice(0, limit);
+  const sessions = new Map((summary.exercises || []).map((e) => [e.name, e.sessions]));
+  return out.sort((a, b) => (sessions.get(b.name) || 0) - (sessions.get(a.name) || 0)).slice(0, limit);
 }
 
 /** Удобные подписи периодов для шапки отчёта. */
@@ -1126,7 +1275,9 @@ export function formatSummaryPeriod(summary: WorkoutSummary): string {
   if (!summary.dateFrom) return 'Нет данных';
   const fmt = (iso: string) => {
     const d = new Date(`${iso}T00:00:00`);
-    return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return Number.isNaN(d.getTime())
+      ? iso
+      : d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
   };
   if (summary.dateFrom === summary.dateTo) return fmt(summary.dateFrom);
   return `${fmt(summary.dateFrom)} — ${fmt(summary.dateTo)}`;
@@ -1218,9 +1369,8 @@ export function compareWorkoutSummaries(current: WorkoutSummary, previous?: Work
     // RIR — не объём: без записи хотя бы в одном периоде дельту не выдумываем.
     rir: curRIR != null && prevRIR != null ? mkDelta(curRIR, prevRIR) : null,
     // Интенсивность в процентных пунктах: «+4% от 78%» путает, а pct тут не нужен.
-    intensity: curIntensity != null && prevIntensity != null
-      ? { ...mkDelta(curIntensity, prevIntensity), pct: null }
-      : null,
+    intensity:
+      curIntensity != null && prevIntensity != null ? { ...mkDelta(curIntensity, prevIntensity), pct: null } : null,
     // Доля силовых подходов — качество объёма: 20 подходов в 6–12 и 20 в 1–5
     // это разная работа, хотя подходов столько же.
     strengthShare: (() => {
@@ -1230,14 +1380,14 @@ export function compareWorkoutSummaries(current: WorkoutSummary, previous?: Work
     })(),
   };
 
-  const prevMuscles = new Map<MuscleKey, SummaryMuscle>((previous?.muscles || []).map(m => [m.muscle, m]));
+  const prevMuscles = new Map<MuscleKey, SummaryMuscle>((previous?.muscles || []).map((m) => [m.muscle, m]));
   const muscleKeys = new Set<MuscleKey>([
-    ...(current?.muscles || []).map(m => m.muscle),
-    ...(previous?.muscles || []).map(m => m.muscle),
+    ...(current?.muscles || []).map((m) => m.muscle),
+    ...(previous?.muscles || []).map((m) => m.muscle),
   ]);
   const muscles = Array.from(muscleKeys)
-    .map(muscle => {
-      const c = (current?.muscles || []).find(m => m.muscle === muscle);
+    .map((muscle) => {
+      const c = (current?.muscles || []).find((m) => m.muscle === muscle);
       const p = prevMuscles.get(muscle);
       return {
         muscle,
@@ -1246,17 +1396,17 @@ export function compareWorkoutSummaries(current: WorkoutSummary, previous?: Work
         tonnage: mkDelta(c?.tonnageKg || 0, p?.tonnageKg || 0),
       };
     })
-    .filter(m => m.sets.current > 0 || m.sets.previous > 0)
-    .sort((a, b) => (b.sets.current + b.sets.previous) - (a.sets.current + a.sets.previous));
+    .filter((m) => m.sets.current > 0 || m.sets.previous > 0)
+    .sort((a, b) => b.sets.current + b.sets.previous - (a.sets.current + a.sets.previous));
 
-  const prevPatterns = new Map<string, SummaryPattern>((previous?.patterns || []).map(p => [p.pattern, p]));
+  const prevPatterns = new Map<string, SummaryPattern>((previous?.patterns || []).map((p) => [p.pattern, p]));
   const patternKeys = new Set<string>([
-    ...(current?.patterns || []).map(p => p.pattern),
-    ...(previous?.patterns || []).map(p => p.pattern),
+    ...(current?.patterns || []).map((p) => p.pattern),
+    ...(previous?.patterns || []).map((p) => p.pattern),
   ]);
   const patterns = Array.from(patternKeys)
-    .map(pattern => {
-      const c = (current?.patterns || []).find(p => p.pattern === pattern);
+    .map((pattern) => {
+      const c = (current?.patterns || []).find((p) => p.pattern === pattern);
       const p = prevPatterns.get(pattern);
       return {
         pattern,
@@ -1265,17 +1415,17 @@ export function compareWorkoutSummaries(current: WorkoutSummary, previous?: Work
         tonnage: mkDelta(c?.tonnageKg || 0, p?.tonnageKg || 0),
       };
     })
-    .filter(p => p.sets.current > 0 || p.sets.previous > 0)
-    .sort((a, b) => (b.sets.current + b.sets.previous) - (a.sets.current + a.sets.previous));
+    .filter((p) => p.sets.current > 0 || p.sets.previous > 0)
+    .sort((a, b) => b.sets.current + b.sets.previous - (a.sets.current + a.sets.previous));
 
-  const prevExercises = new Map<string, SummaryExercise>((previous?.exercises || []).map(e => [e.name, e]));
+  const prevExercises = new Map<string, SummaryExercise>((previous?.exercises || []).map((e) => [e.name, e]));
   const exerciseNames = new Set<string>([
-    ...(current?.exercises || []).map(e => e.name),
-    ...(previous?.exercises || []).map(e => e.name),
+    ...(current?.exercises || []).map((e) => e.name),
+    ...(previous?.exercises || []).map((e) => e.name),
   ]);
   const exercises = Array.from(exerciseNames)
-    .map(name => {
-      const c = (current?.exercises || []).find(e => e.name === name);
+    .map((name) => {
+      const c = (current?.exercises || []).find((e) => e.name === name);
       const p = prevExercises.get(name);
       return {
         name,
@@ -1286,7 +1436,7 @@ export function compareWorkoutSummaries(current: WorkoutSummary, previous?: Work
     })
     // Упражнение без веса (подтягивания, отжимания) в e1RM не попадает, но
     // пропажа его подходов — тоже причина падения тоннажа и объёма.
-    .filter(e => e.sets.current + e.sets.previous > 0)
+    .filter((e) => e.sets.current + e.sets.previous > 0)
     .sort((a, b) => Math.abs(b.sets.delta) - Math.abs(a.sets.delta) || Math.abs(b.e1rm.delta) - Math.abs(a.e1rm.delta));
 
   return { empty, metrics, muscles, patterns, exercises };
@@ -1325,20 +1475,37 @@ export function buildWorkoutInsights(
   const out: SummaryInsight[] = [];
   if (!s || !s.workouts) return out;
 
-  const setsBy = (ids: string[]) => (s.patterns || [])
-    .filter(p => ids.includes(p.pattern))
-    .reduce((acc, p) => acc + p.sets, 0);
+  const setsBy = (ids: string[]) =>
+    (s.patterns || []).filter((p) => ids.includes(p.pattern)).reduce((acc, p) => acc + p.sets, 0);
 
   const pushSets = setsBy(PUSH_PATTERNS);
   const pullSets = setsBy(PULL_PATTERNS);
   if (pushSets + pullSets >= 6) {
     const balance = pullSets > 0 ? pushSets / pullSets : 99;
     if (balance >= 1.35) {
-      out.push({ id: 'pushpull', tone: 'warn', icon: '↔', title: `Жимы перевешивают: ${pushSets} / ${pullSets} подходов`, detail: 'Добавьте горизонтальную или вертикальную тягу — иначе страдают плечи и осанка.' });
+      out.push({
+        id: 'pushpull',
+        tone: 'warn',
+        icon: '↔',
+        title: `Жимы перевешивают: ${pushSets} / ${pullSets} подходов`,
+        detail: 'Добавьте горизонтальную или вертикальную тягу — иначе страдают плечи и осанка.',
+      });
     } else if (balance <= 0.7) {
-      out.push({ id: 'pushpull', tone: 'warn', icon: '↔', title: `Тяги перевешивают: ${pushSets} / ${pullSets} подходов`, detail: 'Добавьте жимовые подходы, чтобы грудь и дельты не отставали.' });
+      out.push({
+        id: 'pushpull',
+        tone: 'warn',
+        icon: '↔',
+        title: `Тяги перевешивают: ${pushSets} / ${pullSets} подходов`,
+        detail: 'Добавьте жимовые подходы, чтобы грудь и дельты не отставали.',
+      });
     } else {
-      out.push({ id: 'pushpull', tone: 'good', icon: '✓', title: `Баланс жимы/тяги ${pushSets} / ${pullSets}`, detail: 'Плечевой пояс нагружается равномерно — хорошая база для прогресса.' });
+      out.push({
+        id: 'pushpull',
+        tone: 'good',
+        icon: '✓',
+        title: `Баланс жимы/тяги ${pushSets} / ${pullSets}`,
+        detail: 'Плечевой пояс нагружается равномерно — хорошая база для прогресса.',
+      });
     }
   }
 
@@ -1347,11 +1514,29 @@ export function buildWorkoutInsights(
   if (kneeSets + hingeSets >= 6) {
     const balance = hingeSets > 0 ? kneeSets / hingeSets : 99;
     if (balance >= 1.8) {
-      out.push({ id: 'kneehip', tone: 'warn', icon: '🦵', title: `Колено доминирует над тазом: ${kneeSets} / ${hingeSets}`, detail: 'Добавьте румынскую тягу или сгибания ног — бицепс бедра и ягодицы недогружены.' });
+      out.push({
+        id: 'kneehip',
+        tone: 'warn',
+        icon: '🦵',
+        title: `Колено доминирует над тазом: ${kneeSets} / ${hingeSets}`,
+        detail: 'Добавьте румынскую тягу или сгибания ног — бицепс бедра и ягодицы недогружены.',
+      });
     } else if (balance <= 0.5) {
-      out.push({ id: 'kneehip', tone: 'warn', icon: '🦵', title: `Таз доминирует над коленом: ${kneeSets} / ${hingeSets}`, detail: 'Добавьте приседания или жим ногами — квадрицепс получает мало объёма.' });
+      out.push({
+        id: 'kneehip',
+        tone: 'warn',
+        icon: '🦵',
+        title: `Таз доминирует над коленом: ${kneeSets} / ${hingeSets}`,
+        detail: 'Добавьте приседания или жим ногами — квадрицепс получает мало объёма.',
+      });
     } else {
-      out.push({ id: 'kneehip', tone: 'good', icon: '🦵', title: `Баланс колено/таз ${kneeSets} / ${hingeSets}`, detail: 'Нижняя часть тела нагружается без перекосов.' });
+      out.push({
+        id: 'kneehip',
+        tone: 'good',
+        icon: '🦵',
+        title: `Баланс колено/таз ${kneeSets} / ${hingeSets}`,
+        detail: 'Нижняя часть тела нагружается без перекосов.',
+      });
     }
   }
 
@@ -1361,11 +1546,29 @@ export function buildWorkoutInsights(
     if (prev.tonnageKg > 0 && last.tonnageKg > 0) {
       const pct = Math.round(((last.tonnageKg - prev.tonnageKg) / prev.tonnageKg) * 100);
       if (pct >= 15) {
-        out.push({ id: 'trend', tone: 'info', icon: '📈', title: `Тоннаж недели ${signedPct(pct)} к прошлой`, detail: 'Резкий скачок объёма — следите за восстановлением и техникой.' });
+        out.push({
+          id: 'trend',
+          tone: 'info',
+          icon: '📈',
+          title: `Тоннаж недели ${signedPct(pct)} к прошлой`,
+          detail: 'Резкий скачок объёма — следите за восстановлением и техникой.',
+        });
       } else if (pct <= -15) {
-        out.push({ id: 'trend', tone: 'warn', icon: '📉', title: `Тоннаж недели ${signedPct(pct)} к прошлой`, detail: 'Объём заметно просел: проверьте пропуски или запланируйте разгрузку.' });
+        out.push({
+          id: 'trend',
+          tone: 'warn',
+          icon: '📉',
+          title: `Тоннаж недели ${signedPct(pct)} к прошлой`,
+          detail: 'Объём заметно просел: проверьте пропуски или запланируйте разгрузку.',
+        });
       } else {
-        out.push({ id: 'trend', tone: 'good', icon: '📊', title: `Тоннаж недели ${signedPct(pct)} к прошлой`, detail: 'Объём держится стабильно — хороший темп для прогрессии.' });
+        out.push({
+          id: 'trend',
+          tone: 'good',
+          icon: '📊',
+          title: `Тоннаж недели ${signedPct(pct)} к прошлой`,
+          detail: 'Объём держится стабильно — хороший темп для прогрессии.',
+        });
       }
     }
   }
@@ -1384,14 +1587,19 @@ export function buildWorkoutInsights(
     }
     if (under.length > 0) {
       out.push({
-        id: 'under-mev', tone: 'info', icon: '🎯',
+        id: 'under-mev',
+        tone: 'info',
+        icon: '🎯',
         title: `Ниже MEV: ${under.slice(0, 3).join(', ')}`,
-        detail: 'Подходов в неделю меньше минимального объёма для роста — добавьте 2–4 подхода, если мышца в приоритете.',
+        detail:
+          'Подходов в неделю меньше минимального объёма для роста — добавьте 2–4 подхода, если мышца в приоритете.',
       });
     }
     if (over.length > 0) {
       out.push({
-        id: 'over-mrv', tone: 'warn', icon: '🚧',
+        id: 'over-mrv',
+        tone: 'warn',
+        icon: '🚧',
         title: `Выше MRV: ${over.slice(0, 3).join(', ')}`,
         detail: 'Объём за пределом восстановления — распределите подходы или запланируйте разгрузку.',
       });
@@ -1403,10 +1611,10 @@ export function buildWorkoutInsights(
   if (s.totals.sessions >= 4 && (s.weeks || []).length >= 2) {
     const weeks = summaryWeeksCount(s);
     const split = (s.muscles || [])
-      .filter(m => m.muscle !== 'other')
-      .filter(m => m.frequencyPerWeek > 0 && m.frequencyPerWeek <= 1)
-      .filter(m => m.setsPerMuscleSession >= 9)
-      .filter(m => {
+      .filter((m) => m.muscle !== 'other')
+      .filter((m) => m.frequencyPerWeek > 0 && m.frequencyPerWeek <= 1)
+      .filter((m) => m.setsPerMuscleSession >= 9)
+      .filter((m) => {
         const lm = muscleLandmarksFor(m.muscle, Math.round(m.sets / weeks), level);
         return !!lm && lm.status !== 'below_mev';
       })
@@ -1435,7 +1643,7 @@ export function buildWorkoutInsights(
         const run: number[] = [];
         for (let i = m.weeklySets.length - 1; i >= 0 && m.weeklySets[i] > 0; i -= 1) run.unshift(m.weeklySets[i]);
         if (run.length < 2) continue;
-        const statuses = run.map(v => muscleLandmarksFor(m.muscle, v, level)?.status || null);
+        const statuses = run.map((v) => muscleLandmarksFor(m.muscle, v, level)?.status || null);
         if (statuses[statuses.length - 1] !== kind) continue;
         let n = 1;
         for (let k = statuses.length - 2; k >= 0 && statuses[k] === kind; k -= 1) n += 1;
@@ -1444,13 +1652,17 @@ export function buildWorkoutInsights(
       if (!best) continue;
       if (kind === 'exceeding_mrv') {
         out.push({
-          id: 'mrv-streak', tone: 'warn', icon: '🚧',
+          id: 'mrv-streak',
+          tone: 'warn',
+          icon: '🚧',
           title: `${best.label} выше MRV ${best.weeks} нед. подряд`,
           detail: 'Объём копится быстрее восстановления — запланируйте разгрузку или уберите 2–4 подхода в неделю.',
         });
       } else {
         out.push({
-          id: 'mev-streak', tone: 'info', icon: '🎯',
+          id: 'mev-streak',
+          tone: 'info',
+          icon: '🎯',
           title: `${best.label} ниже MEV ${best.weeks} нед. подряд`,
           detail: 'Мышца недополучает минимальный объём — добавьте подходы, если она в приоритете.',
         });
@@ -1461,18 +1673,42 @@ export function buildWorkoutInsights(
   if (s.totals.durationMin >= 20 && s.totals.tonnageKg > 0) {
     const density = s.totals.densityKgPerMin;
     if (density > 0 && density < 8) {
-      out.push({ id: 'density', tone: 'info', icon: '⏱', title: `Плотность ${density} кг/мин`, detail: 'Много простоя: сократите отдых или объедините упражнения в суперсет.' });
+      out.push({
+        id: 'density',
+        tone: 'info',
+        icon: '⏱',
+        title: `Плотность ${density} кг/мин`,
+        detail: 'Много простоя: сократите отдых или объедините упражнения в суперсет.',
+      });
     } else if (density >= 25) {
-      out.push({ id: 'density', tone: 'good', icon: '⚡', title: `Высокая плотность: ${density} кг/мин`, detail: 'Тренировка насыщенная — следите, чтобы отдыха хватало на целевые повторы.' });
+      out.push({
+        id: 'density',
+        tone: 'good',
+        icon: '⚡',
+        title: `Высокая плотность: ${density} кг/мин`,
+        detail: 'Тренировка насыщенная — следите, чтобы отдыха хватало на целевые повторы.',
+      });
     }
   }
 
   const rir = s.totals.avgRIR;
   if (rir != null) {
     if (rir < 1) {
-      out.push({ id: 'rir', tone: 'warn', icon: '🔥', title: `Средний RIR ${rir}`, detail: 'Почти все подходы в отказ — копится усталость. Оставьте 1–2 повтора в запасе.' });
+      out.push({
+        id: 'rir',
+        tone: 'warn',
+        icon: '🔥',
+        title: `Средний RIR ${rir}`,
+        detail: 'Почти все подходы в отказ — копится усталость. Оставьте 1–2 повтора в запасе.',
+      });
     } else if (rir > 4) {
-      out.push({ id: 'rir', tone: 'info', icon: '🫧', title: `Средний RIR ${rir}`, detail: 'Запас велик: можно поднять вес или добавить повтор для стимула.' });
+      out.push({
+        id: 'rir',
+        tone: 'info',
+        icon: '🫧',
+        title: `Средний RIR ${rir}`,
+        detail: 'Запас велик: можно поднять вес или добавить повтор для стимула.',
+      });
     }
   }
 
@@ -1494,12 +1730,12 @@ export function buildWorkoutInsights(
   // Объём мышцы считается подходами, но подходы в 13+ — это выносливость:
   // по MEV/MAV/MRV объём «в норме», а стимула для гипертрофии мало.
   const enduranceHit = (s.muscles || [])
-    .map(m => {
+    .map((m) => {
       const z = dominantRepZone(m.repZones);
       return z ? { m, z } : null;
     })
     .filter((x): x is { m: SummaryMuscle; z: RepZoneShare } => x != null)
-    .filter(x => x.m.sets >= 6 && x.z.label === '13+' && x.z.pct >= 60)
+    .filter((x) => x.m.sets >= 6 && x.z.label === '13+' && x.z.pct >= 60)
     .sort((a, b) => b.m.sets - a.m.sets)[0];
   if (enduranceHit) {
     const { m, z } = enduranceHit;
@@ -1515,28 +1751,41 @@ export function buildWorkoutInsights(
   const intensity = s.totals.avgIntensityPct;
   if (intensity != null && s.totals.sessions >= 2) {
     if (intensity < 60) {
-      out.push({ id: 'intensity', tone: 'info', icon: '🪶', title: `Средняя интенсивность ${intensity}% от e1RM`, detail: 'Подходы далеки от максимума — если цель сила, добавьте вес; если выносливость, так и задумано.' });
+      out.push({
+        id: 'intensity',
+        tone: 'info',
+        icon: '🪶',
+        title: `Средняя интенсивность ${intensity}% от e1RM`,
+        detail: 'Подходы далеки от максимума — если цель сила, добавьте вес; если выносливость, так и задумано.',
+      });
     } else if (intensity >= 85) {
-      out.push({ id: 'intensity', tone: 'info', icon: '🏋️', title: `Средняя интенсивность ${intensity}% от e1RM`, detail: 'Работа идёт близко к максимуму — следите за восстановлением и техникой.' });
+      out.push({
+        id: 'intensity',
+        tone: 'info',
+        icon: '🏋️',
+        title: `Средняя интенсивность ${intensity}% от e1RM`,
+        detail: 'Работа идёт близко к максимуму — следите за восстановлением и техникой.',
+      });
     }
   }
 
   if (s.weeks.length >= 2) {
     const moved = (s.muscles || [])
-      .filter(m => m.weeklyTrendPct != null && Math.abs(m.weeklyTrendPct) >= 20)
+      .filter((m) => m.weeklyTrendPct != null && Math.abs(m.weeklyTrendPct) >= 20)
       .sort((a, b) => Math.abs(b.weeklyTrendPct as number) - Math.abs(a.weeklyTrendPct as number))[0];
 
     // Общий тренд подходов периода — фон для «просело именно это движение»:
     // если уменьшилось всё, это разгрузка, а не выпавший паттерн.
-    const activeWeekSets = (s.weeks || []).map(w => w.sets).filter(v => v > 0);
-    const overallTrendPct = activeWeekSets.length >= 2 && activeWeekSets[0] > 0
-      ? Math.round(((activeWeekSets[activeWeekSets.length - 1] - activeWeekSets[0]) / activeWeekSets[0]) * 1000) / 10
-      : null;
+    const activeWeekSets = (s.weeks || []).map((w) => w.sets).filter((v) => v > 0);
+    const overallTrendPct =
+      activeWeekSets.length >= 2 && activeWeekSets[0] > 0
+        ? Math.round(((activeWeekSets[activeWeekSets.length - 1] - activeWeekSets[0]) / activeWeekSets[0]) * 1000) / 10
+        : null;
 
     const droppedPattern = (s.patterns || [])
-      .filter(p => p.pattern !== 'other' && p.weeklyTrendPct != null && Array.isArray(p.weeklySets))
-      .filter(p => {
-        const active = p.weeklySets.filter(v => v > 0);
+      .filter((p) => p.pattern !== 'other' && p.weeklyTrendPct != null && Array.isArray(p.weeklySets))
+      .filter((p) => {
+        const active = p.weeklySets.filter((v) => v > 0);
         // Нужна база: 2–3 подхода в неделю — ещё не программа, просадки нет.
         if (active.length < 2 || active[0] < 4) return false;
         const pct = p.weeklyTrendPct as number;
@@ -1547,8 +1796,11 @@ export function buildWorkoutInsights(
     // Рост другой мышцы не должен заглушать просадку движения: «просело» —
     // это минус, а не самый крупный модуль тренда.
     const movedDown = moved && moved.weeklyTrendPct != null && moved.weeklyTrendPct < 0 ? moved : null;
-    if (droppedPattern && (!movedDown || Math.abs(droppedPattern.weeklyTrendPct as number) >= Math.abs(movedDown.weeklyTrendPct as number))) {
-      const active = droppedPattern.weeklySets.filter(v => v > 0);
+    if (
+      droppedPattern &&
+      (!movedDown || Math.abs(droppedPattern.weeklyTrendPct as number) >= Math.abs(movedDown.weeklyTrendPct as number))
+    ) {
+      const active = droppedPattern.weeklySets.filter((v) => v > 0);
       out.push({
         id: 'pattern-drop',
         tone: 'warn',
@@ -1557,7 +1809,7 @@ export function buildWorkoutInsights(
         detail: `Было ${active[0]} подх/нед, стало ${active[active.length - 1]}. Другие движения, похоже, забрали время — верните объём, если это не плановая разгрузка.`,
       });
     } else if (moved && moved.weeklyTrendPct != null) {
-      const active = moved.weeklySets.filter(x => x > 0);
+      const active = moved.weeklySets.filter((x) => x > 0);
       const up = moved.weeklyTrendPct > 0;
       out.push({
         id: 'muscle-trend',
@@ -1572,9 +1824,9 @@ export function buildWorkoutInsights(
   // Объём растёт, а сила стоит: делать упражнение чаще и становиться сильнее —
   // разные вещи. Три активные недели обязательны, иначе это шум двух точек.
   const strengthGap = (s.patterns || [])
-    .filter(p => p.pattern !== 'other')
-    .filter(p => p.weeklySets.filter(x => x > 0).length >= 3)
-    .filter(p => p.e1rmTrendPct != null && p.e1rmTrendPct <= 0 && p.weeklyTrendPct != null && p.weeklyTrendPct >= 20)
+    .filter((p) => p.pattern !== 'other')
+    .filter((p) => p.weeklySets.filter((x) => x > 0).length >= 3)
+    .filter((p) => p.e1rmTrendPct != null && p.e1rmTrendPct <= 0 && p.weeklyTrendPct != null && p.weeklyTrendPct >= 20)
     .sort((a, b) => (b.weeklyTrendPct as number) - (a.weeklyTrendPct as number))[0];
   if (strengthGap) {
     out.push({
@@ -1590,8 +1842,8 @@ export function buildWorkoutInsights(
   // движений: «жим растёт» и «этот жим растёт» — разные вещи. Четыре сессии —
   // минимум, чтобы говорить о плато, а не о разовой неудаче.
   const stalled = (s.exercises || [])
-    .filter(e => e.e1rmSeries.filter(v => v > 0).length >= 4)
-    .filter(e => e.progressPct == null || e.progressPct <= 0)
+    .filter((e) => e.e1rmSeries.filter((v) => v > 0).length >= 4)
+    .filter((e) => e.progressPct == null || e.progressPct <= 0)
     .sort((a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name))[0];
   if (stalled) {
     out.push({
@@ -1607,16 +1859,16 @@ export function buildWorkoutInsights(
   // итог читают в «Выводах»: сколько подходов не добито и что пропущено.
   if (plan && !plan.empty && plan.setsPct != null && plan.setsPct < 80) {
     const under = plan.rows
-      .filter(r => r.status === 'under')
+      .filter((r) => r.status === 'under')
       .slice(0, 3)
-      .map(r => `${r.name} ${r.actualSets}/${r.plannedSets}`);
+      .map((r) => `${r.name} ${r.actualSets}/${r.plannedSets}`);
     const parts: string[] = [];
     if (under.length) parts.push(`не добито: ${under.join(', ')}`);
     if (plan.skipped.length) parts.push(`пропущено: ${plan.skipped.slice(0, 3).join(', ')}`);
     // Худшее движение говорит, что просело: не «мало подходов вообще», а
     // конкретный паттерн, который стоит добрать в первую очередь.
     const weakest = plan.patterns
-      .filter(p => p.setsDelta < 0 && p.setsPct != null)
+      .filter((p) => p.setsDelta < 0 && p.setsPct != null)
       .sort((a, b) => (a.setsPct as number) - (b.setsPct as number))[0];
     out.push({
       id: 'plan-gap',
@@ -1634,10 +1886,10 @@ export function buildWorkoutInsights(
     const left = Math.max(0, weekPlan.plannedSets - weekPlan.actualSets);
     const done = weekPlan.setsPct >= 100;
     const behind = weekPlan.rows
-      .filter(r => r.plannedSets > 0 && r.actualSets < r.plannedSets)
+      .filter((r) => r.plannedSets > 0 && r.actualSets < r.plannedSets)
       .sort((a, b) => (a.setsPct as number) - (b.setsPct as number))
       .slice(0, 3)
-      .map(r => `${r.label} ${r.actualSets}/${r.plannedSets}`);
+      .map((r) => `${r.label} ${r.actualSets}/${r.plannedSets}`);
     out.push({
       id: 'week-plan',
       tone: done ? 'good' : 'info',
@@ -1652,8 +1904,9 @@ export function buildWorkoutInsights(
   if (comparison && !comparison.empty && comparison.metrics.sets.pct != null) {
     const setsPct = comparison.metrics.sets.pct;
     const tonnagePct = comparison.metrics.tonnage.pct;
-    const dropped = (comparison.muscles || [])
-      .filter(m => m.sets.previous >= 4 && m.sets.pct != null && m.sets.pct <= -20);
+    const dropped = (comparison.muscles || []).filter(
+      (m) => m.sets.previous >= 4 && m.sets.pct != null && m.sets.pct <= -20,
+    );
     if (setsPct <= -20 && (tonnagePct == null || tonnagePct <= -20) && dropped.length >= 2) {
       const worst = dropped
         .slice()
@@ -1664,14 +1917,14 @@ export function buildWorkoutInsights(
         tone: 'info',
         icon: '🌙',
         title: `Похоже на разгрузку: подходов ${signedPct(setsPct)}, просели ${dropped.length} мышц`,
-        detail: `${worst.map(m => `${m.label} ${signedPct(m.sets.pct as number)}`).join(', ')}. Если разгрузка плановая — так и надо; если нет, проверьте пропущенные подходы и урезанное время.`,
+        detail: `${worst.map((m) => `${m.label} ${signedPct(m.sets.pct as number)}`).join(', ')}. Если разгрузка плановая — так и надо; если нет, проверьте пропущенные подходы и урезанное время.`,
       });
     }
   }
 
   if (s.totals.prs > 0) {
     // Не только «сколько рекордов», но и в чём: имя упражнения и новый e1RM.
-    const named = (s.prs || []).slice(0, 3).map(p => `${p.exercise} ${Math.round(p.e1rm)} кг`);
+    const named = (s.prs || []).slice(0, 3).map((p) => `${p.exercise} ${Math.round(p.e1rm)} кг`);
     out.push({
       id: 'prs',
       tone: 'good',
@@ -1690,7 +1943,7 @@ export function buildWorkoutInsights(
     .map((ins, i) => ({ ins, i, p: INSIGHT_PRIORITY[ins.id] ?? 50 }))
     .sort((a, b) => b.p - a.p || a.i - b.i)
     .slice(0, 7)
-    .map(x => x.ins);
+    .map((x) => x.ins);
   return ranked;
 }
 
@@ -1759,7 +2012,7 @@ export function buildSetDetails(workouts: WorkoutLog[]): SetDetailSession[] {
     .slice()
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
 
-  return list.map(w => {
+  return list.map((w) => {
     const exercises: SetDetailExercise[] = [];
     const raw = (Array.isArray(w.exercises) ? w.exercises : []) as LooseExercise[];
     for (const ex of raw) {
@@ -2000,12 +2253,12 @@ export function comparePlanVsActual(
   summary: WorkoutSummary,
 ): PlanVsActual {
   const planned = new Map<string, { name: string; sets: number; tonnage: number }>();
-  (Array.isArray(plan) ? plan : []).forEach(ex => {
+  (Array.isArray(plan) ? plan : []).forEach((ex) => {
     const name = String(ex?.name || '').trim();
     if (!name) return;
     const key = normalizeExerciseName(name);
     const acc = planned.get(key) || { name, sets: 0, tonnage: 0 };
-    (Array.isArray(ex.sets) ? ex.sets : []).forEach(st => {
+    (Array.isArray(ex.sets) ? ex.sets : []).forEach((st) => {
       const weight = num((st as any)?.weight ?? (st as any)?.weightKg);
       const reps = num(st?.reps);
       if (weight <= 0 && reps <= 0) return;
@@ -2016,7 +2269,7 @@ export function comparePlanVsActual(
   });
 
   const actual = new Map<string, { name: string; sets: number; tonnage: number }>();
-  (summary?.exercises || []).forEach(ex => {
+  (summary?.exercises || []).forEach((ex) => {
     const key = normalizeExerciseName(ex.name);
     const acc = actual.get(key) || { name: ex.name, sets: 0, tonnage: 0 };
     acc.sets += ex.sets;
@@ -2070,7 +2323,7 @@ export function comparePlanVsActual(
   // Свод по движениям: 3 подхода жима лёжа и 2 жима гантелей — это один
   // «горизонтальный жим», и недобор по нему виден сразу, без чтения строк.
   const byPattern = new Map<string, { label: string; planned: number; actual: number }>();
-  rows.forEach(r => {
+  rows.forEach((r) => {
     const meta = resolveExerciseMeta({ name: r.name });
     const acc = byPattern.get(meta.pattern) || { label: meta.patternLabel, planned: 0, actual: 0 };
     acc.planned += r.plannedSets;
@@ -2093,7 +2346,7 @@ export function comparePlanVsActual(
   // Те же строки, свёрнутые по мышцам: вопрос «план по груди выполнен?» не
   // решается списком упражнений, если грудь набрана жимом и разводкой.
   const byMuscle = new Map<MuscleKey, { planned: number; actual: number }>();
-  rows.forEach(r => {
+  rows.forEach((r) => {
     const meta = resolveExerciseMeta({ name: r.name });
     const acc = byMuscle.get(meta.muscle) || { planned: 0, actual: 0 };
     acc.planned += r.plannedSets;
@@ -2181,11 +2434,13 @@ export function compareWeekPlanVsActual(
   const days = (Array.isArray(plan) ? plan : []).filter(Boolean);
   const planned = new Map<MuscleKey, number>();
   for (const day of days) {
-    for (const ex of (Array.isArray(day?.exercises) ? day!.exercises! : [])) {
+    for (const ex of Array.isArray(day?.exercises) ? day!.exercises! : []) {
       if (!ex) continue;
       const sets = Array.isArray(ex.targetSets)
         ? ex.targetSets.length
-        : typeof ex.targetSets === 'number' ? Math.max(0, Math.round(ex.targetSets)) : 0;
+        : typeof ex.targetSets === 'number'
+          ? Math.max(0, Math.round(ex.targetSets))
+          : 0;
       if (sets <= 0) continue;
       const meta = resolveExerciseMeta({ exerciseId: ex.exerciseId, name: ex.name, muscleGroup: ex.muscleGroup });
       planned.set(meta.muscle, (planned.get(meta.muscle) || 0) + sets);
@@ -2198,7 +2453,7 @@ export function compareWeekPlanVsActual(
     for (const ex of (Array.isArray(s.exercises) ? s.exercises : []) as LooseExercise[]) {
       if (!ex) continue;
       const sets = (Array.isArray(ex.sets) ? ex.sets : []) as LooseSet[];
-      const n = sets.filter(st => setWeight(st) > 0 || setReps(st) > 0).length;
+      const n = sets.filter((st) => setWeight(st) > 0 || setReps(st) > 0).length;
       if (n <= 0) continue;
       const meta = resolveExerciseMeta(ex as any);
       actual.set(meta.muscle, (actual.get(meta.muscle) || 0) + n);
@@ -2207,7 +2462,7 @@ export function compareWeekPlanVsActual(
 
   const keys = new Set<MuscleKey>([...planned.keys(), ...actual.keys()]);
   const rows: WeekPlanRow[] = Array.from(keys)
-    .map(muscle => {
+    .map((muscle) => {
       const p = planned.get(muscle) || 0;
       const a = actual.get(muscle) || 0;
       return {
@@ -2255,6 +2510,36 @@ export const PLAN_ROW_COLOR: Record<PlanRowStatus, string> = {
 const textInt = (n: number): string => Math.round(n || 0).toLocaleString('ru-RU');
 const textTon = (kg: number): string => (kg >= 1000 ? `${(kg / 1000).toFixed(1)} т` : `${textInt(kg)} кг`);
 
+/** Строки движка с весами в кг → единицы профиля; метрика возвращается как есть. */
+function localizeMetricWeightText(text: string, units: ProfileUnits): string {
+  if (units === 'metric' || !text) return text;
+  const dec = (raw: string) => Number(raw.replace(',', '.'));
+  return text
+    .replace(/(\d+(?:[.,]\d+)?)\s*кг\/мин/g, (_, raw: string) => `${formatWeight(dec(raw), units)}/мин`)
+    .replace(/(\d+(?:[.,]\d+)?)\s*кг/g, (_, raw: string) => formatWeight(dec(raw), units))
+    .replace(
+      /(лучший\s+)(\d+(?:[.,]\d+)?)×(\d+)/g,
+      (_, pre: string, raw: string, reps: string) => `${pre}${formatSetReps(dec(raw), Number(reps), units)}`,
+    );
+}
+
+/** «80×9» из движка → «176.4×9» в империале; метрика и «×9» — как есть. */
+function localizeMetricSetCode(code: string, units: ProfileUnits): string {
+  if (units === 'metric' || !code) return code;
+  const m = code.match(/^(\d+(?:[.,]\d+)?)×(\d+)$/);
+  if (!m) return code;
+  return formatSetReps(Number(m[1].replace(',', '.')), Number(m[2]), units);
+}
+
+/** Футер (например, «Следующая сессия» из плеера) в империале тоже в lb. */
+function localizeMetricFooterLine(line: string, units: ProfileUnits): string {
+  if (units === 'metric' || !line) return line;
+  const withUnits = localizeMetricWeightText(line, units);
+  return withUnits.replace(/(\d+(?:[.,]\d+)?)×(\d+)/g, (_, raw: string, reps: string) =>
+    formatSetReps(Number(raw.replace(',', '.')), Number(reps), units),
+  );
+}
+
 export interface WorkoutReportTextOptions {
   /** Уровень спортсмена — для ориентиров MEV/MAV/MRV. */
   level?: string;
@@ -2286,29 +2571,45 @@ export interface WorkoutReportTextOptions {
  * плеера, чтобы цифры и формулировки не расходились между экранами.
  * Текст самодостаточен: объём с правкой по MEV, сравнение, план и подходы.
  */
-export function buildWorkoutReportText(s: WorkoutSummary, opts: WorkoutReportTextOptions = {}): string {
+export function buildWorkoutReportText(
+  s: WorkoutSummary,
+  opts: WorkoutReportTextOptions = {},
+  units: ProfileUnits = 'metric',
+): string {
   const level = opts.level || 'intermediate';
   // Если экран передал выбор блоков, текст собирается только из них: иначе
   // «Копировать» отдавало бы то, что пользователь спрятал.
   const blocks = Array.isArray(opts.blocks) ? opts.blocks : null;
   const has = (id: ReportBlockId) => blocks == null || blocks.includes(id);
+  const isMetric = units === 'metric';
+  const fmtTonnage = (kg: number): string => (isMetric ? textTon(kg) : formatTonnage(kg, units));
+  /** e1RM/вес без подписи в метрике (прежний формат) и с lb в империале. */
+  const fmtE1rmValue = (kg: number): string => (isMetric ? `${kg}` : formatWeight(kg, units));
+  const fmtSet = (weight: number, reps: number): string =>
+    isMetric ? `${weight}×${reps}` : formatSetReps(weight, reps, units);
+  /** Плотность: в метрике прежний формат (сырой/округлённый кг/мин), в империале — lb/мин. */
+  const fmtDensity = (kgPerMin: number, rounded = false): string =>
+    isMetric
+      ? `${rounded ? Math.round(kgPerMin) : kgPerMin} ${weightUnitLabel(units)}/мин`
+      : `${formatWeight(kgPerMin, units)}/мин`;
   const lines: string[] = [];
   lines.push(opts.header || `📊 Отчёт: ${formatSummaryPeriod(s)}`);
   if (has('totals')) {
     lines.push(`Тренировок: ${s.totals.sessions} · подходов: ${s.totals.sets} · повторов: ${s.totals.reps}`);
     // Время не записано — это не «0 минут»: плотность без времени не считается.
-    const timePart = s.totals.durationMin > 0
-      ? ` · время: ${s.totals.durationMin} мин · плотность: ${s.totals.densityKgPerMin} кг/мин`
-      : ' · время не записано';
-    lines.push(`Тоннаж: ${textTon(s.totals.tonnageKg)}${timePart}`);
+    const timePart =
+      s.totals.durationMin > 0
+        ? ` · время: ${s.totals.durationMin} мин · плотность: ${fmtDensity(s.totals.densityKgPerMin)}`
+        : ' · время не записано';
+    lines.push(`Тоннаж: ${fmtTonnage(s.totals.tonnageKg)}${timePart}`);
     if (s.totals.avgIntensityPct != null) {
       lines.push(`Средняя интенсивность: ${s.totals.avgIntensityPct}% от e1RM`);
     }
     if (s.totals.rirLoggedSets > 0) {
       const hardShare = Math.round((s.totals.nearFailureSets / s.totals.rirLoggedSets) * 100);
       lines.push(
-        `RIR ≤ 2: ${s.totals.nearFailureSets} из ${s.totals.rirLoggedSets} подходов (${hardShare}%)`
-        + `${s.totals.avgRIR != null ? ` · средний RIR ${s.totals.avgRIR}` : ''}`,
+        `RIR ≤ 2: ${s.totals.nearFailureSets} из ${s.totals.rirLoggedSets} подходов (${hardShare}%)` +
+          `${s.totals.avgRIR != null ? ` · средний RIR ${s.totals.avgRIR}` : ''}`,
       );
     }
   }
@@ -2320,7 +2621,7 @@ export function buildWorkoutReportText(s: WorkoutSummary, opts: WorkoutReportTex
   if (has('muscles')) {
     lines.push('');
     lines.push('По мышцам:');
-    s.muscles.forEach(m => {
+    s.muscles.forEach((m) => {
       const weekly = Math.round(m.sets / weeksCount);
       const trend = m.weeklyTrendPct != null ? ` (${signedPct(m.weeklyTrendPct)} к первой неделе)` : '';
       const adv = volumeAdvice(muscleLandmarksFor(m.muscle, weekly, level), perWeek);
@@ -2330,25 +2631,27 @@ export function buildWorkoutReportText(s: WorkoutSummary, opts: WorkoutReportTex
       const freq = perWeek && m.frequencyPerWeek > 0 ? ` · ${m.frequencyPerWeek}×/нед` : '';
       const mz = dominantRepZone(m.repZones);
       const zone = mz ? ` · зона ${mz.label} (${mz.pct}%)` : '';
-      lines.push(`  ${m.label}: ${m.sets} подх · ${weekly} ${weeklyUnit}${freq}${trend}${adv ? ` · ${adv.chip}` : ''} · ${textTon(m.tonnageKg)} · доля ${m.sharePct}% тоннажа · ${setsShare}% подходов${zone}`);
+      lines.push(
+        `  ${m.label}: ${m.sets} подх · ${weekly} ${weeklyUnit}${freq}${trend}${adv ? ` · ${adv.chip}` : ''} · ${fmtTonnage(m.tonnageKg)} · доля ${m.sharePct}% тоннажа · ${setsShare}% подходов${zone}`,
+      );
     });
   }
 
   if (has('exercises')) {
     lines.push('');
     lines.push('По упражнениям:');
-    s.exercises.forEach(e => {
+    s.exercises.forEach((e) => {
       // Подходы по неделям — ответ на «растёт упражнение или выполняется
       // формально»; перерыв в шкале виден нулём.
-      const weeks = e.weeklySets.filter(v => v > 0).length > 1 ? ` · подх по неделям ${e.weeklySets.join('·')}` : '';
+      const weeks = e.weeklySets.filter((v) => v > 0).length > 1 ? ` · подх по неделям ${e.weeklySets.join('·')}` : '';
       const weeksTrend = e.weeklyTrendPct != null ? ` (${signedPct(e.weeklyTrendPct)} к первой неделе)` : '';
       const dz = dominantRepZone(e.repZones);
       const zone = dz ? ` · зона ${dz.label} (${dz.pct}%)` : '';
       // У подхода со своим весом e1RM нет — не печатаем «(e1RM 0)» как факт.
-      const bestSet = e.topSetWeight > 0 ? `${e.topSetWeight}×${e.topSetReps}` : `×${e.bestReps}`;
-      const e1rmPart = e.bestE1RM > 0 ? ` (e1RM ${e.bestE1RM})` : '';
+      const bestSet = e.topSetWeight > 0 ? fmtSet(e.topSetWeight, e.topSetReps) : `×${e.bestReps}`;
+      const e1rmPart = e.bestE1RM > 0 ? ` (e1RM ${fmtE1rmValue(e.bestE1RM)})` : '';
       lines.push(
-        `  ${e.name}: ${e.sets}×${e.avgRepsPerSet} · ${textTon(e.tonnageKg)} · лучший ${bestSet}${e1rmPart}${e.avgIntensityPct != null ? ` · инт. ${e.avgIntensityPct}%` : ''}${weeks}${weeksTrend}${zone}`,
+        `  ${e.name}: ${e.sets}×${e.avgRepsPerSet} · ${fmtTonnage(e.tonnageKg)} · лучший ${bestSet}${e1rmPart}${e.avgIntensityPct != null ? ` · инт. ${e.avgIntensityPct}%` : ''}${weeks}${weeksTrend}${zone}`,
       );
     });
   }
@@ -2356,27 +2659,31 @@ export function buildWorkoutReportText(s: WorkoutSummary, opts: WorkoutReportTex
   if (has('movement') && s.patterns.length) {
     lines.push('');
     lines.push('Движения:');
-    s.patterns.forEach(p => {
+    s.patterns.forEach((p) => {
       const trend = p.weeklyTrendPct != null ? ` (${signedPct(p.weeklyTrendPct)} к первой неделе)` : '';
-      const strength = p.bestE1RM > 0
-        ? ` · e1RM ${p.bestE1RM}${p.e1rmTrendPct != null && p.e1rmTrendPct !== 0 ? ` (${signedPct(p.e1rmTrendPct)} к первой неделе)` : ''}`
-        : '';
+      const strength =
+        p.bestE1RM > 0
+          ? ` · e1RM ${fmtE1rmValue(p.bestE1RM)}${p.e1rmTrendPct != null && p.e1rmTrendPct !== 0 ? ` (${signedPct(p.e1rmTrendPct)} к первой неделе)` : ''}`
+          : '';
       const rz = p.repZones;
       const rzTotal = (rz?.strength || 0) + (rz?.hypertrophy || 0) + (rz?.endurance || 0);
-      const zoneLine = rzTotal > 0
-        ? ` · повторы 1–5: ${Math.round((rz.strength / rzTotal) * 100)}%, 6–12: ${Math.round((rz.hypertrophy / rzTotal) * 100)}%, 13+: ${Math.round((rz.endurance / rzTotal) * 100)}%`
-        : '';
-      lines.push(`  ${p.label}: ${p.sets} подх · ${p.reps} повт · ${textTon(p.tonnageKg)} · ${p.setsSharePct}% подходов${strength}${trend}${zoneLine}`);
+      const zoneLine =
+        rzTotal > 0
+          ? ` · повторы 1–5: ${Math.round((rz.strength / rzTotal) * 100)}%, 6–12: ${Math.round((rz.hypertrophy / rzTotal) * 100)}%, 13+: ${Math.round((rz.endurance / rzTotal) * 100)}%`
+          : '';
+      lines.push(
+        `  ${p.label}: ${p.sets} подх · ${p.reps} повт · ${fmtTonnage(p.tonnageKg)} · ${p.setsSharePct}% подходов${strength}${trend}${zoneLine}`,
+      );
     });
   }
 
   if (has('sessions') && s.weeks.length > 1) {
     lines.push('');
     lines.push('По неделям:');
-    s.weeks.forEach(w => {
+    s.weeks.forEach((w) => {
       const wz = dominantRepZone(w.repZones);
       lines.push(
-        `  ${w.label}: ${w.sessions} трен.${w.durationMin > 0 ? ` · ${w.durationMin} мин` : ''} · ${w.sets} подх · КПШ ${w.reps} · ${textTon(w.tonnageKg)}${w.densityKgPerMin > 0 ? ` · ${Math.round(w.densityKgPerMin)} кг/мин` : ''}${wz ? ` · зона ${wz.label} ${wz.pct}%` : ''}`,
+        `  ${w.label}: ${w.sessions} трен.${w.durationMin > 0 ? ` · ${w.durationMin} мин` : ''} · ${w.sets} подх · КПШ ${w.reps} · ${fmtTonnage(w.tonnageKg)}${w.densityKgPerMin > 0 ? ` · ${fmtDensity(w.densityKgPerMin, true)}` : ''}${wz ? ` · зона ${wz.label} ${wz.pct}%` : ''}`,
       );
     });
   }
@@ -2386,53 +2693,73 @@ export function buildWorkoutReportText(s: WorkoutSummary, opts: WorkoutReportTex
     // четверг»: недели и мышцы есть, самих сессий нет.
     lines.push('');
     lines.push('По тренировкам:');
-    s.sessions.slice().reverse().forEach(x => {
-      const week = x.weekNumber != null ? ` · нед. ${x.weekNumber}` : '';
-      lines.push(
-        `  ${x.date}${week} · ${x.split} · ${x.sets} подх · КПШ ${x.reps} · ${textTon(x.tonnageKg)}`
-        + `${x.durationMin > 0 ? ` · ${x.durationMin} мин` : ''}`
-        + `${x.density > 0 ? ` · ${Math.round(x.density)} кг/мин` : ''}`
-        + `${x.prs > 0 ? ` · рекордов ${x.prs}` : ''}`,
-      );
-    });
+    s.sessions
+      .slice()
+      .reverse()
+      .forEach((x) => {
+        const week = x.weekNumber != null ? ` · нед. ${x.weekNumber}` : '';
+        lines.push(
+          `  ${x.date}${week} · ${x.split} · ${x.sets} подх · КПШ ${x.reps} · ${fmtTonnage(x.tonnageKg)}` +
+            `${x.durationMin > 0 ? ` · ${x.durationMin} мин` : ''}` +
+            `${x.density > 0 ? ` · ${fmtDensity(x.density, true)}` : ''}` +
+            `${x.prs > 0 ? ` · рекордов ${x.prs}` : ''}`,
+        );
+      });
   }
 
   if (has('plan') && opts.plan && !opts.plan.empty) {
     const pva = opts.plan;
     lines.push('');
-    lines.push(`План: ${pva.plannedSets} подх · факт: ${pva.actualSets} подх${pva.setsPct != null ? ` (${pva.setsPct}%)` : ''} · ${textTon(pva.plannedTonnageKg)} → ${textTon(pva.actualTonnageKg)}`);
-    pva.rows.forEach(r => {
+    lines.push(
+      `План: ${pva.plannedSets} подх · факт: ${pva.actualSets} подх${pva.setsPct != null ? ` (${pva.setsPct}%)` : ''} · ${fmtTonnage(pva.plannedTonnageKg)} → ${fmtTonnage(pva.actualTonnageKg)}`,
+    );
+    pva.rows.forEach((r) => {
       if (r.status === 'done') return;
-      const tone = r.status === 'unplanned' ? 'не по плану' : r.status === 'skipped' ? 'пропущено' : r.status === 'over' ? 'сверх плана' : 'не добито';
+      const tone =
+        r.status === 'unplanned'
+          ? 'не по плану'
+          : r.status === 'skipped'
+            ? 'пропущено'
+            : r.status === 'over'
+              ? 'сверх плана'
+              : 'не добито';
       lines.push(`  ${r.name}: план ${r.plannedSets} → факт ${r.actualSets} (${tone})`);
     });
-    const movedPatterns = pva.patterns.filter(p => p.setsDelta !== 0).slice(0, 5);
+    const movedPatterns = pva.patterns.filter((p) => p.setsDelta !== 0).slice(0, 5);
     if (movedPatterns.length) {
       lines.push('  По движениям:');
-      movedPatterns.forEach(p => lines.push(
-        `    ${p.label}: ${p.plannedSets} → ${p.actualSets} подх${p.setsPct != null ? ` (${p.setsPct}%)` : ' (не по плану)'}`,
-      ));
+      movedPatterns.forEach((p) =>
+        lines.push(
+          `    ${p.label}: ${p.plannedSets} → ${p.actualSets} подх${p.setsPct != null ? ` (${p.setsPct}%)` : ' (не по плану)'}`,
+        ),
+      );
     }
-    const movedMuscles = pva.muscles.filter(m => m.setsDelta !== 0).slice(0, 6);
+    const movedMuscles = pva.muscles.filter((m) => m.setsDelta !== 0).slice(0, 6);
     if (movedMuscles.length) {
       lines.push('  По мышцам:');
-      movedMuscles.forEach(m => lines.push(
-        `    ${m.label}: ${m.plannedSets} → ${m.actualSets} подх${m.setsPct != null ? ` (${m.setsPct}%)` : ' (не по плану)'}`,
-      ));
+      movedMuscles.forEach((m) =>
+        lines.push(
+          `    ${m.label}: ${m.plannedSets} → ${m.actualSets} подх${m.setsPct != null ? ` (${m.setsPct}%)` : ' (не по плану)'}`,
+        ),
+      );
     }
   }
 
   if (has('weekplan') && opts.weekPlan && !opts.weekPlan.empty) {
     const wp = opts.weekPlan;
     lines.push('');
-    lines.push(`План недели: ${wp.actualSets} из ${wp.plannedSets} подх${wp.setsPct != null ? ` (${wp.setsPct}%)` : ''} · ${wp.plannedDays} дн. плана · ${wp.actualSessions} трен.`);
-    wp.rows.forEach(r => {
+    lines.push(
+      `План недели: ${wp.actualSets} из ${wp.plannedSets} подх${wp.setsPct != null ? ` (${wp.setsPct}%)` : ''} · ${wp.plannedDays} дн. плана · ${wp.actualSessions} трен.`,
+    );
+    wp.rows.forEach((r) => {
       if (r.plannedSets === 0) {
         lines.push(`  ${r.label}: сверх плана ${r.actualSets} подх`);
         return;
       }
       const tone = r.setsDelta === 0 ? 'ровно' : r.setsDelta > 0 ? `+${r.setsDelta}` : `${r.setsDelta}`;
-      lines.push(`  ${r.label}: план ${r.plannedSets} → факт ${r.actualSets} (${tone}${r.setsPct != null ? `, ${r.setsPct}%` : ''})`);
+      lines.push(
+        `  ${r.label}: план ${r.plannedSets} → факт ${r.actualSets} (${tone}${r.setsPct != null ? `, ${r.setsPct}%` : ''})`,
+      );
     });
   }
 
@@ -2441,7 +2768,11 @@ export function buildWorkoutReportText(s: WorkoutSummary, opts: WorkoutReportTex
     if (insights.length) {
       lines.push('');
       lines.push('Выводы:');
-      insights.forEach(ins => lines.push(`  ${ins.icon} ${ins.title} — ${ins.detail}`));
+      insights.forEach((ins) =>
+        lines.push(
+          `  ${ins.icon} ${localizeMetricWeightText(ins.title, units)} — ${localizeMetricWeightText(ins.detail, units)}`,
+        ),
+      );
     }
   }
 
@@ -2457,7 +2788,9 @@ export function buildWorkoutReportText(s: WorkoutSummary, opts: WorkoutReportTex
       // Знак ставим сами: textTon берёт модуль, иначе спад печатался бы кг.
       const tn = cmp.metrics.tonnage;
       const tnSign = tn.delta > 0 ? '+' : tn.delta < 0 ? '-' : '';
-      lines.push(`  Тоннаж: ${textTon(tn.current)}, ${tnSign}${textTon(Math.abs(tn.delta))}${tn.pct != null ? ` (${tn.pct > 0 ? '+' : ''}${tn.pct}%)` : ''}`);
+      lines.push(
+        `  Тоннаж: ${fmtTonnage(tn.current)}, ${tnSign}${fmtTonnage(Math.abs(tn.delta))}${tn.pct != null ? ` (${tn.pct > 0 ? '+' : ''}${tn.pct}%)` : ''}`,
+      );
       lines.push(`  Подходы: ${cmp.metrics.sets.current}, ${fmtDelta(cmp.metrics.sets)}`);
       lines.push(`  Повторы: ${cmp.metrics.reps.current}, ${fmtDelta(cmp.metrics.reps)}`);
       if (cmp.metrics.duration.previous > 0) {
@@ -2470,49 +2803,73 @@ export function buildWorkoutReportText(s: WorkoutSummary, opts: WorkoutReportTex
       }
       if (cmp.metrics.intensity) {
         const it = cmp.metrics.intensity;
-        lines.push(`  Интенсивность: ${fmtDec1(it.current)}% от e1RM, ${it.delta > 0 ? '+' : ''}${fmtDec1(it.delta)} п.п.`);
+        lines.push(
+          `  Интенсивность: ${fmtDec1(it.current)}% от e1RM, ${it.delta > 0 ? '+' : ''}${fmtDec1(it.delta)} п.п.`,
+        );
       }
       if (cmp.metrics.strengthShare) {
         const s = cmp.metrics.strengthShare;
-        lines.push(`  Силовая работа: ${fmtDec1(s.current)}% подходов в 1–5, ${s.delta > 0 ? '+' : ''}${fmtDec1(s.delta)} п.п.`);
+        lines.push(
+          `  Силовая работа: ${fmtDec1(s.current)}% подходов в 1–5, ${s.delta > 0 ? '+' : ''}${fmtDec1(s.delta)} п.п.`,
+        );
         const shift = zoneShiftNote(s);
         if (shift) lines.push(`  Зона повторов: ${shift}`);
       }
-      const muscleRows = cmp.muscles.filter(m => m.sets.previous + m.sets.current > 0);
-      const grown = muscleRows.filter(m => m.sets.delta > 0).length;
-      const fallen = muscleRows.filter(m => m.sets.delta < 0).length;
+      const muscleRows = cmp.muscles.filter((m) => m.sets.previous + m.sets.current > 0);
+      const grown = muscleRows.filter((m) => m.sets.delta > 0).length;
+      const fallen = muscleRows.filter((m) => m.sets.delta < 0).length;
       if (muscleRows.length) {
-        lines.push(`  Подходы по мышцам: выросло ${grown}, просело ${fallen}, без изменений ${muscleRows.length - grown - fallen}`);
+        lines.push(
+          `  Подходы по мышцам: выросло ${grown}, просело ${fallen}, без изменений ${muscleRows.length - grown - fallen}`,
+        );
       }
-      const movedMuscles = cmp.muscles.filter(m => m.sets.delta !== 0).slice(0, 5);
+      const movedMuscles = cmp.muscles.filter((m) => m.sets.delta !== 0).slice(0, 5);
       if (movedMuscles.length) {
         lines.push('  Мышцы:');
-        movedMuscles.forEach(m => lines.push(`    ${m.label}: ${m.sets.previous} → ${m.sets.current} подх. (${signed(m.sets.delta)})`));
+        movedMuscles.forEach((m) =>
+          lines.push(`    ${m.label}: ${m.sets.previous} → ${m.sets.current} подх. (${signed(m.sets.delta)})`),
+        );
       }
-      const patternRows = cmp.patterns.filter(p => p.sets.previous + p.sets.current > 0);
-      const grownPatterns = patternRows.filter(p => p.sets.delta > 0).length;
-      const fallenPatterns = patternRows.filter(p => p.sets.delta < 0).length;
+      const patternRows = cmp.patterns.filter((p) => p.sets.previous + p.sets.current > 0);
+      const grownPatterns = patternRows.filter((p) => p.sets.delta > 0).length;
+      const fallenPatterns = patternRows.filter((p) => p.sets.delta < 0).length;
       if (patternRows.length) {
-        lines.push(`  Подходы по движениям: выросло ${grownPatterns}, просело ${fallenPatterns}, без изменений ${patternRows.length - grownPatterns - fallenPatterns}`);
+        lines.push(
+          `  Подходы по движениям: выросло ${grownPatterns}, просело ${fallenPatterns}, без изменений ${patternRows.length - grownPatterns - fallenPatterns}`,
+        );
       }
-      const movedPatterns = cmp.patterns.filter(p => p.sets.delta !== 0).slice(0, 5);
+      const movedPatterns = cmp.patterns.filter((p) => p.sets.delta !== 0).slice(0, 5);
       if (movedPatterns.length) {
         lines.push('  Движения:');
-        movedPatterns.forEach(p => lines.push(`    ${p.label}: ${p.sets.previous} → ${p.sets.current} подх. (${signed(p.sets.delta)})`));
+        movedPatterns.forEach((p) =>
+          lines.push(`    ${p.label}: ${p.sets.previous} → ${p.sets.current} подх. (${signed(p.sets.delta)})`),
+        );
       }
-      const movedSets = cmp.exercises.filter(e => e.sets.delta !== 0).slice(0, 5);
+      const movedSets = cmp.exercises.filter((e) => e.sets.delta !== 0).slice(0, 5);
       if (movedSets.length) {
         lines.push('  Подходы по упражнениям:');
-        movedSets.forEach(e => lines.push(`    ${e.name}: ${e.sets.previous} → ${e.sets.current} подх. (${signed(e.sets.delta)})`));
+        movedSets.forEach((e) =>
+          lines.push(`    ${e.name}: ${e.sets.previous} → ${e.sets.current} подх. (${signed(e.sets.delta)})`),
+        );
       }
-      const movedE1rm = cmp.exercises.filter(e => e.e1rm.current > 0 && e.e1rm.delta !== 0).slice(0, 5);
+      const movedE1rm = cmp.exercises.filter((e) => e.e1rm.current > 0 && e.e1rm.delta !== 0).slice(0, 5);
       if (movedE1rm.length) {
         lines.push('  e1RM по упражнениям:');
-        movedE1rm.forEach(e => lines.push(
-          e.e1rm.previous > 0
-            ? `    ${e.name}: ${e.e1rm.previous} → ${e.e1rm.current} кг (${signed(e.e1rm.delta)})`
-            : `    ${e.name}: новое · ${e.e1rm.current} кг`,
-        ));
+        movedE1rm.forEach((e) => {
+          if (isMetric) {
+            lines.push(
+              e.e1rm.previous > 0
+                ? `    ${e.name}: ${e.e1rm.previous} → ${e.e1rm.current} кг (${signed(e.e1rm.delta)})`
+                : `    ${e.name}: новое · ${e.e1rm.current} кг`,
+            );
+            return;
+          }
+          lines.push(
+            e.e1rm.previous > 0
+              ? `    ${e.name}: ${formatWeight(e.e1rm.previous, units)} → ${formatWeight(e.e1rm.current, units)} (${e.e1rm.delta > 0 ? '+' : ''}${formatWeight(e.e1rm.delta, units)})`
+              : `    ${e.name}: новое · ${formatWeight(e.e1rm.current, units)}`,
+          );
+        });
       }
     }
   }
@@ -2523,9 +2880,9 @@ export function buildWorkoutReportText(s: WorkoutSummary, opts: WorkoutReportTex
     if (zoneTotal > 0) {
       const zonePct = (n: number) => Math.round((n / zoneTotal) * 100);
       lines.push(
-        `Зоны повторов: 1–5 — ${zones.strength} подх. (${zonePct(zones.strength)}%), `
-        + `6–12 — ${zones.hypertrophy} (${zonePct(zones.hypertrophy)}%), `
-        + `13+ — ${zones.endurance} (${zonePct(zones.endurance)}%)`,
+        `Зоны повторов: 1–5 — ${zones.strength} подх. (${zonePct(zones.strength)}%), ` +
+          `6–12 — ${zones.hypertrophy} (${zonePct(zones.hypertrophy)}%), ` +
+          `13+ — ${zones.endurance} (${zonePct(zones.endurance)}%)`,
       );
     }
 
@@ -2539,14 +2896,20 @@ export function buildWorkoutReportText(s: WorkoutSummary, opts: WorkoutReportTex
     if (details.length) {
       lines.push('');
       lines.push('Подходы:');
-      details.forEach(session => {
-        lines.push(`  ${session.date} · ${session.split} · ${textTon(session.tonnageKg)}`);
-        session.exercises.forEach(ex => {
+      details.forEach((session) => {
+        lines.push(`  ${session.date} · ${session.split} · ${fmtTonnage(session.tonnageKg)}`);
+        session.exercises.forEach((ex) => {
           const sets = ex.sets
-            .map(st => {
+            .map((st) => {
               // `@—` вместо `@0`: ноль-заполнитель не должен читаться как «до отказа».
-              const rirText = st.rirMissing ? '@—' : st.rir != null ? `@${st.rir}` : st.rpe != null && st.rpe > 0 ? `@${st.rpe}RPE` : '';
-              const base = `${st.weight > 0 ? `${st.weight}×${st.reps}` : `×${st.reps}`}${rirText}`;
+              const rirText = st.rirMissing
+                ? '@—'
+                : st.rir != null
+                  ? `@${st.rir}`
+                  : st.rpe != null && st.rpe > 0
+                    ? `@${st.rpe}RPE`
+                    : '';
+              const base = `${st.weight > 0 ? fmtSet(st.weight, st.reps) : `×${st.reps}`}${rirText}`;
               return st.pct1RM != null ? `${base} (${st.pct1RM}%)` : base;
             })
             .join(', ');
@@ -2563,15 +2926,18 @@ export function buildWorkoutReportText(s: WorkoutSummary, opts: WorkoutReportTex
     if (nextPlan.length) {
       lines.push('');
       lines.push('Следующая сессия:');
-      nextPlan.forEach(it => {
-        lines.push(`  ${it.kind === 'deload' ? '📉' : '📈'} ${it.name}: ${it.from} → ${it.to} (${it.note})`);
+      nextPlan.forEach((it) => {
+        const from = localizeMetricSetCode(it.from, units);
+        const to = localizeMetricSetCode(it.to, units);
+        const note = localizeMetricWeightText(it.note, units);
+        lines.push(`  ${it.kind === 'deload' ? '📉' : '📈'} ${it.name}: ${from} → ${to} (${note})`);
       });
     }
   }
 
   if (opts.footer && opts.footer.length > 0) {
     lines.push('');
-    lines.push(...opts.footer);
+    lines.push(...opts.footer.map((line) => localizeMetricFooterLine(line, units)));
   }
 
   return lines.join('\n');

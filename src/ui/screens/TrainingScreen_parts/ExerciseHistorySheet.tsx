@@ -9,6 +9,7 @@ import { epley1RM } from '../../../engines/e1rm';
 import { exerciseMatchScore } from '../../../engines/exercise-aliases';
 import { Sparkline } from './Sparkline';
 import { ACCENT, diaryCard, diaryStyles } from './diary-tokens';
+import { formatTonnage, formatWeight, getProfileUnits } from '../../../core/profile-units';
 
 export interface ExerciseHistorySheetProps {
   /** Название упражнения; null/пусто — лист закрыт. */
@@ -35,10 +36,6 @@ interface ExSessionRow {
 }
 
 const fmtInt = (n: number): string => Math.round(n || 0).toLocaleString('ru-RU');
-const fmtKg = (n: number): string => {
-  const v = Math.round((Number(n) || 0) * 10) / 10;
-  return `${v.toLocaleString('ru-RU')} кг`;
-};
 const fmtDay = (iso: string): string => {
   const d = new Date(`${String(iso || '').slice(0, 10)}T00:00:00`);
   return Number.isNaN(d.getTime())
@@ -118,6 +115,8 @@ export const ExerciseHistorySheet: React.FC<ExerciseHistorySheetProps> = ({
 }) => {
   const name = String(exerciseName || '').trim();
   const open = !!name;
+  // Канон данных — кг; показываем в единицах профиля (getProfileUnits безопасен без window/localStorage).
+  const units = getProfileUnits();
   const rows = useMemo(() => (open ? buildExerciseHistory(historyWorkouts, name) : []), [open, name, historyWorkouts]);
 
   useEffect(() => {
@@ -220,13 +219,13 @@ export const ExerciseHistorySheet: React.FC<ExerciseHistorySheetProps> = ({
               <div style={diaryCard}>
                 <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.75)' }}>Лучший e1RM</div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: ACCENT, fontVariantNumeric: 'tabular-nums' }}>
-                  {bestEverE1rm > 0 ? `${bestEverE1rm.toLocaleString('ru-RU')} кг` : '—'}
+                  {bestEverE1rm > 0 ? formatWeight(bestEverE1rm, units) : '—'}
                 </div>
               </div>
               <div style={diaryCard}>
                 <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.75)' }}>Макс. вес</div>
                 <div style={{ fontSize: 15, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
-                  {bestEverWeight > 0 ? fmtKg(bestEverWeight) : 'свой вес'}
+                  {bestEverWeight > 0 ? formatWeight(bestEverWeight, units) : 'свой вес'}
                 </div>
               </div>
               <div style={diaryCard}>
@@ -244,7 +243,7 @@ export const ExerciseHistorySheet: React.FC<ExerciseHistorySheetProps> = ({
                 >
                   <span style={{ ...diaryStyles.label, marginBottom: 0 }}>e1RM по сессиям</span>
                   <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.8)', fontVariantNumeric: 'tabular-nums' }}>
-                    {series[0].toLocaleString('ru-RU')} → {series[series.length - 1].toLocaleString('ru-RU')} кг
+                    {formatWeight(series[0], units)} → {formatWeight(series[series.length - 1], units)}
                   </span>
                 </div>
                 <Sparkline data={series} width={300} height={44} color={ACCENT} />
@@ -281,16 +280,16 @@ export const ExerciseHistorySheet: React.FC<ExerciseHistorySheetProps> = ({
                           textOverflow: 'ellipsis',
                         }}
                       >
-                        {fmtKg(r.topWeight)} × {r.topReps}
+                        {formatWeight(r.topWeight, units)} × {r.topReps}
                         {r.topE1rm > 0 ? (
                           <span style={{ opacity: 0.7, fontWeight: 500 }}>
                             {' '}
-                            · e1RM {r.topE1rm.toLocaleString('ru-RU')}
+                            · e1RM {formatWeight(r.topE1rm, units)}
                           </span>
                         ) : null}
                       </div>
                       <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)' }}>
-                        {r.sets} подх. · {fmtInt(r.volumeKg)} кг · {r.split}
+                        {r.sets} подх. · {formatTonnage(r.volumeKg, units)} · {r.split}
                       </div>
                     </div>
                     <div

@@ -57,6 +57,7 @@
     <string name="widget_summary_sessions_goal">%1$d/%2$d</string>
     <string name="widget_summary_volume_kg">%1$s кг</string>
     <string name="widget_summary_volume_t">%1$s т</string>
+    <string name="widget_summary_volume_lb">%1$s lb</string>
 
     <!-- Дельта к прошлому окну -->
     <string name="widget_summary_delta_up">+%1$d%% к прошлому</string>
@@ -87,8 +88,10 @@
     <string name="widget_summary_rec_last_label">последний</string>
     <string name="widget_summary_rec_dash">—</string>
     <string name="widget_summary_rec_kg">%1$s кг</string>
+    <string name="widget_summary_rec_lb">%1$s lb</string>
     <string name="widget_summary_rec_last_fmt">%1$s · %2$s</string>
     <string name="widget_summary_rec_delta_fmt">%1$s кг за 4 нед</string>
+    <string name="widget_summary_rec_delta_lb">%1$s lb за 4 нед</string>
     <string name="widget_summary_rec_no_base">нет базы</string>
     <string name="widget_summary_record_cd">Рекорд: %1$s, e1RM %2$s, лучший %3$s, последний %4$s, %5$s</string>
 
@@ -99,6 +102,11 @@
     <string name="widget_summary_cfg_title_streak">Настройка виджета «Серия»</string>
     <string name="widget_summary_cfg_metric">Метрика</string>
     <string name="widget_summary_cfg_period">Период</string>
+    <string name="widget_summary_cfg_theme">Тема</string>
+    <string name="widget_summary_theme_system">Система</string>
+    <string name="widget_summary_theme_dark">Тёмная</string>
+    <string name="widget_summary_theme_light">Светлая</string>
+    <string name="widget_summary_cfg_theme_cd">Тема: %1$s</string>
     <string name="widget_summary_cfg_exercise">Упражнение</string>
     <string name="widget_summary_cfg_exercise_empty">Пока нет данных об упражнениях — запишите первую тренировку, затем вернитесь к настройке виджета.</string>
     <string name="widget_summary_cfg_streak_hint">Цель тренировок в неделю берётся из профиля приложения. Серия считается по неделям с выполненной целью; дни отдыха её не обнуляют.</string>

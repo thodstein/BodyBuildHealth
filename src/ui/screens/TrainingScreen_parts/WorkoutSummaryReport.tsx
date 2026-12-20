@@ -13,6 +13,17 @@
 import React from 'react';
 import type { WorkoutLog } from '../../../core/types';
 import {
+  formatSetReps,
+  formatTonnage,
+  formatWeight,
+  formatWeightDelta,
+  getProfileUnits,
+  weightNumber,
+  weightToDisplay,
+  weightUnitLabel,
+  type ProfileUnits,
+} from '../../../core/profile-units';
+import {
   buildWorkoutSummary,
   buildWorkoutInsights,
   buildSetDetails,
@@ -65,7 +76,28 @@ const CARD: React.CSSProperties = {
 };
 
 const fmtInt = (n: number) => Math.round(n || 0).toLocaleString('ru-RU');
-const fmtTon = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toFixed(1)} т` : `${fmtInt(kg)} кг`);
+const fmtTon = (kg: number, units: ProfileUnits) => formatTonnage(kg, units);
+const fmtDensity = (kgPerMin: number, units: ProfileUnits): string =>
+  `${fmtInt(weightToDisplay(kgPerMin, units))} ${weightUnitLabel(units)}/мин`;
+/** Строки движка с весами в кг → lb для имперского профиля; метрика без изменений. */
+function localizeMetricText(text: string, units: ProfileUnits): string {
+  if (units === 'metric' || !text) return text;
+  const dec = (raw: string) => Number(raw.replace(',', '.'));
+  return text
+    .replace(/(\d+(?:[.,]\d+)?)\s*кг\/мин/g, (_, raw: string) => `${weightToDisplay(dec(raw), 'imperial')} lb/мин`)
+    .replace(/(\d+(?:[.,]\d+)?)\s*кг/g, (_, raw: string) => `${weightToDisplay(dec(raw), 'imperial')} lb`)
+    .replace(
+      /(лучший\s+)(\d+(?:[.,]\d+)?)×(\d+)/g,
+      (_, pre: string, raw: string, reps: string) => `${pre}${weightNumber(dec(raw), 'imperial')}×${reps}`,
+    );
+}
+/** «80×9» из движка → «176.4×9» в империале; «×9» и метрика — как есть. */
+function localizeSetCode(code: string, units: ProfileUnits): string {
+  if (units === 'metric' || !code) return code;
+  const m = code.match(/^(\d+(?:[.,]\d+)?)×(\d+)$/);
+  if (!m) return code;
+  return `${weightNumber(Number(m[1].replace(',', '.')), 'imperial')}×${m[2]}`;
+}
 const LEVEL_RU: Record<string, string> = {
   beginner: 'новичок',
   intermediate: 'средний',
@@ -415,13 +447,34 @@ const DeltaChip: React.FC<{
   decimals?: boolean;
   deltaSuffix?: string;
   tonnage?: boolean;
-}> = ({ label, d, unit, neutral = false, decimals = false, deltaSuffix, tonnage = false }) => {
+  /** Значения в кг (плотность): в империале пересчитываются в lb. */
+  kgValues?: boolean;
+  units?: ProfileUnits;
+}> = ({
+  label,
+  d,
+  unit,
+  neutral = false,
+  decimals = false,
+  deltaSuffix,
+  tonnage = false,
+  kgValues = false,
+  units = 'metric',
+}) => {
   const color = d.delta === 0 || neutral ? 'rgba(255,255,255,0.7)' : d.delta > 0 ? '#22c55e' : '#ef4444';
-  // Тоннаж печатаем тем же fmtTon, что и в плитках «Общего»: в одном отчёте
+  // Тоннаж печатаем тем же formatTonnage, что и в плитках «Общего»: в одном отчёте
   // «1.2 т» и «1 200 кг» рядом — это разные цифры на глаз. Знак ставим сами:
-  // fmtTon берёт модуль, иначе спад на 1 920 кг печатался бы килограммами.
+  // formatTonnage берёт модуль, иначе спад на 1 920 кг печатался бы килограммами.
   const fmtNum = (n: number) =>
-    tonnage ? `${n < 0 ? '-' : ''}${fmtTon(Math.abs(n))}` : decimals ? String(Math.round(n * 10) / 10) : fmtInt(n);
+    tonnage
+      ? `${n < 0 ? '-' : ''}${fmtTon(Math.abs(n), units)}`
+      : kgValues
+        ? decimals
+          ? String(Math.round(weightToDisplay(n, units) * 10) / 10)
+          : fmtInt(weightToDisplay(n, units))
+        : decimals
+          ? String(Math.round(n * 10) / 10)
+          : fmtInt(n);
   const text =
     d.delta === 0
       ? '= без изменений'
@@ -473,6 +526,8 @@ export const WorkoutSummaryBody: React.FC<{
   weekPlanVsActual,
   weekPlanLabel,
 }) => {
+  const units = getProfileUnits();
+  const unitLabel = weightUnitLabel(units);
   const [onlyProblems, setOnlyProblems] = React.useState(false);
   // В сравнении по умолчанию только изменения: «было столько же» — это не
   // новость. Но иногда важно увидеть, что мышца не просела, — тогда список
@@ -499,7 +554,11 @@ export const WorkoutSummaryBody: React.FC<{
   const bestE1RM = summary.exercises.reduce((m, e) => Math.max(m, e.bestE1RM), 0);
   const topExercise = summary.exercises[0] || null;
   const topMuscle = summary.muscles[0] || null;
-  const insights = buildWorkoutInsights(summary, level, comparison, planVsActual, weekPlanVsActual);
+  const insights = buildWorkoutInsights(summary, level, comparison, planVsActual, weekPlanVsActual).map((ins) =>
+    units === 'metric'
+      ? ins
+      : { ...ins, title: localizeMetricText(ins.title, units), detail: localizeMetricText(ins.detail, units) },
+  );
   const weeksCount = summaryWeeksCount(summary);
   const maxMuscleTonnage = Math.max(1, ...summary.muscles.map((m) => m.tonnageKg));
   const maxExTonnage = Math.max(1, ...summary.exercises.map((e) => e.tonnageKg));
@@ -539,7 +598,7 @@ export const WorkoutSummaryBody: React.FC<{
           >
             <Tile
               label="Тоннаж"
-              value={fmtTon(t.tonnageKg)}
+              value={fmtTon(t.tonnageKg, units)}
               sub={topExercise ? `топ: ${topExercise.name}` : undefined}
               color={ACCENT}
             />
@@ -553,18 +612,18 @@ export const WorkoutSummaryBody: React.FC<{
             />
             <Tile
               label="Плотность"
-              value={t.densityKgPerMin > 0 ? `${fmtInt(t.densityKgPerMin)} кг/мин` : '—'}
+              value={t.densityKgPerMin > 0 ? fmtDensity(t.densityKgPerMin, units) : '—'}
               sub="объём ÷ время"
               color="#22d3ee"
             />
             <Tile
               label="Средний вес"
-              value={t.avgLoadKg > 0 ? `${t.avgLoadKg} кг` : '—'}
-              sub={t.maxLoadKg > 0 ? `макс ${t.maxLoadKg} кг` : undefined}
+              value={t.avgLoadKg > 0 ? formatWeight(t.avgLoadKg, units) : '—'}
+              sub={t.maxLoadKg > 0 ? `макс ${formatWeight(t.maxLoadKg, units)}` : undefined}
             />
             <Tile
               label="Лучший e1RM"
-              value={bestE1RM > 0 ? `${fmtInt(bestE1RM)} кг` : '—'}
+              value={bestE1RM > 0 ? formatWeight(bestE1RM, units) : '—'}
               sub={t.avgRIR != null ? `ср. RIR ${t.avgRIR}` : undefined}
               color="#f472b6"
             />
@@ -768,12 +827,12 @@ export const WorkoutSummaryBody: React.FC<{
               gap: 6,
             }}
           >
-            <DeltaChip label="Тоннаж" tonnage d={comparison.metrics.tonnage} />
+            <DeltaChip label="Тоннаж" tonnage units={units} d={comparison.metrics.tonnage} />
             <DeltaChip label="Подходы" d={comparison.metrics.sets} />
             <DeltaChip label="Повторы" d={comparison.metrics.reps} />
             <DeltaChip label="Тренировки" d={comparison.metrics.sessions} />
             {comparison.metrics.density.previous > 0 && (
-              <DeltaChip label="Плотность, кг/мин" d={comparison.metrics.density} />
+              <DeltaChip label={`Плотность, ${unitLabel}/мин`} units={units} kgValues d={comparison.metrics.density} />
             )}
             {comparison.metrics.duration.previous > 0 && (
               <DeltaChip label="Время, мин" d={comparison.metrics.duration} />
@@ -1058,7 +1117,7 @@ export const WorkoutSummaryBody: React.FC<{
                                 whiteSpace: 'nowrap',
                               }}
                             >
-                              {e.e1rm.previous} → {e.e1rm.current}
+                              {formatWeight(e.e1rm.previous, units)} → {formatWeight(e.e1rm.current, units)}
                             </span>
                             <span
                               style={{
@@ -1070,8 +1129,7 @@ export const WorkoutSummaryBody: React.FC<{
                                 whiteSpace: 'nowrap',
                               }}
                             >
-                              {e.e1rm.delta > 0 ? '+' : ''}
-                              {e.e1rm.delta} кг
+                              {formatWeightDelta(e.e1rm.delta, units)}
                             </span>
                           </>
                         )}
@@ -1084,7 +1142,7 @@ export const WorkoutSummaryBody: React.FC<{
                               whiteSpace: 'nowrap',
                             }}
                           >
-                            e1RM {e.e1rm.current} · новое
+                            e1RM {formatWeight(e.e1rm.current, units)} · новое
                           </span>
                         )}
                       </div>
@@ -1266,7 +1324,7 @@ export const WorkoutSummaryBody: React.FC<{
                         textAlign: 'right',
                       }}
                     >
-                      {fmtTon(m.tonnageKg)}
+                      {fmtTon(m.tonnageKg, units)}
                     </span>
                     <span
                       style={{
@@ -1394,11 +1452,11 @@ export const WorkoutSummaryBody: React.FC<{
               />
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 9, marginBottom: 6, color: '#fff' }}>
                 <span>
-                  План: <b>{planVsActual.plannedSets}</b> подх · {fmtTon(planVsActual.plannedTonnageKg)}
+                  План: <b>{planVsActual.plannedSets}</b> подх · {fmtTon(planVsActual.plannedTonnageKg, units)}
                 </span>
                 <span>
                   Факт: <b style={{ color: tone }}>{planVsActual.actualSets}</b> подх ·{' '}
-                  {fmtTon(planVsActual.actualTonnageKg)}
+                  {fmtTon(planVsActual.actualTonnageKg, units)}
                 </span>
                 {donePct != null && (
                   <span style={{ color: tone, fontWeight: 800 }}>
@@ -1678,7 +1736,7 @@ export const WorkoutSummaryBody: React.FC<{
               <SectionTitle
                 icon="📈"
                 title="Следующая сессия"
-                hint="двойная прогрессия: тот же вес и +1 повтор, на верху диапазона — +2.5 кг"
+                hint={`двойная прогрессия: тот же вес и +1 повтор, на верху диапазона — +${formatWeight(2.5, units)}`}
               />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {nextPlan.map((it) => {
@@ -1687,7 +1745,7 @@ export const WorkoutSummaryBody: React.FC<{
                   return (
                     <div
                       key={it.name}
-                      title={it.note}
+                      title={localizeMetricText(it.note, units)}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -1719,12 +1777,12 @@ export const WorkoutSummaryBody: React.FC<{
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {it.from} →
+                        {localizeSetCode(it.from, units)} →
                       </span>
                       <span
                         style={{ color, fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}
                       >
-                        {it.to}
+                        {localizeSetCode(it.to, units)}
                       </span>
                     </div>
                   );
@@ -1791,7 +1849,7 @@ export const WorkoutSummaryBody: React.FC<{
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      {fmtTon(e.tonnageKg)}
+                      {fmtTon(e.tonnageKg, units)}
                     </span>
                   </div>
                   <div
@@ -1807,16 +1865,17 @@ export const WorkoutSummaryBody: React.FC<{
                     }}
                   >
                     <span
-                      title={`Лучший подход по e1RM${e.bestWeight > e.topSetWeight ? `; максимальный вес ${e.bestWeight} кг` : ''}`}
+                      title={`Лучший подход по e1RM${e.bestWeight > e.topSetWeight ? `; максимальный вес ${formatWeight(e.bestWeight, units)}` : ''}`}
                     >
                       Лучший{' '}
                       <b style={{ color: '#f59e0b' }}>
-                        {e.topSetWeight > 0 ? `${e.topSetWeight} кг × ${e.topSetReps}` : `свой вес × ${e.bestReps}`}
+                        {e.topSetWeight > 0
+                          ? `${formatWeight(e.topSetWeight, units)} × ${e.topSetReps}`
+                          : `свой вес × ${e.bestReps}`}
                       </b>
                     </span>
                     <span>
-                      e1RM <b style={{ color: '#fff' }}>{e.bestE1RM || '—'}</b>
-                      {e.bestE1RM > 0 ? ' кг' : ''}
+                      e1RM <b style={{ color: '#fff' }}>{e.bestE1RM > 0 ? formatWeight(e.bestE1RM, units) : '—'}</b>
                     </span>
                     {(() => {
                       const dz = dominantRepZone(e.repZones);
@@ -1901,7 +1960,7 @@ export const WorkoutSummaryBody: React.FC<{
                       </span>
                       {pvaRow.plannedTonnageKg > 0 && (
                         <span style={{ opacity: 0.75 }}>
-                          тоннаж {fmtTon(pvaRow.plannedTonnageKg)} → {fmtTon(pvaRow.actualTonnageKg)}
+                          тоннаж {fmtTon(pvaRow.plannedTonnageKg, units)} → {fmtTon(pvaRow.actualTonnageKg, units)}
                         </span>
                       )}
                       {pvaRow.setsPct != null && pvaRow.status !== 'done' && (
@@ -1941,7 +2000,7 @@ export const WorkoutSummaryBody: React.FC<{
                   <span
                     style={{ color: ACCENT, fontWeight: 700, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}
                   >
-                    {fmtTon(session.tonnageKg)}
+                    {fmtTon(session.tonnageKg, units)}
                   </span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -1985,7 +2044,7 @@ export const WorkoutSummaryBody: React.FC<{
                               whiteSpace: 'nowrap',
                             }}
                           >
-                            {st.weight > 0 ? `${st.weight}×${st.reps}` : `×${st.reps}`}
+                            {st.weight > 0 ? formatSetReps(st.weight, st.reps, units) : `×${st.reps}`}
                             {st.rir != null && !st.rirMissing && (
                               <b style={{ color: st.rir <= 0 ? '#ef4444' : st.rir <= 2 ? '#f59e0b' : '#22c55e' }}>
                                 {' '}
@@ -2000,7 +2059,7 @@ export const WorkoutSummaryBody: React.FC<{
                         ))}
                       </span>
                       <span style={{ color: '#f59e0b', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                        e1RM {ex.bestE1RM || '—'}
+                        e1RM {ex.bestE1RM > 0 ? formatWeight(ex.bestE1RM, units) : '—'}
                       </span>
                     </div>
                   ))}
@@ -2096,7 +2155,7 @@ export const WorkoutSummaryBody: React.FC<{
                       textAlign: 'right',
                     }}
                   >
-                    {fmtTon(p.tonnageKg)}
+                    {fmtTon(p.tonnageKg, units)}
                   </span>
                   <span
                     title={`Доля подходов ${p.setsSharePct}% · доля тоннажа ${p.sharePct}%`}
@@ -2153,7 +2212,7 @@ export const WorkoutSummaryBody: React.FC<{
                           p.bestExercise ? `Лучший e1RM движения сделан в «${p.bestExercise}»` : 'Лучший e1RM движения'
                         }
                       >
-                        сила <b style={{ color: '#f59e0b' }}>e1RM {p.bestE1RM} кг</b>
+                        сила <b style={{ color: '#f59e0b' }}>e1RM {formatWeight(p.bestE1RM, units)}</b>
                         {p.bestExercise ? ` · ${p.bestExercise}` : ''}
                       </span>
                     )}
@@ -2218,7 +2277,7 @@ export const WorkoutSummaryBody: React.FC<{
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      {fmtTon(s.tonnageKg)}
+                      {fmtTon(s.tonnageKg, units)}
                     </span>
                     {s.prs > 0 && (
                       <span title="Рекорды" style={{ color: '#f59e0b' }}>
@@ -2242,7 +2301,9 @@ export const WorkoutSummaryBody: React.FC<{
                     <span>{s.reps} повт.</span>
                     <span>{s.exercises} упр.</span>
                     {s.durationMin > 0 && <span>{s.durationMin} мин</span>}
-                    {s.density > 0 && <span style={{ color: '#22d3ee', opacity: 1 }}>{fmtInt(s.density)} кг/мин</span>}
+                    {s.density > 0 && (
+                      <span style={{ color: '#22d3ee', opacity: 1 }}>{fmtDensity(s.density, units)}</span>
+                    )}
                   </div>
                 </div>
               ))}
@@ -2286,7 +2347,7 @@ export const WorkoutSummaryBody: React.FC<{
                         <div
                           key={`${w.label}_${i}`}
                           style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}
-                          title={`${w.label}: ${fmtTon(w.tonnageKg)} · КПШ ${w.reps} · ${w.sessions} трен.${w.densityKgPerMin > 0 ? ` · ${Math.round(w.densityKgPerMin)} кг/мин` : ''}${zoneTitle}`}
+                          title={`${w.label}: ${fmtTon(w.tonnageKg, units)} · КПШ ${w.reps} · ${w.sessions} трен.${w.densityKgPerMin > 0 ? ` · ${fmtDensity(w.densityKgPerMin, units)}` : ''}${zoneTitle}`}
                         >
                           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 1, width: '100%', height: 32 }}>
                             <div
@@ -2350,7 +2411,7 @@ export const WorkoutSummaryBody: React.FC<{
                   {p.exercise}
                 </span>
                 <span style={{ color: '#fff', opacity: 0.8, fontVariantNumeric: 'tabular-nums' }}>
-                  {p.weight}кг×{p.reps}
+                  {formatWeight(p.weight, units)}×{p.reps}
                 </span>
                 <span
                   style={{
@@ -2361,7 +2422,7 @@ export const WorkoutSummaryBody: React.FC<{
                     textAlign: 'right',
                   }}
                 >
-                  e1RM {p.e1rm}
+                  e1RM {p.e1rm > 0 ? formatWeight(p.e1rm, units) : '—'}
                 </span>
                 {p.deltaPct != null && (
                   <span style={{ color: ACCENT, minWidth: 44, textAlign: 'right' }}>
@@ -2424,6 +2485,7 @@ export const WorkoutSummaryReport: React.FC<{
   weekPlanLabel,
   hide,
 }) => {
+  const units = getProfileUnits();
   const [localBlocks, setLocalBlocks] = React.useState<ReportBlockId[]>(() =>
     readReportBlocks(storageKey, defaultBlocks),
   );
@@ -2507,7 +2569,7 @@ export const WorkoutSummaryReport: React.FC<{
               {summary.workouts > 0 && (
                 <>
                   {' '}
-                  · {summary.workouts} трен. · {fmtTon(summary.totals.tonnageKg)} · {fmtInt(summary.totals.sets)}{' '}
+                  · {summary.workouts} трен. · {fmtTon(summary.totals.tonnageKg, units)} · {fmtInt(summary.totals.sets)}{' '}
                   подходов
                 </>
               )}

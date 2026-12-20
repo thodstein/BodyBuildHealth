@@ -13,7 +13,15 @@ import {
   type WidgetKind,
 } from '../../core/widget-bridge';
 import { getLocale } from '../../data/interactions-labels';
+import { getProfileUnits } from '../../core/profile-units';
 import { syncAllWidgets } from './widget-sync';
+import {
+  WidgetStudioPreview,
+  buildWidgetPreviewContent,
+  collectWidgetPreviewData,
+  emptyWidgetPreviewData,
+  type WidgetPreviewData,
+} from './WidgetStudioPreview';
 
 const WIDGETS_RU: { kind: WidgetKind; icon: NativeIconName; name: string; desc: string }[] = [
   {
@@ -151,6 +159,10 @@ function strings() {
       sub: 'APK only · 12 widgets · work without opening the app',
       pin: (name: string) => `Pin the ${name} widget`,
       pinCta: '📌 To home',
+      hintCta: '⚙ Customize',
+      hintAria: (name: string) => `Customize the ${name} widget`,
+      hintBody:
+        'Per-instance setup lives on the home screen: when adding or on long-press → gear/Customize; theme and opacity are in the profile or on the widget itself.',
       refreshBusy: 'Updating…',
       refreshCta: '🔄 Refresh widget data',
       refreshed: '✅ Data sent to widgets',
@@ -195,6 +207,10 @@ function strings() {
     sub: 'Только APK · 12 виджетов · работают без открытия приложения',
     pin: (name: string) => `Закрепить виджет ${name}`,
     pinCta: '📌 На стол',
+    hintCta: '⚙ Настроить',
+    hintAria: (name: string) => `Настроить виджет ${name}`,
+    hintBody:
+      'Настройка экземпляра — на рабочем столе: при добавлении или долгом тапе → шестерёнка/Настроить; тема и прозрачность — в профиле или на самом виджете.',
     refreshBusy: 'Обновление…',
     refreshCta: '🔄 Обновить данные виджетов',
     refreshed: '✅ Данные отправлены на виджеты',
@@ -238,8 +254,12 @@ export const WidgetsSetupCard: React.FC = () => {
   const [syncing, setSyncing] = useState(false);
   const [opacity, setOpacity] = useState(100);
   const [opacityBusy, setOpacityBusy] = useState(false);
+  const [hintOpen, setHintOpen] = useState<WidgetKind | null>(null);
+  const [previewData, setPreviewData] = useState<WidgetPreviewData>(() => emptyWidgetPreviewData());
   const T = strings();
   const reasons = T.reasons;
+  const units = getProfileUnits();
+  const locale = getLocale();
 
   useEffect(() => {
     let alive = true;
@@ -250,6 +270,52 @@ export const WidgetsSetupCard: React.FC = () => {
       alive = false;
     };
   }, []);
+
+  // Живые превью собираем после монтирования: SSR не трогает localStorage/журнал.
+  // units в зависимостях: смена единиц профиля пересобирает снапшот в новых units
+  // (строки bestSet/lastSet в summary_json форматируются в units снапшота).
+  useEffect(() => {
+    let alive = true;
+    try {
+      const next = collectWidgetPreviewData();
+      if (alive) setPreviewData(next);
+    } catch {
+      /* превью — необязательный слой, честно остаётся «нет данных» */
+    }
+    return () => {
+      alive = false;
+    };
+  }, [units]);
+
+  // Возврат в приложение/вкладку после смены единиц в профиле — обновляем превью.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const refreshOnReturn = () => {
+      try {
+        setPreviewData(collectWidgetPreviewData());
+      } catch {
+        /* превью — необязательный слой */
+      }
+    };
+    window.addEventListener('focus', refreshOnReturn);
+    document.addEventListener('visibilitychange', refreshOnReturn);
+    return () => {
+      window.removeEventListener('focus', refreshOnReturn);
+      document.removeEventListener('visibilitychange', refreshOnReturn);
+    };
+  }, []);
+
+  const toggleHint = (kind: WidgetKind) => {
+    setHintOpen((prev) => (prev === kind ? null : kind));
+  };
+
+  const refreshPreview = () => {
+    try {
+      setPreviewData(collectWidgetPreviewData());
+    } catch {
+      /* превью — необязательный слой */
+    }
+  };
 
   const applyOpacity = async (value: number) => {
     setOpacityBusy(true);
@@ -303,12 +369,13 @@ export const WidgetsSetupCard: React.FC = () => {
     } catch {
       setMsg(T.refreshFail);
     } finally {
+      refreshPreview();
       setSyncing(false);
     }
   };
 
   return (
-    <div className="native-feature-card" aria-label={T.cardLabel}>
+    <div className="native-feature-card" data-testid="widgets-setup-card" aria-label={T.cardLabel}>
       <div className="native-feature-head">
         <span className="native-feature-icon" style={{ color: 'var(--accent-contrast)' }}>
           <NativeIcon name="grid" size={20} />
@@ -319,25 +386,80 @@ export const WidgetsSetupCard: React.FC = () => {
         </div>
       </div>
       <div className="native-feature-list">
-        {T.widgets.map((w) => (
-          <div key={w.kind} className="native-feature-row">
-            <span className="native-feature-row-icon">
-              <NativeIcon name={w.icon} size={15} />
-            </span>
-            <div className="native-feature-row-body">
-              <div className="native-feature-row-name">{w.name}</div>
-              <div className="native-feature-row-desc">{w.desc}</div>
-            </div>
-            <button
-              className="native-feature-btn"
-              disabled={busy === w.kind}
-              onClick={() => pin(w.kind)}
-              aria-label={T.pin(w.name)}
+        {T.widgets.map((w) => {
+          const preview = buildWidgetPreviewContent(w.kind, previewData, units, locale);
+          const hintVisible = hintOpen === w.kind;
+          return (
+            <div
+              key={w.kind}
+              className="native-feature-row"
+              data-testid={`widget-card-${w.kind}`}
+              style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}
             >
-              {busy === w.kind ? '…' : T.pinCta}
-            </button>
-          </div>
-        ))}
+              <span className="native-feature-row-icon">
+                <NativeIcon name={w.icon} size={15} />
+              </span>
+              <div className="native-feature-row-body">
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+                  <div style={{ flex: '1 1 140px', minWidth: 0 }}>
+                    <div className="native-feature-row-name">{w.name}</div>
+                    <div className="native-feature-row-desc">{w.desc}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="native-feature-btn"
+                    disabled={busy === w.kind}
+                    onClick={() => pin(w.kind)}
+                    aria-label={T.pin(w.name)}
+                    data-testid={`widget-pin-${w.kind}`}
+                    style={{ minHeight: 44, minWidth: 44 }}
+                  >
+                    {busy === w.kind ? '…' : T.pinCta}
+                  </button>
+                </div>
+                <WidgetStudioPreview kind={w.kind} name={w.name} content={preview} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                  <button
+                    type="button"
+                    className="native-feature-btn"
+                    aria-expanded={hintVisible}
+                    aria-label={T.hintAria(w.name)}
+                    onClick={() => toggleHint(w.kind)}
+                    data-testid={`widget-hint-${w.kind}`}
+                    style={{
+                      minHeight: 44,
+                      minWidth: 44,
+                      background: 'rgba(255,255,255,0.06)',
+                      color: 'var(--accent)',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      boxShadow: 'none',
+                    }}
+                  >
+                    {T.hintCta}
+                  </button>
+                </div>
+                {hintVisible && (
+                  <div
+                    role="note"
+                    data-testid={`widget-hint-body-${w.kind}`}
+                    style={{
+                      marginTop: 6,
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      fontSize: 10,
+                      lineHeight: 1.45,
+                      color: 'rgba(226,236,255,0.78)',
+                      background: 'rgba(255,255,255,0.03)',
+                      border: '1px solid rgba(140,190,255,0.1)',
+                    }}
+                  >
+                    {T.hintBody}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
       </div>
       {/* Иконка без класса строк виджетов: тест фиксирует ровно 7 видов. */}
       <div className="native-feature-row" style={{ marginTop: 10 }} role="group" aria-label={T.opacityTitle}>
@@ -356,7 +478,7 @@ export const WidgetsSetupCard: React.FC = () => {
                 aria-pressed={opacity === o}
                 data-active={opacity === o}
                 onClick={() => applyOpacity(o)}
-                style={{ flex: 1 }}
+                style={{ flex: 1, minHeight: 44 }}
               >
                 {o}%
               </button>

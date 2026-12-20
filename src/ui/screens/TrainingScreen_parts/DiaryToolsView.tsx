@@ -47,6 +47,7 @@ import {
   RU_SETS,
   RU_TRAININGS,
 } from '../../../engines/ru-plural';
+import { getProfileUnits } from '../../../core/profile-units';
 
 function readTextFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -81,6 +82,7 @@ export const DiaryToolsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
     setDupesBusy,
     onRefresh,
   } = hub;
+  const profileUnits = getProfileUnits();
   const [status, setStatus] = React.useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const runExport = async (label: string, fn: () => Promise<ApkShareOutcome>) => {
     try {
@@ -158,14 +160,14 @@ export const DiaryToolsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
       <div style={style.card}>
         <div style={style.label}>📥 Экспорт CSV</div>
         <div style={{ fontSize: 10, color: '#fff', marginBottom: 6 }}>
-          Экспорт всех тренировок в CSV (совместим с импортом)
+          Экспорт всех тренировок в CSV (совместим с импортом). Все веса — в кг (колонка weight_kg).
         </div>
         {historyWorkouts.length === 0 ? (
           <div style={{ fontSize: 10, color: '#fff', padding: 8 }}>Нет данных для экспорта</div>
         ) : (
           <button
             onClick={() => {
-              const rows: string[] = ['date,exercise,set,weight,reps,rpe,rir,notes'];
+              const rows: string[] = ['date,exercise,set,weight_kg,reps,rpe,rir,notes'];
               historyWorkouts.forEach((w: any) => {
                 (w.exercises || []).forEach((ex: any) => {
                   (ex.sets || []).forEach((s: any, i: number) => {
@@ -484,6 +486,7 @@ export const DiaryToolsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                 .stats{display:flex;gap:24px;font-size:13px;margin:8px 0}</style></head><body>
                 <h1>📊 Тренировочный дневник — 30 дней</h1>
                 <div class="stats"><span>Тренировок: <b>${month.length}</b></span><span>Подходов: <b>${sets}</b></span><span>Тоннаж: <b>${(vol / 1000).toFixed(1)} т</b></span></div>
+                <p>Единицы: все веса и объёмы — в кг; тоннаж — в тоннах (1 т = 1000 кг).</p>
                 ${
                   mind30.length > 0 ||
                   mob30.length > 0 ||
@@ -510,11 +513,12 @@ export const DiaryToolsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                     : ''
                 }
                 <h2>📋 Сессии</h2>
-                <table><thead><tr><th>Дата</th><th>Сплит</th><th>Упр.</th><th>Сеты</th><th>Объём</th><th>Заметки</th></tr></thead><tbody>${rows}</tbody></table>
+                <table><thead><tr><th>Дата</th><th>Сплит</th><th>Упр.</th><th>Сеты</th><th>Объём (кг)</th><th>Заметки</th></tr></thead><tbody>${rows}</tbody></table>
                 </body></html>`;
               const fallbackText = [
                 `Дневник — отчёт за 30 дней (${localIsoDate()})`,
                 `Тренировок: ${month.length} · Подходов: ${sets} · Тоннаж: ${(vol / 1000).toFixed(1)} т`,
+                'Единицы: все веса и объёмы — в кг.',
                 ...month.map(
                   (w) =>
                     `${w.date} · ${w.split || 'Тренировка'} · ${w.exercises.length} упр. · ${Math.round(w.exercises.reduce((s, e) => s + e.totalVolume, 0))} кг`,
@@ -644,7 +648,8 @@ export const DiaryToolsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
       <div className="tl-storage" style={style.card}>
         <div style={style.label}>🧹 Хранилище: дубли и вес</div>
         <div style={{ fontSize: 10, color: '#fff', marginBottom: 6 }}>
-          Поиск одинаковых тренировок (дата + контент) и синхронизация веса с внешними приложениями.
+          Поиск одинаковых тренировок (дата + контент) и синхронизация веса с внешними приложениями. Отображение — в{' '}
+          {profileUnits === 'imperial' ? 'фунтах (lb)' : 'килограммах (кг)'}; экспорт/импорт CSV веса — всегда в кг.
         </div>
         {dupes && dupes.length > 0 && (
           <div

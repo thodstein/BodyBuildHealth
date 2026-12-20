@@ -1,10 +1,11 @@
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DiarySummaryHub } from '../DiarySummaryHub';
 import { DiaryHubContext, type DiaryHubCtx } from '../diary-hub-context';
 import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
+import { _resetProfileModuleStateForTests } from '../../../../core/profile-manager';
 import { periodRange } from '../../../../engines/body-map.engine';
 import type { StrengthLogEntry, WorkoutLog } from '../../../../core/types';
 
@@ -101,8 +102,15 @@ function prevWeekWorkout(): WorkoutLog {
   return mkWorkout(WEEK.prevFrom, { id: 'pw1', duration: 30, bench: 70 });
 }
 
+beforeEach(() => {
+  localStorage.clear();
+  _resetProfileModuleStateForTests();
+});
+
 afterEach(() => {
   cleanup();
+  localStorage.clear();
+  _resetProfileModuleStateForTests();
 });
 
 describe('DiarySummaryHub — SSR smoke', () => {
@@ -307,5 +315,54 @@ describe('DiarySummaryHub — секции и действия', () => {
       }),
     );
     expect(container.querySelector('[data-muscle-map]')?.getAttribute('data-body-gender')).toBe('female');
+  });
+});
+
+describe('DiarySummaryHub — единицы профиля (кг/lb)', () => {
+  it('империал: KPI-тоннаж и рекорды/топ показывают lb; метрика остаётся кг', () => {
+    const today = localIsoDate();
+    const base = mkWorkout(shiftIsoDate(today, -30), { id: 'base_imp', bench: 70 });
+    const cur = mkWorkout(today, { id: 'cur_imp', bench: 80 });
+
+    // Метрика (по умолчанию) — привычные кг/т и e1RM.
+    const metric = renderHub(makeHub({ historyWorkouts: [base, cur] }));
+    const metricText = metric.container.textContent || '';
+    expect(metric.container.querySelector('[data-kpi="tonnage"]')?.textContent || '').toContain('1.8 т');
+    expect(metric.container.querySelector('[data-kpi="tonnage"]')?.textContent || '').not.toContain('lb');
+    expect(metricText).toContain('80×8');
+    expect(metricText).toContain('e1RM 101 кг');
+    expect(metricText).not.toContain('NaN');
+    metric.unmount();
+
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { system: { preferredUnits: 'imperial' } } }));
+    const { container } = renderHub(makeHub({ historyWorkouts: [base, cur] }));
+    const tonnageTile = container.querySelector('[data-kpi="tonnage"]');
+    expect(tonnageTile?.textContent || '').toContain('lb');
+    expect(tonnageTile?.textContent || '').not.toContain(' кг');
+
+    const text = container.textContent || '';
+    expect(text).toContain('lb');
+    expect(text).toContain('176.4×8');
+    expect(text).toContain('e1RM 222.7 lb');
+    expect(text).not.toContain('101 кг');
+    expect(text).not.toContain('NaN');
+    expect(text).not.toContain('undefined');
+  });
+
+  it('SSR в империале: lb в разметке, без NaN/undefined и без падения', () => {
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { system: { preferredUnits: 'imperial' } } }));
+    const today = localIsoDate();
+    const html = ssrHub(
+      makeHub({
+        historyWorkouts: [
+          mkWorkout(shiftIsoDate(today, -30), { id: 'base_ssr', bench: 70 }),
+          mkWorkout(today, { id: 'cur_ssr', bench: 80 }),
+        ],
+      }),
+    );
+    expect(html).toContain('lb');
+    expect(html).not.toContain('NaN');
+    expect(html).not.toContain('undefined');
+    expect(html).not.toContain('Infinity');
   });
 });

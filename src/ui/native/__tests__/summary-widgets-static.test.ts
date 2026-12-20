@@ -26,6 +26,7 @@ const STRINGS_EN = `${RES}/values-en/widget_summary_strings.xml`;
 
 const LAYOUT_SUMMARY = `${RES}/layout/widget_summary.xml`;
 const LAYOUT_STREAK = `${RES}/layout/widget_summary_streak.xml`;
+const LAYOUT_STREAK_LIGHT = `${RES}/layout/widget_summary_streak_light.xml`;
 const LAYOUT_RECORD = `${RES}/layout/widget_summary_record.xml`;
 const INFO_SUMMARY = `${RES}/xml/widget_summary_info.xml`;
 const INFO_STREAK = `${RES}/xml/widget_summary_streak_info.xml`;
@@ -77,9 +78,21 @@ const REQUIRED_IDS = [
 describe('виджеты-сводка W2–W4: нативные контракты Android', () => {
   it('3 провайдера extends AppWidgetProvider, public static updateAll, безопасный try/catch и WidgetStyle', () => {
     const providers = [
-      { file: SUMMARY, cls: 'SummaryWidgetProvider', root: 'w_sum_root', layout: 'widget_summary' },
-      { file: STREAK, cls: 'StreakWidgetProvider', root: 'w_stk_root', layout: 'widget_summary_streak' },
-      { file: RECORD, cls: 'RecordWidgetProvider', root: 'w_rec_root', layout: 'widget_summary_record' },
+      { file: SUMMARY, cls: 'SummaryWidgetProvider', root: 'w_sum_root', layout: 'widget_summary', kind: 'summary' },
+      {
+        file: STREAK,
+        cls: 'StreakWidgetProvider',
+        root: 'w_stk_root',
+        layout: 'widget_summary_streak',
+        kind: 'streak',
+      },
+      {
+        file: RECORD,
+        cls: 'RecordWidgetProvider',
+        root: 'w_rec_root',
+        layout: 'widget_summary_record',
+        kind: 'record',
+      },
     ];
     for (const p of providers) {
       expect(exists(p.file), p.file).toBe(true);
@@ -90,7 +103,10 @@ describe('виджеты-сводка W2–W4: нативные контракт
       expect(src).toContain(`new ComponentName(context, ${p.cls}.class)`);
       expect(src).toContain('mgr.getAppWidgetIds(cn)');
       expect(src).toContain('mgr.updateAppWidget(id,');
-      expect(src).toContain(`WidgetStyle.apply(context, v, R.id.${p.root})`);
+      expect(src).toContain(`WidgetStyle.applyThemed(context, v, R.id.${p.root},`);
+      expect(src).toContain('getTheme(context, widgetId)');
+      expect(src).toContain(`"${p.kind}"`);
+      expect(src).not.toContain(`WidgetStyle.apply(context, v, R.id.${p.root})`);
       expect(src).toContain(`R.layout.${p.layout}`);
       expect(src).toContain('R.id.' + p.root);
       expect(src).toMatch(/try \{/);
@@ -180,10 +196,10 @@ describe('виджеты-сводка W2–W4: нативные контракт
     expect(src).toContain('widget_summary_no_pr');
     expect(src).toContain('widget_summary_streak_fmt');
     expect(src).toContain('m.hasDays');
-    // Без сырых hex-цветов в провайдере — только R.color.*.
+    // Без сырых hex-цветов в провайдере — только R.color.* и тематический резолвер.
     expect(src).not.toMatch(/0xFF[0-9A-Fa-f]{6}/);
     expect(src).toContain('R.color.widget_accent');
-    expect(src).toContain('context.getColor(');
+    expect(src).toContain('WidgetStyle.resolveToken(');
   });
 
   it('Summary layout: корень w_sum_root, полоса w_sum_d0..6, today, метрика, дельта, PR, серия', () => {
@@ -232,6 +248,50 @@ describe('виджеты-сводка W2–W4: нативные контракт
     expect(src).toContain('m.hasDays');
     expect(src).toContain('widget_summary_empty');
     expect(src).not.toMatch(/0xFF[0-9A-Fa-f]{6}/);
+  });
+
+  it('Streak light-layout для API 26–30: те же ID, светлые ProgressBar/текст, выбор по light && SDK_INT < 31', () => {
+    expect(exists(LAYOUT_STREAK_LIGHT)).toBe(true);
+    const baseXml = read(LAYOUT_STREAK);
+    const lightXml = read(LAYOUT_STREAK_LIGHT);
+    const idsOf = (xml: string) => [...xml.matchAll(/android:id="@\+id\/([a-z0-9_]+)"/g)].map((m) => m[1]);
+    expect(idsOf(lightXml)).toEqual(idsOf(baseXml));
+    expect(idsOf(lightXml).length).toBeGreaterThanOrEqual(15);
+    expect(idsOf(lightXml).every((id) => id.startsWith('w_stk_'))).toBe(true);
+    expect(lightXml).toContain('android:background="@drawable/widget_bg_light"');
+    expect(lightXml).toContain('android:progressTint="@color/widget_light_accent"');
+    expect(lightXml).toContain('android:progressBackgroundTint="@color/widget_light_track"');
+    expect(lightXml).toContain('android:textColor="@color/widget_light_accent"');
+    expect(lightXml).toContain('android:textColor="@color/widget_light_text_strong"');
+    expect(lightXml).toContain('android:textColor="@color/widget_light_text"');
+    expect(lightXml).toContain('android:textColor="@color/widget_light_muted"');
+    for (const dark of [
+      '@color/widget_accent',
+      '@color/widget_muted',
+      '@color/widget_text',
+      '@color/widget_text_strong',
+      '@color/widget_summary_track',
+      '@drawable/widget_bg"',
+    ]) {
+      expect(lightXml, dark).not.toContain(dark);
+    }
+    const themeColors = new Set(colorNames(read(`${RES}/values/widget_theme_colors.xml`)));
+    for (const name of [...lightXml.matchAll(/@color\/([a-z0-9_]+)/g)].map((m) => m[1])) {
+      expect(themeColors.has(name), `light layout color ${name}`).toBe(true);
+    }
+    expect(lightXml).not.toMatch(/="#[0-9A-Fa-f]{3,8}"/);
+    expect(lightXml.match(/android:(?:text|hint|contentDescription)="[^"]*[А-Яа-яЁё][^"]*"/g) || []).toEqual([]);
+
+    const src = read(STREAK);
+    expect(src).toContain('import android.os.Build;');
+    expect(src).toContain('R.layout.widget_summary_streak_light');
+    const build = src.slice(src.indexOf('static RemoteViews build'), src.indexOf('private static void bind'));
+    expect(build).toContain('int layoutRes = light && Build.VERSION.SDK_INT < 31');
+    expect(build).toContain('? R.layout.widget_summary_streak_light');
+    expect(build).toContain(': R.layout.widget_summary_streak;');
+    expect(build).toContain('new RemoteViews(context.getPackageName(), layoutRes)');
+    // API >= 31 и dark остаются на обычном layout (tint прогресса — в applyThemed).
+    expect(src).toContain('WidgetStyle.applyThemed(context, v, R.id.w_stk_root, theme, "streak")');
   });
 
   it('Record: упражнение per-widget, поля e1RM/best/last/delta, «—» и «нет базы» без выдуманных нулей', () => {
@@ -365,6 +425,215 @@ describe('виджеты-сводка W2–W4: нативные контракт
     expect(cfg).not.toMatch(/0xFF[0-9A-Fa-f]{6}/);
   });
 
+  it('единицы профиля: imperial в summary_json/подписях W2/W4, числа остаются кг; хелперы WorkoutSnapshot', () => {
+    const summary = read(SUMMARY);
+    expect(summary).toContain('m.imperial = "imperial".equals(str(raw, "units"))');
+    expect(summary).toContain('static String formatVolume(Context ctx, double kg, boolean imperial)');
+    expect(summary).toContain('widget_summary_volume_lb');
+    expect(summary).toContain('WorkoutSnapshot.kgToLb(v)');
+    const record = read(RECORD);
+    expect(record).toContain('boolean imperial = m.imperial');
+    expect(record).toContain('widget_summary_rec_lb');
+    expect(record).toContain('widget_summary_rec_delta_lb');
+    expect(record).toContain('WorkoutSnapshot.formatWeightFor(m.raw,');
+    expect(record).toContain('WorkoutSnapshot.kgToLb(delta)');
+    const snapshot = read(`${JAVA}/WorkoutSnapshot.java`);
+    expect(snapshot).toContain('static boolean isImperial(JSONObject snapshot)');
+    expect(snapshot).toContain('static String formatWeightFor(JSONObject snapshot, double kg)');
+    expect(snapshot).toContain(
+      'static String formatSetFor(JSONObject snapshot, double weight, int reps, boolean bodyweight)',
+    );
+    expect(snapshot).toContain('static String targetTextFor(JSONObject snapshot, Target t)');
+    expect(snapshot).toContain('static String formatVolumeWithUnit(JSONObject snapshot, int volumeKg)');
+    expect(snapshot).toContain('"imperial".equals(snapshot.optString("units", ""))');
+    const workout = read(`${JAVA}/WorkoutWidgetProvider.java`);
+    expect(workout).toContain('WorkoutSnapshot.formatVolumeWithUnit(d, volumeKg)');
+    expect(workout).toContain('WorkoutSnapshot.formatSetFor(d, cur.targetWeight, cur.targetReps, cur.bodyweight)');
+    expect(workout).toContain('WorkoutSnapshot.targetTextFor(d, quick)');
+    expect(workout).not.toContain('NutritionWidgetProvider.formatNum(volumeKg) + " кг"');
+    const notif = read(`${JAVA}/WorkoutLiveNotification.java`);
+    expect(notif).toContain('buildSummary(d, setsDone, setsPlanned, volumeKg)');
+    expect(notif).toContain('WorkoutSnapshot.formatVolumeWithUnit(d, volume)');
+    expect(notif).toContain('WorkoutSnapshot.formatSetFor(');
+    const ru = read(STRINGS_RU);
+    const en = read(STRINGS_EN);
+    for (const name of ['widget_summary_volume_lb', 'widget_summary_rec_lb', 'widget_summary_rec_delta_lb']) {
+      expect(ru, name).toContain(`name="${name}"`);
+      expect(en, name).toContain(`name="${name}"`);
+    }
+    expect(ru).toContain('<string name="widget_summary_rec_delta_lb">%1$s lb за 4 нед</string>');
+    expect(en).toContain('<string name="widget_summary_rec_delta_lb">%1$s lb in 4 weeks</string>');
+  });
+
+  it('тема экземпляра W2–W4: summary_theme_, System/Dark/Light, applyThemed и светлая палитра', () => {
+    const summary = read(SUMMARY);
+    expect(summary).toContain('KEY_THEME_PREFIX = "summary_theme_"');
+    expect(summary).toContain('THEME_SYSTEM = "system"');
+    expect(summary).toContain('THEME_DARK = "dark"');
+    expect(summary).toContain('THEME_LIGHT = "light"');
+    expect(summary).toContain('public static String getTheme(Context ctx, int widgetId)');
+    expect(summary).toContain('public static void setTheme(Context ctx, int widgetId, String theme)');
+    const cfg = read(CONFIG);
+    expect(cfg).toContain('SummaryWidgetProvider.getTheme(this, widgetId)');
+    expect(cfg).toContain('SummaryWidgetProvider.setTheme(this, widgetId, theme)');
+    expect(cfg).toContain('addThemeRow');
+    expect(cfg).toContain('widget_summary_cfg_theme_cd');
+    expect(cfg).toContain('R.string.widget_summary_theme_system');
+    expect(cfg).toContain('R.string.widget_summary_theme_dark');
+    expect(cfg).toContain('R.string.widget_summary_theme_light');
+    expect(cfg).not.toContain('Spinner');
+    const style = read(`${JAVA}/WidgetStyle.java`);
+    expect(style).toContain(
+      'static RemoteViews applyThemed(Context ctx, RemoteViews v, int rootId, String theme, String kind)',
+    );
+    expect(style).toContain('UI_MODE_NIGHT_MASK');
+    expect(style).toContain('UI_MODE_NIGHT_YES');
+    expect(style).toContain('R.drawable.widget_bg_light');
+    expect(style).toContain('R.color.widget_light_text');
+    expect(style).toContain('R.color.widget_light_text_strong');
+    expect(style).toContain('R.color.widget_light_muted');
+    expect(style).toContain('R.color.widget_light_accent');
+    expect(style).toContain('R.color.widget_light_danger');
+    expect(style).toContain('v.setTextColor(');
+    expect(exists(`${RES}/drawable/widget_bg_light.xml`)).toBe(true);
+    const lightColors = read(`${RES}/values/widget_theme_colors.xml`);
+    for (const c of [
+      'widget_light_text',
+      'widget_light_text_strong',
+      'widget_light_muted',
+      'widget_light_accent',
+      'widget_light_danger',
+    ]) {
+      expect(lightColors, c).toContain(`name="${c}"`);
+    }
+    const ru = read(STRINGS_RU);
+    const en = read(STRINGS_EN);
+    for (const name of [
+      'widget_summary_cfg_theme',
+      'widget_summary_theme_system',
+      'widget_summary_theme_dark',
+      'widget_summary_theme_light',
+      'widget_summary_cfg_theme_cd',
+    ]) {
+      expect(ru, name).toContain(`name="${name}"`);
+      expect(en, name).toContain(`name="${name}"`);
+    }
+    expect(ru).toContain('<string name="widget_summary_theme_system">Система</string>');
+    expect(en).toContain('<string name="widget_summary_theme_dark">Dark</string>');
+  });
+
+  it('light theme не затирает динамические цвета: resolveToken в bind/bindEmpty, applyThemed — только статика', () => {
+    const style = read(`${JAVA}/WidgetStyle.java`);
+    expect(style).toContain('static int resolveToken(Context ctx, boolean light, int tokenRes)');
+    expect(style).toContain('static int color(Context ctx, String theme, int tokenRes)');
+    expect(style).toContain('if (!light) return ctx.getColor(tokenRes);');
+    expect(style).toContain('return ctx.getColor(lightColorRes(tokenRes));');
+    expect(style).not.toContain('summaryDayId');
+    expect(style).not.toContain('streakDotId');
+    // ProgressBar Streak: tint прогресса и фона через ColorStateList.valueOf в ОБЕИХ темах
+    // (dark явно возвращает базовые токены, чтобы не остались светлые tint'ы после light→dark).
+    expect(style).toContain('ColorStateList.valueOf(ctx.getColor(R.color.widget_light_accent))');
+    expect(style).toContain('ColorStateList.valueOf(ctx.getColor(R.color.widget_accent))');
+    expect(style).toContain('ColorStateList.valueOf(ctx.getColor(R.color.widget_light_track))');
+    expect(style).toContain('ColorStateList.valueOf(ctx.getColor(R.color.widget_summary_track))');
+    expect(style).toContain('"setProgressTintList"');
+    expect(style).toContain('"setProgressBackgroundTintList"');
+    expect(style).toContain('v.setColorStateList(R.id.w_stk_progress,');
+    expect(style).toContain('try {');
+    expect(style).toContain('catch (Throwable ignored)');
+    const lightColors = read(`${RES}/values/widget_theme_colors.xml`);
+    expect(lightColors).toContain('name="widget_light_track"');
+
+    // applyThemed light больше не трогает динамические ID (дни/значения/дельты/точки).
+    const themedStart = style.indexOf('static RemoteViews applyThemed');
+    const themedEnd = style.indexOf('private static void tint(', themedStart);
+    expect(themedStart).toBeGreaterThanOrEqual(0);
+    expect(themedEnd).toBeGreaterThan(themedStart);
+    const themed = style.slice(themedStart, themedEnd);
+    for (const id of ['w_sum_d0', 'w_sum_value', 'w_sum_sub', 'w_sum_pr', 'w_stk_w0', 'w_stk_streak', 'w_rec_delta']) {
+      expect(themed, id).not.toContain(`R.id.${id}`);
+    }
+    expect(themed).not.toMatch(/R\.id\.w_sum_d[0-6]/);
+    expect(themed).not.toMatch(/R\.id\.w_stk_w[0-7]/);
+    expect(themed).not.toMatch(/R\.id\.w_rec_e1rm(?!_)/);
+    // applyThemed больше не делает early-return в apply() в dark: статические ID красятся
+    // явно в каждой сборке (light → светлая палитра, dark → базовые токены).
+    expect(themed).not.toMatch(/return\s+apply\s*\(/);
+    expect(themed).toContain('boolean light = isLightEffective(ctx, t);');
+    expect(themed).toContain('if (light) {');
+    expect(themed).toContain('R.drawable.widget_bg_light');
+    expect(themed).toContain('apply(ctx, v, rootId);');
+    // Все статические подписи W2/W3/W4 получают tint с effective-light флагом (обе темы).
+    for (const [id, token] of [
+      ['w_sum_title', 'widget_accent'],
+      ['w_sum_period', 'widget_muted'],
+      ['w_sum_today', 'widget_muted'],
+      ['w_sum_streak', 'widget_accent'],
+      ['w_stk_title', 'widget_accent'],
+      ['w_stk_goal', 'widget_text'],
+      ['w_stk_week', 'widget_muted'],
+      ['w_rec_title', 'widget_accent'],
+      ['w_rec_name', 'widget_text_strong'],
+      ['w_rec_e1rm_label', 'widget_muted'],
+      ['w_rec_best_label', 'widget_muted'],
+      ['w_rec_last_label', 'widget_muted'],
+      ['w_rec_best', 'widget_text'],
+      ['w_rec_last', 'widget_text'],
+    ] as const) {
+      expect(themed, id).toContain(`tint(ctx, v, R.id.${id}, light, R.color.${token});`);
+    }
+    expect(themed).toContain('R.id.w_stk_progress');
+    expect(themed).toContain('if (Build.VERSION.SDK_INT >= 31)');
+    // tint helper резолвит цвет по effective-light (true → widget_light_*, false → базовый токен).
+    expect(style).toContain(
+      'private static void tint(Context ctx, RemoteViews v, int id, boolean light, int tokenColorRes)',
+    );
+    expect(style).toContain('v.setTextColor(id, resolveToken(ctx, light, tokenColorRes));');
+
+    for (const [rel, label] of [
+      [SUMMARY, 'SummaryWidgetProvider'],
+      [STREAK, 'StreakWidgetProvider'],
+      [RECORD, 'RecordWidgetProvider'],
+    ] as const) {
+      const src = read(rel);
+      expect(src, label).toContain('boolean light = WidgetStyle.isLightEffective(');
+      expect(src, label).toContain('WidgetStyle.resolveToken(context, light,');
+      // Каждый setTextColor идёт через резолвер, прямых context.getColor в setTextColor нет.
+      const calls = (src.match(/v\.setTextColor\(/g) || []).length;
+      const resolved = (src.match(/v\.setTextColor\([^;]*?WidgetStyle\.resolveToken\(context, light,/g) || []).length;
+      expect(calls, label).toBeGreaterThan(0);
+      expect(resolved, label).toBe(calls);
+      expect(src, label).not.toMatch(/setTextColor\([^;]*context\.getColor\(/);
+      // Пустое состояние: muted тоже резолвится через light-палитру.
+      const emptyStart = src.indexOf('private static void bindEmpty');
+      expect(emptyStart, label).toBeGreaterThanOrEqual(0);
+      const emptyBlock = src.slice(emptyStart, emptyStart + 1800);
+      expect(emptyBlock, label).toContain('WidgetStyle.resolveToken(context, light, R.color.widget_muted)');
+    }
+    // Отрицательная дельта Record/Summary использует токен danger (в light → widget_light_danger).
+    expect(read(RECORD)).toContain('deltaColor = R.color.widget_danger;');
+    expect(read(RECORD)).toContain('WidgetStyle.resolveToken(context, light, deltaColor)');
+    expect(read(SUMMARY)).toContain('deltaColor = R.color.widget_danger;');
+    expect(style).toContain('if (tokenRes == R.color.widget_danger) return R.color.widget_light_danger;');
+  });
+
+  it('D5: рутина дня в W1 «Тренировка» — routineToday, только вне live, RU/EN строка', () => {
+    const training = read(`${JAVA}/TrainingWidgetProvider.java`);
+    expect(training).toContain('d.optString("routineToday", "")');
+    expect(training).toContain('R.string.widget_training_routine_today');
+    expect(training).toContain('!live && !routineToday.isEmpty()');
+    expect(training).toContain('setContentDescription(R.id.w_training_root');
+    expect(exists(`${RES}/values/widget_training_strings.xml`)).toBe(true);
+    expect(exists(`${RES}/values-en/widget_training_strings.xml`)).toBe(true);
+    expect(read(`${RES}/values/widget_training_strings.xml`)).toContain('Сегодня: %1$s');
+    expect(read(`${RES}/values-en/widget_training_strings.xml`)).toContain('Today: %1$s');
+    const bridge = read('src/core/widget-bridge.ts');
+    expect(bridge).toContain('routineToday');
+    const plugin = read(`${JAVA}/WidgetBridgePlugin.java`);
+    expect(plugin).toContain('obj.put("routineToday", clip(call.getString("routineToday", ""), 40))');
+    expect(plugin).toContain('private static String cleanUnits(String raw)');
+  });
+
   it('строки в widget_summary_strings.xml (RU/EN с одинаковыми именами), без кириллицы/hex в layout', () => {
     const ruXml = read(STRINGS_RU);
     const enXml = read(STRINGS_EN);
@@ -405,11 +674,12 @@ describe('виджеты-сводка W2–W4: нативные контракт
     // EN не должен содержать кириллицу.
     expect(enXml).not.toMatch(/[А-Яа-яЁё]/);
 
-    const layouts = [LAYOUT_SUMMARY, LAYOUT_STREAK, LAYOUT_RECORD];
+    const layouts = [LAYOUT_SUMMARY, LAYOUT_STREAK, LAYOUT_STREAK_LIGHT, LAYOUT_RECORD];
     const definedColors = new Set([
       ...colorNames(read(`${RES}/values/widget_colors.xml`)),
       ...colorNames(read(`${RES}/values-night/widget_colors.xml`)),
       ...colorNames(ruXml),
+      ...colorNames(read(`${RES}/values/widget_theme_colors.xml`)),
     ]);
     for (const rel of layouts) {
       expect(exists(rel), rel).toBe(true);
@@ -469,7 +739,16 @@ describe('виджеты-сводка W2–W4: нативные контракт
     expect(read(CONFIG)).toContain('SummaryWidgetProvider.setMetric');
     expect(read(CONFIG)).toContain('RecordWidgetProvider.setExercise');
     // Все новые ресурсы — с уникальным префиксом widget_summary_ (не пересекаются с shared).
-    const newXml = [STRINGS_RU, LAYOUT_SUMMARY, LAYOUT_STREAK, LAYOUT_RECORD, INFO_SUMMARY, INFO_STREAK, INFO_RECORD];
+    const newXml = [
+      STRINGS_RU,
+      LAYOUT_SUMMARY,
+      LAYOUT_STREAK,
+      LAYOUT_STREAK_LIGHT,
+      LAYOUT_RECORD,
+      INFO_SUMMARY,
+      INFO_STREAK,
+      INFO_RECORD,
+    ];
     for (const rel of newXml) {
       const ids = [...read(rel).matchAll(/android:id="@\+id\/([a-z0-9_]+)"/g)].map((m) => m[1]);
       for (const id of ids) {

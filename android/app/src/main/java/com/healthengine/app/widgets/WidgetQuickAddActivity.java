@@ -8,6 +8,7 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.EditText;
@@ -102,6 +103,9 @@ public class WidgetQuickAddActivity extends Activity {
     private String exerciseName = "";
     /** Снапшот помечает упражнение как bodyweight: вес 0 разрешён. */
     private boolean bodyweight = false;
+    /** Единицы профиля из workout_json: imperial — поле веса в lb, очередь уходит в кг. */
+    private boolean imperial = false;
+    private JSONObject workoutSnapshot = new JSONObject();
     private int setNumber = 0;
     private int restSec = 0;
     /** Оценка техники 3/4/5 (0 — не указана) и пауза на груди. */
@@ -175,6 +179,8 @@ public class WidgetQuickAddActivity extends Activity {
                     | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         } catch (Exception ignored) {}
 
+        workoutSnapshot = WidgetStore.getJson(this, WidgetStore.KEY_WORKOUT);
+        imperial = WorkoutSnapshot.isImperial(workoutSnapshot);
         Intent intent = getIntent();
         String k = intent == null ? null : intent.getStringExtra(EXTRA_KIND);
         if (KIND_NOTE.equals(k)) kind = KIND_NOTE;
@@ -314,6 +320,7 @@ public class WidgetQuickAddActivity extends Activity {
             checklistLabel.setVisibility(View.GONE);
             checklistEt.setVisibility(View.GONE);
             setRow.setVisibility(View.VISIBLE);
+            applyWeightUnitLabel(setRow);
             setLabel.setVisibility(View.VISIBLE);
             techRow.setVisibility(View.VISIBLE);
             setNoteEt.setVisibility(View.VISIBLE);
@@ -383,6 +390,30 @@ public class WidgetQuickAddActivity extends Activity {
             qtyEt.requestFocus();
             qtyEt.selectAll();
         } else titleEt.requestFocus();
+    }
+
+    /**
+     * Подпись поля веса в единицах профиля: «Вес, кг» / «Вес, lb». TextView идёт
+     * первым в блоке qa_set_row и не имеет id (layout общий для всех полей подхода).
+     */
+    private void applyWeightUnitLabel(View setRow) {
+        TextView label = firstTextView(setRow);
+        if (label == null) return;
+        label.setText(getString(imperial
+                ? R.string.nut_qa_label_weight_lb
+                : R.string.nut_qa_label_weight_kg));
+    }
+
+    private static TextView firstTextView(View root) {
+        if (root instanceof TextView) return (TextView) root;
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                TextView t = firstTextView(group.getChildAt(i));
+                if (t != null) return t;
+            }
+        }
+        return null;
     }
 
     private static String safeExtra(Intent intent, String key) {
@@ -884,7 +915,13 @@ public class WidgetQuickAddActivity extends Activity {
      * прогресс. JS запишет подход в живую сессию (или создаст её из плана дня).
      */
     private boolean saveSet(String name, long now) throws Exception {
-        double weight = Math.max(0, Math.min(500, parseDecimal(weightEt)));
+        // Поле веса — в единицах профиля: сначала перевод в кг, затем кламп
+        // канонических [0, 500] кг (imperial 600 lb → 272.2 кг, >500 кг → 500 кг).
+        double enteredWeight = Math.max(0, parseDecimal(weightEt));
+        double kgWeight = imperial
+                ? Math.round(WorkoutSnapshot.lbToKg(enteredWeight) * 10.0) / 10.0
+                : enteredWeight;
+        double weight = Math.max(0, Math.min(500, kgWeight));
         // Флаг строки действителен только для ИСХОДНОГО упражнения: если в диалоге
         // переименовали «Подтягивания» в тягу/жим, 0 кг уже не «свой вес».
         boolean bodyweightAllowed = bodyweight && name != null && name.trim().equals(exerciseName.trim());
@@ -952,8 +989,14 @@ public class WidgetQuickAddActivity extends Activity {
         }
         WorkoutWidgetProvider.optimisticSet(this, name, weight, reps);
         WorkoutWidgetProvider.updateAll(this);
-        String w = weight == Math.floor(weight) ? String.valueOf((int) weight) : String.valueOf(weight);
-        Toast.makeText(this, "Подход: " + w + " кг × " + reps, Toast.LENGTH_SHORT).show();
+        String w = imperial
+                ? WorkoutSnapshot.formatWeightFor(workoutSnapshot, weight)
+                : (weight == Math.floor(weight) ? String.valueOf((int) weight) : String.valueOf(weight));
+        Toast.makeText(this,
+                imperial
+                        ? getString(R.string.nut_qa_toast_set_added_lb, w, reps)
+                        : "Подход: " + w + " кг × " + reps,
+                Toast.LENGTH_SHORT).show();
         return true;
     }
 

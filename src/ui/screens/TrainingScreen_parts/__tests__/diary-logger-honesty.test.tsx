@@ -214,8 +214,8 @@ describe('UI: прошлый раз = последняя сессия, поно�
       ]),
     ];
     const { container } = await addBenchToRecordForm(history);
-    expect(container.textContent).toContain('прошлый: 70кг×8');
-    expect(container.textContent).not.toContain('120кг×1');
+    expect(container.textContent).toContain('прошлый: 70×8');
+    expect(container.textContent).not.toContain('120×1');
 
     fireEvent.click(screen.getByText('+ Добавить подход'));
     const cells = Array.from(container.querySelectorAll('[data-prev-set]'));
@@ -238,8 +238,8 @@ describe('UI: прошлый раз = последняя сессия, поно�
     const { container } = renderQuickEntry(history);
     await addBenchToQuickEntry();
 
-    expect(container.textContent).toContain('прошлый: 70кг×8');
-    expect(container.textContent).not.toContain('120кг×1');
+    expect(container.textContent).toContain('прошлый: 70×8');
+    expect(container.textContent).not.toContain('120×1');
     expect(container.querySelector('[data-prev-set="0"]')?.textContent).toContain('70×8');
 
     const rir = container.querySelector('input[data-set-rir="1"]') as HTMLInputElement;

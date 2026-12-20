@@ -21,10 +21,21 @@ import {
   clearExerciseSheetDeepLink,
   clearSummaryPeriodDeepLink,
   peekExerciseSheetDeepLink,
+  peekSummaryAnchorDeepLink,
   peekSummaryPeriodDeepLink,
 } from '../../../core/widget-deep-link';
 import type { WorkoutLog } from '../../../core/types';
 import { saveBlobApk, shareOutcomeLabel, type ApkShareOutcome } from '../../../core/apk-share';
+import {
+  formatSetReps,
+  formatTonnage as formatProfileTonnage,
+  formatWeight,
+  getProfileUnits,
+  weightNumber,
+  weightUnitLabel,
+  type ProfileUnits,
+} from '../../../core/profile-units';
+import { buildYearInReview, loadRecapArchive, type RecapArchiveEntry } from '../../../engines/training-recap.engine';
 import {
   buildNextSessionPlan,
   buildWorkoutSummary,
@@ -108,10 +119,8 @@ function fmtDecimal(n: unknown): string {
   return v.toLocaleString('ru-RU');
 }
 
-function fmtTonnage(kg: unknown): string {
-  const v = finite(kg);
-  if (v >= 1000) return `${(v / 1000).toFixed(1)} т`;
-  return `${Math.round(v).toLocaleString('ru-RU')} кг`;
+function fmtTonnage(kg: unknown, units: ProfileUnits = 'metric'): string {
+  return formatProfileTonnage(finite(kg), units);
 }
 
 function fmtDay(iso: string): string {
@@ -120,30 +129,64 @@ function fmtDay(iso: string): string {
   return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
 }
 
-function fmtSet(weight: unknown, reps: unknown): string {
+function fmtSet(weight: unknown, reps: unknown, units: ProfileUnits = 'metric'): string {
   const w = finite(weight);
   const r = finite(reps);
+  if (units === 'imperial') return formatSetReps(w, r, units);
   if (w > 0 && r > 0) return `${fmtDecimal(w)}×${Math.round(r)}`;
   if (r > 0) return `×${Math.round(r)}`;
   return '—';
 }
 
+function fmtE1rm(kg: unknown, units: ProfileUnits = 'metric'): string {
+  const v = finite(kg);
+  if (units === 'imperial') return formatWeight(v, units);
+  return `${fmtInt(v)} кг`;
+}
+
+function fmtDensity(kgPerMin: unknown, units: ProfileUnits = 'metric'): string {
+  const v = finite(kgPerMin);
+  if (units === 'imperial') return `${weightNumber(v, units)} ${weightUnitLabel(units)}/мин`;
+  return `${fmtInt(v)} кг/мин`;
+}
+
+/** Строки «Следующей сессии» приходят из движка в кг — в империале пересчитываем только показ. */
+function planSetText(text: string, units: ProfileUnits): string {
+  const raw = String(text ?? '');
+  if (units !== 'imperial') return raw;
+  const m = /^([0-9]+(?:[.,][0-9]+)?)×(\d+)$/.exec(raw.trim());
+  if (!m) return raw;
+  return formatSetReps(Number(m[1].replace(',', '.')), Number(m[2]), units);
+}
+
+function planNoteText(text: string, units: ProfileUnits): string {
+  const raw = String(text ?? '');
+  if (units !== 'imperial') return raw;
+  try {
+    return raw.replace(/(\d+(?:[.,]\d+)?)\s*кг/g, (_m, n: string) =>
+      formatWeight(Number(String(n).replace(',', '.')), 'imperial'),
+    );
+  } catch {
+    return raw;
+  }
+}
+
 type DeltaKind = 'sessions' | 'tonnage' | 'sets' | 'minutes' | 'prs';
 
-function deltaAmountText(d: SummaryKpiDelta, kind: DeltaKind): string {
+function deltaAmountText(d: SummaryKpiDelta, kind: DeltaKind, units: ProfileUnits = 'metric'): string {
   const abs = Math.abs(d.delta);
-  if (kind === 'tonnage') return fmtTonnage(abs);
+  if (kind === 'tonnage') return fmtTonnage(abs, units);
   if (kind === 'sets') return `${fmtInt(abs)} подх.`;
   if (kind === 'minutes') return `${fmtInt(abs)} мин`;
   return fmtInt(abs);
 }
 
 /** Строка дельты: «нет базы для сравнения» / «= без изменений» / «+2 (+50%)». */
-function deltaLine(d: SummaryKpiDelta | null | undefined, kind: DeltaKind): string {
+function deltaLine(d: SummaryKpiDelta | null | undefined, kind: DeltaKind, units: ProfileUnits = 'metric'): string {
   if (!d) return 'нет базы для сравнения';
   if (d.delta === 0) return '= без изменений';
   const sign = d.delta > 0 ? '+' : '−';
-  const amount = deltaAmountText(d, kind);
+  const amount = deltaAmountText(d, kind, units);
   if (d.pct != null && Number.isFinite(d.pct)) {
     const pctText = `${d.pct > 0 ? '+' : ''}${String(d.pct).replace('.', ',')}%`;
     return `${sign}${amount} (${pctText})`;
@@ -190,6 +233,7 @@ interface ShareCardPayload {
   periodLabel: string;
   kpi: SummaryKpi;
   timeText: string;
+  units: ProfileUnits;
   muscles: Array<{ label: string; color: string; value: number; valueText: string }>;
   prs: Array<{ exercise: string; set: string; e1rm: number }>;
 }
@@ -229,7 +273,7 @@ function renderSummaryShareCanvas(payload: ShareCardPayload): HTMLCanvasElement 
     // KPI-плитки: 3 колонки × 2 ряда.
     const tiles: Array<{ label: string; value: string }> = [
       { label: 'Тренировки', value: fmtInt(payload.kpi.sessions) },
-      { label: 'Тоннаж', value: fmtTonnage(payload.kpi.tonnageKg) },
+      { label: 'Тоннаж', value: fmtTonnage(payload.kpi.tonnageKg, payload.units) },
       { label: 'Подходы', value: fmtInt(payload.kpi.sets) },
       { label: 'Время', value: payload.timeText },
       { label: 'Рекорды', value: fmtInt(payload.kpi.prs) },
@@ -308,7 +352,7 @@ function renderSummaryShareCanvas(payload: ShareCardPayload): HTMLCanvasElement 
       for (const pr of payload.prs.slice(0, 3)) {
         ctx.fillStyle = 'rgba(255,255,255,0.96)';
         ctx.font = `700 28px ${FONT}`;
-        const line = `${pr.exercise} — ${pr.set}${pr.e1rm > 0 ? ` · e1RM ${fmtInt(pr.e1rm)} кг` : ''}`;
+        const line = `${pr.exercise} — ${pr.set}${pr.e1rm > 0 ? ` · e1RM ${fmtE1rm(pr.e1rm, payload.units)}` : ''}`;
         ctx.fillText(fitCanvasText(ctx, line, W - PAD * 2), PAD, y);
         y += 46;
       }
@@ -345,22 +389,64 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
   // Одноразовый период из deep-link W2/W3: читаем без удаления (удаляем в
   // эффекте монтирования, чтобы StrictMode-двойной вызов инициализатора не терял
   // значение); протухшие ключи (>2 мин) widget-deep-link отбрасывает сам.
+  // Дата-якорь deep-link (например, `${year}-12-31` из баннера «Год в цифрах»)
+  // задаёт открываемый период: год из анкера, а не текущий.
   const [period, setPeriod] = React.useState<SummaryPeriod>(() => peekSummaryPeriodDeepLink() ?? 'week');
-  const [anchor, setAnchor] = React.useState<string>(() => today);
+  const [anchor, setAnchor] = React.useState<string>(() => {
+    const deepLinkPeriod = peekSummaryPeriodDeepLink();
+    const deepLinkAnchor = deepLinkPeriod ? peekSummaryAnchorDeepLink() : '';
+    return deepLinkAnchor || today;
+  });
   const [shareBusy, setShareBusy] = React.useState(false);
   const [shareOutcome, setShareOutcome] = React.useState<ApkShareOutcome | null>(null);
   const [exerciseSheet, setExerciseSheet] = React.useState<string | null>(null);
 
   // Deep-link из виджетов W2/W3/W4: «Итоги» на периоде экземпляра и лист
-  // выбранного упражнения (W4) — оба флага одноразовые.
+  // выбранного упражнения (W4) — оба флага одноразовые. Анкер читаем до очистки:
+  // clearSummaryPeriodDeepLink снимает и период, и дату-якорь.
   React.useEffect(() => {
+    const deepLinkPeriod = peekSummaryPeriodDeepLink();
+    const deepLinkAnchor = deepLinkPeriod ? peekSummaryAnchorDeepLink() : '';
+    if (deepLinkAnchor) setAnchor(deepLinkAnchor);
     clearSummaryPeriodDeepLink();
     const name = peekExerciseSheetDeepLink();
     clearExerciseSheetDeepLink();
     if (name) setExerciseSheet(name);
   }, []);
   // S3: оверлей «Месяц в цифрах» / «Год в цифрах» (слайды + PNG-карточка).
-  const [recap, setRecap] = React.useState<{ mode: 'month' | 'year'; anchorIso: string } | null>(null);
+  // archive — просмотр сохранённого снимка месяца (из entry.data, не из workouts).
+  const [recap, setRecap] = React.useState<{
+    mode: 'month' | 'year';
+    anchorIso: string;
+    archive?: RecapArchiveEntry;
+  } | null>(null);
+  const [units, setUnits] = React.useState<ProfileUnits>(() => getProfileUnits());
+  const [recapArchive, setRecapArchive] = React.useState<RecapArchiveEntry[]>(() => {
+    try {
+      return loadRecapArchive();
+    } catch {
+      return [];
+    }
+  });
+
+  // SSR-safe: архив читаем после монтирования (refresh), единицы — из профиля (fallback metric).
+  React.useEffect(() => {
+    setUnits(getProfileUnits());
+    try {
+      setRecapArchive(loadRecapArchive());
+    } catch {
+      setRecapArchive([]);
+    }
+  }, []);
+
+  const closeRecap = () => {
+    setRecap(null);
+    try {
+      setRecapArchive(loadRecapArchive());
+    } catch {
+      setRecapArchive([]);
+    }
+  };
 
   const loading = !Array.isArray(hub.historyWorkouts);
   const workouts = React.useMemo<WorkoutLog[]>(
@@ -397,6 +483,20 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
 
   const rawGoal = Number(hub.daysPerWeek);
   const goalWeeks = Number.isFinite(rawGoal) && rawGoal > 0 ? Math.round(rawGoal) : null;
+
+  // S3: сезонный баннер «Год в цифрах» (декабрь — текущий год, январь — прошлый).
+  const todayMonth = Number(today.slice(5, 7));
+  const seasonalReviewYear = todayMonth === 1 ? Number(today.slice(0, 4)) - 1 : Number(today.slice(0, 4));
+  const yearBannerData = React.useMemo(() => {
+    if (todayMonth !== 12 && todayMonth !== 1) return null;
+    try {
+      const res = buildYearInReview(workouts, seasonalReviewYear, today, goalWeeks ?? null);
+      return res && res.eligible ? res : null;
+    } catch {
+      return null;
+    }
+  }, [todayMonth, seasonalReviewYear, workouts, today, goalWeeks]);
+
   const streak = React.useMemo(
     () => streakWeeks(workouts, goalWeeks ?? undefined, today),
     [workouts, goalWeeks, today],
@@ -494,10 +594,11 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
         periodLabel: shareLabel,
         kpi,
         timeText: noTime ? 'нет данных' : `${fmtInt(kpi.durationMin)} мин`,
+        units,
         muscles,
         prs: (summary.prs || []).slice(0, 3).map((p) => ({
           exercise: p.exercise,
-          set: fmtSet(p.weight, p.reps),
+          set: fmtSet(p.weight, p.reps, units),
           e1rm: p.e1rm,
         })),
       });
@@ -535,6 +636,48 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
     boxSizing: 'border-box',
     color: 'var(--text, white)',
   };
+
+  // Архив снимков месяцев: показываем и при пустой текущей истории — снимок
+  // открывается из entry.data, а не пересчитывается по workouts.
+  const recapArchiveRow =
+    recapArchive.length > 0 ? (
+      <div
+        data-testid="recap-archive"
+        style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', minWidth: 0 }}
+      >
+        <span style={{ fontSize: 11, fontWeight: 700, ...MUTED }}>Архив:</span>
+        {recapArchive.map((entry) => (
+          <button
+            key={entry.ym}
+            type="button"
+            data-testid={`recap-archive-${entry.ym}`}
+            onClick={() => setRecap({ mode: 'month', anchorIso: `${entry.ym}-15`, archive: entry })}
+            style={{
+              ...FOCUS_BTN,
+              padding: '8px 12px',
+              border: '1px solid var(--border, rgba(120, 180, 255, 0.18))',
+              background: 'var(--bg-tertiary, rgba(255,255,255,0.04))',
+              color: 'var(--text, white)',
+              fontSize: 12,
+              fontWeight: 700,
+            }}
+          >
+            {entry.label || entry.ym}
+          </button>
+        ))}
+      </div>
+    ) : null;
+
+  const recapOverlay = recap ? (
+    <TrainingRecapOverlay
+      mode={recap.mode}
+      anchorIso={recap.anchorIso}
+      workouts={workouts}
+      goalWeeks={goalWeeks}
+      archiveEntry={recap.archive ?? null}
+      onClose={closeRecap}
+    />
+  ) : null;
 
   if (loading) {
     return (
@@ -578,6 +721,8 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
             </button>
           )}
         </div>
+        {recapArchiveRow}
+        {recapOverlay}
       </div>
     );
   }
@@ -589,7 +734,7 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
     ? 'длительность не записана'
     : [
         kpi.avgSessionMin != null ? `ср. ${fmtDecimal(kpi.avgSessionMin)} мин` : '',
-        kpi.densityKgPerMin != null ? `${fmtInt(kpi.densityKgPerMin)} кг/мин` : '',
+        kpi.densityKgPerMin != null ? fmtDensity(kpi.densityKgPerMin, units) : '',
       ]
         .filter(Boolean)
         .join(' · ');
@@ -616,9 +761,9 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
     {
       id: 'tonnage',
       label: 'Тоннаж',
-      value: fmtTonnage(kpi.tonnageKg),
+      value: fmtTonnage(kpi.tonnageKg, units),
       sub: kpi.tonnageKg > 0 ? 'внешний вес × повторы' : 'только свой вес — вне тоннажа',
-      deltaText: showDelta ? deltaLine(delta?.tonnageKg, 'tonnage') : undefined,
+      deltaText: showDelta ? deltaLine(delta?.tonnageKg, 'tonnage', units) : undefined,
       deltaTone: deltaColor(delta?.tonnageKg),
     },
     {
@@ -650,6 +795,42 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
   return (
     <div style={rootStyle} data-summary-hub="1">
       {header}
+
+      {/* ── Сезонный баннер «Год в цифрах» (декабрь–январь, только при eligibility) ── */}
+      {yearBannerData ? (
+        <div data-testid="year-in-review-banner" style={{ ...CARD, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontSize: 15, fontWeight: 800, lineHeight: 1.3 }}>Год в цифрах готов</div>
+          <p
+            style={{
+              margin: 0,
+              fontSize: 12,
+              lineHeight: 1.45,
+              ...MUTED,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {yearBannerData.year}: тренировок {fmtInt(yearBannerData.workouts)} · тоннаж{' '}
+            {yearBannerData.tonnageKg > 0 ? fmtTonnage(yearBannerData.tonnageKg, units) : 'без внешнего веса'}
+          </p>
+          <button
+            type="button"
+            data-testid="year-in-review-open"
+            onClick={() => setRecap({ mode: 'year', anchorIso: `${yearBannerData.year}-12-31` })}
+            style={{
+              ...FOCUS_BTN,
+              alignSelf: 'flex-start',
+              padding: '10px 14px',
+              border: '1px solid var(--accent, currentColor)',
+              background: 'var(--accent-dim, rgba(255,255,255,0.06))',
+              color: 'var(--accent, currentColor)',
+              fontSize: 13,
+              fontWeight: 800,
+            }}
+          >
+            Открыть «Год в цифрах»
+          </button>
+        </div>
+      ) : null}
 
       {/* ── Период + листание ── */}
       <div style={CARD}>
@@ -1016,7 +1197,7 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
                       {p.exercise}
                     </button>
                     <span style={{ fontSize: 11, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                      {fmtSet(p.weight, p.reps)}
+                      {fmtSet(p.weight, p.reps, units)}
                     </span>
                     <span
                       style={{
@@ -1027,7 +1208,7 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      e1RM {fmtInt(p.e1rm)} кг
+                      e1RM {fmtE1rm(p.e1rm, units)}
                     </span>
                     {p.deltaPct != null && Number.isFinite(p.deltaPct) && (
                       <span
@@ -1131,10 +1312,12 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
                       <span>{e.muscleLabel}</span>
                       <span>
                         лучший{' '}
-                        {e.topSetWeight > 0 ? fmtSet(e.topSetWeight, e.topSetReps) : fmtSet(e.bestWeight, e.bestReps)}
+                        {e.topSetWeight > 0
+                          ? fmtSet(e.topSetWeight, e.topSetReps, units)
+                          : fmtSet(e.bestWeight, e.bestReps, units)}
                       </span>
-                      {e.bestE1RM > 0 && <span>e1RM {fmtInt(e.bestE1RM)} кг</span>}
-                      {e.tonnageKg > 0 && <span>{fmtTonnage(e.tonnageKg)}</span>}
+                      {e.bestE1RM > 0 && <span>e1RM {fmtE1rm(e.bestE1RM, units)}</span>}
+                      {e.tonnageKg > 0 && <span>{fmtTonnage(e.tonnageKg, units)}</span>}
                     </div>
                   </div>
                 ))}
@@ -1238,11 +1421,14 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {nextPlan.map((it) => {
                   const deload = it.kind === 'deload';
+                  const fromText = planSetText(it.from, units);
+                  const toText = planSetText(it.to, units);
+                  const noteText = planNoteText(it.note, units);
                   return (
                     <div
                       key={it.name}
-                      title={it.note}
-                      aria-label={`${it.name}: ${it.from} → ${it.to}. ${it.note}`}
+                      title={noteText}
+                      aria-label={`${it.name}: ${fromText} → ${toText}. ${noteText}`}
                       style={{
                         display: 'flex',
                         alignItems: 'baseline',
@@ -1269,7 +1455,7 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
                         {it.name}
                       </span>
                       <span style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', ...MUTED }}>
-                        {it.from} →
+                        {fromText} →
                       </span>
                       <span
                         style={{
@@ -1279,7 +1465,7 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
                           color: deload ? VOLUME_STATUS_COLOR.approaching_mrv : VOLUME_STATUS_COLOR.optimal,
                         }}
                       >
-                        {it.to}
+                        {toText}
                       </span>
                     </div>
                   );
@@ -1300,42 +1486,45 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
 
       {/* ── Месяц / Год в цифрах (S3): слайды-итоги + PNG-карточка ── */}
       {!loading && workouts.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-          <button
-            type="button"
-            data-testid="summary-open-recap-month"
-            onClick={() => setRecap({ mode: 'month', anchorIso: period === 'month' ? anchor : today })}
-            style={{
-              ...FOCUS_BTN,
-              flex: '1 1 150px',
-              padding: '10px 14px',
-              border: '1px solid var(--border, rgba(120, 180, 255, 0.18))',
-              background: 'var(--bg-tertiary, rgba(255,255,255,0.04))',
-              color: 'var(--text, white)',
-              fontSize: 13,
-              fontWeight: 800,
-            }}
-          >
-            📅 Месяц в цифрах
-          </button>
-          <button
-            type="button"
-            data-testid="summary-open-recap-year"
-            onClick={() => setRecap({ mode: 'year', anchorIso: period === 'year' ? anchor : today })}
-            style={{
-              ...FOCUS_BTN,
-              flex: '1 1 150px',
-              padding: '10px 14px',
-              border: '1px solid var(--border, rgba(120, 180, 255, 0.18))',
-              background: 'var(--bg-tertiary, rgba(255,255,255,0.04))',
-              color: 'var(--text, white)',
-              fontSize: 13,
-              fontWeight: 800,
-            }}
-          >
-            🗓 Год в цифрах
-          </button>
-        </div>
+        <>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            <button
+              type="button"
+              data-testid="summary-open-recap-month"
+              onClick={() => setRecap({ mode: 'month', anchorIso: period === 'month' ? anchor : today })}
+              style={{
+                ...FOCUS_BTN,
+                flex: '1 1 150px',
+                padding: '10px 14px',
+                border: '1px solid var(--border, rgba(120, 180, 255, 0.18))',
+                background: 'var(--bg-tertiary, rgba(255,255,255,0.04))',
+                color: 'var(--text, white)',
+                fontSize: 13,
+                fontWeight: 800,
+              }}
+            >
+              📅 Месяц в цифрах
+            </button>
+            <button
+              type="button"
+              data-testid="summary-open-recap-year"
+              onClick={() => setRecap({ mode: 'year', anchorIso: period === 'year' ? anchor : today })}
+              style={{
+                ...FOCUS_BTN,
+                flex: '1 1 150px',
+                padding: '10px 14px',
+                border: '1px solid var(--border, rgba(120, 180, 255, 0.18))',
+                background: 'var(--bg-tertiary, rgba(255,255,255,0.04))',
+                color: 'var(--text, white)',
+                fontSize: 13,
+                fontWeight: 800,
+              }}
+            >
+              🗓 Год в цифрах
+            </button>
+          </div>
+          {recapArchiveRow}
+        </>
       )}
 
       {/* ── Действия ── */}
@@ -1388,15 +1577,7 @@ export const DiarySummaryHub: React.FC<DiarySummaryHubProps> = ({ onOpenReport }
         historyWorkouts={workouts}
         onClose={() => setExerciseSheet(null)}
       />
-      {recap && (
-        <TrainingRecapOverlay
-          mode={recap.mode}
-          anchorIso={recap.anchorIso}
-          workouts={workouts}
-          goalWeeks={goalWeeks}
-          onClose={() => setRecap(null)}
-        />
-      )}
+      {recapOverlay}
     </div>
   );
 };

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки подхода в быстром редакторе виджета (WidgetQuickAddActivity) для imperial-профиля. -->
+<resources>
+    <string name="nut_qa_label_weight_lb">Вес, lb</string>
+    <string name="nut_qa_toast_set_added_lb">Подход: %1$s lb × %2$d</string>
+</resources>

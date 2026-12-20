@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Светлая тема виджетов «Итоги»/«Серия»/«Рекорд» (W2–W4): сплошная
+     светлая поверхность и тёмная палитра текста. Определены только в values/,
+     чтобы явная светлая тема не зависела от системного night mode. -->
+<resources>
+    <color name="widget_light_surface">#F4F7FC</color>
+    <color name="widget_light_stroke">#C9D5E6</color>
+    <color name="widget_light_chip">#E4ECF7</color>
+    <color name="widget_light_track">#D6E0EE</color>
+    <color name="widget_light_text">#1B2A41</color>
+    <color name="widget_light_text_strong">#0B1524</color>
+    <color name="widget_light_muted">#56657C</color>
+    <color name="widget_light_accent">#3F6B00</color>
+    <color name="widget_light_danger">#B3261E</color>
+</resources>

@@ -1,8 +1,16 @@
 import React from 'react';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { StrengthLogEntry, WorkoutLog } from '../../../../core/types';
+import { localIsoDate } from '../../../../core/local-date';
+import { _resetProfileModuleStateForTests } from '../../../../core/profile-manager';
+import {
+  buildMonthlyRecap,
+  loadRecapArchive,
+  saveMonthlyRecapSnapshot,
+  type RecapArchiveEntry,
+} from '../../../../engines/training-recap.engine';
 
 vi.mock('../../../../core/apk-share', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../core/apk-share')>();
@@ -17,8 +25,15 @@ import TrainingRecapOverlay, { TrainingRecapOverlay as NamedOverlay } from '../T
 
 const saveBlobApkMock = vi.mocked(saveBlobApk);
 
+beforeEach(() => {
+  localStorage.clear();
+  _resetProfileModuleStateForTests();
+});
+
 afterEach(() => {
   cleanup();
+  localStorage.clear();
+  _resetProfileModuleStateForTests();
   saveBlobApkMock.mockReset();
   vi.restoreAllMocks();
 });
@@ -278,5 +293,179 @@ describe('TrainingRecapOverlay — поведение в jsdom', () => {
 
     fireEvent.click(getByText('Понятно'));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+function prevMonthYm(): string {
+  const today = localIsoDate();
+  const y = Number(today.slice(0, 4));
+  const m = Number(today.slice(5, 7));
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
+describe('TrainingRecapOverlay — архив снимков месяца (S3)', () => {
+  it('прошедший месяц с данными автосохраняется один раз и молча; повторно не пишет', async () => {
+    const ym = prevMonthYm();
+    const workouts = [mkWorkout(`${ym}-10`, 60, [{ name: 'Жим штанги лёжа', sets: [{ weight: 80, reps: 8 }] }])];
+    const { container, unmount } = render(
+      <TrainingRecapOverlay mode="month" anchorIso={`${ym}-15`} workouts={workouts} onClose={() => {}} />,
+    );
+
+    await waitFor(() => {
+      expect(loadRecapArchive()).toHaveLength(1);
+    });
+    const entry = loadRecapArchive()[0];
+    expect(entry.ym).toBe(ym);
+    expect(entry.data.tonnageKg).toBe(640);
+    expect(entry.data.hasData).toBe(true);
+    // Автосохранение молчит: статуса «Сохранено» нет.
+    expect(container.querySelector('[data-recap-save-status]')).toBeNull();
+    expect(container.textContent).not.toContain('Сохранено в архив');
+    expect(container.textContent).not.toContain('Обновлено в архиве');
+
+    unmount();
+
+    const setSpy = vi.spyOn(localStorage, 'setItem');
+    render(<TrainingRecapOverlay mode="month" anchorIso={`${ym}-15`} workouts={workouts} onClose={() => {}} />);
+    await waitFor(() => {
+      expect(loadRecapArchive()).toHaveLength(1);
+    });
+    expect(setSpy).not.toHaveBeenCalled();
+    setSpy.mockRestore();
+  });
+
+  it('текущий месяц сам не сохраняется; «📦 Сохранить снимок» пишет и обновляет счётчик статуса', () => {
+    const today = localIsoDate();
+    const workouts = [mkWorkout(today, 60, [{ name: 'Жим штанги лёжа', sets: [{ weight: 80, reps: 8 }] }])];
+    const { container } = render(
+      <TrainingRecapOverlay mode="month" anchorIso={today} workouts={workouts} onClose={() => {}} />,
+    );
+    expect(loadRecapArchive()).toHaveLength(0);
+
+    const saveBtn = container.querySelector('[data-recap-save="1"]') as HTMLButtonElement | null;
+    expect(saveBtn).not.toBeNull();
+    expect(saveBtn?.tagName).toBe('BUTTON');
+    expect(saveBtn?.textContent).toContain('Сохранить снимок');
+    expect(parseInt(saveBtn?.style.minHeight || '0', 10)).toBeGreaterThanOrEqual(44);
+
+    fireEvent.click(saveBtn as HTMLElement);
+    const savedStatus = container.querySelector('[data-recap-save-status="ok"]') as HTMLElement | null;
+    expect(savedStatus?.getAttribute('role')).toBe('status');
+    expect(savedStatus?.textContent).toContain('Сохранено в архив');
+    expect(loadRecapArchive()).toHaveLength(1);
+    expect(loadRecapArchive()[0].ym).toBe(today.slice(0, 7));
+
+    fireEvent.click(saveBtn as HTMLElement);
+    const updatedStatus = container.querySelector('[data-recap-save-status="ok"]') as HTMLElement | null;
+    expect(updatedStatus?.textContent).toContain('Обновлено в архиве');
+    expect(loadRecapArchive()).toHaveLength(1);
+  });
+
+  it('ошибка квоты при ручном сохранении → честный статус ошибки, оверлей не падает', () => {
+    const today = localIsoDate();
+    const workouts = [mkWorkout(today, 60, [{ name: 'Жим штанги лёжа', sets: [{ weight: 80, reps: 8 }] }])];
+    const { container } = render(
+      <TrainingRecapOverlay mode="month" anchorIso={today} workouts={workouts} onClose={() => {}} />,
+    );
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    const saveBtn = container.querySelector('[data-recap-save="1"]') as HTMLElement;
+    expect(() => fireEvent.click(saveBtn)).not.toThrow();
+    const status = container.querySelector('[data-recap-save-status="err"]') as HTMLElement | null;
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.textContent).toMatch(/Не удалось сохранить/);
+    expect(loadRecapArchive()).toHaveLength(0);
+    spy.mockRestore();
+  });
+
+  it('пустой месяц: «Сохранить снимок» недоступна и есть честная подсказка', () => {
+    const { container } = render(
+      <TrainingRecapOverlay mode="month" anchorIso="2026-01-15" workouts={[]} onClose={() => {}} />,
+    );
+    const saveBtn = container.querySelector('[data-recap-save="1"]') as HTMLButtonElement | null;
+    expect(saveBtn).not.toBeNull();
+    expect(saveBtn?.disabled).toBe(true);
+    expect(container.querySelector('[data-recap-save-hint="1"]')?.textContent).toContain('сохранять в архив нечего');
+    expect(loadRecapArchive()).toHaveLength(0);
+  });
+
+  it('архивный снимок: слайды из entry.data (не из workouts), сохранение disabled, без перезаписи', async () => {
+    const archivedWorkouts = [
+      mkWorkout('2026-10-06', 60, [{ name: 'Жим штанги лёжа', sets: [{ weight: 80, reps: 8 }] }]),
+      mkWorkout('2026-10-13', 50, [{ name: 'Приседания со штангой', sets: [{ weight: 100, reps: 5 }] }]),
+    ];
+    const recap = buildMonthlyRecap(archivedWorkouts, '2026-10', '2026-12-20');
+    const saved = saveMonthlyRecapSnapshot(recap, { savedAt: '2026-11-01T00:00:00.000Z' });
+    expect(saved.ok).toBe(true);
+    const entry: RecapArchiveEntry = saved.archive[0];
+
+    // Живая история пустая/другая — оверлей обязан показать сохранённые цифры.
+    const changedWorkouts = [
+      mkWorkout('2026-10-20', 30, [{ name: 'Жим штанги лёжа', sets: [{ weight: 60, reps: 5 }] }]),
+    ];
+    const spy = vi.spyOn(localStorage, 'setItem');
+    const { container } = render(
+      <TrainingRecapOverlay
+        mode="month"
+        anchorIso="2026-10-15"
+        workouts={changedWorkouts}
+        archiveEntry={entry}
+        onClose={() => {}}
+      />,
+    );
+    await waitFor(() => {
+      expect(container.querySelector('[data-recap-archived="1"]')).toBeTruthy();
+    });
+    expect(container.textContent).toContain('Месяц в цифрах · Октябрь 2026');
+    expect(container.textContent).toContain('2 тренировки');
+    const overview = container.querySelector('[data-recap-slide="overview"]');
+    expect(overview?.textContent).not.toContain('1 тренировка');
+    fireEvent.click(container.querySelector('[data-recap-next="1"]') as HTMLElement);
+    const topSlide = container.querySelector('[data-recap-slide="top-exercise"]');
+    expect(topSlide?.textContent).toContain('Жим штанги лёжа');
+    expect(topSlide?.textContent).toContain('640 кг');
+
+    const saveBtn = container.querySelector('[data-recap-save="1"]') as HTMLButtonElement | null;
+    expect(saveBtn).not.toBeNull();
+    expect(saveBtn?.disabled).toBe(true);
+    expect(container.querySelector('[data-recap-save-hint="1"]')?.textContent).toContain('Открыт сохранённый снимок');
+    // Архивный просмотр не автосохраняется и не перезаписывает снимок.
+    expect(spy).not.toHaveBeenCalled();
+    expect(loadRecapArchive()[0].savedAt).toBe('2026-11-01T00:00:00.000Z');
+    spy.mockRestore();
+  });
+});
+
+describe('TrainingRecapOverlay — единицы профиля (кг/lb)', () => {
+  it('империал: слайды/PNG показывают lb, без NaN/undefined (SSR и DOM)', () => {
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { system: { preferredUnits: 'imperial' } } }));
+
+    // SSR: эффектов нет, но отображаемые строки уже в lb.
+    let html = '';
+    expect(() => {
+      html = renderToStaticMarkup(
+        React.createElement(TrainingRecapOverlay, {
+          mode: 'month',
+          anchorIso: '2026-12-20',
+          workouts: DEC_WORKOUTS,
+          onClose: () => {},
+        }),
+      );
+    }).not.toThrow();
+    expect(html).toContain('lb');
+    expect(html).not.toContain('NaN');
+    expect(html).not.toContain('undefined');
+
+    const { container, getByLabelText } = render(
+      <TrainingRecapOverlay mode="month" anchorIso="2026-12-20" workouts={DEC_WORKOUTS} onClose={() => {}} />,
+    );
+    expect(container.querySelector('[data-recap-slide="overview"]')?.textContent).toContain('lb');
+    fireEvent.click(getByLabelText(/Слайд 3:/));
+    const prs = container.querySelector('[data-recap-slide="prs"]');
+    expect(prs?.textContent).toContain('176.4×8');
+    expect(prs?.textContent).toContain('e1RM 222.7 lb');
+    expect(container.textContent).not.toContain('NaN');
+    expect(container.textContent).not.toContain('undefined');
   });
 });

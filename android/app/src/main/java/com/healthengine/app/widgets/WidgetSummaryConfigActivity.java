@@ -46,6 +46,7 @@ public class WidgetSummaryConfigActivity extends Activity {
     private String metric = SummaryWidgetProvider.METRIC_SESSIONS;
     private String period = SummaryWidgetProvider.PERIOD_WEEK;
     private String selectedExercise = "";
+    private String theme = SummaryWidgetProvider.THEME_SYSTEM;
 
     private final List<TextView> metricChips = new ArrayList<>();
     private final List<String> metricValues = new ArrayList<>();
@@ -53,6 +54,8 @@ public class WidgetSummaryConfigActivity extends Activity {
     private final List<String> periodValues = new ArrayList<>();
     private final List<TextView> exerciseChips = new ArrayList<>();
     private final List<String> exerciseNames = new ArrayList<>();
+    private final List<TextView> themeChips = new ArrayList<>();
+    private final List<String> themeValues = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -72,6 +75,7 @@ public class WidgetSummaryConfigActivity extends Activity {
         }
         setResult(RESULT_CANCELED);
         mode = detectMode();
+        theme = SummaryWidgetProvider.getTheme(this, widgetId);
         if (MODE_SUMMARY.equals(mode)) {
             metric = SummaryWidgetProvider.getMetric(this, widgetId);
             period = SummaryWidgetProvider.getPeriod(this, widgetId);
@@ -225,6 +229,13 @@ public class WidgetSummaryConfigActivity extends Activity {
                     13, R.color.widget_text, false));
         }
 
+        // Тема экземпляра: Система / Тёмная / Светлая — для «Итогов», «Серии» и «Рекорда».
+        if (!MODE_UNKNOWN.equals(mode)) {
+            root.addView(label(getString(R.string.widget_summary_cfg_theme),
+                    12, R.color.widget_muted, true));
+            addThemeRow(root);
+        }
+
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER_VERTICAL);
@@ -272,6 +283,38 @@ public class WidgetSummaryConfigActivity extends Activity {
                 periodChips.add(b);
                 periodValues.add(value);
             }
+        }
+        root.addView(row);
+    }
+
+    private void addThemeRow(LinearLayout root) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        String[] labels = {
+                getString(R.string.widget_summary_theme_system),
+                getString(R.string.widget_summary_theme_dark),
+                getString(R.string.widget_summary_theme_light)
+        };
+        String[] values = {
+                SummaryWidgetProvider.THEME_SYSTEM,
+                SummaryWidgetProvider.THEME_DARK,
+                SummaryWidgetProvider.THEME_LIGHT
+        };
+        for (int i = 0; i < labels.length && i < values.length; i++) {
+            final String value = values[i];
+            String cdBase = getString(R.string.widget_summary_cfg_theme_cd, labels[i]);
+            TextView b = chip(labels[i], cdBase);
+            b.setOnClickListener(v -> {
+                theme = value;
+                refreshSelection();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+            lp.setMargins(dp(2), dp(2), dp(2), dp(2));
+            b.setLayoutParams(lp);
+            row.addView(b);
+            themeChips.add(b);
+            themeValues.add(value);
         }
         root.addView(row);
     }
@@ -335,6 +378,12 @@ public class WidgetSummaryConfigActivity extends Activity {
             b.setText((active ? "● " : "○ ") + exerciseNames.get(i));
             bindContentDescription(b, active, selectedWord);
         }
+        for (int i = 0; i < themeChips.size(); i++) {
+            TextView b = themeChips.get(i);
+            boolean active = themeValues.get(i).equals(theme);
+            styleChip(b, active);
+            bindContentDescription(b, active, selectedWord);
+        }
     }
 
     private void bindContentDescription(TextView b, boolean active, String selectedWord) {
@@ -349,13 +398,16 @@ public class WidgetSummaryConfigActivity extends Activity {
             if (MODE_SUMMARY.equals(mode)) {
                 SummaryWidgetProvider.setMetric(this, widgetId, metric);
                 SummaryWidgetProvider.setPeriod(this, widgetId, period);
+                SummaryWidgetProvider.setTheme(this, widgetId, theme);
                 SummaryWidgetProvider.updateAll(this);
             } else if (MODE_RECORD.equals(mode)) {
                 if (!selectedExercise.isEmpty()) {
                     RecordWidgetProvider.setExercise(this, widgetId, selectedExercise);
                 }
+                SummaryWidgetProvider.setTheme(this, widgetId, theme);
                 RecordWidgetProvider.updateAll(this);
             } else if (MODE_STREAK.equals(mode)) {
+                SummaryWidgetProvider.setTheme(this, widgetId, theme);
                 StreakWidgetProvider.updateAll(this);
             } else {
                 // Провайдер не определился (редкий сбой лаунчера) — просто перерисуем все сводные.

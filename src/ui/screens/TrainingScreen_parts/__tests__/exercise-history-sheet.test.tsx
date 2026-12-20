@@ -1,8 +1,9 @@
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import { ExerciseHistorySheet, buildExerciseHistory } from '../ExerciseHistorySheet';
 import type { WorkoutLog } from '../../../../core/types';
+import { _resetProfileModuleStateForTests, updateSection } from '../../../../core/profile-manager';
 
 function mkWorkout(date: string, weight: number, reps: number, id = date): WorkoutLog {
   return {
@@ -31,6 +32,18 @@ function mkWorkout(date: string, weight: number, reps: number, id = date): Worko
 }
 
 describe('ExerciseHistorySheet', () => {
+  beforeEach(() => {
+    cleanup();
+    localStorage.clear();
+    _resetProfileModuleStateForTests();
+  });
+
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+    _resetProfileModuleStateForTests();
+  });
+
   it('закрыт при exerciseName=null и ничего не рисует', () => {
     const { container } = render(<ExerciseHistorySheet exerciseName={null} historyWorkouts={[]} onClose={() => {}} />);
     expect(container.firstChild).toBeNull();
@@ -73,6 +86,26 @@ describe('ExerciseHistorySheet', () => {
     fireEvent.click(getByText('Закрыть'));
     expect(onClose).toHaveBeenCalledTimes(2);
     cleanup();
+  });
+
+  it('империал: вес, e1RM и объём показываются в lb; метрика остаётся в кг', () => {
+    const history = [mkWorkout('2026-11-03', 90, 5), mkWorkout('2026-11-10', 100, 5)];
+    const metric = render(
+      <ExerciseHistorySheet exerciseName="Жим штанги лёжа" historyWorkouts={history} onClose={() => {}} />,
+    );
+    expect(metric.container.textContent).toContain('100 кг × 5');
+    cleanup();
+
+    updateSection('system', { preferredUnits: 'imperial' });
+    const { container } = render(
+      <ExerciseHistorySheet exerciseName="Жим штанги лёжа" historyWorkouts={history} onClose={() => {}} />,
+    );
+    const text = container.textContent || '';
+    // 100 кг → 220.5 lb; 90 кг → 198.4 lb; e1RM/volume — тоже в lb (без «кг» в цифрах).
+    expect(text).toContain('220.5 lb × 5');
+    expect(text).toContain('198.4 lb × 5');
+    expect(text).toContain('1 984 lb');
+    expect(text).not.toMatch(/NaN|Infinity|undefined/);
   });
 
   it('пустое состояние без выдуманных цифр', () => {

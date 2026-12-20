@@ -70,6 +70,8 @@ export interface SummaryWidgetExercise {
 export interface SummaryWidgetSnapshot {
   version: 1;
   updatedAt: number;
+  /** Единицы отображения профиля: числа/структуры остаются кг, строки — в этих единицах. */
+  units: 'metric' | 'imperial';
   goalSessionsPerWeek: number;
   streakWeeks: number;
   restDaysThisWeek: number;
@@ -523,6 +525,8 @@ export interface WorkoutWidgetSnapshot {
   setsDone: number;
   setsPlanned: number;
   volumeKg: number;
+  /** Единицы отображения профиля; числа/очередь остаются кг, подписи — в этих единицах. */
+  units?: 'metric' | 'imperial';
   progress: number;
   /** Подпись дня плана («День 2 · Верх»); пусто — плана нет. */
   dayLabel?: string;
@@ -768,6 +772,10 @@ export interface TrainingWidgetInput {
   lastSessionDate?: string;
   /** Тоннаж последней завершённой сессии, кг. */
   lastSessionVolume?: number;
+  /** Единицы отображения профиля (подписи уже в них; числа остаются кг). */
+  units?: 'metric' | 'imperial';
+  /** Рутина, назначенная на сегодняшний день недели (до 40 символов); пусто — нет. */
+  routineToday?: string;
   /** Подпись сегодняшнего дня плана: «День 2 · Верх». */
   dayLabel?: string;
   /** Индекс дня плана (0-based) — нативный виджет рисует «День N/M». */
@@ -789,6 +797,8 @@ export async function syncTrainingWidget(input: TrainingWidgetInput): Promise<bo
     weekProgress: clampPct(input.weekProgress ?? 0),
     lastSessionDate: (input.lastSessionDate ?? '').slice(0, 16),
     lastSessionVolume: Math.max(0, Math.round(input.lastSessionVolume ?? 0)),
+    units: input.units === 'imperial' ? 'imperial' : 'metric',
+    routineToday: (input.routineToday ?? '').slice(0, 40),
     dayLabel: (input.dayLabel ?? '').slice(0, 60),
     dayIndex: Math.max(0, Math.round(input.dayIndex ?? 0)),
     planDays: Math.max(0, Math.round(input.planDays ?? 0)),
@@ -853,6 +863,7 @@ export async function syncSummaryWidget(input: SummaryWidgetSnapshot): Promise<b
   const payload: SummaryWidgetSnapshot = {
     version: 1,
     updatedAt: Math.max(0, Math.round(Number(input.updatedAt) || Date.now())),
+    units: input.units === 'imperial' ? 'imperial' : 'metric',
     goalSessionsPerWeek: Math.max(0, Math.min(7, num(input.goalSessionsPerWeek))),
     streakWeeks: Math.max(0, Math.min(520, num(input.streakWeeks))),
     restDaysThisWeek: Math.max(0, Math.min(7, num(input.restDaysThisWeek))),
@@ -1202,6 +1213,7 @@ export async function syncNotesWidget(input: NotesWidgetSnapshot): Promise<boole
 export async function syncWorkoutWidget(input: WorkoutWidgetSnapshot): Promise<boolean> {
   const payload: WorkoutWidgetSnapshot = {
     ...input,
+    units: input.units === 'imperial' ? 'imperial' : 'metric',
     title: (input.title ?? '').slice(0, 80),
     subtitle: (input.subtitle ?? '').slice(0, 120),
     progress: clampPct(input.progress ?? 0),

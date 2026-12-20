@@ -184,6 +184,25 @@ describe('W2–W4: манифест, мост и карточка настрой
     expect(deepLink).toContain('WIDGET_DEEP_LINK_TTL_MS');
   });
 
+  it('units/тема: мост пишет units в 3 снапшота, widget-sync берёт единицы профиля', () => {
+    const plugin = read('android/app/src/main/java/com/healthengine/app/widgets/WidgetBridgePlugin.java');
+    expect(plugin).toContain('private static String cleanUnits(String raw)');
+    expect((plugin.match(/obj\.put\("units", cleanUnits\(call\.getString\("units", ""\)\)\);/g) || []).length).toBe(3);
+    const sync = read('src/ui/native/widget-sync.ts');
+    expect(sync).toContain('const units = getProfileUnits();');
+    expect(sync).toContain('formatTonnage(activeSummary.volumeKg, units)');
+    expect(sync).toContain('formatSetReps(current.targetWeight, current.targetReps, units)');
+    expect(sync).toContain('fmtSummarySet(stat.bestSetWeight, stat.bestSetReps, units)');
+    expect(sync).toContain('weekPr = {');
+    expect(sync).toContain('units,');
+    const bridge = read('src/core/widget-bridge.ts');
+    expect(bridge).toContain("units: 'metric' | 'imperial'");
+    expect(bridge).toContain("units: input.units === 'imperial' ? 'imperial' : 'metric'");
+    expect(bridge).toContain('routineToday?: string');
+    const training = read('android/app/src/main/java/com/healthengine/app/widgets/TrainingWidgetProvider.java');
+    expect(training).toContain('widget_training_routine_today');
+  });
+
   it('свежесть: updatedAt снапшота → «обновлено HH:MM» в accessibility W2/W3/W4 (RU/EN)', () => {
     const summary = read('android/app/src/main/java/com/healthengine/app/widgets/SummaryWidgetProvider.java');
     expect(summary).toContain('m.updatedAt = Math.max(0L, raw.optLong("updatedAt", 0L))');

@@ -105,13 +105,19 @@ export const EXTENDED_WORKOUT_CSV_HEADERS = [
   'isPR',
 ] as const;
 
+/** Единица веса во всех CSV-экспортах — кг (канон хранения, независимо от единиц профиля). */
+export const WORKOUT_CSV_WEIGHT_UNIT = 'kg' as const;
+/** Явная пометка единиц для README/подсказок экспорта: веса и объёмы — в кг. */
+export const WORKOUT_CSV_UNITS_NOTE = 'Все веса — в кг (kg); объёмы — в кг.';
+
+/** Strong-подобный CSV: колонка веса явно помечена единицей — Weight (kg). */
 export const STRONG_STYLE_CSV_HEADERS = [
   'Date',
   'Workout Name',
   'Duration',
   'Exercise Name',
   'Set Order',
-  'Weight',
+  'Weight (kg)',
   'Reps',
   'RPE',
   'Notes',
@@ -133,7 +139,7 @@ export const HEVY_STYLE_CSV_HEADERS = [
   'notes',
 ] as const;
 
-/** Расширенный собственный CSV: одна строка — один подход. Вес всегда в кг. */
+/** Расширенный собственный CSV: одна строка — один подход. Вес всегда в кг (`weightKg`). */
 export function exportWorkoutsExtendedCsv(workouts: WorkoutLog[]): string {
   const rows: string[] = [EXTENDED_WORKOUT_CSV_HEADERS.join(',')];
   for (const w of Array.isArray(workouts) ? workouts : []) {
@@ -177,7 +183,7 @@ export function exportWorkoutsExtendedCsv(workouts: WorkoutLog[]): string {
 }
 
 /**
- * Strong-подобный CSV (колонки вида Strong). Вес в кг.
+ * Strong-подобный CSV (колонки вида Strong). Вес в кг — колонка `Weight (kg)`.
  * Это формат для переноса — не гарантированная совместимость с Strong.
  */
 export function exportWorkoutsStrongStyleCsv(workouts: WorkoutLog[]): string {

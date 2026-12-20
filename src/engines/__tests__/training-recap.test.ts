@@ -1,8 +1,14 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   buildMonthlyRecap,
   buildRecapSlides,
   buildYearInReview,
+  deleteRecapSnapshot,
+  loadRecapArchive,
+  saveMonthlyRecapSnapshot,
+  RECAP_ARCHIVE_KEY,
+  RECAP_ARCHIVE_LIMIT,
+  RECAP_ARCHIVE_VERSION,
   type MonthlyRecap,
   type RecapSlide,
   type YearInReview,
@@ -508,5 +514,199 @@ describe('training-recap.engine — типы данных', () => {
     expect(year.topPrs.length).toBe(5);
     const yearSlide = buildRecapSlides(year, 'year').find((s) => s.id === 'prs');
     expect(yearSlide?.value).toBe('24');
+  });
+});
+
+describe('training-recap.engine — архив месячных снимков (S3)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('roundtrip: сохраняет канонический снимок, upsert по ym без дублей, newer ym первым', () => {
+    expect(loadRecapArchive()).toEqual([]);
+
+    const oct = buildMonthlyRecap([...OCT_WORKOUTS], '2026-10', '2026-12-20');
+    const first = saveMonthlyRecapSnapshot(oct, { savedAt: '2026-11-01T10:00:00.000Z' });
+    expect(first.ok).toBe(true);
+    expect(first.saved).toBe(true);
+    expect(first.updated).toBe(false);
+    expect(first.archive).toHaveLength(1);
+    const entry = first.archive[0];
+    expect(entry.version).toBe(RECAP_ARCHIVE_VERSION);
+    expect(entry.version).toBe(1);
+    expect(entry.ym).toBe('2026-10');
+    expect(entry.label).toBe('Октябрь 2026');
+    expect(entry.savedAt).toBe('2026-11-01T10:00:00.000Z');
+    expect(entry.data.tonnageKg).toBe(1835);
+    expect(entry.data.hasData).toBe(true);
+
+    const raw = JSON.parse(localStorage.getItem(RECAP_ARCHIVE_KEY) || '[]');
+    expect(Array.isArray(raw)).toBe(true);
+    expect(raw[0].version).toBe(1);
+
+    const loaded = loadRecapArchive();
+    expect(loaded).toHaveLength(1);
+    expect(loaded[0].ym).toBe('2026-10');
+    expect(loaded[0].data.tonnageKg).toBe(1835);
+
+    // Повторный снимок того же месяца обновляет запись, а не плодит дубль.
+    const sep = buildMonthlyRecap([...OCT_WORKOUTS], '2026-10', '2026-12-20');
+    const updatedData: MonthlyRecap = { ...sep, label: 'Октябрь 2026', workouts: 9 };
+    const second = saveMonthlyRecapSnapshot(updatedData, { savedAt: '2026-11-02T10:00:00.000Z' });
+    expect(second.ok).toBe(true);
+    expect(second.saved).toBe(true);
+    expect(second.updated).toBe(true);
+    expect(second.archive).toHaveLength(1);
+    expect(second.archive[0].savedAt).toBe('2026-11-02T10:00:00.000Z');
+    expect(second.archive[0].data.workouts).toBe(9);
+    expect(loadRecapArchive()).toHaveLength(1);
+
+    // Более новый месяц встаёт первым.
+    const nov = buildMonthlyRecap([mkWorkout('2026-11-05')], '2026-11', '2026-12-20');
+    const third = saveMonthlyRecapSnapshot(nov, { savedAt: '2026-12-01T10:00:00.000Z' });
+    expect(third.ok).toBe(true);
+    expect(third.archive.map((e) => e.ym)).toEqual(['2026-11', '2026-10']);
+  });
+
+  it('держит лимит 24 записи (новые ym остаются) и удаляет снимок', () => {
+    // 25 разных месяцев: 2023-12 + 2024-01..2025-12.
+    const yms = ['2023-12'];
+    for (let y = 2024; y <= 2025; y += 1) {
+      for (let m = 1; m <= 12; m += 1) yms.push(`${y}-${String(m).padStart(2, '0')}`);
+    }
+    expect(yms).toHaveLength(25);
+
+    for (const ym of yms) {
+      const recap: MonthlyRecap = {
+        ...buildMonthlyRecap([], ym, '2026-12-20'),
+        label: `Месяц ${ym}`,
+      };
+      const res = saveMonthlyRecapSnapshot(recap, { savedAt: '2026-12-20T00:00:00.000Z' });
+      expect(res.ok).toBe(true);
+    }
+
+    const archive = loadRecapArchive();
+    expect(archive).toHaveLength(RECAP_ARCHIVE_LIMIT);
+    expect(archive[0].ym).toBe('2025-12');
+    expect(archive[archive.length - 1].ym).toBe('2024-01');
+    expect(archive.some((e) => e.ym === '2023-12')).toBe(false);
+    expect(new Set(archive.map((e) => e.ym)).size).toBe(RECAP_ARCHIVE_LIMIT);
+
+    const del = deleteRecapSnapshot('2025-12');
+    expect(del.ok).toBe(true);
+    expect(del.archive).toHaveLength(RECAP_ARCHIVE_LIMIT - 1);
+    expect(loadRecapArchive().some((e) => e.ym === '2025-12')).toBe(false);
+    expect(deleteRecapSnapshot('не-месяц').ok).toBe(false);
+  });
+
+  it('битый JSON/мусор/несовместимая версия → пусто или только валидные записи; дубли схлопываются', () => {
+    localStorage.setItem(RECAP_ARCHIVE_KEY, '{битый json');
+    expect(loadRecapArchive()).toEqual([]);
+
+    localStorage.setItem(RECAP_ARCHIVE_KEY, JSON.stringify({ version: 1, entries: 'нет' }));
+    expect(loadRecapArchive()).toEqual([]);
+
+    const oct = buildMonthlyRecap([...OCT_WORKOUTS], '2026-10', '2026-12-20');
+    const raw = [
+      null,
+      { version: 2, savedAt: '2026-11-01T00:00:00.000Z', ym: '2026-10', label: 'X', data: oct },
+      { version: 1, savedAt: '2026-11-01T00:00:00.000Z', ym: '2026-13', label: 'X', data: oct },
+      { version: 1, savedAt: '', ym: '2026-10', label: 'X', data: oct },
+      { version: 1, savedAt: '2026-11-01T00:00:00.000Z', ym: '2026-10', label: '', data: oct },
+      {
+        version: 1,
+        savedAt: '2026-11-05T00:00:00.000Z',
+        ym: '2026-10',
+        label: 'Свежий октябрь',
+        data: { ...oct, ym: '2026-10', label: 'Октябрь 2026' },
+      },
+      {
+        version: 1,
+        savedAt: '2026-11-00T00:00:00.000Z',
+        ym: '2026-09',
+        label: 'Сентябрь 2026',
+        data: { ...oct, ym: '2026-09' },
+      },
+    ];
+    localStorage.setItem(RECAP_ARCHIVE_KEY, JSON.stringify(raw));
+    const loaded = loadRecapArchive();
+    expect(loaded.map((e) => e.ym)).toEqual(['2026-10', '2026-09']);
+    expect(loaded[0].label).toBe('Свежий октябрь');
+    expect(loaded[0].savedAt).toBe('2026-11-05T00:00:00.000Z');
+  });
+
+  it('quota/недоступное хранилище: ok:false + честная ошибка, не бросает и не портит архив', () => {
+    const oct = buildMonthlyRecap([...OCT_WORKOUTS], '2026-10', '2026-12-20');
+    const saved = saveMonthlyRecapSnapshot(oct, { savedAt: '2026-11-01T00:00:00.000Z' });
+    expect(saved.ok).toBe(true);
+    const before = localStorage.getItem(RECAP_ARCHIVE_KEY);
+
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    let result: ReturnType<typeof saveMonthlyRecapSnapshot> | undefined;
+    expect(() => {
+      result = saveMonthlyRecapSnapshot(oct, { savedAt: '2026-11-02T00:00:00.000Z' });
+    }).not.toThrow();
+    expect(result?.ok).toBe(false);
+    expect(result?.saved).toBe(false);
+    expect(result?.updated).toBe(false);
+    expect(result?.error).toBeTruthy();
+    expect(result?.archive).toHaveLength(1);
+    spy.mockRestore();
+
+    expect(localStorage.getItem(RECAP_ARCHIVE_KEY)).toBe(before);
+    expect(loadRecapArchive()).toHaveLength(1);
+  });
+});
+
+describe('training-recap.engine — единицы профиля в слайдах (кг/lb)', () => {
+  it('месяц: metric без изменений, imperial показывает lb в тоннаже/подходах/e1RM, данные остаются кг', () => {
+    const recap = buildMonthlyRecap([...OCT_WORKOUTS], '2026-10', '2026-12-20');
+    const metric = buildRecapSlides(recap, 'month');
+    const imperial = buildRecapSlides(recap, 'month', 'imperial');
+    assertSlidesClean(imperial);
+
+    const mOverview = metric.find((s) => s.id === 'overview')!;
+    expect(mOverview.sub).toContain('1,8 т');
+    const iOverview = imperial.find((s) => s.id === 'overview')!;
+    expect(iOverview.sub).toContain('lb');
+    expect(iOverview.sub).not.toMatch(/\d т\b/);
+
+    expect(metric.find((s) => s.id === 'top-exercise')?.value).toBe('e1RM 101 кг');
+    const iTop = imperial.find((s) => s.id === 'top-exercise')!;
+    expect(iTop.value).toBe('e1RM 222.7 lb');
+    expect(iTop.sub).toContain('lb');
+    expect(iTop.rows?.find((r) => r.label === 'Тоннаж')?.value).toContain('lb');
+    expect(iTop.rows?.find((r) => r.label === 'Лучший e1RM')?.value).toBe('222.7 lb');
+
+    const iPrs = imperial.find((s) => s.id === 'prs')!;
+    expect(iPrs.rows?.[0].value).toContain('176.4×8');
+    expect(iPrs.rows?.[0].value).toContain('e1RM 222.7 lb');
+    const iRegularity = imperial.find((s) => s.id === 'regularity')!;
+    expect(iRegularity.sub).toContain('lb');
+
+    // В данных и в архиве — канонические кг, без пересчёта.
+    expect(recap.tonnageKg).toBe(1835);
+    expect(recap.topExercise?.bestE1RM).toBe(101);
+  });
+
+  it('год: imperial показывает lb во всех слайдах, без NaN/undefined', () => {
+    const year = buildYearInReview(buildRichYearWorkouts(), 2026, '2026-12-31');
+    const imperial = buildRecapSlides(year, 'year', 'imperial');
+    assertSlidesClean(imperial);
+    const serialized = JSON.stringify(imperial);
+    expect(serialized).toContain('lb');
+    expect(serialized).not.toContain(' кг');
+    const prs = imperial.find((s) => s.id === 'prs')!;
+    expect(prs.rows?.some((r) => r.value.includes('lb'))).toBe(true);
+    const regularity = imperial.find((s) => s.id === 'regularity')!;
+    expect(regularity.rows?.find((r) => r.label === 'Прошлый год')?.value).toContain('lb');
+    expect(year.tonnageKg).toBe(4890);
   });
 });

@@ -55,18 +55,22 @@ public class RecordWidgetProvider extends AppWidgetProvider {
 
     static RemoteViews build(Context context, int widgetId) {
         RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_summary_record);
+        String theme = SummaryWidgetProvider.getTheme(context, widgetId);
+        boolean light = WidgetStyle.isLightEffective(context, theme);
         try {
             bind(context, v, widgetId);
         } catch (Exception ignored) {
             try {
-                bindEmpty(context, v);
+                bindEmpty(context, v, light);
             } catch (Exception ignored2) {}
         }
-        return WidgetStyle.apply(context, v, R.id.w_rec_root);
+        return WidgetStyle.applyThemed(context, v, R.id.w_rec_root, theme, "record");
     }
 
     private static void bind(Context context, RemoteViews v, int widgetId) {
         SummaryWidgetProvider.SummaryModel m = SummaryWidgetProvider.parse(context);
+        String theme = SummaryWidgetProvider.getTheme(context, widgetId);
+        boolean light = WidgetStyle.isLightEffective(context, theme);
         String name = resolveExercise(context, m, widgetId);
         // Тап — лист упражнения в дневнике (W4); пустое имя → просто «Итоги».
         int openCode = TrainingWidgetProvider.widgetCode(PI_OPEN, widgetId);
@@ -82,31 +86,33 @@ public class RecordWidgetProvider extends AppWidgetProvider {
                 ? exercises.optJSONObject(name)
                 : null;
         if (ex == null) {
-            bindEmpty(context, v);
+            bindEmpty(context, v, light);
             v.setContentDescription(R.id.w_rec_root,
                     SummaryWidgetProvider.withUpdated(context, m, context.getString(R.string.widget_summary_empty)));
             return;
         }
 
         String dash = context.getString(R.string.widget_summary_rec_dash);
+        boolean imperial = m.imperial;
+        int weightUnitRes = imperial ? R.string.widget_summary_rec_lb : R.string.widget_summary_rec_kg;
         v.setTextViewText(R.id.w_rec_name, SummaryWidgetProvider.clip(name, 60));
 
         Double e1rm = SummaryWidgetProvider.finiteDouble(ex, "bestE1rm");
         String e1rmText = dash;
         if (e1rm != null && e1rm > 0.0) {
-            e1rmText = context.getString(R.string.widget_summary_rec_kg,
-                    WorkoutSnapshot.formatWeight(e1rm));
+            e1rmText = context.getString(weightUnitRes,
+                    WorkoutSnapshot.formatWeightFor(m.raw, e1rm));
         }
         v.setTextViewText(R.id.w_rec_e1rm, e1rmText);
-        v.setTextColor(R.id.w_rec_e1rm, context.getColor(
+        v.setTextColor(R.id.w_rec_e1rm, WidgetStyle.resolveToken(context, light,
                 dash.equals(e1rmText) ? R.color.widget_muted : R.color.widget_text_strong));
 
         String bestSet = SummaryWidgetProvider.str(ex, "bestSet");
         if (bestSet.isEmpty()) {
             Double bestWeight = SummaryWidgetProvider.finiteDouble(ex, "bestWeight");
             if (bestWeight != null && bestWeight > 0.0) {
-                bestSet = context.getString(R.string.widget_summary_rec_kg,
-                        WorkoutSnapshot.formatWeight(bestWeight));
+                bestSet = context.getString(weightUnitRes,
+                        WorkoutSnapshot.formatWeightFor(m.raw, bestWeight));
             }
         }
         String bestText = bestSet.isEmpty() ? dash : SummaryWidgetProvider.clip(bestSet, 24);
@@ -134,7 +140,9 @@ public class RecordWidgetProvider extends AppWidgetProvider {
             deltaText = context.getString(R.string.widget_summary_rec_no_base);
             deltaColor = R.color.widget_muted;
         } else {
-            double rounded = Math.round(delta * 10.0) / 10.0;
+            // Дельта в снапшоте — кг; подпись переводим в единицы профиля.
+            double shown = imperial ? Math.round(WorkoutSnapshot.kgToLb(delta) * 10.0) / 10.0 : delta;
+            double rounded = Math.round(shown * 10.0) / 10.0;
             String signed;
             if (rounded > 0.0) {
                 signed = "+" + WorkoutSnapshot.formatWeight(rounded);
@@ -146,24 +154,26 @@ public class RecordWidgetProvider extends AppWidgetProvider {
                 signed = "0";
                 deltaColor = R.color.widget_muted;
             }
-            deltaText = context.getString(R.string.widget_summary_rec_delta_fmt, signed);
+            deltaText = context.getString(imperial
+                    ? R.string.widget_summary_rec_delta_lb
+                    : R.string.widget_summary_rec_delta_fmt, signed);
         }
         v.setTextViewText(R.id.w_rec_delta, deltaText);
-        v.setTextColor(R.id.w_rec_delta, context.getColor(deltaColor));
+        v.setTextColor(R.id.w_rec_delta, WidgetStyle.resolveToken(context, light, deltaColor));
 
         v.setContentDescription(R.id.w_rec_root, SummaryWidgetProvider.withUpdated(context, m,
                 context.getString(R.string.widget_summary_record_cd, name, e1rmText, bestText, lastText, deltaText)));
     }
 
-    private static void bindEmpty(Context context, RemoteViews v) {
+    private static void bindEmpty(Context context, RemoteViews v, boolean light) {
         String dash = context.getString(R.string.widget_summary_rec_dash);
         v.setTextViewText(R.id.w_rec_name, context.getString(R.string.widget_summary_empty_short));
         v.setTextViewText(R.id.w_rec_e1rm, dash);
-        v.setTextColor(R.id.w_rec_e1rm, context.getColor(R.color.widget_muted));
+        v.setTextColor(R.id.w_rec_e1rm, WidgetStyle.resolveToken(context, light, R.color.widget_muted));
         v.setTextViewText(R.id.w_rec_best, dash);
         v.setTextViewText(R.id.w_rec_last, dash);
         v.setTextViewText(R.id.w_rec_delta, context.getString(R.string.widget_summary_empty_hint));
-        v.setTextColor(R.id.w_rec_delta, context.getColor(R.color.widget_muted));
+        v.setTextColor(R.id.w_rec_delta, WidgetStyle.resolveToken(context, light, R.color.widget_muted));
         v.setContentDescription(R.id.w_rec_root, context.getString(R.string.widget_summary_empty));
     }
 

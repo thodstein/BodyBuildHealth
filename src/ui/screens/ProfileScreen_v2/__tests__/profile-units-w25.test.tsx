@@ -9,6 +9,8 @@ import {
   KG_PER_LB,
   cmToIn,
   formatHeight,
+  formatSetReps,
+  formatTonnage,
   formatWeight,
   formatWeightDelta,
   heightInputUnitLabel,
@@ -19,6 +21,7 @@ import {
   lengthToDisplay,
   normalizeProfileUnits,
   weightFromDisplay,
+  weightNumber,
   weightToDisplay,
   weightUnitLabel,
 } from '../../../../core/profile-units';
@@ -77,6 +80,22 @@ describe('profile-units: конвертация metric/imperial', () => {
     expect(formatWeight(80, 'imperial')).toBe('176.4 lb');
     expect(formatWeightDelta(1.5, 'metric')).toBe('+1.5 кг');
     expect(formatWeightDelta(1.5, 'imperial')).toBe('+3.3 lb');
+  });
+
+  it('составные хелперы дневника/виджетов: число, подход, тоннаж, единица ввода', () => {
+    expect(weightNumber(80, 'metric')).toBe('80');
+    expect(weightNumber(80, 'imperial')).toBe('176.4');
+    expect(weightNumber(NaN, 'metric')).toBe('—');
+    expect(formatSetReps(80, 8, 'metric')).toBe('80×8');
+    expect(formatSetReps(80, 8, 'imperial')).toBe('176.4×8');
+    expect(formatSetReps(0, 10, 'metric')).toBe('×10');
+    expect(formatSetReps(0, 0, 'metric')).toBe('—');
+    expect(formatSetReps(60, 0, 'imperial')).toBe('132.3 lb');
+    expect(formatTonnage(850, 'metric')).toBe('850 кг');
+    expect(formatTonnage(12400, 'metric')).toBe('12.4 т');
+    expect(formatTonnage(12400, 'imperial')).toMatch(/27\s337 lb/);
+    expect(formatTonnage(0, 'metric')).toBe('0 кг');
+    expect(formatTonnage(-5, 'imperial')).toBe('0 lb');
   });
 
   it('рост/длины: см ↔ дюймы и формат ft/in', () => {

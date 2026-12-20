@@ -9,6 +9,7 @@ import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/re
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { WorkoutLog, StrengthLogEntry } from '../../../../core/types';
+import { _resetProfileModuleStateForTests, updateSection } from '../../../../core/profile-manager';
 
 vi.mock('../../../../core/apk-share', async (importOriginal) => {
   const actual = await importOriginal<any>();
@@ -73,12 +74,14 @@ const hubДляЭкспорта = (historyWorkouts: WorkoutLog[]) =>
 
 beforeEach(() => {
   localStorage.clear();
+  _resetProfileModuleStateForTests();
   vi.clearAllMocks();
 });
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  _resetProfileModuleStateForTests();
 });
 
 describe('DiaryToolsView: APK-share вместо Blob/a.download/window.open', () => {
@@ -102,10 +105,30 @@ describe('DiaryToolsView: APK-share вместо Blob/a.download/window.open', (
     await waitFor(() => expect(saveCsvApk).toHaveBeenCalledTimes(1));
     const [name, csv] = vi.mocked(saveCsvApk).mock.calls[0];
     expect(name).toMatch(/^diary_export_\d{4}-\d{2}-\d{2}\.csv$/);
-    expect(String(csv)).toContain('date,exercise,set,weight,reps,rpe,rir,notes');
+    expect(String(csv)).toContain('date,exercise,set,weight_kg,reps,rpe,rir,notes');
     expect(String(csv)).toContain('Жим штанги лёжа');
+    expect(String(csv)).toContain(',80,');
     const status = await screen.findByTestId('diary-tools-status');
     expect(status.textContent).toContain('Сохранено');
+  });
+
+  it('империал: интерфейс показывает lb, а CSV-экспорт остаётся в кг с явной единицей', async () => {
+    localStorage.setItem('he_weight_log', JSON.stringify([{ date: '2026-12-01', weight: 80, bodyFat: 15 }]));
+    updateSection('system', { preferredUnits: 'imperial' });
+    render(<DiaryToolsView hub={hubДляЭкспорта([workout('2026-12-01')])} />);
+    expect(document.body.textContent).toContain('фунтах (lb)');
+    expect(document.body.textContent).toContain('Все веса — в кг');
+    fireEvent.click(screen.getByText(/Скачать CSV/));
+    fireEvent.click(screen.getByText('📤 Экспорт веса CSV (Google Fit)'));
+    await waitFor(() => expect(saveCsvApk).toHaveBeenCalledTimes(2));
+    const [, workoutCsv] = vi.mocked(saveCsvApk).mock.calls[0];
+    expect(String(workoutCsv)).toContain('weight_kg');
+    expect(String(workoutCsv)).toContain(',80,');
+    expect(String(workoutCsv)).not.toContain('176.4');
+    const [weightName, weightCsv] = vi.mocked(saveCsvApk).mock.calls[1];
+    expect(weightName).toMatch(/^weight_export_\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(String(weightCsv)).toContain('weight_kg');
+    expect(String(weightCsv)).toContain('2026-12-01,80,15');
   });
 
   it('психо/мобильность/разминка/заминка и вес CSV идут через saveCsvApk', async () => {
@@ -134,7 +157,10 @@ describe('DiaryToolsView: APK-share вместо Blob/a.download/window.open', (
     expect(file).toMatch(/^diary_report_30d_\d{4}-\d{2}-\d{2}\.html$/);
     expect(String(html)).toContain('Тренировочный дневник — 30 дней');
     expect(String(html)).not.toContain('window.print');
+    expect(String(html)).toContain('Объём (кг)');
+    expect(String(html)).toContain('все веса и объёмы — в кг');
     expect(String(fallback)).toContain('Тренировок:');
+    expect(String(fallback)).toContain('все веса и объёмы — в кг');
     const status = await screen.findByTestId('diary-tools-status');
     expect(status.textContent).toContain('Сохранено');
   });

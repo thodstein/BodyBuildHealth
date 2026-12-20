@@ -66,6 +66,16 @@ import {
   type PrevSessionSet,
 } from './diary-shared';
 import { ruCount, ruAdjCount, RU_APPROACHES, RU_ADJ_SAME, RU_SETS } from '../../../engines/ru-plural';
+import {
+  formatSetReps,
+  formatTonnage,
+  formatWeight,
+  getProfileUnits,
+  type ProfileUnits,
+  weightFromDisplay,
+  weightToDisplay,
+  weightUnitLabel,
+} from '../../../core/profile-units';
 
 interface QuickSetRowProps {
   set: SetRecord;
@@ -77,6 +87,7 @@ interface QuickSetRowProps {
   exerciseId?: string;
   exerciseName: string;
   date?: string;
+  units: ProfileUnits;
   onComplete: (weight: number, reps: number, rpe: number, rir: number | null, pause?: boolean) => void;
   onSkip: () => void;
 }
@@ -95,10 +106,12 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
   exerciseId,
   exerciseName,
   date,
+  units,
   onComplete,
   onSkip,
 }) => {
-  const [weight, setWeight] = useState(set.weight || 0);
+  // Инпут веса живёт в единицах профиля; канон в SetRecord.weight — кг.
+  const [weight, setWeight] = useState<number>(() => (set.weight ? weightToDisplay(set.weight, units) : 0));
   const [reps, setReps] = useState(set.reps || 10);
   // RPE/RIR — опциональны и честны: пусто = 0/null (не 7/5/2), 0 в RIR = только отказ.
   const [rpeText, setRpeText] = useState(set.rpe > 0 ? String(set.rpe) : '');
@@ -109,10 +122,10 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
   // История могла догрузиться после добавления упражнения — подтягиваем прошлый вес/повторы.
   useEffect(() => {
     if (prevSet && set.weight === 0) {
-      setWeight(prevSet.weight);
+      setWeight(weightToDisplay(prevSet.weight, units));
       setReps(prevSet.reps);
     }
-  }, [prevSet?.weight, prevSet?.reps]);
+  }, [prevSet?.weight, prevSet?.reps, units]);
 
   if (set.completed) {
     return (
@@ -129,12 +142,12 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
       >
         <span style={{ fontWeight: 700, color: ACCENT, minWidth: 20 }}>#{setNumber}</span>
         <span style={{ color: '#fff', fontWeight: 600 }}>
-          {set.weight}кг × {set.reps}
+          {formatWeight(set.weight, units)} × {set.reps}
         </span>
         <span style={{ color: '#fff' }}>RPE {set.rpe > 0 ? set.rpe : '—'}</span>
         <span style={{ color: '#fff' }}>RIR {set.rir == null ? '—' : set.rir}</span>
         <span style={{ color: ACCENT, marginLeft: 'auto', fontSize: 10 }}>
-          {Math.round(epley1RM(set.weight, set.reps))}кг 1RM
+          {formatWeight(epley1RM(set.weight, set.reps), units)} 1RM
         </span>
       </div>
     );
@@ -160,7 +173,7 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
     const rpeParsed = rpeText.trim() === '' ? NaN : Number(rpeText);
     // 0 — «RPE не вводили»; RIR 0 (отказ) канонически соответствует RPE 10.
     const rpeOut = rir === 0 ? 10 : Number.isFinite(rpeParsed) ? Math.min(10, Math.max(1, Math.round(rpeParsed))) : 0;
-    onComplete(weight, reps, rpeOut, rir, pause);
+    onComplete(weightFromDisplay(weight, units), reps, rpeOut, rir, pause);
   };
   const canComplete = reps > 0 && (weight > 0 || isBodyweight);
 
@@ -178,10 +191,12 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
         <span style={{ fontWeight: 700, color: ACCENT, minWidth: 20, fontSize: 11 }}>#{setNumber}</span>
         <span
           data-prev-set={setNumber - 1}
-          title={prevSet ? 'Прошлый раз: ' + prevSet.weight + ' кг × ' + prevSet.reps : 'Прошлый раз: нет данных'}
+          title={
+            prevSet ? 'Прошлый раз: ' + formatSetReps(prevSet.weight, prevSet.reps, units) : 'Прошлый раз: нет данных'
+          }
           style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}
         >
-          прошлый: {prevSet ? prevSet.weight + '×' + prevSet.reps : '—'}
+          прошлый: {prevSet ? formatSetReps(prevSet.weight, prevSet.reps, units) : '—'}
         </span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 4, marginBottom: 6 }}>
@@ -190,7 +205,7 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
           value={weight}
           disabled={isBodyweight}
           onChange={(e) => setWeight(parseFloat(e.target.value) || 0)}
-          placeholder={isBodyweight ? 'вес' : 'кг'}
+          placeholder={isBodyweight ? 'вес' : weightUnitLabel(units)}
           style={inputStyle}
         />
         <input
@@ -310,6 +325,7 @@ const QuickSetRow: React.FC<QuickSetRowProps> = ({
 
 export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, selectedWeek, onSave }) => {
   const isMobile = useIsMobile();
+  const units = getProfileUnits();
   const [exercises, setExercises] = useState<ExerciseRecord[]>([]);
   const [currentExIdx, setCurrentExIdx] = useState(0);
   const [currentSetIdx, setCurrentSetIdx] = useState(0);
@@ -617,9 +633,9 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
             <div style={{ fontSize: 20, fontWeight: 800, color: ACCENT, marginBottom: 8 }}>НОВЫЙ ПМ!</div>
             <div style={{ fontSize: 14, color: '#fff', marginBottom: 4 }}>{showPR.exercise}</div>
             <div style={{ fontSize: 24, fontWeight: 700, color: '#fff' }}>
-              {showPR.weight}кг × {showPR.reps}
+              {formatWeight(showPR.weight, units)} × {showPR.reps}
             </div>
-            <div style={{ fontSize: 12, color: '#fff', marginTop: 4 }}>e1RM: {Math.round(showPR.e1rm)}кг</div>
+            <div style={{ fontSize: 12, color: '#fff', marginTop: 4 }}>e1RM: {formatWeight(showPR.e1rm, units)}</div>
           </div>
         </div>
       )}
@@ -698,7 +714,7 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
             </button>
           )}
           <div style={{ fontSize: 10, color: '#fff' }}>
-            {ruCount(totalSets, RU_SETS)} · {totalVolume.toLocaleString()} кг
+            {ruCount(totalSets, RU_SETS)} · {formatTonnage(totalVolume, units)}
           </div>
         </div>
       </div>
@@ -895,7 +911,7 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
                   {ex.sets.filter((s) => s.completed).length}/{ex.sets.length} подходов
                   {exPrev && (
                     <span style={{ marginLeft: 6, color: ACCENT }}>
-                      прошлый: {exPrev.weight}кг×{exPrev.reps}
+                      прошлый: {formatSetReps(exPrev.weight, exPrev.reps, units)}
                     </span>
                   )}
                 </div>
@@ -957,6 +973,7 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
                       exerciseId={ex.exerciseId}
                       exerciseName={ex.exerciseName}
                       date={localIsoDate()}
+                      units={units}
                       showPause={/жим.*(леж|груд)|bench|присед|squat|станов|deadlift/i.test(ex.exerciseName)}
                       onComplete={(w, r, rpe, rir, pause) => {
                         setCurrentSetIdx(setIdx);
@@ -1094,7 +1111,7 @@ export const QuickEntry: React.FC<QuickEntryProps> = ({ diary, historyWorkouts, 
             </div>
             <div style={{ textAlign: 'center' }}>
               <div style={{ color: '#fff' }}>Тоннаж</div>
-              <div style={{ fontWeight: 700, color: '#fff' }}>{savedSummary.volume.toLocaleString()} кг</div>
+              <div style={{ fontWeight: 700, color: '#fff' }}>{formatTonnage(savedSummary.volume, units)}</div>
             </div>
           </div>
         </div>

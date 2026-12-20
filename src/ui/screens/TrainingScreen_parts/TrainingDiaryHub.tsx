@@ -122,7 +122,11 @@ import {
 import { loadWarmupLog, upsertWarmupLog, warmupLogForDate } from '../../../engines/warmup.engine';
 import { loadCooldownLog, upsertCooldownLog, cooldownLogForDate } from '../../../engines/cooldown.engine';
 import { InfoErrorBoundary } from '../../components/InfoErrorBoundary';
+import { WidgetsSetupCard } from '../../native/WidgetsSetupCard';
 import { RoutineTemplatesCard } from './RoutineTemplatesCard';
+import { formatTonnage, getProfileUnits } from '../../../core/profile-units';
+import { buildYearInReview } from '../../../engines/training-recap.engine';
+import { storeSummaryPeriodDeepLink } from '../../../core/widget-deep-link';
 import {
   loadRoutineTemplates,
   routineForWeekday,
@@ -286,6 +290,7 @@ const MORE_ITEMS: { mode: HubMode; label: string; desc: string }[] = [
   { mode: 'competition', label: '🏁 Соревнования', desc: 'Сохранённые соревновательные циклы' },
   { mode: 'recommendations', label: '💡 Рекомендации', desc: 'Профессиональные рекомендации по тренингу' },
   { mode: 'summary', label: '📄 Сводный отчёт', desc: 'Полный отчёт по тренировке, неделе, месяцу или всей истории' },
+  { mode: 'widgets', label: '🧩 Виджеты', desc: 'Студия виджетов: превью, закрепление, обновление данных' },
   { mode: 'data', label: '💾 Данные и бэкап', desc: 'Экспорт всего ZIP, импорт, проверка данных, Health Connect' },
   { mode: 'tools', label: '🛠 Инструменты', desc: 'CSV-экспорты, шаблоны, дубли, вес, отчёты' },
 ];
@@ -358,6 +363,18 @@ const DiarySubnav: React.FC<{ mode: HubMode; onGo: (m: HubMode) => void }> = ({ 
 
 const style = diaryStyles;
 
+const yearStatStyle: React.CSSProperties = {
+  fontSize: 10,
+  fontWeight: 700,
+  padding: '3px 8px',
+  borderRadius: 999,
+  background: 'rgba(255,255,255,0.05)',
+  border: '1px solid rgba(255,255,255,0.1)',
+  color: '#fff',
+  whiteSpace: 'nowrap',
+  fontVariantNumeric: 'tabular-nums',
+};
+
 interface TrainingDiaryHubProps {
   initialMode?:
     | 'record'
@@ -380,7 +397,8 @@ interface TrainingDiaryHubProps {
     | 'mobility'
     | 'warmup'
     | 'cooldown'
-    | 'mytraining';
+    | 'mytraining'
+    | 'widgets';
   diary: StrengthDiary;
   diaryStats: StrengthStats[];
   diaryProgress: WeeklyProgress[];
@@ -425,7 +443,8 @@ type HubMode =
   | 'mytraining'
   | 'routines'
   | 'feedback'
-  | 'rituals';
+  | 'rituals'
+  | 'widgets';
 
 export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
   initialMode,
@@ -762,6 +781,35 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
       })),
     [historyWorkouts],
   );
+  const units = getProfileUnits();
+  // Сезонный баннер «Год в цифрах» на «Сегодня»: декабрь — текущий год, январь —
+  // прошлый (как в «Итогах»), и только при честном пороге движка
+  // (≥12 тренировок, первая запись — до 1 ноября).
+  const yearReview = useMemo(() => {
+    if (mode !== 'record') return null;
+    const month = Number(todayIso.slice(5, 7));
+    if (month !== 12 && month !== 1) return null;
+    const currentYear = Number(todayIso.slice(0, 4));
+    if (!Number.isFinite(currentYear)) return null;
+    const year = month === 1 ? currentYear - 1 : currentYear;
+    const goalWeeks = Number.isFinite(daysPerWeek) && daysPerWeek > 0 ? Math.round(daysPerWeek) : null;
+    try {
+      return buildYearInReview(safeHistoryWorkouts, year, todayIso, goalWeeks);
+    } catch {
+      return null;
+    }
+  }, [mode, safeHistoryWorkouts, todayIso, daysPerWeek]);
+  const openYearInReview = () => {
+    const year = yearReview?.year ?? Number(todayIso.slice(0, 4));
+    try {
+      // Якорь 31 декабря целевого года: в январе «Итоги» должны открыть прошлый год,
+      // а не новый (там ещё нет данных).
+      storeSummaryPeriodDeepLink('year', `${year}-12-31`);
+    } catch {
+      /* deep-link необязателен */
+    }
+    setMode('results');
+  };
   // deferred для тяжёлых аналитик — не блочит ввод/скролл на большой истории
   const deferredSafeHistory = useDeferredValue(safeHistoryWorkouts);
   const mesoIds = useMemo(
@@ -1537,8 +1585,11 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                               }}
                             >
                               <div style={{ fontSize: 9, color: '#fff' }}>Неделя объём</div>
-                              <div style={{ fontSize: 14, fontWeight: 800, color: '#00e68a' }}>
-                                {(weekVol / 1000).toFixed(1)}т
+                              <div
+                                data-testid="today-week-volume"
+                                style={{ fontSize: 14, fontWeight: 800, color: '#00e68a' }}
+                              >
+                                {formatTonnage(weekVol, units)}
                               </div>
                             </div>
                             <div
@@ -1767,13 +1818,15 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                             {/* legacy-запись без exercises или с exercises={} не должна ронять «Сегодня» */}
                             Последняя: <span style={{ color: '#fff' }}>{last.split || 'Тренировка'}</span> ·{' '}
                             {(Array.isArray(last.exercises) ? last.exercises : []).length} упр. ·{' '}
-                            {(
-                              (Array.isArray(last.exercises) ? last.exercises : []).reduce(
-                                (s, e) => s + e.totalVolume,
-                                0,
-                              ) / 1000
-                            ).toFixed(1)}
-                            т
+                            <span data-testid="today-last-volume">
+                              {formatTonnage(
+                                (Array.isArray(last.exercises) ? last.exercises : []).reduce(
+                                  (s, e) => s + (Number(e?.totalVolume) || 0),
+                                  0,
+                                ),
+                                units,
+                              )}
+                            </span>
                           </div>
                         )}
                         {sleepHours != null && sleepHours < 6 && (
@@ -2097,6 +2150,81 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                   })()}
                 </>
               </InfoErrorBoundary>
+              {/* Сезонный баннер «Год в цифрах»: декабрь/январь, только при честной eligibility. */}
+              {yearReview && yearReview.eligible && (
+                <InfoErrorBoundary label="Год в цифрах">
+                  <div
+                    data-testid="year-in-review-banner-today"
+                    style={{
+                      ...diaryCard,
+                      border: '1px solid rgba(245,158,11,0.25)',
+                      background: 'rgba(245,158,11,0.06)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ ...diaryLabel, marginBottom: 0, color: '#f59e0b' }}>
+                        🎆 ГОД В ЦИФРАХ · {yearReview.year}
+                      </div>
+                      <span
+                        style={{
+                          fontSize: 9,
+                          fontWeight: 800,
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          background: 'rgba(245,158,11,0.12)',
+                          border: '1px solid rgba(245,158,11,0.3)',
+                          color: '#f59e0b',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        Итоги года
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                      <span data-testid="year-review-workouts" style={yearStatStyle}>
+                        {yearReview.workouts} трен.
+                      </span>
+                      <span data-testid="year-review-tonnage" style={yearStatStyle}>
+                        {formatTonnage(yearReview.tonnageKg, units)}
+                      </span>
+                      {yearReview.prTotal > 0 && (
+                        <span data-testid="year-review-prs" style={yearStatStyle}>
+                          🏆 {yearReview.prTotal} PR
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      data-act="open-year-review"
+                      onClick={openYearInReview}
+                      style={{
+                        width: '100%',
+                        marginTop: 8,
+                        minHeight: 44,
+                        minWidth: 44,
+                        padding: '10px 12px',
+                        borderRadius: 10,
+                        border: '1px solid rgba(245,158,11,0.35)',
+                        background: 'rgba(245,158,11,0.12)',
+                        color: '#f59e0b',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Открыть Год в цифрах
+                    </button>
+                  </div>
+                </InfoErrorBoundary>
+              )}
               <InfoErrorBoundary label="Неделя в цифрах">
                 <WeeklyDigestCard
                   historyWorkouts={safeHistoryWorkouts}
@@ -2253,6 +2381,35 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                 ))}
               </div>
             </div>
+          )}
+
+          {/* ═══ MODE: WIDGETS ═══ — студия виджетов в дневнике («Ещё → Виджеты») */}
+          {mode === 'widgets' && (
+            <InfoErrorBoundary label="Виджеты">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <button
+                  type="button"
+                  data-act="widgets-back"
+                  onClick={() => setMode('more')}
+                  style={{
+                    alignSelf: 'flex-start',
+                    padding: '8px 14px',
+                    minHeight: 44,
+                    minWidth: 44,
+                    borderRadius: 999,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    background: 'rgba(255,255,255,0.06)',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    color: '#fff',
+                    cursor: 'pointer',
+                  }}
+                >
+                  ← Ещё
+                </button>
+                <WidgetsSetupCard />
+              </div>
+            </InfoErrorBoundary>
           )}
 
           {/* ═══ MODE: DATA ═══ — центр данных: ZIP, бэкап v2, импорт, проверка */}

@@ -341,6 +341,7 @@ public final class WorkoutSnapshot {
         return null;
     }
 
+    /** Совместимость: старые вызовы без снапшота показывают метрику. */
     static String targetText(Target t) {
         if (t == null) return "";
         return formatSet(t.weight, t.reps, t.bodyweight);
@@ -396,6 +397,41 @@ public final class WorkoutSnapshot {
         return String.valueOf(r);
     }
 
+    static final double KG_PER_LB = 0.45359237;
+
+    /**
+     * Империальные единицы отображения из снапшота (`units == "imperial"`).
+     * Только точное значение: старые/битые снапшоты без поля остаются метрикой.
+     */
+    static boolean isImperial(JSONObject snapshot) {
+        if (snapshot == null) return false;
+        try {
+            return "imperial".equals(snapshot.optString("units", ""));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    static double kgToLb(double kg) {
+        return kg / KG_PER_LB;
+    }
+
+    static double lbToKg(double lb) {
+        return lb * KG_PER_LB;
+    }
+
+    /** Вес в единицах снапшота: кг как есть, lb — с округлением до 0.1. */
+    static double weightFor(JSONObject snapshot, double kg) {
+        if (Double.isNaN(kg) || Double.isInfinite(kg)) return kg;
+        if (!isImperial(snapshot)) return kg;
+        return Math.round(kgToLb(kg) * 10.0) / 10.0;
+    }
+
+    /** Число веса без подписи единицы: «80» / «176.4». */
+    static String formatWeightFor(JSONObject snapshot, double kg) {
+        return formatWeight(weightFor(snapshot, kg));
+    }
+
     static String formatSet(double weight, int reps) {
         return formatWeight(weight) + "×" + Math.max(0, reps);
     }
@@ -404,6 +440,32 @@ public final class WorkoutSnapshot {
         int r = Math.max(0, reps);
         if (bodyweight && weight <= 0) return "свой вес×" + r;
         return formatWeight(weight) + "×" + r;
+    }
+
+    /** Подход в единицах снапшота: «80×8» / «176.4×8» (вес в JSON остаётся кг). */
+    static String formatSetFor(JSONObject snapshot, double weight, int reps) {
+        return formatSetFor(snapshot, weight, reps, false);
+    }
+
+    static String formatSetFor(JSONObject snapshot, double weight, int reps, boolean bodyweight) {
+        int r = Math.max(0, reps);
+        if (bodyweight && weight <= 0) return "свой вес×" + r;
+        return formatWeightFor(snapshot, weight) + "×" + r;
+    }
+
+    static String targetTextFor(JSONObject snapshot, Target t) {
+        if (t == null) return "";
+        return formatSetFor(snapshot, t.weight, t.reps, t.bodyweight);
+    }
+
+    /** Тоннаж с единицей: «1 240 кг» / «2 734 lb» (в JSON объём остаётся кг). */
+    static String formatVolumeWithUnit(JSONObject snapshot, int volumeKg) {
+        int v = Math.max(0, volumeKg);
+        if (isImperial(snapshot)) {
+            int lb = (int) Math.min(Integer.MAX_VALUE, Math.round(kgToLb(v)));
+            return NutritionWidgetProvider.formatNum(lb) + " lb";
+        }
+        return NutritionWidgetProvider.formatNum(v) + " кг";
     }
 
     static String formatClock(int seconds) {

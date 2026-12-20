@@ -55,9 +55,15 @@ public class TrainingWidgetProvider extends AppWidgetProvider {
         int lastSessionVolume = Math.max(0, d.optInt("lastSessionVolume", 0));
         int progress = Math.max(0, Math.min(100, d.optInt("progress", 0)));
         boolean live = d.optBoolean("live", false);
+        String routineToday = WorkoutSnapshot.clip(d.optString("routineToday", ""), 40);
+        // Рутина дня — только для не-живой сессии: идущую тренировку не перекрываем.
+        String routineLine = !live && !routineToday.isEmpty()
+                ? context.getString(R.string.widget_training_routine_today, routineToday)
+                : "";
         if (title.isEmpty()) {
             v.setTextViewText(R.id.w_training_title, "Тренировка");
-            v.setTextViewText(R.id.w_training_sub, "Откройте план недели");
+            v.setTextViewText(R.id.w_training_sub,
+                    routineLine.isEmpty() ? "Откройте план недели" : routineLine);
             v.setTextViewText(R.id.w_training_meta, "Health Engine");
             v.setProgressBar(R.id.w_training_progress, 100, 0, false);
             v.setTextViewText(R.id.w_training_act, "▶ Начать");
@@ -72,6 +78,10 @@ public class TrainingWidgetProvider extends AppWidgetProvider {
             if (!nextExercise.isEmpty() && live) {
                 subLine = subLine + "\n next: " + nextExercise;
             }
+            // Рутина дня дополняет подпись плана первой строкой (sub maxLines=2).
+            if (!routineLine.isEmpty()) {
+                subLine = routineLine + "\n" + subLine;
+            }
             v.setTextViewText(R.id.w_training_sub, subLine);
             String stamp = "";
             long at = d.optLong("updatedAt", 0L);
@@ -85,7 +95,9 @@ public class TrainingWidgetProvider extends AppWidgetProvider {
             }
             if (!live && !lastSessionDate.isEmpty()) {
                 String last = "посл. " + lastSessionDate;
-                if (lastSessionVolume > 0) last = last + " · " + (lastSessionVolume / 1000f) + "т";
+                if (lastSessionVolume > 0) {
+                    last = last + " · " + WorkoutSnapshot.formatVolumeWithUnit(d, lastSessionVolume);
+                }
                 metaLine = (metaLine.isEmpty() ? "" : metaLine + " · ") + last;
             }
             v.setTextViewText(R.id.w_training_meta, metaLine.isEmpty() ? " " : metaLine);
@@ -99,6 +111,11 @@ public class TrainingWidgetProvider extends AppWidgetProvider {
                 ? (live ? WidgetStore.TARGET_TRAINING_QUICK : WidgetStore.TARGET_TRAINING_RUN)
                 : actionTarget;
         v.setOnClickPendingIntent(R.id.w_training_act, openApp(context, act, 13));
+        if (!routineLine.isEmpty()) {
+            String baseCd = context.getString(R.string.widget_training_desc);
+            v.setContentDescription(R.id.w_training_root,
+                    baseCd.isEmpty() ? routineLine : baseCd + ". " + routineLine);
+        }
         return WidgetStyle.apply(context, v, R.id.w_training_root);
     }
 

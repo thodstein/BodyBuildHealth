@@ -7,6 +7,11 @@
 import { describe, it, expect } from 'vitest';
 import type { WorkoutLog } from '../../core/types';
 import {
+  EXTENDED_WORKOUT_CSV_HEADERS,
+  HEVY_STYLE_CSV_HEADERS,
+  STRONG_STYLE_CSV_HEADERS,
+  WORKOUT_CSV_UNITS_NOTE,
+  WORKOUT_CSV_WEIGHT_UNIT,
   csvEscape,
   detectWorkoutCsvFormat,
   exportWorkoutsExtendedCsv,
@@ -56,9 +61,11 @@ describe('diary-csv-presets: экспорт', () => {
     expect(lines[3]).toContain(',,work,0,,0');
   });
 
-  it('Strong/Hevy-вид: заголовки пресетов, вес в кг', () => {
+  it('Strong/Hevy-вид: заголовки пресетов, вес в кг с явной единицей', () => {
     const strong = exportWorkoutsStrongStyleCsv([mkWorkout()]).split('\n');
-    expect(strong[0]).toBe('Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,RPE,Notes,Workout Notes');
+    expect(strong[0]).toBe(
+      'Date,Workout Name,Duration,Exercise Name,Set Order,Weight (kg),Reps,RPE,Notes,Workout Notes',
+    );
     expect(strong[1]).toContain('2026-12-01');
     expect(strong[1]).toContain('60');
     expect(strong[2]).toContain('80');
@@ -72,6 +79,20 @@ describe('diary-csv-presets: экспорт', () => {
     expect(hevy[2]).toContain('normal');
     expect(hevy[2]).toContain('80');
     expect(hevy[2]).toContain('8');
+  });
+
+  it('единицы экспорта: каждый заголовок явно помечает кг, README-нота упоминает кг и объёмы', () => {
+    expect(WORKOUT_CSV_WEIGHT_UNIT).toBe('kg');
+    expect(WORKOUT_CSV_UNITS_NOTE).toMatch(/кг/);
+    expect(WORKOUT_CSV_UNITS_NOTE).toMatch(/объём/);
+    expect(EXTENDED_WORKOUT_CSV_HEADERS).toContain('weightKg');
+    expect(HEVY_STYLE_CSV_HEADERS).toContain('weight_kg');
+    expect(STRONG_STYLE_CSV_HEADERS).toContain('Weight (kg)');
+    // Собственный Strong-экспорт читается обратно как кг (без ложного lb-пересчёта).
+    const back = parseWorkoutCsvImport(exportWorkoutsStrongStyleCsv([mkWorkout()]));
+    expect(back.errors).toEqual([]);
+    expect(back.convertedFromLbRows).toBe(0);
+    expect(back.workouts[0].exercises[0].sets[2].weight).toBe(80);
   });
 
   it('csvEscape гасит формульные инъекции и экранирует кавычки', () => {

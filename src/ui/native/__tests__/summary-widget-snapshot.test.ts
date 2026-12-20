@@ -92,6 +92,7 @@ describe('collectSummary / summary_json', () => {
     const { collectSummary } = await import('../widget-sync');
     const s = collectSummary();
     expect(s.version).toBe(1);
+    expect(s.units).toBe('metric');
     expect(s.days).toHaveLength(90);
     expect(s.weeks).toHaveLength(12);
     expect(s.days[s.days.length - 1].date).toBe(today);
@@ -108,6 +109,44 @@ describe('collectSummary / summary_json', () => {
     expect(ex.lastSet).toContain('100×5');
     expect(ex.delta4wKg).toBeGreaterThan(0);
     expect(s.prs[0]).toMatchObject({ exercise: 'Жим штанги лёжа', type: 'e1rm', weight: 100, reps: 5 });
+    expect(JSON.stringify(s)).not.toMatch(/NaN|Infinity/);
+  });
+
+  it('imperial-профиль: units=imperial, bestSet/lastSet/weekPr в lb, числовые поля остаются кг', async () => {
+    const today = localIsoDate();
+    const d = new Date(`${today}T12:00:00`);
+    const iso = (daysAgo: number) => {
+      const x = new Date(d);
+      x.setDate(x.getDate() - daysAgo);
+      return localIsoDate(x);
+    };
+    const sessions = [
+      session(iso(0), 'Жим штанги лёжа', [{ weightKg: 100, reps: 5, isPR: true }]),
+      session(iso(30), 'Жим штанги лёжа', [{ weightKg: 80, reps: 5 }]),
+    ];
+    localStorage.setItem('he_workout_log_v2', JSON.stringify(sessions));
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        name: '',
+        id: '',
+        settings: { training: { daysPerWeek: 4 }, system: { preferredUnits: 'imperial' } },
+      }),
+    );
+    const { collectSummary } = await import('../widget-sync');
+    const s = collectSummary();
+    expect(s.units).toBe('imperial');
+    // Числовые поля/структуры — канонические кг, в lb только подписи.
+    expect(s.days[s.days.length - 1].volumeKg).toBe(500);
+    const ex = s.exercises['Жим штанги лёжа'];
+    expect(ex.bestWeight).toBe(100);
+    expect(ex.bestE1rm).toBe(117);
+    expect(ex.bestSet).toBe('220.5×5');
+    expect(ex.lastSet).toBe('220.5×5');
+    expect(s.prs[0]).toMatchObject({ exercise: 'Жим штанги лёжа', weight: 100, reps: 5 });
+    expect(s.weekPr).not.toBeNull();
+    expect(s.weekPr!.text).toBe('220.5×5 · e1RM 257.9');
+    expect(s.weekPr!.deltaKg).toBeGreaterThan(0);
     expect(JSON.stringify(s)).not.toMatch(/NaN|Infinity/);
   });
 
@@ -271,5 +310,98 @@ describe('collectSummary / summary_json', () => {
     expect(snap.exercises['Жим'].delta4wKg).toBe(2.6);
     expect(snap.exercises['Присед'].delta4wKg).toBeNull();
     expect(snap.weekPr).toEqual({ exercise: 'Жим', text: '100×5', deltaKg: 2.5 });
+    // Без units в старом входе — метрика (обратная совместимость).
+    expect(snap.units).toBe('metric');
+  });
+
+  it('syncSummaryWidget сохраняет units=imperial и санитизирует неизвестные значения в metric', async () => {
+    const { syncSummaryWidget } = await import('../../../core/widget-bridge');
+    const base = {
+      version: 1 as const,
+      updatedAt: Date.now(),
+      goalSessionsPerWeek: 4,
+      streakWeeks: 0,
+      restDaysThisWeek: 0,
+      weeks: [],
+      days: [],
+      prs: [],
+      weekPr: null,
+      exerciseOrder: [],
+      exercises: {},
+    };
+    await syncSummaryWidget({ ...base, units: 'imperial' });
+    expect(JSON.parse(localStorage.getItem('he_widget_fallback_summary') || '{}').units).toBe('imperial');
+    await syncSummaryWidget({ ...base, units: 'IMPERIAL' as never });
+    expect(JSON.parse(localStorage.getItem('he_widget_fallback_summary') || '{}').units).toBe('metric');
+  });
+
+  it('syncTrainingWidget/syncWorkoutWidget передают units (санитизация) и routineToday', async () => {
+    const { syncTrainingWidget, syncWorkoutWidget } = await import('../../../core/widget-bridge');
+    await syncTrainingWidget({
+      title: 'A',
+      subtitle: 'B',
+      meta: 'C',
+      units: 'imperial',
+      routineToday: 'Спина и бицепс',
+    });
+    const training = JSON.parse(localStorage.getItem('he_widget_fallback_training') || '{}');
+    expect(training.units).toBe('imperial');
+    expect(training.routineToday).toBe('Спина и бицепс');
+
+    await syncTrainingWidget({ title: 'A', subtitle: 'B', meta: 'C', routineToday: 'x'.repeat(60) });
+    const training2 = JSON.parse(localStorage.getItem('he_widget_fallback_training') || '{}');
+    expect(training2.units).toBe('metric');
+    expect(training2.routineToday).toHaveLength(40);
+
+    const workout = {
+      title: 'T',
+      subtitle: 'S',
+      live: false,
+      startedAt: '',
+      setsDone: 0,
+      setsPlanned: 0,
+      volumeKg: 0,
+      progress: 0,
+      dayIndex: 0,
+      exercises: [],
+      units: 'imperial' as const,
+    };
+    await syncWorkoutWidget(workout);
+    expect(JSON.parse(localStorage.getItem('he_widget_fallback_workout') || '{}').units).toBe('imperial');
+    await syncWorkoutWidget({ ...workout, units: 'lbs' as never });
+    expect(JSON.parse(localStorage.getItem('he_widget_fallback_workout') || '{}').units).toBe('metric');
+  });
+
+  it('collectTraining: units профиля и routineToday из рутины на сегодняшний день (≤40 символов)', async () => {
+    const today = localIsoDate();
+    const weekday = (new Date(`${today}T12:00:00`).getDay() + 6) % 7;
+    localStorage.setItem(
+      'he_routine_templates_v1',
+      JSON.stringify([
+        {
+          id: 'routine-1',
+          name: 'Верх тела: жим и тяга — очень длинное название рутины для обрезки',
+          exercises: [],
+          weekdays: [weekday],
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        },
+      ]),
+    );
+    const { collectTraining } = await import('../widget-sync');
+    const metric = collectTraining();
+    expect(metric.units).toBe('metric');
+    expect(metric.routineToday.startsWith('Верх тела: жим')).toBe(true);
+    expect(metric.routineToday.length).toBeLessThanOrEqual(40);
+
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({ name: '', id: '', settings: { system: { preferredUnits: 'imperial' } } }),
+    );
+    vi.resetModules();
+    const { collectTraining: collectImperial } = await import('../widget-sync');
+    const imperial = collectImperial();
+    expect(imperial.units).toBe('imperial');
+    expect(imperial.routineToday).toBe(metric.routineToday);
   });
 });

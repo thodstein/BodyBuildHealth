@@ -19,8 +19,10 @@ import { useDiaryHub, type DiaryHubCtx } from './diary-hub-context';
 import { mrvBaseForLevel, bestE1rmSeriesForWeek } from './diary-shared';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 import { ExerciseHistorySheet } from './ExerciseHistorySheet';
+import { formatTonnage, formatWeight, getProfileUnits, kgToLb, weightUnitLabel } from '../../../core/profile-units';
 
 export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
+  const units = getProfileUnits();
   const [exerciseSheet, setExerciseSheet] = React.useState<string | null>(null);
   const {
     diaryProgress,
@@ -726,11 +728,11 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, fontSize: 10 }}>
                 <div style={{ textAlign: 'center' }}>
                   <div style={{ color: '#fff' }}>Объём</div>
-                  <div style={{ fontWeight: 700, color: ACCENT }}>{(totalVol / 1000).toFixed(1)}т кг</div>
+                  <div style={{ fontWeight: 700, color: ACCENT }}>{formatTonnage(totalVol, units)}</div>
                 </div>
                 <div style={{ textAlign: 'center' }}>
                   <div style={{ color: '#fff' }}>Лучший e1RM</div>
-                  <div style={{ fontWeight: 700, color: '#f59e0b' }}>{Math.round(bestE1RM)} кг</div>
+                  <div style={{ fontWeight: 700, color: '#f59e0b' }}>{formatWeight(bestE1RM, units)}</div>
                 </div>
                 <div style={{ textAlign: 'center' }}>
                   <div style={{ color: '#fff' }}>Сетов</div>
@@ -1293,8 +1295,8 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           const summary = [
             `📅 Неделя: ${lastWeek[0].date.slice(8, 10)}.${lastWeek[0].date.slice(5, 7)} — ${lastWeek[lastWeek.length - 1].date.slice(8, 10)}.${lastWeek[lastWeek.length - 1].date.slice(5, 7)}`,
             `🏋️ Тренировок: ${lastWeek.length} (${prevWeek.length ? `прошлая: ${prevWeek.length}` : 'прошлая: —'})`,
-            `⚖️ Объём: ${(vol / 1000).toFixed(1)} т (${volDelta >= 0 ? '+' : ''}${volDelta}%) · подходов: ${sets}`,
-            best && best.e1rm > 0 ? `🏆 Лучший e1RM: ${best.name} — ${Math.round(best.e1rm)} кг` : '',
+            `⚖️ Объём: ${formatTonnage(vol, units)} (${volDelta >= 0 ? '+' : ''}${volDelta}%) · подходов: ${sets}`,
+            best && best.e1rm > 0 ? `🏆 Лучший e1RM: ${best.name} — ${formatWeight(best.e1rm, units)}` : '',
             mindWeek.length > 0 ? `🧠 Психо: ${mindWeek.length} чек-ин(а) · уверенность ${confAvg}/5` : '',
             mobWeek.length > 0 ? `🧘 Мобильность: ${mobDoneWeek}/${mobWeek.length} дней выполнено` : '',
             warmWeek.length > 0 ? `🔥 Разминка: ${warmDoneWeek}/${warmWeek.length} дней` : '',
@@ -1348,7 +1350,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
               label: 'Объём',
               value:
                 diaryProgress.length > 0
-                  ? `${(diaryProgress[diaryProgress.length - 1]?.totalVolume / 1000).toFixed(1)}т`
+                  ? formatTonnage(diaryProgress[diaryProgress.length - 1]?.totalVolume || 0, units)
                   : '—',
               color: '#f59e0b',
             },
@@ -1487,7 +1489,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                       {wk.map((c, di) => (
                         <div
                           key={di}
-                          title={c.pad ? undefined : `${c.date}${c.vol > 0 ? ': ' + Math.round(c.vol) + ' кг' : ''}`}
+                          title={c.pad ? undefined : `${c.date}${c.vol > 0 ? ': ' + formatWeight(c.vol, units) : ''}`}
                           style={{
                             height: 12,
                             borderRadius: 2,
@@ -1594,7 +1596,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
           <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>📈 Тоннаж по неделям</div>
           <MiniBarChart
             data={diaryProgress.slice(-12).map((w) => ({
-              value: w.totalVolume,
+              value: units === 'imperial' ? kgToLb(w.totalVolume) : w.totalVolume,
               label: `${w.year % 100}.${String(w.week).padStart(2, '0')}`,
               color:
                 w.totalVolume === Math.max(...diaryProgress.map((w2) => w2.totalVolume), 1)
@@ -1603,7 +1605,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             }))}
             width={300}
             height={55}
-            valueSuffix=" кг"
+            valueSuffix={` ${weightUnitLabel(units)}`}
           />
         </div>
         {/* Exercise progress mini-charts */}
@@ -1653,14 +1655,14 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                           <Sparkline
-                            data={sorted.map((p) => p.e1rm)}
+                            data={sorted.map((p) => (units === 'imperial' ? kgToLb(p.e1rm) : p.e1rm))}
                             width={40}
                             height={14}
                             color={delta >= 0 ? '#22c55e' : '#ef4444'}
                             showDots={false}
                           />
                           <span style={{ fontSize: 10, fontWeight: 700, color: delta >= 0 ? '#22c55e' : '#ef4444' }}>
-                            {latest}кг{' '}
+                            {formatWeight(latest, units)}{' '}
                             {delta !== 0 && (
                               <span style={{ fontSize: 8 }}>
                                 {delta > 0 ? '+' : ''}
@@ -1948,7 +1950,7 @@ export const DiaryHistoryView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
                     {volPct >= 0 ? '+' : ''}
                     {volPct}%{' '}
                     <span style={{ fontSize: 9, color: '#fff' }}>
-                      ({(curVol / 1000).toFixed(1)}т vs {(prevVol / 1000).toFixed(1)}т)
+                      ({formatTonnage(curVol, units)} vs {formatTonnage(prevVol, units)})
                     </span>
                   </div>
                 </div>

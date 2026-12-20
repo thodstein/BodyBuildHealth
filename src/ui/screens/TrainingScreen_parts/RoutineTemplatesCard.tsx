@@ -35,6 +35,13 @@ import {
   type RoutineTemplateSet,
 } from '../../../engines/routine-templates.engine';
 import { ruCount, RU_EXERCISES, RU_SETS, RU_TRAININGS } from '../../../engines/ru-plural';
+import {
+  getProfileUnits,
+  weightFromDisplay,
+  weightToDisplay,
+  weightUnitLabel,
+  type ProfileUnits,
+} from '../../../core/profile-units';
 import { diaryCard, diaryStyles } from './diary-tokens';
 
 const btnBase: React.CSSProperties = {
@@ -102,26 +109,21 @@ const mutedText: React.CSSProperties = {
   color: 'rgba(255,255,255,0.7)',
 };
 
-function formatWeight(weight: number | undefined): string {
-  if (weight == null || !Number.isFinite(weight)) return '';
-  const rounded = Math.round(weight * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
-}
-
-function formatSetBrief(set: RoutineTemplateSet): string {
+function formatSetBrief(set: RoutineTemplateSet, units: ProfileUnits): string {
   const reps = set.reps != null && Number.isFinite(set.reps) ? Math.round(set.reps) : null;
-  const weight = set.weight != null && Number.isFinite(set.weight) ? Math.round(set.weight * 10) / 10 : null;
+  // Канон RoutineTemplateSet.weight — кг; показываем и редактируем в единицах профиля.
+  const weight = set.weight != null && Number.isFinite(set.weight) ? set.weight : null;
   if (reps == null) {
-    return weight != null ? `${formatWeight(weight)} кг` : '—';
+    return weight != null ? `${weightToDisplay(weight, units)} ${weightUnitLabel(units)}` : '—';
   }
-  let text = weight != null ? `${formatWeight(weight)}×${reps}` : `${reps} повт.`;
+  let text = weight != null ? `${weightToDisplay(weight, units)}×${reps}` : `${reps} повт.`;
   if (set.rir != null && Number.isFinite(set.rir)) text += ` · RIR ${set.rir}`;
   return text;
 }
 
-function formatExerciseSets(sets: RoutineTemplateSet[]): string {
+function formatExerciseSets(sets: RoutineTemplateSet[], units: ProfileUnits): string {
   if (!Array.isArray(sets) || sets.length === 0) return 'подходы не заданы';
-  const parts = sets.slice(0, 3).map((s) => formatSetBrief(s));
+  const parts = sets.slice(0, 3).map((s) => formatSetBrief(s, units));
   if (sets.length > 3) parts.push(`+${sets.length - 3}`);
   return parts.join(', ');
 }
@@ -154,6 +156,7 @@ function parseNumInput(raw: string): number | null {
 
 interface TemplateRowProps {
   tpl: RoutineTemplate;
+  units: ProfileUnits;
   startInRename?: boolean;
   onRename: (name: string) => boolean;
   onToggleDay: (day: number) => void;
@@ -164,6 +167,7 @@ interface TemplateRowProps {
 
 const TemplateRow: React.FC<TemplateRowProps> = ({
   tpl,
+  units,
   startInRename,
   onRename,
   onToggleDay,
@@ -176,6 +180,9 @@ const TemplateRow: React.FC<TemplateRowProps> = ({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
   const [draftExercises, setDraftExercises] = useState<RoutineTemplateExercise[]>([]);
+  // Сырой текст весовых инпутов редактора (ключ `${ei}:${si}`): в imperial
+  // промежуточные '1'/'17'/'176.' не должны округляться kg→lb на каждом символе.
+  const [weightDrafts, setWeightDrafts] = useState<Record<string, string>>({});
   const [newExerciseName, setNewExerciseName] = useState('');
 
   const activeDays = Array.isArray(tpl.weekdays) ? tpl.weekdays : [];
@@ -193,6 +200,7 @@ const TemplateRow: React.FC<TemplateRowProps> = ({
 
   const openCompose = () => {
     setDraftExercises(cloneExercises(tpl.exercises));
+    setWeightDrafts({});
     setNewExerciseName('');
     setComposeOpen(true);
   };
@@ -200,6 +208,7 @@ const TemplateRow: React.FC<TemplateRowProps> = ({
   const cancelCompose = () => {
     setComposeOpen(false);
     setDraftExercises([]);
+    setWeightDrafts({});
     setNewExerciseName('');
   };
 
@@ -225,16 +234,19 @@ const TemplateRow: React.FC<TemplateRowProps> = ({
         return { ...ex, sets: [...ex.sets, nextSet] };
       }),
     );
+    setWeightDrafts({});
   };
 
   const removeDraftSet = (ei: number, si: number) => {
     setDraftExercises((prev) =>
       prev.map((ex, i) => (i !== ei ? ex : { ...ex, sets: ex.sets.filter((_, j) => j !== si) })),
     );
+    setWeightDrafts({});
   };
 
   const removeDraftExercise = (ei: number) => {
     setDraftExercises((prev) => prev.filter((_, i) => i !== ei));
+    setWeightDrafts({});
   };
 
   const addDraftExercise = () => {
@@ -242,12 +254,14 @@ const TemplateRow: React.FC<TemplateRowProps> = ({
     if (!name) return;
     setDraftExercises((prev) => (prev.length >= 40 ? prev : [...prev, { name, sets: [] }]));
     setNewExerciseName('');
+    setWeightDrafts({});
   };
 
   const saveCompose = () => {
     if (onSaveExercises(cloneExercises(draftExercises))) {
       setComposeOpen(false);
       setDraftExercises([]);
+      setWeightDrafts({});
     }
   };
 
@@ -325,7 +339,7 @@ const TemplateRow: React.FC<TemplateRowProps> = ({
         >
           {tpl.exercises
             .slice(0, 4)
-            .map((ex) => `${ex.name} (${formatExerciseSets(ex.sets)})`)
+            .map((ex) => `${ex.name} (${formatExerciseSets(ex.sets, units)})`)
             .join(' · ')}
           {tpl.exercises.length > 4 ? ` +${tpl.exercises.length - 4}` : ''}
         </div>
@@ -460,72 +474,97 @@ const TemplateRow: React.FC<TemplateRowProps> = ({
               {ex.sets.length === 0 && (
                 <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', margin: '4px 0' }}>Подходы не заданы</div>
               )}
-              {ex.sets.map((set, si) => (
-                <div
-                  key={si}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 44px',
-                    gap: 4,
-                    marginTop: 4,
-                    alignItems: 'center',
-                  }}
-                >
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    step="0.5"
-                    aria-label={`${ex.name}: вес подхода ${si + 1}`}
-                    placeholder="кг"
-                    value={set.weight ?? ''}
-                    onChange={(e) => {
-                      const n = parseNumInput(e.target.value);
-                      updateDraftSet(ei, si, { weight: n != null && n >= 0 ? Math.round(n * 10) / 10 : undefined });
+              {ex.sets.map((set, si) => {
+                const draftKey = `${ei}:${si}`;
+                const weightDraft = weightDrafts[draftKey];
+                return (
+                  <div
+                    key={si}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 44px',
+                      gap: 4,
+                      marginTop: 4,
+                      alignItems: 'center',
                     }}
-                    style={{ ...compactInput, padding: '6px 8px' }}
-                  />
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    step="1"
-                    aria-label={`${ex.name}: повторы подхода ${si + 1}`}
-                    placeholder="повт"
-                    value={set.reps ?? ''}
-                    onChange={(e) => {
-                      const n = parseNumInput(e.target.value);
-                      updateDraftSet(ei, si, { reps: n != null && n >= 1 ? Math.round(n) : undefined });
-                    }}
-                    style={{ ...compactInput, padding: '6px 8px' }}
-                  />
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={10}
-                    step="1"
-                    aria-label={`${ex.name}: RIR подхода ${si + 1}`}
-                    placeholder="RIR"
-                    value={set.rir ?? ''}
-                    onChange={(e) => {
-                      const n = parseNumInput(e.target.value);
-                      updateDraftSet(ei, si, {
-                        rir: n != null ? Math.min(10, Math.max(0, Math.round(n))) : null,
-                      });
-                    }}
-                    style={{ ...compactInput, padding: '6px 8px' }}
-                  />
-                  <button
-                    type="button"
-                    aria-label={`${ex.name}: удалить подход ${si + 1}`}
-                    onClick={() => removeDraftSet(ei, si)}
-                    style={{ ...dangerBtn, minWidth: 44, minHeight: 44, padding: 0 }}
                   >
-                    ✕
-                  </button>
-                </div>
-              ))}
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      aria-label={`${ex.name}: вес подхода ${si + 1}`}
+                      placeholder={weightUnitLabel(units)}
+                      value={
+                        weightDraft !== undefined
+                          ? weightDraft
+                          : set.weight != null
+                            ? weightToDisplay(set.weight, units)
+                            : ''
+                      }
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setWeightDrafts((prev) => ({ ...prev, [draftKey]: raw }));
+                        if (!raw.trim()) {
+                          updateDraftSet(ei, si, { weight: undefined });
+                          return;
+                        }
+                        // Промежуточный мусор ('.', ',', '-') не затирает текущий вес.
+                        const n = parseNumInput(raw);
+                        if (n != null && n >= 0) {
+                          updateDraftSet(ei, si, { weight: weightFromDisplay(n, units) });
+                        }
+                      }}
+                      onBlur={() => {
+                        setWeightDrafts((prev) => {
+                          if (!(draftKey in prev)) return prev;
+                          const next = { ...prev };
+                          delete next[draftKey];
+                          return next;
+                        });
+                      }}
+                      style={{ ...compactInput, padding: '6px 8px' }}
+                    />
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      step="1"
+                      aria-label={`${ex.name}: повторы подхода ${si + 1}`}
+                      placeholder="повт"
+                      value={set.reps ?? ''}
+                      onChange={(e) => {
+                        const n = parseNumInput(e.target.value);
+                        updateDraftSet(ei, si, { reps: n != null && n >= 1 ? Math.round(n) : undefined });
+                      }}
+                      style={{ ...compactInput, padding: '6px 8px' }}
+                    />
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={10}
+                      step="1"
+                      aria-label={`${ex.name}: RIR подхода ${si + 1}`}
+                      placeholder="RIR"
+                      value={set.rir ?? ''}
+                      onChange={(e) => {
+                        const n = parseNumInput(e.target.value);
+                        updateDraftSet(ei, si, {
+                          rir: n != null ? Math.min(10, Math.max(0, Math.round(n))) : null,
+                        });
+                      }}
+                      style={{ ...compactInput, padding: '6px 8px' }}
+                    />
+                    <button
+                      type="button"
+                      aria-label={`${ex.name}: удалить подход ${si + 1}`}
+                      onClick={() => removeDraftSet(ei, si)}
+                      style={{ ...dangerBtn, minWidth: 44, minHeight: 44, padding: 0 }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                );
+              })}
               <button type="button" onClick={() => addDraftSet(ei)} style={{ ...ghostBtn, marginTop: 6 }}>
                 ＋ подход
               </button>
@@ -574,6 +613,7 @@ export const RoutineTemplatesCard: React.FC<RoutineTemplatesCardProps> = ({
   onClose,
   todayIso,
 }) => {
+  const units = getProfileUnits();
   const [templates, setTemplates] = useState<RoutineTemplate[]>(() => loadRoutineTemplates());
   const [status, setStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   /** Последняя удалённая рутина — для «↩ Отменить» (undo без window.confirm). */
@@ -837,6 +877,7 @@ export const RoutineTemplatesCard: React.FC<RoutineTemplatesCardProps> = ({
             <TemplateRow
               key={tpl.id}
               tpl={tpl}
+              units={units}
               startInRename={autoRenameId === tpl.id}
               onRename={(name) => handleRename(tpl, name)}
               onToggleDay={(day) => handleToggleDay(tpl, day)}

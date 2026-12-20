@@ -43,9 +43,15 @@ public class SummaryWidgetProvider extends AppWidgetProvider {
     public static final String PERIOD_30D = "30d";
     public static final String PERIOD_90D = "90d";
 
+    public static final String THEME_SYSTEM = "system";
+    public static final String THEME_DARK = "dark";
+    public static final String THEME_LIGHT = "light";
+
     /** Per-widget настройки экземпляра (ключи с префиксом, как у питания/календаря). */
     public static final String KEY_METRIC_PREFIX = "summary_metric_";
     public static final String KEY_PERIOD_PREFIX = "summary_period_";
+    /** Тема экземпляра W2–W4: system|dark|light (по умолчанию system). */
+    public static final String KEY_THEME_PREFIX = "summary_theme_";
 
     /** PendingIntent requestCode (вне диапазона существующих 11–86). */
     private static final int PI_OPEN = 150;
@@ -80,6 +86,8 @@ public class SummaryWidgetProvider extends AppWidgetProvider {
         int streakWeeks;
         boolean hasRestDays;
         int restDaysThisWeek;
+        /** Единицы профиля из снапшота: true — imperial (числа по-прежнему кг). */
+        boolean imperial;
     }
 
     static final class Window {
@@ -111,21 +119,25 @@ public class SummaryWidgetProvider extends AppWidgetProvider {
 
     static RemoteViews build(Context context, int widgetId) {
         RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_summary);
+        String theme = getTheme(context, widgetId);
+        boolean light = WidgetStyle.isLightEffective(context, theme);
         try {
             bind(context, v, widgetId);
         } catch (Exception ignored) {
             // Битый/неполный снапшот не должен ронять лончер — честное пустое состояние.
             try {
-                bindEmpty(context, v);
+                bindEmpty(context, v, light);
             } catch (Exception ignored2) {}
         }
-        return WidgetStyle.apply(context, v, R.id.w_sum_root);
+        return WidgetStyle.applyThemed(context, v, R.id.w_sum_root, theme, "summary");
     }
 
     private static void bind(Context context, RemoteViews v, int widgetId) {
         SummaryModel m = parse(context);
         String metric = getMetric(context, widgetId);
         String period = getPeriod(context, widgetId);
+        String theme = getTheme(context, widgetId);
+        boolean light = WidgetStyle.isLightEffective(context, theme);
         LocalDate today = LocalDate.now();
         LocalDate monday = mondayOf(today);
 
@@ -152,7 +164,7 @@ public class SummaryWidgetProvider extends AppWidgetProvider {
             if (trained) colorRes = R.color.widget_accent;
             else if (day.equals(today)) colorRes = R.color.widget_text_strong;
             else colorRes = R.color.widget_muted;
-            v.setTextColor(id, context.getColor(colorRes));
+            v.setTextColor(id, WidgetStyle.resolveToken(context, light, colorRes));
             v.setContentDescription(id, context.getString(R.string.widget_summary_day_cd,
                     weekdayShort(context, i + 1),
                     context.getString(trained
@@ -160,13 +172,14 @@ public class SummaryWidgetProvider extends AppWidgetProvider {
                             : R.string.widget_summary_no_training_word)));
             if (day.equals(today)) {
                 try {
-                    v.setInt(id, "setBackgroundResource", R.drawable.widget_chip);
+                    v.setInt(id, "setBackgroundResource",
+                            light ? R.drawable.widget_chip_light : R.drawable.widget_chip);
                 } catch (Exception ignored) {}
             }
         }
 
         if (!m.hasDays) {
-            bindEmpty(context, v);
+            bindEmpty(context, v, light);
             v.setContentDescription(R.id.w_sum_root,
                     withUpdated(context, m, context.getString(R.string.widget_summary_empty)));
             return;
@@ -178,9 +191,10 @@ public class SummaryWidgetProvider extends AppWidgetProvider {
         double curVal = metricValue(cur, metric);
         double prevVal = win.hasPrev ? metricValue(prev, metric) : 0.0;
 
-        String valueText = metricValueText(context, metric, period, curVal, m.goalSessions);
+        String valueText = metricValueText(context, metric, period, curVal, m.goalSessions, m.imperial);
         v.setTextViewText(R.id.w_sum_value, valueText);
-        v.setTextColor(R.id.w_sum_value, context.getColor(R.color.widget_text_strong));
+        v.setTextColor(R.id.w_sum_value,
+                WidgetStyle.resolveToken(context, light, R.color.widget_text_strong));
 
         String delta = deltaText(context, curVal, prevVal, win.hasPrev);
         v.setTextViewText(R.id.w_sum_sub, delta);
@@ -189,7 +203,7 @@ public class SummaryWidgetProvider extends AppWidgetProvider {
             if (curVal > prevVal) deltaColor = R.color.widget_accent;
             else if (curVal < prevVal) deltaColor = R.color.widget_danger;
         }
-        v.setTextColor(R.id.w_sum_sub, context.getColor(deltaColor));
+        v.setTextColor(R.id.w_sum_sub, WidgetStyle.resolveToken(context, light, deltaColor));
 
         if (m.hasStreak && m.streakWeeks > 0) {
             v.setViewVisibility(R.id.w_sum_streak, View.VISIBLE);
@@ -204,25 +218,26 @@ public class SummaryWidgetProvider extends AppWidgetProvider {
         if (!hasPr) prText = context.getString(R.string.widget_summary_no_pr);
         v.setTextViewText(R.id.w_sum_pr, prText);
         v.setTextColor(R.id.w_sum_pr,
-                context.getColor(hasPr ? R.color.widget_text : R.color.widget_muted));
+                WidgetStyle.resolveToken(context, light, hasPr ? R.color.widget_text : R.color.widget_muted));
 
         v.setContentDescription(R.id.w_sum_root, withUpdated(context, m, context.getString(R.string.widget_summary_cd,
                 periodLabel, metricWord, valueText, delta, prText)));
     }
 
-    private static void bindEmpty(Context context, RemoteViews v) {
+    private static void bindEmpty(Context context, RemoteViews v, boolean light) {
         String dash = context.getString(R.string.widget_summary_dash);
         v.setTextViewText(R.id.w_sum_value, dash);
-        v.setTextColor(R.id.w_sum_value, context.getColor(R.color.widget_muted));
+        v.setTextColor(R.id.w_sum_value, WidgetStyle.resolveToken(context, light, R.color.widget_muted));
         v.setTextViewText(R.id.w_sum_sub, context.getString(R.string.widget_summary_empty));
-        v.setTextColor(R.id.w_sum_sub, context.getColor(R.color.widget_muted));
+        v.setTextColor(R.id.w_sum_sub, WidgetStyle.resolveToken(context, light, R.color.widget_muted));
         v.setViewVisibility(R.id.w_sum_streak, View.GONE);
         v.setTextViewText(R.id.w_sum_pr, context.getString(R.string.widget_summary_no_pr));
-        v.setTextColor(R.id.w_sum_pr, context.getColor(R.color.widget_muted));
+        v.setTextColor(R.id.w_sum_pr, WidgetStyle.resolveToken(context, light, R.color.widget_muted));
         v.setContentDescription(R.id.w_sum_root, context.getString(R.string.widget_summary_empty));
         for (int i = 0; i < 7; i++) {
             try {
-                v.setTextColor(dayStripId(i), context.getColor(R.color.widget_muted));
+                v.setTextColor(dayStripId(i),
+                        WidgetStyle.resolveToken(context, light, R.color.widget_muted));
             } catch (Exception ignored) {}
         }
     }
@@ -240,6 +255,7 @@ public class SummaryWidgetProvider extends AppWidgetProvider {
         if (raw == null) raw = new JSONObject();
         m.raw = raw;
         m.updatedAt = Math.max(0L, raw.optLong("updatedAt", 0L));
+        m.imperial = "imperial".equals(str(raw, "units"));
 
         JSONArray days = raw.optJSONArray("days");
         boolean anyActivity = false;
@@ -367,7 +383,12 @@ public class SummaryWidgetProvider extends AppWidgetProvider {
     }
 
     static String metricValueText(Context ctx, String metric, String period, double value, int goal) {
-        if (METRIC_VOLUME.equals(metric)) return formatVolume(ctx, value);
+        return metricValueText(ctx, metric, period, value, goal, false);
+    }
+
+    static String metricValueText(Context ctx, String metric, String period, double value, int goal,
+                                  boolean imperial) {
+        if (METRIC_VOLUME.equals(metric)) return formatVolume(ctx, value, imperial);
         int n = (int) Math.round(Math.max(0.0, value));
         if (METRIC_SETS.equals(metric)) return NutritionWidgetProvider.formatNum(n);
         // Недельная цель показывается только у недельных окон; за месяц 12/4 вводило бы в заблуждение.
@@ -380,8 +401,19 @@ public class SummaryWidgetProvider extends AppWidgetProvider {
 
     /** 850 -> «850 кг», 12400 -> «12.4 т» (как в дневнике/итогах). */
     static String formatVolume(Context ctx, double kg) {
+        return formatVolume(ctx, kg, false);
+    }
+
+    /** Тоннаж в единицах профиля: метрика — кг/т, imperial — «27 337 lb». */
+    static String formatVolume(Context ctx, double kg, boolean imperial) {
         double v = kg;
         if (Double.isNaN(v) || Double.isInfinite(v) || v < 0.0) v = 0.0;
+        if (imperial) {
+            long lb = Math.round(WorkoutSnapshot.kgToLb(v));
+            int whole = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, lb));
+            return ctx.getString(R.string.widget_summary_volume_lb,
+                    NutritionWidgetProvider.formatNum(whole));
+        }
         if (v >= 1000.0) {
             double tons = Math.round(v / 100.0) / 10.0;
             String num = String.format(Locale.US, "%.1f", tons);
@@ -463,6 +495,27 @@ public class SummaryWidgetProvider extends AppWidgetProvider {
         try {
             WidgetStore.prefs(ctx).edit()
                     .putString(KEY_PERIOD_PREFIX + widgetId, normalizePeriod(period)).apply();
+        } catch (Exception ignored) {}
+    }
+
+    public static String normalizeTheme(String theme) {
+        if (THEME_DARK.equals(theme) || THEME_LIGHT.equals(theme)) return theme;
+        return THEME_SYSTEM;
+    }
+
+    public static String getTheme(Context ctx, int widgetId) {
+        try {
+            return normalizeTheme(WidgetStore.prefs(ctx)
+                    .getString(KEY_THEME_PREFIX + widgetId, THEME_SYSTEM));
+        } catch (Exception e) {
+            return THEME_SYSTEM;
+        }
+    }
+
+    public static void setTheme(Context ctx, int widgetId, String theme) {
+        try {
+            WidgetStore.prefs(ctx).edit()
+                    .putString(KEY_THEME_PREFIX + widgetId, normalizeTheme(theme)).apply();
         } catch (Exception ignored) {}
     }
 

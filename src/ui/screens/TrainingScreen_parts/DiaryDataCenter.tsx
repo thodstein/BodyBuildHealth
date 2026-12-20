@@ -1001,8 +1001,7 @@ export const DiaryDataCenter: React.FC<DiaryDataCenterProps> = ({ hub: hubProp }
       <div style={style.card}>
         <div style={style.label}>⚖️ Единицы измерения</div>
         <div style={{ fontSize: 10, color: '#fff', marginBottom: 6, lineHeight: 1.4 }}>
-          Настройка профиля (settings.system.preferredUnits). Хранение и экспорт (ZIP/CSV) всегда в кг/см; пересчёт —
-          только при отображении.
+          Отображение и ввод — в выбранных единицах; хранение и экспорт (ZIP/CSV) всегда в кг/см.
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <button

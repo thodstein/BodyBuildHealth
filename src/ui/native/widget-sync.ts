@@ -19,6 +19,15 @@ import {
   writeSessionClock,
 } from '../../core/session-clock-store';
 import { activeGymProfile, weightStepForExercise } from '../../engines/gym-profile.engine';
+import {
+  formatSetReps,
+  formatTonnage,
+  getProfileUnits,
+  weightNumber,
+  weightUnitLabel,
+  type ProfileUnits,
+} from '../../core/profile-units';
+import { loadRoutineTemplates, routineForWeekday } from '../../engines/routine-templates.engine';
 import { epley1RM } from '../../engines/e1rm';
 import { loadTrainingProfile } from '../screens/TrainingScreen_parts/training-profile';
 import { onPlRuntimeSaved, readPlRuntime, type PlRuntimeLike } from '../../core/pl-runtime-events';
@@ -248,6 +257,10 @@ export function collectTraining(): {
   weekProgress: number;
   lastSessionDate: string;
   lastSessionVolume: number;
+  /** Единицы отображения профиля: подписи уже в них, числа/очередь остаются кг. */
+  units: ProfileUnits;
+  /** Название рутины на сегодняшний день недели (до 40 символов); пусто — нет. */
+  routineToday: string;
   /** Подпись дня плана: «День 2 · Верх». Пусто — плана нет/день не выбран. */
   dayLabel: string;
   /** Индекс дня плана (0-based), как в collectWorkout/resolveWorkoutPlan. */
@@ -256,6 +269,14 @@ export function collectTraining(): {
   planDays: number;
 } {
   const today = todayLocalISO();
+  const units = getProfileUnits();
+  const routineToday = safe(() => {
+    const tpl = routineForWeekday(loadRoutineTemplates(), today);
+    const name = String(tpl?.name ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return name.slice(0, 40).trim();
+  }, '');
   // Живую сессию читаем ДО плана: пока тренировка идёт, день берём из неё
   // (`resolveWorkoutPlanForSession`), а не из выбора/расчёта — иначе виджет
   // переключится на другой день, а «＋» запишет не то упражнение.
@@ -281,7 +302,7 @@ export function collectTraining(): {
     return {
       title: `● Идёт · ${activeSummary.focus}`,
       subtitle: `${activeSummary.currentExercise || 'Тренировка'} · ${activeSummary.setsDone} подх.`,
-      meta: `${activeSummary.volumeKg.toLocaleString()} кг · ${activeSummary.progressPct}%`,
+      meta: `${formatTonnage(activeSummary.volumeKg, units)} · ${activeSummary.progressPct}%`,
       progress: activeSummary.progressPct,
       live: true,
       actionLabel: '+ Сет',
@@ -290,6 +311,8 @@ export function collectTraining(): {
       weekProgress,
       lastSessionDate: '',
       lastSessionVolume: 0,
+      units,
+      routineToday,
       dayLabel: plan?.label || activeSummary.focus,
       dayIndex: plan?.dayIndex ?? 0,
       planDays: plan?.planDays ?? 0,
@@ -312,6 +335,8 @@ export function collectTraining(): {
       weekProgress,
       lastSessionDate: '',
       lastSessionVolume: 0,
+      units,
+      routineToday,
       dayLabel: plan.label,
       dayIndex: plan.dayIndex,
       planDays: plan.planDays,
@@ -331,6 +356,8 @@ export function collectTraining(): {
     weekProgress,
     lastSessionDate: '',
     lastSessionVolume: 0,
+    units,
+    routineToday,
     dayLabel: '',
     dayIndex: 0,
     planDays: 0,
@@ -1490,8 +1517,8 @@ export interface ResolvedWorkoutPlan {
  */
 export const trainingWeekdays: (training: any) => boolean[] = weeklyTrainingDays;
 
-/** Строка плана для одного упражнения: «4×8 · 80 кг · RIR 2». */
-export function formatPlanLine(ex: PlanExercise): string {
+/** Строка плана для одного упражнения: «4×8 · 80 кг · RIR 2» (в единицах профиля). */
+export function formatPlanLine(ex: PlanExercise, units: ProfileUnits = 'metric'): string {
   if (!ex.sets.length) return 'по самочувствию';
   const reps = [...new Set(ex.sets.map((s) => s.reps))].filter((r) => r > 0);
   const weights = [...new Set(ex.sets.map((s) => s.weight))].filter((w) => w > 0);
@@ -1501,8 +1528,11 @@ export function formatPlanLine(ex: PlanExercise): string {
   const rir = ex.sets[0].rir;
   const sameRir = rir !== null && ex.sets.every((s) => s.rir === rir);
   const parts = [`${ex.sets.length}×${reps.length ? reps.join('/') : '—'}`];
-  if (weights.length === 1) parts.push(`${weights[0]} кг`);
-  else if (weights.length > 1) parts.push(`${Math.min(...weights)}–${Math.max(...weights)} кг`);
+  const unit = weightUnitLabel(units);
+  if (weights.length === 1) parts.push(`${weightNumber(weights[0], units)} ${unit}`);
+  else if (weights.length > 1) {
+    parts.push(`${weightNumber(Math.min(...weights), units)}–${weightNumber(Math.max(...weights), units)} ${unit}`);
+  }
   if (sameRir) parts.push(`RIR ${rir}`);
   return parts.join(' · ');
 }
@@ -1944,6 +1974,7 @@ function collectDayLabels(): string[] {
  */
 export function collectWorkout(): WorkoutWidgetSnapshot {
   const today = todayLocalISO();
+  const units = getProfileUnits();
   const activeRaw = safe(() => loadActiveSession(), null);
   // «Идёт» — ровно то, что видит домашняя карточка: брошенный вчерашний старт без
   // подходов там не живой, и виджет не должен держать «● Идёт» и «+ Сет» сутки
@@ -2033,7 +2064,7 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
       : null;
     exercises.push({
       name,
-      plan: replaced ? 'заменено' : planEx ? formatPlanLine(planEx) : 'вне плана',
+      plan: replaced ? 'заменено' : planEx ? formatPlanLine(planEx, units) : 'вне плана',
       done: sets.length,
       planned: planEx?.sets.length ?? sets.length,
       // Вес — до 0.1 кг: гантели/блины 12.5 не должны превращаться в 13 ещё в снапшоте.
@@ -2087,7 +2118,7 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
     !plan && !active
       ? 'План не найден — откройте Тренировку'
       : live
-        ? `${setsDone}/${setsPlanned} подх. · ${volumeKg} кг`
+        ? `${setsDone}/${setsPlanned} подх. · ${formatTonnage(volumeKg, units)}`
         : `${exercises.length} упр. · ${ruCount(setsPlanned, RU_APPROACHES)}`;
 
   const gymProfile = safe(() => activeGymProfile(), null);
@@ -2158,7 +2189,7 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
             sourceLabel: rawLabel && !staleTimerLabel ? rawLabel : 'Секундомер',
             exerciseIndex: rc.timerExIdx,
             exerciseName: restExName,
-            nextLabel: current ? `${current.targetWeight}×${current.targetReps}` : '',
+            nextLabel: current ? formatSetReps(current.targetWeight, current.targetReps, units) : '',
           };
         }
       } else {
@@ -2194,7 +2225,7 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
             sourceLabel: label,
             exerciseIndex: rc.timerExIdx,
             exerciseName: restExName,
-            nextLabel: current ? `${current.targetWeight}×${current.targetReps}` : '',
+            nextLabel: current ? formatSetReps(current.targetWeight, current.targetReps, units) : '',
           };
         }
       }
@@ -2242,6 +2273,7 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
     setsDone,
     setsPlanned,
     volumeKg,
+    units,
     progress,
     dayLabel: plan?.label || active?.focus || '',
     dayIndex: plan?.dayIndex ?? 0,
@@ -3895,12 +3927,11 @@ function summaryWeeklyGoal(): number {
   return Math.max(1, Math.min(7, Math.round(raw)));
 }
 
-function fmtSummarySet(weight: number, reps: number): string {
+function fmtSummarySet(weight: number, reps: number, units: ProfileUnits): string {
   const w = Math.max(0, Number(weight) || 0);
   const r = Math.max(0, Math.round(Number(reps) || 0));
-  if (w > 0 && r > 0) return `${Math.round(w * 10) / 10}×${r}`;
+  if (w > 0) return formatSetReps(w, r, units);
   if (r > 0) return `свой вес × ${r}`;
-  if (w > 0) return `${Math.round(w * 10) / 10} кг`;
   return '—';
 }
 
@@ -3913,6 +3944,7 @@ function fmtSummarySet(weight: number, reps: number): string {
  */
 export function collectSummary(): SummaryWidgetSnapshot {
   const today = todayLocalISO();
+  const units = getProfileUnits();
   const sessions = safe(() => loadSessions(), [] as WorkoutSession[]);
   const list = (Array.isArray(sessions) ? sessions : []).filter(
     (s): s is WorkoutSession => !!s && typeof s === 'object',
@@ -4145,7 +4177,7 @@ export function collectSummary(): SummaryWidgetSnapshot {
   const exercises: Record<string, SummaryWidgetExercise> = {};
   for (const [name, stat] of sorted.slice(0, 40)) {
     const bestSet =
-      stat.bestSetReps > 0 || stat.bestSetWeight > 0 ? fmtSummarySet(stat.bestSetWeight, stat.bestSetReps) : '—';
+      stat.bestSetReps > 0 || stat.bestSetWeight > 0 ? fmtSummarySet(stat.bestSetWeight, stat.bestSetReps, units) : '—';
     const delta =
       stat.prevBest > 0 && stat.recentBest > 0 ? Math.round((stat.recentBest - stat.prevBest) * 10) / 10 : null;
     exercises[name] = {
@@ -4153,7 +4185,7 @@ export function collectSummary(): SummaryWidgetSnapshot {
       bestWeight: Math.round(stat.bestWeight * 10) / 10,
       bestSet,
       lastDate: stat.lastDate,
-      lastSet: stat.lastDate ? fmtSummarySet(stat.lastWeight, stat.lastReps) : '',
+      lastSet: stat.lastDate ? fmtSummarySet(stat.lastWeight, stat.lastReps, units) : '',
       delta4wKg: delta,
     };
   }
@@ -4178,7 +4210,7 @@ export function collectSummary(): SummaryWidgetSnapshot {
     if (!weekPr || deltaKg > weekPr.deltaKg) {
       weekPr = {
         exercise: name,
-        text: `${fmtSummarySet(cur.weight, cur.reps)} · e1RM ${Math.round(cur.e1rm * 10) / 10}`,
+        text: `${fmtSummarySet(cur.weight, cur.reps, units)} · e1RM ${weightNumber(cur.e1rm, units)}`,
         deltaKg,
       };
     }
@@ -4187,6 +4219,7 @@ export function collectSummary(): SummaryWidgetSnapshot {
   return {
     version: 1,
     updatedAt: Date.now(),
+    units,
     goalSessionsPerWeek: Math.max(0, Math.min(7, goal)),
     streakWeeks,
     restDaysThisWeek,

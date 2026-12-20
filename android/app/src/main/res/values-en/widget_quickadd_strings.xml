@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- EN strings for the set quick-add editor (WidgetQuickAddActivity) in imperial profile. -->
+<resources>
+    <string name="nut_qa_label_weight_lb">Weight, lb</string>
+    <string name="nut_qa_toast_set_added_lb">Set: %1$s lb × %2$d</string>
+</resources>

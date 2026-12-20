@@ -113,18 +113,18 @@ public class WorkoutItemsWidgetService extends RemoteViewsService {
             String lastTxt = "";
             JSONObject lastObj = ex.optJSONObject("lastSet");
             if (lastObj != null) {
-                lastTxt = WorkoutSnapshot.formatSet(
+                lastTxt = WorkoutSnapshot.formatSetFor(snapshot,
                         lastObj.optDouble("weight", 0), lastObj.optInt("reps", 0), bodyweight);
             } else if (done > 0 && weight > 0 && reps > 0) {
-                lastTxt = WorkoutSnapshot.formatSet(weight, reps, bodyweight);
+                lastTxt = WorkoutSnapshot.formatSetFor(snapshot, weight, reps, bodyweight);
             }
             String nextTxt = "";
             JSONObject nextObj = ex.optJSONObject("nextSet");
             if (nextObj != null) {
-                nextTxt = WorkoutSnapshot.formatSet(
+                nextTxt = WorkoutSnapshot.formatSetFor(snapshot,
                         nextObj.optDouble("weight", 0), nextObj.optInt("reps", 0), bodyweight);
             } else if (done == 0 && weight > 0 && reps > 0) {
-                nextTxt = WorkoutSnapshot.formatSet(weight, reps, bodyweight);
+                nextTxt = WorkoutSnapshot.formatSetFor(snapshot, weight, reps, bodyweight);
             }
             String flow;
             if (!lastTxt.isEmpty() && !nextTxt.isEmpty()) flow = lastTxt + " → " + nextTxt;
@@ -181,8 +181,10 @@ public class WorkoutItemsWidgetService extends RemoteViewsService {
             int prefillReps = target != null && target.reps > 0
                     ? target.reps
                     : reps;
-            // Дробный вес (12.5 кг) не должен превращаться в 12 при подстановке.
-            String weightText = prefillWeight > 0 ? WorkoutSnapshot.formatWeight(prefillWeight) : "";
+            // Дробный вес (12.5 кг) не должен превращаться в 12 при подстановке;
+            // в imperial редактор ждёт lb (обратно в кг переведёт saveSet).
+            String weightText = prefillWeight > 0
+                    ? WorkoutSnapshot.formatWeightFor(snapshot, prefillWeight) : "";
             editFill.putExtra(WidgetQuickAddActivity.EXTRA_WEIGHT, weightText);
             editFill.putExtra(WidgetQuickAddActivity.EXTRA_REPS, prefillReps > 0 ? String.valueOf(prefillReps) : "");
             // RIR — только назначенный (0…10): null/нет поля — extra не пишем,

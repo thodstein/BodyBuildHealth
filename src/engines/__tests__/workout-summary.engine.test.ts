@@ -1729,3 +1729,89 @@ describe('workout-summary: пустые данные, единицы и выбо
     expect(txt).not.toMatch(/-1[\s\u00a0]?280/);
   });
 });
+
+describe('workout-summary: единицы профиля в копируемом тексте', () => {
+  const fixture = () => {
+    const prev = buildWorkoutSummary([
+      mkWorkout('2026-10-26', [{ name: 'Жим штанги лёжа', id: 'bench_bar', weight: 80, reps: 8, sets: 2 }]),
+    ]);
+    const w1 = mkWorkout('2026-11-02', [{ name: 'Жим штанги лёжа', id: 'bench_bar', weight: 80, reps: 8, sets: 2 }]);
+    const w2 = mkWorkout('2026-11-09', [{ name: 'Жим штанги лёжа', id: 'bench_bar', weight: 90, reps: 8, sets: 4 }]);
+    const cur = buildWorkoutSummary([w1, w2]);
+    const nextPlan = buildNextSessionPlan(cur);
+    const opts = {
+      level: 'intermediate',
+      comparison: compareWorkoutSummaries(cur, prev),
+      comparisonLabel: 'прошлой тренировкой',
+      plan: comparePlanVsActual(
+        [
+          {
+            name: 'Жим штанги лёжа',
+            sets: [
+              { weight: 90, reps: 8 },
+              { weight: 90, reps: 8 },
+            ],
+          },
+        ],
+        cur,
+      ),
+      details: buildSetDetails([w1, w2]),
+      next: true,
+      header: '📊 Отчёт: единицы',
+      footer: ['📈 Следующая сессия:', `  Жим штанги лёжа: ${nextPlan[0].from} → ${nextPlan[0].to} (e1RM 114 кг)`],
+    };
+    return { cur, opts };
+  };
+
+  it('metric: явный параметр и дефолт дают байт-в-байт прежний текст', () => {
+    const { cur, opts } = fixture();
+    const base = buildWorkoutReportText(cur, opts);
+    const explicit = buildWorkoutReportText(cur, opts, 'metric');
+    expect(explicit).toBe(base);
+    expect(base).toContain('Тоннаж: 4.2 т · время: 120 мин · плотность: 34.7 кг/мин');
+    expect(base).toContain('лучший 90×8 (e1RM 114)');
+    expect(base).toContain('e1RM 114 (+12.9% к первой неделе)');
+    expect(base).toContain('Жим штанги лёжа: 101 → 114 кг (+13)');
+    expect(base).toContain('90×8@2');
+    expect(base).toContain('Жим штанги лёжа: 90×8 → 90×9 (тот же вес, +1 повтор)');
+    expect(base).toContain('  Жим штанги лёжа: 90×8 → 90×9 (e1RM 114 кг)');
+    expect(base).not.toContain('lb');
+  });
+
+  it('imperial: тоннаж, плотность, веса, e1RM, подходы, сравнение, план и футер — в lb без «кг»', () => {
+    const { cur, opts } = fixture();
+    expect(cur.totals.tonnageKg).toBe(4160);
+    const txt = buildWorkoutReportText(cur, opts, 'imperial');
+    expect(txt.split('\n')[0]).toBe('📊 Отчёт: единицы');
+    expect(txt).toContain('Тоннаж: 9 171 lb · время: 120 мин · плотность: 76.5 lb/мин');
+    expect(txt).toContain('лучший 198.4×8 (e1RM 251.3 lb)');
+    expect(txt).toContain('e1RM 251.3 lb (+12.9% к первой неделе)');
+    // По неделям: 1280 кг → 2 822 lb, плотность 21.3 кг/мин → 47 lb/мин.
+    expect(txt).toContain('2 822 lb · 47 lb/мин');
+    // 2880 кг → 6 349 lb, плотность 48 кг/мин → 105.8 lb/мин.
+    expect(txt).toContain('6 349 lb · 105.8 lb/мин');
+    expect(txt).toContain('По тренировкам:');
+    expect(txt).toMatch(/План: .* lb → .* lb/);
+    // Выводы движка (плотность и рекорд) тоже переведены.
+    expect(txt).toContain('Высокая плотность: 76.5 lb/мин');
+    expect(txt).toContain('Жим штанги лёжа 251.3 lb');
+    // Сравнение: 4160 кг → 9 171 lb, дельта 2880 кг → +6 349 lb.
+    expect(txt).toContain('Тоннаж: 9 171 lb, +6 349 lb (+225%)');
+    expect(txt).toContain('Жим штанги лёжа: 222.7 lb → 251.3 lb (+28.7 lb)');
+    // Подходы: 80 кг → 176.4 lb, 90 кг → 198.4 lb.
+    expect(txt).toContain('176.4×8@2');
+    expect(txt).toContain('198.4×8@2');
+    expect(txt).toContain('Жим штанги лёжа: 198.4×8 → 198.4×9 (тот же вес, +1 повтор)');
+    expect(txt).toContain('  Жим штанги лёжа: 198.4×8 → 198.4×9 (e1RM 251.3 lb)');
+    expect(txt).not.toContain('кг');
+    expect(txt).not.toMatch(/NaN|Infinity|undefined/);
+  });
+
+  it('imperial: пустой отчёт остаётся честным и не выдумывает lb', () => {
+    const empty = buildWorkoutSummary([]);
+    const txt = buildWorkoutReportText(empty, {}, 'imperial');
+    expect(txt).toContain('Тоннаж: 0 lb');
+    expect(txt).not.toMatch(/NaN|Infinity|undefined/);
+    expect(txt).not.toContain('кг');
+  });
+});

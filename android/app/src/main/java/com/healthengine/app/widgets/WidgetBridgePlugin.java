@@ -96,6 +96,8 @@ public class WidgetBridgePlugin extends Plugin {
             obj.put("weekProgress", Math.max(0, Math.min(100, call.getInt("weekProgress", 0))));
             obj.put("lastSessionDate", call.getString("lastSessionDate", ""));
             obj.put("lastSessionVolume", Math.max(0, call.getInt("lastSessionVolume", 0)));
+            obj.put("units", cleanUnits(call.getString("units", "")));
+            obj.put("routineToday", clip(call.getString("routineToday", ""), 40));
             // День плана — общий с виджетом «Проведение»: подпись и «День N/M».
             int trPlanDays = Math.max(0, call.getInt("planDays", 0));
             int trDayIndex = Math.max(0, call.getInt("dayIndex", 0));
@@ -332,6 +334,11 @@ public class WidgetBridgePlugin extends Plugin {
     private static String clip(String value, int max) {
         String v = value == null ? "" : value.trim();
         return v.length() > max ? v.substring(0, max) : v;
+    }
+
+    /** Единицы отображения: imperial только точным значением, иначе metric. */
+    private static String cleanUnits(String raw) {
+        return "imperial".equals(raw) ? "imperial" : "metric";
     }
 
     /**
@@ -710,6 +717,7 @@ public class WidgetBridgePlugin extends Plugin {
             Context ctx = getContext();
             JSONObject obj = new JSONObject();
             obj.put("version", 1);
+            obj.put("units", cleanUnits(call.getString("units", "")));
             // Время сбора снапшота из JS (а не момент доставки через мост):
             // задержанный/повторный вызов не должен выглядеть «свежим».
             long summaryUpdatedAt = System.currentTimeMillis();
@@ -788,6 +796,7 @@ public class WidgetBridgePlugin extends Plugin {
             obj.put("setsDone", Math.max(0, call.getInt("setsDone", 0)));
             obj.put("setsPlanned", Math.max(0, call.getInt("setsPlanned", 0)));
             obj.put("volumeKg", Math.max(0, call.getInt("volumeKg", 0)));
+            obj.put("units", cleanUnits(call.getString("units", "")));
             obj.put("progress", Math.max(0, Math.min(100, call.getInt("progress", 0))));
             // День плана: нативный виджет рисует «День N/M · label».
             int woPlanDays = Math.max(0, call.getInt("planDays", 0));

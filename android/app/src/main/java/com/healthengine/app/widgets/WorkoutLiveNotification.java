@@ -132,7 +132,7 @@ final class WorkoutLiveNotification {
 
             String title;
             String detail;
-            String subText = buildSummary(setsDone, setsPlanned, volumeKg);
+            String subText = buildSummary(d, setsDone, setsPlanned, volumeKg);
             boolean usesChronometer = false;
             boolean countDown = false;
             boolean showWhen = false;
@@ -202,15 +202,15 @@ final class WorkoutLiveNotification {
 
                 String targetPart = "";
                 if (cur.validTarget()) {
-                    String tgt = "цель " + WorkoutSnapshot.formatSet(
-                            cur.targetWeight, cur.targetReps, cur.bodyweight);
+                    String tgt = "цель " + WorkoutSnapshot.formatSetFor(
+                            d, cur.targetWeight, cur.targetReps, cur.bodyweight);
                     if (cur.targetRir != null) tgt += " @ RIR " + cur.targetRir;
                     targetPart = tgt;
                 }
                 String prevPart = "";
                 if (cur.hasPrev()) {
-                    String prev = "прошлый раз " + WorkoutSnapshot.formatSet(
-                            cur.prevWeight, cur.prevReps, cur.bodyweight);
+                    String prev = "прошлый раз " + WorkoutSnapshot.formatSetFor(
+                            d, cur.prevWeight, cur.prevReps, cur.bodyweight);
                     if (cur.prevRir != null) prev += " @ RIR " + cur.prevRir;
                     prevPart = prev;
                 }
@@ -415,7 +415,7 @@ final class WorkoutLiveNotification {
             s = "Записано подходов: " + done;
         }
         if (volume > 0) {
-            String vol = NutritionWidgetProvider.formatNum(volume) + " кг";
+            String vol = WorkoutSnapshot.formatVolumeWithUnit(d, volume);
             s = s.isEmpty() ? vol : s + " · " + vol;
         }
         if (s.isEmpty()) {
@@ -425,12 +425,12 @@ final class WorkoutLiveNotification {
         return s;
     }
 
-    private static String buildSummary(int done, int planned, int volumeKg) {
+    private static String buildSummary(JSONObject d, int done, int planned, int volumeKg) {
         String s = "";
         if (planned > 0) s = done + "/" + planned + " подх.";
         else if (done > 0) s = done + " подх.";
         if (volumeKg > 0) {
-            String vol = NutritionWidgetProvider.formatNum(volumeKg) + " кг";
+            String vol = WorkoutSnapshot.formatVolumeWithUnit(d, volumeKg);
             s = s.isEmpty() ? vol : s + " · " + vol;
         }
         return s;

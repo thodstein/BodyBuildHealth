@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
+import android.os.Build;
 import android.widget.RemoteViews;
 
 import com.healthengine.app.R;
@@ -49,26 +50,35 @@ public class StreakWidgetProvider extends AppWidgetProvider {
     }
 
     static RemoteViews build(Context context, int widgetId) {
-        RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_summary_streak);
+        String theme = SummaryWidgetProvider.getTheme(context, widgetId);
+        boolean light = WidgetStyle.isLightEffective(context, theme);
+        // На API 26–30 RemoteViews не умеет setProgressTintList: для светлой темы
+        // берём layout-копию с @color/widget_light_* (ID те же, applyThemed совместим).
+        int layoutRes = light && Build.VERSION.SDK_INT < 31
+                ? R.layout.widget_summary_streak_light
+                : R.layout.widget_summary_streak;
+        RemoteViews v = new RemoteViews(context.getPackageName(), layoutRes);
         try {
             bind(context, v, widgetId);
         } catch (Exception ignored) {
             try {
-                bindEmpty(context, v);
+                bindEmpty(context, v, light);
             } catch (Exception ignored2) {}
         }
-        return WidgetStyle.apply(context, v, R.id.w_stk_root);
+        return WidgetStyle.applyThemed(context, v, R.id.w_stk_root, theme, "streak");
     }
 
     private static void bind(Context context, RemoteViews v, int widgetId) {
         SummaryWidgetProvider.SummaryModel m = SummaryWidgetProvider.parse(context);
+        String theme = SummaryWidgetProvider.getTheme(context, widgetId);
+        boolean light = WidgetStyle.isLightEffective(context, theme);
         // Тап — «Итоги» за текущую неделю (там регулярность/серия и дни).
         v.setOnClickPendingIntent(R.id.w_stk_root,
                 TrainingWidgetProvider.openAppSummary(context, SummaryWidgetProvider.PERIOD_WEEK,
                         TrainingWidgetProvider.widgetCode(PI_OPEN, widgetId)));
 
         if (!m.hasDays) {
-            bindEmpty(context, v);
+            bindEmpty(context, v, light);
             v.setContentDescription(R.id.w_stk_root,
                     SummaryWidgetProvider.withUpdated(context, m, context.getString(R.string.widget_summary_empty)));
             return;
@@ -94,7 +104,7 @@ public class StreakWidgetProvider extends AppWidgetProvider {
             streakColor = R.color.widget_text_strong;
         }
         v.setTextViewText(R.id.w_stk_streak, streakText);
-        v.setTextColor(R.id.w_stk_streak, context.getColor(streakColor));
+        v.setTextColor(R.id.w_stk_streak, WidgetStyle.resolveToken(context, light, streakColor));
 
         // max = max(1, goal), progress = min(goal, weekSessions) — без цели полоса пустая.
         int max = Math.max(1, goal);
@@ -127,7 +137,7 @@ public class StreakWidgetProvider extends AppWidgetProvider {
             int sessions = sessionsObj == null ? 0 : Math.max(0, sessionsObj);
             int id = weekDotId(i);
             boolean active = sessions > 0;
-            v.setTextColor(id, context.getColor(
+            v.setTextColor(id, WidgetStyle.resolveToken(context, light,
                     active ? R.color.widget_accent : R.color.widget_muted));
             String cd = active
                     ? context.getString(R.string.widget_summary_streak_dot_cd, i + 1, sessions)
@@ -139,15 +149,15 @@ public class StreakWidgetProvider extends AppWidgetProvider {
                 context.getString(R.string.widget_summary_streak_root_cd, streakText, goalText)));
     }
 
-    private static void bindEmpty(Context context, RemoteViews v) {
+    private static void bindEmpty(Context context, RemoteViews v, boolean light) {
         v.setTextViewText(R.id.w_stk_streak, context.getString(R.string.widget_summary_empty_short));
-        v.setTextColor(R.id.w_stk_streak, context.getColor(R.color.widget_muted));
+        v.setTextColor(R.id.w_stk_streak, WidgetStyle.resolveToken(context, light, R.color.widget_muted));
         v.setTextViewText(R.id.w_stk_goal, context.getString(R.string.widget_summary_empty_hint));
         v.setTextViewText(R.id.w_stk_week, "");
         v.setProgressBar(R.id.w_stk_progress, 1, 0, false);
         for (int i = 0; i < 8; i++) {
             int id = weekDotId(i);
-            v.setTextColor(id, context.getColor(R.color.widget_muted));
+            v.setTextColor(id, WidgetStyle.resolveToken(context, light, R.color.widget_muted));
             v.setContentDescription(id, context.getString(R.string.widget_summary_empty_short));
         }
         v.setContentDescription(R.id.w_stk_root, context.getString(R.string.widget_summary_empty));

@@ -281,7 +281,7 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
         String subLine;
         if (live) {
             subLine = setsDone + "/" + setsPlanned + " подх. · "
-                    + NutritionWidgetProvider.formatNum(volumeKg) + " кг";
+                    + WorkoutSnapshot.formatVolumeWithUnit(d, volumeKg);
             if (paused) subLine = "пауза · " + subLine;
         } else if (!subtitle.isEmpty()) {
             subLine = subtitle;
@@ -432,7 +432,7 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
         String subLine;
         if (live) {
             String sets = setsPlanned > 0 ? (setsDone + "/" + setsPlanned) : String.valueOf(setsDone);
-            subLine = sets + " подх. · " + NutritionWidgetProvider.formatNum(volumeKg) + " кг";
+            subLine = sets + " подх. · " + WorkoutSnapshot.formatVolumeWithUnit(d, volumeKg);
         } else {
             String sub = WorkoutSnapshot.clip(d.optString("subtitle", ""), 80);
             subLine = sub.isEmpty()
@@ -451,7 +451,7 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
 
         String targetLine;
         if (live) {
-            targetLine = workTargetLine(cur);
+            targetLine = workTargetLine(d, cur);
             if (targetLine.isEmpty()) {
                 if (!cur.nextExerciseName.isEmpty()) targetLine = "далее " + cur.nextExerciseName;
                 else if (!d.optString("subtitle", "").isEmpty()) {
@@ -492,7 +492,7 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
             bindSetAddTarget(v, context, R.id.w_wo_m_action, 92,
                     "he://wo-m-set/" + widgetId, quick);
             v.setContentDescription(R.id.w_wo_m_action,
-                    "Записать подход: " + quick.exerciseName + ", " + WorkoutSnapshot.targetText(quick));
+                    "Записать подход: " + quick.exerciseName + ", " + WorkoutSnapshot.targetTextFor(d, quick));
         } else {
             v.setTextViewText(R.id.w_wo_m_action, "Открыть");
             v.setTextColor(R.id.w_wo_m_action, C_ACCENT);
@@ -550,9 +550,9 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
         if (live) {
             String sets = setsPlanned > 0 ? (setsDone + "/" + setsPlanned) : String.valueOf(setsDone);
             if (quick != null && quick.valid()) {
-                subLine = sets + " · " + WorkoutSnapshot.targetText(quick);
+                subLine = sets + " · " + WorkoutSnapshot.targetTextFor(d, quick);
             } else {
-                subLine = sets + " подх. · " + NutritionWidgetProvider.formatNum(volumeKg) + " кг";
+                subLine = sets + " подх. · " + WorkoutSnapshot.formatVolumeWithUnit(d, volumeKg);
             }
         } else {
             subLine = idleTargetLine(d);
@@ -577,7 +577,7 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
             v.setTextColor(R.id.w_wo_c_action, C_ACCENT);
             bindSetAddTarget(v, context, R.id.w_wo_c_action, 72, "he://wo-c-set", quick);
             v.setContentDescription(R.id.w_wo_c_action,
-                    "Записать подход: " + quick.exerciseName + ", " + WorkoutSnapshot.targetText(quick));
+                    "Записать подход: " + quick.exerciseName + ", " + WorkoutSnapshot.targetTextFor(d, quick));
         } else if (!restActive) {
             // Живая сессия без следующей цели: компакт ведёт в подтверждение финиша.
             v.setTextViewText(R.id.w_wo_c_action, "✓ Завершить");
@@ -630,8 +630,8 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
         String subLine;
         if (live) {
             String sets = setsPlanned > 0 ? (setsDone + "/" + setsPlanned) : String.valueOf(setsDone);
-            if (quick != null && quick.valid()) subLine = sets + " · " + WorkoutSnapshot.targetText(quick);
-            else subLine = sets + " подх. · " + NutritionWidgetProvider.formatNum(volumeKg) + " кг";
+            if (quick != null && quick.valid()) subLine = sets + " · " + WorkoutSnapshot.targetTextFor(d, quick);
+            else subLine = sets + " подх. · " + WorkoutSnapshot.formatVolumeWithUnit(d, volumeKg);
         } else {
             subLine = shortStamp(d, false, "");
             if (subLine.isEmpty()) subLine = idleTargetLine(d);
@@ -654,7 +654,7 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
             v.setTextColor(R.id.w_wo_s_action, C_ACCENT);
             bindSetAddTarget(v, context, R.id.w_wo_s_action, 62, "he://wo-s-set", quick);
             v.setContentDescription(R.id.w_wo_s_action,
-                    "Записать подход: " + quick.exerciseName + ", " + WorkoutSnapshot.targetText(quick));
+                    "Записать подход: " + quick.exerciseName + ", " + WorkoutSnapshot.targetTextFor(d, quick));
         } else {
             v.setTextViewText(R.id.w_wo_s_action, "Открыть");
             v.setTextColor(R.id.w_wo_s_action, C_ACCENT);
@@ -705,16 +705,16 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
         return "Откройте план тренировок";
     }
 
-    private static String workTargetLine(WorkoutSnapshot.CurrentInfo cur) {
+    private static String workTargetLine(JSONObject d, WorkoutSnapshot.CurrentInfo cur) {
         if (cur == null) return "";
         String target = "";
         if (cur.validTarget()) {
-            target = "цель " + WorkoutSnapshot.formatSet(cur.targetWeight, cur.targetReps, cur.bodyweight);
+            target = "цель " + WorkoutSnapshot.formatSetFor(d, cur.targetWeight, cur.targetReps, cur.bodyweight);
             if (cur.targetRir != null) target += " @ RIR " + cur.targetRir;
         }
         String prev = "";
         if (cur.hasPrev()) {
-            prev = "прошлый раз " + WorkoutSnapshot.formatSet(cur.prevWeight, cur.prevReps, cur.bodyweight);
+            prev = "прошлый раз " + WorkoutSnapshot.formatSetFor(d, cur.prevWeight, cur.prevReps, cur.bodyweight);
             if (cur.prevRir != null) prev += " @ RIR " + cur.prevRir;
         }
         return WorkoutSnapshot.joinNonEmpty(" · ", target, prev);
@@ -915,7 +915,7 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
             // «Тренировка» показывала бы план-подпись вместо «N/M подх. · V кг».
             if (live) {
                 t.put("subtitle", setsDone + "/" + setsPlanned + " подх. · "
-                        + NutritionWidgetProvider.formatNum(volumeKg) + " кг");
+                        + WorkoutSnapshot.formatVolumeWithUnit(w, volumeKg));
             } else if (!subtitle.isEmpty()) {
                 t.put("subtitle", subtitle);
             }
@@ -923,7 +923,8 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
             t.put("progress", progress);
             t.put("actionLabel", live ? "+ Сет" : "▶ Начать");
             t.put("actionTarget", live ? WidgetStore.TARGET_TRAINING_QUICK : WidgetStore.TARGET_TRAINING_RUN);
-            t.put("meta", volumeKg + " кг · " + progress + "%");
+            t.put("meta", WorkoutSnapshot.formatVolumeWithUnit(w, volumeKg) + " · " + progress + "%");
+            if (w.has("units")) t.put("units", WorkoutSnapshot.isImperial(w) ? "imperial" : "metric");
             t.put("nextExercise", nextExerciseName(w));
             // День плана — тот же, что у «Проведения»: виджет «Тренировка» рисует
             // «День N/M» и не расходится с соседним виджетом.

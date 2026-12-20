@@ -11,6 +11,7 @@ import {
   saveRoutineTemplates,
 } from '../../../../engines/routine-templates.engine';
 import type { WorkoutLog } from '../../../../core/types';
+import { _resetProfileModuleStateForTests, updateSection } from '../../../../core/profile-manager';
 
 function makeWorkout(date = '2026-12-15', split = 'Верх', id = 'w_top'): WorkoutLog {
   return {
@@ -42,12 +43,14 @@ const readStored = () => JSON.parse(localStorage.getItem(ROUTINE_TEMPLATES_KEY) 
 
 beforeEach(() => {
   localStorage.clear();
+  _resetProfileModuleStateForTests();
 });
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   localStorage.clear();
+  _resetProfileModuleStateForTests();
 });
 
 describe('RoutineTemplatesCard — SSR', () => {
@@ -295,6 +298,111 @@ describe('RoutineTemplatesCard — jsdom', () => {
     expect(readStored()[0].exercises).toEqual([{ name: 'Планка', sets: [{ reps: 60, rir: null }] }]);
     expect(getByTestId('routine-list').textContent).toContain('Планка (60 повт.)');
     expect(getByTestId('routine-list').textContent).not.toMatch(/NaN|undefined/);
+  });
+
+  it('империал: краткие подходы в lb, редактор вводит lb и хранит кг; метрика остаётся «80×8»', () => {
+    const w = makeWorkout();
+    saveRoutineTemplates([routineTemplateFromWorkout(w, { id: 'rt_imp', now: '2026-12-20T10:00:00.000Z' })]);
+
+    // Метрика (регресс): 80×8, 82.5×5 без изменений.
+    const metric = render(<RoutineTemplatesCard historyWorkouts={[w]} todayIso="2026-12-21" />);
+    expect(metric.getByTestId('routine-list').textContent).toContain('80×8 · RIR 2');
+    expect(metric.getByTestId('routine-list').textContent).toContain('82.5×5');
+    cleanup();
+
+    updateSection('system', { preferredUnits: 'imperial' });
+    const { getByTestId, getAllByLabelText } = render(
+      <RoutineTemplatesCard historyWorkouts={[w]} todayIso="2026-12-21" />,
+    );
+    const list = getByTestId('routine-list');
+    expect(list.textContent).toContain('176.4×8 · RIR 2');
+    expect(list.textContent).toContain('181.9×5');
+
+    const item = getByTestId('routine-item');
+    fireEvent.click(within(item).getByRole('button', { name: 'Изменить состав' }));
+    const weightInput = getAllByLabelText('Жим штанги лёжа: вес подхода 1')[0] as HTMLInputElement;
+    expect(weightInput.placeholder).toBe('lb');
+    expect(Number(weightInput.value)).toBeCloseTo(176.4, 1);
+    fireEvent.change(weightInput, { target: { value: '220.5' } }); // ≈ 100 кг
+    fireEvent.click(within(getByTestId('routine-compose')).getByRole('button', { name: 'Сохранить состав' }));
+
+    expect(getByTestId('routine-templates-status').textContent).toContain('Состав сохранён');
+    expect(readStored()[0].exercises[0].sets[0].weight).toBe(100);
+    expect(readStored()[0].exercises[0].sets[0].reps).toBe(8);
+  });
+
+  it('империал: посимвольный ввод 176.4 lb в редакторе не искажается, blur resync, сохраняет ≈80 кг', () => {
+    const w = makeWorkout();
+    saveRoutineTemplates([routineTemplateFromWorkout(w, { id: 'rt_type_imp', now: '2026-12-20T10:00:00.000Z' })]);
+    updateSection('system', { preferredUnits: 'imperial' });
+    const { getByTestId, getByLabelText } = render(
+      <RoutineTemplatesCard historyWorkouts={[w]} todayIso="2026-12-21" />,
+    );
+    fireEvent.click(within(getByTestId('routine-item')).getByRole('button', { name: 'Изменить состав' }));
+    const weightInput = getByLabelText('Жим штанги лёжа: вес подхода 1') as HTMLInputElement;
+    fireEvent.change(weightInput, { target: { value: '' } });
+    expect(weightInput.value).toBe('');
+
+    for (const typed of ['1', '17', '176', '176.', '176.4']) {
+      fireEvent.change(weightInput, { target: { value: typed } });
+      expect(weightInput.value).toBe(typed);
+    }
+    // blur resync: '176' lb → 79.8 кг → 175.9 lb.
+    fireEvent.change(weightInput, { target: { value: '176' } });
+    expect(weightInput.value).toBe('176');
+    fireEvent.blur(weightInput);
+    expect(weightInput.value).toBe('175.9');
+
+    fireEvent.change(weightInput, { target: { value: '176.4' } });
+    expect(weightInput.value).toBe('176.4');
+    fireEvent.click(within(getByTestId('routine-compose')).getByRole('button', { name: 'Сохранить состав' }));
+    expect(getByTestId('routine-templates-status').textContent).toContain('Состав сохранён');
+    expect(readStored()[0].exercises[0].sets[0].weight).toBeCloseTo(80, 1);
+  });
+
+  it('метрика: посимвольный ввод 82.5 в редакторе сохраняет ввод и 82.5 кг', () => {
+    const w = makeWorkout();
+    saveRoutineTemplates([routineTemplateFromWorkout(w, { id: 'rt_type_metric', now: '2026-12-20T10:00:00.000Z' })]);
+    const { getByTestId, getByLabelText } = render(
+      <RoutineTemplatesCard historyWorkouts={[w]} todayIso="2026-12-21" />,
+    );
+    fireEvent.click(within(getByTestId('routine-item')).getByRole('button', { name: 'Изменить состав' }));
+    const weightInput = getByLabelText('Жим штанги лёжа: вес подхода 1') as HTMLInputElement;
+    fireEvent.change(weightInput, { target: { value: '' } });
+
+    for (const typed of ['8', '82', '82.', '82.5']) {
+      fireEvent.change(weightInput, { target: { value: typed } });
+      expect(weightInput.value).toBe(typed);
+    }
+    fireEvent.blur(weightInput);
+    expect(weightInput.value).toBe('82.5');
+    fireEvent.click(within(getByTestId('routine-compose')).getByRole('button', { name: 'Сохранить состав' }));
+    expect(readStored()[0].exercises[0].sets[0].weight).toBeCloseTo(82.5, 1);
+  });
+
+  it('запятая как десятичный разделитель: 82,5 → 82.5 кг; одиночные ","/"." не стирают вес', () => {
+    const w = makeWorkout();
+    saveRoutineTemplates([routineTemplateFromWorkout(w, { id: 'rt_comma', now: '2026-12-20T10:00:00.000Z' })]);
+    const { getByTestId, getByLabelText } = render(
+      <RoutineTemplatesCard historyWorkouts={[w]} todayIso="2026-12-21" />,
+    );
+    fireEvent.click(within(getByTestId('routine-item')).getByRole('button', { name: 'Изменить состав' }));
+    const weightInput = getByLabelText('Жим штанги лёжа: вес подхода 1') as HTMLInputElement;
+    expect(weightInput.value).toBe('80');
+
+    for (const bad of [',', '.']) {
+      fireEvent.change(weightInput, { target: { value: bad } });
+      expect(weightInput.value).toBe(bad);
+      fireEvent.blur(weightInput);
+      expect(weightInput.value).toBe('80');
+    }
+
+    fireEvent.change(weightInput, { target: { value: '82,5' } });
+    expect(weightInput.value).toBe('82,5');
+    fireEvent.blur(weightInput);
+    expect(weightInput.value).toBe('82.5');
+    fireEvent.click(within(getByTestId('routine-compose')).getByRole('button', { name: 'Сохранить состав' }));
+    expect(readStored()[0].exercises[0].sets[0].weight).toBeCloseTo(82.5, 1);
   });
 
   it('ошибка квоты при сохранении: честный статус, рутина и состояние не теряются', () => {

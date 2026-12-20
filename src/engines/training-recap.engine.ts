@@ -9,7 +9,10 @@
  *  • buildYearInReview(workouts, year, todayIso) — год: честный порог eligibility
  *    (≥12 тренировок и первая запись до 1 ноября), последние 5 PR, лучший месяц,
  *    прошлый год и дельты, среднее тренировок в неделю, серия недель;
- *  • buildRecapSlides(data, mode) — слайды для оверлея/PNG-карточки.
+ *  • buildRecapSlides(data, mode, units?) — слайды для оверлея/PNG-карточки
+ *    (units по умолчанию 'metric'; числа в данных всегда канонические кг).
+ *  • архив месячных снимков в localStorage (`he_training_recap_archive_v1`,
+ *    версия 1, до 24 записей, newest ym first; битый JSON → пусто, quota → ok:false).
  *
  * Все даты — локальный календарь (`core/local-date.ts`) и канонические
  * диапазоны `monthRange` / `filterWorkoutsByRange`. Нет базы — null/«нет базы»,
@@ -17,6 +20,7 @@
  */
 import type { WorkoutLog } from '../core/types';
 import { isIsoDate, localIsoDate, mondayOfIso, parseLocalIsoDate } from '../core/local-date';
+import { formatSetReps, formatTonnage, formatWeight, type ProfileUnits } from '../core/profile-units';
 import { streakWeeks } from './body-map.engine';
 import {
   buildWorkoutSummary,
@@ -25,7 +29,6 @@ import {
   type MuscleKey,
   type WorkoutSummary,
 } from './workout-summary.engine';
-import { formatTonnage } from './weekly-digest.engine';
 import { RU_SETS, RU_TRAININGS, RU_WEEKS, ruCount, type RuPluralForms } from './ru-plural';
 
 const RU_RECORDS: RuPluralForms = ['рекорд', 'рекорда', 'рекордов'];
@@ -116,6 +119,197 @@ export interface RecapSlide {
   rows?: RecapRow[];
   /** Выделить значение акцентом (обзорный слайд). */
   accent?: boolean;
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Архив месячных снимков (localStorage, S3)
+// ───────────────────────────────────────────────────────────────────────────
+
+export const RECAP_ARCHIVE_KEY = 'he_training_recap_archive_v1';
+export const RECAP_ARCHIVE_VERSION = 1 as const;
+export const RECAP_ARCHIVE_LIMIT = 24;
+
+export interface RecapArchiveEntry {
+  version: 1;
+  /** Момент сохранения, ISO (событие во времени — UTC допустим). */
+  savedAt: string;
+  ym: string;
+  label: string;
+  /** Канонические данные месяца (кг, без пересчёта в единицы профиля). */
+  data: MonthlyRecap;
+}
+
+export interface RecapArchiveSaveResult {
+  ok: boolean;
+  saved: boolean;
+  updated: boolean;
+  archive: RecapArchiveEntry[];
+  error?: string;
+}
+
+export interface RecapArchiveDeleteResult {
+  ok: boolean;
+  archive: RecapArchiveEntry[];
+  error?: string;
+}
+
+function isValidYm(ym: unknown): ym is string {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(ym ?? '').trim());
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  return y >= 1970 && y <= 3000 && mo >= 1 && mo <= 12;
+}
+
+function safeArchiveStorage(): Storage | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function normalizeArchiveEntry(raw: unknown): RecapArchiveEntry | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (Number(r.version) !== RECAP_ARCHIVE_VERSION) return null;
+  const ym = typeof r.ym === 'string' ? r.ym.trim() : '';
+  if (!isValidYm(ym)) return null;
+  const savedAt = typeof r.savedAt === 'string' ? r.savedAt.trim() : '';
+  if (!savedAt) return null;
+  const rawData = r.data;
+  if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) return null;
+  const data = rawData as MonthlyRecap;
+  if (data.ym !== undefined && data.ym !== ym) return null;
+  const label =
+    typeof r.label === 'string' && r.label.trim()
+      ? r.label
+      : typeof data.label === 'string' && data.label.trim()
+        ? data.label
+        : formatMonthLabel(ym);
+  return {
+    version: RECAP_ARCHIVE_VERSION,
+    savedAt,
+    ym,
+    label,
+    data: {
+      ...data,
+      ym,
+      label: typeof data.label === 'string' && data.label.trim() ? data.label : label,
+    },
+  };
+}
+
+/** Новые ym первыми; дубли по ym схлопываются (свежий savedAt), хвост режется до лимита. */
+function normalizeArchiveList(list: unknown): RecapArchiveEntry[] {
+  if (!Array.isArray(list)) return [];
+  const byYm = new Map<string, RecapArchiveEntry>();
+  for (const raw of list) {
+    const entry = normalizeArchiveEntry(raw);
+    if (!entry) continue;
+    const prev = byYm.get(entry.ym);
+    if (!prev || String(entry.savedAt) >= String(prev.savedAt)) byYm.set(entry.ym, entry);
+  }
+  return Array.from(byYm.values())
+    .sort((a, b) => (a.ym < b.ym ? 1 : a.ym > b.ym ? -1 : 0))
+    .slice(0, RECAP_ARCHIVE_LIMIT);
+}
+
+/** Снимки месяцев из localStorage (новые ym первыми); битый JSON/SSR → []. */
+export function loadRecapArchive(): RecapArchiveEntry[] {
+  const storage = safeArchiveStorage();
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(RECAP_ARCHIVE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    const list = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === 'object' && Array.isArray((parsed as { entries?: unknown }).entries)
+        ? (parsed as { entries: unknown[] }).entries
+        : [];
+    return normalizeArchiveList(list);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Сохранить/обновить снимок месяца по ym (без дублей), newest 24 по ym.
+ * Ошибка квоты/недоступное хранилище → ok:false + error, не бросает.
+ */
+export function saveMonthlyRecapSnapshot(recap: MonthlyRecap, opts?: { savedAt?: string }): RecapArchiveSaveResult {
+  const existing = loadRecapArchive();
+  try {
+    const ymRaw = recap && typeof recap === 'object' ? String((recap as { ym?: unknown }).ym ?? '').trim() : '';
+    if (!isValidYm(ymRaw)) {
+      return {
+        ok: false,
+        saved: false,
+        updated: false,
+        archive: existing,
+        error: 'Некорректный снимок месяца — сохранять нечего',
+      };
+    }
+    const ym = ymRaw;
+    const label = typeof recap.label === 'string' && recap.label.trim() ? recap.label : formatMonthLabel(ym);
+    const savedAt =
+      typeof opts?.savedAt === 'string' && opts.savedAt.trim() ? opts.savedAt.trim() : new Date().toISOString();
+    const updated = existing.some((e) => e.ym === ym);
+    const entry: RecapArchiveEntry = {
+      version: RECAP_ARCHIVE_VERSION,
+      savedAt,
+      ym,
+      label,
+      data: { ...recap, ym, label },
+    };
+    const archive = normalizeArchiveList([entry, ...existing.filter((e) => e.ym !== ym)]);
+    const storage = safeArchiveStorage();
+    if (!storage) {
+      return {
+        ok: false,
+        saved: false,
+        updated: false,
+        archive: existing,
+        error: 'Хранилище недоступно — снимок не сохранён',
+      };
+    }
+    storage.setItem(RECAP_ARCHIVE_KEY, JSON.stringify(archive));
+    return { ok: true, saved: true, updated, archive };
+  } catch {
+    return {
+      ok: false,
+      saved: false,
+      updated: false,
+      archive: existing,
+      error: 'Не удалось сохранить снимок: хранилище переполнено или недоступно',
+    };
+  }
+}
+
+/** Удалить снимок месяца из архива (если есть). */
+export function deleteRecapSnapshot(ym: string): RecapArchiveDeleteResult {
+  const existing = loadRecapArchive();
+  const safeYm = String(ym ?? '').trim();
+  if (!isValidYm(safeYm)) {
+    return { ok: false, archive: existing, error: 'Некорректный месяц снимка' };
+  }
+  const archive = existing.filter((e) => e.ym !== safeYm);
+  const storage = safeArchiveStorage();
+  if (!storage) {
+    return { ok: false, archive: existing, error: 'Хранилище недоступно — снимок не удалён' };
+  }
+  try {
+    storage.setItem(RECAP_ARCHIVE_KEY, JSON.stringify(archive));
+    return { ok: true, archive };
+  } catch {
+    return {
+      ok: false,
+      archive: existing,
+      error: 'Не удалось удалить снимок: хранилище недоступно',
+    };
+  }
 }
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -520,8 +714,14 @@ function hoursText(hours: number | null): string {
   return `${fmtDecimal(hours)} ч`;
 }
 
-function tonnageText(kg: number): string {
-  return kg > 0 ? formatTonnage(kg) : 'без внешнего веса';
+/** Тоннаж в единицах профиля; в метрике сохраняем привычную запятую «1,8 т». */
+function tonnageValue(kg: number, units: ProfileUnits): string {
+  const text = formatTonnage(kg, units);
+  return units === 'metric' ? text.replace('.', ',') : text;
+}
+
+function tonnageText(kg: number, units: ProfileUnits): string {
+  return kg > 0 ? tonnageValue(kg, units) : 'без внешнего веса';
 }
 
 function pctText(pct: number | null): string {
@@ -531,11 +731,11 @@ function pctText(pct: number | null): string {
   return pct > 0 ? `+${abs}%` : `−${abs}%`;
 }
 
-function prRow(p: RecapPr): RecapRow {
+function prRow(p: RecapPr, units: ProfileUnits): RecapRow {
   const parts: string[] = [];
-  if (p.weight > 0 && p.reps > 0) parts.push(`${fmtDecimal(p.weight)}×${p.reps}`);
+  if (p.weight > 0 && p.reps > 0) parts.push(formatSetReps(p.weight, p.reps, units));
   else if (p.reps > 0) parts.push(`×${p.reps}`);
-  if (p.e1rm > 0) parts.push(`e1RM ${fmtInt(p.e1rm)} кг`);
+  if (p.e1rm > 0) parts.push(`e1RM ${formatWeight(p.e1rm, units)}`);
   if (p.date) {
     const d = formatDateShort(p.date);
     if (d) parts.push(d);
@@ -546,21 +746,21 @@ function prRow(p: RecapPr): RecapRow {
   };
 }
 
-function topExerciseSlide(top: RecapTopExercise | null): RecapSlide | null {
+function topExerciseSlide(top: RecapTopExercise | null, units: ProfileUnits): RecapSlide | null {
   if (!top) return null;
   const subParts: string[] = [];
-  if (top.tonnageKg > 0) subParts.push(`Тоннаж ${formatTonnage(top.tonnageKg)}`);
+  if (top.tonnageKg > 0) subParts.push(`Тоннаж ${tonnageValue(top.tonnageKg, units)}`);
   subParts.push(ruCount(top.sets, RU_SETS));
   return {
     id: 'top-exercise',
     kicker: 'ТОП-УПРАЖНЕНИЕ',
     title: top.name,
-    value: top.bestE1RM > 0 ? `e1RM ${fmtInt(top.bestE1RM)} кг` : ruCount(top.sets, RU_SETS),
+    value: top.bestE1RM > 0 ? `e1RM ${formatWeight(top.bestE1RM, units)}` : ruCount(top.sets, RU_SETS),
     sub: subParts.join(' · '),
     rows: [
       { label: 'Подходы', value: fmtInt(top.sets) },
-      { label: 'Тоннаж', value: tonnageText(top.tonnageKg) },
-      { label: 'Лучший e1RM', value: top.bestE1RM > 0 ? `${fmtInt(top.bestE1RM)} кг` : 'нет данных' },
+      { label: 'Тоннаж', value: tonnageText(top.tonnageKg, units) },
+      { label: 'Лучший e1RM', value: top.bestE1RM > 0 ? formatWeight(top.bestE1RM, units) : 'нет данных' },
     ],
   };
 }
@@ -592,12 +792,12 @@ function emptySlide(mode: 'month' | 'year', title: string): RecapSlide {
   };
 }
 
-function buildMonthSlides(d: MonthlyRecap): RecapSlide[] {
+function buildMonthSlides(d: MonthlyRecap, units: ProfileUnits): RecapSlide[] {
   if (!d.hasData) return [emptySlide('month', d.label)];
   const slides: RecapSlide[] = [];
 
   const subParts: string[] = [d.sets > 0 ? ruCount(d.sets, RU_SETS) : 'подходы не записаны'];
-  if (d.tonnageKg > 0) subParts.push(formatTonnage(d.tonnageKg));
+  if (d.tonnageKg > 0) subParts.push(tonnageValue(d.tonnageKg, units));
   slides.push({
     id: 'overview',
     kicker: 'МЕСЯЦ В ЦИФРАХ',
@@ -613,12 +813,12 @@ function buildMonthSlides(d: MonthlyRecap): RecapSlide[] {
     accent: true,
   });
 
-  const topEx = topExerciseSlide(d.topExercise);
+  const topEx = topExerciseSlide(d.topExercise, units);
   if (topEx) slides.push(topEx);
 
   if (d.prs.length > 0 || d.prTotal > 0) {
     const shown = d.prs.slice(0, 6);
-    const rows = shown.map(prRow);
+    const rows = shown.map((p) => prRow(p, units));
     const rest = Math.max(0, d.prTotal - shown.length);
     if (rest > 0) {
       rows.push({ label: 'И ещё', value: ruCount(rest, RU_RECORDS) });
@@ -648,7 +848,7 @@ function buildMonthSlides(d: MonthlyRecap): RecapSlide[] {
     title: 'Серия и сравнение',
     value: d.streakWeeks > 0 ? ruCount(d.streakWeeks, RU_WEEKS) : 'Пока без серии',
     sub: d.prev
-      ? `Прошлый месяц (${d.prev.label}): ${ruCount(d.prev.workouts, RU_TRAININGS)} · ${tonnageText(d.prev.tonnageKg)}`
+      ? `Прошлый месяц (${d.prev.label}): ${ruCount(d.prev.workouts, RU_TRAININGS)} · ${tonnageText(d.prev.tonnageKg, units)}`
       : 'В прошлом месяце тренировок не было — сравнивать не с чем',
     rows: [
       { label: 'Тренировки', value: pctText(d.deltas.workoutsPct) },
@@ -660,12 +860,12 @@ function buildMonthSlides(d: MonthlyRecap): RecapSlide[] {
   return slides;
 }
 
-function buildYearSlides(d: YearInReview): RecapSlide[] {
+function buildYearSlides(d: YearInReview, units: ProfileUnits): RecapSlide[] {
   if (!d.hasData) return [emptySlide('year', String(d.year))];
   const slides: RecapSlide[] = [];
 
   const subParts: string[] = [d.sets > 0 ? ruCount(d.sets, RU_SETS) : 'подходы не записаны'];
-  if (d.tonnageKg > 0) subParts.push(formatTonnage(d.tonnageKg));
+  if (d.tonnageKg > 0) subParts.push(tonnageValue(d.tonnageKg, units));
   const timeValue =
     d.durationMin == null
       ? 'нет данных'
@@ -690,7 +890,7 @@ function buildYearSlides(d: YearInReview): RecapSlide[] {
     accent: true,
   });
 
-  const topEx = topExerciseSlide(d.topExercise);
+  const topEx = topExerciseSlide(d.topExercise, units);
   if (topEx) slides.push(topEx);
 
   if (d.topPrs.length > 0 || d.prTotal > 0) {
@@ -700,7 +900,7 @@ function buildYearSlides(d: YearInReview): RecapSlide[] {
       title: 'Рекорды года',
       value: fmtInt(d.prTotal),
       sub: 'самые свежие рекорды e1RM за год',
-      rows: d.topPrs.map(prRow),
+      rows: d.topPrs.map((p) => prRow(p, units)),
     });
   } else {
     slides.push({
@@ -719,20 +919,20 @@ function buildYearSlides(d: YearInReview): RecapSlide[] {
     title: 'Серия и сравнение',
     value: d.streakWeeks > 0 ? ruCount(d.streakWeeks, RU_WEEKS) : 'Пока без серии',
     sub: d.bestMonth
-      ? `Лучший месяц: ${d.bestMonth.label} — ${tonnageText(d.bestMonth.tonnageKg)}`
+      ? `Лучший месяц: ${d.bestMonth.label} — ${tonnageText(d.bestMonth.tonnageKg, units)}`
       : 'Лучший месяц не определить',
     rows: [
       {
         label: 'Лучший месяц',
         value: d.bestMonth
-          ? `${ruCount(d.bestMonth.workouts, RU_TRAININGS)} · ${tonnageText(d.bestMonth.tonnageKg)}`
+          ? `${ruCount(d.bestMonth.workouts, RU_TRAININGS)} · ${tonnageText(d.bestMonth.tonnageKg, units)}`
           : 'нет данных',
       },
       {
         label: 'Прошлый год',
         value: d.prevYear
           ? `${d.prevYear.year}: ${ruCount(d.prevYear.workouts, RU_TRAININGS)}${
-              d.prevYear.tonnageKg > 0 ? ` · ${formatTonnage(d.prevYear.tonnageKg)}` : ''
+              d.prevYear.tonnageKg > 0 ? ` · ${tonnageValue(d.prevYear.tonnageKg, units)}` : ''
             }`
           : 'в прошлом году тренировок не было',
       },
@@ -748,11 +948,19 @@ function buildYearSlides(d: YearInReview): RecapSlide[] {
   return slides;
 }
 
-/** Слайды месячного отчёта / «Года в цифрах»: без NaN/undefined и пустых значений. */
-export function buildRecapSlides(data: MonthlyRecap | YearInReview, mode: 'month' | 'year'): RecapSlide[] {
+/**
+ * Слайды месячного отчёта / «Года в цифрах»: без NaN/undefined и пустых значений.
+ * Числа в data — канонические кг; units влияет только на отображаемые строки слайдов.
+ */
+export function buildRecapSlides(
+  data: MonthlyRecap | YearInReview,
+  mode: 'month' | 'year',
+  units: ProfileUnits = 'metric',
+): RecapSlide[] {
+  const safeUnits: ProfileUnits = units === 'imperial' ? 'imperial' : 'metric';
   try {
-    if (mode === 'year') return buildYearSlides(data as YearInReview);
-    return buildMonthSlides(data as MonthlyRecap);
+    if (mode === 'year') return buildYearSlides(data as YearInReview, safeUnits);
+    return buildMonthSlides(data as MonthlyRecap, safeUnits);
   } catch {
     return [emptySlide(mode, mode === 'year' ? '' : 'Месяц')];
   }

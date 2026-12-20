@@ -7,6 +7,14 @@
  *   причиной (`reason`) и только реальными фактами.
  * • «Поделиться PNG» — Canvas 2D офлайн 1080×1350 → `saveBlobApk` + `shareOutcomeLabel`;
  *   при отсутствии canvas/ошибке — `failed` без исключений.
+ * • S3-архив: прошедшие месяцы с данными автосохраняются в архив один раз и
+ *   молча; «📦 Сохранить снимок» (month) сохраняет/обновляет текущий месяц и
+ *   показывает честный статус (`role="status"`). Просмотр сохранённого снимка
+ *   (`archiveEntry`) строит слайды/PNG из `entry.data`, не пересчитывает по
+ *   живой истории, не автосохраняется и не перезаписывает архив (кнопка
+ *   сохранения disabled + честная подсказка «Открыт сохранённый снимок»).
+ * • Единицы профиля (кг/lb) применяются только к отображаемым строкам слайдов
+ *   и PNG; данные/архив остаются каноническими кг.
  * • Escape и клик по backdrop закрывают; кнопки ≥44px; токены приложения;
  *   SSR-safe (эффекты только в useEffect, рендер не трогает window/document).
  */
@@ -14,11 +22,15 @@ import React from 'react';
 import { isIsoDate, localIsoDate } from '../../../core/local-date';
 import type { WorkoutLog } from '../../../core/types';
 import { saveBlobApk, shareOutcomeLabel, type ApkShareOutcome } from '../../../core/apk-share';
+import { formatTonnage, getProfileUnits, type ProfileUnits } from '../../../core/profile-units';
 import {
   buildMonthlyRecap,
   buildRecapSlides,
   buildYearInReview,
+  loadRecapArchive,
+  saveMonthlyRecapSnapshot,
   type MonthlyRecap,
+  type RecapArchiveEntry,
   type RecapSlide,
   type YearInReview,
 } from '../../../engines/training-recap.engine';
@@ -31,6 +43,8 @@ export interface TrainingRecapOverlayProps {
   workouts: WorkoutLog[];
   /** Цель тренировок в неделю из профиля (как в «Итогах»); не задана → серия фактом. */
   goalWeeks?: number | null;
+  /** Сохранённый снимок месяца: слайды/PNG из `entry.data` без пересчёта по workouts. */
+  archiveEntry?: RecapArchiveEntry | null;
   onClose: () => void;
 }
 
@@ -271,6 +285,17 @@ const PRIMARY_BTN: React.CSSProperties = {
   fontWeight: 800,
 };
 
+const SECONDARY_BTN: React.CSSProperties = {
+  ...FOCUS_BTN,
+  width: '100%',
+  padding: '10px 16px',
+  border: '1px solid var(--border, rgba(120, 180, 255, 0.18))',
+  background: 'var(--bg-tertiary, rgba(255, 255, 255, 0.04))',
+  color: 'var(--text, white)',
+  fontSize: 13,
+  fontWeight: 800,
+};
+
 const FACTS: React.CSSProperties = {
   margin: 0,
   display: 'flex',
@@ -318,17 +343,22 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
   anchorIso,
   workouts,
   goalWeeks,
+  archiveEntry,
   onClose,
 }) => {
   const rawAnchor = String(anchorIso ?? '').slice(0, 10);
   const todayIso = localIsoDate();
   const baseIso = isIsoDate(rawAnchor) ? rawAnchor : todayIso;
   const titleId = React.useId();
+  const archivedMonth = mode === 'month' && archiveEntry ? archiveEntry : null;
 
   const [slideIndex, setSlideIndex] = React.useState(0);
   const [shareBusy, setShareBusy] = React.useState(false);
   const [shareOutcome, setShareOutcome] = React.useState<ApkShareOutcome | null>(null);
+  const [saveStatus, setSaveStatus] = React.useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const closeRef = React.useRef<HTMLButtonElement | null>(null);
+  const autoSavedRef = React.useRef<string | null>(null);
+  const units = React.useMemo<ProfileUnits>(() => getProfileUnits(), []);
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -350,9 +380,14 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
   React.useEffect(() => {
     setSlideIndex(0);
     setShareOutcome(null);
-  }, [mode, baseIso]);
+    setSaveStatus(null);
+  }, [mode, baseIso, archivedMonth]);
 
   const data = React.useMemo<MonthlyRecap | YearInReview>(() => {
+    // Просмотр архива: берём канонический снимок (кг) и не пересчитываем по живой истории.
+    if (archivedMonth && archivedMonth.data) {
+      return archivedMonth.data;
+    }
     const list = Array.isArray(workouts) ? workouts : [];
     // Период задаёт anchorIso, а «сегодня» (серия/среднее) — реальная локальная дата:
     // для прошедшего месяца движок сам ограничивает серию концом месяца.
@@ -360,16 +395,35 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
       return buildYearInReview(list, Number(baseIso.slice(0, 4)), todayIso, goalWeeks ?? null);
     }
     return buildMonthlyRecap(list, baseIso.slice(0, 7), todayIso, goalWeeks ?? null);
-  }, [mode, workouts, baseIso, todayIso, goalWeeks]);
+  }, [mode, workouts, baseIso, todayIso, goalWeeks, archivedMonth]);
 
   const yearData = mode === 'year' ? (data as YearInReview) : null;
+  const monthData = mode === 'month' ? (data as MonthlyRecap) : null;
   const ineligibleYear = !!yearData && !yearData.eligible;
   const hasData = !!data.hasData;
 
+  // S3: прошедший месяц с данными один раз молча уходит в архив (без статуса).
+  // Архивный просмотр не автосохраняется и не перезаписывает снимок.
+  React.useEffect(() => {
+    if (mode !== 'month' || archivedMonth) return;
+    const month = data as MonthlyRecap;
+    if (!month || !month.hasData) return;
+    const ym = month.ym;
+    if (!ym || ym >= localIsoDate().slice(0, 7)) return;
+    if (autoSavedRef.current === ym) return;
+    autoSavedRef.current = ym;
+    try {
+      if (loadRecapArchive().some((e) => e.ym === ym)) return;
+      saveMonthlyRecapSnapshot(month);
+    } catch {
+      /* тихое автосохранение не должно ронять оверлей */
+    }
+  }, [mode, data, archivedMonth]);
+
   const slides = React.useMemo<RecapSlide[]>(() => {
     if (!hasData || ineligibleYear) return [];
-    return buildRecapSlides(data, mode);
-  }, [data, mode, hasData, ineligibleYear]);
+    return buildRecapSlides(data, mode, units);
+  }, [data, mode, units, hasData, ineligibleYear]);
 
   React.useEffect(() => {
     setSlideIndex((i) => {
@@ -385,6 +439,21 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
     mode === 'year'
       ? `Год в цифрах · ${(data as YearInReview).year}`
       : `Месяц в цифрах · ${(data as MonthlyRecap).label}`;
+
+  const handleSaveSnapshot = () => {
+    if (archivedMonth) return;
+    if (!monthData || !monthData.hasData) return;
+    try {
+      const res = saveMonthlyRecapSnapshot(monthData);
+      if (res.ok) {
+        setSaveStatus({ tone: 'ok', text: res.updated ? 'Обновлено в архиве' : 'Сохранено в архив' });
+      } else {
+        setSaveStatus({ tone: 'err', text: res.error || 'Не удалось сохранить снимок' });
+      }
+    } catch {
+      setSaveStatus({ tone: 'err', text: 'Не удалось сохранить снимок' });
+    }
+  };
 
   const handleShare = async () => {
     if (shareBusy || !currentSlide) return;
@@ -433,6 +502,7 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
         data-recap-overlay={mode}
+        data-recap-archived={archivedMonth ? '1' : undefined}
         onClick={(e) => e.stopPropagation()}
         style={SHEET}
       >
@@ -491,6 +561,24 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
             <p style={{ margin: 0, fontSize: 12, lineHeight: 1.45, ...MUTED }}>
               Итоги считаются только по записанным тренировкам — без выдуманных нулей и средних.
             </p>
+            {mode === 'month' ? (
+              <>
+                <button
+                  type="button"
+                  data-recap-save="1"
+                  disabled
+                  aria-disabled="true"
+                  style={{ ...SECONDARY_BTN, opacity: 0.5, cursor: 'default' }}
+                >
+                  📦 Сохранить снимок
+                </button>
+                <p data-recap-save-hint="1" style={{ margin: 0, fontSize: 11, lineHeight: 1.4, ...MUTED }}>
+                  {archivedMonth
+                    ? 'Открыт сохранённый снимок — архив не перезаписывается'
+                    : 'Нет тренировок за месяц — сохранять в архив нечего'}
+                </p>
+              </>
+            ) : null}
             <button type="button" data-recap-empty-ok="1" onClick={onClose} style={PRIMARY_BTN}>
               Понятно
             </button>
@@ -513,9 +601,7 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
               <FactRow label="Подходы" value={yearData.sets > 0 ? String(yearData.sets) : 'не записаны'} />
               <FactRow
                 label="Тоннаж"
-                value={
-                  yearData.tonnageKg > 0 ? `${yearData.tonnageKg.toLocaleString('ru-RU')} кг` : 'без внешнего веса'
-                }
+                value={yearData.tonnageKg > 0 ? formatTonnage(yearData.tonnageKg, units) : 'без внешнего веса'}
               />
               {yearData.durationMin != null ? (
                 <FactRow label="Время" value={`${yearData.durationMin.toLocaleString('ru-RU')} мин`} />
@@ -703,6 +789,48 @@ export const TrainingRecapOverlay: React.FC<TrainingRecapOverlayProps> = ({
             </section>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 12 }}>
+              {mode === 'month' ? (
+                <>
+                  <button
+                    type="button"
+                    data-recap-save="1"
+                    disabled={!hasData || !!archivedMonth}
+                    onClick={handleSaveSnapshot}
+                    style={{
+                      ...SECONDARY_BTN,
+                      opacity: hasData && !archivedMonth ? 1 : 0.5,
+                      cursor: hasData && !archivedMonth ? 'pointer' : 'default',
+                    }}
+                  >
+                    📦 Сохранить снимок
+                  </button>
+                  {archivedMonth ? (
+                    <p
+                      data-recap-save-hint="1"
+                      style={{ margin: 0, fontSize: 11, lineHeight: 1.4, textAlign: 'center', ...MUTED }}
+                    >
+                      Открыт сохранённый снимок — архив не перезаписывается
+                    </p>
+                  ) : null}
+                </>
+              ) : null}
+              {mode === 'month' && saveStatus ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  data-recap-save-status={saveStatus.tone}
+                  style={{
+                    fontSize: 11,
+                    lineHeight: 1.35,
+                    textAlign: 'center',
+                    color: saveStatus.tone === 'err' ? 'var(--danger, #ff4757)' : 'var(--text-dim, white)',
+                    opacity: 0.9,
+                    overflowWrap: 'anywhere',
+                  }}
+                >
+                  {saveStatus.text}
+                </div>
+              ) : null}
               <button
                 type="button"
                 data-recap-share="1"

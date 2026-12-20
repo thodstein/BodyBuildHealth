@@ -117,6 +117,7 @@ import { getVolumeLandmarks, checkVolumeStatus, MUSCLE_LABEL_RU } from '../../..
 import { ruCount, RU_APPROACHES, RU_EXERCISES, RU_SETS } from '../../../engines/ru-plural';
 import { writePlanDaySelection, todayPlanDate } from '../../../core/plan-day-selection';
 import { applyPendingPlanReplaceIfIdle, requestPlanExerciseReplace } from '../../../core/plan-exercise-replace';
+import { getProfileUnits } from '../../../core/profile-units';
 import { writeActivePlanDay, clearActivePlanDay, readActivePlanDay } from '../../../core/active-plan-day';
 import {
   clearRestClock,
@@ -9859,15 +9860,19 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 footer.push('📈 Следующая сессия:');
                 nextPlan.forEach((s) => footer.push(`  ${s.name}: ${s.from} → ${s.to} (${s.note})`));
               }
-              const text = buildWorkoutReportText(summary, {
-                level: profile.level,
-                comparison: cmp,
-                comparisonLabel: 'прошлой тренировкой',
-                plan: planVs,
-                details: buildSetDetails([log]),
-                header: `🏋️ Тренировка: ${done.focus} — ${done.date}\n⏱ ${done.startTime}–${done.endTime} (${done.durationMin} мин)`,
-                footer,
-              });
+              const text = buildWorkoutReportText(
+                summary,
+                {
+                  level: profile.level,
+                  comparison: cmp,
+                  comparisonLabel: 'прошлой тренировкой',
+                  plan: planVs,
+                  details: buildSetDetails([log]),
+                  header: `🏋️ Тренировка: ${done.focus} — ${done.date}\n⏱ ${done.startTime}–${done.endTime} (${done.durationMin} мин)`,
+                  footer,
+                },
+                getProfileUnits(),
+              );
               navigator.clipboard
                 ?.writeText(text)
                 .then(() => {

@@ -59,7 +59,7 @@ public class QuickSetWidgetProvider extends AppWidgetProvider {
         String desc;
 
         if (live) {
-            String targetStr = target != null && target.valid() ? WorkoutSnapshot.targetText(target) : "";
+            String targetStr = target != null && target.valid() ? WorkoutSnapshot.targetTextFor(d, target) : "";
             title = !cur.exerciseName.isEmpty()
                     ? cur.exerciseName
                     : (target != null && target.exerciseName != null && !target.exerciseName.isEmpty()
@@ -105,7 +105,7 @@ public class QuickSetWidgetProvider extends AppWidgetProvider {
         } else {
             String day = idleDayLabel(d);
             title = day.isEmpty() ? "Тренировка" : day;
-            String targetStr = target != null && target.valid() ? WorkoutSnapshot.targetText(target) : "";
+            String targetStr = target != null && target.valid() ? WorkoutSnapshot.targetTextFor(d, target) : "";
             if (target != null && target.valid()) {
                 sub = target.exerciseName + " · " + targetStr;
             } else {

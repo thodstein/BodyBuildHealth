@@ -5,7 +5,16 @@
  */
 import type { WorkoutLog } from '../../../core/types';
 import { buildWorkoutSummary } from '../../../engines/workout-summary.engine';
-import { formatTonnage, buildWeeklyDigest } from '../../../engines/weekly-digest.engine';
+import { formatTonnage as formatMetricTonnage, buildWeeklyDigest } from '../../../engines/weekly-digest.engine';
+import {
+  formatTonnage,
+  formatWeight,
+  formatWeightDelta,
+  getProfileUnits,
+  weightNumber,
+  weightUnitLabel,
+  type ProfileUnits,
+} from '../../../core/profile-units';
 import { saveBlobApk, type ApkShareOutcome } from '../../../core/apk-share';
 import { ACCENT } from './diary-tokens';
 
@@ -30,20 +39,29 @@ const fmtDay = (iso: string): string => {
   return d.toLocaleDateString('ru-RU', { weekday: 'short', day: '2-digit', month: 'long', year: 'numeric' });
 };
 
-const topSetLabel = (e: any): string => {
+/** Тоннаж: метрика — прежний формат карточки («1,3 т»), империал — lb из profile-units. */
+function tonnageLabel(kg: number, units: ProfileUnits): string {
+  return units === 'imperial' ? formatTonnage(kg, units) : formatMetricTonnage(kg);
+}
+
+const topSetLabel = (e: any, units: ProfileUnits): string => {
   const w = Math.max(0, Number(e?.topSetWeight ?? e?.bestWeight) || 0);
   const r = Math.max(0, Number(e?.topSetReps ?? e?.bestReps) || 0);
-  if (w > 0 && r > 0) return `${w.toLocaleString('ru-RU')} кг × ${r}`;
+  if (w > 0 && r > 0) {
+    const wText = units === 'imperial' ? weightNumber(w, units) : w.toLocaleString('ru-RU');
+    return `${wText} ${weightUnitLabel(units)} × ${r}`;
+  }
   if (r > 0) return `свой вес × ${r}`;
   return '—';
 };
 
 /** Карточка одной тренировки. Только реальные подходы, без средних по пустоте. */
 export function buildWorkoutShareData(workout: WorkoutLog): ShareCardData {
+  const units = getProfileUnits();
   const s = buildWorkoutSummary([workout]);
   const t = s.totals;
   const stats: ShareCardStat[] = [
-    { label: 'Тоннаж', value: formatTonnage(t.tonnageKg) },
+    { label: 'Тоннаж', value: tonnageLabel(t.tonnageKg, units) },
     { label: 'Подходы', value: String(t.sets) },
     { label: 'Время', value: Number(workout?.duration) > 0 ? `${Math.round(Number(workout.duration))} мин` : '—' },
     { label: 'Упражнения', value: String(t.uniqueExercises) },
@@ -51,7 +69,7 @@ export function buildWorkoutShareData(workout: WorkoutLog): ShareCardData {
   const lines = [...s.exercises]
     .sort((a, b) => b.sets - a.sets || b.tonnageKg - a.tonnageKg)
     .slice(0, 4)
-    .map((e) => `${e.name}: ${topSetLabel(e)} · ${e.sets} подх.`);
+    .map((e) => `${e.name}: ${topSetLabel(e, units)} · ${e.sets} подх.`);
   const prCount = s.prs.length || t.prs || 0;
   return {
     title: String(workout?.split || 'Тренировка'),
@@ -70,11 +88,12 @@ export function buildPeriodShareData(
   periodLabel: string,
   opts?: { title?: string; goalSessionsPerWeek?: number; refIso?: string },
 ): ShareCardData {
+  const units = getProfileUnits();
   const s = buildWorkoutSummary(Array.isArray(workouts) ? workouts : []);
   const t = s.totals;
   const stats: ShareCardStat[] = [
     { label: 'Тренировки', value: String(t.sessions) },
-    { label: 'Тоннаж', value: formatTonnage(t.tonnageKg) },
+    { label: 'Тоннаж', value: tonnageLabel(t.tonnageKg, units) },
     { label: 'Подходы', value: String(t.sets) },
     { label: 'Время', value: t.durationMin > 0 ? `${Math.round(t.durationMin)} мин` : '—' },
   ];
@@ -84,13 +103,13 @@ export function buildPeriodShareData(
     lines.push(`Мышцы: ${topMuscles.map((m) => `${m.label} ${m.sets} подх.`).join(' · ')}`);
   }
   for (const e of [...s.exercises].sort((a, b) => b.tonnageKg - a.tonnageKg).slice(0, 3)) {
-    lines.push(`${e.name}: ${topSetLabel(e)} · e1RM ${Math.round(e.bestE1RM).toLocaleString('ru-RU')} кг`);
+    lines.push(`${e.name}: ${topSetLabel(e, units)} · e1RM ${e.bestE1RM > 0 ? formatWeight(e.bestE1RM, units) : '—'}`);
   }
   const prs = s.prs.length || t.prs || 0;
   let badge: string | undefined = prs > 0 ? `🏆 PR ×${prs}` : undefined;
   if (!badge && opts?.refIso && opts?.goalSessionsPerWeek) {
     const d = buildWeeklyDigest(workouts, opts.refIso, opts.goalSessionsPerWeek);
-    if (d.topExercise) badge = `📈 ${d.topExercise.name}: +${d.topExercise.deltaKg} кг`;
+    if (d.topExercise) badge = `📈 ${d.topExercise.name}: ${formatWeightDelta(d.topExercise.deltaKg, units)}`;
   }
   return {
     title: opts?.title || 'Итоги периода',

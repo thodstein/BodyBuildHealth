@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки виджета «Тренировка» (W1): рутина, назначенная на сегодня. -->
+<resources>
+    <string name="widget_training_routine_today">Сегодня: %1$s</string>
+</resources>

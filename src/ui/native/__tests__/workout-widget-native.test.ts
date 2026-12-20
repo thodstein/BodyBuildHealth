@@ -678,6 +678,124 @@ describe('виджет «Проведение»: отдых «Секундоме
   });
 });
 
+describe('единицы профиля (kg/lb) и рутина дня в виджетах тренировки', () => {
+  const snapshot = read('WorkoutSnapshot.java');
+  const provider = read('WorkoutWidgetProvider.java');
+  const training = read('TrainingWidgetProvider.java');
+  const notif = read('WorkoutLiveNotification.java');
+  const bridge = read('WidgetBridgePlugin.java');
+
+  it('WorkoutSnapshot: isImperial/formatWeightFor/formatSetFor/targetTextFor/formatVolumeWithUnit', () => {
+    expect(snapshot).toContain('static boolean isImperial(JSONObject snapshot)');
+    expect(snapshot).toContain('"imperial".equals(snapshot.optString("units", ""))');
+    expect(snapshot).toContain('static String formatWeightFor(JSONObject snapshot, double kg)');
+    expect(snapshot).toContain(
+      'static String formatSetFor(JSONObject snapshot, double weight, int reps, boolean bodyweight)',
+    );
+    expect(snapshot).toContain('static String targetTextFor(JSONObject snapshot, Target t)');
+    expect(snapshot).toContain('static String formatVolumeWithUnit(JSONObject snapshot, int volumeKg)');
+    expect(snapshot).toContain('return NutritionWidgetProvider.formatNum(lb) + " lb";');
+    expect(snapshot).toContain('return NutritionWidgetProvider.formatNum(v) + " кг";');
+    const weightFor = between(
+      snapshot,
+      'static double weightFor(JSONObject snapshot, double kg)',
+      'static String formatWeightFor',
+    );
+    expect(weightFor).toContain('if (!isImperial(snapshot)) return kg;');
+    expect(weightFor).toContain('Math.round(kgToLb(kg) * 10.0) / 10.0');
+  });
+
+  it('WorkoutWidgetProvider/WorkoutLiveNotification: все веса/тоннаж через хелперы снапшота', () => {
+    expect(provider).toContain('WorkoutSnapshot.formatVolumeWithUnit(d, volumeKg)');
+    expect(provider).toContain('WorkoutSnapshot.formatVolumeWithUnit(w, volumeKg)');
+    expect(provider).toContain('WorkoutSnapshot.formatSetFor(d, cur.targetWeight, cur.targetReps, cur.bodyweight)');
+    expect(provider).toContain('WorkoutSnapshot.formatSetFor(d, cur.prevWeight, cur.prevReps, cur.bodyweight)');
+    expect(provider).toContain('WorkoutSnapshot.targetTextFor(d, quick)');
+    expect(provider).not.toContain('NutritionWidgetProvider.formatNum(volumeKg) + " кг"');
+    expect(notif).toContain('String subText = buildSummary(d, setsDone, setsPlanned, volumeKg)');
+    expect(notif).toContain('WorkoutSnapshot.formatVolumeWithUnit(d, volume)');
+    expect(notif).toContain('WorkoutSnapshot.formatSetFor(');
+    expect(notif).not.toContain('NutritionWidgetProvider.formatNum(volume) + " кг"');
+    expect(notif).not.toContain('NutritionWidgetProvider.formatNum(volumeKg) + " кг"');
+    // В queue/optimistic-путь по-прежнему уходит кг (display-only конвертация).
+    expect(provider).toContain('add.putExtra(WorkoutActionReceiver.EXTRA_WEIGHT, target.weight);');
+  });
+
+  it('WidgetBridgePlugin: units санитизируется (imperial только точным значением) и пишется в 3 снапшота', () => {
+    expect(bridge).toContain('private static String cleanUnits(String raw)');
+    expect(bridge).toContain('return "imperial".equals(raw) ? "imperial" : "metric";');
+    const syncTraining = between(bridge, 'public void syncTraining', 'public void syncCompliance');
+    expect(syncTraining).toContain('obj.put("units", cleanUnits(call.getString("units", "")));');
+    expect(syncTraining).toContain('obj.put("routineToday", clip(call.getString("routineToday", ""), 40));');
+    const syncSummary = between(bridge, 'public void syncSummary', 'private static JSONArray copyJsonArray');
+    expect(syncSummary).toContain('obj.put("units", cleanUnits(call.getString("units", "")));');
+    const syncWorkout = between(bridge, 'public void syncWorkout', 'public void queueNutrition');
+    expect(syncWorkout).toContain('obj.put("units", cleanUnits(call.getString("units", "")));');
+  });
+
+  it('D5: routineToday показывается в «Тренировке» только вне живой сессии', () => {
+    expect(training).toContain('String routineToday = WorkoutSnapshot.clip(d.optString("routineToday", ""), 40);');
+    expect(training).toContain('String routineLine = !live && !routineToday.isEmpty()');
+    expect(training).toContain('context.getString(R.string.widget_training_routine_today, routineToday)');
+    expect(training).toContain('setContentDescription(R.id.w_training_root');
+    expect(training).toContain('return WidgetStyle.apply(context, v, R.id.w_training_root);');
+  });
+});
+
+describe('imperial: строки списка, быстрый сет и редактор подхода (display-only, очередь в кг)', () => {
+  const service = read('WorkoutItemsWidgetService.java');
+  const quickset = read('QuickSetWidgetProvider.java');
+  const quickAdd = read('WidgetQuickAddActivity.java');
+
+  it('WorkoutItemsWidgetService: строки и prefill через снапшот, старых metric-хелперов нет', () => {
+    expect(service).toContain('WorkoutSnapshot.formatSetFor(snapshot,');
+    expect(service.match(/WorkoutSnapshot\.formatSetFor\(snapshot,/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
+    expect(service).not.toContain('WorkoutSnapshot.formatSet(');
+    expect(service).not.toContain('WorkoutSnapshot.formatWeight(');
+    expect(service).toContain('WorkoutSnapshot.formatWeightFor(snapshot, prefillWeight)');
+    expect(service).not.toContain('" кг"');
+    // «✓» пишет в очередь канонические кг (target.weight), не lb-подпись.
+    expect(service).toContain('addFill.putExtra(WorkoutActionReceiver.EXTRA_WEIGHT, target.weight);');
+  });
+
+  it('QuickSetWidgetProvider: цель в единицах снапшота, очередь в кг', () => {
+    expect(quickset).toContain('WorkoutSnapshot.targetTextFor(d, target)');
+    expect(quickset.match(/WorkoutSnapshot\.targetTextFor\(d, target\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(quickset).not.toContain('WorkoutSnapshot.targetText(');
+    expect(quickset).not.toContain('" кг"');
+    expect(quickset).toContain('add.putExtra(WorkoutActionReceiver.EXTRA_WEIGHT, target.weight);');
+  });
+
+  it('WidgetQuickAddActivity: подпись/тост в lb, ввод lb → кг перед workout_queue', () => {
+    expect(quickAdd).toContain('workoutSnapshot = WidgetStore.getJson(this, WidgetStore.KEY_WORKOUT);');
+    expect(quickAdd).toContain('imperial = WorkoutSnapshot.isImperial(workoutSnapshot);');
+    expect(quickAdd).toContain('applyWeightUnitLabel(setRow)');
+    expect(quickAdd).toContain('R.string.nut_qa_label_weight_lb');
+    expect(quickAdd).toContain('R.string.nut_qa_label_weight_kg');
+    expect(quickAdd).toContain('R.string.nut_qa_toast_set_added_lb');
+    expect(quickAdd).not.toContain('" кг"');
+    const saveSet = between(quickAdd, 'private boolean saveSet', 'private static double parseDecimal');
+    const convertAt = saveSet.indexOf('WorkoutSnapshot.lbToKg(enteredWeight)');
+    const clampAt = saveSet.indexOf('double weight = Math.max(0, Math.min(500, kgWeight));');
+    const putAt = saveSet.indexOf('item.put("weight", weight);');
+    expect(convertAt).toBeGreaterThanOrEqual(0);
+    expect(clampAt).toBeGreaterThan(convertAt);
+    expect(putAt).toBeGreaterThan(clampAt);
+    // Клампим уже канонические кг, а не отображаемые lb (иначе 600 lb → 500 lb).
+    expect(saveSet).not.toContain('Math.min(500, parseDecimal(weightEt))');
+    expect(saveSet).toContain('WorkoutWidgetProvider.optimisticSet(this, name, weight, reps);');
+  });
+
+  it('строки imperial-подхода есть в RU/EN ресурсах', () => {
+    const ru = readMain('res/values/widget_quickadd_strings.xml');
+    const en = readMain('res/values-en/widget_quickadd_strings.xml');
+    expect(ru).toContain('<string name="nut_qa_label_weight_lb">Вес, lb</string>');
+    expect(en).toContain('<string name="nut_qa_label_weight_lb">Weight, lb</string>');
+    expect(ru).toContain('%1$s lb × %2$d');
+    expect(en).toContain('%1$s lb × %2$d');
+  });
+});
+
 describe('WorkoutActions: ±15 не трогает секундомер', () => {
   const actions = read('WorkoutActions.java');
   const restAdd = between(actions, 'static boolean enqueueRestAdd', 'static boolean enqueueRestSkip');

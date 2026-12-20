@@ -21,6 +21,14 @@ import { measuredSetRir } from '../../../core/rir-honesty';
 import { EditorPopupSelect } from './EditorPopup';
 import type { StrengthLogEntry, WorkoutLog } from '../../../core/types';
 import { ruCount, RU_APPROACHES, RU_SETS } from '../../../engines/ru-plural';
+import {
+  formatSetReps,
+  formatTonnage,
+  getProfileUnits,
+  weightFromDisplay,
+  weightToDisplay,
+  weightUnitLabel,
+} from '../../../core/profile-units';
 
 const ACCENT = '#00e68a';
 
@@ -36,6 +44,16 @@ const style: Record<string, React.CSSProperties> = {
     boxSizing: 'border-box' as any,
   },
 };
+
+/** Десятичный разбор ввода веса: запятая — десятичный разделитель; пусто/мусор → null. */
+function parseWeightDraft(raw: string): number | null {
+  const trimmed = String(raw ?? '')
+    .trim()
+    .replace(',', '.');
+  if (!trimmed) return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : null;
+}
 
 const FELT_LABELS = ['👎 Ужасно', '😟 Плохо', '😐 Нормально', '🙂 Хорошо', '😄 Отлично'];
 const SP_LABELS: Record<string, string> = {
@@ -95,6 +113,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
   templateKey = 0,
   onTemplateApplied,
 }) => {
+  const units = getProfileUnits();
   const [logDate, setLogDate] = useState(localIsoDate());
   const [logDuration, setLogDuration] = useState(60);
   const [logRPE, setLogRPE] = useState(7);
@@ -103,6 +122,9 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
   const [logNotes, setLogNotes] = useState('');
   const [logSplit, setLogSplit] = useState('fullbody');
   const [exercises, setExercises] = useState<ExerciseRecord[]>([]);
+  // Сырой текст весовых инпутов, пока идёт ввод (ключ `${exIdx}:${setIdx}`):
+  // без него каждый символ в imperial проходил бы kg→lb-округление ('1' → '1.1').
+  const [weightDrafts, setWeightDrafts] = useState<Record<string, string>>({});
   const [currentExIdx, setCurrentExIdx] = useState(0);
   const [currentSetIdx, setCurrentSetIdx] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -135,6 +157,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
     if (undoRef.current.length === 0) return;
     const prev = undoRef.current.pop()!;
     setExercises(prev);
+    setWeightDrafts({});
     setCurrentExIdx(Math.min(currentExIdx, prev.length - 1));
   }, [currentExIdx]);
 
@@ -188,6 +211,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
       }
       if (exercises.length === 0) {
         setExercises(draft.exercises);
+        setWeightDrafts({});
         if (draft.logDate) setLogDate(draft.logDate);
         if (draft.logDuration) setLogDuration(draft.logDuration);
         if (draft.logRPE) setLogRPE(draft.logRPE);
@@ -217,6 +241,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
         const template = JSON.parse(raw);
         if (!template?.exercises?.length) return;
         setExercises(template.exercises);
+        setWeightDrafts({});
         if (template.overallRPE) setLogRPE(template.overallRPE);
         if (template.split) setLogSplit(template.split);
         if (template.notes) setLogNotes(template.notes);
@@ -254,6 +279,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
     if (exs.length === 0) return;
     pushUndo(exercises);
     setExercises(exs);
+    setWeightDrafts({});
     setCurrentExIdx(0);
     setCurrentSetIdx(0);
     setPlanApplied(true);
@@ -339,6 +365,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
       const newEx: ExerciseRecord = { exerciseId: ex.id, exerciseName: ex.name, sets: [firstSet] };
       pushUndo(exercises);
       setExercises((prev) => [...prev, newEx]);
+      setWeightDrafts({});
       setCurrentExIdx(exercises.length);
       setCurrentSetIdx(0);
       setSearchQuery('');
@@ -372,6 +399,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
         updated[ei] = { ...updated[ei], sets: [...updated[ei].sets, newSet] };
         return updated;
       });
+      setWeightDrafts({});
       setCurrentSetIdx(ex.sets.length);
     },
     [currentExIdx, exercises, pushUndo],
@@ -415,6 +443,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
     (idx: number) => {
       pushUndo(exercises);
       setExercises((prev) => prev.filter((_, i) => i !== idx));
+      setWeightDrafts({});
       setCurrentExIdx(Math.min(currentExIdx, Math.max(0, exercises.length - 2)));
     },
     [currentExIdx, exercises, pushUndo],
@@ -431,6 +460,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
         updated[exIdx] = ex;
         return updated;
       });
+      setWeightDrafts({});
     },
     [exercises, pushUndo],
   );
@@ -508,6 +538,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
       }, 4000);
       undoRef.current = [];
       setExercises([]);
+      setWeightDrafts({});
       setLogNotes('');
       setLogDuration(60);
       setLogRPE(7);
@@ -571,7 +602,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
           )}
           {totalSets > 0 && (
             <span style={{ fontSize: 10, color: '#fff' }}>
-              {ruCount(totalSets, RU_SETS)} · {totalVolume.toLocaleString()} кг
+              {ruCount(totalSets, RU_SETS)} · {formatTonnage(totalVolume, units)}
             </span>
           )}
           {/* Сохранение в шапке: сама кнопка живёт в самом низу формы, до неё
@@ -789,6 +820,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
               })),
             }));
             setExercises(repeated);
+            setWeightDrafts({});
             setCurrentExIdx(0);
             setCurrentSetIdx(0);
           }}
@@ -828,6 +860,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
           <button
             onClick={() => {
               setExercises([]);
+              setWeightDrafts({});
               clearDraft();
             }}
             style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', fontSize: 10 }}
@@ -857,6 +890,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
           <button
             onClick={() => {
               setExercises([]);
+              setWeightDrafts({});
               setPlanApplied(false);
             }}
             style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', fontSize: 10 }}
@@ -1120,7 +1154,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
                   {ruCount(ex.sets.length, RU_APPROACHES)}
                   {prev && (
                     <span style={{ marginLeft: 6, color: ACCENT }}>
-                      прошлый: {prev.weight}кг×{prev.reps}
+                      прошлый: {formatSetReps(prev.weight, prev.reps, units)}
                     </span>
                   )}
                 </div>
@@ -1319,7 +1353,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
                 >
                   <span>#</span>
                   <span style={{ textAlign: 'center' }}>Прошлый</span>
-                  <span style={{ textAlign: 'center' }}>кг</span>
+                  <span style={{ textAlign: 'center' }}>{weightUnitLabel(units)}</span>
                   <span style={{ textAlign: 'center' }}>повт</span>
                   <span style={{ textAlign: 'center' }}>RPE</span>
                   <span style={{ textAlign: 'center' }}>RIR</span>
@@ -1328,6 +1362,8 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
                 </div>
                 {ex.sets.map((set, setIdx) => {
                   const prevSet = prevSets.length > 0 ? prevSets[Math.min(setIdx, prevSets.length - 1)] : null;
+                  const draftKey = `${exIdx}:${setIdx}`;
+                  const weightDraft = weightDrafts[draftKey];
                   return (
                     <React.Fragment key={setIdx}>
                       <div
@@ -1346,7 +1382,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
                           data-prev-set={setIdx}
                           title={
                             prevSet
-                              ? 'Прошлый раз: ' + prevSet.weight + ' кг × ' + prevSet.reps
+                              ? 'Прошлый раз: ' + formatSetReps(prevSet.weight, prevSet.reps, units)
                               : 'Прошлый раз: нет данных'
                           }
                           style={{
@@ -1357,14 +1393,35 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
                             lineHeight: 1.1,
                           }}
                         >
-                          {prevSet ? prevSet.weight + '×' + prevSet.reps : '—'}
+                          {prevSet ? formatSetReps(prevSet.weight, prevSet.reps, units) : '—'}
                         </span>
                         <input
-                          type="number"
-                          value={set.weight}
+                          type="text"
+                          inputMode="decimal"
+                          value={weightDraft !== undefined ? weightDraft : weightToDisplay(set.weight, units)}
                           disabled={isBWExercise({ name: ex.exerciseName })}
                           data-set-input="1"
-                          onChange={(e) => updateSet(exIdx, setIdx, { weight: parseFloat(e.target.value) || 0 })}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setWeightDrafts((prev) => ({ ...prev, [draftKey]: raw }));
+                            if (!raw.trim()) {
+                              updateSet(exIdx, setIdx, { weight: 0 });
+                              return;
+                            }
+                            // Промежуточный мусор ('.', ',', '-') не затирает текущий вес.
+                            const n = parseWeightDraft(raw);
+                            if (n != null && n >= 0) {
+                              updateSet(exIdx, setIdx, { weight: weightFromDisplay(n, units) });
+                            }
+                          }}
+                          onBlur={() => {
+                            setWeightDrafts((prev) => {
+                              if (!(draftKey in prev)) return prev;
+                              const next = { ...prev };
+                              delete next[draftKey];
+                              return next;
+                            });
+                          }}
                           style={{
                             padding: '6px 4px',
                             borderRadius: 5,
@@ -1768,7 +1825,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
             </div>
             <div>
               <span style={{ color: '#fff' }}>Тоннаж:</span>{' '}
-              <strong style={{ color: '#fff' }}>{savedSummary.volume.toLocaleString()} кг</strong>
+              <strong style={{ color: '#fff' }}>{formatTonnage(savedSummary.volume, units)}</strong>
             </div>
           </div>
         </div>
@@ -1784,7 +1841,7 @@ export const DiaryRecordingForm: React.FC<DiaryRecordingFormProps> = ({
           }}
         >
           <span>
-            Всего: {exercises.length} упр. · {ruCount(totalSets, RU_APPROACHES)} · {totalVolume.toLocaleString()} кг
+            Всего: {exercises.length} упр. · {ruCount(totalSets, RU_APPROACHES)} · {formatTonnage(totalVolume, units)}
           </span>
           {saved && <span style={{ color: ACCENT, fontWeight: 700 }}>✅ Сохранено!</span>}
           {saveError && <span style={{ color: '#ef4444', fontWeight: 700 }}>{saveError}</span>}

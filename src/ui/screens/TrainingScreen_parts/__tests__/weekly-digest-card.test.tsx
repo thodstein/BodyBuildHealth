@@ -1,8 +1,31 @@
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import { WeeklyDigestCard } from '../WeeklyDigestCard';
+import { _resetProfileModuleStateForTests } from '../../../../core/profile-manager';
 import type { WorkoutLog } from '../../../../core/types';
+
+function seedProfile(units: 'metric' | 'imperial'): void {
+  localStorage.setItem(
+    'he_profile_v2',
+    JSON.stringify({
+      name: 'Тест',
+      id: 't1',
+      role: 'user',
+      settings: {
+        personal: { age: 30, sex: 'male', height: 180, weight: 80, bodyFat: 15 },
+        system: { preferredUnits: units },
+      },
+    }),
+  );
+  _resetProfileModuleStateForTests();
+}
+
+afterEach(() => {
+  cleanup();
+  localStorage.removeItem('he_profile_v2');
+  _resetProfileModuleStateForTests();
+});
 
 function mk(date: string, estimated1RM = 100): WorkoutLog {
   return {
@@ -56,5 +79,35 @@ describe('WeeklyDigestCard', () => {
     fireEvent.click(getByRole('button', { name: /Итоги/ }));
     expect(onOpen).toHaveBeenCalledTimes(1);
     cleanup();
+  });
+
+  it('империал: тоннаж и прирост e1RM в lb с явными подписями, без кг', () => {
+    seedProfile('imperial');
+    const { container } = render(
+      <WeeklyDigestCard
+        historyWorkouts={[mk('2026-12-08', 100), mk('2026-12-15', 105), mk('2026-12-17', 105)]}
+        goalSessionsPerWeek={4}
+        todayIso="2026-12-20"
+      />,
+    );
+    const text = container.textContent || '';
+    // 1280 кг тоннажа → 2 822 lb; прирост e1RM 5 кг → +11 lb.
+    expect(text).toContain('2 822 lb');
+    expect(text).toContain('Жим штанги лёжа: +11 lb e1RM');
+    expect(text).not.toContain('кг');
+    expect(text).not.toMatch(/NaN|Infinity|undefined/);
+  });
+
+  it('империал: пустая неделя — честный 0 lb без выдуманных приростов', () => {
+    seedProfile('imperial');
+    const { container } = render(
+      <WeeklyDigestCard historyWorkouts={[]} goalSessionsPerWeek={4} todayIso="2026-12-20" />,
+    );
+    const text = container.textContent || '';
+    expect(text).toContain('0 lb');
+    expect(text).toContain('0/4');
+    expect(text).not.toContain('e1RM');
+    expect(text).not.toContain('PR');
+    expect(text).not.toMatch(/NaN|Infinity|undefined/);
   });
 });

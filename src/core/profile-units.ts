@@ -111,3 +111,43 @@ export function formatWeightDelta(deltaKg: number, units: ProfileUnits): string 
   const sign = shown > 0 ? '+' : '';
   return `${sign}${shown} ${weightUnitLabel(units)}`;
 }
+
+/**
+ * Число веса в единицах профиля без подписи (для инпутов/составных строк):
+ * 80 кг → «80», в империале → «176.4». Невалидное → «—».
+ */
+export function weightNumber(kg: number, units: ProfileUnits): string {
+  if (!Number.isFinite(kg)) return '—';
+  return fmtNum(weightToDisplay(kg, units));
+}
+
+/** Подход «80×8» / «176.4×8»; свой вес без цифры веса → «×8»; пусто → «—». */
+export function formatSetReps(weightKg: number, reps: number, units: ProfileUnits): string {
+  const w = Number(weightKg);
+  const r = Math.max(0, Math.round(Number(reps) || 0));
+  if (Number.isFinite(w) && w > 0 && r > 0) return `${weightNumber(w, units)}×${r}`;
+  if (r > 0) return `×${r}`;
+  if (Number.isFinite(w) && w > 0) return `${weightNumber(w, units)} ${weightUnitLabel(units)}`;
+  return '—';
+}
+
+function groupThousands(n: number): string {
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
+/**
+ * Тоннаж в единицах профиля: метрика — «12.4 т» / «850 кг» (как в дневнике),
+ * империал — «27 337 lb» (фунты без «тонн», чтобы не смешивать шкалы).
+ */
+export function formatTonnage(kg: number, units: ProfileUnits): string {
+  const v = Number(kg);
+  if (!Number.isFinite(v) || v <= 0) return units === 'imperial' ? '0 lb' : '0 кг';
+  if (units === 'imperial') return `${groupThousands(kgToLb(v))} lb`;
+  if (v >= 1000) return `${(Math.round(v / 100) / 10).toFixed(1)} т`;
+  return `${groupThousands(v)} кг`;
+}
+
+/** Короткая единица для инпута/подписи: «кг» | «lb». */
+export function weightInputUnit(units: ProfileUnits): string {
+  return weightUnitLabel(units);
+}

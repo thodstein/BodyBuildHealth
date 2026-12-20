@@ -9,12 +9,13 @@ import type { WorkoutLog } from '../../../core/types';
 import { localIsoDate } from '../../../core/local-date';
 import {
   buildWeeklyDigest,
-  formatTonnage,
   formatWeeklyDigestText,
   nextWeeklyDigestAt,
+  type WeeklyDigest,
 } from '../../../engines/weekly-digest.engine';
 import { copyOrShareText, shareOutcomeLabel, type ApkShareOutcome } from '../../../core/apk-share';
 import { cancelLocalNotification, scheduleLocalNotificationAt } from '../../../core/native-bridge';
+import { formatTonnage, formatWeightDelta, getProfileUnits, type ProfileUnits } from '../../../core/profile-units';
 import { ACCENT, diaryCard, diaryStyles } from './diary-tokens';
 import { buildPeriodShareData, exportShareCardPng } from './workout-share-card';
 
@@ -29,6 +30,27 @@ function readEnabled(): boolean {
   } catch {
     return false;
   }
+}
+
+/** Текст для шаринга/уведомления: метрика — как в движке, империал — тоннаж в lb. */
+function digestShareText(d: WeeklyDigest, units: ProfileUnits): string {
+  if (units === 'metric' || !d || d.sessions <= 0) return formatWeeklyDigestText(d);
+  const parts = [
+    `${d.sessions} ${d.sessions === 1 ? 'тренировка' : d.sessions < 5 ? 'тренировки' : 'тренировок'}`,
+    formatTonnage(d.volumeKg, units),
+    `${d.sets} подх.`,
+  ];
+  if (d.durationMin != null) parts.push(`${d.durationMin} мин`);
+  const delta =
+    d.volumeDeltaPct == null
+      ? ''
+      : d.volumeDeltaPct > 0
+        ? ` · тоннаж +${d.volumeDeltaPct}% к прошлой неделе`
+        : d.volumeDeltaPct < 0
+          ? ` · тоннаж ${d.volumeDeltaPct}% к прошлой неделе`
+          : ' · тоннаж как на прошлой неделе';
+  const pr = d.prs > 0 ? ` · 🏆 ${d.prs} PR` : '';
+  return `Неделя ${d.label}: ${parts.join(' · ')}${delta}${pr}`;
 }
 
 export interface WeeklyDigestCardProps {
@@ -46,6 +68,7 @@ export const WeeklyDigestCard: React.FC<WeeklyDigestCardProps> = ({
   todayIso,
 }) => {
   const today = todayIso || localIsoDate();
+  const units = getProfileUnits();
   const digest = useMemo(
     () => buildWeeklyDigest(historyWorkouts, today, goalSessionsPerWeek),
     [historyWorkouts, today, goalSessionsPerWeek],
@@ -74,7 +97,7 @@ export const WeeklyDigestCard: React.FC<WeeklyDigestCardProps> = ({
       stored = '';
     }
     if (stored === String(nextMs)) return;
-    void scheduleLocalNotificationAt(DIGEST_NOTIF_ID, 'Неделя в цифрах', formatWeeklyDigestText(digest), nextMs).then(
+    void scheduleLocalNotificationAt(DIGEST_NOTIF_ID, 'Неделя в цифрах', digestShareText(digest, units), nextMs).then(
       (ok) => {
         if (cancelled) return;
         if (ok) {
@@ -98,10 +121,10 @@ export const WeeklyDigestCard: React.FC<WeeklyDigestCardProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [notifyEnabled, digest]);
+  }, [notifyEnabled, digest, units]);
 
   const share = async () => {
-    const outcome = await copyOrShareText(formatWeeklyDigestText(digest), 'Неделя в цифрах');
+    const outcome = await copyOrShareText(digestShareText(digest, units), 'Неделя в цифрах');
     setShareOutcome(outcome);
   };
 
@@ -139,7 +162,7 @@ export const WeeklyDigestCard: React.FC<WeeklyDigestCardProps> = ({
         const ok = await scheduleLocalNotificationAt(
           DIGEST_NOTIF_ID,
           'Неделя в цифрах',
-          formatWeeklyDigestText(digest),
+          digestShareText(digest, units),
           nextMs,
         );
         if (ok) {
@@ -241,7 +264,7 @@ export const WeeklyDigestCard: React.FC<WeeklyDigestCardProps> = ({
         <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 9, padding: '7px 8px', minWidth: 0 }}>
           <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)' }}>Тоннаж</div>
           <div style={{ fontSize: 15, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
-            {formatTonnage(digest.volumeKg)}
+            {formatTonnage(digest.volumeKg, units)}
           </div>
           <div style={{ fontSize: 8.5, color: 'rgba(255,255,255,0.62)', marginTop: 1 }}>{deltaText}</div>
         </div>
@@ -278,7 +301,7 @@ export const WeeklyDigestCard: React.FC<WeeklyDigestCardProps> = ({
                 fontWeight: 700,
               }}
             >
-              {digest.topExercise.name}: +{digest.topExercise.deltaKg} кг e1RM
+              {digest.topExercise.name}: {formatWeightDelta(digest.topExercise.deltaKg, units)} e1RM
             </span>
           )}
         </div>
