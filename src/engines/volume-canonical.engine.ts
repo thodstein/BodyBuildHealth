@@ -18,12 +18,7 @@
  * частота 2×>1×, Grgic 2018 2×≈3–4×, Refalo 2024 RIR 1–2≈отказ, Martikainen 2025 волна RIR.
  */
 
-import {
-  getVolumeLandmarks,
-  getAllVolumeLandmarks,
-  normMuscle,
-  checkVolumeStatus,
-} from './volume-landmarks.engine';
+import { getVolumeLandmarks, getAllVolumeLandmarks, normMuscle, checkVolumeStatus } from './volume-landmarks.engine';
 import type { MuscleVolumeLandmarks, VolumeStatus } from './volume-landmarks.engine';
 import { indirectMuscleContributions } from './bb/bb-volume.engine';
 import type { VolumeLandmarksResolver } from './volume-sra.engine';
@@ -38,10 +33,24 @@ import type { V2ComposerInput } from './quality-score-v2.engine';
 
 /** MV по каноническим мышцам/группам. 0 = держится косвенной работой (перед.дельта/пресс/ягодицы). */
 export const MV_TABLE: Record<string, number> = {
-  chest: 6, back: 6, quads: 4, hamstrings: 2, shoulders: 4,
-  delt_front: 0, delt_mid: 4, delt_rear: 0,
-  biceps: 2, triceps: 2, calves: 4, glutes: 0, abs: 0, traps: 0, forearms: 0,
-  arms: 4, legs: 6, core: 0,
+  chest: 6,
+  back: 6,
+  quads: 4,
+  hamstrings: 2,
+  shoulders: 4,
+  delt_front: 0,
+  delt_mid: 4,
+  delt_rear: 0,
+  biceps: 2,
+  triceps: 2,
+  calves: 4,
+  glutes: 0,
+  abs: 0,
+  traps: 0,
+  forearms: 0,
+  arms: 4,
+  legs: 6,
+  core: 0,
 };
 
 export function mvForMuscle(muscle: string): number {
@@ -53,11 +62,7 @@ export function mvForMuscle(muscle: string): number {
 /** Расширенный статус с maintenance-плашкой (идёт ПЕРЕД below_mev). */
 export type CanonicalVolumeStatus = VolumeStatus | 'maintenance';
 
-export function canonicalVolumeStatus(
-  sets: number,
-  lm: MuscleVolumeLandmarks,
-  mv?: number,
-): CanonicalVolumeStatus {
+export function canonicalVolumeStatus(sets: number, lm: MuscleVolumeLandmarks, mv?: number): CanonicalVolumeStatus {
   const mvVal = mv ?? 0;
   if (sets < mvVal) return 'below_mev';
   if (sets < lm.mev) return 'maintenance';
@@ -106,9 +111,7 @@ export interface CanonicalRow {
 }
 
 /** Прямые сеты мышцы за день (по группе каталога упражнения). */
-export function directSetsByMuscleDay(
-  rows: CanonicalRow[],
-): Record<string, Record<number, number>> {
+export function directSetsByMuscleDay(rows: CanonicalRow[]): Record<string, Record<number, number>> {
   const out: Record<string, Record<number, number>> = {};
   for (const r of rows) {
     const ex = getExerciseById(r.exerciseId) as { group?: string } | undefined;
@@ -127,7 +130,10 @@ export function sessionMavViolations(rows: CanonicalRow[]): SessionMavViolation[
       if (sets > SESSION_MAV_CAP) {
         const day = Number(dayStr);
         out.push({
-          muscle, day, directSets: sets, cap: SESSION_MAV_CAP,
+          muscle,
+          day,
+          directSets: sets,
+          cap: SESSION_MAV_CAP,
           message: `${muscle}: ${ruAdjCount(sets, RU_ADJ_DIRECT, RU_SETS)} в день ${day} > session-MAV ${SESSION_MAV_CAP} — разбейте на 2 сессии`,
         });
       }
@@ -195,7 +201,10 @@ export function frequencyForVolume(
 ): FrequencyVerdict {
   const label = muscleLabel || 'мышца';
   if (weeklySets > lm.mrv) {
-    return { kind: 'critical', message: `${label}: ${weeklySets} > MRV ${lm.mrv} — резать объём независимо от частоты` };
+    return {
+      kind: 'critical',
+      message: `${label}: ${weeklySets} > MRV ${lm.mrv} — резать объём независимо от частоты`,
+    };
   }
   if (weeklySets > lm.mav) {
     if (sessionsPerWeek >= 2) {
@@ -222,34 +231,76 @@ export interface RirProfile {
 }
 
 /** Средний RIR недели 1–3 (масса); доля RIR≤2 ≥30%; RIR 0 только у intermediate+ и ≤15% сетов. */
-export function rirProfileCheck(
-  rows: Array<{ rpe?: number }>,
-  level: string,
-): RirProfile {
+export function rirProfileCheck(rows: Array<{ rpe?: number }>, level: string): RirProfile {
   const rirs = rows
-    .map(r => (typeof r.rpe === 'number' && r.rpe >= 5 && r.rpe <= 10 ? 10 - r.rpe : null))
+    .map((r) => (typeof r.rpe === 'number' && r.rpe >= 5 && r.rpe <= 10 ? 10 - r.rpe : null))
     .filter((v): v is number => v !== null);
   const count = rirs.length;
   if (count === 0) {
-    return { count: 0, avgRir: null, shareRirLe2: 0, shareRir0: 0, verdict: { kind: 'info', message: 'RIR нет — введите RPE для проверки профиля' } };
+    return {
+      count: 0,
+      avgRir: null,
+      shareRirLe2: 0,
+      shareRir0: 0,
+      verdict: { kind: 'info', message: 'RIR нет — введите RPE для проверки профиля' },
+    };
   }
   const avgRir = rirs.reduce((a, b) => a + b, 0) / count;
-  const shareRirLe2 = rirs.filter(v => v <= 2).length / count;
-  const shareRir0 = rirs.filter(v => v <= 0).length / count;
+  const shareRirLe2 = rirs.filter((v) => v <= 2).length / count;
+  const shareRir0 = rirs.filter((v) => v <= 0).length / count;
   const isBeginner = level === 'beginner';
   if (isBeginner && shareRir0 > 0) {
-    return { count, avgRir, shareRirLe2, shareRir0, verdict: { kind: 'critical', message: `Новичку отказ (RIR 0, ${(shareRir0 * 100).toFixed(0)}% сетов) — нельзя` } };
+    return {
+      count,
+      avgRir,
+      shareRirLe2,
+      shareRir0,
+      verdict: { kind: 'critical', message: `Новичку отказ (RIR 0, ${(shareRir0 * 100).toFixed(0)}% сетов) — нельзя` },
+    };
   }
   if (shareRir0 > 0.15) {
-    return { count, avgRir, shareRirLe2, shareRir0, verdict: { kind: 'warning', message: `Отказа >15% (${(shareRir0 * 100).toFixed(0)}%) — срезать до ≤15%` } };
+    return {
+      count,
+      avgRir,
+      shareRirLe2,
+      shareRir0,
+      verdict: { kind: 'warning', message: `Отказа >15% (${(shareRir0 * 100).toFixed(0)}%) — срезать до ≤15%` },
+    };
   }
   if (avgRir > 4) {
-    return { count, avgRir, shareRirLe2, shareRir0, verdict: { kind: 'warning', message: `Средний RIR ${avgRir.toFixed(1)} — мусорный объём, добавьте тяжёлых сетов` } };
+    return {
+      count,
+      avgRir,
+      shareRirLe2,
+      shareRir0,
+      verdict: {
+        kind: 'warning',
+        message: `Средний RIR ${avgRir.toFixed(1)} — мусорный объём, добавьте тяжёлых сетов`,
+      },
+    };
   }
   if (shareRirLe2 < 0.3) {
-    return { count, avgRir, shareRirLe2, shareRir0, verdict: { kind: 'warning', message: `Тяжёлых сетов (RIR≤2) ${(shareRirLe2 * 100).toFixed(0)}% < 30% — недогруз стимула` } };
+    return {
+      count,
+      avgRir,
+      shareRirLe2,
+      shareRir0,
+      verdict: {
+        kind: 'warning',
+        message: `Тяжёлых сетов (RIR≤2) ${(shareRirLe2 * 100).toFixed(0)}% < 30% — недогруз стимула`,
+      },
+    };
   }
-  return { count, avgRir, shareRirLe2, shareRir0, verdict: { kind: 'ok', message: `RIR-профиль в норме (средний ${avgRir.toFixed(1)}, тяжёлых ${(shareRirLe2 * 100).toFixed(0)}%)` } };
+  return {
+    count,
+    avgRir,
+    shareRirLe2,
+    shareRir0,
+    verdict: {
+      kind: 'ok',
+      message: `RIR-профиль в норме (средний ${avgRir.toFixed(1)}, тяжёлых ${(shareRirLe2 * 100).toFixed(0)}%)`,
+    },
+  };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -361,19 +412,22 @@ export function volumeRowsToV2Input(
   for (const [g, days] of Object.entries(perDay)) {
     sessionMax[g] = Math.max(0, ...Object.values(days));
   }
-  const eff = effectiveVolumeByMuscle(rows.map(r => ({ exerciseId: r.exerciseId, day: r.day, sets: r.sets })));
+  const eff = effectiveVolumeByMuscle(rows.map((r) => ({ exerciseId: r.exerciseId, day: r.day, sets: r.sets })));
 
   return {
     level,
     weeklySets,
     frequency: Object.fromEntries(Object.entries(freqDays).map(([g, s]) => [g, s.size])),
-    mev, mav, mrv,
+    mev,
+    mav,
+    mrv,
     effectiveSets: eff.effective,
     sessionMaxByMuscle: sessionMax,
     namesByMuscle,
-    rir: rirSets > 0
-      ? { avgRir: rirSum / rirSets, fracRirLE2: le2Sets / rirSets, fracRir0: zeroSets / rirSets, totalSets: rirSets }
-      : null,
+    rir:
+      rirSets > 0
+        ? { avgRir: rirSum / rirSets, fracRirLE2: le2Sets / rirSets, fracRir0: zeroSets / rirSets, totalSets: rirSets }
+        : null,
     deload: null,
     shoulder: null,
     lengthShare: null,
@@ -407,5 +461,14 @@ export function canonicalGroupRow(
   if (!lm) return null;
   const mv = mvForMuscle(group);
   const status = canonicalVolumeStatus(Math.round(effectiveSets), lm, mv);
-  return { group, directSets: Math.round(directSets), effectiveSets: Math.round(effectiveSets), mv, mev: lm.mev, mav: lm.mav, mrv: lm.mrv, status };
+  return {
+    group,
+    directSets: Math.round(directSets),
+    effectiveSets: Math.round(effectiveSets),
+    mv,
+    mev: lm.mev,
+    mav: lm.mav,
+    mrv: lm.mrv,
+    status,
+  };
 }

@@ -5,9 +5,31 @@ import type { MEVCalibration } from '../../../engines/bb/bb-mev-calibration.engi
 
 export const ACCENT = '#00e68a';
 export const DIM = 'rgba(255,255,255,0.5)';
-export const CARD_STYLE: React.CSSProperties = { background: 'rgba(24,24,27,0.5)', borderRadius: 10, padding: 12, border: '1px solid rgba(255,255,255,0.05)' };
-export const IN_STYLE: React.CSSProperties = { background: '#18181b', color: '#fff', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '7px 8px', fontSize: 11, boxSizing: 'border-box' as const };
-export const BTN_STYLE: React.CSSProperties = { padding: '8px 12px', background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.3)', color: ACCENT, borderRadius: 4, cursor: 'pointer', fontWeight: 700, fontSize: 11 };
+export const CARD_STYLE: React.CSSProperties = {
+  background: 'rgba(24,24,27,0.5)',
+  borderRadius: 10,
+  padding: 12,
+  border: '1px solid rgba(255,255,255,0.05)',
+};
+export const IN_STYLE: React.CSSProperties = {
+  background: '#18181b',
+  color: '#fff',
+  border: '1px solid rgba(255,255,255,0.08)',
+  borderRadius: 8,
+  padding: '7px 8px',
+  fontSize: 11,
+  boxSizing: 'border-box' as const,
+};
+export const BTN_STYLE: React.CSSProperties = {
+  padding: '8px 12px',
+  background: 'rgba(0,230,138,0.06)',
+  border: '1px solid rgba(0,230,138,0.3)',
+  color: ACCENT,
+  borderRadius: 4,
+  cursor: 'pointer',
+  fontWeight: 700,
+  fontSize: 11,
+};
 
 export const GOALS = [
   { value: 'bulk', label: '💪 Масса' },
@@ -30,23 +52,51 @@ export { PCT_FOR_RIR } from '../../../engines/rir-table';
 
 /* ─── Расширенные группы мышц (15 групп) ─── */
 export const ALL_GROUPS = [
-  'chest', 'back', 'quads', 'hamstrings', 'glutes', 'calves',
-  'shoulders', 'delt_front', 'delt_mid', 'delt_rear',
-  'biceps', 'triceps', 'abs', 'traps', 'forearms',
+  'chest',
+  'back',
+  'quads',
+  'hamstrings',
+  'glutes',
+  'calves',
+  'shoulders',
+  'delt_front',
+  'delt_mid',
+  'delt_rear',
+  'biceps',
+  'triceps',
+  'abs',
+  'traps',
+  'forearms',
 ];
 
 export const GROUP_RU: Record<string, string> = {
-  chest: 'Грудь', back: 'Спина', legs: 'Ноги', quads: 'Квадрицепсы',
-  hamstrings: 'Бицепс бедра', glutes: 'Ягодицы', calves: 'Икры',
-  shoulders: 'Плечи', delt_front: 'Передняя дельта', delt_mid: 'Средняя дельта',
-  delt_rear: 'Задняя дельта', biceps: 'Бицепс', triceps: 'Трицепс',
-  arms: 'Руки', core: 'Кор', abs: 'Пресс', traps: 'Трапеции',
-  forearms: 'Предплечья', full: 'Общее',
+  chest: 'Грудь',
+  back: 'Спина',
+  legs: 'Ноги',
+  quads: 'Квадрицепсы',
+  hamstrings: 'Бицепс бедра',
+  glutes: 'Ягодицы',
+  calves: 'Икры',
+  shoulders: 'Плечи',
+  delt_front: 'Передняя дельта',
+  delt_mid: 'Средняя дельта',
+  delt_rear: 'Задняя дельта',
+  biceps: 'Бицепс',
+  triceps: 'Трицепс',
+  arms: 'Руки',
+  core: 'Кор',
+  abs: 'Пресс',
+  traps: 'Трапеции',
+  forearms: 'Предплечья',
+  full: 'Общее',
 };
 
 /* ─── Per-muscle volume — делегирует в volume-landmarks.engine (канон) ─── */
 export const LEVEL_MRV_FLAT: Record<string, number> = {
-  beginner: 15, intermediate: 20, advanced: 24, enhanced: 28,
+  beginner: 15,
+  intermediate: 20,
+  advanced: 24,
+  enhanced: 28,
 };
 
 export function getMrv(level: string, onCourse: boolean, courseIntensity: string, labMultiplier: number): number {
@@ -56,7 +106,14 @@ export function getMrv(level: string, onCourse: boolean, courseIntensity: string
 }
 
 /** Легаси-хелпер: по умолчанию популяционные ориентиры; MEV-калибровка — только opts.useCalibration (гейт направления на вызывающем). */
-export function getPerMuscleMrvFromLevel(level: string, muscle: string, onCourse: boolean, courseIntensity: string, labMultiplier: number, opts?: { useCalibration?: boolean; cal?: MEVCalibration | null }): { mev: number; mav: number; mrv: number } {
+export function getPerMuscleMrvFromLevel(
+  level: string,
+  muscle: string,
+  onCourse: boolean,
+  courseIntensity: string,
+  labMultiplier: number,
+  opts?: { useCalibration?: boolean; cal?: MEVCalibration | null },
+): { mev: number; mav: number; mrv: number } {
   const lm = opts?.useCalibration ? manualLandmarksFor(level, muscle, opts.cal) : getVolumeLandmarks(level, muscle);
   if (!lm) return { mev: 6, mav: 10, mrv: 15 };
   const courseMult = onCourse ? (courseIntensity === 'heavy' ? 1.3 : courseIntensity === 'mild' ? 1.15 : 1.2) : 1;
@@ -72,20 +129,32 @@ export const SET_TEMPLATES: Record<string, { sets: number; reps: string; rir: nu
   '3×8': { sets: 3, reps: '8', rir: 2, rest: 90 },
   '4×10': { sets: 4, reps: '10', rir: 2, rest: 90 },
   '3×12': { sets: 3, reps: '12', rir: 2, rest: 75 },
-  'AMRAP': { sets: 1, reps: 'AMRAP', rir: 0, rest: 180 },
+  AMRAP: { sets: 1, reps: 'AMRAP', rir: 0, rest: 180 },
   'Myo-rep': { sets: 1, reps: '15 + 5×3', rir: 0, rest: 120 },
   '10×10 GVT': { sets: 10, reps: '10', rir: 3, rest: 60 },
   '5/3/1': { sets: 3, reps: '5/3/1+', rir: 1, rest: 180 },
 };
 
 export const CONFIG_LABELS: Record<string, string> = {
-  split: 'сплит', cycle: 'цикл', program: 'программа',
-  periodization: 'периодизация', progression: 'прогрессия',
-  intensity: 'интенсивность', technique: 'техника',
-  volume: 'объём', frequency: 'частота', specialization: 'специализация',
-  generator: 'режим', bbSplit: 'BB-сплит', bbLoad: 'стратегия нагрузки',
-  bbCycle: 'BB-цикл', bbFocusGroup: 'фокус-группа', bbAutoDeload: 'авто-делод',
-  bbVolGoal: 'цель по объёму', bbDeloadType: 'тип делода', bbSpecialization: 'спец-блок',
+  split: 'сплит',
+  cycle: 'цикл',
+  program: 'программа',
+  periodization: 'периодизация',
+  progression: 'прогрессия',
+  intensity: 'интенсивность',
+  technique: 'техника',
+  volume: 'объём',
+  frequency: 'частота',
+  specialization: 'специализация',
+  generator: 'режим',
+  bbSplit: 'BB-сплит',
+  bbLoad: 'стратегия нагрузки',
+  bbCycle: 'BB-цикл',
+  bbFocusGroup: 'фокус-группа',
+  bbAutoDeload: 'авто-делод',
+  bbVolGoal: 'цель по объёму',
+  bbDeloadType: 'тип делода',
+  bbSpecialization: 'спец-блок',
 };
 
 export interface ManualDay {
@@ -174,10 +243,21 @@ export const DELOAD_OPTIONS: { value: number; label: string }[] = [
   { value: 6, label: 'Каждые 6 нед (новичок)' },
 ];
 
-export const RIR_WAVE_PATTERNS: Record<string, { label: string; desc: string; rirByQuarter: [number, number, number, number] }> = {
+export const RIR_WAVE_PATTERNS: Record<
+  string,
+  { label: string; desc: string; rirByQuarter: [number, number, number, number] }
+> = {
   standard: { label: 'Стандартная волна', desc: '3→2→1→2 RIR по четвертям мезоцикла', rirByQuarter: [3, 2, 1, 2] },
-  aggressive: { label: 'Агрессивная волна', desc: '2→1→0→1 RIR — для опытных, быстрый прогресс', rirByQuarter: [2, 1, 0, 1] },
-  conservative: { label: 'Консервативная волна', desc: '4→3→2→3 RIR — для новичков, запас восстановления', rirByQuarter: [4, 3, 2, 3] },
+  aggressive: {
+    label: 'Агрессивная волна',
+    desc: '2→1→0→1 RIR — для опытных, быстрый прогресс',
+    rirByQuarter: [2, 1, 0, 1],
+  },
+  conservative: {
+    label: 'Консервативная волна',
+    desc: '4→3→2→3 RIR — для новичков, запас восстановления',
+    rirByQuarter: [4, 3, 2, 3],
+  },
 };
 
 export type ConstructorMode = 'macro' | 'manual';

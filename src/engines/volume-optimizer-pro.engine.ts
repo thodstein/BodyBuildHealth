@@ -16,7 +16,13 @@
 import { EXERCISE_CATALOG, getExerciseById } from '../core/exercise-catalog';
 import { ruCount, RU_APPROACHES } from './ru-plural';
 import type { Exercise } from '../core/types';
-import { getVolumeLandmarks, getAllVolumeLandmarks, normLevel, normMuscle, checkVolumeStatus } from './volume-landmarks.engine';
+import {
+  getVolumeLandmarks,
+  getAllVolumeLandmarks,
+  normLevel,
+  normMuscle,
+  checkVolumeStatus,
+} from './volume-landmarks.engine';
 import type { MuscleVolumeLandmarks, TrainingLevel } from './volume-landmarks.engine';
 import { frequencyForVolume, hardSetsCount, mvForMuscle } from './volume-canonical.engine';
 import { sraForMuscle, sraFrequencyCheck } from './volume-sra.engine';
@@ -31,7 +37,8 @@ export function deloadDepthOk(beforeSets: number, afterSets: number): { cutPct: 
   const cutPct = Math.round((1 - Math.max(0, afterSets) / beforeSets) * 100);
   const ok = cutPct >= 40 && cutPct <= 60;
   return {
-    cutPct, ok,
+    cutPct,
+    ok,
     message: ok
       ? `Делод −${cutPct}% — в каноне RP (−40…−60%)`
       : `Делод −${cutPct}% — мимо канона RP (−40…−60%): ${cutPct < 40 ? 'недожат, усталость останется' : 'пережат, растеряете форму'}`,
@@ -45,27 +52,27 @@ export function deloadDepthOk(beforeSets: number, afterSets: number): { cutPct: 
 export interface ProExerciseRow {
   id: string;
   exerciseId: string;
-  week: number;       // 1-based week in mesocycle
-  day: number;        // 1-7
-  weight: number;     // kg
+  week: number; // 1-based week in mesocycle
+  day: number; // 1-7
+  weight: number; // kg
   reps: number;
   sets: number;
-  rpe?: number;       // 5-10
+  rpe?: number; // 5-10
   oneRM?: number;
 }
 
 export interface SFRProfile {
-  stimulus: number;         // 0-100 — hypertrophic stimulus
-  localFatigue: number;     // 0-100 — local muscle fatigue
-  systemicFatigue: number;  // 0-100 — CNS/systemic cost
-  sfrRatio: number;         // stimulus / (localFatigue + systemicFatigue) — higher = better
+  stimulus: number; // 0-100 — hypertrophic stimulus
+  localFatigue: number; // 0-100 — local muscle fatigue
+  systemicFatigue: number; // 0-100 — CNS/systemic cost
+  sfrRatio: number; // stimulus / (localFatigue + systemicFatigue) — higher = better
   tier: 'S' | 'A' | 'B' | 'C'; // SFR tier
   bestFor: string;
   lengthBias?: 'lengthened' | 'mid' | 'shortened'; // длина (Maeo/Kassiano/Wolf/Strey)
-  stability?: 'supported' | 'free' | 'unstable';   // опора/направляющая
-  bracingCost?: number;     // цена распорки/пояса (0-100) — высокий bracing роняет SFR
-  goalNote?: string;        // пометка sfrForGoal
-  rirNote?: string;         // пометка applyRirToSfr
+  stability?: 'supported' | 'free' | 'unstable'; // опора/направляющая
+  bracingCost?: number; // цена распорки/пояса (0-100) — высокий bracing роняет SFR
+  goalNote?: string; // пометка sfrForGoal
+  rirNote?: string; // пометка applyRirToSfr
 }
 
 export interface MuscleVolumeProAnaly {
@@ -81,20 +88,20 @@ export interface MuscleVolumeProAnaly {
   freqVerdict: string;
   compoundSets: number;
   isolationSets: number;
-  heavySets: number;          // sets ≥85% 1RM
-  recoveryHoursEst: number;   // estimated recovery needed
-  optimalFreq: number;        // optimal sessions/week
+  heavySets: number; // sets ≥85% 1RM
+  recoveryHoursEst: number; // estimated recovery needed
+  optimalFreq: number; // optimal sessions/week
   currentFreq: number;
-  avgSFR: number;             // average SFR ratio for selected exercises
-  efficiencyScore: number;    // 0-100
+  avgSFR: number; // average SFR ratio for selected exercises
+  efficiencyScore: number; // 0-100
   actionableTips: string[];
 }
 
 export interface CNSFatigueReport {
-  totalCNSScore: number;      // weighted CNS fatigue
+  totalCNSScore: number; // weighted CNS fatigue
   heavyCompoundSets: number;
   heavyIsolationSets: number;
-  maxRecommended: number;      // before deload needed
+  maxRecommended: number; // before deload needed
   warning: string | null;
   recommendation: string;
 }
@@ -110,7 +117,15 @@ export interface RecoveryCapacityReport {
 }
 
 export interface VolumeProgressionPlan {
-  weeks: { weekIndex: number; phase: string; phaseRu: string; targetTotalSets: number; intensityZone: string; rirTarget: number; setsByMuscle: Record<string, number>; }[];
+  weeks: {
+    weekIndex: number;
+    phase: string;
+    phaseRu: string;
+    targetTotalSets: number;
+    intensityZone: string;
+    rirTarget: number;
+    setsByMuscle: Record<string, number>;
+  }[];
   totalWeeks: number;
   progressionModel: string;
 }
@@ -131,7 +146,7 @@ export interface ExerciseSwapRec {
   currentExerciseId: string;
   currentName: string;
   currentSFR: number;
-  betterOptions: { exerciseId: string; name: string; sfr: number; muscleMatch: number; reason: string; }[];
+  betterOptions: { exerciseId: string; name: string; sfr: number; muscleMatch: number; reason: string }[];
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -146,83 +161,503 @@ export interface ExerciseSwapRec {
  */
 const SFR_DB: Record<string, SFRProfile> = {
   // ── Грудь ──
-  bench_bar:       { stimulus: 85, localFatigue: 55, systemicFatigue: 60, sfrRatio: 0, tier: 'B', bestFor: 'Сила + масса груди/трицепса' },
-  bench_db:        { stimulus: 90, localFatigue: 45, systemicFatigue: 35, sfrRatio: 0, tier: 'A', bestFor: 'Масса груди, ROM, баланс' },
-  incline_bar:     { stimulus: 80, localFatigue: 50, systemicFatigue: 50, sfrRatio: 0, tier: 'B', bestFor: 'Верх груди, сила' },
-  incline_db:      { stimulus: 88, localFatigue: 40, systemicFatigue: 30, sfrRatio: 0, tier: 'A', bestFor: 'Верх груди, масса' },
-  dips_chest:      { stimulus: 82, localFatigue: 60, systemicFatigue: 50, sfrRatio: 0, tier: 'B', bestFor: 'Низ груди, трицепс' },
-  fly_db:          { stimulus: 65, localFatigue: 30, systemicFatigue: 10, sfrRatio: 0, tier: 'A', bestFor: 'Растяжение груди, изоляция' },
-  cable_fly:       { stimulus: 70, localFatigue: 25, systemicFatigue: 5,  sfrRatio: 0, tier: 'S', bestFor: 'Пиковое сокращение, пампинг' },
-  pec_deck:        { stimulus: 65, localFatigue: 25, systemicFatigue: 5,  sfrRatio: 0, tier: 'S', bestFor: 'Безопасная изоляция груди' },
+  bench_bar: {
+    stimulus: 85,
+    localFatigue: 55,
+    systemicFatigue: 60,
+    sfrRatio: 0,
+    tier: 'B',
+    bestFor: 'Сила + масса груди/трицепса',
+  },
+  bench_db: {
+    stimulus: 90,
+    localFatigue: 45,
+    systemicFatigue: 35,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Масса груди, ROM, баланс',
+  },
+  incline_bar: {
+    stimulus: 80,
+    localFatigue: 50,
+    systemicFatigue: 50,
+    sfrRatio: 0,
+    tier: 'B',
+    bestFor: 'Верх груди, сила',
+  },
+  incline_db: {
+    stimulus: 88,
+    localFatigue: 40,
+    systemicFatigue: 30,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Верх груди, масса',
+  },
+  dips_chest: {
+    stimulus: 82,
+    localFatigue: 60,
+    systemicFatigue: 50,
+    sfrRatio: 0,
+    tier: 'B',
+    bestFor: 'Низ груди, трицепс',
+  },
+  fly_db: {
+    stimulus: 65,
+    localFatigue: 30,
+    systemicFatigue: 10,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Растяжение груди, изоляция',
+  },
+  cable_fly: {
+    stimulus: 70,
+    localFatigue: 25,
+    systemicFatigue: 5,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Пиковое сокращение, пампинг',
+  },
+  pec_deck: {
+    stimulus: 65,
+    localFatigue: 25,
+    systemicFatigue: 5,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Безопасная изоляция груди',
+  },
 
   // ── Спина ──
-  deadlift:        { stimulus: 70, localFatigue: 60, systemicFatigue: 95, sfrRatio: 0, tier: 'C', bestFor: 'Общая сила, задняя цепь' },
-  pullup:          { stimulus: 90, localFatigue: 55, systemicFatigue: 45, sfrRatio: 0, tier: 'A', bestFor: 'Ширина спины, V-образ' },
-  pulldown:        { stimulus: 82, localFatigue: 35, systemicFatigue: 15, sfrRatio: 0, tier: 'A', bestFor: 'Широчайшие, объём' },
-  row_bar:         { stimulus: 85, localFatigue: 60, systemicFatigue: 50, sfrRatio: 0, tier: 'B', bestFor: 'Толщина спины, сила' },
-  row_db:          { stimulus: 80, localFatigue: 35, systemicFatigue: 20, sfrRatio: 0, tier: 'A', bestFor: 'Односторонняя, толщина' },
-  seated_row:      { stimulus: 78, localFatigue: 30, systemicFatigue: 15, sfrRatio: 0, tier: 'A', bestFor: 'Центр спины, объём' },
-  face_pull:       { stimulus: 55, localFatigue: 20, systemicFatigue: 5,  sfrRatio: 0, tier: 'S', bestFor: 'Здоровье плеч, задняя дельта' },
-  straight_pull:   { stimulus: 60, localFatigue: 25, systemicFatigue: 10, sfrRatio: 0, tier: 'A', bestFor: 'Изоляция широчайших' },
+  deadlift: {
+    stimulus: 70,
+    localFatigue: 60,
+    systemicFatigue: 95,
+    sfrRatio: 0,
+    tier: 'C',
+    bestFor: 'Общая сила, задняя цепь',
+  },
+  pullup: {
+    stimulus: 90,
+    localFatigue: 55,
+    systemicFatigue: 45,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Ширина спины, V-образ',
+  },
+  pulldown: {
+    stimulus: 82,
+    localFatigue: 35,
+    systemicFatigue: 15,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Широчайшие, объём',
+  },
+  row_bar: {
+    stimulus: 85,
+    localFatigue: 60,
+    systemicFatigue: 50,
+    sfrRatio: 0,
+    tier: 'B',
+    bestFor: 'Толщина спины, сила',
+  },
+  row_db: {
+    stimulus: 80,
+    localFatigue: 35,
+    systemicFatigue: 20,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Односторонняя, толщина',
+  },
+  seated_row: {
+    stimulus: 78,
+    localFatigue: 30,
+    systemicFatigue: 15,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Центр спины, объём',
+  },
+  face_pull: {
+    stimulus: 55,
+    localFatigue: 20,
+    systemicFatigue: 5,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Здоровье плеч, задняя дельта',
+  },
+  straight_pull: {
+    stimulus: 60,
+    localFatigue: 25,
+    systemicFatigue: 10,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Изоляция широчайших',
+  },
 
   // ── Ноги ──
-  squat:           { stimulus: 95, localFatigue: 75, systemicFatigue: 90, sfrRatio: 0, tier: 'C', bestFor: 'Масса ног, сила, гормон' },
-  front_squat:     { stimulus: 88, localFatigue: 65, systemicFatigue: 70, sfrRatio: 0, tier: 'B', bestFor: 'Квадрицепсы, кор' },
-  hack_squat:      { stimulus: 85, localFatigue: 55, systemicFatigue: 35, sfrRatio: 0, tier: 'A', bestFor: 'Квадрицепсы, безопасно' },
-  leg_press:       { stimulus: 82, localFatigue: 50, systemicFatigue: 25, sfrRatio: 0, tier: 'A', bestFor: 'Масса ног, безопасно' },
-  rdl:             { stimulus: 85, localFatigue: 55, systemicFatigue: 45, sfrRatio: 0, tier: 'A', bestFor: 'Задняя цепь, бицепс бедра' },
-  lunge:           { stimulus: 75, localFatigue: 60, systemicFatigue: 50, sfrRatio: 0, tier: 'B', bestFor: 'Баланс, ягодицы, квадры' },
-  bulgarian_split: { stimulus: 80, localFatigue: 65, systemicFatigue: 45, sfrRatio: 0, tier: 'B', bestFor: 'Односторонняя, квадры' },
-  leg_ext:         { stimulus: 60, localFatigue: 35, systemicFatigue: 5,  sfrRatio: 0, tier: 'S', bestFor: 'Изоляция квадрицепсов' },
-  leg_curl:        { stimulus: 60, localFatigue: 30, systemicFatigue: 5,  sfrRatio: 0, tier: 'S', bestFor: 'Изоляция бицепса бедра' },
-  hip_thrust:      { stimulus: 78, localFatigue: 40, systemicFatigue: 25, sfrRatio: 0, tier: 'A', bestFor: 'Ягодицы, сила' },
-  calf_raise:      { stimulus: 45, localFatigue: 35, systemicFatigue: 5,  sfrRatio: 0, tier: 'A', bestFor: 'Икры, выносливость' },
+  squat: {
+    stimulus: 95,
+    localFatigue: 75,
+    systemicFatigue: 90,
+    sfrRatio: 0,
+    tier: 'C',
+    bestFor: 'Масса ног, сила, гормон',
+  },
+  front_squat: {
+    stimulus: 88,
+    localFatigue: 65,
+    systemicFatigue: 70,
+    sfrRatio: 0,
+    tier: 'B',
+    bestFor: 'Квадрицепсы, кор',
+  },
+  hack_squat: {
+    stimulus: 85,
+    localFatigue: 55,
+    systemicFatigue: 35,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Квадрицепсы, безопасно',
+  },
+  leg_press: {
+    stimulus: 82,
+    localFatigue: 50,
+    systemicFatigue: 25,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Масса ног, безопасно',
+  },
+  rdl: {
+    stimulus: 85,
+    localFatigue: 55,
+    systemicFatigue: 45,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Задняя цепь, бицепс бедра',
+  },
+  lunge: {
+    stimulus: 75,
+    localFatigue: 60,
+    systemicFatigue: 50,
+    sfrRatio: 0,
+    tier: 'B',
+    bestFor: 'Баланс, ягодицы, квадры',
+  },
+  bulgarian_split: {
+    stimulus: 80,
+    localFatigue: 65,
+    systemicFatigue: 45,
+    sfrRatio: 0,
+    tier: 'B',
+    bestFor: 'Односторонняя, квадры',
+  },
+  leg_ext: {
+    stimulus: 60,
+    localFatigue: 35,
+    systemicFatigue: 5,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Изоляция квадрицепсов',
+  },
+  leg_curl: {
+    stimulus: 60,
+    localFatigue: 30,
+    systemicFatigue: 5,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Изоляция бицепса бедра',
+  },
+  hip_thrust: { stimulus: 78, localFatigue: 40, systemicFatigue: 25, sfrRatio: 0, tier: 'A', bestFor: 'Ягодицы, сила' },
+  calf_raise: {
+    stimulus: 45,
+    localFatigue: 35,
+    systemicFatigue: 5,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Икры, выносливость',
+  },
 
   // ── Плечи ──
-  ohp:             { stimulus: 82, localFatigue: 55, systemicFatigue: 55, sfrRatio: 0, tier: 'B', bestFor: 'Сила плеч, трицепс' },
-  lateral_raise:   { stimulus: 65, localFatigue: 25, systemicFatigue: 5,  sfrRatio: 0, tier: 'S', bestFor: 'Ширина плеч, средняя дельта' },
-  rear_delt_fly:   { stimulus: 55, localFatigue: 20, systemicFatigue: 5,  sfrRatio: 0, tier: 'S', bestFor: 'Задняя дельта, осанка' },
-  upright_row:     { stimulus: 60, localFatigue: 35, systemicFatigue: 25, sfrRatio: 0, tier: 'B', bestFor: 'Трапеции, средняя дельта' },
+  ohp: { stimulus: 82, localFatigue: 55, systemicFatigue: 55, sfrRatio: 0, tier: 'B', bestFor: 'Сила плеч, трицепс' },
+  lateral_raise: {
+    stimulus: 65,
+    localFatigue: 25,
+    systemicFatigue: 5,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Ширина плеч, средняя дельта',
+  },
+  rear_delt_fly: {
+    stimulus: 55,
+    localFatigue: 20,
+    systemicFatigue: 5,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Задняя дельта, осанка',
+  },
+  upright_row: {
+    stimulus: 60,
+    localFatigue: 35,
+    systemicFatigue: 25,
+    sfrRatio: 0,
+    tier: 'B',
+    bestFor: 'Трапеции, средняя дельта',
+  },
 
   // ── Руки ──
-  barbell_curl:    { stimulus: 65, localFatigue: 35, systemicFatigue: 15, sfrRatio: 0, tier: 'A', bestFor: 'Бицепс, сила' },
-  db_curl:         { stimulus: 62, localFatigue: 25, systemicFatigue: 5,  sfrRatio: 0, tier: 'S', bestFor: 'Бицепс, баланс' },
-  hammer_curl:     { stimulus: 55, localFatigue: 25, systemicFatigue: 5,  sfrRatio: 0, tier: 'A', bestFor: 'Брахиалис, предплечья' },
-  preacher_curl:   { stimulus: 68, localFatigue: 40, systemicFatigue: 10, sfrRatio: 0, tier: 'A', bestFor: 'Пик бицепса, изоляция' },
-  cgbp:            { stimulus: 78, localFatigue: 45, systemicFatigue: 35, sfrRatio: 0, tier: 'B', bestFor: 'Трицепс, сила' },
-  pushdown:        { stimulus: 60, localFatigue: 25, systemicFatigue: 5,  sfrRatio: 0, tier: 'S', bestFor: 'Трицепс, изоляция' },
-  overhead_ext:    { stimulus: 65, localFatigue: 30, systemicFatigue: 10, sfrRatio: 0, tier: 'A', bestFor: 'Длинная головка трицепса' },
+  barbell_curl: {
+    stimulus: 65,
+    localFatigue: 35,
+    systemicFatigue: 15,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Бицепс, сила',
+  },
+  db_curl: { stimulus: 62, localFatigue: 25, systemicFatigue: 5, sfrRatio: 0, tier: 'S', bestFor: 'Бицепс, баланс' },
+  hammer_curl: {
+    stimulus: 55,
+    localFatigue: 25,
+    systemicFatigue: 5,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Брахиалис, предплечья',
+  },
+  preacher_curl: {
+    stimulus: 68,
+    localFatigue: 40,
+    systemicFatigue: 10,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Пик бицепса, изоляция',
+  },
+  cgbp: { stimulus: 78, localFatigue: 45, systemicFatigue: 35, sfrRatio: 0, tier: 'B', bestFor: 'Трицепс, сила' },
+  pushdown: {
+    stimulus: 60,
+    localFatigue: 25,
+    systemicFatigue: 5,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Трицепс, изоляция',
+  },
+  overhead_ext: {
+    stimulus: 65,
+    localFatigue: 30,
+    systemicFatigue: 10,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Длинная головка трицепса',
+  },
 
   // ── P5: вторая волна — машины/кабели/унилатерал (высокий SFR за счёт опоры) ──
-  machine_press:   { stimulus: 85, localFatigue: 35, systemicFatigue: 15, sfrRatio: 0, tier: 'A', bestFor: 'Грудь, объём без распорки' },
-  smith_bench:     { stimulus: 84, localFatigue: 40, systemicFatigue: 25, sfrRatio: 0, tier: 'A', bestFor: 'Грудь, стабильный жим' },
-  pushup:          { stimulus: 70, localFatigue: 30, systemicFatigue: 15, sfrRatio: 0, tier: 'A', bestFor: 'Грудь, свой вес' },
-  chest_supported_row: { stimulus: 86, localFatigue: 35, systemicFatigue: 15, sfrRatio: 0, tier: 'S', bestFor: 'Толщина спины без поясницы' },
-  seal_row:        { stimulus: 84, localFatigue: 35, systemicFatigue: 20, sfrRatio: 0, tier: 'S', bestFor: 'Спина лёжа, строгая техника' },
-  cable_row:       { stimulus: 80, localFatigue: 30, systemicFatigue: 12, sfrRatio: 0, tier: 'S', bestFor: 'Центр спины, пиковое сокращение' },
-  tbar_row:        { stimulus: 83, localFatigue: 55, systemicFatigue: 40, sfrRatio: 0, tier: 'B', bestFor: 'Толщина спины, сила' },
-  pullover:        { stimulus: 68, localFatigue: 28, systemicFatigue: 10, sfrRatio: 0, tier: 'S', bestFor: 'Широчайшие на длине' },
-  hyperext:        { stimulus: 60, localFatigue: 30, systemicFatigue: 20, sfrRatio: 0, tier: 'A', bestFor: 'Разгибатели, ягодицы' },
-  belt_squat:      { stimulus: 88, localFatigue: 50, systemicFatigue: 20, sfrRatio: 0, tier: 'S', bestFor: 'Квадрицепсы без осевой' },
-  pendulum_squat:  { stimulus: 90, localFatigue: 55, systemicFatigue: 25, sfrRatio: 0, tier: 'A', bestFor: 'Квадрицепсы на длине' },
-  sissy_squat:     { stimulus: 72, localFatigue: 40, systemicFatigue: 10, sfrRatio: 0, tier: 'A', bestFor: 'Квадрицепсы на длине, свой вес' },
-  step_up:         { stimulus: 70, localFatigue: 50, systemicFatigue: 30, sfrRatio: 0, tier: 'B', bestFor: 'Ягодицы/квадры, баланс' },
-  glute_bridge:    { stimulus: 70, localFatigue: 35, systemicFatigue: 15, sfrRatio: 0, tier: 'A', bestFor: 'Ягодицы на длине' },
-  lying_leg_curl:  { stimulus: 66, localFatigue: 28, systemicFatigue: 8,  sfrRatio: 0, tier: 'S', bestFor: 'Бицепс бедра, изоляция' },
-  seated_leg_curl: { stimulus: 70, localFatigue: 30, systemicFatigue: 8,  sfrRatio: 0, tier: 'S', bestFor: 'Бицепс бедра на длине (Maeo)' },
-  standing_calf:   { stimulus: 50, localFatigue: 30, systemicFatigue: 5,  sfrRatio: 0, tier: 'A', bestFor: 'Икры на длине (Kassiano)' },
-  seated_calf:     { stimulus: 52, localFatigue: 30, systemicFatigue: 5,  sfrRatio: 0, tier: 'A', bestFor: 'Камбаловидная' },
-  machine_shoulder_press: { stimulus: 80, localFatigue: 35, systemicFatigue: 20, sfrRatio: 0, tier: 'A', bestFor: 'Плечи, стабильный жим' },
-  cable_lateral:   { stimulus: 68, localFatigue: 22, systemicFatigue: 5,  sfrRatio: 0, tier: 'S', bestFor: 'Средняя дельта, постоянное напряжение' },
-  arnold_press:    { stimulus: 76, localFatigue: 40, systemicFatigue: 30, sfrRatio: 0, tier: 'B', bestFor: 'Все пучки, ротация' },
-  shrug:           { stimulus: 55, localFatigue: 25, systemicFatigue: 10, sfrRatio: 0, tier: 'A', bestFor: 'Трапеции' },
-  incline_curl:    { stimulus: 70, localFatigue: 30, systemicFatigue: 8,  sfrRatio: 0, tier: 'S', bestFor: 'Бицепс на длине' },
-  cable_curl:      { stimulus: 66, localFatigue: 24, systemicFatigue: 6,  sfrRatio: 0, tier: 'S', bestFor: 'Бицепс, постоянное напряжение' },
-  skullcrusher:    { stimulus: 68, localFatigue: 32, systemicFatigue: 12, sfrRatio: 0, tier: 'A', bestFor: 'Трицепс на длине' },
-  concentration_curl: { stimulus: 62, localFatigue: 22, systemicFatigue: 5, sfrRatio: 0, tier: 'S', bestFor: 'Пик бицепса, опора' },
-  reverse_curl:    { stimulus: 52, localFatigue: 28, systemicFatigue: 8,  sfrRatio: 0, tier: 'A', bestFor: 'Брахиорадиалис, предплечья' },
-  hanging_leg_raise: { stimulus: 55, localFatigue: 30, systemicFatigue: 15, sfrRatio: 0, tier: 'A', bestFor: 'Пресс, свой вес' },
-  cable_crunch:    { stimulus: 58, localFatigue: 28, systemicFatigue: 8,  sfrRatio: 0, tier: 'A', bestFor: 'Пресс с отягощением' },
+  machine_press: {
+    stimulus: 85,
+    localFatigue: 35,
+    systemicFatigue: 15,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Грудь, объём без распорки',
+  },
+  smith_bench: {
+    stimulus: 84,
+    localFatigue: 40,
+    systemicFatigue: 25,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Грудь, стабильный жим',
+  },
+  pushup: { stimulus: 70, localFatigue: 30, systemicFatigue: 15, sfrRatio: 0, tier: 'A', bestFor: 'Грудь, свой вес' },
+  chest_supported_row: {
+    stimulus: 86,
+    localFatigue: 35,
+    systemicFatigue: 15,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Толщина спины без поясницы',
+  },
+  seal_row: {
+    stimulus: 84,
+    localFatigue: 35,
+    systemicFatigue: 20,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Спина лёжа, строгая техника',
+  },
+  cable_row: {
+    stimulus: 80,
+    localFatigue: 30,
+    systemicFatigue: 12,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Центр спины, пиковое сокращение',
+  },
+  tbar_row: {
+    stimulus: 83,
+    localFatigue: 55,
+    systemicFatigue: 40,
+    sfrRatio: 0,
+    tier: 'B',
+    bestFor: 'Толщина спины, сила',
+  },
+  pullover: {
+    stimulus: 68,
+    localFatigue: 28,
+    systemicFatigue: 10,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Широчайшие на длине',
+  },
+  hyperext: {
+    stimulus: 60,
+    localFatigue: 30,
+    systemicFatigue: 20,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Разгибатели, ягодицы',
+  },
+  belt_squat: {
+    stimulus: 88,
+    localFatigue: 50,
+    systemicFatigue: 20,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Квадрицепсы без осевой',
+  },
+  pendulum_squat: {
+    stimulus: 90,
+    localFatigue: 55,
+    systemicFatigue: 25,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Квадрицепсы на длине',
+  },
+  sissy_squat: {
+    stimulus: 72,
+    localFatigue: 40,
+    systemicFatigue: 10,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Квадрицепсы на длине, свой вес',
+  },
+  step_up: {
+    stimulus: 70,
+    localFatigue: 50,
+    systemicFatigue: 30,
+    sfrRatio: 0,
+    tier: 'B',
+    bestFor: 'Ягодицы/квадры, баланс',
+  },
+  glute_bridge: {
+    stimulus: 70,
+    localFatigue: 35,
+    systemicFatigue: 15,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Ягодицы на длине',
+  },
+  lying_leg_curl: {
+    stimulus: 66,
+    localFatigue: 28,
+    systemicFatigue: 8,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Бицепс бедра, изоляция',
+  },
+  seated_leg_curl: {
+    stimulus: 70,
+    localFatigue: 30,
+    systemicFatigue: 8,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Бицепс бедра на длине (Maeo)',
+  },
+  standing_calf: {
+    stimulus: 50,
+    localFatigue: 30,
+    systemicFatigue: 5,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Икры на длине (Kassiano)',
+  },
+  seated_calf: { stimulus: 52, localFatigue: 30, systemicFatigue: 5, sfrRatio: 0, tier: 'A', bestFor: 'Камбаловидная' },
+  machine_shoulder_press: {
+    stimulus: 80,
+    localFatigue: 35,
+    systemicFatigue: 20,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Плечи, стабильный жим',
+  },
+  cable_lateral: {
+    stimulus: 68,
+    localFatigue: 22,
+    systemicFatigue: 5,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Средняя дельта, постоянное напряжение',
+  },
+  arnold_press: {
+    stimulus: 76,
+    localFatigue: 40,
+    systemicFatigue: 30,
+    sfrRatio: 0,
+    tier: 'B',
+    bestFor: 'Все пучки, ротация',
+  },
+  shrug: { stimulus: 55, localFatigue: 25, systemicFatigue: 10, sfrRatio: 0, tier: 'A', bestFor: 'Трапеции' },
+  incline_curl: {
+    stimulus: 70,
+    localFatigue: 30,
+    systemicFatigue: 8,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Бицепс на длине',
+  },
+  cable_curl: {
+    stimulus: 66,
+    localFatigue: 24,
+    systemicFatigue: 6,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Бицепс, постоянное напряжение',
+  },
+  skullcrusher: {
+    stimulus: 68,
+    localFatigue: 32,
+    systemicFatigue: 12,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Трицепс на длине',
+  },
+  concentration_curl: {
+    stimulus: 62,
+    localFatigue: 22,
+    systemicFatigue: 5,
+    sfrRatio: 0,
+    tier: 'S',
+    bestFor: 'Пик бицепса, опора',
+  },
+  reverse_curl: {
+    stimulus: 52,
+    localFatigue: 28,
+    systemicFatigue: 8,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Брахиорадиалис, предплечья',
+  },
+  hanging_leg_raise: {
+    stimulus: 55,
+    localFatigue: 30,
+    systemicFatigue: 15,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Пресс, свой вес',
+  },
+  cable_crunch: {
+    stimulus: 58,
+    localFatigue: 28,
+    systemicFatigue: 8,
+    sfrRatio: 0,
+    tier: 'A',
+    bestFor: 'Пресс с отягощением',
+  },
 };
 
 // Calculate SFR ratios
@@ -233,20 +668,75 @@ for (const key of Object.keys(SFR_DB)) {
 
 // ── P5: мета-флаги SFR (длина/стабильность/bracing) ──
 const LENGTHENED_KEYS = new Set([
-  'incline_db', 'fly_db', 'cable_fly', 'rdl', 'incline_curl', 'cable_curl', 'overhead_ext',
-  'skullcrusher', 'seated_leg_curl', 'pullover', 'glute_bridge', 'pendulum_squat', 'sissy_squat',
-  'cable_lateral', 'hip_thrust', 'bulgarian_split', 'lunge', 'standing_calf',
+  'incline_db',
+  'fly_db',
+  'cable_fly',
+  'rdl',
+  'incline_curl',
+  'cable_curl',
+  'overhead_ext',
+  'skullcrusher',
+  'seated_leg_curl',
+  'pullover',
+  'glute_bridge',
+  'pendulum_squat',
+  'sissy_squat',
+  'cable_lateral',
+  'hip_thrust',
+  'bulgarian_split',
+  'lunge',
+  'standing_calf',
 ]);
 const SHORTENED_KEYS = new Set([
-  'preacher_curl', 'concentration_curl', 'leg_ext', 'pushdown', 'pec_deck', 'shrug', 'seated_calf', 'hammer_curl',
+  'preacher_curl',
+  'concentration_curl',
+  'leg_ext',
+  'pushdown',
+  'pec_deck',
+  'shrug',
+  'seated_calf',
+  'hammer_curl',
 ]);
 const SUPPORTED_KEYS = new Set([
-  'cable_fly', 'pec_deck', 'seated_row', 'cable_row', 'chest_supported_row', 'seal_row', 'face_pull',
-  'straight_pull', 'hack_squat', 'leg_press', 'leg_ext', 'leg_curl', 'lying_leg_curl', 'seated_leg_curl',
-  'hip_thrust', 'glute_bridge', 'calf_raise', 'standing_calf', 'seated_calf', 'lateral_raise', 'cable_lateral',
-  'rear_delt_fly', 'machine_press', 'smith_bench', 'machine_shoulder_press', 'belt_squat', 'pendulum_squat',
-  'db_curl', 'cable_curl', 'incline_curl', 'concentration_curl', 'preacher_curl', 'pushdown', 'overhead_ext',
-  'skullcrusher', 'pullover', 'cable_crunch', 'pec_deck', 'fly_db',
+  'cable_fly',
+  'pec_deck',
+  'seated_row',
+  'cable_row',
+  'chest_supported_row',
+  'seal_row',
+  'face_pull',
+  'straight_pull',
+  'hack_squat',
+  'leg_press',
+  'leg_ext',
+  'leg_curl',
+  'lying_leg_curl',
+  'seated_leg_curl',
+  'hip_thrust',
+  'glute_bridge',
+  'calf_raise',
+  'standing_calf',
+  'seated_calf',
+  'lateral_raise',
+  'cable_lateral',
+  'rear_delt_fly',
+  'machine_press',
+  'smith_bench',
+  'machine_shoulder_press',
+  'belt_squat',
+  'pendulum_squat',
+  'db_curl',
+  'cable_curl',
+  'incline_curl',
+  'concentration_curl',
+  'preacher_curl',
+  'pushdown',
+  'overhead_ext',
+  'skullcrusher',
+  'pullover',
+  'cable_crunch',
+  'pec_deck',
+  'fly_db',
 ]);
 const UNSTABLE_KEYS = new Set(['bulgarian_split', 'lunge', 'step_up', 'sissy_squat', 'pushup']);
 
@@ -300,7 +790,15 @@ export function applyRirToSfr(profile: SFRProfile, rpe?: number): SFRProfile {
 }
 
 // Новичкам не предлагаем технически сложные/высоко-травматичные паттерны.
-const BEGINNER_UNSAFE_KEYS = new Set(['deadlift', 'squat', 'front_squat', 'sissy_squat', 'bulgarian_split', 'upright_row', 'tbar_row']);
+const BEGINNER_UNSAFE_KEYS = new Set([
+  'deadlift',
+  'squat',
+  'front_squat',
+  'sissy_squat',
+  'bulgarian_split',
+  'upright_row',
+  'tbar_row',
+]);
 
 // Exact exercise ID match or fuzzy match from catalog
 function resolveExerciseId(rawId: string): string | null {
@@ -314,58 +812,75 @@ function resolveExerciseId(rawId: string): string | null {
 
   // Fuzzy match by name keyword
   const keywords: Record<string, string[]> = {
-    'squat': ['squat', 'присед'], 'front_squat': ['front', 'фронт'],
-    'hack_squat': ['hack', 'гакк'], 'leg_press': ['leg_press', 'жим ногами'],
-    'bench_bar': ['жим штанги', 'bench_bar', 'жим лёжа'], 'bench_db': ['жим гантелей лёжа', 'bench_db'],
-    'incline_bar': ['наклон', 'incline_bar'], 'incline_db': ['наклон', 'incline_db'],
-    'dips_chest': ['брусь', 'dips_chest'], 'fly_db': ['разводка', 'fly_db'],
-    'cable_fly': ['кроссовер', 'сведение', 'cable_fly'], 'pec_deck': ['butterfly', 'pec_deck'],
-    'deadlift': ['тяга становая', 'deadlift'], 'pullup': ['подтягивани', 'pullup'],
-    'pulldown': ['тяга верхнего', 'pulldown'], 'row_bar': ['тяга штанги', 'row_bar'],
-    'row_db': ['тяга гантели', 'row_db'], 'seated_row': ['тяга горизонтального', 'seated_row'],
-    'face_pull': ['face_pull', 'к лицу'], 'rdl': ['румынск', 'rdl'],
-    'lunge': ['выпад', 'lunge'], 'bulgarian_split': ['болгарск', 'bulgarian'],
-    'leg_ext': ['разгибани', 'leg_ext'], 'leg_curl': ['сгибани', 'leg_curl'],
-    'hip_thrust': ['ягодичный', 'hip_thrust'], 'calf_raise': ['икро', 'calf_raise'],
-    'ohp': ['жим над головой', 'ohp', 'армейский'], 'lateral_raise': ['махи', 'lateral_raise'],
-    'rear_delt_fly': ['задн', 'rear_delt'], 'barbell_curl': ['сгибание рук со штангой', 'barbell_curl'],
-    'db_curl': ['сгибание гантел', 'db_curl'], 'hammer_curl': ['молот', 'hammer_curl'],
-    'preacher_curl': ['скамья скотта', 'preacher_curl'],
-    'cgbp': ['узким хватом', 'cgbp'], 'pushdown': ['разгибани', 'pushdown', 'трицепс блок'],
-    'overhead_ext': ['французский', 'overhead'],
-    'machine_press': ['тренажер', 'тренажёр', 'хаммер', 'machine_press', 'чест-пресс'],
-    'smith_bench': ['смита', 'smith'],
-    'pushup': ['отжимания от пола', 'pushup', 'push-up'],
-    'chest_supported_row': ['с упором', 'chest_supported'],
-    'seal_row': ['seal', 'лежа на скамье'],
-    'cable_row': ['горизонтального блока', 'cable_row', 'нижнего блока'],
-    'tbar_row': ['т-гриф', 'т-тяга', 'tbar', 't-bar'],
-    'pullover': ['пуловер', 'pullover'],
-    'hyperext': ['гиперэкстенз', 'hyperext'],
-    'belt_squat': ['belt', 'поясной присед'],
-    'pendulum_squat': ['маятник', 'pendulum'],
-    'sissy_squat': ['сисси', 'sissy'],
-    'step_up': ['зашагивани', 'step_up', 'степ-ап'],
-    'glute_bridge': ['ягодичный мост', 'glute_bridge'],
-    'lying_leg_curl': ['сгибание ног лежа', 'lying'],
-    'seated_leg_curl': ['сгибание ног сидя', 'seated_leg'],
-    'standing_calf': ['икры стоя', 'голень стоя'],
-    'seated_calf': ['икры сидя', 'голень сидя'],
-    'machine_shoulder_press': ['плечевой тренажер', 'дельт-машина'],
-    'cable_lateral': ['отведение в кроссовере', 'cable_lateral'],
-    'arnold_press': ['арнольд', 'arnold'],
-    'shrug': ['шраги', 'shrug'],
-    'incline_curl': ['наклонной скамье', 'incline_curl'],
-    'cable_curl': ['кроссовер', 'cable_curl', 'сгибание в блоке'],
-    'skullcrusher': ['skull', 'черепа'],
-    'concentration_curl': ['концентрирован', 'concentration'],
-    'reverse_curl': ['обратным хватом', 'reverse_curl'],
-    'hanging_leg_raise': ['подъем ног в висе', 'hanging_leg'],
-    'cable_crunch': ['скручивания в блоке', 'cable_crunch'],
+    squat: ['squat', 'присед'],
+    front_squat: ['front', 'фронт'],
+    hack_squat: ['hack', 'гакк'],
+    leg_press: ['leg_press', 'жим ногами'],
+    bench_bar: ['жим штанги', 'bench_bar', 'жим лёжа'],
+    bench_db: ['жим гантелей лёжа', 'bench_db'],
+    incline_bar: ['наклон', 'incline_bar'],
+    incline_db: ['наклон', 'incline_db'],
+    dips_chest: ['брусь', 'dips_chest'],
+    fly_db: ['разводка', 'fly_db'],
+    cable_fly: ['кроссовер', 'сведение', 'cable_fly'],
+    pec_deck: ['butterfly', 'pec_deck'],
+    deadlift: ['тяга становая', 'deadlift'],
+    pullup: ['подтягивани', 'pullup'],
+    pulldown: ['тяга верхнего', 'pulldown'],
+    row_bar: ['тяга штанги', 'row_bar'],
+    row_db: ['тяга гантели', 'row_db'],
+    seated_row: ['тяга горизонтального', 'seated_row'],
+    face_pull: ['face_pull', 'к лицу'],
+    rdl: ['румынск', 'rdl'],
+    lunge: ['выпад', 'lunge'],
+    bulgarian_split: ['болгарск', 'bulgarian'],
+    leg_ext: ['разгибани', 'leg_ext'],
+    leg_curl: ['сгибани', 'leg_curl'],
+    hip_thrust: ['ягодичный', 'hip_thrust'],
+    calf_raise: ['икро', 'calf_raise'],
+    ohp: ['жим над головой', 'ohp', 'армейский'],
+    lateral_raise: ['махи', 'lateral_raise'],
+    rear_delt_fly: ['задн', 'rear_delt'],
+    barbell_curl: ['сгибание рук со штангой', 'barbell_curl'],
+    db_curl: ['сгибание гантел', 'db_curl'],
+    hammer_curl: ['молот', 'hammer_curl'],
+    preacher_curl: ['скамья скотта', 'preacher_curl'],
+    cgbp: ['узким хватом', 'cgbp'],
+    pushdown: ['разгибани', 'pushdown', 'трицепс блок'],
+    overhead_ext: ['французский', 'overhead'],
+    machine_press: ['тренажер', 'тренажёр', 'хаммер', 'machine_press', 'чест-пресс'],
+    smith_bench: ['смита', 'smith'],
+    pushup: ['отжимания от пола', 'pushup', 'push-up'],
+    chest_supported_row: ['с упором', 'chest_supported'],
+    seal_row: ['seal', 'лежа на скамье'],
+    cable_row: ['горизонтального блока', 'cable_row', 'нижнего блока'],
+    tbar_row: ['т-гриф', 'т-тяга', 'tbar', 't-bar'],
+    pullover: ['пуловер', 'pullover'],
+    hyperext: ['гиперэкстенз', 'hyperext'],
+    belt_squat: ['belt', 'поясной присед'],
+    pendulum_squat: ['маятник', 'pendulum'],
+    sissy_squat: ['сисси', 'sissy'],
+    step_up: ['зашагивани', 'step_up', 'степ-ап'],
+    glute_bridge: ['ягодичный мост', 'glute_bridge'],
+    lying_leg_curl: ['сгибание ног лежа', 'lying'],
+    seated_leg_curl: ['сгибание ног сидя', 'seated_leg'],
+    standing_calf: ['икры стоя', 'голень стоя'],
+    seated_calf: ['икры сидя', 'голень сидя'],
+    machine_shoulder_press: ['плечевой тренажер', 'дельт-машина'],
+    cable_lateral: ['отведение в кроссовере', 'cable_lateral'],
+    arnold_press: ['арнольд', 'arnold'],
+    shrug: ['шраги', 'shrug'],
+    incline_curl: ['наклонной скамье', 'incline_curl'],
+    cable_curl: ['кроссовер', 'cable_curl', 'сгибание в блоке'],
+    skullcrusher: ['skull', 'черепа'],
+    concentration_curl: ['концентрирован', 'concentration'],
+    reverse_curl: ['обратным хватом', 'reverse_curl'],
+    hanging_leg_raise: ['подъем ног в висе', 'hanging_leg'],
+    cable_crunch: ['скручивания в блоке', 'cable_crunch'],
   };
 
   for (const [sfrKey, kwds] of Object.entries(keywords)) {
-    if (kwds.some(k => name.includes(k))) return sfrKey;
+    if (kwds.some((k) => name.includes(k))) return sfrKey;
   }
 
   // Fallback: use group-based generic SFR
@@ -396,13 +911,25 @@ export function getSFRProfile(exerciseId: string): SFRProfile | null {
 // ═══════════════════════════════════════════════════════════════════════════
 
 const MUSCLE_RU: Record<string, string> = {
-  chest: 'Грудь', back: 'Спина', legs: 'Ноги', shoulders: 'Плечи',
-  arms: 'Руки', core: 'Кор', quads: 'Квадрицепсы', hamstrings: 'Бицепс бедра',
-  biceps: 'Бицепс', triceps: 'Трицепс', calves: 'Икры', glutes: 'Ягодицы',
-  abs: 'Пресс', forearms: 'Предплечья',
+  chest: 'Грудь',
+  back: 'Спина',
+  legs: 'Ноги',
+  shoulders: 'Плечи',
+  arms: 'Руки',
+  core: 'Кор',
+  quads: 'Квадрицепсы',
+  hamstrings: 'Бицепс бедра',
+  biceps: 'Бицепс',
+  triceps: 'Трицепс',
+  calves: 'Икры',
+  glutes: 'Ягодицы',
+  abs: 'Пресс',
+  forearms: 'Предплечья',
 };
 
-export function muscleRu(en: string): string { return MUSCLE_RU[en] || en; }
+export function muscleRu(en: string): string {
+  return MUSCLE_RU[en] || en;
+}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 3. PRO ANALYSIS PER MUSCLE
@@ -417,16 +944,20 @@ export function analyzeMuscleVolumePro(
   const lm = landmarksFor(level, muscle);
   if (!lm) return null;
 
-  const muscleEntries = entries.filter(e => {
+  const muscleEntries = entries.filter((e) => {
     const ex = getExerciseById(e.exerciseId) as Exercise | undefined;
     return ex?.group === muscle || normMuscle(ex?.group || '') === muscle;
   });
 
-  let currentSets = 0, compoundSets = 0, isolationSets = 0, heavySets = 0;
-  let totalSFR = 0, sfrCount = 0;
+  let currentSets = 0,
+    compoundSets = 0,
+    isolationSets = 0,
+    heavySets = 0;
+  let totalSFR = 0,
+    sfrCount = 0;
   const daysSeen = new Set<number>();
 
-  muscleEntries.forEach(e => {
+  muscleEntries.forEach((e) => {
     currentSets += e.sets;
     const ex = getExerciseById(e.exerciseId) as Exercise | undefined;
     const type = ex?.type || 'isolation';
@@ -437,7 +968,10 @@ export function analyzeMuscleVolumePro(
     if (e.weight / oneRM >= 0.85) heavySets += e.sets;
 
     const sfr = getSFRProfile(e.exerciseId);
-    if (sfr) { totalSFR += sfr.sfrRatio * e.sets; sfrCount += e.sets; }
+    if (sfr) {
+      totalSFR += sfr.sfrRatio * e.sets;
+      sfrCount += e.sets;
+    }
 
     daysSeen.add(e.day);
   });
@@ -453,7 +987,7 @@ export function analyzeMuscleVolumePro(
   // P2: частота v2 — единый вердикт (Schoenfeld 2016 / Grgic 2018), hard-сеты (RPE≥7)
   const freqDays = daysSeen.size;
   const freqV = frequencyForVolume(currentSets, Math.max(1, freqDays), lm, muscle);
-  const hard = hardSetsCount(muscleEntries.map(e => ({ sets: e.sets, rpe: e.rpe })));
+  const hard = hardSetsCount(muscleEntries.map((e) => ({ sets: e.sets, rpe: e.rpe })));
 
   // Efficiency score: how well are we using our sets?
   const volScore = status === 'optimal' ? 100 : status === 'approaching_mrv' ? 70 : status === 'below_mev' ? 30 : 10;
@@ -495,19 +1029,30 @@ export function analyzeMuscleVolumePro(
   }
 
   return {
-    muscle, muscleRu: muscleRu(muscle),
-    currentSets, hardSets: hard.hardSets, mev: lm.mev, mav: lm.mav, mrv: lm.mrv, status,
-    freqKind: freqV.kind, freqVerdict: freqV.message,
-    compoundSets, isolationSets, heavySets,
+    muscle,
+    muscleRu: muscleRu(muscle),
+    currentSets,
+    hardSets: hard.hardSets,
+    mev: lm.mev,
+    mav: lm.mav,
+    mrv: lm.mrv,
+    status,
+    freqKind: freqV.kind,
+    freqVerdict: freqV.message,
+    compoundSets,
+    isolationSets,
+    heavySets,
     recoveryHoursEst: recoveryHours,
-    optimalFreq, currentFreq: daysSeen.size,
-    avgSFR, efficiencyScore,
+    optimalFreq,
+    currentFreq: daysSeen.size,
+    avgSFR,
+    efficiencyScore,
     actionableTips: tips,
   };
 }
 
 function currentFreq(entries: ProExerciseRow[]): number {
-  return new Set(entries.map(e => e.day)).size;
+  return new Set(entries.map((e) => e.day)).size;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -519,7 +1064,10 @@ function currentFreq(entries: ProExerciseRow[]): number {
  * а не единый магический 80. Всё равно эвристика — так и подписано в recommendation.
  */
 export const CNS_MAX_BY_LEVEL: Record<string, number> = {
-  beginner: 40, intermediate: 80, advanced: 100, enhanced: 120,
+  beginner: 40,
+  intermediate: 80,
+  advanced: 100,
+  enhanced: 120,
 };
 
 export function computeCNSFatigue(entries: ProExerciseRow[], level?: TrainingLevel | string): CNSFatigueReport {
@@ -527,7 +1075,7 @@ export function computeCNSFatigue(entries: ProExerciseRow[], level?: TrainingLev
   let heavyCompound = 0;
   let heavyIsolation = 0;
 
-  entries.forEach(e => {
+  entries.forEach((e) => {
     const ex = getExerciseById(e.exerciseId) as Exercise | undefined;
     const oneRM = e.oneRM && e.oneRM > 0 ? e.oneRM : 100;
     const isHeavy = e.weight / oneRM >= 0.85;
@@ -560,7 +1108,14 @@ export function computeCNSFatigue(entries: ProExerciseRow[], level?: TrainingLev
     recommendation = 'Умеренная нагрузка — следите за сном и питанием (эвристика)';
   }
 
-  return { totalCNSScore: totalScore, heavyCompoundSets: heavyCompound, heavyIsolationSets: heavyIsolation, maxRecommended: maxRec, warning, recommendation };
+  return {
+    totalCNSScore: totalScore,
+    heavyCompoundSets: heavyCompound,
+    heavyIsolationSets: heavyIsolation,
+    maxRecommended: maxRec,
+    warning,
+    recommendation,
+  };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -578,14 +1133,15 @@ export function computeRecoveryCapacity(
   let totalMRV = 0;
   for (const key of Object.keys(allLandmarks)) totalMRV += (lmOf(key) || { mrv: 20 }).mrv;
 
-  const levelMultiplier = level === 'beginner' ? 0.8 : level === 'intermediate' ? 1.0 : level === 'enhanced' ? 1.3 : 1.15;
+  const levelMultiplier =
+    level === 'beginner' ? 0.8 : level === 'intermediate' ? 1.0 : level === 'enhanced' ? 1.3 : 1.15;
   const maxRecoverable = Math.round(totalMRV * levelMultiplier * 0.7); // ~70% of total MRV sum
   const utilization = maxRecoverable > 0 ? Math.round((totalSets / maxRecoverable) * 100) : 0;
 
   // Local fatigue by muscle
   const localFatigue: Record<string, number> = {};
   const muscleSets: Record<string, number> = {};
-  entries.forEach(e => {
+  entries.forEach((e) => {
     const ex = getExerciseById(e.exerciseId) as Exercise | undefined;
     if (!ex) return;
     const m = ex.group;
@@ -602,14 +1158,34 @@ export function computeRecoveryCapacity(
 
   let deloadRecommended = false;
   let deloadReason: string | null = null;
-  if (utilization > 100) { deloadRecommended = true; deloadReason = `Объём превышает расчётный максимум восстановления (${utilization}%)`; }
-  else if (systemicFatigue > 85) { deloadRecommended = true; deloadReason = 'Высокая системная усталость — необходим делод'; }
+  if (utilization > 100) {
+    deloadRecommended = true;
+    deloadReason = `Объём превышает расчётный максимум восстановления (${utilization}%)`;
+  } else if (systemicFatigue > 85) {
+    deloadRecommended = true;
+    deloadReason = 'Высокая системная усталость — необходим делод';
+  }
 
-  return { totalWeeklySets: totalSets, estimatedMaxRecoverable: maxRecoverable, utilizationPercent: utilization, systemicFatigue, localFatigueByMuscle: localFatigue, deloadRecommended, deloadReason };
+  return {
+    totalWeeklySets: totalSets,
+    estimatedMaxRecoverable: maxRecoverable,
+    utilizationPercent: utilization,
+    systemicFatigue,
+    localFatigueByMuscle: localFatigue,
+    deloadRecommended,
+    deloadReason,
+  };
 }
 
 function normalizeMuscleForLM(group: string): string {
-  const map: Record<string, string> = { chest: 'chest', back: 'back', legs: 'quads', shoulders: 'shoulders', arms: 'biceps', core: 'abs' };
+  const map: Record<string, string> = {
+    chest: 'chest',
+    back: 'back',
+    legs: 'quads',
+    shoulders: 'shoulders',
+    arms: 'biceps',
+    core: 'abs',
+  };
   return map[group] || group;
 }
 
@@ -624,7 +1200,7 @@ export function planVolumeProgression(
   landmarksFor?: VolumeLandmarksResolver,
 ): VolumeProgressionPlan {
   const muscleSets: Record<string, number> = {};
-  entries.forEach(e => {
+  entries.forEach((e) => {
     const ex = getExerciseById(e.exerciseId) as Exercise | undefined;
     if (!ex) return;
     const m = ex.group;
@@ -632,7 +1208,14 @@ export function planVolumeProgression(
   });
 
   const allLM = getAllVolumeLandmarks(level);
-  const phases: { weekIndex: number; phase: string; phaseRu: string; intensityZone: string; rirTarget: number; volMultiplier: number }[] = [];
+  const phases: {
+    weekIndex: number;
+    phase: string;
+    phaseRu: string;
+    intensityZone: string;
+    rirTarget: number;
+    volMultiplier: number;
+  }[] = [];
 
   // Standard RP-style mesocycle: accumulation (MEV→MRV) → deload
   const accumWeeks = Math.min(totalWeeks - 1, Math.max(3, totalWeeks - 1));
@@ -643,8 +1226,12 @@ export function planVolumeProgression(
     const rirTarget = Math.round(3 - progress * 1.5); // RIR 3 → 1-2
     const intensity = rirTarget >= 3 ? '60-75% 1RM' : rirTarget >= 2 ? '70-82% 1RM' : '78-88% 1RM';
     phases.push({
-      weekIndex: w, phase: 'accumulation', phaseRu: `Накопление (нед ${w + 1})`,
-      intensityZone: intensity, rirTarget, volMultiplier: volMult,
+      weekIndex: w,
+      phase: 'accumulation',
+      phaseRu: `Накопление (нед ${w + 1})`,
+      intensityZone: intensity,
+      rirTarget,
+      volMultiplier: volMult,
     });
   }
 
@@ -653,21 +1240,34 @@ export function planVolumeProgression(
   const hasDeload = accumWeeks < totalWeeks;
   if (hasDeload) {
     phases.push({
-      weekIndex: accumWeeks, phase: 'deload', phaseRu: 'Разгрузка',
-      intensityZone: '50-65% 1RM', rirTarget: 4, volMultiplier: 0.5,
+      weekIndex: accumWeeks,
+      phase: 'deload',
+      phaseRu: 'Разгрузка',
+      intensityZone: '50-65% 1RM',
+      rirTarget: 4,
+      volMultiplier: 0.5,
     });
   }
 
-  const weeks = phases.map(p => {
+  const weeks = phases.map((p) => {
     const setsByMuscle: Record<string, number> = {};
     for (const muscle of Object.keys(muscleSets)) {
       const lmKey = normalizeMuscleForLM(muscle);
-      const lm = (landmarksFor ? landmarksFor(level, lmKey) : allLM[lmKey]) || allLM[lmKey] || { mev: 8, mav: 12, mrv: 20 };
+      const lm = (landmarksFor ? landmarksFor(level, lmKey) : allLM[lmKey]) ||
+        allLM[lmKey] || { mev: 8, mav: 12, mrv: 20 };
       const target = Math.round(lm.mev + (lm.mrv - lm.mev) * p.volMultiplier);
       setsByMuscle[muscleRu(muscle)] = Math.min(target, lm.mrv);
     }
     const totalTarget = Object.values(setsByMuscle).reduce((a, b) => a + b, 0);
-    return { weekIndex: p.weekIndex, phase: p.phase, phaseRu: p.phaseRu, targetTotalSets: totalTarget, intensityZone: p.intensityZone, rirTarget: p.rirTarget, setsByMuscle };
+    return {
+      weekIndex: p.weekIndex,
+      phase: p.phase,
+      phaseRu: p.phaseRu,
+      targetTotalSets: totalTarget,
+      intensityZone: p.intensityZone,
+      rirTarget: p.rirTarget,
+      setsByMuscle,
+    };
   });
 
   // Е3: пересчёт делода от пиковой недели накопления (×0.5, флор MV)
@@ -697,12 +1297,12 @@ export function scaleWeekRowsToTarget(
   targetByMuscleRu: Record<string, number>,
 ): ProExerciseRow[] {
   const wk1ByMuscle: Record<string, number> = {};
-  wk1Rows.forEach(r => {
+  wk1Rows.forEach((r) => {
     const ex = getExerciseById(r.exerciseId) as Exercise | undefined;
     const g = ex?.group || 'other';
     wk1ByMuscle[g] = (wk1ByMuscle[g] || 0) + Math.max(0, r.sets || 0);
   });
-  return wk1Rows.map(r => {
+  return wk1Rows.map((r) => {
     const ex = getExerciseById(r.exerciseId) as Exercise | undefined;
     const g = ex?.group || 'other';
     const target = targetByMuscleRu[muscleRu(g)] ?? targetByMuscleRu[g] ?? r.sets;
@@ -723,7 +1323,7 @@ export function scoreSplitQuality(
   landmarksFor?: VolumeLandmarksResolver,
 ): SplitQualityScore {
   const muscleMap = new Map<string, ProExerciseRow[]>();
-  entries.forEach(e => {
+  entries.forEach((e) => {
     const ex = getExerciseById(e.exerciseId) as Exercise | undefined;
     if (!ex) return;
     const m = ex.group;
@@ -746,10 +1346,18 @@ export function scoreSplitQuality(
     const lm = (landmarksFor ? landmarksFor(level, lmKey) : allLM[lmKey]) || { mev: 6, mav: 10, mrv: 20 };
     muscleCount++;
 
-    if (sets === 0) { volDistScore -= 25; issues.push(`${muscleRu(m)}: нет подходов — добавьте упражнения`); }
-    else if (sets < lm.mev) { volDistScore -= 12; issues.push(`${muscleRu(m)}: ${sets}/${lm.mev} подходов — ниже MEV`); }
-    else if (sets > lm.mrv) { volDistScore -= 18; issues.push(`${muscleRu(m)}: ${sets}/${lm.mrv} подходов — превышен MRV`); }
-    else { strengths.push(`${muscleRu(m)}: объём в норме (${ruCount(sets, RU_APPROACHES)})`); }
+    if (sets === 0) {
+      volDistScore -= 25;
+      issues.push(`${muscleRu(m)}: нет подходов — добавьте упражнения`);
+    } else if (sets < lm.mev) {
+      volDistScore -= 12;
+      issues.push(`${muscleRu(m)}: ${sets}/${lm.mev} подходов — ниже MEV`);
+    } else if (sets > lm.mrv) {
+      volDistScore -= 18;
+      issues.push(`${muscleRu(m)}: ${sets}/${lm.mrv} подходов — превышен MRV`);
+    } else {
+      strengths.push(`${muscleRu(m)}: объём в норме (${ruCount(sets, RU_APPROACHES)})`);
+    }
 
     // Weak points get bonus if they have extra volume
     if (weakPoints.includes(m) && sets >= (lm.mav || 10)) {
@@ -761,9 +1369,13 @@ export function scoreSplitQuality(
   // 2. Frequency Optimization
   let freqScore = 100;
   for (const m of targetMuscles) {
-    const days = new Set((muscleMap.get(m) || []).map(e => e.day));
-    if (days.size === 0) { freqScore -= 10; issues.push(`${muscleRu(m)}: 0 дней — нет частоты`); }
-    else if (days.size === 1) { freqScore -= 5; }
+    const days = new Set((muscleMap.get(m) || []).map((e) => e.day));
+    if (days.size === 0) {
+      freqScore -= 10;
+      issues.push(`${muscleRu(m)}: 0 дней — нет частоты`);
+    } else if (days.size === 1) {
+      freqScore -= 5;
+    }
     // 2x/week is ideal for most
   }
   if (entries.length >= 3 && muscleMap.size >= 4) strengths.push('Хорошее распределение по дням');
@@ -771,34 +1383,50 @@ export function scoreSplitQuality(
 
   // 3. Exercise Selection (compound vs isolation ratio, SFR efficiency)
   let exSelScore = 100;
-  let totalSFR = 0, sfrSets = 0;
-  let compSets = 0, isoSets = 0;
-  entries.forEach(e => {
+  let totalSFR = 0,
+    sfrSets = 0;
+  let compSets = 0,
+    isoSets = 0;
+  entries.forEach((e) => {
     const ex = getExerciseById(e.exerciseId) as Exercise | undefined;
     if (!ex) return;
     if (ex.type === 'compound') compSets += e.sets;
     else isoSets += e.sets;
 
     const sfr = getSFRProfile(e.exerciseId);
-    if (sfr) { totalSFR += sfr.sfrRatio * e.sets; sfrSets += e.sets; }
+    if (sfr) {
+      totalSFR += sfr.sfrRatio * e.sets;
+      sfrSets += e.sets;
+    }
   });
   const total = compSets + isoSets;
   const compRatio = total > 0 ? compSets / total : 0;
 
-  if (compRatio < 0.25 && total > 0) { exSelScore -= 15; issues.push('Слишком мало базовых упражнений (<25%)'); }
-  if (compRatio > 0.85 && total > 0) { exSelScore -= 10; issues.push('Слишком много базы (>85%) — не хватает изоляции'); }
+  if (compRatio < 0.25 && total > 0) {
+    exSelScore -= 15;
+    issues.push('Слишком мало базовых упражнений (<25%)');
+  }
+  if (compRatio > 0.85 && total > 0) {
+    exSelScore -= 10;
+    issues.push('Слишком много базы (>85%) — не хватает изоляции');
+  }
   if (compRatio >= 0.3 && compRatio <= 0.7) strengths.push('Хороший баланс базы/изоляции');
 
   const avgSFR = sfrSets > 0 ? totalSFR / sfrSets : 0;
-  if (avgSFR < 0.6) { exSelScore -= 10; issues.push('Низкая SFR-эффективность упражнений — пересмотрите выбор'); }
+  if (avgSFR < 0.6) {
+    exSelScore -= 10;
+    issues.push('Низкая SFR-эффективность упражнений — пересмотрите выбор');
+  }
   if (avgSFR > 1.0) strengths.push('Высокая SFR-эффективность упражнений');
 
   exSelScore = Math.max(0, Math.min(100, exSelScore));
 
   // 4. Intensity Management (heavy/medium/light distribution)
   let intScore = 100;
-  let heavyTonnage = 0, medTonnage = 0, lightTonnage = 0;
-  entries.forEach(e => {
+  let heavyTonnage = 0,
+    medTonnage = 0,
+    lightTonnage = 0;
+  entries.forEach((e) => {
     const oneRM = e.oneRM && e.oneRM > 0 ? e.oneRM : 100;
     const pct = e.weight / oneRM;
     const t = e.weight * e.reps * e.sets;
@@ -809,9 +1437,16 @@ export function scoreSplitQuality(
   const totalTonnage = heavyTonnage + medTonnage + lightTonnage;
   if (totalTonnage > 0) {
     const heavyPct = heavyTonnage / totalTonnage;
-    if (heavyPct > 0.5) { intScore -= 20; issues.push('>50% тоннажа в тяжёлой зоне — риск перетрена ЦНС'); }
-    else if (heavyPct < 0.15 && totalTonnage > 1000) { intScore -= 10; issues.push('<15% тоннажа в тяжёлой зоне — не хватает интенсивности'); }
-    strengths.push(`Распределение интенсивности: тяж ${Math.round(heavyPct * 100)}% / сред ${Math.round(medTonnage / totalTonnage * 100)}% / лёг ${Math.round(lightTonnage / totalTonnage * 100)}%`);
+    if (heavyPct > 0.5) {
+      intScore -= 20;
+      issues.push('>50% тоннажа в тяжёлой зоне — риск перетрена ЦНС');
+    } else if (heavyPct < 0.15 && totalTonnage > 1000) {
+      intScore -= 10;
+      issues.push('<15% тоннажа в тяжёлой зоне — не хватает интенсивности');
+    }
+    strengths.push(
+      `Распределение интенсивности: тяж ${Math.round(heavyPct * 100)}% / сред ${Math.round((medTonnage / totalTonnage) * 100)}% / лёг ${Math.round((lightTonnage / totalTonnage) * 100)}%`,
+    );
   }
   intScore = Math.max(0, Math.min(100, intScore));
 
@@ -823,13 +1458,20 @@ export function scoreSplitQuality(
   else strengths.push('Нагрузка на ЦНС в норме');
   recScore = Math.max(0, Math.min(100, recScore));
 
-  const overall = Math.round(volDistScore * 0.3 + freqScore * 0.15 + exSelScore * 0.25 + intScore * 0.15 + recScore * 0.15);
+  const overall = Math.round(
+    volDistScore * 0.3 + freqScore * 0.15 + exSelScore * 0.25 + intScore * 0.15 + recScore * 0.15,
+  );
 
   return {
-    overall, volumeDistribution: volDistScore, frequencyOptimization: freqScore,
-    exerciseSelection: exSelScore, intensityManagement: intScore, recoveryBalance: recScore,
+    overall,
+    volumeDistribution: volDistScore,
+    frequencyOptimization: freqScore,
+    exerciseSelection: exSelScore,
+    intensityManagement: intScore,
+    recoveryBalance: recScore,
     compoundIsolationRatio: Math.round(compRatio * 100),
-    issues, strengths,
+    issues,
+    strengths,
   };
 }
 
@@ -855,7 +1497,7 @@ export function findBetterExerciseSwaps(
   const goal = opts?.goal;
   const effLevel = opts?.level || level;
 
-  entries.forEach(e => {
+  entries.forEach((e) => {
     const currentSFR = goal ? sfrForGoal(e.exerciseId, goal) : getSFRProfile(e.exerciseId);
     const currentSFRVal = currentSFR?.sfrRatio || 0;
     const curEx = getExerciseById(e.exerciseId) as Exercise | undefined;
@@ -864,14 +1506,14 @@ export function findBetterExerciseSwaps(
     // Find exercises for the SAME muscle with better SFR
     const betterOptions: ExerciseSwapRec['betterOptions'] = [];
 
-    EXERCISE_CATALOG.forEach(catEx => {
+    EXERCISE_CATALOG.forEach((catEx) => {
       if (catEx.id === e.exerciseId) return;
       if (catEx.group !== curEx.group) return;
       if (opts?.equipment && opts.equipment.length > 0) {
         // equipment в каталоге — string или string[] (оба варианта реальны)
         const rawEq: unknown = (catEx as { equipment?: unknown }).equipment;
         const eq = (Array.isArray(rawEq) ? rawEq.join(' ') : String(rawEq ?? '')).toLowerCase();
-        if (!opts.equipment.some(w => eq.includes(w.toLowerCase()))) return;
+        if (!opts.equipment.some((w) => eq.includes(w.toLowerCase()))) return;
       }
       if (effLevel === 'beginner') {
         const k = resolveExerciseId(catEx.id);
@@ -884,7 +1526,8 @@ export function findBetterExerciseSwaps(
       const muscleMatch = catEx.group === curEx.group ? 100 : 50;
       let reason = '';
       if (sfr.tier === 'S') reason = 'Высший SFR-тир — максимум стимула при минимуме усталости';
-      else if (sfr.sfrRatio > currentSFRVal * 1.5) reason = `SFR в ${(sfr.sfrRatio / currentSFRVal).toFixed(1)}× выше — значительно эффективнее`;
+      else if (sfr.sfrRatio > currentSFRVal * 1.5)
+        reason = `SFR в ${(sfr.sfrRatio / currentSFRVal).toFixed(1)}× выше — значительно эффективнее`;
       else reason = 'Более эффективная альтернатива';
       if (sfr.lengthBias === 'lengthened') reason += ' · на длине';
       if (sfr.goalNote) reason += ` · ${sfr.goalNote}`;
@@ -905,7 +1548,11 @@ export function findBetterExerciseSwaps(
 
   // Deduplicate by current exercise
   const seen = new Set<string>();
-  return swaps.filter(s => { if (seen.has(s.currentExerciseId)) return false; seen.add(s.currentExerciseId); return true; });
+  return swaps.filter((s) => {
+    if (seen.has(s.currentExerciseId)) return false;
+    seen.add(s.currentExerciseId);
+    return true;
+  });
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -930,7 +1577,7 @@ export function findCoverageGaps(
   const allLM = getAllVolumeLandmarks(level);
   const muscleSets: Record<string, number> = {};
 
-  entries.forEach(e => {
+  entries.forEach((e) => {
     const ex = getExerciseById(e.exerciseId) as Exercise | undefined;
     if (!ex) return;
     muscleSets[ex.group] = (muscleSets[ex.group] || 0) + e.sets;
@@ -942,8 +1589,11 @@ export function findCoverageGaps(
     if (sets < lm.mev) {
       const missing = sets === 0;
       gaps.push({
-        muscle, muscleRu: muscleRu(muscle),
-        missing, sets, mev: lm.mev,
+        muscle,
+        muscleRu: muscleRu(muscle),
+        missing,
+        sets,
+        mev: lm.mev,
         suggestion: missing
           ? `Добавьте 1-2 упражнения на ${muscleRu(muscle)} (минимум ${lm.mev} подх/нед)`
           : `Добавьте ${ruCount(lm.mev - sets, RU_APPROACHES)} до MEV`,
@@ -979,12 +1629,14 @@ export function analyzeFullVolume(
 ): FullVolumeAnalysis {
   const targetMuscles = ['chest', 'back', 'legs', 'shoulders', 'arms'];
   const perMuscle = targetMuscles
-    .map(m => analyzeMuscleVolumePro(entries, level, m, landmarksFor))
+    .map((m) => analyzeMuscleVolumePro(entries, level, m, landmarksFor))
     .filter((a): a is MuscleVolumeProAnaly => a !== null);
 
-  let totalSets = 0, totalTonnage = 0, totalKPSh = 0;
+  let totalSets = 0,
+    totalTonnage = 0,
+    totalKPSh = 0;
   const weeks = new Set<number>();
-  entries.forEach(e => {
+  entries.forEach((e) => {
     totalSets += e.sets;
     const oneRM = e.oneRM && e.oneRM > 0 ? e.oneRM : 100;
     const setTonnage = e.weight * e.reps * e.sets;
@@ -1000,7 +1652,9 @@ export function analyzeFullVolume(
     quality: scoreSplitQuality(entries, level, weakPoints, landmarksFor),
     coverageGaps: findCoverageGaps(entries, level, landmarksFor),
     swapRecommendations: findBetterExerciseSwaps(entries, level),
-    totalSets, totalTonnage, totalKPSh,
+    totalSets,
+    totalTonnage,
+    totalKPSh,
     weekCount: weeks.size,
   };
 }

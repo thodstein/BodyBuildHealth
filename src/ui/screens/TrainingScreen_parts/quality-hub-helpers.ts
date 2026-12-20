@@ -10,7 +10,11 @@
  * - Мост-отправки через planner-bridge (volume/deload/weakpoints).
  */
 import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
-import { loadManualMevCalibration, manualLandmarksFor, usesManualMevCalibration } from '../../../engines/manual-constructor/manual-landmarks';
+import {
+  loadManualMevCalibration,
+  manualLandmarksFor,
+  usesManualMevCalibration,
+} from '../../../engines/manual-constructor/manual-landmarks';
 import type { MEVCalibration } from '../../../engines/bb/bb-mev-calibration.engine';
 import { deriveLengthShare, deriveShoulderFromNames } from '../../../engines/plan-quality.engine';
 import { detectLift } from '../../../engines/lms/lms-to-pl';
@@ -23,11 +27,25 @@ import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 const WORKMAX_FALLBACK = 60;
 
 const MUSCLE_TO_WM_KEY: Record<string, string> = {
-  chest: 'chest', back: 'back', quads: 'quads', hamstrings: 'hamstrings', glutes: 'glutes',
-  shoulders: 'shoulders', biceps: 'biceps', triceps: 'triceps', calves: 'calves', abs: 'abs',
-  legs: 'quads', arms: 'biceps', core: 'abs',
-  delt_front: 'shoulders', delt_mid: 'shoulders', delt_rear: 'shoulders', delt: 'shoulders',
-  traps: 'traps', forearms: 'forearms',
+  chest: 'chest',
+  back: 'back',
+  quads: 'quads',
+  hamstrings: 'hamstrings',
+  glutes: 'glutes',
+  shoulders: 'shoulders',
+  biceps: 'biceps',
+  triceps: 'triceps',
+  calves: 'calves',
+  abs: 'abs',
+  legs: 'quads',
+  arms: 'biceps',
+  core: 'abs',
+  delt_front: 'shoulders',
+  delt_mid: 'shoulders',
+  delt_rear: 'shoulders',
+  delt: 'shoulders',
+  traps: 'traps',
+  forearms: 'forearms',
 };
 
 /**
@@ -35,8 +53,18 @@ const MUSCLE_TO_WM_KEY: Record<string, string> = {
  * Профиль приоритетнее; эти числа — только когда профиля нет (графики не меняются).
  */
 export const LEGACY_WM_DEFAULTS: Record<string, number> = {
-  chest: 100, back: 110, quads: 140, hamstrings: 90, glutes: 160, shoulders: 60,
-  biceps: 50, triceps: 60, calves: 120, abs: 60, legs: 120, arms: 50,
+  chest: 100,
+  back: 110,
+  quads: 140,
+  hamstrings: 90,
+  glutes: 160,
+  shoulders: 60,
+  biceps: 50,
+  triceps: 60,
+  calves: 120,
+  abs: 60,
+  legs: 120,
+  arms: 50,
 };
 
 /** Единый резолв рабочего максимума: профиль → фолбэк 60. Не возвращает NaN/0. */
@@ -53,10 +81,25 @@ export function resolveWorkMax(
 
 // ─── Синтез ПЛ-недель из СРЦ-шаблона (канон из CalcQualityTab, 1-в-1) ───
 
-interface TplSet { pct?: number; reps?: number; sets?: number; rir?: number }
-interface TplExercise { name: string; group?: string; sets: TplSet[] }
-interface TplDay { name?: string; exercises: TplExercise[] }
-interface TplTemplate { weeks?: TplDay[][]; week1?: TplDay[] }
+interface TplSet {
+  pct?: number;
+  reps?: number;
+  sets?: number;
+  rir?: number;
+}
+interface TplExercise {
+  name: string;
+  group?: string;
+  sets: TplSet[];
+}
+interface TplDay {
+  name?: string;
+  exercises: TplExercise[];
+}
+interface TplTemplate {
+  weeks?: TplDay[][];
+  week1?: TplDay[];
+}
 
 /** Wave-1 Э1.4: неделя, СИНТЕЗИРОВАННАЯ из шаблона цикла, а не из собранной программы. */
 export interface SyntheticPlWeek {
@@ -92,7 +135,7 @@ export interface SyntheticPlWeek {
  */
 export function buildSyntheticPlWeeks(tpl: TplTemplate | null | undefined): SyntheticPlWeek[] {
   if (!tpl) return [];
-  const rawWeeks: TplDay[][] = (tpl.weeks && tpl.weeks.length ? tpl.weeks : tpl.week1 ? [tpl.week1] : []);
+  const rawWeeks: TplDay[][] = tpl.weeks && tpl.weeks.length ? tpl.weeks : tpl.week1 ? [tpl.week1] : [];
   const templateWeeks = rawWeeks.length;
   return rawWeeks.map((days, wi) => ({
     week: wi + 1,
@@ -105,11 +148,11 @@ export function buildSyntheticPlWeeks(tpl: TplTemplate | null | undefined): Synt
     days: days.map((d, di) => ({
       // Wave-1 Э1.4: настоящее имя дня, если шаблон его дал; иначе «День N»
       name: (d && d.name) || `День ${di + 1}`,
-      exercises: (d.exercises || []).map(ex => ({
+      exercises: (d.exercises || []).map((ex) => ({
         name: ex.name,
         lift: (detectLift(ex.name, (ex as any).group || '') ?? 'accessory') as 'squat' | 'bench' | 'dead' | 'accessory',
         muscle: (ex as any).group || 'core',
-        sets: (ex.sets || []).map(s => ({ pct: s.pct, reps: s.reps, sets: s.sets, rir: s.rir ?? 2 })),
+        sets: (ex.sets || []).map((s) => ({ pct: s.pct, reps: s.reps, sets: s.sets, rir: s.rir ?? 2 })),
       })),
     })),
   }));
@@ -117,18 +160,36 @@ export function buildSyntheticPlWeeks(tpl: TplTemplate | null | undefined): Synt
 
 // ─── V2-вход из UserProgram ───
 
-interface BBBlockLike { muscle?: string; exerciseName?: string; sets?: Array<{ reps?: number; rir?: number }> }
+interface BBBlockLike {
+  muscle?: string;
+  exerciseName?: string;
+  sets?: Array<{ reps?: number; rir?: number }>;
+}
 interface BBWeekLike {
-  week?: number; phase?: string; deload?: boolean;
+  week?: number;
+  phase?: string;
+  deload?: boolean;
   sessions?: Array<{ blocks?: BBBlockLike[] }>;
 }
-interface PLSetLike { pct?: number; reps?: number; sets?: number; rir?: number }
-interface PLExLike { name?: string; muscle?: string; lift?: string; sets?: PLSetLike[] }
+interface PLSetLike {
+  pct?: number;
+  reps?: number;
+  sets?: number;
+  rir?: number;
+}
+interface PLExLike {
+  name?: string;
+  muscle?: string;
+  lift?: string;
+  sets?: PLSetLike[];
+}
 interface ProgramLike {
   meta?: { id?: string; title?: string; direction?: string; level?: string };
   bb?: { weeks?: BBWeekLike[] };
   hybrid?: { bbWeeks?: BBWeekLike[] };
-  pl?: { customWeeks?: Array<{ week?: number; phase?: string; deload?: boolean; days?: Array<{ exercises?: PLExLike[] }> }> };
+  pl?: {
+    customWeeks?: Array<{ week?: number; phase?: string; deload?: boolean; days?: Array<{ exercises?: PLExLike[] }> }>;
+  };
 }
 
 /**
@@ -151,11 +212,19 @@ export function deriveV2InputFromProgram(
   let weeksTotal = 0;
   /** Wave-1 Э1.4: true — недели пришли из ШАБЛОНА цикла, а не из собранной программы. */
   let sourceIsTemplate = false;
-  let rirSum = 0; let rirN = 0; let rirLE2 = 0; let rir0 = 0;
+  let rirSum = 0;
+  let rirN = 0;
+  let rirLE2 = 0;
+  let rir0 = 0;
   let deloadWeeks = 0;
   const deloadWeekNums: number[] = [];
-  let deloadSetsSum = 0; let baseSetsSum = 0; let baseWeeksN = 0;
-  let deloadRirSum = 0; let deloadRirN = 0; let baseRirSum = 0; let baseRirN = 0;
+  let deloadSetsSum = 0;
+  let baseSetsSum = 0;
+  let baseWeeksN = 0;
+  let deloadRirSum = 0;
+  let deloadRirN = 0;
+  let baseRirSum = 0;
+  let baseRirN = 0;
   const pushName = (mu: string, nm: string) => {
     if (!nm) return;
     const arr = namesByMuscle[mu] || (namesByMuscle[mu] = []);
@@ -164,7 +233,8 @@ export function deriveV2InputFromProgram(
   const pushRir = (rir: unknown, sets: number) => {
     const r = Number(rir);
     if (!Number.isFinite(r)) return;
-    rirSum += r * sets; rirN += sets;
+    rirSum += r * sets;
+    rirN += sets;
     if (r <= 2) rirLE2 += sets;
     if (r <= 0) rir0 += sets;
   };
@@ -175,8 +245,10 @@ export function deriveV2InputFromProgram(
     weeksTotal = weeks.length;
     for (const w of weeks) {
       const isDeloadW = !!(w as any).deload || (w as any).phase === 'deload';
-      if (isDeloadW) { deloadWeeks += 1; deloadWeekNums.push((w as any).week || 0); }
-      else baseWeeksN += 1;
+      if (isDeloadW) {
+        deloadWeeks += 1;
+        deloadWeekNums.push((w as any).week || 0);
+      } else baseWeeksN += 1;
       let weekSets = 0;
       for (const s of w.sessions || []) {
         const per: Record<string, number> = {};
@@ -193,8 +265,13 @@ export function deriveV2InputFromProgram(
             pushRir(st?.rir ?? 2, 1);
             const r = Number(st?.rir ?? 2);
             if (Number.isFinite(r)) {
-              if (isDeloadW) { deloadRirSum += r; deloadRirN += 1; }
-              else { baseRirSum += r; baseRirN += 1; }
+              if (isDeloadW) {
+                deloadRirSum += r;
+                deloadRirN += 1;
+              } else {
+                baseRirSum += r;
+                baseRirN += 1;
+              }
             }
           }
           weekSets += n;
@@ -215,8 +292,10 @@ export function deriveV2InputFromProgram(
     sourceIsTemplate = weeks.length > 0 && weeks.every((w) => (w as any)?.synthetic === true);
     for (const w of weeks) {
       const isDeloadW = !!(w as any).deload || (w as any).phase === 'deload';
-      if (isDeloadW) { deloadWeeks += 1; deloadWeekNums.push((w as any).week || 0); }
-      else baseWeeksN += 1;
+      if (isDeloadW) {
+        deloadWeeks += 1;
+        deloadWeekNums.push((w as any).week || 0);
+      } else baseWeeksN += 1;
       let weekSets = 0;
       for (const d of w.days || []) {
         const per: Record<string, number> = {};
@@ -234,8 +313,13 @@ export function deriveV2InputFromProgram(
             pushRir(s?.rir ?? 2, s.sets || 1);
             const r = Number(s?.rir ?? 2);
             if (Number.isFinite(r)) {
-              if (isDeloadW) { deloadRirSum += r * (s.sets || 1); deloadRirN += (s.sets || 1); }
-              else { baseRirSum += r * (s.sets || 1); baseRirN += (s.sets || 1); }
+              if (isDeloadW) {
+                deloadRirSum += r * (s.sets || 1);
+                deloadRirN += s.sets || 1;
+              } else {
+                baseRirSum += r * (s.sets || 1);
+                baseRirN += s.sets || 1;
+              }
             }
           }
           weekSets += n;
@@ -265,42 +349,59 @@ export function deriveV2InputFromProgram(
   for (const mu of Object.keys(weeklySets)) {
     const lm = useCalibration ? manualLandmarksFor(level, mu, cal) : getVolumeLandmarks(level, mu);
     if (!lm) continue;
-    mev[mu] = lm.mev; mav[mu] = lm.mav; mrv[mu] = lm.mrv;
+    mev[mu] = lm.mev;
+    mav[mu] = lm.mav;
+    mrv[mu] = lm.mrv;
   }
   const baseAvg = baseWeeksN > 0 ? baseSetsSum / baseWeeksN : 0;
   const deloadAvg = deloadWeeks > 0 ? deloadSetsSum / deloadWeeks : 0;
   return {
-    level, weeklySets, frequency, mev, mav, mrv,
+    level,
+    weeklySets,
+    frequency,
+    mev,
+    mav,
+    mrv,
     sessionMaxByMuscle: sessionMax,
     namesByMuscle,
-    rir: rirN >= 5 ? {
-      avgRir: Math.round((rirSum / rirN) * 10) / 10,
-      fracRirLE2: Math.round((rirLE2 / rirN) * 100) / 100,
-      fracRir0: Math.round((rir0 / rirN) * 100) / 100,
-      totalSets: rirN,
-    } : null,
-    deload: deloadWeeks > 0 ? {
-      hasDeload: true,
-      totalWeeks: weeksTotal,
-      deloadWeeks: deloadWeekNums.filter(Boolean),
-      depthVolume: baseAvg > 0 ? Math.max(0, Math.min(1, Math.round((1 - deloadAvg / baseAvg) * 100) / 100)) : null,
-      rirShift: deloadRirN > 0 && baseRirN > 0
-        ? Math.round(((deloadRirSum / deloadRirN) - (baseRirSum / baseRirN)) * 10) / 10
+    rir:
+      rirN >= 5
+        ? {
+            avgRir: Math.round((rirSum / rirN) * 10) / 10,
+            fracRirLE2: Math.round((rirLE2 / rirN) * 100) / 100,
+            fracRir0: Math.round((rir0 / rirN) * 100) / 100,
+            totalSets: rirN,
+          }
         : null,
-      loadDrop: null,
-      phaseTag: 'deload' as const,
-    } : (sourceIsTemplate ? {
-      // Wave-1 Э1.4: раньше здесь был `null`, и хаб МОЛЧАЛ про делоды — пользователь не мог
-      // отличить «делодов нет» от «мы не знаем». Теперь это честное «неизвестно» (info).
-      hasDeload: false,
-      totalWeeks: weeksTotal,
-      deloadWeeks: [],
-      depthVolume: null,
-      rirShift: null,
-      loadDrop: null,
-      phaseTag: 'none' as const,
-      unknown: true,
-    } : null),
+    deload:
+      deloadWeeks > 0
+        ? {
+            hasDeload: true,
+            totalWeeks: weeksTotal,
+            deloadWeeks: deloadWeekNums.filter(Boolean),
+            depthVolume:
+              baseAvg > 0 ? Math.max(0, Math.min(1, Math.round((1 - deloadAvg / baseAvg) * 100) / 100)) : null,
+            rirShift:
+              deloadRirN > 0 && baseRirN > 0
+                ? Math.round((deloadRirSum / deloadRirN - baseRirSum / baseRirN) * 10) / 10
+                : null,
+            loadDrop: null,
+            phaseTag: 'deload' as const,
+          }
+        : sourceIsTemplate
+          ? {
+              // Wave-1 Э1.4: раньше здесь был `null`, и хаб МОЛЧАЛ про делоды — пользователь не мог
+              // отличить «делодов нет» от «мы не знаем». Теперь это честное «неизвестно» (info).
+              hasDeload: false,
+              totalWeeks: weeksTotal,
+              deloadWeeks: [],
+              depthVolume: null,
+              rirShift: null,
+              loadDrop: null,
+              phaseTag: 'none' as const,
+              unknown: true,
+            }
+          : null,
     shoulder: deriveShoulderFromNames(namesByMuscle, weeklySets),
     lengthShare: deriveLengthShare(namesByMuscle, weeklySets),
     load: null,
@@ -331,8 +432,10 @@ function safeHistory(): QualitySnapshot[] {
     if (!raw) return [];
     const arr = JSON.parse(raw);
     if (!Array.isArray(arr)) return [];
-    return arr.filter(s => s && typeof s.score === 'number' && typeof s.id === 'string');
-  } catch { return []; }
+    return arr.filter((s) => s && typeof s.score === 'number' && typeof s.id === 'string');
+  } catch {
+    return [];
+  }
 }
 
 export function loadQualityHistory(): QualitySnapshot[] {
@@ -346,13 +449,21 @@ export function saveQualitySnapshot(snap: Omit<QualitySnapshot, 'id' | 'ts'>): Q
     ts: Date.now(),
   };
   const next = [full, ...safeHistory()].slice(0, QUALITY_HISTORY_CAP);
-  try { localStorage.setItem(QUALITY_HISTORY_KEY, JSON.stringify(next)); } catch { /* quota — тихо */ }
+  try {
+    localStorage.setItem(QUALITY_HISTORY_KEY, JSON.stringify(next));
+  } catch {
+    /* quota — тихо */
+  }
   return next;
 }
 
 export function removeQualitySnapshot(id: string): QualitySnapshot[] {
-  const next = safeHistory().filter(s => s.id !== id);
-  try { localStorage.setItem(QUALITY_HISTORY_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  const next = safeHistory().filter((s) => s.id !== id);
+  try {
+    localStorage.setItem(QUALITY_HISTORY_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore */
+  }
   return next;
 }
 
@@ -361,12 +472,12 @@ export function compareQualitySnapshots(
   a: Pick<QualitySnapshot, 'score' | 'perMuscle'>,
   b: Pick<QualitySnapshot, 'score' | 'perMuscle'>,
 ): { scoreDelta: number; muscleDelta: Array<{ muscle: string; a: number; b: number; delta: number }> } {
-  const am = new Map(a.perMuscle.map(m => [m.muscle, m.peakSets]));
-  const bm = new Map(b.perMuscle.map(m => [m.muscle, m.peakSets]));
+  const am = new Map(a.perMuscle.map((m) => [m.muscle, m.peakSets]));
+  const bm = new Map(b.perMuscle.map((m) => [m.muscle, m.peakSets]));
   const keys = Array.from(new Set([...am.keys(), ...bm.keys()])).sort();
   return {
     scoreDelta: b.score - a.score,
-    muscleDelta: keys.map(k => {
+    muscleDelta: keys.map((k) => {
       const av = am.get(k) || 0;
       const bv = bm.get(k) || 0;
       return { muscle: k, a: av, b: bv, delta: bv - av };
@@ -377,11 +488,7 @@ export function compareQualitySnapshots(
 // ─── Экспорт ───
 
 export function escapeQualityHtml(s: string): string {
-  return String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function csvCell(v: string | number): string {
@@ -400,7 +507,15 @@ export interface QualityExportInput {
   grade: string;
   v2Score: number | null;
   v2Grade: string | null;
-  perMuscle: Array<{ muscle: string; peakSets: number; avgSets: number; mev: number; mav: number; mrv: number; status: string }>;
+  perMuscle: Array<{
+    muscle: string;
+    peakSets: number;
+    avgSets: number;
+    mev: number;
+    mav: number;
+    mrv: number;
+    status: string;
+  }>;
   v2Issues: Array<{ id: string; severity: string; message: string }>;
 }
 
@@ -411,23 +526,28 @@ export function buildQualityExportCsv(q: QualityExportInput): string {
     ['Оценка V2', q.v2Score ?? '—', q.v2Grade ?? ''],
     [],
     ['Мышца', 'Пик', 'Ср/нед', 'MEV', 'MAV', 'MRV', 'Статус'],
-    ...q.perMuscle.map(p => [p.muscle, p.peakSets, p.avgSets, p.mev, p.mav, p.mrv, p.status]),
+    ...q.perMuscle.map((p) => [p.muscle, p.peakSets, p.avgSets, p.mev, p.mav, p.mrv, p.status]),
     [],
     ['V2-замечания'],
-    ...q.v2Issues.map(i => [i.severity, i.message]),
+    ...q.v2Issues.map((i) => [i.severity, i.message]),
   ];
-  return rows.map(r => r.map(csvCell).join(',')).join('\n');
+  return rows.map((r) => r.map(csvCell).join(',')).join('\n');
 }
 
 export function buildQualityExportHtml(q: QualityExportInput): string {
-  const rows = q.perMuscle.map(p =>
-    `<tr><td>${escapeQualityHtml(p.muscle)}</td><td>${p.peakSets}</td><td>${p.avgSets}</td>` +
-    `<td>${p.mev}/${p.mav}/${p.mrv}</td><td>${escapeQualityHtml(p.status)}</td></tr>`,
-  ).join('');
-  const issues = q.v2Issues.map(i =>
-    `<li><b>${escapeQualityHtml(i.severity)}</b> — ${escapeQualityHtml(i.message)}</li>`,
-  ).join('') || '<li>Замечаний нет</li>';
-  return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">` +
+  const rows = q.perMuscle
+    .map(
+      (p) =>
+        `<tr><td>${escapeQualityHtml(p.muscle)}</td><td>${p.peakSets}</td><td>${p.avgSets}</td>` +
+        `<td>${p.mev}/${p.mav}/${p.mrv}</td><td>${escapeQualityHtml(p.status)}</td></tr>`,
+    )
+    .join('');
+  const issues =
+    q.v2Issues
+      .map((i) => `<li><b>${escapeQualityHtml(i.severity)}</b> — ${escapeQualityHtml(i.message)}</li>`)
+      .join('') || '<li>Замечаний нет</li>';
+  return (
+    `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">` +
     `<title>${escapeQualityHtml(q.title)} — качество</title></head><body>` +
     `<h1>${escapeQualityHtml(q.title)} — качество (${escapeQualityHtml(q.division.toUpperCase())})</h1>` +
     `<p>Уровень ${escapeQualityHtml(q.level)} · ${escapeQualityHtml(q.pedLabel)} · ` +
@@ -435,7 +555,8 @@ export function buildQualityExportHtml(q: QualityExportInput): string {
     `V2 ${q.v2Score ?? '—'}/100 ${escapeQualityHtml(q.v2Grade ?? '')}</p>` +
     `<table border="1" cellpadding="4"><thead><tr><th>Мышца</th><th>Пик</th><th>Ср/нед</th>` +
     `<th>MEV/MAV/MRV</th><th>Статус</th></tr></thead><tbody>${rows}</tbody></table>` +
-    `<h2>V2-замечания</h2><ul>${issues}</ul></body></html>`;
+    `<h2>V2-замечания</h2><ul>${issues}</ul></body></html>`
+  );
 }
 
 // ─── Мост-фиксы в конструкторы ───
@@ -445,7 +566,9 @@ export function sendQualityVolumeFix(sets: Record<string, number>, label: string
   try {
     applyToPlanner({ kind: 'volume', label, data: { sets, label } });
     return true;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 /** Добавить делод-неделю (kind 'deload': объём ×0.6, RIR+2). */
@@ -453,7 +576,9 @@ export function sendQualityDeloadFix(label: string): boolean {
   try {
     applyToPlanner({ kind: 'deload', label, data: { volumeMult: 0.6, rirShift: 2, weeks: [], label } });
     return true;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 /** Добить слабые/непокрытые группы (kind 'weakpoints'). */
@@ -461,7 +586,9 @@ export function sendQualityWeakpointsFix(groups: string[], label: string): boole
   try {
     applyToPlanner({ kind: 'weakpoints', label, data: { groups } as any });
     return true;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -472,7 +599,7 @@ export function sendQualityWeakpointsFix(groups: string[], label: string): boole
 export function buildSplitFixText(
   candidates: Array<{ muscle: string; weeklySets: number; frequency: number }>,
 ): string {
-  const lines = candidates.map(c => {
+  const lines = candidates.map((c) => {
     const half = Math.round((c.weeklySets / 2) * 10) / 10;
     return `${c.muscle}: ${ruCount(c.weeklySets, RU_SETS)} в ${c.frequency}×/нед → разбить на 2× по ~${half} (напр. Пн/Чт)`;
   });
@@ -494,7 +621,10 @@ export interface CombinedQuality {
 }
 
 const GRADE_BAND: Record<string, number> = {
-  '🟢 Профессионально': 0, '🟡 Хорошо': 1, '🟠 Удовлетворительно': 2, '🔴 Требует доработки': 3,
+  '🟢 Профессионально': 0,
+  '🟡 Хорошо': 1,
+  '🟠 Удовлетворительно': 2,
+  '🔴 Требует доработки': 3,
 };
 
 /**
@@ -513,9 +643,10 @@ export function combinedQualitySummary(
   const bands = [gradeQualityScore(baseScore)];
   if (proTotal != null) bands.push(gradeQualityScore(proTotal));
   if (v != null) bands.push(gradeQualityScore(v));
-  const idx = bands.map(b => GRADE_BAND[b] ?? 3);
+  const idx = bands.map((b) => GRADE_BAND[b] ?? 3);
   const agreement = Math.max(...idx) - Math.min(...idx) <= 1;
-  const text = `База ${baseScore}` +
+  const text =
+    `База ${baseScore}` +
     (proTotal != null ? ` + PRO ${pd! >= 0 ? `+${pd}` : `${pd}`} = ${proTotal}` : ' · PRO нет') +
     (v != null ? ` · V2 ${v}` : ' · V2 нет') +
     (agreement ? ' · контуры согласны ✓' : ' · контуры расходятся ⚠');
@@ -571,9 +702,12 @@ export function programForDivision<T extends ProgramForDivision>(
     progForCalc = {
       ...progForCalc,
       bb: {
-        direction: 'bb', weeks: (progForCalc as any).hybrid.bbWeeks, volumeBudget: {},
+        direction: 'bb',
+        weeks: (progForCalc as any).hybrid.bbWeeks,
+        volumeBudget: {},
         progression: { loadStrategy: 'double_progression', deloadProtocol: 'pump', intensityTechniques: [] },
-        constraints: { equipment: [] }, microcycleTemplate: { daySlots: [] },
+        constraints: { equipment: [] },
+        microcycleTemplate: { daySlots: [] },
       } as any,
     };
   }

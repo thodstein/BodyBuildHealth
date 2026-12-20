@@ -55,7 +55,7 @@ export interface SraEstimate {
   baseMin: number;
   baseMax: number;
   volumeRatio: number; // sets / MRV
-  heavyShare: number;  // heavy sets / all sets
+  heavyShare: number; // heavy sets / all sets
 }
 
 /**
@@ -80,9 +80,7 @@ export function sraForMuscle(
 }
 
 export type SraFrequencyVerdict =
-  | { kind: 'ok'; message: string }
-  | { kind: 'warning'; message: string }
-  | { kind: 'critical'; message: string };
+  { kind: 'ok'; message: string } | { kind: 'warning'; message: string } | { kind: 'critical'; message: string };
 
 /**
  * Согласованность частоты с SRA: межсессионный интервал = 168ч / sessionsPerWeek.
@@ -102,10 +100,16 @@ export function sraFrequencyCheck(
   const interval = 168 / sessionsPerWeek;
   const base = sraBaseFor(muscle);
   if (interval < base.min) {
-    return { kind: 'critical', message: `${label}: интервал ${Math.round(interval)}ч < SRA-минимума ${base.min}ч — мышца не восстанавливается` };
+    return {
+      kind: 'critical',
+      message: `${label}: интервал ${Math.round(interval)}ч < SRA-минимума ${base.min}ч — мышца не восстанавливается`,
+    };
   }
   if (interval < sraHours) {
-    return { kind: 'warning', message: `${label}: интервал ${Math.round(interval)}ч < нужно ~${sraHours}ч — на грани восстановления` };
+    return {
+      kind: 'warning',
+      message: `${label}: интервал ${Math.round(interval)}ч < нужно ~${sraHours}ч — на грани восстановления`,
+    };
   }
   return { kind: 'ok', message: `${label}: интервал ${Math.round(interval)}ч покрывает SRA ~${sraHours}ч` };
 }

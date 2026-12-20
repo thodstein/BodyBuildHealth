@@ -7,24 +7,36 @@ import React, { useState, lazy, Suspense } from 'react';
 // Инструменты грузятся по требованию: в панели одновременно раскрыт максимум
 // один, а все хабы вместе — сотни килобайт, которые раньше приезжали вместе с
 // ББ-авто (≈85 запросов и второй длинный таск). См. docs/UI-PERF-PASS-2026-11.md.
-const UnifiedIntelligenceHub = lazy(() => import('./UnifiedIntelligenceHub').then(m => ({ default: m.UnifiedIntelligenceHub })));
-const StrengthAnalysisHub = lazy(() => import('./StrengthAnalysisHub').then(m => ({ default: m.StrengthAnalysisHub })));
-const QualityHub = lazy(() => import('./QualityHub').then(m => ({ default: m.QualityHub })));
-const DiagnosticsHub = lazy(() => import('./DiagnosticsHub').then(m => ({ default: m.DiagnosticsHub })));
-const JointMasterCard = lazy(() => import('./JointMasterCard').then(m => ({ default: m.JointMasterCard })));
-const PeriodizationHub = lazy(() => import('./PeriodizationHub').then(m => ({ default: m.PeriodizationHub })));
+const UnifiedIntelligenceHub = lazy(() =>
+  import('./UnifiedIntelligenceHub').then((m) => ({ default: m.UnifiedIntelligenceHub })),
+);
+const StrengthAnalysisHub = lazy(() =>
+  import('./StrengthAnalysisHub').then((m) => ({ default: m.StrengthAnalysisHub })),
+);
+const QualityHub = lazy(() => import('./QualityHub').then((m) => ({ default: m.QualityHub })));
+const DiagnosticsHub = lazy(() => import('./DiagnosticsHub').then((m) => ({ default: m.DiagnosticsHub })));
+const JointMasterCard = lazy(() => import('./JointMasterCard').then((m) => ({ default: m.JointMasterCard })));
+const PeriodizationHub = lazy(() => import('./PeriodizationHub').then((m) => ({ default: m.PeriodizationHub })));
 const ExerciseLabMerged = lazy(() => import('./ExerciseLabMerged'));
-const VolumeHub = lazy(() => import('./VolumeHub').then(m => ({ default: m.VolumeHub })));
-const MixHub = lazy(() => import('./MixHub').then(m => ({ default: m.MixHub })));
-const MetabolicHub = lazy(() => import('../Shared/MetabolicHub').then(m => ({ default: m.MetabolicHub })));
-const ToolsHub = lazy(() => import('./ToolsHub').then(m => ({ default: m.ToolsHub })));
-const RirForecastHub = lazy(() => import('./RirForecastHub').then(m => ({ default: m.RirForecastHub })));
-const TrainingSafetyHub = lazy(() => import('./TrainingSafetyHub').then(m => ({ default: m.TrainingSafetyHub })));
+const VolumeHub = lazy(() => import('./VolumeHub').then((m) => ({ default: m.VolumeHub })));
+const MixHub = lazy(() => import('./MixHub').then((m) => ({ default: m.MixHub })));
+const MetabolicHub = lazy(() => import('../Shared/MetabolicHub').then((m) => ({ default: m.MetabolicHub })));
+const ToolsHub = lazy(() => import('./ToolsHub').then((m) => ({ default: m.ToolsHub })));
+const RirForecastHub = lazy(() => import('./RirForecastHub').then((m) => ({ default: m.RirForecastHub })));
+const TrainingSafetyHub = lazy(() => import('./TrainingSafetyHub').then((m) => ({ default: m.TrainingSafetyHub })));
 
 // ББ-специфичные (SplitGen/VolumeOptimizer удалены — без дублей)
-const TempoTab = lazy(() => import('./TempoTab').then(m => ({ default: m.TempoTab })));
+const TempoTab = lazy(() => import('./TempoTab').then((m) => ({ default: m.TempoTab })));
 
-interface ToolDef { id: string; title: string; icon: string; short: string; accent: string; desc: string; render: () => React.ReactNode; }
+interface ToolDef {
+  id: string;
+  title: string;
+  icon: string;
+  short: string;
+  accent: string;
+  desc: string;
+  render: () => React.ReactNode;
+}
 
 const goManual = () => {
   const fn = (window as any).__navigateToTrainingTab;
@@ -49,30 +61,182 @@ const DiagnosticsWrap = () => (
 const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
   // ═══ ПЛ-АВТО — все инструменты Интеллекта ═══
   pl: [
-    { id: 'intel', title: 'Интеллект тренировки', icon: '⚡', accent: '#00e68a', short: 'Единый пульт: нагрузка → восстановление → авторегуляция → прогноз', desc: 'ACWR/Banister/monotony · сон/HRV/готовность · PRI/RPE-вес · Хольт/what-if — один снапшот, без дублей', render: () => <UnifiedIntelligenceHub /> },
-    { id: 'strength', title: 'Анализ силы', icon: '🏋️', accent: '#3b82f6', short: '1RM (7 формул), VBT, относительная сила, нормативы, аналитика', desc: 'Один снапшот пол/вес/присед/жим/тяга → 5 секций: 1RM · VBT · отн.сила · нормативы · аналитика', render: () => <StrengthAnalysisHub /> },
-    { id: 'diagnostics', title: 'Диагностика движения', icon: '🔬', accent: '#60a5fa', short: '9 лифтов: углы, траектория штанги, скорость, видео', desc: 'Мастер 9 движений + мёртвые точки + лимитеры + VBT + видео — точечные коррекции в план', render: () => <DiagnosticsWrap /> },
-    { id: 'joints', title: 'Суставы и ортопедия', icon: '🦴', accent: '#f43f5e', short: 'JSI теплокарта · анатомия · нагрузка · прехаб · видео', desc: '9 блоков в одном скролле: JSI → анатомия → нагрузка → геометрия → прехаб → недельный план → видео', render: () => <JointMasterCard /> },
-    { id: 'volume', title: 'Объём-хаб', icon: '📐', accent: '#22c55e', short: 'MEV/MAV/MRV · тоннаж/КПШ · блины', desc: 'Один расчёт объёма: пер-мышца MEV/MAV/MRV · тоннаж/КПШ/УОИ · блины 8 грифов — без дублей', render: () => <VolumeHub division="pl" initialMode="volume" /> },
-    { id: 'tempo', title: 'Темп повторений', icon: '⏱️', accent: '#f59e0b', short: 'Эксцентрика/пауза/концентрика/пауза по цели — полный контроль TUT (дубль Интеллекта).', desc: 'Темп по цели тренировки: эксцентрика/паузы/концентрика — один источник (Интеллект → Темп)', render: () => <TempoTab /> },
-    { id: 'lab', title: 'Лаборатория упражнений', icon: '🧬', accent: '#06b6d4', short: 'Подбор · техника · PRO+замена · сравнение', desc: '4 шага: подбор+нагрузка/блины/тоннаж/1RM/VBT + техника + force-векторы + сравнение — каталог drawer', render: () => <ExerciseLabMerged /> },
-    { id: 'tools', title: 'PRI / схема повторов', icon: '🧠', accent: '#8b5cf6', short: 'PRI готовность → объём/RIR + схема повторов', desc: 'PRI-тест Masuda → целевой объём/RIR + схема повторов — источник Helms/RPE/RIR', render: () => <ToolsHub /> },
-    { id: 'mixes', title: 'Миксы', icon: '🧪', accent: '#ec4899', short: 'Тренировочные + пресеты здоровья', desc: 'Тренировочные (памп/сила/фокус пред/интра/пост) + 7 пресетов здоровья — ISSN/Examine', render: () => <MixHub /> },
-    { id: 'metabolic', title: 'Метаболика', icon: '⚖️', accent: '#38bdf8', short: 'Вода · шаги · КБЖУ · жир · кортизол', desc: '16 режимов: EFSA/Mifflin/Navy/HPA — один снапшот с/без ААС, переключатель натурал/ААС', render: () => <MetabolicHub /> },
+    {
+      id: 'intel',
+      title: 'Интеллект тренировки',
+      icon: '⚡',
+      accent: '#00e68a',
+      short: 'Единый пульт: нагрузка → восстановление → авторегуляция → прогноз',
+      desc: 'ACWR/Banister/monotony · сон/HRV/готовность · PRI/RPE-вес · Хольт/what-if — один снапшот, без дублей',
+      render: () => <UnifiedIntelligenceHub />,
+    },
+    {
+      id: 'strength',
+      title: 'Анализ силы',
+      icon: '🏋️',
+      accent: '#3b82f6',
+      short: '1RM (7 формул), VBT, относительная сила, нормативы, аналитика',
+      desc: 'Один снапшот пол/вес/присед/жим/тяга → 5 секций: 1RM · VBT · отн.сила · нормативы · аналитика',
+      render: () => <StrengthAnalysisHub />,
+    },
+    {
+      id: 'diagnostics',
+      title: 'Диагностика движения',
+      icon: '🔬',
+      accent: '#60a5fa',
+      short: '9 лифтов: углы, траектория штанги, скорость, видео',
+      desc: 'Мастер 9 движений + мёртвые точки + лимитеры + VBT + видео — точечные коррекции в план',
+      render: () => <DiagnosticsWrap />,
+    },
+    {
+      id: 'joints',
+      title: 'Суставы и ортопедия',
+      icon: '🦴',
+      accent: '#f43f5e',
+      short: 'JSI теплокарта · анатомия · нагрузка · прехаб · видео',
+      desc: '9 блоков в одном скролле: JSI → анатомия → нагрузка → геометрия → прехаб → недельный план → видео',
+      render: () => <JointMasterCard />,
+    },
+    {
+      id: 'volume',
+      title: 'Объём-хаб',
+      icon: '📐',
+      accent: '#22c55e',
+      short: 'MEV/MAV/MRV · тоннаж/КПШ · блины',
+      desc: 'Один расчёт объёма: пер-мышца MEV/MAV/MRV · тоннаж/КПШ/УОИ · блины 8 грифов — без дублей',
+      render: () => <VolumeHub division="pl" initialMode="volume" />,
+    },
+    {
+      id: 'tempo',
+      title: 'Темп повторений',
+      icon: '⏱️',
+      accent: '#f59e0b',
+      short: 'Эксцентрика/пауза/концентрика/пауза по цели — полный контроль TUT (дубль Интеллекта).',
+      desc: 'Темп по цели тренировки: эксцентрика/паузы/концентрика — один источник (Интеллект → Темп)',
+      render: () => <TempoTab />,
+    },
+    {
+      id: 'lab',
+      title: 'Лаборатория упражнений',
+      icon: '🧬',
+      accent: '#06b6d4',
+      short: 'Подбор · техника · PRO+замена · сравнение',
+      desc: '4 шага: подбор+нагрузка/блины/тоннаж/1RM/VBT + техника + force-векторы + сравнение — каталог drawer',
+      render: () => <ExerciseLabMerged />,
+    },
+    {
+      id: 'tools',
+      title: 'PRI / схема повторов',
+      icon: '🧠',
+      accent: '#8b5cf6',
+      short: 'PRI готовность → объём/RIR + схема повторов',
+      desc: 'PRI-тест Masuda → целевой объём/RIR + схема повторов — источник Helms/RPE/RIR',
+      render: () => <ToolsHub />,
+    },
+    {
+      id: 'mixes',
+      title: 'Миксы',
+      icon: '🧪',
+      accent: '#ec4899',
+      short: 'Тренировочные + пресеты здоровья',
+      desc: 'Тренировочные (памп/сила/фокус пред/интра/пост) + 7 пресетов здоровья — ISSN/Examine',
+      render: () => <MixHub />,
+    },
+    {
+      id: 'metabolic',
+      title: 'Метаболика',
+      icon: '⚖️',
+      accent: '#38bdf8',
+      short: 'Вода · шаги · КБЖУ · жир · кортизол',
+      desc: '16 режимов: EFSA/Mifflin/Navy/HPA — один снапшот с/без ААС, переключатель натурал/ААС',
+      render: () => <MetabolicHub />,
+    },
   ],
 
   // ═══ ББ-АВТО — инструменты (без дублей, только уникальный Темп из Интеллекта) ═══
   bb: [
-    { id: 'tempo', title: 'Темп повторений', icon: '⏱️', accent: '#f59e0b', short: 'Эксцентрика/пауза/концентрика/пауза по цели — полный контроль TUT (источник: Интеллект → Темп).', desc: 'Темп по цели тренировки: эксцентрика/паузы/концентрика — один источник (Интеллект → Темп)', render: () => <TempoTab /> },
+    {
+      id: 'tempo',
+      title: 'Темп повторений',
+      icon: '⏱️',
+      accent: '#f59e0b',
+      short: 'Эксцентрика/пауза/концентрика/пауза по цели — полный контроль TUT (источник: Интеллект → Темп).',
+      desc: 'Темп по цели тренировки: эксцентрика/паузы/концентрика — один источник (Интеллект → Темп)',
+      render: () => <TempoTab />,
+    },
     // — Интеллект (дубли убраны: всё в зоне «Интеллект тренировки», здесь только Темп как исключение) —
-    { id: 'intel', title: 'Интеллект тренировки', icon: '⚡', accent: '#00e68a', short: 'Единый пульт: нагрузка → восстановление → авторегуляция → прогноз', desc: 'ACWR/Banister/monotony · сон/HRV/готовность · PRI/RPE-вес · Хольт/what-if — один снапшот, без дублей', render: () => <UnifiedIntelligenceHub /> },
-    { id: 'strength', title: 'Анализ силы', icon: '🏋️', accent: '#3b82f6', short: '1RM (7 формул), VBT, относительная сила, нормативы, аналитика', desc: 'Один снапшот пол/вес/присед/жим/тяга → 5 секций: 1RM · VBT · отн.сила · нормативы · аналитика', render: () => <StrengthAnalysisHub /> },
-    { id: 'diagnostics', title: 'Диагностика движения', icon: '🔬', accent: '#60a5fa', short: '9 лифтов: углы, траектория штанги, скорость, видео', desc: 'Мастер 9 движений + мёртвые точки + лимитеры + VBT + видео — точечные коррекции в план', render: () => <DiagnosticsWrap /> },
-    { id: 'joints', title: 'Суставы и ортопедия', icon: '🦴', accent: '#f43f5e', short: 'JSI теплокарта · анатомия · нагрузка · прехаб · видео', desc: '9 блоков в одном скролле: JSI → анатомия → нагрузка → геометрия → прехаб → недельный план → видео', render: () => <JointMasterCard /> },
-    { id: 'volume', title: 'Объём-хаб', icon: '📐', accent: '#22c55e', short: 'MEV/MAV/MRV · тоннаж/КПШ · блины', desc: 'Один расчёт объёма: пер-мышца MEV/MAV/MRV · тоннаж/КПШ/УОИ · блины 8 грифов — без дублей', render: () => <VolumeHub division="bb" /> },
-    { id: 'lab', title: 'Лаборатория упражнений', icon: '🧬', accent: '#06b6d4', short: 'Подбор · техника · PRO+замена · сравнение', desc: '4 шага: подбор+нагрузка/блины/тоннаж/1RM/VBT + техника + force-векторы + сравнение — каталог drawer', render: () => <ExerciseLabMerged /> },
-    { id: 'mixes', title: 'Миксы', icon: '🧪', accent: '#ec4899', short: 'Тренировочные + пресеты здоровья', desc: 'Тренировочные (памп/сила/фокус пред/интра/пост) + 7 пресетов здоровья — ISSN/Examine', render: () => <MixHub /> },
-    { id: 'metabolic', title: 'Метаболика', icon: '⚖️', accent: '#38bdf8', short: 'Вода · шаги · КБЖУ · жир · кортизол', desc: '16 режимов: EFSA/Mifflin/Navy/HPA — один снапшот с/без ААС, переключатель натурал/ААС', render: () => <MetabolicHub /> },
+    {
+      id: 'intel',
+      title: 'Интеллект тренировки',
+      icon: '⚡',
+      accent: '#00e68a',
+      short: 'Единый пульт: нагрузка → восстановление → авторегуляция → прогноз',
+      desc: 'ACWR/Banister/monotony · сон/HRV/готовность · PRI/RPE-вес · Хольт/what-if — один снапшот, без дублей',
+      render: () => <UnifiedIntelligenceHub />,
+    },
+    {
+      id: 'strength',
+      title: 'Анализ силы',
+      icon: '🏋️',
+      accent: '#3b82f6',
+      short: '1RM (7 формул), VBT, относительная сила, нормативы, аналитика',
+      desc: 'Один снапшот пол/вес/присед/жим/тяга → 5 секций: 1RM · VBT · отн.сила · нормативы · аналитика',
+      render: () => <StrengthAnalysisHub />,
+    },
+    {
+      id: 'diagnostics',
+      title: 'Диагностика движения',
+      icon: '🔬',
+      accent: '#60a5fa',
+      short: '9 лифтов: углы, траектория штанги, скорость, видео',
+      desc: 'Мастер 9 движений + мёртвые точки + лимитеры + VBT + видео — точечные коррекции в план',
+      render: () => <DiagnosticsWrap />,
+    },
+    {
+      id: 'joints',
+      title: 'Суставы и ортопедия',
+      icon: '🦴',
+      accent: '#f43f5e',
+      short: 'JSI теплокарта · анатомия · нагрузка · прехаб · видео',
+      desc: '9 блоков в одном скролле: JSI → анатомия → нагрузка → геометрия → прехаб → недельный план → видео',
+      render: () => <JointMasterCard />,
+    },
+    {
+      id: 'volume',
+      title: 'Объём-хаб',
+      icon: '📐',
+      accent: '#22c55e',
+      short: 'MEV/MAV/MRV · тоннаж/КПШ · блины',
+      desc: 'Один расчёт объёма: пер-мышца MEV/MAV/MRV · тоннаж/КПШ/УОИ · блины 8 грифов — без дублей',
+      render: () => <VolumeHub division="bb" />,
+    },
+    {
+      id: 'lab',
+      title: 'Лаборатория упражнений',
+      icon: '🧬',
+      accent: '#06b6d4',
+      short: 'Подбор · техника · PRO+замена · сравнение',
+      desc: '4 шага: подбор+нагрузка/блины/тоннаж/1RM/VBT + техника + force-векторы + сравнение — каталог drawer',
+      render: () => <ExerciseLabMerged />,
+    },
+    {
+      id: 'mixes',
+      title: 'Миксы',
+      icon: '🧪',
+      accent: '#ec4899',
+      short: 'Тренировочные + пресеты здоровья',
+      desc: 'Тренировочные (памп/сила/фокус пред/интра/пост) + 7 пресетов здоровья — ISSN/Examine',
+      render: () => <MixHub />,
+    },
+    {
+      id: 'metabolic',
+      title: 'Метаболика',
+      icon: '⚖️',
+      accent: '#38bdf8',
+      short: 'Вода · шаги · КБЖУ · жир · кортизол',
+      desc: '16 режимов: EFSA/Mifflin/Navy/HPA — один снапшот с/без ААС, переключатель натурал/ААС',
+      render: () => <MetabolicHub />,
+    },
   ],
 };
 
@@ -115,43 +279,148 @@ export const PlannerToolsPanel: React.FC<{ mode: 'pl' | 'bb' }> = ({ mode }) => 
   const tools = TOOLS[mode] || [];
   return (
     <div className="train-plannertools" style={{ marginTop: 6, minWidth: 0, maxWidth: '100%' }}>
-      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent)', margin: '8px 0 4px', textTransform: 'uppercase', letterSpacing: 0.3 }}>
+      <div
+        style={{
+          fontSize: 12,
+          fontWeight: 800,
+          color: 'var(--accent)',
+          margin: '8px 0 4px',
+          textTransform: 'uppercase',
+          letterSpacing: 0.3,
+        }}
+      >
         🔧 Инструменты ({tools.length})
       </div>
-      <div style={{ fontSize: 10, color: '#fff', marginBottom: 8, lineHeight: 1.4, padding: '6px 10px', borderRadius: 9, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-        {TITLE_RU[mode]} — каждый инструмент — отдельная красивая карточка. Раскройте — он откроется прямо здесь с полным интерфейсом{mode === 'pl' ? ' · Интеллект теперь внутри ПЛ-авто' : ''}.
+      <div
+        style={{
+          fontSize: 10,
+          color: '#fff',
+          marginBottom: 8,
+          lineHeight: 1.4,
+          padding: '6px 10px',
+          borderRadius: 9,
+          background: 'rgba(255,255,255,0.03)',
+          border: '1px solid rgba(255,255,255,0.06)',
+        }}
+      >
+        {TITLE_RU[mode]} — каждый инструмент — отдельная красивая карточка. Раскройте — он откроется прямо здесь с
+        полным интерфейсом{mode === 'pl' ? ' · Интеллект теперь внутри ПЛ-авто' : ''}.
       </div>
-      {tools.map(t => {
+      {tools.map((t) => {
         const open = openId === t.id;
         return (
           <div key={t.id} style={cardStyle(t.accent, open)}>
-            <button onClick={() => setOpenId(open ? null : t.id)} aria-expanded={open} style={headerBtnStyle(t.accent, open)}>
-              <span style={{
-                width: 30, height: 30, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                background: `linear-gradient(135deg, ${t.accent}, ${t.accent}CC)`, color: open ? '#000' : '#fff',
-                fontSize: 15, fontWeight: 800, boxShadow: `0 2px 10px ${t.accent}35`, border: `1px solid ${t.accent}55`,
-                transition: 'all 0.2s',
-              }}>{t.icon}</span>
+            <button
+              onClick={() => setOpenId(open ? null : t.id)}
+              aria-expanded={open}
+              style={headerBtnStyle(t.accent, open)}
+            >
+              <span
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 9,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  background: `linear-gradient(135deg, ${t.accent}, ${t.accent}CC)`,
+                  color: open ? '#000' : '#fff',
+                  fontSize: 15,
+                  fontWeight: 800,
+                  boxShadow: `0 2px 10px ${t.accent}35`,
+                  border: `1px solid ${t.accent}55`,
+                  transition: 'all 0.2s',
+                }}
+              >
+                {t.icon}
+              </span>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ fontSize: 12, fontWeight: 800, color: open ? t.accent : '#fff', display: 'flex', alignItems: 'center', gap: 6, lineHeight: 1.2 }}>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    color: open ? t.accent : '#fff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    lineHeight: 1.2,
+                  }}
+                >
                   {t.title}
-                  {open && <span style={{ fontSize: 8, padding: '2px 6px', borderRadius: 20, background: `${t.accent}18`, border: `1px solid ${t.accent}28`, color: t.accent, fontWeight: 800, letterSpacing: 0.3, whiteSpace: 'nowrap' }}>открыто</span>}
+                  {open && (
+                    <span
+                      style={{
+                        fontSize: 8,
+                        padding: '2px 6px',
+                        borderRadius: 20,
+                        background: `${t.accent}18`,
+                        border: `1px solid ${t.accent}28`,
+                        color: t.accent,
+                        fontWeight: 800,
+                        letterSpacing: 0.3,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      открыто
+                    </span>
+                  )}
                 </span>
-                <span style={{ fontSize: 10, color: '#fff', opacity: 0.72, display: 'block', marginTop: 1, lineHeight: 1.3, whiteSpace: open ? 'normal' : 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span
+                  style={{
+                    fontSize: 10,
+                    color: '#fff',
+                    opacity: 0.72,
+                    display: 'block',
+                    marginTop: 1,
+                    lineHeight: 1.3,
+                    whiteSpace: open ? 'normal' : 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
                   {open ? t.desc : t.short}
                 </span>
               </span>
-              <span style={{
-                width: 24, height: 24, borderRadius: 7, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                background: open ? `${t.accent}18` : 'rgba(255,255,255,0.06)', border: `1px solid ${open ? t.accent + '28' : 'rgba(255,255,255,0.08)'}`,
-                color: open ? t.accent : 'rgba(255,255,255,0.5)', fontSize: 10, fontWeight: 800,
-                transform: open ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'all 0.2s',
-              }}>{open ? '▼' : '▶'}</span>
+              <span
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: 7,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  background: open ? `${t.accent}18` : 'rgba(255,255,255,0.06)',
+                  border: `1px solid ${open ? t.accent + '28' : 'rgba(255,255,255,0.08)'}`,
+                  color: open ? t.accent : 'rgba(255,255,255,0.5)',
+                  fontSize: 10,
+                  fontWeight: 800,
+                  transform: open ? 'rotate(0deg)' : 'rotate(-90deg)',
+                  transition: 'all 0.2s',
+                }}
+              >
+                {open ? '▼' : '▶'}
+              </span>
             </button>
             {!open && null}
             {open && (
-              <div style={{ padding: 6, minWidth: 0, maxWidth: '100%', overflowX: 'hidden', background: 'rgba(0,0,0,0.10)' }}>
-                <Suspense fallback={<div style={{ padding: '18px 12px', textAlign: 'center', fontSize: 12, color: 'var(--text-dim)' }}>Загрузка…</div>}>
+              <div
+                style={{
+                  padding: 6,
+                  minWidth: 0,
+                  maxWidth: '100%',
+                  overflowX: 'hidden',
+                  background: 'rgba(0,0,0,0.10)',
+                }}
+              >
+                <Suspense
+                  fallback={
+                    <div style={{ padding: '18px 12px', textAlign: 'center', fontSize: 12, color: 'var(--text-dim)' }}>
+                      Загрузка…
+                    </div>
+                  }
+                >
                   {t.render()}
                 </Suspense>
               </div>
@@ -160,8 +429,21 @@ export const PlannerToolsPanel: React.FC<{ mode: 'pl' | 'bb' }> = ({ mode }) => 
         );
       })}
       {mode === 'pl' && (
-        <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 10, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.14)', fontSize: 10, color: '#fff', lineHeight: 1.45, textAlign: 'center' }}>
-          Все инструменты Интеллекта теперь внутри ПЛ-авто → <b style={{ color: '#00e68a' }}>Инструменты</b>. Дубли убраны — один снапшот питает всё.
+        <div
+          style={{
+            marginTop: 8,
+            padding: '8px 10px',
+            borderRadius: 10,
+            background: 'rgba(0,230,138,0.06)',
+            border: '1px solid rgba(0,230,138,0.14)',
+            fontSize: 10,
+            color: '#fff',
+            lineHeight: 1.45,
+            textAlign: 'center',
+          }}
+        >
+          Все инструменты Интеллекта теперь внутри ПЛ-авто → <b style={{ color: '#00e68a' }}>Инструменты</b>. Дубли
+          убраны — один снапшот питает всё.
         </div>
       )}
     </div>
