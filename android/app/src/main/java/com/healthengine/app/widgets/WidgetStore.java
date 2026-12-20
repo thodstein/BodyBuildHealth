@@ -21,6 +21,8 @@ import java.util.UUID;
 public final class WidgetStore {
 
     public static final String PREFS = "he_widgets";
+    /** Отдельный файл одноразовой share-карточки: изолирован от he_widgets и не едет в бэкап. */
+    private static final String PREFS_SHARE = "he_widget_share";
 
     /**
      * Один лок на все read-modify-write операции очередей. Виджет пишет с main
@@ -76,6 +78,10 @@ public final class WidgetStore {
     public static final String KEY_NUT_SMART_PREFIX = "nutrition_smart_chips_";
     /** Показывать блок воды в полном виджете per-widget: по умолчанию да. */
     public static final String KEY_NUT_WATER_PREFIX = "nutrition_show_water_";
+    /** Показывать Б/Ж/У (кольца/строки макросов) per-widget: по умолчанию да. */
+    public static final String KEY_NUT_SHOW_MACROS_PREFIX = "nutrition_show_macros_";
+    /** Показывать список еды в полном виджете per-widget: по умолчанию да. */
+    public static final String KEY_NUT_SHOW_LIST_PREFIX = "nutrition_show_list_";
 
     /** Intent action: открыть приложение из виджета. */
     public static final String ACTION_OPEN = "com.healthengine.app.action.WIDGET_OPEN";
@@ -110,8 +116,17 @@ public final class WidgetStore {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    private static SharedPreferences prefsShare(Context ctx) {
+        return ctx.getSharedPreferences(PREFS_SHARE, Context.MODE_PRIVATE);
+    }
+
     public static void putJson(Context ctx, String key, JSONObject obj) {
         prefs(ctx).edit().putString(key, obj.toString()).apply();
+    }
+
+    /** Как putJson, но commit(): каталог еды не должен потеряться при kill до flush. */
+    public static boolean putJsonCommit(Context ctx, String key, JSONObject obj) {
+        return prefs(ctx).edit().putString(key, obj.toString()).commit();
     }
 
     public static JSONObject getJson(Context ctx, String key) {
@@ -324,9 +339,9 @@ public final class WidgetStore {
 
     // ---- Share-target карточки товара (системное «Поделиться в Health Engine») ----
 
-    /** Сохранить share-карточку: текст и/или скриншот (Base64, NO_WRAP) с MIME. */
-    public static void putFoodCardShare(Context ctx, String text, String imageBase64, String mime) {
-        SharedPreferences.Editor e = prefs(ctx).edit();
+    /** Сохранить share-карточку: текст и/или скриншот (Base64, NO_WRAP) с MIME. false — запись не легла на диск. */
+    public static boolean putFoodCardShare(Context ctx, String text, String imageBase64, String mime) {
+        SharedPreferences.Editor e = prefsShare(ctx).edit();
         if (text != null && !text.isEmpty()) e.putString(KEY_FOOD_SHARE_TEXT, text);
         else e.remove(KEY_FOOD_SHARE_TEXT);
         if (imageBase64 != null && !imageBase64.isEmpty()) {
@@ -338,28 +353,28 @@ public final class WidgetStore {
         }
         e.putLong(KEY_FOOD_SHARE_AT, System.currentTimeMillis());
         // commit(): JS заберёт share сразу после старта MainActivity — не теряем при kill.
-        e.commit();
+        return e.commit();
     }
 
     public static String getFoodCardShareText(Context ctx) {
-        return prefs(ctx).getString(KEY_FOOD_SHARE_TEXT, "");
+        return prefsShare(ctx).getString(KEY_FOOD_SHARE_TEXT, "");
     }
 
     public static String getFoodCardShareImage(Context ctx) {
-        return prefs(ctx).getString(KEY_FOOD_SHARE_IMAGE, "");
+        return prefsShare(ctx).getString(KEY_FOOD_SHARE_IMAGE, "");
     }
 
     public static String getFoodCardShareImageMime(Context ctx) {
-        return prefs(ctx).getString(KEY_FOOD_SHARE_IMAGE_MIME, "");
+        return prefsShare(ctx).getString(KEY_FOOD_SHARE_IMAGE_MIME, "");
     }
 
     public static long getFoodCardShareAt(Context ctx) {
-        return prefs(ctx).getLong(KEY_FOOD_SHARE_AT, 0L);
+        return prefsShare(ctx).getLong(KEY_FOOD_SHARE_AT, 0L);
     }
 
-    /** Очистить share-карточку: JS читает её одноразово через WidgetBridge. */
-    public static void clearFoodCardShare(Context ctx) {
-        prefs(ctx).edit()
+    /** Очистить share-карточку: JS читает её одноразово через WidgetBridge. false — очистка не легла на диск. */
+    public static boolean clearFoodCardShare(Context ctx) {
+        return prefsShare(ctx).edit()
                 .remove(KEY_FOOD_SHARE_TEXT)
                 .remove(KEY_FOOD_SHARE_IMAGE)
                 .remove(KEY_FOOD_SHARE_IMAGE_MIME)
@@ -451,6 +466,22 @@ public final class WidgetStore {
         prefs(ctx).edit().putBoolean(KEY_NUT_WATER_PREFIX + widgetId, visible).apply();
     }
 
+    public static boolean getNutritionShowMacros(Context ctx, int widgetId) {
+        return prefs(ctx).getBoolean(KEY_NUT_SHOW_MACROS_PREFIX + widgetId, true);
+    }
+
+    public static void setNutritionShowMacros(Context ctx, int widgetId, boolean show) {
+        prefs(ctx).edit().putBoolean(KEY_NUT_SHOW_MACROS_PREFIX + widgetId, show).apply();
+    }
+
+    public static boolean getNutritionShowList(Context ctx, int widgetId) {
+        return prefs(ctx).getBoolean(KEY_NUT_SHOW_LIST_PREFIX + widgetId, true);
+    }
+
+    public static void setNutritionShowList(Context ctx, int widgetId, boolean show) {
+        prefs(ctx).edit().putBoolean(KEY_NUT_SHOW_LIST_PREFIX + widgetId, show).apply();
+    }
+
     /** Метрика половины двойного виджета: kcal / protein / fat / carbs / water. */
     public static String getPanelMetric(Context ctx, int widgetId, int part) {
         String def = part == 2 ? "protein" : "kcal";
@@ -492,7 +523,9 @@ public final class WidgetStore {
                 .remove(KEY_NUT_PERIOD_PREFIX + widgetId)
                 .remove(KEY_NUT_DAY_PREFIX + widgetId)
                 .remove(KEY_NUT_SMART_PREFIX + widgetId)
-                .remove(KEY_NUT_WATER_PREFIX + widgetId);
+                .remove(KEY_NUT_WATER_PREFIX + widgetId)
+                .remove(KEY_NUT_SHOW_MACROS_PREFIX + widgetId)
+                .remove(KEY_NUT_SHOW_LIST_PREFIX + widgetId);
         for (int part = 1; part <= 2; part++) {
             e.remove(KEY_NP_METRIC_PREFIX + widgetId + "_" + part);
             e.remove(KEY_NP_PERIOD_PREFIX + widgetId + "_" + part);

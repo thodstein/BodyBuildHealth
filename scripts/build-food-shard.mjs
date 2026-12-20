@@ -23,14 +23,24 @@ const tmpEntry = path.join(tmpdir(), `he-food-shard-${process.pid}.mjs`);
 const withOff = process.argv.includes('--with-off');
 const SHARD_CAP = 3500;
 
-function parseGrams(text) {
-  const m = String(text ?? '').match(/(\d+(?:[.,]\d+)?)\s*(kg|кг|g|г|ml|мл)?/i);
-  if (!m) return undefined;
-  const n = Number(m[1].replace(',', '.'));
-  if (!Number.isFinite(n) || n <= 0) return undefined;
-  const unit = String(m[2] ?? '').toLowerCase();
-  const grams = unit === 'kg' || unit === 'кг' ? n * 1000 : n;
-  return grams >= 1 && grams <= 5000 ? Math.round(grams) : undefined;
+function parseGrams(text, allowBareNumber = false) {
+  const raw = String(text ?? '').trim();
+  if (!raw) return undefined;
+  const toGram = (n, unit) => {
+    if (!Number.isFinite(n) || n <= 0) return undefined;
+    const u = String(unit ?? '').toLowerCase();
+    const grams = u === 'kg' || u === 'кг' || u === 'l' || u === 'л' ? n * 1000 : n;
+    return grams >= 1 && grams <= 5000 ? Math.round(grams) : undefined;
+  };
+  // Единицу требуем явно: «1 шт»/«1 упаковка» — это штуки, а не 1 г.
+  // Поддерживаем кг/г/мл/л; «1 л» и «0.5 l» — 1000/500 г (жидкости в шарде 1:1).
+  const m = raw.match(/(\d+(?:[.,]\d+)?)\s*(kg|кг|g|г|ml|мл|l|л)(?![a-zа-яё])/i);
+  if (m) return toGram(Number(m[1].replace(',', '.')), m[2]);
+  // OFF v2 `serving_quantity` приходит числом без единицы — по контракту это граммы.
+  if (allowBareNumber && /^\d+(?:[.,]\d+)?$/.test(raw)) {
+    return toGram(Number(raw.replace(',', '.')), 'g');
+  }
+  return undefined;
 }
 
 function offRow(p) {
@@ -57,8 +67,10 @@ function offRow(p) {
   if (![kcalRaw, protein, fat, carbs].every((n) => Number.isFinite(n) && n >= 0)) return null;
   if (kcalRaw <= 0 || kcalRaw > 900 || protein > 100 || fat > 100 || carbs > 100) return null;
   if (protein + fat + carbs > 105) return null;
-  const servingG = parseGrams(p?.serving_quantity);
-  const packG = parseGrams(p?.quantity);
+  // OFF `serving_quantity` — порция в граммах; правдоподобны только 1..2000 г.
+  // `quantity` — вес упаковки, а не порция, поэтому его не используем.
+  const servingParsed = parseGrams(p?.serving_quantity, true);
+  const servingG = servingParsed != null && servingParsed >= 1 && servingParsed <= 2000 ? servingParsed : undefined;
   const lower = name.toLowerCase();
   const isLiquid = /молок|кефир|напит|сок|вода|йогурт пить|ряженка|смузи|лимонад|чай|кофе/.test(lower);
   return {
@@ -78,11 +90,7 @@ function offRow(p) {
     carbs: Math.round(carbs * 10) / 10,
     ...(Number.isFinite(fiber) && fiber >= 0 ? { fiber: Math.round(Math.min(100, fiber) * 10) / 10 } : {}),
     category: 'other',
-    ...(servingG
-      ? { servingSize: `${servingG} г`, defaultPortion: servingG }
-      : packG
-        ? { servingSize: `${packG} г` }
-        : {}),
+    ...(servingG ? { servingSize: `${servingG} г`, defaultPortion: servingG } : {}),
     foodState: isLiquid ? 'liquid' : 'as_is',
     ...(code.length >= 8 ? { barcode: code } : {}),
     source: 'off',
@@ -94,7 +102,7 @@ async function fetchOffPage(page) {
   const url =
     `https://world.openfoodfacts.org/api/v2/search?countries_tags_en=russia` +
     `&states_tags_en=nutrition-facts-completed` +
-    `&fields=code,product_name,product_name_ru,brands,nutriments,serving_quantity,quantity` +
+    `&fields=code,product_name,product_name_ru,brands,nutriments,serving_quantity` +
     `&page_size=50&page=${page}`;
   const timeoutMs = Math.max(2000, Number(process.env.OFF_TIMEOUT_MS) || 20000);
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -114,9 +122,9 @@ async function fetchOffPage(page) {
   return [];
 }
 
-async function fetchOffRuPages(pages = 20) {
+async function fetchOffRuPages(pages = 20, startPage = 1) {
   const results = [];
-  const pageList = Array.from({ length: pages }, (_, i) => i + 1);
+  const pageList = Array.from({ length: pages }, (_, i) => startPage + i);
   // OFF отдаёт страницы неравномерно (таймауты/лимиты) — умеренная параллельность
   // и повтор, чтобы не собирать шард из одной первой страницы.
   for (let i = 0; i < pageList.length; i += 2) {
@@ -202,23 +210,25 @@ try {
   let offCount = 0;
   let offFreshCount = 0;
   let offCarriedCount = 0;
-  if (withOff) {
-    const outDirEarly = path.join(root, 'public', 'food');
-    const outFileEarly = path.join(outDirEarly, 'ru-top.json');
-    // Ночная перегенерация не должна терять OFF-слой при таймаутах/503 API:
-    // новые строки имеют приоритет (дедуп по barcode/имени), старые OFF-строки
-    // добираются как fallback, если свежий запрос вернул меньше.
-    let existingOff = [];
-    try {
-      if (existsSync(outFileEarly)) {
-        const prev = JSON.parse(readFileSync(outFileEarly, 'utf8'));
-        if (Array.isArray(prev)) existingOff = prev.filter((x) => x && x.source === 'off');
-      }
-    } catch {
-      existingOff = [];
+  const outDirEarly = path.join(root, 'public', 'food');
+  const outFileEarly = path.join(outDirEarly, 'ru-top.json');
+  // Существующий OFF-слой (ODbL) читаем всегда: даже запуск без `--with-off`
+  // (например, быстрая пересборка каталога) не должен молча удалять лицензированные
+  // строки и ломать атрибуцию. Свежий запрос с `--with-off` имеет приоритет, а
+  // старые OFF-строки добираются как fallback при таймаутах/503 API.
+  let existingOff = [];
+  try {
+    if (existsSync(outFileEarly)) {
+      const prev = JSON.parse(readFileSync(outFileEarly, 'utf8'));
+      if (Array.isArray(prev)) existingOff = prev.filter((x) => x && x.source === 'off');
     }
+  } catch {
+    existingOff = [];
+  }
+  if (withOff) {
     const offPages = Math.max(1, Math.min(50, Number(process.env.OFF_PAGES) || 20));
-    const offProducts = await fetchOffRuPages(offPages);
+    const offStart = Math.max(1, Number(process.env.OFF_START_PAGE) || 1);
+    const offProducts = await fetchOffRuPages(offPages, offStart);
     for (const p of offProducts) {
       const row = offRow(p);
       if (!row) continue;
@@ -235,6 +245,14 @@ try {
     console.log(
       `[food-shard] OFF fetched=${offProducts.length} fresh=${offFreshCount} carried=${offCarriedCount} total=${offCount}`,
     );
+  } else if (existingOff.length > 0) {
+    for (const old of existingOff) {
+      const before = rows.length;
+      push(old, 'off', 4);
+      if (rows.length > before) offCarriedCount += 1;
+    }
+    offCount = offCarriedCount;
+    console.log(`[food-shard] OFF preserved=${offCount} (run with --with-off to refresh)`);
   }
   db.forEach((f) => push(f, 'db', 5));
   rows.sort((a, b) => a._priority - b._priority || a.name.localeCompare(b.name, 'ru'));

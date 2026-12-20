@@ -221,6 +221,7 @@
 
     <!-- Белки / жиры / углеводы: круги процента и «факт / цель» -->
     <LinearLayout
+        android:id="@+id/w_nut_macros_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
@@ -262,6 +263,7 @@
             </FrameLayout>
 
             <TextView
+                android:id="@+id/w_nut_p_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
@@ -320,6 +322,7 @@
             </FrameLayout>
 
             <TextView
+                android:id="@+id/w_nut_f_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
@@ -377,6 +380,7 @@
             </FrameLayout>
 
             <TextView
+                android:id="@+id/w_nut_c_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"

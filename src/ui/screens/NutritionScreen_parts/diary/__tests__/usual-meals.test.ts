@@ -67,6 +67,50 @@ describe('usual-meals', () => {
     expect(repeat[0].items[0].qty).toBe(250);
     expect(repeatMealToQuick(repeat[0])?.qty).toBe(250);
   });
+  it('микронутриенты из истории сохраняются в обычном приёме и в «Как вчера»', () => {
+    const withMicros = {
+      '2026-12-19': {
+        meals: {
+          Завтрак: [
+            {
+              name: 'Гречка',
+              kcal: 250,
+              p: 8,
+              f: 2,
+              c: 50,
+              qty: 200,
+              micros: { iron: 2.5, magnesium: 80 },
+            },
+          ],
+        },
+      },
+      '2026-12-18': {
+        meals: {
+          Завтрак: [
+            {
+              name: 'Гречка',
+              kcal: 240,
+              p: 8,
+              f: 2,
+              c: 48,
+              qty: 190,
+              micros: { iron: 2.1, magnesium: 70 },
+            },
+          ],
+        },
+      },
+    };
+    const usual = buildUsualMeals(withMicros, TODAY).find((u) => u.meal === 'Завтрак')!;
+    expect(usual.items[0]).toMatchObject({
+      name: 'Гречка',
+      micros: { iron: 2.5, magnesium: 80 },
+    });
+    const repeat = buildRepeatYesterday(withMicros, TODAY);
+    expect(repeat[0].items[0]).toMatchObject({
+      name: 'Гречка',
+      micros: { iron: 2.5, magnesium: 80 },
+    });
+  });
   it('«Как вчера» возвращает вчерашние приёмы целиком', () => {
     const repeat = buildRepeatYesterday(diary, TODAY);
     expect(repeat.map((r) => r.meal)).toEqual(['Завтрак', 'Обед']);

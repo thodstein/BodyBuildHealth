@@ -9,14 +9,15 @@ import android.view.View;
 import android.view.Window;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.healthengine.app.R;
 
 /**
  * Настройка экземпляра виджета «Питание» (Android 12+ reconfigurable):
- * период по умолчанию, умные чипы (обычные приёмы/как вчера) и блок воды
- * в полном виджете. Настройки хранятся per-widget в WidgetStore и сразу
+ * период по умолчанию, умные чипы (обычные приёмы/как вчера), блок воды,
+ * Б/Ж/У и список еды. Настройки хранятся per-widget в WidgetStore и сразу
  * перерисовывают только этот экземпляр.
  */
 public class WidgetNutritionConfigActivity extends Activity {
@@ -25,6 +26,8 @@ public class WidgetNutritionConfigActivity extends Activity {
     private String period = "day";
     private boolean smartChips = true;
     private boolean showWater = true;
+    private boolean showMacros = true;
+    private boolean showList = true;
     private LinearLayout root;
     private Button periodDay;
     private Button periodWeek;
@@ -33,6 +36,10 @@ public class WidgetNutritionConfigActivity extends Activity {
     private Button smartOff;
     private Button waterOn;
     private Button waterOff;
+    private Button macrosOn;
+    private Button macrosOff;
+    private Button listOn;
+    private Button listOff;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -52,7 +59,13 @@ public class WidgetNutritionConfigActivity extends Activity {
         period = WidgetStore.getNutritionPeriod(this, widgetId);
         smartChips = WidgetStore.getNutritionSmartChips(this, widgetId);
         showWater = WidgetStore.getNutritionWaterVisible(this, widgetId);
-        setContentView(buildUi());
+        showMacros = WidgetStore.getNutritionShowMacros(this, widgetId);
+        showList = WidgetStore.getNutritionShowList(this, widgetId);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(0xFF141417);
+        scroll.setFillViewport(true);
+        scroll.addView(buildUi());
+        setContentView(scroll);
         refreshSelection();
     }
 
@@ -124,6 +137,22 @@ public class WidgetNutritionConfigActivity extends Activity {
         waterRow.addView(waterOff);
         root.addView(waterRow);
 
+        root.addView(title(getString(R.string.widget_nutrition_config_macros), 12, 0xFF8FA3C4));
+        LinearLayout macrosRow = row();
+        macrosOn = chip(getString(R.string.nut_cfg_show), v -> { showMacros = true; refreshSelection(); });
+        macrosOff = chip(getString(R.string.nut_cfg_hide), v -> { showMacros = false; refreshSelection(); });
+        macrosRow.addView(macrosOn);
+        macrosRow.addView(macrosOff);
+        root.addView(macrosRow);
+
+        root.addView(title(getString(R.string.widget_nutrition_config_list), 12, 0xFF8FA3C4));
+        LinearLayout listRow = row();
+        listOn = chip(getString(R.string.nut_cfg_show), v -> { showList = true; refreshSelection(); });
+        listOff = chip(getString(R.string.nut_cfg_hide), v -> { showList = false; refreshSelection(); });
+        listRow.addView(listOn);
+        listRow.addView(listOff);
+        root.addView(listRow);
+
         LinearLayout actions = row();
         Button cancel = chip(getString(R.string.widget_nutrition_config_cancel), v -> finish());
         Button save = chip(getString(R.string.widget_nutrition_config_save), v -> saveAndClose());
@@ -147,6 +176,10 @@ public class WidgetNutritionConfigActivity extends Activity {
         style(smartOff, !smartChips);
         style(waterOn, showWater);
         style(waterOff, !showWater);
+        style(macrosOn, showMacros);
+        style(macrosOff, !showMacros);
+        style(listOn, showList);
+        style(listOff, !showList);
     }
 
     private void saveAndClose() {
@@ -154,6 +187,8 @@ public class WidgetNutritionConfigActivity extends Activity {
             WidgetStore.setNutritionPeriod(this, widgetId, period);
             WidgetStore.setNutritionSmartChips(this, widgetId, smartChips);
             WidgetStore.setNutritionWaterVisible(this, widgetId, showWater);
+            WidgetStore.setNutritionShowMacros(this, widgetId, showMacros);
+            WidgetStore.setNutritionShowList(this, widgetId, showList);
             WidgetStore.setNutritionDayOffset(this, widgetId, 0);
             AppWidgetManager mgr = AppWidgetManager.getInstance(this);
             try {

@@ -51,6 +51,8 @@
     <string name="widget_nutrition_config_title">Настройка виджета «Питание»</string>
     <string name="widget_nutrition_config_period">Период по умолчанию</string>
     <string name="widget_nutrition_config_smart">Умные чипы: обычные приёмы и «как вчера»</string>
+    <string name="widget_nutrition_config_macros">Показывать БЖУ</string>
+    <string name="widget_nutrition_config_list">Показывать список еды</string>
     <string name="widget_nutrition_config_save">Сохранить</string>
     <string name="widget_nutrition_config_cancel">Отмена</string>
     <string name="tile_nutrition_label">Питание</string>
@@ -102,6 +104,7 @@
     <string name="nut_day_goal_closed_kcal">Цель дня закрыта: %1$s ккал</string>
     <string name="nut_over_kcal_of">Перебор %1$s ккал из %2$s</string>
     <string name="nut_queue_cd">В очереди: %1$d</string>
+    <string name="nut_updated_short">обновлено %1$s</string>
     <string name="nut_macro_dot_p">" · Б%1$d"</string>
     <string name="nut_macro_sp_f">" Ж%1$d"</string>
     <string name="nut_macro_sp_c">" У%1$d"</string>
@@ -131,6 +134,7 @@
     <string name="nut_period_noun_week">неделя</string>
     <string name="nut_period_noun_month">месяц</string>
     <string name="nut_a11y_has">Питание %1$s: %2$s из %3$s ккал в день, белки %4$d из %5$d, жиры %6$d из %7$d, углеводы %8$d из %9$d грамм%10$s</string>
+    <string name="nut_a11y_has_no_macros">Питание %1$s: %2$s из %3$s ккал в день%4$s</string>
     <string name="nut_a11y_no_entries">Питание %1$s: записей пока нет</string>
     <string name="nut_metric_kcal">Ккал ▸</string>
     <string name="nut_metric_protein">Белки ▸</string>
@@ -242,6 +246,8 @@
     <string name="nut_cfg_water_title">Показывать воду в полном виджете</string>
     <string name="nut_cfg_water_on">Показывать</string>
     <string name="nut_cfg_water_off">Скрыть</string>
+    <string name="nut_cfg_show">Показывать</string>
+    <string name="nut_cfg_hide">Скрыть</string>
     <string name="nut_share_image_read_failed">Не удалось прочитать изображение</string>
     <string name="nut_share_save_failed">Не удалось сохранить карточку</string>
     <string name="nut_share_open_failed">Не удалось открыть приложение</string>

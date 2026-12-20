@@ -48,7 +48,13 @@ import { consumeFoodCardShare } from '../../../../core/widget-bridge';
 import { startDictation, openMicrophoneSettings, type DictationSession } from '../../../../engines/note-speech';
 import { normalizeVoiceFoodText } from './voice-food-text';
 import { buildRepeatYesterday, buildUsualMeals, type RepeatMealTemplate, type UsualMealTemplate } from './usual-meals';
-import { parseFoodCardText, type FoodCardParseResult } from '../../../../engines/food-catalog.engine';
+import {
+  mergeFoodResults,
+  parseFoodCardText,
+  TRUST_LABEL_RU,
+  type FoodCardParseResult,
+  type SearchCandidate,
+} from '../../../../engines/food-catalog.engine';
 import { rememberPortion } from './portion-memory';
 import { localIsoDate } from '../../../../core/local-date';
 
@@ -162,6 +168,30 @@ const POPULAR_QUERIES = ['творог', 'куриная грудка', 'гре�
 
 /** 8–14 цифр — это штрихкод (EAN-8/13, UPC, ITF-14), а не название продукта. */
 const isBarcodeQuery = (q: string) => /^\d{8,14}$/.test((q || '').trim());
+
+/** Строка для единого рейтинга mergeFoodResults: FoodItem + источник/доверие. */
+interface MergeableFood extends SearchCandidate {
+  id?: string;
+  _foodSource?: string;
+  [key: string]: any;
+}
+
+/**
+ * Кандидат в единую выдачу: только валидные строки (непустое имя и
+ * конечная ккал ≥ 0 — отсутствующее значение не подменяем нулём), с
+ * точным источником для дедупа/доверия. Возвращаем копию, чтобы не
+ * мутировать исходные объекты секций.
+ */
+function toMergeFood(item: any, source?: string): MergeableFood | null {
+  if (!item || typeof item.name !== 'string' || !item.name.trim()) return null;
+  if (typeof item.kcal !== 'number' || !Number.isFinite(item.kcal) || item.kcal < 0) return null;
+  const resolved = String(source || item._foodSource || item.source || '').trim() || 'unknown';
+  return {
+    ...item,
+    source: resolved,
+    _foodSource: String(item._foodSource || resolved),
+  };
+}
 
 /** Реальные длины GTIN: EAN-8, UPC-A (12), EAN-13, ITF-14. */
 const BARCODE_LENGTHS = new Set([8, 12, 13, 14]);
@@ -520,6 +550,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   const toggleFav = (food: any) => {
     const id = String(food?.id || food?.name || '');
     if (!id) return;
+    const source = String(food?._foodSource || food?.source || '').trim();
     toggleFavorite({
       id,
       name: String(food.name || 'Продукт'),
@@ -532,6 +563,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
       // как из поиска.
       fiber: food.fiber,
       micros: food.micros,
+      ...(source ? { source: source.slice(0, 24) } : {}),
       // FIX (аудит NUT-38): порция упаковки едет в снимок — иначе виджет
       // добавлял порошок порцией 100 г вместо 30 г.
       servingSize: food.servingSize,
@@ -600,6 +632,26 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
         c: Math.round((targets.carbs || 0) - (dayTotals?.c || 0) - queueMacros.c),
       }
     : null;
+  /**
+   * «💾 Набор»: confirmSavePreset ждёт diary-позиции с КБЖУ на всю порцию
+   * (как MealCard) и делит их на qty/100, а очередь хранит КБЖУ на 100 г +
+   * qty в граммах. Пересчитываем снимок в КБЖУ порции без округления
+   * (confirmSavePreset округлит сам), иначе набор сохранится с КБЖУ/qty
+   * (121 ккал/100 г × 200 г → 61 ккал/100 г вместо 121).
+   */
+  const queueAsPresetItems = () =>
+    parsedItems.map((it) => {
+      const qty = queueQty(it.qty);
+      const factor = qty / 100;
+      return {
+        ...it,
+        qty,
+        kcal: (Number(it.kcal) || 0) * factor,
+        p: (Number(it.p) || 0) * factor,
+        f: (Number(it.f) || 0) * factor,
+        c: (Number(it.c) || 0) * factor,
+      };
+    });
 
   // ── «Обычные приёмы» / «Как вчера» и импорт карточки Ozon/WB/сети ─────────
   const [cardImportOpen, setCardImportOpen] = useState(false);
@@ -877,7 +929,14 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
             const item = productToFoodItem(raw) as any;
             if (!item || !(item.kcal > 0)) return null;
             const source = String(raw?.source ?? '').trim() || 'community';
-            return withFoodSource(item, source);
+            // productToFoodItem теряет brand/verified — сохраняем для строки
+            // (бренд) и для trust в едином рейтинге (этикетка/проверено).
+            const enriched = {
+              ...item,
+              ...(raw?.brand && !item.brand ? { brand: String(raw.brand) } : {}),
+              ...(raw?.verified === true ? { verified: true } : {}),
+            };
+            return withFoodSource(enriched, source);
           })
           .filter((f: any) => f && f.kcal > 0);
         setSharedCatalogResults(mapped);
@@ -925,6 +984,9 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     const q = query;
     if (!q || q.length < 3 || isBarcodeQuery(q)) {
       setInternetResults([]);
+      // Прошлый запуск отменён cleanup'ом и его .finally не сбросит флаг —
+      // иначе «ищем ещё…»/лоадер зависают после очистки/штрихкода/короткого запроса.
+      setIsSearchingNet(false);
       return;
     }
     let cancelled = false;
@@ -933,7 +995,13 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
       .then((res) => {
         if (cancelled) return;
         const mapped = res
-          .map((p) => withFoodSource(productToFoodItem(p) as any, 'off'))
+          .map((p) => {
+            const item = productToFoodItem(p) as any;
+            // productToFoodItem кладёт бренд только в description — для строки
+            // и дедупа name+brand сохраняем поле brand.
+            const enriched = p?.brand && item && !item.brand ? { ...item, brand: String(p.brand) } : item;
+            return withFoodSource(enriched as any, 'off');
+          })
           .filter((f: any) => f && f.kcal > 0)
           .slice(0, 16);
         setInternetResults(mapped);
@@ -1020,6 +1088,8 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     const q = query;
     if (!q || q.length < 2 || isBarcodeQuery(q)) {
       setRetailResults([]);
+      // Симметрично OFF-эффекту: отменённый запрос не снимет флаг сам.
+      setIsSearchingRetail(false);
       return;
     }
     let cancelled = false;
@@ -1110,7 +1180,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     if (editingIdx < 0 || !onEditParsedItem) return;
     const orig = parsedItems[editingIdx];
     const nextQty = clampItemGrams(editQty);
-    const oldQty = Number(orig?.qty) || 100;
+    const oldQty = queueQty(orig?.qty);
     const ratio = oldQty > 0 ? nextQty / oldQty : 1;
     let nextMicros: Record<string, number> | undefined = orig?.micros ? { ...orig.micros } : undefined;
     if (nextMicros && ratio !== 1) {
@@ -1239,13 +1309,57 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     });
   }, [foodSearchResults, retailResults, localRetailMatches, sharedRetailUnique, internetResults]);
 
+  /**
+   * F2: единая федеративная выдача вместо стены секций. Локальные каталоги,
+   * офлайн/edge-ритейл, общая база и OFF/интернет сливаются в один рейтинг:
+   * дедуп по штрихкоду или name+brand, слияние источников, trust и порядок.
+   */
+  const mergedFoodResults = useMemo(() => {
+    if (query.length < 2 || isBarcodeQuery(query)) return [];
+    const prep = (items: any[], source?: string) =>
+      (items || []).map((it) => toMergeFood(it, source)).filter((it): it is MergeableFood => it != null);
+    // Локальный retail → FoodItem тем же ruRetailToFoodItem: brand/stores/
+    // packWeight/description (метка магазина) не теряются.
+    const localRetailFoods = localRetailMatchesRaw.map((item) =>
+      withFoodSource(ruRetailToFoodItem(item) as any, 'ru_retail'),
+    );
+    const edgeRetailFoods = filteredEdgeRetail.map((p) => {
+      const mapped = retailToFoodItem(p) as any;
+      return withFoodSource(
+        {
+          ...mapped,
+          ...(p.brand ? { brand: p.brand } : {}),
+          ...(p.weight ? { packWeight: p.weight } : {}),
+          stores: [p.source],
+        },
+        'ru_retail',
+      );
+    });
+    return mergeFoodResults<MergeableFood>(
+      query,
+      [
+        // foodSearchResults уже несёт _foodSource на каждой строке (db/custom/…/usda/shard→off|…).
+        { items: prep(foodSearchResults) },
+        { source: 'ru_retail', items: prep(localRetailFoods, 'ru_retail') },
+        { source: 'ru_retail', items: prep(edgeRetailFoods, 'ru_retail') },
+        { source: 'community', items: prep(sharedCatalogResults) },
+        { source: 'off', items: prep(internetResults, 'off') },
+      ],
+      30,
+    );
+  }, [query, foodSearchResults, localRetailMatchesRaw, filteredEdgeRetail, sharedCatalogResults, internetResults]);
+
+  /** Обычный поиск (все сети, без витрины магазина): одна объединённая выдача. */
+  const isUnifiedSearch = query.length >= 2 && !barcodeQuery && activeRetailStore === 'all' && !browseStore;
+
   const totalRetailShown = filteredEdgeRetail.length + localRetailMatches.length + sharedRetailUnique.length;
-  const totalFound =
+  const legacyTotalFound =
     foodSearchResults.length +
     retailResults.length +
     localRetailMatches.length +
     sharedRetailUnique.length +
     internetUnique.length;
+  const totalFound = isUnifiedSearch ? mergedFoodResults.length : legacyTotalFound;
   const showEmpty =
     hasQuery && query.length >= 2 && !barcodeQuery && totalFound === 0 && !isSearchingNet && !isSearchingRetail;
 
@@ -1331,8 +1445,18 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     usda: '🌍 USDA',
     db: '📚 база',
     community: '👤 сообщество',
+    label: '🏷 этикетка',
+    open: '🌍 открытые данные',
+    manufacturer: '🏭 производитель',
+    partner: '🤝 партнёр',
     card_text: '🏪 карточка',
+    ozon_card: '🟦 Ozon',
+    wb_card: '🟣 WB',
+    legacy: '🗂 архив',
+    manual: '✍ вручную',
+    ai_estimate: '🤖 AI-оценка',
     template: '⚡ шаблон',
+    unknown: '❔ источник не указан',
   };
   const sourceBadge = (source?: string) => {
     if (!source) return null;
@@ -1358,6 +1482,66 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
       </span>
     );
   };
+
+  /** Фильтр по сетям и маркетплейсам РФ: общий для единой выдачи и старой секции. */
+  const renderRetailStoreFilter = () => (
+    <div
+      role="radiogroup"
+      aria-label="Фильтр по сетям и маркетплейсам РФ"
+      style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}
+    >
+      <button
+        type="button"
+        role="radio"
+        aria-checked={activeRetailStore === 'all'}
+        onClick={() => setActiveRetailStore('all')}
+        style={{
+          padding: '6px 10px',
+          minHeight: 44,
+          borderRadius: 10,
+          border: activeRetailStore === 'all' ? '1px solid rgba(0,230,138,0.45)' : '1px solid rgba(255,255,255,0.08)',
+          background: activeRetailStore === 'all' ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.03)',
+          color: activeRetailStore === 'all' ? '#00e68a' : 'rgba(255,255,255,0.75)',
+          fontSize: 11,
+          fontWeight: activeRetailStore === 'all' ? 700 : 500,
+          cursor: 'pointer',
+        }}
+      >
+        Все сети
+      </button>
+      {(Object.keys(RU_RETAIL_STORES) as RuRetailStoreId[]).map((sid) => {
+        const st = RU_RETAIL_STORES[sid];
+        const active = activeRetailStore === sid;
+        return (
+          <button
+            key={sid}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            aria-label={st.label}
+            onClick={() => setActiveRetailStore(active ? 'all' : sid)}
+            style={{
+              padding: '6px 10px',
+              minHeight: 44,
+              borderRadius: 10,
+              border: active ? `1px solid ${st.color}88` : '1px solid rgba(255,255,255,0.08)',
+              background: active ? `${st.color}22` : 'rgba(255,255,255,0.03)',
+              color: active ? st.color : 'rgba(255,255,255,0.78)',
+              fontSize: 11,
+              fontWeight: active ? 700 : 500,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            <span>{st.emoji}</span>
+            <span>{st.shortLabel}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div
@@ -1795,7 +1979,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               {onSaveQueueAsPreset && parsedItems.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => onSaveQueueAsPreset(mealType || 'Перекус', parsedItems)}
+                  onClick={() => onSaveQueueAsPreset(mealType || 'Перекус', queueAsPresetItems())}
                   aria-label="Сохранить очередь как набор"
                   title="Сохранить как набор"
                   style={{
@@ -1858,11 +2042,11 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
             )}
 
             {parsedItems.map((item, i) => {
-              const q = item.qty || 100;
-              const kcal = Math.round((item.kcal * q) / 100);
-              const p = fmt(((item.p || 0) * q) / 100);
-              const f = fmt(((item.f || 0) * q) / 100);
-              const c = fmt(((item.c || 0) * q) / 100);
+              const q = queueQty(item.qty);
+              const kcal = Math.round(((Number(item.kcal) || 0) * q) / 100);
+              const p = fmt(((Number(item.p) || 0) * q) / 100);
+              const f = fmt(((Number(item.f) || 0) * q) / 100);
+              const c = fmt(((Number(item.c) || 0) * q) / 100);
               const isLowConf = typeof item.confidence === 'number' && item.confidence < 0.5;
               const isEditing = editingIdx === i;
 
@@ -2689,7 +2873,195 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               </div>
             )}
 
-            {foodSearchResults.length > 0 && (
+            {/* F2: обычный поиск — один рейтинг с дедупом, источниками и trust.
+                Класс nd-retail-section оставлен для совместимости селекторов/тестов. */}
+            {isUnifiedSearch && mergedFoodResults.length > 0 && (
+              <div className="nd-merged-results nd-retail-section">
+                <div className="nd-nethead" style={sectionHead('#00e68a')}>
+                  <span>✨ Лучшие совпадения</span>
+                  <span
+                    style={{
+                      fontSize: 8,
+                      padding: '2px 6px',
+                      borderRadius: 999,
+                      background: 'rgba(0,230,138,0.12)',
+                      color: '#00e68a',
+                      border: '1px solid rgba(0,230,138,0.18)',
+                    }}
+                  >
+                    {mergedFoodResults.length}
+                  </span>
+                </div>
+                {renderRetailStoreFilter()}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {mergedFoodResults.map((merged, idx) => {
+                    const f = merged.item as any;
+                    const srcSet = Array.from(
+                      new Set([...(merged.sources || []), String(f._foodSource || f.source || '')].filter(Boolean)),
+                    );
+                    const isRetail = srcSet.includes('ru_retail');
+                    const brandText = String(f.brand || '').trim();
+                    const storeLabels = Array.isArray(f.stores)
+                      ? (f.stores as string[])
+                          .map((s) => RU_RETAIL_STORES[s as RuRetailStoreId]?.shortLabel || '')
+                          .filter(Boolean)
+                      : [];
+                    const packText = f.packWeight ? String(f.packWeight) : '';
+                    const brandLine = [brandText, ...storeLabels, packText].filter(Boolean).join(' · ');
+                    const descRaw = String(f.description || '').trim();
+                    const desc =
+                      descRaw &&
+                      !(isRetail && brandLine) &&
+                      !(brandText && descRaw.toLowerCase().startsWith(brandText.toLowerCase()))
+                        ? descRaw
+                        : '';
+                    const trustText = merged.trust !== 'unknown' ? TRUST_LABEL_RU[merged.trust] : '';
+                    return (
+                      <div
+                        key={`${String(f.id || f.barcode || f.name || 'food')}-${idx}`}
+                        className={`nd-result${isRetail ? ' nd-netrow nd-ru-retail-row' : ''}`}
+                        data-trust={merged.trust}
+                        style={rowStyle}
+                      >
+                        <span
+                          className="nd-result-emoji"
+                          style={{ fontSize: 18, width: 24, textAlign: 'center', flexShrink: 0 }}
+                        >
+                          {CAT_MAP_EMOJI[f.category || 'other'] || '📦'}
+                        </span>
+                        <button
+                          onClick={() => openPortion(f)}
+                          role="button"
+                          aria-label={`Добавить ${f.name}`}
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            color: '#fff',
+                          }}
+                        >
+                          <div style={nameStyle}>{f.name}</div>
+                          {brandLine ? (
+                            <div
+                              className="nd-result-brand"
+                              style={{
+                                fontSize: 9,
+                                color: 'rgba(255,255,255,0.62)',
+                                marginTop: 2,
+                                overflowWrap: 'anywhere',
+                              }}
+                            >
+                              {storeLabels.length ? '🏪' : '🏷'} {brandLine}
+                            </div>
+                          ) : null}
+                          {macros(f.kcal, f.protein, f.fat, f.carbs)}
+                          <div
+                            className="nd-provenance"
+                            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 3 }}
+                          >
+                            {trustText ? (
+                              <span
+                                className="nd-trust-badge"
+                                data-trust={merged.trust}
+                                style={{
+                                  display: 'inline-block',
+                                  fontSize: 8.5,
+                                  fontWeight: 700,
+                                  padding: '1px 6px',
+                                  borderRadius: 999,
+                                  background:
+                                    merged.trust === 'verified' ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.06)',
+                                  border: `1px solid ${
+                                    merged.trust === 'verified' ? 'rgba(0,230,138,0.3)' : 'rgba(255,255,255,0.08)'
+                                  }`,
+                                  color: merged.trust === 'verified' ? '#86efac' : 'rgba(255,255,255,0.78)',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {trustText}
+                              </span>
+                            ) : null}
+                            {srcSet.map((s) => (
+                              <React.Fragment key={s}>{sourceBadge(s)}</React.Fragment>
+                            ))}
+                          </div>
+                          {desc ? (
+                            <div
+                              style={{
+                                fontSize: 9,
+                                color: 'rgba(255,255,255,0.45)',
+                                marginTop: 2,
+                                overflowWrap: 'anywhere',
+                              }}
+                            >
+                              {desc}
+                            </div>
+                          ) : null}
+                        </button>
+                        <button
+                          onClick={() => openPortion(f)}
+                          title="Указать граммы и добавить"
+                          aria-label="Указать порцию"
+                          className="nd-addq"
+                          style={addBtnStyle}
+                        >
+                          ＋
+                        </button>
+                        {onDirectAdd && (
+                          <button
+                            onClick={() => directAddNow(f)}
+                            title={`Сразу в ${mealType || 'дневник'} ${defaultPortionG(f)}г`}
+                            aria-label="Сразу в дневник"
+                            className="nd-addnow"
+                            style={nowBtnStyle}
+                          >
+                            ⚡ {defaultPortionG(f)}г
+                          </button>
+                        )}
+                        {favButton(f)}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {isUnifiedSearch && mergedFoodResults.length === 0 && (isSearchingRetail || isSearchingNet) && (
+              <div
+                className="nd-merged-loading"
+                style={{
+                  fontSize: 10,
+                  color: 'rgba(0,230,138,0.85)',
+                  padding: '10px 12px',
+                  background: 'rgba(0,230,138,0.05)',
+                  borderRadius: 10,
+                  border: '1px solid rgba(0,230,138,0.12)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <span
+                  style={{
+                    width: 12,
+                    height: 12,
+                    border: '2px solid rgba(0,230,138,0.3)',
+                    borderTop: '2px solid #00e68a',
+                    borderRadius: '50%',
+                    display: 'inline-block',
+                    animation: 'spin 0.8s linear infinite',
+                  }}
+                />
+                {isSearchingRetail ? '🏪 Ищем в каталогах сетей и маркетплейсов…' : '🌐 Ищем российские бренды…'}
+              </div>
+            )}
+
+            {!isUnifiedSearch && foodSearchResults.length > 0 && (
               <div>
                 <div className="nd-nethead" style={sectionHead('#00e68a')}>
                   <span>🥗 База продуктов</span>
@@ -2773,281 +3145,307 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               </div>
             )}
 
-            {(isSearchingRetail ||
-              totalRetailShown > 0 ||
-              (hasQuery && query.length >= 2 && !barcodeQuery && activeRetailStore !== 'all')) && (
-              <div className="nd-retail-section">
-                <div className="nd-nethead" style={sectionHead('#00e68a')}>
-                  <span>🏪 Супермаркеты и маркетплейсы РФ</span>
-                  {totalRetailShown > 0 && (
-                    <span
-                      style={{
-                        fontSize: 10,
-                        padding: '2px 7px',
-                        borderRadius: 999,
-                        background: 'rgba(0,230,138,0.12)',
-                        color: '#00e68a',
-                        border: '1px solid rgba(0,230,138,0.18)',
-                      }}
-                    >
-                      {totalRetailShown}
-                    </span>
-                  )}
-                  {localRetailMatches.length > 0 && (
-                    <span
-                      style={{
-                        fontSize: 10,
-                        padding: '2px 7px',
-                        borderRadius: 999,
-                        background: 'rgba(255,255,255,0.05)',
-                        color: 'rgba(255,255,255,0.75)',
-                        border: '1px solid rgba(255,255,255,0.08)',
-                      }}
-                    >
-                      Офлайн РФ · {RU_RETAIL_FOODS.length} поз.
-                    </span>
-                  )}
-                </div>
-
-                {/* Фильтр по магазину / маркетплейсу */}
-                <div
-                  role="radiogroup"
-                  aria-label="Фильтр по сетям и маркетплейсам РФ"
-                  style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}
-                >
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={activeRetailStore === 'all'}
-                    onClick={() => setActiveRetailStore('all')}
-                    style={{
-                      padding: '6px 10px',
-                      minHeight: 44,
-                      borderRadius: 10,
-                      border:
-                        activeRetailStore === 'all'
-                          ? '1px solid rgba(0,230,138,0.45)'
-                          : '1px solid rgba(255,255,255,0.08)',
-                      background: activeRetailStore === 'all' ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.03)',
-                      color: activeRetailStore === 'all' ? '#00e68a' : 'rgba(255,255,255,0.75)',
-                      fontSize: 11,
-                      fontWeight: activeRetailStore === 'all' ? 700 : 500,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Все сети
-                  </button>
-                  {(Object.keys(RU_RETAIL_STORES) as RuRetailStoreId[]).map((sid) => {
-                    const st = RU_RETAIL_STORES[sid];
-                    const active = activeRetailStore === sid;
-                    return (
-                      <button
-                        key={sid}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        aria-label={st.label}
-                        onClick={() => setActiveRetailStore(active ? 'all' : sid)}
+            {!isUnifiedSearch &&
+              (isSearchingRetail ||
+                totalRetailShown > 0 ||
+                (hasQuery && query.length >= 2 && !barcodeQuery && activeRetailStore !== 'all')) && (
+                <div className="nd-retail-section">
+                  <div className="nd-nethead" style={sectionHead('#00e68a')}>
+                    <span>🏪 Супермаркеты и маркетплейсы РФ</span>
+                    {totalRetailShown > 0 && (
+                      <span
                         style={{
-                          padding: '6px 10px',
-                          minHeight: 44,
-                          borderRadius: 10,
-                          border: active ? `1px solid ${st.color}88` : '1px solid rgba(255,255,255,0.08)',
-                          background: active ? `${st.color}22` : 'rgba(255,255,255,0.03)',
-                          color: active ? st.color : 'rgba(255,255,255,0.78)',
-                          fontSize: 11,
-                          fontWeight: active ? 700 : 500,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 4,
+                          fontSize: 10,
+                          padding: '2px 7px',
+                          borderRadius: 999,
+                          background: 'rgba(0,230,138,0.12)',
+                          color: '#00e68a',
+                          border: '1px solid rgba(0,230,138,0.18)',
                         }}
                       >
-                        <span>{st.emoji}</span>
-                        <span>{st.shortLabel}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {isSearchingRetail && totalRetailShown === 0 && (
-                  <div
-                    style={{
-                      fontSize: 10,
-                      color: 'rgba(0,230,138,0.85)',
-                      padding: '10px 12px',
-                      background: 'rgba(0,230,138,0.05)',
-                      borderRadius: 10,
-                      border: '1px solid rgba(0,230,138,0.12)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: 12,
-                        height: 12,
-                        border: '2px solid rgba(0,230,138,0.3)',
-                        borderTop: '2px solid #00e68a',
-                        borderRadius: '50%',
-                        display: 'inline-block',
-                        animation: 'spin 0.8s linear infinite',
-                      }}
-                    />
-                    🏪 Ищем в каталогах сетей и маркетплейсов…
+                        {totalRetailShown}
+                      </span>
+                    )}
+                    {localRetailMatches.length > 0 && (
+                      <span
+                        style={{
+                          fontSize: 10,
+                          padding: '2px 7px',
+                          borderRadius: 999,
+                          background: 'rgba(255,255,255,0.05)',
+                          color: 'rgba(255,255,255,0.75)',
+                          border: '1px solid rgba(255,255,255,0.08)',
+                        }}
+                      >
+                        Офлайн РФ · {RU_RETAIL_FOODS.length} поз.
+                      </span>
+                    )}
                   </div>
-                )}
 
-                {totalRetailShown > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {/* Офлайн-каталог брендов РФ, ВкусВилл, 5ка, Магнит, Перекрёсток, Лента, Самокат, Ozon, WB */}
-                    {localRetailMatches.map((item) => {
-                      const foodItem = withFoodSource(ruRetailToFoodItem(item), 'ru_retail');
-                      const highProtein = item.protein >= 10 && item.kcal > 0 && (item.protein / item.kcal) * 100 >= 8;
-                      return (
-                        <div
-                          key={item.id}
-                          className="nd-netrow nd-ru-retail-row"
-                          style={{
-                            ...rowStyle,
-                            background: 'rgba(0,230,138,0.03)',
-                            border: '1px solid rgba(0,230,138,0.12)',
-                          }}
-                        >
-                          <button
-                            onClick={() => openPortion(foodItem as any)}
-                            role="button"
-                            aria-label={`Добавить ${item.name}`}
+                  {/* Фильтр по магазину / маркетплейсу */}
+                  {renderRetailStoreFilter()}
+
+                  {isSearchingRetail && totalRetailShown === 0 && (
+                    <div
+                      style={{
+                        fontSize: 10,
+                        color: 'rgba(0,230,138,0.85)',
+                        padding: '10px 12px',
+                        background: 'rgba(0,230,138,0.05)',
+                        borderRadius: 10,
+                        border: '1px solid rgba(0,230,138,0.12)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 12,
+                          height: 12,
+                          border: '2px solid rgba(0,230,138,0.3)',
+                          borderTop: '2px solid #00e68a',
+                          borderRadius: '50%',
+                          display: 'inline-block',
+                          animation: 'spin 0.8s linear infinite',
+                        }}
+                      />
+                      🏪 Ищем в каталогах сетей и маркетплейсов…
+                    </div>
+                  )}
+
+                  {totalRetailShown > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {/* Офлайн-каталог брендов РФ, ВкусВилл, 5ка, Магнит, Перекрёсток, Лента, Самокат, Ozon, WB */}
+                      {localRetailMatches.map((item) => {
+                        const foodItem = withFoodSource(ruRetailToFoodItem(item), 'ru_retail');
+                        const highProtein =
+                          item.protein >= 10 && item.kcal > 0 && (item.protein / item.kcal) * 100 >= 8;
+                        return (
+                          <div
+                            key={item.id}
+                            className="nd-netrow nd-ru-retail-row"
                             style={{
-                              flex: 1,
-                              minWidth: 0,
-                              background: 'none',
-                              border: 'none',
-                              padding: 0,
-                              textAlign: 'left',
-                              cursor: 'pointer',
-                              color: '#fff',
+                              ...rowStyle,
+                              background: 'rgba(0,230,138,0.03)',
+                              border: '1px solid rgba(0,230,138,0.12)',
                             }}
                           >
-                            <div
+                            <button
+                              onClick={() => openPortion(foodItem as any)}
+                              role="button"
+                              aria-label={`Добавить ${item.name}`}
                               style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 5,
-                                flexWrap: 'wrap',
-                                marginBottom: 2,
+                                flex: 1,
+                                minWidth: 0,
+                                background: 'none',
+                                border: 'none',
+                                padding: 0,
+                                textAlign: 'left',
+                                cursor: 'pointer',
+                                color: '#fff',
                               }}
                             >
-                              {item.stores.slice(0, 2).map((sid) => {
-                                const st = RU_RETAIL_STORES[sid];
-                                return (
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: 5,
+                                  flexWrap: 'wrap',
+                                  marginBottom: 2,
+                                }}
+                              >
+                                {item.stores.slice(0, 2).map((sid) => {
+                                  const st = RU_RETAIL_STORES[sid];
+                                  return (
+                                    <span
+                                      key={sid}
+                                      style={{
+                                        fontSize: 10,
+                                        fontWeight: 700,
+                                        padding: '2px 6px',
+                                        borderRadius: 999,
+                                        background: `${st.color}1c`,
+                                        color: st.color,
+                                        border: `1px solid ${st.color}35`,
+                                        whiteSpace: 'nowrap',
+                                      }}
+                                    >
+                                      {st.emoji} {st.shortLabel}
+                                    </span>
+                                  );
+                                })}
+                                {item.stores.length > 2 && (
                                   <span
-                                    key={sid}
+                                    style={{
+                                      fontSize: 10,
+                                      fontWeight: 600,
+                                      padding: '2px 6px',
+                                      borderRadius: 999,
+                                      background: 'rgba(255,255,255,0.05)',
+                                      color: 'rgba(255,255,255,0.65)',
+                                    }}
+                                  >
+                                    +{item.stores.length - 2}
+                                  </span>
+                                )}
+                                {highProtein && (
+                                  <span
                                     style={{
                                       fontSize: 10,
                                       fontWeight: 700,
                                       padding: '2px 6px',
                                       borderRadius: 999,
-                                      background: `${st.color}1c`,
-                                      color: st.color,
-                                      border: `1px solid ${st.color}35`,
-                                      whiteSpace: 'nowrap',
+                                      background: 'rgba(59,130,246,0.14)',
+                                      color: '#60a5fa',
                                     }}
                                   >
-                                    {st.emoji} {st.shortLabel}
+                                    💪 ВБ
                                   </span>
-                                );
-                              })}
-                              {item.stores.length > 2 && (
-                                <span
-                                  style={{
-                                    fontSize: 10,
-                                    fontWeight: 600,
-                                    padding: '2px 6px',
-                                    borderRadius: 999,
-                                    background: 'rgba(255,255,255,0.05)',
-                                    color: 'rgba(255,255,255,0.65)',
-                                  }}
-                                >
-                                  +{item.stores.length - 2}
-                                </span>
-                              )}
-                              {highProtein && (
+                                )}
+                              </div>
+                              <div style={nameStyle}>{item.name}</div>
+                              <div style={{ ...metaStyle, fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>
+                                <span>{item.brand}</span>
+                                {item.packWeight ? <span>• {item.packWeight}</span> : null}
+                                <span style={{ color: '#00e68a', fontWeight: 800 }}>{item.kcal} ккал</span>
+                                <span style={{ color: '#60a5fa' }}>Б {item.protein}</span>
+                                <span style={{ color: '#fbbf24' }}>Ж {item.fat}</span>
+                                <span style={{ color: '#fb923c' }}>У {item.carbs}</span>
+                              </div>
+                            </button>
+                            <button
+                              onClick={() => openPortion(foodItem as any)}
+                              title="Указать граммы и добавить"
+                              aria-label="Указать порцию"
+                              className="nd-addq"
+                              style={{
+                                ...addBtnStyle,
+                                border: '1px solid rgba(0,230,138,0.2)',
+                                background: 'rgba(0,230,138,0.08)',
+                                color: '#00e68a',
+                              }}
+                            >
+                              ＋
+                            </button>
+                            {onDirectAdd && (
+                              <button
+                                onClick={() => directAddNow(foodItem)}
+                                title={`Сразу в ${mealType || 'дневник'} ${defaultPortionG(foodItem)}г`}
+                                aria-label="Сразу в дневник"
+                                className="nd-addnow"
+                                style={nowBtnStyle}
+                              >
+                                ⚡ {defaultPortionG(foodItem)}г
+                              </button>
+                            )}
+                            {favButton(foodItem as any)}
+                          </div>
+                        );
+                      })}
+
+                      {/* Живая выдача edge-функции (ВкусВилл, Пятёрочка, Магнит и OFF stores) */}
+                      {filteredEdgeRetail.map((p) => {
+                        const meta = RETAIL_CHAINS[p.source] ?? RU_RETAIL_STORES[p.source as RuRetailStoreId];
+                        if (!meta) return null;
+                        const foodItem = withFoodSource(retailToFoodItem(p), 'ru_retail');
+                        return (
+                          <div
+                            key={`${p.source}-${p.id}`}
+                            className="nd-netrow"
+                            style={{
+                              ...rowStyle,
+                              background: 'rgba(0,230,138,0.03)',
+                              border: '1px solid rgba(0,230,138,0.10)',
+                            }}
+                          >
+                            <button
+                              onClick={() => openPortion(foodItem as any)}
+                              role="button"
+                              aria-label={`Добавить ${p.name} из ${meta.label}`}
+                              style={{
+                                flex: 1,
+                                minWidth: 0,
+                                background: 'none',
+                                border: 'none',
+                                padding: 0,
+                                textAlign: 'left',
+                                cursor: 'pointer',
+                                color: '#fff',
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                                 <span
                                   style={{
                                     fontSize: 10,
                                     fontWeight: 700,
                                     padding: '2px 6px',
                                     borderRadius: 999,
-                                    background: 'rgba(59,130,246,0.14)',
-                                    color: '#60a5fa',
+                                    background: `${meta.color}1c`,
+                                    color: meta.color,
+                                    border: `1px solid ${meta.color}35`,
+                                    whiteSpace: 'nowrap',
                                   }}
                                 >
-                                  💪 ВБ
+                                  {meta.emoji} {meta.label}
                                 </span>
-                              )}
-                            </div>
-                            <div style={nameStyle}>{item.name}</div>
-                            <div style={{ ...metaStyle, fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>
-                              <span>{item.brand}</span>
-                              {item.packWeight ? <span>• {item.packWeight}</span> : null}
-                              <span style={{ color: '#00e68a', fontWeight: 800 }}>{item.kcal} ккал</span>
-                              <span style={{ color: '#60a5fa' }}>Б {item.protein}</span>
-                              <span style={{ color: '#fbbf24' }}>Ж {item.fat}</span>
-                              <span style={{ color: '#fb923c' }}>У {item.carbs}</span>
-                            </div>
-                          </button>
-                          <button
-                            onClick={() => openPortion(foodItem as any)}
-                            title="Указать граммы и добавить"
-                            aria-label="Указать порцию"
-                            className="nd-addq"
-                            style={{
-                              ...addBtnStyle,
-                              border: '1px solid rgba(0,230,138,0.2)',
-                              background: 'rgba(0,230,138,0.08)',
-                              color: '#00e68a',
-                            }}
-                          >
-                            ＋
-                          </button>
-                          {onDirectAdd && (
-                            <button
-                              onClick={() => directAddNow(foodItem)}
-                              title={`Сразу в ${mealType || 'дневник'} ${defaultPortionG(foodItem)}г`}
-                              aria-label="Сразу в дневник"
-                              className="nd-addnow"
-                              style={nowBtnStyle}
-                            >
-                              ⚡ {defaultPortionG(foodItem)}г
+                                <span style={nameStyle}>{p.name}</span>
+                              </div>
+                              <div style={{ ...metaStyle, fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
+                                {p.brand ? <span>• {p.brand}</span> : null}
+                                {p.weight ? <span>{p.weight}</span> : null}
+                                <span style={{ color: '#00e68a', fontWeight: 800 }}>{p.kcal} ккал</span>
+                                <span style={{ color: '#60a5fa' }}>Б {p.protein}</span>
+                                <span style={{ color: '#fbbf24' }}>Ж {p.fat}</span>
+                                <span style={{ color: '#fb923c' }}>У {p.carbs}</span>
+                              </div>
                             </button>
-                          )}
-                          {favButton(foodItem as any)}
-                        </div>
-                      );
-                    })}
+                            <button
+                              onClick={() => openPortion(foodItem as any)}
+                              title="Указать граммы и добавить"
+                              aria-label="Указать порцию"
+                              className="nd-addq"
+                              style={{
+                                ...addBtnStyle,
+                                border: '1px solid rgba(0,230,138,0.2)',
+                                background: 'rgba(0,230,138,0.08)',
+                                color: '#00e68a',
+                              }}
+                            >
+                              ＋
+                            </button>
+                            {onDirectAdd && (
+                              <button
+                                onClick={() => directAddNow(foodItem)}
+                                title={`Сразу в ${mealType || 'дневник'} ${defaultPortionG(foodItem)}г`}
+                                aria-label="Сразу в дневник"
+                                className="nd-addnow"
+                                style={nowBtnStyle}
+                              >
+                                ⚡ {defaultPortionG(foodItem)}г
+                              </button>
+                            )}
+                            {favButton(foodItem as any)}
+                          </div>
+                        );
+                      })}
 
-                    {/* Живая выдача edge-функции (ВкусВилл, Пятёрочка, Магнит и OFF stores) */}
-                    {filteredEdgeRetail.map((p) => {
-                      const meta = RETAIL_CHAINS[p.source] ?? RU_RETAIL_STORES[p.source as RuRetailStoreId];
-                      if (!meta) return null;
-                      const foodItem = withFoodSource(retailToFoodItem(p), 'ru_retail');
-                      return (
+                      {/* Общая база пользователей (сканирования штрихкодов и карточки упаковок) */}
+                      {sharedRetailUnique.map((f) => (
                         <div
-                          key={`${p.source}-${p.id}`}
+                          key={`shared-${f.id || f.barcode || f.name}`}
                           className="nd-netrow"
                           style={{
                             ...rowStyle,
-                            background: 'rgba(0,230,138,0.03)',
-                            border: '1px solid rgba(0,230,138,0.10)',
+                            background: 'rgba(139,92,246,0.04)',
+                            border: '1px solid rgba(139,92,246,0.16)',
                           }}
                         >
                           <button
-                            onClick={() => openPortion(foodItem as any)}
+                            onClick={() => openPortion(f)}
                             role="button"
-                            aria-label={`Добавить ${p.name} из ${meta.label}`}
+                            aria-label={`Добавить ${f.name}`}
                             style={{
                               flex: 1,
                               minWidth: 0,
@@ -3066,144 +3464,62 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                                   fontWeight: 700,
                                   padding: '2px 6px',
                                   borderRadius: 999,
-                                  background: `${meta.color}1c`,
-                                  color: meta.color,
-                                  border: `1px solid ${meta.color}35`,
-                                  whiteSpace: 'nowrap',
+                                  background: 'rgba(139,92,246,0.16)',
+                                  color: '#c4b5fd',
                                 }}
                               >
-                                {meta.emoji} {meta.label}
+                                🏷 База пользователей
                               </span>
-                              <span style={nameStyle}>{p.name}</span>
+                              <span style={nameStyle}>{f.name}</span>
                             </div>
                             <div style={{ ...metaStyle, fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
-                              {p.brand ? <span>• {p.brand}</span> : null}
-                              {p.weight ? <span>{p.weight}</span> : null}
-                              <span style={{ color: '#00e68a', fontWeight: 800 }}>{p.kcal} ккал</span>
-                              <span style={{ color: '#60a5fa' }}>Б {p.protein}</span>
-                              <span style={{ color: '#fbbf24' }}>Ж {p.fat}</span>
-                              <span style={{ color: '#fb923c' }}>У {p.carbs}</span>
+                              {f.brand ? <span>• {f.brand}</span> : null}
+                              <span style={{ color: '#00e68a', fontWeight: 800 }}>{f.kcal} ккал</span>
+                              <span style={{ color: '#60a5fa' }}>Б {f.protein}</span>
+                              <span style={{ color: '#fbbf24' }}>Ж {f.fat}</span>
+                              <span style={{ color: '#fb923c' }}>У {f.carbs}</span>
                             </div>
                           </button>
                           <button
-                            onClick={() => openPortion(foodItem as any)}
-                            title="Указать граммы и добавить"
+                            onClick={() => openPortion(f)}
                             aria-label="Указать порцию"
                             className="nd-addq"
-                            style={{
-                              ...addBtnStyle,
-                              border: '1px solid rgba(0,230,138,0.2)',
-                              background: 'rgba(0,230,138,0.08)',
-                              color: '#00e68a',
-                            }}
+                            style={addBtnStyle}
                           >
                             ＋
                           </button>
                           {onDirectAdd && (
                             <button
-                              onClick={() => directAddNow(foodItem)}
-                              title={`Сразу в ${mealType || 'дневник'} ${defaultPortionG(foodItem)}г`}
+                              onClick={() => directAddNow(f)}
                               aria-label="Сразу в дневник"
                               className="nd-addnow"
                               style={nowBtnStyle}
                             >
-                              ⚡ {defaultPortionG(foodItem)}г
+                              ⚡ {defaultPortionG(f)}г
                             </button>
                           )}
-                          {favButton(foodItem as any)}
+                          {favButton(f)}
                         </div>
-                      );
-                    })}
+                      ))}
+                    </div>
+                  )}
 
-                    {/* Общая база пользователей (сканирования штрихкодов и карточки упаковок) */}
-                    {sharedRetailUnique.map((f) => (
-                      <div
-                        key={`shared-${f.id || f.barcode || f.name}`}
-                        className="nd-netrow"
-                        style={{
-                          ...rowStyle,
-                          background: 'rgba(139,92,246,0.04)',
-                          border: '1px solid rgba(139,92,246,0.16)',
-                        }}
-                      >
-                        <button
-                          onClick={() => openPortion(f)}
-                          role="button"
-                          aria-label={`Добавить ${f.name}`}
-                          style={{
-                            flex: 1,
-                            minWidth: 0,
-                            background: 'none',
-                            border: 'none',
-                            padding: 0,
-                            textAlign: 'left',
-                            cursor: 'pointer',
-                            color: '#fff',
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <span
-                              style={{
-                                fontSize: 10,
-                                fontWeight: 700,
-                                padding: '2px 6px',
-                                borderRadius: 999,
-                                background: 'rgba(139,92,246,0.16)',
-                                color: '#c4b5fd',
-                              }}
-                            >
-                              🏷 База пользователей
-                            </span>
-                            <span style={nameStyle}>{f.name}</span>
-                          </div>
-                          <div style={{ ...metaStyle, fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
-                            {f.brand ? <span>• {f.brand}</span> : null}
-                            <span style={{ color: '#00e68a', fontWeight: 800 }}>{f.kcal} ккал</span>
-                            <span style={{ color: '#60a5fa' }}>Б {f.protein}</span>
-                            <span style={{ color: '#fbbf24' }}>Ж {f.fat}</span>
-                            <span style={{ color: '#fb923c' }}>У {f.carbs}</span>
-                          </div>
-                        </button>
-                        <button
-                          onClick={() => openPortion(f)}
-                          aria-label="Указать порцию"
-                          className="nd-addq"
-                          style={addBtnStyle}
-                        >
-                          ＋
-                        </button>
-                        {onDirectAdd && (
-                          <button
-                            onClick={() => directAddNow(f)}
-                            aria-label="Сразу в дневник"
-                            className="nd-addnow"
-                            style={nowBtnStyle}
-                          >
-                            ⚡ {defaultPortionG(f)}г
-                          </button>
-                        )}
-                        {favButton(f)}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {!isSearchingRetail && totalRetailShown === 0 && activeRetailStore !== 'all' && (
-                  <div
-                    style={{
-                      fontSize: 11,
-                      color: 'rgba(255,255,255,0.6)',
-                      padding: '10px 12px',
-                      borderRadius: 10,
-                      background: 'rgba(255,255,255,0.03)',
-                    }}
-                  >
-                    В фильтре «{RU_RETAIL_STORES[activeRetailStore].label}» по «{query}» ничего нет — нажмите «Все сети»
-                    или добавьте с этикетки.
-                  </div>
-                )}
-              </div>
-            )}
+                  {!isSearchingRetail && totalRetailShown === 0 && activeRetailStore !== 'all' && (
+                    <div
+                      style={{
+                        fontSize: 11,
+                        color: 'rgba(255,255,255,0.6)',
+                        padding: '10px 12px',
+                        borderRadius: 10,
+                        background: 'rgba(255,255,255,0.03)',
+                      }}
+                    >
+                      В фильтре «{RU_RETAIL_STORES[activeRetailStore].label}» по «{query}» ничего нет — нажмите «Все
+                      сети» или добавьте с этикетки.
+                    </div>
+                  )}
+                </div>
+              )}
 
             {/* Сети реально недоступны (бэкенд/403) — говорим об этом прямо,
                 иначе пустой раздел «супермаркеты» выглядит как баг. */}
@@ -3224,7 +3540,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               </div>
             )}
 
-            {(isSearchingNet || internetUnique.length > 0) && (
+            {!isUnifiedSearch && (isSearchingNet || internetUnique.length > 0) && (
               <div>
                 <div className="nd-nethead" style={sectionHead('#60a5fa')}>
                   <span>🌐 Бренды РФ и интернет</span>
@@ -4849,7 +5165,13 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
             </div>
             <textarea
               value={cardText}
-              onChange={(e) => setCardText(e.target.value)}
+              onChange={(e) => {
+                setCardText(e.target.value);
+                // Черновик привязан к старому тексту: после правки нужен новый
+                // «Разобрать», иначе «＋ В очередь» добавит устаревшие КБЖУ.
+                setCardDraft(null);
+                setCardError('');
+              }}
               aria-label="Текст карточки товара"
               rows={6}
               placeholder="Например: Творог Савушкин 5%, масса нетто 200 г. Пищевая ценность на 100 г: белки 16 г, жиры 5 г, углеводы 3 г, 121 ккал."

@@ -612,7 +612,10 @@ public class WidgetBridgePlugin extends Plugin {
             obj.put("version", clip(call.getString("version", ""), 64));
             obj.put("items", clean);
             obj.put("updatedAt", System.currentTimeMillis());
-            WidgetStore.putJson(ctx, WidgetStore.KEY_FOODS, obj);
+            if (!WidgetStore.putJsonCommit(ctx, WidgetStore.KEY_FOODS, obj)) {
+                call.reject("syncNutritionFoods failed");
+                return;
+            }
             JSObject ret = new JSObject();
             ret.put("ok", true);
             call.resolve(ret);
@@ -1095,9 +1098,11 @@ public class WidgetBridgePlugin extends Plugin {
             String imageBase64 = WidgetStore.getFoodCardShareImage(ctx);
             String mime = WidgetStore.getFoodCardShareImageMime(ctx);
             long at = WidgetStore.getFoodCardShareAt(ctx);
-            WidgetStore.clearFoodCardShare(ctx);
+            // Если очистка не легла на диск, не отдаём карточку повторно: JS
+            // увидит ok=false и не продублирует импорт при следующем старте.
+            boolean cleared = WidgetStore.clearFoodCardShare(ctx);
             JSObject ret = new JSObject();
-            ret.put("ok", true);
+            ret.put("ok", cleared);
             ret.put("text", text == null ? "" : text);
             ret.put("imageBase64", imageBase64 == null ? "" : imageBase64);
             ret.put("mime", mime == null ? "" : mime);

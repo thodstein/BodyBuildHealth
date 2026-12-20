@@ -87,6 +87,12 @@ export function useDiaryQueue({
 }) {
   const [ocrText, setOcrText] = useState('');
   const [parsedItems, setParsedItems] = useState<DiaryItem[]>([]);
+  /** Legacy-порция в очереди могла сохраниться строкой («150 г»): берём первое число. */
+  const qtyNumber = (value: unknown): number => {
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    const m = String(value ?? '').match(/(\d+(?:[.,]\d+)?)/);
+    return m ? Number(m[1].replace(',', '.')) || 0 : 0;
+  };
   const [ocrError, setOcrError] = useState('');
   const [ocrHint, setOcrHint] = useState('');
   const [ocrFileLoading, setOcrFileLoading] = useState(false);
@@ -628,7 +634,8 @@ export function useDiaryQueue({
       const mt = mealType || 'Перекус';
       day.meals[mt] = [...(day.meals[mt] || [])];
       items.forEach((item) => {
-        const q = Number(item.qty) || 100;
+        const qRaw = qtyNumber(item.qty);
+        const q = qRaw > 0 ? Math.round(qRaw) : 100;
         if (q <= 0) return;
         // Pull bb_quality_score from FOOD_DB for usefulness tracking
         let qualityScore: number | undefined;
@@ -730,7 +737,7 @@ export function useDiaryQueue({
       prev.map((x, j) => {
         if (j !== idx) return x;
         const next = clampItemGrams(qty);
-        const prevQty = Number(x.qty) || 0;
+        const prevQty = qtyNumber(x.qty);
         // Микронутриенты в очереди — на текущий вес позиции (так их считает
         // fillMissingMicros). Меняя граммовку, пересчитываем и их, иначе итог
         // по витаминам расходится с КБЖУ. У рецепта микро берутся из состава.

@@ -97,13 +97,19 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         }
     }
 
+    /**
+     * Полоса определяется только высотой (широкий планшет 4×1 тоже полоса),
+     * компакт/средний — соотношением сторон: почти квадрат 2×2 компакт, широкий 4×2 средний.
+     */
     static int layoutKind(Bundle o) {
         if (o == null) return KIND_LARGE;
         int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
         int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
-        if (w <= 318 && h > 0 && h < 110) return KIND_STRIP;
-        if (w > 0 && w < 200 && h > 0 && h < 260) return KIND_COMPACT;
-        if (h > 0 && h < 260) return KIND_MEDIUM;
+        if (h > 0 && h < 110) return KIND_STRIP;
+        if (h > 0 && h < 260) {
+            if (w > 0 && w < h * 1.35) return KIND_COMPACT;
+            return KIND_MEDIUM;
+        }
         return KIND_LARGE;
     }
 
@@ -848,6 +854,19 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         }
     }
 
+    /** Время последнего синка снапшота «HH:mm» (локально); "" — метки нет или она битая. */
+    static String updatedTimeLabel(Context context, JSONObject d) {
+        if (context == null || d == null) return "";
+        long at = d.optLong("updatedAt", 0L);
+        if (at <= 0) return "";
+        try {
+            Locale locale = context.getResources().getConfiguration().getLocales().get(0);
+            return new SimpleDateFormat("HH:mm", locale).format(new Date(at));
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     /** Подпись дня в шапке: «Сегодня» / «Вчера» / «21 нояб.». */
     static String dayLabel(Context context, int offset) {
         if (offset == 0) return context.getString(R.string.nut_today);
@@ -949,17 +968,18 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
 
     static RemoteViews build(Context context, int widgetId) {
         int kind = layoutKind(context, widgetId);
-        if (kind == KIND_STRIP) return buildStrip(context);
+        if (kind == KIND_STRIP) return buildStrip(context, widgetId);
         if (kind == KIND_COMPACT) return buildCompact(context, widgetId);
         if (kind == KIND_MEDIUM) return buildMedium(context, widgetId);
         return buildLarge(context, widgetId);
     }
 
     /** 4×1: калории/остаток, прогресс, «＋» и «💧». */
-    private static RemoteViews buildStrip(Context context) {
+    private static RemoteViews buildStrip(Context context, int widgetId) {
         RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_nutrition_strip);
         JSONObject d = WidgetStore.getJson(context, WidgetStore.KEY_NUTRITION);
         boolean hasFood = hasTodayFoodEntries(d);
+        boolean showMacros = WidgetStore.getNutritionShowMacros(context, widgetId);
         int kcal = Math.max(0, d.optInt("kcal", 0));
         int target = Math.max(0, d.optInt("targetKcal", 0));
         int p = Math.max(0, d.optInt("protein", 0));
@@ -976,8 +996,10 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         } else if (target <= 0) {
             leftLine = context.getString(R.string.nut_eaten_no_target, formatNum(kcal));
         } else if (left > 0) {
-            leftLine = context.getString(R.string.nut_strip_left,
-                    formatNum(left), Math.max(0, tp - p), Math.max(0, tf - f), Math.max(0, tc - c));
+            leftLine = showMacros
+                    ? context.getString(R.string.nut_strip_left,
+                            formatNum(left), Math.max(0, tp - p), Math.max(0, tf - f), Math.max(0, tc - c))
+                    : context.getString(R.string.nut_left_kcal, formatNum(left));
         } else if (left == 0) {
             leftLine = context.getString(R.string.nut_day_goal_done_dot, formatNum(target));
         } else {
@@ -1004,6 +1026,7 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_nutrition_compact);
         JSONObject d = WidgetStore.getJson(context, WidgetStore.KEY_NUTRITION);
         boolean hasFood = hasTodayFoodEntries(d);
+        boolean showMacros = WidgetStore.getNutritionShowMacros(context, widgetId);
         int kcal = Math.max(0, d.optInt("kcal", 0));
         int target = Math.max(0, d.optInt("targetKcal", 0));
         int p = Math.max(0, d.optInt("protein", 0));
@@ -1028,8 +1051,12 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         v.setTextViewText(R.id.w_nc_kcal_target, target > 0
                 ? context.getString(R.string.nut_of_target_kcal, formatNum(target))
                 : context.getString(R.string.nut_no_target));
-        v.setTextViewText(R.id.w_nc_macros,
-                context.getString(R.string.nut_macros_line, p, tp, f, tf, c, tc));
+        if (showMacros) {
+            v.setTextViewText(R.id.w_nc_macros,
+                    context.getString(R.string.nut_macros_line, p, tp, f, tf, c, tc));
+        } else {
+            v.setViewVisibility(R.id.w_nc_macros, View.GONE);
+        }
         v.setTextViewText(R.id.w_nc_summary, summary);
         JSONArray quick = pickQuickFoods(context, widgetId, d);
         JSONObject q = quick != null ? quick.optJSONObject(0) : null;
@@ -1061,6 +1088,7 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_nutrition_medium);
         JSONObject d = WidgetStore.getJson(context, WidgetStore.KEY_NUTRITION);
         boolean hasFood = hasTodayFoodEntries(d);
+        boolean showMacros = WidgetStore.getNutritionShowMacros(context, widgetId);
         int kcal = Math.max(0, d.optInt("kcal", 0));
         int target = Math.max(0, d.optInt("targetKcal", 0));
         int p = Math.max(0, d.optInt("protein", 0));
@@ -1085,9 +1113,15 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         v.setTextViewText(R.id.w_nm_kcal_target, target > 0
                 ? context.getString(R.string.nut_of_target_kcal, formatNum(target))
                 : context.getString(R.string.nut_no_target));
-        v.setTextViewText(R.id.w_nm_p, context.getString(R.string.nut_macro_p, p, tp));
-        v.setTextViewText(R.id.w_nm_f, context.getString(R.string.nut_macro_f, f, tf));
-        v.setTextViewText(R.id.w_nm_c, context.getString(R.string.nut_macro_c, c, tc));
+        if (showMacros) {
+            v.setTextViewText(R.id.w_nm_p, context.getString(R.string.nut_macro_p, p, tp));
+            v.setTextViewText(R.id.w_nm_f, context.getString(R.string.nut_macro_f, f, tf));
+            v.setTextViewText(R.id.w_nm_c, context.getString(R.string.nut_macro_c, c, tc));
+        } else {
+            v.setViewVisibility(R.id.w_nm_p, View.GONE);
+            v.setViewVisibility(R.id.w_nm_f, View.GONE);
+            v.setViewVisibility(R.id.w_nm_c, View.GONE);
+        }
         v.setTextViewText(R.id.w_nm_summary, summary);
         JSONArray quick = pickQuickFoods(context, widgetId, d);
         int[] ids = {R.id.w_nm_q1, R.id.w_nm_q2, R.id.w_nm_q3, R.id.w_nm_q4};
@@ -1127,6 +1161,8 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         JSONObject d = WidgetStore.getJson(context, WidgetStore.KEY_NUTRITION);
         String period = WidgetStore.getNutritionPeriod(context, widgetId);
         boolean sum = !"day".equals(period);
+        boolean showMacros = WidgetStore.getNutritionShowMacros(context, widgetId);
+        boolean showList = WidgetStore.getNutritionShowList(context, widgetId);
 
         JSONObject periods = d.optJSONObject("periods");
         JSONObject pd = periods != null ? periods.optJSONObject(period) : null;
@@ -1203,7 +1239,13 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
 
         int queue = WidgetStore.queueSize(context);
 
-        v.setTextViewText(R.id.w_nut_date, sum ? dateLabel(context, period) : dayLabel(context, dayOffset));
+        String dateText = sum ? dateLabel(context, period) : dayLabel(context, dayOffset);
+        String updatedTime = updatedTimeLabel(context, d);
+        if (!updatedTime.isEmpty()) {
+            dateText = dateText + (dateText.isEmpty() ? "" : " · ")
+                    + context.getString(R.string.nut_updated_short, updatedTime);
+        }
+        v.setTextViewText(R.id.w_nut_date, dateText);
         stylePeriodChip(context, v, R.id.w_nut_p_day, "day".equals(period));
         stylePeriodChip(context, v, R.id.w_nut_p_week, "week".equals(period));
         stylePeriodChip(context, v, R.id.w_nut_p_month, "month".equals(period));
@@ -1245,9 +1287,19 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         v.setTextColor(R.id.w_nut_kcal_target, target > 0 && kcal > target
                 ? context.getColor(R.color.widget_danger) : context.getColor(R.color.widget_muted));
 
-        setRing(context, v, R.id.w_nut_p_ring, R.id.w_nut_p_pct, R.id.w_nut_p_value, protein, tProtein, hasFood);
-        setRing(context, v, R.id.w_nut_f_ring, R.id.w_nut_f_pct, R.id.w_nut_f_value, fat, tFat, hasFood);
-        setRing(context, v, R.id.w_nut_c_ring, R.id.w_nut_c_pct, R.id.w_nut_c_value, carbs, tCarbs, hasFood);
+        if (showMacros) {
+            setRing(context, v, R.id.w_nut_p_ring, R.id.w_nut_p_pct, R.id.w_nut_p_value, protein, tProtein, hasFood);
+            setRing(context, v, R.id.w_nut_f_ring, R.id.w_nut_f_pct, R.id.w_nut_f_value, fat, tFat, hasFood);
+            setRing(context, v, R.id.w_nut_c_ring, R.id.w_nut_c_pct, R.id.w_nut_c_value, carbs, tCarbs, hasFood);
+        } else {
+            int[] macroIds = {
+                    R.id.w_nut_macros_row,
+                    R.id.w_nut_p_label, R.id.w_nut_p_ring, R.id.w_nut_p_pct, R.id.w_nut_p_value,
+                    R.id.w_nut_f_label, R.id.w_nut_f_ring, R.id.w_nut_f_pct, R.id.w_nut_f_value,
+                    R.id.w_nut_c_label, R.id.w_nut_c_ring, R.id.w_nut_c_pct, R.id.w_nut_c_value,
+            };
+            for (int id : macroIds) v.setViewVisibility(id, View.GONE);
+        }
 
         // ---- Сводка ----
         String summary;
@@ -1262,9 +1314,11 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         } else if (past) {
             // Прошлый день — не «осталось», а итог: цель уже не догнать.
             String macros = "";
-            if (protein > 0) macros += context.getString(R.string.nut_macro_dot_p, protein);
-            if (fat > 0) macros += context.getString(R.string.nut_macro_sp_f, fat);
-            if (carbs > 0) macros += context.getString(R.string.nut_macro_sp_c, carbs);
+            if (showMacros) {
+                if (protein > 0) macros += context.getString(R.string.nut_macro_dot_p, protein);
+                if (fat > 0) macros += context.getString(R.string.nut_macro_sp_f, fat);
+                if (carbs > 0) macros += context.getString(R.string.nut_macro_sp_c, carbs);
+            }
             summary = context.getString(R.string.nut_eaten_macros, formatNum(kcal), macros);
         } else if (!hasFood) {
             // Вода без еды: не рисуем «Осталось … ккал» на пустом дне.
@@ -1275,9 +1329,11 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
                 // Остаток Б/Ж/У в граммах — как в дневнике, а не только ккал:
                 // одной цифры калорий мало, чтобы понять, чего не хватает.
                 String macros = "";
-                if (tProtein > 0) macros += context.getString(R.string.nut_macro_dot_p, Math.max(0, tProtein - protein));
-                if (tFat > 0) macros += context.getString(R.string.nut_macro_sp_f, Math.max(0, tFat - fat));
-                if (tCarbs > 0) macros += context.getString(R.string.nut_macro_sp_c, Math.max(0, tCarbs - carbs));
+                if (showMacros) {
+                    if (tProtein > 0) macros += context.getString(R.string.nut_macro_dot_p, Math.max(0, tProtein - protein));
+                    if (tFat > 0) macros += context.getString(R.string.nut_macro_sp_f, Math.max(0, tFat - fat));
+                    if (tCarbs > 0) macros += context.getString(R.string.nut_macro_sp_c, Math.max(0, tCarbs - carbs));
+                }
                 summary = macros.isEmpty()
                         ? context.getString(R.string.nut_left_of_target, formatNum(left), formatNum(target))
                         : context.getString(R.string.nut_left_macros, formatNum(left), macros);
@@ -1341,8 +1397,9 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         v.setViewVisibility(R.id.w_nut_quick_row, quickOn ? View.VISIBLE : View.GONE);
 
         // Список позиций дня — RemoteViewsService: строки скроллятся, «✕» удаляет.
-        v.setViewVisibility(R.id.w_nut_items_box, sum ? View.GONE : View.VISIBLE);
-        if (!sum) {
+        boolean listOn = !sum && showList;
+        v.setViewVisibility(R.id.w_nut_items_box, listOn ? View.VISIBLE : View.GONE);
+        if (listOn) {
             Intent adapter = new Intent(context, NutritionItemsWidgetService.class);
             adapter.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
             adapter.setData(Uri.parse("he://nut-items/" + widgetId));
@@ -1416,16 +1473,30 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
 
         // TalkBack: весь виджет читается одной фразой, а не набором цифр без подписей.
         String scope = periodWord(context, period);
-        String a11y = has
-                ? context.getString(R.string.nut_a11y_has,
-                        scope,
-                        formatNum(kcal),
-                        target > 0 ? formatNum(target) : "—",
-                        protein, tProtein,
-                        fat, tFat,
-                        carbs, tCarbs,
-                        sum ? context.getResources().getQuantityString(R.plurals.nut_days_entries, days, days) : "")
-                : context.getString(R.string.nut_a11y_no_entries, scope);
+        String daysA11y = sum
+                ? context.getResources().getQuantityString(R.plurals.nut_days_entries, days, days) : "";
+        String a11y;
+        if (!has) {
+            a11y = context.getString(R.string.nut_a11y_no_entries, scope);
+        } else if (showMacros) {
+            a11y = context.getString(R.string.nut_a11y_has,
+                    scope,
+                    formatNum(kcal),
+                    target > 0 ? formatNum(target) : "—",
+                    protein, tProtein,
+                    fat, tFat,
+                    carbs, tCarbs,
+                    daysA11y);
+        } else {
+            a11y = context.getString(R.string.nut_a11y_has_no_macros,
+                    scope,
+                    formatNum(kcal),
+                    target > 0 ? formatNum(target) : "—",
+                    daysA11y);
+        }
+        if (!updatedTime.isEmpty()) {
+            a11y = a11y + " · " + context.getString(R.string.nut_updated_short, updatedTime);
+        }
         v.setContentDescription(R.id.w_nut_root, a11y);
         return WidgetStyle.apply(context, v, R.id.w_nut_root);
     }

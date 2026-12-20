@@ -8,4 +8,6 @@
     <exclude domain="file" path="app_webview/" />
     <exclude domain="file" path="code_cache/" />
     <exclude domain="file" path="no_backup/" />
+    <!-- Одноразовая share-карточка (текст/скриншот) лежит отдельно и в бэкап не едет. -->
+    <exclude domain="sharedpref" path="he_widget_share.xml" />
 </full-backup-content>

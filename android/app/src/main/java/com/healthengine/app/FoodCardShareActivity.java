@@ -2,6 +2,7 @@ package com.healthengine.app;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -14,6 +15,8 @@ import com.healthengine.app.widgets.WidgetStore;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * FoodCardShareActivity — системный share-target «Поделиться в Health Engine»
@@ -31,6 +34,8 @@ public class FoodCardShareActivity extends Activity {
     private static final int MAX_TEXT_LEN = 4000;
     /** Лимит на скриншот: больше 2 МБ не тащим в Base64 через мост. */
     private static final int MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+    /** Один фоновый поток: чтение потока, Base64 и commit не блокируют UI. */
+    private static final ExecutorService SHARE_IO = Executors.newSingleThreadExecutor();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -45,50 +50,101 @@ public class FoodCardShareActivity extends Activity {
         handleIntent(intent);
     }
 
-    private void handleIntent(Intent intent) {
-        // Новый share не должен унаследовать старую карточку, если этот intent
-        // окажется пустым/битым: JS увидел бы чужой старый текст/скриншот.
-        WidgetStore.clearFoodCardShare(this);
-        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) {
-            finish();
-            return;
+    private void handleIntent(final Intent intent) {
+        final Context app = getApplicationContext();
+        try {
+            SHARE_IO.execute(() -> processShare(app, intent));
+        } catch (Exception e) {
+            postUi(this::finish);
         }
-        String text = extractText(intent);
-        String imageBase64 = "";
-        String mime = "";
-        boolean imageError = false;
-        Uri stream = extractStream(intent);
-        if (stream != null) {
+    }
+
+    /**
+     * Тяжёлая часть share (очистка прошлой карточки, чтение потока, Base64 и
+     * commit в SharedPreferences) идёт в фоновом потоке, чтобы не блокировать UI.
+     * Все Toast/startActivity/finish возвращаются на main thread через postUi.
+     */
+    private void processShare(final Context app, final Intent intent) {
+        try {
+            // Новый share не должен унаследовать старую карточку, если этот intent
+            // окажется пустым/битым: JS увидел бы чужой старый текст/скриншот.
             try {
-                byte[] bytes = readStreamLimited(stream, MAX_IMAGE_BYTES);
-                if (bytes != null && bytes.length > 0) {
-                    imageBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP);
-                    mime = resolveMime(intent, stream);
-                } else {
+                if (!WidgetStore.clearFoodCardShare(app)) {
+                    // Старая карточка не снята с диска — не продолжаем с потенциально чужими данными.
+                    toastAndFinish(R.string.nut_share_save_failed);
+                    return;
+                }
+            } catch (Exception ignored) {}
+            if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) {
+                postUi(this::finish);
+                return;
+            }
+            String text = extractText(intent);
+            String imageBase64 = "";
+            String mime = "";
+            boolean imageError = false;
+            Uri stream = extractStream(intent);
+            if (stream != null) {
+                try {
+                    byte[] bytes = readStreamLimited(app, stream, MAX_IMAGE_BYTES);
+                    if (bytes != null && bytes.length > 0) {
+                        imageBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP);
+                        mime = resolveMime(app, intent, stream);
+                    } else {
+                        imageError = true;
+                    }
+                } catch (Exception e) {
                     imageError = true;
                 }
-            } catch (Exception e) {
+            } else if (isImageIntent(intent)) {
+                // Поделились изображением, но поток не пришёл — для OCR ничего нет.
                 imageError = true;
             }
-        } else if (isImageIntent(intent)) {
-            // Поделились изображением, но поток не пришёл — для OCR ничего нет.
-            imageError = true;
-        }
-        if (text.isEmpty() && imageBase64.isEmpty()) {
-            if (imageError) {
-                Toast.makeText(this, getString(R.string.nut_share_image_read_failed), Toast.LENGTH_SHORT).show();
+            if (text.isEmpty() && imageBase64.isEmpty()) {
+                if (imageError) {
+                    toastAndFinish(R.string.nut_share_image_read_failed);
+                } else {
+                    postUi(this::finish);
+                }
+                return;
             }
-            finish();
-            return;
-        }
-        try {
-            WidgetStore.putFoodCardShare(this, text, imageBase64, mime);
+            try {
+                if (!WidgetStore.putFoodCardShare(app, text, imageBase64, mime)) {
+                    toastAndFinish(R.string.nut_share_save_failed);
+                    return;
+                }
+            } catch (Exception e) {
+                toastAndFinish(R.string.nut_share_save_failed);
+                return;
+            }
+            postUi(this::openImport);
         } catch (Exception e) {
-            Toast.makeText(this, getString(R.string.nut_share_save_failed), Toast.LENGTH_SHORT).show();
-            finish();
-            return;
+            // Любая неожиданная ошибка фоновой обработки: activity не зависает.
+            postUi(this::finish);
         }
-        openImport();
+    }
+
+    /** Выполнить UI-действие на main thread; исключения не роняют трамплин. */
+    private void postUi(final Runnable action) {
+        try {
+            runOnUiThread(() -> {
+                try {
+                    action.run();
+                } catch (Exception ignored) {}
+            });
+        } catch (Exception ignored) {}
+    }
+
+    /** Показать короткий Toast и закрыть activity (обе операции — на main thread). */
+    private void toastAndFinish(final int resId) {
+        postUi(() -> {
+            try {
+                Toast.makeText(this, getString(resId), Toast.LENGTH_SHORT).show();
+            } catch (Exception ignored) {}
+            try {
+                finish();
+            } catch (Exception ignored) {}
+        });
     }
 
     /** Текст из EXTRA_TEXT (или ClipData с текстом); обрезаем до MAX_TEXT_LEN. */
@@ -135,11 +191,11 @@ public class FoodCardShareActivity extends Activity {
     }
 
     /** MIME изображения: из intent/резолвера, по умолчанию image/jpeg. */
-    private String resolveMime(Intent intent, Uri stream) {
+    private String resolveMime(Context ctx, Intent intent, Uri stream) {
         String type = intent.getType();
         if (type == null || !type.startsWith("image/")) {
             try {
-                type = getContentResolver().getType(stream);
+                type = ctx.getContentResolver().getType(stream);
             } catch (Exception ignored) {
                 type = null;
             }
@@ -152,10 +208,10 @@ public class FoodCardShareActivity extends Activity {
      * Прочитать поток целиком, но не больше limit байт. null — поток пуст,
      * недоступен или превысил лимит (вызывающий не падает, а решает по тексту).
      */
-    private byte[] readStreamLimited(Uri uri, int limit) throws IOException {
+    private byte[] readStreamLimited(Context ctx, Uri uri, int limit) throws IOException {
         InputStream in = null;
         try {
-            in = getContentResolver().openInputStream(uri);
+            in = ctx.getContentResolver().openInputStream(uri);
             if (in == null) return null;
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[16 * 1024];
@@ -176,7 +232,7 @@ public class FoodCardShareActivity extends Activity {
         }
     }
 
-    /** Открыть приложение на импорте карточки товара и закрыть трамплин. */
+    /** Открыть приложение на импорте карточки товара и закрыть трамплин (main thread). */
     private void openImport() {
         try {
             Intent open = new Intent(this, MainActivity.class);
@@ -187,9 +243,13 @@ public class FoodCardShareActivity extends Activity {
                     | Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(open);
         } catch (Exception e) {
-            Toast.makeText(this, getString(R.string.nut_share_open_failed), Toast.LENGTH_SHORT).show();
+            try {
+                Toast.makeText(this, getString(R.string.nut_share_open_failed), Toast.LENGTH_SHORT).show();
+            } catch (Exception ignored) {}
         } finally {
-            finish();
+            try {
+                finish();
+            } catch (Exception ignored) {}
         }
     }
 }

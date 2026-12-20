@@ -21,6 +21,7 @@ export interface UsualMealItem {
   qty: number;
   foodId?: string;
   category?: string;
+  micros?: Record<string, number>;
   /** Сколько дней из истории встречался продукт в этом приёме. */
   days: number;
 }
@@ -188,6 +189,7 @@ export function buildUsualMeals(
       qty: c.last.qty,
       ...(c.foodId ? { foodId: c.foodId } : {}),
       ...(c.category ? { category: c.category } : {}),
+      ...(c.last.micros ? { micros: c.last.micros } : {}),
       days: c.days,
     }));
     out.push({

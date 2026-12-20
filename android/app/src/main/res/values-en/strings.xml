@@ -16,6 +16,8 @@
     <string name="widget_nutrition_config_title">Nutrition widget settings</string>
     <string name="widget_nutrition_config_period">Default period</string>
     <string name="widget_nutrition_config_smart">Smart chips: usual meals and “same as yesterday”</string>
+    <string name="widget_nutrition_config_macros">Show macros</string>
+    <string name="widget_nutrition_config_list">Show food list</string>
     <string name="widget_nutrition_config_save">Save</string>
     <string name="widget_nutrition_config_cancel">Cancel</string>
     <string name="tile_nutrition_label">Nutrition</string>
@@ -69,6 +71,7 @@
     <string name="nut_day_goal_closed_kcal">Daily goal reached: %1$s kcal</string>
     <string name="nut_over_kcal_of">%1$s kcal over (goal %2$s)</string>
     <string name="nut_queue_cd">Queued: %1$d</string>
+    <string name="nut_updated_short">updated %1$s</string>
     <string name="nut_macro_dot_p">" · P%1$d"</string>
     <string name="nut_macro_sp_f">" F%1$d"</string>
     <string name="nut_macro_sp_c">" C%1$d"</string>
@@ -98,6 +101,7 @@
     <string name="nut_period_noun_week">week</string>
     <string name="nut_period_noun_month">month</string>
     <string name="nut_a11y_has">Nutrition %1$s: %2$s of %3$s kcal per day, protein %4$d of %5$d, fat %6$d of %7$d, carbs %8$d of %9$d g%10$s</string>
+    <string name="nut_a11y_has_no_macros">Nutrition %1$s: %2$s of %3$s kcal per day%4$s</string>
     <string name="nut_a11y_no_entries">Nutrition %1$s: no entries yet</string>
     <string name="nut_metric_kcal">Kcal ▸</string>
     <string name="nut_metric_protein">Protein ▸</string>
@@ -205,6 +209,8 @@
     <string name="nut_cfg_water_title">Show water in the full widget</string>
     <string name="nut_cfg_water_on">Show</string>
     <string name="nut_cfg_water_off">Hide</string>
+    <string name="nut_cfg_show">Show</string>
+    <string name="nut_cfg_hide">Hide</string>
     <string name="nut_share_image_read_failed">Couldn\'t read the image</string>
     <string name="nut_share_save_failed">Couldn\'t save the card</string>
     <string name="nut_share_open_failed">Couldn\'t open the app</string>

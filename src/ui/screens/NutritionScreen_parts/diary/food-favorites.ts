@@ -24,6 +24,8 @@ export interface FavFood {
    */
   fiber?: number;
   micros?: Record<string, number>;
+  /** Источник продукта (off/ru_retail/custom/…): виджет сохраняет его в записи дневника. */
+  source?: string;
   /**
    * Порция упаковки («30 г (1 мерная ложка)») и типовой вес порции: нужны
    * «быстрому добавлению» (виджет APK), иначе порошок 400 ккал/100 г
@@ -44,13 +46,13 @@ export function servingQtyGrams(
   food: { servingSize?: unknown; defaultPortion?: unknown } | null | undefined,
 ): number | undefined {
   const direct = Number(food?.defaultPortion);
-  if (Number.isFinite(direct) && direct > 0) return Math.round(direct);
+  if (Number.isFinite(direct) && direct > 0 && direct <= 2000) return Math.round(direct);
   const text = String(food?.servingSize ?? '');
   // Только граммы/миллилитры: из «1 шт» или «1 порция» нельзя делать 1 г.
   const m = text.match(/(\d+(?:[.,]\d+)?)\s*(?:г|гр|мл)(?![а-яёa-z])/i);
   if (!m) return undefined;
   const grams = Number.parseFloat(m[1].replace(',', '.'));
-  return Number.isFinite(grams) && grams > 0 && grams <= 1000 ? Math.round(grams) : undefined;
+  return Number.isFinite(grams) && grams > 0 && grams <= 2000 ? Math.round(grams) : undefined;
 }
 
 /** Только числовые микросы: в избранное не тащим undefined/строки из localStorage. */
@@ -104,6 +106,7 @@ export function touchFavorite(food: FavFood, limit: number = LIMIT): void {
   try {
     const ids = [food.id, ...readFavIds().filter((id) => id !== food.id)].slice(0, limit);
     const qty = servingQtyGrams(food);
+    const source = typeof food.source === 'string' ? food.source.trim().slice(0, 24) : '';
     const meta = readFavMeta();
     meta[food.id] = {
       id: food.id,
@@ -113,6 +116,7 @@ export function touchFavorite(food: FavFood, limit: number = LIMIT): void {
       fat: Number(food.fat) || 0,
       carbs: Number(food.carbs) || 0,
       category: food.category,
+      ...(source ? { source } : {}),
       // Снимок обязан помнить клетчатку: иначе один и тот же продукт считался
       // по-разному в зависимости от того, добавлен он из поиска или из ⭐.
       fiber: Number.isFinite(Number(food.fiber)) ? Number(food.fiber) : undefined,
@@ -170,6 +174,12 @@ export function resolveFavorites(): FavFood[] {
     const food: FavFood | undefined = fromDb || meta[id];
     if (!food || !food.name) continue;
     seen.add(id);
+    const source =
+      typeof (food as any).source === 'string'
+        ? String((food as any).source)
+            .trim()
+            .slice(0, 24)
+        : '';
     out.push({
       id,
       name: food.name,
@@ -178,6 +188,7 @@ export function resolveFavorites(): FavFood[] {
       fat: Number((food as any).fat) || 0,
       carbs: Number((food as any).carbs) || 0,
       category: (food as any).category,
+      ...(source ? { source } : {}),
       fiber: Number.isFinite(Number((food as any).fiber)) ? Number((food as any).fiber) : undefined,
       micros: cleanMicros((food as any).micros),
       servingSize: typeof (food as any).servingSize === 'string' ? (food as any).servingSize : undefined,

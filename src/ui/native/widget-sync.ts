@@ -85,6 +85,7 @@ import {
   WIDGET_DAY_ITEMS_CAP,
 } from '../../core/widget-bridge';
 import { resolveFavorites, servingQtyGrams } from '../screens/NutritionScreen_parts/diary/food-favorites';
+import { readUserRecipes } from '../screens/NutritionScreen_parts/diary/user-recipes';
 import { diaryItemQty, withDiaryItemQty } from '../screens/NutritionScreen_parts/diary/diary-item-qty';
 import { nowTimeHHMM, stampDiaryItem } from '../screens/NutritionScreen_parts/diary/diary-item-stamp';
 import { MEAL_PRESETS, mealForNow } from '../screens/NutritionScreen_parts/diary/hooks/useDiaryMealTypes';
@@ -465,6 +466,21 @@ function qtyGrams(value: unknown): number {
 }
 
 /**
+ * Вес позиции набора (`he_meal_presets`): число или строка с первым числом
+ * («250 г», «100,5»). `Number('250 г')` — NaN, и вес позиции молча падал до 100 г.
+ */
+function presetQtyGrams(value: unknown): number {
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : 0;
+  if (typeof value === 'string') {
+    const m = /-?\d+(?:[.,]\d+)?/.exec(value);
+    if (!m) return 0;
+    const parsed = Number.parseFloat(m[0].replace(',', '.'));
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  }
+  return 0;
+}
+
+/**
  * Позиции дня для списка на виджете: порядок как в дневнике (по приёмам),
  * адрес каждой записи — `meal` + `index`. По этому адресу кнопка «✕» удаляет
  * именно эту строку, а не «последнюю вообще».
@@ -548,10 +564,90 @@ function collectQuickFoods(diary: Record<string, any>, today: string): Nutrition
 }
 
 /**
- * Умные чипы v2: обычные приёмы, «как вчера», избранное и недавние.
+ * Есть ли сегодня в этом приёме запись из плана — тогда чип «Из плана · …»
+ * не нужен: план уже импортирован (source 'plan') или запись уже названа
+ * «Из плана · …». Смотрим сырой день дневника: `dayItems` теряет `source`.
+ */
+function dayHasPlanEntry(diary: Record<string, any>, today: string, mealLabel: string): boolean {
+  const meals = diary?.[today]?.meals;
+  if (!meals || typeof meals !== 'object') return false;
+  const target = mealLabel.trim().toLowerCase();
+  for (const [meal, list] of Object.entries(meals)) {
+    if (!Array.isArray(list)) continue;
+    const sameMeal = String(meal).trim().toLowerCase() === target;
+    for (const it of list) {
+      if (!it || typeof it !== 'object') continue;
+      const itemMeal = String((it as any).meal ?? '')
+        .trim()
+        .toLowerCase();
+      if (!sameMeal && (!itemMeal || itemMeal !== target)) continue;
+      const source = String((it as any).source ?? '')
+        .trim()
+        .toLowerCase();
+      const name = String((it as any).name ?? '').trim();
+      if (source === 'plan' || name.startsWith('Из плана ·')) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Чипы «Из плана · Приём» по последнему сохранённому рациону
+ * (`he_saved_nutrition_plans`, самый свежий — plans[0]). Каждый приём
+ * сворачивается в один агрегат: тап пишет его в тот же приём. Приёмы, куда
+ * сегодня уже импортировали план, пропускаем; текущий приём — первым.
+ */
+function collectPlanQuickGroups(
+  diary: Record<string, any>,
+  today: string,
+  currentMeal: string,
+): Array<{ name: string; kcal: number; p: number; f: number; c: number; qty: number; meal: string }> {
+  const plans = safe(() => readJsonArray('he_saved_nutrition_plans'), []);
+  const latest = Array.isArray(plans) ? plans[0] : null;
+  const meals = Array.isArray(latest?.dayPlan?.meals) ? latest.dayPlan.meals : [];
+  const out: Array<{ name: string; kcal: number; p: number; f: number; c: number; qty: number; meal: string }> = [];
+  for (const m of meals as any[]) {
+    const label = String(m?.label ?? '').trim();
+    if (!label) continue;
+    const items = Array.isArray(m?.items) ? m.items : [];
+    if (items.length === 0) continue;
+    if (dayHasPlanEntry(diary, today, label)) continue;
+    let kcal = 0;
+    let p = 0;
+    let f = 0;
+    let c = 0;
+    let amount = 0;
+    for (const it of items) {
+      if (!it || typeof it !== 'object') continue;
+      kcal += Number(it.kcal) || 0;
+      p += Number(it.p) || 0;
+      f += Number(it.f) || 0;
+      c += Number(it.c) || 0;
+      amount += Number(it.amount) || 0;
+    }
+    if (!(kcal > 0)) continue;
+    out.push({
+      name: `Из плана · ${label}`,
+      kcal: Math.round(kcal),
+      p: Math.round(p),
+      f: Math.round(f),
+      c: Math.round(c),
+      qty: amount > 0 ? Math.round(amount) : 100,
+      meal: label,
+    });
+  }
+  return [...out].sort((a, b) => {
+    const ac = a.meal === currentMeal ? 0 : 1;
+    const bc = b.meal === currentMeal ? 0 : 1;
+    return ac - bc;
+  });
+}
+
+/**
+ * Умные чипы v2: обычные приёмы, «как вчера», из плана, избранное и недавние.
  * Порядок: текущий приём (по времени суток) → остальные обычные → «как вчера»
- * → избранное → недавние. `quick` (legacy) остаётся прежним для тестов и
- * старых виджетов, а нативный виджет читает `quickGroups`, если он есть.
+ * → «из плана» → избранное → недавние. `quick` (legacy) остаётся прежним для
+ * тестов и старых виджетов, а нативный виджет читает `quickGroups`, если он есть.
  */
 function collectQuickGroups(diary: Record<string, any>, today: string): NutritionQuickFood[] {
   const out: NutritionQuickFood[] = [];
@@ -590,6 +686,8 @@ function collectQuickGroups(diary: Record<string, any>, today: string): Nutritio
     return ac - bc;
   });
   for (const tpl of repeatSorted) push(repeatMealToQuick(tpl), 'repeat', tpl.meal);
+  // «Из плана»: только если сегодня этот приём ещё не импортирован из плана.
+  for (const plan of collectPlanQuickGroups(diary, today, currentMeal)) push(plan, 'plan', plan.meal);
   // Избранное: если продукт уже вошёл в обычный приём — не дублируем.
   for (const fav of safe(() => resolveFavorites(), [])) {
     const favQty = Number(fav.qty) > 0 ? Math.round(Number(fav.qty)) : 100;
@@ -2613,6 +2711,103 @@ function appendWidgetAppliedIds(ids: string[]): void {
   }
 }
 
+/** Источник продукта по префиксу синтетического id (вне локальных каталогов). */
+function inferSourceFromFoodId(foodId: string): string | undefined {
+  if (foodId.startsWith('off:')) return 'off';
+  if (foodId.startsWith('preset:')) return 'preset';
+  if (foodId.startsWith('recipe:')) return 'recipe';
+  if (foodId.startsWith('custom:')) return 'custom';
+  return undefined;
+}
+
+/** Последняя запись дневника с этим foodId (свежие даты первыми). */
+function latestDiaryEntryByFoodId(
+  diary: Record<string, any> | undefined,
+  foodId: string,
+): Record<string, any> | undefined {
+  if (!diary || typeof diary !== 'object') return undefined;
+  const dates = Object.keys(diary).sort().reverse();
+  for (const date of dates) {
+    const meals = diary[date]?.meals;
+    if (!meals || typeof meals !== 'object') continue;
+    for (const items of Object.values(meals)) {
+      if (!Array.isArray(items)) continue;
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        if (!it || typeof it !== 'object') continue;
+        const id = typeof it.foodId === 'string' ? it.foodId.trim() : '';
+        if (id === foodId) return it;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Продукт по `foodId` из очереди виджета: ищем во всех локальных каталогах
+ * (FOOD_DB → сети РФ → кафе → дели → клетчатка → свои продукты), затем в
+ * избранном и недавних записях дневника, чтобы запись получила настоящий
+ * source и микро/клетчатку. У наборов и рецептов foodId синтетический
+ * (`preset:`/`recipe:`) — источник известен по префиксу.
+ */
+function findWidgetFoodById(foodId: string, diary?: Record<string, any>): { food?: any; source?: string } | undefined {
+  const catalogs: Array<[any[], string]> = [
+    [FOOD_DB as any[], 'db'],
+    [RU_RETAIL_FOODS as any[], 'ru_retail'],
+    [RU_CAFE_FOODS as any[], 'ru_cafe'],
+    [RU_DELI_FOODS as any[], 'ru_deli'],
+    [FIBER_FOODS as any[], 'ru_fiber'],
+    [safe(() => loadCustomFoods(), []), 'custom'],
+  ];
+  for (const [list, source] of catalogs) {
+    if (!Array.isArray(list)) continue;
+    const food = list.find((f) => f && typeof f === 'object' && f.id === foodId);
+    if (food) return { food, source };
+  }
+  const fav = safe(() => resolveFavorites(), []).find((f) => f && f.id === foodId);
+  if (fav) {
+    let favSource = fav.source || inferSourceFromFoodId(foodId);
+    if (!favSource) {
+      const recentFav = latestDiaryEntryByFoodId(diary, foodId);
+      if (recentFav && typeof recentFav.source === 'string' && recentFav.source.trim()) {
+        favSource = recentFav.source.trim();
+      }
+    }
+    return favSource ? { food: fav, source: favSource } : { food: fav };
+  }
+  const recent = latestDiaryEntryByFoodId(diary, foodId);
+  if (recent) {
+    const qty = qtyGrams(recent.qty) || 100;
+    const scale = 100 / qty;
+    let micros: Record<string, number> | undefined;
+    if (recent.micros && typeof recent.micros === 'object' && !Array.isArray(recent.micros)) {
+      const scaled: Record<string, number> = {};
+      for (const [key, raw] of Object.entries(recent.micros as Record<string, unknown>)) {
+        const value = Number(raw);
+        if (Number.isFinite(value)) scaled[key] = Math.round(value * scale * 100) / 100;
+      }
+      if (Object.keys(scaled).length > 0) micros = scaled;
+    }
+    const fiber = Number(recent.fiber);
+    const recentSource =
+      (typeof recent.source === 'string' && recent.source.trim() ? recent.source.trim() : undefined) ||
+      inferSourceFromFoodId(foodId);
+    const food = {
+      id: foodId,
+      name: typeof recent.name === 'string' ? recent.name : '',
+      kcal: (Number(recent.kcal) || 0) * scale,
+      protein: (Number(recent.p) || 0) * scale,
+      fat: (Number(recent.f) || 0) * scale,
+      carbs: (Number(recent.c) || 0) * scale,
+      ...(Number.isFinite(fiber) && fiber > 0 ? { fiber: Math.round(fiber * scale * 10) / 10 } : {}),
+      ...(micros ? { micros } : {}),
+    };
+    return recentSource ? { food, source: recentSource } : { food };
+  }
+  const inferred = inferSourceFromFoodId(foodId);
+  return inferred ? { source: inferred } : undefined;
+}
+
 export function applyWidgetQueue(items: QueuedItem[]): {
   waterMl: number;
   /** Снятая вода («−250» на виджете) — сколько реально убрали. */
@@ -2719,20 +2914,23 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         // id продукта из каталога: дневник по нему узнаёт продукт (избранное,
         // состав, «полезность»), поэтому не теряем его по пути с виджета.
         const foodId = typeof it.foodId === 'string' ? it.foodId.trim().slice(0, 64) : '';
-        const _food = foodId ? FOOD_DB.find((f) => f.id === foodId) : undefined;
+        const _hit = foodId ? findWidgetFoodById(foodId, diary) : undefined;
+        const _food = _hit?.food;
         const _factor = grams / 100;
-        const _micros =
+        // Микро и клетчатка — из найденного продукта любого каталога (не только
+        // FOOD_DB): сети/кафе/дели/клетчатка/свои продукты тоже их хранят.
+        const _scaledMicros =
           _food?.micros && Object.keys(_food.micros).length > 0
-            ? addFiberMicros(
-                Object.fromEntries(
-                  Object.entries(_food.micros).map(([k, v]) => [k, Math.round((Number(v) || 0) * _factor * 10) / 10]),
-                ),
-                _food as any,
-                grams,
+            ? Object.fromEntries(
+                Object.entries(_food.micros).map(([k, v]) => [k, Math.round((Number(v) || 0) * _factor * 10) / 10]),
               )
             : undefined;
+        const _micros = _food ? addFiberMicros(_scaledMicros, _food, grams) : undefined;
         const stampTime = timeFromTs(it.ts);
-        const source = typeof it.source === 'string' && it.source.trim() ? it.source.trim() : undefined;
+        const explicitSource = typeof it.source === 'string' && it.source.trim() ? it.source.trim() : undefined;
+        // Явный source из очереди важнее; иначе — настоящий источник продукта из
+        // каталога (без него stampDiaryItem ставил 'db' по одному факту foodId).
+        const source = explicitSource ?? _hit?.source;
         const foodState = typeof it.foodState === 'string' && it.foodState.trim() ? it.foodState.trim() : undefined;
         const opTs = Number(it.ts);
         const widgetTs = Number.isFinite(opTs) && opTs > 0 ? opTs : 0;
@@ -3693,10 +3891,12 @@ export function pushTrainingWidget(): Promise<boolean> {
  */
 /**
  * Единый компактный каталог продуктов для поиска на виджете:
- * свои продукты/избранное/недавние → сети РФ и маркетплейсы (RU_RETAIL) →
- * кафе/дели/клетчатка → FOOD_DB. Собирается на каждый синк (при изменении
- * избранного/своих продуктов версия меняется и каталог пересылается), но
- * `pushNutritionFoods` отправляет его по мосту только при смене версии.
+ * свои продукты/избранное → наборы приёмов и рецепты → сети РФ и маркетплейсы
+ * (RU_RETAIL) → кафе/дели/клетчатка → FOOD_DB → недавние записи, которых ещё
+ * нет в каталогах. Собирается на каждый синк; версия считается по составу
+ * каталога, поэтому изменения избранного, своих продуктов, наборов, рецептов
+ * или недавних меняют версию и каталог пересылается, но `pushNutritionFoods`
+ * отправляет его по мосту только при смене версии.
  */
 function foodCatalog(): NutritionFoodItem[] {
   const num = (value: unknown) => Math.max(0, Math.round(Number(value) || 0));
@@ -3719,7 +3919,10 @@ function foodCatalog(): NutritionFoodItem[] {
       : Array.isArray(food.tags)
         ? food.tags.filter((x: unknown): x is string => typeof x === 'string' && !!x.trim()).slice(0, 8)
         : [];
-    const portionRaw = servingQtyGrams(food) ?? Number(food.defaultPortion);
+    const fallbackPortion = Number(food.defaultPortion);
+    const portionRaw =
+      servingQtyGrams(food) ??
+      (Number.isFinite(fallbackPortion) && fallbackPortion > 0 && fallbackPortion <= 2000 ? fallbackPortion : NaN);
     const portionG = Number.isFinite(portionRaw) && Number(portionRaw) > 0 ? Math.round(Number(portionRaw)) : undefined;
     const item: NutritionFoodItem = {
       ...(id ? { id } : {}),
@@ -3738,9 +3941,108 @@ function foodCatalog(): NutritionFoodItem[] {
     };
     out.push(item);
   };
-  // 1. Свои продукты, избранное и недавние записи — у пользователя под рукой.
+  // 1. Свои продукты и избранное — у пользователя под рукой.
   for (const fav of safe(() => resolveFavorites(), [])) push(fav, 'favorite');
   for (const custom of safe(() => loadCustomFoods(), [])) push(custom, 'custom');
+  // 1b. Наборы приёмов (`he_meal_presets`): позиции хранят КБЖУ на 100 г,
+  // приводим набор к честному «на 100 г» и помним вес порции-набора.
+  for (const preset of safe(() => readJsonArray('he_meal_presets'), []).slice(0, 80)) {
+    if (!preset || typeof preset !== 'object') continue;
+    const name = String(preset.name ?? '').trim();
+    if (!name) continue;
+    const items = Array.isArray(preset.items) ? preset.items : [];
+    if (items.length === 0) continue;
+    let weight = 0;
+    let kcal = 0;
+    let p = 0;
+    let f = 0;
+    let c = 0;
+    for (const it of items) {
+      if (!it || typeof it !== 'object') continue;
+      const itemName = String(it.name ?? '').trim();
+      if (!itemName) continue;
+      const qtyParsed = presetQtyGrams(it.qty);
+      const qty = qtyParsed > 0 ? qtyParsed : 100;
+      weight += qty;
+      const k = qty / 100;
+      kcal += (Number(it.kcal) || 0) * k;
+      p += (Number(it.p) || 0) * k;
+      f += (Number(it.f) || 0) * k;
+      c += (Number(it.c) || 0) * k;
+    }
+    const totalWeight = Math.round(weight * 10) / 10;
+    if (!(totalWeight > 0)) continue;
+    const factor = 100 / totalWeight;
+    push(
+      {
+        id: `preset:${name}`,
+        name,
+        kcal: kcal * factor,
+        protein: p * factor,
+        fat: f * factor,
+        carbs: c * factor,
+        defaultPortion: Math.round(totalWeight),
+        servingSize: `набор · ${totalWeight} г`,
+        aliases: [name],
+        category: 'other',
+      },
+      'preset',
+    );
+  }
+  // 1c. Свои рецепты (`he_recipes`/`he_user_recipes`): только с весами
+  // ингредиентов (`ingredientRows`), иначе граммы пришлось бы выдумывать.
+  for (const recipe of safe(() => readUserRecipes(), []).slice(0, 80)) {
+    const name = String(recipe?.name ?? '').trim();
+    if (!name) continue;
+    const rows = Array.isArray(recipe.ingredientRows) ? recipe.ingredientRows : [];
+    if (rows.length === 0) continue;
+    let weight = 0;
+    let kcal = 0;
+    let p = 0;
+    let f = 0;
+    let c = 0;
+    for (const row of rows) {
+      if (!row || typeof row !== 'object') continue;
+      const qty = Number(row.qty);
+      if (!Number.isFinite(qty) || qty <= 0) continue;
+      weight += qty;
+      kcal += Number(row.kcal) || 0;
+      p += Number(row.p) || 0;
+      f += Number(row.f) || 0;
+      c += Number(row.c) || 0;
+    }
+    const totalWeight = Math.round(weight * 10) / 10;
+    if (!(totalWeight > 0) || !(kcal > 0)) continue;
+    const factor = 100 / totalWeight;
+    const aliases = Array.from(
+      new Set([name, ...(Array.isArray(recipe.tags) ? recipe.tags : [])].map((x) => String(x).trim()).filter(Boolean)),
+    );
+    push(
+      {
+        id: `recipe:${recipe.id || name}`,
+        name,
+        kcal: kcal * factor,
+        protein: p * factor,
+        fat: f * factor,
+        carbs: c * factor,
+        defaultPortion: Math.round(totalWeight),
+        servingSize: `1 порция · ${totalWeight} г`,
+        aliases,
+        category: 'other',
+      },
+      'recipe',
+    );
+  }
+  // 2. Брендовый слой РФ (сети, маркетплейсы, кафе, дели, клетчатка).
+  for (const f of RU_RETAIL_FOODS as any[]) push(f, 'ru_retail');
+  for (const f of RU_CAFE_FOODS as any[]) push(f, 'ru_cafe');
+  for (const f of RU_DELI_FOODS as any[]) push(f, 'ru_deli');
+  for (const f of FIBER_FOODS as any[]) push(f, 'ru_fiber');
+  // 3. Базовая FOOD_DB.
+  for (const f of FOOD_DB as any[]) push(f, 'db');
+  // 4. Недавние записи дневника (на 100 г) — после каталогов: продукт с тем же
+  // foodId уже добавлен выше со своим настоящим source (db/ru_retail/custom/…),
+  // а в каталог попадают только недавние блюда, которых там ещё нет.
   let diary: Record<string, any> = {};
   try {
     diary = readDiaryV2() as unknown as Record<string, any>;
@@ -3774,13 +4076,6 @@ function foodCatalog(): NutritionFoodItem[] {
       }
     }
   }
-  // 2. Брендовый слой РФ (сети, маркетплейсы, кафе, дели, клетчатка).
-  for (const f of RU_RETAIL_FOODS as any[]) push(f, 'ru_retail');
-  for (const f of RU_CAFE_FOODS as any[]) push(f, 'ru_cafe');
-  for (const f of RU_DELI_FOODS as any[]) push(f, 'ru_deli');
-  for (const f of FIBER_FOODS as any[]) push(f, 'ru_fiber');
-  // 3. Базовая FOOD_DB.
-  for (const f of FOOD_DB as any[]) push(f, 'db');
   return out;
 }
 

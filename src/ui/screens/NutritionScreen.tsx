@@ -19,16 +19,8 @@ import {
   type FavFood,
 } from './NutritionScreen_parts/diary/food-favorites';
 import { RU_DELI_FOODS } from '../../data/ru-deli-foods';
-import {
-  RU_RETAIL_FOODS,
-  RU_RETAIL_STORES,
-  type RuRetailStoreId,
-} from '../../data/ru-retail-foods';
-import {
-  RU_CAFE_FOODS,
-  RU_CAFE_CHAINS,
-  type RuCafeChainId,
-} from '../../data/ru-cafe-foods';
+import { RU_RETAIL_FOODS, RU_RETAIL_STORES, type RuRetailStoreId } from '../../data/ru-retail-foods';
+import { RU_CAFE_FOODS, RU_CAFE_CHAINS, type RuCafeChainId } from '../../data/ru-cafe-foods';
 import { FIBER_FOODS } from '../../data/fiber-foods';
 import { searchLocalFoods } from '../../engines/food-search.engine';
 import { mealForNow } from './NutritionScreen_parts/diary/hooks/useDiaryMealTypes';
@@ -295,16 +287,7 @@ const labelSec: React.CSSProperties = {
   letterSpacing: -0.3,
 };
 
-const CART_RF_PRESETS = [
-  'ВкусВилл',
-  'Пятёрочка',
-  'Перекрёсток',
-  'Магнит',
-  'Лента',
-  'Ozon',
-  'Wildberries',
-  'Самокат',
-];
+const CART_RF_PRESETS = ['ВкусВилл', 'Пятёрочка', 'Перекрёсток', 'Магнит', 'Лента', 'Ozon', 'Wildberries', 'Самокат'];
 
 const CartTab: React.FC = () => {
   const [refresh, setRefresh] = useState(0);
@@ -484,7 +467,10 @@ const CartTab: React.FC = () => {
           });
         }
       }
-      const agg = new Map<string, { name: string; amount: number; kcal: number; protein: number; fat: number; carbs: number; category: string }>();
+      const agg = new Map<
+        string,
+        { name: string; amount: number; kcal: number; protein: number; fat: number; carbs: number; category: string }
+      >();
       mealSources.forEach((m: any) => {
         const list = Array.isArray(m?.items) ? m.items : [];
         list.forEach((it: any) => {
@@ -518,7 +504,13 @@ const CartTab: React.FC = () => {
       let nextCarts = [...carts];
       let targetIdx = activeIdx;
       if (targetIdx < 0) {
-        const nc: CartStore = { id: 'store_' + Date.now(), name: 'Список из плана', notes: '', sortOrder: 0, items: [] };
+        const nc: CartStore = {
+          id: 'store_' + Date.now(),
+          name: 'Список из плана',
+          notes: '',
+          sortOrder: 0,
+          items: [],
+        };
         nextCarts = [nc];
         targetIdx = 0;
         setActiveStoreId(nc.id);
@@ -604,7 +596,8 @@ const CartTab: React.FC = () => {
     const newC = Math.round((f.carbs || 0) * ratio * 10) / 10;
 
     if (activeIdx < 0) {
-      const storeName = (storeHint && storesList?.length === 1 ? RU_RETAIL_STORES[storesList[0]]?.label : '') || 'Основной список';
+      const storeName =
+        (storeHint && storesList?.length === 1 ? RU_RETAIL_STORES[storesList[0]]?.label : '') || 'Основной список';
       const nc: CartStore = {
         id: 'store_' + Date.now(),
         name: storeName,
@@ -1011,7 +1004,9 @@ const CartTab: React.FC = () => {
                 <strong style={{ color: '#fbbf24' }}>{Math.round(macroTotals.f)}г</strong> · У{' '}
                 <strong style={{ color: '#fb923c' }}>{Math.round(macroTotals.c)}г</strong>
               </span>
-              <span style={{ color: '#00e68a', fontWeight: 700 }}>Куплено: {checkedCount}/{items.length}</span>
+              <span style={{ color: '#00e68a', fontWeight: 700 }}>
+                Куплено: {checkedCount}/{items.length}
+              </span>
             </div>
             <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
               <button
@@ -1165,7 +1160,15 @@ const CartTab: React.FC = () => {
             />
           </div>
           <div style={{ ...modernCardBg, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 8,
+                flexWrap: 'wrap',
+              }}
+            >
               <span style={{ fontSize: 11, fontWeight: 700, color: '#00e68a' }}>
                 🔍 Быстрый поиск и добавление в «{activeStore.name}»
               </span>
@@ -1185,7 +1188,9 @@ const CartTab: React.FC = () => {
                     cursor: 'pointer',
                   }}
                 >
-                  {hideChecked ? `Показать все (${items.length})` : `Только некупленные (${items.length - checkedCount})`}
+                  {hideChecked
+                    ? `Показать все (${items.length})`
+                    : `Только некупленные (${items.length - checkedCount})`}
                 </button>
               )}
             </div>
@@ -1194,8 +1199,8 @@ const CartTab: React.FC = () => {
               onChange={setQuickQuery}
               placeholder="Найти продукт, ВкусВилл, Пятёрочка, Bombbar, творог..."
             />
-            {quickQuery.trim().length >= 2 && (
-              quickResults.length === 0 ? (
+            {quickQuery.trim().length >= 2 &&
+              (quickResults.length === 0 ? (
                 <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', padding: '4px 2px' }}>
                   Ничего не найдено по запросу «{quickQuery.trim()}»
                 </div>
@@ -1219,7 +1224,17 @@ const CartTab: React.FC = () => {
                         }}
                       >
                         <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <div
+                            style={{
+                              fontSize: 12,
+                              fontWeight: 700,
+                              color: '#fff',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              flexWrap: 'wrap',
+                            }}
+                          >
                             <span>{f.name}</span>
                             {badgeStore && (
                               <span
@@ -1264,8 +1279,7 @@ const CartTab: React.FC = () => {
                     );
                   })}
                 </div>
-              )
-            )}
+              ))}
           </div>
           {items.length === 0 ? (
             <div style={{ ...modernCardBg, padding: 24, textAlign: 'center' }}>
@@ -1339,9 +1353,7 @@ const CartTab: React.FC = () => {
                           background: item.checked
                             ? 'rgba(0,230,138,0.04)'
                             : 'linear-gradient(135deg, #202023 0%, #1e1e22 100%)',
-                          border: item.checked
-                            ? '1px solid rgba(0,230,138,0.18)'
-                            : '1px solid rgba(255,255,255,0.05)',
+                          border: item.checked ? '1px solid rgba(0,230,138,0.18)' : '1px solid rgba(255,255,255,0.05)',
                           boxShadow: '0 2px 10px rgba(0,0,0,0.12)',
                           display: 'flex',
                           flexDirection: 'column',
@@ -1551,7 +1563,9 @@ const CatalogTab: React.FC = () => {
   const [catFilter, setCatFilter] = React.useState('all');
   const [catStore, setCatStore] = React.useState<RuRetailStoreId | 'all'>('all');
   const [catTargetMeal, setCatTargetMeal] = React.useState<string>(() => mealForNow());
-  const [catDiet, setCatDiet] = React.useState<'all' | 'high_protein' | 'low_gi' | 'high_fiber' | 'lactose_free'>('all');
+  const [catDiet, setCatDiet] = React.useState<'all' | 'high_protein' | 'low_gi' | 'high_fiber' | 'lactose_free'>(
+    'all',
+  );
   const [catSort, setCatSort] = React.useState<'default' | 'kcal' | 'protein' | 'quality' | 'gi'>('default');
   const [showExclusive, setShowExclusive] = React.useState(false);
   const [catExpanded, setCatExpanded] = React.useState<string | null>(null);
@@ -1678,6 +1692,7 @@ const CatalogTab: React.FC = () => {
         micros: food.micros,
         servingSize: food.servingSize,
         defaultPortion: food.defaultPortion,
+        source: String((food as any)._foodSource || (food as any).source || '').trim() || undefined,
       });
       setFavIds((prev) => new Set(prev).add(fid));
       setCatNotice({ text: `⭐ В избранном: ${food.name}`, ok: true });
@@ -1685,7 +1700,12 @@ const CatalogTab: React.FC = () => {
   };
   const addCatalogToDiary = (food: any) => {
     try {
-      const qty = servingQtyGrams(food) || Number(food.defaultPortion) || 100;
+      const fallbackPortion = Number(food.defaultPortion);
+      const qty =
+        servingQtyGrams(food) ||
+        (Number.isFinite(fallbackPortion) && fallbackPortion > 0 && fallbackPortion <= 2000
+          ? Math.round(fallbackPortion)
+          : 100);
       const ratio = qty / 100;
       const targetDate = readSelectedDiaryDate();
       const targetMeal = catTargetMeal || mealForNow();
@@ -1772,37 +1792,40 @@ const CatalogTab: React.FC = () => {
     }
     let cancelled = false;
     const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      if (cancelled || controller.signal.aborted) return;
-      setCatSearching(true);
-      setCatSearchingRetail(true);
-      searchOFF(q, 8)
-        .then((res) => {
-          if (cancelled || controller.signal.aborted) return;
-          const mapped = res
-            .map(productToFoodItem as any)
-            .filter((f: any) => f && f.kcal > 0)
-            .slice(0, 6);
-          setCatInternet(mapped);
-        })
-        .catch(() => {
-          if (!cancelled) setCatInternet([]);
-        })
-        .finally(() => {
-          if (!cancelled) setCatSearching(false);
-        });
-      searchRetailProducts(q, RETAIL_RESULT_LIMIT)
-        .then((res) => {
-          if (!cancelled && !controller.signal.aborted)
-            setCatRetail(res.available ? res.items.slice(0, RETAIL_RESULT_LIMIT) : []);
-        })
-        .catch(() => {
-          if (!cancelled) setCatRetail([]);
-        })
-        .finally(() => {
-          if (!cancelled) setCatSearchingRetail(false);
-        });
-    }, forced ? 0 : 450);
+    const timer = window.setTimeout(
+      () => {
+        if (cancelled || controller.signal.aborted) return;
+        setCatSearching(true);
+        setCatSearchingRetail(true);
+        searchOFF(q, 8)
+          .then((res) => {
+            if (cancelled || controller.signal.aborted) return;
+            const mapped = res
+              .map(productToFoodItem as any)
+              .filter((f: any) => f && f.kcal > 0)
+              .slice(0, 6);
+            setCatInternet(mapped);
+          })
+          .catch(() => {
+            if (!cancelled) setCatInternet([]);
+          })
+          .finally(() => {
+            if (!cancelled) setCatSearching(false);
+          });
+        searchRetailProducts(q, RETAIL_RESULT_LIMIT)
+          .then((res) => {
+            if (!cancelled && !controller.signal.aborted)
+              setCatRetail(res.available ? res.items.slice(0, RETAIL_RESULT_LIMIT) : []);
+          })
+          .catch(() => {
+            if (!cancelled) setCatRetail([]);
+          })
+          .finally(() => {
+            if (!cancelled) setCatSearchingRetail(false);
+          });
+      },
+      forced ? 0 : 450,
+    );
     return () => {
       cancelled = true;
       controller.abort();
@@ -1827,7 +1850,11 @@ const CatalogTab: React.FC = () => {
       <div style={{ ...modernCardBg, padding: 12 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 200 }}>
-            <ModernSearch value={catSearch} onChange={setCatSearch} placeholder="Поиск по названию, описанию, категории…" />
+            <ModernSearch
+              value={catSearch}
+              onChange={setCatSearch}
+              placeholder="Поиск по названию, описанию, категории…"
+            />
           </div>
           <button
             type="button"
@@ -1929,7 +1956,11 @@ const CatalogTab: React.FC = () => {
               );
             })}
           </div>
-          <div role="radiogroup" aria-label="Приём пищи для добавления из каталога" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div
+            role="radiogroup"
+            aria-label="Приём пищи для добавления из каталога"
+            style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
+          >
             <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', fontWeight: 700 }}>В дневник →</span>
             {(['Завтрак', 'Обед', 'Ужин', 'Перекус'] as const).map((m) => {
               const active = catTargetMeal === m;
@@ -1966,12 +1997,7 @@ const CatalogTab: React.FC = () => {
               { id: 'high_fiber', l: '🌾 Клетчатка ≥4г' },
               { id: 'lactose_free', l: '🥛 Без лактозы' },
             ].map((d) => (
-              <ModernPill
-                key={d.id}
-                active={catDiet === d.id}
-                onClick={() => setCatDiet(d.id as any)}
-                accent="#60a5fa"
-              >
+              <ModernPill key={d.id} active={catDiet === d.id} onClick={() => setCatDiet(d.id as any)} accent="#60a5fa">
                 {d.l}
               </ModernPill>
             ))}
@@ -1985,12 +2011,7 @@ const CatalogTab: React.FC = () => {
               { id: 'quality', l: 'BB-оценка ↓' },
               { id: 'gi', l: 'ГИ ↑' },
             ].map((s) => (
-              <ModernPill
-                key={s.id}
-                active={catSort === s.id}
-                onClick={() => setCatSort(s.id as any)}
-                accent="#fbbf24"
-              >
+              <ModernPill key={s.id} active={catSort === s.id} onClick={() => setCatSort(s.id as any)} accent="#fbbf24">
                 {s.l}
               </ModernPill>
             ))}
@@ -2009,7 +2030,8 @@ const CatalogTab: React.FC = () => {
                 border: '1px solid rgba(0,230,138,0.18)',
               }}
             >
-              🔍 {catStore !== 'all' ? `${RU_RETAIL_STORES[catStore].label} · ` : ''}{CATEGORY_LABELS[catFilter] || (catFilter === 'all' ? 'Каталог' : catFilter)} — {filtered.length} из{' '}
+              🔍 {catStore !== 'all' ? `${RU_RETAIL_STORES[catStore].label} · ` : ''}
+              {CATEGORY_LABELS[catFilter] || (catFilter === 'all' ? 'Каталог' : catFilter)} — {filtered.length} из{' '}
               {allFoods.length}
             </div>
             <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>{showExclusive ? 'Exclusive' : ''}</span>
@@ -2921,9 +2943,7 @@ const RestaurantTab: React.FC = () => {
   const restaurantDishes = useMemo(() => {
     const base = FOOD_DB.filter((f) => f.category === 'fast_food');
     const seen = new Set(base.map((f) => f.name.toLowerCase().replace(/ё/g, 'е').trim()));
-    const extra = RU_CAFE_FOODS.filter(
-      (f) => !seen.has(f.name.toLowerCase().replace(/ё/g, 'е').trim()),
-    );
+    const extra = RU_CAFE_FOODS.filter((f) => !seen.has(f.name.toLowerCase().replace(/ё/g, 'е').trim()));
     return [...(extra as any[]), ...(base as any[])];
   }, []);
   // FIX (аудит NUT-08): FOOD_DB хранит КБЖУ на 100 г, а «Порция ×1» — это порция
@@ -3208,7 +3228,11 @@ const RestaurantTab: React.FC = () => {
         >
           Сети кафе, кофеен и QSR РФ
         </div>
-        <div role="radiogroup" aria-label="Фильтр по сетям кафе и ресторанов РФ" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+        <div
+          role="radiogroup"
+          aria-label="Фильтр по сетям кафе и ресторанов РФ"
+          style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}
+        >
           <ModernPill active={cafeChain === 'all'} onClick={() => setCafeChain('all')} accent="#f59e0b">
             Все сети
           </ModernPill>
@@ -3226,7 +3250,11 @@ const RestaurantTab: React.FC = () => {
             );
           })}
         </div>
-        <div role="radiogroup" aria-label="Приём пищи для блюд ресторанов" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+        <div
+          role="radiogroup"
+          aria-label="Приём пищи для блюд ресторанов"
+          style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}
+        >
           <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', fontWeight: 700 }}>В дневник →</span>
           {(['Завтрак', 'Обед', 'Ужин', 'Перекус'] as const).map((m) => {
             const active = rtTargetMeal === m;
@@ -3283,7 +3311,11 @@ const RestaurantTab: React.FC = () => {
             🍔 Фаст-фуд
           </ModernPill>
         </div>
-        <ModernSearch value={search} onChange={setSearch} placeholder="Поиск: додстер, биг хит, ростикс, теремок, раф…" />
+        <ModernSearch
+          value={search}
+          onChange={setSearch}
+          placeholder="Поиск: додстер, биг хит, ростикс, теремок, раф…"
+        />
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
           <button
             type="button"
@@ -3322,7 +3354,11 @@ const RestaurantTab: React.FC = () => {
             🔥 ≤500 ккал/порц.
           </button>
         </div>
-        <div role="radiogroup" aria-label="Сортировка блюд" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+        <div
+          role="radiogroup"
+          aria-label="Сортировка блюд"
+          style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}
+        >
           {(
             [
               { id: 'default', label: 'По умолчанию' },
@@ -3428,7 +3464,11 @@ const RestaurantTab: React.FC = () => {
                       <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', lineHeight: 1.2 }}>{food.name}</div>
                       <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
                         {food.servingSize || '100г'} • {detectCuisine(food.name)}{' '}
-                        {isSelected && <span style={{ color: '#00e68a', fontWeight: 600 }}>• выбрано ×{portion} ({weightG}г)</span>}
+                        {isSelected && (
+                          <span style={{ color: '#00e68a', fontWeight: 600 }}>
+                            • выбрано ×{portion} ({weightG}г)
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -3593,7 +3633,10 @@ const RestaurantTab: React.FC = () => {
                           fat: Math.round(food.fat * factor * 10) / 10,
                           carbs: Math.round(food.carbs * factor * 10) / 10,
                         });
-                        showRtToast(ok ? `🛒 ${food.name} (${weightG}г) в корзине` : '⚠ Не удалось добавить в корзину', ok ? 'ok' : 'error');
+                        showRtToast(
+                          ok ? `🛒 ${food.name} (${weightG}г) в корзине` : '⚠ Не удалось добавить в корзину',
+                          ok ? 'ok' : 'error',
+                        );
                       }}
                       style={{
                         padding: '10px 12px',
@@ -4342,29 +4385,28 @@ const ReportsTab: React.FC<{
                   </div>
                 )}
                 <div style={{ maxHeight: 160, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  {Object.entries(fullReport.micros)
-                    .map(([k, v]) => (
-                      <div
-                        key={k}
+                  {Object.entries(fullReport.micros).map(([k, v]) => (
+                    <div
+                      key={k}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        fontSize: 10,
+                        padding: '2px 0',
+                        borderBottom: '1px solid rgba(255,255,255,0.04)',
+                      }}
+                    >
+                      <span style={{ color: 'rgba(255,255,255,0.88)' }}>{MICRO_LABELS[k] || k}</span>
+                      <span
                         style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          fontSize: 10,
-                          padding: '2px 0',
-                          borderBottom: '1px solid rgba(255,255,255,0.04)',
+                          color: v.status === 'ok' ? '#00e68a' : v.status === 'low' ? '#f59e0b' : '#ef4444',
+                          fontWeight: 600,
                         }}
                       >
-                        <span style={{ color: 'rgba(255,255,255,0.88)' }}>{MICRO_LABELS[k] || k}</span>
-                        <span
-                          style={{
-                            color: v.status === 'ok' ? '#00e68a' : v.status === 'low' ? '#f59e0b' : '#ef4444',
-                            fontWeight: 600,
-                          }}
-                        >
-                          {v.actual}/{v.target} ({v.pct}%)
-                        </span>
-                      </div>
-                    ))}
+                        {v.actual}/{v.target} ({v.pct}%)
+                      </span>
+                    </div>
+                  ))}
                 </div>
                 {fullReport.microDeficiencies.length > 0 && (
                   <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4, lineHeight: 1.4 }}>
@@ -4972,7 +5014,9 @@ const ReportsTab: React.FC<{
               {/* PRAL */}
               {fullReport.pral && (
                 <div style={{ padding: '6px 10px', borderRadius: 8, background: '#202023' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <div
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}
+                  >
                     <span style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>🍋 Кислотная нагрузка (PRAL)</span>
                     <span
                       style={{
@@ -5210,7 +5254,10 @@ const ReportsTab: React.FC<{
                   type="button"
                   onClick={async () => {
                     const escH = (v: unknown) =>
-                      String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                      String(v ?? '')
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;');
                     const microRows = Object.entries(fullReport.micros)
                       .map(
                         ([k, v]) =>
@@ -5373,8 +5420,8 @@ const ReportsTab: React.FC<{
               </div>
             </div>
           )}
-          {(archiveReports.length > 0 || profileReportHistory.length > 0) && (
-            confirmClearArchive ? (
+          {(archiveReports.length > 0 || profileReportHistory.length > 0) &&
+            (confirmClearArchive ? (
               <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
                 <button
                   type="button"
@@ -5440,8 +5487,7 @@ const ReportsTab: React.FC<{
               >
                 🗑 Очистить архив
               </button>
-            )
-          )}
+            ))}
         </div>
       )}
 
@@ -5765,7 +5811,15 @@ const InfoTab: React.FC = () => {
   const [elK, setElK] = useState('4200');
   const [elNa, setElNa] = useState('2000');
   // Калькулятор 5: IOC REDs 2023 Energy Availability
-  const [eaKcal, setEaKcal] = useState(() => String(Math.round((10 * initProf.weight + 6.25 * initProf.height - 5 * initProf.age + (initProf.sex === 'male' ? 5 : -161)) * 1.55 * 0.8)));
+  const [eaKcal, setEaKcal] = useState(() =>
+    String(
+      Math.round(
+        (10 * initProf.weight + 6.25 * initProf.height - 5 * initProf.age + (initProf.sex === 'male' ? 5 : -161)) *
+          1.55 *
+          0.8,
+      ),
+    ),
+  );
   const [eaTrainMin, setEaTrainMin] = useState('45');
 
   const wN = Math.max(40, Math.min(200, parseFloat(cWeight) || initProf.weight));
@@ -5779,8 +5833,13 @@ const InfoTab: React.FC = () => {
 
   const glC = Math.max(0, parseFloat(glCarbs) || 0);
   const glG = Math.max(0, Math.min(110, parseFloat(glGi) || 0));
-  const glVal = Math.round((glC * glG / 100) * 10) / 10;
-  const glCat = glVal >= 20 ? { label: 'Высокая (≥20)', col: '#ef4444' } : glVal >= 11 ? { label: 'Средняя (11–19)', col: '#f59e0b' } : { label: 'Низкая (≤10)', col: '#22c55e' };
+  const glVal = Math.round(((glC * glG) / 100) * 10) / 10;
+  const glCat =
+    glVal >= 20
+      ? { label: 'Высокая (≥20)', col: '#ef4444' }
+      : glVal >= 11
+        ? { label: 'Средняя (11–19)', col: '#f59e0b' }
+        : { label: 'Низкая (≤10)', col: '#22c55e' };
 
   const kMg = Math.max(0, parseFloat(elK) || 0);
   const naMg = Math.max(100, parseFloat(elNa) || 1);
@@ -5827,12 +5886,23 @@ const InfoTab: React.FC = () => {
     },
   ];
   const calcInputSt: React.CSSProperties = {
-    width: '100%', minHeight: 44, padding: '8px 10px', borderRadius: 10, fontSize: 12,
-    background: '#18181b', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', boxSizing: 'border-box',
+    width: '100%',
+    minHeight: 44,
+    padding: '8px 10px',
+    borderRadius: 10,
+    fontSize: 12,
+    background: '#18181b',
+    border: '1px solid rgba(255,255,255,0.1)',
+    color: '#fff',
+    boxSizing: 'border-box',
   };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <ModernHero icon="ℹ️" title="Инфо и калькуляторы" subtitle="Научная база, 5 быстрых калькуляторов с автозаполнением из профиля и переходы в инструменты питания." />
+      <ModernHero
+        icon="ℹ️"
+        title="Инфо и калькуляторы"
+        subtitle="Научная база, 5 быстрых калькуляторов с автозаполнением из профиля и переходы в инструменты питания."
+      />
 
       {/* Быстрые переходы */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -5845,11 +5915,25 @@ const InfoTab: React.FC = () => {
           { tab: 'kidney', label: '🫘 Почки/белок' },
           { tab: 'usefulness', label: '🧮 Полезность' },
           { tab: 'reference', label: '📖 Справочник' },
-        ].map(b => (
-          <button type="button" key={b.tab} onClick={() => navTab(b.tab)} style={{
-            padding: '8px 12px', minHeight: 44, borderRadius: 10, cursor: 'pointer', fontSize: 11, fontWeight: 700,
-            background: 'rgba(0,230,138,0.1)', border: '1px solid rgba(0,230,138,0.25)', color: '#00e68a',
-          }}>{b.label} →</button>
+        ].map((b) => (
+          <button
+            type="button"
+            key={b.tab}
+            onClick={() => navTab(b.tab)}
+            style={{
+              padding: '8px 12px',
+              minHeight: 44,
+              borderRadius: 10,
+              cursor: 'pointer',
+              fontSize: 11,
+              fontWeight: 700,
+              background: 'rgba(0,230,138,0.1)',
+              border: '1px solid rgba(0,230,138,0.25)',
+              color: '#00e68a',
+            }}
+          >
+            {b.label} →
+          </button>
         ))}
       </div>
 
@@ -5857,96 +5941,265 @@ const InfoTab: React.FC = () => {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 8 }}>
         {/* 1. BMR/TDEE Comparator */}
         <div style={{ ...modernCardBg, padding: 12 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#00e68a', marginBottom: 8 }}>🔥 BMR / TDEE компаратор</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#00e68a', marginBottom: 8 }}>
+            🔥 BMR / TDEE компаратор
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
-            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Вес (кг)<input type="number" value={cWeight} onChange={e => setCWeight(e.target.value)} style={calcInputSt} /></label>
-            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Рост (см)<input type="number" value={cHeight} onChange={e => setCHeight(e.target.value)} style={calcInputSt} /></label>
-            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Возраст<input type="number" value={cAge} onChange={e => setCAge(e.target.value)} style={calcInputSt} /></label>
-            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Жир (%)<input type="number" value={cBf} onChange={e => setCBf(e.target.value)} style={calcInputSt} /></label>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>
+              Вес (кг)
+              <input type="number" value={cWeight} onChange={(e) => setCWeight(e.target.value)} style={calcInputSt} />
+            </label>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>
+              Рост (см)
+              <input type="number" value={cHeight} onChange={(e) => setCHeight(e.target.value)} style={calcInputSt} />
+            </label>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>
+              Возраст
+              <input type="number" value={cAge} onChange={(e) => setCAge(e.target.value)} style={calcInputSt} />
+            </label>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>
+              Жир (%)
+              <input type="number" value={cBf} onChange={(e) => setCBf(e.target.value)} style={calcInputSt} />
+            </label>
           </div>
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 8 }}>
-            {(['male', 'female'] as const).map(sx => (
-              <button type="button" key={sx} onClick={() => setCSex(sx)} style={{
-                padding: '6px 10px', minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 700,
-                background: cSex === sx ? 'rgba(0,230,138,0.18)' : '#202023',
-                border: cSex === sx ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
-                color: cSex === sx ? '#00e68a' : '#fff',
-              }}>{sx === 'male' ? '♂ М' : '♀ Ж'}</button>
+            {(['male', 'female'] as const).map((sx) => (
+              <button
+                type="button"
+                key={sx}
+                onClick={() => setCSex(sx)}
+                style={{
+                  padding: '6px 10px',
+                  minHeight: 44,
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  background: cSex === sx ? 'rgba(0,230,138,0.18)' : '#202023',
+                  border: cSex === sx ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
+                  color: cSex === sx ? '#00e68a' : '#fff',
+                }}
+              >
+                {sx === 'male' ? '♂ М' : '♀ Ж'}
+              </button>
             ))}
-            {[1.35, 1.55, 1.75].map(m => (
-              <button type="button" key={m} onClick={() => setCPal(m)} style={{
-                padding: '6px 10px', minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 700,
-                background: cPal === m ? 'rgba(96,165,250,0.18)' : '#202023',
-                border: cPal === m ? '1px solid #60a5fa' : '1px solid rgba(255,255,255,0.08)',
-                color: cPal === m ? '#60a5fa' : '#fff',
-              }}>×{m}</button>
+            {[1.35, 1.55, 1.75].map((m) => (
+              <button
+                type="button"
+                key={m}
+                onClick={() => setCPal(m)}
+                style={{
+                  padding: '6px 10px',
+                  minHeight: 44,
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  background: cPal === m ? 'rgba(96,165,250,0.18)' : '#202023',
+                  border: cPal === m ? '1px solid #60a5fa' : '1px solid rgba(255,255,255,0.08)',
+                  color: cPal === m ? '#60a5fa' : '#fff',
+                }}
+              >
+                ×{m}
+              </button>
             ))}
           </div>
-          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.6, background: '#202023', padding: 8, borderRadius: 10 }}>
-            <div>Миффлин: <b>{bmrMifflin}</b> BMR · <b style={{ color: '#00e68a' }}>{Math.round(bmrMifflin * cPal)}</b> ккал</div>
-            <div>Катч-МакАрдл: <b>{bmrKatch}</b> BMR · <b style={{ color: '#60a5fa' }}>{Math.round(bmrKatch * cPal)}</b> ккал</div>
-            <div>Каннингем: <b>{bmrCunn}</b> BMR · <b style={{ color: '#a78bfa' }}>{Math.round(bmrCunn * cPal)}</b> ккал</div>
+          <div
+            style={{
+              fontSize: 11,
+              color: '#fff',
+              lineHeight: 1.6,
+              background: '#202023',
+              padding: 8,
+              borderRadius: 10,
+            }}
+          >
+            <div>
+              Миффлин: <b>{bmrMifflin}</b> BMR · <b style={{ color: '#00e68a' }}>{Math.round(bmrMifflin * cPal)}</b>{' '}
+              ккал
+            </div>
+            <div>
+              Катч-МакАрдл: <b>{bmrKatch}</b> BMR · <b style={{ color: '#60a5fa' }}>{Math.round(bmrKatch * cPal)}</b>{' '}
+              ккал
+            </div>
+            <div>
+              Каннингем: <b>{bmrCunn}</b> BMR · <b style={{ color: '#a78bfa' }}>{Math.round(bmrCunn * cPal)}</b> ккал
+            </div>
           </div>
         </div>
 
         {/* 2. Peri-Workout & Leucine */}
         <div style={{ ...modernCardBg, padding: 12 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#f97316', marginBottom: 8 }}>⏱ Пери-тренировка и лейцин</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#f97316', marginBottom: 8 }}>
+            ⏱ Пери-тренировка и лейцин
+          </div>
           <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-            {([['low', 'Лёгкая'], ['med', 'Средняя'], ['high', 'Тяжёлая']] as const).map(([id, lbl]) => (
-              <button type="button" key={id} onClick={() => setPeriInt(id)} style={{
-                flex: 1, minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 700,
-                background: periInt === id ? 'rgba(249,115,22,0.18)' : '#202023',
-                border: periInt === id ? '1px solid #f97316' : '1px solid rgba(255,255,255,0.08)',
-                color: periInt === id ? '#f97316' : '#fff',
-              }}>{lbl}</button>
+            {(
+              [
+                ['low', 'Лёгкая'],
+                ['med', 'Средняя'],
+                ['high', 'Тяжёлая'],
+              ] as const
+            ).map(([id, lbl]) => (
+              <button
+                type="button"
+                key={id}
+                onClick={() => setPeriInt(id)}
+                style={{
+                  flex: 1,
+                  minHeight: 44,
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  background: periInt === id ? 'rgba(249,115,22,0.18)' : '#202023',
+                  border: periInt === id ? '1px solid #f97316' : '1px solid rgba(255,255,255,0.08)',
+                  color: periInt === id ? '#f97316' : '#fff',
+                }}
+              >
+                {lbl}
+              </button>
             ))}
           </div>
-          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.65, background: '#202023', padding: 8, borderRadius: 10 }}>
-            <div>До тренировки (за 1.5–2ч): <b>{periPreC} г У</b> + <b>{periProtMeal} г Б</b></div>
-            <div>После тренировки: <b>{periPostC} г У</b> + <b>{periProtMeal} г Б</b></div>
-            <div>Лейцин-порог на приём: <b>{aN >= 50 ? '3.0 г (50+)' : '2.5 г'}</b> (~{Math.round(periProtMeal * 0.08 * 10) / 10} г из {periProtMeal} г Б)</div>
+          <div
+            style={{
+              fontSize: 11,
+              color: '#fff',
+              lineHeight: 1.65,
+              background: '#202023',
+              padding: 8,
+              borderRadius: 10,
+            }}
+          >
+            <div>
+              До тренировки (за 1.5–2ч): <b>{periPreC} г У</b> + <b>{periProtMeal} г Б</b>
+            </div>
+            <div>
+              После тренировки: <b>{periPostC} г У</b> + <b>{periProtMeal} г Б</b>
+            </div>
+            <div>
+              Лейцин-порог на приём: <b>{aN >= 50 ? '3.0 г (50+)' : '2.5 г'}</b> (~
+              {Math.round(periProtMeal * 0.08 * 10) / 10} г из {periProtMeal} г Б)
+            </div>
           </div>
         </div>
 
         {/* 3. GL & GI Estimator */}
         <div style={{ ...modernCardBg, padding: 12 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6', marginBottom: 8 }}>🍚 Оценка ГН (Glycemic Load)</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
-            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Дост. угл (г)<input type="number" value={glCarbs} onChange={e => setGlCarbs(e.target.value)} style={calcInputSt} /></label>
-            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>ГИ (0–100)<input type="number" value={glGi} onChange={e => setGlGi(e.target.value)} style={calcInputSt} /></label>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#3b82f6', marginBottom: 8 }}>
+            🍚 Оценка ГН (Glycemic Load)
           </div>
-          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.6, background: '#202023', padding: 8, borderRadius: 10 }}>
-            <div>Гликемическая нагрузка приёма: <b style={{ color: glCat.col }}>{glVal}</b></div>
-            <div>Уровень: <b style={{ color: glCat.col }}>{glCat.label}</b></div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>
+              Дост. угл (г)
+              <input type="number" value={glCarbs} onChange={(e) => setGlCarbs(e.target.value)} style={calcInputSt} />
+            </label>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>
+              ГИ (0–100)
+              <input type="number" value={glGi} onChange={(e) => setGlGi(e.target.value)} style={calcInputSt} />
+            </label>
+          </div>
+          <div
+            style={{
+              fontSize: 11,
+              color: '#fff',
+              lineHeight: 1.6,
+              background: '#202023',
+              padding: 8,
+              borderRadius: 10,
+            }}
+          >
+            <div>
+              Гликемическая нагрузка приёма: <b style={{ color: glCat.col }}>{glVal}</b>
+            </div>
+            <div>
+              Уровень: <b style={{ color: glCat.col }}>{glCat.label}</b>
+            </div>
           </div>
         </div>
 
         {/* 4. Electrolyte K:Na & Carb-Load */}
         <div style={{ ...modernCardBg, padding: 12 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#a78bfa', marginBottom: 8 }}>⚡ Электролиты K:Na и карблоад</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
-            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Калий (мг)<input type="number" value={elK} onChange={e => setElK(e.target.value)} style={calcInputSt} /></label>
-            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Натрий (мг)<input type="number" value={elNa} onChange={e => setElNa(e.target.value)} style={calcInputSt} /></label>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#a78bfa', marginBottom: 8 }}>
+            ⚡ Электролиты K:Na и карблоад
           </div>
-          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.6, background: '#202023', padding: 8, borderRadius: 10 }}>
-            <div>K:Na соотношение: <b style={{ color: knaRatio >= 2 ? '#22c55e' : '#f59e0b' }}>{knaRatio}:1</b> {knaRatio >= 2 ? '(норма ≥2:1)' : '(ниже 2:1)'}</div>
-            <div>Углеводная загрузка (6–8 г/кг): <b>{carbLoadMin}–{carbLoadMax} г/сут</b></div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>
+              Калий (мг)
+              <input type="number" value={elK} onChange={(e) => setElK(e.target.value)} style={calcInputSt} />
+            </label>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>
+              Натрий (мг)
+              <input type="number" value={elNa} onChange={(e) => setElNa(e.target.value)} style={calcInputSt} />
+            </label>
+          </div>
+          <div
+            style={{
+              fontSize: 11,
+              color: '#fff',
+              lineHeight: 1.6,
+              background: '#202023',
+              padding: 8,
+              borderRadius: 10,
+            }}
+          >
+            <div>
+              K:Na соотношение: <b style={{ color: knaRatio >= 2 ? '#22c55e' : '#f59e0b' }}>{knaRatio}:1</b>{' '}
+              {knaRatio >= 2 ? '(норма ≥2:1)' : '(ниже 2:1)'}
+            </div>
+            <div>
+              Углеводная загрузка (6–8 г/кг):{' '}
+              <b>
+                {carbLoadMin}–{carbLoadMax} г/сут
+              </b>
+            </div>
           </div>
         </div>
 
         {/* 5. IOC REDs 2023 Energy Availability */}
         <div style={{ ...modernCardBg, padding: 12 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#ef4444', marginBottom: 8 }}>🛡️ Энергодоступность (IOC REDs EA)</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
-            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Калории/сут<input type="number" value={eaKcal} onChange={e => setEaKcal(e.target.value)} style={calcInputSt} /></label>
-            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>Трен. (мин/д)<input type="number" value={eaTrainMin} onChange={e => setEaTrainMin(e.target.value)} style={calcInputSt} /></label>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#ef4444', marginBottom: 8 }}>
+            🛡️ Энергодоступность (IOC REDs EA)
           </div>
-          <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.55, background: '#202023', padding: 8, borderRadius: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>
+              Калории/сут
+              <input type="number" value={eaKcal} onChange={(e) => setEaKcal(e.target.value)} style={calcInputSt} />
+            </label>
+            <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)' }}>
+              Трен. (мин/д)
+              <input
+                type="number"
+                value={eaTrainMin}
+                onChange={(e) => setEaTrainMin(e.target.value)}
+                style={calcInputSt}
+              />
+            </label>
+          </div>
+          <div
+            style={{
+              fontSize: 11,
+              color: '#fff',
+              lineHeight: 1.55,
+              background: '#202023',
+              padding: 8,
+              borderRadius: 10,
+            }}
+          >
             <div>
-              EA: <b style={{ color: eaRes.status === 'optimal' ? '#00e68a' : eaRes.status === 'reduced' ? '#fbbf24' : '#ef4444' }}>{eaRes.ea} ккал/кг FFM</b> ({eaRes.zoneLabel})
+              EA:{' '}
+              <b
+                style={{
+                  color: eaRes.status === 'optimal' ? '#00e68a' : eaRes.status === 'reduced' ? '#fbbf24' : '#ef4444',
+                }}
+              >
+                {eaRes.ea} ккал/кг FFM
+              </b>{' '}
+              ({eaRes.zoneLabel})
             </div>
-            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.68)' }}>FFM {eaRes.ffm} кг · нагрузка ~{eaRes.eee} ккал/д</div>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.68)' }}>
+              FFM {eaRes.ffm} кг · нагрузка ~{eaRes.eee} ккал/д
+            </div>
           </div>
         </div>
       </div>
@@ -5958,22 +6211,49 @@ const InfoTab: React.FC = () => {
           {sections.map((s, i) => {
             const isOpen = openIdx === i;
             return (
-              <div key={i} style={{ borderRadius: 12, background: '#202023', border: '1px solid rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+              <div
+                key={i}
+                style={{
+                  borderRadius: 12,
+                  background: '#202023',
+                  border: '1px solid rgba(255,255,255,0.06)',
+                  overflow: 'hidden',
+                }}
+              >
                 <button
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => setOpenIdx(isOpen ? null : i)}
                   style={{
-                    width: '100%', minHeight: 44, padding: '10px 12px', background: 'transparent', border: 'none',
-                    color: '#fff', fontSize: 12, fontWeight: 700, textAlign: 'left', cursor: 'pointer',
-                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+                    width: '100%',
+                    minHeight: 44,
+                    padding: '10px 12px',
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#fff',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
                   }}
                 >
                   <span>{s.title}</span>
                   <span style={{ fontSize: 10, color: '#00e68a' }}>{isOpen ? '▲' : '▼'}</span>
                 </button>
                 {isOpen && (
-                  <div style={{ padding: '0 12px 12px', fontSize: 11, color: 'rgba(255,255,255,0.82)', lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
+                  <div
+                    style={{
+                      padding: '0 12px 12px',
+                      fontSize: 11,
+                      color: 'rgba(255,255,255,0.82)',
+                      lineHeight: 1.55,
+                      whiteSpace: 'pre-wrap',
+                    }}
+                  >
                     {s.body}
                   </div>
                 )}
@@ -6225,10 +6505,20 @@ const FavoritesTab: React.FC = () => {
     ? favs.filter((f) => (f.name || '').toLowerCase().replace(/ё/g, 'е').includes(normQ))
     : favs;
   const visibleRecipes = normQ
-    ? myRecipes.filter((r) => String(r.name || '').toLowerCase().replace(/ё/g, 'е').includes(normQ))
+    ? myRecipes.filter((r) =>
+        String(r.name || '')
+          .toLowerCase()
+          .replace(/ё/g, 'е')
+          .includes(normQ),
+      )
     : myRecipes;
   const visiblePlans = normQ
-    ? savedPlans.filter((p) => String(p.name || p.date || '').toLowerCase().replace(/ё/g, 'е').includes(normQ))
+    ? savedPlans.filter((p) =>
+        String(p.name || p.date || '')
+          .toLowerCase()
+          .replace(/ё/g, 'е')
+          .includes(normQ),
+      )
     : savedPlans;
   const visibleStacks = normQ
     ? savedStacks.filter((s) => JSON.stringify(s).toLowerCase().replace(/ё/g, 'е').includes(normQ))
@@ -6368,7 +6658,9 @@ const FavoritesTab: React.FC = () => {
                         }}
                       >
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', overflowWrap: 'anywhere' }}>{f.name}</div>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', overflowWrap: 'anywhere' }}>
+                            {f.name}
+                          </div>
                           <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', marginTop: 2 }}>
                             {f.kcal}ккал • Б{f.protein} Ж{f.fat} У{f.carbs}
                           </div>
@@ -7625,8 +7917,8 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                   fontWeight: 600,
                 }}
               >
-                Сегодня: {Math.round(todayKcal)}/{macroTargets.kcal} ккал | Б {Math.round(todayProtein)}/{macroTargets.protein}г
-                {todayWaterMl > 0 ? ` | 💧 ${todayWaterMl} мл` : ''}
+                Сегодня: {Math.round(todayKcal)}/{macroTargets.kcal} ккал | Б {Math.round(todayProtein)}/
+                {macroTargets.protein}г{todayWaterMl > 0 ? ` | 💧 ${todayWaterMl} мл` : ''}
               </span>
             )}
           </div>

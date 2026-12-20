@@ -24,6 +24,8 @@ describe('виджет «Питание» 2.0 — нативные контра�
     expect(provider).toContain('boolean hasFood = hasTodayFoodEntries(d)');
     expect(provider).toContain('if (!past && pd != null)');
     expect(provider).toContain('h >= 11 && h < 16');
+    // Классификатор размера: полоса по высоте, компакт/средний — по соотношению сторон.
+    expect(provider).toContain('h * 1.35');
     const bridgePlugin = read('android/app/src/main/java/com/healthengine/app/widgets/WidgetBridgePlugin.java');
     expect(bridgePlugin).toContain('quickGroups');
     expect(read('src/ui/native/widget-sync.ts')).toContain('quickGroups: n.quickGroups');
@@ -87,6 +89,10 @@ describe('виджет «Питание» 2.0 — нативные контра�
     expect(plugin).toContain('cf.put("br"');
     expect(plugin).toContain('cf.put("al"');
     expect(plugin).toContain('cf.put("g"');
+    // Каталог еды сохраняется через commit(): kill до flush не должен терять версию.
+    const store = read('android/app/src/main/java/com/healthengine/app/widgets/WidgetStore.java');
+    expect(store).toContain('putJsonCommit');
+    expect(plugin).toContain('putJsonCommit');
   });
 
   it('Quick Settings tile и шорткаты питания добавлены', () => {
@@ -191,8 +197,15 @@ describe('виджет «Питание» 2.0 — нативные контра�
     const store = read('android/app/src/main/java/com/healthengine/app/widgets/WidgetStore.java');
     expect(store).toContain('KEY_FOOD_SHARE_TEXT');
     expect(store).toContain('TARGET_NUTRITION_CARD_IMPORT');
+    // commit() не молчит: false → FoodCardShareActivity не открывает импорт.
+    expect(store).toContain('public static boolean putFoodCardShare');
+    expect(store).toContain('public static boolean clearFoodCardShare');
+    expect(act).toContain('if (!WidgetStore.putFoodCardShare');
+    expect(act).toContain('if (!WidgetStore.clearFoodCardShare');
     const plugin = read('android/app/src/main/java/com/healthengine/app/widgets/WidgetBridgePlugin.java');
     expect(plugin).toContain('getFoodCardShare');
+    expect(plugin).toContain('boolean cleared = WidgetStore.clearFoodCardShare(ctx)');
+    expect(plugin).toContain('ret.put("ok", cleared)');
     expect(act).toContain('clearFoodCardShare');
     const bridge = read('src/core/widget-bridge.ts');
     expect(bridge).toContain("'nutrition_card_import'");
@@ -228,5 +241,62 @@ describe('виджет «Питание» 2.0 — нативные контра�
     expect(shard.some((x) => x.source === 'off')).toBe(true);
     expect(shard.filter((x) => x.source === 'off').every((x) => x.license === 'ODbL-1.0')).toBe(true);
     expect(shard.every((x) => /[A-Za-zА-Яа-яЁё]/.test(String(x.name || '')))).toBe(true);
+    expect(shard.length).toBeGreaterThanOrEqual(1900);
+    // OFF-порции — только из serving_quantity 1..2000 г, не из веса упаковки.
+    expect(shard.filter((x) => x.source === 'off' && Number(x.defaultPortion) > 2000)).toHaveLength(0);
+    expect(
+      shard.filter(
+        (x) =>
+          x.source === 'off' &&
+          !(Number(x.defaultPortion) > 0) &&
+          /^\d+(?:[.,]\d+)?\s*г$/.test(String(x.servingSize || '')),
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('конфиг БЖУ/список, updatedAt, IndexedDB-шард, mergeFoodResults, plan-чип и hardening', () => {
+    const provider = read('android/app/src/main/java/com/healthengine/app/widgets/NutritionWidgetProvider.java');
+    expect(provider).toContain('updatedTimeLabel');
+    expect(provider).toContain('getNutritionShowMacros');
+    expect(provider).toContain('getNutritionShowList');
+    expect(provider).toContain('w_nut_macros_row');
+    expect(provider).toContain('nut_updated_short');
+    const config = read('android/app/src/main/java/com/healthengine/app/widgets/WidgetNutritionConfigActivity.java');
+    expect(config).toContain('getNutritionShowMacros');
+    expect(config).toContain('getNutritionShowList');
+    const store = read('android/app/src/main/java/com/healthengine/app/widgets/WidgetStore.java');
+    expect(store).toContain('KEY_NUT_SHOW_MACROS_PREFIX');
+    expect(store).toContain('KEY_NUT_SHOW_LIST_PREFIX');
+    expect(store).toContain('he_widget_share');
+    const ru = read('android/app/src/main/res/values/strings.xml');
+    const en = read('android/app/src/main/res/values-en/strings.xml');
+    for (const key of [
+      'widget_nutrition_config_macros',
+      'widget_nutrition_config_list',
+      'nut_updated_short',
+      'nut_a11y_has_no_macros',
+      'nut_cfg_show',
+      'nut_cfg_hide',
+    ]) {
+      expect(ru).toContain(`name="${key}"`);
+      expect(en).toContain(`name="${key}"`);
+    }
+    expect(read('android/app/src/main/res/layout/widget_nutrition.xml')).toContain('w_nut_macros_row');
+    const backup = read('android/app/src/main/res/xml/backup_rules.xml');
+    expect(backup).toContain('domain="sharedpref" path="he_widget_share.xml"');
+    const extraction = read('android/app/src/main/res/xml/data_extraction_rules.xml');
+    expect((extraction.match(/he_widget_share\.xml/g) || []).length).toBe(2);
+    const sync = read('src/ui/native/widget-sync.ts');
+    expect(sync).toContain('collectPlanQuickGroups');
+    expect(sync).toContain('he_meal_presets');
+    expect(sync).toContain('readUserRecipes');
+    expect(sync).toContain('presetQtyGrams');
+    expect(sync).toContain('findWidgetFoodById');
+    expect(read('src/engines/food-offline-shard.ts')).toContain('indexedDB');
+    expect(read('src/engines/food-offline-shard.ts')).toContain('function finiteNonNeg');
+    const addPanel = read('src/ui/screens/NutritionScreen_parts/diary/AddFoodPanel.tsx');
+    expect(addPanel).toContain('mergeFoodResults');
+    expect(addPanel).toContain('queueAsPresetItems');
+    expect(read('src/ui/native/__tests__/nutrition-widget-v2.test.ts')).toContain('Из плана');
   });
 });

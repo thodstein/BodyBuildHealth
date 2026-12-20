@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- TOP: то же исключение мусора для API 31+ (облако + перенос на устройство).
-     Источник истины — те же 3 пути, что в backup_rules.xml (домен cache
+     Источник истины — те же исключения, что в backup_rules.xml (домен cache
      недопустим: кэш не бэкапится и не переносится по умолчанию). -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="app_webview/" />
         <exclude domain="file" path="code_cache/" />
         <exclude domain="file" path="no_backup/" />
+        <exclude domain="sharedpref" path="he_widget_share.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="app_webview/" />
         <exclude domain="file" path="code_cache/" />
         <exclude domain="file" path="no_backup/" />
+        <exclude domain="sharedpref" path="he_widget_share.xml" />
     </device-transfer>
 </data-extraction-rules>
