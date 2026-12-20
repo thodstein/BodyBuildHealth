@@ -394,6 +394,63 @@ export interface SyncWebPushJobsOptions {
   now?: number;
 }
 
+/**
+ * Провайдеры дополнительных push-задач (F-10): модули (например, дневник
+ * поддержки БАД) регистрируют функцию, возвращающую ближайшие задачи; общий
+ * syncDueNotifications подмешивает их к своему плану при включённом web push.
+ */
+export type WebPushJobProvider = (nowMs: number) => WebPushJob[];
+
+const webPushJobProviders = new Set<WebPushJobProvider>();
+
+export function registerWebPushJobProvider(provider: WebPushJobProvider): () => void {
+  if (typeof provider !== 'function') return () => {};
+  webPushJobProviders.add(provider);
+  return () => {
+    webPushJobProviders.delete(provider);
+  };
+}
+
+/** Собрать задачи всех зарегистрированных провайдеров (дедуп по key, валидные atMs>now). */
+export function collectWebPushProviderJobs(nowMs: number = Date.now()): WebPushJob[] {
+  const out: WebPushJob[] = [];
+  const seen = new Set<string>();
+  for (const provider of Array.from(webPushJobProviders)) {
+    let jobs: WebPushJob[] = [];
+    try {
+      jobs = provider(nowMs) || [];
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(jobs)) continue;
+    for (const job of jobs) {
+      if (!job || typeof job !== 'object') continue;
+      const key = String(job.key ?? '')
+        .trim()
+        .slice(0, 120);
+      const atMs = Number(job.atMs);
+      if (!key || seen.has(key) || !Number.isFinite(atMs) || atMs <= nowMs) continue;
+      seen.add(key);
+      out.push({
+        key,
+        title: String(job.title ?? '')
+          .trim()
+          .slice(0, 120),
+        body: String(job.body ?? '')
+          .trim()
+          .slice(0, 200),
+        atMs: Math.round(atMs),
+      });
+      if (out.length >= WEB_PUSH_JOBS_LIMIT) return out;
+    }
+  }
+  return out;
+}
+
+export function _resetWebPushJobProvidersForTests(): void {
+  webPushJobProviders.clear();
+}
+
 /** Загрузить ближайшие запланированные уведомления на сервер (идемпотентно по job_key). */
 export async function syncWebPushJobs(
   jobs: readonly WebPushJob[],
@@ -448,6 +505,7 @@ export async function syncWebPushJobs(
 
 /** Тестовый сброс локального состояния (не трогает браузерную подписку). */
 export function _resetWebPushForTests(): void {
+  webPushJobProviders.clear();
   try {
     ls()?.removeItem(WEB_PUSH_PREFS_KEY);
   } catch {

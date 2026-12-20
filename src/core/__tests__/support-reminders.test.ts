@@ -1,0 +1,174 @@
+/**
+ * support-reminders.test.ts — F-10/F-17: настройки, слоты, пропущенные
+ * напоминания, web-push задачи и нативная синхронизация (с моками моста).
+ */
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+const nativeMock = vi.hoisted(() => ({
+  isNative: vi.fn(() => false),
+  scheduleDailyReminders: vi.fn(async () => 2),
+  cancelScheduledReminders: vi.fn(async () => undefined),
+}));
+
+vi.mock('../app-platform', () => ({
+  isNativeApp: nativeMock.isNative,
+}));
+
+vi.mock('../native-bridge', () => ({
+  scheduleDailyReminders: nativeMock.scheduleDailyReminders,
+  cancelScheduledReminders: nativeMock.cancelScheduledReminders,
+}));
+
+import {
+  SUP_REMINDER_KEY,
+  SUP_REMINDER_STATE_KEY,
+  SUPPORT_REMINDER_IDS,
+  buildSupportWebPushJobs,
+  dismissSupportRemindersToday,
+  loadSupReminderSettings,
+  loadSupReminderState,
+  markSupReminderFired,
+  missedSupportReminders,
+  normalizeSupReminderTime,
+  saveSupReminderSettingsChecked,
+  saveSupReminderState,
+  supportReminderSlotItems,
+  syncSupportDiaryNativeReminders,
+  type SupReminderSettings,
+} from '../support-reminders';
+
+const enabledSettings: SupReminderSettings = {
+  enabled: true,
+  time: '08:00',
+  smartEnabled: true,
+  smartTime: '20:30',
+};
+
+describe('support-reminders: настройки и слоты', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    nativeMock.isNative.mockReturnValue(false);
+    nativeMock.scheduleDailyReminders.mockClear();
+    nativeMock.cancelScheduledReminders.mockClear();
+  });
+
+  it('normalizeSupReminderTime: валидное ЧЧ:ММ или fallback', () => {
+    expect(normalizeSupReminderTime('8:05', '09:00')).toBe('09:00');
+    expect(normalizeSupReminderTime('08:05')).toBe('08:05');
+    expect(normalizeSupReminderTime('25:99', '09:00')).toBe('09:00');
+    expect(normalizeSupReminderTime(undefined, '07:00')).toBe('07:00');
+  });
+
+  it('load/save настроек: битый стор → дефолты, запись проверяется чтением', () => {
+    localStorage.setItem(SUP_REMINDER_KEY, '{oops');
+    expect(loadSupReminderSettings()).toEqual({
+      enabled: false,
+      time: '08:00',
+      smartEnabled: false,
+      smartTime: '08:00',
+    });
+    expect(saveSupReminderSettingsChecked(enabledSettings)).toBe(true);
+    expect(loadSupReminderSettings()).toEqual(enabledSettings);
+    const raw = JSON.parse(localStorage.getItem(SUP_REMINDER_KEY) || '{}');
+    expect(raw).toEqual(enabledSettings);
+  });
+
+  it('supportReminderSlotItems: свои id 43000/43001, только включённые слоты', () => {
+    expect(SUPPORT_REMINDER_IDS).toEqual([43000, 43001]);
+    const slots = supportReminderSlotItems(enabledSettings);
+    expect(slots.map((s) => [s.id, s.channel, s.hour, s.minute])).toEqual([
+      [43000, 'primary', 8, 0],
+      [43001, 'smart', 20, 30],
+    ]);
+    expect(supportReminderSlotItems({ ...enabledSettings, enabled: false, smartEnabled: false })).toEqual([]);
+  });
+
+  it('syncSupportDiaryNativeReminders: вне native — no-op, в native — ставит/снимает id', async () => {
+    const web = await syncSupportDiaryNativeReminders(enabledSettings);
+    expect(web).toEqual({ native: false, scheduled: 0 });
+    expect(nativeMock.scheduleDailyReminders).not.toHaveBeenCalled();
+
+    nativeMock.isNative.mockReturnValue(true);
+    const native = await syncSupportDiaryNativeReminders(enabledSettings);
+    expect(native).toEqual({ native: true, scheduled: 2 });
+    expect(nativeMock.cancelScheduledReminders).toHaveBeenCalledWith([43000, 43001]);
+    expect(nativeMock.scheduleDailyReminders).toHaveBeenCalledWith([
+      { id: 43000, hour: 8, minute: 0, title: 'BodyBuildHealth', body: 'Пора принять БАДы!' },
+      { id: 43001, hour: 20, minute: 30, title: 'BodyBuildHealth', body: 'Напоминание: пора принять БАДы!' },
+    ]);
+
+    // выключено всё — только снимаем старые id
+    nativeMock.scheduleDailyReminders.mockClear();
+    const off = await syncSupportDiaryNativeReminders({
+      enabled: false,
+      time: '08:00',
+      smartEnabled: false,
+      smartTime: '08:00',
+    });
+    expect(off).toEqual({ native: true, scheduled: 0 });
+    expect(nativeMock.scheduleDailyReminders).not.toHaveBeenCalled();
+
+    // нет разрешения (0 запланировано) → честная ошибка permission
+    nativeMock.scheduleDailyReminders.mockResolvedValue(0);
+    const denied = await syncSupportDiaryNativeReminders(enabledSettings);
+    expect(denied).toEqual({ native: true, scheduled: 0, error: 'permission' });
+  });
+});
+
+describe('support-reminders: пропущенные напоминания и web push', () => {
+  it('missedSupportReminders: сработавшее/закрытое/будущее не показываются', () => {
+    const now = new Date(2026, 11, 21, 12, 0, 0);
+    // 08:00 прошло, не отработано → показать; 20:30 впереди → нет
+    expect(missedSupportReminders(enabledSettings, {}, now)).toEqual([{ channel: 'primary', time: '08:00' }]);
+    // отработало сегодня → не показывать
+    expect(missedSupportReminders(enabledSettings, { lastFiredPrimaryDate: '2026-12-21' }, now)).toEqual([]);
+    // закрыто сегодня → не показывать
+    expect(missedSupportReminders(enabledSettings, { dismissedDate: '2026-12-21' }, now)).toEqual([]);
+    // оба времени прошли и не отработаны
+    const evening = new Date(2026, 11, 21, 21, 0, 0);
+    expect(missedSupportReminders(enabledSettings, {}, evening)).toEqual([
+      { channel: 'primary', time: '08:00' },
+      { channel: 'smart', time: '20:30' },
+    ]);
+    // выключено → пусто
+    expect(missedSupportReminders({ ...enabledSettings, enabled: false, smartEnabled: false }, {}, evening)).toEqual(
+      [],
+    );
+  });
+
+  it('markSupReminderFired / dismissSupportRemindersToday обновляют состояние и стор', () => {
+    const now = new Date(2026, 11, 21, 12, 0, 101);
+    const fired = markSupReminderFired({}, 'primary', now);
+    expect(fired.lastFiredPrimaryDate).toBe('2026-12-21');
+    const firedSmart = markSupReminderFired(fired, 'smart', now);
+    expect(firedSmart.lastFiredSmartDate).toBe('2026-12-21');
+    const dismissed = dismissSupportRemindersToday(firedSmart, now);
+    expect(dismissed.dismissedDate).toBe('2026-12-21');
+    saveSupReminderState(dismissed);
+    expect(loadSupReminderState()).toEqual(dismissed);
+    // битый стор состояния → пустой объект
+    localStorage.setItem(SUP_REMINDER_STATE_KEY, '{bad');
+    expect(loadSupReminderState()).toEqual({});
+  });
+
+  it('buildSupportWebPushJobs: ближайшие дни, стабильные ключи, истёкшие не попадают', () => {
+    const now = new Date(2026, 11, 21, 12, 0, 0);
+    const jobs = buildSupportWebPushJobs(enabledSettings, now.getTime(), 2);
+    // за сегодня 08:00 уже прошло → 20:30 сегодня + 2 слота завтра = 3
+    expect(jobs.length).toBe(3);
+    expect(jobs.map((j) => j.key)).toEqual([
+      'support:smart:2026-12-21:20:30',
+      'support:primary:2026-12-22:08:00',
+      'support:smart:2026-12-22:20:30',
+    ]);
+    expect(jobs.every((j) => j.atMs > now.getTime())).toBe(true);
+    // повторный вызов идемпотентен по ключам/времени
+    expect(buildSupportWebPushJobs(enabledSettings, now.getTime(), 2).map((j) => j.atMs)).toEqual(
+      jobs.map((j) => j.atMs),
+    );
+    // выключенные напоминания задач не создают
+    expect(
+      buildSupportWebPushJobs({ ...enabledSettings, enabled: false, smartEnabled: false }, now.getTime(), 2),
+    ).toEqual([]);
+  });
+});

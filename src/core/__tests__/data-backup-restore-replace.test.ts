@@ -153,6 +153,51 @@ describe('importBackup — честная замена данных', () => {
     expect(notify.cancelAllUserNotifications).toHaveBeenCalledTimes(1);
   });
 
+  it('F-15: бэкап включает дневник поддержки БАД (he_support_diary), а настройки напоминаний — устройство-локальные', async () => {
+    const diary = JSON.stringify([
+      {
+        date: '2026-12-21',
+        substances: { magnesium: { taken: true, doses: [{ slot: 'morning', taken: true }] } },
+        notes: 'n',
+      },
+    ]);
+    const plan = JSON.stringify(['magnesium']);
+    localStorage.setItem('he_support_diary', diary);
+    localStorage.setItem('he_support_plan_result', plan);
+    localStorage.setItem(
+      'he_sup_reminder_v1',
+      JSON.stringify({ enabled: true, time: '08:00', smartEnabled: false, smartTime: '08:00' }),
+    );
+    localStorage.setItem('he_sup_reminder_state_v1', JSON.stringify({ dismissedDate: '2026-12-20' }));
+
+    const backup = await collectBackup();
+    expect(backup.localStorage.he_support_diary).toBe(diary);
+    expect(backup.localStorage.he_support_plan_result).toBe(plan);
+    // напоминания — как he_reminders_v1/he_pharma_remind_v1: не уезжают в файл
+    expect(backup.localStorage.he_sup_reminder_v1).toBeUndefined();
+    expect(backup.localStorage.he_sup_reminder_state_v1).toBeUndefined();
+
+    // восстановление из файла кладёт дневник на место, не перетирая локальные напоминания
+    localStorage.setItem('he_support_diary', '[]');
+    const res = await importBackup(
+      baseBackup({
+        localStorage: {
+          ...backup.localStorage,
+          he_sup_reminder_v1: JSON.stringify({
+            enabled: false,
+            time: '09:00',
+            smartEnabled: false,
+            smartTime: '08:00',
+          }),
+        },
+      }),
+    );
+    expect(res.ok).toBe(true);
+    expect(localStorage.getItem('he_support_diary')).toBe(diary);
+    const rem = JSON.parse(localStorage.getItem('he_sup_reminder_v1') || '{}');
+    expect(rem.time, 'локальные настройки напоминаний не перетёрты').toBe('08:00');
+  });
+
   it('восстанавливает реестр пространств из файла и убирает ключи отсутствующих в нём атлетов', async () => {
     const a1 = athleteSpaceId('a1');
     const a2 = athleteSpaceId('a2');

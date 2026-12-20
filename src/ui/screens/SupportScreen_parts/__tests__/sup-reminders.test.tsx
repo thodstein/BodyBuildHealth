@@ -5,11 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import React from 'react';
-import {
-  nextSupReminderDate,
-  supReminderCountdown,
-  SupportDiaryView,
-} from '../SupportDiaryView';
+import { nextSupReminderDate, supReminderCountdown, SupportDiaryView } from '../SupportDiaryView';
 
 describe('sup reminders math', () => {
   it('время впереди сегодня — срабатывание сегодня', () => {
@@ -74,16 +70,18 @@ describe('sup reminders persist', () => {
       JSON.stringify({ enabled: true, time: '21:30', smartEnabled: false, smartTime: '08:00' }),
     );
     const { container } = render(<SupportDiaryView s={{}} />);
-    const box = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
-    expect(box.checked, 'restored enabled').toBe(true);
+    const box = container.querySelector('[data-sup-reminder-toggle]') as HTMLButtonElement;
+    expect(box.getAttribute('aria-checked'), 'restored enabled').toBe('true');
+    expect(container.querySelector('input[type="checkbox"]'), 'native-hostile checkbox removed').toBeNull();
     const time = container.querySelector('input[type="time"]') as HTMLInputElement;
     expect(time.value, 'restored time').toBe('21:30');
   });
 
   it('смена времени пишется в стор', () => {
     const { container } = render(<SupportDiaryView s={{}} />);
-    const box = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    const box = container.querySelector('[data-sup-reminder-toggle]') as HTMLButtonElement;
     fireEvent.click(box);
+    expect(box.getAttribute('aria-checked')).toBe('true');
     const time = container.querySelector('input[type="time"]') as HTMLInputElement;
     expect(time, 'time input after enable').not.toBeNull();
     fireEvent.change(time, { target: { value: '07:15' } });
@@ -92,11 +90,29 @@ describe('sup reminders persist', () => {
     expect(stored.enabled, 'persisted enabled').toBe(true);
   });
 
+  it('второе напоминание включается и выключается, настройка сохраняется', () => {
+    const { container } = render(<SupportDiaryView s={{}} />);
+    const smart = () => container.querySelector('[data-sup-smart-toggle]') as HTMLButtonElement;
+    expect(smart().getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(smart());
+    expect(smart().getAttribute('aria-checked')).toBe('true');
+    const times = container.querySelectorAll('input[type="time"]');
+    expect(times.length).toBe(1);
+    fireEvent.change(times[0], { target: { value: '14:20' } });
+    let stored = JSON.parse(localStorage.getItem('he_sup_reminder_v1') || '{}');
+    expect(stored.smartEnabled).toBe(true);
+    expect(stored.smartTime).toBe('14:20');
+    fireEvent.click(smart());
+    expect(smart().getAttribute('aria-checked')).toBe('false');
+    stored = JSON.parse(localStorage.getItem('he_sup_reminder_v1') || '{}');
+    expect(stored.smartEnabled).toBe(false);
+  });
+
   it('битый стор — дефолты, без падения', () => {
     localStorage.setItem('he_sup_reminder_v1', '{oops');
     const { container } = render(<SupportDiaryView s={{}} />);
-    const box = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
-    expect(box.checked).toBe(false);
+    const box = container.querySelector('[data-sup-reminder-toggle]') as HTMLButtonElement;
+    expect(box.getAttribute('aria-checked')).toBe('false');
   });
 
   it('без разрешения — честный статус вместо alert', () => {

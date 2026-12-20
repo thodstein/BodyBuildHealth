@@ -1,63 +1,24 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { L, LF, useLocale } from './support-diary-i18n';
 import { SYMPTOM_DB } from '../../../engines/symptom-solver.data';
 import { findSymptomById } from '../../../engines/symptom-solver.engine';
 import type { SymptomEntry } from '../../../engines/symptom-solver.types';
-import { getSymptomDiaryStats, getSymptomChartData, getSymptomDiarySummary, updateSymptomToday, getSymptomDiary } from '../../../engines/symptom-diary.engine';
+import {
+  getSymptomDiaryStats,
+  getSymptomChartData,
+  updateSymptomToday,
+  getSymptomDiary,
+  getTodayDiary,
+} from '../../../engines/symptom-diary.engine';
+import { computeSymptomSubstanceCorrelations } from '../../../engines/symptom-correlation.engine';
 import { SUPPORT_CATALOG_DATA } from '../../../data/support-catalog-data';
 import '../../../data/support-catalog-init';
+import { printHtmlApk } from '../../../core/apk-share';
+import { localIsoDate } from '../../../core/local-date';
+import { loadDiaryEntries } from './support-diary-logic';
+import { buildSymptomsReportHtml } from './support-report-html';
 
-const SUPPORT_DIARY_KEY = 'he_support_diary';
-
-interface SupportSubstanceIntake {
-  taken: boolean;
-  dose?: string;
-  timeSlot?: string;
-  sideEffects?: string[];
-}
-
-interface SupportDiaryEntry {
-  date: string;
-  substances: Record<string, SupportSubstanceIntake>;
-  notes?: string;
-}
-
-function loadSupportDiary(): SupportDiaryEntry[] {
-  try { return JSON.parse(localStorage.getItem(SUPPORT_DIARY_KEY) || '[]'); } catch { return []; }
-}
-
-function getSubstanceName(subId: string): string {
-  if (subId.startsWith('custom_')) return subId.replace('custom_', '');
-  const cat = SUPPORT_CATALOG_DATA[subId];
-  return cat?.nameRu || cat?.name || subId;
-}
-
-// ── XSS escape helper ──
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
-}
-
-// ─── Локальные стили ───
-const GLASS_CARD: React.CSSProperties = {
-  background: 'rgba(24,24,27,0.6)',
-  borderRadius: 12,
-  border: '1px solid rgba(255,255,255,0.06)',
-};
-
-const PILL_BTN: React.CSSProperties = {
-  padding: '10px 14px',
-  borderRadius: 12,
-  border: '1px solid rgba(255,255,255,0.1)',
-  background: 'rgba(255,255,255,0.06)',
-  color: '#e2e8f0',
-  cursor: 'pointer',
-  fontSize: 12,
-  fontWeight: 700,
-  fontFamily: 'inherit',
-  minHeight: 44,
-};
-
-// ─── Категории ───
+// ─── Метки категорий (ключи — id категорий SYMPTOM_DB) ───
 const CATEGORY_LABELS: Record<string, string> = {
   neuro: '🧠 Нейро',
   cardio: '❤️ Сердце',
@@ -69,11 +30,44 @@ const CATEGORY_LABELS: Record<string, string> = {
   other: '📋 Прочее',
 };
 
+const PILL_BTN: React.CSSProperties = {
+  padding: '10px 14px',
+  borderRadius: 12,
+  border: '1px solid var(--sd-border)',
+  background: 'var(--sd-card-soft)',
+  color: 'var(--sd-text-soft)',
+  cursor: 'pointer',
+  fontSize: 12,
+  fontWeight: 700,
+  fontFamily: 'inherit',
+  minHeight: 44,
+};
+
+const GLASS_CARD: React.CSSProperties = {
+  background: 'var(--sd-card)',
+  borderRadius: 12,
+  border: '1px solid var(--sd-border-soft)',
+};
+
+function substanceDisplayName(id: string): string {
+  if (id.startsWith('custom_')) return id.slice('custom_'.length);
+  const cat = SUPPORT_CATALOG_DATA[id];
+  return cat?.nameRu || cat?.name || id;
+}
+
+function sevColorBg(s: number): string {
+  if (s >= 7) return 'var(--sd-danger)';
+  if (s >= 4) return 'var(--sd-warn)';
+  if (s > 0) return 'var(--sd-green)';
+  return 'var(--sd-card-hover)';
+}
+
 // ─── Компонент ───
 export const ComplaintsTab: React.FC<{
   onOpenSolver?: () => void;
 }> = ({ onOpenSolver }) => {
-  const [mode, setMode] = useState<'overview' | 'diary' | 'chart' | 'correlation' | 'all'>('overview');
+  const locale = useLocale();
+  const [mode, setMode] = useState<'overview' | 'diary' | 'chart' | 'correlation'>('overview');
   const [diaryValues, setDiaryValues] = useState<Record<string, number>>({});
   const [refreshTick, setRefreshTick] = useState(0);
   const [mobile, setMobile] = useState(false);
@@ -90,7 +84,7 @@ export const ComplaintsTab: React.FC<{
   // Симптомы по категориям
   const categories = useMemo(() => {
     const cats = new Map<string, SymptomEntry[]>();
-    SYMPTOM_DB.forEach(s => {
+    SYMPTOM_DB.forEach((s) => {
       const cat = s.category || 'other';
       if (!cats.has(cat)) cats.set(cat, []);
       cats.get(cat)!.push(s);
@@ -98,35 +92,36 @@ export const ComplaintsTab: React.FC<{
     return cats;
   }, []);
 
-  // Все симптомы для дневника
-  const allSymptomsForDiary = useMemo(() => {
-    return Array.from(categories.values()).flat();
-  }, [categories]);
+  const allSymptomsForDiary = useMemo(() => Array.from(categories.values()).flat(), [categories]);
 
-  // Статистика дневника (пересчитывается при refreshTick)
+  // Сегодняшние оценки из дневника (F: после перезагрузки прогресс был 0/N)
+  useEffect(() => {
+    const map: Record<string, number> = {};
+    for (const e of getTodayDiary()) map[e.symptomId] = e.severity;
+    setDiaryValues(map);
+  }, [refreshTick]);
+
   const stats = useMemo(() => getSymptomDiaryStats(), [refreshTick]);
+  const chartData = useMemo(
+    () => ({
+      d7: getSymptomChartData(7),
+      d30: getSymptomChartData(30),
+    }),
+    [refreshTick],
+  );
 
-  // Данные для графиков (7 и 30 дней)
-  const chartData = useMemo(() => ({
-    d7: getSymptomChartData(7),
-    d30: getSymptomChartData(30),
-  }), [refreshTick]);
-
-  // Прогноз тренда (линейная регрессия)
+  // Прогноз тренда (линейная регрессия; описательная экстраполяция, не диагноз)
   const trendForecast = useMemo(() => {
     const values = chartData.d7.values;
     if (values.length < 3) return null;
-    
-    // Простая линейная регрессия
     const n = values.length;
     const sumX = (n * (n - 1)) / 2;
     const sumY = values.reduce((a, b) => a + b, 0);
     const sumXY = values.reduce((sum, y, x) => sum + x * y, 0);
     const sumX2 = (n * (n - 1) * (2 * n - 1)) / 6;
-    
-    const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+    const denom = n * sumX2 - sumX * sumX;
+    const slope = denom !== 0 ? (n * sumXY - sumX * sumY) / denom : 0;
     const forecast7 = Math.max(0, Math.min(10, values[n - 1] + slope * 7));
-    
     return {
       slope,
       direction: slope > 0.1 ? 'up' : slope < -0.1 ? 'down' : 'stable',
@@ -134,155 +129,92 @@ export const ComplaintsTab: React.FC<{
     };
   }, [chartData.d7.values]);
 
-  // Корреляционный анализ (Point-biserial correlation для бинарного вещества vs симптом)
-  const correlationData = useMemo(() => {
-    const diary = getSymptomDiary();
-    const supportEntries = loadSupportDiary();
-    const correlations: Array<{ 
-      substance: string; 
-      symptom: string; 
-      correlation: number; 
-      pValue: number;
-      avgWith: number; 
-      avgWithout: number; 
-      countWith: number;
-      countWithout: number;
-    }> = [];
-    
-    if (diary.length < 5) return correlations;
-    
-    // Получаем уникальные вещества из дневника поддержки
-    const substanceIds = new Set<string>();
-    supportEntries.forEach(entry => {
-      Object.keys(entry.substances).forEach(id => substanceIds.add(id));
+  // F-11: корреляции «симптом ↔ вещество» — честный point-biserial + t-test + Holm
+  const correlation = useMemo(() => {
+    const symptomDays = getSymptomDiary();
+    if (symptomDays.length < 5) {
+      return { rows: [], testedPairs: 0, minCount: 3, alpha: 0.05, notEnoughDays: true };
+    }
+    const supportEntries = loadDiaryEntries(
+      typeof localStorage !== 'undefined' ? localStorage.getItem('he_support_diary') : null,
+    );
+    const result = computeSymptomSubstanceCorrelations({
+      supportEntries,
+      symptomDays: symptomDays.map((d) => ({
+        date: String(d.date),
+        entries: (d.entries || []).map((e) => ({ symptomId: e.symptomId, severity: Number(e.severity) || 0 })),
+      })),
+      symptoms: allSymptomsForDiary.slice(0, 15).map((s) => ({ id: s.id, name: s.symptom })),
+      resolveSubstanceName: substanceDisplayName,
+      alpha: 0.05,
+      minCount: 3,
+      minAbsR: 0.25,
     });
-    
-    const subIds = Array.from(substanceIds).slice(0, 15);
-    if (subIds.length === 0) return correlations;
-    
-    subIds.forEach(subId => {
-      const subName = getSubstanceName(subId);
-      allSymptomsForDiary.slice(0, 15).forEach(symptom => {
-        const pairs: Array<{ substanceTaken: number; symptomSeverity: number }> = [];
-        
-        diary.forEach(entry => {
-          const symptomValue = entry.entries.find(v => v.symptomId === symptom.id)?.severity || 0;
-          const tookSubstance = supportEntries.some(d => 
-            d.date === entry.date && d.substances[subId]?.taken
-          ) ? 1 : 0;
-          
-          pairs.push({ substanceTaken: tookSubstance, symptomSeverity: symptomValue });
-        });
-        
-        if (pairs.length < 5) return;
-        
-        const n = pairs.length;
-        const overallMean = pairs.reduce((s, p) => s + p.symptomSeverity, 0) / n;
-        const sd = Math.sqrt(pairs.reduce((s, p) => s + Math.pow(p.symptomSeverity - overallMean, 2), 0) / n);
-        
-        const withSub = pairs.filter(p => p.substanceTaken === 1);
-        const withoutSub = pairs.filter(p => p.substanceTaken === 0);
-        const countWith = withSub.length;
-        const countWithout = withoutSub.length;
-        
-        if (countWith === 0 || countWithout === 0 || sd === 0) return;
-        
-        const meanWith = withSub.reduce((s, p) => s + p.symptomSeverity, 0) / countWith;
-        const meanWithout = withoutSub.reduce((s, p) => s + p.symptomSeverity, 0) / countWithout;
-        
-        const r = (meanWith - meanWithout) / sd * Math.sqrt((countWith * countWithout) / (n * n));
-        const absR = Math.abs(r);
-        
-        // t-test для значимости
-        const t = absR * Math.sqrt((n - 2) / Math.max(0.001, 1 - absR * absR));
-        const pValue = 2 * (1 - 0.5 * (1 + Math.sign(t) * Math.sqrt(t * t / (n - 2 + t * t))));
-        
-        if (absR >= 0.25 && countWith >= 2 && countWithout >= 2 && pValue < 0.2) {
-          correlations.push({
-            substance: subName,
-            symptom: symptom.symptom,
-            correlation: Math.round(r * 100) / 100,
-            pValue: Math.round(pValue * 1000) / 1000,
-            avgWith: Math.round(meanWith * 10) / 10,
-            avgWithout: Math.round(meanWithout * 10) / 10,
-            countWith,
-            countWithout,
-          });
-        }
-      });
-    });
-    
-    return correlations.sort((a, b) => Math.abs(b.correlation) - Math.abs(a.correlation));
+    return { ...result, notEnoughDays: false };
   }, [allSymptomsForDiary, refreshTick]);
 
-  // Прогресс оценки
   const totalSymptoms = allSymptomsForDiary.length;
   const diaryValuesCount = Object.keys(diaryValues).length;
 
-  // Сохранение оценки
   const handleRateSymptom = useCallback((symId: string, severity: number) => {
     updateSymptomToday(symId, severity);
     setDiaryValues((prev) => ({ ...prev, [symId]: severity }));
-    setRefreshTick(t => t + 1);
+    setRefreshTick((t) => t + 1);
   }, []);
 
-  // Экспорт дневника
+  // F-16: печать через общий HTML-каркас и printHtmlApk (APK: файл+Share)
   const handlePrintReport = useCallback(() => {
-    const w = window.open('', '_blank');
-    if (!w) return;
-    const today = new Date().toLocaleDateString('ru-RU');
+    const todayLabel = new Date().toLocaleDateString(locale === 'en' ? 'en-US' : 'ru-RU');
     const diaryEntries = getSymptomDiary();
-    w.document.write(`
-      <html><head><title>Дневник симптомов — ${today}</title>
-      <style>
-        body { font-family: system-ui, sans-serif; padding: 20px; background: #0f172a; color: #e2e8f0; }
-        h1 { color: #00e68a; border-bottom: 2px solid #00e68a; padding-bottom: 8px; }
-        .meta { color: #94a3b8; margin-bottom: 16px; }
-        .entry { margin: 12px 0; padding: 12px; border-left: 3px solid #00e68a; background: rgba(0,230,138,0.05); }
-        .date { font-weight: 700; color: #fff; margin-bottom: 6px; }
-        .symptom { margin: 4px 0; font-size: 13px; }
-        .sev-0-3 { color: #4caf50; } .sev-4-6 { color: #ff9800; } .sev-7-10 { color: #f44336; }
-      </style></head><body>
-      <h1>📋 Дневник симптомов</h1>
-      <div class="meta">Дата экспорта: ${today} · Всего записей: ${diaryEntries.length}</div>
-      <hr style="border-color: rgba(255,255,255,0.1);" />
-      ${diaryEntries.map(d => `
-        <div class="entry">
-          <div class="date">${d.date}</div>
-          ${d.entries.map(v => {
-            const cls = v.severity <= 3 ? 'sev-0-3' : v.severity <= 6 ? 'sev-4-6' : 'sev-7-10';
-            return `<div class="symptom"><span class="${cls}">${v.severity}/10</span> — ${escapeHtml(v.symptomId)}</div>`;
-          }).join('')}
-        </div>
-      `).join('')}
-      <div style="margin-top: 20px; font-size: 11px; color: #64748b;">Сгенерировано BodyBuildHealth · symptom-diary.engine.ts</div>
-      </body></html>
-    `);
-    w.document.close();
-    setTimeout(() => w.print(), 500);
-  }, []);
+    const html = buildSymptomsReportHtml({
+      days: diaryEntries.map((d) => ({
+        date: String(d.date),
+        entries: (d.entries || []).map((v) => ({ symptomId: v.symptomId, severity: Number(v.severity) || 0 })),
+      })),
+      resolveName: (id) => findSymptomById(id)?.symptom || id,
+      todayLabel,
+      locale,
+    });
+    void printHtmlApk(
+      html,
+      `symptom-diary-${localIsoDate()}.html`,
+      LF('Дневник симптомов: записей {n} · не медицинское заключение', { n: diaryEntries.length }),
+    );
+  }, [locale]);
 
   return (
     <div className="sup-complaints" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '0 4px' }}>
       {/* ЗАГОЛОВОК */}
       <div style={{ ...GLASS_CARD, padding: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <div
+          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}
+        >
           <div>
-            <div style={{ fontSize: 18, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
-              📋 Сводка жалоб
+            <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--sd-text-strong)', marginBottom: 4 }}>
+              {L('📋 Сводка жалоб')}
             </div>
-            <div style={{ fontSize: 13, color: '#94a3b8' }}>
-              Сегодня: {stats.activeSymptoms} симптомов · Средняя тяжесть: {stats.todayScore}/10
+            <div style={{ fontSize: 13, color: 'var(--sd-text-dim)' }}>
+              {L('Сегодня:')} {stats.activeSymptoms} {L('симптомов · Средняя тяжесть:')} {stats.todayScore}/10
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {onOpenSolver && (
-              <button className="pill-btn" style={{ ...PILL_BTN, background: '#3b82f6' }} onClick={onOpenSolver}>
-                🔍 Решить симптом
+              <button
+                type="button"
+                className="pill-btn"
+                style={{ ...PILL_BTN, background: 'var(--sd-info)', color: 'var(--sd-on-accent)', border: 'none' }}
+                onClick={onOpenSolver}
+              >
+                {L('🔍 Решить симптом')}
               </button>
             )}
-            <button className="pill-btn" style={{ ...PILL_BTN, background: '#ff9800' }} onClick={handlePrintReport}>
-              🖨 Отчёт
+            <button
+              type="button"
+              className="pill-btn"
+              style={{ ...PILL_BTN, background: 'var(--sd-warn)', color: 'var(--sd-on-accent)', border: 'none' }}
+              onClick={handlePrintReport}
+            >
+              {L('🖨 Отчёт')}
             </button>
           </div>
         </div>
@@ -290,13 +222,26 @@ export const ComplaintsTab: React.FC<{
 
       {/* РЕЖИМЫ */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {(['overview', 'diary', 'chart', 'correlation', 'all'] as const).map(m => (
-          <button key={m} className="pill-btn" style={{
-            ...PILL_BTN,
-            background: mode === m ? '#00e68a' : undefined,
-            color: mode === m ? '#000' : undefined,
-          }} onClick={() => setMode(m)}>
-            {m === 'overview' ? '📊 Обзор' : m === 'diary' ? '📝 Дневник' : m === 'chart' ? '📈 График' : m === 'correlation' ? '🔗 Корреляции' : '📋 Все'}
+        {(['overview', 'diary', 'chart', 'correlation'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            className="pill-btn"
+            aria-pressed={mode === m}
+            style={{
+              ...PILL_BTN,
+              background: mode === m ? 'var(--sd-accent)' : undefined,
+              color: mode === m ? 'var(--sd-on-accent)' : undefined,
+            }}
+            onClick={() => setMode(m)}
+          >
+            {m === 'overview'
+              ? L('📊 Обзор')
+              : m === 'diary'
+                ? L('📝 Дневник')
+                : m === 'chart'
+                  ? L('📈 График')
+                  : L('🔗 Корреляции')}
           </button>
         ))}
       </div>
@@ -305,49 +250,80 @@ export const ComplaintsTab: React.FC<{
       {mode === 'overview' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ ...GLASS_CARD, padding: 14 }}>
-            <div style={{ fontSize: 14, fontWeight: 600, color: '#fff', marginBottom: 8 }}>📊 Статистика</div>
+            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--sd-text-strong)', marginBottom: 8 }}>
+              {L('📊 Статистика')}
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: mobile ? '1fr 1fr' : '1fr 1fr 1fr 1fr', gap: 8 }}>
               {[
-                { label: 'Активных', value: stats.activeSymptoms, color: '#f59e0b' },
-                { label: 'Средняя', value: `${stats.todayScore}/10`, color: '#00e68a' },
-                { label: 'Улучшаются', value: stats.improving, color: '#4caf50' },
-                { label: 'Ухудшаются', value: stats.worsening, color: '#f44336' },
+                { label: L('Активных'), value: stats.activeSymptoms, color: 'var(--sd-warn)' },
+                { label: L('Средняя'), value: `${stats.todayScore}/10`, color: 'var(--sd-accent)' },
+                { label: L('Улучшаются'), value: stats.improving, color: 'var(--sd-green)' },
+                { label: L('Ухудшаются'), value: stats.worsening, color: 'var(--sd-danger)' },
               ].map((item, i) => (
-                <div key={i} style={{ ...GLASS_CARD, padding: 10, textAlign: 'center', borderLeft: `3px solid ${item.color}` }}>
+                <div
+                  key={i}
+                  style={{
+                    ...GLASS_CARD,
+                    padding: 10,
+                    textAlign: 'center',
+                    borderLeft: `3px solid ${item.color}`,
+                  }}
+                >
                   <div style={{ fontSize: 18, fontWeight: 800, color: item.color }}>{item.value}</div>
-                  <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>{item.label}</div>
+                  <div style={{ fontSize: 11, color: 'var(--sd-text-dim)', marginTop: 2 }}>{item.label}</div>
                 </div>
               ))}
             </div>
           </div>
-          
-          {/* Прогноз тренда */}
+
           {trendForecast && (
             <div style={{ ...GLASS_CARD, padding: 14 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: '#fff', marginBottom: 8 }}>🔮 Прогноз на 7 дней</div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--sd-text-strong)', marginBottom: 8 }}>
+                {L('🔮 Прогноз на 7 дней')}
+              </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{
-                  width: 48, height: 48, borderRadius: '50%',
-                  background: trendForecast.direction === 'down' ? 'rgba(76,175,80,0.15)' : 
-                             trendForecast.direction === 'up' ? 'rgba(244,67,54,0.15)' : 
-                             'rgba(255,152,0,0.15)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 24,
-                }}>
+                <div
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: '50%',
+                    background:
+                      trendForecast.direction === 'down'
+                        ? 'var(--sd-accent-soft)'
+                        : trendForecast.direction === 'up'
+                          ? 'var(--sd-danger-soft)'
+                          : 'var(--sd-warn-soft)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: 24,
+                  }}
+                >
                   {trendForecast.direction === 'down' ? '📉' : trendForecast.direction === 'up' ? '📈' : '➡️'}
                 </div>
                 <div>
-                  <div style={{ fontSize: 13, color: '#e2e8f0', marginBottom: 4 }}>
-                    {trendForecast.direction === 'down' ? 'Тренд на улучшение' : 
-                     trendForecast.direction === 'up' ? 'Тренд на ухудшение' : 
-                     'Стабильное состояние'}
+                  <div style={{ fontSize: 13, color: 'var(--sd-text-soft)', marginBottom: 4 }}>
+                    {trendForecast.direction === 'down'
+                      ? L('Тренд на улучшение')
+                      : trendForecast.direction === 'up'
+                        ? L('Тренд на ухудшение')
+                        : L('Стабильное состояние')}
                   </div>
-                  <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                    Прогноз через 7 дней: <span style={{ 
-                      color: trendForecast.forecast7 <= 3 ? '#4caf50' : 
-                             trendForecast.forecast7 <= 6 ? '#ff9800' : '#f44336',
-                      fontWeight: 600,
-                    }}>{trendForecast.forecast7}/10</span>
+                  <div style={{ fontSize: 11, color: 'var(--sd-text-dim)' }}>
+                    {L('Прогноз через 7 дней (линейная экстраполяция):')}{' '}
+                    <span
+                      style={{
+                        color:
+                          trendForecast.forecast7 <= 3
+                            ? 'var(--sd-green)'
+                            : trendForecast.forecast7 <= 6
+                              ? 'var(--sd-warn)'
+                              : 'var(--sd-danger)',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {trendForecast.forecast7}/10
+                    </span>
                   </div>
                 </div>
               </div>
@@ -359,63 +335,88 @@ export const ComplaintsTab: React.FC<{
       {/* Режим: дневник */}
       {mode === 'diary' && (
         <div style={{ ...GLASS_CARD, padding: 14 }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: '#fff', marginBottom: 4 }}>
-            📝 Ежедневная оценка симптомов
+          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--sd-text-strong)', marginBottom: 4 }}>
+            {L('📝 Ежедневная оценка симптомов')}
           </div>
-          <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 8 }}>
-            Оцените каждый симптом от 0 (нет) до 10 (максимум)
+          <div style={{ fontSize: 12, color: 'var(--sd-text-dim)', marginBottom: 8 }}>
+            {L('Оцените каждый симптом от 0 (нет) до 10 (максимум)')}
           </div>
 
-          {/* Поиск */}
           <input
             type="text"
             value={filterSymptom}
-            onChange={e => setFilterSymptom(e.target.value)}
-            placeholder="🔍 Поиск симптома…"
+            onChange={(e) => setFilterSymptom(e.target.value)}
+            placeholder={L('🔍 Поиск симптома…')}
             style={{
-              width: '100%', padding: '10px 12px', borderRadius: 10,
-              border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(0,0,0,0.2)',
-              color: '#fff', fontSize: 12, boxSizing: 'border-box', fontFamily: 'inherit',
+              width: '100%',
+              padding: '10px 12px',
+              borderRadius: 10,
+              border: '1px solid var(--sd-border)',
+              background: 'var(--sd-input-bg)',
+              color: 'var(--sd-text-strong)',
+              fontSize: 12,
+              boxSizing: 'border-box',
+              fontFamily: 'inherit',
               marginBottom: 10,
             }}
           />
 
-          {/* Прогресс */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <div style={{ flex: 1, height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.06)' }}>
-              <div style={{
-                height: '100%', borderRadius: 3,
-                background: diaryValuesCount >= totalSymptoms ? '#00e68a' : '#f59e0b',
-                width: `${totalSymptoms > 0 ? (diaryValuesCount / totalSymptoms) * 100 : 0}%`,
-                transition: 'width 0.3s',
-              }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 80, height: 6, borderRadius: 3, background: 'var(--sd-track)' }}>
+              <div
+                style={{
+                  height: '100%',
+                  borderRadius: 3,
+                  background: diaryValuesCount >= totalSymptoms ? 'var(--sd-accent)' : 'var(--sd-warn)',
+                  width: `${totalSymptoms > 0 ? (diaryValuesCount / totalSymptoms) * 100 : 0}%`,
+                  transition: 'width 0.3s',
+                }}
+              />
             </div>
-            <span style={{ fontSize: 11, color: '#94a3b8', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: 11, color: 'var(--sd-text-dim)', whiteSpace: 'nowrap' }}>
               {diaryValuesCount}/{totalSymptoms}
             </span>
-            <button onClick={() => { setDiaryValues({}); setRefreshTick(t => t + 1); }}
+            <button
+              type="button"
+              onClick={() => {
+                // Сброс сегодняшних оценок до «0 — нет симптома»
+                for (const id of Object.keys(diaryValues)) updateSymptomToday(id, 0);
+                setDiaryValues({});
+                setRefreshTick((t) => t + 1);
+              }}
               style={{
-                padding: '6px 10px', borderRadius: 8, border: '1px solid rgba(239,68,68,0.2)',
-                background: 'rgba(239,68,68,0.06)', color: '#ef4444', fontWeight: 600, fontSize: 10,
-                cursor: 'pointer', fontFamily: 'inherit', minHeight: 32,
-              }}>Сбросить</button>
+                padding: '8px 12px',
+                borderRadius: 8,
+                border: '1px solid var(--sd-danger-border)',
+                background: 'var(--sd-danger-soft)',
+                color: 'var(--sd-danger)',
+                fontWeight: 600,
+                fontSize: 10,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                minHeight: 44,
+              }}
+            >
+              {L('Сбросить')}
+            </button>
           </div>
 
           {Array.from(categories.entries()).map(([cat, symptoms]) => {
             const filtered = filterSymptom
-              ? symptoms.filter(s => s.symptom.toLowerCase().includes(filterSymptom.toLowerCase()))
+              ? symptoms.filter((s) => s.symptom.toLowerCase().includes(filterSymptom.toLowerCase()))
               : symptoms;
             if (filtered.length === 0) return null;
             return (
               <div key={cat} style={{ marginTop: 8 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: '#e2e8f0', marginBottom: 4 }}>
-                  {CATEGORY_LABELS[cat] || cat}
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--sd-text-soft)', marginBottom: 4 }}>
+                  {L(CATEGORY_LABELS[cat] || cat)}
                   {filterSymptom ? ` (${filtered.length})` : ''}
                 </div>
                 {filtered.map((sym) => (
                   <SymptomRatingRow
                     key={sym.id}
                     symptom={sym}
+                    value={diaryValues[sym.id] ?? 0}
                     onChange={(v) => handleRateSymptom(sym.id, v)}
                     mobile={mobile}
                   />
@@ -430,21 +431,21 @@ export const ComplaintsTab: React.FC<{
       {mode === 'chart' && (
         <>
           {chartData.d7.values.length === 0 ? (
-            <div style={{ ...GLASS_CARD, padding: 24, textAlign: 'center', color: '#94a3b8' }}>
-              Нет данных для графика. Начните оценивать симптомы в дневнике.
+            <div style={{ ...GLASS_CARD, padding: 24, textAlign: 'center', color: 'var(--sd-text-dim)' }}>
+              {L('Нет данных для графика. Начните оценивать симптомы в дневнике.')}
             </div>
           ) : (
             <>
               <div style={{ ...GLASS_CARD, padding: 14 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: '#fff', marginBottom: 8 }}>
-                  📈 Динамика за 7 дней
+                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--sd-text-strong)', marginBottom: 8 }}>
+                  {L('📈 Динамика за 7 дней')}
                 </div>
                 <SimpleBarChart data={chartData.d7} />
               </div>
               {chartData.d30.values.length > 0 && (
                 <div style={{ ...GLASS_CARD, padding: 14 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: '#fff', marginBottom: 8 }}>
-                    📈 Динамика за 30 дней
+                  <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--sd-text-strong)', marginBottom: 8 }}>
+                    {L('📈 Динамика за 30 дней')}
                   </div>
                   <SimpleBarChart data={chartData.d30} />
                 </div>
@@ -457,45 +458,98 @@ export const ComplaintsTab: React.FC<{
       {/* Режим: корреляции */}
       {mode === 'correlation' && (
         <div style={{ ...GLASS_CARD, padding: 14 }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: '#fff', marginBottom: 8 }}>
-            🔗 Корреляции: симптомы vs вещества
+          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--sd-text-strong)', marginBottom: 8 }}>
+            {L('🔗 Корреляции: симптомы vs вещества')}
           </div>
-          <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 12 }}>
-            Анализ связи между приёмом веществ и изменением симптомов (Point-biserial r)
+          <div style={{ fontSize: 12, color: 'var(--sd-text-dim)', marginBottom: 8 }}>
+            {L(
+              'Наблюдательная связь между приёмом вещества и тяжестью симптома (point-biserial r, t-тест, поправка Holm на множественные сравнения, α = 0.05, минимум 3 дня с приёмом и 3 без).',
+            )}
           </div>
-          
-          {correlationData.length === 0 ? (
-            <div style={{ padding: 20, textAlign: 'center', color: '#64748b', fontSize: 12 }}>
-              Недостаточно данных для анализа. Нужно минимум 5 дней записей с приёмом веществ.
+          <div
+            data-sup="correlation-disclaimer"
+            style={{
+              fontSize: 10,
+              color: 'var(--sd-text-dim)',
+              marginBottom: 12,
+              padding: '6px 8px',
+              borderRadius: 8,
+              border: '1px dashed var(--sd-border)',
+            }}
+          >
+            {L(
+              'Это не причина и не диагноз: малая выборка и самоотчёт. Обсудите любые связи с врачом; не меняйте приём препаратов самостоятельно.',
+            )}
+          </div>
+
+          {correlation.notEnoughDays ? (
+            <div style={{ padding: 20, textAlign: 'center', color: 'var(--sd-text-dim)', fontSize: 12 }}>
+              {L('Недостаточно данных для анализа. Нужно минимум 5 дней записей в дневнике симптомов.')}
+            </div>
+          ) : correlation.rows.length === 0 ? (
+            <div style={{ padding: 20, textAlign: 'center', color: 'var(--sd-text-dim)', fontSize: 12 }}>
+              {correlation.testedPairs === 0
+                ? L(
+                    'Пока недостаточно парных дней с приёмом и оценкой симптома: нужно минимум 3 дня с приёмом и 3 без для каждого вещества.',
+                  )
+                : LF(
+                    'Значимых ассоциаций не найдено (проверено пар: {n}, после поправки Holm ни одна не прошла порог α = 0.05).',
+                    { n: correlation.testedPairs },
+                  )}
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {correlationData.slice(0, 30).map((corr, i) => (
-                <div key={i} style={{
-                  padding: '10px 12px', borderRadius: 8,
-                  background: corr.correlation < 0 ? 'rgba(76,175,80,0.08)' : 'rgba(244,67,54,0.08)',
-                  borderLeft: `3px solid ${corr.correlation < 0 ? '#4caf50' : '#f44336'}`,
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: '#e2e8f0' }}>
-                      {corr.substance} → {corr.symptom}
+              {correlation.rows.slice(0, 20).map((corr, i) => (
+                <div
+                  key={`${corr.substanceId}:${corr.symptomId}:${i}`}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    background: corr.r < 0 ? 'var(--sd-accent-soft)' : 'var(--sd-danger-soft)',
+                    borderLeft: `3px solid ${corr.r < 0 ? 'var(--sd-green)' : 'var(--sd-danger)'}`,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: 4,
+                      gap: 8,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--sd-text-strong)' }}>
+                      {corr.substanceName} → {corr.symptomName}
                     </div>
-                    <span style={{
-                      fontSize: 11, fontWeight: 700,
-                      color: corr.correlation < 0 ? '#4caf50' : '#f44336',
-                    }}>
-                      r = {corr.correlation >= 0 ? '+' : ''}{corr.correlation}
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 700,
+                        color: corr.r < 0 ? 'var(--sd-green)' : 'var(--sd-danger)',
+                      }}
+                    >
+                      r = {corr.r >= 0 ? '+' : ''}
+                      {corr.r}
                     </span>
                   </div>
-                  <div style={{ fontSize: 10, color: '#94a3b8', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                    <span>С веществом: {corr.avgWith}/10 (n={corr.countWith})</span>
-                    <span>Без: {corr.avgWithout}/10 (n={corr.countWithout})</span>
-                    <span>p={corr.pValue}</span>
+                  <div
+                    style={{ fontSize: 10, color: 'var(--sd-text-dim)', display: 'flex', gap: 12, flexWrap: 'wrap' }}
+                  >
+                    <span>
+                      {L('С веществом:')} {corr.avgWith}/10 (n={corr.countWith})
+                    </span>
+                    <span>
+                      {L('Без:')} {corr.avgWithout}/10 (n={corr.countWithout})
+                    </span>
+                    <span>
+                      p={corr.p}, p Holm={corr.pAdjusted}
+                    </span>
                   </div>
-                  <div style={{ fontSize: 9, color: '#64748b', marginTop: 4 }}>
-                    {corr.correlation < 0 
-                      ? '✅ Вещество ассоциировано с снижением симптома'
-                      : '⚠️ Вещество ассоциировано с усилением симптома'}
+                  <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 4 }}>
+                    {corr.r < 0
+                      ? L('В дни приёма симптом в среднем ниже — наблюдательная ассоциация, не доказательство эффекта.')
+                      : L('В дни приёма симптом в среднем выше — повод обсудить с врачом, это не диагноз.')}
                   </div>
                 </div>
               ))}
@@ -503,48 +557,67 @@ export const ComplaintsTab: React.FC<{
           )}
         </div>
       )}
-
     </div>
   );
-}
+};
 
-/** Строка оценки симптома */
-function SymptomRatingRow({ symptom, onChange, mobile }: {
+/** Строка оценки симптома (контролируемая; тач-цель 44×44) */
+function SymptomRatingRow({
+  symptom,
+  value,
+  onChange,
+  mobile,
+}: {
   symptom: SymptomEntry;
+  value: number;
   onChange: (v: number) => void;
   mobile?: boolean;
 }) {
-  const [value, setValue] = useState(0);
-
   const handleChange = (v: number) => {
-    setValue(v);
     onChange(v);
   };
 
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: mobile ? 6 : 8,
-      padding: mobile ? '10px 0' : '6px 0', fontSize: 13,
-      borderBottom: '1px solid rgba(255,255,255,0.03)',
-    }}>
-      <span style={{
-        color: '#e2e8f0', flex: 1, fontSize: mobile ? 14 : 12,
-        cursor: 'default', lineHeight: 1.4,
-      }}>{symptom.symptom}</span>
-      <div style={{ display: 'flex', gap: mobile ? 4 : 3, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: mobile ? 6 : 8,
+        padding: mobile ? '10px 0' : '6px 0',
+        fontSize: 13,
+        borderBottom: '1px solid var(--sd-border-soft)',
+        flexWrap: 'wrap',
+      }}
+    >
+      <span
+        style={{
+          color: 'var(--sd-text-soft)',
+          flex: '1 1 120px',
+          fontSize: mobile ? 14 : 12,
+          cursor: 'default',
+          lineHeight: 1.4,
+        }}
+      >
+        {symptom.symptom}
+      </span>
+      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
         {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
           <button
             key={n}
+            type="button"
             aria-label={`${symptom.symptom}: ${n}/10`}
+            aria-pressed={value === n}
             style={{
-              width: mobile ? 36 : 28,
-              height: mobile ? 36 : 28,
-              fontSize: mobile ? 13 : 11,
-              padding: 0, borderRadius: '50%',
-              background: value === n ? sevColorBg(n) : 'rgba(255,255,255,0.06)',
-              color: value === n ? '#fff' : '#94a3b8',
-              border: value === n ? 'none' : '1px solid rgba(255,255,255,0.1)',
-              cursor: 'pointer', minWidth: mobile ? 36 : 28,
+              width: 44,
+              height: 44,
+              fontSize: 12,
+              padding: 0,
+              borderRadius: '50%',
+              background: value === n ? sevColorBg(n) : 'var(--sd-card-hover)',
+              color: value === n ? 'var(--sd-on-chart)' : 'var(--sd-text-dim)',
+              border: value === n ? 'none' : '1px solid var(--sd-border)',
+              cursor: 'pointer',
+              minWidth: 44,
               touchAction: 'manipulation',
             }}
             onClick={() => handleChange(value === n ? 0 : n)}
@@ -557,18 +630,11 @@ function SymptomRatingRow({ symptom, onChange, mobile }: {
   );
 }
 
-function sevColorBg(s: number): string {
-  if (s >= 7) return '#f44336';
-  if (s >= 4) return '#ff9800';
-  if (s > 0) return '#4caf50';
-  return 'rgba(255,255,255,0.06)';
-}
-
-/** Простой бар график с анимацией */
+/** Простой бар-график с анимацией (без кликабельных div) */
 function SimpleBarChart({ data }: { data: { labels: string[]; values: number[] } }) {
   const [mobile, setMobile] = useState(false);
   const [animated, setAnimated] = useState(false);
-  
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const check = () => setMobile(window.innerWidth <= 480);
@@ -576,28 +642,35 @@ function SimpleBarChart({ data }: { data: { labels: string[]; values: number[] }
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
   }, []);
-  
+
   useEffect(() => {
     setAnimated(false);
     const timer = setTimeout(() => setAnimated(true), 100);
     return () => clearTimeout(timer);
   }, [data]);
-  
-  const barW = mobile ? 32 : Math.max(20, Math.min(40, 400 / data.values.length));
+
+  const barW = mobile ? 32 : Math.max(20, Math.min(40, 400 / Math.max(1, data.values.length)));
 
   return (
     <div>
-      <div style={{
-        overflowX: mobile ? 'auto' : 'visible',
-        overflowY: 'hidden',
-        msOverflowStyle: 'none',
-        scrollbarWidth: 'none',
-      }}>
-        <div style={{
-          display: 'flex', alignItems: 'flex-end', gap: mobile ? 3 : 2,
-          height: 100, paddingTop: 8,
-          minWidth: mobile ? data.values.length * (barW + 3) : undefined,
-        }}>
+      <div
+        style={{
+          overflowX: mobile ? 'auto' : 'visible',
+          overflowY: 'hidden',
+          msOverflowStyle: 'none',
+          scrollbarWidth: 'none',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-end',
+            gap: mobile ? 3 : 2,
+            height: 100,
+            paddingTop: 8,
+            minWidth: mobile ? data.values.length * (barW + 3) : undefined,
+          }}
+        >
           {data.values.map((v, i) => {
             const h = animated ? (v / 10) * 90 : 0;
             return (
@@ -607,43 +680,74 @@ function SimpleBarChart({ data }: { data: { labels: string[]; values: number[] }
                 style={{
                   width: barW,
                   height: Math.max(h, 1),
-                  background: v >= 7 ? '#f44336' : v >= 4 ? '#ff9800' : v > 0 ? '#4caf50' : 'rgba(255,255,255,0.1)',
+                  background:
+                    v >= 7
+                      ? 'var(--sd-danger)'
+                      : v >= 4
+                        ? 'var(--sd-warn)'
+                        : v > 0
+                          ? 'var(--sd-green)'
+                          : 'var(--sd-track)',
                   borderRadius: '3px 3px 0 0',
                   transition: 'height 0.5s ease-out',
                   position: 'relative',
                   flexShrink: 0,
                 }}
               >
-                <span style={{
-                  position: 'absolute', top: -14, left: '50%', transform: 'translateX(-50%)',
-                  fontSize: mobile ? 10 : 9, color: '#94a3b8', whiteSpace: 'nowrap',
-                  opacity: animated ? 1 : 0,
-                  transition: 'opacity 0.3s 0.2s',
-                }}>
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: -14,
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    fontSize: mobile ? 10 : 9,
+                    color: 'var(--sd-text-dim)',
+                    whiteSpace: 'nowrap',
+                    opacity: animated ? 1 : 0,
+                    transition: 'opacity 0.3s 0.2s',
+                  }}
+                >
                   {v}
                 </span>
               </div>
             );
           })}
         </div>
-        {/* X-axis labels */}
-        <div style={{
-          display: 'flex', gap: mobile ? 3 : 2,
-          minWidth: mobile ? data.values.length * (barW + 3) : undefined,
-        }}>
+        <div
+          style={{
+            display: 'flex',
+            gap: mobile ? 3 : 2,
+            minWidth: mobile ? data.values.length * (barW + 3) : undefined,
+          }}
+        >
           {data.labels.map((l, i) => (
-            <div key={i} style={{
-              width: barW, textAlign: 'center', fontSize: mobile ? 10 : 9,
-              color: '#64748b', flexShrink: 0,
-            }}>{l}</div>
+            <div
+              key={i}
+              style={{
+                width: barW,
+                textAlign: 'center',
+                fontSize: mobile ? 10 : 9,
+                color: 'var(--sd-text-dim)',
+                flexShrink: 0,
+              }}
+            >
+              {l}
+            </div>
           ))}
         </div>
       </div>
-      {/* Legend */}
-      <div style={{ display: 'flex', gap: 12, marginTop: 8, fontSize: 10, color: '#94a3b8' }}>
-        <span><span style={{ color: '#4caf50' }}>●</span> 1-3 легко</span>
-        <span><span style={{ color: '#ff9800' }}>●</span> 4-6 средне</span>
-        <span><span style={{ color: '#f44336' }}>●</span> 7-10 тяжело</span>
+      <div
+        style={{ display: 'flex', gap: 12, marginTop: 8, fontSize: 10, color: 'var(--sd-text-dim)', flexWrap: 'wrap' }}
+      >
+        <span>
+          <span style={{ color: 'var(--sd-green)' }}>●</span> {L('1-3 легко')}
+        </span>
+        <span>
+          <span style={{ color: 'var(--sd-warn)' }}>●</span> {L('4-6 средне')}
+        </span>
+        <span>
+          <span style={{ color: 'var(--sd-danger)' }}>●</span> {L('7-10 тяжело')}
+        </span>
       </div>
     </div>
   );

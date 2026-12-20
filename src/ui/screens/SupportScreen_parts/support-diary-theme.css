@@ -1,0 +1,135 @@
+/* ═══════════════════════════════════════════════════════════════════
+ * R10 (F-13, 21.12.2026). ТОКЕНЫ ТЕМ ДНЕВНИКА ПОДДЕРЖКИ БАД.
+ * Inline-цвета SupportDiaryView / SupplementComplianceCard / ComplaintsTab
+ * переведены на var(--sd-*); темы: тёмная (база) / light (web data-theme
+ * и APK data-apk-theme) / amoled (APK). Контраст текста к поверхности ≥ AA.
+ * ═══════════════════════════════════════════════════════════════════ */
+.support-screen .sup-diary,
+.support-screen .sup-compliance,
+.support-screen .sup-complaints {
+  --sd-text: #ffffff;
+  --sd-text-strong: #ffffff;
+  --sd-text-soft: rgba(255, 255, 255, 0.86);
+  --sd-text-mid: rgba(255, 255, 255, 0.72);
+  --sd-text-dim: rgba(255, 255, 255, 0.56);
+  --sd-text-faint: rgba(255, 255, 255, 0.42);
+  --sd-text-ghost: rgba(255, 255, 255, 0.26);
+  --sd-card: rgba(24, 24, 27, 0.42);
+  --sd-card-strong: rgba(24, 24, 27, 0.62);
+  --sd-card-soft: rgba(255, 255, 255, 0.04);
+  --sd-card-hover: rgba(255, 255, 255, 0.07);
+  --sd-sheet: #18181b;
+  --sd-border: rgba(255, 255, 255, 0.12);
+  --sd-border-soft: rgba(255, 255, 255, 0.07);
+  --sd-border-strong: rgba(255, 255, 255, 0.18);
+  --sd-input-bg: rgba(0, 0, 0, 0.24);
+  --sd-overlay: rgba(0, 0, 0, 0.85);
+  --sd-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+  --sd-accent: #00e68a;
+  --sd-accent-soft: rgba(0, 230, 138, 0.1);
+  --sd-accent-border: rgba(0, 230, 138, 0.25);
+  --sd-on-accent: #000000;
+  --sd-accent-grad: linear-gradient(135deg, #00e68a, #00c771);
+  --sd-danger: #ef4444;
+  --sd-danger-soft: rgba(239, 68, 68, 0.08);
+  --sd-danger-border: rgba(239, 68, 68, 0.22);
+  --sd-warn: #f59e0b;
+  --sd-warn-soft: rgba(245, 158, 11, 0.12);
+  --sd-info: #3b82f6;
+  --sd-info-soft: rgba(59, 130, 246, 0.1);
+  --sd-info-border: rgba(59, 130, 246, 0.25);
+  --sd-purple: #a78bfa;
+  --sd-purple-soft: rgba(139, 92, 246, 0.1);
+  --sd-purple-border: rgba(139, 92, 246, 0.3);
+  --sd-green: #22c55e;
+  --sd-orange: #f97316;
+  --sd-track: rgba(255, 255, 255, 0.08);
+  --sd-tint: rgba(255, 255, 255, 0.03);
+  --sd-placeholder: rgba(255, 255, 255, 0.55);
+  --sd-on-chart: #08110d;
+}
+[data-theme='light'] .support-screen .sup-diary,
+[data-theme='light'] .support-screen .sup-compliance,
+[data-theme='light'] .support-screen .sup-complaints,
+html.app-native[data-apk-theme='light'] .support-screen .sup-diary,
+html.app-native[data-apk-theme='light'] .support-screen .sup-compliance,
+html.app-native[data-apk-theme='light'] .support-screen .sup-complaints {
+  --sd-text: #1d1d1f;
+  --sd-text-strong: #1d1d1f;
+  --sd-text-soft: rgba(29, 29, 31, 0.88);
+  --sd-text-mid: rgba(29, 29, 31, 0.74);
+  --sd-text-dim: rgba(29, 29, 31, 0.6);
+  --sd-text-faint: rgba(29, 29, 31, 0.48);
+  --sd-text-ghost: rgba(29, 29, 31, 0.32);
+  --sd-card: rgba(255, 255, 255, 0.86);
+  --sd-card-strong: #ffffff;
+  --sd-card-soft: rgba(255, 255, 255, 0.74);
+  --sd-card-hover: rgba(0, 0, 0, 0.04);
+  --sd-sheet: #ffffff;
+  --sd-border: rgba(60, 60, 67, 0.2);
+  --sd-border-soft: rgba(60, 60, 67, 0.13);
+  --sd-border-strong: rgba(60, 60, 67, 0.3);
+  --sd-input-bg: rgba(60, 60, 67, 0.06);
+  --sd-overlay: rgba(0, 0, 0, 0.5);
+  --sd-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  --sd-accent: #006b45;
+  --sd-accent-soft: rgba(0, 107, 69, 0.1);
+  --sd-accent-border: rgba(0, 107, 69, 0.32);
+  --sd-on-accent: #ffffff;
+  --sd-accent-grad: linear-gradient(135deg, #007a4f, #006b45);
+  --sd-danger: #c62828;
+  --sd-danger-soft: rgba(198, 40, 40, 0.08);
+  --sd-danger-border: rgba(198, 40, 40, 0.25);
+  --sd-warn: #b45309;
+  --sd-warn-soft: rgba(180, 83, 9, 0.1);
+  --sd-info: #1d4ed8;
+  --sd-info-soft: rgba(29, 78, 216, 0.08);
+  --sd-info-border: rgba(29, 78, 216, 0.25);
+  --sd-purple: #6d28d9;
+  --sd-purple-soft: rgba(109, 40, 217, 0.08);
+  --sd-purple-border: rgba(109, 40, 217, 0.25);
+  --sd-green: #15803d;
+  --sd-orange: #c2410c;
+  --sd-track: rgba(60, 60, 67, 0.14);
+  --sd-tint: rgba(0, 0, 0, 0.03);
+  --sd-placeholder: rgba(60, 60, 67, 0.55);
+  --sd-on-chart: #ffffff;
+}
+html.app-native[data-apk-theme='amoled'] .support-screen .sup-diary,
+html.app-native[data-apk-theme='amoled'] .support-screen .sup-compliance,
+html.app-native[data-apk-theme='amoled'] .support-screen .sup-complaints {
+  --sd-card: #0a0a0a;
+  --sd-card-strong: #101010;
+  --sd-card-soft: #121212;
+  --sd-sheet: #000000;
+  --sd-border: #2a2a2a;
+  --sd-border-soft: #1d1d1d;
+  --sd-border-strong: #3a3a3a;
+  --sd-input-bg: #0d0d0d;
+  --sd-tint: #0f0f0f;
+}
+/* 27.4 dark-градиенты заменены на токены: в light/amoled поверхность читаема */
+[data-theme='light'] .support-screen.support-root .sup-diary > div[style*='border-radius: 14'],
+html.app-native[data-apk-theme='light'] .support-screen.support-root .sup-diary > div[style*='border-radius: 14'] {
+  background: var(--sd-card) !important;
+  border: 1px solid var(--sd-border-soft) !important;
+  box-shadow: var(--sd-shadow) !important;
+}
+[data-theme='light'] .support-screen.support-root .sup-diary [style*='cursor: pointer'][style*='border-radius: 12'],
+html.app-native[data-apk-theme='light']
+  .support-screen.support-root
+  .sup-diary
+  [style*='cursor: pointer'][style*='border-radius: 12'] {
+  background: var(--sd-card) !important;
+  border: 1px solid var(--sd-border-soft) !important;
+  box-shadow: var(--sd-shadow) !important;
+}
+html.app-native[data-apk-theme='amoled'] .support-screen.support-root .sup-diary > div[style*='border-radius: 14'],
+html.app-native[data-apk-theme='amoled']
+  .support-screen.support-root
+  .sup-diary
+  [style*='cursor: pointer'][style*='border-radius: 12'] {
+  background: var(--sd-card) !important;
+  border: 1px solid var(--sd-border-soft) !important;
+  box-shadow: none !important;
+}

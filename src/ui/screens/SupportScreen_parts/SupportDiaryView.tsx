@@ -1,33 +1,78 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import './support-diary-theme.css';
+import { L, LF, getLocale, useLocale } from './support-diary-i18n';
 import { SUPPORT_CATALOG_DATA } from '../../../data/support-catalog-data';
 import { formatDoseFromMg } from '../../../data/dose-units';
 import '../../../data/support-catalog-init';
-import { getSubstanceName } from '../../../engines/stack-optimizer.engine';
 import { ComplaintsTab } from './ComplaintsTab';
 import { SupplementComplianceCard } from './SupplementComplianceCard';
 import { readDiaryMixes } from '../../../engines/training-plan-save.engine';
-import { ruCount, RU_DAYS } from '../../../engines/ru-plural';
 import { localIsoDate } from '../../../core/local-date';
+import { printHtmlApk } from '../../../core/apk-share';
+import { isNativeApp } from '../../../core/app-platform';
+import { intakeDoseUnits } from '../../../core/support-diary-units';
+import {
+  buildSupportWebPushJobs,
+  dismissSupportRemindersToday,
+  loadSupReminderSettings,
+  loadSupReminderState,
+  markSupReminderFired,
+  missedSupportReminders,
+  normalizeSupReminderTime,
+  saveSupReminderSettingsChecked,
+  saveSupReminderState,
+  syncSupportDiaryNativeReminders,
+  type MissedSupportReminder,
+  type NativeSupportScheduleResult,
+  type SupReminderSettings,
+  type SupReminderState,
+} from '../../../core/support-reminders';
+import { registerWebPushJobProvider } from '../../../core/web-push';
+import {
+  analyzeDiaryInsights,
+  analyzeWeekdayMisses,
+  buildDiaryCsv,
+  buildDiaryPrintHtml,
+  calcStreak,
+  calcWeekCompliance,
+  computeDayProgress,
+  csvCell,
+  lastNDays,
+  loadDiaryEntries,
+  mergeDiaryImports,
+  nextSupReminderDate,
+  parseDiaryCsv,
+  resolveNegativeId,
+  supReminderCountdown,
+  validateDiaryImport,
+  weeklyGoal,
+  type DiaryNegativeJournalLike,
+  type MoodLevel,
+  type SubstanceIntake,
+  type TimeSlot,
+} from './support-diary-logic';
+
+export { csvCell, validateDiaryImport, nextSupReminderDate, supReminderCountdown };
 
 const DIARY_KEY = 'he_support_diary';
+const HISTORY_PAGE = 20;
 
-// ── XSS escape helper ──
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
-}
-
-// ── Скачивание/шаринг файла: в АПК WebView anchor-download молча не
-// работает — там делимся через системный шит, везде иначе качаем как раньше.
+// ── XSS-safe скачивание/шаринг файла: в АПК anchor-download молча не работает,
+// поэтому сначала системный шит (Web Share), затем обычное скачивание.
 async function shareOrDownload(blob: Blob, filename: string): Promise<boolean> {
   try {
-    const nav = navigator as Navigator & { canShare?: (d?: { files?: File[] }) => boolean; share?: (d: { files: File[]; title?: string }) => Promise<void> };
+    const nav = navigator as Navigator & {
+      canShare?: (d?: { files?: File[] }) => boolean;
+      share?: (d: { files: File[]; title?: string }) => Promise<void>;
+    };
     const file = new File([blob], filename, { type: blob.type });
     if (nav.canShare && nav.share && nav.canShare({ files: [file] })) {
       await nav.share({ files: [file], title: filename });
       return true;
     }
-  } catch { /* ниже обычный даунлоад */ }
+  } catch {
+    /* ниже обычный даунлоад */
+  }
   try {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -38,7 +83,9 @@ async function shareOrDownload(blob: Blob, filename: string): Promise<boolean> {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     return true;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 // ── Локальная дата (timezone-safe) ──
@@ -50,33 +97,51 @@ function todayLocalStr(): string {
   return `${y}-${m}-${day}`;
 }
 
-// ── Журнал негативного опыта: хранится в he_autocalc_state.journal.negative ──
-interface NegEntry { substanceId: string; symptom: string; comment: string; }
+// ── Журнал негативного опыта: he_autocalc_state.journal.negative ──
+interface NegEntry {
+  substanceId: string;
+  symptom: string;
+  comment: string;
+  /** Локальная дата YYYY-MM-DD (необязательна — старые записи её не имеют). */
+  date?: string;
+}
+
 function loadNegJournal(): NegEntry[] {
   try {
     const raw = localStorage.getItem('he_autocalc_state');
     if (!raw) return [];
     const s = JSON.parse(raw);
     return Array.isArray(s?.journal?.negative) ? s.journal.negative : [];
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
+
 function saveNegJournal(list: NegEntry[]) {
   try {
     const raw = localStorage.getItem('he_autocalc_state');
-    const s = raw ? JSON.parse(raw) : {};
+    const parsed = raw ? JSON.parse(raw) : {};
+    const s = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     s.journal = { ...(s.journal || {}), negative: list };
     localStorage.setItem('he_autocalc_state', JSON.stringify(s));
-  } catch {}
+  } catch {
+    /* quota/private */
+  }
 }
 
 const NEG_SYMPTOMS = [
-  'Аллергия / сыпь', 'Тошнота', 'Головная боль', 'Бессонница',
-  'Повышение давления', 'Расстройство ЖКТ', 'Боль в суставах',
-  'Аритмия', 'Усталость / упадок сил', 'Приливы / потливость', 'Другое',
+  'Аллергия / сыпь',
+  'Тошнота',
+  'Головная боль',
+  'Бессонница',
+  'Повышение давления',
+  'Расстройство ЖКТ',
+  'Боль в суставах',
+  'Аритмия',
+  'Усталость / упадок сил',
+  'Приливы / потливость',
+  'Другое',
 ];
-
-type TimeSlot = 'morning' | 'afternoon' | 'evening' | 'night';
-type MoodLevel = 1 | 2 | 3 | 4 | 5;
 
 const TIME_SLOTS: { id: TimeSlot; label: string; icon: string }[] = [
   { id: 'morning', label: 'Утро', icon: '🌅' },
@@ -94,282 +159,329 @@ const MOOD_OPTIONS: { level: MoodLevel; icon: string; label: string }[] = [
 ];
 
 const SIDE_EFFECTS = [
-  'Тошнота', 'Головная боль', 'Головокружение', 'Сонливость',
-  'Бессонница', 'Сухость во рту', 'Диарея', 'Запор',
-  'Изжога', 'Вздутие', 'Сыпь', 'Усталость',
+  'Тошнота',
+  'Головная боль',
+  'Головокружение',
+  'Сонливость',
+  'Бессонница',
+  'Сухость во рту',
+  'Диарея',
+  'Запор',
+  'Изжога',
+  'Вздутие',
+  'Сыпь',
+  'Усталость',
 ];
 
-// ── Напоминания: честное планирование, пока приложение открыто ──
-// Раньше время ставилось, но ничего никогда не срабатывало (муляж).
-const SUP_REMINDER_KEY = 'he_sup_reminder_v1';
-interface SupReminderSettings { enabled: boolean; time: string; smartEnabled: boolean; smartTime: string; }
-const SUP_REMINDER_DEFAULT: SupReminderSettings = { enabled: false, time: '08:00', smartEnabled: false, smartTime: '08:00' };
-function loadSupReminder(): SupReminderSettings {
+function loadDiary(): ReturnType<typeof loadDiaryEntries> {
   try {
-    const raw = localStorage.getItem(SUP_REMINDER_KEY);
-    if (!raw) return { ...SUP_REMINDER_DEFAULT };
-    const s = JSON.parse(raw);
-    const t = (v: unknown, fb: string) => (typeof v === 'string' && /^\d{2}:\d{2}$/.test(v) ? v : fb);
-    return {
-      enabled: s?.enabled === true,
-      time: t(s?.time, '08:00'),
-      smartEnabled: s?.smartEnabled === true,
-      smartTime: t(s?.smartTime, '08:00'),
-    };
-  } catch { return { ...SUP_REMINDER_DEFAULT }; }
-}
-/** Ближайшая дата срабатывания для времени ЧЧ:ММ от момента now (сегодня, иначе завтра). */
-export function nextSupReminderDate(time: string, now: Date = new Date()): Date | null {
-  const m = /^(\d{2}):(\d{2})$/.exec(time || '');
-  if (!m) return null;
-  const hh = Number(m[1]); const mm = Number(m[2]);
-  if (hh > 23 || mm > 59) return null;
-  const d = new Date(now);
-  d.setHours(hh, mm, 0, 0);
-  if (d.getTime() <= now.getTime()) d.setDate(d.getDate() + 1);
-  return d;
-}
-/** Человеческий остаток до даты срабатывания. */
-export function supReminderCountdown(target: Date, now: Date = new Date()): string {
-  const mins = Math.max(0, Math.round((target.getTime() - now.getTime()) / 60000));
-  if (mins < 1) return 'меньше чем через минуту';
-  if (mins < 60) return `через ${mins} мин`;
-  const h = Math.floor(mins / 60); const mm = mins % 60;
-  const sameDay = target.getDate() === now.getDate()
-    && target.getMonth() === now.getMonth()
-    && target.getFullYear() === now.getFullYear();
-  const hh = String(target.getHours()).padStart(2, '0');
-  const mnt = String(target.getMinutes()).padStart(2, '0');
-  return `через ${h} ч${mm > 0 ? ` ${mm} мин` : ''} (${sameDay ? 'сегодня' : 'завтра'} в ${hh}:${mnt})`;
-}
-
-interface SubstanceIntake {
-  taken: boolean;
-  dose?: string;
-  timeSlot?: TimeSlot;
-  sideEffects?: string[];
-}
-
-interface DiaryEntry {
-  date: string;
-  substances: Record<string, SubstanceIntake>;
-  notes?: string;
-  complianceNotes?: string;
-  mood?: MoodLevel;
-  /** Приём тренировочных миксов/пресетов: mixId → фаза ('pre'|'intra'|'post') → принято */
-  mixIntake?: Record<string, Record<string, boolean>>;
-}
-
-function loadDiary(): DiaryEntry[] {
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(DIARY_KEY) || '[]');
-    if (!Array.isArray(parsed)) return [];
-    // Битые элементы (скаляры, записи без даты/веществ) — режем, иначе .find/.map роняют рендер.
-    return (parsed as DiaryEntry[]).filter(
-      (e) => !!e && typeof e === 'object' && typeof (e as DiaryEntry).date === 'string' && !!(e as DiaryEntry).substances && typeof (e as DiaryEntry).substances === 'object',
-    );
+    return loadDiaryEntries(localStorage.getItem(DIARY_KEY));
   } catch {
     return [];
   }
 }
 
-function loadToday(): DiaryEntry | null {
-  const diary = loadDiary();
-  const todayStr = todayLocalStr();
-  return diary.find(d => d.date === todayStr) || null;
-}
-
-function saveDiary(entries: DiaryEntry[]) {
-  try { localStorage.setItem(DIARY_KEY, JSON.stringify(entries)); } catch {}
-}
-
-function todayStr(): string {
-  return todayLocalStr();
-}
-
-/** Ячейка CSV по RFC 4180: запятые/кавычки/переносы в заметках не рвут структуру. */
-export function csvCell(v: unknown): string {
-  const s = String(v ?? '');
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-/** Валидация импорта дневника: массив или {entries}, только корректные записи. */
-export function validateDiaryImport(parsed: unknown): DiaryEntry[] {
-  const list: unknown = Array.isArray(parsed)
-    ? parsed
-    : (parsed as { entries?: unknown } | null)?.entries;
-  if (!Array.isArray(list)) return [];
-  return (list as DiaryEntry[]).filter(e =>
-    !!e && typeof (e as DiaryEntry).date === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test((e as DiaryEntry).date) &&
-    !!(e as DiaryEntry).substances && typeof (e as DiaryEntry).substances === 'object'
-  );
+/** Честная запись: true только если хранилище реально приняло ровно записанное. */
+function saveDiary(entries: ReturnType<typeof loadDiaryEntries>): boolean {
+  try {
+    const raw = JSON.stringify(entries);
+    localStorage.setItem(DIARY_KEY, raw);
+    if (typeof localStorage.getItem === 'function') {
+      const back = localStorage.getItem(DIARY_KEY);
+      if (back !== null && back !== raw) throw new Error('diary write mismatch');
+    }
+    return true;
+  } catch {
+    const notify = () => {
+      try {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+          window.dispatchEvent(new CustomEvent('he-support-diary-save-failed'));
+        }
+      } catch {
+        /* ignore */
+      }
+    };
+    // Событие отправляем после текущего рендера: saveDiary вызывается из
+    // updater'ов setEntries, и синхронный setState в обработчике был бы
+    // проигнорирован React как обновление во время рендера.
+    try {
+      if (typeof queueMicrotask === 'function') queueMicrotask(notify);
+      else setTimeout(notify, 0);
+    } catch {
+      notify();
+    }
+    return false;
+  }
 }
 
 function formatDate(dateStr: string): string {
-  const d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+  const d = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString(getLocale() === 'en' ? 'en-US' : 'ru-RU', { day: 'numeric', month: 'short' });
 }
 
 function dayOfWeek(dateStr: string): string {
-  const d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('ru-RU', { weekday: 'short' });
+  const d = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(getLocale() === 'en' ? 'en-US' : 'ru-RU', { weekday: 'short' });
 }
 
 function dayName(dateStr: string): string {
-  const d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('ru-RU', { weekday: 'long' });
-}
-
-function dateToLocalStr(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function getLastNDays(n: number): string[] {
-  const days: string[] = [];
-  const today = new Date();
-  for (let i = 0; i < n; i++) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    days.push(dateToLocalStr(d));
-  }
-  return days;
-}
-
-function calcStreak(entries: DiaryEntry[], today: string): number {
-  let streak = 0;
-  const d = new Date(today + 'T00:00:00');
-  for (let i = 0; ; i++) {
-    const dateStr = dateToLocalStr(new Date(d.getTime() - i * 86400000));
-    const entry = entries.find(e => e.date === dateStr);
-    if (!entry) break;
-    const taken = Object.values(entry.substances).filter(s => s.taken).length;
-    if (taken === 0) break;
-    streak++;
-  }
-  return streak;
-}
-
-function calcWeekCompliance(entries: DiaryEntry[], planSubs: string[]): number {
-  const last7 = getLastNDays(7);
-  let total = 0;
-  let taken = 0;
-  for (const dateStr of last7) {
-    const entry = entries.find(e => e.date === dateStr);
-    if (!entry) continue;
-    const subs = planSubs.length > 0 ? planSubs : Object.keys(entry.substances);
-    for (const subId of subs) {
-      total++;
-      if (entry.substances[subId]?.taken) taken++;
-    }
-  }
-  if (total === 0) return 0;
-  return Math.round((taken / total) * 100);
+  const d = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(getLocale() === 'en' ? 'en-US' : 'ru-RU', { weekday: 'long' });
 }
 
 /** SVG круглый прогресс-бар */
 function CircularGauge({ pct, size = 84, stroke = 7 }: { pct: number; size?: number; stroke?: number }) {
+  const safePct = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0));
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
-  const offset = circ - (pct / 100) * circ;
-  const color = pct >= 80 ? '#00e68a' : pct >= 50 ? '#f59e0b' : '#ef4444';
+  const offset = circ - (safePct / 100) * circ;
+  const color = safePct >= 80 ? 'var(--sd-accent)' : safePct >= 50 ? 'var(--sd-warn)' : 'var(--sd-danger)';
   return (
-    <svg width={size} height={size} style={{ display: 'block', flexShrink: 0 }}>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={stroke} />
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke}
-        strokeDasharray={circ} strokeDashoffset={offset} strokeLinecap="round"
-        transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ transition: 'stroke-dashoffset 0.4s' }} />
-      <text x="50%" y="50%" textAnchor="middle" dominantBaseline="central" fill={color}
-        fontSize={size * 0.22} fontWeight={800}>{pct}%</text>
+    <svg width={size} height={size} style={{ display: 'block', flexShrink: 0 }} role="img" aria-label={`${safePct}%`}>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--sd-track)" strokeWidth={stroke} />
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={r}
+        fill="none"
+        stroke={color}
+        strokeWidth={stroke}
+        strokeDasharray={circ}
+        strokeDashoffset={offset}
+        strokeLinecap="round"
+        transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        style={{ transition: 'stroke-dashoffset 0.4s' }}
+      />
+      <text
+        x="50%"
+        y="50%"
+        textAnchor="middle"
+        dominantBaseline="central"
+        fill={color}
+        fontSize={size * 0.22}
+        fontWeight={800}
+      >
+        {safePct}%
+      </text>
     </svg>
   );
 }
 
-// ─── Общие стили (Apple-like frosted glass) ───
+// ─── Общие стили (токены --sd-* из support-design.css; dark/light/amoled) ───
 const sx = {
   card: {
-    background: 'rgba(24,24,27,0.15)', borderRadius: 14, padding: '12px 14px',
-    border: '1px solid rgba(255,255,255,0.04)',
+    background: 'var(--sd-card)',
+    borderRadius: 14,
+    padding: '12px 14px',
+    border: '1px solid var(--sd-border-soft)',
   } as React.CSSProperties,
   sectionTitle: {
-    fontSize: 10, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase',
-    color: 'rgba(255,255,255,0.4)', marginBottom: 8,
+    fontSize: 10,
+    fontWeight: 700,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: 'var(--sd-text-faint)',
+    marginBottom: 8,
   } as React.CSSProperties,
   pill: (active: boolean): React.CSSProperties => ({
-    padding: '8px 14px', borderRadius: 20, fontSize: 10, fontWeight: 700, whiteSpace: 'nowrap',
-    cursor: 'pointer', flexShrink: 0, fontFamily: 'inherit', minHeight: 38,
-    background: active ? 'rgba(0,230,138,0.1)' : 'var(--bg-secondary, rgba(255,255,255,0.04))',
-    color: active ? '#00e68a' : 'var(--text-dim, rgba(255,255,255,0.4))',
-    border: active ? '1px solid rgba(0,230,138,0.25)' : '1px solid var(--border, rgba(255,255,255,0.08))',
+    padding: '8px 14px',
+    borderRadius: 20,
+    fontSize: 10,
+    fontWeight: 700,
+    whiteSpace: 'nowrap',
+    cursor: 'pointer',
+    flexShrink: 0,
+    fontFamily: 'inherit',
+    minHeight: 44,
+    background: active ? 'var(--sd-accent-soft)' : 'var(--sd-card-soft)',
+    color: active ? 'var(--sd-accent)' : 'var(--sd-text-dim)',
+    border: active ? '1px solid var(--sd-accent-border)' : '1px solid var(--sd-border)',
   }),
   input: {
-    width: '100%', padding: '10px 12px', borderRadius: 10,
-    border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(0,0,0,0.2)',
-    color: '#fff', fontSize: 12, boxSizing: 'border-box', fontFamily: 'inherit',
+    width: '100%',
+    padding: '10px 12px',
+    borderRadius: 10,
+    border: '1px solid var(--sd-border)',
+    background: 'var(--sd-input-bg)',
+    color: 'var(--sd-text-strong)',
+    fontSize: 12,
+    boxSizing: 'border-box',
+    fontFamily: 'inherit',
   } as React.CSSProperties,
   accentBtn: {
-    padding: '12px 0', borderRadius: 12, border: 'none', cursor: 'pointer',
-    background: 'linear-gradient(135deg, #00e68a, #00c771)', color: '#000',
-    fontWeight: 700, fontSize: 13, fontFamily: 'inherit', width: '100%', minHeight: 48,
+    padding: '12px 0',
+    borderRadius: 12,
+    border: 'none',
+    cursor: 'pointer',
+    background: 'var(--sd-accent-grad)',
+    color: 'var(--sd-on-accent)',
+    fontWeight: 700,
+    fontSize: 13,
+    fontFamily: 'inherit',
+    width: '100%',
+    minHeight: 48,
+  } as React.CSSProperties,
+  textarea: {
+    width: '100%',
+    minHeight: 50,
+    padding: 8,
+    borderRadius: 8,
+    border: '1px solid var(--sd-border)',
+    background: 'var(--sd-input-bg)',
+    color: 'var(--sd-text-strong)',
+    fontSize: 11,
+    resize: 'vertical',
+    boxSizing: 'border-box',
+    fontFamily: 'inherit',
+  } as React.CSSProperties,
+  smallBtn: {
+    padding: '8px 12px',
+    borderRadius: 10,
+    border: '1px solid var(--sd-border)',
+    background: 'var(--sd-card-soft)',
+    color: 'var(--sd-text-soft)',
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+    fontSize: 11,
+    fontWeight: 600,
+    minHeight: 44,
   } as React.CSSProperties,
 };
 
-const ACCENT = '#00e68a';
 const overlay: React.CSSProperties = {
-  position: 'fixed', inset: 0, zIndex: 300, display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
-  background: 'rgba(0,0,0,0.85)',
+  position: 'fixed',
+  inset: 0,
+  zIndex: 300,
+  display: 'flex',
+  alignItems: 'flex-end',
+  justifyContent: 'center',
+  background: 'var(--sd-overlay)',
 };
 const sheetStyle: React.CSSProperties = {
-  width: '100%', maxWidth: 460, maxHeight: '85vh', overflowY: 'auto',
-  borderRadius: '18px 18px 0 0', background: '#18181b', border: '1px solid rgba(255,255,255,0.1)',
+  width: '100%',
+  maxWidth: 460,
+  maxHeight: '85vh',
+  overflowY: 'auto',
+  borderRadius: '18px 18px 0 0',
+  background: 'var(--sd-sheet)',
+  border: '1px solid var(--sd-border)',
 };
 const sheetPad = { padding: '16px 16px 28px' } as React.CSSProperties;
-const sheetTitle = { fontSize: 15, fontWeight: 700, color: ACCENT, marginBottom: 12 } as React.CSSProperties;
+const sheetTitle = {
+  fontSize: 15,
+  fontWeight: 700,
+  color: 'var(--sd-accent)',
+  marginBottom: 12,
+} as React.CSSProperties;
 
 // ── Модалка выбора вещества из каталога ──
 function AddSubstanceModal({ onPick, onClose }: { onPick: (id: string, name: string) => void; onClose: () => void }) {
   const [q, setQ] = useState('');
   const [custom, setCustom] = useState('');
-  const options = useMemo(() => Object.entries(SUPPORT_CATALOG_DATA).map(([id, e]) => ({
-    id, name: (e.nameRu || e.name || id) as string,
-  })).sort((a, b) => a.name.localeCompare(b.name, 'ru')), []);
+  const options = useMemo(
+    () =>
+      Object.entries(SUPPORT_CATALOG_DATA)
+        .map(([id, e]) => ({
+          id,
+          name: (e.nameRu || e.name || id) as string,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'ru')),
+    [],
+  );
   const filtered = q
-    ? options.filter(o => o.name.toLowerCase().includes(q.toLowerCase()) || o.id.toLowerCase().includes(q.toLowerCase()))
+    ? options.filter(
+        (o) => o.name.toLowerCase().includes(q.toLowerCase()) || o.id.toLowerCase().includes(q.toLowerCase()),
+      )
     : options;
   return (
     <div style={overlay} onClick={onClose}>
-      <div onClick={e => e.stopPropagation()} style={sheetStyle}>
-        <div style={{ height: 3, width: 36, background: 'rgba(255,255,255,0.2)', borderRadius: 3, margin: '0 auto 12px' }} />
+      <div onClick={(e) => e.stopPropagation()} style={sheetStyle} role="dialog" aria-label={L('Добавить вещество')}>
+        <div
+          style={{
+            height: 3,
+            width: 36,
+            background: 'var(--sd-border)',
+            borderRadius: 3,
+            margin: '0 auto 12px',
+          }}
+        />
         <div style={sheetPad}>
-          <div style={sheetTitle}>➕ Добавить вещество</div>
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 Поиск по каталогу БАД…"
-            style={{ ...sx.input, marginBottom: 8 }} autoFocus />
-          {/* Кастомное вещество */}
+          <div style={sheetTitle}>{L('➕ Добавить вещество')}</div>
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={L('🔍 Поиск по каталогу БАД…')}
+            style={{ ...sx.input, marginBottom: 8 }}
+            autoFocus
+          />
           <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-            <input value={custom} onChange={e => setCustom(e.target.value)} placeholder="Своё название…"
-              style={{ ...sx.input, flex: 1 }} />
-            <button disabled={!custom.trim()} onClick={() => custom.trim() && onPick(`custom_${custom.trim()}`, custom.trim())}
-              style={{ padding: '10px 14px', borderRadius: 10, border: 'none', cursor: 'pointer',
-                background: custom.trim() ? ACCENT : 'rgba(255,255,255,0.08)', color: custom.trim() ? '#000' : 'rgba(255,255,255,0.4)',
-                fontWeight: 700, fontSize: 12, fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+            <input
+              value={custom}
+              onChange={(e) => setCustom(e.target.value)}
+              placeholder={L('Своё название…')}
+              style={{ ...sx.input, flex: 1 }}
+            />
+            <button
+              type="button"
+              disabled={!custom.trim()}
+              onClick={() => custom.trim() && onPick(`custom_${custom.trim()}`, custom.trim())}
+              style={{
+                padding: '10px 14px',
+                borderRadius: 10,
+                border: 'none',
+                cursor: custom.trim() ? 'pointer' : 'not-allowed',
+                background: custom.trim() ? 'var(--sd-accent)' : 'var(--sd-card-hover)',
+                color: custom.trim() ? 'var(--sd-on-accent)' : 'var(--sd-text-dim)',
+                fontWeight: 700,
+                fontSize: 12,
+                fontFamily: 'inherit',
+                whiteSpace: 'nowrap',
+                minWidth: 44,
+                minHeight: 44,
+              }}
+            >
               ＋
             </button>
           </div>
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)', marginBottom: 6 }}>Или выберите из каталога ({filtered.length})</div>
+          <div style={{ fontSize: 10, color: 'var(--sd-text-faint)', marginBottom: 6 }}>
+            {L('Или выберите из каталога (')}
+            {filtered.length})
+          </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {filtered.slice(0, 200).map(o => (
-              <button key={o.id} onClick={() => onPick(o.id, o.name)}
-                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%',
-                  padding: '11px 12px', borderRadius: 10, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
-                  background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.85)', fontSize: 12 }}>
+            {filtered.slice(0, 200).map((o) => (
+              <button
+                type="button"
+                key={o.id}
+                onClick={() => onPick(o.id, o.name)}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  width: '100%',
+                  padding: '11px 12px',
+                  borderRadius: 10,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  fontFamily: 'inherit',
+                  background: 'var(--sd-card-soft)',
+                  border: '1px solid var(--sd-border-soft)',
+                  color: 'var(--sd-text-soft)',
+                  fontSize: 12,
+                  minHeight: 44,
+                }}
+              >
                 <span>{o.name}</span>
-                <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.25)' }}>{o.id}</span>
+                <span style={{ fontSize: 8, color: 'var(--sd-text-ghost)' }}>{o.id}</span>
               </button>
             ))}
-            {filtered.length === 0 && <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', textAlign: 'center', padding: 16 }}>Ничего не найдено</div>}
+            {filtered.length === 0 && (
+              <div style={{ fontSize: 11, color: 'var(--sd-text-dim)', textAlign: 'center', padding: 16 }}>
+                {L('Ничего не найдено')}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -377,120 +489,301 @@ function AddSubstanceModal({ onPick, onClose }: { onPick: (id: string, name: str
   );
 }
 
-// ── Журнал негативного опыта (переоформлен) ──
+// ── Журнал негативного опыта ──
 function NegativeJournalCard() {
   const [list, setList] = useState<NegEntry[]>(loadNegJournal);
   const [open, setOpen] = useState(false);
   const [subQ, setSubQ] = useState('');
-  const [subName, setSubName] = useState('');
+  const [pickedId, setPickedId] = useState('');
+  const [manualName, setManualName] = useState('');
   const [symptom, setSymptom] = useState(NEG_SYMPTOMS[0]);
   const [comment, setComment] = useState('');
+  const [filter, setFilter] = useState('');
 
-  const catalog = useMemo(() => Object.entries(SUPPORT_CATALOG_DATA).map(([id, e]) => ({
-    id, name: (e.nameRu || e.name || id) as string,
-  })).sort((a, b) => a.name.localeCompare(b.name, 'ru')), []);
+  const catalog = useMemo(
+    () =>
+      Object.entries(SUPPORT_CATALOG_DATA)
+        .map(([id, e]) => ({
+          id,
+          name: (e.nameRu || e.name || id) as string,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'ru')),
+    [],
+  );
   const suggestions = subQ
-    ? catalog.filter(o => o.name.toLowerCase().includes(subQ.toLowerCase()) || o.id.toLowerCase().includes(subQ.toLowerCase())).slice(0, 12)
+    ? catalog
+        .filter(
+          (o) => o.name.toLowerCase().includes(subQ.toLowerCase()) || o.id.toLowerCase().includes(subQ.toLowerCase()),
+        )
+        .slice(0, 12)
     : [];
 
-  const reset = () => { setSubName(''); setSubQ(''); setSymptom(NEG_SYMPTOMS[0]); setComment(''); };
-  const add = (id: string, name: string) => {
-    const next = [...list, { substanceId: id, symptom, comment: comment.trim() }];
-    setList(next); saveNegJournal(next);
-    reset(); setOpen(false);
-  };
-  const remove = (i: number) => {
-    const next = list.filter((_, j) => j !== i);
-    setList(next); saveNegJournal(next);
-  };
   const resolveName = (id: string) => {
-    if (id.startsWith('custom_')) return id.replace('custom_', '');
-    const c = catalog.find(o => o.id === id);
+    if (id.startsWith('custom_')) return id.slice('custom_'.length);
+    const c = catalog.find((o) => o.id === id);
     return c ? c.name : id;
   };
 
-  return (
-    <div style={{ ...sx.card, border: '1px solid rgba(239,68,68,0.2)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: '#ef4444' }}>📕 Журнал негативного опыта</div>
-        <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)' }}>{list.length}</span>
-      </div>
-      <div style={{ fontSize: 8, color: 'var(--text-dim)', marginBottom: 8, marginTop: 2 }}>
-        Вещества с негативной реакцией. Автоматически исключаются из подбора поддержки.
-      </div>
+  const reset = () => {
+    setPickedId('');
+    setManualName('');
+    setSubQ('');
+    setSymptom(NEG_SYMPTOMS[0]);
+    setComment('');
+  };
+  const canSave = !!pickedId || manualName.trim().length > 0;
+  const saveEntry = () => {
+    if (!canSave) return;
+    const rawInput = pickedId || manualName.trim();
+    const id = pickedId ? pickedId : resolveNegativeId(rawInput, SUPPORT_CATALOG_DATA);
+    const next: NegEntry[] = [...list, { substanceId: id, symptom, comment: comment.trim(), date: todayLocalStr() }];
+    setList(next);
+    saveNegJournal(next);
+    reset();
+    setOpen(false);
+  };
+  const remove = (i: number) => {
+    const next = list.filter((_, j) => j !== i);
+    setList(next);
+    saveNegJournal(next);
+  };
 
-      {list.length === 0 && !open && (
-        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)', textAlign: 'center', padding: '8px 0' }}>Записей нет</div>
-      )}
+  const fNorm = filter.trim().toLowerCase().replace(/ё/g, L('е'));
+  const visible = list.filter((n) => {
+    if (!fNorm) return true;
+    const hay = `${resolveName(n.substanceId)} ${n.symptom} ${n.comment || ''} ${n.date || ''}`
+      .toLowerCase()
+      .replace(/ё/g, L('е'));
+    return hay.includes(fNorm);
+  });
+
+  return (
+    <div style={{ ...sx.card, border: '1px solid var(--sd-danger-border)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--sd-danger)' }}>
+          {L('📕 Журнал негативного опыта')}
+        </div>
+        <span style={{ fontSize: 10, color: 'var(--sd-text-faint)' }}>
+          {list.length}
+          {fNorm ? LF(' · найдено {n}', { n: visible.length }) : ''}
+        </span>
+      </div>
+      <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginBottom: 8, marginTop: 2 }}>
+        {L('Вещества с негативной реакцией. Автоматически исключаются из подбора поддержки.')}
+      </div>
 
       {list.length > 0 && (
+        <input
+          type="text"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder={L('🔍 Поиск по журналу…')}
+          aria-label={L('Поиск по журналу негативного опыта')}
+          style={{ ...sx.input, marginBottom: 8 }}
+        />
+      )}
+
+      {list.length === 0 && !open && (
+        <div style={{ fontSize: 10, color: 'var(--sd-text-faint)', textAlign: 'center', padding: '8px 0' }}>
+          {L('Записей нет')}
+        </div>
+      )}
+      {list.length > 0 && visible.length === 0 && (
+        <div style={{ fontSize: 10, color: 'var(--sd-text-faint)', textAlign: 'center', padding: '8px 0' }}>
+          {L('Ничего не найдено по фильтру')}
+        </div>
+      )}
+
+      {visible.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8 }}>
-          {list.map((n, i) => (
-            <div key={i} style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)', borderRadius: 10, padding: '8px 10px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: '#ef4444' }}>🚫 {resolveName(n.substanceId)}</div>
-                  <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.4)', marginTop: 1 }}>{n.symptom}</div>
+          {visible.map((n) => {
+            const idx = list.indexOf(n);
+            return (
+              <div
+                key={`${n.substanceId}-${n.date || ''}-${idx}`}
+                style={{
+                  background: 'var(--sd-danger-soft)',
+                  border: '1px solid var(--sd-danger-border)',
+                  borderRadius: 10,
+                  padding: '8px 10px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--sd-danger)' }}>
+                      🚫 {resolveName(n.substanceId)}
+                    </div>
+                    <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 1 }}>
+                      {n.symptom}
+                      {n.date ? ` · ${n.date}` : ''}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={LF('Удалить запись {name}', { name: resolveName(n.substanceId) })}
+                    onClick={() => remove(idx)}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--sd-danger)',
+                      cursor: 'pointer',
+                      fontSize: 14,
+                      padding: 4,
+                      minWidth: 44,
+                      minHeight: 44,
+                    }}
+                  >
+                    ✕
+                  </button>
                 </div>
-                <button onClick={() => remove(i)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: 14, padding: 4 }}>✕</button>
+                {n.comment && (
+                  <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 3, fontStyle: 'italic' }}>
+                    {n.comment}
+                  </div>
+                )}
               </div>
-              {n.comment && <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)', marginTop: 3, fontStyle: 'italic' }}>{n.comment}</div>}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
       {!open && (
-        <button onClick={() => setOpen(true)} style={{
-          width: '100%', padding: '10px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit',
-          border: '1px dashed rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.05)', color: '#ef4444', fontWeight: 700, fontSize: 11,
-        }}>+ Добавить негативный опыт</button>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          style={{
+            width: '100%',
+            padding: '10px',
+            borderRadius: 10,
+            cursor: 'pointer',
+            fontFamily: 'inherit',
+            border: '1px dashed var(--sd-danger-border)',
+            background: 'var(--sd-danger-soft)',
+            color: 'var(--sd-danger)',
+            fontWeight: 700,
+            fontSize: 11,
+            minHeight: 44,
+          }}
+        >
+          {L('+ Добавить негативный опыт')}
+        </button>
       )}
 
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>Вещество</div>
-          <input value={subQ} onChange={e => { setSubQ(e.target.value); setSubName(''); }} placeholder="🔍 Поиск в каталоге…"
-            style={{ ...sx.input }} autoFocus />
+          <div style={{ fontSize: 10, color: 'var(--sd-text-dim)' }}>{L('Вещество')}</div>
+          <input
+            value={subQ}
+            onChange={(e) => {
+              setSubQ(e.target.value);
+              setPickedId('');
+            }}
+            placeholder={L('🔍 Поиск в каталоге…')}
+            style={{ ...sx.input }}
+            autoFocus
+          />
           {suggestions.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxHeight: 96, overflowY: 'auto' }}>
-              {suggestions.map(o => (
-                <button key={o.id} onClick={() => { setSubName(o.id); setSubQ(o.name); }}
-                  style={{ padding: '5px 10px', borderRadius: 12, fontSize: 9, cursor: 'pointer', fontFamily: 'inherit', border: 'none',
-                    background: subName === o.id ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.05)',
-                    color: subName === o.id ? '#ef4444' : 'rgba(255,255,255,0.7)' }}>{o.name}</button>
+              {suggestions.map((o) => (
+                <button
+                  type="button"
+                  key={o.id}
+                  onClick={() => {
+                    setPickedId(o.id);
+                    setSubQ(o.name);
+                    setManualName('');
+                  }}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 12,
+                    fontSize: 10,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                    border: 'none',
+                    background: pickedId === o.id ? 'var(--sd-danger-border)' : 'var(--sd-card-soft)',
+                    color: pickedId === o.id ? 'var(--sd-danger)' : 'var(--sd-text-soft)',
+                    minHeight: 44,
+                  }}
+                >
+                  {o.name}
+                </button>
               ))}
             </div>
           )}
-          {!subName && (
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <input value={subQ} onChange={e => setSubName(e.target.value)} placeholder="или введите название вручную"
-                style={{ ...sx.input, flex: 1 }} />
-            </div>
-          )}
+          <input
+            value={pickedId ? resolveName(pickedId) : manualName}
+            onChange={(e) => {
+              setPickedId('');
+              setManualName(e.target.value);
+            }}
+            placeholder={L('или введите название вручную')}
+            aria-label={L('Название вещества вручную')}
+            style={{ ...sx.input, flex: 1 }}
+          />
 
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>Симптом реакции</div>
+          <div style={{ fontSize: 10, color: 'var(--sd-text-dim)' }}>{L('Симптом реакции')}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-            {NEG_SYMPTOMS.map(s => (
-              <button key={s} onClick={() => setSymptom(s)}
-                style={{ padding: '5px 10px', borderRadius: 12, fontSize: 9, cursor: 'pointer', fontFamily: 'inherit', border: 'none',
-                  background: symptom === s ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.05)',
-                  color: symptom === s ? '#ef4444' : 'rgba(255,255,255,0.6)', fontWeight: symptom === s ? 700 : 400 }}>{s}</button>
+            {NEG_SYMPTOMS.map((s) => (
+              <button
+                type="button"
+                key={s}
+                onClick={() => setSymptom(s)}
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 12,
+                  fontSize: 10,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  border: 'none',
+                  background: symptom === s ? 'var(--sd-danger-border)' : 'var(--sd-card-soft)',
+                  color: symptom === s ? 'var(--sd-danger)' : 'var(--sd-text-mid)',
+                  fontWeight: symptom === s ? 700 : 400,
+                  minHeight: 44,
+                }}
+              >
+                {L(s)}
+              </button>
             ))}
           </div>
 
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>Комментарий (необязательно)</div>
-          <textarea value={comment} onChange={e => setComment(e.target.value)} placeholder="Опишите реакцию, дозировку, длительность…"
-            style={{ width: '100%', minHeight: 50, padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(0,0,0,0.15)', color: '#fff', fontSize: 10, resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit' }} />
+          <div style={{ fontSize: 10, color: 'var(--sd-text-dim)' }}>{L('Комментарий (необязательно)')}</div>
+          <textarea
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder={L('Опишите реакцию, дозировку, длительность…')}
+            style={sx.textarea}
+          />
 
           <div style={{ display: 'flex', gap: 6 }}>
-            <button disabled={!subName.trim()} onClick={() => subName.trim() && add(subName.trim(), resolveName(subName.trim()))}
-              style={{ flex: 1, padding: '10px', borderRadius: 10, border: 'none', cursor: 'pointer',
-                background: subName.trim() ? 'linear-gradient(135deg,#ef4444,#dc2626)' : 'rgba(255,255,255,0.08)', color: '#fff', fontWeight: 700, fontSize: 11, fontFamily: 'inherit' }}>
-              🚫 Сохранить
+            <button
+              type="button"
+              disabled={!canSave}
+              onClick={saveEntry}
+              style={{
+                flex: 1,
+                padding: '10px',
+                borderRadius: 10,
+                border: 'none',
+                cursor: canSave ? 'pointer' : 'not-allowed',
+                background: canSave ? 'var(--sd-danger)' : 'var(--sd-card-hover)',
+                color: 'var(--sd-on-chart)',
+                fontWeight: 700,
+                fontSize: 11,
+                fontFamily: 'inherit',
+                minHeight: 44,
+              }}
+            >
+              {L('🚫 Сохранить')}
             </button>
-            <button onClick={() => { reset(); setOpen(false); }} style={{ padding: '10px 14px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.6)', fontSize: 11 }}>
-              Отмена
+            <button
+              type="button"
+              onClick={() => {
+                reset();
+                setOpen(false);
+              }}
+              style={sx.smallBtn}
+            >
+              {L('Отмена')}
             </button>
           </div>
         </div>
@@ -499,53 +792,273 @@ function NegativeJournalCard() {
   );
 }
 
-export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?: () => void }> = ({ s, onOpenSolver }) => {
+function MiniStat({ label, value, color }: { label: string; value: string; color: string }) {
+  return (
+    <div
+      style={{
+        background: 'var(--sd-card-soft)',
+        borderRadius: 12,
+        padding: '10px 6px',
+        textAlign: 'center',
+        borderLeft: `3px solid ${color}`,
+      }}
+    >
+      <div style={{ fontSize: 18, fontWeight: 700, color }}>{value}</div>
+      <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 2 }}>{label}</div>
+    </div>
+  );
+}
+
+function PastDayEditor({
+  entry,
+  dateStr,
+  planSubs,
+  getName,
+  onSave,
+  onCancel,
+}: {
+  entry: ReturnType<typeof loadDiaryEntries>[number];
+  dateStr: string;
+  planSubs?: string[];
+  getName: (id: string) => string;
+  onSave: (
+    notes: string,
+    mood: MoodLevel | undefined,
+    subs: Record<string, SubstanceIntake>,
+    complianceNotes: string,
+  ) => void;
+  onCancel: () => void;
+}) {
+  const [notes, setNotes] = useState(entry?.notes || '');
+  const [complianceNotes, setComplianceNotes] = useState(entry?.complianceNotes || '');
+  const [mood, setMood] = useState<MoodLevel | undefined>(entry?.mood);
+  const [subs, setSubs] = useState<Record<string, SubstanceIntake>>(() => {
+    const base: Record<string, SubstanceIntake> = { ...(entry?.substances || {}) };
+    for (const id of planSubs || []) {
+      if (!base[id]) base[id] = { taken: false };
+    }
+    return base;
+  });
+
+  const toggleSub = (id: string) => {
+    setSubs((prev) => {
+      const cur = prev[id] || { taken: false };
+      const nextTaken = !(cur.taken || false);
+      if (cur.doses && cur.doses.length > 0) {
+        return {
+          ...prev,
+          [id]: { ...cur, taken: nextTaken, doses: cur.doses.map((d) => ({ ...d, taken: nextTaken })) },
+        };
+      }
+      return { ...prev, [id]: { ...cur, taken: nextTaken } };
+    });
+  };
+
+  return (
+    <div
+      style={{ padding: 14, borderRadius: 12, background: 'var(--sd-card)', border: '1px solid var(--sd-border-soft)' }}
+    >
+      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--sd-text-strong)', marginBottom: 8 }}>
+        {L('✎ Редактирование:')} {dateStr}
+      </div>
+      <div style={{ fontSize: 10, color: 'var(--sd-text-dim)', marginBottom: 3 }}>{L('Настроение')}</div>
+      <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
+        {MOOD_OPTIONS.map((m) => (
+          <button
+            type="button"
+            key={m.level}
+            aria-label={L(m.label)}
+            aria-pressed={mood === m.level}
+            onClick={() => setMood((cur) => (cur === m.level ? undefined : m.level))}
+            style={{
+              flex: 1,
+              padding: '6px 0',
+              borderRadius: 8,
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+              border: mood === m.level ? '1px solid var(--sd-accent)' : '1px solid var(--sd-border-soft)',
+              background: mood === m.level ? 'var(--sd-accent-soft)' : 'var(--sd-card-soft)',
+              textAlign: 'center',
+              fontSize: 16,
+              minHeight: 44,
+            }}
+          >
+            {m.icon}
+          </button>
+        ))}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 10 }}>
+        {Object.entries(subs).map(([id, v]) => {
+          const displayName = id.startsWith('custom_') ? id.replace('custom_', '') : getName(id);
+          return (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={!!v.taken}
+              onClick={() => toggleSub(id)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                width: '100%',
+                padding: '8px 10px',
+                borderRadius: 8,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                textAlign: 'left',
+                minHeight: 44,
+                background: v.taken ? 'var(--sd-accent-soft)' : 'var(--sd-card-soft)',
+                border: '1px solid ' + (v.taken ? 'var(--sd-accent-border)' : 'var(--sd-border-soft)'),
+              }}
+            >
+              <div
+                style={{
+                  width: 20,
+                  height: 20,
+                  borderRadius: 6,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  background: v.taken ? 'var(--sd-accent)' : 'var(--sd-card-hover)',
+                  color: v.taken ? 'var(--sd-on-accent)' : 'var(--sd-text-faint)',
+                }}
+              >
+                {v.taken ? '✓' : ''}
+              </div>
+              <span
+                style={{
+                  fontSize: 11,
+                  color: v.taken ? 'var(--sd-accent)' : 'var(--sd-text-soft)',
+                  fontWeight: 600,
+                }}
+              >
+                {displayName}
+              </span>
+              {v.doses && v.doses.length > 0 && (
+                <span style={{ fontSize: 9, color: 'var(--sd-text-dim)' }}>
+                  {v.doses.filter((d) => d.taken).length}/{v.doses.length}
+                </span>
+              )}
+              {v.dose && (
+                <span style={{ fontSize: 9, color: 'var(--sd-text-faint)', marginLeft: 'auto' }}>{v.dose}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <textarea
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        placeholder={L('Заметки…')}
+        style={{ ...sx.textarea, marginBottom: 8 }}
+      />
+      <textarea
+        value={complianceNotes}
+        onChange={(e) => setComplianceNotes(e.target.value)}
+        placeholder={L('Заметки комплаенса…')}
+        style={{ ...sx.textarea, marginBottom: 8 }}
+      />
+      <div style={{ display: 'flex', gap: 6 }}>
+        <button
+          type="button"
+          data-sup-io="diary-save"
+          onClick={() => onSave(notes, mood, subs, complianceNotes)}
+          style={{
+            flex: 1,
+            padding: '12px 0',
+            borderRadius: 12,
+            border: 'none',
+            cursor: 'pointer',
+            background: 'var(--sd-accent)',
+            color: 'var(--sd-on-accent)',
+            fontWeight: 800,
+            fontSize: 13,
+            minHeight: 52,
+            fontFamily: 'inherit',
+          }}
+        >
+          {L('💾 Сохранить')}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          style={{
+            padding: '12px 16px',
+            borderRadius: 12,
+            cursor: 'pointer',
+            fontFamily: 'inherit',
+            border: '1px solid var(--sd-border)',
+            background: 'var(--sd-card-soft)',
+            color: 'var(--sd-text-soft)',
+            fontSize: 12,
+            minHeight: 52,
+          }}
+        >
+          {L('Отмена')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?: () => void }> = ({
+  s,
+  onOpenSolver,
+}) => {
+  const locale = useLocale();
   const { SUPPORT_LEVELS, supportLevel } = s;
-  const [entries, setEntries] = useState<DiaryEntry[]>(loadDiary);
+  const [entries, setEntries] = useState<ReturnType<typeof loadDiary>>(loadDiary);
   const [notes, setNotes] = useState('');
   const [complianceNotes, setComplianceNotes] = useState('');
-  const [mood, setMood] = useState<MoodLevel>(3);
-  const [viewDate, setViewDate] = useState(todayStr);
+  const [mood, setMood] = useState<MoodLevel | null>(null);
   const [tab, setTab] = useState<'today' | 'week' | 'history' | 'stats' | 'complaints' | 'compliance'>('today');
   const [editingDate, setEditingDate] = useState<string | null>(null);
   const [filterText, setFilterText] = useState('');
   const [showSideEffects, setShowSideEffects] = useState<Record<string, boolean>>({});
+  const [expandedSubs, setExpandedSubs] = useState<Record<string, boolean>>({});
   const [addModal, setAddModal] = useState(false);
+  const [importMsg, setImportMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [useReplaceImport, setUseReplaceImport] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const [notesSaveState, setNotesSaveState] = useState<'idle' | 'dirty' | 'saved'>('idle');
+  const [undoStack, setUndoStack] = useState<ReturnType<typeof loadDiary>>([]);
+  const [filterSub, setFilterSub] = useState('');
+  const [historyFilterDate, setHistoryFilterDate] = useState('');
+  const [historyLimit, setHistoryLimit] = useState(HISTORY_PAGE);
+  const [reportRange, setReportRange] = useState<'7' | '30' | '90' | 'all'>('all');
 
-  const [undoStack, setUndoStack] = useState<DiaryEntry[]>([]);
+  const today = todayLocalStr();
+  const todayEntry = entries.find((e) => e.date === today);
 
-  const today = todayStr();
-  const todayEntry = entries.find(e => e.date === today);
-
-  useEffect(() => {
-    setNotes(todayEntry?.notes || '');
-    setComplianceNotes(todayEntry?.complianceNotes || '');
-    if (todayEntry?.mood) setMood(mood => mood === 3 ? todayEntry.mood! : mood);
-  }, [todayEntry?.notes, todayEntry?.complianceNotes, todayEntry?.mood]);
+  const notesDirtyRef = useRef(false);
+  const complianceDirtyRef = useRef(false);
+  const draftRef = useRef({ notes: '', complianceNotes: '' });
+  const notesTimerRef = useRef<number | null>(null);
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
 
   // Активный план: legacy-уровень → результат калькулятора поддержки → общий план
   const readActivePlanSubs = (): string[] => {
-    const legacy = SUPPORT_LEVELS?.[supportLevel]?.subs || [];
+    const uniq = (arr: unknown): string[] =>
+      Array.isArray(arr)
+        ? Array.from(new Set(arr.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)))
+        : [];
+    const legacy = uniq(SUPPORT_LEVELS?.[supportLevel]?.subs);
     if (legacy.length > 0) return legacy;
     try {
-      const calc = JSON.parse(localStorage.getItem('he_support_plan_result') || '[]');
-      if (Array.isArray(calc) && calc.length > 0) return calc;
-      const general = JSON.parse(localStorage.getItem('he_general_plan') || '[]');
-      if (Array.isArray(general) && general.length > 0) return general;
-    } catch {}
+      const calc = uniq(JSON.parse(localStorage.getItem('he_support_plan_result') || '[]'));
+      if (calc.length > 0) return calc;
+      const general = uniq(JSON.parse(localStorage.getItem('he_general_plan') || '[]'));
+      if (general.length > 0) return general;
+    } catch {
+      /* ignore */
+    }
     return [];
   };
   const planSubs: string[] = readActivePlanSubs();
-
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
-    try {
-      const saved = localStorage.getItem('he_theme');
-      return (saved === 'light' || saved === 'dark') ? saved : 'dark';
-    } catch { return 'dark'; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem('he_theme', theme); } catch {}
-  }, [theme]);
+  const planKey = planSubs.join('|');
 
   const [mobile, setMobile] = useState(false);
   useEffect(() => {
@@ -556,26 +1069,184 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  // Проверка разрешений на уведомления
+  // ── Напоминания: настройки, системные (APK), web-таймеры, пропущенный баннер ──
+  const [reminderSettings, setReminderSettings] = useState<SupReminderSettings>(() => loadSupReminderSettings());
+  const [reminderPermission, setReminderPermission] = useState<'granted' | 'denied' | 'default'>('default');
+  const [nativeSchedule, setNativeSchedule] = useState<NativeSupportScheduleResult | null>(null);
+  const [reminderState, setReminderState] = useState<SupReminderState>(() => loadSupReminderState());
+  const nativePlatform = useMemo(() => {
+    try {
+      return isNativeApp();
+    } catch {
+      return false;
+    }
+  }, []);
+  const [missedList, setMissedList] = useState<MissedSupportReminder[]>(() => {
+    const settings = loadSupReminderSettings();
+    const state = loadSupReminderState();
+    const list = missedSupportReminders(settings, state, new Date());
+    if (list.length === 0) return [];
+    const progress = computeDayProgress(
+      loadDiary().find((e) => e.date === todayLocalStr()),
+      readActivePlanSubs(),
+    );
+    if (progress.total > 0 && progress.taken >= progress.total) return [];
+    return list;
+  });
+
   useEffect(() => {
     if ('Notification' in window) {
       setReminderPermission(Notification.permission);
     }
   }, []);
 
-  const editingEntry = editingDate ? entries.find(e => e.date === editingDate) : null;
+  // Персист настроек и честная проверка записи
+  useEffect(() => {
+    saveSupReminderSettingsChecked(reminderSettings);
+  }, [reminderSettings.enabled, reminderSettings.time, reminderSettings.smartEnabled, reminderSettings.smartTime]);
+
+  // APK: системные ежедневные уведомления (работают в фоне)
+  useEffect(() => {
+    let alive = true;
+    void syncSupportDiaryNativeReminders(reminderSettings)
+      .then((res) => {
+        if (alive && res.native) setNativeSchedule(res);
+      })
+      .catch(() => {
+        if (alive && nativePlatform) setNativeSchedule({ native: true, scheduled: 0, error: 'failed' });
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reminderSettings.enabled, reminderSettings.time, reminderSettings.smartEnabled, reminderSettings.smartTime]);
+
+  // Web push: регистрируем провайдер задач дневника (если push включён/доступен)
+  const settingsRef = useRef(reminderSettings);
+  settingsRef.current = reminderSettings;
+  useEffect(() => {
+    const unregister = registerWebPushJobProvider(() => buildSupportWebPushJobs(settingsRef.current));
+    return () => {
+      if (typeof unregister === 'function') unregister();
+    };
+  }, []);
+
+  // При смене расписания напоминаний и включённом web push — обновить задачи на сервере
+  useEffect(() => {
+    let cancelled = false;
+    void import('../../../core/web-push')
+      .then(async (wp) => {
+        if (cancelled) return;
+        if (!wp.isWebPushEnabled() || !wp.getWebPushCapability().supported) return;
+        const notifications = await import('../../../core/notifications');
+        if (!cancelled) notifications.queueDueNotificationSync(450);
+      })
+      .catch(() => {
+        /* web push недоступен — работают таймеры/системные уведомления */
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reminderSettings.enabled, reminderSettings.time, reminderSettings.smartEnabled, reminderSettings.smartTime]);
+
+  // Web/TG: таймеры, пока приложение открыто (в APK не дублируем системные)
+  useEffect(() => {
+    if (nativePlatform) return;
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (reminderPermission !== 'granted') return;
+    const jobs: { channel: 'primary' | 'smart'; enabled: boolean; time: string; body: string }[] = [
+      {
+        channel: 'primary',
+        enabled: reminderSettings.enabled,
+        time: reminderSettings.time,
+        body: L('Пора принять БАДы!'),
+      },
+      {
+        channel: 'smart',
+        enabled: reminderSettings.smartEnabled,
+        time: reminderSettings.smartTime,
+        body: L('Напоминание: пора принять БАДы!'),
+      },
+    ];
+    const activeJobs = jobs.filter((j) => j.enabled && nextSupReminderDate(j.time));
+    if (activeJobs.length === 0) return;
+    const timers: number[] = [];
+    const arm = (job: { channel: 'primary' | 'smart'; time: string; body: string }) => {
+      const next = nextSupReminderDate(job.time);
+      if (!next) return;
+      const delay = Math.max(0, next.getTime() - Date.now());
+      timers.push(
+        window.setTimeout(() => {
+          try {
+            new Notification('BodyBuildHealth', { body: job.body });
+          } catch {
+            /* заблокировано на уровне ОС */
+          }
+          setReminderState((prev) => {
+            const nextState = markSupReminderFired(prev, job.channel);
+            saveSupReminderState(nextState);
+            return nextState;
+          });
+          arm(job);
+        }, delay),
+      );
+    };
+    activeJobs.forEach(arm);
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+    };
+  }, [
+    nativePlatform,
+    reminderSettings.enabled,
+    reminderSettings.time,
+    reminderSettings.smartEnabled,
+    reminderSettings.smartTime,
+    reminderPermission,
+  ]);
+
+  // Ошибка записи стора (quota/private) — честный баннер вместо тихой потери
+  useEffect(() => {
+    const onFail = () => setStorageError(L('Не удалось сохранить дневник: хранилище недоступно или переполнено.'));
+    window.addEventListener('he-support-diary-save-failed', onFail);
+    return () => window.removeEventListener('he-support-diary-save-failed', onFail);
+  }, []);
+
+  const editingEntry = editingDate ? entries.find((e) => e.date === editingDate) : null;
 
   const getCat = useCallback((subId: string) => SUPPORT_CATALOG_DATA[subId], []);
-  const getName = useCallback((subId: string) => {
-    if (subId.startsWith('custom_')) return subId.replace('custom_', '');
-    const cat = getCat(subId);
-    return cat?.nameRu || cat?.name || subId;
-  }, [getCat]);
+  const getName = useCallback(
+    (subId: string) => {
+      if (subId.startsWith('custom_')) return subId.replace('custom_', '');
+      const cat = getCat(subId);
+      return cat?.nameRu || cat?.name || subId;
+    },
+    [getCat],
+  );
+
+  const daysPlural = (n: number) => (n === 1 ? L('день') : n < 5 ? L('дня') : L('дней'));
+
+  const updateTodayEntry = useCallback(
+    (mutate: (entry: ReturnType<typeof loadDiary>[number]) => ReturnType<typeof loadDiary>[number]) => {
+      setEntries((prev) => {
+        const updated = [...prev];
+        let idx = updated.findIndex((e) => e.date === today);
+        if (idx < 0) {
+          updated.unshift({ date: today, substances: {} });
+          idx = 0;
+        }
+        updated[idx] = mutate({ ...updated[idx], substances: { ...updated[idx].substances } });
+        saveDiary(updated);
+        return updated;
+      });
+    },
+    [today],
+  );
 
   const setSubState = useCallback((dateStr: string, subId: string, updates: Partial<SubstanceIntake>) => {
-    setEntries(prev => {
+    setEntries((prev) => {
       const updated = [...prev];
-      let idx = updated.findIndex(e => e.date === dateStr);
+      let idx = updated.findIndex((e) => e.date === dateStr);
       if (idx < 0) {
         updated.unshift({ date: dateStr, substances: {} });
         idx = 0;
@@ -593,138 +1264,280 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
     });
   }, []);
 
-  // Экспорт дневника поддержки в PDF (placeholder — основной экспорт инлайн в Today tab)
-  const exportToPDF = useCallback(() => {}, []);
-
   const toggleTaken = (subId: string) => {
-    const curr = todayEntry?.substances[subId]?.taken || false;
-    setSubState(today, subId, { taken: !curr });
-  };
-
-  // ── Комплаенс тренировочных миксов/пресетов (приём до/во время/после тренировки) ──
-  const toggleMixPhase = (mixId: string, phase: string) => {
-    setEntries(prev => {
-      const updated = [...prev];
-      let idx = updated.findIndex(e => e.date === today);
-      if (idx < 0) {
-        updated.unshift({ date: today, substances: {} });
-        idx = 0;
+    updateTodayEntry((entry) => {
+      const curr = entry.substances[subId];
+      const subs = { ...entry.substances };
+      if (curr?.doses && curr.doses.length > 0) {
+        const nextTaken = curr.doses.some((d) => !d.taken);
+        subs[subId] = {
+          ...curr,
+          taken: nextTaken,
+          doses: curr.doses.map((d) => ({ ...d, taken: nextTaken })),
+        };
+      } else {
+        subs[subId] = { ...(curr || { taken: false }), taken: !(curr?.taken || false) };
       }
-      const cur = updated[idx].mixIntake || {};
-      const phases = { ...(cur[mixId] || {}) };
-      phases[phase] = !phases[phase];
-      updated[idx] = { ...updated[idx], mixIntake: { ...cur, [mixId]: phases } };
-      saveDiary(updated);
-      return updated;
+      return { ...entry, substances: subs };
     });
   };
 
-  /** Фазы микса, заданные в рецепте (pre/intra/post из substances). */
-  const mixPhasesOf = (mix: { substances: { timing?: string }[] }): string[] => {
-    const set = new Set<string>();
-    for (const s of mix.substances || []) if (s.timing) set.add(s.timing);
-    return ['pre', 'intra', 'post'].filter(p => set.has(p));
+  const setDoseSlot = (subId: string, slot: TimeSlot, action: 'add' | 'remove' | 'toggle') => {
+    updateTodayEntry((entry) => {
+      const cur = entry.substances[subId] || { taken: false };
+      let slots = [...(cur.doses || [])];
+      if (action === 'add') {
+        if (!slots.some((d) => d.slot === slot)) {
+          // Первый слот у уже принятого вещества наследует «принято»,
+          // последующие добавляются непринятыми (пользователь отмечает их сам).
+          const first = !(cur.doses && cur.doses.length > 0);
+          slots.push({ slot, taken: first && cur.taken === true });
+        }
+      } else if (action === 'remove') {
+        slots = slots.filter((d) => d.slot !== slot);
+      } else {
+        slots = slots.map((d) => (d.slot === slot ? { ...d, taken: !d.taken } : d));
+      }
+      const subs = { ...entry.substances };
+      if (slots.length === 0) {
+        const next: SubstanceIntake = { ...cur };
+        delete next.doses;
+        subs[subId] = next;
+      } else {
+        subs[subId] = { ...cur, doses: slots, taken: slots.some((d) => d.taken) };
+      }
+      return { ...entry, substances: subs };
+    });
   };
 
-  /** Дней за неделю с приёмом хотя бы одной фазы микса (0-7). */
-  const mixComplianceWeek = useMemo(() => {
-    const days = getLastNDays(7);
-    let withIntake = 0;
-    for (const d of days) {
-      const e = entries.find(x => x.date === d);
-      if (e?.mixIntake && Object.values(e.mixIntake).some(m => Object.values(m || {}).some(v => v))) withIntake++;
-    }
-    return Math.round((withIntake / Math.max(1, days.length)) * 100);
-  }, [entries]);
-
-  const setMoodForToday = (m: MoodLevel) => {
-    setMood(m);
-    setEntries(prev => {
+  // ── Заметки: автосохранение (F-02), черновик не затирается сменой настроения/приёма ──
+  const flushDraftToStore = () => {
+    if (!notesDirtyRef.current && !complianceDirtyRef.current) return;
+    const n = draftRef.current.notes;
+    const cn = draftRef.current.complianceNotes;
+    notesDirtyRef.current = false;
+    complianceDirtyRef.current = false;
+    setEntries((prev) => {
       const updated = [...prev];
-      const idx = updated.findIndex(e => e.date === today);
-      if (idx < 0) updated.unshift({ date: today, substances: {}, mood: m });
-      else updated[idx] = { ...updated[idx], mood: m };
+      const idx = updated.findIndex((e) => e.date === today);
+      if (idx < 0) updated.unshift({ date: today, substances: {}, notes: n, complianceNotes: cn });
+      else updated[idx] = { ...updated[idx], notes: n, complianceNotes: cn };
       saveDiary(updated);
       return updated;
     });
+    setNotesSaveState('saved');
+  };
+  const flushDraftRef = useRef(flushDraftToStore);
+  flushDraftRef.current = flushDraftToStore;
+
+  useEffect(() => {
+    if (!notesDirtyRef.current) {
+      setNotes(todayEntry?.notes || '');
+      draftRef.current.notes = todayEntry?.notes || '';
+    }
+    if (!complianceDirtyRef.current) {
+      setComplianceNotes(todayEntry?.complianceNotes || '');
+      draftRef.current.complianceNotes = todayEntry?.complianceNotes || '';
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayEntry?.notes, todayEntry?.complianceNotes]);
+  useEffect(() => {
+    setMood(todayEntry?.mood ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayEntry?.date, todayEntry?.mood]);
+
+  // Досохранить черновик при скрытии/уходе со страницы (вкладка/APK WebView)
+  useEffect(() => {
+    const persistDraftDirect = () => {
+      if (!notesDirtyRef.current && !complianceDirtyRef.current) return;
+      const n = draftRef.current.notes;
+      const cn = draftRef.current.complianceNotes;
+      notesDirtyRef.current = false;
+      complianceDirtyRef.current = false;
+      try {
+        const base = loadDiaryEntries(localStorage.getItem(DIARY_KEY));
+        const idx = base.findIndex((e) => e.date === todayLocalStr());
+        if (idx < 0) base.unshift({ date: todayLocalStr(), substances: {}, notes: n, complianceNotes: cn });
+        else base[idx] = { ...base[idx], notes: n, complianceNotes: cn };
+        saveDiary(base);
+      } catch {
+        /* ignore */
+      }
+    };
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        if (notesTimerRef.current) {
+          window.clearTimeout(notesTimerRef.current);
+          notesTimerRef.current = null;
+        }
+        flushDraftRef.current();
+        persistDraftDirect();
+      }
+    };
+    const onPageHide = () => {
+      if (notesTimerRef.current) {
+        window.clearTimeout(notesTimerRef.current);
+        notesTimerRef.current = null;
+      }
+      persistDraftDirect();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+      if (notesTimerRef.current) {
+        window.clearTimeout(notesTimerRef.current);
+        notesTimerRef.current = null;
+      }
+      persistDraftDirect();
+    };
+  }, []);
+
+  const scheduleDraftAutosave = () => {
+    setNotesSaveState('dirty');
+    if (typeof window === 'undefined') return;
+    if (notesTimerRef.current) window.clearTimeout(notesTimerRef.current);
+    notesTimerRef.current = window.setTimeout(() => {
+      notesTimerRef.current = null;
+      flushDraftRef.current();
+    }, 700);
   };
 
   const saveNotes = () => {
-    setEntries(prev => {
-      const updated = [...prev];
-      const idx = updated.findIndex(e => e.date === today);
-      if (idx < 0) updated.unshift({ date: today, substances: {}, notes, complianceNotes });
-      else updated[idx] = { ...updated[idx], notes, complianceNotes };
-      saveDiary(updated);
-      return updated;
-    });
+    if (notesTimerRef.current) {
+      window.clearTimeout(notesTimerRef.current);
+      notesTimerRef.current = null;
+    }
+    flushDraftToStore();
+    setNotesSaveState('saved');
   };
 
   const clearToday = () => {
-    setEntries(prev => {
-      const existing = prev.find(e => e.date === today);
-      if (existing) setUndoStack(u => [existing, ...u].slice(0, 10));
-      const updated = prev.filter(e => e.date !== today);
+    const existing = entries.find((e) => e.date === today);
+    if (existing) setUndoStack((u) => [existing, ...u].slice(0, 10));
+    notesDirtyRef.current = false;
+    complianceDirtyRef.current = false;
+    setNotesSaveState('idle');
+    setEntries((prev) => {
+      const updated = prev.filter((e) => e.date !== today);
       saveDiary(updated);
       return updated;
     });
-    setNotes(''); setComplianceNotes(''); setMood(3);
+    setNotes('');
+    setComplianceNotes('');
+    draftRef.current = { notes: '', complianceNotes: '' };
+    setMood(null);
   };
 
   const undoClearToday = () => {
-    setUndoStack(prev => {
-      if (prev.length === 0) return prev;
-      const [restored, ...rest] = prev;
-      setEntries(entries => {
-        const updated = entries.filter(e => e.date !== restored.date);
-        updated.unshift(restored);
-        saveDiary(updated);
-        return updated;
-      });
-      setNotes(restored.notes || '');
-      setComplianceNotes(restored.complianceNotes || '');
-      if (restored.mood) setMood(restored.mood);
-      return rest;
+    if (undoStack.length === 0) return;
+    const [restored, ...rest] = undoStack;
+    setUndoStack(rest);
+    setEntries((prev) => {
+      const updated = prev.filter((e) => e.date !== restored.date);
+      updated.unshift(restored);
+      saveDiary(updated);
+      return updated;
     });
+    notesDirtyRef.current = false;
+    complianceDirtyRef.current = false;
+    setNotes(restored.notes || '');
+    setComplianceNotes(restored.complianceNotes || '');
+    draftRef.current = { notes: restored.notes || '', complianceNotes: restored.complianceNotes || '' };
+    setMood(restored.mood ?? null);
   };
 
-  const saveEditedEntry = (dateStr: string, newNotes: string, newMood: MoodLevel, newSubs: Record<string, SubstanceIntake>) => {
-    setEntries(prev => {
-      const updated = prev.map(e => e.date === dateStr ? { ...e, notes: newNotes, mood: newMood, substances: newSubs } : e);
+  const saveEditedEntry = (
+    dateStr: string,
+    newNotes: string,
+    newMood: MoodLevel | undefined,
+    newSubs: Record<string, SubstanceIntake>,
+    newComplianceNotes?: string,
+  ) => {
+    setEntries((prev) => {
+      const updated = prev.map((e) => {
+        if (e.date !== dateStr) return e;
+        const next: (typeof prev)[number] = { ...e, notes: newNotes, substances: newSubs };
+        if (newMood !== undefined) next.mood = newMood;
+        else delete next.mood;
+        if (newComplianceNotes !== undefined) next.complianceNotes = newComplianceNotes;
+        return next;
+      });
       saveDiary(updated);
       return updated;
     });
     setEditingDate(null);
   };
 
+  const removeSubFromToday = (subId: string) => {
+    updateTodayEntry((entry) => {
+      const nextSubs = { ...entry.substances };
+      delete nextSubs[subId];
+      return { ...entry, substances: nextSubs };
+    });
+  };
+
+  const toggleMixPhase = (mixId: string, phase: string) => {
+    updateTodayEntry((entry) => {
+      const cur = entry.mixIntake || {};
+      const phases = { ...(cur[mixId] || {}) };
+      phases[phase] = !phases[phase];
+      return { ...entry, mixIntake: { ...cur, [mixId]: phases } };
+    });
+  };
+
+  const mixPhasesOf = (mix: { substances: { timing?: string }[] }): string[] => {
+    const set = new Set<string>();
+    for (const sub of mix.substances || []) if (sub.timing) set.add(sub.timing);
+    return ['pre', 'intra', 'post'].filter((p) => set.has(p));
+  };
+
+  const mixComplianceWeek = useMemo(() => {
+    const days = lastNDays(7);
+    let withIntake = 0;
+    for (const d of days) {
+      const e = entries.find((x) => x.date === d);
+      if (e?.mixIntake && Object.values(e.mixIntake).some((m) => Object.values(m || {}).some((v) => v))) withIntake++;
+    }
+    return Math.round((withIntake / Math.max(1, days.length)) * 100);
+  }, [entries]);
+
+  const setMoodForToday = (m: MoodLevel) => {
+    setMood(m);
+    updateTodayEntry((entry) => ({ ...entry, mood: m }));
+  };
+
   const markAllTaken = () => {
-    setEntries(prev => {
-      const updated = [...prev];
-      let idx = updated.findIndex(e => e.date === today);
-      if (idx < 0) { updated.unshift({ date: today, substances: {} }); idx = 0; }
-      const subs = { ...updated[idx].substances };
-      for (const subId of planSubs) subs[subId] = { ...(subs[subId] || { taken: false }), taken: true };
-      updated[idx] = { ...updated[idx], substances: subs };
-      saveDiary(updated);
-      return updated;
+    updateTodayEntry((entry) => {
+      const subs = { ...entry.substances };
+      for (const subId of planSubs) {
+        const cur = subs[subId] || { taken: false };
+        if (cur.doses && cur.doses.length > 0) {
+          subs[subId] = { ...cur, taken: true, doses: cur.doses.map((d) => ({ ...d, taken: true })) };
+        } else {
+          subs[subId] = { ...cur, taken: true };
+        }
+      }
+      return { ...entry, substances: subs };
     });
   };
 
   const markAllNotTaken = () => {
-    // Сбрасываем приём, но бережём метаданные (дозы, слоты, побочки) и вещества,
-    // добавленные вручную вне плана, — иначе сброс тихо выедал данные дневника.
-    setEntries(prev => {
-      const updated = [...prev];
-      const idx = updated.findIndex(e => e.date === today);
-      if (idx < 0) return prev;
+    // Сбрасываем приём, но бережём метаданные (дозы, слоты, побочки) и ручные вещества.
+    updateTodayEntry((entry) => {
       const subs: Record<string, SubstanceIntake> = {};
-      for (const [id, v] of Object.entries(updated[idx].substances || {})) {
-        subs[id] = { ...v, taken: false };
+      for (const [id, v] of Object.entries(entry.substances || {})) {
+        const cur = v || { taken: false };
+        subs[id] =
+          cur.doses && cur.doses.length > 0
+            ? { ...cur, taken: false, doses: cur.doses.map((d) => ({ ...d, taken: false })) }
+            : { ...cur, taken: false };
       }
-      for (const subId of planSubs) subs[subId] = { ...(subs[subId] || { taken: false }), taken: false };
-      updated[idx] = { ...updated[idx], substances: subs };
-      saveDiary(updated);
-      return updated;
+      for (const subId of planSubs) {
+        if (!subs[subId]) subs[subId] = { taken: false };
+      }
+      return { ...entry, substances: subs };
     });
   };
 
@@ -737,168 +1550,335 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
 
   const toggleSideEffect = (subId: string, effect: string) => {
     const curr = todayEntry?.substances[subId]?.sideEffects || [];
-    const next = curr.includes(effect) ? curr.filter(e => e !== effect) : [...curr, effect];
+    const next = curr.includes(effect) ? curr.filter((e) => e !== effect) : [...curr, effect];
     setSubState(today, subId, { sideEffects: next });
   };
 
   const streak = useMemo(() => calcStreak(entries, today), [entries, today]);
-  const weekCompliance = useMemo(() => calcWeekCompliance(entries, planSubs), [entries, planSubs]);
-
-  const last7Days = getLastNDays(7);
-  const historyDays = last7Days.map(dateStr => {
-    const entry = entries.find(e => e.date === dateStr);
-    let takenCount = 0;
-    let total = planSubs.length || 1;
-    if (entry) {
-      takenCount = Object.entries(entry.substances).filter(([, v]) => v.taken).length;
-      const customCount = Object.keys(entry.substances).filter(k => k.startsWith('custom_')).length;
-      if (customCount > 0) total += customCount;
-    }
-    return { date: dateStr, takenCount, total, pct: total > 0 ? Math.round((takenCount / total) * 100) : 0 };
-  });
-
+  const weekCompliance = useMemo(() => calcWeekCompliance(entries, planSubs), [entries, planKey]);
+  const todayProgress = useMemo(() => computeDayProgress(todayEntry, planSubs), [todayEntry, planKey]);
   const todaySideEffects = useMemo(() => {
     const effects = new Set<string>();
     if (!todayEntry) return [];
     for (const [, v] of Object.entries(todayEntry.substances)) {
-      if (v.sideEffects) v.sideEffects.forEach(e => effects.add(e));
+      if (v.sideEffects) v.sideEffects.forEach((e) => effects.add(e));
     }
     return Array.from(effects);
   }, [todayEntry]);
 
-  const [reminderEnabled, setReminderEnabled] = useState(() => loadSupReminder().enabled);
-  const [reminderTime, setReminderTime] = useState(() => loadSupReminder().time);
-  const [reminderPermission, setReminderPermission] = useState<'granted' | 'denied' | 'default'>('default');
-  const [smartReminderEnabled, setSmartReminderEnabled] = useState(() => loadSupReminder().smartEnabled);
-  const [smartReminderTime, setSmartReminderTime] = useState(() => loadSupReminder().smartTime);
-  const [filterSub, setFilterSub] = useState('');
-  const [historyFilterDate, setHistoryFilterDate] = useState('');
-  const [historyLimit, setHistoryLimit] = useState(20);
-  // Инлайн-статус импорта вместо блокирующих alert() на телефоне
-  const [importMsg, setImportMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const last7Days = useMemo(() => lastNDays(7), []);
+  const historyDays = useMemo(
+    () =>
+      last7Days.map((dateStr) => {
+        const entry = entries.find((e) => e.date === dateStr);
+        return { date: dateStr, ...computeDayProgress(entry, planSubs) };
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [entries, last7Days, planKey],
+  );
 
-  // Персист настроек напоминаний (раньше слетали при каждом монтировании)
-  useEffect(() => {
-    try {
-      localStorage.setItem(SUP_REMINDER_KEY, JSON.stringify({
-        enabled: reminderEnabled, time: reminderTime,
-        smartEnabled: smartReminderEnabled, smartTime: smartReminderTime,
-      }));
-    } catch { /* quota/private — настройки просто не запомнятся */ }
-  }, [reminderEnabled, reminderTime, smartReminderEnabled, smartReminderTime]);
+  const extraSubIds = useMemo(() => {
+    const subs = todayEntry?.substances || {};
+    return Object.keys(subs).filter((id) => !planSubs.includes(id));
+  }, [todayEntry, planKey]);
+  const visibleSubs = useMemo(() => [...planSubs, ...extraSubIds], [planKey, extraSubIds]);
 
-  // Реальное планирование: таймер до ближайшего срабатывания + ежедневный повтор.
-  // Работает, пока приложение открыто (вкладка/свёрнутый АПК — да, убитое — нет).
-  useEffect(() => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return;
-    if (reminderPermission !== 'granted') return;
-    const jobs = [
-      { enabled: reminderEnabled, time: reminderTime, body: 'Пора принять БАДы!' },
-      { enabled: smartReminderEnabled, time: smartReminderTime, body: 'Умное напоминание: пора принять БАДы!' },
-    ].filter(j => j.enabled && nextSupReminderDate(j.time));
-    if (jobs.length === 0) return;
-    const timers: number[] = [];
-    const arm = (time: string, body: string) => {
-      const next = nextSupReminderDate(time);
-      if (!next) return;
-      const delay = Math.max(0, next.getTime() - Date.now());
-      timers.push(window.setTimeout(() => {
-        try { new Notification('BodyBuildHealth', { body }); } catch { /* заблокировано на уровне ОС */ }
-        arm(time, body);
-      }, delay));
-    };
-    jobs.forEach(j => arm(j.time, j.body));
-    return () => { timers.forEach(t => window.clearTimeout(t)); };
-  }, [reminderEnabled, reminderTime, smartReminderEnabled, smartReminderTime, reminderPermission]);
+  const insights = useMemo(
+    () => analyzeDiaryInsights(entries, planSubs, new Date(), 30),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [entries, planKey],
+  );
+  const goal = useMemo(
+    () => weeklyGoal(entries, planSubs, new Date(), 80),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [entries, planKey],
+  );
 
-  const filteredEntries = useMemo(() => {
-    let list = entries.filter(e => e.date !== today);
+  const sortedHistory = useMemo(() => {
+    let list = entries
+      .filter((e) => e.date !== today)
+      .slice()
+      .sort((a, b) => b.date.localeCompare(a.date));
     if (filterText) {
       const f = filterText.toLowerCase();
-      list = list.filter(e => {
+      list = list.filter((e) => {
         for (const subId of Object.keys(e.substances)) {
           if (getName(subId).toLowerCase().includes(f)) return true;
         }
         return false;
       });
     }
-    if (historyFilterDate) {
-      list = list.filter(e => e.date === historyFilterDate);
-    }
-    return list.slice(0, historyLimit);
-  }, [entries, filterText, historyFilterDate, getName, historyLimit]);
+    if (historyFilterDate) list = list.filter((e) => e.date === historyFilterDate);
+    return list;
+  }, [entries, filterText, historyFilterDate, getName, today]);
+  const filteredEntries = useMemo(() => sortedHistory.slice(0, historyLimit), [sortedHistory, historyLimit]);
+  const remainingHistory = Math.max(0, sortedHistory.length - filteredEntries.length);
 
-  const weekViewData = useMemo(() => last7Days.map(dateStr => ({ date: dateStr, entry: entries.find(e => e.date === dateStr) })), [entries]);
+  const weekViewData = useMemo(
+    () => last7Days.map((dateStr) => ({ date: dateStr, entry: entries.find((e) => e.date === dateStr) })),
+    [entries, last7Days],
+  );
 
-  // Умные напоминания - анализ паттернов пропусков
-  const smartReminderAnalysis = useMemo(() => {
-    if (entries.length < 3) return null;
-    
-    const recentEntries = entries.slice(-14);
-    const missedByHour: Record<number, { missed: number; total: number }> = {};
-    
-    recentEntries.forEach(entry => {
-      Object.entries(entry.substances).forEach(([subId, v]) => {
-        if (!v.taken) {
-          const hour = new Date(entry.date + 'T00:00:00').getHours();
-          if (!missedByHour[hour]) missedByHour[hour] = { missed: 0, total: 0 };
-          missedByHour[hour].missed++;
-        }
-        const hour = new Date(entry.date + 'T00:00:00').getHours();
-        if (!missedByHour[hour]) missedByHour[hour] = { missed: 0, total: 0 };
-        missedByHour[hour].total++;
-      });
+  const smartReminderAnalysis = useMemo(
+    () => (entries.length > 0 ? analyzeWeekdayMisses(entries, planSubs, new Date(), 14, locale) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [entries, planKey],
+  );
+
+  const handlePrintDiary = () => {
+    const rangeEntries =
+      reportRange === 'all'
+        ? entries
+        : (() => {
+            const allowed = new Set(lastNDays(Number(reportRange)));
+            return entries.filter((e) => allowed.has(e.date));
+          })();
+    const negativeJournal: DiaryNegativeJournalLike[] = loadNegJournal();
+    const html = buildDiaryPrintHtml({
+      entries: rangeEntries,
+      getName,
+      streak,
+      weekCompliance,
+      periodLabel: reportRange === 'all' ? undefined : LF('последние {days} дн.', { days: reportRange }),
+      planSubs,
+      negativeJournal,
+      locale,
     });
-    
-    const problemHours = Object.entries(missedByHour)
-      .filter(([, v]) => v.total >= 3)
-      .map(([hour, v]) => ({ hour: parseInt(hour), missRate: v.missed / v.total }))
-      .sort((a, b) => b.missRate - a.missRate)
-      .slice(0, 3);
-    
-    return problemHours;
-  }, [entries]);
+    const fallbackText = LF('Дневник приёма БАД · записей: {n} · комплаентность 7д: {p}%', {
+      n: rangeEntries.length,
+      p: weekCompliance,
+    });
+    void printHtmlApk(html, `support-diary-${localIsoDate()}.html`, fallbackText);
+  };
+
+  const handleImportFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result ?? '');
+      const trimmed = text.replace(/^\uFEFF/, '').trim();
+      const looksCsv =
+        /\.csv$/i.test(file.name) || (!/\.json$/i.test(file.name) && trimmed.length > 0 && !/^[[{]/.test(trimmed));
+      try {
+        let valid: ReturnType<typeof validateDiaryImport>;
+        let csvErrors: string[] = [];
+        if (looksCsv) {
+          const parsed = parseDiaryCsv(text);
+          valid = parsed.entries;
+          csvErrors = parsed.errors;
+        } else {
+          const parsed = JSON.parse(trimmed);
+          valid = validateDiaryImport(parsed);
+        }
+        if (valid.length === 0) {
+          setImportMsg({
+            text:
+              csvErrors.length > 0
+                ? LF('Файл не содержит корректных записей дневника. {errors}', {
+                    errors: csvErrors.slice(0, 2).join('; '),
+                  })
+                : L('Файл не содержит корректных записей дневника'),
+            ok: false,
+          });
+          return;
+        }
+        const merged = mergeDiaryImports(entries, valid, useReplaceImport);
+        const saved = saveDiary(merged.entries);
+        if (!saved) {
+          setImportMsg({ text: L('Не удалось сохранить дневник: хранилище недоступно или переполнено'), ok: false });
+          return;
+        }
+        setEntries(merged.entries);
+        const prefix = looksCsv ? L('Импорт CSV завершён') : L('Импорт завершён');
+        const detail = useReplaceImport
+          ? LF('заменено {n}', { n: merged.added })
+          : LF('добавлено {added}, обновлено {updated}', { added: merged.added, updated: merged.updated });
+        const skipped = csvErrors.length > 0 ? LF(', пропущено строк: {n}', { n: csvErrors.length }) : '';
+        setImportMsg({ text: `${prefix}: ${detail}${skipped}`, ok: true });
+      } catch {
+        setImportMsg({
+          text: L('Ошибка чтения файла. Убедитесь, что это валидный JSON-экспорт дневника.'),
+          ok: false,
+        });
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const dismissMissedBanner = () => {
+    setMissedList([]);
+    setReminderState((prev) => {
+      const next = dismissSupportRemindersToday(prev);
+      saveSupReminderState(next);
+      return next;
+    });
+  };
+
+  const enablePrimaryReminders = () => {
+    if (reminderSettings.enabled) {
+      setReminderSettings((cur) => ({ ...cur, enabled: false }));
+      return;
+    }
+    if (nativePlatform) {
+      setReminderSettings((cur) => ({ ...cur, enabled: true }));
+      return;
+    }
+    if (reminderPermission !== 'granted' && 'Notification' in window) {
+      try {
+        Promise.resolve(Notification.requestPermission())
+          .then((perm) => {
+            setReminderPermission(perm);
+            if (perm === 'granted') setReminderSettings((cur) => ({ ...cur, enabled: true }));
+          })
+          .catch(() => {});
+      } catch {
+        /* запрос недоступен — остаёмся выключены */
+      }
+    } else {
+      setReminderSettings((cur) => ({ ...cur, enabled: true }));
+    }
+  };
+
+  const testNotification = (body: string) => {
+    if (!nativePlatform && reminderPermission === 'granted' && 'Notification' in window) {
+      try {
+        new Notification('BodyBuildHealth', { body });
+      } catch {
+        /* заблокировано на уровне ОС */
+      }
+    }
+  };
 
   return (
-    <div className="sup-diary" data-theme={theme} style={{
-      display: 'flex', flexDirection: 'column', gap: 10, paddingBottom: 80,
-      background: theme === 'dark' ? 'transparent' : '#f8fafc',
-      color: theme === 'dark' ? 'inherit' : '#0f172a',
-    }}>
-       {/* HEADER: Streak + Gauge */}
-       <div style={{ ...sx.card, display: 'flex', alignItems: 'center', gap: 16 }}>
-         <CircularGauge pct={weekCompliance} size={84} stroke={7} />
-         <div style={{ flex: 1 }}>
-           <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginBottom: 2 }}>Комплаентность за 7 дней</div>
-           <span style={{ fontSize: 24, fontWeight: 800, color: streak >= 3 ? '#00e68a' : 'rgba(255,255,255,0.4)' }}>
-             {streak} {streak === 1 ? 'день' : streak < 5 ? 'дня' : 'дней'} 🔥
-           </span>
-           <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)', marginTop: 2 }}>
-             непрерывного приёма · {planSubs.length} веществ в плане
-           </div>
-         </div>
-         <button onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')} style={{
-           padding: '8px 12px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.1)',
-           background: theme === 'dark' ? '#1e293b' : '#f8fafc', color: theme === 'dark' ? '#e2e8f0' : '#0f172a',
-           cursor: 'pointer', fontSize: 14, minHeight: 36,
-         }}>
-           {theme === 'dark' ? '🌙' : '☀️'}
-         </button>
-       </div>
+    <div
+      className="sup-diary"
+      data-theme="dark"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+        paddingBottom: 80,
+      }}
+    >
+      {storageError && (
+        <div
+          role="alert"
+          data-sup="storage-error"
+          style={{
+            ...sx.card,
+            border: '1px solid var(--sd-danger-border)',
+            background: 'var(--sd-danger-soft)',
+            display: 'flex',
+            gap: 8,
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ fontSize: 11, color: 'var(--sd-danger)' }}>⚠ {storageError}</span>
+          <button
+            type="button"
+            onClick={() => {
+              if (saveDiary(entries)) setStorageError(null);
+            }}
+            style={sx.smallBtn}
+          >
+            {L('Повторить')}
+          </button>
+        </div>
+      )}
+
+      {/* HEADER: Streak + Gauge */}
+      <div style={{ ...sx.card, display: 'flex', alignItems: 'center', gap: 16 }}>
+        <CircularGauge pct={weekCompliance} size={84} stroke={7} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 11, color: 'var(--sd-text-dim)', marginBottom: 2 }}>
+            {L('Комплаентность за 7 дней')}
+          </div>
+          <span
+            style={{ fontSize: 24, fontWeight: 800, color: streak >= 3 ? 'var(--sd-accent)' : 'var(--sd-text-faint)' }}
+          >
+            {streak} {daysPlural(streak)} 🔥
+          </span>
+          <div style={{ fontSize: 9, color: 'var(--sd-text-faint)', marginTop: 2 }}>
+            {L('непрерывного приёма ·')} {planSubs.length} {L('веществ в плане')}
+          </div>
+          {todayProgress.total > 0 && todayProgress.taken < todayProgress.total && (
+            <div data-sup="today-hint" style={{ fontSize: 10, color: 'var(--sd-warn)', marginTop: 4 }}>
+              {L('Сегодня:')} {todayProgress.taken} {L('из')} {todayProgress.total} {L('— день ещё не закрыт')}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {missedList.length > 0 && (
+        <div
+          data-sup="missed-reminder-banner"
+          style={{
+            ...sx.card,
+            border: '1px solid var(--sd-warn-soft)',
+            background: 'var(--sd-warn-soft)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sd-warn)' }}>
+            {L('⏰ Напоминание прошло, пока приложение было закрыто')}
+          </div>
+          <div style={{ fontSize: 10, color: 'var(--sd-text-soft)' }}>
+            {missedList.map((m) => `${m.time}`).join(', ')} {L('— пора принять БАДы по плану.')}
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {planSubs.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  markAllTaken();
+                  dismissMissedBanner();
+                }}
+                style={sx.smallBtn}
+              >
+                {L('✅ Отметить все принятые')}
+              </button>
+            )}
+            <button type="button" onClick={dismissMissedBanner} style={sx.smallBtn}>
+              {L('Скрыть')}
+            </button>
+          </div>
+        </div>
+      )}
 
       <NegativeJournalCard />
 
       {/* Tab pills */}
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {[
-          ['today', '📋 Сегодня'],
-          ['week', '📅 Неделя'],
-          ['history', '📊 История'],
-          ['stats', '📈 Статистика'],
-          ['complaints', '🩺 Жалобы'],
-          ['compliance', '✅ Комплаенс'],
-        ].map(([id, label]) => (
-          <button key={id} className="support-pill" data-active={tab === id} aria-pressed={tab === id} onClick={() => setTab(id as any)} style={sx.pill(tab === id)}>{label}</button>
+      <div
+        style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+        role="tablist"
+        aria-label={L('Разделы дневника поддержки')}
+      >
+        {(
+          [
+            ['today', L('📋 Сегодня')],
+            ['week', L('📅 Неделя')],
+            ['history', L('📊 История')],
+            ['stats', L('📈 Статистика')],
+            ['complaints', L('🩺 Жалобы')],
+            ['compliance', L('✅ Комплаенс')],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            type="button"
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            className="support-pill"
+            data-active={tab === id}
+            aria-pressed={tab === id}
+            onClick={() => setTab(id)}
+            style={sx.pill(tab === id)}
+          >
+            {label}
+          </button>
         ))}
       </div>
 
@@ -907,21 +1887,42 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {/* Date + Mood */}
           <div style={sx.card}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#fff', marginBottom: 8 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--sd-text-strong)', marginBottom: 8 }}>
               {dayName(today)}, {formatDate(today)}
             </div>
-            <div style={sx.sectionTitle}>Самочувствие</div>
+            <div style={sx.sectionTitle}>{L('Самочувствие')}</div>
             <div style={{ display: 'flex', gap: 6 }}>
-              {MOOD_OPTIONS.map(m => (
-                <button key={m.level} onClick={() => setMoodForToday(m.level)}
+              {MOOD_OPTIONS.map((m) => (
+                <button
+                  type="button"
+                  key={m.level}
+                  aria-label={L(m.label)}
+                  aria-pressed={mood === m.level}
+                  onClick={() => setMoodForToday(m.level)}
                   style={{
-                    flex: 1, padding: '8px 0', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', minHeight: 48,
-                    border: mood === m.level ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.06)',
-                    background: mood === m.level ? 'rgba(0,230,138,0.08)' : 'rgba(255,255,255,0.03)',
-                    textAlign: 'center', transition: 'all 0.15s',
-                  }}>
+                    flex: 1,
+                    padding: '8px 0',
+                    borderRadius: 12,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                    minHeight: 48,
+                    border: mood === m.level ? '1px solid var(--sd-accent)' : '1px solid var(--sd-border-soft)',
+                    background: mood === m.level ? 'var(--sd-accent-soft)' : 'var(--sd-card-soft)',
+                    textAlign: 'center',
+                    transition: 'all 0.15s',
+                  }}
+                >
                   <div style={{ fontSize: 18 }}>{m.icon}</div>
-                  <div style={{ fontSize: 8, color: mood === m.level ? '#00e68a' : 'rgba(255,255,255,0.4)', fontWeight: 600, marginTop: 2 }}>{m.label}</div>
+                  <div
+                    style={{
+                      fontSize: 9,
+                      color: mood === m.level ? 'var(--sd-accent)' : 'var(--sd-text-dim)',
+                      fontWeight: 600,
+                      marginTop: 2,
+                    }}
+                  >
+                    {L(m.label)}
+                  </div>
                 </button>
               ))}
             </div>
@@ -930,412 +1931,878 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
           {/* Batch buttons */}
           {planSubs.length > 0 && (
             <div style={{ display: 'flex', gap: 6 }}>
-              <button onClick={markAllTaken} style={{
-                flex: 1, padding: '10px 0', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', minHeight: 40,
-                border: '1px solid rgba(0,230,138,0.2)', background: 'rgba(0,230,138,0.06)', color: '#00e68a', fontWeight: 700, fontSize: 11,
-              }}>✅ Все приняты</button>
-              <button onClick={markAllNotTaken} style={{
-                flex: 1, padding: '10px 0', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', minHeight: 40,
-                border: '1px solid rgba(239,68,68,0.15)', background: 'rgba(239,68,68,0.05)', color: '#ef4444', fontWeight: 700, fontSize: 11,
-              }}>✕ Сбросить все</button>
+              <button
+                type="button"
+                onClick={markAllTaken}
+                style={{
+                  flex: 1,
+                  padding: '10px 0',
+                  borderRadius: 10,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  minHeight: 44,
+                  border: '1px solid var(--sd-accent-border)',
+                  background: 'var(--sd-accent-soft)',
+                  color: 'var(--sd-accent)',
+                  fontWeight: 700,
+                  fontSize: 11,
+                }}
+              >
+                {L('✅ Все приняты')}
+              </button>
+              <button
+                type="button"
+                onClick={markAllNotTaken}
+                style={{
+                  flex: 1,
+                  padding: '10px 0',
+                  borderRadius: 10,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  minHeight: 44,
+                  border: '1px solid var(--sd-danger-border)',
+                  background: 'var(--sd-danger-soft)',
+                  color: 'var(--sd-danger)',
+                  fontWeight: 700,
+                  fontSize: 11,
+                }}
+              >
+                {L('✕ Сбросить все')}
+              </button>
             </div>
           )}
 
-           {/* Substance list */}
-           {planSubs.length === 0 ? (
-             <div style={{ padding: 26, textAlign: 'center', ...sx.card }}>
-               <div style={{ fontSize: 26, marginBottom: 8 }}>📋</div>
-               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Нет активного плана поддержки</div>
-               <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)', marginTop: 4 }}>
-                 Перейдите в 🧮 Калькулятор и выполните расчёт
-               </div>
-             </div>
-           ) : (
-             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-               {/* Поиск по веществам */}
-               <input
-                 type="text"
-                 value={filterSub}
-                 onChange={e => setFilterSub(e.target.value)}
-                 placeholder="🔍 Поиск вещества…"
-                 style={{
-                   width: '100%', padding: '10px 12px', borderRadius: 10,
-                   border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(0,0,0,0.2)',
-                   color: '#fff', fontSize: 12, boxSizing: 'border-box', fontFamily: 'inherit',
-                 }}
-               />
-               {(filterSub ? planSubs.filter(id => getName(id).toLowerCase().includes(filterSub.toLowerCase())) : planSubs).map((subId: string) => {
+          {/* Substance list: план + ручные вещества */}
+          {planSubs.length === 0 && extraSubIds.length === 0 ? (
+            <div style={{ padding: 26, textAlign: 'center', ...sx.card }}>
+              <div style={{ fontSize: 26, marginBottom: 8 }}>📋</div>
+              <div style={{ fontSize: 12, color: 'var(--sd-text-dim)' }}>{L('Нет активного плана поддержки')}</div>
+              <div style={{ fontSize: 10, color: 'var(--sd-text-faint)', marginTop: 4 }}>
+                {L('Перейдите в 🧮 Калькулятор и выполните расчёт')}
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {planSubs.length === 0 && (
+                <div style={{ ...sx.card, fontSize: 10, color: 'var(--sd-text-dim)' }}>
+                  {L('Активный план не выбран — ниже вещества, добавленные вручную.')}
+                </div>
+              )}
+              {planSubs.length > 0 && (
+                <input
+                  type="text"
+                  value={filterSub}
+                  onChange={(e) => setFilterSub(e.target.value)}
+                  placeholder={L('🔍 Поиск вещества…')}
+                  style={sx.input}
+                />
+              )}
+              {(filterSub && planSubs.length > 0
+                ? visibleSubs.filter((id) => getName(id).toLowerCase().includes(filterSub.toLowerCase()))
+                : visibleSubs
+              ).map((subId: string) => {
                 const cat = getCat(subId);
                 const name = getName(subId);
+                const isExtra = !planSubs.includes(subId);
                 const dose = cat?.dosage?.mg ? formatDoseFromMg(subId, cat.dosage.mg) : '';
                 const timing = cat?.dosage?.timing || '';
                 const si = todayEntry?.substances[subId] || { taken: false };
-                const taken = si.taken;
+                const taken = !!si.taken;
+                const units = intakeDoseUnits(si);
+                const hasDoses = !!(si.doses && si.doses.length > 0);
                 const showSE = showSideEffects[subId] || false;
+                const expanded = taken || !!expandedSubs[subId];
                 const slotIcon = (ts?: TimeSlot) => {
-                  const slot = TIME_SLOTS.find(t => t.id === (ts || (timing ? timing.toLowerCase() : '')));
+                  const slot = TIME_SLOTS.find((t) => t.id === (ts || (timing ? timing.toLowerCase() : '')));
                   return slot ? slot.icon : '';
                 };
+                const usedSlots = new Set((si.doses || []).map((d) => d.slot));
 
                 return (
-                  <div key={subId} style={{
-                    borderRadius: 12, overflow: 'hidden', transition: 'all 0.15s',
-                    background: taken ? 'rgba(0,230,138,0.05)' : 'rgba(24,24,27,0.15)',
-                    border: '1px solid ' + (taken ? 'rgba(0,230,138,0.18)' : 'rgba(255,255,255,0.06)'),
-                  }}>
-                    {/* Main row — only the row toggles */}
-                    <div onClick={() => toggleTaken(subId)}
-                      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', cursor: 'pointer' }}>
-                      <div style={{
-                        width: 26, height: 26, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontSize: 12, fontWeight: 700, flexShrink: 0, transition: 'all 0.15s',
-                        background: taken ? '#00e68a' : 'rgba(255,255,255,0.06)',
-                        color: taken ? '#000' : 'rgba(255,255,255,0.4)',
-                      }}>
-                        {taken ? '✓' : '○'}
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 600, color: taken ? '#00e68a' : 'rgba(255,255,255,0.85)' }}>{name}</div>
-                        {(dose || timing) && (
-                          <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.35)', marginTop: 2 }}>
-                            {dose}{dose && timing ? ' · ' : ''}{slotIcon()} {timing}
+                  <div
+                    key={subId}
+                    style={{
+                      borderRadius: 12,
+                      overflow: 'hidden',
+                      transition: 'all 0.15s',
+                      background: taken ? 'var(--sd-accent-soft)' : 'var(--sd-card)',
+                      border: '1px solid ' + (taken ? 'var(--sd-accent-border)' : 'var(--sd-border-soft)'),
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'stretch' }}>
+                      <button
+                        type="button"
+                        aria-pressed={taken}
+                        onClick={() => toggleTaken(subId)}
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                          padding: '12px 14px',
+                          cursor: 'pointer',
+                          border: 'none',
+                          background: 'transparent',
+                          textAlign: 'left',
+                          fontFamily: 'inherit',
+                          minHeight: 48,
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: 26,
+                            height: 26,
+                            borderRadius: 9,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            flexShrink: 0,
+                            transition: 'all 0.15s',
+                            background: taken ? 'var(--sd-accent)' : 'var(--sd-card-hover)',
+                            color: taken ? 'var(--sd-on-accent)' : 'var(--sd-text-dim)',
+                          }}
+                        >
+                          {taken ? '✓' : '○'}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: 12,
+                              fontWeight: 600,
+                              color: taken ? 'var(--sd-accent)' : 'var(--sd-text-strong)',
+                            }}
+                          >
+                            {name}
+                            {isExtra && (
+                              <span style={{ fontSize: 9, color: 'var(--sd-purple)', fontWeight: 500 }}>
+                                {' '}
+                                {L('· вручную')}
+                              </span>
+                            )}
                           </div>
+                          {(dose || timing) && (
+                            <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 2 }}>
+                              {dose}
+                              {dose && timing ? ' · ' : ''}
+                              {slotIcon()} {timing}
+                            </div>
+                          )}
+                        </div>
+                        {taken && (
+                          <span
+                            style={{ fontSize: 9, color: 'var(--sd-accent)', fontWeight: 700, whiteSpace: 'nowrap' }}
+                          >
+                            {hasDoses ? `${units.taken}/${units.total}` : L('принято')}
+                          </span>
                         )}
-                      </div>
-                      {taken && <span style={{ fontSize: 9, color: '#00e68a', fontWeight: 700, whiteSpace: 'nowrap' }}>принято</span>}
+                      </button>
+                      {!taken && (
+                        <button
+                          type="button"
+                          aria-label={LF('Дозы и побочные эффекты: {name}', { name })}
+                          aria-expanded={expanded}
+                          onClick={() => setExpandedSubs((prev) => ({ ...prev, [subId]: !prev[subId] }))}
+                          style={{
+                            minWidth: 44,
+                            minHeight: 48,
+                            border: 'none',
+                            borderLeft: '1px solid var(--sd-border-soft)',
+                            background: 'transparent',
+                            color: 'var(--sd-text-dim)',
+                            cursor: 'pointer',
+                            fontSize: 13,
+                            fontFamily: 'inherit',
+                          }}
+                        >
+                          ⚙
+                        </button>
+                      )}
                     </div>
 
-                    {/* Expand: time slot, dose, side effects — clicks here do NOT toggle */}
-                    {taken && (
-                      <div onClick={e => e.stopPropagation()} style={{ padding: '0 14px 12px 50px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                         <div style={{ display: 'flex', gap: mobile ? 6 : 4, flexWrap: 'wrap' }}>
-                           {TIME_SLOTS.map(ts => (
-                             <button key={ts.id} onClick={() => setSubState(today, subId, { timeSlot: si.timeSlot === ts.id ? undefined : ts.id })}
-                               style={{
-                                 padding: mobile ? '8px 14px' : '5px 10px',
-                                 borderRadius: 12, fontSize: mobile ? 11 : 9,
-                                 cursor: 'pointer', fontFamily: 'inherit', border: 'none',
-                                 background: si.timeSlot === ts.id ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.05)',
-                                 color: si.timeSlot === ts.id ? '#00e68a' : 'rgba(255,255,255,0.5)', fontWeight: si.timeSlot === ts.id ? 700 : 400,
-                                 minHeight: mobile ? 36 : 24,
-                               }}>
-                               {ts.icon} {mobile ? ts.label : ''}
-                             </button>
-                           ))}
-                         </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', whiteSpace: 'nowrap' }}>Факт. доза:</span>
-                          <input type="text" value={si.dose || dose || ''} onChange={e => setSubState(today, subId, { dose: e.target.value })}
-                            placeholder="напр. 600 мг"
-                            style={{ flex: 1, padding: '6px 10px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(0,0,0,0.2)', color: '#fff', fontSize: 10, fontFamily: 'inherit' }} />
+                    {expanded && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        style={{ padding: '0 14px 12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}
+                      >
+                        {/* F-03: слоты доз (например, утро/вечер) */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          <div style={{ fontSize: 10, color: 'var(--sd-text-dim)' }}>
+                            {L('Приёмы по слотам')}
+                            {hasDoses ? ` (${units.taken}/${units.total})` : ''}
+                          </div>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            {(si.doses || []).map((d) => {
+                              const meta = TIME_SLOTS.find((t) => t.id === d.slot);
+                              return (
+                                <span key={d.slot} style={{ display: 'inline-flex', gap: 2 }}>
+                                  <button
+                                    type="button"
+                                    aria-pressed={d.taken}
+                                    onClick={() => setDoseSlot(subId, d.slot, 'toggle')}
+                                    style={{
+                                      padding: '8px 12px',
+                                      borderRadius: 12,
+                                      fontSize: 11,
+                                      cursor: 'pointer',
+                                      fontFamily: 'inherit',
+                                      border: 'none',
+                                      background: d.taken ? 'var(--sd-accent-soft)' : 'var(--sd-card-soft)',
+                                      color: d.taken ? 'var(--sd-accent)' : 'var(--sd-text-mid)',
+                                      fontWeight: d.taken ? 700 : 400,
+                                      minHeight: 44,
+                                    }}
+                                  >
+                                    {d.taken ? '✓ ' : '○ '}
+                                    {meta ? `${meta.icon} ${L(meta.label)}` : d.slot}
+                                    {d.dose ? ` · ${d.dose}` : ''}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={LF('Убрать слот {slot}', { slot: meta ? L(meta.label) : d.slot })}
+                                    onClick={() => setDoseSlot(subId, d.slot, 'remove')}
+                                    style={{
+                                      minWidth: 36,
+                                      minHeight: 44,
+                                      border: 'none',
+                                      borderRadius: 10,
+                                      background: 'var(--sd-card-soft)',
+                                      color: 'var(--sd-text-dim)',
+                                      cursor: 'pointer',
+                                      fontFamily: 'inherit',
+                                    }}
+                                  >
+                                    ✕
+                                  </button>
+                                </span>
+                              );
+                            })}
+                          </div>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            {TIME_SLOTS.filter((t) => !usedSlots.has(t.id)).map((t) => (
+                              <button
+                                type="button"
+                                key={t.id}
+                                onClick={() => setDoseSlot(subId, t.id, 'add')}
+                                style={{
+                                  padding: '8px 10px',
+                                  borderRadius: 12,
+                                  fontSize: 10,
+                                  cursor: 'pointer',
+                                  fontFamily: 'inherit',
+                                  border: '1px dashed var(--sd-border)',
+                                  background: 'transparent',
+                                  color: 'var(--sd-text-dim)',
+                                  minHeight: 44,
+                                }}
+                              >
+                                ＋ {t.icon} {L(t.label)}
+                              </button>
+                            ))}
+                          </div>
                         </div>
 
-                        <button onClick={() => setShowSideEffects({ ...showSideEffects, [subId]: !showSE })}
-                          style={{ alignSelf: 'flex-start', padding: '5px 10px', borderRadius: 12, fontSize: 9, cursor: 'pointer', fontFamily: 'inherit', border: 'none', background: showSE ? 'rgba(239,68,68,0.1)' : 'rgba(255,255,255,0.05)', color: showSE ? '#ef4444' : 'rgba(255,255,255,0.5)' }}>
-                          {showSE ? '✕ Скрыть побочки' : '⚠ Побочные эффекты'}
+                        <div style={{ display: 'flex', gap: mobile ? 6 : 4, flexWrap: 'wrap' }}>
+                          {TIME_SLOTS.map((ts) => (
+                            <button
+                              type="button"
+                              key={ts.id}
+                              aria-pressed={si.timeSlot === ts.id}
+                              onClick={() =>
+                                setSubState(today, subId, { timeSlot: si.timeSlot === ts.id ? undefined : ts.id })
+                              }
+                              style={{
+                                padding: '8px 12px',
+                                borderRadius: 12,
+                                fontSize: 11,
+                                cursor: 'pointer',
+                                fontFamily: 'inherit',
+                                border: 'none',
+                                background: si.timeSlot === ts.id ? 'var(--sd-accent-soft)' : 'var(--sd-card-soft)',
+                                color: si.timeSlot === ts.id ? 'var(--sd-accent)' : 'var(--sd-text-mid)',
+                                fontWeight: si.timeSlot === ts.id ? 700 : 400,
+                                minHeight: 44,
+                              }}
+                            >
+                              {ts.icon} {L(ts.label)}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ fontSize: 10, color: 'var(--sd-text-dim)', whiteSpace: 'nowrap' }}>
+                            {L('Факт. доза:')}
+                          </span>
+                          <input
+                            type="text"
+                            value={si.dose !== undefined ? si.dose : dose || ''}
+                            onChange={(e) => setSubState(today, subId, { dose: e.target.value })}
+                            placeholder={L('напр. 600 мг')}
+                            style={{ ...sx.input, flex: 1, minHeight: 44 }}
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          aria-expanded={showSE}
+                          onClick={() => setShowSideEffects({ ...showSideEffects, [subId]: !showSE })}
+                          style={{
+                            alignSelf: 'flex-start',
+                            padding: '8px 12px',
+                            borderRadius: 12,
+                            fontSize: 10,
+                            cursor: 'pointer',
+                            fontFamily: 'inherit',
+                            border: 'none',
+                            background: showSE ? 'var(--sd-danger-soft)' : 'var(--sd-card-soft)',
+                            color: showSE ? 'var(--sd-danger)' : 'var(--sd-text-mid)',
+                            minHeight: 44,
+                          }}
+                        >
+                          {showSE ? L('✕ Скрыть побочки') : L('⚠ Побочные эффекты')}
                         </button>
-                         {showSE && (
-                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: mobile ? 6 : 4 }}>
-                             {SIDE_EFFECTS.map(eff => {
-                               const active = si.sideEffects?.includes(eff) || false;
-                               return (
-                                 <button key={eff} onClick={() => toggleSideEffect(subId, eff)}
-                                   style={{
-                                     padding: mobile ? '8px 14px' : '5px 10px',
-                                     borderRadius: 12, fontSize: mobile ? 11 : 9,
-                                     cursor: 'pointer', fontFamily: 'inherit', border: 'none',
-                                     background: active ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.05)',
-                                     color: active ? '#ef4444' : 'rgba(255,255,255,0.5)', fontWeight: active ? 700 : 400,
-                                     minHeight: mobile ? 36 : 24,
-                                   }}>
-                                   {active ? '✓ ' : ''}{eff}
-                                 </button>
-                               );
-                             })}
-                           </div>
-                         )}
+                        {showSE && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                            {SIDE_EFFECTS.map((eff) => {
+                              const active = si.sideEffects?.includes(eff) || false;
+                              return (
+                                <button
+                                  type="button"
+                                  key={eff}
+                                  aria-pressed={active}
+                                  onClick={() => toggleSideEffect(subId, eff)}
+                                  style={{
+                                    padding: '8px 12px',
+                                    borderRadius: 12,
+                                    fontSize: 11,
+                                    cursor: 'pointer',
+                                    fontFamily: 'inherit',
+                                    border: 'none',
+                                    background: active ? 'var(--sd-danger-border)' : 'var(--sd-card-soft)',
+                                    color: active ? 'var(--sd-danger)' : 'var(--sd-text-mid)',
+                                    fontWeight: active ? 700 : 400,
+                                    minHeight: 44,
+                                  }}
+                                >
+                                  {active ? '✓ ' : ''}
+                                  {L(eff)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {isExtra && (
+                          <button
+                            type="button"
+                            onClick={() => removeSubFromToday(subId)}
+                            style={{
+                              alignSelf: 'flex-start',
+                              padding: '8px 12px',
+                              borderRadius: 12,
+                              fontSize: 10,
+                              cursor: 'pointer',
+                              fontFamily: 'inherit',
+                              border: '1px solid var(--sd-purple-border)',
+                              background: 'var(--sd-purple-soft)',
+                              color: 'var(--sd-purple)',
+                              minHeight: 44,
+                            }}
+                          >
+                            {L('🗑 Убрать из дня')}
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
                 );
-               })}
+              })}
 
-                {/* Bulk actions */}
-                {/* ВНИМАНИЕ: здесь была вторая пара кнопок «Принять/Очистить всё»,
-                    которая писала стор объектом вместо массива ({...loadDiary(), [today]})
-                    и роняла весь дневник + затирала дозы/слоты/побочки.
-                    Осталась одна корректная пара выше (markAllTaken/markAllNotTaken). */}
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button onClick={exportToPDF} style={{
-                    flex: 1, padding: '10px 0', borderRadius: 10, border: '1px solid rgba(59,130,246,0.2)',
-                    background: 'rgba(59,130,246,0.06)', color: '#3b82f6', fontWeight: 700, fontSize: 12,
-                    cursor: 'pointer', fontFamily: 'inherit', minHeight: 40,
-                  }}>📄 PDF</button>
-                </div>
+              {/* PDF (F-06: диапазон берётся из «Статистики», по умолчанию — весь дневник) */}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  data-sup-io="print-diary"
+                  onClick={handlePrintDiary}
+                  style={{
+                    flex: 1,
+                    padding: '10px 0',
+                    borderRadius: 10,
+                    border: '1px solid var(--sd-info-border)',
+                    background: 'var(--sd-info-soft)',
+                    color: 'var(--sd-info)',
+                    fontWeight: 700,
+                    fontSize: 12,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                    minHeight: 44,
+                  }}
+                >
+                  📄 PDF
+                </button>
+              </div>
 
-                {/* 🏋️ Комплаенс тренировочных миксов и пресетов (приём до/после тренировки) */}
-                {(() => {
-                  const mixes = readDiaryMixes().slice(0, 5);
-                  if (mixes.length === 0) return null;
-                  const todayMix = todayEntry?.mixIntake || {};
-                  const PHASE_META: Record<string, { label: string; icon: string }> = {
-                    pre: { label: 'До тренировки', icon: '🔥' },
-                    intra: { label: 'Во время', icon: '💧' },
-                    post: { label: 'После тренировки', icon: '🍗' },
-                  };
-                  return (
-                    <div style={sx.card}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                        <div style={sx.sectionTitle}>🏋️ Миксы и пресеты — приём к тренировке</div>
-                        <span style={{ fontSize: 9, color: '#a78bfa', fontWeight: 600 }}>неделя: {mixComplianceWeek}%</span>
-                      </div>
-                      <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.4)', marginBottom: 6 }}>
-                        Отмечайте приём фаз микса, как указано в составе: до/во время/после тренировки.
-                      </div>
-                      {mixes.map(mix => {
-                        const phases = mixPhasesOf(mix);
-                        const taken = todayMix[mix.id] || {};
-                        const anyTaken = phases.some(p => taken[p]);
-                        return (
-                          <div key={mix.id} style={{
-                            padding: '8px 10px', borderRadius: 10, marginBottom: 4,
-                            background: anyTaken ? 'rgba(139,92,246,0.08)' : 'rgba(24,24,27,0.15)',
-                            border: '1px solid ' + (anyTaken ? 'rgba(139,92,246,0.3)' : 'rgba(255,255,255,0.06)'),
-                          }}>
-                            <div style={{ fontSize: 11, fontWeight: 600, color: '#fff', marginBottom: 4 }}>
-                              {mix.kind === 'preset' ? '🧪' : '💪'} {mix.title}
-                              <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.4)', fontWeight: 400 }}> · {mix.date}</span>
-                            </div>
-                            {phases.length === 0 ? (
-                              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.4)' }}>Фазы приёма не указаны в составе</div>
-                            ) : (
-                              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                                {phases.map(p => {
-                                  const meta = PHASE_META[p];
-                                  const active = !!taken[p];
-                                  return (
-                                    <button key={p} onClick={() => toggleMixPhase(mix.id, p)} style={{
-                                      padding: mobile ? '8px 14px' : '6px 12px', borderRadius: 10,
-                                      cursor: 'pointer', fontFamily: 'inherit', border: 'none', fontSize: mobile ? 11 : 9,
-                                      background: active ? 'rgba(139,92,246,0.25)' : 'rgba(255,255,255,0.05)',
-                                      color: active ? '#c4b5fd' : 'rgba(255,255,255,0.55)',
-                                      fontWeight: active ? 700 : 400, minHeight: mobile ? 36 : 24,
-                                    }}>
-                                      {active ? '✓ ' : ''}{meta.icon} {meta.label}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })()}
-
-                {/* Цветовая легенда дней недели */}
-                <div style={{ ...sx.card, padding: '8px 12px' }}>
-                  <div style={{ fontSize: 9, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>Цвет дня недели:</div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    {[
-                      { day: 'Пн', color: '#3b82f6' },
-                      { day: 'Вт', color: '#10b981' },
-                      { day: 'Ср', color: '#f59e0b' },
-                      { day: 'Чт', color: '#ef4444' },
-                      { day: 'Пт', color: '#8b5cf6' },
-                      { day: 'Сб', color: '#ec4899' },
-                      { day: 'Вс', color: '#06b6d4' },
-                    ].map((d, i) => (
-                      <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                        <div style={{ width: 12, height: 12, borderRadius: 3, background: d.color }} />
-                        <span style={{ fontSize: 9, color: '#94a3b8' }}>{d.day}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Напоминания */}
-                <div style={sx.card}>
-                  <div style={sx.sectionTitle}>⏰ Напоминания</div>
-                  
-                  {/* Статус разрешений */}
-                  {reminderPermission === 'denied' && (
-                    <div style={{ padding: '8px 12px', borderRadius: 8, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', marginBottom: 8 }}>
-                      <div style={{ fontSize: 11, color: '#ef4444' }}>⚠ Уведомления заблокированы в браузере</div>
-                      <div style={{ fontSize: 9, color: '#94a3b8', marginTop: 2 }}>Разрешите уведомления в настройках сайта</div>
-                    </div>
-                  )}
-                  
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, cursor: 'pointer', minHeight: 44 }}>
-                    <input
-                      type="checkbox"
-                      checked={reminderEnabled}
-                      onChange={e => {
-                        // Без Notification API (тесты, часть WebView) — просто запоминаем
-                        // настройку, шедулер тихо no-op, статус всё честно объясняет.
-                        if (e.target.checked && reminderPermission !== 'granted' && 'Notification' in window) {
-                          Notification.requestPermission().then(perm => {
-                            setReminderPermission(perm);
-                            if (perm === 'granted') setReminderEnabled(true);
-                          });
-                        } else {
-                          setReminderEnabled(e.target.checked);
-                        }
-                      }}
-                      style={{ width: 20, height: 20, flexShrink: 0 }}
-                    />
-                    <span style={{ fontSize: 12, color: '#e2e8f0' }}>Включить напоминания о приёме</span>
-                  </label>
-                  
-                  {reminderEnabled && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <label style={{ fontSize: 12, color: '#94a3b8' }}>Время:</label>
-                      <input
-                        type="time"
-                        value={reminderTime}
-                        onChange={e => setReminderTime(e.target.value)}
-                        style={{
-                          padding: '6px 10px', borderRadius: 8,
-                          border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(0,0,0,0.2)',
-                          color: '#fff', fontSize: 12, fontFamily: 'inherit',
-                        }}
-                      />
-                      <button onClick={() => {
-                        if (reminderPermission === 'granted') {
-                          try {
-                            new Notification('BodyBuildHealth', {
-                              body: 'Пора принять БАДы!',
-                            });
-                          } catch { /* заблокировано на уровне ОС */ }
-                        }
-                      }} style={{
-                        padding: '6px 12px', borderRadius: 8, border: '1px solid rgba(0,230,138,0.2)',
-                        background: 'rgba(0,230,138,0.06)', color: '#00e68a', fontWeight: 600, fontSize: 11,
-                        cursor: 'pointer', fontFamily: 'inherit', minHeight: 32,
-                      }}>Тест</button>
-                    </div>
-                  )}
-
-                  {reminderEnabled && (() => {
-                    const next = reminderPermission === 'granted' ? nextSupReminderDate(reminderTime) : null;
-                    return (
-                      <div style={{ fontSize: 9, color: '#64748b', marginTop: 6 }}>
-                        {next
-                          ? `✅ Установлено на ${reminderTime} · ${supReminderCountdown(next)}`
-                          : '⏳ Разрешите уведомления — иначе напоминание не сработает'}
-                      </div>
-                    );
-                  })()}
-
-                  {reminderEnabled && (
-                    <div style={{ fontSize: 9, color: '#64748b', marginTop: 6 }}>
-                      💡 Работает, пока приложение открыто. Полностью закрытый браузер его не разбудит
-                    </div>
-                  )}
-                
-                {/* Умные напоминания */}
-                {smartReminderAnalysis && smartReminderAnalysis.length > 0 && (
+              {/* 🏋️ Комплаенс тренировочных миксов и пресетов */}
+              {(() => {
+                const mixes = readDiaryMixes().slice(0, 5);
+                if (mixes.length === 0) return null;
+                const todayMix = todayEntry?.mixIntake || {};
+                const PHASE_META: Record<string, { label: string; icon: string }> = {
+                  pre: { label: L('До тренировки'), icon: '🔥' },
+                  intra: { label: L('Во время'), icon: '💧' },
+                  post: { label: L('После тренировки'), icon: '🍗' },
+                };
+                return (
                   <div style={sx.card}>
-                    <div style={sx.sectionTitle}>🧠 Умные напоминания</div>
-                    <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 8 }}>
-                      Анализ пропусков за 14 дней. Рекомендуемое время уведомлений:
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: 6,
+                        gap: 8,
+                      }}
+                    >
+                      <div style={sx.sectionTitle}>{L('🏋️ Миксы и пресеты — приём к тренировке')}</div>
+                      <span style={{ fontSize: 10, color: 'var(--sd-purple)', fontWeight: 600 }}>
+                        {L('неделя:')} {mixComplianceWeek}%
+                      </span>
                     </div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-                      {smartReminderAnalysis.map((p, i) => (
-                        <button key={i} onClick={() => { setSmartReminderEnabled(true); setSmartReminderTime(`${String(p.hour).padStart(2,'0')}:00`); }} style={{
-                          padding: '6px 12px', borderRadius: 8,
-                          background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)',
-                          color: '#3b82f6', fontSize: 10, fontWeight: 600, cursor: 'pointer',
-                        }}>
-                          {String(p.hour).padStart(2,'0')}:00 — пропуск {(p.missRate * 100).toFixed(0)}%
-                        </button>
-                      ))}
+                    <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginBottom: 6 }}>
+                      {L('Отмечайте приём фаз микса, как указано в составе: до/во время/после тренировки.')}
                     </div>
-                    {smartReminderEnabled && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <label style={{ fontSize: 12, color: '#94a3b8' }}>Умное время:</label>
-                        <input
-                          type="time"
-                          value={smartReminderTime}
-                          onChange={e => setSmartReminderTime(e.target.value)}
+                    {mixes.map((mix) => {
+                      const phases = mixPhasesOf(mix);
+                      const takenPhases = todayMix[mix.id] || {};
+                      const anyTaken = phases.some((p) => takenPhases[p]);
+                      return (
+                        <div
+                          key={mix.id}
                           style={{
-                            padding: '6px 10px', borderRadius: 8,
-                            border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(0,0,0,0.2)',
-                            color: '#fff', fontSize: 12, fontFamily: 'inherit',
+                            padding: '8px 10px',
+                            borderRadius: 10,
+                            marginBottom: 4,
+                            background: anyTaken ? 'var(--sd-purple-soft)' : 'var(--sd-card-soft)',
+                            border: '1px solid ' + (anyTaken ? 'var(--sd-purple-border)' : 'var(--sd-border-soft)'),
                           }}
-                        />
-                        <button onClick={() => {
-                          if (reminderPermission === 'granted') {
-                            try {
-                              new Notification('BodyBuildHealth', { body: 'Умное напоминание: пора принять БАДы!' });
-                            } catch { /* заблокировано на уровне ОС */ }
-                          }
-                        }} style={{
-                          padding: '6px 12px', borderRadius: 8, border: '1px solid rgba(59,130,246,0.2)',
-                          background: 'rgba(59,130,246,0.06)', color: '#3b82f6', fontWeight: 600, fontSize: 11,
-                          cursor: 'pointer', fontFamily: 'inherit', minHeight: 32,
-                        }}>Тест</button>
-                      </div>
-                    )}
-                    <div style={{ fontSize: 9, color: '#64748b', marginTop: 6 }}>
-                      Настроено на часы с частыми пропусками. Включите для автоматических напоминаний.
+                        >
+                          <div
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 600,
+                              color: 'var(--sd-text-strong)',
+                              marginBottom: 4,
+                            }}
+                          >
+                            {mix.kind === 'preset' ? '🧪' : '💪'} {mix.title}
+                            <span style={{ fontSize: 9, color: 'var(--sd-text-dim)', fontWeight: 400 }}>
+                              {' '}
+                              · {mix.date}
+                            </span>
+                          </div>
+                          {phases.length === 0 ? (
+                            <div style={{ fontSize: 9, color: 'var(--sd-text-dim)' }}>
+                              {L('Фазы приёма не указаны в составе')}
+                            </div>
+                          ) : (
+                            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                              {phases.map((p) => {
+                                const meta = PHASE_META[p];
+                                const active = !!takenPhases[p];
+                                return (
+                                  <button
+                                    type="button"
+                                    key={p}
+                                    aria-pressed={active}
+                                    onClick={() => toggleMixPhase(mix.id, p)}
+                                    style={{
+                                      padding: '8px 12px',
+                                      borderRadius: 10,
+                                      cursor: 'pointer',
+                                      fontFamily: 'inherit',
+                                      border: 'none',
+                                      fontSize: 11,
+                                      background: active ? 'var(--sd-purple-border)' : 'var(--sd-card-soft)',
+                                      color: active ? 'var(--sd-purple)' : 'var(--sd-text-mid)',
+                                      fontWeight: active ? 700 : 400,
+                                      minHeight: 44,
+                                    }}
+                                  >
+                                    {active ? '✓ ' : ''}
+                                    {meta.icon} {L(meta.label)}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              {/* Напоминания + умный анализ слабых дней недели */}
+              <div style={sx.card}>
+                <div style={sx.sectionTitle}>{L('⏰ Напоминания')}</div>
+                {reminderPermission === 'denied' && !nativePlatform && (
+                  <div
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: 8,
+                      background: 'var(--sd-danger-soft)',
+                      border: '1px solid var(--sd-danger-border)',
+                      marginBottom: 8,
+                    }}
+                  >
+                    <div style={{ fontSize: 11, color: 'var(--sd-danger)' }}>
+                      {L('⚠ Уведомления заблокированы в браузере')}
+                    </div>
+                    <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 2 }}>
+                      {L('Разрешите уведомления в настройках сайта')}
                     </div>
                   </div>
                 )}
-                </div>
 
-                {todaySideEffects.length > 0 && (
-                <div style={{ ...sx.card, padding: '10px 12px' }}>
-                  <div style={{ fontSize: 9, fontWeight: 600, color: '#ef4444', marginBottom: 4 }}>
-                    ⚠ Побочные эффекты ({todaySideEffects.length})
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={reminderSettings.enabled}
+                  data-sup-reminder-toggle=""
+                  aria-label={L('Включить напоминания о приёме')}
+                  onClick={enablePrimaryReminders}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    width: '100%',
+                    marginBottom: 8,
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                    border: reminderSettings.enabled
+                      ? '1px solid var(--sd-accent-border)'
+                      : '1px solid var(--sd-border)',
+                    background: reminderSettings.enabled ? 'var(--sd-accent-soft)' : 'var(--sd-card-soft)',
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                    minHeight: 44,
+                  }}
+                >
+                  <span style={{ fontSize: 12, color: 'var(--sd-text-soft)' }}>
+                    {L('Включить напоминания о приёме')}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      color: reminderSettings.enabled ? 'var(--sd-accent)' : 'var(--sd-text-dim)',
+                    }}
+                  >
+                    {reminderSettings.enabled ? L('Вкл') : L('Выкл')}
+                  </span>
+                </button>
+
+                {reminderSettings.enabled && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <label style={{ fontSize: 12, color: 'var(--sd-text-dim)' }} htmlFor="sup-rem-time">
+                      {L('Время:')}
+                    </label>
+                    <input
+                      id="sup-rem-time"
+                      type="time"
+                      value={reminderSettings.time}
+                      onChange={(e) =>
+                        setReminderSettings((cur) => ({
+                          ...cur,
+                          time: normalizeSupReminderTime(e.target.value, cur.time),
+                        }))
+                      }
+                      style={{ ...sx.input, width: 'auto', minHeight: 44 }}
+                    />
+                    <button type="button" onClick={() => testNotification(L('Пора принять БАДы!'))} style={sx.smallBtn}>
+                      {L('Тест')}
+                    </button>
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                    {todaySideEffects.map(eff => (
-                      <span key={eff} style={{ padding: '3px 8px', borderRadius: 10, fontSize: 9, background: 'rgba(239,68,68,0.1)', color: '#ef4444' }}>{eff}</span>
-                    ))}
+                )}
+
+                {reminderSettings.enabled && (
+                  <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 6 }}>
+                    {nativePlatform
+                      ? nativeSchedule && nativeSchedule.scheduled > 0
+                        ? LF('✅ Системные напоминания APK запланированы ({n}) — работают в фоне', {
+                            n: nativeSchedule.scheduled,
+                          })
+                        : L('⏳ Разрешите уведомления в настройках приложения — иначе напоминание не сработает')
+                      : reminderPermission === 'granted'
+                        ? LF('✅ Установлено на {time} · {countdown}', {
+                            time: reminderSettings.time,
+                            countdown: supReminderCountdown(
+                              nextSupReminderDate(reminderSettings.time, new Date()) || new Date(),
+                              new Date(),
+                              locale,
+                            ),
+                          })
+                        : L('⏳ Разрешите уведомления — иначе напоминание не сработает')}
+                  </div>
+                )}
+
+                {reminderSettings.enabled && (
+                  <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 6 }}>
+                    {nativePlatform
+                      ? L('💡 APK: системные ежедневные уведомления не зависят от открытого приложения.')
+                      : L(
+                          '💡 Работает, пока приложение открыто; при следующем открытии покажем пропущенное напоминание.',
+                        )}
+                  </div>
+                )}
+
+                <div style={{ ...sx.card, marginTop: 10, background: 'var(--sd-card-soft)' }}>
+                  <div style={sx.sectionTitle}>{L('🧠 Умные напоминания')}</div>
+                  <div style={{ fontSize: 11, color: 'var(--sd-text-dim)', marginBottom: 8 }}>
+                    {L('Анализ пропусков за 14 дней по дням недели:')}
+                  </div>
+                  {smartReminderAnalysis.length > 0 ? (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                      {smartReminderAnalysis.map((p) => (
+                        <div
+                          key={p.weekday}
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: 8,
+                            background: 'var(--sd-info-soft)',
+                            border: '1px solid var(--sd-info-border)',
+                            color: 'var(--sd-info)',
+                            fontSize: 10,
+                            fontWeight: 600,
+                          }}
+                        >
+                          {p.label}
+                          {L(': пропуск')} {Math.round(p.missRate * 100)}% ({p.missed} {L('из')} {p.total})
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: 10, color: 'var(--sd-text-dim)', marginBottom: 8 }}>
+                      {L('Явных слабых дней недели не найдено — пропусков мало или пока нет данных.')}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={reminderSettings.smartEnabled}
+                    data-sup-smart-toggle=""
+                    onClick={() => setReminderSettings((cur) => ({ ...cur, smartEnabled: !cur.smartEnabled }))}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: 12,
+                      border: reminderSettings.smartEnabled
+                        ? '1px solid var(--sd-info-border)'
+                        : '1px solid var(--sd-border)',
+                      background: reminderSettings.smartEnabled ? 'var(--sd-info-soft)' : 'var(--sd-card-soft)',
+                      color: 'var(--sd-text-soft)',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      minHeight: 44,
+                    }}
+                  >
+                    <span>{L('Второе напоминание')}</span>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        color: reminderSettings.smartEnabled ? 'var(--sd-info)' : 'var(--sd-text-dim)',
+                      }}
+                    >
+                      {reminderSettings.smartEnabled ? L('Вкл') : L('Выкл')}
+                    </span>
+                  </button>
+                  {reminderSettings.smartEnabled && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                      <label style={{ fontSize: 12, color: 'var(--sd-text-dim)' }} htmlFor="sup-smart-time">
+                        {L('Время второго напоминания:')}
+                      </label>
+                      <input
+                        id="sup-smart-time"
+                        type="time"
+                        value={reminderSettings.smartTime}
+                        onChange={(e) =>
+                          setReminderSettings((cur) => ({
+                            ...cur,
+                            smartTime: normalizeSupReminderTime(e.target.value, cur.smartTime),
+                          }))
+                        }
+                        style={{ ...sx.input, width: 'auto', minHeight: 44 }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => testNotification(L('Напоминание: пора принять БАДы!'))}
+                        style={sx.smallBtn}
+                      >
+                        {L('Тест')}
+                      </button>
+                    </div>
+                  )}
+                  {reminderSettings.smartEnabled &&
+                    (nativePlatform
+                      ? nativeSchedule?.scheduled === 0 && (
+                          <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 6 }}>
+                            {L('⏳ Разрешите уведомления в настройках приложения — иначе напоминание не сработает')}
+                          </div>
+                        )
+                      : reminderPermission !== 'granted' && (
+                          <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 6 }}>
+                            {L('⏳ Разрешите уведомления — иначе напоминание не сработает')}
+                          </div>
+                        ))}
+                  <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 6 }}>
+                    {L(
+                      'Даты дневника без времени, поэтому час пропуска не определяется — выберите удобное время сами.',
+                    )}
                   </div>
                 </div>
-              )}
+              </div>
+            </div>
+          )}
+
+          {todaySideEffects.length > 0 && (
+            <div style={{ ...sx.card, padding: '10px 12px' }}>
+              <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--sd-danger)', marginBottom: 4 }}>
+                {L('⚠ Побочные эффекты (')}
+                {todaySideEffects.length})
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {todaySideEffects.map((eff) => (
+                  <span
+                    key={eff}
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: 10,
+                      fontSize: 10,
+                      background: 'var(--sd-danger-soft)',
+                      color: 'var(--sd-danger)',
+                    }}
+                  >
+                    {L(eff)}
+                  </span>
+                ))}
+              </div>
             </div>
           )}
 
           {/* Add substance (popup card) */}
-          <button onClick={() => setAddModal(true)} style={{
-            width: '100%', padding: '13px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', minHeight: 44,
-            border: '1px dashed rgba(0,230,138,0.35)', background: 'rgba(0,230,138,0.04)', color: '#00e68a', fontWeight: 700, fontSize: 12,
-          }}>+ Добавить вещество (не из плана)</button>
+          <button
+            type="button"
+            onClick={() => setAddModal(true)}
+            style={{
+              width: '100%',
+              padding: '13px',
+              borderRadius: 12,
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+              minHeight: 44,
+              border: '1px dashed var(--sd-accent-border)',
+              background: 'var(--sd-accent-soft)',
+              color: 'var(--sd-accent)',
+              fontWeight: 700,
+              fontSize: 12,
+            }}
+          >
+            {L('+ Добавить вещество (не из плана)')}
+          </button>
 
           {/* Compliance notes */}
           <div style={sx.card}>
-            <div style={sx.sectionTitle}>📝 Заметки комплаенса</div>
-            <textarea value={complianceNotes} onChange={e => setComplianceNotes(e.target.value)}
-              placeholder="Причины пропусков, сложности с режимом приёма, на что обратить внимание…"
-              style={{ width: '100%', minHeight: 50, padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(0,0,0,0.15)', color: 'rgba(255,255,255,0.85)', fontSize: 10, resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit' }} />
+            <div style={sx.sectionTitle}>{L('📝 Заметки комплаенса')}</div>
+            <textarea
+              value={complianceNotes}
+              onChange={(e) => {
+                complianceDirtyRef.current = true;
+                draftRef.current.complianceNotes = e.target.value;
+                setComplianceNotes(e.target.value);
+                scheduleDraftAutosave();
+              }}
+              placeholder={L('Причины пропусков, сложности с режимом приёма, на что обратить внимание…')}
+              style={sx.textarea}
+            />
           </div>
 
           {/* General notes */}
           <div style={sx.card}>
-            <div style={sx.sectionTitle}>📔 Заметки дня</div>
-            <textarea value={notes} onChange={e => setNotes(e.target.value)}
-              placeholder="Самочувствие, особенности приёма, наблюдения…"
-              style={{ width: '100%', minHeight: 50, padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(0,0,0,0.15)', color: 'rgba(255,255,255,0.85)', fontSize: 10, resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit' }} />
+            <div style={sx.sectionTitle}>{L('📔 Заметки дня')}</div>
+            <textarea
+              value={notes}
+              onChange={(e) => {
+                notesDirtyRef.current = true;
+                draftRef.current.notes = e.target.value;
+                setNotes(e.target.value);
+                scheduleDraftAutosave();
+              }}
+              placeholder={L('Самочувствие, особенности приёма, наблюдения…')}
+              style={sx.textarea}
+            />
           </div>
 
-           <div style={{ display: 'flex', gap: 6 }}>
-             <button onClick={saveNotes} style={sx.accentBtn}>💾 Сохранить заметки</button>
-             <button onClick={clearToday} style={{
-               padding: '10px 16px', borderRadius: 10, border: '1px solid rgba(239,68,68,0.2)', cursor: 'pointer',
-               background: 'rgba(239,68,68,0.06)', color: '#ef4444', fontWeight: 600, fontSize: 10, whiteSpace: 'nowrap', fontFamily: 'inherit', minHeight: 40,
-             }}>✕ Очистить день</button>
-             {undoStack.length > 0 && (
-               <button onClick={undoClearToday} style={{
-                 padding: '10px 16px', borderRadius: 10, border: '1px solid rgba(0,230,138,0.2)', cursor: 'pointer',
-                 background: 'rgba(0,230,138,0.06)', color: '#00e68a', fontWeight: 600, fontSize: 10, whiteSpace: 'nowrap', fontFamily: 'inherit', minHeight: 40,
-               }}>↩ Отменить очистку</button>
-             )}
-           </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <button type="button" onClick={saveNotes} style={sx.accentBtn}>
+              {L('💾 Сохранить заметки')}
+            </button>
+            <button
+              type="button"
+              onClick={clearToday}
+              style={{
+                padding: '10px 16px',
+                borderRadius: 10,
+                border: '1px solid var(--sd-danger-border)',
+                cursor: 'pointer',
+                background: 'var(--sd-danger-soft)',
+                color: 'var(--sd-danger)',
+                fontWeight: 600,
+                fontSize: 10,
+                whiteSpace: 'nowrap',
+                fontFamily: 'inherit',
+                minHeight: 44,
+              }}
+            >
+              {L('✕ Очистить день')}
+            </button>
+            {undoStack.length > 0 && (
+              <button
+                type="button"
+                onClick={undoClearToday}
+                style={{
+                  padding: '10px 16px',
+                  borderRadius: 10,
+                  border: '1px solid var(--sd-accent-border)',
+                  cursor: 'pointer',
+                  background: 'var(--sd-accent-soft)',
+                  color: 'var(--sd-accent)',
+                  fontWeight: 600,
+                  fontSize: 10,
+                  whiteSpace: 'nowrap',
+                  fontFamily: 'inherit',
+                  minHeight: 44,
+                }}
+              >
+                {L('↩ Отменить очистку')}
+              </button>
+            )}
+          </div>
+          <div style={{ fontSize: 10, color: 'var(--sd-text-dim)', minHeight: 14 }} aria-live="polite">
+            {notesSaveState === 'dirty'
+              ? L('Есть несохранённые изменения — сохраним автоматически…')
+              : notesSaveState === 'saved'
+                ? L('✅ Сохранено')
+                : ''}
+          </div>
         </div>
       )}
 
@@ -1343,217 +2810,518 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
       {tab === 'week' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={sx.card}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.7)', marginBottom: 8 }}>📅 Последние 7 дней</div>
+            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--sd-text-soft)', marginBottom: 8 }}>
+              {L('📅 Последние 7 дней')}
+            </div>
             <div style={{ display: 'flex', gap: 5, alignItems: 'flex-end', minHeight: 64, padding: '8px 0' }}>
-              {historyDays.map(day => (
-                <div key={day.date} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
-                  <div style={{
-                    width: '100%', borderRadius: '5px 5px 0 0', height: Math.max(4, (day.pct / 100) * 48),
-                    background: day.pct >= 80 ? '#00e68a' : day.pct >= 50 ? '#f59e0b' : '#ef4444',
-                    opacity: day.date === today ? 1 : 0.6, transition: 'height 0.2s',
-                  }} />
-                  <div style={{ fontSize: 9, fontWeight: 700, color: day.pct >= 80 ? '#00e68a' : 'rgba(255,255,255,0.5)' }}>{day.pct}%</div>
-                  <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.3)', textAlign: 'center' }}>{dayOfWeek(day.date)}<br />{formatDate(day.date)}</div>
+              {historyDays.map((day) => (
+                <div
+                  key={day.date}
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 3,
+                  }}
+                >
+                  <div
+                    style={{
+                      width: '100%',
+                      borderRadius: '5px 5px 0 0',
+                      height: Math.max(4, (day.pct / 100) * 48),
+                      background:
+                        day.pct >= 80 ? 'var(--sd-accent)' : day.pct >= 50 ? 'var(--sd-warn)' : 'var(--sd-danger)',
+                      opacity: day.date === today ? 1 : 0.6,
+                      transition: 'height 0.2s',
+                    }}
+                  />
+                  <div
+                    style={{
+                      fontSize: 9,
+                      fontWeight: 700,
+                      color: day.pct >= 80 ? 'var(--sd-accent)' : 'var(--sd-text-dim)',
+                    }}
+                  >
+                    {day.pct}%
+                  </div>
+                  <div style={{ fontSize: 9, color: 'var(--sd-text-faint)', textAlign: 'center' }}>
+                    {dayOfWeek(day.date)}
+                    <br />
+                    {formatDate(day.date)}
+                  </div>
                 </div>
               ))}
             </div>
           </div>
 
-           {planSubs.length > 0 && (
-             <div style={sx.card}>
-               <div style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.7)', marginBottom: 8 }}>🧬 Приём по веществам</div>
-               <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', msOverflowStyle: 'none', scrollbarWidth: 'none' }}>
-                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: mobile ? 9 : 10, minWidth: mobile ? planSubs.length * 44 : undefined }}>
-                   <thead>
-                     <tr>
-                       <th style={{ textAlign: 'left', padding: '5px 6px', color: 'rgba(255,255,255,0.4)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>Вещество</th>
-                       {weekViewData.map(d => (
-                         <th key={d.date} style={{ textAlign: 'center', padding: '5px 3px', color: 'rgba(255,255,255,0.4)', borderBottom: '1px solid rgba(255,255,255,0.06)', fontSize: 8 }}>{dayOfWeek(d.date)}</th>
-                       ))}
-                     </tr>
-                   </thead>
-                   <tbody>
-                     {planSubs.map(subId => (
-                       <tr key={subId}>
-                         <td style={{ padding: '5px 6px', color: 'rgba(255,255,255,0.75)', fontWeight: 600, borderBottom: '1px solid rgba(255,255,255,0.03)', fontSize: mobile ? 10 : 12 }}>{getName(subId)}</td>
-                         {weekViewData.map(d => {
-                           const taken = d.entry?.substances[subId]?.taken || false;
-                           const ts = d.entry?.substances[subId]?.timeSlot;
-                           return (
-                             <td key={d.date} style={{ textAlign: 'center', padding: '5px 3px', borderBottom: '1px solid rgba(255,255,255,0.03)', color: taken ? '#00e68a' : 'rgba(255,255,255,0.15)' }}>
-                               {taken ? (ts ? TIME_SLOTS.find(t => t.id === ts)?.icon || '✓' : '✓') : '·'}
-                             </td>
-                           );
-                         })}
-                       </tr>
-                     ))}
-                   </tbody>
-                 </table>
-               </div>
-             </div>
-           )}
+          {planSubs.length > 0 && (
+            <div style={sx.card}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--sd-text-soft)', marginBottom: 8 }}>
+                {L('🧬 Приём по веществам')}
+              </div>
+              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: mobile ? 10 : 11 }}>
+                  <thead>
+                    <tr>
+                      <th
+                        style={{
+                          textAlign: 'left',
+                          padding: '5px 6px',
+                          color: 'var(--sd-text-dim)',
+                          borderBottom: '1px solid var(--sd-border-soft)',
+                        }}
+                      >
+                        {L('Вещество')}
+                      </th>
+                      {weekViewData.map((d) => (
+                        <th
+                          key={d.date}
+                          style={{
+                            textAlign: 'center',
+                            padding: '5px 3px',
+                            color: 'var(--sd-text-dim)',
+                            borderBottom: '1px solid var(--sd-border-soft)',
+                            fontSize: 9,
+                          }}
+                        >
+                          {dayOfWeek(d.date)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {planSubs.map((subId) => (
+                      <tr key={subId}>
+                        <td
+                          style={{
+                            padding: '5px 6px',
+                            color: 'var(--sd-text-soft)',
+                            fontWeight: 600,
+                            borderBottom: '1px solid var(--sd-border-soft)',
+                            fontSize: mobile ? 10 : 12,
+                          }}
+                        >
+                          {getName(subId)}
+                        </td>
+                        {weekViewData.map((d) => {
+                          const intake = d.entry?.substances[subId];
+                          const taken = !!intake?.taken;
+                          const units = intakeDoseUnits(intake);
+                          const ts = intake?.timeSlot;
+                          return (
+                            <td
+                              key={d.date}
+                              style={{
+                                textAlign: 'center',
+                                padding: '5px 3px',
+                                borderBottom: '1px solid var(--sd-border-soft)',
+                                color: taken ? 'var(--sd-accent)' : 'var(--sd-text-ghost)',
+                              }}
+                            >
+                              {taken
+                                ? intake?.doses && intake.doses.length > 0
+                                  ? `${units.taken}/${units.total}`
+                                  : ts
+                                    ? TIME_SLOTS.find((t) => t.id === ts)?.icon || '✓'
+                                    : '✓'
+                                : '·'}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-       {/* ═══════════════ HISTORY TAB ═══════════════ */}
-       {tab === 'history' && (
-         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-           <div style={sx.card}>
-             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-               <input type="text" value={filterText} onChange={e => setFilterText(e.target.value)} placeholder="🔍 Фильтр по веществу…"
-                 style={{ flex: 1, ...sx.input }} />
-               <input type="date" value={historyFilterDate} onChange={e => setHistoryFilterDate(e.target.value)}
-                 style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(0,0,0,0.2)', color: '#fff', fontSize: 11, fontFamily: 'inherit' }} />
-               <button onClick={() => setHistoryFilterDate('')} style={{
-                 padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.06)', color: '#94a3b8', fontSize: 10, cursor: 'pointer', fontFamily: 'inherit', minHeight: 32,
-               }}>Сброс</button>
-             </div>
-              {/* Экспорт */}
-              <div className="sup-io-row" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button data-sup-io="export-json" onClick={() => {
+      {/* ═══════════════ HISTORY TAB ═══════════════ */}
+      {tab === 'history' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={sx.card}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+              <input
+                type="text"
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+                placeholder={L('🔍 Фильтр по веществу…')}
+                style={{ flex: 1, minWidth: 120, ...sx.input }}
+              />
+              <input
+                type="date"
+                value={historyFilterDate}
+                onChange={(e) => setHistoryFilterDate(e.target.value)}
+                aria-label={L('Фильтр по дате')}
+                style={{ ...sx.input, width: 'auto', minHeight: 44 }}
+              />
+              <button type="button" onClick={() => setHistoryFilterDate('')} style={sx.smallBtn}>
+                {L('Сброс')}
+              </button>
+            </div>
+            <div className="sup-io-row" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                data-sup-io="export-json"
+                onClick={() => {
                   const data = JSON.stringify(entries, null, 2);
                   const blob = new Blob([data], { type: 'application/json' });
                   void shareOrDownload(blob, `support-diary-${localIsoDate()}.json`);
-                }} style={{
-                  flex: '1 1 100px', padding: '10px 0', borderRadius: 12, border: '1px solid rgba(59,130,246,0.2)',
-                  background: 'rgba(59,130,246,0.06)', color: '#3b82f6', fontWeight: 700, fontSize: 12,
-                  cursor: 'pointer', fontFamily: 'inherit', minHeight: 48,
-                }}>📥 JSON</button>
-                <button onClick={() => {
-                  const header = ['Date,Substance,Taken,Dose,TimeSlot,SideEffects,Mood,Notes'];
-                  const rows: string[] = [];
-                  entries.forEach(e => {
-                    Object.entries(e.substances).forEach(([subId, v]) => {
-                      rows.push([e.date, subId, v.taken, v.dose || '', v.timeSlot || '', (v.sideEffects || []).join(';'), e.mood || '', e.notes || ''].map(csvCell).join(','));
-                    });
-                  });
+                }}
+                style={{
+                  flex: '1 1 100px',
+                  padding: '10px 0',
+                  borderRadius: 12,
+                  border: '1px solid var(--sd-info-border)',
+                  background: 'var(--sd-info-soft)',
+                  color: 'var(--sd-info)',
+                  fontWeight: 700,
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  minHeight: 48,
+                }}
+              >
+                📥 JSON
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   // BOM — иначе Excel открывает кириллицу кракозябрами
-                  const blob = new Blob(['\uFEFF' + header.concat(rows).join('\n')], { type: 'text/csv' });
+                  const blob = new Blob(['\uFEFF' + buildDiaryCsv(entries)], { type: 'text/csv' });
                   void shareOrDownload(blob, `support-diary-${localIsoDate()}.csv`);
-                }} style={{
-                  flex: '1 1 100px', padding: '10px 0', borderRadius: 12, border: '1px solid rgba(34,197,94,0.2)',
-                  background: 'rgba(34,197,94,0.06)', color: '#22c55e', fontWeight: 700, fontSize: 12,
-                  cursor: 'pointer', fontFamily: 'inherit', minHeight: 48,
-                }}>📥 CSV</button>
-                <label data-sup-io="import-json" style={{
-                  flex: '1 1 100px', padding: '10px 0', borderRadius: 12, border: '1px solid rgba(168,85,247,0.2)',
-                  background: 'rgba(168,85,247,0.06)', color: '#a855f7', fontWeight: 700, fontSize: 12,
-                  cursor: 'pointer', fontFamily: 'inherit', minHeight: 48, textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}>
-                  📤 Импорт JSON
-                  <input type="file" accept=".json" style={{ display: 'none' }} onChange={e => {
+                }}
+                style={{
+                  flex: '1 1 100px',
+                  padding: '10px 0',
+                  borderRadius: 12,
+                  border: '1px solid var(--sd-accent-border)',
+                  background: 'var(--sd-accent-soft)',
+                  color: 'var(--sd-accent)',
+                  fontWeight: 700,
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  minHeight: 48,
+                }}
+              >
+                📥 CSV
+              </button>
+              <label
+                data-sup-io="import-json"
+                style={{
+                  flex: '1 1 100px',
+                  padding: '10px 0',
+                  borderRadius: 12,
+                  border: '1px solid var(--sd-purple-border)',
+                  background: 'var(--sd-purple-soft)',
+                  color: 'var(--sd-purple)',
+                  fontWeight: 700,
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  minHeight: 48,
+                  textAlign: 'center',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {L('📤 Импорт JSON')}
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (!file) return;
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      try {
-                        const parsed = JSON.parse(reader.result as string);
-                        const valid = validateDiaryImport(parsed);
-                        if (valid.length === 0) { setImportMsg({ text: 'Файл не содержит корректных записей дневника', ok: false }); return; }
-                        const merged = new Map<string, DiaryEntry>();
-                        for (const en of entries) merged.set(en.date, en);
-                        let added = 0, updated = 0;
-                        for (const en of valid) {
-                          if (merged.has(en.date)) updated++;
-                          else added++;
-                          merged.set(en.date, { ...merged.get(en.date), ...en });
-                        }
-                        const result = Array.from(merged.values()).sort((a, b) => a.date.localeCompare(b.date));
-                        saveDiary(result);
-                        setEntries(result);
-                        setImportMsg({ text: `Импорт завершён: добавлено ${added}, обновлено ${updated}`, ok: true });
-                      } catch { setImportMsg({ text: 'Ошибка чтения файла. Убедитесь, что это валидный JSON-экспорт дневника.', ok: false }); }
-                    };
-                    reader.readAsText(file);
+                    handleImportFile(file);
                     e.target.value = '';
-                  }} />
-                </label>
+                  }}
+                />
+              </label>
+              <label
+                data-sup-io="import-csv"
+                style={{
+                  flex: '1 1 100px',
+                  padding: '10px 0',
+                  borderRadius: 12,
+                  border: '1px solid var(--sd-purple-border)',
+                  background: 'var(--sd-purple-soft)',
+                  color: 'var(--sd-purple)',
+                  fontWeight: 700,
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  minHeight: 48,
+                  textAlign: 'center',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {L('📤 Импорт CSV')}
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    handleImportFile(file);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={useReplaceImport}
+              data-sup-import-replace=""
+              onClick={() => setUseReplaceImport((v) => !v)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                width: '100%',
+                marginTop: 8,
+                padding: '8px 10px',
+                borderRadius: 10,
+                border: useReplaceImport ? '1px solid var(--sd-danger-border)' : '1px solid var(--sd-border)',
+                background: useReplaceImport ? 'var(--sd-danger-soft)' : 'var(--sd-card-soft)',
+                color: 'var(--sd-text-soft)',
+                fontSize: 11,
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                minHeight: 44,
+              }}
+            >
+              <span>{L('Заменить дневник целиком (иначе — объединить по датам)')}</span>
+              <span style={{ fontWeight: 700, color: useReplaceImport ? 'var(--sd-danger)' : 'var(--sd-text-dim)' }}>
+                {useReplaceImport ? L('Вкл') : L('Выкл')}
+              </span>
+            </button>
+            {useReplaceImport && (
+              <div style={{ fontSize: 9, color: 'var(--sd-danger)', marginTop: 4 }}>
+                {L('Все текущие записи дневника будут заменены содержимым файла.')}
               </div>
-              {importMsg && (
-                <div style={{ marginTop: 6, padding: '8px 12px', borderRadius: 8, fontSize: 10, fontWeight: 600, background: importMsg.ok ? 'rgba(0,230,138,0.08)' : 'rgba(239,68,68,0.08)', border: importMsg.ok ? '1px solid rgba(0,230,138,0.2)' : '1px solid rgba(239,68,68,0.2)', color: importMsg.ok ? '#00e68a' : '#f87171' }}>
-                  {importMsg.ok ? '✅ ' : '⚠ '}{importMsg.text}
-                </div>
-              )}
-           </div>
-
-      {editingDate ? (
-        editingEntry ? (
-          <PastDayEditor
-            entry={editingEntry}
-            dateStr={editingDate}
-            getName={getName}
-            onSave={(n, m, subs) => saveEditedEntry(editingDate, n, m, subs)}
-            onCancel={() => setEditingDate(null)}
-          />
-        ) : (
-          <div style={{ padding: 14, borderRadius: 12, background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)' }}>
-            <div style={{ fontSize: 11, color: '#ef4444' }}>Запись за {editingDate} не найдена</div>
-            <button onClick={() => setEditingDate(null)} style={{ marginTop: 6, padding: '6px 12px', borderRadius: 8, border: 'none', background: '#ef4444', color: '#fff', cursor: 'pointer', fontSize: 10, fontFamily: 'inherit' }}>Закрыть</button>
+            )}
+            {importMsg && (
+              <div
+                role="status"
+                style={{
+                  marginTop: 6,
+                  padding: '8px 12px',
+                  borderRadius: 8,
+                  fontSize: 10,
+                  fontWeight: 600,
+                  background: importMsg.ok ? 'var(--sd-accent-soft)' : 'var(--sd-danger-soft)',
+                  border: importMsg.ok ? '1px solid var(--sd-accent-border)' : '1px solid var(--sd-danger-border)',
+                  color: importMsg.ok ? 'var(--sd-accent)' : 'var(--sd-danger)',
+                }}
+              >
+                {importMsg.ok ? '✅ ' : '⚠ '}
+                {importMsg.text}
+              </div>
+            )}
           </div>
-        )
-      ) : (
+
+          {editingDate ? (
+            editingEntry ? (
+              <PastDayEditor
+                entry={editingEntry}
+                dateStr={editingDate}
+                planSubs={planSubs}
+                getName={getName}
+                onSave={(n, m, subs, cn) => saveEditedEntry(editingDate, n, m, subs, cn)}
+                onCancel={() => setEditingDate(null)}
+              />
+            ) : (
+              <div
+                style={{
+                  padding: 14,
+                  borderRadius: 12,
+                  background: 'var(--sd-danger-soft)',
+                  border: '1px solid var(--sd-danger-border)',
+                }}
+              >
+                <div style={{ fontSize: 11, color: 'var(--sd-danger)' }}>
+                  {L('Запись за')} {editingDate} {L('не найдена')}
+                </div>
+                <button type="button" onClick={() => setEditingDate(null)} style={{ ...sx.smallBtn, marginTop: 6 }}>
+                  {L('Закрыть')}
+                </button>
+              </div>
+            )
+          ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {filteredEntries.map(entry => {
+              {filteredEntries.map((entry) => {
                 const takenSubs = Object.entries(entry.substances).filter(([, v]) => v.taken);
-                const totalSubs = Object.keys(entry.substances).length;
-                const moodIcon = entry.mood ? MOOD_OPTIONS.find(m => m.level === entry.mood)?.icon || '' : '';
+                const dayProgress = computeDayProgress(entry, planSubs);
+                const moodIcon = entry.mood ? MOOD_OPTIONS.find((m) => m.level === entry.mood)?.icon || '' : '';
+                const entryYear = entry.date.slice(0, 4) !== today.slice(0, 4) ? ` ${entry.date.slice(0, 4)}` : '';
                 const entrySideEffects = new Set<string>();
-                for (const [, v] of Object.entries(entry.substances)) if (v.sideEffects) v.sideEffects.forEach(e => entrySideEffects.add(e));
+                for (const [, v] of Object.entries(entry.substances)) {
+                  if (v.sideEffects) v.sideEffects.forEach((e) => entrySideEffects.add(e));
+                }
                 return (
-                  <div key={entry.date} style={{ padding: '12px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.04)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                      <div>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.85)' }}>
-                          {formatDate(entry.date)} · {dayOfWeek(entry.date)} {moodIcon}
+                  <div
+                    key={entry.date}
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 12,
+                      background: 'var(--sd-card)',
+                      border: '1px solid var(--sd-border-soft)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sd-text-strong)' }}>
+                          {formatDate(entry.date)}
+                          {entryYear} · {dayOfWeek(entry.date)} {moodIcon}
                         </div>
-                        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>
-                          принято {takenSubs.length}/{totalSubs || planSubs.length}
+                        <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 2 }}>
+                          {L('принято')} {dayProgress.taken}/{dayProgress.total} · {dayProgress.pct}%
                         </div>
                       </div>
                       <div style={{ display: 'flex', gap: 4 }}>
-                        <button onClick={() => setEditingDate(entry.date)} style={{ padding: '5px 8px', borderRadius: 8, fontSize: 9, cursor: 'pointer', fontFamily: 'inherit', background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', color: '#3b82f6' }}>✎</button>
-                        <button onClick={() => setEntries(prev => { const u = prev.filter(e => e.date !== entry.date); saveDiary(u); return u; })}
-                          style={{ padding: '5px 8px', borderRadius: 8, fontSize: 9, cursor: 'pointer', fontFamily: 'inherit', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', color: '#ef4444' }}>🗑</button>
+                        <button
+                          type="button"
+                          aria-label={LF('Редактировать день {date}', { date: entry.date })}
+                          onClick={() => setEditingDate(entry.date)}
+                          style={{
+                            padding: '5px 8px',
+                            minWidth: 44,
+                            minHeight: 44,
+                            borderRadius: 8,
+                            fontSize: 12,
+                            cursor: 'pointer',
+                            fontFamily: 'inherit',
+                            background: 'var(--sd-info-soft)',
+                            border: '1px solid var(--sd-info-border)',
+                            color: 'var(--sd-info)',
+                          }}
+                        >
+                          ✎
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={LF('Удалить день {date}', { date: entry.date })}
+                          onClick={() =>
+                            setEntries((prev) => {
+                              const u = prev.filter((e) => e.date !== entry.date);
+                              saveDiary(u);
+                              return u;
+                            })
+                          }
+                          style={{
+                            padding: '5px 8px',
+                            minWidth: 44,
+                            minHeight: 44,
+                            borderRadius: 8,
+                            fontSize: 12,
+                            cursor: 'pointer',
+                            fontFamily: 'inherit',
+                            background: 'var(--sd-danger-soft)',
+                            border: '1px solid var(--sd-danger-border)',
+                            color: 'var(--sd-danger)',
+                          }}
+                        >
+                          🗑
+                        </button>
                       </div>
                     </div>
                     {takenSubs.length > 0 && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 6 }}>
-                        {takenSubs.map(([subId, v]) => (
-                          <span key={subId} style={{ padding: '3px 8px', borderRadius: 9, fontSize: 8, background: 'rgba(0,230,138,0.08)', color: '#00e68a', border: '1px solid rgba(0,230,138,0.12)' }}>
-                            {getName(subId)}{v.dose ? ` ${v.dose}` : ''}
-                          </span>
-                        ))}
+                        {takenSubs.map(([subId, v]) => {
+                          const units = intakeDoseUnits(v);
+                          return (
+                            <span
+                              key={subId}
+                              style={{
+                                padding: '3px 8px',
+                                borderRadius: 9,
+                                fontSize: 9,
+                                background: 'var(--sd-accent-soft)',
+                                color: 'var(--sd-accent)',
+                                border: '1px solid var(--sd-accent-border)',
+                              }}
+                            >
+                              {getName(subId)}
+                              {v.doses && v.doses.length > 0 ? ` ${units.taken}/${units.total}` : ''}
+                              {v.dose ? ` ${v.dose}` : ''}
+                            </span>
+                          );
+                        })}
                       </div>
                     )}
                     {entrySideEffects.size > 0 && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 4 }}>
-                        {Array.from(entrySideEffects).map(eff => (
-                          <span key={eff} style={{ padding: '2px 7px', borderRadius: 7, fontSize: 8, background: 'rgba(239,68,68,0.06)', color: '#ef4444' }}>⚠ {eff}</span>
+                        {Array.from(entrySideEffects).map((eff) => (
+                          <span
+                            key={eff}
+                            style={{
+                              padding: '2px 7px',
+                              borderRadius: 7,
+                              fontSize: 9,
+                              background: 'var(--sd-danger-soft)',
+                              color: 'var(--sd-danger)',
+                            }}
+                          >
+                            ⚠ {L(eff)}
+                          </span>
                         ))}
                       </div>
                     )}
                     {entry.complianceNotes && (
-                      <div style={{ fontSize: 8, color: 'rgba(245,158,11,0.8)', marginTop: 4 }}>📝 {entry.complianceNotes}</div>
+                      <div style={{ fontSize: 9, color: 'var(--sd-warn)', marginTop: 4 }}>
+                        📝 {entry.complianceNotes}
+                      </div>
                     )}
                     {entry.notes && (
-                      <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.4)', marginTop: 3, fontStyle: 'italic' }}>{entry.notes}</div>
+                      <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 3, fontStyle: 'italic' }}>
+                        {entry.notes}
+                      </div>
                     )}
                   </div>
                 );
               })}
-               {filteredEntries.length === 0 && (
-                 <div style={{ padding: 18, textAlign: 'center', ...sx.card }}>
-                   <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)' }}>
-                     {filterText ? 'Нет записей по фильтру' : 'Нет записей за прошлые дни. Отмечайте приём каждый день.'}
-                   </div>
-                 </div>
-               )}
-               {filteredEntries.length > 0 && filteredEntries.length < entries.filter(e => e.date !== today).length && (
-                 <button onClick={() => setHistoryLimit(l => l + 20)} style={{
-                   width: '100%', padding: '10px', borderRadius: 10, border: '1px dashed rgba(255,255,255,0.15)',
-                   background: 'rgba(255,255,255,0.02)', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: 10, fontWeight: 600, fontFamily: 'inherit',
-                 }}>Показать ещё (осталось {entries.filter(e => e.date !== today).length - filteredEntries.length})</button>
-               )}
+              {filteredEntries.length === 0 && (
+                <div style={{ padding: 18, textAlign: 'center', ...sx.card }}>
+                  <div style={{ fontSize: 10, color: 'var(--sd-text-dim)' }}>
+                    {filterText
+                      ? L('Нет записей по фильтру')
+                      : L('Нет записей за прошлые дни. Отмечайте приём каждый день.')}
+                  </div>
+                </div>
+              )}
+              {remainingHistory > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setHistoryLimit((l) => l + HISTORY_PAGE)}
+                  style={{
+                    width: '100%',
+                    padding: '10px',
+                    borderRadius: 10,
+                    border: '1px dashed var(--sd-border-strong)',
+                    background: 'var(--sd-card-soft)',
+                    color: 'var(--sd-text-mid)',
+                    cursor: 'pointer',
+                    fontSize: 10,
+                    fontWeight: 600,
+                    fontFamily: 'inherit',
+                    minHeight: 44,
+                  }}
+                >
+                  {L('Показать ещё (осталось')} {remainingHistory})
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -1563,40 +3331,232 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
       {tab === 'stats' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-            <MiniStat label="🔥 Streak" value={`${streak}д`} color={streak >= 3 ? '#00e68a' : '#94a3b8'} />
-            <MiniStat label="📊 7д компл." value={`${weekCompliance}%`} color={weekCompliance >= 80 ? '#00e68a' : weekCompliance >= 50 ? '#f59e0b' : '#ef4444'} />
-            <MiniStat label="🧪 Веществ" value={`${planSubs.length}`} color="#3b82f6" />
+            <MiniStat
+              label="🔥 Streak"
+              value={LF('{n}д', { n: streak })}
+              color={streak >= 3 ? 'var(--sd-accent)' : 'var(--sd-text-dim)'}
+            />
+            <MiniStat
+              label={L('📊 7д компл.')}
+              value={`${weekCompliance}%`}
+              color={
+                weekCompliance >= 80 ? 'var(--sd-accent)' : weekCompliance >= 50 ? 'var(--sd-warn)' : 'var(--sd-danger)'
+              }
+            />
+            <MiniStat label={L('🧪 Веществ')} value={`${planSubs.length}`} color="var(--sd-info)" />
           </div>
 
           <div style={sx.card}>
-            <div style={sx.sectionTitle}>📊 Комплаентность по дням</div>
+            <div style={sx.sectionTitle}>{L('📊 Комплаентность по дням')}</div>
             <div style={{ display: 'flex', gap: 4, alignItems: 'flex-end', minHeight: 54, padding: '6px 0' }}>
-              {historyDays.map(day => (
-                <div key={day.date} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-                  <div style={{ width: '100%', borderRadius: '3px 3px 0 0', height: Math.max(3, (day.pct / 100) * 42), background: day.pct >= 80 ? '#00e68a' : day.pct >= 50 ? '#f59e0b' : '#ef4444', opacity: day.date === today ? 1 : 0.5 }} />
-                  <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.3)', textAlign: 'center' }}>{dayOfWeek(day.date)}</div>
+              {historyDays.map((day) => (
+                <div
+                  key={day.date}
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 2,
+                  }}
+                >
+                  <div
+                    style={{
+                      width: '100%',
+                      borderRadius: '3px 3px 0 0',
+                      height: Math.max(3, (day.pct / 100) * 42),
+                      background:
+                        day.pct >= 80 ? 'var(--sd-accent)' : day.pct >= 50 ? 'var(--sd-warn)' : 'var(--sd-danger)',
+                      opacity: day.date === today ? 1 : 0.5,
+                    }}
+                  />
+                  <div style={{ fontSize: 8, color: 'var(--sd-text-faint)', textAlign: 'center' }}>
+                    {dayOfWeek(day.date)}
+                  </div>
                 </div>
               ))}
             </div>
           </div>
 
+          {/* F-18: недельная цель */}
+          <div style={sx.card} data-sup="weekly-goal">
+            <div style={sx.sectionTitle}>{L('🎯 Недельная цель')}</div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                flexWrap: 'wrap',
+                fontSize: 11,
+                color: 'var(--sd-text-soft)',
+                marginBottom: 6,
+              }}
+            >
+              <span>
+                {goal.achieved ? '✅' : '⏳'} {L('Недельная цель:')} {goal.adherencePct}
+                {L('% из')} {goal.targetPct}
+                {L('% · сильных дней')} {goal.strongDays}/{goal.trackedDays}
+              </span>
+            </div>
+            <div style={{ height: 8, borderRadius: 4, background: 'var(--sd-track)', overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: `${Math.min(100, goal.adherencePct)}%`,
+                  height: '100%',
+                  borderRadius: 4,
+                  background: goal.achieved ? 'var(--sd-accent)' : 'var(--sd-warn)',
+                  transition: 'width 0.3s',
+                }}
+              />
+            </div>
+          </div>
+
+          {/* F-09: 30-дневная динамика и вещества с пропусками */}
+          <div style={sx.card} data-sup="insights-30d">
+            <div style={sx.sectionTitle}>{L('📈 Динамика за 30 дней')}</div>
+            {!insights.trackingStart ? (
+              <div style={{ fontSize: 10, color: 'var(--sd-text-dim)' }}>
+                {L('Нет данных за 30 дней: отметьте приём или добавьте вещества, чтобы увидеть динамику.')}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ fontSize: 10, color: 'var(--sd-text-dim)' }}>
+                  {L('Старт отслеживания:')} {insights.trackingStart} {L('· дней с назначениями:')}{' '}
+                  {insights.trackedDays} {L('· дней с приёмом:')} {insights.daysWithIntake} {L('· комплаенс:')}{' '}
+                  <strong style={{ color: 'var(--sd-text-strong)' }}>{insights.adherencePct}%</strong>
+                </div>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10 }}>
+                    <thead>
+                      <tr>
+                        {[L('Неделя'), L('Комплаенс'), L('Побочки'), L('Настроение')].map((h) => (
+                          <th
+                            key={h}
+                            style={{
+                              textAlign: 'left',
+                              padding: '4px 6px',
+                              color: 'var(--sd-text-dim)',
+                              borderBottom: '1px solid var(--sd-border-soft)',
+                              fontWeight: 600,
+                            }}
+                          >
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {insights.weeks.map((w) => (
+                        <tr key={w.startDate}>
+                          <td
+                            style={{
+                              padding: '4px 6px',
+                              color: 'var(--sd-text-soft)',
+                              borderBottom: '1px solid var(--sd-border-soft)',
+                            }}
+                          >
+                            {w.startDate.slice(5)}–{w.endDate.slice(5)}
+                          </td>
+                          <td
+                            style={{
+                              padding: '4px 6px',
+                              color: 'var(--sd-text-soft)',
+                              borderBottom: '1px solid var(--sd-border-soft)',
+                            }}
+                          >
+                            {w.total > 0 ? `${w.adherencePct}% (${w.taken}/${w.total})` : '—'}
+                          </td>
+                          <td
+                            style={{
+                              padding: '4px 6px',
+                              color: 'var(--sd-text-soft)',
+                              borderBottom: '1px solid var(--sd-border-soft)',
+                            }}
+                          >
+                            {w.sideEffects}
+                          </td>
+                          <td
+                            style={{
+                              padding: '4px 6px',
+                              color: 'var(--sd-text-soft)',
+                              borderBottom: '1px solid var(--sd-border-soft)',
+                            }}
+                          >
+                            {w.avgMood !== null ? `${w.avgMood}/5` : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {insights.topMisses.length > 0 && (
+                  <div>
+                    <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--sd-text-dim)', marginBottom: 4 }}>
+                      {L('Пропуски по веществам:')}
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {insights.topMisses.map((m) => (
+                        <div
+                          key={m.id}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                            fontSize: 11,
+                            padding: '4px 6px',
+                            borderRadius: 8,
+                            background: 'var(--sd-card-soft)',
+                          }}
+                        >
+                          <span style={{ color: 'var(--sd-text-soft)' }}>{getName(m.id)}</span>
+                          <span style={{ color: 'var(--sd-warn)', fontWeight: 700 }}>
+                            {m.missed} {L('из')} {m.total} · {Math.round(m.missRate * 100)}%
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           <div style={sx.card}>
-            <div style={sx.sectionTitle}>⚠ Побочные эффекты (за 7 дней)</div>
+            <div style={sx.sectionTitle}>{L('⚠ Побочные эффекты (за 7 дней)')}</div>
             {(() => {
-              const last7Set = new Set(getLastNDays(7));
+              const last7Set = new Set(last7Days);
               const effectCount = new Map<string, number>();
               for (const entry of entries) {
                 if (!last7Set.has(entry.date)) continue;
-                for (const [, v] of Object.entries(entry.substances)) if (v.sideEffects) v.sideEffects.forEach(e => effectCount.set(e, (effectCount.get(e) || 0) + 1));
+                for (const [, v] of Object.entries(entry.substances))
+                  if (v.sideEffects) v.sideEffects.forEach((e) => effectCount.set(e, (effectCount.get(e) || 0) + 1));
               }
               const sorted = Array.from(effectCount.entries()).sort((a, b) => b[1] - a[1]);
-              if (sorted.length === 0) return <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)' }}>Нет зафиксированных побочных эффектов за 7 дней</div>;
+              if (sorted.length === 0)
+                return (
+                  <div style={{ fontSize: 10, color: 'var(--sd-text-faint)' }}>
+                    {L('Нет зафиксированных побочных эффектов за 7 дней')}
+                  </div>
+                );
               return (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {sorted.slice(0, 8).map(([eff, count]) => (
-                    <div key={eff} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, padding: '3px 0' }}>
-                      <span style={{ color: 'rgba(255,255,255,0.65)' }}>{eff}</span>
-                      <span style={{ color: count > 3 ? '#ef4444' : '#f59e0b', fontWeight: 700 }}>{count}×</span>
+                    <div
+                      key={eff}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: 10,
+                        padding: '3px 0',
+                      }}
+                    >
+                      <span style={{ color: 'var(--sd-text-soft)' }}>{L(eff)}</span>
+                      <span style={{ color: count > 3 ? 'var(--sd-danger)' : 'var(--sd-warn)', fontWeight: 700 }}>
+                        {count}×
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -1605,18 +3565,45 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
           </div>
 
           <div style={sx.card}>
-            <div style={sx.sectionTitle}>😊 Настроение (за 7 дней)</div>
+            <div style={sx.sectionTitle}>{L('😊 Настроение (за 7 дней)')}</div>
             {(() => {
-              const moodEntries = entries.filter(e => e.mood && last7Days.includes(e.date)).sort((a, b) => a.date.localeCompare(b.date));
-              if (moodEntries.length === 0) return <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)' }}>Нет данных о настроении</div>;
+              const moodEntries = entries
+                .filter((e) => e.mood && last7Days.includes(e.date))
+                .sort((a, b) => a.date.localeCompare(b.date));
+              if (moodEntries.length === 0)
+                return (
+                  <div style={{ fontSize: 10, color: 'var(--sd-text-faint)' }}>{L('Нет данных о настроении')}</div>
+                );
               return (
                 <div style={{ display: 'flex', gap: 5, alignItems: 'flex-end', minHeight: 40, padding: '6px 0' }}>
-                  {moodEntries.map(e => {
+                  {moodEntries.map((e) => {
                     const h = ((e.mood || 3) / 5) * 34;
                     return (
-                      <div key={e.date} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-                        <div style={{ width: '100%', borderRadius: '3px 3px 0 0', height: Math.max(3, h), background: (e.mood || 3) >= 4 ? '#00e68a' : (e.mood || 3) >= 3 ? '#f59e0b' : '#ef4444' }} />
-                        <div style={{ fontSize: 11 }}>{MOOD_OPTIONS.find(m => m.level === e.mood)?.icon || '😐'}</div>
+                      <div
+                        key={e.date}
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: 2,
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: '100%',
+                            borderRadius: '3px 3px 0 0',
+                            height: Math.max(3, h),
+                            background:
+                              (e.mood || 3) >= 4
+                                ? 'var(--sd-green)'
+                                : (e.mood || 3) >= 3
+                                  ? 'var(--sd-warn)'
+                                  : 'var(--sd-danger)',
+                          }}
+                        />
+                        <div style={{ fontSize: 11 }}>{MOOD_OPTIONS.find((m) => m.level === e.mood)?.icon || '😐'}</div>
                       </div>
                     );
                   })}
@@ -1626,71 +3613,93 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
           </div>
 
           <div style={sx.card}>
-            <div style={sx.sectionTitle}>📈 Дополнительно</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: 10, color: 'rgba(255,255,255,0.5)' }}>
-              <span>Всего записей: <strong style={{ color: '#fff' }}>{entries.length}</strong></span>
-              <span>Дней с приёмом: <strong style={{ color: '#fff' }}>{entries.filter(e => Object.values(e.substances).some(s => s.taken)).length}</strong></span>
-              <span>Побочных эффектов: <strong style={{ color: '#fff' }}>{new Set(entries.flatMap(e => Object.values(e.substances).flatMap(s => s.sideEffects || []))).size}</strong></span>
-              <span>Кастомных веществ: <strong style={{ color: '#fff' }}>{entries.filter(e => Object.keys(e.substances).some(k => k.startsWith('custom_'))).length} дн.</strong></span>
+            <div style={sx.sectionTitle}>{L('📈 Дополнительно')}</div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 6,
+                fontSize: 10,
+                color: 'var(--sd-text-dim)',
+              }}
+            >
+              <span>
+                {L('Всего записей:')} <strong style={{ color: 'var(--sd-text-strong)' }}>{entries.length}</strong>
+              </span>
+              <span>
+                {L('Дней с приёмом:')}{' '}
+                <strong style={{ color: 'var(--sd-text-strong)' }}>
+                  {entries.filter((e) => entryTakenAny(e)).length}
+                </strong>
+              </span>
+              <span>
+                {L('Побочных эффектов:')}{' '}
+                <strong style={{ color: 'var(--sd-text-strong)' }}>
+                  {
+                    new Set(entries.flatMap((e) => Object.values(e.substances).flatMap((s) => s.sideEffects || [])))
+                      .size
+                  }
+                </strong>
+              </span>
+              <span>
+                {L('Кастомных веществ:')}{' '}
+                <strong style={{ color: 'var(--sd-text-strong)' }}>
+                  {entries.filter((e) => Object.keys(e.substances).some((k) => k.startsWith('custom_'))).length}{' '}
+                  {L('дн.')}
+                </strong>
+              </span>
             </div>
           </div>
 
-          <button onClick={() => {
-             const w = window.open('', '_blank');
-             if (!w) return;
-             const allEntries = [...entries].sort((a, b) => a.date.localeCompare(b.date));
-             w.document.write(`
-               <html><head><title>Дневник приёма БАД</title>
-               <style>
-                 body { font-family: 'Segoe UI', sans-serif; font-size: 12px; padding: 20px; color: #222; max-width: 800px; margin: 0 auto; }
-                 h1 { font-size: 20px; border-bottom: 2px solid #333; padding-bottom: 6px; }
-                 h2 { font-size: 14px; margin-top: 16px; color: #444; }
-                 table { width: 100%; border-collapse: collapse; margin-top: 6px; }
-                 th, td { padding: 5px 8px; border: 1px solid #ddd; text-align: left; font-size: 10px; }
-                 th { background: #f5f5f5; font-weight: 700; }
-                 .taken { color: #2e7d32; font-weight: 600; }
-                 .missed { color: #c62828; }
-                 .footer { margin-top: 20px; font-size: 9px; color: #999; border-top: 1px solid #ddd; padding-top: 8px; }
-                 .effect { background: #ffebee; padding: 1px 4px; border-radius: 3px; font-size: 9px; }
-                 .mood { font-size: 16px; }
-                 .custom-badge { background: #e8f5e9; color: #2e7d32; padding: 1px 4px; border-radius: 3px; font-size: 8px; }
-               </style></head><body>
-               <h1>📋 Дневник приёма БАД</h1>
-               <p>Период: ${escapeHtml(allEntries[0]?.date || '—')} — ${escapeHtml(allEntries[allEntries.length - 1]?.date || '—')}</p>
-               <p>Всего записей: ${allEntries.length} · Streak: ${ruCount(streak, RU_DAYS)} · Комплаентность 7д: ${weekCompliance}%</p>
-               ${allEntries.slice().reverse().map(e => {
-                 const moodIcon = e.mood ? MOOD_OPTIONS.find(m => m.level === e.mood)?.icon || '' : '';
-                 const effs = new Set<string>();
-                 for (const [, v] of Object.entries(e.substances)) { if (v.sideEffects) v.sideEffects.forEach(x => effs.add(x)); }
-                 return `<h2>${escapeHtml(e.date)} ${moodIcon}</h2>
-                 <table><tr><th>Вещество</th><th>Статус</th><th>Время</th><th>Доза</th></tr>
-                 ${Object.entries(e.substances).map(([id, v]) => {
-                   const rawName = getName(id);
-                   const name = escapeHtml(rawName) + (id.startsWith('custom_') ? ' <span class="custom-badge">кастом</span>' : '');
-                   const ts = v.timeSlot ? TIME_SLOTS.find(t => t.id === v.timeSlot)?.icon || '' : '';
-                   const safeDose = v.dose ? escapeHtml(v.dose) : '—';
-                   return `<tr><td>${name}</td><td class="${v.taken ? 'taken' : 'missed'}">${v.taken ? '✓ принято' : '—'}</td><td>${ts}</td><td>${safeDose}</td></tr>`;
-                 }).join('')}
-                 </table>
-                 ${e.complianceNotes ? `<p><strong>Комплаенс:</strong> ${escapeHtml(e.complianceNotes)}</p>` : ''}
-                 ${e.notes ? `<p><em>${escapeHtml(e.notes)}</em></p>` : ''}
-                 ${effs.size > 0 ? `<p>${Array.from(effs).map(x => `<span class="effect">⚠ ${escapeHtml(x)}</span>`).join(' ')}</p>` : ''}`;
-               }).join('')}
-               <div class="footer">Сгенерировано BodyBuildHealth · he_support_diary</div>
-               </body></html>
-             `);
-             w.document.close();
-             setTimeout(() => w.print(), 500);
-           }} style={{
-            width: '100%', padding: '12px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.08)',
-            background: 'rgba(255,255,255,0.03)', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', fontSize: 12, fontWeight: 600, fontFamily: 'inherit',
-          }}>
-            🖨 Экспорт дневника (PDF / печать)
-          </button>
+          {/* F-06: диапазон отчёта + печать */}
+          <div style={sx.card}>
+            <div style={sx.sectionTitle}>{L('🖨 Отчёт / PDF')}</div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+              {(
+                [
+                  ['7', L('7 дней')],
+                  ['30', L('30 дней')],
+                  ['90', L('90 дней')],
+                  ['all', L('Всё время')],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  type="button"
+                  key={id}
+                  data-sup-report-range={id}
+                  aria-pressed={reportRange === id}
+                  onClick={() => setReportRange(id)}
+                  style={sx.pill(reportRange === id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              data-sup-io="print-diary-stats"
+              onClick={handlePrintDiary}
+              style={{
+                width: '100%',
+                padding: '12px',
+                borderRadius: 12,
+                border: '1px solid var(--sd-border)',
+                background: 'var(--sd-card-soft)',
+                color: 'var(--sd-text-soft)',
+                cursor: 'pointer',
+                fontSize: 12,
+                fontWeight: 600,
+                fontFamily: 'inherit',
+                minHeight: 44,
+              }}
+            >
+              {L('🖨 Экспорт дневника (PDF / печать)')}
+            </button>
+          </div>
         </div>
       )}
 
-      {/* ═══════════════ COMPLAINTS TAB ═══════════════ */}
+      {/* ═══════════════ COMPLAINTS / COMPLIANCE TABS ═══════════════ */}
       {tab === 'complaints' && <ComplaintsTab onOpenSolver={onOpenSolver} />}
       {tab === 'compliance' && <SupplementComplianceCard planSubs={planSubs} />}
 
@@ -1699,59 +3708,6 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
   );
 };
 
-// ─── Sub-components ───
-
-function MiniStat({ label, value, color }: { label: string; value: string; color: string }) {
-  return (
-    <div style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 12, padding: '10px 6px', textAlign: 'center', borderLeft: `3px solid ${color}` }}>
-      <div style={{ fontSize: 18, fontWeight: 700, color }}>{value}</div>
-      <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>{label}</div>
-    </div>
-  );
-}
-
-function PastDayEditor({ entry, dateStr, getName, onSave, onCancel }: {
-  entry: DiaryEntry;
-  dateStr: string;
-  getName: (id: string) => string;
-  onSave: (notes: string, mood: MoodLevel, subs: Record<string, SubstanceIntake>) => void;
-  onCancel: () => void;
-}) {
-  const [notes, setNotes] = useState(entry?.notes || '');
-  const [mood, setMood] = useState<MoodLevel>(entry?.mood || 3);
-  const [subs, setSubs] = useState<Record<string, SubstanceIntake>>(entry?.substances || {});
-
-  const toggleSub = (id: string) => {
-    setSubs(prev => ({ ...prev, [id]: { ...(prev[id] || { taken: false }), taken: !(prev[id]?.taken || false) } }));
-  };
-
-  return (
-    <div style={{ padding: 14, borderRadius: 12, background: 'rgba(24,24,27,0.15)', border: '1px solid rgba(255,255,255,0.04)' }}>
-      <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 8 }}>✎ Редактирование: {dateStr}</div>
-      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', marginBottom: 3 }}>Настроение</div>
-      <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
-        {MOOD_OPTIONS.map(m => (
-          <button key={m.level} onClick={() => setMood(m.level)} style={{ flex: 1, padding: '6px 0', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', border: mood === m.level ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.06)', background: mood === m.level ? 'rgba(0,230,138,0.08)' : 'rgba(255,255,255,0.03)', textAlign: 'center', fontSize: 16 }}>{m.icon}</button>
-        ))}
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 10 }}>
-        {Object.entries(subs).map(([id, v]) => {
-          const displayName = id.startsWith('custom_') ? id.replace('custom_', '') : getName(id);
-          return (
-            <div key={id} onClick={() => toggleSub(id)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 8, cursor: 'pointer', background: v.taken ? 'rgba(0,230,138,0.06)' : 'rgba(255,255,255,0.02)', border: '1px solid ' + (v.taken ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.04)') }}>
-              <div style={{ width: 20, height: 20, borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700, background: v.taken ? '#00e68a' : 'rgba(255,255,255,0.06)', color: v.taken ? '#000' : 'rgba(255,255,255,0.3)' }}>{v.taken ? '✓' : ''}</div>
-              <span style={{ fontSize: 11, color: v.taken ? '#00e68a' : 'rgba(255,255,255,0.6)', fontWeight: 600 }}>{displayName}</span>
-              {v.dose && <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)', marginLeft: 'auto' }}>{v.dose}</span>}
-            </div>
-          );
-        })}
-      </div>
-      <textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Заметки…"
-        style={{ width: '100%', minHeight: 44, padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(0,0,0,0.15)', color: '#fff', fontSize: 10, resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit', marginBottom: 8 }} />
-      <div style={{ display: 'flex', gap: 6 }}>
-        <button data-sup-io="diary-save" onClick={() => onSave(notes, mood, subs)} style={{ flex: 1, padding: '12px 0', borderRadius: 12, border: 'none', cursor: 'pointer', background: '#00e68a', color: '#000', fontWeight: 800, fontSize: 13, minHeight: 52, fontFamily: 'inherit' }}>💾 Сохранить</button>
-        <button onClick={onCancel} style={{ padding: '12px 16px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.6)', fontSize: 12, minHeight: 52 }}>Отмена</button>
-      </div>
-    </div>
-  );
+function entryTakenAny(entry: ReturnType<typeof loadDiary>[number]): boolean {
+  return Object.values(entry.substances).some((v) => intakeDoseUnits(v).taken > 0);
 }

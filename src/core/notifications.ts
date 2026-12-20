@@ -1419,6 +1419,8 @@ async function runSyncDueNotifications(): Promise<SyncDueResult> {
               atMs: Number(item.atMs),
             }))
           : []),
+        // Дополнительные каналы (например, дневник поддержки БАД, F-10).
+        ...webPush.collectWebPushProviderJobs(Date.now()),
       ];
       const pushRes = await webPush.syncWebPushJobs(jobs);
       webPushActive = pushRes.ok;

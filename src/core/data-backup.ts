@@ -437,6 +437,8 @@ const RESTORE_PRESERVED_KEYS = new Set<string>([
   'he_biometry_lock',
   'he_note_media_key_v1',
   'he_reminders_v1',
+  'he_sup_reminder_v1',
+  'he_sup_reminder_state_v1',
   'he_pharma_remind_v1',
   'he_notify_prefs_v1',
   'he_notify_due_ids_v1',
