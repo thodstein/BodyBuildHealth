@@ -4210,7 +4210,7 @@ export function collectSummary(): SummaryWidgetSnapshot {
     if (!weekPr || deltaKg > weekPr.deltaKg) {
       weekPr = {
         exercise: name,
-        text: `${fmtSummarySet(cur.weight, cur.reps, units)} · e1RM ${weightNumber(cur.e1rm, units)}`,
+        text: `${fmtSummarySet(cur.weight, cur.reps, units)} · e1RM ${weightNumber(cur.e1rm, units)} ${weightUnitLabel(units)}`,
         deltaKg,
       };
     }

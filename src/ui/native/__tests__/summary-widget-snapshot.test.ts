@@ -109,6 +109,9 @@ describe('collectSummary / summary_json', () => {
     expect(ex.lastSet).toContain('100×5');
     expect(ex.delta4wKg).toBeGreaterThan(0);
     expect(s.prs[0]).toMatchObject({ exercise: 'Жим штанги лёжа', type: 'e1rm', weight: 100, reps: 5 });
+    expect(s.weekPr).not.toBeNull();
+    expect(s.weekPr!.exercise).toBe('Жим штанги лёжа');
+    expect(s.weekPr!.text).toBe('100×5 · e1RM 117 кг');
     expect(JSON.stringify(s)).not.toMatch(/NaN|Infinity/);
   });
 
@@ -145,7 +148,7 @@ describe('collectSummary / summary_json', () => {
     expect(ex.lastSet).toBe('220.5×5');
     expect(s.prs[0]).toMatchObject({ exercise: 'Жим штанги лёжа', weight: 100, reps: 5 });
     expect(s.weekPr).not.toBeNull();
-    expect(s.weekPr!.text).toBe('220.5×5 · e1RM 257.9');
+    expect(s.weekPr!.text).toBe('220.5×5 · e1RM 257.9 lb');
     expect(s.weekPr!.deltaKg).toBeGreaterThan(0);
     expect(JSON.stringify(s)).not.toMatch(/NaN|Infinity/);
   });

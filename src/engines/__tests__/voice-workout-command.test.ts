@@ -37,8 +37,39 @@ describe('voice-workout-command.engine: голосовые команды зал
     expect(parseVoiceWorkoutCommand('').type).toBe('unknown');
   });
 
+  it('империал: голое число — lb, явные единицы важнее профиля; канон всегда кг', () => {
+    // 225 lb → 102.1 кг; 100 кг остаётся 100 кг даже в империальном профиле.
+    expect(parseVoiceWorkoutCommand('запиши 225 на 8', 'imperial')).toEqual({
+      type: 'log_set',
+      weight: 102.1,
+      reps: 8,
+    });
+    expect(parseVoiceWorkoutCommand('запиши 225 lbs на 8', 'imperial')).toEqual({
+      type: 'log_set',
+      weight: 102.1,
+      reps: 8,
+    });
+    expect(parseVoiceWorkoutCommand('запиши 100 кг на 5', 'imperial')).toEqual({
+      type: 'log_set',
+      weight: 100,
+      reps: 5,
+    });
+    // Метрика: явные lb/фунты конвертируются в кг, голое число — кг.
+    expect(parseVoiceWorkoutCommand('запиши 100 lb на 8')).toEqual({ type: 'log_set', weight: 45.4, reps: 8 });
+    expect(parseVoiceWorkoutCommand('запиши 100 фунтов на 8')).toEqual({ type: 'log_set', weight: 45.4, reps: 8 });
+    expect(parseVoiceWorkoutCommand('запиши 100 на 8')).toEqual({ type: 'log_set', weight: 100, reps: 8 });
+    // Кламп канона после конвертации.
+    expect(parseVoiceWorkoutCommand('запиши 2000 на 8', 'imperial')).toEqual({
+      type: 'log_set',
+      weight: 500,
+      reps: 8,
+    });
+  });
+
   it('даёт подпись для подтверждения', () => {
     expect(voiceCommandLabel({ type: 'log_set', weight: 82.5, reps: 8, rir: 2 })).toContain('82.5 кг × 8');
+    expect(voiceCommandLabel({ type: 'log_set', weight: 80, reps: 8 })).toBe('Записать 80 кг × 8');
+    expect(voiceCommandLabel({ type: 'log_set', weight: 80, reps: 8 }, 'imperial')).toBe('Записать 176.4 lb × 8');
     expect(voiceCommandLabel({ type: 'rest_delta', deltaSec: -15 })).toContain('−15');
   });
 });

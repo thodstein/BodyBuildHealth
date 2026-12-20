@@ -5,6 +5,8 @@
  */
 import React, { useMemo, useState } from 'react';
 import { EXERCISE_CATALOG } from '../../../../core/exercise-catalog';
+import { getProfileUnits, weightUnitLabel } from '../../../../core/profile-units';
+import { inputWeightCanonical, inputWeightDisplay } from './player-units';
 import type { Exercise } from '../../../../core/types';
 
 export interface FocusAddExerciseInput {
@@ -78,11 +80,15 @@ export interface FocusAddExerciseSheetProps {
 }
 
 export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ open, takenNames, onClose, onAdd }) => {
+  const units = getProfileUnits();
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('');
   const [picked, setPicked] = useState<Exercise | null>(null);
   const [sets, setSets] = useState(3);
+  // Канон — кг; в поле храним черновик в единицах профиля, чтобы не перетирать ввод.
   const [weight, setWeight] = useState(20);
+  const [weightText, setWeightText] = useState<string>(() => String(inputWeightDisplay(20, units)));
+  const [weightInvalid, setWeightInvalid] = useState(false);
   const [reps, setReps] = useState(10);
   const [rir, setRir] = useState(2);
   const [error, setError] = useState('');
@@ -125,7 +131,7 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
       setError('Такое упражнение уже есть в тренировке');
       return;
     }
-    if (!(Number(weight) >= 0) || !(Number(reps) > 0) || !(Number(sets) > 0)) {
+    if (weightInvalid || !(Number(weight) >= 0) || !(Number(reps) > 0) || !(Number(sets) > 0)) {
       setError('Проверьте вес, повторы и число подходов');
       return;
     }
@@ -134,7 +140,7 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
       muscleGroup: GROUP_RU[picked.group] || picked.group || 'Другое',
       pattern: picked.group || '',
       sets: Math.max(1, Math.min(20, Math.round(Number(sets) || 1))),
-      weight: Math.max(0, Math.round((Number(weight) || 0) * 10) / 10),
+      weight: Math.max(0, Number(weight) || 0),
       reps: Math.max(1, Math.min(100, Math.round(Number(reps) || 1))),
       rir: Math.max(0, Math.min(10, Math.round(Number(rir) || 0))),
     });
@@ -274,7 +280,10 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
                 disabled={already}
                 onClick={() => {
                   setPicked(ex);
-                  setWeight(ex.weight != null && Number(ex.weight) > 0 ? Number(ex.weight) : 20);
+                  const nextWeight = ex.weight != null && Number(ex.weight) > 0 ? Number(ex.weight) : 20;
+                  setWeight(nextWeight);
+                  setWeightInvalid(false);
+                  setWeightText(String(inputWeightDisplay(nextWeight, units)));
                   setReps(ex.reps != null && Number(ex.reps) > 0 ? Number(ex.reps) : 10);
                   setSets(ex.sets != null && Number(ex.sets) > 0 ? Number(ex.sets) : 3);
                   setError('');
@@ -324,15 +333,30 @@ export const FocusAddExerciseSheet: React.FC<FocusAddExerciseSheetProps> = ({ op
                 />
               </label>
               <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', fontWeight: 700 }}>
-                Вес, кг
+                Вес, {weightUnitLabel(units)}
                 <input
                   aria-label="Вес нового упражнения"
                   style={{ ...INPUT, marginTop: 4, padding: '8px 4px', textAlign: 'center' }}
-                  type="number"
-                  min={0}
-                  step={0.5}
-                  value={weight}
-                  onChange={(e) => setWeight(Number(e.target.value) || 0)}
+                  type="text"
+                  inputMode="decimal"
+                  value={weightText}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setWeightText(raw);
+                    const trimmed = raw.trim();
+                    if (trimmed === '') {
+                      setWeightInvalid(false);
+                      setWeight(0);
+                      return;
+                    }
+                    const parsed = Number(trimmed.replace(',', '.'));
+                    if (!Number.isFinite(parsed)) {
+                      setWeightInvalid(true);
+                      return;
+                    }
+                    setWeightInvalid(false);
+                    setWeight(inputWeightCanonical(parsed, units));
+                  }}
                 />
               </label>
               <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', fontWeight: 700 }}>

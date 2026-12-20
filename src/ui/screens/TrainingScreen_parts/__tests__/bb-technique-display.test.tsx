@@ -75,7 +75,13 @@ describe('bb-technique-display: volumeSchemeLabel / supersetLabel', () => {
 
 describe('bb-technique-display: techniqueChainParts (render-only)', () => {
   it('дроп-сет: веса ×0.8 и ×0.64 с округлением 0.1', () => {
-    const ex = mkEx({ workSets: [{ reps: 10, rir: 2, weight: 100 }, { reps: 10, rir: 2, weight: 100 }, { reps: 10, rir: 2, weight: 100, technique: 'drop_set' }] });
+    const ex = mkEx({
+      workSets: [
+        { reps: 10, rir: 2, weight: 100 },
+        { reps: 10, rir: 2, weight: 100 },
+        { reps: 10, rir: 2, weight: 100, technique: 'drop_set' },
+      ],
+    });
     const ch = techniqueChainParts(ex)!;
     expect(ch.label).toBe('Дроп-сет (-20%×2)');
     expect(ch.parts).toEqual(['10×100', '6×80', '4×64']);
@@ -87,15 +93,38 @@ describe('bb-technique-display: techniqueChainParts (render-only)', () => {
     expect(ch.parts).toEqual(['10×50', '6×40', '4×32']);
   });
 
+  it('дроп-сет с дробным весом: метрика считает от сырых кг, империал — в lb', () => {
+    const ex = mkEx({
+      workSets: [
+        { reps: 10, rir: 2, weight: 81.75 },
+        { reps: 10, rir: 2, weight: 81.75 },
+        { reps: 10, rir: 2, weight: 81.75, technique: 'drop_set' },
+      ],
+    });
+    // Старое поведение: round(81.75 * 0.64) = 52.3 (не 52.4 от предварительно округлённых 81.8).
+    expect(techniqueChainParts(ex)!.parts).toEqual(['10×81.8', '6×65.4', '4×52.3']);
+    expect(techniqueChainParts(ex, undefined, 'imperial')!.parts).toEqual(['10×180.2', '6×144.2', '4×115.3']);
+  });
+
   it('rest-pause: мини-сеты через 15с', () => {
-    const ex = mkEx({ workSets: [{ reps: 8, rir: 1, weight: 60 }, { reps: 8, rir: 1, weight: 60, technique: 'rest_pause' }] });
+    const ex = mkEx({
+      workSets: [
+        { reps: 8, rir: 1, weight: 60 },
+        { reps: 8, rir: 1, weight: 60, technique: 'rest_pause' },
+      ],
+    });
     const ch = techniqueChainParts(ex)!;
     expect(ch.label).toBe('Отдых-пауза');
     expect(ch.parts).toEqual(['8×60', '15с', '3-4×60', '15с', '3-4×60']);
   });
 
   it('myo-reps: активация + мини-сеты', () => {
-    const ex = mkEx({ workSets: [{ reps: 15, rir: 2, weight: 30 }, { reps: 15, rir: 2, weight: 30, technique: 'myo_reps' }] });
+    const ex = mkEx({
+      workSets: [
+        { reps: 15, rir: 2, weight: 30 },
+        { reps: 15, rir: 2, weight: 30, technique: 'myo_reps' },
+      ],
+    });
     const ch = techniqueChainParts(ex)!;
     expect(ch.label).toBe('Myo-повторы');
     expect(ch.parts.join(' ')).toContain('15×30');
@@ -121,7 +150,13 @@ describe('bb-technique-display: techniqueChainParts (render-only)', () => {
 
 describe('bb-technique-display: workSetsBreakdown / planSetsBreakdown', () => {
   it('разбивает базовые подходы по-сетово', () => {
-    const ex = mkEx({ workSets: [{ reps: 10, rir: 2, weight: 20 }, { reps: 10, rir: 2, weight: 22.5 }, { reps: 8, rir: 1, weight: 25 }] });
+    const ex = mkEx({
+      workSets: [
+        { reps: 10, rir: 2, weight: 20 },
+        { reps: 10, rir: 2, weight: 22.5 },
+        { reps: 8, rir: 1, weight: 25 },
+      ],
+    });
     expect(workSetsBreakdown(ex)).toEqual(['20×10 @RIR2', '22.5×10 @RIR2', '25×8 @RIR1']);
   });
 
@@ -144,12 +179,7 @@ describe('bb-technique-display: exerciseFeatureBadges', () => {
       comment: 'Добивка + FST-7 (7×8-12, отдых 40с)',
     });
     const badges = exerciseFeatureBadges(ex, 'heavy_light');
-    expect(badges.map(b => b.label)).toEqual([
-      'Дроп-сет',
-      'Суперсет с «Жим лёжа»',
-      'FST-7',
-      'DUP',
-    ]);
+    expect(badges.map((b) => b.label)).toEqual(['Дроп-сет', 'Суперсет с «Жим лёжа»', 'FST-7', 'DUP']);
   });
 
   it('без фишек — пусто; DUP none не добавляется', () => {
@@ -160,7 +190,7 @@ describe('bb-technique-display: exerciseFeatureBadges', () => {
 
   it('полный DUP помечается явно', () => {
     const badges = exerciseFeatureBadges(mkEx({ workSets: [{ reps: 10, rir: 2, weight: 20 }] }), 'full_dup');
-    expect(badges.map(b => b.label)).toEqual(['Полный DUP']);
+    expect(badges.map((b) => b.label)).toEqual(['Полный DUP']);
   });
 });
 
@@ -170,18 +200,22 @@ describe('SessionPlayer: техника видна в «Детали дня» (S
   it('показывает бейдж 💥 Дроп-сет у упражнения с техникой на последнем сете', () => {
     const html = renderToStaticMarkup(
       <SessionPlayer
-        days={[{
-          label: 'День 1',
-          exercises: [{
-            name: 'Разгибания на блоке',
-            muscleGroup: 'triceps',
-            targetSets: [
-              { weight: 30, reps: 12, rir: 2 },
-              { weight: 30, reps: 12, rir: 2 },
-              { weight: 30, reps: 12, rir: 2, technique: 'drop_set' },
+        days={[
+          {
+            label: 'День 1',
+            exercises: [
+              {
+                name: 'Разгибания на блоке',
+                muscleGroup: 'triceps',
+                targetSets: [
+                  { weight: 30, reps: 12, rir: 2 },
+                  { weight: 30, reps: 12, rir: 2 },
+                  { weight: 30, reps: 12, rir: 2, technique: 'drop_set' },
+                ],
+              },
             ],
-          }],
-        }]}
+          },
+        ]}
         weekNumber={1}
         focus="X"
       />,
@@ -193,10 +227,12 @@ describe('SessionPlayer: техника видна в «Детали дня» (S
   it('без техники бейдж не выводится', () => {
     const html = renderToStaticMarkup(
       <SessionPlayer
-        days={[{
-          label: 'День 1',
-          exercises: [{ name: 'Жим лёжа', muscleGroup: 'chest', targetSets: [{ weight: 80, reps: 5, rir: 2 }] }],
-        }]}
+        days={[
+          {
+            label: 'День 1',
+            exercises: [{ name: 'Жим лёжа', muscleGroup: 'chest', targetSets: [{ weight: 80, reps: 5, rir: 2 }] }],
+          },
+        ]}
         weekNumber={1}
         focus="X"
       />,

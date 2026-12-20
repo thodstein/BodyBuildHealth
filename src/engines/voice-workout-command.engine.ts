@@ -5,6 +5,7 @@
  * Команды записи подхода («запиши 82.5 на 8, RIR 2») требуют подтверждения в UI;
  * команды отдыха/паузы применяются сразу.
  */
+import { formatWeight, lbToKg, type ProfileUnits } from '../core/profile-units';
 
 export type VoiceWorkoutCommand =
   | { type: 'rest_delta'; deltaSec: number }
@@ -60,7 +61,7 @@ function normalizeText(raw: string): string {
   return t;
 }
 
-export function parseVoiceWorkoutCommand(raw: string): VoiceWorkoutCommand {
+export function parseVoiceWorkoutCommand(raw: string, units: ProfileUnits = 'metric'): VoiceWorkoutCommand {
   const text = normalizeText(raw);
   if (!text) return { type: 'unknown', raw: String(raw ?? '') };
 
@@ -87,16 +88,32 @@ export function parseVoiceWorkoutCommand(raw: string): VoiceWorkoutCommand {
   }
 
   // «запиши 82.5 на 8», «записать 80 кг на 10 повторений rir 2», «82.5 на 8 rir 1».
+  // Явные единицы после веса важнее профиля: «кг» всегда кг, «lb/lbs/фунт/паунд» всегда lb.
   const logMatch =
     text.match(
-      /(?:запиши|записать|залогируй|лог)\s*(?:подход\s*)?(\d+(?:\.\d+)?)\s*(?:кг|килограмм\w*)?\s*(?:на|х|x|\*)\s*(\d+)(?:\s*(?:повтор\w*|раз\w*))?(?:\s*rir\s*(\d{1,2}))?/,
-    ) || text.match(/(\d+(?:\.\d+)?)\s*(?:кг|килограмм\w*)?\s*(?:на|х|x|\*)\s*(\d+)(?:\s*rir\s*(\d{1,2}))?/);
+      /(?:запиши|записать|залогируй|лог)\s*(?:подход\s*)?(\d+(?:\.\d+)?)\s*(кг|килограмм[а-яё]*|lbs?|фунт[а-яё]*|паунд[а-яё]*)?\s*(?:на|х|x|\*)\s*(\d+)(?:\s*(?:повтор[а-яё]*|раз[а-яё]*))?(?:\s*rir\s*(\d{1,2}))?/,
+    ) ||
+    text.match(
+      /(\d+(?:\.\d+)?)\s*(кг|килограмм[а-яё]*|lbs?|фунт[а-яё]*|паунд[а-яё]*)?\s*(?:на|х|x|\*)\s*(\d+)(?:\s*rir\s*(\d{1,2}))?/,
+    );
   if (logMatch) {
-    const weight = Math.max(0, Math.min(500, Math.round((Number(logMatch[1]) || 0) * 10) / 10));
-    const reps = Math.max(1, Math.min(100, Math.round(Number(logMatch[2]) || 1)));
+    const rawWeight = Number(logMatch[1]) || 0;
+    const unitToken = String(logMatch[2] || '');
+    const poundToken = /^(?:lbs?|фунт|паунд)/.test(unitToken);
+    const kgToken = /^(?:кг|килограмм)/.test(unitToken);
+    // Канон результата — кг: голое число без единицы трактуем в единицах профиля.
+    const canonicalKg = poundToken
+      ? lbToKg(rawWeight)
+      : kgToken
+        ? rawWeight
+        : units === 'imperial'
+          ? lbToKg(rawWeight)
+          : rawWeight;
+    const weight = Math.max(0, Math.min(500, Math.round(canonicalKg * 10) / 10));
+    const reps = Math.max(1, Math.min(100, Math.round(Number(logMatch[3]) || 1)));
     let rir: number | undefined;
-    if (logMatch[3] !== undefined) {
-      const n = Number(logMatch[3]);
+    if (logMatch[4] !== undefined) {
+      const n = Number(logMatch[4]);
       if (Number.isFinite(n) && n >= 0 && n <= 10) rir = Math.round(n);
     }
     return { type: 'log_set', weight, reps, ...(rir !== undefined ? { rir } : {}) };
@@ -105,7 +122,7 @@ export function parseVoiceWorkoutCommand(raw: string): VoiceWorkoutCommand {
 }
 
 /** Человеческая подпись команды для подтверждения/озвучки. */
-export function voiceCommandLabel(cmd: VoiceWorkoutCommand): string {
+export function voiceCommandLabel(cmd: VoiceWorkoutCommand, units: ProfileUnits = 'metric'): string {
   switch (cmd.type) {
     case 'rest_delta':
       return `${cmd.deltaSec > 0 ? '+' : '−'}${Math.abs(cmd.deltaSec)} с отдыха`;
@@ -116,7 +133,7 @@ export function voiceCommandLabel(cmd: VoiceWorkoutCommand): string {
     case 'repeat_set':
       return 'Повторить подход как в прошлый раз';
     case 'log_set':
-      return `Записать ${cmd.weight} кг × ${cmd.reps}${cmd.rir !== undefined ? ` · RIR ${cmd.rir}` : ''}`;
+      return `Записать ${formatWeight(cmd.weight, units)} × ${cmd.reps}${cmd.rir !== undefined ? ` · RIR ${cmd.rir}` : ''}`;
     default:
       return 'Команда не распознана';
   }

@@ -117,7 +117,20 @@ import { getVolumeLandmarks, checkVolumeStatus, MUSCLE_LABEL_RU } from '../../..
 import { ruCount, RU_APPROACHES, RU_EXERCISES, RU_SETS } from '../../../engines/ru-plural';
 import { writePlanDaySelection, todayPlanDate } from '../../../core/plan-day-selection';
 import { applyPendingPlanReplaceIfIdle, requestPlanExerciseReplace } from '../../../core/plan-exercise-replace';
-import { getProfileUnits } from '../../../core/profile-units';
+import { getProfileUnits, weightUnitLabel } from '../../../core/profile-units';
+import {
+  inputWeightCanonical,
+  inputWeightDisplay,
+  localizeKgText,
+  localizeSetCode,
+  roundedWeightNumber,
+  unitLessWeight,
+  volumeLabel,
+  volumeNumber,
+  weightDeltaNumber,
+  weightRangeNumber,
+  withUnit,
+} from './session-player/player-units';
 import { writeActivePlanDay, clearActivePlanDay, readActivePlanDay } from '../../../core/active-plan-day';
 import {
   clearRestClock,
@@ -439,6 +452,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
   onSaved,
   initialDayIndex = 0,
 }) => {
+  const units = getProfileUnits();
   const [profile] = useTrainingProfile();
   /** Индекс дня в границах массива: план мог укоротиться, чужой индекс не роняем. */
   const clampDayIndex = (index: number): number => {
@@ -2870,7 +2884,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
       showUndo({
         prevSession: prevSessionBefore,
         prevActual: prevActualBefore,
-        label: `Записано: ${a.weight} кг × ${a.reps}${plannedTempo ? '' : ''}`,
+        label: `Записано: ${withUnit(a.weight, units)} × ${a.reps}${plannedTempo ? '' : ''}`,
       });
     } catch {
       /* undo не критичен */
@@ -4660,7 +4674,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               {focus ? ` · ${focus}` : ''}
             </span>
             <span style={{ fontSize: 10, color: '#fff' }}>
-              {ruCount(totalWeeklySets, RU_SETS)} · {totalWeeklyVol.toLocaleString()} кг · {days[dayIdx]?.label || ''}
+              {ruCount(totalWeeklySets, RU_SETS)} · {volumeLabel(totalWeeklyVol, units)} · {days[dayIdx]?.label || ''}
             </span>
             <span
               style={{
@@ -5052,17 +5066,19 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               >
                 {warmup && (
                   <div data-pl="day-warmup">
-                    <span style={{ color: '#fb923c', fontWeight: 800 }}>🔥 Разминка:</span> {warmup.slice(0, 240)}
+                    <span style={{ color: '#fb923c', fontWeight: 800 }}>🔥 Разминка:</span>{' '}
+                    {localizeKgText(warmup, units).slice(0, 240)}
                   </div>
                 )}
                 {fightSim && (
                   <div data-pl="day-fightsim">
-                    <span style={{ color: '#f87171', fontWeight: 800 }}>🥊 Формат боя недели:</span> {fightSim}
+                    <span style={{ color: '#f87171', fontWeight: 800 }}>🥊 Формат боя недели:</span>{' '}
+                    {localizeKgText(fightSim, units)}
                   </div>
                 )}
                 {dayNote && (
                   <div data-pl="day-note" style={{ color: '#e4e4e7' }}>
-                    📝 {dayNote.slice(0, 240)}
+                    📝 {localizeKgText(dayNote, units).slice(0, 240)}
                   </div>
                 )}
               </div>
@@ -5104,8 +5120,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     </span>
                   </div>
                   <div style={{ color: '#fff', fontSize: 11, marginTop: 4 }}>
-                    {sum.focus} · {sum.date} · {ruCount(sum.setsDone, RU_APPROACHES)} · {sum.volumeKg.toLocaleString()}{' '}
-                    кг
+                    {sum.focus} · {sum.date} · {ruCount(sum.setsDone, RU_APPROACHES)} ·{' '}
+                    {volumeLabel(sum.volumeKg, units)}
                   </div>
                   {sum.currentExercise && (
                     <div style={{ color: '#fff', fontSize: 10, marginTop: 2, opacity: 0.85 }}>
@@ -5234,7 +5250,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 <div style={{ padding: 4, borderRadius: 4, background: 'rgba(255,255,255,0.04)' }}>
                   <div style={{ fontSize: 9, color: '#fff' }}>Тоннаж</div>
                   <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text)' }}>
-                    {last.totalVolume.toLocaleString()} кг
+                    {volumeLabel(last.totalVolume, units)}
                   </div>
                 </div>
                 <div style={{ padding: 4, borderRadius: 4, background: 'rgba(255,255,255,0.04)' }}>
@@ -5248,7 +5264,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               </div>
               {planned.volume > 0 && last.totalVolume > 0 && (
                 <div style={{ marginTop: 6, fontSize: 10, color: '#fff' }}>
-                  План сегодня: {planned.volume.toLocaleString()} кг · {ruCount(planned.sets, RU_SETS)}
+                  План сегодня: {volumeLabel(planned.volume, units)} · {ruCount(planned.sets, RU_SETS)}
                   {last.totalVolume > 0 && (
                     <span style={{ color: planned.volume > last.totalVolume ? '#f59e0b' : '#22c55e', marginLeft: 4 }}>
                       ({planned.volume > last.totalVolume ? '+' : ''}
@@ -5293,7 +5309,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     aria-label={`Детали дня ${day.label}`}
                   >
                     <div style={LABEL}>
-                      📋 Детали дня — {work.length} упр. · {ruCount(totalSets, RU_SETS)} · {tonnage.toLocaleString()} кг
+                      📋 Детали дня — {work.length} упр. · {ruCount(totalSets, RU_SETS)} · {volumeLabel(tonnage, units)}{' '}
                       · {avgRest != null ? `~${avgRest}с отдых` : 'отдых не задан'}
                     </div>
                     <span style={{ color: '#fff', fontSize: 11 }}>{dayDetailsOpen ? '▲' : '▼'}</span>
@@ -5309,7 +5325,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           .join('');
                         const firstW = ex.targetSets[0]?.weight;
                         const rirStr = ex.targetSets[0]?.rir;
-                        const plates = firstW ? formatPlates(firstW, ex.name) : '';
+                        const plates = firstW ? formatPlates(firstW, ex.name, units) : '';
                         return (
                           <div key={ei} style={{ ...ROW, gap: 8, alignItems: 'flex-start' }}>
                             <div style={{ flex: 1, minWidth: 0 }}>
@@ -5339,14 +5355,18 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                     <span
                                       style={{ fontSize: 9, marginLeft: 6, color: '#f87171', fontWeight: 700 }}
                                       title={
-                                        techniqueChainParts({
-                                          workSets: ex.targetSets.map((s) => ({
-                                            reps: s.reps,
-                                            weight: s.weight,
-                                            rir: s.rir,
-                                            technique: s.technique,
-                                          })),
-                                        })?.parts.join(' → ') || lbl
+                                        techniqueChainParts(
+                                          {
+                                            workSets: ex.targetSets.map((s) => ({
+                                              reps: s.reps,
+                                              weight: s.weight,
+                                              rir: s.rir,
+                                              technique: s.technique,
+                                            })),
+                                          },
+                                          undefined,
+                                          units,
+                                        )?.parts.join(' → ') || lbl
                                       }
                                     >
                                       💥 {lbl}
@@ -5363,7 +5383,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                               {ex.targetSets.length}×{setsStr}
                             </div>
                             <div style={{ fontSize: 10, color: '#fff', whiteSpace: 'nowrap' }}>
-                              {firstW ? `${firstW} кг` : 'вес тела'}
+                              {firstW ? withUnit(firstW, units) : 'вес тела'}
                             </div>
                             <div style={{ fontSize: 10, color: '#fff', whiteSpace: 'nowrap' }}>RIR {rirStr ?? '—'}</div>
                             <div style={{ fontSize: 10, color: '#fff', whiteSpace: 'nowrap' }}>
@@ -5867,7 +5887,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         }}
                       >
                         <span style={{ color: meta.color, fontWeight: 700 }}>ℹ </span>
-                        {b.notes}
+                        {localizeKgText(b.notes, units)}
                       </div>
                     )}
                     <div
@@ -6008,7 +6028,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                           lineHeight: 1.3,
                                         }}
                                       >
-                                        {(ex as any).note}
+                                        {localizeKgText(String((ex as any).note), units)}
                                       </span>
                                     )}
                                   </span>
@@ -6124,7 +6144,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
           />
           <div style={{ fontSize: 9, color: '#fff', textAlign: 'center', lineHeight: 1.3, marginTop: 2 }}>
             Активация подбирается под группы дня — каждая рабочая мышца получает мобильность и «включение» · без ленты —
-            bodyweight-замены уже включены · подводящие — с весом в подсказке (~кг)
+            bodyweight-замены уже включены · подводящие — с весом в подсказке (~{weightUnitLabel(units)})
           </div>
         </div>
       )}
@@ -6278,7 +6298,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   </div>
                   <div style={{ display: 'flex', gap: 10, fontSize: 10, color: '#fff' }}>
                     <span>
-                      ⚡ {doneVol.toLocaleString()} / {planned.volume.toLocaleString()} кг
+                      ⚡ {volumeNumber(doneVol, units)} / {volumeLabel(planned.volume, units)}
                     </span>
                     <SessionTimerButton
                       clock={sessionClock}
@@ -6977,7 +6997,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             lineHeight: 1.35,
                           }}
                         >
-                          🎯 {ex.technique.slice(0, 200)}
+                          🎯 {localizeKgText(ex.technique, units).slice(0, 200)}
                         </div>
                       )}
                       {/* ROM (PROF modifyROM): структурные флаги RuntimeExercise — только валидные значения, без выдумок. */}
@@ -7016,13 +7036,15 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             lineHeight: 1.35,
                           }}
                         >
-                          {ex.progressionRule ? <span>📈 {ex.progressionRule}</span> : null}
+                          {ex.progressionRule ? <span>📈 {localizeKgText(ex.progressionRule, units)}</span> : null}
                           {ex.progressionRule && ex.notes ? ' · ' : null}
                           {ex.notes ? (
                             <span>
-                              {(ex.technique && ex.notes.startsWith(ex.technique)
-                                ? ex.notes.slice(ex.technique.length).replace(/^\s*[·|]\s*/, '')
-                                : ex.notes
+                              {localizeKgText(
+                                ex.technique && ex.notes.startsWith(ex.technique)
+                                  ? ex.notes.slice(ex.technique.length).replace(/^\s*[·|]\s*/, '')
+                                  : ex.notes,
+                                units,
                               ).slice(0, 180)}
                             </span>
                           ) : null}
@@ -7218,10 +7240,10 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     const t0 = ex.targetSets[0];
                     if (!t0) return null;
                     const tLast = ex.targetSets[ex.targetSets.length - 1];
-                    const w = t0.weight === tLast.weight ? `${t0.weight}` : `${t0.weight}–${tLast.weight}`;
+                    const w = weightRangeNumber(t0.weight, tLast.weight, units);
                     return (
                       <div data-pl="ex-summary" style={{ fontSize: 10, color: '#fff', opacity: 0.72, marginTop: 3 }}>
-                        цель {ex.targetSets.length}×{targetRepsLabel(t0)} · {w} кг
+                        цель {ex.targetSets.length}×{targetRepsLabel(t0)} · {w} {weightUnitLabel(units)}
                       </div>
                     );
                   })()}
@@ -7335,7 +7357,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       <div key={si} style={{ ...ROW, flexWrap: 'nowrap', gap: 8, alignItems: 'center' }}>
                         <span style={{ color: '#22c55e', fontSize: 11, fontWeight: 800, width: 52 }}>✓ {si + 1}</span>
                         <span style={{ color: '#fff', fontSize: 11, flex: 1, minWidth: 0 }}>
-                          {a.weight} кг × {a.reps}
+                          {withUnit(a.weight, units)} × {a.reps}
                           {rirText}
                           {a.rpe ? ` · RPE ${a.rpe}` : ''}
                           {(() => {
@@ -7411,7 +7433,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     >
                       <span style={{ color: '#fff', fontSize: 11, width: 52 }}>Сет {si + 1}</span>
                       <span style={{ color: '#fff', fontSize: 11, width: 90 }}>
-                        цель {t.weight}кг×{targetRepsLabel(t)}@RIR{t.rir}
+                        цель {unitLessWeight(t.weight, units)}
+                        {weightUnitLabel(units)}×{targetRepsLabel(t)}@RIR{t.rir}
                       </span>
                       {/* G2: %1RM — цель плана, кг не пересчитываем; G15: целевая скорость (не факт). */}
                       {t.pct != null && (
@@ -7436,9 +7459,20 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         <span
                           style={{ fontSize: 10, color: '#f87171', fontWeight: 700 }}
                           title={
-                            techniqueChainParts({
-                              workSets: [{ reps: t.reps, weight: t.weight, rir: t.rir, technique: t.technique }],
-                            })?.parts.join(' → ') || ''
+                            techniqueChainParts(
+                              {
+                                workSets: [
+                                  {
+                                    reps: t.reps,
+                                    weight: t.weight,
+                                    rir: t.rir,
+                                    technique: t.technique,
+                                  },
+                                ],
+                              },
+                              undefined,
+                              units,
+                            )?.parts.join(' → ') || ''
                           }
                         >
                           💥 {techniqueLabel(t.technique)}
@@ -7446,7 +7480,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       )}
                       {t.weight > 0 && (
                         <span style={{ fontSize: 9, color: 'var(--text-faint)', width: '100%', paddingLeft: 52 }}>
-                          🏋️ {formatPlates(t.weight, ex.name)}
+                          🏋️ {formatPlates(t.weight, ex.name, units)}
                         </span>
                       )}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
@@ -7479,15 +7513,22 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                 </span>
                                 <span style={{ color: wDiff === 0 ? '#fff' : wDiff > 0 ? '#22c55e' : '#f59e0b' }}>
                                   вес {wDiff > 0 ? '+' : ''}
-                                  {wDiff}кг
+                                  {unitLessWeight(wDiff, units)}
+                                  {weightUnitLabel(units)}
                                 </span>
                                 <span style={{ color: rDiff === 0 ? '#fff' : rDiff > 0 ? '#22c55e' : '#f59e0b' }}>
                                   повт {rDiff > 0 ? '+' : ''}
                                   {rDiff}
                                 </span>
                                 <span style={{ color: '#fff' }}>RPE {lastSet.rpe}</span>
-                                <span style={{ color: '#60a5fa', fontWeight: 600 }}>1RM {prev1RM}кг</span>
-                                <span style={{ color: '#fff', opacity: 0.6 }}>цель {target1RM}кг</span>
+                                <span style={{ color: '#60a5fa', fontWeight: 600 }}>
+                                  1RM {unitLessWeight(prev1RM, units)}
+                                  {weightUnitLabel(units)}
+                                </span>
+                                <span style={{ color: '#fff', opacity: 0.6 }}>
+                                  цель {unitLessWeight(target1RM, units)}
+                                  {weightUnitLabel(units)}
+                                </span>
                               </div>
                             </div>
                           );
@@ -7544,15 +7585,20 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                               type="text"
                               inputMode="decimal"
                               min={0}
-                              value={a.weight}
+                              value={inputWeightDisplay(a.weight, units)}
                               ariaLabel="вес"
                               onDraft={(n) => {
                                 const d = setDraftsRef.current[k] || {};
                                 if (n == null) delete d.weight;
-                                else d.weight = n;
+                                else d.weight = inputWeightCanonical(n, units);
                                 setDraftsRef.current[k] = d;
                               }}
-                              onCommit={(n) => setActual((p) => ({ ...p, [k]: { ...(p[k] ?? a), weight: n } }))}
+                              onCommit={(n) =>
+                                setActual((p) => ({
+                                  ...p,
+                                  [k]: { ...(p[k] ?? a), weight: inputWeightCanonical(n, units) },
+                                }))
+                              }
                             />
                             <button
                               type="button"
@@ -7668,7 +7714,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         </div>
                         {!loggedSet[k] && prefill[k] && prefill[k].weight !== t.weight && (
                           <div data-pl="set-prefill" style={{ fontSize: 10, color: '#60a5fa', paddingLeft: 2 }}>
-                            ↺ из прошлой тренировки: {prefill[k].weight} кг × {prefill[k].reps} — подтвердите «OK»
+                            ↺ из прошлой тренировки: {withUnit(prefill[k].weight, units)} × {prefill[k].reps} —
+                            подтвердите «OK»
                           </div>
                         )}
                         {/* Сколько это от личного лучшего: абсолютный вес без базы не читается */}
@@ -7678,7 +7725,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           >
                             <span
                               data-pl-set-intensity={intensity.zone}
-                              title={`e1RM подхода ${intensity.e1rm} кг · лучший ${intensity.bestE1RM} кг (${bestForEx?.weight}×${bestForEx?.reps}, ${bestForEx?.date})`}
+                              title={`e1RM подхода ${unitLessWeight(intensity.e1rm, units)} ${weightUnitLabel(units)} · лучший ${unitLessWeight(intensity.bestE1RM ?? 0, units)} ${weightUnitLabel(units)} (${bestForEx ? `${unitLessWeight(bestForEx.weight, units)}×${bestForEx.reps}` : ''}, ${bestForEx?.date})`}
                               style={{
                                 padding: '2px 8px',
                                 borderRadius: 999,
@@ -7691,7 +7738,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                               {intensity.isRecord ? '🏆' : '🎯'} {intensity.pct}% от лучшего
                             </span>
                             <span style={{ color: '#fff', opacity: 0.6 }}>
-                              {intensity.label} · лучший {intensity.bestE1RM} кг
+                              {intensity.label} · лучший {unitLessWeight(intensity.bestE1RM ?? 0, units)}{' '}
+                              {weightUnitLabel(units)}
                             </span>
                             {intensity.isRecord && !logged && (
                               <span style={{ color: '#00e68a', fontWeight: 700 }}>рекорд, если запишете</span>
@@ -7915,7 +7963,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                 padding: '5px 8px',
                               }}
                             >
-                              ⚠ {logError.msg}
+                              ⚠ {localizeKgText(logError.msg, units)}
                             </div>
                           )}
                           {videoNote?.key === k && (
@@ -8086,17 +8134,19 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             alignItems: 'center',
                           }}
                         >
-                          <span style={{ color: '#fff' }}>🏋️ {formatPlates(a.weight, ex.name)}</span>
+                          <span style={{ color: '#fff' }}>🏋️ {formatPlates(a.weight, ex.name, units)}</span>
                           <span>
                             факт{' '}
                             <b style={{ color: '#fff' }}>
-                              {a.weight}кг×{a.reps}
+                              {unitLessWeight(a.weight, units)}
+                              {weightUnitLabel(units)}×{a.reps}
                             </b>
                             {a.rpe > 0 ? `@RPE${a.rpe}` : ''}
                           </span>
                           <span style={{ color: dW === 0 ? '#fff' : dW > 0 ? '#22c55e' : '#f59e0b' }}>
                             Δвес {dW > 0 ? '+' : ''}
-                            {dW}
+                            {weightDeltaNumber(dW, units)}
+                            {units === 'imperial' ? ` ${weightUnitLabel(units)}` : ''}
                           </span>
                           <span style={{ color: dR === 0 ? '#fff' : dR > 0 ? '#22c55e' : '#f59e0b' }}>
                             Δповт {dR > 0 ? '+' : ''}
@@ -8110,7 +8160,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           )}
                           {a.rpe > 0 && (rpeDelta > 0 || rpeDelta < -1) && (
                             <span style={{ color: ACCENT, fontWeight: 700 }}>
-                              → след. сет: {nextW}кг×{nextR}
+                              → след. сет: {unitLessWeight(nextW, units)}
+                              {weightUnitLabel(units)}×{nextR}
                               {rpeDelta > 0 ? ' (легче)' : ' (тяжелее)'}
                             </span>
                           )}
@@ -8136,29 +8187,33 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             if (a.rpe <= 7 && a.reps >= t.reps) {
                               return (
                                 <span style={{ color: '#22c55e' }}>
-                                  ✅ цель достигнута легко → след. сет {a.weight + inc}кг×{targetRepsLabel(t)} (или +1-2
-                                  повт)
+                                  ✅ цель достигнута легко → след. сет {unitLessWeight(a.weight + inc, units)}
+                                  {weightUnitLabel(units)}×{targetRepsLabel(t)} (или +1-2 повт)
                                 </span>
                               );
                             }
                             if (a.rpe >= 9) {
                               return (
                                 <span style={{ color: '#ef4444' }}>
-                                  ⚠ слишком тяжело → держи {a.weight}кг, добери повторы до {targetRepsLabel(t)}
+                                  ⚠ слишком тяжело → держи {unitLessWeight(a.weight, units)}
+                                  {weightUnitLabel(units)}, добери повторы до {targetRepsLabel(t)}
                                 </span>
                               );
                             }
                             if (a.reps < t.reps) {
                               return (
                                 <span style={{ color: '#f59e0b' }}>
-                                  🔄 недобор повт → повтори {a.weight}кг, цель {targetRepsLabel(t)}
+                                  🔄 недобор повт → повтори {unitLessWeight(a.weight, units)}
+                                  {weightUnitLabel(units)}, цель {targetRepsLabel(t)}
                                 </span>
                               );
                             }
                             return (
                               <span style={{ color: '#fff' }}>
-                                ➡ держи {a.weight}кг×{targetRepsLabel(t)}, следующая неделя +{a.weight >= 40 ? 2.5 : 1}
-                                кг
+                                ➡ держи {unitLessWeight(a.weight, units)}
+                                {weightUnitLabel(units)}×{targetRepsLabel(t)}, следующая неделя +
+                                {unitLessWeight(a.weight >= 40 ? 2.5 : 1, units)}
+                                {weightUnitLabel(units)}
                               </span>
                             );
                           })()}
@@ -8237,7 +8292,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         <div key={k} style={{ ...ROW, gap: 8, alignItems: 'center', opacity: 0.82 }}>
                           <span style={{ color: 'var(--text-faint)', fontSize: 11, width: 52 }}>Сет {si + 1}</span>
                           <span style={{ color: '#fff', fontSize: 11, flex: 1, minWidth: 0 }}>
-                            {t.weight} кг × {targetRepsLabel(t)} · RIR {t.rir}
+                            {unitLessWeight(t.weight, units)} {weightUnitLabel(units)} × {targetRepsLabel(t)} · RIR{' '}
+                            {t.rir}
                           </span>
                           <button
                             type="button"
@@ -8325,11 +8381,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             : advice.action === 'hold'
                               ? '➡ '
                               : '⚪ '}
-                        {advice.reason}
+                        {localizeKgText(advice.reason, units)}
                       </div>
                       {applied !== undefined && (
                         <div data-pl="vbt-applied" style={{ fontSize: 10, color: ACCENT, marginTop: 2 }}>
-                          ✓ применено к сету {nextIdx + 1}: {applied} кг (план {plannedNext} кг)
+                          ✓ применено к сету {nextIdx + 1}: {unitLessWeight(applied, units)} {weightUnitLabel(units)}{' '}
+                          (план {unitLessWeight(plannedNext, units)} {weightUnitLabel(units)})
                         </div>
                       )}
                       {canApply && (
@@ -8354,7 +8411,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                             cursor: 'pointer',
                           }}
                         >
-                          Применить к сету {nextIdx + 1}: {advice.nextWeight} кг (план {plannedNext})
+                          Применить к сету {nextIdx + 1}: {unitLessWeight(advice.nextWeight as number, units)}{' '}
+                          {weightUnitLabel(units)} (план {unitLessWeight(plannedNext, units)})
                         </button>
                       )}
                       <div style={{ fontSize: 9, color: '#fff', opacity: 0.6, marginTop: 3, lineHeight: 1.4 }}>
@@ -9022,7 +9080,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         }}
                       >
                         <span style={{ color: cMeta.color, fontWeight: 700 }}>ℹ </span>
-                        {b.notes}
+                        {localizeKgText(b.notes, units)}
                       </div>
                     )}
                     <div
@@ -9155,7 +9213,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                           lineHeight: 1.3,
                                         }}
                                       >
-                                        {(ex as any).note}
+                                        {localizeKgText(String((ex as any).note), units)}
                                       </span>
                                     )}
                                   </span>
@@ -9349,7 +9407,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               onClick={() => {
                 const text = [
                   `🏋️ ${done.focus} · ${done.date}`,
-                  `${done.totalSets} подходов · ${Math.round(done.totalVolume).toLocaleString()} кг · ${done.durationMin} мин`,
+                  `${done.totalSets} подходов · ${volumeLabel(done.totalVolume, units, { roundMetric: true })} · ${done.durationMin} мин`,
                   done.prCount > 0 ? `🏆 Новых рекордов: ${done.prCount}` : '',
                   'BodyBuildHealth',
                 ]
@@ -9413,7 +9471,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
               <div style={ROW}>
                 <span>Объём факт vs план:</span>
                 <span style={{ color: ACCENT }}>
-                  {factVol.volume} / {planned.volume} кг·пов
+                  {unitLessWeight(factVol.volume, units)} / {unitLessWeight(planned.volume, units)}{' '}
+                  {weightUnitLabel(units)}·пов
                 </span>
               </div>
               <div style={ROW}>
@@ -9441,8 +9500,11 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                 🎯 Оценка 1RM (Epley) по лучшему сету
               </div>
               <div style={{ ...SMALL, marginTop: 4 }}>
-                <b style={{ color: '#fff' }}>{topE1RM.exercise}</b>: {topE1RM.weight}кг×{topE1RM.reps} → e1RM ≈{' '}
-                <b style={{ color: '#60a5fa' }}>{topE1RM.e1rm} кг</b>
+                <b style={{ color: '#fff' }}>{topE1RM.exercise}</b>: {unitLessWeight(topE1RM.weight, units)}
+                {weightUnitLabel(units)}×{topE1RM.reps} → e1RM ≈{' '}
+                <b style={{ color: '#60a5fa' }}>
+                  {unitLessWeight(topE1RM.e1rm, units)} {weightUnitLabel(units)}
+                </b>
               </div>
               <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>
                 Обновите workMax для этой группы в профиле, если e1RM выше текущего — веса в плане пересчитаются.
@@ -9480,8 +9542,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     borderLeft: '2px solid ' + (s.kind === 'deload' ? '#ef4444' : 'rgba(0,230,138,0.4)'),
                   }}
                 >
-                  <b style={{ color: '#fff' }}>{s.name}</b> {s.from} → <b style={{ color: '#fff' }}>{s.to}</b>.{' '}
-                  <span style={{ color: '#fff' }}>{s.note}</span>
+                  <b style={{ color: '#fff' }}>{s.name}</b> {localizeSetCode(s.from, units)} →{' '}
+                  <b style={{ color: '#fff' }}>{localizeSetCode(s.to, units)}</b>.{' '}
+                  <span style={{ color: '#fff' }}>{localizeKgText(s.note, units)}</span>
                 </div>
               ))}
             </div>
@@ -9613,7 +9676,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     {!doneBlocks.includes('totals') && (
                       <>
                         <div style={SMALL}>
-                          Тоннаж: <b style={{ color: '#fff' }}>{Math.round(lms.metrics.tonnage)}</b> кг
+                          Тоннаж: <b style={{ color: '#fff' }}>{roundedWeightNumber(lms.metrics.tonnage, units)}</b>{' '}
+                          {weightUnitLabel(units)}
                         </div>
                         <div style={SMALL}>
                           КПШ: <b style={{ color: '#fff' }}>{lms.metrics.kpsh}</b>
@@ -9630,8 +9694,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       Инт.Ф+Б: <b style={{ color: '#fff' }}>{Math.round(lms.metrics.intFB)}</b>
                     </div>
                     <div style={SMALL}>
-                      Ср.вес: <b style={{ color: '#fff' }}>{Math.round(lms.metrics.avgWeight)}</b> кг · {lms.minutes}{' '}
-                      мин
+                      Ср.вес: <b style={{ color: '#fff' }}>{roundedWeightNumber(lms.metrics.avgWeight, units)}</b>{' '}
+                      {weightUnitLabel(units)} · {lms.minutes} мин
                     </div>
                   </div>
                 </div>
@@ -9641,7 +9705,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   <div style={LABEL}>🏆 Последние PR:</div>
                   {prs.map((p, i) => (
                     <div key={i} style={SMALL}>
-                      • {p.exercise}: {p.weight}кг×{p.reps} ({p.date})
+                      • {p.exercise}: {unitLessWeight(p.weight, units)}
+                      {weightUnitLabel(units)}×{p.reps} ({p.date})
                     </div>
                   ))}
                 </div>
@@ -9780,12 +9845,12 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         >
                           <div style={{ fontSize: 9, color: '#fff' }}>{item.label}</div>
                           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
-                            {Math.round(item.cur)}
-                            {item.unit}
+                            {item.isKg ? roundedWeightNumber(item.cur, units) : Math.round(item.cur)}
+                            {item.isKg ? weightUnitLabel(units) : item.unit}
                           </div>
                           <div style={{ fontSize: 9, color: positive ? '#22c55e' : delta < 0 ? '#ef4444' : '#fff' }}>
                             {delta > 0 ? '+' : ''}
-                            {item.isKg ? Math.round(delta) : delta} ({pct > 0 ? '+' : ''}
+                            {item.isKg ? roundedWeightNumber(delta, units) : delta} ({pct > 0 ? '+' : ''}
                             {pct}%)
                           </div>
                         </div>
@@ -9822,7 +9887,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     >
                       <span style={{ fontSize: 10, color: 'var(--text)', flex: 1 }}>{d.name}</span>
                       <span style={{ fontSize: 10, color: '#fff', marginRight: 6 }}>
-                        {d.prevBest} → {d.currentBest}кг
+                        {unitLessWeight(d.prevBest, units)} → {unitLessWeight(d.currentBest, units)}
+                        {weightUnitLabel(units)}
                       </span>
                       <span
                         style={{
@@ -9834,7 +9900,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         }}
                       >
                         {d.delta > 0 ? '+' : ''}
-                        {d.delta}кг
+                        {unitLessWeight(d.delta, units)}
+                        {weightUnitLabel(units)}
                       </span>
                     </div>
                   ))}
@@ -10023,7 +10090,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     >
                       {[
                         ['Подходы', String(setsDoneCount)],
-                        ['Объём', `${vol.toLocaleString()} кг`],
+                        ['Объём', volumeLabel(vol, units)],
                         ['Время', formatClock(elapsed)],
                       ].map(([label, value]) => (
                         <div
