@@ -239,17 +239,27 @@ function buildMetricRows(report: ComprehensiveReport, units: ProfileUnits = 'met
       const numericValues = hasNumber(m.prev) || hasNumber(m.current) || hasNumber(m.delta);
       const weightMetric = m.unit === 'кг' && numericValues;
       const lengthMetric = m.unit === 'см' && numericValues;
+      const tonnageMetric = m.unit === 'т' && numericValues;
       const convertValue = (v: number | string | null | undefined): number | string | null | undefined => {
         if (typeof v !== 'number' || !Number.isFinite(v) || units === 'metric') return v;
         if (weightMetric) return weightToDisplay(v, units);
         if (lengthMetric) return lengthToDisplay(v, units);
+        if (tonnageMetric) return weightToDisplay(v * 1000, units);
         return v;
       };
       const convertDelta = (v: number | null | undefined): number | null | undefined => {
         const out = convertValue(v);
         return typeof out === 'number' || out === null || out === undefined ? out : v;
       };
-      const unit = weightMetric ? weightUnitLabel(units) : lengthMetric ? heightInputUnitLabel(units) : m.unit || '';
+      const unit = tonnageMetric
+        ? units === 'imperial'
+          ? weightUnitLabel(units)
+          : m.unit || ''
+        : weightMetric
+          ? weightUnitLabel(units)
+          : lengthMetric
+            ? heightInputUnitLabel(units)
+            : m.unit || '';
       rows.push([
         section.title || '',
         m.label || '',

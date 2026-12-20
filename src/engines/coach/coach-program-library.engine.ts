@@ -272,18 +272,23 @@ export function findCoachProgram(store: CoachProgramsStore, id: string): CoachPr
   return store.items.find((t) => t.id === id) ?? null;
 }
 
-export function coachProgramErrorText(error: CoachProgramError): string {
+export function coachProgramErrorText(error: CoachProgramError, locale: 'ru' | 'en' = 'ru'): string {
+  const en = locale === 'en';
   switch (error) {
     case 'name':
-      return 'Название программы обязательно.';
+      return en ? 'Program name is required.' : 'Название программы обязательно.';
     case 'limit':
-      return `В библиотеке уже ${COACH_PROGRAMS_MAX} программ — удалите ненужную.`;
+      return en
+        ? `Library already has ${COACH_PROGRAMS_MAX} programs — delete one you do not need.`
+        : `В библиотеке уже ${COACH_PROGRAMS_MAX} программ — удалите ненужную.`;
     case 'size':
-      return 'Программа слишком большая для библиотеки.';
+      return en ? 'Program is too large for the library.' : 'Программа слишком большая для библиотеки.';
     case 'duplicate':
-      return 'Программа с таким названием уже есть — назовите иначе.';
+      return en
+        ? 'A program with this name already exists — choose another name.'
+        : 'Программа с таким названием уже есть — назовите иначе.';
     case 'empty':
-      return 'В программе нет ни одного плана.';
+      return en ? 'The program has no plan.' : 'В программе нет ни одного плана.';
     default:
       return '';
   }

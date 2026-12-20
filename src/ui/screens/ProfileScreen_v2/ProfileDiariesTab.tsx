@@ -12,6 +12,7 @@ import {
 } from '../../../engines/weight-photo-store';
 import { readDiaryEntries, saveDiaryEntries } from '../../../engines/diary-storage';
 import { useProfileRefresh } from '../../../core/profile-manager';
+import { useLocale } from '../../../data/interactions-labels';
 import { toastStore } from '../../../core/toast';
 import { formatWeight, getProfileUnits, weightRateToDisplay, weightUnitLabel } from './diary-units';
 import { AccordionSection, colors, withAlpha } from './ui';
@@ -794,6 +795,7 @@ export const ProfileDiariesTab: React.FC<{
   initialView?: string;
 }> = ({ onNavigate, initialView }) => {
   useProfileRefresh();
+  const locale = useLocale();
   const units = getProfileUnits();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [activeDiary, setActiveDiary] = useState<DiaryKey | null>(() => resolveInitialDiaryView(initialView));
@@ -1317,21 +1319,24 @@ export const ProfileDiariesTab: React.FC<{
   };
 
   const exportAllDiariesPdf = () => {
-    const html = buildDiariesExportHtml({
-      sleepEntries,
-      bpEntries,
-      weights,
-      injectionEntries,
-      healthEntries,
-      cardioLog,
-      sleepArchive: loadDiary<any>(SLEEP_DIARY_ARCHIVE_KEY),
-      weightArchive: loadDiary<any>(WEIGHT_ARCHIVE_KEY),
-      injectionArchive: loadDiary<any>(INJECTION_DIARY_ARCHIVE_KEY),
-      healthArchive: loadDiary<any>(UNIFIED_HEALTH_ARCHIVE_KEY),
-      bpArchive: loadDiary<any>(BP_DIARY_ARCHIVE_KEY),
-      cardioArchive: loadDiary<any>(CARDIO_ARCHIVE_KEY),
-      units,
-    });
+    const html = buildDiariesExportHtml(
+      {
+        sleepEntries,
+        bpEntries,
+        weights,
+        injectionEntries,
+        healthEntries,
+        cardioLog,
+        sleepArchive: loadDiary<any>(SLEEP_DIARY_ARCHIVE_KEY),
+        weightArchive: loadDiary<any>(WEIGHT_ARCHIVE_KEY),
+        injectionArchive: loadDiary<any>(INJECTION_DIARY_ARCHIVE_KEY),
+        healthArchive: loadDiary<any>(UNIFIED_HEALTH_ARCHIVE_KEY),
+        bpArchive: loadDiary<any>(BP_DIARY_ARCHIVE_KEY),
+        cardioArchive: loadDiary<any>(CARDIO_ARCHIVE_KEY),
+        units,
+      },
+      { locale },
+    );
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void printHtmlApk(html, `diaries-${localIsoDate()}.html`)
       .then((outcome) => {

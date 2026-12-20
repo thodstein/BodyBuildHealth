@@ -18,6 +18,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ruCount, RU_SECTIONS } from '../../../engines/ru-plural';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
+import { formatProfileDate, pick as pickText, useLocale, type Locale } from './profile-i18n';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { shiftIsoDate } from '../../../core/local-date';
 import { PlannerCheckButton, PlannerSelect } from './planner-controls';
@@ -201,20 +202,42 @@ const ss = (): Storage | null => {
 };
 
 const SEX_LABEL: Record<CoachSex, string> = { male: 'муж', female: 'жен', unspecified: 'пол не указан' };
+const SEX_LABEL_EN: Record<CoachSex, string> = { male: 'male', female: 'female', unspecified: 'sex not specified' };
 
-/** 2026-11-04 → 04.11.26 (компактно для строки карточки). */
-const fmtShort = (iso: string): string => {
+const COACH_SECTION_EN: Record<CoachSectionId, string> = {
+  training: 'Training',
+  nutrition: 'Nutrition',
+  labs: 'Labs',
+  risks: 'Risks',
+  pharma: 'Pharma',
+  supplements: 'Supplements',
+};
+
+const COACH_STATUS_EN: Record<CoachAthleteStatus, string> = {
+  active: 'active',
+  paused: 'paused',
+  archived: 'archived',
+};
+
+/** 2026-11-04 → 04.11.26 (компактно для строки карточки); под EN — 11/04/26. */
+const fmtShort = (iso: string, locale: Locale = 'ru'): string => {
+  if (locale === 'en') return formatProfileDate(iso, locale, { day: '2-digit', month: '2-digit', year: '2-digit' });
   const [y, m, d] = iso.split('-');
   return `${d}.${m}.${y.slice(2)}`;
 };
 
-/** Размер данных человека. Десятичный разделитель — запятая, как в интерфейсе. */
-const fmtBytes = (bytes: number): string => {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 Б';
-  if (bytes < 1024) return `${Math.round(bytes)} Б`;
+/** Размер данных человека. Десятичный разделитель — запятая в RU, точка в EN. */
+const fmtBytes = (bytes: number, locale: Locale = 'ru'): string => {
+  const en = locale === 'en';
+  const bUnit = en ? 'B' : 'Б';
+  const kbUnit = en ? 'KB' : 'КБ';
+  const mbUnit = en ? 'MB' : 'МБ';
+  const fmt = (v: number) => (en ? v.toFixed(1) : v.toFixed(1).replace('.', ','));
+  if (!Number.isFinite(bytes) || bytes <= 0) return `0 ${bUnit}`;
+  if (bytes < 1024) return `${Math.round(bytes)} ${bUnit}`;
   const kb = bytes / 1024;
-  if (kb < 1024) return `${kb.toFixed(1).replace('.', ',')} КБ`;
-  return `${(kb / 1024).toFixed(1).replace('.', ',')} МБ`;
+  if (kb < 1024) return `${fmt(kb)} ${kbUnit}`;
+  return `${fmt(kb / 1024)} ${mbUnit}`;
 };
 
 /** Свободное имя в библиотеке: «Иван · 05.11.26», при совпадении «(2)». */
@@ -236,6 +259,144 @@ const plural = (n: number, one: string, few: string, many: string): string => {
   if (b === 1) return one;
   if (b >= 2 && b <= 4) return few;
   return many;
+};
+
+/** EN-плюрализация: 1 → one, иначе many (0, 2, 5…). */
+const pluralEn = (n: number, one: string, many: string): string => (Math.abs(n) === 1 ? one : many);
+
+/**
+ * EN-словарь вкладки тренера (волна 27). Ключ — точная русская строка из JSX:
+ * RU-ветка остаётся байт-в-байт, EN берётся отсюда (или вторым аргументом L()).
+ */
+const LOCAL_EN: Record<string, string> = {
+  // Общие действия
+  Сохранить: 'Save',
+  Отмена: 'Cancel',
+  Оставить: 'Keep',
+  'Оставить PIN': 'Keep PIN',
+  Удалить: 'Delete',
+  Закрыть: 'Close',
+  Открыть: 'Open',
+  'Читаем…': 'Reading…',
+  'Проверяем…': 'Checking…',
+  'Из файла': 'From file',
+  'Из копии': 'From copy',
+  'Точно удалить': 'Yes, delete',
+  'Удалить навсегда': 'Delete permanently',
+  'Удалить данные': 'Delete data',
+  'Открыть данные': 'Open data',
+
+  // Режим тренера и замок
+  'Режим тренера': 'Coach mode',
+  'Профиль тренера заблокирован': 'Coach profile is locked',
+  'Забыли PIN? Сбросить доступ к тренеру': 'Forgot PIN? Reset coach access',
+  'Сбросить доступ': 'Reset access',
+  'Отпечаток или Face': 'Fingerprint or Face',
+  'Открыты ваши данные': 'Viewing your data',
+  Журнал: 'Journal',
+  Заметки: 'Notes',
+  Планер: 'Planner',
+
+  // Разделы
+  Разделы: 'Sections',
+  'Выбрать все': 'Select all',
+  'Снять все': 'Deselect all',
+  'Быстрый переход': 'Quick jump',
+
+  // Атлеты: список, фильтры, форма
+  Атлеты: 'Athletes',
+  'Поиск атлета': 'Search athlete',
+  'Сортировка атлетов': 'Sort athletes',
+  'Как добавлены': 'As added',
+  'Давно не тренировался': 'Longest without training',
+  'По имени': 'By name',
+  'Обновить сводки': 'Refresh summaries',
+  'Правка карточки': 'Edit card',
+  'Новый атлет': 'New athlete',
+  'Имя *': 'Name *',
+  Пол: 'Sex',
+  'Не указан': 'Not specified',
+  Мужской: 'Male',
+  Женский: 'Female',
+  'Возраст, лет': 'Age, years',
+  'Вес, кг': 'Weight, kg',
+  'Рост, см': 'Height, cm',
+  Направление: 'Direction',
+  Цель: 'Goal',
+  Группа: 'Group',
+  'Веду с': 'Coaching since',
+  Статус: 'Status',
+  Активен: 'Active',
+  Пауза: 'Paused',
+  Архив: 'Archived',
+  Контакт: 'Contact',
+  Метки: 'Tags',
+  'Разделы атлета': 'Athlete sections',
+  'Пометка тренера': 'Coach note',
+  'Добавить атлета': 'Add athlete',
+  'Журнал атлета': 'Athlete log',
+  'Заметки атлета': 'Athlete notes',
+  'Задачи атлета': 'Athlete tasks',
+  Отчёт: 'Report',
+  'Свернуть отчёт': 'Collapse report',
+  Копия: 'Copy',
+  'Снять программу': 'Take program',
+  'Выдать другому': 'Issue to another',
+  'Сделать активным': 'Make active',
+  'Вернуть из архива': 'Restore from archive',
+  'Снять с паузы': 'Resume',
+  'В паузу': 'Pause',
+  'В архив': 'Archive',
+  'Открыты его данные': 'Their data is open',
+  'Войти в его данные': 'Open their data',
+  Свернуть: 'Collapse',
+  Изменить: 'Edit',
+  'Удалить и его данные': 'Delete with their data',
+  'Комментарий к неделе': 'Week comment',
+  'комментарий есть': 'comment added',
+
+  // Мои программы
+  'Мои программы': 'My programs',
+  Выдать: 'Issue',
+  Переименовать: 'Rename',
+  Файл: 'File',
+  'Сначала добавьте атлета выше.': 'Add an athlete above first.',
+  'Заменить и выдать': 'Replace and issue',
+
+  // Данные без карточки / диски / забыть всех
+  'Данные без карточки': 'Data without a card',
+  'Базы на диске': 'Databases on disk',
+  'Проверить снова': 'Check again',
+  'Проверить базы': 'Check databases',
+  'Забыть всех атлетов': 'Forget all athletes',
+  'Точно забыть всех': 'Yes, forget everyone',
+  'Удаляем…': 'Deleting…',
+
+  // Общие ошибки/исходы, которые приходят из helper-функций
+  'Не хватило места в хранилище — изменения не сохранены. Освободите место и повторите.':
+    'Not enough storage — changes were not saved. Free up space and try again.',
+  'Название программы обязательно.': 'Program name is required.',
+  'Программа слишком большая для библиотеки.': 'The program is too large for the library.',
+  'Программа с таким названием уже есть — назовите иначе.':
+    'A program with this name already exists — choose another name.',
+  'В программе нет ни одного плана.': 'The program has no plans.',
+  'Это не файл программы.': 'This is not a program file.',
+  'Файл другого типа: нужна программа тренера.': 'Wrong file type: a coach program is required.',
+  'Файл сделан другой версией приложения — обновите его.': 'The file was made by another app version — update it.',
+  'Программа слишком большая, чтобы её сохранить.': 'The program is too large to save.',
+  'Внутри программы битые данные — выдача отменена.': 'The program contains corrupted data — issuing cancelled.',
+  'Файл не похож на копию атлета: внутри не JSON-объект.':
+    'This file does not look like an athlete copy: it contains no JSON object.',
+  'Это не копия атлета из BodyBuildHealth.': 'This is not an athlete copy from BodyBuildHealth.',
+  'Копия сделана другой версией приложения — обновите приложение и попробуйте снова.':
+    'The copy was made by another app version — update the app and try again.',
+  'Копия слишком большая (больше 4 МБ) — перенесите данные бэкапом приложения.':
+    'The copy is too large (over 4 MB) — move data via the app backup.',
+  'В копии нет данных: ни настроек, ни записей.': 'The copy has no data: neither settings nor records.',
+  '📤 Отправлено': '📤 Shared',
+  '💾 Сохранено': '💾 Saved',
+  '📋 Скопировано': '📋 Copied',
+  '⚠ Не удалось': '⚠ Failed',
 };
 
 const STORAGE_ERROR_TEXT = 'Не хватило места в хранилище — изменения не сохранены. Освободите место и повторите.';
@@ -386,6 +547,8 @@ export const ProfileCoachTab: React.FC<{
   /** Открыть инструмент тренера: журнал, заметки или планер. */
   onOpenTool?: (tool: 'log' | 'notes' | 'planner') => void;
 }> = ({ onNavigate, onOpenAthlete, onOpenTool }) => {
+  const locale = useLocale();
+  const L = (ru: string, en?: string): string => pickText(locale, ru, en ?? LOCAL_EN[ru] ?? ru);
   const [state, setState] = useState<CoachState>(() => readCoachState(ls()));
   const [form, setForm] = useState<AthleteForm>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -518,7 +681,12 @@ export const ProfileCoachTab: React.FC<{
       } catch {
         /* восстановление — best-effort */
       }
-      setStateError('Не хватило места в хранилище — настройки доступа не сохранены. Освободите место и повторите.');
+      setStateError(
+        L(
+          'Не хватило места в хранилище — настройки доступа не сохранены. Освободите место и повторите.',
+          'Not enough storage — access settings were not saved. Free up space and try again.',
+        ),
+      );
       return false;
     }
     setStateError(null);
@@ -544,7 +712,11 @@ export const ProfileCoachTab: React.FC<{
   /** Честный остаток паузы после серии неверных попыток. */
   const pinCooldownText = (remainingMs: number): string => {
     const sec = Math.max(1, Math.ceil(remainingMs / 1000));
-    return `Слишком много неверных попыток. Повторите через ${sec} с.`;
+    return pickText(
+      locale,
+      `Слишком много неверных попыток. Повторите через ${sec} с.`,
+      `Too many incorrect attempts. Try again in ${sec} s.`,
+    );
   };
 
   const tryUnlock = async () => {
@@ -554,9 +726,21 @@ export const ProfileCoachTab: React.FC<{
       if (res.throttled) {
         setPinAttemptError(pinCooldownText(res.remainingMs));
       } else if (res.remainingMs > 0) {
-        setPinAttemptError(`PIN не подошёл. ${pinCooldownText(res.remainingMs)}`);
+        setPinAttemptError(
+          pickText(
+            locale,
+            `PIN не подошёл. ${pinCooldownText(res.remainingMs)}`,
+            `Incorrect PIN. ${pinCooldownText(res.remainingMs)}`,
+          ),
+        );
       } else {
-        setPinAttemptError(`PIN не подошёл. Осталось попыток: ${res.attemptsLeft}.`);
+        setPinAttemptError(
+          pickText(
+            locale,
+            `PIN не подошёл. Осталось попыток: ${res.attemptsLeft}.`,
+            `Incorrect PIN. Attempts left: ${res.attemptsLeft}.`,
+          ),
+        );
       }
       return;
     }
@@ -574,7 +758,12 @@ export const ProfileCoachTab: React.FC<{
   const resetCoachPinAccess = () => {
     const storage = ls();
     if (!resetCoachLock(storage)) {
-      setPinAttemptError('Не удалось сбросить PIN: хранилище недоступно. Освободите место и повторите.');
+      setPinAttemptError(
+        L(
+          'Не удалось сбросить PIN: хранилище недоступно. Освободите место и повторите.',
+          'Could not reset PIN: storage unavailable. Free up space and try again.',
+        ),
+      );
       return;
     }
     writeUnlockedAt(ss(), null);
@@ -606,9 +795,11 @@ export const ProfileCoachTab: React.FC<{
     setPinAttemptError(null);
     setBioBusy(true);
     try {
-      const ok = await authenticateWithBiometrics('Вход в профиль тренера');
+      const ok = await authenticateWithBiometrics(pickText(locale, 'Вход в профиль тренера', 'Coach profile sign-in'));
       if (!ok) {
-        setPinAttemptError('Биометрия не подтвердила вход. Введите PIN.');
+        setPinAttemptError(
+          L('Биометрия не подтвердила вход. Введите PIN.', 'Biometrics did not confirm sign-in. Enter your PIN.'),
+        );
         return;
       }
       writeUnlockedAt(ss(), new Date().toISOString());
@@ -702,7 +893,7 @@ export const ProfileCoachTab: React.FC<{
 
   const apply = (next: CoachState, opts: { silent?: boolean } = {}): boolean => {
     if (!writeCoachStateChecked(ls(), next)) {
-      if (!opts.silent) setStateError(STORAGE_ERROR_TEXT);
+      if (!opts.silent) setStateError(L(STORAGE_ERROR_TEXT));
       return false;
     }
     setStateError(null);
@@ -855,17 +1046,20 @@ export const ProfileCoachTab: React.FC<{
             return null;
           }
         };
-        const snap = buildAthleteSnapshot({ spaceId: sid, stores, readKey, today: coachToday() });
+        const snap = buildAthleteSnapshot({ spaceId: sid, stores, readKey, today: coachToday() }, locale);
         if (cancelled) return;
         setSnapshots((prev) => ({ ...prev, [a.id]: snap }));
         // Выполнение недели считается по тем же датам: отдельного чтения базы не
         // нужно, а план берём из рантайма тренировок этого пространства.
-        const adh = computeAdherence({
-          runtimeRaw: readKey('he_pl_runtime'),
-          strengthPlanRaw: readKey('he_strength_sport_plan_v1'),
-          sessionDates: snap.sessionDates,
-          today: coachToday(),
-        });
+        const adh = computeAdherence(
+          {
+            runtimeRaw: readKey('he_pl_runtime'),
+            strengthPlanRaw: readKey('he_strength_sport_plan_v1'),
+            sessionDates: snap.sessionDates,
+            today: coachToday(),
+          },
+          locale,
+        );
         if (cancelled) return;
         setAdherence((prev) => ({ ...prev, [a.id]: adh }));
       }
@@ -878,7 +1072,7 @@ export const ProfileCoachTab: React.FC<{
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [athletesFingerprint, snapshotsRev]);
+  }, [athletesFingerprint, snapshotsRev, locale]);
 
   /**
    * Сводки читаются из баз ДРУГИХ пространств, а синхронизация дома привозит новые
@@ -910,7 +1104,9 @@ export const ProfileCoachTab: React.FC<{
     setProgramNotice(null);
     setProgramError(null);
     if (!storage) {
-      setProgramError('Хранилище недоступно — сохранить программу нельзя.');
+      setProgramError(
+        L('Хранилище недоступно — сохранить программу нельзя.', 'Storage unavailable — cannot save the program.'),
+      );
       return;
     }
     const bundle = collectProgramBundle(storage, athleteSpaceId(athlete.id), {
@@ -918,26 +1114,43 @@ export const ProfileCoachTab: React.FC<{
       name: athlete.name,
     });
     if (describeProgramBundle(bundle).keys === 0) {
-      setProgramError(`У атлета «${athlete.name}» пока нет сохранённой программы — снимать нечего.`);
+      setProgramError(
+        pickText(
+          locale,
+          `У атлета «${athlete.name}» пока нет сохранённой программы — снимать нечего.`,
+          `Athlete “${athlete.name}” has no saved program yet — nothing to take.`,
+        ),
+      );
       return;
     }
-    const base = `${athlete.name} · ${fmtShort(coachToday())}`;
+    const base = `${athlete.name} · ${fmtShort(coachToday(), locale)}`;
     const res = addCoachProgram(programs, {
       name: uniqueProgramName(base, programs.items),
       bundle,
       sourceLabel: athlete.name,
     });
     if (res.error || !res.template) {
-      setProgramError(coachProgramErrorText(res.error));
+      setProgramError(L(coachProgramErrorText(res.error, locale)));
       return;
     }
     if (!writeCoachProgramsChecked(storage, res.store)) {
-      setProgramError('Не хватило места в хранилище — программа не сохранена. Освободите место и повторите.');
+      setProgramError(
+        L(
+          'Не хватило места в хранилище — программа не сохранена. Освободите место и повторите.',
+          'Not enough storage — program not saved. Free up space and try again.',
+        ),
+      );
       return;
     }
     setPrograms(res.store);
     auditEvent('program-saved', athlete.id);
-    setProgramNotice(`«${res.template.name}» — в «Моих программах». Теперь её можно выдать другому атлету.`);
+    setProgramNotice(
+      pickText(
+        locale,
+        `«${res.template.name}» — в «Моих программах». Теперь её можно выдать другому атлету.`,
+        `“${res.template.name}” is in “My programs”. You can now issue it to another athlete.`,
+      ),
+    );
   };
 
   /** Начать выдачу из библиотеки (шаблон) или прямо с карточки атлета (снимок). */
@@ -953,7 +1166,9 @@ export const ProfileCoachTab: React.FC<{
   const startIssueFromAthlete = (athlete: CoachAthlete) => {
     const storage = ls();
     if (!storage) {
-      setProgramError('Хранилище недоступно — скопировать программу нельзя.');
+      setProgramError(
+        L('Хранилище недоступно — скопировать программу нельзя.', 'Storage unavailable — cannot copy the program.'),
+      );
       return;
     }
     const bundle = collectProgramBundle(storage, athleteSpaceId(athlete.id), {
@@ -961,10 +1176,20 @@ export const ProfileCoachTab: React.FC<{
       name: athlete.name,
     });
     if (describeProgramBundle(bundle).keys === 0) {
-      setProgramError(`У «${athlete.name}» нет программы для копирования.`);
+      setProgramError(
+        pickText(
+          locale,
+          `У «${athlete.name}» нет программы для копирования.`,
+          `“${athlete.name}” has no program to copy.`,
+        ),
+      );
       return;
     }
-    setIssue({ templateId: null, title: `Программа «${athlete.name}»`, bundle });
+    setIssue({
+      templateId: null,
+      title: pickText(locale, `Программа «${athlete.name}»`, `Program “${athlete.name}”`),
+      bundle,
+    });
     setIssuePick(new Set());
     setIssueConfirm(false);
     setIssueDone(null);
@@ -1022,7 +1247,12 @@ export const ProfileCoachTab: React.FC<{
         setPrograms(next);
       } else {
         counterError = true;
-        setProgramError('Не удалось сохранить счётчик выдачи: не хватило места в хранилище.');
+        setProgramError(
+          L(
+            'Не удалось сохранить счётчик выдачи: не хватило места в хранилище.',
+            'Could not save the issue counter: not enough storage.',
+          ),
+        );
       }
     }
     setIssueConfirm(false);
@@ -1030,20 +1260,37 @@ export const ProfileCoachTab: React.FC<{
       chosen
         .slice(0, 3)
         .map((a) => a.name)
-        .join(', ') + (chosen.length > 3 ? ` и ещё ${chosen.length - 3}` : '');
+        .join(', ') +
+      (chosen.length > 3 ? pickText(locale, ` и ещё ${chosen.length - 3}`, ` and ${chosen.length - 3} more`) : '');
     if (failed) {
       const tail = rollbackFailed
-        ? ' Прежние программы восстановить не удалось — проверьте программы этих атлетов.'
-        : ' Прежние программы неудавшихся атлетов сохранены.';
+        ? pickText(
+            locale,
+            ' Прежние программы восстановить не удалось — проверьте программы этих атлетов.',
+            ' Previous programs could not be restored — check the programs of these athletes.',
+          )
+        : pickText(
+            locale,
+            ' Прежние программы неудавшихся атлетов сохранены.',
+            ' Previous programs of the failed athletes were kept.',
+          );
       setIssueDone(
-        `Выдано: ${ok ? names : 'никому'} · не удалось: ${failed}.${tail}${counterError ? ' Счётчик выдачи не сохранён.' : ''}`,
+        pickText(
+          locale,
+          `Выдано: ${ok ? names : 'никому'} · не удалось: ${failed}.${tail}${counterError ? ' Счётчик выдачи не сохранён.' : ''}`,
+          `Issued: ${ok ? names : 'nobody'} · failed: ${failed}.${tail}${counterError ? ' Issue counter not saved.' : ''}`,
+        ),
       );
       return;
     }
     setIssue(null);
     setIssuePick(new Set());
     setIssueDone(
-      `Готово: программа выдана — ${names}.${counterError ? ' Счётчик выдачи в библиотеке не сохранён.' : ''} Атлет увидит её, когда откроет свои данные.`,
+      pickText(
+        locale,
+        `Готово: программа выдана — ${names}.${counterError ? ' Счётчик выдачи в библиотеке не сохранён.' : ''} Атлет увидит её, когда откроет свои данные.`,
+        `Done: program issued — ${names}.${counterError ? ' Issue counter in the library was not saved.' : ''} The athlete will see it when they open their data.`,
+      ),
     );
   };
 
@@ -1063,10 +1310,16 @@ export const ProfileCoachTab: React.FC<{
         JSON.stringify(t.bundle, null, 2),
         'application/json;charset=utf-8',
       );
-      setProgramNotice(`Файл программы: ${mod.shareOutcomeLabel(res)}`);
+      setProgramNotice(
+        pickText(
+          locale,
+          `Файл программы: ${L(mod.shareOutcomeLabel(res))}`,
+          `Program file: ${L(mod.shareOutcomeLabel(res))}`,
+        ),
+      );
       auditEvent('program-exported');
     } catch {
-      setProgramError('Не удалось сохранить файл программы.');
+      setProgramError(L('Не удалось сохранить файл программы.', 'Could not save the program file.'));
     }
   };
 
@@ -1090,33 +1343,54 @@ export const ProfileCoachTab: React.FC<{
       try {
         parsed = JSON.parse(text) as unknown;
       } catch {
-        setProgramError('Это не файл программы: внутри не JSON.');
+        setProgramError(
+          L('Это не файл программы: внутри не JSON.', 'This is not a program file: it contains no JSON.'),
+        );
         return;
       }
       const norm = normalizeProgramBundle(parsed);
       if (norm.error || !norm.bundle) {
-        setProgramError(programBundleErrorText(norm.error) || 'Файл не похож на программу из этого приложения.');
+        const bundleErr = programBundleErrorText(norm.error);
+        setProgramError(
+          bundleErr
+            ? L(bundleErr)
+            : L(
+                'Файл не похож на программу из этого приложения.',
+                'The file does not look like a program from this app.',
+              ),
+        );
         return;
       }
       const fallbackName = file.name.replace(/\.coach-program\.json$/i, '').replace(/\.json$/i, '');
       const res = addCoachProgram(programs, {
-        name: norm.bundle.name || fallbackName || 'Программа из файла',
+        name: norm.bundle.name || fallbackName || pickText(locale, 'Программа из файла', 'Program from file'),
         bundle: norm.bundle,
-        sourceLabel: 'из файла',
+        sourceLabel: pickText(locale, 'из файла', 'from file'),
       });
       if (res.error || !res.template) {
-        setProgramError(coachProgramErrorText(res.error));
+        setProgramError(L(coachProgramErrorText(res.error, locale)));
         return;
       }
       if (!writeCoachProgramsChecked(ls(), res.store)) {
-        setProgramError('Не хватило места в хранилище — программа не добавлена. Освободите место и повторите.');
+        setProgramError(
+          L(
+            'Не хватило места в хранилище — программа не добавлена. Освободите место и повторите.',
+            'Not enough storage — program not added. Free up space and try again.',
+          ),
+        );
         return;
       }
       setPrograms(res.store);
       auditEvent('program-imported');
-      setProgramNotice(`«${res.template.name}» — в «Моих программах». Проверьте и выдайте, когда будете готовы.`);
+      setProgramNotice(
+        pickText(
+          locale,
+          `«${res.template.name}» — в «Моих программах». Проверьте и выдайте, когда будете готовы.`,
+          `“${res.template.name}” is in “My programs”. Review and issue it when you are ready.`,
+        ),
+      );
     } catch {
-      setProgramError('Не удалось прочитать файл.');
+      setProgramError(L('Не удалось прочитать файл.', 'Could not read the file.'));
     } finally {
       setProgramFileBusy(false);
     }
@@ -1131,7 +1405,7 @@ export const ProfileCoachTab: React.FC<{
     setCopyNotice(null);
     setCopyError(null);
     if (!storage) {
-      setCopyError('Хранилище недоступно — копию не сделать.');
+      setCopyError(L('Хранилище недоступно — копию не сделать.', 'Storage unavailable — cannot create a copy.'));
       return;
     }
     setCopyBusy(true);
@@ -1144,18 +1418,21 @@ export const ProfileCoachTab: React.FC<{
       } catch {
         // Без записей базы копия была бы неполной, а подпись «готово» — ложью.
         setCopyError(
-          'Не удалось прочитать записи базы атлета — копия не собрана, чтобы не потерять данные. Повторите попытку.',
+          L(
+            'Не удалось прочитать записи базы атлета — копия не собрана, чтобы не потерять данные. Повторите попытку.',
+            "Could not read the athlete's database records — the copy was not built to avoid data loss. Try again.",
+          ),
         );
         return;
       }
       const { copy, bytes } = collectAthleteCopy({ storage, spaceId: sid, stores, label: athlete.name });
       if (bytes > ATHLETE_COPY_MAX_BYTES) {
-        setCopyError(athleteCopyErrorText('size'));
+        setCopyError(L(athleteCopyErrorText('size')));
         return;
       }
       const d = describeAthleteCopy(copy);
       if (!d.keys && !d.records) {
-        setCopyError(athleteCopyErrorText('empty'));
+        setCopyError(L(athleteCopyErrorText('empty')));
         return;
       }
       const share = await import('../../../core/apk-share');
@@ -1166,15 +1443,24 @@ export const ProfileCoachTab: React.FC<{
         'application/json;charset=utf-8',
       );
       if (res === 'failed') {
-        setCopyError('Не удалось сохранить файл копии — копия не выгружена. Проверьте свободное место и повторите.');
+        setCopyError(
+          L(
+            'Не удалось сохранить файл копии — копия не выгружена. Проверьте свободное место и повторите.',
+            'Could not save the copy file — the copy was not exported. Check free space and try again.',
+          ),
+        );
         return;
       }
       setCopyNotice(
-        `Копия: ${d.keys} ${plural(d.keys, 'ключ', 'ключа', 'ключей')}, ${d.records} ${plural(d.records, 'запись', 'записи', 'записей')} · ${share.shareOutcomeLabel(res)}. Фото веса в копию не входят.`,
+        pickText(
+          locale,
+          `Копия: ${d.keys} ${plural(d.keys, 'ключ', 'ключа', 'ключей')}, ${d.records} ${plural(d.records, 'запись', 'записи', 'записей')} · ${L(share.shareOutcomeLabel(res))}. Фото веса в копию не входят.`,
+          `Copy: ${d.keys} ${pluralEn(d.keys, 'key', 'keys')}, ${d.records} ${pluralEn(d.records, 'record', 'records')} · ${L(share.shareOutcomeLabel(res))}. Weight photos are not included in the copy.`,
+        ),
       );
       auditEvent('copy-exported', athlete.id);
     } catch {
-      setCopyError('Не удалось собрать копию атлета.');
+      setCopyError(L('Не удалось собрать копию атлета.', 'Could not build the athlete copy.'));
     } finally {
       setCopyBusy(false);
     }
@@ -1190,7 +1476,9 @@ export const ProfileCoachTab: React.FC<{
     setCopyNotice(null);
     setCopyError(null);
     if (!storage) {
-      setCopyError('Хранилище недоступно — копию не восстановить.');
+      setCopyError(
+        L('Хранилище недоступно — копию не восстановить.', 'Storage unavailable — cannot restore the copy.'),
+      );
       return;
     }
     setCopyBusy(true);
@@ -1208,26 +1496,26 @@ export const ProfileCoachTab: React.FC<{
       try {
         parsed = JSON.parse(text) as unknown;
       } catch {
-        setCopyError(athleteCopyErrorText('not-object'));
+        setCopyError(L(athleteCopyErrorText('not-object')));
         return;
       }
       const norm = normalizeAthleteCopy(parsed);
       if (norm.error || !norm.copy) {
-        setCopyError(athleteCopyErrorText(norm.error));
+        setCopyError(L(athleteCopyErrorText(norm.error)));
         return;
       }
       const copy = norm.copy;
       const baseName =
         (copy.label || file.name.replace(/\.coach-athlete\.json$/i, '').replace(/\.json$/i, '')).trim() ||
-        'Атлет из копии';
+        pickText(locale, 'Атлет из копии', 'Athlete from copy');
       const created = addCoachAthlete(state, {
-        name: `${baseName} (копия)`,
+        name: `${baseName} ${pickText(locale, '(копия)', '(copy)')}`,
         direction: '',
         goal: '',
-        note: 'Восстановлен из файла копии',
+        note: pickText(locale, 'Восстановлен из файла копии', 'Restored from a copy file'),
       });
       if (created.error || !created.athlete) {
-        setCopyError('Не удалось создать карточку для копии.');
+        setCopyError(L('Не удалось создать карточку для копии.', 'Could not create a card for the copy.'));
         return;
       }
       const createdAthlete = created.athlete;
@@ -1240,7 +1528,11 @@ export const ProfileCoachTab: React.FC<{
         clearSpaceData(deviceRawOrFallback(storage), sid);
         clearSessionSpaceData(sid);
         setCopyError(
-          `Не удалось записать настройки копии (${written} из ${expectedKeys}) — копия не восстановлена. Проверьте свободное место и повторите.`,
+          pickText(
+            locale,
+            `Не удалось записать настройки копии (${written} из ${expectedKeys}) — копия не восстановлена. Проверьте свободное место и повторите.`,
+            `Could not write the copy settings (${written} of ${expectedKeys}) — the copy was not restored. Check free space and try again.`,
+          ),
         );
         return;
       }
@@ -1263,7 +1555,10 @@ export const ProfileCoachTab: React.FC<{
         // уже записанные ключи и возможную базу убираем.
         await rollbackSpace();
         setCopyError(
-          'Не удалось записать записи базы атлета — копия не восстановлена. Проверьте свободное место и повторите.',
+          L(
+            'Не удалось записать записи базы атлета — копия не восстановлена. Проверьте свободное место и повторите.',
+            "Could not write the athlete's database records — the copy was not restored. Check free space and try again.",
+          ),
         );
         return;
       }
@@ -1276,7 +1571,7 @@ export const ProfileCoachTab: React.FC<{
       }
       if (!apply(created.state, { silent: true })) {
         await rollbackSpace();
-        setCopyError(STORAGE_ERROR_TEXT);
+        setCopyError(L(STORAGE_ERROR_TEXT));
         return;
       }
       writeRegistryToStorage(
@@ -1298,24 +1593,38 @@ export const ProfileCoachTab: React.FC<{
         await rollbackSpace();
         writeRegistryToStorage(prevRegistry);
         setCopyError(
-          `Не удалось сохранить реестр пространств — копия не восстановлена${
-            restored ? '' : ' (прежнее состояние карточек могло не восстановиться)'
-          }. Проверьте свободное место и повторите.`,
+          pickText(
+            locale,
+            `Не удалось сохранить реестр пространств — копия не восстановлена${
+              restored ? '' : ' (прежнее состояние карточек могло не восстановиться)'
+            }. Проверьте свободное место и повторите.`,
+            `Could not save the space registry — the copy was not restored${
+              restored ? '' : ' (the previous state of the cards may not have been restored)'
+            }. Check free space and try again.`,
+          ),
         );
         return;
       }
       setRegistryRev((v) => v + 1);
       setSnapshotsRev((v) => v + 1);
       setCopyNotice(
-        `Восстановлено в нового атлета «${created.athlete.name}»: ${written} ${plural(written, 'ключ', 'ключа', 'ключей')}` +
-          (d.records
-            ? `, ${d.records} ${plural(d.records, 'запись', 'записи', 'записей')} в базе`
-            : ', записей базы нет') +
-          '. Фото веса копия не содержит.',
+        pickText(
+          locale,
+          `Восстановлено в нового атлета «${created.athlete.name}»: ${written} ${plural(written, 'ключ', 'ключа', 'ключей')}` +
+            (d.records
+              ? `, ${d.records} ${plural(d.records, 'запись', 'записи', 'записей')} в базе`
+              : ', записей базы нет') +
+            '. Фото веса копия не содержит.',
+          `Restored into a new athlete “${created.athlete.name}”: ${written} ${pluralEn(written, 'key', 'keys')}` +
+            (d.records
+              ? `, ${d.records} ${pluralEn(d.records, 'record', 'records')} in the database`
+              : ', no database records') +
+            '. The copy does not contain weight photos.',
+        ),
       );
       auditEvent('copy-imported', created.athlete.id);
     } catch {
-      setCopyError('Не удалось прочитать файл копии.');
+      setCopyError(L('Не удалось прочитать файл копии.', 'Could not read the copy file.'));
     } finally {
       setCopyBusy(false);
     }
@@ -1324,16 +1633,23 @@ export const ProfileCoachTab: React.FC<{
   const saveProgramRename = (id: string) => {
     const storage = ls();
     if (!storage) {
-      setProgramError('Хранилище недоступно — переименовать программу нельзя.');
+      setProgramError(
+        L('Хранилище недоступно — переименовать программу нельзя.', 'Storage unavailable — cannot rename the program.'),
+      );
       return;
     }
     const res = renameCoachProgram(programs, id, renameValue);
     if (res.error) {
-      setProgramError(coachProgramErrorText(res.error));
+      setProgramError(L(coachProgramErrorText(res.error, locale)));
       return;
     }
     if (!writeCoachProgramsChecked(storage, res.store)) {
-      setProgramError('Не хватило места в хранилище — новое название не сохранено. Освободите место и повторите.');
+      setProgramError(
+        L(
+          'Не хватило места в хранилище — новое название не сохранено. Освободите место и повторите.',
+          'Not enough storage — the new name was not saved. Free up space and try again.',
+        ),
+      );
       return;
     }
     setPrograms(res.store);
@@ -1345,12 +1661,19 @@ export const ProfileCoachTab: React.FC<{
   const deleteProgram = (id: string) => {
     const storage = ls();
     if (!storage) {
-      setProgramError('Хранилище недоступно — удалить программу нельзя.');
+      setProgramError(
+        L('Хранилище недоступно — удалить программу нельзя.', 'Storage unavailable — cannot delete the program.'),
+      );
       return;
     }
     const next = removeCoachProgram(programs, id);
     if (!writeCoachProgramsChecked(storage, next)) {
-      setProgramError('Не хватило места в хранилище — программа не удалена. Освободите место и повторите.');
+      setProgramError(
+        L(
+          'Не хватило места в хранилище — программа не удалена. Освободите место и повторите.',
+          'Not enough storage — the program was not deleted. Free up space and try again.',
+        ),
+      );
       return;
     }
     setPrograms(next);
@@ -1359,7 +1682,12 @@ export const ProfileCoachTab: React.FC<{
       setIssue(null);
       setIssuePick(new Set());
     }
-    setProgramNotice('Программа удалена из библиотеки. У атлетов, кому её уже выдали, она осталась.');
+    setProgramNotice(
+      L(
+        'Программа удалена из библиотеки. У атлетов, кому её уже выдали, она осталась.',
+        'Program deleted from the library. Athletes it was already issued to keep it.',
+      ),
+    );
   };
 
   /**
@@ -1417,7 +1745,12 @@ export const ProfileCoachTab: React.FC<{
 
   const save = () => {
     if (!form.name.trim()) {
-      setFormError('Имя обязательно — по нему тренер находит атлета в списке.');
+      setFormError(
+        L(
+          'Имя обязательно — по нему тренер находит атлета в списке.',
+          'Name is required — it is how the coach finds the athlete in the list.',
+        ),
+      );
       return;
     }
     // Статус, группа, метки, контакт и дата старта — часть карточки, а не
@@ -1444,7 +1777,7 @@ export const ProfileCoachTab: React.FC<{
         ...extras,
       });
       if (!apply(next, { silent: true })) {
-        setFormError(STORAGE_ERROR_TEXT);
+        setFormError(L(STORAGE_ERROR_TEXT));
         return;
       }
       // Переименовали атлета — имя в его пространстве данных должно обновиться
@@ -1470,11 +1803,11 @@ export const ProfileCoachTab: React.FC<{
       ...extras,
     });
     if (res.error === 'name') {
-      setFormError('Имя обязательно.');
+      setFormError(L('Имя обязательно.', 'Name is required.'));
       return;
     }
     if (!apply(res.state, { silent: true })) {
-      setFormError(STORAGE_ERROR_TEXT);
+      setFormError(L(STORAGE_ERROR_TEXT));
       return;
     }
     if (res.athlete) auditEvent('athlete-added', res.athlete.id);
@@ -1642,12 +1975,19 @@ export const ProfileCoachTab: React.FC<{
 
   /** Войти в данные без карточки — тем же путём, что и обычное переключение. */
   const openOrphanSpace = (spaceId: string) => {
-    guardPin('Открыть данные без карточки. Это чужое пространство.', () => {
-      const res = activateSpaceById(spaceId);
-      if (res.error) return;
-      auditEvent('space-entered');
-      reloadToApplySpace();
-    });
+    guardPin(
+      pickText(
+        locale,
+        'Открыть данные без карточки. Это чужое пространство.',
+        "Open data without a card. This is another person's space.",
+      ),
+      () => {
+        const res = activateSpaceById(spaceId);
+        if (res.error) return;
+        auditEvent('space-entered');
+        reloadToApplySpace();
+      },
+    );
   };
 
   /**
@@ -1695,7 +2035,9 @@ export const ProfileCoachTab: React.FC<{
     const storage = ls();
     if (!storage) {
       setForgetBusy(false);
-      setForgetError('Хранилище недоступно — удалить данные атлетов нельзя.');
+      setForgetError(
+        L('Хранилище недоступно — удалить данные атлетов нельзя.', 'Storage unavailable — cannot delete athlete data.'),
+      );
       return;
     }
     // Бэкап записей тренера ДО любых изменений: если хранилище откажет на
@@ -1717,7 +2059,12 @@ export const ProfileCoachTab: React.FC<{
       for (const key of backupKeys) backups[key] = storage.getItem(key);
     } catch {
       setForgetBusy(false);
-      setForgetError('Не удалось прочитать записи тренера перед удалением — данные атлетов не тронуты.');
+      setForgetError(
+        L(
+          'Не удалось прочитать записи тренера перед удалением — данные атлетов не тронуты.',
+          "Could not read the coach's records before deletion — athlete data was not touched.",
+        ),
+      );
       return;
     }
     const restoreKeys = (keys: readonly string[]): boolean => {
@@ -1800,17 +2147,21 @@ export const ProfileCoachTab: React.FC<{
     const clearedState: CoachState = { ...state, athletes: [], activeAthleteId: null };
     const stateProbeRaw = backups[COACH_STORE_KEY] ?? serializeCoachState(state);
     const steps: { key: string; label: string; write: () => boolean }[] = [
-      { key: COACH_NOTES_KEY, label: 'заметки', write: () => writeCoachNotesChecked(storage, emptyCoachNotes()) },
+      {
+        key: COACH_NOTES_KEY,
+        label: L('заметки', 'notes'),
+        write: () => writeCoachNotesChecked(storage, emptyCoachNotes()),
+      },
       {
         key: COACH_NOTE_FOLDERS_KEY,
-        label: 'папки заметок',
+        label: L('папки заметок', 'note folders'),
         write: () => writeCoachNoteFoldersChecked(storage, emptyCoachNoteFolders()),
       },
       {
         // PIN-замок заметок — устройственный ключ; после «забыли всех» заметок
         // он не нужен и не должен пережить очистку. Снимаем с проверкой чтения.
         key: COACH_NOTE_LOCK_KEY,
-        label: 'PIN заметок',
+        label: L('PIN заметок', 'notes PIN'),
         write: () => {
           try {
             if (typeof storage.removeItem === 'function') storage.removeItem(COACH_NOTE_LOCK_KEY);
@@ -1822,31 +2173,35 @@ export const ProfileCoachTab: React.FC<{
       },
       {
         key: COACH_PLANNER_KEY,
-        label: 'задачи',
+        label: L('задачи', 'tasks'),
         write: () => writeCoachPlannerChecked(storage, emptyCoachPlanner()),
       },
-      { key: COACH_LOG_KEY, label: 'журнал', write: () => writeCoachLogChecked(storage, emptyCoachLog()) },
+      {
+        key: COACH_LOG_KEY,
+        label: L('журнал', 'log'),
+        write: () => writeCoachLogChecked(storage, emptyCoachLog()),
+      },
       // Назначения анализов привязаны к карточкам атлетов.
       {
         key: COACH_LAB_ORDERS_KEY,
-        label: 'назначения анализов',
+        label: L('назначения анализов', 'lab orders'),
         write: () => writeCoachLabOrdersChecked(storage, emptyCoachLabOrders()),
       },
       // В библиотеках сохраняются имена атлетов (названия/источник шаблонов):
       // после «забыли людей» их тоже не должно остаться.
       {
         key: COACH_PROGRAMS_KEY,
-        label: 'библиотека программ',
+        label: L('библиотека программ', 'program library'),
         write: () => writeCoachProgramsChecked(storage, emptyCoachPrograms()),
       },
       {
         key: COACH_ASSIGNMENTS_KEY,
-        label: 'библиотека назначений',
+        label: L('библиотека назначений', 'assignment library'),
         write: () => writeCoachAssignmentsChecked(storage, emptyCoachAssignments()),
       },
       {
         key: COACH_STORE_KEY,
-        label: 'карточки атлетов',
+        label: L('карточки атлетов', 'athlete cards'),
         // Пробная запись текущего значения: проверяем, что ключ вообще пишется,
         // но не очищаем карточки до удаления пространств атлетов.
         write: () => {
@@ -1875,8 +2230,16 @@ export const ProfileCoachTab: React.FC<{
       setForgetBusy(false);
       setForgetError(
         restored
-          ? `Не хватило места в хранилище: не удалось очистить ${failedStep.label}. Данные атлетов не тронуты — освободите место и повторите.`
-          : `Не хватило места в хранилище: не удалось очистить ${failedStep.label}, и прежние записи тренера восстановить полностью не удалось. Пространства атлетов не удалялись; освободите место и проверьте заметки, задачи и журнал.`,
+          ? pickText(
+              locale,
+              `Не хватило места в хранилище: не удалось очистить ${failedStep.label}. Данные атлетов не тронуты — освободите место и повторите.`,
+              `Not enough storage: could not clear ${failedStep.label}. Athlete data was not touched — free up space and try again.`,
+            )
+          : pickText(
+              locale,
+              `Не хватило места в хранилище: не удалось очистить ${failedStep.label}, и прежние записи тренера восстановить полностью не удалось. Пространства атлетов не удалялись; освободите место и проверьте заметки, задачи и журнал.`,
+              `Not enough storage: could not clear ${failedStep.label}, and the coach's previous records could not be fully restored. Athlete spaces were not deleted; free up space and check notes, tasks and the log.`,
+            ),
       );
       return;
     }
@@ -1893,8 +2256,14 @@ export const ProfileCoachTab: React.FC<{
       setForgetBusy(false);
       setForgetError(
         restored && spacesRestored
-          ? 'Не удалось завершить удаление данных атлетов. Записи тренера, ключи пространств и реестр восстановлены; проверьте список и повторите.'
-          : 'Не удалось завершить удаление данных атлетов, и прежние записи восстановить полностью не удалось. Проверьте заметки, задачи, журнал и список атлетов и повторите.',
+          ? L(
+              'Не удалось завершить удаление данных атлетов. Записи тренера, ключи пространств и реестр восстановлены; проверьте список и повторите.',
+              "Could not finish deleting athlete data. The coach's records, space keys and registry were restored; check the list and try again.",
+            )
+          : L(
+              'Не удалось завершить удаление данных атлетов, и прежние записи восстановить полностью не удалось. Проверьте заметки, задачи, журнал и список атлетов и повторите.',
+              'Could not finish deleting athlete data, and previous records could not be fully restored. Check notes, tasks, the log and the athlete list, then try again.',
+            ),
       );
       return;
     }
@@ -1932,7 +2301,10 @@ export const ProfileCoachTab: React.FC<{
       clearLibraryUi();
       setForgetBusy(false);
       setForgetError(
-        'Данные атлетов удалены, библиотеки программ и назначений очищены, но карточки атлетов не удалось очистить: не хватило места в хранилище. Освободите место и повторите «Забыть всех».',
+        L(
+          'Данные атлетов удалены, библиотеки программ и назначений очищены, но карточки атлетов не удалось очистить: не хватило места в хранилище. Освободите место и повторите «Забыть всех».',
+          'Athlete data was deleted and the program and assignment libraries were cleared, but the athlete cards could not be cleared: not enough storage. Free up space and repeat “Forget all”.',
+        ),
       );
       setRegistryRev((v) => v + 1);
       return;
@@ -1964,25 +2336,32 @@ export const ProfileCoachTab: React.FC<{
    * без открытых данных был бы ложью интерфейса.
    */
   const enterAthleteData = (a: CoachAthlete, onEntered?: () => void) => {
-    guardPin(`Войти в данные атлета «${a.name}». Это чужое пространство.`, () => {
-      // Переносим введённое в карточку в пустой профиль атлета: имя, пол, возраст,
-      // рост и вес тренер уже заполнял здесь — второй раз спрашивать незачем.
-      const seed = {
-        name: a.name,
-        ...(a.sex === 'male' || a.sex === 'female' ? { sex: a.sex } : {}),
-        ...(a.age != null ? { age: a.age } : {}),
-        ...(a.heightCm != null ? { height: a.heightCm } : {}),
-        ...(a.weightKg != null ? { weight: a.weightKg } : {}),
-      };
-      const res = activateAthleteSpace(a.id, a.name, seed);
-      if (res.error) {
-        setFormError('Не удалось открыть данные атлета.');
-        return;
-      }
-      onEntered?.();
-      auditEvent('space-entered', a.id);
-      reloadToApplySpace();
-    });
+    guardPin(
+      pickText(
+        locale,
+        `Войти в данные атлета «${a.name}». Это чужое пространство.`,
+        `Open athlete “${a.name}” data. This is another person's space.`,
+      ),
+      () => {
+        // Переносим введённое в карточку в пустой профиль атлета: имя, пол, возраст,
+        // рост и вес тренер уже заполнял здесь — второй раз спрашивать незачем.
+        const seed = {
+          name: a.name,
+          ...(a.sex === 'male' || a.sex === 'female' ? { sex: a.sex } : {}),
+          ...(a.age != null ? { age: a.age } : {}),
+          ...(a.heightCm != null ? { height: a.heightCm } : {}),
+          ...(a.weightKg != null ? { weight: a.weightKg } : {}),
+        };
+        const res = activateAthleteSpace(a.id, a.name, seed);
+        if (res.error) {
+          setFormError(L('Не удалось открыть данные атлета.', "Could not open the athlete's data."));
+          return;
+        }
+        onEntered?.();
+        auditEvent('space-entered', a.id);
+        reloadToApplySpace();
+      },
+    );
   };
 
   /**
@@ -2054,11 +2433,12 @@ export const ProfileCoachTab: React.FC<{
           snapshot: snapshots[a.id],
           adherence: adherence[a.id],
         })),
+        { locale },
       ),
     // labOrdersRev: buildCoachInbox читает назначения анализов из устройства —
     // без ревизии строка «анализы просрочены» не обновлялась после их правки.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.athletes, snapshots, adherence, labOrdersRev],
+    [state.athletes, snapshots, adherence, labOrdersRev, locale],
   );
 
   /** Начало просматриваемой недели (0 — текущая, отрицательное — прошлые). */
@@ -2114,7 +2494,7 @@ export const ProfileCoachTab: React.FC<{
     const weekStart = coachWeekStart;
     const body = weekDraft.trim();
     if (!body) {
-      setWeekError('Пустой комментарий не сохраняем.');
+      setWeekError(L('Пустой комментарий не сохраняем.', 'Empty comments are not saved.'));
       return;
     }
     // Повторное сохранение того же комментария обновляет существующую заметку,
@@ -2123,13 +2503,23 @@ export const ProfileCoachTab: React.FC<{
     const added = existing ? null : addCoachNote(notes, { athleteId: a.id, week: weekStart, body });
     if (added?.error) {
       setWeekError(
-        added.error === 'limit' ? 'Лимит заметок — удалите старые в разделе «Заметки».' : 'Не удалось сохранить.',
+        added.error === 'limit'
+          ? L(
+              'Лимит заметок — удалите старые в разделе «Заметки».',
+              'Notes limit reached — delete old ones in “Notes”.',
+            )
+          : L('Не удалось сохранить.', 'Could not save.'),
       );
       return;
     }
     const res = existing ? { store: updateCoachNote(notes, existing.id, { body }), error: null } : added!;
     if (!writeCoachNotesChecked(ls(), res.store)) {
-      setWeekError('Не хватило места в хранилище — комментарий не сохранён. Освободите место и повторите.');
+      setWeekError(
+        L(
+          'Не хватило места в хранилище — комментарий не сохранён. Освободите место и повторите.',
+          'Not enough storage — comment not saved. Free up space and try again.',
+        ),
+      );
       return;
     }
     setNotesRev((v) => v + 1);
@@ -2138,7 +2528,19 @@ export const ProfileCoachTab: React.FC<{
     setWeekError(null);
   };
 
-  const sectionLabel = (id: CoachSectionId): string => COACH_SECTIONS.find((s) => s.id === id)?.label ?? id;
+  const sectionLabel = (id: CoachSectionId): string => {
+    if (locale === 'en') return COACH_SECTION_EN[id] ?? id;
+    return COACH_SECTIONS.find((s) => s.id === id)?.label ?? id;
+  };
+  const statusLabel = (status: CoachAthleteStatus): string =>
+    locale === 'en' ? (COACH_STATUS_EN[status] ?? status) : (COACH_STATUS_LABELS[status] ?? status);
+  const sexLabel = (sex: CoachSex): string => (locale === 'en' ? (SEX_LABEL_EN[sex] ?? sex) : (SEX_LABEL[sex] ?? sex));
+  const inboxSummaryText = (items: Parameters<typeof inboxSummary>[0]): string => {
+    if (locale !== 'en') return inboxSummary(items);
+    if (!items.length) return 'All under control — no items.';
+    const people = new Set(items.map((i) => i.athleteId)).size;
+    return `${people} ${pluralEn(people, 'athlete', 'athletes')}, ${items.length} ${pluralEn(items.length, 'item', 'items')}`;
+  };
 
   /** Замок активен: наружу показываем только экран входа. */
   const lockGate = state.enabled && lock.enabled && !unlocked;
@@ -2236,10 +2638,13 @@ export const ProfileCoachTab: React.FC<{
           <span aria-hidden="true" style={{ display: 'inline-flex', color: ACCENT }}>
             <NativeIcon name="sliders" size={15} />
           </span>
-          Профиль тренера заблокирован
+          {L('Профиль тренера заблокирован')}
         </div>
         <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}>
-          Введите PIN. Данные атлетов не удалены — закрыт только вход на этом устройстве.
+          {L(
+            'Введите PIN. Данные атлетов не удалены — закрыт только вход на этом устройстве.',
+            'Enter your PIN. Athlete data has not been deleted — only access on this device is locked.',
+          )}
         </div>
         <input
           type="password"
@@ -2266,7 +2671,7 @@ export const ProfileCoachTab: React.FC<{
           onClick={() => void tryUnlock()}
           style={{ ...btn('primary'), alignSelf: 'flex-start' }}
         >
-          Открыть
+          {L('Открыть')}
         </button>
         {lock.biometry && bioAvailable && (
           <button
@@ -2282,7 +2687,7 @@ export const ProfileCoachTab: React.FC<{
               borderColor: withAlpha(ACCENT, '61'),
             }}
           >
-            {bioBusy ? 'Проверяем…' : 'Отпечаток или Face'}
+            {bioBusy ? L('Проверяем…') : L('Отпечаток или Face')}
           </button>
         )}
         {!resetPinAsk ? (
@@ -2295,7 +2700,7 @@ export const ProfileCoachTab: React.FC<{
             }}
             style={{ ...btn('ghost'), alignSelf: 'flex-start' }}
           >
-            Забыли PIN? Сбросить доступ к тренеру
+            {L('Забыли PIN? Сбросить доступ к тренеру')}
           </button>
         ) : (
           <div
@@ -2310,8 +2715,10 @@ export const ProfileCoachTab: React.FC<{
             }}
           >
             <div role="alert" style={{ fontSize: 11.5, color: '#fecaca', lineHeight: 1.5 }}>
-              Сбросить доступ к тренеру? PIN выключится, и профиль откроется без кода на этом устройстве. Данные атлетов
-              PIN-ом не шифровались и останутся на месте — их увидит любой, кто возьмёт телефон.
+              {L(
+                'Сбросить доступ к тренеру? PIN выключится, и профиль откроется без кода на этом устройстве. Данные атлетов PIN-ом не шифровались и останутся на месте — их увидит любой, кто возьмёт телефон.',
+                'Reset coach access? The PIN will be turned off and the profile will open without a code on this device. Athlete data was not encrypted with the PIN and will stay in place — anyone who picks up the phone will see it.',
+              )}
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button
@@ -2320,7 +2727,7 @@ export const ProfileCoachTab: React.FC<{
                 onClick={resetCoachPinAccess}
                 style={btn('danger')}
               >
-                Сбросить доступ
+                {L('Сбросить доступ')}
               </button>
               <button
                 type="button"
@@ -2328,13 +2735,16 @@ export const ProfileCoachTab: React.FC<{
                 onClick={() => setResetPinAsk(false)}
                 style={btn('ghost')}
               >
-                Оставить PIN
+                {L('Оставить PIN')}
               </button>
             </div>
           </div>
         )}
         <div style={{ fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
-          PIN не шифрует данные: если он забыт, доступ можно сбросить — данные останутся на месте.
+          {L(
+            'PIN не шифрует данные: если он забыт, доступ можно сбросить — данные останутся на месте.',
+            'PIN does not encrypt data: if you forget it, access can be reset — the data stays in place.',
+          )}
         </div>
       </div>
     );
@@ -2368,17 +2778,20 @@ export const ProfileCoachTab: React.FC<{
               <span aria-hidden="true" style={{ display: 'inline-flex', color: ACCENT }}>
                 <NativeIcon name="award" size={15} />
               </span>
-              Режим тренера
+              {L('Режим тренера')}
             </div>
             <div style={{ fontSize: 12, color: colors.textMuted, marginTop: 4, lineHeight: 1.45 }}>
-              Атлеты без ограничения по количеству, выбор нужных разделов, заметки и планер.
+              {L(
+                'Атлеты без ограничения по количеству, выбор нужных разделов, заметки и планер.',
+                'Unlimited athletes, pick the sections you need, notes and planner.',
+              )}
             </div>
           </div>
           <button
             type="button"
             role="switch"
             aria-checked={state.enabled}
-            aria-label="Режим тренера"
+            aria-label={L('Режим тренера')}
             data-coach="toggle"
             onClick={toggleEnabled}
             style={{
@@ -2451,14 +2864,15 @@ export const ProfileCoachTab: React.FC<{
                 экране свои данные. */}
             {spaceActiveId !== HOME_SPACE_ID ? (
               <>
-                Открыты данные: <strong style={{ fontWeight: 800 }}>{activeSpaceLabel}</strong>
+                {pickText(locale, 'Открыты данные: ', 'Viewing data: ')}
+                <strong style={{ fontWeight: 800 }}>{activeSpaceLabel}</strong>
               </>
             ) : (
               <>
-                Открыты ваши данные
+                {L('Открыты ваши данные')}
                 {active ? (
                   <>
-                    {' · выбран: '}
+                    {pickText(locale, ' · выбран: ', ' · selected: ')}
                     <strong style={{ fontWeight: 800 }}>{active.name}</strong>
                   </>
                 ) : null}
@@ -2469,7 +2883,10 @@ export const ProfileCoachTab: React.FC<{
         {state.enabled && switchableAthletes.length > 0 && (
           <div data-coach="switch" style={{ marginTop: 10 }}>
             <div style={{ fontSize: 11, color: colors.textSubtle, marginBottom: 6, lineHeight: 1.4 }}>
-              Быстрое переключение: тап выбирает атлета и открывает его данные.
+              {L(
+                'Быстрое переключение: тап выбирает атлета и открывает его данные.',
+                'Quick switch: a tap selects the athlete and opens their data.',
+              )}
             </div>
             <div
               style={{
@@ -2488,7 +2905,11 @@ export const ProfileCoachTab: React.FC<{
                     key={a.id}
                     type="button"
                     aria-pressed={isActive}
-                    aria-label={`Атлет ${a.name}${isOpen ? ', данные открыты' : ''}`}
+                    aria-label={pickText(
+                      locale,
+                      `Атлет ${a.name}${isOpen ? ', данные открыты' : ''}`,
+                      `Athlete ${a.name}${isOpen ? ', data open' : ''}`,
+                    )}
                     data-coach="switch-athlete"
                     data-athlete-id={a.id}
                     data-space-id={athleteSpaceId(a.id)}
@@ -2496,8 +2917,12 @@ export const ProfileCoachTab: React.FC<{
                     data-open={isOpen}
                     title={
                       isOpen
-                        ? `Данные «${a.name}» уже открыты — тап только выберет его`
-                        : `Выбрать и открыть данные: ${a.name}`
+                        ? pickText(
+                            locale,
+                            `Данные «${a.name}» уже открыты — тап только выберет его`,
+                            `“${a.name}” data is already open — a tap will only select them`,
+                          )
+                        : pickText(locale, `Выбрать и открыть данные: ${a.name}`, `Select and open data: ${a.name}`)
                     }
                     onClick={() => switchToAthlete(a)}
                     style={{
@@ -2529,7 +2954,7 @@ export const ProfileCoachTab: React.FC<{
                   >
                     {isActive ? '✓ ' : ''}
                     {a.name}
-                    {isOpen ? ' · данные открыты' : ''}
+                    {isOpen ? pickText(locale, ' · данные открыты', ' · data open') : ''}
                   </button>
                 );
               })}
@@ -2552,9 +2977,9 @@ export const ProfileCoachTab: React.FC<{
                 data-tool={id}
                 onClick={() => onOpenTool(id)}
                 style={{ ...btn('ghost'), fontSize: 11.5, padding: '7px 11px' }}
-                title={`Открыть: ${label}`}
+                title={pickText(locale, `Открыть: ${label}`, `Open: ${L(label)}`)}
               >
-                {label}
+                {L(label)}
                 {count > 0 ? ` · ${count}` : ''} →
               </button>
             ))}
@@ -2565,8 +2990,10 @@ export const ProfileCoachTab: React.FC<{
             data-coach="corner-hint"
             style={{ marginTop: 10, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
           >
-            Журнал, заметки и календарь открываются отдельными экранами — кнопками выше или через «＋» на главной.
-            Кнопка «Режим тренера» в углу вернёт сюда из любого раздела приложения.
+            {L(
+              'Журнал, заметки и календарь открываются отдельными экранами — кнопками выше или через «＋» на главной. Кнопка «Режим тренера» в углу вернёт сюда из любого раздела приложения.',
+              'Journal, notes and the calendar open on separate screens — via the buttons above or the “＋” on the home screen. The “Coach mode” corner button brings you back here from any app section.',
+            )}
           </div>
         )}
       </div>
@@ -2574,9 +3001,10 @@ export const ProfileCoachTab: React.FC<{
       {!state.enabled ? (
         <>
           <div style={{ ...cardStyle, fontSize: 12.5, color: colors.textMuted, lineHeight: 1.55 }}>
-            Включите режим, чтобы вести карточки атлетов, выбрать разделы, которые вы у них контролируете, и открыть
-            инструменты тренера: журнал, заметки и планер. Они входят в «Режим тренера» и не смешиваются с вашими
-            дневниками.
+            {L(
+              'Включите режим, чтобы вести карточки атлетов, выбрать разделы, которые вы у них контролируете, и открыть инструменты тренера: журнал, заметки и планер. Они входят в «Режим тренера» и не смешиваются с вашими дневниками.',
+              'Turn on coach mode to keep athlete cards, choose the sections you track for them and open coach tools: journal, notes and planner. They are part of “Coach mode” and do not mix with your own diaries.',
+            )}
           </div>
           {/* Режим выключен, но телефон подключён к тренеру: без этой карточки
               отключиться было бы негде — режим тренера выключен, а данные чужие. */}
@@ -2596,9 +3024,13 @@ export const ProfileCoachTab: React.FC<{
           {/* Разделы */}
           <div style={cardStyle} data-coach="sections">
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>Разделы</div>
+              <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{L('Разделы')}</div>
               <div style={{ fontSize: 11.5, color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}>
-                {state.sections.length} из {COACH_SECTIONS.length}
+                {pickText(
+                  locale,
+                  `${state.sections.length} из ${COACH_SECTIONS.length}`,
+                  `${state.sections.length} of ${COACH_SECTIONS.length}`,
+                )}
               </div>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
@@ -2609,7 +3041,7 @@ export const ProfileCoachTab: React.FC<{
                     key={s.id}
                     type="button"
                     aria-pressed={on}
-                    aria-label={`Раздел ${s.label}`}
+                    aria-label={pickText(locale, `Раздел ${sectionLabel(s.id)}`, `Section ${sectionLabel(s.id)}`)}
                     data-coach="section"
                     data-section={s.id}
                     data-on={on}
@@ -2628,7 +3060,7 @@ export const ProfileCoachTab: React.FC<{
                     }}
                   >
                     {on ? '✓ ' : ''}
-                    {s.label}
+                    {sectionLabel(s.id)}
                   </button>
                 );
               })}
@@ -2644,7 +3076,7 @@ export const ProfileCoachTab: React.FC<{
                 disabled={allSelected}
                 style={{ ...btn('ghost'), opacity: allSelected ? 0.55 : 1 }}
               >
-                Выбрать все
+                {L('Выбрать все')}
               </button>
               <button
                 type="button"
@@ -2653,18 +3085,21 @@ export const ProfileCoachTab: React.FC<{
                 disabled={state.sections.length === 0}
                 style={{ ...btn('ghost'), opacity: state.sections.length === 0 ? 0.55 : 1 }}
               >
-                Снять все
+                {L('Снять все')}
               </button>
             </div>
             {state.sections.length === 0 && (
               <div style={{ marginTop: 8, fontSize: 11.5, color: colors.warning }}>
-                Разделы не выбраны — тренеру нечего контролировать. Выберите хотя бы один.
+                {L(
+                  'Разделы не выбраны — тренеру нечего контролировать. Выберите хотя бы один.',
+                  'No sections selected — the coach has nothing to track. Select at least one.',
+                )}
               </div>
             )}
             {state.sections.length > 0 && onNavigate && (
               <>
                 <div style={{ marginTop: 14, fontSize: 11.5, color: colors.textMuted, fontWeight: 700 }}>
-                  Быстрый переход
+                  {L('Быстрый переход')}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                   {state.sections.map((id) => {
@@ -2678,7 +3113,7 @@ export const ProfileCoachTab: React.FC<{
                         onClick={() => onNavigate?.(def.nav)}
                         style={{ ...btn('ghost'), fontSize: 12 }}
                       >
-                        {def.label} →
+                        {sectionLabel(def.id)} →
                       </button>
                     );
                   })}
@@ -2748,19 +3183,29 @@ export const ProfileCoachTab: React.FC<{
           <div style={cardStyle} data-coach="athletes">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 120 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>Атлеты</div>
+                <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{L('Атлеты')}</div>
                 <div style={{ fontSize: 11.5, color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}>
-                  {statusCounts.active + statusCounts.paused} в работе
-                  {statusCounts.archived > 0 ? ` · ${statusCounts.archived} в архиве` : ''}
-                  {` · ${ruCount(state.sections.length, RU_SECTIONS)}`}
+                  {pickText(
+                    locale,
+                    `${statusCounts.active + statusCounts.paused} в работе`,
+                    `${statusCounts.active + statusCounts.paused} in progress`,
+                  )}
+                  {statusCounts.archived > 0
+                    ? pickText(locale, ` · ${statusCounts.archived} в архиве`, ` · ${statusCounts.archived} archived`)
+                    : ''}
+                  {pickText(
+                    locale,
+                    ` · ${ruCount(state.sections.length, RU_SECTIONS)}`,
+                    ` · ${state.sections.length} ${pluralEn(state.sections.length, 'section', 'sections')}`,
+                  )}
                 </div>
               </div>
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Поиск атлета"
-                aria-label="Поиск атлета"
+                placeholder={L('Поиск атлета')}
+                aria-label={L('Поиск атлета')}
                 data-coach="search"
                 style={{ ...inputStyle, width: 180, flex: '0 1 180px' }}
               />
@@ -2775,9 +3220,12 @@ export const ProfileCoachTab: React.FC<{
                   cursor: copyBusy ? 'default' : 'pointer',
                   opacity: copyBusy ? 0.6 : 1,
                 }}
-                title="Восстановить атлета из файла копии — всегда в новую карточку"
+                title={L(
+                  'Восстановить атлета из файла копии — всегда в новую карточку',
+                  'Restore an athlete from a copy file — always into a new card',
+                )}
               >
-                {copyBusy ? 'Читаем…' : 'Из копии'}
+                {copyBusy ? L('Читаем…') : L('Из копии')}
               </button>
               <input
                 ref={copyImportInputRef}
@@ -2823,17 +3271,17 @@ export const ProfileCoachTab: React.FC<{
                 onClick={() => setAttentionOnly((v) => !v)}
                 style={{ ...btn(attentionOnly ? 'primary' : 'ghost'), fontSize: 12 }}
               >
-                Требуют внимания ({attentionCount})
+                {pickText(locale, `Требуют внимания (${attentionCount})`, `Needs attention (${attentionCount})`)}
               </button>
               <PlannerSelect
-                ariaLabel="Сортировка атлетов"
+                ariaLabel={L('Сортировка атлетов')}
                 coachHook="athlete-sort"
                 value={sortMode}
                 onChange={(value) => setSortMode(value as 'default' | 'name' | 'inactive')}
                 options={[
-                  { value: 'default', label: 'Как добавлены' },
-                  { value: 'inactive', label: 'Давно не тренировался' },
-                  { value: 'name', label: 'По имени' },
+                  { value: 'default', label: L('Как добавлены') },
+                  { value: 'inactive', label: L('Давно не тренировался') },
+                  { value: 'name', label: L('По имени') },
                 ]}
                 accent={ACCENT}
                 style={{ flex: '0 1 auto' }}
@@ -2845,14 +3293,18 @@ export const ProfileCoachTab: React.FC<{
                 disabled={snapshotsBusy}
                 style={{ ...btn('ghost'), fontSize: 12, opacity: snapshotsBusy ? 0.6 : 1 }}
               >
-                {snapshotsBusy ? 'Проверяю…' : 'Обновить сводки'}
+                {snapshotsBusy ? L('Проверяю…', 'Checking…') : L('Обновить сводки')}
               </button>
               {snapshotsDone && (
                 <span
                   data-coach="snapshots-status"
                   style={{ fontSize: 11, color: colors.textMuted, fontVariantNumeric: 'tabular-nums' }}
                 >
-                  сводки: {Object.keys(snapshots).length} из {state.athletes.length}
+                  {pickText(
+                    locale,
+                    `сводки: ${Object.keys(snapshots).length} из ${state.athletes.length}`,
+                    `summaries: ${Object.keys(snapshots).length} of ${state.athletes.length}`,
+                  )}
                 </span>
               )}
             </div>
@@ -2865,11 +3317,21 @@ export const ProfileCoachTab: React.FC<{
             <div data-coach="status-filter" style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
               {(
                 [
-                  ['live', `В работе (${statusCounts.active + statusCounts.paused})`],
-                  ['active', `Активные (${statusCounts.active})`],
-                  ['paused', `Пауза (${statusCounts.paused})`],
-                  ['archived', `Архив (${statusCounts.archived})`],
-                  ['all', `Все (${state.athletes.length})`],
+                  [
+                    'live',
+                    pickText(
+                      locale,
+                      `В работе (${statusCounts.active + statusCounts.paused})`,
+                      `In progress (${statusCounts.active + statusCounts.paused})`,
+                    ),
+                  ],
+                  ['active', pickText(locale, `Активные (${statusCounts.active})`, `Active (${statusCounts.active})`)],
+                  ['paused', pickText(locale, `Пауза (${statusCounts.paused})`, `Paused (${statusCounts.paused})`)],
+                  [
+                    'archived',
+                    pickText(locale, `Архив (${statusCounts.archived})`, `Archived (${statusCounts.archived})`),
+                  ],
+                  ['all', pickText(locale, `Все (${state.athletes.length})`, `All (${state.athletes.length})`)],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -2901,7 +3363,7 @@ export const ProfileCoachTab: React.FC<{
                 }}
               >
                 <div style={{ fontSize: 11.5, fontWeight: 800, color: colors.warning, marginBottom: 6 }}>
-                  Требуют внимания · {inboxSummary(inbox)}
+                  {pickText(locale, 'Требуют внимания', 'Needs attention')} · {inboxSummaryText(inbox)}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {inbox.slice(0, 8).map((item) => (
@@ -2939,7 +3401,11 @@ export const ProfileCoachTab: React.FC<{
                 </div>
                 {inbox.length > 8 && (
                   <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 4 }}>
-                    и ещё {inbox.length - 8} — сузьте фильтр по статусу
+                    {pickText(
+                      locale,
+                      `и ещё ${inbox.length - 8} — сузьте фильтр по статусу`,
+                      `and ${inbox.length - 8} more — narrow the status filter`,
+                    )}
                   </div>
                 )}
               </div>
@@ -2956,43 +3422,43 @@ export const ProfileCoachTab: React.FC<{
               data-coach="form"
             >
               <div style={{ fontSize: 12, fontWeight: 800, color: colors.textMuted, marginBottom: 10 }}>
-                {editingId ? 'Правка карточки' : 'Новый атлет'}
+                {editingId ? L('Правка карточки') : L('Новый атлет')}
               </div>
               <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
                 <div style={{ gridColumn: '1 / -1' }}>
                   <label style={labelStyle} htmlFor="coach-name">
-                    Имя *
+                    {L('Имя *')}
                   </label>
                   <input
                     id="coach-name"
                     value={form.name}
                     onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                    placeholder="Как зовут атлета"
+                    placeholder={L('Как зовут атлета', 'Athlete name')}
                     style={inputStyle}
                     data-coach="name"
                   />
                 </div>
                 <div>
                   <label style={labelStyle} htmlFor="coach-sex">
-                    Пол
+                    {L('Пол')}
                   </label>
                   <PlannerSelect
                     id="coach-sex"
-                    ariaLabel="Пол"
+                    ariaLabel={L('Пол')}
                     coachHook="sex"
                     value={form.sex}
                     onChange={(value) => setForm((f) => ({ ...f, sex: value as CoachSex }))}
                     options={[
-                      { value: 'unspecified', label: 'Не указан' },
-                      { value: 'male', label: 'Мужской' },
-                      { value: 'female', label: 'Женский' },
+                      { value: 'unspecified', label: L('Не указан') },
+                      { value: 'male', label: L('Мужской') },
+                      { value: 'female', label: L('Женский') },
                     ]}
                     accent={ACCENT}
                   />
                 </div>
                 <div>
                   <label style={labelStyle} htmlFor="coach-age">
-                    Возраст, лет
+                    {L('Возраст, лет')}
                   </label>
                   <input
                     id="coach-age"
@@ -3006,7 +3472,7 @@ export const ProfileCoachTab: React.FC<{
                 </div>
                 <div>
                   <label style={labelStyle} htmlFor="coach-weight">
-                    Вес, кг
+                    {L('Вес, кг')}
                   </label>
                   <input
                     id="coach-weight"
@@ -3020,7 +3486,7 @@ export const ProfileCoachTab: React.FC<{
                 </div>
                 <div>
                   <label style={labelStyle} htmlFor="coach-height">
-                    Рост, см
+                    {L('Рост, см')}
                   </label>
                   <input
                     id="coach-height"
@@ -3034,46 +3500,46 @@ export const ProfileCoachTab: React.FC<{
                 </div>
                 <div>
                   <label style={labelStyle} htmlFor="coach-direction">
-                    Направление
+                    {L('Направление')}
                   </label>
                   <input
                     id="coach-direction"
                     value={form.direction}
                     onChange={(e) => setForm((f) => ({ ...f, direction: e.target.value }))}
-                    placeholder="Пауэрлифтинг, ББ, армреслинг…"
+                    placeholder={L('Пауэрлифтинг, ББ, армреслинг…', 'Powerlifting, BB, armwrestling…')}
                     style={inputStyle}
                     data-coach="direction"
                   />
                 </div>
                 <div>
                   <label style={labelStyle} htmlFor="coach-goal">
-                    Цель
+                    {L('Цель')}
                   </label>
                   <input
                     id="coach-goal"
                     value={form.goal}
                     onChange={(e) => setForm((f) => ({ ...f, goal: e.target.value }))}
-                    placeholder="Присед 200, сушка до 82…"
+                    placeholder={L('Присед 200, сушка до 82…', 'Squat 200, cut to 82…')}
                     style={inputStyle}
                     data-coach="goal"
                   />
                 </div>
                 <div>
                   <label style={labelStyle} htmlFor="coach-group">
-                    Группа
+                    {L('Группа')}
                   </label>
                   <input
                     id="coach-group"
                     value={form.group}
                     onChange={(e) => setForm((f) => ({ ...f, group: e.target.value }))}
-                    placeholder="Вечерняя, сборная…"
+                    placeholder={L('Вечерняя, сборная…', 'Evening, team…')}
                     style={inputStyle}
                     data-coach="group"
                   />
                 </div>
                 <div>
                   <label style={labelStyle} htmlFor="coach-started">
-                    Веду с
+                    {L('Веду с')}
                   </label>
                   <input
                     id="coach-started"
@@ -3086,51 +3552,57 @@ export const ProfileCoachTab: React.FC<{
                 </div>
                 <div>
                   <label style={labelStyle} htmlFor="coach-status">
-                    Статус
+                    {L('Статус')}
                   </label>
                   <PlannerSelect
                     id="coach-status"
-                    ariaLabel="Статус"
+                    ariaLabel={L('Статус')}
                     coachHook="status"
                     value={form.status}
                     onChange={(value) => setForm((f) => ({ ...f, status: value as CoachAthleteStatus }))}
                     options={[
-                      { value: 'active', label: 'Активен' },
-                      { value: 'paused', label: 'Пауза' },
-                      { value: 'archived', label: 'Архив' },
+                      { value: 'active', label: L('Активен') },
+                      { value: 'paused', label: L('Пауза') },
+                      { value: 'archived', label: L('Архив') },
                     ]}
                     accent={ACCENT}
                   />
                 </div>
                 <div style={{ gridColumn: '1 / -1' }}>
                   <label style={labelStyle} htmlFor="coach-contact">
-                    Контакт
+                    {L('Контакт')}
                   </label>
                   <input
                     id="coach-contact"
                     value={form.contact}
                     onChange={(e) => setForm((f) => ({ ...f, contact: e.target.value }))}
-                    placeholder="Телефон или ник в мессенджере — приложение ему не пишет"
+                    placeholder={L(
+                      'Телефон или ник в мессенджере — приложение ему не пишет',
+                      'Phone or messenger handle — the app does not message them',
+                    )}
                     style={inputStyle}
                     data-coach="contact"
                   />
                 </div>
                 <div style={{ gridColumn: '1 / -1' }}>
                   <label style={labelStyle} htmlFor="coach-tags">
-                    Метки
+                    {L('Метки')}
                   </label>
                   <input
                     id="coach-tags"
                     value={form.tags}
                     onChange={(e) => setForm((f) => ({ ...f, tags: e.target.value }))}
-                    placeholder="сила, спина, новичок — через запятую"
+                    placeholder={L(
+                      'сила, спина, новичок — через запятую',
+                      'strength, back, beginner — comma-separated',
+                    )}
                     style={inputStyle}
                     data-coach="tags"
                   />
                 </div>
                 <div style={{ gridColumn: '1 / -1' }} data-coach="athlete-sections">
                   <div style={labelStyle} id="coach-athlete-sections-label">
-                    Разделы атлета
+                    {L('Разделы атлета')}
                   </div>
                   <div
                     role="group"
@@ -3147,7 +3619,11 @@ export const ProfileCoachTab: React.FC<{
                           data-section={s.id}
                           data-on={on}
                           aria-pressed={on}
-                          aria-label={`Раздел атлета ${s.label}`}
+                          aria-label={pickText(
+                            locale,
+                            `Раздел атлета ${sectionLabel(s.id)}`,
+                            `Athlete section ${sectionLabel(s.id)}`,
+                          )}
                           onClick={() => toggleFormSection(s.id)}
                           style={{
                             minHeight: 44,
@@ -3163,29 +3639,36 @@ export const ProfileCoachTab: React.FC<{
                           }}
                         >
                           {on ? '✓ ' : ''}
-                          {s.label}
+                          {sectionLabel(s.id)}
                         </button>
                       );
                     })}
                   </div>
                   <div style={{ marginTop: 6, fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
-                    Глобальные разделы выше применяются ко всем атлетам; здесь набор можно изменить только для этого
-                    атлета.
+                    {pickText(
+                      locale,
+                      'Глобальные разделы выше применяются ко всем атлетам; здесь набор можно изменить только для этого атлета.',
+                      'The global sections above apply to all athletes; here you can change the set only for this athlete.',
+                    )}
                     {!editingId && form.sections.length === 0
-                      ? ' Для нового атлета без выбора будут использованы глобальные разделы.'
+                      ? pickText(
+                          locale,
+                          ' Для нового атлета без выбора будут использованы глобальные разделы.',
+                          ' For a new athlete with no selection, the global sections will be used.',
+                        )
                       : ''}
                   </div>
                 </div>
                 <div style={{ gridColumn: '1 / -1' }}>
                   <label style={labelStyle} htmlFor="coach-note">
-                    Пометка тренера
+                    {L('Пометка тренера')}
                   </label>
                   <textarea
                     id="coach-note"
                     value={form.note}
                     onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
                     rows={2}
-                    placeholder="Травмы, ограничения, договорённости"
+                    placeholder={L('Травмы, ограничения, договорённости', 'Injuries, restrictions, agreements')}
                     style={{ ...inputStyle, minHeight: 64, resize: 'vertical' }}
                     data-coach="note"
                   />
@@ -3198,11 +3681,11 @@ export const ProfileCoachTab: React.FC<{
               )}
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                 <button type="button" onClick={save} data-coach="save" style={btn('primary')}>
-                  {editingId ? 'Сохранить' : 'Добавить атлета'}
+                  {editingId ? L('Сохранить') : L('Добавить атлета')}
                 </button>
                 {editingId && (
                   <button type="button" onClick={cancelEdit} data-coach="cancel" style={btn('ghost')}>
-                    Отмена
+                    {L('Отмена')}
                   </button>
                 )}
               </div>
@@ -3212,10 +3695,17 @@ export const ProfileCoachTab: React.FC<{
               {visibleAthletes.length === 0 && (
                 <div data-coach="athletes-empty" style={{ fontSize: 12, color: colors.textMuted }}>
                   {state.athletes.length === 0
-                    ? 'Пока ни одного атлета. Заполните карточку выше — имя обязательно, остальное можно позже.'
+                    ? L(
+                        'Пока ни одного атлета. Заполните карточку выше — имя обязательно, остальное можно позже.',
+                        'No athletes yet. Fill in the card above — name is required, the rest can come later.',
+                      )
                     : statusFilter === 'live' && statusCounts.archived > 0
-                      ? `В работе никого нет — ${statusCounts.archived} в архиве. Откройте «Архив»: данные и программы на месте.`
-                      : 'По фильтру никого не найдено.'}
+                      ? pickText(
+                          locale,
+                          `В работе никого нет — ${statusCounts.archived} в архиве. Откройте «Архив»: данные и программы на месте.`,
+                          `Nobody in progress — ${statusCounts.archived} archived. Open “Archived”: data and programs are still there.`,
+                        )
+                      : L('По фильтру никого не найдено.', 'Nobody matches the filter.')}
                 </div>
               )}
               {visibleAthletes.map((a) => {
@@ -3224,10 +3714,12 @@ export const ProfileCoachTab: React.FC<{
                 const openTaskCount = planner.items.filter((t) => t.athleteId === a.id && !t.done).length;
                 const logStat = logStats.get(a.id);
                 const meta = [
-                  SEX_LABEL[a.sex],
-                  a.age !== null ? `${a.age} лет` : null,
-                  a.weightKg !== null ? `${a.weightKg} кг` : null,
-                  a.heightCm !== null ? `${a.heightCm} см` : null,
+                  sexLabel(a.sex),
+                  a.age !== null
+                    ? pickText(locale, `${a.age} лет`, `${a.age} ${pluralEn(a.age, 'year', 'years')}`)
+                    : null,
+                  a.weightKg !== null ? `${a.weightKg} ${pickText(locale, 'кг', 'kg')}` : null,
+                  a.heightCm !== null ? `${a.heightCm} ${pickText(locale, 'см', 'cm')}` : null,
                 ].filter(Boolean) as string[];
                 return (
                   <div
@@ -3255,7 +3747,7 @@ export const ProfileCoachTab: React.FC<{
                             background: ACCENT,
                           }}
                         >
-                          активный
+                          {L('активный', 'active')}
                         </span>
                       )}
                       {a.status !== 'active' && (
@@ -3271,10 +3763,15 @@ export const ProfileCoachTab: React.FC<{
                             border: '1px solid rgba(255,255,255,0.08)',
                           }}
                         >
-                          {COACH_STATUS_LABELS[a.status]}
+                          {statusLabel(a.status)}
                         </span>
                       )}
-                      {a.group && <span style={{ fontSize: 10.5, color: colors.textMuted }}>группа: {a.group}</span>}
+                      {a.group && (
+                        <span style={{ fontSize: 10.5, color: colors.textMuted }}>
+                          {pickText(locale, 'группа: ', 'group: ')}
+                          {a.group}
+                        </span>
+                      )}
                     </div>
                     <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 3 }}>{meta.join(' · ')}</div>
                     {(a.direction || a.goal) && (
@@ -3294,9 +3791,15 @@ export const ProfileCoachTab: React.FC<{
                         data-coach="athlete-contacts"
                         style={{ fontSize: 10.5, color: colors.textMuted, marginTop: 5, lineHeight: 1.45 }}
                       >
-                        {a.contact ? `контакт: ${a.contact}` : ''}
+                        {a.contact ? pickText(locale, `контакт: ${a.contact}`, `contact: ${a.contact}`) : ''}
                         {a.contact && a.startedAt ? ' · ' : ''}
-                        {a.startedAt ? `веду с ${fmtShort(a.startedAt)}` : ''}
+                        {a.startedAt
+                          ? pickText(
+                              locale,
+                              `веду с ${fmtShort(a.startedAt, locale)}`,
+                              `coaching since ${fmtShort(a.startedAt, locale)}`,
+                            )
+                          : ''}
                       </div>
                     )}
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 7 }}>
@@ -3333,12 +3836,14 @@ export const ProfileCoachTab: React.FC<{
                       ))}
                       {noteCount > 0 && (
                         <span style={{ fontSize: 10.5, color: colors.textMuted, alignSelf: 'center' }}>
-                          заметок: {noteCount}
+                          {pickText(locale, 'заметок: ', 'notes: ')}
+                          {noteCount}
                         </span>
                       )}
                       {openTaskCount > 0 && (
                         <span style={{ fontSize: 10.5, color: colors.textMuted, alignSelf: 'center' }}>
-                          незакрытых задач: {openTaskCount}
+                          {pickText(locale, 'незакрытых задач: ', 'open tasks: ')}
+                          {openTaskCount}
                         </span>
                       )}
                       {logStat && logStat.count > 0 && (
@@ -3346,8 +3851,14 @@ export const ProfileCoachTab: React.FC<{
                           data-coach="log-count"
                           style={{ fontSize: 10.5, color: colors.textMuted, alignSelf: 'center' }}
                         >
-                          записей: {logStat.count}
-                          {logStat.last && ` · последняя ${fmtShort(logStat.last)}`}
+                          {pickText(locale, 'записей: ', 'entries: ')}
+                          {logStat.count}
+                          {logStat.last &&
+                            pickText(
+                              locale,
+                              ` · последняя ${fmtShort(logStat.last, locale)}`,
+                              ` · last ${fmtShort(logStat.last, locale)}`,
+                            )}
                         </span>
                       )}
                     </div>
@@ -3359,8 +3870,15 @@ export const ProfileCoachTab: React.FC<{
                       // дневники тренировок и анализы лежат в IndexedDB, и число по
                       // localStorage было бы на порядки меньше настоящего.
                       const parts: string[] = [];
-                      if (u.keys > 0) parts.push('свои данные: есть');
-                      if (opened) parts.push(`открывался ${fmtShort(opened.slice(0, 10))}`);
+                      if (u.keys > 0) parts.push(pickText(locale, 'свои данные: есть', 'own data: yes'));
+                      if (opened)
+                        parts.push(
+                          pickText(
+                            locale,
+                            `открывался ${fmtShort(opened.slice(0, 10), locale)}`,
+                            `last opened ${fmtShort(opened.slice(0, 10), locale)}`,
+                          ),
+                        );
                       if (!parts.length) return null;
                       return (
                         <div
@@ -3376,14 +3894,16 @@ export const ProfileCoachTab: React.FC<{
                         data-coach="snapshot"
                         style={{ marginTop: 6, fontSize: 10.5, color: colors.textMuted, lineHeight: 1.45 }}
                       >
-                        {snapshotLine(snapshots[a.id])}
+                        {snapshotLine(snapshots[a.id], locale)}
                       </div>
                     ) : (
                       <div
                         data-coach="snapshot-pending"
                         style={{ marginTop: 6, fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}
                       >
-                        {snapshotsBusy ? 'смотрим данные…' : 'сводка не загружена'}
+                        {snapshotsBusy
+                          ? L('смотрим данные…', 'reading data…')
+                          : L('сводка не загружена', 'summary not loaded')}
                       </div>
                     )}
                     {adherence[a.id] && (
@@ -3391,20 +3911,23 @@ export const ProfileCoachTab: React.FC<{
                         data-coach="adherence"
                         style={{ marginTop: 4, fontSize: 10.5, color: colors.textMuted, lineHeight: 1.45 }}
                       >
-                        {adherenceLine(adherence[a.id])}
+                        {adherenceLine(adherence[a.id], locale)}
                       </div>
                     )}
                     {weekCommentFor === a.id ? (
                       <div data-coach="week-comment-editor" style={{ marginTop: 8 }}>
                         <label style={{ ...labelStyle, marginBottom: 4 }} htmlFor={`week-comment-${a.id}`}>
-                          Комментарий к неделе
+                          {L('Комментарий к неделе')}
                         </label>
                         <textarea
                           id={`week-comment-${a.id}`}
                           value={weekDraft}
                           onChange={(e) => setWeekDraft(e.target.value)}
                           rows={2}
-                          placeholder="Что важно помнить по этой неделе: сон, боль, просьбы"
+                          placeholder={L(
+                            'Что важно помнить по этой неделе: сон, боль, просьбы',
+                            'What matters this week: sleep, pain, requests',
+                          )}
                           style={{ ...inputStyle, minHeight: 58, resize: 'vertical' }}
                           data-coach="week-comment-input"
                         />
@@ -3420,7 +3943,7 @@ export const ProfileCoachTab: React.FC<{
                             onClick={() => saveWeekComment(a)}
                             style={{ ...btn('primary'), fontSize: 11.5 }}
                           >
-                            Сохранить
+                            {L('Сохранить')}
                           </button>
                           <button
                             type="button"
@@ -3431,7 +3954,7 @@ export const ProfileCoachTab: React.FC<{
                             }}
                             style={{ ...btn('ghost'), fontSize: 11.5 }}
                           >
-                            Отмена
+                            {L('Отмена')}
                           </button>
                         </div>
                       </div>
@@ -3442,13 +3965,16 @@ export const ProfileCoachTab: React.FC<{
                           data-coach="week-comment-open"
                           onClick={() => openWeekComment(a)}
                           style={{ ...btn('ghost'), fontSize: 11, padding: '5px 9px' }}
-                          title="Короткая заметка, привязанная к этой неделе (не чат)"
+                          title={L(
+                            'Короткая заметка, привязанная к этой неделе (не чат)',
+                            'A short note tied to this week (not a chat)',
+                          )}
                         >
-                          Комментарий к неделе
+                          {L('Комментарий к неделе')}
                         </button>
                         {weekNoteFor(notes, a.id, coachWeekStart) && (
                           <span data-coach="week-comment-has" style={{ fontSize: 10.5, color: colors.textSubtle }}>
-                            комментарий есть
+                            {L('комментарий есть')}
                           </span>
                         )}
                       </div>
@@ -3458,7 +3984,8 @@ export const ProfileCoachTab: React.FC<{
                         data-coach="attention"
                         style={{ marginTop: 5, fontSize: 10.5, color: colors.warning, lineHeight: 1.45 }}
                       >
-                        внимание: {snapshots[a.id].attention.join(' · ')}
+                        {pickText(locale, 'внимание: ', 'attention: ')}
+                        {snapshots[a.id].attention.join(' · ')}
                       </div>
                     )}
                     <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
@@ -3470,7 +3997,7 @@ export const ProfileCoachTab: React.FC<{
                             onClick={() => onOpenAthlete(a.id, 'log')}
                             style={{ ...btn('ghost'), fontSize: 12 }}
                           >
-                            Журнал атлета
+                            {L('Журнал атлета')}
                           </button>
                           <button
                             type="button"
@@ -3478,7 +4005,7 @@ export const ProfileCoachTab: React.FC<{
                             onClick={() => onOpenAthlete(a.id, 'notes')}
                             style={{ ...btn('ghost'), fontSize: 12 }}
                           >
-                            Заметки атлета
+                            {L('Заметки атлета')}
                           </button>
                           <button
                             type="button"
@@ -3486,7 +4013,7 @@ export const ProfileCoachTab: React.FC<{
                             onClick={() => onOpenAthlete(a.id, 'planner')}
                             style={{ ...btn('ghost'), fontSize: 12 }}
                           >
-                            Задачи атлета
+                            {L('Задачи атлета')}
                           </button>
                         </>
                       )}
@@ -3495,36 +4022,45 @@ export const ProfileCoachTab: React.FC<{
                         data-coach="report-open"
                         onClick={() => setReportFor((prev) => (prev === a.id ? null : a.id))}
                         style={{ ...btn('ghost'), fontSize: 12 }}
-                        title="Отчёт за неделю или 30 дней: объём, вес, выполнение, заметки"
+                        title={L(
+                          'Отчёт за неделю или 30 дней: объём, вес, выполнение, заметки',
+                          'Report for a week or 30 days: volume, weight, adherence, notes',
+                        )}
                       >
-                        {reportFor === a.id ? 'Свернуть отчёт' : 'Отчёт'}
+                        {reportFor === a.id ? L('Свернуть отчёт') : L('Отчёт')}
                       </button>
                       <button
                         type="button"
                         data-coach="athlete-copy-export"
                         onClick={() => void exportAthleteCopy(a)}
                         style={{ ...btn('ghost'), fontSize: 12 }}
-                        title="Файл со всеми данными этого атлета (без фото веса)"
+                        title={L(
+                          'Файл со всеми данными этого атлета (без фото веса)',
+                          'File with all data of this athlete (no weight photos)',
+                        )}
                       >
-                        Копия
+                        {L('Копия')}
                       </button>
                       <button
                         type="button"
                         data-coach="save-program"
                         onClick={() => saveProgramFromAthlete(a)}
                         style={{ ...btn('ghost'), fontSize: 12 }}
-                        title="Сохранить программу этого атлета в библиотеку"
+                        title={L(
+                          'Сохранить программу этого атлета в библиотеку',
+                          "Save this athlete's program to the library",
+                        )}
                       >
-                        Снять программу
+                        {L('Снять программу')}
                       </button>
                       <button
                         type="button"
                         data-coach="copy-program"
                         onClick={() => startIssueFromAthlete(a)}
                         style={{ ...btn('ghost'), fontSize: 12 }}
-                        title="Выдать программу этого атлета другому"
+                        title={L('Выдать программу этого атлета другому', "Issue this athlete's program to another")}
                       >
-                        Выдать другому
+                        {L('Выдать другому')}
                       </button>
                       {!isActive && (
                         <button
@@ -3533,7 +4069,7 @@ export const ProfileCoachTab: React.FC<{
                           onClick={() => apply(setActiveCoachAthlete(state, a.id))}
                           style={{ ...btn('ghost'), fontSize: 12 }}
                         >
-                          Сделать активным
+                          {L('Сделать активным')}
                         </button>
                       )}
                       {a.status === 'archived' ? (
@@ -3543,7 +4079,7 @@ export const ProfileCoachTab: React.FC<{
                           onClick={() => changeStatus(a, 'active')}
                           style={{ ...btn('ghost'), fontSize: 12 }}
                         >
-                          Вернуть из архива
+                          {L('Вернуть из архива')}
                         </button>
                       ) : (
                         <>
@@ -3554,20 +4090,29 @@ export const ProfileCoachTab: React.FC<{
                             style={{ ...btn('ghost'), fontSize: 12 }}
                             title={
                               a.status === 'paused'
-                                ? 'Вернуть в работу: данные и программа остаются на месте'
-                                : 'Перерыв: карточка остаётся в списке, данные не удаляются'
+                                ? L(
+                                    'Вернуть в работу: данные и программа остаются на месте',
+                                    'Return to work: data and program stay in place',
+                                  )
+                                : L(
+                                    'Перерыв: карточка остаётся в списке, данные не удаляются',
+                                    'Break: the card stays in the list, data is not deleted',
+                                  )
                             }
                           >
-                            {a.status === 'paused' ? 'Снять с паузы' : 'В паузу'}
+                            {a.status === 'paused' ? L('Снять с паузы') : L('В паузу')}
                           </button>
                           <button
                             type="button"
                             data-coach="archive"
                             onClick={() => changeStatus(a, 'archived')}
                             style={{ ...btn('ghost'), fontSize: 12 }}
-                            title="Скрыть из рабочего списка; данные и программа сохраняются"
+                            title={L(
+                              'Скрыть из рабочего списка; данные и программа сохраняются',
+                              'Hide from the working list; data and program are kept',
+                            )}
                           >
-                            В архив
+                            {L('В архив')}
                           </button>
                         </>
                       )}
@@ -3584,7 +4129,7 @@ export const ProfileCoachTab: React.FC<{
                             background: '#a78bfa',
                           }}
                         >
-                          Открыты его данные
+                          {L('Открыты его данные')}
                         </span>
                       ) : (
                         <button
@@ -3592,9 +4137,12 @@ export const ProfileCoachTab: React.FC<{
                           data-coach="enter-space"
                           onClick={() => enterAthleteData(a)}
                           style={{ ...btn('ghost'), fontSize: 12 }}
-                          title="Открыть профиль, дневники и планы этого атлета"
+                          title={L(
+                            'Открыть профиль, дневники и планы этого атлета',
+                            "Open this athlete's profile, diaries and plans",
+                          )}
                         >
-                          Войти в его данные
+                          {L('Войти в его данные')}
                         </button>
                       )}
                       <button
@@ -3603,7 +4151,7 @@ export const ProfileCoachTab: React.FC<{
                         onClick={() => (editingId === a.id ? cancelEdit() : startEdit(a))}
                         style={{ ...btn('ghost'), fontSize: 12 }}
                       >
-                        {editingId === a.id ? 'Свернуть' : 'Изменить'}
+                        {editingId === a.id ? L('Свернуть') : L('Изменить')}
                       </button>
                       <button
                         type="button"
@@ -3611,7 +4159,7 @@ export const ProfileCoachTab: React.FC<{
                         onClick={() => askDelete(a.id)}
                         style={{ ...btn('danger'), fontSize: 12 }}
                       >
-                        {confirmDeleteId === a.id ? 'Точно удалить' : 'Удалить'}
+                        {confirmDeleteId === a.id ? L('Точно удалить') : L('Удалить')}
                       </button>
                       {confirmDeleteId === a.id && (
                         <button
@@ -3620,7 +4168,7 @@ export const ProfileCoachTab: React.FC<{
                           onClick={() => setConfirmDeleteId(null)}
                           style={{ ...btn('ghost'), fontSize: 12 }}
                         >
-                          Оставить
+                          {L('Оставить')}
                         </button>
                       )}
                       {confirmDeleteId === a.id &&
@@ -3636,7 +4184,7 @@ export const ProfileCoachTab: React.FC<{
                               onClick={() => deleteWithData(a)}
                               style={{ ...btn('danger'), fontSize: 12 }}
                             >
-                              Удалить и его данные
+                              {L('Удалить и его данные')}
                             </button>
                           );
                         })()}
@@ -3646,17 +4194,33 @@ export const ProfileCoachTab: React.FC<{
                         data-coach="delete-hint"
                         style={{ marginTop: 8, fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}
                       >
-                        «Точно удалить» убирает только карточку: заметки, задачи и записи журнала этого атлета
-                        останутся. Если атлет уже входил в приложение, у него есть собственные профиль, дневники и планы
-                        — их удаляет отдельная кнопка «Удалить и его данные»
+                        {pickText(
+                          locale,
+                          '«Точно удалить» убирает только карточку: заметки, задачи и записи журнала этого атлета останутся. Если атлет уже входил в приложение, у него есть собственные профиль, дневники и планы — их удаляет отдельная кнопка «Удалить и его данные»',
+                          '“Yes, delete” removes only the card: notes, tasks and log entries of this athlete will stay. If the athlete has already opened the app, they have their own profile, diaries and plans — a separate “Delete with their data” button removes those',
+                        )}
                         {(() => {
                           const u = usageOf(a.id);
                           const rec = spaceDbRecords[a.id];
                           const parts: string[] = [];
                           if (typeof rec === 'number' && rec > 0) {
-                            parts.push(`${rec} ${plural(rec, 'запись', 'записи', 'записей')} в базе`);
+                            parts.push(
+                              pickText(
+                                locale,
+                                `${rec} ${plural(rec, 'запись', 'записи', 'записей')} в базе`,
+                                `${rec} ${pluralEn(rec, 'record', 'records')} in the database`,
+                              ),
+                            );
                           }
-                          if (u.bytes > 0) parts.push(`${fmtBytes(u.bytes)} настроек и планов`);
+                          if (u.bytes > 0) {
+                            parts.push(
+                              pickText(
+                                locale,
+                                `${fmtBytes(u.bytes)} настроек и планов`,
+                                `${fmtBytes(u.bytes, locale)} of settings and plans`,
+                              ),
+                            );
+                          }
                           return parts.length ? ` (${parts.join(' + ')})` : '';
                         })()}
                         .
@@ -3667,8 +4231,11 @@ export const ProfileCoachTab: React.FC<{
                         data-coach="delete-cloud-hint"
                         style={{ marginTop: 4, fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}
                       >
-                        «Удалить и его данные» уносит их и из облака: телефон атлета, подключённый по коду, потеряет к
-                        ним доступ. Если связи нет прямо сейчас, уборка произойдёт при следующей синхронизации.
+                        {pickText(
+                          locale,
+                          '«Удалить и его данные» уносит их и из облака: телефон атлета, подключённый по коду, потеряет к ним доступ. Если связи нет прямо сейчас, уборка произойдёт при следующей синхронизации.',
+                          "“Delete with their data” also removes it from the cloud: the athlete's phone connected by code will lose access. If there is no connection right now, cleanup will happen on the next sync.",
+                        )}
                       </div>
                     )}
                     {reportFor === a.id && (
@@ -3677,7 +4244,7 @@ export const ProfileCoachTab: React.FC<{
                         spaceId={athleteSpaceId(a.id)}
                         notes={filterCoachNotes(notes, { athleteId: a.id })}
                         coachLog={log.items.filter((e) => e.athleteId === a.id)}
-                        adherenceLine={adherence[a.id] ? adherenceLine(adherence[a.id]) : null}
+                        adherenceLine={adherence[a.id] ? adherenceLine(adherence[a.id], locale) : null}
                         onClose={() => setReportFor(null)}
                       />
                     )}
@@ -3691,11 +4258,18 @@ export const ProfileCoachTab: React.FC<{
           <div style={cardStyle} data-coach="programs">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 140 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>Мои программы</div>
+                <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{L('Мои программы')}</div>
                 <div style={{ fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.45 }}>
                   {programs.items.length
-                    ? `${programs.items.length} из ${COACH_PROGRAMS_MAX} · выдача заменяет программу атлета`
-                    : 'Снимите программу с атлета и выдайте её другому — без повторной сборки блока.'}
+                    ? pickText(
+                        locale,
+                        `${programs.items.length} из ${COACH_PROGRAMS_MAX} · выдача заменяет программу атлета`,
+                        `${programs.items.length} of ${COACH_PROGRAMS_MAX} · issuing replaces the athlete's program`,
+                      )
+                    : L(
+                        'Снимите программу с атлета и выдайте её другому — без повторной сборки блока.',
+                        'Take a program from an athlete and issue it to another — without rebuilding the block.',
+                      )}
                 </div>
               </div>
               <button
@@ -3709,9 +4283,12 @@ export const ProfileCoachTab: React.FC<{
                   cursor: programFileBusy ? 'default' : 'pointer',
                   opacity: programFileBusy ? 0.6 : 1,
                 }}
-                title="Добавить программу из файла в «Мои программы» (атлета не трогает)"
+                title={L(
+                  'Добавить программу из файла в «Мои программы» (атлета не трогает)',
+                  'Add a program from a file to “My programs” (does not touch any athlete)',
+                )}
               >
-                {programFileBusy ? 'Читаем…' : 'Из файла'}
+                {programFileBusy ? L('Читаем…') : L('Из файла')}
               </button>
               <input
                 ref={programImportInputRef}
@@ -3753,7 +4330,7 @@ export const ProfileCoachTab: React.FC<{
             {programs.items.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
                 {programs.items.map((t) => {
-                  const d = describeProgramBundle(t.bundle);
+                  const d = describeProgramBundle(t.bundle, locale);
                   return (
                     <div
                       key={t.id}
@@ -3771,7 +4348,7 @@ export const ProfileCoachTab: React.FC<{
                             autoFocus
                             value={renameValue}
                             onChange={(e) => setRenameValue(e.target.value)}
-                            aria-label="Новое название программы"
+                            aria-label={L('Новое название программы', 'New program name')}
                             data-coach="program-rename-input"
                             style={{ ...inputStyle, flex: '1 1 160px' }}
                           />
@@ -3781,7 +4358,7 @@ export const ProfileCoachTab: React.FC<{
                             onClick={() => saveProgramRename(t.id)}
                             style={{ ...btn('primary'), fontSize: 12 }}
                           >
-                            Сохранить
+                            {L('Сохранить')}
                           </button>
                           <button
                             type="button"
@@ -3792,19 +4369,30 @@ export const ProfileCoachTab: React.FC<{
                             }}
                             style={{ ...btn('ghost'), fontSize: 12 }}
                           >
-                            Отмена
+                            {L('Отмена')}
                           </button>
                         </div>
                       ) : (
                         <>
                           <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>{t.name}</div>
                           <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 3, lineHeight: 1.45 }}>
-                            {d.keys} {plural(d.keys, 'план', 'плана', 'планов')} · {d.parts.slice(0, 3).join(', ')}
+                            {pickText(
+                              locale,
+                              `${d.keys} ${plural(d.keys, 'план', 'плана', 'планов')} · `,
+                              `${d.keys} ${pluralEn(d.keys, 'plan', 'plans')} · `,
+                            )}
+                            {d.parts.slice(0, 3).join(', ')}
                             {d.parts.length > 3 ? ` +${d.parts.length - 3}` : ''}
                             {t.issuedCount > 0
-                              ? ` · выдана ${t.issuedCount} ${plural(t.issuedCount, 'раз', 'раза', 'раз')}`
-                              : ' · ещё не выдавалась'}
-                            {t.sourceLabel ? ` · снята с «${t.sourceLabel}»` : ''}
+                              ? pickText(
+                                  locale,
+                                  ` · выдана ${t.issuedCount} ${plural(t.issuedCount, 'раз', 'раза', 'раз')}`,
+                                  ` · issued ${t.issuedCount} ${pluralEn(t.issuedCount, 'time', 'times')}`,
+                                )
+                              : L(' · ещё не выдавалась', ' · not issued yet')}
+                            {t.sourceLabel
+                              ? pickText(locale, ` · снята с «${t.sourceLabel}»`, ` · taken from “${t.sourceLabel}”`)
+                              : ''}
                           </div>
                           <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                             <button
@@ -3813,7 +4401,7 @@ export const ProfileCoachTab: React.FC<{
                               onClick={() => startIssueTemplate(t)}
                               style={{ ...btn('primary'), fontSize: 12 }}
                             >
-                              Выдать
+                              {L('Выдать')}
                             </button>
                             <button
                               type="button"
@@ -3825,16 +4413,19 @@ export const ProfileCoachTab: React.FC<{
                               }}
                               style={{ ...btn('ghost'), fontSize: 12 }}
                             >
-                              Переименовать
+                              {L('Переименовать')}
                             </button>
                             <button
                               type="button"
                               data-coach="program-export"
                               onClick={() => void exportProgramFile(t)}
                               style={{ ...btn('ghost'), fontSize: 12 }}
-                              title="Сохранить программу файлом — для передачи или бэкапа"
+                              title={L(
+                                'Сохранить программу файлом — для передачи или бэкапа',
+                                'Save the program as a file — for sharing or backup',
+                              )}
                             >
-                              Файл
+                              {L('Файл')}
                             </button>
                             {confirmProgramDelete === t.id ? (
                               <>
@@ -3844,7 +4435,7 @@ export const ProfileCoachTab: React.FC<{
                                   onClick={() => deleteProgram(t.id)}
                                   style={{ ...btn('danger'), fontSize: 12 }}
                                 >
-                                  Точно удалить
+                                  {L('Точно удалить')}
                                 </button>
                                 <button
                                   type="button"
@@ -3852,7 +4443,7 @@ export const ProfileCoachTab: React.FC<{
                                   onClick={() => setConfirmProgramDelete(null)}
                                   style={{ ...btn('ghost'), fontSize: 12 }}
                                 >
-                                  Оставить
+                                  {L('Оставить')}
                                 </button>
                               </>
                             ) : (
@@ -3862,7 +4453,7 @@ export const ProfileCoachTab: React.FC<{
                                 onClick={() => setConfirmProgramDelete(t.id)}
                                 style={{ ...btn('ghost'), fontSize: 12 }}
                               >
-                                Удалить
+                                {L('Удалить')}
                               </button>
                             )}
                           </div>
@@ -3885,13 +4476,18 @@ export const ProfileCoachTab: React.FC<{
                   border: `1px solid ${withAlpha(ACCENT, '40')}`,
                 }}
               >
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>Выдать: {issue.title}</div>
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>
+                  {pickText(locale, `Выдать: ${issue.title}`, `Issue: ${issue.title}`)}
+                </div>
                 <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 4, lineHeight: 1.45 }}>
-                  Отметьте, кому. Программа заменит текущую; дневники, вес, анализы и фото не тронем.
+                  {L(
+                    'Отметьте, кому. Программа заменит текущую; дневники, вес, анализы и фото не тронем.',
+                    'Select recipients. The program will replace the current one; diaries, weight, labs and photos are untouched.',
+                  )}
                 </div>
                 {state.athletes.length === 0 ? (
                   <div data-coach="issue-empty" style={{ fontSize: 12, color: colors.textMuted, marginTop: 8 }}>
-                    Сначала добавьте атлета выше.
+                    {L('Сначала добавьте атлета выше.')}
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 8 }}>
@@ -3901,11 +4497,15 @@ export const ProfileCoachTab: React.FC<{
                         checked={issuePick.has(a.id)}
                         onChange={() => toggleIssuePick(a.id)}
                         coachHook="issue-athlete"
-                        ariaLabel={`Выбрать атлета ${a.name}`}
+                        ariaLabel={pickText(locale, `Выбрать атлета ${a.name}`, `Select athlete ${a.name}`)}
                         accent={ACCENT}
                         extraData={{ 'data-athlete-id': a.id }}
                         style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12.5 }}
-                        trailing={<span style={{ fontSize: 10.5, color: colors.textMuted }}>заменит текущую</span>}
+                        trailing={
+                          <span style={{ fontSize: 10.5, color: colors.textMuted }}>
+                            {L('заменит текущую', 'replaces current')}
+                          </span>
+                        }
                       >
                         {a.name}
                       </PlannerCheckButton>
@@ -3921,7 +4521,11 @@ export const ProfileCoachTab: React.FC<{
                       onClick={() => setIssueConfirm(true)}
                       style={{ ...btn('primary'), fontSize: 12, opacity: issuePick.size ? 1 : 0.5 }}
                     >
-                      Выдать выбранным ({issuePick.size})
+                      {pickText(
+                        locale,
+                        `Выдать выбранным (${issuePick.size})`,
+                        `Issue to selected (${issuePick.size})`,
+                      )}
                     </button>
                     <button
                       type="button"
@@ -3932,7 +4536,7 @@ export const ProfileCoachTab: React.FC<{
                       }}
                       style={{ ...btn('ghost'), fontSize: 12 }}
                     >
-                      Закрыть
+                      {L('Закрыть')}
                     </button>
                   </div>
                 ) : (
@@ -3942,8 +4546,11 @@ export const ProfileCoachTab: React.FC<{
                       role="alert"
                       style={{ marginTop: 10, fontSize: 11.5, color: colors.warning, lineHeight: 1.45 }}
                     >
-                      Точно заменить программу у выбранных ({issuePick.size})? Отменить это будет нельзя — старую
-                      программу придётся собирать заново.
+                      {pickText(
+                        locale,
+                        `Точно заменить программу у выбранных (${issuePick.size})? Отменить это будет нельзя — старую программу придётся собирать заново.`,
+                        `Replace the program for the selected (${issuePick.size})? This cannot be undone — the old program will have to be rebuilt.`,
+                      )}
                     </div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                       <button
@@ -3952,7 +4559,7 @@ export const ProfileCoachTab: React.FC<{
                         onClick={doIssue}
                         style={{ ...btn('danger'), fontSize: 12 }}
                       >
-                        Заменить и выдать
+                        {L('Заменить и выдать')}
                       </button>
                       <button
                         type="button"
@@ -3960,7 +4567,7 @@ export const ProfileCoachTab: React.FC<{
                         onClick={() => setIssueConfirm(false)}
                         style={{ ...btn('ghost'), fontSize: 12 }}
                       >
-                        Отмена
+                        {L('Отмена')}
                       </button>
                     </div>
                   </>
@@ -3995,15 +4602,23 @@ export const ProfileCoachTab: React.FC<{
                 <span aria-hidden="true" style={{ display: 'inline-flex', color: '#fbbf24' }}>
                   <NativeIcon name="alertTriangle" size={14} />
                 </span>
-                Данные без карточки
+                {L('Данные без карточки')}
               </div>
               <div
                 data-coach="orphans-hint"
                 style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 6, lineHeight: 1.5 }}
               >
-                Карточку удалили, а данные остались на устройстве — так и задумано, стереть их случайно нельзя. Но если
-                добавить атлета с тем же именем заново, это будет <strong>новое</strong> пространство: старые дневники и
-                анализы останутся здесь.
+                {pickText(
+                  locale,
+                  'Карточку удалили, а данные остались на устройстве — так и задумано, стереть их случайно нельзя. Но если добавить атлета с тем же именем заново, это будет ',
+                  'The card was deleted, but the data stayed on the device — that is by design, it cannot be erased by accident. But if you add an athlete with the same name again, it will be a ',
+                )}
+                <strong>{pickText(locale, 'новое', 'new')}</strong>
+                {pickText(
+                  locale,
+                  ' пространство: старые дневники и анализы останутся здесь.',
+                  ' space: old diaries and labs will stay here.',
+                )}
               </div>
               {orphanSpaces.map((s) => {
                 const u = usage.get(s.id) ?? { keys: 0, bytes: 0 };
@@ -4027,8 +4642,19 @@ export const ProfileCoachTab: React.FC<{
                       data-coach="orphan-facts"
                       style={{ fontSize: 10.5, color: colors.textMuted, marginTop: 4, lineHeight: 1.45 }}
                     >
-                      {u.keys > 0 ? 'свои данные: есть' : 'ключей в настройках нет — записи могли быть только в базе'}
-                      {s.lastOpenedAt ? ` · открывался ${fmtShort(s.lastOpenedAt.slice(0, 10))}` : ''}
+                      {u.keys > 0
+                        ? pickText(locale, 'свои данные: есть', 'own data: yes')
+                        : L(
+                            'ключей в настройках нет — записи могли быть только в базе',
+                            'no settings keys — records could only be in the database',
+                          )}
+                      {s.lastOpenedAt
+                        ? pickText(
+                            locale,
+                            ` · открывался ${fmtShort(s.lastOpenedAt.slice(0, 10), locale)}`,
+                            ` · last opened ${fmtShort(s.lastOpenedAt.slice(0, 10), locale)}`,
+                          )
+                        : ''}
                     </div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                       <button
@@ -4037,7 +4663,7 @@ export const ProfileCoachTab: React.FC<{
                         onClick={() => openOrphanSpace(s.id)}
                         style={{ ...btn('ghost'), fontSize: 12 }}
                       >
-                        Открыть данные
+                        {L('Открыть данные')}
                       </button>
                       <button
                         type="button"
@@ -4045,7 +4671,7 @@ export const ProfileCoachTab: React.FC<{
                         onClick={() => setConfirmOrphanId(confirmOrphanId === s.id ? null : s.id)}
                         style={{ ...btn('danger'), fontSize: 12 }}
                       >
-                        Удалить данные
+                        {L('Удалить данные')}
                       </button>
                       {confirmOrphanId === s.id && (
                         <>
@@ -4055,7 +4681,7 @@ export const ProfileCoachTab: React.FC<{
                             onClick={() => deleteOrphanData(s.id)}
                             style={{ ...btn('danger'), fontSize: 12 }}
                           >
-                            Удалить навсегда
+                            {L('Удалить навсегда')}
                           </button>
                           <button
                             type="button"
@@ -4063,7 +4689,7 @@ export const ProfileCoachTab: React.FC<{
                             onClick={() => setConfirmOrphanId(null)}
                             style={{ ...btn('ghost'), fontSize: 12 }}
                           >
-                            Оставить
+                            {L('Оставить')}
                           </button>
                         </>
                       )}
@@ -4090,15 +4716,16 @@ export const ProfileCoachTab: React.FC<{
                 <span aria-hidden="true" style={{ display: 'inline-flex', color: colors.textMuted }}>
                   <NativeIcon name="search" size={14} />
                 </span>
-                Базы на диске
+                {L('Базы на диске')}
               </div>
               <div
                 data-coach="disk-scan-hint"
                 style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 6, lineHeight: 1.5 }}
               >
-                Проверка, нет ли на устройстве базы дневников и анализов, которая не привязана ни к одной карточке.
-                Такое могло остаться после старых версий приложения — и тогда чужие данные лежат на телефоне, но нигде
-                не видны.
+                {L(
+                  'Проверка, нет ли на устройстве базы дневников и анализов, которая не привязана ни к одной карточке. Такое могло остаться после старых версий приложения — и тогда чужие данные лежат на телефоне, но нигде не видны.',
+                  'Checks whether the device has a diaries and labs database not tied to any card. This could remain from older app versions — and then someone else’s data sits on the phone but is not visible anywhere.',
+                )}
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                 <button
@@ -4108,7 +4735,7 @@ export const ProfileCoachTab: React.FC<{
                   disabled={scanBusy}
                   style={{ ...btn('ghost'), fontSize: 12, opacity: scanBusy ? 0.6 : 1 }}
                 >
-                  {scanBusy ? 'Проверяем…' : diskScan ? 'Проверить снова' : 'Проверить базы'}
+                  {scanBusy ? L('Проверяем…') : diskScan ? L('Проверить снова') : L('Проверить базы')}
                 </button>
               </div>
               {diskScan?.unavailable && (
@@ -4116,7 +4743,10 @@ export const ProfileCoachTab: React.FC<{
                   data-coach="disk-scan-unavailable"
                   style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 8, lineHeight: 1.5 }}
                 >
-                  Устройство не даёт список баз — проверить здесь нельзя. Это не значит, что лишних баз нет.
+                  {L(
+                    'Устройство не даёт список баз — проверить здесь нельзя. Это не значит, что лишних баз нет.',
+                    'The device does not provide a database list — cannot check here. This does not mean there are no extra databases.',
+                  )}
                 </div>
               )}
               {diskScan && !diskScan.unavailable && dbOnlySpaces.length === 0 && (
@@ -4124,7 +4754,10 @@ export const ProfileCoachTab: React.FC<{
                   data-coach="disk-scan-clean"
                   style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 8, lineHeight: 1.5 }}
                 >
-                  Баз без карточки нет — всё, что лежит на диске, привязано к людям в списке.
+                  {L(
+                    'Баз без карточки нет — всё, что лежит на диске, привязано к людям в списке.',
+                    'No databases without a card — everything on disk is tied to people in the list.',
+                  )}
                 </div>
               )}
               {dbOnlySpaces.map((id) => (
@@ -4142,7 +4775,7 @@ export const ProfileCoachTab: React.FC<{
                 >
                   <div style={{ fontSize: 12.5, fontWeight: 700, color: '#fff', wordBreak: 'break-all' }}>{id}</div>
                   <div style={{ fontSize: 10.5, color: colors.textMuted, marginTop: 4, lineHeight: 1.45 }}>
-                    база есть, записи в реестре нет
+                    {L('база есть, записи в реестре нет', 'database exists, no registry entry')}
                   </div>
                   <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                     <button
@@ -4151,7 +4784,7 @@ export const ProfileCoachTab: React.FC<{
                       onClick={() => setConfirmOrphanId(confirmOrphanId === id ? null : id)}
                       style={{ ...btn('danger'), fontSize: 12 }}
                     >
-                      Удалить данные
+                      {L('Удалить данные')}
                     </button>
                     {confirmOrphanId === id && (
                       <>
@@ -4161,7 +4794,7 @@ export const ProfileCoachTab: React.FC<{
                           onClick={() => deleteOrphanData(id)}
                           style={{ ...btn('danger'), fontSize: 12 }}
                         >
-                          Удалить навсегда
+                          {L('Удалить навсегда')}
                         </button>
                         <button
                           type="button"
@@ -4169,7 +4802,7 @@ export const ProfileCoachTab: React.FC<{
                           onClick={() => setConfirmOrphanId(null)}
                           style={{ ...btn('ghost'), fontSize: 12 }}
                         >
-                          Оставить
+                          {L('Оставить')}
                         </button>
                       </>
                     )}
@@ -4195,15 +4828,17 @@ export const ProfileCoachTab: React.FC<{
                 <span aria-hidden="true" style={{ display: 'inline-flex', color: colors.danger }}>
                   <NativeIcon name="alertTriangle" size={14} />
                 </span>
-                Забыть всех атлетов
+                {L('Забыть всех атлетов')}
               </div>
               {showForgetDone ? (
                 <div
                   data-coach="forget-all-done"
                   style={{ fontSize: 12, color: colors.textMuted, marginTop: 6, lineHeight: 1.5 }}
                 >
-                  Данные атлетов удалены: пространства, базы, карточки, заметки, задачи, журнал и библиотеки программ и
-                  назначений. Ваши собственные данные на месте.
+                  {L(
+                    'Данные атлетов удалены: пространства, базы, карточки, заметки, задачи, журнал и библиотеки программ и назначений. Ваши собственные данные на месте.',
+                    'Athlete data deleted: spaces, databases, cards, notes, tasks, the log and the program and assignment libraries. Your own data is in place.',
+                  )}
                 </div>
               ) : (
                 <>
@@ -4211,10 +4846,11 @@ export const ProfileCoachTab: React.FC<{
                     data-coach="forget-all-hint"
                     style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 6, lineHeight: 1.5 }}
                   >
-                    Удалит данные атлетов ({athleteSpaces.length}{' '}
-                    {plural(athleteSpaces.length, 'пространство', 'пространства', 'пространств')}: профили, дневники,
-                    планы, анализы, фото веса) вместе с карточками, заметками, задачами, журналом и библиотеками
-                    программ и назначений. Ваши собственные данные останутся. Отменить это нельзя.
+                    {pickText(
+                      locale,
+                      `Удалит данные атлетов (${athleteSpaces.length} ${plural(athleteSpaces.length, 'пространство', 'пространства', 'пространств')}: профили, дневники, планы, анализы, фото веса) вместе с карточками, заметками, задачами, журналом и библиотеками программ и назначений. Ваши собственные данные останутся. Отменить это нельзя.`,
+                      `Deletes athlete data (${athleteSpaces.length} ${pluralEn(athleteSpaces.length, 'space', 'spaces')}: profiles, diaries, plans, labs, weight photos) along with cards, notes, tasks, the log and the program and assignment libraries. Your own data will stay. This cannot be undone.`,
+                    )}
                   </div>
                   <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                     <button
@@ -4224,7 +4860,11 @@ export const ProfileCoachTab: React.FC<{
                       disabled={forgetBusy}
                       style={{ ...btn('danger'), fontSize: 12, opacity: forgetBusy ? 0.6 : 1 }}
                     >
-                      {forgetBusy ? 'Удаляем…' : confirmForgetAll ? 'Точно забыть всех' : 'Забыть всех атлетов'}
+                      {forgetBusy
+                        ? L('Удаляем…')
+                        : confirmForgetAll
+                          ? L('Точно забыть всех')
+                          : L('Забыть всех атлетов')}
                     </button>
                     {confirmForgetAll && !forgetBusy && (
                       <button
@@ -4233,7 +4873,7 @@ export const ProfileCoachTab: React.FC<{
                         onClick={() => setConfirmForgetAll(false)}
                         style={{ ...btn('ghost'), fontSize: 12 }}
                       >
-                        Оставить
+                        {L('Оставить')}
                       </button>
                     )}
                   </div>
@@ -4256,14 +4896,11 @@ export const ProfileCoachTab: React.FC<{
             data-coach="boundary"
             style={{ fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.55, padding: '0 4px' }}
           >
-            «Войти в его данные» переключает всё приложение в профиль этого атлета: у него свои профиль, дневники,
-            планы, анализы и даже недописанные черновики — отдельное хранилище и отдельная база IndexedDB. Пока открыты
-            данные атлета, сверху висит полоса с кнопкой возврата: это не украшение, а защита от правки чужого профиля
-            по ошибке. Заметки, задачи и журнал тренера остаются общими для всех атлетов — как и сама вкладка: пока
-            телефон в данных атлета, её видит тот, кто держит телефон, поэтому передавайте его, вернувшись к своим
-            данным. Атлет может открыть свои данные и на своём телефоне — по коду из карточки «Телефон атлета»: он
-            увидит только своё пространство, а ваши заметки, журнал и других людей — нет. Отдельных аккаунтов
-            по-прежнему нет: код открывает одно пространство в вашей синхронизации.
+            {pickText(
+              locale,
+              '«Войти в его данные» переключает всё приложение в профиль этого атлета: у него свои профиль, дневники, планы, анализы и даже недописанные черновики — отдельное хранилище и отдельная база IndexedDB. Пока открыты данные атлета, сверху висит полоса с кнопкой возврата: это не украшение, а защита от правки чужого профиля по ошибке. Заметки, задачи и журнал тренера остаются общими для всех атлетов — как и сама вкладка: пока телефон в данных атлета, её видит тот, кто держит телефон, поэтому передавайте его, вернувшись к своим данным. Атлет может открыть свои данные и на своём телефоне — по коду из карточки «Телефон атлета»: он увидит только своё пространство, а ваши заметки, журнал и других людей — нет. Отдельных аккаунтов по-прежнему нет: код открывает одно пространство в вашей синхронизации.',
+              '“Enter their data” switches the whole app to this athlete’s profile: they have their own profile, diaries, plans, labs and even unfinished drafts — a separate storage and a separate IndexedDB database. While athlete data is open, a bar with a back button stays on top: it is not decoration, but protection against accidentally editing someone else’s profile. Coach notes, tasks and the coach log remain shared across all athletes — as does this tab itself: while the phone is in athlete data, anyone holding the phone sees it, so hand it over after returning to your own data. An athlete can open their data on their own phone using the code from the “Athlete phone” card: they will see only their own space, not your notes, log or other people. Separate accounts still do not exist: the code opens one space in your sync.',
+            )}
           </div>
         </>
       )}

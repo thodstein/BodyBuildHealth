@@ -52,6 +52,8 @@ import {
 } from '../../../core/notifications';
 import { PlannerSelect } from './planner-controls';
 import { buildPlannerExportJson, buildPlannerIcs, mergePlannerImport, parsePlannerImport } from './planner-export';
+import { formatProfileDate, localeTag, pick, useLocale, type Locale } from './profile-i18n';
+import { getLocale } from '../../../data/interactions-labels';
 import {
   COACH_MONTH_LABELS,
   COACH_PLANNER_MAX,
@@ -69,6 +71,7 @@ import {
   COACH_TASK_DURATION_MAX,
   COACH_TASK_DURATION_MIN,
   COACH_TASK_DURATION_STEP,
+  COACH_TASK_LIST_LABELS,
   COACH_TASK_LISTS,
   COACH_TASK_NOTE_MAX,
   COACH_TASK_TITLE_MAX,
@@ -97,6 +100,7 @@ import {
   coachTaskPriority,
   coachTaskReminders,
   coachTaskRepeat,
+  coachTaskRepeatDays,
   COACH_TASK_REMINDERS_MAX,
   coachTaskSeriesIds,
   coachTaskSubtasks,
@@ -196,6 +200,389 @@ const PRIORITY_COLOR: Record<CoachTaskPriority, string> = {
   medium: '#f59e0b',
   high: '#ef4444',
 };
+
+const WEEKDAY_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+const MONTH_EN = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
+const PRIORITY_EN: Record<CoachTaskPriority, string> = {
+  none: 'Normal',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+};
+
+const REPEAT_EN: Record<CoachRepeat, string> = {
+  none: 'Once',
+  daily: 'Every day',
+  eod: 'Every other day',
+  weekdays: 'Days of week',
+  weekly: 'Every week',
+  biweekly: 'Every 2 weeks',
+  monthly: 'Every month',
+  yearly: 'Every year',
+  custom: 'Custom interval',
+};
+
+const TASK_LIST_EN: Record<'inbox' | 'training' | 'health' | 'work' | 'personal', string> = {
+  inbox: 'Inbox',
+  training: 'Training',
+  health: 'Health',
+  work: 'Work',
+  personal: 'Personal',
+};
+
+const SMART_EN: Record<CoachSmartListId, { label: string; hint: string }> = {
+  all: { label: 'All', hint: 'All planner tasks' },
+  today: { label: 'Today', hint: 'Tasks for today' },
+  tomorrow: { label: 'Tomorrow', hint: 'Tasks for tomorrow' },
+  next7: { label: '7 days', hint: 'Today and the next 6 days' },
+  overdue: { label: 'Overdue', hint: 'Open tasks before today' },
+  inbox: { label: 'Inbox', hint: 'Tasks without their own list' },
+  done: { label: 'Done', hint: 'Completed tasks' },
+};
+
+const QUADRANT_EN = {
+  do: { label: 'Do now', hint: 'Important and urgent' },
+  plan: { label: 'Plan', hint: 'Important, not urgent' },
+  delegate: { label: 'Delegate', hint: 'Urgent, not important' },
+  drop: { label: 'Drop', hint: 'Not important, not urgent' },
+} as const;
+
+const SOURCE_EN: Record<AgendaSourceId, { label: string; short: string; hint: string }> = {
+  training: {
+    label: 'Training',
+    short: 'Train.',
+    hint: 'Days from the training schedule and exercises from the active plan (“Training”).',
+  },
+  cardio: {
+    label: 'Cardio',
+    short: 'Cardio',
+    hint: 'Planned cardio sessions of the active cycle (“Training” → Cardio).',
+  },
+  injections: { label: 'Injections', short: 'Inject.', hint: 'Weekly injection schedule from the injection diary.' },
+  supplements: {
+    label: 'Supplements',
+    short: 'Supps',
+    hint: 'Intake slots (morning/day/evening) from the supplement plan, timed by meals.',
+  },
+  lifestyle: {
+    label: 'Lifestyle',
+    short: 'Lifestyle',
+    hint: 'Water, steps, smoking/alcohol cessation from the support plan — separate from supplements.',
+  },
+  meals: { label: 'Meals', short: 'Meals', hint: 'Active diet menu by each meal time.' },
+  food_shop: {
+    label: 'Food shopping',
+    short: 'Food',
+    hint: 'Shopping for the active diet cycle (start of each cycle).',
+  },
+  supp_shop: {
+    label: 'Supplement shopping',
+    short: 'Buy supps',
+    hint: 'Items from the supplement basket — reminder for the next Monday.',
+  },
+  pharma_shop: {
+    label: 'Pharma / shopping',
+    short: 'Pharma',
+    hint: 'Items from the pharma basket, cycle start date and preparation.',
+  },
+  labs: {
+    label: 'Labs',
+    short: 'Labs',
+    hint: 'Lab checkpoints from the cycle start date (phase from profile).',
+  },
+  weigh: {
+    label: 'Weigh-in',
+    short: 'Weight',
+    hint: 'Enabled weigh-in reminder; actual value comes from the weight diary.',
+  },
+  habits: {
+    label: 'Habits',
+    short: 'Habits',
+    hint: 'Daily habits from the habit tracker (water, steps, sleep, etc.).',
+  },
+};
+
+/**
+ * EN-словарь локальных строк планёра (RU-ключ → EN). RU остаётся дефолтом:
+ * отсутствие ключа возвращает исходную RU-строку.
+ */
+const LOCAL_EN: Record<string, string> = {
+  // группировка/сортировка/виды
+  'Без групп': 'No groups',
+  'По списку': 'By list',
+  'По приоритету': 'By priority',
+  'По тегу': 'By tag',
+  'По дате': 'By date',
+  Умная: 'Smart',
+  'По созданию': 'By created',
+  'По изменению': 'By updated',
+  'По названию': 'By title',
+  'Ручной порядок': 'Manual order',
+  Список: 'List',
+  Неделя: 'Week',
+  Канбан: 'Kanban',
+  Матрица: 'Matrix',
+  'Без тегов': 'No tags',
+  Все: 'All',
+
+  // действия
+  Сохранить: 'Save',
+  Отмена: 'Cancel',
+  Удалить: 'Delete',
+  Вернуть: 'Restore',
+  Обновить: 'Refresh',
+  'Включить всё': 'Enable all',
+  'Сбросить фильтры': 'Reset filters',
+  'Сбросить поиск': 'Clear search',
+  'Сбросить теги': 'Clear tags',
+  Сегодня: 'Today',
+  Завтра: 'Tomorrow',
+  'Точно?': 'Sure?',
+  'Экспорт JSON': 'Export JSON',
+  'Экспорт ICS': 'Export ICS',
+  'Импорт из файла (JSON/ICS)': 'Import from file (JSON/ICS)',
+  'Добавить в планёр': 'Add to planner',
+  'Скрыть сделанные': 'Hide completed',
+  'Показать сделанные': 'Show completed',
+  Закрыть: 'Close',
+  Дублировать: 'Duplicate',
+  Закрепить: 'Pin',
+  Открепить: 'Unpin',
+  'Скрыть списки': 'Hide lists',
+  'Добавить список': 'Add list',
+  'Сохранить фильтр': 'Save filter',
+  'Снять напоминание': 'Clear reminder',
+  'Сбросить отложенное': 'Clear snooze',
+  'До утра (09:00)': 'Until morning (09:00)',
+  '+1 час': '+1 hour',
+  '+3 часа': '+3 hours',
+  '+1 день': '+1 day',
+  '+3 дня': '+3 days',
+
+  // шапка/календарь
+  'свои задачи': 'your tasks',
+  '3+ задач': '3+ tasks',
+  'из приложения': 'from the app',
+  'Предыдущий месяц': 'Previous month',
+  'Следующий месяц': 'Next month',
+  'Скачать все задачи планёра файлом JSON (для переноса или резервной копии)':
+    'Download all planner tasks as a JSON file (for transfer or backup)',
+  'Скачать задачи календарём .ics (iPhone/Android/Google Calendar)':
+    'Download tasks as an .ics calendar (iPhone/Android/Google Calendar)',
+  'Импортировать задачи из файла JSON или ICS (экспорт планёра или календарь)':
+    'Import tasks from a JSON or ICS file (planner export or calendar)',
+  'Подтверждение импорта задач': 'Confirm task import',
+
+  // умные списки/фильтры
+  'Умные списки': 'Smart lists',
+  День: 'Day',
+  '«День» — задачи выбранной даты. Умный список показывает задачи по всем дням; клик по дате в календаре возвращает день.':
+    '“Day” shows tasks of the selected date. A smart list shows tasks across all days; clicking a date in the calendar returns to the day.',
+  'Мои списки и проекты': 'My lists and projects',
+  'Пользовательские списки': 'Custom lists',
+  'Свои списки/проекты для задач. Встроенные списки остаются всегда; при удалении своего задачи переносятся во «Входящие».':
+    'Custom lists/projects for tasks. Built-in lists always remain; deleting a custom list moves its tasks to “Inbox”.',
+  'Новый список: проект, курс, поездка…': 'New list: project, cycle, trip…',
+  'Название нового списка': 'New list name',
+  'Своих списков ещё нет. Создайте первый — он появится в фильтре, карточке задачи, канбане и быстром вводе.':
+    'No custom lists yet. Create the first one — it will appear in the filter, task card, kanban and quick add.',
+  'Атлет:': 'Athlete:',
+  'Фильтр задач по атлету': 'Filter tasks by athlete',
+  'Все атлеты': 'All athletes',
+  'Без атлета': 'No athlete',
+  'В этом дне задач с таким тегом нет': 'No tasks with this tag in this day',
+  'Фильтр по приоритету': 'Filter by priority',
+  'Любой приоритет': 'Any priority',
+  'Название фильтра': 'Filter name',
+  'Поиск по задачам, заметкам, тегам': 'Search tasks, notes, tags',
+  'Поиск по задачам': 'Search tasks',
+  'Поиск идёт по всем дням — выбранный день не ограничивает выдачу.':
+    'Search runs across all days — the selected day does not limit results.',
+  'Фильтры включены': 'Filters are active',
+  'Вид задач': 'Task view',
+  'Группировка задач': 'Group tasks',
+  'Сортировка задач': 'Sort tasks',
+  'В «Сделано» скрывать нечего — это и есть сделанные задачи.':
+    'In “Done” there is nothing to hide — these are the completed tasks.',
+  'Этот фильтр сейчас применён': 'This filter is applied',
+  'Применить фильтр': 'Apply filter',
+  'Скрыто фильтрами': 'Hidden by filters',
+
+  // источники
+  'Подтягивать в планёр': 'Pull into planner',
+  'События из разделов появляются в календаре сами и перечитываются при возврате на вкладку. Отмечаются они в своём разделе — планёр их не меняет.':
+    'Events from sections appear in the calendar automatically and refresh when you return to the tab. They are marked in their own section — the planner does not change them.',
+
+  // задачи/виды
+  'Поиск по всем дням': 'Search across all days',
+  'Скрыть сообщение о ненайденной задаче': 'Dismiss task-not-found message',
+  'Скрыть сообщение': 'Dismiss message',
+  'Скрыть сообщение об удалении': 'Dismiss delete message',
+  'Все задачи здесь уже сделаны — включите «Показать сделанные», чтобы их увидеть.':
+    'All tasks here are completed — turn on “Show completed” to see them.',
+  'В этом списке задач нет.': 'No tasks in this list.',
+  'Своих задач нет — ниже события из приложения.': 'No tasks of your own — app events are below.',
+  'На этот день задач нет.': 'No tasks for this day.',
+  'Нет задач в этом квадранте': 'No tasks in this quadrant',
+  'Под фильтры здесь задач нет': 'No tasks match the filters here',
+  'Время задачи': 'Task time',
+  'Время события': 'Event time',
+
+  // карточка задачи
+  'Задача · подробно': 'Task · details',
+  'Закрыть карточку задачи': 'Close task card',
+  Название: 'Title',
+  'Название задачи в карточке': 'Task title in card',
+  Заметка: 'Note',
+  'Заметка задачи': 'Task note',
+  'Дата задачи в карточке': 'Task date in card',
+  'Время задачи в карточке': 'Task time in card',
+  'Время напоминания задачи': 'Task reminder time',
+  'Время напоминания: уведомление ставится при включённых уведомлениях и разрешении':
+    'Reminder time: notification is scheduled when notifications are on and permitted',
+  '+ Напоминание': '+ Reminder',
+  'Приоритет задачи в карточке': 'Task priority in card',
+  'Список задачи в карточке': 'Task list in card',
+  'Атлет задачи в карточке': 'Task athlete in card',
+  'Повтор задачи в карточке': 'Task repeat in card',
+  'Длительность задачи': 'Task duration',
+  Длительность: 'Duration',
+  'Сначала укажите время': 'Set the time first',
+  Нет: 'None',
+  'Своя, мин': 'Custom, min',
+  'Своя длительность, мин': 'Custom duration, min',
+  'Дни недели повтора в карточке': 'Repeat weekdays in card',
+  каждые: 'every',
+  'дн.': 'days',
+  'Интервал повтора в карточке': 'Repeat interval in card',
+  'Что изменить': 'What to change',
+  'Область правки повторяющейся задачи': 'Edit scope for recurring task',
+  'Только это вхождение': 'This occurrence only',
+  'Вся серия': 'Entire series',
+  '→ Следующее вхождение': '→ Next occurrence',
+  'Теги: здоровье, зал': 'Tags: health, gym',
+  'Теги задачи': 'Task tags',
+  Подзадачи: 'Subtasks',
+  'Пока нет подзадач.': 'No subtasks yet.',
+  'Новая подзадача': 'New subtask',
+  'Добавить подзадачу': 'Add subtask',
+  'Порядок в дне:': 'Order in day:',
+  '↑ Выше': '↑ Up',
+  '↓ Ниже': '↓ Down',
+  'Отметить выполненной': 'Mark as done',
+  'Отметить невыполненной': 'Mark as not done',
+  Закреплено: 'Pinned',
+  'Открыть задачу': 'Open task',
+  'Открыть: заметка, теги, подзадачи': 'Open: note, tags, subtasks',
+  'Открепить задачу': 'Unpin task',
+  'Закрепить задачу': 'Pin task',
+  'Закрепить сверху дня': 'Pin to top of day',
+  'Перенести на следующий день': 'Move to next day',
+  'Перенести на завтра': 'Move to tomorrow',
+  'Отменить удаление задачи': 'Cancel task deletion',
+  'Удалить задачу': 'Delete task',
+  'Отложить напоминание': 'Snooze reminder',
+  'Отложенное напоминание': 'Snoozed reminder',
+  'Снять отложенное напоминание': 'Clear snoozed reminder',
+  'Сбросить отложенное напоминание': 'Reset snoozed reminder',
+  'Удалить только это вхождение': 'Delete this occurrence only',
+  'Удалить всю серию': 'Delete entire series',
+  'Это вхождение': 'This occurrence',
+  'Отметить подзадачу': 'Check subtask',
+  'Снять отметку подзадачи': 'Uncheck subtask',
+  'Удалить подзадачу': 'Delete subtask',
+
+  // пустое/ошибки/статусы
+  'Не хватило места в хранилище — изменение не сохранено. Освободите место и повторите.':
+    'Not enough storage — the change was not saved. Free up space and try again.',
+  'Напоминания задач выключены — отложить нельзя': 'Task reminders are off — cannot snooze',
+  'Напоминания задач управляются в режиме тренера — отложить здесь нельзя':
+    'Task reminders are managed in Coach mode — cannot snooze here',
+  'Не удалось снять устаревшие отложенные напоминания — освободите место в хранилище и повторите.':
+    'Could not clear stale snoozes — free up storage space and try again.',
+  'Время в формате ЧЧ:ММ — поправка не сохранена.': 'Time must be in HH:MM format — the change was not saved.',
+  'Задача не найдена — возможно, удалена': 'Task not found — it may have been deleted',
+  'Отложенное напоминание снято': 'Snooze cleared',
+  'Не удалось сохранить файл задач — попробуйте ещё раз.': 'Could not save the tasks file — try again.',
+  'Файл задач больше 2 МБ — импорт отменён. Выберите файл до 2 МБ.':
+    'Tasks file is larger than 2 MB — import cancelled. Choose a file up to 2 MB.',
+  'Не удалось прочитать файл задач.': 'Could not read the tasks file.',
+  'Такие задачи уже есть в планёре — добавлять нечего.': 'These tasks already exist in the planner — nothing to add.',
+  'Название фильтра пустое — напишите, как его узнать.': 'Filter name is empty — write a name to recognize it.',
+  'Слишком много фильтров — удалите один из старых.': 'Too many filters — delete one of the old ones.',
+
+  // голосовой ввод/быстрый ввод
+  'Голосовой ввод задачи': 'Voice task input',
+  'Остановить голосовой ввод задачи': 'Stop voice task input',
+  'Запуск голосового ввода задачи': 'Starting voice task input',
+  'Скажите задачу: «завтра в 18:30 тренировка» — текст попадёт в поле и разберётся':
+    'Say the task: “tomorrow at 18:30 workout” — the text will fill the field and be parsed',
+  'Голосовой ввод недоступен на этом устройстве': 'Voice input is unavailable on this device',
+  'Запрашиваю доступ к микрофону…': 'Requesting microphone access…',
+  'Слушаю… Скажите задачу — текст добавится в поле.': 'Listening… Say the task — the text will be added to the field.',
+  'Голосовой ввод здесь недоступен: распознавание речи не подключено. Напишите задачу текстом — NLP-разбор дат, времени, повторов и тегов работает и так.':
+    'Voice input is unavailable here: speech recognition is not connected. Type the task as text — date, time, repeat and tag parsing still works.',
+  'Голосовой ввод здесь недоступен: распознавание речи не подключено — нет системного движка и поддержки в браузере. Напишите задачу текстом.':
+    'Voice input is unavailable here: speech recognition is not connected — no system engine or browser support. Type the task as text.',
+  'Распознавание не запустилось за 30 секунд: микрофон не подтвердил запуск. Проверьте разрешение и нажмите ещё раз.':
+    'Recognition did not start within 30 seconds: the microphone did not confirm. Check permission and press again.',
+  'Название задачи': 'Task title',
+  'Приоритет задачи': 'Task priority',
+  'Список задачи': 'Task list',
+  'Повтор задачи': 'Task repeat',
+  'Дни недели повтора': 'Repeat weekdays',
+  'Интервал повтора в днях': 'Repeat interval in days',
+  'Атлет задачи': 'Task athlete',
+  '+ Задача': '+ Task',
+  'Следующее вхождение появится после закрытия этой задачи — планёр не создаёт будущие серии заранее.':
+    'The next occurrence appears after this task is completed — the planner does not create future series in advance.',
+
+  // статистика/просроченное
+  Статистика: 'Statistics',
+  'На сегодня': 'Today',
+  'Закрыто сегодня': 'Closed today',
+  Открыто: 'Open',
+  Просрочено: 'Overdue',
+  'Закрыто за 7 дней': 'Closed in 7 days',
+  Вовремя: 'On time',
+  'Перенести на сегодня (вручную)': 'Move to today (manually)',
+  'Задачи выбранного дня': 'Tasks of the selected day',
+  'Задачи выбранного дня (сейчас поиск идёт по всем дням)':
+    'Tasks of the selected day (search currently runs across all days)',
+  'Все задачи из файла уже есть в планёре — добавлять нечего.':
+    'All tasks from the file already exist in the planner — nothing to add.',
+  'Название задачи пустое — напишите, что нужно сделать.': 'Task title is empty — write what needs to be done.',
+  'Проверьте дату — такая не существует.': 'Check the date — it does not exist.',
+  'Это не файл календаря (.ics) — не найден BEGIN:VCALENDAR.':
+    'This is not a calendar file (.ics) — BEGIN:VCALENDAR not found.',
+  'В файле календаря нет событий (VEVENT/VTODO) для импорта.':
+    'The calendar file has no events (VEVENT/VTODO) to import.',
+  'В файле нет корректных задач: проверьте поля SUMMARY и DTSTART.':
+    'The file has no valid tasks: check the SUMMARY and DTSTART fields.',
+  'Это не JSON-файл задач — проверьте, что выбран экспорт планёра.':
+    'This is not a JSON tasks file — make sure you picked a planner export.',
+  'Файл не похож на экспорт задач планёра.': 'The file does not look like a planner tasks export.',
+  'В файле нет списка задач.': 'The file has no task list.',
+  'В файле нет задач для импорта.': 'The file has no tasks to import.',
+  'В файле нет корректных задач: проверьте поля id, title и date.':
+    'The file has no valid tasks: check the id, title and date fields.',
+};
+
+const Lx = (locale: Locale, ru: string, en?: string): string => pick(locale, ru, en ?? LOCAL_EN[ru] ?? ru);
 
 /** Подписи группировки и сортировки (TickTick: Group & Sort). */
 const GROUP_LABELS: Record<CoachGroupBy, string> = {
@@ -381,10 +768,24 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
         : 'rgba(255,255,255,0.05)',
 });
 
-const fmtHuman = (iso: string): string => {
+const fmtHuman = (iso: string, locale: Locale = 'ru'): string => {
   const d = new Date(`${iso}T00:00:00`);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' });
+  return d.toLocaleDateString(localeTag(locale), { weekday: 'short', day: 'numeric', month: 'long' });
+};
+
+/** Локализованная подпись даты: RU — как fmtCoachDateLabel, EN — через formatProfileDate. */
+const fmtDateLabel = (iso: string, todayIso: string, locale: Locale): string => {
+  if (locale === 'ru') return fmtCoachDateLabel(iso, todayIso);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const sameYear = iso.slice(0, 4) === todayIso.slice(0, 4);
+  return formatProfileDate(
+    iso,
+    locale,
+    sameYear
+      ? { weekday: 'short', day: 'numeric', month: 'short' }
+      : { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' },
+  );
 };
 
 const TASK_HM_RE = /^(\d{1,2}):(\d{2})$/;
@@ -423,6 +824,7 @@ export interface TaskTimeRange {
 export const taskTimeRange = (
   time: string | null | undefined,
   durationMin: number | null | undefined,
+  locale: Locale = 'ru',
 ): TaskTimeRange | null => {
   const start = normalizeCoachTime(time);
   const duration = normalizeCoachTaskDuration(durationMin);
@@ -432,7 +834,8 @@ export const taskTimeRange = (
   const crossesMidnight = total >= 24 * 60;
   const end = total % (24 * 60);
   const endHm = `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
-  return { text: `${start}–${endHm}${crossesMidnight ? ' +1д' : ''}`, crossesMidnight };
+  const nextDay = locale === 'en' ? ' +1d' : ' +1д';
+  return { text: `${start}–${endHm}${crossesMidnight ? nextDay : ''}`, crossesMidnight };
 };
 
 const localTaskReminderMs = (date: string, hm: TaskReminderHm): number | null => {
@@ -616,6 +1019,7 @@ const deletedChildFingerprint = (task: CoachTask): string => {
 const restoreDeletedSnapshot = (
   current: CoachPlannerStore,
   snapshot: DeletedSnapshot,
+  locale: Locale = 'ru',
 ): { ok: true; store: CoachPlannerStore } | { ok: false; keepSnapshot: boolean; message: string } => {
   const currentById = new Map(current.items.map((t) => [t.id, t]));
   const conflicts = snapshot.removed.filter((task) => currentById.has(task.id));
@@ -623,14 +1027,22 @@ const restoreDeletedSnapshot = (
     return {
       ok: false,
       keepSnapshot: false,
-      message: `Не удалось вернуть: задача «${conflicts[0].title}» с тем же id уже появилась в планёре.`,
+      message: pick(
+        locale,
+        `Не удалось вернуть: задача «${conflicts[0].title}» с тем же id уже появилась в планёре.`,
+        `Could not restore: a task “${conflicts[0].title}” with the same id already exists in the planner.`,
+      ),
     };
   }
   if (current.items.length + snapshot.removed.length > COACH_PLANNER_MAX) {
     return {
       ok: false,
       keepSnapshot: true,
-      message: `Не удалось вернуть: лимит ${COACH_PLANNER_MAX} задач — удалите старые и повторите.`,
+      message: pick(
+        locale,
+        `Не удалось вернуть: лимит ${COACH_PLANNER_MAX} задач — удалите старые и повторите.`,
+        `Could not restore: limit of ${COACH_PLANNER_MAX} tasks — delete old ones and try again.`,
+      ),
     };
   }
   const reattach = new Map<string, string>();
@@ -659,7 +1071,11 @@ const restoreDeletedSnapshot = (
       return {
         ok: false,
         keepSnapshot: false,
-        message: `Не удалось вернуть задачу «${task.title}»: конфликт id или данных.`,
+        message: pick(
+          locale,
+          `Не удалось вернуть задачу «${task.title}»: конфликт id или данных.`,
+          `Could not restore task “${task.title}”: id or data conflict.`,
+        ),
       };
     }
   }
@@ -670,6 +1086,8 @@ export const ProfilePlannerTab: React.FC<{
   initialAthleteId?: string;
   initialTask?: { date: string; id: string } | null;
 }> = ({ initialAthleteId, initialTask }) => {
+  const locale = useLocale();
+  const L = (ru: string, en?: string): string => Lx(locale, ru, en);
   // «Сегодня» обновляется таймером на ближайшую локальную полночь: приложение
   // может оставаться открытым через сутки, и дата входа не должна застывать.
   const [today, setToday] = useState<string>(() => localIsoDate());
@@ -831,7 +1249,13 @@ export const ProfilePlannerTab: React.FC<{
           if (!cleanup.ok) {
             setSnoozeNotice(STALE_SNOOZE_CLEANUP_FAIL);
             setError(STALE_SNOOZE_CLEANUP_FAIL);
-            toastStore.error(STALE_SNOOZE_CLEANUP_FAIL);
+            toastStore.error(
+              pick(
+                getLocale(),
+                STALE_SNOOZE_CLEANUP_FAIL,
+                LOCAL_EN[STALE_SNOOZE_CLEANUP_FAIL] ?? STALE_SNOOZE_CLEANUP_FAIL,
+              ),
+            );
           } else {
             setSnoozeNotice((prev) => (prev === STALE_SNOOZE_CLEANUP_FAIL ? null : prev));
           }
@@ -1073,7 +1497,73 @@ export const ProfilePlannerTab: React.FC<{
     weekAnchor,
   ]);
 
-  const nameOf = (id: string | null): string => (id ? (athletes.find((a) => a.id === id)?.name ?? 'атлет удалён') : '');
+  const weekdayLabels: readonly string[] = locale === 'en' ? WEEKDAY_EN : COACH_WEEKDAY_LABELS;
+  const localizedPriority = (p: CoachTaskPriority): string => pick(locale, COACH_PRIORITY_LABELS[p], PRIORITY_EN[p]);
+  const localizedRepeat = (r: CoachRepeat): string => pick(locale, COACH_REPEAT_LABELS[r], REPEAT_EN[r]);
+  const localizedSmartLabel = (id: CoachSmartListId): string =>
+    pick(locale, COACH_SMART_LISTS.find((s) => s.id === id)?.label ?? 'Все', SMART_EN[id].label);
+  const localizedSmartHint = (id: CoachSmartListId): string =>
+    pick(locale, COACH_SMART_LISTS.find((s) => s.id === id)?.hint ?? '', SMART_EN[id].hint);
+  const localizedListLabel = (id: CoachTaskList): string => {
+    const builtIn = (COACH_TASK_LISTS as readonly string[]).includes(id);
+    if (builtIn) {
+      return pick(
+        locale,
+        COACH_TASK_LIST_LABELS[id as keyof typeof COACH_TASK_LIST_LABELS],
+        TASK_LIST_EN[id as keyof typeof TASK_LIST_EN],
+      );
+    }
+    return coachTaskListLabel(id, userLists.items);
+  };
+  const localizedRepeatLabel = (t: CoachTask): string => {
+    if (locale === 'ru') return coachRepeatLabel(t);
+    const repeat = coachTaskRepeat(t);
+    if (repeat === 'weekdays') {
+      const days = coachTaskRepeatDays(t);
+      if (days.length === 0) return REPEAT_EN.weekdays;
+      return `Days: ${days.map((d) => WEEKDAY_EN[d] ?? COACH_WEEKDAY_LABELS[d]).join(', ')}`;
+    }
+    if (repeat === 'custom') {
+      return `Every ${t.repeatInterval ?? COACH_REPEAT_INTERVAL_DEFAULT} days`;
+    }
+    return REPEAT_EN[repeat];
+  };
+  const localizedQuickHint = (hint: string): string => {
+    if (locale === 'ru') return hint;
+    if (hint === 'сегодня') return 'today';
+    if (hint === 'завтра') return 'tomorrow';
+    if (hint === 'заметка') return 'note';
+    if (hint.startsWith('приоритет: ')) {
+      const ruLabel = hint.slice('приоритет: '.length);
+      const p = COACH_PRIORITIES.find((x) => COACH_PRIORITY_LABELS[x] === ruLabel);
+      return `priority: ${p ? PRIORITY_EN[p] : ruLabel}`;
+    }
+    if (hint.startsWith('Дни: ')) {
+      const rest = hint.slice('Дни: '.length);
+      const mapped = rest.split(', ').map((d) => {
+        const idx = (COACH_WEEKDAY_LABELS as readonly string[]).indexOf(d);
+        return idx >= 0 ? WEEKDAY_EN[idx] : d;
+      });
+      return `Days: ${mapped.join(', ')}`;
+    }
+    const listId = (Object.keys(TASK_LIST_EN) as Array<keyof typeof TASK_LIST_EN>).find(
+      (id) => COACH_TASK_LIST_LABELS[id] === hint,
+    );
+    if (listId) return TASK_LIST_EN[listId];
+    const repeatId = (Object.keys(REPEAT_EN) as CoachRepeat[]).find((id) => COACH_REPEAT_LABELS[id] === hint);
+    if (repeatId) return REPEAT_EN[repeatId];
+    return hint;
+  };
+  const localizedGroupLabel = (group: { key: string; label: string }): string => {
+    if (locale === 'ru') return group.label;
+    if (groupBy === 'list') return localizedListLabel(group.key as CoachTaskList);
+    if (groupBy === 'priority') return localizedPriority(group.key as CoachTaskPriority);
+    if (groupBy === 'date') return fmtDateLabel(group.key, today, locale);
+    if (groupBy === 'tag') return group.key === '__none__' ? L('Без тегов') : group.label;
+    return group.label === 'Все' ? L('Все') : group.label;
+  };
+  const nameOf = (id: string | null): string =>
+    id ? (athletes.find((a) => a.id === id)?.name ?? L('атлет удалён', 'athlete deleted')) : '';
 
   const apply = (next: CoachPlannerStore): boolean => {
     const storage = ls();
@@ -1096,7 +1586,7 @@ export const ProfilePlannerTab: React.FC<{
     if (!cleanup.ok) {
       setError(STALE_SNOOZE_CLEANUP_FAIL);
       setSnoozeNotice(STALE_SNOOZE_CLEANUP_FAIL);
-      toastStore.error(STALE_SNOOZE_CLEANUP_FAIL);
+      toastStore.error(L(STALE_SNOOZE_CLEANUP_FAIL));
     } else {
       setError((prev) => (prev === PLANNER_STORAGE_FAIL || prev === STALE_SNOOZE_CLEANUP_FAIL ? null : prev));
       setSnoozeNotice((prev) => (prev === STALE_SNOOZE_CLEANUP_FAIL ? null : prev));
@@ -1127,14 +1617,29 @@ export const ProfilePlannerTab: React.FC<{
       const mime = format === 'json' ? 'application/json;charset=utf-8' : 'text/calendar;charset=utf-8';
       const res = await mod.saveTextFileApk(filename, text, mime);
       if (res === 'failed') {
-        toastStore.error('Не удалось сохранить файл задач — попробуйте ещё раз.');
+        toastStore.error(L('Не удалось сохранить файл задач — попробуйте ещё раз.'));
         return;
       }
+      const shareLabel =
+        locale === 'en'
+          ? ((
+              {
+                saved: '💾 Saved',
+                shared: '📤 Shared',
+                copied: '📋 Copied',
+                failed: '⚠ Failed',
+              } as Record<string, string>
+            )[String(res)] ?? String(res))
+          : mod.shareOutcomeLabel(res);
       toastStore.success(
-        `Задачи экспортированы (${format.toUpperCase()}, ${store.items.length} шт.): ${mod.shareOutcomeLabel(res)}`,
+        pick(
+          locale,
+          `Задачи экспортированы (${format.toUpperCase()}, ${store.items.length} шт.): ${shareLabel}`,
+          `Tasks exported (${format.toUpperCase()}, ${store.items.length}): ${shareLabel}`,
+        ),
       );
     } catch {
-      toastStore.error('Не удалось сохранить файл задач — попробуйте ещё раз.');
+      toastStore.error(L('Не удалось сохранить файл задач — попробуйте ещё раз.'));
     }
   };
 
@@ -1144,7 +1649,7 @@ export const ProfilePlannerTab: React.FC<{
     setError(null);
     if (file.size > PLANNER_IMPORT_MAX_BYTES) {
       setImportPending(null);
-      toastStore.error('Файл задач больше 2 МБ — импорт отменён. Выберите файл до 2 МБ.');
+      toastStore.error(L('Файл задач больше 2 МБ — импорт отменён. Выберите файл до 2 МБ.'));
       return;
     }
     try {
@@ -1160,16 +1665,31 @@ export const ProfilePlannerTab: React.FC<{
       const parsed = parsePlannerImport(text);
       if (!parsed.ok) {
         setImportPending(null);
-        toastStore.error(parsed.error);
+        const versionPrefix = 'Неподдерживаемая версия файла задач: ';
+        toastStore.error(
+          locale === 'en'
+            ? parsed.error.startsWith(versionPrefix)
+              ? `Unsupported planner tasks file version: ${parsed.error.slice(versionPrefix.length)}`
+              : (LOCAL_EN[parsed.error] ?? parsed.error)
+            : parsed.error,
+        );
         return;
       }
-      setImportPending({ items: parsed.items, skipped: parsed.skipped, fileName: file.name || 'файл' });
+      setImportPending({
+        items: parsed.items,
+        skipped: parsed.skipped,
+        fileName: file.name || pick(locale, 'файл', 'file'),
+      });
       toastStore.info(
-        `Файл задач прочитан: ${parsed.items.length}. Проверьте и подтвердите импорт — существующие задачи не заменяются.`,
+        pick(
+          locale,
+          `Файл задач прочитан: ${parsed.items.length}. Проверьте и подтвердите импорт — существующие задачи не заменяются.`,
+          `Tasks file read: ${parsed.items.length}. Review and confirm the import — existing tasks are not replaced.`,
+        ),
       );
     } catch {
       setImportPending(null);
-      toastStore.error('Не удалось прочитать файл задач.');
+      toastStore.error(L('Не удалось прочитать файл задач.'));
     }
   };
 
@@ -1183,25 +1703,35 @@ export const ProfilePlannerTab: React.FC<{
       setImportPending(null);
       toastStore.warning(
         merged.dropped > 0
-          ? `Лимит ${COACH_PLANNER_MAX} задач — новым задачам из файла нет места.`
-          : 'Такие задачи уже есть в планёре — добавлять нечего.',
+          ? pick(
+              locale,
+              `Лимит ${COACH_PLANNER_MAX} задач — новым задачам из файла нет места.`,
+              `Limit of ${COACH_PLANNER_MAX} tasks — no room for new tasks from the file.`,
+            )
+          : L('Такие задачи уже есть в планёре — добавлять нечего.'),
       );
       return;
     }
     if (!apply(merged.store)) {
       // Ошибка хранилища (квота): предпросмотр остаётся с рабочей кнопкой —
       // можно освободить место и повторить; причина уже показана ошибкой и тостом.
-      toastStore.error(PLANNER_STORAGE_FAIL);
+      toastStore.error(L(PLANNER_STORAGE_FAIL));
       return;
     }
-    const parts = [`Добавлено задач: ${merged.added}`];
-    if (merged.renamed > 0) parts.push(`с новыми id: ${merged.renamed}`);
-    if (merged.duplicates > 0) parts.push(`уже были: ${merged.duplicates}`);
-    if (merged.dropped > 0) parts.push(`не влезло по лимиту: ${merged.dropped}`);
-    if (importPending.skipped > 0) parts.push(`некорректных строк: ${importPending.skipped}`);
+    const parts = [pick(locale, `Добавлено задач: ${merged.added}`, `Tasks added: ${merged.added}`)];
+    if (merged.renamed > 0)
+      parts.push(pick(locale, `с новыми id: ${merged.renamed}`, `with new ids: ${merged.renamed}`));
+    if (merged.duplicates > 0)
+      parts.push(pick(locale, `уже были: ${merged.duplicates}`, `already existed: ${merged.duplicates}`));
+    if (merged.dropped > 0)
+      parts.push(pick(locale, `не влезло по лимиту: ${merged.dropped}`, `dropped by limit: ${merged.dropped}`));
+    if (importPending.skipped > 0)
+      parts.push(
+        pick(locale, `некорректных строк: ${importPending.skipped}`, `invalid rows: ${importPending.skipped}`),
+      );
     setImportPending(null);
     setError(null);
-    toastStore.success(`Импорт задач: ${parts.join(' · ')}.`);
+    toastStore.success(pick(locale, `Импорт задач: ${parts.join(' · ')}.`, `Task import: ${parts.join(' · ')}.`));
   };
 
   const matchesAthleteFilter = (t: CoachTask): boolean => {
@@ -1452,12 +1982,16 @@ export const ProfilePlannerTab: React.FC<{
   }, [title, today]);
   const quickHints = useMemo(() => (title.trim() ? coachQuickAddHints(quick, today) : []), [quick, title, today]);
   const scopeLabel = globalSearch
-    ? 'Поиск по всем дням'
+    ? L('Поиск по всем дням')
     : smart === 'all'
       ? view === 'week'
-        ? `Неделя · ${fmtCoachDateLabel(weekFrom, today)} — ${fmtCoachDateLabel(weekTo, today)}`
-        : fmtHuman(selected)
-      : (COACH_SMART_LISTS.find((s) => s.id === smart)?.label ?? 'Все');
+        ? pick(
+            locale,
+            `Неделя · ${fmtCoachDateLabel(weekFrom, today)} — ${fmtCoachDateLabel(weekTo, today)}`,
+            `Week · ${fmtDateLabel(weekFrom, today, locale)} — ${fmtDateLabel(weekTo, today, locale)}`,
+          )
+        : fmtHuman(selected, locale)
+      : localizedSmartLabel(smart);
   const detailTask = detailId ? (store.items.find((t) => t.id === detailId) ?? null) : null;
   // Границы ручного порядка: на первом/последнем месте кнопка честно выключается,
   // а не делает вид, что что-то сдвинула.
@@ -1599,7 +2133,7 @@ export const ProfilePlannerTab: React.FC<{
 
   const showStorageFail = () => {
     setError(PLANNER_STORAGE_FAIL);
-    toastStore.error(PLANNER_STORAGE_FAIL);
+    toastStore.error(L(PLANNER_STORAGE_FAIL));
   };
 
   const toggleSource = (id: AgendaSourceId) => {
@@ -1645,7 +2179,7 @@ export const ProfilePlannerTab: React.FC<{
     // Формат проверяем до писателя: «25:99» — ошибка ввода, а не квота хранилища.
     if (clean && !AGENDA_HM_RE.test(clean)) {
       setError(AGENDA_TIME_FORMAT_FAIL);
-      toastStore.error(AGENDA_TIME_FORMAT_FAIL);
+      toastStore.error(L(AGENDA_TIME_FORMAT_FAIL));
       return;
     }
     const res = writeAgendaTimeOverrideChecked(ls(), eventId, clean || null);
@@ -1675,7 +2209,9 @@ export const ProfilePlannerTab: React.FC<{
     if (!voiceSupported) {
       setVoiceState('error');
       setVoiceError(
-        'Голосовой ввод здесь недоступен: распознавание речи не подключено — нет системного движка и поддержки в браузере. Напишите задачу текстом.',
+        L(
+          'Голосовой ввод здесь недоступен: распознавание речи не подключено — нет системного движка и поддержки в браузере. Напишите задачу текстом.',
+        ),
       );
       return;
     }
@@ -1688,14 +2224,16 @@ export const ProfilePlannerTab: React.FC<{
       voiceStartingRef.current = false;
       setVoiceState('error');
       setVoiceError(
-        'Распознавание не запустилось за 30 секунд: микрофон не подтвердил запуск. Проверьте разрешение и нажмите ещё раз.',
+        L(
+          'Распознавание не запустилось за 30 секунд: микрофон не подтвердил запуск. Проверьте разрешение и нажмите ещё раз.',
+        ),
       );
     }, QUICK_VOICE_START_TIMEOUT_MS);
 
     void (async () => {
       let reported = false;
       const session = await startDictation({
-        lang: 'ru-RU',
+        lang: localeTag(locale),
         onText: (text, final) => {
           if (!final) {
             setVoiceInterim(text);
@@ -1729,7 +2267,9 @@ export const ProfilePlannerTab: React.FC<{
         if (!reported) {
           setVoiceState('error');
           setVoiceError(
-            'Голосовой ввод здесь недоступен: распознавание речи не подключено — нет системного движка и поддержки в браузере. Напишите задачу текстом.',
+            L(
+              'Голосовой ввод здесь недоступен: распознавание речи не подключено — нет системного движка и поддержки в браузере. Напишите задачу текстом.',
+            ),
           );
         }
         return;
@@ -1740,15 +2280,31 @@ export const ProfilePlannerTab: React.FC<{
   };
 
   const allListIds: CoachTaskList[] = [...COACH_TASK_LISTS, ...userLists.items.map((l) => l.id)];
-  const listLabel = (id: CoachTaskList): string => coachTaskListLabel(id, userLists.items);
+  const listLabel = (id: CoachTaskList): string => localizedListLabel(id);
   const listOptions = allListIds.map((id) => ({ value: id, label: listLabel(id) }));
 
   const LIST_ERROR_TEXT: Record<string, string> = {
-    name: `Название списка пустое или длиннее ${COACH_LIST_NAME_MAX} символов.`,
-    duplicate: 'Список с таким названием уже есть (или совпадает со встроенным).',
-    limit: `Достигнут лимит ${COACH_USER_LISTS_MAX} своих списков — удалите лишний.`,
-    not_found: 'Список не найден — обновите страницу.',
-    quota: 'Не удалось сохранить список — проверьте свободное место.',
+    name: pick(
+      locale,
+      `Название списка пустое или длиннее ${COACH_LIST_NAME_MAX} символов.`,
+      `List name is empty or longer than ${COACH_LIST_NAME_MAX} characters.`,
+    ),
+    duplicate: pick(
+      locale,
+      'Список с таким названием уже есть (или совпадает со встроенным).',
+      'A list with this name already exists (or matches a built-in one).',
+    ),
+    limit: pick(
+      locale,
+      `Достигнут лимит ${COACH_USER_LISTS_MAX} своих списков — удалите лишний.`,
+      `Limit of ${COACH_USER_LISTS_MAX} custom lists reached — delete one.`,
+    ),
+    not_found: pick(locale, 'Список не найден — обновите страницу.', 'List not found — refresh the page.'),
+    quota: pick(
+      locale,
+      'Не удалось сохранить список — проверьте свободное место.',
+      'Could not save the list — check available space.',
+    ),
   };
 
   const persistUserLists = (nextStore: CoachUserListStore): boolean => {
@@ -1771,7 +2327,13 @@ export const ProfilePlannerTab: React.FC<{
     }
     if (!persistUserLists(res.store)) return;
     setListDraftName('');
-    setListNotice(`Список «${res.list.name}» создан — выбирайте его в фильтре, карточке и быстром вводе.`);
+    setListNotice(
+      pick(
+        locale,
+        `Список «${res.list.name}» создан — выбирайте его в фильтре, карточке и быстром вводе.`,
+        `List “${res.list.name}” created — pick it in the filter, task card and quick add.`,
+      ),
+    );
   };
 
   const startRenameUserList = (l: CoachUserList) => {
@@ -1791,7 +2353,7 @@ export const ProfilePlannerTab: React.FC<{
       return;
     }
     if (!persistUserLists(res.store)) return;
-    setListNotice(`Список переименован в «${res.list.name}».`);
+    setListNotice(pick(locale, `Список переименован в «${res.list.name}».`, `List renamed to “${res.list.name}”.`));
     setListRenameId(null);
     setListRenameName('');
   };
@@ -1799,7 +2361,7 @@ export const ProfilePlannerTab: React.FC<{
   const deleteUserList = (id: string) => {
     setListError(null);
     setListNotice(null);
-    const listName = userLists.items.find((l) => l.id === id)?.name ?? 'Список';
+    const listName = userLists.items.find((l) => l.id === id)?.name ?? pick(locale, 'Список', 'List');
     // Сначала возвращаем задачи списка во «Входящие» (checked-запись планёра),
     // затем удаляем сам список. При сбое реестра откатываем планёр.
     const plannerNext = clearCoachTaskList(store, id);
@@ -1823,7 +2385,13 @@ export const ProfilePlannerTab: React.FC<{
     if (list === id) setList('inbox');
     setDraft((d) => (d && d.list === id ? { ...d, list: 'inbox' } : d));
     setListDeleteId(null);
-    setListNotice(`Список «${listName}» удалён, его задачи перенесены во «Входящие».`);
+    setListNotice(
+      pick(
+        locale,
+        `Список «${listName}» удалён, его задачи перенесены во «Входящие».`,
+        `List “${listName}” deleted, its tasks moved to “Inbox”.`,
+      ),
+    );
   };
 
   const add = () => {
@@ -1863,15 +2431,26 @@ export const ProfilePlannerTab: React.FC<{
       note: parsed.note,
     });
     if (res.error === 'title') {
-      setError('Название задачи пустое — напишите, что нужно сделать.');
+      setError(
+        L(
+          'Название задачи пустое — напишите, что нужно сделать.',
+          'Task title is empty — write what needs to be done.',
+        ),
+      );
       return;
     }
     if (res.error === 'date') {
-      setError('Некорректная дата — выберите день в календаре.');
+      setError(L('Некорректная дата — выберите день в календаре.', 'Invalid date — pick a day in the calendar.'));
       return;
     }
     if (res.error === 'limit') {
-      setError(`Лимит ${COACH_PLANNER_MAX} задач. Удалите старые — планёр не стирает их сам.`);
+      setError(
+        pick(
+          locale,
+          `Лимит ${COACH_PLANNER_MAX} задач. Удалите старые — планёр не стирает их сам.`,
+          `Limit of ${COACH_PLANNER_MAX} tasks. Delete old ones — the planner does not remove them automatically.`,
+        ),
+      );
       return;
     }
     if (!apply(res.store)) return;
@@ -1980,7 +2559,7 @@ export const ProfilePlannerTab: React.FC<{
   const undoDelete = () => {
     if (!lastDeleted) return;
     const snapshot = lastDeleted;
-    const outcome = restoreDeletedSnapshot(store, snapshot);
+    const outcome = restoreDeletedSnapshot(store, snapshot, locale);
     if (!outcome.ok) {
       // Конфликт id снимает снимок (повторять бессмысленно), лимит — оставляет
       // для повтора после освобождения места.
@@ -2115,11 +2694,11 @@ export const ProfilePlannerTab: React.FC<{
       sortBy,
     });
     if (res.error === 'name') {
-      setError('Название фильтра пустое — напишите, как его узнать.');
+      setError(L('Название фильтра пустое — напишите, как его узнать.'));
       return;
     }
     if (res.error === 'limit') {
-      setError('Слишком много фильтров — удалите один из старых.');
+      setError(L('Слишком много фильтров — удалите один из старых.'));
       return;
     }
     const storage = ls();
@@ -2311,12 +2890,17 @@ export const ProfilePlannerTab: React.FC<{
   const skipOccurrence = () => {
     if (!detailId || !draft || !detailTask) return;
     if (!draft.title.trim()) {
-      setDetailError('Название задачи пустое — напишите, что нужно сделать.');
+      setDetailError(
+        L(
+          'Название задачи пустое — напишите, что нужно сделать.',
+          'Task title is empty — write what needs to be done.',
+        ),
+      );
       return;
     }
     const updated = updateCoachTask(store, detailId, patchFromDraft(draft));
     if (updated === store) {
-      setDetailError('Проверьте дату — такая не существует.');
+      setDetailError(L('Проверьте дату — такая не существует.', 'Check the date — it does not exist.'));
       return;
     }
     const nextStore = skipCoachRepeat(updated, detailId);
@@ -2356,14 +2940,19 @@ export const ProfilePlannerTab: React.FC<{
     if (!detailId || !draft || !detailTask) return;
     const title = draft.title.trim();
     if (!title) {
-      setDetailError('Название задачи пустое — напишите, что нужно сделать.');
+      setDetailError(
+        L(
+          'Название задачи пустое — напишите, что нужно сделать.',
+          'Task title is empty — write what needs to be done.',
+        ),
+      );
       return;
     }
     // Повторяющаяся задача: выбранная область правки — одно вхождение или вся серия.
     const scope: CoachTaskEditScope = coachTaskRepeat(detailTask) !== 'none' ? detailScope : 'occurrence';
     const next = updateCoachTaskWithScope(store, detailId, patchFromDraft(draft), scope);
     if (next === store) {
-      setDetailError('Проверьте дату — такая не существует.');
+      setDetailError(L('Проверьте дату — такая не существует.', 'Check the date — it does not exist.'));
       return;
     }
     const movedToAnotherDay = draft.date !== detailTask.date;
@@ -2410,17 +2999,28 @@ export const ProfilePlannerTab: React.FC<{
   const duplicateDetails = () => {
     if (!detailId || !draft || !detailTask) return;
     if (!draft.title.trim()) {
-      setDetailError('Название задачи пустое — напишите, что нужно сделать.');
+      setDetailError(
+        L(
+          'Название задачи пустое — напишите, что нужно сделать.',
+          'Task title is empty — write what needs to be done.',
+        ),
+      );
       return;
     }
     const updated = updateCoachTask(store, detailId, patchFromDraft(draft));
     if (updated === store) {
-      setDetailError('Проверьте дату — такая не существует.');
+      setDetailError(L('Проверьте дату — такая не существует.', 'Check the date — it does not exist.'));
       return;
     }
     const next = duplicateCoachTask(updated, detailId);
     if (next === updated) {
-      setDetailError(`Не удалось дублировать: лимит ${COACH_PLANNER_MAX} задач.`);
+      setDetailError(
+        pick(
+          locale,
+          `Не удалось дублировать: лимит ${COACH_PLANNER_MAX} задач.`,
+          `Could not duplicate: limit of ${COACH_PLANNER_MAX} tasks.`,
+        ),
+      );
       return;
     }
     if (!applyDetail(next)) return;
@@ -2621,19 +3221,19 @@ export const ProfilePlannerTab: React.FC<{
         setSnoozeNotice(PLANNER_STORAGE_FAIL);
         return;
       }
-      setSnoozeNotice('Отложенное напоминание снято');
+      setSnoozeNotice(L('Отложенное напоминание снято'));
       queueDueNotificationSync();
       return;
     }
     const prefs = loadFeatureNotifyPrefs();
     if (!isMasterNotificationsEnabled() || prefs.tasks !== true) {
       focusTrigger();
-      setSnoozeNotice(TASKS_NOTIFY_OFF);
+      setSnoozeNotice(L(TASKS_NOTIFY_OFF));
       return;
     }
     if (readCoachReminderSettings(ls()).enabled && isNativeApp()) {
       focusTrigger();
-      setSnoozeNotice(COACH_REMINDERS_OWN);
+      setSnoozeNotice(L(COACH_REMINDERS_OWN));
       return;
     }
     const ok = setNotifySnooze(key, untilMs, ls());
@@ -2649,10 +3249,16 @@ export const ProfilePlannerTab: React.FC<{
     const hh = String(d.getHours()).padStart(2, '0');
     const mm = String(d.getMinutes()).padStart(2, '0');
     const sameDay = d.toDateString() === new Date().toDateString();
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mo = String(d.getMonth() + 1).padStart(2, '0');
     setSnoozeNotice(
       sameDay
-        ? `Напоминание отложено до ${hh}:${mm}`
-        : `Напоминание отложено до ${hh}:${mm} (${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')})`,
+        ? pick(locale, `Напоминание отложено до ${hh}:${mm}`, `Reminder snoozed until ${hh}:${mm}`)
+        : pick(
+            locale,
+            `Напоминание отложено до ${hh}:${mm} (${dd}.${mo})`,
+            `Reminder snoozed until ${hh}:${mm} (${formatProfileDate(d, locale, { day: '2-digit', month: '2-digit' })})`,
+          ),
     );
     queueDueNotificationSync();
   };
@@ -2679,12 +3285,15 @@ export const ProfilePlannerTab: React.FC<{
     const clearOnlySnooze = !canSnooze && hasSnooze;
     // Тайм-блок: при заданной длительности чип времени показывает диапазон «HH:MM–HH:MM»
     // (через полночь — «+1д»), а явное напоминание в другое время остаётся видно рядом.
-    const durationRange = taskTimeRange(t.time, t.durationMin);
+    const durationRange = taskTimeRange(t.time, t.durationMin, locale);
     const durationMinutes = normalizeCoachTaskDuration(t.durationMin);
     const taskStartHm = normalizeCoachTime(t.time);
     const explicitReminderDiffers =
       reminderKind === 'explicit' && reminderHm !== null && durationRange !== null && reminderHm.hm !== taskStartHm;
-    const durationAria = durationRange && durationMinutes ? `, длительность ${durationMinutes} мин` : '';
+    const durationAria =
+      durationRange && durationMinutes
+        ? pick(locale, `, длительность ${durationMinutes} мин`, `, duration ${durationMinutes} min`)
+        : '';
     const explicitReminders = coachTaskReminders(t);
     const reminderChipText = !reminderHm
       ? ''
@@ -2698,17 +3307,41 @@ export const ProfilePlannerTab: React.FC<{
     const reminderChipAria = !reminderHm
       ? ''
       : explicitReminders.length > 1
-        ? `Напоминания в ${explicitReminders.join(', ')}${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`
+        ? pick(
+            locale,
+            `Напоминания в ${explicitReminders.join(', ')}${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`,
+            `Reminders at ${explicitReminders.join(', ')}${durationRange ? `; task time ${durationRange.text}${durationAria}` : ''}`,
+          )
         : reminderKind === 'explicit'
-          ? `Напоминание в ${reminderHm.hm}${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`
-          : `Время задачи ${durationRange ? durationRange.text : reminderHm.hm}${durationAria} — напоминание сработает по времени задачи`;
+          ? pick(
+              locale,
+              `Напоминание в ${reminderHm.hm}${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`,
+              `Reminder at ${reminderHm.hm}${durationRange ? `; task time ${durationRange.text}${durationAria}` : ''}`,
+            )
+          : pick(
+              locale,
+              `Время задачи ${durationRange ? durationRange.text : reminderHm.hm}${durationAria} — напоминание сработает по времени задачи`,
+              `Task time ${durationRange ? durationRange.text : reminderHm.hm}${durationAria} — the reminder fires at task time`,
+            );
     const reminderChipTitle = !reminderHm
       ? ''
       : explicitReminders.length > 1
-        ? `Времена напоминаний: ${explicitReminders.join(', ')} (уведомления ставятся при включённых уведомлениях и разрешении)${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`
+        ? pick(
+            locale,
+            `Времена напоминаний: ${explicitReminders.join(', ')} (уведомления ставятся при включённых уведомлениях и разрешении)${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`,
+            `Reminder times: ${explicitReminders.join(', ')} (notifications are scheduled when notifications are on and permitted)${durationRange ? `; task time ${durationRange.text}${durationAria}` : ''}`,
+          )
         : reminderKind === 'explicit'
-          ? `Время напоминания: ${reminderHm.hm} (уведомление ставится при включённых уведомлениях и разрешении)${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`
-          : `Отдельное напоминание не задано — уведомление сработает по времени задачи ${durationRange ? durationRange.text : reminderHm.hm}${durationAria} при включённых уведомлениях`;
+          ? pick(
+              locale,
+              `Время напоминания: ${reminderHm.hm} (уведомление ставится при включённых уведомлениях и разрешении)${durationRange ? `; время задачи ${durationRange.text}${durationAria}` : ''}`,
+              `Reminder time: ${reminderHm.hm} (notification is scheduled when notifications are on and permitted)${durationRange ? `; task time ${durationRange.text}${durationAria}` : ''}`,
+            )
+          : pick(
+              locale,
+              `Отдельное напоминание не задано — уведомление сработает по времени задачи ${durationRange ? durationRange.text : reminderHm.hm}${durationAria} при включённых уведомлениях`,
+              `No separate reminder set — the notification fires at task time ${durationRange ? durationRange.text : reminderHm.hm}${durationAria} when notifications are on`,
+            );
     return (
       <div
         key={t.id}
@@ -2741,7 +3374,7 @@ export const ProfilePlannerTab: React.FC<{
           type="button"
           className="pf-focus"
           onClick={() => apply(completeCoachTask(store, t.id))}
-          aria-label={t.done ? 'Отметить невыполненной' : 'Отметить выполненной'}
+          aria-label={t.done ? L('Отметить невыполненной') : L('Отметить выполненной')}
           aria-pressed={t.done}
           data-planner="toggle"
           style={{
@@ -2776,7 +3409,12 @@ export const ProfilePlannerTab: React.FC<{
             }}
           >
             {t.pinned === true && (
-              <span aria-label="Закреплено" title="Закреплено" data-planner="pinned-badge" style={{ marginRight: 5 }}>
+              <span
+                aria-label={L('Закреплено')}
+                title={L('Закреплено')}
+                data-planner="pinned-badge"
+                style={{ marginRight: 5 }}
+              >
                 📌
               </span>
             )}
@@ -2785,7 +3423,11 @@ export const ProfilePlannerTab: React.FC<{
             )}
             {priority !== 'none' && (
               <span
-                aria-label={`Приоритет: ${COACH_PRIORITY_LABELS[priority]}`}
+                aria-label={pick(
+                  locale,
+                  `Приоритет: ${COACH_PRIORITY_LABELS[priority]}`,
+                  `Priority: ${PRIORITY_EN[priority]}`,
+                )}
                 style={{
                   display: 'inline-block',
                   width: 7,
@@ -2811,7 +3453,7 @@ export const ProfilePlannerTab: React.FC<{
               {(smart !== 'all' || globalSearch) && (
                 <span
                   data-planner="task-date"
-                  title={fmtHuman(t.date)}
+                  title={fmtHuman(t.date, locale)}
                   style={{
                     fontSize: 10,
                     padding: '2px 7px',
@@ -2822,7 +3464,7 @@ export const ProfilePlannerTab: React.FC<{
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
-                  {fmtCoachDateLabel(t.date, today)}
+                  {fmtDateLabel(t.date, today, locale)}
                 </span>
               )}
               {coachTaskList(t) !== 'inbox' && (
@@ -2852,7 +3494,7 @@ export const ProfilePlannerTab: React.FC<{
                     border: `1px solid ${withAlpha(colors.primary, '52')}`,
                   }}
                 >
-                  ↻ {coachRepeatLabel(t)}
+                  ↻ {localizedRepeatLabel(t)}
                 </span>
               )}
               {sub.total > 0 && (
@@ -2860,7 +3502,7 @@ export const ProfilePlannerTab: React.FC<{
                   data-planner="subtask-progress"
                   data-done={sub.done}
                   data-total={sub.total}
-                  title="Подзадачи"
+                  title={L('Подзадачи')}
                   style={{
                     fontSize: 10,
                     padding: '2px 7px',
@@ -2904,7 +3546,11 @@ export const ProfilePlannerTab: React.FC<{
                   className="pf-focus"
                   data-planner="tag"
                   data-tag={tag}
-                  aria-label={`Фильтр по тегу ${formatCoachTag(tag)}`}
+                  aria-label={pick(
+                    locale,
+                    `Фильтр по тегу ${formatCoachTag(tag)}`,
+                    `Filter by tag ${formatCoachTag(tag)}`,
+                  )}
                   aria-pressed={filterTags.some((t) => t.toLowerCase() === tag.toLowerCase())}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -2937,7 +3583,7 @@ export const ProfilePlannerTab: React.FC<{
               id={`planner-snooze-menu-${t.id}`}
               data-planner="snooze-menu"
               role="menu"
-              aria-label={canSnooze ? 'Отложить напоминание' : 'Отложенное напоминание'}
+              aria-label={canSnooze ? L('Отложить напоминание') : L('Отложенное напоминание')}
               style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}
             >
               {canSnooze &&
@@ -2954,7 +3600,7 @@ export const ProfilePlannerTab: React.FC<{
                     }}
                     style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
                   >
-                    {preset.label}
+                    {L(preset.label)}
                   </button>
                 ))}
               {canSnooze && (
@@ -2969,7 +3615,7 @@ export const ProfilePlannerTab: React.FC<{
                   }}
                   style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
                 >
-                  До утра (09:00)
+                  {L('До утра (09:00)')}
                 </button>
               )}
               {hasSnooze ? (
@@ -2978,11 +3624,13 @@ export const ProfilePlannerTab: React.FC<{
                   role="menuitem"
                   className="pf-focus"
                   data-planner="snooze-clear"
-                  aria-label={clearOnlySnooze ? 'Снять отложенное напоминание' : 'Сбросить отложенное напоминание'}
+                  aria-label={
+                    clearOnlySnooze ? L('Снять отложенное напоминание') : L('Сбросить отложенное напоминание')
+                  }
                   onClick={() => applyTaskSnooze(t, null)}
                   style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
                 >
-                  {clearOnlySnooze ? 'Снять напоминание' : 'Сбросить отложенное'}
+                  {clearOnlySnooze ? L('Снять напоминание') : L('Сбросить отложенное')}
                 </button>
               ) : null}
             </div>
@@ -2991,28 +3639,32 @@ export const ProfilePlannerTab: React.FC<{
             <div
               data-planner="delete-choice"
               role="group"
-              aria-label={`Удалить повторяющуюся задачу «${t.title}»: выбрать, что удалить`}
+              aria-label={pick(
+                locale,
+                `Удалить повторяющуюся задачу «${t.title}»: выбрать, что удалить`,
+                `Delete recurring task “${t.title}”: choose what to delete`,
+              )}
               style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}
             >
               <button
                 type="button"
                 className="pf-focus"
                 data-planner="delete-occurrence"
-                aria-label="Удалить только это вхождение"
+                aria-label={L('Удалить только это вхождение')}
                 onClick={() => deleteTaskWithScope(t.id, 'occurrence')}
                 style={{ ...btn('danger'), minWidth: 44, minHeight: 44, padding: '4px 10px', fontSize: 11 }}
               >
-                Это вхождение
+                {L('Это вхождение')}
               </button>
               <button
                 type="button"
                 className="pf-focus"
                 data-planner="delete-series"
-                aria-label="Удалить всю серию"
+                aria-label={L('Удалить всю серию')}
                 onClick={() => deleteTaskWithScope(t.id, 'series')}
                 style={{ ...btn('danger'), minWidth: 44, minHeight: 44, padding: '4px 10px', fontSize: 11 }}
               >
-                Вся серия
+                {L('Вся серия')}
               </button>
             </div>
           )}
@@ -3030,9 +3682,9 @@ export const ProfilePlannerTab: React.FC<{
             type="button"
             className="pf-focus"
             onClick={() => apply(setCoachTaskPinned(store, t.id, t.pinned !== true))}
-            aria-label={t.pinned === true ? 'Открепить задачу' : 'Закрепить задачу'}
+            aria-label={t.pinned === true ? L('Открепить задачу') : L('Закрепить задачу')}
             aria-pressed={t.pinned === true}
-            title={t.pinned === true ? 'Открепить' : 'Закрепить сверху дня'}
+            title={t.pinned === true ? L('Открепить') : L('Закрепить сверху дня')}
             data-planner="pin"
             data-pinned={t.pinned === true}
             style={{
@@ -3059,7 +3711,7 @@ export const ProfilePlannerTab: React.FC<{
               type="button"
               className="pf-focus"
               data-planner="snooze"
-              aria-label={clearOnlySnooze ? 'Снять отложенное напоминание' : 'Отложить напоминание'}
+              aria-label={clearOnlySnooze ? L('Снять отложенное напоминание') : L('Отложить напоминание')}
               aria-haspopup="menu"
               aria-expanded={snoozeMenuFor === t.id}
               aria-controls={snoozeMenuFor === t.id ? `planner-snooze-menu-${t.id}` : undefined}
@@ -3103,9 +3755,9 @@ export const ProfilePlannerTab: React.FC<{
             type="button"
             className="pf-focus"
             onClick={(event) => openDetails(t, event.currentTarget)}
-            aria-label="Открыть задачу"
+            aria-label={L('Открыть задачу')}
             aria-expanded={isOpen}
-            title="Открыть: заметка, теги, подзадачи"
+            title={L('Открыть: заметка, теги, подзадачи')}
             data-planner="open"
             data-open={isOpen}
             style={{
@@ -3127,8 +3779,8 @@ export const ProfilePlannerTab: React.FC<{
             type="button"
             className="pf-focus"
             onClick={() => moveTomorrow(t)}
-            aria-label={smart === 'all' ? 'Перенести на следующий день' : 'Перенести на завтра'}
-            title={smart === 'all' ? 'Перенести на следующий день' : 'Перенести на завтра'}
+            aria-label={smart === 'all' ? L('Перенести на следующий день') : L('Перенести на завтра')}
+            title={smart === 'all' ? L('Перенести на следующий день') : L('Перенести на завтра')}
             data-planner="move"
             style={{
               minHeight: 44,
@@ -3143,13 +3795,15 @@ export const ProfilePlannerTab: React.FC<{
               color: colors.textMuted,
             }}
           >
-            →1д
+            {pick(locale, '→1д', '→1d')}
           </button>
           <button
             type="button"
             className="pf-focus"
             onClick={() => askDelete(t.id)}
-            aria-label={confirmDeleteId === t.id && deleteNeedsScope ? 'Отменить удаление задачи' : 'Удалить задачу'}
+            aria-label={
+              confirmDeleteId === t.id && deleteNeedsScope ? L('Отменить удаление задачи') : L('Удалить задачу')
+            }
             aria-expanded={confirmDeleteId === t.id && deleteNeedsScope ? true : undefined}
             data-planner="delete"
             data-needs-scope={confirmDeleteId === t.id && deleteNeedsScope ? 'true' : undefined}
@@ -3166,7 +3820,7 @@ export const ProfilePlannerTab: React.FC<{
               color: confirmDeleteId === t.id ? '#fecaca' : colors.textMuted,
             }}
           >
-            {confirmDeleteId === t.id && !deleteNeedsScope ? 'Точно?' : '✕'}
+            {confirmDeleteId === t.id && !deleteNeedsScope ? L('Точно?') : '✕'}
           </button>
         </div>
       </div>
@@ -3175,7 +3829,7 @@ export const ProfilePlannerTab: React.FC<{
 
   // Тайм-блок в карточке: длительность доступна только при валидном времени.
   const detailTimeValid = draft ? normalizeCoachTime(draft.time) !== null : false;
-  const detailDurationPreview = draft ? taskTimeRange(draft.time, draft.durationMin) : null;
+  const detailDurationPreview = draft ? taskTimeRange(draft.time, draft.durationMin, locale) : null;
   const detailDurationInvalid = draft ? draft.durationText.trim().length > 0 && draft.durationMin === null : false;
 
   return (
@@ -3191,7 +3845,7 @@ export const ProfilePlannerTab: React.FC<{
           <button
             type="button"
             onClick={() => goMonth(-1)}
-            aria-label="Предыдущий месяц"
+            aria-label={L('Предыдущий месяц')}
             data-planner="prev"
             style={{ ...btn('ghost'), minWidth: 44, padding: '8px 12px' }}
           >
@@ -3199,17 +3853,20 @@ export const ProfilePlannerTab: React.FC<{
           </button>
           <div style={{ flex: 1, textAlign: 'center' }}>
             <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }} data-planner="month">
-              {COACH_MONTH_LABELS[cursor.month]} {cursor.year}
+              {pick(locale, COACH_MONTH_LABELS[cursor.month], MONTH_EN[cursor.month])} {cursor.year}
             </div>
             <div style={{ fontSize: 11, color: colors.textSubtle }}>
-              {store.items.length} задач всего · {overdue.length} просрочено
-              {agendaInGrid.length > 0 ? ` · ${agendaInGrid.length} событий` : ''}
+              {pick(
+                locale,
+                `${store.items.length} задач всего · ${overdue.length} просрочено${agendaInGrid.length > 0 ? ` · ${agendaInGrid.length} событий` : ''}`,
+                `${store.items.length} tasks total · ${overdue.length} overdue${agendaInGrid.length > 0 ? ` · ${agendaInGrid.length} events` : ''}`,
+              )}
             </div>
           </div>
           <button
             type="button"
             onClick={() => goMonth(1)}
-            aria-label="Следующий месяц"
+            aria-label={L('Следующий месяц')}
             data-planner="next"
             style={{ ...btn('ghost'), minWidth: 44, padding: '8px 12px' }}
           >
@@ -3218,9 +3875,9 @@ export const ProfilePlannerTab: React.FC<{
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, marginTop: 10 }}>
-          {COACH_WEEKDAY_LABELS.map((w) => (
+          {COACH_WEEKDAY_LABELS.map((_, wi) => (
             <div
-              key={w}
+              key={weekdayLabels[wi]}
               style={{
                 textAlign: 'center',
                 fontSize: 10.5,
@@ -3229,7 +3886,7 @@ export const ProfilePlannerTab: React.FC<{
                 padding: '2px 0',
               }}
             >
-              {w}
+              {weekdayLabels[wi]}
             </div>
           ))}
         </div>
@@ -3252,7 +3909,11 @@ export const ProfilePlannerTab: React.FC<{
                       if (dragTaskId) e.preventDefault();
                     }}
                     onDrop={(e) => dropTaskOnDate(e, cell.iso)}
-                    aria-label={`${cell.iso}${count ? `, задач: ${count}` : ''}${autoCount ? `, событий: ${autoCount}` : ''}`}
+                    aria-label={pick(
+                      locale,
+                      `${cell.iso}${count ? `, задач: ${count}` : ''}${autoCount ? `, событий: ${autoCount}` : ''}`,
+                      `${formatProfileDate(cell.iso, locale)}${count ? `, tasks: ${count}` : ''}${autoCount ? `, events: ${autoCount}` : ''}`,
+                    )}
                     aria-pressed={isSelected}
                     data-planner="cell"
                     data-date={cell.iso}
@@ -3326,21 +3987,21 @@ export const ProfilePlannerTab: React.FC<{
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: '50%', background: BLUE }} />
-            свои задачи
+            {L('свои задачи')}
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: '50%', background: '#f59e0b' }} />
-            3+ задач
+            {L('3+ задач')}
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: '50%', background: '#a78bfa' }} />
-            из приложения
+            {L('из приложения')}
           </span>
         </div>
 
         <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
           <button type="button" onClick={jumpToday} data-planner="today" style={{ ...btn('ghost'), fontSize: 12 }}>
-            Сегодня
+            {L('Сегодня')}
           </button>
           <button
             type="button"
@@ -3348,7 +4009,7 @@ export const ProfilePlannerTab: React.FC<{
             data-planner="tomorrow"
             style={{ ...btn('ghost'), fontSize: 12 }}
           >
-            Завтра
+            {L('Завтра')}
           </button>
         </div>
 
@@ -3360,28 +4021,28 @@ export const ProfilePlannerTab: React.FC<{
             type="button"
             onClick={() => void exportTasks('json')}
             data-planner="export-json"
-            title="Скачать все задачи планёра файлом JSON (для переноса или резервной копии)"
+            title={L('Скачать все задачи планёра файлом JSON (для переноса или резервной копии)')}
             style={{ ...btn('ghost'), fontSize: 12 }}
           >
-            Экспорт JSON
+            {L('Экспорт JSON')}
           </button>
           <button
             type="button"
             onClick={() => void exportTasks('ics')}
             data-planner="export-ics"
-            title="Скачать задачи календарём .ics (iPhone/Android/Google Calendar)"
+            title={L('Скачать задачи календарём .ics (iPhone/Android/Google Calendar)')}
             style={{ ...btn('ghost'), fontSize: 12 }}
           >
-            Экспорт ICS
+            {L('Экспорт ICS')}
           </button>
           <button
             type="button"
             onClick={() => importInputRef.current?.click()}
             data-planner="import-trigger"
-            title="Импортировать задачи из файла JSON или ICS (экспорт планёра или календарь)"
+            title={L('Импортировать задачи из файла JSON или ICS (экспорт планёра или календарь)')}
             style={{ ...btn('ghost'), fontSize: 12 }}
           >
-            Импорт из файла (JSON/ICS)
+            {L('Импорт из файла (JSON/ICS)')}
           </button>
           <input
             ref={importInputRef}
@@ -3402,7 +4063,7 @@ export const ProfilePlannerTab: React.FC<{
           <div
             data-planner="import-preview"
             role="group"
-            aria-label="Подтверждение импорта задач"
+            aria-label={L('Подтверждение импорта задач')}
             style={{
               marginTop: 8,
               padding: '10px 12px',
@@ -3415,16 +4076,18 @@ export const ProfilePlannerTab: React.FC<{
             }}
           >
             <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}>
-              Файл «{importPending.fileName}»: задач {importPending.items.length}
-              {importPending.skipped > 0 ? `, пропущено строк: ${importPending.skipped}` : ''}. Существующие задачи не
-              заменяются: совпадающие дубликаты пропускаются, а задачи с занятым id и другим содержимым получают новый
-              id.
+              {pick(
+                locale,
+                `Файл «${importPending.fileName}»: задач ${importPending.items.length}${importPending.skipped > 0 ? `, пропущено строк: ${importPending.skipped}` : ''}. Существующие задачи не заменяются: совпадающие дубликаты пропускаются, а задачи с занятым id и другим содержимым получают новый id.`,
+                `File “${importPending.fileName}”: ${importPending.items.length} tasks${importPending.skipped > 0 ? `, skipped rows: ${importPending.skipped}` : ''}. Existing tasks are not replaced: matching duplicates are skipped, and tasks with a taken id and different content get a new id.`,
+              )}
             </div>
             <div data-planner="import-counts" style={{ fontSize: 11.5, color: '#fff', lineHeight: 1.45 }}>
-              Будет добавлено: {importPreview.added}
-              {importPreview.renamed > 0 ? ` · с новыми id: ${importPreview.renamed}` : ''}
-              {importPreview.duplicates > 0 ? ` · уже были: ${importPreview.duplicates}` : ''}
-              {importPreview.dropped > 0 ? ` · не влезет по лимиту: ${importPreview.dropped}` : ''}
+              {pick(
+                locale,
+                `Будет добавлено: ${importPreview.added}${importPreview.renamed > 0 ? ` · с новыми id: ${importPreview.renamed}` : ''}${importPreview.duplicates > 0 ? ` · уже были: ${importPreview.duplicates}` : ''}${importPreview.dropped > 0 ? ` · не влезет по лимиту: ${importPreview.dropped}` : ''}`,
+                `Will be added: ${importPreview.added}${importPreview.renamed > 0 ? ` · with new ids: ${importPreview.renamed}` : ''}${importPreview.duplicates > 0 ? ` · already existed: ${importPreview.duplicates}` : ''}${importPreview.dropped > 0 ? ` · will not fit the limit: ${importPreview.dropped}` : ''}`,
+              )}
             </div>
             {importPreview.added === 0 && (
               <div
@@ -3433,13 +4096,20 @@ export const ProfilePlannerTab: React.FC<{
                 style={{ fontSize: 11.5, color: '#fde68a', lineHeight: 1.45 }}
               >
                 {importPreview.dropped > 0
-                  ? `Лимит ${COACH_PLANNER_MAX} задач — новым задачам из файла нет места.`
-                  : 'Все задачи из файла уже есть в планёре — добавлять нечего.'}
+                  ? pick(
+                      locale,
+                      `Лимит ${COACH_PLANNER_MAX} задач — новым задачам из файла нет места.`,
+                      `Limit of ${COACH_PLANNER_MAX} tasks — no room for new tasks from the file.`,
+                    )
+                  : L(
+                      'Все задачи из файла уже есть в планёре — добавлять нечего.',
+                      'All tasks from the file already exist in the planner — nothing to add.',
+                    )}
               </div>
             )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" onClick={confirmImport} data-planner="import-confirm" style={btn('primary')}>
-                Добавить в планёр
+                {L('Добавить в планёр')}
               </button>
               <button
                 type="button"
@@ -3447,7 +4117,7 @@ export const ProfilePlannerTab: React.FC<{
                 data-planner="import-cancel"
                 style={btn('ghost')}
               >
-                Отмена
+                {L('Отмена')}
               </button>
             </div>
           </div>
@@ -3456,7 +4126,7 @@ export const ProfilePlannerTab: React.FC<{
 
       {/* Умные списки, списки, теги и вид (TickTick) */}
       <div style={cardStyle} data-planner="filters">
-        <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>Умные списки</div>
+        <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>{L('Умные списки')}</div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }} data-planner="smart-lists">
           {COACH_SMART_LISTS.map((s) => {
             const active = smart === s.id;
@@ -3468,13 +4138,21 @@ export const ProfilePlannerTab: React.FC<{
                 type="button"
                 onClick={() => selectSmart(s.id)}
                 aria-pressed={active}
-                aria-label={dayChip ? `День: задач в выбранном дне — ${chipCount}` : undefined}
+                aria-label={
+                  dayChip
+                    ? pick(
+                        locale,
+                        `День: задач в выбранном дне — ${chipCount}`,
+                        `Day: tasks on the selected day — ${chipCount}`,
+                      )
+                    : undefined
+                }
                 title={
                   dayChip
                     ? globalSearch
-                      ? 'Задачи выбранного дня (сейчас поиск идёт по всем дням)'
-                      : 'Задачи выбранного дня'
-                    : s.hint
+                      ? L('Задачи выбранного дня (сейчас поиск идёт по всем дням)')
+                      : L('Задачи выбранного дня')
+                    : localizedSmartHint(s.id)
                 }
                 data-planner="smart-chip"
                 data-smart={s.id}
@@ -3496,28 +4174,33 @@ export const ProfilePlannerTab: React.FC<{
                   color: active ? '#fff' : colors.textMuted,
                 }}
               >
-                {dayChip ? 'День' : s.label}
+                {dayChip ? L('День') : localizedSmartLabel(s.id)}
                 <span style={{ opacity: 0.6, marginLeft: 5, fontVariantNumeric: 'tabular-nums' }}>{chipCount}</span>
               </button>
             );
           })}
         </div>
         <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 6, lineHeight: 1.45 }}>
-          «День» — задачи выбранной даты. Умный список показывает задачи по всем дням; клик по дате в календаре
-          возвращает день.
+          {L(
+            '«День» — задачи выбранной даты. Умный список показывает задачи по всем дням; клик по дате в календаре возвращает день.',
+          )}
         </div>
         {smartCounts.overdue > 0 && smart !== 'overdue' && (
           <div
             data-planner="overdue-hint"
             style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 4, lineHeight: 1.45 }}
           >
-            Просроченные не переносятся сами — их {smartCounts.overdue}, все в списке «Просрочено».
+            {pick(
+              locale,
+              `Просроченные не переносятся сами — их ${smartCounts.overdue}, все в списке «Просрочено».`,
+              `Overdue tasks are not moved automatically — ${smartCounts.overdue} in total, all in the “Overdue” list.`,
+            )}
           </div>
         )}
 
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
           {[
-            { id: 'all' as const, label: 'Все', count: listChipCounts.all },
+            { id: 'all' as const, label: L('Все'), count: listChipCounts.all },
             ...allListIds.map((id) => ({ id, label: listLabel(id), count: listChipCounts[id] ?? 0 })),
           ].map((chip) => {
             const active = filterList === chip.id;
@@ -3561,10 +4244,12 @@ export const ProfilePlannerTab: React.FC<{
               setListRenameId(null);
             }}
             aria-expanded={listsOpen}
-            aria-label="Мои списки и проекты"
+            aria-label={L('Мои списки и проекты')}
             style={{ ...btn('ghost'), fontSize: 12 }}
           >
-            {listsOpen ? 'Скрыть списки' : `＋ Списки (${userLists.items.length})`}
+            {listsOpen
+              ? L('Скрыть списки')
+              : pick(locale, `＋ Списки (${userLists.items.length})`, `+ Lists (${userLists.items.length})`)}
           </button>
         </div>
 
@@ -3572,7 +4257,7 @@ export const ProfilePlannerTab: React.FC<{
           <div
             data-planner="lists-manager"
             role="group"
-            aria-label="Пользовательские списки"
+            aria-label={L('Пользовательские списки')}
             style={{
               marginTop: 8,
               padding: 10,
@@ -3585,8 +4270,9 @@ export const ProfilePlannerTab: React.FC<{
             }}
           >
             <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}>
-              Свои списки/проекты для задач. Встроенные списки остаются всегда; при удалении своего задачи переносятся
-              во «Входящие».
+              {L(
+                'Свои списки/проекты для задач. Встроенные списки остаются всегда; при удалении своего задачи переносятся во «Входящие».',
+              )}
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <input
@@ -3597,8 +4283,8 @@ export const ProfilePlannerTab: React.FC<{
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') createUserList();
                 }}
-                placeholder="Новый список: проект, курс, поездка…"
-                aria-label="Название нового списка"
+                placeholder={L('Новый список: проект, курс, поездка…')}
+                aria-label={L('Название нового списка')}
                 maxLength={COACH_LIST_NAME_MAX}
                 style={{ ...inputStyle, flex: '1 1 180px', minWidth: 0 }}
               />
@@ -3609,13 +4295,14 @@ export const ProfilePlannerTab: React.FC<{
                 disabled={!listDraftName.trim()}
                 style={{ ...btn('primary'), opacity: listDraftName.trim() ? 1 : 0.55 }}
               >
-                Добавить список
+                {L('Добавить список')}
               </button>
             </div>
             {userLists.items.length === 0 && (
               <div data-planner="lists-empty" style={{ fontSize: 11.5, color: colors.textSubtle }}>
-                Своих списков ещё нет. Создайте первый — он появится в фильтре, карточке задачи, канбане и быстром
-                вводе.
+                {L(
+                  'Своих списков ещё нет. Создайте первый — он появится в фильтре, карточке задачи, канбане и быстром вводе.',
+                )}
               </div>
             )}
             {userLists.items.map((l) => (
@@ -3645,7 +4332,7 @@ export const ProfilePlannerTab: React.FC<{
                         if (e.key === 'Enter') commitRenameUserList();
                         if (e.key === 'Escape') setListRenameId(null);
                       }}
-                      aria-label={`Новое название списка ${l.name}`}
+                      aria-label={pick(locale, `Новое название списка ${l.name}`, `New list name ${l.name}`)}
                       maxLength={COACH_LIST_NAME_MAX}
                       style={{ ...inputStyle, flex: '1 1 160px', minWidth: 0 }}
                     />
@@ -3655,7 +4342,7 @@ export const ProfilePlannerTab: React.FC<{
                       onClick={commitRenameUserList}
                       style={btn('primary')}
                     >
-                      Сохранить
+                      {L('Сохранить')}
                     </button>
                     <button
                       type="button"
@@ -3663,7 +4350,7 @@ export const ProfilePlannerTab: React.FC<{
                       onClick={() => setListRenameId(null)}
                       style={btn('ghost')}
                     >
-                      Отмена
+                      {L('Отмена')}
                     </button>
                   </>
                 ) : (
@@ -3684,7 +4371,7 @@ export const ProfilePlannerTab: React.FC<{
                       type="button"
                       data-planner="list-rename"
                       onClick={() => startRenameUserList(l)}
-                      aria-label={`Переименовать список ${l.name}`}
+                      aria-label={pick(locale, `Переименовать список ${l.name}`, `Rename list ${l.name}`)}
                       style={{ ...btn('ghost'), minWidth: 44 }}
                     >
                       ✎
@@ -3695,10 +4382,14 @@ export const ProfilePlannerTab: React.FC<{
                           type="button"
                           data-planner="list-delete-confirm"
                           onClick={() => deleteUserList(l.id)}
-                          aria-label={`Подтвердить удаление списка ${l.name}`}
+                          aria-label={pick(
+                            locale,
+                            `Подтвердить удаление списка ${l.name}`,
+                            `Confirm deleting list ${l.name}`,
+                          )}
                           style={{ ...btn('danger'), minWidth: 44 }}
                         >
-                          Удалить
+                          {L('Удалить')}
                         </button>
                         <button
                           type="button"
@@ -3706,7 +4397,7 @@ export const ProfilePlannerTab: React.FC<{
                           onClick={() => setListDeleteId(null)}
                           style={btn('ghost')}
                         >
-                          Отмена
+                          {L('Отмена')}
                         </button>
                       </>
                     ) : (
@@ -3717,7 +4408,7 @@ export const ProfilePlannerTab: React.FC<{
                           setListDeleteId(l.id);
                           setListRenameId(null);
                         }}
-                        aria-label={`Удалить список ${l.name}`}
+                        aria-label={pick(locale, `Удалить список ${l.name}`, `Delete list ${l.name}`)}
                         style={{ ...btn('ghost'), minWidth: 44 }}
                       >
                         ✕
@@ -3741,15 +4432,15 @@ export const ProfilePlannerTab: React.FC<{
         )}
 
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
-          <span style={{ fontSize: 10.5, color: colors.textSubtle }}>Атлет:</span>
+          <span style={{ fontSize: 10.5, color: colors.textSubtle }}>{L('Атлет:')}</span>
           <PlannerSelect
             value={athleteFilter}
             onChange={(value) => setAthleteFilter(value)}
-            ariaLabel="Фильтр задач по атлету"
+            ariaLabel={L('Фильтр задач по атлету')}
             plannerHook="athlete-filter"
             options={[
-              { value: 'all', label: 'Все атлеты' },
-              { value: 'none', label: 'Без атлета' },
+              { value: 'all', label: L('Все атлеты') },
+              { value: 'none', label: L('Без атлета') },
               ...(athleteFilter !== 'all' && athleteFilter !== 'none' && !athletes.some((a) => a.id === athleteFilter)
                 ? [{ value: athleteFilter, label: nameOf(athleteFilter) }]
                 : []),
@@ -3772,7 +4463,7 @@ export const ProfilePlannerTab: React.FC<{
                   type="button"
                   onClick={() => toggleTag(tag)}
                   aria-pressed={active}
-                  title={count === 0 ? 'В этом дне задач с таким тегом нет' : undefined}
+                  title={count === 0 ? L('В этом дне задач с таким тегом нет') : undefined}
                   data-planner="tag-chip"
                   data-tag={tag}
                   data-active={active}
@@ -3801,7 +4492,7 @@ export const ProfilePlannerTab: React.FC<{
                 data-planner="tag-clear"
                 style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11 }}
               >
-                Сбросить теги
+                {L('Сбросить теги')}
               </button>
             )}
           </div>
@@ -3811,13 +4502,13 @@ export const ProfilePlannerTab: React.FC<{
           <PlannerSelect
             value={filterPriority}
             onChange={(value) => setFilterPriority(value as CoachTaskPriority | 'all')}
-            ariaLabel="Фильтр по приоритету"
+            ariaLabel={L('Фильтр по приоритету')}
             plannerHook="priority-filter"
             options={[
-              { value: 'all', label: 'Любой приоритет' },
+              { value: 'all', label: L('Любой приоритет') },
               ...COACH_PRIORITIES.filter((p) => p !== 'none').map((p) => ({
                 value: p,
-                label: COACH_PRIORITY_LABELS[p],
+                label: localizedPriority(p),
               })),
             ]}
             style={{ flex: '0 1 auto' }}
@@ -3826,8 +4517,8 @@ export const ProfilePlannerTab: React.FC<{
             className="pf-input"
             value={filterName}
             onChange={(e) => setFilterName(e.target.value)}
-            placeholder="Название фильтра"
-            aria-label="Название фильтра"
+            placeholder={L('Название фильтра')}
+            aria-label={L('Название фильтра')}
             data-planner="filter-name"
             style={{ ...inputStyle, minHeight: 44, flex: '1 1 140px' }}
           />
@@ -3837,7 +4528,7 @@ export const ProfilePlannerTab: React.FC<{
             data-planner="filter-save"
             style={{ ...btn('ghost'), minHeight: 44, padding: '6px 10px', fontSize: 11 }}
           >
-            Сохранить фильтр
+            {L('Сохранить фильтр')}
           </button>
         </div>
         {filters.items.length > 0 && (
@@ -3863,7 +4554,7 @@ export const ProfilePlannerTab: React.FC<{
                     type="button"
                     onClick={() => applySavedFilter(f.id)}
                     aria-pressed={active}
-                    title={active ? 'Этот фильтр сейчас применён' : 'Применить фильтр'}
+                    title={active ? L('Этот фильтр сейчас применён') : L('Применить фильтр')}
                     data-planner="filter-chip"
                     data-filter={f.id}
                     data-active={active}
@@ -3885,8 +4576,8 @@ export const ProfilePlannerTab: React.FC<{
                     onClick={() => askDeleteFilter(f.id)}
                     aria-label={
                       confirmFilterDeleteId === f.id
-                        ? `Подтвердить удаление фильтра: ${f.name}`
-                        : `Удалить фильтр: ${f.name}`
+                        ? pick(locale, `Подтвердить удаление фильтра: ${f.name}`, `Confirm deleting filter: ${f.name}`)
+                        : pick(locale, `Удалить фильтр: ${f.name}`, `Delete filter: ${f.name}`)
                     }
                     data-planner="filter-remove"
                     data-filter={f.id}
@@ -3904,7 +4595,7 @@ export const ProfilePlannerTab: React.FC<{
                       fontWeight: 800,
                     }}
                   >
-                    {confirmFilterDeleteId === f.id ? 'Точно?' : '✕'}
+                    {confirmFilterDeleteId === f.id ? L('Точно?') : '✕'}
                   </button>
                 </span>
               );
@@ -3917,8 +4608,8 @@ export const ProfilePlannerTab: React.FC<{
           className="pf-input"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Поиск по задачам, заметкам, тегам"
-          aria-label="Поиск по задачам"
+          placeholder={L('Поиск по задачам, заметкам, тегам')}
+          aria-label={L('Поиск по задачам')}
           data-planner="search"
           style={{ ...inputStyle, width: '100%', marginTop: 8 }}
         />
@@ -3929,8 +4620,12 @@ export const ProfilePlannerTab: React.FC<{
             style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 4, lineHeight: 1.45 }}
           >
             {smart === 'all'
-              ? 'Поиск идёт по всем дням — выбранный день не ограничивает выдачу.'
-              : `Поиск идёт внутри списка «${scopeLabel}».`}
+              ? L('Поиск идёт по всем дням — выбранный день не ограничивает выдачу.')
+              : pick(
+                  locale,
+                  `Поиск идёт внутри списка «${scopeLabel}».`,
+                  `Search runs within the list “${scopeLabel}”.`,
+                )}
           </div>
         )}
 
@@ -3949,7 +4644,13 @@ export const ProfilePlannerTab: React.FC<{
             }}
           >
             <span>
-              {hiddenByFilters > 0 ? `Скрыто фильтрами: ${hiddenByFilters} из ${unfilteredTotal}` : 'Фильтры включены'}
+              {hiddenByFilters > 0
+                ? pick(
+                    locale,
+                    `Скрыто фильтрами: ${hiddenByFilters} из ${unfilteredTotal}`,
+                    `Hidden by filters: ${hiddenByFilters} of ${unfilteredTotal}`,
+                  )
+                : L('Фильтры включены')}
             </span>
             <button
               type="button"
@@ -3957,7 +4658,7 @@ export const ProfilePlannerTab: React.FC<{
               data-planner="filter-reset"
               style={{ ...btn('ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11 }}
             >
-              Сбросить фильтры
+              {L('Сбросить фильтры')}
             </button>
           </div>
         )}
@@ -3965,7 +4666,7 @@ export const ProfilePlannerTab: React.FC<{
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
           <div
             role="group"
-            aria-label="Вид задач"
+            aria-label={L('Вид задач')}
             data-planner="views"
             style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}
           >
@@ -4000,7 +4701,7 @@ export const ProfilePlannerTab: React.FC<{
                     color: active ? '#fff' : colors.textMuted,
                   }}
                 >
-                  {VIEW_LABELS[v]}
+                  {L(VIEW_LABELS[v])}
                 </button>
               );
             })}
@@ -4009,18 +4710,18 @@ export const ProfilePlannerTab: React.FC<{
             <PlannerSelect
               value={groupBy}
               onChange={(value) => setGroupBy(value as CoachGroupBy)}
-              ariaLabel="Группировка задач"
+              ariaLabel={L('Группировка задач')}
               plannerHook="group-by"
-              options={GROUP_OPTIONS.map((g) => ({ value: g, label: GROUP_LABELS[g] }))}
+              options={GROUP_OPTIONS.map((g) => ({ value: g, label: L(GROUP_LABELS[g]) }))}
               style={{ flex: '0 1 auto' }}
             />
           )}
           <PlannerSelect
             value={sortBy}
             onChange={(value) => setSortBy(value as CoachSortBy)}
-            ariaLabel="Сортировка задач"
+            ariaLabel={L('Сортировка задач')}
             plannerHook="sort-by"
-            options={SORT_OPTIONS.map((s) => ({ value: s, label: SORT_LABELS[s] }))}
+            options={SORT_OPTIONS.map((s) => ({ value: s, label: L(SORT_LABELS[s]) }))}
             style={{ flex: '0 1 auto' }}
           />
           {smart === 'done' ? (
@@ -4028,7 +4729,7 @@ export const ProfilePlannerTab: React.FC<{
               data-planner="show-done-note"
               style={{ fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.4, maxWidth: 200 }}
             >
-              В «Сделано» скрывать нечего — это и есть сделанные задачи.
+              {L('В «Сделано» скрывать нечего — это и есть сделанные задачи.')}
             </span>
           ) : (
             <button
@@ -4039,7 +4740,7 @@ export const ProfilePlannerTab: React.FC<{
               data-hidden={!showDone}
               style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11 }}
             >
-              {showDone ? 'Скрыть сделанные' : 'Показать сделанные'}
+              {showDone ? L('Скрыть сделанные') : L('Показать сделанные')}
             </button>
           )}
         </div>
@@ -4048,14 +4749,19 @@ export const ProfilePlannerTab: React.FC<{
       {/* Что подтягивать из приложения */}
       <div style={cardStyle} data-planner="sources">
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>Подтягивать в планёр</div>
+          <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{L('Подтягивать в планёр')}</div>
           <div style={{ fontSize: 11, color: colors.textSubtle }}>
-            {sources.length}/{AGENDA_SOURCES.length} включено
+            {pick(
+              locale,
+              `${sources.length}/${AGENDA_SOURCES.length} включено`,
+              `${sources.length}/${AGENDA_SOURCES.length} enabled`,
+            )}
           </div>
         </div>
         <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 4, lineHeight: 1.5 }}>
-          События из разделов появляются в календаре сами и перечитываются при возврате на вкладку. Отмечаются они в
-          своём разделе — планёр их не меняет.
+          {L(
+            'События из разделов появляются в календаре сами и перечитываются при возврате на вкладку. Отмечаются они в своём разделе — планёр их не меняет.',
+          )}
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
           {AGENDA_SOURCES.map((src) => {
@@ -4066,7 +4772,7 @@ export const ProfilePlannerTab: React.FC<{
                 type="button"
                 onClick={() => toggleSource(src.id)}
                 aria-pressed={active}
-                title={src.hint}
+                title={pick(locale, src.hint, SOURCE_EN[src.id].hint)}
                 data-planner="source-chip"
                 data-source={src.id}
                 data-active={active}
@@ -4088,7 +4794,7 @@ export const ProfilePlannerTab: React.FC<{
                 }}
               >
                 <span aria-hidden="true">{src.icon}</span>
-                {src.label}
+                {pick(locale, src.label, SOURCE_EN[src.id].label)}
                 <span style={{ opacity: 0.7, fontVariantNumeric: 'tabular-nums' }}>{sourceCounts[src.id]}</span>
               </button>
             );
@@ -4101,7 +4807,7 @@ export const ProfilePlannerTab: React.FC<{
             data-planner="source-refresh"
             style={{ ...btn('ghost'), fontSize: 12 }}
           >
-            Обновить
+            {L('Обновить')}
           </button>
           {sources.length < AGENDA_SOURCES.length && (
             <button
@@ -4110,7 +4816,7 @@ export const ProfilePlannerTab: React.FC<{
               data-planner="source-all"
               style={{ ...btn('ghost'), fontSize: 12 }}
             >
-              Включить всё
+              {L('Включить всё')}
             </button>
           )}
         </div>
@@ -4131,8 +4837,11 @@ export const ProfilePlannerTab: React.FC<{
             {scopeLabel}
           </div>
           <div style={{ fontSize: 11.5, color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}>
-            {scopeProgress.done}/{scopeProgress.total} сделано
-            {smart === 'all' && dayAgenda.length > 0 ? ` · ${dayAgenda.length} из приложения` : ''}
+            {pick(
+              locale,
+              `${scopeProgress.done}/${scopeProgress.total} сделано${smart === 'all' && dayAgenda.length > 0 ? ` · ${dayAgenda.length} из приложения` : ''}`,
+              `${scopeProgress.done}/${scopeProgress.total} done${smart === 'all' && dayAgenda.length > 0 ? ` · ${dayAgenda.length} from the app` : ''}`,
+            )}
           </div>
         </div>
 
@@ -4160,8 +4869,16 @@ export const ProfilePlannerTab: React.FC<{
           >
             <span style={{ flex: '1 1 auto', minWidth: 0, lineHeight: 1.45 }}>
               {searchCapped
-                ? `Показано ${renderedTasks.length} из ${scopeTasks.length} — уточните запрос, чтобы увидеть остальные.`
-                : `Поиск по всем дням: ${scopeTasks.length} — показаны все дни.`}
+                ? pick(
+                    locale,
+                    `Показано ${renderedTasks.length} из ${scopeTasks.length} — уточните запрос, чтобы увидеть остальные.`,
+                    `Showing ${renderedTasks.length} of ${scopeTasks.length} — refine the query to see the rest.`,
+                  )
+                : pick(
+                    locale,
+                    `Поиск по всем дням: ${scopeTasks.length} — показаны все дни.`,
+                    `Search across all days: ${scopeTasks.length} — all days shown.`,
+                  )}
             </span>
             <button
               type="button"
@@ -4169,7 +4886,7 @@ export const ProfilePlannerTab: React.FC<{
               data-planner="search-clear"
               style={{ ...btn('ghost'), minHeight: 44, padding: '6px 12px', fontSize: 11.5 }}
             >
-              Сбросить поиск
+              {L('Сбросить поиск')}
             </button>
           </div>
         )}
@@ -4189,7 +4906,7 @@ export const ProfilePlannerTab: React.FC<{
               lineHeight: 1.45,
             }}
           >
-            {error}
+            {L(error)}
           </div>
         )}
 
@@ -4211,11 +4928,11 @@ export const ProfilePlannerTab: React.FC<{
               lineHeight: 1.45,
             }}
           >
-            <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>{deeplinkNotice}</span>
+            <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>{L(deeplinkNotice)}</span>
             <button
               type="button"
               onClick={() => setDeeplinkNotice(null)}
-              aria-label="Скрыть сообщение о ненайденной задаче"
+              aria-label={L('Скрыть сообщение о ненайденной задаче')}
               data-planner="deeplink-notice-dismiss"
               style={{ ...btn('ghost'), minHeight: 44, minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
             >
@@ -4242,11 +4959,11 @@ export const ProfilePlannerTab: React.FC<{
               lineHeight: 1.45,
             }}
           >
-            <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>{snoozeNotice}</span>
+            <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>{L(snoozeNotice)}</span>
             <button
               type="button"
               onClick={() => setSnoozeNotice(null)}
-              aria-label="Скрыть сообщение"
+              aria-label={L('Скрыть сообщение')}
               data-planner="notice-dismiss"
               style={{ ...btn('ghost'), minHeight: 44, minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
             >
@@ -4275,8 +4992,16 @@ export const ProfilePlannerTab: React.FC<{
           >
             <span style={{ flex: '1 1 auto', minWidth: 0, wordBreak: 'break-word' }}>
               {lastDeleted.removed.length > 1
-                ? `Удалено вхождений серии: ${lastDeleted.removed.length} · «${lastDeleted.removed[0]?.title ?? ''}»`
-                : `Удалено: «${lastDeleted.removed[0]?.title ?? ''}»`}
+                ? pick(
+                    locale,
+                    `Удалено вхождений серии: ${lastDeleted.removed.length} · «${lastDeleted.removed[0]?.title ?? ''}»`,
+                    `Deleted series occurrences: ${lastDeleted.removed.length} · “${lastDeleted.removed[0]?.title ?? ''}”`,
+                  )
+                : pick(
+                    locale,
+                    `Удалено: «${lastDeleted.removed[0]?.title ?? ''}»`,
+                    `Deleted: “${lastDeleted.removed[0]?.title ?? ''}”`,
+                  )}
             </span>
             <button
               type="button"
@@ -4284,12 +5009,12 @@ export const ProfilePlannerTab: React.FC<{
               data-planner="undo-delete-button"
               style={{ ...btn('ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11, color: '#fff' }}
             >
-              Вернуть
+              {L('Вернуть')}
             </button>
             <button
               type="button"
               onClick={() => setLastDeleted(null)}
-              aria-label="Скрыть сообщение об удалении"
+              aria-label={L('Скрыть сообщение об удалении')}
               data-planner="undo-dismiss"
               style={{ ...btn('ghost'), minHeight: 44, minWidth: 44, padding: '2px 8px', fontSize: 11 }}
             >
@@ -4300,7 +5025,7 @@ export const ProfilePlannerTab: React.FC<{
 
         {scopeTasks.length === 0 && scopeProgress.total > 0 && (
           <div data-planner="hidden-done" style={{ fontSize: 12, color: colors.textMuted, marginTop: 8 }}>
-            Все задачи здесь уже сделаны — включите «Показать сделанные», чтобы их увидеть.
+            {L('Все задачи здесь уже сделаны — включите «Показать сделанные», чтобы их увидеть.')}
           </div>
         )}
 
@@ -4309,12 +5034,16 @@ export const ProfilePlannerTab: React.FC<{
             {scopeTasks.length === 0 && scopeProgress.total === 0 && (
               <div data-planner="empty-hint" style={{ fontSize: 12, color: colors.textMuted }}>
                 {filtersActive && unfilteredTotal > 0
-                  ? `Под фильтры ничего не подходит — скрыто ${hiddenByFilters} из ${unfilteredTotal}.`
+                  ? pick(
+                      locale,
+                      `Под фильтры ничего не подходит — скрыто ${hiddenByFilters} из ${unfilteredTotal}.`,
+                      `Nothing matches the filters — ${hiddenByFilters} of ${unfilteredTotal} hidden.`,
+                    )
                   : smart !== 'all'
-                    ? 'В этом списке задач нет.'
+                    ? L('В этом списке задач нет.')
                     : dayAgenda.length > 0
-                      ? 'Своих задач нет — ниже события из приложения.'
-                      : 'На этот день задач нет.'}
+                      ? L('Своих задач нет — ниже события из приложения.')
+                      : L('На этот день задач нет.')}
               </div>
             )}
             {renderedTasks.map((t) => renderTask(t))}
@@ -4326,10 +5055,14 @@ export const ProfilePlannerTab: React.FC<{
             {scopeTasks.length === 0 && scopeProgress.total === 0 && (
               <div data-planner="empty-hint" style={{ fontSize: 12, color: colors.textMuted }}>
                 {filtersActive && unfilteredTotal > 0
-                  ? `Под фильтры ничего не подходит — скрыто ${hiddenByFilters} из ${unfilteredTotal}.`
+                  ? pick(
+                      locale,
+                      `Под фильтры ничего не подходит — скрыто ${hiddenByFilters} из ${unfilteredTotal}.`,
+                      `Nothing matches the filters — ${hiddenByFilters} of ${unfilteredTotal} hidden.`,
+                    )
                   : smart !== 'all'
-                    ? 'В этом списке задач нет.'
-                    : 'На этот день задач нет.'}
+                    ? L('В этом списке задач нет.')
+                    : L('На этот день задач нет.')}
               </div>
             )}
             {groupCoachTasks(renderedTasks, groupBy, sortBy).map((group) => (
@@ -4344,7 +5077,7 @@ export const ProfilePlannerTab: React.FC<{
                   }}
                 >
                   <div style={{ fontSize: 11.5, fontWeight: 800, color: colors.textSubtle, letterSpacing: 0.2 }}>
-                    {group.label}
+                    {localizedGroupLabel(group)}
                   </div>
                   <div style={{ fontSize: 10.5, color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}>
                     {group.items.length}
@@ -4412,7 +5145,9 @@ export const ProfilePlannerTab: React.FC<{
                       data-planner="kanban-empty"
                       style={{ fontSize: 11, color: colors.textSubtle, padding: '6px 2px', lineHeight: 1.4 }}
                     >
-                      Пусто — {filtersActive ? 'под фильтры задач нет' : 'новых задач в этом списке нет'}
+                      {filtersActive
+                        ? L('Пусто — под фильтры задач нет', 'Empty — no tasks match the filters')
+                        : L('Пусто — новых задач в этом списке нет', 'Empty — no new tasks in this list')}
                     </div>
                   )}
                   {items.map((t) => renderTask(t))}
@@ -4446,18 +5181,20 @@ export const ProfilePlannerTab: React.FC<{
                   }}
                 >
                   <div style={{ fontSize: 11, fontWeight: 800, color: q.color }}>
-                    {q.label}
+                    {pick(locale, q.label, QUADRANT_EN[q.id].label)}
                     <span style={{ color: colors.textSubtle, marginLeft: 5, fontVariantNumeric: 'tabular-nums' }}>
                       {items.length}
                     </span>
                   </div>
-                  <div style={{ fontSize: 10, color: colors.textSubtle, marginTop: -4 }}>{q.hint}</div>
+                  <div style={{ fontSize: 10, color: colors.textSubtle, marginTop: -4 }}>
+                    {pick(locale, q.hint, QUADRANT_EN[q.id].hint)}
+                  </div>
                   {items.length === 0 && (
                     <div
                       data-planner="matrix-empty"
                       style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.4 }}
                     >
-                      {filtersActive ? 'Под фильтры здесь задач нет' : 'Нет задач в этом квадранте'}
+                      {filtersActive ? L('Под фильтры здесь задач нет') : L('Нет задач в этом квадранте')}
                     </div>
                   )}
                   {items.map((t) => renderTask(t))}
@@ -4476,10 +5213,18 @@ export const ProfilePlannerTab: React.FC<{
               const isSelectedDay = g.date === selected;
               const dayTitle =
                 g.date === today
-                  ? `Сегодня · ${fmtCoachDateLabel(g.date, today)}`
+                  ? pick(
+                      locale,
+                      `Сегодня · ${fmtCoachDateLabel(g.date, today)}`,
+                      `Today · ${fmtDateLabel(g.date, today, locale)}`,
+                    )
                   : g.date === shiftIsoDate(today, 1)
-                    ? `Завтра · ${fmtCoachDateLabel(g.date, today)}`
-                    : fmtCoachDateLabel(g.date, today);
+                    ? pick(
+                        locale,
+                        `Завтра · ${fmtCoachDateLabel(g.date, today)}`,
+                        `Tomorrow · ${fmtDateLabel(g.date, today, locale)}`,
+                      )
+                    : fmtDateLabel(g.date, today, locale);
               return (
                 <div
                   key={g.date}
@@ -4509,9 +5254,11 @@ export const ProfilePlannerTab: React.FC<{
                     className="pf-focus"
                     onClick={() => selectIso(g.date)}
                     aria-pressed={isSelectedDay}
-                    aria-label={`${dayTitle}: задач ${g.tasks.length}${
-                      g.auto.length > 0 ? `, событий ${g.auto.length}` : ''
-                    }`}
+                    aria-label={pick(
+                      locale,
+                      `${dayTitle}: задач ${g.tasks.length}${g.auto.length > 0 ? `, событий ${g.auto.length}` : ''}`,
+                      `${dayTitle}: tasks ${g.tasks.length}${g.auto.length > 0 ? `, events ${g.auto.length}` : ''}`,
+                    )}
                     data-planner="week-day-head"
                     data-date={g.date}
                     data-selected={isSelectedDay}
@@ -4542,8 +5289,12 @@ export const ProfilePlannerTab: React.FC<{
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
-                      {g.tasks.length > 0 ? `задач: ${g.tasks.length}` : 'нет задач'}
-                      {g.auto.length > 0 ? ` · событий: ${g.auto.length}` : ''}
+                      {g.tasks.length > 0
+                        ? pick(locale, `задач: ${g.tasks.length}`, `tasks: ${g.tasks.length}`)
+                        : L('нет задач', 'no tasks')}
+                      {g.auto.length > 0
+                        ? pick(locale, ` · событий: ${g.auto.length}`, ` · events: ${g.auto.length}`)
+                        : ''}
                     </span>
                   </button>
                   {g.tasks.length === 0 && g.auto.length === 0 && (
@@ -4551,7 +5302,7 @@ export const ProfilePlannerTab: React.FC<{
                       data-planner="week-empty"
                       style={{ fontSize: 11.5, color: colors.textMuted, padding: '2px 2px' }}
                     >
-                      На этот день задач нет.
+                      {L('На этот день задач нет.')}
                     </div>
                   )}
                   {g.tasks.length === 0 && g.auto.length > 0 && (
@@ -4559,7 +5310,7 @@ export const ProfilePlannerTab: React.FC<{
                       data-planner="week-empty"
                       style={{ fontSize: 11.5, color: colors.textMuted, padding: '2px 2px' }}
                     >
-                      Своих задач нет — ниже события из приложения.
+                      {L('Своих задач нет — ниже события из приложения.')}
                     </div>
                   )}
                   {g.tasks.map((t) => renderTask(t))}
@@ -4650,7 +5401,11 @@ export const ProfilePlannerTab: React.FC<{
               ref={detailDialogRef}
               role="dialog"
               aria-modal="true"
-              aria-label={`Задача: ${draft.title.trim() || detailTask.title}`}
+              aria-label={pick(
+                locale,
+                `Задача: ${draft.title.trim() || detailTask.title}`,
+                `Task: ${draft.title.trim() || detailTask.title}`,
+              )}
               tabIndex={-1}
               data-planner="detail"
               data-task-id={detailTask.id}
@@ -4672,24 +5427,24 @@ export const ProfilePlannerTab: React.FC<{
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>Задача · подробно</div>
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>{L('Задача · подробно')}</div>
                 <button
                   ref={detailCloseRef}
                   type="button"
                   onClick={closeDetails}
-                  aria-label="Закрыть карточку задачи"
+                  aria-label={L('Закрыть карточку задачи')}
                   data-planner="detail-close"
                   style={{ ...btn('ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11 }}
                 >
-                  Закрыть
+                  {L('Закрыть')}
                 </button>
               </div>
               <input
                 className="pf-input"
                 value={draft.title}
                 onChange={(e) => setDraft((d) => (d ? { ...d, title: e.target.value } : d))}
-                placeholder="Название"
-                aria-label="Название задачи в карточке"
+                placeholder={L('Название')}
+                aria-label={L('Название задачи в карточке')}
                 maxLength={COACH_TASK_TITLE_MAX}
                 data-planner="detail-title"
                 style={{ ...inputStyle, width: '100%' }}
@@ -4712,8 +5467,8 @@ export const ProfilePlannerTab: React.FC<{
                 className="pf-input"
                 value={draft.note}
                 onChange={(e) => setDraft((d) => (d ? { ...d, note: e.target.value } : d))}
-                placeholder="Заметка"
-                aria-label="Заметка задачи"
+                placeholder={L('Заметка')}
+                aria-label={L('Заметка задачи')}
                 maxLength={COACH_TASK_NOTE_MAX}
                 data-planner="detail-note"
                 rows={3}
@@ -4725,7 +5480,7 @@ export const ProfilePlannerTab: React.FC<{
                   className="pf-input"
                   value={draft.date}
                   onChange={(e) => setDraft((d) => (d ? { ...d, date: e.target.value } : d))}
-                  aria-label="Дата задачи в карточке"
+                  aria-label={L('Дата задачи в карточке')}
                   data-planner="detail-date"
                   style={{ ...inputStyle, minWidth: 148 }}
                 />
@@ -4743,8 +5498,8 @@ export const ProfilePlannerTab: React.FC<{
                         : d,
                     );
                   }}
-                  aria-label="Время задачи в карточке"
-                  title="Время задачи"
+                  aria-label={L('Время задачи в карточке')}
+                  title={L('Время задачи')}
                   data-planner="detail-time"
                   style={{ ...inputStyle, minWidth: 108 }}
                 />
@@ -4770,10 +5525,14 @@ export const ProfilePlannerTab: React.FC<{
                         }}
                         aria-label={
                           draft.reminders.length > 1
-                            ? `Время напоминания ${index + 1} из ${draft.reminders.length}`
-                            : 'Время напоминания задачи'
+                            ? pick(
+                                locale,
+                                `Время напоминания ${index + 1} из ${draft.reminders.length}`,
+                                `Reminder time ${index + 1} of ${draft.reminders.length}`,
+                              )
+                            : L('Время напоминания задачи')
                         }
-                        title="Время напоминания: уведомление ставится при включённых уведомлениях и разрешении"
+                        title={L('Время напоминания: уведомление ставится при включённых уведомлениях и разрешении')}
                         data-planner="detail-reminder"
                         style={{ ...inputStyle, minWidth: 108 }}
                       />
@@ -4781,7 +5540,7 @@ export const ProfilePlannerTab: React.FC<{
                         type="button"
                         className="pf-focus"
                         data-planner="detail-reminder-remove"
-                        aria-label={`Убрать напоминание ${hm}`}
+                        aria-label={pick(locale, `Убрать напоминание ${hm}`, `Remove reminder ${hm}`)}
                         onClick={() =>
                           setDraft((d) => {
                             if (!d) return d;
@@ -4822,22 +5581,22 @@ export const ProfilePlannerTab: React.FC<{
                         cursor: 'pointer',
                       }}
                     >
-                      + Напоминание
+                      {L('+ Напоминание')}
                     </button>
                   )}
                 </div>
                 <PlannerSelect
                   value={draft.priority}
                   onChange={(value) => setDraft((d) => (d ? { ...d, priority: value as CoachTaskPriority } : d))}
-                  ariaLabel="Приоритет задачи в карточке"
+                  ariaLabel={L('Приоритет задачи в карточке')}
                   plannerHook="detail-priority"
-                  options={COACH_PRIORITIES.map((p) => ({ value: p, label: COACH_PRIORITY_LABELS[p] }))}
+                  options={COACH_PRIORITIES.map((p) => ({ value: p, label: localizedPriority(p) }))}
                   style={{ flex: '0 0 auto' }}
                 />
                 <PlannerSelect
                   value={draft.list}
                   onChange={(value) => setDraft((d) => (d ? { ...d, list: value as CoachTaskList } : d))}
-                  ariaLabel="Список задачи в карточке"
+                  ariaLabel={L('Список задачи в карточке')}
                   plannerHook="detail-list"
                   options={listOptions}
                   style={{ flex: '0 0 auto' }}
@@ -4845,11 +5604,11 @@ export const ProfilePlannerTab: React.FC<{
                 <PlannerSelect
                   value={draft.athleteId}
                   onChange={(value) => setDraft((d) => (d ? { ...d, athleteId: value } : d))}
-                  ariaLabel="Атлет задачи в карточке"
+                  ariaLabel={L('Атлет задачи в карточке')}
                   plannerHook="detail-athlete"
                   // Удалённого атлета показываем, чтобы привязка не «врала» пустым полем, и её можно снять.
                   options={[
-                    { value: '', label: 'Без атлета' },
+                    { value: '', label: L('Без атлета') },
                     ...(draft.athleteId && !athletes.some((a) => a.id === draft.athleteId)
                       ? [{ value: draft.athleteId, label: nameOf(draft.athleteId) }]
                       : []),
@@ -4873,16 +5632,16 @@ export const ProfilePlannerTab: React.FC<{
                         : d,
                     );
                   }}
-                  ariaLabel="Повтор задачи в карточке"
+                  ariaLabel={L('Повтор задачи в карточке')}
                   plannerHook="detail-repeat"
-                  options={COACH_REPEATS.map((r) => ({ value: r, label: COACH_REPEAT_LABELS[r] }))}
+                  options={COACH_REPEATS.map((r) => ({ value: r, label: localizedRepeat(r) }))}
                   style={{ flex: '0 0 auto' }}
                 />
               </div>
               <div
                 data-planner="detail-duration"
                 role="group"
-                aria-label="Длительность задачи"
+                aria-label={L('Длительность задачи')}
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
@@ -4909,7 +5668,7 @@ export const ProfilePlannerTab: React.FC<{
                       color: detailTimeValid ? '#fff' : colors.textMuted,
                     }}
                   >
-                    Длительность
+                    {L('Длительность')}
                   </span>
                   {detailDurationPreview && (
                     <span
@@ -4927,7 +5686,7 @@ export const ProfilePlannerTab: React.FC<{
                 </div>
                 {!detailTimeValid && (
                   <div data-planner="detail-duration-hint" style={{ fontSize: 10.5, color: colors.textSubtle }}>
-                    Сначала укажите время
+                    {L('Сначала укажите время')}
                   </div>
                 )}
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -4942,7 +5701,7 @@ export const ProfilePlannerTab: React.FC<{
                         data-planner="detail-duration-chip"
                         data-min={min === null ? 'none' : String(min)}
                         aria-pressed={active}
-                        aria-label={min === null ? 'Нет' : `${min} мин`}
+                        aria-label={min === null ? L('Нет') : pick(locale, `${min} мин`, `${min} min`)}
                         disabled={disabled}
                         onClick={() => pickDraftDuration(min)}
                         style={{
@@ -4960,7 +5719,7 @@ export const ProfilePlannerTab: React.FC<{
                           color: active ? '#fff' : colors.textMuted,
                         }}
                       >
-                        {min === null ? 'Нет' : `${min} мин`}
+                        {min === null ? L('Нет') : pick(locale, `${min} мин`, `${min} min`)}
                       </button>
                     );
                   })}
@@ -4975,14 +5734,18 @@ export const ProfilePlannerTab: React.FC<{
                     step={COACH_TASK_DURATION_STEP}
                     value={draft.durationText}
                     onChange={(e) => changeDraftDuration(e.target.value)}
-                    placeholder="Своя, мин"
-                    aria-label="Своя длительность, мин"
+                    placeholder={L('Своя, мин')}
+                    aria-label={L('Своя длительность, мин')}
                     data-planner="detail-duration-custom"
                     disabled={!detailTimeValid}
                     style={{ ...inputStyle, width: 110, minWidth: 44 }}
                   />
                   <span style={{ fontSize: 10.5, color: colors.textSubtle }}>
-                    целое от {COACH_TASK_DURATION_MIN} до {COACH_TASK_DURATION_MAX} мин, шаг {COACH_TASK_DURATION_STEP}
+                    {pick(
+                      locale,
+                      `целое от ${COACH_TASK_DURATION_MIN} до ${COACH_TASK_DURATION_MAX} мин, шаг ${COACH_TASK_DURATION_STEP}`,
+                      `integer from ${COACH_TASK_DURATION_MIN} to ${COACH_TASK_DURATION_MAX} min, step ${COACH_TASK_DURATION_STEP}`,
+                    )}
                   </span>
                 </div>
                 {detailDurationInvalid && detailTimeValid && (
@@ -4991,18 +5754,23 @@ export const ProfilePlannerTab: React.FC<{
                     role="status"
                     style={{ fontSize: 10.5, color: '#fde68a', lineHeight: 1.45 }}
                   >
-                    Своя длительность — целое число минут от {COACH_TASK_DURATION_MIN} до {COACH_TASK_DURATION_MAX}.
+                    {pick(
+                      locale,
+                      `Своя длительность — целое число минут от ${COACH_TASK_DURATION_MIN} до ${COACH_TASK_DURATION_MAX}.`,
+                      `Custom duration — a whole number of minutes from ${COACH_TASK_DURATION_MIN} to ${COACH_TASK_DURATION_MAX}.`,
+                    )}
                   </div>
                 )}
               </div>
               {draft.repeat === 'weekdays' && (
                 <div
                   role="group"
-                  aria-label="Дни недели повтора в карточке"
+                  aria-label={L('Дни недели повтора в карточке')}
                   data-planner="detail-repeat-days"
                   style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}
                 >
-                  {COACH_WEEKDAY_LABELS.map((label, day) => {
+                  {COACH_WEEKDAY_LABELS.map((_, day) => {
+                    const label = weekdayLabels[day] ?? COACH_WEEKDAY_LABELS[day];
                     const active = draft.repeatDays.includes(day);
                     return (
                       <button
@@ -5021,7 +5789,7 @@ export const ProfilePlannerTab: React.FC<{
                           )
                         }
                         aria-pressed={active}
-                        aria-label={`Повтор в карточке: ${label}`}
+                        aria-label={pick(locale, `Повтор в карточке: ${label}`, `Repeat in card: ${label}`)}
                         data-planner="detail-repeat-day"
                         data-day={day}
                         data-active={active}
@@ -5054,7 +5822,7 @@ export const ProfilePlannerTab: React.FC<{
                     color: colors.textMuted,
                   }}
                 >
-                  каждые
+                  {L('каждые')}
                   <input
                     type="number"
                     className="pf-input"
@@ -5066,21 +5834,21 @@ export const ProfilePlannerTab: React.FC<{
                         d ? { ...d, repeatInterval: Number(e.target.value) || COACH_REPEAT_INTERVAL_DEFAULT } : d,
                       )
                     }
-                    aria-label="Интервал повтора в карточке"
+                    aria-label={L('Интервал повтора в карточке')}
                     data-planner="detail-repeat-interval"
                     style={{ ...inputStyle, width: 78, minHeight: 44 }}
                   />
-                  дн.
+                  {L('дн.')}
                 </label>
               )}
               {coachTaskRepeat(detailTask) !== 'none' && (
                 <div data-planner="detail-scope">
                   <div style={{ fontSize: 11, fontWeight: 800, color: colors.textMuted, marginBottom: 4 }}>
-                    Что изменить
+                    {L('Что изменить')}
                   </div>
                   <div
                     role="radiogroup"
-                    aria-label="Область правки повторяющейся задачи"
+                    aria-label={L('Область правки повторяющейся задачи')}
                     onKeyDown={(e) => {
                       const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
                       if (!keys.includes(e.key)) return;
@@ -5116,7 +5884,7 @@ export const ProfilePlannerTab: React.FC<{
                           type="button"
                           role="radio"
                           aria-checked={active}
-                          aria-label={label}
+                          aria-label={L(label)}
                           tabIndex={active ? 0 : -1}
                           data-planner="detail-scope-option"
                           data-scope={value}
@@ -5135,7 +5903,7 @@ export const ProfilePlannerTab: React.FC<{
                             color: active ? '#fff' : colors.textMuted,
                           }}
                         >
-                          {label}
+                          {L(label)}
                         </button>
                       );
                     })}
@@ -5143,9 +5911,18 @@ export const ProfilePlannerTab: React.FC<{
                   <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 4, lineHeight: 1.45 }}>
                     {detailScope === 'occurrence'
                       ? detailOccurrenceRepeatSwitch
-                        ? 'Изменится только эта задача; она отцепится от старой серии и станет отдельной серией с выбранным повтором.'
-                        : 'Изменится только эта задача; повтор у неё снимется, остальные вхождения серии останутся как были.'
-                      : 'Изменения применятся ко всем связанным вхождениям серии; дата, галочка и порядок остаются у каждого свои.'}
+                        ? L(
+                            'Изменится только эта задача; она отцепится от старой серии и станет отдельной серией с выбранным повтором.',
+                            'Only this task will change; it will detach from the old series and become a separate series with the chosen repeat.',
+                          )
+                        : L(
+                            'Изменится только эта задача; повтор у неё снимется, остальные вхождения серии останутся как были.',
+                            'Only this task will change; its repeat will be removed, and other occurrences of the series stay as they were.',
+                          )
+                      : L(
+                          'Изменения применятся ко всем связанным вхождениям серии; дата, галочка и порядок остаются у каждого свои.',
+                          'Changes apply to all linked occurrences of the series; each keeps its own date, checkmark and order.',
+                        )}
                   </div>
                   {detailOccurrenceRepeatSwitch && draft && (
                     <div
@@ -5153,8 +5930,11 @@ export const ProfilePlannerTab: React.FC<{
                       role="status"
                       style={{ fontSize: 10.5, color: '#fde68a', marginTop: 4, lineHeight: 1.45 }}
                     >
-                      Вхождение станет отдельной серией с этим повтором — «{COACH_REPEAT_LABELS[draft.repeat]}».
-                      Остальные вхождения старой серии не изменятся.
+                      {pick(
+                        locale,
+                        `Вхождение станет отдельной серией с этим повтором — «${COACH_REPEAT_LABELS[draft.repeat]}». Остальные вхождения старой серии не изменятся.`,
+                        `The occurrence will become a separate series with this repeat — “${localizedRepeat(draft.repeat)}”. Other occurrences of the old series will not change.`,
+                      )}
                     </div>
                   )}
                 </div>
@@ -5165,14 +5945,22 @@ export const ProfilePlannerTab: React.FC<{
                     type="button"
                     onClick={skipOccurrence}
                     data-planner="detail-skip"
-                    title="Сдвинуть серию на следующую дату, не отмечая задачу сделанной"
+                    title={L(
+                      'Сдвинуть серию на следующую дату, не отмечая задачу сделанной',
+                      'Move the series to the next date without marking the task done',
+                    )}
                     style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11.5 }}
                   >
-                    → Следующее вхождение
+                    {L('→ Следующее вхождение')}
                   </button>
                   <span style={{ fontSize: 10.5, color: colors.textSubtle }}>
-                    Не отмечает сделанной — просто сдвигает серию.
-                    {coachTaskSubtasks(detailTask).length > 0 ? ' Чеклист начнётся заново.' : ''}
+                    {L(
+                      'Не отмечает сделанной — просто сдвигает серию.',
+                      'Does not mark it done — just moves the series.',
+                    )}
+                    {coachTaskSubtasks(detailTask).length > 0
+                      ? L(' Чеклист начнётся заново.', ' The checklist will start over.')
+                      : ''}
                   </span>
                 </div>
               )}
@@ -5180,19 +5968,21 @@ export const ProfilePlannerTab: React.FC<{
                 className="pf-input"
                 value={draft.tagsText}
                 onChange={(e) => setDraft((d) => (d ? { ...d, tagsText: e.target.value } : d))}
-                placeholder="Теги: здоровье, зал"
-                aria-label="Теги задачи"
+                placeholder={L('Теги: здоровье, зал')}
+                aria-label={L('Теги задачи')}
                 data-planner="detail-tags"
                 style={{ ...inputStyle, width: '100%' }}
               />
               <div style={{ fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
-                Теги — через запятую, до 10 штук. Второе поле времени — время напоминания: после сохранения планёр
-                пересобирает расписание уведомлений, если уведомления и напоминания задач включены в «Напоминаниях».
+                {L(
+                  'Теги — через запятую, до 10 штук. Второе поле времени — время напоминания: после сохранения планёр пересобирает расписание уведомлений, если уведомления и напоминания задач включены в «Напоминаниях».',
+                  'Tags are comma-separated, up to 10. The second time field is the reminder time: after saving, the planner rebuilds the notification schedule if notifications and task reminders are enabled in “Reminders”.',
+                )}
               </div>
 
               <div data-planner="subtasks">
                 <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>
-                  Подзадачи
+                  {L('Подзадачи')}
                   {coachSubtaskProgress(detailTask).total > 0
                     ? ` · ${coachSubtaskProgress(detailTask).done}/${coachSubtaskProgress(detailTask).total}`
                     : ''}
@@ -5205,7 +5995,7 @@ export const ProfilePlannerTab: React.FC<{
                         className="pf-focus"
                         onClick={() => applyDetail(toggleCoachSubtask(store, detailTask.id, s.id))}
                         aria-pressed={s.done}
-                        aria-label={s.done ? 'Снять отметку подзадачи' : 'Отметить подзадачу'}
+                        aria-label={s.done ? L('Снять отметку подзадачи') : L('Отметить подзадачу')}
                         data-planner="subtask-toggle"
                         data-subtask-id={s.id}
                         data-done={s.done}
@@ -5241,7 +6031,7 @@ export const ProfilePlannerTab: React.FC<{
                         type="button"
                         className="pf-focus"
                         onClick={() => applyDetail(removeCoachSubtask(store, detailTask.id, s.id))}
-                        aria-label="Удалить подзадачу"
+                        aria-label={L('Удалить подзадачу')}
                         data-planner="subtask-remove"
                         data-subtask-id={s.id}
                         style={{
@@ -5263,7 +6053,7 @@ export const ProfilePlannerTab: React.FC<{
                     </div>
                   ))}
                   {coachTaskSubtasks(detailTask).length === 0 && (
-                    <div style={{ fontSize: 11.5, color: colors.textMuted }}>Пока нет подзадач.</div>
+                    <div style={{ fontSize: 11.5, color: colors.textMuted }}>{L('Пока нет подзадач.')}</div>
                   )}
                 </div>
                 <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
@@ -5274,8 +6064,8 @@ export const ProfilePlannerTab: React.FC<{
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') addSubtask();
                     }}
-                    placeholder="Новая подзадача"
-                    aria-label="Новая подзадача"
+                    placeholder={L('Новая подзадача')}
+                    aria-label={L('Новая подзадача')}
                     maxLength={COACH_SUBTASK_TITLE_MAX}
                     disabled={coachTaskSubtasks(detailTask).length >= COACH_SUBTASKS_MAX}
                     data-planner="subtask-input"
@@ -5284,7 +6074,7 @@ export const ProfilePlannerTab: React.FC<{
                   <button
                     type="button"
                     onClick={addSubtask}
-                    aria-label="Добавить подзадачу"
+                    aria-label={L('Добавить подзадачу')}
                     disabled={coachTaskSubtasks(detailTask).length >= COACH_SUBTASKS_MAX}
                     data-planner="subtask-add"
                     style={{ ...btn('ghost'), minHeight: 44, minWidth: 44, padding: '4px 12px', fontSize: 12 }}
@@ -5294,8 +6084,16 @@ export const ProfilePlannerTab: React.FC<{
                 </div>
                 <div data-planner="subtask-limit" style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 4 }}>
                   {coachTaskSubtasks(detailTask).length >= COACH_SUBTASKS_MAX
-                    ? `Достигнут лимит — ${COACH_SUBTASKS_MAX} подзадач.`
-                    : `До ${COACH_SUBTASKS_MAX} подзадач. Enter — добавить.`}
+                    ? pick(
+                        locale,
+                        `Достигнут лимит — ${COACH_SUBTASKS_MAX} подзадач.`,
+                        `Limit reached — ${COACH_SUBTASKS_MAX} subtasks.`,
+                      )
+                    : pick(
+                        locale,
+                        `До ${COACH_SUBTASKS_MAX} подзадач. Enter — добавить.`,
+                        `Up to ${COACH_SUBTASKS_MAX} subtasks. Enter to add.`,
+                      )}
                 </div>
               </div>
 
@@ -5303,7 +6101,7 @@ export const ProfilePlannerTab: React.FC<{
                 style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
                 data-planner="detail-order"
               >
-                <span style={{ fontSize: 11, color: colors.textSubtle }}>Порядок в дне:</span>
+                <span style={{ fontSize: 11, color: colors.textSubtle }}>{L('Порядок в дне:')}</span>
                 <button
                   type="button"
                   onClick={() => moveInDay(detailTask, -1)}
@@ -5319,7 +6117,7 @@ export const ProfilePlannerTab: React.FC<{
                     cursor: canMoveUp ? 'pointer' : 'not-allowed',
                   }}
                 >
-                  ↑ Выше
+                  {L('↑ Выше')}
                 </button>
                 <button
                   type="button"
@@ -5336,19 +6134,19 @@ export const ProfilePlannerTab: React.FC<{
                     cursor: canMoveDown ? 'pointer' : 'not-allowed',
                   }}
                 >
-                  ↓ Ниже
+                  {L('↓ Ниже')}
                 </button>
               </div>
 
               {detailError && (
                 <div role="alert" data-planner="detail-error" style={{ fontSize: 12, color: colors.danger }}>
-                  {detailError}
+                  {L(detailError)}
                 </div>
               )}
 
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button type="button" onClick={saveDetails} data-planner="detail-save" style={btn('primary')}>
-                  Сохранить
+                  {L('Сохранить')}
                 </button>
                 <button
                   type="button"
@@ -5356,7 +6154,7 @@ export const ProfilePlannerTab: React.FC<{
                   data-planner="detail-cancel"
                   style={{ ...btn('ghost'), minHeight: 44 }}
                 >
-                  Отмена
+                  {L('Отмена')}
                 </button>
                 <button
                   type="button"
@@ -5370,16 +6168,19 @@ export const ProfilePlannerTab: React.FC<{
                   aria-pressed={detailTask.pinned === true}
                   style={{ ...btn('ghost'), minHeight: 44 }}
                 >
-                  {detailTask.pinned === true ? 'Открепить' : 'Закрепить'}
+                  {detailTask.pinned === true ? L('Открепить') : L('Закрепить')}
                 </button>
                 <button
                   type="button"
                   onClick={duplicateDetails}
-                  title="Сохранит правки карточки и создаст копию задачи"
+                  title={L(
+                    'Сохранит правки карточки и создаст копию задачи',
+                    'Saves the card edits and creates a copy of the task',
+                  )}
                   data-planner="detail-duplicate"
                   style={{ ...btn('ghost'), minHeight: 44 }}
                 >
-                  Дублировать
+                  {L('Дублировать')}
                 </button>
               </div>
             </div>
@@ -5392,8 +6193,12 @@ export const ProfilePlannerTab: React.FC<{
             style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.08)' }}
           >
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#c4b5fd' }}>Из приложения · {dayAgenda.length}</div>
-              <div style={{ fontSize: 10.5, color: colors.textSubtle }}>время можно поправить</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#c4b5fd' }}>
+                {pick(locale, `Из приложения · ${dayAgenda.length}`, `From the app · ${dayAgenda.length}`)}
+              </div>
+              <div style={{ fontSize: 10.5, color: colors.textSubtle }}>
+                {L('время можно поправить', 'time can be adjusted')}
+              </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
               {dayAgenda.map((ev) => {
@@ -5451,8 +6256,11 @@ export const ProfilePlannerTab: React.FC<{
                         className="pf-input"
                         value={ev.time}
                         onChange={(e) => setAutoTime(ev.id, e.target.value)}
-                        aria-label={`Время события: ${ev.title}`}
-                        title="Время события — правка только в планёре, источник не меняется"
+                        aria-label={pick(locale, `Время события: ${ev.title}`, `Event time: ${ev.title}`)}
+                        title={L(
+                          'Время события — правка только в планёре, источник не меняется',
+                          'Event time — edited only in the planner; the source is not changed',
+                        )}
                         data-planner="auto-time"
                         data-event-id={ev.id}
                         style={{
@@ -5473,8 +6281,8 @@ export const ProfilePlannerTab: React.FC<{
                         <button
                           type="button"
                           onClick={() => setAutoTime(ev.id, '')}
-                          aria-label="Вернуть время из источника"
-                          title="Вернуть время из источника"
+                          aria-label={L('Вернуть время из источника', 'Restore source time')}
+                          title={L('Вернуть время из источника', 'Restore source time')}
                           data-planner="auto-time-reset"
                           style={{
                             minHeight: 44,
@@ -5489,7 +6297,7 @@ export const ProfilePlannerTab: React.FC<{
                             color: colors.textMuted,
                           }}
                         >
-                          ↺ своё
+                          {L('↺ своё', '↺ custom')}
                         </button>
                       )}
                       <span
@@ -5506,7 +6314,7 @@ export const ProfilePlannerTab: React.FC<{
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {meta.short}
+                        {pick(locale, meta.short, SOURCE_EN[ev.source].short)}
                       </span>
                     </div>
                   </div>
@@ -5537,8 +6345,12 @@ export const ProfilePlannerTab: React.FC<{
               onKeyDown={(e) => {
                 if (e.key === 'Enter') add();
               }}
-              placeholder={`Задача на ${fmtHuman(quickTargetDate)}`}
-              aria-label="Название задачи"
+              placeholder={pick(
+                locale,
+                `Задача на ${fmtHuman(quickTargetDate, locale)}`,
+                `Task for ${fmtHuman(quickTargetDate, locale)}`,
+              )}
+              aria-label={L('Название задачи')}
               maxLength={COACH_TASK_TITLE_MAX}
               data-planner="title"
               style={{ ...inputStyle, flex: '1 1 220px', minWidth: 0 }}
@@ -5550,16 +6362,16 @@ export const ProfilePlannerTab: React.FC<{
               data-voice-state={voiceState}
               aria-label={
                 voiceState === 'listening'
-                  ? 'Остановить голосовой ввод задачи'
+                  ? L('Остановить голосовой ввод задачи')
                   : voiceState === 'starting'
-                    ? 'Запуск голосового ввода задачи'
-                    : 'Голосовой ввод задачи'
+                    ? L('Запуск голосового ввода задачи')
+                    : L('Голосовой ввод задачи')
               }
               aria-pressed={voiceState === 'listening'}
               title={
                 voiceSupported
-                  ? 'Скажите задачу: «завтра в 18:30 тренировка» — текст попадёт в поле и разберётся'
-                  : 'Голосовой ввод недоступен на этом устройстве'
+                  ? L('Скажите задачу: «завтра в 18:30 тренировка» — текст попадёт в поле и разберётся')
+                  : L('Голосовой ввод недоступен на этом устройстве')
               }
               disabled={voiceState === 'starting'}
               style={{
@@ -5587,18 +6399,20 @@ export const ProfilePlannerTab: React.FC<{
                 color: voiceState === 'error' ? '#fecaca' : '#bfdbfe',
               }}
             >
-              {voiceError ??
-                (voiceState === 'starting'
-                  ? 'Запрашиваю доступ к микрофону…'
+              {voiceError
+                ? L(voiceError)
+                : voiceState === 'starting'
+                  ? L('Запрашиваю доступ к микрофону…')
                   : voiceInterim
-                    ? `Слышу: ${voiceInterim}`
-                    : 'Слушаю… Скажите задачу — текст добавится в поле.')}
+                    ? pick(locale, `Слышу: ${voiceInterim}`, `Hearing: ${voiceInterim}`)
+                    : L('Слушаю… Скажите задачу — текст добавится в поле.')}
             </div>
           )}
           {!voiceSupported && !voiceError && (
             <div data-planner="quick-voice-hint" style={{ fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
-              Голосовой ввод здесь недоступен: распознавание речи не подключено. Напишите задачу текстом — NLP-разбор
-              дат, времени, повторов и тегов работает и так.
+              {L(
+                'Голосовой ввод здесь недоступен: распознавание речи не подключено. Напишите задачу текстом — NLP-разбор дат, времени, повторов и тегов работает и так.',
+              )}
             </div>
           )}
           {quickHints.length > 0 && (
@@ -5617,7 +6431,7 @@ export const ProfilePlannerTab: React.FC<{
                     border: '1px solid rgba(59,130,246,0.34)',
                   }}
                 >
-                  {hint}
+                  {localizedQuickHint(hint)}
                 </span>
               ))}
               {quick.title.trim() && (
@@ -5626,8 +6440,10 @@ export const ProfilePlannerTab: React.FC<{
             </div>
           )}
           <div data-planner="quick-help" style={{ fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
-            Быстрый ввод: «завтра 18:30», «в 8 вечера», «через 3 дня», «каждый вторник», «#здоровье», «@тренировки»,
-            «!высокий», «//заметка».
+            {L(
+              'Быстрый ввод: «завтра 18:30», «в 8 вечера», «через 3 дня», «каждый вторник», «#здоровье», «@тренировки», «!высокий», «//заметка».',
+              'Quick add: “tomorrow 18:30”, “at 8 pm”, “in 3 days”, “every Tuesday”, “#health”, “@training”, “!high”, “//note”.',
+            )}
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <input
@@ -5635,22 +6451,22 @@ export const ProfilePlannerTab: React.FC<{
               className="pf-input"
               value={time}
               onChange={(e) => setTime(e.target.value)}
-              aria-label="Время задачи"
+              aria-label={L('Время задачи')}
               data-planner="time"
               style={{ ...inputStyle, flex: '0 0 auto', minWidth: 110 }}
             />
             <PlannerSelect
               value={priority}
               onChange={(value) => setPriority(value as CoachTaskPriority)}
-              ariaLabel="Приоритет задачи"
+              ariaLabel={L('Приоритет задачи')}
               plannerHook="priority"
-              options={COACH_PRIORITIES.map((p) => ({ value: p, label: COACH_PRIORITY_LABELS[p] }))}
+              options={COACH_PRIORITIES.map((p) => ({ value: p, label: localizedPriority(p) }))}
               style={{ flex: '0 0 auto' }}
             />
             <PlannerSelect
               value={list}
               onChange={(value) => setList(value as CoachTaskList)}
-              ariaLabel="Список задачи"
+              ariaLabel={L('Список задачи')}
               plannerHook="list"
               options={listOptions}
               style={{ flex: '0 0 auto' }}
@@ -5658,19 +6474,20 @@ export const ProfilePlannerTab: React.FC<{
             <PlannerSelect
               value={repeat}
               onChange={(value) => changeRepeat(value as CoachRepeat)}
-              ariaLabel="Повтор задачи"
+              ariaLabel={L('Повтор задачи')}
               plannerHook="repeat"
-              options={COACH_REPEATS.map((r) => ({ value: r, label: COACH_REPEAT_LABELS[r] }))}
+              options={COACH_REPEATS.map((r) => ({ value: r, label: localizedRepeat(r) }))}
               style={{ flex: '0 0 auto' }}
             />
             {repeat === 'weekdays' && (
               <div
                 role="group"
-                aria-label="Дни недели повтора"
+                aria-label={L('Дни недели повтора')}
                 data-planner="repeat-days"
                 style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}
               >
-                {COACH_WEEKDAY_LABELS.map((label, day) => {
+                {COACH_WEEKDAY_LABELS.map((_, day) => {
+                  const label = weekdayLabels[day] ?? COACH_WEEKDAY_LABELS[day];
                   const active = repeatDays.includes(day);
                   return (
                     <button
@@ -5678,7 +6495,7 @@ export const ProfilePlannerTab: React.FC<{
                       type="button"
                       onClick={() => toggleRepeatDay(day)}
                       aria-pressed={active}
-                      aria-label={`Повтор: ${label}`}
+                      aria-label={pick(locale, `Повтор: ${label}`, `Repeat: ${label}`)}
                       data-planner="repeat-day"
                       data-day={day}
                       data-active={active}
@@ -5711,7 +6528,7 @@ export const ProfilePlannerTab: React.FC<{
                   color: colors.textMuted,
                 }}
               >
-                каждые
+                {L('каждые')}
                 <input
                   type="number"
                   className="pf-input"
@@ -5719,20 +6536,20 @@ export const ProfilePlannerTab: React.FC<{
                   max={COACH_REPEAT_INTERVAL_MAX}
                   value={repeatInterval}
                   onChange={(e) => setRepeatInterval(Number(e.target.value) || COACH_REPEAT_INTERVAL_DEFAULT)}
-                  aria-label="Интервал повтора в днях"
+                  aria-label={L('Интервал повтора в днях')}
                   data-planner="repeat-interval"
                   style={{ ...inputStyle, width: 78, flex: '0 0 auto', minHeight: 44 }}
                 />
-                дн.
+                {L('дн.')}
               </label>
             )}
             <PlannerSelect
               value={athleteId}
               onChange={(value) => setAthleteId(value)}
-              ariaLabel="Атлет задачи"
+              ariaLabel={L('Атлет задачи')}
               plannerHook="athlete"
               options={[
-                { value: '', label: 'Без атлета' },
+                { value: '', label: L('Без атлета') },
                 ...(athleteId && !athletes.some((a) => a.id === athleteId)
                   ? [{ value: athleteId, label: nameOf(athleteId) }]
                   : []),
@@ -5741,17 +6558,17 @@ export const ProfilePlannerTab: React.FC<{
               style={{ flex: '1 1 140px' }}
             />
             <button type="button" onClick={add} data-planner="add" style={btn('primary')}>
-              + Задача
+              {L('+ Задача')}
             </button>
           </div>
           {repeat !== 'none' && (
             <div data-planner="repeat-hint" style={{ fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
-              Следующее вхождение появится после закрытия этой задачи — планёр не создаёт будущие серии заранее.
+              {L('Следующее вхождение появится после закрытия этой задачи — планёр не создаёт будущие серии заранее.')}
             </div>
           )}
           {error && error !== PLANNER_STORAGE_FAIL && (
             <div role="alert" data-planner="error" style={{ fontSize: 12, color: colors.danger }}>
-              {error}
+              {L(error)}
             </div>
           )}
         </div>
@@ -5759,11 +6576,13 @@ export const ProfilePlannerTab: React.FC<{
 
       {/* Статистика: честные счётчики по задачам планера */}
       <div style={cardStyle} data-planner="stats">
-        <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>Статистика</div>
+        <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{L('Статистика')}</div>
         <div style={{ fontSize: 11, color: colors.textSubtle, marginTop: 3, lineHeight: 1.45 }}>
-          Считается только по задачам планера. «Закрыто» — по времени отметки, а не по дате задачи; «Вовремя» — закрыто
-          в день срока или раньше, среди задач с известным временем закрытия (если таких нет — «—», а не 0%).
-          {filtersActive ? ' Сейчас — с учётом активных фильтров.' : ''}
+          {pick(
+            locale,
+            `Считается только по задачам планера. «Закрыто» — по времени отметки, а не по дате задачи; «Вовремя» — закрыто в день срока или раньше, среди задач с известным временем закрытия (если таких нет — «—», а не 0%).${filtersActive ? ' Сейчас — с учётом активных фильтров.' : ''}`,
+            `Counts only planner tasks. “Closed” is by check time, not task date; “On time” is closed on or before the due day, among tasks with a known close time (if none — “—”, not 0%).${filtersActive ? ' Currently including active filters.' : ''}`,
+          )}
         </div>
         <div
           style={{
@@ -5774,14 +6593,14 @@ export const ProfilePlannerTab: React.FC<{
           }}
         >
           {[
-            { id: 'today', label: 'На сегодня', value: `${stats.todayDone}/${stats.todayTotal}` },
-            { id: 'completed-today', label: 'Закрыто сегодня', value: String(stats.completedToday) },
-            { id: 'open', label: 'Открыто', value: String(stats.open) },
-            { id: 'overdue', label: 'Просрочено', value: String(stats.overdue) },
-            { id: 'completed7', label: 'Закрыто за 7 дней', value: String(stats.completed7) },
+            { id: 'today', label: L('На сегодня'), value: `${stats.todayDone}/${stats.todayTotal}` },
+            { id: 'completed-today', label: L('Закрыто сегодня'), value: String(stats.completedToday) },
+            { id: 'open', label: L('Открыто'), value: String(stats.open) },
+            { id: 'overdue', label: L('Просрочено'), value: String(stats.overdue) },
+            { id: 'completed7', label: L('Закрыто за 7 дней'), value: String(stats.completed7) },
             {
               id: 'on-time',
-              label: 'Вовремя',
+              label: L('Вовремя'),
               // Без известного времени закрытия доля не 0%, а «нет данных».
               value: stats.onTimeKnown > 0 ? `${Math.round(stats.onTimeRate * 100)}%` : '—',
             },
@@ -5809,10 +6628,15 @@ export const ProfilePlannerTab: React.FC<{
       {/* Просроченные */}
       {overdue.length > 0 && (
         <div style={{ ...cardStyle, borderColor: 'rgba(245,158,11,0.35)' }} data-planner="overdue">
-          <div style={{ fontSize: 13, fontWeight: 800, color: colors.warning }}>Просрочено: {overdue.length}</div>
+          <div style={{ fontSize: 13, fontWeight: 800, color: colors.warning }}>
+            {pick(locale, `Просрочено: ${overdue.length}`, `Overdue: ${overdue.length}`)}
+          </div>
           <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 4, lineHeight: 1.5 }}>
-            Эти задачи не переносятся автоматически и не пропадают — откройте день и закройте их или перенесите вручную.
-            {filtersActive ? ' Показаны с учётом активных фильтров.' : ''}
+            {pick(
+              locale,
+              `Эти задачи не переносятся автоматически и не пропадают — откройте день и закройте их или перенесите вручную.${filtersActive ? ' Показаны с учётом активных фильтров.' : ''}`,
+              `These tasks are not moved automatically and do not disappear — open the day and complete them or move them manually.${filtersActive ? ' Shown with active filters applied.' : ''}`,
+            )}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
             {(showAllOverdue ? overdue : overdue.slice(0, 6)).map((t) => {
@@ -5843,13 +6667,17 @@ export const ProfilePlannerTab: React.FC<{
                     }}
                   >
                     <span style={{ color: colors.warning, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
-                      {t.date.slice(8, 10)}.{t.date.slice(5, 7)}
+                      {pick(
+                        locale,
+                        `${t.date.slice(8, 10)}.${t.date.slice(5, 7)}`,
+                        formatProfileDate(t.date, locale, { day: '2-digit', month: '2-digit' }),
+                      )}
                     </span>
                     <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>{t.title}</span>
                     {late !== null && late > 0 && (
                       <span
                         data-planner="overdue-days"
-                        title="Сколько дней прошло с даты срока"
+                        title={L('Сколько дней прошло с даты срока', 'Days since the due date')}
                         style={{
                           flexShrink: 0,
                           fontSize: 10.5,
@@ -5858,7 +6686,7 @@ export const ProfilePlannerTab: React.FC<{
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {late} дн.
+                        {pick(locale, `${late} дн.`, `${late} d`)}
                       </span>
                     )}
                   </button>
@@ -5871,11 +6699,11 @@ export const ProfilePlannerTab: React.FC<{
                     }}
                     data-planner="overdue-today"
                     data-task-id={t.id}
-                    aria-label={`Перенести «${t.title}» на сегодня`}
-                    title="Перенести на сегодня (вручную)"
+                    aria-label={pick(locale, `Перенести «${t.title}» на сегодня`, `Move “${t.title}” to today`)}
+                    title={L('Перенести на сегодня (вручную)')}
                     style={{ ...btn('ghost'), minHeight: 44, padding: '4px 9px', fontSize: 10.5 }}
                   >
-                    → сегодня
+                    {pick(locale, '→ сегодня', '→ today')}
                   </button>
                 </div>
               );
@@ -5889,7 +6717,9 @@ export const ProfilePlannerTab: React.FC<{
               data-expanded={showAllOverdue}
               style={{ ...btn('ghost'), marginTop: 8, minHeight: 44, padding: '4px 10px', fontSize: 11 }}
             >
-              {showAllOverdue ? 'Свернуть до 6' : `Показать все (${overdue.length})`}
+              {showAllOverdue
+                ? L('Свернуть до 6', 'Collapse to 6')
+                : pick(locale, `Показать все (${overdue.length})`, `Show all (${overdue.length})`)}
             </button>
           )}
         </div>
@@ -5909,8 +6739,10 @@ export const ProfilePlannerTab: React.FC<{
           <NativeIcon name="clock" size={13} />
         </span>
         <span>
-          Планёр — это ваш распорядок: события из разделов подтягиваются на просмотр, время можно поправить только
-          здесь, планёр не меняет чужие планы; напоминания задач ставятся через общий слой уведомлений.
+          {L(
+            'Планёр — это ваш распорядок: события из разделов подтягиваются на просмотр, время можно поправить только здесь, планёр не меняет чужие планы; напоминания задач ставятся через общий слой уведомлений.',
+            'The planner is your schedule: events from sections are pulled in for viewing, time can be adjusted only here, and the planner does not change other plans; task reminders are scheduled through the shared notifications layer.',
+          )}
         </span>
       </div>
     </div>

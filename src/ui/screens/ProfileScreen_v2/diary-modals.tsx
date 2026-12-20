@@ -578,7 +578,8 @@ export const StepperInput: React.FC<{
   large?: boolean;
   compact?: boolean;
   invalid?: boolean;
-}> = ({ value, onChange, step = 1, min, max, unit, large, compact, invalid }) => {
+  ariaLabel?: string;
+}> = ({ value, onChange, step = 1, min, max, unit, large, compact, invalid, ariaLabel }) => {
   const valueRef = useRef(value);
   useEffect(() => {
     valueRef.current = value;
@@ -656,6 +657,7 @@ export const StepperInput: React.FC<{
           min={min}
           max={max}
           step={step}
+          aria-label={ariaLabel}
           aria-invalid={invalid || undefined}
           onChange={(e) => onChange(e.target.value)}
           style={{

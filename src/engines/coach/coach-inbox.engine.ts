@@ -54,6 +54,8 @@ export interface CoachInboxOptions {
   today?: string;
   /** Готовый store назначений анализов; по умолчанию читается из localStorage (read-only). */
   labOrders?: CoachLabOrdersStore;
+  /** Язык текстов инбокса (RU по умолчанию). */
+  locale?: 'ru' | 'en';
 }
 
 /** Порядок в списке: сначала то, что случилось на закончившейся неделе. */
@@ -81,6 +83,7 @@ const ruDate = (iso: string): string => {
 export function buildCoachInbox(rows: readonly CoachInboxRow[], opts: CoachInboxOptions = {}): CoachInboxItem[] {
   const seen = new Set<string>();
   const items: CoachInboxItem[] = [];
+  const en = opts.locale === 'en';
   const today = opts.today && isIsoDate(opts.today) ? opts.today : localIsoDate();
   const labOrders = opts.labOrders ?? readCoachLabOrders(deviceStorage());
 
@@ -99,7 +102,9 @@ export function buildCoachInbox(rows: readonly CoachInboxRow[], opts: CoachInbox
       push(
         row,
         'week-plan-missed',
-        `прошлая неделя: ${row.adherence.previous.done} из ${row.adherence.previous.planned}`,
+        en
+          ? `last week: ${row.adherence.previous.done} of ${row.adherence.previous.planned}`
+          : `прошлая неделя: ${row.adherence.previous.done} из ${row.adherence.previous.planned}`,
       );
     }
 
@@ -110,18 +115,22 @@ export function buildCoachInbox(rows: readonly CoachInboxRow[], opts: CoachInbox
     if (overdue.length) {
       const first = overdue[0];
       const names = first.markers.map((m) => m.name).join(', ');
-      const more = overdue.length > 1 ? ` и ещё ${overdue.length - 1}` : '';
-      const due = first.dueDate ? ` (срок ${ruDate(first.dueDate)})` : '';
-      push(row, 'lab-order-overdue', `анализы просрочены${due}: ${names}${more}`);
+      const more = overdue.length > 1 ? (en ? ` and ${overdue.length - 1} more` : ` и ещё ${overdue.length - 1}`) : '';
+      const due = first.dueDate ? (en ? ` (due ${ruDate(first.dueDate)})` : ` (срок ${ruDate(first.dueDate)})`) : '';
+      push(
+        row,
+        'lab-order-overdue',
+        en ? `lab tests overdue${due}: ${names}${more}` : `анализы просрочены${due}: ${names}${more}`,
+      );
     }
 
     if (row.snapshot && !row.snapshot.hasPlan) {
-      push(row, 'no-plan', 'нет сохранённой программы');
+      push(row, 'no-plan', en ? 'no saved program' : 'нет сохранённой программы');
     }
     // «Нет тренировок» говорим только если данных нет совсем: иначе это уже
     // видно в строке сводки и не повод для отдельного пункта.
     if (row.snapshot && !row.snapshot.hasAnyData) {
-      push(row, 'no-training', 'нет данных в приложении');
+      push(row, 'no-training', en ? 'no app data' : 'нет данных в приложении');
     }
   }
 

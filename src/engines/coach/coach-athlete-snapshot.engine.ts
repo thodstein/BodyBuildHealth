@@ -195,7 +195,8 @@ function filledJson(raw: string | null): boolean {
   }
 }
 
-export function buildAthleteSnapshot(input: SnapshotInput): AthleteSnapshot {
+export function buildAthleteSnapshot(input: SnapshotInput, locale: 'ru' | 'en' = 'ru'): AthleteSnapshot {
+  const en = locale === 'en';
   const { stores, readKey, today, spaceId } = input;
   const sessions = readSessions(stores);
   const weights = readWeights(readKey);
@@ -252,8 +253,8 @@ export function buildAthleteSnapshot(input: SnapshotInput): AthleteSnapshot {
   const hasAnyData = hasTraining || weights.length > 0 || lastCheckin != null || hasPlan;
 
   const attention: string[] = [];
-  if (!hasPlan) attention.push('нет сохранённой программы');
-  if (!hasTraining) attention.push('нет тренировок в дневнике');
+  if (!hasPlan) attention.push(en ? 'no saved program' : 'нет сохранённой программы');
+  if (!hasTraining) attention.push(en ? 'no workouts in diary' : 'нет тренировок в дневнике');
 
   return {
     spaceId,
@@ -276,26 +277,32 @@ export function buildAthleteSnapshot(input: SnapshotInput): AthleteSnapshot {
 }
 
 /** Числа для карточки: без «норм», только читаемые факты. */
-export function snapshotLine(s: AthleteSnapshot | undefined): string {
+export function snapshotLine(s: AthleteSnapshot | undefined, locale: 'ru' | 'en' = 'ru'): string {
   if (!s) return '';
-  if (!s.hasAnyData) return 'нет данных в приложении';
+  const en = locale === 'en';
+  if (!s.hasAnyData) return en ? 'no app data' : 'нет данных в приложении';
   const parts: string[] = [];
-  if (s.daysSinceTraining == null) parts.push('тренировок нет');
-  else if (s.daysSinceTraining === 0) parts.push('тренировка сегодня');
-  else parts.push(`последняя ${s.daysSinceTraining} дн. назад`);
-  if (s.sessions28 > 0) parts.push(`${s.sessions7} за 7 дн. / ${s.sessions28} за 28 дн.`);
-  if (s.tonnage7 > 0) parts.push(`объём 7 дн.: ${formatKg(s.tonnage7)}`);
+  if (s.daysSinceTraining == null) parts.push(en ? 'no workouts' : 'тренировок нет');
+  else if (s.daysSinceTraining === 0) parts.push(en ? 'workout today' : 'тренировка сегодня');
+  else parts.push(en ? `last ${s.daysSinceTraining} d ago` : `последняя ${s.daysSinceTraining} дн. назад`);
+  if (s.sessions28 > 0)
+    parts.push(
+      en ? `${s.sessions7} in 7 d / ${s.sessions28} in 28 d` : `${s.sessions7} за 7 дн. / ${s.sessions28} за 28 дн.`,
+    );
+  if (s.tonnage7 > 0) parts.push(`${en ? 'volume 7 d' : 'объём 7 дн.'}: ${formatKg(s.tonnage7, locale)}`);
   if (s.lastWeight) {
     const trend = s.weightTrendKg == null ? '' : ` (${s.weightTrendKg > 0 ? '+' : ''}${s.weightTrendKg})`;
-    parts.push(`вес ${String(s.lastWeight.kg).replace('.', ',')} кг${trend}`);
+    const w = String(s.lastWeight.kg).replace('.', en ? '.' : ',');
+    parts.push(en ? `weight ${w} kg${trend}` : `вес ${w} кг${trend}`);
   }
-  parts.push(s.hasPlan ? 'план есть' : 'плана нет');
+  parts.push(s.hasPlan ? (en ? 'plan present' : 'план есть') : en ? 'no plan' : 'плана нет');
   return parts.join(' · ');
 }
 
 /** 12 400 кг → «12,4 т». Тонны — чтобы строка на телефоне не распухала. */
-export function formatKg(kg: number): string {
+export function formatKg(kg: number, locale: 'ru' | 'en' = 'ru'): string {
   if (!Number.isFinite(kg) || kg <= 0) return '0';
-  if (kg < 1000) return `${Math.round(kg)} кг`;
-  return `${(kg / 1000).toFixed(1).replace('.', ',')} т`;
+  const en = locale === 'en';
+  if (kg < 1000) return `${Math.round(kg)} ${en ? 'kg' : 'кг'}`;
+  return `${(kg / 1000).toFixed(1).replace('.', en ? '.' : ',')} ${en ? 't' : 'т'}`;
 }

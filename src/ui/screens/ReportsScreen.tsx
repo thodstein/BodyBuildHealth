@@ -7,6 +7,18 @@ import { MetricCard } from '../../ui/components/MetricCard';
 import type { ComprehensiveReport, ProgressPhoto, ReportMetric } from '../../engines/comprehensive-report.engine';
 import { colors, glassCard, inputStyle } from '../screens/ProfileScreen_v2/ui';
 import { isIsoDate, localIsoDate, localIsoDateOffset } from '../../core/local-date';
+import { getLocale } from '../../data/interactions-labels';
+import { useProfileRefresh } from '../../core/profile-manager';
+import {
+  convertKgText,
+  formatWeight,
+  getProfileUnits,
+  heightInputUnitLabel,
+  lengthToDisplay,
+  weightToDisplay,
+  weightUnitLabel,
+  type ProfileUnits,
+} from './ProfileScreen_v2/diary-units';
 import {
   copyOrShareText,
   printHtmlApk,
@@ -98,6 +110,57 @@ function snapshotStatusLabel(m: ReportMetric): string {
   }
 }
 
+function isFiniteNumber(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+/**
+ * Метрика отчёта в единицах отображения профиля (кг → lb, см → дюйм, т → lb)
+ * без мутации канонического отчёта. В метрике возвращается исходный объект
+ * как есть — тексты и числа остаются байт-в-байт прежними.
+ */
+function displayReportMetric(m: ReportMetric, units: ProfileUnits): ReportMetric {
+  if (units === 'metric') return m;
+  const numeric = isFiniteNumber(m.prev) || isFiniteNumber(m.current) || isFiniteNumber(m.delta);
+  const weightMetric = m.unit === 'кг' && numeric;
+  const lengthMetric = m.unit === 'см' && numeric;
+  const tonnageMetric = m.unit === 'т' && numeric;
+  const note = m.note ? convertKgText(m.note, units) : m.note;
+  if (!weightMetric && !lengthMetric && !tonnageMetric) {
+    return note === m.note ? m : { ...m, note };
+  }
+  const convertNumber = (v: number): number => {
+    if (weightMetric) return weightToDisplay(v, units);
+    if (lengthMetric) return lengthToDisplay(v, units);
+    if (tonnageMetric) return weightToDisplay(v * 1000, units);
+    return v;
+  };
+  const unit = weightMetric || tonnageMetric ? weightUnitLabel(units) : heightInputUnitLabel(units);
+  return {
+    ...m,
+    unit,
+    prev: isFiniteNumber(m.prev) ? convertNumber(m.prev) : m.prev,
+    current: isFiniteNumber(m.current) ? convertNumber(m.current) : m.current,
+    delta: isFiniteNumber(m.delta) ? convertNumber(m.delta) : m.delta,
+    note,
+  };
+}
+
+/** Копия отчёта только для отображения в UI: секции/рекомендации в единицах профиля. */
+function applyReportUnitsForDisplay(report: ComprehensiveReport, units: ProfileUnits): ComprehensiveReport {
+  if (units === 'metric') return report;
+  const sections = Array.isArray(report.sections)
+    ? report.sections.map((s) => ({
+        ...s,
+        metrics: Array.isArray(s.metrics) ? s.metrics.map((m) => displayReportMetric(m, units)) : [],
+      }))
+    : report.sections;
+  const recommendations = Array.isArray(report.recommendations)
+    ? report.recommendations.map((r) => ({ ...r, text: convertKgText(r.text || '', units) }))
+    : report.recommendations;
+  return { ...report, sections, recommendations };
+}
+
 /** Собрать текстовый снимок отчёта (без base64-фото) с ограничением размера для localStorage. */
 export function buildReportArchiveSnapshot(
   report: ComprehensiveReport,
@@ -105,6 +168,7 @@ export function buildReportArchiveSnapshot(
   template: ReportTemplate = 'full',
   periodMode?: ReportPeriodMode,
 ): ReportArchiveSnapshot {
+  const units = getProfileUnits();
   const t = isReportTemplate(template) ? template : 'full';
   const templated = applyReportTemplate(report, t);
   const meta = templated.meta;
@@ -142,7 +206,8 @@ export function buildReportArchiveSnapshot(
   for (const section of sections) {
     lines.push('', `${section.icon || ''} ${section.title || ''}`.trim());
     const metrics = Array.isArray(section.metrics) ? section.metrics : [];
-    for (const m of metrics) {
+    for (const rawMetric of metrics) {
+      const m = displayReportMetric(rawMetric, units);
       const unit = m.unit ? ` ${m.unit}` : '';
       const parts = [`• ${m.label}: ${formatVal(m.prev)} → ${formatVal(m.current)}${unit}`];
       if (m.delta !== undefined && m.delta !== null) {
@@ -224,12 +289,16 @@ export function buildReportArchiveSnapshot(
   if (trends && Array.isArray(trends.weightWeekly) && trends.weightWeekly.length) {
     lines.push('', '📈 Тренды по неделям');
     trends.weightWeekly.forEach((w, i) => {
-      const bits = [`${w.week}: вес ${formatVal(w.kg)} кг`];
+      const weightText = units === 'metric' ? `${formatVal(w.kg)} кг` : formatWeight(w.kg, units);
+      const bits = [`${w.week}: вес ${weightText}`];
       const hrv = trends.hrvWeekly?.[i]?.avg;
       const volume = trends.volumeWeekly?.[i]?.tonnes;
       const risk = trends.riskWeekly?.[i]?.score;
       if (hrv !== undefined && hrv !== null) bits.push(`HRV ${Math.round(hrv)} мс`);
-      if (volume !== undefined && volume !== null) bits.push(`объём ${volume.toFixed(1)} т`);
+      if (volume !== undefined && volume !== null) {
+        const volumeText = units === 'metric' ? `${volume.toFixed(1)} т` : formatWeight(volume * 1000, units);
+        bits.push(`объём ${volumeText}`);
+      }
       if (risk !== undefined && risk !== null) bits.push(`риск ${Math.round(risk)}`);
       lines.push(`• ${bits.join(' | ')}`);
     });
@@ -243,11 +312,13 @@ export function buildReportArchiveSnapshot(
         : `📋 Рекомендации для врача (${recommendations.length})`;
     lines.push('', heading);
     for (const r of recommendations) {
-      lines.push(`[${String(r.priority || '').toUpperCase()}] (${r.section || '—'}) ${r.text || ''}`.trim());
+      const text = r.text ? convertKgText(r.text, units) : '';
+      lines.push(`[${String(r.priority || '').toUpperCase()}] (${r.section || '—'}) ${text}`.trim());
     }
   }
 
-  const notes = typeof templated.userNotes === 'string' ? templated.userNotes.trim() : '';
+  const notesRaw = typeof templated.userNotes === 'string' ? templated.userNotes.trim() : '';
+  const notes = notesRaw ? convertKgText(notesRaw, units) : '';
   lines.push('', '📝 Дополнительные сведения', notes || '—');
 
   let text = lines.join('\n');
@@ -414,6 +485,8 @@ const PERIOD_PRESETS: Array<{ id: PeriodPreset; label: string }> = [
 ];
 
 export const ReportsScreen: React.FC = () => {
+  useProfileRefresh();
+  const units = getProfileUnits();
   const [type, setType] = useState<'weekly' | 'monthly'>('weekly');
   const [range, setRange] = useState<{ dateFrom?: string; dateTo?: string }>({});
   const [periodPreset, setPeriodPreset] = useState<PeriodPreset>('7d');
@@ -581,7 +654,11 @@ export const ReportsScreen: React.FC = () => {
   const handlePrint = useCallback(() => {
     if (!templateReport) return;
     // Печатаем с актуальными заметками, загруженными фото и выбранным шаблоном.
-    const html = generateComprehensiveReportHTML(templateReport);
+    // Экспорт печати/HTML: язык интерфейса и единицы профиля (RU/metric — дефолт).
+    const html = generateComprehensiveReportHTML(templateReport, undefined, {
+      locale: getLocale(),
+      units: getProfileUnits(),
+    });
     const filename = `health-report-${type}-${localIsoDate()}.html`;
     void printHtmlApk(html, filename, buildReportTSV(templateReport))
       .then((outcome) => setIoStatus(printStatusLabel(outcome)))
@@ -863,7 +940,7 @@ export const ReportsScreen: React.FC = () => {
     );
   }
 
-  const activeReport = templateReport ?? report;
+  const activeReport = applyReportUnitsForDisplay(templateReport ?? report, units);
   const todayIso = localIsoDate();
   const activeMeta = activeReport.meta;
   const metaType: 'weekly' | 'monthly' = (activeMeta?.type || type) === 'weekly' ? 'weekly' : 'monthly';
@@ -1625,9 +1702,11 @@ function collectSafetyBlocks(report: ComprehensiveReport): ReportTableBlock[] {
 }
 
 export function buildReportTSV(report: ComprehensiveReport): string {
+  const units = getProfileUnits();
   const rows: string[] = [tsvRow(['Секция', 'Метрика', 'Ед.', 'Начало', 'Текущее', 'Δ', 'Δ%', 'Статус'])];
   report.sections.forEach((s) => {
-    s.metrics.forEach((m) => {
+    s.metrics.forEach((rawMetric) => {
+      const m = displayReportMetric(rawMetric, units);
       rows.push(
         tsvRow([
           s.title,
@@ -1682,7 +1761,7 @@ export function buildReportTSV(report: ComprehensiveReport): string {
     rows.push(escapeTsvField('Рекомендации'));
     rows.push(tsvRow(['Приоритет', 'Секция', 'Текст']));
     report.recommendations.forEach((r) => {
-      rows.push(tsvRow([r.priority, r.section, r.text]));
+      rows.push(tsvRow([r.priority, r.section, r.text ? convertKgText(r.text, units) : r.text]));
     });
   }
   for (const block of collectSafetyBlocks(report)) {
@@ -1691,8 +1770,9 @@ export function buildReportTSV(report: ComprehensiveReport): string {
     if (block.header) rows.push(tsvRow(block.header));
     for (const row of block.rows) rows.push(tsvRow(row));
   }
-  const notes = typeof report.userNotes === 'string' ? report.userNotes : '';
-  if (notes.trim()) {
+  const notesRaw = typeof report.userNotes === 'string' ? report.userNotes : '';
+  const notes = notesRaw ? convertKgText(notesRaw, units) : '';
+  if (notesRaw.trim()) {
     rows.push('');
     rows.push(escapeTsvField('Дополнительные сведения'));
     rows.push(tsvRow(['Заметки']));
@@ -1718,9 +1798,11 @@ function csvRow(cells: Array<string | number | null | undefined>): string {
  * applyReportTemplate; BOM идемпотентен с saveTextFileApk.
  */
 export function buildReportCSV(report: ComprehensiveReport): string {
+  const units = getProfileUnits();
   const rows: string[] = [csvRow(['Секция', 'Метрика', 'Ед.', 'Начало', 'Текущее', 'Δ', 'Δ%', 'Статус'])];
   report.sections.forEach((s) => {
-    s.metrics.forEach((m) => {
+    s.metrics.forEach((rawMetric) => {
+      const m = displayReportMetric(rawMetric, units);
       rows.push(
         csvRow([
           s.title,
@@ -1778,7 +1860,7 @@ export function buildReportCSV(report: ComprehensiveReport): string {
     rows.push(csvRow(['Рекомендации']));
     rows.push(csvRow(['Приоритет', 'Секция', 'Текст']));
     report.recommendations.forEach((r) => {
-      rows.push(csvRow([r.priority, r.section, r.text]));
+      rows.push(csvRow([r.priority, r.section, r.text ? convertKgText(r.text, units) : r.text]));
     });
   }
   for (const block of collectSafetyBlocks(report)) {
@@ -1787,8 +1869,9 @@ export function buildReportCSV(report: ComprehensiveReport): string {
     if (block.header) rows.push(csvRow(block.header));
     for (const row of block.rows) rows.push(csvRow(row));
   }
-  const notes = typeof report.userNotes === 'string' ? report.userNotes : '';
-  if (notes.trim()) {
+  const notesRaw = typeof report.userNotes === 'string' ? report.userNotes : '';
+  const notes = notesRaw ? convertKgText(notesRaw, units) : '';
+  if (notesRaw.trim()) {
     rows.push('');
     rows.push(csvRow(['Дополнительные сведения']));
     rows.push(csvRow(['Заметки']));

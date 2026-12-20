@@ -175,6 +175,8 @@ import {
   shiftTimeOutOfQuietHours,
 } from '../../../core/notifications';
 import { toastStore } from '../../../core/toast';
+import { formatProfileDate, pick, tr, useLocale, type Locale } from './profile-i18n';
+import { getLocale } from '../../../data/interactions-labels';
 
 const AMBER = '#f59e0b';
 
@@ -207,6 +209,13 @@ const FOLDER_ERROR_TEXT: Record<string, string> = {
   duplicate: 'Папка с таким названием уже есть.',
   limit: `Лимит ${COACH_NOTE_FOLDERS_MAX} папок — удалите ненужную, чтобы создать новую.`,
   not_found: 'Папка не найдена — возможно, её уже удалили.',
+};
+
+const FOLDER_ERROR_TEXT_EN: Record<string, string> = {
+  name: 'Enter a folder name.',
+  duplicate: 'A folder with this name already exists.',
+  limit: `Limit of ${COACH_NOTE_FOLDERS_MAX} folders — delete an unneeded one to create a new one.`,
+  not_found: 'Folder not found — it may have already been deleted.',
 };
 
 /**
@@ -397,13 +406,37 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
         : 'rgba(255,255,255,0.05)',
 });
 
-const fmtDate = (iso: string): string => {
-  // `dueAt` — календарный день, а не момент времени: `new Date('2026-11-23')`
-  // даёт UTC-полночь и западнее UTC показывал бы 22.11. День собираем локально.
-  const dayOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  const d = dayOnly ? new Date(Number(dayOnly[1]), Number(dayOnly[2]) - 1, Number(dayOnly[3])) : new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit' });
+const fmtDate = (iso: string, locale: Locale): string =>
+  formatProfileDate(iso, locale, { day: '2-digit', month: '2-digit', year: '2-digit' });
+
+/** Подпись состава вложений в локали интерфейса: RU-путь — движковый, EN — локальный. */
+const attachmentSummaryLocalized = (items: CoachNoteAttachment[], locale: Locale): string => {
+  if (locale !== 'en') return attachmentSummary(items);
+  const photos = items.filter((i) => i.kind === 'photo').length;
+  const scans = items.filter((i) => i.kind === 'scan').length;
+  const pdfs = items.filter((i) => i.kind === 'pdf').length;
+  const audios = items.filter((i) => i.kind === 'audio');
+  const parts: string[] = [];
+  if (photos) parts.push(`${photos} photo${photos === 1 ? '' : 's'}`);
+  if (scans) parts.push(`${scans} scan${scans === 1 ? '' : 's'}`);
+  if (pdfs) parts.push(`${pdfs} PDF`);
+  if (audios.length) {
+    const total = audios.reduce(
+      (sum, a) => sum + (Number.isFinite(a.durationMs) ? Math.max(0, a.durationMs ?? 0) : 0),
+      0,
+    );
+    parts.push(total > 0 ? `${audios.length} audio ${formatDuration(total)}` : `${audios.length} audio`);
+  }
+  return parts.join(' · ');
+};
+
+/** Итог шаринга/сохранения в локали интерфейса (RU-путь — общий apk-share). */
+const shareOutcomeText = (outcome: Parameters<typeof shareOutcomeLabel>[0], locale: Locale): string => {
+  if (locale !== 'en') return shareOutcomeLabel(outcome);
+  if (outcome === 'shared') return '📤 Shared';
+  if (outcome === 'saved') return '💾 Saved';
+  if (outcome === 'copied') return '📋 Copied';
+  return '⚠ Failed';
 };
 
 /**
@@ -872,6 +905,386 @@ const DAMAGED_NOTICE =
 const QUOTA_FAIL =
   'Не хватило места в хранилище телефона — изменение не сохранено. Освободите место (удалите лишние вложения) и повторите.';
 
+const DAMAGED_NOTICE_EN =
+  'Saved notes cannot be read (corrupted data). Attachment files are untouched and the original text is kept in a backup. While the backup is present, automatic file cleanup is disabled.';
+const QUOTA_FAIL_EN =
+  'Not enough phone storage — the change was not saved. Free up space (delete extra attachments) and try again.';
+
+/**
+ * Волна 27: локальный RU→EN словарь вкладки заметок. Ключ — точная русская
+ * строка; RU-строки остаются байт-в-байт, шаблонные фразы переводятся на месте
+ * через pick(locale, ...).
+ */
+const LOCAL_EN: Record<string, string> = {
+  // ── Общие действия/подписи ──
+  Отмена: 'Cancel',
+  Сохранить: 'Save',
+  Удалить: 'Delete',
+  Добавить: 'Add',
+  Создать: 'Create',
+  Открыть: 'Open',
+  Закрыть: 'Close',
+  Оставить: 'Keep',
+  Изменить: 'Edit',
+  Переименовать: 'Rename',
+  Дублировать: 'Duplicate',
+  Восстановить: 'Restore',
+  Выбрать: 'Select',
+  'Отменить выбор': 'Cancel selection',
+  Закрепить: 'Pin',
+  Открепить: 'Unpin',
+  'Закрепить сверху': 'Pin to top',
+  'Удалить навсегда': 'Delete permanently',
+  'В корзину': 'Move to trash',
+  Озвучить: 'Speak',
+  'Стоп озвучку': 'Stop speaking',
+  Свернуть: 'Collapse',
+  'Сбросить фильтры': 'Reset filters',
+  'Срок снят': 'Due date cleared',
+  'Снять срок': 'Clear due date',
+  Все: 'All',
+  Заметки: 'Notes',
+  Заметка: 'Note',
+  Тег: 'Tag',
+  Теги: 'Tags',
+  'Теги:': 'Tags:',
+  Заголовок: 'Title',
+  Текст: 'Text',
+  'Чек-лист': 'Checklist',
+  Таблицы: 'Tables',
+  Приоритет: 'Priority',
+  Повтор: 'Repeat',
+  'Повтор заметки': 'Note repeat',
+  'Время напоминания': 'Reminder time',
+  'Без папки': 'No folder',
+  'Без цвета': 'No color',
+  'Без атлета': 'No athlete',
+  'Все атлеты': 'All athletes',
+  'Без атлета (общая)': 'No athlete (shared)',
+  'атлет удалён': 'athlete deleted',
+  Фото: 'Photo',
+  '📷 Скан': '📷 Scan',
+  Аудио: 'Audio',
+  Запись: 'Recording',
+  Документ: 'Document',
+  'Заметка с таблицей': 'Note with table',
+  'Заметка с вложением': 'Note with attachment',
+  '🔒 Заблокировано': '🔒 Locked',
+  Заблокировано: 'Locked',
+  закреплена: 'pinned',
+  '↓ низкий': '↓ low',
+  'Высокий приоритет': 'High priority',
+  'Низкий приоритет': 'Low priority',
+  'Обычный приоритет': 'Normal priority',
+  Сегодня: 'Today',
+  'На неделю': 'Next week',
+  Неделя: 'Week',
+  Просрочено: 'Overdue',
+  Закреплённые: 'Pinned',
+
+  // ── Шапка, список, сортировка, фильтры ──
+  '+ Новая заметка': '+ New note',
+  'Экспорт JSON': 'Export JSON',
+  'Экспорт Markdown': 'Export Markdown',
+  'Импорт JSON': 'Import JSON',
+  'Удалить все вложения': 'Delete all attachments',
+  'Точно удалить все файлы?': 'Really delete all files?',
+  'Заметки и текст останутся, файлы удалятся навсегда.': 'Notes and text stay; files are deleted permanently.',
+  'Сортировка заметок': 'Note sorting',
+  Изменённые: 'Modified',
+  'Сначала изменённые': 'Modified first',
+  Новые: 'New',
+  'Сначала новые': 'Newest first',
+  'А–Я': 'A–Z',
+  'По заголовку (А–Я)': 'By title (A–Z)',
+  'По сроку': 'By due',
+  'Сначала по сроку': 'Due first',
+  'Сначала по приоритету': 'Priority first',
+  'Фильтр по атлету': 'Filter by athlete',
+  'Фильтр по папкам': 'Filter by folders',
+  'Быстрые фильтры заметок': 'Quick note filters',
+  'Папки:': 'Folders:',
+  'Точно очистить корзину?': 'Really empty trash?',
+  'Все заметки из корзины и их файлы удалятся навсегда.':
+    'All notes in trash and their files will be deleted permanently.',
+  'Добавить заметки': 'Add notes',
+
+  // ── Пустые состояния ──
+  'В корзине нет заметок без папки.': 'No notes without a folder in trash.',
+  'Корзина пуста. Удалённые заметки попадают сюда и хранятся, пока вы не очистите корзину.':
+    'Trash is empty. Deleted notes land here and stay until you empty the trash.',
+  'Заметок без папки нет.': 'No notes without a folder.',
+  'Просроченных заметок нет.': 'No overdue notes.',
+  'Заметок со сроком на сегодня нет.': 'No notes due today.',
+  'Заметок со сроком на ближайшую неделю нет.': 'No notes due in the next week.',
+  'Заметок с высоким приоритетом нет.': 'No high-priority notes.',
+  'Закреплённых заметок нет.': 'No pinned notes.',
+  'Все заметки сейчас в корзине — откройте «Корзина» и восстановите нужные.':
+    'All notes are in trash — open “Trash” and restore the ones you need.',
+  'Общих заметок без атлета пока нет.': 'No shared notes without an athlete yet.',
+  'У выбранного атлета заметок пока нет.': 'The selected athlete has no notes yet.',
+  'Заметок пока нет. Добавьте первую — она останется на этом устройстве.':
+    'No notes yet. Add the first one — it stays on this device.',
+  'Заметок пока нет. Сюда удобно писать то, что не влезает в дневники: травмы, ограничения, договорённости с атлетом.':
+    'No notes yet. A handy place for what does not fit in diaries: injuries, restrictions, agreements with an athlete.',
+
+  // ── Папки ──
+  'Папки заметок': 'Note folders',
+  '+ Папка': '+ Folder',
+  '+ Умная папка': '+ Smart folder',
+  'Новая папка': 'New folder',
+  'Переименовать папку': 'Rename folder',
+  'Новая умная папка': 'New smart folder',
+  'Изменить умную папку': 'Edit smart folder',
+  'Название папки': 'Folder name',
+  'Цвет папки': 'Folder color',
+  'Есть напоминание': 'Has reminder',
+  'Есть вложения': 'Has attachments',
+  'Текст в заметке': 'Text in note',
+  Любой: 'Any',
+  Высокий: 'High',
+  Средний: 'Medium',
+  Низкий: 'Low',
+  'Умная папка: живое представление по правилам': 'Smart folder: live view by rules',
+  '⚡ умная': '⚡ smart',
+  'Точно удалить папку?': 'Really delete folder?',
+  'Заметки не изменятся — умная папка просто скроется.':
+    'Notes will not change — the smart folder will simply be hidden.',
+  'Заметки останутся и перейдут в «Без папки».': 'Notes will stay and move to “No folder”.',
+  'Папок пока нет. Создайте папку, чтобы раскладывать заметки по темам.':
+    'No folders yet. Create a folder to organize notes by topic.',
+  'Не удалось сохранить папку.': 'Could not save the folder.',
+  'Задайте хотя бы одно условие умной папки: тег, напоминание, вложения, приоритет или текст.':
+    'Set at least one smart folder condition: tag, reminder, attachments, priority or text.',
+  'Умная папка обновлена.': 'Smart folder updated.',
+  'Папка переименована.': 'Folder renamed.',
+
+  // ── PIN ──
+  'PIN-блокировка заметок': 'Note PIN lock',
+  'Новый PIN': 'New PIN',
+  'Текущий PIN': 'Current PIN',
+  'Текущий PIN заметок': 'Current note PIN',
+  'PIN заметок': 'Note PIN',
+  'Сменить PIN': 'Change PIN',
+  'Установить PIN': 'Set PIN',
+  'Убрать PIN': 'Remove PIN',
+  'PIN заметки': 'Note PIN',
+  'PIN для открытия заметки': 'PIN to open the note',
+  'Настроить PIN заметок': 'Set up note PIN',
+  'Снять блокировку PIN': 'Remove PIN lock',
+  'Заблокировать PIN': 'Lock with PIN',
+  '🔒 Заметка заблокирована': '🔒 Note is locked',
+  'Проверяю…': 'Checking…',
+  'Сохраняю…': 'Saving…',
+  'PIN заметок не задан. Установите PIN, чтобы блокировать заметки от чужих глаз на этом устройстве.':
+    'No note PIN set. Set a PIN to lock notes from prying eyes on this device.',
+  'PIN заметок не задан.': 'No note PIN set.',
+  'PIN заметок изменён.': 'Note PIN changed.',
+  'PIN заметок установлен.': 'Note PIN set.',
+  'PIN заметок установлен — заметка будет заблокирована после сохранения.':
+    'Note PIN set — the note will be locked after saving.',
+  'PIN заметок удалён — блокировка снята со всех заметок.': 'Note PIN removed — all notes are unlocked.',
+  'PIN хранится только как соль и хэш в отдельном ключе устройства — сам PIN не сохраняется. Удаление PIN снимает блокировку со всех заметок.':
+    'The PIN is stored only as a salt and hash in a separate device key — the PIN itself is not saved. Removing the PIN unlocks all notes.',
+  'Не удалось сохранить PIN — проверьте хранилище устройства.': 'Could not save the PIN — check device storage.',
+  'Не удалось удалить PIN — проверьте хранилище устройства.': 'Could not delete the PIN — check device storage.',
+  'Введите текущий PIN из 4 цифр.': 'Enter the current 4-digit PIN.',
+  'Неверный текущий PIN.': 'Incorrect current PIN.',
+  'PIN не сохранён — попробуйте ещё раз.': 'PIN was not saved — try again.',
+  'Не удалось снять блокировку с заметок — PIN не удалён.': 'Could not unlock notes — the PIN was not removed.',
+  'PIN заметок не задан — установите его в настройках блокировки.': 'No note PIN set — set it in the lock settings.',
+  'Неверный PIN — заметка остаётся заблокированной.': 'Incorrect PIN — the note stays locked.',
+  'Блокировка снята — сохраните заметку, чтобы применить.': 'Lock removed — save the note to apply.',
+  'Сначала задайте PIN заметок — после установки заметка будет заблокирована.':
+    'Set a note PIN first — after setup the note will be locked.',
+  'Заметка будет заблокирована после сохранения.': 'The note will be locked after saving.',
+  'PIN заметок ещё не задан: при включении блокировки откроется настройка PIN (4 цифры).':
+    'No note PIN set yet: turning on the lock opens PIN setup (4 digits).',
+
+  // ── Редактор, шаблоны, вложения ──
+  'Новая заметка': 'New note',
+  'Правка заметки': 'Edit note',
+  'Шаблоны заметки': 'Note templates',
+  'Шаблон:': 'Template:',
+  Тренировка: 'Workout',
+  Питание: 'Nutrition',
+  'Анализы/врач': 'Labs/doctor',
+  'Анализы и врач': 'Labs and doctor',
+  Идея: 'Idea',
+  'Разминка 10 минут': 'Warm-up 10 minutes',
+  'Основная работа': 'Main work',
+  'Заминка и растяжка': 'Cool-down and stretching',
+  'План на день': 'Plan for the day',
+  Вода: 'Water',
+  'Витамины и БАДы': 'Vitamins and supplements',
+  'Сдать анализы': 'Get labs done',
+  'Записаться к врачу': 'Book a doctor appointment',
+  'Обсудить результаты': 'Discuss the results',
+  тренировка: 'workout',
+  питание: 'nutrition',
+  здоровье: 'health',
+  идея: 'idea',
+  'Коротко: о чём заметка': 'Briefly: what the note is about',
+  'Контекст, ограничения, договорённости': 'Context, restrictions, agreements',
+  'Через запятую: колено, ферритин': 'Comma-separated: knee, ferritin',
+  'Теги заметки через запятую': 'Note tags, comma-separated',
+  'Дата завершения срока (если есть)': 'Due date (if any)',
+  Всегда: 'Once',
+  Ежедневно: 'Daily',
+  Еженедельно: 'Weekly',
+  Ежемесячно: 'Monthly',
+  '+ Таблица': '+ Table',
+  '+ Строка': '+ Row',
+  '+ Колонка': '+ Column',
+  'Удалить таблицу': 'Delete table',
+  'Таблица — для анализов, замеров и сравнений: заголовок и строки ячеек.':
+    'A table is for labs, measurements and comparisons: a header and rows of cells.',
+  '+ Пункт чек-листа': '+ Checklist item',
+  'Удалить пункт': 'Remove item',
+  '+ Добавить время': '+ Add time',
+  'Сбросить время': 'Reset time',
+  'Настройки микрофона': 'Microphone settings',
+  Аудиофайл: 'Audio file',
+  'Записать голос': 'Record voice',
+  'Запускаю микрофон…': 'Starting microphone…',
+  'Стоп диктовку': 'Stop dictation',
+  'Голос в текст': 'Voice to text',
+  'Запрашиваю доступ к микрофону…': 'Requesting microphone access…',
+  'системный движок телефона': 'phone system engine',
+  'сервис браузера': 'browser service',
+  'Аудиофайл к заметке': 'Audio file for note',
+  'Записать голос диктофоном': 'Record voice with voice recorder',
+  'PDF-файл к заметке': 'PDF file for note',
+  'Скан документа к заметке': 'Document scan for note',
+  'Речь в текст здесь недоступна. Голос можно записать и приложить к заметке — расшифровка останется за вами.':
+    'Speech-to-text is unavailable here. You can record voice and attach it to the note — transcription is up to you.',
+  'Расшифровать готовую запись нельзя: текст надиктовывается только вживую кнопкой «Голос в текст».':
+    'A finished recording cannot be transcribed: text is dictated live only via the “Voice to text” button.',
+  'Скан заметки': 'Note scan',
+  'Фото заметки': 'Note photo',
+  'Скан загружается…': 'Scan loading…',
+  'Фото загружается…': 'Photo loading…',
+  'Скан не найден в хранилище': 'Scan not found in storage',
+  'Фото не найдено в хранилище': 'Photo not found in storage',
+  'Аудио вложение заметки': 'Note audio attachment',
+  'Аудио не найдено в хранилище (файл удалён)': 'Audio not found in storage (file deleted)',
+  'Аудио загружается…': 'Audio loading…',
+  'PDF не найден в хранилище (файл удалён)': 'PDF not found in storage (file deleted)',
+  'Выше вложения': 'Move attachment up',
+  'Ниже вложения': 'Move attachment down',
+  'Убрать вложение': 'Remove attachment',
+  'Атлет заметки': 'Note athlete',
+  'Папка заметки': 'Note folder',
+
+  // ── Карточка заметки, меню, просмотр ──
+  'Поделиться заметкой и её файлами': 'Share note and its files',
+  'Отложить напоминание': 'Snooze reminder',
+  '+1 час': '+1 hour',
+  '+3 часа': '+3 hours',
+  'До утра (09:00)': 'Until morning (09:00)',
+  'Сбросить отложенное': 'Clear snooze',
+  'Поделиться сканом': 'Share scan',
+  'Поделиться фото': 'Share photo',
+  'Поделиться аудио': 'Share audio',
+  'Поделиться PDF': 'Share PDF',
+  'Поделиться вложением': 'Share attachment',
+  '⤓ Сохранить': '⤓ Save',
+  '⤓ Сохранить / Поделиться': '⤓ Save / Share',
+  'Вложение заметки': 'Note attachment',
+  'Просмотр вложения': 'Attachment preview',
+  'Закрыть просмотр': 'Close preview',
+  'Скрыть сообщение': 'Dismiss message',
+  'Скрыть статус сохранения': 'Dismiss save status',
+
+  // ── Статусы/ошибки/тосты ──
+  'Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.':
+    'Could not clear the stale snoozed reminder — check storage.',
+  'Отложенное напоминание снято': 'Snooze cleared',
+  'Напоминания заметок выключены — отложить нельзя': 'Note reminders are off — cannot snooze',
+  'Не удалось обновить отложенное напоминание — проверьте хранилище.':
+    'Could not update the snoozed reminder — check storage.',
+  'Корзина заполнена: очистите её, чтобы удалять заметки.': 'Trash is full: empty it to delete notes.',
+  'Нечего переносить в корзину.': 'Nothing to move to trash.',
+  'В корзине этих заметок уже нет.': 'These notes are no longer in trash.',
+  'Создана копия заметки.': 'Note copy created.',
+  'Копия создана без файлов: исходные файлы не найдены в хранилище.':
+    'Copy created without files: source files not found in storage.',
+  'Копия создана без файлов: в хранилище нет места.': 'Copy created without files: no storage space.',
+  'Создана копия заметки, но часть файлов не нашлась в хранилище.':
+    'Note copy created, but some files were not found in storage.',
+  'Заметка не найдена — возможно, удалена.': 'Note not found — it may have been deleted.',
+  'Заметка в корзине — её можно вернуть.': 'Note moved to trash — you can restore it.',
+  'Заметка восстановлена.': 'Note restored.',
+  'Заметка удалена навсегда.': 'Note deleted permanently.',
+  'Корзина очищена.': 'Trash emptied.',
+  'Готовлю файл…': 'Preparing file…',
+  'Готовлю…': 'Preparing…',
+  'Файл не найден в хранилище — поделиться нечем.': 'File not found in storage — nothing to share.',
+  'Заблокированную заметку нельзя отправить — сначала снимите блокировку в редакторе.':
+    'A locked note cannot be shared — remove the lock in the editor first.',
+  'Заблокированная заметка не озвучивается — сначала снимите блокировку в редакторе.':
+    'A locked note cannot be spoken — remove the lock in the editor first.',
+  '⚠ Не удалось': '⚠ Failed',
+  'Не удалось сохранить файл заметок — попробуйте ещё раз.': 'Could not save the notes file — try again.',
+  'Не удалось прочитать файл заметок.': 'Could not read the notes file.',
+  'Такие заметки уже есть — добавлять нечего.': 'These notes already exist — nothing to add.',
+  'Сохранение импорта не подтвердилось чтением из хранилища — обновите экран и проверьте заметки.':
+    'Import save was not confirmed by reading from storage — refresh the screen and check the notes.',
+  'Сохранение папок импорта не подтвердилось чтением из хранилища — обновите экран и проверьте папки.':
+    'Import folders save was not confirmed by reading from storage — refresh the screen and check the folders.',
+  'Пустая заметка не сохраняется — заполните заголовок, текст или приложите фото/аудио.':
+    'An empty note is not saved — fill in a title, text or attach a photo/audio.',
+  'Не хватило места в хранилище — вложение не сохранено. Удалите лишние фото/аудио и попробуйте снова.':
+    'Not enough storage — the attachment was not saved. Delete extra photos/audio and try again.',
+  'Вложение сохранено, но не удалось привязать его к заметке — удалите и добавьте файл заново.':
+    'Attachment saved, but could not be linked to the note — delete it and add the file again.',
+  'Микрофон приложению здесь недоступен. Приложите аудиофайл (кнопка «Аудиофайл») — запись диктофона тоже подойдёт.':
+    'Microphone is unavailable here. Attach an audio file (the “Audio file” button) — a voice recorder recording works too.',
+  'Микрофон не открылся: система не дала доступ. Можно приложить аудиофайл системного диктофона — кнопка «Аудиофайл».':
+    'Microphone did not open: the system denied access. You can attach an audio file from the system voice recorder — the “Audio file” button.',
+  'Фото не удалось прочитать — попробуйте другое.': 'Could not read the photo — try another one.',
+  'Можно приложить только PDF-файл (application/pdf).': 'Only a PDF file (application/pdf) can be attached.',
+  'PDF не удалось прочитать — попробуйте другой файл.': 'Could not read the PDF — try another file.',
+  'Скан не удалось прочитать — выберите изображение.': 'Could not read the scan — choose an image.',
+  'Скан не удалось прочитать — попробуйте другое изображение.': 'Could not read the scan — try another image.',
+  'Распознавание не запустилось за 30 секунд: микрофон не подтвердил запуск. Проверьте разрешение и нажмите ещё раз.':
+    'Recognition did not start within 30 seconds: the microphone did not confirm startup. Check permission and tap again.',
+  'Речь в текст здесь недоступна: распознавание речи не подключено — нет ни системного движка, ни поддержки в браузере. Голос можно записать и приложить к заметке.':
+    'Speech-to-text is unavailable here: speech recognition is not connected — neither a system engine nor browser support. You can record voice and attach it to the note.',
+  'Озвучка недоступна в этом приложении — голосового движка нет.':
+    'Speech output is unavailable in this app — no voice engine.',
+  'В хранилище телефона не хватает места под это аудио. Удалите лишние фото/записи и попробуйте снова.':
+    'Not enough phone storage for this audio. Delete extra photos/notes and try again.',
+  'В хранилище телефона не хватает места под это фото. Удалите лишние вложения и попробуйте снова.':
+    'Not enough phone storage for this photo. Delete extra attachments and try again.',
+  'В хранилище телефона не хватает места под этот PDF. Удалите лишние вложения и попробуйте снова.':
+    'Not enough phone storage for this PDF. Delete extra attachments and try again.',
+  'В хранилище телефона не хватает места под этот скан. Удалите лишние вложения и попробуйте снова.':
+    'Not enough phone storage for this scan. Delete extra attachments and try again.',
+
+  // ── Тексты ошибок парсера импорта (движок) ──
+  'Это не JSON-файл заметок — проверьте, что выбран экспорт заметок.':
+    'This is not a notes JSON file — make sure a notes export was selected.',
+  'Файл не похож на экспорт заметок профиля.': 'The file does not look like a profile notes export.',
+  'В файле нет версии формата — это не экспорт заметок.':
+    'The file has no format version — this is not a notes export.',
+  'В файле нет списка заметок.': 'The file has no notes list.',
+  'В файле нет заметок для импорта.': 'The file has no notes to import.',
+  'В файле нет корректных заметок: проверьте поля id, заголовка и текста.':
+    'The file has no valid notes: check id, title and text fields.',
+
+  [DAMAGED_NOTICE]: DAMAGED_NOTICE_EN,
+  [QUOTA_FAIL]: QUOTA_FAIL_EN,
+};
+
+/** Ошибки разбора импорта из движка: статический словарь + шаблон версии формата. */
+const localizeImportError = (raw: string, locale: Locale): string => {
+  if (locale !== 'en') return raw;
+  const prefix = 'Неподдерживаемая версия файла заметок: ';
+  if (raw.startsWith(prefix)) return `Unsupported notes file version: ${raw.slice(prefix.length)}`;
+  return LOCAL_EN[raw] ?? raw;
+};
+
 interface ListboxNav {
   activeIndex: number;
   optionRefs: React.MutableRefObject<Array<HTMLButtonElement | null>>;
@@ -997,6 +1410,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   initialAthleteId,
   initialNoteId,
 }) => {
+  const locale = useLocale();
+  const L = (ru: string, en?: string) => pick(locale, ru, en ?? LOCAL_EN[ru] ?? tr(locale, ru));
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [athletes, setAthletes] = useState(() => readCoachState(ls()).athletes);
   /** Повреждённое значение в хранилище: пустой стор не доказывает, что файлов нет. */
@@ -1097,10 +1512,25 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           const cleanup = clearStaleNoteSnoozes(storeRef.current, read.store);
           storeRef.current = read.store;
           setStore(read.store);
-          if (!cleanup.ok) setNotice('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.');
+          if (!cleanup.ok)
+            setNotice(
+              pick(
+                getLocale(),
+                'Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.',
+                LOCAL_EN['Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.'] ??
+                  'Could not clear a stale snoozed reminder — check storage.',
+              ),
+            );
           queueDueNotificationSync();
         } else if (!pruneStaleNoteSnoozes(read.store).ok) {
-          setNotice('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.');
+          setNotice(
+            pick(
+              getLocale(),
+              'Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.',
+              LOCAL_EN['Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.'] ??
+                'Could not clear a stale snoozed reminder — check storage.',
+            ),
+          );
         }
       } catch {
         /* хранилище недоступно — оставляем текущее состояние */
@@ -1262,18 +1692,19 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const dictationSupported = speech.dictation !== 'none';
   const speechOutputSupported = speech.speak !== 'none';
 
-  const nameOf = (id: string | null): string => (id ? (athletes.find((a) => a.id === id)?.name ?? 'атлет удалён') : '');
+  const nameOf = (id: string | null): string =>
+    id ? (athletes.find((a) => a.id === id)?.name ?? L('атлет удалён')) : '';
 
   /* ── Кастомные listbox: клавиатура, клик снаружи, возврат фокуса ───── */
   const filterWrapRef = useRef<HTMLDivElement | null>(null);
   const filterTriggerRef = useRef<HTMLButtonElement | null>(null);
   const filterOptions = useMemo(
     () => [
-      { value: 'all', label: 'Все атлеты' },
-      { value: 'none', label: 'Без атлета' },
+      { value: 'all', label: L('Все атлеты') },
+      { value: 'none', label: L('Без атлета') },
       ...athletes.map((a) => ({ value: a.id, label: a.name })),
     ],
-    [athletes],
+    [athletes, locale],
   );
   const filterListbox = useListboxNav({
     open: filterOpen,
@@ -1293,14 +1724,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const editorAthleteOptions = useMemo(() => {
     if (!editor) return [] as Array<{ value: string; label: string }>;
     return [
-      { value: '', label: 'Без атлета (общая)' },
+      { value: '', label: L('Без атлета (общая)') },
       /* Удалённого атлета показываем честно, чтобы привязку можно было снять. */
       ...(editor.athleteId && !athletes.some((a) => a.id === editor.athleteId)
         ? [{ value: editor.athleteId, label: nameOf(editor.athleteId) }]
         : []),
       ...athletes.map((a) => ({ value: a.id, label: a.name })),
     ];
-  }, [editor, athletes]);
+  }, [editor, athletes, locale]);
   const editorAthleteListbox = useListboxNav({
     open: editorAthleteOpen,
     setOpen: setEditorAthleteOpen,
@@ -1322,11 +1753,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const editorFolderOptions = useMemo(() => {
     if (!editor) return [] as Array<{ value: string; label: string; color?: string }>;
     return [
-      { value: '', label: 'Без папки' },
+      { value: '', label: L('Без папки') },
       // Умные папки — представления по правилам, а не контейнеры для заметок.
       ...folders.items.filter((f) => !f.smart).map((f) => ({ value: f.id, label: f.name, color: f.color })),
     ];
-  }, [editor, folders]);
+  }, [editor, folders, locale]);
   const editorFolderListbox = useListboxNav({
     open: editorFolderOpen,
     setOpen: setEditorFolderOpen,
@@ -1483,24 +1914,28 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     }
     // Копию повреждённого значения движок откладывает сам — при любой записи.
     if (!writeCoachNotesChecked(ls(), toWrite)) {
-      setError(QUOTA_FAIL);
+      setError(L(QUOTA_FAIL));
       // Действия из списка (закрепить/в корзину) не показывают блок ошибки редактора —
       // поэтому то же сообщение уходит в общий статус.
-      setNotice(QUOTA_FAIL);
+      setNotice(L(QUOTA_FAIL));
       return false;
     }
     // Смена срока/корзина/удаление/восстановление делают старый snooze-ключ
     // неактуальным — снимаем его до пересборки расписания уведомлений.
     const cleanup = clearStaleNoteSnoozes(base, toWrite);
     if (!cleanup.ok) {
-      setError(QUOTA_FAIL);
-      setNotice('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.');
+      setError(L(QUOTA_FAIL));
+      setNotice(L('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.'));
     }
     storeRef.current = toWrite;
     setStore(toWrite);
     // Прошлые отказы больше не актуальны: запись состоялась.
-    setError((prev) => (prev === QUOTA_FAIL ? null : prev));
-    setNotice((prev) => (prev === QUOTA_FAIL || prev === DAMAGED_NOTICE ? null : prev));
+    setError((prev) => (prev === QUOTA_FAIL || prev === QUOTA_FAIL_EN ? null : prev));
+    setNotice((prev) =>
+      prev === QUOTA_FAIL || prev === QUOTA_FAIL_EN || prev === DAMAGED_NOTICE || prev === DAMAGED_NOTICE_EN
+        ? null
+        : prev,
+    );
     // Сроки заметок поменялись — пересобираем расписание напоминаний отложенно
     // (серия правок схлопывается в один пересчёт; гейты прав/мастера — внутри).
     queueDueNotificationSync();
@@ -1510,8 +1945,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   /** Запись реестра папок с проверкой обратного чтения и честным отказом. */
   const writeFoldersChecked = (next: CoachNoteFolderStore): boolean => {
     if (!writeCoachNoteFoldersChecked(ls(), next)) {
-      setError(QUOTA_FAIL);
-      setNotice(QUOTA_FAIL);
+      setError(L(QUOTA_FAIL));
+      setNotice(L(QUOTA_FAIL));
       return false;
     }
     foldersRef.current = next;
@@ -1522,7 +1957,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   /** Запись настроек PIN-замка (в ключ идут только соль/хэш, не сам PIN). */
   const applyLockSettings = (next: CoachNoteLockSettings): boolean => {
     if (!writeCoachNoteLockSettings(ls(), next)) {
-      setLockSetupError('Не удалось сохранить PIN — проверьте хранилище устройства.');
+      setLockSetupError(L('Не удалось сохранить PIN — проверьте хранилище устройства.'));
       return false;
     }
     lockSettingsRef.current = next;
@@ -1535,7 +1970,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (lockSetupBusy) return;
     setLockSetupError(null);
     if (normalizeNotePin(lockSetupPin) === null) {
-      setLockSetupError(`PIN — ровно ${COACH_NOTE_PIN_LENGTH} цифры.`);
+      setLockSetupError(
+        pick(
+          locale,
+          `PIN — ровно ${COACH_NOTE_PIN_LENGTH} цифры.`,
+          `PIN must be exactly ${COACH_NOTE_PIN_LENGTH} digits.`,
+        ),
+      );
       return;
     }
     const current = lockSettingsRef.current;
@@ -1544,18 +1985,18 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     try {
       if (configured) {
         if (normalizeNotePin(lockSetupCurrentPin) === null) {
-          setLockSetupError('Введите текущий PIN из 4 цифр.');
+          setLockSetupError(L('Введите текущий PIN из 4 цифр.'));
           return;
         }
         const ok = await verifyCoachNotePin(current, lockSetupCurrentPin);
         if (!ok) {
-          setLockSetupError('Неверный текущий PIN.');
+          setLockSetupError(L('Неверный текущий PIN.'));
           return;
         }
       }
       const res = await createCoachNoteLock(lockSetupPin);
       if (res.error || !res.settings) {
-        setLockSetupError('PIN не сохранён — попробуйте ещё раз.');
+        setLockSetupError(L('PIN не сохранён — попробуйте ещё раз.'));
         return;
       }
       if (!applyLockSettings(res.settings)) return;
@@ -1563,13 +2004,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       setLockSetupPin('');
       setLockSetupError(null);
       if (configured) {
-        setNotice('PIN заметок изменён.');
+        setNotice(L('PIN заметок изменён.'));
       } else if (pendingLockEnableRef.current && editor) {
         pendingLockEnableRef.current = false;
         setEditor((s) => (s ? { ...s, locked: true } : s));
-        setNotice('PIN заметок установлен — заметка будет заблокирована после сохранения.');
+        setNotice(L('PIN заметок установлен — заметка будет заблокирована после сохранения.'));
       } else {
-        setNotice('PIN заметок установлен.');
+        setNotice(L('PIN заметок установлен.'));
       }
     } finally {
       setLockSetupBusy(false);
@@ -1582,30 +2023,30 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setLockSetupError(null);
     const current = lockSettingsRef.current;
     if (!hasCoachNotePin(current)) {
-      setLockSetupError('PIN заметок не задан.');
+      setLockSetupError(L('PIN заметок не задан.'));
       return;
     }
     if (normalizeNotePin(lockSetupCurrentPin) === null) {
-      setLockSetupError('Введите текущий PIN из 4 цифр.');
+      setLockSetupError(L('Введите текущий PIN из 4 цифр.'));
       return;
     }
     setLockSetupBusy(true);
     try {
       const ok = await verifyCoachNotePin(current, lockSetupCurrentPin);
       if (!ok) {
-        setLockSetupError('Неверный текущий PIN.');
+        setLockSetupError(L('Неверный текущий PIN.'));
         return;
       }
       const prevNotes = storeRef.current;
       const unlockedNotes = unlockAllCoachNotes(prevNotes);
       if (unlockedNotes !== prevNotes && !apply(unlockedNotes)) {
-        setLockSetupError('Не удалось снять блокировку с заметок — PIN не удалён.');
+        setLockSetupError(L('Не удалось снять блокировку с заметок — PIN не удалён.'));
         return;
       }
       const next = disableCoachNoteLock(current);
       if (!writeCoachNoteLockSettings(ls(), next)) {
         if (unlockedNotes !== prevNotes) apply(prevNotes);
-        setLockSetupError('Не удалось удалить PIN — проверьте хранилище устройства.');
+        setLockSetupError(L('Не удалось удалить PIN — проверьте хранилище устройства.'));
         return;
       }
       lockSettingsRef.current = next;
@@ -1615,14 +2056,16 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       setLockSetupError(null);
       setEditorUnlocked(true);
       setEditorLockError(null);
-      setNotice('PIN заметок удалён — блокировка снята со всех заметок.');
+      setNotice(L('PIN заметок удалён — блокировка снята со всех заметок.'));
     } finally {
       setLockSetupBusy(false);
     }
   };
 
   const folderErrorText = (code: string | null): string =>
-    (code && FOLDER_ERROR_TEXT[code]) || 'Не удалось сохранить папку.';
+    (code && FOLDER_ERROR_TEXT[code]
+      ? pick(locale, FOLDER_ERROR_TEXT[code], FOLDER_ERROR_TEXT_EN[code] ?? FOLDER_ERROR_TEXT[code])
+      : null) || L('Не удалось сохранить папку.');
 
   const resetSmartDrafts = () => {
     setFolderSmartTagDraft('');
@@ -1688,7 +2131,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         query: folderSmartQueryDraft,
       });
       if (!smart) {
-        setFolderError('Задайте хотя бы одно условие умной папки: тег, напоминание, вложения, приоритет или текст.');
+        setFolderError(L('Задайте хотя бы одно условие умной папки: тег, напоминание, вложения, приоритет или текст.'));
         return;
       }
     }
@@ -1709,7 +2152,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       return;
     }
     if (!writeFoldersChecked(res.store)) {
-      setFolderError(QUOTA_FAIL);
+      setFolderError(L(QUOTA_FAIL));
       return;
     }
     setFolderError(null);
@@ -1720,11 +2163,19 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setNotice(
       folderForm.mode === 'create'
         ? smartOn
-          ? `Умная папка «${res.folder?.name ?? folderNameDraft.trim()}» создана.`
-          : `Папка «${res.folder?.name ?? folderNameDraft.trim()}» создана.`
+          ? pick(
+              locale,
+              `Умная папка «${res.folder?.name ?? folderNameDraft.trim()}» создана.`,
+              `Smart folder “${res.folder?.name ?? folderNameDraft.trim()}” created.`,
+            )
+          : pick(
+              locale,
+              `Папка «${res.folder?.name ?? folderNameDraft.trim()}» создана.`,
+              `Folder “${res.folder?.name ?? folderNameDraft.trim()}” created.`,
+            )
         : smartOn
-          ? 'Умная папка обновлена.'
-          : 'Папка переименована.',
+          ? L('Умная папка обновлена.')
+          : L('Папка переименована.'),
     );
   };
 
@@ -1754,7 +2205,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     const nextStore = clearCoachNoteFolder(prevStore, id);
     const notesChanged = nextStore !== prevStore;
     if (notesChanged && !apply(nextStore)) {
-      setFolderError(QUOTA_FAIL);
+      setFolderError(L(QUOTA_FAIL));
       return;
     }
     const storage = ls();
@@ -1765,9 +2216,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         storeRef.current = prevStore;
         setStore(prevStore);
       }
-      setError(QUOTA_FAIL);
-      setNotice(QUOTA_FAIL);
-      setFolderError(QUOTA_FAIL);
+      setError(L(QUOTA_FAIL));
+      setNotice(L(QUOTA_FAIL));
+      setFolderError(L(QUOTA_FAIL));
       return;
     }
     foldersRef.current = nextFolders;
@@ -1779,8 +2230,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setFolderError(null);
     setNotice(
       affected > 0
-        ? `Папка «${folder?.name ?? ''}» удалена — заметки перенесены в «Без папки».`
-        : `Папка «${folder?.name ?? ''}» удалена.`,
+        ? pick(
+            locale,
+            `Папка «${folder?.name ?? ''}» удалена — заметки перенесены в «Без папки».`,
+            `Folder “${folder?.name ?? ''}” deleted — notes moved to “No folder”.`,
+          )
+        : pick(locale, `Папка «${folder?.name ?? ''}» удалена.`, `Folder “${folder?.name ?? ''}” deleted.`),
     );
   };
 
@@ -1818,8 +2273,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     const next = updateCoachNote(prev, noteId, { folderId });
     if (next === prev) return;
     if (!apply(next)) return;
-    setError((e) => (e === QUOTA_FAIL ? null : e));
-    setNotice(folderId ? `Заметка перенесена в папку «${folderLabel}».` : 'Заметка перенесена в «Без папки».');
+    setError((e) => (e === QUOTA_FAIL || e === QUOTA_FAIL_EN ? null : e));
+    setNotice(
+      folderId
+        ? pick(locale, `Заметка перенесена в папку «${folderLabel}».`, `Note moved to folder “${folderLabel}”.`)
+        : pick(locale, 'Заметка перенесена в «Без папки».', 'Note moved to “No folder”.'),
+    );
   };
 
   const dropNoteOnFolder = (e: React.DragEvent, folder: string) => {
@@ -1847,7 +2306,15 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (next === storeRef.current) return;
     if (!apply(next)) return;
     dueTriggerRefs.current.get(note.id)?.focus();
-    setNotice(dueAt ? `Срок: ${dueAt === localDayISO() ? 'сегодня' : `до ${fmtDate(dueAt)}`}` : 'Срок снят');
+    setNotice(
+      dueAt
+        ? pick(
+            locale,
+            `Срок: ${dueAt === localDayISO() ? 'сегодня' : `до ${fmtDate(dueAt, locale)}`}`,
+            `Due: ${dueAt === localDayISO() ? 'today' : `by ${fmtDate(dueAt, locale)}`}`,
+          )
+        : L('Срок снят'),
+    );
   };
 
   /**
@@ -1879,19 +2346,19 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       }
       snoozeTriggerRefs.current.get(note.id)?.focus();
       if (!ok) {
-        setError(QUOTA_FAIL);
-        setNotice(QUOTA_FAIL);
+        setError(L(QUOTA_FAIL));
+        setNotice(L(QUOTA_FAIL));
         return;
       }
-      setError((prev) => (prev === QUOTA_FAIL ? null : prev));
-      setNotice('Отложенное напоминание снято');
+      setError((prev) => (prev === QUOTA_FAIL || prev === QUOTA_FAIL_EN ? null : prev));
+      setNotice(L('Отложенное напоминание снято'));
       queueDueNotificationSync();
       return;
     }
     const prefs = readNotifyPrefsSafe();
     if (!isMasterNotificationsEnabled() || prefs.notes !== true) {
       snoozeTriggerRefs.current.get(note.id)?.focus();
-      setNotice('Напоминания заметок выключены — отложить нельзя');
+      setNotice(L('Напоминания заметок выключены — отложить нельзя'));
       return;
     }
     const written: string[] = [];
@@ -1900,8 +2367,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         // Не оставляем частично записанные времена: откат уже поставленных.
         for (const done of written) clearNotifySnooze(done, storage);
         snoozeTriggerRefs.current.get(note.id)?.focus();
-        setError(QUOTA_FAIL);
-        setNotice(QUOTA_FAIL);
+        setError(L(QUOTA_FAIL));
+        setNotice(L(QUOTA_FAIL));
         return;
       }
       written.push(key);
@@ -1914,12 +2381,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       if (typeof rawAfter[legacyKey] === 'number' && !clearNotifySnooze(legacyKey, storage)) {
         // Старый legacy-ключ перекрыл бы новое время — откатываем новые записи.
         for (const done of written) clearNotifySnooze(done, storage);
-        setError(QUOTA_FAIL);
-        setNotice('Не удалось обновить отложенное напоминание — проверьте хранилище.');
+        setError(L(QUOTA_FAIL));
+        setNotice(L('Не удалось обновить отложенное напоминание — проверьте хранилище.'));
         return;
       }
     }
-    setError((prev) => (prev === QUOTA_FAIL ? null : prev));
+    setError((prev) => (prev === QUOTA_FAIL || prev === QUOTA_FAIL_EN ? null : prev));
     // Показываем реальное время: если отложенное время попадёт в тихие часы,
     // ядро перенесёт его на конец интервала — notice не должен врать «00:30»,
     // когда напоминание придёт в 08:00.
@@ -1930,8 +2397,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     const sameDay = d.toDateString() === new Date().toDateString();
     setNotice(
       sameDay
-        ? `Напоминание отложено до ${hh}:${mm}`
-        : `Напоминание отложено до ${hh}:${mm} (${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')})`,
+        ? pick(locale, `Напоминание отложено до ${hh}:${mm}`, `Reminder snoozed until ${hh}:${mm}`)
+        : pick(
+            locale,
+            `Напоминание отложено до ${hh}:${mm} (${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')})`,
+            `Reminder snoozed until ${hh}:${mm} (${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')})`,
+          ),
     );
     queueDueNotificationSync();
   };
@@ -1959,14 +2430,22 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setSelected([]);
     setSelectMode(false);
     if (moved === 0) {
-      setNotice(full ? 'Корзина заполнена: очистите её, чтобы удалять заметки.' : 'Нечего переносить в корзину.');
+      setNotice(full ? L('Корзина заполнена: очистите её, чтобы удалять заметки.') : L('Нечего переносить в корзину.'));
       return;
     }
     if (!apply(next)) return;
     // Открытый редактор удалённой заметки писал бы в корзину (правка отклоняется).
     if (editor && selected.includes(editor.id ?? '')) closeEditor();
     const left = candidates.length - moved;
-    setNotice(left > 0 ? `В корзину: ${moved}. Корзина заполнена — остались: ${left}.` : `В корзину: ${moved}`);
+    setNotice(
+      left > 0
+        ? pick(
+            locale,
+            `В корзину: ${moved}. Корзина заполнена — остались: ${left}.`,
+            `Moved to trash: ${moved}. Trash full — remaining: ${left}.`,
+          )
+        : pick(locale, `В корзину: ${moved}`, `Moved to trash: ${moved}`),
+    );
   };
 
   /** «Восстановить» по выделенным из корзины (лимит живых держит движок). */
@@ -1986,14 +2465,26 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (restored === 0) {
       setNotice(
         candidates.length === 0
-          ? 'В корзине этих заметок уже нет.'
-          : `Лимит ${COACH_NOTES_MAX} живых заметок: освободите место, чтобы вернуть.`,
+          ? L('В корзине этих заметок уже нет.')
+          : pick(
+              locale,
+              `Лимит ${COACH_NOTES_MAX} живых заметок: освободите место, чтобы вернуть.`,
+              `Limit of ${COACH_NOTES_MAX} live notes: free up space to restore.`,
+            ),
       );
       return;
     }
     if (!apply(next)) return;
     const left = candidates.length - restored;
-    setNotice(left > 0 ? `Восстановлено: ${restored}. Не поместились в лимит: ${left}.` : `Восстановлено: ${restored}`);
+    setNotice(
+      left > 0
+        ? pick(
+            locale,
+            `Восстановлено: ${restored}. Не поместились в лимит: ${left}.`,
+            `Restored: ${restored}. Over the limit: ${left}.`,
+          )
+        : pick(locale, `Восстановлено: ${restored}`, `Restored: ${restored}`),
+    );
   };
 
   /** «Удалить навсегда» по выделенным — подтверждение отдельно. */
@@ -2012,7 +2503,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (editor && ids.includes(editor.id ?? '')) closeEditor();
     // Окончательное удаление — единственное место, где стираются байты файлов.
     void Promise.all(ids.map((id) => deleteNoteMediaForNote(id))).then(refreshMediaTotal);
-    setNotice(`Удалено навсегда: ${purged}`);
+    setNotice(pick(locale, `Удалено навсегда: ${purged}`, `Deleted permanently: ${purged}`));
   };
 
   /**
@@ -2028,7 +2519,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     const beforeIds = new Set(prev.items.map((n) => n.id));
     const next = duplicateCoachNote(prev, id);
     if (next === prev) {
-      setNotice(`Лимит ${COACH_NOTES_MAX} живых заметок: копию не создать.`);
+      setNotice(
+        pick(
+          locale,
+          `Лимит ${COACH_NOTES_MAX} живых заметок: копию не создать.`,
+          `Limit of ${COACH_NOTES_MAX} live notes: cannot create a copy.`,
+        ),
+      );
       return;
     }
     const src = prev.items.find((n) => n.id === id);
@@ -2038,7 +2535,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     // дальше все записи медиа и правки должны адресоваться реальному id.
     const actualCopy = findAddedNote(storeRef.current.items, beforeIds, noteAttachments(copy)) ?? copy;
     const copyId = actualCopy.id;
-    setNotice('Создана копия заметки.');
+    setNotice(L('Создана копия заметки.'));
     const sources = src ? noteAttachments(src) : [];
     const pairs = noteAttachments(copy)
       .map((to, i) => ({ from: sources[i], to }))
@@ -2065,14 +2562,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         // Исходных байтов нет — не оставляем в копии битые ссылки на файлы.
         const cleared = updateCoachNote(storeRef.current, copyId, { attachments: [] });
         if (cleared !== storeRef.current && !apply(cleared)) return;
-        setNotice('Копия создана без файлов: исходные файлы не найдены в хранилище.');
+        setNotice(L('Копия создана без файлов: исходные файлы не найдены в хранилище.'));
         return;
       }
       if (!(await saveNoteMediaMany(records))) {
         // Копия без файлов честнее ссылок на байты, которых нет.
         const cleared = updateCoachNote(storeRef.current, copyId, { attachments: [] });
         if (cleared !== storeRef.current) apply(cleared);
-        setNotice('Копия создана без файлов: в хранилище нет места.');
+        setNotice(L('Копия создана без файлов: в хранилище нет места.'));
         return;
       }
       if (records.length < pairs.length) {
@@ -2081,7 +2578,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         const kept = noteAttachments(copy).filter((a) => copiedIds.has(a.id));
         const trimmed = updateCoachNote(storeRef.current, copyId, { attachments: kept });
         if (trimmed !== storeRef.current) apply(trimmed);
-        setNotice('Создана копия заметки, но часть файлов не нашлась в хранилище.');
+        setNotice(L('Создана копия заметки, но часть файлов не нашлась в хранилище.'));
       }
       invalidateMedia(records.map((r) => r.id));
       refreshMediaTotal();
@@ -2335,7 +2832,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   useEffect(() => {
     if (damagedOnLoadRef.current) {
       // Пустой стор из-за повреждения не должен стирать живые фото/аудио.
-      setNotice(DAMAGED_NOTICE);
+      setNotice(L(DAMAGED_NOTICE));
     } else {
       // Копия повреждённого значения (если она есть) ссылается на свои файлы —
       // их уборка тоже не должна трогать.
@@ -2414,9 +2911,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       if (!s || s.id) return s;
       return {
         ...s,
-        title: s.title.trim() ? s.title : tpl.title,
-        tagsText: s.tagsText.trim() ? s.tagsText : tpl.tags,
-        checklist: s.checklist.length > 0 ? s.checklist : templateChecklist(tpl.checklist),
+        title: s.title.trim() ? s.title : L(tpl.title),
+        tagsText: s.tagsText.trim() ? s.tagsText : L(tpl.tags),
+        checklist: s.checklist.length > 0 ? s.checklist : templateChecklist(tpl.checklist.map((line) => L(line))),
         priority: tpl.priority === 'high' ? 'high' : s.priority,
       };
     });
@@ -2490,19 +2987,21 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (!editor || editorUnlockBusy) return;
     const pin = sanitizePinInput(editorPin);
     if (normalizeNotePin(pin) === null) {
-      setEditorLockError(`Введите PIN из ${COACH_NOTE_PIN_LENGTH} цифр.`);
+      setEditorLockError(
+        pick(locale, `Введите PIN из ${COACH_NOTE_PIN_LENGTH} цифр.`, `Enter the ${COACH_NOTE_PIN_LENGTH}-digit PIN.`),
+      );
       return;
     }
     const settings = lockSettingsRef.current;
     if (!hasCoachNotePin(settings)) {
-      setEditorLockError('PIN заметок не задан — установите его в настройках блокировки.');
+      setEditorLockError(L('PIN заметок не задан — установите его в настройках блокировки.'));
       return;
     }
     setEditorUnlockBusy(true);
     try {
       const ok = await verifyCoachNotePin(settings, pin);
       if (!ok) {
-        setEditorLockError('Неверный PIN — заметка остаётся заблокированной.');
+        setEditorLockError(L('Неверный PIN — заметка остаётся заблокированной.'));
         setEditorPin('');
         return;
       }
@@ -2519,18 +3018,18 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (!editor) return;
     if (editor.locked) {
       setEditor((s) => (s ? { ...s, locked: false } : s));
-      setNotice('Блокировка снята — сохраните заметку, чтобы применить.');
+      setNotice(L('Блокировка снята — сохраните заметку, чтобы применить.'));
       return;
     }
     if (!hasCoachNotePin(lockSettingsRef.current)) {
       pendingLockEnableRef.current = true;
       setLockSettingsOpen(true);
       resetLockSetupDrafts();
-      setNotice('Сначала задайте PIN заметок — после установки заметка будет заблокирована.');
+      setNotice(L('Сначала задайте PIN заметок — после установки заметка будет заблокирована.'));
       return;
     }
     setEditor((s) => (s ? { ...s, locked: true } : s));
-    setNotice('Заметка будет заблокирована после сохранения.');
+    setNotice(L('Заметка будет заблокирована после сохранения.'));
   };
 
   /* ── Запись голоса ────────────────────────────────────────────────── */
@@ -2592,7 +3091,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     handledInitialNoteRef.current = target;
     const note = storeRef.current.items.find((n) => n.id === target);
     if (!note) {
-      setNotice('Заметка не найдена — возможно, удалена.');
+      setNotice(L('Заметка не найдена — возможно, удалена.'));
       return;
     }
     const inTrash = isCoachNoteDeleted(note);
@@ -2686,14 +3185,20 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const addAudioBlob = async (blob: Blob, durationMs: number, name?: string) => {
     if (!blob || blob.size === 0) return;
     if (blob.size > COACH_NOTE_ATTACHMENT_BYTES_MAX) {
-      setVoiceError(`Аудио больше ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} — такое вложение не сохраняю.`);
+      setVoiceError(
+        pick(
+          locale,
+          `Аудио больше ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} — такое вложение не сохраняю.`,
+          `Audio is larger than ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} — this attachment will not be saved.`,
+        ),
+      );
       return;
     }
     // Место проверяем ДО записи: иначе файл молча не сохранится, а человек
     // узнает об этом только при следующем открытии заметки.
     if (!(await hasRoomForBytes(blob.size))) {
       setVoiceError(
-        'В хранилище телефона не хватает места под это аудио. Удалите лишние фото/записи и попробуйте снова.',
+        L('В хранилище телефона не хватает места под это аудио. Удалите лишние фото/записи и попробуйте снова.'),
       );
       return;
     }
@@ -2712,7 +3217,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         pending: true,
         blob,
       },
-      `К заметке можно приложить не больше ${COACH_NOTE_ATTACHMENTS_MAX} файлов.`,
+      pick(
+        locale,
+        `К заметке можно приложить не больше ${COACH_NOTE_ATTACHMENTS_MAX} файлов.`,
+        `You can attach no more than ${COACH_NOTE_ATTACHMENTS_MAX} files to a note.`,
+      ),
     );
   };
 
@@ -2721,7 +3230,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (!editor) return;
     if (!isVoiceRecordingSupported()) {
       setVoiceError(
-        'Микрофон приложению здесь недоступен. Приложите аудиофайл (кнопка «Аудиофайл») — запись диктофона тоже подойдёт.',
+        L(
+          'Микрофон приложению здесь недоступен. Приложите аудиофайл (кнопка «Аудиофайл») — запись диктофона тоже подойдёт.',
+        ),
       );
       voiceInputRef.current?.click();
       return;
@@ -2773,7 +3284,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       setVoiceBusy(false);
       stopTracks();
       setVoiceError(
-        'Микрофон не открылся: система не дала доступ. Можно приложить аудиофайл системного диктофона — кнопка «Аудиофайл».',
+        L(
+          'Микрофон не открылся: система не дала доступ. Можно приложить аудиофайл системного диктофона — кнопка «Аудиофайл».',
+        ),
       );
       voiceInputRef.current?.click();
     }
@@ -2801,7 +3314,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (!file) return;
     setVoiceError(null);
     if (file.size > COACH_NOTE_ATTACHMENT_BYTES_MAX) {
-      setVoiceError(`Файл больше ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} — не сохраняю.`);
+      setVoiceError(
+        pick(
+          locale,
+          `Файл больше ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} — не сохраняю.`,
+          `File is larger than ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} — will not be saved.`,
+        ),
+      );
       return;
     }
     const durationMs = await probeAudioDurationMs(file);
@@ -2827,7 +3346,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       const compressed = await compressPhotoDataUrl(picked.uri);
       const dataUrl = compressed ?? picked.uri;
       if (!dataUrl.startsWith('data:image/')) {
-        setVoiceError('Фото не удалось прочитать — попробуйте другое.');
+        setVoiceError(L('Фото не удалось прочитать — попробуйте другое.'));
         setVoiceBusy(false);
         return;
       }
@@ -2835,19 +3354,25 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       // объёма и лишняя мегабайтная копия в памяти WebView.
       const decoded = dataUrlToBytes(dataUrl);
       if (!decoded || decoded.length === 0) {
-        setVoiceError('Фото не удалось прочитать — попробуйте другое.');
+        setVoiceError(L('Фото не удалось прочитать — попробуйте другое.'));
         setVoiceBusy(false);
         return;
       }
       const size = decoded.byteLength;
       if (size > COACH_NOTE_ATTACHMENT_BYTES_MAX) {
-        setVoiceError(`Фото больше ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} даже после сжатия — не сохраняю.`);
+        setVoiceError(
+          pick(
+            locale,
+            `Фото больше ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} даже после сжатия — не сохраняю.`,
+            `Photo is larger than ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} even after compression — will not be saved.`,
+          ),
+        );
         setVoiceBusy(false);
         return;
       }
       if (!(await hasRoomForBytes(size))) {
         setVoiceError(
-          'В хранилище телефона не хватает места под это фото. Удалите лишние вложения и попробуйте снова.',
+          L('В хранилище телефона не хватает места под это фото. Удалите лишние вложения и попробуйте снова.'),
         );
         setVoiceBusy(false);
         return;
@@ -2863,7 +3388,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           pending: true,
           bytes: decoded.buffer.slice(decoded.byteOffset, decoded.byteOffset + decoded.byteLength) as ArrayBuffer,
         },
-        `К заметке можно приложить не больше ${COACH_NOTE_ATTACHMENTS_MAX} файлов.`,
+        pick(
+          locale,
+          `К заметке можно приложить не больше ${COACH_NOTE_ATTACHMENTS_MAX} файлов.`,
+          `You can attach no more than ${COACH_NOTE_ATTACHMENTS_MAX} files to a note.`,
+        ),
       );
     } finally {
       setVoiceBusy(false);
@@ -2877,28 +3406,40 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     const rawType = (file.type || '').toLowerCase();
     const looksPdf = rawType === NOTE_PDF_MIME || (!rawType && /\.pdf$/i.test(file.name || ''));
     if (!looksPdf || !isSupportedNoteAttachment('pdf', NOTE_PDF_MIME)) {
-      setVoiceError('Можно приложить только PDF-файл (application/pdf).');
+      setVoiceError(L('Можно приложить только PDF-файл (application/pdf).'));
       return;
     }
     if (file.size > COACH_NOTE_ATTACHMENT_BYTES_MAX) {
-      setVoiceError(`PDF больше ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} — не сохраняю.`);
+      setVoiceError(
+        pick(
+          locale,
+          `PDF больше ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} — не сохраняю.`,
+          `PDF is larger than ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} — will not be saved.`,
+        ),
+      );
       return;
     }
     setVoiceBusy(true);
     try {
       if (!(await hasRoomForBytes(file.size))) {
         setVoiceError(
-          'В хранилище телефона не хватает места под этот PDF. Удалите лишние вложения и попробуйте снова.',
+          L('В хранилище телефона не хватает места под этот PDF. Удалите лишние вложения и попробуйте снова.'),
         );
         return;
       }
       const bytes = await readBlobArrayBuffer(file);
       if (!bytes || bytes.byteLength === 0) {
-        setVoiceError('PDF не удалось прочитать — попробуйте другой файл.');
+        setVoiceError(L('PDF не удалось прочитать — попробуйте другой файл.'));
         return;
       }
       if (bytes.byteLength > COACH_NOTE_ATTACHMENT_BYTES_MAX) {
-        setVoiceError(`PDF больше ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} — не сохраняю.`);
+        setVoiceError(
+          pick(
+            locale,
+            `PDF больше ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} — не сохраняю.`,
+            `PDF is larger than ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} — will not be saved.`,
+          ),
+        );
         return;
       }
       addDraftAttachment(
@@ -2913,7 +3454,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           pending: true,
           bytes,
         },
-        `К заметке можно приложить не больше ${COACH_NOTE_ATTACHMENTS_MAX} файлов.`,
+        pick(
+          locale,
+          `К заметке можно приложить не больше ${COACH_NOTE_ATTACHMENTS_MAX} файлов.`,
+          `You can attach no more than ${COACH_NOTE_ATTACHMENTS_MAX} files to a note.`,
+        ),
       );
     } finally {
       setVoiceBusy(false);
@@ -2926,36 +3471,42 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setVoiceError(null);
     const rawType = (file.type || '').toLowerCase();
     if (rawType && !rawType.startsWith('image/')) {
-      setVoiceError('Скан не удалось прочитать — выберите изображение.');
+      setVoiceError(L('Скан не удалось прочитать — выберите изображение.'));
       return;
     }
     setVoiceBusy(true);
     try {
       const rawDataUrl = await readFileAsDataUrl(file);
       if (!rawDataUrl || !rawDataUrl.startsWith('data:image/')) {
-        setVoiceError('Скан не удалось прочитать — попробуйте другое изображение.');
+        setVoiceError(L('Скан не удалось прочитать — попробуйте другое изображение.'));
         return;
       }
       const compressed = await compressPhotoDataUrl(rawDataUrl);
       const dataUrl = compressed ?? rawDataUrl;
       const mime = dataUrlMime(dataUrl);
       if (!isSupportedNoteAttachment('scan', mime)) {
-        setVoiceError('Скан не удалось прочитать — попробуйте другое изображение.');
+        setVoiceError(L('Скан не удалось прочитать — попробуйте другое изображение.'));
         return;
       }
       const decoded = dataUrlToBytes(dataUrl);
       if (!decoded || decoded.length === 0) {
-        setVoiceError('Скан не удалось прочитать — попробуйте другое изображение.');
+        setVoiceError(L('Скан не удалось прочитать — попробуйте другое изображение.'));
         return;
       }
       const size = decoded.byteLength;
       if (size > COACH_NOTE_ATTACHMENT_BYTES_MAX) {
-        setVoiceError(`Скан больше ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} даже после сжатия — не сохраняю.`);
+        setVoiceError(
+          pick(
+            locale,
+            `Скан больше ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} даже после сжатия — не сохраняю.`,
+            `Scan is larger than ${formatBytes(COACH_NOTE_ATTACHMENT_BYTES_MAX)} even after compression — will not be saved.`,
+          ),
+        );
         return;
       }
       if (!(await hasRoomForBytes(size))) {
         setVoiceError(
-          'В хранилище телефона не хватает места под этот скан. Удалите лишние вложения и попробуйте снова.',
+          L('В хранилище телефона не хватает места под этот скан. Удалите лишние вложения и попробуйте снова.'),
         );
         return;
       }
@@ -2971,7 +3522,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           pending: true,
           bytes: decoded.buffer.slice(decoded.byteOffset, decoded.byteOffset + decoded.byteLength) as ArrayBuffer,
         },
-        `К заметке можно приложить не больше ${COACH_NOTE_ATTACHMENTS_MAX} файлов.`,
+        pick(
+          locale,
+          `К заметке можно приложить не больше ${COACH_NOTE_ATTACHMENTS_MAX} файлов.`,
+          `You can attach no more than ${COACH_NOTE_ATTACHMENTS_MAX} files to a note.`,
+        ),
       );
     } finally {
       setVoiceBusy(false);
@@ -3028,7 +3583,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       setDictation('error');
       setMicSettingsNeeded(true);
       setVoiceError(
-        'Распознавание не запустилось за 30 секунд: микрофон не подтвердил запуск. Проверьте разрешение и нажмите ещё раз.',
+        L(
+          'Распознавание не запустилось за 30 секунд: микрофон не подтвердил запуск. Проверьте разрешение и нажмите ещё раз.',
+        ),
       );
     }, DICTATION_START_TIMEOUT_MS);
 
@@ -3037,7 +3594,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       // затираем её общим «не подключено».
       let reported = false;
       const session = await startDictation({
-        lang: 'ru-RU',
+        lang: locale === 'en' ? 'en-US' : 'ru-RU',
         onText: (text, final) => {
           // Промежуточную гипотезу показываем отдельной строкой: писать её в
           // текст заметки нельзя — она меняется на лету и дублировалась бы.
@@ -3080,7 +3637,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         if (!reported) {
           setDictation('error');
           setVoiceError(
-            'Речь в текст здесь недоступна: распознавание речи не подключено — нет ни системного движка, ни поддержки в браузере. Голос можно записать и приложить к заметке.',
+            L(
+              'Речь в текст здесь недоступна: распознавание речи не подключено — нет ни системного движка, ни поддержки в браузере. Голос можно записать и приложить к заметке.',
+            ),
           );
         }
         return;
@@ -3094,7 +3653,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
 
   const toggleSpeak = (note: CoachNote) => {
     if (note.locked === true) {
-      setNotice('Заблокированная заметка не озвучивается — сначала снимите блокировку в редакторе.');
+      setNotice(L('Заблокированная заметка не озвучивается — сначала снимите блокировку в редакторе.'));
       return;
     }
     if (speakingId === note.id) {
@@ -3116,7 +3675,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     }).then((ok) => {
       if (ok || speakSeqRef.current !== seq) return;
       setSpeakingId(null);
-      setVoiceError('Озвучка недоступна в этом приложении — голосового движка нет.');
+      setVoiceError(L('Озвучка недоступна в этом приложении — голосового движка нет.'));
     });
   };
 
@@ -3281,7 +3840,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           base ? (patch as Parameters<typeof updateCoachNote>[2]) : payload,
         );
         if (next === current) {
-          setError('Пустая заметка не сохраняется — заполните заголовок, текст или приложите фото/аудио.');
+          setError(L('Пустая заметка не сохраняется — заполните заголовок, текст или приложите фото/аудио.'));
           return null;
         }
         if (!apply(next)) return null;
@@ -3291,12 +3850,16 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       const beforeIds = new Set(current.items.map((n) => n.id));
       const res = addCoachNote(current, payload, { id: noteId });
       if (res.error === 'empty') {
-        setError('Пустая заметка не сохраняется — заполните заголовок, текст или приложите фото/аудио.');
+        setError(L('Пустая заметка не сохраняется — заполните заголовок, текст или приложите фото/аудио.'));
         return null;
       }
       if (res.error === 'limit') {
         setError(
-          `Лимит ${COACH_NOTES_MAX} заметок. Удалите неактуальные — движок не стирает ваши заметки автоматически.`,
+          pick(
+            locale,
+            `Лимит ${COACH_NOTES_MAX} заметок. Удалите неактуальные — движок не стирает ваши заметки автоматически.`,
+            `Limit of ${COACH_NOTES_MAX} notes. Delete outdated ones — the engine does not erase your notes automatically.`,
+          ),
         );
         return null;
       }
@@ -3360,7 +3923,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       }));
       const ok = records.length ? await saveNoteMediaMany(records) : true;
       if (!ok) {
-        setError('Не хватило места в хранилище — вложение не сохранено. Удалите лишние фото/аудио и попробуйте снова.');
+        setError(
+          L('Не хватило места в хранилище — вложение не сохранено. Удалите лишние фото/аудио и попробуйте снова.'),
+        );
         return false;
       }
       return true;
@@ -3386,7 +3951,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         const need = pending.reduce((sum, a) => sum + (Number.isFinite(a.size) ? a.size : 0), 0);
         if (!(await hasRoomForBytes(need))) {
           setError(
-            `В хранилище телефона не хватает места: нужно ${formatBytes(need)}. Удалите лишние вложения и попробуйте снова.`,
+            pick(
+              locale,
+              `В хранилище телефона не хватает места: нужно ${formatBytes(need)}. Удалите лишние вложения и попробуйте снова.`,
+              `Not enough phone storage: ${formatBytes(need)} needed. Delete extra attachments and try again.`,
+            ),
           );
           return;
         }
@@ -3406,7 +3975,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           // иначе deleteNoteMediaForNote(finalId) их не найдёт.
           const relinked = await writeMedia(savedId);
           if (!relinked) {
-            setNotice('Вложение сохранено, но не удалось привязать его к заметке — удалите и добавьте файл заново.');
+            setNotice(L('Вложение сохранено, но не удалось привязать его к заметке — удалите и добавьте файл заново.'));
           }
         }
         for (const a of draft.attachments) {
@@ -3434,11 +4003,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       setConfirmDeleteId(null);
       const next = trashCoachNote(storeRef.current, id);
       if (next === storeRef.current) {
-        setNotice('Корзина заполнена: очистите её, чтобы удалять заметки.');
+        setNotice(L('Корзина заполнена: очистите её, чтобы удалять заметки.'));
         return;
       }
       if (!apply(next)) return;
-      setNotice('Заметка в корзине — её можно вернуть.');
+      setNotice(L('Заметка в корзине — её можно вернуть.'));
       if (editor?.id === id) closeEditor();
       return;
     }
@@ -3450,12 +4019,18 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     const next = restoreCoachNote(storeRef.current, id);
     if (next === storeRef.current) {
       // Движок не даст превысить лимит живых заметок — говорим об этом прямо.
-      setNotice(`Лимит ${COACH_NOTES_MAX} живых заметок: освободите место и попробуйте снова.`);
+      setNotice(
+        pick(
+          locale,
+          `Лимит ${COACH_NOTES_MAX} живых заметок: освободите место и попробуйте снова.`,
+          `Limit of ${COACH_NOTES_MAX} live notes: free up space and try again.`,
+        ),
+      );
       return;
     }
     setConfirmPurgeId(null);
     if (!apply(next)) return;
-    setNotice('Заметка восстановлена.');
+    setNotice(L('Заметка восстановлена.'));
   };
 
   /** Окончательное удаление одной заметки — здесь и только здесь файлы стираются. */
@@ -3467,7 +4042,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setConfirmPurgeId(null);
     if (!apply(purgeCoachNote(storeRef.current, id))) return;
     void deleteNoteMediaForNote(id).then(refreshMediaTotal);
-    setNotice('Заметка удалена навсегда.');
+    setNotice(L('Заметка удалена навсегда.'));
   };
 
   /** Очистить корзину: удаляются все её заметки и их файлы. */
@@ -3480,7 +4055,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setConfirmPurgeTrash(false);
     setConfirmPurgeId(null);
     if (!apply(purgeCoachTrash(storeRef.current))) return;
-    setNotice('Корзина очищена.');
+    setNotice(L('Корзина очищена.'));
     void Promise.all(ids.map((id) => deleteNoteMediaForNote(id))).then(refreshMediaTotal);
   };
 
@@ -3514,18 +4089,18 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const shareAttachment = (att: CoachNoteAttachment) => {
     if (sharingNote) return;
     setVoiceError(null);
-    setShareNote('Готовлю файл…');
+    setShareNote(L('Готовлю файл…'));
     void (async () => {
       const rec = await getNoteMedia(att.id);
       const blob = await noteMediaPayload(rec);
       if (!blob) {
         setShareNote(null);
-        setVoiceError('Файл не найден в хранилище — поделиться нечем.');
+        setVoiceError(L('Файл не найден в хранилище — поделиться нечем.'));
         return;
       }
       const base = (att.name ?? `note-${att.id}`).replace(/\.[^.]+$/, '').slice(0, 60) || 'note-file';
       const outcome = await saveBlobApk(`${base}.${extensionForMime(att.mime)}`, blob);
-      setShareNote(shareOutcomeLabel(outcome));
+      setShareNote(shareOutcomeText(outcome, locale));
     })();
   };
 
@@ -3538,21 +4113,34 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const shareNoteText = async (n: CoachNote) => {
     if (sharingNote) return;
     if (n.locked === true) {
-      setNotice('Заблокированную заметку нельзя отправить — сначала снимите блокировку в редакторе.');
+      setNotice(L('Заблокированную заметку нельзя отправить — сначала снимите блокировку в редакторе.'));
       return;
     }
     setSharingNote(true);
-    setShareNote('Готовлю…');
+    setShareNote(L('Готовлю…'));
     try {
       const parts = [n.title, n.body].filter(Boolean) as string[];
-      if (n.tags && n.tags.length) parts.push(`Теги: ${n.tags.map((t) => `#${t}`).join()}`);
-      if (n.dueAt) parts.push(`Срок: ${fmtDate(n.dueAt)}`);
+      if (n.tags && n.tags.length) {
+        parts.push(
+          pick(locale, `Теги: ${n.tags.map((t) => `#${t}`).join()}`, `Tags: ${n.tags.map((t) => `#${t}`).join()}`),
+        );
+      }
+      if (n.dueAt) parts.push(pick(locale, `Срок: ${fmtDate(n.dueAt, locale)}`, `Due: ${fmtDate(n.dueAt, locale)}`));
       if (n.checklist && n.checklist.length) {
         const done = n.checklist.filter((c) => c.done).map((c) => c.text);
         const todo = n.checklist.filter((c) => !c.done).map((c) => c.text);
-        parts.push(`Чек-лист (${done.length}/${n.checklist.length}): ${[...done, ...todo].join('; ') || '∅'}`);
+        parts.push(
+          pick(
+            locale,
+            `Чек-лист (${done.length}/${n.checklist.length}): ${[...done, ...todo].join('; ') || '∅'}`,
+            `Checklist (${done.length}/${n.checklist.length}): ${[...done, ...todo].join('; ') || '∅'}`,
+          ),
+        );
       }
-      const outcome = await copyOrShareText(parts.join('\n').trim() || '(заметка пуста)', n.title || 'Заметка');
+      const outcome = await copyOrShareText(
+        parts.join('\n').trim() || pick(locale, '(заметка пуста)', '(empty note)'),
+        n.title || L('Заметка'),
+      );
       const atts = noteAttachments(n);
       let saved = 0;
       let failed = 0;
@@ -3567,16 +4155,20 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         if (fileOutcome === 'failed') failed += 1;
         else saved += 1;
       }
-      const textLabel = shareOutcomeLabel(outcome);
+      const textLabel = shareOutcomeText(outcome, locale);
       setShareNote(
         atts.length === 0
           ? textLabel
-          : `Текст: ${textLabel} · файлы ${saved}/${atts.length}${failed === 0 ? '' : ` (не удалось: ${failed})`}`,
+          : pick(
+              locale,
+              `Текст: ${textLabel} · файлы ${saved}/${atts.length}${failed === 0 ? '' : ` (не удалось: ${failed})`}`,
+              `Text: ${textLabel} · files ${saved}/${atts.length}${failed === 0 ? '' : ` (failed: ${failed})`}`,
+            ),
       );
     } catch {
       // Движки глушат свои ошибки, но новый мост может бросить: статус не
       // должен навсегда застрять на «Готовлю…».
-      setShareNote('⚠ Не удалось');
+      setShareNote(L('⚠ Не удалось'));
     } finally {
       setSharingNote(false);
     }
@@ -3589,7 +4181,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     const lockedCount = storeRef.current.items.filter((n) => !isCoachNoteDeleted(n) && n.locked === true).length;
     if (lockedCount > 0) {
       toastStore.error(
-        `В заметках есть заблокированные (${lockedCount}) — снимите PIN-замок с них, затем экспортируйте.`,
+        pick(
+          locale,
+          `В заметках есть заблокированные (${lockedCount}) — снимите PIN-замок с них, затем экспортируйте.`,
+          `There are locked notes (${lockedCount}) — remove their PIN lock, then export.`,
+        ),
       );
       return;
     }
@@ -3602,15 +4198,19 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       const mime = format === 'json' ? 'application/json;charset=utf-8' : 'text/markdown;charset=utf-8';
       const res = await saveTextFileApk(filename, text, mime);
       if (res === 'failed') {
-        toastStore.error('Не удалось сохранить файл заметок — попробуйте ещё раз.');
+        toastStore.error(L('Не удалось сохранить файл заметок — попробуйте ещё раз.'));
         return;
       }
       const count = countLiveCoachNotes(storeRef.current);
       toastStore.success(
-        `Заметки экспортированы (${format === 'json' ? 'JSON' : 'Markdown'}, ${count} шт.): ${shareOutcomeLabel(res)}`,
+        pick(
+          locale,
+          `Заметки экспортированы (${format === 'json' ? 'JSON' : 'Markdown'}, ${count} шт.): ${shareOutcomeText(res, locale)}`,
+          `Notes exported (${format === 'json' ? 'JSON' : 'Markdown'}, ${count}): ${shareOutcomeText(res, locale)}`,
+        ),
       );
     } catch {
-      toastStore.error('Не удалось сохранить файл заметок — попробуйте ещё раз.');
+      toastStore.error(L('Не удалось сохранить файл заметок — попробуйте ещё раз.'));
     }
   };
 
@@ -3631,7 +4231,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       const parsed = parseNotesImport(text);
       if (!parsed.ok) {
         setImportPending(null);
-        toastStore.error(parsed.error);
+        toastStore.error(localizeImportError(parsed.error, locale));
         return;
       }
       setImportPending({
@@ -3639,14 +4239,18 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         folders: parsed.folders,
         skipped: parsed.skipped,
         attachmentsDropped: parsed.attachmentsDropped,
-        fileName: file.name || 'файл',
+        fileName: file.name || pick(locale, 'файл', 'file'),
       });
       toastStore.info(
-        `Файл заметок прочитан: ${parsed.items.length}. Проверьте и подтвердите импорт — существующие заметки не заменяются.`,
+        pick(
+          locale,
+          `Файл заметок прочитан: ${parsed.items.length}. Проверьте и подтвердите импорт — существующие заметки не заменяются.`,
+          `Notes file read: ${parsed.items.length}. Review and confirm the import — existing notes are not replaced.`,
+        ),
       );
     } catch {
       setImportPending(null);
-      toastStore.error('Не удалось прочитать файл заметок.');
+      toastStore.error(L('Не удалось прочитать файл заметок.'));
     }
   };
 
@@ -3664,27 +4268,39 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (!notesChanged && !foldersChanged) {
       toastStore.warning(
         merged.dropped > 0
-          ? `Лимит ${COACH_NOTES_MAX} заметок — новым заметкам из файла нет места.`
+          ? pick(
+              locale,
+              `Лимит ${COACH_NOTES_MAX} заметок — новым заметкам из файла нет места.`,
+              `Limit of ${COACH_NOTES_MAX} notes — no room for new notes from the file.`,
+            )
           : merged.foldersDropped > 0
-            ? `Лимит ${COACH_NOTE_FOLDERS_MAX} папок — новым папкам из файла нет места.`
-            : 'Такие заметки уже есть — добавлять нечего.',
+            ? pick(
+                locale,
+                `Лимит ${COACH_NOTE_FOLDERS_MAX} папок — новым папкам из файла нет места.`,
+                `Limit of ${COACH_NOTE_FOLDERS_MAX} folders — no room for new folders from the file.`,
+              )
+            : L('Такие заметки уже есть — добавлять нечего.'),
       );
       return;
     }
     const storage = ls();
     if (notesChanged && !writeCoachNotesChecked(storage, merged.store)) {
-      setError(QUOTA_FAIL);
-      setNotice(QUOTA_FAIL);
-      toastStore.error(`Импорт заметок не сохранён: ${QUOTA_FAIL}`);
+      setError(L(QUOTA_FAIL));
+      setNotice(L(QUOTA_FAIL));
+      toastStore.error(
+        pick(locale, `Импорт заметок не сохранён: ${QUOTA_FAIL}`, `Note import was not saved: ${L(QUOTA_FAIL)}`),
+      );
       return;
     }
     if (foldersChanged && !writeCoachNoteFoldersChecked(storage, merged.folders)) {
       // Папки не записались — откатываем уже записанные заметки, чтобы импорт
       // не оставил «половинчатое» состояние с висячими папками.
       if (notesChanged) writeCoachNotesChecked(storage, prevStore);
-      setError(QUOTA_FAIL);
-      setNotice(QUOTA_FAIL);
-      toastStore.error(`Импорт заметок не сохранён: ${QUOTA_FAIL}`);
+      setError(L(QUOTA_FAIL));
+      setNotice(L(QUOTA_FAIL));
+      toastStore.error(
+        pick(locale, `Импорт заметок не сохранён: ${QUOTA_FAIL}`, `Note import was not saved: ${L(QUOTA_FAIL)}`),
+      );
       return;
     }
     // Read-back: убеждаемся, что хранилище реально отдаёт сохранённые заметки и папки.
@@ -3696,19 +4312,19 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (!notesBackOk || !foldersBackOk) {
       if (notesChanged) writeCoachNotesChecked(storage, prevStore);
       if (foldersChanged) writeCoachNoteFoldersChecked(storage, prevFolders);
-      setError(QUOTA_FAIL);
-      setNotice(QUOTA_FAIL);
+      setError(L(QUOTA_FAIL));
+      setNotice(L(QUOTA_FAIL));
       toastStore.error(
         !notesBackOk
-          ? 'Сохранение импорта не подтвердилось чтением из хранилища — обновите экран и проверьте заметки.'
-          : 'Сохранение папок импорта не подтвердилось чтением из хранилища — обновите экран и проверьте папки.',
+          ? L('Сохранение импорта не подтвердилось чтением из хранилища — обновите экран и проверьте заметки.')
+          : L('Сохранение папок импорта не подтвердилось чтением из хранилища — обновите экран и проверьте папки.'),
       );
       return;
     }
     const importCleanup = clearStaleNoteSnoozes(prevStore, merged.store);
     if (!importCleanup.ok) {
-      setNotice('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.');
-      toastStore.error('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.');
+      setNotice(L('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.'));
+      toastStore.error(L('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.'));
     }
     storeRef.current = merged.store;
     setStore(merged.store);
@@ -3719,24 +4335,67 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         cur === 'all' || cur === 'none' || merged.folders.items.some((f) => f.id === cur) ? cur : 'all',
       );
     }
-    setError((prev) => (prev === QUOTA_FAIL ? null : prev));
-    setNotice((prev) => (prev === QUOTA_FAIL || prev === DAMAGED_NOTICE ? null : prev));
+    setError((prev) => (prev === QUOTA_FAIL || prev === QUOTA_FAIL_EN ? null : prev));
+    setNotice((prev) =>
+      prev === QUOTA_FAIL || prev === QUOTA_FAIL_EN || prev === DAMAGED_NOTICE || prev === DAMAGED_NOTICE_EN
+        ? null
+        : prev,
+    );
     setImportPending(null);
     queueDueNotificationSync();
     const parts: string[] = [];
-    if (merged.added > 0) parts.push(`Добавлено заметок: ${merged.added}`);
-    if (merged.renamed > 0) parts.push(`с новыми id: ${merged.renamed}`);
-    if (merged.duplicates > 0) parts.push(`уже были: ${merged.duplicates}`);
-    if (merged.dropped > 0) parts.push(`не влезло по лимиту: ${merged.dropped}`);
-    if (merged.foldersAdded > 0) parts.push(`Добавлено папок: ${merged.foldersAdded}`);
-    if (merged.foldersRenamed > 0) parts.push(`папок с новыми id: ${merged.foldersRenamed}`);
-    if (merged.foldersDuplicates > 0 && merged.foldersAdded === 0 && merged.foldersRenamed === 0) {
-      parts.push(`папок уже были: ${merged.foldersDuplicates}`);
+    if (merged.added > 0) {
+      parts.push(pick(locale, `Добавлено заметок: ${merged.added}`, `Notes added: ${merged.added}`));
     }
-    if (merged.foldersDropped > 0) parts.push(`папок не влезло по лимиту: ${merged.foldersDropped}`);
-    if (importPending.skipped > 0) parts.push(`некорректных строк: ${importPending.skipped}`);
-    if (importPending.attachmentsDropped > 0) parts.push(`без вложений: ${importPending.attachmentsDropped}`);
-    toastStore.success(`Импорт заметок: ${parts.join(' · ')}.`);
+    if (merged.renamed > 0)
+      parts.push(pick(locale, `с новыми id: ${merged.renamed}`, `with new ids: ${merged.renamed}`));
+    if (merged.duplicates > 0) {
+      parts.push(pick(locale, `уже были: ${merged.duplicates}`, `already existed: ${merged.duplicates}`));
+    }
+    if (merged.dropped > 0) {
+      parts.push(pick(locale, `не влезло по лимиту: ${merged.dropped}`, `over the limit: ${merged.dropped}`));
+    }
+    if (merged.foldersAdded > 0) {
+      parts.push(pick(locale, `Добавлено папок: ${merged.foldersAdded}`, `Folders added: ${merged.foldersAdded}`));
+    }
+    if (merged.foldersRenamed > 0) {
+      parts.push(
+        pick(locale, `папок с новыми id: ${merged.foldersRenamed}`, `folders with new ids: ${merged.foldersRenamed}`),
+      );
+    }
+    if (merged.foldersDuplicates > 0 && merged.foldersAdded === 0 && merged.foldersRenamed === 0) {
+      parts.push(
+        pick(
+          locale,
+          `папок уже были: ${merged.foldersDuplicates}`,
+          `folders already existed: ${merged.foldersDuplicates}`,
+        ),
+      );
+    }
+    if (merged.foldersDropped > 0) {
+      parts.push(
+        pick(
+          locale,
+          `папок не влезло по лимиту: ${merged.foldersDropped}`,
+          `folders over the limit: ${merged.foldersDropped}`,
+        ),
+      );
+    }
+    if (importPending.skipped > 0) {
+      parts.push(
+        pick(locale, `некорректных строк: ${importPending.skipped}`, `invalid rows: ${importPending.skipped}`),
+      );
+    }
+    if (importPending.attachmentsDropped > 0) {
+      parts.push(
+        pick(
+          locale,
+          `без вложений: ${importPending.attachmentsDropped}`,
+          `without attachments: ${importPending.attachmentsDropped}`,
+        ),
+      );
+    }
+    toastStore.success(pick(locale, `Импорт заметок: ${parts.join(' · ')}.`, `Notes import: ${parts.join(' · ')}.`));
   };
 
   const importPreview = useMemo(
@@ -3781,7 +4440,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setFilterOpen(false);
   };
   const athleteFilterLabel =
-    athleteFilter === 'all' ? 'Все атлеты' : athleteFilter === 'none' ? 'Без атлета' : nameOf(athleteFilter);
+    athleteFilter === 'all' ? L('Все атлеты') : athleteFilter === 'none' ? L('Без атлета') : nameOf(athleteFilter);
   const folderFilterChipStyle = (active: boolean): React.CSSProperties => ({
     minHeight: 44,
     padding: '4px 12px',
@@ -3796,40 +4455,79 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   });
   const emptyHint = (): string => {
     if (viewMode === 'trash') {
-      if (queryText) return `В корзине ничего не найдено по запросу «${queryText}».`;
-      if (tagFilter !== 'all') return `В корзине нет заметок с тегом «${tagFilter}».`;
-      if (folderFilter === 'none') return 'В корзине нет заметок без папки.';
+      if (queryText)
+        return pick(
+          locale,
+          `В корзине ничего не найдено по запросу «${queryText}».`,
+          `Nothing in trash matches “${queryText}”.`,
+        );
+      if (tagFilter !== 'all')
+        return pick(
+          locale,
+          `В корзине нет заметок с тегом «${tagFilter}».`,
+          `No notes in trash with tag “${tagFilter}”.`,
+        );
+      if (folderFilter === 'none') return L('В корзине нет заметок без папки.');
       if (folderFilter !== 'all') {
         const folder = folderById.get(folderFilter);
-        if (folder?.smart) return `В корзине нет заметок, подходящих под умную папку «${folder.name}».`;
-        return folder ? `В корзине нет заметок в папке «${folder.name}».` : 'В корзине нет заметок в выбранной папке.';
+        if (folder?.smart) {
+          return pick(
+            locale,
+            `В корзине нет заметок, подходящих под умную папку «${folder.name}».`,
+            `No notes in trash match smart folder “${folder.name}”.`,
+          );
+        }
+        return folder
+          ? pick(
+              locale,
+              `В корзине нет заметок в папке «${folder.name}».`,
+              `No notes in trash in folder “${folder.name}”.`,
+            )
+          : pick(locale, 'В корзине нет заметок в выбранной папке.', 'No notes in trash in the selected folder.');
       }
-      return 'Корзина пуста. Удалённые заметки попадают сюда и хранятся, пока вы не очистите корзину.';
+      return L('Корзина пуста. Удалённые заметки попадают сюда и хранятся, пока вы не очистите корзину.');
     }
     if (queryText && athleteFilter !== 'all') {
-      return `Ничего не найдено по запросу «${queryText}» среди заметок выбранного фильтра.`;
+      return pick(
+        locale,
+        `Ничего не найдено по запросу «${queryText}» среди заметок выбранного фильтра.`,
+        `Nothing found for “${queryText}” among notes in the selected filter.`,
+      );
     }
     if (queryText) {
-      return `Ничего не найдено по запросу «${queryText}». Поиск идёт по заголовку, тексту, пунктам чек-листа и тегам.`;
+      return pick(
+        locale,
+        `Ничего не найдено по запросу «${queryText}». Поиск идёт по заголовку, тексту, пунктам чек-листа и тегам.`,
+        `Nothing found for “${queryText}”. Search covers title, text, checklist items and tags.`,
+      );
     }
-    if (tagFilter !== 'all') return `Заметок с тегом «${tagFilter}» нет.`;
-    if (folderFilter === 'none') return 'Заметок без папки нет.';
+    if (tagFilter !== 'all')
+      return pick(locale, `Заметок с тегом «${tagFilter}» нет.`, `No notes with tag “${tagFilter}”.`);
+    if (folderFilter === 'none') return L('Заметок без папки нет.');
     if (folderFilter !== 'all') {
       const folder = folderById.get(folderFilter);
-      if (folder?.smart) return `Под умную папку «${folder.name}» заметок нет.`;
-      return folder ? `В папке «${folder.name}» заметок нет.` : 'Заметок в выбранной папке нет.';
+      if (folder?.smart) {
+        return pick(
+          locale,
+          `Под умную папку «${folder.name}» заметок нет.`,
+          `No notes match smart folder “${folder.name}”.`,
+        );
+      }
+      return folder
+        ? pick(locale, `В папке «${folder.name}» заметок нет.`, `No notes in folder “${folder.name}”.`)
+        : pick(locale, 'Заметок в выбранной папке нет.', 'No notes in the selected folder.');
     }
-    if (quickFilter === 'overdue') return 'Просроченных заметок нет.';
-    if (quickFilter === 'today') return 'Заметок со сроком на сегодня нет.';
-    if (quickFilter === 'week') return 'Заметок со сроком на ближайшую неделю нет.';
-    if (quickFilter === 'high') return 'Заметок с высоким приоритетом нет.';
-    if (quickFilter === 'pinned') return 'Закреплённых заметок нет.';
+    if (quickFilter === 'overdue') return L('Просроченных заметок нет.');
+    if (quickFilter === 'today') return L('Заметок со сроком на сегодня нет.');
+    if (quickFilter === 'week') return L('Заметок со сроком на ближайшую неделю нет.');
+    if (quickFilter === 'high') return L('Заметок с высоким приоритетом нет.');
+    if (quickFilter === 'pinned') return L('Закреплённых заметок нет.');
     if (liveCount === 0 && trashCount > 0) {
-      return 'Все заметки сейчас в корзине — откройте «Корзина» и восстановите нужные.';
+      return L('Все заметки сейчас в корзине — откройте «Корзина» и восстановите нужные.');
     }
-    if (athleteFilter === 'none') return 'Общих заметок без атлета пока нет.';
-    if (athleteFilter !== 'all') return 'У выбранного атлета заметок пока нет.';
-    return 'Заметок пока нет. Добавьте первую — она останется на этом устройстве.';
+    if (athleteFilter === 'none') return L('Общих заметок без атлета пока нет.');
+    if (athleteFilter !== 'all') return L('У выбранного атлета заметок пока нет.');
+    return L('Заметок пока нет. Добавьте первую — она останется на этом устройстве.');
   };
 
   return (
@@ -3846,11 +4544,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               <NativeIcon name="file" size={16} />
             </span>
             <div>
-              <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>Заметки</div>
+              <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>{L('Заметки')}</div>
               <div style={{ fontSize: 11.5, color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}>
-                {liveCount} из {COACH_NOTES_MAX}
-                {trashCount > 0 ? ` · в корзине ${trashCount}` : ''}
-                {mediaTotal > 0 ? ` · файлы ${formatBytes(mediaTotal)}` : ''}
+                {pick(locale, `${liveCount} из ${COACH_NOTES_MAX}`, `${liveCount} of ${COACH_NOTES_MAX}`)}
+                {trashCount > 0 ? pick(locale, ` · в корзине ${trashCount}`, ` · in trash ${trashCount}`) : ''}
+                {mediaTotal > 0
+                  ? pick(locale, ` · файлы ${formatBytes(mediaTotal)}`, ` · files ${formatBytes(mediaTotal)}`)
+                  : ''}
               </div>
             </div>
           </div>
@@ -3866,7 +4566,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               cursor: notesAtLimit ? 'not-allowed' : 'pointer',
             }}
           >
-            + Новая заметка
+            {L('+ Новая заметка')}
           </button>
         </div>
         {notesAtLimit && (
@@ -3875,8 +4575,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             role="status"
             style={{ marginTop: 8, fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.5 }}
           >
-            Достигнут лимит {COACH_NOTES_MAX} заметок: новые не сохранятся, пока не освободите место. Удалённые заметки
-            лежат в корзине и место не освобождают — очистите корзину, если они больше не нужны.
+            {pick(
+              locale,
+              `Достигнут лимит ${COACH_NOTES_MAX} заметок: новые не сохранятся, пока не освободите место. Удалённые заметки лежат в корзине и место не освобождают — очистите корзину, если они больше не нужны.`,
+              `Limit of ${COACH_NOTES_MAX} notes reached: new ones will not be saved until you free up space. Deleted notes stay in trash and do not free up space — empty the trash if you no longer need them.`,
+            )}
           </div>
         )}
 
@@ -3886,7 +4589,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 10 }}
           >
             <span style={{ fontSize: 11.5, color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}>
-              Файлы занимают {formatBytes(mediaTotal)} (заметок с файлами, кроме корзины: {notesWithMedia}).
+              {pick(
+                locale,
+                `Файлы занимают ${formatBytes(mediaTotal)} (заметок с файлами, кроме корзины: ${notesWithMedia}).`,
+                `Files take ${formatBytes(mediaTotal)} (notes with files, excluding trash: ${notesWithMedia}).`,
+              )}
             </span>
             {/* В редакторе файлы «в работе» — уборку там не предлагаем, чтобы не
                 оставить в заметке ссылки на уже удалённое. */}
@@ -3897,7 +4604,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 data-notes="clear-media"
                 style={{ ...btn(confirmClearMedia ? 'danger' : 'ghost'), fontSize: 11.5 }}
               >
-                {confirmClearMedia ? 'Точно удалить все файлы?' : 'Удалить все вложения'}
+                {confirmClearMedia ? L('Точно удалить все файлы?') : L('Удалить все вложения')}
               </button>
             )}
             {!editor && confirmClearMedia && (
@@ -3908,10 +4615,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   data-notes="clear-media-cancel"
                   style={{ ...btn('ghost'), fontSize: 11.5 }}
                 >
-                  Отмена
+                  {L('Отмена')}
                 </button>
                 <span data-notes="clear-media-hint" style={{ fontSize: 11, color: colors.textSubtle }}>
-                  Заметки и текст останутся, файлы удалятся навсегда.
+                  {L('Заметки и текст останутся, файлы удалятся навсегда.')}
                 </span>
               </>
             )}
@@ -3930,7 +4637,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           }}
           style={{ ...btn('ghost'), marginTop: 8, padding: '2px 10px', fontSize: 12 }}
         >
-          {selectMode ? 'Отменить выбор' : 'Выбрать'}
+          {selectMode ? L('Отменить выбор') : L('Выбрать')}
         </button>
 
         {/* Экспорт/импорт заметок: JSON для переноса, Markdown для чтения. */}
@@ -3942,28 +4649,40 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             type="button"
             data-notes="export-json"
             onClick={() => void exportNotes('json')}
-            title="Скачать живые заметки файлом JSON (для переноса или резервной копии; без файлов вложений)"
+            title={pick(
+              locale,
+              'Скачать живые заметки файлом JSON (для переноса или резервной копии; без файлов вложений)',
+              'Download live notes as a JSON file (for transfer or backup; without attachment files)',
+            )}
             style={{ ...btn('ghost'), fontSize: 12 }}
           >
-            Экспорт JSON
+            {L('Экспорт JSON')}
           </button>
           <button
             type="button"
             data-notes="export-md"
             onClick={() => void exportNotes('md')}
-            title="Скачать заметки в Markdown (.md) для чтения или печати"
+            title={pick(
+              locale,
+              'Скачать заметки в Markdown (.md) для чтения или печати',
+              'Download notes as Markdown (.md) for reading or printing',
+            )}
             style={{ ...btn('ghost'), fontSize: 12 }}
           >
-            Экспорт Markdown
+            {L('Экспорт Markdown')}
           </button>
           <button
             type="button"
             data-notes="import-trigger"
             onClick={() => importInputRef.current?.click()}
-            title="Импортировать заметки из JSON-файла экспорта"
+            title={pick(
+              locale,
+              'Импортировать заметки из JSON-файла экспорта',
+              'Import notes from an exported JSON file',
+            )}
             style={{ ...btn('ghost'), fontSize: 12 }}
           >
-            Импорт JSON
+            {L('Импорт JSON')}
           </button>
           <button
             type="button"
@@ -3976,10 +4695,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               setFolderError(null);
               setConfirmFolderDeleteId(null);
             }}
-            title="Создать, переименовать или удалить папки заметок"
+            title={pick(
+              locale,
+              'Создать, переименовать или удалить папки заметок',
+              'Create, rename or delete note folders',
+            )}
             style={{ ...btn(foldersOpen ? 'primary' : 'ghost'), fontSize: 12 }}
           >
-            Папки · {folders.items.length}
+            {pick(locale, `Папки · ${folders.items.length}`, `Folders · ${folders.items.length}`)}
           </button>
           <button
             type="button"
@@ -3990,10 +4713,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               setLockSettingsOpen(next);
               resetLockSetupDrafts();
             }}
-            title="PIN-блокировка заметок: установить, сменить или удалить PIN"
+            title={pick(
+              locale,
+              'PIN-блокировка заметок: установить, сменить или удалить PIN',
+              'Note PIN lock: set, change or remove the PIN',
+            )}
             style={{ ...btn(lockSettingsOpen ? 'primary' : 'ghost'), fontSize: 12 }}
           >
-            🔒 PIN · {hasNotePin ? 'вкл' : 'выкл'}
+            🔒 PIN · {hasNotePin ? pick(locale, 'вкл', 'on') : pick(locale, 'выкл', 'off')}
           </button>
           <input
             ref={importInputRef}
@@ -4014,7 +4741,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           <div
             data-notes="lock-settings"
             role="group"
-            aria-label="PIN-блокировка заметок"
+            aria-label={L('PIN-блокировка заметок')}
             style={{
               marginTop: 8,
               padding: '10px 12px',
@@ -4028,13 +4755,19 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           >
             <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}>
               {hasNotePin
-                ? `PIN заметок установлен. Заблокированные заметки просят ${COACH_NOTE_PIN_LENGTH}-значный PIN.`
-                : 'PIN заметок не задан. Установите PIN, чтобы блокировать заметки от чужих глаз на этом устройстве.'}
+                ? pick(
+                    locale,
+                    `PIN заметок установлен. Заблокированные заметки просят ${COACH_NOTE_PIN_LENGTH}-значный PIN.`,
+                    `Note PIN is set. Locked notes ask for a ${COACH_NOTE_PIN_LENGTH}-digit PIN.`,
+                  )
+                : L(
+                    'PIN заметок не задан. Установите PIN, чтобы блокировать заметки от чужих глаз на этом устройстве.',
+                  )}
             </div>
             {hasNotePin && (
               <>
                 <label htmlFor="note-lock-current" style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}>
-                  Текущий PIN
+                  {L('Текущий PIN')}
                 </label>
                 <input
                   id="note-lock-current"
@@ -4049,14 +4782,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     setLockSetupCurrentPin(sanitizePinInput(e.target.value));
                     if (lockSetupError) setLockSetupError(null);
                   }}
-                  placeholder={`${COACH_NOTE_PIN_LENGTH} цифры`}
-                  aria-label="Текущий PIN заметок"
+                  placeholder={pick(locale, `${COACH_NOTE_PIN_LENGTH} цифры`, `${COACH_NOTE_PIN_LENGTH} digits`)}
+                  aria-label={L('Текущий PIN заметок')}
                   style={inputStyle}
                 />
               </>
             )}
             <label htmlFor="note-lock-new" style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}>
-              {hasNotePin ? 'Новый PIN' : 'PIN'}
+              {hasNotePin ? L('Новый PIN') : L('PIN')}
             </label>
             <input
               id="note-lock-new"
@@ -4071,8 +4804,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 setLockSetupPin(sanitizePinInput(e.target.value));
                 if (lockSetupError) setLockSetupError(null);
               }}
-              placeholder={`${COACH_NOTE_PIN_LENGTH} цифры`}
-              aria-label="PIN заметок"
+              placeholder={pick(locale, `${COACH_NOTE_PIN_LENGTH} цифры`, `${COACH_NOTE_PIN_LENGTH} digits`)}
+              aria-label={L('PIN заметок')}
               style={inputStyle}
             />
             {lockSetupError && (
@@ -4092,7 +4825,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 onClick={() => void saveLockSetup()}
                 style={{ ...btn('primary'), fontSize: 12, opacity: lockSetupBusy ? 0.6 : 1 }}
               >
-                {lockSetupBusy ? 'Сохраняю…' : hasNotePin ? 'Сменить PIN' : 'Установить PIN'}
+                {lockSetupBusy ? L('Сохраняю…') : hasNotePin ? L('Сменить PIN') : L('Установить PIN')}
               </button>
               {hasNotePin && (
                 <button
@@ -4102,13 +4835,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   onClick={() => void clearNotePin()}
                   style={{ ...btn('danger'), fontSize: 12, opacity: lockSetupBusy ? 0.6 : 1 }}
                 >
-                  Убрать PIN
+                  {L('Убрать PIN')}
                 </button>
               )}
             </div>
             <div style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}>
-              PIN хранится только как соль и хэш в отдельном ключе устройства — сам PIN не сохраняется. Удаление PIN
-              снимает блокировку со всех заметок.
+              {L(
+                'PIN хранится только как соль и хэш в отдельном ключе устройства — сам PIN не сохраняется. Удаление PIN снимает блокировку со всех заметок.',
+              )}
             </div>
           </div>
         )}
@@ -4116,7 +4850,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           <div
             data-notes="folders-panel"
             role="group"
-            aria-label="Папки заметок"
+            aria-label={L('Папки заметок')}
             style={{
               marginTop: 8,
               padding: '10px 12px',
@@ -4139,7 +4873,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
-                Папки: {folders.items.length} из {COACH_NOTE_FOLDERS_MAX}
+                {pick(
+                  locale,
+                  `Папки: ${folders.items.length} из ${COACH_NOTE_FOLDERS_MAX}`,
+                  `Folders: ${folders.items.length} of ${COACH_NOTE_FOLDERS_MAX}`,
+                )}
               </span>
               {!folderForm && (
                 <>
@@ -4149,7 +4887,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     onClick={openFolderCreate}
                     style={{ ...btn('ghost'), fontSize: 11.5 }}
                   >
-                    + Папка
+                    {L('+ Папка')}
                   </button>
                   <button
                     type="button"
@@ -4157,7 +4895,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     onClick={openSmartFolderCreate}
                     style={{ ...btn('ghost'), fontSize: 11.5 }}
                   >
-                    + Умная папка
+                    {L('+ Умная папка')}
                   </button>
                 </>
               )}
@@ -4168,7 +4906,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   htmlFor="note-folder-smart-name"
                   style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}
                 >
-                  {folderForm.mode === 'create' ? 'Новая умная папка' : 'Изменить умную папку'}
+                  {folderForm.mode === 'create' ? L('Новая умная папка') : L('Изменить умную папку')}
                 </label>
                 <input
                   id="note-folder-smart-name"
@@ -4176,15 +4914,15 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   value={folderNameDraft}
                   maxLength={COACH_NOTE_FOLDER_NAME_MAX}
                   onChange={(e) => setFolderNameDraft(e.target.value)}
-                  placeholder="Название папки"
-                  aria-label="Название папки"
+                  placeholder={L('Название папки')}
+                  aria-label={L('Название папки')}
                   style={inputStyle}
                 />
                 <label
                   htmlFor="note-folder-smart-tag"
                   style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}
                 >
-                  Тег
+                  {L('Тег')}
                 </label>
                 <input
                   id="note-folder-smart-tag"
@@ -4192,13 +4930,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   value={folderSmartTagDraft}
                   maxLength={COACH_NOTE_TAG_MAX}
                   onChange={(e) => setFolderSmartTagDraft(e.target.value)}
-                  placeholder="Например, колено"
-                  aria-label="Тег умной папки"
+                  placeholder={pick(locale, 'Например, колено', 'e.g. knee')}
+                  aria-label={pick(locale, 'Тег умной папки', 'Smart folder tag')}
                   style={inputStyle}
                 />
                 <div
                   role="group"
-                  aria-label="Дополнительные условия умной папки"
+                  aria-label={pick(locale, 'Дополнительные условия умной папки', 'Additional smart folder conditions')}
                   style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
                 >
                   <button
@@ -4210,7 +4948,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     onClick={() => setFolderSmartReminderDraft((v) => !v)}
                     style={{ ...btn(folderSmartReminderDraft ? 'primary' : 'ghost'), fontSize: 12 }}
                   >
-                    <span aria-hidden="true">{folderSmartReminderDraft ? '☑' : '☐'}</span> Есть напоминание
+                    <span aria-hidden="true">{folderSmartReminderDraft ? '☑' : '☐'}</span> {L('Есть напоминание')}
                   </button>
                   <button
                     type="button"
@@ -4221,16 +4959,16 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     onClick={() => setFolderSmartAttachmentsDraft((v) => !v)}
                     style={{ ...btn(folderSmartAttachmentsDraft ? 'primary' : 'ghost'), fontSize: 12 }}
                   >
-                    <span aria-hidden="true">{folderSmartAttachmentsDraft ? '☑' : '☐'}</span> Есть вложения
+                    <span aria-hidden="true">{folderSmartAttachmentsDraft ? '☑' : '☐'}</span> {L('Есть вложения')}
                   </button>
                 </div>
                 <div>
                   <div style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted, marginBottom: 5 }}>
-                    Приоритет
+                    {L('Приоритет')}
                   </div>
                   <div
                     role="group"
-                    aria-label="Приоритет умной папки"
+                    aria-label={pick(locale, 'Приоритет умной папки', 'Smart folder priority')}
                     style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
                   >
                     {(
@@ -4253,7 +4991,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           onClick={() => setFolderSmartPriorityDraft(value)}
                           style={{ ...btn(active ? 'primary' : 'ghost'), minHeight: 44, fontSize: 11.5 }}
                         >
-                          {label}
+                          {L(label)}
                         </button>
                       );
                     })}
@@ -4263,7 +5001,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   htmlFor="note-folder-smart-query"
                   style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}
                 >
-                  Текст в заметке
+                  {L('Текст в заметке')}
                 </label>
                 <input
                   id="note-folder-smart-query"
@@ -4271,8 +5009,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   value={folderSmartQueryDraft}
                   maxLength={COACH_NOTE_SMART_QUERY_MAX}
                   onChange={(e) => setFolderSmartQueryDraft(e.target.value)}
-                  placeholder="Слово или фраза для поиска"
-                  aria-label="Текст для поиска в умной папке"
+                  placeholder={pick(locale, 'Слово или фраза для поиска', 'Word or phrase to search')}
+                  aria-label={pick(locale, 'Текст для поиска в умной папке', 'Search text in smart folder')}
                   style={inputStyle}
                 />
                 {folderError && (
@@ -4291,7 +5029,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     onClick={submitFolderForm}
                     style={{ ...btn('primary'), fontSize: 12 }}
                   >
-                    {folderForm.mode === 'create' ? 'Создать' : 'Сохранить'}
+                    {folderForm.mode === 'create' ? L('Создать') : L('Сохранить')}
                   </button>
                   <button
                     type="button"
@@ -4299,7 +5037,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     onClick={closeFolderForm}
                     style={{ ...btn('ghost'), fontSize: 12 }}
                   >
-                    Отмена
+                    {L('Отмена')}
                   </button>
                 </div>
               </div>
@@ -4307,7 +5045,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             {folderForm && !folderForm.smart && (
               <div data-notes="folder-form" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <label htmlFor="note-folder-name" style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}>
-                  {folderForm.mode === 'create' ? 'Новая папка' : 'Переименовать папку'}
+                  {folderForm.mode === 'create' ? L('Новая папка') : L('Переименовать папку')}
                 </label>
                 <input
                   id="note-folder-name"
@@ -4315,13 +5053,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   value={folderNameDraft}
                   maxLength={COACH_NOTE_FOLDER_NAME_MAX}
                   onChange={(e) => setFolderNameDraft(e.target.value)}
-                  placeholder="Название папки"
-                  aria-label="Название папки"
+                  placeholder={L('Название папки')}
+                  aria-label={L('Название папки')}
                   style={inputStyle}
                 />
                 <div
                   role="group"
-                  aria-label="Цвет папки"
+                  aria-label={L('Цвет папки')}
                   style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
                 >
                   <button
@@ -4343,7 +5081,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       color: folderColorDraft == null ? AMBER : 'rgba(255,255,255,0.82)',
                     }}
                   >
-                    Без цвета
+                    {L('Без цвета')}
                   </button>
                   {COACH_NOTE_FOLDER_COLORS.map((color) => {
                     const hex = FOLDER_COLOR_HEX[color] ?? AMBER;
@@ -4354,7 +5092,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         type="button"
                         data-notes="folder-color"
                         data-color={color}
-                        aria-label={`Цвет папки: ${color}`}
+                        aria-label={pick(locale, `Цвет папки: ${color}`, `Folder color: ${color}`)}
                         aria-pressed={active}
                         onClick={() => setFolderColorDraft(color)}
                         style={{
@@ -4400,7 +5138,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     onClick={submitFolderForm}
                     style={{ ...btn('primary'), fontSize: 12 }}
                   >
-                    {folderForm.mode === 'create' ? 'Создать' : 'Сохранить'}
+                    {folderForm.mode === 'create' ? L('Создать') : L('Сохранить')}
                   </button>
                   <button
                     type="button"
@@ -4408,7 +5146,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     onClick={closeFolderForm}
                     style={{ ...btn('ghost'), fontSize: 12 }}
                   >
-                    Отмена
+                    {L('Отмена')}
                   </button>
                 </div>
               </div>
@@ -4424,7 +5162,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             )}
             {folders.items.length === 0 && !folderForm ? (
               <div data-notes="folders-empty" style={{ fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.45 }}>
-                Папок пока нет. Создайте папку, чтобы раскладывать заметки по темам.
+                {L('Папок пока нет. Создайте папку, чтобы раскладывать заметки по темам.')}
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -4474,7 +5212,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       {f.smart && (
                         <span
                           data-notes="folder-smart-badge"
-                          title="Умная папка: живое представление по правилам"
+                          title={L('Умная папка: живое представление по правилам')}
                           style={{
                             fontSize: 10.5,
                             padding: '2px 7px',
@@ -4485,7 +5223,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          ⚡ умная
+                          {L('⚡ умная')}
                         </span>
                       )}
                       <span
@@ -4496,7 +5234,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           fontVariantNumeric: 'tabular-nums',
                         }}
                       >
-                        заметок: {count}
+                        {pick(locale, `заметок: ${count}`, `notes: ${count}`)}
                       </span>
                       <button
                         type="button"
@@ -4504,7 +5242,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         onClick={() => openFolderRename(f)}
                         style={{ ...btn('ghost'), fontSize: 11.5 }}
                       >
-                        {f.smart ? 'Изменить' : 'Переименовать'}
+                        {f.smart ? L('Изменить') : L('Переименовать')}
                       </button>
                       {confirming ? (
                         <>
@@ -4515,7 +5253,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             onClick={() => deleteFolder(f.id)}
                             style={{ ...btn('danger'), fontSize: 11.5 }}
                           >
-                            Точно удалить папку?
+                            {L('Точно удалить папку?')}
                           </button>
                           <button
                             type="button"
@@ -4523,7 +5261,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             onClick={() => setConfirmFolderDeleteId(null)}
                             style={{ ...btn('ghost'), fontSize: 11.5 }}
                           >
-                            Оставить
+                            {L('Оставить')}
                           </button>
                           <span
                             data-notes="folder-delete-hint"
@@ -4535,8 +5273,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             }}
                           >
                             {f.smart
-                              ? 'Заметки не изменятся — умная папка просто скроется.'
-                              : 'Заметки останутся и перейдут в «Без папки».'}
+                              ? L('Заметки не изменятся — умная папка просто скроется.')
+                              : L('Заметки останутся и перейдут в «Без папки».')}
                           </span>
                         </>
                       ) : (
@@ -4550,7 +5288,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           }}
                           style={{ ...btn('ghost'), fontSize: 11.5 }}
                         >
-                          Удалить
+                          {L('Удалить')}
                         </button>
                       )}
                     </div>
@@ -4564,7 +5302,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           <div
             data-notes="import-preview"
             role="group"
-            aria-label="Подтверждение импорта заметок"
+            aria-label={pick(locale, 'Подтверждение импорта заметок', 'Confirm note import')}
             style={{
               marginTop: 8,
               padding: '10px 12px',
@@ -4577,20 +5315,18 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             }}
           >
             <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}>
-              Файл «{importPending.fileName}»: заметок {importPending.items.length}
-              {importPending.folders.length > 0 ? `, папок ${importPending.folders.length}` : ''}
-              {importPending.skipped > 0 ? `, пропущено строк: ${importPending.skipped}` : ''}
-              {importPending.attachmentsDropped > 0
-                ? `, без вложений (байты файлов не входят в JSON): ${importPending.attachmentsDropped}`
-                : ''}
-              . Существующие заметки не заменяются: совпадающие дубликаты пропускаются, а заметки с занятым id и другим
-              содержимым получают новый id.
+              {pick(
+                locale,
+                `Файл «${importPending.fileName}»: заметок ${importPending.items.length}${importPending.folders.length > 0 ? `, папок ${importPending.folders.length}` : ''}${importPending.skipped > 0 ? `, пропущено строк: ${importPending.skipped}` : ''}${importPending.attachmentsDropped > 0 ? `, без вложений (байты файлов не входят в JSON): ${importPending.attachmentsDropped}` : ''}. Существующие заметки не заменяются: совпадающие дубликаты пропускаются, а заметки с занятым id и другим содержимым получают новый id.`,
+                `File “${importPending.fileName}”: notes ${importPending.items.length}${importPending.folders.length > 0 ? `, folders ${importPending.folders.length}` : ''}${importPending.skipped > 0 ? `, skipped rows: ${importPending.skipped}` : ''}${importPending.attachmentsDropped > 0 ? `, without attachments (file bytes are not included in JSON): ${importPending.attachmentsDropped}` : ''}. Existing notes are not replaced: identical duplicates are skipped, and notes with a taken id and different content get a new id.`,
+              )}
             </div>
             <div data-notes="import-counts" style={{ fontSize: 11.5, color: '#fff', lineHeight: 1.45 }}>
-              Будет добавлено: {importPreview.added}
-              {importPreview.renamed > 0 ? ` · с новыми id: ${importPreview.renamed}` : ''}
-              {importPreview.duplicates > 0 ? ` · уже были: ${importPreview.duplicates}` : ''}
-              {importPreview.dropped > 0 ? ` · не влезет по лимиту: ${importPreview.dropped}` : ''}
+              {pick(
+                locale,
+                `Будет добавлено: ${importPreview.added}${importPreview.renamed > 0 ? ` · с новыми id: ${importPreview.renamed}` : ''}${importPreview.duplicates > 0 ? ` · уже были: ${importPreview.duplicates}` : ''}${importPreview.dropped > 0 ? ` · не влезет по лимиту: ${importPreview.dropped}` : ''}`,
+                `Will be added: ${importPreview.added}${importPreview.renamed > 0 ? ` · with new ids: ${importPreview.renamed}` : ''}${importPreview.duplicates > 0 ? ` · already existed: ${importPreview.duplicates}` : ''}${importPreview.dropped > 0 ? ` · over the limit: ${importPreview.dropped}` : ''}`,
+              )}
             </div>
             {(importPending.folders.length > 0 ||
               importPreview.foldersAdded > 0 ||
@@ -4601,11 +5337,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 data-notes="import-folders-count"
                 style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}
               >
-                Папки из файла: {importPending.folders.length}
-                {importPreview.foldersAdded > 0 ? ` · новых: ${importPreview.foldersAdded}` : ''}
-                {importPreview.foldersRenamed > 0 ? ` · с новыми id: ${importPreview.foldersRenamed}` : ''}
-                {importPreview.foldersDuplicates > 0 ? ` · уже были: ${importPreview.foldersDuplicates}` : ''}
-                {importPreview.foldersDropped > 0 ? ` · не влезет по лимиту: ${importPreview.foldersDropped}` : ''}
+                {pick(
+                  locale,
+                  `Папки из файла: ${importPending.folders.length}${importPreview.foldersAdded > 0 ? ` · новых: ${importPreview.foldersAdded}` : ''}${importPreview.foldersRenamed > 0 ? ` · с новыми id: ${importPreview.foldersRenamed}` : ''}${importPreview.foldersDuplicates > 0 ? ` · уже были: ${importPreview.foldersDuplicates}` : ''}${importPreview.foldersDropped > 0 ? ` · не влезет по лимиту: ${importPreview.foldersDropped}` : ''}`,
+                  `Folders from file: ${importPending.folders.length}${importPreview.foldersAdded > 0 ? ` · new: ${importPreview.foldersAdded}` : ''}${importPreview.foldersRenamed > 0 ? ` · with new ids: ${importPreview.foldersRenamed}` : ''}${importPreview.foldersDuplicates > 0 ? ` · already existed: ${importPreview.foldersDuplicates}` : ''}${importPreview.foldersDropped > 0 ? ` · over the limit: ${importPreview.foldersDropped}` : ''}`,
+                )}
               </div>
             )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -4616,7 +5352,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 data-notes="import-confirm"
                 style={{ ...btn('primary'), opacity: importHasChanges ? 1 : 0.55 }}
               >
-                Добавить заметки
+                {L('Добавить заметки')}
               </button>
               <button
                 type="button"
@@ -4624,7 +5360,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 data-notes="import-cancel"
                 style={btn('ghost')}
               >
-                Отмена
+                {L('Отмена')}
               </button>
             </div>
           </div>
@@ -4646,7 +5382,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             aria-pressed={viewMode === 'active'}
             style={{ ...btn(viewMode === 'active' ? 'primary' : 'ghost'), fontSize: 12 }}
           >
-            Заметки · {liveCount}
+            {pick(locale, `Заметки · ${liveCount}`, `Notes · ${liveCount}`)}
           </button>
           <button
             type="button"
@@ -4664,11 +5400,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             aria-pressed={viewMode === 'trash'}
             style={{ ...btn(viewMode === 'trash' ? 'primary' : 'ghost'), fontSize: 12 }}
           >
-            Корзина · {trashCount}
+            {pick(locale, `Корзина · ${trashCount}`, `Trash · ${trashCount}`)}
           </button>
           <div
             role="group"
-            aria-label="Сортировка заметок"
+            aria-label={L('Сортировка заметок')}
             data-notes="sort"
             style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginLeft: 'auto' }}
           >
@@ -4689,15 +5425,15 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   data-notes="sort-option"
                   data-sort={value}
                   aria-pressed={active}
-                  aria-label={full}
-                  title={full}
+                  aria-label={L(full)}
+                  title={L(full)}
                   onClick={() => {
                     setSortBy(value);
                     writeStoredSort(value);
                   }}
                   style={{ ...btn(active ? 'primary' : 'ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
                 >
-                  {short}
+                  {L(short)}
                 </button>
               );
             })}
@@ -4718,7 +5454,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   onClick={batchRestore}
                   style={{ ...btn('primary'), padding: '2px 14px', fontSize: 12.5 }}
                 >
-                  Восстановить ({selected.length})
+                  {pick(locale, `Восстановить (${selected.length})`, `Restore (${selected.length})`)}
                 </button>
                 {batchPurge ? (
                   <>
@@ -4728,7 +5464,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       onClick={batchPurgeNow}
                       style={{ ...btn('danger'), padding: '2px 14px', fontSize: 12.5 }}
                     >
-                      Удалить навсегда ({selected.length})
+                      {pick(locale, `Удалить навсегда (${selected.length})`, `Delete permanently (${selected.length})`)}
                     </button>
                     <button
                       type="button"
@@ -4736,7 +5472,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       onClick={() => setBatchPurge(false)}
                       style={{ ...btn('ghost'), padding: '2px 10px', fontSize: 12.5 }}
                     >
-                      Отмена
+                      {L('Отмена')}
                     </button>
                   </>
                 ) : (
@@ -4746,7 +5482,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     onClick={() => setBatchPurge(true)}
                     style={{ ...btn('ghost'), padding: '2px 10px', fontSize: 12.5 }}
                   >
-                    Удалить навсегда
+                    {L('Удалить навсегда')}
                   </button>
                 )}
               </>
@@ -4763,7 +5499,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   fontSize: 12.5,
                 }}
               >
-                В корзину ({selected.length})
+                {pick(locale, `В корзину (${selected.length})`, `Move to trash (${selected.length})`)}
               </button>
             )}
             <button
@@ -4776,7 +5512,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               }}
               style={{ ...btn('ghost'), padding: '2px 10px', fontSize: 12.5 }}
             >
-              Отменить выбор
+              {L('Отменить выбор')}
             </button>
           </div>
         )}
@@ -4786,8 +5522,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={viewMode === 'trash' ? 'Поиск по корзине' : 'Поиск по заметкам'}
-            aria-label="Поиск по заметкам"
+            placeholder={
+              viewMode === 'trash'
+                ? pick(locale, 'Поиск по корзине', 'Search trash')
+                : pick(locale, 'Поиск по заметкам', 'Search notes')
+            }
+            aria-label={pick(locale, 'Поиск по заметкам', 'Search notes')}
             data-notes="search"
             style={{ ...inputStyle, flex: '1 1 170px', width: 'auto' }}
           />
@@ -4802,7 +5542,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 ref={filterTriggerRef}
                 type="button"
                 value={athleteFilter}
-                aria-label="Фильтр по атлету"
+                aria-label={L('Фильтр по атлету')}
                 aria-haspopup="listbox"
                 aria-expanded={filterOpen}
                 aria-controls={filterOpen ? 'notes-athlete-filter-list' : undefined}
@@ -4830,7 +5570,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 <div
                   id="notes-athlete-filter-list"
                   role="listbox"
-                  aria-label="Фильтр по атлету"
+                  aria-label={L('Фильтр по атлету')}
                   style={{
                     marginTop: 6,
                     display: 'flex',
@@ -4888,11 +5628,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         {(folders.items.length > 0 || folderFilter !== 'all') && (
           <div
             role="group"
-            aria-label="Фильтр по папкам"
+            aria-label={L('Фильтр по папкам')}
             data-notes="folder-filters"
             style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}
           >
-            <span style={{ fontSize: 10.5, color: colors.textSubtle }}>Папки:</span>
+            <span style={{ fontSize: 10.5, color: colors.textSubtle }}>{L('Папки:')}</span>
             <button
               type="button"
               data-notes="folder-filter"
@@ -4901,7 +5641,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               onClick={() => setFolderFilter('all')}
               style={folderFilterChipStyle(folderFilter === 'all')}
             >
-              Все папки · {viewTotal}
+              {pick(locale, `Все папки · ${viewTotal}`, `All folders · ${viewTotal}`)}
             </button>
             <button
               type="button"
@@ -4915,7 +5655,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               onDrop={(e) => dropNoteOnFolder(e, 'none')}
               style={folderFilterChipStyle(folderFilter === 'none')}
             >
-              Без папки · {noFolderCount}
+              {pick(locale, `Без папки · ${noFolderCount}`, `No folder · ${noFolderCount}`)}
             </button>
             {folderSummary.map((f) => {
               const active = folderFilter === f.id;
@@ -4928,7 +5668,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   data-folder={f.id}
                   data-smart={f.smart ? 'true' : undefined}
                   aria-pressed={active}
-                  title={f.smart ? 'Умная папка: живое представление по правилам' : undefined}
+                  title={f.smart ? L('Умная папка: живое представление по правилам') : undefined}
                   onClick={() => setFolderFilter(active ? 'all' : f.id)}
                   onDragOver={(e) => {
                     if (dragNoteId && !f.smart) e.preventDefault();
@@ -4959,7 +5699,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         {viewMode === 'active' && (
           <div
             role="group"
-            aria-label="Быстрые фильтры заметок"
+            aria-label={L('Быстрые фильтры заметок')}
             data-notes="quick-filters"
             style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}
           >
@@ -4985,7 +5725,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     color: active ? AMBER : 'rgba(255,255,255,0.82)',
                   }}
                 >
-                  {label}
+                  {L(label)}
                 </button>
               );
             })}
@@ -4996,7 +5736,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             data-notes="tag-list"
             style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}
           >
-            <span style={{ fontSize: 10.5, color: colors.textSubtle }}>Теги:</span>
+            <span style={{ fontSize: 10.5, color: colors.textSubtle }}>{L('Теги:')}</span>
             <button
               type="button"
               onClick={() => setTagFilter('all')}
@@ -5015,7 +5755,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 color: tagFilter === 'all' ? AMBER : 'rgba(255,255,255,0.82)',
               }}
             >
-              Все
+              {L('Все')}
             </button>
             {tagSummary.map(({ tag, count }) => {
               const active = tagFilter.toLowerCase() === tag.toLowerCase();
@@ -5061,7 +5801,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             }}
           >
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-              Показано {visible.length} из {viewTotal}
+              {pick(locale, `Показано ${visible.length} из ${viewTotal}`, `Showing ${visible.length} of ${viewTotal}`)}
             </span>
             <button
               type="button"
@@ -5069,7 +5809,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               data-notes="filter-reset"
               style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11.5 }}
             >
-              Сбросить фильтры
+              {L('Сбросить фильтры')}
             </button>
           </div>
         )}
@@ -5081,7 +5821,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               data-notes="purge-trash"
               style={{ ...btn(confirmPurgeTrash ? 'danger' : 'ghost'), fontSize: 11.5 }}
             >
-              {confirmPurgeTrash ? 'Точно очистить корзину?' : `Очистить корзину (${trashCount})`}
+              {confirmPurgeTrash
+                ? L('Точно очистить корзину?')
+                : pick(locale, `Очистить корзину (${trashCount})`, `Empty trash (${trashCount})`)}
             </button>
             {confirmPurgeTrash && (
               <>
@@ -5091,10 +5833,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   data-notes="purge-cancel"
                   style={{ ...btn('ghost'), fontSize: 11.5 }}
                 >
-                  Отмена
+                  {L('Отмена')}
                 </button>
                 <span data-notes="purge-hint" style={{ fontSize: 11, color: colors.textSubtle }}>
-                  Все заметки из корзины и их файлы удалятся навсегда.
+                  {L('Все заметки из корзины и их файлы удалятся навсегда.')}
                 </span>
               </>
             )}
@@ -5106,8 +5848,16 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             style={{ marginTop: 8, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
           >
             {viewMode === 'trash'
-              ? 'Здесь лежат удалённые заметки: их можно вернуть, текст и файлы сохраняются до окончательного удаления.'
-              : 'Поиск идёт по заголовку, тексту, пунктам чек-листа и тегам; имена файлов не ищутся.'}
+              ? pick(
+                  locale,
+                  'Здесь лежат удалённые заметки: их можно вернуть, текст и файлы сохраняются до окончательного удаления.',
+                  'Deleted notes are kept here: you can restore them; text and files stay until permanent deletion.',
+                )
+              : pick(
+                  locale,
+                  'Поиск идёт по заголовку, тексту, пунктам чек-листа и тегам; имена файлов не ищутся.',
+                  'Search covers title, text, checklist items and tags; file names are not searched.',
+                )}
           </div>
         )}
       </div>
@@ -5115,14 +5865,17 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       {editor && (
         <div style={cardStyle} data-notes="editor">
           <div style={{ fontSize: 12, fontWeight: 800, color: colors.textMuted, marginBottom: 10 }}>
-            {editor.id ? 'Правка заметки' : 'Новая заметка'}
+            {editor.id ? L('Правка заметки') : L('Новая заметка')}
           </div>
           {editorLockedGate ? (
             <div data-notes="lock-gate" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>🔒 Заметка заблокирована</div>
+              <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{L('🔒 Заметка заблокирована')}</div>
               <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.5 }}>
-                Введите PIN из {COACH_NOTE_PIN_LENGTH} цифр, чтобы открыть и изменить заметку.
-                {!hasNotePin ? ' PIN заметок ещё не задан — установите его в настройках блокировки.' : ''}
+                {pick(
+                  locale,
+                  `Введите PIN из ${COACH_NOTE_PIN_LENGTH} цифр, чтобы открыть и изменить заметку.${!hasNotePin ? ' PIN заметок ещё не задан — установите его в настройках блокировки.' : ''}`,
+                  `Enter the ${COACH_NOTE_PIN_LENGTH}-digit PIN to open and edit the note.${!hasNotePin ? ' No note PIN is set yet — set it in the lock settings.' : ''}`,
+                )}
               </div>
               <form
                 onSubmit={(e) => {
@@ -5132,7 +5885,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
               >
                 <label htmlFor="note-unlock-pin" style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}>
-                  PIN заметки
+                  {L('PIN заметки')}
                 </label>
                 <input
                   id="note-unlock-pin"
@@ -5147,8 +5900,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     setEditorPin(sanitizePinInput(e.target.value));
                     if (editorLockError) setEditorLockError(null);
                   }}
-                  placeholder={`${COACH_NOTE_PIN_LENGTH} цифры`}
-                  aria-label="PIN для открытия заметки"
+                  placeholder={pick(locale, `${COACH_NOTE_PIN_LENGTH} цифры`, `${COACH_NOTE_PIN_LENGTH} digits`)}
+                  aria-label={L('PIN для открытия заметки')}
                   style={inputStyle}
                 />
                 {editorLockError && (
@@ -5167,10 +5920,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     disabled={editorUnlockBusy}
                     style={{ ...btn('primary'), opacity: editorUnlockBusy ? 0.6 : 1 }}
                   >
-                    {editorUnlockBusy ? 'Проверяю…' : 'Открыть'}
+                    {editorUnlockBusy ? L('Проверяю…') : L('Открыть')}
                   </button>
                   <button type="button" onClick={closeEditor} data-notes="cancel" style={btn('ghost')}>
-                    Отмена
+                    {L('Отмена')}
                   </button>
                 </div>
               </form>
@@ -5184,7 +5937,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   }}
                   style={{ ...btn('ghost'), fontSize: 12 }}
                 >
-                  Настроить PIN заметок
+                  {L('Настроить PIN заметок')}
                 </button>
               )}
             </div>
@@ -5194,10 +5947,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 <div
                   data-notes="templates"
                   role="group"
-                  aria-label="Шаблоны заметки"
+                  aria-label={L('Шаблоны заметки')}
                   style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}
                 >
-                  <span style={{ fontSize: 11, color: colors.textSubtle }}>Шаблон:</span>
+                  <span style={{ fontSize: 11, color: colors.textSubtle }}>{L('Шаблон:')}</span>
                   {NOTE_TEMPLATES.map((tpl) => (
                     <button
                       key={tpl.key}
@@ -5207,7 +5960,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       onClick={() => applyTemplate(tpl)}
                       style={{ ...btn('ghost'), minHeight: 44, padding: '4px 12px', fontSize: 11.5 }}
                     >
-                      {tpl.label}
+                      {L(tpl.label)}
                     </button>
                   ))}
                 </div>
@@ -5216,14 +5969,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: colors.textMuted, marginBottom: 5 }}
                 htmlFor="note-title"
               >
-                Заголовок
+                {L('Заголовок')}
               </label>
               <input
                 id="note-title"
                 value={editor.title}
                 maxLength={COACH_NOTE_TITLE_MAX}
                 onChange={(e) => setEditor((s) => (s ? { ...s, title: e.target.value } : s))}
-                placeholder="Коротко: о чём заметка"
+                placeholder={L('Коротко: о чём заметка')}
                 style={inputStyle}
                 data-notes="title"
               />
@@ -5248,7 +6001,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   id="note-due"
                   type="date"
                   data-notes="due"
-                  aria-label="Дата завершения срока (если есть)"
+                  aria-label={L('Дата завершения срока (если есть)')}
                   value={editor.dueAt ?? ''}
                   onChange={(e) => {
                     const nextDue = e.target.value || null;
@@ -5274,7 +6027,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       data-priority={v}
                       aria-pressed={editor.priority === v}
                       title={
-                        v === 'low' ? 'Низкий приоритет' : v === 'normal' ? 'Обычный приоритет' : 'Высокий приоритет'
+                        v === 'low'
+                          ? L('Низкий приоритет')
+                          : v === 'normal'
+                            ? L('Обычный приоритет')
+                            : L('Высокий приоритет')
                       }
                       onClick={() => setEditor((s) => (s ? { ...s, priority: v } : s))}
                       style={{
@@ -5305,14 +6062,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       onClick={() => setEditor((s) => (s ? { ...s, dueAt: localDayISO(offset) } : s))}
                       style={{ ...btn('ghost'), minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
                     >
-                      {label}
+                      {L(label)}
                     </button>
                   ))}
                   {editor.dueAt && (
                     <button
                       type="button"
                       data-notes="editor-due-clear"
-                      aria-label="Снять срок"
+                      aria-label={L('Снять срок')}
                       onClick={() => setEditor((s) => (s ? { ...s, dueAt: null, remindTimes: [], repeat: null } : s))}
                       style={{ ...btn('ghost'), minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
                     >
@@ -5327,10 +6084,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     data-notes="repeat-row"
                     style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}
                   >
-                    <span style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}>Повтор</span>
+                    <span style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}>{L('Повтор')}</span>
                     <div
                       role="group"
-                      aria-label="Повтор заметки"
+                      aria-label={L('Повтор заметки')}
                       style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}
                     >
                       {(
@@ -5359,7 +6116,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               opacity: active ? 1 : 0.75,
                             }}
                           >
-                            {label}
+                            {L(label)}
                           </button>
                         );
                       })}
@@ -5412,7 +6169,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             marginBottom: 5,
                           }}
                         >
-                          Время напоминания
+                          {L('Время напоминания')}
                         </label>
                         <div
                           data-notes="remind-times"
@@ -5428,7 +6185,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 type="time"
                                 data-notes="remind-time"
                                 data-remind-index={index}
-                                aria-label={index === 0 ? 'Время напоминания' : `Время напоминания ${index + 1}`}
+                                aria-label={
+                                  index === 0
+                                    ? L('Время напоминания')
+                                    : pick(locale, `Время напоминания ${index + 1}`, `Reminder time ${index + 1}`)
+                                }
                                 aria-describedby={index === 0 ? 'note-remind-time-hint' : undefined}
                                 value={slotValue ?? ''}
                                 onChange={(e) => {
@@ -5461,7 +6222,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               <button
                                 type="button"
                                 data-notes="remind-time-remove"
-                                aria-label={`Удалить время напоминания ${index + 1}`}
+                                aria-label={pick(
+                                  locale,
+                                  `Удалить время напоминания ${index + 1}`,
+                                  `Remove reminder time ${index + 1}`,
+                                )}
                                 onClick={() =>
                                   setEditor((s) => {
                                     if (!s) return s;
@@ -5506,7 +6271,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 cursor: slots.length >= COACH_NOTE_REMINDERS_MAX ? 'not-allowed' : 'pointer',
                               }}
                             >
-                              + Добавить время
+                              {L('+ Добавить время')}
                             </button>
                             {editor.remindTimes.some((v) => v !== '') && (
                               <button
@@ -5515,7 +6280,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 onClick={() => setEditor((s) => (s ? { ...s, remindTimes: [] } : s))}
                                 style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11.5 }}
                               >
-                                Сбросить время
+                                {L('Сбросить время')}
                               </button>
                             )}
                           </div>
@@ -5524,7 +6289,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               data-notes="remind-times-limit"
                               style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
                             >
-                              Достигнут лимит — {COACH_NOTE_REMINDERS_MAX} времени напоминания.
+                              {pick(
+                                locale,
+                                `Достигнут лимит — ${COACH_NOTE_REMINDERS_MAX} времени напоминания.`,
+                                `Limit reached — ${COACH_NOTE_REMINDERS_MAX} reminder times.`,
+                              )}
                             </div>
                           )}
                         </div>
@@ -5534,10 +6303,22 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           style={{ marginTop: 5, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
                         >
                           {ownHms.length === 0
-                            ? `Своё время не задано — используется общее время из настроек напоминаний (${defaultHm}).`
+                            ? pick(
+                                locale,
+                                `Своё время не задано — используется общее время из настроек напоминаний (${defaultHm}).`,
+                                `No custom time set — the shared time from reminder settings is used (${defaultHm}).`,
+                              )
                             : ownHms.length === 1
-                              ? `Своё время: ${ownHms[0]}${dueToday ? ' (сегодня)' : ''}. В тихие часы срабатывание переносится на их окончание.`
-                              : `Свои времена: ${ownHms.join(', ')}${dueToday ? ' (сегодня)' : ''}. В тихие часы срабатывания перенесутся на их окончание.`}
+                              ? pick(
+                                  locale,
+                                  `Своё время: ${ownHms[0]}${dueToday ? ' (сегодня)' : ''}. В тихие часы срабатывание переносится на их окончание.`,
+                                  `Custom time: ${ownHms[0]}${dueToday ? ' (today)' : ''}. During quiet hours the reminder shifts to their end.`,
+                                )
+                              : pick(
+                                  locale,
+                                  `Свои времена: ${ownHms.join(', ')}${dueToday ? ' (сегодня)' : ''}. В тихие часы срабатывания перенесутся на их окончание.`,
+                                  `Custom times: ${ownHms.join(', ')}${dueToday ? ' (today)' : ''}. During quiet hours reminders shift to their end.`,
+                                )}
                         </div>
                         {pastToday && (
                           <div
@@ -5546,8 +6327,16 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             style={{ marginTop: 5, fontSize: 11, color: AMBER, lineHeight: 1.45 }}
                           >
                             {pastTimes.length > 1
-                              ? `Времена ${pastTimes.join(', ')} сегодня уже прошли — напоминания не сработают. Выберите более позднее время или другую дату.`
-                              : `Время ${effectiveHm} сегодня уже прошло — напоминание не сработает. Выберите более позднее время или другую дату.`}
+                              ? pick(
+                                  locale,
+                                  `Времена ${pastTimes.join(', ')} сегодня уже прошли — напоминания не сработают. Выберите более позднее время или другую дату.`,
+                                  `Times ${pastTimes.join(', ')} have already passed today — reminders will not fire. Pick a later time or another date.`,
+                                )
+                              : pick(
+                                  locale,
+                                  `Время ${effectiveHm} сегодня уже прошло — напоминание не сработает. Выберите более позднее время или другую дату.`,
+                                  `Time ${effectiveHm} has already passed today — the reminder will not fire. Pick a later time or another date.`,
+                                )}
                           </div>
                         )}
                       </div>
@@ -5557,7 +6346,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               )}
               {editor.createdAt && (
                 <div data-notes="editor-created" style={{ marginTop: 6, fontSize: 11, color: colors.textSubtle }}>
-                  Создано {fmtDate(editor.createdAt)}
+                  {pick(
+                    locale,
+                    `Создано ${fmtDate(editor.createdAt, locale)}`,
+                    `Created ${fmtDate(editor.createdAt, locale)}`,
+                  )}
                 </div>
               )}
               <label
@@ -5570,7 +6363,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 }}
                 htmlFor="note-body"
               >
-                Текст
+                {L('Текст')}
               </label>
               <textarea
                 id="note-body"
@@ -5578,7 +6371,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 maxLength={COACH_NOTE_BODY_MAX}
                 onChange={(e) => setEditor((s) => (s ? { ...s, body: e.target.value } : s))}
                 rows={5}
-                placeholder="Контекст, ограничения, договорённости"
+                placeholder={L('Контекст, ограничения, договорённости')}
                 style={{ ...inputStyle, minHeight: 120, resize: 'vertical' }}
                 data-notes="body"
               />
@@ -5605,7 +6398,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 }}
                 htmlFor="note-tags"
               >
-                Теги{' '}
+                {L('Теги')}{' '}
                 <span
                   data-notes="tags-count"
                   style={{
@@ -5621,8 +6414,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 id="note-tags"
                 value={editor.tagsText}
                 onChange={(e) => setEditor((s) => (s ? { ...s, tagsText: e.target.value } : s))}
-                placeholder="Через запятую: колено, ферритин"
-                aria-label="Теги заметки через запятую"
+                placeholder={L('Через запятую: колено, ферритин')}
+                aria-label={L('Теги заметки через запятую')}
                 data-notes="editor-tags"
                 style={inputStyle}
               />
@@ -5654,8 +6447,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   data-notes="tags-limit"
                   style={{ marginTop: 6, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
                 >
-                  Больше {COACH_NOTE_TAGS_MAX} тегов не сохранится: лишние отбрасываются. Удалите ненужный тег, чтобы
-                  добавить новый.
+                  {pick(
+                    locale,
+                    `Больше ${COACH_NOTE_TAGS_MAX} тегов не сохранится: лишние отбрасываются. Удалите ненужный тег, чтобы добавить новый.`,
+                    `More than ${COACH_NOTE_TAGS_MAX} tags will not be saved: extras are dropped. Remove an unneeded tag to add a new one.`,
+                  )}
                 </div>
               )}
 
@@ -5673,7 +6469,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     cursor: voiceBusy || attachmentsFull ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  Фото
+                  {L('Фото')}
                 </button>
                 <button
                   type="button"
@@ -5703,7 +6499,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     cursor: voiceBusy || attachmentsFull ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  📷 Скан
+                  {L('📷 Скан')}
                 </button>
                 <button
                   type="button"
@@ -5721,7 +6517,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       : {}),
                   }}
                 >
-                  {recording ? `Стоп · ${formatDuration(recordingMs)}` : 'Записать голос'}
+                  {recording
+                    ? pick(locale, `Стоп · ${formatDuration(recordingMs)}`, `Stop · ${formatDuration(recordingMs)}`)
+                    : L('Записать голос')}
                 </button>
                 <button
                   type="button"
@@ -5736,7 +6534,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     cursor: attachmentsFull ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  Аудиофайл
+                  {L('Аудиофайл')}
                 </button>
                 <button
                   type="button"
@@ -5747,10 +6545,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   aria-busy={dictation === 'starting'}
                 >
                   {dictation === 'starting'
-                    ? 'Запускаю микрофон…'
+                    ? L('Запускаю микрофон…')
                     : dictation === 'listening'
-                      ? 'Стоп диктовку'
-                      : 'Голос в текст'}
+                      ? L('Стоп диктовку')
+                      : L('Голос в текст')}
                 </button>
               </div>
               {attachmentsFull && (
@@ -5758,7 +6556,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   data-notes="attach-limit"
                   style={{ marginTop: 8, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
                 >
-                  Достигнут лимит — {COACH_NOTE_ATTACHMENTS_MAX} файлов на заметку. Уберите один, чтобы добавить другой.
+                  {pick(
+                    locale,
+                    `Достигнут лимит — ${COACH_NOTE_ATTACHMENTS_MAX} файлов на заметку. Уберите один, чтобы добавить другой.`,
+                    `Limit reached — ${COACH_NOTE_ATTACHMENTS_MAX} files per note. Remove one to add another.`,
+                  )}
                 </div>
               )}
 
@@ -5776,8 +6578,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   }}
                 >
                   {dictation === 'starting'
-                    ? 'Запрашиваю доступ к микрофону…'
-                    : `Распознавание: ${speech.dictation === 'native' ? 'системный движок телефона' : 'сервис браузера'}`}
+                    ? L('Запрашиваю доступ к микрофону…')
+                    : pick(
+                        locale,
+                        `Распознавание: ${speech.dictation === 'native' ? 'системный движок телефона' : 'сервис браузера'}`,
+                        `Recognition: ${speech.dictation === 'native' ? 'phone system engine' : 'browser service'}`,
+                      )}
                 </div>
               )}
 
@@ -5785,7 +6591,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 ref={audioInputRef}
                 type="file"
                 accept="audio/*"
-                aria-label="Аудиофайл к заметке"
+                aria-label={L('Аудиофайл к заметке')}
                 data-notes="audio-input"
                 style={{ display: 'none' }}
                 onChange={(e) => {
@@ -5800,7 +6606,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 type="file"
                 accept="audio/*"
                 capture
-                aria-label="Записать голос диктофоном"
+                aria-label={L('Записать голос диктофоном')}
                 data-notes="voice-record-input"
                 style={{ display: 'none' }}
                 onChange={(e) => handleVoiceInput(e.currentTarget)}
@@ -5809,7 +6615,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 ref={pdfInputRef}
                 type="file"
                 accept="application/pdf,.pdf"
-                aria-label="PDF-файл к заметке"
+                aria-label={L('PDF-файл к заметке')}
                 data-notes="pdf-input"
                 style={{ display: 'none' }}
                 onChange={(e) => handlePdfInput(e.currentTarget)}
@@ -5819,7 +6625,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 type="file"
                 accept="image/*"
                 capture="environment"
-                aria-label="Скан документа к заметке"
+                aria-label={L('Скан документа к заметке')}
                 data-notes="scan-input"
                 style={{ display: 'none' }}
                 onChange={(e) => handleScanInput(e.currentTarget)}
@@ -5830,8 +6636,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   data-notes="dictation-hint"
                   style={{ marginTop: 8, fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.5 }}
                 >
-                  Речь в текст здесь недоступна. Голос можно записать и приложить к заметке — расшифровка останется за
-                  вами.
+                  {L(
+                    'Речь в текст здесь недоступна. Голос можно записать и приложить к заметке — расшифровка останется за вами.',
+                  )}
                 </div>
               )}
 
@@ -5840,7 +6647,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   data-notes="dictation-interim"
                   style={{ marginTop: 8, fontSize: 11.5, color: AMBER, lineHeight: 1.5 }}
                 >
-                  Слышу: {interim}
+                  {pick(locale, `Слышу: ${interim}`, `Hearing: ${interim}`)}
                 </div>
               )}
 
@@ -5866,7 +6673,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           <div>
                             <img
                               src={draftPreview(a)}
-                              alt={a.kind === 'scan' ? (a.name ?? 'Скан заметки') : (a.name ?? 'Фото заметки')}
+                              alt={a.kind === 'scan' ? (a.name ?? L('Скан заметки')) : (a.name ?? L('Фото заметки'))}
                               style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 8, display: 'block' }}
                             />
                             {a.kind === 'scan' && (
@@ -5874,13 +6681,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 data-notes="attach-kind-label"
                                 style={{ marginTop: 4, fontSize: 10.5, color: colors.textSubtle }}
                               >
-                                📷 Скан
+                                {L('📷 Скан')}
                               </div>
                             )}
                           </div>
                         ) : (
                           <div style={{ fontSize: 11.5, color: colors.textSubtle }}>
-                            {a.kind === 'scan' ? 'Скан загружается…' : 'Фото загружается…'}
+                            {a.kind === 'scan' ? L('Скан загружается…') : L('Фото загружается…')}
                           </div>
                         )
                       ) : a.kind === 'pdf' ? (
@@ -5893,19 +6700,19 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       ) : draftPreview(a) ? (
                         <div>
                           <div style={{ fontSize: 11, color: colors.textSubtle, marginBottom: 4 }}>
-                            Аудио {a.durationMs ? formatDuration(a.durationMs) : ''}
+                            {L('Аудио')} {a.durationMs ? formatDuration(a.durationMs) : ''}
                           </div>
                           <audio
                             src={draftPreview(a)}
                             controls
                             preload="metadata"
-                            aria-label="Аудио вложение заметки"
+                            aria-label={L('Аудио вложение заметки')}
                             style={{ maxWidth: 190, height: 44 }}
                           />
                         </div>
                       ) : (
                         <div style={{ fontSize: 11.5, color: colors.textSubtle }}>
-                          Аудио {a.durationMs ? formatDuration(a.durationMs) : ''}
+                          {L('Аудио')} {a.durationMs ? formatDuration(a.durationMs) : ''}
                         </div>
                       )}
                       <div
@@ -5919,16 +6726,16 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         }}
                       >
                         {a.kind === 'photo'
-                          ? (a.name ?? 'Фото')
+                          ? (a.name ?? L('Фото'))
                           : a.kind === 'scan'
                             ? a.name
-                              ? `📷 Скан · ${a.name}`
-                              : '📷 Скан'
+                              ? `${L('📷 Скан')} · ${a.name}`
+                              : L('📷 Скан')
                             : a.kind === 'pdf'
                               ? a.name
                                 ? `📄 PDF · ${a.name}`
                                 : '📄 PDF'
-                              : (a.name ?? 'Запись')}{' '}
+                              : (a.name ?? L('Запись'))}{' '}
                         · {formatBytes(a.size)}
                       </div>
                       {aIndex > 0 && (
@@ -5936,7 +6743,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           type="button"
                           data-notes="attach-swap"
                           data-dir="up"
-                          aria-label="Выше вложения"
+                          aria-label={L('Выше вложения')}
                           onClick={() => moveAttachment(aIndex, -1)}
                           style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 6px' }}
                         >
@@ -5948,7 +6755,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           type="button"
                           data-notes="attach-swap"
                           data-dir="down"
-                          aria-label="Ниже вложения"
+                          aria-label={L('Ниже вложения')}
                           onClick={() => moveAttachment(aIndex, 1)}
                           style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 6px' }}
                         >
@@ -5958,7 +6765,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       <button
                         type="button"
                         onClick={() => removeDraftAttachment(a.id)}
-                        aria-label="Убрать вложение"
+                        aria-label={L('Убрать вложение')}
                         data-notes="attach-remove"
                         style={{
                           position: 'absolute',
@@ -6002,7 +6809,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   data-notes="audio-no-transcript"
                   style={{ marginTop: 8, fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.5 }}
                 >
-                  Расшифровать готовую запись нельзя: текст надиктовывается только вживую кнопкой «Голос в текст».
+                  {L(
+                    'Расшифровать готовую запись нельзя: текст надиктовывается только вживую кнопкой «Голос в текст».',
+                  )}
                 </div>
               )}
 
@@ -6027,7 +6836,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   }}
                   style={{ ...btn('ghost'), fontSize: 12, marginTop: 8 }}
                 >
-                  Настройки микрофона
+                  {L('Настройки микрофона')}
                 </button>
               )}
 
@@ -6040,7 +6849,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   margin: '12px 0 5px',
                 }}
               >
-                Чек-лист{' '}
+                {L('Чек-лист')}{' '}
                 <span
                   data-notes="checklist-count"
                   style={{
@@ -6068,14 +6877,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             : s,
                         )
                       }
-                      placeholder={`Пункт ${i + 1}`}
-                      aria-label={`Пункт чек-листа ${i + 1}`}
+                      placeholder={pick(locale, `Пункт ${i + 1}`, `Item ${i + 1}`)}
+                      aria-label={pick(locale, `Пункт чек-листа ${i + 1}`, `Checklist item ${i + 1}`)}
                       data-notes="checklist-input"
                       style={{ ...inputStyle, flex: 1, minHeight: 44, padding: '7px 10px', fontSize: 16 }}
                     />
                     <button
                       type="button"
-                      aria-label="Удалить пункт"
+                      aria-label={L('Удалить пункт')}
                       data-notes="checklist-remove"
                       onClick={() =>
                         setEditor((s) => (s ? { ...s, checklist: s.checklist.filter((_, xi) => xi !== i) } : s))
@@ -6112,14 +6921,18 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     cursor: checklistFull ? 'not-allowed' : 'pointer',
                   }}
                 >
-                  + Пункт чек-листа
+                  {L('+ Пункт чек-листа')}
                 </button>
                 {checklistFull && (
                   <div
                     data-notes="checklist-limit"
                     style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
                   >
-                    Достигнут лимит — {COACH_NOTE_CHECKLIST_MAX} пунктов. Сверх лимита пункты не сохранятся.
+                    {pick(
+                      locale,
+                      `Достигнут лимит — ${COACH_NOTE_CHECKLIST_MAX} пунктов. Сверх лимита пункты не сохранятся.`,
+                      `Limit reached — ${COACH_NOTE_CHECKLIST_MAX} items. Items beyond the limit will not be saved.`,
+                    )}
                   </div>
                 )}
               </div>
@@ -6135,7 +6948,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   }}
                 >
                   <span style={{ fontSize: 11.5, fontWeight: 700, color: colors.textMuted }}>
-                    Таблицы{' '}
+                    {L('Таблицы')}{' '}
                     <span
                       data-notes="tables-count"
                       style={{
@@ -6160,12 +6973,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       cursor: tablesFull ? 'not-allowed' : 'pointer',
                     }}
                   >
-                    + Таблица
+                    {L('+ Таблица')}
                   </button>
                 </div>
                 {editor.tables.length === 0 && (
                   <div style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}>
-                    Таблица — для анализов, замеров и сравнений: заголовок и строки ячеек.
+                    {L('Таблица — для анализов, замеров и сравнений: заголовок и строки ячеек.')}
                   </div>
                 )}
                 {editor.tables.map((table, ti) => {
@@ -6209,8 +7022,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 value={cell}
                                 maxLength={COACH_NOTE_TABLE_CELL_MAX}
                                 onChange={(e) => updateTableCellDraft(ti, -1, ci, e.target.value)}
-                                placeholder={`Колонка ${ci + 1}`}
-                                aria-label={`Заголовок таблицы ${ti + 1}, колонка ${ci + 1}`}
+                                placeholder={pick(locale, `Колонка ${ci + 1}`, `Column ${ci + 1}`)}
+                                aria-label={pick(
+                                  locale,
+                                  `Заголовок таблицы ${ti + 1}, колонка ${ci + 1}`,
+                                  `Table ${ti + 1} header, column ${ci + 1}`,
+                                )}
                                 data-notes="table-cell"
                                 data-table-index={ti}
                                 data-row="header"
@@ -6228,7 +7045,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 data-notes="table-col-remove"
                                 data-table-index={ti}
                                 data-col-index={ci}
-                                aria-label={`Удалить колонку ${ci + 1}`}
+                                aria-label={pick(locale, `Удалить колонку ${ci + 1}`, `Delete column ${ci + 1}`)}
                                 disabled={cols <= 1}
                                 onClick={() => removeTableColDraft(ti, ci)}
                                 style={{
@@ -6264,8 +7081,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 value={cell}
                                 maxLength={COACH_NOTE_TABLE_CELL_MAX}
                                 onChange={(e) => updateTableCellDraft(ti, ri, ci, e.target.value)}
-                                placeholder={`Ячейка ${ri + 1}×${ci + 1}`}
-                                aria-label={`Таблица ${ti + 1}, строка ${ri + 1}, колонка ${ci + 1}`}
+                                placeholder={pick(locale, `Ячейка ${ri + 1}×${ci + 1}`, `Cell ${ri + 1}×${ci + 1}`)}
+                                aria-label={pick(
+                                  locale,
+                                  `Таблица ${ti + 1}, строка ${ri + 1}, колонка ${ci + 1}`,
+                                  `Table ${ti + 1}, row ${ri + 1}, column ${ci + 1}`,
+                                )}
                                 data-notes="table-cell"
                                 data-table-index={ti}
                                 data-row={ri}
@@ -6285,7 +7106,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               data-notes="table-row-remove"
                               data-table-index={ti}
                               data-row={ri}
-                              aria-label={`Удалить строку ${ri + 1}`}
+                              aria-label={pick(locale, `Удалить строку ${ri + 1}`, `Delete row ${ri + 1}`)}
                               onClick={() => removeTableRowDraft(ti, ri)}
                               style={{
                                 ...btn('ghost'),
@@ -6316,7 +7137,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             cursor: rowsFull ? 'not-allowed' : 'pointer',
                           }}
                         >
-                          + Строка
+                          {L('+ Строка')}
                         </button>
                         <button
                           type="button"
@@ -6333,7 +7154,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             cursor: colsFull ? 'not-allowed' : 'pointer',
                           }}
                         >
-                          + Колонка
+                          {L('+ Колонка')}
                         </button>
                         <button
                           type="button"
@@ -6342,7 +7163,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           onClick={() => removeTableDraft(ti)}
                           style={{ ...btn('danger'), minHeight: 44, fontSize: 11.5 }}
                         >
-                          Удалить таблицу
+                          {L('Удалить таблицу')}
                         </button>
                       </div>
                       {(rowsFull || colsFull) && (
@@ -6350,8 +7171,20 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           data-notes="table-limit"
                           style={{ fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
                         >
-                          {rowsFull ? `Достигнут лимит строк — ${COACH_NOTE_TABLE_ROWS_MAX}. ` : ''}
-                          {colsFull ? `Достигнут лимит колонок — ${COACH_NOTE_TABLE_COLS_MAX}.` : ''}
+                          {rowsFull
+                            ? pick(
+                                locale,
+                                `Достигнут лимит строк — ${COACH_NOTE_TABLE_ROWS_MAX}. `,
+                                `Row limit reached — ${COACH_NOTE_TABLE_ROWS_MAX}. `,
+                              )
+                            : ''}
+                          {colsFull
+                            ? pick(
+                                locale,
+                                `Достигнут лимит колонок — ${COACH_NOTE_TABLE_COLS_MAX}.`,
+                                `Column limit reached — ${COACH_NOTE_TABLE_COLS_MAX}.`,
+                              )
+                            : ''}
                         </div>
                       )}
                     </div>
@@ -6362,7 +7195,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     data-notes="tables-limit"
                     style={{ marginTop: 6, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
                   >
-                    Достигнут лимит — {COACH_NOTE_TABLES_MAX} таблиц. Сверх лимита таблицы не сохранятся.
+                    {pick(
+                      locale,
+                      `Достигнут лимит — ${COACH_NOTE_TABLES_MAX} таблиц. Сверх лимита таблицы не сохранятся.`,
+                      `Limit reached — ${COACH_NOTE_TABLES_MAX} tables. Tables beyond the limit will not be saved.`,
+                    )}
                   </div>
                 )}
               </div>
@@ -6379,7 +7216,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       ref={athleteTriggerRef}
                       type="button"
                       value={editor.athleteId}
-                      aria-label="Атлет заметки"
+                      aria-label={L('Атлет заметки')}
                       aria-haspopup="listbox"
                       aria-expanded={editorAthleteOpen}
                       aria-controls={editorAthleteOpen ? 'note-athlete-list' : undefined}
@@ -6397,7 +7234,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       }}
                     >
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {editor.athleteId ? nameOf(editor.athleteId) : 'Без атлета (общая)'}
+                        {editor.athleteId ? nameOf(editor.athleteId) : L('Без атлета (общая)')}
                       </span>
                       <span aria-hidden="true" style={{ fontSize: 10, color: colors.textSubtle }}>
                         {editorAthleteOpen ? '▴' : '▾'}
@@ -6407,7 +7244,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       <div
                         id="note-athlete-list"
                         role="listbox"
-                        aria-label="Атлет заметки"
+                        aria-label={L('Атлет заметки')}
                         style={{
                           marginTop: 6,
                           display: 'flex',
@@ -6472,7 +7309,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       ref={folderTriggerRef}
                       type="button"
                       value={editorFolderId}
-                      aria-label="Папка заметки"
+                      aria-label={L('Папка заметки')}
                       aria-haspopup="listbox"
                       aria-expanded={editorFolderOpen}
                       aria-controls={editorFolderOpen ? 'note-folder-list' : undefined}
@@ -6490,7 +7327,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       }}
                     >
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {editorFolderId ? (folderById.get(editorFolderId)?.name ?? 'Без папки') : 'Без папки'}
+                        {editorFolderId ? (folderById.get(editorFolderId)?.name ?? L('Без папки')) : L('Без папки')}
                       </span>
                       <span aria-hidden="true" style={{ fontSize: 10, color: colors.textSubtle }}>
                         {editorFolderOpen ? '▴' : '▾'}
@@ -6500,7 +7337,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       <div
                         id="note-folder-list"
                         role="listbox"
-                        aria-label="Папка заметки"
+                        aria-label={L('Папка заметки')}
                         style={{
                           marginTop: 6,
                           display: 'flex',
@@ -6586,7 +7423,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   }}
                 >
                   <span aria-hidden="true">{editor.pinned ? '✓' : '○'}</span>
-                  Закрепить сверху
+                  {L('Закрепить сверху')}
                 </button>
                 <button
                   type="button"
@@ -6605,7 +7442,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   }}
                 >
                   <span aria-hidden="true">{editor.locked ? '🔒' : '🔓'}</span>
-                  {editor.locked ? 'Снять блокировку PIN' : 'Заблокировать PIN'}
+                  {editor.locked ? L('Снять блокировку PIN') : L('Заблокировать PIN')}
                 </button>
               </div>
               {!hasNotePin && !editor.locked && (
@@ -6613,7 +7450,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   data-notes="lock-toggle-hint"
                   style={{ marginTop: 8, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
                 >
-                  PIN заметок ещё не задан: при включении блокировки откроется настройка PIN (4 цифры).
+                  {L('PIN заметок ещё не задан: при включении блокировки откроется настройка PIN (4 цифры).')}
                 </div>
               )}
               {error && (
@@ -6629,7 +7466,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   disabled={saving}
                   style={{ ...btn('primary'), opacity: saving ? 0.6 : 1, cursor: saving ? 'wait' : 'pointer' }}
                 >
-                  {saving ? 'Сохраняю…' : editor.id ? 'Сохранить' : 'Добавить'}
+                  {saving ? L('Сохраняю…') : editor.id ? L('Сохранить') : L('Добавить')}
                 </button>
                 <button
                   type="button"
@@ -6638,7 +7475,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   disabled={saving}
                   style={{ ...btn('ghost'), opacity: saving ? 0.6 : 1 }}
                 >
-                  Отмена
+                  {L('Отмена')}
                 </button>
               </div>
             </>
@@ -6663,7 +7500,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           <div data-notes="empty" style={{ ...cardStyle, fontSize: 12.5, color: colors.textMuted, lineHeight: 1.5 }}>
             {viewMode === 'trash' || store.items.length > 0
               ? emptyHint()
-              : 'Заметок пока нет. Сюда удобно писать то, что не влезает в дневники: травмы, ограничения, договорённости с атлетом.'}
+              : L(
+                  'Заметок пока нет. Сюда удобно писать то, что не влезает в дневники: травмы, ограничения, договорённости с атлетом.',
+                )}
             {store.items.length > 0 && filtersActive && (
               <button
                 type="button"
@@ -6671,7 +7510,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 data-notes="empty-reset"
                 style={{ ...btn('ghost'), minHeight: 44, marginTop: 10, fontSize: 11.5 }}
               >
-                Сбросить фильтры
+                {L('Сбросить фильтры')}
               </button>
             )}
           </div>
@@ -6695,11 +7534,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           const effectiveHmText = effectiveHms.join(', ') || effectiveHm;
           const repeatLabel =
             n.repeat === 'daily'
-              ? 'Ежедневно'
+              ? L('Ежедневно')
               : n.repeat === 'weekly'
-                ? 'Еженедельно'
+                ? L('Еженедельно')
                 : n.repeat === 'monthly'
-                  ? 'Ежемесячно'
+                  ? L('Ежемесячно')
                   : '';
           const cardTables = isLocked ? [] : normalizeNoteTables(n.tables);
           return (
@@ -6731,8 +7570,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     data-notes="row-select"
                     aria-label={
                       isLocked
-                        ? 'Выбрать заметку: Заблокировано'
-                        : `Выбрать заметку: ${n.title || n.body.slice(0, 30) || 'Заметка'}`
+                        ? pick(locale, 'Выбрать заметку: Заблокировано', 'Select note: Locked')
+                        : pick(
+                            locale,
+                            `Выбрать заметку: ${n.title || n.body.slice(0, 30) || 'Заметка'}`,
+                            `Select note: ${n.title || n.body.slice(0, 30) || 'Note'}`,
+                          )
                     }
                     aria-pressed={selected.includes(n.id)}
                     data-checked={selected.includes(n.id)}
@@ -6765,17 +7608,21 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       }}
                     >
                       {isLocked ? (
-                        <span data-notes="locked-placeholder">🔒 Заблокировано</span>
+                        <span data-notes="locked-placeholder">{L('🔒 Заблокировано')}</span>
                       ) : (
                         n.title ||
                         n.body.split('\n')[0].slice(0, 80) ||
-                        (cardTables.length > 0 ? 'Заметка с таблицей' : 'Заметка с вложением')
+                        (cardTables.length > 0 ? L('Заметка с таблицей') : L('Заметка с вложением'))
                       )}
                     </div>
                     {!isLocked && attachments.length > 0 && (
                       <span
                         data-notes="attach-badge"
-                        title={`Вложений: ${attachments.length}${attachBytes > 0 ? ` · ${formatBytes(attachBytes)}` : ''}`}
+                        title={pick(
+                          locale,
+                          `Вложений: ${attachments.length}${attachBytes > 0 ? ` · ${formatBytes(attachBytes)}` : ''}`,
+                          `Attachments: ${attachments.length}${attachBytes > 0 ? ` · ${formatBytes(attachBytes)}` : ''}`,
+                        )}
                         style={{
                           fontSize: 10.5,
                           padding: '2px 7px',
@@ -6799,7 +7646,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         }}
                         type="button"
                         data-notes="due-quick"
-                        aria-label={`Срок: сегодня или на неделю · напоминание в ${effectiveHmText}`}
+                        aria-label={pick(
+                          locale,
+                          `Срок: сегодня или на неделю · напоминание в ${effectiveHmText}`,
+                          `Due: today or next week · reminder at ${effectiveHmText}`,
+                        )}
                         aria-expanded={dueMenuFor === n.id}
                         aria-controls={dueMenuFor === n.id ? `note-due-menu-${n.id}` : undefined}
                         onClick={() => {
@@ -6819,7 +7670,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         }}
                         type="button"
                         data-notes="snooze"
-                        aria-label={`Отложить напоминание (${effectiveHmText})`}
+                        aria-label={pick(
+                          locale,
+                          `Отложить напоминание (${effectiveHmText})`,
+                          `Snooze reminder (${effectiveHmText})`,
+                        )}
                         aria-haspopup="menu"
                         aria-expanded={snoozeMenuFor === n.id}
                         aria-controls={snoozeMenuFor === n.id ? `note-snooze-menu-${n.id}` : undefined}
@@ -6836,7 +7691,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       <button
                         type="button"
                         data-notes="share-note"
-                        aria-label="Поделиться заметкой и её файлами"
+                        aria-label={L('Поделиться заметкой и её файлами')}
                         onClick={() => void shareNoteText(n)}
                         disabled={sharingNote}
                         style={{
@@ -6870,7 +7725,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           onClick={() => setDueQuick(n, localDayISO(offset))}
                           style={{ ...btn('ghost'), minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
                         >
-                          {label}
+                          {L(label)}
                         </button>
                       ))}
                       {n.dueAt && (
@@ -6880,7 +7735,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           onClick={() => setDueQuick(n, null)}
                           style={{ ...btn('ghost'), minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
                         >
-                          Снять срок
+                          {L('Снять срок')}
                         </button>
                       )}
                     </div>
@@ -6891,7 +7746,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       id={`note-snooze-menu-${n.id}`}
                       data-notes="snooze-menu"
                       role="menu"
-                      aria-label="Отложить напоминание"
+                      aria-label={L('Отложить напоминание')}
                       style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}
                     >
                       {(
@@ -6908,7 +7763,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           onClick={() => applyNoteSnooze(n, noteReminderBaseMs(n) + delta)}
                           style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
                         >
-                          {label}
+                          {L(label)}
                         </button>
                       ))}
                       <button
@@ -6918,7 +7773,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         onClick={() => applyNoteSnooze(n, nextMorningMs(noteReminderBaseMs(n)))}
                         style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
                       >
-                        До утра (09:00)
+                        {L('До утра (09:00)')}
                       </button>
                       {n.dueAt && noteHasActiveSnooze(n, snoozeMap) ? (
                         <button
@@ -6928,7 +7783,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           onClick={() => applyNoteSnooze(n, null)}
                           style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
                         >
-                          Сбросить отложенное
+                          {L('Сбросить отложенное')}
                         </button>
                       ) : null}
                     </div>
@@ -6967,7 +7822,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 fontSize: 11.5,
                               }}
                             >
-                              {open ? 'Свернуть' : `Показать полностью (${n.body.length} символов)`}
+                              {open
+                                ? L('Свернуть')
+                                : pick(
+                                    locale,
+                                    `Показать полностью (${n.body.length} символов)`,
+                                    `Show all (${n.body.length} characters)`,
+                                  )}
                             </button>
                           )}
                         </div>
@@ -7039,7 +7900,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       data-notes="attachments"
                       style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}
                     >
-                      <div style={{ fontSize: 10.5, color: colors.textSubtle }}>{attachmentSummary(attachments)}</div>
+                      <div style={{ fontSize: 10.5, color: colors.textSubtle }}>
+                        {attachmentSummaryLocalized(attachments, locale)}
+                      </div>
                       {images.length > 0 && (
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                           {images.map((a) => {
@@ -7054,11 +7917,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                     aria-label={
                                       isScan
                                         ? a.name
-                                          ? `Открыть скан: ${a.name}`
-                                          : 'Открыть скан заметки'
+                                          ? pick(locale, `Открыть скан: ${a.name}`, `Open scan: ${a.name}`)
+                                          : pick(locale, 'Открыть скан заметки', 'Open note scan')
                                         : a.name
-                                          ? `Открыть фото: ${a.name}`
-                                          : 'Открыть фото заметки'
+                                          ? pick(locale, `Открыть фото: ${a.name}`, `Open photo: ${a.name}`)
+                                          : pick(locale, 'Открыть фото заметки', 'Open note photo')
                                     }
                                     onClick={() =>
                                       openViewer({
@@ -7080,7 +7943,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                   >
                                     <img
                                       src={view.src}
-                                      alt={isScan ? (a.name ?? 'Скан заметки') : (a.name ?? 'Фото заметки')}
+                                      alt={isScan ? (a.name ?? L('Скан заметки')) : (a.name ?? L('Фото заметки'))}
                                       style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                                     />
                                   </button>
@@ -7089,7 +7952,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                       data-notes="attach-kind-label"
                                       style={{ fontSize: 10.5, color: colors.textSubtle }}
                                     >
-                                      📷 Скан
+                                      {L('📷 Скан')}
                                     </div>
                                   )}
                                   {/* ⤓ не оверлеем: 44px-хитбокс съедал четверть превью и уводил
@@ -7097,11 +7960,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                   <button
                                     type="button"
                                     data-notes="share"
-                                    aria-label={isScan ? 'Поделиться сканом' : 'Поделиться фото'}
+                                    aria-label={isScan ? L('Поделиться сканом') : L('Поделиться фото')}
                                     onClick={() => shareAttachment(a)}
                                     style={{ ...btn('ghost'), minHeight: 44, padding: '4px 6px', fontSize: 11 }}
                                   >
-                                    ⤓ Сохранить
+                                    {L('⤓ Сохранить')}
                                   </button>
                                 </div>
                               );
@@ -7118,7 +7981,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                   padding: '10px 12px',
                                 }}
                               >
-                                {isScan ? 'Скан не найден в хранилище' : 'Фото не найдено в хранилище'}
+                                {isScan ? L('Скан не найден в хранилище') : L('Фото не найдено в хранилище')}
                               </div>
                             ) : (
                               <div
@@ -7132,7 +7995,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                   padding: '10px 12px',
                                 }}
                               >
-                                {isScan ? 'Скан загружается…' : 'Фото загружается…'}
+                                {isScan ? L('Скан загружается…') : L('Фото загружается…')}
                               </div>
                             );
                           })}
@@ -7148,17 +8011,17 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 src={view.src}
                                 controls
                                 preload="metadata"
-                                aria-label="Аудио вложение заметки"
+                                aria-label={L('Аудио вложение заметки')}
                                 style={{ flex: '1 1 220px', maxWidth: 320, height: 44 }}
                               />
                               <button
                                 type="button"
                                 data-notes="share"
-                                aria-label="Поделиться аудио"
+                                aria-label={L('Поделиться аудио')}
                                 onClick={() => shareAttachment(a)}
                                 style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11.5 }}
                               >
-                                ⤓ Сохранить
+                                {L('⤓ Сохранить')}
                               </button>
                             </div>
                           );
@@ -7175,7 +8038,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               padding: '8px 12px',
                             }}
                           >
-                            Аудио не найдено в хранилище (файл удалён)
+                            {L('Аудио не найдено в хранилище (файл удалён)')}
                           </div>
                         ) : (
                           <div
@@ -7189,7 +8052,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               padding: '8px 12px',
                             }}
                           >
-                            Аудио загружается…
+                            {L('Аудио загружается…')}
                           </div>
                         );
                       })}
@@ -7208,7 +8071,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 padding: '8px 12px',
                               }}
                             >
-                              PDF не найден в хранилище (файл удалён)
+                              {L('PDF не найден в хранилище (файл удалён)')}
                             </div>
                           );
                         }
@@ -7232,16 +8095,16 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 wordBreak: 'break-word',
                               }}
                             >
-                              {a.name ?? 'Документ'} · {formatBytes(a.size)}
+                              {a.name ?? L('Документ')} · {formatBytes(a.size)}
                             </span>
                             <button
                               type="button"
                               data-notes="share"
-                              aria-label="Поделиться PDF"
+                              aria-label={L('Поделиться PDF')}
                               onClick={() => shareAttachment(a)}
                               style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11.5 }}
                             >
-                              ⤓ Сохранить
+                              {L('⤓ Сохранить')}
                             </button>
                           </div>
                         );
@@ -7266,7 +8129,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                               fontVariantNumeric: 'tabular-nums',
                             }}
                           >
-                            Чек-лист · {prog.done}/{prog.total}
+                            {L('Чек-лист')} · {prog.done}/{prog.total}
                           </div>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                             {shown.map((c) => (
@@ -7333,7 +8196,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 fontSize: 11.5,
                               }}
                             >
-                              {open ? 'Свернуть' : `Показать все (${all.length})`}
+                              {open
+                                ? L('Свернуть')
+                                : pick(locale, `Показать все (${all.length})`, `Show all (${all.length})`)}
                             </button>
                           )}
                         </div>
@@ -7356,7 +8221,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 border: '1px solid rgba(255,255,255,0.12)',
                               }}
                             >
-                              Без папки
+                              {L('Без папки')}
                             </span>
                           );
                         }
@@ -7365,7 +8230,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           <span
                             data-notes="folder-badge"
                             data-folder={noteFolder.id}
-                            title={`Папка: ${noteFolder.name}`}
+                            title={pick(locale, `Папка: ${noteFolder.name}`, `Folder: ${noteFolder.name}`)}
                             style={{
                               fontSize: 10.5,
                               padding: '3px 8px',
@@ -7444,7 +8309,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         // локальной шкале (toISOString западнее UTC отдал бы вчера). У повтора
                         // effectiveDue — ближайшее срабатывание (якорь мог быть в прошлом).
                         const overdue = effectiveDue < localDayISO();
-                        const dueLabel = fmtDate(effectiveDue);
+                        const dueLabel = fmtDate(effectiveDue, locale);
                         const ownReminder = coachNoteReminders(n).length > 0;
                         return (
                           <span
@@ -7452,7 +8317,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             data-overdue={overdue ? 'true' : undefined}
                             data-remind-time={effectiveHmText}
                             data-own-remind-time={ownReminder ? 'true' : undefined}
-                            aria-label={`Срок: до ${dueLabel}, напоминание в ${effectiveHmText}${overdue ? ', просрочено' : ''}`}
+                            aria-label={pick(
+                              locale,
+                              `Срок: до ${dueLabel}, напоминание в ${effectiveHmText}${overdue ? ', просрочено' : ''}`,
+                              `Due: ${dueLabel}, reminder at ${effectiveHmText}${overdue ? ', overdue' : ''}`,
+                            )}
                             style={{
                               fontSize: 10.5,
                               color: overdue ? colors.danger : colors.textSubtle,
@@ -7461,12 +8330,20 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                             }}
                             title={
                               overdue
-                                ? `Срок прошёл · напоминание в ${effectiveHmText}`
-                                : `Напоминание в ${effectiveHmText}`
+                                ? pick(
+                                    locale,
+                                    `Срок прошёл · напоминание в ${effectiveHmText}`,
+                                    `Overdue · reminder at ${effectiveHmText}`,
+                                  )
+                                : pick(locale, `Напоминание в ${effectiveHmText}`, `Reminder at ${effectiveHmText}`)
                             }
                           >
-                            До {dueLabel} · ⏰ {effectiveHmText}
-                            {overdue ? ' · просрочено' : ''}
+                            {pick(
+                              locale,
+                              `До ${dueLabel} · ⏰ ${effectiveHmText}`,
+                              `Due ${dueLabel} · ⏰ ${effectiveHmText}`,
+                            )}
+                            {overdue ? pick(locale, ' · просрочено', ' · overdue') : ''}
                           </span>
                         );
                       })()}
@@ -7474,7 +8351,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       <span
                         data-notes="repeat-badge"
                         data-repeat={n.repeat}
-                        title={`Повтор: ${repeatLabel.toLowerCase()}`}
+                        title={pick(
+                          locale,
+                          `Повтор: ${repeatLabel.toLowerCase()}`,
+                          `Repeat: ${repeatLabel.toLowerCase()}`,
+                        )}
                         style={{
                           fontSize: 10.5,
                           padding: '3px 8px',
@@ -7489,24 +8370,34 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       </span>
                     )}
                     {!isLocked && n.priority === 'high' && (
-                      <span data-notes="star" style={{ fontSize: 13, color: colors.danger }} title="Высокий приоритет">
+                      <span
+                        data-notes="star"
+                        style={{ fontSize: 13, color: colors.danger }}
+                        title={L('Высокий приоритет')}
+                      >
                         ★
                       </span>
                     )}
                     {!isLocked && n.priority === 'low' && (
                       <span
                         data-notes="priority-low"
-                        title="Низкий приоритет"
+                        title={L('Низкий приоритет')}
                         style={{ fontSize: 10.5, color: colors.textSubtle }}
                       >
-                        ↓ низкий
+                        {L('↓ низкий')}
                       </span>
                     )}
-                    <span style={{ fontSize: 10.5, color: colors.textSubtle }}>{fmtDate(n.updatedAt)}</span>
-                    {n.pinned && <span style={{ fontSize: 10.5, color: AMBER, fontWeight: 800 }}>закреплена</span>}
+                    <span style={{ fontSize: 10.5, color: colors.textSubtle }}>{fmtDate(n.updatedAt, locale)}</span>
+                    {n.pinned && (
+                      <span style={{ fontSize: 10.5, color: AMBER, fontWeight: 800 }}>{L('закреплена')}</span>
+                    )}
                     {n.deletedAt && (
                       <span data-notes="trash-date" style={{ fontSize: 10.5, color: colors.textSubtle }}>
-                        в корзине с {fmtDate(n.deletedAt)}
+                        {pick(
+                          locale,
+                          `в корзине с ${fmtDate(n.deletedAt, locale)}`,
+                          `in trash since ${fmtDate(n.deletedAt, locale)}`,
+                        )}
                       </span>
                     )}
                   </div>
@@ -7528,7 +8419,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         cursor: restoreBlocked ? 'not-allowed' : 'pointer',
                       }}
                     >
-                      Восстановить
+                      {L('Восстановить')}
                     </button>
                     <button
                       type="button"
@@ -7536,7 +8427,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       onClick={() => purgeOne(n.id)}
                       style={{ ...btn('danger'), fontSize: 12 }}
                     >
-                      {isPurging ? 'Точно удалить навсегда?' : 'Удалить навсегда'}
+                      {isPurging
+                        ? pick(locale, 'Точно удалить навсегда?', 'Really delete permanently?')
+                        : L('Удалить навсегда')}
                     </button>
                     {isPurging && (
                       <button
@@ -7545,7 +8438,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         onClick={() => setConfirmPurgeId(null)}
                         style={{ ...btn('ghost'), fontSize: 12 }}
                       >
-                        Оставить
+                        {L('Оставить')}
                       </button>
                     )}
                     {restoreBlocked && (
@@ -7553,8 +8446,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         data-notes="restore-limit"
                         style={{ flexBasis: '100%', fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
                       >
-                        Лимит {COACH_NOTES_MAX} живых заметок: сначала уберите одну живую заметку в корзину — место
-                        освободится, и эту можно будет вернуть.
+                        {pick(
+                          locale,
+                          `Лимит ${COACH_NOTES_MAX} живых заметок: сначала уберите одну живую заметку в корзину — место освободится, и эту можно будет вернуть.`,
+                          `Limit of ${COACH_NOTES_MAX} live notes: move one live note to trash first — space frees up and this one can be restored.`,
+                        )}
                       </div>
                     )}
                   </>
@@ -7566,7 +8462,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       onClick={() => apply(toggleCoachNotePin(storeRef.current, n.id))}
                       style={{ ...btn('ghost'), fontSize: 12 }}
                     >
-                      {n.pinned ? 'Открепить' : 'Закрепить'}
+                      {n.pinned ? L('Открепить') : L('Закрепить')}
                     </button>
                     <button
                       type="button"
@@ -7578,16 +8474,16 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       }}
                       style={{ ...btn('ghost'), fontSize: 12 }}
                     >
-                      Изменить
+                      {L('Изменить')}
                     </button>
                     <button
                       type="button"
                       data-notes="note-duplicate"
-                      aria-label="Дублировать заметку"
+                      aria-label={pick(locale, 'Дублировать заметку', 'Duplicate note')}
                       onClick={() => duplicateNote(n.id)}
                       style={{ ...btn('ghost'), fontSize: 12 }}
                     >
-                      Дублировать
+                      {L('Дублировать')}
                     </button>
                     {speechOutputSupported && !isLocked && (n.title || n.body) && (
                       <button
@@ -7597,7 +8493,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         onClick={() => toggleSpeak(n)}
                         style={{ ...btn('ghost'), fontSize: 12 }}
                       >
-                        {speakingId === n.id ? 'Стоп озвучку' : 'Озвучить'}
+                        {speakingId === n.id ? L('Стоп озвучку') : L('Озвучить')}
                       </button>
                     )}
                     <button
@@ -7606,7 +8502,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                       onClick={() => askDelete(n.id)}
                       style={{ ...btn('danger'), fontSize: 12 }}
                     >
-                      {isDeleting ? 'Точно в корзину?' : 'В корзину'}
+                      {isDeleting ? pick(locale, 'Точно в корзину?', 'Really move to trash?') : L('В корзину')}
                     </button>
                     {isDeleting && (
                       <button
@@ -7615,7 +8511,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         onClick={() => setConfirmDeleteId(null)}
                         style={{ ...btn('ghost'), fontSize: 12 }}
                       >
-                        Оставить
+                        {L('Оставить')}
                       </button>
                     )}
                   </>
@@ -7632,7 +8528,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           data-notes="viewer"
           role="dialog"
           aria-modal="true"
-          aria-label="Просмотр вложения"
+          aria-label={L('Просмотр вложения')}
           onClick={() => setViewer(null)}
           style={{
             position: 'fixed',
@@ -7650,14 +8546,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         >
           <img
             src={viewer.url}
-            alt="Вложение заметки"
+            alt={L('Вложение заметки')}
             style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 12, objectFit: 'contain' }}
           />
           <button
             ref={viewerCloseRef}
             type="button"
             data-notes="viewer-close"
-            aria-label="Закрыть просмотр"
+            aria-label={L('Закрыть просмотр')}
             onClick={(e) => {
               e.stopPropagation();
               setViewer(null);
@@ -7683,7 +8579,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           <button
             type="button"
             data-notes="viewer-share"
-            aria-label="Поделиться вложением"
+            aria-label={L('Поделиться вложением')}
             onClick={(e) => {
               e.stopPropagation();
               const att = store.items.flatMap((n) => noteAttachments(n)).find((a) => a.id === viewer.attachmentId);
@@ -7704,7 +8600,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
               cursor: 'pointer',
             }}
           >
-            ⤓ Сохранить / Поделиться
+            {L('⤓ Сохранить / Поделиться')}
           </button>
         </div>
       )}
@@ -7728,7 +8624,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             type="button"
             data-notes="notice-dismiss"
             onClick={() => setNotice(null)}
-            aria-label="Скрыть сообщение"
+            aria-label={L('Скрыть сообщение')}
             style={{ ...btn('ghost'), minHeight: 44, minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
           >
             ✕
@@ -7754,7 +8650,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             type="button"
             data-notes="share-dismiss"
             onClick={() => setShareNote(null)}
-            aria-label="Скрыть статус сохранения"
+            aria-label={L('Скрыть статус сохранения')}
             style={{ ...btn('ghost'), minHeight: 44, minWidth: 44, padding: '2px 10px', fontSize: 11.5 }}
           >
             ✕
@@ -7763,9 +8659,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       )}
 
       <div style={{ fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.55, padding: '0 4px' }}>
-        Заметки — это контекст, а не дневник: они не меняют расчёты планов и не попадают в отчёты автоматически. Фото и
-        аудио хранятся на этом устройстве (IndexedDB, шифруются ключом устройства) и входят в резервную копию, пока
-        влезают в её лимит объёма.
+        {pick(
+          locale,
+          'Заметки — это контекст, а не дневник: они не меняют расчёты планов и не попадают в отчёты автоматически. Фото и аудио хранятся на этом устройстве (IndexedDB, шифруются ключом устройства) и входят в резервную копию, пока влезают в её лимит объёма.',
+          'Notes are context, not a diary: they do not change plan calculations and are not added to reports automatically. Photos and audio are stored on this device (IndexedDB, encrypted with the device key) and are included in backups while they fit within the size limit.',
+        )}
       </div>
     </div>
   );

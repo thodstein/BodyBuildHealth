@@ -195,7 +195,8 @@ export interface AdherenceInput {
   today: string;
 }
 
-export function computeAdherence(input: AdherenceInput): AdherenceResult {
+export function computeAdherence(input: AdherenceInput, locale: 'ru' | 'en' = 'ru'): AdherenceResult {
+  const en = locale === 'en';
   const plan = readAdherencePlan(input.runtimeRaw) ?? readSportAdherencePlan(input.strengthPlanRaw);
   const planned = plan?.sessionsPerWeek ?? 0;
   const sessionDates = input.sessionDates;
@@ -212,26 +213,33 @@ export function computeAdherence(input: AdherenceInput): AdherenceResult {
   });
 
   let attention: string | null = null;
-  if (current.state === 'no-plan') attention = 'нет программы — выполнение не считаем';
+  if (current.state === 'no-plan')
+    attention = en ? 'no program — adherence not counted' : 'нет программы — выполнение не считаем';
   else if (current.state === 'behind') {
-    attention = `план недели не выполнен: ${current.done} из ${current.planned}`;
+    attention = en
+      ? `weekly plan missed: ${current.done} of ${current.planned}`
+      : `план недели не выполнен: ${current.done} из ${current.planned}`;
   }
 
   return {
     ...current,
     plan,
     previous,
-    line: adherenceLine(current),
+    line: adherenceLine(current, locale),
     attention,
   };
 }
 
-export function adherenceLine(w: WeekAdherence | undefined): string {
+export function adherenceLine(w: WeekAdherence | undefined, locale: 'ru' | 'en' = 'ru'): string {
   if (!w) return '';
-  if (w.state === 'no-plan') return 'выполнение: плана нет — не считаем';
-  if (w.state === 'no-sessions') return 'выполнение: в дневнике нет тренировок';
-  const tail = w.finished ? '' : ' (неделя не закончена)';
-  return `выполнение: ${w.done} из ${w.planned} за неделю${w.percent == null ? '' : `, ${w.percent}%`}${tail}`;
+  const en = locale === 'en';
+  if (w.state === 'no-plan') return en ? 'adherence: no plan — not counted' : 'выполнение: плана нет — не считаем';
+  if (w.state === 'no-sessions')
+    return en ? 'adherence: no workouts in diary' : 'выполнение: в дневнике нет тренировок';
+  const tail = w.finished ? '' : en ? ' (week not finished)' : ' (неделя не закончена)';
+  return en
+    ? `adherence: ${w.done} of ${w.planned} this week${w.percent == null ? '' : `, ${w.percent}%`}${tail}`
+    : `выполнение: ${w.done} из ${w.planned} за неделю${w.percent == null ? '' : `, ${w.percent}%`}${tail}`;
 }
 
 /** Середина недели и воскресенье — для подписи «неделя 04.11–10.11». */

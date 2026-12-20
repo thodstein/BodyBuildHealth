@@ -71,8 +71,16 @@ function trend(arr: any[]): string {
   return diff > 0 ? '▲ +' + pct + '%' : diff < 0 ? '▼ ' + pct + '%' : '—';
 }
 
+/** Язык PDF-экспорта дневников; по умолчанию 'ru' (RU-вывод не меняется). */
+export type DiaryPdfLocale = 'ru' | 'en';
+
 /** Генерация HTML для PDF экспорта всех дневников */
-export function buildDiariesExportHtml(data: any): string {
+export function buildDiariesExportHtml(data: any, options?: { locale?: DiaryPdfLocale }): string {
+  const rawLocale = options?.locale ?? data?.locale;
+  const locale: DiaryPdfLocale = rawLocale === 'en' ? 'en' : 'ru';
+  const en = locale === 'en';
+  const t = (ru: string, eng: string): string => (en ? eng : ru);
+  const localeTag = en ? 'en-US' : 'ru-RU';
   const rawUnits = data?.units;
   const units: ProfileUnits =
     rawUnits === 'metric' || rawUnits === 'imperial' ? normalizeProfileUnits(rawUnits) : getProfileUnits();
@@ -131,15 +139,19 @@ export function buildDiariesExportHtml(data: any): string {
   }
   const dateRange =
     totalEntries > 0
-      ? (earliestDate ? earliestDate.toLocaleDateString('ru-RU') : '—') + ' — ' + new Date().toLocaleDateString('ru-RU')
-      : 'нет данных';
+      ? (earliestDate ? earliestDate.toLocaleDateString(localeTag) : '—') +
+        ' — ' +
+        new Date().toLocaleDateString(localeTag)
+      : t('нет данных', 'no data');
 
   const sleepTrend = trend(sleepEntries.map((e: any) => ({ date: e.date, value: e.hours })));
   const weightTrend = trend(weights.map((e: any) => ({ date: e.date, value: e.weight })));
   const bpSysTrend = trend(bpEntries.map((e: any) => ({ date: e.date, value: e.systolic })));
 
   const html =
-    '<!doctype html><html><head><meta charset="utf-8"><title>Все дневники — PDF экспорт</title>' +
+    '<!doctype html><html><head><meta charset="utf-8"><title>' +
+    t('Все дневники — PDF экспорт', 'All diaries — PDF export') +
+    '</title>' +
     '<style>' +
     "body{font:12px 'Segoe UI',Arial,sans-serif;padding:20px;color:#111}" +
     'h1{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:6px}' +
@@ -160,16 +172,16 @@ export function buildDiariesExportHtml(data: any): string {
     '</style></head><body>' +
     '<!-- COVER PAGE -->' +
     '<div class="cover">' +
-    '<h1>📓 Все дневники — Экспорт</h1>' +
-    '<div class="subtitle">Полный отчёт по встроенным дневникам Профиля</div>' +
+    `<h1>${t('📓 Все дневники — Экспорт', '📓 All diaries — Export')}</h1>` +
+    `<div class="subtitle">${t('Полный отчёт по встроенным дневникам Профиля', 'Full report of the built-in Profile diaries')}</div>` +
     '<div class="stats">' +
-    '<div class="stat"><div class="label">Всего записей</div><div class="value">' +
+    `<div class="stat"><div class="label">${t('Всего записей', 'Total entries')}</div><div class="value">` +
     totalEntries +
     '</div></div>' +
-    '<div class="stat"><div class="label">Период</div><div class="value">' +
+    `<div class="stat"><div class="label">${t('Период', 'Period')}</div><div class="value">` +
     dateRange +
     '</div></div>' +
-    '<div class="stat"><div class="label">Сон</div><div class="value">' +
+    `<div class="stat"><div class="label">${t('Сон', 'Sleep')}</div><div class="value">` +
     trend(
       sleepEntries.map(function (e: any) {
         return { date: e.date, value: e.hours };
@@ -182,7 +194,7 @@ export function buildDiariesExportHtml(data: any): string {
       }),
     ) +
     '</span></div></div>' +
-    '<div class="stat"><div class="label">Вес</div><div class="value">' +
+    `<div class="stat"><div class="label">${t('Вес', 'Weight')}</div><div class="value">` +
     trend(
       weights.map(function (e: any) {
         return { date: e.date, value: e.weight };
@@ -209,7 +221,7 @@ export function buildDiariesExportHtml(data: any): string {
       }),
     ) +
     '</span></div></div>' +
-    '<div class="stat"><div class="label">АД (сист.)</div><div class="value">' +
+    `<div class="stat"><div class="label">${t('АД (сист.)', 'BP (syst.)')}</div><div class="value">` +
     trend(
       bpEntries.map(function (e: any) {
         return { date: e.date, value: e.systolic };
@@ -237,20 +249,30 @@ export function buildDiariesExportHtml(data: any): string {
     ) +
     '</span></div></div>' +
     '</div>' +
-    '<div class="meta" style="margin-top:24px">Сгенерировано: ' +
-    new Date().toLocaleString('ru-RU') +
+    '<div class="meta" style="margin-top:24px">' +
+    t('Сгенерировано: ', 'Generated: ') +
+    new Date().toLocaleString(localeTag) +
     ' · BodyBuildHealth</div>' +
     '</div>' +
     // DATA TABLES
-    '<h1>📓 Все дневники — Детали</h1>' +
-    '<p class="meta">Экспорт: ' +
-    new Date().toLocaleDateString('ru-RU') +
-    ' · Записей: ' +
+    `<h1>${t('📓 Все дневники — Детали', '📓 All diaries — Details')}</h1>` +
+    `<p class="meta">${t('Экспорт: ', 'Export: ')}` +
+    new Date().toLocaleDateString(localeTag) +
+    t(' · Записей: ', ' · Entries: ') +
     totalEntries +
     '</p>' +
     table(
-      '💤 Сон',
-      ['Дата', 'Часы', 'Качество', 'Пробуждений', 'Легли', 'Подъём', 'Заметки', 'Архив'],
+      t('💤 Сон', '💤 Sleep'),
+      [
+        t('Дата', 'Date'),
+        t('Часы', 'Hours'),
+        t('Качество', 'Quality'),
+        t('Пробуждений', 'Awakenings'),
+        t('Легли', 'Bedtime'),
+        t('Подъём', 'Wake time'),
+        t('Заметки', 'Notes'),
+        t('Архив', 'Archive'),
+      ],
       withArchive(sleepEntries, sleepArchive).map(function ({ entry: e, archived }) {
         return [
           e.date,
@@ -260,13 +282,22 @@ export function buildDiariesExportHtml(data: any): string {
           e.bedtime,
           e.wakeTime,
           e.notes || '',
-          archived ? 'да' : 'нет',
+          archived ? t('да', 'yes') : t('нет', 'no'),
         ];
       }),
     ) +
     table(
-      '❤️ Давление (с ЧСС)',
-      ['Дата', 'Систола', 'Диастола', 'Пульс', 'Время', 'Лекарство', 'Заметки', 'Архив'],
+      t('❤️ Давление (с ЧСС)', '❤️ Blood pressure (with HR)'),
+      [
+        t('Дата', 'Date'),
+        t('Систола', 'Systolic'),
+        t('Диастола', 'Diastolic'),
+        t('Пульс', 'Pulse'),
+        t('Время', 'Time'),
+        t('Лекарство', 'Medication'),
+        t('Заметки', 'Notes'),
+        t('Архив', 'Archive'),
+      ],
       withArchive(bpEntries, bpArchive).map(function ({ entry: e, archived }) {
         return [
           e.date,
@@ -274,22 +305,24 @@ export function buildDiariesExportHtml(data: any): string {
           String(e.diastolic),
           String(e.hr ?? e.pulse ?? ''),
           e.timeOfDay || '',
-          e.medicationTaken ? 'да' : '',
+          e.medicationTaken ? t('да', 'yes') : '',
           e.notes || '',
-          archived ? 'да' : 'нет',
+          archived ? t('да', 'yes') : t('нет', 'no'),
         ];
       }),
     ) +
     table(
-      '⚖️ Вес',
+      t('⚖️ Вес', '⚖️ Weight'),
       [
-        'Дата',
-        units === 'imperial' ? `Вес (${weightUnitLabel(units)})` : 'Вес',
-        'Жир %',
-        units === 'imperial' ? `Мышцы (${weightUnitLabel(units)})` : 'Мышцы',
-        units === 'imperial' ? `Талия (${heightInputUnitLabel(units)})` : 'Талия',
-        'Заметки',
-        'Архив',
+        t('Дата', 'Date'),
+        units === 'imperial' ? `${t('Вес', 'Weight')} (${weightUnitLabel(units)})` : t('Вес', 'Weight'),
+        t('Жир %', 'Fat %'),
+        units === 'imperial' ? `${t('Мышцы', 'Muscle')} (${weightUnitLabel(units)})` : t('Мышцы', 'Muscle'),
+        units === 'imperial'
+          ? `${t('Талия', 'Waist')} (${en ? 'in' : heightInputUnitLabel(units)})`
+          : t('Талия', 'Waist'),
+        t('Заметки', 'Notes'),
+        t('Архив', 'Archive'),
       ],
       withArchive(weights, weightArchive).map(function ({ entry: e, archived }) {
         return [
@@ -309,13 +342,23 @@ export function buildDiariesExportHtml(data: any): string {
               : String(e.waistCm)
             : '',
           e.notes || '',
-          archived ? 'да' : 'нет',
+          archived ? t('да', 'yes') : t('нет', 'no'),
         ];
       }),
     ) +
     table(
-      '💉 Инъекции',
-      ['Дата', 'Препарат', 'Доза', 'Зона', 'Сторона', 'Боль', 'PIP', 'Заметки', 'Архив'],
+      t('💉 Инъекции', '💉 Injections'),
+      [
+        t('Дата', 'Date'),
+        t('Препарат', 'Substance'),
+        t('Доза', 'Dose'),
+        t('Зона', 'Site'),
+        t('Сторона', 'Side'),
+        t('Боль', 'Pain'),
+        'PIP',
+        t('Заметки', 'Notes'),
+        t('Архив', 'Archive'),
+      ],
       withArchive(injectionEntries, injectionArchive).map(function ({ entry: e, archived }) {
         return [
           e.date,
@@ -326,13 +369,22 @@ export function buildDiariesExportHtml(data: any): string {
           String(e.painLevel ?? ''),
           String(e.pipLevel ?? ''),
           e.notes || '',
-          archived ? 'да' : 'нет',
+          archived ? t('да', 'yes') : t('нет', 'no'),
         ];
       }),
     ) +
     table(
-      '🩺 Здоровье',
-      ['Дата', 'Боль', 'Симптомы', 'Нейро', 'Акне', 'Гемат', 'Заметки', 'Архив'],
+      t('🩺 Здоровье', '🩺 Health'),
+      [
+        t('Дата', 'Date'),
+        t('Боль', 'Pain'),
+        t('Симптомы', 'Symptoms'),
+        t('Нейро', 'Neuro'),
+        t('Акне', 'Acne'),
+        t('Гемат', 'Hemato'),
+        t('Заметки', 'Notes'),
+        t('Архив', 'Archive'),
+      ],
       withArchive(healthEntries, healthArchive).map(function ({ entry: e, archived }) {
         return [
           e.date,
@@ -342,13 +394,22 @@ export function buildDiariesExportHtml(data: any): string {
           e.acne && e.acne.totalScore > 0 ? String(e.acne.totalScore) + '/12' : '',
           e.hemato && e.hemato.totalScore > 0 ? String(e.hemato.totalScore) + '/8' : '',
           e.notes || '',
-          archived ? 'да' : 'нет',
+          archived ? t('да', 'yes') : t('нет', 'no'),
         ];
       }),
     ) +
     table(
-      '🏃 Кардио',
-      ['Дата', 'Тип', 'Минуты', 'ЧСС', 'RPE', 'Статус', 'Заметки', 'Архив'],
+      t('🏃 Кардио', '🏃 Cardio'),
+      [
+        t('Дата', 'Date'),
+        t('Тип', 'Type'),
+        t('Минуты', 'Minutes'),
+        t('ЧСС', 'HR'),
+        'RPE',
+        t('Статус', 'Status'),
+        t('Заметки', 'Notes'),
+        t('Архив', 'Archive'),
+      ],
       withArchive(cardioLog, cardioArchive).map(function ({ entry: e, archived }) {
         return [
           e.date,
@@ -356,9 +417,9 @@ export function buildDiariesExportHtml(data: any): string {
           String(e.durationMin),
           e.avgHr != null ? String(e.avgHr) : '',
           e.rpe != null ? String(e.rpe) : '',
-          e.completed ? 'выполнена' : 'пропущена',
+          e.completed ? t('выполнена', 'completed') : t('пропущена', 'skipped'),
           e.notes || '',
-          archived ? 'да' : 'нет',
+          archived ? t('да', 'yes') : t('нет', 'no'),
         ];
       }),
     ) +

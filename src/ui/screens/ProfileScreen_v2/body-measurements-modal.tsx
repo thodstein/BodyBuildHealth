@@ -4,11 +4,24 @@
  * спарклайн веса за 7 дней.
  * Presets: быстрые наборы замеров (Торс/Руки/Ноги/Состав/Полный).
  */
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { colors, withAlpha } from './ui';
 import { todayIso } from './diary-helpers';
 import { getWeightLog } from '../../../engines/profile-store';
 import { toastStore } from '../../../core/toast';
+import { useProfileRefresh } from '../../../core/profile-manager';
+import { formatWeightDelta } from '../../../core/profile-units';
+import {
+  formatWeight,
+  getProfileUnits,
+  heightInputUnitLabel,
+  lengthFromDisplay,
+  lengthToDisplay,
+  weightFromDisplay,
+  weightToDisplay,
+  weightUnitLabel,
+  type ProfileUnits,
+} from './diary-units';
 import {
   DiaryModalShell,
   SectionCard,
@@ -30,52 +43,123 @@ import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 
 /* ── Модалка веса и замеров ── */
 
+type MeasureKind = 'length' | 'weight' | 'percent';
+
 const MEASURE_GROUPS: {
   title: string;
   icon: NativeIconName;
-  fields: { key: string; label: string; unit: string }[];
+  fields: { key: string; label: string; unit: string; kind: MeasureKind }[];
 }[] = [
   {
     title: 'Торс',
     icon: 'user',
     fields: [
-      { key: 'waistCm', label: 'Талия', unit: 'см' },
-      { key: 'chestCm', label: 'Грудь', unit: 'см' },
-      { key: 'hipCm', label: 'Бёдра', unit: 'см' },
-      { key: 'shoulderCm', label: 'Плечи', unit: 'см' },
-      { key: 'neckCm', label: 'Шея', unit: 'см' },
+      { key: 'waistCm', label: 'Талия', unit: 'см', kind: 'length' },
+      { key: 'chestCm', label: 'Грудь', unit: 'см', kind: 'length' },
+      { key: 'hipCm', label: 'Бёдра', unit: 'см', kind: 'length' },
+      { key: 'shoulderCm', label: 'Плечи', unit: 'см', kind: 'length' },
+      { key: 'neckCm', label: 'Шея', unit: 'см', kind: 'length' },
     ],
   },
   {
     title: 'Руки',
     icon: 'dumbbell',
     fields: [
-      { key: 'bicepLeftCm', label: 'Бицепс L', unit: 'см' },
-      { key: 'bicepRightCm', label: 'Бицепс R', unit: 'см' },
-      { key: 'forearmLeftCm', label: 'Предплечье L', unit: 'см' },
-      { key: 'forearmRightCm', label: 'Предплечье R', unit: 'см' },
+      { key: 'bicepLeftCm', label: 'Бицепс L', unit: 'см', kind: 'length' },
+      { key: 'bicepRightCm', label: 'Бицепс R', unit: 'см', kind: 'length' },
+      { key: 'forearmLeftCm', label: 'Предплечье L', unit: 'см', kind: 'length' },
+      { key: 'forearmRightCm', label: 'Предплечье R', unit: 'см', kind: 'length' },
     ],
   },
   {
     title: 'Ноги',
     icon: 'move',
     fields: [
-      { key: 'thighLeftCm', label: 'Бедро L', unit: 'см' },
-      { key: 'thighRightCm', label: 'Бедро R', unit: 'см' },
-      { key: 'calfLeftCm', label: 'Икра L', unit: 'см' },
-      { key: 'calfRightCm', label: 'Икра R', unit: 'см' },
+      { key: 'thighLeftCm', label: 'Бедро L', unit: 'см', kind: 'length' },
+      { key: 'thighRightCm', label: 'Бедро R', unit: 'см', kind: 'length' },
+      { key: 'calfLeftCm', label: 'Икра L', unit: 'см', kind: 'length' },
+      { key: 'calfRightCm', label: 'Икра R', unit: 'см', kind: 'length' },
     ],
   },
   {
     title: 'Состав тела',
     icon: 'layers',
     fields: [
-      { key: 'bodyFat', label: 'Жир', unit: '%' },
-      { key: 'muscleMass', label: 'Мышцы', unit: 'кг' },
-      { key: 'waterMass', label: 'Вода', unit: '%' },
+      { key: 'bodyFat', label: 'Жир', unit: '%', kind: 'percent' },
+      { key: 'muscleMass', label: 'Мышцы', unit: 'кг', kind: 'weight' },
+      { key: 'waterMass', label: 'Вода', unit: '%', kind: 'percent' },
     ],
   },
 ];
+
+/** Вид величины по ключу поля черновика (вес/длина конвертируются, % — нет). */
+const FIELD_KINDS: Record<string, MeasureKind> = { weight: 'weight' };
+for (const group of MEASURE_GROUPS) {
+  for (const f of group.fields) FIELD_KINDS[f.key] = f.kind;
+}
+
+const isImperial = (units: ProfileUnits): boolean => units === 'imperial';
+
+/** Канонический кг → строка ввода в единицах профиля (метрика — как раньше, без изменений). */
+const weightInputFromCanonical = (kg: number, units: ProfileUnits): string => {
+  if (!Number.isFinite(kg)) return '';
+  return isImperial(units) ? String(weightToDisplay(kg, units)) : String(kg);
+};
+
+/** Канонические см → строка ввода в единицах профиля. */
+const lengthInputFromCanonical = (cm: number, units: ProfileUnits): string => {
+  if (!Number.isFinite(cm)) return '';
+  return isImperial(units) ? String(lengthToDisplay(cm, units)) : String(cm);
+};
+
+/** Введённый вес (кг или lb) → канонические кг (в метрике — ровно Number, как раньше). */
+const weightFromInput = (raw: string | undefined, units: ProfileUnits): number => {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return n;
+  return isImperial(units) ? weightFromDisplay(n, units) : n;
+};
+
+/** Введённая длина (см или дюймы) → канонические см. */
+const lengthFromInput = (raw: string | undefined, units: ProfileUnits): number => {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return n;
+  return isImperial(units) ? lengthFromDisplay(n, units) : n;
+};
+
+const measureUnitLabel = (f: { kind: MeasureKind; unit: string }, units: ProfileUnits): string => {
+  if (f.kind === 'length') return heightInputUnitLabel(units);
+  if (f.kind === 'weight') return weightUnitLabel(units);
+  return f.unit;
+};
+
+/** Каноническое значение поля прошлой записи → строка ввода в текущих единицах. */
+const measureDisplayInput = (key: string, value: number, units: ProfileUnits): string => {
+  const kind = FIELD_KINDS[key];
+  if (kind === 'length') return lengthInputFromCanonical(value, units);
+  if (kind === 'weight') return weightInputFromCanonical(value, units);
+  return String(value);
+};
+
+/** Пересчитать строки черновика при смене единиц профиля (метрика ↔ империал). */
+const convertDraftValues = (
+  values: Record<string, string>,
+  from: ProfileUnits,
+  to: ProfileUnits,
+): Record<string, string> => {
+  if (from === to) return values;
+  const next: Record<string, string> = { ...values };
+  for (const [key, raw] of Object.entries(values)) {
+    if (!raw) continue;
+    if (!Number.isFinite(Number(raw))) continue;
+    const kind = FIELD_KINDS[key];
+    if (kind === 'length') {
+      next[key] = lengthInputFromCanonical(lengthFromInput(raw, from), to);
+    } else if (kind === 'weight') {
+      next[key] = weightInputFromCanonical(weightFromInput(raw, from), to);
+    }
+  }
+  return next;
+};
 
 /* ── Пресеты замеров: быстрые наборы полей ── */
 const MEASURE_PRESETS: { id: string; label: string; icon: NativeIconName; fields: string[] }[] = [
@@ -98,6 +182,29 @@ interface WeightDraft {
   notes: string;
   photos: string[];
   timeOfDay?: 'morning' | 'evening';
+  /** Единицы, в которых записаны строки values; отсутствие = legacy-черновик в метрике. */
+  units?: ProfileUnits;
+}
+
+/**
+ * Синхронизирует черновик с единицами профиля: initial/legacy-черновик хранит
+ * канонические кг/см (units: 'metric'), при империале пересчитывает строки в lb/дюймы
+ * один раз (и обратно при смене настройки), не трогая ввод пользователя в тех же единицах.
+ */
+function useDraftUnitsSync(
+  draft: WeightDraft,
+  setDraft: React.Dispatch<React.SetStateAction<WeightDraft>>,
+  units: ProfileUnits,
+): void {
+  useLayoutEffect(() => {
+    const from = draft.units ?? 'metric';
+    if (from === units) return;
+    setDraft((p) => {
+      const prev = p.units ?? 'metric';
+      if (prev === units) return p;
+      return { ...p, values: convertDraftValues(p.values, prev, units), units };
+    });
+  }, [units, draft.units, setDraft]);
 }
 
 export const AddBodyMeasurementsModal: React.FC<{
@@ -131,9 +238,13 @@ export const AddBodyMeasurementsModal: React.FC<{
       notes: '',
       photos: [],
       timeOfDay: 'morning',
+      units: 'metric',
     };
   };
   const [draft, setDraft, resetDraft] = useDiaryDraft<WeightDraft>('he_draft_weight', initial);
+  useProfileRefresh();
+  const units = getProfileUnits();
+  useDraftUnitsSync(draft, setDraft, units);
   const [activePreset, setActivePreset] = useState<string>('full');
   const MAX_PHOTOS = 5;
   const MAX_SIZE_MB = 2;
@@ -159,10 +270,17 @@ export const AddBodyMeasurementsModal: React.FC<{
     }
   }, [open]);
 
-  const weightNum = Number(draft.values.weight);
+  const weightEntered = Number(draft.values.weight);
+  const weightCanonical = weightFromInput(draft.values.weight, units);
   const prevWeight = typeof prev?.weight === 'number' ? prev.weight : null;
-  const weightDelta = Number.isFinite(weightNum) && prevWeight !== null ? weightNum - prevWeight : null;
-  const weightInvalid = draft.values.weight === '' || !Number.isFinite(weightNum) || weightNum <= 0;
+  const weightDelta = Number.isFinite(weightCanonical) && prevWeight !== null ? weightCanonical - prevWeight : null;
+  const weightInvalid = draft.values.weight === '' || !Number.isFinite(weightEntered) || weightEntered <= 0;
+  const weightDeltaLabel =
+    weightDelta === null
+      ? undefined
+      : units === 'metric'
+        ? `${weightDelta >= 0 ? '+' : ''}${weightDelta.toFixed(1)} кг`
+        : formatWeightDelta(weightDelta, units);
 
   const allMeasureFields = MEASURE_GROUPS.flatMap((g) => g.fields);
   const filledMeasures = allMeasureFields.filter((f) => {
@@ -192,7 +310,7 @@ export const AddBodyMeasurementsModal: React.FC<{
     setDraft((p) => ({ ...p, photos: p.photos.filter((_, i) => i !== index) }));
   };
 
-  const setValue = (key: string, v: string) => setDraft((p) => ({ ...p, values: { ...p.values, [key]: v } }));
+  const setValue = (key: string, v: string) => setDraft((p) => ({ ...p, values: { ...p.values, [key]: v }, units }));
 
   const fillFromLast = () => {
     if (!prev) return;
@@ -200,11 +318,11 @@ export const AddBodyMeasurementsModal: React.FC<{
     for (const group of MEASURE_GROUPS) {
       for (const f of group.fields) {
         const v = prev[f.key];
-        if (typeof v === 'number') values[f.key] = String(v);
+        if (typeof v === 'number') values[f.key] = measureDisplayInput(f.key, v, units);
       }
     }
-    if (typeof prev.weight === 'number') values.weight = String(prev.weight);
-    setDraft((p) => ({ ...p, values: { ...values } }));
+    if (typeof prev.weight === 'number') values.weight = weightInputFromCanonical(prev.weight, units);
+    setDraft((p) => ({ ...p, values: { ...values }, units }));
   };
 
   const save = () => {
@@ -218,11 +336,15 @@ export const AddBodyMeasurementsModal: React.FC<{
     for (const group of MEASURE_GROUPS) {
       for (const f of group.fields) {
         const v = draft.values[f.key];
+        if (!v) continue;
         const n = Number(v);
-        if (v !== undefined && v !== '' && Number.isFinite(n)) entry[f.key] = n;
+        if (!Number.isFinite(n)) continue;
+        if (f.kind === 'length') entry[f.key] = lengthFromInput(v, units);
+        else if (f.kind === 'weight') entry[f.key] = weightFromInput(v, units);
+        else entry[f.key] = n;
       }
     }
-    entry.weight = weightNum;
+    entry.weight = weightFromInput(draft.values.weight, units);
     commitModalSave(onSave, entry, () => {
       resetDraft();
       onClose();
@@ -337,7 +459,7 @@ export const AddBodyMeasurementsModal: React.FC<{
         <FormBanner tone="warning">
           Запись за {existing.date} уже есть:{' '}
           {typeof (existing as Record<string, unknown>).weight === 'number'
-            ? `${(existing as Record<string, unknown>).weight} кг`
+            ? formatWeight((existing as Record<string, unknown>).weight as number, units)
             : 'замеры'}{' '}
           — при сохранении будет заменена
         </FormBanner>
@@ -353,17 +475,18 @@ export const AddBodyMeasurementsModal: React.FC<{
         icon={<NativeIcon name="kettlebell" size={16} />}
         title="Вес"
         color={colors.primary}
-        badge={weightDelta !== null ? `${weightDelta >= 0 ? '+' : ''}${weightDelta.toFixed(1)} кг` : undefined}
+        badge={weightDeltaLabel}
       >
         <StepperInput
           value={draft.values.weight || ''}
           onChange={(v) => setValue('weight', v)}
           step={0.1}
-          min={20}
-          max={400}
-          unit="кг"
+          min={weightToDisplay(20, units)}
+          max={weightToDisplay(400, units)}
+          unit={weightUnitLabel(units)}
           large
           invalid={weightInvalid}
+          ariaLabel={`Вес, ${weightUnitLabel(units)}`}
         />
         {prevWeight !== null && (
           <div
@@ -375,7 +498,7 @@ export const AddBodyMeasurementsModal: React.FC<{
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            Прошлый вес: {prevWeight} кг · {prev && prev.date ? String(prev.date) : ''}
+            Прошлый вес: {formatWeight(prevWeight, units)} · {prev && prev.date ? String(prev.date) : ''}
           </div>
         )}
       </SectionCard>
@@ -403,8 +526,8 @@ export const AddBodyMeasurementsModal: React.FC<{
                       type="number"
                       min={0}
                       step={0.1}
-                      unit={f.unit}
-                      hint={prevVal !== null ? `было ${prevVal}` : undefined}
+                      unit={measureUnitLabel(f, units)}
+                      hint={prevVal !== null ? `было ${measureDisplayInput(f.key, prevVal, units)}` : undefined}
                     />
                   </div>
                 );
@@ -520,9 +643,13 @@ export const AddWeightModal: React.FC<{
       notes: '',
       photos: [],
       timeOfDay: 'morning',
+      units: 'metric',
     };
   };
   const [draft, setDraft, resetDraft] = useDiaryDraft<WeightDraft>('he_draft_weight_quick', initial);
+  useProfileRefresh();
+  const units = getProfileUnits();
+  useDraftUnitsSync(draft, setDraft, units);
 
   const prev = useMemo(() => {
     try {
@@ -535,14 +662,28 @@ export const AddWeightModal: React.FC<{
     }
   }, [open]);
 
-  const weightNum = Number(draft.values.weight);
+  const weightEntered = Number(draft.values.weight);
+  const weightCanonical = weightFromInput(draft.values.weight, units);
   const prevWeight = typeof prev?.weight === 'number' ? prev.weight : null;
-  const weightDelta = Number.isFinite(weightNum) && prevWeight !== null ? weightNum - prevWeight : null;
-  const weightInvalid = draft.values.weight === '' || !Number.isFinite(weightNum) || weightNum <= 0;
+  const weightDelta = Number.isFinite(weightCanonical) && prevWeight !== null ? weightCanonical - prevWeight : null;
+  const weightInvalid = draft.values.weight === '' || !Number.isFinite(weightEntered) || weightEntered <= 0;
+  const weightDeltaText =
+    weightDelta === null
+      ? ''
+      : `${
+          units === 'metric'
+            ? `${weightDelta > 0 ? '+' : ''}${weightDelta.toFixed(1)} кг`
+            : formatWeightDelta(weightDelta, units)
+        } от прошлого замера`;
 
   const handleSave = () => {
     if (weightInvalid) return;
-    const entry = { date: draft.date, weight: weightNum, notes: draft.notes, timeOfDay: draft.timeOfDay };
+    const entry = {
+      date: draft.date,
+      weight: weightFromInput(draft.values.weight, units),
+      notes: draft.notes,
+      timeOfDay: draft.timeOfDay,
+    };
     commitModalSave(onSave, entry, () => {
       resetDraft();
       onClose();
@@ -613,13 +754,14 @@ export const AddWeightModal: React.FC<{
       </div>
 
       <TextField
-        label="Вес (кг)"
+        label={`Вес (${weightUnitLabel(units)})`}
         value={draft.values.weight}
-        onChange={(v) => setDraft((p) => ({ ...p, values: { ...p.values, weight: v } }))}
+        onChange={(v) => setDraft((p) => ({ ...p, values: { ...p.values, weight: v }, units }))}
         type="number"
         step={0.1}
-        min={1}
-        placeholder="80"
+        min={weightToDisplay(1, units)}
+        placeholder={String(weightToDisplay(80, units))}
+        invalid={weightInvalid}
       />
 
       {weightInvalid && <FormBanner tone="error">Вес обязателен — введите число больше 0</FormBanner>}
@@ -632,8 +774,7 @@ export const AddWeightModal: React.FC<{
             color: weightDelta > 0 ? '#ef4444' : weightDelta < 0 ? colors.primary : '#ffffff',
           }}
         >
-          {weightDelta > 0 ? '+' : ''}
-          {weightDelta.toFixed(1)} кг от прошлого замера
+          {weightDeltaText}
         </div>
       )}
 

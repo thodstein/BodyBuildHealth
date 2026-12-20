@@ -339,13 +339,24 @@ interface CoachShareModule {
  * SheetJS/записи — резервный HTML-XLS (.xls) через saveTextFileApk.
  * Возвращает честную подпись для role=status (никакого «сохранено» при отказе).
  */
+const SHARE_OUTCOME_EN: Record<string, string> = {
+  saved: '💾 Saved',
+  shared: '📤 Shared',
+  copied: '📋 Copied',
+  failed: '⚠ Failed',
+};
+
 export async function saveCoachReportXlsx(
   report: CoachReport,
   weights: readonly { date: string; kg: number }[],
   text: string,
   fileBase: string,
   shareMod: CoachShareModule,
+  locale: 'ru' | 'en' = 'ru',
 ): Promise<string> {
+  const en = locale === 'en';
+  const label = (o: Parameters<CoachShareModule['shareOutcomeLabel']>[0]) =>
+    en ? (SHARE_OUTCOME_EN[String(o)] ?? String(o)) : shareMod.shareOutcomeLabel(o);
   try {
     if (typeof Blob !== 'undefined') {
       const buffer = await buildCoachReportXlsxBuffer(report, weights, text);
@@ -353,7 +364,7 @@ export async function saveCoachReportXlsx(
         `${fileBase}.xlsx`,
         new Blob([buffer as any], { type: COACH_REPORT_XLSX_MIME }),
       );
-      if (res !== 'failed') return shareMod.shareOutcomeLabel(res);
+      if (res !== 'failed') return label(res);
     }
   } catch {
     /* ниже — честный резервный HTML-XLS */
@@ -363,12 +374,16 @@ export async function saveCoachReportXlsx(
     const htmlXls = buildCoachReportXlsHtml(report, weights, text);
     const fallback = await shareMod.saveTextFileApk(fallbackName, htmlXls, 'application/vnd.ms-excel;charset=utf-8');
     if (fallback !== 'failed') {
-      return `${shareMod.shareOutcomeLabel(fallback)} · XLSX не собран — сохранена резервная HTML-таблица ${fallbackName} для Excel`;
+      return en
+        ? `${label(fallback)} · XLSX not built — saved fallback HTML table ${fallbackName} for Excel`
+        : `${label(fallback)} · XLSX не собран — сохранена резервная HTML-таблица ${fallbackName} для Excel`;
     }
   } catch {
     /* оба пути не сохранились */
   }
-  return `${shareMod.shareOutcomeLabel('failed')} · Не удалось сохранить XLSX и резервный XLS (${fallbackName})`;
+  return en
+    ? `${label('failed')} · Could not save XLSX or fallback XLS (${fallbackName})`
+    : `${label('failed')} · Не удалось сохранить XLSX и резервный XLS (${fallbackName})`;
 }
 
 const shortRu = (iso: string): string => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
@@ -561,8 +576,8 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
     });
   }, [athlete, period, sessions, weights, coachLog, notes, adherenceLine, today]);
 
-  const text = useMemo(() => (report ? buildCoachReportText(report) : ''), [report]);
-  const html = useMemo(() => (report ? buildCoachReportHtml(report) : ''), [report]);
+  const text = useMemo(() => (report ? buildCoachReportText(report, { locale }) : ''), [report, locale]);
+  const html = useMemo(() => (report ? buildCoachReportHtml(report, { locale }) : ''), [report, locale]);
   const fileBase = `${athlete.name.replace(/[^\p{L}\p{N}_-]+/gu, '_')}_${period?.from ?? today}_${period?.to ?? today}`;
   const printLabel = L(isNativeApp() ? 'Печать / HTML' : 'Печать / PDF');
   /** Шаг листания периода: неделя/30/90 дней — тот же якорь, что и у пресета. */
@@ -581,24 +596,26 @@ export function CoachReportSheet({ athlete, spaceId, notes, coachLog, adherenceL
     setOutcome(null);
     try {
       const mod = await import('../../../core/apk-share');
+      const outLabel = (o: Parameters<typeof mod.shareOutcomeLabel>[0]) =>
+        locale === 'en' ? (SHARE_OUTCOME_EN[String(o)] ?? String(o)) : mod.shareOutcomeLabel(o);
       if (action === 'print') {
         const res = await mod.printHtmlApk(html, `${fileBase}.html`, text);
-        setOutcome(mod.shareOutcomeLabel(res));
+        setOutcome(outLabel(res));
       } else if (action === 'save') {
         const res = await mod.saveTextFileApk(`${fileBase}.html`, html, 'text/html;charset=utf-8');
-        setOutcome(mod.shareOutcomeLabel(res));
+        setOutcome(outLabel(res));
       } else if (action === 'csv') {
         const res = await mod.saveTextFileApk(
           `${fileBase}.csv`,
-          buildCoachReportCsv(report),
+          buildCoachReportCsv(report, { locale }),
           'text/csv;charset=utf-8;',
         );
-        setOutcome(mod.shareOutcomeLabel(res));
+        setOutcome(outLabel(res));
       } else if (action === 'xlsx') {
-        setOutcome(await saveCoachReportXlsx(report, weights, text, fileBase, mod));
+        setOutcome(await saveCoachReportXlsx(report, weights, text, fileBase, mod, locale));
       } else {
         const res = await mod.copyOrShareText(text, pick(locale, `Отчёт: ${athlete.name}`, `Report: ${athlete.name}`));
-        setOutcome(mod.shareOutcomeLabel(res));
+        setOutcome(outLabel(res));
       }
     } catch {
       setOutcome(

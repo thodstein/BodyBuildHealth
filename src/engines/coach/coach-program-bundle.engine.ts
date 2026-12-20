@@ -71,6 +71,26 @@ export const PROGRAM_KEY_LABELS: Record<ProgramKey, string> = {
   he_armlift_annual_sync_v1: 'Годовой план армлифтинга',
 };
 
+export const PROGRAM_KEY_LABELS_EN: Record<ProgramKey, string> = {
+  [MANUAL_STORAGE_KEYS.PL_MACRO]: 'Powerlifting macrocycle',
+  [MANUAL_STORAGE_KEYS.BB_MACRO]: 'Bodybuilding macrocycle',
+  [MANUAL_STORAGE_KEYS.MACROCYCLE_DESIGNS]: 'Saved macrocycles',
+  [MANUAL_STORAGE_KEYS.USER_PROGRAMS]: 'Ready programs',
+  [MANUAL_STORAGE_KEYS.PROGRAM_FAV]: 'Favorite programs',
+  [MANUAL_STORAGE_KEYS.CYCLE_FAV]: 'Favorite cycles',
+  [MANUAL_STORAGE_KEYS.PL_RUNTIME]: 'Current block',
+  [MANUAL_STORAGE_KEYS.ANNUAL_TRAINING_PLAN]: 'Annual plan',
+  [MANUAL_STORAGE_KEYS.TRAINING_GOALS]: 'Training goals',
+  he_strength_sport_plan_v1: 'Current TA/strong plan',
+  he_strength_sport_plans_v1: 'TA/strong plan history',
+  he_strength_annual_v1: 'TA/strong annual plan',
+  he_ss_season_plan_v1: 'TA/strong season plan',
+  he_arm_plan_saved: 'Current armwrestling plan',
+  he_arm_last_plan: 'Last armwrestling plan',
+  he_arm_plan_variants: 'Armwrestling plan variants',
+  he_armlift_annual_sync_v1: 'Armlifting annual plan',
+};
+
 export interface CoachProgramBundle {
   app: 'bodybuildhealth';
   kind: typeof PROGRAM_BUNDLE_KIND;
@@ -173,14 +193,15 @@ export interface ProgramBundleSummary {
   parts: string[];
 }
 
-export function describeProgramBundle(bundle: CoachProgramBundle): ProgramBundleSummary {
+export function describeProgramBundle(bundle: CoachProgramBundle, locale: 'ru' | 'en' = 'ru'): ProgramBundleSummary {
   const present = PROGRAM_KEYS.filter((k) => typeof bundle.keys[k] === 'string' && bundle.keys[k]);
   let chars = 0;
   for (const k of present) chars += (bundle.keys[k] ?? '').length;
+  const labels = locale === 'en' ? PROGRAM_KEY_LABELS_EN : PROGRAM_KEY_LABELS;
   return {
     keys: present.length,
     chars,
-    parts: present.map((k) => PROGRAM_KEY_LABELS[k]),
+    parts: present.map((k) => labels[k]),
   };
 }
 
