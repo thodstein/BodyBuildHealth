@@ -1,6 +1,5 @@
 package com.healthengine.app.widgets;
 
-import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -17,12 +16,16 @@ import org.json.JSONObject;
 /**
  * Homescreen-виджет «Таймер»: автономный таймер отдыха.
  * Работает БЕЗ открытия приложения: пресеты, старт/пауза, сброс.
- * Тики — через AlarmManager (ELAPSED_REALTIME), состояние — в WidgetStore.
+ *
+ * Обратный отсчёт рисует системный {@code Chronometer} (setChronometer +
+ * setChronometerCountDown): секундные AlarmManager-тики и broadcast ACTION_TICK
+ * больше не нужны — состояние в WidgetStore обновляется только командами и
+ * синком JS. Для паузы/остановки Chronometer получает base = now + remaining
+ * и started=false, поэтому показывает замерший остаток.
  */
 public class TimerWidgetProvider extends AppWidgetProvider {
 
     public static final String ACTION_CMD = "com.healthengine.app.action.TIMER_CMD";
-    public static final String ACTION_TICK = "com.healthengine.app.action.TIMER_TICK";
     public static final String EXTRA_CMD = "cmd";
     public static final String EXTRA_SECONDS = "seconds";
 
@@ -40,11 +43,8 @@ public class TimerWidgetProvider extends AppWidgetProvider {
         super.onReceive(context, intent);
         try {
             if (intent == null || intent.getAction() == null) return;
-            String action = intent.getAction();
-            if (ACTION_CMD.equals(action)) {
+            if (ACTION_CMD.equals(intent.getAction())) {
                 handleCmd(context, intent);
-            } else if (ACTION_TICK.equals(action)) {
-                handleTick(context);
             }
         } catch (Exception ignored) {}
     }
@@ -57,7 +57,10 @@ public class TimerWidgetProvider extends AppWidgetProvider {
         try {
             boolean running = st.optBoolean("running", false);
             int duration = st.optInt("durationSec", 90);
+            if (duration <= 0) duration = 90;
+            if (duration > 3600) duration = 3600;
             int remaining = st.optInt("remainingSec", duration);
+            long endAt = st.optLong("endAt", 0L);
             if (CMD_PRESET.equals(cmd)) {
                 int seconds = intent.getIntExtra(EXTRA_SECONDS, 0);
                 if (seconds <= 0) return;
@@ -67,82 +70,39 @@ public class TimerWidgetProvider extends AppWidgetProvider {
                 st.put("running", true);
                 st.put("endAt", now + seconds * 1000L);
                 WidgetStore.putTimer(context, st);
-                scheduleTick(context);
             } else if (CMD_TOGGLE.equals(cmd)) {
                 if (running) {
-                    long endAt = st.optLong("endAt", now);
-                    int rem = (int) Math.max(0, (endAt - now) / 1000L);
-                    st.put("remainingSec", rem);
-                    st.put("running", false);
-                    WidgetStore.putTimer(context, st);
-                    cancelTick(context);
+                    int rem = endAt > 0 ? (int) Math.max(0, (endAt - now) / 1000L) : remaining;
+                    if (rem > 0) {
+                        st.put("remainingSec", rem);
+                        st.put("running", false);
+                        st.put("endAt", 0L);
+                        WidgetStore.putTimer(context, st);
+                    } else {
+                        // Отсчёт уже дошёл до нуля: тап запускает новый круг.
+                        int dur = duration > 0 ? duration : 90;
+                        st.put("remainingSec", dur);
+                        st.put("running", true);
+                        st.put("endAt", now + dur * 1000L);
+                        WidgetStore.putTimer(context, st);
+                    }
                 } else {
-                    if (remaining <= 0) remaining = duration;
-                    st.put("remainingSec", remaining);
+                    int rem = remaining;
+                    if (rem <= 0) rem = duration;
+                    if (rem <= 0) rem = 90;
+                    st.put("remainingSec", rem);
                     st.put("running", true);
-                    st.put("endAt", now + remaining * 1000L);
+                    st.put("endAt", now + rem * 1000L);
                     WidgetStore.putTimer(context, st);
-                    scheduleTick(context);
                 }
             } else if (CMD_RESET.equals(cmd)) {
                 st.put("remainingSec", duration);
                 st.put("running", false);
+                st.put("endAt", 0L);
                 WidgetStore.putTimer(context, st);
-                cancelTick(context);
             }
         } catch (Exception ignored) {}
         updateAll(context);
-    }
-
-    static void handleTick(Context context) {
-        JSONObject st = WidgetStore.getTimer(context);
-        if (!st.optBoolean("running", false)) return;
-        long now = SystemClock.elapsedRealtime();
-        long endAt = st.optLong("endAt", now);
-        int remaining = (int) Math.max(0, (endAt - now) / 1000L);
-        try {
-            st.put("remainingSec", remaining);
-            if (remaining <= 0) {
-                st.put("running", false);
-                WidgetStore.putTimer(context, st);
-                cancelTick(context);
-            } else {
-                WidgetStore.putTimer(context, st);
-                scheduleTick(context);
-            }
-        } catch (Exception ignored) {}
-        updateAll(context);
-    }
-
-    public static void scheduleTick(Context context) {
-        try {
-            AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-            if (am == null) return;
-            PendingIntent pi = tickIntent(context);
-            long at = SystemClock.elapsedRealtime() + 1000L;
-            try {
-                am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi);
-            } catch (SecurityException se) {
-                try {
-                    am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi);
-                } catch (Exception ignored) {}
-            }
-        } catch (Exception ignored) {}
-    }
-
-    public static void cancelTick(Context context) {
-        try {
-            AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-            if (am == null) return;
-            am.cancel(tickIntent(context));
-        } catch (Exception ignored) {}
-    }
-
-    static PendingIntent tickIntent(Context context) {
-        Intent i = new Intent(context, TimerWidgetProvider.class);
-        i.setAction(ACTION_TICK);
-        return PendingIntent.getBroadcast(context, 90, i,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     static PendingIntent cmdIntent(Context context, String cmd, int seconds, int code) {
@@ -169,28 +129,41 @@ public class TimerWidgetProvider extends AppWidgetProvider {
         RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_timer);
         JSONObject st = WidgetStore.getTimer(context);
         boolean running = st.optBoolean("running", false);
-        int remaining = st.optInt("remainingSec", st.optInt("durationSec", 90));
-        int duration = st.optInt("durationSec", 90);
+        int duration = Math.max(1, st.optInt("durationSec", 90));
+        int remaining = st.optInt("remainingSec", duration);
+        long nowElapsed = SystemClock.elapsedRealtime();
+        long endAt = st.optLong("endAt", 0L);
         if (running) {
-            long now = SystemClock.elapsedRealtime();
-            long endAt = st.optLong("endAt", now);
-            remaining = (int) Math.max(0, (endAt - now) / 1000L);
+            remaining = endAt > 0
+                    ? (int) Math.max(0, (endAt - nowElapsed) / 1000L)
+                    : remaining;
         }
-        int m = remaining / 60;
-        int s = remaining % 60;
-        String time = (m < 10 ? "0" + m : String.valueOf(m)) + ":" + (s < 10 ? "0" + s : String.valueOf(s));
-        if (!running && remaining == 0) {
-            v.setTextViewText(R.id.w_timer_time, "Готово!");
-            v.setTextViewText(R.id.w_timer_state, "нажмите сброс");
-        } else {
-            v.setTextViewText(R.id.w_timer_time, time);
-            v.setTextViewText(R.id.w_timer_state, running ? "идёт…" : "пауза");
+        boolean active = running && remaining > 0;
+        boolean done = !active && remaining <= 0;
+
+        String state = active ? "идёт…" : (done ? "готово · нажмите сброс" : "пауза");
+        v.setTextViewText(R.id.w_timer_state, state);
+
+        // Системный Chronometer: обратный отсчёт без наших секундных будильников.
+        // На паузе/нуле base=now+remaining и started=false → замерший остаток.
+        try {
+            long base = nowElapsed + Math.max(0, remaining) * 1000L;
+            v.setChronometerCountDown(R.id.w_timer_time, true);
+            v.setChronometer(R.id.w_timer_time, base, null, active);
+        } catch (Throwable t) {
+            try {
+                int m = Math.max(0, remaining) / 60;
+                int s = Math.max(0, remaining) % 60;
+                String time = (m < 10 ? "0" + m : String.valueOf(m))
+                        + ":" + (s < 10 ? "0" + s : String.valueOf(s));
+                v.setString(R.id.w_timer_time, "setText", time);
+            } catch (Exception ignored) {}
         }
         try {
             int max = Math.max(1, duration);
             v.setProgressBar(R.id.w_timer_bar, max, Math.max(0, Math.min(max, remaining)), false);
         } catch (Exception ignored) {}
-        v.setTextViewText(R.id.w_timer_toggle, running ? "Пауза" : "Старт");
+        v.setTextViewText(R.id.w_timer_toggle, active ? "Пауза" : "Старт");
 
         v.setOnClickPendingIntent(R.id.w_timer_p30, cmdIntent(context, CMD_PRESET, 30, 91));
         v.setOnClickPendingIntent(R.id.w_timer_p60, cmdIntent(context, CMD_PRESET, 60, 92));

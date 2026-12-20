@@ -152,6 +152,14 @@ export interface PersistedRestClock {
   running: boolean;
   savedAt: number;
   date: string;
+  /** Источник длительности отдыха для UI/виджета: план/пресет/свой/упражнение. */
+  sourceKind?: 'plan' | 'preset' | 'custom' | 'exercise';
+  /** Готовая подпись источника («План · 120 с»). */
+  sourceLabel?: string;
+  /** Режим отображения отдыха. */
+  timerMode?: 'timer' | 'stopwatch';
+  /** Момент старта секундомера (ms epoch); только для timerMode='stopwatch'. */
+  countUpStartedAt?: number;
 }
 
 function cleanSec(value: unknown): number {
@@ -170,6 +178,7 @@ export function readRestClock(sessionId?: string | null): PersistedRestClock | n
     if (!parsed || parsed.sessionId !== sessionId) return null;
     const endAt = Number(parsed.endAt);
     const savedAt = Number(parsed.savedAt);
+    const countUpStartedAt = Number(parsed.countUpStartedAt);
     return {
       sessionId: String(parsed.sessionId),
       endAt: Number.isFinite(endAt) && endAt > 0 ? endAt : 0,
@@ -180,6 +189,16 @@ export function readRestClock(sessionId?: string | null): PersistedRestClock | n
       running: parsed.running === true,
       savedAt: Number.isFinite(savedAt) && savedAt > 0 ? savedAt : 0,
       date: isIsoDate(parsed.date) ? String(parsed.date) : '',
+      sourceKind:
+        parsed.sourceKind === 'plan' ||
+        parsed.sourceKind === 'preset' ||
+        parsed.sourceKind === 'custom' ||
+        parsed.sourceKind === 'exercise'
+          ? parsed.sourceKind
+          : undefined,
+      sourceLabel: typeof parsed.sourceLabel === 'string' ? parsed.sourceLabel.slice(0, 60) : undefined,
+      timerMode: parsed.timerMode === 'stopwatch' ? 'stopwatch' : parsed.timerMode === 'timer' ? 'timer' : undefined,
+      countUpStartedAt: Number.isFinite(countUpStartedAt) && countUpStartedAt > 0 ? countUpStartedAt : undefined,
     };
   } catch {
     return null;
@@ -196,12 +215,17 @@ export function writeRestClock(input: {
   running?: boolean;
   date?: string;
   now?: number;
+  sourceKind?: 'plan' | 'preset' | 'custom' | 'exercise';
+  sourceLabel?: string;
+  timerMode?: 'timer' | 'stopwatch';
+  countUpStartedAt?: number;
 }): boolean {
   if (!input?.sessionId) return false;
   const store = storage();
   if (!store) return false;
   try {
     const endAt = Number(input.endAt);
+    const countUpStartedAt = Number(input.countUpStartedAt);
     const payload: PersistedRestClock = {
       sessionId: String(input.sessionId),
       endAt: Number.isFinite(endAt) && endAt > 0 ? Math.round(endAt) : 0,
@@ -212,6 +236,11 @@ export function writeRestClock(input: {
       running: input.running === true,
       savedAt: Number(input.now) || Date.now(),
       date: isIsoDate(input.date) ? String(input.date) : '',
+      sourceKind: input.sourceKind,
+      sourceLabel: typeof input.sourceLabel === 'string' ? input.sourceLabel.slice(0, 60) : undefined,
+      timerMode: input.timerMode === 'stopwatch' ? 'stopwatch' : input.timerMode === 'timer' ? 'timer' : undefined,
+      countUpStartedAt:
+        Number.isFinite(countUpStartedAt) && countUpStartedAt > 0 ? Math.round(countUpStartedAt) : undefined,
     };
     store.setItem(REST_CLOCK_KEY, JSON.stringify(payload));
     return true;

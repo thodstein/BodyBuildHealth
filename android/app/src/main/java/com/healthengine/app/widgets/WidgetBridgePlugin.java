@@ -17,6 +17,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.healthengine.app.MainActivity;
+import com.healthengine.app.WorkoutTileService;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -138,6 +139,12 @@ public class WidgetBridgePlugin extends Plugin {
             obj.put("targetCarbs", call.getInt("targetCarbs", 0));
             obj.put("waterMl", call.getInt("waterMl", 0));
             obj.put("waterTargetMl", call.getInt("waterTargetMl", 0));
+            // Версия контракта и время сборки снапшота: JS шлёт v=2 и свой
+            // updatedAt; старый мост без них получает разумные значения по умолчанию.
+            int snapshotVersion = 1;
+            Object versionRaw = call.getData() == null ? null : call.getData().opt("v");
+            if (versionRaw instanceof Number) snapshotVersion = Math.max(1, ((Number) versionRaw).intValue());
+            obj.put("v", snapshotVersion);
             // Агрегаты за день/неделю/месяц: считает JS (collectNutrition), виджет
             // только переключает период. Ключи жёстко нормализуем — RemoteViews
             // читает их напрямую, мусор из моста ему нельзя.
@@ -215,6 +222,39 @@ public class WidgetBridgePlugin extends Plugin {
                 }
                 if (cleanQuick.length() > 0) obj.put("quick", cleanQuick);
             }
+            // Умные чипы v2: до 12, с группой/приёмом; мусор и пустые имена
+            // отбрасываем — RemoteViews читает поля напрямую.
+            JSArray quickGroupsRaw = call.getArray("quickGroups");
+            if (quickGroupsRaw != null) {
+                JSONArray quickGroups = new JSONArray(quickGroupsRaw.toString());
+                JSONArray cleanGroups = new JSONArray();
+                for (int i = 0; i < quickGroups.length() && cleanGroups.length() < 12; i++) {
+                    JSONObject f = quickGroups.optJSONObject(i);
+                    if (f == null) continue;
+                    String name = f.optString("name", "").trim();
+                    if (name.isEmpty()) continue;
+                    JSONObject cg = new JSONObject();
+                    cg.put("name", clip(name, 28));
+                    cg.put("kcal", clampInt(f.optInt("kcal", 0)));
+                    cg.put("p", clampInt(f.optInt("p", 0)));
+                    cg.put("f", clampInt(f.optInt("f", 0)));
+                    cg.put("c", clampInt(f.optInt("c", 0)));
+                    int qty = clampInt(f.optInt("qty", 0));
+                    cg.put("qty", qty > 0 ? qty : 100);
+                    String meal = clip(f.optString("meal", ""), 32);
+                    if (!meal.isEmpty()) cg.put("meal", meal);
+                    if (f.optBoolean("fav", false)) cg.put("fav", true);
+                    String foodId = clip(f.optString("foodId", ""), 64);
+                    if (!foodId.isEmpty()) cg.put("foodId", foodId);
+                    String group = clip(f.optString("group", ""), 16);
+                    if ("usual".equals(group) || "repeat".equals(group) || "favorite".equals(group)
+                            || "recent".equals(group) || "plan".equals(group)) {
+                        cg.put("group", group);
+                    }
+                    cleanGroups.put(cg);
+                }
+                if (cleanGroups.length() > 0) obj.put("quickGroups", cleanGroups);
+            }
             // Приёмы пищи дневника (пресеты + свои): по ним редактор еды строит
             // чипы. Без списка на виджете было только 4 приёма из 9.
             JSArray mealsRaw = call.getArray("meals");
@@ -236,7 +276,12 @@ public class WidgetBridgePlugin extends Plugin {
                 }
                 if (cleanMeals.length() > 0) obj.put("meals", cleanMeals);
             }
-            obj.put("updatedAt", System.currentTimeMillis());
+            long updatedAt = System.currentTimeMillis();
+            Object updatedRaw = call.getData() == null ? null : call.getData().opt("updatedAt");
+            if (updatedRaw instanceof Number && ((Number) updatedRaw).longValue() > 0) {
+                updatedAt = ((Number) updatedRaw).longValue();
+            }
+            obj.put("updatedAt", updatedAt);
             WidgetStore.putJson(ctx, WidgetStore.KEY_NUTRITION, obj);
             NutritionWidgetProvider.updateAll(ctx);
             JSObject ret = new JSObject();
@@ -336,6 +381,182 @@ public class WidgetBridgePlugin extends Plugin {
         return out;
     }
 
+    // ---- Расширенный снапшот «Проведения»: чистка необязательных полей ----
+
+    private static int clampRange(int value, int min, int max) {
+        if (value < min) return min;
+        if (value > max) return max;
+        return value;
+    }
+
+    private static double cleanWeight(double value) {
+        if (Double.isNaN(value) || Double.isInfinite(value) || value < 0) return 0;
+        double v = Math.min(500.0, value);
+        return Math.round(v * 100.0) / 100.0;
+    }
+
+    private static Object cleanRir(JSONObject o, String key) {
+        if (o == null || !o.has(key) || o.isNull(key)) return JSONObject.NULL;
+        double d = o.optDouble(key, Double.NaN);
+        if (Double.isNaN(d) || Double.isInfinite(d)) return JSONObject.NULL;
+        return clampRange((int) Math.round(d), 0, 10);
+    }
+
+    private static String cleanSetType(String value) {
+        String v = clip(value == null ? "" : value, 16);
+        if ("workarm".equals(v) || "work".equals(v) || "drop".equals(v) || "failure".equals(v)) return v;
+        return "";
+    }
+
+    private static String cleanSide(String value) {
+        String v = clip(value == null ? "" : value, 2);
+        if ("L".equals(v) || "R".equals(v)) return v;
+        return "";
+    }
+
+    private static JSONObject cleanWorkoutRest(JSONObject rest) throws JSONException {
+        if (rest == null) return null;
+        JSONObject out = new JSONObject();
+        out.put("active", rest.optBoolean("active", false));
+        out.put("running", rest.optBoolean("running", false));
+        out.put("endAtMs", Math.max(0L, rest.optLong("endAtMs", 0L)));
+        out.put("totalSec", clampRange(rest.optInt("totalSec", 0), 0, 86400));
+        if (rest.has("remainingSec") && !rest.isNull("remainingSec")) {
+            out.put("remainingSec", clampRange(rest.optInt("remainingSec", 0), 0, 86400));
+        }
+        if (rest.has("pausedSec") && !rest.isNull("pausedSec")) {
+            out.put("pausedSec", clampRange(rest.optInt("pausedSec", 0), 0, 86400));
+        }
+        if (rest.optBoolean("countUp", false)) {
+            out.put("countUp", true);
+            long countUpStartedAtMs = Math.max(0L, rest.optLong("countUpStartedAtMs", 0L));
+            if (countUpStartedAtMs > 0) out.put("countUpStartedAtMs", countUpStartedAtMs);
+            if (rest.has("elapsedSec") && !rest.isNull("elapsedSec")) {
+                out.put("elapsedSec", clampRange(rest.optInt("elapsedSec", 0), 0, 86400));
+            }
+        }
+        String source = clip(rest.optString("source", ""), 24);
+        if (!source.isEmpty()) out.put("source", source);
+        String sourceLabel = clip(rest.optString("sourceLabel", ""), 48);
+        if (!sourceLabel.isEmpty()) out.put("sourceLabel", sourceLabel);
+        int exIdx = rest.optInt("exerciseIndex", -1);
+        if (exIdx >= 0) out.put("exerciseIndex", Math.min(999, exIdx));
+        String exName = clip(rest.optString("exerciseName", ""), 60);
+        if (!exName.isEmpty()) out.put("exerciseName", exName);
+        String nextLabel = clip(rest.optString("nextLabel", ""), 80);
+        if (!nextLabel.isEmpty()) out.put("nextLabel", nextLabel);
+        return out;
+    }
+
+    private static JSONObject cleanWorkoutCurrent(JSONObject cur) throws JSONException {
+        if (cur == null) return null;
+        JSONObject out = new JSONObject();
+        out.put("exerciseIndex", clampRange(cur.optInt("exerciseIndex", -1), -1, 999));
+        out.put("exerciseName", clip(cur.optString("exerciseName", ""), 60));
+        out.put("setNumber", clampRange(cur.optInt("setNumber", 0), 0, 999));
+        out.put("setTotal", clampRange(cur.optInt("setTotal", 0), 0, 999));
+        out.put("targetWeight", cleanWeight(cur.optDouble("targetWeight", 0)));
+        out.put("targetReps", clampRange(cur.optInt("targetReps", 0), 0, 100));
+        out.put("targetRir", cleanRir(cur, "targetRir"));
+        if (cur.has("prevWeight") && !cur.isNull("prevWeight")) {
+            out.put("prevWeight", cleanWeight(cur.optDouble("prevWeight", 0)));
+        }
+        if (cur.has("prevReps") && !cur.isNull("prevReps")) {
+            out.put("prevReps", clampRange(cur.optInt("prevReps", 0), 0, 100));
+        }
+        if (cur.has("prevRir")) out.put("prevRir", cleanRir(cur, "prevRir"));
+        String nextName = clip(cur.optString("nextExerciseName", ""), 60);
+        if (!nextName.isEmpty()) out.put("nextExerciseName", nextName);
+        if (cur.optBoolean("bodyweight", false)) out.put("bodyweight", true);
+        return out;
+    }
+
+    private static JSONObject cleanWorkoutLastSet(JSONObject last, String fallbackName) throws JSONException {
+        if (last == null) return null;
+        String name = clip(last.optString("exerciseName", fallbackName), 60);
+        if (name.isEmpty() && !last.has("weight") && !last.has("reps")) return null;
+        JSONObject out = new JSONObject();
+        String qid = clip(last.optString("queueId", ""), 64);
+        if (!qid.isEmpty()) out.put("queueId", qid);
+        out.put("exerciseName", name);
+        out.put("setNumber", clampRange(last.optInt("setNumber", 0), 0, 999));
+        out.put("weight", cleanWeight(last.optDouble("weight", 0)));
+        out.put("reps", clampRange(last.optInt("reps", 0), 0, 100));
+        if (last.has("rir")) out.put("rir", cleanRir(last, "rir"));
+        if (last.has("at")) out.put("at", Math.max(0L, last.optLong("at", 0L)));
+        return out;
+    }
+
+    private static JSONObject cleanExerciseLastSet(JSONObject last) throws JSONException {
+        if (last == null) return null;
+        JSONObject out = new JSONObject();
+        out.put("weight", cleanWeight(last.optDouble("weight", 0)));
+        out.put("reps", clampRange(last.optInt("reps", 0), 0, 100));
+        out.put("rir", cleanRir(last, "rir"));
+        return out;
+    }
+
+    private static JSONObject cleanWorkoutNextSet(JSONObject next) throws JSONException {
+        if (next == null) return null;
+        JSONObject out = new JSONObject();
+        out.put("weight", cleanWeight(next.optDouble("weight", 0)));
+        out.put("reps", clampRange(next.optInt("reps", 0), 0, 100));
+        out.put("rir", cleanRir(next, "rir"));
+        out.put("setNumber", clampRange(next.optInt("setNumber", 0), 0, 999));
+        out.put("total", clampRange(next.optInt("total", 0), 0, 999));
+        if (next.optBoolean("extra", false)) out.put("extra", true);
+        String setType = cleanSetType(next.optString("setType", ""));
+        if (!setType.isEmpty()) out.put("setType", setType);
+        String side = cleanSide(next.optString("side", ""));
+        if (!side.isEmpty()) out.put("side", side);
+        return out;
+    }
+
+    /**
+     * Упражнения дня: те же поля, что читает старый виджет, + lastSet/nextSet/
+     * isNext/extra. Битый массив — пустой (виджет не падает), лишние строки
+     * сверх 40 отбрасываются.
+     */
+    private static JSONArray cleanWorkoutExercises(JSArray raw) {
+        JSONArray out = new JSONArray();
+        if (raw == null) return out;
+        try {
+            JSONArray arr = new JSONArray(raw.toString());
+            for (int i = 0; i < arr.length() && out.length() < 40; i++) {
+                JSONObject ex = arr.optJSONObject(i);
+                if (ex == null) continue;
+                String name = clip(ex.optString("name", ""), 60);
+                if (name.isEmpty()) continue;
+                JSONObject ce = new JSONObject();
+                ce.put("name", name);
+                ce.put("plan", clip(ex.optString("plan", ""), 48));
+                ce.put("done", clampRange(ex.optInt("done", 0), 0, 999));
+                ce.put("planned", clampRange(ex.optInt("planned", 0), 0, 999));
+                ce.put("weight", cleanWeight(ex.optDouble("weight", 0)));
+                ce.put("reps", clampRange(ex.optInt("reps", 0), 0, 100));
+                ce.put("rir", cleanRir(ex, "rir"));
+                ce.put("restSec", clampRange(ex.optInt("restSec", 0), 0, 3600));
+                ce.put("bodyweight", ex.optBoolean("bodyweight", false));
+                JSONObject last = ex.optJSONObject("lastSet");
+                if (last != null) ce.put("lastSet", cleanExerciseLastSet(last));
+                JSONObject next = ex.optJSONObject("nextSet");
+                if (next != null) ce.put("nextSet", cleanWorkoutNextSet(next));
+                if (ex.optBoolean("isNext", false)) ce.put("isNext", true);
+                if (ex.has("extra") && !ex.isNull("extra")) {
+                    ce.put("extra", clampRange(ex.optInt("extra", 0), 0, 999));
+                }
+                String setType = cleanSetType(ex.optString("setType", ""));
+                if (!setType.isEmpty()) ce.put("setType", setType);
+                String side = cleanSide(ex.optString("side", ""));
+                if (!side.isEmpty()) ce.put("side", side);
+                out.put(ce);
+            }
+        } catch (Exception ignored) {
+            return new JSONArray();
+        }
+        return out;
+    }
+
     /**
      * Каталог продуктов для поиска в нативном редакторе еды. JS присылает его
      * один раз на версию FOOD_DB, поэтому метод не трогает виджеты.
@@ -356,7 +577,31 @@ public class WidgetBridgePlugin extends Plugin {
                 // узнает продукт (избранное, состав, «полезность»).
                 String id = clip(f.optString("id", ""), 64);
                 if (!id.isEmpty()) cf.put("id", id);
-                cf.put("n", clip(name, 48));
+                cf.put("n", clip(name, 64));
+                String brand = clip(f.optString("brand", ""), 60);
+                if (!brand.isEmpty()) cf.put("br", brand);
+                // Алиасы (синонимы/транслит/названия сетей) — строкой через « | »:
+                // нативный поиск ищет и по ним, а не только по name.contains.
+                Object aliasesRaw = f.opt("aliases");
+                if (aliasesRaw instanceof JSONArray) {
+                    JSONArray aliases = (JSONArray) aliasesRaw;
+                    StringBuilder sb = new StringBuilder();
+                    for (int a = 0; a < aliases.length() && a < 12; a++) {
+                        String alias = clip(aliases.optString(a, ""), 36).trim();
+                        if (alias.isEmpty()) continue;
+                        if (sb.length() > 0) sb.append(" | ");
+                        sb.append(alias);
+                    }
+                    if (sb.length() > 0) cf.put("al", clip(sb.toString(), 240));
+                }
+                int portionG = f.optInt("portionG", 0);
+                if (portionG > 0) cf.put("g", clampInt(portionG));
+                String servingLabel = clip(f.optString("servingLabel", ""), 48);
+                if (!servingLabel.isEmpty()) cf.put("sl", servingLabel);
+                String category = clip(f.optString("category", ""), 24);
+                if (!category.isEmpty()) cf.put("cat", category);
+                String source = clip(f.optString("source", ""), 24);
+                if (!source.isEmpty()) cf.put("src", source);
                 cf.put("k", clampInt(f.optInt("kcal", 0)));
                 cf.put("p", clampInt(f.optInt("p", 0)));
                 cf.put("f", clampInt(f.optInt("f", 0)));
@@ -474,10 +719,56 @@ public class WidgetBridgePlugin extends Plugin {
             // длинные подписи в снапшот не попадают.
             obj.put("dayLabels", cleanDayLabels(call.getArray("dayLabels")));
             JSArray list = call.getArray("exercises");
-            obj.put("exercises", list == null ? new JSONArray() : list);
+            obj.put("exercises", cleanWorkoutExercises(list));
+            // Расширенный контракт (все поля необязательны): старый JS/MIX-сборка
+            // просто не шлёт их, виджет и уведомление читают отсутствие как пусто.
+            JSONObject restRaw = call.getObject("rest");
+            if (restRaw != null) {
+                try {
+                    JSONObject rest = cleanWorkoutRest(new JSONObject(restRaw.toString()));
+                    if (rest != null) obj.put("rest", rest);
+                } catch (Exception ignored) {}
+            }
+            JSONObject currentRaw = call.getObject("current");
+            if (currentRaw != null) {
+                try {
+                    JSONObject cur = cleanWorkoutCurrent(new JSONObject(currentRaw.toString()));
+                    if (cur != null) obj.put("current", cur);
+                } catch (Exception ignored) {}
+            }
+            JSONObject lastSetRaw = call.getObject("lastSet");
+            if (lastSetRaw != null) {
+                try {
+                    JSONObject last = cleanWorkoutLastSet(new JSONObject(lastSetRaw.toString()), "");
+                    if (last != null) obj.put("lastSet", last);
+                } catch (Exception ignored) {}
+            }
+            obj.put("paused", call.getBoolean("paused", false));
+            obj.put("canUndo", call.getBoolean("canUndo", false));
+            int elapsedSec = call.getInt("elapsedSec", -1);
+            if (elapsedSec >= 0) obj.put("elapsedSec", Math.min(7 * 86400, elapsedSec));
+            Double weightStep = call.getDouble("weightStep", 0.0);
+            if (weightStep != null && weightStep > 0 && weightStep <= 50) {
+                obj.put("weightStep", Math.round(weightStep * 100.0) / 100.0);
+            }
             obj.put("updatedAt", System.currentTimeMillis());
             WidgetStore.putJson(ctx, WidgetStore.KEY_WORKOUT, obj);
             WorkoutWidgetProvider.updateAll(ctx);
+            try {
+                WorkoutLiveNotification.update(ctx);
+            } catch (Exception ignored) {}
+            try {
+                QuickSetWidgetProvider.updateAll(ctx);
+            } catch (Exception ignored) {}
+            try {
+                WorkoutTileService.requestUpdate(ctx);
+            } catch (Exception ignored) {}
+            try {
+                WorkoutShortcuts.update(ctx);
+            } catch (Exception ignored) {}
+            try {
+                TimerWidgetProvider.updateAll(ctx);
+            } catch (Exception ignored) {}
             JSObject ret = new JSObject();
             ret.put("ok", true);
             call.resolve(ret);
@@ -686,7 +977,6 @@ public class WidgetBridgePlugin extends Plugin {
                 st.put("remainingSec", remaining);
                 st.put("running", true);
                 st.put("endAt", now + remaining * 1000L);
-                TimerWidgetProvider.scheduleTick(ctx);
             } else if ("start".equals(action)) {
                 if (seconds > 0) {
                     if (seconds > 3600) seconds = 3600;
@@ -699,7 +989,6 @@ public class WidgetBridgePlugin extends Plugin {
                 st.put("remainingSec", remaining);
                 st.put("running", true);
                 st.put("endAt", now + remaining * 1000L);
-                TimerWidgetProvider.scheduleTick(ctx);
             } else if ("pause".equals(action)) {
                 if (running) {
                     long endAt = st.optLong("endAt", now);
@@ -708,21 +997,20 @@ public class WidgetBridgePlugin extends Plugin {
                 }
                 running = false;
                 st.put("running", false);
-                TimerWidgetProvider.cancelTick(ctx);
+                st.put("endAt", 0L);
             } else if ("toggle".equals(action)) {
                 if (running) {
                     long endAt = st.optLong("endAt", now);
                     remaining = (int) Math.max(0, (endAt - now) / 1000L);
                     st.put("remainingSec", remaining);
                     st.put("running", false);
-                    TimerWidgetProvider.cancelTick(ctx);
+                    st.put("endAt", 0L);
                     running = false;
                 } else {
                     if (remaining <= 0) remaining = duration;
                     st.put("remainingSec", remaining);
                     st.put("running", true);
                     st.put("endAt", now + remaining * 1000L);
-                    TimerWidgetProvider.scheduleTick(ctx);
                     running = true;
                 }
             } else if ("reset".equals(action)) {
@@ -730,7 +1018,7 @@ public class WidgetBridgePlugin extends Plugin {
                 running = false;
                 st.put("remainingSec", remaining);
                 st.put("running", false);
-                TimerWidgetProvider.cancelTick(ctx);
+                st.put("endAt", 0L);
             }
             WidgetStore.putTimer(ctx, st);
             TimerWidgetProvider.updateAll(ctx);
@@ -789,6 +1077,34 @@ public class WidgetBridgePlugin extends Plugin {
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("getLaunchTarget failed");
+        }
+    }
+
+    // ---- Share-target карточки товара (системное «Поделиться в Health Engine») ----
+
+    /**
+     * Одноразово отдать JS текст/скриншот карточки товара, сохранённые
+     * FoodCardShareActivity, и очистить префы: повторный запуск не должен
+     * показать ту же карточку второй раз.
+     */
+    @PluginMethod
+    public void getFoodCardShare(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            String text = WidgetStore.getFoodCardShareText(ctx);
+            String imageBase64 = WidgetStore.getFoodCardShareImage(ctx);
+            String mime = WidgetStore.getFoodCardShareImageMime(ctx);
+            long at = WidgetStore.getFoodCardShareAt(ctx);
+            WidgetStore.clearFoodCardShare(ctx);
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("text", text == null ? "" : text);
+            ret.put("imageBase64", imageBase64 == null ? "" : imageBase64);
+            ret.put("mime", mime == null ? "" : mime);
+            ret.put("at", at);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("getFoodCardShare failed");
         }
     }
 
@@ -864,7 +1180,9 @@ public class WidgetBridgePlugin extends Plugin {
     @PluginMethod
     public void refreshAll(PluginCall call) {
         try {
-            updateAll(getContext());
+            Context ctx = getContext();
+            updateAll(ctx);
+            WorkoutActions.refreshAll(ctx);
             JSObject ret = new JSObject();
             ret.put("ok", true);
             call.resolve(ret);

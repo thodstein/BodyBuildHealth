@@ -21,13 +21,19 @@ export interface RestClock {
   total: number;
   /** Индекс упражнения, к которому относится отдых (-1 — нет). */
   exIdx: number;
+  /** Секундомер (счёт вверх) вместо обратного отсчёта. */
+  countUp?: boolean;
+  /** Момент старта секундомера (ms epoch) для countUp. */
+  startedAt?: number;
 }
 
-/** Остаток отдыха в секундах на момент `now` (округление вверх — как в старом тикере). */ export function restRemainingSec(
-  clock: RestClock,
-  now: number = Date.now(),
-): number {
+/** Остаток отдыха в секундах на момент `now` (округление вверх — как в старом тикере). */
+export function restRemainingSec(clock: RestClock, now: number = Date.now()): number {
   if (!clock.running) return Math.max(0, Math.round(clock.pausedRemaining));
+  if (clock.countUp) {
+    const started = Number(clock.startedAt) > 0 ? Number(clock.startedAt) : clock.endAt;
+    return Math.max(0, Math.floor((now - started) / 1000));
+  }
   return Math.max(0, Math.ceil((clock.endAt - now) / 1000));
 }
 
@@ -42,7 +48,7 @@ export function useRestRemaining(clock: RestClock): number {
     if (!clock.running) return;
     const id = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(id);
-  }, [clock.running, clock.endAt]);
+  }, [clock.running, clock.endAt, clock.countUp, clock.startedAt]);
   return restRemainingSec(clock, now);
 }
 

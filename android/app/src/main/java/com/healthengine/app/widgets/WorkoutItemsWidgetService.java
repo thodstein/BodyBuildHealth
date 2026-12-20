@@ -17,14 +17,13 @@ import org.json.JSONObject;
 /**
  * Список упражнений дня на виджете «Проведение тренировки».
  *
- * Фиксированные ROW_IDS 1..5 больше не нужны: обычный ListView в RemoteViews
- * скроллить не умеет, поэтому строки приходят из RemoteViewsService. Источник —
- * тот же `WidgetStore.KEY_WORKOUT`, что читает провайдер: набор строк и шапка
- * не расходятся.
+ * Строки приходят из RemoteViewsService и скроллятся обычным ListView; источник —
+ * тот же `WidgetStore.KEY_WORKOUT`, что читает провайдер. Тап по строке открывает
+ * проведение, «✓» (id `w_wo_item_add`) пишет следующий целевой подход в один тап
+ * через {@link WorkoutActionReceiver} (очередь + оптимистичный снапшот), «✎»
+ * (`w_wo_item_edit`) открывает нативный редактор подхода с подстановкой цели.
  *
- * Тап по строке открывает проведение в приложении, «＋» — нативный редактор
- * подхода с теми же extras, что раньше вешал провайдер (упражнение, вес,
- * повторы, RIR, номер подхода, отдых).
+ * Если валидной цели нет (нули/пусто), «✓» открывает редактор, а не пишет 0 кг.
  */
 public class WorkoutItemsWidgetService extends RemoteViewsService {
 
@@ -33,6 +32,7 @@ public class WorkoutItemsWidgetService extends RemoteViewsService {
 
     private static final int C_ACCENT = 0xFFC9F73A;
     private static final int C_MUTED = 0xFF8FA3C4;
+    private static final int C_TEXT = 0xFFFFFFFF;
 
     @Override
     public RemoteViewsFactory onGetViewFactory(Intent intent) {
@@ -47,6 +47,7 @@ public class WorkoutItemsWidgetService extends RemoteViewsService {
         private final Context ctx;
         private final int widgetId;
         private JSONArray items = new JSONArray();
+        private JSONObject snapshot = new JSONObject();
         /** День плана для тапа по строке; −1 — в снапшоте его не было. */
         private int dayIndex = -1;
 
@@ -64,12 +65,14 @@ public class WorkoutItemsWidgetService extends RemoteViewsService {
         public void onDataSetChanged() {
             try {
                 JSONObject d = WidgetStore.getJson(ctx, WidgetStore.KEY_WORKOUT);
+                snapshot = d;
                 JSONArray list = d.optJSONArray("exercises");
                 items = list == null ? new JSONArray() : list;
                 dayIndex = d.has("dayIndex") && d.optInt("planDays", 0) > 0
                         ? Math.max(0, d.optInt("dayIndex", 0))
                         : -1;
             } catch (Exception e) {
+                snapshot = new JSONObject();
                 items = new JSONArray();
                 dayIndex = -1;
             }
@@ -78,6 +81,7 @@ public class WorkoutItemsWidgetService extends RemoteViewsService {
         @Override
         public void onDestroy() {
             items = new JSONArray();
+            snapshot = new JSONObject();
         }
 
         @Override
@@ -98,64 +102,125 @@ public class WorkoutItemsWidgetService extends RemoteViewsService {
             double weight = Math.max(0, ex.optDouble("weight", 0));
             int reps = Math.max(0, ex.optInt("reps", 0));
             int restSec = Math.max(0, ex.optInt("restSec", 0));
+            boolean bodyweight = ex.optBoolean("bodyweight", false);
+            boolean isNext = ex.optBoolean("isNext", false);
+            WorkoutSnapshot.CurrentInfo cur = WorkoutSnapshot.current(snapshot);
+            boolean isCurrent = (cur.exerciseIndex >= 0 && cur.exerciseIndex == position)
+                    || (!cur.exerciseName.isEmpty() && cur.exerciseName.equals(name));
+
+            // «2/4 · 80×8 → 82.5×8»: прогресс + прошлый/целевой подход.
+            String progress = planned > 0 ? (done + "/" + planned) : String.valueOf(done);
+            String lastTxt = "";
+            JSONObject lastObj = ex.optJSONObject("lastSet");
+            if (lastObj != null) {
+                lastTxt = WorkoutSnapshot.formatSet(
+                        lastObj.optDouble("weight", 0), lastObj.optInt("reps", 0), bodyweight);
+            } else if (done > 0 && weight > 0 && reps > 0) {
+                lastTxt = WorkoutSnapshot.formatSet(weight, reps, bodyweight);
+            }
+            String nextTxt = "";
+            JSONObject nextObj = ex.optJSONObject("nextSet");
+            if (nextObj != null) {
+                nextTxt = WorkoutSnapshot.formatSet(
+                        nextObj.optDouble("weight", 0), nextObj.optInt("reps", 0), bodyweight);
+            } else if (done == 0 && weight > 0 && reps > 0) {
+                nextTxt = WorkoutSnapshot.formatSet(weight, reps, bodyweight);
+            }
+            String flow;
+            if (!lastTxt.isEmpty() && !nextTxt.isEmpty()) flow = lastTxt + " → " + nextTxt;
+            else if (!nextTxt.isEmpty()) flow = "цель " + nextTxt;
+            else if (!lastTxt.isEmpty()) flow = lastTxt;
+            else flow = "";
+            String summary;
+            if (!flow.isEmpty()) summary = progress + " · " + flow;
+            else if (!plan.isEmpty()) summary = progress + " · " + plan;
+            else summary = progress;
 
             v.setTextViewText(R.id.w_wo_item_idx, String.valueOf(position + 1));
             v.setTextViewText(R.id.w_wo_item_name, name);
-            v.setTextViewText(R.id.w_wo_item_plan, plan.isEmpty() ? " " : plan);
+            v.setTextViewText(R.id.w_wo_item_plan, summary.isEmpty() ? " " : summary);
             v.setTextViewText(R.id.w_wo_item_done, planned > 0 ? (done + "/" + planned) : String.valueOf(done));
             v.setTextColor(R.id.w_wo_item_done, planned > 0 && done >= planned ? C_ACCENT : C_MUTED);
+            v.setTextColor(R.id.w_wo_item_name, (isNext || isCurrent) ? C_ACCENT : C_TEXT);
+            try {
+                // Мягкая подсветка текущего/следующего упражнения (без фоновых drawable).
+                int bg = isCurrent ? 0x1F2A4A75 : (isNext ? 0x1AC9F73A : 0x00000000);
+                v.setInt(R.id.w_wo_item_root, "setBackgroundColor", bg);
+            } catch (Exception ignored) {}
+
+            WorkoutSnapshot.Target target = WorkoutSnapshot.exerciseTarget(snapshot, ex, position);
 
             // TalkBack: строка читается цельной фразой, кнопка — что именно запишет.
             String rowA11y = name
-                    + (plan.isEmpty() ? "" : ", " + plan)
+                    + (summary.isEmpty() ? "" : ", " + summary)
                     + ", " + (planned > 0 ? (done + " из " + planned) : String.valueOf(done)) + " подходов";
+            if (isNext) rowA11y = rowA11y + ", следующее упражнение";
+            else if (isCurrent) rowA11y = rowA11y + ", текущее упражнение";
             v.setContentDescription(R.id.w_wo_item_root, rowA11y + ". Открыть проведение тренировки");
-            v.setContentDescription(R.id.w_wo_item_add, "Записать подход: " + name);
 
-            // Тап по строке — открыть проведение сразу на дне и упражнении строки.
-            // Intent собираем сами (как TrainingWidgetProvider.openApp), но с
-            // day_index/exercise: JS по ним открывает нужный день плана.
-            Intent rowIntent = new Intent(ctx, MainActivity.class);
-            rowIntent.setAction(WidgetStore.ACTION_OPEN);
-            rowIntent.putExtra(WidgetStore.EXTRA_TARGET, WidgetStore.TARGET_TRAINING_RUN);
-            rowIntent.putExtra(WidgetStore.EXTRA_DAY_INDEX, dayIndex);
-            rowIntent.putExtra(WidgetStore.EXTRA_EXERCISE, name);
-            rowIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            // data делает PendingIntent уникальным: extras в сравнении не участвуют.
-            rowIntent.setData(Uri.parse("he://wo-row/" + widgetId + "/" + position));
-            v.setOnClickPendingIntent(R.id.w_wo_item_root, PendingIntent.getActivity(ctx,
-                    widgetId * 100 + 60 + position, rowIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            // Клики строки идут через fill-in intent в общий шаблон ListView
+            // (WorkoutWidgetProvider.setPendingIntentTemplate): прямые
+            // setOnClickPendingIntent внутри RemoteViewsService на Android 12+
+            // launcher игнорирует.
+            Intent rowFill = new Intent();
+            rowFill.putExtra(WorkoutActionReceiver.EXTRA_ITEM_KIND, "open");
+            rowFill.putExtra(WidgetStore.EXTRA_DAY_INDEX, dayIndex);
+            rowFill.putExtra(WidgetStore.EXTRA_EXERCISE, name);
+            v.setOnClickFillInIntent(R.id.w_wo_item_root, rowFill);
 
-            // «＋» в строке: нативный редактор подхода с подстановкой плана.
-            Intent setIntent = new Intent(ctx, WidgetQuickAddActivity.class);
-            setIntent.setAction(WidgetQuickAddActivity.ACTION_SET);
-            setIntent.putExtra(WidgetQuickAddActivity.EXTRA_KIND, WidgetQuickAddActivity.KIND_SET);
-            setIntent.putExtra(WidgetQuickAddActivity.EXTRA_EXERCISE, name);
+            // «✎» в строке: нативный редактор подхода с подстановкой цели/плана.
+            Intent editFill = new Intent();
+            editFill.putExtra(WorkoutActionReceiver.EXTRA_ITEM_KIND, "edit");
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_KIND, WidgetQuickAddActivity.KIND_SET);
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_EXERCISE, name);
             // Снапшот JS помечает упражнения без отягощения: редактор разрешит вес 0.
-            WorkoutWidgetProvider.putBodyweightExtra(setIntent, ex);
+            WorkoutWidgetProvider.putBodyweightExtra(editFill, ex);
+            double prefillWeight = target != null && target.weight > 0
+                    ? target.weight
+                    : weight;
+            int prefillReps = target != null && target.reps > 0
+                    ? target.reps
+                    : reps;
             // Дробный вес (12.5 кг) не должен превращаться в 12 при подстановке.
-            String weightText =
-                    weight > 0
-                            ? (weight == Math.floor(weight) ? String.valueOf((int) weight) : String.valueOf(weight))
-                            : "";
-            setIntent.putExtra(WidgetQuickAddActivity.EXTRA_WEIGHT, weightText);
-            setIntent.putExtra(WidgetQuickAddActivity.EXTRA_REPS, reps > 0 ? String.valueOf(reps) : "");
+            String weightText = prefillWeight > 0 ? WorkoutSnapshot.formatWeight(prefillWeight) : "";
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_WEIGHT, weightText);
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_REPS, prefillReps > 0 ? String.valueOf(prefillReps) : "");
             // RIR — только назначенный (0…10): null/нет поля — extra не пишем,
             // иначе «не назначали» превратится в «0» (до отказа).
-            if (ex.has("rir") && !ex.isNull("rir")) {
-                int rir = Math.max(0, Math.min(10, ex.optInt("rir", 0)));
-                setIntent.putExtra(WidgetQuickAddActivity.EXTRA_RIR, String.valueOf(rir));
+            Integer prefillRir = target != null ? target.rir : WorkoutSnapshot.rirOf(ex, "rir");
+            if (prefillRir != null) {
+                editFill.putExtra(WidgetQuickAddActivity.EXTRA_RIR, String.valueOf(prefillRir));
             }
-            setIntent.putExtra(WidgetQuickAddActivity.EXTRA_SET_NUM, done + 1);
-            setIntent.putExtra(WidgetQuickAddActivity.EXTRA_REST_SEC, restSec);
-            setIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            // data делает PendingIntent уникальным: extras в сравнении не участвуют,
-            // и без data «＋» всех строк срабатывал бы как у первой.
-            setIntent.setData(Uri.parse("he://wo-set/" + widgetId + "/" + position));
-            v.setOnClickPendingIntent(R.id.w_wo_item_add, PendingIntent.getActivity(ctx,
-                    widgetId * 100 + position, setIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            int prefillSetNum = target != null && target.setNumber > 0 ? target.setNumber : done + 1;
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_SET_NUM, prefillSetNum);
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_REST_SEC, restSec);
+            v.setOnClickFillInIntent(R.id.w_wo_item_edit, editFill);
+            v.setContentDescription(R.id.w_wo_item_edit, "Изменить подход: " + name);
+
+            // «✓» в строке: один тап — подход следующей целью (nextSet → lastSet →
+            // план). Нет валидной цели — открываем редактор, а не пишем 0 кг.
+            if (target != null && target.valid()) {
+                Intent addFill = new Intent();
+                addFill.putExtra(WorkoutActionReceiver.EXTRA_ITEM_KIND, "add");
+                addFill.putExtra(WorkoutActionReceiver.EXTRA_EXERCISE, target.exerciseName);
+                addFill.putExtra(WorkoutActionReceiver.EXTRA_WEIGHT, target.weight);
+                addFill.putExtra(WorkoutActionReceiver.EXTRA_REPS, target.reps);
+                addFill.putExtra(WorkoutActionReceiver.EXTRA_RIR,
+                        target.rir == null ? -1 : target.rir);
+                addFill.putExtra(WorkoutActionReceiver.EXTRA_SET_NUMBER, target.setNumber);
+                if (target.bodyweight) addFill.putExtra(WorkoutActionReceiver.EXTRA_BODYWEIGHT, true);
+                if (target.setType != null && !target.setType.isEmpty()) {
+                    addFill.putExtra(WorkoutActionReceiver.EXTRA_SET_TYPE, target.setType);
+                }
+                if (target.side != null && !target.side.isEmpty()) {
+                    addFill.putExtra(WorkoutActionReceiver.EXTRA_SIDE, target.side);
+                }
+                v.setOnClickFillInIntent(R.id.w_wo_item_add, addFill);
+                v.setContentDescription(R.id.w_wo_item_add, "Записать подход: " + name);
+            } else {
+                v.setOnClickFillInIntent(R.id.w_wo_item_add, editFill);
+                v.setContentDescription(R.id.w_wo_item_add, "Изменить подход: " + name);
+            }
 
             return v;
         }

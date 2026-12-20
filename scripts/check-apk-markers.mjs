@@ -197,6 +197,70 @@ mustContain(
   'виджет: разрешение RemoteViewsService',
 );
 
+// 6d. Тренировочные системные поверхности v2: адаптивные layout'ы с Chronometer,
+// live-уведомление (ProgressStyle/promoted + fallback), QS-плитка, действия,
+// отсутствие секундных AlarmManager-тиков у таймера и разрешение Android 16.
+for (const f of [
+  'android/app/src/main/res/layout/widget_workout_compact.xml',
+  'android/app/src/main/res/layout/widget_workout_medium.xml',
+  'android/app/src/main/res/layout/widget_workout_strip.xml',
+]) {
+  mustExist(f, 'адаптивный виджет тренировки');
+  mustContain(f, '<Chronometer', 'адаптивный виджет: системный Chronometer');
+}
+for (const id of ['w_wo_rest_chrono', 'w_wo_rest_minus', 'w_wo_rest_plus', 'w_wo_rest_skip', 'w_wo_undo']) {
+  mustContain(WIDGET_WORKOUT, `@+id/${id}`, `виджет v2: ${id}`);
+}
+for (const [id, label] of [
+  ['w_wo_rest_minus', 'виджет: −15 отдыха'],
+  ['w_wo_rest_plus', 'виджет: +15 отдыха'],
+  ['w_wo_rest_skip', 'виджет: пропуск отдыха'],
+  ['w_wo_undo', 'виджет: отмена подхода'],
+])
+  mustTapTarget(WIDGET_WORKOUT, id, label);
+mustTapTarget(WIDGET_WORKOUT_ITEM, 'w_wo_item_edit', 'виджет: редактор подхода (строка списка)');
+const LIVE_NOTIF = 'android/app/src/main/java/com/healthengine/app/widgets/WorkoutLiveNotification.java';
+mustContain(LIVE_NOTIF, 'ProgressStyle', 'live-уведомление: ProgressStyle API 36');
+mustContain(LIVE_NOTIF, 'setUsesChronometer', 'live-уведомление: Chronometer fallback');
+mustContain(LIVE_NOTIF, 'requestPromotedOngoing', 'live-уведомление: promoted ongoing');
+mustNotContain(LIVE_NOTIF, 'setCustomContentView', 'live-уведомление: без custom RemoteViews');
+mustContain(
+  'android/app/src/main/AndroidManifest.xml',
+  'android.permission.POST_PROMOTED_NOTIFICATIONS',
+  'манифест: POST_PROMOTED_NOTIFICATIONS',
+);
+mustContain('android/app/src/main/AndroidManifest.xml', '.WorkoutTileService', 'манифест: QS-плитка тренировки');
+mustContain(
+  'android/app/src/main/AndroidManifest.xml',
+  '.widgets.WorkoutActionReceiver',
+  'манифест: действия тренировки',
+);
+mustExist('android/app/src/main/java/com/healthengine/app/WorkoutTileService.java', 'QS-плитка тренировки');
+mustExist('android/app/src/main/java/com/healthengine/app/widgets/WorkoutActions.java', 'нативные действия тренировки');
+mustNotContain(
+  'android/app/src/main/AndroidManifest.xml',
+  'TIMER_TICK',
+  'таймер отдыха: без секундных AlarmManager-тиков',
+);
+mustContain(
+  'android/app/src/main/java/com/healthengine/app/widgets/TimerWidgetProvider.java',
+  'Chronometer',
+  'таймер отдыха: системный Chronometer',
+);
+// 6e. Отдых-секундомер (countUp): JS-мост и нативные поверхности показывают
+// системный Chronometer вверх, без кнопок ±15 и с действием «Стоп».
+const WORKOUT_SNAPSHOT = 'android/app/src/main/java/com/healthengine/app/widgets/WorkoutSnapshot.java';
+const WORKOUT_PROVIDER = 'android/app/src/main/java/com/healthengine/app/widgets/WorkoutWidgetProvider.java';
+const WIDGET_BRIDGE_PLUGIN = 'android/app/src/main/java/com/healthengine/app/widgets/WidgetBridgePlugin.java';
+mustContain(WORKOUT_SNAPSHOT, 'countUp', 'секундомер: RestInfo.countUp');
+mustContain(WORKOUT_SNAPSHOT, 'elapsedAt(nowWall)', 'секундомер: RestInfo.elapsedAt');
+mustContain(LIVE_NOTIF, 'rest.countUp', 'live-уведомление: ветка секундомера');
+mustContain(LIVE_NOTIF, 'countDown = false', 'live-уведомление: секундомер считает вверх');
+mustContain(LIVE_NOTIF, '"Стоп"', 'live-уведомление: действие Стоп для секундомера');
+mustContain(WORKOUT_PROVIDER, 'setChronometerCountDown(chronoId, !countUp)', 'виджет: секундомер вверх');
+mustContain(WORKOUT_PROVIDER, 'countUp ? "Стоп" : "Пропустить"', 'виджет: подпись Стоп для секундомера');
+mustContain(WIDGET_BRIDGE_PLUGIN, 'countUpStartedAtMs', 'мост: countUpStartedAtMs в cleanWorkoutRest');
+
 // 7. index.html: boot anti-flash + webp preload.
 mustContain('index.html', 'he_apk_theme_v1', 'boot theme key');
 mustContain('index.html', "html[data-boot-theme='light']", 'boot override');

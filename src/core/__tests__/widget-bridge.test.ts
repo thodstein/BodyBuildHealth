@@ -116,6 +116,20 @@ describe('чистые хелперы', () => {
       { type: 'food', name: 'X', ts: 2 },
     ]);
   });
+
+  it('3b. parseQueueItems сохраняет действия live-тренировки (отдых/пауза/undo)', () => {
+    const items = parseQueueItems(
+      JSON.stringify([
+        { type: 'rest_add', deltaSec: 15, id: 'r1', ts: 1 },
+        { type: 'rest_skip', id: 'r2', ts: 2 },
+        { type: 'set_undo', id: 'r3', ts: 3 },
+        { type: 'workout_pause', paused: true, id: 'r4', ts: 4 },
+      ]),
+    );
+    expect(items.map((it) => it.type)).toEqual(['rest_add', 'rest_skip', 'set_undo', 'workout_pause']);
+    expect(items[0]).toMatchObject({ deltaSec: 15, id: 'r1' });
+    expect(items[3]).toMatchObject({ paused: true, id: 'r4' });
+  });
 });
 
 describe('фолбэк вне native', () => {
@@ -471,6 +485,47 @@ describe('виджет «Проведение тренировки»', () => {
     };
     expect(stored.exercises.find((ex) => ex.name === 'Подтягивания')?.bodyweight).toBe(true);
     expect(stored.exercises.find((ex) => ex.name === 'Жим лёжа')?.bodyweight).toBe(false);
+  });
+
+  it('20c. rest-секундомер (countUp) доезжает до нативного моста без потери полей', async () => {
+    seedPlan();
+    const snap = collectWorkout();
+    await syncWorkoutWidget({
+      ...snap,
+      rest: {
+        active: true,
+        running: true,
+        endAtMs: 0,
+        totalSec: 0,
+        remainingSec: 0,
+        countUp: true,
+        countUpStartedAtMs: 1797740000000,
+        elapsedSec: 42,
+        source: 'plan',
+        sourceLabel: 'Секундомер',
+        exerciseIndex: 0,
+        exerciseName: 'Жим лёжа',
+        nextLabel: '82.5×8',
+      },
+    });
+    const stored = readFallbackSnapshot('workout') as {
+      rest?: {
+        active: boolean;
+        running: boolean;
+        endAtMs: number;
+        countUp?: boolean;
+        countUpStartedAtMs?: number;
+        elapsedSec?: number;
+      };
+    };
+    expect(stored.rest).toMatchObject({
+      active: true,
+      running: true,
+      endAtMs: 0,
+      countUp: true,
+      countUpStartedAtMs: 1797740000000,
+      elapsedSec: 42,
+    });
   });
 
   it('21. подход с виджета запускает сессию из плана и пишется в live-сессию', () => {
@@ -1115,6 +1170,240 @@ describe('аналитика питания: день, неделя, месяц'
     expect(diary[today].meals['Завтрак'][0]).toMatchObject({ name: 'Овсянка', qty: 100 });
     expect(diary[today].meals['Обед'][0]).toMatchObject({ name: 'Курица', qty: 200 });
     expect(diary[today].meals['Перекус'][0]).toMatchObject({ name: 'Арбуз', qty: 5000 });
+  });
+
+  it('47b. еда с виджета штампуется временем из ts, источником и foodState', async () => {
+    const { readDiaryV2 } = await import('../../ui/screens/NutritionScreen_parts/diary-storage-v2');
+    const { FOOD_DB } = await import('../nutrition-database');
+    const dry = FOOD_DB.find((f) => f.foodState === 'dry')!;
+    const ts = new Date(2026, 11, 19, 8, 45).getTime();
+
+    const res = applyWidgetQueue([
+      {
+        type: 'food',
+        name: dry.name,
+        kcal: 300,
+        p: 10,
+        f: 3,
+        c: 60,
+        qty: 100,
+        meal: 'breakfast',
+        foodId: dry.id,
+        ts,
+      },
+      {
+        type: 'food',
+        name: 'Своя еда',
+        kcal: 120,
+        p: 5,
+        f: 2,
+        c: 15,
+        qty: 100,
+        meal: 'lunch',
+        source: 'card_text',
+        ts: ts + 60_000,
+      },
+    ]);
+    expect(res.foods).toBe(2);
+    const diary = readDiaryV2() as Record<string, { meals: Record<string, any[]> }>;
+    expect(diary['2026-12-19'].meals['Завтрак'][0]).toMatchObject({
+      name: dry.name,
+      time: '08:45',
+      source: 'db',
+      foodState: dry.foodState,
+    });
+    expect(diary['2026-12-19'].meals['Обед'][0]).toMatchObject({
+      name: 'Своя еда',
+      time: '08:46',
+      source: 'card_text',
+    });
+  });
+
+  it('47c. квота дневника: еда/удаление/правка уходят в retry-буфер и повторяются', async () => {
+    const { readDiaryV2, writeDiaryV2 } = await import('../../ui/screens/NutritionScreen_parts/diary-storage-v2');
+    const today = localIsoDate();
+    writeDiaryV2({
+      [today]: { meals: { Обед: [{ name: 'Курица', kcal: 250, p: 40, f: 8, c: 0, qty: 150 }] } },
+    } as any);
+    const foodItem = {
+      type: 'food' as const,
+      name: 'Овсянка',
+      kcal: 300,
+      p: 10,
+      f: 6,
+      c: 50,
+      qty: 100,
+      meal: 'breakfast',
+      ts: Date.now(),
+    };
+    const qtyItem = { type: 'food_qty' as const, date: today, meal: 'Обед', index: 0, qty: 300, ts: Date.now() };
+    const removeItem = { type: 'food_remove' as const, date: today, meal: 'Обед', index: 0, ts: Date.now() };
+
+    const realSetItem = localStorage.setItem.bind(localStorage);
+    const quota = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'nutrition_diary_v2') throw new DOMException('quota', 'QuotaExceededError');
+      realSetItem(key, value);
+    });
+    let failed: ReturnType<typeof applyWidgetQueue>;
+    try {
+      failed = applyWidgetQueue([foodItem, qtyItem, removeItem]);
+    } finally {
+      quota.mockRestore();
+    }
+    expect(failed.foods).toBe(0);
+    expect(failed.foodsEdited).toBe(0);
+    expect(failed.foodsRemoved).toBe(0);
+    expect(JSON.parse(localStorage.getItem('he_widget_set_retry_v1') || '[]')).toEqual([foodItem, qtyItem, removeItem]);
+    // Ни одна запись не пропала: все три элемента ждут следующего прохода.
+    const diaryBefore = readDiaryV2() as Record<string, { meals: Record<string, any[]> }>;
+    expect(diaryBefore[today].meals['Обед']).toHaveLength(1);
+    expect(diaryBefore[today].meals['Обед'][0].qty).toBe(150);
+    expect(diaryBefore[today].meals['Завтрак']).toBeUndefined();
+
+    const retried = applyWidgetQueue([]);
+    expect(retried.foods).toBe(1);
+    expect(retried.foodsEdited).toBe(1);
+    expect(retried.foodsRemoved).toBe(1);
+    expect(localStorage.getItem('he_widget_set_retry_v1')).toBeNull();
+    const diaryAfter = readDiaryV2() as Record<string, { meals: Record<string, any[]> }>;
+    expect(diaryAfter[today].meals['Завтрак'][0].name).toBe('Овсянка');
+    expect(diaryAfter[today].meals['Обед']).toBeUndefined();
+  });
+
+  it('47c2. повтор retry-буфера идемпотентен: еда не дублируется, удаление/правка не бьют по чужой строке', async () => {
+    const { readDiaryV2, writeDiaryV2 } = await import('../../ui/screens/NutritionScreen_parts/diary-storage-v2');
+    const today = localIsoDate();
+    const base = Date.now();
+    writeDiaryV2({
+      [today]: {
+        meals: {
+          Обед: [
+            { name: 'Курица', kcal: 250, p: 40, f: 8, c: 0, qty: 150 },
+            { name: 'Рис', kcal: 200, p: 4, f: 1, c: 42, qty: 150 },
+          ],
+        },
+      },
+    } as any);
+    const foodItem = {
+      type: 'food' as const,
+      name: 'Овсянка',
+      kcal: 300,
+      p: 10,
+      f: 6,
+      c: 50,
+      qty: 100,
+      meal: 'breakfast',
+      ts: base,
+    };
+    const qtyItem = { type: 'food_qty' as const, date: today, meal: 'Обед', index: 0, qty: 300, ts: base + 1 };
+    const removeItem = { type: 'food_remove' as const, date: today, meal: 'Обед', index: 1, ts: base + 2 };
+
+    // 1) Первая попытка падает по квоте дневника → все три операции в retry-буфере
+    //    (адресанты удаления/правки фиксируются в аннотациях).
+    const realSetItem = localStorage.setItem.bind(localStorage);
+    const quota = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'nutrition_diary_v2') throw new DOMException('quota', 'QuotaExceededError');
+      realSetItem(key, value);
+    });
+    try {
+      applyWidgetQueue([foodItem, qtyItem, removeItem]);
+    } finally {
+      quota.mockRestore();
+    }
+    expect(JSON.parse(localStorage.getItem('he_widget_set_retry_v1') || '[]')).toHaveLength(3);
+
+    // 2) Повтор применяет операции, но буфер «не успевает очиститься» (kill между
+    //    записью дневника и удалением ключа retry-буфера).
+    const realRemoveItem = localStorage.removeItem.bind(localStorage);
+    const stuckBuffer = vi.spyOn(localStorage, 'removeItem').mockImplementation((key: string) => {
+      if (key === 'he_widget_set_retry_v1') return;
+      realRemoveItem(key);
+    });
+    let applied: ReturnType<typeof applyWidgetQueue>;
+    try {
+      applied = applyWidgetQueue([]);
+    } finally {
+      stuckBuffer.mockRestore();
+    }
+    expect(applied.foods).toBe(1);
+    expect(applied.foodsEdited).toBe(1);
+    expect(applied.foodsRemoved).toBe(1);
+    const after = readDiaryV2() as Record<string, { meals: Record<string, any[]> }>;
+    expect(after[today].meals['Завтрак']).toHaveLength(1);
+    expect(after[today].meals['Обед'].map((x) => [x.name, x.qty])).toEqual([['Курица', 300]]);
+
+    // 3) Тот же буфер доигрывается ещё раз: без дубля, лишней правки и удаления.
+    const replayed = applyWidgetQueue([]);
+    expect(replayed.foods).toBe(0);
+    expect(replayed.foodsEdited).toBe(0);
+    expect(replayed.foodsRemoved).toBe(0);
+    const afterReplay = readDiaryV2() as Record<string, { meals: Record<string, any[]> }>;
+    expect(afterReplay[today].meals['Завтрак']).toHaveLength(1);
+    expect(afterReplay[today].meals['Обед'].map((x) => [x.name, x.qty])).toEqual([['Курица', 300]]);
+  });
+
+  it('47d. квота воды: +250 и −250 не теряются, а повторяются из буфера', async () => {
+    const { addWater, loadWaterLog } = await import('../../engines/nutrition-tracker.engine');
+    addWater(400);
+    const today = localIsoDate();
+    const ml = () =>
+      (loadWaterLog() as { date: string; amountMl: number }[]).find((e) => e.date === today)?.amountMl ?? 0;
+
+    const realSetItem = localStorage.setItem.bind(localStorage);
+    const quota = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_water_log') throw new DOMException('quota', 'QuotaExceededError');
+      realSetItem(key, value);
+    });
+    let failed: ReturnType<typeof applyWidgetQueue>;
+    try {
+      failed = applyWidgetQueue([
+        { type: 'water', ml: 250, ts: 1 },
+        { type: 'water_remove', ml: 250, ts: 2 },
+      ]);
+    } finally {
+      quota.mockRestore();
+    }
+    expect(failed.waterMl).toBe(0);
+    expect(failed.waterRemovedMl).toBe(0);
+    expect(JSON.parse(localStorage.getItem('he_widget_set_retry_v1') || '[]')).toHaveLength(2);
+    expect(ml()).toBe(400);
+
+    const retried = applyWidgetQueue([]);
+    expect(retried.waterMl).toBe(250);
+    expect(retried.waterRemovedMl).toBe(250);
+    expect(ml()).toBe(400);
+    expect(localStorage.getItem('he_widget_set_retry_v1')).toBeNull();
+  });
+
+  it('47e. если не легли ни дневник, ни retry-буфер — retryWriteFailed виден, pending не врёт', async () => {
+    const item = {
+      type: 'food' as const,
+      name: 'Овсянка',
+      kcal: 300,
+      p: 10,
+      f: 6,
+      c: 50,
+      qty: 100,
+      meal: 'breakfast',
+      ts: Date.now(),
+    };
+    const realSetItem = localStorage.setItem.bind(localStorage);
+    const quota = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'nutrition_diary_v2' || key === 'he_widget_set_retry_v1') {
+        throw new DOMException('quota', 'QuotaExceededError');
+      }
+      realSetItem(key, value);
+    });
+    let failed: ReturnType<typeof applyWidgetQueue>;
+    try {
+      failed = applyWidgetQueue([item]);
+    } finally {
+      quota.mockRestore();
+    }
+    expect(failed.foods).toBe(0);
+    expect(failed.retryWriteFailed).toBe(true);
+    expect(failed.setsPending).toBe(0);
+    expect(localStorage.getItem('he_widget_set_retry_v1')).toBeNull();
   });
 
   it('48. приёмы пищи как в дневнике: пресеты + свои, без повторов и мусора', () => {

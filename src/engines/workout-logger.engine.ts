@@ -26,6 +26,73 @@ import { localIsoDate as localIsoDateCanon, mondayOfIso } from '../core/local-da
 import { epley1RM } from './e1rm';
 import type { WorkoutLog } from '../core/types';
 
+/**
+ * Тип подхода в живой сессии (совместимо с Hevy/Strong):
+ *  - `warmup` — разминочный: не входит в рабочий объём, e1RM и PR;
+ *  - `work` — обычный рабочий (по умолчанию, если поле не задано);
+ *  - `drop` — дроп-сет (дочерний подход после рабочего, объём/e1RM учитываются);
+ *  - `failure` — отказной/AMRAP: RIR честно 0 только при явной отметке.
+ */
+export type WorkoutSetType = 'warmup' | 'work' | 'drop' | 'failure';
+
+/** Сторона для унилатерального подхода: L/R (оба — B/undefined). */
+export type WorkoutSetSide = 'L' | 'R' | 'B';
+
+/** Нормализовать тип подхода из плана/UI/очереди; неизвестное → undefined (рабочий). */
+export function normalizeWorkoutSetType(value: unknown): WorkoutSetType | undefined {
+  const v = String(value ?? '')
+    .trim()
+    .toLowerCase();
+  if (v === 'warmup' || v === 'warm-up' || v === 'warm_up' || v === 'разминка') return 'warmup';
+  if (v === 'work' || v === 'working' || v === 'рабочий') return 'work';
+  if (v === 'drop' || v === 'dropset' || v === 'дроп' || v === 'дроп-сет') return 'drop';
+  if (v === 'failure' || v === 'amrap' || v === 'отказ' || v === 'до отказа') return 'failure';
+  return undefined;
+}
+
+export function normalizeWorkoutSetSide(value: unknown): WorkoutSetSide | undefined {
+  const v = String(value ?? '')
+    .trim()
+    .toUpperCase();
+  if (v === 'L' || v === 'LEFT' || v === 'Л') return 'L';
+  if (v === 'R' || v === 'RIGHT' || v === 'П') return 'R';
+  if (v === 'B' || v === 'BOTH') return 'B';
+  return undefined;
+}
+
+/** Разминочный подход не входит в рабочий объём/e1RM/PR. */
+export function isWarmupWorkoutSet(set: Pick<WorkoutSet, 'setType'> | null | undefined): boolean {
+  return normalizeWorkoutSetType(set?.setType) === 'warmup';
+}
+
+export interface LiveExtraSetTarget {
+  weight: number;
+  reps: number;
+  rir: number;
+  restSeconds?: number;
+  setType?: WorkoutSetType;
+  side?: WorkoutSetSide;
+}
+
+export interface LiveExtraExerciseMeta {
+  name: string;
+  muscleGroup: string;
+  pattern?: string;
+}
+
+/**
+ * Правки живой сессии на лету (план `he_pl_runtime` не переписывается):
+ *  - extraSets — добавленные подходы сверх плана (ключ — фактическое имя упражнения);
+ *  - extraExercises — упражнения, добавленные в сессию из каталога;
+ *  - order — пользовательский порядок упражнений (фактические имена).
+ * Хранится только в активной сессии/дневнике; после финиша остаются сами подходы.
+ */
+export interface LiveSessionEdits {
+  extraSets?: Record<string, LiveExtraSetTarget[]>;
+  extraExercises?: LiveExtraExerciseMeta[];
+  order?: string[];
+}
+
 export interface WorkoutSet {
   setNumber: number;
   weightKg: number;
@@ -33,6 +100,12 @@ export interface WorkoutSet {
   rpe: number;
   rir: number;
   velocityMs?: number;
+  /** Тип подхода (warmup/рабочий/drop/failure). Отсутствует — обычный рабочий. */
+  setType?: WorkoutSetType;
+  /** Сторона унилатерального подхода (L/R); отсутствует — обычный/оба. */
+  side?: WorkoutSetSide;
+  /** Номер родительского подхода для дроп-сета/добивки. */
+  parentSetNumber?: number;
   /** G9: секунды удержания изометрии (1..600); `undefined` — холда не было. */
   holdSec?: number;
   isPR: boolean;
@@ -139,6 +212,8 @@ export interface WorkoutSession {
   mesocycleWeek: number;
   /** Замены упражнений в живой сессии (план не переписывается): «Вернуть исходное» — по `from`. */
   swaps?: SessionExerciseSwap[];
+  /** Гибкие правки живой сессии: внеплановые подходы/упражнения/порядок (план не трогаем). */
+  liveEdits?: LiveSessionEdits;
 }
 
 export interface WorkoutStats {
@@ -354,13 +429,59 @@ export function addExerciseToSession(
  */
 export function recomputeExerciseTotals(e: WorkoutExercise): WorkoutExercise {
   const sets = e.sets || [];
-  const totalVolume = sets.reduce((s, st) => s + (st.weightKg || 0) * (st.reps || 0), 0);
-  const best1RM = sets.length > 0 ? Math.max(...sets.map((s) => epley1RM(s.weightKg, s.reps))) : 0;
+  // Разминочные подходы не входят в рабочий объём, e1RM и средний RPE,
+  // но остаются в totalSets (сколько всего записано) и totalReps.
+  const workSets = sets.filter((st) => !isWarmupWorkoutSet(st));
+  const totalVolume = workSets.reduce((s, st) => s + (st.weightKg || 0) * (st.reps || 0), 0);
+  const best1RM = workSets.length > 0 ? Math.max(...workSets.map((s) => epley1RM(s.weightKg, s.reps))) : 0;
   const totalSets = sets.length;
   const totalReps = sets.reduce((s, st) => s + (st.reps || 0), 0);
-  const avgRPE = totalSets > 0 ? Math.round((sets.reduce((s, st) => s + (st.rpe || 0), 0) / totalSets) * 10) / 10 : 0;
+  const rpeSets = workSets.length > 0 ? workSets : sets;
+  const avgRPE =
+    rpeSets.length > 0 ? Math.round((rpeSets.reduce((s, st) => s + (st.rpe || 0), 0) / rpeSets.length) * 10) / 10 : 0;
   const prCount = sets.filter((st) => st.isPR).length;
   return { ...e, sets, totalVolume, best1RM, totalSets, totalReps, avgRPE, prCount };
+}
+
+/** Точечно обновить поля подхода (тип/сторона/заметка/родитель) с пересчётом агрегатов. */
+export function updateSetFields(
+  session: WorkoutSession,
+  exerciseIndex: number,
+  setNumber: number,
+  patch: Partial<Pick<WorkoutSet, 'setType' | 'side' | 'parentSetNumber' | 'notes'>>,
+): WorkoutSession {
+  if (!session || !Array.isArray(session.exercises)) return session;
+  if (exerciseIndex < 0 || exerciseIndex >= session.exercises.length) return session;
+  const exercises = session.exercises.map((e, i) => {
+    if (i !== exerciseIndex) return e;
+    const sets = (e.sets || []).map((st) => {
+      if (Number(st.setNumber) !== Number(setNumber)) return st;
+      const next: WorkoutSet = { ...st };
+      if (Object.prototype.hasOwnProperty.call(patch, 'setType')) {
+        const normalized = normalizeWorkoutSetType(patch.setType);
+        if (normalized && normalized !== 'work') next.setType = normalized;
+        else delete next.setType;
+      }
+      if (Object.prototype.hasOwnProperty.call(patch, 'side')) {
+        const normalized = normalizeWorkoutSetSide(patch.side);
+        if (normalized && normalized !== 'B') next.side = normalized;
+        else delete next.side;
+      }
+      if (Object.prototype.hasOwnProperty.call(patch, 'parentSetNumber')) {
+        const p = Number(patch.parentSetNumber);
+        if (Number.isFinite(p) && p > 0) next.parentSetNumber = Math.round(p);
+        else delete next.parentSetNumber;
+      }
+      if (Object.prototype.hasOwnProperty.call(patch, 'notes')) {
+        next.notes = String(patch.notes ?? '').slice(0, 200);
+      }
+      // Разминочный подход не может быть PR (пересчитываем флаг при смене типа).
+      if (isWarmupWorkoutSet(next)) next.isPR = false;
+      return next;
+    });
+    return recomputeExerciseTotals({ ...e, sets });
+  });
+  return recomputeSessionTotals(session, exercises);
 }
 
 /**
@@ -440,9 +561,17 @@ export function logSet(
       discardReason: `Повторения превышают лимит ${SET_LIMITS.maxReps}`,
     };
 
+  const setType = normalizeWorkoutSetType(set.setType);
+  const side = normalizeWorkoutSetSide(set.side);
+  const parentRaw = Number(set.parentSetNumber);
+  const parentSetNumber =
+    Number.isFinite(parentRaw) && parentRaw > 0 ? Math.round(Math.min(SET_LIMITS.maxReps, parentRaw)) : undefined;
   const estimated1RM = epley1RM(weightKg, reps);
   // PR по расчётному 1RM (а не только по весу): 80кг×5 (e1RM 93) > 82кг×1 (e1RM 85).
-  const sessionBestE1RM = ex.sets.length > 0 ? Math.max(...ex.sets.map((s) => epley1RM(s.weightKg, s.reps))) : 0;
+  // Разминочные подходы не участвуют в базисе и не могут быть PR.
+  const prevWorkSets = ex.sets.filter((s) => !isWarmupWorkoutSet(s));
+  const sessionBestE1RM =
+    prevWorkSets.length > 0 ? Math.max(...prevWorkSets.map((s) => epley1RM(s.weightKg, s.reps))) : 0;
   // PR по e1RM защищены от «удара вниз»: сет не может быть PR, если его e1RM ниже
   // текущего максимального (иначе правдоподобная последовательность, но противоречит
   // определению PR-базиса). Строго больше: повтор того же лучшего сета — не рекорд,
@@ -452,6 +581,7 @@ export function logSet(
   // иначе каждое первое упражнение каждой сессии «бьёт рекорд».
   const isPR =
     !isBodyweight &&
+    setType !== 'warmup' &&
     (e1rmPrOk || (previousBestWeight != null && previousBestWeight > 0 && weightKg > previousBestWeight));
 
   ex.sets = [
@@ -465,6 +595,9 @@ export function logSet(
       rirMissing: rirMissing ? true : undefined,
       velocityMs,
       holdSec,
+      ...(setType && setType !== 'work' ? { setType } : {}),
+      ...(side && side !== 'B' ? { side } : {}),
+      ...(parentSetNumber ? { parentSetNumber } : {}),
       isPR,
       notes: set.notes || '',
       techniqueScore: set.techniqueScore,

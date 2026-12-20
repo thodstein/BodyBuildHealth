@@ -29,6 +29,12 @@ export const RestTimerEngine: React.FC<{
   warningRef.current = onWarning;
 
   useEffect(() => {
+    // Секундомер растёт вверх и не завершается сам/не предупреждает на 5 секундах.
+    if (clock.countUp) {
+      firedRef.current = false;
+      warnedRef.current = null;
+      return;
+    }
     if (!clock.running) {
       firedRef.current = false;
       warnedRef.current = null;
@@ -43,7 +49,7 @@ export const RestTimerEngine: React.FC<{
       firedRef.current = true;
       completeRef.current();
     }
-  }, [clock.running, clock.endAt, remaining]);
+  }, [clock.running, clock.endAt, clock.countUp, clock.startedAt, remaining]);
 
   return null;
 };
@@ -51,7 +57,8 @@ export const RestTimerEngine: React.FC<{
 /** Счётчик отдыха, уехавший вверх вместе с прошлым упражнением (sticky-строка). */
 export const RestTimerStrip: React.FC<{ clock: RestClock; onSkip: () => void }> = ({ clock, onSkip }) => {
   const remaining = useRestRemaining(clock);
-  const warn = remaining <= 10;
+  const countUp = !!clock.countUp;
+  const warn = !countUp && remaining <= 10;
   return (
     <div
       data-session="rest-strip"
@@ -71,7 +78,7 @@ export const RestTimerStrip: React.FC<{ clock: RestClock; onSkip: () => void }> 
         boxShadow: '0 6px 14px rgba(0,0,0,0.35)',
       }}
     >
-      <span style={{ fontSize: 11, color: '#fff', fontWeight: 700 }}>⏱ Отдых</span>
+      <span style={{ fontSize: 11, color: '#fff', fontWeight: 700 }}>⏱ {countUp ? 'Секундомер' : 'Отдых'}</span>
       <b
         style={{
           fontSize: 15,
@@ -99,7 +106,7 @@ export const RestTimerStrip: React.FC<{ clock: RestClock; onSkip: () => void }> 
           minHeight: 44,
         }}
       >
-        Пропустить
+        {countUp ? 'Стоп' : 'Пропустить'}
       </button>
     </div>
   );
@@ -108,8 +115,10 @@ export const RestTimerStrip: React.FC<{ clock: RestClock; onSkip: () => void }> 
 /** Таймер отдыха в карточке упражнения (подход только что записан). */
 export const ExerciseRestCard: React.FC<{ clock: RestClock; onSkip: () => void }> = ({ clock, onSkip }) => {
   const remaining = useRestRemaining(clock);
-  const warn = remaining <= 10;
-  const pct = remaining > 0 && clock.total > 0 ? Math.min(100, ((clock.total - remaining) / clock.total) * 100) : 0;
+  const countUp = !!clock.countUp;
+  const warn = !countUp && remaining <= 10;
+  const pct =
+    !countUp && remaining > 0 && clock.total > 0 ? Math.min(100, ((clock.total - remaining) / clock.total) * 100) : 0;
   return (
     <div
       data-session="rest-card"
@@ -122,7 +131,7 @@ export const ExerciseRestCard: React.FC<{ clock: RestClock; onSkip: () => void }
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 11, color: '#fff' }}>⏱ Отдых</span>
+        <span style={{ fontSize: 11, color: '#fff' }}>⏱ {countUp ? 'Секундомер' : 'Отдых'}</span>
         <span
           style={{
             fontSize: 20,
@@ -149,7 +158,7 @@ export const ExerciseRestCard: React.FC<{ clock: RestClock; onSkip: () => void }
             minHeight: 44,
           }}
         >
-          Пропустить
+          {countUp ? 'Стоп' : 'Пропустить'}
         </button>
       </div>
       <div
@@ -171,7 +180,7 @@ export const ExerciseRestCard: React.FC<{ clock: RestClock; onSkip: () => void }
           }}
         />
       </div>
-      {remaining === 0 && (
+      {!countUp && remaining === 0 && (
         <div style={{ marginTop: 4, fontSize: 10, color: ACCENT, fontWeight: 600 }}>
           ✅ Отдых завершён — можно приступать к следующему подходу
         </div>
@@ -274,9 +283,12 @@ export const FloatingRestBar: React.FC<{
   clock: RestClock;
   onSkip: () => void;
   onAdd15: () => void;
-}> = ({ clock, onSkip, onAdd15 }) => {
+  onSub15?: () => void;
+  sourceLabel?: string;
+  countUp?: boolean;
+}> = ({ clock, onSkip, onAdd15, onSub15, sourceLabel, countUp }) => {
   const remaining = useRestRemaining(clock);
-  const warn = remaining <= 10;
+  const warn = !countUp && remaining <= 10;
   const pct = clock.total > 0 ? Math.max(0, Math.min(100, ((clock.total - remaining) / clock.total) * 100)) : 0;
   return (
     <div
@@ -288,9 +300,9 @@ export const FloatingRestBar: React.FC<{
         right: 12,
         zIndex: 45,
         display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        padding: '12px 14px',
+        flexDirection: 'column',
+        gap: 8,
+        padding: '10px 12px',
         borderRadius: 16,
         background: warn ? 'linear-gradient(135deg, #ef4444, #dc2626)' : 'linear-gradient(135deg, #00e68a, #00c853)',
         color: warn ? '#fff' : '#000',
@@ -300,84 +312,129 @@ export const FloatingRestBar: React.FC<{
         WebkitBackdropFilter: 'blur(12px)',
       }}
     >
-      <span
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: 10,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: 'rgba(0,0,0,0.14)',
-          fontSize: 16,
-          fontWeight: 800,
-          flexShrink: 0,
-        }}
-      >
-        ⏱
-      </span>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.8, lineHeight: 1 }}>
-          Отдых · {warn ? 'готовьтесь!' : 'восстановление'}
-        </div>
-        <div
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <span
           style={{
-            fontSize: 22,
+            width: 36,
+            height: 36,
+            borderRadius: 10,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(0,0,0,0.14)',
+            fontSize: 16,
             fontWeight: 800,
-            lineHeight: 1,
-            fontVariantNumeric: 'tabular-nums',
+            flexShrink: 0,
           }}
         >
-          {formatClock(remaining)}
-        </div>
-        <div style={{ height: 4, borderRadius: 2, background: 'rgba(0,0,0,0.15)', overflow: 'hidden', marginTop: 4 }}>
+          ⏱
+        </span>
+        <div style={{ flex: 1, minWidth: 0 }}>
           <div
             style={{
-              width: `${pct}%`,
-              height: '100%',
-              background: warn ? '#fff' : '#000',
-              transition: 'width 1s linear',
+              fontSize: 10,
+              fontWeight: 700,
+              opacity: 0.85,
+              lineHeight: 1.2,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
             }}
-          />
+          >
+            {countUp
+              ? sourceLabel || 'Секундомер'
+              : `${sourceLabel || 'Отдых'} · ${warn ? 'готовьтесь!' : 'восстановление'}`}
+          </div>
+          <div
+            style={{
+              fontSize: 22,
+              fontWeight: 800,
+              lineHeight: 1,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {formatClock(remaining)}
+          </div>
+          <div style={{ height: 4, borderRadius: 2, background: 'rgba(0,0,0,0.15)', overflow: 'hidden', marginTop: 4 }}>
+            <div
+              style={{
+                width: `${pct}%`,
+                height: '100%',
+                background: warn ? '#fff' : '#000',
+                transition: 'width 1s linear',
+              }}
+            />
+          </div>
         </div>
       </div>
-      <button
-        type="button"
-        onClick={onSkip}
+      <div
         style={{
-          padding: '10px 14px',
-          borderRadius: 10,
-          border: 'none',
-          background: warn ? '#fff' : '#000',
-          color: warn ? '#ef4444' : '#fff',
-          fontWeight: 800,
-          fontSize: 12,
-          cursor: 'pointer',
-          flexShrink: 0,
-          minHeight: 44,
+          display: 'grid',
+          gridTemplateColumns: countUp ? '1fr' : onSub15 ? '1fr 1fr 1.4fr' : '1fr 1.4fr',
+          gap: 6,
         }}
       >
-        Пропустить
-      </button>
-      <button
-        type="button"
-        onClick={onAdd15}
-        aria-label="Плюс 15 секунд отдыха"
-        style={{
-          padding: '10px 12px',
-          borderRadius: 10,
-          border: '1px solid rgba(255,255,255,0.25)',
-          background: 'transparent',
-          color: 'inherit',
-          fontWeight: 800,
-          fontSize: 12,
-          cursor: 'pointer',
-          flexShrink: 0,
-          minHeight: 44,
-        }}
-      >
-        +15
-      </button>
+        {!countUp && onSub15 && (
+          <button
+            type="button"
+            data-act="rest-minus-15"
+            onClick={onSub15}
+            aria-label="Минус 15 секунд отдыха"
+            style={{
+              padding: '8px 10px',
+              borderRadius: 10,
+              border: '1px solid rgba(255,255,255,0.25)',
+              background: 'transparent',
+              color: 'inherit',
+              fontWeight: 800,
+              fontSize: 12,
+              cursor: 'pointer',
+              minHeight: 44,
+            }}
+          >
+            −15
+          </button>
+        )}
+        {!countUp && (
+          <button
+            type="button"
+            data-act="rest-plus-15"
+            onClick={onAdd15}
+            aria-label="Плюс 15 секунд отдыха"
+            style={{
+              padding: '8px 10px',
+              borderRadius: 10,
+              border: '1px solid rgba(255,255,255,0.25)',
+              background: 'transparent',
+              color: 'inherit',
+              fontWeight: 800,
+              fontSize: 12,
+              cursor: 'pointer',
+              minHeight: 44,
+            }}
+          >
+            +15
+          </button>
+        )}
+        <button
+          type="button"
+          data-act="rest-skip"
+          onClick={onSkip}
+          style={{
+            padding: '8px 10px',
+            borderRadius: 10,
+            border: 'none',
+            background: warn ? '#fff' : '#000',
+            color: warn ? '#ef4444' : '#fff',
+            fontWeight: 800,
+            fontSize: 12,
+            cursor: 'pointer',
+            minHeight: 44,
+          }}
+        >
+          {countUp ? 'Стоп' : 'Пропустить'}
+        </button>
+      </div>
     </div>
   );
 };

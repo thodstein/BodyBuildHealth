@@ -21,6 +21,7 @@ import {
 } from '../../../core/plan-day-selection';
 import { pickPlanDayIndex } from '../../../engines/training-day.engine';
 import { readActivePlanDay } from '../../../core/active-plan-day';
+import { readRestClock } from '../../../core/session-clock-store';
 
 const WHITE = '#fff';
 const ACCENT = '#00e68a';
@@ -137,7 +138,31 @@ export interface WidgetExercise {
   reps?: number;
   /** RIR первого подхода; null/undefined — план RIR не назначал, выдумывать нельзя. */
   rir?: number;
+  /** Последний фактический подход (для строки «80×8 → 82.5×8»). */
+  lastWeight?: number;
+  lastReps?: number;
+  lastRir?: number;
+  /** Следующая цель (план или повтор последнего факта). */
+  nextWeight?: number;
+  nextReps?: number;
+  nextRir?: number;
 }
+
+export interface InAppRestInfo {
+  running: boolean;
+  endAtMs: number;
+  remainingSec: number;
+  totalSec: number;
+  pausedSec?: number;
+  sourceLabel?: string;
+  /** Секундомер (счёт вверх) вместо обратного отсчёта. */
+  countUp?: boolean;
+  /** Момент старта секундомера (ms epoch); валиден при countUp && running. */
+  countUpStartedAtMs?: number;
+  /** Прошедшие секунды секундомера (на паузе — остаток). */
+  elapsedSec?: number;
+}
+
 export interface WorkoutWidgetState {
   /** Подпись дня плана, например «День 2 · Верх». Без плана — фокус живой сессии. */
   dayLabel: string;
@@ -155,7 +180,93 @@ export interface WorkoutWidgetState {
   planned?: boolean;
   /** Последняя завершённая тренировка — подсказка пустого состояния, не «сегодня». */
   lastCompleted?: { date: string; focus: string };
+  /** Отдых живой сессии (для in-app BIG/Пульта). */
+  rest?: InAppRestInfo | null;
+  paused?: boolean;
 }
+
+function fmtRestClock(sec: number): string {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** Отправить команду отдыха в SessionPlayer (если он смонтирован в том же окне). */
+function sendRestCommand(cmd: { action: 'skip' } | { deltaSec: number }) {
+  try {
+    window.dispatchEvent(new CustomEvent('he-workout-rest-command', { detail: { ...cmd, handled: false } }));
+  } catch {
+    /* noop */
+  }
+}
+
+/** In-app полоска отдыха: тикает локально (лист), не перерисовывает родителей. */
+const InAppRestStrip: React.FC<{ rest: InAppRestInfo }> = ({ rest }) => {
+  const [now, setNow] = React.useState(() => Date.now());
+  const countUp = !!rest.countUp;
+  React.useEffect(() => {
+    if (!rest.running) return;
+    const id = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(id);
+  }, [rest.running, rest.endAtMs, rest.countUpStartedAtMs]);
+  const remaining = countUp
+    ? rest.running
+      ? Math.max(0, Math.floor((now - (rest.countUpStartedAtMs || now)) / 1000))
+      : Math.max(0, Math.round(rest.elapsedSec ?? rest.pausedSec ?? 0))
+    : rest.running
+      ? Math.max(0, Math.ceil((rest.endAtMs - now) / 1000))
+      : Math.max(0, Math.round(rest.remainingSec ?? rest.pausedSec ?? 0));
+  return (
+    <div
+      data-widget-rest={rest.running ? 'running' : 'paused'}
+      data-rest-mode={countUp ? 'stopwatch' : 'timer'}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        flexWrap: 'wrap',
+        marginTop: 8,
+        padding: '6px 8px',
+        borderRadius: 12,
+        background: 'rgba(0,230,138,0.08)',
+        border: '1px solid rgba(0,230,138,0.22)',
+      }}
+    >
+      <span style={{ fontSize: 10, fontWeight: 800, color: ACCENT, flex: '1 1 100%' }}>
+        ⏱ {countUp ? rest.sourceLabel || 'Секундомер' : rest.sourceLabel || 'Отдых'} · {fmtRestClock(remaining)}
+      </span>
+      {!countUp && (
+        <>
+          <button
+            type="button"
+            data-act="pult-rest-minus"
+            onClick={() => sendRestCommand({ deltaSec: -15 })}
+            style={{ ...GHOST_BTN, flex: 1, minHeight: 44, padding: '6px 8px', fontSize: 11 }}
+            aria-label="Минус 15 секунд отдыха"
+          >
+            −15
+          </button>
+          <button
+            type="button"
+            data-act="pult-rest-plus"
+            onClick={() => sendRestCommand({ deltaSec: 15 })}
+            style={{ ...GHOST_BTN, flex: 1, minHeight: 44, padding: '6px 8px', fontSize: 11 }}
+            aria-label="Плюс 15 секунд отдыха"
+          >
+            +15
+          </button>
+        </>
+      )}
+      <button
+        type="button"
+        data-act="pult-rest-skip"
+        onClick={() => sendRestCommand({ action: 'skip' })}
+        style={{ ...BIG_BTN, flex: 1.2, minHeight: 44, padding: '6px 8px', fontSize: 11 }}
+      >
+        {countUp ? 'Стоп' : 'Пропустить'}
+      </button>
+    </div>
+  );
+};
 
 /** Потолок строк виджета: план длиннее в руку не влезет, но 4/6 — это не потолок. */
 const MAX_WIDGET_EXERCISES = 40;
@@ -356,22 +467,85 @@ function readLastWorkout(): WorkoutWidgetState | null {
         const lastWeight = Number(last?.weightKg);
         const lastReps = Number(last?.reps);
         const lastRir = Number(last?.rir);
+        const lastWeightClean = lastWeight > 0 ? lastWeight : undefined;
+        const lastRepsClean = lastReps > 0 ? lastReps : undefined;
+        const lastRirClean =
+          last?.rirMissing === true ? undefined : Number.isFinite(lastRir) && lastRir >= 0 ? lastRir : undefined;
+        const hasPlannedLeft = done < planned && plannedEx != null;
+        const nextWeight =
+          hasPlannedLeft && plannedEx?.weight ? plannedEx.weight : (lastWeightClean ?? plannedEx?.weight);
+        const nextReps = hasPlannedLeft && plannedEx?.reps ? plannedEx.reps : (lastRepsClean ?? plannedEx?.reps);
+        const nextRir = hasPlannedLeft && plannedEx?.rir != null ? plannedEx.rir : lastRirClean;
         return {
           name,
           done,
           total: planned > 0 ? Math.max(done, planned) : done,
           // Фактический вес/повторы последнего подхода важнее плана: иначе пульт
           // «сбрасывал» рабочий вес и в зале читался неверный снаряд.
-          weight: lastWeight > 0 ? lastWeight : plannedEx?.weight,
-          reps: lastReps > 0 ? lastReps : plannedEx?.reps,
-          rir:
-            last?.rirMissing === true ? undefined : Number.isFinite(lastRir) && lastRir >= 0 ? lastRir : plannedEx?.rir,
+          weight: lastWeightClean ?? plannedEx?.weight,
+          reps: lastRepsClean ?? plannedEx?.reps,
+          rir: lastRirClean ?? plannedEx?.rir,
+          ...(lastWeightClean != null ? { lastWeight: lastWeightClean } : {}),
+          ...(lastRepsClean != null ? { lastReps: lastRepsClean } : {}),
+          ...(lastRirClean != null ? { lastRir: lastRirClean } : {}),
+          ...(nextWeight != null ? { nextWeight } : {}),
+          ...(nextReps != null ? { nextReps } : {}),
+          ...(nextRir != null ? { nextRir } : {}),
         };
       });
       // Плановые подходы — только по упражнениям живой сессии: прогресс не должен
       // падать из-за упражнений дня, которые ещё не добавлены в сессию.
       const plannedTotal = exs.reduce((sum, e) => sum + e.total, 0);
       const live = summarizeActiveSession(liveSession, plannedTotal);
+      let rest: InAppRestInfo | null = null;
+      try {
+        const rc = readRestClock(liveSession.sessionId);
+        if (rc) {
+          const now = Date.now();
+          if (rc.timerMode === 'stopwatch') {
+            const running = rc.running;
+            const paused = !running && rc.timerExIdx >= 0 && (rc.pausedSec > 0 || Number(rc.countUpStartedAt) > 0);
+            if (running || paused) {
+              const startedRaw = Number(rc.countUpStartedAt);
+              const started =
+                Number.isFinite(startedRaw) && startedRaw > 0 ? startedRaw : rc.savedAt > 0 ? rc.savedAt : now;
+              const elapsedSec = paused
+                ? Math.max(0, Math.round(rc.pausedSec))
+                : Math.max(0, Math.floor((now - started) / 1000));
+              const rawLabel = (rc.sourceLabel || '').trim();
+              const staleTimerLabel = /^(План|Пресет|Свой|Упражнение)(\s*·|$)/.test(rawLabel);
+              rest = {
+                running,
+                endAtMs: 0,
+                remainingSec: 0,
+                totalSec: 0,
+                ...(paused ? { pausedSec: elapsedSec } : {}),
+                countUp: true,
+                ...(running ? { countUpStartedAtMs: started } : {}),
+                elapsedSec,
+                sourceLabel: rawLabel && !staleTimerLabel ? rawLabel : 'Секундомер',
+              };
+            }
+          } else {
+            const running = rc.running && rc.endAt > now;
+            const paused = !running && rc.pausedSec > 0;
+            if (running || paused || rc.totalSec > 0) {
+              rest = {
+                running,
+                endAtMs: running ? rc.endAt : 0,
+                remainingSec: running
+                  ? Math.max(0, Math.ceil((rc.endAt - now) / 1000))
+                  : Math.max(0, Math.round(rc.pausedSec)),
+                totalSec: rc.totalSec || rc.pausedSec,
+                ...(paused ? { pausedSec: rc.pausedSec } : {}),
+                sourceLabel: rc.sourceLabel || 'План',
+              };
+            }
+          }
+        }
+      } catch {
+        rest = null;
+      }
       return {
         dayLabel: plan?.dayLabel || live?.focus || String(liveSession.focus ?? 'Тренировка'),
         exercises: exs,
@@ -381,6 +555,7 @@ function readLastWorkout(): WorkoutWidgetState | null {
         planDays: plan ? plan.planDays : 0,
         planDayLabels: plan?.labels,
         planned: !!plan,
+        ...(rest ? { rest } : {}),
       };
     }
     if (plan) {
@@ -433,118 +608,127 @@ export const WorkoutMiniPult: React.FC<{
   const total = live ? Math.max(live.setsDone, live.setsPlanned) : exs.reduce((a, e) => a + e.total, 0);
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
   const progressText = total > 0 ? `${done}/${total}` : `${done} подх.`;
+  const nextEx = exs.find((e) => e.done < e.total) || exs[0];
+  const nextHint =
+    live && nextEx && (nextEx.nextWeight != null || nextEx.nextReps != null)
+      ? `далее: ${nextEx.name} ${nextEx.nextWeight ?? '—'}×${nextEx.nextReps ?? '—'}`
+      : '';
   return (
-    <div
-      data-widget="workout-pult"
-      role="status"
-      aria-label={`Пульт тренировки, выполнено ${ruCount(pct, RU_PERCENTS)}`}
-      style={{
-        ...CARD,
-        position: 'static',
-        top: 0,
-        zIndex: 20,
-        display: 'flex',
-        gap: 10,
-        alignItems: 'center',
-        borderColor: live ? 'rgba(0,230,138,0.28)' : undefined,
-      }}
-    >
+    <>
       <div
+        data-widget="workout-pult"
+        role="status"
+        aria-label={`Пульт тренировки, выполнено ${ruCount(pct, RU_PERCENTS)}`}
         style={{
-          width: 44,
-          height: 44,
-          borderRadius: 12,
-          background: 'rgba(0,230,138,0.15)',
+          ...CARD,
+          position: 'static',
+          top: 0,
+          zIndex: 20,
           display: 'flex',
+          gap: 10,
           alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: 22,
+          borderColor: live ? 'rgba(0,230,138,0.28)' : undefined,
         }}
-        aria-hidden
       >
-        🏋️
-      </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
         <div
           style={{
-            color: WHITE,
-            fontSize: 13,
-            fontWeight: 800,
-            ...TABULAR,
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
+            width: 44,
+            height: 44,
+            borderRadius: 12,
+            background: 'rgba(0,230,138,0.15)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 22,
           }}
+          aria-hidden
         >
-          {idle
-            ? 'Готов к тренировке'
-            : live
-              ? `● Идёт · ${heading || live.focus} · ${progressText}`
-              : `${heading || s?.dayLabel || 'Тренировка'} · ${progressText}`}
+          🏋️
         </div>
-        <div
-          role="progressbar"
-          aria-valuenow={pct}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          style={{ height: 6, borderRadius: 4, background: 'rgba(255,255,255,0.10)', marginTop: 6 }}
-        >
-          <div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: ACCENT }} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div
+            style={{
+              color: WHITE,
+              fontSize: 13,
+              fontWeight: 800,
+              ...TABULAR,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {idle
+              ? 'Готов к тренировке'
+              : live
+                ? `● Идёт · ${heading || live.focus} · ${progressText}`
+                : `${heading || s?.dayLabel || 'Тренировка'} · ${progressText}`}
+          </div>
+          <div
+            role="progressbar"
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            style={{ height: 6, borderRadius: 4, background: 'rgba(255,255,255,0.10)', marginTop: 6 }}
+          >
+            <div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: ACCENT }} />
+          </div>
+          {live && (
+            <div style={{ color: WHITE, fontSize: 10, marginTop: 4, ...TABULAR }}>
+              {live.volumeKg.toLocaleString()} кг{live.currentExercise ? ` · ${live.currentExercise}` : ''}
+              {nextHint ? ` · ${nextHint}` : ''}
+            </div>
+          )}
+          {idle && (
+            <div style={{ color: WHITE, fontSize: 10, marginTop: 4 }}>
+              Сессия не начата
+              {s?.lastCompleted?.focus ? ` · последняя: ${s.lastCompleted.focus}` : ''}
+            </div>
+          )}
         </div>
-        {live && (
-          <div style={{ color: WHITE, fontSize: 10, marginTop: 4, ...TABULAR }}>
-            {live.volumeKg.toLocaleString()} кг{live.currentExercise ? ` · ${live.currentExercise}` : ''}
-          </div>
-        )}
-        {idle && (
-          <div style={{ color: WHITE, fontSize: 10, marginTop: 4 }}>
-            Сессия не начата
-            {s?.lastCompleted?.focus ? ` · последняя: ${s.lastCompleted.focus}` : ''}
-          </div>
-        )}
-      </div>
-      {/* Без живой сессии «+ Сет» писать некуда — тогда это старт.
+        {/* Без живой сессии «+ Сет» писать некуда — тогда это старт.
           Старт всегда рабочий: событие he-workout-open ловит ExecutionZone,
           поэтому кнопка не мёртвая даже без пропсов. */}
-      {live ? (
-        <button
-          type="button"
-          data-act="pult-next"
-          onClick={() => {
-            if (!requestQuickSet()) requestOpenSession();
-            onNextSet?.();
-          }}
-          style={{ ...BIG_BTN, minWidth: 96 }}
-          aria-label="Записать следующий сет"
-        >
-          + Сет
-        </button>
-      ) : (
-        <button
-          type="button"
-          data-act="pult-start"
-          onClick={() => {
-            requestOpenSession();
-            onOpen?.();
-          }}
-          style={{ ...BIG_BTN, minWidth: 108 }}
-          aria-label="Начать проведение тренировки"
-        >
-          ▶ Начать
-        </button>
-      )}
-      {onOpen && live && (
-        <button
-          type="button"
-          data-act="pult-open"
-          onClick={onOpen}
-          style={{ ...GHOST_BTN, minWidth: 64, padding: '12px 10px' }}
-          aria-label="Открыть проведение"
-        >
-          ↗
-        </button>
-      )}
-    </div>
+        {live ? (
+          <button
+            type="button"
+            data-act="pult-next"
+            onClick={() => {
+              if (!requestQuickSet()) requestOpenSession();
+              onNextSet?.();
+            }}
+            style={{ ...BIG_BTN, minWidth: 96 }}
+            aria-label="Записать следующий сет"
+          >
+            + Сет
+          </button>
+        ) : (
+          <button
+            type="button"
+            data-act="pult-start"
+            onClick={() => {
+              requestOpenSession();
+              onOpen?.();
+            }}
+            style={{ ...BIG_BTN, minWidth: 108 }}
+            aria-label="Начать проведение тренировки"
+          >
+            ▶ Начать
+          </button>
+        )}
+        {onOpen && live && (
+          <button
+            type="button"
+            data-act="pult-open"
+            onClick={onOpen}
+            style={{ ...GHOST_BTN, minWidth: 64, padding: '12px 10px' }}
+            aria-label="Открыть проведение"
+          >
+            ↗
+          </button>
+        )}
+      </div>
+      {live && s?.rest && <InAppRestStrip rest={s.rest} />}
+    </>
   );
 };
 
@@ -756,11 +940,22 @@ export const WorkoutBigMode: React.FC<{
         {cur ? (live ? cur.done : `${cur.done}/${cur.total}`) : '—'}
       </div>
       {live && cur && <div style={{ color: WHITE, fontSize: 11, marginTop: -2 }}>подходов сделано</div>}
+      {cur && (cur.nextWeight != null || cur.nextReps != null || cur.lastWeight != null) && (
+        <div data-widget="big-target" style={{ color: WHITE, fontSize: 11, marginTop: 4, ...TABULAR, lineHeight: 1.4 }}>
+          {cur.nextWeight != null || cur.nextReps != null
+            ? `Цель: ${cur.nextWeight ?? '—'}×${cur.nextReps ?? '—'}${cur.nextRir != null ? ` · RIR ${cur.nextRir}` : ''}`
+            : ''}
+          {cur.lastWeight != null && cur.lastReps != null
+            ? ` · прошлый: ${cur.lastWeight}×${cur.lastReps}${cur.lastRir != null ? ` @ RIR ${cur.lastRir}` : ''}`
+            : ''}
+        </div>
+      )}
       {live && (
         <div style={{ color: WHITE, fontSize: 12, marginTop: 2, ...TABULAR }}>
           {live.setsDone} подх. · {live.volumeKg.toLocaleString()} кг · {live.progressPct}%
         </div>
       )}
+      {live && s?.rest && <InAppRestStrip rest={s.rest} />}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
         <button
           type="button"

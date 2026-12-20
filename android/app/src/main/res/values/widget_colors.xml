@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Токены цветов виджетов питания. Тёмная тема по умолчанию; светлая/night
+     переопределяется в values-night/widget_colors.xml. -->
+<resources>
+    <color name="widget_text">#E2ECFF</color>
+    <color name="widget_text_strong">#FFFFFF</color>
+    <color name="widget_muted">#8FA3C4</color>
+    <color name="widget_accent">#C9F73A</color>
+    <color name="widget_on_accent">#07111F</color>
+    <color name="widget_danger">#FF6B6B</color>
+    <color name="widget_protein">#60A5FA</color>
+    <color name="widget_fat">#F59E0B</color>
+    <color name="widget_carbs">#F97316</color>
+    <color name="widget_water">#38BDF8</color>
+</resources>

@@ -1,40 +1,81 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- TOP: App Shortcuts (только APK; Telegram их не имеет).
+     Тренировочные шорткаты: старт/продолжить проведение, быстрый подход и
+     таймер отдыха. Динамический «Продолжить тренировку» обновляет
+     WorkoutShortcuts.update() из syncWorkout/действий.
      Иконки — существующий лаунчер, новых ассетов не требует. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="he_training"
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="@string/widget_training_label"
-        android:shortcutLongLabel="@string/widget_training_desc">
+        android:shortcutShortLabel="@string/shortcut_start_short"
+        android:shortcutLongLabel="@string/shortcut_start_long">
         <intent
             android:action="com.healthengine.app.action.WIDGET_OPEN"
             android:targetPackage="com.healthengine.app"
             android:targetClass="com.healthengine.app.MainActivity">
-            <extra android:name="target" android:value="training" />
+            <extra android:name="target" android:value="training_run" />
         </intent>
-        <categories android:name="android.shortcut.conversation" />
     </shortcut>
     <shortcut
-        android:shortcutId="he_nutrition"
+        android:shortcutId="he_quick_set"
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="@string/widget_nutrition_label"
-        android:shortcutLongLabel="@string/widget_nutrition_desc">
+        android:shortcutShortLabel="@string/shortcut_quick_short"
+        android:shortcutLongLabel="@string/shortcut_quick_long">
         <intent
             android:action="com.healthengine.app.action.WIDGET_OPEN"
             android:targetPackage="com.healthengine.app"
             android:targetClass="com.healthengine.app.MainActivity">
-            <extra android:name="target" android:value="nutrition" />
+            <extra android:name="target" android:value="training_quick" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="he_food_add"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_food_add_short"
+        android:shortcutLongLabel="@string/shortcut_food_add_long">
+        <intent
+            android:action="com.healthengine.app.action.WIDGET_OPEN"
+            android:targetPackage="com.healthengine.app"
+            android:targetClass="com.healthengine.app.MainActivity">
+            <extra android:name="target" android:value="nutrition_add" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="he_food_scan"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_food_scan_short"
+        android:shortcutLongLabel="@string/shortcut_food_scan_long">
+        <intent
+            android:action="com.healthengine.app.action.WIDGET_OPEN"
+            android:targetPackage="com.healthengine.app"
+            android:targetClass="com.healthengine.app.MainActivity">
+            <extra android:name="target" android:value="nutrition_scan" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="he_food_photo"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_food_photo_short"
+        android:shortcutLongLabel="@string/shortcut_food_photo_long">
+        <intent
+            android:action="com.healthengine.app.action.WIDGET_OPEN"
+            android:targetPackage="com.healthengine.app"
+            android:targetClass="com.healthengine.app.MainActivity">
+            <extra android:name="target" android:value="nutrition_photo" />
         </intent>
     </shortcut>
     <shortcut
         android:shortcutId="he_timer"
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="@string/widget_timer_label"
-        android:shortcutLongLabel="@string/widget_timer_desc">
+        android:shortcutShortLabel="@string/shortcut_timer_short"
+        android:shortcutLongLabel="@string/shortcut_timer_long">
         <intent
             android:action="com.healthengine.app.action.WIDGET_OPEN"
             android:targetPackage="com.healthengine.app"

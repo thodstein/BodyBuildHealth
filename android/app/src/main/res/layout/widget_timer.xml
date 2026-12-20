@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Виджет «Таймер отдыха»: системный Chronometer с обратным отсчётом
+    (без секундных AlarmManager-тиков), пресеты, старт/пауза, сброс.
+    Все кнопки — тап-таргеты не меньше 48dp.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_timer_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/widget_bg"
+    android:contentDescription="@string/widget_timer_desc"
     android:orientation="vertical"
-    android:padding="14dp"
-    android:contentDescription="@string/widget_timer_desc">
+    android:padding="14dp">
 
     <TextView
         android:layout_width="wrap_content"
@@ -23,11 +28,12 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <TextView
+        <Chronometer
             android:id="@+id/w_timer_time"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:includeFontPadding="false"
             android:text="01:30"
             android:textColor="#FFFFFF"
             android:textSize="30sp"
@@ -35,10 +41,12 @@
 
         <TextView
             android:id="@+id/w_timer_open"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/widget_chip"
-            android:padding="8dp"
+            android:contentDescription="Открыть тренировку в приложении"
+            android:gravity="center"
+            android:includeFontPadding="false"
             android:text="⏱"
             android:textColor="#FFFFFF"
             android:textSize="15sp" />
@@ -70,12 +78,13 @@
         <TextView
             android:id="@+id/w_timer_p30"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/widget_chip"
+            android:contentDescription="Таймер на 30 секунд"
             android:gravity="center"
-            android:padding="8dp"
+            android:includeFontPadding="false"
             android:text="0:30"
             android:textColor="#FFFFFF"
             android:textSize="12sp"
@@ -84,12 +93,13 @@
         <TextView
             android:id="@+id/w_timer_p60"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/widget_chip"
+            android:contentDescription="Таймер на 1 минуту"
             android:gravity="center"
-            android:padding="8dp"
+            android:includeFontPadding="false"
             android:text="1:00"
             android:textColor="#FFFFFF"
             android:textSize="12sp"
@@ -98,12 +108,13 @@
         <TextView
             android:id="@+id/w_timer_p90"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/widget_chip"
+            android:contentDescription="Таймер на 1 минуту 30 секунд"
             android:gravity="center"
-            android:padding="8dp"
+            android:includeFontPadding="false"
             android:text="1:30"
             android:textColor="#FFFFFF"
             android:textSize="12sp"
@@ -112,11 +123,12 @@
         <TextView
             android:id="@+id/w_timer_p180"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
             android:layout_weight="1"
             android:background="@drawable/widget_chip"
+            android:contentDescription="Таймер на 3 минуты"
             android:gravity="center"
-            android:padding="8dp"
+            android:includeFontPadding="false"
             android:text="3:00"
             android:textColor="#FFFFFF"
             android:textSize="12sp"
@@ -132,12 +144,13 @@
         <TextView
             android:id="@+id/w_timer_toggle"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/widget_action"
+            android:contentDescription="Старт или пауза таймера"
             android:gravity="center"
-            android:padding="10dp"
+            android:includeFontPadding="false"
             android:text="Старт"
             android:textColor="#C9F73A"
             android:textSize="13sp"
@@ -146,11 +159,12 @@
         <TextView
             android:id="@+id/w_timer_reset"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
             android:layout_weight="1"
             android:background="@drawable/widget_chip"
+            android:contentDescription="Сбросить таймер"
             android:gravity="center"
-            android:padding="10dp"
+            android:includeFontPadding="false"
             android:text="Сброс"
             android:textColor="#FFFFFF"
             android:textSize="13sp" />

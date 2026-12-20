@@ -988,4 +988,108 @@ describe('SessionPlayer — отдых после kill WebView', () => {
     });
     second.unmount();
   });
+
+  it('резервные часы восстанавливают секундомер: full-mode без ±15, «Секундомер»/«Стоп»', () => {
+    localStorage.setItem('he_timer_settings', JSON.stringify({ preset: 'plan', autoStart: true, mode: 'stopwatch' }));
+    const first = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    startMain(first.container);
+    fireEvent.click(btn(first.container, 'OK')!);
+
+    const before = JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || 'null');
+    expect(before?.timerMode).toBe('stopwatch');
+    expect(before?.running).toBe(true);
+    expect(before?.countUpStartedAt).toBeGreaterThan(0);
+    // Основной ключ потерян (очистка storage), живая сессия и резервные часы остались.
+    localStorage.removeItem('he_workout_rest_timer_v1');
+    first.unmount();
+
+    const second = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    fireEvent.click(second.container.querySelector('[data-act="resume-go"]') as HTMLElement);
+
+    const strip = second.container.querySelector('[data-session="rest-strip"]');
+    expect(strip).not.toBeNull();
+    expect(strip?.textContent).toContain('Секундомер');
+    expect(strip?.textContent).toContain('Стоп');
+    expect(strip?.textContent).not.toContain('Пропустить');
+    // В секундомере нет ±15 и ложного «Отдых завершён».
+    expect(second.container.querySelector('button[aria-label="Плюс 15 секунд отдыха"]')).toBeNull();
+    expect(second.container.querySelector('button[aria-label="Минус 15 секунд отдыха"]')).toBeNull();
+    expect(second.container.textContent).not.toContain('Отдых завершён');
+    const restored = JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || 'null');
+    expect(restored?.timerMode).toBe('stopwatch');
+    expect(restored?.running).toBe(true);
+    expect(restored?.totalSec).toBe(0);
+    second.unmount();
+  });
+
+  it('пауза секундомера переживает kill WebView: totalSec=0, а resume продолжает секундомер', () => {
+    localStorage.setItem('he_timer_settings', JSON.stringify({ preset: 'plan', autoStart: true, mode: 'stopwatch' }));
+    const first = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    startMain(first.container);
+    fireEvent.click(btn(first.container, 'OK')!);
+    fireEvent.click(first.container.querySelector('[data-act="session-pause"]') as HTMLElement);
+    const pausedKey = JSON.parse(localStorage.getItem('he_workout_rest_timer_v1') || 'null');
+    expect(pausedKey?.timerMode).toBe('stopwatch');
+    expect(pausedKey?.running).toBe(false);
+    first.unmount();
+
+    const second = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    fireEvent.click(second.container.querySelector('[data-act="resume-go"]') as HTMLElement);
+    const restoredKey = JSON.parse(localStorage.getItem('he_workout_rest_timer_v1') || 'null');
+    expect(restoredKey?.timerMode).toBe('stopwatch');
+    expect(restoredKey?.running).toBe(false);
+    // Главный баг: paused-секундомер не превращался в таймер с фиктивным totalSec=1.
+    expect(restoredKey?.totalSec).toBe(0);
+
+    // Продолжаем тренировку — секундомер снова идёт (а не остаётся мёртвым).
+    expect(JSON.parse(localStorage.getItem('he_workout_clock_v1') || '{}').paused).toBe(true);
+    fireEvent.click(second.container.querySelector('[data-act="session-pause"]') as HTMLElement);
+    const resumedKey = JSON.parse(localStorage.getItem('he_workout_rest_timer_v1') || 'null');
+    expect(resumedKey?.timerMode).toBe('stopwatch');
+    expect(resumedKey?.running).toBe(true);
+    expect(resumedKey?.totalSec).toBe(0);
+    second.unmount();
+  });
+
+  it('пауза секундомера в первую секунду в full-режиме: баннер видит «отдых 00:00», resume возвращает секундомер', () => {
+    localStorage.setItem('he_timer_settings', JSON.stringify({ preset: 'plan', autoStart: true, mode: 'stopwatch' }));
+    const { container, unmount } = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    fireEvent.click(btn(container, 'OK')!);
+    fireEvent.click(container.querySelector('[data-act="session-pause"]') as HTMLElement);
+    const banner = container.querySelector('[data-session="session-paused"]');
+    expect(banner).not.toBeNull();
+    expect(banner?.textContent).toContain('отдых 00:00');
+
+    fireEvent.click(container.querySelector('[data-act="session-resume"]') as HTMLElement);
+    const strip = container.querySelector('[data-session="rest-strip"]');
+    expect(strip).not.toBeNull();
+    expect(strip?.textContent).toContain('Секундомер');
+    expect(strip?.textContent).toContain('Стоп');
+    unmount();
+  });
+
+  it('резервные часы восстанавливают паузу секундомера без основного ключа', () => {
+    localStorage.setItem('he_timer_settings', JSON.stringify({ preset: 'plan', autoStart: true, mode: 'stopwatch' }));
+    const first = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    startMain(first.container);
+    fireEvent.click(btn(first.container, 'OK')!);
+    fireEvent.click(first.container.querySelector('[data-act="session-pause"]') as HTMLElement);
+    localStorage.removeItem('he_workout_rest_timer_v1');
+    first.unmount();
+
+    const second = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    fireEvent.click(second.container.querySelector('[data-act="resume-go"]') as HTMLElement);
+    const restored = JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || 'null');
+    expect(restored?.timerMode).toBe('stopwatch');
+    expect(restored?.running).toBe(false);
+    expect(restored?.totalSec).toBe(0);
+
+    fireEvent.click(second.container.querySelector('[data-act="session-pause"]') as HTMLElement);
+    const resumed = JSON.parse(localStorage.getItem('he_workout_rest_timer_v1') || 'null');
+    expect(resumed?.timerMode).toBe('stopwatch');
+    expect(resumed?.running).toBe(true);
+    expect(resumed?.totalSec).toBe(0);
+    second.unmount();
+  });
 });

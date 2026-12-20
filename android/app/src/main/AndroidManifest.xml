@@ -54,6 +54,8 @@
 
         </activity>
 
+
+
         <!-- Быстрый редактор задачи/заметки с рабочего стола: диалог поверх
              лаунчера, без запуска основного WebView-интерфейса. -->
         <activity
@@ -85,12 +87,35 @@
             android:launchMode="singleTop"
             android:theme="@style/WidgetQuickAddTheme" />
 
+        <!-- Невидимый трамплин «Быстрого сета» без живой сессии: ставит
+             workout_start в очередь и открывает проведение тренировки. -->
+        <activity
+            android:name=".widgets.WidgetStartWorkoutActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleTop"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+
         <!-- TOP: Quick Settings Tile «Вода +250» (шторка, без открытия приложения) -->
         <service
             android:name=".WaterTileService"
             android:exported="true"
             android:icon="@drawable/ic_stat_icon_default"
             android:label="@string/tile_water_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Quick Settings Tile «Тренировка»: старт/продолжение сессии и отдых -->
+        <service
+            android:name=".WorkoutTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_icon_default"
+            android:label="@string/tile_workout_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
@@ -139,6 +164,19 @@
             android:name=".widgets.WorkoutItemsWidgetService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <!-- Действия тренировки с виджетов/уведомления/QuickSet: очередь + оптимизм -->
+        <receiver
+            android:name=".widgets.WorkoutActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.healthengine.app.action.WORKOUT_REST_ADD" />
+                <action android:name="com.healthengine.app.action.WORKOUT_REST_SKIP" />
+                <action android:name="com.healthengine.app.action.WORKOUT_SET_ADD" />
+                <action android:name="com.healthengine.app.action.WORKOUT_SET_UNDO" />
+                <action android:name="com.healthengine.app.action.WORKOUT_PAUSE" />
+                <action android:name="com.healthengine.app.action.WORKOUT_DISMISS_DONE" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".widgets.TimerWidgetProvider"
             android:exported="false"
@@ -146,7 +184,6 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.healthengine.app.action.TIMER_CMD" />
-                <action android:name="com.healthengine.app.action.TIMER_TICK" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -289,8 +326,11 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Уведомления/точные тики: задекларированы плагином local-notifications
-         (POST_NOTIFICATIONS/SCHEDULE_EXACT_ALARM/RECEIVE_BOOT_COMPLETED),
-         здесь не дублируются — merge из библиотеки. -->
+         (POST_NOTIFICATIONS/SCHEDULE_EXACT_ALARM/RECEIVE_BOOT_COMPLETED);
+         POST_NOTIFICATIONS и POST_PROMOTED_NOTIFICATIONS явно нужны
+         live-уведомлению тренировки (Android 16+ promoted ongoing). -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Точные тики таймера отдыха (на Android 12+ без гранта тикают неточно — таймер самокорректируется по endAt) -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Биометрия через WebAuthn platform authenticator (см. native-bridge authenticateWithBiometrics) -->

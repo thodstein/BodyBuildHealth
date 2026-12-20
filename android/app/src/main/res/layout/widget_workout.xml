@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Виджет «Проведение тренировки»: план дня + ввод подхода.
+    Виджет «Проведение тренировки» (полный, 4×5+): план дня + ввод подхода.
     Упражнения идут обычным ListView (RemoteViewsService): строки скроллятся,
-    поэтому виджет показывает ВСЕ упражнения дня, а не фиксированные 5.
-    Шапка (день/прогресс) и кнопки остаются на месте, список занимает остаток
-    высоты ресайзабельного виджета.
+    поэтому виджет показывает ВСЕ упражнения дня. Шапка (день/прогресс),
+    полоса отдыха с Chronometer и ±15/Пропустить и кнопки остаются на месте,
+    список занимает остаток высоты ресайзабельного виджета.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_wo_root"
@@ -18,6 +18,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <TextView
@@ -40,13 +41,28 @@
             android:text=""
             android:textColor="#8FA3C4"
             android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/w_wo_undo"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/widget_chip"
+            android:contentDescription="Отменить последний подход"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="↶"
+            android:textColor="#E2ECFF"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/w_wo_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="2dp"
         android:ellipsize="end"
         android:maxLines="1"
         android:text="Тренировка"
@@ -75,6 +91,114 @@
         android:progress="0"
         android:progressBackgroundTint="#24405F"
         android:progressTint="#C9F73A" />
+
+    <!-- Отдых: системный Chronometer с обратным отсчётом; на паузе — статичный остаток. -->
+    <LinearLayout
+        android:id="@+id/w_wo_rest_box"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/widget_chip"
+        android:orientation="vertical"
+        android:padding="8dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/w_wo_rest_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Отдых"
+                    android:textColor="#8FA3C4"
+                    android:textSize="10sp" />
+
+                <Chronometer
+                    android:id="@+id/w_wo_rest_chrono"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:textColor="#C9F73A"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/w_wo_rest_static"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="01:12"
+                    android:textColor="#C9F73A"
+                    android:textSize="20sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/w_wo_rest_minus"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_action"
+                android:contentDescription="Уменьшить отдых на 15 секунд"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="−15"
+                android:textColor="#E2ECFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/w_wo_rest_plus"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_action"
+                android:contentDescription="Увеличить отдых на 15 секунд"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="+15"
+                android:textColor="#C9F73A"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/w_wo_rest_skip"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1.4"
+                android:background="@drawable/widget_action"
+                android:contentDescription="Пропустить отдых"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="Пропустить"
+                android:textColor="#E2ECFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
 
     <!-- Упражнения: строки приходят из WorkoutItemsWidgetService и скроллятся. -->
     <ListView

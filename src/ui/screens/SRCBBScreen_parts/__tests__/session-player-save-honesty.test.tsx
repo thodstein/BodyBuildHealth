@@ -126,6 +126,29 @@ describe('SessionPlayer — провал записи при завершени�
     expect(clock?.runningSince).toBeTypeOf('number');
     unmount();
   });
+
+  it('провал записи возвращает идущий секундомер, а не превращает его в паузу 00:00', async () => {
+    localStorage.setItem('he_timer_settings', JSON.stringify({ preset: 'plan', autoStart: true, mode: 'stopwatch' }));
+    const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    fireEvent.click(btn(container, 'OK')!);
+    expect(JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || '{}').running).toBe(true);
+
+    failWorkoutLogWrites();
+    fireEvent.click(container.querySelector('[data-act="finish-session"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-act="exit-save"]') as HTMLElement);
+    await act(async () => {});
+
+    expect(container.querySelector('[data-session="save-error"]')).toBeTruthy();
+    const rc = JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || 'null');
+    expect(rc?.timerMode).toBe('stopwatch');
+    expect(rc?.running).toBe(true);
+    expect(rc?.totalSec).toBe(0);
+    expect(rc?.countUpStartedAt).toBeGreaterThan(0);
+    // Живой рест остался, а не превратился в «паузу 00:00» из-за zero endAt.
+    expect(rc?.pausedSec).toBe(0);
+    unmount();
+  });
 });
 
 describe('SessionPlayer — старт при провале архива прошлой тренировки', () => {

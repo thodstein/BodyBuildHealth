@@ -8,11 +8,15 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
 import android.widget.Toast;
 
 import com.healthengine.app.R;
+import com.healthengine.app.WorkoutTileService;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -23,12 +27,15 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * Homescreen-виджет «Проведение тренировки».
+ * Homescreen-виджет «Проведение тренировки» — адаптивный (2×2 компакт, 4×1
+ * полоса, 4×2 средний, 4×5+ полный со скроллящимся ListView).
  *
- * Показывает упражнения назначенной на сегодня сессии (живой или из плана
- * `he_pl_runtime`) и даёт записать подход прямо с рабочего стола: «＋» в строке
- * открывает {@link WidgetQuickAddActivity} с весом/повторами/RIR/RPE, техникой,
- * паузой и заметкой — тем же набором параметров, что и в проведении тренировки.
+ * Полный layout (`widget_workout.xml`) показывает все упражнения дня через
+ * {@link WorkoutItemsWidgetService}, отдых с системным Chronometer и кнопки
+ * ±15/Пропустить, отмену последнего подхода и старт/финиш. Компактный/средний/
+ * полоса рисуют текущее упражнение, прогресс, следующую цель, отдых и главное
+ * действие без ListView. Размер выбирается по опциям AppWidgetManager, поэтому
+ * `onAppWidgetOptionsChanged` перерисовывает виджет после ресайза.
  *
  * «▶ Начать» работает без открытия приложения: кладёт `workout_start` в очередь,
  * которую JS применяет при следующем запуске. «✓ Завершить» сначала открывает
@@ -47,6 +54,11 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
     private static final int C_MUTED = 0xFF8FA3C4;
     private static final int C_ACCENT = 0xFFC9F73A;
 
+    private static final int KIND_STRIP = 0;
+    private static final int KIND_COMPACT = 1;
+    private static final int KIND_MEDIUM = 2;
+    private static final int KIND_LARGE = 3;
+
     @Override
     public void onUpdate(Context context, AppWidgetManager mgr, int[] ids) {
         updateAll(context);
@@ -63,6 +75,17 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
     public void onDisabled(Context context) {
         cancelMidnight(context);
         super.onDisabled(context);
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager mgr, int appWidgetId, Bundle newOptions) {
+        super.onAppWidgetOptionsChanged(context, mgr, appWidgetId, newOptions);
+        try {
+            mgr.updateAppWidget(appWidgetId, buildWithOptions(context, appWidgetId, newOptions));
+            if (layoutKind(newOptions) == KIND_LARGE) {
+                mgr.notifyAppWidgetViewDataChanged(appWidgetId, R.id.w_wo_list);
+            }
+        } catch (Exception ignored) {}
     }
 
     @Override
@@ -114,7 +137,9 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
                 // Список упражнений живёт в RemoteViewsService: без notify он
                 // остался бы на прежнем наборе строк после старта/подхода/финиша.
                 try {
-                    mgr.notifyAppWidgetViewDataChanged(id, R.id.w_wo_list);
+                    if (layoutKind(context, id) == KIND_LARGE) {
+                        mgr.notifyAppWidgetViewDataChanged(id, R.id.w_wo_list);
+                    }
                 } catch (Exception ignored) {}
             }
         } catch (Exception ignored) {}
@@ -122,6 +147,19 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
         // (или синка JS) перерисовываем и её, иначе виджеты расходятся.
         try {
             TrainingWidgetProvider.updateAll(context);
+        } catch (Exception ignored) {}
+        // Остальные поверхности живого слоя читают тот же workout_json.
+        try {
+            WorkoutLiveNotification.update(context);
+        } catch (Exception ignored) {}
+        try {
+            QuickSetWidgetProvider.updateAll(context);
+        } catch (Exception ignored) {}
+        try {
+            WorkoutTileService.requestUpdate(context);
+        } catch (Exception ignored) {}
+        try {
+            WorkoutShortcuts.update(context);
         } catch (Exception ignored) {}
     }
 
@@ -160,6 +198,695 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
         Intent i = new Intent(context, WorkoutWidgetProvider.class);
         i.setAction(ACTION_MIDNIGHT);
         return PendingIntent.getBroadcast(context, 85, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static RemoteViews build(Context context, int widgetId) {
+        return buildWithOptions(context, widgetId, null);
+    }
+
+    private static RemoteViews buildWithOptions(Context context, int widgetId, Bundle options) {
+        JSONObject d = WidgetStore.getJson(context, WidgetStore.KEY_WORKOUT);
+        int kind = layoutKind(context, widgetId);
+        if (options != null) {
+            int optKind = layoutKind(options);
+            // Нули в newOptions (хост ещё не прислал размер) не должны сбрасывать
+            // уже известный размер из getAppWidgetOptions.
+            if (optKind != KIND_LARGE || hasSize(options)) kind = optKind;
+        }
+        try {
+            if (kind == KIND_STRIP) return buildStrip(context, d);
+            if (kind == KIND_COMPACT) return buildCompact(context, d);
+            if (kind == KIND_MEDIUM) return buildMedium(context, d, widgetId);
+        } catch (Exception ignored) {
+            // Битый/неполный снапшот не должен ронять лончер — падаем в полный layout.
+        }
+        return buildLarge(context, d, widgetId);
+    }
+
+    private static boolean hasSize(Bundle o) {
+        if (o == null) return false;
+        int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
+        return w > 0 || h > 0;
+    }
+
+    /** Размер виджета по опциям AppWidgetManager: полоса / компакт / средний / полный. */
+    static int layoutKind(Context context, int widgetId) {
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return KIND_LARGE;
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+            return layoutKind(mgr.getAppWidgetOptions(widgetId));
+        } catch (Exception e) {
+            return KIND_LARGE;
+        }
+    }
+
+    static int layoutKind(Bundle o) {
+        if (o == null) return KIND_LARGE;
+        int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
+        if (w <= 0 && h <= 0) return KIND_LARGE;
+        if (h > 0 && h < 96) return KIND_STRIP;
+        if (w > 0 && w < 190) return KIND_COMPACT;
+        if (h > 0 && h < 230) return KIND_MEDIUM;
+        return KIND_LARGE;
+    }
+
+    // ---- Large (4×5+, ListView со всеми упражнениями) ----
+
+    private static RemoteViews buildLarge(Context context, JSONObject d, int widgetId) {
+        RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_workout);
+        long nowWall = System.currentTimeMillis();
+
+        String title = d.optString("title", "");
+        String subtitle = d.optString("subtitle", "");
+        String dayLabel = d.optString("dayLabel", "");
+        boolean live = d.optBoolean("live", false);
+        boolean paused = d.optBoolean("paused", false);
+        String startedAt = d.optString("startedAt", "");
+        int setsDone = Math.max(0, d.optInt("setsDone", 0));
+        int setsPlanned = Math.max(0, d.optInt("setsPlanned", 0));
+        int volumeKg = Math.max(0, d.optInt("volumeKg", 0));
+        int progress = Math.max(0, Math.min(100, d.optInt("progress", 0)));
+        int dayIndex = Math.max(0, d.optInt("dayIndex", 0));
+        int planDays = Math.max(0, d.optInt("planDays", 0));
+        JSONArray exercises = d.optJSONArray("exercises");
+        WorkoutSnapshot.RestInfo rest = WorkoutSnapshot.rest(d);
+        WorkoutSnapshot.LastSetInfo last = WorkoutSnapshot.lastSet(d);
+        boolean restActive = rest.isActive(nowWall);
+
+        // Живая сессия: подпись считаем здесь, чтобы оптимистичные правки
+        // (старт/подход) были видны без синка из WebView.
+        String subLine;
+        if (live) {
+            subLine = setsDone + "/" + setsPlanned + " подх. · "
+                    + NutritionWidgetProvider.formatNum(volumeKg) + " кг";
+            if (paused) subLine = "пауза · " + subLine;
+        } else if (!subtitle.isEmpty()) {
+            subLine = subtitle;
+        } else {
+            subLine = title.isEmpty() ? "Откройте план тренировок" : "План дня";
+        }
+        if (title.isEmpty()) {
+            title = "Тренировка";
+        }
+        v.setTextViewText(R.id.w_wo_title, title);
+        v.setTextViewText(R.id.w_wo_sub, subLine);
+        v.setTextColor(R.id.w_wo_sub, live ? C_ACCENT : C_TEXT);
+        v.setProgressBar(R.id.w_wo_progress, 100, progress, false);
+
+        // «День N/M · <label>» — тот же день, что у виджета «Тренировка».
+        // Подпись дня из JS уже может начинаться с «День 2 · …» — снимаем этот
+        // префикс, иначе штамп читается «День 2/3 · День 2 · Верх».
+        String dayInfo = planDays > 0 ? ("День " + (dayIndex + 1) + "/" + planDays) : "";
+        String dayBody = stripDayPrefix(dayLabel);
+        if (!dayBody.isEmpty()) dayInfo = dayInfo.isEmpty() ? dayBody : dayInfo + " · " + dayBody;
+        if (!dayInfo.isEmpty()) {
+            if (live && !startedAt.isEmpty()) dayInfo = dayInfo + " · с " + startedAt;
+            v.setTextViewText(R.id.w_wo_stamp, dayInfo);
+        } else if (live && !startedAt.isEmpty()) {
+            v.setTextViewText(R.id.w_wo_stamp, "с " + startedAt);
+        } else {
+            v.setTextViewText(R.id.w_wo_stamp, setsPlanned > 0 ? setsPlanned + " подх." : "");
+        }
+
+        bindUndo(v, context, d, R.id.w_wo_undo, last, live);
+        bindRestBox(v, context, d, rest, nowWall,
+                R.id.w_wo_rest_box, R.id.w_wo_rest_label,
+                R.id.w_wo_rest_chrono, R.id.w_wo_rest_static,
+                true, R.id.w_wo_rest_minus, R.id.w_wo_rest_plus, R.id.w_wo_rest_skip);
+
+        int count = exercises == null ? 0 : exercises.length();
+        // Строки скроллятся обычным ListView через RemoteViewsService: фиксированных
+        // пяти строк больше нет, поэтому виджет показывает все упражнения дня.
+        Intent adapter = new Intent(context, WorkoutItemsWidgetService.class);
+        adapter.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+        adapter.setData(Uri.parse("he://wo-items/" + widgetId));
+        v.setRemoteAdapter(R.id.w_wo_list, adapter);
+        // Клики по строкам ListView (открыть/✓/✎) на Android 12+ не срабатывают
+        // через прямой setOnClickPendingIntent во ViewService — нужен один
+        // mutable-шаблон на коллекцию + fill-in intent в элементах.
+        Intent itemTemplate = WorkoutActionReceiver.actionIntent(
+                context, WorkoutActionReceiver.ACTION_ITEM_CLICK, "he://wo-item/" + widgetId);
+        int itemPiFlags = PendingIntent.FLAG_UPDATE_CURRENT
+                | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+        PendingIntent itemPi = PendingIntent.getBroadcast(
+                context, widgetId * 100 + 350, itemTemplate, itemPiFlags);
+        v.setPendingIntentTemplate(R.id.w_wo_list, itemPi);
+        v.setEmptyView(R.id.w_wo_list, R.id.w_wo_empty);
+        v.setViewVisibility(R.id.w_wo_list, count == 0 ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.w_wo_empty, count == 0 ? View.VISIBLE : View.GONE);
+        if (count == 0) {
+            // Пустой слот плана (день отдыха) — это не «плана нет»: иначе виджет
+            // противоречит подписи «День N/M · отдых».
+            String emptyText = planDays > 0
+                    ? "День отдыха — упражнений нет"
+                    : (title.startsWith("✓") ? "Готово к следующей тренировке" : "План не найден — откройте Тренировку");
+            v.setTextViewText(R.id.w_wo_empty, emptyText);
+        }
+
+        // «▶ Начать» — по-прежнему broadcast без открытия приложения. «✓ Завершить»
+        // ведёт в WidgetFinishConfirmActivity: случайный тап по кнопке не должен
+        // молча закрывать живую сессию, финиш ставится только после подтверждения.
+        v.setTextViewText(R.id.w_wo_action, live ? "✓ Завершить" : "▶ Начать");
+        v.setTextColor(R.id.w_wo_action, live ? C_TEXT : C_ACCENT);
+        if (live) {
+            Intent confirm = new Intent(context, WidgetFinishConfirmActivity.class);
+            confirm.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            v.setOnClickPendingIntent(R.id.w_wo_action, PendingIntent.getActivity(
+                    context, 84, confirm,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        } else {
+            Intent action = new Intent(context, WorkoutWidgetProvider.class);
+            action.setAction(ACTION_START);
+            v.setOnClickPendingIntent(R.id.w_wo_action, PendingIntent.getBroadcast(
+                    context, 81, action,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        }
+        v.setContentDescription(R.id.w_wo_action,
+                live ? "Завершить тренировку — откроется подтверждение" : "Начать тренировку");
+
+        // «День ▾» — выбор дня плана до старта: RemoteViews не умеет выпадающие
+        // списки, поэтому открываем диалоговую Activity. Во время живой сессии
+        // день не меняем — подходы уже принадлежат текущей сессии.
+        boolean canPickDay = !live && planDays > 1;
+        v.setViewVisibility(R.id.w_wo_day, canPickDay ? View.VISIBLE : View.GONE);
+        if (canPickDay) {
+            Intent pickDay = new Intent(context, WidgetDayPickerActivity.class);
+            pickDay.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            v.setOnClickPendingIntent(R.id.w_wo_day, PendingIntent.getActivity(
+                    context, 86, pickDay,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            v.setContentDescription(R.id.w_wo_day, "Выбрать день плана");
+        }
+
+        v.setOnClickPendingIntent(R.id.w_wo_open,
+                TrainingWidgetProvider.openApp(context, WidgetStore.TARGET_TRAINING_RUN, 82));
+        v.setContentDescription(R.id.w_wo_open, "Открыть тренировку в приложении");
+        v.setOnClickPendingIntent(R.id.w_wo_root,
+                TrainingWidgetProvider.openApp(context, WidgetStore.TARGET_TRAINING, 83));
+
+        String a11y = "Проведение тренировки: " + title + ", "
+                + setsDone + " из " + setsPlanned + " подходов";
+        if (count > 0 && exercises != null) {
+            JSONObject first = exercises.optJSONObject(0);
+            if (first != null) a11y = a11y + ", первое упражнение " + first.optString("name", "");
+        }
+        if (restActive) {
+            a11y = a11y + (rest.countUp
+                    ? ", секундомер " + WorkoutSnapshot.formatClock(rest.elapsedAt(nowWall))
+                    : ", отдых " + WorkoutSnapshot.formatClock(rest.remainingSec(nowWall)));
+        }
+        v.setContentDescription(R.id.w_wo_root, a11y);
+        return WidgetStyle.apply(context, v, R.id.w_wo_root);
+    }
+
+    // ---- Medium (4×2): текущее упражнение, отдых с ±15/Пропустить, действия ----
+
+    private static RemoteViews buildMedium(Context context, JSONObject d, int widgetId) {
+        RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_workout_medium);
+        long nowWall = System.currentTimeMillis();
+        boolean live = d.optBoolean("live", false);
+        boolean paused = d.optBoolean("paused", false);
+        String startedAt = d.optString("startedAt", "");
+        String rawTitle = WorkoutSnapshot.clip(d.optString("title", ""), 60);
+        int setsDone = Math.max(0, d.optInt("setsDone", 0));
+        int setsPlanned = Math.max(0, d.optInt("setsPlanned", 0));
+        int volumeKg = Math.max(0, d.optInt("volumeKg", 0));
+        int progress = Math.max(0, Math.min(100, d.optInt("progress", 0)));
+        int planDays = Math.max(0, d.optInt("planDays", 0));
+        WorkoutSnapshot.RestInfo rest = WorkoutSnapshot.rest(d);
+        WorkoutSnapshot.CurrentInfo cur = WorkoutSnapshot.current(d);
+        WorkoutSnapshot.LastSetInfo last = WorkoutSnapshot.lastSet(d);
+        boolean restActive = rest.isActive(nowWall);
+        WorkoutSnapshot.Target quick = live ? WorkoutSnapshot.currentTarget(d) : null;
+
+        v.setTextViewText(R.id.w_wo_m_stamp, shortStamp(d, live, startedAt));
+        String title = live && !cur.exerciseName.isEmpty()
+                ? cur.exerciseName
+                : (rawTitle.isEmpty() ? "Тренировка" : rawTitle);
+        if (live && paused) title = "Пауза · " + title;
+        v.setTextViewText(R.id.w_wo_m_title, title);
+
+        String subLine;
+        if (live) {
+            String sets = setsPlanned > 0 ? (setsDone + "/" + setsPlanned) : String.valueOf(setsDone);
+            subLine = sets + " подх. · " + NutritionWidgetProvider.formatNum(volumeKg) + " кг";
+        } else {
+            String sub = WorkoutSnapshot.clip(d.optString("subtitle", ""), 80);
+            subLine = sub.isEmpty()
+                    ? (planDays > 0 ? "План дня" : "Откройте план тренировок")
+                    : sub;
+        }
+        v.setTextViewText(R.id.w_wo_m_sub, subLine);
+        v.setTextColor(R.id.w_wo_m_sub, live ? C_ACCENT : C_TEXT);
+        v.setProgressBar(R.id.w_wo_m_progress, 100, progress, false);
+
+        bindUndo(v, context, d, R.id.w_wo_m_undo, last, live);
+        bindRestBox(v, context, d, rest, nowWall,
+                R.id.w_wo_m_rest_box, R.id.w_wo_m_rest_label,
+                R.id.w_wo_m_rest_chrono, R.id.w_wo_m_rest_static,
+                true, R.id.w_wo_m_rest_minus, R.id.w_wo_m_rest_plus, R.id.w_wo_m_rest_skip);
+
+        String targetLine;
+        if (live) {
+            targetLine = workTargetLine(cur);
+            if (targetLine.isEmpty()) {
+                if (!cur.nextExerciseName.isEmpty()) targetLine = "далее " + cur.nextExerciseName;
+                else if (!d.optString("subtitle", "").isEmpty()) {
+                    targetLine = WorkoutSnapshot.clip(d.optString("subtitle", ""), 80);
+                } else targetLine = "Откройте тренировку";
+            }
+            if (paused) targetLine = "Пауза · " + targetLine;
+        } else {
+            targetLine = idleTargetLine(d);
+        }
+        v.setTextViewText(R.id.w_wo_m_target, targetLine);
+        int targetVis = restActive ? View.GONE : View.VISIBLE;
+        v.setViewVisibility(R.id.w_wo_m_target, targetVis);
+        v.setViewVisibility(R.id.w_wo_m_actions, restActive ? View.GONE : View.VISIBLE);
+
+        boolean canPickDay = !live && planDays > 1;
+        v.setViewVisibility(R.id.w_wo_m_day, canPickDay ? View.VISIBLE : View.GONE);
+        if (canPickDay) {
+            v.setOnClickPendingIntent(R.id.w_wo_m_day, dayPickerPI(context, 94));
+            v.setContentDescription(R.id.w_wo_m_day, "Выбрать день плана");
+        }
+
+        v.setViewVisibility(R.id.w_wo_m_finish, live ? View.VISIBLE : View.GONE);
+        if (live) {
+            v.setTextViewText(R.id.w_wo_m_finish, "✓ Завершить");
+            v.setOnClickPendingIntent(R.id.w_wo_m_finish, finishConfirmPI(context, 95));
+            v.setContentDescription(R.id.w_wo_m_finish, "Завершить тренировку — откроется подтверждение");
+        }
+
+        if (!live) {
+            v.setTextViewText(R.id.w_wo_m_action, "▶ Начать");
+            v.setTextColor(R.id.w_wo_m_action, C_ACCENT);
+            v.setOnClickPendingIntent(R.id.w_wo_m_action, startPI(context, 91));
+            v.setContentDescription(R.id.w_wo_m_action, "Начать тренировку");
+        } else if (!restActive && quick != null && quick.valid()) {
+            v.setTextViewText(R.id.w_wo_m_action, "✓ Записать");
+            v.setTextColor(R.id.w_wo_m_action, C_ACCENT);
+            bindSetAddTarget(v, context, R.id.w_wo_m_action, 92,
+                    "he://wo-m-set/" + widgetId, quick);
+            v.setContentDescription(R.id.w_wo_m_action,
+                    "Записать подход: " + quick.exerciseName + ", " + WorkoutSnapshot.targetText(quick));
+        } else {
+            v.setTextViewText(R.id.w_wo_m_action, "Открыть");
+            v.setTextColor(R.id.w_wo_m_action, C_ACCENT);
+            v.setOnClickPendingIntent(R.id.w_wo_m_action,
+                    WorkoutActions.openRunPI(context, d, 92, "he://wo-m-run/" + widgetId));
+            v.setContentDescription(R.id.w_wo_m_action, "Открыть тренировку");
+        }
+
+        v.setOnClickPendingIntent(R.id.w_wo_m_open,
+                WorkoutActions.openRunPI(context, d, 93, "he://wo-m-open/" + widgetId));
+        v.setContentDescription(R.id.w_wo_m_open, "Открыть тренировку в приложении");
+        v.setOnClickPendingIntent(R.id.w_wo_m_root,
+                WorkoutActions.openRunPI(context, d, 90, "he://wo-m-root/" + widgetId));
+
+        String a11y = "Проведение тренировки: " + title + ", "
+                + setsDone + " из " + setsPlanned + " подходов";
+        if (restActive) {
+            a11y = a11y + (rest.countUp
+                    ? ", секундомер " + WorkoutSnapshot.formatClock(rest.elapsedAt(nowWall))
+                    : ", отдых " + WorkoutSnapshot.formatClock(rest.remainingSec(nowWall)));
+        } else if (targetLine != null && !targetLine.isEmpty()) {
+            a11y = a11y + ", " + targetLine;
+        }
+        v.setContentDescription(R.id.w_wo_m_root, a11y);
+        return WidgetStyle.apply(context, v, R.id.w_wo_m_root);
+    }
+
+    // ---- Compact (2×2): текущее упражнение, прогресс, отдых, главное действие ----
+
+    private static RemoteViews buildCompact(Context context, JSONObject d) {
+        RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_workout_compact);
+        long nowWall = System.currentTimeMillis();
+        boolean live = d.optBoolean("live", false);
+        boolean paused = d.optBoolean("paused", false);
+        String startedAt = d.optString("startedAt", "");
+        String rawTitle = WorkoutSnapshot.clip(d.optString("title", ""), 60);
+        int setsDone = Math.max(0, d.optInt("setsDone", 0));
+        int setsPlanned = Math.max(0, d.optInt("setsPlanned", 0));
+        int volumeKg = Math.max(0, d.optInt("volumeKg", 0));
+        int progress = Math.max(0, Math.min(100, d.optInt("progress", 0)));
+        int planDays = Math.max(0, d.optInt("planDays", 0));
+        WorkoutSnapshot.RestInfo rest = WorkoutSnapshot.rest(d);
+        WorkoutSnapshot.CurrentInfo cur = WorkoutSnapshot.current(d);
+        boolean restActive = rest.isActive(nowWall);
+        WorkoutSnapshot.Target quick = live ? WorkoutSnapshot.currentTarget(d) : null;
+
+        v.setTextViewText(R.id.w_wo_c_stamp, shortStamp(d, live, startedAt));
+        String title = live && !cur.exerciseName.isEmpty()
+                ? cur.exerciseName
+                : (rawTitle.isEmpty() ? "Тренировка" : rawTitle);
+        if (live && paused) title = "Пауза · " + title;
+        v.setTextViewText(R.id.w_wo_c_title, title);
+
+        String subLine;
+        if (live) {
+            String sets = setsPlanned > 0 ? (setsDone + "/" + setsPlanned) : String.valueOf(setsDone);
+            if (quick != null && quick.valid()) {
+                subLine = sets + " · " + WorkoutSnapshot.targetText(quick);
+            } else {
+                subLine = sets + " подх. · " + NutritionWidgetProvider.formatNum(volumeKg) + " кг";
+            }
+        } else {
+            subLine = idleTargetLine(d);
+        }
+        v.setTextViewText(R.id.w_wo_c_sub, subLine);
+        v.setTextColor(R.id.w_wo_c_sub, live ? C_ACCENT : C_TEXT);
+        v.setViewVisibility(R.id.w_wo_c_sub, restActive ? View.GONE : View.VISIBLE);
+        v.setProgressBar(R.id.w_wo_c_progress, 100, progress, false);
+
+        bindRestBox(v, context, d, rest, nowWall,
+                R.id.w_wo_c_rest_box, R.id.w_wo_c_rest_label,
+                R.id.w_wo_c_rest_chrono, R.id.w_wo_c_rest_static,
+                false, 0, 0, 0);
+
+        if (!live) {
+            v.setTextViewText(R.id.w_wo_c_action, "▶ Начать");
+            v.setTextColor(R.id.w_wo_c_action, C_ACCENT);
+            v.setOnClickPendingIntent(R.id.w_wo_c_action, startPI(context, 71));
+            v.setContentDescription(R.id.w_wo_c_action, "Начать тренировку");
+        } else if (!restActive && quick != null && quick.valid()) {
+            v.setTextViewText(R.id.w_wo_c_action, "✓ Записать");
+            v.setTextColor(R.id.w_wo_c_action, C_ACCENT);
+            bindSetAddTarget(v, context, R.id.w_wo_c_action, 72, "he://wo-c-set", quick);
+            v.setContentDescription(R.id.w_wo_c_action,
+                    "Записать подход: " + quick.exerciseName + ", " + WorkoutSnapshot.targetText(quick));
+        } else if (!restActive) {
+            // Живая сессия без следующей цели: компакт ведёт в подтверждение финиша.
+            v.setTextViewText(R.id.w_wo_c_action, "✓ Завершить");
+            v.setTextColor(R.id.w_wo_c_action, C_TEXT);
+            v.setOnClickPendingIntent(R.id.w_wo_c_action, finishConfirmPI(context, 72));
+            v.setContentDescription(R.id.w_wo_c_action, "Завершить тренировку — откроется подтверждение");
+        } else {
+            v.setTextViewText(R.id.w_wo_c_action, "Открыть");
+            v.setTextColor(R.id.w_wo_c_action, C_ACCENT);
+            v.setOnClickPendingIntent(R.id.w_wo_c_action,
+                    WorkoutActions.openRunPI(context, d, 72, "he://wo-c-open"));
+            v.setContentDescription(R.id.w_wo_c_action, "Открыть тренировку");
+        }
+
+        v.setOnClickPendingIntent(R.id.w_wo_c_root,
+                WorkoutActions.openRunPI(context, d, 70, "he://wo-c-root"));
+        String a11y = "Проведение тренировки: " + title
+                + ", " + setsDone + (setsPlanned > 0 ? " из " + setsPlanned : "") + " подходов";
+        if (restActive) {
+            a11y = a11y + (rest.countUp
+                    ? ", секундомер " + WorkoutSnapshot.formatClock(rest.elapsedAt(nowWall))
+                    : ", отдых " + WorkoutSnapshot.formatClock(rest.remainingSec(nowWall)));
+        }
+        v.setContentDescription(R.id.w_wo_c_root, a11y);
+        return WidgetStyle.apply(context, v, R.id.w_wo_c_root);
+    }
+
+    // ---- Strip (4×1): одна строка — название/цель, отдых, кнопка ----
+
+    private static RemoteViews buildStrip(Context context, JSONObject d) {
+        RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_workout_strip);
+        long nowWall = System.currentTimeMillis();
+        boolean live = d.optBoolean("live", false);
+        boolean paused = d.optBoolean("paused", false);
+        String rawTitle = WorkoutSnapshot.clip(d.optString("title", ""), 60);
+        int setsDone = Math.max(0, d.optInt("setsDone", 0));
+        int setsPlanned = Math.max(0, d.optInt("setsPlanned", 0));
+        int volumeKg = Math.max(0, d.optInt("volumeKg", 0));
+        WorkoutSnapshot.RestInfo rest = WorkoutSnapshot.rest(d);
+        WorkoutSnapshot.CurrentInfo cur = WorkoutSnapshot.current(d);
+        boolean restActive = rest.isActive(nowWall);
+        WorkoutSnapshot.Target quick = live ? WorkoutSnapshot.currentTarget(d) : null;
+
+        String title = live && !cur.exerciseName.isEmpty()
+                ? cur.exerciseName
+                : (rawTitle.isEmpty() ? "Тренировка" : rawTitle);
+        if (live && paused) title = "Пауза · " + title;
+        v.setTextViewText(R.id.w_wo_s_title, title);
+
+        String subLine;
+        if (live) {
+            String sets = setsPlanned > 0 ? (setsDone + "/" + setsPlanned) : String.valueOf(setsDone);
+            if (quick != null && quick.valid()) subLine = sets + " · " + WorkoutSnapshot.targetText(quick);
+            else subLine = sets + " подх. · " + NutritionWidgetProvider.formatNum(volumeKg) + " кг";
+        } else {
+            subLine = shortStamp(d, false, "");
+            if (subLine.isEmpty()) subLine = idleTargetLine(d);
+        }
+        v.setTextViewText(R.id.w_wo_s_sub, subLine);
+        v.setViewVisibility(R.id.w_wo_s_sub, restActive ? View.GONE : View.VISIBLE);
+
+        bindRestBox(v, context, d, rest, nowWall,
+                R.id.w_wo_s_rest_box, R.id.w_wo_s_rest_label,
+                R.id.w_wo_s_rest_chrono, R.id.w_wo_s_rest_static,
+                false, 0, 0, 0);
+
+        if (!live) {
+            v.setTextViewText(R.id.w_wo_s_action, "▶ Начать");
+            v.setTextColor(R.id.w_wo_s_action, C_ACCENT);
+            v.setOnClickPendingIntent(R.id.w_wo_s_action, startPI(context, 61));
+            v.setContentDescription(R.id.w_wo_s_action, "Начать тренировку");
+        } else if (!restActive && quick != null && quick.valid()) {
+            v.setTextViewText(R.id.w_wo_s_action, "✓ Записать");
+            v.setTextColor(R.id.w_wo_s_action, C_ACCENT);
+            bindSetAddTarget(v, context, R.id.w_wo_s_action, 62, "he://wo-s-set", quick);
+            v.setContentDescription(R.id.w_wo_s_action,
+                    "Записать подход: " + quick.exerciseName + ", " + WorkoutSnapshot.targetText(quick));
+        } else {
+            v.setTextViewText(R.id.w_wo_s_action, "Открыть");
+            v.setTextColor(R.id.w_wo_s_action, C_ACCENT);
+            v.setOnClickPendingIntent(R.id.w_wo_s_action,
+                    WorkoutActions.openRunPI(context, d, 62, "he://wo-s-open"));
+            v.setContentDescription(R.id.w_wo_s_action, "Открыть тренировку");
+        }
+
+        v.setOnClickPendingIntent(R.id.w_wo_s_root,
+                WorkoutActions.openRunPI(context, d, 60, "he://wo-s-root"));
+        String a11y = "Проведение тренировки: " + title
+                + ", " + setsDone + (setsPlanned > 0 ? " из " + setsPlanned : "") + " подходов";
+        if (restActive) {
+            a11y = a11y + (rest.countUp
+                    ? ", секундомер " + WorkoutSnapshot.formatClock(rest.elapsedAt(nowWall))
+                    : ", отдых " + WorkoutSnapshot.formatClock(rest.remainingSec(nowWall)));
+        }
+        v.setContentDescription(R.id.w_wo_s_root, a11y);
+        return WidgetStyle.apply(context, v, R.id.w_wo_s_root);
+    }
+
+    // ---- Общие элементы адаптивных layout'ов ----
+
+    private static String shortStamp(JSONObject d, boolean live, String startedAt) {
+        int planDays = Math.max(0, d.optInt("planDays", 0));
+        int dayIndex = Math.max(0, d.optInt("dayIndex", 0));
+        String info;
+        if (planDays > 0) {
+            info = "День " + (dayIndex + 1) + "/" + planDays;
+        } else {
+            String label = stripDayPrefix(d.optString("dayLabel", ""));
+            String rawTitle = WorkoutSnapshot.stripMarkers(d.optString("title", ""));
+            info = !live && label.equals(rawTitle) ? "" : label;
+        }
+        if (live && startedAt != null && !startedAt.isEmpty()) {
+            info = info.isEmpty() ? ("с " + startedAt) : (info + " · с " + startedAt);
+        }
+        return info;
+    }
+
+    private static String idleTargetLine(JSONObject d) {
+        int planDays = Math.max(0, d.optInt("planDays", 0));
+        String sub = WorkoutSnapshot.clip(d.optString("subtitle", ""), 80);
+        if (!sub.isEmpty()) return sub;
+        if (planDays > 0) return "План дня";
+        String title = WorkoutSnapshot.stripMarkers(d.optString("title", ""));
+        if (title.isEmpty()) return "План не найден — откройте Тренировку";
+        return "Откройте план тренировок";
+    }
+
+    private static String workTargetLine(WorkoutSnapshot.CurrentInfo cur) {
+        if (cur == null) return "";
+        String target = "";
+        if (cur.validTarget()) {
+            target = "цель " + WorkoutSnapshot.formatSet(cur.targetWeight, cur.targetReps, cur.bodyweight);
+            if (cur.targetRir != null) target += " @ RIR " + cur.targetRir;
+        }
+        String prev = "";
+        if (cur.hasPrev()) {
+            prev = "прошлый раз " + WorkoutSnapshot.formatSet(cur.prevWeight, cur.prevReps, cur.bodyweight);
+            if (cur.prevRir != null) prev += " @ RIR " + cur.prevRir;
+        }
+        return WorkoutSnapshot.joinNonEmpty(" · ", target, prev);
+    }
+
+    /**
+     * Полоса отдыха: Chronometer с обратным отсчётом для таймера или с прямым —
+     * для секундомера (системный тик, без наших секундных будильников); на паузе —
+     * статичный отсчёт. Если Chronometer недоступен, показываем статичный отсчёт.
+     */
+    private static boolean bindRestBox(
+            RemoteViews v,
+            Context context,
+            JSONObject d,
+            WorkoutSnapshot.RestInfo rest,
+            long nowWall,
+            int boxId,
+            int labelId,
+            int chronoId,
+            int staticId,
+            boolean controls,
+            int minusId,
+            int plusId,
+            int skipId) {
+        if (rest == null || !rest.isActive(nowWall)) {
+            try {
+                v.setViewVisibility(boxId, View.GONE);
+            } catch (Exception ignored) {}
+            return false;
+        }
+        try {
+            v.setViewVisibility(boxId, View.VISIBLE);
+            boolean running = rest.isRunning(nowWall);
+            boolean countUp = rest.countUp;
+            int shownSec = countUp ? rest.elapsedAt(nowWall) : rest.remainingSec(nowWall);
+            String label;
+            if (countUp) {
+                label = rest.sourceLabel.isEmpty() ? "Секундомер" : rest.sourceLabel;
+            } else {
+                label = rest.sourceLabel.isEmpty() ? "Отдых" : ("Отдых · " + rest.sourceLabel);
+            }
+            if (!running) label = label + " · пауза";
+            v.setTextViewText(labelId, label);
+
+            boolean chronoBound = false;
+            if (running) {
+                try {
+                    long base = countUp
+                            ? SystemClock.elapsedRealtime() - rest.elapsedMs(nowWall)
+                            : SystemClock.elapsedRealtime() + rest.remainingMs(nowWall);
+                    v.setChronometerCountDown(chronoId, !countUp);
+                    v.setChronometer(chronoId, base, null, true);
+                    chronoBound = true;
+                } catch (Throwable ignored) {
+                    chronoBound = false;
+                }
+            }
+            if (chronoBound) {
+                v.setViewVisibility(chronoId, View.VISIBLE);
+                v.setViewVisibility(staticId, View.GONE);
+            } else {
+                // Пауза или Chronometer недоступен — честный статичный отсчёт.
+                v.setViewVisibility(chronoId, View.GONE);
+                v.setViewVisibility(staticId, View.VISIBLE);
+                v.setTextViewText(staticId, WorkoutSnapshot.formatClock(shownSec));
+            }
+
+            if (controls) {
+                if (countUp) {
+                    // Секундомер не двигают на ±15: прячем кнопки и оставляем «Стоп».
+                    if (minusId != 0) v.setViewVisibility(minusId, View.GONE);
+                    if (plusId != 0) v.setViewVisibility(plusId, View.GONE);
+                } else {
+                    if (minusId != 0) {
+                        v.setViewVisibility(minusId, View.VISIBLE);
+                        Intent minus = WorkoutActionReceiver.actionIntent(
+                                context, WorkoutActionReceiver.ACTION_REST_ADD, "he://wo-act/rest-minus");
+                        minus.putExtra(WorkoutActionReceiver.EXTRA_DELTA_SEC, -15);
+                        v.setOnClickPendingIntent(minusId, WorkoutActions.broadcastPI(context, minus, 8921));
+                        v.setContentDescription(minusId, "Уменьшить отдых на 15 секунд");
+                    }
+                    if (plusId != 0) {
+                        v.setViewVisibility(plusId, View.VISIBLE);
+                        Intent plus = WorkoutActionReceiver.actionIntent(
+                                context, WorkoutActionReceiver.ACTION_REST_ADD, "he://wo-act/rest-plus");
+                        plus.putExtra(WorkoutActionReceiver.EXTRA_DELTA_SEC, 15);
+                        v.setOnClickPendingIntent(plusId, WorkoutActions.broadcastPI(context, plus, 8922));
+                        v.setContentDescription(plusId, "Увеличить отдых на 15 секунд");
+                    }
+                }
+
+                if (skipId != 0) {
+                    v.setViewVisibility(skipId, View.VISIBLE);
+                    Intent skip = WorkoutActionReceiver.actionIntent(
+                            context, WorkoutActionReceiver.ACTION_REST_SKIP, "he://wo-act/rest-skip");
+                    v.setOnClickPendingIntent(skipId, WorkoutActions.broadcastPI(context, skip, 8923));
+                    v.setTextViewText(skipId, countUp ? "Стоп" : "Пропустить");
+                    v.setContentDescription(skipId,
+                            countUp ? "Остановить секундомер" : "Пропустить отдых");
+                }
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static void bindUndo(
+            RemoteViews v,
+            Context context,
+            JSONObject d,
+            int undoId,
+            WorkoutSnapshot.LastSetInfo last,
+            boolean live) {
+        boolean show = live && (d.optBoolean("canUndo", false) || last != null);
+        try {
+            v.setViewVisibility(undoId, show ? View.VISIBLE : View.GONE);
+            if (show) {
+                Intent undo = WorkoutActionReceiver.actionIntent(
+                        context, WorkoutActionReceiver.ACTION_SET_UNDO, "he://wo-act/undo");
+                v.setOnClickPendingIntent(undoId, WorkoutActions.broadcastPI(context, undo, 8924));
+                v.setContentDescription(undoId, "Отменить последний подход");
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private static void bindSetAddTarget(
+            RemoteViews v,
+            Context context,
+            int viewId,
+            int requestCode,
+            String dataUri,
+            WorkoutSnapshot.Target target) {
+        if (target == null || !target.valid()) return;
+        Intent add = WorkoutActionReceiver.actionIntent(
+                context, WorkoutActionReceiver.ACTION_SET_ADD, dataUri);
+        add.putExtra(WorkoutActionReceiver.EXTRA_EXERCISE, target.exerciseName);
+        add.putExtra(WorkoutActionReceiver.EXTRA_WEIGHT, target.weight);
+        add.putExtra(WorkoutActionReceiver.EXTRA_REPS, target.reps);
+        add.putExtra(WorkoutActionReceiver.EXTRA_RIR, target.rir == null ? -1 : target.rir);
+        add.putExtra(WorkoutActionReceiver.EXTRA_SET_NUMBER, target.setNumber);
+        if (target.bodyweight) add.putExtra(WorkoutActionReceiver.EXTRA_BODYWEIGHT, true);
+        if (target.setType != null && !target.setType.isEmpty()) {
+            add.putExtra(WorkoutActionReceiver.EXTRA_SET_TYPE, target.setType);
+        }
+        if (target.side != null && !target.side.isEmpty()) {
+            add.putExtra(WorkoutActionReceiver.EXTRA_SIDE, target.side);
+        }
+        v.setOnClickPendingIntent(viewId, WorkoutActions.broadcastPI(context, add, requestCode));
+    }
+
+    private static PendingIntent startPI(Context context, int requestCode) {
+        Intent action = new Intent(context, WorkoutWidgetProvider.class);
+        action.setAction(ACTION_START);
+        action.setData(Uri.parse("he://wo-start/" + requestCode));
+        return PendingIntent.getBroadcast(context, requestCode, action,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static PendingIntent finishConfirmPI(Context context, int requestCode) {
+        Intent confirm = new Intent(context, WidgetFinishConfirmActivity.class);
+        confirm.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        confirm.setData(Uri.parse("he://wo-finish/" + requestCode));
+        return PendingIntent.getActivity(context, requestCode, confirm,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static PendingIntent dayPickerPI(Context context, int requestCode) {
+        Intent pickDay = new Intent(context, WidgetDayPickerActivity.class);
+        pickDay.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        pickDay.setData(Uri.parse("he://wo-day/" + requestCode));
+        return PendingIntent.getActivity(context, requestCode, pickDay,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
@@ -225,14 +952,17 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
     /** Первое упражнение с незакрытым планом, иначе первое в списке. */
     private static String nextExerciseName(JSONObject w) {
         try {
+            WorkoutSnapshot.CurrentInfo cur = WorkoutSnapshot.current(w);
+            if (!cur.nextExerciseName.isEmpty()) return cur.nextExerciseName;
             JSONArray list = w.optJSONArray("exercises");
-            if (list == null) return "";
+            if (list == null) return cur.exerciseName;
             String first = "";
             for (int i = 0; i < list.length(); i++) {
                 JSONObject ex = list.optJSONObject(i);
                 if (ex == null) continue;
                 String name = ex.optString("name", "");
                 if (first.isEmpty()) first = name;
+                if (ex.optBoolean("isNext", false)) return name;
                 int done = Math.max(0, ex.optInt("done", 0));
                 int planned = Math.max(0, ex.optInt("planned", 0));
                 if (planned <= 0 || done < planned) return name;
@@ -254,6 +984,10 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
             d.put("setsDone", 0);
             d.put("volumeKg", 0);
             d.put("progress", 0);
+            d.put("paused", false);
+            d.put("canUndo", false);
+            d.remove("rest");
+            d.remove("lastSet");
             JSONArray exs = d.optJSONArray("exercises");
             if (exs != null) {
                 for (int i = 0; i < exs.length(); i++) {
@@ -274,7 +1008,11 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
         try {
             JSONObject d = WidgetStore.getJson(context, WidgetStore.KEY_WORKOUT);
             d.put("live", false);
+            d.put("paused", false);
             d.put("progress", 0);
+            d.put("canUndo", false);
+            d.remove("rest");
+            d.remove("lastSet");
             d.put("title", "✓ " + d.optString("title", "").replace("● ", "").replace("✓ ", "").trim());
             // Не обещаем "сохранена": сессию закрывает и записывает плеер, до синка
             // подписываем ожидание (иначе подходы окажутся на момент, когда их ещё нет).
@@ -327,125 +1065,5 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
             WidgetStore.putJson(context, WidgetStore.KEY_WORKOUT, d);
             syncTrainingFromWorkout(context, false);
         } catch (Exception ignored) {}
-    }
-
-    static RemoteViews build(Context context, int widgetId) {
-        RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_workout);
-        JSONObject d = WidgetStore.getJson(context, WidgetStore.KEY_WORKOUT);
-
-        String title = d.optString("title", "");
-        String subtitle = d.optString("subtitle", "");
-        String dayLabel = d.optString("dayLabel", "");
-        boolean live = d.optBoolean("live", false);
-        String startedAt = d.optString("startedAt", "");
-        int setsDone = Math.max(0, d.optInt("setsDone", 0));
-        int setsPlanned = Math.max(0, d.optInt("setsPlanned", 0));
-        int volumeKg = Math.max(0, d.optInt("volumeKg", 0));
-        int progress = Math.max(0, Math.min(100, d.optInt("progress", 0)));
-        int dayIndex = Math.max(0, d.optInt("dayIndex", 0));
-        int planDays = Math.max(0, d.optInt("planDays", 0));
-        JSONArray exercises = d.optJSONArray("exercises");
-
-        // Живая сессия: подпись считаем здесь, чтобы оптимистичные правки
-        // (старт/подход) были видны без синка из WebView.
-        String subLine;
-        if (live) {
-            subLine = setsDone + "/" + setsPlanned + " подх. · " + NutritionWidgetProvider.formatNum(volumeKg) + " кг";
-        } else if (!subtitle.isEmpty()) {
-            subLine = subtitle;
-        } else {
-            subLine = title.isEmpty() ? "Откройте план тренировок" : "План дня";
-        }
-        if (title.isEmpty()) {
-            title = "Тренировка";
-        }
-        v.setTextViewText(R.id.w_wo_title, title);
-        v.setTextViewText(R.id.w_wo_sub, subLine);
-        v.setTextColor(R.id.w_wo_sub, live ? C_ACCENT : C_TEXT);
-        v.setProgressBar(R.id.w_wo_progress, 100, progress, false);
-
-        // «День N/M · <label>» — тот же день, что у виджета «Тренировка».
-        // Подпись дня из JS уже может начинаться с «День 2 · …» — снимаем этот
-        // префикс, иначе штамп читается «День 2/3 · День 2 · Верх».
-        String dayInfo = planDays > 0 ? ("День " + (dayIndex + 1) + "/" + planDays) : "";
-        String dayBody = stripDayPrefix(dayLabel);
-        if (!dayBody.isEmpty()) dayInfo = dayInfo.isEmpty() ? dayBody : dayInfo + " · " + dayBody;
-        if (!dayInfo.isEmpty()) {
-            if (live && !startedAt.isEmpty()) dayInfo = dayInfo + " · с " + startedAt;
-            v.setTextViewText(R.id.w_wo_stamp, dayInfo);
-        } else if (live && !startedAt.isEmpty()) {
-            v.setTextViewText(R.id.w_wo_stamp, "с " + startedAt);
-        } else {
-            v.setTextViewText(R.id.w_wo_stamp, setsPlanned > 0 ? setsPlanned + " подх." : "");
-        }
-
-        int count = exercises == null ? 0 : exercises.length();
-        // Строки скроллятся обычным ListView через RemoteViewsService: фиксированных
-        // пяти строк больше нет, поэтому виджет показывает все упражнения дня.
-        Intent adapter = new Intent(context, WorkoutItemsWidgetService.class);
-        adapter.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
-        adapter.setData(Uri.parse("he://wo-items/" + widgetId));
-        v.setRemoteAdapter(R.id.w_wo_list, adapter);
-        v.setEmptyView(R.id.w_wo_list, R.id.w_wo_empty);
-        v.setViewVisibility(R.id.w_wo_list, count == 0 ? View.GONE : View.VISIBLE);
-        v.setViewVisibility(R.id.w_wo_empty, count == 0 ? View.VISIBLE : View.GONE);
-        if (count == 0) {
-            // Пустой слот плана (день отдыха) — это не «плана нет»: иначе виджет
-            // противоречит подписи «День N/M · отдых».
-            String emptyText = planDays > 0
-                    ? "День отдыха — упражнений нет"
-                    : (title.startsWith("✓") ? "Готово к следующей тренировке" : "План не найден — откройте Тренировку");
-            v.setTextViewText(R.id.w_wo_empty, emptyText);
-        }
-
-        // «▶ Начать» — по-прежнему broadcast без открытия приложения. «✓ Завершить»
-        // ведёт в WidgetFinishConfirmActivity: случайный тап по кнопке не должен
-        // молча закрывать живую сессию, финиш ставится только после подтверждения.
-        v.setTextViewText(R.id.w_wo_action, live ? "✓ Завершить" : "▶ Начать");
-        v.setTextColor(R.id.w_wo_action, live ? C_TEXT : C_ACCENT);
-        if (live) {
-            Intent confirm = new Intent(context, WidgetFinishConfirmActivity.class);
-            confirm.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            v.setOnClickPendingIntent(R.id.w_wo_action, PendingIntent.getActivity(
-                    context, 84, confirm,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
-        } else {
-            Intent action = new Intent(context, WorkoutWidgetProvider.class);
-            action.setAction(ACTION_START);
-            v.setOnClickPendingIntent(R.id.w_wo_action, PendingIntent.getBroadcast(
-                    context, 81, action,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
-        }
-        v.setContentDescription(R.id.w_wo_action,
-                live ? "Завершить тренировку — откроется подтверждение" : "Начать тренировку");
-
-        // «День ▾» — выбор дня плана до старта: RemoteViews не умеет выпадающие
-        // списки, поэтому открываем диалоговую Activity. Во время живой сессии
-        // день не меняем — подходы уже принадлежат текущей сессии.
-        boolean canPickDay = !live && planDays > 1;
-        v.setViewVisibility(R.id.w_wo_day, canPickDay ? View.VISIBLE : View.GONE);
-        if (canPickDay) {
-            Intent pickDay = new Intent(context, WidgetDayPickerActivity.class);
-            pickDay.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            v.setOnClickPendingIntent(R.id.w_wo_day, PendingIntent.getActivity(
-                    context, 86, pickDay,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
-            v.setContentDescription(R.id.w_wo_day, "Выбрать день плана");
-        }
-
-        v.setOnClickPendingIntent(R.id.w_wo_open,
-                TrainingWidgetProvider.openApp(context, WidgetStore.TARGET_TRAINING_RUN, 82));
-        v.setContentDescription(R.id.w_wo_open, "Открыть тренировку в приложении");
-        v.setOnClickPendingIntent(R.id.w_wo_root,
-                TrainingWidgetProvider.openApp(context, WidgetStore.TARGET_TRAINING, 83));
-
-        String a11y = "Проведение тренировки: " + title + ", "
-                + setsDone + " из " + setsPlanned + " подходов";
-        if (count > 0 && exercises != null) {
-            JSONObject first = exercises.optJSONObject(0);
-            if (first != null) a11y = a11y + ", первое упражнение " + first.optString("name", "");
-        }
-        v.setContentDescription(R.id.w_wo_root, a11y);
-        return WidgetStyle.apply(context, v, R.id.w_wo_root);
     }
 }

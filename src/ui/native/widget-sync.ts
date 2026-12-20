@@ -13,9 +13,12 @@ import {
   clearRestClock,
   clearSessionClock,
   elapsedFromSessionClock,
+  readRestClock,
   readSessionClock,
+  writeRestClock,
   writeSessionClock,
 } from '../../core/session-clock-store';
+import { activeGymProfile, weightStepForExercise } from '../../engines/gym-profile.engine';
 import { onPlRuntimeSaved, readPlRuntime, type PlRuntimeLike } from '../../core/pl-runtime-events';
 import {
   getWorkoutStats,
@@ -31,8 +34,11 @@ import {
   clearActiveSession,
   archiveActiveSession,
   isActiveSessionWorthSaving,
+  recomputeExerciseTotals,
+  recomputeSessionTotals,
   type WorkoutSession,
 } from '../../engines/workout-logger.engine';
+import { cancelLocalNotification } from '../../core/native-bridge';
 import { isBodyweightExercise } from '../../engines/movement-pattern';
 import { normalizeExerciseName } from '../../engines/set-intensity.engine';
 import {
@@ -63,7 +69,10 @@ import {
   ackWorkoutQueue,
   type NotesWidgetSnapshot,
   type QueuedItem,
+  type WorkoutWidgetCurrent,
   type WorkoutWidgetExercise,
+  type WorkoutWidgetLastSet,
+  type WorkoutWidgetRest,
   type WorkoutWidgetSnapshot,
   type NutritionPeriodStats,
   type NutritionLastFood,
@@ -75,9 +84,21 @@ import {
   nutritionFoodsVersion,
   WIDGET_DAY_ITEMS_CAP,
 } from '../../core/widget-bridge';
-import { resolveFavorites } from '../screens/NutritionScreen_parts/diary/food-favorites';
-import { withDiaryItemQty } from '../screens/NutritionScreen_parts/diary/diary-item-qty';
-import { MEAL_PRESETS } from '../screens/NutritionScreen_parts/diary/hooks/useDiaryMealTypes';
+import { resolveFavorites, servingQtyGrams } from '../screens/NutritionScreen_parts/diary/food-favorites';
+import { diaryItemQty, withDiaryItemQty } from '../screens/NutritionScreen_parts/diary/diary-item-qty';
+import { nowTimeHHMM, stampDiaryItem } from '../screens/NutritionScreen_parts/diary/diary-item-stamp';
+import { MEAL_PRESETS, mealForNow } from '../screens/NutritionScreen_parts/diary/hooks/useDiaryMealTypes';
+import {
+  buildRepeatYesterday,
+  buildUsualMeals,
+  repeatMealToQuick,
+  usualMealToQuick,
+} from '../screens/NutritionScreen_parts/diary/usual-meals';
+import { RU_RETAIL_FOODS } from '../../data/ru-retail-foods';
+import { RU_CAFE_FOODS } from '../../data/ru-cafe-foods';
+import { RU_DELI_FOODS } from '../../data/ru-deli-foods';
+import { FIBER_FOODS } from '../../data/fiber-foods';
+import { loadCustomFoods } from '../../engines/meal-custom-food';
 import { FOOD_DB } from '../../core/nutrition-database';
 import { addFiberMicros } from '../../core/nutrition-micros';
 import { ruCount, RU_APPROACHES } from '../../engines/ru-plural';
@@ -141,6 +162,19 @@ function isoFromTs(ts: number): string {
     return todayLocalISO(d);
   } catch {
     return todayLocalISO();
+  }
+}
+
+/** Время записи 'HH:MM' из метки очереди; undefined — штамп возьмёт «сейчас». */
+function timeFromTs(ts: unknown): string | undefined {
+  const ms = Number(ts);
+  if (!Number.isFinite(ms) || ms <= 0) return undefined;
+  try {
+    const d = new Date(ms);
+    if (!Number.isFinite(d.getTime())) return undefined;
+    return nowTimeHHMM(d);
+  } catch {
+    return undefined;
   }
 }
 
@@ -514,6 +548,89 @@ function collectQuickFoods(diary: Record<string, any>, today: string): Nutrition
 }
 
 /**
+ * Умные чипы v2: обычные приёмы, «как вчера», избранное и недавние.
+ * Порядок: текущий приём (по времени суток) → остальные обычные → «как вчера»
+ * → избранное → недавние. `quick` (legacy) остаётся прежним для тестов и
+ * старых виджетов, а нативный виджет читает `quickGroups`, если он есть.
+ */
+function collectQuickGroups(diary: Record<string, any>, today: string): NutritionQuickFood[] {
+  const out: NutritionQuickFood[] = [];
+  const seen = new Set<string>();
+  const push = (q: any, group: NutritionQuickFood['group'], fallbackMeal?: string) => {
+    if (!q || !q.name || out.length >= 12) return;
+    const key = String(q.name).trim().toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    const num = (v: unknown) => Math.max(0, Math.round(Number(v) || 0));
+    out.push({
+      name: String(q.name).slice(0, 28),
+      kcal: num(q.kcal),
+      p: num(q.p),
+      f: num(q.f),
+      c: num(q.c),
+      ...(Number(q.qty) > 0 ? { qty: Math.round(Number(q.qty)) } : {}),
+      ...(q.meal || fallbackMeal ? { meal: String(q.meal || fallbackMeal).slice(0, 32) } : {}),
+      ...(q.foodId ? { foodId: String(q.foodId).slice(0, 64) } : {}),
+      ...(q.fav ? { fav: true } : {}),
+      group,
+    });
+  };
+  const currentMeal = mealForNow();
+  const usual = safe(() => buildUsualMeals(diary, today), []);
+  const usualSorted = [...usual].sort((a, b) => {
+    const ac = a.meal === currentMeal ? 0 : 1;
+    const bc = b.meal === currentMeal ? 0 : 1;
+    return ac - bc;
+  });
+  for (const tpl of usualSorted) push(usualMealToQuick(tpl), 'usual', tpl.meal);
+  const repeat = safe(() => buildRepeatYesterday(diary, today), []);
+  const repeatSorted = [...repeat].sort((a, b) => {
+    const ac = a.meal === currentMeal ? 0 : 1;
+    const bc = b.meal === currentMeal ? 0 : 1;
+    return ac - bc;
+  });
+  for (const tpl of repeatSorted) push(repeatMealToQuick(tpl), 'repeat', tpl.meal);
+  // Избранное: если продукт уже вошёл в обычный приём — не дублируем.
+  for (const fav of safe(() => resolveFavorites(), [])) {
+    const favQty = Number(fav.qty) > 0 ? Math.round(Number(fav.qty)) : 100;
+    const scale = favQty / 100;
+    push(
+      {
+        name: fav.name,
+        kcal: Number(fav.kcal) * scale,
+        p: Number(fav.protein) * scale,
+        f: Number(fav.fat) * scale,
+        c: Number(fav.carbs) * scale,
+        qty: favQty,
+        fav: true,
+        foodId: fav.id,
+      },
+      'favorite',
+    );
+  }
+  for (let n = 0; n < 21 && out.length < 12; n++) {
+    const date = addDaysIso(today, -n);
+    for (const it of dayItems(diary, date).reverse()) {
+      if (it.kcal <= 0) continue;
+      push(
+        {
+          name: it.name,
+          kcal: it.kcal,
+          p: it.p,
+          f: it.f,
+          c: it.c,
+          qty: it.qty ?? 100,
+          ...(it.foodId ? { foodId: it.foodId } : {}),
+        },
+        'recent',
+      );
+      if (out.length >= 12) break;
+    }
+  }
+  return out;
+}
+
+/**
  * Приёмы пищи ровно как в дневнике: пресеты плюс свои из `he_custom_meals`
  * (тот же ключ, что читает `useDiaryMealTypes`). По этому списку нативный
  * редактор еды строит чипы — иначе с виджета можно было записать только в
@@ -605,8 +722,12 @@ export function collectNutrition(): {
   lastFood?: NutritionLastFood;
   /** Последние 7 дней: итоги и позиции — для листания дат и списка дня. */
   days: Record<string, NutritionDaySnapshot>;
-  /** Чипы быстрого добавления: избранное и недавние блюда. */
+  /** Чипы быстрого добавления: избранное и недавние блюда (legacy-порядок). */
   quick: NutritionQuickFood[];
+  /** Умные чипы v2: обычные приёмы, «как вчера», избранное, недавние. */
+  quickGroups: NutritionQuickFood[];
+  v: number;
+  updatedAt: number;
   /** Приёмы пищи дневника (пресеты + свои) — чипы в нативном редакторе еды. */
   meals: string[];
   periods: {
@@ -665,6 +786,9 @@ export function collectNutrition(): {
     waterTargetMl: targets.waterMl,
     days,
     quick: collectQuickFoods(diary, today),
+    quickGroups: collectQuickGroups(diary, today),
+    v: 2,
+    updatedAt: Date.now(),
     meals: collectMealTypes(),
     lastFood: last
       ? {
@@ -1142,6 +1266,150 @@ function clearRestState(sessionId: string): void {
   } catch {
     /* битый/недоступный ключ — не критично */
   }
+}
+
+/**
+ * Зеркало резервного rest-clock в основной ключ `he_workout_rest_timer_v1`:
+ * SessionPlayer при открытии читает основной ключ первым, поэтому действия
+ * виджета без живого WebView (пауза/возобновление) обязаны обновлять оба.
+ */
+function mirrorLegacyRestKey(input: {
+  sessionId: string;
+  remainingSec: number;
+  running: boolean;
+  timerExIdx: number;
+  totalSec: number;
+  restAddSec: number;
+  timerMode?: 'timer' | 'stopwatch';
+  countUpStartedAt?: number;
+  savedAt?: number;
+}): void {
+  try {
+    const store = localStorageRef();
+    if (!store) return;
+    store.setItem(
+      'he_workout_rest_timer_v1',
+      JSON.stringify({
+        sessionId: input.sessionId,
+        remainingSec: Math.max(0, Math.round(Number(input.remainingSec) || 0)),
+        running: input.running === true,
+        timerExIdx: Number.isFinite(Number(input.timerExIdx)) ? Math.trunc(Number(input.timerExIdx)) : -1,
+        timerSetIdx: -1,
+        totalSec: Math.max(0, Math.round(Number(input.totalSec) || 0)),
+        restAddSec: Math.max(0, Math.round(Number(input.restAddSec) || 0)),
+        timerMode: input.timerMode === 'stopwatch' ? 'stopwatch' : 'timer',
+        countUpStartedAt: Math.max(0, Math.round(Number(input.countUpStartedAt) || 0)),
+        savedAt: Number(input.savedAt) || Date.now(),
+      }),
+    );
+  } catch {
+    /* legacy-ключ не критичен */
+  }
+}
+
+/** Удалить конкретный (последний по умолчанию) подход из сессии для undo с виджета/уведомления. */
+function removeSetForUndo(
+  session: WorkoutSession,
+  opts: { exerciseName?: string; setNumber?: number; queueId?: string },
+): { session: WorkoutSession; removed?: { exerciseName: string; setNumber: number } } {
+  if (!session || !Array.isArray(session.exercises)) return { session };
+  const targetKey = normalizeExerciseName(String(opts.exerciseName || ''));
+  const queueId = String(opts.queueId || '').trim();
+  const wantedNumber = Number(opts.setNumber);
+  let best: { eIdx: number; sIdx: number; order: number; name: string; setNumber: number } | null = null;
+  session.exercises.forEach((ex, eIdx) => {
+    const nameMatch = !targetKey || normalizeExerciseName(ex.exerciseName) === targetKey;
+    (ex.sets || []).forEach((st, sIdx) => {
+      if (queueId && st.queueId === queueId) {
+        best = { eIdx, sIdx, order: 1e9, name: ex.exerciseName, setNumber: Number(st.setNumber) || sIdx + 1 };
+        return;
+      }
+      if (!nameMatch || queueId) return;
+      const sn = Number(st.setNumber) || sIdx + 1;
+      if (Number.isFinite(wantedNumber) && wantedNumber > 0 && sn !== wantedNumber) return;
+      const order = eIdx * 10_000 + sn;
+      if (!best || order >= best.order) {
+        best = { eIdx, sIdx, order, name: ex.exerciseName, setNumber: sn };
+      }
+    });
+  });
+  if (!best) return { session };
+  const picked = best as { eIdx: number; sIdx: number; order: number; name: string; setNumber: number };
+  const exercises = session.exercises.map((ex, eIdx) => {
+    if (eIdx !== picked.eIdx) return ex;
+    const sets = (ex.sets || []).filter((_, sIdx) => sIdx !== picked.sIdx);
+    return recomputeExerciseTotals({ ...ex, sets });
+  });
+  return {
+    session: recomputeSessionTotals(session, exercises),
+    removed: { exerciseName: picked.name, setNumber: picked.setNumber },
+  };
+}
+
+/** Прямое (без открытого плеера) изменение отдыха в резервном rest-clock/legacy-ключе. */
+function applyRestDeltaStored(sessionId: string, deltaSec: number): boolean {
+  const rc = readRestClock(sessionId);
+  if (!rc) return false;
+  // Секундомер не двигают на ±15: устаревший rest_add из старой очереди не
+  // должен превращать его в таймер или менять прошедшие секунды.
+  if (rc.timerMode === 'stopwatch') return false;
+  const now = Date.now();
+  const running = rc.running && rc.endAt > now;
+  if (running) {
+    const nextEnd = Math.max(now + 500, rc.endAt + deltaSec * 1000);
+    writeRestClock({
+      sessionId,
+      endAt: nextEnd,
+      totalSec: Math.max(1, rc.totalSec + deltaSec),
+      pausedSec: 0,
+      timerExIdx: rc.timerExIdx,
+      restAddSec: Math.max(0, rc.restAddSec + deltaSec),
+      running: true,
+      date: rc.date,
+      sourceKind: rc.sourceKind,
+      sourceLabel: rc.sourceLabel,
+      timerMode: rc.timerMode,
+    });
+  } else {
+    const nextPaused = Math.max(1, rc.pausedSec + deltaSec);
+    writeRestClock({
+      sessionId,
+      endAt: 0,
+      totalSec: Math.max(1, rc.totalSec + deltaSec),
+      pausedSec: nextPaused,
+      timerExIdx: rc.timerExIdx,
+      restAddSec: Math.max(0, rc.restAddSec + deltaSec),
+      running: false,
+      date: rc.date,
+      sourceKind: rc.sourceKind,
+      sourceLabel: rc.sourceLabel,
+      timerMode: rc.timerMode,
+    });
+  }
+  try {
+    const store = localStorageRef();
+    if (store) {
+      const raw = store.getItem('he_workout_rest_timer_v1');
+      if (raw) {
+        const t = JSON.parse(raw) as Record<string, unknown>;
+        if (t && (!t.sessionId || t.sessionId === sessionId)) {
+          const remaining = Number(t.remainingSec) || 0;
+          const nextRemaining = Math.max(0, remaining + deltaSec);
+          t.remainingSec = nextRemaining;
+          t.totalSec = Math.max(1, (Number(t.totalSec) || remaining) + deltaSec);
+          t.restAddSec = Math.max(0, (Number(t.restAddSec) || 0) + deltaSec);
+          if (t.running && typeof t.savedAt === 'number') {
+            t.savedAt = Date.now() - Math.max(0, nextRemaining) * 1000;
+          }
+          t.savedAt = Date.now();
+          store.setItem('he_workout_rest_timer_v1', JSON.stringify(t));
+        }
+      }
+    }
+  } catch {
+    /* legacy-ключ не критичен */
+  }
+  return true;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1673,9 +1941,11 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
     const name = String(planEx?.name ?? sessionEx?.exerciseName ?? 'Упражнение').slice(0, 60);
     if (seen.has(name)) return;
     seen.add(name);
-    const sets = sessionEx?.sets ?? [];
+    const sets = [...(sessionEx?.sets ?? [])].sort((a, b) => Number(a.setNumber) - Number(b.setNumber));
     const last = sets.length ? sets[sets.length - 1] : null;
-    const firstTarget = planEx?.sets[0] ?? null;
+    const planSets = planEx?.sets ?? [];
+    const firstTarget = planSets[0] ?? null;
+    const bodyweight = isBodyweightExercise({ name });
     // RIR — только назначенный (шкала 0…10, RPE = 10 − RIR): живой подход важнее
     // плана, а «нигде не назначали» — null, не выдуманный 0 (0 значит «до отказа»).
     // У подхода без введённого RIR `rir` — 0-заполнитель и метка `rirMissing`.
@@ -1687,6 +1957,47 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
       snapshotRir =
         typeof planRir === 'number' && Number.isFinite(planRir) ? Math.max(0, Math.min(10, Math.round(planRir))) : null;
     }
+    const loggedNumbers = new Set(sets.map((st) => Number(st.setNumber)));
+    const maxSetNumber = sets.reduce((m, st) => Math.max(m, Number(st.setNumber) || 0), 0);
+    // Следующая цель: первый незаписанный плановый подход; если план исчерпан —
+    // повтор последнего факта как внеплановый подход (extra) для one-tap «✓».
+    let nextSet: WorkoutWidgetExercise['nextSet'] = null;
+    const nextPlanIdx = planSets.findIndex((_, i) => !loggedNumbers.has(i + 1));
+    if (nextPlanIdx >= 0) {
+      const t = planSets[nextPlanIdx];
+      nextSet = {
+        weight: Math.max(0, Number(t.weight) || 0),
+        reps: Math.max(0, Math.round(Number(t.reps) || 0)),
+        rir: t.rir == null ? null : Math.max(0, Math.min(10, Math.round(Number(t.rir)))),
+        setNumber: nextPlanIdx + 1,
+        total: Math.max(planSets.length, sets.length, 1),
+      };
+    } else if ((active || planEx) && (last || firstTarget)) {
+      const repeatWeight = Math.max(0, Number(last?.weightKg ?? firstTarget?.weight ?? 0));
+      const repeatReps = Math.max(0, Math.round(Number(last?.reps ?? firstTarget?.reps ?? 0)));
+      if (repeatWeight > 0 || bodyweight) {
+        nextSet = {
+          weight: Math.round(repeatWeight * 10) / 10,
+          reps: repeatReps,
+          rir: last
+            ? last.rirMissing === true
+              ? null
+              : Math.max(0, Math.min(10, Math.round(Number(last.rir) || 0)))
+            : snapshotRir,
+          setNumber: Math.max(maxSetNumber, planSets.length) + 1,
+          total: Math.max(planSets.length, sets.length, 1),
+          extra: true,
+        };
+      }
+    }
+    const roundedLast = last
+      ? {
+          weight: Math.max(0, Math.round(Number(last.weightKg) * 10) / 10),
+          reps: Math.max(0, Math.round(Number(last.reps) || 0)),
+          rir: last.rirMissing === true ? null : Math.max(0, Math.min(10, Math.round(Number(last.rir) || 0))),
+          ...(last.setType ? { setType: last.setType } : {}),
+        }
+      : null;
     exercises.push({
       name,
       plan: replaced ? 'заменено' : planEx ? formatPlanLine(planEx) : 'вне плана',
@@ -1698,7 +2009,10 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
       rir: snapshotRir,
       restSec: planEx?.restSec ?? 90,
       // Свой вес (подтягивания/брусья): нативный «＋» по флагу разрешает 0 кг.
-      bodyweight: isBodyweightExercise({ name }),
+      bodyweight,
+      ...(roundedLast ? { lastSet: roundedLast } : {}),
+      ...(nextSet ? { nextSet } : {}),
+      ...(Math.max(0, sets.length - planSets.length) > 0 ? { extra: Math.max(0, sets.length - planSets.length) } : {}),
     });
   };
 
@@ -1717,6 +2031,22 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
   const progress =
     setsPlanned > 0 ? Math.max(0, Math.min(100, Math.round((setsDone / setsPlanned) * 100))) : setsDone > 0 ? 100 : 0;
 
+  const cappedExercises = exercises.slice(0, WORKOUT_WIDGET_SAFETY_CAP);
+  // Текущее упражнение: первое, где остались незаписанные/следующие подходы;
+  // если всё закрыто — первое упражнение (для extra-подхода).
+  let currentIdx = -1;
+  for (let i = 0; i < cappedExercises.length; i += 1) {
+    const ex = cappedExercises[i];
+    if (ex.nextSet && (ex.done < ex.planned || ex.nextSet.extra || !ex.planned)) {
+      currentIdx = i;
+      break;
+    }
+  }
+  if (currentIdx < 0) currentIdx = cappedExercises.findIndex((ex) => !!ex.nextSet);
+  if (currentIdx >= 0 && cappedExercises[currentIdx]) cappedExercises[currentIdx].isNext = true;
+  const nextExerciseName =
+    currentIdx >= 0 ? cappedExercises.slice(currentIdx + 1).find((ex) => !!ex.nextSet)?.name || '' : '';
+
   const live = !!active;
   const titleBase = plan?.label || active?.focus || 'Тренировка';
   const title = live ? `● ${titleBase}` : titleBase;
@@ -1726,6 +2056,150 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
       : live
         ? `${setsDone}/${setsPlanned} подх. · ${volumeKg} кг`
         : `${exercises.length} упр. · ${ruCount(setsPlanned, RU_APPROACHES)}`;
+
+  const gymProfile = safe(() => activeGymProfile(), null);
+  const curEx = currentIdx >= 0 ? cappedExercises[currentIdx] : null;
+  let current: WorkoutWidgetCurrent | null = null;
+  if (curEx && curEx.nextSet) {
+    const ns = curEx.nextSet;
+    current = {
+      exerciseIndex: currentIdx,
+      exerciseName: curEx.name,
+      setNumber: ns.setNumber,
+      setTotal: Math.max(ns.total, ns.setNumber),
+      targetWeight: Math.max(0, Number(ns.weight) || 0),
+      targetReps: Math.max(0, Number(ns.reps) || 0),
+      targetRir: ns.rir == null ? null : Math.max(0, Math.min(10, Math.round(Number(ns.rir)))),
+      ...(curEx.lastSet
+        ? {
+            prevWeight: curEx.lastSet.weight,
+            prevReps: curEx.lastSet.reps,
+            prevRir: curEx.lastSet.rir,
+          }
+        : {}),
+      nextExerciseName,
+      weightStep: safe(() => weightStepForExercise(curEx.name, gymProfile), 2.5),
+    };
+  }
+
+  // Отдых живой сессии — из единого rest-clock (SessionPlayer пишет его на переходах).
+  let rest: WorkoutWidgetRest | null = null;
+  if (active) {
+    const rc = safe(() => readRestClock(active.sessionId), null);
+    if (rc) {
+      const now = Date.now();
+      if (rc.timerMode === 'stopwatch') {
+        const running = rc.running;
+        // Пауза секундомера в первую секунду — валидное состояние (elapsed=0),
+        // поэтому смотрим и на начатое время, а не только на pausedSec > 0.
+        const paused = !running && rc.timerExIdx >= 0 && (rc.pausedSec > 0 || Number(rc.countUpStartedAt) > 0);
+        if (running || paused) {
+          const countUpStartedAt = Number(rc.countUpStartedAt);
+          const started =
+            Number.isFinite(countUpStartedAt) && countUpStartedAt > 0
+              ? countUpStartedAt
+              : rc.savedAt > 0
+                ? rc.savedAt
+                : now;
+          const elapsedSec = paused
+            ? Math.max(0, Math.round(rc.pausedSec))
+            : Math.max(0, Math.floor((now - started) / 1000));
+          const restExName =
+            active.exercises?.[rc.timerExIdx]?.exerciseName ||
+            plan?.exercises?.[rc.timerExIdx]?.name ||
+            curEx?.name ||
+            '';
+          const rawLabel = (rc.sourceLabel || '').trim();
+          const staleTimerLabel = /^(План|Пресет|Свой|Упражнение)(\s*·|$)/.test(rawLabel);
+          rest = {
+            active: true,
+            running,
+            endAtMs: 0,
+            totalSec: 0,
+            remainingSec: 0,
+            ...(paused ? { pausedSec: elapsedSec } : {}),
+            countUp: true,
+            countUpStartedAtMs: running ? started : 0,
+            elapsedSec,
+            source: rc.sourceKind ?? 'plan',
+            sourceLabel: rawLabel && !staleTimerLabel ? rawLabel : 'Секундомер',
+            exerciseIndex: rc.timerExIdx,
+            exerciseName: restExName,
+            nextLabel: current ? `${current.targetWeight}×${current.targetReps}` : '',
+          };
+        }
+      } else {
+        const running = rc.running && rc.endAt > now;
+        const paused = !running && rc.pausedSec > 0;
+        if (running || paused || rc.totalSec > 0) {
+          const remainingSec = running
+            ? Math.max(0, Math.ceil((rc.endAt - now) / 1000))
+            : Math.max(0, Math.round(rc.pausedSec));
+          const restExName =
+            active.exercises?.[rc.timerExIdx]?.exerciseName ||
+            plan?.exercises?.[rc.timerExIdx]?.name ||
+            curEx?.name ||
+            '';
+          const kind = rc.sourceKind ?? 'plan';
+          const label =
+            rc.sourceLabel ||
+            (kind === 'custom'
+              ? `Свой · ${rc.totalSec} с`
+              : kind === 'preset'
+                ? `Пресет · ${rc.totalSec} с`
+                : kind === 'exercise'
+                  ? `Упражнение · ${rc.totalSec} с`
+                  : `План · ${rc.totalSec} с`);
+          rest = {
+            active: running || paused,
+            running,
+            endAtMs: running ? rc.endAt : 0,
+            totalSec: Math.max(0, rc.totalSec || remainingSec),
+            remainingSec,
+            ...(paused ? { pausedSec: Math.max(0, Math.round(rc.pausedSec)) } : {}),
+            source: kind,
+            sourceLabel: label,
+            exerciseIndex: rc.timerExIdx,
+            exerciseName: restExName,
+            nextLabel: current ? `${current.targetWeight}×${current.targetReps}` : '',
+          };
+        }
+      }
+    }
+  }
+
+  // Последний записанный подход (для «↶» на виджете/в уведомлении).
+  let lastTop: WorkoutWidgetLastSet | null = null;
+  if (active) {
+    let bestOrder = -1;
+    for (let i = 0; i < (active.exercises || []).length; i += 1) {
+      const ex = active.exercises[i];
+      for (const st of ex.sets || []) {
+        const ord = i * 10_000 + (Number(st.setNumber) || 0);
+        if (ord >= bestOrder) {
+          bestOrder = ord;
+          lastTop = {
+            ...(st.queueId ? { queueId: st.queueId } : {}),
+            exerciseName: ex.exerciseName,
+            setNumber: Math.max(1, Number(st.setNumber) || 1),
+            weight: Math.max(0, Math.round(Number(st.weightKg) * 10) / 10),
+            reps: Math.max(0, Math.round(Number(st.reps) || 0)),
+            at: Math.max(0, Number(active.savedAt) || 0),
+          };
+        }
+      }
+    }
+  }
+  const clock = active ? safe(() => readSessionClock(active.sessionId), null) : null;
+  const paused = !!active && clock?.paused === true;
+  const activeStartMs = active ? Number(new Date(`${active.date}T${active.startTime}:00`)) || 0 : 0;
+  const elapsedSec = active
+    ? clock
+      ? elapsedFromSessionClock(clock)
+      : activeStartMs > 0
+        ? Math.max(0, Math.round((Date.now() - activeStartMs) / 1000))
+        : 0
+    : 0;
 
   return {
     title,
@@ -1741,7 +2215,14 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
     planDays: plan?.planDays ?? 0,
     // Названия дней плана для виджетного пикера: индекс = день плана.
     dayLabels: collectDayLabels(),
-    exercises: exercises.slice(0, WORKOUT_WIDGET_SAFETY_CAP),
+    exercises: cappedExercises,
+    ...(rest ? { rest } : {}),
+    ...(current ? { current } : {}),
+    ...(lastTop ? { lastSet: lastTop } : {}),
+    ...(paused ? { paused: true } : {}),
+    ...(active && lastTop ? { canUndo: true } : {}),
+    ...(active ? { elapsedSec: Math.max(0, Math.round(elapsedSec)) } : {}),
+    ...(current?.weightStep ? { weightStep: current.weightStep } : {}),
   };
 }
 
@@ -1911,11 +2392,57 @@ function widgetSetSignature(it: QueuedItem): string {
   return `${Number(it.ts) || 0}|${String(it.exerciseName || '')}|${Number(it.weight) || 0}|${Number(it.reps) || 0}`;
 }
 
+/** Типы питания, которые переживают неудачную запись в отложенном буфере. */
+const NUTRITION_RETRY_TYPES: ReadonlySet<string> = new Set([
+  'water',
+  'water_remove',
+  'food',
+  'food_qty',
+  'food_remove',
+]);
+
 /** Типы элементов, которые переживают неудачную запись в отложенном буфере. */
 function isRetryableWidgetItem(it: unknown): it is QueuedItem {
   if (!it || typeof it !== 'object') return false;
   const type = (it as { type?: unknown }).type;
-  return type === 'set_add' || type === 'task' || type === 'task_add';
+  return type === 'set_add' || type === 'task' || type === 'task_add' || NUTRITION_RETRY_TYPES.has(String(type));
+}
+
+/**
+ * Служебные поля отложенной операции питания: снимок адресата на момент первой
+ * попытки. Без них повтор после kill между записью дневника и очисткой буфера
+ * мог бы удалить/поправить чужую строку по старому индексу.
+ */
+type RetryAnnotatedItem = QueuedItem & {
+  _retryName?: string;
+  _retryFoodId?: string;
+  _retryMeal?: string;
+  _retryIndex?: number;
+  _retryAfterLen?: number;
+  _retryPrevQty?: number;
+  _retryTargetQty?: number;
+};
+
+function retryItemIdentity(item: any): { name: string; foodId: string } {
+  return {
+    name: String(item?.name ?? '').slice(0, 120),
+    foodId: String(item?.foodId ?? '')
+      .trim()
+      .slice(0, 64),
+  };
+}
+
+function matchesRetryIdentity(current: any, it: RetryAnnotatedItem): boolean {
+  if (it._retryName === undefined) return true;
+  const id = retryItemIdentity(current);
+  return id.name === it._retryName && id.foodId === (it._retryFoodId ?? '');
+}
+
+function annotateRetryIdentity(it: RetryAnnotatedItem, current: any): void {
+  if (it._retryName !== undefined) return;
+  const id = retryItemIdentity(current);
+  it._retryName = id.name;
+  it._retryFoodId = id.foodId;
 }
 
 function readWidgetSetRetry(): QueuedItem[] {
@@ -1949,6 +2476,17 @@ function widgetRetrySignature(it: QueuedItem): string | null {
   if (it.type === 'set_add') return `set|${widgetSetSignature(it)}`;
   if (it.type === 'task') return `task|${String(it.id ?? '')}|${it.done === true ? '1' : '0'}`;
   if (it.type === 'task_add') return `task_add|${String(it.id ?? '')}|${String(it.ts ?? '')}`;
+  if (it.type === 'water' || it.type === 'water_remove') {
+    return `${it.type}|${Number(it.ts) || 0}|${Number(it.ml) || 0}`;
+  }
+  if (it.type === 'food') {
+    return `food|${Number(it.ts) || 0}|${String(it.name ?? '')}|${String(it.meal ?? '')}|${Number(it.qty) || 0}|${String(it.foodId ?? '')}`;
+  }
+  if (it.type === 'food_qty' || it.type === 'food_remove') {
+    return `${it.type}|${Number(it.ts) || 0}|${String(it.date ?? '')}|${String(it.meal ?? '')}|${
+      Number.isInteger(it.index) ? Number(it.index) : ''
+    }|${Number(it.qty) || 0}`;
+  }
   return null;
 }
 
@@ -2024,7 +2562,15 @@ const WIDGET_APPLIED_IDS_CAP = 200;
  * очереди; у элементов питания `id` — id задачи/заметки, и фильтровать по нему
  * нельзя (иначе повторный toggle той же задачи после task_add потерялся бы).
  */
-const WIDGET_WORKOUT_ITEM_TYPES = new Set<string>(['set_add', 'workout_start', 'workout_finish']);
+const WIDGET_WORKOUT_ITEM_TYPES = new Set<string>([
+  'set_add',
+  'workout_start',
+  'workout_finish',
+  'rest_add',
+  'rest_skip',
+  'set_undo',
+  'workout_pause',
+]);
 
 function isWorkoutQueueItem(it: QueuedItem | null | undefined): boolean {
   return !!it && WIDGET_WORKOUT_ITEM_TYPES.has(it.type);
@@ -2135,20 +2681,31 @@ export function applyWidgetQueue(items: QueuedItem[]): {
       if (it.type === 'water') {
         const ml = Math.max(0, Math.min(2000, Math.round(it.ml ?? 0)));
         if (ml > 0) {
+          const today = todayLocalISO();
+          const waterToday = () =>
+            (loadWaterLog() as { date: string; amountMl: number }[]).find((e) => e.date === today)?.amountMl ?? 0;
+          const before = waterToday();
           addWater(ml);
-          waterMl += ml;
+          const after = waterToday();
+          // addWater глотает ошибку записи: без сверки квота выглядела бы как +250 в счётчике.
+          if (after >= before + ml) waterMl += ml;
+          else keepRetry.push(it);
         }
       } else if (it.type === 'water_remove') {
         // «−250 мл» на виджете: снимаем с записи за сегодня, ниже нуля не идём.
         const ml = Math.max(0, Math.min(2000, Math.round(it.ml ?? 0)));
         if (ml > 0) {
           const today = todayLocalISO();
-          const before =
+          const waterToday = () =>
             (loadWaterLog() as { date: string; amountMl: number }[]).find((e) => e.date === today)?.amountMl ?? 0;
-          removeWater(ml);
-          const after =
-            (loadWaterLog() as { date: string; amountMl: number }[]).find((e) => e.date === today)?.amountMl ?? 0;
-          waterRemovedMl += Math.max(0, before - after);
+          const before = waterToday();
+          if (before > 0) {
+            removeWater(ml);
+            const after = waterToday();
+            const removed = Math.max(0, before - after);
+            if (removed > 0) waterRemovedMl += removed;
+            else keepRetry.push(it);
+          }
         }
       } else if (it.type === 'food' && it.name) {
         const date = isoFromTs(it.ts || Date.now());
@@ -2174,22 +2731,44 @@ export function applyWidgetQueue(items: QueuedItem[]): {
                 grams,
               )
             : undefined;
-        list.push({
-          name: String(it.name).slice(0, 120),
-          kcal: Math.max(0, Math.round(it.kcal ?? 0)),
-          p: Math.max(0, Math.round(it.p ?? 0)),
-          f: Math.max(0, Math.round(it.f ?? 0)),
-          c: Math.max(0, Math.round(it.c ?? 0)),
-          qty: grams,
-          ...(foodId ? { foodId } : {}),
-          ...(_micros ? { micros: _micros } : {}),
-        });
-        writeDiaryV2({ ...diary, [date]: { meals: { ...day.meals, [meal]: list } } });
-        foods += 1;
+        const stampTime = timeFromTs(it.ts);
+        const source = typeof it.source === 'string' && it.source.trim() ? it.source.trim() : undefined;
+        const foodState = typeof it.foodState === 'string' && it.foodState.trim() ? it.foodState.trim() : undefined;
+        const opTs = Number(it.ts);
+        const widgetTs = Number.isFinite(opTs) && opTs > 0 ? opTs : 0;
+        const savedName = String(it.name).slice(0, 120);
+        // Маркер widgetTs в записи дневника делает повтор retry после сбоя
+        // очистки буфера идемпотентным: та же операция не добавит дубль.
+        const alreadyAdded =
+          widgetTs > 0 &&
+          list.some((x: any) => x && Number(x.widgetTs) === widgetTs && String(x.name ?? '') === savedName);
+        if (!alreadyAdded) {
+          list.push(
+            stampDiaryItem(
+              {
+                name: savedName,
+                kcal: Math.max(0, Math.round(it.kcal ?? 0)),
+                p: Math.max(0, Math.round(it.p ?? 0)),
+                f: Math.max(0, Math.round(it.f ?? 0)),
+                c: Math.max(0, Math.round(it.c ?? 0)),
+                qty: grams,
+                ...(foodId ? { foodId } : {}),
+                ...(_micros ? { micros: _micros } : {}),
+                ...(source ? { source } : {}),
+                ...(foodState ? { foodState } : {}),
+                ...(widgetTs > 0 ? { widgetTs } : {}),
+              },
+              stampTime ? { time: stampTime } : {},
+            ),
+          );
+          writeDiaryV2({ ...diary, [date]: { meals: { ...day.meals, [meal]: list } } });
+          foods += 1;
+        }
       } else if (it.type === 'food_remove') {
         // Два режима: «✕» в списке дня приходит с адресом записи
         // (дата + приём + индекс), «↩» без адреса снимает последнюю запись дня —
         // ровно ту, что виджет показывал в `lastFood`.
+        const a = it as RetryAnnotatedItem;
         const explicit = typeof it.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(it.date);
         const date = explicit ? String(it.date) : isoFromTs(it.ts || Date.now());
         const diary = readDiaryV2();
@@ -2198,45 +2777,80 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         const askedMeal = it.meal ? normalizeMealKey(it.meal) : '';
         const askedIndex = Number.isInteger(it.index) ? Number(it.index) : -1;
         const addressed = askedMeal !== '' && askedIndex >= 0;
-        // Адрес есть — удаляем строго по нему. Если он не сошёлся (дневник уже
-        // другой), лучше не трогать ничего: фолбэк на «последнюю» снёс бы чужую еду.
-        const targeted = addressed
-          ? Array.isArray(meals[askedMeal]) && askedIndex < meals[askedMeal].length
-            ? { meal: askedMeal, index: askedIndex }
-            : null
-          : lastDiaryItem(diary, date);
+        const annotatedTarget =
+          typeof a._retryMeal === 'string' && Number.isInteger(a._retryIndex)
+            ? { meal: a._retryMeal, index: Number(a._retryIndex) }
+            : null;
+        // Аннотированный адрес важнее: fallback «↩» после сбоя не должен
+        // пересчитывать «последнюю» запись уже без удалённой строки.
+        // Если адрес не сошёлся с дневником, лучше не трогать ничего.
+        const targeted = annotatedTarget
+          ? annotatedTarget
+          : addressed
+            ? Array.isArray(meals[askedMeal]) && askedIndex < meals[askedMeal].length
+              ? { meal: askedMeal, index: askedIndex }
+              : null
+            : lastDiaryItem(diary, date);
         if (targeted) {
           const list = [...((meals[targeted.meal] as any[]) ?? [])];
-          if (targeted.index < list.length) {
-            list.splice(targeted.index, 1);
-            if (list.length > 0) meals[targeted.meal] = list;
-            else delete meals[targeted.meal];
-            writeDiaryV2({ ...diary, [date]: { ...day, meals } });
-            foodsRemoved += 1;
+          const current = list[targeted.index];
+          if (current) {
+            // Повтор после kill между записью дневника и очисткой retry-буфера:
+            // длина уже уменьшилась — операция применена, второй раз не удаляем.
+            const alreadyApplied =
+              annotatedTarget != null && Number.isInteger(a._retryAfterLen) && list.length === a._retryAfterLen;
+            if (!alreadyApplied && matchesRetryIdentity(current, a)) {
+              if (!annotatedTarget) {
+                annotateRetryIdentity(a, current);
+                a._retryMeal = targeted.meal;
+                a._retryIndex = targeted.index;
+                a._retryAfterLen = Math.max(0, list.length - 1);
+              }
+              list.splice(targeted.index, 1);
+              if (list.length > 0) meals[targeted.meal] = list;
+              else delete meals[targeted.meal];
+              writeDiaryV2({ ...diary, [date]: { ...day, meals } });
+              foodsRemoved += 1;
+            }
           }
         }
       } else if (it.type === 'food_qty') {
         // Правка порции с виджета (тап по строке списка дня). Адрес обязателен:
         // дата + приём + индекс. Если он не сошёлся с дневником, не правим
         // ничего — лучше не применить правку, чем испортить чужую запись.
+        const a = it as RetryAnnotatedItem;
         const date = typeof it.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(it.date) ? it.date : '';
         const meal = it.meal ? normalizeMealKey(it.meal) : '';
         const index = Number.isInteger(it.index) ? Number(it.index) : -1;
-        const qty = Math.round(Number(it.qty) || 0);
+        const qty = Math.min(5000, Math.round(Number(it.qty) || 0));
         if (date && meal && index >= 0 && qty > 0) {
           const diary = readDiaryV2();
           const list = diary[date]?.meals?.[meal];
           const current = Array.isArray(list) ? list[index] : null;
           if (current) {
-            const nextList = [...(list as any[])];
-            // Тот же пересчёт, что в диалоге порции дневника: КБЖУ, микро и
-            // состав рецепта пропорционально, остальные поля не трогаем.
-            nextList[index] = withDiaryItemQty(current, Math.min(5000, qty));
-            writeDiaryV2({
-              ...diary,
-              [date]: { ...diary[date], meals: { ...diary[date].meals, [meal]: nextList } },
-            });
-            foodsEdited += 1;
+            if (a._retryTargetQty === undefined) {
+              annotateRetryIdentity(a, current);
+              a._retryMeal = meal;
+              a._retryIndex = index;
+              a._retryPrevQty = Math.round(diaryItemQty(current.qty));
+              a._retryTargetQty = qty;
+            }
+            const currentQty = Math.round(diaryItemQty(current.qty));
+            const targetQty = Number.isFinite(Number(a._retryTargetQty)) ? Number(a._retryTargetQty) : qty;
+            const prevQty = Number.isFinite(Number(a._retryPrevQty)) ? Number(a._retryPrevQty) : currentQty;
+            // Идемпотентность повтора: правим только ту же строку и только пока
+            // её порция прежняя; уже применённая правка/чужой индекс — no-op.
+            if (matchesRetryIdentity(current, a) && currentQty === prevQty && currentQty !== targetQty) {
+              const nextList = [...(list as any[])];
+              // Тот же пересчёт, что в диалоге порции дневника: КБЖУ, микро и
+              // состав рецепта пропорционально, остальные поля не трогаем.
+              nextList[index] = withDiaryItemQty(current, targetQty);
+              writeDiaryV2({
+                ...diary,
+                [date]: { ...diary[date], meals: { ...diary[date].meals, [meal]: nextList } },
+              });
+              foodsEdited += 1;
+            }
           }
         }
       } else if (it.type === 'task' && it.id) {
@@ -2490,6 +3104,220 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             void pushWorkoutWidget();
           }
         }
+      } else if (it.type === 'rest_add') {
+        const delta = Math.max(-600, Math.min(600, Math.round(Number(it.deltaSec) || 0)));
+        if (delta !== 0) {
+          if (playerActive()) {
+            const relay = { handled: false, deltaSec: delta };
+            try {
+              window.dispatchEvent(new CustomEvent('he-workout-rest-command', { detail: relay }));
+            } catch {
+              /* noop */
+            }
+            if (relay.handled) continue;
+          }
+          const active = loadActiveSession();
+          if (active) applyRestDeltaStored(active.sessionId, delta);
+        }
+      } else if (it.type === 'rest_skip') {
+        if (playerActive()) {
+          const relay = { handled: false, action: 'skip' as const };
+          try {
+            window.dispatchEvent(new CustomEvent('he-workout-rest-command', { detail: relay }));
+          } catch {
+            /* noop */
+          }
+          if (relay.handled) continue;
+        }
+        const active = loadActiveSession();
+        if (active) clearRestState(active.sessionId);
+        void cancelLocalNotification(8801);
+      } else if (it.type === 'workout_pause') {
+        const wanted = it.paused === true;
+        if (playerActive()) {
+          const relay = { handled: false, paused: wanted };
+          try {
+            window.dispatchEvent(new CustomEvent('he-workout-pause-request', { detail: relay }));
+          } catch {
+            /* noop */
+          }
+          if (relay.handled) continue;
+        }
+        const active = loadActiveSession();
+        if (active) {
+          const clock = readSessionClock(active.sessionId);
+          if (clock) {
+            let nextClock;
+            if (wanted) {
+              const elapsed = elapsedFromSessionClock(clock);
+              nextClock = {
+                ...clock,
+                baseSec: elapsed,
+                runningSince: null as number | null,
+                paused: true,
+              };
+              const rc = readRestClock(active.sessionId);
+              if (rc && rc.running) {
+                if (rc.timerMode === 'stopwatch') {
+                  const started =
+                    Number(rc.countUpStartedAt) > 0
+                      ? Number(rc.countUpStartedAt)
+                      : rc.savedAt > 0
+                        ? rc.savedAt
+                        : Date.now();
+                  const elapsed = Math.max(0, Math.round((Date.now() - started) / 1000));
+                  writeRestClock({
+                    sessionId: active.sessionId,
+                    endAt: 0,
+                    totalSec: 0,
+                    pausedSec: elapsed,
+                    timerExIdx: rc.timerExIdx,
+                    restAddSec: 0,
+                    running: false,
+                    date: rc.date,
+                    sourceKind: rc.sourceKind,
+                    sourceLabel: rc.sourceLabel,
+                    timerMode: 'stopwatch',
+                    countUpStartedAt: started,
+                  });
+                  mirrorLegacyRestKey({
+                    sessionId: active.sessionId,
+                    remainingSec: elapsed,
+                    running: false,
+                    timerExIdx: rc.timerExIdx,
+                    totalSec: 0,
+                    restAddSec: 0,
+                    timerMode: 'stopwatch',
+                    countUpStartedAt: started,
+                  });
+                } else if (rc.endAt > Date.now()) {
+                  const remaining = Math.max(0, Math.ceil((rc.endAt - Date.now()) / 1000));
+                  writeRestClock({
+                    sessionId: active.sessionId,
+                    endAt: 0,
+                    totalSec: rc.totalSec,
+                    pausedSec: remaining,
+                    timerExIdx: rc.timerExIdx,
+                    restAddSec: rc.restAddSec,
+                    running: false,
+                    date: rc.date,
+                    sourceKind: rc.sourceKind,
+                    sourceLabel: rc.sourceLabel,
+                    timerMode: rc.timerMode,
+                  });
+                  mirrorLegacyRestKey({
+                    sessionId: active.sessionId,
+                    remainingSec: remaining,
+                    running: false,
+                    timerExIdx: rc.timerExIdx,
+                    totalSec: rc.totalSec,
+                    restAddSec: rc.restAddSec,
+                    timerMode: rc.timerMode,
+                  });
+                }
+              }
+            } else {
+              nextClock = {
+                ...clock,
+                baseSec: clock.baseSec,
+                runningSince: Date.now(),
+                paused: false,
+              };
+              const rc = readRestClock(active.sessionId);
+              const pausedStopwatch =
+                !!rc &&
+                rc.timerMode === 'stopwatch' &&
+                !rc.running &&
+                rc.timerExIdx >= 0 &&
+                (rc.pausedSec > 0 || Number(rc.countUpStartedAt) > 0);
+              if (rc && !rc.running && (rc.pausedSec > 0 || pausedStopwatch)) {
+                if (rc.timerMode === 'stopwatch') {
+                  // Возобновляем с того же места: elapsed уже лежит в pausedSec
+                  // (0 секунд — валидная пауза в первую секунду).
+                  const elapsed = Math.max(0, Math.round(Number(rc.pausedSec) || 0));
+                  const started = Date.now() - elapsed * 1000;
+                  writeRestClock({
+                    sessionId: active.sessionId,
+                    endAt: 0,
+                    totalSec: 0,
+                    pausedSec: 0,
+                    timerExIdx: rc.timerExIdx,
+                    restAddSec: 0,
+                    running: true,
+                    date: rc.date,
+                    sourceKind: rc.sourceKind,
+                    sourceLabel: rc.sourceLabel,
+                    timerMode: 'stopwatch',
+                    countUpStartedAt: started,
+                  });
+                  mirrorLegacyRestKey({
+                    sessionId: active.sessionId,
+                    remainingSec: 0,
+                    running: true,
+                    timerExIdx: rc.timerExIdx,
+                    totalSec: 0,
+                    restAddSec: 0,
+                    timerMode: 'stopwatch',
+                    countUpStartedAt: started,
+                  });
+                } else {
+                  const endAt = Date.now() + rc.pausedSec * 1000;
+                  writeRestClock({
+                    sessionId: active.sessionId,
+                    endAt,
+                    totalSec: rc.totalSec,
+                    pausedSec: 0,
+                    timerExIdx: rc.timerExIdx,
+                    restAddSec: rc.restAddSec,
+                    running: true,
+                    date: rc.date,
+                    sourceKind: rc.sourceKind,
+                    sourceLabel: rc.sourceLabel,
+                    timerMode: rc.timerMode,
+                  });
+                  mirrorLegacyRestKey({
+                    sessionId: active.sessionId,
+                    remainingSec: rc.pausedSec,
+                    running: true,
+                    timerExIdx: rc.timerExIdx,
+                    totalSec: rc.totalSec,
+                    restAddSec: rc.restAddSec,
+                    timerMode: rc.timerMode,
+                  });
+                }
+              }
+            }
+            writeSessionClock({
+              sessionId: active.sessionId,
+              baseSec: nextClock.baseSec,
+              runningSince: nextClock.runningSince,
+              paused: nextClock.paused,
+              date: active.date,
+            });
+          }
+        }
+      } else if (it.type === 'set_undo') {
+        const opts = {
+          exerciseName: it.exerciseName,
+          setNumber: it.setNumber,
+          queueId: it.queueId,
+        };
+        if (playerActive()) {
+          const relay = { handled: false, ...opts };
+          try {
+            window.dispatchEvent(new CustomEvent('he-workout-set-undo', { detail: relay }));
+          } catch {
+            /* noop */
+          }
+          if (relay.handled) continue;
+        }
+        const active = loadActiveSession();
+        if (active) {
+          const res = removeSetForUndo(active, opts);
+          if (res.removed) {
+            saveActiveSession(res.session, undefined, { allowEmpty: true });
+          }
+        }
       } else if (it.type === 'set_add' && it.exerciseName) {
         const name = String(it.exerciseName).slice(0, 60);
         // Дата подхода — по его собственной метке, а не «сегодня»: элемент очереди (и тем
@@ -2592,6 +3420,8 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             notes: it.notes,
             pause: it.pause === true,
             bodyweight: it.bodyweight === true,
+            setType: it.setType,
+            side: it.side,
             handled: false,
           };
           try {
@@ -2728,6 +3558,8 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             notes: String(it.notes ?? '').slice(0, 200),
             techniqueScore,
             pause: it.pause === true,
+            setType: it.setType as any,
+            side: it.side as any,
             plannedWeight: planTarget && planTarget.weight > 0 ? planTarget.weight : undefined,
             plannedReps: planTarget && planTarget.reps > 0 ? planTarget.reps : undefined,
             plannedRir: planTarget && planTarget.rir !== null ? planTarget.rir : undefined,
@@ -2775,6 +3607,10 @@ export function applyWidgetQueue(items: QueuedItem[]): {
       else if (it && (it.type === 'task' || it.type === 'task_add')) {
         const taskId = taskQueueItemId(it);
         if (taskId) dropPendingTaskRetries(keepRetry, taskId, it.type === 'task_add');
+        keepRetry.push(it);
+      } else if (it && NUTRITION_RETRY_TYPES.has(it.type)) {
+        // Квота/приватный режим: запись в дневник или воду не легла — элемент
+        // уже снят из нативной очереди, поэтому возвращаем его в отложенный буфер.
         keepRetry.push(it);
       }
     }
@@ -2855,23 +3691,102 @@ export function pushTrainingWidget(): Promise<boolean> {
  * Полный цикл: забрать очередь -> применить -> запушить свежие снапшоты.
  * Безопасен везде; вне native виджеты просто не обновятся.
  */
-/** Компактный каталог продуктов для поиска на виджете (строится один раз). */
-let foodCatalogCache: NutritionFoodItem[] | null = null;
+/**
+ * Единый компактный каталог продуктов для поиска на виджете:
+ * свои продукты/избранное/недавние → сети РФ и маркетплейсы (RU_RETAIL) →
+ * кафе/дели/клетчатка → FOOD_DB. Собирается на каждый синк (при изменении
+ * избранного/своих продуктов версия меняется и каталог пересылается), но
+ * `pushNutritionFoods` отправляет его по мосту только при смене версии.
+ */
 function foodCatalog(): NutritionFoodItem[] {
-  if (foodCatalogCache) return foodCatalogCache;
   const num = (value: unknown) => Math.max(0, Math.round(Number(value) || 0));
-  foodCatalogCache = (FOOD_DB as any[])
-    .filter((f) => f && f.name && num(f.kcal) > 0)
-    .map((f) => ({
-      // id нужен, чтобы запись с виджета дневник узнавал как тот же продукт.
-      ...(f.id ? { id: String(f.id).slice(0, 64) } : {}),
-      name: String(f.name).slice(0, 48),
-      kcal: num(f.kcal),
-      p: num(f.protein),
-      f: num(f.fat),
-      c: num(f.carbs),
-    }));
-  return foodCatalogCache;
+  const out: NutritionFoodItem[] = [];
+  const seen = new Set<string>();
+  const push = (food: any, source: string) => {
+    if (out.length >= 2000 || !food || typeof food.name !== 'string' || !food.name.trim()) return;
+    const kcal = Math.max(0, Number(food.kcal) || 0);
+    if (kcal <= 0 || kcal > 900) return;
+    const id = String(food.id ?? '')
+      .trim()
+      .slice(0, 64);
+    const name = String(food.name).trim();
+    const barcode = String(food.barcode ?? '').replace(/\D/g, '');
+    const key = id ? `id:${id}` : `n:${name.toLowerCase().replace(/ё/g, 'е')}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const aliases = Array.isArray(food.aliases)
+      ? food.aliases.filter((x: unknown): x is string => typeof x === 'string' && !!x.trim()).slice(0, 12)
+      : Array.isArray(food.tags)
+        ? food.tags.filter((x: unknown): x is string => typeof x === 'string' && !!x.trim()).slice(0, 8)
+        : [];
+    const portionRaw = servingQtyGrams(food) ?? Number(food.defaultPortion);
+    const portionG = Number.isFinite(portionRaw) && Number(portionRaw) > 0 ? Math.round(Number(portionRaw)) : undefined;
+    const item: NutritionFoodItem = {
+      ...(id ? { id } : {}),
+      name: name.slice(0, 64),
+      kcal: Math.round(kcal),
+      p: num(food.protein),
+      f: num(food.fat),
+      c: num(food.carbs),
+      ...(food.brand ? { brand: String(food.brand).slice(0, 60) } : {}),
+      ...(aliases.length ? { aliases } : {}),
+      ...(portionG ? { portionG } : {}),
+      ...(food.servingSize ? { servingLabel: String(food.servingSize).slice(0, 48) } : {}),
+      ...(food.category ? { category: String(food.category).slice(0, 24) } : {}),
+      source,
+      ...(barcode.length >= 8 ? { verified: false } : {}),
+    };
+    out.push(item);
+  };
+  // 1. Свои продукты, избранное и недавние записи — у пользователя под рукой.
+  for (const fav of safe(() => resolveFavorites(), [])) push(fav, 'favorite');
+  for (const custom of safe(() => loadCustomFoods(), [])) push(custom, 'custom');
+  let diary: Record<string, any> = {};
+  try {
+    diary = readDiaryV2() as unknown as Record<string, any>;
+  } catch {
+    /* пустой дневник */
+  }
+  const today = todayLocalISO();
+  for (let n = 0; n < 21; n++) {
+    const date = addDaysIso(today, -n);
+    const meals = diary?.[date]?.meals;
+    if (!meals || typeof meals !== 'object') continue;
+    for (const items of Object.values(meals)) {
+      if (!Array.isArray(items)) continue;
+      for (const it of items) {
+        if (!it || typeof it.name !== 'string') continue;
+        const qty = qtyGrams(it.qty) || 100;
+        if (!(Number(it.kcal) > 0)) continue;
+        const factor = 100 / qty;
+        push(
+          {
+            id: it.foodId || undefined,
+            name: it.name,
+            kcal: Number(it.kcal) * factor,
+            protein: Number(it.p) * factor,
+            fat: Number(it.f) * factor,
+            carbs: Number(it.c) * factor,
+            category: it.category,
+          },
+          'recent',
+        );
+      }
+    }
+  }
+  // 2. Брендовый слой РФ (сети, маркетплейсы, кафе, дели, клетчатка).
+  for (const f of RU_RETAIL_FOODS as any[]) push(f, 'ru_retail');
+  for (const f of RU_CAFE_FOODS as any[]) push(f, 'ru_cafe');
+  for (const f of RU_DELI_FOODS as any[]) push(f, 'ru_deli');
+  for (const f of FIBER_FOODS as any[]) push(f, 'ru_fiber');
+  // 3. Базовая FOOD_DB.
+  for (const f of FOOD_DB as any[]) push(f, 'db');
+  return out;
+}
+
+/** Для тестов/диагностики: что реально уходит в нативный поиск виджета. */
+export function collectWidgetFoodCatalog(): NutritionFoodItem[] {
+  return foodCatalog();
 }
 
 /** Синк в полёте — параллельный вызов не гоняет дрень отдельно. */
@@ -3023,6 +3938,7 @@ async function doSyncAllWidgets(): Promise<WidgetSyncResult> {
       lastFood: n.lastFood,
       days: n.days,
       quick: n.quick,
+      quickGroups: n.quickGroups,
       meals: n.meals,
       periods: n.periods,
     }).catch(() => false),
@@ -3038,7 +3954,8 @@ async function doSyncAllWidgets(): Promise<WidgetSyncResult> {
   }
   // Каталог продуктов для поиска в нативном редакторе еды: уходит один раз на
   // версию FOOD_DB (иначе каждый синк гонял бы ~700 позиций через мост).
-  void pushNutritionFoods(foodCatalog(), nutritionFoodsVersion(foodCatalog())).catch(() => false);
+  const nutritionCatalog = foodCatalog();
+  void pushNutritionFoods(nutritionCatalog, nutritionFoodsVersion(nutritionCatalog)).catch(() => false);
   return {
     drainedWaterMl,
     drainedWaterRemovedMl,

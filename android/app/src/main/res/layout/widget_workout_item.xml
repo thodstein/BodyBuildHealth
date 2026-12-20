@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Строка списка упражнений на виджете «Проведение тренировки»:
-    номер, название + план, прогресс подходов, «＋» (48dp).
+    номер, название + сводка «2/4 · 80×8 → 82.5×8», прогресс подходов,
+    «✓» (48dp, записать следующий подход в один тап) и «✎» (48dp, редактор).
     Строки приходят из WorkoutItemsWidgetService и скроллятся обычным ListView.
-    Тап по строке открывает проведение, «＋» — нативный редактор подхода.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_wo_item_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
-    android:minHeight="48dp"
+    android:minHeight="56dp"
     android:orientation="horizontal"
     android:paddingTop="2dp"
     android:paddingBottom="2dp">
@@ -57,8 +57,8 @@
         android:id="@+id/w_wo_item_done"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_marginEnd="8dp"
+        android:layout_marginStart="6dp"
+        android:layout_marginEnd="4dp"
         android:includeFontPadding="false"
         android:text="0/0"
         android:textColor="#C9F73A"
@@ -73,8 +73,22 @@
         android:contentDescription="Записать подход"
         android:gravity="center"
         android:includeFontPadding="false"
-        android:text="＋"
+        android:text="✓"
         android:textColor="#C9F73A"
-        android:textSize="13sp"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/w_wo_item_edit"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="2dp"
+        android:background="@drawable/widget_chip"
+        android:contentDescription="Изменить подход"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:text="✎"
+        android:textColor="#E2ECFF"
+        android:textSize="14sp"
         android:textStyle="bold" />
 </LinearLayout>

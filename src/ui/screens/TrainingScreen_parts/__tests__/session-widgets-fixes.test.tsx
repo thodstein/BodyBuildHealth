@@ -6,6 +6,7 @@ import { render, cleanup } from '@testing-library/react';
 import { saveActiveSession, loadActiveSession, type WorkoutSession } from '../../../../engines/workout-logger.engine';
 import { WorkoutMiniPult } from '../WorkoutSessionWidgets';
 import { applyWidgetQueue, collectWorkout, pushWorkoutWidget } from '../../../native/widget-sync';
+import { writeRestClock } from '../../../../core/session-clock-store';
 
 function liveSession(exerciseName = 'Жим лёжа', sets = 1): WorkoutSession {
   return {
@@ -107,6 +108,68 @@ describe('пульт: прогресс по плану, а не по сдела�
     expect(pult.textContent).not.toContain('Тренировки пока нет');
     expect(pult.textContent).not.toContain('0/0');
     expect(pult.querySelector('[data-act="pult-start"]')).not.toBeNull();
+    unmount();
+  });
+});
+
+describe('in-app виджеты — отдых «Секундомер»', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    cleanup();
+  });
+
+  it('пульт показывает секундомер из rest-clock: без ±15, кнопка «Стоп»', () => {
+    saveActiveSession(liveSession('Жим лёжа', 1));
+    writeRestClock({
+      sessionId: 'sess_widget',
+      endAt: 0,
+      totalSec: 0,
+      pausedSec: 0,
+      timerExIdx: 0,
+      restAddSec: 0,
+      running: true,
+      date: '2026-11-23',
+      sourceKind: 'plan',
+      sourceLabel: 'План · 90 с',
+      timerMode: 'stopwatch',
+      countUpStartedAt: Date.now() - 5000,
+    });
+    const { container, unmount } = render(<WorkoutMiniPult />);
+    const strip = container.querySelector('[data-widget-rest]') as HTMLElement | null;
+    expect(strip).not.toBeNull();
+    expect(strip?.getAttribute('data-rest-mode')).toBe('stopwatch');
+    expect(strip?.getAttribute('data-widget-rest')).toBe('running');
+    expect(strip?.textContent).toContain('Секундомер');
+    expect(strip?.textContent).toContain('Стоп');
+    expect(strip?.textContent).not.toContain('Пропустить');
+    expect(strip?.querySelector('[data-act="pult-rest-minus"]')).toBeNull();
+    expect(strip?.querySelector('[data-act="pult-rest-plus"]')).toBeNull();
+    unmount();
+  });
+
+  it('пауза секундомера в первую секунду (0 с) видна как paused, а не исчезает', () => {
+    saveActiveSession(liveSession('Жим лёжа', 1));
+    writeRestClock({
+      sessionId: 'sess_widget',
+      endAt: 0,
+      totalSec: 0,
+      pausedSec: 0,
+      timerExIdx: 0,
+      restAddSec: 0,
+      running: false,
+      date: '2026-11-23',
+      sourceKind: 'plan',
+      sourceLabel: 'План · 90 с',
+      timerMode: 'stopwatch',
+      countUpStartedAt: Date.now() - 500,
+    });
+    const { container, unmount } = render(<WorkoutMiniPult />);
+    const strip = container.querySelector('[data-widget-rest]') as HTMLElement | null;
+    expect(strip).not.toBeNull();
+    expect(strip?.getAttribute('data-widget-rest')).toBe('paused');
+    expect(strip?.getAttribute('data-rest-mode')).toBe('stopwatch');
+    expect(strip?.textContent).toContain('Секундомер');
+    expect(strip?.textContent).toContain('00:00');
     unmount();
   });
 });

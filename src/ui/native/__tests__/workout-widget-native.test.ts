@@ -133,7 +133,7 @@ describe('bodyweight 0 с виджета', () => {
   const provider = read('WorkoutWidgetProvider.java');
 
   it('снапшот bodyweight доезжает до редактора как EXTRA_BODYWEIGHT', () => {
-    expect(service).toContain('WorkoutWidgetProvider.putBodyweightExtra(setIntent, ex)');
+    expect(service).toContain('WorkoutWidgetProvider.putBodyweightExtra(editFill, ex)');
     expect(provider).toContain('exercise.optBoolean("bodyweight", false)');
     expect(provider).toContain('WidgetQuickAddActivity.EXTRA_BODYWEIGHT');
     expect(quickAdd).toContain('public static final String EXTRA_BODYWEIGHT');
@@ -173,19 +173,39 @@ describe('deep link строки «Проведения»: день плана �
     expect(store).toContain('KEY_LAUNCH_EXERCISE = "launch_exercise"');
   });
 
-  it('тап по строке — ACTION_OPEN с target/dayIndex/exercise и уникальным data', () => {
-    const rowIntent = between(service, 'Intent rowIntent', 'Intent setIntent');
-    expect(rowIntent).toContain('new Intent(ctx, MainActivity.class)');
-    expect(rowIntent).toContain('WidgetStore.ACTION_OPEN');
-    expect(rowIntent).toContain('WidgetStore.EXTRA_TARGET, WidgetStore.TARGET_TRAINING_RUN');
-    expect(rowIntent).toContain('WidgetStore.EXTRA_DAY_INDEX, dayIndex');
-    expect(rowIntent).toContain('WidgetStore.EXTRA_EXERCISE, name');
-    expect(rowIntent).toContain('he://wo-row/');
-    expect(rowIntent).toContain('setData(');
+  it('клики строк идут через fill-in шаблон ListView, а не прямой PendingIntent в ViewService', () => {
+    const provider = read('WorkoutWidgetProvider.java');
+    const receiver = read('WorkoutActionReceiver.java');
+    const template = between(provider, 'Intent itemTemplate', 'v.setEmptyView');
+    expect(template).toContain('ACTION_ITEM_CLICK');
+    expect(template).toContain('setPendingIntentTemplate(R.id.w_wo_list, itemPi)');
+    expect(template).toContain('FLAG_MUTABLE');
 
-    // «＋» открывает редактор подхода и не притворяется deep link'ом строки.
-    const setIntent = between(service, 'Intent setIntent', 'return v;');
-    expect(setIntent).not.toContain('EXTRA_DAY_INDEX');
+    const rowFill = between(service, 'Intent rowFill', 'Intent editFill');
+    expect(rowFill).toContain('EXTRA_ITEM_KIND, "open"');
+    expect(rowFill).toContain('WidgetStore.EXTRA_DAY_INDEX, dayIndex');
+    expect(rowFill).toContain('WidgetStore.EXTRA_EXERCISE, name');
+    expect(rowFill).toContain('setOnClickFillInIntent(R.id.w_wo_item_root, rowFill)');
+
+    // «✓» и «✎» — отдельные fill-in действия; редактор не несёт day_index.
+    const editFill = between(service, 'Intent editFill', 'Intent addFill');
+    expect(editFill).not.toContain('EXTRA_DAY_INDEX');
+    expect(editFill).toContain('EXTRA_ITEM_KIND, "edit"');
+    const addFill = between(service, 'Intent addFill', 'return v;');
+    expect(addFill).toContain('EXTRA_ITEM_KIND, "add"');
+    expect(addFill).toContain('WorkoutActionReceiver.EXTRA_EXERCISE, target.exerciseName');
+    expect(addFill).not.toContain('EXTRA_DAY_INDEX');
+
+    // Приёмник turn-а: open открывает MainActivity с target/dayIndex/exercise,
+    // add пишет подход, edit запускает WidgetQuickAddActivity.
+    const handleItem = between(receiver, 'private static void handleItemClick', 'private static void handleSetAdd');
+    expect(handleItem).toContain('new Intent(context, MainActivity.class)');
+    expect(handleItem).toContain('WidgetStore.ACTION_OPEN');
+    expect(handleItem).toContain('WidgetStore.EXTRA_TARGET, WidgetStore.TARGET_TRAINING_RUN');
+    expect(handleItem).toContain('WidgetStore.EXTRA_DAY_INDEX');
+    expect(handleItem).toContain('WidgetStore.EXTRA_EXERCISE');
+    expect(handleItem).toContain('he://wo-row-open/');
+    expect(handleItem).toContain('WidgetQuickAddActivity.class');
   });
 
   it('MainActivity сохраняет launch_day_index/launch_exercise как one-shot', () => {
@@ -460,14 +480,15 @@ describe('отказ записи в очередь не выглядит усп
     expectEnqueueChecked(quickAdd, 'this');
     // Пять путей: еда, правка порции, вода, задача, заметка.
     expect(quickAdd.match(/WidgetStore\.enqueue\(this, item\) < 0/g)?.length).toBe(5);
-    expect(quickAdd).toContain('Не удалось сохранить: очередь переполнена');
+    expect(quickAdd).toContain('getString(R.string.nut_qa_toast_queue_full)');
   });
 
   it('провайдеры календаря/питания/воды проверяют enqueue с Context', () => {
     for (const file of providers) {
       const src = read(file);
       expectEnqueueChecked(src, 'context');
-      expect(src).toContain('Toast.makeText(context, "Не удалось');
+      // Тост отказа может брать строку из ресурсов (локализация) — важно, что он есть.
+      expect(src).toMatch(/Toast\.makeText\(context, (?:context\.getString\(R\.string\.\w+\)|"Не удалось)/);
       // Ни одного «голого» enqueue: результат обязан попасть в условие.
       expect(src).not.toMatch(/^\s*WidgetStore\.enqueue\(context, item\);/m);
     }
@@ -505,5 +526,169 @@ describe('переполнение очередей — явный отказ', 
     expect(food).toContain('return pushToQueue(ctx, KEY_QUEUE, item);');
     const workout = between(store, 'public static int enqueueWorkout', 'public static JSONArray drainWorkoutQueue');
     expect(workout).toContain('return pushToQueue(ctx, KEY_WORKOUT_QUEUE, item, 200);');
+  });
+});
+
+describe('отдых «Секундомер» (countUp): контракт workout_json.rest', () => {
+  const snapshot = read('WorkoutSnapshot.java');
+  const restClass = between(snapshot, 'static final class RestInfo', 'static final class CurrentInfo');
+  const restParse = between(snapshot, 'static RestInfo rest(JSONObject d)', 'static CurrentInfo current(JSONObject d)');
+
+  it('RestInfo парсит countUp/countUpStartedAtMs/elapsedSec с clamp', () => {
+    expect(restClass).toContain('boolean countUp;');
+    expect(restClass).toContain('long countUpStartedAtMs;');
+    expect(restClass).toContain('int elapsedSec;');
+    expect(restParse).toContain('r.countUp = o.optBoolean("countUp", false);');
+    expect(restParse).toContain('r.countUpStartedAtMs = Math.max(0L, o.optLong("countUpStartedAtMs", 0L));');
+    expect(restParse).toContain('r.elapsedSec = clamp(o.optInt("elapsedSec", 0), 0, 86400);');
+  });
+
+  it('isRunning/isActive/remainingSec учитывают countUp, не ломая timer', () => {
+    const running = between(restClass, 'boolean isRunning(long nowWall)', '/** Идёт ли отдых');
+    expect(running).toContain('active && running && (countUp || endAtMs > nowWall)');
+
+    const active = between(restClass, 'boolean isActive(long nowWall)', 'int remainingSec(long nowWall)');
+    expect(active).toContain('if (countUp) return true;');
+    // Прежняя timer-ветка на месте.
+    expect(active).toContain('if (endAtMs > 0) return endAtMs > nowWall;');
+    expect(active).toContain('return remainingSec(nowWall) > 0 || endAtMs > nowWall;');
+
+    const rem = between(restClass, 'int remainingSec(long nowWall)', 'long remainingMs(long nowWall)');
+    expect(rem).toContain('if (countUp) return 0;');
+    expect(rem).toContain('Math.ceil(Math.max(0L, endAtMs - nowWall) / 1000.0)');
+  });
+
+  it('elapsedAt/elapsedMs считают секундомер вверх и возвращают 0 для таймера', () => {
+    const elapsedAt = between(restClass, 'int elapsedAt(long nowWall)', 'long elapsedMs(long nowWall)');
+    expect(elapsedAt).toContain('if (!countUp) return 0;');
+    expect(elapsedAt).toContain('running && countUpStartedAtMs > 0');
+    expect(elapsedAt).toContain('nowWall - countUpStartedAtMs');
+    expect(elapsedAt).toContain('return clamp(elapsedSec, 0, 86400);');
+    expect(restClass).toContain('return elapsedAt(nowWall) * 1000L;');
+  });
+
+  it('плитка Quick Settings тоже показывает секундомер, а не «Отдых 00:00»', () => {
+    const tile = between(snapshot, 'public static String tileSubtitle', 'static String stripDayPrefix');
+    expect(tile).toContain('"Секундомер " + formatClock(rest.elapsedAt(now))');
+    expect(tile).toContain('"Отдых " + formatClock(rest.remainingSec(now))');
+  });
+
+  it('виджет «Быстрый сет» показывает секундомер/паузу, а не «Отдых 00:00»', () => {
+    const quick = read('QuickSetWidgetProvider.java');
+    expect(quick).toContain('String restTxt = rest.countUp');
+    expect(quick).toContain('"Секундомер " + WorkoutSnapshot.formatClock(rest.elapsedAt(nowWall))');
+    expect(quick).toContain('"Отдых " + WorkoutSnapshot.formatClock(rest.remainingSec(nowWall))');
+    expect(quick).toContain('if (!rest.isRunning(nowWall)) restTxt += " · пауза";');
+  });
+});
+
+describe('live-уведомление: отдых «Секундомер»', () => {
+  const notif = read('WorkoutLiveNotification.java');
+  const postLive = between(notif, 'private static boolean postLive', 'private static void addRestActions');
+  const restActions = between(notif, 'private static void addRestActions', 'private static void addSetAction');
+  // Ветка countUp целиком (внутри неё есть свой if/else для running/paused).
+  const countUpStart = postLive.indexOf('if (rest.countUp) {');
+  const timerStart = postLive.indexOf('title = (restRunning ? "Отдых "', countUpStart);
+  expect(countUpStart).toBeGreaterThanOrEqual(0);
+  expect(timerStart).toBeGreaterThan(countUpStart);
+  const countUpBranch = postLive.slice(countUpStart, timerStart);
+
+  it('заголовок, критичный текст и Chronometer вверх; без ложного прогресса', () => {
+    expect(countUpBranch).toContain('"Секундомер"');
+    expect(countUpBranch).toContain('"Секундомер на паузе " + WorkoutSnapshot.formatClock(elapsed)');
+    expect(countUpBranch).toContain('progressMax = 1;');
+    expect(countUpBranch).toContain('progressVal = 0;');
+    expect(countUpBranch).toContain('criticalText = WorkoutSnapshot.formatClock(elapsed);');
+    expect(countUpBranch).toContain('usesChronometer = true;');
+    expect(countUpBranch).toContain('countDown = false;');
+    expect(countUpBranch).toContain('showWhen = true;');
+    expect(countUpBranch).toContain('rest.countUpStartedAtMs > 0');
+    expect(countUpBranch).toContain('nowWall - elapsed * 1000L');
+    expect(countUpBranch).toContain('usesChronometer = false;');
+    expect(countUpBranch).toContain('showWhen = false;');
+    expect(countUpBranch).toContain('when = nowWall;');
+    // detail общий с таймером: упражнение · подход · далее.
+    expect(postLive).toContain('WorkoutSnapshot.joinNonEmpty(" · ", exName, setPart, nextPart)');
+  });
+
+  it('timer-ветка сохраняет обратный отсчёт, прогресс и when=endAt', () => {
+    expect(postLive).toContain('title = (restRunning ? "Отдых " : "Отдых на паузе ")');
+    expect(postLive).toContain('countDown = true;');
+    expect(postLive).toContain('WorkoutSnapshot.clamp(rest.elapsedSec(nowWall), 0, progressMax)');
+    expect(postLive).toContain('when = endAt;');
+  });
+
+  it('addRestActions: countUp — только «Стоп» (rest_skip), timer — −15/+15/Пропустить', () => {
+    expect(notif).toContain('addRestActions(ctx, b, rest);');
+    expect(restActions).toContain('boolean countUp = rest != null && rest.countUp;');
+    const minusPlus = between(restActions, 'if (!countUp) {', 'Intent skip =');
+    expect(minusPlus).toContain('"he://wo-act/rest-minus"');
+    expect(minusPlus).toContain('REQ_REST_MINUS');
+    expect(minusPlus).toContain('"−15"');
+    expect(minusPlus).toContain('"he://wo-act/rest-plus"');
+    expect(minusPlus).toContain('REQ_REST_PLUS');
+    expect(minusPlus).toContain('"+15"');
+    expect(restActions).toContain('WorkoutActionReceiver.ACTION_REST_SKIP, "he://wo-act/rest-skip"');
+    expect(restActions).toContain('countUp ? "Стоп" : "Пропустить"');
+    expect(restActions).toContain('REQ_REST_SKIP');
+    // Request code'ы действий отдыха уникальны.
+    const codes = [...notif.matchAll(/REQ_REST_(?:MINUS|PLUS|SKIP) = (\d+)/g)].map((m) => m[1]);
+    expect(codes).toHaveLength(3);
+    expect(new Set(codes).size).toBe(3);
+  });
+});
+
+describe('виджет «Проведение»: отдых «Секундомер»', () => {
+  const provider = read('WorkoutWidgetProvider.java');
+  const bindRest = between(provider, 'private static boolean bindRestBox(', 'private static void bindUndo');
+
+  it('подпись и значение: «Секундомер», пауза, elapsedAt', () => {
+    expect(bindRest).toContain('boolean countUp = rest.countUp;');
+    expect(bindRest).toContain('int shownSec = countUp ? rest.elapsedAt(nowWall) : rest.remainingSec(nowWall);');
+    expect(bindRest).toContain('label = rest.sourceLabel.isEmpty() ? "Секундомер" : rest.sourceLabel;');
+    expect(bindRest).toContain('label = rest.sourceLabel.isEmpty() ? "Отдых" : ("Отдых · " + rest.sourceLabel);');
+    expect(bindRest).toContain('if (!running) label = label + " · пауза";');
+  });
+
+  it('running countUp — Chronometer вверх; пауза/фолбэк — статичный formatClock', () => {
+    expect(bindRest).toContain('SystemClock.elapsedRealtime() - rest.elapsedMs(nowWall)');
+    expect(bindRest).toContain('SystemClock.elapsedRealtime() + rest.remainingMs(nowWall)');
+    expect(bindRest).toContain('v.setChronometerCountDown(chronoId, !countUp);');
+    expect(bindRest).toContain('v.setChronometer(chronoId, base, null, true);');
+    expect(bindRest).toContain('WorkoutSnapshot.formatClock(shownSec)');
+  });
+
+  it('±15 скрыты в countUp, «Стоп» вместо «Пропустить»; timer возвращает VISIBLE', () => {
+    expect(bindRest).toContain('if (minusId != 0) v.setViewVisibility(minusId, View.GONE);');
+    expect(bindRest).toContain('if (plusId != 0) v.setViewVisibility(plusId, View.GONE);');
+    expect(bindRest).toContain('v.setViewVisibility(minusId, View.VISIBLE);');
+    expect(bindRest).toContain('v.setViewVisibility(plusId, View.VISIBLE);');
+    expect(bindRest).toContain('v.setViewVisibility(skipId, View.VISIBLE);');
+    expect(bindRest).toContain('v.setTextViewText(skipId, countUp ? "Стоп" : "Пропустить");');
+    expect(bindRest).toContain('WorkoutActionReceiver.ACTION_REST_SKIP');
+  });
+
+  it('a11y всех четырёх layout-ов: «секундомер» для countUp, «отдых» для timer', () => {
+    const countUpA11y =
+      provider.match(/", секундомер " \+ WorkoutSnapshot\.formatClock\(rest\.elapsedAt\(nowWall\)\)/g) ?? [];
+    const timerA11y =
+      provider.match(/", отдых " \+ WorkoutSnapshot\.formatClock\(rest\.remainingSec\(nowWall\)\)/g) ?? [];
+    expect(countUpA11y).toHaveLength(4);
+    expect(timerA11y).toHaveLength(4);
+  });
+});
+
+describe('WorkoutActions: ±15 не трогает секундомер', () => {
+  const actions = read('WorkoutActions.java');
+  const restAdd = between(actions, 'static boolean enqueueRestAdd', 'static boolean enqueueRestSkip');
+
+  it('enqueueRestAdd сразу возвращает false для countUp', () => {
+    const guard = restAdd.indexOf('if (restInfo.countUp) return false;');
+    expect(guard).toBeGreaterThanOrEqual(0);
+    expect(restAdd.indexOf('if (!restInfo.isActive(now)) return false;')).toBeGreaterThan(guard);
+    expect(restAdd.indexOf('WidgetStore.enqueueWorkout(ctx, item)')).toBeGreaterThan(guard);
+    // Timer-путь не тронут.
+    expect(restAdd).toContain('rest.put("totalSec", total);');
+    expect(restAdd).toContain('rest.put("endAtMs", endAt);');
   });
 });

@@ -46,6 +46,13 @@ public final class WidgetStore {
     /** One-shot метаданные тапа по строке «Проведения»: день плана и упражнение. */
     public static final String KEY_LAUNCH_DAY_INDEX = "launch_day_index";
     public static final String KEY_LAUNCH_EXERCISE = "launch_exercise";
+    /** Share-target «Поделиться в Health Engine»: текст карточки товара (≤4000 символов). */
+    public static final String KEY_FOOD_SHARE_TEXT = "food_share_text";
+    /** Скриншот карточки (Base64, NO_WRAP) и его MIME. */
+    public static final String KEY_FOOD_SHARE_IMAGE = "food_share_image";
+    public static final String KEY_FOOD_SHARE_IMAGE_MIME = "food_share_image_mime";
+    /** Когда пришёл share (мс epoch); 0 — данных нет. */
+    public static final String KEY_FOOD_SHARE_AT = "food_share_at";
     /** Прозрачность фона виджетов в процентах: 100 / 85 / 70 / 50. */
     public static final String KEY_OPACITY = "widget_opacity";
 
@@ -65,6 +72,10 @@ public final class WidgetStore {
      * Ограничен последней неделей: снапшот несёт только 7 дней.
      */
     public static final String KEY_NUT_DAY_PREFIX = "nutrition_dayoffset_";
+    /** Умные чипы (обычные приёмы/как вчера) per-widget: по умолчанию включены. */
+    public static final String KEY_NUT_SMART_PREFIX = "nutrition_smart_chips_";
+    /** Показывать блок воды в полном виджете per-widget: по умолчанию да. */
+    public static final String KEY_NUT_WATER_PREFIX = "nutrition_show_water_";
 
     /** Intent action: открыть приложение из виджета. */
     public static final String ACTION_OPEN = "com.healthengine.app.action.WIDGET_OPEN";
@@ -82,9 +93,12 @@ public final class WidgetStore {
     public static final String TARGET_TRAINING_QUICK = "training_quick";
     public static final String TARGET_NUTRITION = "nutrition";
     /** Питание + сразу открыть сканер штрихкода. */
+    public static final String TARGET_NUTRITION_ADD = "nutrition_add";
     public static final String TARGET_NUTRITION_SCAN = "nutrition_scan";
     /** Питание + сразу открыть камеру для распознавания этикетки/блюда. */
     public static final String TARGET_NUTRITION_PHOTO = "nutrition_photo";
+    /** Питание + импорт карточки товара из системного «Поделиться» (текст/скриншот). */
+    public static final String TARGET_NUTRITION_CARD_IMPORT = "nutrition_card_import";
     public static final String TARGET_SUPPORT = "support";
     public static final String TARGET_CALENDAR = "calendar";
     public static final String TARGET_NOTES = "notes";
@@ -308,6 +322,51 @@ public final class WidgetStore {
         prefs(ctx).edit().remove(KEY_LAUNCH_DAY_INDEX).remove(KEY_LAUNCH_EXERCISE).apply();
     }
 
+    // ---- Share-target карточки товара (системное «Поделиться в Health Engine») ----
+
+    /** Сохранить share-карточку: текст и/или скриншот (Base64, NO_WRAP) с MIME. */
+    public static void putFoodCardShare(Context ctx, String text, String imageBase64, String mime) {
+        SharedPreferences.Editor e = prefs(ctx).edit();
+        if (text != null && !text.isEmpty()) e.putString(KEY_FOOD_SHARE_TEXT, text);
+        else e.remove(KEY_FOOD_SHARE_TEXT);
+        if (imageBase64 != null && !imageBase64.isEmpty()) {
+            e.putString(KEY_FOOD_SHARE_IMAGE, imageBase64);
+            e.putString(KEY_FOOD_SHARE_IMAGE_MIME, mime == null ? "" : mime);
+        } else {
+            e.remove(KEY_FOOD_SHARE_IMAGE);
+            e.remove(KEY_FOOD_SHARE_IMAGE_MIME);
+        }
+        e.putLong(KEY_FOOD_SHARE_AT, System.currentTimeMillis());
+        // commit(): JS заберёт share сразу после старта MainActivity — не теряем при kill.
+        e.commit();
+    }
+
+    public static String getFoodCardShareText(Context ctx) {
+        return prefs(ctx).getString(KEY_FOOD_SHARE_TEXT, "");
+    }
+
+    public static String getFoodCardShareImage(Context ctx) {
+        return prefs(ctx).getString(KEY_FOOD_SHARE_IMAGE, "");
+    }
+
+    public static String getFoodCardShareImageMime(Context ctx) {
+        return prefs(ctx).getString(KEY_FOOD_SHARE_IMAGE_MIME, "");
+    }
+
+    public static long getFoodCardShareAt(Context ctx) {
+        return prefs(ctx).getLong(KEY_FOOD_SHARE_AT, 0L);
+    }
+
+    /** Очистить share-карточку: JS читает её одноразово через WidgetBridge. */
+    public static void clearFoodCardShare(Context ctx) {
+        prefs(ctx).edit()
+                .remove(KEY_FOOD_SHARE_TEXT)
+                .remove(KEY_FOOD_SHARE_IMAGE)
+                .remove(KEY_FOOD_SHARE_IMAGE_MIME)
+                .remove(KEY_FOOD_SHARE_AT)
+                .commit();
+    }
+
     // ---- Calendar widget view state ----
 
     public static String getCalendarMode(Context ctx, int widgetId) {
@@ -376,6 +435,22 @@ public final class WidgetStore {
         prefs(ctx).edit().putInt(KEY_NUT_DAY_PREFIX + widgetId, Math.max(-6, Math.min(0, offset))).apply();
     }
 
+    public static boolean getNutritionSmartChips(Context ctx, int widgetId) {
+        return prefs(ctx).getBoolean(KEY_NUT_SMART_PREFIX + widgetId, true);
+    }
+
+    public static void setNutritionSmartChips(Context ctx, int widgetId, boolean enabled) {
+        prefs(ctx).edit().putBoolean(KEY_NUT_SMART_PREFIX + widgetId, enabled).apply();
+    }
+
+    public static boolean getNutritionWaterVisible(Context ctx, int widgetId) {
+        return prefs(ctx).getBoolean(KEY_NUT_WATER_PREFIX + widgetId, true);
+    }
+
+    public static void setNutritionWaterVisible(Context ctx, int widgetId, boolean visible) {
+        prefs(ctx).edit().putBoolean(KEY_NUT_WATER_PREFIX + widgetId, visible).apply();
+    }
+
     /** Метрика половины двойного виджета: kcal / protein / fat / carbs / water. */
     public static String getPanelMetric(Context ctx, int widgetId, int part) {
         String def = part == 2 ? "protein" : "kcal";
@@ -415,7 +490,9 @@ public final class WidgetStore {
     public static void clearNutritionState(Context ctx, int widgetId) {
         SharedPreferences.Editor e = prefs(ctx).edit()
                 .remove(KEY_NUT_PERIOD_PREFIX + widgetId)
-                .remove(KEY_NUT_DAY_PREFIX + widgetId);
+                .remove(KEY_NUT_DAY_PREFIX + widgetId)
+                .remove(KEY_NUT_SMART_PREFIX + widgetId)
+                .remove(KEY_NUT_WATER_PREFIX + widgetId);
         for (int part = 1; part <= 2; part++) {
             e.remove(KEY_NP_METRIC_PREFIX + widgetId + "_" + part);
             e.remove(KEY_NP_PERIOD_PREFIX + widgetId + "_" + part);

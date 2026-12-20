@@ -18,8 +18,10 @@ export type WidgetTarget =
   | 'training_run'
   | 'training_quick'
   | 'nutrition'
+  | 'nutrition_add'
   | 'nutrition_scan'
   | 'nutrition_photo'
+  | 'nutrition_card_import'
   | 'support'
   | 'calendar'
   | 'notes'
@@ -39,7 +41,14 @@ export interface QueuedItem {
     | 'note_add'
     | 'set_add'
     | 'workout_start'
-    | 'workout_finish';
+    | 'workout_finish'
+    /** Отдых с виджета/уведомления: изменение на deltaSec (±15) / пропуск. */
+    | 'rest_add'
+    | 'rest_skip'
+    /** Отмена последнего подхода, записанного с виджета/уведомления. */
+    | 'set_undo'
+    /** Пауза/продолжение тренировки с уведомления. */
+    | 'workout_pause';
   ml?: number;
   name?: string;
   kcal?: number;
@@ -55,6 +64,9 @@ export interface QueuedItem {
    * «полезность» такой записи не узнавали.
    */
   foodId?: string;
+  /** Для type='food': явный источник/состояние записи (если прислала нативная сторона). */
+  source?: string;
+  foodState?: string;
   /** Для type='food_remove' и type='food_qty': позиция внутри приёма. */
   index?: number;
   /** Для type='food_remove' («✕» на виджете) и type='task_add': ISO-дата дня. */
@@ -81,6 +93,16 @@ export interface QueuedItem {
    */
   bodyweight?: boolean;
   notes?: string;
+  /** Для type='set_add': тип подхода (warmup/work/drop/failure) и сторона L/R. */
+  setType?: string;
+  side?: string;
+  /** Для type='rest_add': сдвиг отдыха в секундах (может быть отрицательным). */
+  deltaSec?: number;
+  /** Для type='workout_pause': целевое состояние паузы. */
+  paused?: boolean;
+  /** Для type='set_undo': какой подход отменять (если нет queueId). */
+  queueId?: string;
+  setNumber?: number;
   /** Для type='task': id задачи и её новое состояние «сделано». */
   id?: string;
   done?: boolean;
@@ -195,6 +217,12 @@ export interface NutritionQuickFood {
   foodId?: string;
   /** true — из избранного (⭐), false — из недавних записей. */
   fav?: boolean;
+  /**
+   * Группа умного чипа: usual (обычный приём), repeat (как вчера),
+   * favorite (избранное на приём), recent (недавнее), plan (из плана).
+   * Для usual/repeat `meal` задан явно — тап пишет в тот же приём.
+   */
+  group?: 'usual' | 'repeat' | 'favorite' | 'recent' | 'plan';
 }
 
 /**
@@ -202,6 +230,10 @@ export interface NutritionQuickFood {
  * остаток калорий, Б/Ж/У и вода — факт и цель.
  */
 export interface NutritionWidgetSnapshot {
+  /** Версия контракта снапшота: 2 — добавлены updatedAt и quickGroups. */
+  v?: number;
+  /** Когда снапшот собран (мс) — виджет показывает «обновлено HH:MM». */
+  updatedAt?: number;
   kcal: number;
   targetKcal: number;
   protein: number;
@@ -223,8 +255,14 @@ export interface NutritionWidgetSnapshot {
    * листает дату «‹ ›», не открывая приложение, и берёт итоги/позиции отсюда.
    */
   days?: Record<string, NutritionDaySnapshot>;
-  /** Чипы быстрого добавления: избранное и недавние блюда. */
+  /** Чипы быстрого добавления: избранное и недавние блюда (legacy-порядок). */
   quick?: NutritionQuickFood[];
+  /**
+   * Умные чипы (v2): обычные приёмы, «как вчера», избранное на текущий приём,
+   * недавние. Виджет показывает их вместо/в дополнение к `quick`; старые
+   * снапшоты без поля продолжают работать через `quick`.
+   */
+  quickGroups?: NutritionQuickFood[];
   /**
    * Приёмы пищи дневника: пресеты и свои (`he_custom_meals`). Нативный
    * редактор еды строит по ним чипы — иначе выбор ограничен четырьмя
@@ -330,6 +368,72 @@ export interface WorkoutWidgetExercise {
    * по этому флагу разрешает вес 0, не считая его ошибкой ввода.
    */
   bodyweight?: boolean;
+  /** Последний фактический подход (для строки «80×8 → 82.5×8»). */
+  lastSet?: { weight: number; reps: number; rir: number | null; setType?: string } | null;
+  /**
+   * Следующая цель для one-tap «✓»: незаписанный плановый подход, либо повтор
+   * последнего факта (extra=true), когда план исчерпан.
+   */
+  nextSet?: {
+    weight: number;
+    reps: number;
+    rir: number | null;
+    setNumber: number;
+    total: number;
+    extra?: boolean;
+    setType?: string;
+  } | null;
+  /** Текущее (первое незавершённое) упражнение — подсветка строки. */
+  isNext?: boolean;
+  /** Сколько внеплановых подходов уже записано сверх плана. */
+  extra?: number;
+}
+
+/** Состояние отдыха живой сессии для виджета/уведомления. */
+export interface WorkoutWidgetRest {
+  active: boolean;
+  running: boolean;
+  /** Абсолютный конец отсчёта (ms epoch): нативный Chronometer считает сам. */
+  endAtMs: number;
+  totalSec: number;
+  remainingSec: number;
+  pausedSec?: number;
+  /** Режим секундомера: отдых считается вверх, endAtMs=0. */
+  countUp?: boolean;
+  /** Момент старта секундомера (ms epoch) для системного Chronometer. */
+  countUpStartedAtMs?: number;
+  /** Прошедшие секунды секундомера (для паузы/фолбэка). */
+  elapsedSec?: number;
+  source?: 'plan' | 'preset' | 'custom' | 'exercise' | 'rest';
+  sourceLabel?: string;
+  exerciseIndex?: number;
+  exerciseName?: string;
+  nextLabel?: string;
+}
+
+/** Текущий подход/цель для live-уведомления и компактного виджета. */
+export interface WorkoutWidgetCurrent {
+  exerciseIndex: number;
+  exerciseName: string;
+  setNumber: number;
+  setTotal: number;
+  targetWeight: number;
+  targetReps: number;
+  targetRir: number | null;
+  prevWeight?: number;
+  prevReps?: number;
+  prevRir?: number | null;
+  nextExerciseName?: string;
+  weightStep?: number;
+}
+
+export interface WorkoutWidgetLastSet {
+  queueId?: string;
+  exerciseName: string;
+  setNumber: number;
+  weight: number;
+  reps: number;
+  at: number;
 }
 
 /**
@@ -357,6 +461,20 @@ export interface WorkoutWidgetSnapshot {
   /** Названия ВСЕХ дней плана (индекс = день): пикер дня показывает их вместо «День N». */
   dayLabels?: string[];
   exercises: WorkoutWidgetExercise[];
+  /** Отдых живой сессии (для виджета/ongoing-уведомления). */
+  rest?: WorkoutWidgetRest | null;
+  /** Текущий подход и цель (live). */
+  current?: WorkoutWidgetCurrent | null;
+  /** Последний записанный подход (для undo с виджета/уведомления). */
+  lastSet?: WorkoutWidgetLastSet | null;
+  /** Тренировка на паузе. */
+  paused?: boolean;
+  /** Можно отменить последний подход. */
+  canUndo?: boolean;
+  /** Прошедшие секунды сессии (без пауз) — для уведомления. */
+  elapsedSec?: number;
+  /** Шаг веса текущего упражнения из профиля зала. */
+  weightStep?: number;
 }
 
 interface WidgetBridgeNative {
@@ -407,6 +525,8 @@ interface WidgetBridgeNative {
   getTimerState(): Promise<TimerState>;
   /** День/упражнение из строки виджета «Проведение» (опционально — старые сборки). */
   getLaunchTarget(): Promise<{ target: string | null; dayIndex?: number; exercise?: string }>;
+  /** Share-карточка товара из системного «Поделиться» (опционально — старые сборки). */
+  getFoodCardShare(): Promise<{ ok: boolean; text: string; imageBase64: string; mime: string; at: number }>;
   /** Системные настройки уведомлений приложения (Android; опционально — старые сборки). */
   openNotificationSettings(): Promise<{ ok: boolean }>;
   requestPinWidget(o: { kind: string }): Promise<{ requested: boolean; reason?: string }>;
@@ -508,7 +628,11 @@ export function parseQueueItems(raw: string): QueuedItem[] {
           it.type === 'note_add' ||
           it.type === 'set_add' ||
           it.type === 'workout_start' ||
-          it.type === 'workout_finish'),
+          it.type === 'workout_finish' ||
+          it.type === 'rest_add' ||
+          it.type === 'rest_skip' ||
+          it.type === 'set_undo' ||
+          it.type === 'workout_pause'),
     );
   } catch {
     return [];
@@ -725,6 +849,36 @@ function clampQuickFoods(foods?: NutritionQuickFood[]): NutritionQuickFood[] | u
         ...(meal ? { meal } : {}),
         ...(foodId ? { foodId } : {}),
         ...(food.fav ? { fav: true } : {}),
+        ...(food.group ? { group: food.group } : {}),
+      };
+    });
+  return out.length > 0 ? out : undefined;
+}
+
+/** Умные чипы v2: до 12, с группой/приёмом; мусор и пустые имена отбрасываются. */
+function clampQuickGroups(foods?: NutritionQuickFood[]): NutritionQuickFood[] | undefined {
+  if (!Array.isArray(foods)) return undefined;
+  const num = (value: unknown) => Math.max(0, Math.round(Number(value) || 0));
+  const allowed = new Set(['usual', 'repeat', 'favorite', 'recent', 'plan']);
+  const out = foods
+    .filter((food) => food && typeof food.name === 'string' && food.name.trim())
+    .slice(0, 12)
+    .map((food) => {
+      const qty = num(food.qty);
+      const meal = String(food.meal || '').slice(0, 32);
+      const foodId = String(food.foodId || '').slice(0, 64);
+      const group = food.group && allowed.has(food.group) ? food.group : undefined;
+      return {
+        name: String(food.name).slice(0, 28),
+        kcal: num(food.kcal),
+        p: num(food.p),
+        f: num(food.f),
+        c: num(food.c),
+        ...(qty > 0 ? { qty } : {}),
+        ...(meal ? { meal } : {}),
+        ...(foodId ? { foodId } : {}),
+        ...(food.fav ? { fav: true } : {}),
+        ...(group ? { group } : {}),
       };
     });
   return out.length > 0 ? out : undefined;
@@ -751,9 +905,13 @@ function clampMealTypes(meals?: string[]): string[] | undefined {
 export async function syncNutritionWidget(input: NutritionWidgetSnapshot): Promise<boolean> {
   const payload: NutritionWidgetSnapshot = {
     ...input,
+    v: 2,
+    updatedAt:
+      Number.isFinite(Number(input.updatedAt)) && Number(input.updatedAt) > 0 ? Number(input.updatedAt) : Date.now(),
     lastFood: clampLastFood(input.lastFood),
     days: clampNutritionDays(input.days),
     quick: clampQuickFoods(input.quick),
+    quickGroups: clampQuickGroups(input.quickGroups),
     meals: clampMealTypes(input.meals),
     periods: input.periods
       ? {
@@ -778,13 +936,24 @@ export async function syncNutritionWidget(input: NutritionWidgetSnapshot): Promi
 
 /** Продукт каталога для поиска в нативном редакторе еды (на 100 г). */
 export interface NutritionFoodItem {
-  /** id продукта в `FOOD_DB`: по нему дневник узнаёт продукт (избранное, состав). */
+  /** id продукта в `FOOD_DB`/каталоге: по нему дневник узнаёт продукт. */
   id?: string;
   name: string;
   kcal: number;
   p: number;
   f: number;
   c: number;
+  /** Бренд/алиасы: нативный поиск ищет и по ним («Савушкин», «вв», «бомббар»). */
+  brand?: string;
+  aliases?: string[];
+  /** Типовая порция, г (для подстановки в редакторе виджета). */
+  portionG?: number;
+  /** Подпись порции с упаковки («1 шт (45 г)»). */
+  servingLabel?: string;
+  category?: string;
+  source?: string;
+  /** true — проверенный/пользовательский продукт (приоритет в выдаче). */
+  verified?: boolean;
 }
 
 const FB_FOODS_VERSION = 'he_widget_foods_ver';
@@ -810,8 +979,10 @@ export async function pushNutritionFoods(items: NutritionFoodItem[], version: st
 }
 
 /**
- * Версия каталога: длина, края списка и сумма калорий — правка продукта в
- * середине базы тоже меняет отпечаток (одного «первый/последний» мало).
+ * Версия каталога: длина, края списка, сумма калорий и хэш полного
+ * сериализованного каталога — правка макросов, алиасов, порции или источника
+ * в середине базы тоже меняет отпечаток, иначе нативный виджет остался бы со
+ * старым кэшем продуктов (одного id|name|brand|portionG|kcal было мало).
  *
  * Префикс `v2` — в каталоге появились id продуктов: каталог, записанный прошлой
  * версией (без id), надо переслать один раз, иначе записи с виджета так и
@@ -819,8 +990,12 @@ export async function pushNutritionFoods(items: NutritionFoodItem[], version: st
  */
 export function nutritionFoodsVersion(items: NutritionFoodItem[]): string {
   let kcal = 0;
+  let hash = 5381;
   for (const item of items) kcal += Math.max(0, Math.round(Number(item.kcal) || 0));
-  return `v2|${items.length}|${kcal}|${items[0]?.name ?? ''}|${items[items.length - 1]?.name ?? ''}`;
+  const payload = JSON.stringify(items);
+  for (let i = 0; i < payload.length; i++) hash = ((hash * 33) ^ payload.charCodeAt(i)) >>> 0;
+  // Префикс v3 — каталог расширен брендом/алиасами/порцией и RU-слоем.
+  return `v3|${items.length}|${kcal}|${items[0]?.name ?? ''}|${items[items.length - 1]?.name ?? ''}|${hash.toString(36)}`;
 }
 
 export async function syncCalendarWidget(input: CalendarWidgetSnapshot): Promise<boolean> {
@@ -881,7 +1056,125 @@ export async function syncWorkoutWidget(input: WorkoutWidgetSnapshot): Promise<b
       restSec: Math.max(0, Math.round(ex.restSec || 0)),
       // Именно boolean: нативный «＋» разрешает вес 0 только для своего веса.
       bodyweight: ex.bodyweight === true,
+      ...(ex.lastSet
+        ? {
+            lastSet: {
+              weight: Math.max(0, Number(ex.lastSet.weight) || 0),
+              reps: Math.max(0, Math.round(Number(ex.lastSet.reps) || 0)),
+              rir:
+                ex.lastSet.rir === null || ex.lastSet.rir === undefined
+                  ? null
+                  : Math.max(0, Math.min(10, Math.round(Number(ex.lastSet.rir)))),
+              ...(ex.lastSet.setType ? { setType: String(ex.lastSet.setType).slice(0, 12) } : {}),
+            },
+          }
+        : {}),
+      ...(ex.nextSet
+        ? {
+            nextSet: {
+              weight: Math.max(0, Number(ex.nextSet.weight) || 0),
+              reps: Math.max(0, Math.round(Number(ex.nextSet.reps) || 0)),
+              rir:
+                ex.nextSet.rir === null || ex.nextSet.rir === undefined
+                  ? null
+                  : Math.max(0, Math.min(10, Math.round(Number(ex.nextSet.rir)))),
+              setNumber: Math.max(1, Math.round(Number(ex.nextSet.setNumber) || 1)),
+              total: Math.max(1, Math.round(Number(ex.nextSet.total) || 1)),
+              ...(ex.nextSet.extra ? { extra: true } : {}),
+              ...(ex.nextSet.setType ? { setType: String(ex.nextSet.setType).slice(0, 12) } : {}),
+            },
+          }
+        : {}),
+      ...(ex.isNext ? { isNext: true } : {}),
+      ...(Number(ex.extra) > 0 ? { extra: Math.max(0, Math.round(Number(ex.extra) || 0)) } : {}),
     })),
+    ...(input.rest
+      ? {
+          rest: {
+            active: input.rest.active === true,
+            running: input.rest.running === true,
+            endAtMs: Math.max(0, Math.round(Number(input.rest.endAtMs) || 0)),
+            totalSec: Math.max(0, Math.round(Number(input.rest.totalSec) || 0)),
+            remainingSec: Math.max(0, Math.round(Number(input.rest.remainingSec) || 0)),
+            ...(Number.isFinite(Number(input.rest.pausedSec))
+              ? { pausedSec: Math.max(0, Math.round(Number(input.rest.pausedSec) || 0)) }
+              : {}),
+            ...(input.rest.countUp === true
+              ? {
+                  countUp: true,
+                  ...(Number.isFinite(Number(input.rest.countUpStartedAtMs)) &&
+                  Number(input.rest.countUpStartedAtMs) > 0
+                    ? { countUpStartedAtMs: Math.round(Number(input.rest.countUpStartedAtMs)) }
+                    : {}),
+                  ...(Number.isFinite(Number(input.rest.elapsedSec))
+                    ? { elapsedSec: Math.max(0, Math.round(Number(input.rest.elapsedSec) || 0)) }
+                    : {}),
+                }
+              : {}),
+            source: ['plan', 'preset', 'custom', 'exercise', 'rest'].includes(String(input.rest.source))
+              ? input.rest.source
+              : 'plan',
+            sourceLabel: String(input.rest.sourceLabel ?? '').slice(0, 60),
+            exerciseIndex: Number.isFinite(Number(input.rest.exerciseIndex))
+              ? Math.round(Number(input.rest.exerciseIndex))
+              : -1,
+            exerciseName: String(input.rest.exerciseName ?? '').slice(0, 60),
+            nextLabel: String(input.rest.nextLabel ?? '').slice(0, 80),
+          },
+        }
+      : {}),
+    ...(input.current
+      ? {
+          current: {
+            exerciseIndex: Math.max(0, Math.round(Number(input.current.exerciseIndex) || 0)),
+            exerciseName: String(input.current.exerciseName ?? '').slice(0, 60),
+            setNumber: Math.max(1, Math.round(Number(input.current.setNumber) || 1)),
+            setTotal: Math.max(1, Math.round(Number(input.current.setTotal) || 1)),
+            targetWeight: Math.max(0, Number(input.current.targetWeight) || 0),
+            targetReps: Math.max(0, Math.round(Number(input.current.targetReps) || 0)),
+            targetRir:
+              input.current.targetRir === null || input.current.targetRir === undefined
+                ? null
+                : Math.max(0, Math.min(10, Math.round(Number(input.current.targetRir)))),
+            ...(Number.isFinite(Number(input.current.prevWeight))
+              ? { prevWeight: Math.max(0, Number(input.current.prevWeight)) }
+              : {}),
+            ...(Number.isFinite(Number(input.current.prevReps))
+              ? { prevReps: Math.max(0, Math.round(Number(input.current.prevReps))) }
+              : {}),
+            ...(input.current.prevRir !== undefined
+              ? {
+                  prevRir:
+                    input.current.prevRir === null
+                      ? null
+                      : Math.max(0, Math.min(10, Math.round(Number(input.current.prevRir) || 0))),
+                }
+              : {}),
+            nextExerciseName: String(input.current.nextExerciseName ?? '').slice(0, 60),
+            ...(Number.isFinite(Number(input.current.weightStep))
+              ? { weightStep: Math.max(0.25, Number(input.current.weightStep)) }
+              : {}),
+          },
+        }
+      : {}),
+    ...(input.lastSet
+      ? {
+          lastSet: {
+            ...(input.lastSet.queueId ? { queueId: String(input.lastSet.queueId).slice(0, 64) } : {}),
+            exerciseName: String(input.lastSet.exerciseName ?? '').slice(0, 60),
+            setNumber: Math.max(1, Math.round(Number(input.lastSet.setNumber) || 1)),
+            weight: Math.max(0, Number(input.lastSet.weight) || 0),
+            reps: Math.max(0, Math.round(Number(input.lastSet.reps) || 0)),
+            at: Math.max(0, Math.round(Number(input.lastSet.at) || 0)),
+          },
+        }
+      : {}),
+    ...(input.paused ? { paused: true } : {}),
+    ...(input.canUndo ? { canUndo: true } : {}),
+    ...(Number.isFinite(Number(input.elapsedSec))
+      ? { elapsedSec: Math.max(0, Math.round(Number(input.elapsedSec) || 0)) }
+      : {}),
+    ...(Number.isFinite(Number(input.weightStep)) ? { weightStep: Math.max(0.25, Number(input.weightStep)) } : {}),
   };
   const p = plugin();
   if (p) {
@@ -1122,8 +1415,10 @@ function isWidgetTarget(value: unknown): value is WidgetTarget {
     value === 'training_run' ||
     value === 'training_quick' ||
     value === 'nutrition' ||
+    value === 'nutrition_add' ||
     value === 'nutrition_scan' ||
     value === 'nutrition_photo' ||
+    value === 'nutrition_card_import' ||
     value === 'support' ||
     value === 'calendar' ||
     value === 'notes' ||
@@ -1169,6 +1464,37 @@ export async function consumeWidgetLaunch(): Promise<WidgetLaunch | null> {
 /** One-shot цель из тапа по виджету (совместимый API). null — обычный запуск. */
 export async function consumeWidgetLaunchTarget(): Promise<WidgetTarget | null> {
   return (await consumeWidgetLaunch())?.target ?? null;
+}
+
+/** Share-target Android «Поделиться в Health Engine»: карточка товара (текст или скриншот). */
+export interface FoodCardShare {
+  /** Текст карточки (Ozon/WB/сеть), обрезан нативной стороной до 4000 символов. */
+  text: string;
+  /** Скриншот карточки в Base64 (без переносов строк); пусто — картинки нет. */
+  imageBase64: string;
+  /** MIME скриншота (image/jpeg, image/png…); пусто — не передан. */
+  mime: string;
+}
+
+/**
+ * Забрать one-shot share-карточку, сохранённую нативной Activity «Поделиться
+ * в Health Engine». Нативная сторона очищает префы при чтении, поэтому вызов
+ * одноразовый. Вне APK/на старой сборке/при ошибке — null (не бросает).
+ */
+export async function consumeFoodCardShare(): Promise<FoodCardShare | null> {
+  const p = plugin();
+  if (!p || typeof p.getFoodCardShare !== 'function') return null;
+  try {
+    const r = await p.getFoodCardShare();
+    if (!r || r.ok === false) return null;
+    const text = typeof r.text === 'string' ? r.text : '';
+    const imageBase64 = typeof r.imageBase64 === 'string' ? r.imageBase64 : '';
+    const mime = typeof r.mime === 'string' ? r.mime : '';
+    if (!text.trim() && !imageBase64) return null;
+    return { text, imageBase64, mime };
+  } catch {
+    return null;
+  }
 }
 
 /**
