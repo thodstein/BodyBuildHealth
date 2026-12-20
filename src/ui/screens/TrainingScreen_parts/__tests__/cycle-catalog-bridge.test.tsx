@@ -15,26 +15,29 @@ import { applyToPlanner, clearPlannerApply } from '../planner-bridge';
 const PROPS = { goal: 'strength', level: 'II-KMS', daysPerWeek: 3 };
 
 function seedBridge(kind: string, cycleId: string) {
-  localStorage.setItem(
-    'he_planner_apply',
-    JSON.stringify({ kind, label: 't', data: { cycleId }, ts: Date.now() }),
-  );
+  localStorage.setItem('he_planner_apply', JSON.stringify({ kind, label: 't', data: { cycleId }, ts: Date.now() }));
 }
 
 describe('Мост Библиотека → конструкторы', () => {
   beforeEach(() => {
-    try { localStorage.clear(); } catch { /* ignore */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* ignore */
+    }
     cleanup();
   });
 
   it('арм-карточка отправляет arm_cycle + трек + событие + баннер', () => {
     let detail: unknown = null;
-    const h = (e: Event) => { detail = (e as CustomEvent).detail; };
+    const h = (e: Event) => {
+      detail = (e as CustomEvent).detail;
+    };
     window.addEventListener('planning-track-open', h);
     try {
       render(<CycleCatalog {...PROPS} />);
       fireEvent.click(screen.getByText('Арм'));
-      fireEvent.click(screen.getByText('KTA singles (Kinney/Horne, 6д/нед)'));
+      fireEvent.click(screen.getByText('Синглы KTA (Кинни/Хорн, 6д/нед)'));
       fireEvent.click(screen.getByText('💪 Собрать в арм-конструкторе →'));
       const saved = JSON.parse(localStorage.getItem('he_planner_apply') || 'null');
       expect(saved.kind).toBe('arm_cycle');
@@ -49,7 +52,9 @@ describe('Мост Библиотека → конструкторы', () => {
 
   it('SS-карточка отправляет ss_cycle + трек + событие + баннер', () => {
     let detail: unknown = null;
-    const h = (e: Event) => { detail = (e as CustomEvent).detail; };
+    const h = (e: Event) => {
+      detail = (e as CustomEvent).detail;
+    };
     window.addEventListener('planning-track-open', h);
     try {
       render(<CycleCatalog {...PROPS} />);
@@ -70,7 +75,7 @@ describe('Мост Библиотека → конструкторы', () => {
   it('арм-конструктор подхватывает цикл из моста при монтировании', () => {
     seedBridge('arm_cycle', 'kta_singles');
     const { container } = render(<ArmAutoConstructor />);
-    expect(container.querySelector('[data-arm="msg"]')?.textContent).toContain('KTA singles');
+    expect(container.querySelector('[data-arm="msg"]')?.textContent).toContain('Синглы KTA');
   });
 
   it('арм-конструктор честно ругается на неизвестный id', () => {
@@ -93,18 +98,30 @@ describe('Мост Библиотека → конструкторы', () => {
   });
 
   it('арм-конструктор подхватывает цикл живьём (уже открыт)', () => {
-    try { localStorage.removeItem('he_planner_apply'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem('he_planner_apply');
+    } catch {
+      /* ignore */
+    }
     const { container } = render(<ArmAutoConstructor />);
     expect(container.querySelector('[data-arm="msg"]')).toBeNull();
-    act(() => { applyToPlanner({ kind: 'arm_cycle', label: 'Toproll', data: { cycleId: 'toproll_6' } }); });
+    act(() => {
+      applyToPlanner({ kind: 'arm_cycle', label: 'Toproll', data: { cycleId: 'toproll_6' } });
+    });
     expect(container.querySelector('[data-arm="msg"]')?.textContent).toContain('Toproll 6-week');
     clearPlannerApply();
   });
 
   it('SS-конструктор подхватывает цикл живьём (уже открыт)', () => {
-    try { localStorage.removeItem('he_planner_apply'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem('he_planner_apply');
+    } catch {
+      /* ignore */
+    }
     const { container } = render(<StrengthSportConstructor />);
-    act(() => { applyToPlanner({ kind: 'ss_cycle', label: 'Peak', data: { cycleId: 'ss-sm-peak-4' } }); });
+    act(() => {
+      applyToPlanner({ kind: 'ss_cycle', label: 'Peak', data: { cycleId: 'ss-sm-peak-4' } });
+    });
     expect(localStorage.getItem('he_ss_cycle_v1')).toBe('ss-sm-peak-4');
     expect(container.querySelector('[data-ss="msg"]')?.textContent).toContain('Стронг пик');
     clearPlannerApply();

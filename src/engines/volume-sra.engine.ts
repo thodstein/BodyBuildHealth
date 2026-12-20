@@ -11,6 +11,11 @@
  */
 
 import { getVolumeLandmarks, normMuscle } from './volume-landmarks.engine';
+import type { MuscleVolumeLandmarks } from './volume-landmarks.engine';
+
+/** Резолвер ориентиров MEV/MAV/MRV: по умолчанию — популяционная таблица getVolumeLandmarks.
+ *  ББ-режим может передать manualLandmarksFor (персональная MEV-калибровка). */
+export type VolumeLandmarksResolver = (level: string, muscle: string) => MuscleVolumeLandmarks | null;
 
 /** Базовые SRA-окна (часы): min — лёгкая сессия, max — объём у MRV. */
 export const SRA_BASE_HOURS: Record<string, { min: number; max: number }> = {
@@ -62,9 +67,10 @@ export function sraForMuscle(
   level: string,
   weeklySets: number,
   heavySets: number,
+  landmarksFor: VolumeLandmarksResolver = getVolumeLandmarks,
 ): SraEstimate {
   const base = sraBaseFor(muscle);
-  const lm = getVolumeLandmarks(level, muscle);
+  const lm = landmarksFor(level, muscle);
   const mrv = lm?.mrv || 20;
   const volumeRatio = mrv > 0 ? Math.max(0, weeklySets) / mrv : 0;
   const heavyShare = weeklySets > 0 ? clamp01(heavySets / weeklySets) : 0;

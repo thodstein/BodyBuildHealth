@@ -4,11 +4,14 @@
  * - resolveWorkMax: единый фолбэк рабочих максимумов (профиль → 60), без хардкодов 140/100/160.
  * - buildSyntheticPlWeeks: единый синтез customWeeks из СРЦ-шаблона (был продублирован 4× в CalcQualityTab).
  * - deriveV2InputFromProgram: V2-вход из факта UserProgram (сессии/RIR/имена/делод).
+ *   ББ/hybrid + MEV-калибровка → персональные MEV/MAV/MRV; PL/ARM/COMBAT — популяционные.
  * - История снапшотов he_quality_history_v1 (кап 10) + сравнение A/B.
  * - Экспорт CSV/HTML с XSS-экранированием.
  * - Мост-отправки через planner-bridge (volume/deload/weakpoints).
  */
 import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
+import { loadManualMevCalibration, manualLandmarksFor, usesManualMevCalibration } from '../../../engines/manual-constructor/manual-landmarks';
+import type { MEVCalibration } from '../../../engines/bb/bb-mev-calibration.engine';
 import { deriveLengthShare, deriveShoulderFromNames } from '../../../engines/plan-quality.engine';
 import { detectLift } from '../../../engines/lms/lms-to-pl';
 import type { V2ComposerInput } from '../../../engines/quality-score-v2.engine';
@@ -128,11 +131,16 @@ interface ProgramLike {
   pl?: { customWeeks?: Array<{ week?: number; phase?: string; deload?: boolean; days?: Array<{ exercises?: PLExLike[] }> }> };
 }
 
-/** V2-вход из факта программы. null — нет данных для оценки. */
+/**
+ * V2-вход из факта программы. null — нет данных для оценки.
+ * MEV/MAV/MRV: ББ/hybrid (division !== 'pl') читают MEV-калибровку (calArg ?? localStorage);
+ * PL и не-ББ направления (ARM/COMBAT) — строго популяционная таблица.
+ */
 export function deriveV2InputFromProgram(
   program: ProgramLike | null | undefined,
   division: 'bb' | 'pl',
   level: string,
+  calArg?: MEVCalibration | null,
 ): V2ComposerInput | null {
   if (!program) return null;
   const weeklySets: Record<string, number> = {};
@@ -242,6 +250,9 @@ export function deriveV2InputFromProgram(
   }
 
   if (!Object.keys(weeklySets).length) return null;
+  // MEV-калибровка — только ББ/hybrid (не PL); гейт 1-в-1 с manual-quality.engine.
+  const useCalibration = division !== 'pl' && !!(program.bb || program.hybrid) && usesManualMevCalibration(program);
+  const cal = useCalibration ? (calArg === undefined ? loadManualMevCalibration() : calArg) : null;
   // Средние сеты/нед (мезоцикл может быть длиннее недели)
   for (const k of Object.keys(weeklySets)) weeklySets[k] = Math.round(weeklySets[k] / Math.max(1, weeksTotal));
   const frequency: Record<string, number> = {};
@@ -252,7 +263,7 @@ export function deriveV2InputFromProgram(
   const mav: Record<string, number> = {};
   const mrv: Record<string, number> = {};
   for (const mu of Object.keys(weeklySets)) {
-    const lm = getVolumeLandmarks(level, mu);
+    const lm = useCalibration ? manualLandmarksFor(level, mu, cal) : getVolumeLandmarks(level, mu);
     if (!lm) continue;
     mev[mu] = lm.mev; mav[mu] = lm.mav; mrv[mu] = lm.mrv;
   }

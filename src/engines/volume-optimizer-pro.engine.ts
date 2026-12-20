@@ -20,6 +20,7 @@ import { getVolumeLandmarks, getAllVolumeLandmarks, normLevel, normMuscle, check
 import type { MuscleVolumeLandmarks, TrainingLevel } from './volume-landmarks.engine';
 import { frequencyForVolume, hardSetsCount, mvForMuscle } from './volume-canonical.engine';
 import { sraForMuscle, sraFrequencyCheck } from './volume-sra.engine';
+import type { VolumeLandmarksResolver } from './volume-sra.engine';
 
 /**
  * Е3: глубина делода — доля среза объёма (1 − after/before).
@@ -411,8 +412,9 @@ export function analyzeMuscleVolumePro(
   entries: ProExerciseRow[],
   level: TrainingLevel,
   muscle: string,
+  landmarksFor: VolumeLandmarksResolver = getVolumeLandmarks,
 ): MuscleVolumeProAnaly | null {
-  const lm = getVolumeLandmarks(level, muscle);
+  const lm = landmarksFor(level, muscle);
   if (!lm) return null;
 
   const muscleEntries = entries.filter(e => {
@@ -444,7 +446,7 @@ export function analyzeMuscleVolumePro(
   const avgSFR = sfrCount > 0 ? totalSFR / sfrCount : 0;
 
   // Е2: SRA-модель RP вместо выдуманной формулы sets*4+heavy*8+compound*3
-  const sra = sraForMuscle(muscle, level, currentSets, heavySets);
+  const sra = sraForMuscle(muscle, level, currentSets, heavySets, landmarksFor);
   const recoveryHours = sra.recoveryHours;
   const optimalFreq = currentSets <= lm.mev ? 2 : currentSets <= lm.mav ? 2 : 1.5;
 
@@ -565,11 +567,16 @@ export function computeCNSFatigue(entries: ProExerciseRow[], level?: TrainingLev
 // 5. RECOVERY CAPACITY REPORT
 // ═══════════════════════════════════════════════════════════════════════════
 
-export function computeRecoveryCapacity(entries: ProExerciseRow[], level: TrainingLevel): RecoveryCapacityReport {
+export function computeRecoveryCapacity(
+  entries: ProExerciseRow[],
+  level: TrainingLevel,
+  landmarksFor?: VolumeLandmarksResolver,
+): RecoveryCapacityReport {
   const totalSets = entries.reduce((s, e) => s + e.sets, 0);
   const allLandmarks = getAllVolumeLandmarks(level);
+  const lmOf = (key: string) => (landmarksFor ? landmarksFor(level, key) : null) || allLandmarks[key];
   let totalMRV = 0;
-  for (const lm of Object.values(allLandmarks)) totalMRV += lm.mrv;
+  for (const key of Object.keys(allLandmarks)) totalMRV += (lmOf(key) || { mrv: 20 }).mrv;
 
   const levelMultiplier = level === 'beginner' ? 0.8 : level === 'intermediate' ? 1.0 : level === 'enhanced' ? 1.3 : 1.15;
   const maxRecoverable = Math.round(totalMRV * levelMultiplier * 0.7); // ~70% of total MRV sum
@@ -585,7 +592,7 @@ export function computeRecoveryCapacity(entries: ProExerciseRow[], level: Traini
     muscleSets[m] = (muscleSets[m] || 0) + e.sets;
   });
   for (const [m, sets] of Object.entries(muscleSets)) {
-    const lm = allLandmarks[normalizeMuscleForLM(m)] || { mrv: 20 };
+    const lm = lmOf(normalizeMuscleForLM(m)) || { mrv: 20 };
     localFatigue[m] = Math.round((sets / lm.mrv) * 100);
   }
 
@@ -614,6 +621,7 @@ export function planVolumeProgression(
   entries: ProExerciseRow[],
   level: TrainingLevel,
   totalWeeks: number,
+  landmarksFor?: VolumeLandmarksResolver,
 ): VolumeProgressionPlan {
   const muscleSets: Record<string, number> = {};
   entries.forEach(e => {
@@ -653,7 +661,8 @@ export function planVolumeProgression(
   const weeks = phases.map(p => {
     const setsByMuscle: Record<string, number> = {};
     for (const muscle of Object.keys(muscleSets)) {
-      const lm = allLM[normalizeMuscleForLM(muscle)] || { mev: 8, mav: 12, mrv: 20 };
+      const lmKey = normalizeMuscleForLM(muscle);
+      const lm = (landmarksFor ? landmarksFor(level, lmKey) : allLM[lmKey]) || allLM[lmKey] || { mev: 8, mav: 12, mrv: 20 };
       const target = Math.round(lm.mev + (lm.mrv - lm.mev) * p.volMultiplier);
       setsByMuscle[muscleRu(muscle)] = Math.min(target, lm.mrv);
     }
@@ -711,6 +720,7 @@ export function scoreSplitQuality(
   entries: ProExerciseRow[],
   level: TrainingLevel,
   weakPoints: string[] = [],
+  landmarksFor?: VolumeLandmarksResolver,
 ): SplitQualityScore {
   const muscleMap = new Map<string, ProExerciseRow[]>();
   entries.forEach(e => {
@@ -732,7 +742,8 @@ export function scoreSplitQuality(
   for (const m of targetMuscles) {
     const entries_m = muscleMap.get(m) || [];
     const sets = entries_m.reduce((s, e) => s + e.sets, 0);
-    const lm = allLM[normalizeMuscleForLM(m)] || { mev: 6, mrv: 20 };
+    const lmKey = normalizeMuscleForLM(m);
+    const lm = (landmarksFor ? landmarksFor(level, lmKey) : allLM[lmKey]) || { mev: 6, mav: 10, mrv: 20 };
     muscleCount++;
 
     if (sets === 0) { volDistScore -= 25; issues.push(`${muscleRu(m)}: нет подходов — добавьте упражнения`); }
@@ -910,7 +921,11 @@ export interface CoverageGap {
   suggestion: string;
 }
 
-export function findCoverageGaps(entries: ProExerciseRow[], level: TrainingLevel): CoverageGap[] {
+export function findCoverageGaps(
+  entries: ProExerciseRow[],
+  level: TrainingLevel,
+  landmarksFor?: VolumeLandmarksResolver,
+): CoverageGap[] {
   const gaps: CoverageGap[] = [];
   const allLM = getAllVolumeLandmarks(level);
   const muscleSets: Record<string, number> = {};
@@ -921,7 +936,8 @@ export function findCoverageGaps(entries: ProExerciseRow[], level: TrainingLevel
     muscleSets[ex.group] = (muscleSets[ex.group] || 0) + e.sets;
   });
 
-  for (const [muscle, lm] of Object.entries(allLM)) {
+  for (const [muscle, baseLm] of Object.entries(allLM)) {
+    const lm = (landmarksFor ? landmarksFor(level, muscle) : null) || baseLm;
     const sets = muscleSets[muscle] || 0;
     if (sets < lm.mev) {
       const missing = sets === 0;
@@ -959,10 +975,11 @@ export function analyzeFullVolume(
   entries: ProExerciseRow[],
   level: TrainingLevel,
   weakPoints: string[] = [],
+  landmarksFor?: VolumeLandmarksResolver,
 ): FullVolumeAnalysis {
   const targetMuscles = ['chest', 'back', 'legs', 'shoulders', 'arms'];
   const perMuscle = targetMuscles
-    .map(m => analyzeMuscleVolumePro(entries, level, m))
+    .map(m => analyzeMuscleVolumePro(entries, level, m, landmarksFor))
     .filter((a): a is MuscleVolumeProAnaly => a !== null);
 
   let totalSets = 0, totalTonnage = 0, totalKPSh = 0;
@@ -979,9 +996,9 @@ export function analyzeFullVolume(
   return {
     perMuscle,
     cnsFatigue: computeCNSFatigue(entries, level),
-    recovery: computeRecoveryCapacity(entries, level),
-    quality: scoreSplitQuality(entries, level, weakPoints),
-    coverageGaps: findCoverageGaps(entries, level),
+    recovery: computeRecoveryCapacity(entries, level, landmarksFor),
+    quality: scoreSplitQuality(entries, level, weakPoints, landmarksFor),
+    coverageGaps: findCoverageGaps(entries, level, landmarksFor),
     swapRecommendations: findBetterExerciseSwaps(entries, level),
     totalSets, totalTonnage, totalKPSh,
     weekCount: weeks.size,

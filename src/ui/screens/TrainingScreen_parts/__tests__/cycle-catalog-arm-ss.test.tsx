@@ -24,7 +24,11 @@ const PROPS = { goal: 'strength', level: 'II-KMS', daysPerWeek: 3 };
 
 describe('CycleCatalog — арм + ТА/стронг', () => {
   beforeEach(() => {
-    try { localStorage.clear(); } catch { /* ignore */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* ignore */
+    }
     cleanup();
   });
 
@@ -47,7 +51,7 @@ describe('CycleCatalog — арм + ТА/стронг', () => {
   it('раздел «Арм» показывает именные циклы и прячет LMS', () => {
     render(<CycleCatalog {...PROPS} />);
     fireEvent.click(screen.getByText('Арм'));
-    expect(screen.getByText('KTA singles (Kinney/Horne, 6д/нед)')).toBeTruthy();
+    expect(screen.getByText('Синглы KTA (Кинни/Хорн, 6д/нед)')).toBeTruthy();
     expect(screen.getByText('StrengthLog 8-week (стол + база)')).toBeTruthy();
     expect(screen.queryByText('Силовой цикл 1 (троеборье)')).toBeNull();
   });
@@ -65,7 +69,7 @@ describe('CycleCatalog — арм + ТА/стронг', () => {
     fireEvent.click(screen.getByText('Арм'));
     const search = container.querySelector('.lib-search') as HTMLInputElement;
     fireEvent.change(search, { target: { value: 'kta' } });
-    expect(screen.getByText('KTA singles (Kinney/Horne, 6д/нед)')).toBeTruthy();
+    expect(screen.getByText('Синглы KTA (Кинни/Хорн, 6д/нед)')).toBeTruthy();
     expect(screen.queryByText('StrengthLog 8-week (стол + база)')).toBeNull();
     const armHead = container.querySelector('.lib-arm-group')?.textContent || '';
     expect(armHead).toContain('1');
@@ -76,14 +80,14 @@ describe('CycleCatalog — арм + ТА/стронг', () => {
     fireEvent.click(screen.getByText('Арм'));
     const filters = container.querySelector('.lib-filters') as HTMLElement;
     fireEvent.click(within(filters).getByText('Армлифтинг'));
-    expect(screen.getByText('KTA singles (Kinney/Horne, 6д/нед)')).toBeTruthy();
+    expect(screen.getByText('Синглы KTA (Кинни/Хорн, 6д/нед)')).toBeTruthy();
     expect(screen.queryByText('StrengthLog 8-week (стол + база)')).toBeNull();
   });
 
   it('⭐ арм-цикла пишется с префиксом arm: и видна в избранном', () => {
     render(<CycleCatalog {...PROPS} />);
     fireEvent.click(screen.getByText('Арм'));
-    fireEvent.click(screen.getByLabelText('В избранное KTA singles (Kinney/Horne, 6д/нед)'));
+    fireEvent.click(screen.getByLabelText('В избранное Синглы KTA (Кинни/Хорн, 6д/нед)'));
     const favs = JSON.parse(localStorage.getItem('he_cycle_fav') || '[]');
     expect(favs).toContain('arm:kta_singles');
     expect(screen.getByText('⭐ Избранные циклы (1)')).toBeTruthy();
@@ -107,22 +111,22 @@ describe('CycleCatalog — арм + ТА/стронг', () => {
   });
 
   it('matchArmLevel/matchSSLevel/matchSSPeriod маппят LMS-фильтры', () => {
-    const kta = ARM_CYCLE_LIBRARY.find(c => c.id === 'kta_singles')!;
+    const kta = ARM_CYCLE_LIBRARY.find((c) => c.id === 'kta_singles')!;
     expect(matchArmLevel(kta, 'all')).toBe(true);
     expect(matchArmLevel(kta, 'MS-MSMK')).toBe(true);
     expect(matchArmLevel(kta, 'novice')).toBe(false);
-    const horne = ARM_CYCLE_LIBRARY.find(c => c.id === 'horne_basic_12')!;
+    const horne = ARM_CYCLE_LIBRARY.find((c) => c.id === 'horne_basic_12')!;
     expect(matchArmLevel(horne, 'novice')).toBe(true);
-    const taBase = SS_CYCLES.find(c => c.meta.id === 'ss-ta-general-8')!;
+    const taBase = SS_CYCLES.find((c) => c.meta.id === 'ss-ta-general-8')!;
     expect(matchSSLevel(taBase, 'all')).toBe(true);
     expect(matchSSLevel(taBase, 'MS-MSMK')).toBe(true);
-    const taBulg = SS_CYCLES.find(c => c.meta.id === 'ss-ta-bulgarian')!;
+    const taBulg = SS_CYCLES.find((c) => c.meta.id === 'ss-ta-bulgarian')!;
     expect(matchSSLevel(taBulg, 'novice')).toBe(false);
     expect(matchSSLevel(taBulg, 'MS-MSMK')).toBe(true);
     expect(matchSSPeriod(taBase, 'all')).toBe(true);
     expect(matchSSPeriod(taBase, 'strength')).toBe(true);
     expect(matchSSPeriod(taBase, 'peak')).toBe(false);
-    const taPeak = SS_CYCLES.find(c => c.meta.id === 'ss-ta-peak-4')!;
+    const taPeak = SS_CYCLES.find((c) => c.meta.id === 'ss-ta-peak-4')!;
     expect(matchSSPeriod(taPeak, 'peak')).toBe(true);
   });
 

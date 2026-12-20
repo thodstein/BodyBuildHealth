@@ -53,7 +53,7 @@ export const DEFAULT_GYM_PROFILES: GymProfile[] = [
   },
 ];
 
-function eqMatchesCatalog(allowedEq: string[], exEquipment: unknown, exName?: string): boolean {
+export function eqMatchesCatalog(allowedEq: string[], exEquipment: unknown, exName?: string): boolean {
   if (!allowedEq || allowedEq.length === 0) return true;
   const exEq = String(exEquipment || 'bodyweight').toLowerCase();
   const nm = String(exName || '').toLowerCase();
@@ -84,7 +84,7 @@ function eqMatchesCatalog(allowedEq: string[], exEquipment: unknown, exName?: st
   });
 }
 
-function isBodyweightCatalogItem(ex: any): boolean {
+export function isBodyweightCatalogItem(ex: any): boolean {
   const eq = String(ex?.equipment || '').toLowerCase();
   const nm = String(ex?.name || '').toLowerCase();
   return (

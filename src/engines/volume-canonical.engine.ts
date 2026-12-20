@@ -26,6 +26,7 @@ import {
 } from './volume-landmarks.engine';
 import type { MuscleVolumeLandmarks, VolumeStatus } from './volume-landmarks.engine';
 import { indirectMuscleContributions } from './bb/bb-volume.engine';
+import type { VolumeLandmarksResolver } from './volume-sra.engine';
 import { ruAdjCount, RU_ADJ_DIRECT, RU_SETS } from './ru-plural';
 import { getExerciseById } from '../core/exercise-catalog';
 // Ж3: только ТИП композитора (рантайм-связи нет — чужой движок не трогаем и не падаем вместе с ним)
@@ -286,8 +287,12 @@ export function hardSetsCount(rows: Array<{ sets: number; rpe?: number }>): Hard
  * MRV группы по уровню. Для legs/arms — композит volume-landmarks (quads+hams / bi+tri),
  * для остальных — прямой landmarks. Возвращает null если группы нет в каноне.
  */
-export function canonicalMrvForGroup(level: string, group: string): number | null {
-  const lm = getVolumeLandmarks(level, group);
+export function canonicalMrvForGroup(
+  level: string,
+  group: string,
+  landmarksFor?: VolumeLandmarksResolver,
+): number | null {
+  const lm = (landmarksFor ?? getVolumeLandmarks)(level, group);
   return lm ? lm.mrv : null;
 }
 
@@ -307,6 +312,7 @@ export interface VolumeHubAdapterRow {
 export function volumeRowsToV2Input(
   rows: VolumeHubAdapterRow[],
   level: string,
+  landmarksFor?: VolumeLandmarksResolver,
 ): V2ComposerInput {
   const weeklySets: Record<string, number> = {};
   const freqDays: Record<string, Set<number>> = {};
@@ -347,7 +353,7 @@ export function volumeRowsToV2Input(
   const mav: Record<string, number> = {};
   const mrv: Record<string, number> = {};
   for (const g of Object.keys(weeklySets)) {
-    const lm = getVolumeLandmarks(level, g) || allLM[g];
+    const lm = (landmarksFor ? landmarksFor(level, g) : getVolumeLandmarks(level, g)) || allLM[g];
     mev[g] = lm?.mev ?? 0;
     mav[g] = lm?.mav ?? 0;
     mrv[g] = lm?.mrv ?? 0;
@@ -395,8 +401,9 @@ export function canonicalGroupRow(
   group: string,
   directSets: number,
   effectiveSets: number,
+  landmarksFor?: VolumeLandmarksResolver,
 ): CanonicalGroupRow | null {
-  const lm = getVolumeLandmarks(level, group);
+  const lm = (landmarksFor ?? getVolumeLandmarks)(level, group);
   if (!lm) return null;
   const mv = mvForMuscle(group);
   const status = canonicalVolumeStatus(Math.round(effectiveSets), lm, mv);

@@ -5,7 +5,9 @@
  * (так CI проверяет свежую сборку), открывает приложение на мобильном viewport 390×844 и проходит путь:
  *   Тренинг → Планировщик → Ручной → хаб/быстрый старт (поиск шаблона PHUL, счётчик «Найдено», сброс) →
  *   new-bb → редактор → панель экспорта (≥7 кнопок 44px, Escape закрывает и возвращает фокус) →
- *   шаг «Недели» → quick-add (группа «Грудь», первое упражнение) → поиск по неделям + jump
+ *   шаг «Недели» → карточка «🎯 Личный MEV» (stateless: `he_bb_mev_calibration` = null; состояние
+ *   «популяционные», 0 бейджей, reset disabled, обе кнопки ≥44px, текст «Популяционные MEV/MAV/MRV») →
+ *   quick-add (группа «Грудь», первое упражнение) → поиск по неделям + jump
  *   (блок раскрыт) → таблица плана (табы недель, aria-selected, переключение недели, возврат в редактор) →
  *   выход в хаб («Выйти без сохранения» / автосейв) → импорт CSV: превью (1 программа, 3 подхода) →
  *   «Отмена» (статус, программы не созданы) → APK-симуляция (`styles-native.css` + `app-native`):
@@ -128,6 +130,10 @@ async function run() {
     // 1. Вход: Тренинг → Планировщик → Ручной → хаб.
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('#app').waitFor({ state: 'attached', timeout: 25000 });
+    const mevKeyAtStart = await page.evaluate(() => localStorage.getItem('he_bb_mev_calibration'));
+    if (mevKeyAtStart !== null) {
+      throw new Error(`MEV-карточка: свежий контекст не stateless — he_bb_mev_calibration=${mevKeyAtStart}`);
+    }
     await page
       .getByText(/Тренинг|Понятно|Принять|Продолжить|Гость|Создать профиль/i)
       .first()
@@ -237,6 +243,57 @@ async function run() {
       await weeksStep.click();
     }
     await page.locator('[data-week-ex-search]').first().waitFor({ state: 'visible', timeout: 30000 });
+
+    // 5b. Карточка «🎯 Личный MEV» на шаге «Недели»: stateless-состояние «популяционные», кнопки ≥44px.
+    const mevCard = page.locator('[data-manual-mev-calibration]').first();
+    await mevCard.waitFor({ state: 'visible', timeout: 30000 });
+    await page.waitForTimeout(350);
+    const mevCardInfo = await page.evaluate(() => {
+      const card = document.querySelector('[data-manual-mev-calibration]');
+      if (!card) return null;
+      const calibrate = card.querySelector('[data-manual-mev-calibrate]');
+      const reset = card.querySelector('[data-manual-mev-reset]');
+      const state = card.querySelector('[data-manual-mev-state]');
+      const height = (el) => (el ? el.getBoundingClientRect().height : null);
+      return {
+        text: card.textContent || '',
+        state: state ? state.getAttribute('data-manual-mev-state') : null,
+        badges: card.querySelectorAll('[data-manual-mev-badge]').length,
+        hasCalibrate: !!calibrate,
+        hasReset: !!reset,
+        calibrateHeight: height(calibrate),
+        resetHeight: height(reset),
+        resetDisabled: reset ? !!reset.disabled : null,
+      };
+    });
+    if (!mevCardInfo) throw new Error('MEV-карточка: контейнер [data-manual-mev-calibration] исчез при замере');
+    if (!mevCardInfo.hasCalibrate || !mevCardInfo.hasReset) {
+      throw new Error(
+        `MEV-карточка: нет кнопок (calibrate=${mevCardInfo.hasCalibrate}, reset=${mevCardInfo.hasReset})`,
+      );
+    }
+    if (mevCardInfo.state !== 'population') {
+      throw new Error(`MEV-карточка: state=${mevCardInfo.state}, ожидалось "population" (без калибровки)`);
+    }
+    if (mevCardInfo.badges !== 0) {
+      throw new Error(`MEV-карточка: бейджей ${mevCardInfo.badges}, ожидалось 0 без калибровки`);
+    }
+    if (mevCardInfo.resetDisabled !== true) {
+      throw new Error(`MEV-карточка: reset disabled=${mevCardInfo.resetDisabled}, ожидалось true`);
+    }
+    if (!mevCardInfo.text.includes('Популяционные MEV/MAV/MRV')) {
+      throw new Error(`MEV-карточка: нет текста «Популяционные MEV/MAV/MRV»: ${mevCardInfo.text.slice(0, 200)}`);
+    }
+    if (!(mevCardInfo.calibrateHeight >= 44)) {
+      throw new Error(`MEV-карточка: кнопка «Калибровать» height=${mevCardInfo.calibrateHeight}, ожидалось ≥44`);
+    }
+    if (!(mevCardInfo.resetHeight >= 44)) {
+      throw new Error(`MEV-карточка: кнопка «Сбросить» height=${mevCardInfo.resetHeight}, ожидалось ≥44`);
+    }
+    const mevKeyAfterCard = await page.evaluate(() => localStorage.getItem('he_bb_mev_calibration'));
+    if (mevKeyAfterCard !== null) {
+      throw new Error(`MEV-карточка: проверка изменила he_bb_mev_calibration=${mevKeyAfterCard} (stateless)`);
+    }
 
     // 6. Quick-add: группа «Грудь» → первое упражнение → блок добавлен.
     const blocksBeforeQuick = await page.locator('[data-block-id]').count();
@@ -502,14 +559,18 @@ async function run() {
       throw new Error(`APK-симуляция: горизонтальное переполнение ${apkMetrics.overflow}px (>2)`);
     }
 
-    // 12. Итог: без pageerror и фатальных console-ошибок.
+    // 12. Итог: смоук остался stateless по MEV-калибровке, без pageerror и фатальных console-ошибок.
+    const mevKeyAtEnd = await page.evaluate(() => localStorage.getItem('he_bb_mev_calibration'));
+    if (mevKeyAtEnd !== null) {
+      throw new Error(`MEV-карточка: в конце сценария he_bb_mev_calibration=${mevKeyAtEnd} (смоук не stateless)`);
+    }
     if (pageErrors.length || fatalConsole.length) {
       throw new Error(
         `Errors detected: pageErrors=${JSON.stringify(pageErrors)}, console=${JSON.stringify(fatalConsole)}`,
       );
     }
     console.log(
-      `[e2e:manual] OK (${USE_DIST ? 'vite preview' : 'vite dev'}): hub/search → editor/export-escape → weeks quick-add («${addedName}») → week-search jump → plan table tabs → back/CSV preview+cancel (programs ${programsBeforeImport}→${programsAfterImport}) → APK export panel (input ${apkMetrics.input.height}px/${apkMetrics.input.fontSize}, button ${Math.round(apkMetrics.button.width)}×${Math.round(apkMetrics.button.height)}, overflow ${apkMetrics.overflow}px), 0 page/React errors.`,
+      `[e2e:manual] OK (${USE_DIST ? 'vite preview' : 'vite dev'}): hub/search → editor/export-escape → MEV card (population, 0 badges, buttons ${Math.round(mevCardInfo.calibrateHeight)}/${Math.round(mevCardInfo.resetHeight)}px) → weeks quick-add («${addedName}») → week-search jump → plan table tabs → back/CSV preview+cancel (programs ${programsBeforeImport}→${programsAfterImport}) → APK export panel (input ${apkMetrics.input.height}px/${apkMetrics.input.fontSize}, button ${Math.round(apkMetrics.button.width)}×${Math.round(apkMetrics.button.height)}, overflow ${apkMetrics.overflow}px), 0 page/React errors.`,
     );
   } finally {
     if (context) await context.close().catch(() => {});

@@ -175,6 +175,11 @@ export interface UserBlock {
   unilateral?: boolean;
   /** D-1: правило прогрессии упражнения из BBPlan.progressionRule. */
   progressionRule?: string;
+  /** Идемпотентность командировочной адаптации (как BBExercise.travelAdaptedWeek):
+   *  номер недели, под которую блок уже заменён; повтор с тем же инвентарём — no-op. */
+  travelAdaptedWeek?: number;
+  /** Инвентарь, под который блок уже адаптирован (сравнивается с текущим выбором). */
+  travelAdaptedEquipment?: string[];
 }
 
 export interface UserSession {

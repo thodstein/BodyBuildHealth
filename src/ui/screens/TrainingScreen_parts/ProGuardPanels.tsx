@@ -15,7 +15,12 @@ import React, { useMemo, useState } from 'react';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { loadTrainingProfile } from './training-profile';
 import { loadSRPESessions } from '../../../engines/pro/srpe-store';
-import { acuteChronicRatio, toDailyLoads, weeklyMonotony, type ACWRZone } from '../../../engines/pro/training-load.engine';
+import {
+  acuteChronicRatio,
+  toDailyLoads,
+  weeklyMonotony,
+  type ACWRZone,
+} from '../../../engines/pro/training-load.engine';
 import { hrvRecoveryMult, hrvSignalFromStore } from '../../../engines/pro/hrv-baseline.engine';
 import { loadRirCalibrationStats } from '../../../engines/meso-correction.engine';
 import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
@@ -46,7 +51,10 @@ export const LoadGuardPanel: React.FC<GuardPanelProps> = ({ program }) => {
     const daily = toDailyLoads(srpe);
     const acwr = acuteChronicRatio(daily);
     let monotony: { monotony: number; strain: number; meanDailyLoad: number } | null = null;
-    try { const m = weeklyMonotony(daily); monotony = { monotony: m.monotony, strain: m.strain, meanDailyLoad: m.meanDailyLoad }; } catch {}
+    try {
+      const m = weeklyMonotony(daily);
+      monotony = { monotony: m.monotony, strain: m.strain, meanDailyLoad: m.meanDailyLoad };
+    } catch {}
     return { acwr, monotony, sessionsCount: srpe.length };
   }, []);
 
@@ -70,19 +78,27 @@ export const LoadGuardPanel: React.FC<GuardPanelProps> = ({ program }) => {
 
   // Рекомендации
   const recs: string[] = [];
-  if (acwr.zone === 'dangerous') recs.push('⚠ ACWR > 1.5 — критическая зона. Снизьте объём недели на 20-30%, добавьте разгрузку.');
-  else if (acwr.zone === 'caution') recs.push('🔶 ACWR 1.3-1.5 — осторожно. Не повышайте объём, рассмотрите разгрузочную неделю.');
+  if (acwr.zone === 'dangerous')
+    recs.push('⚠ ACWR > 1.5 — критическая зона. Снизьте объём недели на 20-30%, добавьте разгрузку.');
+  else if (acwr.zone === 'caution')
+    recs.push('🔶 ACWR 1.3-1.5 — осторожно. Не повышайте объём, рассмотрите разгрузочную неделю.');
   else if (acwr.zone === 'undertrained') recs.push('🔵 ACWR < 0.8 — недотрен. Можно повысить объём на 10-15%.');
   else recs.push('✅ ACWR 0.8-1.3 — оптимальная зона. Продолжайте текущий объём.');
 
-  if (monotony && monotony.monotony > 2) recs.push(`⚠ Монотонность ${monotony.monotony.toFixed(2)} > 2 — однообразие. Добавьте вариативность (смените упражнения/интенсивность).`);
-  if (monotony && monotony.strain > 1000) recs.push(`⚠ Strain ${Math.round(monotony.strain)} > 1000 — высокая нагрузка. Снизьте объём или добавьте отдых.`);
+  if (monotony && monotony.monotony > 2)
+    recs.push(
+      `⚠ Монотонность ${monotony.monotony.toFixed(2)} > 2 — однообразие. Добавьте вариативность (смените упражнения/интенсивность).`,
+    );
+  if (monotony && monotony.strain > 1000)
+    recs.push(`⚠ Strain ${Math.round(monotony.strain)} > 1000 — высокая нагрузка. Снизьте объём или добавьте отдых.`);
 
   return (
     <div className="train-loadguard" style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + zoneColor }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>🛡 Охрана нагрузки</span>
-        <span style={{ fontSize: 14, fontWeight: 800, color: zoneColor }}>ACWR {acwr.ratio.toFixed(2)} · {zoneLabel}</span>
+        <span style={{ fontSize: 14, fontWeight: 800, color: zoneColor }}>
+          ACWR {acwr.ratio.toFixed(2)} · {zoneLabel}
+        </span>
         <span style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>{sessionsCount} sRPE-сессий</span>
       </div>
 
@@ -90,12 +106,34 @@ export const LoadGuardPanel: React.FC<GuardPanelProps> = ({ program }) => {
       <div style={{ marginBottom: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, color: DIM, marginBottom: 4 }}>
           <span>0.5</span>
-          <div style={{ flex: 1, height: 8, borderRadius: 4, background: 'linear-gradient(90deg, #3b82f6 0-40%, #22c55e 40-65%, #f59e0b 65-75%, #ef4444 75-100%)', overflow: 'hidden', position: 'relative' }}>
-            <div style={{ position: 'absolute', left: `${Math.min(100, Math.max(0, (acwr.ratio / 2) * 100))}%`, top: -2, width: 3, height: 12, background: '#fff', borderRadius: 2, boxShadow: '0 0 4px rgba(0,0,0,0.5)' }} />
+          <div
+            style={{
+              flex: 1,
+              height: 8,
+              borderRadius: 4,
+              background: 'linear-gradient(90deg, #3b82f6 0-40%, #22c55e 40-65%, #f59e0b 65-75%, #ef4444 75-100%)',
+              overflow: 'hidden',
+              position: 'relative',
+            }}
+          >
+            <div
+              style={{
+                position: 'absolute',
+                left: `${Math.min(100, Math.max(0, (acwr.ratio / 2) * 100))}%`,
+                top: -2,
+                width: 3,
+                height: 12,
+                background: '#fff',
+                borderRadius: 2,
+                boxShadow: '0 0 4px rgba(0,0,0,0.5)',
+              }}
+            />
           </div>
           <span>2.0</span>
         </div>
-        <div style={{ fontSize: 10, color: DIM }}>Острая {Math.round(acwr.acute)} / Хроническая {Math.round(acwr.chronic)}</div>
+        <div style={{ fontSize: 10, color: DIM }}>
+          Острая {Math.round(acwr.acute)} / Хроническая {Math.round(acwr.chronic)}
+        </div>
       </div>
 
       {/* Монотонность + strain */}
@@ -103,18 +141,26 @@ export const LoadGuardPanel: React.FC<GuardPanelProps> = ({ program }) => {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
           <div style={{ padding: '4px 6px', background: 'rgba(255,255,255,0.03)', borderRadius: 6 }}>
             <div style={{ fontSize: 10, color: DIM }}>Монотонность</div>
-            <div style={{ fontSize: 13, fontWeight: 800, color: monotony.monotony > 2 ? '#f59e0b' : '#22c55e' }}>{monotony.monotony.toFixed(2)}</div>
+            <div style={{ fontSize: 13, fontWeight: 800, color: monotony.monotony > 2 ? '#f59e0b' : '#22c55e' }}>
+              {monotony.monotony.toFixed(2)}
+            </div>
           </div>
           <div style={{ padding: '4px 6px', background: 'rgba(255,255,255,0.03)', borderRadius: 6 }}>
             <div style={{ fontSize: 10, color: DIM }}>Strain</div>
-            <div style={{ fontSize: 13, fontWeight: 800, color: monotony.strain > 1000 ? '#ef4444' : '#22c55e' }}>{Math.round(monotony.strain)}</div>
+            <div style={{ fontSize: 13, fontWeight: 800, color: monotony.strain > 1000 ? '#ef4444' : '#22c55e' }}>
+              {Math.round(monotony.strain)}
+            </div>
           </div>
         </div>
       )}
 
       {/* Рекомендации */}
       <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
-        {recs.map((r, i) => <div key={i} style={{ marginBottom: 2 }}>{r}</div>)}
+        {recs.map((r, i) => (
+          <div key={i} style={{ marginBottom: 2 }}>
+            {r}
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -154,21 +200,25 @@ export const RealMRVPanel: React.FC<GuardPanelProps> = ({ program, labMrvMult = 
   }
 
   const multColor = data.mult < 1 ? '#ef4444' : data.mult > 1 ? '#22c55e' : '#f59e0b';
-  const sourceLabel = data.acwrMult !== 1 && data.labMult !== 1
-    ? `ACWR ×${data.acwrMult.toFixed(2)} + лаб ×${data.labMult.toFixed(2)}`
-    : data.acwrMult !== 1
-      ? `ACWR ×${data.acwrMult.toFixed(2)} (перетрен-риск)`
-      : data.labMult !== 1
-        ? `лаб ×${data.labMult.toFixed(2)} (лаб-данные)`
-        : 'норма ×1.00';
-  const multLabel = data.mult < 1 ? `снижение (${sourceLabel})` : data.mult > 1 ? `повышение (${sourceLabel})` : sourceLabel;
+  const sourceLabel =
+    data.acwrMult !== 1 && data.labMult !== 1
+      ? `ACWR ×${data.acwrMult.toFixed(2)} + лаб ×${data.labMult.toFixed(2)}`
+      : data.acwrMult !== 1
+        ? `ACWR ×${data.acwrMult.toFixed(2)} (перетрен-риск)`
+        : data.labMult !== 1
+          ? `лаб ×${data.labMult.toFixed(2)} (лаб-данные)`
+          : 'норма ×1.00';
+  const multLabel =
+    data.mult < 1 ? `снижение (${sourceLabel})` : data.mult > 1 ? `повышение (${sourceLabel})` : sourceLabel;
 
   return (
     <div className="train-realmrv" style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + multColor }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>📊 Реальный MRV (из истории)</span>
         <span style={{ fontSize: 11, fontWeight: 700, color: multColor }}>{multLabel}</span>
-        <span style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>{data.sessionsCount} sRPE-сессий · ACWR {data.ratio.toFixed(2)}</span>
+        <span style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>
+          {data.sessionsCount} sRPE-сессий · ACWR {data.ratio.toFixed(2)}
+        </span>
       </div>
 
       <div style={{ fontSize: 10, color: DIM, marginBottom: 6 }}>
@@ -176,18 +226,33 @@ export const RealMRVPanel: React.FC<GuardPanelProps> = ({ program, labMrvMult = 
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-        {MUSCLES.filter(m => staticMRV[m]).map(m => {
+        {MUSCLES.filter((m) => staticMRV[m]).map((m) => {
           const s = staticMRV[m];
           const r = realMRV[m];
           const delta = r - s;
           const deltaColor = delta < 0 ? '#ef4444' : delta > 0 ? '#22c55e' : DIM;
           return (
-            <div key={m} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px', borderRadius: 6, background: 'rgba(255,255,255,0.02)' }}>
+            <div
+              key={m}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '4px 6px',
+                borderRadius: 6,
+                background: 'rgba(255,255,255,0.02)',
+              }}
+            >
               <span style={{ fontSize: 11, color: DIM_STRONG, flex: '0 0 80px' }}>{GROUP_RU[m] ?? m}</span>
               <span style={{ fontSize: 11, color: DIM, minWidth: 50, textAlign: 'center' }}>стат: {s}</span>
               <span style={{ fontSize: 11, color: '#fff', fontWeight: 700 }}>→</span>
-              <span style={{ fontSize: 11, color: multColor, fontWeight: 700, minWidth: 50, textAlign: 'center' }}>реал: {r}</span>
-              <span style={{ fontSize: 11, color: deltaColor, fontWeight: 700, marginLeft: 'auto' }}>{delta > 0 ? '+' : ''}{delta}</span>
+              <span style={{ fontSize: 11, color: multColor, fontWeight: 700, minWidth: 50, textAlign: 'center' }}>
+                реал: {r}
+              </span>
+              <span style={{ fontSize: 11, color: deltaColor, fontWeight: 700, marginLeft: 'auto' }}>
+                {delta > 0 ? '+' : ''}
+                {delta}
+              </span>
             </div>
           );
         })}
@@ -210,10 +275,20 @@ export const RIRCalibrationPanel: React.FC<GuardPanelProps> = ({ program, dir, o
   // bias = plannedRIR - actualRIR; bias > 0 → работает легче плана (actualRIR < planned)
   // bias < 0 → работает тяжелее плана (actualRIR > planned)
   const biasColor = Math.abs(bias) < 0.5 ? '#22c55e' : Math.abs(bias) < 1.5 ? '#f59e0b' : '#ef4444';
-  const biasLabel = bias > 0.5 ? `работаете легче плана на ${bias.toFixed(1)} RIR` : bias < -0.5 ? `работаете тяжелее плана на ${Math.abs(bias).toFixed(1)} RIR` : `калибровка точная (±${Math.abs(bias).toFixed(1)} RIR)`;
+  const biasLabel =
+    bias > 0.5
+      ? `работаете легче плана на ${bias.toFixed(1)} RIR`
+      : bias < -0.5
+        ? `работаете тяжелее плана на ${Math.abs(bias).toFixed(1)} RIR`
+        : `калибровка точная (±${Math.abs(bias).toFixed(1)} RIR)`;
 
   // Рекомендация: скорректировать целевой RIR в плане
-  const correction = bias > 0.5 ? `Снизьте целевой RIR на ${Math.round(bias)} (вы работаете легче → можно ближе к отказу)` : bias < -0.5 ? `Повысьте целевой RIR на ${Math.round(Math.abs(bias))} (вы работаете тяжелее → отойдите от отказа)` : 'Корректировка не требуется';
+  const correction =
+    bias > 0.5
+      ? `Снизьте целевой RIR на ${Math.round(bias)} (вы работаете легче → можно ближе к отказу)`
+      : bias < -0.5
+        ? `Повысьте целевой RIR на ${Math.round(Math.abs(bias))} (вы работаете тяжелее → отойдите от отказа)`
+        : 'Корректировка не требуется';
 
   const applyCorrection = () => {
     if (dir !== 'bb' || !program.bb || !onChange || !showToast) return;
@@ -223,13 +298,13 @@ export const RIRCalibrationPanel: React.FC<GuardPanelProps> = ({ program, dir, o
       ...program,
       bb: {
         ...program.bb!,
-        weeks: program.bb!.weeks.map(w => ({
+        weeks: program.bb!.weeks.map((w) => ({
           ...w,
-          sessions: w.sessions.map(s => ({
+          sessions: w.sessions.map((s) => ({
             ...s,
-            blocks: s.blocks.map(b => ({
+            blocks: s.blocks.map((b) => ({
               ...b,
-              sets: b.sets.map(st => ({ ...st, rir: Math.max(0, Math.min(6, (st.rir ?? 2) + delta)) })),
+              sets: b.sets.map((st) => ({ ...st, rir: Math.max(0, Math.min(6, (st.rir ?? 2) + delta)) })),
             })),
           })),
         })),
@@ -244,27 +319,67 @@ export const RIRCalibrationPanel: React.FC<GuardPanelProps> = ({ program, dir, o
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>🎯 Калибровка RIR</span>
         <span style={{ fontSize: 11, fontWeight: 700, color: biasColor }}>{biasLabel}</span>
-        <span style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>{ruCount(stats.totalSets, RU_SETS)} · консистенция {stats.consistency}%</span>
+        <span style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>
+          {ruCount(stats.totalSets, RU_SETS)} · консистенция {stats.consistency}%
+        </span>
       </div>
 
       {/* Bias-бар */}
       <div style={{ marginBottom: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, color: DIM }}>
           <span>−3</span>
-          <div style={{ flex: 1, height: 8, borderRadius: 4, background: 'linear-gradient(90deg, #ef4444 0-30%, #f59e0b 30-45%, #22c55e 45-55%, #f59e0b 55-70%, #ef4444 70-100%)', overflow: 'hidden', position: 'relative' }}>
-            <div style={{ position: 'absolute', left: `${Math.min(100, Math.max(0, ((bias + 3) / 6) * 100))}%`, top: -2, width: 3, height: 12, background: '#fff', borderRadius: 2, boxShadow: '0 0 4px rgba(0,0,0,0.5)' }} />
+          <div
+            style={{
+              flex: 1,
+              height: 8,
+              borderRadius: 4,
+              background:
+                'linear-gradient(90deg, #ef4444 0-30%, #f59e0b 30-45%, #22c55e 45-55%, #f59e0b 55-70%, #ef4444 70-100%)',
+              overflow: 'hidden',
+              position: 'relative',
+            }}
+          >
+            <div
+              style={{
+                position: 'absolute',
+                left: `${Math.min(100, Math.max(0, ((bias + 3) / 6) * 100))}%`,
+                top: -2,
+                width: 3,
+                height: 12,
+                background: '#fff',
+                borderRadius: 2,
+                boxShadow: '0 0 4px rgba(0,0,0,0.5)',
+              }}
+            />
           </div>
           <span>+3</span>
         </div>
-        <div style={{ fontSize: 10, color: DIM, textAlign: 'center', marginTop: 2 }}>Bias: {bias > 0 ? '+' : ''}{bias.toFixed(2)} RIR</div>
+        <div style={{ fontSize: 10, color: DIM, textAlign: 'center', marginTop: 2 }}>
+          Bias: {bias > 0 ? '+' : ''}
+          {bias.toFixed(2)} RIR
+        </div>
       </div>
 
-      <div style={{ fontSize: 11, color: '#fff', marginBottom: 6, lineHeight: 1.4 }}>
-        📋 {correction}
-      </div>
+      <div style={{ fontSize: 11, color: '#fff', marginBottom: 6, lineHeight: 1.4 }}>📋 {correction}</div>
 
       {Math.abs(bias) >= 0.5 && dir === 'bb' && onChange && showToast && (
-        <button className="guard-apply" onClick={applyCorrection} style={{ marginTop: 4, padding: '8px 14px', borderRadius: 8, fontSize: 11, cursor: 'pointer', background: biasColor + '15', border: '1px solid ' + biasColor + '40', color: biasColor, fontWeight: 700, minHeight: 38, width: '100%' }}>
+        <button
+          className="guard-apply"
+          onClick={applyCorrection}
+          style={{
+            marginTop: 4,
+            padding: '8px 14px',
+            borderRadius: 8,
+            fontSize: 11,
+            cursor: 'pointer',
+            background: biasColor + '15',
+            border: '1px solid ' + biasColor + '40',
+            color: biasColor,
+            fontWeight: 700,
+            minHeight: 38,
+            width: '100%',
+          }}
+        >
           🔧 Применить корректировку RIR ко всем сетам
         </button>
       )}
@@ -283,7 +398,10 @@ export const TonnageEstimatePanel: React.FC<GuardPanelProps> = ({ program, dir }
     let peakSets = 0;
     for (const w of program.bb.weeks) {
       const sets = w.sessions.reduce((s, ses) => s + ses.blocks.reduce((s2, b) => s2 + b.sets.length, 0), 0);
-      if (sets > peakSets) { peakSets = sets; peakWeek = w; }
+      if (sets > peakSets) {
+        peakSets = sets;
+        peakWeek = w;
+      }
     }
     if (!peakWeek) return null;
 
@@ -321,14 +439,18 @@ export const TonnageEstimatePanel: React.FC<GuardPanelProps> = ({ program, dir }
     }
 
     // УОИ = средний относительный вес к workMax
-    let uoiSum = 0; let uoiCount = 0;
+    let uoiSum = 0;
+    let uoiCount = 0;
     for (const s of peakWeek.sessions) {
       for (const b of s.blocks) {
         const wm = (workMax as any)[b.muscle] ?? 0;
         if (!wm) continue;
         for (const set of b.sets) {
           const w = set.weight ?? 0;
-          if (w > 0) { uoiSum += (w / wm) * 100; uoiCount++; }
+          if (w > 0) {
+            uoiSum += (w / wm) * 100;
+            uoiCount++;
+          }
         }
       }
     }
@@ -339,20 +461,28 @@ export const TonnageEstimatePanel: React.FC<GuardPanelProps> = ({ program, dir }
 
   if (!data) return null;
 
-  const intensityLabel = data.uoi >= 85 ? 'тяжёлая' : data.uoi >= 75 ? 'умеренная' : data.uoi >= 65 ? 'лёгкая' : 'разгрузка';
-  const intensityColor = data.uoi >= 85 ? '#ef4444' : data.uoi >= 75 ? '#f59e0b' : data.uoi >= 65 ? '#22c55e' : '#3b82f6';
+  const intensityLabel =
+    data.uoi >= 85 ? 'тяжёлая' : data.uoi >= 75 ? 'умеренная' : data.uoi >= 65 ? 'лёгкая' : 'разгрузка';
+  const intensityColor =
+    data.uoi >= 85 ? '#ef4444' : data.uoi >= 75 ? '#f59e0b' : data.uoi >= 65 ? '#22c55e' : '#3b82f6';
 
   return (
     <div className="train-tonnage" style={{ ...CARD, padding: 10, borderLeft: '3px solid ' + intensityColor }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>📊 Тоннаж недели {data.weekNum} (пик)</span>
-        <span style={{ fontSize: 11, fontWeight: 700, color: intensityColor }}>УОИ {data.uoi}% · {intensityLabel}</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: intensityColor }}>
+          УОИ {data.uoi}% · {intensityLabel}
+        </span>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(80px, 1fr))', gap: 6, marginBottom: 8 }}>
+      <div
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(80px, 1fr))', gap: 6, marginBottom: 8 }}
+      >
         <div style={{ padding: '4px 6px', background: 'rgba(255,255,255,0.03)', borderRadius: 6, textAlign: 'center' }}>
           <div style={{ fontSize: 10, color: DIM }}>Тоннаж</div>
-          <div style={{ fontSize: 14, fontWeight: 800, color: DIM_STRONG }}>{(data.totalTonnage / 1000).toFixed(1)}k кг</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: DIM_STRONG }}>
+            {(data.totalTonnage / 1000).toFixed(1)}k кг
+          </div>
         </div>
         <div style={{ padding: '4px 6px', background: 'rgba(255,255,255,0.03)', borderRadius: 6, textAlign: 'center' }}>
           <div style={{ fontSize: 10, color: DIM }}>КПШ</div>
@@ -373,14 +503,17 @@ export const TonnageEstimatePanel: React.FC<GuardPanelProps> = ({ program, dir }
         <div>
           <div style={{ fontSize: 10, fontWeight: 700, color: DIM_STRONG, marginBottom: 4 }}>По мышцам:</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {Object.entries(data.perMuscle).sort((a, b) => b[1].tonnage - a[1].tonnage).slice(0, 8).map(([m, d]) => (
-              <div key={m} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, padding: '2px 0' }}>
-                <span style={{ color: DIM_STRONG, flex: '0 0 70px' }}>{GROUP_RU[m] ?? m}</span>
-                <span style={{ color: ACCENT, minWidth: 60 }}>{(d.tonnage / 1000).toFixed(1)}k кг</span>
-                <span style={{ color: DIM, minWidth: 40 }}>{d.reps} КПШ</span>
-                <span style={{ color: DIM, minWidth: 30 }}>{d.sets}с</span>
-              </div>
-            ))}
+            {Object.entries(data.perMuscle)
+              .sort((a, b) => b[1].tonnage - a[1].tonnage)
+              .slice(0, 8)
+              .map(([m, d]) => (
+                <div key={m} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, padding: '2px 0' }}>
+                  <span style={{ color: DIM_STRONG, flex: '0 0 70px' }}>{GROUP_RU[m] ?? m}</span>
+                  <span style={{ color: ACCENT, minWidth: 60 }}>{(d.tonnage / 1000).toFixed(1)}k кг</span>
+                  <span style={{ color: DIM, minWidth: 40 }}>{d.reps} КПШ</span>
+                  <span style={{ color: DIM, minWidth: 30 }}>{d.sets}с</span>
+                </div>
+              ))}
           </div>
         </div>
       )}
@@ -395,7 +528,10 @@ export const StickingPointPanel: React.FC<GuardPanelProps> = ({ program, dir, on
   let peakSets = 0;
   for (const w of program.bb.weeks) {
     const sets = w.sessions.reduce((s, ses) => s + ses.blocks.reduce((s2, b) => s2 + b.sets.length, 0), 0);
-    if (sets > peakSets) { peakSets = sets; peakWeek = w; }
+    if (sets > peakSets) {
+      peakSets = sets;
+      peakWeek = w;
+    }
   }
   if (!peakWeek) return null;
 
@@ -410,8 +546,8 @@ export const StickingPointPanel: React.FC<GuardPanelProps> = ({ program, dir, on
       if (!b.exerciseName) continue;
       const lower = b.exerciseName.toLowerCase();
       for (const { lift, keywords } of PL_LIFTS) {
-        if (keywords.some(k => lower.includes(k))) {
-          if (!detectedLifts.find(d => d.exerciseName === b.exerciseName)) {
+        if (keywords.some((k) => lower.includes(k))) {
+          if (!detectedLifts.find((d) => d.exerciseName === b.exerciseName)) {
             detectedLifts.push({ lift, exerciseName: b.exerciseName });
           }
         }
@@ -433,8 +569,19 @@ export const StickingPointPanel: React.FC<GuardPanelProps> = ({ program, dir, on
         const phases = stickingPhases(lift);
         if (!phases || phases.length === 0) return null;
         return (
-          <div key={exerciseName} style={{ marginBottom: 8, padding: 8, borderRadius: 8, background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.15)' }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b', marginBottom: 4 }}>{exerciseName} ({lift})</div>
+          <div
+            key={exerciseName}
+            style={{
+              marginBottom: 8,
+              padding: 8,
+              borderRadius: 8,
+              background: 'rgba(245,158,11,0.06)',
+              border: '1px solid rgba(245,158,11,0.15)',
+            }}
+          >
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b', marginBottom: 4 }}>
+              {exerciseName} ({lift})
+            </div>
             <div style={{ fontSize: 10, color: DIM, marginBottom: 4 }}>Фазы срыва: {phases.join(' · ')}</div>
             {phases.map((wp: WeakPoint) => {
               const diag = diagnoseWeakPoint(lift, wp);
@@ -444,13 +591,50 @@ export const StickingPointPanel: React.FC<GuardPanelProps> = ({ program, dir, on
                   <div style={{ fontSize: 10, fontWeight: 700, color: DIM_STRONG }}>{wp}:</div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 2 }}>
                     {diag.assistance.slice(0, 3).map((a: any, i: number) => (
-                      <button key={i} onClick={() => {
-                        if (!onChange || !showToast || !program.bb?.weeks[0]?.sessions[0]) return;
-                        const nb: any = { id: 'blk_' + Date.now() + '_' + i, type: 'accessory', exerciseName: a.name || a.exercise || a, muscle: lift === 'bench' ? 'chest' : lift === 'squat' ? 'legs' : 'back', role: 'accessory', sets: [{ reps: 10, rir: 2, weight: 0, restSec: 90 }] };
-                        const upd = { ...program, bb: { ...program.bb!, weeks: program.bb!.weeks.map((w, wi) => wi === 0 ? { ...w, sessions: w.sessions.map((s, si) => si === 0 ? { ...s, blocks: [...s.blocks, nb] } : s) } : w) } };
-                        onChange(upd);
-                        showToast('✅ ' + (a.name || a.exercise || a) + ' → неделя 1, день 1');
-                      }} className="guard-add-ex" style={{ padding: '4px 8px', borderRadius: 6, fontSize: 10, cursor: 'pointer', background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.25)', color: '#f59e0b', fontWeight: 700, minHeight: 32 }}>
+                      <button
+                        key={i}
+                        onClick={() => {
+                          if (!onChange || !showToast || !program.bb?.weeks[0]?.sessions[0]) return;
+                          const nb: any = {
+                            id: 'blk_' + Date.now() + '_' + i,
+                            type: 'accessory',
+                            exerciseName: a.name || a.exercise || a,
+                            muscle: lift === 'bench' ? 'chest' : lift === 'squat' ? 'legs' : 'back',
+                            role: 'accessory',
+                            sets: [{ reps: 10, rir: 2, weight: 0, restSec: 90 }],
+                          };
+                          const upd = {
+                            ...program,
+                            bb: {
+                              ...program.bb!,
+                              weeks: program.bb!.weeks.map((w, wi) =>
+                                wi === 0
+                                  ? {
+                                      ...w,
+                                      sessions: w.sessions.map((s, si) =>
+                                        si === 0 ? { ...s, blocks: [...s.blocks, nb] } : s,
+                                      ),
+                                    }
+                                  : w,
+                              ),
+                            },
+                          };
+                          onChange(upd);
+                          showToast('✅ ' + (a.name || a.exercise || a) + ' → неделя 1, день 1');
+                        }}
+                        className="guard-add-ex"
+                        style={{
+                          padding: '4px 8px',
+                          borderRadius: 6,
+                          fontSize: 10,
+                          cursor: 'pointer',
+                          background: 'rgba(245,158,11,0.10)',
+                          border: '1px solid rgba(245,158,11,0.25)',
+                          color: '#f59e0b',
+                          fontWeight: 700,
+                          minHeight: 32,
+                        }}
+                      >
                         + {a.name || a.exercise || a}
                       </button>
                     ))}
@@ -477,7 +661,10 @@ function calcPlates(weight: number): { plate: number; count: number }[] | null {
   const result: { plate: number; count: number }[] = [];
   for (const p of PLATES) {
     const n = Math.floor(remaining / p);
-    if (n > 0) { result.push({ plate: p, count: n }); remaining -= n * p; }
+    if (n > 0) {
+      result.push({ plate: p, count: n });
+      remaining -= n * p;
+    }
     if (remaining < 0.01) break;
   }
   return result;
@@ -490,7 +677,12 @@ export const PlateAutoPanel: React.FC<GuardPanelProps> = ({ program, dir }) => {
   const week = program.bb.weeks[0];
   if (!week) return null;
 
-  const rows: Array<{ exerciseName: string; muscle: string; weight: number; plates: { plate: number; count: number }[] | null }> = [];
+  const rows: Array<{
+    exerciseName: string;
+    muscle: string;
+    weight: number;
+    plates: { plate: number; count: number }[] | null;
+  }> = [];
   for (const s of week.sessions) {
     for (const b of s.blocks) {
       if (!b.exerciseName) continue;
@@ -520,7 +712,15 @@ export const PlateAutoPanel: React.FC<GuardPanelProps> = ({ program, dir }) => {
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: '40vh', overflow: 'auto' }}>
         {rows.map((r, i) => (
-          <div key={i} style={{ padding: 6, borderRadius: 6, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.04)' }}>
+          <div
+            key={i}
+            style={{
+              padding: 6,
+              borderRadius: 6,
+              background: 'rgba(255,255,255,0.02)',
+              border: '1px solid rgba(255,255,255,0.04)',
+            }}
+          >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
               <span style={{ flex: 1, fontWeight: 600, color: DIM_STRONG }}>{r.exerciseName}</span>
               <span style={{ color: ACCENT, fontWeight: 700 }}>{r.weight}кг</span>
@@ -528,17 +728,32 @@ export const PlateAutoPanel: React.FC<GuardPanelProps> = ({ program, dir }) => {
             {r.plates && r.plates.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 4 }}>
                 {r.plates.map((p, pi) => (
-                  <span key={pi} style={{ padding: '2px 6px', borderRadius: 4, fontSize: 10, background: 'rgba(6,182,212,0.10)', border: '1px solid rgba(6,182,212,0.25)', color: '#06b6d4', fontWeight: 600 }}>
+                  <span
+                    key={pi}
+                    style={{
+                      padding: '2px 6px',
+                      borderRadius: 4,
+                      fontSize: 10,
+                      background: 'rgba(6,182,212,0.10)',
+                      border: '1px solid rgba(6,182,212,0.25)',
+                      color: '#06b6d4',
+                      fontWeight: 600,
+                    }}
+                  >
                     {p.count}×{p.plate}кг
                   </span>
                 ))}
               </div>
             )}
             {r.plates && r.plates.length === 0 && (
-              <div style={{ fontSize: 10, color: DIM, marginTop: 4, fontStyle: 'italic' }}>Только гриф ({BAR_KG}кг)</div>
+              <div style={{ fontSize: 10, color: DIM, marginTop: 4, fontStyle: 'italic' }}>
+                Только гриф ({BAR_KG}кг)
+              </div>
             )}
             {!r.plates && (
-              <div style={{ fontSize: 10, color: DIM, marginTop: 4, fontStyle: 'italic' }}>Вес &lt; {BAR_KG}кг — только гриф</div>
+              <div style={{ fontSize: 10, color: DIM, marginTop: 4, fontStyle: 'italic' }}>
+                Вес &lt; {BAR_KG}кг — только гриф
+              </div>
             )}
           </div>
         ))}
@@ -569,7 +784,9 @@ export const WhatIfGuardPanel: React.FC<GuardPanelProps> = () => {
     <div className="train-whatifguard" style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 800, color: ACCENT }}>🔮 What-if прогноз</span>
-        <span style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>база: риск {Math.round(baseRisk)}, готовность {Math.round(baseReadiness)}</span>
+        <span style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>
+          база: риск {Math.round(baseRisk)}, готовность {Math.round(baseReadiness)}
+        </span>
       </div>
       <div style={{ fontSize: 10, color: DIM, marginBottom: 6 }}>
         Прогноз изменения риска и готовности при корректировке сна/калорий.
@@ -577,30 +794,76 @@ export const WhatIfGuardPanel: React.FC<GuardPanelProps> = () => {
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
         <div>
-          <div style={{ fontSize: 10, color: DIM, marginBottom: 2 }}>Δ сон (часов/день): {deltaSleep > 0 ? '+' : ''}{deltaSleep}</div>
-          <input type="range" min={-3} max={3} step={1} value={deltaSleep} onChange={e => setDeltaSleep(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#a78bfa' }} />
+          <div style={{ fontSize: 10, color: DIM, marginBottom: 2 }}>
+            Δ сон (часов/день): {deltaSleep > 0 ? '+' : ''}
+            {deltaSleep}
+          </div>
+          <input
+            type="range"
+            min={-3}
+            max={3}
+            step={1}
+            value={deltaSleep}
+            onChange={(e) => setDeltaSleep(parseInt(e.target.value))}
+            style={{ width: '100%', accentColor: '#a78bfa' }}
+          />
         </div>
         <div>
-          <div style={{ fontSize: 10, color: DIM, marginBottom: 2 }}>Δ калории (ккал/день): {deltaCal > 0 ? '+' : ''}{deltaCal}</div>
-          <input type="range" min={-500} max={500} step={100} value={deltaCal} onChange={e => setDeltaCal(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#a78bfa' }} />
+          <div style={{ fontSize: 10, color: DIM, marginBottom: 2 }}>
+            Δ калории (ккал/день): {deltaCal > 0 ? '+' : ''}
+            {deltaCal}
+          </div>
+          <input
+            type="range"
+            min={-500}
+            max={500}
+            step={100}
+            value={deltaCal}
+            onChange={(e) => setDeltaCal(parseInt(e.target.value))}
+            style={{ width: '100%', accentColor: '#a78bfa' }}
+          />
         </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-        <div style={{ padding: '6px 8px', background: riskColor + '10', borderRadius: 6, border: '1px solid ' + riskColor + '30' }}>
+        <div
+          style={{
+            padding: '6px 8px',
+            background: riskColor + '10',
+            borderRadius: 6,
+            border: '1px solid ' + riskColor + '30',
+          }}
+        >
           <div style={{ fontSize: 10, color: DIM }}>Δ риск</div>
-          <div style={{ fontSize: 14, fontWeight: 800, color: riskColor }}>{result.riskDelta > 0 ? '+' : ''}{result.riskDelta}</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: riskColor }}>
+            {result.riskDelta > 0 ? '+' : ''}
+            {result.riskDelta}
+          </div>
         </div>
-        <div style={{ padding: '6px 8px', background: readColor + '10', borderRadius: 6, border: '1px solid ' + readColor + '30' }}>
+        <div
+          style={{
+            padding: '6px 8px',
+            background: readColor + '10',
+            borderRadius: 6,
+            border: '1px solid ' + readColor + '30',
+          }}
+        >
           <div style={{ fontSize: 10, color: DIM }}>Δ готовность</div>
-          <div style={{ fontSize: 14, fontWeight: 800, color: readColor }}>{result.readinessDelta > 0 ? '+' : ''}{result.readinessDelta}</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: readColor }}>
+            {result.readinessDelta > 0 ? '+' : ''}
+            {result.readinessDelta}
+          </div>
         </div>
       </div>
       {deltaSleep < -2 && (
-        <div style={{ fontSize: 10, color: '#ef4444', marginTop: 6 }}>⚠ Дефицит сна {deltaSleep}ч → готовность {result.readinessDelta < 0 ? '↓' : '↑'}. Рассмотрите снижение объёма.</div>
+        <div style={{ fontSize: 10, color: '#ef4444', marginTop: 6 }}>
+          ⚠ Дефицит сна {deltaSleep}ч → готовность {result.readinessDelta < 0 ? '↓' : '↑'}. Рассмотрите снижение объёма.
+        </div>
       )}
       {deltaCal < -300 && (
-        <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>🔶 Дефицит {deltaCal} ккал → восстановление хуже. RIR +1, объём ×0.9.</div>
+        <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>
+          🔶 Дефицит {deltaCal} ккал → восстановление хуже. RIR +1, объём ×0.9.
+        </div>
       )}
     </div>
   );
@@ -611,12 +874,13 @@ export const ReadinessForecastPanel: React.FC<GuardPanelProps> = () => {
   const forecast: ForecastResult | null = useMemo(() => {
     const history = loadReadinessHistory();
     if (history.length < 3) return null;
-    return generateReadinessForecast(history.map(h => h.recovery));
+    return generateReadinessForecast(history.map((h) => h.recovery));
   }, []);
 
   if (!forecast) return null;
 
-  const chartW = 280, chartH = 60;
+  const chartW = 280,
+    chartH = 60;
   const allValues = [...forecast.values];
   const minVal = Math.min(...allValues, 40);
   const maxVal = Math.max(...allValues, 80);
@@ -636,23 +900,49 @@ export const ReadinessForecastPanel: React.FC<GuardPanelProps> = () => {
         <span style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>Хольт-линейный, 5 дней</span>
       </div>
       <svg width={chartW} height={chartH} style={{ display: 'block' }} viewBox={`0 0 ${chartW} ${chartH}`}>
-        <line x1={4} x2={chartW - 4} y1={chartH - 6 - ((40 - minVal) / range) * (chartH - 12)} y2={chartH - 6 - ((40 - minVal) / range) * (chartH - 12)} stroke="rgba(239,68,68,0.2)" strokeDasharray="2 2" />
+        <line
+          x1={4}
+          x2={chartW - 4}
+          y1={chartH - 6 - ((40 - minVal) / range) * (chartH - 12)}
+          y2={chartH - 6 - ((40 - minVal) / range) * (chartH - 12)}
+          stroke="rgba(239,68,68,0.2)"
+          strokeDasharray="2 2"
+        />
         <path d={pathD} fill="none" stroke={stroke} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        {points.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={2.5} fill={stroke} />)}
-        <text x={4} y={10} fontSize="8" fill="#fff">день+1</text>
-        <text x={chartW - 30} y={10} fontSize="8" fill="#fff">день+5</text>
+        {points.map(([x, y], i) => (
+          <circle key={i} cx={x} cy={y} r={2.5} fill={stroke} />
+        ))}
+        <text x={4} y={10} fontSize="8" fill="#fff">
+          день+1
+        </text>
+        <text x={chartW - 30} y={10} fontSize="8" fill="#fff">
+          день+5
+        </text>
       </svg>
       <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
         {forecast.values.map((v, i) => (
-          <div key={i} style={{ flex: 1, textAlign: 'center', padding: '3px 4px', background: (v < 50 ? '#ef4444' : v < 65 ? '#f59e0b' : '#22c55e') + '10', borderRadius: 4 }}>
+          <div
+            key={i}
+            style={{
+              flex: 1,
+              textAlign: 'center',
+              padding: '3px 4px',
+              background: (v < 50 ? '#ef4444' : v < 65 ? '#f59e0b' : '#22c55e') + '10',
+              borderRadius: 4,
+            }}
+          >
             <div style={{ fontSize: 9, color: DIM }}>+{i + 1}д</div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: v < 50 ? '#ef4444' : v < 65 ? '#f59e0b' : '#22c55e' }}>{Math.round(v)}</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: v < 50 ? '#ef4444' : v < 65 ? '#f59e0b' : '#22c55e' }}>
+              {Math.round(v)}
+            </div>
           </div>
         ))}
       </div>
       {forecast.warnings.length > 0 && (
         <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 6, lineHeight: 1.4 }}>
-          {forecast.warnings.map((w, i) => <div key={i}>{w}</div>)}
+          {forecast.warnings.map((w, i) => (
+            <div key={i}>{w}</div>
+          ))}
         </div>
       )}
     </div>
@@ -667,7 +957,9 @@ export const CheckinGuardPanel: React.FC<GuardPanelProps> = () => {
       if (!raw) return null;
       const c = JSON.parse(raw);
       return c;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }, []);
 
   if (!checkin) return null;
@@ -677,18 +969,40 @@ export const CheckinGuardPanel: React.FC<GuardPanelProps> = () => {
   let mult = 1.0;
   let rirDelta = 0;
 
-  if (checkin.sleepHours && checkin.sleepHours < 6) { recs.push(`😴 Сон ${checkin.sleepHours}ч < 6 → восстановление снижено`); mult *= 0.9; rirDelta += 1; }
-  if (checkin.subjectiveSoreness && checkin.subjectiveSoreness >= 4) { recs.push(`🔥 DOMS ${checkin.subjectiveSoreness}/5 → мышцы не восстановлены`); mult *= 0.85; }
-  if (checkin.subjectiveStress && checkin.subjectiveStress >= 4) { recs.push(`💔 Стресс ${checkin.subjectiveStress}/5 → ЦНС перегружена`); mult *= 0.9; rirDelta += 1; }
-  if (checkin.subjectiveEnergy && checkin.subjectiveEnergy <= 2) { recs.push(`⚡ Энергия ${checkin.subjectiveEnergy}/5 → низкая готовность`); mult *= 0.85; }
+  if (checkin.sleepHours && checkin.sleepHours < 6) {
+    recs.push(`😴 Сон ${checkin.sleepHours}ч < 6 → восстановление снижено`);
+    mult *= 0.9;
+    rirDelta += 1;
+  }
+  if (checkin.subjectiveSoreness && checkin.subjectiveSoreness >= 4) {
+    recs.push(`🔥 DOMS ${checkin.subjectiveSoreness}/5 → мышцы не восстановлены`);
+    mult *= 0.85;
+  }
+  if (checkin.subjectiveStress && checkin.subjectiveStress >= 4) {
+    recs.push(`💔 Стресс ${checkin.subjectiveStress}/5 → ЦНС перегружена`);
+    mult *= 0.9;
+    rirDelta += 1;
+  }
+  if (checkin.subjectiveEnergy && checkin.subjectiveEnergy <= 2) {
+    recs.push(`⚡ Энергия ${checkin.subjectiveEnergy}/5 → низкая готовность`);
+    mult *= 0.85;
+  }
   if (checkin.hrvMs) {
     // 26.09.2026 было→стало: порог был абсолютным (30 мс) и МЕНЯЛ объём прямо в UI-чек-ине,
     // хотя 30 мс — нижняя граница коридора нормы, а не «плохое значение». Штрафуем только по
     // отклонению от личной базы (Plews 2013 PMID 23535808); без базы объём не трогаем.
     const hrvVerdict = hrvRecoveryMult(hrvSignalFromStore(checkin.hrvMs));
-    if (hrvVerdict.mult <= 0.85) { recs.push(`📊 ${hrvVerdict.note}`); mult *= 0.9; rirDelta += 1; }
-    else if (hrvVerdict.mult < 1) { recs.push(`📊 ${hrvVerdict.note}`); mult *= 0.9; }
-    else if (hrvVerdict.source === 'none') recs.push('ℹ️ HRV: замер есть, личной базы нет — объём не трогаем (абсолютные пороги RMSSD не переносимы между людьми).');
+    if (hrvVerdict.mult <= 0.85) {
+      recs.push(`📊 ${hrvVerdict.note}`);
+      mult *= 0.9;
+      rirDelta += 1;
+    } else if (hrvVerdict.mult < 1) {
+      recs.push(`📊 ${hrvVerdict.note}`);
+      mult *= 0.9;
+    } else if (hrvVerdict.source === 'none')
+      recs.push(
+        'ℹ️ HRV: замер есть, личной базы нет — объём не трогаем (абсолютные пороги RMSSD не переносимы между людьми).',
+      );
   }
 
   if (recs.length === 0) {
@@ -706,15 +1020,56 @@ export const CheckinGuardPanel: React.FC<GuardPanelProps> = () => {
         <span style={{ fontSize: 11, fontWeight: 700, color }}>×{mult.toFixed(2)}</span>
         <span style={{ fontSize: 10, color: DIM, marginLeft: 'auto' }}>{checkin.date || 'сегодня'}</span>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(70px, 1fr))', gap: 4, marginBottom: 6 }}>
-        {checkin.sleepHours != null && <div style={{ padding: '3px 5px', background: 'rgba(255,255,255,0.03)', borderRadius: 4, textAlign: 'center' }}><div style={{ fontSize: 9, color: DIM }}>Сон</div><div style={{ fontSize: 11, fontWeight: 700, color: DIM_STRONG }}>{checkin.sleepHours}ч</div></div>}
-        {checkin.subjectiveSoreness != null && <div style={{ padding: '3px 5px', background: 'rgba(255,255,255,0.03)', borderRadius: 4, textAlign: 'center' }}><div style={{ fontSize: 9, color: DIM }}>DOMS</div><div style={{ fontSize: 11, fontWeight: 700, color: DIM_STRONG }}>{checkin.subjectiveSoreness}/5</div></div>}
-        {checkin.subjectiveStress != null && <div style={{ padding: '3px 5px', background: 'rgba(255,255,255,0.03)', borderRadius: 4, textAlign: 'center' }}><div style={{ fontSize: 9, color: DIM }}>Стресс</div><div style={{ fontSize: 11, fontWeight: 700, color: DIM_STRONG }}>{checkin.subjectiveStress}/5</div></div>}
-        {checkin.subjectiveEnergy != null && <div style={{ padding: '3px 5px', background: 'rgba(255,255,255,0.03)', borderRadius: 4, textAlign: 'center' }}><div style={{ fontSize: 9, color: DIM }}>Энергия</div><div style={{ fontSize: 11, fontWeight: 700, color: DIM_STRONG }}>{checkin.subjectiveEnergy}/5</div></div>}
-        {checkin.hrvMs != null && <div style={{ padding: '3px 5px', background: 'rgba(255,255,255,0.03)', borderRadius: 4, textAlign: 'center' }}><div style={{ fontSize: 9, color: DIM }}>HRV</div><div style={{ fontSize: 11, fontWeight: 700, color: DIM_STRONG }}>{checkin.hrvMs}мс</div></div>}
+      <div
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(70px, 1fr))', gap: 4, marginBottom: 6 }}
+      >
+        {checkin.sleepHours != null && (
+          <div
+            style={{ padding: '3px 5px', background: 'rgba(255,255,255,0.03)', borderRadius: 4, textAlign: 'center' }}
+          >
+            <div style={{ fontSize: 9, color: DIM }}>Сон</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: DIM_STRONG }}>{checkin.sleepHours}ч</div>
+          </div>
+        )}
+        {checkin.subjectiveSoreness != null && (
+          <div
+            style={{ padding: '3px 5px', background: 'rgba(255,255,255,0.03)', borderRadius: 4, textAlign: 'center' }}
+          >
+            <div style={{ fontSize: 9, color: DIM }}>DOMS</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: DIM_STRONG }}>{checkin.subjectiveSoreness}/5</div>
+          </div>
+        )}
+        {checkin.subjectiveStress != null && (
+          <div
+            style={{ padding: '3px 5px', background: 'rgba(255,255,255,0.03)', borderRadius: 4, textAlign: 'center' }}
+          >
+            <div style={{ fontSize: 9, color: DIM }}>Стресс</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: DIM_STRONG }}>{checkin.subjectiveStress}/5</div>
+          </div>
+        )}
+        {checkin.subjectiveEnergy != null && (
+          <div
+            style={{ padding: '3px 5px', background: 'rgba(255,255,255,0.03)', borderRadius: 4, textAlign: 'center' }}
+          >
+            <div style={{ fontSize: 9, color: DIM }}>Энергия</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: DIM_STRONG }}>{checkin.subjectiveEnergy}/5</div>
+          </div>
+        )}
+        {checkin.hrvMs != null && (
+          <div
+            style={{ padding: '3px 5px', background: 'rgba(255,255,255,0.03)', borderRadius: 4, textAlign: 'center' }}
+          >
+            <div style={{ fontSize: 9, color: DIM }}>HRV</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: DIM_STRONG }}>{checkin.hrvMs}мс</div>
+          </div>
+        )}
       </div>
       <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
-        {recs.map((r, i) => <div key={i} style={{ marginBottom: 2 }}>{r}</div>)}
+        {recs.map((r, i) => (
+          <div key={i} style={{ marginBottom: 2 }}>
+            {r}
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -738,7 +1093,7 @@ export const BiomechanicsPanel: React.FC<GuardPanelProps> = ({ program, dir }) =
       if (!b.exerciseName) continue;
       const lower = b.exerciseName.toLowerCase();
       for (const { lift, keywords } of PL_LIFTS) {
-        if (keywords.some(k => lower.includes(k)) && !detectedLifts.includes(lift)) {
+        if (keywords.some((k) => lower.includes(k)) && !detectedLifts.includes(lift)) {
           detectedLifts.push(lift);
         }
       }
@@ -748,7 +1103,9 @@ export const BiomechanicsPanel: React.FC<GuardPanelProps> = ({ program, dir }) =
 
   return (
     <div className="train-biomech" style={{ ...CARD, padding: 10, borderLeft: '3px solid #06b6d4' }}>
-      <div style={{ fontSize: 13, fontWeight: 800, color: ACCENT, marginBottom: 6 }}>🦴 Биомеханика — диагностика движения ({detectedLifts.join(', ')})</div>
+      <div style={{ fontSize: 13, fontWeight: 800, color: ACCENT, marginBottom: 6 }}>
+        🦴 Биомеханика — диагностика движения ({detectedLifts.join(', ')})
+      </div>
       <PlDeadpointsBarPathCard />
     </div>
   );

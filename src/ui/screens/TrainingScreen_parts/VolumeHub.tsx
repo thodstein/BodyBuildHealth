@@ -37,7 +37,7 @@ function queryHubInit(initialMode?: HubMode, initialWeight?: number): { mode: Hu
   }
 }
 
-export const VolumeHub: React.FC<{ initialMode?: HubMode; initialWeight?: number; division?: VolumeDivision }> = ({ initialMode, initialWeight, division }) => {
+export const VolumeHub: React.FC<{ initialMode?: HubMode; initialWeight?: number; division?: VolumeDivision; calVersion?: number }> = ({ initialMode, initialWeight, division, calVersion }) => {
   const [queryInit] = useState(() => queryHubInit(initialMode ?? (division === 'pl' ? 'tonnage' : undefined), initialWeight));
   const [mode, setMode] = useState<HubMode>(queryInit.mode);
   const active = MODE_DEFS.find(d => d.m === mode)!;
@@ -121,7 +121,7 @@ export const VolumeHub: React.FC<{ initialMode?: HubMode; initialWeight?: number
           </div>
         </div>
         <div style={{ padding: 10 }}>
-          {mode === 'volume' && <VolumeOptimizerTab rows={hubRows} onRowsChange={setHubRows} division={division} />}
+          {mode === 'volume' && <VolumeOptimizerTab rows={hubRows} onRowsChange={setHubRows} division={division} calVersion={calVersion} />}
           {mode === 'tonnage' && <TonnageCalcTab sharedRows={hubRows} onSharedRowsChange={setHubRows} />}
           {mode === 'plates' && (
             <PlateCalcTab

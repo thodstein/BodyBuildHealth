@@ -6,9 +6,9 @@ import React from 'react';
 import { CalcQualityTab } from './CalcQualityTab';
 import BBFeedbackCard from './BBFeedbackCard';
 
-export interface QualityHubProps { onBuildPlan: () => void; }
+export interface QualityHubProps { onBuildPlan: () => void; calVersion?: number; }
 
-export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan }) => {
+export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan, calVersion }) => {
   return (
     <div className="train-qualitytool" style={{ padding: 4 }}>
       <div style={{ fontSize: 9, color: '#fff', marginBottom: 8, padding: '6px 10px', borderRadius: 8, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.12)', lineHeight: 1.4 }}>
@@ -17,7 +17,7 @@ export const QualityHub: React.FC<QualityHubProps> = ({ onBuildPlan }) => {
       <div style={{ marginBottom: 10 }}>
         <BBFeedbackCard />
       </div>
-      <CalcQualityTab onBuildPlan={onBuildPlan} />
+      <CalcQualityTab onBuildPlan={onBuildPlan} calVersion={calVersion} />
     </div>
   );
 };

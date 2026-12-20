@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import {
   QUALITY_HISTORY_CAP,
   buildQualityExportCsv,
@@ -16,9 +16,33 @@ import {
   QUALITY_HISTORY_KEY,
   resolveWorkMax,
 } from '../quality-hub-helpers';
+import {
+  clearMEVCalibration,
+  saveMEVCalibration,
+  type MEVCalibration,
+} from '../../../../engines/bb/bb-mev-calibration.engine';
+
+const MEV_KEY = 'he_bb_mev_calibration';
 
 beforeEach(() => {
-  try { localStorage.removeItem(QUALITY_HISTORY_KEY); } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(QUALITY_HISTORY_KEY);
+  } catch {
+    /* ignore */
+  }
+  try {
+    localStorage.removeItem(MEV_KEY);
+  } catch {
+    /* ignore */
+  }
+});
+
+afterEach(() => {
+  try {
+    localStorage.removeItem(MEV_KEY);
+  } catch {
+    /* ignore */
+  }
 });
 
 describe('quality-hub-helpers: resolveWorkMax', () => {
@@ -61,14 +85,16 @@ describe('quality-hub-helpers: buildSyntheticPlWeeks', () => {
 
   it('Wave-1 Э1.4: лифт определяется каноном detectLift, а не «accessory» для всего', () => {
     const tpl: any = {
-      week1: [{
-        exercises: [
-          { name: 'Присед', group: 'quads', sets: [{ pct: 0.8, reps: 3, sets: 5 }] },
-          { name: 'Жим лёжа', group: 'chest', sets: [{ pct: 0.75, reps: 5, sets: 3 }] },
-          { name: 'Становая', group: 'back', sets: [{ pct: 0.85, reps: 3, sets: 3 }] },
-          { name: 'Разводка', group: 'chest', sets: [{ pct: 0.6, reps: 12, sets: 3 }] },
-        ],
-      }],
+      week1: [
+        {
+          exercises: [
+            { name: 'Присед', group: 'quads', sets: [{ pct: 0.8, reps: 3, sets: 5 }] },
+            { name: 'Жим лёжа', group: 'chest', sets: [{ pct: 0.75, reps: 5, sets: 3 }] },
+            { name: 'Становая', group: 'back', sets: [{ pct: 0.85, reps: 3, sets: 3 }] },
+            { name: 'Разводка', group: 'chest', sets: [{ pct: 0.6, reps: 12, sets: 3 }] },
+          ],
+        },
+      ],
     };
     const ex = buildSyntheticPlWeeks(tpl)[0].days[0].exercises;
     // БЫЛО: все четыре = 'accessory' → V2 считал присед/тягу/жим по критериям изоляции.
@@ -76,7 +102,12 @@ describe('quality-hub-helpers: buildSyntheticPlWeeks', () => {
   });
 
   it('Wave-1 Э1.4: недели помечены как синтез из шаблона (фаза/делод НЕ известны)', () => {
-    const tpl: any = { weeks: [[{ exercises: [{ name: 'A', group: 'back', sets: [{ pct: 0.7, reps: 5, sets: 3 }] }] }], [{ exercises: [{ name: 'B', sets: [{ pct: 0.7, reps: 5, sets: 3 }] }] }]] };
+    const tpl: any = {
+      weeks: [
+        [{ exercises: [{ name: 'A', group: 'back', sets: [{ pct: 0.7, reps: 5, sets: 3 }] }] }],
+        [{ exercises: [{ name: 'B', sets: [{ pct: 0.7, reps: 5, sets: 3 }] }] }],
+      ],
+    };
     const w = buildSyntheticPlWeeks(tpl);
     for (const wk of w) {
       expect(wk.synthetic).toBe(true);
@@ -87,7 +118,11 @@ describe('quality-hub-helpers: buildSyntheticPlWeeks', () => {
   });
 
   it('Wave-1 Э1.4: настоящее имя дня из шаблона сохраняется', () => {
-    const tpl: any = { week1: [{ name: 'День силы', exercises: [{ name: 'Жим', group: 'chest', sets: [{ pct: 0.7, reps: 5, sets: 3 }] }] }] };
+    const tpl: any = {
+      week1: [
+        { name: 'День силы', exercises: [{ name: 'Жим', group: 'chest', sets: [{ pct: 0.7, reps: 5, sets: 3 }] }] },
+      ],
+    };
     expect(buildSyntheticPlWeeks(tpl)[0].days[0].name).toBe('День силы');
   });
   it('weeks приоритетнее week1', () => {
@@ -110,12 +145,29 @@ describe('quality-hub-helpers: deriveV2InputFromProgram', () => {
     bb: {
       weeks: [
         {
-          week: 1, sessions: [
-            { blocks: [{ muscle: 'chest', exerciseName: 'Жим лёжа', sets: [{ reps: 8, rir: 2 }, { reps: 8, rir: 1 }, { reps: 8, rir: 2 }] }] },
+          week: 1,
+          sessions: [
+            {
+              blocks: [
+                {
+                  muscle: 'chest',
+                  exerciseName: 'Жим лёжа',
+                  sets: [
+                    { reps: 8, rir: 2 },
+                    { reps: 8, rir: 1 },
+                    { reps: 8, rir: 2 },
+                  ],
+                },
+              ],
+            },
             { blocks: [{ muscle: 'chest', exerciseName: 'Разводка', sets: [{ reps: 12, rir: 2 }] }] },
           ],
         },
-        { week: 2, deload: true, sessions: [{ blocks: [{ muscle: 'chest', exerciseName: 'Жим лёжа', sets: [{ reps: 8, rir: 4 }] }] }] },
+        {
+          week: 2,
+          deload: true,
+          sessions: [{ blocks: [{ muscle: 'chest', exerciseName: 'Жим лёжа', sets: [{ reps: 8, rir: 4 }] }] }],
+        },
       ],
     },
   };
@@ -137,8 +189,12 @@ describe('quality-hub-helpers: deriveV2InputFromProgram', () => {
 
 describe('quality-hub-helpers: история', () => {
   const snap = (score: number) => ({
-    programId: 'p1', title: 'T', division: 'bb' as const,
-    score, grade: 'g', v2Score: score,
+    programId: 'p1',
+    title: 'T',
+    division: 'bb' as const,
+    score,
+    grade: 'g',
+    v2Score: score,
     perMuscle: [{ muscle: 'chest', peakSets: score, status: 'ok' }],
   });
   it('save/load/remove + кап 10', () => {
@@ -161,11 +217,17 @@ describe('quality-hub-helpers: сравнение', () => {
   it('дельта скора и мышц', () => {
     const c = compareQualitySnapshots(
       { score: 70, perMuscle: [{ muscle: 'chest', peakSets: 10, status: 'ok' }] },
-      { score: 80, perMuscle: [{ muscle: 'chest', peakSets: 14, status: 'ok' }, { muscle: 'back', peakSets: 8, status: 'ok' }] },
+      {
+        score: 80,
+        perMuscle: [
+          { muscle: 'chest', peakSets: 14, status: 'ok' },
+          { muscle: 'back', peakSets: 8, status: 'ok' },
+        ],
+      },
     );
     expect(c.scoreDelta).toBe(10);
-    expect(c.muscleDelta.find(m => m.muscle === 'chest')?.delta).toBe(4);
-    expect(c.muscleDelta.find(m => m.muscle === 'back')?.delta).toBe(8);
+    expect(c.muscleDelta.find((m) => m.muscle === 'chest')?.delta).toBe(4);
+    expect(c.muscleDelta.find((m) => m.muscle === 'back')?.delta).toBe(8);
   });
 });
 
@@ -225,8 +287,28 @@ describe('quality-hub-helpers: derive делод-глубина', () => {
       meta: { direction: 'bb' },
       bb: {
         weeks: [
-          { week: 1, sessions: [{ blocks: [{ muscle: 'chest', exerciseName: 'Жим', sets: [{ reps: 8, rir: 2 }, { reps: 8, rir: 2 }] }] }] },
-          { week: 2, deload: true, sessions: [{ blocks: [{ muscle: 'chest', exerciseName: 'Жим', sets: [{ reps: 8, rir: 4 }] }] }] },
+          {
+            week: 1,
+            sessions: [
+              {
+                blocks: [
+                  {
+                    muscle: 'chest',
+                    exerciseName: 'Жим',
+                    sets: [
+                      { reps: 8, rir: 2 },
+                      { reps: 8, rir: 2 },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            week: 2,
+            deload: true,
+            sessions: [{ blocks: [{ muscle: 'chest', exerciseName: 'Жим', sets: [{ reps: 8, rir: 4 }] }] }],
+          },
         ],
       },
     };
@@ -238,10 +320,115 @@ describe('quality-hub-helpers: derive делод-глубина', () => {
   });
 });
 
+describe('quality-hub-helpers: deriveV2InputFromProgram — MEV-калибровка', () => {
+  const CAL: MEVCalibration = {
+    id: 'mev-hub',
+    level: 'intermediate',
+    startedAt: '2026-01-01T00:00:00.000Z',
+    startSetsByMuscle: { chest: 6, back: 8 },
+    weeks: [],
+    resolvedAt: '2026-01-08T00:00:00.000Z',
+    userMevByMuscle: { chest: 4 },
+    userMrvByMuscle: { chest: 16 },
+  };
+  const bbWeeks = [
+    {
+      week: 1,
+      sessions: [
+        {
+          blocks: [
+            {
+              muscle: 'chest',
+              exerciseName: 'Жим лёжа',
+              sets: [
+                { reps: 8, rir: 2 },
+                { reps: 8, rir: 2 },
+              ],
+            },
+            {
+              muscle: 'back',
+              exerciseName: 'Тяга',
+              sets: [
+                { reps: 8, rir: 2 },
+                { reps: 8, rir: 2 },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ];
+  const bbProgram: any = { meta: { id: 'p-mev', direction: 'bb' }, bb: { weeks: bbWeeks } };
+  const hybridProgram: any = {
+    meta: { id: 'p-hybrid', direction: 'hybrid' },
+    hybrid: { bbWeeks },
+    pl: {
+      customWeeks: [
+        {
+          week: 1,
+          days: [
+            { exercises: [{ name: 'Жим лёжа', muscle: 'chest', lift: 'bench', sets: [{ sets: 3, reps: 5, rir: 2 }] }] },
+          ],
+        },
+      ],
+    },
+  };
+
+  it('BB + калибровка: chest персональный 4/7/16, некалиброванная мышца — популяционная', () => {
+    saveMEVCalibration(CAL);
+    const v = deriveV2InputFromProgram(bbProgram, 'bb', 'intermediate')!;
+    expect([v.mev.chest, v.mav.chest, v.mrv.chest]).toEqual([4, 7, 16]);
+    expect([v.mev.back, v.mav.back, v.mrv.back]).toEqual([10, 16, 24]);
+  });
+
+  it('явный calArg приоритетнее localStorage; null → популяционные', () => {
+    saveMEVCalibration(CAL);
+    const explicit = deriveV2InputFromProgram(bbProgram, 'bb', 'intermediate', CAL)!;
+    expect([explicit.mev.chest, explicit.mav.chest, explicit.mrv.chest]).toEqual([4, 7, 16]);
+    const nullCal = deriveV2InputFromProgram(bbProgram, 'bb', 'intermediate', null)!;
+    expect([nullCal.mev.chest, nullCal.mav.chest, nullCal.mrv.chest]).toEqual([8, 14, 20]);
+  });
+
+  it('division=pl — строго популяционная даже с сохранённой BB-калибровкой', () => {
+    saveMEVCalibration(CAL);
+    const v = deriveV2InputFromProgram(hybridProgram, 'pl', 'intermediate')!;
+    expect([v.mev.chest, v.mav.chest, v.mrv.chest]).toEqual([8, 14, 20]);
+  });
+
+  it('hybrid ББ — калибровка применяется', () => {
+    saveMEVCalibration(CAL);
+    const v = deriveV2InputFromProgram(hybridProgram, 'bb', 'intermediate')!;
+    expect([v.mev.chest, v.mav.chest, v.mrv.chest]).toEqual([4, 7, 16]);
+  });
+
+  it('ARM/COMBAT (не ББ/hybrid) — популяционная даже с BB-телом и калибровкой', () => {
+    saveMEVCalibration(CAL);
+    for (const direction of ['arm', 'combat']) {
+      const prog: any = { meta: { id: 'p-' + direction, direction }, bb: { weeks: bbWeeks } };
+      const v = deriveV2InputFromProgram(prog, 'bb', 'intermediate')!;
+      expect([v.mev.chest, v.mav.chest, v.mrv.chest]).toEqual([8, 14, 20]);
+    }
+  });
+
+  it('после сброса калибровки — возврат к популяционным', () => {
+    saveMEVCalibration(CAL);
+    expect(deriveV2InputFromProgram(bbProgram, 'bb', 'intermediate')!.mev.chest).toBe(4);
+    clearMEVCalibration();
+    const v = deriveV2InputFromProgram(bbProgram, 'bb', 'intermediate')!;
+    expect([v.mev.chest, v.mav.chest, v.mrv.chest]).toEqual([8, 14, 20]);
+  });
+});
+
 describe('quality-hub-helpers: экспорт', () => {
   const input = {
-    title: 'T<script>alert(1)</script>', division: 'bb' as const, level: 'intermediate', pedLabel: 'Натурал',
-    score: 80, grade: 'g', v2Score: 82, v2Grade: '🟢 Профессионально',
+    title: 'T<script>alert(1)</script>',
+    division: 'bb' as const,
+    level: 'intermediate',
+    pedLabel: 'Натурал',
+    score: 80,
+    grade: 'g',
+    v2Score: 82,
+    v2Grade: '🟢 Профессионально',
     perMuscle: [{ muscle: 'chest', peakSets: 12, avgSets: 10, mev: 8, mav: 14, mrv: 20, status: 'ok' }],
     v2Issues: [{ id: 'x', severity: 'warning', message: 'тест' }],
   };

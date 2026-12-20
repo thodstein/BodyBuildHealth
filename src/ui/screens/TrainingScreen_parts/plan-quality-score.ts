@@ -1,8 +1,12 @@
 /**
  * plan-quality-score.ts — чистая функция оценки качества плана (извлечено из TrainingConstructor/PlanDisplay).
  * Не зависит от React. Используется CalcQualityTab и (потенциально) редактором программ.
+ * Легаси-путь: по умолчанию ориентиры популяционные (getVolumeLandmarks); персональная MEV-калибровка
+ * подключается только явным opts.useCalibration (гейт направления — на вызывающем: только ББ/hybrid, не PL).
  */
 import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
+import { manualLandmarksFor } from '../../../engines/manual-constructor/manual-landmarks';
+import type { MEVCalibration } from '../../../engines/bb/bb-mev-calibration.engine';
 
 /** Канонический грейд V2 (границы 85/65/45) — единый для новых поверхностей хаба.
  *  Локальные color-пороги функции ниже (80/50) оставлены как есть ради совместимости. */
@@ -14,7 +18,7 @@ export function calcQualityScore(
   weeklySets: Record<string, number>,
   level: string,
   goal: string,
-  opts?: { mrvOverride?: number | null; onCourse?: boolean; courseIntensity?: 'none' | 'mild' | 'moderate' | 'heavy'; labMult?: number; readiness?: number }
+  opts?: { mrvOverride?: number | null; onCourse?: boolean; courseIntensity?: 'none' | 'mild' | 'moderate' | 'heavy'; labMult?: number; readiness?: number; useCalibration?: boolean; cal?: MEVCalibration | null }
 ): {
   score: number; color: string;
   breakdown: { label: string; ok: boolean; detail: string }[];
@@ -32,7 +36,9 @@ export function calcQualityScore(
   const readinessFactor = readiness >= 80 ? 0.4 : readiness >= 60 ? 0.7 : 1.0;
 
   for (const [g, sets] of Object.entries(weeklySets)) {
-    const lm = getVolumeLandmarks(level, g);
+    const lm = opts?.useCalibration
+      ? manualLandmarksFor(level, g, opts.cal)
+      : getVolumeLandmarks(level, g);
     if (!lm) continue;
     let mrv = Math.round(lm.mrv * mrvScale);
     let mev = Math.round(lm.mev * mrvScale);

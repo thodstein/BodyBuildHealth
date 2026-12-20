@@ -170,6 +170,9 @@ import {
 import { getVolumeLandmarks, MUSCLE_LABEL_RU } from '../../../engines/volume-landmarks.engine';
 import { manualLandmarksFor, usesManualMevCalibration } from '../../../engines/manual-constructor/manual-landmarks';
 import { MevCalibrationCard } from './MevCalibrationCard';
+import { MevWeeklyProtocolCard } from './MevWeeklyProtocolCard';
+import { PrepCycleCard } from './PrepCycleCard';
+import { ManualBbProToolsCard } from './ManualBbProToolsCard';
 import { GROUP_RU } from './program-types';
 import { SPLIT_PATTERNS } from '../../../engines/bb/bb-split-patterns';
 import {
@@ -1651,14 +1654,8 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     }
     return 'profile';
   });
-  const estepResetFirst = useRef(true);
-  useEffect(() => {
-    if (estepResetFirst.current) {
-      estepResetFirst.current = false;
-      return;
-    }
-    setEstep('profile');
-  }, [program.meta.id]);
+  // При замене программы (meta.id) остаёмся на текущем шаге: все шаги PRO_EDITOR_STEPS
+  // доступны всем направлениям, а запись шага ниже сохраняет новый id с текущим шагом.
   useEffect(() => {
     try {
       sessionStorage.setItem(MANUAL_STORAGE_KEYS.EDITOR_STEP, JSON.stringify({ id: program.meta.id, step: estep }));
@@ -4388,7 +4385,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             labMrvMult={labAdjust.mrvMultiplier}
             quality={qualityUi}
           />
-          <MevCalibrationCard level={program.meta.level} onChanged={() => setMevCalVersion((v) => v + 1)} />
+          <MevCalibrationCard
+            level={program.meta.level}
+            refreshKey={mevCalVersion}
+            onChanged={() => setMevCalVersion((v) => v + 1)}
+          />
           {/* Compact фикс объёма — 1 клик, доступен всем (standard тоже) — недобор и перегруз */}
           {(() => {
             const q = qualityUi;
@@ -4672,7 +4673,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             labMrvMult={labAdjust.mrvMultiplier}
             quality={qualityUi}
           />
-          <MevCalibrationCard level={program.meta.level} onChanged={() => setMevCalVersion((v) => v + 1)} />
+          <MevCalibrationCard
+            level={program.meta.level}
+            refreshKey={mevCalVersion}
+            onChanged={() => setMevCalVersion((v) => v + 1)}
+          />
           <QualityChecklistCard
             program={program}
             onChange={onChange as any}
@@ -4680,6 +4685,34 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             tprofile={tprofile}
             labMrv={labAdjust.mrvMultiplier}
             quality={qualityUi}
+          />
+        </>
+      )}
+      {estep === 'weeks' && (dir === 'bb' || dir === 'hybrid') && (
+        <>
+          <MevWeeklyProtocolCard
+            key={`mev-weekly-${program.meta.id}`}
+            level={program.meta.level}
+            refreshKey={mevCalVersion}
+            onChanged={() => setMevCalVersion((v) => v + 1)}
+          />
+          <PrepCycleCard
+            key={`prep-${program.meta.id}`}
+            program={program}
+            onChange={(next) => {
+              lastEditKindRef.current = null;
+              onChangeWithUndo(syncProgramMetaWithBody(next));
+            }}
+            showToast={showToast}
+          />
+          <ManualBbProToolsCard
+            key={`pro-tools-${program.meta.id}`}
+            program={program}
+            onChange={(next) => {
+              lastEditKindRef.current = null;
+              onChangeWithUndo(syncProgramMetaWithBody(next));
+            }}
+            showToast={showToast}
           />
         </>
       )}
@@ -6610,6 +6643,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       )}
       {estep === 'weeks' && !showTableView && dir === 'combat' && program.combat && (
         <ArmEditor
+          key={program.meta.id}
           body={program.combat as any}
           level={program.meta.level}
           onChange={(combat) => update({ combat: { ...combat, direction: 'combat' } as any })}

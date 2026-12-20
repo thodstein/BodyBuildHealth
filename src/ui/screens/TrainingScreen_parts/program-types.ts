@@ -1,5 +1,7 @@
 import type React from 'react';
 import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
+import { manualLandmarksFor } from '../../../engines/manual-constructor/manual-landmarks';
+import type { MEVCalibration } from '../../../engines/bb/bb-mev-calibration.engine';
 
 export const ACCENT = '#00e68a';
 export const DIM = 'rgba(255,255,255,0.5)';
@@ -53,8 +55,9 @@ export function getMrv(level: string, onCourse: boolean, courseIntensity: string
   return baseMrv * courseMult * labMultiplier;
 }
 
-export function getPerMuscleMrvFromLevel(level: string, muscle: string, onCourse: boolean, courseIntensity: string, labMultiplier: number): { mev: number; mav: number; mrv: number } {
-  const lm = getVolumeLandmarks(level, muscle);
+/** Легаси-хелпер: по умолчанию популяционные ориентиры; MEV-калибровка — только opts.useCalibration (гейт направления на вызывающем). */
+export function getPerMuscleMrvFromLevel(level: string, muscle: string, onCourse: boolean, courseIntensity: string, labMultiplier: number, opts?: { useCalibration?: boolean; cal?: MEVCalibration | null }): { mev: number; mav: number; mrv: number } {
+  const lm = opts?.useCalibration ? manualLandmarksFor(level, muscle, opts.cal) : getVolumeLandmarks(level, muscle);
   if (!lm) return { mev: 6, mav: 10, mrv: 15 };
   const courseMult = onCourse ? (courseIntensity === 'heavy' ? 1.3 : courseIntensity === 'mild' ? 1.15 : 1.2) : 1;
   return {

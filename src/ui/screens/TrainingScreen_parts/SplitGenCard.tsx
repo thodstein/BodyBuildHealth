@@ -202,7 +202,9 @@ const INJURY_UI_OPTIONS = [
   { id: 'ankle', label: 'Голеностоп' },
 ];
 
-// MEV/MAV/MRV per group — канон volume-landmarks.engine (intermediate), без дубля хардкода
+// MEV/MAV/MRV per group — канон volume-landmarks.engine (intermediate), без дубля хардкода.
+// Исключение: универсальный генератор сплитов без пропсов, не привязан к программе/направлению —
+// используются нейтральные популяционные нормы intermediate; MEV-калибровка к нему не применяется.
 const VOLUME_NORMS: Record<string, { mev: number; mav: number; mrv: number }> = (() => {
   const groups = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core'] as const;
   const out: Record<string, { mev: number; mav: number; mrv: number }> = {} as any;

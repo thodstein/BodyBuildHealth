@@ -24,15 +24,23 @@ const CARD: React.CSSProperties = {
 const MUSCLE_ORDER = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core'] as const;
 
 /** Сравнить текущие сеты с MRV/MAV по уровню. */
-function compareWithLandmarks(level: string, current: number, muscle: string): { status: 'over' | 'high' | 'ok' | 'low' | 'u_meaning'; label: string; pct: number } {
+function compareWithLandmarks(
+  level: string,
+  current: number,
+  muscle: string,
+): { status: 'over' | 'high' | 'ok' | 'low' | 'u_meaning'; label: string; pct: number } {
   try {
     const lm = manualLandmarksFor(level, muscle);
     if (!lm) return { status: 'u_meaning', label: 'нет ландмарок', pct: 0 };
-    if (current > lm.mrv) return { status: 'over', label: `⚠ > MRV (${lm.mrv})`, pct: Math.round((current / lm.mrv) * 100) };
-    if (current >= lm.mav) return { status: 'high', label: `🔶 MAV→${lm.mav} (MRV ${lm.mrv})`, pct: Math.round((current / lm.mav) * 100) };
+    if (current > lm.mrv)
+      return { status: 'over', label: `⚠ > MRV (${lm.mrv})`, pct: Math.round((current / lm.mrv) * 100) };
+    if (current >= lm.mav)
+      return { status: 'high', label: `🔶 MAV→${lm.mav} (MRV ${lm.mrv})`, pct: Math.round((current / lm.mav) * 100) };
     if (current >= lm.mev) return { status: 'ok', label: `✅ в MEV→MAV`, pct: Math.round((current / lm.mev) * 100) };
     return { status: 'low', label: `⬇ ниже MEV (${lm.mev})`, pct: Math.round((current / lm.mev) * 100) };
-  } catch { return { status: 'u_meaning', label: 'ошибка ландмарок', pct: 0 }; }
+  } catch {
+    return { status: 'u_meaning', label: 'ошибка ландмарок', pct: 0 };
+  }
 }
 
 /** ────────────────────────────────────────────────────────────────────────
@@ -76,7 +84,10 @@ export const BbContextPanel: React.FC<{ program: UserProgram; level: string; cal
 
   const totalWeeks = bb.weeks.length;
   const totalSessions = bb.weeks.reduce((sum, w) => sum + w.sessions.length, 0);
-  const compoundBlocks = bb.weeks.reduce((sum, w) => sum + w.sessions.reduce((s2, s) => s2 + s.blocks.filter((b) => b.type === 'compound').length, 0), 0);
+  const compoundBlocks = bb.weeks.reduce(
+    (sum, w) => sum + w.sessions.reduce((s2, s) => s2 + s.blocks.filter((b) => b.type === 'compound').length, 0),
+    0,
+  );
 
   if (totalSessions === 0) {
     return (
@@ -86,7 +97,8 @@ export const BbContextPanel: React.FC<{ program: UserProgram; level: string; cal
           Нет ни одной сессии. Добавьте первую сессию и упражнения — панель покажет MRV-баланс и ссылки на инструменты.
         </div>
         <div style={{ fontSize: 10, color: DIM, marginTop: 6, lineHeight: 1.5 }}>
-          💡 Используйте кнопку <b>«⚡ Заполнить автоматически»</b> выше, чтобы получить черновик с подобранными упражнениями.
+          💡 Используйте кнопку <b>«⚡ Заполнить автоматически»</b> выше, чтобы получить черновик с подобранными
+          упражнениями.
         </div>
       </div>
     );
@@ -96,7 +108,9 @@ export const BbContextPanel: React.FC<{ program: UserProgram; level: string; cal
     <div className="train-bbctx" style={{ ...CARD, padding: 10, borderLeft: '2px solid rgba(0,230,138,0.2)' }}>
       <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT, marginBottom: 6 }}>📋 Состояние ББ-программы</div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(80px, 1fr))', gap: 6, marginBottom: 8 }}>
+      <div
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(80px, 1fr))', gap: 6, marginBottom: 8 }}
+      >
         <Mini label="Недели" value={totalWeeks} />
         <Mini label="Сессии" value={totalSessions} />
         <Mini label="Базовых" value={compoundBlocks} />
@@ -105,10 +119,40 @@ export const BbContextPanel: React.FC<{ program: UserProgram; level: string; cal
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
         {statusByMuscle.map((row) => (
-          <div key={row.muscle} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px', borderRadius: 6, background: 'rgba(255,255,255,0.02)' }}>
-            <span style={{ fontSize: 10, color: DIM_STRONG, flex: '0 0 90px' }}>{GROUP_RU[row.muscle] ?? row.muscle}</span>
-            <span style={{ flex: 1, fontSize: 10, color: row.status === 'over' ? '#ef4444' : row.status === 'low' ? '#3b82f6' : DIM_STRONG }}>{row.label}</span>
-            <span style={{ fontSize: 10, fontWeight: 700, color: row.status === 'over' ? '#ef4444' : row.status === 'low' ? '#3b82f6' : ACCENT, minWidth: 28, textAlign: 'right' }}>{row.current} с</span>
+          <div
+            key={row.muscle}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '4px 6px',
+              borderRadius: 6,
+              background: 'rgba(255,255,255,0.02)',
+            }}
+          >
+            <span style={{ fontSize: 10, color: DIM_STRONG, flex: '0 0 90px' }}>
+              {GROUP_RU[row.muscle] ?? row.muscle}
+            </span>
+            <span
+              style={{
+                flex: 1,
+                fontSize: 10,
+                color: row.status === 'over' ? '#ef4444' : row.status === 'low' ? '#3b82f6' : DIM_STRONG,
+              }}
+            >
+              {row.label}
+            </span>
+            <span
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                color: row.status === 'over' ? '#ef4444' : row.status === 'low' ? '#3b82f6' : ACCENT,
+                minWidth: 28,
+                textAlign: 'right',
+              }}
+            >
+              {row.current} с
+            </span>
           </div>
         ))}
         {ungrouped.length > 0 && (
@@ -117,7 +161,6 @@ export const BbContextPanel: React.FC<{ program: UserProgram; level: string; cal
           </div>
         )}
       </div>
-
     </div>
   );
 };

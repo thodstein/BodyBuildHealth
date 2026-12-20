@@ -1,5 +1,40 @@
 # Ручной планировщик — полный перечень остатка (после волн 19–20, 2026-12-19)
 
+> **Статус на 2026-12-20 (волна 21):** весь перечень ниже закрыт волной 21 (детали и проверки —
+> `docs/MANUAL-PLANNER-AUDIT-2026-12-16.md`, «Волна 21»). Итог по пунктам:
+> - **M-B1** — закрыто: `pl-effective-plan.test.ts` исправлен (ключи `edits` по кумулятивному индексу подхода),
+>   14/14 passed.
+> - **M-B2 / M-P1** — закрыто: `key={program.meta.id}` combat-`ArmEditor`; шаг редактора сохраняется при замене
+>   программы; регрессионные тесты в `manual-mev-calibration-ui.test.tsx` и `manual-wave21-pro-tools-ui.test.tsx`.
+> - **M-B3** — закрыто: Quality Hub (`deriveV2InputFromProgram` + `calVersion`) и `VolumeOptimizerTab`/`VolumeHub`/
+>   `PlannerToolsPanel` + опциональный `landmarksFor` в volume-движках (BB — персональные, PL — популяционные);
+>   `plan-quality-score`/`getPerMuscleMrvFromLevel` — флаги `useCalibration`/`cal`; `SplitGenCard` — комментарий-исключение.
+> - **M-B4 / M-P2 / M-P3** — закрыто: confirm сброса личного MEV, синхронизация карточки (`storage`/`focus`/
+>   `visibilitychange`/событие/`refreshKey`), бейджи MEV/MAV/MRV + дневник/окно + полный `notes` в `<details>` (390px).
+> - **M-F1 / M-F2 / M-F3 / M-F4 / M-F6** — закрыто: CI-шаг `E2E_USE_DIST=1 npm run e2e:manual` (preview-прогон OK);
+>   `npm run test:manual` (236 файлов / 3313 тестов до фикс-раунда → 247 файлов / 3465 тестов passed после
+>   фикс-раунда); полный `npm test` — 2755 файлов / 33873 теста:
+>   `2727 passed` / `24 failed` (30 failed tests), из них 2 наших zone-файла `cycle-catalog-*` (ARM-локализация
+>   `kta_singles` → «Синглы KTA…») исправлены и passed, остальные 22 файла / 24 теста — чужие/предсуществующие зоны
+>   (support/labs/arm-prep source-guards/cardio/profile/калькулятор/нативные); e2e-проверка MEV-карточки stateless;
+>   3 legacy-файла приведены к Prettier.
+> - **M-F5** — закрыто ядро всех 5 PRO-инструментов в ручном BB/hybrid-контуре (travel, execution corrections,
+>   калибровка весов, prep-cycle/prep-season, недельный протокол MEV) с карточками, интеграцией (уникальные
+>   key-префиксы `mev-weekly-`/`prep-`/`pro-tools-` + `program.meta.id`) и тестами; вне критериев паритета остались
+>   расширения (позирование/чек-ины prep, PDF/ICS/JSON prep, async prep-worker, сохранение весов в профиль, диапазон
+>   недель в travel) — см. §14 аудита.
+> - **M-F7** — закрыто: §14/backlog синхронизированы.
+> - **M-R1** — push не выполнялся (по условию; `main` впереди `origin/main` из-за чужих незапушенных коммитов).
+> - **M-R2** — закрыто: debug APK пересобран (`cap sync` OK, `gradlew assembleDebug` BUILD SUCCESSFUL, 138.9 МБ),
+>   эмулятор `bbh_api36` (headless): CDP-смоук `[apk-smoke:wave21] OK` — хаб/бэкап (open/drop idle/input/hint, min 44px),
+>   экспорт-панель (7 кнопок min 44px, Escape+фокус), «Недели» (MEV-карточка population 44/44, новые карточки,
+>   overflow 0, ключ пуст), недельный MEV start→finish→бейджи `Грудь: MEV 6 · MAV 11 · MRV 15`→confirm-сброс→population,
+>   таблица плана (8 табов, 1 selected), 0 page/console errors; скриншоты `apk-wave21-*.png` в `%TEMP%\opencode`.
+> - **M-R3** — `reviewer` (первый проход — `fix-first`: P1 embedded-hybrid Prep, P2 pct-веса / strict sync /
+>   `VolumeOptimizerTab` default, P3-доборы — все исправлены и покрыты тестами); повторный `reviewer` — `ok`
+>   (уникальные key-префиксы, travel legacy `%1RM`, доки); финальный `verifier` — `PASS` (полный `type-check` exit 0,
+>   0 ошибок; 2 файла / 26 тестов; артефакты свежие).
+
 > **Область:** только ручной планировщик BodyBuildHealth (хаб, визард, редактор BB/hybrid/PL/ARM/COMBAT,
 > движки `manual-constructor`/`user-program`/`volume-landmarks`/LMS-оверлей, MEV-калибровка для ручного
 > ББ/hybrid-контура, бэкап, экспорт/печать, `e2e/manual-planner-smoke.mjs`). Другие направления (TA/Strong,

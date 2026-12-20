@@ -36,7 +36,7 @@ type LevelKey = 'beginner' | 'intermediate' | 'advanced' | 'enhanced';
  * Два разделения: ПЛ (сила) и ББ (гипертрофия), кнопка учета ПЕД + всех ключевых параметров,
  * живой пересчет, сравнение натурал/курс, лабораторная коррекция, детальный разбор.
  */
-export const CalcQualityTab: React.FC<{ program?: UserProgram | null; level?: string; goal?: string; onBuildPlan: () => void }> = ({ program: propsProgram, level = 'intermediate', goal = 'hypertrophy', onBuildPlan }) => {
+export const CalcQualityTab: React.FC<{ program?: UserProgram | null; level?: string; goal?: string; onBuildPlan: () => void; calVersion?: number }> = ({ program: propsProgram, level = 'intermediate', goal = 'hypertrophy', onBuildPlan, calVersion }) => {
   const linked = useDataLink();
   // P7: выбор программы + разделение вынесены в useQualityProgram (логика 1-в-1).
   const { programs, selectedId, setSelectedId, division, setDivision, selectedProgram, isHybrid } = useQualityProgram(propsProgram);
@@ -90,7 +90,9 @@ export const CalcQualityTab: React.FC<{ program?: UserProgram | null; level?: st
     try { return adaptForPEDs(peds as any, base, pedDosesEdit, courseIntensity); } catch { return null; }
   }, [usePed, peds, pedDosesEdit, courseIntensity]);
 
-  // Вычисляем анализ для выбранного разделения — с учётом hybrid и PL-синтетики
+  // Вычисляем анализ для выбранного разделения — с учётом hybrid и PL-синтетики.
+  // calVersion: MEV-калибровка в localStorage меняется вне пропсов → форсируем пересчёт
+  // analysis / analysisNatural / v2 (как mevCalVersion в ProgramEditorView).
   const analysis = useMemo(() => {
     if (!selectedProgram) return null;
     const progForCalc = programForDivision(selectedProgram, division, (id: string) => getCycleById(id));
@@ -106,14 +108,14 @@ export const CalcQualityTab: React.FC<{ program?: UserProgram | null; level?: st
       division,
       enableV2: true,
     });
-  }, [selectedProgram, effectiveLevel, usePed, peds, pedDosesEdit, courseIntensity, labMult, division]);
+  }, [selectedProgram, effectiveLevel, usePed, peds, pedDosesEdit, courseIntensity, labMult, division, calVersion]);
 
   const analysisNatural = useMemo(() => {
     if (!usePed || !selectedProgram) return null;
     const progForCalc = programForDivision(selectedProgram, division, (id: string) => getCycleById(id));
     if (!progForCalc) return null;
     return computePlanQualityFor(progForCalc as UserProgram, effectiveLevel, { onCourse: false, courseIntensity: 'moderate', labMult: useLab ? labMult : 1, division, enableV2: true });
-  }, [selectedProgram, effectiveLevel, usePed, useLab, labMult, division]);
+  }, [selectedProgram, effectiveLevel, usePed, useLab, labMult, division, calVersion]);
 
   // Wave-1 Э1.4: тот же источник истины, что и в programForDivision (plTemplateSynthesis).
   const templateSynth = useMemo(
@@ -137,7 +139,7 @@ export const CalcQualityTab: React.FC<{ program?: UserProgram | null; level?: st
       if (!input) return null;
       return composeQualityScoreV2(input);
     } catch { return null; }
-  }, [selectedProgram, division, effectiveLevel]);
+  }, [selectedProgram, division, effectiveLevel, calVersion]);
 
   const overloadFix = useMemo(() => {
     const out: Record<string, number> = {};

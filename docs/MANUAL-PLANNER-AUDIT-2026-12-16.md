@@ -581,6 +581,21 @@
 
 ## 14. Что осталось (бэклог)
 
+- **Закрыто волной 21 (2026-12-20):** полный перечень `docs/MANUAL-PLANNER-BACKLOG-2026-12-19.md` — M-B1 (красный
+  `pl-effective-plan.test.ts`: ключи `edits` по кумулятивному индексу подхода, 14/14 passed); M-B2
+  (`key={program.meta.id}` combat-`ArmEditor`); M-P1 (шаг редактора сохраняется при замене программы); M-B3
+  (Quality Hub `deriveV2InputFromProgram` + `CalcQualityTab`/`QualityHub` `calVersion`; `VolumeOptimizerTab`/
+  `VolumeHub`/`PlannerToolsPanel` + опциональный `landmarksFor` в `volume-optimizer-pro`/`volume-sra`/`volume-canonical`
+  для BB-режима, PL строго популяционный; `plan-quality-score`/`getPerMuscleMrvFromLevel` — обратно совместимые флаги;
+  `SplitGenCard` — комментарий-исключение); M-B4 (confirm сброса MEV), M-P2 (синхронизация `MevCalibrationCard`:
+  `storage`/`focus`/`visibilitychange`/`manual-mev-calibration-changed` + `refreshKey`), M-P3 (бейджи MEV/MAV/MRV,
+  счётчик свежих тренировок/окно, полный `notes` в `<details>`, 390px); M-F1 (`E2E_USE_DIST=1 npm run e2e:manual` +
+  CI-шаг в `.github/workflows/ci.yml`), M-F2 (`npm run test:manual` — 236 файлов / 3313 тестов passed), M-F3 (полный
+  `npm test` — итог в «Волне 21» ниже), M-F4 (e2e-проверка MEV-карточки stateless), M-F5 (перенос 5 PRO-инструментов
+  ББ-авто в ручной контур: travel-адаптация + `TravelWeekCard`; execution corrections + `ExecutionCorrectionsCard`;
+  калибровка весов + `BbWeightCalibrationCard`; prep-cycle/prep-season + `PrepCycleCard`; недельный протокол MEV +
+  `MevWeeklyProtocolCard`), M-F6 (Prettier 3 legacy-файлов), M-F7 (синхронизация §14 и backlog-дока), M-R2 (debug APK +
+  эмулятор-смоук — итог в «Волне 21»), M-R3 (`reviewer` + `verifier`).
 - **Закрыто волной 20 (2026-12-19):** MEV-калибровка в ручном ББ/hybrid-контуре (`manual-landmarks.ts` —
   `manualLandmarksFor`/`usesManualMevCalibration`; `manual-quality.engine.ts` — персональные MEV/MAV/MRV, MEV-floor
   не поднимает персональный MEV; `manual-export-pro.engine.ts` — XLSX/HTML-сводки; `manual-periodization-pro.engine.ts`
@@ -617,10 +632,6 @@
   выровнен на `available`-канон (override > внешний `meta.weeks` > fallback min(declared, available)); сквозной
   `manual-journey.test.tsx` (BB и PL: создать → quick-add → Итог → сохранить → reopen → проверить → экспорт);
   удалены мёртвые легаси `ProgramEditorPanels.tsx` и `ExerciseCalcTab.tsx`; §14 почищен от устаревших пунктов.
-- **Осознанно вне ручного планировщика (документировано с оценками):** PRO-инструменты ББ-авто — недельный
-  визард-протокол MEV (в ручном контуре используется его дневниковая MEV-калибровка, см. волну 20), prep-season/prep-cycle,
-  travel-адаптация, execution corrections, калибровка весов (другой shape данных `BBPlan`/внешние источники — отдельные
-  волны).
 - **Закрыто волной 17 (2026-12-19):** `BBEditor` сохраняет контекст `BlockList` по неделе/дню (`selected`,
   `quickGroup/quickSearch/quickLimit`, `expandedBlockId`) с точечной чисткой кэша и keyed-множеством раскрытых
   дней (`expandedDayKeys`, StrictMode-устойчивый guard); «🔎 Поиск упражнения по неделям»
@@ -693,14 +704,12 @@
   specializationMode, PED-профиль, BB-циклы), добавлены DUP-оверлей (bb + hybrid ББ-часть), недельная динамика,
   поиск по неделям, контекст недель, сводная таблица, экспорт-панель, предпросмотр/undo импорта и выборочное
   восстановление бэкапа.
-- **Осознанно вне ручного планировщика (оценка — отдельные волны):** MEV-калибровка закрыта волной 20 (дневниковая
-  калибровка общая с ББ-авто, см. «Закрыто волной 20» выше; вне ручного контура остаётся только недельный
-  визард-протокол ББ-авто), prep-season/prep-cycle (`bb-prep-cycle.engine.ts`, ~1.5k
-  строк + отдельный многошаговый UI под соревнования/питание — L), travel-адаптация (`bb-gym-profiles.engine.ts`
-  работает над `BBPlan`/снапшотами, а ручной редактор хранит `UserWeek` — нужен безопасный адаптер M+), execution
-  corrections (`bb-execution-corrections.engine.ts` — источник `BBDiagnosticsHub`/`he_bb_execution_corrections`,
-  в ручном редакторе без хаба ценности нет), калибровка весов (`bb-weight-calibration.engine.ts` — другой shape
-  `BBPlan`/`workMaxByExercise`, риск двойного масштабирования — M+).
+- **Осознанно вне ручного планировщика (оценка — отдельные волны):** после волны 21 вне ручного контура остались
+  расширения, не входившие в критерии паритета: полный 5-шаговый визард prep-цикла с позированием/чек-инами
+  (`he_prep_posing_v1`/`he_prep_week_checkins_v1`), PDF/ICS/JSON-экспорт и сохранение вариантов prep-плана,
+  асинхронная сборка prep в Web Worker для ручного UI, сохранение реальных весов в
+  `settings.training.workMaxByExercise` из ручной карточки и диапазон «недели N–M» в travel-адаптере; push и
+  CI-прогон APK-сборки — по отдельной команде пользователя (M-R1).
 
 ## 15. Правки 2026-12-19: липкая шапка планировщика и выбор упражнений по группам
 
@@ -1241,6 +1250,122 @@
   21 / 313 (первый); backup DnD — 2 файла / 48 тестов; scoped tsc у всех воркеров — exit 0. Независимая проверка
   `verifier` (первый раунд) — PASS: типы 0 ошибок, 22 файла / 371 тест, e2e OK, порт 4182 свободен, APK OK,
   prettier/diff-check 0.
+
+### Волна 21 (2026-12-20): закрытие полного backlog-перечня (баги, Quality Hub/Volume, CI/test:manual, MEV-UX, PRO-инструменты ББ-авто)
+
+- **M-B1 / M-B2 / M-P1:** исправлен красный `pl-effective-plan.test.ts` (ключи `edits` строятся по кумулятивному
+  индексу подхода `flat += ws.sets`, как в `applyDay`; 14/14 passed); `combat`-ветка `ArmEditor` получила
+  `key={program.meta.id}` (регрессионный тест падает без ключа — проверено мутацией); `ProgramEditorView` больше не
+  сбрасывает шаг на «Профиль» при смене `program.meta.id` (шаг недель сохраняется при замене программы, `BBEditor`
+  сбрасывается к первой неделе по `key`).
+- **M-B3 (MEV-ориентиры в Quality Hub и объёме):** `deriveV2InputFromProgram(..., calArg?)` в `quality-hub-helpers.ts`
+  читает персональные MEV/MAV/MRV только для `bb`/`hybrid` при `division !== 'pl'` и наличии BB/hybrid-тела; в
+  `CalcQualityTab`/`QualityHub` добавлен опциональный `calVersion` в deps `analysis`/`analysisNatural`/`v2`;
+  `VolumeOptimizerTab`/`VolumeHub`/`PlannerToolsPanel` (PL-список — `division="pl"`, BB — `division="bb"`) передают
+  опциональный `landmarksFor` в `analyzeFullVolume`/`planVolumeProgression`/`findCoverageGaps`/`canonical*`/
+  `volume-sra` (дефолт всех движков — прежний `getVolumeLandmarks`, PL/ARM/COMBAT — популяционные);
+  `calcQualityScore` и `getPerMuscleMrvFromLevel` получили обратно совместимые флаги `useCalibration`/`cal` (мёртвый
+  код, дефолт популяционный); `SplitGenCard` — комментарий-исключение (универсальный генератор без программы).
+- **M-B4 / M-P2 / M-P3 (`MevCalibrationCard`):** сброс подтверждается через `useConfirmDialog` (тест отмены/Escape);
+  синхронизация с внешними изменениями (`storage`/`focus`/`visibilitychange`/`manual-mev-calibration-changed`,
+  опциональный `refreshKey`), `onChanged` — только при реальном изменении; бейджи показывают `MEV/MAV/MRV`
+  (`personalLandmarksFor`), строка дневника «Свежих тренировок в окне (8 нед): N (нужно ≥6)» / «Дневник недоступен»,
+  полный список `notes` в сворачиваемом `<details>`, 390px-стили. Тесты: 25 в `manual-mev-calibration-ui.test.tsx`.
+- **M-F1 / M-F2 / M-F4 / M-F6:** `E2E_USE_DIST=1 npm run e2e:manual` (preview/dist) и `npm run e2e:manual` (dev) — OK;
+  в `.github/workflows/ci.yml` добавлен шаг `E2E_USE_DIST=1 npm run e2e:manual` (название шага обновлено); в
+  `package.json` добавлен `"test:manual"` (single-fork, зона ручного планировщика — 236 файлов / 3313 тестов passed);
+  сценарий `e2e/manual-planner-smoke.mjs` дополнен stateless-проверкой карточки MEV (`[data-manual-mev-calibration]`,
+  state=population, 0 бейджей, reset disabled, кнопки 44/44px, ключ `he_bb_mev_calibration` не создаётся); 3
+  legacy-файла (`ProGuardPanels.tsx`, `editor-panels/tools.tsx`, `program-editor-context-panels.tsx`) приведены к
+  Prettier (только форматирование).
+- **M-F5 (PRO-инструменты ББ-авто в ручном BB/hybrid-контуре):**
+  - `manual-bb-shared.ts` (`manualBbWeeksOf`/`withManualBbWeeks`/`catalogIdByName`), `manual-bb-travel.engine.ts`
+    (паритет `adaptWeekForTravel`: матчинг оборудования/мышц/травм/мобильности, bodyweight → вес 0 + пустая
+    разминка, не-bw вес ×0.7, pct/bodyweight не трогаются, идемпотентность `travelAdaptedWeek/Equipment`) +
+    `TravelWeekCard.tsx` (профили `loadGymProfiles`, чипы оборудования/недели, превью, применение);
+  - `manual-bb-corrections.engine.ts` (tempo/ROM/cues по цели/без цели, идемпотентность, read-only импорт
+    `he_bb_execution_corrections`) + `ExecutionCorrectionsCard.tsx` (честная подпись: ROM в ручном контуре —
+    комментарий/техника без структурного флага);
+  - `manual-bb-weight-calibration.engine.ts` (reference max по всем неделям, один ratio, только kg-веса >0 и
+    `weightMode !== 'pct'`, разминка ×ratio, повторное применение ratio 1; из дневника последних 30 сессий по
+    формуле ББ-авто) + `BbWeightCalibrationCard.tsx` (без записи в профиль);
+  - `manual-bb-prep.engine.ts` (`prepProfileDefaults`, валидация без throw, `buildManualPrepCycle/Season`,
+    `prepCycleResultToUserProgram` с сохранением `meta.id/title/createdAt/direction/level`, hybrid — только
+    `hybrid.bbWeeks`) + `PrepCycleCard.tsx` (форма/сезон до 3 стартов, предпросмотр фаз/объёма/готовности/кардио/
+    прогноза/питания/предупреждений, опциональный чип «Подключить к питанию (тапер ББ)» через `storeContestPrepPlan`
+    по явному согласию);
+  - `MevWeeklyProtocolCard.tsx` — недельный протокол MEV (старт `MEV−2`, слайдеры сигналов, запись недели,
+    авто/ручная фиксация, сброс, строгая проверка записи, синхронизация с дневниковой карточкой через `refreshKey` и
+    событие `manual-mev-calibration-changed`); интеграция всех карточек в шаге `weeks` `ProgramEditorView`
+    (`bb`/`hybrid`) через `onChangeWithUndo(syncProgramMetaWithBody(next))`; у `MevWeeklyProtocolCard`/`PrepCycleCard`/
+    `ManualBbProToolsCard` — `key` с уникальными префиксами (`mev-weekly-`/`prep-`/`pro-tools-` + `program.meta.id`, без
+    `mevCalVersion`: калибровка не ремоунтит редактор, а замена программы сбрасывает локальные поля карточек);
+    `MevCalibrationCard` не keyed (состояние из `refreshKey`/storage).
+- **M-F3 (полный `npm test`):** 2755 файлов — `2727 passed`, `4 skipped`, `24 failed`; 33873 теста — `33823 passed`,
+  `20 skipped`, `30 failed` (~31 мин). Из красных: 2 файла `cycle-catalog-arm-ss.test.tsx`/`cycle-catalog-bridge.test.tsx`
+  (наши zone-тесты, падали из-за RU-локализации ARM-цикла `kta_singles` → «Синглы KTA (Кинни/Хорн, 6д/нед)»;
+  ожидания обновлены, повторный прогон — passed); остальные 22 файла / 24 теста — вне зоны ручного планировщика
+  (чужие/предсуществующие): `support-*` (7 файлов), `labs-profile-sync`, `date-canon-census`, `lab-exercise-diagnosis`,
+  `ru-plural`, `apk-share`, `native-empty`, `barcode-scanner-apk`, `hct-thresholds-single-source`, `profile-shell-w22c`,
+  `intelligence-contracts-tz` (2 теста), `bb-auto-audit-2026-10-p0`, `bb-taper-pro3-e6/e8/e9/e12b` (source-guards после
+  выноса `bb-contest-prep-sections.tsx`), `bb-wave1-p0-ui-fixes`, `cardio-user-flow` (кардио-сессия).
+- **Фикс-раунд ревью волны 21 (P1–P3):**
+  - **P1 (Prep на embedded-hybrid):** `prepCycleResultToUserProgram` для гибрида, где ПЛ-дни лежат внутри BB-недель
+    (`hybridPlEmbeddedInBbWeeks`/`plInBbWeeks`), теперь явно отказывает с Error (не удаляет ПЛ-дни молча); в
+    `PrepCycleCard` — честное предупреждение `role="alert"` и disabled-кнопка применения; для не-embedded hybrid
+    обновляется `weeksOverride = weeks.length` (валидатор `validateProgram` без `HYBRID_WEEKS_MISMATCH`), PL-часть и
+    `plRef` сохраняются; подпись зависит от формы гибрида; тесты движка и UI.
+  - **P2 (калибровка весов):** pct-сеты (`weightMode === 'pct'`) и legacy `%1RM` без `weightMode` исключены из
+    `referenceWeight`/`globalRefMax` и масштабирования; `applied` считает блоки с масштабируемым kg-сетом или
+    положительным `warmupSets[].load` (включая повтор с ratio 1; отсутствие фактических изменений UI ловит
+    JSON-сравнением), pct-only/legacy-only блоки → `skipped`; тесты смешанного/pct-only/warmup-only блоков; в
+    travel-адаптере тот же предикат для legacy `pctOf1RM` без `weightMode`.
+  - **P2 (`MevCalibrationCard` sync):** оба sync-пути (`storage`/`focus`/`visibilitychange` и `refreshKey`) читают
+    `readManualMevCalibrationStrict()`; при ошибке чтения состояние/бейджи/`notes` не меняются и `onChanged` не
+    вызывается. Событие `manual-mev-calibration-changed` и `refreshKey` используют state-only sync (без двойного
+    `onChanged` за одно действие недельной карточки). Тесты на отказ `getItem` и на событие без `onChanged`.
+  - **P2 (`VolumeOptimizerTab`):** `applyCalibration = useCalibration ?? division === 'bb'` — глобальный `VolumeHub` без
+    `division` и PL-точки остаются популяционными; персональные MEV применяются только для явного BB
+    (`division="bb"`/`useCalibration`). Тесты для `division` undefined/`bb`/`pl`. Оговорка: глобальный `volume_hub`
+    (включая deep-link из BB-хаба `bb-hub-volume-tab.tsx`) остаётся популяционным; персональные MEV в BB-панели объёма —
+    через `PlannerToolsPanel` (`division="bb"`) — осознанный компромисс волны 21.
+  - **P3:** `MevWeeklyProtocolCard` подтверждает сброс и перезапуск поверх существующей калибровки через
+    `useConfirmDialog` (тесты отмены/Escape); travel-адаптер маппит `pick.type` в `block.type`
+    (`compound|isolation|accessory`); legacy-коррекция без цели из ББ-диагностики требует повторного клика с
+    предупреждением `role="alert"`; `buildManualPrepSeason` валидирует все элементы `competitions` (без молчаливого
+    фильтра); `key` с уникальными префиксами (`mev-weekly-`/`prep-`/`pro-tools-` + `program.meta.id`) на
+    `MevWeeklyProtocolCard`/`PrepCycleCard`/`ManualBbProToolsCard` сбрасывает локальные поля PRO-карточек при замене
+    программы, не сбрасывая MEV-калибровку и не давая дублирующихся React-key (регрессионный тест в
+    `manual-wave21-pro-tools-ui.test.tsx` — 5 тестов, включая проверку отсутствия `same key` в console.error).
+  - **Повторное ревью (фикс-2):** уникальные key-префиксы у трёх карточек (вместо одинакового `key={program.meta.id}` —
+    устранено React-предупреждение о дублирующемся ключе); travel-адаптер не масштабирует legacy `%1RM`-сет без
+    `weightMode` (`weight + pctOf1RM`, тот же предикат, что в калибровке весов); тесты на legacy-pct travel, на
+    `weeksOverride`/`validateProgram` для PL-only гибрида и на отсутствие `same key` в `console.error`.
+- **Проверки волны 21 (финал):** полный `npm run type-check` — `TYPECHECK_EXIT=0` (0 ошибок; на финальном
+  подтверждении `verifier` — повторный прогон exit 0, 0 ошибок; в промежуточных прогонах фиксировались только чужие
+  WIP-ошибки `widget-sync.ts`/`live-edits.ts`/`SessionPlayer.tsx`, ушедшие к финалу; scoped tsc по нашим prod-файлам —
+  exit 0); целевой
+  vitest после фикс-раунда — 48 файлов / 711 тестов passed (`VITEST_EXIT=0`), после фикс-2 — 3 файла / 50 тестов
+  passed; `npm run test:manual` — 247 файлов / 3465 тестов passed (`TEST_MANUAL_EXIT=0`; до фикс-раунда —
+  236 / 3313); полный `npm test` — см. M-F3 выше (22 чужих файла / 24 чужих теста; 2 наших `cycle-catalog-*`
+  исправлены); `npm run build` — exit 0; `npm run e2e:manual` (vite dev) — OK; `E2E_USE_DIST=1 npm run e2e:manual`
+  (vite preview) — OK; debug APK: `npx cap sync android` OK, `gradlew assembleDebug` — `BUILD SUCCESSFUL` (31s,
+  APK 138.9 МБ, финальная пересборка 11:03); эмулятор `bbh_api36` (headless, `adb install -r -t`, `pm clear` +
+  запуск): CDP-смоук `[apk-smoke:wave21] OK` —
+  хаб/бэкап (`open`, drop=idle, input+hint, 3 кнопки min 44px), экспорт-панель (7 кнопок min 44px, Escape закрывает и
+  возвращает фокус), «Недели» (MEV-карточка `population` кнопки 44/44, `MevWeeklyProtocolCard`/`PrepCycleCard`/
+  `ManualBbProToolsCard`, overflow 0, ключ калибровки пуст), расширение 4 сворачиваемых секций, недельный MEV:
+  start→finish→обе карточки `calibrated` (бейдж `Грудь: MEV 6 · MAV 11 · MRV 15`)→confirm-сброс→`population`/ключ
+  null, таблица плана (8 табов, 1 selected, переключение 2↔1, возврат), 0 page/console errors (скриншоты
+  `apk-wave21-*.png` в `%TEMP%\opencode`); `verify:apk-design` и `verify:apk-ci` — OK; `prettier --check` по новым/
+  чистым изменённым файлам и доку — clean (11 legacy-файлов `volume-canonical.engine.ts`,
+  `volume-optimizer-pro.engine.ts`, `volume-sra.engine.ts`, `bb-gym-profiles.engine.ts`, `CalcQualityTab.tsx`,
+  `QualityHub.tsx`, `PlannerToolsPanel.tsx`, `VolumeHub.tsx`, `quality-hub-helpers.ts`, `plan-quality-score.ts`,
+  `program-types.ts` были не Prettier-совместимы уже в HEAD — правки точечные); `git diff --check` — exit 0.
+- **M-F7 / M-R3:** этот раздел и `docs/MANUAL-PLANNER-BACKLOG-2026-12-19.md` синхронизированы; повторный `reviewer`
+  — `ok` (все пункты `fix-first` закрыты, новых регрессий нет); финальный `verifier` — `PASS` (полный `type-check`
+  exit 0, 0 ошибок; наши файлы типово чистые; дублирующихся key нет; travel legacy `%1RM` не масштабируется; доки
+  согласованы; артефакты `dist`/APK свежие; точечный vitest 2 файла / 26 тестов passed).
 
 ## 16. Как проверять
 

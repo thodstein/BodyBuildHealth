@@ -35,6 +35,7 @@ import {
   mvForMuscle,
 } from '../../../engines/volume-canonical.engine';
 import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
+import { loadManualMevCalibration, manualLandmarksFor } from '../../../engines/manual-constructor/manual-landmarks';
 import {
   importRowsFromDiary,
   saveVolumeSnapshot,
@@ -121,6 +122,11 @@ export interface VolumeOptimizerTabProps {
   onRowsChange?: (rows: ProExerciseRow[]) => void;
   /** Ж3: дивизион — преддефолт SFR-цели (bb/general → масса, pl → сила). */
   division?: VolumeDivision;
+  /** MEV-калибровка: версия для пересчёта (localStorage меняется вне пропсов). */
+  calVersion?: number;
+  /** Применять личную MEV-калибровку; по умолчанию — только для явного division="bb"
+   *  (глобальный VolumeHub без division — популяционные). */
+  useCalibration?: boolean;
 }
 
 export const DEFAULT_VOLUME_ROWS: ProExerciseRow[] = [
@@ -129,7 +135,13 @@ export const DEFAULT_VOLUME_ROWS: ProExerciseRow[] = [
   { id: 'r3', exerciseId: 'squat', week: 1, day: 3, weight: 100, reps: 5, sets: 4, rpe: 8 },
 ];
 
-export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({ rows: propRows, onRowsChange, division }) => {
+export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({
+  rows: propRows,
+  onRowsChange,
+  division,
+  calVersion,
+  useCalibration,
+}) => {
   const { profile } = useDataLink();
   const [level, setLevel] = useState<TrainingLevel>(
     (profile?.settings.trainingLevel as TrainingLevel) ?? 'intermediate',
@@ -219,17 +231,26 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({ rows: pr
     return rows.filter((r) => r.week === activeWeek);
   }, [rows, activeWeek]);
 
+  // MEV-калибровка: персональные MEV/MAV/MRV в per-muscle/скор/флаги/прогрессию только для явного ББ.
+  // Глобальный VolumeHub без division — популяционные (BB-точки передают division="bb", PL — "pl").
+  const applyCalibration = useCalibration ?? division === 'bb';
+  const landmarksFor = useMemo(() => {
+    const cal = applyCalibration ? loadManualMevCalibration() : null;
+    return (lvl: string, mus: string) =>
+      applyCalibration ? manualLandmarksFor(lvl, mus, cal) : getVolumeLandmarks(lvl, mus);
+  }, [applyCalibration, calVersion]);
+
   const analysis: FullVolumeAnalysis | null = useMemo(() => {
     if (rows.length === 0) return null;
-    return analyzeFullVolume(rows, level, weakPoints);
-  }, [rows, level, weakPoints]);
+    return analyzeFullVolume(rows, level, weakPoints, landmarksFor);
+  }, [rows, level, weakPoints, landmarksFor]);
 
   const progression = useMemo(() => {
     if (rows.length === 0) return null;
     const wk1Rows = rows.filter((r) => r.week === 1);
     if (wk1Rows.length === 0) return null;
-    return planVolumeProgression(wk1Rows, level, mesoWeeks);
-  }, [rows, level, mesoWeeks]);
+    return planVolumeProgression(wk1Rows, level, mesoWeeks, landmarksFor);
+  }, [rows, level, mesoWeeks, landmarksFor]);
 
   const [sfrGoal, setSfrGoal] = useState<'strength' | 'hypertrophy'>(division === 'pl' ? 'strength' : 'hypertrophy');
   const swaps: ExerciseSwapRec[] = useMemo(() => {
@@ -242,8 +263,8 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({ rows: pr
 
   const gaps: CoverageGap[] = useMemo(() => {
     if (rows.length === 0) return [];
-    return findCoverageGaps(rows, level);
-  }, [rows, level]);
+    return findCoverageGaps(rows, level, landmarksFor);
+  }, [rows, level, landmarksFor]);
 
   // ── Quality assessment — ЕДИНЫЙ канон (volume-canonical, P1): per-group MRV из
   // VOLUME_LANDMARKS_DB вместо грубого mrvBase 15/20/24/28; effective-объём с indirect.
@@ -259,13 +280,13 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({ rows: pr
     const groups = Object.keys(wk);
     const mrvByGroup: Record<string, number> = {};
     groups.forEach((g) => {
-      const base = canonicalMrvForGroup(level, g) ?? 20;
+      const base = canonicalMrvForGroup(level, g, landmarksFor) ?? 20;
       mrvByGroup[g] = Math.round(base * la.mrvMultiplier);
     });
     // Судим по effective (direct + indirect): жимы закрывают трицепс частично.
     const over = groups.filter((g) => Math.round(eff.effective[g] || wk[g] || 0) > (mrvByGroup[g] ?? 20));
     const canonRows = groups
-      .map((g) => canonicalGroupRow(level, g, wk[g] || 0, eff.effective[g] || wk[g] || 0))
+      .map((g) => canonicalGroupRow(level, g, wk[g] || 0, eff.effective[g] || wk[g] || 0, landmarksFor))
       .filter((r): r is Exclude<typeof r, null> => r !== null);
     const mvGroups = canonRows.filter((r) => r.status === 'maintenance');
     const sessViol = sessionMavViolations(rows.map((r) => ({ exerciseId: r.exerciseId, day: r.day, sets: r.sets })));
@@ -279,7 +300,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({ rows: pr
             })
             .map((x) => x.day),
         ).size;
-        const lm = getVolumeLandmarks(level, r.group);
+        const lm = landmarksFor(level, r.group);
         if (!lm) return null;
         const v = frequencyForVolume(r.effectiveSets, Math.max(1, days), lm, r.group);
         return v.kind === 'warning' || v.kind === 'critical' ? v.message : null;
@@ -297,7 +318,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({ rows: pr
     else if (rir.verdict.kind === 'warning') score -= 5;
     score -=
       groups.filter((g) => {
-        const lm = getVolumeLandmarks(level, g);
+        const lm = landmarksFor(level, g);
         if (!lm) return false;
         const mv = mvForMuscle(g);
         const s = wk[g] || 0;
@@ -331,7 +352,7 @@ export const VolumeOptimizerTab: React.FC<VolumeOptimizerTabProps> = ({ rows: pr
       hard,
       eff,
     };
-  }, [rows, level, weakPoints, labAnalysis, getEx]);
+  }, [rows, level, weakPoints, labAnalysis, getEx, landmarksFor]);
 
   // И2: масштабирование честным scaleWeekRowsToTarget (per-muscle target/wk1, кап +2/нед)
   const generateProgression = useCallback(() => {

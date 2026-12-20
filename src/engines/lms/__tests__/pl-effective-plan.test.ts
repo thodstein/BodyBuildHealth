@@ -137,18 +137,20 @@ describe('effective PL plan', () => {
     const plan = basePlan();
     // Резко урезаем объём всех подходов → статус по мышцам должен измениться.
     const edits: Record<string, { sets: number }> = {};
-    plan.weeks.forEach((wk, wi) =>
+    plan.weeks.forEach((wk, wi) => {
       wk.days.forEach((day, di) => {
-        let flat = 0;
         day.exercises.forEach((ex, ei) => {
-          ex.workSets.forEach(() => {
+          // Ключ адресует work-set блок по кумулятивному индексу подхода (flatSetIndex),
+          // как в applyDay: блок из N подходов сдвигает следующий ключ на N.
+          let flat = 0;
+          ex.workSets.forEach((ws) => {
             edits[`${wk.week}_${di}_${ei}_${flat}`] = { sets: 1 };
-            flat += 1;
+            flat += ws.sets;
           });
         });
-        void wi;
-      }),
-    );
+      });
+      void wi;
+    });
     const out = applyPLEffectiveOverlay(plan, { edits });
     expect(out.plVolumeLandmarks).toBeTruthy();
     expect(out.plVolumeLandmarks!.some((l) => l.status === 'under')).toBe(true);
