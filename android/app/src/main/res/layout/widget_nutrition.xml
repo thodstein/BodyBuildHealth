@@ -31,8 +31,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:includeFontPadding="false"
-            android:text="HE · ПИТАНИЕ"
-            android:textColor="#C9F73A"
+            android:text="@string/widget_nutrition_full_title"
+            android:textColor="@color/widget_accent"
             android:textSize="10sp"
             android:textStyle="bold" />
 
@@ -46,7 +46,7 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text=""
-            android:textColor="#8FA3C4"
+            android:textColor="@color/widget_muted"
             android:textSize="9sp" />
 
         <TextView
@@ -61,7 +61,7 @@
             android:paddingTop="2dp"
             android:paddingBottom="2dp"
             android:text=""
-            android:textColor="#C9F73A"
+            android:textColor="@color/widget_accent"
             android:textSize="9sp"
             android:textStyle="bold"
             android:visibility="gone" />
@@ -84,7 +84,7 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="‹"
-            android:textColor="#E2ECFF"
+            android:textColor="@color/widget_text"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -97,8 +97,8 @@
             android:background="@drawable/widget_chip_on"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:text="День"
-            android:textColor="#07111F"
+            android:text="@string/nut_cfg_period_day"
+            android:textColor="@color/widget_on_accent"
             android:textSize="9sp"
             android:textStyle="bold" />
 
@@ -111,8 +111,8 @@
             android:background="@drawable/widget_chip"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:text="Неделя"
-            android:textColor="#E2ECFF"
+            android:text="@string/nut_cfg_period_week"
+            android:textColor="@color/widget_text"
             android:textSize="9sp"
             android:textStyle="bold" />
 
@@ -124,8 +124,8 @@
             android:background="@drawable/widget_chip"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:text="Месяц"
-            android:textColor="#E2ECFF"
+            android:text="@string/nut_cfg_period_month"
+            android:textColor="@color/widget_text"
             android:textSize="9sp"
             android:textStyle="bold" />
 
@@ -138,7 +138,7 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="›"
-            android:textColor="#E2ECFF"
+            android:textColor="@color/widget_text"
             android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -172,7 +172,7 @@
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="0%"
-                android:textColor="#FFFFFF"
+                android:textColor="@color/widget_text_strong"
                 android:textSize="14sp"
                 android:textStyle="bold" />
         </FrameLayout>
@@ -189,8 +189,8 @@
                 android:layout_height="wrap_content"
                 android:includeFontPadding="false"
                 android:letterSpacing="0.06"
-                android:text="ККАЛ"
-                android:textColor="#8FA3C4"
+                android:text="@string/nut_label_kcal"
+                android:textColor="@color/widget_muted"
                 android:textSize="9sp"
                 android:textStyle="bold" />
 
@@ -202,7 +202,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="0"
-                android:textColor="#FFFFFF"
+                android:textColor="@color/widget_text_strong"
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
@@ -213,8 +213,8 @@
                 android:ellipsize="end"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:text="цель не задана"
-                android:textColor="#8FA3C4"
+                android:text="@string/nut_no_target"
+                android:textColor="@color/widget_muted"
                 android:textSize="9sp" />
         </LinearLayout>
     </LinearLayout>
@@ -256,7 +256,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:text="0%"
-                    android:textColor="#FFFFFF"
+                    android:textColor="@color/widget_text_strong"
                     android:textSize="10sp"
                     android:textStyle="bold" />
             </FrameLayout>
@@ -266,8 +266,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:includeFontPadding="false"
-                android:text="Белки"
-                android:textColor="#60A5FA"
+                android:text="@string/nut_label_protein"
+                android:textColor="@color/widget_protein"
                 android:textSize="8sp"
                 android:textStyle="bold" />
 
@@ -280,7 +280,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="0/0"
-                android:textColor="#E2ECFF"
+                android:textColor="@color/widget_text"
                 android:textSize="9sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -314,7 +314,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:text="0%"
-                    android:textColor="#FFFFFF"
+                    android:textColor="@color/widget_text_strong"
                     android:textSize="10sp"
                     android:textStyle="bold" />
             </FrameLayout>
@@ -324,8 +324,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:includeFontPadding="false"
-                android:text="Жиры"
-                android:textColor="#F59E0B"
+                android:text="@string/nut_label_fat"
+                android:textColor="@color/widget_fat"
                 android:textSize="8sp"
                 android:textStyle="bold" />
 
@@ -338,7 +338,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="0/0"
-                android:textColor="#E2ECFF"
+                android:textColor="@color/widget_text"
                 android:textSize="9sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -371,7 +371,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:text="0%"
-                    android:textColor="#FFFFFF"
+                    android:textColor="@color/widget_text_strong"
                     android:textSize="10sp"
                     android:textStyle="bold" />
             </FrameLayout>
@@ -381,8 +381,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:includeFontPadding="false"
-                android:text="Углев."
-                android:textColor="#F97316"
+                android:text="@string/nut_label_carbs"
+                android:textColor="@color/widget_carbs"
                 android:textSize="8sp"
                 android:textStyle="bold" />
 
@@ -395,7 +395,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="0/0"
-                android:textColor="#E2ECFF"
+                android:textColor="@color/widget_text"
                 android:textSize="9sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -410,12 +410,13 @@
         android:ellipsize="end"
         android:includeFontPadding="false"
         android:maxLines="1"
-        android:text="Данных за сегодня пока нет"
-        android:textColor="#8FA3C4"
+        android:text="@string/nut_no_data_today"
+        android:textColor="@color/widget_muted"
         android:textSize="9sp" />
 
     <!-- Вода -->
     <LinearLayout
+        android:id="@+id/w_nut_water_box"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
@@ -430,8 +431,8 @@
             android:ellipsize="end"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="Вода 0 / 0 мл"
-            android:textColor="#38BDF8"
+            android:text="@string/nut_water_day_empty"
+            android:textColor="@color/widget_water"
             android:textSize="9sp"
             android:textStyle="bold" />
 
@@ -441,7 +442,7 @@
             android:layout_height="wrap_content"
             android:includeFontPadding="false"
             android:text="0%"
-            android:textColor="#8FA3C4"
+            android:textColor="@color/widget_muted"
             android:textSize="9sp" />
     </LinearLayout>
 
@@ -476,8 +477,8 @@
             android:layout_height="match_parent"
             android:gravity="center_vertical"
             android:includeFontPadding="false"
-            android:text="Пока пусто — добавьте еду"
-            android:textColor="#8FA3C4"
+            android:text="@string/nut_empty_add_food"
+            android:textColor="@color/widget_muted"
             android:textSize="9sp" />
     </FrameLayout>
 
@@ -499,7 +500,7 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text=""
-            android:textColor="#E2ECFF"
+            android:textColor="@color/widget_text"
             android:textSize="9sp" />
 
         <TextView
@@ -512,7 +513,7 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text=""
-            android:textColor="#E2ECFF"
+            android:textColor="@color/widget_text"
             android:textSize="9sp" />
 
         <TextView
@@ -524,7 +525,7 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text=""
-            android:textColor="#E2ECFF"
+            android:textColor="@color/widget_text"
             android:textSize="9sp" />
     </LinearLayout>
 
@@ -545,8 +546,8 @@
             android:background="@drawable/widget_chip_on"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:text="＋ Еда"
-            android:textColor="#07111F"
+            android:text="@string/widget_nutrition_add_food"
+            android:textColor="@color/widget_on_accent"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -560,7 +561,7 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="↩"
-            android:textColor="#E2ECFF"
+            android:textColor="@color/widget_text"
             android:textSize="13sp"
             android:textStyle="bold"
             android:visibility="gone" />
@@ -574,8 +575,8 @@
             android:background="@drawable/widget_chip"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:text="Скан"
-            android:textColor="#E2ECFF"
+            android:text="@string/widget_nutrition_scan"
+            android:textColor="@color/widget_text"
             android:textSize="10sp"
             android:textStyle="bold" />
 
@@ -587,8 +588,8 @@
             android:background="@drawable/widget_chip"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:text="Фото"
-            android:textColor="#E2ECFF"
+            android:text="@string/widget_nutrition_photo"
+            android:textColor="@color/widget_text"
             android:textSize="10sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -611,7 +612,7 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="−250"
-            android:textColor="#E2ECFF"
+            android:textColor="@color/widget_text"
             android:textSize="10sp"
             android:textStyle="bold" />
 
@@ -624,8 +625,8 @@
             android:background="@drawable/widget_chip"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:text="+250 мл"
-            android:textColor="#FFFFFF"
+            android:text="@string/nut_action_water_250_ml"
+            android:textColor="@color/widget_text_strong"
             android:textSize="10sp"
             android:textStyle="bold" />
 
@@ -638,8 +639,8 @@
             android:background="@drawable/widget_chip"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:text="+500 мл"
-            android:textColor="#FFFFFF"
+            android:text="@string/nut_action_water_500_ml"
+            android:textColor="@color/widget_text_strong"
             android:textSize="10sp"
             android:textStyle="bold" />
 
@@ -651,8 +652,8 @@
             android:background="@drawable/widget_action"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:text="Свой"
-            android:textColor="#C9F73A"
+            android:text="@string/nut_action_water_custom"
+            android:textColor="@color/widget_accent"
             android:textSize="10sp"
             android:textStyle="bold" />
     </LinearLayout>

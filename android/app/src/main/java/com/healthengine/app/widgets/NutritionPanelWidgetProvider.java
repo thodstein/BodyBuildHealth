@@ -43,14 +43,18 @@ public class NutritionPanelWidgetProvider extends AppWidgetProvider {
 
     /** Порядок листания метрик — совпадает с WidgetStore.normalizeMetric. */
     private static final String[] METRICS = {"kcal", "protein", "fat", "carbs", "water"};
-    private static final String[] NAMES = {"Ккал ▸", "Белки ▸", "Жиры ▸", "Углеводы ▸", "Вода ▸"};
-    private static final String[] UNITS = {"ккал", "г", "г", "г", "мл"};
-    private static final int[] COLORS = {0xFFC9F73A, 0xFF60A5FA, 0xFFF59E0B, 0xFFF97316, 0xFF38BDF8};
-
-    private static final int C_TEXT = 0xFFFFFFFF;
-    private static final int C_MUTED = 0xFF8FA3C4;
-    private static final int C_ACCENT = 0xFFC9F73A;
-    private static final int C_DANGER = 0xFFFF6B6B;
+    private static final int[] NAMES = {
+            R.string.nut_metric_kcal, R.string.nut_metric_protein, R.string.nut_metric_fat,
+            R.string.nut_metric_carbs, R.string.nut_metric_water
+    };
+    private static final int[] UNITS = {
+            R.string.nut_unit_kcal, R.string.nut_unit_g, R.string.nut_unit_g,
+            R.string.nut_unit_g, R.string.nut_unit_ml
+    };
+    private static final int[] COLORS = {
+            R.color.widget_accent, R.color.widget_protein, R.color.widget_fat,
+            R.color.widget_carbs, R.color.widget_water
+    };
 
     @Override
     public void onUpdate(Context context, AppWidgetManager mgr, int[] ids) {
@@ -174,59 +178,81 @@ public class NutritionPanelWidgetProvider extends AppWidgetProvider {
 
         int total = valueOf(src, metric);
         int target = targetOf(d, metric);
-        int days = Math.max(0, src.optInt("water".equals(metric) ? "waterDays" : "days", 0));
-        // Старый снапшот без periods: дни не пришли — считаем день с данными одним.
-        if (!src.has("days") && !src.has("waterDays")
-                && (src.has("kcal") || src.has("targetKcal"))) {
-            days = 1;
+        boolean isWater = "water".equals(metric);
+        String countKey = isWater ? "waterDays" : "days";
+        int days = Math.max(0, src.optInt(countKey, 0));
+        // Старый снапшот без periods: дней нет — считаем день с данными по
+        // фактическим записям, а не по одной заданной цели (пустой день с
+        // целью — всё равно пустой день).
+        if (!(src.opt(countKey) instanceof Number)) {
+            if (isWater) {
+                days = total > 0 ? 1 : 0;
+            } else {
+                boolean hasFood = src.optInt("kcal", 0) > 0 || src.optInt("protein", 0) > 0
+                        || src.optInt("fat", 0) > 0 || src.optInt("carbs", 0) > 0;
+                days = hasFood ? 1 : 0;
+            }
         }
 
         boolean sum = !"day".equals(period);
         int shown = sum ? (days > 0 ? Math.round(total / (float) days) : 0) : total;
         int pctRaw = target > 0 ? Math.max(0, Math.round(shown * 100f / target)) : 0;
-        int pct = Math.min(100, pctRaw);
-        boolean has = sum ? days > 0 : (total > 0 || target > 0);
-        String unit = UNITS[idx];
+        // День без записей (еды или воды) — не «0%» и не «Осталось»:
+        // значение и процент честно «—», подпись — «записей нет».
+        boolean has = sum ? days > 0 : (isWater ? (days > 0 || total > 0) : days > 0);
+        int pct = has ? Math.min(100, pctRaw) : 0;
+        String unit = ctx.getString(UNITS[idx]);
 
         // ---- шапка: метрика и период ----
-        v.setTextViewText(ids.metric, NAMES[idx]);
-        v.setTextColor(ids.metric, has ? COLORS[idx] : C_MUTED);
-        NutritionWidgetProvider.stylePeriodChip(v, ids.pDay, "day".equals(period));
-        NutritionWidgetProvider.stylePeriodChip(v, ids.pWeek, "week".equals(period));
-        NutritionWidgetProvider.stylePeriodChip(v, ids.pMonth, "month".equals(period));
+        String metricName = ctx.getString(NAMES[idx]);
+        v.setTextViewText(ids.metric, metricName);
+        v.setTextColor(ids.metric, has ? ctx.getColor(COLORS[idx]) : ctx.getColor(R.color.widget_muted));
+        NutritionWidgetProvider.stylePeriodChip(ctx, v, ids.pDay, "day".equals(period));
+        NutritionWidgetProvider.stylePeriodChip(ctx, v, ids.pWeek, "week".equals(period));
+        NutritionWidgetProvider.stylePeriodChip(ctx, v, ids.pMonth, "month".equals(period));
 
         // ---- значение и процент цели ----
         v.setTextViewText(ids.value,
-                has ? ((sum ? "ср " : "") + NutritionWidgetProvider.formatNum(shown) + " " + unit) : "—");
-        v.setTextColor(ids.value, has ? C_TEXT : C_MUTED);
+                has ? ctx.getString(sum ? R.string.nut_value_avg : R.string.nut_value_plain,
+                        NutritionWidgetProvider.formatNum(shown), unit) : "—");
+        v.setTextColor(ids.value, has ? ctx.getColor(R.color.widget_text_strong) : ctx.getColor(R.color.widget_muted));
         v.setTextViewText(ids.pct, target > 0 && has ? (pctRaw + "%") : "—");
         v.setTextColor(ids.pct,
-                has && target > 0 && shown > target ? C_DANGER : (has && pctRaw >= 100 ? C_ACCENT : C_MUTED));
+                has && target > 0 && shown > target ? ctx.getColor(R.color.widget_danger)
+                        : (has && pctRaw >= 100 ? ctx.getColor(R.color.widget_accent)
+                        : ctx.getColor(R.color.widget_muted)));
 
         // ---- подпись: остаток дня или сумма и дни за период ----
         String sub;
         if (!has) {
             // У воды свой счётчик дней: при еде без воды «записей нет» — неправда.
             sub = "water".equals(metric)
-                    ? ("Вода " + NutritionWidgetProvider.periodWord(period) + " не записана")
-                    : ("За " + NutritionWidgetProvider.periodWord(period) + " записей нет");
+                    ? ctx.getString(R.string.nut_water_not_logged_period,
+                            NutritionWidgetProvider.periodWord(ctx, period))
+                    : NutritionWidgetProvider.noEntriesLabel(ctx, period);
         } else if (sum) {
-            sub = "Σ " + NutritionWidgetProvider.formatNum(total) + " " + unit + " · " + days + " "
-                    + NutritionWidgetProvider.plural(days, "день", "дня", "дней")
-                    + (days > 1 ? " · ср/день" : "");
+            String daysText = ctx.getResources().getQuantityString(R.plurals.nut_days_count, days, days);
+            sub = ctx.getString(R.string.nut_panel_sum,
+                    NutritionWidgetProvider.formatNum(total), unit, daysText,
+                    days > 1 ? ctx.getString(R.string.nut_panel_avg_per_day_suffix) : "");
         } else if (target > 0) {
             int left = target - shown;
             sub = left > 0
-                    ? ("Осталось " + NutritionWidgetProvider.formatNum(left) + " " + unit + " из "
-                            + NutritionWidgetProvider.formatNum(target))
-                    : (left == 0 ? ("Цель закрыта: " + NutritionWidgetProvider.formatNum(target) + " " + unit)
-                            : ("Перебор " + NutritionWidgetProvider.formatNum(-left) + " " + unit + " из "
-                                    + NutritionWidgetProvider.formatNum(target)));
+                    ? ctx.getString(R.string.nut_panel_left,
+                            NutritionWidgetProvider.formatNum(left), unit,
+                            NutritionWidgetProvider.formatNum(target))
+                    : (left == 0
+                            ? ctx.getString(R.string.nut_panel_goal_closed,
+                                    NutritionWidgetProvider.formatNum(target), unit)
+                            : ctx.getString(R.string.nut_panel_over,
+                                    NutritionWidgetProvider.formatNum(-left), unit,
+                                    NutritionWidgetProvider.formatNum(target)));
         } else {
-            sub = "Цель не задана";
+            sub = ctx.getString(R.string.nut_panel_no_target);
         }
         v.setTextViewText(ids.sub, sub);
-        v.setTextColor(ids.sub, has && target > 0 && shown > target ? C_DANGER : C_MUTED);
+        v.setTextColor(ids.sub, has && target > 0 && shown > target
+                ? ctx.getColor(R.color.widget_danger) : ctx.getColor(R.color.widget_muted));
 
         // ---- полоска цвета метрики (одна из пяти, остальные скрыты) ----
         for (int i = 0; i < METRICS.length; i++) {
@@ -245,12 +271,26 @@ public class NutritionPanelWidgetProvider extends AppWidgetProvider {
                         220000 + Math.abs(widgetId) % 500 * 2 + part));
 
         // TalkBack: половина читается одной фразой с названием метрики и периода.
-        String a11y = NAMES[idx].replace(" ▸", "")
-                + ", " + NutritionWidgetProvider.periodWord(period) + ": "
-                + (has ? (NutritionWidgetProvider.formatNum(shown) + " " + unit
-                        + (target > 0 ? (" из " + NutritionWidgetProvider.formatNum(target)) : "")
-                        + (sum ? (", дней с записями " + days) : "")) : "записей нет")
-                + ". Нажмите, чтобы сменить метрику; чипы дня, недели и месяца — период.";
+        String periodText = NutritionWidgetProvider.periodWord(ctx, period);
+        String targetSuffix = target > 0
+                ? ctx.getString(R.string.nut_panel_a11y_of, NutritionWidgetProvider.formatNum(target))
+                : "";
+        String daysSuffix = sum
+                ? ctx.getResources().getQuantityString(R.plurals.nut_days_entries, days, days)
+                : "";
+        String a11y;
+        if (has) {
+            a11y = ctx.getString(R.string.nut_panel_a11y_has,
+                    metricName.replace(" ▸", ""),
+                    periodText,
+                    NutritionWidgetProvider.formatNum(shown),
+                    unit,
+                    targetSuffix,
+                    daysSuffix);
+        } else {
+            a11y = ctx.getString(R.string.nut_panel_a11y_no_entries,
+                    metricName.replace(" ▸", ""), periodText);
+        }
         v.setContentDescription(ids.root, a11y);
     }
 

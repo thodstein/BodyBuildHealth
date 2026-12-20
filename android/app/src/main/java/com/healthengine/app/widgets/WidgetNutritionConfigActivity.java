@@ -1,0 +1,168 @@
+package com.healthengine.app.widgets;
+
+import android.app.Activity;
+import android.appwidget.AppWidgetManager;
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.healthengine.app.R;
+
+/**
+ * Настройка экземпляра виджета «Питание» (Android 12+ reconfigurable):
+ * период по умолчанию, умные чипы (обычные приёмы/как вчера) и блок воды
+ * в полном виджете. Настройки хранятся per-widget в WidgetStore и сразу
+ * перерисовывают только этот экземпляр.
+ */
+public class WidgetNutritionConfigActivity extends Activity {
+
+    private int widgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
+    private String period = "day";
+    private boolean smartChips = true;
+    private boolean showWater = true;
+    private LinearLayout root;
+    private Button periodDay;
+    private Button periodWeek;
+    private Button periodMonth;
+    private Button smartOn;
+    private Button smartOff;
+    private Button waterOn;
+    private Button waterOff;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        try {
+            requestWindowFeature(Window.FEATURE_NO_TITLE);
+        } catch (Exception ignored) {}
+        Intent launch = getIntent();
+        if (launch != null) {
+            widgetId = launch.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
+        }
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            finish();
+            return;
+        }
+        setResult(RESULT_CANCELED);
+        period = WidgetStore.getNutritionPeriod(this, widgetId);
+        smartChips = WidgetStore.getNutritionSmartChips(this, widgetId);
+        showWater = WidgetStore.getNutritionWaterVisible(this, widgetId);
+        setContentView(buildUi());
+        refreshSelection();
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private TextView title(String text, int sizeSp, int color) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextSize(sizeSp);
+        tv.setTextColor(color);
+        tv.setPadding(0, dp(4), 0, dp(4));
+        return tv;
+    }
+
+    private Button chip(String text, View.OnClickListener click) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextSize(12);
+        b.setMinHeight(dp(48));
+        b.setMinimumHeight(dp(48));
+        b.setPadding(dp(8), dp(6), dp(8), dp(6));
+        b.setOnClickListener(click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        lp.setMargins(dp(2), dp(4), dp(2), dp(4));
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private LinearLayout row() {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        return r;
+    }
+
+    private View buildUi() {
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18), dp(18), dp(18), dp(16));
+        root.setBackgroundColor(0xFF141417);
+
+        root.addView(title(getString(R.string.widget_nutrition_config_title), 16, 0xFFC9F73A));
+        root.addView(title(getString(R.string.widget_nutrition_config_period), 12, 0xFF8FA3C4));
+        LinearLayout periodRow = row();
+        periodDay = chip(getString(R.string.nut_cfg_period_day), v -> { period = "day"; refreshSelection(); });
+        periodWeek = chip(getString(R.string.nut_cfg_period_week), v -> { period = "week"; refreshSelection(); });
+        periodMonth = chip(getString(R.string.nut_cfg_period_month), v -> { period = "month"; refreshSelection(); });
+        periodRow.addView(periodDay);
+        periodRow.addView(periodWeek);
+        periodRow.addView(periodMonth);
+        root.addView(periodRow);
+
+        root.addView(title(getString(R.string.widget_nutrition_config_smart), 12, 0xFF8FA3C4));
+        LinearLayout smartRow = row();
+        smartOn = chip(getString(R.string.nut_cfg_smart_on), v -> { smartChips = true; refreshSelection(); });
+        smartOff = chip(getString(R.string.nut_cfg_smart_off), v -> { smartChips = false; refreshSelection(); });
+        smartRow.addView(smartOn);
+        smartRow.addView(smartOff);
+        root.addView(smartRow);
+
+        root.addView(title(getString(R.string.nut_cfg_water_title), 12, 0xFF8FA3C4));
+        LinearLayout waterRow = row();
+        waterOn = chip(getString(R.string.nut_cfg_water_on), v -> { showWater = true; refreshSelection(); });
+        waterOff = chip(getString(R.string.nut_cfg_water_off), v -> { showWater = false; refreshSelection(); });
+        waterRow.addView(waterOn);
+        waterRow.addView(waterOff);
+        root.addView(waterRow);
+
+        LinearLayout actions = row();
+        Button cancel = chip(getString(R.string.widget_nutrition_config_cancel), v -> finish());
+        Button save = chip(getString(R.string.widget_nutrition_config_save), v -> saveAndClose());
+        actions.addView(cancel);
+        actions.addView(save);
+        root.addView(actions);
+        return root;
+    }
+
+    private void style(Button b, boolean active) {
+        if (b == null) return;
+        b.setBackgroundResource(active ? R.drawable.widget_chip_on : R.drawable.widget_chip);
+        b.setTextColor(active ? 0xFF07111F : 0xFFE2ECFF);
+    }
+
+    private void refreshSelection() {
+        style(periodDay, "day".equals(period));
+        style(periodWeek, "week".equals(period));
+        style(periodMonth, "month".equals(period));
+        style(smartOn, smartChips);
+        style(smartOff, !smartChips);
+        style(waterOn, showWater);
+        style(waterOff, !showWater);
+    }
+
+    private void saveAndClose() {
+        try {
+            WidgetStore.setNutritionPeriod(this, widgetId, period);
+            WidgetStore.setNutritionSmartChips(this, widgetId, smartChips);
+            WidgetStore.setNutritionWaterVisible(this, widgetId, showWater);
+            WidgetStore.setNutritionDayOffset(this, widgetId, 0);
+            AppWidgetManager mgr = AppWidgetManager.getInstance(this);
+            try {
+                mgr.updateAppWidget(widgetId, NutritionWidgetProvider.build(this, widgetId));
+            } catch (Exception ignored) {}
+            Intent result = new Intent();
+            result.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+            setResult(RESULT_OK, result);
+        } catch (Exception ignored) {}
+        finish();
+    }
+}

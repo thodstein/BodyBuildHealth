@@ -21,9 +21,17 @@ import { getSessionsInWeek } from '../../engines/workout-logger.engine';
 import { loadFoodLog } from '../../engines/nutrition-tracker.engine';
 
 export type DashboardNativeNavId =
-  | 'training' | 'nutrition' | 'labs' | 'risks' | 'pharma' | 'support'
-  | 'calendar' | 'notes'
-  | 'profile' | 'articles' | 'marketplace';
+  | 'training'
+  | 'nutrition'
+  | 'labs'
+  | 'risks'
+  | 'pharma'
+  | 'support'
+  | 'calendar'
+  | 'notes'
+  | 'profile'
+  | 'articles'
+  | 'marketplace';
 
 interface Props {
   onNavigate?: (screen: DashboardNativeNavId) => void;
@@ -67,7 +75,11 @@ export function readHomeToday(): HomeToday {
     }
     let kcalToday = 0;
     try {
-      kcalToday = Math.round(loadFoodLog().filter((e) => e.date === iso).reduce((a, e) => a + (e.kcal || 0), 0));
+      kcalToday = Math.round(
+        loadFoodLog()
+          .filter((e) => e.date === iso)
+          .reduce((a, e) => a + (e.kcal || 0), 0),
+      );
     } catch {
       kcalToday = 0;
     }
@@ -210,19 +222,37 @@ export const DashboardNative: React.FC<Props> = ({ onNavigate }) => {
           }, 700);
           return;
         }
-        if (target === 'nutrition_scan' || target === 'nutrition_photo') {
+        if (
+          target === 'nutrition_scan' ||
+          target === 'nutrition_photo' ||
+          target === 'nutrition_add' ||
+          target === 'nutrition_card_import'
+        ) {
+          let nutOpen = 'scan';
+          if (target === 'nutrition_photo') nutOpen = 'photo';
+          else if (target === 'nutrition_add' || target === 'nutrition_card_import') nutOpen = 'add';
           try {
-            sessionStorage.setItem('he:nut-open', target === 'nutrition_photo' ? 'photo' : 'scan');
+            sessionStorage.setItem('he:nut-open', nutOpen);
+            if (target === 'nutrition_card_import') sessionStorage.setItem('he:card-share-pending', '1');
           } catch {
             /* ignore */
           }
           onNavigate?.('nutrition');
           window.setTimeout(() => {
-            if (alive) window.dispatchEvent(new Event('he-nutrition-open'));
+            if (!alive) return;
+            window.dispatchEvent(new Event('he-nutrition-open'));
+            // Share-карточку забирает AddFoodPanel (монтаж «Добавить» или уже открытый экран).
+            if (target === 'nutrition_card_import') window.dispatchEvent(new Event('he-food-card-share'));
           }, 400);
           return;
         }
-        if (target === 'training' || target === 'nutrition' || target === 'support' || target === 'calendar' || target === 'notes') {
+        if (
+          target === 'training' ||
+          target === 'nutrition' ||
+          target === 'support' ||
+          target === 'calendar' ||
+          target === 'notes'
+        ) {
           onNavigate?.(target);
         }
       } catch {
@@ -276,9 +306,7 @@ export const DashboardNative: React.FC<Props> = ({ onNavigate }) => {
           aria-hidden="true"
           style={{ height: 0 }}
         >
-          <span className={ptr.refreshing ? 'native-ptr-spin' : ''}>
-            {ptr.refreshing ? '◌' : '↓'}
-          </span>
+          <span className={ptr.refreshing ? 'native-ptr-spin' : ''}>{ptr.refreshing ? '◌' : '↓'}</span>
         </div>
         <div style={{ flex: 1 }} />
         {alerts.drugHigh > 0 && (
@@ -286,11 +314,15 @@ export const DashboardNative: React.FC<Props> = ({ onNavigate }) => {
             type="button"
             className="native-home-alert native-home-alert--danger native-fade-up"
             onClick={() => onNavigate?.('risks')}
-            aria-label={en ? `Drug interactions: ${alerts.drugHigh} critical` : `Критических взаимодействий: ${alerts.drugHigh}`}
+            aria-label={
+              en ? `Drug interactions: ${alerts.drugHigh} critical` : `Критических взаимодействий: ${alerts.drugHigh}`
+            }
           >
             <NativeIcon name="alertTriangle" size={18} />
             <span>
-              <b>{en ? 'Interactions' : 'Взаимодействия'} · {alerts.drugHigh}</b>
+              <b>
+                {en ? 'Interactions' : 'Взаимодействия'} · {alerts.drugHigh}
+              </b>
               <small>{en ? 'check risks' : 'проверить риски'}</small>
             </span>
             <NativeIcon name="chevronRight" size={16} />
@@ -305,9 +337,13 @@ export const DashboardNative: React.FC<Props> = ({ onNavigate }) => {
           >
             <NativeIcon name="activity" size={18} />
             <span>
-              <b>{en ? 'Symptoms' : 'Симптомы'} · {alerts.symptoms}</b>
+              <b>
+                {en ? 'Symptoms' : 'Симптомы'} · {alerts.symptoms}
+              </b>
               <small>
-                {alerts.improving > 0 ? `▲${alerts.improving} ` : ''}{alerts.worsening > 0 ? `▼${alerts.worsening} ` : ''}{en ? `adherence ${alerts.adherence}%` : `приверженность ${alerts.adherence}%`}
+                {alerts.improving > 0 ? `▲${alerts.improving} ` : ''}
+                {alerts.worsening > 0 ? `▼${alerts.worsening} ` : ''}
+                {en ? `adherence ${alerts.adherence}%` : `приверженность ${alerts.adherence}%`}
               </small>
             </span>
             <NativeIcon name="chevronRight" size={16} />
@@ -361,7 +397,9 @@ export const DashboardNative: React.FC<Props> = ({ onNavigate }) => {
               onClick={() => onNavigate?.(r.id)}
               aria-label={en ? r.labelEn : r.labelRu}
             >
-              <span className="native-home-rail-icon" aria-hidden="true">{r.icon}</span>
+              <span className="native-home-rail-icon" aria-hidden="true">
+                {r.icon}
+              </span>
               <span>{en ? r.labelEn : r.labelRu}</span>
             </button>
           ))}
@@ -375,7 +413,9 @@ export const DashboardNative: React.FC<Props> = ({ onNavigate }) => {
               onClick={() => onNavigate?.(a.id)}
               aria-label={en ? a.labelEn : a.labelRu}
             >
-              <span className="native-home-tile-icon" aria-hidden="true">{a.icon}</span>
+              <span className="native-home-tile-icon" aria-hidden="true">
+                {a.icon}
+              </span>
               <span className="native-home-tile-label">{en ? a.labelEn : a.labelRu}</span>
             </button>
           ))}

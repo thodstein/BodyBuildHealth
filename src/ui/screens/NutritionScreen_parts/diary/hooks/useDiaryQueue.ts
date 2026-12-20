@@ -37,6 +37,15 @@ const foodBarcode = (food: FoodItemLike): string | undefined => {
 };
 
 /**
+ * Источник КБЖУ продукта из поиска (`_foodSource` рисует бейдж, `source`
+ * приходит из каталога/дневника). Без источника — прежний дефолт `db`.
+ */
+const foodSource = (food: FoodItemLike): string => {
+  const raw = String((food as any)?._foodSource || (food as any)?.source || '').trim();
+  return raw || 'db';
+};
+
+/**
  * Микросы на 100 г → на фактическую порцию. В очереди микросы хранятся уже за
  * порцию (как их заполняет fillMissingMicros), поэтому масштаб применяется при
  * постановке, а не при сохранении — иначе скан на 60 г считался бы дважды.
@@ -108,7 +117,10 @@ export function useDiaryQueue({
           category: food.category || 'other',
           foodId: String((food as any).id || '') || undefined,
           barcode: foodBarcode(food),
-          source: 'db',
+          source: foodSource(food),
+          ...(typeof (food as any).foodState === 'string' && (food as any).foodState
+            ? { foodState: String((food as any).foodState) }
+            : {}),
           micros: addFiberMicros(scaleMicros((food as any).micros, grams / 100), food as any, grams),
         },
       ]);
@@ -215,9 +227,12 @@ export function useDiaryQueue({
             category: food.category,
             foodId: (food as any).id,
             barcode: foodBarcode(food),
+            ...(typeof (food as any).foodState === 'string' && (food as any).foodState
+              ? { foodState: String((food as any).foodState) }
+              : {}),
             micros: addFiberMicros(scaleMicros((food as any).micros, factor), food as any, grams),
           },
-          { source: 'db' },
+          { source: foodSource(food) },
         ),
       );
       data[selectedDate] = day;
@@ -307,6 +322,7 @@ export function useDiaryQueue({
         }>;
       }[],
       usdaFallback?: FoodItemLike[],
+      defaultSource: string = 'ocr',
     ) => {
       return meals
         .flatMap((m) =>
@@ -329,7 +345,7 @@ export function useDiaryQueue({
               foodId: item.foodId,
               micros: item.micros,
               confidence: item.confidence,
-              source: 'ocr',
+              source: defaultSource,
             };
             if (result.foodId == null && catalogFood?.id) result.foodId = catalogFood.id;
             if (!result.category && catalogFood?.category) result.category = catalogFood.category;
@@ -512,7 +528,7 @@ export function useDiaryQueue({
           const vision = await recognizeFoodOrLabel(file, { ocrText: result.text || '' });
           if (requestId !== ocrRequestRef.current) return;
           if (vision.ok && vision.meals.length > 0) {
-            const converted = convertOCRItems(vision.meals, usdaFoods);
+            const converted = convertOCRItems(vision.meals, usdaFoods, 'vision');
             if (converted.length > 0) {
               const applyVisionQueue = () => {
                 setParsedItems(converted);
@@ -646,6 +662,7 @@ export function useDiaryQueue({
             foodId: item.foodId,
             barcode: item.barcode,
             source: item.source,
+            ...(item.foodState ? { foodState: item.foodState } : {}),
             confidence: item.confidence,
             micros: recipeMicrosValue ?? item.micros,
             qualityScore,

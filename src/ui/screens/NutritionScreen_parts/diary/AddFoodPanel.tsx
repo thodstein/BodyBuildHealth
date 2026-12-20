@@ -19,6 +19,7 @@ import {
   searchByName as searchOFF,
 } from '../../../../engines/openfoodfacts.engine';
 import { searchSharedCatalogByName } from '../../../../engines/food-barcode-catalog.engine';
+import { searchFoodCatalogRemote } from '../../../../engines/food-catalog-remote';
 import {
   RETAIL_CHAINS,
   RETAIL_RESULT_LIMIT,
@@ -28,6 +29,7 @@ import {
 } from '../../../../engines/retail-search.engine';
 import { lookupBarcode } from '../../../../engines/barcode-lookup.engine';
 import { searchLocalFoods } from '../../../../engines/food-search.engine';
+import { loadFoodOfflineShard, type FoodShardItem } from '../../../../engines/food-offline-shard';
 import { isCapacitorNative } from '../../../../core/app-platform';
 import { parseNutritionText, findFood } from '../../../../engines/nutrition-ocr-parser';
 import { readDiaryV2 } from '../diary-storage-v2';
@@ -41,9 +43,14 @@ import { useCustomFoods } from './hooks/useCustomFoods';
 import { clampItemGrams } from './portion-limits';
 import { readFavIds, servingQtyGrams, toggleFavorite } from './food-favorites';
 import { per100Food } from './food-basis';
-import { copyOrShareText } from '../../../../core/apk-share';
+import { copyOrShareText, dataUrlToFile } from '../../../../core/apk-share';
+import { consumeFoodCardShare } from '../../../../core/widget-bridge';
 import { startDictation, openMicrophoneSettings, type DictationSession } from '../../../../engines/note-speech';
 import { normalizeVoiceFoodText } from './voice-food-text';
+import { buildRepeatYesterday, buildUsualMeals, type RepeatMealTemplate, type UsualMealTemplate } from './usual-meals';
+import { parseFoodCardText, type FoodCardParseResult } from '../../../../engines/food-catalog.engine';
+import { rememberPortion } from './portion-memory';
+import { localIsoDate } from '../../../../core/local-date';
 
 interface AddFoodPanelProps {
   foodSearch: string;
@@ -130,9 +137,25 @@ interface AddFoodPanelProps {
   onOpenLabelManual?: () => void;
   /** Показать уведомление в дневнике. */
   onToast?: (msg: string) => void;
+  /** Остаток дня до очереди (для подсказки «останется после сохранения»). */
+  dayTotals?: { kcal: number; p: number; f: number; c: number };
+  /** Цели дня (из плана/профиля) — для остатка в очереди и подсказок. */
+  targets?: { kcal: number; protein: number; fats: number; carbs: number };
+  /** Добавить шаблон приёма («Обычный завтрак» / «Как вчера») одной операцией. */
+  onAddMealTemplate?: (meal: string, items: any[], label: string) => boolean;
+  /** Сохранить текущую очередь как набор приёма пищи. */
+  onSaveQueueAsPreset?: (meal: string, items: any[]) => void;
 }
 
 const fmt = (v: number) => Math.round((v || 0) * 10) / 10;
+const fmtKcal = (v: number) => String(Math.round(v || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+/** Честное значение карточки: отсутствующее поле — «—», а не NaN/0. */
+const cardNum = (v: number | null | undefined, digits: 0 | 1 = 1) => {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return '—';
+  return String(digits === 0 ? Math.round(v) : Math.round(v * 10) / 10);
+};
+/** App.tsx ставит флаг при deep-link «Поделиться карточкой»: обычный монтаж share не забирает. */
+const CARD_SHARE_PENDING_KEY = 'he:card-share-pending';
 
 /** Быстрые запросы для пустого поиска: то, что ищут чаще всего. */
 const POPULAR_QUERIES = ['творог', 'куриная грудка', 'гречка', 'кефир', 'яйца', 'овсянка', 'банан', 'рис'];
@@ -228,6 +251,10 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   onDeleteMealPreset,
   onOpenLabelManual,
   onToast,
+  dayTotals,
+  targets,
+  onAddMealTemplate,
+  onSaveQueueAsPreset,
 }) => {
   // АПК: системная камера/галерея вместо сырого file-input (в WebView он
   // открывается через раз). Перехват клика по плитке «Фото».
@@ -388,6 +415,11 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     return map;
   }, []);
   const fullFood = (food: any) => (food?.id != null && foodDbById.get(String(food.id))) || food;
+  /** Несёт источник продукта до порции/дневника: `_foodSource` читает useDiaryQueue. */
+  const withFoodSource = (food: any, source?: string) => {
+    const resolved = String(source ?? '').trim();
+    return resolved ? { ...food, _foodSource: resolved } : food;
+  };
 
   // FIX button-audit: ⭐ хранят урезанный снимок без servingSize — показываем и
   // кладём в дневник те же КБЖУ на 100 г, что и из поиска (Big Mac: 245 ккал).
@@ -425,7 +457,11 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   // FIX (ревью): единый разбор порции (`servingQtyGrams`) учитывает и
   // `defaultPortion` (отруби 10 г), и мл; локальная копия регэкспа это теряла.
   const defaultPortionG = (food: any): number => servingQtyGrams(food) ?? 100;
-  const directAddNow = (food: any) => onDirectAdd?.(per100Food(food), defaultPortionG(food));
+  const directAddNow = (food: any) => {
+    const grams = defaultPortionG(food);
+    rememberPortion(food, grams, mealType || undefined);
+    onDirectAdd?.(per100Food(food), grams);
+  };
 
   // ── «Сколько грамм?» ─────────────────────────────────────────────────────
   // Из поиска продукт больше не падает в очередь молча на 100 г: сначала
@@ -545,6 +581,180 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     return match ? Number(match[1].replace(',', '.')) || 100 : 100;
   };
   const queueKcal = parsedItems.reduce((sum, it) => sum + Math.round(((it.kcal || 0) * queueQty(it.qty)) / 100), 0);
+  const queueMacros = parsedItems.reduce(
+    (acc, it) => {
+      const f = queueQty(it.qty) / 100;
+      return {
+        p: acc.p + (Number(it.p) || 0) * f,
+        f: acc.f + (Number(it.f) || 0) * f,
+        c: acc.c + (Number(it.c) || 0) * f,
+      };
+    },
+    { p: 0, f: 0, c: 0 },
+  );
+  const remainingAfter = targets
+    ? {
+        kcal: Math.round(targets.kcal - (dayTotals?.kcal || 0) - queueKcal),
+        p: Math.round((targets.protein || 0) - (dayTotals?.p || 0) - queueMacros.p),
+        f: Math.round((targets.fats || 0) - (dayTotals?.f || 0) - queueMacros.f),
+        c: Math.round((targets.carbs || 0) - (dayTotals?.c || 0) - queueMacros.c),
+      }
+    : null;
+
+  // ── «Обычные приёмы» / «Как вчера» и импорт карточки Ozon/WB/сети ─────────
+  const [cardImportOpen, setCardImportOpen] = useState(false);
+  const [shardFoods, setShardFoods] = useState<FoodShardItem[]>([]);
+  useEffect(() => {
+    // Ленивый офлайн-шард популярных SKU РФ (public/food/ru-top.json): грузим
+    // после открытия «Добавить»; при отсутствии сети/файла просто пусто.
+    let alive = true;
+    if (typeof fetch !== 'function') return;
+    void loadFoodOfflineShard()
+      .then((items) => {
+        if (alive && items.length > 0) setShardFoods(items);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const [cardText, setCardText] = useState('');
+  const [cardDraft, setCardDraft] = useState<FoodCardParseResult | null>(null);
+  const [cardError, setCardError] = useState('');
+  const usualTemplates = useMemo(() => {
+    try {
+      const diary = readDiaryV2() as any;
+      const today = localIsoDate();
+      return {
+        usual: buildUsualMeals(diary, today),
+        repeat: buildRepeatYesterday(diary, today),
+      };
+    } catch {
+      return { usual: [] as UsualMealTemplate[], repeat: [] as RepeatMealTemplate[] };
+    }
+  }, []);
+  const quickMealTemplates = useMemo(() => {
+    const items: Array<{ key: string; meal: string; label: string; kcal: number; items: any[] }> = [];
+    for (const tpl of usualTemplates.usual) {
+      items.push({
+        key: `usual:${tpl.meal}`,
+        meal: tpl.meal,
+        label: tpl.label,
+        kcal: tpl.total.kcal,
+        items: tpl.items,
+      });
+    }
+    for (const tpl of usualTemplates.repeat) {
+      items.push({
+        key: `repeat:${tpl.meal}`,
+        meal: tpl.meal,
+        label: tpl.label,
+        kcal: tpl.total.kcal,
+        items: tpl.items,
+      });
+    }
+    if (!mealType) return items.slice(0, 6);
+    return [...items.filter((x) => x.meal === mealType), ...items.filter((x) => x.meal !== mealType)].slice(0, 6);
+  }, [usualTemplates, mealType]);
+  const parseCard = () => {
+    const draft = parseFoodCardText(cardText);
+    setCardDraft(draft);
+    setCardError(draft.ok ? '' : draft.warnings.join('; ') || 'Не удалось разобрать КБЖУ');
+  };
+  // Share-target Android («Поделиться в Health Engine»): текст карточки товара
+  // открывает импорт с готовым разбором, скриншот уходит в OCR-пайплайн. Забор
+  // одноразовый (нативная сторона очищает префы), поэтому обрабатываем и на
+  // монтировании, и по событию — для уже открытого экрана «Добавить».
+  const shareBusyRef = useRef(false);
+  const shareToastRef = useRef(onToast);
+  const shareOcrRef = useRef(onOcrFile);
+  useEffect(() => {
+    shareToastRef.current = onToast;
+    shareOcrRef.current = onOcrFile;
+  }, [onToast, onOcrFile]);
+  useEffect(() => {
+    const applyShare = async () => {
+      if (shareBusyRef.current) return;
+      shareBusyRef.current = true;
+      try {
+        const share = await consumeFoodCardShare();
+        if (!share) return;
+        const text = String(share.text || '').trim();
+        if (text) {
+          const rawText = share.text;
+          const draft = parseFoodCardText(rawText);
+          setCardText(rawText);
+          setCardDraft(draft);
+          setCardError(draft.ok ? '' : draft.warnings.join('; ') || 'Не удалось разобрать КБЖУ');
+          setCardImportOpen(true);
+          shareToastRef.current?.('🏪 Текст карточки загружен — проверьте КБЖУ');
+          return;
+        }
+        if (share.imageBase64) {
+          const rawMime = String(share.mime || '').trim();
+          const mime = /^image\/[a-z0-9.+-]+$/i.test(rawMime) ? rawMime : 'image/jpeg';
+          const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
+          const file = dataUrlToFile(`data:${mime};base64,${share.imageBase64}`, `food-card.${ext}`);
+          if (file) {
+            shareToastRef.current?.('Скриншот карточки распознаётся…');
+            shareOcrRef.current(file);
+          }
+        }
+      } catch {
+        /* share — необязательный слой */
+      } finally {
+        shareBusyRef.current = false;
+      }
+    };
+    const clearPending = () => {
+      try {
+        sessionStorage.removeItem(CARD_SHARE_PENDING_KEY);
+      } catch {
+        /* приватный режим */
+      }
+    };
+    const hasPending = () => {
+      try {
+        return sessionStorage.getItem(CARD_SHARE_PENDING_KEY) === '1';
+      } catch {
+        return false;
+      }
+    };
+    // Обычный монтаж «Добавить» не должен открывать старый share-модал:
+    // забираем карточку только если App пришёл с целью nutrition_card_import.
+    if (hasPending()) {
+      clearPending();
+      void applyShare();
+    }
+    const onShare = () => {
+      clearPending();
+      void applyShare();
+    };
+    window.addEventListener('he-food-card-share', onShare);
+    return () => window.removeEventListener('he-food-card-share', onShare);
+  }, []);
+  const addCardDraft = () => {
+    if (!cardDraft || !cardDraft.ok) return;
+    const food = {
+      id: `card:${Date.now()}`,
+      name: cardDraft.name,
+      brand: cardDraft.brand,
+      category: 'other',
+      kcal: cardDraft.per100.kcal,
+      protein: cardDraft.per100.protein,
+      fat: cardDraft.per100.fat,
+      carbs: cardDraft.per100.carbs,
+      fiber: cardDraft.fiber || 0,
+      servingSize: cardDraft.servingG ? `${cardDraft.servingG} г` : '100 г',
+      source: 'card_text',
+    };
+    queueFood(food, cardDraft.servingG || 100);
+    onToast?.(`🏪 ${cardDraft.name} → очередь`);
+    setCardImportOpen(false);
+    setCardText('');
+    setCardDraft(null);
+    setCardError('');
+  };
 
   /**
    * Ранжирование локальной выдачи живёт в food-search.engine (точное имя →
@@ -553,20 +763,28 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
    */
   const foodSearchResults = useMemo(() => {
     if (query.length < 2) return [];
-    const take = (list: any[], cap: number) => searchLocalFoods(list as any[], query, cap).map((x) => x.item as any);
-    const custom = take(customFoods.map(customFoodToFoodItem) as any[], 8);
+    // Источник передаём в строку (`_foodSource`) — по нему рисуем бейдж
+    // provenance и дедуплицируем пересечения с сетевым/офлайн-слоем.
+    const take = (list: any[], cap: number, source: string) =>
+      searchLocalFoods(list as any[], query, cap).map((x) => {
+        const item = x.item as any;
+        const resolved = source === 'shard' ? String(item.source || 'off') : source;
+        return { ...item, _foodSource: resolved };
+      });
+    const custom = take(customFoods.map(customFoodToFoodItem) as any[], 8, 'custom');
     // Бытовая гастрономия (ветчина/сосиски/окорок) живёт вне FOOD_DB: см. src/data/ru-deli-foods.ts.
-    const deli = take(RU_DELI_FOODS as any[], 8);
+    const deli = take(RU_DELI_FOODS as any[], 8, 'ru_deli');
     // Сухая клетчатка (псиллиум, отруби) — src/data/fiber-foods.ts, тоже вне FOOD_DB:
     // новые позиции в FOOD_DB сдвигают пулы автоплана (см. шапку файла каталога).
-    const fiber = take(FIBER_FOODS as any[], 8);
+    const fiber = take(FIBER_FOODS as any[], 8, 'ru_fiber');
     // Кафе, кофейни и сети QSR РФ (Вкусно — и точка, Додо, Rostic's, Теремок, Кофейни, Суши)
-    const cafes = take(RU_CAFE_FOODS as any[], 8);
-    const internal = take(FOOD_DB as any[], 24);
-    const usda = take(usdaFoods as any[], 24);
+    const cafes = take(RU_CAFE_FOODS as any[], 8, 'ru_cafe');
+    const internal = take(FOOD_DB as any[], 24, 'db');
+    const shard = shardFoods.length ? take(shardFoods as any[], 16, 'shard') : [];
+    const usda = take(usdaFoods as any[], 24, 'usda');
     const seen = new Set<string>();
     const out: any[] = [];
-    for (const f of [...custom, ...deli, ...fiber, ...internal, ...cafes, ...usda]) {
+    for (const f of [...custom, ...deli, ...fiber, ...shard, ...internal, ...cafes, ...usda]) {
       const key = String(f.id || f.name || '').toLowerCase();
       if (key && seen.has(key)) continue;
       seen.add(key);
@@ -575,7 +793,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     // FIX button-audit: строки FOOD_DB нормализуем к «на 100 г» сразу, чтобы
     // подпись «КБЖУ на 100 г», превью порции и очередь считались одинаково.
     return out.slice(0, 40).map((f) => per100Food(f));
-  }, [query, usdaFoods, customFoods]);
+  }, [query, usdaFoods, customFoods, shardFoods]);
 
   const [history, setHistory] = useState<string[]>(() => {
     try {
@@ -640,15 +858,33 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
       return;
     }
     let cancelled = false;
-    searchSharedCatalogByName(q, 10)
-      .then((res) => {
+    (async () => {
+      try {
+        // Сначала каталог 2.0 (food-search по каноническим продуктам/claim'ам);
+        // если edge недоступен — legacy-таблица сканов.
+        const remote = await searchFoodCatalogRemote(q, 10);
+        let res: any[] = remote.ok ? remote.items : [];
+        if (!remote.ok) {
+          try {
+            res = await searchSharedCatalogByName(q, 10);
+          } catch {
+            res = [];
+          }
+        }
         if (cancelled) return;
-        const mapped = res.map(productToFoodItem as any).filter((f: any) => f && f.kcal > 0);
+        const mapped = res
+          .map((raw: any) => {
+            const item = productToFoodItem(raw) as any;
+            if (!item || !(item.kcal > 0)) return null;
+            const source = String(raw?.source ?? '').trim() || 'community';
+            return withFoodSource(item, source);
+          })
+          .filter((f: any) => f && f.kcal > 0);
         setSharedCatalogResults(mapped);
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) setSharedCatalogResults([]);
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -697,7 +933,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
       .then((res) => {
         if (cancelled) return;
         const mapped = res
-          .map(productToFoodItem as any)
+          .map((p) => withFoodSource(productToFoodItem(p) as any, 'off'))
           .filter((f: any) => f && f.kcal > 0)
           .slice(0, 16);
         setInternetResults(mapped);
@@ -750,10 +986,18 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     lookupBarcode(barcodeQuery)
       .then((res) => {
         if (cancelled) return;
+        const hitSource =
+          res.hit?.source === 'custom'
+            ? 'custom'
+            : res.hit?.source === 'off'
+              ? 'off'
+              : res.hit?.source === 'shared'
+                ? 'community'
+                : 'ru_retail';
         const found = res.hit
           ? {
               // FIX button-audit: сканер тоже отдаёт строку в пересчёте на 100 г.
-              product: per100Food(productToFoodItem(res.hit.product)),
+              product: withFoodSource(per100Food(productToFoodItem(res.hit.product)), hitSource),
               incomplete: res.hit.incomplete,
               barcode: res.barcode || barcodeQuery,
             }
@@ -890,10 +1134,32 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     setEditingIdx(-1);
   };
 
-  const localRetailMatches = useMemo(() => {
+  const localRetailMatchesRaw = useMemo(() => {
     if (query.length < 2 || isBarcodeQuery(query)) return [];
     return searchRuRetailFoods(query, activeRetailStore, 24);
   }, [query, activeRetailStore]);
+  // Единый дедуп: если тот же продукт уже пришёл из офлайн-шарда/базы (например,
+  // RU_RETAIL в shard или FOOD_DB), не показываем его второй раз в секции сетей.
+  const localRetailMatches = useMemo(() => {
+    if (localRetailMatchesRaw.length === 0) return [];
+    const taken = new Set(
+      foodSearchResults.map((f: any) =>
+        String(f.name || '')
+          .toLowerCase()
+          .replace(/ё/g, 'е')
+          .trim(),
+      ),
+    );
+    return localRetailMatchesRaw.filter(
+      (item) =>
+        !taken.has(
+          String(item.name || '')
+            .toLowerCase()
+            .replace(/ё/g, 'е')
+            .trim(),
+        ),
+    );
+  }, [localRetailMatchesRaw, foodSearchResults]);
 
   const filteredEdgeRetail = useMemo(() => {
     if (activeRetailStore === 'all') return retailResults;
@@ -1055,6 +1321,43 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
       <span style={{ color: '#fb923c' }}>У {fmt(c)}</span>
     </div>
   );
+  const SOURCE_BADGE_LABEL: Record<string, string> = {
+    custom: '👤 свои',
+    ru_retail: '🏪 сети РФ',
+    ru_cafe: '🍔 кафе РФ',
+    ru_deli: '🥓 дели',
+    ru_fiber: '🌿 клетчатка',
+    off: '🌍 OFF · ODbL',
+    usda: '🌍 USDA',
+    db: '📚 база',
+    community: '👤 сообщество',
+    card_text: '🏪 карточка',
+    template: '⚡ шаблон',
+  };
+  const sourceBadge = (source?: string) => {
+    if (!source) return null;
+    const label = SOURCE_BADGE_LABEL[source] || `📦 ${source}`;
+    return (
+      <span
+        className="nd-source-badge"
+        data-source={source}
+        style={{
+          display: 'inline-block',
+          marginTop: 2,
+          fontSize: 8.5,
+          fontWeight: 700,
+          padding: '1px 6px',
+          borderRadius: 999,
+          background: 'rgba(255,255,255,0.06)',
+          border: '1px solid rgba(255,255,255,0.08)',
+          color: 'rgba(255,255,255,0.62)',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {label}
+      </span>
+    );
+  };
 
   return (
     <div
@@ -1254,6 +1557,59 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
           gap: 10,
         }}
       >
+        {/* ── Обычные приёмы / «Как вчера»: 1 тап из реальной истории дневника ── */}
+        {!hasQuery && quickMealTemplates.length > 0 && (
+          <div
+            className="nd-usual-meals"
+            style={{
+              padding: '10px 10px 8px',
+              borderRadius: 14,
+              background: 'rgba(0,230,138,0.05)',
+              border: '1px solid rgba(0,230,138,0.16)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+              <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>⚡ Обычные приёмы</span>
+              <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>
+                1 тап · {mealType || 'текущий приём'}
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
+              {quickMealTemplates.map((tpl) => (
+                <button
+                  key={tpl.key}
+                  type="button"
+                  onClick={() => {
+                    if (!onAddMealTemplate) return;
+                    onAddMealTemplate(tpl.meal, tpl.items, tpl.label);
+                  }}
+                  aria-label={`Добавить: ${tpl.label}, ${tpl.kcal} ккал`}
+                  className="nd-usual-chip"
+                  style={{
+                    flex: '0 0 auto',
+                    minHeight: 44,
+                    padding: '6px 12px',
+                    borderRadius: 12,
+                    border: '1px solid rgba(0,230,138,0.24)',
+                    background: tpl.meal === mealType ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.03)',
+                    color: '#fff',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    gap: 1,
+                  }}
+                >
+                  <span style={{ fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>{tpl.label}</span>
+                  <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', whiteSpace: 'nowrap' }}>
+                    {tpl.items.length} поз. · {tpl.kcal} ккал
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Статус фото-распознавания, когда панель «Текст» закрыта:
             иначе ошибка/подсказка просто не видна. */}
         {!showOCR && ocrError && (
@@ -1421,7 +1777,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
-                {queueKcal} ккал
+                {queueKcal} ккал · Б{fmt(queueMacros.p)} Ж{fmt(queueMacros.f)} У{fmt(queueMacros.c)}
               </span>
               <span
                 style={{
@@ -1436,6 +1792,28 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               >
                 {mealType || 'Приём пищи'}
               </span>
+              {onSaveQueueAsPreset && parsedItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onSaveQueueAsPreset(mealType || 'Перекус', parsedItems)}
+                  aria-label="Сохранить очередь как набор"
+                  title="Сохранить как набор"
+                  style={{
+                    minHeight: 44,
+                    padding: '6px 10px',
+                    borderRadius: 10,
+                    border: '1px solid rgba(0,230,138,0.24)',
+                    background: 'rgba(0,230,138,0.08)',
+                    color: '#00e68a',
+                    fontSize: 10,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                  }}
+                >
+                  💾 Набор
+                </button>
+              )}
               {onClearQueue && (
                 <button
                   onClick={() => {
@@ -1460,6 +1838,24 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                 </button>
               )}
             </div>
+
+            {remainingAfter && (
+              <div
+                className="nd-queue-remaining"
+                role="status"
+                style={{
+                  marginBottom: 8,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color: remainingAfter.kcal < 0 ? '#f87171' : 'rgba(255,255,255,0.72)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {remainingAfter.kcal >= 0
+                  ? `После сохранения останется ${fmtKcal(remainingAfter.kcal)} ккал · Б${Math.max(0, remainingAfter.p)} Ж${Math.max(0, remainingAfter.f)} У${Math.max(0, remainingAfter.c)}`
+                  : `После сохранения перебор ${fmtKcal(-remainingAfter.kcal)} ккал`}
+              </div>
+            )}
 
             {parsedItems.map((item, i) => {
               const q = item.qty || 100;
@@ -2336,6 +2732,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                       >
                         <div style={nameStyle}>{f.name}</div>
                         {macros(f.kcal, f.protein, f.fat, f.carbs)}
+                        {sourceBadge(f._foodSource)}
                         {f.description ? (
                           <div
                             style={{
@@ -2507,7 +2904,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {/* Офлайн-каталог брендов РФ, ВкусВилл, 5ка, Магнит, Перекрёсток, Лента, Самокат, Ozon, WB */}
                     {localRetailMatches.map((item) => {
-                      const foodItem = ruRetailToFoodItem(item);
+                      const foodItem = withFoodSource(ruRetailToFoodItem(item), 'ru_retail');
                       const highProtein = item.protein >= 10 && item.kcal > 0 && (item.protein / item.kcal) * 100 >= 8;
                       return (
                         <div
@@ -2636,6 +3033,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                     {filteredEdgeRetail.map((p) => {
                       const meta = RETAIL_CHAINS[p.source] ?? RU_RETAIL_STORES[p.source as RuRetailStoreId];
                       if (!meta) return null;
+                      const foodItem = withFoodSource(retailToFoodItem(p), 'ru_retail');
                       return (
                         <div
                           key={`${p.source}-${p.id}`}
@@ -2647,7 +3045,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                           }}
                         >
                           <button
-                            onClick={() => openPortion(retailToFoodItem(p) as any)}
+                            onClick={() => openPortion(foodItem as any)}
                             role="button"
                             aria-label={`Добавить ${p.name} из ${meta.label}`}
                             style={{
@@ -2688,7 +3086,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                             </div>
                           </button>
                           <button
-                            onClick={() => openPortion(retailToFoodItem(p) as any)}
+                            onClick={() => openPortion(foodItem as any)}
                             title="Указать граммы и добавить"
                             aria-label="Указать порцию"
                             className="nd-addq"
@@ -2703,16 +3101,16 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                           </button>
                           {onDirectAdd && (
                             <button
-                              onClick={() => directAddNow(retailToFoodItem(p))}
-                              title={`Сразу в ${mealType || 'дневник'} ${defaultPortionG(retailToFoodItem(p))}г`}
+                              onClick={() => directAddNow(foodItem)}
+                              title={`Сразу в ${mealType || 'дневник'} ${defaultPortionG(foodItem)}г`}
                               aria-label="Сразу в дневник"
                               className="nd-addnow"
                               style={nowBtnStyle}
                             >
-                              ⚡ {defaultPortionG(retailToFoodItem(p))}г
+                              ⚡ {defaultPortionG(foodItem)}г
                             </button>
                           )}
-                          {favButton(retailToFoodItem(p) as any)}
+                          {favButton(foodItem as any)}
                         </div>
                       );
                     })}
@@ -3219,7 +3617,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                 }}
               >
                 <span style={{ fontSize: 24 }}>📋</span>
-                <span>Текст</span>
+                <span>Словами</span>
               </button>
               <button
                 type="button"
@@ -3249,6 +3647,30 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               </button>
             </div>
 
+            <button
+              type="button"
+              onClick={() => setCardImportOpen(true)}
+              className="nd-card-import-open"
+              aria-label="Импорт карточки Ozon, Wildberries или сети"
+              style={{
+                width: '100%',
+                minHeight: 44,
+                padding: '8px 12px',
+                borderRadius: 12,
+                border: '1px dashed rgba(96,165,250,0.35)',
+                background: 'rgba(96,165,250,0.06)',
+                color: '#93c5fd',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              🏪 Импорт карточки Ozon / Wildberries / сети — вставить текст с КБЖУ
+            </button>
+
+            {below}
+
             {/* Каталог супермаркетов РФ и маркетплейсов в 1 тап */}
             <div
               className="nd-retail-browse"
@@ -3276,7 +3698,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               <div
                 role="radiogroup"
                 aria-label="Выбор магазина или маркетплейса"
-                style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}
+                style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4 }}
               >
                 {(Object.keys(RU_RETAIL_STORES) as RuRetailStoreId[]).map((sid) => {
                   const st = RU_RETAIL_STORES[sid];
@@ -3294,7 +3716,9 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                       }}
                       style={{
                         minHeight: 44,
-                        padding: '6px 4px',
+                        flex: '0 0 auto',
+                        minWidth: 62,
+                        padding: '6px 8px',
                         borderRadius: 10,
                         border: active ? `1px solid ${st.color}88` : '1px solid rgba(255,255,255,0.07)',
                         background: active ? `${st.color}1e` : 'rgba(255,255,255,0.03)',
@@ -3354,7 +3778,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 320, overflowY: 'auto' }}>
                     {browsedStoreItems.map((item) => {
-                      const foodItem = ruRetailToFoodItem(item);
+                      const foodItem = withFoodSource(ruRetailToFoodItem(item), 'ru_retail');
                       return (
                         <div key={item.id} className="nd-netrow nd-ru-retail-row" style={rowStyle}>
                           <button
@@ -4057,8 +4481,6 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   ))}
               </div>
             )}
-
-            {below}
           </>
         )}
 
@@ -4368,11 +4790,13 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
           onClose={onCloseBarcode}
           // «＋ В очередь»: продукт сразу в очередь дневника с порцией из карточки,
           // сканер остаётся открытым — второй товар без повторного входа.
-          onQuickAdd={(product, grams) => queueFood(productToFoodItem(product) as any, grams ?? 100)}
+          onQuickAdd={(product, grams) =>
+            queueFood(withFoodSource(productToFoodItem(product), 'barcode') as any, grams ?? 100)
+          }
           // «Указать вес…» открывает «Сколько грамм?» вместо молчаливых 100 г.
           onPortionRequest={(product) => {
             onCloseBarcode();
-            openPortion(productToFoodItem(product) as any);
+            openPortion(withFoodSource(productToFoodItem(product), 'barcode') as any);
           }}
           onLabelScan={() => {
             onCloseBarcode();
@@ -4381,10 +4805,167 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
         />
       )}
 
+      {/* Импорт карточки Ozon/WB/сети: пользователь вставляет текст с КБЖУ,
+          парсер извлекает значения и пересчитывает «на порцию» → «на 100 г». */}
+      {cardImportOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Импорт карточки товара"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 520,
+            background: 'rgba(0,0,0,0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 12,
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setCardImportOpen(false);
+          }}
+        >
+          <div
+            className="nd-card-import"
+            style={{
+              width: '100%',
+              maxWidth: 480,
+              maxHeight: '88dvh',
+              overflowY: 'auto',
+              padding: 16,
+              borderRadius: 18,
+              background: '#18181b',
+              border: '1px solid rgba(255,255,255,0.1)',
+              color: '#fff',
+            }}
+          >
+            <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>
+              🏪 Импорт карточки Ozon / Wildberries / сети
+            </div>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', lineHeight: 1.4, marginBottom: 10 }}>
+              Вставьте описание товара или фрагмент «Пищевая ценность…» (можно скопировать текст карточки/этикетки).
+              Парсер найдёт КБЖУ, массу и пересчитает «на порцию» в «на 100 г». Ничего не отправляется в сеть.
+            </div>
+            <textarea
+              value={cardText}
+              onChange={(e) => setCardText(e.target.value)}
+              aria-label="Текст карточки товара"
+              rows={6}
+              placeholder="Например: Творог Савушкин 5%, масса нетто 200 г. Пищевая ценность на 100 г: белки 16 г, жиры 5 г, углеводы 3 г, 121 ккал."
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: 10,
+                borderRadius: 12,
+                background: '#202023',
+                border: '1px solid rgba(255,255,255,0.1)',
+                color: '#fff',
+                fontSize: 16,
+                minHeight: 120,
+                resize: 'vertical',
+              }}
+            />
+            {cardError && (
+              <div role="alert" style={{ marginTop: 8, fontSize: 11, color: '#fca5a5' }}>
+                {cardError}
+              </div>
+            )}
+            {cardDraft && (
+              <div
+                style={{
+                  marginTop: 10,
+                  padding: 10,
+                  borderRadius: 12,
+                  background: 'rgba(0,230,138,0.06)',
+                  border: '1px solid rgba(0,230,138,0.18)',
+                  fontSize: 11,
+                  lineHeight: 1.45,
+                }}
+              >
+                <div style={{ fontWeight: 800 }}>{cardDraft.name}</div>
+                {cardDraft.brand ? <div style={{ color: 'rgba(255,255,255,0.6)' }}>{cardDraft.brand}</div> : null}
+                <div style={{ marginTop: 3, color: cardDraft.ok ? '#86efac' : '#fca5a5' }}>
+                  На 100 г: {cardNum(cardDraft.partialPer100.kcal, 0)} ккал · Б{' '}
+                  {cardNum(cardDraft.partialPer100.protein)} · Ж {cardNum(cardDraft.partialPer100.fat)} · У{' '}
+                  {cardNum(cardDraft.partialPer100.carbs)}
+                  {cardDraft.servingG ? ` · порция ${cardDraft.servingG} г` : ''}
+                  {cardDraft.packG ? ` · упаковка ${cardDraft.packG} г` : ''}
+                </div>
+                {cardDraft.warnings.length > 0 && (
+                  <div style={{ marginTop: 4, fontSize: 10, color: '#fbbf24' }}>{cardDraft.warnings.join(' · ')}</div>
+                )}
+                <div style={{ marginTop: 4, fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>
+                  Источник: карточка магазина · проверьте по этикетке перед сохранением
+                </div>
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setCardImportOpen(false);
+                  setCardDraft(null);
+                  setCardError('');
+                }}
+                style={{
+                  flex: 1,
+                  minHeight: 44,
+                  borderRadius: 12,
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  background: 'rgba(255,255,255,0.04)',
+                  color: 'rgba(255,255,255,0.8)',
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                Закрыть
+              </button>
+              <button
+                type="button"
+                onClick={parseCard}
+                aria-label="Разобрать карточку"
+                style={{
+                  flex: 1,
+                  minHeight: 44,
+                  borderRadius: 12,
+                  border: '1px solid rgba(59,130,246,0.35)',
+                  background: 'rgba(59,130,246,0.14)',
+                  color: '#93c5fd',
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                Разобрать
+              </button>
+              <button
+                type="button"
+                onClick={addCardDraft}
+                disabled={!cardDraft?.ok}
+                aria-label="Добавить из карточки в очередь"
+                style={{
+                  flex: 1.2,
+                  minHeight: 44,
+                  borderRadius: 12,
+                  border: 'none',
+                  background: cardDraft?.ok ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : 'rgba(255,255,255,0.06)',
+                  color: cardDraft?.ok ? '#000' : 'rgba(255,255,255,0.4)',
+                  fontSize: 12,
+                  fontWeight: 800,
+                }}
+              >
+                ＋ В очередь
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Порция: продукт из поиска → граммы → очередь/дневник */}
       <PortionSheet
         open={!!portionFood}
         food={portionFood}
+        mealType={mealType || undefined}
         onClose={() => setPortionFood(null)}
         onAddToQueue={(food, grams) => queueFood(food, grams)}
         onAddDirect={onDirectAdd ? (food, grams) => onDirectAdd(food as FoodItemLike, grams) : undefined}

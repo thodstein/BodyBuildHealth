@@ -38,6 +38,7 @@ import { TrainingTimelineCard } from './diary/TrainingTimelineCard';
 import { StimulantCard } from './diary/StimulantCard';
 import { MonthHeatCard } from './diary/MonthHeatCard';
 import { WeightGoalHint } from './diary/WeightGoalHint';
+import { NutritionWidgetStudioCard } from './diary/NutritionWidgetStudioCard';
 import { getWeightLog } from '../../../engines/profile-store';
 
 export type { FoodItemLike } from './types';
@@ -661,6 +662,30 @@ export const NutritionDiary: React.FC<{
         showToast(DIARY_SAVE_FAILED_TOAST);
         return false;
       }
+      return true;
+    },
+    [diaryData, selectedDate, saveDiary, showToast],
+  );
+
+  /** «Обычный завтрак» / «Как вчера» из AddFoodPanel: одна транзакция в дневник. */
+  const addMealTemplate = useCallback(
+    (meal: string, items: any[], label: string): boolean => {
+      if (!Array.isArray(items) || items.length === 0) return false;
+      const data = { ...diaryData };
+      const day = data[selectedDate]
+        ? { ...data[selectedDate], meals: { ...(data[selectedDate].meals || {}) } }
+        : { meals: {} as Record<string, any[]> };
+      const target = meal || 'Перекус';
+      day.meals[target] = [
+        ...(day.meals[target] || []),
+        ...items.map((it) => stampDiaryItem({ ...it, source: 'template' })),
+      ];
+      data[selectedDate] = day;
+      if (!saveDiary(data)) {
+        showToast(DIARY_SAVE_FAILED_TOAST);
+        return false;
+      }
+      showToast(`⚡ ${label || 'Приём'} → ${target}`);
       return true;
     },
     [diaryData, selectedDate, saveDiary, showToast],
@@ -1711,6 +1736,10 @@ export const NutritionDiary: React.FC<{
               ocrFileRef={ocrFileRef}
               ocrCameraRef={ocrCameraRef}
               onClearQueue={() => setParsedItems([])}
+              dayTotals={dayTotals}
+              targets={targets}
+              onAddMealTemplate={addMealTemplate}
+              onSaveQueueAsPreset={(meal, items) => savePreset(meal, items)}
               below={
                 <>
                   {/* FatSecret-уровень: частые продукты 1-клик */}
@@ -2268,6 +2297,17 @@ export const NutritionDiary: React.FC<{
               />
             </DiarySection>
           )}
+          <DiarySection
+            id="widgets"
+            icon="📌"
+            title="Виджеты"
+            sub="Питание · превью 4 размеров"
+            color="#22c55e"
+            collapsible
+            defaultOpen={false}
+          >
+            <NutritionWidgetStudioCard dayTotals={dayTotals} targets={targets} />
+          </DiarySection>
         </>
       )}
 

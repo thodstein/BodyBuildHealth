@@ -39,6 +39,8 @@ const visionMock = vi.hoisted(() => ({
 vi.mock('../../../../engines/food-vision.engine', () => visionMock);
 
 import { NutritionDiary } from '../NutritionDiary';
+import { readDiaryV2 } from '../diary-storage-v2';
+import { localIsoDate } from '../../../../core/local-date';
 
 const renderDiaryAdd = () => {
   const utils = render(<NutritionDiary foodEntries={[]} />);
@@ -95,6 +97,12 @@ describe('Дневник: AI-fallback распознавания фото', () =
     expect(options).toMatchObject({ ocrText: '' });
     // Предупреждение AI доходит до пользователя.
     expect(screen.getByText(/КБЖУ оценены ИИ/)).toBeTruthy();
+    // В дневник позиции AI попадают с источником vision, а не OCR.
+    fireEvent.click(screen.getByLabelText('Сохранить'));
+    await waitFor(() => {
+      const saved = Object.values(readDiaryV2()[localIsoDate()]?.meals || {}).flat() as any[];
+      expect(saved.filter((it) => it.source === 'vision')).toHaveLength(2);
+    });
   });
 
   it('OCR прочитал текст, но не разобрал таблицу → AI читает упаковку на 100 г', async () => {

@@ -68,10 +68,17 @@ describe('diary-item-stamp: источник', () => {
     expect(inferDiarySource({ barcode: '1', confidence: 0.5 })).toBe('barcode');
   });
 
-  it('подписи источников; неизвестные не показываем', () => {
+  it('подписи источников; неизвестный источник не теряем', () => {
     expect(diarySourceLabel('label_photo')).toBe('🏷 этикетка');
     expect(diarySourceLabel('off')).toBe('🔢 штрихкод');
-    expect(diarySourceLabel('unknown-xyz')).toBeUndefined();
+    expect(diarySourceLabel('vision')).toBe('📷 фото');
+    expect(diarySourceLabel('ai_estimate')).toBe('🤖 AI-оценка');
+    expect(diarySourceLabel('card_text')).toBe('🏪 карточка');
+    expect(diarySourceLabel('custom')).toBe('👤 свои');
+    expect(diarySourceLabel('ru_retail')).toBe('🏪 сети РФ');
+    expect(diarySourceLabel('unknown-xyz')).toBe('📦 unknown-xyz');
+    expect(diarySourceLabel('   ')).toBeUndefined();
+    expect(diarySourceLabel(undefined)).toBeUndefined();
   });
 });
 

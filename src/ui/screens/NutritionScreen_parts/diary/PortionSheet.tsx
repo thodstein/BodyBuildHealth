@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { per100Food } from './food-basis';
+import { getPortionSuggestions, gramsToUnits, rememberPortion } from './portion-memory';
 
 /**
  * PortionSheet — всплывающее окно «сколько грамм?» при добавлении продукта
@@ -31,6 +32,8 @@ export interface PortionFoodLike {
 interface Props {
   open: boolean;
   food: PortionFoodLike | null;
+  /** Приём пищи — для подсказки «обычная порция на завтрак/обед/ужин». */
+  mealType?: string;
   onClose: () => void;
   onAddToQueue: (food: PortionFoodLike, grams: number) => void;
   onAddDirect?: (food: PortionFoodLike, grams: number) => void;
@@ -51,14 +54,39 @@ const defaultGrams = (food: { defaultPortion?: number } | null): string => {
   return Number.isFinite(portion) && portion > 0 ? String(clampGrams(portion)) : '100';
 };
 
-export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueue, onAddDirect, onAddToBase }) => {
+export const PortionSheet: React.FC<Props> = ({
+  open,
+  food,
+  mealType,
+  onClose,
+  onAddToQueue,
+  onAddDirect,
+  onAddToBase,
+}) => {
   const [gramsRaw, setGramsRaw] = useState('100');
 
   // Каждый новый продукт начинается со своей типовой порции: у сухих порошков
-  // (клетчатка) — 10 г, у обычной еды — привычные 100 г.
+  // (клетчатка) — 10 г, у обычной еды — привычные 100 г. Последняя/обычная
+  // порция из памяти — отдельными чипами-подсказками (не меняет дефолт).
   useEffect(() => {
     if (open) setGramsRaw(defaultGrams(food));
   }, [open, food?.id, food?.name, food?.defaultPortion]);
+
+  const portionHints = useMemo(() => {
+    if (!open) return [] as Array<{ id: string; label: string; grams: number }>;
+    const s = getPortionSuggestions(food, mealType);
+    const out: Array<{ id: string; label: string; grams: number }> = [];
+    const add = (id: string, label: string, grams?: number) => {
+      if (!grams || grams <= 0) return;
+      const g = clampGrams(grams);
+      if (out.some((x) => x.grams === g && x.id !== 'serving')) return;
+      out.push({ id, label, grams: g });
+    };
+    add('last', 'Как в прошлый раз', s.last);
+    add('meal', mealType ? `Обычная порция · ${mealType}` : 'Обычная порция', s.usualMeal);
+    add('serving', 'Порция с упаковки', s.serving);
+    return out;
+  }, [open, food?.id, food?.name, food?.servingSize, mealType]);
 
   const grams = clampGrams(Number.parseFloat(gramsRaw.replace(',', '.')) || 100);
   // Порция с упаковки («60 г», «1 шт = 45 г») — как в MFP: быстрый чип рядом
@@ -73,6 +101,10 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
     const g = clampGrams(Number.parseFloat(m[1].replace(',', '.')));
     return g !== 100 ? g : null;
   }, [food]);
+  const suggestions = useMemo(
+    () => getPortionSuggestions(food, mealType),
+    [open, food?.id, food?.name, food?.servingSize, food?.defaultPortion, mealType],
+  );
   const quickChips = useMemo(() => {
     // У продуктов с типовой малой порцией (сухая клетчатка) 150–250 г — не порция:
     // набор чипов начинается с 1–50 г, но порция с упаковки остаётся первой.
@@ -233,6 +265,42 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
           <span style={{ fontSize: 15, fontWeight: 700, color: 'rgba(255,255,255,0.55)' }}>г</span>
         </div>
 
+        {portionHints.length > 0 && (
+          <div className="nd-portion-hints" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+            {portionHints.map((hint) => (
+              <button
+                key={hint.id}
+                type="button"
+                onClick={() => setGramsRaw(String(hint.grams))}
+                aria-pressed={grams === hint.grams}
+                aria-label={`${hint.label}: ${hint.grams} г`}
+                style={{
+                  flex: '1 1 130px',
+                  minHeight: 44,
+                  borderRadius: 12,
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  background: grams === hint.grams ? 'rgba(0,230,138,0.16)' : 'rgba(255,255,255,0.04)',
+                  border: `1px solid ${grams === hint.grams ? 'rgba(0,230,138,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                  color: grams === hint.grams ? '#00e68a' : 'rgba(255,255,255,0.78)',
+                }}
+              >
+                {hint.label} · {hint.grams} г
+              </button>
+            ))}
+          </div>
+        )}
+
+        {suggestions.unitLabel && suggestions.serviceUnitGrams ? (
+          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', marginBottom: 8 }}>
+            {suggestions.unitLabel} = {suggestions.serviceUnitGrams} г
+            {gramsToUnits(grams, suggestions.serviceUnitGrams) != null
+              ? ` · сейчас ≈ ${gramsToUnits(grams, suggestions.serviceUnitGrams)} ${suggestions.unitLabel.replace(/^\d+[.,]?\d*\s*/, '')}`
+              : ''}
+          </div>
+        ) : null}
+
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
           {quickChips.map((v) => (
             <button
@@ -285,7 +353,12 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
         <div style={{ display: 'flex', gap: 8 }}>
           <button
             type="button"
-            onClick={() => action(() => onAddToQueue(shownFood, grams))}
+            onClick={() =>
+              action(() => {
+                rememberPortion(shownFood, grams, mealType);
+                onAddToQueue(shownFood, grams);
+              })
+            }
             aria-label="Добавить в очередь"
             className="nd-portion-add"
             style={{
@@ -305,7 +378,12 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
           {onAddDirect && (
             <button
               type="button"
-              onClick={() => action(() => onAddDirect(shownFood, grams))}
+              onClick={() =>
+                action(() => {
+                  rememberPortion(shownFood, grams, mealType);
+                  onAddDirect(shownFood, grams);
+                })
+              }
               aria-label="Сразу в дневник"
               className="nd-portion-direct"
               style={{

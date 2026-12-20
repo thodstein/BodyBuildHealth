@@ -1,10 +1,8 @@
 package com.healthengine.app.widgets;
 
-import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
-import android.net.Uri;
 import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
 
@@ -89,56 +87,53 @@ public class NutritionItemsWidgetService extends RemoteViewsService {
             // Порция в строке — как в дневнике («150 г · 248 ккал»). Раньше вес
             // был только в TalkBack: в списке не было видно, сколько добавлено.
             String amount = qty > 0
-                    ? (kcal > 0 ? qty + " г · " + kcal + " ккал" : qty + " г")
-                    : (kcal > 0 ? kcal + " ккал" : "");
+                    ? (kcal > 0
+                            ? ctx.getString(R.string.nut_item_amount_qty_kcal, qty, kcal)
+                            : ctx.getString(R.string.nut_item_amount_qty, qty))
+                    : (kcal > 0 ? ctx.getString(R.string.nut_item_amount_kcal, kcal) : "");
             v.setTextViewText(R.id.w_nut_item_kcal, amount);
 
             // TalkBack: строка читается цельной фразой, а не «название, цифра, ✕».
             StringBuilder row = new StringBuilder(name);
-            if (qty > 0) row.append(", ").append(qty).append(" г");
-            if (kcal > 0) row.append(", ").append(kcal).append(" ккал");
+            if (qty > 0) row.append(ctx.getString(R.string.nut_item_a11y_qty, qty));
+            if (kcal > 0) row.append(ctx.getString(R.string.nut_item_a11y_kcal, kcal));
             if (!meal.isEmpty()) row.append(", ").append(meal);
-            v.setContentDescription(R.id.w_nut_item_root, row.toString() + ". Изменить порцию");
+            v.setContentDescription(R.id.w_nut_item_root, ctx.getString(R.string.nut_item_a11y_edit, row.toString()));
 
-            // Тап по строке — правка порции: тот же нативный редактор, только
-            // запись уже есть в дневнике (адрес уходит в extras). «✕» остаётся
-            // отдельной кнопкой: случайное касание строки ничего не удаляет.
-            Intent edit = new Intent(ctx, WidgetQuickAddActivity.class);
-            edit.setAction("com.healthengine.app.action.WIDGET_FOOD_EDIT");
-            edit.putExtra(WidgetQuickAddActivity.EXTRA_KIND, WidgetQuickAddActivity.KIND_FOOD);
-            edit.putExtra(WidgetQuickAddActivity.EXTRA_EDIT, true);
-            edit.putExtra(WidgetQuickAddActivity.EXTRA_DATE, date);
-            edit.putExtra(WidgetQuickAddActivity.EXTRA_MEAL, meal);
-            edit.putExtra(WidgetQuickAddActivity.EXTRA_ITEM_INDEX, index);
-            edit.putExtra(WidgetQuickAddActivity.EXTRA_QTY, qty > 0 ? qty : 100);
-            edit.putExtra(WidgetQuickAddActivity.EXTRA_NAME, name);
-            edit.putExtra(WidgetQuickAddActivity.EXTRA_KCAL, kcal);
-            edit.putExtra(WidgetQuickAddActivity.EXTRA_P, Math.max(0, it.optInt("p", 0)));
-            edit.putExtra(WidgetQuickAddActivity.EXTRA_F, Math.max(0, it.optInt("f", 0)));
-            edit.putExtra(WidgetQuickAddActivity.EXTRA_C, Math.max(0, it.optInt("c", 0)));
-            edit.putExtra(WidgetQuickAddActivity.EXTRA_FOOD_ID, it.optString("foodId", ""));
-            edit.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            edit.setData(Uri.parse("he://nut-edit/" + widgetId + "/" + position));
-            v.setOnClickPendingIntent(R.id.w_nut_item_root,
-                    PendingIntent.getActivity(ctx, widgetId * 100 + position, edit,
-                            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            // Клики строки и «✕» идут через fill-in intent в общий шаблон
+            // ListView (NutritionWidgetProvider.setPendingIntentTemplate):
+            // прямой setOnClickPendingIntent внутри RemoteViewsService на Android 12+
+            // launcher игнорирует. Тап по строке — правка порции: тот же нативный
+            // редактор, только запись уже есть в дневнике (адрес уходит в extras).
+            // «✕» остаётся отдельной кнопкой: случайное касание строки ничего не удаляет.
+            Intent editFill = new Intent();
+            editFill.putExtra(NutritionWidgetProvider.EXTRA_ITEM_KIND, "edit");
+            editFill.putExtra(NutritionWidgetProvider.EXTRA_WIDGET_ID, widgetId);
+            editFill.putExtra(NutritionWidgetProvider.EXTRA_DATE, date);
+            editFill.putExtra(NutritionWidgetProvider.EXTRA_MEAL, meal);
+            editFill.putExtra(NutritionWidgetProvider.EXTRA_INDEX, index);
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_KIND, WidgetQuickAddActivity.KIND_FOOD);
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_EDIT, true);
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_DATE, date);
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_MEAL, meal);
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_ITEM_INDEX, index);
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_QTY, qty > 0 ? qty : 100);
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_NAME, name);
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_KCAL, kcal);
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_P, Math.max(0, it.optInt("p", 0)));
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_F, Math.max(0, it.optInt("f", 0)));
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_C, Math.max(0, it.optInt("c", 0)));
+            editFill.putExtra(WidgetQuickAddActivity.EXTRA_FOOD_ID, it.optString("foodId", ""));
+            v.setOnClickFillInIntent(R.id.w_nut_item_root, editFill);
 
-            Intent del = new Intent(ctx, NutritionWidgetProvider.class);
-            del.setAction(NutritionWidgetProvider.ACTION_ITEM_DEL);
-            del.putExtra(NutritionWidgetProvider.EXTRA_WIDGET_ID, widgetId);
-            del.putExtra(NutritionWidgetProvider.EXTRA_DATE, date);
-            del.putExtra(NutritionWidgetProvider.EXTRA_MEAL, meal);
-            del.putExtra(NutritionWidgetProvider.EXTRA_INDEX, index);
-            // data делает Intent уникальным: PendingIntent сравниваются без
-            // extras, и без data «✕» всех строк срабатывал бы как у первой.
-            // Приём кодируем: имя своего приёма может содержать пробел или «/»,
-            // и тогда две строки получили бы одинаковый data.
-            del.setData(Uri.parse("he://nut-item/" + widgetId + "/" + Uri.encode(meal) + "/" + index));
-            PendingIntent pi = PendingIntent.getBroadcast(ctx,
-                    widgetId * 100 + position, del,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            v.setOnClickPendingIntent(R.id.w_nut_item_del, pi);
-            v.setContentDescription(R.id.w_nut_item_del, "Удалить: " + name);
+            Intent delFill = new Intent();
+            delFill.putExtra(NutritionWidgetProvider.EXTRA_ITEM_KIND, "delete");
+            delFill.putExtra(NutritionWidgetProvider.EXTRA_WIDGET_ID, widgetId);
+            delFill.putExtra(NutritionWidgetProvider.EXTRA_DATE, date);
+            delFill.putExtra(NutritionWidgetProvider.EXTRA_MEAL, meal);
+            delFill.putExtra(NutritionWidgetProvider.EXTRA_INDEX, index);
+            v.setOnClickFillInIntent(R.id.w_nut_item_del, delFill);
+            v.setContentDescription(R.id.w_nut_item_del, ctx.getString(R.string.nut_item_delete_cd, name));
             return v;
         }
 

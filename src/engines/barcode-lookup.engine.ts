@@ -86,7 +86,17 @@ const RETAIL_SOURCE_LABELS: Record<string, string> = {
 
 /** Каталог сети (ВкусВилл, Пятёрочка, Ozon и др.) → продукт для дневника. */
 export function retailToOFFProduct(
-  retail: { source?: string; name: string; brand?: string; kcal: number; protein: number; fat: number; carbs: number; fiber?: number; servingSize?: string },
+  retail: {
+    source?: string;
+    name: string;
+    brand?: string;
+    kcal: number;
+    protein: number;
+    fat: number;
+    carbs: number;
+    fiber?: number;
+    servingSize?: string;
+  },
   barcode: string,
 ): OFFProduct {
   const sourceLabel = retail.source ? RETAIL_SOURCE_LABELS[retail.source] : undefined;
@@ -151,12 +161,15 @@ export async function lookupBarcode(
   step('Ищем в общей базе сканирований…');
   const shared = await searchSharedBarcode(barcode);
   if (shared) {
+    // Общая база может не знать клетчатку (fiber?: number) — не подставляем
+    // ложный 0; остальные поля КБЖУ уже проверены маппером каталога.
+    const product = shared as OFFProduct;
     try {
-      await saveToCache(shared);
+      await saveToCache(product);
     } catch {
       /* кэш не обязателен */
     }
-    return { barcode, hit: { product: shared, source: 'shared', incomplete: !isNutritionComplete(shared) }, steps };
+    return { barcode, hit: { product, source: 'shared', incomplete: !isNutritionComplete(product) }, steps };
   }
 
   // 4. Каталоги сетей (живой поиск + встроенный офлайн-каталог РФ).

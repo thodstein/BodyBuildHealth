@@ -1,20 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Питание 3×5: аналитика КБЖУ за день / неделю / месяц, листание дат,
-    список позиций дня с удалением, чипы недавних/избранного и быстрые действия.
-    minHeight = 70×5 − 30 = 320dp — столько лаунчер отдаёт под 5 строк; контент
-    подобран под этот размер, чтобы нижний ряд кнопок не обрезался.
+    Питание: адаптивные размеры 4×1 / 2×2 / 4×2 / 3×5+ (layoutKind по
+    OPTION_APPWIDGET_MIN_WIDTH/HEIGHT в NutritionWidgetProvider).
+    Настройка экземпляра — WidgetNutritionConfigActivity (android:configure):
+    период по умолчанию, умные чипы, блок воды. minResize — чтобы лаунчер
+    отдавал компактные размеры.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="180dp"
-    android:minHeight="320dp"
+    android:minHeight="60dp"
     android:minResizeWidth="160dp"
-    android:minResizeHeight="250dp"
+    android:minResizeHeight="50dp"
     android:targetCellWidth="3"
     android:targetCellHeight="5"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_nutrition"
     android:description="@string/widget_nutrition_desc"
     android:previewLayout="@layout/widget_nutrition"
+    android:configure="com.healthengine.app.widgets.WidgetNutritionConfigActivity"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen" />

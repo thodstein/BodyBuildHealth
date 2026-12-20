@@ -24,6 +24,8 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -86,13 +88,18 @@ public class WidgetQuickAddActivity extends Activity {
     };
 
     private static final Pattern TIME_RE = Pattern.compile("^([01]\\d|2[0-3]):[0-5]\\d$");
-    private static final String[] MONTHS_GEN = {
-            "января", "февраля", "марта", "апреля", "мая", "июня",
-            "июля", "августа", "сентября", "октября", "ноября", "декабря"
+    private static final int[] MONTHS_GEN = {
+            R.string.nut_qa_month_jan, R.string.nut_qa_month_feb, R.string.nut_qa_month_mar,
+            R.string.nut_qa_month_apr, R.string.nut_qa_month_may, R.string.nut_qa_month_jun,
+            R.string.nut_qa_month_jul, R.string.nut_qa_month_aug, R.string.nut_qa_month_sep,
+            R.string.nut_qa_month_oct, R.string.nut_qa_month_nov, R.string.nut_qa_month_dec
     };
-    private static final String[] WD_GEN = {
-            "", "воскресенье", "понедельник", "вторник", "среда",
-            "четверг", "пятница", "суббота"
+    /** Индекс совпадает с Calendar.DAY_OF_WEEK: 1 — воскресенье, 7 — суббота. */
+    private static final int[] WD_GEN = {
+            0, R.string.nut_qa_weekday_sun, R.string.nut_qa_weekday_mon,
+            R.string.nut_qa_weekday_tue, R.string.nut_qa_weekday_wed,
+            R.string.nut_qa_weekday_thu, R.string.nut_qa_weekday_fri,
+            R.string.nut_qa_weekday_sat
     };
 
     private String kind = KIND_TASK;
@@ -113,6 +120,8 @@ public class WidgetQuickAddActivity extends Activity {
      */
     private boolean rirTouched = false;
 
+    /** Пользователь правил порцию вручную — не подменяем её типовой порцией продукта. */
+    private boolean qtyTouched = false;
     private EditText titleEt;
     private EditText timeEt;
     private EditText checklistEt;
@@ -227,11 +236,11 @@ public class WidgetQuickAddActivity extends Activity {
         pauseChip = findViewById(R.id.qa_pause);
         // «Техника 3/4/5» ничего не говорила о смысле оценки. Подписи объясняют
         // шкалу, а в очередь по-прежнему уходит число 3/4/5 (0 — не выбрано).
-        tech5.setText("5 · чисто");
-        tech4.setText("4 · мелкие");
-        tech3.setText("3 · заметные");
+        tech5.setText(getString(R.string.nut_qa_tech5));
+        tech4.setText(getString(R.string.nut_qa_tech4));
+        tech3.setText(getString(R.string.nut_qa_tech3));
         TextView techHint = findViewById(R.id.qa_set_label);
-        techHint.setText("Оценка техники подхода: 5 — чисто, 4 — мелкие ошибки, 3 — заметные");
+        techHint.setText(getString(R.string.nut_qa_tech_hint));
 
         TextView titleLabel = findViewById(R.id.qa_title_label);
         View dateRow = findViewById(R.id.qa_date_row);
@@ -249,27 +258,27 @@ public class WidgetQuickAddActivity extends Activity {
         View searchRow = findViewById(R.id.qa_search_row);
 
         if (KIND_NOTE.equals(kind)) {
-            titleLabel.setText("Новая заметка");
-            titleEt.setHint("Заголовок заметки");
+            titleLabel.setText(getString(R.string.nut_qa_title_new_note));
+            titleEt.setHint(getString(R.string.nut_qa_hint_note_title));
             checklistLabel.setVisibility(View.VISIBLE);
             checklistEt.setVisibility(View.VISIBLE);
             dateRow.setVisibility(View.GONE);
             timeView.setVisibility(View.GONE);
             priorityRow.setVisibility(View.GONE);
-            dateLabel.setText("Заметка появится в «Заметках» и на виджете");
+            dateLabel.setText(getString(R.string.nut_qa_note_info));
         } else if (KIND_FOOD.equals(kind)) {
             dateRow.setVisibility(View.GONE);
             timeView.setVisibility(View.GONE);
             priorityRow.setVisibility(View.GONE);
             foodRow.setVisibility(View.VISIBLE);
             qtyRow.setVisibility(View.VISIBLE);
-            qtyLabel.setText("Порция, г");
+            qtyLabel.setText(getString(R.string.nut_qa_label_portion_g));
             if (editMode) {
                 // Правка порции: название и приём — часть адреса записи в дневнике,
                 // поэтому их не меняем; КБЖУ пересчитываются от порции.
                 prefillFoodEdit(intent);
-                titleLabel.setText("Изменить порцию");
-                titleEt.setHint("Название блюда");
+                titleLabel.setText(getString(R.string.nut_qa_title_edit_portion));
+                titleEt.setHint(getString(R.string.nut_qa_hint_dish_name));
                 // Название — часть адреса записи: меняется только порция.
                 // Выключенный EditText сереет, поэтому гасим ввод, но не цвет.
                 titleEt.setKeyListener(null);
@@ -279,15 +288,15 @@ public class WidgetQuickAddActivity extends Activity {
                 searchRow.setVisibility(View.GONE);
                 wireQtyScale();
                 wireManualValues();
-                dateLabel.setText("Правка заменит запись в дневнике за этот день");
+                dateLabel.setText(getString(R.string.nut_qa_edit_info));
             } else {
-                titleLabel.setText("Новая еда");
-                titleEt.setHint("Что съели? (например, куриная грудка)");
+                titleLabel.setText(getString(R.string.nut_qa_title_new_food));
+                titleEt.setHint(getString(R.string.nut_qa_hint_food_title));
                 mealLabel.setVisibility(View.VISIBLE);
                 mealRow.setVisibility(View.VISIBLE);
                 buildMealChips(mealChipsRow);
                 wireFoodSearch(searchRow);
-                dateLabel.setText("Порция сразу уйдёт в дневник за сегодня");
+                dateLabel.setText(getString(R.string.nut_qa_food_info));
             }
         } else if (KIND_WATER.equals(kind)) {
             // Свой объём воды: одно поле «мл» вместо названия и КБЖУ.
@@ -299,14 +308,14 @@ public class WidgetQuickAddActivity extends Activity {
             checklistLabel.setVisibility(View.GONE);
             checklistEt.setVisibility(View.GONE);
             qtyRow.setVisibility(View.VISIBLE);
-            qtyLabel.setText("Объём, мл");
+            qtyLabel.setText(getString(R.string.nut_qa_label_volume_ml));
             qtyEt.setHint("250");
             qtyEt.setText("250");
             qtyEt.selectAll();
-            dateLabel.setText("Вода сразу уйдёт в дневник за сегодня");
+            dateLabel.setText(getString(R.string.nut_qa_water_info));
         } else if (KIND_SET.equals(kind)) {
-            titleLabel.setText(exerciseName.isEmpty() ? "Новый подход" : exerciseName);
-            titleEt.setHint("Упражнение");
+            titleLabel.setText(exerciseName.isEmpty() ? getString(R.string.nut_qa_title_new_set) : exerciseName);
+            titleEt.setHint(getString(R.string.nut_qa_hint_exercise));
             if (!exerciseName.isEmpty()) titleEt.setText(exerciseName);
             dateRow.setVisibility(View.GONE);
             timeView.setVisibility(View.GONE);
@@ -345,13 +354,13 @@ public class WidgetQuickAddActivity extends Activity {
                     }
                 });
             }
-            String head = "Подход";
-            if (setNumber > 0) head = head + " #" + setNumber;
-            if (restSec > 0) head = head + " · отдых " + restSec + " с";
-            dateLabel.setText(head + ": вес, повторы, RIR/RPE, техника");
+            String head = getString(R.string.nut_qa_set_head);
+            if (setNumber > 0) head = getString(R.string.nut_qa_set_head_numbered, setNumber);
+            if (restSec > 0) head = getString(R.string.nut_qa_set_head_rest, head, restSec);
+            dateLabel.setText(getString(R.string.nut_qa_set_date_hint, head));
         } else {
-            titleLabel.setText("Новая задача");
-            titleEt.setHint("Что сделать?");
+            titleLabel.setText(getString(R.string.nut_qa_title_new_task));
+            titleEt.setHint(getString(R.string.nut_qa_hint_task_title));
             dateRow.setVisibility(View.VISIBLE);
             timeView.setVisibility(View.VISIBLE);
             priorityRow.setVisibility(View.VISIBLE);
@@ -476,6 +485,7 @@ public class WidgetQuickAddActivity extends Activity {
         if ("breakfast".equalsIgnoreCase(v)) return "Завтрак";
         if ("lunch".equalsIgnoreCase(v)) return "Обед";
         if ("dinner".equalsIgnoreCase(v)) return "Ужин";
+        if ("snack".equalsIgnoreCase(v)) return "Перекус";
         for (String m : DEFAULT_MEALS) {
             if (m.equalsIgnoreCase(v)) return m;
         }
@@ -496,7 +506,7 @@ public class WidgetQuickAddActivity extends Activity {
         styleChip(dateTomorrow, selectedDate.equals(tomorrow));
         // У заметки и еды даты нет — подпись «Дата: …» их подсказку не перебивает.
         if (KIND_TASK.equals(kind)) {
-            dateLabel.setText("Дата: " + formatDayLabel(selectedDate));
+            dateLabel.setText(getString(R.string.nut_qa_date_label, formatDayLabel(selectedDate)));
         }
     }
 
@@ -578,7 +588,10 @@ public class WidgetQuickAddActivity extends Activity {
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                if (!filling) scaleCatalogValues();
+                if (!filling) {
+                    qtyTouched = true;
+                    scaleCatalogValues();
+                }
             }
 
             @Override
@@ -619,21 +632,88 @@ public class WidgetQuickAddActivity extends Activity {
         }
     }
 
-    /** Первые 4 совпадения по подстроке; тап заполняет название и КБЖУ порции. */
+    /** Нормализация запроса: lower, ё→е, знаки → пробел, лишние пробелы схлопнуты. */
+    private static String normalizeFoodQuery(String raw) {
+        if (raw == null) return "";
+        String s = raw.toLowerCase(Locale.ROOT).replace('ё', 'е');
+        s = s.replaceAll("[^a-zа-я0-9]+", " ").trim();
+        return s.replaceAll("\\s+", " ");
+    }
+
+    /**
+     * Ранжированный поиск по единому каталогу (свои/избранное/недавние, сети РФ,
+     * кафе, FOOD_DB): exact → prefix → все слова-префиксы → вхождение → все
+     * слова в бренде/алиасах. Ищем по названию, бренду (`br`) и алиасам (`al`),
+     * показываем до 8 совпадений; тап заполняет название, КБЖУ и порцию.
+     */
     private void renderSearchResults(String query, JSONArray catalog) {
         searchResults.removeAllViews();
-        String q = query.trim().toLowerCase(Locale.ROOT);
+        final String q = normalizeFoodQuery(query);
         if (q.length() < 2) return;
-        int shown = 0;
-        for (int i = 0; i < catalog.length() && shown < 4; i++) {
+        final String[] words = q.split(" ");
+        final List<Object[]> hits = new ArrayList<>();
+        for (int i = 0; i < catalog.length(); i++) {
             JSONObject f = catalog.optJSONObject(i);
             if (f == null) continue;
             String name = f.optString("n", "").trim();
-            if (name.isEmpty() || !name.toLowerCase(Locale.ROOT).contains(q)) continue;
-            shown++;
-            TextView row = new TextView(this);
+            if (name.isEmpty()) continue;
+            String nameNorm = normalizeFoodQuery(name);
+            if (nameNorm.isEmpty()) continue;
+            String brand = f.optString("br", "");
+            String aliases = f.optString("al", "");
+            String extraNorm = normalizeFoodQuery(brand + " " + aliases);
+            int score = -1;
+            if (nameNorm.equals(q)) score = 0;
+            else if (nameNorm.startsWith(q + " ")) score = 1;
+            else if (nameNorm.contains(q)) score = 2;
+            else {
+                boolean allName = true;
+                boolean allAny = true;
+                String[] nameWords = nameNorm.split(" ");
+                for (String w : words) {
+                    boolean inName = false;
+                    for (String nw : nameWords) {
+                        if (nw.startsWith(w) || nw.contains(w)) {
+                            inName = true;
+                            break;
+                        }
+                    }
+                    if (!inName) allName = false;
+                    if (!inName && !extraNorm.contains(w)) allAny = false;
+                }
+                if (allName) score = 3;
+                else if (allAny) score = 4;
+            }
+            if (score >= 0) {
+                // Приоритет пользовательским/брендовым источникам при равном score.
+                String src = f.optString("src", "");
+                int boost = ("favorite".equals(src) || "custom".equals(src) || "recent".equals(src)) ? 0 : 1;
+                hits.add(new Object[]{f, score * 10 + boost, i});
+            }
+        }
+        Collections.sort(hits, new Comparator<Object[]>() {
+            @Override
+            public int compare(Object[] a, Object[] b) {
+                int sa = (Integer) a[1];
+                int sb = (Integer) b[1];
+                if (sa != sb) return sa - sb;
+                return ((Integer) a[2]) - ((Integer) b[2]);
+            }
+        });
+        int limit = Math.min(8, hits.size());
+        for (int k = 0; k < limit; k++) {
+            final JSONObject f = (JSONObject) hits.get(k)[0];
+            String name = f.optString("n", "").trim();
+            String brand = f.optString("br", "").trim();
             int kcal = Math.max(0, f.optInt("k", 0));
-            row.setText(name + "  ·  " + kcal + " ккал/100 г");
+            int portion = f.optInt("g", 0);
+            String serving = f.optString("sl", "").trim();
+            String meta = getString(R.string.nut_qa_kcal_per_100, kcal);
+            if (portion > 0 && portion != 100) {
+                meta = getString(R.string.nut_qa_kcal_per_100_with_portion, kcal, portion);
+            } else if (!serving.isEmpty()) meta += " · " + serving;
+            TextView row = new TextView(this);
+            row.setText((brand.isEmpty() ? "" : brand + " · ") + name + "  ·  " + meta);
             row.setTextSize(12);
             row.setTextColor(0xFFE2ECFF);
             row.setBackgroundResource(R.drawable.widget_input_bg);
@@ -657,6 +737,10 @@ public class WidgetQuickAddActivity extends Activity {
         String name = f.optString("n", "").trim();
         int grams = parseQty(qtyEt, 5000);
         if (grams <= 0) grams = 100;
+        // Типовая порция из каталога (порошок 30 г, батончик 60 г, яйцо 50 г):
+        // подставляем, только если пользователь ещё не правил порцию вручную.
+        int typicalG = f.optInt("g", 0);
+        if (!qtyTouched && typicalG > 0 && typicalG <= 5000) grams = typicalG;
         // Пока заполняем поля кодом, вотчеры молчат: это не ручная правка.
         filling = true;
         catalogPer100 = f;
@@ -671,10 +755,11 @@ public class WidgetQuickAddActivity extends Activity {
             carbsEt.setText(String.valueOf(scalePer100("c", grams, 500)));
         } finally {
             filling = false;
+            qtyTouched = false;
         }
         searchResults.removeAllViews();
         if (searchEt != null) searchEt.setText("");
-        Toast.makeText(this, "КБЖУ на " + grams + " г — правьте порцию", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.nut_qa_toast_macros_portion, grams), Toast.LENGTH_SHORT).show();
     }
 
     /** КБЖУ выбранного продукта под текущую порцию: kcal = per100 × г / 100. */
@@ -757,15 +842,16 @@ public class WidgetQuickAddActivity extends Activity {
             try {
                 if (saveWater(now)) finish();
             } catch (Exception e) {
-                showError("Не удалось сохранить — попробуйте ещё раз");
+                showError(getString(R.string.nut_qa_error_save_failed));
             }
             return;
         }
         String title = titleEt.getText() == null ? "" : titleEt.getText().toString().trim();
         if (TextUtils.isEmpty(title)) {
-            showError(KIND_NOTE.equals(kind) ? "Введите заголовок заметки"
-                    : (KIND_FOOD.equals(kind) ? "Введите, что съели"
-                    : (KIND_SET.equals(kind) ? "Введите упражнение" : "Введите задачу")));
+            showError(KIND_NOTE.equals(kind) ? getString(R.string.nut_qa_error_title_note)
+                    : (KIND_FOOD.equals(kind) ? getString(R.string.nut_qa_error_title_food)
+                    : (KIND_SET.equals(kind) ? getString(R.string.nut_qa_error_title_set)
+                    : getString(R.string.nut_qa_error_title_task))));
             return;
         }
         // Лимиты совпадают с движком (140 у задачи, 120 у заметки и еды).
@@ -786,7 +872,7 @@ public class WidgetQuickAddActivity extends Activity {
             }
             if (ok) finish();
         } catch (Exception e) {
-            showError("Не удалось сохранить — попробуйте ещё раз");
+            showError(getString(R.string.nut_qa_error_save_failed));
         }
     }
 
@@ -795,7 +881,7 @@ public class WidgetQuickAddActivity extends Activity {
         if (editMode) return saveFoodQty(now);
         int kcal = parseQty(kcalEt, 5000);
         if (kcal <= 0) {
-            showError("Укажите калорийность порции");
+            showError(getString(R.string.nut_qa_error_kcal_required));
             return false;
         }
         int p = parseQty(proteinEt, 500);
@@ -818,12 +904,12 @@ public class WidgetQuickAddActivity extends Activity {
         item.put("ts", now);
         // Отказ записи (очередь переполнена) — не «добавлено»: круги не рисуем.
         if (WidgetStore.enqueue(this, item) < 0) {
-            Toast.makeText(this, "Не удалось сохранить: очередь переполнена", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.nut_qa_toast_queue_full), Toast.LENGTH_SHORT).show();
             return false;
         }
         NutritionWidgetProvider.optimisticFood(this, name, meal, kcal, p, f, c, qty);
         NutritionWidgetProvider.updateAll(this);
-        Toast.makeText(this, "Добавлено: " + name, Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.nut_qa_toast_food_added, name), Toast.LENGTH_SHORT).show();
         return true;
     }
 
@@ -835,7 +921,7 @@ public class WidgetQuickAddActivity extends Activity {
     private boolean saveFoodQty(long now) throws Exception {
         int qty = parseQty(qtyEt, 5000);
         if (qty <= 0) {
-            showError("Укажите порцию в граммах");
+            showError(getString(R.string.nut_qa_error_qty_grams_required));
             return false;
         }
         JSONObject item = new JSONObject();
@@ -846,12 +932,12 @@ public class WidgetQuickAddActivity extends Activity {
         item.put("qty", qty);
         item.put("ts", now);
         if (WidgetStore.enqueue(this, item) < 0) {
-            Toast.makeText(this, "Не удалось сохранить: очередь переполнена", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.nut_qa_toast_queue_full), Toast.LENGTH_SHORT).show();
             return false;
         }
         NutritionWidgetProvider.optimisticFoodEdit(this, selectedDate, meal, editIndex, qty);
         NutritionWidgetProvider.updateAll(this);
-        Toast.makeText(this, "Порция: " + qty + " г", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.nut_qa_toast_portion_g, qty), Toast.LENGTH_SHORT).show();
         return true;
     }
 
@@ -862,7 +948,7 @@ public class WidgetQuickAddActivity extends Activity {
     private boolean saveWater(long now) throws Exception {
         int ml = parseQty(qtyEt, 2000);
         if (ml <= 0) {
-            showError("Укажите объём в мл, например 300");
+            showError(getString(R.string.nut_qa_error_water_ml_required));
             return false;
         }
         JSONObject item = new JSONObject();
@@ -870,12 +956,12 @@ public class WidgetQuickAddActivity extends Activity {
         item.put("ml", ml);
         item.put("ts", now);
         if (WidgetStore.enqueue(this, item) < 0) {
-            Toast.makeText(this, "Не удалось сохранить: очередь переполнена", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.nut_qa_toast_queue_full), Toast.LENGTH_SHORT).show();
             return false;
         }
         NutritionWidgetProvider.optimisticWater(this, ml);
         NutritionWidgetProvider.updateAll(this);
-        Toast.makeText(this, "Вода: " + ml + " мл", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.nut_qa_toast_water_ml, ml), Toast.LENGTH_SHORT).show();
         return true;
     }
 
@@ -891,12 +977,12 @@ public class WidgetQuickAddActivity extends Activity {
         // bodyweight: пустой вес = 0 («свой вес»). Для остальных вес обязателен:
         // иначе подход с 0 кг молча записывался бы в журнал как настоящий тоннаж.
         if (weight <= 0 && !bodyweightAllowed) {
-            showError("Укажите вес снаряда (для собственного веса — вес тела)");
+            showError(getString(R.string.nut_qa_error_weight_required));
             return false;
         }
         int reps = parseQty(repsEt, 100);
         if (reps <= 0) {
-            showError("Укажите число повторений");
+            showError(getString(R.string.nut_qa_error_reps_required));
             return false;
         }
         String rirTxt = rirEt.getText() == null ? "" : rirEt.getText().toString().trim();
@@ -919,7 +1005,7 @@ public class WidgetQuickAddActivity extends Activity {
                 rirValid = false;
             }
             if (!rirValid) {
-                showError("RIR — целое число от 0 до 10");
+                showError(getString(R.string.nut_qa_error_rir_range));
                 return false;
             }
         }
@@ -947,13 +1033,13 @@ public class WidgetQuickAddActivity extends Activity {
         // Очередь тренировки отдельная: drainQueue остаётся очередью питания.
         // Отказ записи (нет места) — не «записали»: оптимистичный подход не рисуем.
         if (WidgetStore.enqueueWorkout(this, item) < 0) {
-            Toast.makeText(this, "Не удалось сохранить подход: нет места", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.nut_qa_toast_set_queue_full), Toast.LENGTH_LONG).show();
             return false;
         }
         WorkoutWidgetProvider.optimisticSet(this, name, weight, reps);
         WorkoutWidgetProvider.updateAll(this);
         String w = weight == Math.floor(weight) ? String.valueOf((int) weight) : String.valueOf(weight);
-        Toast.makeText(this, "Подход: " + w + " кг × " + reps, Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.nut_qa_toast_set_added, w, reps), Toast.LENGTH_SHORT).show();
         return true;
     }
 
@@ -983,7 +1069,7 @@ public class WidgetQuickAddActivity extends Activity {
     private boolean saveTask(String id, String title, long now) throws Exception {
         String time = timeEt.getText() == null ? "" : timeEt.getText().toString().trim();
         if (!time.isEmpty() && !TIME_RE.matcher(time).matches()) {
-            showError("Время в формате ЧЧ:ММ, например 18:00");
+            showError(getString(R.string.nut_qa_error_time_format));
             return false;
         }
         JSONObject item = new JSONObject();
@@ -995,12 +1081,12 @@ public class WidgetQuickAddActivity extends Activity {
         item.put("priority", priority);
         item.put("ts", now);
         if (WidgetStore.enqueue(this, item) < 0) {
-            Toast.makeText(this, "Не удалось сохранить: очередь переполнена", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.nut_qa_toast_queue_full), Toast.LENGTH_SHORT).show();
             return false;
         }
         CalendarWidgetProvider.optimisticTaskAdd(this, id, title, selectedDate, time, priority);
         CalendarWidgetProvider.updateAll(this);
-        Toast.makeText(this, "Задача добавлена", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.nut_qa_toast_task_added), Toast.LENGTH_SHORT).show();
         return true;
     }
 
@@ -1027,12 +1113,12 @@ public class WidgetQuickAddActivity extends Activity {
         item.put("checklist", checklist);
         item.put("ts", now);
         if (WidgetStore.enqueue(this, item) < 0) {
-            Toast.makeText(this, "Не удалось сохранить: очередь переполнена", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.nut_qa_toast_queue_full), Toast.LENGTH_SHORT).show();
             return false;
         }
         NotesWidgetProvider.optimisticNoteAdd(this, id, title, n);
         NotesWidgetProvider.updateAll(this);
-        Toast.makeText(this, "Заметка добавлена", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.nut_qa_toast_note_added), Toast.LENGTH_SHORT).show();
         return true;
     }
 
@@ -1074,10 +1160,14 @@ public class WidgetQuickAddActivity extends Activity {
         return parseIso(isoDate) != null;
     }
 
-    private static String formatDayLabel(String isoDate) {
+    private String formatDayLabel(String isoDate) {
         Calendar c = parseIso(isoDate);
         if (c == null) return isoDate;
-        return WD_GEN[c.get(Calendar.DAY_OF_WEEK)] + ", "
-                + c.get(Calendar.DAY_OF_MONTH) + " " + MONTHS_GEN[c.get(Calendar.MONTH)];
+        int wd = c.get(Calendar.DAY_OF_WEEK);
+        int month = c.get(Calendar.MONTH);
+        String weekday = wd >= 1 && wd < WD_GEN.length ? getString(WD_GEN[wd]) : "";
+        String monthName = month >= 0 && month < MONTHS_GEN.length ? getString(MONTHS_GEN[month]) : "";
+        return weekday + ", "
+                + c.get(Calendar.DAY_OF_MONTH) + " " + monthName;
     }
 }

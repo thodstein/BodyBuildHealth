@@ -7,6 +7,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
 import android.widget.Toast;
@@ -54,6 +56,9 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
     public static final String EXTRA_QUICK_ITEM = "quick_item";
     /** «✕» в списке дня: удалить позицию (date + meal + index). */
     public static final String ACTION_ITEM_DEL = "com.healthengine.app.action.WIDGET_NUT_ITEM_DEL";
+    /** Тап по строке списка дня через fill-in intent (`itemKind` = edit / delete). */
+    public static final String ACTION_ITEM_TAP = "com.healthengine.app.action.WIDGET_NUT_ITEM_TAP";
+    public static final String EXTRA_ITEM_KIND = "itemKind";
     public static final String EXTRA_ML = "ml";
     public static final String EXTRA_WIDGET_ID = "widget_id";
     public static final String EXTRA_PERIOD = "period";
@@ -62,14 +67,57 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
     public static final String EXTRA_DATE = "date";
     public static final String EXTRA_MEAL = "meal";
 
-    private static final int C_TEXT = 0xFFE2ECFF;
-    private static final int C_MUTED = 0xFF8FA3C4;
-    private static final int C_ACCENT = 0xFFC9F73A;
-    private static final int C_DANGER = 0xFFFF6B6B;
+    /** Размерные бакеты виджета: 4×1 полоса, 2×2 компакт, 4×2 баланс, 3×5+ полный. */
+    private static final int KIND_STRIP = 0;
+    private static final int KIND_COMPACT = 1;
+    private static final int KIND_MEDIUM = 2;
+    private static final int KIND_LARGE = 3;
 
     @Override
     public void onUpdate(Context context, AppWidgetManager mgr, int[] ids) {
         updateAll(context);
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager mgr, int appWidgetId, Bundle newOptions) {
+        super.onAppWidgetOptionsChanged(context, mgr, appWidgetId, newOptions);
+        try {
+            mgr.updateAppWidget(appWidgetId, build(context, appWidgetId));
+        } catch (Exception ignored) {}
+    }
+
+    /** Размер по опциям AppWidgetManager; неизвестен — полный (как раньше). */
+    static int layoutKind(Context context, int widgetId) {
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return KIND_LARGE;
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+            return layoutKind(mgr.getAppWidgetOptions(widgetId));
+        } catch (Exception e) {
+            return KIND_LARGE;
+        }
+    }
+
+    static int layoutKind(Bundle o) {
+        if (o == null) return KIND_LARGE;
+        int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+        int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
+        if (w <= 318 && h > 0 && h < 110) return KIND_STRIP;
+        if (w > 0 && w < 200 && h > 0 && h < 260) return KIND_COMPACT;
+        if (h > 0 && h < 260) return KIND_MEDIUM;
+        return KIND_LARGE;
+    }
+
+    /**
+     * Чипы быстрого добавления: при включённых умных чипах — `quickGroups`
+     * (обычные приёмы / «как вчера» / избранное / недавние), иначе legacy `quick`.
+     */
+    static JSONArray pickQuickFoods(Context context, int widgetId, JSONObject d) {
+        if (d == null) return null;
+        if (WidgetStore.getNutritionSmartChips(context, widgetId)) {
+            JSONArray groups = d.optJSONArray("quickGroups");
+            if (groups != null && groups.length() > 0) return groups;
+        }
+        return d.optJSONArray("quick");
     }
 
     @Override
@@ -97,7 +145,7 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
                 item.put("ml", ml);
                 item.put("ts", System.currentTimeMillis());
                 if (WidgetStore.enqueue(context, item) < 0) {
-                    Toast.makeText(context, "Не удалось записать воду: очередь переполнена",
+                    Toast.makeText(context, context.getString(R.string.nut_toast_water_queue_full),
                             Toast.LENGTH_SHORT).show();
                     return;
                 }
@@ -134,6 +182,10 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
                         intent.getIntExtra(EXTRA_INDEX, -1));
                 return;
             }
+            if (ACTION_ITEM_TAP.equals(action)) {
+                handleItemTap(context, intent);
+                return;
+            }
             if (ACTION_WATER.equals(action)) {
                 int ml = intent.getIntExtra(EXTRA_ML, 250);
                 if (ml <= 0) ml = 250;
@@ -143,7 +195,7 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
                 item.put("ml", ml);
                 item.put("ts", System.currentTimeMillis());
                 if (WidgetStore.enqueue(context, item) < 0) {
-                    Toast.makeText(context, "Не удалось записать воду: очередь переполнена",
+                    Toast.makeText(context, context.getString(R.string.nut_toast_water_queue_full),
                             Toast.LENGTH_SHORT).show();
                     return;
                 }
@@ -183,6 +235,9 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         try {
             NutritionPanelWidgetProvider.updateAll(context);
         } catch (Exception ignored) {}
+        try {
+            com.healthengine.app.NutritionTileService.requestUpdate(context);
+        } catch (Exception ignored) {}
     }
 
     static void updateWidget(Context context, int widgetId) {
@@ -207,6 +262,9 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             JSONObject d = WidgetStore.getJson(context, WidgetStore.KEY_NUTRITION);
             int before = Math.max(0, d.optInt("waterMl", 0));
             int next = Math.max(0, before + ml);
+            // На экране клампим снизу нулём: в периоды должна уйти реальная
+            // разница (100 − 250 = −100 мл), а не сырое −250.
+            int delta = next - before;
             d.put("waterMl", next);
             JSONObject periods = d.optJSONObject("periods");
             if (periods != null) {
@@ -219,7 +277,7 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
                 for (String key : new String[]{"day", "week", "month"}) {
                     JSONObject p = periods.optJSONObject(key);
                     if (p == null) continue;
-                    int left = Math.max(0, p.optInt("waterMl", 0) + ml);
+                    int left = Math.max(0, p.optInt("waterMl", 0) + delta);
                     p.put("waterMl", left);
                     if ("day".equals(key)) {
                         // Вода обнулилась — день перестаёт быть «днём с водой»:
@@ -319,7 +377,10 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             int df = newF - oldF;
             int dc = newC - oldC;
 
-            applyFoodTotals(d, dkcal, dp, df, dc);
+            // Корень и periods.day — только сегодня; week/month — если дата
+            // реально входит в текущие границы периода. Правка прошлого дня не
+            // должна трогать сегодняшние круги.
+            applyFoodTotalsForDate(d, date, dkcal, dp, df, dc);
             it.put("kcal", newKcal);
             it.put("p", newP);
             it.put("f", newF);
@@ -377,7 +438,34 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         d.put("periods", periods);
     }
 
-    /** Порядок приёмов как в дневнике (`MEAL_PRESETS` на JS-стороне). */
+    /**
+     * Сдвиг «дней с записями» только в периодах, которые включают дату:
+     * день — сегодня, неделя — Пн–Вс, месяц — текущий календарный месяц.
+     */
+    private static void shiftPeriodDaysForDate(JSONObject d, String date, int delta) throws JSONException {
+        if (delta == 0 || date == null || date.isEmpty()) return;
+        JSONObject periods = d.optJSONObject("periods");
+        if (periods == null) return;
+        if (date.equals(dayIso(0))) shiftPeriodDaysKey(periods, "day", delta);
+        if (inCurrentWeek(date)) shiftPeriodDaysKey(periods, "week", delta);
+        if (inCurrentMonth(date)) shiftPeriodDaysKey(periods, "month", delta);
+        d.put("periods", periods);
+    }
+
+    private static void shiftPeriodDaysKey(JSONObject periods, String key, int delta)
+            throws JSONException {
+        JSONObject p = periods.optJSONObject(key);
+        if (p == null) return;
+        p.put("days", Math.max(0, p.optInt("days", 0) + delta));
+        periods.put(key, p);
+    }
+
+    /**
+     * Порядок приёмов как в дневнике (`MEAL_PRESETS` на JS-стороне). Это
+     * служебные ключи данных (ими адресуются записи очереди и дневника), а не
+     * подписи UI, поэтому не переводятся; равенство массива проверяет
+     * `src/core/__tests__/widget-bridge.test.ts`.
+     */
     private static final String[] MEAL_ORDER = {
             "Завтрак", "Второй завтрак", "Обед", "Полдник", "Ужин", "Перекус",
             "До тренировки", "После тренировки", "Поздний перекус"
@@ -511,7 +599,7 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             // Отказ записи — не «убрали»: не трогаем круги и lastFood, иначе
             // виджет покажет удаление, которого JS не применит.
             if (WidgetStore.enqueue(context, item) < 0) {
-                Toast.makeText(context, "Не удалось убрать запись: очередь переполнена",
+                Toast.makeText(context, context.getString(R.string.nut_toast_remove_queue_full),
                         Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -521,15 +609,15 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
                 optimisticRemoveItem(context, date, meal, index);
             } else {
                 // Старый снапшот без адреса: снимаем последнюю позицию дня.
-                applyFoodDelta(context,
+                JSONObject next = WidgetStore.getJson(context, WidgetStore.KEY_NUTRITION);
+                applyFoodTotalsForDate(next, date,
                         -Math.max(0, last.optInt("kcal", 0)),
                         -Math.max(0, last.optInt("protein", 0)),
                         -Math.max(0, last.optInt("fat", 0)),
                         -Math.max(0, last.optInt("carbs", 0)));
-                JSONObject next = WidgetStore.getJson(context, WidgetStore.KEY_NUTRITION);
                 boolean emptied = removeLastDayItem(next, date);
                 // День остался без записей — убираем его из среднего недели/месяца.
-                if (emptied && date.equals(dayIso(0))) shiftPeriodDays(next, -1);
+                if (emptied) shiftPeriodDaysForDate(next, date, -1);
                 WidgetStore.putJson(context, WidgetStore.KEY_NUTRITION, next);
             }
             JSONObject next = WidgetStore.getJson(context, WidgetStore.KEY_NUTRITION);
@@ -579,7 +667,7 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             if (!foodId.isEmpty()) item.put("foodId", foodId);
             item.put("ts", System.currentTimeMillis());
             if (WidgetStore.enqueue(context, item) < 0) {
-                Toast.makeText(context, "Не удалось добавить еду: очередь переполнена",
+                Toast.makeText(context, context.getString(R.string.nut_toast_food_queue_full),
                         Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -610,7 +698,7 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             item.put("index", index);
             item.put("ts", System.currentTimeMillis());
             if (WidgetStore.enqueue(context, item) < 0) {
-                Toast.makeText(context, "Не удалось убрать запись: очередь переполнена",
+                Toast.makeText(context, context.getString(R.string.nut_toast_remove_queue_full),
                         Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -618,6 +706,52 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) updateWidget(context, widgetId);
             else updateAll(context);
         } catch (Exception ignored) {}
+    }
+
+    /** Клик по строке списка дня (fill-in intent: edit / delete). */
+    private static void handleItemTap(Context context, Intent intent) {
+        String kind = intent.getStringExtra(EXTRA_ITEM_KIND);
+        if ("edit".equals(kind)) {
+            try {
+                Intent editor = new Intent(context, WidgetQuickAddActivity.class);
+                editor.setAction("com.healthengine.app.action.WIDGET_FOOD_EDIT");
+                editor.putExtra(WidgetQuickAddActivity.EXTRA_KIND, WidgetQuickAddActivity.KIND_FOOD);
+                editor.putExtra(WidgetQuickAddActivity.EXTRA_EDIT, true);
+                String date = intent.getStringExtra(WidgetQuickAddActivity.EXTRA_DATE);
+                if (date == null) date = intent.getStringExtra(EXTRA_DATE);
+                String meal = intent.getStringExtra(WidgetQuickAddActivity.EXTRA_MEAL);
+                if (meal == null) meal = intent.getStringExtra(EXTRA_MEAL);
+                int index = intent.getIntExtra(WidgetQuickAddActivity.EXTRA_ITEM_INDEX, -1);
+                if (index < 0) index = intent.getIntExtra(EXTRA_INDEX, -1);
+                String name = intent.getStringExtra(WidgetQuickAddActivity.EXTRA_NAME);
+                String foodId = intent.getStringExtra(WidgetQuickAddActivity.EXTRA_FOOD_ID);
+                editor.putExtra(WidgetQuickAddActivity.EXTRA_DATE, date == null ? "" : date);
+                editor.putExtra(WidgetQuickAddActivity.EXTRA_MEAL, meal == null ? "" : meal);
+                editor.putExtra(WidgetQuickAddActivity.EXTRA_ITEM_INDEX, index);
+                editor.putExtra(WidgetQuickAddActivity.EXTRA_QTY,
+                        intent.getIntExtra(WidgetQuickAddActivity.EXTRA_QTY, 100));
+                editor.putExtra(WidgetQuickAddActivity.EXTRA_NAME, name == null ? "" : name);
+                editor.putExtra(WidgetQuickAddActivity.EXTRA_KCAL,
+                        intent.getIntExtra(WidgetQuickAddActivity.EXTRA_KCAL, 0));
+                editor.putExtra(WidgetQuickAddActivity.EXTRA_P,
+                        intent.getIntExtra(WidgetQuickAddActivity.EXTRA_P, 0));
+                editor.putExtra(WidgetQuickAddActivity.EXTRA_F,
+                        intent.getIntExtra(WidgetQuickAddActivity.EXTRA_F, 0));
+                editor.putExtra(WidgetQuickAddActivity.EXTRA_C,
+                        intent.getIntExtra(WidgetQuickAddActivity.EXTRA_C, 0));
+                editor.putExtra(WidgetQuickAddActivity.EXTRA_FOOD_ID, foodId == null ? "" : foodId);
+                editor.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                context.startActivity(editor);
+            } catch (Exception ignored) {}
+            return;
+        }
+        if ("delete".equals(kind)) {
+            removeDayItem(context,
+                    intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID),
+                    intent.getStringExtra(EXTRA_DATE),
+                    intent.getStringExtra(EXTRA_MEAL),
+                    intent.getIntExtra(EXTRA_INDEX, -1));
+        }
     }
 
     /**
@@ -663,28 +797,12 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
                 days.put(date, day);
                 d.put("days", days);
             }
-            // Сегодняшний день продублирован в корне снапшота и в агрегатах.
-            if (date.equals(dayIso(0))) {
-                d.put("kcal", Math.max(0, d.optInt("kcal", 0) - kcal));
-                d.put("protein", Math.max(0, d.optInt("protein", 0) - p));
-                d.put("fat", Math.max(0, d.optInt("fat", 0) - f));
-                d.put("carbs", Math.max(0, d.optInt("carbs", 0) - c));
-                JSONObject periods = d.optJSONObject("periods");
-                if (periods != null) {
-                    for (String key : new String[]{"day", "week", "month"}) {
-                        JSONObject period = periods.optJSONObject(key);
-                        if (period == null) continue;
-                        period.put("kcal", Math.max(0, period.optInt("kcal", 0) - kcal));
-                        period.put("protein", Math.max(0, period.optInt("protein", 0) - p));
-                        period.put("fat", Math.max(0, period.optInt("fat", 0) - f));
-                        period.put("carbs", Math.max(0, period.optInt("carbs", 0) - c));
-                        periods.put(key, period);
-                    }
-                    d.put("periods", periods);
-                }
-                // Сняли последнюю запись дня — дня с записями больше нет.
-                if (next.length() == 0) shiftPeriodDays(d, -1);
-            }
+            // Корень и periods.day — только сегодня; week/month — если дата
+            // реально входит в текущие границы периода.
+            applyFoodTotalsForDate(d, date, -kcal, -p, -f, -c);
+            // Сняли последнюю запись дня — дня с записями больше нет в тех
+            // периодах, которые реально включают эту дату.
+            if (next.length() == 0) shiftPeriodDaysForDate(d, date, -1);
             WidgetStore.putJson(context, WidgetStore.KEY_NUTRITION, d);
         } catch (Exception ignored) {}
     }
@@ -700,14 +818,45 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    /** Подпись дня в шапке: «Сегодня» / «Вчера» / «21 нояб.». */
-    static String dayLabel(int offset) {
-        if (offset == 0) return "Сегодня";
-        if (offset == -1) return "Вчера";
+    /** Дата входит в текущую календарную неделю (Пн–Вс), как periodBounds на JS. */
+    private static boolean inCurrentWeek(String date) {
+        if (date == null || date.length() != 10) return false;
         try {
             Calendar c = Calendar.getInstance();
+            int back = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7; // Пн=0 … Вс=6
+            Calendar start = (Calendar) c.clone();
+            start.add(Calendar.DAY_OF_MONTH, -back);
+            Calendar end = (Calendar) start.clone();
+            end.add(Calendar.DAY_OF_MONTH, 6);
+            SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+            String from = iso.format(start.getTime());
+            String to = iso.format(end.getTime());
+            return date.compareTo(from) >= 0 && date.compareTo(to) <= 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Дата входит в текущий календарный месяц. */
+    private static boolean inCurrentMonth(String date) {
+        if (date == null || date.length() != 10) return false;
+        try {
+            String month = new SimpleDateFormat("yyyy-MM", Locale.US).format(Calendar.getInstance().getTime());
+            return date.startsWith(month + "-");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Подпись дня в шапке: «Сегодня» / «Вчера» / «21 нояб.». */
+    static String dayLabel(Context context, int offset) {
+        if (offset == 0) return context.getString(R.string.nut_today);
+        if (offset == -1) return context.getString(R.string.nut_yesterday);
+        try {
+            Locale locale = context.getResources().getConfiguration().getLocales().get(0);
+            Calendar c = Calendar.getInstance();
             c.add(Calendar.DAY_OF_MONTH, offset);
-            return new SimpleDateFormat("d MMM", Locale.forLanguageTag("ru")).format(c.getTime());
+            return new SimpleDateFormat("d MMM", locale).format(c.getTime());
         } catch (Exception e) {
             return "";
         }
@@ -745,19 +894,235 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         }
     }
 
-    /** Сдвиг КБЖУ в снапшоте и агрегатах: положительный — еда, отрицательный — отмена. */
-    private static boolean applyFoodDelta(Context context, int kcal, int p, int f, int c) {
-        try {
-            JSONObject d = WidgetStore.getJson(context, WidgetStore.KEY_NUTRITION);
-            applyFoodTotals(d, kcal, p, f, c);
-            WidgetStore.putJson(context, WidgetStore.KEY_NUTRITION, d);
-            return true;
-        } catch (Exception ignored) {
-            return false;
+    /**
+     * КБЖУ дня в корне (только сегодня) и в периодах, которые реально включают
+     * дату: день — сегодня, неделя — Пн–Вс, месяц — текущий календарный месяц.
+     */
+    private static void applyFoodTotalsForDate(JSONObject d, String date,
+                                               int kcal, int p, int f, int c)
+            throws JSONException {
+        if (d == null || date == null || date.isEmpty()) return;
+        boolean today = date.equals(dayIso(0));
+        if (today) {
+            d.put("kcal", Math.max(0, d.optInt("kcal", 0) + kcal));
+            d.put("protein", Math.max(0, d.optInt("protein", 0) + p));
+            d.put("fat", Math.max(0, d.optInt("fat", 0) + f));
+            d.put("carbs", Math.max(0, d.optInt("carbs", 0) + c));
         }
+        JSONObject periods = d.optJSONObject("periods");
+        if (periods == null) return;
+        if (today) addPeriodFoodTotals(periods, "day", kcal, p, f, c);
+        if (inCurrentWeek(date)) addPeriodFoodTotals(periods, "week", kcal, p, f, c);
+        if (inCurrentMonth(date)) addPeriodFoodTotals(periods, "month", kcal, p, f, c);
+        d.put("periods", periods);
+    }
+
+    private static void addPeriodFoodTotals(JSONObject periods, String key,
+                                            int kcal, int p, int f, int c) throws JSONException {
+        JSONObject period = periods.optJSONObject(key);
+        if (period == null) return;
+        period.put("kcal", Math.max(0, period.optInt("kcal", 0) + kcal));
+        period.put("protein", Math.max(0, period.optInt("protein", 0) + p));
+        period.put("fat", Math.max(0, period.optInt("fat", 0) + f));
+        period.put("carbs", Math.max(0, period.optInt("carbs", 0) + c));
+        periods.put(key, period);
+    }
+
+    /**
+     * Есть ли за сегодня реальные записи еды: счётчик дня (`periods.day.days`)
+     * и КБЖУ периода; для старого снапшота без periods — корневые КБЖУ.
+     */
+    private static boolean hasTodayFoodEntries(JSONObject d) {
+        if (d == null) return false;
+        JSONObject periods = d.optJSONObject("periods");
+        if (periods != null) {
+            JSONObject day = periods.optJSONObject("day");
+            if (day != null) {
+                return day.optInt("days", 0) > 0
+                        || day.optInt("kcal", 0) > 0 || day.optInt("protein", 0) > 0
+                        || day.optInt("fat", 0) > 0 || day.optInt("carbs", 0) > 0;
+            }
+        }
+        return d.optInt("kcal", 0) > 0 || d.optInt("protein", 0) > 0
+                || d.optInt("fat", 0) > 0 || d.optInt("carbs", 0) > 0;
     }
 
     static RemoteViews build(Context context, int widgetId) {
+        int kind = layoutKind(context, widgetId);
+        if (kind == KIND_STRIP) return buildStrip(context);
+        if (kind == KIND_COMPACT) return buildCompact(context, widgetId);
+        if (kind == KIND_MEDIUM) return buildMedium(context, widgetId);
+        return buildLarge(context, widgetId);
+    }
+
+    /** 4×1: калории/остаток, прогресс, «＋» и «💧». */
+    private static RemoteViews buildStrip(Context context) {
+        RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_nutrition_strip);
+        JSONObject d = WidgetStore.getJson(context, WidgetStore.KEY_NUTRITION);
+        boolean hasFood = hasTodayFoodEntries(d);
+        int kcal = Math.max(0, d.optInt("kcal", 0));
+        int target = Math.max(0, d.optInt("targetKcal", 0));
+        int p = Math.max(0, d.optInt("protein", 0));
+        int f = Math.max(0, d.optInt("fat", 0));
+        int c = Math.max(0, d.optInt("carbs", 0));
+        int tp = Math.max(0, d.optInt("targetProtein", 0));
+        int tf = Math.max(0, d.optInt("targetFat", 0));
+        int tc = Math.max(0, d.optInt("targetCarbs", 0));
+        int pct = hasFood && target > 0 ? Math.min(100, Math.round(kcal * 100f / target)) : 0;
+        int left = target - kcal;
+        String leftLine;
+        if (!hasFood) {
+            leftLine = context.getString(R.string.nut_add_food_hint);
+        } else if (target <= 0) {
+            leftLine = context.getString(R.string.nut_eaten_no_target, formatNum(kcal));
+        } else if (left > 0) {
+            leftLine = context.getString(R.string.nut_strip_left,
+                    formatNum(left), Math.max(0, tp - p), Math.max(0, tf - f), Math.max(0, tc - c));
+        } else if (left == 0) {
+            leftLine = context.getString(R.string.nut_day_goal_done_dot, formatNum(target));
+        } else {
+            leftLine = context.getString(R.string.nut_over_kcal, formatNum(-left));
+        }
+        v.setTextViewText(R.id.w_ns_title, context.getString(R.string.widget_nutrition_strip_title));
+        v.setTextViewText(R.id.w_ns_kcal, formatNum(kcal) + " / " + (target > 0 ? formatNum(target) : "—"));
+        v.setTextViewText(R.id.w_ns_left, leftLine);
+        v.setProgressBar(R.id.w_ns_bar, 100, pct, false);
+        v.setOnClickPendingIntent(R.id.w_ns_add, foodAction(context, mealForNow(), 45));
+        v.setOnClickPendingIntent(R.id.w_ns_water, waterAction(context, 250, 41));
+        v.setOnClickPendingIntent(R.id.w_ns_root,
+                TrainingWidgetProvider.openApp(context, WidgetStore.TARGET_NUTRITION, 44));
+        v.setContentDescription(R.id.w_ns_add, context.getString(R.string.nut_add_food_cd));
+        v.setContentDescription(R.id.w_ns_water, context.getString(R.string.nut_add_water_250_cd));
+        v.setContentDescription(R.id.w_ns_root,
+                context.getString(R.string.nut_a11y_today_summary, formatNum(kcal),
+                        target > 0 ? formatNum(target) : "—", leftLine));
+        return WidgetStyle.apply(context, v, R.id.w_ns_root);
+    }
+
+    /** 2×2: кольцо, остаток Б/Ж/У, один главный умный чип и две кнопки. */
+    private static RemoteViews buildCompact(Context context, int widgetId) {
+        RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_nutrition_compact);
+        JSONObject d = WidgetStore.getJson(context, WidgetStore.KEY_NUTRITION);
+        boolean hasFood = hasTodayFoodEntries(d);
+        int kcal = Math.max(0, d.optInt("kcal", 0));
+        int target = Math.max(0, d.optInt("targetKcal", 0));
+        int p = Math.max(0, d.optInt("protein", 0));
+        int f = Math.max(0, d.optInt("fat", 0));
+        int c = Math.max(0, d.optInt("carbs", 0));
+        int tp = Math.max(0, d.optInt("targetProtein", 0));
+        int tf = Math.max(0, d.optInt("targetFat", 0));
+        int tc = Math.max(0, d.optInt("targetCarbs", 0));
+        int pct = hasFood && target > 0 ? Math.min(100, Math.round(kcal * 100f / target)) : 0;
+        int left = target - kcal;
+        String summary;
+        if (!hasFood) summary = context.getString(R.string.nut_add_food_hint);
+        else if (target <= 0) summary = context.getString(R.string.nut_eaten_no_target, formatNum(kcal));
+        else if (left > 0) summary = context.getString(R.string.nut_left_kcal, formatNum(left));
+        else if (left == 0) summary = context.getString(R.string.nut_day_goal_done);
+        else summary = context.getString(R.string.nut_over_kcal, formatNum(-left));
+        v.setTextViewText(R.id.w_nc_title, context.getString(R.string.widget_nutrition_compact_title));
+        v.setTextViewText(R.id.w_nc_date, dayLabel(context, 0));
+        v.setProgressBar(R.id.w_nc_kcal_ring, 100, pct, false);
+        v.setTextViewText(R.id.w_nc_kcal_pct, hasFood && target > 0 ? (pct + "%") : "—");
+        v.setTextViewText(R.id.w_nc_kcal_value, formatNum(kcal));
+        v.setTextViewText(R.id.w_nc_kcal_target, target > 0
+                ? context.getString(R.string.nut_of_target_kcal, formatNum(target))
+                : context.getString(R.string.nut_no_target));
+        v.setTextViewText(R.id.w_nc_macros,
+                context.getString(R.string.nut_macros_line, p, tp, f, tf, c, tc));
+        v.setTextViewText(R.id.w_nc_summary, summary);
+        JSONArray quick = pickQuickFoods(context, widgetId, d);
+        JSONObject q = quick != null ? quick.optJSONObject(0) : null;
+        String qname = q == null ? "" : q.optString("name", "").trim();
+        if (qname.isEmpty()) {
+            v.setViewVisibility(R.id.w_nc_quick, View.GONE);
+        } else {
+            v.setViewVisibility(R.id.w_nc_quick, View.VISIBLE);
+            v.setTextViewText(R.id.w_nc_quick,
+                    context.getString(R.string.nut_quick_chip, clipText(qname, 20), q.optInt("kcal", 0)));
+            v.setContentDescription(R.id.w_nc_quick,
+                    context.getString(R.string.nut_quick_add_cd, qname, q.optInt("kcal", 0)));
+            v.setOnClickPendingIntent(R.id.w_nc_quick, quickAddAction(context, widgetId, 0, q, 70));
+        }
+        v.setOnClickPendingIntent(R.id.w_nc_food, foodAction(context, mealForNow(), 45));
+        v.setOnClickPendingIntent(R.id.w_nc_water, waterAction(context, 250, 41));
+        v.setOnClickPendingIntent(R.id.w_nc_root,
+                TrainingWidgetProvider.openApp(context, WidgetStore.TARGET_NUTRITION, 44));
+        v.setContentDescription(R.id.w_nc_food, context.getString(R.string.nut_add_food_cd));
+        v.setContentDescription(R.id.w_nc_water, context.getString(R.string.nut_add_water_250_cd));
+        v.setContentDescription(R.id.w_nc_root,
+                context.getString(R.string.nut_a11y_today_summary, formatNum(kcal),
+                        target > 0 ? formatNum(target) : "—", summary));
+        return WidgetStyle.apply(context, v, R.id.w_nc_root);
+    }
+
+    /** 4×2 «Баланс дня»: кольцо, Б/Ж/У, остаток, до 4 умных чипов и действия. */
+    private static RemoteViews buildMedium(Context context, int widgetId) {
+        RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_nutrition_medium);
+        JSONObject d = WidgetStore.getJson(context, WidgetStore.KEY_NUTRITION);
+        boolean hasFood = hasTodayFoodEntries(d);
+        int kcal = Math.max(0, d.optInt("kcal", 0));
+        int target = Math.max(0, d.optInt("targetKcal", 0));
+        int p = Math.max(0, d.optInt("protein", 0));
+        int f = Math.max(0, d.optInt("fat", 0));
+        int c = Math.max(0, d.optInt("carbs", 0));
+        int tp = Math.max(0, d.optInt("targetProtein", 0));
+        int tf = Math.max(0, d.optInt("targetFat", 0));
+        int tc = Math.max(0, d.optInt("targetCarbs", 0));
+        int pct = hasFood && target > 0 ? Math.min(100, Math.round(kcal * 100f / target)) : 0;
+        int left = target - kcal;
+        String summary;
+        if (!hasFood) summary = context.getString(R.string.nut_no_data_today);
+        else if (target <= 0) summary = context.getString(R.string.nut_eaten_no_target, formatNum(kcal));
+        else if (left > 0) summary = context.getString(R.string.nut_left_of_target, formatNum(left), formatNum(target));
+        else if (left == 0) summary = context.getString(R.string.nut_day_goal_closed_kcal, formatNum(target));
+        else summary = context.getString(R.string.nut_over_kcal_of, formatNum(-left), formatNum(target));
+        v.setTextViewText(R.id.w_nm_title, context.getString(R.string.widget_nutrition_medium_title));
+        v.setTextViewText(R.id.w_nm_date, dayLabel(context, 0));
+        v.setProgressBar(R.id.w_nm_kcal_ring, 100, pct, false);
+        v.setTextViewText(R.id.w_nm_kcal_pct, hasFood && target > 0 ? (pct + "%") : "—");
+        v.setTextViewText(R.id.w_nm_kcal_value, formatNum(kcal));
+        v.setTextViewText(R.id.w_nm_kcal_target, target > 0
+                ? context.getString(R.string.nut_of_target_kcal, formatNum(target))
+                : context.getString(R.string.nut_no_target));
+        v.setTextViewText(R.id.w_nm_p, context.getString(R.string.nut_macro_p, p, tp));
+        v.setTextViewText(R.id.w_nm_f, context.getString(R.string.nut_macro_f, f, tf));
+        v.setTextViewText(R.id.w_nm_c, context.getString(R.string.nut_macro_c, c, tc));
+        v.setTextViewText(R.id.w_nm_summary, summary);
+        JSONArray quick = pickQuickFoods(context, widgetId, d);
+        int[] ids = {R.id.w_nm_q1, R.id.w_nm_q2, R.id.w_nm_q3, R.id.w_nm_q4};
+        boolean any = false;
+        for (int i = 0; i < ids.length; i++) {
+            JSONObject q = quick != null ? quick.optJSONObject(i) : null;
+            String qname = q == null ? "" : q.optString("name", "").trim();
+            if (qname.isEmpty()) {
+                v.setViewVisibility(ids[i], View.GONE);
+                continue;
+            }
+            any = true;
+            v.setViewVisibility(ids[i], View.VISIBLE);
+            v.setTextViewText(ids[i], clipText(qname, 12));
+            v.setContentDescription(ids[i],
+                    context.getString(R.string.nut_quick_add_cd, qname, q.optInt("kcal", 0)));
+            v.setOnClickPendingIntent(ids[i], quickAddAction(context, widgetId, i, q, 71 + i));
+        }
+        v.setViewVisibility(R.id.w_nm_quick_row, any ? View.VISIBLE : View.GONE);
+        v.setOnClickPendingIntent(R.id.w_nm_food, foodAction(context, mealForNow(), 45));
+        v.setOnClickPendingIntent(R.id.w_nm_water, waterAction(context, 250, 41));
+        v.setOnClickPendingIntent(R.id.w_nm_scan,
+                TrainingWidgetProvider.openApp(context, WidgetStore.TARGET_NUTRITION_SCAN, 46));
+        v.setOnClickPendingIntent(R.id.w_nm_root,
+                TrainingWidgetProvider.openApp(context, WidgetStore.TARGET_NUTRITION, 44));
+        v.setContentDescription(R.id.w_nm_food, context.getString(R.string.nut_add_food_cd));
+        v.setContentDescription(R.id.w_nm_water, context.getString(R.string.nut_add_water_250_cd));
+        v.setContentDescription(R.id.w_nm_scan, context.getString(R.string.nut_scan_barcode_cd));
+        v.setContentDescription(R.id.w_nm_root,
+                context.getString(R.string.nut_a11y_today_summary, formatNum(kcal),
+                        target > 0 ? formatNum(target) : "—", summary));
+        return WidgetStyle.apply(context, v, R.id.w_nm_root);
+    }
+
+    private static RemoteViews buildLarge(Context context, int widgetId) {
         RemoteViews v = new RemoteViews(context.getPackageName(), R.layout.widget_nutrition);
         JSONObject d = WidgetStore.getJson(context, WidgetStore.KEY_NUTRITION);
         String period = WidgetStore.getNutritionPeriod(context, widgetId);
@@ -789,7 +1154,7 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         int totalWater;
         int days;
         int waterDays;
-        if (pd != null) {
+        if (!past && pd != null) {
             totalKcal = Math.max(0, pd.optInt("kcal", 0));
             totalProtein = Math.max(0, pd.optInt("protein", 0));
             totalFat = Math.max(0, pd.optInt("fat", 0));
@@ -814,7 +1179,9 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             totalFat = Math.max(0, d.optInt("fat", 0));
             totalCarbs = Math.max(0, d.optInt("carbs", 0));
             totalWater = Math.max(0, d.optInt("waterMl", 0));
-            boolean hasDay = d.has("kcal") || d.has("targetKcal");
+            // Старый снапшот без periods: день с записями — только если есть
+            // реальные КБЖУ, а не одна заданная цель.
+            boolean hasDay = totalKcal > 0 || totalProtein > 0 || totalFat > 0 || totalCarbs > 0;
             days = hasDay ? 1 : 0;
             waterDays = totalWater > 0 ? 1 : 0;
         }
@@ -829,15 +1196,17 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         int waterDiv = Math.max(1, waterDays);
         int waterAvg = Math.round(totalWater / (float) waterDiv);
         int water = sum ? waterAvg : totalWater;
-        boolean has = days > 0 || totalWater > 0
-                || (!sum && dayOffset == 0 && (d.has("kcal") || d.has("targetKcal")));
+        boolean hasFood = days > 0 || totalKcal > 0 || totalProtein > 0
+                || totalFat > 0 || totalCarbs > 0;
+        boolean has = hasFood || totalWater > 0;
+        boolean hasWater = waterDays > 0 || totalWater > 0;
 
         int queue = WidgetStore.queueSize(context);
 
-        v.setTextViewText(R.id.w_nut_date, sum ? dateLabel(period) : dayLabel(dayOffset));
-        stylePeriodChip(v, R.id.w_nut_p_day, "day".equals(period));
-        stylePeriodChip(v, R.id.w_nut_p_week, "week".equals(period));
-        stylePeriodChip(v, R.id.w_nut_p_month, "month".equals(period));
+        v.setTextViewText(R.id.w_nut_date, sum ? dateLabel(context, period) : dayLabel(context, dayOffset));
+        stylePeriodChip(context, v, R.id.w_nut_p_day, "day".equals(period));
+        stylePeriodChip(context, v, R.id.w_nut_p_week, "week".equals(period));
+        stylePeriodChip(context, v, R.id.w_nut_p_month, "month".equals(period));
         v.setOnClickPendingIntent(R.id.w_nut_p_day, periodAction(context, widgetId, "day"));
         v.setOnClickPendingIntent(R.id.w_nut_p_week, periodAction(context, widgetId, "week"));
         v.setOnClickPendingIntent(R.id.w_nut_p_month, periodAction(context, widgetId, "month"));
@@ -856,87 +1225,103 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
         if (queue > 0) {
             v.setTextViewText(R.id.w_nut_queue, "⏳ " + queue);
             v.setViewVisibility(R.id.w_nut_queue, View.VISIBLE);
-            v.setContentDescription(R.id.w_nut_queue, "В очереди: " + queue);
+            v.setContentDescription(R.id.w_nut_queue, context.getString(R.string.nut_queue_cd, queue));
         } else {
             v.setViewVisibility(R.id.w_nut_queue, View.GONE);
         }
 
         // ---- Круги КБЖУ ----
-        int kcalPct = target > 0 ? Math.min(100, Math.round(kcal * 100f / target)) : 0;
+        int kcalPct = hasFood && target > 0 ? Math.min(100, Math.round(kcal * 100f / target)) : 0;
         v.setProgressBar(R.id.w_nut_kcal_ring, 100, kcalPct, false);
-        v.setTextViewText(R.id.w_nut_kcal_pct, target > 0 ? (kcalPct + "%") : "—");
+        v.setTextViewText(R.id.w_nut_kcal_pct, hasFood && target > 0 ? (kcalPct + "%") : "—");
         v.setTextColor(R.id.w_nut_kcal_pct,
-                target > 0 && kcal > target ? C_DANGER : (kcalPct >= 100 ? C_ACCENT : 0xFFFFFFFF));
+                hasFood && target > 0 && kcal > target ? context.getColor(R.color.widget_danger)
+                        : (hasFood && kcalPct >= 100 ? context.getColor(R.color.widget_accent)
+                        : context.getColor(R.color.widget_text_strong)));
         v.setTextViewText(R.id.w_nut_kcal_value, formatNum(kcal));
-        v.setTextViewText(R.id.w_nut_kcal_target,
-                target > 0 ? ("из " + formatNum(target) + " ккал") : "цель не задана");
-        v.setTextColor(R.id.w_nut_kcal_target, target > 0 && kcal > target ? C_DANGER : C_MUTED);
+        v.setTextViewText(R.id.w_nut_kcal_target, target > 0
+                ? context.getString(R.string.nut_of_target_kcal, formatNum(target))
+                : context.getString(R.string.nut_no_target));
+        v.setTextColor(R.id.w_nut_kcal_target, target > 0 && kcal > target
+                ? context.getColor(R.color.widget_danger) : context.getColor(R.color.widget_muted));
 
-        setRing(v, R.id.w_nut_p_ring, R.id.w_nut_p_pct, R.id.w_nut_p_value, protein, tProtein);
-        setRing(v, R.id.w_nut_f_ring, R.id.w_nut_f_pct, R.id.w_nut_f_value, fat, tFat);
-        setRing(v, R.id.w_nut_c_ring, R.id.w_nut_c_pct, R.id.w_nut_c_value, carbs, tCarbs);
+        setRing(context, v, R.id.w_nut_p_ring, R.id.w_nut_p_pct, R.id.w_nut_p_value, protein, tProtein, hasFood);
+        setRing(context, v, R.id.w_nut_f_ring, R.id.w_nut_f_pct, R.id.w_nut_f_value, fat, tFat, hasFood);
+        setRing(context, v, R.id.w_nut_c_ring, R.id.w_nut_c_pct, R.id.w_nut_c_value, carbs, tCarbs, hasFood);
 
         // ---- Сводка ----
         String summary;
         if (!has) {
-            summary = sum ? ("За " + periodWord(period) + " записей нет — добавьте еду")
-                    : (past ? "За этот день записей нет" : "Данных за сегодня пока нет — добавьте еду");
+            summary = sum ? noEntriesAddLabel(context, period)
+                    : (past ? context.getString(R.string.nut_no_entries_this_day)
+                            : context.getString(R.string.nut_no_data_today));
         } else if (sum) {
-            summary = "Σ " + formatNum(totalKcal) + " ккал " + periodWord(period)
-                    + " · " + days + " " + plural(days, "день", "дня", "дней") + " с записями";
+            String daysText = context.getResources().getQuantityString(R.plurals.nut_days_count, days, days);
+            summary = context.getString(R.string.nut_summary_period,
+                    formatNum(totalKcal), periodWord(context, period), daysText);
         } else if (past) {
             // Прошлый день — не «осталось», а итог: цель уже не догнать.
             String macros = "";
-            if (protein > 0) macros += " · Б" + protein;
-            if (fat > 0) macros += " Ж" + fat;
-            if (carbs > 0) macros += " У" + carbs;
-            summary = "Съедено " + formatNum(kcal) + " ккал" + macros;
+            if (protein > 0) macros += context.getString(R.string.nut_macro_dot_p, protein);
+            if (fat > 0) macros += context.getString(R.string.nut_macro_sp_f, fat);
+            if (carbs > 0) macros += context.getString(R.string.nut_macro_sp_c, carbs);
+            summary = context.getString(R.string.nut_eaten_macros, formatNum(kcal), macros);
+        } else if (!hasFood) {
+            // Вода без еды: не рисуем «Осталось … ккал» на пустом дне.
+            summary = context.getString(R.string.nut_no_data_today);
         } else if (target > 0) {
             int left = target - kcal;
             if (left > 0) {
                 // Остаток Б/Ж/У в граммах — как в дневнике, а не только ккал:
                 // одной цифры калорий мало, чтобы понять, чего не хватает.
                 String macros = "";
-                if (tProtein > 0) macros += " · Б" + Math.max(0, tProtein - protein);
-                if (tFat > 0) macros += " Ж" + Math.max(0, tFat - fat);
-                if (tCarbs > 0) macros += " У" + Math.max(0, tCarbs - carbs);
+                if (tProtein > 0) macros += context.getString(R.string.nut_macro_dot_p, Math.max(0, tProtein - protein));
+                if (tFat > 0) macros += context.getString(R.string.nut_macro_sp_f, Math.max(0, tFat - fat));
+                if (tCarbs > 0) macros += context.getString(R.string.nut_macro_sp_c, Math.max(0, tCarbs - carbs));
                 summary = macros.isEmpty()
-                        ? ("Осталось " + formatNum(left) + " ккал из " + formatNum(target))
-                        : ("Осталось " + formatNum(left) + " ккал" + macros);
+                        ? context.getString(R.string.nut_left_of_target, formatNum(left), formatNum(target))
+                        : context.getString(R.string.nut_left_macros, formatNum(left), macros);
             } else if (left == 0) {
-                summary = "Цель дня закрыта: " + formatNum(target) + " ккал";
+                summary = context.getString(R.string.nut_day_goal_closed_kcal, formatNum(target));
             } else {
-                summary = "Перебор " + formatNum(-left) + " ккал из " + formatNum(target);
+                summary = context.getString(R.string.nut_over_kcal_of, formatNum(-left), formatNum(target));
             }
         } else {
-            summary = "Съедено " + formatNum(kcal) + " ккал · цель не задана";
+            summary = context.getString(R.string.nut_eaten_no_target, formatNum(kcal));
         }
         v.setTextViewText(R.id.w_nut_summary, summary);
-        v.setTextColor(R.id.w_nut_summary, target > 0 && kcal > target ? C_DANGER : C_MUTED);
+        v.setTextColor(R.id.w_nut_summary, target > 0 && kcal > target
+                ? context.getColor(R.color.widget_danger) : context.getColor(R.color.widget_muted));
 
         // ---- Вода ----
-        int waterPct = tWater > 0 && !sum ? Math.min(100, Math.round(water * 100f / tWater))
-                : (tWater > 0 && waterDays > 0 ? Math.min(100, Math.round(water * 100f / tWater)) : 0);
-        boolean waterDone = tWater > 0 && water >= tWater;
+        int waterPct = tWater > 0 && hasWater
+                ? Math.min(100, Math.round(water * 100f / tWater)) : 0;
+        boolean waterDone = tWater > 0 && hasWater && water >= tWater;
         String waterLine;
         if (sum) {
             waterLine = waterDays == 0
-                    ? ("Вода за " + periodWord(period) + " не записана")
-                    : ("Вода " + formatNum(totalWater) + " мл " + periodWord(period)
-                            + " · ср " + formatNum(waterAvg));
+                    ? context.getString(R.string.nut_water_not_logged_period, periodWord(context, period))
+                    : context.getString(R.string.nut_water_period_summary,
+                            formatNum(totalWater), periodWord(context, period), formatNum(waterAvg));
         } else {
             waterLine = tWater > 0
-                    ? ((waterDone ? "✓ " : "") + "Вода " + formatNum(water) + " / " + formatNum(tWater) + " мл")
-                    : (water > 0 ? ("Вода " + formatNum(water) + " мл") : "Вода не записана");
+                    ? (waterDone ? "✓ " : "") + context.getString(R.string.nut_water_day_target,
+                            formatNum(water), formatNum(tWater))
+                    : (water > 0
+                            ? context.getString(R.string.nut_water_day_amount, formatNum(water))
+                            : context.getString(R.string.nut_water_day_empty));
         }
         v.setTextViewText(R.id.w_nut_water_label, waterLine);
         v.setTextViewText(R.id.w_nut_water_pct,
-                tWater > 0 ? (waterDone ? "цель" : (waterPct + "%")) : " ");
-        v.setTextColor(R.id.w_nut_water_pct, waterDone ? C_ACCENT : C_MUTED);
+                tWater > 0 ? (hasWater
+                        ? (waterDone ? context.getString(R.string.nut_goal_short) : (waterPct + "%"))
+                        : "—") : " ");
+        v.setTextColor(R.id.w_nut_water_pct, waterDone
+                ? context.getColor(R.color.widget_accent) : context.getColor(R.color.widget_muted));
         v.setProgressBar(R.id.w_nut_water_bar, 100, waterPct, false);
 
-        // ---- Быстрое добавление (избранное / недавние) и список дня ----
-        JSONArray quick = !sum && !past ? d.optJSONArray("quick") : null;
+        // ---- Быстрое добавление (умные чипы / избранное / недавние) и список дня ----
+        JSONArray quick = !sum && !past ? pickQuickFoods(context, widgetId, d) : null;
         int[] quickIds = {R.id.w_nut_q1, R.id.w_nut_q2, R.id.w_nut_q3};
         boolean quickOn = false;
         for (int i = 0; i < quickIds.length; i++) {
@@ -950,8 +1335,8 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             v.setViewVisibility(quickIds[i], View.VISIBLE);
             v.setTextViewText(quickIds[i], clipText(qname, 14));
             v.setContentDescription(quickIds[i],
-                    "Добавить: " + qname + ", " + q.optInt("kcal", 0) + " ккал");
-            v.setOnClickPendingIntent(quickIds[i], quickAddAction(context, i, q, 63 + i));
+                    context.getString(R.string.nut_quick_add_cd, qname, q.optInt("kcal", 0)));
+            v.setOnClickPendingIntent(quickIds[i], quickAddAction(context, widgetId, i, q, 63 + i));
         }
         v.setViewVisibility(R.id.w_nut_quick_row, quickOn ? View.VISIBLE : View.GONE);
 
@@ -962,16 +1347,31 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             adapter.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
             adapter.setData(Uri.parse("he://nut-items/" + widgetId));
             v.setRemoteAdapter(R.id.w_nut_items, adapter);
+            // Клики по строкам ListView на Android 12+ не срабатывают через
+            // прямой setOnClickPendingIntent во ViewService — нужен один
+            // mutable-шаблон на коллекцию + fill-in intent в элементах.
+            Intent itemTemplate = new Intent(context, NutritionWidgetProvider.class);
+            itemTemplate.setAction(ACTION_ITEM_TAP);
+            itemTemplate.setData(Uri.parse("he://nut-item-tap/" + widgetId));
+            int itemPiFlags = PendingIntent.FLAG_UPDATE_CURRENT
+                    | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+            PendingIntent itemPi = PendingIntent.getBroadcast(context,
+                    250000 + (Math.abs(widgetId) % 500) * 4 + 3, itemTemplate, itemPiFlags);
+            v.setPendingIntentTemplate(R.id.w_nut_items, itemPi);
             v.setEmptyView(R.id.w_nut_items, R.id.w_nut_items_empty);
             // В прошлом дне кнопок добавления нет — «добавьте еду» там не подсказка.
             v.setTextViewText(R.id.w_nut_items_empty,
-                    past ? "За этот день записей нет" : "Пока пусто — добавьте еду");
+                    past ? context.getString(R.string.nut_no_entries_this_day)
+                            : context.getString(R.string.nut_empty_add_food));
         }
 
         // ---- Действия ----
         // Прошлый день только читается: добавление ушло бы в сегодняшний день.
+        boolean showWater = WidgetStore.getNutritionWaterVisible(context, widgetId);
         v.setViewVisibility(R.id.w_nut_actions, past ? View.GONE : View.VISIBLE);
-        v.setViewVisibility(R.id.w_nut_water_actions, past ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.w_nut_water_actions, past || !showWater ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.w_nut_water_box, showWater ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.w_nut_water_bar, showWater ? View.VISIBLE : View.GONE);
         v.setOnClickPendingIntent(R.id.w_nut_water_minus, waterMinusAction(context, 250, 40));
         v.setOnClickPendingIntent(R.id.w_nut_water, waterAction(context, 250, 41));
         v.setOnClickPendingIntent(R.id.w_nut_water500, waterAction(context, 500, 42));
@@ -984,7 +1384,9 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             v.setViewVisibility(R.id.w_nut_food_undo, View.VISIBLE);
             v.setOnClickPendingIntent(R.id.w_nut_food_undo, foodUndoAction(context, 48));
             v.setContentDescription(R.id.w_nut_food_undo,
-                    lastName.isEmpty() ? "Отменить последнюю запись еды" : "Отменить: " + lastName);
+                    lastName.isEmpty()
+                            ? context.getString(R.string.nut_undo_last_food_cd)
+                            : context.getString(R.string.nut_undo_food_named_cd, lastName));
         } else {
             v.setViewVisibility(R.id.w_nut_food_undo, View.GONE);
         }
@@ -999,47 +1401,54 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
 
         // TalkBack: подписи кнопок. Без них диктор читает «＋ Еда» и «−250» как
         // набор символов, а «Свой» вообще непонятно к чему относится.
-        v.setContentDescription(R.id.w_nut_prev, "Предыдущий день");
-        v.setContentDescription(R.id.w_nut_next, "Следующий день");
-        v.setContentDescription(R.id.w_nut_p_day, "Период: день");
-        v.setContentDescription(R.id.w_nut_p_week, "Период: неделя");
-        v.setContentDescription(R.id.w_nut_p_month, "Период: месяц");
-        v.setContentDescription(R.id.w_nut_food, "Добавить еду");
-        v.setContentDescription(R.id.w_nut_scan, "Сканировать штрихкод в приложении");
-        v.setContentDescription(R.id.w_nut_photo, "Сфотографировать этикетку в приложении");
-        v.setContentDescription(R.id.w_nut_water_minus, "Убрать 250 мл воды");
-        v.setContentDescription(R.id.w_nut_water, "Добавить 250 мл воды");
-        v.setContentDescription(R.id.w_nut_water500, "Добавить 500 мл воды");
-        v.setContentDescription(R.id.w_nut_open, "Свой объём воды");
+        v.setContentDescription(R.id.w_nut_prev, context.getString(R.string.nut_prev_day_cd));
+        v.setContentDescription(R.id.w_nut_next, context.getString(R.string.nut_next_day_cd));
+        v.setContentDescription(R.id.w_nut_p_day, context.getString(R.string.nut_period_day_cd));
+        v.setContentDescription(R.id.w_nut_p_week, context.getString(R.string.nut_period_week_cd));
+        v.setContentDescription(R.id.w_nut_p_month, context.getString(R.string.nut_period_month_cd));
+        v.setContentDescription(R.id.w_nut_food, context.getString(R.string.nut_add_food_cd));
+        v.setContentDescription(R.id.w_nut_scan, context.getString(R.string.nut_scan_barcode_app_cd));
+        v.setContentDescription(R.id.w_nut_photo, context.getString(R.string.nut_photo_label_app_cd));
+        v.setContentDescription(R.id.w_nut_water_minus, context.getString(R.string.nut_remove_water_250_cd));
+        v.setContentDescription(R.id.w_nut_water, context.getString(R.string.nut_add_water_250_cd));
+        v.setContentDescription(R.id.w_nut_water500, context.getString(R.string.nut_add_water_500_cd));
+        v.setContentDescription(R.id.w_nut_open, context.getString(R.string.nut_custom_water_cd));
 
         // TalkBack: весь виджет читается одной фразой, а не набором цифр без подписей.
-        String scope = periodWord(period);
+        String scope = periodWord(context, period);
         String a11y = has
-                ? ("Питание " + scope + ": " + formatNum(kcal) + " из " + (target > 0 ? formatNum(target) : "—")
-                        + " ккал в день, белки " + protein + " из " + tProtein
-                        + ", жиры " + fat + " из " + tFat
-                        + ", углеводы " + carbs + " из " + tCarbs + " грамм"
-                        + (sum ? (", дней с записями " + days) : ""))
-                : ("Питание " + scope + ": записей пока нет");
+                ? context.getString(R.string.nut_a11y_has,
+                        scope,
+                        formatNum(kcal),
+                        target > 0 ? formatNum(target) : "—",
+                        protein, tProtein,
+                        fat, tFat,
+                        carbs, tCarbs,
+                        sum ? context.getResources().getQuantityString(R.plurals.nut_days_entries, days, days) : "")
+                : context.getString(R.string.nut_a11y_no_entries, scope);
         v.setContentDescription(R.id.w_nut_root, a11y);
         return WidgetStyle.apply(context, v, R.id.w_nut_root);
     }
 
     /** Круг макроса: процент внутри, «факт / цель» под ним. */
-    private static void setRing(RemoteViews v, int ringId, int pctId, int valueId, int value, int target) {
-        int pct = target > 0 ? Math.min(100, Math.round(value * 100f / target)) : 0;
+    private static void setRing(Context context, RemoteViews v, int ringId, int pctId, int valueId,
+                                int value, int target, boolean has) {
+        int pct = has && target > 0 ? Math.min(100, Math.round(value * 100f / target)) : 0;
         v.setProgressBar(ringId, 100, pct, false);
-        v.setTextViewText(pctId, target > 0 ? (pct + "%") : "—");
-        v.setTextColor(pctId, target > 0 && value > target ? C_DANGER : 0xFFFFFFFF);
+        v.setTextViewText(pctId, has && target > 0 ? (pct + "%") : "—");
+        v.setTextColor(pctId, has && target > 0 && value > target
+                ? context.getColor(R.color.widget_danger) : context.getColor(R.color.widget_text_strong));
         // Тесно в 3 колонки: «98/150» без пробелов вокруг слэша.
         v.setTextViewText(valueId,
                 target > 0 ? (value + "/" + target) : String.valueOf(value));
-        v.setTextColor(valueId, target > 0 && value >= target ? C_ACCENT : C_TEXT);
+        v.setTextColor(valueId, has && target > 0 && value >= target
+                ? context.getColor(R.color.widget_accent) : context.getColor(R.color.widget_text));
     }
 
-    static void stylePeriodChip(RemoteViews v, int id, boolean on) {
+    static void stylePeriodChip(Context context, RemoteViews v, int id, boolean on) {
         v.setInt(id, "setBackgroundResource", on ? R.drawable.widget_chip_on : R.drawable.widget_chip);
-        v.setTextColor(id, on ? 0xFF07111F : C_TEXT);
+        v.setTextColor(id, on ? context.getColor(R.color.widget_on_accent)
+                : context.getColor(R.color.widget_text));
     }
 
     /** 1380 -> «1 380»: тысячи читаются как в дневнике. */
@@ -1052,26 +1461,40 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
     }
 
     /** «день» / «неделя» / «месяц» — подписи в сводке и TalkBack. */
-    static String periodNoun(String period) {
-        if ("week".equals(period)) return "неделя";
-        if ("month".equals(period)) return "месяц";
-        return "день";
+    static String periodNoun(Context context, String period) {
+        if ("week".equals(period)) return context.getString(R.string.nut_period_noun_week);
+        if ("month".equals(period)) return context.getString(R.string.nut_period_noun_month);
+        return context.getString(R.string.nut_period_noun_day);
     }
 
     /** «за день» / «за неделю» / «за месяц». */
-    static String periodWord(String period) {
-        if ("week".equals(period)) return "за неделю";
-        if ("month".equals(period)) return "за месяц";
-        return "за день";
+    static String periodWord(Context context, String period) {
+        if ("week".equals(period)) return context.getString(R.string.nut_period_week);
+        if ("month".equals(period)) return context.getString(R.string.nut_period_month);
+        return context.getString(R.string.nut_period_day);
+    }
+
+    /** «За день/неделю/месяц записей нет» — без подсказки «добавьте еду». */
+    static String noEntriesLabel(Context context, String period) {
+        if ("week".equals(period)) return context.getString(R.string.nut_no_entries_week);
+        if ("month".equals(period)) return context.getString(R.string.nut_no_entries_month);
+        return context.getString(R.string.nut_no_entries_day);
+    }
+
+    /** То же с подсказкой «— добавьте еду» для пустой сводки. */
+    private static String noEntriesAddLabel(Context context, String period) {
+        if ("week".equals(period)) return context.getString(R.string.nut_no_entries_add_week);
+        if ("month".equals(period)) return context.getString(R.string.nut_no_entries_add_month);
+        return context.getString(R.string.nut_no_entries_add_day);
     }
 
     /** Подпись периода в шапке: дата дня, диапазон недели или месяц. */
-    static String dateLabel(String period) {
+    static String dateLabel(Context context, String period) {
         try {
-            Locale ru = Locale.forLanguageTag("ru");
+            Locale locale = context.getResources().getConfiguration().getLocales().get(0);
             Calendar c = Calendar.getInstance();
             if ("month".equals(period)) {
-                return new SimpleDateFormat("LLLL yyyy", ru).format(c.getTime());
+                return new SimpleDateFormat("LLLL yyyy", locale).format(c.getTime());
             }
             if ("week".equals(period)) {
                 int back = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7; // Пн=0 … Вс=6
@@ -1079,11 +1502,11 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
                 start.add(Calendar.DAY_OF_MONTH, -back);
                 Calendar end = (Calendar) start.clone();
                 end.add(Calendar.DAY_OF_MONTH, 6);
-                String from = new SimpleDateFormat("d", ru).format(start.getTime());
-                String to = new SimpleDateFormat("d MMM", ru).format(end.getTime());
-                return "нед. " + from + "–" + to;
+                String from = new SimpleDateFormat("d", locale).format(start.getTime());
+                String to = new SimpleDateFormat("d MMM", locale).format(end.getTime());
+                return context.getString(R.string.nut_week_short_prefix) + from + "–" + to;
             }
-            return new SimpleDateFormat("EEE, d MMM", ru).format(new Date());
+            return new SimpleDateFormat("EEE, d MMM", locale).format(new Date());
         } catch (Exception e) {
             return "";
         }
@@ -1106,12 +1529,12 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
     static String mealForNow() {
         try {
             int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
-            if (h >= 5 && h < 11) return "Завтрак";
-            if (h < 16) return "Обед";
-            if (h < 22) return "Ужин";
-            return "Перекус";
+            if (h >= 5 && h < 11) return MEAL_ORDER[0];
+            if (h >= 11 && h < 16) return MEAL_ORDER[2];
+            if (h >= 16 && h < 22) return MEAL_ORDER[4];
+            return MEAL_ORDER[5];
         } catch (Exception e) {
-            return "Перекус";
+            return MEAL_ORDER[5];
         }
     }
 
@@ -1157,12 +1580,16 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
      * снапшота: если между отрисовкой и тапом снапшот пересобрался (добавили еду,
      * синк), записывалось другое блюдо — не то, что на чипе.
      */
-    static PendingIntent quickAddAction(Context context, int index, JSONObject food, int code) {
+    static PendingIntent quickAddAction(Context context, int widgetId, int index, JSONObject food, int code) {
         Intent i = new Intent(context, NutritionWidgetProvider.class);
         i.setAction(ACTION_QUICK);
         i.putExtra(EXTRA_INDEX, index);
         if (food != null) i.putExtra(EXTRA_QUICK_ITEM, food.toString());
-        return PendingIntent.getBroadcast(context, code, i,
+        // У каждого экземпляра виджета свои data и requestCode: иначе чипы
+        // двух виджетов на столе перетирали бы друг друга.
+        i.setData(Uri.parse("he://nut-quick/" + widgetId + "/" + index + "/" + code));
+        int req = 300000 + (Math.abs(widgetId) % 500) * 100 + (Math.max(0, code) % 100);
+        return PendingIntent.getBroadcast(context, req, i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 

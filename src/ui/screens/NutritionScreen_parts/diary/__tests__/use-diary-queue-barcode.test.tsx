@@ -111,4 +111,56 @@ describe('useDiaryQueue: штрихкод из выдачи', () => {
     expect(saved.barcode).toBe('4600680251387');
     expect(saved.foodId).toBe('4600680251387');
   });
+
+  it('источник из поиска (_foodSource/source) доезжает до очереди и дневника, без него — db', () => {
+    const { result, saveDiary } = setup();
+
+    act(() =>
+      result.current.addFoodFromDB(
+        {
+          id: 'retail:1',
+          name: 'Творог ВкусВилл',
+          kcal: 100,
+          protein: 16,
+          fat: 5,
+          carbs: 3,
+          _foodSource: 'ru_retail',
+        } as any,
+        150,
+      ),
+    );
+    expect(result.current.parsedItems[0].source).toBe('ru_retail');
+
+    act(() =>
+      result.current.addFoodFromDB(
+        {
+          id: 'db-1',
+          name: 'Овсянка',
+          kcal: 350,
+          protein: 12,
+          fat: 6,
+          carbs: 60,
+        },
+        100,
+      ),
+    );
+    expect(result.current.parsedItems[1].source).toBe('db');
+
+    act(() =>
+      result.current.handleDirectAdd(
+        {
+          id: 'card:1',
+          name: 'Карточка',
+          kcal: 121,
+          protein: 16,
+          fat: 5,
+          carbs: 3,
+          source: 'card_text',
+        } as any,
+        100,
+      ),
+    );
+    const saved = saveDiary.mock.calls[0][0][DATE].meals[MEAL][0];
+    expect(saved.source).toBe('card_text');
+  });
 });

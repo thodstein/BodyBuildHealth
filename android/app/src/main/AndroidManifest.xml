@@ -54,7 +54,37 @@
 
         </activity>
 
+        <!-- Share-target «Поделиться в Health Engine»: текст или скриншот карточки
+             товара (Ozon/WB/сеть) сохраняется в WidgetStore и открывает импорт
+             карточки в дневнике питания (без скрейпинга маркетплейсов). -->
+        <activity
+            android:name=".FoodCardShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:label="@string/widget_nutrition_label"
+            android:theme="@style/WidgetQuickAddTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
 
+        <!-- Настройка экземпляра виджета «Питание» (android:configure):
+             период по умолчанию, умные чипы, блок воды. -->
+        <activity
+            android:name=".widgets.WidgetNutritionConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:label="@string/widget_nutrition_config_title"
+            android:theme="@style/WidgetQuickAddTheme">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <!-- Быстрый редактор задачи/заметки с рабочего стола: диалог поверх
              лаунчера, без запуска основного WebView-интерфейса. -->
@@ -97,6 +127,20 @@
             android:launchMode="singleTop"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- Quick Settings Tile «Питание»: ккал дня в шторке, тап — лист «Добавить» -->
+        <service
+            android:name=".NutritionTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_icon_default"
+            android:label="@string/tile_nutrition_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="false" />
+        </service>
 
         <!-- TOP: Quick Settings Tile «Вода +250» (шторка, без открытия приложения) -->
         <service

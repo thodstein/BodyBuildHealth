@@ -127,14 +127,36 @@ export const SOURCE_LABEL_RU: Record<string, string> = {
   label_photo: '🏷 этикетка',
   ocr: '🔤 OCR-текст',
   vision: '📷 фото',
+  ai_estimate: '🤖 AI-оценка',
   manual: '✍ вручную',
   plan: '📋 план',
+  // Каталог 2.0 и быстрые шаблоны: источник виден в бейдже записи.
+  card_text: '🏪 карточка',
+  ozon_card: '🏪 Ozon',
+  wb_card: '🏪 WB',
+  community: '👥 сообщество',
+  template: '⚡ шаблон',
+  label: '🏷 этикетка',
+  manufacturer: '🏭 производитель',
+  vkusvill: '🏪 ВкусВилл',
+  // Слои поиска из AddFoodPanel: их источник тоже доезжает до дневника.
+  custom: '👤 свои',
+  ru_retail: '🏪 сети РФ',
+  ru_cafe: '🍔 кафе РФ',
+  ru_deli: '🥓 дели',
+  ru_fiber: '🌿 клетчатка',
+  usda: '🌍 USDA',
+  shard: '📦 каталог',
+  shared: '👥 сообщество',
+  retail: '🏪 сети РФ',
 };
 
-/** Подпись источника для бейджа; неизвестный источник не показываем (шум). */
+/** Подпись источника для бейджа; неизвестный источник не теряем — показываем как есть. */
 export function diarySourceLabel(source: unknown): string | undefined {
   if (typeof source !== 'string') return undefined;
-  return SOURCE_LABEL_RU[source.trim()];
+  const key = source.trim();
+  if (!key) return undefined;
+  return SOURCE_LABEL_RU[key] ?? `📦 ${key}`;
 }
 
 /** Подпись состояния для бейджа; неизвестное состояние не показываем. */

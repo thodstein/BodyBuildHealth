@@ -114,7 +114,54 @@ describe('lookupBarcode: порядок источников', () => {
     expect(result.hit?.incomplete).toBe(true);
   });
 
-  it('OFF молчит — ищем в общей базе, затем в каталоге сети', async () => {
+  it('OFF молчит — общая база (включая новый каталог) находится до сетей', async () => {
+    searchSharedBarcode.mockResolvedValue({
+      id: 'p:4607016245515',
+      barcode: '4607016245515',
+      name: 'Творог из общей базы',
+      kcal: 121,
+      protein: 16,
+      fat: 5,
+      carbs: 3,
+      servingSize: '100 г',
+      cachedAt: Date.now(),
+    });
+    const steps: string[] = [];
+    const result = await lookupBarcode('4607016245515', { onStep: (s) => steps.push(s) });
+    expect(searchSharedBarcode).toHaveBeenCalledWith('4607016245515');
+    expect(result.hit?.source).toBe('shared');
+    expect(result.hit?.incomplete).toBe(false);
+    expect(result.hit?.product.name).toBe('Творог из общей базы');
+    // Клетчатку общая база может не знать — не подставляем ложный 0.
+    expect(result.hit?.product.fiber).toBeUndefined();
+    expect(saveToCache).toHaveBeenCalledTimes(1);
+    expect(searchRetailProductByBarcode).not.toHaveBeenCalled();
+    expect(steps).toEqual([
+      'Проверяем свои продукты…',
+      'Проверяем кэш и Open Food Facts…',
+      'Ищем в общей базе сканирований…',
+    ]);
+  });
+
+  it('найденное в общей базе без КБЖУ возвращается с incomplete и не уходит в сети', async () => {
+    searchSharedBarcode.mockResolvedValue({
+      id: '4607016245515',
+      barcode: '4607016245515',
+      name: 'Вода питьевая',
+      kcal: 0,
+      protein: 0,
+      fat: 0,
+      carbs: 0,
+      servingSize: '100 г',
+      cachedAt: Date.now(),
+    });
+    const result = await lookupBarcode('4607016245515');
+    expect(result.hit?.source).toBe('shared');
+    expect(result.hit?.incomplete).toBe(true);
+    expect(searchRetailProductByBarcode).not.toHaveBeenCalled();
+  });
+
+  it('OFF и общая база молчат — ищем в каталоге сети', async () => {
     searchSharedBarcode.mockResolvedValue(null);
     searchRetailProductByBarcode.mockResolvedValue({
       name: 'Рис отварной',

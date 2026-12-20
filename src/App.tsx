@@ -869,18 +869,31 @@ export default function App() {
           }, 700);
           return;
         }
-        if (target === 'nutrition_scan' || target === 'nutrition_photo') {
-          // Скан штрихкода и фото этикетки живут в WebView-движках: ведём в
-          // «Питание» и просим экран сразу открыть нужный сценарий. Флаг в
-          // sessionStorage переживает поздний монтаж ленивого экрана.
+        if (
+          target === 'nutrition_scan' ||
+          target === 'nutrition_photo' ||
+          target === 'nutrition_add' ||
+          target === 'nutrition_card_import'
+        ) {
+          // Скан штрихкода, фото этикетки, «Добавить еду» и импорт карточки из
+          // системного «Поделиться» живут в WebView-движках: ведём в «Питание» и
+          // просим экран сразу открыть нужный сценарий. Флаг в sessionStorage
+          // переживает поздний монтаж ленивого экрана.
+          let nutOpen = 'scan';
+          if (target === 'nutrition_photo') nutOpen = 'photo';
+          else if (target === 'nutrition_add' || target === 'nutrition_card_import') nutOpen = 'add';
           try {
-            sessionStorage.setItem('he:nut-open', target === 'nutrition_photo' ? 'photo' : 'scan');
+            sessionStorage.setItem('he:nut-open', nutOpen);
+            if (target === 'nutrition_card_import') sessionStorage.setItem('he:card-share-pending', '1');
           } catch {
             /* приватный режим */
           }
           handleNavigate('nutrition');
           window.setTimeout(() => {
-            if (alive) window.dispatchEvent(new Event('he-nutrition-open'));
+            if (!alive) return;
+            window.dispatchEvent(new Event('he-nutrition-open'));
+            // Карточку забирает AddFoodPanel (монтаж «Добавить» или уже открытый экран).
+            if (target === 'nutrition_card_import') window.dispatchEvent(new Event('he-food-card-share'));
           }, 400);
           return;
         }
