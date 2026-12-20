@@ -9,6 +9,7 @@
  * Цепочки строятся из спеки техники по образцу buildWarmup (render-only).
  */
 import type { BBExercise } from '../../../engines/bb/bb-types';
+import { weightNumber, type ProfileUnits } from '../../../core/profile-units';
 
 /** Минимальная структурная форма упражнения для отображения (UI-only). */
 export type ExLike = {
@@ -103,7 +104,11 @@ export interface ChainResult {
  * Цепочка подходов для техники последнего сета (render-only, не в учёте).
  * Веса дропа: ×0.8 / ×0.64 от рабочего (паритет applyIntensityTechniqueToExercise).
  */
-export function techniqueChainParts(ex: ExLike, editedWeight?: number): ChainResult | null {
+export function techniqueChainParts(
+  ex: ExLike,
+  editedWeight?: number,
+  units: ProfileUnits = 'metric',
+): ChainResult | null {
   const t = lastSetTechnique(ex);
   if (!t) return null;
   const ws = ex.workSets || [];
@@ -111,43 +116,48 @@ export function techniqueChainParts(ex: ExLike, editedWeight?: number): ChainRes
   if (!last) return null;
   const w = editedWeight && editedWeight > 0 ? editedWeight : last.weight || 0;
   const reps = last.reps || 8;
+  // Метрика считает и округляет от сырых кг (прежний вывод); империал — от сырых кг в lb.
+  const wStr = (value: number): string => (units === 'imperial' ? weightNumber(value, units) : String(round(value)));
 
   switch (t) {
     case 'drop_set':
     case 'dropset':
       return {
         label: 'Дроп-сет (-20%×2)',
-        parts: [`${reps}×${round(w)}`, `6×${round(w * 0.8)}`, `4×${round(w * 0.64)}`],
+        parts: [`${reps}×${wStr(w)}`, `6×${wStr(w * 0.8)}`, `4×${wStr(w * 0.64)}`],
       };
     case 'rest_pause':
       return {
         label: 'Отдых-пауза',
-        parts: [`${reps}×${round(w)}`, '15с', `3-4×${round(w)}`, '15с', `3-4×${round(w)}`],
+        parts: [`${reps}×${wStr(w)}`, '15с', `3-4×${wStr(w)}`, '15с', `3-4×${wStr(w)}`],
       };
     case 'myo_reps':
     case 'myo_rep':
       return {
         label: 'Myo-повторы',
-        parts: [`${reps}×${round(w)} (активация)`, `4×4×${round(w)} (5с пауза)`],
+        parts: [`${reps}×${wStr(w)} (активация)`, `4×4×${wStr(w)} (5с пауза)`],
       };
     case 'twenty_ones':
       return { label: '21s (7-7-7)', parts: ['21 повт: 7 нижних + 7 верхних + 7 полных'] };
     case 'negative':
       return {
         label: 'Негативы (3-4с)',
-        parts: [`${reps}×${round(w)}`, 'темп 4-2-1-0, последние 1-2 повтора с контролем'],
+        parts: [`${reps}×${wStr(w)}`, 'темп 4-2-1-0, последние 1-2 повтора с контролем'],
       };
     case 'pause_rep':
-      return { label: 'Пауза-повтор (2-3с)', parts: [`${reps}×${round(w)}`, 'пауза 2-3с в нижней точке (убирает инерцию)'] };
+      return {
+        label: 'Пауза-повтор (2-3с)',
+        parts: [`${reps}×${wStr(w)}`, 'пауза 2-3с в нижней точке (убирает инерцию)'],
+      };
     case 'mechanical_drop':
       return {
         label: 'Механический дроп',
-        parts: [`${reps}×${round(w)}`, `6×${round(w)} (смена угла/хвата)`],
+        parts: [`${reps}×${wStr(w)}`, `6×${wStr(w)} (смена угла/хвата)`],
       };
     case 'rest_pause_cluster':
       return {
         label: 'Кластерный rest-pause',
-        parts: [`${reps}×${round(w)}`, '2+2+2×87% (10-15с между кластерами)'],
+        parts: [`${reps}×${wStr(w)}`, '2+2+2×87% (10-15с между кластерами)'],
       };
     default:
       return null;
@@ -164,7 +174,7 @@ export function workSetsBreakdown(ex: ExLike, edit?: { sets?: number; reps?: num
     const rir = ws[0]?.rir ?? ex.rir ?? 2;
     return Array.from({ length: sets }, () => `${round(w)}×${reps} @RIR${rir}`);
   }
-  return ws.map(s => `${round(s.weight || 0)}×${s.reps} @RIR${s.rir ?? ex.rir ?? 2}`);
+  return ws.map((s) => `${round(s.weight || 0)}×${s.reps} @RIR${s.rir ?? ex.rir ?? 2}`);
 }
 
 /**

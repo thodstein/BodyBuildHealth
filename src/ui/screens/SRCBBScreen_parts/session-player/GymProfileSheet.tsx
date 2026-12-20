@@ -14,12 +14,47 @@ import {
   setActiveGymProfile,
   type GymProfile,
 } from '../../../../engines/gym-profile.engine';
+import { getProfileUnits, kgToLb, lbToKg, weightUnitLabel, type ProfileUnits } from '../../../../core/profile-units';
 
 export interface GymProfileSheetProps {
   open: boolean;
   onClose: () => void;
   onProfileChanged?: (profile: GymProfile) => void;
 }
+
+const DEFAULT_PLATE_KG = [25, 20, 15, 10, 5, 2.5, 1.25];
+const EXAMPLE_PLATE_KG = [25, 20, 10, 5, 2.5];
+
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+/**
+ * Оборудование профиля (шаг 0.25 кг, блины 1.25 кг) конвертируем с 2 знаками:
+ * однознаковый weightToDisplay превратил бы 1.25 кг → 2.8 lb → 1.3 кг.
+ * Канон хранения/движков остаётся в кг; метрика показывает сырые кг.
+ */
+const equipmentKgText = (kg: number, units: ProfileUnits): string => {
+  if (!Number.isFinite(kg)) return String(kg);
+  return units === 'imperial' ? String(round2(kgToLb(kg))) : String(kg);
+};
+
+const equipmentTextKg = (raw: string, units: ProfileUnits): number | null => {
+  const normalized = raw.trim().replace(',', '.');
+  if (!normalized) return null;
+  const n = Number(normalized);
+  if (!Number.isFinite(n)) return null;
+  return units === 'imperial' ? round2(lbToKg(n)) : n;
+};
+
+const platesTextFromKg = (platesKg: number[], units: ProfileUnits): string =>
+  platesKg.map((kg) => equipmentKgText(kg, units)).join(', ');
+
+const parsePlatesText = (raw: string, units: ProfileUnits): number[] => {
+  const nums = raw
+    .split(/[;,\s]+/)
+    .map((s) => equipmentTextKg(s, units))
+    .filter((n): n is number => n !== null && n > 0 && n <= 500);
+  return [...new Set(nums)].sort((a, b) => b - a).slice(0, 20);
+};
 
 const INPUT: React.CSSProperties = {
   width: '100%',
@@ -62,11 +97,24 @@ const GHOST: React.CSSProperties = {
 };
 
 export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose, onProfileChanged }) => {
+  const units = getProfileUnits();
+  const unitLabel = weightUnitLabel(units);
   const [profiles, setProfiles] = useState<GymProfile[]>(() => loadGymProfiles());
   const [activeId, setActiveId] = useState<string>(() => activeGymProfile().id);
   const [draft, setDraft] = useState<GymProfile>(() => activeGymProfile());
-  const [platesText, setPlatesText] = useState('');
+  const [barText, setBarText] = useState<string>(() => equipmentKgText(draft.barWeightKg, units));
+  const [dbStepText, setDbStepText] = useState<string>(() => equipmentKgText(draft.dumbbellStepKg, units));
+  const [machineStepText, setMachineStepText] = useState<string>(() => equipmentKgText(draft.machineStepKg, units));
+  const [platesText, setPlatesText] = useState<string>(() => platesTextFromKg(draft.platesKg, units));
   const [error, setError] = useState('');
+
+  const applyDraft = (p: GymProfile) => {
+    setDraft(p);
+    setBarText(equipmentKgText(p.barWeightKg, units));
+    setDbStepText(equipmentKgText(p.dumbbellStepKg, units));
+    setMachineStepText(equipmentKgText(p.machineStepKg, units));
+    setPlatesText(platesTextFromKg(p.platesKg, units));
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -75,9 +123,12 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
     setProfiles(list);
     setActiveId(act.id);
     setDraft(act);
-    setPlatesText(act.platesKg.join(', '));
+    setBarText(equipmentKgText(act.barWeightKg, units));
+    setDbStepText(equipmentKgText(act.dumbbellStepKg, units));
+    setMachineStepText(equipmentKgText(act.machineStepKg, units));
+    setPlatesText(platesTextFromKg(act.platesKg, units));
     setError('');
-  }, [open]);
+  }, [open, units]);
 
   const selected = useMemo(
     () => profiles.find((p) => p.id === activeId) || profiles[0] || draft,
@@ -88,28 +139,32 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
     const p = profiles.find((x) => x.id === id);
     if (!p) return;
     setActiveId(id);
-    setDraft(p);
-    setPlatesText(p.platesKg.join(', '));
+    applyDraft(p);
     setActiveGymProfile(id);
     setError('');
     onProfileChanged?.(p);
   };
 
-  const parsePlates = (raw: string): number[] => {
-    const nums = raw
-      .split(/[;,\s]+/)
-      .map((s) => Number(s.replace(',', '.')))
-      .filter((n) => Number.isFinite(n) && n > 0 && n <= 500);
-    return [...new Set(nums)].sort((a, b) => b - a).slice(0, 20);
-  };
-
   const onSave = () => {
-    const plates = parsePlates(platesText);
+    const plates = parsePlatesText(platesText, units);
     if (plates.length === 0) {
-      setError('Укажите хотя бы один блин (через запятую), например: 25, 20, 10, 5, 2.5');
+      setError(`Укажите хотя бы один блин (через запятую), например: ${platesTextFromKg(EXAMPLE_PLATE_KG, units)}`);
       return;
     }
-    const clean = normalizeGymProfile({ ...draft, platesKg: plates, id: draft.id || activeId }, activeId);
+    const barWeightKg = equipmentTextKg(barText, units) ?? draft.barWeightKg;
+    const dumbbellStepKg = equipmentTextKg(dbStepText, units) ?? draft.dumbbellStepKg;
+    const machineStepKg = equipmentTextKg(machineStepText, units) ?? draft.machineStepKg;
+    const clean = normalizeGymProfile(
+      {
+        ...draft,
+        barWeightKg,
+        dumbbellStepKg,
+        machineStepKg,
+        platesKg: plates,
+        id: draft.id || activeId,
+      },
+      activeId,
+    );
     if (!clean) {
       setError('Название зала не может быть пустым');
       return;
@@ -118,8 +173,7 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
     setProfiles(next);
     setActiveGymProfile(clean.id);
     setActiveId(clean.id);
-    setDraft(clean);
-    setPlatesText(clean.platesKg.join(', '));
+    applyDraft(clean);
     setError('');
     onProfileChanged?.(clean);
   };
@@ -140,8 +194,7 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
     setProfiles(next);
     setActiveId(created.id);
     setActiveGymProfile(created.id);
-    setDraft(created);
-    setPlatesText(created.platesKg.join(', '));
+    applyDraft(created);
     onProfileChanged?.(created);
   };
 
@@ -151,13 +204,14 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
     setProfiles(next);
     const act = activeGymProfile(next);
     setActiveId(act.id);
-    setDraft(act);
-    setPlatesText(act.platesKg.join(', '));
+    applyDraft(act);
     setActiveGymProfile(act.id);
     onProfileChanged?.(act);
   };
 
   if (!open) return null;
+
+  const platesPlaceholder = platesTextFromKg(DEFAULT_PLATE_KG, units);
 
   const sheet = (
     <div
@@ -274,56 +328,62 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <div>
               <label style={LABEL} htmlFor="gym-profile-bar">
-                Вес грифа, кг
+                Вес грифа, {unitLabel}
               </label>
               <input
                 id="gym-profile-bar"
                 style={INPUT}
-                type="number"
+                type="text"
                 inputMode="decimal"
-                min={0}
-                max={100}
-                step={0.5}
-                value={draft.barWeightKg}
-                onChange={(e) => setDraft((p) => ({ ...p, barWeightKg: Number(e.target.value) || 0 }))}
+                value={barText}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setBarText(raw);
+                  const kg = equipmentTextKg(raw, units);
+                  if (kg !== null) setDraft((p) => ({ ...p, barWeightKg: kg }));
+                }}
               />
             </div>
             <div>
               <label style={LABEL} htmlFor="gym-profile-db">
-                Шаг гантелей, кг
+                Шаг гантелей, {unitLabel}
               </label>
               <input
                 id="gym-profile-db"
                 style={INPUT}
-                type="number"
+                type="text"
                 inputMode="decimal"
-                min={0.25}
-                max={25}
-                step={0.25}
-                value={draft.dumbbellStepKg}
-                onChange={(e) => setDraft((p) => ({ ...p, dumbbellStepKg: Number(e.target.value) || 2.5 }))}
+                value={dbStepText}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setDbStepText(raw);
+                  const kg = equipmentTextKg(raw, units);
+                  if (kg !== null) setDraft((p) => ({ ...p, dumbbellStepKg: kg }));
+                }}
               />
             </div>
           </div>
           <div>
             <label style={LABEL} htmlFor="gym-profile-machine">
-              Шаг тренажёров/блоков, кг
+              Шаг тренажёров/блоков, {unitLabel}
             </label>
             <input
               id="gym-profile-machine"
               style={INPUT}
-              type="number"
+              type="text"
               inputMode="decimal"
-              min={0.25}
-              max={50}
-              step={0.25}
-              value={draft.machineStepKg}
-              onChange={(e) => setDraft((p) => ({ ...p, machineStepKg: Number(e.target.value) || 5 }))}
+              value={machineStepText}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setMachineStepText(raw);
+                const kg = equipmentTextKg(raw, units);
+                if (kg !== null) setDraft((p) => ({ ...p, machineStepKg: kg }));
+              }}
             />
           </div>
           <div>
             <label style={LABEL} htmlFor="gym-profile-plates">
-              Блины (кг на сторону, через запятую)
+              Блины ({unitLabel} на сторону, через запятую)
             </label>
             <input
               id="gym-profile-plates"
@@ -331,7 +391,7 @@ export const GymProfileSheet: React.FC<GymProfileSheetProps> = ({ open, onClose,
               type="text"
               inputMode="decimal"
               value={platesText}
-              placeholder="25, 20, 15, 10, 5, 2.5, 1.25"
+              placeholder={platesPlaceholder}
               onChange={(e) => setPlatesText(e.target.value)}
             />
           </div>

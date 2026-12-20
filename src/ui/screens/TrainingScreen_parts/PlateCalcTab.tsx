@@ -60,6 +60,10 @@ const BAR_PRESETS_BOTH: Record<string, { kg: number; lb: number }> = {
 const KG_TO_LB = 2.20462262;
 function kgToLb(kg: number) { return Math.round(kg * KG_TO_LB * 10) / 10; }
 function lbToKg(lb: number) { return Math.round(lb / KG_TO_LB * 10) / 10; }
+/** Канонические кг (initialWeight / вес упражнения) → отображаемые единицы. */
+function kgToDisplay(kg: number, unit: Unit) {
+  return unit === 'imperial' ? kgToLb(kg) : kg;
+}
 
 const unitOpts = [
   { id: 'metric', label: 'Метрические (кг)', desc: 'кг · блины 25/20/15/10/5/2.5/1.25 кг' },
@@ -123,8 +127,16 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
   }, [targetWeight]);
   const [savedPresets, setSavedPresets] = useState<Array<{ id: number; name: string; unit: string; barWeight: number; targetWeight: number; plates?: string; collars?: number }>>(() => { try { return JSON.parse(localStorage.getItem('he_plate_presets') || '[]'); } catch { return []; } });
 
+  // Канонические кг (initialWeight / exerciseOptions[].weight) читаем в актуальной
+  // системе единиц через ref: переключение unit не должно перезапускать эффекты
+  // и сбрасывать отредактированный targetWeight (его конвертирует onChange селекта).
+  const unitRef = React.useRef<Unit>(unit);
   useEffect(() => {
-    if (initialWeight && initialWeight > 0) setTargetWeight(initialWeight);
+    unitRef.current = unit;
+  }, [unit]);
+
+  useEffect(() => {
+    if (initialWeight && initialWeight > 0) setTargetWeight(kgToDisplay(initialWeight, unitRef.current));
   }, [initialWeight]);
 
   // Синхронизация селектора упражнений (проведение тренировки)
@@ -134,9 +146,11 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
   }, [exerciseOptions]);
 
   const selectedOpt = exerciseOptions?.find(o => o.id === selectedExercise);
+  const selectedOptId = selectedOpt?.id;
+  const selectedOptWeight = selectedOpt?.weight;
   useEffect(() => {
-    if (selectedOpt && selectedOpt.weight && selectedOpt.weight > 0) setTargetWeight(selectedOpt.weight);
-  }, [selectedOpt]);
+    if (selectedOptWeight && selectedOptWeight > 0) setTargetWeight(kgToDisplay(selectedOptWeight, unitRef.current));
+  }, [selectedOptId, selectedOptWeight]);
 
   const availablePlates = useMemo(
     () => customPlates.trim() ? customPlates.split(/[\s,]+/).map(Number).filter(n => n > 0) : (unit === 'metric' ? METRIC_PLATES : IMPERIAL_PLATES),
@@ -191,9 +205,11 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
   const handleApply = useCallback(() => {
     if (!onApply) return;
     setApplied(true);
-    onApply(plates.actualWeight, exerciseOptions ? selectedExercise : undefined);
+    // onApply ждёт канонические кг (как и SessionPlayer/VolumeHub), а plates считает в единицах display.
+    const actualKg = unit === 'imperial' ? lbToKg(plates.actualWeight) : plates.actualWeight;
+    onApply(actualKg, exerciseOptions ? selectedExercise : undefined);
     setTimeout(() => setApplied(false), 1800);
-  }, [onApply, plates.actualWeight, exerciseOptions, selectedExercise]);
+  }, [onApply, plates.actualWeight, exerciseOptions, selectedExercise, unit]);
 
   return (
     <div className="train-plates" style={{ maxWidth: 720, margin: '0 auto', padding: 12, color: '#fff' }}>
@@ -210,9 +226,9 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
       <div style={{ ...SMALL, color: '#fff', marginBottom: 10 }}>
         Расчёт набора блинов {isDumbbellSelected ? 'на гантель (2× по одной)' : 'на гриф'} под рабочий вес. Все системы единиц, 8 типов грифов,
         1ПМ-пресеты, SVG-визуализация, разминка, порядок навешивания, экспорт.
-        {initialWeight && <span style={{ color: ACCENT }}> · Вес из плана: {initialWeight} {unitLabel}{isDumbbellSelected ? ' ×2 гантели' : ''}</span>}
+        {initialWeight && <span style={{ color: ACCENT }}> · Вес из плана: {kgToDisplay(initialWeight, unit)} {unitLabel}{isDumbbellSelected ? ' ×2 гантели' : ''}</span>}
         {selectedOpt && <span style={{ color: ACCENT }}> · Упражнение: {selectedOpt.label}</span>}
-        {isDumbbellSelected && <span style={{ color: '#f59e0b', marginLeft: 6, fontWeight: 700 }}>· гантели: рукоять 2 кг, расчёт на одну гантель ({effectiveBarWeight} кг)</span>}
+        {isDumbbellSelected && <span style={{ color: '#f59e0b', marginLeft: 6, fontWeight: 700 }}>{`· гантели: рукоять ${effectiveBarWeight} ${unitLabel}, расчёт на одну гантель (${effectiveBarWeight} ${unitLabel})`}</span>}
       </div>
 
       {/* Ж2: локации */}
@@ -257,7 +273,7 @@ export const PlateCalcTab: React.FC<PlateCalcTabProps> = ({ initialWeight, onApp
             <PopupSelect
               label="Упражнение текущей сессии"
               value={selectedExercise}
-              options={exerciseOptions.map(o => ({ id: o.id, label: o.label, desc: o.weight && o.weight > 0 ? `рабочий вес ${o.weight} ${unitLabel}` : 'вес тела/без веса' }))}
+              options={exerciseOptions.map(o => ({ id: o.id, label: o.label, desc: o.weight && o.weight > 0 ? `рабочий вес ${kgToDisplay(o.weight, unit)} ${unitLabel}` : 'вес тела/без веса' }))}
               onChange={v => setSelectedExercise(v as string)}
             />
           </div>

@@ -66,4 +66,20 @@ describe('gym-profile.engine: профили зала', () => {
     expect(odd.remainderKg).toBe(1);
     expect(formatPlateBreakdown(exact)).toContain('25 + 15');
   });
+
+  it('formatPlateBreakdown: метрика прежняя, империал пересчитывает гриф и блины в lb', () => {
+    const p = activeGymProfile([
+      {
+        id: 'g',
+        name: 'Зал',
+        barWeightKg: 20,
+        platesKg: [25, 20, 15, 10, 5, 2.5, 1.25],
+        dumbbellStepKg: 2.5,
+        machineStepKg: 5,
+      },
+    ]);
+    const exact = plateBreakdown(100, { ...p, platesKg: [25, 20, 15, 10, 5, 2.5, 1.25] });
+    expect(formatPlateBreakdown(exact)).toBe('гриф 20 + 25 + 15 кг/сторона');
+    expect(formatPlateBreakdown(exact, 'imperial')).toBe('гриф 44.1 lb + 55.1 + 33.1 lb/сторона');
+  });
 });

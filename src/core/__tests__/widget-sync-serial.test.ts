@@ -653,42 +653,51 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
   });
 
   it('старт/финиш из очереди сохраняют реальное время, а не 0 минут', async () => {
-    const startTs = Date.now() - 2 * 60 * 60_000;
-    let workout: Record<string, unknown>[] = [{ type: 'workout_start', ts: startTs }];
-    const { sync } = await nativeModules({
-      drainQueue: async () => ({ items: '[]', count: 0 }),
-      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
-      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
-    });
+    // Замораживаем только Date на локальном полудне: между 00:00 и 02:00
+    // startTs = Date.now() - 2ч попадает во вчерашний день, и startWidgetSession
+    // намеренно откатывается на «сейчас» для устаревшей метки.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0));
+    try {
+      const startTs = Date.now() - 2 * 60 * 60_000;
+      let workout: Record<string, unknown>[] = [{ type: 'workout_start', ts: startTs }];
+      const { sync } = await nativeModules({
+        drainQueue: async () => ({ items: '[]', count: 0 }),
+        drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+        ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+      });
 
-    await sync.syncAllWidgets();
-    const started = loadActiveSession();
-    expect(started).not.toBeNull();
-    // startTime — от тапа, а не от момента синка.
-    expect(started?.startTime).toBe(
-      `${String(new Date(startTs).getHours()).padStart(2, '0')}:${String(new Date(startTs).getMinutes()).padStart(2, '0')}`,
-    );
+      await sync.syncAllWidgets();
+      const started = loadActiveSession();
+      expect(started).not.toBeNull();
+      // startTime — от тапа, а не от момента синка.
+      expect(started?.startTime).toBe(
+        `${String(new Date(startTs).getHours()).padStart(2, '0')}:${String(new Date(startTs).getMinutes()).padStart(2, '0')}`,
+      );
 
-    workout = [
-      {
-        type: 'set_add',
-        id: 's1',
-        exerciseName: 'Жим лёжа',
-        weight: 80,
-        reps: 8,
-        ts: startTs + 10 * 60_000,
-      },
-    ];
-    await sync.syncAllWidgets();
+      workout = [
+        {
+          type: 'set_add',
+          id: 's1',
+          exerciseName: 'Жим лёжа',
+          weight: 80,
+          reps: 8,
+          ts: startTs + 10 * 60_000,
+        },
+      ];
+      await sync.syncAllWidgets();
 
-    workout = [{ type: 'workout_finish', ts: Date.now() }];
-    await sync.syncAllWidgets();
+      workout = [{ type: 'workout_finish', ts: Date.now() }];
+      await sync.syncAllWidgets();
 
-    const sessions = loadSessions();
-    expect(sessions).toHaveLength(1);
-    // Старт был два часа назад — финиш не должен записать 0 минут.
-    expect(sessions[0].durationMin).toBeGreaterThanOrEqual(115);
-    expect(sessions[0].durationMin).toBeLessThanOrEqual(125);
+      const sessions = loadSessions();
+      expect(sessions).toHaveLength(1);
+      // Старт был два часа назад — финиш не должен записать 0 минут.
+      expect(sessions[0].durationMin).toBeGreaterThanOrEqual(115);
+      expect(sessions[0].durationMin).toBeLessThanOrEqual(125);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('поздний set после финиша дописывается в запись дня, а не создаёт черновик', async () => {

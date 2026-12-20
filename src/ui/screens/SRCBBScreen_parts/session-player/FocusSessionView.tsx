@@ -18,6 +18,8 @@ import { GymProfileSheet } from './GymProfileSheet';
 import { FocusAddExerciseSheet, type FocusAddExerciseInput } from './FocusAddExerciseSheet';
 import { SessionSfrFeedbackRow } from '../SessionSfrFeedbackRow';
 import { formatPlateBreakdown, plateBreakdown, type GymProfile } from '../../../../engines/gym-profile.engine';
+import { getProfileUnits, weightNumber, weightUnitLabel } from '../../../../core/profile-units';
+import { inputWeightCanonical, inputWeightDisplay, localizeKgText } from './player-units';
 import { liveHrLabel, type LiveHrState } from '../../../../engines/live-hr.engine';
 import { suggestNextSet } from '../../../../engines/next-set-coach.engine';
 import type { VBTIntent } from '../../../../engines/pro/vbt.engine';
@@ -291,6 +293,8 @@ function FocusRestCard({
 }
 
 export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
+  const units = getProfileUnits();
+  const wText = (kg: number) => (units === 'imperial' ? weightNumber(kg, units) : fmtNum(kg));
   const focusList = useMemo(
     () => (p.day?.exercises || []).map((ex, ei) => ({ ex, ei })).filter(({ ex }) => !ex.warmupActivator),
     [p.day],
@@ -508,11 +512,12 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
     return null;
   })();
 
-  const signedPlates = display.weight > 0 ? formatPlateBreakdown(plateBreakdown(display.weight, p.gymProfile)) : '';
+  const signedPlates =
+    display.weight > 0 ? formatPlateBreakdown(plateBreakdown(display.weight, p.gymProfile), units) : '';
 
   // ── голосовые команды (APK) ──
   const processVoice = (rawText: string) => {
-    const cmd = parseVoiceWorkoutCommand(rawText);
+    const cmd = parseVoiceWorkoutCommand(rawText, units);
     if (cmd.type === 'rest_delta') {
       p.onRestDelta(cmd.deltaSec);
       setVoiceMessage(`Отдых: ${cmd.deltaSec > 0 ? '+' : '−'}${Math.abs(cmd.deltaSec)} с`);
@@ -532,7 +537,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
     if (cmd.type === 'repeat_set') {
       if (lastActualSource) {
         patch({ weight: lastActualSource.weight, reps: lastActualSource.reps });
-        setVoiceMessage(`Повтор: ${fmtNum(lastActualSource.weight)} кг × ${lastActualSource.reps}`);
+        setVoiceMessage(
+          `Повтор: ${wText(lastActualSource.weight)} ${weightUnitLabel(units)} × ${lastActualSource.reps}`,
+        );
       } else {
         setVoiceMessage('Нет прошлого подхода для повтора');
       }
@@ -540,11 +547,13 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
     }
     if (cmd.type === 'log_set') {
       setVoiceConfirm({ weight: cmd.weight, reps: cmd.reps, ...(cmd.rir !== undefined ? { rir: cmd.rir } : {}) });
-      setVoiceMessage(voiceCommandLabel(cmd));
+      setVoiceMessage(voiceCommandLabel(cmd, units));
       return;
     }
+    const voiceExample =
+      units === 'imperial' ? `запиши ${wText(82.5)} ${weightUnitLabel(units)} на 8` : 'запиши 82.5 на 8';
     setVoiceMessage(
-      'Не понял команду. Скажите: «плюс 30 секунд», «пропустить отдых», «повтори подход» или «запиши 82.5 на 8»',
+      `Не понял команду. Скажите: «плюс 30 секунд», «пропустить отдых», «повтори подход» или «${voiceExample}»`,
     );
   };
 
@@ -609,8 +618,14 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
       reps: cmd.reps,
       ...(cmd.rir !== undefined ? { rir: cmd.rir } : {}),
     });
-    setVoiceMessage(ok ? `Записано: ${fmtNum(cmd.weight)} кг × ${cmd.reps}` : 'Не удалось записать подход');
-    void nativeSpeak(ok ? `Записано ${fmtNum(cmd.weight)} на ${cmd.reps}` : 'Не удалось записать');
+    setVoiceMessage(
+      ok ? `Записано: ${wText(cmd.weight)} ${weightUnitLabel(units)} × ${cmd.reps}` : 'Не удалось записать подход',
+    );
+    const spoken =
+      units === 'imperial'
+        ? `Записано ${wText(cmd.weight)} ${weightUnitLabel(units)} на ${cmd.reps}`
+        : `Записано ${wText(cmd.weight)} на ${cmd.reps}`;
+    void nativeSpeak(ok ? spoken : 'Не удалось записать');
   };
 
   if (!ex) {
@@ -836,7 +851,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 onClick={confirmVoiceLog}
                 style={{ ...PRIMARY, minHeight: 46, fontSize: 13, flex: 1 }}
               >
-                ✓ Записать {fmtNum(voiceConfirm.weight)}×{voiceConfirm.reps}
+                {`✓ Записать ${wText(voiceConfirm.weight)}${units === 'imperial' ? ` ${weightUnitLabel(units)}` : ''}×${voiceConfirm.reps}`}
               </button>
               <button type="button" onClick={() => setVoiceConfirm(null)} style={{ ...PILL, minHeight: 46, flex: 1 }}>
                 Отмена
@@ -865,9 +880,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
         >
           <span style={{ fontSize: 18 }}>🏆</span>
           <span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}>
-            Новый рекорд: {p.livePr.exerciseName} · {fmtNum(p.livePr.weight)}×{p.livePr.reps} · e1RM{' '}
-            {fmtNum(p.livePr.e1rm)} кг
-            {p.livePr.prevE1rm > 0 ? ` (было ${fmtNum(p.livePr.prevE1rm)})` : ''}
+            Новый рекорд: {p.livePr.exerciseName} · {wText(p.livePr.weight)}×{p.livePr.reps} · e1RM{' '}
+            {wText(p.livePr.e1rm)} {weightUnitLabel(units)}
+            {p.livePr.prevE1rm > 0 ? ` (было ${wText(p.livePr.prevE1rm)})` : ''}
           </span>
           {p.onDismissLivePr && (
             <button
@@ -992,7 +1007,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
             </h3>
             <div style={{ marginTop: 3, fontSize: 11, color: MUTED }}>
               {ex.muscleGroup || 'Упражнение'}
-              {ex.notes ? ` · ${ex.notes}` : ''}
+              {ex.notes ? ` · ${localizeKgText(ex.notes, units)}` : ''}
             </div>
           </div>
           {target && (
@@ -1056,11 +1071,12 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
               }}
             >
               <span style={{ fontWeight: 800 }}>
-                Цель: {fmtNum(target.weight)} кг × {target.reps} · RIR {target.rir != null ? target.rir : '—'}
+                Цель: {wText(target.weight)} {weightUnitLabel(units)} × {target.reps} · RIR{' '}
+                {target.rir != null ? target.rir : '—'}
               </span>
               {lastActualSource && (
                 <span style={{ color: '#bfdbfe' }}>
-                  · {lastActualSource.label}: {fmtNum(lastActualSource.weight)}×{lastActualSource.reps}
+                  · {lastActualSource.label}: {wText(lastActualSource.weight)}×{lastActualSource.reps}
                   {lastActual?.rpe
                     ? ` @ RPE ${lastActual.rpe}`
                     : lastActual && !lastActual.rirMissing
@@ -1072,7 +1088,9 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 <span style={{ color: '#bfdbfe' }}>· прошлый RIR {prevSessionHint.rir}</span>
               )}
               {best && best.bestE1RM > 0 && (
-                <span style={{ color: '#93c5fd', fontWeight: 700 }}>· лучший e1RM {fmtNum(best.bestE1RM)} кг</span>
+                <span style={{ color: '#93c5fd', fontWeight: 700 }}>
+                  · лучший e1RM {wText(best.bestE1RM)} {weightUnitLabel(units)}
+                </span>
               )}
             </div>
 
@@ -1084,7 +1102,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 onClick={() => patch({ weight: target.weight, reps: target.reps })}
                 style={{ ...PILL, fontSize: 11 }}
               >
-                По плану {fmtNum(target.weight)}×{target.reps}
+                По плану {wText(target.weight)}×{target.reps}
               </button>
               {lastActualSource && (
                 <button
@@ -1093,7 +1111,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                   onClick={() => patch({ weight: lastActualSource.weight, reps: lastActualSource.reps })}
                   style={{ ...PILL, fontSize: 11 }}
                 >
-                  Как в прошлый раз {fmtNum(lastActualSource.weight)}×{lastActualSource.reps}
+                  Как в прошлый раз {wText(lastActualSource.weight)}×{lastActualSource.reps}
                 </button>
               )}
               <button
@@ -1102,7 +1120,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 onClick={() => patch({ weight: Math.max(0, Math.round((display.weight + stepKg) * 10) / 10) })}
                 style={{ ...PILL, fontSize: 11, color: ACCENT, borderColor: 'rgba(0,230,138,0.28)' }}
               >
-                +{fmtNum(stepKg)} кг
+                +{wText(stepKg)} {weightUnitLabel(units)}
               </button>
             </div>
 
@@ -1119,10 +1137,12 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                 }}
               >
                 <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT }}>
-                  Следующий подход: {fmtNum(suggestion.weight)} кг × {suggestion.reps}
+                  Следующий подход: {wText(suggestion.weight)} {weightUnitLabel(units)} × {suggestion.reps}
                   {suggestion.rir != null ? ` · RIR ${suggestion.rir}` : ' · RIR —'}
                 </div>
-                <div style={{ fontSize: 10, color: MUTED, marginTop: 2, lineHeight: 1.35 }}>{suggestion.reason}</div>
+                <div style={{ fontSize: 10, color: MUTED, marginTop: 2, lineHeight: 1.35 }}>
+                  {localizeKgText(suggestion.reason, units)}
+                </div>
                 {suggestion.actionable &&
                   (Math.abs(suggestion.weight - display.weight) >= 0.01 || suggestion.reps !== display.reps) && (
                     <button
@@ -1138,7 +1158,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                         borderColor: 'rgba(0,230,138,0.3)',
                       }}
                     >
-                      Применить: {fmtNum(suggestion.weight)} кг × {suggestion.reps}
+                      Применить: {wText(suggestion.weight)} {weightUnitLabel(units)} × {suggestion.reps}
                     </button>
                   )}
               </div>
@@ -1164,13 +1184,13 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     marginBottom: 4,
                   }}
                 >
-                  Вес, кг
+                  Вес, {weightUnitLabel(units)}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                   <button
                     type="button"
                     data-act="focus-weight-minus"
-                    aria-label={`Минус ${fmtNum(stepKg)} кг`}
+                    aria-label={`Минус ${wText(stepKg)} ${weightUnitLabel(units)}`}
                     onClick={() => patch({ weight: Math.max(0, Math.round((display.weight - stepKg) * 10) / 10) })}
                     style={{
                       width: 48,
@@ -1188,12 +1208,12 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     −
                   </button>
                   <SetNumberField
-                    value={display.weight}
+                    value={inputWeightDisplay(display.weight, units)}
                     type="text"
                     inputMode="decimal"
                     min={0}
                     ariaLabel="вес"
-                    onCommit={(n) => patch({ weight: Math.max(0, n) })}
+                    onCommit={(n) => patch({ weight: inputWeightCanonical(Math.max(0, n), units) })}
                     style={{
                       flex: 1,
                       minWidth: 0,
@@ -1214,7 +1234,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                   <button
                     type="button"
                     data-act="focus-weight-plus"
-                    aria-label={`Плюс ${fmtNum(stepKg)} кг`}
+                    aria-label={`Плюс ${wText(stepKg)} ${weightUnitLabel(units)}`}
                     onClick={() => patch({ weight: Math.round((display.weight + stepKg) * 10) / 10 })}
                     style={{
                       width: 48,
@@ -1451,8 +1471,8 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                   aria-pressed={active}
                   aria-label={
                     l
-                      ? `Подход ${si + 1} записан: ${l.weight} на ${l.reps}`
-                      : `Подход ${si + 1}: цель ${t.weight} на ${t.reps}`
+                      ? `Подход ${si + 1} записан: ${wText(l.weight)} на ${l.reps}`
+                      : `Подход ${si + 1}: цель ${wText(t.weight)} на ${t.reps}`
                   }
                   onClick={() => setSelectedSetIdx(si)}
                   style={{
@@ -1484,7 +1504,7 @@ export const FocusSessionView: React.FC<FocusSessionViewProps> = (p) => {
                     {t.extra ? ' · +' : ''}
                   </span>
                   <span style={{ display: 'block', fontSize: 9, fontWeight: 600, color: MUTED, marginTop: 1 }}>
-                    {l ? `${fmtNum(l.weight)}×${l.reps}` : `${fmtNum(t.weight)}×${t.reps}`}
+                    {l ? `${wText(l.weight)}×${l.reps}` : `${wText(t.weight)}×${t.reps}`}
                   </span>
                 </button>
               );

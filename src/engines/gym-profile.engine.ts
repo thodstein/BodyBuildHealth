@@ -6,6 +6,7 @@
  * питает степперы веса, калькулятор блинов и рекомендации «следующий подход».
  * Всё хранится локально в localStorage; план и медицинские данные не затрагиваются.
  */
+import { formatWeight, weightNumber, weightUnitLabel, type ProfileUnits } from '../core/profile-units';
 
 export interface GymProfile {
   id: string;
@@ -244,7 +245,16 @@ export function plateBreakdown(targetKg: number, profile: GymProfile | null | un
   return { achievableKg: achievable, remainderKg: remainder, perSide: used, barWeightKg: bar };
 }
 
-export function formatPlateBreakdown(b: PlateBreakdown): string {
+export function formatPlateBreakdown(b: PlateBreakdown, units: ProfileUnits = 'metric'): string {
+  if (units === 'imperial') {
+    if (b.perSide.length === 0) return b.barWeightKg > 0 ? `гриф ${formatWeight(b.barWeightKg, units)}` : 'без блинов';
+    const counts = new Map<number, number>();
+    b.perSide.forEach((n) => counts.set(n, (counts.get(n) || 0) + 1));
+    const parts = [...counts.entries()].map(([plate, count]) =>
+      count > 1 ? `${count}×${weightNumber(plate, units)}` : `${weightNumber(plate, units)}`,
+    );
+    return `${b.barWeightKg > 0 ? `гриф ${formatWeight(b.barWeightKg, units)} + ` : ''}${parts.join(' + ')} ${weightUnitLabel(units)}/сторона`;
+  }
   if (b.perSide.length === 0) return b.barWeightKg > 0 ? `гриф ${b.barWeightKg} кг` : 'без блинов';
   const counts = new Map<number, number>();
   b.perSide.forEach((n) => counts.set(n, (counts.get(n) || 0) + 1));
