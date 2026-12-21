@@ -21,6 +21,7 @@ import type { BoosterTriggerCtx } from '../tz-bridge-boosters';
 import { classifyPed } from '../../data/ped-potency-table';
 import { resolvePedAlias } from '../../data/ped-alias-map';
 import { assessPedRisk } from '../ped-risk-matrix';
+import { resolvePlanDoseDisplay } from './substances';
 
 /**
  * Плоская карта «маркер → число» для `MapperCtx`.
@@ -209,5 +210,7 @@ export function buildMapperCtx(
     pedRisk,
     // Пол ставим только для женщины: мужской ctx остаётся байт-в-байт прежним.
     ...(sex === 'female' ? { sex: 'female' as const } : {}),
+    // Доза омега-3 из плана (вес-доза/кэп) — для единого bleeding-детектора (>3 г/сут).
+    omega3DoseMg: resolvePlanDoseDisplay('omega3', Number(state.profile?.weight) || undefined),
   };
 }

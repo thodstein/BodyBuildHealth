@@ -25,8 +25,8 @@ export function MechanismView({ sys }: { sys: SystemRisk }) {
   const [open, setOpen] = useState(false);
   const hasTzData = sys.mechanisms.some(m => m.mechId !== undefined);
   const tzBadge = hasTzData
-    ? <span style={{ fontSize: 7, fontWeight: 700, color: '#00e68a', background: 'rgba(0,230,138,0.1)', padding: '1px 4px', borderRadius: 4, marginRight: 4 }}>TZ</span>
-    : <span style={{ fontSize: 7, fontWeight: 700, color: 'var(--text-dim)', background: 'rgba(255,255,255,0.04)', padding: '1px 4px', borderRadius: 4, marginRight: 4 }}>эвр</span>;
+    ? <span style={{ fontSize: 9, fontWeight: 700, color: '#00e68a', background: 'rgba(0,230,138,0.1)', padding: '1px 4px', borderRadius: 4, marginRight: 4 }}>TZ</span>
+    : <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-dim)', background: 'rgba(255,255,255,0.04)', padding: '1px 4px', borderRadius: 4, marginRight: 4 }}>эвр</span>;
   return <div className="calc-mechview">
     <div onClick={() => setOpen(!open)} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', padding: '4px 0' }}>
       {tzBadge}
@@ -36,11 +36,11 @@ export function MechanismView({ sys }: { sys: SystemRisk }) {
     </div>
     {open && <div style={{ paddingLeft: 12 }}>{sys.mechanisms.map(m => {
       const qColor = m.q_label === 'A' ? '#22c55e' : m.q_label === 'B' ? '#fbbf24' : m.q_label === 'C' ? '#f97316' : 'var(--text-dim)';
-      return <div key={m.id} style={{ marginBottom: 4, fontSize: 8, color: m.active ? 'var(--text)' : 'var(--text-dim)' }}>
+      return <div key={m.id} style={{ marginBottom: 4, fontSize: 9, color: m.active ? 'var(--text)' : 'var(--text-dim)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           <div style={{ width: 4, height: 4, borderRadius: '50%', background: m.active ? '#fbbf24' : 'rgba(255,255,255,0.15)' }} />
           <span style={{ flex: 1 }}>{m.name}</span>
-          {m.mechId && <span style={{ fontSize: 6, color: 'var(--text-dim)' }}>{m.mechId}</span>}
+          {m.mechId && <span style={{ fontSize: 9, color: 'var(--text-dim)' }}>{m.mechId}</span>}
           <span style={{ color: m.contribution > 30 ? '#ef4444' : '#fbbf24' }}>{m.contribution}%</span>
         </div>
         {hasTzData && m.mechId && <div style={{ paddingLeft: 8, marginTop: 1, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -64,7 +64,7 @@ export function SchedBlock({ items, title }: { items: ScheduleItem[]; title: str
         <span style={{ fontSize: 12 }}>💊</span>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 9, fontWeight: 600, color: 'var(--text)' }}>{item.name}</div>
-          <div style={{ fontSize: 8, color: 'var(--text-dim)' }}>{item.instructions}</div>
+          <div style={{ fontSize: 9, color: 'var(--text-dim)' }}>{item.instructions}</div>
         </div>
         <span style={{ fontSize: 9, color: 'var(--accent)', fontWeight: 700, whiteSpace: 'nowrap' }}>{item.dose}</span>
         {item.synergyGroup && <span style={BADGE('#818cf8')}>{SYNERGY_ID_LABELS[item.synergyGroup]?.slice(0, 10)}</span>}
@@ -96,12 +96,12 @@ export function LabDeltaView({ deltas }: { deltas: LabDelta[] }) {
   const shown = deltas.slice(0, 16);
   const hidden = deltas.length - shown.length;
   return <div className="calc-labdelta">
-    {critical.length > 0 && <div style={{ marginBottom: 4 }}><span style={{ fontSize: 9, fontWeight: 700, color: '#ef4444' }}>⚠ Критические: {critical.map(name).join(', ')}</span></div>}
+    {critical.length > 0 && <div style={{ marginBottom: 4 }}><span style={{ fontSize: 9, fontWeight: 700, color: '#fca5a5' }}>⚠ Критические: {critical.map(name).join(', ')}</span></div>}
     {worsening.length > 0 && <div style={{ marginBottom: 4 }}><span style={{ fontSize: 9, fontWeight: 700, color: '#fbbf24' }}>⚠ Ухудшение: {worsening.map(name).join(', ')}</span></div>}
     {unproven.length > 0 && <div style={{ marginBottom: 4 }}><span style={{ fontSize: 9, fontWeight: 700, color: '#94a3b8' }}>? Без вывода (в бланке граница): {unproven.map(name).join(', ')}</span></div>}
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
       {shown.map(d =>
-        <div key={`${d.panel || ''}|${d.marker}`} data-lab-delta-trend={d.trend} title={`${d.unit ? `${name(d)}, ${d.unit}` : name(d)}${d.trend === 'unproven' ? ' — в бланке граница: ни сторона, ни величина не доказаны' : ''}`} style={{ ...GLASS, padding: '4px 8px', display: 'flex', alignItems: 'center', gap: 4, fontSize: 7 }}>
+        <div key={`${d.panel || ''}|${d.marker}`} data-lab-delta-trend={d.trend} title={`${d.unit ? `${name(d)}, ${d.unit}` : name(d)}${d.trend === 'unproven' ? ' — в бланке граница: ни сторона, ни величина не доказаны' : ''}`} style={{ ...GLASS, padding: '4px 8px', display: 'flex', alignItems: 'center', gap: 4, fontSize: 9 }}>
           <span style={{ fontWeight: 600, color: 'var(--text)', width: 60 }}>{name(d)}</span>
           <span style={{ color: 'var(--text-dim)' }}>{d.sliceValues.map(v => v ?? '—').join('→')}</span>
           <span style={{ marginLeft: 'auto', color: trendColor(d.trend) }}>{trendMark(d.trend)}</span>
@@ -109,7 +109,7 @@ export function LabDeltaView({ deltas }: { deltas: LabDelta[] }) {
       )}
     </div>
     {hidden > 0 && (
-      <div data-lab-delta-more={hidden} style={{ marginTop: 4, fontSize: 8, color: 'var(--text-dim)' }}>
+      <div data-lab-delta-more={hidden} style={{ marginTop: 4, fontSize: 9, color: 'var(--text-dim)' }}>
         Ещё {hidden}: полный список — на экране «Анализы»
       </div>
     )}

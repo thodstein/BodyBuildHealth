@@ -40,7 +40,7 @@ export const BADGE = (bg: string): React.CSSProperties => ({
   display: 'inline-block',
   padding: '2px 6px',
   borderRadius: 6,
-  fontSize: 8,
+  fontSize: 9,
   fontWeight: 700,
   background: bg,
   color: '#000',

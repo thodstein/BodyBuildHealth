@@ -208,7 +208,7 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
 
   // ── стили ──
   const sBtn = (bg: string, col: string, border: string) => ({
-    flex: 1, padding: '5px 4px', borderRadius: 6, fontSize: 7, fontWeight: 600,
+    flex: 1, padding: '5px 4px', borderRadius: 6, fontSize: 9, fontWeight: 600,
     cursor: 'pointer', background: bg, border, color: col,
     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2,
   } as React.CSSProperties);
@@ -235,7 +235,7 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
   };
 
   const tabBtn = (a: boolean, col: string): React.CSSProperties => ({
-    padding: '5px 10px', borderRadius: 6, fontSize: 8, fontWeight: 700,
+    padding: '5px 10px', borderRadius: 6, fontSize: 9, fontWeight: 700,
     cursor: 'pointer', border: 'none',
     background: a ? `${col}22` : 'rgba(255,255,255,0.04)',
     color: a ? col : 'rgba(255,255,255,0.5)',
@@ -306,7 +306,7 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
                   placeholder={addTab === 'catalog' ? 'Поиск препарата...' : addTab === 'stacks' ? 'Поиск стека...' : 'Поиск в избранном...'}
                   style={searchInput} autoFocus />
                 {addTab === 'catalog' && !addSearch && (
-                  <div style={{ fontSize:7, color:'rgba(255,255,255,0.3)', marginTop:3 }}>Показано 30. Введите поиск для остальных.</div>
+                  <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:3 }}>Показано 30. Введите поиск для остальных.</div>
                 )}
               </div>
 
@@ -317,10 +317,10 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
                     <button key={entry.id} onClick={() => toggleAddSelect(entry.id)}
                       style={itemBtn(addSelection.includes(entry.id), '#00e68a')}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontSize: 7 }}>{addSelection.includes(entry.id) ? '✓' : '○'}</span>
+                        <span style={{ fontSize: 9 }}>{addSelection.includes(entry.id) ? '✓' : '○'}</span>
                         <span style={{ flex: 1 }}>{entry.name}</span>
-                        <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.3)' }}>{entry.id}</span>
-                        {currentIds.includes(entry.id) && <span style={{ fontSize: 6, padding: '1px 4px', borderRadius: 3, background: 'rgba(0,230,138,0.15)', color: '#00e68a' }}>в плане</span>}
+                        <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{entry.id}</span>
+                        {currentIds.includes(entry.id) && <span style={{ fontSize: 9, padding: '1px 4px', borderRadius: 3, background: 'rgba(0,230,138,0.15)', color: '#00e68a' }}>в плане</span>}
                       </div>
                     </button>
                   ))}
@@ -347,16 +347,16 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
                             setManualAdds(prev => [...new Set([...prev, ...ids])]);
                             setMode('changes');
                           }} style={{
-                            padding: '3px 8px', borderRadius: 5, fontSize: 7, fontWeight: 700,
+                            padding: '3px 8px', borderRadius: 5, fontSize: 9, fontWeight: 700,
                             cursor: 'pointer', border: 'none',
                             background: 'rgba(0,230,138,0.15)', color: '#00e68a',
                           }}>➕ Добавить стек</button>
                         </div>
-                        <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.4)', marginBottom: 2 }}>{st.problem || ''}</div>
+                        <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom: 2 }}>{st.problem || ''}</div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
                           {(st.substances?.map((s: any) => typeof s === 'string' ? s : s.id) || []).map((id: string) => (
                             <span key={id} style={{
-                              fontSize: 6, padding: '1px 4px', borderRadius: 3,
+                              fontSize: 9, padding: '1px 4px', borderRadius: 3,
                               background: currentIds.includes(id) ? 'rgba(0,230,138,0.1)' : 'rgba(99,102,241,0.1)',
                               color: currentIds.includes(id) ? '#00e68a' : '#a5b4fc',
                             }}>{subNameRu(id)}{currentIds.includes(id) ? ' ✓' : ''}</span>
@@ -375,10 +375,10 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
                     <button key={entry.id} onClick={() => toggleAddSelect(entry.id)}
                       style={itemBtn(addSelection.includes(entry.id), '#fbbf24')}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontSize: 7 }}>{addSelection.includes(entry.id) ? '✓' : '○'}</span>
+                        <span style={{ fontSize: 9 }}>{addSelection.includes(entry.id) ? '✓' : '○'}</span>
                         <span style={{ flex: 1 }}>{entry.name}</span>
-                        <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.3)' }}>{entry.id}</span>
-                        {currentIds.includes(entry.id) && <span style={{ fontSize: 6, padding: '1px 4px', borderRadius: 3, background: 'rgba(0,230,138,0.15)', color: '#00e68a' }}>в плане</span>}
+                        <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{entry.id}</span>
+                        {currentIds.includes(entry.id) && <span style={{ fontSize: 9, padding: '1px 4px', borderRadius: 3, background: 'rgba(0,230,138,0.15)', color: '#00e68a' }}>в плане</span>}
                       </div>
                     </button>
                   ))}
@@ -418,7 +418,7 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
               <div style={{ fontSize: 12, fontWeight: 700, color: '#f87171', marginBottom: 8 }}>
                 ➖ Удалить препараты
               </div>
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}>
+              <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom: 8 }}>
                 Отметьте препараты для удаления из плана:
               </div>
               {planSubsFiltered.length === 0 ? (
@@ -444,11 +444,11 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
                           <span style={{ fontWeight: 700, color: isSelected ? '#fca5a5' : 'var(--text)' }}>
                             {subNameRu(sid)}
                           </span>
-                          <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.3)', marginLeft: 4 }}>
+                          <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginLeft: 4 }}>
                             {s.reason.slice(0, 40)}
                           </span>
                         </div>
-                        <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.3)' }}>k={s.k.toFixed(2)}</span>
+                        <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>k={s.k.toFixed(2)}</span>
                       </button>
                     );
                   })}
@@ -483,7 +483,7 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
               <div style={{ fontSize: 12, fontWeight: 700, color: '#818cf8', marginBottom: 8 }}>
                 🔄 Заменить препарат
               </div>
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}>
+              <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom: 8 }}>
                 Выберите препарат для замены:
               </div>
               {planSubsFiltered.length === 0 ? (
@@ -504,7 +504,7 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
                         <span style={{
                           width: 16, height: 16, borderRadius: '50%',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: 8, fontWeight: 700,
+                          fontSize: 9, fontWeight: 700,
                           border: isSelected ? '2px solid #818cf8' : '2px solid rgba(255,255,255,0.15)',
                           color: isSelected ? '#818cf8' : 'transparent',
                         }}>
@@ -514,7 +514,7 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
                           <div style={{ fontWeight: 700, color: isSelected ? '#a5b4fc' : 'var(--text)', fontSize: 9 }}>
                             {subNameRu(sid)}
                           </div>
-                          <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.3)' }}>{s.reason.slice(0, 50)}</div>
+                          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{s.reason.slice(0, 50)}</div>
                         </div>
                       </button>
                     );
@@ -552,7 +552,7 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
               <div style={{ fontSize: 12, fontWeight: 700, color: '#818cf8', marginBottom: 4 }}>
                 🔄 Замена: {replaceTarget ? subNameRu(replaceTarget) : ''}
               </div>
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}>
+              <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom: 8 }}>
                 Выберите препарат, на который заменить:
               </div>
               <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
@@ -573,10 +573,10 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
                     <button key={entry.id} onClick={() => setAddSelection(prev => isSelected ? [] : [entry.id])}
                       style={itemBtn(isSelected, '#818cf8')}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontSize: 7 }}>{isSelected ? '●' : '○'}</span>
+                        <span style={{ fontSize: 9 }}>{isSelected ? '●' : '○'}</span>
                         <span style={{ flex: 1 }}>{entry.name}</span>
-                        <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.3)' }}>{entry.id}</span>
-                        {currentIds.includes(entry.id) && <span style={{ fontSize: 6, padding: '1px 4px', borderRadius: 3, background: 'rgba(99,102,241,0.15)', color: '#818cf8' }}>в плане</span>}
+                        <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{entry.id}</span>
+                        {currentIds.includes(entry.id) && <span style={{ fontSize: 9, padding: '1px 4px', borderRadius: 3, background: 'rgba(99,102,241,0.15)', color: '#818cf8' }}>в плане</span>}
                       </div>
                     </button>
                   );
@@ -618,11 +618,11 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
           <div style={{ marginBottom: 8 }}>
             {changes.filter(c => c.type === 'removed').length > 0 && (
               <div style={{ marginBottom: 4 }}>
-                <div style={{ fontSize: 8, fontWeight: 700, color: '#f87171', marginBottom: 2 }}>
+                <div style={{ fontSize: 9, fontWeight: 700, color: '#f87171', marginBottom: 2 }}>
                   🗑 Удалено ({changes.filter(c => c.type === 'removed').length}):
                 </div>
                 {changes.filter(c => c.type === 'removed').map((c, i) => (
-                  <div key={i} style={{ fontSize: 7, color: '#fca5a5', paddingLeft: 8, marginBottom: 1 }}>
+                  <div key={i} style={{ fontSize: 9, color: '#fca5a5', paddingLeft: 8, marginBottom: 1 }}>
                     • {subNameRu(c.substanceId)} {c.reason ? `— ${c.reason}` : ''}
                   </div>
                 ))}
@@ -631,11 +631,11 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
 
             {changes.filter(c => c.type === 'added').length > 0 && (
               <div style={{ marginBottom: 4 }}>
-                <div style={{ fontSize: 8, fontWeight: 700, color: '#00e68a', marginBottom: 2 }}>
+                <div style={{ fontSize: 9, fontWeight: 700, color: '#00e68a', marginBottom: 2 }}>
                   ➕ Добавлено ({changes.filter(c => c.type === 'added').length}):
                 </div>
                 {changes.filter(c => c.type === 'added').map((c, i) => (
-                  <div key={i} style={{ fontSize: 7, color: '#86efac', paddingLeft: 8, marginBottom: 1 }}>
+                  <div key={i} style={{ fontSize: 9, color: '#86efac', paddingLeft: 8, marginBottom: 1 }}>
                     • {subNameRu(c.substanceId)} {c.reason ? `— ${c.reason}` : ''}
                   </div>
                 ))}
@@ -644,11 +644,11 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
 
             {changes.filter(c => c.type === 'replaced').length > 0 && (
               <div style={{ marginBottom: 4 }}>
-                <div style={{ fontSize: 8, fontWeight: 700, color: '#818cf8', marginBottom: 2 }}>
+                <div style={{ fontSize: 9, fontWeight: 700, color: '#818cf8', marginBottom: 2 }}>
                   🔄 Заменено ({changes.filter(c => c.type === 'replaced').length}):
                 </div>
                 {changes.filter(c => c.type === 'replaced').map((c, i) => (
-                  <div key={i} style={{ fontSize: 7, color: '#a5b4fc', paddingLeft: 8, marginBottom: 1 }}>
+                  <div key={i} style={{ fontSize: 9, color: '#a5b4fc', paddingLeft: 8, marginBottom: 1 }}>
                     • {subNameRu(c.substanceId)} → {c.replacedWith ? subNameRu(c.replacedWith) : '?'} {c.reason ? `— ${c.reason}` : ''}
                   </div>
                 ))}
@@ -659,7 +659,7 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
           {!confirmed ? (
             <div style={{ display: 'flex', gap: 6 }}>
               <button onClick={resetManager} style={{
-                flex: 1, padding: '8px', borderRadius: 8, fontSize: 8, fontWeight: 600,
+                flex: 1, padding: '8px', borderRadius: 8, fontSize: 9, fontWeight: 600,
                 cursor: 'pointer', background: 'rgba(255,255,255,0.06)',
                 border: '1px solid rgba(255,255,255,0.1)', color: 'var(--text)',
               }}>✕ Отменить</button>
@@ -692,16 +692,16 @@ export const CalcSubstanceManager: React.FC<Props> = ({ finalRec, onApplyChanges
           display: 'flex', alignItems: 'center', gap: 6,
         }}>
           <span style={{ fontSize: 12 }}>📝</span>
-          <span style={{ flex: 1, fontSize: 8, color: '#fbbf24' }}>
+          <span style={{ flex: 1, fontSize: 9, color: '#fbbf24' }}>
             Есть несохранённые изменения ({changes.length})
           </span>
           <button onClick={() => setMode('changes')} style={{
-            padding: '3px 8px', borderRadius: 5, fontSize: 7, fontWeight: 700,
+            padding: '3px 8px', borderRadius: 5, fontSize: 9, fontWeight: 700,
             cursor: 'pointer', border: 'none',
             background: 'rgba(245,158,11,0.2)', color: '#fbbf24',
           }}>Показать</button>
           <button onClick={resetManager} style={{
-            padding: '3px 8px', borderRadius: 5, fontSize: 7, fontWeight: 600,
+            padding: '3px 8px', borderRadius: 5, fontSize: 9, fontWeight: 600,
             cursor: 'pointer', border: 'none',
             background: 'rgba(239,68,68,0.1)', color: '#f87171',
           }}>✕</button>

@@ -23,6 +23,7 @@ import {
 } from './SupportBioavailabilityData';
 import { PopupSelect } from '../../components/PopupXxx';
 import { S } from './SupportShared';
+import { useCalcT } from '../support-calc-i18n';
 import {
   doseWindowFor,
   personDoseHints,
@@ -156,6 +157,7 @@ const ParamNumber: React.FC<{
   suffix: string;
   onChange: (v: number | undefined) => void;
 }> = ({ label, value, min, max, step = 1, suffix, onChange }) => {
+  const { t } = useCalcT();
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState(value === undefined ? '' : String(value));
   useEffect(() => {
@@ -195,7 +197,7 @@ const ParamNumber: React.FC<{
           style={{
             display: 'block',
             fontSize: 9,
-            color: 'rgba(255,255,255,0.5)',
+            color: 'rgba(255,255,255,0.72)',
             textTransform: 'uppercase',
             letterSpacing: 0.3,
           }}
@@ -247,7 +249,7 @@ const ParamNumber: React.FC<{
               max={max}
               step={step}
               onChange={(e) => setEdit(e.target.value)}
-              placeholder="нет данных"
+              placeholder={t('нет данных')}
               style={{
                 width: '100%',
                 padding: '10px 12px',
@@ -337,6 +339,7 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
   courseWeek,
   onOpenMainCalculator,
 }) => {
+  const { t, tf } = useCalcT();
   const [stored] = useState(readStoredDose);
   const [subId, setSubId] = useState(stored.subId);
   const [formIdx, setFormIdx] = useState(stored.formIdx);
@@ -524,9 +527,9 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
           data-aas-context="1"
           style={{ ...S.card, border: '1px solid rgba(167,139,250,0.25)', background: 'rgba(167,139,250,0.05)' }}
         >
-          <div style={{ fontSize: 10, fontWeight: 800, color: '#a78bfa' }}>Контекст: {aas.label}</div>
+          <div style={{ fontSize: 10, fontWeight: 800, color: '#a78bfa' }}>{tf('Контекст: {x}', { x: aas.label })}</div>
           <div style={{ fontSize: 9, color: 'var(--text-dim)', marginTop: 2 }}>
-            Доза ААС здесь не считается — она в калькуляторе поддержки/фарма-калькуляторе.
+            {t('Доза ААС здесь не считается — она в калькуляторе поддержки/фарма-калькуляторе.')}
           </div>
         </div>
       )}
@@ -534,16 +537,15 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
       {/* ── Выбор вещества ── */}
       <div style={{ ...S.cardAccent }}>
         <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent)', marginBottom: 4 }}>
-          🧮 Точечный расчёт дозы
+          {t('🧮 Точечный расчёт дозы')}
         </div>
         <div style={{ fontSize: 10, color: 'var(--text-dim)', marginBottom: 8, lineHeight: 1.4 }}>
-          Одно вещество, один вопрос: доза в окне и пределах реестра. Сравнение и стек — в главном калькуляторе
-          поддержки.
+          {t('Одно вещество, один вопрос: доза в окне и пределах реестра. Сравнение и стек — в главном калькуляторе поддержки.')}
         </div>
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Поиск БАД по названию или id"
+          placeholder={t('Поиск БАД по названию или id')}
           style={{
             width: '100%',
             padding: '9px 11px',
@@ -557,7 +559,7 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
           }}
         />
         <PopupSelect
-          label="Вещество (БАД)"
+          label={t('Вещество (БАД)')}
           value={subId}
           options={catalogOpts}
           onChange={(v) => {
@@ -584,7 +586,7 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
 
         {selected && (
           <div style={{ marginTop: 8 }}>
-            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginBottom: 4 }}>
               Доза, {formatDose(1, unit).replace('1 ', '')}
             </div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -663,7 +665,7 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
         >
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
             <div style={{ fontSize: 26, fontWeight: 900, color: '#fff' }}>{formatDose(dose, unit)}</div>
-            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.72)' }}>
               {spaceLabelRu('supplement')} · {selected.nameRu}
             </div>
           </div>
@@ -688,7 +690,7 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
             </div>
           )}
           {window.limitText && status.kind !== 'no_window' && (
-            <div style={{ marginTop: 4, fontSize: 9, color: 'rgba(255,255,255,0.6)' }}>Предел: {window.limitText}</div>
+            <div style={{ marginTop: 4, fontSize: 9, color: 'rgba(255,255,255,0.72)' }}>Предел: {window.limitText}</div>
           )}
           {window.limitNote && (
             <div
@@ -749,12 +751,12 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
 
           {absorbedAllowed && form && (
             <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)' }}>
                 Оценка всасывания (не доза):{' '}
                 <b style={{ color: bioColor(form.bioavailability) }}>{formatDose(absorbed, unit)}</b> · био{' '}
                 {Math.round(form.bioavailability * 100)}%{adjMult < 1 ? ` · поправка ×${adjMult.toFixed(2)}` : ''}
               </div>
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginTop: 2 }}>
                 {bioEvidenceLabel(bioEvidenceFor(bioKey, form.bioavailability))}
               </div>
             </div>
@@ -768,7 +770,7 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
           data-element-salt="1"
           style={{ ...S.card, border: '1px solid rgba(96,165,250,0.22)', background: 'rgba(96,165,250,0.05)' }}
         >
-          <div style={{ fontSize: 10, fontWeight: 800, color: '#60a5fa', marginBottom: 4 }}>⚖️ Соль ↔ элемент</div>
+          <div style={{ fontSize: 10, fontWeight: 800, color: '#60a5fa', marginBottom: 4 }}>{t('⚖️ Соль ↔ элемент')}</div>
           <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.85)', lineHeight: 1.5 }}>
             {formatDose(dose, unit)} соли → <b style={{ color: '#60a5fa' }}>{elementText}</b> элемента (
             {(saltFraction * 100).toFixed(1)}%)
@@ -776,7 +778,7 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
           <div style={{ fontSize: 9, color: 'var(--text-dim)', marginTop: 2 }}>
             100 мг элемента = {saltFor100.toFixed(0)} мг соли.
           </div>
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', marginTop: 4, lineHeight: 1.4 }}>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginTop: 4, lineHeight: 1.4 }}>
             {ELEMENT_SALT_ASSUMPTION}
           </div>
         </div>
@@ -788,7 +790,7 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
       {/* ── Параметры: кнопка профиля + явный источник ── */}
       <div style={{ ...S.card, border: '1px solid rgba(96,165,250,0.2)', background: 'rgba(96,165,250,0.04)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
-          <div style={{ fontSize: 10, fontWeight: 800, color: '#60a5fa' }}>👤 Параметры</div>
+          <div style={{ fontSize: 10, fontWeight: 800, color: '#60a5fa' }}>{t('👤 Параметры')}</div>
           <span
             data-person-source={personSource}
             style={{
@@ -872,7 +874,7 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
       {/* ── Анализы: кнопка + панель ── */}
       <div style={{ ...S.card, border: '1px solid rgba(34,197,94,0.18)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <div style={{ fontSize: 10, fontWeight: 800, color: '#22c55e' }}>🧪 Анализы</div>
+          <div style={{ fontSize: 10, fontWeight: 800, color: '#22c55e' }}>{t('🧪 Анализы')}</div>
           <button
             data-lab-fill="1"
             onClick={runLabs}
@@ -899,7 +901,7 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
         )}
         {labResult && (
           <div data-lab-panel="1" style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)' }}>
+            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)' }}>
               Прочитано: <b>{labResult.used}</b>
               {labResult.unread.length > 0 ? ` · не прочитано: ${labResult.unread.length}` : ''}
               {labResult.oldestDate ? ` · старейший: ${labResult.oldestDate}` : ''}
@@ -910,7 +912,7 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
               </div>
             )}
             {labResult.oldestDate && (
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', lineHeight: 1.4 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.4 }}>
                 Порог «анализ устарел» не задан — дата показана справочно.
               </div>
             )}
@@ -929,7 +931,7 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
               <div style={{ fontSize: 9, color: 'var(--text-dim)' }}>Значимых отклонений по правилам ступеней нет.</div>
             )}
             {labResult.unread.length > 0 && (
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', lineHeight: 1.4 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.4 }}>
                 Не прочитаны (единица не приводится):{' '}
                 {labResult.unread.map((u) => `${u.code} ${u.value} ${u.unit}`).join(', ')}
               </div>
@@ -968,7 +970,7 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
             <input
               value={otherSearch}
               onChange={(e) => setOtherSearch(e.target.value)}
-              placeholder="Поиск ААС/Rx/пептида"
+              placeholder={t('Поиск ААС/Rx/пептида')}
               style={{
                 width: '100%',
                 padding: '8px 10px',
@@ -1091,13 +1093,13 @@ export const SupportEffectiveDose: React.FC<SupportEffectiveDoseProps> = ({
             </div>
           ))}
         </div>
-        <div style={{ fontSize: 9, color: 'rgba(167,139,250,0.5)', marginTop: 4, lineHeight: 1.4 }}>
+        <div style={{ fontSize: 9, color: '#c4b5fd', marginTop: 4, lineHeight: 1.4 }}>
           Верхняя граница диапазона — клинический стандарт и может быть выше предела; предел реестра показан рядом. Дозы
           выше предела — только при подтверждённом дефиците/по назначению врача.
         </div>
       </details>
 
-      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', textAlign: 'center', lineHeight: 1.4 }}>
+      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', textAlign: 'center', lineHeight: 1.4 }}>
         Точечный помощник: одно вещество, один вопрос. Полный план, стек и расписание — в калькуляторе поддержки.
       </div>
     </div>

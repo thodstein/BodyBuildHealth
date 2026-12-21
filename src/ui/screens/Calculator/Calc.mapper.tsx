@@ -27,10 +27,14 @@ import { TT_NMOL_TO_NG_DL } from '../../../core/constants';
 import { applyGeneticsToRecSubs, applyDietAwareToRecSubs } from '../../../engines/support-genetics-diet.engine';
 import { SUPPORT_CATALOG_DATA } from '../../../data/support-catalog-data';
 import '../../../data/support-catalog-init';
-import { SafetyGuardrails, SafetyConflicts, SafetyProcedures, SafetyAssayWarnings, SafetyGaps, SafetyLabFindings, SafetyCumulativeLoad, SafetyPillBurden, SafetyPedEscalation, SafetyInjections } from './CalcSafetyLayer';
+import { SafetyGuardrails, SafetyConflicts, SafetyProcedures, SafetyAssayWarnings, SafetyGaps, SafetyLabFindings, SafetyCumulativeLoad, SafetyPillBurden, SafetyPedEscalation, SafetyInjections, SafetyProtocolWarnings, SafetyDepletion } from './CalcSafetyLayer';
 import { CalcSystemPanel, SYSTEM_PANELS, SYSTEM_TO_PANEL } from './CalcSystemPanel';
 import { formatDefaultDose } from '../../../data/dose-units';
 import { canonId } from '../../../engines/support-plan/shared-constants';
+import { bleedingStackHits } from '../../../engines/support-plan/bleeding-stack';
+import { selectReboundPctProtocol, reboundPctProtocolLabel } from '../../../engines/support-plan/rebound-protocol';
+import type { CalcViewMode } from './calc-view-mode';
+import { useCalcT } from '../support-calc-i18n';
 import { supportNameRu } from '../../../data/support-names';
 import { isCuratedSupport } from '../../../data/support-db/mech-map';
 import { NON_PILL_SUPPORT_IDS, resolvePlanDose, resolvePlanDoseDisplay, resolvePlanSubstanceDose } from '../../../engines/support-plan/substances';
@@ -76,8 +80,7 @@ import { LabsDueBanner } from './LabsDueBanner';
 import { CalcNotificationsBanner, visibleCalcNotifications } from './CalcNotificationsBanner';
 import { getSupportPlanQueueIds, readSupportPlanQueue, removeFromSupportPlanQueue, deleteFavRecommendation, subscribePlanQueueChanged } from '../../../engines/training-plan-save.engine';
 import { CalcPhaseLabCards } from './CalcPhaseLabCards';
-import { LAB_MONITOR_DB } from '../SupportScreen_parts/UnifiedSynergyCalculator';
-import { LAB_TOP20, resolveLabMonitor, type HubLabMon } from '../../../engines/support-hub-labs.engine';
+import { resolveHubLabEntries } from '../../../engines/support-hub/lab-tables';
 import { getSubstanceMonitoring } from '../../../data/substance-monitoring-db';
 import { phaseCardsFor, addonsFor, isInjectableCourse, mergeMonitoringLists, withLabTiming, phaseLabTeaser, matrixAddonKeys, cardMarkerList, markerCoveredByMarkers } from '../../../engines/support-phase-labs.engine';
 
@@ -93,7 +96,7 @@ const JOINT_PRESETS: JointPreset[] = [
     subs:['glucosamine','chondroitin','msm','curcumin','manganese'] },
   { id:'enhanced', name:'Усиление', desc:'Высокий риск', color:'#f97316', icon:'🟠',
     subs:['hyaluronic_acid','curcumin','boswellia','silicon'] },
-  { id:'max', name:'Максимум', desc:'Критический риск', color:'#ef4444', icon:'🔴',
+  { id:'max', name:'Максимум', desc:'Критический риск', color: '#fca5a5', icon:'🔴',
     subs:['bpc157','tb500','calcium','boron'] },
 ];
 const JOINT_CATALOG: { id: string; nameRu: string; dose: string; desc: string }[] = [
@@ -277,7 +280,7 @@ const makePresets = (core: string[], lv2: string[], lv3: string[]) => [
   { id:'max', label:'Максимум', level:3 as const, ids:[...core, ...lv2, ...lv3] },
 ];
 const rawGenericConfigs: Record<string, Omit<GenericEnhancementConfig, 'presets'>> = {
-  cardio: { label:'ССС', icon:'❤️', color:'#ef4444', markers:['LDL','HDL','TRIGLYCERIDES','APO_B','APOB','NT_PROBNP'], core:['hydration','cardio_aerobic','electrolyte_balance','omega3','coq10','magnesium','taurine'], lv2:['telmisartan','tadalafil','nebivolol','citrulline','pycnogenol','bergamot'], lv3:['atorvastatin','rosuvastatin'], notes:'Кардио-кандидаты выбираются по АД, ЧСС, липидам и фармакологии курса.' },
+  cardio: { label:'ССС', icon:'❤️', color: '#fca5a5', markers:['LDL','HDL','TRIGLYCERIDES','APO_B','APOB','NT_PROBNP'], core:['hydration','cardio_aerobic','electrolyte_balance','omega3','coq10','magnesium','taurine'], lv2:['telmisartan','tadalafil','nebivolol','citrulline','pycnogenol','bergamot'], lv3:['atorvastatin','rosuvastatin'], notes:'Кардио-кандидаты выбираются по АД, ЧСС, липидам и фармакологии курса.' },
   hepatic: { label:'Печень', icon:'🫁', color:'#f59e0b', markers:['ALT','AST','GGT','ALP','BILIRUBIN'], core:['nac','milk_thistle','glycine','selenium'], lv2:['tudca','alpha_lipoic','phosphatidylcholine'], lv3:['udca','heptral'], notes:'Для оральных 17α-алкилов приоритет печени повышается независимо от наличия текущих анализов.' },
   renal: { label:'Почки', icon:'🫘', color:'#60a5fa', markers:['CREATININE','EGFR','CYSTATIN_C','UACR','UREA','K','NA','MG'], core:['hydration','electrolyte_balance','nac','astragalus','cordyceps','taurine'], lv2:['omega3','coq10','magnesium','telmisartan'], lv3:['potassium','celery_extract'], notes:'Калий и усиление ARB требуют K⁺/eGFR; при отсутствии анализа показывается warning, но базовая поддержка не исчезает.' },
   endocrine: { label:'Эндокринная', icon:'🧪', color:'#ec4899', markers:['E2','PRL','TT','FT','LH','FSH','SHBG','CORTISOL','TSH'], core:['hcg','magnesium','vitamin_d3','zinc','agmatine'], lv2:['anastrozole','ashwagandha','phosphatidylserine','magnesium_l_threonate'], lv3:['cabergoline','tamoxifen','enclomiphene'], notes:'Анастрозол — контроль E2; каберголин — только подтверждённый PRL и назначение врача.' },
@@ -299,7 +302,7 @@ const NEURO_PRESETS: NeuroPreset[] = [
     subs:['phosphatidylserine','ashwagandha','rhodiola','bacopa'] },
   { id:'cognitive', name:'Когнитив', desc:'Память, фокус, холин', color:'#f97316', icon:'🟠',
     subs:['citicoline','alpha_gpc','acetyl_l_carnitine','uridine_monophosphate'] },
-  { id:'neurogenesis', name:'Нейрогенез', desc:'Рост новых нейронов', color:'#ef4444', icon:'🔴',
+  { id:'neurogenesis', name:'Нейрогенез', desc:'Рост новых нейронов', color: '#fca5a5', icon:'🔴',
     subs:['lions_mane','theanine','curcumin','vitamin_d3','omega3'] },
 ];
 const NEURO_CATALOG: { id: string; nameRu: string; dose: string; desc: string }[] = [
@@ -364,7 +367,7 @@ interface DomainCfg {
   symptoms: DomainSym[]; substances: Set<string>;
 }
 const NEURO_DOMAINS: DomainCfg[] = [
-  { id: 'gaba', label: 'ГАМК / эксайтотоксичность', icon: '⚡', color: '#ef4444',
+  { id: 'gaba', label: 'ГАМК / эксайтотоксичность', icon: '⚡', color: '#fca5a5',
     symptoms: [
       { code: 'aggression', label: 'Агрессия / раздражительность' },
       { code: 'anxiety', label: 'Тревожность' },
@@ -447,7 +450,7 @@ const JOINT_DOMAINS: DomainCfg[] = [
       { code: 'aas_bone', label: 'Длительная АС-терапия' },
     ],
     substances: new Set(['calcium','vitamin_d3','vitamin_k2','boron']) },
-  { id: 'synovitis', label: 'Синовит / воспаление', icon: '🔥', color: '#ef4444',
+  { id: 'synovitis', label: 'Синовит / воспаление', icon: '🔥', color: '#fca5a5',
     symptoms: [
       { code: 'joint_swelling2', label: 'Отёк / припухлость сустава' },
       { code: 'heat', label: 'Локальное тепло / покраснение' },
@@ -515,7 +518,7 @@ const HEMATO_DOMAINS: DomainCfg[] = [
       { code: 'hgb_up', label: 'Гемоглобин >175 г/л', femaleLabel: 'Гемоглобин >150 г/л (♀)' },
     ],
     substances: new Set(['pentoxifylline','citrulline','omega3','nac','sulodexide']) },
-  { id: 'hyperviscosity', label: 'Симптомы гипервязкости', icon: '⚠️', color: '#ef4444',
+  { id: 'hyperviscosity', label: 'Симптомы гипервязкости', icon: '⚠️', color: '#fca5a5',
     symptoms: [
       { code: 'hyperviscosity_symptom', label: 'Головная боль / плетора / тиннитус' },
     ],
@@ -607,17 +610,17 @@ function DomainSymptomMap({ domains, checked, onToggle, sex }: { domains: Domain
         <div key={d.id} style={{ marginBottom: 6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 3 }}>
             <span style={{ fontSize: 10 }}>{d.icon}</span>
-            <span style={{ fontSize: 8, fontWeight: 700, color: d.color }}>{d.label}</span>
+            <span style={{ fontSize: 9, fontWeight: 700, color: d.color }}>{d.label}</span>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
             {d.symptoms.map(sym => {
               const on = checked.has(sym.code);
               return (
                 <button key={sym.code} onClick={() => onToggle(sym.code)}
-                  style={{ fontSize: 7, padding: '3px 6px', borderRadius: 6, cursor: 'pointer', fontWeight: 600,
+                  style={{ fontSize: 9, padding: '3px 6px', borderRadius: 6, cursor: 'pointer', fontWeight: 600,
                     background: on ? d.color + '22' : 'rgba(255,255,255,0.03)',
                     border: on ? `1px solid ${d.color}66` : '1px solid rgba(255,255,255,0.06)',
-                    color: on ? d.color : 'rgba(255,255,255,0.5)' }}>
+                    color: on ? d.color : 'rgba(255,255,255,0.72)' }}>
                   {on ? '✓ ' : ''}{sex === 'female' && sym.femaleLabel ? sym.femaleLabel : sym.label}
                   </button>
                 );
@@ -626,19 +629,19 @@ function DomainSymptomMap({ domains, checked, onToggle, sex }: { domains: Domain
         </div>
       ))}
       <div style={{ marginTop: 4, padding: '6px 8px', borderRadius: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}>
-        <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', marginBottom: 3 }}>Профиль риска по доменам</div>
+        <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom: 3 }}>Профиль риска по доменам</div>
         {scores.map(({ d, score }) => (
           <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 2 }}>
-            <span style={{ fontSize: 7, width: 92, color: 'rgba(255,255,255,0.5)', flexShrink: 0 }}>{d.label}</span>
+            <span style={{ fontSize: 9, width: 92, color:'rgba(255,255,255,0.72)', flexShrink: 0 }}>{d.label}</span>
             <div style={{ flex: 1, height: 5, borderRadius: 3, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
               <div style={{ width: `${score * 10}%`, height: '100%', background: score >= 8 ? '#ef4444' : score >= 6 ? '#f97316' : score >= 3 ? '#f59e0b' : '#22c55e' }} />
             </div>
-            <span style={{ fontSize: 7, width: 14, textAlign: 'right', color: 'rgba(255,255,255,0.4)' }}>{score}</span>
+            <span style={{ fontSize: 9, width: 14, textAlign: 'right', color:'rgba(255,255,255,0.72)' }}>{score}</span>
           </div>
         ))}
       </div>
       {active.length > 0 && (
-        <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.45)', marginTop: 4, lineHeight: 1.3 }}>
+        <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop: 4, lineHeight: 1.3 }}>
           Приоритет: {active.map(x => x.d.label).join(' · ')}
         </div>
       )}
@@ -704,6 +707,22 @@ const PLAN_KIND_HEADINGS: Record<ReturnType<typeof planItemKind>, string> = {
   'БАД': 'БАДЫ И ДОБАВКИ:',
 };
 const PLAN_KIND_ORDER: Array<ReturnType<typeof planItemKind>> = ['База', 'Минерал', 'Препарат', 'БАД'];
+/** H7: клавиатурный заголовок-переключатель (role=button, Enter/Space, aria-expanded). */
+function toggleA11y(onToggle: () => void, expanded: boolean) {
+  return {
+    role: 'button' as const,
+    tabIndex: 0,
+    'aria-expanded': expanded,
+    'data-toggle-a11y': true,
+    onClick: onToggle,
+    onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onToggle();
+      }
+    },
+  };
+}
 function subNameRu(id: string): string {
   // Единый резолвер (src/data/support-names.ts) + локальная карта имён как
   // приоритетный fallback. Раньше это была третья копия одной и той же логики.
@@ -718,6 +737,7 @@ function subNameRu(id: string): string {
 export function subDosage(id: string): { mg: number; timing: string } | null {
   return resolvePlanSubstanceDose(id);
 }
+
 /**
  * Доза, которую реально рекомендует план (карточка/расписание/титрация) —
  * тот же резолвер `resolvePlanDose`, а не `DEFAULT_DOSAGES × фактор титрации`.
@@ -873,9 +893,11 @@ export interface CalcMapperProps {
   onRiskChange?: (risk: TzSpecResult | null) => void;
   /** Сброс ручных правок (в т.ч. на уровне живого плана поддержки). */
   onResetEdits?: () => void;
+  /** H10: режим «Быстро/Обычно/Про» — «Про» сразу раскрывает мониторинг анализов. */
+  viewMode?: CalcViewMode;
 }
 
-export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange, onApply, onOpenManualPicker, onOpenLabs, planResult, onRiskChange, onResetEdits }) => {
+export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange, onApply, onOpenManualPicker, onOpenLabs, planResult, onRiskChange, onResetEdits, viewMode }) => {
   const [level, setLevel] = useState<SupportLevel>('medium');
   const [manualSubs, setManualSubs] = useState<string[]>([]);
   const [selectedStacks, setSelectedStacks] = useState<string[]>([]);
@@ -932,7 +954,11 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
   const [hematoSymptoms, setHematoSymptoms] = useState<Set<string>>(new Set());
   const [applyFlash, setApplyFlash] = useState(false);
   const [showContraindications, setShowContraindications] = useState(false);
-  const [showMonitoring, setShowMonitoring] = useState(false);
+  const [showMonitoring, setShowMonitoring] = useState(viewMode === 'pro');
+  useEffect(() => {
+    if (viewMode === 'pro') setShowMonitoring(true);
+    else if (viewMode === 'quick') setShowMonitoring(false);
+  }, [viewMode]);
   const [showInactiveSystems, setShowInactiveSystems] = useState(false);
   const [showCoveredMarkers, setShowCoveredMarkers] = useState(false);
   const [showRebound, setShowRebound] = useState(false);
@@ -1318,7 +1344,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
         </span>
         {/* P2-UX: PillBurden-число в hero (сводка из planResult, без новых расчётов) */}
         {planResult?.pillBurden && (
-          <span data-pill-hero style={{ fontSize:7, fontWeight:700, color:'#60a5fa', padding:'2px 6px', borderRadius:5, background:'rgba(96,165,250,0.1)', border:'1px solid rgba(96,165,250,0.22)' }}>
+          <span data-pill-hero style={{ fontSize: 9, fontWeight:700, color:'#60a5fa', padding:'2px 6px', borderRadius:5, background:'rgba(96,165,250,0.1)', border:'1px solid rgba(96,165,250,0.22)' }}>
             💊 {planResult.pillBurden.estimatedPillsPerDay} табл/сут · {planResult.pillBurden.totalSubstances} преп.
           </span>
         )}
@@ -1326,7 +1352,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
       
 {/* Дисклеймер */}
-      <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(245,158,11,0.05)', border: '1px solid rgba(245,158,11,0.18)', fontSize: 7, color: 'rgba(255,255,255,0.62)', lineHeight: 1.6 }}>
+      <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(245,158,11,0.05)', border: '1px solid rgba(245,158,11,0.18)', fontSize: 9, color: 'rgba(255,255,255,0.62)', lineHeight: 1.6 }}>
         <b style={{ color: '#fbbf24' }}>⚠️ Важно:</b> система носит справочно-информационный характер и <b>не является медицинским изделием, инструментом диагностики или лечебным приложением</b>. Она не ставит диагнозы, не назначает и не отменяет лечение и не заменяет консультацию врача. Все расчёты рисков, дозировки и рекомендации — ориентировочные и основаны на открытых данных и обобщённом опыте. Перед началом любого курса, приёмом любых препаратов и БАД, а также при изменении доз — обязательна очная консультация врача (терапевта, эндокринолога или кардиолога). Рецептурные препараты (помечены <span style={{ color: '#fca5a5', fontWeight: 800 }}>👨‍⚕️</span>) принимаются только по назначению врача и под контролем анализов. При появлении тревожных симптомов — боли в груди, одышки, тахикардии, желтухи, отёков, температуры — немедленно прекратите приём и обратитесь к врачу.
       </div>
 
@@ -1337,7 +1363,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
             <span style={{ fontSize:16 }}>🧠</span>
             <div style={{ flex:1 }}>
               <div style={{ fontSize:10, fontWeight:800, color:'#00e68a' }}>Интеллектуальная</div>
-              <div style={{ fontSize:7, color:'rgba(255,255,255,0.4)' }}>
+              <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>
                 {level === 'base' && '🟢 База'}{level === 'medium' && '🟡 Средний'}{level === 'max' && '🔴 Максимум'}{level === 'manual' && '⚙️ Вручную'}
               </div>
             </div>
@@ -1349,7 +1375,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
             <span style={{ fontSize:16 }}>⚙️</span>
             <div style={{ flex:1 }}>
               <div style={{ fontSize:10, fontWeight:800, color:'#818cf8' }}>Ручной режим</div>
-              <div style={{ fontSize:7, color:'rgba(255,255,255,0.4)' }}>
+              <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>
                 {manualSubs.length > 0 || selectedStacks.length > 0 ? `${selectedStacks.length} стек · ${manualSubs.length} пр.` : 'Каталог / стек / избранное'}
               </div>
             </div>
@@ -1362,7 +1388,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           вручную удалив каждое вещество по одному. */}
       {hasManualEdits && (
         <div data-reset-edits style={{ display:'flex', alignItems:'center', gap:6, marginBottom:8 }}>
-          <div style={{ flex:1, fontSize:8, color:'#a5b4fc', lineHeight:1.4 }}>
+          <div style={{ flex:1, fontSize: 9, color:'#a5b4fc', lineHeight:1.4 }}>
             Внесены ручные правки: −{removedSubs.length} · +{addedSubs.length + manualSubs.length} · стеков {selectedStacks.length}
           </div>
           <button
@@ -1411,7 +1437,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                     <span style={{ fontSize:18 }}>{icon}</span>
                     <div style={{ flex:1 }}>
                       <div style={{ fontSize:10, fontWeight:700, color: level === lv ? '#00e68a' : '#ffffff' }}>{label} {level === lv && '✓'}</div>
-                      <div style={{ fontSize:8, color:'rgba(255,255,255,0.4)', marginTop:1 }}>{desc}</div>
+                      <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:1 }}>{desc}</div>
                     </div>
                   </div>
                 </div>
@@ -1429,7 +1455,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           <div style={{ padding:'16px 14px 12px' }}>
               <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10 }}>
                 <span style={{ fontSize:13, fontWeight:800, color:'#818cf8' }}>⚙️ Ручной режим</span>
-                <button onClick={() => setShowManualPopup(false)} style={{ padding:'5px 12px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.55)', cursor:'pointer', fontSize:12, fontWeight:600 }}>✕</button>
+                <button onClick={() => setShowManualPopup(false)} style={{ padding:'5px 12px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:12, fontWeight:600 }}>✕</button>
               </div>
               {/* Tab bar */}
               <div style={{ display:'flex', gap:4, marginBottom:8, overflowX:'auto', flexWrap:'wrap' }}>
@@ -1438,7 +1464,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                     style={{
                       padding:'6px 10px', borderRadius:8, fontSize:10, fontWeight:700, whiteSpace:'nowrap', cursor:'pointer',
                       background: manualTab === id ? '#818cf8' : 'rgba(255,255,255,0.05)',
-                      color: manualTab === id ? '#000' : 'rgba(255,255,255,0.6)',
+                      color: manualTab === id ? '#000' : 'rgba(255,255,255,0.72)',
                       border: '1px solid ' + (manualTab === id ? '#818cf8' : 'rgba(255,255,255,0.1)'),
                     }}>{id === 'stacks' ? '📦 Стеки' : id === 'catalog' ? '📋 Каталог' : id === 'saved' ? '💾 Сохранённые' : '⭐ Избранное'}</button>
                 ))}
@@ -1449,7 +1475,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                     width:'100%', padding:'8px 10px', borderRadius:8, border:'1px solid rgba(255,255,255,0.12)', background:'rgba(0,0,0,0.3)', color:'#fff', fontSize:13, boxSizing:'border-box', marginBottom:6, outline:'none',
                   }} />
                   {!catalogSearch || catalogSearch.length < 2 ? (
-                    <div style={{ padding:30, textAlign:'center', color:'rgba(255,255,255,0.4)', fontSize:11 }}>
+                    <div style={{ padding:30, textAlign:'center', color:'rgba(255,255,255,0.72)', fontSize:11 }}>
                       Введите минимум 2 символа для поиска по {Object.keys(SUPPORT_CATALOG_DATA).length} препаратам
                     </div>
                   ) : (
@@ -1477,13 +1503,13 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 </>
               )}
               {manualTab === 'saved' && (
-                <div style={{ padding:30, textAlign:'center', color:'rgba(255,255,255,0.4)', fontSize:11 }}>
+                <div style={{ padding:30, textAlign:'center', color:'rgba(255,255,255,0.72)', fontSize:11 }}>
                   <div style={{ fontSize:28, marginBottom:8 }}>💾</div>
                   Здесь будут сохранённые планы и стеки.
                 </div>
               )}
               {manualTab === 'favorites' && (
-                <div style={{ padding:30, textAlign:'center', color:'rgba(255,255,255,0.4)', fontSize:11 }}>
+                <div style={{ padding:30, textAlign:'center', color:'rgba(255,255,255,0.72)', fontSize:11 }}>
                   <div style={{ fontSize:28, marginBottom:8 }}>⭐</div>
                   Здесь будут избранные препараты.
                 </div>
@@ -1492,12 +1518,12 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 <>
               {manualSubs.length > 0 && (
                 <div style={{ marginBottom:8 }}>
-                  <div style={{ fontSize:12, fontWeight:700, color:'rgba(255,255,255,0.55)', marginBottom:4 }}>💊 Препараты из ручного ввода ({manualSubs.length}) — откройте каталог для выбора</div>
+                  <div style={{ fontSize:12, fontWeight:700, color:'rgba(255,255,255,0.72)', marginBottom:4 }}>💊 Препараты из ручного ввода ({manualSubs.length}) — откройте каталог для выбора</div>
                   <div style={{ display:'flex', flexWrap:'wrap', gap:3 }}>
                     {manualSubs.map((sid, i) => (
                       <span key={sid+i} style={{ fontSize:11, padding:'3px 8px', borderRadius:6, fontWeight:600, background:'rgba(99,102,241,0.12)', color:'#818cf8', display:'inline-flex', alignItems:'center', gap:4, margin:1 }}>
                         {sid}
-                        <span onClick={() => setManualSubs(prev => prev.filter((_, j) => j !== i))} style={{ cursor:'pointer', color:'rgba(255,255,255,0.4)', fontSize:13 }}>✕</span>
+                        <span onClick={() => setManualSubs(prev => prev.filter((_, j) => j !== i))} style={{ cursor:'pointer', color:'rgba(255,255,255,0.72)', fontSize:13 }}>✕</span>
                       </span>
                     ))}
                   </div>
@@ -1571,84 +1597,84 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
             return (
               <>
                 {grossN > 0 && (
-                  <div style={{ fontSize:8, color: pr.neuroBoosterTier === 0 ? '#4ade80' : '#818cf8', lineHeight:1.4, marginBottom:3, display:'flex', alignItems:'flex-start', gap:4 }}>
+                  <div style={{ fontSize: 9, color: pr.neuroBoosterTier === 0 ? '#4ade80' : '#818cf8', lineHeight:1.4, marginBottom:3, display:'flex', alignItems:'flex-start', gap:4 }}>
                     <span style={{ fontSize:10 }}>🧠</span>
                     <div>
                       <b>Нейрозащита LV{grossN}{pr.neuroBoosterTier !== grossN ? ` → LV${pr.neuroBoosterTier}` : ''}</b>
-                      {pr.neuroCoverage != null && pr.neuroRecommended ? <span style={{ color: pr.neuroBoosterTier === 0 ? '#4ade80' : 'rgba(255,255,255,0.5)', marginLeft:4, fontSize:7 }}>{pr.neuroCovered}/{pr.neuroRecommended}{pr.neuroBoosterTier === 0 ? ' ✓ покрыто' : ''}</span> : null}
-                      <span style={{ color:'rgba(255,255,255,0.5)', marginLeft:4, fontSize:7 }}>— {pr.neuroRisk}</span>
+                      {pr.neuroCoverage != null && pr.neuroRecommended ? <span style={{ color: pr.neuroBoosterTier === 0 ? '#4ade80' : 'rgba(255,255,255,0.72)', marginLeft:4, fontSize: 9 }}>{pr.neuroCovered}/{pr.neuroRecommended}{pr.neuroBoosterTier === 0 ? ' ✓ покрыто' : ''}</span> : null}
+                      <span style={{ color:'rgba(255,255,255,0.72)', marginLeft:4, fontSize: 9 }}>— {pr.neuroRisk}</span>
                       {pr.triggeredBy.filter(r => r.includes('нейро') || r.includes('Нейро') || r.includes('19-нор') || r.includes('трен') || r.includes('Трен') || r.includes('Эскалация')).slice(0,1).map((r,i) => (
-                        <div key={i} style={{ fontSize:7, color:'rgba(255,255,255,0.4)', marginTop:1 }}>{r}</div>
+                        <div key={i} style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:1 }}>{r}</div>
                       ))}
                     </div>
                   </div>
                 )}
                 {grossJ > 0 && (
-                  <div style={{ fontSize:8, color: pr.jointsBoosterTier === 0 ? '#4ade80' : '#4ade80', lineHeight:1.4, marginBottom:3, display:'flex', alignItems:'flex-start', gap:4 }}>
+                  <div style={{ fontSize: 9, color: pr.jointsBoosterTier === 0 ? '#4ade80' : '#4ade80', lineHeight:1.4, marginBottom:3, display:'flex', alignItems:'flex-start', gap:4 }}>
                     <span style={{ fontSize:10 }}>🦴</span>
                     <div>
                       <b>Суставы LV{grossJ}{pr.jointsBoosterTier !== grossJ ? ` → LV${pr.jointsBoosterTier}` : ''}</b>
-                      {pr.jointsCoverage != null && pr.jointsRecommended ? <span style={{ color: pr.jointsBoosterTier === 0 ? '#4ade80' : 'rgba(255,255,255,0.5)', marginLeft:4, fontSize:7 }}>{pr.jointsCovered}/{pr.jointsRecommended}{pr.jointsBoosterTier === 0 ? ' ✓ покрыто' : ''}</span> : null}
-                      <span style={{ color:'rgba(255,255,255,0.5)', marginLeft:4, fontSize:7 }}>— {pr.jointsRisk}</span>
+                      {pr.jointsCoverage != null && pr.jointsRecommended ? <span style={{ color: pr.jointsBoosterTier === 0 ? '#4ade80' : 'rgba(255,255,255,0.72)', marginLeft:4, fontSize: 9 }}>{pr.jointsCovered}/{pr.jointsRecommended}{pr.jointsBoosterTier === 0 ? ' ✓ покрыто' : ''}</span> : null}
+                      <span style={{ color:'rgba(255,255,255,0.72)', marginLeft:4, fontSize: 9 }}>— {pr.jointsRisk}</span>
                       {pr.triggeredBy.filter(r => r.includes('сустав') || r.includes('Сустав') || r.includes('стан') || r.includes('Стан') || r.includes('tendin') || r.includes('компенс') || r.includes('Эскалация')).slice(0,1).map((r,i) => (
-                        <div key={i} style={{ fontSize:7, color:'rgba(255,255,255,0.4)', marginTop:1 }}>{r}</div>
+                        <div key={i} style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:1 }}>{r}</div>
                       ))}
                     </div>
                   </div>
                 )}
                 {grossH > 0 && (
-                  <div style={{ fontSize:8, color: pr.hematoBoosterTier === 0 ? '#4ade80' : '#14b8a6', lineHeight:1.4, marginBottom:3, display:'flex', alignItems:'flex-start', gap:4 }}>
+                  <div style={{ fontSize: 9, color: pr.hematoBoosterTier === 0 ? '#4ade80' : '#14b8a6', lineHeight:1.4, marginBottom:3, display:'flex', alignItems:'flex-start', gap:4 }}>
                     <span style={{ fontSize:10 }}>🩸</span>
                     <div>
                       <b>Гемато LV{grossH}{pr.hematoBoosterTier !== grossH ? ` → LV${pr.hematoBoosterTier}` : ''}</b>
-                      {pr.hematoCoverage != null && pr.hematoRecommended ? <span style={{ color: pr.hematoBoosterTier === 0 ? '#4ade80' : 'rgba(255,255,255,0.5)', marginLeft:4, fontSize:7 }}>{pr.hematoCovered}/{pr.hematoRecommended}{pr.hematoBoosterTier === 0 ? ' ✓ покрыто' : ''}</span> : null}
-                      <span style={{ color:'rgba(255,255,255,0.5)', marginLeft:4, fontSize:7 }}>— {pr.hematoRisk}</span>
+                      {pr.hematoCoverage != null && pr.hematoRecommended ? <span style={{ color: pr.hematoBoosterTier === 0 ? '#4ade80' : 'rgba(255,255,255,0.72)', marginLeft:4, fontSize: 9 }}>{pr.hematoCovered}/{pr.hematoRecommended}{pr.hematoBoosterTier === 0 ? ' ✓ покрыто' : ''}</span> : null}
+                      <span style={{ color:'rgba(255,255,255,0.72)', marginLeft:4, fontSize: 9 }}>— {pr.hematoRisk}</span>
                       {pr.triggeredBy.filter(r => r.includes('гемато') || r.includes('Гемато') || r.includes('эритропоэз') || r.includes('Эритропоэз') || r.includes('HIF') || r.includes('ЭПО') || r.includes('болденон') || r.includes('Болденон') || r.includes('Эскалация')).slice(0,1).map((r,i) => (
-                        <div key={i} style={{ fontSize:7, color:'rgba(255,255,255,0.4)', marginTop:1 }}>{r}</div>
+                        <div key={i} style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:1 }}>{r}</div>
                       ))}
                     </div>
                   </div>
                 )}
                 {pr.hepaticRisk !== 'none' && pr.hepaticRisk !== 'low' && (
-                  <div style={{ fontSize:8, color:'#fb923c', lineHeight:1.4, marginBottom:3, display:'flex', alignItems:'flex-start', gap:4 }}>
+                  <div style={{ fontSize: 9, color:'#fb923c', lineHeight:1.4, marginBottom:3, display:'flex', alignItems:'flex-start', gap:4 }}>
                     <span style={{ fontSize:10 }}>🫁</span>
                     <div>
                       <b>Печень — {pr.hepaticRisk === 'high' ? 'высокий риск' : 'умеренный риск'}</b>
                       {pr.triggeredBy.filter(r => r.includes('епат') || r.includes('Гепат') || r.includes('17α') || r.includes('LFT')).slice(0,1).map((r,i) => (
-                        <div key={i} style={{ fontSize:7, color:'rgba(255,255,255,0.4)', marginTop:1 }}>{r}</div>
+                        <div key={i} style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:1 }}>{r}</div>
                       ))}
                     </div>
                   </div>
                 )}
                 {pr.cardioRisk !== 'none' && pr.cardioRisk !== 'low' && (
-                  <div style={{ fontSize:8, color:'#f87171', lineHeight:1.4, marginBottom:3, display:'flex', alignItems:'flex-start', gap:4 }}>
+                  <div style={{ fontSize: 9, color:'#f87171', lineHeight:1.4, marginBottom:3, display:'flex', alignItems:'flex-start', gap:4 }}>
                     <span style={{ fontSize:10 }}>❤️</span>
                     <div>
                       <b>Сердечно-сосудистая — {pr.cardioRisk === 'high' ? 'высокий риск' : 'умеренный риск'}</b>
                       {pr.triggeredBy.filter(r => r.includes('кардио') || r.includes('Кардио') || r.includes('дислипид') || r.includes('Дислипид') || r.includes('гипертроф') || r.includes('HCT') || r.includes('тромбоз') || r.includes('АД')).slice(0,1).map((r,i) => (
-                        <div key={i} style={{ fontSize:7, color:'rgba(255,255,255,0.4)', marginTop:1 }}>{r}</div>
+                        <div key={i} style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:1 }}>{r}</div>
                       ))}
                     </div>
                   </div>
                 )}
                 {pr.renalRisk !== 'none' && pr.renalRisk !== 'low' && (
-                  <div style={{ fontSize:8, color:'#60a5fa', lineHeight:1.4, marginBottom:3, display:'flex', alignItems:'flex-start', gap:4 }}>
+                  <div style={{ fontSize: 9, color:'#60a5fa', lineHeight:1.4, marginBottom:3, display:'flex', alignItems:'flex-start', gap:4 }}>
                     <span style={{ fontSize:10 }}>🫘</span>
                     <div>
                       <b>Почки — {pr.renalRisk === 'high' ? 'высокий риск' : 'умеренный риск'}</b>
                       {pr.triggeredBy.filter(r => r.includes('почк') || r.includes('Почк') || r.includes('гиперфильтр') || r.includes('креатинин') || r.includes('ренал')).slice(0,1).map((r,i) => (
-                        <div key={i} style={{ fontSize:7, color:'rgba(255,255,255,0.4)', marginTop:1 }}>{r}</div>
+                        <div key={i} style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:1 }}>{r}</div>
                       ))}
                     </div>
                   </div>
                 )}
                 {pr.reproductiveRisk !== 'none' && pr.reproductiveRisk !== 'low' && (
-                  <div style={{ fontSize:8, color:'#c084fc', lineHeight:1.4, marginBottom:3, display:'flex', alignItems:'flex-start', gap:4 }}>
+                  <div style={{ fontSize: 9, color:'#c084fc', lineHeight:1.4, marginBottom:3, display:'flex', alignItems:'flex-start', gap:4 }}>
                     <span style={{ fontSize:10 }}>🧬</span>
                     <div>
                       <b>Репродуктивная/HPG — {pr.reproductiveRisk === 'high' ? 'высокий риск' : 'умеренный риск'}</b>
                       {pr.triggeredBy.filter(r => r.includes('HPG') || r.includes('супресси') || r.includes('Супресси') || r.includes('19-нор') || r.includes('ароматиз') || r.includes('эстроген') || r.includes('прогестаг') || r.includes('GnRH')).slice(0,1).map((r,i) => (
-                        <div key={i} style={{ fontSize:7, color:'rgba(255,255,255,0.4)', marginTop:1 }}>{r}</div>
+                        <div key={i} style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:1 }}>{r}</div>
                       ))}
                     </div>
                   </div>
@@ -1669,19 +1695,19 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               ♀ Женский слой: вирилизация и усиление
             </div>
             {pr.femaleVirilizationIndex != null && (
-              <div style={{ fontSize:8, color:'#fff', lineHeight:1.4, marginBottom:3 }}>
+              <div style={{ fontSize: 9, color:'#fff', lineHeight:1.4, marginBottom:3 }}>
                 <b>Дозо-индекс вирилизации: {pr.femaleVirilizationIndex}/100</b>
-                <span style={{ color:'rgba(255,255,255,0.5)', marginLeft:4, fontSize:7 }}>без длительности; полный расчёт — в протоколе «Женщины и ААС»</span>
+                <span style={{ color:'rgba(255,255,255,0.72)', marginLeft:4, fontSize: 9 }}>без длительности; полный расчёт — в протоколе «Женщины и ААС»</span>
               </div>
             )}
             {(pr.femaleFlags || []).map((f, i) => (
-              <div key={i} style={{ fontSize:8, color:'#fca5a5', lineHeight:1.4, marginBottom:2, display:'flex', alignItems:'flex-start', gap:4 }}>
+              <div key={i} style={{ fontSize: 9, color:'#fca5a5', lineHeight:1.4, marginBottom:2, display:'flex', alignItems:'flex-start', gap:4 }}>
                 <span style={{ fontSize:9 }}>{f.includes('АБСОЛЮТНОЕ') ? '🔴' : '⚠️'}</span>
                 <div>{f}</div>
               </div>
             ))}
             {layer?.added?.length ? (
-              <div style={{ fontSize:8, color:'#f9a8d4', lineHeight:1.4, marginTop:2 }}>
+              <div style={{ fontSize: 9, color:'#f9a8d4', lineHeight:1.4, marginTop:2 }}>
                 💊 Усиление поверх мужского набора: +{(layer.labels?.length ? layer.labels : layer.added).join(', ')}
               </div>
             ) : null}
@@ -1757,7 +1783,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 healthConditions: Array.isArray(health.chronicConditions) ? health.chronicConditions : state.healthConditions,
               });
             } catch {}
-          }} style={{ flex:1, fontSize:8, fontWeight:700, cursor:'pointer', padding:'5px 8px', borderRadius:6, background:'rgba(99,102,241,0.08)', border:'1px solid rgba(99,102,241,0.15)', color:'#a5b4fc' }}>📋 Из профиля (neuro/oda/pharma)</button>
+          }} style={{ flex:1, fontSize: 9, fontWeight:700, cursor:'pointer', padding:'5px 8px', borderRadius:6, background:'rgba(99,102,241,0.08)', border:'1px solid rgba(99,102,241,0.15)', color:'#a5b4fc' }}>📋 Из профиля (neuro/oda/pharma)</button>
         </div>
       )}
 
@@ -1765,7 +1791,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
       {(
         <div style={{ marginBottom:8, padding:'8px 10px', borderRadius:12, background:'rgba(24,24,27,0.3)', border:'1px solid rgba(255,255,255,0.04)' }}>
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:5 }}>
-            <span style={{ fontSize:9, fontWeight:700, color:'rgba(255,255,255,0.4)', textTransform:'uppercase', letterSpacing:'0.3px' }}>Усиление ({ALL_STACKS.length} стеков)</span>
+            <span style={{ fontSize:9, fontWeight:700, color:'rgba(255,255,255,0.72)', textTransform:'uppercase', letterSpacing:'0.3px' }}>Усиление ({ALL_STACKS.length} стеков)</span>
             <span style={{ display:'flex', gap:6 }}>
               {megaSuggestions.length > 0 && (
                 <button data-mega-open onClick={() => setShowMegaPopup(true)} style={{ fontSize:11, fontWeight:700, cursor:'pointer', padding:'5px 10px', borderRadius:6, background:'rgba(239,68,68,0.1)', border:'1px solid rgba(239,68,68,0.24)', color:'#fca5a5' }}>🚀 Мега ({megaSuggestions.length})</button>
@@ -1774,7 +1800,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
             </span>
           </div>
            <button onClick={() => setShowEnhancementPopup(true)} style={{ width:'100%', padding:'10px 12px', borderRadius:9, fontSize:11, fontWeight:800, cursor:'pointer', background:'linear-gradient(135deg,rgba(248,113,113,0.16),rgba(99,102,241,0.12))', border:'1px solid rgba(248,113,113,0.28)', color:'#fff', textAlign:'left' }}>
-             🚀 Усиление <span style={{ fontSize:8, color:'rgba(255,255,255,0.55)', fontWeight:500 }}>— системы, нейро, кровь, суставы и дополнительные стеки</span>
+             🚀 Усиление <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', fontWeight:500 }}>— системы, нейро, кровь, суставы и дополнительные стеки</span>
            </button>
           {selectedStacks.filter(id => !['articular_stack','neuroprotection_stack','mega_total_support_35'].includes(id)).length > 0 && (
             <div style={{ marginTop:4 }}>
@@ -1799,7 +1825,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
              <div style={{ padding:'14px 14px 10px' }}>
                <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:8 }}>
                  <span style={{ fontSize:13, fontWeight:800, color:'#f87171' }}>🚀 Усиление: все стеки ({ALL_STACKS.length})</span>
-                <button onClick={() => setShowEnhancementPopup(false)} style={{ padding:'5px 12px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.55)', cursor:'pointer', fontSize:12, fontWeight:600 }}>✕</button>
+                <button onClick={() => setShowEnhancementPopup(false)} style={{ padding:'5px 12px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:12, fontWeight:600 }}>✕</button>
               </div>
              <input value={enhancementSearch} onChange={e => setEnhancementSearch(e.target.value)} placeholder="🔍 Поиск стека по названию, системе или проблеме..." style={{
                  width:'100%', padding:'9px 11px', borderRadius:8, border:'1px solid rgba(255,255,255,0.12)', background:'#26262b', color:'#ffffff', fontSize:13, boxSizing:'border-box', marginBottom:8,
@@ -1830,7 +1856,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                         setGenericEnhancementPopup(system);
                         setGenericEnhancementSelected(new Set());
                       }
-                    }} style={{ padding:'7px 4px', borderRadius:7, border:`1px solid ${color}${active ? 'aa' : '55'}`, background:active ? `${color}28` : `${color}12`, color:'#fff', fontSize:8, fontWeight:700, cursor:'pointer', whiteSpace:'normal', lineHeight:1.2 }}>
+                    }} style={{ padding:'7px 4px', borderRadius:7, border:`1px solid ${color}${active ? 'aa' : '55'}`, background:active ? `${color}28` : `${color}12`, color:'#fff', fontSize: 9, fontWeight:700, cursor:'pointer', whiteSpace:'normal', lineHeight:1.2 }}>
                       {label}
                     </button>
                   );
@@ -1857,10 +1883,10 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                           background: active ? 'rgba(168,85,247,0.12)' : 'rgba(255,255,255,0.03)',
                           border: active ? '1px solid rgba(168,85,247,0.3)' : '1px solid rgba(255,255,255,0.06)' }}>
                         <div style={{ display:'flex', alignItems:'center', gap:6 }}>
-                          <span style={{ fontSize:11, minWidth:14, color: active ? '#c084fc' : 'rgba(255,255,255,0.55)' }}>{active ? '✓' : '○'}</span>
+                          <span style={{ fontSize:11, minWidth:14, color: active ? '#c084fc' : 'rgba(255,255,255,0.72)' }}>{active ? '✓' : '○'}</span>
                           <div style={{ flex:1, minWidth:0 }}>
                             <div style={{ fontSize:12, fontWeight:700, color: active ? '#c084fc' : 'rgba(240,240,245,0.9)', lineHeight:1.25 }}>{g.stackName}</div>
-                            <div style={{ fontSize:11, color:'rgba(255,255,255,0.5)', lineHeight:1.35, marginTop:2 }}>
+                            <div style={{ fontSize:11, color:'rgba(255,255,255,0.72)', lineHeight:1.35, marginTop:2 }}>
                               {g.organLabels.join(', ')} · закрывает: {g.mechLabels.join(', ')}
                             </div>
                           </div>
@@ -1869,7 +1895,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                     );
                   })}
                 </div>
-                <div style={{ fontSize:10, color:'rgba(255,255,255,0.4)', marginTop:5, lineHeight:1.35 }}>
+                <div style={{ fontSize:10, color:'rgba(255,255,255,0.72)', marginTop:5, lineHeight:1.35 }}>
                   Стек покрывает механизмы, оставшиеся незакрытыми после текущего плана поддержки.
                 </div>
               </div>
@@ -1927,15 +1953,15 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
              <div style={{ padding:'14px 14px 10px', borderBottom:'1px solid rgba(255,255,255,0.06)' }}>
                <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
                  <span style={{ fontSize:13, fontWeight:800, color:'#f87171' }}>🚀 Мега-усиление</span>
-                <button onClick={() => setShowMegaPopup(false)} style={{ padding:'4px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.55)', cursor:'pointer', fontSize:10, fontWeight:600 }}>✕</button>
+                <button onClick={() => setShowMegaPopup(false)} style={{ padding:'4px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:10, fontWeight:600 }}>✕</button>
               </div>
-              <div style={{ fontSize:9, color:'rgba(255,255,255,0.5)', marginTop:4, lineHeight:1.3 }}>
+              <div style={{ fontSize:9, color:'rgba(255,255,255,0.72)', marginTop:4, lineHeight:1.3 }}>
                 Умный подбор по непокрытым механизмам ТЗ ({finalRec?.gaps?.length || 0} gaps) и синергии с текущими препаратами ({finalRec?.subs?.length || 0})
               </div>
             </div>
             <div style={{ flex:1, overflowY:'auto', padding:'10px 14px 14px' }}>
               {megaSuggestions.length === 0 ? (
-                <div style={{ padding:'20px 10px', textAlign:'center', color:'rgba(255,255,255,0.4)', fontSize:10, lineHeight:1.5 }}>
+                <div style={{ padding:'20px 10px', textAlign:'center', color:'rgba(255,255,255,0.72)', fontSize:10, lineHeight:1.5 }}>
                   {state.pharma.aas.length === 0
                     ? '💡 Добавьте препараты курса (PED) или введите лаб-данные — Мега подберёт усиление по непокрытым механизмам.'
                     : '✅ Все доступные вещества уже в плане. Проверьте лаб-данные для активации дополнительных механизмов.'}
@@ -1963,15 +1989,15 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                             background: active ? 'rgba(239,68,68,0.1)' : 'rgba(255,255,255,0.02)',
                             border: active ? '1px solid rgba(239,68,68,0.3)' : '1px solid rgba(255,255,255,0.05)' }}>
                           <div style={{ display:'flex', alignItems:'flex-start', gap:6 }}>
-                            <span style={{ fontSize:11, minWidth:14, color: active ? '#f87171' : 'rgba(255,255,255,0.4)', marginTop:1 }}>{active ? '✓' : '○'}</span>
+                            <span style={{ fontSize:11, minWidth:14, color: active ? '#f87171' : 'rgba(255,255,255,0.72)', marginTop:1 }}>{active ? '✓' : '○'}</span>
                             <div style={{ flex:1, minWidth:0 }}>
                               <div style={{ fontSize:10, fontWeight:700, color: active ? '#fca5a5' : 'rgba(240,240,245,0.9)', lineHeight:1.2 }}>
                                 {subNameRu(s.substanceId)}
                               </div>
-                              <div style={{ fontSize:8, color:'rgba(255,255,255,0.5)', lineHeight:1.3, marginTop:2 }}>
+                              <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.3, marginTop:2 }}>
                                 {s.reason}
                               </div>
-                              <div style={{ fontSize:7, color:'rgba(255,255,255,0.35)', marginTop:3, display:'flex', gap:5, flexWrap:'wrap' }}>
+                              <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:3, display:'flex', gap:5, flexWrap:'wrap' }}>
                                 <span>📊 {s.mechsCovered.length} мех.</span>
                                 {s.synergyWith.length > 0 && (
                                   <span style={{ color:'#fbbf24', fontWeight:700 }}>⚡ синергия: {s.synergyWith.map(x => subNameRu(x)).join(', ')}</span>
@@ -2053,8 +2079,8 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 const inPlan = (finalRec?.subs || []).some(s => canonIdLocal(s.substanceId) === canonIdLocal(id));
                 const checked = selected.has(id) || inPlan;
                 return <button key={id} disabled={inPlan} onClick={() => toggle(id)} style={{ padding:'6px 7px', borderRadius:7, textAlign:'left', cursor:inPlan ? 'default' : 'pointer', background:checked ? `${color}20` : 'rgba(255,255,255,0.03)', border:`1px solid ${checked ? color+'66' : 'rgba(255,255,255,0.08)'}`, color:'#fff', opacity:inPlan ? 0.55 : 1, minWidth:0 }}>
-                  <div style={{ fontSize:8, fontWeight:700, overflowWrap:'anywhere' }}>{checked ? '✓ ' : '○ '}{subNameRu(id)}</div>
-                  <div style={{ fontSize:6, color:'rgba(255,255,255,0.55)', marginTop:2, lineHeight:1.3 }}>механизм: {domains.slice(0,2).map(d => d.label).join(', ') || '—'}</div>
+                  <div style={{ fontSize: 9, fontWeight:700, overflowWrap:'anywhere' }}>{checked ? '✓ ' : '○ '}{subNameRu(id)}</div>
+                  <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:2, lineHeight:1.3 }}>механизм: {domains.slice(0,2).map(d => d.label).join(', ') || '—'}</div>
                 </button>;
               })}
             </div>
@@ -2064,10 +2090,10 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           <div onClick={e => e.stopPropagation()} style={{ width:'94%', maxWidth:420, maxHeight:'90vh', overflow:'hidden', overflowWrap:'anywhere', wordBreak:'break-word', display:'flex', flexDirection:'column', borderRadius:18, background:'#16161a', border:`1px solid ${cfg.color}55`, color:'#fff' }}>
             <div style={{ padding:'13px 14px 9px', borderBottom:'1px solid rgba(255,255,255,0.08)' }}>
               <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between' }}><span style={{ fontSize:13, fontWeight:800, color:cfg.color }}>{cfg.icon} {cfg.label} — усиление</span><button onClick={() => setGenericEnhancementPopup(null)} style={{ color:'#fff', background:'transparent', border:'1px solid rgba(255,255,255,0.2)', borderRadius:6, padding:'3px 8px', cursor:'pointer' }}>✕</button></div>
-              <div style={{ fontSize:8, color:'#fff', opacity:.7, lineHeight:1.4, marginTop:5, overflowWrap:'anywhere' }}>{cfg.notes}</div>
+              <div style={{ fontSize: 9, color:'#fff', opacity:.7, lineHeight:1.4, marginTop:5, overflowWrap:'anywhere' }}>{cfg.notes}</div>
             </div>
             <div style={{ overflowY:'auto', padding:'10px 14px', minHeight:0 }}>
-              <div style={{ padding:'7px 8px', marginBottom:8, borderRadius:8, background:`${cfg.color}12`, border:`1px solid ${cfg.color}30`, fontSize:8, lineHeight:1.5 }}>
+              <div style={{ padding:'7px 8px', marginBottom:8, borderRadius:8, background:`${cfg.color}12`, border:`1px solid ${cfg.color}30`, fontSize: 9, lineHeight:1.5 }}>
                 <b>Механизмы:</b> {domains.length ? domains.map(d => d.label).join(' · ') : '—'}<br/>
                 <b>Анализы:</b> {activeMarkers.length ? activeMarkers.map(m => `${m} ${labText(m)}`).join(', ') : 'нет данных — поддержка по фармакологии курса, нужен контроль'}
               </div>
@@ -2076,12 +2102,12 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 panel={SYSTEM_PANELS.find(p => p.id === SYSTEM_TO_PANEL[genericEnhancementPopup]) || null}
                 contra={finalRec?.contraindications || []}
               />
-              {activeDomains.length > 0 && <button onClick={() => setGenericEnhancementSelected(new Set(autoIds))} style={{ width:'100%', padding:'8px', marginBottom:8, borderRadius:8, border:`1px solid ${cfg.color}66`, background:`${cfg.color}18`, color:'#fff', fontSize:8, fontWeight:800, cursor:'pointer', textAlign:'left' }}>⚡ AUTO по данным: {activeDomains.map(d => d.label).join(' · ')} ({autoIds.length} кандидатов)</button>}
+              {activeDomains.length > 0 && <button onClick={() => setGenericEnhancementSelected(new Set(autoIds))} style={{ width:'100%', padding:'8px', marginBottom:8, borderRadius:8, border:`1px solid ${cfg.color}66`, background:`${cfg.color}18`, color:'#fff', fontSize: 9, fontWeight:800, cursor:'pointer', textAlign:'left' }}>⚡ AUTO по данным: {activeDomains.map(d => d.label).join(' · ')} ({autoIds.length} кандидатов)</button>}
               <div style={{ fontSize:9, fontWeight:800, color:'#fff', marginBottom:5 }}>📊 Контрольные маркеры</div>
-              <div style={{ display:'flex', flexWrap:'wrap', gap:3, marginBottom:9 }}>{monitorMarkers.map(m => <span key={m} style={{ fontSize:7, padding:'2px 5px', borderRadius:4, background:labs[m] != null ? `${cfg.color}25` : 'rgba(255,255,255,0.05)', color:'#fff' }}>{m}{labs[m] != null ? `: ${labText(m)}` : ' · нет'}</span>)}</div>
+              <div style={{ display:'flex', flexWrap:'wrap', gap:3, marginBottom:9 }}>{monitorMarkers.map(m => <span key={m} style={{ fontSize: 9, padding:'2px 5px', borderRadius:4, background:labs[m] != null ? `${cfg.color}25` : 'rgba(255,255,255,0.05)', color:'#fff' }}>{m}{labs[m] != null ? `: ${labText(m)}` : ' · нет'}</span>)}</div>
               <div style={{ fontSize:9, fontWeight:800, color:'#fff', marginBottom:4 }}>⚡ Быстрые протоколы</div>
               <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:4, marginBottom:9 }}>
-                {cfg.presets.map(p => <button key={p.id} onClick={() => setGenericEnhancementSelected(new Set(p.ids))} style={{ padding:'7px 4px', borderRadius:7, border:`1px solid ${activePreset === p.id ? cfg.color+'aa' : 'rgba(255,255,255,0.12)'}`, background:activePreset === p.id ? `${cfg.color}25` : 'rgba(255,255,255,0.03)', color:'#fff', fontSize:8, fontWeight:700, cursor:'pointer' }}>LV{p.level} {p.label}</button>)}
+                {cfg.presets.map(p => <button key={p.id} onClick={() => setGenericEnhancementSelected(new Set(p.ids))} style={{ padding:'7px 4px', borderRadius:7, border:`1px solid ${activePreset === p.id ? cfg.color+'aa' : 'rgba(255,255,255,0.12)'}`, background:activePreset === p.id ? `${cfg.color}25` : 'rgba(255,255,255,0.03)', color:'#fff', fontSize: 9, fontWeight:700, cursor:'pointer' }}>LV{p.level} {p.label}</button>)}
               </div>
               <div style={{ fontSize:9, fontWeight:800, color:'#fff', marginBottom:4 }}>🧬 Специализированные домены системы</div>
               <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:4, marginBottom:9 }}>
@@ -2090,18 +2116,18 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   return <button key={d.id} onClick={() => setGenericEnhancementSelected(prev => {
                     const next = new Set(prev); d.ids.forEach(id => next.add(id)); return next;
                   })} style={{ padding:'7px', borderRadius:7, textAlign:'left', cursor:'pointer', background:active ? `${cfg.color}20` : 'rgba(255,255,255,0.03)', border:`1px solid ${active ? cfg.color+'77' : 'rgba(255,255,255,0.1)'}`, color:'#fff', minWidth:0 }}>
-                    <div style={{ fontSize:8, fontWeight:800 }}>{d.icon} {d.label}</div>
-                    {d.markers.length > 0 && <div style={{ fontSize:6, color:'rgba(255,255,255,0.58)', marginTop:2, lineHeight:1.3 }}>{d.markers.map(m => `${m}${labs[m] != null ? `=${labText(m)}` : ''}`).join(' · ')}</div>}
-                    {d.note && <div style={{ fontSize:6, color:'rgba(255,255,255,0.5)', marginTop:2, lineHeight:1.3 }}>{d.note(state)}</div>}
-                    {active && <div style={{ fontSize:6, color:cfg.color, marginTop:2 }}>⚡ активен по данным</div>}
+                    <div style={{ fontSize: 9, fontWeight:800 }}>{d.icon} {d.label}</div>
+                    {d.markers.length > 0 && <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:2, lineHeight:1.3 }}>{d.markers.map(m => `${m}${labs[m] != null ? `=${labText(m)}` : ''}`).join(' · ')}</div>}
+                    {d.note && <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:2, lineHeight:1.3 }}>{d.note(state)}</div>}
+                    {active && <div style={{ fontSize: 9, color:cfg.color, marginTop:2 }}>⚡ активен по данным</div>}
                   </button>;
                 })}
               </div>
               {renderGroup('LV1 · базовая поддержка', cfg.core, cfg.color)}
               {renderGroup('LV2 · усиление по системе/симптомам', cfg.lv2, '#fbbf24')}
               {renderGroup('LV3 · только при показаниях/под контролем', cfg.lv3, '#f87171')}
-              {systemWarnings.length > 0 && <div style={{ marginTop:8, padding:'7px 8px', borderRadius:7, background:'rgba(245,158,11,0.1)', border:'1px solid rgba(245,158,11,0.26)', color:'#fff', fontSize:7, lineHeight:1.45, overflowWrap:'anywhere' }}>{systemWarnings.map((w, i) => <div key={i}>⚠ {w}</div>)}</div>}
-              <div style={{ padding:'6px 8px', borderRadius:7, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.2)', color:'#fff', fontSize:7, lineHeight:1.45, overflowWrap:'anywhere' }}>⚠ Выбранные элементы проходят дедупликацию, safety-проверку и лимит текущего уровня перед добавлением.</div>
+              {systemWarnings.length > 0 && <div style={{ marginTop:8, padding:'7px 8px', borderRadius:7, background:'rgba(245,158,11,0.1)', border:'1px solid rgba(245,158,11,0.26)', color:'#fff', fontSize: 9, lineHeight:1.45, overflowWrap:'anywhere' }}>{systemWarnings.map((w, i) => <div key={i}>⚠ {w}</div>)}</div>}
+              <div style={{ padding:'6px 8px', borderRadius:7, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.2)', color:'#fff', fontSize: 9, lineHeight:1.45, overflowWrap:'anywhere' }}>⚠ Выбранные элементы проходят дедупликацию, safety-проверку и лимит текущего уровня перед добавлением.</div>
             </div>
             <div style={{ display:'flex', gap:6, padding:'9px 14px', borderTop:'1px solid rgba(255,255,255,0.08)', background:'#16161a' }}>
               <button onClick={() => setGenericEnhancementPopup(null)} style={{ flex:1, padding:9, borderRadius:8, color:'#fff', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.14)', cursor:'pointer' }}>Отмена</button>
@@ -2153,9 +2179,9 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   {/* Заголовок + контекст */}
                   <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:4 }}>
                    <span style={{ fontSize:13, fontWeight:800, color:'#4ade80' }}>🦴 Суставы/Связки — подбор поддержки</span>
-                   <button onClick={() => { setStackModulePopup(null); setArticularConfirm(false); }} style={{ padding:'4px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.55)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
+                   <button onClick={() => { setStackModulePopup(null); setArticularConfirm(false); }} style={{ padding:'4px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
                   </div>
-                  <div style={{ fontSize:8, color:'rgba(255,255,255,0.5)', lineHeight:1.4, marginBottom:8, padding:'5px 8px', borderRadius:6, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.05)' }}>
+                  <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4, marginBottom:8, padding:'5px 8px', borderRadius:6, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.05)' }}>
                     {jointScore < 20 ? '🟢 Низкий риск — профилактика' : jointScore < 40 ? '🟡 Умеренный риск — базовая поддержка' : jointScore < 60 ? '🟠 Высокий риск — усиленная защита' : '🔴 Критический — максимальная защита'}
                     {hasJointSymptom ? ' · боль в суставах' : ''}{crp && crp > 3 ? ` · CRP ${crp}` : ''}
                     {pedJointsTier > 0 && <span style={{ color:'#4ade80', fontWeight:700 }}> · ⚡ PED AUTO LV{pedJointsTier} ({pedJointsRisk})</span>}
@@ -2186,10 +2212,10 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                             <span style={{ fontSize:14 }}>{p.icon}</span>
                             <div style={{ flex:1 }}>
                               <div style={{ fontSize:9, fontWeight:700, color: active ? p.color : '#ffffff' }}>{p.name} {active && '✓'}</div>
-                              <div style={{ fontSize:7, color:'rgba(255,255,255,0.4)' }}>{p.desc}</div>
+                              <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{p.desc}</div>
                             </div>
                           </div>
-                          <div style={{ fontSize:6, color:'rgba(255,255,255,0.3)', marginTop:3, display:'flex', flexWrap:'wrap', gap:2 }}>
+                          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:3, display:'flex', flexWrap:'wrap', gap:2 }}>
                             {p.subs.map(sid => <span key={sid} style={{ background:'rgba(255,255,255,0.04)', padding:'1px 4px', borderRadius:3 }}>{subNameRu(sid).slice(0,10)}</span>)}
                           </div>
                         </div>
@@ -2222,15 +2248,15 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                             <div style={{ fontSize:9, fontWeight:700, color: pedAutoActive ? '#4ade80' : '#4ade80' }}>
                               PED AUTO — LV{grossJointsTier}{pedJointsTier !== grossJointsTier ? ` → LV${pedJointsTier}` : ''} ({pedJointsRisk}) {pedAutoActive && '✓'}
                             </div>
-                            <div style={{ fontSize:7, color:'rgba(255,255,255,0.4)' }}>
+                            <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>
                               Авто-выбор по стеку PED: {pedAutoIds.length} веществ
                             </div>
                           </div>
                         </div>
                         {pedAutoIds.length > 0 && (
-                          <div style={{ fontSize:6, color:'rgba(255,255,255,0.3)', marginTop:3, display:'flex', flexWrap:'wrap', gap:2 }}>
+                          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:3, display:'flex', flexWrap:'wrap', gap:2 }}>
                             {pedAutoIds.slice(0,6).map(sid => <span key={sid} style={{ background:'rgba(74,222,128,0.08)', padding:'1px 4px', borderRadius:3 }}>{subNameRu(sid).slice(0,12)}</span>)}
-                            {pedAutoIds.length > 6 && <span style={{color:'rgba(255,255,255,0.2)'}}>+{pedAutoIds.length-6}</span>}
+                            {pedAutoIds.length > 6 && <span style={{color:'rgba(255,255,255,0.72)'}}>+{pedAutoIds.length-6}</span>}
                           </div>
                         )}
                       </div>
@@ -2238,7 +2264,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   })()}
 
                   {/* Рекомендация по пресету */}
-                  <div style={{ fontSize:8, color:'rgba(255,255,255,0.5)', marginBottom:6, padding:'4px 8px', borderRadius:6, background:presetColor+'10', border:`1px solid ${presetColor}22` }}>
+                  <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom:6, padding:'4px 8px', borderRadius:6, background:presetColor+'10', border:`1px solid ${presetColor}22` }}>
                     🔍 Рекомендованный: <b style={{color:presetColor}}>
                       {jointScore < 20 ? 'Ядро' : jointScore < 40 ? 'Ядро + База' : jointScore < 60 ? 'Ядро + База + Усиление' : 'Полный протокол (все фазы)'}
                     </b>
@@ -2269,22 +2295,22 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                           }}>
                           <div style={{ width:18, height:18, borderRadius:5, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, marginTop:1,
                             background: inPlan ? 'rgba(0,230,138,0.15)' : selected ? 'rgba(129,140,248,0.2)' : 'rgba(255,255,255,0.05)',
-                            fontSize:10, fontWeight:700, color: inPlan ? '#00e68a' : selected ? '#818cf8' : 'rgba(255,255,255,0.3)' }}>
+                            fontSize:10, fontWeight:700, color: inPlan ? '#00e68a' : selected ? '#818cf8' : 'rgba(255,255,255,0.72)' }}>
                             {inPlan ? '✓' : selected ? '✓' : ''}
                           </div>
                           <div style={{ flex:1, minWidth:0 }}>
                             <div style={{ display:'flex', alignItems:'center', gap:4, flexWrap:'wrap' }}>
                               <span style={{ fontSize:9, fontWeight:600, color: inPlan ? 'rgba(255,255,255,0.4)' : '#ffffff' }}>{item.nameRu}</span>
-                              <span style={{ fontSize:7, fontWeight:600, color:'rgba(255,255,255,0.4)', padding:'0px 3px', borderRadius:3, background:'rgba(255,255,255,0.04)' }}>{item.dose}</span>
-                              {item.id === 'voltaren_gel' && <span style={{ fontSize:6, padding:'1px 4px', borderRadius:3, background:'rgba(96,165,250,0.18)', color:'#93c5fd', fontWeight:700 }}>🧴 местно · НЕ таблетка</span>}
-                              {isRecommended && <span style={{ fontSize:6, padding:'1px 4px', borderRadius:3, background:'rgba(99,102,241,0.15)', color:'#a5b4fc', fontWeight:700 }}>рек.</span>}
-                              {inPlan && <span style={{ fontSize:6, padding:'1px 4px', borderRadius:3, background:'rgba(0,230,138,0.15)', color:'#00e68a', fontWeight:700 }}>в плане</span>}
+                              <span style={{ fontSize: 9, fontWeight:600, color:'rgba(255,255,255,0.72)', padding:'0px 3px', borderRadius:3, background:'rgba(255,255,255,0.04)' }}>{item.dose}</span>
+                              {item.id === 'voltaren_gel' && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(96,165,250,0.18)', color:'#93c5fd', fontWeight:700 }}>🧴 местно · НЕ таблетка</span>}
+                              {isRecommended && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(99,102,241,0.15)', color:'#a5b4fc', fontWeight:700 }}>рек.</span>}
+                              {inPlan && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(0,230,138,0.15)', color:'#00e68a', fontWeight:700 }}>в плане</span>}
                             </div>
-                            <div style={{ fontSize:7, color:'rgba(255,255,255,0.35)', lineHeight:1.3, marginTop:1 }}>{item.desc}</div>
+                            <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.3, marginTop:1 }}>{item.desc}</div>
                             {itemDomains.length > 0 && (
                               <div style={{ display:'flex', flexWrap:'wrap', gap:2, marginTop:2 }}>
                                 {itemDomains.map(d => (
-                                  <span key={d.id} style={{ fontSize:6, padding:'1px 4px', borderRadius:3, background:d.color+'18', color:d.color, fontWeight:600 }}>{d.label}</span>
+                                  <span key={d.id} style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:d.color+'18', color:d.color, fontWeight:600 }}>{d.label}</span>
                                 ))}
                               </div>
                             )}
@@ -2347,9 +2373,9 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                  <div style={{ flex:'1 1 0%', minHeight:0, padding:'14px 14px 16px', overflowY:'auto' }}>
                   <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:4 }}>
                    <span style={{ fontSize:13, fontWeight:800, color:'#818cf8' }}>🧠 Нейропротекция — подбор поддержки</span>
-                   <button onClick={() => { setStackModulePopup(null); setNeuroConfirm(false); }} style={{ padding:'4px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.55)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
+                   <button onClick={() => { setStackModulePopup(null); setNeuroConfirm(false); }} style={{ padding:'4px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
                   </div>
-                  <div style={{ fontSize:8, color:'rgba(255,255,255,0.5)', lineHeight:1.4, marginBottom:8, padding:'5px 8px', borderRadius:6, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.05)' }}>
+                  <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4, marginBottom:8, padding:'5px 8px', borderRadius:6, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.05)' }}>
                     {neuroScore < 20 ? '🟢 Низкий риск — профилактика' : neuroScore < 40 ? '🟡 Умеренный риск — базовая поддержка' : neuroScore < 60 ? '🟠 Высокий риск — усиленная защита' : '🔴 Критический — максимальная защита'}
                     {hasInsomnia ? ' · бессонница' : ''}{hasAnxiety ? ' · тревога' : ''}{sleepHours < 7 ? ` · сон ${sleepHours}ч` : ''}{stressLevel > 7 ? ` · стресс ${stressLevel}/10` : ''}
                     {pedNeuroTier > 0 && <span style={{ color:'#818cf8', fontWeight:700 }}> · ⚡ PED AUTO LV{pedNeuroTier} ({pedNeuroRisk})</span>}
@@ -2378,12 +2404,12 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                             <span style={{ fontSize:14 }}>{p.icon}</span>
                             <div style={{ flex:1 }}>
                               <div style={{ fontSize:9, fontWeight:700, color: active ? p.color : '#ffffff' }}>{p.name} {active && '✓'}</div>
-                              <div style={{ fontSize:7, color:'rgba(255,255,255,0.4)' }}>{p.desc}</div>
+                              <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{p.desc}</div>
                             </div>
                           </div>
-                          <div style={{ fontSize:6, color:'rgba(255,255,255,0.3)', marginTop:3, display:'flex', flexWrap:'wrap', gap:2 }}>
+                          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:3, display:'flex', flexWrap:'wrap', gap:2 }}>
                             {p.subs.slice(0,3).map(sid => <span key={sid} style={{ background:'rgba(255,255,255,0.04)', padding:'1px 4px', borderRadius:3 }}>{subNameRu(sid).slice(0,12)}</span>)}
-                            {p.subs.length > 3 && <span style={{ color:'rgba(255,255,255,0.2)' }}>+{p.subs.length-3}</span>}
+                            {p.subs.length > 3 && <span style={{ color:'rgba(255,255,255,0.72)' }}>+{p.subs.length-3}</span>}
                           </div>
                         </div>
                       );
@@ -2397,14 +2423,14 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                       { label: 'Фаза 1 — профилактика', cond: 'любой курс ААС', color: '#22c55e', items: ['NAC 1200-2400 мг (утро+вечер)', 'Таурин 2-3 г (утро+вечер)', 'Глицин 3 г (на ночь)', 'Магний (цитрат/глицинат) 400 мг'] },
                       { label: 'Фаза 2 — усиление', cond: 'доза >500 мг/нед или >2 циклов', color: '#f59e0b', items: ['L-Теанин 200 мг', 'Ашваганда 300-600 мг (кортизол)', 'Агматин 1 г 2р/день (NMDA/NO)', 'Альфа-липоевая 300 мг (Nrf2)'] },
                       { label: 'Фаза 3 — 19-nor', cond: 'трен/нандролон/стимуляторы', color: '#f97316', items: ['Mg-L-треонат 2000 мг (сон/нейро)', 'Фосфатидилсерин 300-400 мг (HPA)', 'B12 метил 1000 мкг', 'Прегненолон 10-30 мг (осторожно с 19-nor)'] },
-                      { label: 'Фаза 4 — врач', cond: 'нейролептики/высокий риск', color: '#ef4444', items: ['NMDA-альтернативы: мемантин ИЛИ ламотриджин ИЛИ амантадин — НЕ комбинировать', 'α2: гуанфацин/тизанидин — только психиатр', 'Ноопепт 10-30 мг (BDNF/NGF) — только врач'] },
+                      { label: 'Фаза 4 — врач', cond: 'нейролептики/высокий риск', color: '#fca5a5', items: ['NMDA-альтернативы: мемантин ИЛИ ламотриджин ИЛИ амантадин — НЕ комбинировать', 'α2: гуанфацин/тизанидин — только психиатр', 'Ноопепт 10-30 мг (BDNF/NGF) — только врач'] },
                     ].map(ph => (
                       <div key={ph.label} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 4, background: ph.color + '0a', border: '1px solid ' + ph.color + '28' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                          <span style={{ fontSize: 7, fontWeight: 800, padding: '1px 5px', borderRadius: 3, background: ph.color + '26', color: ph.color }}>{ph.label}</span>
-                          <span style={{ fontSize: 6, color: 'rgba(255,255,255,0.5)' }}>{ph.cond}</span>
+                          <span style={{ fontSize: 9, fontWeight: 800, padding: '1px 5px', borderRadius: 3, background: ph.color + '26', color: ph.color }}>{ph.label}</span>
+                          <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{ph.cond}</span>
                         </div>
-                        <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.65)', lineHeight: 1.5, marginTop: 3, paddingLeft: 4 }}>
+                        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.65)', lineHeight: 1.5, marginTop: 3, paddingLeft: 4 }}>
                           {ph.items.map((it, ii) => <div key={ii}>• {it}</div>)}
                         </div>
                       </div>
@@ -2436,22 +2462,22 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                             <div style={{ fontSize:9, fontWeight:700, color: pedAutoActive ? '#818cf8' : '#818cf8' }}>
                               PED AUTO — LV{grossNeuroTier}{pedNeuroTier !== grossNeuroTier ? ` → LV${pedNeuroTier}` : ''} ({pedNeuroRisk}) {pedAutoActive && '✓'}
                             </div>
-                            <div style={{ fontSize:7, color:'rgba(255,255,255,0.4)' }}>
+                            <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>
                               Авто-выбор по стеку PED: {pedAutoIds.length} веществ
                             </div>
                           </div>
                         </div>
                         {pedAutoIds.length > 0 && (
-                          <div style={{ fontSize:6, color:'rgba(255,255,255,0.3)', marginTop:3, display:'flex', flexWrap:'wrap', gap:2 }}>
+                          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:3, display:'flex', flexWrap:'wrap', gap:2 }}>
                             {pedAutoIds.slice(0,6).map(sid => <span key={sid} style={{ background:'rgba(129,140,248,0.08)', padding:'1px 4px', borderRadius:3 }}>{subNameRu(sid).slice(0,12)}</span>)}
-                            {pedAutoIds.length > 6 && <span style={{color:'rgba(255,255,255,0.2)'}}>+{pedAutoIds.length-6}</span>}
+                            {pedAutoIds.length > 6 && <span style={{color:'rgba(255,255,255,0.72)'}}>+{pedAutoIds.length-6}</span>}
                           </div>
                         )}
                       </div>
                     );
                   })()}
 
-                  <div style={{ fontSize:8, color:'rgba(255,255,255,0.5)', marginBottom:6, padding:'4px 8px', borderRadius:6, background:presetColor+'10', border:`1px solid ${presetColor}22` }}>
+                  <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom:6, padding:'4px 8px', borderRadius:6, background:presetColor+'10', border:`1px solid ${presetColor}22` }}>
                     🔍 Рекомендованный: <b style={{color:presetColor}}>
                       {neuroScore < 20 ? 'Сон' : neuroScore < 40 ? 'Сон + Стресс' : neuroScore < 60 ? 'Сон + Стресс + Когнитив' : 'Полный протокол (все фазы)'}
                     </b>
@@ -2475,22 +2501,22 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                           }}>
                           <div style={{ width:18, height:18, borderRadius:5, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, marginTop:1,
                             background: inPlan ? 'rgba(0,230,138,0.15)' : selected ? 'rgba(99,102,241,0.2)' : 'rgba(255,255,255,0.05)',
-                            fontSize:10, fontWeight:700, color: inPlan ? '#00e68a' : selected ? '#818cf8' : 'rgba(255,255,255,0.3)' }}>
+                            fontSize:10, fontWeight:700, color: inPlan ? '#00e68a' : selected ? '#818cf8' : 'rgba(255,255,255,0.72)' }}>
                             {inPlan ? '✓' : selected ? '✓' : ''}
                           </div>
                           <div style={{ flex:1, minWidth:0 }}>
                             <div style={{ display:'flex', alignItems:'center', gap:4, flexWrap:'wrap' }}>
                               <span style={{ fontSize:9, fontWeight:600, color: inPlan ? 'rgba(255,255,255,0.4)' : '#ffffff' }}>{item.nameRu}</span>
-                              <span style={{ fontSize:7, fontWeight:600, color:'rgba(255,255,255,0.4)', padding:'0px 3px', borderRadius:3, background:'rgba(255,255,255,0.04)' }}>{item.dose}</span>
-                              {item.id === 'voltaren_gel' && <span style={{ fontSize:6, padding:'1px 4px', borderRadius:3, background:'rgba(96,165,250,0.18)', color:'#93c5fd', fontWeight:700 }}>🧴 местно · НЕ таблетка</span>}
-                              {isRecommended && <span style={{ fontSize:6, padding:'1px 4px', borderRadius:3, background:'rgba(99,102,241,0.15)', color:'#a5b4fc', fontWeight:700 }}>рек.</span>}
-                              {inPlan && <span style={{ fontSize:6, padding:'1px 4px', borderRadius:3, background:'rgba(0,230,138,0.15)', color:'#00e68a', fontWeight:700 }}>в плане</span>}
+                              <span style={{ fontSize: 9, fontWeight:600, color:'rgba(255,255,255,0.72)', padding:'0px 3px', borderRadius:3, background:'rgba(255,255,255,0.04)' }}>{item.dose}</span>
+                              {item.id === 'voltaren_gel' && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(96,165,250,0.18)', color:'#93c5fd', fontWeight:700 }}>🧴 местно · НЕ таблетка</span>}
+                              {isRecommended && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(99,102,241,0.15)', color:'#a5b4fc', fontWeight:700 }}>рек.</span>}
+                              {inPlan && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(0,230,138,0.15)', color:'#00e68a', fontWeight:700 }}>в плане</span>}
                             </div>
-                            <div style={{ fontSize:7, color:'rgba(255,255,255,0.35)', lineHeight:1.3, marginTop:1 }}>{item.desc}</div>
+                            <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.3, marginTop:1 }}>{item.desc}</div>
                             {itemDomains.length > 0 && (
                               <div style={{ display:'flex', flexWrap:'wrap', gap:2, marginTop:2 }}>
                                 {itemDomains.map(d => (
-                                  <span key={d.id} style={{ fontSize:6, padding:'1px 4px', borderRadius:3, background:d.color+'18', color:d.color, fontWeight:600 }}>{d.label}</span>
+                                  <span key={d.id} style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:d.color+'18', color:d.color, fontWeight:600 }}>{d.label}</span>
                                 ))}
                               </div>
                             )}
@@ -2501,7 +2527,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   </div>
 
                   {/* Safety-флаг: серотонин + СИОЗС */}
-                  <div style={{ fontSize:7, color:'rgba(168,85,247,0.7)', lineHeight:1.35, marginTop:6, padding:'5px 8px', borderRadius:6, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.18)' }}>
+                  <div style={{ fontSize: 9, color:'rgba(168,85,247,0.7)', lineHeight:1.35, marginTop:6, padding:'5px 8px', borderRadius:6, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.18)' }}>
                     ⚠️ При приёме СИОЗС/СИОЗСН (антидепрессанты) избегайте 5-HTP и L-триптофан — риск серотонинового синдрома. Стимуляторы (амфетамины/модафинил): не добавляйте ночные дофаминергики.
                   </div>
 
@@ -2559,7 +2585,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 <div style={{ flex:'1 1 0%', minHeight:0, padding:'16px 14px 16px', overflowY:'auto' }}>
                   <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:6 }}>
                     <span style={{ fontSize:13, fontWeight:800, color:'#14b8a6' }}>🩸 Кровь — гемато-защита</span>
-                    <button onClick={() => setStackModulePopup(null)} style={{ padding:'4px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.55)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
+                    <button onClick={() => setStackModulePopup(null)} style={{ padding:'4px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
                   </div>
                    <div style={{ fontSize:9, color:'#fff', lineHeight:1.5, marginBottom:8, overflowWrap:'anywhere', wordBreak:'break-word' }}>Профилактика эритроцитоза, фибринолиз, антиагрегант, реология. Синергийные группы: натто+серра+бромелайн = 3 pathway фибринолиза.</div>
 
@@ -2567,7 +2593,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   <div style={{ padding:'8px 10px', borderRadius:8, marginBottom:8, background:`${riskColor}10`, border:`1px solid ${riskColor}22` }}>
                     <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:4 }}>
                       <span style={{ fontSize:10, fontWeight:700, color:riskColor }}>{riskLabel}</span>
-                      <span style={{ fontSize:8, color:'rgba(255,255,255,0.5)' }}>Риск системы: {hematoScore}%</span>
+                      <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>Риск системы: {hematoScore}%</span>
                     </div>
                     <CalcSystemPanel
                       risk={systemRiskOf('hematologic')}
@@ -2579,7 +2605,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                         { label: 'электролиты', icon: '⚡', color: '#38bdf8', mechs: ['hem4', 'hem5'] },
                       ]}
                     />
-                    <div style={{ fontSize:8, color:'rgba(255,255,255,0.6)', lineHeight:1.4 }}>
+                    <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4 }}>
                       {hct != null && <div>• Гематокрит: {hct}% {hctGradationLabel(hct, state.profile?.sex === 'female' ? 'female' : 'male')}</div>}
                       {hgb != null && <div>• Гемоглобин: {hgb} г/л {hgb > 175 ? '⚠️' : '✓'}</div>}
                       {plt != null && <div>• Тромбоциты: {plt} {plt > 400 ? '⚠️' : '✓'}</div>}
@@ -2601,12 +2627,12 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                         <button key={p.id} onClick={() => {
                           if (active) { setHematoPreset(null); setHematoSelected(new Set()); }
                           else { setHematoPreset(p.id); setHematoSelected(new Set(p.subs.filter(id => HEMATO_CATALOG.some(c => c.id === id)))); }
-                        }} style={{ padding:'6px 8px', borderRadius:8, fontSize:8, fontWeight:600, cursor:'pointer', textAlign:'left',
+                        }} style={{ padding:'6px 8px', borderRadius:8, fontSize: 9, fontWeight:600, cursor:'pointer', textAlign:'left',
                           background: active ? 'rgba(20,184,166,0.15)' : 'rgba(255,255,255,0.03)',
                           border: active ? '1.5px solid #14b8a655' : '1px solid rgba(255,255,255,0.06)',
                           color: active ? '#14b8a6' : 'rgba(255,255,255,0.7)' }}>
                           <div style={{ fontWeight:700, marginBottom:1 }}>{p.name}</div>
-                          <div style={{ fontSize:7, color:'rgba(255,255,255,0.4)' }}>{p.desc}</div>
+                          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{p.desc}</div>
                         </button>
                       );
                     })}
@@ -2622,11 +2648,11 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                         background: pedAutoActive ? 'rgba(20,184,166,0.15)' : 'rgba(20,184,166,0.06)',
                         border: pedAutoActive ? '1.5px solid #14b8a655' : '1.5px solid #14b8a630' }}>
                         <div style={{ fontSize:9, fontWeight:700, color:'#14b8a6' }}>⚡ PED AUTO — LV{grossHematoTier}{pedHematoTier !== grossHematoTier ? ` → LV${pedHematoTier}` : ''} ({pedHematoRisk}) {pedAutoActive && '✓'}</div>
-                        <div style={{ fontSize:7, color:'rgba(255,255,255,0.5)', marginTop:2 }}>Авто-выбор по стеку PED: {pedAutoIds.length} веществ</div>
+                        <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:2 }}>Авто-выбор по стеку PED: {pedAutoIds.length} веществ</div>
                         {pedAutoIds.length > 0 && (
                           <div style={{ display:'flex', flexWrap:'wrap', gap:2, marginTop:4 }}>
-                            {pedAutoIds.slice(0,6).map(sid => <span key={sid} style={{ background:'rgba(20,184,166,0.08)', padding:'1px 4px', borderRadius:3, fontSize:7 }}>{subNameRu(sid).slice(0,12)}</span>)}
-                            {pedAutoIds.length > 6 && <span style={{color:'rgba(255,255,255,0.2)', fontSize:7}}>+{pedAutoIds.length-6}</span>}
+                            {pedAutoIds.slice(0,6).map(sid => <span key={sid} style={{ background:'rgba(20,184,166,0.08)', padding:'1px 4px', borderRadius:3, fontSize: 9 }}>{subNameRu(sid).slice(0,12)}</span>)}
+                            {pedAutoIds.length > 6 && <span style={{color:'rgba(255,255,255,0.72)', fontSize: 9}}>+{pedAutoIds.length-6}</span>}
                           </div>
                         )}
                       </button>
@@ -2636,8 +2662,8 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   {/* Ургентный баннер — порог флеботомии первичной модели (♂ 54 / ♀ 52) */}
                   {hct != null && hct >= hctCuts(state.profile?.sex === 'female' ? 'female' : 'male').urgent && (
                     <div style={{ padding:'8px 10px', borderRadius:8, marginBottom:8, background:'rgba(239,68,68,0.1)', border:'1.5px solid rgba(239,68,68,0.3)' }}>
-                      <div style={{ fontSize:9, fontWeight:700, color:'#ef4444' }}>🚨 УРГЕНТ: Hct {hct}% ≥ {hctCuts(state.profile?.sex === 'female' ? 'female' : 'male').urgent}% (порог флеботомии{state.profile?.sex === 'female' ? ', женский' : ''})</div>
-                      <div style={{ fontSize:7, color:'rgba(255,255,255,0.6)', marginTop:2, lineHeight:1.4 }}>
+                      <div style={{ fontSize:9, fontWeight:700, color: '#fca5a5' }}>🚨 УРГЕНТ: Hct {hct}% ≥ {hctCuts(state.profile?.sex === 'female' ? 'female' : 'male').urgent}% (порог флеботомии{state.profile?.sex === 'female' ? ', женский' : ''})</div>
+                      <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:2, lineHeight:1.4 }}>
                         • <b>Эритроцитаферез</b> — первая линия (1 процедура = 3-4 кровопускания)<br/>
                         • Флеботомия 400-500 мл — fallback (если аферез недоступен)<br/>
                         • При D-димер&gt;500 или симптомах ТГВ/ТЭЛА — <b>срочная медицинская оценка</b>; антикоагулянт только по назначению врача<br/>
@@ -2660,22 +2686,22 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                             background: checked ? 'rgba(20,184,166,0.12)' : 'rgba(255,255,255,0.02)',
                             border: checked ? '1px solid rgba(20,184,166,0.3)' : '1px solid rgba(255,255,255,0.05)' }}>
                           <div style={{ display:'flex', alignItems:'center', gap:6 }}>
-                            <span style={{ fontSize:10, color: checked ? '#14b8a6' : 'rgba(255,255,255,0.3)' }}>{checked ? '✓' : '○'}</span>
+                            <span style={{ fontSize:10, color: checked ? '#14b8a6' : 'rgba(255,255,255,0.72)' }}>{checked ? '✓' : '○'}</span>
                             <div style={{ flex:1 }}>
                               <span style={{ fontSize:9, fontWeight:600, color:'#ffffff' }}>{item.nameRu}</span>
-                              <span style={{ fontSize:7, color:'rgba(255,255,255,0.4)', marginLeft:4 }}>{item.dose}</span>
-                              {isRec && !inPlan && <span style={{ fontSize:6, color:'#0ea5e9', marginLeft:4, padding:'1px 3px', borderRadius:2, background:'rgba(14,165,233,0.1)' }}>рек.</span>}
-                              {inPlan && <span style={{ fontSize:6, color:'#0ea5e9', marginLeft:4, padding:'1px 3px', borderRadius:2, background:'rgba(0,230,138,0.1)' }}>в плане</span>}
+                              <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginLeft:4 }}>{item.dose}</span>
+                              {isRec && !inPlan && <span style={{ fontSize: 9, color:'#0ea5e9', marginLeft:4, padding:'1px 3px', borderRadius:2, background:'rgba(14,165,233,0.1)' }}>рек.</span>}
+                              {inPlan && <span style={{ fontSize: 9, color:'#0ea5e9', marginLeft:4, padding:'1px 3px', borderRadius:2, background:'rgba(0,230,138,0.1)' }}>в плане</span>}
                             </div>
                           </div>
-                          <div style={{ fontSize:7, color:'rgba(255,255,255,0.45)', marginTop:1, marginLeft:18 }}>{item.desc}</div>
+                          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:1, marginLeft:18 }}>{item.desc}</div>
                         </div>
                       );
                     })}
                   </div>
 
                   <div style={{ display:'flex', gap:6 }}>
-                    <button onClick={() => setStackModulePopup(null)} style={{ flex:1, padding:'10px', borderRadius:10, border:'1px solid rgba(255,255,255,0.1)', background:'transparent', color:'rgba(255,255,255,0.5)', cursor:'pointer', fontSize:11, fontWeight:600 }}>Отмена</button>
+                    <button onClick={() => setStackModulePopup(null)} style={{ flex:1, padding:'10px', borderRadius:10, border:'1px solid rgba(255,255,255,0.1)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:11, fontWeight:600 }}>Отмена</button>
                     <button onClick={() => { if (hematoSelected.size > 0) { setHematoConfirm(true); setStackModulePopup(null); } }}
                       style={{ flex:2, padding:'10px', borderRadius:10, border:'none', cursor:'pointer', fontSize:11, fontWeight:700, color:'#000',
                         background: hematoSelected.size > 0 ? 'linear-gradient(135deg,#14b8a6,#0d9488)' : 'rgba(255,255,255,0.06)' }}>
@@ -2703,27 +2729,27 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                <div style={{ flex:'1 1 0%', minHeight:0, padding:'16px 14px 16px', overflowY:'auto' }}>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:6 }}>
                  <span style={{ fontSize:13, fontWeight:800, color:meta.col }}>{meta.icon} {stackMeta?.name || stackModulePopup}</span>
-                 <button onClick={() => setStackModulePopup(null)} style={{ padding:'4px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.55)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
+                 <button onClick={() => setStackModulePopup(null)} style={{ padding:'4px 10px', borderRadius:6, border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color:'rgba(255,255,255,0.72)', cursor:'pointer', fontSize:11, fontWeight:600 }}>✕</button>
                 </div>
-                <div style={{ fontSize:9, color:'rgba(255,255,255,0.5)', lineHeight:1.5, marginBottom:8 }}>{stackMeta?.problem || ''}</div>
+                <div style={{ fontSize:9, color:'rgba(255,255,255,0.72)', lineHeight:1.5, marginBottom:8 }}>{stackMeta?.problem || ''}</div>
                 <div style={{ fontSize:10, fontWeight:700, color:'#ffffff', marginBottom:4 }}>📊 Анализ контекста</div>
-                <div style={{ fontSize:8, color:'rgba(255,255,255,0.7)', lineHeight:1.5, marginBottom:10, padding:'6px 8px', borderRadius:8, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.06)' }}>
+                <div style={{ fontSize: 9, color:'rgba(255,255,255,0.7)', lineHeight:1.5, marginBottom:10, padding:'6px 8px', borderRadius:8, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.06)' }}>
                   {contextSummary || 'Нет активных показаний'}
                 </div>
                 <div style={{ fontSize:10, fontWeight:700, color:'#ffffff', marginBottom:6 }}>💊 Вещества в модуле ({analysis.length})</div>
                 <div style={{ display:'flex', flexDirection:'column', gap:4, marginBottom:10 }}>
                   {analysis.map((a, i) => (
-                    <div key={i} style={{ padding:'6px 8px', borderRadius:8, fontSize:8, background: a.inPlan ? 'rgba(0,230,138,0.06)' : a.recommended ? 'rgba(99,102,241,0.08)' : 'rgba(255,255,255,0.02)', border:`1px solid ${a.inPlan ? 'rgba(0,230,138,0.15)' : a.recommended ? 'rgba(99,102,241,0.2)' : 'rgba(255,255,255,0.05)'}` }}>
+                    <div key={i} style={{ padding:'6px 8px', borderRadius:8, fontSize: 9, background: a.inPlan ? 'rgba(0,230,138,0.06)' : a.recommended ? 'rgba(99,102,241,0.08)' : 'rgba(255,255,255,0.02)', border:`1px solid ${a.inPlan ? 'rgba(0,230,138,0.15)' : a.recommended ? 'rgba(99,102,241,0.2)' : 'rgba(255,255,255,0.05)'}` }}>
                       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:2 }}>
-                        <span style={{ fontWeight:700, color:'#ffffff' }}>{a.subName} <span style={{ color:'rgba(255,255,255,0.4)', fontWeight:500 }}>{a.dose}</span></span>
+                        <span style={{ fontWeight:700, color:'#ffffff' }}>{a.subName} <span style={{ color:'rgba(255,255,255,0.72)', fontWeight:500 }}>{a.dose}</span></span>
                         <div style={{ display:'flex', gap:3 }}>
-                          {a.inPlan && <span style={{ fontSize:6, padding:'1px 4px', borderRadius:3, background:'rgba(0,230,138,0.15)', color:'#00e68a', fontWeight:700 }}>в плане</span>}
-                          {a.recommended && !a.inPlan && <span style={{ fontSize:6, padding:'1px 4px', borderRadius:3, background:'rgba(99,102,241,0.15)', color:'#a5b4fc', fontWeight:700 }}>рекоменд.</span>}
-                          {!a.recommended && !a.inPlan && <span style={{ fontSize:6, padding:'1px 4px', borderRadius:3, background:'rgba(255,255,255,0.05)', color:'rgba(255,255,255,0.4)', fontWeight:700 }}>опц.</span>}
+                          {a.inPlan && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(0,230,138,0.15)', color:'#00e68a', fontWeight:700 }}>в плане</span>}
+                          {a.recommended && !a.inPlan && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(99,102,241,0.15)', color:'#a5b4fc', fontWeight:700 }}>рекоменд.</span>}
+                          {!a.recommended && !a.inPlan && <span style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(255,255,255,0.05)', color:'rgba(255,255,255,0.72)', fontWeight:700 }}>опц.</span>}
                         </div>
                       </div>
-                      <div style={{ fontSize:7, color:'rgba(255,255,255,0.5)', lineHeight:1.4 }}>{a.contextReason}</div>
-                      <div style={{ fontSize:7, color:'rgba(255,255,255,0.35)', lineHeight:1.3, marginTop:2 }}>{a.mechanism.slice(0, 80)}{a.mechanism.length > 80 ? '…' : ''}</div>
+                      <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4 }}>{a.contextReason}</div>
+                      <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.3, marginTop:2 }}>{a.mechanism.slice(0, 80)}{a.mechanism.length > 80 ? '…' : ''}</div>
                     </div>
                   ))}
                 </div>
@@ -2736,7 +2762,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                     {alreadyActive ? '✓ Уже добавлен' : `Добавить модуль (${recommendedCount} рек.)`}
                   </button>
                 </div>
-                <div style={{ fontSize:7, color:'rgba(255,255,255,0.3)', marginTop:6, textAlign:'center' }}>Модуль добавляется поверх пресета. Дубли с планом автоматически исключаются.</div>
+                <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:6, textAlign:'center' }}>Модуль добавляется поверх пресета. Дубли с планом автоматически исключаются.</div>
               </div>
             </div>
           </div>
@@ -2749,17 +2775,17 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           <div style={{ fontSize:11, fontWeight:800, color:'#22c55e', marginBottom:6, display:'flex', alignItems:'center', gap:4 }}>
             🦴 Суставы/Связки — подтверждение
           </div>
-          <div style={{ fontSize:8, color:'rgba(255,255,255,0.6)', marginBottom:5, lineHeight:1.3 }}>
+          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom:5, lineHeight:1.3 }}>
             Выбрано <b style={{color:'#4ade80'}}>{articularSelected.size}</b> веществ:
           </div>
           <div style={{ display:'flex', flexWrap:'wrap', gap:3, marginBottom:8 }}>
             {Array.from(articularSelected).map(sid => (
-              <span key={sid} style={{ fontSize:8, padding:'2px 6px', borderRadius:5, fontWeight:600, background:'rgba(34,197,94,0.12)', border:'1px solid rgba(34,197,94,0.2)', color:'#4ade80' }}>
+              <span key={sid} style={{ fontSize: 9, padding:'2px 6px', borderRadius:5, fontWeight:600, background:'rgba(34,197,94,0.12)', border:'1px solid rgba(34,197,94,0.2)', color:'#4ade80' }}>
                 {subNameRu(sid)}
               </span>
             ))}
           </div>
-          <div style={{ fontSize:7, color:'rgba(255,255,255,0.4)', marginBottom:8, lineHeight:1.3 }}>
+          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom:8, lineHeight:1.3 }}>
             Вещества будут добавлены в план поддержки. Дубли с уже назначенными автоматически исключаются.
           </div>
           <div style={{ display:'flex', gap:6 }}>
@@ -2786,17 +2812,17 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           <div style={{ fontSize:11, fontWeight:800, color:'#818cf8', marginBottom:6, display:'flex', alignItems:'center', gap:4 }}>
             🧠 Нейропротекция — подтверждение
           </div>
-          <div style={{ fontSize:8, color:'rgba(255,255,255,0.6)', marginBottom:5, lineHeight:1.3 }}>
+          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom:5, lineHeight:1.3 }}>
             Выбрано <b style={{color:'#a5b4fc'}}>{neuroSelected.size}</b> веществ:
           </div>
           <div style={{ display:'flex', flexWrap:'wrap', gap:3, marginBottom:8 }}>
             {Array.from(neuroSelected).map(sid => (
-              <span key={sid} style={{ fontSize:8, padding:'2px 6px', borderRadius:5, fontWeight:600, background:'rgba(99,102,241,0.12)', border:'1px solid rgba(99,102,241,0.2)', color:'#a5b4fc' }}>
+              <span key={sid} style={{ fontSize: 9, padding:'2px 6px', borderRadius:5, fontWeight:600, background:'rgba(99,102,241,0.12)', border:'1px solid rgba(99,102,241,0.2)', color:'#a5b4fc' }}>
                 {subNameRu(sid)}
               </span>
             ))}
           </div>
-          <div style={{ fontSize:7, color:'rgba(255,255,255,0.4)', marginBottom:8, lineHeight:1.3 }}>
+          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom:8, lineHeight:1.3 }}>
             Вещества будут добавлены в план поддержки. Дубли с уже назначенными автоматически исключаются.
           </div>
           <div style={{ display:'flex', gap:6 }}>
@@ -2823,17 +2849,17 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           <div style={{ fontSize:11, fontWeight:800, color:'#14b8a6', marginBottom:6, display:'flex', alignItems:'center', gap:4 }}>
             🩸 Кровь — подтверждение
           </div>
-          <div style={{ fontSize:8, color:'rgba(255,255,255,0.6)', marginBottom:5, lineHeight:1.3 }}>
+          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom:5, lineHeight:1.3 }}>
             Выбрано <b style={{color:'#14b8a6'}}>{hematoSelected.size}</b> веществ:
           </div>
           <div style={{ display:'flex', flexWrap:'wrap', gap:3, marginBottom:8 }}>
             {Array.from(hematoSelected).map(sid => (
-              <span key={sid} style={{ fontSize:8, padding:'2px 6px', borderRadius:5, fontWeight:600, background:'rgba(20,184,166,0.12)', border:'1px solid rgba(20,184,166,0.2)', color:'#14b8a6' }}>
+              <span key={sid} style={{ fontSize: 9, padding:'2px 6px', borderRadius:5, fontWeight:600, background:'rgba(20,184,166,0.12)', border:'1px solid rgba(20,184,166,0.2)', color:'#14b8a6' }}>
                 {subNameRu(sid)}
               </span>
             ))}
           </div>
-          <div style={{ fontSize:7, color:'rgba(255,255,255,0.4)', marginBottom:8, lineHeight:1.3 }}>
+          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom:8, lineHeight:1.3 }}>
             Вещества будут добавлены в план поддержки. Дубли с уже назначенными автоматически исключаются.
           </div>
           <div style={{ display:'flex', gap:6 }}>
@@ -2856,7 +2882,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
       {/* ===== КАРТОЧКА СИМПТОМОВ ===== */}
       <div style={{ margin:'6px 0', borderRadius:10, overflow:'hidden' }}>
-        <div onClick={() => setShowSymptoms(!showSymptoms)} style={{ padding:'7px 9px', cursor:'pointer', display:'flex', justifyContent:'space-between', alignItems:'center', background:'rgba(99,102,241,0.06)', border:'1px solid rgba(99,102,241,0.15)', borderRadius: showSymptoms ? '10px 10px 0 0' : 10 }}>
+        <div {...toggleA11y(() => setShowSymptoms(!showSymptoms), showSymptoms)} style={{ minHeight: 44, padding:'7px 9px', cursor:'pointer', display:'flex', justifyContent:'space-between', alignItems:'center', background:'rgba(99,102,241,0.06)', border:'1px solid rgba(99,102,241,0.15)', borderRadius: showSymptoms ? '10px 10px 0 0' : 10 }}>
           <span style={{ fontSize:9, fontWeight:700, color:'#818cf8' }}>
             🩺 Симптомы (отметьте актуальные) {symptoms.length > 0 ? `(${symptoms.length})` : ''}
           </span>
@@ -2912,8 +2938,8 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 }
               } catch {}
               setSymptoms(Array.from(active));
-            } catch {} }} style={{ fontSize:7, fontWeight:700, cursor:'pointer', padding:'2px 6px', borderRadius:4, background:'rgba(99,102,241,0.1)', border:'1px solid rgba(99,102,241,0.2)', color:'#a5b4fc' }}>📋 Из профиля</button>
-            <span style={{ fontSize:8, color:'rgba(255,255,255,0.55)' }}>{showSymptoms ? '▲ скрыть' : '▼ показать'}</span>
+            } catch {} }} style={{ fontSize: 9, fontWeight:700, cursor:'pointer', padding:'2px 6px', borderRadius:4, background:'rgba(99,102,241,0.1)', border:'1px solid rgba(99,102,241,0.2)', color:'#a5b4fc' }}>📋 Из профиля</button>
+            <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{showSymptoms ? '▲ скрыть' : '▼ показать'}</span>
           </div>
         </div>
         {showSymptoms && (
@@ -2928,7 +2954,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               const active = symptoms.includes(sym);
               return (
                 <button key={sym} onClick={() => setSymptoms(prev => active ? prev.filter(s => s !== sym) : [...prev, sym])}
-                  style={{ padding:'3px 7px', borderRadius:6, fontSize:8, fontWeight:600, cursor:'pointer', border:`1px solid ${active ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.06)'}`, background: active ? 'rgba(99,102,241,0.15)' : 'transparent', color: active ? '#a5b4fc' : 'rgba(255,255,255,0.55)' }}>
+                  style={{ padding:'3px 7px', borderRadius:6, fontSize: 9, fontWeight:600, cursor:'pointer', border:`1px solid ${active ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.06)'}`, background: active ? 'rgba(99,102,241,0.15)' : 'transparent', color: active ? '#a5b4fc' : 'rgba(255,255,255,0.72)' }}>
                   {active ? '✓' : ''} {label}
                 </button>
               );
@@ -2941,18 +2967,18 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
       {phaseInfo && (
         <div style={{ marginBottom:8, padding:'8px 10px', borderRadius:12, background:'linear-gradient(135deg,rgba(99,102,241,0.08),rgba(139,92,246,0.05))', border:'1px solid rgba(139,92,246,0.2)' }}>
           <div style={{ fontSize:10, fontWeight:800, color:'#818cf8', marginBottom:2 }}>📋 Фаза: {phaseInfo.label}</div>
-          <div style={{ fontSize:7, color:'rgba(255,255,255,0.5)', lineHeight:1.4, marginBottom:5 }}>{phaseInfo.algorithm}</div>
+          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4, marginBottom:5 }}>{phaseInfo.algorithm}</div>
           <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>
-            <span style={{ fontSize:7, padding:'2px 6px', borderRadius:5, background:'rgba(99,102,241,0.12)', color:'#818cf8', fontWeight:600 }}>Мех: {phaseInfo.coreMechs.slice(0,3).join(', ')}</span>
-            <span style={{ fontSize:7, padding:'2px 6px', borderRadius:5, background:'rgba(34,197,94,0.12)', color:'#22c55e', fontWeight:600 }}>Буст: {phaseInfo.allowBoosters ? 'да' : 'нет'}</span>
-            <span style={{ fontSize:7, padding:'2px 6px', borderRadius:5, background:'rgba(245,158,11,0.12)', color:'#f59e0b', fontWeight:600 }}>Доза: ×{phaseInfo.doseTier}</span>
+            <span style={{ fontSize: 9, padding:'2px 6px', borderRadius:5, background:'rgba(99,102,241,0.12)', color:'#818cf8', fontWeight:600 }}>Мех: {phaseInfo.coreMechs.slice(0,3).join(', ')}</span>
+            <span style={{ fontSize: 9, padding:'2px 6px', borderRadius:5, background:'rgba(34,197,94,0.12)', color:'#22c55e', fontWeight:600 }}>Буст: {phaseInfo.allowBoosters ? 'да' : 'нет'}</span>
+            <span style={{ fontSize: 9, padding:'2px 6px', borderRadius:5, background:'rgba(245,158,11,0.12)', color:'#f59e0b', fontWeight:600 }}>Доза: ×{phaseInfo.doseTier}</span>
           </div>
         </div>
       )}
 
       {/* Summary */}
       {rec && (
-        <div style={{ fontSize:8, fontWeight:500, color:'rgba(255,255,255,0.55)', marginBottom:6, lineHeight:1.4 }}>
+        <div style={{ fontSize: 9, fontWeight:500, color:'rgba(255,255,255,0.72)', marginBottom:6, lineHeight:1.4 }}>
           {rec.summary}
         </div>
       )}
@@ -2968,8 +2994,8 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
         const arrow = (gross: number, net: number) => gross !== net ? `→LV${net}` : '';
         return (
           <div style={{ marginBottom:6, padding:'6px 8px', borderRadius:8, background:'rgba(99,102,241,0.04)', border:'1px solid rgba(99,102,241,0.1)' }}>
-            <div style={{ fontSize:7, fontWeight:700, color:'#a5b4fc', marginBottom:2 }}>⚡ О подборе: авто-защита по стеку PED</div>
-            <div style={{ fontSize:7, color:'rgba(255,255,255,0.7)', lineHeight:1.5 }}>
+            <div style={{ fontSize: 9, fontWeight:700, color:'#a5b4fc', marginBottom:2 }}>⚡ О подборе: авто-защита по стеку PED</div>
+            <div style={{ fontSize: 9, color:'rgba(255,255,255,0.7)', lineHeight:1.5 }}>
               {gN > 0 && <>🧠 LV{gN}{arrow(gN, pr.neuroBoosterTier)}{subsOf('neuro') ? ` (${subsOf('neuro')})` : ''}{(gJ > 0 || gH > 0) ? ' · ' : ''}</>}
               {gJ > 0 && <>🦴 LV{gJ}{arrow(gJ, pr.jointsBoosterTier)}{subsOf('joints') ? ` (${subsOf('joints')})` : ''}{gH > 0 ? ' · ' : ''}</>}
               {gH > 0 && <>🩸 LV{gH}{arrow(gH, pr.hematoBoosterTier)}{subsOf('hemato') ? ` (${subsOf('hemato')})` : ''}</>}
@@ -2977,7 +3003,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
             <button
               data-ped-risk-link
               onClick={() => { try { document.getElementById('calc-ped-risk-summary')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch { /* клик без скролла */ } }}
-              style={{ marginTop:3, padding:'2px 7px', borderRadius:5, cursor:'pointer', fontSize:6.5, fontWeight:700, background:'rgba(99,102,241,0.1)', border:'1px solid rgba(99,102,241,0.24)', color:'#a5b4fc' }}
+              style={{ marginTop:3, padding:'2px 7px', borderRadius:5, cursor:'pointer', fontSize: 9, fontWeight:700, background:'rgba(99,102,241,0.1)', border:'1px solid rgba(99,102,241,0.24)', color:'#a5b4fc' }}
             >↑ Полная сводка выше</button>
           </div>
         );
@@ -2987,14 +3013,14 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           здесь одна строка-индекс + ссылка (флаги/усиление/дозо-индекс — в сводке). */}
       {finalRecWithResidual?.pedRisk?.sex === 'female' && ((finalRecWithResidual.pedRisk.femaleFlags?.length || 0) > 0 || finalRecWithResidual.femaleLayer) && (
         <div data-female-layer="details" style={{ marginBottom:6, padding:'6px 8px', borderRadius:8, background:'rgba(244,114,182,0.05)', border:'1px solid rgba(244,114,182,0.14)' }}>
-          <div style={{ fontSize:7, color:'#f9a8d4', lineHeight:1.5 }}>
+          <div style={{ fontSize: 9, color:'#f9a8d4', lineHeight:1.5 }}>
             ♀ Женский слой: индекс {finalRecWithResidual.pedRisk.femaleVirilizationIndex ?? 0}/100 · флагов {(finalRecWithResidual.pedRisk.femaleFlags || []).length}
             {finalRecWithResidual.femaleLayer?.added?.length ? ` · усиление: +${(finalRecWithResidual.femaleLayer.labels?.length ? finalRecWithResidual.femaleLayer.labels : finalRecWithResidual.femaleLayer.added).join(', ')}` : ''}
           </div>
           <button
             data-female-layer-link
             onClick={() => { try { document.getElementById('calc-female-layer-summary')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch { /* клик без скролла */ } }}
-            style={{ marginTop:3, padding:'2px 7px', borderRadius:5, cursor:'pointer', fontSize:6.5, fontWeight:700, background:'rgba(244,114,182,0.1)', border:'1px solid rgba(244,114,182,0.26)', color:'#f9a8d4' }}
+            style={{ marginTop:3, padding:'2px 7px', borderRadius:5, cursor:'pointer', fontSize: 9, fontWeight:700, background:'rgba(244,114,182,0.1)', border:'1px solid rgba(244,114,182,0.26)', color:'#f9a8d4' }}
           >↑ Подробности выше</button>
         </div>
       )}
@@ -3005,17 +3031,50 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
         <div id="calc-alerts-summary">
           {rec.stopCourse ? (
             <div style={{ margin:'5px 0', padding:'8px 10px', borderRadius:10, background:'rgba(239,68,68,0.12)', border:'1.5px solid rgba(239,68,68,0.3)' }}>
-              <div style={{ fontSize:11, fontWeight:800, color:'#ef4444', marginBottom:3 }}>⛔ ОСТАНОВИТЬ КУРС</div>
-              {rec.alerts.map((a, i) => <div key={i} style={{ fontSize:8, color:'#fca5a5', marginBottom:1, lineHeight:1.4 }}>{a.message}</div>)}
-              <div style={{ fontSize:7, color:'rgba(255,255,255,0.5)', marginTop:3 }}>Рекомендации — для специалиста. Не заменяют консультацию врача.</div>
+              <div style={{ fontSize:11, fontWeight:800, color: '#fca5a5', marginBottom:3 }}>⛔ ОСТАНОВИТЬ КУРС</div>
+              {rec.alerts.map((a, i) => <div key={i} style={{ fontSize: 9, color:'#fca5a5', marginBottom:1, lineHeight:1.4 }}>{a.message}</div>)}
+              <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:3 }}>Рекомендации — для специалиста. Не заменяют консультацию врача.</div>
             </div>
           ) : (
             <div style={{ margin:'5px 0', padding:'7px 9px', borderRadius:8, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.2)' }}>
-              {rec.alerts.map((a, i) => <div key={i} style={{ fontSize:8, color:'#fbbf24', marginBottom:1, lineHeight:1.4 }}>⚠ {a.message}</div>)}
+              {rec.alerts.map((a, i) => <div key={i} style={{ fontSize: 9, color:'#fbbf24', marginBottom:1, lineHeight:1.4 }}>⚠ {a.message}</div>)}
             </div>
           )}
         </div>
       )}
+
+      {/* Предупреждения курса (Д4): однострочные дубли pedFlags убраны —
+          детали с рекомендациями показывает SafetyPedEscalation (единый развёрнутый блок).
+          Блок вынесен на верхний уровень (вне свёрнутого «Мониторинга»): клинические
+          предупреждения курса (protocolWarnings/guardrails) должны быть видны сразу. */}
+      {finalRec && (() => {
+        const flags = finalRec.pedFlags;
+        const escalationCount = flags ? [
+          flags.hasOral17, flags.isMultiOral, flags.hasTren, flags.isGHPlusInsulin,
+          flags.isWinnyPlusOxy, flags.hasNandrolone, flags.hasGH, flags.has17AlphaAndGH,
+        ].filter(Boolean).length : 0;
+        const guardrailsCount = (finalRecWithResidual ?? finalRec)?.guardrails?.length || 0;
+        const protocolWarningsCount = (finalRecWithResidual ?? finalRec)?.protocolWarnings?.length || 0;
+        if (escalationCount === 0 && guardrailsCount === 0 && protocolWarningsCount === 0) return null;
+        return (
+          <div style={{ marginTop: 8 }}>
+            <div {...toggleA11y(() => setShowCourseWarnings(!showCourseWarnings), showCourseWarnings)} style={{ minHeight: 44, display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '7px 9px', borderRadius: showCourseWarnings ? '8px 8px 0 0' : 8, background: 'rgba(168,85,247,0.06)', border: '1px solid rgba(168,85,247,0.16)' }}>
+              <span style={{ fontSize: 10, fontWeight: 700, color: '#a855f7', display: 'flex', alignItems: 'center', gap: 5 }}>
+                ⚠️ Предупреждения о курсе
+                <span style={{ fontSize: 9, fontWeight: 600, color: 'rgba(168,85,247,0.6)', padding: '1px 5px', borderRadius: 4, background: 'rgba(168,85,247,0.12)' }}>{escalationCount + protocolWarningsCount}</span>
+              </span>
+              <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{showCourseWarnings ? '▲ скрыть' : '▼ показать'}</span>
+            </div>
+            {showCourseWarnings && (
+              <div style={{ padding: '7px 10px', borderRadius: '0 0 8px 8px', background: 'rgba(168,85,247,0.04)', border: '1px solid rgba(168,85,247,0.1)', borderTop: 'none' }}>
+                <SafetyProtocolWarnings rec={finalRecWithResidual ?? finalRec} />
+                <SafetyGuardrails rec={finalRecWithResidual ?? finalRec} />
+                <SafetyPedEscalation rec={finalRecWithResidual ?? finalRec} />
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* ===== РУЧНОЙ РЕЖИМ: всегда видимый план из выбранных стеков ===== */}
       {level === 'manual' && manualResultSubs.length > 0 && (
@@ -3031,8 +3090,8 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 <div key={ms.id} style={{ fontSize:11, padding:'3px 8px', borderRadius:6, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.05)' }}>
                   <span style={{ fontWeight:600, color:'rgba(240,240,245,0.9)' }}>{cat?.nameRu || cat?.name || ms.id}</span>
                   {ms.dose && <span style={{ color:'#00e68a', marginLeft:4 }}>{ms.dose}</span>}
-                  {ms.timing && <span style={{ color:'rgba(255,255,255,0.55)', marginLeft:4 }}>{ms.timing}</span>}
-                  <span style={{ color:'rgba(255,255,255,0.3)', marginLeft:4, fontSize:10 }}>· {ms.stack}</span>
+                  {ms.timing && <span style={{ color:'rgba(255,255,255,0.72)', marginLeft:4 }}>{ms.timing}</span>}
+                  <span style={{ color:'rgba(255,255,255,0.72)', marginLeft:4, fontSize:10 }}>· {ms.stack}</span>
                 </div>
               );
             })}
@@ -3043,25 +3102,25 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
       {/* ===== НАЗНАЧЕНИЕ (результат) ===== */}
       {finalRec && finalRec.subs.length > 0 && (
         <div>
-          <div onClick={() => setShowPrescription(!showPrescription)} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer', marginBottom:4 }}>
+          <div {...toggleA11y(() => setShowPrescription(!showPrescription), showPrescription)} style={{ minHeight: 44, display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer', marginBottom:4 }}>
             <span style={{ fontSize:11, fontWeight:700, color:'#ffffff', display:'flex', alignItems:'center', gap:4 }}>
               💊 План поддержки: {finalRec.subs.filter(s => !NON_DRUG_IDS.has(s.substanceId)).length} препаратов
-              <span style={{ fontSize:7, color:'rgba(255,255,255,0.45)', fontWeight:500 }}>
+              <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', fontWeight:500 }}>
                 · база {finalRec.subs.filter(s => planItemKind(s.substanceId) === 'База').length}
                 · минералы {finalRec.subs.filter(s => planItemKind(s.substanceId) === 'Минерал').length}
               </span>
               {finalRec.titrationFactors && finalRec.titrationFactors.size > 0 && (
-                <span style={{ fontSize:8, fontWeight:600, color:'#f59e0b', padding:'1px 5px', borderRadius:4, background:'rgba(245,158,11,0.15)' }}>↑{finalRec.titrationFactors.size}</span>
+                <span style={{ fontSize: 9, fontWeight:600, color:'#f59e0b', padding:'1px 5px', borderRadius:4, background:'rgba(245,158,11,0.15)' }}>↑{finalRec.titrationFactors.size}</span>
               )}
             </span>
-            <span style={{ fontSize:8, color:'rgba(255,255,255,0.55)' }}>{showPrescription ? '▲ скрыть' : '▼ показать'}</span>
+            <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{showPrescription ? '▲ скрыть' : '▼ показать'}</span>
           </div>
 
           {showPrescription && (
             <>
               {/* Краткий список препаратов (compact summary) — без базы курса */}
               <div style={{ marginBottom:6, padding:'6px 8px', borderRadius:8, background:'rgba(24,24,27,0.3)', border:'1px solid rgba(255,255,255,0.06)' }}>
-                <div style={{ fontSize:7, fontWeight:700, color:'rgba(255,255,255,0.4)', marginBottom:3, textTransform:'uppercase', letterSpacing:'0.3px' }}>Список ({finalRec.subs.filter(s => !NON_DRUG_IDS.has(s.substanceId)).length}) · база курса — в карточке «Образ жизни»</div>
+                <div style={{ fontSize: 9, fontWeight:700, color:'rgba(255,255,255,0.72)', marginBottom:3, textTransform:'uppercase', letterSpacing:'0.3px' }}>Список ({finalRec.subs.filter(s => !NON_DRUG_IDS.has(s.substanceId)).length}) · база курса — в карточке «Образ жизни»</div>
                 <div style={{ display:'flex', flexWrap:'wrap', gap:2 }}>
                   {finalRec.subs.filter(s => !NON_DRUG_IDS.has(s.substanceId)).map((s, i) => {
                     const titrF = finalRec.titrationFactors?.get(canonIdLocal(s.substanceId));
@@ -3079,14 +3138,15 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                         onClick={() => scrollToSubstance(s.substanceId)}
                         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); scrollToSubstance(s.substanceId); } }}
                         style={{
-                        fontSize: 7, padding: '2px 6px', borderRadius: 5, fontWeight: 600, cursor: 'pointer',
+                        minHeight: 44, display: 'inline-flex', alignItems: 'center',
+                        fontSize: 9, padding: '2px 6px', borderRadius: 5, fontWeight: 600, cursor: 'pointer',
                         background: mixPlanIds.has(canonIdLocal(s.substanceId)) ? 'rgba(139,92,246,0.12)' : (isTitr ? 'rgba(245,158,11,0.1)' : 'rgba(99,102,241,0.08)'),
                         border: mixPlanIds.has(canonIdLocal(s.substanceId)) ? '1px solid rgba(139,92,246,0.3)' : (isTitr ? '1px solid rgba(245,158,11,0.2)' : '1px solid rgba(99,102,241,0.12)'),
                         color: mixPlanIds.has(canonIdLocal(s.substanceId)) ? '#c4b5fd' : '#a5b4fc',
                       }}>
                          {planItemKind(s.substanceId) === 'База' ? '🧭 ' : planItemKind(s.substanceId) === 'Минерал' ? '⚡ ' : ''}{subNameRu(s.substanceId)}{mg ? ` ${formatDefaultDose(s.substanceId, mg)}` : ''}
-                        {mixPlanIds.has(canonIdLocal(s.substanceId)) && <span style={{ marginLeft: 3, fontSize: 6, color: '#c4b5fd', fontWeight: 800 }}>🏋️</span>}
-                        {isDoctorControlled(s.substanceId) && <span style={{ marginLeft: 3, fontSize: 6, color: '#fca5a5', fontWeight: 800 }}>👨‍⚕️</span>}
+                        {mixPlanIds.has(canonIdLocal(s.substanceId)) && <span style={{ marginLeft: 3, fontSize: 9, color: '#c4b5fd', fontWeight: 800 }}>🏋️</span>}
+                        {isDoctorControlled(s.substanceId) && <span style={{ marginLeft: 3, fontSize: 9, color: '#fca5a5', fontWeight: 800 }}>👨‍⚕️</span>}
                         {isTitr && <span title="Лаб-титрация: ориентир по анализам; в дозу плана не заложена (см. обоснование)"> ↑{((titrF! - 1) * 100).toFixed(0)}%</span>}
                       </span>
                     );
@@ -3197,18 +3257,18 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
         const mixQueue = readSupportPlanQueue();
         return (
           <div style={{ marginTop: 8 }}>
-            <div onClick={() => setShowMixCard(!showMixCard)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '7px 9px', borderRadius: showMixCard ? '8px 8px 0 0' : 8, background: 'rgba(139,92,246,0.06)', border: '1px solid rgba(139,92,246,0.2)' }}>
+            <div {...toggleA11y(() => setShowMixCard(!showMixCard), showMixCard)} style={{ minHeight: 44, display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '7px 9px', borderRadius: showMixCard ? '8px 8px 0 0' : 8, background: 'rgba(139,92,246,0.06)', border: '1px solid rgba(139,92,246,0.2)' }}>
               <span style={{ fontSize: 10, fontWeight: 700, color: '#a78bfa', display: 'flex', alignItems: 'center', gap: 5 }}>
                 🏋️ Тренировочные миксы и пресеты здоровья ({mixQueue.length})
-                <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.45)', fontWeight: 500 }}>
+                <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', fontWeight: 500 }}>
                   · внесено в план: {mixQueue.reduce((s, e) => s + e.ids.length, 0)} веществ
                 </span>
               </span>
-              <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)' }}>{showMixCard ? '▲ скрыть' : '▼ показать'}</span>
+              <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{showMixCard ? '▲ скрыть' : '▼ показать'}</span>
             </div>
             {showMixCard && (
               <>
-                <div style={{ padding: '5px 9px', fontSize: 8, color: 'rgba(255,255,255,0.5)', background: 'rgba(139,92,246,0.04)', border: '1px solid rgba(139,92,246,0.1)', borderTop: 'none' }}>
+                <div style={{ padding: '5px 9px', fontSize: 9, color:'rgba(255,255,255,0.72)', background: 'rgba(139,92,246,0.04)', border: '1px solid rgba(139,92,246,0.1)', borderTop: 'none' }}>
                   Сохранены из «Интеллект тренировки». Вещества участвуют в расчёте рисков, дозировок, синергий и мониторинга этого плана. Рекомендации — в «⭐ Избранном» блока БАД.
                 </div>
                 {mixQueue.map(entry => (
@@ -3216,29 +3276,29 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <div style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>
                         {entry.kind === 'preset' ? '🧪' : '💪'} {entry.title}
-                        <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)', fontWeight: 500 }}> · {entry.ids.length} веществ</span>
+                        <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', fontWeight: 500 }}> · {entry.ids.length} веществ</span>
                       </div>
                       {mixRemoveConfirm === entry.recId ? (
                         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                           <button onClick={() => { removeFromSupportPlanQueue(entry.recId); setMixQueueRefresh(v => v + 1); setMixRemoveConfirm(null); }}
                             style={{ fontSize: 9, color: 'rgba(255,255,255,0.75)', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, cursor: 'pointer', whiteSpace: 'nowrap', padding: '3px 8px' }}>Убрать из плана</button>
                           <button onClick={() => { removeFromSupportPlanQueue(entry.recId); deleteFavRecommendation(entry.recId); setMixQueueRefresh(v => v + 1); setMixRemoveConfirm(null); }}
-                            style={{ fontSize: 9, color: '#ef4444', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 6, cursor: 'pointer', whiteSpace: 'nowrap', padding: '3px 8px' }}>🗑 И из избранного</button>
+                            style={{ fontSize: 9, color: '#fca5a5', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 6, cursor: 'pointer', whiteSpace: 'nowrap', padding: '3px 8px' }}>🗑 И из избранного</button>
                         </div>
                       ) : (
                         <button onClick={() => setMixRemoveConfirm(entry.recId)}
-                          style={{ fontSize: 9, color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap', padding: '3px 6px' }}>🗑 Убрать из плана</button>
+                          style={{ fontSize: 9, color: '#fca5a5', background: 'none', border: 'none', cursor: 'pointer', whiteSpace: 'nowrap', padding: '3px 6px' }}>🗑 Убрать из плана</button>
                       )}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, marginTop: 4 }}>
                       {entry.ids.map((id, i) => (
-                        <span key={i} style={{ fontSize: 8, padding: '1px 5px', borderRadius: 4, fontWeight: 600, background: 'rgba(139,92,246,0.12)', border: '1px solid rgba(139,92,246,0.2)', color: '#c4b5fd' }}>
+                        <span key={i} style={{ fontSize: 9, padding: '1px 5px', borderRadius: 4, fontWeight: 600, background: 'rgba(139,92,246,0.12)', border: '1px solid rgba(139,92,246,0.2)', color: '#c4b5fd' }}>
                           {subNameRu(id)}
                         </span>
                       ))}
                     </div>
                     {mixRemoveConfirm === entry.recId && (
-                      <div style={{ marginTop: 4, fontSize: 8, color: 'rgba(255,255,255,0.5)' }}>
+                      <div style={{ marginTop: 4, fontSize: 9, color:'rgba(255,255,255,0.72)' }}>
                         Подтвердите: убрать только из плана или также удалить рекомендацию из «⭐ Избранного» блока БАД?
                       </div>
                     )}
@@ -3264,12 +3324,12 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
         };
         return (
           <div style={{ marginTop: 8 }}>
-            <div onClick={() => setShowLifestyle(!showLifestyle)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '7px 9px', borderRadius: showLifestyle ? '8px 8px 0 0' : 8, background: 'rgba(34,197,94,0.06)', border: '1px solid rgba(34,197,94,0.16)' }}>
+            <div {...toggleA11y(() => setShowLifestyle(!showLifestyle), showLifestyle)} style={{ minHeight: 44, display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '7px 9px', borderRadius: showLifestyle ? '8px 8px 0 0' : 8, background: 'rgba(34,197,94,0.06)', border: '1px solid rgba(34,197,94,0.16)' }}>
               <span style={{ fontSize: 10, fontWeight: 700, color: '#4ade80', display: 'flex', alignItems: 'center', gap: 5 }}>
                 🌿 Образ жизни — база курса
-                <span style={{ fontSize: 7, fontWeight: 600, color: 'rgba(74,222,128,0.6)', padding: '1px 5px', borderRadius: 4, background: 'rgba(34,197,94,0.1)' }}>{lifestyleSubs.length} пунктов · не препараты</span>
+                <span style={{ fontSize: 9, fontWeight: 600, color: '#86efac', padding: '1px 5px', borderRadius: 4, background: 'rgba(34,197,94,0.1)' }}>{lifestyleSubs.length} пунктов · не препараты</span>
               </span>
-              <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)' }}>{showLifestyle ? '▲ скрыть' : '▼ показать'}</span>
+              <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{showLifestyle ? '▲ скрыть' : '▼ показать'}</span>
             </div>
             {showLifestyle && (
               <div style={{ padding: '7px 10px', borderRadius: '0 0 8px 8px', background: 'rgba(34,197,94,0.04)', border: '1px solid rgba(34,197,94,0.1)', borderTop: 'none' }}>
@@ -3279,14 +3339,14 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                     <div key={s.substanceId} style={{ padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
                         <span style={{ fontSize: 9, fontWeight: 700, color: '#fff' }}>{planItemKind(s.substanceId) === 'База' ? '🧭' : '⚡'} {subNameRu(s.substanceId)}</span>
-                        <span style={{ fontSize: 8, color: '#4ade80', textAlign: 'right' }}>{e?.dosage?.timing || ''}</span>
+                        <span style={{ fontSize: 9, color: '#4ade80', textAlign: 'right' }}>{e?.dosage?.timing || ''}</span>
                       </div>
-                      <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.65)', marginTop: 2, lineHeight: 1.45 }}>{e?.description || s.reason}</div>
-                      <div style={{ fontSize: 7, color: '#4ade80', marginTop: 2 }}>Риск: {impact(s.substanceId)}</div>
+                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.65)', marginTop: 2, lineHeight: 1.45 }}>{e?.description || s.reason}</div>
+                      <div style={{ fontSize: 9, color: '#4ade80', marginTop: 2 }}>Риск: {impact(s.substanceId)}</div>
                     </div>
                   );
                 })}
-                <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.45)', marginTop: 5, lineHeight: 1.45 }}>
+                <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop: 5, lineHeight: 1.45 }}>
                   Участвуют в механизм-ориентированном расчёте риска (cv/ren/hem/liv) автоматически; не считаются таблетками и не увеличивают pill burden.
                 </div>
               </div>
@@ -3307,31 +3367,31 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
             return pc.some((c: any) => c.severity && c.severity !== 'LOW');
           } catch { return false; }
         })();
-        const hasBleeding = (() => {
-          const FIB = ['nattokinase', 'serrapeptase', 'bromelain', 'lumbrokinase', 'aspirin', 'dipyridamole', 'pentoxifylline', 'warfarin', 'enoxaparin', 'sulodexide', 'ginkgo', 'garlic'];
-          const inPlan = new Set(finalRec.subs.map((s: any) => (s.substanceId || '').toLowerCase()));
-          return FIB.filter(id => inPlan.has(id)).length >= 2;
-        })();
+        const hasBleeding = bleedingStackHits(
+          finalRec.subs.map((s: any) => s.substanceId),
+          planDoseOf('omega3', state.profile?.weight, finalRec.titrationFactors),
+        ).length >= 2;
         if (!hasSynergy && !hasRisks && !hasInteractions && !hasGaps && !hasConflicts && !hasBleeding) return null;
         // Единая палитра подсекций блока
         const sevRow = (color: string, bg: string, border: string): React.CSSProperties => ({ padding: '4px 7px', borderRadius: 5, marginBottom: 3, background: bg, border: `1px solid ${border}` });
-        const subHeader: React.CSSProperties = { fontSize: 7, fontWeight: 700, color: 'rgba(255,255,255,0.55)', margin: '6px 0 4px', textTransform: 'uppercase', letterSpacing: '0.3px' };
-        const chip = (color: string): React.CSSProperties => ({ fontSize: 6, fontWeight: 800, color, padding: '1px 5px', borderRadius: 3, background: `${color}18` });
+        const subHeader: React.CSSProperties = { fontSize: 9, fontWeight: 700, color:'rgba(255,255,255,0.72)', margin: '6px 0 4px', textTransform: 'uppercase', letterSpacing: '0.3px' };
+        const chip = (color: string): React.CSSProperties => ({ fontSize: 9, fontWeight: 800, color, padding: '1px 5px', borderRadius: 3, background: `${color}18` });
         return (
         <div style={{ marginTop:8 }}>
-          <div onClick={() => setShowSynergy(!showSynergy)} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer', padding:'7px 9px', borderRadius: showSynergy ? '8px 8px 0 0' : 8, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.14)' }}>
+          <div {...toggleA11y(() => setShowSynergy(!showSynergy), showSynergy)} style={{ minHeight: 44, display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer', padding:'7px 9px', borderRadius: showSynergy ? '8px 8px 0 0' : 8, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.14)' }}>
             <span style={{ fontSize:10, fontWeight:700, color:'#a78bfa', display:'flex', alignItems:'center', gap:5 }}>
               🧬 Синергии и взаимодействия плана
-              {pairSynergies.length > 0 && <span style={{ fontSize:7, fontWeight:600, color:'rgba(167,139,250,0.6)', padding:'1px 5px', borderRadius:4, background:'rgba(168,85,247,0.1)' }}>{pairSynergies.length} пар</span>}
+              {pairSynergies.length > 0 && <span style={{ fontSize: 9, fontWeight:600, color:'#c4b5fd', padding:'1px 5px', borderRadius:4, background:'rgba(168,85,247,0.1)' }}>{pairSynergies.length} пар</span>}
             </span>
-            <span style={{ fontSize:8, color:'rgba(255,255,255,0.55)' }}>{showSynergy ? '▲ скрыть' : '▼ показать'}</span>
+            <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{showSynergy ? '▲ скрыть' : '▼ показать'}</span>
           </div>
           {showSynergy && (
             <div style={{ padding:'6px 10px', borderRadius:'0 0 8px 8px', background:'rgba(168,85,247,0.05)', border:'1px solid rgba(168,85,247,0.1)', borderTop:'none' }}>
               {(() => {
-                const FIB = ['nattokinase', 'serrapeptase', 'bromelain', 'lumbrokinase', 'aspirin', 'dipyridamole', 'pentoxifylline', 'warfarin', 'enoxaparin', 'sulodexide', 'ginkgo', 'garlic'];
-                const inPlan = new Set(finalRec.subs.map((s: any) => (s.substanceId || '').toLowerCase()));
-                const hits = FIB.filter(id => inPlan.has(id));
+                const hits = bleedingStackHits(
+                  finalRec.subs.map((s: any) => s.substanceId),
+                  planDoseOf('omega3', state.profile?.weight, finalRec.titrationFactors),
+                );
                 if (hits.length >= 2) {
                   const high = hits.length >= 3;
                   return (
@@ -3348,25 +3408,25 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   <div style={subHeader}>Риски плана поддержки</div>
                   {(finalRec.supportRisks || []).map(r => (
                     <div key={r.id} style={sevRow(r.level === 'high' ? '#f87171' : r.level === 'medium' ? '#fbbf24' : '#60a5fa', r.level === 'high' ? 'rgba(239,68,68,0.09)' : r.level === 'medium' ? 'rgba(245,158,11,0.07)' : 'rgba(96,165,250,0.06)', r.level === 'high' ? 'rgba(239,68,68,0.28)' : r.level === 'medium' ? 'rgba(245,158,11,0.22)' : 'rgba(96,165,250,0.2)')}>
-                      <div style={{ fontSize: 8, fontWeight: 800, color: r.level === 'high' ? '#f87171' : r.level === 'medium' ? '#fbbf24' : '#60a5fa' }}>⚠ {r.label} {r.level === 'high' ? '(высокий)' : r.level === 'medium' ? '(повышенный)' : '(контроль)'}</div>
-                      <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.7)', lineHeight: 1.4, marginTop: 1 }}>{r.detail}</div>
+                      <div style={{ fontSize: 9, fontWeight: 800, color: r.level === 'high' ? '#f87171' : r.level === 'medium' ? '#fbbf24' : '#60a5fa' }}>⚠ {r.label} {r.level === 'high' ? '(высокий)' : r.level === 'medium' ? '(повышенный)' : '(контроль)'}</div>
+                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)', lineHeight: 1.4, marginTop: 1 }}>{r.detail}</div>
                     </div>
                   ))}
-                  <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.45)', lineHeight: 1.4, marginTop: 3 }}>
+                  <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight: 1.4, marginTop: 3 }}>
                     Препараты с пометкой <span style={{ color: '#fca5a5', fontWeight: 800 }}>👨‍⚕️</span> — рецептурные, принимать под обязательным контролем врача.
                   </div>
                 </div>
               )}
-              {synergyDesc.map((s, i) => <div key={`desc-${i}`} style={{ fontSize:8, color:'#c4b5fd', marginBottom:3, lineHeight:1.5 }}>{s}</div>)}
+              {synergyDesc.map((s, i) => <div key={`desc-${i}`} style={{ fontSize: 9, color:'#c4b5fd', marginBottom:3, lineHeight:1.5 }}>{s}</div>)}
               {pairSynergies.length > 0 && (
                 <>
-                  <div style={{ fontSize:7, fontWeight:700, color:'#93c5fd', margin:'6px 0 4px', textTransform:'uppercase', letterSpacing:'0.3px' }}>Синергии ({pairSynergies.length})</div>
+                  <div style={{ fontSize: 9, fontWeight:700, color:'#93c5fd', margin:'6px 0 4px', textTransform:'uppercase', letterSpacing:'0.3px' }}>Синергии ({pairSynergies.length})</div>
                   {pairSynergies.map((syn, i) => (
                     <div key={`pair-${i}`} style={{ padding:'4px 7px', borderRadius:5, marginBottom:3, background:'rgba(96,165,250,0.05)', border:'1px solid rgba(96,165,250,0.14)', width:'100%', boxSizing:'border-box' }}>
-                      <div style={{ fontSize:8, color:'#bfdbfe', lineHeight:1.5 }}>
-                        <b>{syn.group.map(id => subNameRu(id)).join(' + ')}</b> — {syn.effect}{syn.score ? ` (+${syn.score})` : ''} <span style={{ fontSize:6, fontWeight:700, color: syn.severity === 'HIGH' ? '#4ade80' : '#fbbf24', padding: '1px 4px', borderRadius: 3, background: syn.severity === 'HIGH' ? 'rgba(34,197,94,0.15)' : 'rgba(245,158,11,0.12)' }}>{syn.severity}</span>
+                      <div style={{ fontSize: 9, color:'#bfdbfe', lineHeight:1.5 }}>
+                        <b>{syn.group.map(id => subNameRu(id)).join(' + ')}</b> — {syn.effect}{syn.score ? ` (+${syn.score})` : ''} <span style={{ fontSize: 9, fontWeight:700, color: syn.severity === 'HIGH' ? '#4ade80' : '#fbbf24', padding: '1px 4px', borderRadius: 3, background: syn.severity === 'HIGH' ? 'rgba(34,197,94,0.15)' : 'rgba(245,158,11,0.12)' }}>{syn.severity}</span>
                       </div>
-                      <div style={{ fontSize:7, color:'rgba(255,255,255,0.6)', lineHeight:1.4, marginTop:1 }}>{syn.mechanism}</div>
+                      <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4, marginTop:1 }}>{syn.mechanism}</div>
                     </div>
                   ))}
                 </>
@@ -3400,7 +3460,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 const sevBg: Record<string, string> = { block: 'rgba(239,68,68,0.09)', warn: 'rgba(245,158,11,0.07)', monitor: 'rgba(96,165,250,0.05)' };
                 return (
                   <>
-                    <div style={{ fontSize:7, fontWeight:700, color: hasBlock ? '#f87171' : 'rgba(255,255,255,0.5)', margin:'6px 0 4px', textTransform:'uppercase', letterSpacing:'0.3px' }}>
+                    <div style={{ fontSize: 9, fontWeight:700, color: hasBlock ? '#f87171' : 'rgba(255,255,255,0.72)', margin:'6px 0 4px', textTransform:'uppercase', letterSpacing:'0.3px' }}>
                       Взаимодействия ({interactions.length}){hasBlock ? ' · есть запрещённые' : ''}
                     </div>
                     {(['block', 'warn', 'monitor'] as const).map(sev => {
@@ -3408,17 +3468,17 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                       if (items.length === 0) return null;
                       return (
                         <div key={sev} style={{ padding:'4px 7px', borderRadius:5, background:sevBg[sev], border:`1px solid ${sevColor[sev]}18`, marginBottom:3 }}>
-                          <div style={{ fontSize:7, fontWeight:800, color:sevColor[sev], marginBottom:2 }}>{sevLabel[sev]} ({items.length})</div>
+                          <div style={{ fontSize: 9, fontWeight:800, color:sevColor[sev], marginBottom:2 }}>{sevLabel[sev]} ({items.length})</div>
                           {items.map((intr, i) => (
-                            <div key={i} style={{ fontSize:7, color:'rgba(255,255,255,0.75)', marginBottom:3, lineHeight:1.4 }}>
+                            <div key={i} style={{ fontSize: 9, color:'rgba(255,255,255,0.75)', marginBottom:3, lineHeight:1.4 }}>
                               <div style={{ fontWeight:700, marginBottom:1 }}>
-                                <span style={{ fontSize:8, marginRight:2 }}>{sev === 'block' ? '⛔' : sev === 'warn' ? '⚠' : '🔬'}</span>
+                                <span style={{ fontSize: 9, marginRight:2 }}>{sev === 'block' ? '⛔' : sev === 'warn' ? '⚠' : '🔬'}</span>
                                 <span style={{ color:'#fff' }}>{fmtSub(intr.a)}</span>
                                 <span style={{ opacity:0.5, margin:'0 3px' }}>+</span>
                                 <span style={{ color:'#fff' }}>{fmtSub(intr.b)}</span>
                               </div>
                               <div style={{ opacity:0.75 }}><span style={{ fontWeight:600, opacity:0.6 }}>Механизм: </span>{intr.reason}</div>
-                              <div style={{ fontSize:6, opacity:0.6 }}><span style={{ fontWeight:600 }}>Действие: </span>{intr.action}</div>
+                              <div style={{ fontSize: 9, opacity:0.6 }}><span style={{ fontWeight:600 }}>Действие: </span>{intr.action}</div>
                             </div>
                           ))}
                         </div>
@@ -3434,6 +3494,14 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
         </div>
         );
       })()}
+
+      {/* Вымывание нутриентов (drug-induced depletion) — вне свёрнутого мониторинга:
+          предупреждение должно быть видно сразу, когда движок его нашёл. */}
+      {planResult && (planResult.depletionWarnings?.length || 0) > 0 && (
+        <div data-calc-depletion style={{ marginTop: 8 }}>
+          <SafetyDepletion planResult={planResult} />
+        </div>
+      )}
 
       {/* ===== МОНИТОРИНГ АНАЛИЗОВ (врачебный протокол) ===== */}
       {finalRec && finalRec.subs.length > 0 && (() => {
@@ -3478,42 +3546,42 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
         return (
           <div style={{ marginTop:6 }}>
-            <div onClick={() => setShowMonitoring(!showMonitoring)} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer', padding:'7px 9px', borderRadius: showMonitoring ? '8px 8px 0 0' : 8, background:'rgba(96,165,250,0.08)', border:'1px solid rgba(96,165,250,0.2)' }}>
+            <div {...toggleA11y(() => setShowMonitoring(!showMonitoring), showMonitoring)} style={{ minHeight: 44, display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer', padding:'7px 9px', borderRadius: showMonitoring ? '8px 8px 0 0' : 8, background:'rgba(96,165,250,0.08)', border:'1px solid rgba(96,165,250,0.2)' }}>
               <span style={{ fontSize:10, fontWeight:700, color:'#60a5fa', display:'flex', alignItems:'center', gap:5 }}>
                 🩻 Мониторинг анализов и показателей
-                <span style={{ fontSize:7, fontWeight:600, color:'rgba(96,165,250,0.5)', padding:'1px 5px', borderRadius:4, background:'rgba(96,165,250,0.1)' }}>K0–K10</span>
-                <span style={{ fontSize:7, fontWeight:600, color:'rgba(255,255,255,0.45)', padding:'1px 5px', borderRadius:4, background:'rgba(255,255,255,0.04)' }}>{(() => {
+                <span style={{ fontSize: 9, fontWeight:600, color:'#93c5fd', padding:'1px 5px', borderRadius:4, background:'rgba(96,165,250,0.1)' }}>K0–K10</span>
+                <span style={{ fontSize: 9, fontWeight:600, color:'rgba(255,255,255,0.72)', padding:'1px 5px', borderRadius:4, background:'rgba(255,255,255,0.04)' }}>{(() => {
                   try {
                     return phaseLabTeaser((finalRec as any)?.pedFlags || null, (((finalRec as any)?.phase || 'course') as PhaseKey), personalMarkers.length);
                   } catch { return ''; }
                 })()}</span>
                 {alertsCount > 0 && (
-                  <span data-alerts-badge style={{ fontSize:7, fontWeight:700, color:'#fbbf24', padding:'1px 5px', borderRadius:4, background:'rgba(245,158,11,0.14)' }}>🟠 тревоги: {alertsCount} — в сводке</span>
+                  <span data-alerts-badge style={{ fontSize: 9, fontWeight:700, color:'#fbbf24', padding:'1px 5px', borderRadius:4, background:'rgba(245,158,11,0.14)' }}>🟠 тревоги: {alertsCount} — в сводке</span>
                 )}
               </span>
-              <span style={{ fontSize:8, color:'rgba(255,255,255,0.55)' }}>{showMonitoring ? '▲ скрыть' : '▼ показать'}</span>
+              <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{showMonitoring ? '▲ скрыть' : '▼ показать'}</span>
             </div>
             {showMonitoring && (
               <div style={{ padding:'8px 9px', background:'rgba(96,165,250,0.03)', border:'1px solid rgba(96,165,250,0.1)', borderTop:'none', borderRadius:'0 0 8px 8px' }}>
                 {/* ── Витальные показатели (ежедневно) ── */}
                 <div style={{ marginBottom:7 }}>
-                  <div style={{ fontSize:8, fontWeight:700, color:'#93c5fd', marginBottom:3 }}>📊 Витальные показатели (ежедневно)</div>
+                  <div style={{ fontSize: 9, fontWeight:700, color:'#93c5fd', marginBottom:3 }}>📊 Витальные показатели (ежедневно)</div>
                   <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:3 }}>
                     <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.05)' }}>
-                      <div style={{ fontSize:7, fontWeight:700, color:'#f87171', marginBottom:1 }}>❤️ АД (утром, покой)</div>
-                      <div style={{ fontSize:6, color:'rgba(255,255,255,0.5)', lineHeight:1.3 }}>Цель: &lt;130/85 (идеал &lt;120/80)<br/>При ↑ &gt;140/90 — коррекция</div>
+                      <div style={{ fontSize: 9, fontWeight:700, color:'#f87171', marginBottom:1 }}>❤️ АД (утром, покой)</div>
+                      <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.3 }}>Цель: &lt;130/85 (идеал &lt;120/80)<br/>При ↑ &gt;140/90 — коррекция</div>
                     </div>
                     <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.05)' }}>
-                      <div style={{ fontSize:7, fontWeight:700, color:'#fbbf24', marginBottom:1 }}>💓 ЧСС (утром, покой)</div>
-                      <div style={{ fontSize:6, color:'rgba(255,255,255,0.5)', lineHeight:1.3 }}>Цель: 60–80 уд/мин<br/>Тахикардия &gt;90 — ЭКГ, коррекция</div>
+                      <div style={{ fontSize: 9, fontWeight:700, color:'#fbbf24', marginBottom:1 }}>💓 ЧСС (утром, покой)</div>
+                      <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.3 }}>Цель: 60–80 уд/мин<br/>Тахикардия &gt;90 — ЭКГ, коррекция</div>
                     </div>
                     <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.05)' }}>
-                      <div style={{ fontSize:7, fontWeight:700, color:'#4ade80', marginBottom:1 }}>⚖️ Вес (еженедельно)</div>
-                      <div style={{ fontSize:6, color:'rgba(255,255,255,0.5)', lineHeight:1.3 }}>Контроль задержки воды<br/>↑ &gt;2 кг/нед — отёки, Na⁺</div>
+                      <div style={{ fontSize: 9, fontWeight:700, color:'#4ade80', marginBottom:1 }}>⚖️ Вес (еженедельно)</div>
+                      <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.3 }}>Контроль задержки воды<br/>↑ &gt;2 кг/нед — отёки, Na⁺</div>
                     </div>
                     <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.05)' }}>
-                      <div style={{ fontSize:7, fontWeight:700, color:'#a78bfa', marginBottom:1 }}>🌡️ Температура</div>
-                      <div style={{ fontSize:6, color:'rgba(255,255,255,0.5)', lineHeight:1.3 }}>
+                      <div style={{ fontSize: 9, fontWeight:700, color:'#a78bfa', marginBottom:1 }}>🌡️ Температура</div>
+                      <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.3 }}>
                         При симптомах — инфекция<br/>{isInject ? '↑ на инъекциях — риск абсцесса' : 'При лихорадке >38°C — врач'}
                       </div>
                     </div>
@@ -3529,17 +3597,17 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                     if (hasLabs) {
                       return (
                         <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(96,165,250,0.08)', border:'1px solid rgba(96,165,250,0.12)', marginBottom:4 }}>
-                          <div style={{ fontSize:7, fontWeight:700, color:'#93c5fd', marginBottom:2 }}>🔬 Текущие показатели ({Object.keys(labsValues).length})</div>
+                          <div style={{ fontSize: 9, fontWeight:700, color:'#93c5fd', marginBottom:2 }}>🔬 Текущие показатели ({Object.keys(labsValues).length})</div>
                           <div style={{ display:'flex', flexWrap:'wrap', gap:3 }}>
                             {Object.entries(labsValues).sort((a, b) => a[0].localeCompare(b[0])).map(([mk, val]) => (
-                              <span key={mk} style={{ fontSize:6, padding:'1px 4px', borderRadius:3, background:'rgba(96,165,250,0.12)', border:'1px solid rgba(96,165,250,0.2)', color:'#fff' }}>{mk}: {val}</span>
+                              <span key={mk} style={{ fontSize: 9, padding:'1px 4px', borderRadius:3, background:'rgba(96,165,250,0.12)', border:'1px solid rgba(96,165,250,0.2)', color:'#fff' }}>{mk}: {val}</span>
                             ))}
                           </div>
                         </div>
                       );
                     }
                     return (
-                      <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.2)', marginBottom:4, fontSize:6, color:'rgba(255,255,255,0.6)', lineHeight:1.5 }}>
+                      <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.2)', marginBottom:4, fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.5 }}>
                         ⚠ Анализы не введены: график построен по фармакологии и фазе, но фактический уровень рисков не подтверждён. Введите анализы для персональной оценки.
                       </div>
                     );
@@ -3549,7 +3617,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                       график фазы (monitoringSchedule) — те же маркеры, но без целей и
                       красных флагов: пользователь видел «Мониторинг», «врачебный
                       протокол» и «K0–K10» как три копии одного списка. */}
-                  <div style={{ fontSize:6, color:'rgba(255,255,255,0.55)', marginBottom:3, lineHeight:1.4 }}>
+                  <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom:3, lineHeight:1.4 }}>
                     🗓 Единый перечень — карточки фаз K0–K10 (это и есть врачебный протокол мониторинга). Ниже: привязка к веществам плана, системы, инструменты, экстренные признаки.
                   </div>
 
@@ -3568,39 +3636,39 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                       привязку (аудит «одно и то же» — без второй копии текста). */}
                   <div style={{ padding:'6px 7px', borderRadius:6, background:'rgba(96,165,250,0.10)', border:'1px solid rgba(96,165,250,0.18)', marginBottom:4 }}>
                     <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:4, marginBottom:3 }}>
-                      <div style={{ fontSize:7, fontWeight:700, color:'#93c5fd' }}>
+                      <div style={{ fontSize: 9, fontWeight:700, color:'#93c5fd' }}>
                         💊 Анализы по веществам плана ({displayedPersonal.length}{!showCoveredMarkers && coveredPersonalCount > 0 ? ` доп., +${coveredPersonalCount} в K-карточках` : ''})
                       </div>
                       {coveredPersonalCount > 0 && (
                         <button
                           type="button"
                           onClick={() => setShowCoveredMarkers(v => !v)}
-                          style={{ fontSize:6, padding:'2px 6px', borderRadius:4, cursor:'pointer', background:'rgba(96,165,250,0.12)', border:'1px solid rgba(96,165,250,0.25)', color:'#93c5fd', fontWeight:600 }}
+                          style={{ fontSize: 9, padding:'2px 6px', borderRadius:4, cursor:'pointer', background:'rgba(96,165,250,0.12)', border:'1px solid rgba(96,165,250,0.25)', color:'#93c5fd', fontWeight:600 }}
                         >
                           {showCoveredMarkers ? 'Скрыть дубли K-карт' : `Показать все (+${coveredPersonalCount})`}
                         </button>
                       )}
                     </div>
                     {personalMarkers.length === 0 ? (
-                      <div style={{ fontSize:6, color:'rgba(255,255,255,0.5)', lineHeight:1.4 }}>Для назначенных веществ не заданы специфические маркеры мониторинга — см. базовые панели в K-карточках.</div>
+                      <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4 }}>Для назначенных веществ не заданы специфические маркеры мониторинга — см. базовые панели в K-карточках.</div>
                     ) : displayedPersonal.length === 0 ? (
-                      <div style={{ fontSize:6, color:'rgba(255,255,255,0.55)', lineHeight:1.4 }}>Все {coveredPersonalCount} маркеров плана уже входят в K-карточки выше (дубли скрыты).</div>
+                      <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4 }}>Все {coveredPersonalCount} маркеров плана уже входят в K-карточки выше (дубли скрыты).</div>
                     ) : null}
                     <div style={{ display:'flex', flexDirection:'column', gap:3 }}>
                       {displayedPersonal.map((m, mi) => {
                         const covered = markerCoveredByMarkers(m.what, cardMarkers);
                         return (
                         <div key={mi} style={{ padding:'4px 6px', borderRadius:5, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.06)' }}>
-                          <div style={{ fontSize:7, fontWeight:700, color:'#bfdbfe', marginBottom:1 }}>{m.what}</div>
+                          <div style={{ fontSize: 9, fontWeight:700, color:'#bfdbfe', marginBottom:1 }}>{m.what}</div>
                           {!covered && (
-                            <div style={{ fontSize:6, color:'rgba(255,255,255,0.55)', lineHeight:1.4 }}>
+                            <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4 }}>
                               <span style={{ color:'#94a3b8', fontWeight:600 }}>Когда:</span> {m.when || '—'}
                               {m.target ? <> · <span style={{ color:'#94a3b8', fontWeight:600 }}>Цель:</span> {m.target}</> : null}
                             </div>
                           )}
                           <div style={{ display:'flex', flexWrap:'wrap', gap:2, marginTop:2 }}>
                             {m.subs.map((sn, si) => (
-                              <span key={si} style={{ fontSize:6, color:'#e2e8f0', padding:'1px 4px', borderRadius:3, background:'rgba(96,165,250,0.14)', border:'1px solid rgba(96,165,250,0.22)' }}>{sn}</span>
+                              <span key={si} style={{ fontSize: 9, color:'#e2e8f0', padding:'1px 4px', borderRadius:3, background:'rgba(96,165,250,0.14)', border:'1px solid rgba(96,165,250,0.22)' }}>{sn}</span>
                             ))}
                           </div>
                         </div>
@@ -3620,14 +3688,14 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                     return (
                       <>
                         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:4, marginBottom:4 }}>
-                          <div style={{ fontSize:8, fontWeight:700, color:'#ffffff' }}>
+                          <div style={{ fontSize: 9, fontWeight:700, color:'#ffffff' }}>
                             📋 Системы плана ({activePanels.length}/{SYSTEM_PANELS.length} активны)
                           </div>
                           {inactivePanels.length > 0 && (
                             <button
                               type="button"
                               onClick={() => setShowInactiveSystems(v => !v)}
-                              style={{ fontSize:6, padding:'2px 6px', borderRadius:4, cursor:'pointer', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.14)', color:'rgba(255,255,255,0.65)', fontWeight:600 }}
+                              style={{ fontSize: 9, padding:'2px 6px', borderRadius:4, cursor:'pointer', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.14)', color:'rgba(255,255,255,0.65)', fontWeight:600 }}
                             >
                               {showInactiveSystems ? 'Скрыть неактивные' : `Показать неактивные (${inactivePanels.length})`}
                             </button>
@@ -3640,19 +3708,19 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                           <div key={panel.id} style={{ padding:'5px 7px', borderRadius:6, marginBottom:3, background: isActive ? `${panel.color}08` : 'rgba(255,255,255,0.01)', border:`1px solid ${isActive ? panel.color+'18' : 'rgba(255,255,255,0.04)'}`, opacity: isActive ? 1 : 0.6 }}>
                             <div style={{ display:'flex', alignItems:'center', gap:4, marginBottom:2 }}>
                               <span style={{ fontSize:11 }}>{panel.icon}</span>
-                              <span style={{ fontSize:8, fontWeight:700, color: isActive ? panel.color : 'rgba(255,255,255,0.55)' }}>{panel.name}</span>
-                              {!isActive && <span style={{ fontSize:6, color:'rgba(255,255,255,0.3)', padding:'1px 4px', borderRadius:3, background:'rgba(255,255,255,0.04)' }}>не задействована</span>}
+                              <span style={{ fontSize: 9, fontWeight:700, color: isActive ? panel.color : 'rgba(255,255,255,0.72)' }}>{panel.name}</span>
+                              {!isActive && <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', padding:'1px 4px', borderRadius:3, background:'rgba(255,255,255,0.04)' }}>не задействована</span>}
                             </div>
-                            <div style={{ fontSize:6, color:'rgba(255,255,255,0.5)', lineHeight:1.5, marginLeft:16 }}>
+                            <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.5, marginLeft:16 }}>
                               {isActive
                                 ? <><span style={{ fontWeight:600, color:panel.color }}>⚠ Тревога:</span> <span style={{ color:panel.color, opacity:0.85 }}>{panel.alert}</span></>
                                 : <span>система не задействована планом — анализы появятся вместе с препаратами этой системы</span>}
                             </div>
                             {isActive && drivers.length > 0 && (
                               <div style={{ display:'flex', flexWrap:'wrap', gap:2, marginTop:3, marginLeft:16 }}>
-                                <span style={{ fontSize:6, color:'rgba(255,255,255,0.4)' }}>вещества плана: </span>
+                                <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>вещества плана: </span>
                                 {drivers.map((dn, di) => (
-                                  <span key={di} style={{ fontSize:6, color:'#e2e8f0', padding:'1px 4px', borderRadius:3, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.08)' }}>{dn}</span>
+                                  <span key={di} style={{ fontSize: 9, color:'#e2e8f0', padding:'1px 4px', borderRadius:3, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.08)' }}>{dn}</span>
                                 ))}
                               </div>
                             )}
@@ -3667,25 +3735,25 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 {/* ── Инструментальный мониторинг (персонализированный по курсу/системам) ── */}
                 {(onAnyPed || hasCardio || hasHepatic || hasRenal) && (
                 <div style={{ marginBottom:7 }}>
-                  <div style={{ fontSize:8, fontWeight:700, color:'#a78bfa', marginBottom:3 }}>🖥️ Инструментальный мониторинг</div>
+                  <div style={{ fontSize: 9, fontWeight:700, color:'#a78bfa', marginBottom:3 }}>🖥️ Инструментальный мониторинг</div>
                   <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:3 }}>
                     {(hasCardio || onAnyPed) && (
-                      <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize:6, color:'rgba(255,255,255,0.6)', lineHeight:1.4 }}>
+                      <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4 }}>
                         <span style={{ fontWeight:700, color:'#c4b5fd' }}>ЭКГ</span><br/>Исходно + каждые 6 мес<br/>QTc, гипертрофия ЛЖ
                       </div>
                     )}
                     {(pedFlags?.hasAAS || pedFlags?.hasGH || hasCardio) && (
-                      <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize:6, color:'rgba(255,255,255,0.6)', lineHeight:1.4 }}>
+                      <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4 }}>
                         <span style={{ fontWeight:700, color:'#c4b5fd' }}>ЭхоКГ</span><br/>Ежегодно (GH/ААС)<br/>ГЛЖ, ФВ, клапаны
                       </div>
                     )}
                     {(pedFlags?.hasOral17 || hasHepatic || pedFlags?.hasAAS) && (
-                      <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize:6, color:'rgba(255,255,255,0.6)', lineHeight:1.4 }}>
+                      <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4 }}>
                         <span style={{ fontWeight:700, color:'#c4b5fd' }}>УЗИ печени</span><br/>Каждые 6 мес (17α/ААС)<br/>Стеатоз, холестаз, размер
                       </div>
                     )}
                     {(pedFlags?.hasTren || hasRenal || onAnyPed) && (
-                      <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize:6, color:'rgba(255,255,255,0.6)', lineHeight:1.4 }}>
+                      <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4 }}>
                         <span style={{ fontWeight:700, color:'#c4b5fd' }}>УЗИ почек</span><br/>Ежегодно<br/>Размер, паренхима, ЧЛС
                       </div>
                     )}
@@ -3695,9 +3763,9 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
                 {/* ── Дневник самоконтроля (персонализирован по полу и курсу) ── */}
                 <div style={{ marginBottom:4 }}>
-                  <div style={{ fontSize:8, fontWeight:700, color:'#fbbf24', marginBottom:3 }}>📝 Дневник самоконтроля (ежедневно)</div>
+                  <div style={{ fontSize: 9, fontWeight:700, color:'#fbbf24', marginBottom:3 }}>📝 Дневник самоконтроля (ежедневно)</div>
                   <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(251,191,36,0.06)', border:'1px solid rgba(251,191,36,0.1)' }}>
-                    <div style={{ fontSize:6, color:'rgba(255,255,255,0.6)', lineHeight:1.8 }}>
+                    <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.8 }}>
                       {[
                         ['❤️', 'АД утром (сист/диаст) + пульс'],
                         ['😴', 'Качество сна (1–5) + часы'],
@@ -3722,8 +3790,8 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
                 {/* ── Экстренные показания (персонализированы, без ложных инъекционных пугалок для натурала/орала) ── */}
                 <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.2)' }}>
-                  <div style={{ fontSize:7, fontWeight:700, color:'#fca5a5', marginBottom:2 }}>🚨 Немедленно обратиться к врачу:</div>
-                  <div style={{ fontSize:6, color:'rgba(255,255,255,0.55)', lineHeight:1.6 }}>
+                  <div style={{ fontSize: 9, fontWeight:700, color:'#fca5a5', marginBottom:2 }}>🚨 Немедленно обратиться к врачу:</div>
+                  <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.6 }}>
                     • АД &gt;160/100 или ЧСС &gt;120 в покое / аритмия<br/>
                     • Боль в груди / одышка / отёк и боль в одной ноге (ТГВ/ТЭЛА!)<br/>
                     • Желтуха / потемнение мочи / сильная боль в правом подреберье<br/>
@@ -3739,11 +3807,11 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 <SafetyLabFindings planResult={planResult} />
                 <SafetyAssayWarnings rec={finalRecWithResidual ?? finalRec} />
                 {alertsCount > 0 && (
-                  <div style={{ display:'flex', alignItems:'center', gap:6, padding:'5px 7px', borderRadius:6, marginBottom:3, background:'rgba(245,158,11,0.07)', border:'1px solid rgba(245,158,11,0.22)', fontSize:7, color:'#fbbf24', lineHeight:1.4 }}>
+                  <div style={{ display:'flex', alignItems:'center', gap:6, padding:'5px 7px', borderRadius:6, marginBottom:3, background:'rgba(245,158,11,0.07)', border:'1px solid rgba(245,158,11,0.22)', fontSize: 9, color:'#fbbf24', lineHeight:1.4 }}>
                     <span>🟠 Лабораторные тревоги: {alertsCount} — показаны один раз в блоке «Сводка» выше</span>
                     <button
                       onClick={() => { try { document.getElementById('calc-alerts-summary')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {} }}
-                      style={{ marginLeft:'auto', flexShrink:0, padding:'3px 8px', borderRadius:6, cursor:'pointer', fontSize:7, fontWeight:700, background:'rgba(245,158,11,0.14)', border:'1px solid rgba(245,158,11,0.3)', color:'#fbbf24' }}
+                      style={{ marginLeft:'auto', flexShrink:0, padding:'3px 8px', borderRadius:6, cursor:'pointer', fontSize: 9, fontWeight:700, background:'rgba(245,158,11,0.14)', border:'1px solid rgba(245,158,11,0.3)', color:'#fbbf24' }}
                     >↑ К тревогам</button>
                   </div>
                 )}
@@ -3762,19 +3830,19 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
         const sepRules = findSeparationRules(planIds);
         const total = interferences.length + adminRules.length + mineralPairs.length + sepRules.length;
         if (total === 0) return null;
-        const rowStyle: React.CSSProperties = { padding: '4px 7px', borderRadius: 5, marginBottom: 3, background: 'rgba(96,165,250,0.05)', border: '1px solid rgba(96,165,250,0.16)', fontSize: 7, lineHeight: 1.45, color: 'rgba(255,255,255,0.8)' };
+        const rowStyle: React.CSSProperties = { padding: '4px 7px', borderRadius: 5, marginBottom: 3, background: 'rgba(96,165,250,0.05)', border: '1px solid rgba(96,165,250,0.16)', fontSize: 9, lineHeight: 1.45, color: 'rgba(255,255,255,0.8)' };
         return (
           <div style={{ marginTop: 8 }}>
-            <div onClick={() => setShowPreanalytics(!showPreanalytics)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '7px 9px', borderRadius: showPreanalytics ? '8px 8px 0 0' : 8, background: 'rgba(96,165,250,0.06)', border: '1px solid rgba(96,165,250,0.16)' }}>
+            <div {...toggleA11y(() => setShowPreanalytics(!showPreanalytics), showPreanalytics)} style={{ minHeight: 44, display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '7px 9px', borderRadius: showPreanalytics ? '8px 8px 0 0' : 8, background: 'rgba(96,165,250,0.06)', border: '1px solid rgba(96,165,250,0.16)' }}>
               <span style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa', display: 'flex', alignItems: 'center', gap: 5 }}>
                 🧪 Преаналитика, приём и разнесение
-                <span style={{ fontSize: 7, fontWeight: 600, color: 'rgba(96,165,250,0.6)', padding: '1px 5px', borderRadius: 4, background: 'rgba(96,165,250,0.12)' }}>{total} пунктов</span>
+                <span style={{ fontSize: 9, fontWeight: 600, color: '#93c5fd', padding: '1px 5px', borderRadius: 4, background: 'rgba(96,165,250,0.12)' }}>{total} пунктов</span>
               </span>
-              <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)' }}>{showPreanalytics ? '▲ скрыть' : '▼ показать'}</span>
+              <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{showPreanalytics ? '▲ скрыть' : '▼ показать'}</span>
             </div>
             {showPreanalytics && (
               <div style={{ padding: '7px 10px', borderRadius: '0 0 8px 8px', background: 'rgba(96,165,250,0.04)', border: '1px solid rgba(96,165,250,0.1)', borderTop: 'none' }}>
-                <div style={{ fontSize: 7, fontWeight: 700, color: 'rgba(255,255,255,0.55)', margin: '4px 0', textTransform: 'uppercase', letterSpacing: '0.3px' }}>Преаналитические факторы (дополнительно к K9)</div>
+                <div style={{ fontSize: 9, fontWeight: 700, color:'rgba(255,255,255,0.72)', margin: '4px 0', textTransform: 'uppercase', letterSpacing: '0.3px' }}>Преаналитические факторы (дополнительно к K9)</div>
                 {PREANALYTIC_EFFECTS_DB.filter(f => !['training', 'fasting'].includes(f.factor)).map(f => (
                   <div key={f.factor} style={rowStyle}>
                     <b style={{ color: '#93c5fd' }}>{f.factor}</b> — {f.marker}: {f.effect}. <span style={{ color: '#bfdbfe' }}>{f.advice}</span>
@@ -3782,7 +3850,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 ))}
                 {interferences.length > 0 && (
                   <>
-                    <div style={{ fontSize: 7, fontWeight: 700, color: 'rgba(255,255,255,0.55)', margin: '6px 0 4px', textTransform: 'uppercase', letterSpacing: '0.3px' }}>Интерференции вашего плана</div>
+                    <div style={{ fontSize: 9, fontWeight: 700, color:'rgba(255,255,255,0.72)', margin: '6px 0 4px', textTransform: 'uppercase', letterSpacing: '0.3px' }}>Интерференции вашего плана</div>
                     {interferences.map((e, i) => (
                       <div key={`int-${i}`} style={rowStyle}>
                         <b style={{ color: '#fca5a5' }}>{e.substanceId}</b>: {e.marker} — {e.effect === 'distorts' ? 'искажает assay' : e.effect === 'increases' ? 'может повышать' : 'может снижать'} ({e.mechanism}). <span style={{ color: '#bfdbfe' }}>{e.advice}</span>
@@ -3792,22 +3860,22 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 )}
                 {adminRules.length > 0 && (
                   <>
-                    <div style={{ fontSize: 7, fontWeight: 700, color: 'rgba(255,255,255,0.55)', margin: '6px 0 4px', textTransform: 'uppercase', letterSpacing: '0.3px' }}>💊 Особые указания по приёму</div>
+                    <div style={{ fontSize: 9, fontWeight: 700, color:'rgba(255,255,255,0.72)', margin: '6px 0 4px', textTransform: 'uppercase', letterSpacing: '0.3px' }}>💊 Особые указания по приёму</div>
                     {adminRules.map((r, i) => (
                       <div key={`adm-${r.substanceId}-${i}`} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 4, background: r.critical ? 'rgba(248,113,113,0.07)' : 'rgba(34,197,94,0.04)', border: `1px solid ${r.critical ? 'rgba(248,113,113,0.24)' : 'rgba(34,197,94,0.14)'}` }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 2 }}>
-                          <span style={{ fontSize: 8, fontWeight: 800, color: '#fff' }}>{subNameRu(r.substanceId)}</span>
-                          {r.critical && <span style={{ fontSize: 6, fontWeight: 700, color: '#fca5a5', padding: '1px 4px', borderRadius: 3, background: 'rgba(248,113,113,0.18)' }}>критично</span>}
+                          <span style={{ fontSize: 9, fontWeight: 800, color: '#fff' }}>{subNameRu(r.substanceId)}</span>
+                          {r.critical && <span style={{ fontSize: 9, fontWeight: 700, color: '#fca5a5', padding: '1px 4px', borderRadius: 3, background: 'rgba(248,113,113,0.18)' }}>критично</span>}
                         </div>
-                        <div style={{ fontSize: 7, color: '#4ade80', fontWeight: 600, lineHeight: 1.4 }}>⏱ {r.timing}</div>
-                        <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.65)', lineHeight: 1.45, marginTop: 1 }}>{r.reason}</div>
+                        <div style={{ fontSize: 9, color: '#4ade80', fontWeight: 600, lineHeight: 1.4 }}>⏱ {r.timing}</div>
+                        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.65)', lineHeight: 1.45, marginTop: 1 }}>{r.reason}</div>
                       </div>
                     ))}
                   </>
                 )}
                 {(mineralPairs.length > 0 || sepRules.length > 0) && (
                   <>
-                    <div style={{ fontSize: 7, fontWeight: 700, color: 'rgba(255,255,255,0.55)', margin: '6px 0 4px', textTransform: 'uppercase', letterSpacing: '0.3px' }}>⏱ Разнесение приёма по времени (усвоение и конфликты)</div>
+                    <div style={{ fontSize: 9, fontWeight: 700, color:'rgba(255,255,255,0.72)', margin: '6px 0 4px', textTransform: 'uppercase', letterSpacing: '0.3px' }}>⏱ Разнесение приёма по времени (усвоение и конфликты)</div>
                     {mineralPairs.map((p, i) => (
                       <div key={`min-${i}`} style={{ ...rowStyle, color: '#fbbf24' }}>⏱ {p}</div>
                     ))}
@@ -3824,58 +3892,30 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
         );
       })()}
 
-      {/* Предупреждения курса (Д4): однострочные дубли pedFlags убраны —
-          детали с рекомендациями показывает SafetyPedEscalation (единый развёрнутый блок). */}
-      {finalRec && (() => {
-        const flags = finalRec.pedFlags;
-        const escalationCount = flags ? [
-          flags.hasOral17, flags.isMultiOral, flags.hasTren, flags.isGHPlusInsulin,
-          flags.isWinnyPlusOxy, flags.hasNandrolone, flags.hasGH, flags.has17AlphaAndGH,
-        ].filter(Boolean).length : 0;
-        const guardrailsCount = (finalRecWithResidual ?? finalRec)?.guardrails?.length || 0;
-        if (escalationCount === 0 && guardrailsCount === 0) return null;
-        return (
-          <div style={{ marginTop: 8 }}>
-            <div onClick={() => setShowCourseWarnings(!showCourseWarnings)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '7px 9px', borderRadius: showCourseWarnings ? '8px 8px 0 0' : 8, background: 'rgba(168,85,247,0.06)', border: '1px solid rgba(168,85,247,0.16)' }}>
-              <span style={{ fontSize: 10, fontWeight: 700, color: '#a855f7', display: 'flex', alignItems: 'center', gap: 5 }}>
-                ⚠️ Предупреждения о курсе
-                <span style={{ fontSize: 7, fontWeight: 600, color: 'rgba(168,85,247,0.6)', padding: '1px 5px', borderRadius: 4, background: 'rgba(168,85,247,0.12)' }}>{escalationCount}</span>
-              </span>
-              <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)' }}>{showCourseWarnings ? '▲ скрыть' : '▼ показать'}</span>
-            </div>
-            {showCourseWarnings && (
-              <div style={{ padding: '7px 10px', borderRadius: '0 0 8px 8px', background: 'rgba(168,85,247,0.04)', border: '1px solid rgba(168,85,247,0.1)', borderTop: 'none' }}>
-                <SafetyGuardrails rec={finalRecWithResidual ?? finalRec} />
-                <SafetyPedEscalation rec={finalRecWithResidual ?? finalRec} />
-              </div>
-            )}
-          </div>
-        );
-      })()}
 
       
 {/* ===== ФАРМ-МАТРИЦА КУРСА (активные классы PED) ===== */}
       {(() => {
         const active = detectActivePedClasses(state);
         if (active.length === 0) return null;
-        const rowStyle: React.CSSProperties = { padding: '5px 7px', borderRadius: 6, marginBottom: 4, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', fontSize: 7, lineHeight: 1.5, color: 'rgba(255,255,255,0.8)' };
-        const lbl = (t: string) => <span style={{ color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>{t}: </span>;
+        const rowStyle: React.CSSProperties = { padding: '5px 7px', borderRadius: 6, marginBottom: 4, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', fontSize: 9, lineHeight: 1.5, color: 'rgba(255,255,255,0.8)' };
+        const lbl = (t: string) => <span style={{ color:'rgba(255,255,255,0.72)', fontWeight: 600 }}>{t}: </span>;
         return (
           <div style={{ marginTop: 8 }}>
-            <div onClick={() => setShowPedMatrix(!showPedMatrix)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '7px 9px', borderRadius: showPedMatrix ? '8px 8px 0 0' : 8, background: 'rgba(251,191,36,0.05)', border: '1px solid rgba(251,191,36,0.16)' }}>
+            <div {...toggleA11y(() => setShowPedMatrix(!showPedMatrix), showPedMatrix)} style={{ minHeight: 44, display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '7px 9px', borderRadius: showPedMatrix ? '8px 8px 0 0' : 8, background: 'rgba(251,191,36,0.05)', border: '1px solid rgba(251,191,36,0.16)' }}>
               <span style={{ fontSize: 10, fontWeight: 700, color: '#fbbf24', display: 'flex', alignItems: 'center', gap: 5 }}>
                 🧪 Фарм-матрица курса
-                <span style={{ fontSize: 7, fontWeight: 600, color: 'rgba(251,191,36,0.6)', padding: '1px 5px', borderRadius: 4, background: 'rgba(251,191,36,0.12)' }}>{active.length} классов</span>
+                <span style={{ fontSize: 9, fontWeight: 600, color: 'rgba(251,191,36,0.6)', padding: '1px 5px', borderRadius: 4, background: 'rgba(251,191,36,0.12)' }}>{active.length} классов</span>
               </span>
-              <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)' }}>{showPedMatrix ? '▲ скрыть' : '▼ показать'}</span>
+              <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{showPedMatrix ? '▲ скрыть' : '▼ показать'}</span>
             </div>
             {showPedMatrix && (
               <div style={{ padding: '7px 10px', borderRadius: '0 0 8px 8px', background: 'rgba(251,191,36,0.03)', border: '1px solid rgba(251,191,36,0.1)', borderTop: 'none' }}>
                 {active.map(cls => (
                   <div key={cls.id} style={{ marginBottom: 6 }}>
-                    <div style={{ fontSize: 8, fontWeight: 800, color: '#fbbf24', marginBottom: 3 }}>{cls.icon} {cls.name} <span style={{ color: 'rgba(255,255,255,0.4)', fontWeight: 600 }}>· фаза: {cls.phase}</span></div>
+                    <div style={{ fontSize: 9, fontWeight: 800, color: '#fbbf24', marginBottom: 3 }}>{cls.icon} {cls.name} <span style={{ color:'rgba(255,255,255,0.72)', fontWeight: 600 }}>· фаза: {cls.phase}</span></div>
                     <div style={rowStyle}>{lbl('Механизмы')}{cls.mechs.join(', ')}</div>
-                    <div style={rowStyle}>{lbl('Анализы')}{cls.labs.join(', ')} <span style={{ color: 'rgba(255,255,255,0.45)' }}>({cls.freq})</span></div>
+                    <div style={rowStyle}>{lbl('Анализы')}{cls.labs.join(', ')} <span style={{ color:'rgba(255,255,255,0.72)' }}>({cls.freq})</span></div>
                     {matrixAddonKeys(cls.id).length > 0 && (
                       <div style={{ ...rowStyle, color: '#93c5fd' }}>{lbl('📋 Детали в K-карточках')}аддон {matrixAddonKeys(cls.id).join(' + ')} — блок «Мониторинг анализов» ниже</div>
                     )}
@@ -3907,16 +3947,16 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
         return (
         <div style={{ marginTop:6 }}>
-          <div onClick={() => setShowNutrition(!showNutrition)} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer', padding:'7px 9px', borderRadius: showNutrition ? '8px 8px 0 0' : 8, background: hasHigh ? 'rgba(245,158,11,0.06)' : 'rgba(0,230,138,0.04)', border:'1px solid ' + (hasHigh ? 'rgba(245,158,11,0.15)' : 'rgba(0,230,138,0.12)') }}>
+          <div {...toggleA11y(() => setShowNutrition(!showNutrition), showNutrition)} style={{ minHeight: 44, display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer', padding:'7px 9px', borderRadius: showNutrition ? '8px 8px 0 0' : 8, background: hasHigh ? 'rgba(245,158,11,0.06)' : 'rgba(0,230,138,0.04)', border:'1px solid ' + (hasHigh ? 'rgba(245,158,11,0.15)' : 'rgba(0,230,138,0.12)') }}>
             <span style={{ fontSize:10, fontWeight:700, color: hasHigh ? '#f59e0b' : '#22c55e', display:'flex', alignItems:'center', gap:5 }}>
               🧪 Действия по анализам ({total})
-              {hasHigh && <span style={{ fontSize:7, fontWeight:600, color:'#f59e0b', padding:'1px 5px', borderRadius:4, background:'rgba(245,158,11,0.12)' }}>требует коррекции</span>}
+              {hasHigh && <span style={{ fontSize: 9, fontWeight:600, color:'#f59e0b', padding:'1px 5px', borderRadius:4, background:'rgba(245,158,11,0.12)' }}>требует коррекции</span>}
             </span>
-            <span style={{ fontSize:8, color:'rgba(255,255,255,0.55)' }}>{showNutrition ? '▲ скрыть' : '▼ показать'}</span>
+            <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{showNutrition ? '▲ скрыть' : '▼ показать'}</span>
           </div>
           {showNutrition && (
             <div style={{ padding:'6px 9px', background:'rgba(0,0,0,0.15)', border:'1px solid ' + (hasHigh ? 'rgba(245,158,11,0.1)' : 'rgba(0,230,138,0.08)'), borderTop:'none', borderRadius:'0 0 8px 8px' }}>
-              <div style={{ fontSize:7, color:'rgba(255,255,255,0.4)', marginBottom:5, lineHeight:1.4 }}>
+              <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom:5, lineHeight:1.4 }}>
                 Что сделать по отклонённым маркерам: питание, контроль, дообследование. Сгруппировано по показателю.
               </div>
               {markers.map(marker => {
@@ -3929,12 +3969,12 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                 return (
                   <div key={marker} style={{ marginBottom:5, padding:'5px 7px', borderRadius:6, background:tierBg, border:`1px solid ${tierBorder}` }}>
                     <div style={{ display:'flex', alignItems:'center', gap:5, marginBottom:3 }}>
-                      <span style={{ fontSize:8, fontWeight:700, color:'#ffffff' }}>{marker.toUpperCase()}</span>
-                      <span style={{ fontSize:7, fontWeight:600, color:tierColor, padding:'1px 4px', borderRadius:3, background:`${tierColor}15` }}>{tierLabel}</span>
+                      <span style={{ fontSize: 9, fontWeight:700, color:'#ffffff' }}>{marker.toUpperCase()}</span>
+                      <span style={{ fontSize: 9, fontWeight:600, color:tierColor, padding:'1px 4px', borderRadius:3, background:`${tierColor}15` }}>{tierLabel}</span>
                     </div>
                     <div style={{ display:'flex', flexDirection:'column', gap:2 }}>
                       {tips.map((t, i) => (
-                        <div key={i} style={{ fontSize:8, color:'rgba(240,240,245,0.9)', lineHeight:1.4, display:'flex', gap:4 }}>
+                        <div key={i} style={{ fontSize: 9, color:'rgba(240,240,245,0.9)', lineHeight:1.4, display:'flex', gap:4 }}>
                           <span style={{ color:tierColor, flexShrink:0, fontWeight:700 }}>{maxTier >= 2 ? '⚠' : '•'}</span>
                           <span>
                             <span style={{ fontWeight:600, color:'#ffffff' }}>{t.action}</span>
@@ -3991,12 +4031,12 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   if (boosterInstructions.length === 0) return null;
                   return (
                     <div style={{ marginTop:6, padding:'6px 8px', borderRadius:8, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.15)' }}>
-                      <div style={{ fontSize:8, fontWeight:700, color:'#c084fc', marginBottom:4 }}>📋 Особые указания бустеров</div>
+                      <div style={{ fontSize: 9, fontWeight:700, color:'#c084fc', marginBottom:4 }}>📋 Особые указания бустеров</div>
                       {boosterInstructions.map((bi, i) => (
                         <div key={i} style={{ marginBottom:4 }}>
-                          <div style={{ fontSize:7, fontWeight:700, color:'#a5b4fc' }}>{bi.booster} (LV{bi.tier})</div>
+                          <div style={{ fontSize: 9, fontWeight:700, color:'#a5b4fc' }}>{bi.booster} (LV{bi.tier})</div>
                           {bi.instructions.map((inst, j) => (
-                            <div key={j} style={{ fontSize:6, color:'rgba(255,255,255,0.55)', lineHeight:1.4, marginLeft:8, marginBottom:1 }}>• {inst}</div>
+                            <div key={j} style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight:1.4, marginLeft:8, marginBottom:1 }}>• {inst}</div>
                           ))}
                         </div>
                       ))}
@@ -4014,34 +4054,34 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 {/* ===== ТОКСИКОЛОГИЧЕСКИЙ КОНТРОЛЬ ДОЗ (UL + титрация) ===== */}
       {finalRec && toxWarnings.length > 0 && (
         <div style={{ marginTop: 8 }}>
-          <div onClick={() => setShowDosageControl(!showDosageControl)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '7px 9px', borderRadius: showDosageControl ? '8px 8px 0 0' : 8, background: 'rgba(245,158,11,0.05)', border: '1px solid rgba(245,158,11,0.16)' }}>
+          <div {...toggleA11y(() => setShowDosageControl(!showDosageControl), showDosageControl)} style={{ minHeight: 44, display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '7px 9px', borderRadius: showDosageControl ? '8px 8px 0 0' : 8, background: 'rgba(245,158,11,0.05)', border: '1px solid rgba(245,158,11,0.16)' }}>
             <span style={{ fontSize: 10, fontWeight: 700, color: '#f59e0b', display: 'flex', alignItems: 'center', gap: 5 }}>
               ⚠️ Контроль дозировок (UL + титрация)
-              <span style={{ fontSize: 7, fontWeight: 600, color: 'rgba(245,158,11,0.6)', padding: '1px 5px', borderRadius: 4, background: 'rgba(245,158,11,0.12)' }}>{toxWarnings.length}</span>
+              <span style={{ fontSize: 9, fontWeight: 600, color: '#fbbf24', padding: '1px 5px', borderRadius: 4, background: 'rgba(245,158,11,0.12)' }}>{toxWarnings.length}</span>
             </span>
-            <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)' }}>{showDosageControl ? '▲ скрыть' : '▼ показать'}</span>
+            <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{showDosageControl ? '▲ скрыть' : '▼ показать'}</span>
           </div>
           {showDosageControl && (
             <div style={{ padding: '7px 10px', borderRadius: '0 0 8px 8px', background: 'rgba(245,158,11,0.03)', border: '1px solid rgba(245,158,11,0.1)', borderTop: 'none' }}>
           {toxWarnings.map((w, i) => {
             const isDanger = w.severity === 'danger';
             const isTitr = w.severity === 'titrate';
-            const col = isDanger ? '#ef4444' : isTitr ? '#f59e0b' : '#fbbf24';
+            const col = isDanger ? '#fca5a5' : isTitr ? '#f59e0b' : '#fbbf24';
             const bg = isDanger ? 'rgba(239,68,68,0.1)' : 'rgba(245,158,11,0.08)';
             const bd = isDanger ? 'rgba(239,68,68,0.28)' : 'rgba(245,158,11,0.2)';
             const tag = isDanger ? 'ПРЕВЫШЕН UL' : isTitr ? 'ТИТРАЦИЯ' : 'ВНИМАНИЕ';
             return (
               <div key={i} style={{ margin:'3px 0', padding:'6px 8px', borderRadius:8, background:bg, border:`1px solid ${bd}` }}>
                 <div style={{ display:'flex', alignItems:'center', gap:5, marginBottom:2 }}>
-                  <span style={{ fontSize:7, fontWeight:800, color:col, padding:'1px 5px', borderRadius:4, background:bg, border:`1px solid ${bd}` }}>{tag}</span>
+                  <span style={{ fontSize: 9, fontWeight:800, color:col, padding:'1px 5px', borderRadius:4, background:bg, border:`1px solid ${bd}` }}>{tag}</span>
                   <span style={{ fontSize:9, fontWeight:700, color:'#ffffff' }}>{subNameRu(w.substanceId)}</span>
                 </div>
-                <div style={{ fontSize:8, color:col, lineHeight:1.4 }}>{w.message}</div>
-                {w.percentUL > 0 && <div style={{ fontSize:7, color:'rgba(255,255,255,0.55)', marginTop:2, lineHeight:1.4 }}>→ {w.percentUL}% от {isTitr ? 'оптимума' : 'UL'} ({w.doseText || `${w.totalDose} мг`} / {w.limitText || `${w.ul} мг`})</div>}
+                <div style={{ fontSize: 9, color:col, lineHeight:1.4 }}>{w.message}</div>
+                {w.percentUL > 0 && <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:2, lineHeight:1.4 }}>→ {w.percentUL}% от {isTitr ? 'оптимума' : 'UL'} ({w.doseText || `${w.totalDose} мг`} / {w.limitText || `${w.ul} мг`})</div>}
               </div>
             );
           })}
-          <div style={{ fontSize:7, color:'rgba(255,255,255,0.4)', marginTop:3 }}>UL — верхний допустимый предел из единого реестра (EFSA/IOM) в пересчёте на ЭЛЕМЕНТАРНОЕ вещество: масса соли на этикетке («магний цитрат 400 мг») приводится к фактическому количеству минерала. Титрация — доза выше клинического оптимума или ориентира (не регуляторный UL), рекомендуется циклирование. Проверка идёт по ТИПОВОЙ дозе каталога; UL по фактическим дозам плана — в недельном плане поддержки.</div>
+          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop:3 }}>UL — верхний допустимый предел из единого реестра (EFSA/IOM) в пересчёте на ЭЛЕМЕНТАРНОЕ вещество: масса соли на этикетке («магний цитрат 400 мг») приводится к фактическому количеству минерала. Титрация — доза выше клинического оптимума или ориентира (не регуляторный UL), рекомендуется циклирование. Проверка идёт по ТИПОВОЙ дозе каталога; UL по фактическим дозам плана — в недельном плане поддержки.</div>
           <SafetyCumulativeLoad planResult={planResult} />
             </div>
           )}
@@ -4111,11 +4151,11 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
 
         return (
           <div style={{ marginTop:6 }}>
-            <div onClick={() => setShowContraindications(!showContraindications)} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer', padding:'7px 9px', borderRadius: showContraindications ? '8px 8px 0 0' : 8, background: hasAbs ? 'rgba(239,68,68,0.08)' : 'rgba(245,158,11,0.06)', border:'1px solid ' + (hasAbs ? 'rgba(239,68,68,0.2)' : 'rgba(245,158,11,0.15)') }}>
+            <div {...toggleA11y(() => setShowContraindications(!showContraindications), showContraindications)} style={{ minHeight: 44, display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer', padding:'7px 9px', borderRadius: showContraindications ? '8px 8px 0 0' : 8, background: hasAbs ? 'rgba(239,68,68,0.08)' : 'rgba(245,158,11,0.06)', border:'1px solid ' + (hasAbs ? 'rgba(239,68,68,0.2)' : 'rgba(245,158,11,0.15)') }}>
               <span style={{ fontSize:10, fontWeight:700, color: hasAbs ? '#ef4444' : '#f59e0b' }}>
                 {hasAbs ? '⛔ Противопоказания' : '⚠ Противопоказания и осторожности'} ({total})
               </span>
-              <span style={{ fontSize:8, color:'rgba(255,255,255,0.55)' }}>{showContraindications ? '▲ скрыть' : '▼ показать'}</span>
+              <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{showContraindications ? '▲ скрыть' : '▼ показать'}</span>
             </div>
             {showContraindications && (
               <div style={{ padding:'6px 9px 8px', background: hasAbs ? 'rgba(239,68,68,0.04)' : 'rgba(245,158,11,0.03)', border:'1px solid ' + (hasAbs ? 'rgba(239,68,68,0.12)' : 'rgba(245,158,11,0.1)'), borderTop:'none', borderRadius:'0 0 8px 8px' }}>
@@ -4123,14 +4163,14 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   const all = [...g.abs, ...g.rel];
                   return (
                     <div key={id} style={{ marginBottom: all.length > 0 ? 4 : 0 }}>
-                      <div style={{ fontSize:8, fontWeight:700, color:'#ffffff', marginBottom:2, marginTop:1 }}>{subNameRu(id)}</div>
+                      <div style={{ fontSize: 9, fontWeight:700, color:'#ffffff', marginBottom:2, marginTop:1 }}>{subNameRu(id)}</div>
                       {g.abs.map((f, i) => (
-                        <div key={i} style={{ fontSize:7, color:'#fca5a5', marginBottom:1, lineHeight:1.4, marginLeft:6 }}>
+                        <div key={i} style={{ fontSize: 9, color:'#fca5a5', marginBottom:1, lineHeight:1.4, marginLeft:6 }}>
                           ⛔ {f.label}
                         </div>
                       ))}
                       {g.rel.map((f, i) => (
-                        <div key={i} style={{ fontSize:7, color:'#fbbf24', marginBottom:1, lineHeight:1.4, marginLeft:6 }}>
+                        <div key={i} style={{ fontSize: 9, color:'#fbbf24', marginBottom:1, lineHeight:1.4, marginLeft:6 }}>
                           ⚠ {f.label}
                         </div>
                       ))}
@@ -4151,7 +4191,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
         if (!peds.length) return null;
         
         const cycleWeeks = state.goals?.cycleWeeks || 12;
-        const pctProtocol = rec?.pedFlags?.hasTest ? 'hcg+clomid' : 'clomid+nolva';
+        const pctProtocol = selectReboundPctProtocol(peds);
 
         // Проход 136: базовые значения берутся из того же бланка и того же читателя,
         // что и остальной расчёт (`labSliceToValues` умеет единицы). Раньше здесь стояло
@@ -4190,12 +4230,12 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           if (!rebound) {
             return (
               <div style={{ marginTop:6 }}>
-                <div onClick={() => setShowRebound(true)} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer', padding:'7px 9px', borderRadius: 8, background:'rgba(245,158,11,0.07)', border:'1px solid rgba(245,158,11,0.18)' }}>
+                <div {...toggleA11y(() => setShowRebound(true), false)} style={{ minHeight: 44, display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer', padding:'7px 9px', borderRadius: 8, background:'rgba(245,158,11,0.07)', border:'1px solid rgba(245,158,11,0.18)' }}>
                   <span style={{ fontSize:10, fontWeight:700, color:'#f59e0b', display:'flex', alignItems:'center', gap:5 }}>
                     📉 Прогноз ребаунда после отмены
-                    <span style={{ fontSize:7, fontWeight:600, color:'rgba(245,158,11,0.5)', padding:'1px 5px', borderRadius:4, background:'rgba(245,158,11,0.1)' }}>по вашему курсу</span>
+                    <span style={{ fontSize: 9, fontWeight:600, color:'rgba(245,158,11,0.5)', padding:'1px 5px', borderRadius:4, background:'rgba(245,158,11,0.1)' }}>по вашему курсу</span>
                   </span>
-                  <span style={{ fontSize:8, color:'rgba(255,255,255,0.55)' }}>▼ показать</span>
+                  <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>▼ показать</span>
                 </div>
               </div>
             );
@@ -4203,31 +4243,35 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           
           return (
             <div style={{ marginTop:6 }}>
-              <div onClick={() => setShowRebound(!showRebound)} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer', padding:'7px 9px', borderRadius: showRebound ? '8px 8px 0 0' : 8, background:'rgba(245,158,11,0.07)', border:'1px solid rgba(245,158,11,0.18)' }}>
+              <div {...toggleA11y(() => setShowRebound(!showRebound), showRebound)} style={{ minHeight: 44, display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer', padding:'7px 9px', borderRadius: showRebound ? '8px 8px 0 0' : 8, background:'rgba(245,158,11,0.07)', border:'1px solid rgba(245,158,11,0.18)' }}>
                 <span style={{ fontSize:10, fontWeight:700, color:'#f59e0b', display:'flex', alignItems:'center', gap:5 }}>
                   📉 Прогноз ребаунда после отмены
-                  <span style={{ fontSize:7, fontWeight:600, color:'rgba(245,158,11,0.5)', padding:'1px 5px', borderRadius:4, background:'rgba(245,158,11,0.1)' }}>по вашему курсу</span>
+                  <span style={{ fontSize: 9, fontWeight:600, color:'rgba(245,158,11,0.5)', padding:'1px 5px', borderRadius:4, background:'rgba(245,158,11,0.1)' }}>по вашему курсу</span>
                 </span>
-                <span style={{ fontSize:8, color:'rgba(255,255,255,0.55)' }}>{showRebound ? '▲ скрыть' : '▼ показать'}</span>
+                <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{showRebound ? '▲ скрыть' : '▼ показать'}</span>
               </div>
               {showRebound && (
                 <div style={{ padding:'8px 9px', background:'rgba(245,158,11,0.03)', border:'1px solid rgba(245,158,11,0.1)', borderTop:'none', borderRadius:'0 0 8px 8px' }}>
-                  <div style={{ fontSize:7, color:'rgba(255,255,255,0.4)', marginBottom:5, lineHeight:1.4 }}>
+                  <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom:5, lineHeight:1.4 }}>
                     Прогноз восстановления гормонов за 24 недели после курса. Основан на ПК-фармакокинетике, ПКТ и клинических базах.
+                  </div>
+                  <div data-rebound-protocol style={{ fontSize: 9, color:'rgba(245,158,11,0.78)', marginBottom:6, lineHeight:1.45 }}>
+                    Модель ПКТ для прогноза: <b>{reboundPctProtocolLabel(pctProtocol)}</b> — выбор по длине эфира
+                    (длинный T½ &gt;100 ч → hCG-мост; короткий/орал → SERM сразу). Это допущение модели, не назначение врача.
                   </div>
                   
                   {/* Summary cards */}
                   <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(120px, 1fr))', gap:6, marginBottom:8 }}>
                     <div style={{ padding:'6px 8px', borderRadius:6, background:'rgba(245,158,11,0.06)', border:'1px solid rgba(245,158,11,0.15)' }}>
-                      <div style={{ fontSize:7, fontWeight:700, color:'#f59e0b' }}>Восстановление</div>
+                      <div style={{ fontSize: 9, fontWeight:700, color:'#f59e0b' }}>Восстановление</div>
                       <div style={{ fontSize:11, fontWeight:700, color:'#fff' }}>{rebound.overallRecoveryWeek || '?'} нед</div>
                     </div>
                     <div style={{ padding:'6px 8px', borderRadius:6, background:'rgba(34,197,94,0.06)', border:'1px solid rgba(34,197,94,0.15)' }}>
-                      <div style={{ fontSize:7, fontWeight:700, color:'#22c55e' }}>HPTA (LH+FSH+TT)</div>
+                      <div style={{ fontSize: 9, fontWeight:700, color:'#22c55e' }}>HPTA (LH+FSH+TT)</div>
                       <div style={{ fontSize:11, fontWeight:700, color:'#fff' }}>{rebound.hptaRecoveryWeek || '?'} нед</div>
                     </div>
                     <div style={{ padding:'6px 8px', borderRadius:6, background:'rgba(239,68,68,0.06)', border:'1px solid rgba(239,68,68,0.15)' }}>
-                      <div style={{ fontSize:7, fontWeight:700, color:'#ef4444' }}>E2 ребаунд</div>
+                      <div style={{ fontSize: 9, fontWeight:700, color: '#fca5a5' }}>E2 ребаунд</div>
                       <div style={{ fontSize:11, fontWeight:700, color:'#fff' }}>{rebound.e2.overshootWeek ? `пик нед ${rebound.e2.overshootWeek}` : 'нет'} / rec {rebound.e2.recoveredWeek || '?'} нед</div>
                     </div>
                   </div>
@@ -4240,14 +4284,14 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                       const recColor = t.recoveredWeek && t.recoveredWeek <= 12 ? '#22c55e' : t.recoveredWeek && t.recoveredWeek <= 20 ? '#f59e0b' : '#ef4444';
                       return (
                         <div key={marker} style={{ padding:'5px 7px', borderRadius:5, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.05)', minWidth:80 }}>
-                          <div style={{ fontSize:7, fontWeight:700, color:marker === 'e2' ? '#f59e0b' : marker === 'prl' ? '#ec4899' : marker === 'cortisol' ? '#ef4444' : '#fff' }}>
+                          <div style={{ fontSize: 9, fontWeight:700, color:marker === 'e2' ? '#f59e0b' : marker === 'prl' ? '#ec4899' : marker === 'cortisol' ? '#ef4444' : '#fff' }}>
                             {marker.toUpperCase()}
                           </div>
                           <div style={{ fontSize:9, color:'rgba(255,255,255,0.7)' }}>
                             {t.recoveredWeek ? `${t.recoveredWeek} нед` : '—'}
                             {t.overshootWeek && <span style={{ color:'#f59e0b', marginLeft:2 }}>↑{t.overshootWeek}</span>}
                           </div>
-                          <div style={{ fontSize:7, color:'rgba(255,255,255,0.4)' }}>
+                          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>
                             баз: {t.baseline.toFixed(1)}
                           </div>
                         </div>
@@ -4258,20 +4302,20 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   {/* Risk flags */}
                   {rebound.riskFlags.length > 0 && (
                     <div style={{ marginTop:8, padding:'6px 8px', borderRadius:6, background:'rgba(239,68,68,0.06)', border:'1px solid rgba(239,68,68,0.15)' }}>
-                      <div style={{ fontSize:7, fontWeight:700, color:'#ef4444', marginBottom:3 }}>⚠ Риск-факторы</div>
+                      <div style={{ fontSize: 9, fontWeight:700, color: '#fca5a5', marginBottom:3 }}>⚠ Риск-факторы</div>
                       {rebound.riskFlags.map((rf: string, i: number) => (
-                        <div key={i} style={{ fontSize:8, color:'#fca5a5', marginBottom:2, lineHeight:1.4, paddingLeft:10, borderLeft:'2px solid rgba(239,68,68,0.3)' }}>{rf}</div>
+                        <div key={i} style={{ fontSize: 9, color:'#fca5a5', marginBottom:2, lineHeight:1.4, paddingLeft:10, borderLeft:'2px solid rgba(239,68,68,0.3)' }}>{rf}</div>
                       ))}
                     </div>
                   )}
                   
                   {/* Clinical notes */}
                   <div style={{ marginTop:8, padding:'6px 8px', borderRadius:6, background:'rgba(96,165,250,0.04)', border:'1px solid rgba(96,165,250,0.12)' }}>
-                    <div style={{ fontSize:7, fontWeight:700, color:'#60a5fa', marginBottom:3 }}>📋 Клинические заметки</div>
+                    <div style={{ fontSize: 9, fontWeight:700, color:'#60a5fa', marginBottom:3 }}>📋 Клинические заметки</div>
                     {['tt','ft','e2','prl','lh','fsh','cortisol','shbg'].flatMap(marker => {
                       const t = rebound[marker as keyof typeof rebound];
                       return t?.clinicalNotes?.map((note: string, i: number) => (
-                        <div key={`${marker}-${i}`} style={{ fontSize:8, color:'rgba(240,240,245,0.9)', marginBottom:1, lineHeight:1.4, paddingLeft:8, borderLeft:'2px solid rgba(96,165,250,0.3)' }}>{note}</div>
+                        <div key={`${marker}-${i}`} style={{ fontSize: 9, color:'rgba(240,240,245,0.9)', marginBottom:1, lineHeight:1.4, paddingLeft:8, borderLeft:'2px solid rgba(96,165,250,0.3)' }}>{note}</div>
                       )) || [];
                     })}
                   </div>
@@ -4309,7 +4353,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
           <div onClick={e => e.stopPropagation()} style={{ width:'100%', maxWidth:380, borderRadius:16, background:'#16161a', border:'1px solid rgba(239,68,68,0.4)', padding:14, color:'#fff', overflowWrap:'anywhere', wordBreak:'break-word' }}>
             <div style={{ fontSize:13, fontWeight:800, color:'#f87171', marginBottom:8 }}>⛔ Блок-конфликт при добавлении</div>
             {pendingBlockAdd.conflicts.map((c, i) => (
-              <div key={i} style={{ padding:'6px 8px', borderRadius:7, marginBottom:6, background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.24)', fontSize:8, lineHeight:1.45 }}>
+              <div key={i} style={{ padding:'6px 8px', borderRadius:7, marginBottom:6, background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.24)', fontSize: 9, lineHeight:1.45 }}>
                 <b>{subNameRu(c.a)}</b> + <b>{subNameRu(c.b)}</b>: {c.reason}
               </div>
             ))}
@@ -4351,10 +4395,6 @@ function personalMonitoringMarkers(substanceIds: Array<string | null | undefined
       if (!map[key].subs.includes(subName)) map[key].subs.push(subName);
     }
   };
-  let labDb: Record<string, HubLabMon[]> = {};
-  try {
-    labDb = { ...(LAB_MONITOR_DB as Record<string, HubLabMon[]>), ...LAB_TOP20 };
-  } catch { labDb = {}; }
   for (const sid of substanceIds) {
     if (!sid) continue;
     const cat = SUPPORT_CATALOG_DATA[sid];
@@ -4363,8 +4403,8 @@ function personalMonitoringMarkers(substanceIds: Array<string | null | undefined
       pushMerged(((cat as any).monitoring as Array<{ what: string; when?: string; targetRange?: string }>).map(m => ({ what: m.what, when: m.when || '', target: m.targetRange || '' })), nm);
     }
     try {
-      const dbLabs = resolveLabMonitor(labDb, sid) || [];
-      pushMerged(dbLabs.map(e => ({ what: e.markerRu, when: e.when || '', target: e.target || '' })), nm);
+      const hubLabs = resolveHubLabEntries(sid);
+      pushMerged(hubLabs.map(e => ({ what: e.markerRu, when: e.when || '', target: e.target || '' })), nm);
     } catch { /* мониторинг не должен ронять карточку */ }
     try {
       const sm = getSubstanceMonitoring([sid]) || [];
@@ -4566,6 +4606,11 @@ export function buildDoctorReport(rec: SupportRecommendation, state: CalculatorS
     lines.push('ПРЕДУПРЕЖДЕНИЯ ПО ИНТЕРПРЕТАЦИИ АНАЛИЗОВ:');
     for (const warning of rec.assayWarnings) lines.push(`- ${warning}`);
   }
+  if (rec.protocolWarnings && rec.protocolWarnings.length > 0) {
+    lines.push('');
+    lines.push('ПРЕДУПРЕЖДЕНИЯ КУРСА / ФАРМАКОЛОГИЧЕСКИЕ ОГРАНИЧЕНИЯ:');
+    for (const warning of rec.protocolWarnings) lines.push(`- ${warning}`);
+  }
   if (rec.conflicts.length > 0) {
     lines.push('');
     lines.push('КОНФЛИКТЫ ПАР:');
@@ -4666,6 +4711,7 @@ interface CalcActionsProps {
 }
 
 const CalcActions: React.FC<CalcActionsProps> = ({ rec, state, planResult }) => {
+  const { t } = useCalcT();
   const [savedFlash, setSavedFlash] = useState(false);
   const [copiedFlash, setCopiedFlash] = useState(false);
   const [doctorFlash, setDoctorFlash] = useState(false);
@@ -4675,6 +4721,20 @@ const CalcActions: React.FC<CalcActionsProps> = ({ rec, state, planResult }) => 
       const key = 'he_saved_calc_results';
       const arr = JSON.parse(localStorage.getItem(key) || '[]');
       const id = `calc_${Date.now()}`;
+      // H1: избранное читает calcResult (SupportFavoritesView/SupportManualPicker).
+      // Без него запись показывала только уровень/дату, а риск не выводился.
+      // Мини-сводка — из planResult (тот же движок, что у экрана); старые записи
+      // без calcResult остаются читаемыми (проверка на riskStatus в UI).
+      const calcResult = planResult ? {
+        riskBeforeSupport: planResult.overallRiskBefore,
+        riskAfterSupport: planResult.overallRiskAfter,
+        supportScore: Math.round(100 - planResult.overallRiskAfter),
+        mechanismCoverage: planResult.mechanismCoverage,
+        riskStatus: planResult.riskStatus,
+        unmodeledDrugs: planResult.unmodeledDrugs,
+        derivedSupport: planResult.derivedSupport,
+        timestamp: new Date().toISOString(),
+      } : undefined;
       // Сохраняем ПОЛНЫЙ состав с дозами и уровнем: без этого «Загрузить из
       // избранного» восстанавливало пустоту (в записи не было enhancedSubs).
       arr.push({
@@ -4682,12 +4742,13 @@ const CalcActions: React.FC<CalcActionsProps> = ({ rec, state, planResult }) => 
         subs: rec.subs.map(s => s.substanceId),
         enhancedSubs: rec.subs.map(s => s.substanceId),
         tzRec: rec,
+        ...(calcResult ? { calcResult } : {}),
       });
       localStorage.setItem(key, JSON.stringify(arr));
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 1800);
     } catch (e) { console.error('saveToFavorites failed', e); }
-  }, [rec]);
+  }, [rec, planResult]);
 
   const copyPlan = useCallback(async () => {
     const text = buildPlanText(rec, state.profile?.weight);
@@ -4737,16 +4798,16 @@ const CalcActions: React.FC<CalcActionsProps> = ({ rec, state, planResult }) => 
       background: flash ? 'rgba(0,230,138,0.2)' : 'rgba(255,255,255,0.04)',
       border: flash ? '1px solid rgba(0,230,138,0.4)' : `1px solid ${col}`, color: flash ? '#00e68a' : col, minWidth:0,
     }}>
-      {flash ? '✓' : icon} {flash ? 'Готово' : label}
+      {flash ? '✓' : icon} {flash ? t('Готово') : label}
     </button>
   );
 
   return (
     <div className="sup-io-row" style={{ display:'flex', gap:6, marginTop:6, flexWrap:'wrap' }}>
-      {btn('Сохранить', saveToFavorites, savedFlash, 'rgba(99,102,241,0.4)', '💾')}
-      {btn('Копировать', copyPlan, copiedFlash, 'rgba(96,165,250,0.4)', '📋')}
-      {btn('Врачу', copyDoctor, doctorFlash, 'rgba(168,85,247,0.4)', '📄')}
-      {btn('PDF', exportPdf, pdfFlash, 'rgba(245,158,11,0.4)', '🖨')}
+      {btn(t('Сохранить'), saveToFavorites, savedFlash, '#a5b4fc', '💾')}
+      {btn(t('Копировать'), copyPlan, copiedFlash, '#93c5fd', '📋')}
+      {btn(t('Врачу'), copyDoctor, doctorFlash, '#c4b5fd', '📄')}
+      {btn(t('PDF'), exportPdf, pdfFlash, '#fbbf24', '🖨')}
     </div>
   );
 };

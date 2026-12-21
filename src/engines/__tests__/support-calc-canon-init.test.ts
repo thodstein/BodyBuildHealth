@@ -54,7 +54,7 @@ describe('A1 — каталог: детерминированная инициа
 
 describe('A2/A3 — доза: канонизация id (14 дрейфов получают реальную дозу)', () => {
   const DRIFT: Array<[string, string]> = [
-    ['udca', 'tudca'], ['legalon', 'milk_thistle'], ['zinc_carnosine', 'zinc'],
+    ['legalon', 'milk_thistle'], ['zinc_carnosine', 'zinc'],
     ['carnitine', 'l_carnitine'], ['acetyl_l_carnitine', 'l_carnitine'],
     ['magnesium_l_threonate', 'magnesium'], ['l_theanine', 'theanine'],
     ['telmi', 'telmisartan'], ['metformin_dup', 'metformin'], ['collagen_uc2', 'collagen'],
@@ -84,6 +84,13 @@ describe('A2/A3 — доза: канонизация id (14 дрейфов по�
       // фабричный 500 — только если канон сам не 500 (метформин реально 500)
       if (DEFAULT_DOSAGES[canon].mg !== 500) expect(sub.doseMg, alias + ': фабричный 500 протёк').not.toBe(500);
     }
+  });
+
+  it('UDCA — отдельная весовая запись: buildSubstances(udca) = 500 мг, а не TUDCA 1000', () => {
+    const fakeResult = { overallRiskBefore: 0, overallRiskAfter: 0 } as any;
+    const [sub] = buildSubstances(['udca'], fakeResult);
+    expect(sub.doseMg).toBe(DEFAULT_DOSAGES['udca'].mg);
+    expect(sub.doseMg).toBe(500);
   });
 
   it('прямой канон не сломан: defaultDosage(tudca) === прежнему', () => {

@@ -129,7 +129,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
         ...GLASS,
         padding: 0,
         marginBottom: 3,
-        fontSize: 8,
+        fontSize: 9,
         lineHeight: 1.5,
         borderLeft: '2px solid rgba(99,102,241,0.3)',
         overflow: 'hidden',
@@ -158,19 +158,19 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
         {showElemental && (
           <span
             title="Масса соли с этикетки приведена к фактическому количеству минерала — именно эта величина сравнивается с UL"
-            style={{ fontSize: 8, fontWeight: 600, color: 'rgba(255,255,255,0.55)', whiteSpace: 'nowrap' }}
+            style={{ fontSize: 9, fontWeight: 600, color:'rgba(255,255,255,0.72)', whiteSpace: 'nowrap' }}
           >
             ≈ {Math.round(elementalDose * 10) / 10} мг элементарного
           </span>
         )}
-        {dose && <span style={{ fontSize: 8, color: 'var(--text-dim)' }}>· {dose.timing}</span>}
+        {dose && <span style={{ fontSize: 9, color: 'var(--text-dim)' }}>· {dose.timing}</span>}
         {limit && (
           <span
             title={limitTitle}
             data-substance-limit={limit.kind}
             data-over={limit.over ? '1' : '0'}
             style={{
-              fontSize: 7,
+              fontSize: 9,
               fontWeight: 700,
               color: limitAccent,
               background: limitBg,
@@ -187,7 +187,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
         {isTitrated && (
           <span
             style={{
-              fontSize: 7,
+              fontSize: 9,
               fontWeight: 700,
               color: '#f59e0b',
               padding: '1px 5px',
@@ -206,7 +206,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
               'Уровень относится к дозировке в реестре, а не к показанию плана.',
             ].join('\n')}
             style={{
-              fontSize: 7,
+              fontSize: 9,
               fontWeight: 700,
               color: '#93c5fd',
               padding: '1px 5px',
@@ -220,7 +220,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
         )}
         <span
           style={{
-            fontSize: 7,
+            fontSize: 9,
             padding: '1px 6px',
             borderRadius: 6,
             fontWeight: 600,
@@ -230,11 +230,11 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
         >
           {tier === 'core' ? 'CORE' : tier === 'standard' ? 'STD' : tier === 'advanced' ? 'ADV' : 'SPEC'}
         </span>
-        <span style={{ fontSize: 7, color: 'var(--text-dim)' }}>
+        <span style={{ fontSize: 9, color: 'var(--text-dim)' }}>
           док. {sub.q}
           {derivedMech ? ' (оценка)' : ''}
         </span>
-        <span style={{ marginLeft: 'auto', fontSize: 8, color: 'var(--text-dim)', fontWeight: 600 }}>
+        <span style={{ marginLeft: 'auto', fontSize: 9, color: 'var(--text-dim)', fontWeight: 600 }}>
           {expanded ? '▲ скрыть' : '▼ детали'}
         </span>
       </div>
@@ -246,7 +246,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
             margin: '0 12px 8px',
             padding: '5px 8px',
             borderRadius: 6,
-            fontSize: 8,
+            fontSize: 9,
             color: '#fcd34d',
             background: 'rgba(245,158,11,0.1)',
             border: '1px solid rgba(245,158,11,0.28)',
@@ -259,7 +259,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
       {doseDisclaimer && (
         <div
           data-substance-dose-note
-          style={{ margin: '0 12px 8px', fontSize: 7.5, color: 'rgba(255,255,255,0.55)', lineHeight: 1.4 }}
+          style={{ margin: '0 12px 8px', fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight: 1.4 }}
         >
           {doseDisclaimer}
         </div>
@@ -280,7 +280,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
           >
             <span
               style={{
-                fontSize: 7,
+                fontSize: 9,
                 fontWeight: 700,
                 color: '#00e68a',
                 textTransform: 'uppercase',
@@ -289,7 +289,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
             >
               Почему назначен:{' '}
             </span>
-            <span style={{ fontSize: 8, color: 'var(--text-light)' }}>{sub.reason}</span>
+            <span style={{ fontSize: 9, color: 'var(--text-light)' }}>{sub.reason}</span>
           </div>
 
           {/* Что делает (описание из каталога) */}
@@ -297,7 +297,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
             <div style={{ marginBottom: 5 }}>
               <span
                 style={{
-                  fontSize: 7,
+                  fontSize: 9,
                   fontWeight: 700,
                   color: '#818cf8',
                   textTransform: 'uppercase',
@@ -306,7 +306,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
               >
                 Действие:{' '}
               </span>
-              <span style={{ fontSize: 8, color: 'var(--text-light)', opacity: 0.85 }}>
+              <span style={{ fontSize: 9, color: 'var(--text-light)', opacity: 0.85 }}>
                 {catalogEntry.description.substring(0, 200)}
               </span>
             </div>
@@ -317,7 +317,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
             <div style={{ marginBottom: 5, display: 'flex', flexWrap: 'wrap', gap: 3 }}>
               <span
                 style={{
-                  fontSize: 7,
+                  fontSize: 9,
                   fontWeight: 700,
                   color: '#a78bfa',
                   textTransform: 'uppercase',
@@ -328,7 +328,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
                 ТЗ-механизмы:
               </span>
               {derivedMech && (
-                <span style={{ fontSize: 7, color: 'var(--text-dim)', width: '100%', marginBottom: 2 }}>
+                <span style={{ fontSize: 9, color: 'var(--text-dim)', width: '100%', marginBottom: 2 }}>
                   оценочно — механизмы выведены из каталога (q=C, k≤0.12)
                 </span>
               )}
@@ -336,7 +336,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
                 <span
                   key={m}
                   style={{
-                    fontSize: 7,
+                    fontSize: 9,
                     padding: '1px 6px',
                     borderRadius: 6,
                     background: 'rgba(168,85,247,0.08)',
@@ -360,7 +360,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
                 borderRadius: 6,
                 background: 'rgba(245,158,11,0.06)',
                 border: '1px solid rgba(245,158,11,0.2)',
-                fontSize: 7,
+                fontSize: 9,
                 lineHeight: 1.5,
                 color: '#fbbf24',
               }}
@@ -383,44 +383,44 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
             >
               {form.optimalForm && (
                 <div style={{ marginBottom: 2 }}>
-                  <span style={{ fontWeight: 700, color: '#818cf8', fontSize: 7 }}>Форма: </span>
-                  <span style={{ color: 'var(--text-light)', fontSize: 8 }}>{form.optimalForm}</span>
+                  <span style={{ fontWeight: 700, color: '#818cf8', fontSize: 9 }}>Форма: </span>
+                  <span style={{ color: 'var(--text-light)', fontSize: 9 }}>{form.optimalForm}</span>
                 </div>
               )}
               {pharmacyBrands.length > 0 && (
                 <div style={{ marginBottom: 2 }}>
-                  <span style={{ fontWeight: 700, color: '#00e68a', fontSize: 7 }}>Аптечные: </span>
-                  <span style={{ color: 'var(--text-light)', fontSize: 8 }}>{pharmacyBrands.join(', ')}</span>
+                  <span style={{ fontWeight: 700, color: '#00e68a', fontSize: 9 }}>Аптечные: </span>
+                  <span style={{ color: 'var(--text-light)', fontSize: 9 }}>{pharmacyBrands.join(', ')}</span>
                 </div>
               )}
               {form.altForm && (
                 <div style={{ marginBottom: 2 }}>
-                  <span style={{ fontWeight: 700, color: '#f59e0b', fontSize: 7 }}>Замена: </span>
-                  <span style={{ color: 'var(--text-light)', fontSize: 8 }}>{form.altForm}</span>
+                  <span style={{ fontWeight: 700, color: '#f59e0b', fontSize: 9 }}>Замена: </span>
+                  <span style={{ color: 'var(--text-light)', fontSize: 9 }}>{form.altForm}</span>
                 </div>
               )}
               {form.bioavailability && (
                 <div style={{ marginBottom: 2 }}>
-                  <span style={{ fontWeight: 600, color: 'var(--text-dim)', fontSize: 7 }}>Биодоступность: </span>
-                  <span style={{ color: 'var(--text-light)', fontSize: 8 }}>{form.bioavailability}</span>
+                  <span style={{ fontWeight: 600, color: 'var(--text-dim)', fontSize: 9 }}>Биодоступность: </span>
+                  <span style={{ color: 'var(--text-light)', fontSize: 9 }}>{form.bioavailability}</span>
                 </div>
               )}
               {form.note && (
-                <div style={{ marginBottom: 2, color: 'var(--text-light)', fontSize: 8, opacity: 0.85 }}>
-                  <span style={{ fontWeight: 700, fontSize: 7 }}>⚠ </span>
+                <div style={{ marginBottom: 2, color: 'var(--text-light)', fontSize: 9, opacity: 0.85 }}>
+                  <span style={{ fontWeight: 700, fontSize: 9 }}>⚠ </span>
                   {form.note}
                 </div>
               )}
               {form.bestTime && (
                 <div>
-                  <span style={{ fontWeight: 600, color: 'var(--text-dim)', fontSize: 7 }}>Приём: </span>
-                  <span style={{ color: 'var(--text-light)', fontSize: 8 }}>{form.bestTime}</span>
+                  <span style={{ fontWeight: 600, color: 'var(--text-dim)', fontSize: 9 }}>Приём: </span>
+                  <span style={{ color: 'var(--text-light)', fontSize: 9 }}>{form.bestTime}</span>
                 </div>
               )}
               {form.cycleBreaks && (
                 <div>
-                  <span style={{ fontWeight: 600, color: '#f59e0b', fontSize: 7 }}>Цикл: </span>
-                  <span style={{ color: 'var(--text-light)', fontSize: 8 }}>{form.cycleBreaks}</span>
+                  <span style={{ fontWeight: 600, color: '#f59e0b', fontSize: 9 }}>Цикл: </span>
+                  <span style={{ color: 'var(--text-light)', fontSize: 9 }}>{form.cycleBreaks}</span>
                 </div>
               )}
             </div>
@@ -437,28 +437,28 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
                 marginBottom: 5,
               }}
             >
-              <div style={{ fontWeight: 700, color: '#f59e0b', marginBottom: 3, fontSize: 7 }}>
+              <div style={{ fontWeight: 700, color: '#f59e0b', marginBottom: 3, fontSize: 9 }}>
                 📈 Титрация: {titr.startDose} → {titr.maxDose}
               </div>
               {titrSteps.map((step, si) => (
-                <div key={si} style={{ fontSize: 7, color: 'var(--text-light)', marginBottom: 2 }}>
+                <div key={si} style={{ fontSize: 9, color: 'var(--text-light)', marginBottom: 2 }}>
                   <b style={{ color: '#fbbf24' }}>{step.dose}</b> ({step.duration})
                   {step.trigger ? ' — ' + step.trigger : ''}
                   {step.labTarget ? ` [цель: ${step.labTarget}]` : ''}
                 </div>
               ))}
               {titr.flushWarning && (
-                <div style={{ fontSize: 7, color: '#fbbf24', marginTop: 3, fontWeight: 600 }}>
+                <div style={{ fontSize: 9, color: '#fbbf24', marginTop: 3, fontWeight: 600 }}>
                   ⚠ {titr.flushWarning}
                 </div>
               )}
               {monitorLabs.length > 0 && (
-                <div style={{ fontSize: 7, color: 'var(--text-dim)', marginTop: 3 }}>
+                <div style={{ fontSize: 9, color: 'var(--text-dim)', marginTop: 3 }}>
                   🧪 Контроль: {monitorLabs.join(', ')} — {titr.frequency}
                 </div>
               )}
               {stopConditions.length > 0 && (
-                <div style={{ fontSize: 7, color: '#ef4444', marginTop: 2 }}>⛔ Стоп: {stopConditions.join('; ')}</div>
+                <div style={{ fontSize: 9, color: '#fca5a5', marginTop: 2 }}>⛔ Стоп: {stopConditions.join('; ')}</div>
               )}
             </div>
           )}
@@ -474,7 +474,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
                 marginBottom: 5,
               }}
             >
-              <div style={{ fontWeight: 700, color: '#60a5fa', marginBottom: 3, fontSize: 7 }}>
+              <div style={{ fontWeight: 700, color: '#60a5fa', marginBottom: 3, fontSize: 9 }}>
                 🧪 Мониторинг анализов:
               </div>
               {monitoring.map((m, mi) => {
@@ -482,7 +482,7 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
                 const wn = typeof m === 'string' ? '' : m.when || '';
                 const tr = typeof m === 'string' ? '' : m.targetRange || '';
                 return (
-                  <div key={mi} style={{ fontSize: 7, color: 'var(--text-light)', marginBottom: 1 }}>
+                  <div key={mi} style={{ fontSize: 9, color: 'var(--text-light)', marginBottom: 1 }}>
                     • <b>{mw}</b>
                     {wn ? ` (${wn})` : ''}
                     {tr ? ` → ${tr}` : ''}
@@ -503,11 +503,11 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
                 marginBottom: 5,
               }}
             >
-              <div style={{ fontWeight: 700, color: '#ef4444', marginBottom: 3, fontSize: 7 }}>
+              <div style={{ fontWeight: 700, color: '#fca5a5', marginBottom: 3, fontSize: 9 }}>
                 ⛔ Противопоказания:
               </div>
               {contraindications.map((c, ci) => (
-                <div key={ci} style={{ fontSize: 7, color: '#fca5a5', marginBottom: 1 }}>
+                <div key={ci} style={{ fontSize: 9, color: '#fca5a5', marginBottom: 1 }}>
                   • {c}
                 </div>
               ))}
@@ -525,9 +525,9 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
                 marginBottom: 5,
               }}
             >
-              <div style={{ fontWeight: 700, color: '#fbbf24', marginBottom: 3, fontSize: 7 }}>⚠ Побочные эффекты:</div>
+              <div style={{ fontWeight: 700, color: '#fbbf24', marginBottom: 3, fontSize: 9 }}>⚠ Побочные эффекты:</div>
               {sideEffects.map((se, si) => (
-                <div key={si} style={{ fontSize: 7, color: 'var(--text-light)', marginBottom: 1 }}>
+                <div key={si} style={{ fontSize: 9, color: 'var(--text-light)', marginBottom: 1 }}>
                   • {se}
                 </div>
               ))}
@@ -544,9 +544,9 @@ export const CalcSubstanceDetail: React.FC<Props> = ({
                 border: '1px solid rgba(168,85,247,0.1)',
               }}
             >
-              <div style={{ fontWeight: 700, color: '#a855f7', marginBottom: 3, fontSize: 7 }}>❌ Конфликты:</div>
+              <div style={{ fontWeight: 700, color: '#a855f7', marginBottom: 3, fontSize: 9 }}>❌ Конфликты:</div>
               {conflicts.map((c, ci) => (
-                <div key={ci} style={{ fontSize: 7, color: 'var(--text-light)', marginBottom: 1 }}>
+                <div key={ci} style={{ fontSize: 9, color: 'var(--text-light)', marginBottom: 1 }}>
                   • <b>{c.with}</b> — {c.effect}
                 </div>
               ))}

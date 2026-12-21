@@ -131,9 +131,9 @@ export const CalcProfileCard: React.FC<Props> = ({ state, onStateChange }) => {
               const val = profile[def.key] ?? '';
               return (
                 <button key={def.key} onClick={() => { setPopup(def.key); setTempVal(''); }}
-                  style={{ padding: '6px 4px', borderRadius: 8, fontSize: 8, fontWeight: 600, cursor: 'pointer', border: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.03)', color: 'var(--text-light)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+                  style={{ padding: '6px 4px', borderRadius: 8, fontSize: 9, fontWeight: 600, cursor: 'pointer', border: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.03)', color: 'var(--text-light)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
                   <span style={{ fontSize: 11 }}>{def.icon}</span>
-                  <span style={{ fontSize: 7, color: 'var(--text-dim)' }}>{def.label}</span>
+                  <span style={{ fontSize: 9, color: 'var(--text-dim)' }}>{def.label}</span>
                   <span style={{ fontSize: 9, color: 'var(--text)', fontWeight: 700 }}>{val === '' ? '—' : val}{def.sublabel ? ` ${def.sublabel}` : ''}</span>
                 </button>
               );

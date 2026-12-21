@@ -14,6 +14,7 @@ import { aasTimingFor, fmtHalfLife, AAS_TIMING_DISCLAIMER } from '../../../engin
 import { PHARMA_DB, getPharmaDetail } from '../../../core/pharma-database';
 import { SUPPORT_CATALOG_DATA } from '../../../data/support-database';
 import { S } from './SupportShared';
+import { useCalcT } from '../support-calc-i18n';
 
 // ─── Build enriched catalog ───
 // P5/P8: единый каталог — делегируем buildBioavailabilityCatalog (дедуп id, один источник truth).
@@ -24,6 +25,7 @@ function buildCatalog(): EnrichedEntry[] {
 
 // ─── Timing component ───
 export const SupportTimingPlanner: React.FC = () => {
+  const { t, tf } = useCalcT();
   const [selectedSubs, setSelectedSubs] = useState<string[]>(() => {
     try {
       const parsed: unknown = JSON.parse(
@@ -304,16 +306,15 @@ export const SupportTimingPlanner: React.FC = () => {
     <div className="sup-timing" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ ...S.card }}>
         <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', marginBottom: 6 }}>
-          Тайминг-планировщик приёма БАД
+          {t('Тайминг-планировщик приёма БАД')}
         </div>
         <div style={{ fontSize: 9, color: 'var(--text-dim)', marginBottom: 6 }}>
-          БАДы + фарма/пептиды (ААС — отдельно, не смешиваются). Система распределит по времени суток с учётом
-          конкуренции.
+          {t('БАДы + фарма/пептиды (ААС — отдельно, не смешиваются). Система распределит по времени суток с учётом конкуренции.')}
         </div>
         <input
           value={timingSearch}
           onChange={(e) => setTimingSearch(e.target.value)}
-          placeholder="Поиск БАД..."
+          placeholder={t('Поиск БАД...')}
           style={{
             width: '100%',
             padding: '6px 8px',
@@ -353,7 +354,7 @@ export const SupportTimingPlanner: React.FC = () => {
         </div>
         {selectedSubs.length > 0 && (
           <div style={{ fontSize: 9, color: 'var(--text-dim)', marginBottom: 4 }}>
-            Выбрано: {selectedSubs.length}. Нажмите для удаления.
+            {tf('Выбрано: {n}. Нажмите для удаления.', { n: selectedSubs.length })}
           </div>
         )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
@@ -384,11 +385,11 @@ export const SupportTimingPlanner: React.FC = () => {
       {selectedSubs.length > 0 && (
         <div style={{ ...S.card }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#00e68a' }}>Расписание приёма</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#00e68a' }}>{t('Расписание приёма')}</div>
             <button
               data-sup-io="copy-plan"
               onClick={() => {
-                let text = 'РАСПИСАНИЕ ПРИЁМА БАД\n\n';
+                let text = `${t('РАСПИСАНИЕ ПРИЁМА БАД')}\n\n`;
                 TIMING_SLOTS.forEach((ts) => {
                   const items = assignedSlots[ts.key];
                   if (items.length === 0) return;
@@ -423,7 +424,7 @@ export const SupportTimingPlanner: React.FC = () => {
                 flexShrink: 0,
               }}
             >
-              {copied ? '✓ Скопировано' : 'Копировать план'}
+              {copied ? t('✓ Скопировано') : t('Копировать план')}
             </button>
           </div>
           {TIMING_SLOTS.map((ts) => {
@@ -461,7 +462,7 @@ export const SupportTimingPlanner: React.FC = () => {
           })}
           {TIMING_SLOTS.every((ts) => assignedSlots[ts.key].length === 0) && (
             <div style={{ fontSize: 9, color: 'var(--text-dim)', textAlign: 'center', padding: 12 }}>
-              Выберите БАДы для составления расписания
+              {t('Выберите БАДы для составления расписания')}
             </div>
           )}
         </div>
@@ -477,7 +478,7 @@ export const SupportTimingPlanner: React.FC = () => {
           return (
             <div style={{ ...S.cardPink }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#f44336', marginBottom: 4 }}>
-                Предупреждения о конкуренции
+                {t('Предупреждения о конкуренции')}
               </div>
               {mineralEntries.map((e) => (
                 <div key={e.id} style={{ fontSize: 9, color: 'var(--text-dim)', marginBottom: 3 }}>
@@ -506,7 +507,7 @@ export const SupportTimingPlanner: React.FC = () => {
           return (
             <div style={{ ...S.card, border: '1px solid rgba(0,230,138,0.2)', background: 'rgba(0,230,138,0.04)' }}>
               <div style={{ fontSize: 10, fontWeight: 800, color: '#00e68a', marginBottom: 4 }}>
-                ⏰ Канон тайминга ({uniq.length})
+                {tf('⏰ Канон тайминга ({n})', { n: uniq.length })}
               </div>
               {uniq.slice(0, 8).map((h, i) => (
                 <div key={i} style={{ fontSize: 9, color: 'var(--text-dim)', lineHeight: 1.45, marginBottom: 3 }}>
@@ -516,8 +517,8 @@ export const SupportTimingPlanner: React.FC = () => {
                   {h.detail}
                 </div>
               ))}
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>
-                Источники: NIH ODS, GoodRx 2026, VitaminDB 2026. На один день эффект мал; на месяцы — значим.
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginTop: 2 }}>
+                {t('Источники: NIH ODS, GoodRx 2026, VitaminDB 2026. На один день эффект мал; на месяцы — значим.')}
               </div>
             </div>
           );
@@ -539,10 +540,10 @@ export const SupportTimingPlanner: React.FC = () => {
               setShowAas((v) => !v);
             }
           }}
-          style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
+          style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', minHeight: 44 }}
         >
           <div style={{ fontSize: 10, fontWeight: 800, color: '#f87171', flex: 1 }}>
-            💉 AAS-тайминг (отдельно{showAas ? '' : ` · ${aasEntries.length} преп.`})
+            {tf('💉 AAS-тайминг (отдельно{n})', { n: showAas ? '' : ` · ${aasEntries.length} преп.` })}
           </div>
           <span style={{ fontSize: 9, color: 'var(--text-dim)' }}>{showAas ? '▲' : '▼'}</span>
         </div>
@@ -554,7 +555,7 @@ export const SupportTimingPlanner: React.FC = () => {
             <input
               value={aasSearch}
               onChange={(e) => setAasSearch(e.target.value)}
-              placeholder="Поиск ААС (тестостерон, трен...)..."
+              placeholder={t('Поиск ААС (тестостерон, трен...)...')}
               style={{
                 width: '100%',
                 padding: '6px 8px',
@@ -597,7 +598,7 @@ export const SupportTimingPlanner: React.FC = () => {
             </div>
             {aasIds.length > 0 && (
               <div style={{ fontSize: 9, color: 'var(--text-dim)', marginBottom: 4 }}>
-                Выбрано: {aasIds.length} из 6. Нажмите для удаления.
+                {tf('Выбрано: {n} из 6. Нажмите для удаления.', { n: aasIds.length })}
               </div>
             )}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginBottom: 6 }}>
@@ -661,7 +662,7 @@ export const SupportTimingPlanner: React.FC = () => {
                         color: '#f87171',
                       }}
                     >
-                      {info.route === 'inject' ? '💉 инъекции' : info.route === 'oral' ? '💊 орально' : '❓ путь?'}
+                      {info.route === 'inject' ? t('💉 инъекции') : info.route === 'oral' ? t('💊 орально') : t('❓ путь?')}
                     </span>
                     <span
                       style={{
@@ -672,7 +673,7 @@ export const SupportTimingPlanner: React.FC = () => {
                         color: '#fff',
                       }}
                     >
-                      T½ {info.halfLifeHours !== null ? fmtHalfLife(info.halfLifeHours) : '— нет в БД'}
+                      T½ {info.halfLifeHours !== null ? fmtHalfLife(info.halfLifeHours) : t('— нет в БД')}
                     </span>
                     <span
                       style={{
@@ -689,7 +690,7 @@ export const SupportTimingPlanner: React.FC = () => {
                   <div style={{ fontSize: 9, color: 'var(--text-dim)', lineHeight: 1.4 }}>{info.suggestedDetail}</div>
                   {info.dbFrequency && (
                     <div style={{ fontSize: 9, color: 'var(--text-dim)', marginTop: 2 }}>
-                      В справочнике БД: {info.dbFrequency}
+                      {tf('В справочнике БД: {x}', { x: info.dbFrequency })}
                     </div>
                   )}
                   {info.splitNote && (
@@ -700,8 +701,8 @@ export const SupportTimingPlanner: React.FC = () => {
                       • {t}
                     </div>
                   ))}
-                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>
-                    🩸 LAB — таб «Синергия» → Мониторинг анализов.
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginTop: 2 }}>
+                    {t('🩸 LAB — таб «Синергия» → Мониторинг анализов.')}
                   </div>
                 </div>
               );

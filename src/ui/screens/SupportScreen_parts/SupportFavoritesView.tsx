@@ -7,6 +7,7 @@ import { CATEGORY_LABELS } from './SupportScreenData';
 import { getMergedExternalSubIds } from '../TrainingScreen_parts/support-plan-bridge';
 import { readFavRecommendations, deleteFavRecommendation, queueMixToSupportPlan } from '../../../engines/training-plan-save.engine';
 import { readSupportArr, readSupportStrArr, writeSupportJSON } from './support-storage';
+import { writePendingScenarioLoad } from '../../../engines/support-plan/scenarios';
 import { DEFAULT_DOSAGES } from '../../../data/support-database';
 import { formatDefaultDose, formatDoseFromMg } from '../../../data/dose-units';
 
@@ -585,11 +586,15 @@ export const SupportFavoritesView: React.FC<{ s: Record<string, any> }> = ({ s }
                   <div key={r.id || i} style={{ padding:'8px 10px', borderRadius:8, background:'var(--bg-secondary)', border:'1px solid var(--border)' }}>
                     <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:4 }}>
                       <div>
-                        <div style={{ fontSize:10, fontWeight:600, color:'var(--text-light)' }}>Уровень: {r.supportLevel || '—'}</div>
-                        <div style={{ fontSize:8, color:'var(--text-dim)' }}>{new Date(r.timestamp || r.date).toLocaleDateString('ru-RU')}</div>
+                        {r.source === 'scenario' || r.scenarioName ? (
+                          <div data-favorite-scenario style={{ fontSize:11, fontWeight:700, color:'#93c5fd' }}>🗂 Сценарий: {r.scenarioName || 'сценарий'}</div>
+                        ) : (
+                          <div style={{ fontSize:10, fontWeight:600, color:'var(--text-light)' }}>Уровень: {r.supportLevel || '—'}</div>
+                        )}
+                        <div style={{ fontSize:9, color:'var(--text-dim)' }}>{new Date(r.timestamp || r.date).toLocaleDateString('ru-RU')}</div>
                       </div>
                       <div style={{ display:'flex', gap:4 }}>
-                        <button onClick={() => {
+                        <button data-favorite-load={r.source === 'scenario' ? 'scenario' : 'calc'} onClick={() => {
                           if (r.supportLevel) setSupportLevel(r.supportLevel);
                           if (r.calcResult) { setCalcResult(r.calcResult); setCalcDone(true); }
                           if (r.boostEnabled !== undefined) setBoostEnabled(r.boostEnabled);
@@ -601,12 +606,20 @@ export const SupportFavoritesView: React.FC<{ s: Record<string, any> }> = ({ s }
                             ? r.subs
                             : Array.isArray(r.enhancedSubs) ? r.enhancedSubs : [];
                           if (restored.length > 0) setEnhancedSubs(restored);
+                          // H6: сценарий из избранного кладёт полный снимок в одноразовый ключ —
+                          // AutoCalculator заберёт его при монтировании (профиль, фаза, анализы, опции).
+                          const hasScenarioState = !!(r.state && typeof r.state === 'object');
+                          if (hasScenarioState) {
+                            writePendingScenarioLoad({ state: r.state, courseWeek: r.courseWeek, name: r.scenarioName });
+                          }
                           // Переводим на калькулятор, чтобы пользователь увидел план
                           // и нажал «Рассчитать поддержку» (пересчёт по новым данным).
                           setSection('generator'); setTab('calculator');
                           if (typeof setGenTab === 'function') setGenTab('calculator');
                           setSupportView('calc'); setCalcView('calculator');
-                          setPlanSaved(`✅ Загружено ${restored.length} веществ — нажмите «Рассчитать поддержку»`);
+                          setPlanSaved(hasScenarioState
+                            ? `✅ Сценарий «${r.scenarioName || 'снимок'}» загружается в калькулятор`
+                            : `✅ Загружено ${restored.length} веществ — нажмите «Рассчитать поддержку»`);
                           setTimeout(() => setPlanSaved(''), 4000);
                         }} style={{ padding:'6px 10px', borderRadius:10, fontSize:12, minHeight:44, minWidth:44, cursor:'pointer', background:'rgba(96,165,250,0.1)', border:'1px solid rgba(96,165,250,0.3)', color:'#60a5fa' }}>📂</button>
                         <button onClick={() => {
@@ -617,7 +630,7 @@ export const SupportFavoritesView: React.FC<{ s: Record<string, any> }> = ({ s }
                       </div>
                     </div>
                     {r.calcResult && (
-                      <div style={{ fontSize:8, color:'var(--text-dim)' }}>
+                      <div style={{ fontSize:9, color:'var(--text-dim)' }}>
                         Риск: {Math.round(r.calcResult.riskBeforeSupport)}% → {Math.round(r.calcResult.riskAfterSupport)}% · Снижение риска: {Math.round(r.calcResult.supportScore)}/100
                         {r.calcResult.mechanismCoverage && r.calcResult.mechanismCoverage.total > 0 && Number.isFinite(r.calcResult.mechanismCoverage.percent)
                           ? ` · Механизмы: ${r.calcResult.mechanismCoverage.percent}% (${r.calcResult.mechanismCoverage.covered} из ${r.calcResult.mechanismCoverage.total})`

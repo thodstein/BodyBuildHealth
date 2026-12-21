@@ -1,0 +1,55 @@
+name: Support Hub E2E
+
+# H8/H7: отдельный workflow (не трогает общий ci.yml с чужими правками).
+# Прогоняет Playwright-смоук «хаб → главный калькулятор → сценарий» и
+# автоматизированный a11y/контраст-аудит 390×844 на собранном dist.
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'src/ui/screens/Calculator/**'
+      - 'src/ui/screens/SupportScreen_parts/**'
+      - 'src/engines/support-plan/**'
+      - 'src/engines/support-hub/**'
+      - 'src/data/interactions-labels.ts'
+      - 'e2e/support-*.mjs'
+      - 'package.json'
+      - 'vite.config.*'
+      - '.github/workflows/support-hub-e2e.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/ui/screens/Calculator/**'
+      - 'src/ui/screens/SupportScreen_parts/**'
+      - 'src/engines/support-plan/**'
+      - 'src/engines/support-hub/**'
+      - 'src/data/interactions-labels.ts'
+      - 'e2e/support-*.mjs'
+      - 'package.json'
+      - 'vite.config.*'
+      - '.github/workflows/support-hub-e2e.yml'
+
+jobs:
+  support-hub-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+      - run: npm ci
+      - name: Build
+        run: npm run build
+        env:
+          NODE_OPTIONS: '--max-old-space-size=2048'
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-key' }}
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Support hub smoke (390×844)
+        run: npm run e2e:support-hub
+      - name: Support a11y / contrast audit (390×844)
+        run: npm run e2e:support-a11y

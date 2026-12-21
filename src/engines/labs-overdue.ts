@@ -38,7 +38,7 @@ const SYSTEM_META: Record<OverdueSystemId, SystemMeta> = {
   cardio:       { icon: '❤️', name: 'ССС',         color: '#ef4444' },
   renal:        { icon: '💧', name: 'Почки',        color: '#3b82f6' },
   endocrine:    { icon: '🧬', name: 'Гормоны',      color: '#a78bfa' },
-  hematologic:  { icon: '🩸', name: 'Кровь',        color: '#dc2626' },
+  hematologic:  { icon: '🩸', name: 'Кровь',        color: '#f87171' },
   metabolic:    { icon: '🍬', name: 'Метаболизм',   color: '#10b981' },
   inflammatory: { icon: '🔥', name: 'Воспаление',   color: '#f97316' },
 };

@@ -83,7 +83,7 @@ export const CalcLabsCard: React.FC<Props> = ({ state, onStateChange, onOpenLabs
 
       {open && (
         <div style={{ marginTop: 8 }}>
-          <div style={{ fontSize: 7, color: 'var(--text-dim)', marginBottom: 6, lineHeight: 1.4 }}>
+          <div style={{ fontSize: 9, color: 'var(--text-dim)', marginBottom: 6, lineHeight: 1.4 }}>
             Для корректного расчёта нужны результаты анализов. Введите вручную или загрузите из лаборатории.
           </div>
 
@@ -95,25 +95,25 @@ export const CalcLabsCard: React.FC<Props> = ({ state, onStateChange, onOpenLabs
                 <button key={m.key}
                   onClick={() => { setEditingMarker({ key: m.key, label: m.label }); setTempVal(val || ''); setLabPopup(true); }}
                   style={{
-                    padding: '5px 3px', borderRadius: 6, fontSize: 7, fontWeight: 600, cursor: 'pointer',
+                    padding: '5px 3px', borderRadius: 6, fontSize: 9, fontWeight: 600, cursor: 'pointer',
                     border: has ? '1px solid rgba(0,230,138,0.2)' : '1px solid rgba(255,255,255,0.06)',
                     background: has ? 'rgba(0,230,138,0.06)' : 'rgba(255,255,255,0.03)',
                     color: has ? '#00e68a' : 'var(--text-dim)',
                     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, minWidth: 0,
                   }}>
-                  <span style={{ fontSize: 7, opacity: 0.7 }}>{m.label}</span>
-                  <span style={{ fontSize: 8, fontWeight: 700 }}>{has ? val : '—'}</span>
+                  <span style={{ fontSize: 9, opacity: 0.7 }}>{m.label}</span>
+                  <span style={{ fontSize: 9, fontWeight: 700 }}>{has ? val : '—'}</span>
                 </button>
               );
             })}
           </div>
 
-          <button onClick={autofillFromLabs} style={{ width: '100%', padding: '6px', borderRadius: 8, fontSize: 8, fontWeight: 600, cursor: 'pointer', background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', color: '#60a5fa', marginBottom: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+          <button onClick={autofillFromLabs} style={{ width: '100%', padding: '6px', borderRadius: 8, fontSize: 9, fontWeight: 600, cursor: 'pointer', background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', color: '#60a5fa', marginBottom: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
             <span style={{fontSize:11}}>📥</span>
             <span>Загрузить из лаборатории</span>
           </button>
           {onOpenLabs && (
-            <button onClick={onOpenLabs} style={{ width: '100%', padding: '6px', borderRadius: 8, fontSize: 8, fontWeight: 600, cursor: 'pointer', background: 'rgba(168,85,247,0.08)', border: '1px solid rgba(168,85,247,0.2)', color: '#a78bfa', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+            <button onClick={onOpenLabs} style={{ width: '100%', padding: '6px', borderRadius: 8, fontSize: 9, fontWeight: 600, cursor: 'pointer', background: 'rgba(168,85,247,0.08)', border: '1px solid rgba(168,85,247,0.2)', color: '#a78bfa', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
               <span style={{fontSize:11}}>🧬</span>
               <span>Открыть лабораторию</span>
             </button>

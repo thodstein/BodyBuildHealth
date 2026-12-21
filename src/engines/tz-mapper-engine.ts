@@ -86,6 +86,7 @@ import { computeSynergy } from '../data/lab-synergy-engine';
 import { checkContraindications, type ContraAlert } from '../data/substance-contraindications';
 import { checkInteractions } from '../data/drug-interactions';
 import { stripDosePhrases } from './support-plan/tier-reason';
+import { bleedingStackHits, OMEGA3_BLEEDING_DOSE_MG } from './support-plan/bleeding-stack';
 
 // ════════════════════════════════════════════════════════════════════════════
 //  ТИПЫ РЕКОМЕНДАЦИИ
@@ -182,6 +183,8 @@ export interface SupportRecommendation {
 // ════════════════════════════════════════════════════════════════════════════
 export interface MapperCtx {
   labs: LabValues;                 // маркёры → значения
+  /** Доза омега-3 из плана (мг/сут) для порога bleeding-стека; задаёт buildMapperCtx. */
+  omega3DoseMg?: number;
   phaseCtx: PhaseContext;         // контекст фазы
   boosterCtx?: BoosterTriggerCtx; // триггеры бустеров
   level: SupportLevel;             // base | medium | max | manual
@@ -1127,7 +1130,10 @@ function computeProtocolWarnings(protocolIds: string[], flags?: ReturnType<typeo
     w.push('⚠ ГИПОТОНИЯ: tadalafil + telmisartan — контроль АД (оба снижают); при добавлении небиволола риск усиливается');
   }
   const hasFib = has('serrapeptase') || has('nattokinase') || has('bromelain');
-  if (has('omega3') && hasFib) {
+  // При высокодозной омега-3 (>3 г/сут) кровотечение-стек считает единый
+  // bleedingStackHits ниже — чтобы не дублировать предупреждение дважды.
+  const omega3HighDose = typeof ctx?.omega3DoseMg === 'number' && Number.isFinite(ctx.omega3DoseMg) && ctx.omega3DoseMg > OMEGA3_BLEEDING_DOSE_MG;
+  if (has('omega3') && hasFib && !omega3HighDose) {
     w.push('⚠ КРОВОТЕЧЕНИЕ: ЭПК/омега-3 + фибринолитики (серрапептаза/наттокиназа/бромелайн) — отменить ЗА 1-2 нед до операции, инъекций, травмопасных тренировок; контроль коагулограммы');
   }
   if (flags?.isWinnyPlusOxy) {
@@ -2200,15 +2206,11 @@ function buildRecommendation(ctx: MapperCtx): SupportRecommendation {
     }
   }
 
-  // ── Bleeding-риск: по итоговому составу subs ──
-  const FIBRINOLYTIC_IDS = new Set([
-    'nattokinase', 'serrapeptase', 'bromelain', 'lumbrokinase',
-    'aspirin', 'dipyridamole', 'pentoxifylline', 'warfarin', 'enoxaparin',
-    'sulodexide', 'ginkgo', 'garlic',
-  ]);
-  const bleedingSubs = Array.from(new Set(
-    subs.map(s => canonId(s.substanceId)).filter(id => FIBRINOLYTIC_IDS.has(id))
-  ));
+  // ── Bleeding-риск: по итоговому составу subs (единый детектор + омега-3 >3 г/сут) ──
+  const bleedingSubs = bleedingStackHits(
+    subs.map(s => s.substanceId),
+    ctx.omega3DoseMg,
+  );
   const bleedingRisk = bleedingSubs.length >= 2
     ? (bleedingSubs.length >= 3 ? 'high' : 'medium')
     : 'low';
@@ -2307,7 +2309,7 @@ function cacheKey(ctx: MapperCtx): string {
   const bpKey = `${ctx.bpSystolic||''}:${ctx.heartRate||''}`;
   const hcKey = (ctx.healthConditions||[]).join(',');
   const sexKey = ctx.sex === 'female' ? '|f' : '';
-  return `${ctx.level}|${labsKey}|${phaseKey}|${boostKey}|${JSON.stringify(ctx.manualChoices||{})}|${ctx.onCourse||''}|${ctx.e2Level||''}|${ctx.hasHCG||''}|${ctx.hasAI||''}|${ctx.hasCabergoline||''}|${(ctx.aasIds||[]).join(',')}|${pedKey}|${symKey}|${bpKey}|${hcKey}${sexKey}`;
+  return `${ctx.level}|${labsKey}|${phaseKey}|${boostKey}|${JSON.stringify(ctx.manualChoices||{})}|${ctx.onCourse||''}|${ctx.e2Level||''}|${ctx.hasHCG||''}|${ctx.hasAI||''}|${ctx.hasCabergoline||''}|${(ctx.aasIds||[]).join(',')}|${pedKey}|${symKey}|${bpKey}|${hcKey}${sexKey}|o3:${ctx.omega3DoseMg ?? ''}`;
 }
 
 function getFromCache(ctx: MapperCtx): SupportRecommendation | null {

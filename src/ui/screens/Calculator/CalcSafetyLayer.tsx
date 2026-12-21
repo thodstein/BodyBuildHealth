@@ -43,14 +43,14 @@ export const SafetyGuardrails: React.FC<{ rec: SupportRecommendation }> = ({ rec
   if (guardrails.length === 0) return null;
   return (
     <div className="calc-safety" style={{ marginBottom: 6 }}>
-      <div style={{ fontSize: 8, fontWeight: 700, color: '#f87171', marginBottom: 3 }}>🛡️ Проактивное управление рисками</div>
+      <div style={{ fontSize: 10, fontWeight: 700, color: '#f87171', marginBottom: 3 }}>🛡️ Проактивное управление рисками</div>
       {guardrails.map((g: any, i: number) => (
         <div key={i} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: `${guardColor(g.level)}0c`, border: `1px solid ${guardColor(g.level)}30` }}>
-          <div style={{ fontSize: 7, fontWeight: 700, color: guardColor(g.level), marginBottom: 1 }}>
+          <div style={{ fontSize: 9, fontWeight: 700, color: guardColor(g.level), marginBottom: 1 }}>
             {g.level === 'high' ? '🔴 КРИТИЧНО' : g.level === 'medium' ? '🟠 ВНИМАНИЕ' : '🟢 КОНТРОЛЬ'}
             {g.substanceId ? ` · ${g.substanceId}` : ''}
           </div>
-          <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>{g.reason}</div>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>{g.reason}</div>
         </div>
       ))}
     </div>
@@ -63,13 +63,13 @@ export const SafetyAlerts: React.FC<{ rec: SupportRecommendation }> = ({ rec }) 
   if (alerts.length === 0) return null;
   return (
     <div className="calc-safetyalerts" style={{ marginBottom: 6 }}>
-      <div style={{ fontSize: 8, fontWeight: 700, color: '#fbbf24', marginBottom: 3 }}>🟠 Лабораторные тревоги (по вашим анализам)</div>
+      <div style={{ fontSize: 9, fontWeight: 700, color: '#fbbf24', marginBottom: 3 }}>🟠 Лабораторные тревоги (по вашим анализам)</div>
       {alerts.map((a: any, i: number) => (
         <div key={i} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: `${tierColor(a.tier)}0c`, border: `1px solid ${tierColor(a.tier)}30` }}>
-          <div style={{ fontSize: 7, fontWeight: 700, color: tierColor(a.tier), marginBottom: 1 }}>
+          <div style={{ fontSize: 9, fontWeight: 700, color: tierColor(a.tier), marginBottom: 1 }}>
             {a.marker} = {a.value} {a.tier >= 3 ? '· ⛔ СТОП КУРС' : a.tier === 2 ? '· лечение' : '· граница'}
           </div>
-          <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.65)', lineHeight: 1.5 }}>{a.message}</div>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.65)', lineHeight: 1.5 }}>{a.message}</div>
         </div>
       ))}
     </div>
@@ -82,9 +82,9 @@ export const SafetyProtocolWarnings: React.FC<{ rec: SupportRecommendation }> = 
   if (warnings.length === 0) return null;
   return (
     <div style={{ marginBottom: 6 }}>
-      <div style={{ fontSize: 8, fontWeight: 700, color: '#fbbf24', marginBottom: 3 }}>⚠️ Фармакологические ограничения</div>
+      <div style={{ fontSize: 10, fontWeight: 700, color: '#fbbf24', marginBottom: 3 }}>⚠️ Фармакологические ограничения</div>
       {warnings.map((warning, i) => (
-        <div key={i} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.24)', color: '#fff', fontSize: 7, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+        <div key={i} style={{ padding: '6px 8px', borderRadius: 6, marginBottom: 3, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.24)', color: '#fff', fontSize: 9, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
           {warning}
         </div>
       ))}
@@ -104,9 +104,9 @@ export const SafetyConflicts: React.FC<{ rec: SupportRecommendation; planResult?
   if (rows.length === 0) return null;
   return (
     <div className="calc-safetyconf" style={{ marginBottom: 6 }}>
-      <div style={{ fontSize: 8, fontWeight: 700, color: '#f87171', marginBottom: 3 }}>⚠️ Взаимодействия текущего плана</div>
+      <div style={{ fontSize: 9, fontWeight: 700, color: '#f87171', marginBottom: 3 }}>⚠️ Взаимодействия текущего плана</div>
       {rows.slice(0, 12).map((c: any, i: number) => (
-        <div key={`${c.a}-${c.b}-${i}`} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: c.severity === 'HIGH' ? 'rgba(239,68,68,0.10)' : 'rgba(245,158,11,0.08)', border: `1px solid ${c.severity === 'HIGH' ? 'rgba(239,68,68,0.28)' : 'rgba(245,158,11,0.24)'}`, color: '#fff', fontSize: 7, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+        <div key={`${c.a}-${c.b}-${i}`} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: c.severity === 'HIGH' ? 'rgba(239,68,68,0.10)' : 'rgba(245,158,11,0.08)', border: `1px solid ${c.severity === 'HIGH' ? 'rgba(239,68,68,0.28)' : 'rgba(245,158,11,0.24)'}`, color: '#fff', fontSize: 9, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
           <b>{c.aName || c.a} + {c.bName || c.b}</b>: {c.effect || c.mechanism || 'требует проверки'}
           {c.separationAdvice && <div style={{ color: '#fbbf24', marginTop: 2 }}>{c.separationAdvice}</div>}
         </div>
@@ -121,10 +121,10 @@ export const SafetyProcedures: React.FC<{ rec: SupportRecommendation }> = ({ rec
   if (procedures.length === 0) return null;
   return (
     <div className="calc-safetyproc" style={{ marginTop: 8 }}>
-      <div style={{ fontSize: 8, fontWeight: 700, color: '#f87171', marginBottom: 3 }}>🩸 Медицинская эскалация · только врач</div>
+      <div style={{ fontSize: 9, fontWeight: 700, color: '#f87171', marginBottom: 3 }}>🩸 Медицинская эскалация · только врач</div>
       {procedures.map((p, i) => (
-        <div key={`${p.id}-${i}`} style={{ padding: '6px 8px', borderRadius: 7, marginBottom: 3, background: 'rgba(239,68,68,0.09)', border: '1px solid rgba(239,68,68,0.26)', color: '#fff', fontSize: 7, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
-          <div style={{ fontSize: 8, fontWeight: 800, color: '#fca5a5' }}>🩺 {p.label}</div>
+        <div key={`${p.id}-${i}`} style={{ padding: '6px 8px', borderRadius: 7, marginBottom: 3, background: 'rgba(239,68,68,0.09)', border: '1px solid rgba(239,68,68,0.26)', color: '#fff', fontSize: 9, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+          <div style={{ fontSize: 9, fontWeight: 800, color: '#fca5a5' }}>🩺 {p.label}</div>
           <div>{p.reason}</div>
           <div style={{ color: '#fbbf24', marginTop: 2 }}>Триггер: {p.trigger}</div>
           <div style={{ color: 'rgba(255,255,255,0.65)', marginTop: 2 }}>Контроль: {p.monitoring.join(', ')}</div>
@@ -140,9 +140,9 @@ export const SafetyAssayWarnings: React.FC<{ rec: SupportRecommendation }> = ({ 
   if (warnings.length === 0) return null;
   return (
     <div className="calc-safetyassay" style={{ marginBottom: 6 }}>
-      <div style={{ fontSize: 8, fontWeight: 700, color: '#60a5fa', marginBottom: 3 }}>🧪 Интерпретация анализов</div>
+      <div style={{ fontSize: 9, fontWeight: 700, color: '#60a5fa', marginBottom: 3 }}>🧪 Интерпретация анализов</div>
       {warnings.map((warning, i) => (
-        <div key={i} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(96,165,250,0.08)', border: '1px solid rgba(96,165,250,0.22)', color: '#fff', fontSize: 7, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+        <div key={i} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(96,165,250,0.08)', border: '1px solid rgba(96,165,250,0.22)', color: '#fff', fontSize: 9, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
           {warning}
         </div>
       ))}
@@ -156,12 +156,12 @@ export const SafetyGaps: React.FC<{ rec: SupportRecommendation }> = ({ rec }) =>
   if (gaps.length === 0) return null;
   return (
     <div className="calc-safetygaps" style={{ marginBottom: 6 }}>
-      <div style={{ fontSize: 8, fontWeight: 700, color: '#a78bfa', marginBottom: 3 }}>⚠️ Не закрытые механизмы риска</div>
+      <div style={{ fontSize: 9, fontWeight: 700, color: '#a78bfa', marginBottom: 3 }}>⚠️ Не закрытые механизмы риска</div>
       {gaps.map((g: any, i: number) => (
         <div key={i} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(167,139,250,0.06)', border: '1px solid rgba(167,139,250,0.18)' }}>
-          <div style={{ fontSize: 7, fontWeight: 700, color: '#c4b5fd', marginBottom: 1 }}>{g.organLabel} · {g.mechLabel}</div>
+          <div style={{ fontSize: 9, fontWeight: 700, color: '#c4b5fd', marginBottom: 1 }}>{g.organLabel} · {g.mechLabel}</div>
           {g.suggestions && g.suggestions.length > 0 && (
-            <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>
+            <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>
               {g.suggestions.map((s: string, si: number) => <div key={si}>→ {s}</div>)}
             </div>
           )}
@@ -186,32 +186,32 @@ export const SafetyLabFindings: React.FC<{ planResult?: PlanResult }> = ({ planR
   const rest = labFindings.length - cnt('critical') - cnt('high') - cnt('medium');
   return (
     <div className="calc-safetylabs" style={{ marginBottom: 6 }}>
-      <div style={{ fontSize: 8, fontWeight: 700, color: '#f472b6', marginBottom: 3 }}>🔬 Лабораторные находки (персональный мониторинг)</div>
-      <div style={{ fontSize: 6.5, color: 'rgba(255,255,255,0.7)', marginBottom: 4, padding: '3px 7px', borderRadius: 6, background: 'rgba(244,114,182,0.06)', border: '1px solid rgba(244,114,182,0.16)' }}>
-        📊 Итого: <b style={{ color: '#ef4444' }}>{cnt('critical')}</b> критичных · <b style={{ color: '#f59e0b' }}>{cnt('high')}</b> высоких · <b style={{ color: '#fbbf24' }}>{cnt('medium')}</b> средних{rest > 0 ? ` · ${rest} прочих` : ''} · всего {labFindings.length}
+      <div style={{ fontSize: 9, fontWeight: 700, color: '#f472b6', marginBottom: 3 }}>🔬 Лабораторные находки (персональный мониторинг)</div>
+      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)', marginBottom: 4, padding: '3px 7px', borderRadius: 6, background: 'rgba(244,114,182,0.06)', border: '1px solid rgba(244,114,182,0.16)' }}>
+        📊 Итого: <b style={{ color: '#fca5a5' }}>{cnt('critical')}</b> критичных · <b style={{ color: '#f59e0b' }}>{cnt('high')}</b> высоких · <b style={{ color: '#fbbf24' }}>{cnt('medium')}</b> средних{rest > 0 ? ` · ${rest} прочих` : ''} · всего {labFindings.length}
       </div>
       {ORGAN_ORDER.filter((k: string) => groups[k] && groups[k].length > 0).map((k: string) => (
         <div key={k} style={{ marginBottom: 4 }}>
-          <div style={{ fontSize: 7, fontWeight: 800, color: 'rgba(255,255,255,0.82)', marginBottom: 2 }}>
-            {ORGAN_META[k]?.icon || '🧩'} {ORGAN_META[k]?.label || 'Прочее'} <span style={{ opacity: 0.5, fontWeight: 600, fontSize: 6 }}>({groups[k].length})</span>
+          <div style={{ fontSize: 9, fontWeight: 800, color: 'rgba(255,255,255,0.82)', marginBottom: 2 }}>
+            {ORGAN_META[k]?.icon || '🧩'} {ORGAN_META[k]?.label || 'Прочее'} <span style={{ opacity: 0.5, fontWeight: 600, fontSize: 9 }}>({groups[k].length})</span>
           </div>
           {groups[k].map((f: any, i: number) => (
             <div key={i} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: `${labSevColor(f.severity)}0c`, border: `1px solid ${labSevColor(f.severity)}40` }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 1 }}>
-                <span style={{ fontSize: 6, fontWeight: 800, color: labSevColor(f.severity), padding: '1px 5px', borderRadius: 4, background: `${labSevColor(f.severity)}1f` }}>{labSevLabel(f.severity)}</span>
-                <span style={{ fontSize: 7, fontWeight: 700, color: '#fff' }}>{f.title}</span>
+                <span style={{ fontSize: 9, fontWeight: 800, color: labSevColor(f.severity), padding: '1px 5px', borderRadius: 4, background: `${labSevColor(f.severity)}1f` }}>{labSevLabel(f.severity)}</span>
+                <span style={{ fontSize: 9, fontWeight: 700, color: '#fff' }}>{f.title}</span>
               </div>
               {f.substances && f.substances.length > 0 && (
                 <div style={{ marginLeft: 2, marginTop: 1 }}>
                   {f.substances.map((s: any, si: number) => (
-                    <div key={si} style={{ fontSize: 6, color: 'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>
+                    <div key={si} style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>
                       • {s.name}{s.dose ? ` ${s.dose}` : ''}{s.reasoning ? ` — ${s.reasoning}` : ''} <span style={{ opacity: 0.45 }}>[{s.tier}]</span>
                     </div>
                   ))}
                 </div>
               )}
-              {f.monitoring && <div style={{ fontSize: 6, color: '#38bdf8', marginTop: 1, fontWeight: 600 }}>🔬 {f.monitoring}</div>}
-              {f.escalation && <div style={{ fontSize: 6, color: '#f59e0b', marginTop: 1, fontWeight: 600 }}>⚠ {f.escalation}</div>}
+              {f.monitoring && <div style={{ fontSize: 9, color: '#38bdf8', marginTop: 1, fontWeight: 600 }}>🔬 {f.monitoring}</div>}
+              {f.escalation && <div style={{ fontSize: 9, color: '#f59e0b', marginTop: 1, fontWeight: 600 }}>⚠ {f.escalation}</div>}
             </div>
           ))}
         </div>
@@ -226,12 +226,12 @@ export const SafetyDepletion: React.FC<{ planResult?: PlanResult }> = ({ planRes
   if (items.length === 0) return null;
   return (
     <div className="calc-safetydepletion" style={{ marginBottom: 6 }}>
-      <div style={{ fontSize: 8, fontWeight: 700, color: '#fb923c', marginBottom: 3 }}>💊 Вымывание нутриентов (drug-induced depletion)</div>
+      <div style={{ fontSize: 10, fontWeight: 700, color: '#fb923c', marginBottom: 3 }}>💊 Вымывание нутриентов (drug-induced depletion)</div>
       {items.map((d: any, i: number) => (
         <div key={i} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(251,146,60,0.06)', border: '1px solid rgba(251,146,60,0.18)' }}>
-          <div style={{ fontSize: 7, fontWeight: 700, color: '#fdba74', marginBottom: 1 }}>{d.depleterName} → {d.depletedName} <span style={{ opacity: 0.6 }}>({d.severity})</span></div>
-          <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.65)', lineHeight: 1.5 }}>{d.mechanism}</div>
-          {d.recommendation && <div style={{ fontSize: 6, color: '#fb923c', marginTop: 1, fontWeight: 600 }}>→ {d.recommendation}</div>}
+          <div style={{ fontSize: 9, fontWeight: 700, color: '#fdba74', marginBottom: 1 }}>{d.depleterName} → {d.depletedName} <span style={{ opacity: 0.6 }}>({d.severity})</span></div>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.75)', lineHeight: 1.5 }}>{d.mechanism}</div>
+          {d.recommendation && <div style={{ fontSize: 9, color: '#fb923c', marginTop: 1, fontWeight: 600 }}>→ {d.recommendation}</div>}
         </div>
       ))}
     </div>
@@ -244,11 +244,11 @@ export const SafetyCumulativeLoad: React.FC<{ planResult?: PlanResult }> = ({ pl
   if (items.length === 0) return null;
   return (
     <div style={{ marginBottom: 6 }}>
-      <div style={{ fontSize: 8, fontWeight: 700, color: '#a78bfa', marginBottom: 3 }}>📊 Суммарная нагрузка / UL</div>
+      <div style={{ fontSize: 9, fontWeight: 700, color: '#a78bfa', marginBottom: 3 }}>📊 Суммарная нагрузка / UL</div>
       {items.map((c: any, i: number) => (
         <div key={i} style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)' }}>
-          <div style={{ fontSize: 7, fontWeight: 700, color: '#f87171', marginBottom: 1 }}>{c.nutrientName} = {formatDose(c.nutrientId || c.substanceId || '', c.totalMg)}/сут <span style={{ opacity: 0.6 }}>(UL: {formatDose(c.nutrientId || c.substanceId || '', c.ulMg)}, {c.percentUL}%)</span></div>
-          <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>Источники: {c.contributors.join(', ')}</div>
+          <div style={{ fontSize: 9, fontWeight: 700, color: '#f87171', marginBottom: 1 }}>{c.nutrientName} = {formatDose(c.nutrientId || c.substanceId || '', c.totalMg)}/сут <span style={{ opacity: 0.6 }}>(UL: {formatDose(c.nutrientId || c.substanceId || '', c.ulMg)}, {c.percentUL}%)</span></div>
+          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>Источники: {c.contributors.join(', ')}</div>
         </div>
       ))}
     </div>
@@ -261,8 +261,8 @@ export const SafetyPillBurden: React.FC<{ planResult?: PlanResult }> = ({ planRe
   if (!pillBurden) return null;
   return (
     <div style={{ marginBottom: 6, padding: '7px 9px', borderRadius: 8, background: 'rgba(96,165,250,0.06)', border: '1px solid rgba(96,165,250,0.15)' }}>
-      <div style={{ fontSize: 8, fontWeight: 700, color: '#60a5fa', marginBottom: 3 }}>💊 Таблеточная нагрузка</div>
-      <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.65)', lineHeight: 1.7 }}>
+      <div style={{ fontSize: 9, fontWeight: 700, color: '#60a5fa', marginBottom: 3 }}>💊 Таблеточная нагрузка</div>
+      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.65)', lineHeight: 1.7 }}>
         <div>Всего веществ: <b>{pillBurden.totalSubstances}</b> · Таблеток/день: <b>{pillBurden.estimatedPillsPerDay}</b></div>
         <div>Утро: {pillBurden.morningPills} · День: {pillBurden.afternoonPills} · Вечер: {pillBurden.eveningPills}</div>
         <div style={{ marginTop: 2, color: pillBurden.feasibility === 'high' ? '#4ade80' : pillBurden.feasibility === 'medium' ? '#fbbf24' : '#f87171', fontWeight: 600 }}>{pillBurden.message}</div>
@@ -277,53 +277,53 @@ export const SafetyPedEscalation: React.FC<{ rec: SupportRecommendation }> = ({ 
   if (!flags) return null;
   return (
     <div style={{ marginBottom: 6 }}>
-      <div style={{ fontSize: 8, fontWeight: 700, color: '#f87171', marginBottom: 3 }}>📈 Эскалация мониторинга по риску курса</div>
+      <div style={{ fontSize: 9, fontWeight: 700, color: '#f87171', marginBottom: 3 }}>📈 Эскалация мониторинга по риску курса</div>
       {flags.hasOral17 && (
         <div style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)' }}>
-          <div style={{ fontSize: 7, fontWeight: 700, color: '#f59e0b', marginBottom: 1 }}>Пероральные 17α-алкилированные — гепатотоксичность</div>
-          <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.65)', lineHeight: 1.5 }}>УЗИ печени каждые 2 нед (АЛТ/АСТ/ГГТ/билирубин) + фиброскан каждые 6 мес. Не превышать 6–8 нед перорального блока.</div>
+          <div style={{ fontSize: 9, fontWeight: 700, color: '#f59e0b', marginBottom: 1 }}>Пероральные 17α-алкилированные — гепатотоксичность</div>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.65)', lineHeight: 1.5 }}>УЗИ печени каждые 2 нед (АЛТ/АСТ/ГГТ/билирубин) + фиброскан каждые 6 мес. Не превышать 6–8 нед перорального блока.</div>
         </div>
       )}
       {flags.isMultiOral && (
         <div style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)' }}>
-          <div style={{ fontSize: 7, fontWeight: 700, color: '#ef4444', marginBottom: 1 }}>MULTI-ORAL — несколько пероральных 17α</div>
-          <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>Аддитивный гепатотокс. Обязательно: NAC 1200–2400 мг/сут + TUDCA + силимарин. Контроль печени каждые 2 нед. Риск холестаза/фиброза ВЫСОКИЙ.</div>
+          <div style={{ fontSize: 9, fontWeight: 700, color: '#fca5a5', marginBottom: 1 }}>MULTI-ORAL — несколько пероральных 17α</div>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>Аддитивный гепатотокс. Обязательно: NAC 1200–2400 мг/сут + TUDCA + силимарин. Контроль печени каждые 2 нед. Риск холестаза/фиброза ВЫСОКИЙ.</div>
         </div>
       )}
       {flags.hasTren && (
         <div style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)' }}>
-          <div style={{ fontSize: 7, fontWeight: 700, color: '#ef4444', marginBottom: 1 }}>Тренболон — нейро/ССС нагрузка</div>
-          <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.65)', lineHeight: 1.5 }}>ЭКГ + тропонин I при боли. Каберголин (пролактин), небиволол (ЧСС/NO), АЛК+куркумин (нейропротекция). Сон и либидо — ежедневно в дневнике.</div>
+          <div style={{ fontSize: 9, fontWeight: 700, color: '#fca5a5', marginBottom: 1 }}>Тренболон — нейро/ССС нагрузка</div>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.65)', lineHeight: 1.5 }}>ЭКГ + тропонин I при боли. Каберголин (пролактин), небиволол (ЧСС/NO), АЛК+куркумин (нейропротекция). Сон и либидо — ежедневно в дневнике.</div>
         </div>
       )}
       {flags.isGHPlusInsulin && (
         <div style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(168,85,247,0.08)', border: '1px solid rgba(168,85,247,0.2)' }}>
-          <div style={{ fontSize: 7, fontWeight: 700, color: '#a855f7', marginBottom: 1 }}>GH + Инсулин — риск гипогликемии</div>
-          <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>Глюкоза натощак каждые 3–4 дня. Берберин 1000–2000 + метформин + хром. Никогда не колоть инсулин без глюкозы под рукой.</div>
+          <div style={{ fontSize: 9, fontWeight: 700, color: '#a855f7', marginBottom: 1 }}>GH + Инсулин — риск гипогликемии</div>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>Глюкоза натощак каждые 3–4 дня. Берберин 1000–2000 + метформин + хром. Никогда не колоть инсулин без глюкозы под рукой.</div>
         </div>
       )}
       {flags.isWinnyPlusOxy && (
         <div style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.35)' }}>
-          <div style={{ fontSize: 7, fontWeight: 700, color: '#ef4444', marginBottom: 1 }}>ВИНСТРОЛ + ОКСИМЕТОЛОН — СТОП-комбо</div>
-          <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.75)', lineHeight: 1.5 }}>Экстремальный суставной/сухожильный риск + гепатотокс. Не комбинировать. Если уже взято — УЗИ суставов + эластичные стропы, NAC/TUDCA двойная доза.</div>
+          <div style={{ fontSize: 9, fontWeight: 700, color: '#fca5a5', marginBottom: 1 }}>ВИНСТРОЛ + ОКСИМЕТОЛОН — СТОП-комбо</div>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.75)', lineHeight: 1.5 }}>Экстремальный суставной/сухожильный риск + гепатотокс. Не комбинировать. Если уже взято — УЗИ суставов + эластичные стропы, NAC/TUDCA двойная доза.</div>
         </div>
       )}
       {flags.has17AlphaAndGH && (
         <div style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(239,68,68,0.09)', border: '1px solid rgba(239,68,68,0.24)' }}>
-          <div style={{ fontSize: 7, fontWeight: 700, color: '#ef4444', marginBottom: 1 }}>17α-Орал + GH — синергичная гепатотоксичность</div>
-          <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>Оральный 17α-алкил + GH одновременно: аддитивный удар по печени через разные пути (CYP-нагрузка + IGF-1-опосредованная пролиферация). АЛТ/АСТ/ГГТ каждые 2 нед, TUDCA/NAC в полной дозе, не превышать 6–8 нед орального блока.</div>
+          <div style={{ fontSize: 9, fontWeight: 700, color: '#fca5a5', marginBottom: 1 }}>17α-Орал + GH — синергичная гепатотоксичность</div>
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>Оральный 17α-алкил + GH одновременно: аддитивный удар по печени через разные пути (CYP-нагрузка + IGF-1-опосредованная пролиферация). АЛТ/АСТ/ГГТ каждые 2 нед, TUDCA/NAC в полной дозе, не превышать 6–8 нед орального блока.</div>
         </div>
       )}
       {flags.hasNandrolone && (
         <div style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(34,197,94,0.06)', border: '1px solid rgba(34,197,94,0.15)' }}>
-          <div style={{ fontSize: 7, fontWeight: 700, color: '#22c55e', marginBottom: 1 }}>Нандролон — пролактин и соединительная ткань</div>
-          <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>Пролактин каждые 4 нед (цель &lt;15 нг/мл). Гесперидин/диосмин (венотоники). Эластичные стропы для суставов.</div>
+          <div style={{ fontSize: 9, fontWeight: 700, color: '#22c55e', marginBottom: 1 }}>Нандролон — пролактин и соединительная ткань</div>
+          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>Пролактин каждые 4 нед (цель &lt;15 нг/мл). Гесперидин/диосмин (венотоники). Эластичные стропы для суставов.</div>
         </div>
       )}
       {flags.hasGH && !flags.isGHPlusInsulin && (
         <div style={{ padding: '5px 7px', borderRadius: 6, marginBottom: 3, background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.15)' }}>
-          <div style={{ fontSize: 7, fontWeight: 700, color: '#60a5fa', marginBottom: 1 }}>Гормон роста — метаболический мониторинг</div>
-          <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>HbA1c каждые 8 нед (цель &lt;5.7%). Берберин/таурин профилактически. Глюкоза натощак при дозе &gt;4 МЕ.</div>
+          <div style={{ fontSize: 9, fontWeight: 700, color: '#60a5fa', marginBottom: 1 }}>Гормон роста — метаболический мониторинг</div>
+          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>HbA1c каждые 8 нед (цель &lt;5.7%). Берберин/таурин профилактически. Глюкоза натощак при дозе &gt;4 МЕ.</div>
         </div>
       )}
     </div>
@@ -337,8 +337,8 @@ export const SafetyPctTiming: React.FC<{ rec: SupportRecommendation }> = ({ rec 
   if (!isPct && !hasPctDrug) return null;
   return (
     <div style={{ marginBottom: 6, padding: '7px 9px', borderRadius: 8, background: 'rgba(34,197,94,0.06)', border: '1px solid rgba(34,197,94,0.2)' }}>
-      <div style={{ fontSize: 8, fontWeight: 700, color: '#4ade80', marginBottom: 3 }}>💪 ПКТ: тайминг и тейпер</div>
-      <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.65)', lineHeight: 1.7 }}>
+      <div style={{ fontSize: 9, fontWeight: 700, color: '#4ade80', marginBottom: 3 }}>💪 ПКТ: тайминг и тейпер</div>
+      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.65)', lineHeight: 1.7 }}>
         <div>⏱ <b>Старт ПКТ</b> — через 2× T½ последней инъекции эфира (энантат ≈ 2 нед, ципионат ≈ 2 нед, пропионат ≈ 3 дня, деканоат ≈ 3 нед).</div>
         <div>💉 <b>hCG «мост»</b> — 500 МЕ 2×/нед за 2–3 нед до ПКТ, затем отмена (не совмещать с SERM-тейпером напрямую).</div>
         <div>💊 <b>SERM-тейпер</b> — кломифен 50→25 мг/сут или тамоксифен 20→10 мг/сут, 4–6 нед спуском дозы.</div>
@@ -355,8 +355,8 @@ export const SafetyInjections: React.FC<{ rec: SupportRecommendation }> = ({ rec
   if (!hasInjectable) return null;
   return (
     <div style={{ marginTop: 8, padding: '7px 9px', borderRadius: 8, background: 'rgba(56,189,248,0.06)', border: '1px solid rgba(56,189,248,0.2)' }}>
-      <div style={{ fontSize: 8, fontWeight: 700, color: '#38bdf8', marginBottom: 3 }}>💉 Инъекции: ротация и техника</div>
-      <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.65)', lineHeight: 1.7 }}>
+      <div style={{ fontSize: 9, fontWeight: 700, color: '#38bdf8', marginBottom: 3 }}>💉 Инъекции: ротация и техника</div>
+      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.65)', lineHeight: 1.7 }}>
         <div>🔄 <b>Ротация мест</b> — ягодицы (верх-наруж. квадрант) / дельта / квадрицепс; менять каждый укол, не колоть в одну точку &lt;1 раза в 7 дней.</div>
         <div>📏 <b>Объём на сайт</b> — ≤2–3 мл на одну точку (ягодица до 3 мл, дельта ≤1.5 мл).</div>
         <div>🌡 <b>Подогрев</b> — масляный р-р до комнатной Т перед уколом (болезненность ↓).</div>

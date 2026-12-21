@@ -51,7 +51,7 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
       <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
         <span style={{ width: 3, height: 14, borderRadius: 2, background: ACCENT, display: 'inline-block' }} />
         Интегральный риск
-        <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.3)', fontFamily: 'monospace', marginLeft: 'auto' }}>
+        <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', fontFamily: 'monospace', marginLeft: 'auto' }}>
           R = &Sigma;(w &times; m &times; E &times; U &times; &Pi;(1&minus;k*)) &middot; union
         </span>
       </div>
@@ -61,7 +61,7 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
         <div style={{
           padding: '7px 9px', borderRadius: 8, marginBottom: 9,
           background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.35)',
-          fontSize: 8, lineHeight: 1.55, color: '#fca5a5',
+          fontSize: 9, lineHeight: 1.55, color: '#fca5a5',
         }}>
           <div style={{ fontWeight: 800, marginBottom: 2 }}>
             ⚠ {tz.riskStatus === 'no_data' ? 'Риск НЕ рассчитан' : 'Расчёт неполный'}
@@ -85,23 +85,23 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
           textAlign: 'center', padding: '14px 10px', borderRadius: 10, marginBottom: 8,
           background: 'rgba(255,255,255,0.03)', border: '1px dashed rgba(255,255,255,0.15)',
         }}>
-          <div style={{ fontSize: 22, fontWeight: 800, color: 'rgba(255,255,255,0.35)', lineHeight: 1 }}>—</div>
-          <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)', marginTop: 4 }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color:'rgba(255,255,255,0.72)', lineHeight: 1 }}>—</div>
+          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop: 4 }}>
             Добавьте препараты курса, которые модель знает (ААС, GH, инсулин, кленбутерол, T3/T4).
           </div>
         </div>
       ) : (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, marginBottom: 10 }}>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 8, color: '#f87171', fontWeight: 600, textTransform: 'uppercase', marginBottom: 2 }}>Без поддержки</div>
+          <div style={{ fontSize: 9, color: '#f87171', fontWeight: 600, textTransform: 'uppercase', marginBottom: 2 }}>Без поддержки</div>
           <div style={{ fontSize: 28, fontWeight: 800, color: riskColor(before), lineHeight: 1 }}>
             {Math.round(before)}
             <span style={{ fontSize: 12, fontWeight: 400, opacity: 0.6 }}>%</span>
           </div>
         </div>
-        <div style={{ fontSize: 16, color: 'rgba(255,255,255,0.2)', fontWeight: 300 }}>&rarr;</div>
+        <div style={{ fontSize: 16, color:'rgba(255,255,255,0.72)', fontWeight: 300 }}>&rarr;</div>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 8, color: '#4ade80', fontWeight: 600, textTransform: 'uppercase', marginBottom: 2 }}>С поддержкой</div>
+          <div style={{ fontSize: 9, color: '#4ade80', fontWeight: 600, textTransform: 'uppercase', marginBottom: 2 }}>С поддержкой</div>
           <div style={{ fontSize: 28, fontWeight: 800, color: riskColor(after), lineHeight: 1 }}>
             {Math.round(after)}
             <span style={{ fontSize: 12, fontWeight: 400, opacity: 0.6 }}>%</span>
@@ -121,7 +121,7 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
           <div style={{
             padding: '5px 8px', borderRadius: 6, marginBottom: 8,
             background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.22)',
-            fontSize: 7.5, lineHeight: 1.5, color: '#fbbf24',
+            fontSize: 9, lineHeight: 1.5, color: '#fbbf24',
           }}>
             {gaps.length > 0 && <>Не участвуют в покрытии (нет привязки к 28 механизмам): {gaps.join(', ')}</>}
             {gaps.length > 0 && concomitant.length > 0 && <br />}
@@ -137,7 +137,7 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
         <div style={{
           padding: '5px 8px', borderRadius: 6, marginBottom: 8,
           background: 'rgba(139,92,246,0.07)', border: '1px solid rgba(139,92,246,0.22)',
-          fontSize: 7.5, lineHeight: 1.5, color: '#c4b5fd',
+          fontSize: 9, lineHeight: 1.5, color: '#c4b5fd',
         }}>
           Оценочно (механизмы выведены из каталога, q=C, k≤0.12): {tz.derivedSupport.join(', ')}
         </div>
@@ -169,7 +169,7 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
 
       {/* ── Stats row ── */}
       {!noData && (
-      <div style={{ display: 'flex', justifyContent: 'center', gap: 14, fontSize: 8, color: 'rgba(255,255,255,0.45)', marginBottom: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 14, fontSize: 9, color:'rgba(255,255,255,0.72)', marginBottom: 10 }}>
         <span>D_cov: {tz.d_cov.toFixed(1)}</span>
         <span>U: &times;{tz.u_i.toFixed(2)}</span>
         <span>Поддержка: {tz.supportCount} веществ</span>
@@ -187,10 +187,10 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
           display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, padding: '4px 8px', borderRadius: 6,
           background: tz.overallVerification >= 0.5 ? 'rgba(34,197,94,0.06)' : 'rgba(245,158,11,0.08)',
           border: `1px solid ${tz.overallVerification >= 0.5 ? 'rgba(34,197,94,0.2)' : 'rgba(245,158,11,0.25)'}`,
-          fontSize: 8, color: tz.overallVerification >= 0.5 ? '#4ade80' : '#fbbf24',
+          fontSize: 9, color: tz.overallVerification >= 0.5 ? '#4ade80' : '#fbbf24',
         }}>
           {tz.overallVerification >= 0.5 ? '🔬' : '⚠'} Индекс риска · верифицировано анализами: {Math.round(tz.overallVerification * 100)}% систем
-          {tz.overallVerification < 0.5 && <span style={{ color: 'rgba(255,255,255,0.5)' }}>— оценка по фармакологии, сдайте анализы</span>}
+          {tz.overallVerification < 0.5 && <span style={{ color:'rgba(255,255,255,0.72)' }}>— оценка по фармакологии, сдайте анализы</span>}
         </div>
       )}
 
@@ -221,7 +221,7 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
               <span style={{ fontSize: 16 }}>{organ.icon}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#fff' }}>{organ.name}</div>
-                <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', marginTop: 1 }}>
+                <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginTop: 1 }}>
                   {totalMechs} мех. &middot; защищено {protectedMechs}/{totalMechs}
                   {delta > 0 && <span style={{ color: '#4ade80', marginLeft: 4 }}>&darr;{Math.round(delta)}%</span>}
                   {organ.verification !== undefined && organ.verification < 0.5 && (
@@ -232,13 +232,13 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
               <div style={{ textAlign: 'right' }}>
                 <div style={{ fontSize: 14, fontWeight: 800, color: riskColor(organ.afterPercent) }}>
                   {Math.round(organ.afterPercent)}
-                  <span style={{ fontSize: 8, fontWeight: 400, opacity: 0.6 }}>%</span>
+                  <span style={{ fontSize: 9, fontWeight: 400, opacity: 0.6 }}>%</span>
                 </div>
-                <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.4)' }}>
+                <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>
                   raw {Math.round(organ.rawPercent)}%
                 </div>
               </div>
-              <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.3)', marginLeft: 1 }}>
+              <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginLeft: 1 }}>
                 {isExpanded ? '\u25B2' : '\u25BC'}
               </span>
             </div>
@@ -270,13 +270,13 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
                           {m.name}
                         </div>
                         <div style={{ display: 'flex', gap: 4, marginTop: 2, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 7, color: '#8b5cf6', fontWeight: 600, padding: '1px 5px', borderRadius: 5, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                          <span style={{ fontSize: 9, color: '#8b5cf6', fontWeight: 600, padding: '1px 5px', borderRadius: 5, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
                             w={m.weight}
                           </span>
-                          <span style={{ fontSize: 7, color: '#f59e0b', fontWeight: 600, padding: '1px 5px', borderRadius: 5, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                          <span style={{ fontSize: 9, color: '#f59e0b', fontWeight: 600, padding: '1px 5px', borderRadius: 5, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
                             m={m.m_i}
                           </span>
-                          <span style={{ fontSize: 7, color: '#3b82f6', fontWeight: 600, padding: '1px 5px', borderRadius: 5, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                          <span style={{ fontSize: 9, color: '#3b82f6', fontWeight: 600, padding: '1px 5px', borderRadius: 5, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
                             E={m.E_i.toFixed(1)}
                           </span>
                         </div>
@@ -286,7 +286,7 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
                            {beforePct}% &rarr; {afterPct}%
                          </div>
                          {hasProtection && (
-                           <div style={{ fontSize: 7, color: ACCENT, fontWeight: 600 }}>
+                           <div style={{ fontSize: 9, color: ACCENT, fontWeight: 600 }}>
                              &darr;{m.k_used}% &middot; Q={m.q_label}
                            </div>
                          )}
@@ -297,7 +297,7 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
                 {organ.floors && organ.floors.length > 0 && (
                   <div style={{ marginTop: 4, padding: '4px 6px', borderRadius: 6, background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.2)' }}>
                     {organ.floors.map((f, i) => (
-                      <div key={i} style={{ fontSize: 7, color: '#fca5a5', lineHeight: 1.5 }}>
+                      <div key={i} style={{ fontSize: 9, color: '#fca5a5', lineHeight: 1.5 }}>
                         ⚓ {f.label}
                       </div>
                     ))}

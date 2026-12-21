@@ -19,6 +19,9 @@ import { DEFAULT_STATE } from '../../ui/screens/Calculator/Calc.types';
 const courseState = (): CalculatorState =>
   ({
     ...DEFAULT_STATE,
+    courseWeek: 12,
+    powerLevel: 'max',
+    cardio: { ...DEFAULT_STATE.cardio, triglycerides: 'high', ldlElevation: 'high' },
     pharma: {
       ...DEFAULT_STATE.pharma,
       phase: 'course',
@@ -33,21 +36,21 @@ beforeEach(() => {
 });
 
 describe('препараты профиля попадают в DDI-контур', () => {
-  it('план курса содержит омега-3 — правило про антикоагулянт есть с кем сопоставить', () => {
+  it('план курса содержит вещество с класс-правилом DDI (@anticoagulant)', () => {
     const res = calculateSupportTZ(courseState());
-    expect(res.selectedSubstances).toContain('omega3');
+    expect(res.selectedSubstances).toContain('curcumin');
   });
 
   it('без препаратов профиля класс-правило не срабатывает', () => {
-    expect(alertsText(courseState())).not.toContain('omega3 + @anticoagulant');
+    expect(alertsText(courseState())).not.toContain('curcumin + @anticoagulant');
   });
 
-  it('варфарин в профиле — предупреждение «омега-3 + антикоагулянт» появляется', () => {
+  it('варфарин в профиле — предупреждение «куркумин + антикоагулянт» появляется', () => {
     localStorage.setItem(
       'he_profile_v2',
       JSON.stringify({ nutrition: { currentMedications: [{ id: 'warfarin', name: 'Варфарин' }] } }),
     );
-    expect(alertsText(courseState())).toContain('omega3 + @anticoagulant');
+    expect(alertsText(courseState())).toContain('curcumin + @anticoagulant');
   });
 
   it('русское название препарата тоже резолвится (Варфарин, не только id)', () => {
@@ -55,7 +58,7 @@ describe('препараты профиля попадают в DDI-контур
       'he_profile_v2',
       JSON.stringify({ nutrition: { currentMedications: [{ name: 'Варфарин' }] } }),
     );
-    expect(alertsText(courseState())).toContain('omega3 + @anticoagulant');
+    expect(alertsText(courseState())).toContain('curcumin + @anticoagulant');
   });
 
   it('битый профиль не ломает расчёт (нет данных — нет DDI, а не падение)', () => {

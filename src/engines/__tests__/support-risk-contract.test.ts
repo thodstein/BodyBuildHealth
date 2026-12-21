@@ -24,7 +24,7 @@ function writerBlock(file: string, marker: RegExp): string {
 
 describe('контракт he_support_risk: оба писателя передают поля честности', () => {
   const writers = [
-    writerBlock('src/ui/screens/SupportScreen.tsx', /setItem\('he_support_risk'/),
+    writerBlock('src/ui/screens/SupportScreen.tsx', /['"]he_support_risk['"]/),
     writerBlock('src/ui/screens/Calculator/Calc.mapper.tsx', /setItem\(SUPPORT_RISK_KEY/),
   ];
 

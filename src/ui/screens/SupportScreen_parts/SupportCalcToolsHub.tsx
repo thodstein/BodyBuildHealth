@@ -16,6 +16,7 @@ import { SupportTimingPlanner } from './SupportTimingPlanner';
 import { SupportAnalogCalculator } from './SupportAnalogCalculator';
 import { SupportSubstancePassport } from './SupportSubstancePassport';
 import { MedicalDisclaimer } from './MedicalDisclaimer';
+import { useCalcT } from '../support-calc-i18n';
 
 const ACCENT = '#00e68a';
 const GLASS: React.CSSProperties = {
@@ -117,6 +118,7 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
   courseWeek,
   onOpenMainCalculator,
 }) => {
+  const { t } = useCalcT();
   const [mode, setMode] = useState<CalcToolsMode>(() => initialMode ?? readStoredMode() ?? 'bioavailability');
   const active = MODE_DEFS.find((d) => d.m === mode)!;
   useEffect(() => {
@@ -173,10 +175,10 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 16, fontWeight: 900, color: '#fff', lineHeight: 1.15, letterSpacing: '-0.3px' }}>
-              Точечные расчёты
+              {t('Точечные расчёты')}
             </div>
             <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)', lineHeight: 1.35 }}>
-              6 инструментов · помощник, не второй калькулятор
+              {t('6 инструментов · помощник, не второй калькулятор')}
             </div>
           </div>
           <button
@@ -186,7 +188,11 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
               padding: '8px 12px',
               borderRadius: 20,
               cursor: 'pointer',
-              minHeight: 36,
+              minHeight: 44,
+              minWidth: 44,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
               flexShrink: 0,
               border: '1px solid rgba(0,230,138,0.35)',
               background: 'rgba(0,230,138,0.12)',
@@ -196,7 +202,7 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
               whiteSpace: 'nowrap',
             }}
           >
-            Калькулятор поддержки
+            {t('Калькулятор поддержки')}
           </button>
         </div>
         <div
@@ -211,9 +217,10 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
             position: 'relative',
           }}
         >
-          <b style={{ color: '#fff' }}>Как это работает:</b> каждый инструмент отвечает на один точечный вопрос (форма,
-          доза, синергия, тайминг, замена, паспорт). Полный план, стек и расписание строит
-          <b style={{ color: ACCENT }}> калькулятор поддержки</b>. ААС и рецептурные здесь не дозируются.
+          <b style={{ color: '#fff' }}>{t('Как это работает:')}</b>
+          {t(' каждый инструмент отвечает на один точечный вопрос (форма, доза, синергия, тайминг, замена, паспорт). Полный план, стек и расписание строит')}
+          <b style={{ color: ACCENT }}>{t(' калькулятор поддержки')}</b>
+          {t('. ААС и рецептурные здесь не дозируются.')}
         </div>
       </div>
 
@@ -224,7 +231,7 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
           position: 'static',
           top: 0,
           zIndex: 5,
-          margin: '-2px -8px 10px',
+          margin: '0 0 10px',
           padding: '8px 8px',
           background: 'rgba(10,10,12,0.72)',
           backdropFilter: 'blur(10px)',
@@ -236,6 +243,8 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
         }}
       >
         {MODE_DEFS.map(({ m, label, icon, desc, accent }) => {
+          const labelT = t(label);
+          const descT = t(desc);
           const isActive = mode === m;
           return (
             <button
@@ -244,13 +253,15 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
               data-active={isActive}
               aria-pressed={isActive}
               onClick={() => setMode(m)}
-              title={desc}
+              title={descT}
               style={{
                 flex: '0 0 auto',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
                 padding: '7px 11px',
+                minHeight: 44,
+                minWidth: 44,
                 borderRadius: 20,
                 cursor: 'pointer',
                 fontSize: 11,
@@ -262,7 +273,7 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
                 transition: 'all 0.16s',
               }}
             >
-              <span>{icon}</span> {label}
+              <span>{icon}</span> {labelT}
             </button>
           );
         })}
@@ -295,9 +306,9 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
           </span>
           <div>
             <div style={{ fontSize: 12, fontWeight: 900, color: active.accent }}>
-              {active.label} · {active.desc}
+              {t(active.label)} · {t(active.desc)}
             </div>
-            <div style={{ fontSize: 10, color: '#fff' }}>{active.hint}</div>
+            <div style={{ fontSize: 10, color: '#fff' }}>{t(active.hint)}</div>
           </div>
         </div>
         <div style={{ padding: 10 }}>
@@ -321,7 +332,7 @@ export const SupportCalcToolsHub: React.FC<SupportCalcToolsHubProps> = ({
       <div
         style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', textAlign: 'center', marginTop: 10, lineHeight: 1.45 }}
       >
-        Точечный помощник: один вопрос — один ответ. План, стек и расписание — в калькуляторе поддержки.
+        {t('Точечный помощник: один вопрос — один ответ. План, стек и расписание — в калькуляторе поддержки.')}
       </div>
     </div>
   );

@@ -55,9 +55,14 @@ describe('каталог: печёночные цели называют оба 
   });
 
   it('женская половина совпадает с резолвером (31)', () => {
-    const src = ['src/data/support-catalog-data.ts', 'src/data/support-catalog-extras.ts',
-      'src/data/support-catalog-supplement.ts', 'src/data/support-stacks-part1.ts']
-      .map(f => readFileSync(resolve(process.cwd(), f), 'utf8')).join('\n');
+    const src = [
+      'src/data/support-catalog-data.ts',
+      'src/data/support-catalog-extras.ts',
+      'src/data/support-catalog-supplement.ts',
+      'src/data/support-stacks-part1.ts',
+    ]
+      .map((f) => readFileSync(resolve(process.cwd(), f), 'utf8'))
+      .join('\n');
     // Формат `(♀ <31)` — единственная женская запись в каталоге для АЛТ/ГГТ;
     // если поменяется ВГН в резолвере, тест напомнит обновить и текст.
     expect(src).toContain('(♀ <31)');
@@ -72,7 +77,7 @@ describe('фарм-ноты: цель ИА подписана полом, сту
   const code = tz
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .split(/\r?\n/)
-    .map(l => l.replace(/\/\/.*$/, ''))
+    .map((l) => l.replace(/\/\/.*$/, ''))
     .join('\n');
 
   it('нет `20-40 pg/mL` как общей цели и `ALT>2×ULN`', () => {
@@ -109,7 +114,7 @@ describe('ступень 2×ВГН — везде в единицах обоих
       const code = readFileSync(file, 'utf8')
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .split(/\r?\n/)
-        .map(l => l.replace(/\/\/.*$/, ''))
+        .map((l) => l.replace(/\/\/.*$/, ''))
         .join('\n');
       if (/2\s*[×x]\s*ULN/.test(code)) bad.push(file.replace(/\\/g, '/'));
     }
@@ -136,9 +141,16 @@ describe('каталог и solver: однозначные пороги назы
 
   it('нет одиночных мужских порогов без женской половины', () => {
     const bare = [
-      "'<40 Ед/л'", "'<55 Ед/л'", "'<110 мкмоль/л'", "'<170 г/л'",
+      "'<40 Ед/л'",
+      "'<55 Ед/л'",
+      "'<110 мкмоль/л'",
+      "'<170 г/л'",
       "'<35 Ед/л'",
-      "'HCT<50%'", "'HCT < 50%'", "'HCT <0.50'", "'<50%'", "'<52%'",
+      "'HCT<50%'",
+      "'HCT < 50%'",
+      "'HCT <0.50'",
+      "'<50%'",
+      "'<52%'",
     ];
     const bad: string[] = [];
     for (const f of DATA_FILES) {
@@ -149,7 +161,9 @@ describe('каталог и solver: однозначные пороги назы
   });
 
   it('женские половины совпадают с резолвером', () => {
-    const catalog = DATA_FILES.filter(f => !/engines/.test(f)).map(read).join('\n');
+    const catalog = DATA_FILES.filter((f) => !/engines/.test(f))
+      .map(read)
+      .join('\n');
     const lft = LFT_STAGE_ULN.reduce.female; // 2×ВГН ♀ = 62 → ВГН 31
     expect(catalog).toContain(`<40 Ед/л (♀ <${lft / 2})`);
     expect(catalog).toContain('<110 мкмоль/л (♀ <97)');
@@ -176,9 +190,18 @@ describe('каталог и solver: гормональные цели назыв
 
   it('нет мужских E2/PRL целей без женской половины', () => {
     const bare = [
-      "'20-50 пг/мл'", "'♂ 20-40 пг/мл'", "'10-20 пг/мл'", "'<45 пг/мл'",
-      "'<200 пмоль/л'", "'80-160 пмоль/л'", "'40-160 пг/мл'", "'40-160 пмоль/л'",
-      "'<15 нг/мл'", "'< 15 нг/мл'", "'4-23 нг/мл'", "'86-324 мкМЕ/мл'",
+      "'20-50 пг/мл'",
+      "'♂ 20-40 пг/мл'",
+      "'10-20 пг/мл'",
+      "'<45 пг/мл'",
+      "'<200 пмоль/л'",
+      "'80-160 пмоль/л'",
+      "'40-160 пг/мл'",
+      "'40-160 пмоль/л'",
+      "'<15 нг/мл'",
+      "'< 15 нг/мл'",
+      "'4-23 нг/мл'",
+      "'86-324 мкМЕ/мл'",
     ];
     const bad: string[] = [];
     for (const f of DATA_FILES) {
@@ -207,13 +230,17 @@ describe('диапазоны целей называют оба пола', () =>
     'src/engines/symptom-solver.data-part1.ts',
     'src/engines/symptom-solver.data-part2.ts',
   ];
-  const all = () => DATA_FILES.map(f => readFileSync(resolve(process.cwd(), f), 'utf8')).join('\n');
+  const all = () => DATA_FILES.map((f) => readFileSync(resolve(process.cwd(), f), 'utf8')).join('\n');
 
   it('нет голых мужских диапазонов', () => {
     const src = all();
     for (const bare of [
-      "'Hct 42-50%'", "'40-50%'", "'40-48%'",
-      "'62-106 мкмоль/л'", "'60-110 мкмоль/л'", "'70-110 мкмоль/л'",
+      "'Hct 42-50%'",
+      "'40-50%'",
+      "'40-48%'",
+      "'62-106 мкмоль/л'",
+      "'60-110 мкмоль/л'",
+      "'70-110 мкмоль/л'",
       "'130-160 г/л'",
     ]) {
       expect(src, bare).not.toContain(bare);
@@ -235,15 +262,20 @@ describe('панели проблем и таблица мониторинга: 
   // Проход 71: «Густая кровь», «Печень», «Почки» и таблица `LAB_MONITOR_DB`
   // печатали мужские цели и пороги как общие, хотя рядом уже был резолвер.
   const panels = readFileSync(resolve(process.cwd(), 'src/data/labs-problem-panels.ts'), 'utf8');
-  const unified = readFileSync(
-    resolve(process.cwd(), 'src/ui/screens/SupportScreen_parts/UnifiedSynergyCalculator.tsx'), 'utf8');
+  const unified = readFileSync(resolve(process.cwd(), 'src/engines/support-hub/lab-monitor-db.ts'), 'utf8');
   const hepatic = readFileSync(
-    resolve(process.cwd(), 'src/ui/screens/SupportScreen_parts/supportProtocolHepatic.tsx'), 'utf8');
+    resolve(process.cwd(), 'src/ui/screens/SupportScreen_parts/supportProtocolHepatic.tsx'),
+    'utf8',
+  );
 
   it('панели: цели и пороги с женской половиной', () => {
     for (const bare of [
-      "target: '<45 Ед/л'", "target: '<40 Ед/л'", "target: '<55 Ед/л'",
-      "target: '44-49%'", "target: '140-165 г/л'", "target: '4.5-5.5 млн/мкл'",
+      "target: '<45 Ед/л'",
+      "target: '<40 Ед/л'",
+      "target: '<55 Ед/л'",
+      "target: '44-49%'",
+      "target: '140-165 г/л'",
+      "target: '4.5-5.5 млн/мкл'",
       "target: '<105 мкмоль/л'",
     ]) {
       expect(panels, bare).not.toContain(bare);
@@ -300,8 +332,7 @@ describe('процедурные гейты и таблица норм симп�
   });
 
   it('таблица мониторинга: E2 при тамоксифене называет пол', () => {
-    const unified = readFileSync(
-      resolve(process.cwd(), 'src/ui/screens/SupportScreen_parts/UnifiedSynergyCalculator.tsx'), 'utf8');
+    const unified = readFileSync(resolve(process.cwd(), 'src/engines/support-hub/lab-monitor-db.ts'), 'utf8');
     expect(unified).not.toMatch(/target:\s*'100-200 пмоль\/л'/);
     expect(unified).toContain('♂ 100-200 пмоль/л (♀ — по фазе, не подавлять)');
   });

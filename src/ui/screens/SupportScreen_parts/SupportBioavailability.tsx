@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { InfoErrorBoundary } from './SupportScreenData';
 import { S } from './SupportShared';
+import { useCalcT } from '../support-calc-i18n';
 import { PopupSelect } from '../../components/PopupXxx';
 import {
   type FormWithBio,
@@ -325,6 +326,7 @@ const CatalogTab: React.FC<CatalogTabProps> = ({
   showAAS,
   setShowAAS,
 }) => {
+  const { t } = useCalcT();
   const selected = selectedId ? catalog.find((e) => e.id === selectedId) : null;
   if (selected) return <DetailView entry={selected} onBack={() => handleSelect(null)} catalog={catalog} />;
   return (
@@ -345,7 +347,7 @@ const CatalogTab: React.FC<CatalogTabProps> = ({
           <input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Поиск по названию, описанию..."
+            placeholder={t('Поиск по названию, описанию...')}
             style={{
               flex: 1,
               background: 'transparent',
@@ -368,32 +370,32 @@ const CatalogTab: React.FC<CatalogTabProps> = ({
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4 }}>
           <PopupSelect
-            label="📂 Категория"
+            label={t('📂 Категория')}
             value={categoryFilter}
             options={[
-              { id: 'all', label: 'Все категории' },
+              { id: 'all', label: t('Все категории') },
               ...allCategories.map((c) => ({ id: c, label: CATEGORY_LABELS_RU[c] || c })),
             ]}
             onChange={setCategoryFilter}
           />
           <PopupSelect
-            label="📦 Тип"
+            label={t('📦 Тип')}
             value={sourceFilter}
             options={[
-              { id: 'all', label: 'Все типы' },
-              { id: 'catalog', label: 'БАД' },
-              { id: 'pharma', label: 'Фарма' },
-              { id: 'peptide', label: 'Пептиды' },
+              { id: 'all', label: t('Все типы') },
+              { id: 'catalog', label: t('БАД') },
+              { id: 'pharma', label: t('Фарма') },
+              { id: 'peptide', label: t('Пептиды') },
             ]}
             onChange={setSourceFilter}
           />
           <PopupSelect
-            label="🔀 Сортировка"
+            label={t('🔀 Сортировка')}
             value={sortBy}
             options={[
-              { id: 'bio', label: 'По биодоступности' },
-              { id: 'name', label: 'По алфавиту' },
-              { id: 'forms', label: 'По числу форм' },
+              { id: 'bio', label: t('По биодоступности') },
+              { id: 'name', label: t('По алфавиту') },
+              { id: 'forms', label: t('По числу форм') },
             ]}
             onChange={(v) => setSortBy(v as any)}
           />
@@ -403,7 +405,7 @@ const CatalogTab: React.FC<CatalogTabProps> = ({
           role="button"
           tabIndex={0}
           aria-pressed={showAAS}
-          aria-label={showAAS ? 'Скрыть ААС/Rx/пептиды' : 'Показать ААС/Rx/пептиды'}
+          aria-label={showAAS ? t('Скрыть ААС/Rx/пептиды') : t('Показать ААС/Rx/пептиды')}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
@@ -781,6 +783,7 @@ const DetailView: React.FC<{ entry: EnrichedEntry; onBack: () => void; catalog: 
   onBack,
   catalog,
 }) => {
+  const { t } = useCalcT();
   const [doseMg, setDoseMg] = useState(
     entry.forms[0] && !isNaN(Number(entry.forms[0]?.dose?.match(/\d+/)?.[0]))
       ? Number(entry.forms[0]?.dose?.match(/\d+/)?.[0])
@@ -1013,7 +1016,7 @@ const DetailView: React.FC<{ entry: EnrichedEntry; onBack: () => void; catalog: 
       {/* Bio dose chart */}
       <div style={{ ...S.card }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: '#a78bfa' }}>📈 График эффективной дозы</div>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#a78bfa' }}>{t('📈 График эффективной дозы')}</div>
           <button
             onClick={() => setShowChart(!showChart)}
             style={{
@@ -1049,7 +1052,7 @@ const DetailView: React.FC<{ entry: EnrichedEntry; onBack: () => void; catalog: 
       {entry.enhancers.length > 0 && (
         <div style={{ ...S.cardBlue }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#60a5fa' }}>🚀 Усилители всасывания</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#60a5fa' }}>{t('🚀 Усилители всасывания')}</div>
             <div style={{ display: 'flex', gap: 4 }}>
               <button
                 onClick={() => toggleSection('enhancers')}
@@ -1140,7 +1143,7 @@ const DetailView: React.FC<{ entry: EnrichedEntry; onBack: () => void; catalog: 
       {entry.competitors.length > 0 && (
         <div style={{ ...S.cardPink }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#f44336' }}>⚠ Конкуренция за всасывание</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#f44336' }}>{t('⚠ Конкуренция за всасывание')}</div>
             <button
               onClick={() => toggleSection('competition')}
               style={{
@@ -1210,7 +1213,7 @@ const DetailView: React.FC<{ entry: EnrichedEntry; onBack: () => void; catalog: 
             marginBottom: expandedSections['principles'] ? 6 : 0,
           }}
         >
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa' }}>📋 Принципы биодоступности</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa' }}>{t('📋 Принципы биодоступности')}</div>
           <button
             onClick={() => toggleSection('principles')}
             style={{
@@ -1367,6 +1370,7 @@ const EquivDoseCard: React.FC<{
   expandedSections: Record<string, boolean>;
   toggleSection: (k: string) => void;
 }> = ({ entry, fromIdx, toIdx, setFromIdx, setToIdx, doseMg, setDoseMg, equiv, expandedSections, toggleSection }) => {
+  const { t } = useCalcT();
   const fromForm = entry.forms[fromIdx];
   const toForm = entry.forms[toIdx];
   const pct = Math.round(((fromForm?.bioavailability || 0.4) / (toForm?.bioavailability || 0.4)) * 100);
@@ -1375,7 +1379,7 @@ const EquivDoseCard: React.FC<{
   return (
     <div style={{ ...S.cardAccent }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: '#00e68a' }}>🔄 Эквивалентная доза</div>
+        <div style={{ fontSize: 11, fontWeight: 700, color: '#00e68a' }}>{t('🔄 Эквивалентная доза')}</div>
         <button
           onClick={() => toggleSection('equiv')}
           style={{
@@ -1492,6 +1496,7 @@ const ClinicalCards: React.FC<{
   expandedSections: Record<string, boolean>;
   toggleSection: (k: string) => void;
 }> = ({ entry, expandedSections, toggleSection }) => {
+  const { t } = useCalcT();
   const labKey = entry.windowKey || (entry.absorptionKey === 'mineral' ? entry.windowKey : '');
   const labs = labKey ? LAB_MARKERS[labKey] : null;
   const recommender = entry.windowKey ? FORM_RECOMMENDER[entry.windowKey] : null;
@@ -1507,7 +1512,7 @@ const ClinicalCards: React.FC<{
               marginBottom: expandedSections['clinical_absorption'] ? 3 : 0,
             }}
           >
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa' }}>🔬 Место всасывания</div>
+            <div style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa' }}>{t('🔬 Место всасывания')}</div>
             <button
               onClick={() => toggleSection('clinical_absorption')}
               style={{
@@ -1546,7 +1551,7 @@ const ClinicalCards: React.FC<{
                   marginBottom: expandedSections['clinical_window'] ? 3 : 0,
                 }}
               >
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#00e68a' }}>🎯 Терапевтическое окно</div>
+                <div style={{ fontSize: 10, fontWeight: 700, color: '#00e68a' }}>{t('🎯 Терапевтическое окно')}</div>
                 <button
                   onClick={() => toggleSection('clinical_window')}
                   style={{
@@ -1607,7 +1612,7 @@ const ClinicalCards: React.FC<{
                   marginBottom: expandedSections['clinical_halflife'] ? 3 : 0,
                 }}
               >
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#a78bfa' }}>⏱ Период полувыведения</div>
+                <div style={{ fontSize: 10, fontWeight: 700, color: '#a78bfa' }}>{t('⏱ Период полувыведения')}</div>
                 <button
                   onClick={() => toggleSection('clinical_halflife')}
                   style={{
@@ -1679,7 +1684,7 @@ const ClinicalCards: React.FC<{
                   marginBottom: expandedSections['clinical_food'] ? 3 : 0,
                 }}
               >
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa' }}>🍽 С чем и когда</div>
+                <div style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa' }}>{t('🍽 С чем и когда')}</div>
                 <button
                   onClick={() => toggleSection('clinical_food')}
                   style={{
@@ -1698,10 +1703,10 @@ const ClinicalCards: React.FC<{
               {expandedSections['clinical_food'] && (
                 <div style={{ fontSize: 9, lineHeight: 1.3, display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <div>
-                    <span style={{ fontWeight: 700, color: '#00e68a' }}>Лучше:</span> {ft.best}
+                    <span style={{ fontWeight: 700, color: '#00e68a' }}>{t('Лучше:')}</span> {ft.best}
                   </div>
                   <div>
-                    <span style={{ fontWeight: 700, color: '#f44336' }}>Избегать:</span> {ft.avoid}
+                    <span style={{ fontWeight: 700, color: '#f44336' }}>{t('Избегать:')}</span> {ft.avoid}
                   </div>
                   <div style={{ color: 'var(--text-dim)' }}>{ft.note}</div>
                 </div>
@@ -1720,7 +1725,7 @@ const ClinicalCards: React.FC<{
               marginBottom: expandedSections['clinical_labs'] ? 4 : 0,
             }}
           >
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#f44336' }}>🩸 Лабораторный контроль</div>
+            <div style={{ fontSize: 10, fontWeight: 700, color: '#f44336' }}>{t('🩸 Лабораторный контроль')}</div>
             <button
               onClick={() => toggleSection('clinical_labs')}
               style={{
@@ -1770,7 +1775,7 @@ const ClinicalCards: React.FC<{
               marginBottom: expandedSections['clinical_form'] ? 4 : 0,
             }}
           >
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#00e68a' }}>💡 Умный подбор формы</div>
+            <div style={{ fontSize: 10, fontWeight: 700, color: '#00e68a' }}>{t('💡 Умный подбор формы')}</div>
             <button
               onClick={() => toggleSection('clinical_form')}
               style={{

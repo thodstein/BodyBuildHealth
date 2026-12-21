@@ -115,6 +115,9 @@ describe('🧬🍽 RecommendedSub (Calc.mapper finalRec)', () => {
 describe('интеграция runSupportUnified: опции применяются, выкл = прежний план', () => {
   const state = (opts?: CalculatorState['options']): CalculatorState => ({
     ...DEFAULT_STATE,
+    courseWeek: 12,
+    powerLevel: 'max',
+    cardio: { ...DEFAULT_STATE.cardio, triglycerides: 'high', ldlElevation: 'high' },
     pharma: { ...DEFAULT_STATE.pharma, phase: 'course', aas: [{ id: 'test_enan', doseMgWeek: 500, weeks: 12 }] },
     genetics: { ...DEFAULT_STATE.genetics, hfe: 'c282y' } as any,
     nutrition: { ...DEFAULT_STATE.nutrition, takenSupplements: [{ id: 'omega3', doseMg: 2000 }] } as any,
@@ -140,12 +143,12 @@ describe('интеграция runSupportUnified: опции применяют�
     expect((res.protocolWarnings || []).some(w => w.includes('Гемохроматоз'))).toBe(true);
   });
 
-  it('dietAware ON: омега-3 перекрыта приёмом → исключена с заметкой', () => {
+  it('dietAware ON: NAC перекрыт приёмом → исключён с заметкой', () => {
     const s = state({ dietAware: true });
-    // план omega3 = 4000 мг (DEFAULT 2×2000) — приём должен покрыть полную дозу
-    (s.nutrition as any).takenSupplements = [{ id: 'omega3', doseMg: 4000 }];
+    // берём вещество, которое реально есть в плане курса (NAC), с запасом дозы
+    (s.nutrition as any).takenSupplements = [{ id: 'nac', doseMg: 999999 }];
     const res = runSupportUnified(s);
-    expect(res.substances.some(s => s.id === 'omega3')).toBe(false);
-    expect(res.optionNotes?.some(n => n.includes('Омега-3'))).toBe(true);
+    expect(res.substances.some(s => s.id === 'nac')).toBe(false);
+    expect(res.optionNotes?.some(n => n.includes('перекрыто приёмом'))).toBe(true);
   });
 });

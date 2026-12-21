@@ -128,7 +128,7 @@ export const CalcPEDCard: React.FC<Props> = ({ state, onStateChange }) => {
             </span>
           )}
         </span>
-        <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', padding: '2px 8px', borderRadius: 6, background: 'rgba(255,255,255,0.06)' }}>
+        <span style={{ fontSize: 12, color:'rgba(255,255,255,0.72)', padding: '2px 8px', borderRadius: 6, background: 'rgba(255,255,255,0.06)' }}>
           {open ? '▲ свернуть' : '▼ развернуть'}
         </span>
       </div>
@@ -145,9 +145,9 @@ export const CalcPEDCard: React.FC<Props> = ({ state, onStateChange }) => {
                   <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3, padding: '3px 8px', borderRadius: 6, background: 'rgba(0,0,0,0.2)' }}>
                     <span style={{ flex: 1, fontSize: 9, color: 'var(--text)', fontWeight: 600 }}>{ped ? ped[1] : a.id}</span>
                     <input type="number" value={a.mgPerWeek ?? ''} onChange={e => changeMg(i, Number(e.target.value))}
-                      style={{ width: 60, padding: '3px 5px', fontSize: 8, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', borderRadius: 4 }} placeholder="мг/нед" />
-                    <span style={{ fontSize: 7, color: 'var(--text-dim)' }}>мг/нед</span>
-                    <button onClick={() => removeAas(i)} style={{ background: 'rgba(239,68,68,0.12)', border: 'none', color: '#f87171', cursor: 'pointer', fontSize: 8, padding: '2px 5px', borderRadius: 4 }}>✕</button>
+                      style={{ width: 60, padding: '3px 5px', fontSize: 9, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', borderRadius: 4 }} placeholder="мг/нед" />
+                    <span style={{ fontSize: 9, color: 'var(--text-dim)' }}>мг/нед</span>
+                    <button onClick={() => removeAas(i)} style={{ background: 'rgba(239,68,68,0.12)', border: 'none', color: '#f87171', cursor: 'pointer', fontSize: 9, padding: '2px 5px', borderRadius: 4 }}>✕</button>
                   </div>
                 );
               })}
@@ -203,7 +203,7 @@ export const CalcPEDCard: React.FC<Props> = ({ state, onStateChange }) => {
                 alert('Не удалось загрузить фарма-курс');
               }
             }}
-            style={{ width: '100%', marginTop: 4, padding: '6px', borderRadius: 8, fontSize: 8, fontWeight: 600, cursor: 'pointer', background: 'rgba(99,102,241,0.1)', border: '1px solid rgba(99,102,241,0.2)', color: '#818cf8', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+            style={{ width: '100%', marginTop: 4, padding: '6px', borderRadius: 8, fontSize: 9, fontWeight: 600, cursor: 'pointer', background: 'rgba(99,102,241,0.1)', border: '1px solid rgba(99,102,241,0.2)', color: '#818cf8', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
             <span style={{fontSize:11}}>🔄</span>
             <span>Автозаполнение из фарма-курса</span>
           </button>
@@ -229,7 +229,7 @@ export const CalcPEDCard: React.FC<Props> = ({ state, onStateChange }) => {
                       <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
                         {(['inject', 'oral', 'subq'] as const).map(f => (
                           <button key={f} onClick={() => setAddPedForm(f)}
-                            style={{ flex: 1, padding: '5px', borderRadius: 6, fontSize: 8, fontWeight: 600, cursor: 'pointer',
+                            style={{ flex: 1, padding: '5px', borderRadius: 6, fontSize: 9, fontWeight: 600, cursor: 'pointer',
                               border: addPedForm === f ? '1px solid rgba(0,230,138,0.3)' : '1px solid rgba(255,255,255,0.06)',
                               background: addPedForm === f ? 'rgba(0,230,138,0.1)' : 'transparent',
                               color: addPedForm === f ? '#00e68a' : 'var(--text-dim)' }}>

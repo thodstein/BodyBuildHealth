@@ -39,6 +39,17 @@ describe('SupportCalcToolsHub: оболочка точечного помощн�
     expect(container.querySelector('[data-disclaimer="1"]')).toBeTruthy();
   });
 
+  it('тач-цели оболочки ≥44px: handoff и пилюли 6 режимов', () => {
+    const { container } = render(<SupportCalcToolsHub s={{}} />);
+    const handoff = container.querySelector('[data-main-calc-handoff="1"]') as HTMLElement;
+    expect(parseFloat(handoff.style.minHeight)).toBeGreaterThanOrEqual(44);
+    const pills = Array.from(container.querySelectorAll('.support-pill')) as HTMLElement[];
+    expect(pills.length).toBeGreaterThanOrEqual(6);
+    for (const pill of pills) {
+      expect(parseFloat(pill.style.minHeight)).toBeGreaterThanOrEqual(44);
+    }
+  });
+
   it('режим «Расчёт дозы» получает labs и handoff (кнопка анализа есть)', () => {
     const { container } = render(
       <SupportCalcToolsHub

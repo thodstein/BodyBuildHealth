@@ -33,12 +33,12 @@ const StackRowDetails: React.FC<{ st: StackLike; compact?: boolean }> = ({ st, c
         </div>
       )}
       {st.synergyPrinciple && (
-        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', lineHeight: 1.45, marginTop: 3 }}>
+        <div style={{ fontSize: 11, color:'rgba(255,255,255,0.72)', lineHeight: 1.45, marginTop: 3 }}>
           <b>Принцип синергии:</b> {st.synergyPrinciple}
         </div>
       )}
       {st.anatomicalMapping?.finalEffect && (
-        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', lineHeight: 1.45, marginTop: 3 }}>
+        <div style={{ fontSize: 11, color:'rgba(255,255,255,0.72)', lineHeight: 1.45, marginTop: 3 }}>
           <b>Итоговый эффект:</b> {st.anatomicalMapping.finalEffect}
         </div>
       )}
@@ -57,8 +57,8 @@ const StackRowDetails: React.FC<{ st: StackLike; compact?: boolean }> = ({ st, c
             <div key={sd.id} style={{ fontSize: 11, padding: '4px 8px', borderRadius: 6, background: 'rgba(0,230,138,0.05)', border: '1px solid rgba(0,230,138,0.12)' }}>
               <span style={{ fontWeight: 600, color: 'rgba(240,240,245,0.9)' }}>{cat?.nameRu || cat?.name || sd.id}</span>
               {sd.dose && <span style={{ color: '#00e68a', marginLeft: 4 }}>{sd.dose}</span>}
-              {sd.timing && <span style={{ color: 'rgba(255,255,255,0.55)', marginLeft: 4 }}>{sd.timing}</span>}
-              {sd.mechanism && <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', lineHeight: 1.35, marginTop: 2 }}>— {sd.mechanism}</div>}
+              {sd.timing && <span style={{ color:'rgba(255,255,255,0.72)', marginLeft: 4 }}>{sd.timing}</span>}
+              {sd.mechanism && <div style={{ fontSize: 10, color:'rgba(255,255,255,0.72)', lineHeight: 1.35, marginTop: 2 }}>— {sd.mechanism}</div>}
             </div>
           );
         })}
@@ -114,13 +114,13 @@ export const StackExpandableRow: React.FC<StackExpandableRowProps> = ({ st, acti
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: active ? '#c084fc' : 'rgba(255,255,255,0.9)', lineHeight: 1.25 }}>{title}</div>
           {compact ? (
-            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 2, lineHeight: 1.35 }}>
+            <div style={{ fontSize: 11, color:'rgba(255,255,255,0.72)', marginTop: 2, lineHeight: 1.35 }}>
               {st.system || ''} · {subCount} веществ{st.synergyScore ? ` · син: ${st.synergyScore}` : ''}
             </div>
           ) : (
             <>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', lineHeight: 1.35, marginTop: 2 }}>{st.problem || st.system || ''}</div>
-              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 3, display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+              <div style={{ fontSize: 11, color:'rgba(255,255,255,0.72)', lineHeight: 1.35, marginTop: 2 }}>{st.problem || st.system || ''}</div>
+              <div style={{ fontSize: 10, color:'rgba(255,255,255,0.72)', marginTop: 3, display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                 <span>{subCount} веществ</span>
                 {st.synergyScore ? <span>· синергия: {st.synergyScore}</span> : null}
                 {st.system ? <span>· {st.system}</span> : null}
@@ -130,7 +130,7 @@ export const StackExpandableRow: React.FC<StackExpandableRowProps> = ({ st, acti
           )}
         </div>
         <span onClick={(e) => { e.stopPropagation(); onToggleExpand(); }}
-          style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', cursor: 'pointer', marginTop: 1, padding: '0 2px', flexShrink: 0 }}>{expanded ? '▲' : '▼'}</span>
+          style={{ fontSize: 13, color:'rgba(255,255,255,0.72)', cursor: 'pointer', marginTop: 1, padding: '0 2px', flexShrink: 0 }}>{expanded ? '▲' : '▼'}</span>
       </div>
       {expanded && <StackRowDetails st={st} compact={compact} />}
     </div>

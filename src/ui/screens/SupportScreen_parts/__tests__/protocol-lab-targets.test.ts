@@ -91,7 +91,11 @@ describe('стеатоз и предкурсовой чеклист: те же �
 });
 
 describe('мониторинг веществ (LAB_MONITOR_DB): те же нормы', () => {
-  const unified = read('UnifiedSynergyCalculator.tsx');
+  // H3: таблица вынесена из UnifiedSynergyCalculator в engines/support-hub/lab-monitor-db.ts.
+  const unified = readFileSync(resolve(process.cwd(), 'src/engines/support-hub/lab-monitor-db.ts'), 'utf8').replace(
+    /(target):\s+/g,
+    '$1:',
+  );
 
   it('билирубин — 17.1, а не 21 мкмоль/л', () => {
     // Цель берётся из UCUM_MAP (нормы экрана «Анализы»), а не из третьего списка литералов.

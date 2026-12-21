@@ -618,8 +618,8 @@ export function PopupPEDInput({
       >
         <span style={{ fontSize: 13, lineHeight: 1, flexShrink: 0 }}>{cfg.icon}</span>
         <div style={{ flex: 1, minWidth: 0, textAlign: 'left', overflow: 'hidden' }}>
-          <div style={{ fontSize: 8, fontWeight: 700, color: active ? cfg.color : 'var(--text-dim)', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cfg.label}</div>
-          <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.3)', lineHeight: 1.2 }}>{cfg.unit}</div>
+          <div style={{ fontSize: 9, fontWeight: 700, color: active ? cfg.color : 'var(--text-dim)', lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cfg.label}</div>
+          <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', lineHeight: 1.2 }}>{cfg.unit}</div>
         </div>
         {active ? (
           <div style={{
@@ -634,7 +634,7 @@ export function PopupPEDInput({
             {value}{cfg.unit.startsWith('мкг') ? ' мкг' : ''}
           </div>
         ) : (
-          <div style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.2)', flexShrink: 0 }}>0</div>
+          <div style={{ fontSize: 9, fontWeight: 600, color:'rgba(255,255,255,0.72)', flexShrink: 0 }}>0</div>
         )}
       </button>
 
@@ -672,7 +672,7 @@ export function PopupPEDInput({
                 }}>{cfg.icon}</div>
                 <div>
                   <div style={{ fontSize: 14, fontWeight: 800, color: cfg.color, letterSpacing: '-0.3px' }}>{cfg.label}</div>
-                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>{cfg.unit}</div>
+                  <div style={{ fontSize: 9, color:'rgba(255,255,255,0.72)' }}>{cfg.unit}</div>
                 </div>
               </div>
 
@@ -685,7 +685,7 @@ export function PopupPEDInput({
                 }}>
                   {parseInt(edit) || 0}
                 </span>
-                <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.3)', marginLeft: 6 }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color:'rgba(255,255,255,0.72)', marginLeft: 6 }}>
                   {cfg.unit.replace('/день','')}
                 </span>
               </div>
@@ -714,7 +714,7 @@ export function PopupPEDInput({
                     style={{
                       flex: 1, minWidth: 48, padding: '5px 0',
                       borderRadius: 6, cursor: 'pointer',
-                      fontSize: 8, fontWeight: 700,
+                      fontSize: 9, fontWeight: 700,
                       background: (parseFloat(edit) || 0) === p ? `${cfg.color}20` : 'rgba(255,255,255,0.04)',
                       border: (parseFloat(edit) || 0) === p ? `1px solid ${cfg.color}40` : '1px solid rgba(255,255,255,0.06)',
                       color: (parseFloat(edit) || 0) === p ? cfg.color : 'rgba(255,255,255,0.6)',
@@ -760,7 +760,7 @@ export function PopupPEDInput({
                     width: '100%', marginTop: 8, padding: '6px',
                     borderRadius: 6, border: 'none', cursor: 'pointer',
                     background: 'rgba(239,68,68,0.1)', color: '#f87171',
-                    fontSize: 8, fontWeight: 600,
+                    fontSize: 9, fontWeight: 600,
                   }}
                 >
                   ✕ Сбросить (0)

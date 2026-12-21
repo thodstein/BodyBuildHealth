@@ -21,7 +21,17 @@ describe('оживление мега-попапа (showMegaPopup)', () => {
       React.createElement(AutoCalculator, {
         embedded: true,
         courseWeek: 6,
-        courseLinked: [{ id: '1', substanceId: 'tren_acet', doseValue: 500, doseUnit: 'mg', frequency: 1, startWeek: 1, endWeek: 12 }],
+        courseLinked: [
+          {
+            id: '1',
+            substanceId: 'tren_acet',
+            doseValue: 500,
+            doseUnit: 'mg',
+            frequency: 1,
+            startWeek: 1,
+            endWeek: 12,
+          },
+        ],
         onApply: () => {},
       } as never),
     );
@@ -52,9 +62,7 @@ describe('оживление onOpenManualPicker', () => {
 
   it('без пропа кнопка не рендерится (SSR-путь вызовов цел)', () => {
     const st = normalizeCalculatorState({ ...DEFAULT_STATE });
-    render(
-      React.createElement(CalcMapperCard, { state: st, onStateChange: () => {}, onApply: () => {} } as never),
-    );
+    render(React.createElement(CalcMapperCard, { state: st, onStateChange: () => {}, onApply: () => {} } as never));
     expect(screen.queryAllByText(/Расширенный ручной пикер/).length).toBe(0);
   });
 });
@@ -69,7 +77,9 @@ describe('мёртвый код удалён (source-lock)', () => {
     expect(src).not.toContain('CalcPEDCard');
     expect(src).not.toContain('CalcProfileCard');
     expect(src).not.toContain('CalcLabsCard');
-    expect(src).not.toContain('SafetyDepletion');
+    // SafetyDepletion оживлён (предупреждение о вымывании нутриентов видно сразу,
+    // см. calc-protocol-warnings-mount.test.tsx), SafetyPctTiming остаётся удалён.
+    expect(src).toContain('<SafetyDepletion planResult={planResult} />');
     expect(src).not.toContain('SafetyPctTiming');
     expect(src).not.toContain('getSubstanceForm');
     expect(src).not.toContain('getTitrationProtocol');

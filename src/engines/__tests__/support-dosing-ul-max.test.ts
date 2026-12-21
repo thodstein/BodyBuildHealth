@@ -78,7 +78,7 @@ describe('база веществ: верх выше UL — закрытый с�
   });
 });
 
-describe('базовые дозы плана (DEFAULT_DOSAGES): выше UL — только B6 25', () => {
+describe('базовые дозы плана (DEFAULT_DOSAGES): выше UL — только B6 25 и B-complex 50', () => {
   const overDefaults = () => {
     const rows: string[] = [];
     for (const [id, d] of Object.entries(DEFAULT_DOSAGES)) {
@@ -94,8 +94,8 @@ describe('базовые дозы плана (DEFAULT_DOSAGES): выше UL — 
     return rows;
   };
 
-  it('закрытый список: только vitamin_b6 (решение проекта — 25 мг с предупреждением)', () => {
-    expect(overDefaults().sort()).toEqual(['vitamin_b6']);
+  it('закрытый список: vitamin_b6 (25 мг) и vitamin_b_complex (50 мг) — оба с предупреждением UL', () => {
+    expect(overDefaults().sort()).toEqual(['vitamin_b6', 'vitamin_b_complex']);
   });
 
   it('B6 25 мг ловится UL-контуром как превышение (over 12)', () => {

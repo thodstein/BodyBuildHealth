@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { useCalcT } from '../support-calc-i18n';
 import { SUPPORT_CATALOG_DATA, ALL_INTERACTIONS } from '../../../data/support-database';
 import {
   ruAdjCount,
@@ -25,7 +26,10 @@ import {
   type StackItem,
 } from '../../../engines/support-limits';
 import { isAASHonest } from '../../../engines/support-hub-aas.engine';
-import { LAB_TOP20, resolveLabMonitor } from '../../../engines/support-hub-labs.engine';
+import { resolveHubLabEntries } from '../../../engines/support-hub/lab-tables';
+import type { LabMon } from '../../../engines/support-hub/lab-monitor-db';
+export { LAB_MONITOR_DB } from '../../../engines/support-hub/lab-monitor-db';
+export type { LabMon };
 import { HGB_THRESHOLDS, lftUlnText, labUlnText, FEMALE_HORMONE_BANDS } from '../../../engines/lab-norms.engine';
 import { UCUM_MAP } from '../../../core/constants';
 
@@ -296,19 +300,6 @@ const DEPLETION_DB: Array<{
 // (B6 100 мг вместо EFSA 12, селен 400 вместо 255, бор 20, железо 45 как UL
 // вместо SafeLevel). Единый источник — `src/engines/support-limits.ts`.
 
-/* ──────────────── LAB MONITOR DB ──────────────── */
-interface LabMon {
-  markerRu: string;
-  markerEn: string;
-  system: string;
-  when: string;
-  target: string;
-  condition: string; // e.g. "↑ ALT → цитолиз гепатоцитов"
-  note: string; // Что отслеживать / на что обращать внимание
-  tier1?: string; // что делать при borderline
-  tier2?: string; // что делать при treatment
-  tier3?: string; // экстренно
-}
 // Экспортируется для паспорта вещества (единый источник, без дублей таблицы).
 /**
  * Проход 32: доза из базы веществ → ЕДИНИЦА РЕЕСТРА пределов.
@@ -338,896 +329,7 @@ export function toRegistryAmount(id: string, value: number): number | undefined 
   return value; // единицы совпадают
 }
 
-// АЛТ/АСТ: ВГН по полу (♂ 40 / ♀ 31–34). Мужское «<40 Ед/л» больше не общее:
-// женщина с АЛТ 35 читала «норма», хотя её ВГН — 31 (проход 55). Ступени
-// терапии — в ×ВГН, чтобы не зависеть от пола читателя.
-const ALT_TARGET = `${lftUlnText('ALT')} Ед/л`;
-const AST_TARGET = `${lftUlnText('AST')} Ед/л`;
-// ГГТ печатался мужским `<55` — у женщины ВГН 31 (проход 71).
-const GGT_TARGET = `${labUlnText('GGT')} Ед/л`;
-// Мочевая кислота: ♂ <420 / ♀ <350 — женская ВГН из резолвера (проход 77).
-const UA_TARGET = `${labUlnText('UA')} мкмоль/л`;
 
-export const LAB_MONITOR_DB: Record<string, LabMon[]> = {
-  // ── AAS & гормональные препараты ── (маркеры общие для всех AAS)
-  '': [
-    {
-      markerRu: 'ЛПВП (HDL)',
-      markerEn: 'HDL',
-      system: 'cardio',
-      when: 'Каждые 4 нед',
-      target: '>1.2 ммоль/л',
-      condition: '↓ HDL → ↑ атерогенности',
-      note: 'Особенно под оральными (окси, станозолол). Если HDL <0.5 — риск острого атеротромбоза.',
-      tier1: '0.9-1.2 — ниацин 500-1000 мг',
-      tier2: '<0.9 — ниацин+омега-3+бергамот',
-      tier3: '<0.3 ммоль/л — STOP оральные AAS, добавить эзетимиб',
-    },
-    {
-      markerRu: 'Гематокрит (HCT)',
-      markerEn: 'HCT',
-      system: 'hematologic',
-      when: 'Каждые 4 нед',
-      target: '<0.50 L/L',
-      condition: '↑ HCT → ↑ вязкость → ↑ тромбоз',
-      note: 'Особенно под болденоном. HCT >0.54 (♀ >0.52) — забор крови (500 мл). >0.60 — STOP AAS.',
-      tier1: '0.48-0.54 (♀ 0.48-0.52) — серрапептаза+наттокиназа, контроль',
-      tier2: '0.54-0.60 (♀ 0.52-0.60) — кровопускание 500 мл, аспирин 100 мг',
-      tier3: '>0.60 — STOP AAS, срочная консультация гематолога',
-    },
-    {
-      markerRu: 'Гемоглобин (HGB)',
-      markerEn: 'HEMOGLOBIN',
-      system: 'hematologic',
-      when: 'Каждые 4 нед',
-      target: `<${HGB_THRESHOLDS.male.upper} г/л (♀ <${HGB_THRESHOLDS.female.upper})`,
-      condition: '↑ HGB → риск тромбоза',
-      note: `Коррелирует с HCT. HGB >${HGB_THRESHOLDS.male.block} — стоп ААС (Endocrine Society: ≥18.5 г/дл); ♀ >${HGB_THRESHOLDS.female.block} — кровопускание + отмена.`,
-      tier1: `160-${HGB_THRESHOLDS.male.upper} (♀ ${HGB_THRESHOLDS.female.upper}-${HGB_THRESHOLDS.female.block}) — контроль`,
-      tier2: `${HGB_THRESHOLDS.male.upper}-${HGB_THRESHOLDS.male.block} (♀ >${HGB_THRESHOLDS.female.block}) — кровопускание + пересмотр дозы`,
-      tier3: `>${HGB_THRESHOLDS.male.block} (♀ >${HGB_THRESHOLDS.female.block}) — STOP AAS; >200 — экстренно, гематолог`,
-    },
-    {
-      markerRu: 'ЛПНП (LDL)',
-      markerEn: 'LDL',
-      system: 'cardio',
-      when: 'Каждые 4 нед',
-      target: '<3.0 ммоль/л',
-      condition: '↑ LDL → атеросклероз',
-      note: 'Оральные AAS ↓ HDL + ↑ LDL — атерогенная дислипидемия.',
-      tier1: '3.0-4.0 — бергамот 500-1000 мг',
-      tier2: '4.0-5.5 — бергамот+чеснок+омега-3',
-      tier3: '>5.5 — добавить розувастатин 5-10 мг',
-    },
-    {
-      markerRu: 'АЛТ',
-      markerEn: 'ALT',
-      system: 'hepatic',
-      when: 'Каждые 4 нед',
-      target: ALT_TARGET,
-      condition: '↑ АЛТ → цитолиз гепатоцитов',
-      note: 'Оральные 17α-алкилированные (метандростенолон, оксиметолон, станозолол) → ↑ нагрузки.',
-      tier1: '1–2×ВГН — NAC 1200 мг, силимарин',
-      tier2: '2–5×ВГН — TUDCA 500-1000 мг, NAC, силимарин',
-      tier3: '>5×ВГН — STOP оральные AAS',
-    },
-    {
-      markerRu: 'АСТ',
-      markerEn: 'AST',
-      system: 'hepatic',
-      when: 'Каждые 4 нед',
-      target: AST_TARGET,
-      condition: '↑ АСТ → поражение гепатоцитов + миокарда',
-      note: 'Соотношение АЛТ/АСТ: если АСТ > АЛТ — возможна миопатия (CK ↑) или алкоголь.',
-      tier1: '1–2×ВГН — наблюдение, NAC',
-      tier2: '2–5×ВГН — TUDCA+NAC+силимарин',
-      tier3: '>5×ВГН — STOP AAS',
-    },
-    {
-      markerRu: 'ГГТ',
-      markerEn: 'GGT',
-      system: 'hepatic',
-      when: 'Каждые 4 нед',
-      target: GGT_TARGET,
-      condition: '↑ ГГТ → холестаз, алкоголь, микросомальная индукция',
-      note: 'Растёт от 17α-алкилированных. Если ↑ ГГТ + ↑ ЩФ — холестатическое поражение.',
-      tier1: '55-100 — TUDCA 500 мг',
-      tier2: '100-200 — TUDCA 1000 мг, NAC, силимарин',
-      tier3: '>200 — STOP оральные AAS, УЗИ печени',
-    },
-    {
-      markerRu: 'Эстрадиол (E2)',
-      markerEn: 'ESTRADIOL',
-      system: 'hormonal',
-      when: 'Каждые 4 нед (через 48 ч после инъекции)',
-      target: `♂ 100-200 пмоль/л (на курсе) / ♀ по фазе: ${FEMALE_HORMONE_BANDS.E2.normal} пг/мл`,
-      condition: '↑ E2 → гинекомастия, отёки, гипертензия, ↓ E2 → суставы, либидо',
-      note: 'Измерять в середине недели между инъекциями. Не подавлять E2 до 0 — это опасно для липидов и костей.',
-      tier1: '>250 — анастрозол 0.25-0.5 мг/день',
-      tier2: '>400 — анастрозол 0.5-1 мг/день',
-      tier3: 'E2 <50 — отменить AI, E2 >600 — STOP препарат с ароматизацией',
-    },
-    {
-      markerRu: 'Пролактин (PRL)',
-      markerEn: 'PRL',
-      system: 'hormonal',
-      when: 'Каждые 4 нед',
-      target: `♂ <320 / ♀ ${FEMALE_HORMONE_BANDS.PRL.green} мМЕ/л`,
-      condition: '↑ PRL → ↓ либидо, галакторея, импульсивность',
-      note: 'Нужен при нандролоне, тренболоне. 320-400 — макропролактин (ПЭГ) и повтор; выше 400 → каберголин по титрации ниже.',
-      tier1: '400-700 — каберголин 0.25 мг/нед',
-      tier2: '700-1000 — каберголин 0.5 мг/нед',
-      tier3: '>1000 — STOP нандролон/трен, МРТ гипофиза',
-    },
-  ],
-  // ── Гепатопротекторы ──
-  nac: [
-    {
-      markerRu: 'АЛТ',
-      markerEn: 'ALT',
-      system: 'hepatic',
-      when: 'Каждые 4 нед',
-      target: ALT_TARGET,
-      condition: '↓ АЛТ → защита гепатоцитов',
-      note: 'NAC 1200-1800 мг/сут снижает АЛТ на 30-50% при токсическом поражении. При дозе >2400 мг — тошнота.',
-    },
-    {
-      markerRu: 'ГГТ',
-      markerEn: 'GGT',
-      system: 'hepatic',
-      when: 'Каждые 4 нед',
-      target: GGT_TARGET,
-      condition: '↓ ГГТ → улучшение детоксикации',
-      note: 'NAC улучшает конъюгацию токсинов, снижая ГГТ на 20-40%.',
-    },
-  ],
-  tudca: [
-    {
-      markerRu: 'АЛТ',
-      markerEn: 'ALT',
-      system: 'hepatic',
-      when: 'Каждые 4 нед',
-      target: ALT_TARGET,
-      condition: '↓ АЛТ → снижение ER-стресса',
-      note: 'TUDCA 500-1000 мг снижает АЛТ за счёт уменьшения ER-стресса и апоптоза гепатоцитов.',
-    },
-    {
-      markerRu: 'ГГТ',
-      markerEn: 'GGT',
-      system: 'hepatic',
-      when: 'Каждые 4 нед',
-      target: GGT_TARGET,
-      condition: '↓ ГГТ → улучшение желчеоттока',
-      note: 'TUDCA стимулирует BSEP, снижая холестатический компонент. Эффект через 2-4 нед.',
-    },
-    {
-      markerRu: 'Билирубин',
-      markerEn: 'BILIRUBIN',
-      system: 'hepatic',
-      when: 'Каждые 4 нед',
-      target: `<${UCUM_MAP.BIL.uln} мкмоль/л`,
-      condition: '↓ билирубин → улучшение конъюгации/экскреции',
-      note: 'Особенно эффективен при ↑ прямого билирубина (холестатический тип).',
-      tier2: '>50 — TUDCA 1000 мг, STOP гепатотоксичные',
-      tier3: '>100 — STOP AAS, УЗИ',
-    },
-  ],
-  milk_thistle: [
-    {
-      markerRu: 'АЛТ',
-      markerEn: 'ALT',
-      system: 'hepatic',
-      when: 'Каждые 4 нед',
-      target: ALT_TARGET,
-      condition: '↓ АЛТ → стабилизация мембран',
-      note: 'Силимарин стабилизирует мембраны гепатоцитов. Эффект менее выражен, чем у TUDCA.',
-    },
-  ],
-  alpha_lipoic: [
-    {
-      markerRu: 'Глюкоза',
-      markerEn: 'GLUCOSE',
-      system: 'metabolic',
-      when: 'Каждые 4 нед',
-      target: '<6.1 ммоль/л',
-      condition: '↓ глюкоза ↑ инсулиночувствительность',
-      note: 'АЛЬК 300-600 мг улучшает утилизацию глюкозы мышцами через GLUT4.',
-    },
-  ],
-  // ── ССС препараты ──
-  telmisartan: [
-    {
-      markerRu: 'Калий (K+)',
-      markerEn: 'POTASSIUM',
-      system: 'renal',
-      when: 'Через 2 нед, затем каждые 4 нед',
-      target: '3.5-5.1 ммоль/л',
-      condition: '↑ K+ при нарушении функции почек + ARB',
-      note: 'Телмисартан (как ARB) ↓ секрецию альдостерона → ↑ K+. Не сочетать с калийсберегающими диуретиками.',
-      tier1: '5.2-5.5 — контроль калия диеты, отмена K+ добавок',
-      tier2: '5.6-6.0 — снизить дозу телмисартана, повторить через 3 дня',
-      tier3: '>6.0 — STOP телмисартан, ЭКГ, госпитализация',
-    },
-    {
-      markerRu: 'Креатинин',
-      markerEn: 'CREATININE',
-      system: 'renal',
-      when: 'Через 2 нед, затем каждые 4 нед',
-      target: 'прирост <30% от базы',
-      condition: '↑ креатинин → ↓ СКФ при гипоперфузии почек',
-      note: 'ARB могут ↑ креатинин на 15-20% — это ожидаемо. Прирост >30% — ↓ дозу или отмена.',
-      tier1: 'прирост 15-30% — допустим',
-      tier2: 'прирост 30-50% — ↓ дозу, контроль через 2 нед',
-      tier3: 'прирост >50% — STOP, искать причину',
-    },
-    {
-      markerRu: 'Давление (АД)',
-      markerEn: 'BP_SYSTOLIC',
-      system: 'cardio',
-      when: 'Ежедневно первые 2 нед',
-      target: '<130/80',
-      condition: '↓ АД → контроль гипертензии',
-      note: 'Целевое <130/80 для всех на AAS. Телмисартан 40-80 мг снижает АД на 10-15/6-8 мм.',
-    },
-  ],
-  nebivolol: [
-    {
-      markerRu: 'ЧСС',
-      markerEn: 'HR',
-      system: 'cardio',
-      when: 'Ежедневно первые 2 нед',
-      target: '55-65 уд/мин',
-      condition: '↓ ЧСС → контроль β1-блокада',
-      note: 'Небиволол 2.5-5 мг снижает ЧСС на 8-15 уд/мин. Не допускать <50 в покое.',
-      tier1: 'ЧСС 50-55 — возможно снизить дозу',
-      tier3: 'ЧСС <45 — STOP, обратиться к врачу',
-    },
-    {
-      markerRu: 'Давление (АД)',
-      markerEn: 'BP_SYSTOLIC',
-      system: 'cardio',
-      when: 'Ежедневно первые 2 нед',
-      target: '<130/80',
-      condition: '↓ АД → вазодилатация через NO',
-      note: 'Небиволол ↑ NO → дополнительное снижение АД. Эффект синергии с телмисартаном.',
-    },
-  ],
-  // ── Фибринолитики / кровь ──
-  serrapeptase: [
-    {
-      markerRu: 'Гематокрит (HCT)',
-      markerEn: 'HCT',
-      system: 'hematologic',
-      when: 'Каждые 4 нед',
-      target: '<0.50 L/L',
-      condition: '↓ HCT и вязкость',
-      note: 'Серрапептаза расщепляет α2-макроглобулин и фибрин → ↓ вязкости крови.',
-    },
-    {
-      markerRu: 'Время кровотечения (INR)',
-      markerEn: 'INR',
-      system: 'coagulation',
-      when: 'Через 2 нед после старта',
-      target: '0.8-1.2',
-      condition: '↑ INR → риск кровотечения',
-      note: 'При комбинации с антикоагулянтами (варфарин, НПВС) ↑ риск геморрагий.',
-      tier2: 'INR >1.5 — снизить дозу или отменить',
-      tier3: 'INR >3.0 — STOP, вит.K',
-    },
-  ],
-  nattokinase: [
-    {
-      markerRu: 'Гематокрит (HCT)',
-      markerEn: 'HCT',
-      system: 'hematologic',
-      when: 'Каждые 4 нед',
-      target: '<0.50 L/L',
-      condition: '↓ HCT, фибринолиз',
-      note: 'Наттокиназа активирует плазминоген → прямое растворение фибрина. Контроль HCT и INR.',
-      tier2: 'HCT <0.38 — отменить, контроль HGB',
-    },
-    {
-      markerRu: 'Фибриноген',
-      markerEn: 'FIBRINOGEN',
-      system: 'coagulation',
-      when: 'Каждые 4 нед',
-      target: '<4.0 г/л',
-      condition: '↓ фибриноген → ↓ риска тромбоза',
-      note: 'Наттокиназа снижает фибриноген на 20-30% за 2 мес.',
-    },
-  ],
-  lumbrokinase: [
-    {
-      markerRu: 'INR',
-      markerEn: 'INR',
-      system: 'coagulation',
-      when: 'Еженедельно первый месяц',
-      target: '0.8-1.2',
-      condition: '↑ INR → риск кровотечения',
-      note: 'Люмброкиназа — сильный прямой фибринолитик. При комбинации с НПВС/клопидогрелем ↑ риск геморрагии.',
-      tier2: 'INR >1.5 — отменить',
-      tier3: 'INR >2.5 — STOP, вит.K, врача',
-    },
-    {
-      markerRu: 'Гематокрит (HCT)',
-      markerEn: 'HCT',
-      system: 'hematologic',
-      when: 'Каждые 4 нед',
-      target: '<0.50 L/L',
-      condition: '↓ HCT',
-      note: 'Сильный фибринолитик > серрапептазы > наттокиназы.',
-    },
-  ],
-  omega3: [
-    {
-      markerRu: 'Триглицериды (TG)',
-      markerEn: 'TRIGLYCERIDES',
-      system: 'cardio',
-      when: 'Каждые 4-8 нед',
-      target: '<1.7 ммоль/л',
-      condition: '↓ TG → ↓ риска панкреатита и атеросклероза',
-      note: 'Омега-3 2-4 г/сут снижает TG на 15-30%. Доза <2 г неэффективна.',
-      tier1: '1.7-2.3 — омега-3 2 г/сут',
-      tier2: '2.3-5.7 — омега-3 4 г/сут + бергамот',
-      tier3: '>5.7 — STOP оральные AAS, добавить фибраты (фенофибрат)',
-    },
-    {
-      markerRu: 'ЛПВП (HDL)',
-      markerEn: 'HDL',
-      system: 'cardio',
-      when: 'Каждые 4-8 нед',
-      target: '>1.0 ммоль/л',
-      condition: '↑ HDL → антиатерогенный эффект',
-      note: 'Высокие дозы омега-3 ↑ HDL на 5-10%. Эффект мал, но стабилен.',
-    },
-  ],
-  niacin: [
-    {
-      markerRu: 'АЛТ',
-      markerEn: 'ALT',
-      system: 'hepatic',
-      when: 'Через 2 нед, затем каждые 4 нед',
-      target: ALT_TARGET,
-      condition: '↑ АЛТ → гепатотоксичность ниацина',
-      note: 'Ниацин SR >500 мг/сут может ↑ АЛТ. Использовать только IR-форму.',
-      tier1: '1–2×ВГН — ↓ дозу или ниацин IR, NAC',
-      tier3: '>2×ВГН — STOP ниацин',
-    },
-    {
-      markerRu: 'Глюкоза',
-      markerEn: 'GLUCOSE',
-      system: 'metabolic',
-      when: 'Каждые 4 нед',
-      target: '<6.1 ммоль/л',
-      condition: '↑ глюкоза → инсулинорезистентность от ниацина',
-      note: 'Ниацин ↑ глюкозу на 5-10%. При диабете — с осторожностью.',
-      tier1: '6.1-7.0 — контроль, снизить дозу',
-      tier2: '>7.0 — STOP ниацин, добавить берберин',
-    },
-    {
-      markerRu: 'Мочевая кислота',
-      markerEn: 'URIC_ACID',
-      system: 'metabolic',
-      when: 'Каждые 4 нед',
-      target: UA_TARGET,
-      condition: '↑ мочевая кислота → риск подагры',
-      note: 'Ниацин ↑ реабсорбцию уратов в почках. При подагре — не применять.',
-      tier1: '420-500 — диета',
-      tier2: '>500 — STOP ниацин, аллопуринол?',
-    },
-  ],
-  berberine: [
-    {
-      markerRu: 'Глюкоза',
-      markerEn: 'GLUCOSE',
-      system: 'metabolic',
-      when: 'Каждые 4 нед',
-      target: '<5.6 ммоль/л',
-      condition: '↓ глюкоза → ↑ AMPK',
-      note: 'Берберин 1000-2000 мг/сут = метформин 2000 мг по эффективности ↓ глюкозы. Действует медленно (2-4 нед).',
-    },
-    {
-      markerRu: 'HbA1c',
-      markerEn: 'HBA1C',
-      system: 'metabolic',
-      when: 'Каждые 12 нед',
-      target: '<5.7%',
-      condition: '↓ HbA1c → долгосрочный контроль глюкозы',
-      note: 'Берберин снижает HbA1c на 0.5-1% за 3 мес.',
-    },
-    {
-      markerRu: 'АЛТ',
-      markerEn: 'ALT',
-      system: 'hepatic',
-      when: 'Каждые 4 нед',
-      target: ALT_TARGET,
-      condition: '↓ АЛТ → улучшение стеатоза печени',
-      note: 'Берберин ↓ жировую дистрофию печени через AMPK-активацию.',
-    },
-  ],
-  // ── Минералы ──
-  zinc: [
-    {
-      markerRu: 'Медь (Cu)',
-      markerEn: 'COPPER',
-      system: 'mineral',
-      when: 'Каждые 3 мес',
-      target: '10-25 мкмоль/л',
-      condition: '↓ Cu при Zn >50 мг/сут → анемия, нейропатия',
-      note: 'Zn индуцирует металлотионеин, связывающий Cu. При дозе >50 мг/сут Zn — обязательно добавлять Cu 2-5 мг. Соотношение Zn:Cu = 10:1.',
-      tier1: 'Cu 5-10 — добавить Cu 2 мг/сут',
-      tier3: 'Cu <5 — STOP Zn, Cu 5 мг/сут, невролог',
-    },
-    {
-      markerRu: 'Цинк (Zn)',
-      markerEn: 'ZINC',
-      system: 'mineral',
-      when: 'Каждые 3 мес',
-      target: '11-18 мкмоль/л',
-      condition: '↑ Zn → тошнота, ↓ иммунитет, ↓ Cu',
-      note: 'Дофаминовые эффекты Zn: при дефиците ↓ дофамин, при избытке — ↑ тревога. Не превышать 50 мг/сут.',
-      tier1: 'Zn >20 — снизить дозу',
-    },
-  ],
-  iron: [
-    {
-      markerRu: 'Ферритин',
-      markerEn: 'FERRITIN',
-      system: 'hematologic',
-      when: 'Каждые 4-8 нед',
-      target: '30-150 мкг/л',
-      condition: '↑ ферритин → перегрузка Fe → органы-мишени',
-      note: 'Гемохроматоз — нельзя Fe. На AAS ферритин может ↑ из-за воспаления. Не путать перегрузку с воспалительным ↑.',
-      tier1: '150-300 — контроль, ↓ дозы Fe',
-      tier2: '300-500 — STOP Fe, кровопускание?',
-      tier3: '>500 — STOP Fe, ферритин + трансферрин, гематолог',
-    },
-    {
-      markerRu: 'Гемоглобин',
-      markerEn: 'HEMOGLOBIN',
-      system: 'hematologic',
-      when: 'Каждые 4 нед',
-      target: `<${HGB_THRESHOLDS.male.upper} г/л (♀ <${HGB_THRESHOLDS.female.upper})`,
-      condition: '↑ HGB с Fe на AAS → полицитемия',
-      note: `Fe на курсе AAS может ускорять рост HGB. Не давать Fe без дефицита. Порог флеботомии: ♂ >${HGB_THRESHOLDS.male.block}, ♀ >${HGB_THRESHOLDS.female.block}.`,
-    },
-  ],
-  calcium: [
-    {
-      markerRu: 'Кальций (Ca)',
-      markerEn: 'CALCIUM',
-      system: 'mineral',
-      when: 'Каждые 4-8 нед',
-      target: '2.2-2.6 ммоль/л',
-      condition: '↑ Ca → гиперкальциемия → аритмии',
-      note: 'Избыток Ca (>2500 мг/сут) с D3 → гиперкальциемия. Контроль Ca и КФК.',
-      tier1: '2.6-2.7 — убрать доп.Ca, контроль через 2 нед',
-      tier2: '2.7-3.0 — STOP Ca, гидратация',
-      tier3: '>3.0 — STOP D3+Ca, в/в гидратация, врача',
-    },
-  ],
-  magnesium: [
-    {
-      markerRu: 'Магний (Mg)',
-      markerEn: 'MAGNESIUM',
-      system: 'mineral',
-      when: 'Каждые 4-8 нед',
-      target: '0.85-1.1 ммоль/л',
-      condition: '↓ Mg → аритмии, судороги, ↑ ЧСС',
-      note: 'Mg вымывается кофеином, алкоголем, диуретиками. На курсе с кленбутеролом — критически важен.',
-      tier1: '0.7-0.85 — Mg 300-400 мг, контроль',
-      tier3: '<0.5 — STOP кленбутерол, в/в Mg',
-    },
-  ],
-  potassium: [
-    {
-      markerRu: 'Калий (K+)',
-      markerEn: 'POTASSIUM',
-      system: 'mineral',
-      when: 'Каждые 4 нед',
-      target: '3.5-5.1 ммоль/л',
-      condition: '↓ K+ → аритмии, слабость (кленбутерол, диуретики)',
-      note: 'Кленбутерол + диуретики + β2-агонисты → ↓ K+ на 0.5-1.0 ммоль/л. Инсулин тоже ↓ K+.',
-      tier1: '3.0-3.5 — K+ 1000-2000 мг/сут',
-      tier2: '2.5-3.0 — STOP кленбутерол, K+ в/в?',
-      tier3: '<2.5 — ЭКГ, STOP кленбутерол/инсулин, срочная врачебная помощь',
-    },
-  ],
-  // ── Витамины ──
-  vitamin_d3: [
-    {
-      markerRu: '25(OH)D',
-      markerEn: 'VITAMIN_D',
-      system: 'mineral',
-      when: 'Каждые 3 мес',
-      target: '75-150 нмоль/л',
-      condition: '↑ D с Ca → гиперкальциемия',
-      note: 'Цель — 75-150 нмоль/л. >200 — риск токсичности (с Ca). >400 — STOP D3.',
-      tier1: '150-200 — снизить дозу',
-      tier2: '200-400 — STOP D3, контроль Ca',
-    },
-  ],
-  vitamin_e: [
-    {
-      markerRu: 'INR',
-      markerEn: 'INR',
-      system: 'coagulation',
-      when: 'Через 4 нед при дозе >400 МЕ/сут',
-      target: '0.8-1.2',
-      condition: '↑ INR → риск кровотечения (токоферол)',
-      note: 'Вит.E >400 МЕ/сут ↓ вит.K-зависимые факторы свёртывания → ↑ INR.',
-      tier2: 'INR >1.5 — снизить/отменить вит.E',
-    },
-  ],
-  biotin: [
-    {
-      markerRu: 'ТТГ',
-      markerEn: 'TSH',
-      system: 'hormonal',
-      when: 'Только при оценке щитовидной железы',
-      target: '—',
-      condition: 'Ложное ↓ ТТГ и ↑ FT4/FT3',
-      note: 'Биотин >10 мг/сут искажает результаты иммуноанализов щитовидной железы (ложно низкий ТТГ, ложно высокие T3/T4). STOP биотин за 72 ч до сдачи.',
-    },
-    {
-      markerRu: 'Тропонин',
-      markerEn: 'TROPONIN_I',
-      system: 'cardio',
-      when: 'Только при подозрении на ИМ',
-      target: '—',
-      condition: 'Ложно ↓ тропонин',
-      note: 'Биотин >10 мг/сут может ложно занизить тропонин → пропустить инфаркт.',
-    },
-  ],
-  // ── Адаптогены / щитовидная железа ──
-  ashwagandha: [
-    {
-      markerRu: 'ТТГ',
-      markerEn: 'TSH',
-      system: 'hormonal',
-      when: 'Каждые 4-8 нед',
-      target: '0.4-4.0 мМЕ/л',
-      condition: '↓ ТТГ → ↑ T4 (ашваганда стимулирует щитовидную железу)',
-      note: 'Ашваганда может ↑ T3/T4 на 15-20% и ↓ ТТГ. При гипертиреозе — не применять.',
-      tier1: 'ТТГ <0.3 — контроль FT4, снизить дозу',
-      tier3: 'ТТГ <0.01 — STOP ашваганда, тиреостатики?',
-    },
-    {
-      markerRu: 'Кортизол',
-      markerEn: 'CORTISOL',
-      system: 'hormonal',
-      when: 'Каждые 4-8 нед',
-      target: '115-690 нмоль/л (утром)',
-      condition: '↓ кортизол → адаптогенный эффект',
-      note: 'Основной механизм — снижение кортизола на 15-30% через регуляцию HPA-оси.',
-    },
-  ],
-  // ── Гормональные модуляторы ──
-  anastro: [
-    {
-      markerRu: 'Эстрадиол (E2)',
-      markerEn: 'ESTRADIOL',
-      system: 'hormonal',
-      when: 'Через 2 нед после старта, затем каждые 4 нед',
-      target: `♂ 100-200 пмоль/л (на курсе) / ♀ по фазе: ${FEMALE_HORMONE_BANDS.E2.normal} пг/мл`,
-      condition: '↓ E2 → риск остеопении, ↓ HDL, суставные боли',
-      note: 'Переподавление E2 (<50 пмоль/л) → ↓ HDL, ↑ риск сердечно-сосудистых событий, боли в суставах. Не подавлять до нуля.',
-      tier1: 'E2 50-100 — ↓ анастрозол',
-      tier3: 'E2 <50 — STOP AI, контроль через 2 нед',
-    },
-  ],
-  cabergoline: [
-    {
-      markerRu: 'Пролактин (PRL)',
-      markerEn: 'PRL',
-      system: 'hormonal',
-      when: 'Через 2 нед после старта, затем каждые 4 нед',
-      target: `♂ <400 / ♀ ${FEMALE_HORMONE_BANDS.PRL.green} мМЕ/л`,
-      condition: '↓ PRL → риск ↓ дофамина (депрессия, импульсивность)',
-      note: 'Каберголин — мощный D2-агонист. Переподавление PRL (<50) → ↓ дофамина → депрессия, импульсивность, игровая зависимость.',
-      tier1: 'PRL <50 — ↓ дозу',
-      tier3: 'PRL <5 — STOP каберголин',
-    },
-    {
-      markerRu: 'ЭхоКГ',
-      markerEn: '—',
-      system: 'cardio',
-      when: 'Каждые 12 мес при дозе >1 мг/нед',
-      target: '—',
-      condition: 'Фиброз клапанов сердца (кумулятивная доза >3 г)',
-      note: 'Каберголин в высоких кумулятивных дозах может вызывать фиброз трёхстворчатого клапана. Контроль ЭхоКГ раз в год.',
-    },
-  ],
-  tamoxifen: [
-    {
-      markerRu: 'АЛТ',
-      markerEn: 'ALT',
-      system: 'hepatic',
-      when: 'Каждые 4 нед',
-      target: ALT_TARGET,
-      condition: '↑ АЛТ → гепатотоксичность тамоксифена',
-      note: 'Тамоксифен может ↑ АЛТ на фоне стеатоза печени (жировая инфильтрация от эстрогенной стимуляции).',
-      tier2: 'ALT >2×ВГН — ↓ дозу, добавить NAC/TUDCA',
-      tier3: 'ALT >5×ВГН — STOP тамоксифен',
-    },
-    {
-      markerRu: 'Эстрадиол (E2)',
-      markerEn: 'ESTRADIOL',
-      system: 'hormonal',
-      when: 'Каждые 4 нед',
-      target: '♂ 100-200 пмоль/л (♀ — по фазе, не подавлять)',
-      condition: '↑ E2 → тамоксифен блокирует рецептор, но E2 циркулирует выше',
-      note: 'Тамоксифен — блокатор ER, а не ↓ E2. E2 может ↑ на 50-100% при сохранении продукции. Это нормально.',
-    },
-  ],
-  spironolactone: [
-    {
-      markerRu: 'Калий (K+)',
-      markerEn: 'POTASSIUM',
-      system: 'renal',
-      when: 'Через 2 нед, затем каждые 4 нед',
-      target: '3.5-5.1 ммоль/л',
-      condition: '↑ K+ → антагонист альдостерона',
-      note: 'Верошпирон — калийсберегающий диуретик. Не сочетать с ARB/ACEi + K+ препараты.',
-      tier1: '5.2-5.5 — ↓ дозу',
-      tier2: '5.6-6.0 — STOP',
-      tier3: '>6.0 — ЭКГ, госпитализация',
-    },
-    {
-      markerRu: 'Натрий (Na+)',
-      markerEn: 'SODIUM',
-      system: 'renal',
-      when: 'Каждые 4 нед',
-      target: '135-155 ммоль/л',
-      condition: '↓ Na+ → диуретический эффект',
-      note: 'Мочегонное — может ↓ Na+. Контроль при длительном приёме.',
-      tier3: 'Na+ <125 — STOP, госпитализация',
-    },
-    {
-      markerRu: 'Креатинин',
-      markerEn: 'CREATININE',
-      system: 'renal',
-      when: 'Каждые 4 нед',
-      target: `${labUlnText('CREATININE')} мкмоль/л`,
-      condition: '↑ креатинин → ↓ функции почек',
-      note: 'Контроль функции почек на фоне диуретика.',
-      tier2: 'креатинин ↑ >30% — STOP',
-    },
-  ],
-  saw_palmetto: [
-    {
-      markerRu: 'ПСА (PSA)',
-      markerEn: '—',
-      system: 'hormonal',
-      when: 'Каждые 3-6 мес',
-      target: '<4.0 нг/мл',
-      condition: '↓ DHT → ↓ ПСА',
-      note: 'Пальметто ингибирует 5α-редуктазу → ↓ DHT и ↓ ПСА на 30-40%. Может маскировать рак простаты. Контроль ПСА + пальцевое ректальное исследование раз в год.',
-    },
-  ],
-  metformin: [
-    {
-      markerRu: 'Глюкоза',
-      markerEn: 'GLUCOSE',
-      system: 'metabolic',
-      when: 'Каждые 4 нед',
-      target: '<5.6 ммоль/л',
-      condition: '↓ глюкоза → активация AMPK',
-      note: 'Метформин 500-2000 мг = берберин по AMPK-эффекту. Контроль глюкозы и HbA1c.',
-      tier1: '>6.1 — ↑ дозу',
-      tier3: '<3.5 — STOP, глюкоза в/в',
-    },
-    {
-      markerRu: 'B12',
-      markerEn: 'B12',
-      system: 'hematologic',
-      when: 'Каждые 6-12 мес',
-      target: '200-900 пг/мл',
-      condition: '↓ B12 → метформин ингибирует IF-B12 рецептор',
-      note: 'Метформин ↓ B12 на 10-20% за 6 мес. При длительном приёме — добавка B12 500-1000 мкг/сут.',
-      tier1: '150-200 — добавить B12 500 мкг/сут',
-      tier3: '<150 — STOP метформин? B12 в/м',
-    },
-    {
-      markerRu: 'HbA1c',
-      markerEn: 'HBA1C',
-      system: 'metabolic',
-      when: 'Каждые 12 нед',
-      target: '<5.7%',
-      condition: '↓ HbA1c',
-      note: 'Снижает на 0.5-1% за 3 мес.',
-    },
-  ],
-  // ── Другие ──
-  garlic: [
-    {
-      markerRu: 'INR',
-      markerEn: 'INR',
-      system: 'coagulation',
-      when: 'Через 2-4 нед при дозе >300 мг',
-      target: '0.8-1.2',
-      condition: '↑ INR → риск кровотечения',
-      note: 'Чеснок ингибирует агрегацию тромбоцитов. Осторожно с НПВС, варфарином, НОАК.',
-      tier2: 'INR >1.5 — контроль',
-    },
-  ],
-  curcumin: [
-    {
-      markerRu: 'INR',
-      markerEn: 'INR',
-      system: 'coagulation',
-      when: 'Через 2-4 нед при дозе >1 г/сут',
-      target: '0.8-1.2',
-      condition: '↑ INR → куркумин ингибирует тромбоксан',
-      note: 'Куркумин с пиперином (биодоступность +2000%) → антиагрегантный эффект. Осторожно с антикоагулянтами.',
-    },
-  ],
-  ginger: [
-    {
-      markerRu: 'INR',
-      markerEn: 'INR',
-      system: 'coagulation',
-      when: 'Через 2-4 нед',
-      target: '0.8-1.2',
-      condition: '↑ INR → имбирь ингибирует COX',
-      note: 'Сухой имбирь >2 г/сут = ингибиция циклооксигеназы. Контроль INR при комбинации с НПВС/антикоагулянтами.',
-    },
-  ],
-  ginkgo: [
-    {
-      markerRu: 'INR',
-      markerEn: 'INR',
-      system: 'coagulation',
-      when: 'Через 2-4 нед',
-      target: '0.8-1.2',
-      condition: '↑ INR → гинкголиды ингибируют PAF',
-      note: 'Гинкго блокирует PAF-рецептор тромбоцитов. Не сочетать с НПВС, НОАК, антикоагулянтами.',
-      tier2: 'INR >1.5 — STOP гинкго',
-    },
-  ],
-  coq10: [
-    {
-      markerRu: 'INR',
-      markerEn: 'INR',
-      system: 'coagulation',
-      when: 'Через 4 нед при комбинации с варфарином',
-      target: '0.8-1.2',
-      condition: '↓ INR → CoQ10 структурно схож с вит.K',
-      note: 'CoQ10 может ↓ эффективность варфарина (структурное сходство с вит.K). Контроль INR.',
-    },
-  ],
-  l_carnitine: [
-    {
-      markerRu: 'ТМАО',
-      markerEn: '—',
-      system: 'cardio',
-      when: 'При дозе >3 г/сут',
-      target: '—',
-      condition: '↑ ТМАО → ↑ риск тромбоза и атеросклероза',
-      note: 'L-карнитин → TMA → TMAO (печенью). Высокие дозы (>3 г/сут) ↑ TMAO на 200-400%. Контроль ТМАО или добавить чеснок/бромелайн (↓ TMAO).',
-      tier1: 'доза <3 г — OK',
-      tier2: '>3 г — добавить чеснок/бромелайн',
-    },
-  ],
-  betaine: [
-    {
-      markerRu: 'Гомоцистеин (Hcy)',
-      markerEn: 'HOMOCYSTEINE',
-      system: 'metabolic',
-      when: 'Каждые 4-8 нед',
-      target: '<10 мкмоль/л',
-      condition: '↓ Hcy → метилирование через BHMT',
-      note: 'Бетаин + B6+B12+Folate => полная поддержка метилирования и ↓ Hcy.',
-      tier1: '10-15 — добавить B6+B12+фолат',
-      tier2: '15-30 — добавить TMG, триметилглицин',
-    },
-  ],
-  same: [
-    {
-      markerRu: 'Гомоцистеин (Hcy)',
-      markerEn: 'HOMOCYSTEINE',
-      system: 'metabolic',
-      when: 'Каждые 4-8 нед',
-      target: '<10 мкмоль/л',
-      condition: '↓ Hcy → донор метильной группы',
-      note: 'SAMe может ↑ Hcy при дефиците B12/фолата. Обязательно с B12+B6+фолат.',
-      tier1: 'Hcy >10 — добавить B12+фолат',
-    },
-  ],
-  // ── Дополнительно ──
-  egcg: [
-    {
-      markerRu: 'АЛТ',
-      markerEn: 'ALT',
-      system: 'hepatic',
-      when: 'Через 4 нед при дозе >500 мг/сут',
-      target: ALT_TARGET,
-      condition: '↑ АЛТ → гепатотоксичность EGCG (натощак!)',
-      note: 'EGCG >500 мг натощак → ↑ риск токсического гепатита. Принимать с едой. Не превышать 800 мг/сут.',
-      tier2: 'ALT 2–5×ВГН — STOP EGCG, NAC',
-      tier3: 'ALT >5×ВГН — STOP, врача',
-    },
-  ],
-  diosmin: [
-    {
-      markerRu: 'Давление (АД)',
-      markerEn: 'BP_SYSTOLIC',
-      system: 'cardio',
-      when: 'Через 4 нед',
-      target: '<130/80',
-      condition: '↓ АД → венотоник, ↓ периферическое сопротивление',
-      note: 'Диосмин/гесперидин улучшают тонус вен. При гипотонии — контролировать АД.',
-    },
-  ],
-  dandelion: [
-    {
-      markerRu: 'Калий (K+)',
-      markerEn: 'POTASSIUM',
-      system: 'mineral',
-      when: 'Каждые 4 нед',
-      target: '3.5-5.1 ммоль/л',
-      condition: '↓ K+ → мочегонный эффект (одуванчик)',
-      note: 'Корень одуванчика — мягкий диуретик. Контроль K+ при длительном приёме (>4 нед).',
-    },
-  ],
-  inositol: [
-    {
-      markerRu: 'Триглицериды (TG)',
-      markerEn: 'TRIGLYCERIDES',
-      system: 'cardio',
-      when: 'Каждые 8 нед',
-      target: '<1.7 ммоль/л',
-      condition: '↓ TG → ↑ чувствительность к инсулину',
-      note: 'Мио-инозитол 4 г/сут ↓ TG на 15-20% за 3 мес. Эффект медленный.',
-    },
-  ],
-  red_yeast: [
-    {
-      markerRu: 'АЛТ',
-      markerEn: 'ALT',
-      system: 'hepatic',
-      when: 'Через 4 нед, затем каждые 8 нед',
-      target: ALT_TARGET,
-      condition: '↑ АЛТ → статины в составе',
-      note: 'Красный рис — природный статин (монаколин K). Контроль АЛТ. Порог отмены — 3×ВГН, а не 2×: при 2–3×ВГН перепроверить и не наращивать дозу.',
-      tier2: 'ALT 3–5×ВГН — STOP, 2–3×ВГН — перепроверить',
-      tier3: 'ALT >5×ВГН — STOP, врач',
-    },
-    {
-      markerRu: 'КФК (CK)',
-      markerEn: 'CK',
-      system: 'metabolic',
-      when: 'Через 4 нед, затем каждые 8 нед',
-      target: '<200 Ед/л',
-      condition: '↑ CK → мышечная токсичность (редко для монаколина)',
-      note: 'Миопатия от красного риса реже, чем от синтетических статинов, но возможна. При болях в мышцах — контроль CK.',
-      tier2: 'CK >1000 — STOP, добавить CoQ10',
-    },
-  ],
-  metformin_er: [
-    // alias for metformin
-    {
-      markerRu: 'Глюкоза',
-      markerEn: 'GLUCOSE',
-      system: 'metabolic',
-      when: 'Каждые 4 нед',
-      target: '<5.6',
-      condition: '↓ глюкоза',
-      note: 'Метформин ER — контроль глюкозы.',
-    },
-  ],
-  aspirin_v2: [
-    {
-      markerRu: 'INR',
-      markerEn: 'INR',
-      system: 'coagulation',
-      when: 'Через 2 нед',
-      target: '0.8-1.2',
-      condition: '↑ INR → риск ЖКТ-кровотечения',
-      note: 'Аспирин 100 мг необратимо ингибирует COX-1 → тромбоксан. Риск ЖКТ-кровотечения при язве. Контроль гемоглобина раз в 3 мес.',
-    },
-  ],
-};
 const SYSTEM_ORDER = ['hepatic', 'renal', 'cardio', 'hematologic', 'coagulation', 'metabolic', 'hormonal', 'mineral'];
 const SYSTEM_LABELS: Record<string, string> = {
   hepatic: 'Печень',
@@ -1604,6 +706,7 @@ function findCYPForSubstance(id: string): string[] {
 
 /* ──────────────── MAIN COMPONENT ──────────────── */
 export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = ({ s }) => {
+  const { t, tf } = useCalcT();
   const [interactIds, setInteractIds] = useState<string[]>(() => {
     try {
       const p = JSON.parse(localStorage.getItem('he_unified_ids') || 'null');
@@ -1898,15 +1001,12 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
         collected.push(item);
       }
     };
-    let hasAas = false;
     for (const id of validIds) {
-      // Explicit DB entries: LAB_MONITOR_DB + LAB_TOP20, резолв exact/case/alias
-      // (честно чинит промахи zinc_sup vs zinc, TUDCA-case, methylcobalamin vs vitamin_b12)
-      const dbEntry = resolveLabMonitor({ ...LAB_MONITOR_DB, ...LAB_TOP20 }, id);
-      for (const item of dbEntry) pushUnique(item);
-      // AAS-маркер: общий блок '' раньше был мёртвым (по id не резолвится никогда)
       const cat = SUPPORT_CATALOG_DATA[id] || SUPPORT_CATALOG_DATA[id.toUpperCase()];
-      if (cat && isAASHonest(cat.category || [], cat.nameRu || '', cat.name || '').isAAS) hasAas = true;
+      const isAasId = !!(cat && isAASHonest(cat.category || [], cat.nameRu || '', cat.name || '').isAAS);
+      // H3: единый резолвер LAB_MONITOR_DB + LAB_TOP20 + LAB_MARKERS + AAS-блок ''
+      const dbEntry = resolveHubLabEntries(id, { isAAS: isAasId });
+      for (const item of dbEntry) pushUnique(item);
       // Fallback to catalog monitoring
       if (cat?.monitoring?.length > 0) {
         for (const m of cat.monitoring) {
@@ -1943,10 +1043,6 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
           });
         }
       }
-    }
-    // Общий AAS-блок (''): HDL/HCT/E2/PRL — только если в стеке есть ААС
-    if (hasAas) {
-      for (const item of LAB_MONITOR_DB[''] || []) pushUnique(item);
     }
     return collected;
   }, [validIds]);
@@ -2093,7 +1189,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
         <div style={{ fontSize: 14, fontWeight: 800, color: '#00e68a', letterSpacing: '-0.3px' }}>
           Калькулятор синергии и взаимодействий
         </div>
-        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', marginTop: 2, lineHeight: 1.3 }}>
+        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginTop: 2, lineHeight: 1.3 }}>
           Полный клинический анализ: совместимость, механизмы взаимодействий, органная нагрузка, истощения, CYP450,
           лекарственные риски
         </div>
@@ -2131,7 +1227,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
               }}
             >
               <div style={{ fontSize: 9, fontWeight: 800, color: '#f59e0b', marginBottom: 3 }}>
-                🔁 Дубли нутриента в стеке ({overlapData.length})
+                {tf('🔁 Дубли нутриента в стеке ({n})', { n: overlapData.length })}
               </div>
               {overlapData.map((o, i) => (
                 <div key={i} style={{ fontSize: 9, color: 'var(--text-dim)', lineHeight: 1.4 }}>
@@ -2145,10 +1241,9 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
 
       {/* ─── SECTION 1: SUBSTANCE SELECTOR ─── */}
       <div style={cardStyle}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 4 }}>Выберите вещества (до 10)</div>
-        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', marginBottom: 8, lineHeight: 1.3 }}>
-          Выберите БАДы/препараты из каталога. При выборе 2+ появляется полный анализ стека: совместимость, конфликты,
-          истощения, нагрузка.
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 4 }}>{t('Выберите вещества (до 10)')}</div>
+        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginBottom: 8, lineHeight: 1.3 }}>
+          {t('Выберите БАДы/препараты из каталога. При выборе 2+ появляется полный анализ стека: совместимость, конфликты, истощения, нагрузка.')}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {interactIds.map((id, idx) => {
@@ -2168,7 +1263,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                   <span
                     style={{
                       fontSize: 9,
-                      color: 'rgba(255,255,255,0.35)',
+                      color: 'rgba(255,255,255,0.72)',
                       fontWeight: 600,
                       background: 'rgba(255,255,255,0.04)',
                       padding: '1px 5px',
@@ -2177,8 +1272,8 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                   >
                     #{idx + 1}
                   </span>
-                  <span style={{ flex: 1, fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>
-                    {id ? selectedName : 'Вещество'}
+                  <span style={{ flex: 1, fontSize: 9, color: 'rgba(255,255,255,0.72)' }}>
+                    {id ? selectedName : t('Вещество')}
                   </span>
                   {id && (
                     <button
@@ -2190,7 +1285,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                         cursor: 'pointer',
                         background: 'rgba(239,68,68,0.1)',
                         border: '1px solid rgba(239,68,68,0.2)',
-                        color: '#ef4444',
+                        color: '#fca5a5',
                       }}
                     >
                       x
@@ -2216,7 +1311,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                     <>
                       <input
                         value={interactSearchIdx === idx ? interactSearch : ''}
-                        placeholder="Поиск по названию..."
+                        placeholder={t('Поиск по названию...')}
                         onFocus={() => {
                           setInteractSearchIdx(idx);
                           setInteractSearch('');
@@ -2259,7 +1354,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                                 }}
                               >
                                 <span style={{ fontWeight: 600 }}>{s.name}</span>
-                                <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', marginLeft: 6 }}>
+                                <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginLeft: 6 }}>
                                   {s.id}
                                 </span>
                               </div>
@@ -2291,7 +1386,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
             >
               + Добавить вещество
             </button>
-            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)' }}>{interactIds.length}/10</span>
+            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)' }}>{interactIds.length}/10</span>
           </div>
         </div>
       </div>
@@ -2308,7 +1403,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
           }}
         >
           <div style={{ fontSize: 24, marginBottom: 6 }}>+</div>
-          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)' }}>Выберите минимум 2 вещества для анализа</div>
+          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.72)' }}>Выберите минимум 2 вещества для анализа</div>
         </div>
       )}
       {validIds.length < 2 && interactIds.length === 0 && (
@@ -2322,7 +1417,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
           }}
         >
           <div style={{ fontSize: 24, marginBottom: 6 }}>+</div>
-          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)' }}>Добавьте вещества для начала анализа</div>
+          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.72)' }}>Добавьте вещества для начала анализа</div>
         </div>
       )}
 
@@ -2356,7 +1451,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                 <span style={{ fontSize: 22, fontWeight: 800, color: LEVEL_COLORS[enrichedScore.level] }}>
                   {enrichedScore.score}
                 </span>
-                <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)' }}>/ 100</span>
+                <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)' }}>/ 100</span>
                 <span
                   style={{
                     fontSize: 9,
@@ -2390,19 +1485,19 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                 }}
               />
             </div>
-            <div style={{ display: 'flex', gap: 10, fontSize: 9, color: 'rgba(255,255,255,0.4)', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 10, fontSize: 9, color: 'rgba(255,255,255,0.72)', flexWrap: 'wrap' }}>
               <span style={{ color: '#22c55e' }}>{enrichedScore.synergies} синергий</span>
-              <span style={{ color: '#ef4444' }}>{enrichedScore.conflicts} конфликтов</span>
+              <span style={{ color: '#fca5a5' }}>{enrichedScore.conflicts} конфликтов</span>
               <span style={{ color: '#f59e0b' }}>{enrichedScore.cautions} осторожностей</span>
-              <span style={{ color: 'rgba(255,255,255,0.3)' }}>
+              <span style={{ color: 'rgba(255,255,255,0.72)' }}>
                 {enrichedScore.knownPairs}/{enrichedScore.totalPairs} пар известны
               </span>
               {enrichedScore.unknownPairs > 0 && (
-                <span style={{ color: 'rgba(255,255,255,0.3)' }}>· {enrichedScore.unknownPairs} неизвестно</span>
+                <span style={{ color: 'rgba(255,255,255,0.72)' }}>· {enrichedScore.unknownPairs} неизвестно</span>
               )}
             </div>
             {enrichedScore.unknownPairs > 0 && (
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', marginTop: 4, lineHeight: 1.4 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginTop: 4, lineHeight: 1.4 }}>
                 Неизвестные пары не штрафуют и не награждают — данных нет.
               </div>
             )}
@@ -2411,10 +1506,10 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
           {/* ─── Interaction matrix (clickable for deep-dive) ─── */}
           {validIds.length <= 8 && (
             <div style={{ ...cardStyle, overflowX: 'auto' }}>
-              <div style={{ fontSize: 9, fontWeight: 700, color: 'rgba(255,255,255,0.6)', marginBottom: 4 }}>
+              <div style={{ fontSize: 9, fontWeight: 700, color: 'rgba(255,255,255,0.72)', marginBottom: 4 }}>
                 Матрица совместимости (кликните ячейку для деталей)
               </div>
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)', marginBottom: 6, lineHeight: 1.3 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginBottom: 6, lineHeight: 1.3 }}>
                 Нажмите на ячейку, чтобы увидеть клинический механизм, дозировки, предупреждения и рекомендации по
                 разделению.
               </div>
@@ -2428,7 +1523,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                         padding: '2px',
                         background: 'rgba(0,0,0,0.2)',
                         fontSize: 9,
-                        color: 'rgba(255,255,255,0.35)',
+                        color: 'rgba(255,255,255,0.72)',
                         textAlign: 'center',
                         writingMode: validIds.length > 5 ? 'vertical-rl' : 'horizontal-tb',
                         transform: validIds.length > 5 ? 'rotate(180deg)' : 'none',
@@ -2446,7 +1541,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                           padding: '2px 4px',
                           background: 'rgba(0,0,0,0.2)',
                           fontSize: 9,
-                          color: 'rgba(255,255,255,0.35)',
+                          color: 'rgba(255,255,255,0.72)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'flex-end',
@@ -2495,18 +1590,18 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                   ))}
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 4, fontSize: 9, color: 'rgba(255,255,255,0.3)' }}>
+              <div style={{ display: 'flex', gap: 8, marginTop: 4, fontSize: 9, color: 'rgba(255,255,255,0.72)' }}>
                 <span>
-                  <span style={{ color: '#22c55e', fontWeight: 700 }}>{CELL_EMOJI('synergy')}</span> синергия
+                  <span style={{ color: '#22c55e', fontWeight: 700 }}>{CELL_EMOJI('synergy')}</span> {t('синергия')}
                 </span>
                 <span>
-                  <span style={{ color: '#ef4444', fontWeight: 700 }}>{CELL_EMOJI('conflict')}</span> конфликт
+                  <span style={{ color: '#fca5a5', fontWeight: 700 }}>{CELL_EMOJI('conflict')}</span> {t('конфликт')}
                 </span>
                 <span>
-                  <span style={{ color: '#f59e0b', fontWeight: 700 }}>{CELL_EMOJI('caution')}</span> осторожность
+                  <span style={{ color: '#f59e0b', fontWeight: 700 }}>{CELL_EMOJI('caution')}</span> {t('осторожность')}
                 </span>
                 <span>
-                  <span style={{ color: 'rgba(255,255,255,0.2)' }}>{'\u00b7'}</span> неизвестно
+                  <span style={{ color: 'rgba(255,255,255,0.72)' }}>{'\u00b7'}</span> {t('неизвестно')}
                 </span>
               </div>
             </div>
@@ -2571,7 +1666,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                       style={{
                         background: 'rgba(255,255,255,0.04)',
                         border: '1px solid rgba(255,255,255,0.08)',
-                        color: 'rgba(255,255,255,0.4)',
+                        color: 'rgba(255,255,255,0.72)',
                         borderRadius: 4,
                         padding: '2px 10px',
                         fontSize: 9,
@@ -2589,18 +1684,18 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                       {matrixSeverity ? ` · ${matrixSeverity}` : ''}
                     </span>
                     {!matrixType && (
-                      <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)' }}>
+                      <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.72)' }}>
                         данных о взаимодействии нет — не штраф и не бонус
                       </span>
                     )}
                     {matrixType && pairRes && (
-                      <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)' }}>механизмы: {pairRes.score}</span>
+                      <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)' }}>механизмы: {pairRes.score}</span>
                     )}
                     {interId && (
                       <span
                         style={{
                           fontSize: 9,
-                          color: 'rgba(255,255,255,0.2)',
+                          color: 'rgba(255,255,255,0.72)',
                           background: 'rgba(255,255,255,0.04)',
                           padding: '1px 5px',
                           borderRadius: 3,
@@ -2674,7 +1769,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                   {sharedMechs.length > 0 && !enrich && (
                     <div style={{ marginBottom: 6 }}>
                       <span style={{ fontSize: 9, color: '#a78bfa', fontWeight: 600 }}>Общие механизмы: </span>
-                      <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>{sharedMechs.join(', ')}</span>
+                      <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)' }}>{sharedMechs.join(', ')}</span>
                     </div>
                   )}
 
@@ -2689,10 +1784,10 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                         border: '1px solid rgba(239,68,68,0.1)',
                       }}
                     >
-                      <div style={{ fontSize: 9, fontWeight: 600, color: '#ef4444', marginBottom: 2 }}>
+                      <div style={{ fontSize: 9, fontWeight: 600, color: '#fca5a5', marginBottom: 2 }}>
                         Клинический механизм конфликта:
                       </div>
-                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', lineHeight: 1.3 }}>
+                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.3 }}>
                         {confData.mechanism}
                       </div>
                       {confData.separationAdvice && (
@@ -2715,7 +1810,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                       <div style={{ fontSize: 9, fontWeight: 600, color: '#f59e0b', marginBottom: 2 }}>
                         Осторожность при комбинации:
                       </div>
-                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', lineHeight: 1.3 }}>
+                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.3 }}>
                         {cautData.effect}
                       </div>
                     </div>
@@ -2747,7 +1842,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                         key={i}
                         style={{
                           fontSize: 9,
-                          color: '#ef4444',
+                          color: '#fca5a5',
                           padding: '4px 6px',
                           background: 'rgba(239,68,68,0.04)',
                           borderRadius: 4,
@@ -2764,7 +1859,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                     <div
                       style={{
                         fontSize: 9,
-                        color: 'rgba(255,255,255,0.45)',
+                        color: 'rgba(255,255,255,0.72)',
                         lineHeight: 1.3,
                         marginBottom: 4,
                         padding: '4px 6px',
@@ -2778,7 +1873,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
 
                   {/* All Interactions data as fallback */}
                   {!enrich && !confData && !cautData && allPairSyn.length === 0 && allPairConf.length === 0 && (
-                    <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.25)', lineHeight: 1.3 }}>
+                    <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.3 }}>
                       Подробных клинических данных по этой паре в каталоге нет. Используйте общую матрицу совместимости
                       выше.
                     </div>
@@ -2797,7 +1892,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                     padding: '2px 8px',
                     borderRadius: 4,
                     background: 'rgba(239,68,68,0.12)',
-                    color: '#ef4444',
+                    color: '#fca5a5',
                     fontWeight: 600,
                   }}
                 >
@@ -2855,7 +1950,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                         {d.severity}
                       </span>
                     </div>
-                    <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', lineHeight: 1.3 }}>{d.mechanism}</div>
+                    <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.3 }}>{d.mechanism}</div>
                     <div style={{ fontSize: 9, color: '#60a5fa', lineHeight: 1.3, marginTop: 2 }}>
                       {d.recommendation}
                     </div>
@@ -2863,7 +1958,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                 ))}
               </div>
             ) : (
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', lineHeight: 1.4 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.4 }}>
                 Каскадов истощения по дозам из базы не найдено. Это не значит «безопасно»: проверяются только выбранные
                 вещества и известные каскады.
               </div>
@@ -2958,7 +2053,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
             <div style={{ fontSize: 10, fontWeight: 700, color: '#8b5cf6', marginBottom: 6 }}>
               CYP450: карта ферментов
             </div>
-            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', marginBottom: 6, lineHeight: 1.4 }}>
+            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginBottom: 6, lineHeight: 1.4 }}>
               Справочная карта «вещество → фермент». Направление (ингибитор / индуктор / субстрат) здесь не указано,
               поэтому это <b>не доказанное взаимодействие</b> — решения по лейблам/врачу.
             </div>
@@ -2996,7 +2091,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                 ))}
               </div>
             ) : (
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', lineHeight: 1.4 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.4 }}>
                 Совпадений в карте нет — это не значит, что взаимодействий нет: карта неполная.
               </div>
             )}
@@ -3005,7 +2100,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
           {/* ─── Pill burden ─── */}
           {pillBurden && (
             <div style={cardStyle}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.72)', marginBottom: 4 }}>
                 Таблеточная нагрузка (pill burden)
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
@@ -3043,13 +2138,13 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                         : 'Чрезмерная'}
                 </span>
               </div>
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', lineHeight: 1.3 }}>{pillBurden.message}</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.3 }}>{pillBurden.message}</div>
             </div>
           )}
 
           {/* ─── Organ load ─── */}
           <div style={cardStyle}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.72)', marginBottom: 6 }}>
               Органная нагрузка
             </div>
             {(() => {
@@ -3071,7 +2166,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                           textAlign: 'center',
                         }}
                       >
-                        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', marginBottom: 2 }}>
+                        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginBottom: 2 }}>
                           {ORGANS_H[k].label}
                         </div>
                         <div style={{ fontSize: 14, fontWeight: 800, color: c }}>{o.score}/5</div>
@@ -3081,7 +2176,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                           />
                         </div>
                         {o.items.length > 0 && (
-                          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)', marginTop: 4, lineHeight: 1.2 }}>
+                          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginTop: 4, lineHeight: 1.2 }}>
                             {o.items.join(', ')}
                           </div>
                         )}
@@ -3104,9 +2199,9 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                 marginBottom: 8,
               }}
             >
-              <div style={{ fontSize: 9, fontWeight: 700, color: '#60a5fa', marginBottom: 4 }}>Режим приёма</div>
+              <div style={{ fontSize: 9, fontWeight: 700, color: '#60a5fa', marginBottom: 4 }}>{t('Режим приёма')}</div>
               {specialInstr.map((t, i) => (
-                <div key={i} style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', lineHeight: 1.4, marginBottom: 2 }}>
+                <div key={i} style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.4, marginBottom: 2 }}>
                   {t}
                 </div>
               ))}
@@ -3121,8 +2216,8 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                 marginBottom: 8,
               }}
             >
-              <div style={{ fontSize: 9, fontWeight: 700, color: '#60a5fa', marginBottom: 4 }}>Режим приёма</div>
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)', lineHeight: 1.4 }}>
+              <div style={{ fontSize: 9, fontWeight: 700, color: '#60a5fa', marginBottom: 4 }}>{t('Режим приёма')}</div>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.4 }}>
                 Специальных инструкций по режиму приёма для выбранной комбинации не требуется. Соблюдайте стандартные
                 правила: с едой, запивая водой.
               </div>
@@ -3171,7 +2266,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                       + Добавить
                     </button>
                     <span style={{ fontSize: 9, fontWeight: 600, color: '#fff', minWidth: 50 }}>{sug.name}</span>
-                    <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', flex: 1 }}>
+                    <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', flex: 1 }}>
                       {sug.synergiesWith.length} синергий:{' '}
                       {sug.synergiesWith
                         .slice(0, 3)
@@ -3199,7 +2294,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
               <div style={{ fontSize: 10, fontWeight: 700, color: '#a855f7', marginBottom: 6 }}>
                 Рекомендации для усиления синергии
               </div>
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)', lineHeight: 1.3 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.3 }}>
                 Для выбранной комбинации не найдено дополнительных веществ, существенно усиливающих синергию. Текущий
                 набор сбалансирован.
               </div>
@@ -3245,7 +2340,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                   Заключение
                 </div>
                 {lines.map((l, i) => (
-                  <div key={i} style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>
+                  <div key={i} style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.5 }}>
                     {l}
                   </div>
                 ))}
@@ -3260,12 +2355,12 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
               borderColor: labMonitor.length > 0 ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.03)',
             }}
           >
-            <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.72)', marginBottom: 8 }}>
               Мониторинг анализов
             </div>
             {labMonitor.length > 0 ? (
               <>
-                <div style={{ marginBottom: 6, fontSize: 9, color: 'rgba(255,255,255,0.3)', lineHeight: 1.3 }}>
+                <div style={{ marginBottom: 6, fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.3 }}>
                   На основе выбранных веществ определены следующие маркеры для лабораторного контроля. При отклонениях —
                   смотреть тиер-рекомендации и раздел конфликтов выше.
                 </div>
@@ -3287,7 +2382,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                           <span style={{ fontSize: 9, fontWeight: 700, color: 'rgba(255,255,255,0.7)' }}>
                             {SYSTEM_LABELS[sys] || sys}
                           </span>
-                          <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.25)', marginLeft: 4 }}>
+                          <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginLeft: 4 }}>
                             {items.length} маркеров
                           </span>
                           {critical > 0 && (
@@ -3297,7 +2392,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                                 padding: '1px 5px',
                                 borderRadius: 4,
                                 background: 'rgba(239,68,68,0.2)',
-                                color: '#ef4444',
+                                color: '#fca5a5',
                               }}
                             >
                               ⛔ {critical}
@@ -3325,7 +2420,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                               >
                                 <span style={{ fontSize: 9, fontWeight: 600, color: '#fff' }}>{item.markerRu}</span>
                                 <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                                  <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', whiteSpace: 'nowrap' }}>
+                                  <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', whiteSpace: 'nowrap' }}>
                                     {item.when}
                                   </span>
                                   {item.target && (
@@ -3359,7 +2454,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                               <div
                                 style={{
                                   fontSize: 9,
-                                  color: 'rgba(255,255,255,0.45)',
+                                  color: 'rgba(255,255,255,0.72)',
                                   lineHeight: 1.3,
                                   marginTop: 1,
                                 }}
@@ -3389,7 +2484,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                                         padding: '1px 4px',
                                         borderRadius: 3,
                                         background: 'rgba(239,68,68,0.1)',
-                                        color: '#ef4444',
+                                        color: '#fca5a5',
                                         border: '1px solid rgba(239,68,68,0.15)',
                                       }}
                                     >
@@ -3421,7 +2516,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                 })()}
               </>
             ) : (
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.3)', lineHeight: 1.3 }}>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.3 }}>
                 Для выбранных веществ нет специализированных маркеров мониторинга. Рекомендуется стандартный контроль:
                 АЛТ, АСТ, ГГТ, креатинин, липидограмма, HCT — каждые 4-8 нед.
               </div>
@@ -3430,7 +2525,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
 
           {/* ─── Monographs ─── */}
           <div style={cardStyle}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.72)', marginBottom: 8 }}>
               Монографии веществ
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -3461,11 +2556,11 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>Справочник взаимодействий</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>{t('Справочник взаимодействий')}</span>
               <span
                 style={{
                   fontSize: 9,
-                  color: 'rgba(255,255,255,0.35)',
+                  color: 'rgba(255,255,255,0.72)',
                   background: 'rgba(255,255,255,0.04)',
                   padding: '1px 6px',
                   borderRadius: 4,
@@ -3494,7 +2589,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                   <input
                     value={browseSearch}
                     onChange={(e) => setBrowseSearch(e.target.value)}
-                    placeholder="Поиск по веществу или эффекту..."
+                    placeholder={t('Поиск по веществу или эффекту...')}
                     style={{ ...inputBase, padding: '6px 8px', fontSize: 9 }}
                   />
                 </div>
@@ -3503,15 +2598,15 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                   onChange={(e) => setBrowseSeverity(e.target.value)}
                   style={{ ...inputBase, width: 100, padding: '6px 8px', fontSize: 9, appearance: 'none' }}
                 >
-                  <option value="all">Все</option>
-                  <option value="HIGH">Высокая</option>
-                  <option value="MEDIUM">Средняя</option>
-                  <option value="LOW">Низкая</option>
+                  <option value="all">{t('Все')}</option>
+                  <option value="HIGH">{t('Высокая')}</option>
+                  <option value="MEDIUM">{t('Средняя')}</option>
+                  <option value="LOW">{t('Низкая')}</option>
                 </select>
               </div>
               <div style={{ maxHeight: 400, overflowY: 'auto', paddingRight: 2 }}>
                 {browseFiltered.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: 20, color: 'rgba(255,255,255,0.3)', fontSize: 9 }}>
+                  <div style={{ textAlign: 'center', padding: 20, color: 'rgba(255,255,255,0.72)', fontSize: 9 }}>
                     Ничего не найдено
                   </div>
                 ) : (
@@ -3572,7 +2667,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                             <div
                               style={{
                                 fontSize: 9,
-                                color: '#ef4444',
+                                color: '#fca5a5',
                                 lineHeight: 1.2,
                                 marginTop: 2,
                                 background: 'rgba(239,68,68,0.06)',
@@ -3587,7 +2682,7 @@ export const UnifiedSynergyCalculator: React.FC<{ s?: Record<string, any> }> = (
                       );
                     })}
                     {browseFiltered.length > 100 && (
-                      <div style={{ textAlign: 'center', padding: 8, color: 'rgba(255,255,255,0.3)', fontSize: 9 }}>
+                      <div style={{ textAlign: 'center', padding: 8, color: 'rgba(255,255,255,0.72)', fontSize: 9 }}>
                         Показано первые 100 из {browseFiltered.length}. Уточните поиск.
                       </div>
                     )}
@@ -3642,12 +2737,12 @@ const MonographCard: React.FC<{ id: string }> = ({ id }) => {
             {entry.tier}
           </span>
         )}
-        <span style={{ marginLeft: 'auto', fontSize: 9, color: 'rgba(255,255,255,0.2)' }}>
+        <span style={{ marginLeft: 'auto', fontSize: 9, color: 'rgba(255,255,255,0.72)' }}>
           {open ? '\u25b2' : '\u25bc'}
         </span>
       </div>
       {open && (
-        <div style={{ padding: '0 8px 8px', fontSize: 9, color: 'rgba(255,255,255,0.55)', lineHeight: 1.4 }}>
+        <div style={{ padding: '0 8px 8px', fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.4 }}>
           {entry.description && <div style={{ marginBottom: 3 }}>{entry.description}</div>}
           {entry.mechanisms?.length > 0 && (
             <div style={{ marginBottom: 2 }}>
@@ -3657,7 +2752,7 @@ const MonographCard: React.FC<{ id: string }> = ({ id }) => {
           )}
           {entry.contraindications?.length > 0 && (
             <div style={{ marginBottom: 2 }}>
-              <span style={{ color: '#ef4444', fontWeight: 600 }}>Противопоказания: </span>
+              <span style={{ color: '#fca5a5', fontWeight: 600 }}>Противопоказания: </span>
               {entry.contraindications.join('; ')}
             </div>
           )}
