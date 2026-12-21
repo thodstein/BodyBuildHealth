@@ -175,7 +175,7 @@ Morton 2018, Antonio 2016, IOC CAT2, ESC/ASA гематология, Loucks/Moun
   отмена донации) и `metabolic-hub.test.ts` (беременность/лактация на женском профиле,
   мужской профиль игнорируется).
 
-## Тёмная палитра (2026-12-22, вечер)
+## Тёмная и светлая палитра (2026-12-22, вечер)
 
 - В `src/styles.css` добавлен блок `METABOLIC HUB / PROTEIN KIDNEY — DARK PALETTE` на
   `.nut-metabolic, .pk-panel, .mh-popupoverlay, .pl-popupoverlay` (порталы попапов вне корня):
@@ -188,36 +188,51 @@ Morton 2018, Antonio 2016, IOC CAT2, ESC/ASA гематология, Loucks/Moun
   в presentation-атрибутах не гарантированы в старых WebView).
 - Новый `src/ui/screens/Shared/metabolic-palette.ts` — `mhAlpha(color, alphaHex)`: склейка
   `color + hex-alpha` заменена на `rgba(r, g, b, α)` (поддерживает и токены, и hex из движков).
-- Guard `metabolic-dark-palette.test.ts` (5 тестов): все используемые `--mh-*` определены,
-  значения совпадают с прежней палитрой, сырых цветов в TSX нет, ключевые пары проходят WCAG AA,
-  `mhAlpha` корректен. `metabolic-hub-honesty.test.ts`: regex `MhBar` терпим к Prettier-переносу.
+- Guard `metabolic-dark-palette.test.ts` (6 тестов): тёмные и светлые токены определены, наборы
+  ключей совпадают, значения сохранены, сырых цветов в TSX нет, ключевые пары (включая светлую
+  палитру на белом) проходят WCAG AA, `mhColor`/`mhAlpha` корректны. `metabolic-hub-honesty.test.ts`:
+  regex `MhBar` терпим к Prettier-переносу.
+- **Светлая палитра**: блок `METABOLIC HUB / PROTEIN KIDNEY — LIGHT PALETTE` на
+  `[data-theme='light']`/`[data-apk-theme='light']` переопределяет все 55 `--mh-*` (акценты
+  затемнены до ≥4.5:1 на белом, поверхности/текст светлые, `--mh-overlay-bg`/`--mh-input-bg`
+  отдельными токенами). Для приглушённого текста `color: rgba(var(--mh-text-rgb), α)` добавлено
+  правило светлой темы (тёмно-серый 0.72 вместо бледной альфы).
+- **`mhColor(color)`**: цвета из движков (`cat2.color`, `hematology.color`, `ea.color`,
+  `util.color`, `result.color`, `retest.color`, `signal.color`, `statusMeta.color`) маппятся
+  на `--mh-*` на границе UI; печатные HTML-шаблоны намеренно продолжают использовать raw hex
+  (у печати своя светлая тема). `mhAlpha` для токенов возвращает `rgba(var(--mh-*-rgb, …), α)`
+  с fallback-тройкой — theme-aware и безопасно вне наших экранов.
+- **`TrainingPopups.tsx`** (`PopupNumber`/`PopupSelect`/…): все цвета переведены на
+  `var(--mh-*, fallback)` / `rgba(var(--mh-*-rgb, …), α)`, hex-alpha склейки — на `mhAlpha`;
+  fallback-значения совпадают с прежними, поэтому другие экраны не меняются, а попапы внутри
+  «Метаболики»/«Белка-почек» следуют теме (включая светлую).
 
 ## Чем подтверждено
 
-- `npm run type-check` — по нашим файлам 0 ошибок; единственная ошибка в чужом неотслеживаемом
-  WIP-файле `src/engines/strength-sport/strength-sport-program-catalog.engine.ts` (не относится к задаче).
+- `npm run type-check` — по нашим файлам 0 ошибок; остались только чужие параллельные WIP-ошибки
+  (`src/engines/strength-sport/strength-sport-program-catalog.engine.ts`,
+  `src/ui/screens/strength-sport/useStrengthSportWizard.ts`).
 - `npm run verify:apk-design` — `[check-apk-markers] OK: all APK design markers in place.`
 - `git diff --check` по изменённым исходникам — без замечаний; Prettier `--check` по всем нашим
   файлам — `All matched files use Prettier code style!`.
-- Vitest: **23 файла, 531 тест — все зелёные** (включая новый `metabolic-dark-palette.test.ts` и
-  `shared-contrast` / `nutrition-nav-drawer-scroll` после правок `styles.css`).
+- Vitest: **24 файла, 540 тестов — все зелёные** (включая `metabolic-dark-palette.test.ts`,
+  `popup-number-honesty`, `rest-hooks-native`, `shared-contrast`, `nutrition-nav-drawer-scroll`).
+- Браузерная проверка (Playwright, реальный Chromium, Vite dev): 390×844 и 1440×900, тёмная и
+  светлая темы — `--mh-text/#mh-card-rgb/#mh-accent` переключаются (`#ffffff/24,24,27/#00e68a` ↔
+  `#1d1d1f/255,255,255/#006b45`), вычисленный цвет текста и приглушённого текста
+  `rgba(29,29,31,0.72)` корректен, overflow 0 на обоих экранах, 0 page errors; панель «Белок/почки»
+  также переключает токены.
 - `npm run type-check:tests` падает на множестве чужих старых тестов (core/coach/combat и т.п.),
   в наших тестовых файлах ошибок нет.
 
 ## Остаточные риски
 
-- Светлая тема для `MetabolicHub`/`ProteinKidneyPanel` не реализована: токены `--mh-*` объявлены
-  только для тёмной палитры; в светлой теме экраны остаются тёмными. `styles-native.css` (чужая
-  тема) — грязный WIP другого агента, не трогался. Микро-шрифты на `.nutrition-screen` исправлены.
-- `TrainingPopups` (`PopupNumber`/`PopupSelect`, используемые хабом) — вне палитры: их внутренние
-  цвета остались hardcoded (оверлей получает `--mh-*`, но компонент их не читает).
-- Цвета, возвращаемые движками (`cat2.color`, `hematology.color`, `ea.color`, `util.color` и т.п.),
-  остаются hex-литералами в движках; `mhAlpha` превращает их в `rgba()` для полупрозрачных
-  подложек, но при смене палитры их придётся маппить отдельно.
 - Печатные HTML-шаблоны (`Гематология`, `Метаболика Pro`) намеренно не переведены на `--mh-*`:
-  у печати собственная светлая тема.
-- Визуального прогона в реальном браузере/APK не было (только jsdom-тесты и `verify:apk-design`).
-- `MetabolicHub`/`ProteinKidneyPanel` не имеют i18n-слоя (текст только RU) — расширять EN негде.
-- В движке беременность/лактация теперь гейтятся по полу и в `calcWater`, и в `pregnancyAdd`
+  у печати собственная светлая тема; raw hex движков там остаются ожидаемыми.
+- `MetabolicHub`/`ProteinKidneyPanel` не имеют i18n-слоя (весь NutritionScreen RU-only, общего
+  locale-слоя для питания нет) — это продуктовый остаток, не палитра.
+- `styles-native.css` (чужая тема/правки другого агента) не трогался; наши light/dark правила
+  работают и в APK-сборке через `data-apk-theme`, но реальный APK-прогон не запускался.
+- В движке беременность/лактация гейтятся по полу и в `calcWater`, и в `pregnancyAdd`
   (шаги/КБЖУ/one-answer); мужской профиль даже с битым `trimester`/`lactating` добавок не получает.
 - `MetabolicHub.tsx` развёрнут Prettier (большой diff форматирования, не логики).

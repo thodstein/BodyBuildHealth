@@ -84,7 +84,7 @@ import { readDiaryV2, onDiaryChangeV2 } from '../NutritionScreen_parts/diary-sto
 import { loadSRPESessions } from '../../../engines/pro/srpe-store';
 import { ruCount, RU_OBSERVATIONS, RU_FORECASTS } from '../../../engines/ru-plural';
 import { toDailyLoads, acuteChronicRatio } from '../../../engines/pro/training-load.engine';
-import { mhAlpha } from './metabolic-palette';
+import { mhAlpha, mhColor } from './metabolic-palette';
 import { PopupSelect, PopupNumber } from '../SRCBBScreen_parts/TrainingPopups';
 import { ModernHero } from '../NutritionScreen_parts/nutrition-modern-kit';
 import {
@@ -3041,7 +3041,7 @@ export const MetabolicHub: React.FC = () => {
         />
         <MhTile
           label="EA · RED-S"
-          accent={ea.color}
+          accent={mhColor(ea.color)}
           value={
             <>
               {ea.ea ?? '—'} <span style={{ fontSize: 10 }}>ккал/кгFFM</span>
@@ -3057,7 +3057,7 @@ export const MetabolicHub: React.FC = () => {
         />
         <MhTile
           label="Кровь · HCT"
-          accent={hematology.color}
+          accent={mhColor(hematology.color)}
           value={
             <>
               {hematology.hct != null ? `${hematology.hct}%` : '—'}{' '}
@@ -3116,7 +3116,7 @@ export const MetabolicHub: React.FC = () => {
           </div>
         )}
         {(!cat2HasData || cat2.light !== 'green') && (
-          <div style={{ fontSize: 9, color: cat2HasData ? cat2.color : 'var(--mh-slate, #94a3b8)' }}>
+          <div style={{ fontSize: 9, color: cat2HasData ? mhColor(cat2.color) : 'var(--mh-slate, #94a3b8)' }}>
             {cat2HasData
               ? `CAT2 ${cat2.light.toUpperCase()}: ${cat2.note}`
               : 'CAT2: данных мало — заполни EA (дневник/EEE), опросники или флаги'}
@@ -4860,10 +4860,10 @@ export const MetabolicHub: React.FC = () => {
             marginTop: 6,
             padding: '8px 10px',
             borderRadius: 8,
-            background: `${mhAlpha(cat2.color, '14')}`,
-            border: `1px solid ${mhAlpha(cat2.color, '33')}`,
+            background: `${mhAlpha(mhColor(cat2.color), '14')}`,
+            border: `1px solid ${mhAlpha(mhColor(cat2.color), '33')}`,
             fontSize: 9,
-            color: cat2.color,
+            color: mhColor(cat2.color),
             lineHeight: 1.4,
           }}
         >
@@ -4958,9 +4958,11 @@ export const MetabolicHub: React.FC = () => {
               padding: '3px 7px',
               borderRadius: 20,
               background:
-                hematology.zone === 'unknown' ? 'rgba(var(--mh-text-rgb), 0.06)' : `${mhAlpha(hematology.color, '18')}`,
-              border: `1px solid ${mhAlpha(hematology.color, '33')}`,
-              color: hematology.zone === 'unknown' ? 'rgba(var(--mh-text-rgb), 0.55)' : hematology.color,
+                hematology.zone === 'unknown'
+                  ? 'rgba(var(--mh-text-rgb), 0.06)'
+                  : `${mhAlpha(mhColor(hematology.color), '18')}`,
+              border: `1px solid ${mhAlpha(mhColor(hematology.color), '33')}`,
+              color: hematology.zone === 'unknown' ? 'rgba(var(--mh-text-rgb), 0.55)' : mhColor(hematology.color),
               fontWeight: 800,
             }}
           >
@@ -6995,15 +6997,16 @@ export const MetabolicHub: React.FC = () => {
                     background:
                       hematology.zone === 'unknown'
                         ? 'rgba(var(--mh-text-rgb), 0.03)'
-                        : `${mhAlpha(hematology.color, '14')}`,
-                    border: `1px solid ${hematology.zone === 'unknown' ? 'rgba(var(--mh-text-rgb), 0.06)' : hematology.color + '33'}`,
+                        : `${mhAlpha(mhColor(hematology.color), '14')}`,
+                    border: `1px solid ${hematology.zone === 'unknown' ? 'rgba(var(--mh-text-rgb), 0.06)' : mhAlpha(mhColor(hematology.color), '33')}`,
                     textAlign: 'center',
                   }}
                 >
                   <div
                     style={{
                       fontSize: 10,
-                      color: hematology.zone === 'unknown' ? 'rgba(var(--mh-text-rgb), 0.55)' : hematology.color,
+                      color:
+                        hematology.zone === 'unknown' ? 'rgba(var(--mh-text-rgb), 0.55)' : mhColor(hematology.color),
                     }}
                   >
                     HCT {hematology.hct ?? '—'}% — {hematology.zoneLabel}
@@ -7012,7 +7015,7 @@ export const MetabolicHub: React.FC = () => {
                     style={{
                       fontSize: 22,
                       fontWeight: 900,
-                      color: hematology.zone === 'unknown' ? 'var(--mh-text, #fff)' : hematology.color,
+                      color: hematology.zone === 'unknown' ? 'var(--mh-text, #fff)' : mhColor(hematology.color),
                     }}
                   >
                     {hematology.hct ?? '—'}
@@ -7282,7 +7285,7 @@ export const MetabolicHub: React.FC = () => {
                   lineHeight: 1.4,
                 }}
               >
-                <b style={{ color: hematology.color }}>Рекомендации:</b>
+                <b style={{ color: mhColor(hematology.color) }}>Рекомендации:</b>
                 <br />
                 {hematology.recommendations.map((r, i) => (
                   <span key={i}>
@@ -7445,15 +7448,15 @@ export const MetabolicHub: React.FC = () => {
                         style={{
                           padding: 14,
                           borderRadius: 12,
-                          background: `${mhAlpha(ea.color, '14')}`,
-                          border: `1px solid ${mhAlpha(ea.color, '33')}`,
+                          background: `${mhAlpha(mhColor(ea.color), '14')}`,
+                          border: `1px solid ${mhAlpha(mhColor(ea.color), '33')}`,
                           textAlign: 'center',
                         }}
                       >
                         <div
                           style={{
                             fontSize: 10,
-                            color: ea.zone === 'unknown' ? 'rgba(var(--mh-text-rgb), 0.55)' : ea.color,
+                            color: ea.zone === 'unknown' ? 'rgba(var(--mh-text-rgb), 0.55)' : mhColor(ea.color),
                           }}
                         >
                           EA {ea.ea ?? '—'} ккал/кг FFM · {ea.zoneLabel}
@@ -7462,7 +7465,7 @@ export const MetabolicHub: React.FC = () => {
                           style={{
                             fontSize: 26,
                             fontWeight: 900,
-                            color: ea.ea != null ? ea.color : 'var(--mh-text, #fff)',
+                            color: ea.ea != null ? mhColor(ea.color) : 'var(--mh-text, #fff)',
                           }}
                         >
                           {ea.ea ?? '—'}
@@ -7483,7 +7486,7 @@ export const MetabolicHub: React.FC = () => {
                           lineHeight: 1.5,
                         }}
                       >
-                        <b style={{ color: ea.color }}>
+                        <b style={{ color: mhColor(ea.color) }}>
                           {ea.zone === 'low'
                             ? '🔴 LEA — риск RED-S'
                             : ea.zone === 'reduced'

@@ -44,7 +44,7 @@ import {
   type ProteinKidneySnapshot,
 } from '../../../engines/protein-kidney-tolerance.engine';
 import { MhBar, MhGrid, MhNum, MhSection, MhTile, MhToggle } from '../Shared/metabolic-hub.parts';
-import { mhAlpha } from '../Shared/metabolic-palette';
+import { mhAlpha, mhColor } from '../Shared/metabolic-palette';
 
 type OptionalNumKey =
   | 'bodyFatPct'
@@ -1138,7 +1138,7 @@ export const ProteinKidneyPanel: React.FC = () => {
     : result.status === 'above_benefit' && !result.toleranceVerified
       ? 'Выше пользы'
       : statusMeta.text;
-  const statusColor = result.extreme ? 'var(--mh-orange, #f97316)' : statusMeta.color;
+  const statusColor = result.extreme ? 'var(--mh-orange, #f97316)' : mhColor(statusMeta.color);
   const overToleranceG = Math.max(0, result.proteinGPerDay - result.capGPerDay);
   const overBenefitG = Math.max(0, result.proteinGPerDay - result.benefitCapGPerDay);
   const util = result.utilization;
@@ -1948,9 +1948,9 @@ export const ProteinKidneyPanel: React.FC = () => {
         icon="🧬"
         title="Усваивается ли белок"
         hint="Ответ по мочевине, креатинину/СКФ и белку мочи"
-        accent={util.color}
+        accent={mhColor(util.color)}
         right={
-          <Pep color={util.color}>
+          <Pep color={mhColor(util.color)}>
             {util.confidence === 'high'
               ? 'данных достаточно'
               : util.confidence === 'medium'
@@ -1963,18 +1963,20 @@ export const ProteinKidneyPanel: React.FC = () => {
           style={{
             padding: '10px 12px',
             borderRadius: 12,
-            background: `${mhAlpha(util.color, '12')}`,
-            border: `1px solid ${mhAlpha(util.color, '44')}`,
+            background: `${mhAlpha(mhColor(util.color), '12')}`,
+            border: `1px solid ${mhAlpha(mhColor(util.color), '44')}`,
           }}
         >
-          <div style={{ fontSize: 15, fontWeight: 900, color: util.color, lineHeight: 1.25 }}>{util.label}</div>
+          <div style={{ fontSize: 15, fontWeight: 900, color: mhColor(util.color), lineHeight: 1.25 }}>
+            {util.label}
+          </div>
           <div style={{ fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.78)', lineHeight: 1.5, marginTop: 4 }}>
             {util.detail}
           </div>
           {util.markers.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 8 }}>
               {util.markers.map((m) => (
-                <Pep key={m} color={util.color}>
+                <Pep key={m} color={mhColor(util.color)}>
                   {m}
                 </Pep>
               ))}
@@ -1992,11 +1994,17 @@ export const ProteinKidneyPanel: React.FC = () => {
         icon="🎯"
         title="Вердикт"
         hint="Два потолка: польза — плато дозы, переносимость — по анализам"
-        accent={result.color}
-        right={<Pep color={result.color}>{result.levelLabel}</Pep>}
+        accent={mhColor(result.color)}
+        right={<Pep color={mhColor(result.color)}>{result.levelLabel}</Pep>}
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 6 }}>
-          <MhTile label="Индекс" value={result.score} sub="из 100" color={result.color} accent={result.color} />
+          <MhTile
+            label="Индекс"
+            value={result.score}
+            sub="из 100"
+            color={mhColor(result.color)}
+            accent={mhColor(result.color)}
+          />
           <MhTile
             label="Польза"
             value={`${result.benefitCapGPerKg}`}
@@ -2179,9 +2187,9 @@ export const ProteinKidneyPanel: React.FC = () => {
         icon="📅"
         title="Когда пересдать анализы"
         hint="Дата уже посчитана — от неё зависит следующий шаг с белком"
-        accent={result.retest.color}
+        accent={mhColor(result.retest.color)}
         right={
-          <Pep color={result.retest.color}>
+          <Pep color={mhColor(result.retest.color)}>
             {result.retest.afterDays === 0 ? 'сейчас' : `через ${result.retest.afterDays} дн.`}
           </Pep>
         }
@@ -2194,13 +2202,13 @@ export const ProteinKidneyPanel: React.FC = () => {
             gap: 8,
             padding: '10px 12px',
             borderRadius: 12,
-            background: `${mhAlpha(result.retest.color, '10')}`,
-            border: `1px solid ${mhAlpha(result.retest.color, '38')}`,
+            background: `${mhAlpha(mhColor(result.retest.color), '10')}`,
+            border: `1px solid ${mhAlpha(mhColor(result.retest.color), '38')}`,
           }}
           role="status"
           aria-live="polite"
         >
-          <div style={{ fontSize: 20, fontWeight: 900, color: result.retest.color, letterSpacing: -0.3 }}>
+          <div style={{ fontSize: 20, fontWeight: 900, color: mhColor(result.retest.color), letterSpacing: -0.3 }}>
             {formatRuDate(result.retest.date)}
           </div>
           <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--mh-text, #fff)' }}>{result.retest.title}</div>
@@ -2210,7 +2218,7 @@ export const ProteinKidneyPanel: React.FC = () => {
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 7 }}>
           {result.retest.items.map((it) => (
-            <Pep key={it} color={result.retest.color}>
+            <Pep key={it} color={mhColor(result.retest.color)}>
               {it}
             </Pep>
           ))}
@@ -2275,8 +2283,8 @@ export const ProteinKidneyPanel: React.FC = () => {
               <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--mh-text, #fff)' }}>{s.label}</div>
               <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.5)' }}>{s.value}</div>
             </div>
-            <MhBar v={s.points} max={s.max} color={s.color} />
-            <span style={{ fontSize: 9, fontWeight: 800, color: s.color, minWidth: 34, textAlign: 'right' }}>
+            <MhBar v={s.points} max={s.max} color={mhColor(s.color)} />
+            <span style={{ fontSize: 9, fontWeight: 800, color: mhColor(s.color), minWidth: 34, textAlign: 'right' }}>
               {s.points}/{s.max}
             </span>
           </div>

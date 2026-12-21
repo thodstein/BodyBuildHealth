@@ -6,8 +6,9 @@
 import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { bbCardChrome, bbCardTitle, bbIconTile } from '../TrainingScreen_parts/training-ui';
+import { mhAlpha } from '../Shared/metabolic-palette';
 
-const ACCENT = 'var(--accent, #00e68a)';
+const ACCENT = 'var(--mh-accent, var(--accent, #00e68a))';
 
 /** Portal-обёртка для overlay — рендерит в document.body, обходит containing-block bug
  *  (предок с backdrop-filter/transform ломает position:fixed). Поддерживает Escape и a11y dialog. */
@@ -38,7 +39,7 @@ const overlay: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  background: 'rgba(0,0,0,0.85)',
+  background: 'var(--mh-overlay-bg, rgba(0, 0, 0, 0.85))',
   paddingBottom: 'env(safe-area-inset-bottom, 0px)',
 };
 const sheet = (maxW = 360): React.CSSProperties => ({
@@ -46,12 +47,15 @@ const sheet = (maxW = 360): React.CSSProperties => ({
   maxWidth: maxW,
   maxHeight: '78vh',
   borderRadius: 16,
-  background: 'var(--card-bg, #18181b)',
-  color: 'var(--text, #fff)',
-  border: '1px solid var(--border, rgba(255,255,255,0.1))',
+  background: 'var(--mh-popup, var(--card-bg, #18181b))',
+  color: 'var(--mh-text, var(--text, #fff))',
+  border: '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.1)',
   overflow: 'hidden',
 });
-const topBar: React.CSSProperties = { height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' };
+const topBar: React.CSSProperties = {
+  height: 3,
+  background: 'linear-gradient(90deg, var(--mh-accent, #00e68a), var(--mh-accent-deep, #00c853))',
+};
 const sheetBody: React.CSSProperties = { padding: '14px 16px', maxHeight: 'calc(78vh - 3px)', overflowY: 'auto' };
 const titleStyle: React.CSSProperties = { fontSize: 14, fontWeight: 700, color: ACCENT, marginBottom: 10 };
 
@@ -64,9 +68,13 @@ export const cardBtnStyle = (active: boolean): React.CSSProperties => ({
   fontWeight: 700,
   textAlign: 'left' as const,
   boxSizing: 'border-box' as const,
-  background: active ? 'rgba(0,230,138,0.10)' : 'rgba(255,255,255,0.03)',
-  border: active ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.06)',
-  color: active ? ACCENT : '#fff',
+  background: active
+    ? 'rgba(var(--mh-accent-rgb, 0, 230, 138), 0.10)'
+    : 'rgba(var(--mh-text-rgb, 255, 255, 255), 0.03)',
+  border: active
+    ? '1px solid rgba(var(--mh-accent-rgb, 0, 230, 138), 0.35)'
+    : '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.06)',
+  color: active ? ACCENT : 'var(--mh-text, #fff)',
   minWidth: 0,
   maxWidth: '100%',
   overflow: 'hidden',
@@ -112,7 +120,7 @@ export const PopupNumber: React.FC<{
         <div
           style={{
             fontSize: 11,
-            color: '#fff',
+            color: 'var(--mh-text, #fff)',
             fontWeight: 600,
             marginBottom: 2,
             overflowWrap: 'anywhere',
@@ -122,7 +130,12 @@ export const PopupNumber: React.FC<{
           {label}
         </div>
         <div
-          style={{ fontSize: 14, color: filled ? ACCENT : '#fff', overflowWrap: 'anywhere', wordBreak: 'break-word' }}
+          style={{
+            fontSize: 14,
+            color: filled ? ACCENT : 'var(--mh-text, #fff)',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
+          }}
         >
           {display}
         </div>
@@ -133,7 +146,11 @@ export const PopupNumber: React.FC<{
             <div style={topBar} />
             <div style={sheetBody}>
               <div style={titleStyle}>{label}</div>
-              {hint && <div style={{ fontSize: 10, color: '#fff', marginBottom: 8, lineHeight: 1.4 }}>{hint}</div>}
+              {hint && (
+                <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)', marginBottom: 8, lineHeight: 1.4 }}>
+                  {hint}
+                </div>
+              )}
               <input
                 type="number"
                 value={edit}
@@ -146,9 +163,9 @@ export const PopupNumber: React.FC<{
                   width: '100%',
                   padding: '12px',
                   borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  background: 'rgba(0,0,0,0.3)',
-                  color: '#fff',
+                  border: '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.1)',
+                  background: 'var(--mh-input-bg, rgba(0, 0, 0, 0.3))',
+                  color: 'var(--mh-text, #fff)',
                   fontSize: 16,
                   boxSizing: 'border-box',
                   textAlign: 'center',
@@ -162,9 +179,9 @@ export const PopupNumber: React.FC<{
                     flex: 1,
                     padding: '10px',
                     borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.1)',
+                    border: '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.1)',
                     background: 'transparent',
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                     fontWeight: 700,
                     fontSize: 12,
                     cursor: 'pointer',
@@ -192,8 +209,8 @@ export const PopupNumber: React.FC<{
                     borderRadius: 8,
                     border: 'none',
                     cursor: 'pointer',
-                    background: 'linear-gradient(135deg,#00e68a,#00c853)',
-                    color: '#000',
+                    background: 'linear-gradient(135deg, var(--mh-accent, #00e68a), var(--mh-accent-deep, #00c853))',
+                    color: 'var(--mh-on-accent, #000)',
                     fontWeight: 700,
                     fontSize: 12,
                   }}
@@ -224,7 +241,7 @@ export const PopupSelect: React.FC<{
         <div
           style={{
             fontSize: 11,
-            color: '#fff',
+            color: 'var(--mh-text, #fff)',
             fontWeight: 600,
             marginBottom: 2,
             overflowWrap: 'anywhere',
@@ -234,7 +251,12 @@ export const PopupSelect: React.FC<{
           {label}
         </div>
         <div
-          style={{ fontSize: 12, color: value ? ACCENT : '#fff', overflowWrap: 'anywhere', wordBreak: 'break-word' }}
+          style={{
+            fontSize: 12,
+            color: value ? ACCENT : 'var(--mh-text, #fff)',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
+          }}
         >
           {sel ? sel.label : 'Выбрать…'}
         </div>
@@ -245,7 +267,11 @@ export const PopupSelect: React.FC<{
             <div style={topBar} />
             <div style={sheetBody}>
               <div style={titleStyle}>{label}</div>
-              {hint && <div style={{ fontSize: 10, color: '#fff', marginBottom: 8, lineHeight: 1.4 }}>{hint}</div>}
+              {hint && (
+                <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)', marginBottom: 8, lineHeight: 1.4 }}>
+                  {hint}
+                </div>
+              )}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {options.map((o) => (
                   <button
@@ -263,9 +289,15 @@ export const PopupSelect: React.FC<{
                       textAlign: 'left',
                       fontSize: 11,
                       fontWeight: value === o.id ? 700 : 400,
-                      background: value === o.id ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
-                      border: value === o.id ? '1px solid rgba(0,230,138,0.3)' : '1px solid rgba(255,255,255,0.06)',
-                      color: value === o.id ? ACCENT : '#fff',
+                      background:
+                        value === o.id
+                          ? 'rgba(var(--mh-accent-rgb, 0, 230, 138), 0.12)'
+                          : 'rgba(var(--mh-text-rgb, 255, 255, 255), 0.03)',
+                      border:
+                        value === o.id
+                          ? '1px solid rgba(var(--mh-accent-rgb, 0, 230, 138), 0.3)'
+                          : '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.06)',
+                      color: value === o.id ? ACCENT : 'var(--mh-text, #fff)',
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -273,7 +305,9 @@ export const PopupSelect: React.FC<{
                       {value === o.id && <span style={{ fontSize: 10 }}>✓</span>}
                     </div>
                     {o.desc && (
-                      <div style={{ fontSize: 9, color: '#fff', marginTop: 2, lineHeight: 1.4 }}>{o.desc}</div>
+                      <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)', marginTop: 2, lineHeight: 1.4 }}>
+                        {o.desc}
+                      </div>
                     )}
                   </button>
                 ))}
@@ -285,9 +319,9 @@ export const PopupSelect: React.FC<{
                   marginTop: 12,
                   padding: '10px',
                   borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  border: '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.1)',
                   background: 'transparent',
-                  color: '#fff',
+                  color: 'var(--mh-text, #fff)',
                   fontWeight: 700,
                   fontSize: 12,
                   cursor: 'pointer',
@@ -326,7 +360,7 @@ export const PopupSelectSmart: React.FC<{
         <div
           style={{
             fontSize: 11,
-            color: '#fff',
+            color: 'var(--mh-text, #fff)',
             fontWeight: 600,
             marginBottom: 2,
             overflowWrap: 'anywhere',
@@ -335,11 +369,16 @@ export const PopupSelectSmart: React.FC<{
         >
           {label}
           {isSuggested && value && suggestedIds!.has(value) && (
-            <span style={{ color: '#f59e0b', marginLeft: 4 }}>★</span>
+            <span style={{ color: 'var(--mh-warning, #f59e0b)', marginLeft: 4 }}>★</span>
           )}
         </div>
         <div
-          style={{ fontSize: 12, color: value ? ACCENT : '#fff', overflowWrap: 'anywhere', wordBreak: 'break-word' }}
+          style={{
+            fontSize: 12,
+            color: value ? ACCENT : 'var(--mh-text, #fff)',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
+          }}
         >
           {sel ? sel.label : 'Выбрать…'}
         </div>
@@ -350,17 +389,21 @@ export const PopupSelectSmart: React.FC<{
             <div style={topBar} />
             <div style={sheetBody}>
               <div style={titleStyle}>{label}</div>
-              {hint && <div style={{ fontSize: 10, color: '#fff', marginBottom: 8, lineHeight: 1.4 }}>{hint}</div>}
+              {hint && (
+                <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)', marginBottom: 8, lineHeight: 1.4 }}>
+                  {hint}
+                </div>
+              )}
               {isSuggested && suggestionReason && (
                 <div
                   style={{
                     fontSize: 10,
-                    color: '#f59e0b',
+                    color: 'var(--mh-warning, #f59e0b)',
                     marginBottom: 8,
                     padding: '6px 10px',
                     borderRadius: 8,
-                    background: 'rgba(245,158,11,0.06)',
-                    border: '1px solid rgba(245,158,11,0.15)',
+                    background: 'rgba(var(--mh-warning-rgb, 245, 158, 11), 0.06)',
+                    border: '1px solid rgba(var(--mh-warning-rgb, 245, 158, 11), 0.15)',
                     lineHeight: 1.4,
                   }}
                 >
@@ -388,16 +431,16 @@ export const PopupSelectSmart: React.FC<{
                         fontSize: 11,
                         fontWeight: isSelected ? 700 : isSug ? 600 : 400,
                         background: isSelected
-                          ? 'rgba(0,230,138,0.12)'
+                          ? 'rgba(var(--mh-accent-rgb, 0, 230, 138), 0.12)'
                           : isSug
-                            ? 'rgba(245,158,11,0.06)'
-                            : 'rgba(255,255,255,0.03)',
+                            ? 'rgba(var(--mh-warning-rgb, 245, 158, 11), 0.06)'
+                            : 'rgba(var(--mh-text-rgb, 255, 255, 255), 0.03)',
                         border: isSelected
-                          ? '1px solid rgba(0,230,138,0.3)'
+                          ? '1px solid rgba(var(--mh-accent-rgb, 0, 230, 138), 0.3)'
                           : isSug
-                            ? '1px solid rgba(245,158,11,0.25)'
-                            : '1px solid rgba(255,255,255,0.06)',
-                        color: isSelected ? ACCENT : isSug ? '#f59e0b' : '#fff',
+                            ? '1px solid rgba(var(--mh-warning-rgb, 245, 158, 11), 0.25)'
+                            : '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.06)',
+                        color: isSelected ? ACCENT : isSug ? 'var(--mh-warning, #f59e0b)' : 'var(--mh-text, #fff)',
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -408,7 +451,9 @@ export const PopupSelectSmart: React.FC<{
                         {isSelected && <span style={{ fontSize: 10 }}>✓</span>}
                       </div>
                       {o.desc && (
-                        <div style={{ fontSize: 10, color: '#fff', marginTop: 2, lineHeight: 1.4 }}>{o.desc}</div>
+                        <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)', marginTop: 2, lineHeight: 1.4 }}>
+                          {o.desc}
+                        </div>
                       )}
                     </button>
                   );
@@ -421,9 +466,9 @@ export const PopupSelectSmart: React.FC<{
                   marginTop: 12,
                   padding: '10px',
                   borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  border: '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.1)',
                   background: 'transparent',
-                  color: '#fff',
+                  color: 'var(--mh-text, #fff)',
                   fontWeight: 700,
                   fontSize: 12,
                   cursor: 'pointer',
@@ -465,9 +510,9 @@ export const PopupText: React.FC<{
                 cursor: 'pointer',
                 fontSize: 10,
                 fontWeight: 700,
-                border: '1px solid rgba(255,255,255,0.1)',
-                background: 'rgba(255,255,255,0.04)',
-                color: '#fff',
+                border: '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.1)',
+                background: 'rgba(var(--mh-text-rgb, 255, 255, 255), 0.04)',
+                color: 'var(--mh-text, #fff)',
               }
             : cardBtnStyle(!!value)
         }
@@ -479,7 +524,7 @@ export const PopupText: React.FC<{
             <div
               style={{
                 fontSize: 11,
-                color: '#fff',
+                color: 'var(--mh-text, #fff)',
                 fontWeight: 600,
                 marginBottom: 2,
                 overflowWrap: 'anywhere',
@@ -491,7 +536,7 @@ export const PopupText: React.FC<{
             <div
               style={{
                 fontSize: 12,
-                color: value ? ACCENT : '#fff',
+                color: value ? ACCENT : 'var(--mh-text, #fff)',
                 overflowWrap: 'anywhere',
                 wordBreak: 'break-word',
               }}
@@ -507,7 +552,11 @@ export const PopupText: React.FC<{
             <div style={topBar} />
             <div style={sheetBody}>
               <div style={titleStyle}>{label}</div>
-              {hint && <div style={{ fontSize: 10, color: '#fff', marginBottom: 8, lineHeight: 1.4 }}>{hint}</div>}
+              {hint && (
+                <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)', marginBottom: 8, lineHeight: 1.4 }}>
+                  {hint}
+                </div>
+              )}
               <input
                 type="text"
                 value={edit}
@@ -518,9 +567,9 @@ export const PopupText: React.FC<{
                   width: '100%',
                   padding: '12px',
                   borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  background: 'rgba(0,0,0,0.3)',
-                  color: '#fff',
+                  border: '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.1)',
+                  background: 'var(--mh-input-bg, rgba(0, 0, 0, 0.3))',
+                  color: 'var(--mh-text, #fff)',
                   fontSize: 16,
                   boxSizing: 'border-box',
                   textAlign: 'center',
@@ -534,9 +583,9 @@ export const PopupText: React.FC<{
                     flex: 1,
                     padding: '10px',
                     borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.1)',
+                    border: '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.1)',
                     background: 'transparent',
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                     fontWeight: 700,
                     fontSize: 12,
                     cursor: 'pointer',
@@ -555,8 +604,8 @@ export const PopupText: React.FC<{
                     borderRadius: 8,
                     border: 'none',
                     cursor: 'pointer',
-                    background: 'linear-gradient(135deg,#00e68a,#00c853)',
-                    color: '#000',
+                    background: 'linear-gradient(135deg, var(--mh-accent, #00e68a), var(--mh-accent-deep, #00c853))',
+                    color: 'var(--mh-on-accent, #000)',
                     fontWeight: 700,
                     fontSize: 12,
                   }}
@@ -645,7 +694,7 @@ export const ExpandableCard: React.FC<{
       <div
         style={{
           fontSize: 11,
-          color: '#fff',
+          color: 'var(--mh-text, #fff)',
           lineHeight: 1.5,
           marginTop: 6,
           overflow: 'hidden',
@@ -658,11 +707,11 @@ export const ExpandableCard: React.FC<{
         <div
           style={{
             fontSize: 11,
-            color: '#fff',
+            color: 'var(--mh-text, #fff)',
             lineHeight: 1.55,
             marginTop: 8,
             paddingTop: 8,
-            borderTop: '1px solid rgba(255,255,255,0.06)',
+            borderTop: '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.06)',
             overflow: 'hidden',
             wordBreak: 'break-word',
           }}
@@ -716,8 +765,10 @@ export const SaveButton: React.FC<{
         borderRadius: 10,
         border: 'none',
         cursor: disabled ? 'not-allowed' : 'pointer',
-        background: saved ? 'linear-gradient(135deg,#22c55e,#16a34a)' : 'linear-gradient(135deg,#00e68a,#00c853)',
-        color: '#000',
+        background: saved
+          ? 'linear-gradient(135deg, var(--mh-success, #22c55e), var(--mh-success-deep, #16a34a))'
+          : 'linear-gradient(135deg, var(--mh-accent, #00e68a), var(--mh-accent-deep, #00c853))',
+        color: 'var(--mh-on-accent, #000)',
         fontWeight: 800,
         fontSize: 12,
         opacity: disabled ? 0.4 : 1,
@@ -742,9 +793,9 @@ export const CalcSection: React.FC<{
   <div
     className="pl-calcsection"
     style={{
-      background: 'rgba(24,24,27,0.35)',
+      background: 'rgba(var(--mh-card-rgb, 24, 24, 27), 0.35)',
       borderRadius: 14,
-      border: `1px solid ${accent}18`,
+      border: `1px solid ${mhAlpha(accent, '18')}`,
       overflow: 'hidden',
       marginBottom: 10,
     }}
@@ -760,7 +811,9 @@ export const CalcSection: React.FC<{
       <span style={{ fontSize: 16 }}>{icon}</span>
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: 12, fontWeight: 800, color: accent }}>{title}</div>
-        {desc && <div style={{ fontSize: 10, color: '#fff', marginTop: 1, lineHeight: 1.3 }}>{desc}</div>}
+        {desc && (
+          <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)', marginTop: 1, lineHeight: 1.3 }}>{desc}</div>
+        )}
       </div>
     </div>
     <div
@@ -794,9 +847,13 @@ export const PopupToggle: React.FC<{
       padding: '10px 12px',
       borderRadius: 10,
       cursor: 'pointer',
-      background: value ? 'rgba(0,230,138,0.10)' : 'rgba(255,255,255,0.03)',
-      border: value ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.06)',
-      color: value ? ACCENT : '#fff',
+      background: value
+        ? 'rgba(var(--mh-accent-rgb, 0, 230, 138), 0.10)'
+        : 'rgba(var(--mh-text-rgb, 255, 255, 255), 0.03)',
+      border: value
+        ? '1px solid rgba(var(--mh-accent-rgb, 0, 230, 138), 0.35)'
+        : '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.06)',
+      color: value ? ACCENT : 'var(--mh-text, #fff)',
       fontSize: 11,
       fontWeight: 700,
       width: '100%',
@@ -813,8 +870,8 @@ export const PopupToggle: React.FC<{
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: value ? ACCENT : 'rgba(255,255,255,0.1)',
-        color: value ? '#000' : 'rgba(255,255,255,0.3)',
+        background: value ? ACCENT : 'rgba(var(--mh-text-rgb, 255, 255, 255), 0.1)',
+        color: value ? 'var(--mh-on-accent, #000)' : 'rgba(var(--mh-text-rgb, 255, 255, 255), 0.3)',
         fontSize: 9,
         fontWeight: 800,
         transition: 'all 0.15s',
@@ -838,8 +895,8 @@ export const CalcResult: React.FC<{
       padding: '14px 16px',
       borderRadius: 12,
       textAlign: 'center',
-      background: `${accent}0d`,
-      border: `1px solid ${accent}22`,
+      background: `${mhAlpha(accent, '0d')}`,
+      border: `1px solid ${mhAlpha(accent, '22')}`,
       marginBottom: 10,
     }}
   >
@@ -847,7 +904,7 @@ export const CalcResult: React.FC<{
       style={{
         fontSize: 10,
         fontWeight: 700,
-        color: '#fff',
+        color: 'var(--mh-text, #fff)',
         textTransform: 'uppercase',
         letterSpacing: 0.5,
         marginBottom: 4,
@@ -856,7 +913,7 @@ export const CalcResult: React.FC<{
       {label}
     </div>
     <div style={{ fontSize: 22, fontWeight: 800, color: accent }}>{value}</div>
-    {hint && <div style={{ fontSize: 10, color: '#fff', marginTop: 2, lineHeight: 1.3 }}>{hint}</div>}
+    {hint && <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)', marginTop: 2, lineHeight: 1.3 }}>{hint}</div>}
   </div>
 );
 
@@ -915,12 +972,12 @@ export const PopupExerciseList: React.FC<{
           borderRadius: 14,
           cursor: 'pointer',
           textAlign: 'left',
-          background: 'rgba(255,255,255,0.04)',
-          border: `1px solid ${accent}33`,
+          background: 'rgba(var(--mh-text-rgb, 255, 255, 255), 0.04)',
+          border: `1px solid ${mhAlpha(accent, '33')}`,
           borderLeft: `3px solid ${accent}`,
-          color: '#fff',
+          color: 'var(--mh-text, #fff)',
           transition: 'all 0.15s',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
+          boxShadow: '0 1px 2px rgba(var(--mh-black-rgb, 0, 0, 0), 0.2)',
         }}
         onMouseDown={(e) => {
           (e.currentTarget as HTMLElement).style.transform = 'scale(0.98)';
@@ -935,7 +992,13 @@ export const PopupExerciseList: React.FC<{
         <span style={{ fontSize: 18, flexShrink: 0 }}>⭐</span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div
-            style={{ fontSize: 10, color: '#fff', marginBottom: 2, textTransform: 'uppercase', letterSpacing: '0.3px' }}
+            style={{
+              fontSize: 10,
+              color: 'var(--mh-text, #fff)',
+              marginBottom: 2,
+              textTransform: 'uppercase',
+              letterSpacing: '0.3px',
+            }}
           >
             {label}
           </div>
@@ -943,7 +1006,7 @@ export const PopupExerciseList: React.FC<{
             style={{
               fontSize: 14,
               fontWeight: 700,
-              color: isFilled ? accent : 'rgba(255,255,255,0.35)',
+              color: isFilled ? accent : 'rgba(var(--mh-text-rgb, 255, 255, 255), 0.35)',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
@@ -958,7 +1021,7 @@ export const PopupExerciseList: React.FC<{
             height: 8,
             borderRadius: '50%',
             flexShrink: 0,
-            background: isFilled ? accent : 'rgba(255,255,255,0.15)',
+            background: isFilled ? accent : 'rgba(var(--mh-text-rgb, 255, 255, 255), 0.15)',
           }}
         />
       </button>
@@ -970,7 +1033,9 @@ export const PopupExerciseList: React.FC<{
               <div style={titleStyle}>{label}</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10, minHeight: 4 }}>
                 {ids.length === 0 && (
-                  <div style={{ fontSize: 10, color: '#fff' }}>Список пуст — добавьте упражнения ниже</div>
+                  <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)' }}>
+                    Список пуст — добавьте упражнения ниже
+                  </div>
                 )}
                 {ids.map((id) => (
                   <span
@@ -981,8 +1046,8 @@ export const PopupExerciseList: React.FC<{
                       gap: 6,
                       padding: '5px 8px',
                       borderRadius: 8,
-                      background: `${accent}1f`,
-                      border: `1px solid ${accent}4d`,
+                      background: `${mhAlpha(accent, '1f')}`,
+                      border: `1px solid ${mhAlpha(accent, '4d')}`,
                       fontSize: 11,
                       color: accent,
                       fontWeight: 600,
@@ -1016,9 +1081,9 @@ export const PopupExerciseList: React.FC<{
                   width: '100%',
                   padding: '12px',
                   borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  background: 'rgba(0,0,0,0.3)',
-                  color: '#fff',
+                  border: '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.1)',
+                  background: 'var(--mh-input-bg, rgba(0, 0, 0, 0.3))',
+                  color: 'var(--mh-text, #fff)',
                   fontSize: 14,
                   boxSizing: 'border-box',
                   marginBottom: 10,
@@ -1040,17 +1105,19 @@ export const PopupExerciseList: React.FC<{
                       textAlign: 'left',
                       fontSize: 11,
                       fontWeight: 600,
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid rgba(255,255,255,0.06)',
-                      color: '#fff',
+                      background: 'rgba(var(--mh-text-rgb, 255, 255, 255), 0.03)',
+                      border: '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.06)',
+                      color: 'var(--mh-text, #fff)',
                     }}
                   >
                     <span>{e.name}</span>
-                    <span style={{ fontSize: 10, color: '#fff' }}>+ добавить</span>
+                    <span style={{ fontSize: 10, color: 'var(--mh-text, #fff)' }}>+ добавить</span>
                   </button>
                 ))}
                 {results.length === 0 && q.trim() && (
-                  <div style={{ fontSize: 10, color: '#fff', textAlign: 'center' }}>Ничего не найдено</div>
+                  <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)', textAlign: 'center' }}>
+                    Ничего не найдено
+                  </div>
                 )}
               </div>
               <button
@@ -1060,9 +1127,9 @@ export const PopupExerciseList: React.FC<{
                   marginTop: 12,
                   padding: '10px',
                   borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  border: '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.1)',
                   background: 'transparent',
-                  color: '#fff',
+                  color: 'var(--mh-text, #fff)',
                   fontWeight: 700,
                   fontSize: 12,
                   cursor: 'pointer',
@@ -1111,7 +1178,7 @@ export const PopupMultiSelect: React.FC<{
         <div
           style={{
             fontSize: 11,
-            color: '#fff',
+            color: 'var(--mh-text, #fff)',
             fontWeight: 600,
             marginBottom: 2,
             overflowWrap: 'anywhere',
@@ -1123,7 +1190,7 @@ export const PopupMultiSelect: React.FC<{
         <div
           style={{
             fontSize: 12,
-            color: !allSelected ? ACCENT : '#fff',
+            color: !allSelected ? ACCENT : 'var(--mh-text, #fff)',
             overflowWrap: 'anywhere',
             wordBreak: 'break-word',
           }}
@@ -1137,7 +1204,11 @@ export const PopupMultiSelect: React.FC<{
             <div style={topBar} />
             <div style={sheetBody}>
               <div style={titleStyle}>{label}</div>
-              {hint && <div style={{ fontSize: 10, color: '#fff', marginBottom: 8, lineHeight: 1.4 }}>{hint}</div>}
+              {hint && (
+                <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)', marginBottom: 8, lineHeight: 1.4 }}>
+                  {hint}
+                </div>
+              )}
               <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
                 <button
                   onClick={() => setAll(true)}
@@ -1148,8 +1219,10 @@ export const PopupMultiSelect: React.FC<{
                     cursor: 'pointer',
                     fontSize: 11,
                     fontWeight: 700,
-                    border: '1px solid rgba(0,230,138,0.3)',
-                    background: allSelected ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.03)',
+                    border: '1px solid rgba(var(--mh-accent-rgb, 0, 230, 138), 0.3)',
+                    background: allSelected
+                      ? 'rgba(var(--mh-accent-rgb, 0, 230, 138), 0.14)'
+                      : 'rgba(var(--mh-text-rgb, 255, 255, 255), 0.03)',
                     color: ACCENT,
                   }}
                 >
@@ -1164,9 +1237,9 @@ export const PopupMultiSelect: React.FC<{
                     cursor: 'pointer',
                     fontSize: 11,
                     fontWeight: 700,
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    background: 'rgba(255,255,255,0.03)',
-                    color: '#fff',
+                    border: '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.1)',
+                    background: 'rgba(var(--mh-text-rgb, 255, 255, 255), 0.03)',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   Сброс
@@ -1188,15 +1261,21 @@ export const PopupMultiSelect: React.FC<{
                         textAlign: 'left',
                         fontSize: 11,
                         fontWeight: isSel ? 700 : 400,
-                        background: isSel ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
-                        border: isSel ? '1px solid rgba(0,230,138,0.3)' : '1px solid rgba(255,255,255,0.06)',
-                        color: isSel ? ACCENT : '#fff',
+                        background: isSel
+                          ? 'rgba(var(--mh-accent-rgb, 0, 230, 138), 0.12)'
+                          : 'rgba(var(--mh-text-rgb, 255, 255, 255), 0.03)',
+                        border: isSel
+                          ? '1px solid rgba(var(--mh-accent-rgb, 0, 230, 138), 0.3)'
+                          : '1px solid rgba(var(--mh-text-rgb, 255, 255, 255), 0.06)',
+                        color: isSel ? ACCENT : 'var(--mh-text, #fff)',
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span>{o.label}</span>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          {o.count != null && <span style={{ fontSize: 9, color: '#fff' }}>{o.count}</span>}
+                          {o.count != null && (
+                            <span style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>{o.count}</span>
+                          )}
                           {isSel && (
                             <span
                               style={{
@@ -1207,7 +1286,7 @@ export const PopupMultiSelect: React.FC<{
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 background: ACCENT,
-                                color: '#000',
+                                color: 'var(--mh-on-accent, #000)',
                                 fontSize: 9,
                                 fontWeight: 800,
                               }}
@@ -1230,8 +1309,8 @@ export const PopupMultiSelect: React.FC<{
                   borderRadius: 8,
                   border: 'none',
                   cursor: 'pointer',
-                  background: 'linear-gradient(135deg,#00e68a,#00c853)',
-                  color: '#000',
+                  background: 'linear-gradient(135deg, var(--mh-accent, #00e68a), var(--mh-accent-deep, #00c853))',
+                  color: 'var(--mh-on-accent, #000)',
                   fontWeight: 700,
                   fontSize: 12,
                 }}

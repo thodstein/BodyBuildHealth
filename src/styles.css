@@ -7466,11 +7466,15 @@ html:not([data-theme='light']):not([data-apk-theme='light']) textarea::placehold
   --mh-text: #ffffff;
   --mh-on-accent: #000000;
   --mh-popup: #18181b;
+  --mh-overlay-bg: rgba(0, 0, 0, 0.85);
+  --mh-input-bg: rgba(0, 0, 0, 0.3);
 
   /* Семантические акценты */
   --mh-accent: #00e68a;
+  --mh-accent-deep: #00c853;
   --mh-success: #22c55e;
   --mh-success-bright: #4ade80;
+  --mh-success-deep: #16a34a;
   --mh-warning: #f59e0b;
   --mh-warning-bright: #fbbf24;
   --mh-yellow: #eab308;
@@ -7518,4 +7522,96 @@ html:not([data-theme='light']):not([data-apk-theme='light']) textarea::placehold
   --mh-lime-rgb: 132, 204, 22;
   --mh-teal-rgb: 20, 184, 166;
   --mh-slate-rgb: 148, 163, 184;
+}
+
+/* ═══ METABOLIC HUB / PROTEIN KIDNEY — LIGHT PALETTE ══════════════════════
+   Светлая тема (web `[data-theme='light']`, APK `[data-apk-theme='light']`):
+   семантические акценты затемнены до контраста ≥4.5:1 на белом/светлом фоне,
+   поверхности и текст переключаются на светлые. Тёмная тема и AMOLED берут
+   значения из блока выше без изменений. */
+html[data-theme='light'] .nut-metabolic,
+html[data-apk-theme='light'] .nut-metabolic,
+html[data-theme='light'] .pk-panel,
+html[data-apk-theme='light'] .pk-panel,
+html[data-theme='light'] .mh-popupoverlay,
+html[data-apk-theme='light'] .mh-popupoverlay,
+html[data-theme='light'] .pl-popupoverlay,
+html[data-apk-theme='light'] .pl-popupoverlay {
+  --mh-text: #1d1d1f;
+  --mh-on-accent: #ffffff;
+  --mh-popup: #ffffff;
+  --mh-overlay-bg: rgba(0, 0, 0, 0.45);
+  --mh-input-bg: rgba(0, 0, 0, 0.05);
+
+  --mh-accent: #006b45;
+  --mh-accent-deep: #005a3a;
+  --mh-success: #15803d;
+  --mh-success-bright: #166534;
+  --mh-success-deep: #14532d;
+  --mh-warning: #b45309;
+  --mh-warning-bright: #92400e;
+  --mh-yellow: #a16207;
+  --mh-yellow-bright: #854d0e;
+  --mh-danger: #b42318;
+  --mh-danger-bright: #991b1b;
+  --mh-danger-deep: #7f1d1d;
+  --mh-info: #1d4ed8;
+  --mh-info-strong: #1e40af;
+  --mh-sky: #0369a1;
+  --mh-sky-light: #075985;
+  --mh-blue-light: #1e3a8a;
+  --mh-violet: #6d28d9;
+  --mh-violet-strong: #4c1d95;
+  --mh-cyan: #0e7490;
+  --mh-teal: #0f766e;
+  --mh-orange: #c2410c;
+  --mh-orange-light: #9a3412;
+  --mh-amber-deep: #78350f;
+  --mh-rose: #be123c;
+  --mh-pink: #be185d;
+  --mh-pink-light: #831843;
+  --mh-lime: #4d7c0f;
+  --mh-slate: #475569;
+  --mh-slate-light: #1e293b;
+
+  --mh-text-rgb: 29, 29, 31;
+  --mh-black-rgb: 0, 0, 0;
+  --mh-card-rgb: 255, 255, 255;
+  --mh-sticky-rgb: 245, 245, 247;
+  --mh-accent-rgb: 0, 107, 69;
+  --mh-success-rgb: 21, 128, 61;
+  --mh-warning-rgb: 180, 83, 9;
+  --mh-danger-rgb: 180, 35, 24;
+  --mh-info-rgb: 29, 78, 216;
+  --mh-orange-rgb: 194, 65, 12;
+  --mh-cyan-rgb: 14, 116, 144;
+  --mh-violet-rgb: 109, 40, 217;
+  --mh-violet-strong-rgb: 76, 29, 149;
+  --mh-yellow-rgb: 161, 98, 7;
+  --mh-sky-rgb: 3, 105, 161;
+  --mh-sky-alt-rgb: 3, 105, 161;
+  --mh-rose-rgb: 190, 18, 60;
+  --mh-lime-rgb: 77, 124, 15;
+  --mh-teal-rgb: 15, 118, 110;
+  --mh-slate-rgb: 71, 85, 105;
+}
+
+/* Светлая тема: приглушённый текст, заданный как rgba(var(--mh-text-rgb), α),
+   в светлой палитре становится тёмно-серым с контрастом ≥4.5:1 на белом
+   (α-константы из тёмной темы на белом давали бы слишком бледный серый). */
+html[data-theme='light'] .nut-metabolic [style*='color: rgba(var(--mh-text-rgb)'],
+html[data-apk-theme='light'] .nut-metabolic [style*='color: rgba(var(--mh-text-rgb)'],
+html[data-theme='light'] .pk-panel [style*='color: rgba(var(--mh-text-rgb)'],
+html[data-apk-theme='light'] .pk-panel [style*='color: rgba(var(--mh-text-rgb)'],
+html[data-theme='light'] .mh-popupoverlay [style*='color: rgba(var(--mh-text-rgb)'],
+html[data-apk-theme='light'] .mh-popupoverlay [style*='color: rgba(var(--mh-text-rgb)'],
+html[data-theme='light'] .pl-popupoverlay [style*='color: rgba(var(--mh-text-rgb)'],
+html[data-apk-theme='light'] .pl-popupoverlay [style*='color: rgba(var(--mh-text-rgb)'] {
+  color: rgba(29, 29, 31, 0.72) !important;
+}
+html[data-theme='light'] .nut-metabolic [style*='fill: rgba(var(--mh-text-rgb)'],
+html[data-apk-theme='light'] .nut-metabolic [style*='fill: rgba(var(--mh-text-rgb)'],
+html[data-theme='light'] .pk-panel [style*='fill: rgba(var(--mh-text-rgb)'],
+html[data-apk-theme='light'] .pk-panel [style*='fill: rgba(var(--mh-text-rgb)'] {
+  fill: rgba(29, 29, 31, 0.65) !important;
 }

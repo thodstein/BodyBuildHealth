@@ -232,7 +232,7 @@ const MhOverlay: React.FC<{ onClose: () => void; children: React.ReactNode }> = 
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(var(--mh-black-rgb), 0.85)',
+        background: 'var(--mh-overlay-bg, rgba(0, 0, 0, 0.85))',
       }}
     >
       {children}
@@ -381,7 +381,7 @@ export const MhNum: React.FC<{
                 padding: 12,
                 borderRadius: 8,
                 border: `1px solid ${err ? 'rgba(var(--mh-danger-rgb), 0.5)' : 'rgba(var(--mh-text-rgb), 0.1)'}`,
-                background: 'rgba(var(--mh-black-rgb), 0.3)',
+                background: 'var(--mh-input-bg, rgba(0, 0, 0, 0.3))',
                 color: 'var(--mh-text, #fff)',
                 fontSize: 16,
                 boxSizing: 'border-box',
@@ -515,7 +515,7 @@ export const MhRename: React.FC<{
             padding: 12,
             borderRadius: 8,
             border: '1px solid rgba(var(--mh-text-rgb), 0.1)',
-            background: 'rgba(var(--mh-black-rgb), 0.3)',
+            background: 'var(--mh-input-bg, rgba(0, 0, 0, 0.3))',
             color: 'var(--mh-text, #fff)',
             fontSize: 16,
             boxSizing: 'border-box',

@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { mhAlpha } from '../metabolic-palette';
+import { mhAlpha, mhColor } from '../metabolic-palette';
 
 const root = process.cwd();
 const css = readFileSync(resolve(root, 'src/styles.css'), 'utf8');
@@ -18,14 +18,18 @@ const files = [
   'src/ui/screens/Shared/MetabolicHub.tsx',
   'src/ui/screens/Shared/metabolic-hub.parts.tsx',
   'src/ui/screens/NutritionScreen_parts/ProteinKidneyPanel.tsx',
+  'src/ui/screens/SRCBBScreen_parts/TrainingPopups.tsx',
 ];
 const sources = files.map((f) => ({ f, src: readFileSync(resolve(root, f), 'utf8') }));
 
 const paletteBlockMatch = css.match(/METABOLIC HUB \/ PROTEIN KIDNEY — DARK PALETTE([\s\S]*?)\n}/);
 const paletteBlock = paletteBlockMatch?.[0] ?? '';
-const defined = new Map(
-  Array.from(paletteBlock.matchAll(/(--mh-[a-z0-9-]+)\s*:\s*([^;]+);/g)).map((m) => [m[1]!, m[2]!.trim()]),
-);
+const lightBlockMatch = css.match(/METABOLIC HUB \/ PROTEIN KIDNEY — LIGHT PALETTE([\s\S]*?)\n}/);
+const lightBlock = lightBlockMatch?.[0] ?? '';
+const parseTokens = (block: string): Map<string, string> =>
+  new Map(Array.from(block.matchAll(/(--mh-[a-z0-9-]+)\s*:\s*([^;]+);/g)).map((m) => [m[1]!, m[2]!.trim()]));
+const defined = parseTokens(paletteBlock);
+const light = parseTokens(lightBlock);
 
 const luminance = (hex: string): number => {
   const m = /^#([0-9a-f]{6})$/i.exec(hex);
@@ -66,6 +70,37 @@ describe('тёмная палитра Метаболики / Белка-поче
     expect(defined.get('--mh-card-rgb')).toBe('24, 24, 27');
   });
 
+  it('светлая палитра переопределяет все --mh-* и держит контраст ≥4.5:1 на белом', () => {
+    expect(lightBlock, 'блок LIGHT PALETTE в styles.css').toBeTruthy();
+    for (const sel of ['.nut-metabolic', '.pk-panel', '.mh-popupoverlay', '.pl-popupoverlay']) {
+      expect(lightBlock).toContain(sel);
+    }
+    expect([...light.keys()].sort()).toEqual([...defined.keys()].sort());
+    const lightTextTokens = [
+      '--mh-accent',
+      '--mh-success',
+      '--mh-warning',
+      '--mh-danger',
+      '--mh-info',
+      '--mh-sky',
+      '--mh-violet',
+      '--mh-cyan',
+      '--mh-teal',
+      '--mh-orange',
+      '--mh-rose',
+      '--mh-pink',
+      '--mh-lime',
+      '--mh-slate',
+      '--mh-yellow',
+    ];
+    for (const token of lightTextTokens) {
+      const ratio = contrast(light.get(token)!, '#ffffff');
+      expect(ratio, `${token} ${light.get(token)} on #fff`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrast(light.get('--mh-text')!, light.get('--mh-popup')!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(light.get('--mh-on-accent')!, light.get('--mh-accent')!)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('в TSX не осталось «голых» hex/rgba цветов (кроме fallback внутри var и печатных шаблонов)', () => {
     for (const { f, src } of sources) {
       const offenders: string[] = [];
@@ -73,7 +108,13 @@ describe('тёмная палитра Метаболики / Белка-поче
         const trimmed = line.trim();
         if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return;
         if (line.includes('<!doctype') || line.includes('<style>')) return; // печать: там свой светлый HTML
-        const stripped = line.replace(/var\(--mh-[a-z0-9-]+,\s*#[0-9a-fA-F]{3,8}\)/g, '');
+        const stripped = line
+          .replace(/var\(--mh-[a-z0-9-]+,\s*#[0-9a-fA-F]{3,8}\)/g, '')
+          .replace(/var\(--mh-[a-z0-9-]+,\s*var\([^)]*\)\)/g, '')
+          .replace(/rgba\(var\(--mh-[a-z0-9-]+-rgb,\s*\d+\s*,\s*\d+\s*,\s*\d+\),\s*[0-9.]+\)/g, '')
+          .replace(/var\(--mh-[a-z0-9-]+,\s*rgba\([^)]*\)\)/g, '')
+          .replace(/rgba\(var\(--mh-[a-z0-9-]+-rgb\),\s*[0-9.]+\)/g, '')
+          .replace(/rgba\(var\(--mh-[a-z0-9-]+-rgb\)/g, '');
         if (/#[0-9a-fA-F]{3,8}\b/.test(stripped) || /rgba?\(\s*\d/.test(stripped)) {
           offenders.push(`${f}:${i + 1}: ${trimmed.slice(0, 100)}`);
         }
@@ -93,12 +134,19 @@ describe('тёмная палитра Метаболики / Белка-поче
     }
   });
 
-  it('mhAlpha: токен с fallback и сырой hex движка → rgba() с той же альфой', () => {
-    expect(mhAlpha('var(--mh-danger, #ef4444)', '33')).toBe('rgba(239, 68, 68, 0.2)');
-    expect(mhAlpha('var(--mh-text, #fff)', '14')).toBe('rgba(255, 255, 255, 0.078)');
-    expect(mhAlpha('var(--mh-success, #22c55e)', '18')).toBe('rgba(34, 197, 94, 0.094)');
+  it('mhAlpha: токен → rgba(var(--mh-*-rgb)) для темы, сырой hex движка → rgba(); mhColor маппит hex→токен', () => {
+    expect(mhAlpha('var(--mh-danger, #ef4444)', '33')).toBe('rgba(var(--mh-danger-rgb, 239, 68, 68), 0.2)');
+    expect(mhAlpha('var(--mh-text, #fff)', '14')).toBe('rgba(var(--mh-text-rgb, 255, 255, 255), 0.078)');
+    expect(mhAlpha('var(--mh-success, #22c55e)', '18')).toBe('rgba(var(--mh-success-rgb, 34, 197, 94), 0.094)');
+    expect(mhAlpha('var(--mh-accent, var(--accent, #00e68a))', '0d')).toBe(
+      'rgba(var(--mh-accent-rgb, 0, 230, 138), 0.051)',
+    );
     expect(mhAlpha('#22c55e', '18')).toBe('rgba(34, 197, 94, 0.094)');
     expect(mhAlpha('#ef4444', '33')).toBe('rgba(239, 68, 68, 0.2)');
     expect(mhAlpha('not-a-color', '18')).toBe('not-a-color18');
+    expect(mhColor('#ef4444')).toBe('var(--mh-danger, #ef4444)');
+    expect(mhColor('#EF4444')).toBe('var(--mh-danger, #ef4444)');
+    expect(mhColor('var(--mh-danger, #ef4444)')).toBe('var(--mh-danger, #ef4444)');
+    expect(mhColor('#123456')).toBe('#123456');
   });
 });
