@@ -1,31 +1,49 @@
 /**
  * support-reminders.ts — напоминания дневника поддержки БАД (F-10/F-17).
  *
- * Чистая логика: слоты напоминаний, пропущенные сегодня напоминания (для
- * честного баннера «при следующем открытии»), атомарное сохранение настроек.
+ * Чистая логика: слоты напоминаний (два основных времени + пользовательские
+ * времена слотов приёма), пропущенные сегодня напоминания (для честного
+ * баннера «при следующем открытии»), атомарное сохранение настроек.
  * Планирование:
  *  • APK — системные ежедневные LocalNotifications через native-bridge
- *    (работают в фоне, свои id 43000/43001, не конфликтуют с 41000/42000);
+ *    (работают в фоне, свои id 43000..43005, не конфликтуют с 41000/42000);
  *  • web/TG — таймеры в открытом приложении + web push (если включён и
  *    доступен) + баннер о пропущенном напоминании при следующем открытии.
  *
  * Медицинских инструкций/интервалов здесь нет: времена задаёт пользователь.
+ * F-17: времена слотов (утро/день/вечер/ночь) — только явно заданные
+ * пользователем ЧЧ:ММ; пустое поле = слот выключен; никаких «за 30 минут до еды»
+ * из каталожного текста не выводим.
  */
 import { isNativeApp } from './app-platform';
 import { cancelScheduledReminders, scheduleDailyReminders, type DailyReminder } from './native-bridge';
 import type { WebPushJob } from './web-push';
+import { SUPPORT_DOSE_SLOT_IDS, type SupportDoseSlotId } from './support-diary-units';
 
 export const SUP_REMINDER_KEY = 'he_sup_reminder_v1';
 export const SUP_REMINDER_STATE_KEY = 'he_sup_reminder_state_v1';
 /** База id системных уведомлений поддержки (не пересекается с 41000/42000). */
 export const SUPPORT_REMINDER_ID_BASE = 43000;
-export const SUPPORT_REMINDER_IDS: readonly number[] = [43000, 43001];
+/** id слотов приёма: 43002 утро, 43003 день, 43004 вечер, 43005 ночь. */
+export const SUPPORT_SLOT_REMINDER_IDS: Record<SupportDoseSlotId, number> = {
+  morning: 43002,
+  afternoon: 43003,
+  evening: 43004,
+  night: 43005,
+};
+export const SUPPORT_REMINDER_IDS: readonly number[] = [43000, 43001, 43002, 43003, 43004, 43005];
+
+export type SupportReminderChannel = 'primary' | 'smart' | SupportDoseSlotId;
+
+export type SupportSlotReminderTimes = Partial<Record<SupportDoseSlotId, string>>;
 
 export interface SupReminderSettings {
   enabled: boolean;
   time: string;
   smartEnabled: boolean;
   smartTime: string;
+  /** Пользовательские времена слотов приёма (F-17); отсутствие ключа = выкл. */
+  slotReminders?: SupportSlotReminderTimes;
 }
 
 export const SUP_REMINDER_DEFAULT: SupReminderSettings = {
@@ -38,10 +56,19 @@ export const SUP_REMINDER_DEFAULT: SupReminderSettings = {
 export interface SupReminderState {
   lastFiredPrimaryDate?: string;
   lastFiredSmartDate?: string;
+  /** Даты последнего срабатывания слотовых напоминаний по слотам. */
+  lastFiredSlotDates?: Partial<Record<SupportDoseSlotId, string>>;
   dismissedDate?: string;
 }
 
 const HHMM_RE = /^(\d{2}):(\d{2})$/;
+
+const SLOT_LABEL_RU: Record<SupportDoseSlotId, string> = {
+  morning: 'утро',
+  afternoon: 'день',
+  evening: 'вечер',
+  night: 'ночь',
+};
 
 export function normalizeSupReminderTime(v: unknown, fallback = '08:00'): string {
   if (typeof v !== 'string') return fallback;
@@ -53,17 +80,40 @@ export function normalizeSupReminderTime(v: unknown, fallback = '08:00'): string
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
+/** Необязательное время слота: '' = выключено, валидное ЧЧ:ММ — как есть, мусор — ''. */
+export function normalizeOptionalSupReminderTime(v: unknown): string {
+  if (typeof v !== 'string') return '';
+  const m = HHMM_RE.exec(v.trim());
+  if (!m) return '';
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (hh > 23 || mm > 59) return '';
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+function normalizeSlotReminders(raw: unknown): SupportSlotReminderTimes | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: SupportSlotReminderTimes = {};
+  for (const slot of SUPPORT_DOSE_SLOT_IDS) {
+    const time = normalizeOptionalSupReminderTime((raw as Record<string, unknown>)[slot]);
+    if (time) out[slot] = time;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 export function loadSupReminderSettings(storage?: Storage | null): SupReminderSettings {
   try {
     const store = storage === undefined ? (typeof localStorage !== 'undefined' ? localStorage : null) : storage;
     const raw = store?.getItem(SUP_REMINDER_KEY);
     if (!raw) return { ...SUP_REMINDER_DEFAULT };
     const s = JSON.parse(raw) as Record<string, unknown> | null;
+    const slots = normalizeSlotReminders(s?.slotReminders);
     return {
       enabled: s?.enabled === true,
       time: normalizeSupReminderTime(s?.time, '08:00'),
       smartEnabled: s?.smartEnabled === true,
       smartTime: normalizeSupReminderTime(s?.smartTime, '08:00'),
+      ...(slots ? { slotReminders: slots } : {}),
     };
   } catch {
     return { ...SUP_REMINDER_DEFAULT };
@@ -75,12 +125,15 @@ export function saveSupReminderSettingsChecked(settings: SupReminderSettings, st
   try {
     const store = storage === undefined ? (typeof localStorage !== 'undefined' ? localStorage : null) : storage;
     if (!store || typeof store.setItem !== 'function') return false;
-    const raw = JSON.stringify({
+    const slots = normalizeSlotReminders(settings.slotReminders);
+    const payload: SupReminderSettings = {
       enabled: settings.enabled === true,
       time: normalizeSupReminderTime(settings.time),
       smartEnabled: settings.smartEnabled === true,
       smartTime: normalizeSupReminderTime(settings.smartTime),
-    });
+      ...(slots ? { slotReminders: slots } : {}),
+    };
+    const raw = JSON.stringify(payload);
     store.setItem(SUP_REMINDER_KEY, raw);
     if (typeof store.getItem === 'function') {
       const back = store.getItem(SUP_REMINDER_KEY);
@@ -103,6 +156,14 @@ export function loadSupReminderState(storage?: Storage | null): SupReminderState
     if (typeof s.lastFiredPrimaryDate === 'string') out.lastFiredPrimaryDate = s.lastFiredPrimaryDate;
     if (typeof s.lastFiredSmartDate === 'string') out.lastFiredSmartDate = s.lastFiredSmartDate;
     if (typeof s.dismissedDate === 'string') out.dismissedDate = s.dismissedDate;
+    if (s.lastFiredSlotDates && typeof s.lastFiredSlotDates === 'object' && !Array.isArray(s.lastFiredSlotDates)) {
+      const fired: Partial<Record<SupportDoseSlotId, string>> = {};
+      for (const slot of SUPPORT_DOSE_SLOT_IDS) {
+        const v = (s.lastFiredSlotDates as Record<string, unknown>)[slot];
+        if (typeof v === 'string' && v) fired[slot] = v;
+      }
+      if (Object.keys(fired).length > 0) out.lastFiredSlotDates = fired;
+    }
     return out;
   } catch {
     return {};
@@ -120,7 +181,7 @@ export function saveSupReminderState(state: SupReminderState, storage?: Storage 
 
 export interface SupportReminderSlot {
   id: number;
-  channel: 'primary' | 'smart';
+  channel: SupportReminderChannel;
   time: string;
   hour: number;
   minute: number;
@@ -128,10 +189,10 @@ export interface SupportReminderSlot {
   body: string;
 }
 
-/** Активные ежедневные слоты напоминаний (primary=43000, smart=43001). */
+/** Активные ежедневные слоты: primary=43000, smart=43001, слоты=43002..43005. */
 export function supportReminderSlotItems(settings: SupReminderSettings): SupportReminderSlot[] {
   const out: SupportReminderSlot[] = [];
-  const push = (id: number, channel: 'primary' | 'smart', rawTime: string, body: string) => {
+  const push = (id: number, channel: SupportReminderChannel, rawTime: string, body: string) => {
     const time = normalizeSupReminderTime(rawTime, '');
     if (!time) return;
     const [h, m] = time.split(':').map(Number);
@@ -140,6 +201,14 @@ export function supportReminderSlotItems(settings: SupReminderSettings): Support
   if (settings.enabled) push(SUPPORT_REMINDER_ID_BASE, 'primary', settings.time, 'Пора принять БАДы!');
   if (settings.smartEnabled) {
     push(SUPPORT_REMINDER_ID_BASE + 1, 'smart', settings.smartTime, 'Напоминание: пора принять БАДы!');
+  }
+  const slotTimes = normalizeSlotReminders(settings.slotReminders);
+  if (slotTimes) {
+    for (const slot of SUPPORT_DOSE_SLOT_IDS) {
+      const time = slotTimes[slot];
+      if (!time) continue;
+      push(SUPPORT_SLOT_REMINDER_IDS[slot], slot, time, `Пора принять БАДы: ${SLOT_LABEL_RU[slot]}`);
+    }
   }
   return out;
 }
@@ -151,7 +220,7 @@ export interface NativeSupportScheduleResult {
 }
 
 /**
- * Синхронизировать системные ежедневные напоминания APK (id 43000/43001).
+ * Синхронизировать системные ежедневные напоминания APK (id 43000..43005).
  * Всегда снимает старые id, затем ставит активные слоты; вне native — no-op.
  */
 export async function syncSupportDiaryNativeReminders(
@@ -185,7 +254,7 @@ export async function syncSupportDiaryNativeReminders(
 }
 
 export interface MissedSupportReminder {
-  channel: 'primary' | 'smart';
+  channel: SupportReminderChannel;
   time: string;
 }
 
@@ -222,6 +291,16 @@ export function buildSupportWebPushJobs(
   return jobs;
 }
 
+function dateKeyOf(now: Date): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function firedDateForChannel(state: SupReminderState, channel: SupportReminderChannel): string | undefined {
+  if (channel === 'primary') return state.lastFiredPrimaryDate;
+  if (channel === 'smart') return state.lastFiredSmartDate;
+  return state.lastFiredSlotDates?.[channel];
+}
+
 /**
  * Какие напоминания уже прошли сегодня, но не были отработаны/закрыты
  * (приложение было закрыто). Нужны для баннера при следующем открытии.
@@ -231,34 +310,33 @@ export function missedSupportReminders(
   state: SupReminderState,
   now: Date = new Date(),
 ): MissedSupportReminder[] {
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const today = dateKeyOf(now);
   if (state.dismissedDate === today) return [];
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const missed: MissedSupportReminder[] = [];
-  const check = (channel: 'primary' | 'smart', enabled: boolean, rawTime: string, firedDate?: string) => {
-    if (!enabled) return;
-    const time = normalizeSupReminderTime(rawTime, '');
-    if (!time) return;
-    const [h, m] = time.split(':').map(Number);
-    if (h * 60 + m > nowMin) return; // ещё не наступило
-    if (firedDate === today) return; // уже отработало при открытом приложении
-    missed.push({ channel, time });
-  };
-  check('primary', settings.enabled, settings.time, state.lastFiredPrimaryDate);
-  check('smart', settings.smartEnabled, settings.smartTime, state.lastFiredSmartDate);
+  for (const slot of supportReminderSlotItems(settings)) {
+    const slotMin = slot.hour * 60 + slot.minute;
+    if (slotMin > nowMin) continue; // ещё не наступило
+    if (firedDateForChannel(state, slot.channel) === today) continue; // уже отработало
+    missed.push({ channel: slot.channel, time: slot.time });
+  }
   return missed;
 }
 
 export function markSupReminderFired(
   state: SupReminderState,
-  channel: 'primary' | 'smart',
+  channel: SupportReminderChannel,
   now: Date = new Date(),
 ): SupReminderState {
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  return channel === 'primary' ? { ...state, lastFiredPrimaryDate: today } : { ...state, lastFiredSmartDate: today };
+  const today = dateKeyOf(now);
+  if (channel === 'primary') return { ...state, lastFiredPrimaryDate: today };
+  if (channel === 'smart') return { ...state, lastFiredSmartDate: today };
+  return {
+    ...state,
+    lastFiredSlotDates: { ...(state.lastFiredSlotDates || {}), [channel]: today },
+  };
 }
 
 export function dismissSupportRemindersToday(state: SupReminderState, now: Date = new Date()): SupReminderState {
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  return { ...state, dismissedDate: today };
+  return { ...state, dismissedDate: dateKeyOf(now) };
 }

@@ -29,6 +29,7 @@ import {
   loadSupReminderState,
   markSupReminderFired,
   missedSupportReminders,
+  normalizeOptionalSupReminderTime,
   normalizeSupReminderTime,
   saveSupReminderSettingsChecked,
   saveSupReminderState,
@@ -49,6 +50,7 @@ describe('support-reminders: настройки и слоты', () => {
     localStorage.clear();
     nativeMock.isNative.mockReturnValue(false);
     nativeMock.scheduleDailyReminders.mockClear();
+    nativeMock.scheduleDailyReminders.mockResolvedValue(2);
     nativeMock.cancelScheduledReminders.mockClear();
   });
 
@@ -74,7 +76,7 @@ describe('support-reminders: настройки и слоты', () => {
   });
 
   it('supportReminderSlotItems: свои id 43000/43001, только включённые слоты', () => {
-    expect(SUPPORT_REMINDER_IDS).toEqual([43000, 43001]);
+    expect(SUPPORT_REMINDER_IDS).toEqual([43000, 43001, 43002, 43003, 43004, 43005]);
     const slots = supportReminderSlotItems(enabledSettings);
     expect(slots.map((s) => [s.id, s.channel, s.hour, s.minute])).toEqual([
       [43000, 'primary', 8, 0],
@@ -91,7 +93,7 @@ describe('support-reminders: настройки и слоты', () => {
     nativeMock.isNative.mockReturnValue(true);
     const native = await syncSupportDiaryNativeReminders(enabledSettings);
     expect(native).toEqual({ native: true, scheduled: 2 });
-    expect(nativeMock.cancelScheduledReminders).toHaveBeenCalledWith([43000, 43001]);
+    expect(nativeMock.cancelScheduledReminders).toHaveBeenCalledWith([43000, 43001, 43002, 43003, 43004, 43005]);
     expect(nativeMock.scheduleDailyReminders).toHaveBeenCalledWith([
       { id: 43000, hour: 8, minute: 0, title: 'BodyBuildHealth', body: 'Пора принять БАДы!' },
       { id: 43001, hour: 20, minute: 30, title: 'BodyBuildHealth', body: 'Напоминание: пора принять БАДы!' },
@@ -149,6 +151,73 @@ describe('support-reminders: пропущенные напоминания и we
     // битый стор состояния → пустой объект
     localStorage.setItem(SUP_REMINDER_STATE_KEY, '{bad');
     expect(loadSupReminderState()).toEqual({});
+  });
+
+  it('F-17: пользовательские времена слотов — сохранение, пропуски, web push и native', async () => {
+    const withSlots: SupReminderSettings = {
+      ...enabledSettings,
+      slotReminders: { morning: '07:15', evening: '21:40' },
+    };
+    expect(normalizeOptionalSupReminderTime('7:15')).toBe('');
+    expect(normalizeOptionalSupReminderTime('07:15')).toBe('07:15');
+    expect(normalizeOptionalSupReminderTime('25:00')).toBe('');
+    expect(normalizeOptionalSupReminderTime('')).toBe('');
+
+    expect(saveSupReminderSettingsChecked(withSlots)).toBe(true);
+    expect(loadSupReminderSettings()).toEqual(withSlots);
+    const slots = supportReminderSlotItems(withSlots);
+    expect(slots.map((s) => [s.id, s.channel, s.time])).toEqual([
+      [43000, 'primary', '08:00'],
+      [43001, 'smart', '20:30'],
+      [43002, 'morning', '07:15'],
+      [43004, 'evening', '21:40'],
+    ]);
+    expect(slots[2].body).toBe('Пора принять БАДы: утро');
+    expect(slots[3].body).toBe('Пора принять БАДы: вечер');
+
+    // невалидные/пустые значения слотов отбрасываются при чтении
+    localStorage.setItem(
+      SUP_REMINDER_KEY,
+      JSON.stringify({
+        enabled: false,
+        time: '08:00',
+        smartEnabled: false,
+        smartTime: '08:00',
+        slotReminders: { morning: '25:00', afternoon: '', night: '23:05' },
+      }),
+    );
+    expect(loadSupReminderSettings().slotReminders).toEqual({ night: '23:05' });
+
+    // 21:00: прошли primary, smart и утренний слот; вечерний 21:40 впереди
+    const now = new Date(2026, 11, 21, 21, 0, 0);
+    expect(missedSupportReminders(withSlots, {}, now)).toEqual([
+      { channel: 'primary', time: '08:00' },
+      { channel: 'smart', time: '20:30' },
+      { channel: 'morning', time: '07:15' },
+    ]);
+    const firedMorning = markSupReminderFired({}, 'morning', now);
+    expect(firedMorning.lastFiredSlotDates).toEqual({ morning: '2026-12-21' });
+    saveSupReminderState(firedMorning);
+    expect(loadSupReminderState()).toEqual(firedMorning);
+    expect(missedSupportReminders(withSlots, firedMorning, now).map((m) => m.channel)).toEqual(['primary', 'smart']);
+
+    // web push: задачи слотов попадают в план с ключами по каналу/дате/времени
+    const morning = new Date(2026, 11, 21, 6, 0, 0);
+    const jobs = buildSupportWebPushJobs(withSlots, morning.getTime(), 1);
+    expect(jobs.map((j) => j.key)).toEqual([
+      'support:primary:2026-12-21:08:00',
+      'support:smart:2026-12-21:20:30',
+      'support:morning:2026-12-21:07:15',
+      'support:evening:2026-12-21:21:40',
+    ]);
+
+    // native: ставятся все 4 активных слота (включая id слотов)
+    nativeMock.isNative.mockReturnValue(true);
+    nativeMock.scheduleDailyReminders.mockResolvedValue(4);
+    const native = await syncSupportDiaryNativeReminders(withSlots);
+    expect(native).toEqual({ native: true, scheduled: 4 });
+    const scheduledItems = nativeMock.scheduleDailyReminders.mock.calls.at(-1)?.[0] as Array<{ id: number }>;
+    expect(scheduledItems.map((i) => i.id)).toEqual([43000, 43001, 43002, 43004]);
   });
 
   it('buildSupportWebPushJobs: ближайшие дни, стабильные ключи, истёкшие не попадают', () => {

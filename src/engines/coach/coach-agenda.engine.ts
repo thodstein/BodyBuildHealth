@@ -32,6 +32,7 @@
  *    стоит на старте каждого цикла.
  */
 import { isIsoDate, localIsoDate, parseLocalIsoDate, shiftIsoDate } from '../../core/local-date';
+import { intakeDoseUnits } from '../../core/support-diary-units';
 import {
   isTrainingDayFor as engineTrainingDay,
   pickPlanDayIndex as enginePickPlanDayIndex,
@@ -1100,12 +1101,19 @@ const LIFESTYLE_NAME_EN: Record<string, string> = {
   no_alcohol: 'Alcohol cessation',
 };
 
+/**
+ * F-04/F-03: вещество считается принятым, только если приняты ВСЕ его единицы:
+ * обычная запись — taken=true; запись со слотами доз — все слоты taken=true.
+ * Частичный приём (утро принято, вечер нет) не закрывает событие агенды.
+ */
 function takenSubstances(ctx: AgendaContext, iso: string): Set<string> {
   const out = new Set<string>();
   const subs = ctx.supportDiary.get(iso);
   if (!subs) return out;
   for (const [id, raw] of Object.entries(subs)) {
-    if (isRecord(raw) && raw.taken === true) out.add(id);
+    if (!isRecord(raw)) continue;
+    const units = intakeDoseUnits(raw);
+    if (units.total > 0 && units.taken >= units.total) out.add(id);
   }
   return out;
 }

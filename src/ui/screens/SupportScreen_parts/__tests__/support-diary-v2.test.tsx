@@ -217,6 +217,38 @@ describe('support diary v2 UI', () => {
     expect(container.querySelector('[data-sup="missed-reminder-banner"]')).toBeNull();
   });
 
+  it('F-17: напоминания по слотам — время задаёт пользователь, сохраняется и очищается', () => {
+    const { getByText, container } = render(<SupportDiaryView s={{}} />);
+    const toggle = container.querySelector('[data-sup-slot-reminders-toggle]') as HTMLButtonElement;
+    expect(toggle, 'slot reminders toggle').not.toBeNull();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(container.querySelector('[data-sup-slot-time]')).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const inputs = Array.from(container.querySelectorAll('[data-sup-slot-time]')) as HTMLInputElement[];
+    expect(inputs.length).toBe(4);
+    expect(inputs.every((i) => i.type === 'time')).toBe(true);
+
+    const morning = container.querySelector('[data-sup-slot-time="morning"]') as HTMLInputElement;
+    fireEvent.change(morning, { target: { value: '07:15' } });
+    let stored = JSON.parse(localStorage.getItem('he_sup_reminder_v1') || '{}');
+    expect(stored.slotReminders).toEqual({ morning: '07:15' });
+    expect(stored.enabled).toBe(false);
+    expect(getByText('вкл: 1')).toBeTruthy();
+
+    const evening = container.querySelector('[data-sup-slot-time="evening"]') as HTMLInputElement;
+    fireEvent.change(evening, { target: { value: '21:40' } });
+    stored = JSON.parse(localStorage.getItem('he_sup_reminder_v1') || '{}');
+    expect(stored.slotReminders).toEqual({ morning: '07:15', evening: '21:40' });
+
+    // очистка значения выключает слот и убирает пустой объект из стора
+    fireEvent.change(morning, { target: { value: '' } });
+    fireEvent.change(evening, { target: { value: '' } });
+    stored = JSON.parse(localStorage.getItem('he_sup_reminder_v1') || '{}');
+    expect(stored.slotReminders).toBeUndefined();
+    expect(toggle.textContent).toContain('выкл');
+  });
+
   it('F-14: EN-локаль переводит вкладки/заголовки/кнопки без изменения RU-данных', () => {
     setLocale('en');
     const { container, getByText } = render(<SupportDiaryView s={{}} />);

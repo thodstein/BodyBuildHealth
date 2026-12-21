@@ -18,12 +18,15 @@ import {
   loadSupReminderState,
   markSupReminderFired,
   missedSupportReminders,
+  normalizeOptionalSupReminderTime,
   normalizeSupReminderTime,
   saveSupReminderSettingsChecked,
   saveSupReminderState,
+  supportReminderSlotItems,
   syncSupportDiaryNativeReminders,
   type MissedSupportReminder,
   type NativeSupportScheduleResult,
+  type SupportReminderChannel,
   type SupReminderSettings,
   type SupReminderState,
 } from '../../../core/support-reminders';
@@ -1074,6 +1077,12 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
   const [reminderPermission, setReminderPermission] = useState<'granted' | 'denied' | 'default'>('default');
   const [nativeSchedule, setNativeSchedule] = useState<NativeSupportScheduleResult | null>(null);
   const [reminderState, setReminderState] = useState<SupReminderState>(() => loadSupReminderState());
+  const [slotEditorOpen, setSlotEditorOpen] = useState(() => {
+    const slots = loadSupReminderSettings().slotReminders;
+    return !!slots && Object.keys(slots).length > 0;
+  });
+  const slotKey = JSON.stringify(reminderSettings.slotReminders || {});
+  const activeSlotTimesCount = Object.keys(reminderSettings.slotReminders || {}).length;
   const nativePlatform = useMemo(() => {
     try {
       return isNativeApp();
@@ -1103,7 +1112,14 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
   // Персист настроек и честная проверка записи
   useEffect(() => {
     saveSupReminderSettingsChecked(reminderSettings);
-  }, [reminderSettings.enabled, reminderSettings.time, reminderSettings.smartEnabled, reminderSettings.smartTime]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    reminderSettings.enabled,
+    reminderSettings.time,
+    reminderSettings.smartEnabled,
+    reminderSettings.smartTime,
+    slotKey,
+  ]);
 
   // APK: системные ежедневные уведомления (работают в фоне)
   useEffect(() => {
@@ -1119,7 +1135,13 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reminderSettings.enabled, reminderSettings.time, reminderSettings.smartEnabled, reminderSettings.smartTime]);
+  }, [
+    reminderSettings.enabled,
+    reminderSettings.time,
+    reminderSettings.smartEnabled,
+    reminderSettings.smartTime,
+    slotKey,
+  ]);
 
   // Web push: регистрируем провайдер задач дневника (если push включён/доступен)
   const settingsRef = useRef(reminderSettings);
@@ -1148,38 +1170,30 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reminderSettings.enabled, reminderSettings.time, reminderSettings.smartEnabled, reminderSettings.smartTime]);
+  }, [
+    reminderSettings.enabled,
+    reminderSettings.time,
+    reminderSettings.smartEnabled,
+    reminderSettings.smartTime,
+    slotKey,
+  ]);
 
   // Web/TG: таймеры, пока приложение открыто (в APK не дублируем системные)
   useEffect(() => {
     if (nativePlatform) return;
     if (typeof window === 'undefined' || !('Notification' in window)) return;
     if (reminderPermission !== 'granted') return;
-    const jobs: { channel: 'primary' | 'smart'; enabled: boolean; time: string; body: string }[] = [
-      {
-        channel: 'primary',
-        enabled: reminderSettings.enabled,
-        time: reminderSettings.time,
-        body: L('Пора принять БАДы!'),
-      },
-      {
-        channel: 'smart',
-        enabled: reminderSettings.smartEnabled,
-        time: reminderSettings.smartTime,
-        body: L('Напоминание: пора принять БАДы!'),
-      },
-    ];
-    const activeJobs = jobs.filter((j) => j.enabled && nextSupReminderDate(j.time));
+    const activeJobs = supportReminderSlotItems(reminderSettings).filter((j) => nextSupReminderDate(j.time));
     if (activeJobs.length === 0) return;
     const timers: number[] = [];
-    const arm = (job: { channel: 'primary' | 'smart'; time: string; body: string }) => {
+    const arm = (job: { channel: SupportReminderChannel; time: string; body: string }) => {
       const next = nextSupReminderDate(job.time);
       if (!next) return;
       const delay = Math.max(0, next.getTime() - Date.now());
       timers.push(
         window.setTimeout(() => {
           try {
-            new Notification('BodyBuildHealth', { body: job.body });
+            new Notification('BodyBuildHealth', { body: L(job.body) });
           } catch {
             /* заблокировано на уровне ОС */
           }
@@ -1203,6 +1217,7 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
     reminderSettings.smartEnabled,
     reminderSettings.smartTime,
     reminderPermission,
+    slotKey,
   ]);
 
   // Ошибка записи стора (quota/private) — честный баннер вместо тихой потери
@@ -1746,6 +1761,19 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
         /* заблокировано на уровне ОС */
       }
     }
+  };
+
+  const setSlotReminderTime = (slot: TimeSlot, raw: string) => {
+    const value = normalizeOptionalSupReminderTime(raw);
+    setReminderSettings((cur) => {
+      const next: Record<string, string> = { ...(cur.slotReminders || {}) };
+      if (value) next[slot] = value;
+      else delete next[slot];
+      const out: SupReminderSettings = { ...cur };
+      if (Object.keys(next).length > 0) out.slotReminders = next;
+      else delete out.slotReminders;
+      return out;
+    });
   };
 
   return (
@@ -2668,6 +2696,97 @@ export const SupportDiaryView: React.FC<{ s: Record<string, any>; onOpenSolver?:
                       'Даты дневника без времени, поэтому час пропуска не определяется — выберите удобное время сами.',
                     )}
                   </div>
+                </div>
+
+                {/* F-17: напоминания по слотам приёма — только пользовательские времена */}
+                <div data-sup="slot-reminders" style={{ ...sx.card, marginTop: 10, background: 'var(--sd-card-soft)' }}>
+                  <div style={sx.sectionTitle}>{L('⏱ Напоминания по слотам приёма')}</div>
+                  <div style={{ fontSize: 10, color: 'var(--sd-text-dim)', marginBottom: 6 }}>
+                    {L('Время задаёте вы; интервалы из каталога не додумываются.')}
+                  </div>
+                  <button
+                    type="button"
+                    data-sup-slot-reminders-toggle=""
+                    aria-expanded={slotEditorOpen}
+                    onClick={() => setSlotEditorOpen((v) => !v)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: 12,
+                      border: slotEditorOpen ? '1px solid var(--sd-accent-border)' : '1px solid var(--sd-border)',
+                      background: slotEditorOpen ? 'var(--sd-accent-soft)' : 'var(--sd-card-soft)',
+                      color: 'var(--sd-text-soft)',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      minHeight: 44,
+                    }}
+                  >
+                    <span>{slotEditorOpen ? L('Скрыть настройку') : L('Настроить время слотов')}</span>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        color: activeSlotTimesCount > 0 ? 'var(--sd-accent)' : 'var(--sd-text-dim)',
+                      }}
+                    >
+                      {activeSlotTimesCount > 0 ? LF('вкл: {n}', { n: activeSlotTimesCount }) : L('выкл')}
+                    </span>
+                  </button>
+                  {slotEditorOpen && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+                      {TIME_SLOTS.map((slot) => {
+                        const value = reminderSettings.slotReminders?.[slot.id] || '';
+                        return (
+                          <div
+                            key={slot.id}
+                            style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+                          >
+                            <label
+                              htmlFor={`sup-slot-time-${slot.id}`}
+                              style={{ fontSize: 11, color: 'var(--sd-text-soft)', minWidth: 64 }}
+                            >
+                              {slot.icon} {L(slot.label)}
+                            </label>
+                            <input
+                              id={`sup-slot-time-${slot.id}`}
+                              type="time"
+                              data-sup-slot-time={slot.id}
+                              aria-label={LF('Время напоминания: {slot}', { slot: L(slot.label) })}
+                              value={value}
+                              onChange={(e) => setSlotReminderTime(slot.id, e.target.value)}
+                              style={{ ...sx.input, width: 'auto', minHeight: 44 }}
+                            />
+                            <span
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 700,
+                                color: value ? 'var(--sd-accent)' : 'var(--sd-text-faint)',
+                              }}
+                            >
+                              {value ? L('вкл') : L('выкл')}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {activeSlotTimesCount > 0 && (
+                    <div style={{ fontSize: 9, color: 'var(--sd-text-dim)', marginTop: 6 }}>
+                      {nativePlatform
+                        ? nativeSchedule && nativeSchedule.scheduled > 0
+                          ? L('✅ Системные напоминания запланированы')
+                          : L('⏳ Разрешите уведомления в настройках приложения — иначе напоминание не сработает')
+                        : reminderPermission === 'granted'
+                          ? L('Напоминания по слотам активны.')
+                          : L('⏳ Разрешите уведомления — иначе напоминание не сработает')}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

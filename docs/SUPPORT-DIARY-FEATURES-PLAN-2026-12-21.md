@@ -2,7 +2,7 @@
 
 Дата: 21.12.2026 (01:00, Asia/Vladivostok)
 Зона: дневник поддержки БАД (`SupportDiaryView.tsx`, ключ `he_support_diary`) и его потребители/вкладки.
-Статус: аудит выполнен, волна 1 (16 исправлений) и волны 2–4 (F-01…F-20) реализованы 21.12.2026; итог выполнения — раздел 10, честные остатки/блокеры — раздел 11.
+Статус: аудит выполнен, волна 1 (16 исправлений) и волны 2–4 (F-01…F-20) реализованы 21.12.2026 полностью, включая F-04 и F-17 (доработка «без остатков»); итог выполнения — раздел 10, честные остатки/внешние ограничения — раздел 11.
 
 ---
 
@@ -293,14 +293,14 @@
 
 ## 10. Выполнение плана (волны 2–4) — 21.12.2026
 
-Реализовано в продолжение волны 1 (все файлы ниже закоммичены одним коммитом зоны поддержки, без чужих WIP-файлов):
+Реализовано в продолжение волны 1 (коммит `0623d10a5`, только зона поддержки/связанные core-engine, без чужих WIP-файлов; F-04 и F-17 закрыты отдельной финальной доработкой — см. строки таблицы и раздел 11):
 
 | Пункт | Статус | Что сделано | Файлы / тесты |
 | --- | --- | --- | --- |
 | F-01 | ✅ | Честная семантика комплаенса: `asOf`-дата, «Сегодня» = календарный день, дни до старта не пропуски, день без записи после старта = пропуск, без плана — вещества дня, archive-режим `anchor='latest'`, серия ≥80% (подписи исправлены). Обновлены 13 старых тестов + добавлены новые. | `src/engines/supplement-compliance.engine.ts`, `engines/__tests__/supplement-compliance-audit.test.ts` |
 | F-02 | ✅ | Автосохранение заметок (debounce 700 мс), досохраниение на `visibilitychange`/`pagehide`/размонтировании, индикатор «Есть несохранённые…/✅ Сохранено», инлайн-статус ошибки записи `saveDiary` (read-back проверка + событие → баннер «Повторить»). | `SupportDiaryView.tsx`; `support-diary-fixes.test.tsx`, `support-diary-v2.test.tsx` |
 | F-03 | ✅ | Слоты доз (`doses?: {slot,taken,dose?,time?}[]`) с обратной совместимостью; единицы приёма в `core/support-diary-units.ts`; учёт в дне/неделе/серии/движке комплаенса/календаре/CSV/печати; UI «Приёмы по слотам» (добавить/переключить/убрать, 44px), массовые кнопки обновляют слоты. | `core/support-diary-units.ts`, `support-diary-logic.ts`, `SupportDiaryView.tsx`, `supplement-compliance.engine.ts`, `MedScheduleCalendar.tsx`; `support-diary-units.test.ts`, `support-diary-logic-extra.test.ts`, `support-diary-v2.test.tsx`, `supplement-compliance-audit.test.ts`, `med-schedule-calendar-support.test.tsx` |
-| F-04 | ⚠️ частично | Календарь (`MedScheduleCalendar`) и повестка используют общий `entryHasTaken` (слоты доз); `widget-sync.ts` не менялся — файл остаётся чужим WIP, его `supplementCalendarItems` по-прежнему считает `done` по `rec.total` вместо плана. | `MedScheduleCalendar.tsx`; `med-schedule-calendar-support.test.tsx`; блокер в разделе 11 |
+| F-04 | ✅ | Календарь (`MedScheduleCalendar`) и повестка используют общие helper'ы; `widget-sync.ts` (освободился от чужого WIP) и `coach-agenda.engine.ts` переведены на `supplementDayProgress`/`intakeDoseUnits`: `done` только когда принят весь план (ручные вещества вне плана не закрывают день, частичные слоты доз не считаются принятыми), дни без записи при плане = пропуск; устаревший `supplementCalendarItems` синхронизирован. | `core/support-diary-units.ts`, `ui/native/widget-sync.ts`, `engines/coach/coach-agenda.engine.ts`, `MedScheduleCalendar.tsx`; `support-calendar-widget.test.ts`, `support-diary-units.test.ts`, `med-schedule-calendar-support.test.tsx`, `coach-agenda.engine.test.ts` |
 | F-05 | ✅ | Полный CSV round-trip: парсер RFC 4180 (`parseCsvRows`/`parseDiaryCsv`), колонка `Doses`, защита от формул Excel (`'` + обратное снятие при импорте), BOM/CRLF, ошибки строк; `mergeDiaryImports` (merge/replace) и UI «Импорт CSV» + переключатель «Заменить дневник целиком» (role=switch). | `support-diary-logic.ts`, `SupportDiaryView.tsx`; `support-diary-logic-extra.test.ts`, `support-diary-v2.test.tsx` |
 | F-06 | ✅ | Отчёт/PDF: выбор диапазона 7/30/90/всё в «Статистике», `periodLabel`, сводка по веществам (дни с приёмом, единицы, %), побочные эффекты, журнал негативного опыта, дисклеймер «не медицинское заключение», выдача через `printHtmlApk` (`shareTextFile`/печать). | `support-diary-logic.ts`, `SupportDiaryView.tsx`; `support-diary-logic-extra.test.ts`, `support-diary-fixes.test.tsx` |
 | F-07 | ✅ | Ручной ввод журнала исправлен ещё в волне 1; добавлены `resolveNegativeId` (сопоставление каталожного имени/ё/id → blockedIds работает, иначе `custom_`), дата записи, поиск/фильтр по журналу, тач-цели 44px. | `SupportDiaryView.tsx`, `support-diary-logic.ts`; `support-diary-logic-extra.test.ts`, `support-diary-v2.test.tsx` |
@@ -313,22 +313,22 @@
 | F-14 | ✅ | `support-diary-i18n.ts`: `L`/`LF`, полный EN-словарь (все L/LF-строки 3 компонентов проверяются тестом на непустой перевод), RU-дефолт байт-в-байт, EN-даты (`Intl`), EN-отчёты/печать/обратный отсчёт/метки недель и дней, данные-ключи не переводятся. | `support-diary-i18n.ts`, 3 компонента; `support-diary-i18n.test.ts`, `support-diary-v2.test.tsx` |
 | F-15 | ✅ | Бэкап включает `he_support_diary` и `he_support_plan_result`; напоминания (`he_sup_reminder_v1`/`he_sup_reminder_state_v1`) добавлены в restore-preserved (как `he_reminders_v1`/`he_pharma_remind_v1`), не перетираются при восстановлении; ошибка записи `saveDiary` видна баннером. | `core/data-backup.ts`, `SupportDiaryView.tsx`; `data-backup-restore-replace.test.ts` (новый тест), `support-diary-v2.test.tsx` |
 | F-16 | ✅ | Единый `support-report-html.ts` (shell, экранирование, дисклеймер RU/EN, `buildSymptomsReportHtml`); дневник печатается через shell, `ComplaintsTab` — через `buildSymptomsReportHtml` + `printHtmlApk`. | `support-report-html.ts`, `support-diary-logic.ts`, `ComplaintsTab.tsx`; `support-diary-i18n.test.ts` |
-| F-17 | ⏸ осознанно отложено (P3) | Модель слотов доз поддерживает опциональное `time`, но напоминания остаются двумя пользовательскими временами: автоматически выводить времена из `dosage.timing`/каталога без источника нельзя, а хранить глобальное расписание слотов в текущей схеме негде (слоты — per-day). Не добавлялись выдуманные интервалы. | — |
+| F-17 | ✅ | Напоминания по слотам приёма с **пользовательскими** временами: `slotReminders?: {morning?,afternoon?,evening?,night?}` в `he_sup_reminder_v1` (пустое поле = выкл, мусор отбрасывается), 4 системных id 43002–43005 в APK-синхронизации (снимаются 43000–43005), отдельные web-push задачи и таймеры, пропущенные слоты в баннере, UI-панель «Настроить время слотов» (aria-expanded, 4×`input[type=time]`, 44px). Времена из `dosage.timing`/каталога не выводятся — только явный ввод пользователя. | `core/support-reminders.ts`, `SupportDiaryView.tsx`, `support-diary-i18n.ts`; `core/__tests__/support-reminders.test.ts`, `support-diary-v2.test.tsx`, `support-diary-i18n.test.ts` |
 | F-18 | ✅ | `weeklyGoal` (цель 80% — тот же порог, что уже используется для серии/достижений; новых медицинских порогов нет): карточка «🎯 Недельная цель» с прогрессом и сильными днями. | `support-diary-logic.ts`, `SupportDiaryView.tsx`; `support-diary-logic-extra.test.ts`, `support-diary-v2.test.tsx` |
 | F-19 | ✅ (в объёме явного экспорта) | Сводный отчёт для врача/нутрициолога/тренера (F-06) с явным действием пользователя и дисклеймером; автоматически в `coach-assignment` дневник не добавлялся — приватность по умолчанию сохранена. | `SupportDiaryView.tsx`, `support-diary-logic.ts`; `support-diary-logic-extra.test.ts` |
-| F-20 | ✅ | Скрипт `npm run test:support` (single-fork) покрывает `SupportScreen_parts/__tests__`, календарь, комплаенс, сон, корреляции, core-модули дневника и web-push провайдеры; документация обновлена. | `package.json`, этот документ |
+| F-20 | ✅ | Скрипт `npm run test:support` (single-fork) покрывает `SupportScreen_parts/__tests__`, календарь, виджет-календарь, комплаенс, сон, корреляции, core-модули дневника и web-push провайдеры; документация обновлена. | `package.json`, этот документ |
 
-**Фактические проверки после волн 2–4 (21.12.2026):**
-- `npm run test:support` → **52 файла, 418 тестов passed** (single-fork, 8 ГБ heap, 181 с).
-- Точечный `tsc --noEmit` по графу изменённых файлов (extends `tsconfig.json`) → **exit 0**; полный `npm run type-check` — см. отчёт сессии/раздел 11 (в конкурентной среде с другими сессиями мог уходить в фон; финальный статус фиксируется по завершении).
+**Фактические проверки после волн 2–4 + финальной доработки F-04/F-17 (21.12.2026):**
+- `npm run test:support` → **54 файла, 428 тестов passed** (single-fork, 8 ГБ heap, 105 с).
+- Полный `npm run type-check` (`tsc --noEmit`, heap 4096) → **exit 0**.
+- Точечный `tsc --noEmit` по графу изменённых файлов (extends `tsconfig.json`) → **exit 0**.
 - `npm run verify:apk-design` → `[check-apk-markers] OK: all APK design markers in place.`
 - `npx prettier --check` по всем изменённым/новым файлам → `All matched files use Prettier code style!`
-- `git diff --check` по файлам коммита → без замечаний.
+- `git diff --check` по файлам коммитов → без замечаний.
 
 ## 11. Что осталось после выполнения (честно)
 
-- **F-04 (widget-sync.ts)** — не менялся: файл содержит незакоммиченный WIP другой сессии (виджеты питания). После снятия WIP нужно заменить в `supplementCalendarItems` расчёт `done` на общий helper (например, `computeDayProgress`/`entryHasTaken` из `core/support-diary-units.ts`) и добавить тест «план 2, принято 1 → не done». Вся остальная часть F-04 (календарь, слоты доз, единые единицы) сделана.
-- **F-17 (P3)** — осознанно не реализовано: нет надёжного источника времени приёма в текущей схеме (слоты доз хранятся в дневной записи, а не в профиле); чтобы не выдумывать интервалы, оставлены два пользовательских времени напоминаний. Для полноценной версии нужна отдельная продуктовая схема «расписание слотов» в профиле (P3).
-- **Нативное устройство / скриншоты** — в этой среде нет локального Gradle/эмулятора (APK собирается только через GitHub Actions) и не выполнялся визуальный QA скриншотами 390×844/1440×900: F-10 (системные LocalNotifications APK), F-13 (light/amoled на реальном WebView) подтверждены кодом, unit/jsdom-тестами, CSS-токен-тестом и `verify:apk-design`, но требуют проверки на устройстве/в CI. Веб-push (F-10) требует настроенных Supabase/VAPID и привязанного облака — без них провайдер задач честно не активируется, работают локальные таймеры/баннер.
-- **Полный `npm run type-check`** мог не завершиться в конкурентной среде из-за нехватки RAM при параллельных сессиях; точечный `tsc` по затронутому графу — exit 0. На свободной машине/после освобождения памяти — прогнать полный `npm run type-check` перед push/релизом.
-- **Коммит**: изменения закоммичены только по зоне дневника поддержки БАД и связанным core/engine-файлам (чужие WIP-файлы, включая `widget-sync.ts`, `styles-native.css`, `AGENTS-MEMORY.md` и др., не включены). Push не выполнялся.
+- **F-01…F-20 закрыты полностью** (включая F-04 `widget-sync.ts`/повестку и F-17 слотные напоминания); функциональных остатков в плане нет.
+- **Нативное устройство / скриншоты** — внешнее ограничение среды: нет локального Gradle/эмулятора (APK собирается только через GitHub Actions), не выполнялся визуальный QA скриншотами 390×844/1440×900. F-10 (системные LocalNotifications APK, id 43000–43005), F-13 (light/amoled на реальном WebView) подтверждены кодом, unit/jsdom-тестами, CSS-токен-тестом и `verify:apk-design`, но требуют проверки на устройстве/в CI. Веб-push (F-10) требует настроенных Supabase/VAPID и привязанного облака — без них провайдер задач честно не активируется, работают локальные таймеры/баннер.
+- **Чужие WIP-файлы** (`styles-native.css`, android-виджеты, `.github/workflows/ci.yml`, `.opencode/skills/*` и др.) не трогались и в коммиты не включены.
+- **Коммиты**: волны 1–4 — `0623d10a5`; финальная доработка F-04/F-17 и проверки — отдельным коммитом только по зоне дневника поддержки и связанным core/engine-файлам. Push не выполнялся.

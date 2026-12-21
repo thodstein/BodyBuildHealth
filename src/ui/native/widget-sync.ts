@@ -6,6 +6,7 @@
  */
 
 import { getProfile } from '../../core/profile-manager';
+import { supplementDayProgress } from '../../core/support-diary-units';
 import { isIsoDate, localIsoDate, mondayOfIso } from '../../core/local-date';
 import { planDayWithSelection } from '../../core/plan-day-selection';
 import { clearActivePlanDay, readActivePlanDay, writeActivePlanDay } from '../../core/active-plan-day';
@@ -1014,39 +1015,47 @@ function trainingCalendarItems(from: string, to: string, playedDates: Set<string
   return out;
 }
 
-/** Приём БАД: план из профиля + фактический дневник за прошлые дни. */
+/**
+ * Приём БАД: план из профиля + фактический дневник за прошлые дни.
+ * F-04: прогресс/готовность считает общий supplementDayProgress —
+ * план 2 и принято 1 (даже с ручным веществом вне плана) → не done;
+ * слоты доз считаются единицами; без плана — по веществам дня,
+ * а дни без записей не создают пустых событий.
+ */
 function supplementCalendarItems(today: string): CalendarEventItem[] {
   const plan = safe(() => {
     const v = JSON.parse(localStorageRef()?.getItem('he_support_plan_result') ?? '[]');
-    return Array.isArray(v) ? v.filter((x: any) => typeof x === 'string') : [];
+    if (!Array.isArray(v)) return [];
+    return Array.from(new Set(v.filter((x: any) => typeof x === 'string' && x.trim().length > 0)));
   }, [] as string[]);
-  if (!plan.length) return [];
   const diary = readJsonArray('he_support_diary');
-  const byDate = new Map<string, { taken: number; total: number }>();
+  const byDate = new Map<string, any>();
   for (const entry of diary) {
     const date = String(entry?.date ?? '').slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-    const subs = entry?.substances && typeof entry.substances === 'object' ? entry.substances : {};
-    const keys = Object.keys(subs);
-    const taken = keys.filter((k) => subs[k]?.taken).length;
-    byDate.set(date, { taken, total: keys.length });
+    byDate.set(date, entry);
   }
+  if (!plan.length && byDate.size === 0) return [];
   const out: CalendarEventItem[] = [];
   // Прошлое — чтобы видеть пропуски; вперёд — только неделя, иначе виджет
   // утонет в ежедневных строках «БАДы».
   for (let offset = -30; offset <= 7; offset++) {
     const date = addDaysIso(today, offset);
-    const rec = byDate.get(date);
-    const total = Math.max(plan.length, rec?.total ?? 0);
-    const taken = rec?.taken ?? 0;
-    const title = taken > 0 ? `БАДы · принято ${taken}/${total}` : `БАДы · ${plan.length} шт по плану`;
+    const entry = byDate.get(date);
+    if (!plan.length && !entry) continue;
+    const progress = supplementDayProgress(entry, plan);
+    const title = !plan.length
+      ? `БАДы · принято ${progress.takenUnits}/${progress.totalUnits}`
+      : progress.takenUnits > 0
+        ? `БАДы · принято ${progress.takenUnits}/${progress.totalUnits}`
+        : `БАДы · ${plan.length} шт по плану`;
     out.push({
       id: `supp:${date}`,
       date,
       kind: 'supp',
       title: title.slice(0, 120),
       time: '',
-      done: !!rec && rec.total > 0 && taken >= rec.total,
+      done: !!entry && progress.done,
       priority: 'none',
     });
   }

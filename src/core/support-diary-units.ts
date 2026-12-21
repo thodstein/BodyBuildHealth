@@ -87,3 +87,42 @@ export function entryHasTaken(entry: unknown): boolean {
 export function substanceIntakeUnits(intake: unknown): { total: number; taken: number } {
   return intakeDoseUnits(intake);
 }
+
+export interface SupplementDayProgress {
+  takenUnits: number;
+  totalUnits: number;
+  done: boolean;
+}
+
+/**
+ * Прогресс дня по плану БАД для календаря/виджета (F-04):
+ *  • план задан — знаменатель только плановые вещества (ручные вне плана
+ *    не делают день «выполненным» и не искажают X/Y); день без записи =
+ *    0 из плановых единиц;
+ *  • плана нет — считаются вещества, реально записанные в этот день;
+ *  • единицы — слоты доз (F-03), обычная запись = 1 единица;
+ *  • done = есть назначенные единицы и приняты все.
+ */
+export function supplementDayProgress(entry: unknown, planSubs?: readonly string[] | null): SupplementDayProgress {
+  const plan = Array.from(
+    new Set(
+      (Array.isArray(planSubs) ? planSubs : []).filter(
+        (x): x is string => typeof x === 'string' && x.trim().length > 0,
+      ),
+    ),
+  );
+  const subs = isPlainObject(entry) && isPlainObject(entry.substances) ? entry.substances : null;
+  const ids = plan.length > 0 ? plan : subs ? Object.keys(subs) : [];
+  let totalUnits = 0;
+  let takenUnits = 0;
+  for (const id of ids) {
+    const u = intakeDoseUnits(subs ? subs[id] : undefined);
+    totalUnits += u.total;
+    takenUnits += u.taken;
+  }
+  return {
+    takenUnits,
+    totalUnits,
+    done: totalUnits > 0 && takenUnits >= totalUnits,
+  };
+}
