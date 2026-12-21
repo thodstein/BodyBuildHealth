@@ -19,6 +19,7 @@ import {
 } from '../../ui/native/widget-sync';
 import { drainWidgetQueue, queueWaterMl, readFallbackSnapshot } from '../widget-bridge';
 import { localIsoDate } from '../local-date';
+import { writePlanDaySelection } from '../plan-day-selection';
 import { writeSessionClock } from '../session-clock-store';
 import {
   addExerciseToSession,
@@ -815,6 +816,9 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     // подход «забытого» упражнения не должен рождать отдельную тренировку из одного
     // сета. Тест не зависит от времени суток и перехода через полночь.
     const today = localIsoDate();
+    // День плана 0 («Верх A» с «Тягой блока») выбран явно: без startDate движок
+    // выбирает день по дню недели, и тест зависел бы от календаря.
+    writePlanDaySelection(today, 0);
     const now = Date.now();
     const startTime = new Date(now).toTimeString().slice(0, 5);
     let s = startSession('Сегодня', 1);

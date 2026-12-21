@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ночная/системная тёмная тема: те же токены виджетов питания с чуть более
+     контрастным текстом на тёмных обоях. -->
+<resources>
+    <color name="widget_text">#E8F1FF</color>
+    <color name="widget_text_strong">#FFFFFF</color>
+    <color name="widget_muted">#9DB0CF</color>
+    <color name="widget_accent">#D4FF4A</color>
+    <color name="widget_on_accent">#07111F</color>
+    <color name="widget_danger">#FF7B7B</color>
+    <color name="widget_protein">#6FB3FF</color>
+    <color name="widget_fat">#FBBF24</color>
+    <color name="widget_carbs">#FB923C</color>
+    <color name="widget_water">#5CCBFF</color>
+</resources>
