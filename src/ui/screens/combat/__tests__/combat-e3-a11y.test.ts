@@ -20,7 +20,10 @@ const combatSrc =
   CONSTRUCTOR +
   PLAN_VIEW +
   read('src/ui/screens/combat/CombatUI.tsx') +
-  read('src/ui/screens/combat/combat-annual-card.tsx');
+  read('src/ui/screens/combat/combat-annual-card.tsx') +
+  read('src/ui/screens/combat/cb-ready-library.tsx') +
+  read('src/ui/screens/combat/cb-ped-context.tsx') +
+  read('src/ui/screens/combat/cb-why-panel.tsx');
 
 describe('E3.1 — APK: тап-таргеты ≥44px', () => {
   it('ни одного combat-правила с min-height 40px (был .cb-chip)', () => {

@@ -442,6 +442,9 @@ for (const f of [
   'cb-camp-charts.tsx',
   'cb-variants.tsx',
   'cb-camp-measurements.tsx',
+  'cb-ready-library.tsx',
+  'cb-ped-context.tsx',
+  'cb-why-panel.tsx',
 ]) {
   const p = COMBAT_SRC + f;
   const native = readFileSync(p, 'utf8')

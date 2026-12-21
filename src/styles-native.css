@@ -14878,3 +14878,174 @@ html.app-native .pf-hero-grid .pf-hero-card {
 html.app-native [data-planner="detail-backdrop"] {
   --planner-safe-bottom-min: 28px;
 }
+
+
+/* --- 124. COMBAT TWO-PATH, MODES, WHY & READY LIBRARY (2026-12-21) ---
+ * Two planner paths (ready programs / data-driven), modes Fast/Normal/Pro,
+ * ready library, comparison, why-panel and PED context.
+ * All tap targets >= 44px; selectors scoped under html.app-native. */
+html.app-native .combat-constructor .cb-path-mode {
+  gap: 8px !important;
+}
+html.app-native .combat-constructor .cb-path-switch {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 8px !important;
+}
+html.app-native .combat-constructor .cb-path-btn {
+  min-height: 48px !important;
+  min-width: 44px !important;
+  border-radius: 14px !important;
+  font-size: 12.5px !important;
+  line-height: 1.25 !important;
+  white-space: normal !important;
+}
+html.app-native .combat-constructor .cb-path-btn:active {
+  transform: scale(0.98) !important;
+}
+html.app-native .combat-constructor .cb-mode-switch {
+  gap: 6px !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+html.app-native .combat-constructor .cb-mode-switch .cb-chip {
+  flex: 1 1 0;
+  min-width: 96px;
+}
+html.app-native .combat-constructor .cb-fast-start {
+  gap: 8px !important;
+}
+html.app-native .combat-constructor .cb-fast-build,
+html.app-native .combat-constructor .cb-fast-allsteps {
+  min-height: 48px !important;
+  min-width: 44px !important;
+}
+html.app-native .combat-constructor .cb-fast-planbar button {
+  min-height: 44px !important;
+  min-width: 44px !important;
+}
+html.app-native .combat-constructor .cb-pro-details {
+  border-radius: 14px !important;
+  padding: 12px 14px !important;
+}
+html.app-native .combat-constructor .cb-ready-library {
+  gap: 8px !important;
+}
+html.app-native .combat-constructor .cb-ready-search {
+  min-height: 46px !important;
+  width: 100% !important;
+  font-size: 16px !important;
+  border-radius: 12px !important;
+}
+html.app-native .combat-constructor .cb-ready-filters {
+  gap: 8px !important;
+}
+html.app-native .combat-constructor .cb-ready-adapt {
+  gap: 8px !important;
+}
+html.app-native .combat-constructor .cb-ready-notes {
+  border-radius: 12px !important;
+  line-height: 1.45;
+}
+html.app-native .combat-constructor .cb-ready-compare-wrap {
+  border-radius: 14px !important;
+  padding: 12px 14px !important;
+}
+html.app-native .combat-constructor .cb-ready-compare {
+  min-width: 100%;
+  width: max-content;
+  border-collapse: collapse;
+}
+html.app-native .combat-constructor .cb-ready-compare th,
+html.app-native .combat-constructor .cb-ready-compare td {
+  padding: 8px 10px !important;
+  vertical-align: top;
+  font-size: 12px !important;
+}
+html.app-native .combat-constructor .cb-ready-compare-clear,
+html.app-native .combat-constructor .cb-ready-more,
+html.app-native .combat-constructor .cb-ready-compare-btn,
+html.app-native .combat-constructor .cb-ready-apply,
+html.app-native .combat-constructor .cb-ready-build {
+  min-height: 44px !important;
+  min-width: 44px !important;
+  border-radius: 12px !important;
+}
+html.app-native .combat-constructor .cb-ready-actions {
+  gap: 8px !important;
+}
+html.app-native .combat-constructor .cb-ready-detail {
+  line-height: 1.45;
+}
+html.app-native .combat-constructor .cb-ped-context {
+  border-radius: 14px !important;
+  padding: 12px 14px !important;
+}
+html.app-native .combat-constructor .cb-ped-warning {
+  font-size: 11.5px !important;
+  line-height: 1.5 !important;
+}
+html.app-native .combat-constructor .cb-ped-list {
+  padding-left: 18px !important;
+}
+html.app-native .combat-planview .cb-why-panel {
+  gap: 8px !important;
+  padding: 8px 10px !important;
+}
+html.app-native .combat-planview .cb-why-toggle {
+  min-height: 44px !important;
+  min-width: 44px !important;
+  padding: 10px 12px !important;
+  font-size: 12.5px !important;
+}
+html.app-native .combat-planview .cb-why-teaser {
+  white-space: normal !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+html.app-native .combat-planview .cb-why-body {
+  gap: 10px !important;
+}
+html.app-native .combat-planview .cb-why-group {
+  gap: 6px !important;
+}
+html.app-native .combat-planview .cb-why-item {
+  padding: 8px 10px !important;
+  border-radius: 10px !important;
+}
+html.app-native .combat-planview .cb-why-basis {
+  font-size: 10px !important;
+  white-space: normal !important;
+}
+html.app-native .combat-planview .cb-why-gap {
+  border-radius: 10px !important;
+}
+html.app-native .combat-planview .cb-ex-why {
+  min-height: 44px !important;
+  min-width: 44px !important;
+}
+html.app-native .combat-planview .cb-ex-why-body {
+  border-radius: 10px !important;
+  padding: 10px 12px !important;
+}
+@media (max-width: 380px) {
+  html.app-native .combat-constructor .cb-path-switch {
+    grid-template-columns: 1fr !important;
+  }
+  html.app-native .combat-constructor .cb-ready-actions {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  html.app-native .combat-constructor .cb-ready-actions button {
+    width: 100% !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.app-native .combat-constructor .cb-path-btn:active {
+    transform: none !important;
+  }
+}

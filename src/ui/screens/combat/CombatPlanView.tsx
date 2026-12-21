@@ -32,6 +32,7 @@ import type { CombatVariant } from '../../../engines/combat/combat-variants';
 import { CbCampMeasurementsCard } from './cb-camp-measurements';
 import { CbFightWeekCard } from './cb-fight-week';
 import { CbPlanFactCard } from './cb-plan-fact';
+import { CbWhyPanel, CbExerciseWhy } from './cb-why-panel';
 import {
   cbExerciseName,
   cbSwapCandidates,
@@ -740,6 +741,7 @@ export const CombatPlanView: React.FC<Props> = ({
               </InfoBanner>
             ) : null;
           })()}
+          <CbWhyPanel plan={shown} />
           <details
             style={{
               background: 'rgba(255,255,255,0.03)',
@@ -1733,6 +1735,7 @@ export const CombatPlanView: React.FC<Props> = ({
                                   ⚑ {combatStatus(ex)}
                                 </div>
                               )}
+                              <CbExerciseWhy ex={ex} plan={shown} week={wk.week} />
                               {ex.warmupSets && ex.warmupSets.length > 0 && (
                                 <div style={{ fontSize: 10.5, color: '#fff', opacity: 0.7, marginTop: 6 }}>
                                   Разминка: {ex.warmupSets.map((s) => `${s.reps}×${s.weight}кг`).join(' → ')} → рабочие

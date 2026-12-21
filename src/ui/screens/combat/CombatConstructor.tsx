@@ -193,6 +193,8 @@ import {
 } from '../TrainingScreen_parts/training-ui';
 import { CombatPlanView, CbQualityMap, CbMesoCard, CbDiaryCard } from './CombatPlanView';
 import { publishCombatSession, type CombatSessionRequest } from './combat-start-session';
+import { CbReadyLibrary, type CbReadyLibraryContext, type ReadyProgramPatch } from './cb-ready-library';
+import { CbPedContextCard } from './cb-ped-context';
 
 type Step = WizardStep;
 /** Подписи шагов — в формате ББ-авто: номер + текст, эмодзи у шага выдачи. */
@@ -244,6 +246,26 @@ const DUP_RU: Record<string, string> = {
   conjugate: 'Сопряжённая',
 };
 const STYLE_RU: Record<string, string> = { striker: 'Ударник', grappler: 'Борец', hybrid: 'Гибрид' };
+const TECH_RU: Record<string, string> = {
+  none: 'Нет',
+  rest_pause: 'Rest-pause',
+  myo_reps: 'Myo-reps',
+  cluster: 'Cluster 3×3 / 20с',
+  contrast: 'Contrast тяж+плио',
+};
+const COND_RU: Record<string, string> = {
+  auto: 'Авто',
+  off: 'Выкл',
+  aerobic: 'Aerobic Zone2',
+  alactic: 'Алактатная',
+  lactic: 'Лактатная',
+};
+const COURSE_RU: Record<string, string> = {
+  auto: 'Авто',
+  mild: 'Лёгкая',
+  moderate: 'Средняя',
+  heavy: 'Тяжёлая',
+};
 
 const rangeStyle: React.CSSProperties = {
   width: '100%',
@@ -442,6 +464,10 @@ export const CombatConstructor: React.FC = () => {
   const {
     step,
     setStep,
+    workMode,
+    setWorkMode,
+    planPath,
+    setPlanPath,
     discipline,
     setDiscipline,
     goal,
@@ -988,6 +1014,8 @@ export const CombatConstructor: React.FC = () => {
     workMaxByExercise?: Record<string, number>;
     testWeekEvery?: number;
     testWeekResults?: Record<string, number>;
+    /** Патч входа (например, готовой программы) — перекрывает state после `...extra`. */
+    inputs?: Partial<CombatInput>;
   }) => {
     const extra: any = readProfileExtra();
     // P1-27: RTP-гейт — если протокол возврата начат и не завершён, сборка ограничивает интенсивность
@@ -1006,6 +1034,12 @@ export const CombatConstructor: React.FC = () => {
       }
     }
     const wcProtocol = buildWcProtocol();
+    // Переопределение входа (готовая программа) может сбросить весогонку —
+    // для записи журнала/тоста берём эффективный протокол, а не старый state.
+    const effectiveWcProtocol =
+      overrides?.inputs && 'weightCutProtocol' in (overrides.inputs as any)
+        ? (overrides.inputs as any).weightCutProtocol
+        : wcProtocol;
     // P1-12: спарринг учитывается только при включённом мастере «нагрузка вне зала»
     // Э1.1: avgDurationMin из журнала (кнопка «Из журнала») масштабирует нагрузку
     const sparringLoad =
@@ -1096,6 +1130,7 @@ export const CombatConstructor: React.FC = () => {
       cyclePhase: cyclePhase || undefined,
       courseIntensity: courseIntensity !== 'auto' ? courseIntensity : undefined,
       ...extra,
+      ...(overrides?.inputs || {}),
     } as any;
     try {
       let trend: any = null;
@@ -1258,12 +1293,12 @@ export const CombatConstructor: React.FC = () => {
       setMsg(`⛔ Сборка заблокирована: ошибок ${p.validation!.errors.length} — исправьте и соберите заново`);
       setTimeout(() => setMsg(''), 4000);
       setStep('plan');
-      return;
+      return false;
     }
     saveCombatPlan(p);
     // PRO-5: старт весогонки фиксируем в журнале замеров — успешная сборка, не ошибка
     try {
-      recordCombatCut(wcProtocol as any, localIsoDate());
+      recordCombatCut(effectiveWcProtocol as any, localIsoDate());
     } catch {}
     // P0-6: фиксируем хэш успешной сборки — повторный клик с теми же входами идемпотентен
     try {
@@ -1326,10 +1361,11 @@ export const CombatConstructor: React.FC = () => {
       '✦ План собран · ' +
         (periodizationModel || 'atr_10') +
         (fightDate ? ' · тапер к бою' : '') +
-        (wcProtocol ? ' · весогонка ' + wcProtocol.targetLossKg + 'кг' : ''),
+        (effectiveWcProtocol ? ' · весогонка ' + effectiveWcProtocol.targetLossKg + 'кг' : ''),
     );
     setTimeout(() => setMsg(''), 3000);
     setStep('plan');
+    return true;
   };
 
   const pushHistory = (p: CombatPlan) => setHistory((h) => [...h.slice(-9), JSON.parse(JSON.stringify(p))]);
@@ -1863,6 +1899,50 @@ export const CombatConstructor: React.FC = () => {
     setMsg(m);
     setTimeout(() => setMsg(''), 2200);
   };
+  /** Синхронизация визарда патчем готовой программы — тот же набор сеттеров, что у цикла. */
+  const syncReadyPatch = (patch: ReadyProgramPatch) => {
+    setDiscipline(patch.discipline);
+    setGoal(patch.goal);
+    setLevel(patch.level);
+    setWeeks(patch.weeks);
+    setDays(patch.daysPerWeek);
+    setPeriodizationModel(patch.periodizationModel as any);
+    setPatternId(patch.patternId);
+    setSeasonMode('off');
+    setInSeasonSessions(2);
+  };
+  const applyReadyProgram = (patch: ReadyProgramPatch, notes: string[], programName: string) => {
+    syncReadyPatch(patch);
+    buzzStep();
+    const noteText = notes.join(' · ');
+    doMsg(`✦ «${programName}» применена${noteText ? `: ${noteText}` : ''}`);
+  };
+  /** One-click сборка по готовой программе: патч передаётся через build({ inputs }),
+   *  а не через асинхронные сеттеры состояния. Ready-путь скрывает панели шагов,
+   *  поэтому после сборки переключаем planPath на 'data' и остаёмся на шаге 'plan' —
+   *  рендерится обычный CombatPlanView. */
+  const buildReadyProgram = async (patch: ReadyProgramPatch, notes: string[], programName: string) => {
+    syncReadyPatch(patch);
+    buzzStep();
+    // Патч готовой программы не задаёт сезон/весогонку — сбрасываем их и в самой
+    // сборке, иначе в одном тике build() прочитал бы старые seasonMode/weightCut
+    // из замыкания (весогонка не из цели шаблона давала бы ложную ошибку сгонки).
+    const ok = await build({
+      inputs: {
+        ...patch,
+        seasonMode: undefined,
+        inSeasonSessions: undefined,
+        ...(patch.goal !== 'weight_cut' ? { weightCutKg: 0, weightCutProtocol: null } : {}),
+      } as Partial<CombatInput>,
+    });
+    // Переключаем всегда: при ошибке валидации build() уже положил план с
+    // красным блоком ошибок в state — его нужно показать, а не прятать за библиотекой.
+    setPlanPath('data');
+    if (!ok) return;
+    const noteText = notes.join(' · ');
+    setMsg(`🚀 «${programName}»${noteText ? `: ${noteText}` : ' — план собран'}`);
+    setTimeout(() => setMsg(''), 4500);
+  };
   const mesoPrev = React.useMemo(() => {
     try {
       const h = loadCombatPlans();
@@ -2047,6 +2127,79 @@ export const CombatConstructor: React.FC = () => {
         ? `вне зала ${outside?.sessionsPerWeek ?? 0}×`
         : 'выкл';
   const paramsSummary = `${ruLabel(PERIODIZATION_RU, periodizationModel ?? 'atr_10')} · ${weeks}нед · ${days}×`;
+  const isReadyPath = planPath === 'ready';
+  const isFastPath = planPath === 'data' && workMode === 'fast';
+  const showStepNav = planPath === 'data' && workMode !== 'fast';
+  const proRows: { label: string; value: string; effect: string }[] = [
+    {
+      label: 'Методика',
+      value: METHOD_RU[methodology ?? ''] || String(methodology),
+      effect: 'порядок упражнений: база / пред- / постутомление',
+    },
+    {
+      label: 'DUP-волны',
+      value: DUP_RU[dupMode ?? ''] || String(dupMode),
+      effect: 'волны интенсивности внутри недели',
+    },
+    {
+      label: 'Техника интенсивности',
+      value: TECH_RU[String(intensityTech)] || String(intensityTech),
+      effect: 'приёмы интенсивности в базе и аксессуарах',
+    },
+    {
+      label: 'Кондиция',
+      value: COND_RU[String(conditioningMode)] || String(conditioningMode),
+      effect: 'модальность кондиции в плане',
+    },
+    {
+      label: 'Периодизация',
+      value: ruLabel(PERIODIZATION_RU, periodizationModel ?? 'atr_10'),
+      effect: 'раскладка фаз цикла',
+    },
+    {
+      label: 'Вне зала',
+      value: `×${outsideMetrics?.volumeMultiplier ?? 1}`,
+      effect: `множитель объёма (${outsideEnabled ? (sparringEnabled ? 'спарринг' : 'вне зала') : 'выкл'})`,
+    },
+    ...(acwr
+      ? [
+          {
+            label: 'ACWR',
+            value: `${acwr.ratio} · ${ruLabel(ZONE_RU, acwr.zone)}`,
+            effect: 'зона нагрузки: корректирует объём и RIR',
+          },
+        ]
+      : []),
+    {
+      label: 'Тестовая неделя',
+      value: testWeekEvery > 0 ? `${testWeekEvery} нед` : 'Выкл',
+      effect: 'короткая сессия синглов раз в N недель',
+    },
+    {
+      label: 'Сезон',
+      value: seasonMode === 'in_season' ? `В сезоне · ${inSeasonSessions} сесс./нед` : 'Обычный',
+      effect: '1–2 силовые сессии, объём ≤40%',
+    },
+    { label: 'Структурный бой', value: fightSim ? 'Вкл' : 'Выкл', effect: 'раунды/EMOM в кондиции' },
+    { label: 'Меньше ударной нагрузки', value: lowImpactMode ? 'Вкл' : 'Выкл', effect: 'без прыжкового плио' },
+    {
+      label: 'Интенсивность курса (PED)',
+      value: COURSE_RU[courseIntensity] || String(courseIntensity),
+      effect: 'PED-надбавка объёма: ±3% (лёгкая/тяжёлая)',
+    },
+  ];
+  const readyContext: CbReadyLibraryContext = {
+    goal,
+    level,
+    weeks,
+    daysPerWeek: days,
+    sex,
+    age,
+    fightDate,
+    travelMode,
+    injuries,
+    equipmentInventory: gymInventory ?? undefined,
+  };
 
   return (
     /* Корень — 1-в-1 с ББ-авто: без своих отступов и maxWidth, их даёт
@@ -2071,11 +2224,104 @@ export const CombatConstructor: React.FC = () => {
             bg="linear-gradient(135deg, rgba(168,85,247,0.28), rgba(236,72,153,0.22))"
             border="rgba(255,255,255,0.14)"
           >
-            {stepIndex}/7 · {STEP_LABEL_RU[step]}
+            {isReadyPath
+              ? '📚 Готовые программы'
+              : isFastPath
+                ? step === 'plan'
+                  ? 'План'
+                  : '⚡ Быстрый старт'
+                : `${stepIndex}/7 · ${STEP_LABEL_RU[step]}`}
           </Badge>
         </span>
       </div>
-      {renderStepNav()}
+
+      {/* Два пути планировщика + режим мастера: только UI-состояние (не CombatInput). */}
+      <div className="cb-path-mode" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div
+          className="cb-path-switch"
+          role="group"
+          aria-label="Путь планирования"
+          style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
+        >
+          <button
+            type="button"
+            data-cb="path-ready"
+            aria-pressed={planPath === 'ready'}
+            onClick={() => {
+              buzzStep();
+              setPlanPath('ready');
+            }}
+            className="cb-path-btn cb-path-ready"
+            style={{
+              ...(planPath === 'ready' ? BTN_PRIMARY : BTN),
+              minHeight: 44,
+              minWidth: 44,
+              flex: '1 1 150px',
+              padding: '12px 14px',
+              fontSize: 13,
+              borderRadius: 12,
+            }}
+          >
+            📚 Готовые программы
+          </button>
+          <button
+            type="button"
+            data-cb="path-data"
+            aria-pressed={planPath === 'data'}
+            onClick={() => {
+              buzzStep();
+              setPlanPath('data');
+            }}
+            className="cb-path-btn cb-path-data"
+            style={{
+              ...(planPath === 'data' ? BTN_PRIMARY : BTN),
+              minHeight: 44,
+              minWidth: 44,
+              flex: '1 1 150px',
+              padding: '12px 14px',
+              fontSize: 13,
+              borderRadius: 12,
+            }}
+          >
+            ⚙ Генерация по данным
+          </button>
+        </div>
+        <div
+          className="cb-mode-switch"
+          role="group"
+          aria-label="Режим мастера"
+          style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+        >
+          <ChipToggle
+            active={workMode === 'fast'}
+            onClick={() => {
+              buzzStep();
+              setWorkMode('fast');
+            }}
+          >
+            ⚡ Быстрый
+          </ChipToggle>
+          <ChipToggle
+            active={workMode === 'normal'}
+            onClick={() => {
+              buzzStep();
+              setWorkMode('normal');
+            }}
+          >
+            Обычный
+          </ChipToggle>
+          <ChipToggle
+            active={workMode === 'pro'}
+            onClick={() => {
+              buzzStep();
+              setWorkMode('pro');
+            }}
+          >
+            Про
+          </ChipToggle>
+        </div>
+      </div>
+      {showStepNav && renderStepNav()}
 
       {/* Статусная строка режима — без отдельной карточки: карточки начинаются
           с шагов, как в ББ-авто (единый плотный каркас планировщиков). */}
@@ -2133,8 +2379,175 @@ export const CombatConstructor: React.FC = () => {
         </div>
       </div>
 
-      {step === 'params' && (
+      {isReadyPath && (
+        <CbReadyLibrary
+          context={readyContext}
+          onApply={applyReadyProgram}
+          onBuildPlan={buildReadyProgram}
+          onToast={doMsg}
+        />
+      )}
+
+      {isFastPath && step !== 'plan' && (
+        <div
+          className="cb-pane cb-fast-start"
+          data-cb="fast-start"
+          style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+        >
+          <SectionCard
+            icon="⚡"
+            title="Быстрый старт"
+            subtitle="Только ключевые параметры — план собирается одним нажатием. Остальные настройки — в режимах «Обычный» и «Про»."
+          >
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
+              <CombatPopupSelect
+                label="Дисциплина"
+                value={discipline}
+                onChange={(v) => setDiscipline(v as any)}
+                options={[
+                  { id: 'boxing', label: '🥊 Бокс', desc: 'шея / кор / ротация' },
+                  { id: 'mma', label: '🥋 ММА', desc: 'шея / хват / тяга' },
+                  { id: 'wrestling', label: '🤼 Борьба', desc: 'шея / хват ×1.3' },
+                  { id: 'kickboxing', label: '🦵 Кикбоксинг', desc: 'ноги / ротация' },
+                  { id: 'general', label: '🏋️ Общая', desc: 'баланс' },
+                ]}
+              />
+              <CombatPopupSelect
+                label="Цель зала"
+                value={goal}
+                onChange={(v) => setGoal(v as any)}
+                options={[
+                  { id: 'power', label: '⚡ Взрывная сила', desc: 'пик мощности, RIR 2-3' },
+                  { id: 'endurance', label: '🔥 Выносливость', desc: 'RIR 3-4, объём' },
+                  { id: 'maintenance', label: '🛡️ Поддержание', desc: 'RIR 4, минимум' },
+                  { id: 'camp', label: '🏕️ Кэмп к бою', desc: 'спец. подготовка' },
+                  { id: 'weight_cut', label: '⚖️ Весогонка', desc: 'ISSN, дефицит' },
+                ]}
+              />
+              <CombatPopupSelect
+                label="Уровень"
+                value={level}
+                onChange={(v) => changeLevel(v as any)}
+                options={[
+                  { id: 'beginner', label: 'Новичок', desc: 'RIR 3-4, техника' },
+                  { id: 'intermediate', label: 'Средний', desc: 'RIR 2-3' },
+                  { id: 'advanced', label: 'Продвинутый', desc: 'RIR 1-2, taper' },
+                  { id: 'enhanced', label: '💊 На курсе', desc: '+объём, PED' },
+                ]}
+              />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+              <Field label="Дней/нед" hint={`${days}× — зал`}>
+                <div role="group" aria-label="Дней в неделю" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {[2, 3, 4].map((n) => (
+                    <ChipToggle key={n} active={days === n} onClick={() => changeDays(n)}>
+                      {n}×
+                    </ChipToggle>
+                  ))}
+                </div>
+              </Field>
+              <div style={{ maxWidth: 220 }}>
+                <CombatPopupNumber
+                  label="Недель"
+                  value={weeks}
+                  min={2}
+                  max={12}
+                  suffix="нед"
+                  onChange={(v) => setWeeks(Math.max(2, Math.min(12, Math.round(v))))}
+                />
+              </div>
+            </div>
+            <button
+              type="button"
+              className="cb-build cb-fast-build"
+              onClick={() => void build()}
+              style={{
+                ...BTN_PRIMARY,
+                width: '100%',
+                minHeight: 44,
+                minWidth: 44,
+                padding: '14px 16px',
+                fontSize: 13,
+                borderRadius: 14,
+              }}
+            >
+              ⚡ Собрать план за 1 клик
+            </button>
+            <button
+              type="button"
+              className="cb-fast-allsteps"
+              onClick={() => setWorkMode('normal')}
+              style={{ ...BTN_GHOST, width: '100%', minHeight: 44, minWidth: 44 }}
+            >
+              Все шаги
+            </button>
+          </SectionCard>
+        </div>
+      )}
+
+      {isFastPath && step === 'plan' && (
+        <div className="cb-fast-planbar" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => go('params')}
+            style={{ ...T_BTN_GHOST, flex: 1, minHeight: 44, minWidth: 44 }}
+          >
+            ← Параметры
+          </button>
+          <button
+            type="button"
+            onClick={() => setWorkMode('normal')}
+            style={{ ...T_BTN_GHOST, flex: 1, minHeight: 44, minWidth: 44 }}
+          >
+            Все шаги
+          </button>
+        </div>
+      )}
+
+      {step === 'params' && !isReadyPath && !isFastPath && (
         <div className="cb-pane" data-pane="params" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {workMode === 'pro' && (
+            <div
+              className="cb-pro-details"
+              data-cb="pro-details"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                padding: '12px 14px',
+                borderRadius: 14,
+                background: 'linear-gradient(180deg, rgba(168,85,247,0.10), rgba(20,22,28,0.55))',
+                border: '1px solid rgba(168,85,247,0.26)',
+                fontSize: 11,
+                color: '#fff',
+              }}
+            >
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>⚙ PRO-детали параметров</div>
+              <div style={{ display: 'grid', gap: 4 }}>
+                {proRows.map((r) => (
+                  <div
+                    key={r.label}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                      padding: '4px 0',
+                      borderBottom: '0.5px solid rgba(255,255,255,0.06)',
+                    }}
+                  >
+                    <span style={{ fontWeight: 700, color: '#d8b4fe' }}>{r.label}</span>
+                    <span style={{ fontWeight: 700, color: '#fff' }}>{r.value}</span>
+                    <span style={{ flex: '1 1 100%', color: '#fff', opacity: 0.86 }}>{r.effect}</span>
+                  </div>
+                ))}
+              </div>
+              <div style={{ fontSize: 10.5, lineHeight: 1.45, color: '#fff', opacity: 0.9 }}>
+                Доступны все 7 шагов и сырые входы — блок «Про» лишь показывает сводку продвинутых параметров и их
+                эффект; сами параметры редактируются в шагах 1–3.
+              </div>
+            </div>
+          )}
           <CbSec
             title="🎯 Дисциплина и цель"
             defaultOpen
@@ -2355,7 +2768,7 @@ export const CombatConstructor: React.FC = () => {
         </div>
       )}
 
-      {step === 'athlete' && (
+      {step === 'athlete' && !isReadyPath && !isFastPath && (
         <div className="cb-pane" data-pane="athlete" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <CbSec title="👤 Антропометрия" defaultOpen summary={athleteSummary}>
             <SectionCard icon="👤" title="Антропометрия" subtitle="Вес и возраст — КБЖУ и фолбэк рабочего веса">
@@ -2478,6 +2891,7 @@ export const CombatConstructor: React.FC = () => {
                   ))}
                 </div>
               </Field>
+              <CbPedContextCard />
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <CombatPopupNumber
                   label="Экстензия шеи"
@@ -2880,7 +3294,7 @@ export const CombatConstructor: React.FC = () => {
         </div>
       )}
 
-      {step === 'outside' && (
+      {step === 'outside' && !isReadyPath && !isFastPath && (
         <div className="cb-pane" data-pane="outside" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <CbSec title="🏁 Дата боя и тапер" defaultOpen summary={fightDate || 'без даты'}>
             <SectionCard icon="🏁" title="Дата боя и тапер" subtitle="Дата боя включает авто-тапер + сауну">
@@ -3488,7 +3902,7 @@ export const CombatConstructor: React.FC = () => {
         </div>
       )}
 
-      {step === 'split' && (
+      {step === 'split' && !isReadyPath && !isFastPath && (
         <div className="cb-pane" data-pane="split" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <SectionCard icon="✨" title="Рекомендация" subtitle="Подбор сплита по дням, вне зала и уровню" accent>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -3786,7 +4200,7 @@ export const CombatConstructor: React.FC = () => {
         </div>
       )}
 
-      {step === 'plan' && plan && (
+      {step === 'plan' && plan && !isReadyPath && (
         <CombatPlanView
           plan={plan}
           historyLen={history.length}
@@ -3828,7 +4242,7 @@ export const CombatConstructor: React.FC = () => {
           setMsg={setMsg}
         />
       )}
-      {step === 'plan' && !plan && (
+      {step === 'plan' && !plan && !isReadyPath && (
         <SectionCard
           icon="📋"
           title="План ещё не собран"
@@ -3857,9 +4271,9 @@ export const CombatConstructor: React.FC = () => {
           </div>
         </SectionCard>
       )}
-      {step === 'plan' && plan && renderNavRow('split', 'quality')}
+      {step === 'plan' && plan && !isReadyPath && !isFastPath && renderNavRow('split', 'quality')}
 
-      {step === 'quality' && plan && (
+      {step === 'quality' && plan && !isReadyPath && !isFastPath && (
         <div className="cb-pane" data-pane="quality" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <SectionCard
             icon="📋"
@@ -4051,7 +4465,7 @@ export const CombatConstructor: React.FC = () => {
           {renderNavRow('plan', 'export')}
         </div>
       )}
-      {step === 'quality' && !plan && (
+      {step === 'quality' && !plan && !isReadyPath && !isFastPath && (
         <SectionCard
           icon="✦"
           title="Сначала соберите план"
@@ -4078,7 +4492,7 @@ export const CombatConstructor: React.FC = () => {
         </SectionCard>
       )}
 
-      {step === 'export' && (
+      {step === 'export' && !isReadyPath && !isFastPath && (
         <div className="cb-pane" data-pane="export" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {/* Э4.1: сохранённые планы — загрузка/удаление (раньше список жил только в истории мезоцикла) */}
           <SectionCard

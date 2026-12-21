@@ -20,8 +20,53 @@ import type { AnnualCB } from '../../../engines/combat/combat-annual';
 
 export type WizardStep = 'params' | 'athlete' | 'outside' | 'split' | 'plan' | 'quality' | 'export';
 
+/** UI-режим мастера (только интерфейс, не вход движка/CombatInput). */
+export type CombatWorkMode = 'fast' | 'normal' | 'pro';
+/** Путь конструктора: библиотека готовых программ или генерация по данным. */
+export type CombatPlanPath = 'ready' | 'data';
+
+const COMBAT_UI_MODE_KEY = 'he_combat_ui_mode_v1';
+const COMBAT_UI_PATH_KEY = 'he_combat_ui_path_v1';
+const COMBAT_WORK_MODES: readonly CombatWorkMode[] = ['fast', 'normal', 'pro'];
+const COMBAT_PLAN_PATHS: readonly CombatPlanPath[] = ['ready', 'data'];
+
+function readCombatUiChoice<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+  try {
+    if (typeof localStorage === 'undefined') return fallback;
+    const raw = localStorage.getItem(key);
+    return raw && (allowed as readonly string[]).includes(raw) ? (raw as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function persistCombatUiChoice(key: string, value: string): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(key, value);
+  } catch {
+    /* квота/приватный режим — UI-выбор просто не переживёт перезагрузку */
+  }
+}
+
 export function useCombatWizard() {
   const [step, setStep] = useState<WizardStep>('params');
+  const [workMode, setWorkModeState] = useState<CombatWorkMode>(() =>
+    readCombatUiChoice(COMBAT_UI_MODE_KEY, COMBAT_WORK_MODES, 'normal'),
+  );
+  const [planPath, setPlanPathState] = useState<CombatPlanPath>(() =>
+    readCombatUiChoice(COMBAT_UI_PATH_KEY, COMBAT_PLAN_PATHS, 'data'),
+  );
+  const setWorkMode = (mode: CombatWorkMode) => {
+    const safe = COMBAT_WORK_MODES.includes(mode) ? mode : 'normal';
+    setWorkModeState(safe);
+    persistCombatUiChoice(COMBAT_UI_MODE_KEY, safe);
+  };
+  const setPlanPath = (path: CombatPlanPath) => {
+    const safe = COMBAT_PLAN_PATHS.includes(path) ? path : 'data';
+    setPlanPathState(safe);
+    persistCombatUiChoice(COMBAT_UI_PATH_KEY, safe);
+  };
   const [discipline, setDiscipline] = useState<CombatInput['discipline']>('mma');
   const [goal, setGoal] = useState<CombatInput['goal']>('power');
   const [level, setLevel] = useState<CombatInput['level']>('intermediate');
@@ -191,6 +236,11 @@ export function useCombatWizard() {
     // step
     step,
     setStep,
+    // UI-only: путь и режим мастера (не входят в CombatInput)
+    workMode,
+    setWorkMode,
+    planPath,
+    setPlanPath,
     discipline,
     setDiscipline,
     goal,
