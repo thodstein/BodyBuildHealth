@@ -53,7 +53,7 @@ describe('protein-kidney-tolerance: формулы', () => {
   });
 
   it('оценка осмолярности мочи по SG работает и отдаёт диапазон', () => {
-    const r = estimateUrineOsmolality(1.020);
+    const r = estimateUrineOsmolality(1.02);
     expect(r.value).toBe(800);
     expect(r.range?.[0]).toBeLessThan(800);
     expect(r.range?.[1]).toBeGreaterThan(800);
@@ -95,17 +95,53 @@ describe('protein-kidney-tolerance: потолок белка', () => {
   });
 
   it('расширяет до переносимости только при чистых маркерах', () => {
-    expect(proteinToleranceCap({ training: 'resistance', age: 30, egfr: 105, ureaMmolL: 5, urineSg: 1.015, hasProteinuriaData: true }).cap).toBe(3.0);
+    expect(
+      proteinToleranceCap({
+        training: 'resistance',
+        age: 30,
+        egfr: 105,
+        ureaMmolL: 5,
+        urineSg: 1.015,
+        hasProteinuriaData: true,
+      }).cap,
+    ).toBe(3.0);
     // Следы белка — уже не «чисто».
-    expect(proteinToleranceCap({ training: 'resistance', age: 30, egfr: 105, ureaMmolL: 5, proteinuriaScore: 0.5, hasProteinuriaData: true }).cap).toBe(2.2);
+    expect(
+      proteinToleranceCap({
+        training: 'resistance',
+        age: 30,
+        egfr: 105,
+        ureaMmolL: 5,
+        proteinuriaScore: 0.5,
+        hasProteinuriaData: true,
+      }).cap,
+    ).toBe(2.2);
     // Концентрированная моча — сначала вода.
-    expect(proteinToleranceCap({ training: 'resistance', age: 30, egfr: 105, ureaMmolL: 5, urineSg: 1.035, hasProteinuriaData: true }).cap).toBe(2.2);
+    expect(
+      proteinToleranceCap({
+        training: 'resistance',
+        age: 30,
+        egfr: 105,
+        ureaMmolL: 5,
+        urineSg: 1.035,
+        hasProteinuriaData: true,
+      }).cap,
+    ).toBe(2.2);
     // Без белка мочи расширения нет: «не проверено» ≠ «чисто».
-    expect(proteinToleranceCap({ training: 'resistance', age: 30, egfr: 105, ureaMmolL: 5, urineSg: 1.015 }).cap).toBe(2.2);
+    expect(proteinToleranceCap({ training: 'resistance', age: 30, egfr: 105, ureaMmolL: 5, urineSg: 1.015 }).cap).toBe(
+      2.2,
+    );
   });
 
   it('до 5 г/кг расширяет только уже экстремальный белок, а не «с нуля»', () => {
-    const clean = { training: 'resistance' as const, age: 30, egfr: 105, ureaMmolL: 5, urineSg: 1.015, hasProteinuriaData: true };
+    const clean = {
+      training: 'resistance' as const,
+      age: 30,
+      egfr: 105,
+      ureaMmolL: 5,
+      urineSg: 1.015,
+      hasProteinuriaData: true,
+    };
     expect(proteinToleranceCap({ ...clean, proteinGPerKg: 2.0 }).cap).toBe(3.0);
     expect(proteinToleranceCap({ ...clean, proteinGPerKg: 4.5 }).cap).toBe(5.0);
     // Для рекреационных — 4.0, для малоподвижных — 3.2: 5 г/кг не универсальная норма.
@@ -146,7 +182,7 @@ describe('protein-kidney-tolerance: вердикт', () => {
   });
 
   it('4.5 г/кг + чистые анализы: предел 5, но это экстремальный режим с врачом и контролем', () => {
-    const r = calcProteinKidney(base({ proteinGPerDay: 360 }));
+    const r = calcProteinKidney(base({ proteinGPerDay: 360, waterMlPerDay: 4500 }));
     expect(r.proteinGPerKg).toBe(4.5);
     expect(r.capGPerKg).toBe(5);
     expect(r.extreme).toBe(true);
@@ -226,9 +262,25 @@ describe('protein-kidney-tolerance: вердикт', () => {
   });
 
   it('ААС: СКФ 78 по креатинину даёт 2.8, без ААС — не расширяет', () => {
-    const withAas = proteinToleranceCap({ training: 'resistance', age: 30, aasUse: true, aasCreatinineOnly: true, egfr: 78, ureaMmolL: 5, urineSg: 1.015, hasProteinuriaData: true });
+    const withAas = proteinToleranceCap({
+      training: 'resistance',
+      age: 30,
+      aasUse: true,
+      aasCreatinineOnly: true,
+      egfr: 78,
+      ureaMmolL: 5,
+      urineSg: 1.015,
+      hasProteinuriaData: true,
+    });
     expect(withAas.cap).toBe(2.8);
-    const plain = proteinToleranceCap({ training: 'resistance', age: 30, egfr: 78, ureaMmolL: 5, urineSg: 1.015, hasProteinuriaData: true });
+    const plain = proteinToleranceCap({
+      training: 'resistance',
+      age: 30,
+      egfr: 78,
+      ureaMmolL: 5,
+      urineSg: 1.015,
+      hasProteinuriaData: true,
+    });
     expect(plain.cap).toBe(2.2);
   });
 
@@ -327,12 +379,14 @@ describe('protein-kidney-tolerance: вердикт', () => {
   });
 
   it('без анализов честно говорит «нет данных», а не выдумывает норму', () => {
-    const r = calcProteinKidney(base({
-      ureaMmolL: undefined,
-      creatinineUmolL: undefined,
-      urineSg: undefined,
-      waterMlPerDay: undefined,
-    }));
+    const r = calcProteinKidney(
+      base({
+        ureaMmolL: undefined,
+        creatinineUmolL: undefined,
+        urineSg: undefined,
+        waterMlPerDay: undefined,
+      }),
+    );
     expect(r.egfr).toBeUndefined();
     expect(r.bunCrPattern).toBe('unknown');
     expect(r.hydrationStatus).toBe('unknown');
@@ -455,10 +509,21 @@ describe('protein-kidney-tolerance: клинические уточнения', 
   });
 
   it('история игнорирует битые записи', () => {
-    localStorage.setItem(PROTEIN_KIDNEY_HISTORY_KEY, JSON.stringify([
-      { date: '2026-01-01', score: 'нет', proteinGPerKg: 2 },
-      { date: '2026-01-02', score: 10, proteinGPerKg: 2, level: 'low', capGPerKg: 3, headroomGPerDay: 10, proteinGPerDay: 160 },
-    ]));
+    localStorage.setItem(
+      PROTEIN_KIDNEY_HISTORY_KEY,
+      JSON.stringify([
+        { date: '2026-01-01', score: 'нет', proteinGPerKg: 2 },
+        {
+          date: '2026-01-02',
+          score: 10,
+          proteinGPerKg: 2,
+          level: 'low',
+          capGPerKg: 3,
+          headroomGPerDay: 10,
+          proteinGPerDay: 160,
+        },
+      ]),
+    );
     const h = loadProteinKidneyHistory();
     expect(h).toHaveLength(1);
     expect(h[0]?.date).toBe('2026-01-02');

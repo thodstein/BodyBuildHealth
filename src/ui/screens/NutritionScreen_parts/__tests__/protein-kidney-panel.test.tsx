@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
-import { uacrToMgMmol } from '../ProteinKidneyPanel';
+import { uacrToMgMmol, urineCreatinineMmol, volumeMl } from '../ProteinKidneyPanel';
 import { ProteinKidneyPanel, buildRetestIcs, mergeLatestLabs } from '../ProteinKidneyPanel';
 import { NutritionScreen } from '../../NutritionScreen';
 import { PROTEIN_KIDNEY_INPUT_KEY } from '../../../../engines/protein-kidney-tolerance.engine';
@@ -43,7 +43,7 @@ function setNumber(label: string, value: number) {
 
   const area = document.querySelector('.mh-popupoverlay');
   if (!area) throw new Error(`попап «${label}» не открылся`);
-  const input = area.querySelector('input[type="number"]') as HTMLInputElement;
+  const input = area.querySelector('input') as HTMLInputElement;
   expect(input, `в попапе «${label}» нет input`).toBeTruthy();
   fireEvent.change(input, { target: { value: String(value) } });
 
@@ -290,5 +290,15 @@ describe('ProteinKidneyPanel: вкладка и ввод', () => {
     expect(uacrToMgMmol(50, 'mg/g')).toBeCloseTo(5.65, 2);
     expect(uacrToMgMmol(5, 'мг/ммоль')).toBe(5);
     expect(uacrToMgMmol(5, 'mg/mmol')).toBe(5);
+  });
+  it('19. единицы мочи: креатинин мг/л = 0.00884 ммоль/л, объём «л/сут» → 2000 мл', () => {
+    // Раньше коэффициент 0.000884 занижал креатинин мочи в 10 раз → UPCR завышался,
+    // провоцируя ложные A3/протеинурию и hardStop.
+    expect(urineCreatinineMmol(1000, 'mg/l')).toBeCloseTo(8.84, 3);
+    expect(urineCreatinineMmol(1, 'g/l')).toBeCloseTo(8.84, 3);
+    expect(urineCreatinineMmol(100, 'mg/dl')).toBeCloseTo(8.84, 3);
+    expect(volumeMl(2, 'l/day')).toBe(2000);
+    expect(volumeMl(2, 'l/24h')).toBe(2000);
+    expect(volumeMl(2000, 'ml')).toBe(2000);
   });
 });

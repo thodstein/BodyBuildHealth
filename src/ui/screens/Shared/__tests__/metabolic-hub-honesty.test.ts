@@ -36,7 +36,16 @@ describe('хаб «Метаболизм» — честность подписе�
 
   it('E1.2: канон покрывает все 8 методов, а не 5', () => {
     const src = constants();
-    for (const id of ['katch_mcardle', 'cunningham', 'owen', 'ten_haaf', 'mifflin', 'harris_revised', 'henry', 'livingston']) {
+    for (const id of [
+      'katch_mcardle',
+      'cunningham',
+      'owen',
+      'ten_haaf',
+      'mifflin',
+      'harris_revised',
+      'henry',
+      'livingston',
+    ]) {
       expect(src, `метод ${id} должен иметь подпись`).toContain(`${id}:`);
     }
   });
@@ -94,8 +103,8 @@ describe('хаб «Метаболизм» — честность подписе�
   it('E1.3: формулы не подменены — TyG остаётся ln(TG×Gluc/2), HOMA-IR — глюкоза×инсулин', () => {
     const src = constants();
     // страховка от «сделаем один показатель копией другого»
-    expect(src).toMatch(/calcTyG[\s\S]{0,400}?Math\.log\(\(tgMgDl\*glucoseMgDl\)\/2\)/);
-    expect(src).toMatch(/calcHomaIR[\s\S]{0,400}?glucoseMmol \* insulinMuMl \/ 22\.5/);
+    expect(src).toMatch(/calcTyG[\s\S]{0,400}?Math\.log\(\(tgMgDl\s*\*\s*glucoseMgDl\)\s*\/\s*2\)/);
+    expect(src).toMatch(/calcHomaIR[\s\S]{0,400}?glucoseMmol\s*\*\s*insulinMuMl\)?\s*\/\s*22\.5/);
   });
 
   it('waterfall TDEE: сумма BMR+NEAT+EAT не выдаёт себя за расход с TEF и целью', () => {

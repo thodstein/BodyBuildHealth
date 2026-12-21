@@ -11,7 +11,11 @@ import { resolve } from 'node:path';
 import { MetabolicHub } from '../MetabolicHub';
 
 beforeEach(() => {
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
 });
 
 afterEach(() => {
@@ -102,7 +106,7 @@ describe('MetabolicHub: сенсорная норма 44px (E0.13)', () => {
     const { container } = render(<MetabolicHub />);
     const modes = Array.from(container.querySelectorAll('.mh-mode')) as HTMLElement[];
     expect(modes).toHaveLength(16);
-    const bad = modes.map(norm44).filter(v => v < 44);
+    const bad = modes.map(norm44).filter((v) => v < 44);
     expect(bad, `пилюли ниже нормы: ${bad.join(', ')}`).toHaveLength(0);
   });
 
@@ -129,23 +133,17 @@ describe('MetabolicHub: сенсорная норма 44px (E0.13)', () => {
   it('.mh-mini (загрузить/удалить сценарий) не меньше 44px', () => {
     // Кнопки появляются только при наличии сценария — проверяем через источник,
     // чтобы тест не зависел от настройки стора.
-    const src = readFileSync(
-      resolve(process.cwd(), 'src/ui/screens/Shared/MetabolicHub.tsx'),
-      'utf8',
-    );
-    const mini = [...src.matchAll(/className="mh-mini"[\s\S]{0,260}?minHeight:\s*(\d+)/g)].map(m => Number(m[1]));
+    const src = readFileSync(resolve(process.cwd(), 'src/ui/screens/Shared/MetabolicHub.tsx'), 'utf8');
+    const mini = [...src.matchAll(/className="mh-mini"[\s\S]{0,260}?minHeight:\s*(\d+)/g)].map((m) => Number(m[1]));
     expect(mini.length).toBeGreaterThan(0);
     for (const v of mini) expect(v).toBeGreaterThanOrEqual(44);
   });
 
   it('.mh-compare: тач-область 44×44 при видимом кружке 30', () => {
-    const src = readFileSync(
-      resolve(process.cwd(), 'src/ui/screens/Shared/MetabolicHub.tsx'),
-      'utf8',
-    );
+    const src = readFileSync(resolve(process.cwd(), 'src/ui/screens/Shared/MetabolicHub.tsx'), 'utf8');
     // окно большое: между хуком и размером лежит поясняющий комментарий
-    expect(src).toMatch(/className="mh-compare"[\s\S]{0,700}?width:44, height:44/);
+    expect(src).toMatch(/className="mh-compare"[\s\S]{0,700}?width:\s*44,\s*height:\s*44/);
     // Видимая часть осталась компактной — иначе ряд сценариев визуально распух.
-    expect(src).toMatch(/width:30, height:30, borderRadius:'50%'/);
+    expect(src).toMatch(/width:\s*30,\s*height:\s*30,\s*borderRadius:\s*'50%'/);
   });
 });

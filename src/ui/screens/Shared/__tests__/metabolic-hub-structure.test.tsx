@@ -13,9 +13,15 @@ import { resolve } from 'node:path';
 import { MetabolicHub } from '../MetabolicHub';
 
 beforeEach(() => {
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
 });
-afterEach(() => { cleanup(); });
+afterEach(() => {
+  cleanup();
+});
 
 const stepButton = (n: number) => screen.getByRole('button', { name: new RegExp(`Шаг ${n}:`) });
 
@@ -43,7 +49,7 @@ describe('MetabolicHub: мастер из 4 шагов', () => {
 
   it('все шаги остаются в DOM (скрыты display:none), иначе теряются поля', () => {
     const { container } = render(<MetabolicHub />);
-    const hidden = Array.from(container.querySelectorAll('div')).filter(el => el.style.display === 'none');
+    const hidden = Array.from(container.querySelectorAll('div')).filter((el) => el.style.display === 'none');
     expect(hidden.length).toBeGreaterThanOrEqual(3);
   });
 });
@@ -53,7 +59,7 @@ describe('MetabolicHub: группировка 16 калькуляторов', (
     const { container } = render(<MetabolicHub />);
     const groups = Array.from(container.querySelectorAll('.mh-group')) as HTMLElement[];
     expect(groups).toHaveLength(4);
-    expect(groups.filter(g => g.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+    expect(groups.filter((g) => g.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
   });
 
   it('все 16 пилюль остаются в DOM при фильтрации по группе', () => {
@@ -75,8 +81,9 @@ describe('MetabolicHub: группировка 16 калькуляторов', (
 describe('MetabolicHub: честные «не задано» вместо фиктивных лаб', () => {
   it('плитка крови без HCT показывает «—», а не 45 %', () => {
     const { container } = render(<MetabolicHub />);
-    const blood = Array.from(container.querySelectorAll('button'))
-      .find(b => (b.getAttribute('aria-label') || '').startsWith('Кровь · HCT')) as HTMLElement;
+    const blood = Array.from(container.querySelectorAll('button')).find((b) =>
+      (b.getAttribute('aria-label') || '').startsWith('Кровь · HCT'),
+    ) as HTMLElement;
     expect(blood).toBeTruthy();
     expect(blood.textContent).toContain('—');
     expect(blood.textContent).toContain('введи HCT из ОАК');
@@ -102,7 +109,21 @@ describe('MetabolicHub: ручной ввод лаб переживает авт
 
   it('каждая лаба из refreshLabs помечена markManualLab', () => {
     // без пометки таймер раз в 8 секунд возвращает значение из профиля
-    for (const key of ['hct', 'hgb', 'ferritin', 'gfr', 'hdl', 'ast', 'alt', 'plt', 'tg', 'glucose', 'insulin', 'tsh', 'ft4']) {
+    for (const key of [
+      'hct',
+      'hgb',
+      'ferritin',
+      'gfr',
+      'hdl',
+      'ast',
+      'alt',
+      'plt',
+      'tg',
+      'glucose',
+      'insulin',
+      'tsh',
+      'ft4',
+    ]) {
       expect(src, `лаба ${key} должна идти через markManualLab`).toContain(`markManualLab('${key}'`);
     }
   });
@@ -113,11 +134,14 @@ describe('MetabolicHub: ручной ввод лаб переживает авт
     const block = src.match(/valuesRef\.current = \{([^}]*)\}/);
     expect(block).toBeTruthy();
     const valueKeys = new Set(
-      block![1].split(',').map(part => part.trim().split(':')[0]!.trim()).filter(Boolean),
+      block![1]
+        .split(',')
+        .map((part) => part.trim().split(':')[0]!.trim())
+        .filter(Boolean),
     );
-    const applyKeys = Array.from(src.matchAll(/apply\('([a-z0-9]+)'/g)).map(m => m[1]!);
+    const applyKeys = Array.from(src.matchAll(/apply\('([a-z0-9]+)'/g)).map((m) => m[1]!);
     expect(applyKeys.length).toBeGreaterThanOrEqual(13);
-    expect(applyKeys.filter(k => !valueKeys.has(k))).toEqual([]);
+    expect(applyKeys.filter((k) => !valueKeys.has(k))).toEqual([]);
   });
 
   it('«Сброс лаб» вызывает resetLabs (снимает пометки), а не инлайн-сброс четырёх полей', () => {
@@ -128,28 +152,36 @@ describe('MetabolicHub: ручной ввод лаб переживает авт
   it('у каждого поля снапшота есть человеческая подпись в SNAP_LABEL', () => {
     // регрессия: список покрывал 29 из ~90 ключей, и diff сценариев печатал
     // сырые camelCase (glucoseMgDl, useMeasuredSweat, hct) вместо подписей
-    const snapBlock = src.match(/const snapshot = useMemo\(\(\)=>\(\{([^}]*)\}/);
+    const snapBlock = src.match(/const snapshot = useMemo\(\s*\(\) => \(\{([^}]*)\}/);
     expect(snapBlock, 'snapshot').toBeTruthy();
-    const snapKeys = snapBlock![1].split(',').map(s => s.trim().split(':')[0]!.trim()).filter(Boolean);
+    const snapKeys = snapBlock![1]
+      .split(',')
+      .map((s) => s.trim().split(':')[0]!.trim())
+      .filter(Boolean);
     expect(snapKeys.length).toBeGreaterThan(80);
     const labelBlock = src.match(/const SNAP_LABEL: Record<string, string> = \{([\s\S]*?)\n\};/);
     expect(labelBlock, 'SNAP_LABEL').toBeTruthy();
-    const labels = new Set(Array.from(labelBlock![1].matchAll(/([A-Za-z0-9_]+)\s*:/g)).map(m => m[1]!));
-    expect(snapKeys.filter(k => !labels.has(k))).toEqual([]);
+    const labels = new Set(Array.from(labelBlock![1].matchAll(/([A-Za-z0-9_]+)\s*:/g)).map((m) => m[1]!));
+    expect(snapKeys.filter((k) => !labels.has(k))).toEqual([]);
   });
 
   it('каждый ключ снапшота реально восстанавливается в applySnapshot', () => {
     // регрессия: поле могло попасть в автосейв/сценарий и не читаться обратно —
     // diff показывал разницу, а загрузка сценария молча её теряла.
-    const snapBlock = src.match(/const snapshot = useMemo\(\(\)=>\(\{([^}]*)\}/);
+    const snapBlock = src.match(/const snapshot = useMemo\(\s*\(\) => \(\{([^}]*)\}/);
     expect(snapBlock, 'snapshot').toBeTruthy();
-    const snapKeys = snapBlock![1].split(',').map(s => s.trim().split(':')[0]!.trim()).filter(Boolean);
+    const snapKeys = snapBlock![1]
+      .split(',')
+      .map((s) => s.trim().split(':')[0]!.trim())
+      .filter(Boolean);
     const applyStart = src.indexOf('const applySnapshot');
     const applyEnd = src.indexOf('// init: актуальный снапшот');
     expect(applyStart).toBeGreaterThan(-1);
     expect(applyEnd).toBeGreaterThan(applyStart);
-    const applied = new Set(Array.from(src.slice(applyStart, applyEnd).matchAll(/\bs\.([A-Za-z0-9_]+)/g)).map(m => m[1]!));
-    expect(snapKeys.filter(k => !applied.has(k))).toEqual([]);
+    const applied = new Set(
+      Array.from(src.slice(applyStart, applyEnd).matchAll(/\bs\.([A-Za-z0-9_]+)/g)).map((m) => m[1]!),
+    );
+    expect(snapKeys.filter((k) => !applied.has(k))).toEqual([]);
   });
 
   it('единицы в подписях снапшота не врут (алкоголь — г/сут, не г/нед)', () => {
@@ -160,7 +192,7 @@ describe('MetabolicHub: ручной ввод лаб переживает авт
   });
 
   it('влажность по умолчанию — «не задано», а не 55 % как введённое значение', () => {
-    expect(src).toContain('const [humidity, setHumidity] = useState<number|undefined>(undefined)');
+    expect(src).toMatch(/const \[humidity, setHumidity\] = useState<\s*number\s*\|\s*undefined\s*>\(undefined\)/);
     expect(src).not.toMatch(/setHumidity\(55\)/);
   });
 

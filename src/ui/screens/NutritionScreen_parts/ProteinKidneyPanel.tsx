@@ -21,7 +21,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePlanCtx } from './IndividualPlan/IndividualPlanContext';
-import { readPlanTargets } from './IndividualPlan/plan-targets-bridge';
+import { publishPlanTargets, readPlanTargets } from './IndividualPlan/plan-targets-bridge';
 import { getProfile, updateProfile } from '../../../core/profile-manager';
 import { shareOrCopyText, downloadCoachFile } from './IndividualPlan/planner-day-print';
 import { db } from '../../../core/db';
@@ -108,7 +108,139 @@ interface PanelState {
   urineKetonesScore?: number;
   urineCastsPerUl?: number;
   plannedIncreaseGPerDay?: number;
+  /** Единица ручного ввода UACR: канон приложения мг/г (по умолчанию) или мг/ммоль. */
+  uacrUnit?: 'mg_g' | 'mg_mmol';
 }
+
+const UACR_UNIT_LABEL: Record<'mg_g' | 'mg_mmol', string> = {
+  mg_g: 'мг/г',
+  mg_mmol: 'мг/ммоль',
+};
+
+/** Приводим единицу к нижнему регистру и латинице (мг→mg, мкмоль→µmol, л→l…). */
+function normalizeUnit(raw?: unknown): string {
+  return String(raw ?? '')
+    .toLowerCase()
+    .replace(/мкг/g, 'mcg')
+    .replace(/мг/g, 'mg')
+    .replace(/мл/g, 'ml')
+    .replace(/дл/g, 'dl')
+    .replace(/сут/g, 'day')
+    .replace(/24ч/g, '24h')
+    .replace(/мкмоль/g, 'µmol')
+    .replace(/ммоль/g, 'mmol')
+    .replace(/л/g, 'l')
+    .replace(/г/g, 'g')
+    .replace(/\s+/g, '');
+}
+
+/** Число из лабораторного поля: null/''/boolean — это «не задано», а не 0. */
+function labNumber(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v === 'string' && v.trim() !== '') {
+    const n = Number(v.replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+/** Префиксы показателей профиля -> флаги панели (схема health: contraindications — объект). */
+function readProfileFlags(profile: any): {
+  knownCkd: boolean;
+  diabetes: boolean;
+  hypertension: boolean;
+  nsaidUse: boolean;
+  aasUse: boolean;
+} {
+  const h = profile?.health || {};
+  const c = h.contraindications;
+  const contras = Array.isArray(c) ? (c as string[]) : [];
+  const bp = String(h.bpStage || '').toLowerCase();
+  const kidneyDisease = c && typeof c === 'object' ? c.kidneyDisease === true : false;
+  const diabetesC = c && typeof c === 'object' ? c.diabetes === true : false;
+  return {
+    knownCkd:
+      kidneyDisease ||
+      contras.includes('kidney') ||
+      contras.includes('kidneyDisease') ||
+      (Array.isArray(h.chronicConditions) &&
+        h.chronicConditions.some((x: unknown) => /хбп|ckd|хрон.*поч/i.test(String(x)))),
+    diabetes: diabetesC || contras.includes('diabetes'),
+    hypertension:
+      bp === 'hypertension1' ||
+      bp === 'hypertension2' ||
+      bp === 'stage1' ||
+      bp === 'stage2' ||
+      contras.includes('hypertension'),
+    nsaidUse: h.regularNSAIDs === true,
+    aasUse:
+      (Array.isArray(profile?.pharma?.currentSubstances) && profile.pharma.currentSubstances.length > 0) ||
+      (Array.isArray(profile?.pharma?.currentSubstances) &&
+        profile.pharma.currentSubstances.some((x: any) => x?.active === true)),
+  };
+}
+
+/** Санитизация сохранённого состояния: битые/строковые значения не должны попадать в расчёт. */
+function sanitizeSavedState(raw: unknown, base: PanelState): Partial<PanelState> {
+  if (!raw || typeof raw !== 'object') return {};
+  const src = raw as Record<string, unknown>;
+  const out: Partial<PanelState> = {};
+  const numKeys: Array<keyof PanelState> = [
+    'weightKg',
+    'heightCm',
+    'age',
+    'proteinGPerDay',
+    'mealsPerDay',
+    'bodyFatPct',
+    'waterMlPerDay',
+    'ureaMmolL',
+    'creatinineUmolL',
+    'egfrMeasured',
+    'cystatinCMgL',
+    'dietarySodiumG',
+    'dietaryPotassiumG',
+    'urineSg',
+    'urinePh',
+    'urineProteinScore',
+    'urineProteinGL',
+    'urineCreatinineMmolL',
+    'microalbuminMgL',
+    'uacrMgMmol',
+    'urineVolume24hMl',
+    'urineLeuPerUl',
+    'urineEryPerUl',
+    'urineNitriteScore',
+    'urineGlucoseScore',
+    'urineKetonesScore',
+    'urineCastsPerUl',
+    'plannedIncreaseGPerDay',
+  ];
+  for (const k of numKeys) {
+    if (!(k in src)) continue;
+    const v = src[k];
+    if (v == null) continue; // явный undefined обрабатывается отдельно (очистка)
+    if (typeof v === 'number' && Number.isFinite(v)) (out as any)[k] = v;
+  }
+  // Явные null/undefined в сохранённом (очищенные поля) сохраняем как undefined:
+  if ('weightKg' in src && typeof src.weightKg === 'number' && !Number.isFinite(src.weightKg))
+    delete (out as any).weightKg;
+  const enums: Array<[keyof PanelState, readonly string[]]> = [
+    ['sex', ['male', 'female']],
+    ['training', ['sedentary', 'recreational', 'resistance', 'athlete']],
+    ['goal', ['cut', 'maintain', 'bulk']],
+    ['uacrUnit', ['mg_g', 'mg_mmol']],
+  ];
+  for (const [k, allowed] of enums) {
+    if (typeof src[k] === 'string' && allowed.includes(src[k] as string)) (out as any)[k] = src[k];
+  }
+  for (const k of ['creatineUse', 'knownCkd', 'aasUse', 'hypertension', 'diabetes', 'nsaidUse'] as const) {
+    if (typeof src[k] === 'boolean') (out as any)[k] = src[k];
+  }
+  return out;
+}
+
+/** Выпавшие из сохранённого состояния ключи (явные undefined) + ручная пометка → поле остаётся пустым. */
+const CLEARABLE_SEEDED_KEYS: OptionalNumKey[] = ['bodyFatPct', 'waterMlPerDay', 'dietarySodiumG', 'dietaryPotassiumG'];
 
 /** Лабораторные поля, которые можно подтянуть из профиля (и не затирать ручной ввод). */
 const LAB_KEYS: Array<OptionalNumKey> = [
@@ -165,12 +297,32 @@ const RISK_LABEL: Record<ProteinKidneyResult['concentrationRisk'], string> = {
   low: 'низкий',
   moderate: 'умеренный',
   high: 'высокий',
+  unknown: 'нет данных',
 };
 
 /** 'YYYY-MM-DD' → 'DD.MM.YYYY' для человеческой даты пересдачи. */
 function formatRuDate(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   return m ? `${m[3]}.${m[2]}.${m[1]}` : iso;
+}
+
+/** RFC 5545: строка события не длиннее 75 октетов UTF-8; перенос — CRLF + пробел. */
+function foldIcsLine(line: string): string {
+  const bytes = (s: string): number => encodeURIComponent(s).replace(/%[0-9A-Fa-f]{2}/g, '_').length;
+  if (bytes(line) <= 75) return line;
+  const parts: string[] = [];
+  let cur = '';
+  const limit = (): number => (parts.length === 0 ? 75 : 74);
+  for (const ch of line) {
+    if (bytes(cur + ch) > limit()) {
+      parts.push(cur);
+      cur = ch;
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur) parts.push(cur);
+  return parts.map((p, i) => (i === 0 ? p : ` ${p}`)).join('\r\n');
 }
 
 const MANUAL_KEY = `${PROTEIN_KIDNEY_INPUT_KEY}_manual`;
@@ -187,7 +339,8 @@ function readManualFlags(): Record<string, boolean> {
 /** .ics для календаря: напоминание о пересдаче, без серверов и разрешений. */
 export function buildRetestIcs(dateIso: string, title: string, description: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateIso);
-  const start = m ? `${m[1]}${m[2]}${m[3]}` : dateIso.replace(/-/g, '');
+  if (!m) throw new Error('Некорректная дата события');
+  const start = `${m[1]}${m[2]}${m[3]}`;
   const d = new Date(`${dateIso}T12:00:00`);
   const next = new Date(d.getTime() + 86400000);
   const end = `${next.getFullYear()}${String(next.getMonth() + 1).padStart(2, '0')}${String(next.getDate()).padStart(2, '0')}`;
@@ -207,8 +360,8 @@ export function buildRetestIcs(dateIso: string, title: string, description: stri
     `DTSTAMP:${stamp}`,
     `DTSTART;VALUE=DATE:${start}`,
     `DTEND;VALUE=DATE:${end}`,
-    `SUMMARY:${esc(title)}`,
-    `DESCRIPTION:${esc(description)}`,
+    foldIcsLine(`SUMMARY:${esc(title)}`),
+    foldIcsLine(`DESCRIPTION:${esc(description)}`),
     'END:VEVENT',
     'END:VCALENDAR',
     '',
@@ -223,16 +376,18 @@ const STATUS_META: Record<ProteinKidneyResult['status'], { text: string; color: 
 };
 
 function trainFromCtx(t?: string): PkTraining {
-  if (t === 'strength') return 'resistance';
+  if (t === 'strength' || t === 'mixed') return 'resistance';
   if (t === 'cardio') return 'recreational';
-  if (t === 'mixed') return 'resistance';
   if (t === 'hiit') return 'athlete';
   return 'resistance';
 }
 
+/** Цель планировщика → цель расчёта белка (одна таблица для всех GoalId). */
 function goalFromCtx(g?: string): PkGoal {
-  if (g === 'cutting' || g === 'fat_loss') return 'cut';
-  if (g === 'mass' || g === 'bulking') return 'bulk';
+  if (g === 'cutting' || g === 'fat_loss' || g === 'cut' || g === 'cut_phase') return 'cut';
+  if (g === 'mass' || g === 'bulking' || g === 'bulk') return 'bulk';
+  // strength / recomposition / maintenance / post_cut / rehab / health — поддержание:
+  // без явного дефицита/профицита LBM-поправка пользы не применяется.
   return 'maintain';
 }
 
@@ -271,14 +426,14 @@ export function mergeLatestLabs(
   profileSummary: Record<string, { value?: unknown; unit?: unknown; date?: string }> | null | undefined,
   entries: LabDbRow[],
   patientId: string,
-): Record<string, { value: number; unit?: string }> {
+): Record<string, { value: number; unit?: string; date?: string }> {
   const out: Record<string, { value: number; unit?: string; date: string }> = {};
   for (const [rawKey, entry] of Object.entries(profileSummary || {})) {
     const key = String(rawKey || '')
       .trim()
       .toUpperCase();
-    const value = Number(entry?.value);
-    if (!key || !Number.isFinite(value)) continue;
+    const value = labNumber(entry?.value);
+    if (!key || value == null) continue;
     out[key] = {
       value,
       unit: entry?.unit == null ? undefined : String(entry.unit),
@@ -289,8 +444,8 @@ export function mergeLatestLabs(
     const key = String(row?.code ?? '')
       .trim()
       .toUpperCase();
-    const value = Number(row?.value);
-    if (!key || !Number.isFinite(value)) continue;
+    const value = labNumber(row?.value);
+    if (!key || value == null) continue;
     if (row.patientId && row.patientId !== patientId) continue;
     const date = typeof row.date === 'string' ? row.date : '';
     const prev = out[key];
@@ -308,63 +463,80 @@ export function mergeLatestLabs(
 
 /** Достаём значение из settings.labs.summary по списку алиасов (case-insensitive). */
 function pickLab(
-  labs: Record<string, { value?: unknown; unit?: unknown }>,
+  labs: Record<string, { value?: unknown; unit?: unknown; date?: string }>,
   aliases: string[],
-): { key: string; value: number; unit: string } | null {
-  const upperMap: Record<string, { rawKey: string; entry: { value?: unknown; unit?: unknown } }> = {};
+): { key: string; value: number; unit: string; date: string } | null {
+  const upperMap: Record<string, { rawKey: string; entry: { value?: unknown; unit?: unknown; date?: string } }> = {};
   for (const [k, entry] of Object.entries(labs || {})) {
-    const uk = String(k || '').trim().toUpperCase();
+    const uk = String(k || '')
+      .trim()
+      .toUpperCase();
     if (uk && !(uk in upperMap)) upperMap[uk] = { rawKey: k, entry };
   }
   for (const key of aliases) {
     const exact = labs[key];
     const hit = exact ?? upperMap[key.toUpperCase()]?.entry;
     if (!hit) continue;
-    const value = Number(hit.value);
-    if (Number.isFinite(value)) {
-      const unit = String(hit.unit ?? '')
-        .toLowerCase()
-        .replace(/мг/g, 'mg')
-        .replace(/дл/g, 'dl')
-        .replace(/мкмоль/g, 'µmol')
-        .replace(/ммоль/g, 'mmol');
-      return { key, value, unit };
+    const value = labNumber(hit.value);
+    if (value != null) {
+      return {
+        key,
+        value,
+        unit: normalizeUnit(hit.unit),
+        date: typeof hit.date === 'string' ? hit.date : '',
+      };
     }
   }
   return null;
 }
 
-/** Приводим лабораторные единицы к тем, на которых считает движок. */
+/** Приводим лабораторные единицы к тем, на которых считает движок (единицы уже нормализованы). */
 function ureaMmol(value: number, unit: string, labKey: string): number {
   const isBun = /bun/i.test(labKey);
-  if (/mg/.test(unit)) return isBun ? value / 2.8 : value / 6.0;
-  if (/(µmol|umol|mcmol)/.test(unit)) return value / 1000;
-  return value;
+  if (unit === 'mg/dl') return isBun ? value / 2.8 : value / 6.0;
+  if (unit === 'mg/l') return isBun ? value / 28.0 : value / 60.0;
+  if (unit === 'µmol/l' || unit === 'umol/l' || unit === 'mcmol/l') return value / 1000;
+  return value; // канон mmol/L
 }
 function creatinineUmol(value: number, unit: string): number {
-  return /mg/.test(unit) ? value * 88.4 : value;
+  if (unit === 'mg/dl') return value * 88.4;
+  if (unit === 'mg/l') return value * 8.84;
+  if (unit === 'mmol/l') return value * 1000;
+  return value; // мкмоль/л
 }
 function specificGravity(value: number): number {
   if (value >= 1000 && value <= 1060) return value / 1000;
   return value;
 }
 function proteinGL(value: number, unit: string): number {
-  if (/mg\/dl/.test(unit)) return value / 100;
-  if (/mg/.test(unit)) return value / 1000;
-  return value;
+  if (unit === 'mg/dl') return value / 100;
+  if (unit === 'mg/l') return value / 1000;
+  if (unit === 'g/dl') return value * 10;
+  return value; // г/л
 }
-function urineCreatinineMmol(value: number, unit: string): number {
-  if (/mg\/dl/.test(unit)) return value * 0.0884;
-  if (/(µmol|umol|mcmol)/.test(unit)) return value / 1000;
-  return value;
+export function urineCreatinineMmol(value: number, unit: string): number {
+  if (unit === 'mg/dl') return value * 0.0884;
+  if (unit === 'mg/l') return value * 0.00884; // 1 мг/л = 8.84 мкмоль/л = 0.00884 ммоль/л
+  if (unit === 'µmol/l' || unit === 'umol/l' || unit === 'mcmol/l') return value / 1000;
+  if (unit === 'g/l') return value * 8.84;
+  if (unit === 'g/dl') return value * 88.4;
+  return value; // ммоль/л
 }
 function microalbuminMgL(value: number, unit: string): number {
-  if (/mg\/dl/.test(unit)) return value * 10;
-  if (/g\/l/.test(unit)) return value * 1000;
-  return value;
+  if (unit === 'mg/dl') return value * 10;
+  if (unit === 'g/l') return value * 1000;
+  if (unit === 'g/dl') return value * 10000;
+  return value; // мг/л
 }
 function cystatinMgL(value: number, unit: string): number {
-  return /mg\/dl/.test(unit) ? value * 10 : value;
+  if (unit === 'mg/dl') return value * 10;
+  if (unit === 'g/l') return value * 1000;
+  return value; // мг/л
+}
+export function volumeMl(value: number, unit: string): number {
+  if (unit === 'l' || unit === 'l/24h' || unit === 'l/day') return value * 1000;
+  if (unit === 'dl' || unit === 'dl/24h') return value * 100;
+  return value; // мл
 }
 /**
  * Проход 207: канон приложения — мг/г (`UCUM_MAP.UACR`, поле бланка, шкала
@@ -372,35 +544,44 @@ function cystatinMgL(value: number, unit: string): number {
  * считалась мг/ммоль: 50 мг/г (A2) превращались в 50 мг/ммоль (A3) — завышение
  * с ложным «нефролог + ≤1.0 г/кг». Пересчёт — фактор KDIGO 0.113
  * (`UACR_MG_MMOL_TO_MG_G`), одна константа на всё приложение. Единица с `mmol`
- * или «ммоль» (в том числе приведённая из «мг/ммоль») остаётся мг/ммоль.
+ * или «ммоль» остаётся мг/ммоль; неизвестная единица не угадывается (NaN → поле пропускается).
  */
 export function uacrToMgMmol(value: number, unit: string): number {
-  return /(mmol|ммоль)/.test(unit) ? value : value / UACR_MG_MMOL_TO_MG_G;
+  const u = normalizeUnit(unit);
+  if (!u || u === 'mg/g' || u === 'g/g' || u === 'mg/mg') return value / UACR_MG_MMOL_TO_MG_G;
+  if (u === 'mg/mmol' || u === 'g/mol') return value;
+  return NaN;
 }
 
-const Pep: React.FC<{ children: React.ReactNode; color?: string; onClick?: () => void }> = ({
-  children,
-  color = '#60a5fa',
-  onClick,
-}) => (
-  <span
-    onClick={onClick}
-    style={{
-      display: 'inline-block',
-      padding: '2px 7px',
-      borderRadius: 6,
-      fontSize: 9,
-      fontWeight: 700,
-      background: `${color}18`,
-      color,
-      border: `1px solid ${color}33`,
-      lineHeight: 1.5,
-      ...(onClick ? { cursor: 'pointer' } : {}),
-    }}
-  >
-    {children}
-  </span>
-);
+const Pep: React.FC<{
+  children: React.ReactNode;
+  color?: string;
+  onClick?: () => void;
+  ariaExpanded?: boolean;
+}> = ({ children, color = '#60a5fa', onClick, ariaExpanded }) => {
+  const baseStyle: React.CSSProperties = {
+    display: 'inline-block',
+    padding: '2px 7px',
+    borderRadius: 6,
+    fontSize: 9,
+    fontWeight: 700,
+    background: `${color}18`,
+    color,
+    border: `1px solid ${color}33`,
+    lineHeight: 1.5,
+  };
+  if (!onClick) return <span style={baseStyle}>{children}</span>;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={ariaExpanded}
+      style={{ ...baseStyle, cursor: 'pointer', minHeight: 44, minWidth: 44, padding: '8px 12px' }}
+    >
+      {children}
+    </button>
+  );
+};
 
 /** Сегментный выбор вместо нативного select. */
 const Segment: React.FC<{
@@ -456,22 +637,23 @@ const ScorePicker: React.FC<{
 }> = ({ label, value, onChange, options = SCORE_OPTIONS, accent = '#f59e0b' }) => {
   const has = typeof value === 'number';
   return (
-    <div style={{ gridColumn: '1 / -1' }}>
+    <div style={{ gridColumn: '1 / -1' }} role="group" aria-label={label}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
         <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.62)', fontWeight: 600 }}>{label}</span>
         <button
           type="button"
           onClick={() => onChange(undefined)}
+          disabled={!has}
           aria-label={`${label}: очистить`}
           style={{
             minHeight: 44,
             minWidth: 44,
             padding: '4px 12px',
             borderRadius: 8,
-            cursor: 'pointer',
+            cursor: has ? 'pointer' : 'default',
             fontSize: 10,
             background: 'transparent',
-            color: has ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.35)',
+            color: has ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.25)',
             border: '1px solid rgba(255,255,255,0.09)',
           }}
         >
@@ -486,6 +668,7 @@ const ScorePicker: React.FC<{
               key={o.v}
               type="button"
               aria-pressed={active}
+              aria-label={`${label}: ${o.t}`}
               onClick={() => onChange(o.v)}
               style={{
                 flex: '1 1 0',
@@ -523,7 +706,7 @@ const ScoreSpark: React.FC<{ points: number[]; color: string }> = ({ points, col
       viewBox={`0 0 ${W} ${H}`}
       style={{ width: '100%', display: 'block' }}
       role="img"
-      aria-label="Индекс нагрузки по истории"
+      aria-label={`Индекс нагрузки по истории: ${points.length} точек,min ${Math.min(...points)} — max ${Math.max(...points)}`}
     >
       <line x1={PAD} y1={ys(50)} x2={W - PAD} y2={ys(50)} stroke="rgba(255,255,255,0.12)" strokeDasharray="3 3" />
       <polyline points={pts} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
@@ -568,9 +751,10 @@ const FlagCard: React.FC<{ severity: 'info' | 'warn' | 'danger'; title: string; 
 
 export const ProteinKidneyPanel: React.FC = () => {
   const ctx = usePlanCtx();
+  const manualRef = useRef<Record<string, boolean>>(readManualFlags());
 
   const [state, setState] = useState<PanelState>(() => {
-    const saved = safeRead<Partial<PanelState>>(PROTEIN_KIDNEY_INPUT_KEY);
+    const rawSaved = safeRead<unknown>(PROTEIN_KIDNEY_INPUT_KEY);
     const planProtein = (() => {
       try {
         return readPlanTargets()?.protein ?? 0;
@@ -586,9 +770,7 @@ export const ProteinKidneyPanel: React.FC = () => {
       }
     })();
     const waterL = Number(profile?.lifestyle?.dailyWaterLiters);
-    const contras: string[] = Array.isArray(profile?.health?.contraindications) ? profile.health.contraindications : [];
-    const bpStage = String(profile?.health?.bpStage || '').toLowerCase();
-    const hasAas = Array.isArray(profile?.pharma?.currentSubstances) && profile.pharma.currentSubstances.length > 0;
+    const flags = readProfileFlags(profile);
     const sodG = Number(profile?.nutrition?.sodiumG);
     const potG = Number(profile?.nutrition?.potassiumG);
 
@@ -604,21 +786,27 @@ export const ProteinKidneyPanel: React.FC = () => {
       bodyFatPct: Number(ctx.bodyFatPct) > 3 ? ctx.bodyFatPct : undefined,
       waterMlPerDay: Number.isFinite(waterL) && waterL > 0 ? Math.round(waterL * 1000) : undefined,
       creatineUse: false,
-      knownCkd: contras.includes('kidney'),
-      aasUse: hasAas || undefined,
-      hypertension: contras.includes('hypertension') || bpStage === 'stage1' || bpStage === 'stage2' || undefined,
-      diabetes: contras.includes('diabetes') || undefined,
-      nsaidUse: profile?.health?.regularNSAIDs === true || undefined,
+      knownCkd: flags.knownCkd,
+      aasUse: flags.aasUse || undefined,
+      hypertension: flags.hypertension || undefined,
+      diabetes: flags.diabetes || undefined,
+      nsaidUse: flags.nsaidUse || undefined,
       dietarySodiumG: Number.isFinite(sodG) && sodG > 0 ? sodG : undefined,
       dietaryPotassiumG: Number.isFinite(potG) && potG > 0 ? potG : undefined,
+      uacrUnit: 'mg_g',
     };
-    if (!saved || typeof saved !== 'object') return base;
-    // Сохранённый ввод пользователя важнее дефолтов контекста.
-    return { ...base, ...saved };
+    const saved = sanitizeSavedState(rawSaved, base);
+    if (!saved || Object.keys(saved).length === 0) return base;
+    const merged: PanelState = { ...base, ...saved };
+    // Очищенное вручную необязательное поле (undefined) не воскрешаем из профиля.
+    for (const key of CLEARABLE_SEEDED_KEYS) {
+      if (manualRef.current[key] && (saved as any)[key] === undefined) (merged as any)[key] = undefined;
+    }
+    return merged;
   });
 
-  const manualRef = useRef<Record<string, boolean>>(readManualFlags());
   const pulledRef = useRef<Record<string, boolean>>({});
+  const labDatesRef = useRef<Record<string, string>>({});
   const [history, setHistory] = useState<ProteinKidneySnapshot[]>(() => loadProteinKidneyHistory());
   const [showMethod, setShowMethod] = useState(false);
   const [retestMsg, setRetestMsg] = useState('');
@@ -627,20 +815,65 @@ export const ProteinKidneyPanel: React.FC = () => {
   const [labsBusy, setLabsBusy] = useState(false);
   const [labsNotice, setLabsNotice] = useState<{ text: string; tone: 'ok' | 'warn' } | null>(null);
   const labsNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retestTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const historyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const applyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearArmedRef = useRef(false);
+  const clearArmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Живой профиль (вес/рост/возраст/пол/цель/тренировки/жир) обновляет поля,
+  // которые пользователь не правил вручную в этой панели.
+  useEffect(() => {
+    setState((prev) => {
+      let next = prev;
+      let changed = false;
+      const upd = (k: keyof PanelState, v: any) => {
+        if (v === undefined || manualRef.current[k as string]) return;
+        if (next[k] !== v) {
+          if (!changed) {
+            next = { ...prev };
+            changed = true;
+          }
+          (next as any)[k] = v;
+        }
+      };
+      if (Number(ctx.weight) > 20) upd('weightKg', Number(ctx.weight));
+      if (Number(ctx.height) > 100) upd('heightCm', Number(ctx.height));
+      if (Number(ctx.age) > 10) upd('age', Number(ctx.age));
+      upd('sex', ctx.sex === 'female' ? 'female' : 'male');
+      upd('training', initialTraining(ctx.trainType));
+      upd('goal', goalFromCtx(ctx.goal));
+      if (Number(ctx.mealsCount) > 0) upd('mealsPerDay', Number(ctx.mealsCount));
+      if (Number(ctx.bodyFatPct) > 3) upd('bodyFatPct', Number(ctx.bodyFatPct));
+      return changed ? next : prev;
+    });
+  }, [ctx.weight, ctx.height, ctx.age, ctx.sex, ctx.trainType, ctx.goal, ctx.mealsCount, ctx.bodyFatPct]);
 
   const setOptional = useCallback((key: OptionalNumKey, v: number | undefined) => {
-    manualRef.current[key] = true;
+    if (v === undefined) {
+      // Очистка снимает ручную блокировку: поле снова можно подтянуть из анализов/профиля.
+      delete manualRef.current[key];
+      delete labDatesRef.current[key];
+      delete pulledRef.current[key];
+    } else {
+      manualRef.current[key] = true;
+    }
     setState((s) => ({ ...s, [key]: v }));
   }, []);
 
   const setRequired = useCallback(
     (key: 'weightKg' | 'heightCm' | 'age' | 'proteinGPerDay' | 'mealsPerDay', v: number | undefined) => {
       if (v == null || !Number.isFinite(v)) return;
-      if (key === 'proteinGPerDay') manualRef.current.proteinGPerDay = true;
+      manualRef.current[key] = true;
       setState((s) => ({ ...s, [key]: v }));
     },
     [],
   );
+
+  const setChoice = useCallback((key: 'sex' | 'training' | 'goal', v: string) => {
+    manualRef.current[key] = true;
+    setState((s) => ({ ...s, [key]: v }));
+  }, []);
 
   const valuesRef = useRef(state);
   useEffect(() => {
@@ -649,23 +882,37 @@ export const ProteinKidneyPanel: React.FC = () => {
 
   /** Раскладываем сводку анализов по полям. Возвращает число применённых. */
   const applyLabSummary = useCallback(
-    (labs: Record<string, { value?: unknown; unit?: unknown }>, force: boolean): number => {
+    (labs: Record<string, { value?: unknown; unit?: unknown; date?: string }>, force: boolean): number => {
       const cur = valuesRef.current;
       let applied = 0;
       const apply = (
         key: OptionalNumKey,
-        raw: { key: string; value: number; unit: string } | null,
+        raw: { key: string; value: number; unit: string; date: string } | null,
         convert?: (v: number, u: string, labKey: string) => number,
       ) => {
         if (!raw) return;
         if (!force && manualRef.current[key]) return;
-        // Не перетираем уже показанное значение (ручное или ранее подтянутое).
-        if (!force && cur[key] != null) return;
         const value = convert ? convert(raw.value, raw.unit, raw.key) : raw.value;
         if (!Number.isFinite(value)) return;
+        const shown = cur[key];
+        if (shown != null) {
+          if (!force) {
+            // Авто-подтянутое значение обновляем только более свежей датой; ручное не трогаем.
+            if (manualRef.current[key]) return;
+            const prevDate = labDatesRef.current[key] || '';
+            const nextDate = raw.date || '';
+            if (prevDate && (!nextDate || nextDate < prevDate)) return;
+            if (shown === value) {
+              if (nextDate) labDatesRef.current[key] = nextDate;
+              return;
+            }
+          }
+        }
         pulledRef.current[key] = true;
         // Явное «подтянуть» снимает ручную блокировку: значение снова из анализов.
         if (force) delete manualRef.current[key];
+        if (raw.date) labDatesRef.current[key] = raw.date;
+        else if (force) labDatesRef.current[key] = '';
         applied += 1;
         setState((s) => ({ ...s, [key]: value }));
       };
@@ -697,17 +944,27 @@ export const ProteinKidneyPanel: React.FC = () => {
         microalbuminMgL,
       );
       apply('uacrMgMmol', pickLab(labs, ['UACR', 'uacr', 'Альбумин/креатинин']), uacrToMgMmol);
-      apply('urineVolume24hMl', pickLab(labs, ['URINE_VOLUME_24H', 'urine_volume_24h', 'Суточный диурез']));
+      apply(
+        'urineVolume24hMl',
+        pickLab(labs, ['URINE_VOLUME_24H', 'urine_volume_24h', 'Суточный диурез', 'URINE_VOLUME']),
+        volumeMl,
+      );
       apply('urineLeuPerUl', pickLab(labs, ['URINE_LEU', 'urine_leu', 'Лейкоциты мочи']));
       apply('urineEryPerUl', pickLab(labs, ['URINE_ERY', 'urine_ery', 'Эритроциты мочи']));
-      apply('urineNitriteScore', pickLab(labs, ['URINE_NITRITE_QR', 'urine_nitrite_qr', 'URINE_NITRITE_Q']), (v) =>
-        Math.max(0, Math.min(4, v)),
+      apply(
+        'urineNitriteScore',
+        pickLab(labs, ['URINE_NITRITE_QR', 'urine_nitrite_qr', 'URINE_NITRITE_Q', 'urine_nitrite_q']),
+        (v) => Math.max(0, Math.min(4, v)),
       );
-      apply('urineGlucoseScore', pickLab(labs, ['URINE_GLUCOSE_QR', 'urine_glucose_qr']), (v) =>
-        Math.max(0, Math.min(4, v)),
+      apply(
+        'urineGlucoseScore',
+        pickLab(labs, ['URINE_GLUCOSE_QR', 'urine_glucose_qr', 'URINE_GLUCOSE_Q', 'urine_glucose_q']),
+        (v) => Math.max(0, Math.min(4, v)),
       );
-      apply('urineKetonesScore', pickLab(labs, ['URINE_KETONES_QR', 'urine_ketones_qr']), (v) =>
-        Math.max(0, Math.min(4, v)),
+      apply(
+        'urineKetonesScore',
+        pickLab(labs, ['URINE_KETONES_QR', 'urine_ketones_qr', 'URINE_KETONES_Q', 'urine_ketones_q']),
+        (v) => Math.max(0, Math.min(4, v)),
       );
       apply('urineCastsPerUl', pickLab(labs, ['URINE_CYLINDERS', 'urine_cylinders', 'Цилиндры мочи']));
       return applied;
@@ -724,20 +981,26 @@ export const ProteinKidneyPanel: React.FC = () => {
   useEffect(
     () => () => {
       if (labsNoticeTimer.current) clearTimeout(labsNoticeTimer.current);
+      if (retestTimer.current) clearTimeout(retestTimer.current);
+      if (historyTimer.current) clearTimeout(historyTimer.current);
+      if (applyTimer.current) clearTimeout(applyTimer.current);
+      if (clearArmTimer.current) clearTimeout(clearArmTimer.current);
     },
     [],
   );
 
-  /** Подтягиваем лабы из профиля: ручной ввод и уже показанное не затираем. */
+  /** Подтягиваем лабы из профиля: ручной ввод не затираем, авто-значения обновляем по дате. */
   const pullLabs = useCallback(
     (force = false) => {
-      let labs: Record<string, { value?: unknown; unit?: unknown }> = {};
+      let labs: Record<string, { value?: unknown; unit?: unknown; date?: string }> = {};
+      let profile: any = null;
       try {
-        labs = (getProfile()?.settings as any)?.labs?.summary || {};
+        profile = getProfile()?.settings || {};
+        labs = profile?.labs?.summary || {};
       } catch {
         labs = {};
       }
-      if (!labs || typeof labs !== 'object') return;
+      if (!labs || typeof labs !== 'object') labs = {};
 
       const cur = valuesRef.current;
       // «Белок сейчас» следует за планом, пока пользователь не поправил его вручную.
@@ -753,15 +1016,22 @@ export const ProteinKidneyPanel: React.FC = () => {
           setState((s) => ({ ...s, proteinGPerDay: Math.round(planProtein) }));
         }
       }
-      applyLabSummary(labs, force);
+      // Вода из профиля (если поле не правили руками) — иначе старое значение замораживается.
+      const waterL = Number(profile?.lifestyle?.dailyWaterLiters);
+      if (Number.isFinite(waterL) && waterL > 0 && !manualRef.current.waterMlPerDay) {
+        const w = Math.round(waterL * 1000);
+        if (cur.waterMlPerDay !== w) setState((s) => ({ ...s, waterMlPerDay: w }));
+      }
+      const changed = applyLabSummary(labs, force);
+      if (!force && changed > 0) notifyLabs(`Обновлено из анализов: ${changed}`, 'ok');
     },
-    [applyLabSummary],
+    [applyLabSummary, notifyLabs],
   );
 
   /**
    * Кнопка «Из анализов»: читает `labs_log` напрямую (IndexedDB), не дожидаясь
    * фоновой синхронизации профиля. Свежесть — по дате бланка, чужие patientId
-   * отбрасываются.
+   * отбрасываются. Ручные значения НЕ перезаписываются (только пустые/авто).
    */
   const pullLabsFromDb = useCallback(async () => {
     if (labsBusy) return;
@@ -784,9 +1054,17 @@ export const ProteinKidneyPanel: React.FC = () => {
         }
       })();
       const merged = mergeLatestLabs(profileSummary, Array.isArray(entries) ? entries : [], patientId);
-      const applied = applyLabSummary(merged, true);
+      const applied = applyLabSummary(merged, false);
       if (applied > 0) notifyLabs(`Подтянуто из анализов: ${applied}`, 'ok');
-      else notifyLabs('В анализах нет нужных маркеров — заполните вручную', 'warn');
+      else {
+        const hasManual = LAB_KEYS.some((k) => manualRef.current[k]);
+        notifyLabs(
+          hasManual
+            ? 'Новых значений нет: ручные поля не перезаписываются (очистите поле, чтобы подтянуть из анализов)'
+            : 'В анализах нет новых нужных маркеров — заполните вручную',
+          hasManual ? 'ok' : 'warn',
+        );
+      }
     } catch {
       notifyLabs('Не удалось прочитать раздел «Анализы»', 'warn');
     } finally {
@@ -842,30 +1120,43 @@ export const ProteinKidneyPanel: React.FC = () => {
   const overToleranceG = Math.max(0, result.proteinGPerDay - result.capGPerDay);
   const overBenefitG = Math.max(0, result.proteinGPerDay - result.benefitCapGPerDay);
   const util = result.utilization;
-  const toleranceValue = result.toleranceAssessed ? `${result.capGPerKg}` : '—';
-  const toleranceSub = !result.toleranceAssessed
+  const capLowered = result.capGPerKg < result.benefitCapGPerKg - 1e-9;
+  const capExtended = result.capGPerKg > result.benefitCapGPerKg + 1e-9;
+  // Потолок известен и тогда, когда он снижен возрастом/ХБП без лабораторной оценки.
+  const capLimitingKnown = capLowered || capExtended || result.toleranceAssessed;
+  const effectiveCapGkg = Math.min(result.benefitCapGPerKg, result.capGPerKg);
+  const effectiveCapGday = capLowered ? result.capGPerDay : result.benefitCapGPerDay;
+  const toleranceValue = capLimitingKnown ? `${result.capGPerKg}` : '—';
+  const toleranceSub = !capLimitingKnown
     ? 'нужны анализы'
-    : result.capGPerKg < result.benefitCapGPerKg - 1e-9
-      ? `${result.capGPerDay} г/сут · ограничение`
+    : capLowered
+      ? `${result.capGPerDay} г/сут · ограничение${result.toleranceAssessed ? '' : ' · не по лабам'}`
       : result.extreme
         ? `${result.capGPerDay} г/сут · экстремальный`
         : result.toleranceVerified
           ? `${result.capGPerDay} г/сут`
           : `${result.capGPerDay} г/сут · не подтверждено`;
-  const toleranceHeadValue = !result.toleranceAssessed
+  const toleranceHeadValue = !capLimitingKnown
     ? '—'
     : result.toleranceHeadroomGPerDay > 0
       ? `+${result.toleranceHeadroomGPerDay}`
       : `−${overToleranceG}`;
-  const toleranceHeadSub = result.toleranceAssessed ? (result.extreme ? 'г/сут · врач' : 'г/сут') : 'после анализов';
-  const toleranceHeadColor = !result.toleranceAssessed
+  const toleranceHeadSub = !capLimitingKnown
+    ? 'после анализов'
+    : result.extreme
+      ? 'г/сут · врач'
+      : result.toleranceAssessed
+        ? 'г/сут'
+        : 'г/сут · не по лабам';
+  const toleranceHeadColor = !capLimitingKnown
     ? '#94a3b8'
     : result.extreme
       ? '#f97316'
       : result.toleranceHeadroomGPerDay > 0
         ? '#22c55e'
         : '#ef4444';
-  const barMax = Math.max(result.toleranceAssessed ? result.capGPerKg : result.benefitCapGPerKg, result.proteinGPerKg);
+  const barMax = Math.max(capLimitingKnown ? result.capGPerKg : result.benefitCapGPerKg, result.proteinGPerKg);
+  const isPediatric = result.flags.some((f) => f.code === 'pediatric');
   const planTone =
     result.increaseAllowed && !result.increasePaused
       ? '#22c55e'
@@ -881,11 +1172,13 @@ export const ProteinKidneyPanel: React.FC = () => {
       ? 'рекомендуется'
       : result.increasePaused
         ? 'пауза'
-        : result.extreme && result.status !== 'above_tolerance'
-          ? 'под контролем'
-          : result.canIncreaseToTolerance
-            ? 'только переносимость'
-            : 'нельзя';
+        : isPediatric
+          ? 'детские нормы'
+          : result.extreme && result.status !== 'above_tolerance'
+            ? 'под контролем'
+            : result.canIncreaseToTolerance
+              ? 'только переносимость'
+              : 'нельзя';
   const historyPoints = useMemo(() => history.map((h) => h.score), [history]);
   const hydrationTone =
     result.hydrationStatus === 'dehydrated'
@@ -895,8 +1188,30 @@ export const ProteinKidneyPanel: React.FC = () => {
         : result.hydrationStatus === 'good'
           ? '#22c55e'
           : 'rgba(255,255,255,0.6)';
+  const canApplyCap = result.dataIssues.length === 0 && !result.extreme && !isPediatric && result.capGPerDay > 0;
+
+  const flashHistory = (msg: string, ms = 2400) => {
+    if (historyTimer.current) clearTimeout(historyTimer.current);
+    setHistoryMsg(msg);
+    historyTimer.current = setTimeout(() => setHistoryMsg(''), ms);
+  };
+  const flashRetest = (msg: string, ms = 2600) => {
+    if (retestTimer.current) clearTimeout(retestTimer.current);
+    setRetestMsg(msg);
+    retestTimer.current = setTimeout(() => setRetestMsg(''), ms);
+  };
+  const flashApply = (msg: string, ms = 3200) => {
+    if (applyTimer.current) clearTimeout(applyTimer.current);
+    setApplyCapMsg(msg);
+    applyTimer.current = setTimeout(() => setApplyCapMsg(''), ms);
+  };
 
   const onSaveSnapshot = () => {
+    if (result.dataIssues.length > 0) {
+      flashHistory('❌ Сначала исправьте данные — снимок с ошибками не сохраняется', 3200);
+      (window as any).showToast?.('❌ Снимок не сохранён: проверьте единицы/диапазоны', 'error');
+      return;
+    }
     // FIX button-audit: saveProteinKidneySnapshot при quota/private mode глотает
     // ошибку и возвращает прежнюю историю. Сверяем, что наш снимок реально лёг
     // последним, иначе не врём «Замер сохранён».
@@ -904,28 +1219,47 @@ export const ProteinKidneyPanel: React.FC = () => {
     const next = saveProteinKidneySnapshot(snapshot);
     const persisted = next.length > 0 && next[next.length - 1] === snapshot;
     if (!persisted) {
-      setHistoryMsg('❌ Не удалось сохранить замер — хранилище переполнено или недоступно');
+      flashHistory('❌ Не удалось сохранить замер — хранилище переполнено или недоступно', 3200);
       (window as any).showToast?.('❌ Замер не сохранён — хранилище переполнено или недоступно', 'error');
-      setTimeout(() => setHistoryMsg(''), 3200);
       return;
     }
     setHistory(next);
-    setHistoryMsg('Замер сохранён');
-    setTimeout(() => setHistoryMsg(''), 2200);
+    flashHistory('Замер сохранён', 2200);
   };
 
   const onClearHistory = () => {
-    clearProteinKidneyHistory();
+    if (!clearArmedRef.current) {
+      clearArmedRef.current = true;
+      if (clearArmTimer.current) clearTimeout(clearArmTimer.current);
+      clearArmTimer.current = setTimeout(() => {
+        clearArmedRef.current = false;
+      }, 3500);
+      flashHistory('Нажмите «Очистить» ещё раз, чтобы удалить всю историю замеров', 3500);
+      return;
+    }
+    clearArmedRef.current = false;
+    if (clearArmTimer.current) clearTimeout(clearArmTimer.current);
+    if (history.length === 0) {
+      flashHistory('История уже пуста', 1800);
+      return;
+    }
+    const ok = clearProteinKidneyHistory();
+    if (!ok) {
+      flashHistory('❌ Не удалось очистить историю — хранилище недоступно', 3200);
+      return;
+    }
     setHistory([]);
-    setHistoryMsg('История очищена');
-    setTimeout(() => setHistoryMsg(''), 2200);
+    flashHistory('История очищена', 2200);
   };
 
   const onCopySummary = async () => {
     const text = buildDoctorSummary(input, result);
-    const ok = await shareOrCopyText('Сводка: белок и почки', text);
-    setRetestMsg(ok ? 'Сводка для врача скопирована' : 'Не удалось скопировать — буфер обмена недоступен');
-    setTimeout(() => setRetestMsg(''), 2600);
+    try {
+      const ok = await shareOrCopyText('Сводка: белок и почки', text);
+      flashRetest(ok ? 'Сводка для врача скопирована' : 'Не удалось скопировать — буфер обмена недоступен');
+    } catch {
+      flashRetest('Не удалось скопировать — буфер обмена недоступен');
+    }
   };
 
   const onDownloadIcs = async () => {
@@ -936,41 +1270,76 @@ export const ProteinKidneyPanel: React.FC = () => {
         `Что сдать: ${result.retest.items.join(', ')}. ${result.retest.reason}`,
       );
       const ok = await downloadCoachFile(ics, `belok-pochki-${result.retest.date}.ics`);
-      setRetestMsg(ok ? 'Файл календаря скачан' : 'Не удалось создать файл календаря');
+      flashRetest(ok ? 'Файл календаря скачан' : 'Не удалось создать файл календаря');
     } catch {
-      setRetestMsg('Не удалось создать файл календаря');
+      flashRetest('Не удалось создать файл календаря');
     }
-    setTimeout(() => setRetestMsg(''), 2600);
   };
 
   const applyCapToPlan = () => {
-    if (!result.toleranceAssessed || result.capGPerDay <= 0) return;
+    if (!canApplyCap) return;
     try {
       const cur = getProfile();
       const settings = { ...(cur?.settings || {}) } as any;
       const nut = { ...(settings.nutrition || {}) } as any;
       const base = readPlanTargets();
       const prevMT = nut.manualTargets || {};
-      const kcal = Number(prevMT.kcal) > 0 ? Number(prevMT.kcal) : Math.round(Number(base?.kcal) || Number(ctx.effectiveKcal) || 2200);
-      const fat = Number(prevMT.fat) > 0 ? Number(prevMT.fat) : Math.round(Number(base?.fats) || Number(ctx.effectiveF) || 70);
+      const fat =
+        Number(prevMT.fat) > 0 ? Number(prevMT.fat) : Math.round(Number(base?.fats) || Number(ctx.effectiveF) || 70);
       const protein = Math.round(result.capGPerDay);
-      const remKcal = Math.max(0, kcal - protein * 4 - fat * 9);
-      const carbs = Math.max(20, Math.round(remKcal / 4));
-      nut.manualTargets = { kcal, protein, fat, carbs };
+      let kcal =
+        Number(prevMT.kcal) > 0
+          ? Number(prevMT.kcal)
+          : Math.round(Number(base?.kcal) || Number(ctx.effectiveKcal) || 2200);
+      let carbs = Math.max(20, Math.round((kcal - protein * 4 - fat * 9) / 4));
+      const minKcal = protein * 4 + fat * 9 + carbs * 4;
+      let kcalRaised = false;
+      if (minKcal > kcal) {
+        // Белок не влезает в прежнюю калорийность — поднимаем ккал честно, макросы сходятся.
+        kcal = Math.ceil(minKcal / 50) * 50;
+        kcalRaised = true;
+      }
+      carbs = Math.max(20, Math.round((kcal - protein * 4 - fat * 9) / 4));
+      const targets = { kcal, protein, fat, carbs };
+      nut.manualTargets = targets;
       nut.kbjuMode = 'manual';
       nut.proteinTargetPerKg = result.capGPerKg;
       settings.nutrition = nut;
       updateProfile({ settings } as any);
-      setApplyCapMsg(`Потолок белка ${protein} г/сут (${result.capGPerKg} г/кг) записан в план`);
+      // Живой контекст планировщика + публикация целей (hero/дневник читают мост).
+      try {
+        ctx.setKbjuMode?.('manual');
+        ctx.setManualKcal?.(kcal);
+        ctx.setManualP?.(protein);
+        ctx.setManualF?.(fat);
+        ctx.setManualC?.(carbs);
+      } catch {
+        /* контекст может отсутствовать в изолированном рендере */
+      }
+      publishPlanTargets({ kcal, protein, fats: fat, carbs });
+      const after = getProfile()?.settings?.nutrition;
+      const persisted =
+        after?.kbjuMode === 'manual' &&
+        Number(after?.manualTargets?.protein) === protein &&
+        Number(after?.manualTargets?.kcal) === kcal;
+      if (!persisted) {
+        flashApply('❌ Не удалось сохранить потолок в профиль');
+        (window as any).showToast?.('❌ Потолок не применён — профиль не сохранился', 'error');
+        return;
+      }
+      const msg = `Потолок белка ${protein} г/сут (${result.capGPerKg} г/кг) записан в план${kcalRaised ? ` · ккал подняты до ${kcal}, чтобы вместить белок` : ''}`;
+      flashApply(msg);
       (window as any).showToast?.(`✅ Потолок белка ${protein} г/сут применён к плану`, 'success');
     } catch {
-      setApplyCapMsg('Не удалось записать потолок белка в профиль');
+      flashApply('Не удалось записать потолок белка в профиль');
     }
-    setTimeout(() => setApplyCapMsg(''), 3200);
   };
 
   const resetFromProfile = () => {
-    manualRef.current = {};
+    // Очищаем ручные пометки полей профиля, но НЕ трогаем ручные лабораторные значения.
+    for (const k of Object.keys(manualRef.current)) {
+      if (!(LAB_KEYS as string[]).includes(k)) delete manualRef.current[k];
+    }
     pulledRef.current = {};
     const planProtein = (() => {
       try {
@@ -986,9 +1355,8 @@ export const ProteinKidneyPanel: React.FC = () => {
         return {};
       }
     })();
-    const contras: string[] = Array.isArray(profile?.health?.contraindications) ? profile.health.contraindications : [];
-    const bpStage = String(profile?.health?.bpStage || '').toLowerCase();
-    const hasAas = Array.isArray(profile?.pharma?.currentSubstances) && profile.pharma.currentSubstances.length > 0;
+    const flags = readProfileFlags(profile);
+    const waterL = Number(profile?.lifestyle?.dailyWaterLiters);
     const sodG = Number(profile?.nutrition?.sodiumG);
     const potG = Number(profile?.nutrition?.potassiumG);
     setState((s) => ({
@@ -1002,17 +1370,19 @@ export const ProteinKidneyPanel: React.FC = () => {
       goal: goalFromCtx(ctx.goal),
       proteinGPerDay: planProtein > 0 ? Math.round(planProtein) : s.proteinGPerDay,
       mealsPerDay: Number(ctx.mealsCount) > 0 ? ctx.mealsCount : s.mealsPerDay,
-      knownCkd: contras.includes('kidney'),
-      aasUse: hasAas || s.aasUse,
-      hypertension: contras.includes('hypertension') || bpStage === 'stage1' || bpStage === 'stage2' || s.hypertension,
-      diabetes: contras.includes('diabetes') || s.diabetes,
-      nsaidUse: profile?.health?.regularNSAIDs === true || s.nsaidUse,
-      dietarySodiumG: Number.isFinite(sodG) && sodG > 0 ? sodG : s.dietarySodiumG,
-      dietaryPotassiumG: Number.isFinite(potG) && potG > 0 ? potG : s.dietaryPotassiumG,
-      ...Object.fromEntries(LAB_KEYS.map((k) => [k, undefined])),
+      bodyFatPct: Number(ctx.bodyFatPct) > 3 ? ctx.bodyFatPct : undefined,
+      waterMlPerDay: Number.isFinite(waterL) && waterL > 0 ? Math.round(waterL * 1000) : undefined,
+      knownCkd: flags.knownCkd,
+      aasUse: flags.aasUse || undefined,
+      hypertension: flags.hypertension || undefined,
+      diabetes: flags.diabetes || undefined,
+      nsaidUse: flags.nsaidUse || undefined,
+      dietarySodiumG: Number.isFinite(sodG) && sodG > 0 ? sodG : undefined,
+      dietaryPotassiumG: Number.isFinite(potG) && potG > 0 ? potG : undefined,
     }));
-    // valuesRef обновится после рендера; подтягиваем на следующем тике.
-    setTimeout(() => pullLabs(true), 0);
+    // valuesRef обновится после рендера; подтягиваем лабы на следующем тике (ручные не перезаписываем).
+    setTimeout(() => pullLabs(false), 0);
+    notifyLabs('Данные профиля обновлены; ручные значения анализов сохранены', 'ok');
   };
 
   const numberProps = (key: OptionalNumKey) => ({
@@ -1020,6 +1390,15 @@ export const ProteinKidneyPanel: React.FC = () => {
     fromProfile: !!pulledRef.current[key] && !manualRef.current[key],
     onChange: (v: number | undefined) => setOptional(key, v),
   });
+  const uacrUnit: 'mg_g' | 'mg_mmol' = state.uacrUnit === 'mg_mmol' ? 'mg_mmol' : 'mg_g';
+  const uacrDisplay =
+    state.uacrMgMmol == null
+      ? undefined
+      : uacrUnit === 'mg_g'
+        ? Math.round(state.uacrMgMmol * UACR_MG_MMOL_TO_MG_G * 10) / 10
+        : Math.round(state.uacrMgMmol * 10) / 10;
+  const setUacrFromDisplay = (v: number | undefined) =>
+    setOptional('uacrMgMmol', v == null ? undefined : uacrUnit === 'mg_g' ? v / UACR_MG_MMOL_TO_MG_G : v);
 
   return (
     <div className="pk-panel" data-pk-root="1" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -1227,7 +1606,7 @@ export const ProteinKidneyPanel: React.FC = () => {
               { v: 'female', t: 'Женский' },
             ]}
             value={state.sex}
-            onChange={(v) => setState((s) => ({ ...s, sex: v as PkSex }))}
+            onChange={(v) => setChoice('sex', v as PkSex)}
             accent="#a78bfa"
           />
         </div>
@@ -1236,7 +1615,7 @@ export const ProteinKidneyPanel: React.FC = () => {
             label="Уровень тренировок"
             options={TRAIN_OPTIONS.map((o) => ({ v: o.v, t: o.t, d: o.d }))}
             value={state.training}
-            onChange={(v) => setState((s) => ({ ...s, training: v as PkTraining }))}
+            onChange={(v) => setChoice('training', v as PkTraining)}
           />
         </div>
         <div style={{ display: 'flex', marginTop: 8 }}>
@@ -1244,7 +1623,7 @@ export const ProteinKidneyPanel: React.FC = () => {
             label="Цель"
             options={GOAL_OPTIONS.map((o) => ({ v: o.v, t: o.t }))}
             value={state.goal}
-            onChange={(v) => setState((s) => ({ ...s, goal: v as PkGoal }))}
+            onChange={(v) => setChoice('goal', v as PkGoal)}
             accent="#22c55e"
           />
         </div>
@@ -1395,12 +1774,14 @@ export const ProteinKidneyPanel: React.FC = () => {
         <MhGrid cols={3}>
           <MhNum
             label="Плотность (SG)"
-            {...numberProps('urineSg')}
+            value={state.urineSg}
+            fromProfile={!!pulledRef.current.urineSg && !manualRef.current.urineSg}
             min={1}
-            max={1.06}
+            max={1060}
             step={0.001}
             optional
-            hint="Например 1.020"
+            hint="1.015 или 1015 — 1015 переведём в 1.015 автоматически"
+            onChange={(v) => setOptional('urineSg', v != null && v >= 1000 && v <= 1060 ? v / 1000 : v)}
           />
           <MhNum label="pH мочи" {...numberProps('urinePh')} min={4} max={9} step={0.1} optional />
           <MhNum
@@ -1432,13 +1813,16 @@ export const ProteinKidneyPanel: React.FC = () => {
             hint="нужен для UACR"
           />
           <MhNum
-            label="UACR"
-            {...numberProps('uacrMgMmol')}
+            label={`UACR (${UACR_UNIT_LABEL[uacrUnit]})`}
+            value={uacrDisplay}
+            fromProfile={!!pulledRef.current.uacrMgMmol && !manualRef.current.uacrMgMmol}
             min={0}
-            max={1000}
+            max={uacrUnit === 'mg_g' ? 4000 : 500}
             step={0.1}
-            suffix=" мг/ммоль"
+            suffix={` ${UACR_UNIT_LABEL[uacrUnit]}`}
             optional
+            hint="Канон приложения — мг/г; 1 мг/ммоль = 8.85 мг/г"
+            onChange={setUacrFromDisplay}
           />
           <MhNum label="Лейкоциты мочи" {...numberProps('urineLeuPerUl')} min={0} max={5000} suffix=" /мкл" optional />
           <MhNum label="Эритроциты мочи" {...numberProps('urineEryPerUl')} min={0} max={5000} suffix=" /мкл" optional />
@@ -1453,9 +1837,26 @@ export const ProteinKidneyPanel: React.FC = () => {
             optional
           />
         </MhGrid>
+        <div style={{ marginTop: 8 }}>
+          <Segment
+            label="Единица UACR"
+            hint="канон приложения — мг/г; значение пересчитывается без потери точности"
+            options={[
+              { v: 'mg_g', t: 'мг/г (канон)' },
+              { v: 'mg_mmol', t: 'мг/ммоль' },
+            ]}
+            value={uacrUnit}
+            onChange={(v) => setState((s) => ({ ...s, uacrUnit: v === 'mg_mmol' ? 'mg_mmol' : 'mg_g' }))}
+            accent="#60a5fa"
+          />
+        </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 8 }}>
           <Pep color="#22c55e">{`Белок мочи: ${ALBUMINURIA_LABEL[result.albuminuriaCategory]}`}</Pep>
-          {result.uacrMgMmol != null && <Pep color="#60a5fa">{`UACR ${result.uacrMgMmol} мг/ммоль`}</Pep>}
+          {result.uacrMgMmol != null && (
+            <Pep color="#60a5fa">
+              {`UACR ${result.uacrMgMmol} мг/ммоль${result.uacrMgG != null ? ` · ${result.uacrMgG} мг/г` : ''}`}
+            </Pep>
+          )}
           {result.upcrMgMmol != null && <Pep color="#38bdf8">{`UPCR ${result.upcrMgMmol} мг/ммоль`}</Pep>}
           {result.urineOsmolality != null && (
             <Pep color="#a78bfa">{`≈${result.urineOsmolality} мОсм/кг (оценка по SG)`}</Pep>
@@ -1592,7 +1993,7 @@ export const ProteinKidneyPanel: React.FC = () => {
             label={`Сейчас ${result.proteinGPerKg} г/кг`}
           />
           <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', whiteSpace: 'nowrap' }}>
-            {result.toleranceAssessed ? `переносимость ${result.capGPerKg}` : `польза ${result.benefitCapGPerKg}`}
+            {capLimitingKnown ? `переносимость ${result.capGPerKg}` : `польза ${result.benefitCapGPerKg}`}
           </span>
         </div>
 
@@ -1620,8 +2021,12 @@ export const ProteinKidneyPanel: React.FC = () => {
                     ? ` Дополнительной пользы сверх ${result.benefitCapGPerKg} г/кг в среднем не доказано (лишние ${overBenefitG} г/сут), но переносимость позволяет до ${result.capGPerDay} г/сут.`
                     : ` Дополнительной пользы сверх ${result.benefitCapGPerKg} г/кг в среднем не доказано (лишние ${overBenefitG} г/сут), а переносимость выше не подтверждена — для роста нужны чистые анализы.`
                 : result.status === 'within'
-                  ? ` В пределах ориентира пользы — до ${result.benefitCapGPerDay} г/сут.`
-                  : ' Ниже физиологичного минимума: сначала доберите базовый белок.'}
+                  ? capLowered
+                    ? ` В пределах потолка переносимости — до ${effectiveCapGday} г/сут (${effectiveCapGkg} г/кг).`
+                    : ` В пределах ориентира пользы — до ${result.benefitCapGPerDay} г/сут.`
+                  : result.increasePaused || isPediatric || capLowered
+                    ? ' Ниже ориентира для вашего потолка — не наращивайте самостоятельно, обсудите с врачом.'
+                    : ' Ниже физиологичного минимума: сначала доберите базовый белок.'}
           {result.increaseAllowed && !result.increasePaused
             ? ` Прибавка рекомендуется: +${result.headroomGPerDay} г/сут шагами по 5–15 г.`
             : result.increasePaused
@@ -1660,7 +2065,7 @@ export const ProteinKidneyPanel: React.FC = () => {
             </div>
           </div>
         )}
-        {result.toleranceAssessed && result.capGPerDay > 0 && (
+        {canApplyCap && (
           <div style={{ marginTop: 8 }}>
             <button
               type="button"
@@ -1680,11 +2085,27 @@ export const ProteinKidneyPanel: React.FC = () => {
             >
               🥗 Применить потолок {result.capGPerDay} г в план питания
             </button>
+            {!result.toleranceVerified && !capLowered && (
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', marginTop: 4, lineHeight: 1.4 }}>
+                Потолок равен ориентиру пользы: переносимость выше анализами не подтверждена — применяется только
+                безопасный ориентир, не «разрешение» есть больше.
+              </div>
+            )}
             {applyCapMsg && (
               <div role="status" aria-live="polite" style={{ fontSize: 10, color: '#4ade80', marginTop: 4 }}>
                 {applyCapMsg}
               </div>
             )}
+          </div>
+        )}
+        {!canApplyCap && result.capGPerDay > 0 && (
+          <div style={{ marginTop: 8, fontSize: 9, color: 'rgba(255,255,255,0.55)', lineHeight: 1.4 }}>
+            Потолок пока нельзя применить к плану:{' '}
+            {result.dataIssues.length > 0
+              ? 'сначала исправьте данные (единицы/диапазоны).'
+              : isPediatric
+                ? 'до 18 лет потолок считают по детским нормам с врачом.'
+                : 'экстремальный белок >3.2 г/кг — только под контролем врача.'}
           </div>
         )}
         <div
@@ -1833,7 +2254,9 @@ export const ProteinKidneyPanel: React.FC = () => {
                 ? '#ef4444'
                 : result.concentrationRisk === 'moderate'
                   ? '#f59e0b'
-                  : '#22c55e'
+                  : result.concentrationRisk === 'unknown'
+                    ? 'rgba(255,255,255,0.45)'
+                    : '#22c55e'
             }
           >
             {`Концентрация: ${RISK_LABEL[result.concentrationRisk]}`}
@@ -2033,13 +2456,31 @@ export const ProteinKidneyPanel: React.FC = () => {
             Очистить
           </button>
         </div>
-        {historyMsg && <div role="status" aria-live="polite" style={{ fontSize: 10, color: /Не удалось|не сохранён/.test(historyMsg) ? '#ef4444' : '#22c55e', marginTop: 6 }}>{historyMsg}</div>}
+        {historyMsg && (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              fontSize: 10,
+              color: /Не удалось|не сохранён/.test(historyMsg) ? '#ef4444' : '#22c55e',
+              marginTop: 6,
+            }}
+          >
+            {historyMsg}
+          </div>
+        )}
 
+        {history.length === 0 && (
+          <div style={{ marginTop: 8, fontSize: 10, color: 'rgba(255,255,255,0.55)', lineHeight: 1.45 }}>
+            Замеров пока нет. Нажмите «Сохранить замер» — снимок дня появится здесь, и динамика (индекс, СКФ, мочевина,
+            UACR) будет сравниваться с предыдущим.
+          </div>
+        )}
         {history.length > 0 && (
           <div style={{ marginTop: 8 }}>
             {[...history]
               .reverse()
-              .slice(0, 6)
+              .slice(0, 30)
               .map((h) => {
                 const prev = history.filter((x) => x.date < h.date).slice(-1)[0];
                 const delta = prev ? h.score - prev.score : 0;
@@ -2066,7 +2507,8 @@ export const ProteinKidneyPanel: React.FC = () => {
                       {h.ureaMmolL != null ? ` · мочевина ${h.ureaMmolL}` : ''}
                       {h.creatinineUmolL != null ? ` · креатинин ${h.creatinineUmolL}` : ''}
                       {h.urineSg != null ? ` · SG ${h.urineSg}` : ''}
-                      {h.uacrMgMmol != null ? ` · UACR ${h.uacrMgMmol}` : ''}
+                      {h.uacrMgMmol != null ? ` · UACR ${h.uacrMgMmol} мг/ммоль` : ''}
+                      {` · потолок ${h.capGPerKg} г/кг${h.toleranceVerified ? ' ✓' : ''}`}
                     </span>
                     <span
                       style={{

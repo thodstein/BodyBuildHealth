@@ -65,16 +65,12 @@ export function bmrHenryFull(weightKg: number, heightCm: number, age: number, se
 }
 export function bmrLivingston(weightKg: number, age: number, sex: 'male' | 'female'): number {
   // Livingston & Kohlstadt 2005 (Obesity Research 13:1255), Frankfield 2015 лучшая при BMI>=35
-  return sex === 'male'
-    ? 293 * Math.pow(weightKg, 0.4330) - 5.92 * age
-    : 248 * Math.pow(weightKg, 0.4356) - 5.09 * age;
+  return sex === 'male' ? 293 * Math.pow(weightKg, 0.433) - 5.92 * age : 248 * Math.pow(weightKg, 0.4356) - 5.09 * age;
 }
 // ── BMR PRO-гарды (Calorique DLW 2026, IOM 2025, Henry 2005) ──
 /** Boer 1984 LBM-оценка без BF: M (0.407W+0.267H−19.2), F (0.252W+0.473H−48.3) */
 export function boerLeanBodyMass(weightKg: number, heightCm: number, sex: 'male' | 'female'): number {
-  const lbm = sex === 'male'
-    ? 0.407 * weightKg + 0.267 * heightCm - 19.2
-    : 0.252 * weightKg + 0.473 * heightCm - 48.3;
+  const lbm = sex === 'male' ? 0.407 * weightKg + 0.267 * heightCm - 19.2 : 0.252 * weightKg + 0.473 * heightCm - 48.3;
   return clamp(Math.round(lbm * 10) / 10, 25, 120);
 }
 /** Adjusted weight при BMI≥35: IBW + 0.4×(actual−IBW), IBW via Devine */
@@ -92,7 +88,8 @@ export function pregnancyTDEEAdd(opts: { trimester?: 1 | 2 | 3; lactating?: 'exc
   if (opts.trimester === 3) return 452;
   return 0;
 }
-export type BMRMethod = 'katch_mcardle' | 'cunningham' | 'owen' | 'ten_haaf' | 'mifflin' | 'harris_revised' | 'henry' | 'livingston';
+export type BMRMethod =
+  'katch_mcardle' | 'cunningham' | 'owen' | 'ten_haaf' | 'mifflin' | 'harris_revised' | 'henry' | 'livingston';
 
 /** Единая метка BMR для UI (E1.2). Раньше подписи жили в двух местах TSX и покрывали 5 из 8
  *  методов — `livingston`/`harris_revised`/`henry` молча показывались как «Mifflin», то есть
@@ -124,11 +121,14 @@ export function bmrMethodLabel(method: BMRMethod | string | undefined): string {
  *  число от выбора формулы», а не доверительный интервал вокруг истины. */
 export function bmrMethodSpread(allMethods: Record<string, number> | undefined | null) {
   if (!allMethods) return null;
-  const vals = Object.values(allMethods).filter(v => Number.isFinite(v) && v > 0);
+  const vals = Object.values(allMethods).filter((v) => Number.isFinite(v) && v > 0);
   if (vals.length < 2) return null;
-  const min = Math.min(...vals), max = Math.max(...vals);
+  const min = Math.min(...vals),
+    max = Math.max(...vals);
   return {
-    min, max, n: vals.length,
+    min,
+    max,
+    n: vals.length,
     spreadKcal: max - min,
     spreadPct: Math.round(((max - min) / min) * 1000) / 10,
   };
@@ -140,7 +140,17 @@ export interface BMRResult {
   method: BMRMethod;
   allMethods?: Record<BMRMethod, number>;
 }
-export function computeBMR(input: { weight: number; height: number; age: number; sex: 'male' | 'female'; bodyFat?: number; postBariatric?: boolean; ethnicity?: 'european' | 'african' | 'east_asian'; untreatedHypothyroid?: boolean; isEnhanced?: boolean }): BMRResult {
+export function computeBMR(input: {
+  weight: number;
+  height: number;
+  age: number;
+  sex: 'male' | 'female';
+  bodyFat?: number;
+  postBariatric?: boolean;
+  ethnicity?: 'european' | 'african' | 'east_asian';
+  untreatedHypothyroid?: boolean;
+  isEnhanced?: boolean;
+}): BMRResult {
   const bf = input.bodyFat;
   const hasBF = typeof bf === 'number' && bf > 3 && bf < 70;
   let lean: number;
@@ -160,17 +170,21 @@ export function computeBMR(input: { weight: number; height: number; age: number;
     }
     // guard: FFMI >26.2 (натуральный предел Helms 2023); на курсе (isEnhanced) потолок не ограничиваем.
     const hM = (input.height || 175) / 100;
-    const ffmi = lean / (hM * hM) + 6.1 * (1.80 - hM);
+    const ffmi = lean / (hM * hM) + 6.1 * (1.8 - hM);
     if (!input.isEnhanced && ffmi > 26.2) {
-      const maxLean = (26.2 - 6.1 * (1.80 - hM)) * hM * hM;
+      const maxLean = (26.2 - 6.1 * (1.8 - hM)) * hM * hM;
       lean = Math.min(lean, maxLean);
       bmr = Math.min(bmr, bmrCunningham(lean));
     }
   } else {
     // без bf — оцениваем BF через Deurenberg 1991 (лучше чем фикс 15/22% — ошибка NHANES до 13%)
     // Deurenberg: BF% = 1.2*BMI +0.23*age -10.8*sex -5.4
-    const bmiForLean = input.weight / (((input.height || 175) / 100) ** 2);
-    const deurenBF = clamp(1.2 * bmiForLean + 0.23 * (input.age ?? 30) - 10.8 * (input.sex === 'male' ? 1 : 0) - 5.4, 5, 60);
+    const bmiForLean = input.weight / ((input.height || 175) / 100) ** 2;
+    const deurenBF = clamp(
+      1.2 * bmiForLean + 0.23 * (input.age ?? 30) - 10.8 * (input.sex === 'male' ? 1 : 0) - 5.4,
+      5,
+      60,
+    );
     lean = input.weight * (1 - deurenBF / 100);
     // без bf — выбираем между Mifflin/Owen/TenHaaf/Harris/Henry/Livingston по контексту
     const mif = bmrMifflin(input.weight, input.height, input.age, input.sex);
@@ -182,10 +196,19 @@ export function computeBMR(input: { weight: number; height: number; age: number;
     const liv = bmrLivingston(input.weight, input.age, input.sex);
     // атлет 18-35 -> TenHaaf ближе, ожирение -> Owen, тяжелое ожирение BMI>=35 -> Livingston (Frankfield 2015), иначе Mifflin
     const bmi = bmiForLean;
-    if (bmi >= 35) { bmr = liv; method = 'livingston'; }
-    else if (bmi >= 30) { bmr = ow; method = 'owen'; }
-    else if ((input.age ?? 30) <= 35 && bmi < 27) { bmr = th; method = 'ten_haaf'; }
-    else { bmr = mif; method = 'mifflin'; }
+    if (bmi >= 35) {
+      bmr = liv;
+      method = 'livingston';
+    } else if (bmi >= 30) {
+      bmr = ow;
+      method = 'owen';
+    } else if ((input.age ?? 30) <= 35 && bmi < 27) {
+      bmr = th;
+      method = 'ten_haaf';
+    } else {
+      bmr = mif;
+      method = 'mifflin';
+    }
     // allMethods теперь содержит ВСЕ методы для кросс-чека (нет 0 — реальный расчет)
     const katchLean = lean; // Deurenberg-оценка LBM
     allMethods = {
@@ -227,16 +250,16 @@ export function calcTEF(proteinG: number, carbsG: number, fatG: number, alcoholG
 // Простая модель для хаба (low/medium/high/very_high + тренировочные дни/кардио)
 // PAL по FAO/WHO 2001: sedentary 1.40-1.69, active 1.70-1.99, vigorous 2.00-2.40 (DLW)
 // Калибровка 2026: trainAdd 0.040/сессию по MET (1ч силовой 6 MET≈360ккал≈0.18 PAL для 2000 BMR, не 0.022)
-export const PAL_BASE_MAP = { low: 1.40, medium: 1.55, high: 1.75, very_high: 1.95 } as const;
+export const PAL_BASE_MAP = { low: 1.4, medium: 1.55, high: 1.75, very_high: 1.95 } as const;
 export type PalLevel = 'low' | 'medium' | 'high' | 'very_high';
 
 /** MET-калиброванный train/cardio вклад (для хаба) */
 export function palTrainingAdd(trainingDays?: number): number {
   // 0.040 /д ≈ 80ккал/д на 2000 BMR ≈ ½ч силовой — MET-калибровано
-  return clamp((trainingDays ?? 3) * 0.040, 0, 0.24);
+  return clamp((trainingDays ?? 3) * 0.04, 0, 0.24);
 }
 export function palCardioAdd(cardioMin?: number): number {
-  return clamp((cardioMin ?? 0) / 60 * 0.030, 0, 0.15);
+  return clamp(((cardioMin ?? 0) / 60) * 0.03, 0, 0.15);
 }
 export function computePalSimple(opts: {
   activityLevel?: PalLevel;
@@ -246,11 +269,11 @@ export function computePalSimple(opts: {
   const palBase = PAL_BASE_MAP[opts.activityLevel ?? 'medium'];
   const trainAdd = palTrainingAdd(opts.trainingDays);
   const cardioAdd = palCardioAdd(opts.cardioMin);
-  return clamp(palBase + trainAdd + cardioAdd, 1.25, 2.40);
+  return clamp(palBase + trainAdd + cardioAdd, 1.25, 2.4);
 }
 
 // ── MET-каталог (Ainsworth Compendium 2011) — для честного PAL ──
-export const MET_CATALOG: Record<string, { met:number; label:string }> = {
+export const MET_CATALOG: Record<string, { met: number; label: string }> = {
   strength: { met: 6.0, label: 'Силовая 6 MET' },
   bodybuilding: { met: 6.0, label: 'ББ 6' },
   crossfit: { met: 8.0, label: 'Кроссфит 8' },
@@ -272,68 +295,111 @@ export const MET_CATALOG: Record<string, { met:number; label:string }> = {
 };
 /** Честный PAL из MET-часов/нед: 1 met-ч/нед ≈0.0067 PAL (калибровано: 18 met-ч → 0.12 PAL как 3× силовая) */
 export function palFromMetHours(metHoursPerWeek: number): number {
-  return clamp(metHoursPerWeek * 0.0067, 0, 0.40);
+  return clamp(metHoursPerWeek * 0.0067, 0, 0.4);
 }
-export function computePalFromMet(opts: { basePal?: number; metHoursPerWeek?: number; standingHours?: number; fidgetLevel?: 1|2|3 }): number {
+export function computePalFromMet(opts: {
+  basePal?: number;
+  metHoursPerWeek?: number;
+  standingHours?: number;
+  fidgetLevel?: 1 | 2 | 3;
+}): number {
   const base = opts.basePal ?? 1.55;
   const metAdd = palFromMetHours(opts.metHoursPerWeek ?? 0);
-  const standAdd = opts.standingHours && opts.standingHours>4 ? (opts.standingHours-4)*0.008 : 0;
-  const fidgetAdd = opts.fidgetLevel===3 ? 0.02 : opts.fidgetLevel===1 ? -0.015 : 0;
-  return clamp(base + metAdd + standAdd + fidgetAdd, 1.25, 2.40);
+  const standAdd = opts.standingHours && opts.standingHours > 4 ? (opts.standingHours - 4) * 0.008 : 0;
+  const fidgetAdd = opts.fidgetLevel === 3 ? 0.02 : opts.fidgetLevel === 1 ? -0.015 : 0;
+  return clamp(base + metAdd + standAdd + fidgetAdd, 1.25, 2.4);
 }
 
 // ── WHtR / ABSI / BAI — антропометрия ──
-export function calcWHtR(waistCm:number, heightCm:number): number | null {
-  if(!isFinite(waistCm) || !isFinite(heightCm) || heightCm<100 || waistCm<40) return null;
-  return Math.round((waistCm/heightCm)*1000)/1000;
+export function calcWHtR(waistCm: number, heightCm: number): number | null {
+  if (!isFinite(waistCm) || !isFinite(heightCm) || heightCm < 100 || waistCm < 40) return null;
+  return Math.round((waistCm / heightCm) * 1000) / 1000;
 }
-export function calcABSI(waistCm:number, heightCm:number, weightKg:number): number | null {
-  if(!isFinite(waistCm)||!isFinite(heightCm)||!isFinite(weightKg)||heightCm<100||waistCm<40||weightKg<30) return null;
-  const bmi = weightKg/(((heightCm/100)**2));
-  if(bmi<=0) return null;
-  const waistM = waistCm/100; const heightM=heightCm/100;
-  const absi = waistM / (Math.pow(bmi, 2/3) * Math.pow(heightM, 1/2));
-  return Math.round(absi*1000)/1000;
+export function calcABSI(waistCm: number, heightCm: number, weightKg: number): number | null {
+  if (
+    !isFinite(waistCm) ||
+    !isFinite(heightCm) ||
+    !isFinite(weightKg) ||
+    heightCm < 100 ||
+    waistCm < 40 ||
+    weightKg < 30
+  )
+    return null;
+  const bmi = weightKg / (heightCm / 100) ** 2;
+  if (bmi <= 0) return null;
+  const waistM = waistCm / 100;
+  const heightM = heightCm / 100;
+  const absi = waistM / (Math.pow(bmi, 2 / 3) * Math.pow(heightM, 1 / 2));
+  return Math.round(absi * 1000) / 1000;
 }
-export function calcBAI(hipCm:number, heightCm:number): number | null {
-  if(!isFinite(hipCm)||!isFinite(heightCm)||heightCm<100||hipCm<50) return null;
-  const hM=heightCm/100;
-  return Math.round(((hipCm / (hM * Math.sqrt(hM))) - 18)*10)/10;
+export function calcBAI(hipCm: number, heightCm: number): number | null {
+  if (!isFinite(hipCm) || !isFinite(heightCm) || heightCm < 100 || hipCm < 50) return null;
+  const hM = heightCm / 100;
+  return Math.round((hipCm / (hM * Math.sqrt(hM)) - 18) * 10) / 10;
 }
 
 // ── TyG / MetS / FIB-4 / QUICKI / APRI — метаболическое здоровье ──
-export function calcTyG(tgMgDl?:number, glucoseMgDl?:number): number | null {
-  if(typeof tgMgDl!=='number'||typeof glucoseMgDl!=='number'||tgMgDl<=0||glucoseMgDl<=0) return null;
-  return Math.round(Math.log((tgMgDl*glucoseMgDl)/2)*100)/100;
+export function calcTyG(tgMgDl?: number, glucoseMgDl?: number): number | null {
+  if (typeof tgMgDl !== 'number' || typeof glucoseMgDl !== 'number' || tgMgDl <= 0 || glucoseMgDl <= 0) return null;
+  return Math.round(Math.log((tgMgDl * glucoseMgDl) / 2) * 100) / 100;
 }
-export function calcMetS_ATP3(params:{ waistCm:number; tgMgDl?:number; hdlMgDl?:number; systolic?:number; diastolic?:number; glucoseMgDl?:number; sex:'male'|'female' }): { score:number; criteria:string[]; hasMetS:boolean; note:string } {
-  const crit:string[]=[];
-  const waistCut = params.sex==='male' ? 102 : 88;
-  if(params.waistCm>=waistCut) crit.push(`Талия ≥${waistCut}`);
-  if(typeof params.tgMgDl==='number' && params.tgMgDl>=150) crit.push('ТГ ≥150');
-  if(typeof params.hdlMgDl==='number'){
-    const hdlCut=params.sex==='male'?40:50;
-    if(params.hdlMgDl<hdlCut) crit.push(`HDL <${hdlCut}`);
+export function calcMetS_ATP3(params: {
+  waistCm: number;
+  tgMgDl?: number;
+  hdlMgDl?: number;
+  systolic?: number;
+  diastolic?: number;
+  glucoseMgDl?: number;
+  sex: 'male' | 'female';
+}): { score: number; criteria: string[]; hasMetS: boolean; note: string } {
+  const crit: string[] = [];
+  const waistCut = params.sex === 'male' ? 102 : 88;
+  if (params.waistCm >= waistCut) crit.push(`Талия ≥${waistCut}`);
+  if (typeof params.tgMgDl === 'number' && params.tgMgDl >= 150) crit.push('ТГ ≥150');
+  if (typeof params.hdlMgDl === 'number') {
+    const hdlCut = params.sex === 'male' ? 40 : 50;
+    if (params.hdlMgDl < hdlCut) crit.push(`HDL <${hdlCut}`);
   }
-  if((typeof params.systolic==='number'&&params.systolic>=130)||(typeof params.diastolic==='number'&&params.diastolic>=85)) crit.push('АД ≥130/85');
-  if(typeof params.glucoseMgDl==='number'&&params.glucoseMgDl>=100) crit.push('Глюкоза ≥100');
-  const score=crit.length; const hasMetS=score>=3;
-  return { score, criteria:crit, hasMetS, note: hasMetS ? `MetS ${score}/5 — синдром (≥3)` : `MetS ${score}/5 — нет синдрома` };
+  if (
+    (typeof params.systolic === 'number' && params.systolic >= 130) ||
+    (typeof params.diastolic === 'number' && params.diastolic >= 85)
+  )
+    crit.push('АД ≥130/85');
+  if (typeof params.glucoseMgDl === 'number' && params.glucoseMgDl >= 100) crit.push('Глюкоза ≥100');
+  const score = crit.length;
+  const hasMetS = score >= 3;
+  return {
+    score,
+    criteria: crit,
+    hasMetS,
+    note: hasMetS ? `MetS ${score}/5 — синдром (≥3)` : `MetS ${score}/5 — нет синдрома`,
+  };
 }
-export function calcFIB4(age:number, ast?:number, alt?:number, plt?:number): number | null {
-  if(!isFinite(age)||typeof ast!=='number'||typeof alt!=='number'||typeof plt!=='number'||ast<=0||alt<=0||plt<=0) return null;
-  const v = (age*ast)/(plt*Math.sqrt(alt));
-  return Math.round(v*100)/100;
+export function calcFIB4(age: number, ast?: number, alt?: number, plt?: number): number | null {
+  if (
+    !isFinite(age) ||
+    typeof ast !== 'number' ||
+    typeof alt !== 'number' ||
+    typeof plt !== 'number' ||
+    ast <= 0 ||
+    alt <= 0 ||
+    plt <= 0
+  )
+    return null;
+  const v = (age * ast) / (plt * Math.sqrt(alt));
+  return Math.round(v * 100) / 100;
 }
-export function calcAPRI(ast?:number, plt?:number, astULN=40): number | null {
-  if(typeof ast!=='number'||typeof plt!=='number'||ast<=0||plt<=0) return null;
-  return Math.round(((ast/astULN)/plt*100)*100)/100;
+export function calcAPRI(ast?: number, plt?: number, astULN = 40): number | null {
+  if (typeof ast !== 'number' || typeof plt !== 'number' || ast <= 0 || plt <= 0) return null;
+  return Math.round((ast / astULN / plt) * 100 * 100) / 100;
 }
-export function calcQUICKI(glucoseMgDl?:number, insulinMuMl?:number): number | null {
-  if(typeof glucoseMgDl!=='number'||typeof insulinMuMl!=='number'||glucoseMgDl<=0||insulinMuMl<=0) return null;
-  const gMgDl=glucoseMgDl, i=insulinMuMl;
-  const v=1/(Math.log10(gMgDl)+Math.log10(i));
-  return Math.round(v*1000)/1000;
+export function calcQUICKI(glucoseMgDl?: number, insulinMuMl?: number): number | null {
+  if (typeof glucoseMgDl !== 'number' || typeof insulinMuMl !== 'number' || glucoseMgDl <= 0 || insulinMuMl <= 0)
+    return null;
+  const gMgDl = glucoseMgDl,
+    i = insulinMuMl;
+  const v = 1 / (Math.log10(gMgDl) + Math.log10(i));
+  return Math.round(v * 1000) / 1000;
 }
 // ── MetS PRO-добивка: TG/HDL, LAP, VAI, FMI ──
 /** TG/HDL ratio: ≥3.5 IR-флаг (McLaughlin 2003) */
@@ -350,14 +416,22 @@ export function calcLAP(waistCm: number, tgMgDl?: number, sex: 'male' | 'female'
   return Math.round(base * tgMmol * 10) / 10;
 }
 /** VAI visceral adiposity index (Amato 2010): M/F формулы через waist/BMI/TG/HDL */
-export function calcVAI(params: { waistCm: number; bmi: number; tgMgDl?: number; hdlMgDl?: number; sex: 'male' | 'female' }): number | null {
+export function calcVAI(params: {
+  waistCm: number;
+  bmi: number;
+  tgMgDl?: number;
+  hdlMgDl?: number;
+  sex: 'male' | 'female';
+}): number | null {
   const { waistCm, bmi, tgMgDl, hdlMgDl, sex } = params;
   if (!isFinite(waistCm) || !isFinite(bmi) || typeof tgMgDl !== 'number' || typeof hdlMgDl !== 'number') return null;
   if (tgMgDl <= 0 || hdlMgDl <= 0 || bmi <= 0) return null;
-  const tgMmol = tgMgDl / 88.57; const hdlMmol = hdlMgDl / 38.67;
-  const v = sex === 'male'
-    ? (waistCm / (39.68 + 1.88 * bmi)) * (tgMmol / 1.03) * (1.31 / hdlMmol)
-    : (waistCm / (36.58 + 1.89 * bmi)) * (tgMmol / 0.81) * (1.52 / hdlMmol);
+  const tgMmol = tgMgDl / 88.57;
+  const hdlMmol = hdlMgDl / 38.67;
+  const v =
+    sex === 'male'
+      ? (waistCm / (39.68 + 1.88 * bmi)) * (tgMmol / 1.03) * (1.31 / hdlMmol)
+      : (waistCm / (36.58 + 1.89 * bmi)) * (tgMmol / 0.81) * (1.52 / hdlMmol);
   if (!isFinite(v) || v <= 0 || v > 30) return null;
   return Math.round(v * 100) / 100;
 }
@@ -380,7 +454,7 @@ export function computePalFull(opts: {
 }): number {
   const wpw = opts.workoutsPerWeek ?? 0;
   const awm = opts.avgWorkoutMinutes ?? 0;
-  let pal = opts.basePal ?? (1.2 + wpw * 0.075);
+  let pal = opts.basePal ?? 1.2 + wpw * 0.075;
   if (opts.basePal === undefined && wpw > 0) {
     if (awm > 60) pal += 0.1;
     if (awm > 90) pal += 0.05;
@@ -418,48 +492,89 @@ export interface WeightPoint {
 export function calcTrendFromHistory(history: WeightPoint[]): number {
   if (!history || history.length < 3) return 0;
   // PRO: берем до 14 точек, взвешенная регрессия (EMA вес к последним)
-  const pts = history.slice(-14).filter(p => typeof p.kg === 'number' && isFinite(p.kg) && p.kg > 20 && p.kg < 400);
+  const pts = history.slice(-14).filter((p) => typeof p.kg === 'number' && isFinite(p.kg) && p.kg > 20 && p.kg < 400);
   if (pts.length < 3) return 0;
-  const times = pts.map(p => new Date(p.date).getTime() / 86400000);
+  const times = pts.map((p) => new Date(p.date).getTime() / 86400000);
   const t0 = times[0];
-  const xs = times.map(t => t - t0);
-  const ys = pts.map(p => p.kg);
+  const xs = times.map((t) => t - t0);
+  const ys = pts.map((p) => p.kg);
   // фильтр выбросов: |Δ|>2кг от медианы за 3д — игнор
-  const median = ys.slice().sort((a,b)=>a-b)[Math.floor(ys.length/2)];
-  const filtered = xs.map((x,i)=> ({x,y:ys[i]})).filter(pt=> Math.abs(pt.y - median) < 3);
+  const median = ys.slice().sort((a, b) => a - b)[Math.floor(ys.length / 2)];
+  const filtered = xs.map((x, i) => ({ x, y: ys[i] })).filter((pt) => Math.abs(pt.y - median) < 3);
   if (filtered.length < 3) return 0;
   const n = filtered.length;
   // взвешенная линрег: вес экспонента к последним (EMA alpha 0.25)
-  let wSum = 0, wx=0, wy=0;
-  const weights = filtered.map((_,i)=> Math.pow(1.18, i)); // последние тяжелее
-  for(let i=0;i<n;i++){ wSum+=weights[i]; wx+=filtered[i].x*weights[i]; wy+=filtered[i].y*weights[i]; }
-  const xBar = wx/wSum, yBar = wy/wSum;
-  let num=0, den=0;
-  for(let i=0;i<n;i++){ const w=weights[i]; num+=w*(filtered[i].x-xBar)*(filtered[i].y-yBar); den+=w*(filtered[i].x-xBar)*(filtered[i].x-xBar); }
+  let wSum = 0,
+    wx = 0,
+    wy = 0;
+  const weights = filtered.map((_, i) => Math.pow(1.18, i)); // последние тяжелее
+  for (let i = 0; i < n; i++) {
+    wSum += weights[i];
+    wx += filtered[i].x * weights[i];
+    wy += filtered[i].y * weights[i];
+  }
+  const xBar = wx / wSum,
+    yBar = wy / wSum;
+  let num = 0,
+    den = 0;
+  for (let i = 0; i < n; i++) {
+    const w = weights[i];
+    num += w * (filtered[i].x - xBar) * (filtered[i].y - yBar);
+    den += w * (filtered[i].x - xBar) * (filtered[i].x - xBar);
+  }
   if (den < 0.5) return 0;
-  const slopePerDay = num/den;
-  const daysSpan = filtered[filtered.length-1].x - filtered[0].x;
+  const slopePerDay = num / den;
+  const daysSpan = filtered[filtered.length - 1].x - filtered[0].x;
   if (daysSpan < 3) return 0;
   // R2 доверие: если <0.35 — шум, возвращаем с пониж весом
-  let ssTot=0, ssRes=0;
-  for(let i=0;i<n;i++){ ssTot+= weights[i]*(filtered[i].y - yBar)*(filtered[i].y - yBar); const pred = yBar + slopePerDay*(filtered[i].x - xBar); ssRes+= weights[i]*(filtered[i].y - pred)*(filtered[i].y - pred); }
-  const r2 = ssTot>0 ? 1 - ssRes/ssTot : 0;
+  let ssTot = 0,
+    ssRes = 0;
+  for (let i = 0; i < n; i++) {
+    ssTot += weights[i] * (filtered[i].y - yBar) * (filtered[i].y - yBar);
+    const pred = yBar + slopePerDay * (filtered[i].x - xBar);
+    ssRes += weights[i] * (filtered[i].y - pred) * (filtered[i].y - pred);
+  }
+  const r2 = ssTot > 0 ? 1 - ssRes / ssTot : 0;
   let trend = slopePerDay * 7;
-  if (r2 < 0.35 && Math.abs(trend) < 0.4) trend *= (0.4 + r2); // шум — глушим
-  return Math.round(trend*100)/100;
+  if (r2 < 0.35 && Math.abs(trend) < 0.4) trend *= 0.4 + r2; // шум — глушим
+  return Math.round(trend * 100) / 100;
 }
-export function calcTrendWithConfidence(history: WeightPoint[]): { trend: number; r2: number; n: number; days: number } {
-  if (!history || history.length < 3) return { trend:0, r2:0, n:0, days:0 };
-  const pts = history.slice(-14).filter(p=> typeof p.kg==='number'&&isFinite(p.kg));
-  if (pts.length<3) return { trend:0, r2:0, n:pts.length, days:0 };
-  const times = pts.map(p=> new Date(p.date).getTime()/86400000);
-  const xs = times.map(t=> t-times[0]); const ys=pts.map(p=>p.kg);
-  const n=xs.length; const xBar=xs.reduce((a,b)=>a+b,0)/n; const yBar=ys.reduce((a,b)=>a+b,0)/n;
-  let num=0,den=0; for(let i=0;i<n;i++){ num+=(xs[i]-xBar)*(ys[i]-yBar); den+=(xs[i]-xBar)*(xs[i]-xBar); }
-  const slope = den>0? num/den:0;
-  let ssTot=0, ssRes=0; for(let i=0;i<n;i++){ ssTot+=(ys[i]-yBar)**2; const pred=yBar+slope*(xs[i]-xBar); ssRes+=(ys[i]-pred)**2; }
-  const r2 = ssTot>0? 1-ssRes/ssTot:0;
-  return { trend: Math.round(slope*7*100)/100, r2: Math.round(r2*100)/100, n, days: Math.round(xs[xs.length-1]-xs[0]) };
+export function calcTrendWithConfidence(history: WeightPoint[]): {
+  trend: number;
+  r2: number;
+  n: number;
+  days: number;
+} {
+  if (!history || history.length < 3) return { trend: 0, r2: 0, n: 0, days: 0 };
+  const pts = history.slice(-14).filter((p) => typeof p.kg === 'number' && isFinite(p.kg));
+  if (pts.length < 3) return { trend: 0, r2: 0, n: pts.length, days: 0 };
+  const times = pts.map((p) => new Date(p.date).getTime() / 86400000);
+  const xs = times.map((t) => t - times[0]);
+  const ys = pts.map((p) => p.kg);
+  const n = xs.length;
+  const xBar = xs.reduce((a, b) => a + b, 0) / n;
+  const yBar = ys.reduce((a, b) => a + b, 0) / n;
+  let num = 0,
+    den = 0;
+  for (let i = 0; i < n; i++) {
+    num += (xs[i] - xBar) * (ys[i] - yBar);
+    den += (xs[i] - xBar) * (xs[i] - xBar);
+  }
+  const slope = den > 0 ? num / den : 0;
+  let ssTot = 0,
+    ssRes = 0;
+  for (let i = 0; i < n; i++) {
+    ssTot += (ys[i] - yBar) ** 2;
+    const pred = yBar + slope * (xs[i] - xBar);
+    ssRes += (ys[i] - pred) ** 2;
+  }
+  const r2 = ssTot > 0 ? 1 - ssRes / ssTot : 0;
+  return {
+    trend: Math.round(slope * 7 * 100) / 100,
+    r2: Math.round(r2 * 100) / 100,
+    n,
+    days: Math.round(xs[xs.length - 1] - xs[0]),
+  };
 }
 
 export function calcAdaptiveAdjustment(
@@ -476,14 +591,15 @@ export function calcAdaptiveAdjustment(
   else if (isHealth) expected = 0;
   let adjustment = 0;
   if ((isCut || isBulk) && Math.abs(trendKgPerWeek - expected) > 0.05) {
-    const diff = trendKgPerWeek - expected;
-    // Hall dynamic: 7700 частично адаптивен — 770 для малых дифф, 600 для больших
+    const diff = expected - trendKgPerWeek;
+    // Плато на сушке (trend 0 при ожидании −0.5) = фактический расход НИЖЕ формулы → отрицательная
+    // поправка; застой набора = расход выше → положительная. Раньше знак был перевёрнут.
     const coeff = Math.abs(diff) > 0.4 ? 650 : 770;
     adjustment = Math.round(diff * coeff);
     adjustment = isCut ? clamp(adjustment, -500, 500) : clamp(adjustment, -300, 300);
   }
   if (isHealth && Math.abs(trendKgPerWeek) > 0.35) {
-    adjustment = Math.round(trendKgPerWeek * 770 * 0.5);
+    adjustment = Math.round(-trendKgPerWeek * 770 * 0.5);
     adjustment = clamp(adjustment, -250, 250);
   }
   let suggest = 'Тренд в норме';
@@ -491,7 +607,8 @@ export function calcAdaptiveAdjustment(
     if (Math.abs(trendKgPerWeek) < 0.12) suggest = 'Вес стабилен — здоровье';
     else if (trendKgPerWeek > 0.3) suggest = 'Набор >0.3кг/нед — проверь профицит';
     else if (trendKgPerWeek < -0.3) suggest = 'Снижение >0.3кг/нед — проверь дефицит';
-  } else if (isCut && trendKgPerWeek > -0.1 && trendKgPerWeek > expected * 0.5) suggest = 'Плато сушки — проверь дефицит или добавь 1000 шагов';
+  } else if (isCut && trendKgPerWeek > -0.1 && trendKgPerWeek > expected * 0.5)
+    suggest = 'Плато сушки — проверь дефицит или добавь 1000 шагов';
   else if (isBulk && trendKgPerWeek < 0.08) suggest = 'Набор стоит — +200ккал';
   else if (Math.abs(trendKgPerWeek - expected) < 0.12) suggest = 'Тренд совпадает с целью';
   void _baseTdee;
@@ -519,13 +636,18 @@ export function hallAdaptationFactor(days: number): number {
   if (days <= 0) return 1;
   return clamp(1 - 0.15 * (1 - Math.exp(-days / 90)), 0.82, 1);
 }
-export function hallWeightChangeDelta(kcalDiffPerDay:number, days:number, weightKg:number, bodyFatPct?: number): number {
+export function hallWeightChangeDelta(
+  kcalDiffPerDay: number,
+  days: number,
+  weightKg: number,
+  bodyFatPct?: number,
+): number {
   // Hall 2011: плотность зависит от состава + адаптация непрерывна exp, не ступенями
   if (days <= 0 || kcalDiffPerDay === 0) return 0;
   const density = energyDensityPerKg(bodyFatPct, weightKg);
   const adapt = hallAdaptationFactor(days);
   // weight>90 не дает +5% искусственно — эффект уже в density/bf
-  return (kcalDiffPerDay * days / density) * adapt;
+  return ((kcalDiffPerDay * days) / density) * adapt;
 }
 
 // ── Sweat electrolytes — Baker 2017 ──
@@ -544,44 +666,88 @@ export function calcSweatElectrolytes(volumeMl: number, sodiumMgPerL: number): S
   return { sodiumMg, chlorideMg, potassiumMg, magnesiumMg };
 }
 // Sweat test: (preKg - postKg + fluidL)/hours → L/h (Baker)
-export function calcSweatRate(preKg:number, postKg:number, fluidL:number, hours:number): number | null {
-  if(!isFinite(preKg)||!isFinite(postKg)||!isFinite(fluidL)||!isFinite(hours)||hours<=0) return null;
+export function calcSweatRate(preKg: number, postKg: number, fluidL: number, hours: number): number | null {
+  if (!isFinite(preKg) || !isFinite(postKg) || !isFinite(fluidL) || !isFinite(hours) || hours <= 0) return null;
   const loss = preKg - postKg + fluidL;
-  if(loss < -1 || loss > 5) return null;
+  if (loss < -1 || loss > 5) return null;
   const rate = loss / hours; // L/h
-  if(rate < 0.1 || rate > 3.5) return null;
-  return Math.round(rate*1000)/1000; // L/h
+  if (rate < 0.1 || rate > 3.5) return null;
+  return Math.round(rate * 1000) / 1000; // L/h
 }
-export function buildHydrationPlan(sweatRateLPerH:number, hours:number, sodiumMgPerL:number, weightKg:number): { totalLossMl:number; sodiumLossMg:number; preMl:number; duringMlPerH:number; postMl:number; bottles05:number; hyponatremiaRisk:boolean; note:string } {
-  const totalLossMl = Math.round(sweatRateLPerH*1000*hours);
-  const sodiumLossMg = Math.round(sweatRateLPerH*hours*sodiumMgPerL);
-  const preMl = Math.round(clamp(weightKg*6, 300, 600)); // 5-7мл/кг за 4ч (ACSM)
-  const duringMlPerH = Math.round(clamp(sweatRateLPerH*1000*0.75, 300, 1200)); // 75% потерь (Hew-Butler guard: не >1.2л/ч)
-  const postMl = Math.round(totalLossMl*1.5 - duringMlPerH*hours); // 150% восстановление
-  const bottles05 = Math.ceil((preMl + duringMlPerH*hours + Math.max(0,postMl))/500);
-  const hyponatremiaRisk = hours>=4 && duringMlPerH>=900 && sodiumMgPerL<600; // plain water + long + low Na (Hew-Butler ~1L/h)
-  const note = hyponatremiaRisk ? '⚠ Риск гипонатриемии (Hew-Butler 2015) — добавь Na 500-700мг/л' : `План: pre ${preMl}мл + during ${duringMlPerH}мл/ч + post ${Math.max(0,postMl)}мл · бутылок 0.5л: ${bottles05}`;
-  return { totalLossMl, sodiumLossMg, preMl, duringMlPerH, postMl: Math.max(0,postMl), bottles05, hyponatremiaRisk, note };
+export function buildHydrationPlan(
+  sweatRateLPerH: number,
+  hours: number,
+  sodiumMgPerL: number,
+  weightKg: number,
+): {
+  totalLossMl: number;
+  sodiumLossMg: number;
+  preMl: number;
+  duringMlPerH: number;
+  postMl: number;
+  bottles05: number;
+  hyponatremiaRisk: boolean;
+  note: string;
+} {
+  const totalLossMl = Math.round(sweatRateLPerH * 1000 * hours);
+  const sodiumLossMg = Math.round(sweatRateLPerH * hours * sodiumMgPerL);
+  const preMl = Math.round(clamp(weightKg * 6, 300, 600)); // 5-7мл/кг за 4ч (ACSM)
+  const duringMlPerH = Math.round(clamp(sweatRateLPerH * 1000 * 0.75, 300, 1200)); // 75% потерь (Hew-Butler guard: не >1.2л/ч)
+  const postMl = Math.round(totalLossMl * 1.5 - duringMlPerH * hours); // 150% восстановление
+  const bottles05 = Math.ceil((preMl + duringMlPerH * hours + Math.max(0, postMl)) / 500);
+  const hyponatremiaRisk = hours >= 4 && duringMlPerH >= 900 && sodiumMgPerL < 600; // plain water + long + low Na (Hew-Butler ~1L/h)
+  const note = hyponatremiaRisk
+    ? '⚠ Риск гипонатриемии (Hew-Butler 2015) — добавь Na 500-700мг/л'
+    : `План: pre ${preMl}мл + during ${duringMlPerH}мл/ч + post ${Math.max(0, postMl)}мл · бутылок 0.5л: ${bottles05}`;
+  return {
+    totalLossMl,
+    sodiumLossMg,
+    preMl,
+    duringMlPerH,
+    postMl: Math.max(0, postMl),
+    bottles05,
+    hyponatremiaRisk,
+    note,
+  };
 }
 // Caffeine curve: half-life 5ч (Dulloo 1989), peak 30-60мин, -50% at 5ч, +3% TEF per 100мг
-export function calcCaffeineCurve(mg:number, hoursSince:number, weightKg=75): { remainingMg:number; tefBoostKcal:number; sleepCutoffH:number; note:string } {
-  const hl=5; // half-life hours
-  const remainingMg = Math.round(mg*Math.pow(0.5, Math.max(0,hoursSince)/hl));
-  const tefBoostKcal = Math.round(mg*0.03); // ~3ккал/100мг Dulloo
-  const sleepCutoffH = mg>200 ? 8 : mg>100 ? 6 : 4;
-  return { remainingMg, tefBoostKcal, sleepCutoffH, note: `${remainingMg}мг осталось (peak 45мин, HL 5ч) · TEF +${tefBoostKcal} · cut-off ${sleepCutoffH}ч до сна` };
+export function calcCaffeineCurve(
+  mg: number,
+  hoursSince: number,
+  weightKg = 75,
+): { remainingMg: number; tefBoostKcal: number; sleepCutoffH: number; note: string } {
+  const hl = 5; // half-life hours
+  const remainingMg = Math.round(mg * Math.pow(0.5, Math.max(0, hoursSince) / hl));
+  const tefBoostKcal = Math.round(mg * 0.03); // ~3ккал/100мг Dulloo
+  const sleepCutoffH = mg > 200 ? 8 : mg > 100 ? 6 : 4;
+  return {
+    remainingMg,
+    tefBoostKcal,
+    sleepCutoffH,
+    note: `${remainingMg}мг осталось (peak 45мин, HL 5ч) · TEF +${tefBoostKcal} · cut-off ${sleepCutoffH}ч до сна`,
+  };
 }
 
 // ── Adaptive thermogenesis — Trexler 2014 / Rosenbaum 2010 ──
 // AT = RMR_измер - RMR_предсказ; дефицит 500ккал >3нед → −10-15% сверх потери FFM
-export function estimateAdaptiveThermogenesis(params: { deficitKcal?: number; weeksInDeficit?: number; weightLostKg?: number; ffmLostKg?: number }): number {
+export function estimateAdaptiveThermogenesis(params: {
+  deficitKcal?: number;
+  weeksInDeficit?: number;
+  weightLostKg?: number;
+  ffmLostKg?: number;
+}): number {
   const deficit = params.deficitKcal ?? 0;
   const weeks = params.weeksInDeficit ?? 0;
   const atFromDeficit = deficit > 300 && weeks >= 2 ? clamp(weeks * 8, 0, 120) : 0; // ~8ккал/нед дефицита, кап 120
   const atFromLoss = params.weightLostKg ? Math.round(params.weightLostKg * 15) : 0; // ~15ккал/кг потери сверх FFM
   return Math.round(Math.min(250, atFromDeficit + atFromLoss * 0.5));
 }
-export function reverseDietPlan(currentKcal: number, targetKcal: number, stepKcal?: number, stepDays?: number): Array<{ week: number; kcal: number; note: string }> {
+export function reverseDietPlan(
+  currentKcal: number,
+  targetKcal: number,
+  stepKcal?: number,
+  stepDays?: number,
+): Array<{ week: number; kcal: number; note: string }> {
   // MATADOR Byrne 2017: ступенчатый +100ккал/7-14д до восстановления TDEE
   const step = stepKcal ?? 100;
   const days = stepDays ?? 7;
@@ -602,7 +768,7 @@ export function calcHomaIR(glucoseMgDl?: number, insulinMuMl?: number): number |
   if (typeof glucoseMgDl !== 'number' || typeof insulinMuMl !== 'number') return null;
   if (glucoseMgDl <= 20 || insulinMuMl <= 0.5) return null;
   const glucoseMmol = glucoseMgDl / 18.018;
-  return Math.round((glucoseMmol * insulinMuMl / 22.5) * 100) / 100;
+  return Math.round(((glucoseMmol * insulinMuMl) / 22.5) * 100) / 100;
 }
 
 // ── Body fat — JP / Durnin-Womersley / BIA ──
@@ -614,7 +780,7 @@ export function calcJPBodyFat(sumMm: number, age: number, sex: 'male' | 'female'
   if (sex === 'male') density = 1.10938 - 0.0008267 * sumMm + 0.0000016 * sumMm * sumMm - 0.0002574 * age;
   else density = 1.0994921 - 0.0009929 * sumMm + 0.0000023 * sumMm * sumMm - 0.0001392 * age;
   if (density <= 0.9 || density >= 1.12) return null;
-  const bf = (495 / density) - 450; // Siri 1956
+  const bf = 495 / density - 450; // Siri 1956
   return clamp(Math.round(bf * 10) / 10, 3, 60);
 }
 export function calcDurninBodyFat(sum4Mm: number, age: number, sex: 'male' | 'female'): number | null {
@@ -624,10 +790,10 @@ export function calcDurninBodyFat(sum4Mm: number, age: number, sex: 'male' | 'fe
   const logSum = Math.log10(sum4Mm);
   let density: number;
   if (sex === 'male') {
-    if (age < 20) density = 1.1620 - 0.0630 * logSum;
+    if (age < 20) density = 1.162 - 0.063 * logSum;
     else if (age < 30) density = 1.1631 - 0.0632 * logSum;
     else if (age < 40) density = 1.1422 - 0.0544 * logSum;
-    else if (age < 50) density = 1.1620 - 0.0700 * logSum;
+    else if (age < 50) density = 1.162 - 0.07 * logSum;
     else density = 1.1715 - 0.0779 * logSum;
   } else {
     if (age < 20) density = 1.1549 - 0.0678 * logSum;
@@ -637,10 +803,16 @@ export function calcDurninBodyFat(sum4Mm: number, age: number, sex: 'male' | 'fe
     else density = 1.1339 - 0.0645 * logSum;
   }
   if (density <= 0.9 || density >= 1.12) return null;
-  const bf = (495 / density) - 450;
+  const bf = 495 / density - 450;
   return clamp(Math.round(bf * 10) / 10, 3, 60);
 }
-export function calcBIAKyle(weightKg: number, heightCm: number, age: number, sex: 'male' | 'female', resistanceOhm?: number): number | null {
+export function calcBIAKyle(
+  weightKg: number,
+  heightCm: number,
+  age: number,
+  sex: 'male' | 'female',
+  resistanceOhm?: number,
+): number | null {
   // Kyle 2004 BIA FFM: FFM = -4.104 +0.518*Ht²/R +0.231*W +0.130*Xc +4.229*sex (sex 1=male)
   // Упрощено: если R нет — оценка via Deurenberg (fallback)
   if (typeof resistanceOhm === 'number' && resistanceOhm > 300 && resistanceOhm < 900) {
@@ -654,35 +826,56 @@ export function calcBIAKyle(weightKg: number, heightCm: number, age: number, sex
 }
 
 // ── Fiber split + LBM preservation (Helms 2014) ──
-export function fiberSplit(totalFiberG: number): { soluble:number; insoluble:number; note:string } {
+export function fiberSplit(totalFiberG: number): { soluble: number; insoluble: number; note: string } {
   // IoM 2005: ~30% soluble, 70% insoluble у смешанной диеты; BB цель soluble ≥8г для холестерина
   const soluble = Math.round(totalFiberG * 0.32);
   const insoluble = Math.max(0, totalFiberG - soluble);
-  return { soluble, insoluble, note: `Soluble ${soluble}г (овес/бобовые) + insoluble ${insoluble}г — soluble снижает LDL` };
+  return {
+    soluble,
+    insoluble,
+    note: `Soluble ${soluble}г (овес/бобовые) + insoluble ${insoluble}г — soluble снижает LDL`,
+  };
 }
-export function lbmPreservationScore(input: { proteinGPerKg:number; deficitKcal:number; trainingDays:number; ea?: number | null }): { pct:number; note:string } {
+export function lbmPreservationScore(input: {
+  proteinGPerKg: number;
+  deficitKcal: number;
+  trainingDays: number;
+  ea?: number | null;
+}): { pct: number; note: string } {
   // Helms JISSN 2014: сушка 2.8г/кг lean + 0.7×carbFloor + 4×/нед сохраняет 85-90% LBM; <1.8г/кг → 60%
   const p = input.proteinGPerKg ?? 2.0;
   const deficit = input.deficitKcal ?? 0;
   const deficitFactor = deficit > 700 ? 0.75 : deficit > 400 ? 0.85 : 1;
   const trainingFactor = input.trainingDays >= 4 ? 1 : input.trainingDays >= 2 ? 0.9 : 0.75;
   const eaFactor = input.ea != null && input.ea < 25 ? 0.8 : 1;
-  const proteinFactor = p >= 2.6 ? 1 : p >= 2.2 ? 0.92 : p >= 1.8 ? 0.78 : 0.60;
+  const proteinFactor = p >= 2.6 ? 1 : p >= 2.2 ? 0.92 : p >= 1.8 ? 0.78 : 0.6;
   const pct = Math.round(clamp(proteinFactor * deficitFactor * trainingFactor * eaFactor, 0.45, 0.95) * 100);
-  const note = pct >= 85 ? 'Сохранение LBM высокое (Helms)' : pct >= 70 ? 'Среднее — повысь белок до 2.6г/кг lean' : 'Низкое — дефицит большой, белок низкий, EA<25';
+  const note =
+    pct >= 85
+      ? 'Сохранение LBM высокое (Helms)'
+      : pct >= 70
+        ? 'Среднее — повысь белок до 2.6г/кг lean'
+        : 'Низкое — дефицит большой, белок низкий, EA<25';
   return { pct, note };
 }
 
 // ── Lipid Mensink 2003 + FLI Bedogni 2006 + PSMF + Menstrual ──
-export function estimateLipidImpact(sfaG?: number, fiberG?: number, baseLdl?: number): { ldlDelta:number; note:string } | null {
+export function estimateLipidImpact(
+  sfaG?: number,
+  fiberG?: number,
+  baseLdl?: number,
+): { ldlDelta: number; note: string } | null {
   if (typeof sfaG !== 'number' || typeof fiberG !== 'number') return null;
   // Mensink Am J Clin Nutr 2003: SFA 10г → LDL +12мг/дл, fiber 10г → −5мг/дл (упрощено 1.2 и 0.5)
   const ldlDelta = Math.round(sfaG * 1.2 - fiberG * 0.5);
   const base = typeof baseLdl === 'number' ? baseLdl : 120;
-  const note = ldlDelta > 10 ? `SFA ${sfaG}г + fiber ${fiberG}г → LDL ${base+ldlDelta} (+${ldlDelta}) — снизь SFA <10% ккал` : `LDL ~${base+ldlDelta} (Δ ${ldlDelta>=0?'+':''}${ldlDelta})`;
+  const note =
+    ldlDelta > 10
+      ? `SFA ${sfaG}г + fiber ${fiberG}г → LDL ${base + ldlDelta} (+${ldlDelta}) — снизь SFA <10% ккал`
+      : `LDL ~${base + ldlDelta} (Δ ${ldlDelta >= 0 ? '+' : ''}${ldlDelta})`;
   return { ldlDelta, note };
 }
-export function calcFLI(params: { bmi:number; waistCm?:number; tgMgDl?:number; ggt?:number }): number | null {
+export function calcFLI(params: { bmi: number; waistCm?: number; tgMgDl?: number; ggt?: number }): number | null {
   // Bedogni BMC Gastro 2006 FLI: logit = 0.953*ln(TG)+0.139*BMI+0.718*ln(GGT)+0.053*waist -15.745
   const { bmi, waistCm, tgMgDl, ggt } = params;
   if (!isFinite(bmi) || typeof waistCm !== 'number' || !isFinite(waistCm) || bmi < 12 || waistCm < 50) return null;
@@ -692,21 +885,28 @@ export function calcFLI(params: { bmi:number; waistCm?:number; tgMgDl?:number; g
   const fli = (Math.exp(logit) / (1 + Math.exp(logit))) * 100;
   return clamp(Math.round(fli), 0, 100);
 }
-export function checkPSMF(ea?: number | null): { risk:boolean; known:boolean; note:string } {
+export function checkPSMF(ea?: number | null): { risk: boolean; known: boolean; note: string } {
   // Blackburn 1973: EA <15 → обязательная потеря FFM даже с белком 2.8г/кг
   // known=false: EA не посчитана. Раньше такой случай отдавал risk:false, и UI красил
   // плашку зелёным — «риска нет» при полном отсутствии данных (аудит 2026-11, §1.60).
-  if (ea == null || !isFinite(ea)) return { risk:false, known:false, note:'PSMF: EA не рассчитана — нет ккал или EEE' };
-  if (ea < 15) return { risk:true, known:true, note:'PSMF риск: EA <15 → FFM loss неизбежен (Blackburn). +300ккал или снизь EEE' };
-  if (ea < 20) return { risk:true, known:true, note:'EA 15-20 — граница PSMF, белок 2.8г/кг + силовые обязательны' };
+  if (ea == null || !isFinite(ea))
+    return { risk: false, known: false, note: 'PSMF: EA не рассчитана — нет ккал или EEE' };
+  if (ea < 15)
+    return {
+      risk: true,
+      known: true,
+      note: 'PSMF риск: EA <15 → FFM loss неизбежен (Blackburn). +300ккал или снизь EEE',
+    };
+  if (ea < 20) return { risk: true, known: true, note: 'EA 15-20 — граница PSMF, белок 2.8г/кг + силовые обязательны' };
   // «Безопасен» — медицинское обещание, которого модель не даёт: только порог FFM-риска.
-  return { risk:false, known:true, note:'EA ≥20 — FFM-риск ниже порога Blackburn' };
+  return { risk: false, known: true, note: 'EA ≥20 — FFM-риск ниже порога Blackburn' };
 }
-export function menstrualWaterRetention(phase?: string): { kg:number; note:string; known:boolean } {
+export function menstrualWaterRetention(phase?: string): { kg: number; note: string; known: boolean } {
   // Benton 2021: лютеин +1-2кг воды, Na-чувствительность ↑, Fe потеря.
   // unknown: фаза не выбрана (в т.ч. мужчины) — раньше здесь печаталось «Фолликул»,
   // то есть выдуманная фаза вместо «не указано» (аудит 2026-11, §1.60).
-  if (phase === 'luteal') return { kg: 1.2, note:'Лютеин: +1-2кг воды, +3.2ккал/кг BMR, Na осторожнее, Fe контроль', known:true };
-  if (phase === 'follicular') return { kg: 0, note:'Фолликулярная: задержки воды нет', known:true };
-  return { kg: 0, note:'Фаза цикла не указана — задержку воды не оцениваю', known:false };
+  if (phase === 'luteal')
+    return { kg: 1.2, note: 'Лютеин: +1-2кг воды, +3.2ккал/кг BMR, Na осторожнее, Fe контроль', known: true };
+  if (phase === 'follicular') return { kg: 0, note: 'Фолликулярная: задержки воды нет', known: true };
+  return { kg: 0, note: 'Фаза цикла не указана — задержку воды не оцениваю', known: false };
 }

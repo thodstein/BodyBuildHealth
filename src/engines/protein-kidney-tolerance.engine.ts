@@ -157,6 +157,9 @@ export interface PkPlan {
   /** Влезает в потолок переносимости. */
   withinTolerance: boolean;
   extraWaterMl: number;
+  /** Прибавка допустима сейчас (нет стопа/паузы/мусорных данных). */
+  eligible?: boolean;
+  blockReason?: string;
 }
 
 export type PkUtilizationStatus = 'handled' | 'partial' | 'excess' | 'unknown';
@@ -242,6 +245,8 @@ export interface ProteinKidneyResult {
   dataIssues: PkDataIssue[];
 
   egfr?: number;
+  /** Сырая СКФ (не округлённая) для порогов; в UI отдаётся округлённая `egfr`. */
+  egfrRaw?: number;
   egfrSource: 'measured' | 'ckd-epi' | 'ckd-epi-cys' | 'ckd-epi-cr-cys' | 'none';
   gfrCategory: GfrCategory;
   bunMgDl?: number;
@@ -265,7 +270,7 @@ export interface ProteinKidneyResult {
   waterActualMl?: number;
   waterDeficitMl?: number;
   hydrationStatus: 'unknown' | 'good' | 'borderline' | 'dehydrated';
-  concentrationRisk: 'low' | 'moderate' | 'high';
+  concentrationRisk: 'low' | 'moderate' | 'high' | 'unknown';
 
   score: number;
   level: PkLevel;
@@ -354,12 +359,12 @@ const EXTREME_CAP: Record<PkTraining, number> = {
 
 /** Почему потолок пользы именно такой — источник, а не «цифра с потолка». */
 const BENEFIT_BASIS: Record<PkTraining, string> = {
-  sedentary: '1.6 г/кг — верх общей рекомендации (ISSN 2017: 1.4–2.0 г/кг)',
-  recreational: '1.8 г/кг — тренировки без цели гипертрофии (ISSN 2017: 1.4–2.0 г/кг)',
+  sedentary: '1.6 г/кг — консервативный ориентир (ISSN 2017 для тренирующихся: 1.4–2.0 г/кг)',
+  recreational: '1.8 г/кг — тренировки без цели гипертрофии (ISSN 2017 для тренирующихся: 1.4–2.0 г/кг)',
   resistance:
-    '2.2 г/кг — верх плато дозы для гипертрофии (Morton 2018: перелом ~1.6 г/кг, 95% CI до 2.2; ISSN 2017: 1.6–2.2)',
+    '2.2 г/кг — верх плато дозы для гипертрофии (Morton 2018: перелом ~1.6 г/кг, 95% CI до 2.2; ISSN 2017 для тренирующихся: 1.4–2.0)',
   athlete:
-    '2.2 г/кг — верх плато дозы для гипертрофии (Morton 2018: перелом ~1.6 г/кг, 95% CI до 2.2; ISSN 2017: 1.6–2.2)',
+    '2.2 г/кг — верх плато дозы для гипертрофии (Morton 2018: перелом ~1.6 г/кг, 95% CI до 2.2; ISSN 2017 для тренирующихся: 1.4–2.0)',
 };
 
 /**
@@ -525,10 +530,15 @@ export function renalSoluteLoad(args: {
   dietaryPotassiumG?: number;
   dietaryChlorideG?: number;
 }): { total: number; proteinPart: number; electrolytePart: number; electrolytesKnown: boolean } {
-  const proteinPart = Math.max(0, args.proteinGPerDay) * 5.8;
-  const na = args.dietarySodiumG != null ? Math.max(0, args.dietarySodiumG) * 43.5 : null;
-  const k = args.dietaryPotassiumG != null ? Math.max(0, args.dietaryPotassiumG) * 25.6 : null;
-  const cl = args.dietaryChlorideG != null ? Math.max(0, args.dietaryChlorideG) * 28.2 : na != null ? na : null;
+  const valid = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+  const proteinG = valid(args.proteinGPerDay) ?? 0;
+  const proteinPart = proteinG * 5.8;
+  const naG = valid(args.dietarySodiumG);
+  const kG = valid(args.dietaryPotassiumG);
+  const clG = valid(args.dietaryChlorideG);
+  const na = naG != null ? naG * 43.5 : null;
+  const k = kG != null ? kG * 25.6 : null;
+  const cl = clG != null ? clG * 28.2 : na != null ? na : null;
   const electrolytePart = (na ?? 0) + (k ?? 0) + (cl ?? 0);
   return {
     total: r0(proteinPart + electrolytePart),
@@ -573,6 +583,11 @@ export function proteinToleranceCap(args: {
   aasCreatinineOnly?: boolean;
   /** НПВС + обезвоживание: расширять потолок нельзя. */
   nsaidDehydrated?: boolean;
+  /** Гидратация: обезвоживание/высокая концентрация мочи — не «чистые анализы». */
+  hydrationStatus?: 'unknown' | 'good' | 'borderline' | 'dehydrated';
+  concentrationRisk?: 'low' | 'moderate' | 'high' | 'unknown';
+  /** Белок мочи есть только по тест-полоске (UACR/UPCR не сдан) — помечаем честно. */
+  dipstickOnly?: boolean;
 }): { cap: number; reasons: string[]; verified: boolean } {
   const benefit = r1(args.benefitCap ?? BASE_CAP[args.training] ?? 2.2);
   let cap = benefit;
@@ -592,7 +607,7 @@ export function proteinToleranceCap(args: {
   if (egfr != null && Number.isFinite(egfr)) {
     if (egfr < 30) lower(0.8, `СКФ ${r0(egfr)}: ≤0.8 г/кг + нефролог`);
     else if (egfr < 45) lower(0.8, `СКФ ${r0(egfr)}: ≤0.8 г/кг (G3b/G4)`);
-    else if (egfr < 60) lower(1.0, `СКФ ${r0(egfr)}: ≤1.0 г/кг (G3a)`);
+    else if (egfr < 60) lower(0.8, `СКФ ${r0(egfr)}: ≤0.8 г/кг (G3a, KDIGO 2024)`);
   }
 
   if (args.albuminuria === 'A3') lower(1.0, 'A3 (UACR >30 мг/ммоль): ≤1.0 г/кг + нефролог');
@@ -620,6 +635,26 @@ export function proteinToleranceCap(args: {
   // Плюс обязательны: правдоподобные значения, хотя бы один маркер белка мочи,
   // возраст ≥18 и отсутствие НПВС на фоне обезвоживания.
   const egfrFloor = args.aasUse ? 75 : 90;
+  // Если гидратацию/концентрацию не передали явно, выводим из SG (1.015 → good/low),
+  // но без SG/воды это «unknown», а не «чисто».
+  const hydration =
+    args.hydrationStatus ??
+    (args.urineSg != null && Number.isFinite(args.urineSg)
+      ? args.urineSg <= 1.02
+        ? 'good'
+        : args.urineSg <= 1.025
+          ? 'borderline'
+          : 'dehydrated'
+      : 'unknown');
+  const concentration =
+    args.concentrationRisk ??
+    (args.urineSg != null && Number.isFinite(args.urineSg)
+      ? args.urineSg > 1.03
+        ? 'high'
+        : args.urineSg > 1.02
+          ? 'moderate'
+          : 'low'
+      : 'unknown');
   const renalClean =
     cap === benefit &&
     !args.knownCkd &&
@@ -628,6 +663,8 @@ export function proteinToleranceCap(args: {
     args.renalDataOk !== false &&
     args.hasProteinuriaData === true &&
     args.nsaidDehydrated !== true &&
+    (hydration === 'good' || hydration === 'borderline') &&
+    (concentration === 'low' || concentration === 'moderate') &&
     egfr != null &&
     Number.isFinite(egfr) &&
     egfr >= egfrFloor &&
@@ -664,7 +701,7 @@ export function proteinToleranceCap(args: {
       reasons.push(
         args.aasUse
           ? `ААС + чистые анализы: переносимость до ${r1(ext)} г/кг${args.aasCreatinineOnly ? ' (без цистатина C — 2.8, не 3.2)' : ''}`
-          : `Почки без отклонений: переносимость до ${r1(ext)} г/кг (здоровые тренированные; сверх ${r1(benefit)} пользы не добавляет)`,
+          : `Почки без отклонений: переносимость до ${r1(ext)} г/кг (здоровые тренированные; сверх ${r1(benefit)} пользы не добавляет)${args.dipstickOnly ? ' · белок мочи только тест-полоской (отр); количество (UACR/UPCR) не подтверждено' : ''}`,
       );
     } else {
       // Анализы чистые, но потолок пользы уже выше расширенного: переносимость подтверждена.
@@ -712,6 +749,8 @@ function buildUtilization(args: {
   /** Есть ли белок/альбумин мочи: без него переносимость не подтвердить. */
   hasProteinuriaData?: boolean;
   hydrationStatus: 'unknown' | 'good' | 'borderline' | 'dehydrated';
+  /** Признаки ИМП (нитриты/лейкоциты): белок мочи может быть ложным. */
+  infectionSigns?: boolean;
 }): PkUtilization {
   const markers: string[] = [];
   if (args.ureaMmolL != null) markers.push(`мочевина ${r1(args.ureaMmolL)}`);
@@ -768,12 +807,34 @@ function buildUtilization(args: {
     };
   }
 
-  if (urea > 12) {
+  if (args.egfr == null) {
     return {
-      status: 'excess',
-      label: 'Не утилизируется в этом объёме',
-      detail: `Мочевина ${r1(urea)} ммоль/л — азотистая нагрузка выше того, что организм справляется выводить. При ${gkg} г/кг заметная часть белка окисляется и уходит в азот, а не в пластику. Снизьте белок до потолка, добавьте воду и повторите urea/creatinine через 2–3 дня; при сохранении — врач.`,
-      color: '#ef4444',
+      status: 'unknown',
+      label: 'Нужна СКФ/креатинин',
+      detail: `Мочевина ${r1(urea)} есть, но без креатинина/СКФ (или цистатина C) нельзя оценить фильтрацию и переносимость. Сдайте креатинин крови (или СКФ) и повторите оценку.`,
+      color: '#94a3b8',
+      confidence: 'low',
+      markers,
+    };
+  }
+
+  if (urea > 12) {
+    const capForText = Math.min(args.benefitCapGPerKg, args.toleranceCapGPerKg ?? args.benefitCapGPerKg);
+    if (args.proteinGkg > capForText + 1e-9) {
+      return {
+        status: 'excess',
+        label: 'Не утилизируется в этом объёме',
+        detail: `Мочевина ${r1(urea)} ммоль/л — азотистая нагрузка выше того, что организм справляется выводить. При ${gkg} г/кг (потолок ${r1(capForText)}) заметная часть белка окисляется и уходит в азот, а не в пластику. Снизьте белок до ${r1(capForText)} г/кг, добавьте воду и повторите urea/creatinine через 2–3 дня; при сохранении — врач.`,
+        color: '#ef4444',
+        confidence,
+        markers,
+      };
+    }
+    return {
+      status: 'partial',
+      label: 'Мочевина высокая — причина не только белок',
+      detail: `Мочевина ${r1(urea)} ммоль/л высокая, но белок ${gkg} г/кг уже в пределах потолка ${r1(capForText)} г/кг. Причина может быть не в избытке белка: обезвоживание, снижение фильтрации, катаболизм или кровотечение. Не снижайте белок ниже потолка самостоятельно; проверьте воду и креатинин/СКФ, повторите анализ через 2–3 дня, при сохранении — врач.`,
+      color: '#f59e0b',
       confidence,
       markers,
     };
@@ -813,21 +874,8 @@ function buildUtilization(args: {
     };
   }
 
-  // На ААС СКФ по креатинину может быть занижена мышцами: при 60–89 это не
-  // повод снижать белок, но и подтверждением переносимости это не является.
-  if (args.aasCreatinineEgfr && args.egfr != null && args.egfr < 90) {
-    return {
-      status: 'unknown',
-      label: 'Нужен цистатин C',
-      detail: `СКФ ${r0(args.egfr)} посчитана только по креатинину, а на ААС креатинин завышен мышечной массой. Это может быть артефакт, а не снижение фильтрации. Снижать белок до 2.2 не обязательно, но наращивать без цистатина C/измеренной СКФ — нельзя.`,
-      color: '#f59e0b',
-      confidence: 'low',
-      markers,
-    };
-  }
-
-  // Белок выше подтверждённого потолка (например, возраст 65+ или ААС без
-  // цистатина C): «переносится» здесь противоречило бы вердикту.
+  // Белок выше подтверждённого потолка (например, A2, G3a, возраст 65+ или ААС без
+  // цистатина C): «переносится» здесь противоречило бы вердикту. Проверяем ДО ветки ААС.
   const cap = args.toleranceCapGPerKg;
   const capConfirmed = args.toleranceVerified === true || (cap != null && cap < args.benefitCapGPerKg - 1e-9);
   if (cap != null && capConfirmed && args.proteinGkg > cap + 1e-9) {
@@ -837,6 +885,21 @@ function buildUtilization(args: {
       detail: `Белок ${gkg} г/кг выше потолка ${r1(cap)} г/кг: азотистая нагрузка не успевает выводиться, часть белка окисляется. Снизьте до потолка и повторите анализы — наращивать можно только после нормализации.`,
       color: '#ef4444',
       confidence,
+      markers,
+    };
+  }
+
+  // На ААС СКФ по креатинину может быть занижена мышцами: при 60–89 это не
+  // повод снижать белок, но и подтверждением переносимости это не является.
+  // (СКФ <60 сюда не попадает — её ведёт ветка «Почки ограничивают» ниже.)
+  if (args.aasCreatinineEgfr && args.egfr != null && args.egfr >= 60 && args.egfr < 90) {
+    const capForText = r1(Math.min(args.benefitCapGPerKg, args.toleranceCapGPerKg ?? args.benefitCapGPerKg));
+    return {
+      status: 'unknown',
+      label: 'Нужен цистатин C',
+      detail: `СКФ ${r0(args.egfr)} посчитана только по креатинину, а на ААС креатинин завышен мышечной массой. Это может быть артефакт, а не снижение фильтрации. Снижать белок до ${capForText} не обязательно, но наращивать без цистатина C/измеренной СКФ — нельзя.`,
+      color: '#f59e0b',
+      confidence: 'low',
       markers,
     };
   }
@@ -864,11 +927,43 @@ function buildUtilization(args: {
     };
   }
 
-  if (args.egfr != null && args.egfr < 60) {
+  if (args.egfr < 60) {
     return {
       status: 'partial',
       label: 'Почки ограничивают',
       detail: `СКФ ${r0(args.egfr)} — фильтрация снижена, белок ${gkg} г/кг может выводиться не полностью. Ориентир — 0.8 г/кг (KDIGO 2024); наращивание только с нефрологом.`,
+      color: '#f59e0b',
+      confidence,
+      markers,
+    };
+  }
+
+  if (args.infectionSigns) {
+    return {
+      status: 'partial',
+      label: 'Возможна инфекция мочевых путей',
+      detail:
+        'Нитриты/лейкоциты в ОАМ могут давать ложную протеинурию. Повторите ОАМ после лечения/гидратации и только потом судите о переносимости белка.',
+      color: '#f59e0b',
+      confidence,
+      markers,
+    };
+  }
+
+  const traceProtein = (args.proteinuriaScore ?? 0) >= 0.5;
+  if (args.albuminuria === 'A2' || traceProtein || (args.urineProteinGL != null && args.urineProteinGL >= 0.3)) {
+    const what =
+      args.uacrMgMmol != null
+        ? `UACR ${r1(args.uacrMgMmol)} мг/ммоль`
+        : traceProtein
+          ? `тест-полоска ${args.proteinuriaScore}`
+          : args.urineProteinGL != null
+            ? `белок мочи ${args.urineProteinGL} г/л`
+            : 'умеренная протеинурия';
+    return {
+      status: 'partial',
+      label: args.albuminuria === 'A2' ? 'Умеренная альбуминурия (A2)' : 'Белок мочи выше нормы',
+      detail: `${what}: белок мочи повышен, но не в выраженной степени (не A3). Анализы азота переносимость автоматически не подтверждают — повторите ОАМ утром, исключите инфекцию и нагрузку; при стойкости — нефролог.`,
       color: '#f59e0b',
       confidence,
       markers,
@@ -906,7 +1001,7 @@ function buildUtilization(args: {
   return {
     status: 'handled',
     label: beyondBenefit ? `Переносится, но сверх ${benefit} г/кг польза не доказана` : 'Переносится',
-    detail: `Мочевина, креатинин/СКФ и белок мочи в норме — азотистую нагрузку ${gkg} г/кг вы переносите.${beyondBenefit}${waterNote}${aasNote} Анализы показывают выведение азота, а не долю белка, ушедшую в мышцы.`,
+    detail: `Мочевина, креатинин/СКФ и белок мочи без отклонений по введённым данным — азотистую нагрузку ${gkg} г/кг вы переносите.${beyondBenefit}${waterNote}${aasNote} Анализы показывают выведение азота, а не долю белка, ушедшую в мышцы.`,
     color: beyondBenefit ? '#eab308' : '#22c55e',
     confidence,
     markers,
@@ -932,6 +1027,8 @@ function buildRetest(args: {
   missingUrineProtein?: boolean;
   /** Белок >3.2 г/кг: частый контроль и врач. */
   extremeProtein?: boolean;
+  /** A2/A3 или 1+ по полоске: UACR нужен в списке пересдачи. */
+  a2Plus?: boolean;
   today?: string;
 }): PkRetest {
   const items = new Set(['мочевина крови', 'креатинин крови', 'ОАМ — утренняя моча, средняя струя']);
@@ -941,7 +1038,7 @@ function buildRetest(args: {
   }
   if (args.needsCystatin) items.add('цистатин C (eGFR-cys)');
   if (args.pediatric) items.add('консультация детского нефролога');
-  if (args.hardStop || args.aasUse) items.add('UACR (альбумин/креатинин мочи)');
+  if (args.hardStop || args.aasUse || args.a2Plus) items.add('UACR (альбумин/креатинин мочи)');
   if (args.extremeProtein) {
     items.add('UACR (альбумин/креатинин мочи)');
     items.add('электролиты крови (калий, натрий)');
@@ -967,11 +1064,11 @@ function buildRetest(args: {
       '#f59e0b',
     );
   }
-  if (!args.hasBaseLabs) {
+  if (args.pediatric) {
     return make(
       0,
-      'Сдать сейчас',
-      'Без мочевины и креатинина переносимость белка не оценить: ОАМ сам по себе не показывает выведение азота.',
+      'К педиатру/нефрологу: детские нормы',
+      'До 18 лет взрослая CKD-EPI 2021 и взрослые потолки белка не применяются. Расчёт СКФ и белка — по детским формулам с педиатром/нефрологом.',
       '#60a5fa',
     );
   }
@@ -982,6 +1079,14 @@ function buildRetest(args: {
       'Мочевина >12: исключить ошибку анализа и ухудшение. Кровь — утром, без тяжёлой тренировки и большого белка накануне.',
       '#ef4444',
       true,
+    );
+  }
+  if (!args.hasBaseLabs) {
+    return make(
+      0,
+      'Сдать сейчас',
+      'Без мочевины и креатинина/СКФ переносимость белка не оценить: ОАМ сам по себе не показывает выведение азота.',
+      '#60a5fa',
     );
   }
   if (args.hardStop) {
@@ -1052,13 +1157,16 @@ function buildRetest(args: {
 
 /** Основной расчёт. Все входы необязательны, кроме веса/возраста/белка. */
 export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResult {
-  const rawWeight = Number(input.weightKg) || 0;
-  const weight = Math.max(20, rawWeight);
-  const rawAge = Number(input.age) || 0;
-  const age = Math.max(14, rawAge);
-  const pediatric = rawAge > 0 && rawAge < 18;
+  const rawWeightNum = Number(input.weightKg);
+  const rawWeight = Number.isFinite(rawWeightNum) && rawWeightNum > 0 ? rawWeightNum : 0;
+  const weight = rawWeight > 0 ? Math.max(20, rawWeight) : 20;
+  const rawAgeNum = Number(input.age);
+  const ageOk = Number.isFinite(rawAgeNum) && rawAgeNum >= 14 && rawAgeNum <= 100;
+  const pediatric = Number.isFinite(rawAgeNum) && rawAgeNum > 0 && rawAgeNum < 18;
+  const age = Number.isFinite(rawAgeNum) && rawAgeNum > 0 ? Math.max(14, rawAgeNum) : 30;
   const heightRaw = input.heightCm;
-  const proteinG = Math.max(0, Number(input.proteinGPerDay) || 0);
+  const rawProteinNum = Number(input.proteinGPerDay);
+  const proteinG = Number.isFinite(rawProteinNum) ? Math.max(0, rawProteinNum) : 0;
   const proteinGkg = weight > 0 ? proteinG / weight : 0;
   const extreme = proteinGkg > PROTEIN_EVIDENCE_MAX_G_PER_KG + 1e-9;
 
@@ -1067,6 +1175,21 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
   const issue = (code: string, title: string, hint: string) => dataIssues.push({ code, title, hint });
   const inRange = (v: number | undefined, lo: number, hi: number): boolean =>
     v == null || (Number.isFinite(v) && v >= lo && v <= hi);
+
+  if (!ageOk) {
+    issue(
+      'age',
+      `Возраст ${Number.isFinite(rawAgeNum) ? rawAgeNum : '—'} вне диапазона 14–100 лет`,
+      'Возраст нужен для CKD-EPI 2021 и поправок; проверьте число полных лет.',
+    );
+  }
+  const mealsRaw = input.mealsPerDay;
+  const mealsOk = mealsRaw == null || (Number.isFinite(mealsRaw) && mealsRaw >= 1 && mealsRaw <= 12);
+  if (!mealsOk) {
+    issue('meals', `Приёмов пищи ${mealsRaw} вне диапазона 1–12`, 'Обычно 3–6 приёмов в день.');
+  }
+  const mealsPerDay =
+    mealsRaw != null && Number.isFinite(mealsRaw) && mealsRaw >= 1 && mealsRaw <= 12 ? Math.round(mealsRaw) : 4;
 
   const ureaRaw = input.ureaMmolL;
   const ureaOk = inRange(ureaRaw, 1, 80);
@@ -1147,11 +1270,24 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
   if (!bfOk) issue('body_fat', `% жира ${bfRaw} вне диапазона 3–70`, 'Проверьте значение.');
   const heightOk = heightRaw == null || (Number.isFinite(heightRaw) && heightRaw >= 120 && heightRaw <= 230);
   if (!heightOk) issue('height', `Рост ${heightRaw} см вне диапазона 120–230`, 'Проверьте единицы: см, не м.');
-  const weightOk = rawWeight >= 30 && rawWeight <= 350;
-  if (!weightOk) issue('weight', `Вес ${rawWeight} кг вне диапазона 30–350`, 'Проверьте единицы: кг, не фунты.');
+  const weightOk = Number.isFinite(rawWeightNum) && rawWeightNum >= 30 && rawWeightNum <= 350;
+  if (!weightOk)
+    issue(
+      'weight',
+      `Вес ${Number.isFinite(rawWeightNum) ? rawWeightNum : '—'} кг вне диапазона 30–350`,
+      'Проверьте единицы: кг, не фунты.',
+    );
   const proteinMaxG = PROTEIN_ABS_MAX_G_PER_KG * weight;
-  const proteinOk = Number.isFinite(proteinG) && proteinG <= proteinMaxG + 1e-9;
-  if (!proteinOk) {
+  const proteinNegative = !Number.isFinite(rawProteinNum) || rawProteinNum < 0;
+  if (proteinNegative) {
+    issue(
+      'protein',
+      `Белок ${Number.isFinite(rawProteinNum) ? rawProteinNum : '—'} г/сут — некорректное значение`,
+      'Белок задаётся в граммах за сутки (0–5 г/кг).',
+    );
+  }
+  const proteinOk = !proteinNegative && proteinG <= proteinMaxG + 1e-9;
+  if (!proteinNegative && !proteinOk) {
     issue(
       'protein',
       `Белок ${r0(proteinG)} г/сут (${r1(proteinGkg)} г/кг) выше предела калькулятора 5 г/кг`,
@@ -1172,6 +1308,35 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
   const volumeOk = inRange(volumeRaw, 0, 15000);
   if (!volumeOk)
     issue('urine_volume', `Суточный диурез ${volumeRaw} мл вне диапазона 0–15000`, 'Проверьте, не указаны ли литры.');
+  // Нитpиты/глюкоза/кетоны/цилиндры мочи — диапазоны, чтобы мусор не менял флаги.
+  const nitriteRaw = input.urineNitriteScore;
+  const nitriteOk = inRange(nitriteRaw, 0, 4);
+  if (!nitriteOk) issue('urine_nitrite', `Нитриты ${nitriteRaw} вне шкалы 0–4`, '0=отр, 1=полож.');
+  const glucoseScoreRaw = input.urineGlucoseScore;
+  const glucoseScoreOk = inRange(glucoseScoreRaw, 0, 4);
+  if (!glucoseScoreOk) issue('urine_glucose', `Глюкоза мочи ${glucoseScoreRaw} вне шкалы 0–4`, '0=отр, 1–4 = плюсы.');
+  const ketonesRaw = input.urineKetonesScore;
+  const ketonesOk = inRange(ketonesRaw, 0, 4);
+  if (!ketonesOk) issue('urine_ketones', `Кетоны мочи ${ketonesRaw} вне шкалы 0–4`, '0=отр, 1–4 = плюсы.');
+  const castsRaw = input.urineCastsPerUl;
+  const castsOk = inRange(castsRaw, 0, 1000);
+  if (!castsOk) issue('urine_casts', `Цилиндры ${castsRaw}/мкл вне диапазона 0–1000`, 'Проверьте единицы.');
+  // Электролиты рациона (г/сут) — RSL/вода; NaN/мусор не должен отравлять расчёт.
+  const naDietRaw = input.dietarySodiumG;
+  const naDietOk = inRange(naDietRaw, 0, 20);
+  if (!naDietOk)
+    issue(
+      'dietary_sodium',
+      `Натрий рациона ${naDietRaw} г/сут вне диапазона 0–20`,
+      'Проверьте единицы: граммы натрия, не соли.',
+    );
+  const kDietRaw = input.dietaryPotassiumG;
+  const kDietOk = inRange(kDietRaw, 0, 15);
+  if (!kDietOk) issue('dietary_potassium', `Калий рациона ${kDietRaw} г/сут вне диапазона 0–15`, 'Проверьте единицы.');
+  const clDietRaw = input.dietaryChlorideG;
+  const clDietOk = inRange(clDietRaw, 0, 20);
+  if (!clDietOk)
+    issue('dietary_chloride', `Хлориды рациона ${clDietRaw} г/сут вне диапазона 0–20`, 'Проверьте единицы.');
 
   const height = heightOk && heightRaw != null && heightRaw > 0 ? heightRaw : undefined;
   const bmi = height ? weight / Math.pow(height / 100, 2) : undefined;
@@ -1191,20 +1356,57 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
   const waterMlPerDay = waterOk ? waterRaw : undefined;
   const proteinuriaScore = scoreOk ? scoreRaw : undefined;
   const volume24h = volumeOk ? volumeRaw : undefined;
+  const nitriteScore = nitriteOk ? nitriteRaw : undefined;
+  const glucoseScore = glucoseScoreOk ? glucoseScoreRaw : undefined;
+  const ketonesScore = ketonesOk ? ketonesRaw : undefined;
+  const castsPerUl = castsOk ? castsRaw : undefined;
+  const dietarySodiumG = naDietOk ? naDietRaw : undefined;
+  const dietaryPotassiumG = kDietOk ? kDietRaw : undefined;
+  const dietaryChlorideG = clDietOk ? clDietRaw : undefined;
+
+  // Валидность именно почечных лаб — отдельно от роста/жира/воды: иначе опечатка
+  // в росте заставляла сводку врача писать «нужны мочевина + СКФ», хотя они есть.
+  const RENAL_ISSUE_CODES = new Set([
+    'urea',
+    'creatinine',
+    'cystatin',
+    'egfr',
+    'urine_sg',
+    'urine_ph',
+    'urine_protein',
+    'microalbumin',
+    'urine_creatinine',
+    'uacr',
+    'urine_leu',
+    'urine_ery',
+    'urine_protein_score',
+    'urine_volume',
+    'urine_nitrite',
+    'urine_glucose',
+    'urine_ketones',
+    'urine_casts',
+    'protein',
+  ]);
+  const renalLabOk = !dataIssues.some((d) => RENAL_ISSUE_CODES.has(d.code));
   const renalDataOk = dataIssues.length === 0;
 
-  const egfrFromCr = creatinine != null && creatinine > 0 ? ckdEpi2021(creatinine, age, input.sex) : undefined;
-  const egfrFromCys = cystatinC != null && cystatinC > 0 ? ckdEpi2021Cys(cystatinC, age, input.sex) : undefined;
+  // СКФ: взрослая CKD-EPI 2021 не применяется до 18 лет и при невалидном возрасте.
+  // Считаем сырую (неокруглённую) для порогов; округляем только на выдаче.
+  const egfrCalcAllowed = ageOk && !pediatric;
+  const egfrFromCr =
+    egfrCalcAllowed && creatinine != null && creatinine > 0 ? ckdEpi2021(creatinine, age, input.sex) : undefined;
+  const egfrFromCys =
+    egfrCalcAllowed && cystatinC != null && cystatinC > 0 ? ckdEpi2021Cys(cystatinC, age, input.sex) : undefined;
   const egfrFromCrCys =
-    creatinine != null && creatinine > 0 && cystatinC != null && cystatinC > 0
+    egfrCalcAllowed && creatinine != null && creatinine > 0 && cystatinC != null && cystatinC > 0
       ? ckdEpi2021CrCys(creatinine, cystatinC, age, input.sex)
       : undefined;
   const egfrCalc = egfrFromCrCys ?? egfrFromCys ?? egfrFromCr;
-  const egfr =
+  const egfr: number | undefined =
     egfrMeasured != null && egfrMeasured > 0
       ? egfrMeasured
       : egfrCalc != null && Number.isFinite(egfrCalc)
-        ? r0(egfrCalc)
+        ? egfrCalc
         : undefined;
   const egfrSource: ProteinKidneyResult['egfrSource'] =
     egfrMeasured != null && egfrMeasured > 0
@@ -1216,14 +1418,15 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
           : egfrFromCr != null && Number.isFinite(egfrFromCr)
             ? 'ckd-epi'
             : 'none';
-  const gfrCategory = gfrCategoryOf(egfr);
+  const gfrCategory = egfr != null ? gfrCategoryOf(egfr) : 'unknown';
 
   const bunMgDl = urea != null && urea > 0 ? r1(urea * 2.8) : undefined;
   const creatinineMgDl = creatinine != null && creatinine > 0 ? creatinine / 88.4 : undefined;
-  const bunCr =
-    bunMgDl != null && creatinineMgDl != null && creatinineMgDl > 0 ? r1(bunMgDl / creatinineMgDl) : undefined;
+  const bunCrRaw =
+    bunMgDl != null && creatinineMgDl != null && creatinineMgDl > 0 ? bunMgDl / creatinineMgDl : undefined;
+  const bunCr = bunCrRaw != null ? r1(bunCrRaw) : undefined;
   const bunCrPattern: 'low' | 'normal' | 'high' | 'unknown' =
-    bunCr == null ? 'unknown' : bunCr < 10 ? 'low' : bunCr > 20 ? 'high' : 'normal';
+    bunCrRaw == null ? 'unknown' : bunCrRaw < 10 ? 'low' : bunCrRaw > 20 ? 'high' : 'normal';
 
   // ── Альбуминурия / протеинурия ───────────────────────────────────────────
   let uacrMgMmol = uacrInput;
@@ -1234,8 +1437,10 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
   } else if (microalbuminMgL != null && urineCreatinineMmolL != null && urineCreatinineMmolL > 0) {
     uacrMgMmol = microalbuminMgL / urineCreatinineMmolL;
     albuminuriaSource = 'microalbumin';
-  } else if (urineProteinGL != null && urineCreatinineMmolL != null && urineCreatinineMmolL > 0) {
-    upcrMgMmol = (urineProteinGL * 1000) / urineCreatinineMmolL;
+  } else if (urineProteinGL != null) {
+    if (urineCreatinineMmolL != null && urineCreatinineMmolL > 0) {
+      upcrMgMmol = (urineProteinGL * 1000) / urineCreatinineMmolL;
+    }
     albuminuriaSource = 'protein';
   }
   let albuminuriaCategory: AlbuminuriaCategory =
@@ -1251,23 +1456,25 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     albuminuriaSource = 'dipstick';
     albuminuriaCategory = proteinuriaScore >= 3 ? 'A3' : proteinuriaScore >= 1 ? 'A2' : 'unknown';
   }
-  const hasProteinuriaData = (albuminuriaSource !== 'none' || proteinuriaScore != null) && uacrOk;
+  const hasProteinuriaData =
+    (albuminuriaSource !== 'none' || proteinuriaScore != null || urineProteinGL != null) && uacrOk;
   const uacrMgG = uacrMgMmol != null ? r1(uacrMgMmol * UACR_MG_MMOL_TO_MG_G) : undefined;
 
   // ── Осмолярность мочи / вода ─────────────────────────────────────────────
   const osm = estimateUrineOsmolality(urineSg);
   const rsl = renalSoluteLoad({
     proteinGPerDay: proteinG,
-    dietarySodiumG: input.dietarySodiumG,
-    dietaryPotassiumG: input.dietaryPotassiumG,
-    dietaryChlorideG: input.dietaryChlorideG,
+    dietarySodiumG,
+    dietaryPotassiumG,
+    dietaryChlorideG,
   });
   // Цель — умеренная концентрация 600 мОсм/кг; минимум воды = объём мочи + 600 мл.
   const urineVolumeNeededMl = rsl.total > 0 ? r0((rsl.total / 600) * 1000) : 0;
   const waterTargetRaw = r0(Math.max(weight * 35, urineVolumeNeededMl + 600));
   // При ХБП «35 мл/кг» может быть много: ограничиваем и отправляем к врачу.
   const waterTargetMl = input.knownCkd === true ? Math.min(waterTargetRaw, 2500) : waterTargetRaw;
-  const waterActualMl = waterMlPerDay != null && waterMlPerDay > 0 ? waterMlPerDay : undefined;
+  // Явный 0 мл — это не «не задано», а крайний дефицит: не подменяем undefined.
+  const waterActualMl = waterMlPerDay != null ? waterMlPerDay : undefined;
   const waterDeficitMl = waterActualMl != null ? Math.max(0, waterTargetMl - waterActualMl) : undefined;
 
   const hydrationRank: Record<'unknown' | 'good' | 'borderline' | 'dehydrated', number> = {
@@ -1290,14 +1497,20 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
   const hydrationStatus =
     hydrationRank[hydrationBySg] >= hydrationRank[hydrationByWater] ? hydrationBySg : hydrationByWater;
 
-  let concentrationRisk: 'low' | 'moderate' | 'high' = 'low';
+  let concentrationRisk: 'low' | 'moderate' | 'high' | 'unknown' =
+    urineSg != null || waterDeficitMl != null || volume24h != null ? 'low' : 'unknown';
   if (urineSg != null && urineSg > 1.03) concentrationRisk = 'high';
   else if (urineSg != null && urineSg > 1.02) concentrationRisk = 'moderate';
   else if (waterDeficitMl != null && waterDeficitMl > 700) concentrationRisk = 'high';
   else if (waterDeficitMl != null && waterDeficitMl > 300) concentrationRisk = 'moderate';
   if (rsl.total > 0 && osm.value != null && osm.value > 800) concentrationRisk = 'high';
-  if (volume24h != null && volume24h > 0 && volume24h < 800) concentrationRisk = 'high';
-  else if (volume24h != null && volume24h >= 800 && volume24h < 1200 && concentrationRisk === 'low') {
+  if (volume24h != null && volume24h < 800) concentrationRisk = 'high';
+  else if (
+    volume24h != null &&
+    volume24h >= 800 &&
+    volume24h < 1200 &&
+    (concentrationRisk === 'low' || concentrationRisk === 'unknown')
+  ) {
     concentrationRisk = 'moderate';
   }
   const nsaidDehydrated = input.nsaidUse === true && hydrationStatus === 'dehydrated';
@@ -1379,9 +1592,7 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     );
   }
 
-  const infectionSigns =
-    (input.urineNitriteScore ?? 0) >= 1 &&
-    ((urineLeu ?? 0) > 10 || (urineLeu == null && (input.urineNitriteScore ?? 0) >= 1));
+  const infectionSigns = (nitriteScore ?? 0) >= 1 || (urineLeu != null && urineLeu > 10);
   if (infectionSigns) {
     addFlag(
       'uti',
@@ -1439,7 +1650,7 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     );
   }
 
-  if ((input.urineGlucoseScore ?? 0) >= 1) {
+  if ((glucoseScore ?? 0) >= 1) {
     addFlag(
       'glycosuria',
       'warn',
@@ -1447,7 +1658,7 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
       'Проверьте глюкозу крови/HbA1c. Глюкоза завышает SG и может искажать оценку концентрации.',
     );
   }
-  if ((input.urineKetonesScore ?? 0) >= 2) {
+  if ((ketonesScore ?? 0) >= 2) {
     addFlag(
       'ketonuria',
       'info',
@@ -1455,7 +1666,7 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
       'На низкоуглеводной диете это ожидаемо; при высоком уровне глюкозы крови — срочно к врачу.',
     );
   }
-  if ((input.urineCastsPerUl ?? 0) > 2) {
+  if ((castsPerUl ?? 0) > 2) {
     addFlag(
       'casts',
       'warn',
@@ -1512,7 +1723,7 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
       'Бывает при инфекции, растительной диете или ошибке хранения пробы. Если есть нитриты/лейкоциты — сначала исключите ИМП.',
     );
   }
-  const vol24 = volume24h != null && volume24h > 0 ? volume24h : undefined;
+  const vol24 = volume24h;
   if (vol24 != null && vol24 < 800) {
     addFlag(
       'low_diuresis',
@@ -1608,44 +1819,36 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     pediatric,
     aasCreatinineOnly: input.aasUse === true && egfrSource === 'ckd-epi',
     nsaidDehydrated,
+    hydrationStatus,
+    concentrationRisk,
+    dipstickOnly: albuminuriaSource === 'dipstick',
   });
   const capGkg = capInfo.cap;
   const capGday = r0(capGkg * weight);
-  const toleranceAssessed = egfr != null && urea != null && !pediatric && renalDataOk;
+  const toleranceAssessed = egfr != null && urea != null && !pediatric && renalLabOk;
   const toleranceVerified = capInfo.verified;
   const aasEgfrUnverified = input.aasUse === true && egfrSource === 'ckd-epi' && egfr != null && egfr < 90;
-  const headroom = Math.max(0, r0((benefitCapGkg - proteinGkg) * weight));
-  const toleranceHeadroom = Math.max(0, r0((capGkg - proteinGkg) * weight));
-  const overTolerance = Math.max(0, r0((proteinGkg - capGkg) * weight));
-  const overBenefit = Math.max(0, r0((proteinGkg - benefitCapGkg) * weight));
 
   const hardStop =
     (egfr != null && egfr < 60) ||
     input.knownCkd === true ||
+    pediatric ||
     albuminuriaCategory === 'A3' ||
     (proteinuriaScore ?? 0) >= 2 ||
     (urineProteinGL ?? 0) >= 1 ||
     (urea ?? 0) > 12;
 
-  const pausedByHydration = hydrationStatus === 'dehydrated' || concentrationRisk === 'high';
-  const pausedByUrea = (urea ?? 0) > 8.3 || bunCrPattern === 'high';
-  const pausedByInfection = infectionSigns;
-  const increasePaused = !hardStop && (pausedByHydration || pausedByUrea || pausedByInfection);
-  const increaseRecommended = !hardStop && !increasePaused && headroom >= 5;
-  const canIncreaseToTolerance =
-    !hardStop && !increasePaused && !extreme && toleranceVerified && toleranceHeadroom >= 5;
-  const increaseAllowed = increaseRecommended;
-  const pauseReason = increasePaused
-    ? pausedByHydration
-      ? 'Сначала вода: моча концентрированная. Наращивание белка на обезвоживании только увеличит осмолярную нагрузку.'
-      : pausedByInfection
-        ? 'Сначала лечение/повтор ОАМ: инфекция искажает белок мочи.'
-        : 'Сначала нормализуйте мочевину/гидратацию и повторите анализ — потом прибавка белка.'
-    : undefined;
+  // Потолок переносимости ниже пользы (A2, G3a, возраст 65+ и т.п.) ограничивает и «запас пользы»:
+  // иначе движок рекомендовал бы прибавку до 2.2 г/кг при потолке 1.3.
+  const effectiveCapGkg = Math.min(benefitCapGkg, capGkg);
+  const headroom = Math.max(0, r0((effectiveCapGkg - proteinGkg) * weight));
+  const headroomGPerKgVal = r1(Math.max(0, effectiveCapGkg - proteinGkg));
+  const toleranceHeadroom = Math.max(0, r0((capGkg - proteinGkg) * weight));
+  const overTolerance = Math.max(0, r0((proteinGkg - capGkg) * weight));
+  const overBenefit = Math.max(0, r0((proteinGkg - benefitCapGkg) * weight));
 
-  // Если потолок равен пользе, «выше потолка» — это ещё не «выше
-  // переносимости»: почки просто не проверены. Не пугаем снижением.
   const capAtBenefit = Math.abs(capGkg - benefitCapGkg) < 1e-9;
+  const minFloor = Math.min(1.2, benefitCapGkg, capGkg);
   const status: PkStatus =
     proteinGkg > capGkg + 1e-9
       ? capAtBenefit
@@ -1653,9 +1856,35 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
         : 'above_tolerance'
       : proteinGkg > benefitCapGkg + 1e-9
         ? 'above_benefit'
-        : proteinGkg < Math.min(1.2, benefitCapGkg)
+        : proteinGkg < minFloor - 1e-9
           ? 'below_min'
           : 'within';
+
+  const dataOk = dataIssues.length === 0;
+  const pausedByHydration = hydrationStatus === 'dehydrated' || concentrationRisk === 'high';
+  const pausedByUrea = (urea ?? 0) > 8.3 || bunCrPattern === 'high';
+  const pausedByInfection = infectionSigns;
+  const pausedByData = !dataOk;
+  const increasePaused = !hardStop && (pausedByData || pausedByHydration || pausedByUrea || pausedByInfection);
+  const increaseRecommended =
+    !hardStop && !increasePaused && !aasEgfrUnverified && dataOk && status !== 'above_tolerance' && headroom >= 5;
+  const canIncreaseToTolerance =
+    !hardStop &&
+    !increasePaused &&
+    !extreme &&
+    !aasEgfrUnverified &&
+    toleranceVerified &&
+    capGkg > benefitCapGkg + 1e-9 &&
+    toleranceHeadroom >= 5;
+  const pauseReason = increasePaused
+    ? pausedByData
+      ? 'Сначала исправьте данные: значения вне диапазона (обычно единицы или опечатка). Пока они не исправлены, прибавка не рекомендуется.'
+      : pausedByHydration
+        ? 'Сначала вода: моча концентрированная. Наращивание белка на обезвоживании только увеличит осмолярную нагрузку.'
+        : pausedByInfection
+          ? 'Сначала лечение/повтор ОАМ: инфекция искажает белок мочи.'
+          : 'Сначала нормализуйте мочевину/гидратацию и повторите анализ — потом прибавка белка.'
+    : undefined;
 
   // ── Усвоение / переносимость ─────────────────────────────────────────────
   const aasCreatinineEgfr = input.aasUse === true && egfrSource === 'ckd-epi';
@@ -1678,7 +1907,11 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     toleranceVerified,
     hasProteinuriaData,
     hydrationStatus,
+    infectionSigns,
   });
+  // При частичной переносимости (A2, G3a, мочевина выше оптимума…) прибавка
+  // только после повторного анализа: не предлагаем шаги и не пишем «рекомендуется».
+  const increaseAllowed = increaseRecommended && utilization.status !== 'partial';
 
   // ── Шаги наращивания ─────────────────────────────────────────────────────
   // Сначала ведём к потолку пользы. Если он уже исчерпан, но переносимость
@@ -1686,27 +1919,46 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
   const steps: PkStep[] = [];
   // На стопе или паузе шагов нет вообще: сначала безопасность, потом прибавка.
   const targetHeadroom =
-    hardStop || increasePaused ? 0 : headroom >= 5 ? headroom : canIncreaseToTolerance ? toleranceHeadroom : 0;
+    hardStop || increasePaused || utilization.status === 'partial'
+      ? 0
+      : headroom >= 5
+        ? headroom
+        : canIncreaseToTolerance
+          ? toleranceHeadroom
+          : 0;
   if (targetHeadroom >= 5) {
     const step = clamp(r0(targetHeadroom / 3 / 5) * 5, 5, 15);
+    const targets: number[] = [];
     let cur = proteinG;
-    for (let i = 1; i <= 8 && cur < proteinG + targetHeadroom; i++) {
+    while (cur < proteinG + targetHeadroom - 1e-6 && targets.length < 12) {
       cur = Math.min(proteinG + targetHeadroom, cur + step);
-      const gkg = cur / weight;
+      targets.push(cur);
+    }
+    // Последний шаг не должен быть <5 г (подпись обещает шаг 5–15 г): сливаем его с предыдущим.
+    if (targets.length > 1) {
+      const last = targets[targets.length - 1]!;
+      const prev = targets[targets.length - 2]!;
+      if (last - prev < 5) {
+        targets.splice(targets.length - 2, 2, last);
+      }
+    }
+    targets.forEach((total, idx) => {
+      const gkg = total / weight;
       const beyondBenefit = gkg > benefitCapGkg + 1e-9;
+      const i = idx + 1;
+      const prevTotal = idx === 0 ? proteinG : targets[idx - 1]!;
       steps.push({
-        totalProteinG: r0(cur),
+        totalProteinG: r0(total),
         gPerKg: r1(gkg),
         afterDays: i * 14,
         beyondBenefit,
         note: beyondBenefit
           ? `Сверх ${r1(benefitCapGkg)} г/кг прирост в среднем не ускоряется — только если есть причина (дефицит, большие объёмы). Пересдача анализов обязательна.`
           : i === 1
-            ? `Первый шаг +${r0(cur - proteinG)} г/сут; через 10–14 дней — urea, creatinine, ОАМ.`
+            ? `Первый шаг +${r0(total - prevTotal)} г/сут; через 10–14 дней — urea, creatinine, ОАМ.`
             : 'Следующий шаг только если предыдущий анализ без ухудшения.',
       });
-      if (cur >= proteinG + targetHeadroom) break;
-    }
+    });
   }
 
   // ── Когда пересдать ──────────────────────────────────────────────────────
@@ -1714,7 +1966,7 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     hardStop,
     increasePaused,
     ureaHigh: (urea ?? 0) > 12,
-    hasBaseLabs: urea != null || creatinine != null || egfrMeasured != null,
+    hasBaseLabs: urea != null && egfr != null,
     stepsPlanned: steps.length > 0,
     status,
     aasUse: input.aasUse === true,
@@ -1723,6 +1975,7 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     needsCystatin: input.aasUse === true && egfrSource === 'ckd-epi',
     missingUrineProtein: !hasProteinuriaData,
     extremeProtein: extreme,
+    a2Plus: albuminuriaCategory === 'A2' || albuminuriaCategory === 'A3' || (proteinuriaScore ?? 0) >= 1,
   });
 
   // ── Индекс нагрузки ──────────────────────────────────────────────────────
@@ -1828,11 +2081,11 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     let p = 0;
     if (hematuria) p += 6;
     if (infectionSigns) p += 8;
-    if ((input.urineCastsPerUl ?? 0) > 2) p += 6;
+    if ((castsPerUl ?? 0) > 2) p += 6;
     addSignal(
       'sediment',
       'Осадок мочи',
-      hematuria || infectionSigns || (input.urineCastsPerUl ?? 0) > 2 ? 'есть отклонения' : 'без отклонений',
+      hematuria || infectionSigns || (castsPerUl ?? 0) > 2 ? 'есть отклонения' : 'без отклонений',
       p,
       20,
       p >= 12 ? '#ef4444' : p > 0 ? '#f59e0b' : '#22c55e',
@@ -1886,9 +2139,10 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
         `Сейчас ${r1(proteinGkg)} г/кг — выше ориентира пользы на ${overBenefit} г/сут. ${toleranceVerified ? `Переносимость позволяет до ${r1(capGkg)} г/кг (${capGday} г/сут), но ` : 'Переносимость выше не подтверждена. '}Сверх ${r1(benefitCapGkg)} г/кг прирост в среднем не ускоряется: держите объём, если он нужен по другим причинам.`,
       );
     }
-  } else if (increaseRecommended) {
+  } else if (increaseAllowed) {
+    const effCapDay = r0(effectiveCapGkg * weight);
     recs.push(
-      `Потенциал прибавки: +${headroom} г/сут до ${r1(benefitCapGkg)} г/кг (${benefitCapGday} г/сут). Шаг — 5–15 г/сут за 10–14 дней.`,
+      `Потенциал прибавки: +${headroom} г/сут до ${r1(effectiveCapGkg)} г/кг (${effCapDay} г/сут)${effectiveCapGkg < benefitCapGkg - 1e-9 ? ' — потолок ограничен переносимостью' : ''}. Шаг — 5–15 г/сут за 10–14 дней.`,
     );
   } else if (hardStop) {
     recs.push(
@@ -1900,7 +2154,7 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     `Вода: цель ~${waterTargetMl} мл/сут (35 мл/кг и не меньше объёма для выведения осмолей${input.knownCkd ? '; при ХБП ограничено 2.5 л' : ''}). ${waterActualMl != null ? `Сейчас ${waterActualMl} мл${waterDeficitMl ? `, не хватает ~${waterDeficitMl} мл` : ''}.` : 'Введите фактическое потребление воды для точной оценки.'}`,
   );
   recs.push(
-    `Белок дробить: ~${r0(proteinG / Math.max(1, input.mealsPerDay ?? 4))} г/приём, ориентир 0.4 г/кг (${r1(0.4 * weight)} г), верхний предел 0.55 г/кг (${r1(0.55 * weight)} г).`,
+    `Белок дробить: ~${r0(proteinG / mealsPerDay)} г/приём, ориентир 0.4 г/кг (${r1(0.4 * weight)} г), верхний предел 0.55 г/кг (${r1(0.55 * weight)} г).`,
   );
   if (
     (albuminuriaCategory !== 'A1' && albuminuriaCategory !== 'unknown') ||
@@ -1927,6 +2181,13 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
   if (inc > 0) {
     const total = proteinG + inc;
     const gkg = total / weight;
+    const blockReason = hardStop
+      ? 'есть стоп-фактор: сначала снижение/врач'
+      : increasePaused
+        ? (pauseReason ?? 'прибавка на паузе по анализам/воде')
+        : !dataOk
+          ? 'сначала исправьте данные'
+          : undefined;
     planned = {
       increaseG: r0(inc),
       totalG: r0(total),
@@ -1935,10 +2196,12 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
       withinBenefit: gkg <= benefitCapGkg + 0.001,
       withinTolerance: gkg <= capGkg + 0.001 && !hardStop,
       extraWaterMl: r0(((inc * 5.8) / 600) * 1000),
+      eligible: !blockReason,
+      blockReason,
     };
   }
 
-  const perMealProteinG = r0(proteinG / Math.max(1, input.mealsPerDay ?? 4));
+  const perMealProteinG = r0(proteinG / mealsPerDay);
   const maxPerMealProteinG = r1(0.55 * weight);
   const recommendedMeals = clamp(r0(proteinG / Math.max(1, 0.4 * weight)), 3, 6);
   const proteinGPerKgLbm = leanMassKg != null && leanMassKg > 0 ? r1(proteinG / leanMassKg) : undefined;
@@ -1947,7 +2210,7 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
   const toleranceCapLbmGPerKg = leanMassKg != null && leanMassKg > 0 ? r1((capGkg * weight) / leanMassKg) : undefined;
   const benefitBasis = `${BENEFIT_BASIS[input.training]}${benefitInfo.basis ? ` ${benefitInfo.basis}` : ''}${
     input.aasUse
-      ? ' На ААС отдельных RCT по белку нет: ориентир пользы тот же, а переносимость считается по тощей массе.'
+      ? ' На ААС отдельных RCT по белку нет: ориентир пользы тот же и учитывает LBM при известном % жира; потолок переносимости считается по массе тела.'
       : ''
   }`;
 
@@ -1965,7 +2228,7 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     },
     {
       id: 'issn',
-      text: 'ISSN/Helms: силовой тренинг 1.6–2.2 г/кг/сут; 0.4 г/кг за приём для максимальной стимуляции синтеза белка.',
+      text: 'ISSN 2017 (тренирующиеся): 1.4–2.0 г/кг/сут; Morton 2018: плато дозы для гипертрофии ~1.6 г/кг; Schoenfeld & Aragon 2018: ~0.4 г/кг за приём, верхний предел ~0.55 г/кг/приём.',
       grade: 'A',
     },
     {
@@ -1985,7 +2248,7 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     },
     {
       id: 'aas',
-      text: 'Отдельных RCT «доза белка у людей на ААС» нет. ААС увеличивают тощую массу и задержку азота, поэтому переносимость считаем по LBM, а СКФ по креатинину подтверждаем цистатином C.',
+      text: 'Отдельных RCT «доза белка у людей на ААС» нет. ААС увеличивают тощую массу и задержку азота; ориентир пользы по массе тела учитывает LBM при известном % жира, а потолок переносимости считается по массе тела (g/kg). СКФ по креатинину подтверждаем цистатином C.',
       grade: 'E',
     },
     {
@@ -2031,7 +2294,7 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     benefitCapGPerDay: benefitCapGday,
     capReasons: capInfo.reasons,
     headroomGPerDay: headroom,
-    headroomGPerKg: r1(Math.max(0, benefitCapGkg - proteinGkg)),
+    headroomGPerKg: headroomGPerKgVal,
     toleranceHeadroomGPerDay: toleranceHeadroom,
     increaseAllowed,
     canIncreaseToTolerance,
@@ -2049,7 +2312,10 @@ export function calcProteinKidney(input: ProteinKidneyInput): ProteinKidneyResul
     aasEgfrUnverified,
     dataIssues,
 
-    egfr,
+    // Показываем значение с округлением вниз до 0.1, чтобы «90» не противоречило
+    // категории G2/порогу <90, посчитанным по сырому egfr (89.97 → 89.9, не 90.0).
+    egfr: egfr != null ? Math.floor(egfr * 10) / 10 : undefined,
+    egfrRaw: egfr,
     egfrSource,
     gfrCategory,
     bunMgDl,
@@ -2124,14 +2390,16 @@ export function toSnapshot(
   result: ProteinKidneyResult,
   date = localIsoDate(),
 ): ProteinKidneySnapshot {
+  const inRange = (v: number | undefined, lo: number, hi: number): number | undefined =>
+    typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : undefined;
   return {
     date,
     proteinGPerKg: result.proteinGPerKg,
     proteinGPerDay: result.proteinGPerDay,
-    ureaMmolL: input.ureaMmolL,
-    creatinineUmolL: input.creatinineUmolL,
+    ureaMmolL: inRange(input.ureaMmolL, 1, 80),
+    creatinineUmolL: inRange(input.creatinineUmolL, 20, 3000),
     egfr: result.egfr,
-    urineSg: input.urineSg,
+    urineSg: inRange(input.urineSg, 1.0, 1.06),
     uacrMgMmol: result.uacrMgMmol,
     capGPerKg: result.capGPerKg,
     headroomGPerDay: result.headroomGPerDay,
@@ -2144,23 +2412,36 @@ export function toSnapshot(
   };
 }
 
+const PK_LEVELS: PkLevel[] = ['low', 'moderate', 'elevated', 'high', 'critical'];
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 export function loadProteinKidneyHistory(): ProteinKidneySnapshot[] {
   try {
     const raw = localStorage.getItem(PROTEIN_KIDNEY_HISTORY_KEY);
     if (!raw) return [];
     const arr = JSON.parse(raw);
     if (!Array.isArray(arr)) return [];
-    // Битые записи не должны ломать график (NaN в SVG).
-    return arr
+    // Битые записи не должны ломать график (NaN в SVG) или давать ложный «critical» цвет.
+    const valid = arr
       .filter(
         (x): x is ProteinKidneySnapshot =>
           !!x &&
           typeof x === 'object' &&
           typeof x.date === 'string' &&
+          ISO_DATE_RE.test(x.date) &&
           Number.isFinite(x.score) &&
-          Number.isFinite(x.proteinGPerKg),
+          Number.isFinite(x.proteinGPerKg) &&
+          Number.isFinite(x.proteinGPerDay) &&
+          Number.isFinite(x.capGPerKg) &&
+          Number.isFinite(x.headroomGPerDay) &&
+          typeof x.level === 'string' &&
+          PK_LEVELS.includes(x.level as PkLevel),
       )
-      .slice(-30);
+      .map((x) => ({ ...x }));
+    // Один день — один снимок (последний по дате), отсортировано по возрастанию даты.
+    const byDate = new Map<string, ProteinKidneySnapshot>();
+    for (const item of valid) byDate.set(item.date, item);
+    return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-30);
   } catch {
     return [];
   }
@@ -2179,14 +2460,69 @@ export function saveProteinKidneySnapshot(s: ProteinKidneySnapshot): ProteinKidn
   }
 }
 
+const SUMMARY_TRAINING: Record<PkTraining, string> = {
+  sedentary: 'без тренировок',
+  recreational: 'любитель',
+  resistance: 'силовой тренинг',
+  athlete: 'спортсмен',
+};
+const SUMMARY_GOAL: Record<PkGoal, string> = {
+  cut: 'снижение жира',
+  maintain: 'поддержание',
+  bulk: 'набор массы',
+};
+const SUMMARY_STATUS: Record<PkStatus, string> = {
+  above_tolerance: 'выше потолка переносимости',
+  above_benefit: 'выше ориентира пользы, но в пределах потолка переносимости',
+  within: 'в пределах потолка',
+  below_min: 'ниже ориентира',
+};
+const SUMMARY_EGFR_SRC: Record<ProteinKidneyResult['egfrSource'], string> = {
+  measured: 'измеренная в лаборатории',
+  'ckd-epi': 'CKD-EPI 2021 по креатинину',
+  'ckd-epi-cys': 'CKD-EPI 2021 по цистатину C',
+  'ckd-epi-cr-cys': 'CKD-EPI 2021 креатинин+цистатин C',
+  none: 'не рассчитана',
+};
+const SUMMARY_ALB_SRC: Record<ProteinKidneyResult['albuminuriaSource'], string> = {
+  uacr: 'UACR',
+  microalbumin: 'микроальбумин/креатинин мочи',
+  protein: 'белок мочи',
+  dipstick: 'тест-полоска',
+  none: 'нет данных',
+};
+
 /** Текстовая сводка для врача/чата — без localStorage, чтобы её можно было тестировать. */
 export function buildDoctorSummary(input: ProteinKidneyInput, r: ProteinKidneyResult, today = localIsoDate()): string {
-  const tol = r.toleranceAssessed
-    ? `${r.capGPerKg} г/кг (${r.capGPerDay} г/сут)${r.toleranceVerified ? '' : ' — расширение не подтверждено чистыми анализами'}${r.extreme ? ' — верхняя граница калькулятора, не доказанная норма' : ''}`
-    : 'не оценена (нужны мочевина + СКФ)';
+  const hasIssue = (code: string) => r.dataIssues.some((d) => d.code === code);
+  const fmtNum = (v: number | undefined, code: string, unit = ''): string =>
+    v == null || !Number.isFinite(v)
+      ? '—'
+      : hasIssue(code)
+        ? `${v}${unit} (вне диапазона — проверьте единицы)`
+        : `${v}${unit}`;
+  const tol = !r.toleranceAssessed
+    ? r.capGPerKg < r.benefitCapGPerKg - 1e-9
+      ? `${r.capGPerKg} г/кг (${r.capGPerDay} г/сут) — потолок снижен (${r.capReasons.slice(1).join('; ') || 'ограничение'}); лабораторная переносимость не оценена до конца`
+      : 'не оценена (нужны валидные мочевина и СКФ/креатинин)'
+    : r.toleranceVerified
+      ? `${r.capGPerKg} г/кг (${r.capGPerDay} г/сут) — расширение подтверждено чистыми анализами${r.extreme ? ' — верхняя граница калькулятора, не доказанная норма' : ''}`
+      : r.capGPerKg < r.benefitCapGPerKg - 1e-9
+        ? `${r.capGPerKg} г/кг (${r.capGPerDay} г/сут) — потолок снижен (${r.capReasons.slice(1).join('; ') || 'ограничение по анализам'})`
+        : `${r.capGPerKg} г/кг (${r.capGPerDay} г/сут) — расширение выше пользы не подтверждено (нужны чистые анализы и белок мочи)`;
+  const albParts = [`категория ${r.albuminuriaCategory}`, `источник: ${SUMMARY_ALB_SRC[r.albuminuriaSource]}`];
+  if (r.uacrMgMmol != null)
+    albParts.push(`UACR ${r.uacrMgMmol} мг/ммоль${r.uacrMgG != null ? ` (${r.uacrMgG} мг/г)` : ''}`);
+  if (r.upcrMgMmol != null) albParts.push(`UPCR ${r.upcrMgMmol} мг/ммоль`);
+  if (hasIssue('uacr')) albParts.push('UACR вне диапазона');
+  const hematuria = r.flags.some((f) => f.code === 'hematuria' || f.code === 'hematuria_proteinuria');
+  const statusText =
+    r.status === 'above_benefit' && !r.toleranceVerified && !(r.capGPerKg > r.benefitCapGPerKg + 1e-9)
+      ? 'выше ориентира пользы; переносимость выше не подтверждена (нужны чистые анализы и белок мочи)'
+      : (SUMMARY_STATUS[r.status] ?? r.status);
   const lines = [
     `Белок и почки — сводка от ${ruDate(today)}`,
-    `Вес ${r.weightKg} кг, рост ${input.heightCm ?? '—'}, возраст ${input.age}, пол ${input.sex === 'female' ? 'женский' : 'мужской'}, тренировки: ${input.training}, цель: ${input.goal}`,
+    `Вес ${r.weightKg} кг, рост ${fmtNum(input.heightCm, 'height', ' см')}, возраст ${fmtNum(input.age, 'age')}, пол ${input.sex === 'female' ? 'женский' : 'мужской'}, тренировки: ${SUMMARY_TRAINING[input.training] ?? input.training}, цель: ${SUMMARY_GOAL[input.goal] ?? input.goal}`,
     `Белок: ${r.proteinGPerDay} г/сут (${r.proteinGPerKg} г/кг)`,
     ...(r.extreme
       ? [
@@ -2195,22 +2531,26 @@ export function buildDoctorSummary(input: ProteinKidneyInput, r: ProteinKidneyRe
       : []),
     `Потолок пользы: ${r.benefitCapGPerKg} г/кг (${r.benefitCapGPerDay} г/сут)`,
     `Потолок переносимости: ${tol}`,
-    `СКФ: ${r.egfr ?? '—'} (${r.egfrSource}), категория ${r.gfrCategory}; мочевина ${input.ureaMmolL ?? '—'} ммоль/л; креатинин ${input.creatinineUmolL ?? '—'} мкмоль/л; цистатин C ${input.cystatinCMgL ?? '—'} мг/л`,
-    `Альбуминурия: ${r.albuminuriaCategory}${r.uacrMgMmol != null ? ` (UACR ${r.uacrMgMmol} мг/ммоль)` : ''}; гематурия: ${input.urineEryPerUl != null && input.urineEryPerUl > 3 ? 'да' : 'нет'}`,
+    `СКФ: ${r.egfr ?? '—'} (${SUMMARY_EGFR_SRC[r.egfrSource] ?? r.egfrSource}), категория ${r.gfrCategory}; мочевина ${fmtNum(input.ureaMmolL, 'urea', ' ммоль/л')}; креатинин ${fmtNum(input.creatinineUmolL, 'creatinine', ' мкмоль/л')}; цистатин C ${fmtNum(input.cystatinCMgL, 'cystatin', ' мг/л')}`,
+    `Альбуминурия: ${albParts.join('; ')}; гематурия: ${hematuria ? 'да' : 'нет данных/нет'}`,
     `Вывод: ${r.utilization.label} — ${r.utilization.detail}`,
-    `Статус: ${r.status}; прибавка: ${r.increaseAllowed ? 'рекомендуется' : r.increasePaused ? 'пауза' : 'не рекомендуется'}`,
+    `Статус: ${statusText}; прибавка: ${r.increaseAllowed ? 'рекомендуется' : r.increasePaused ? 'пауза' : 'не рекомендуется'}`,
     `Пересдать: ${ruDate(r.retest.date)} (${r.retest.title}): ${r.retest.items.join(', ')}`,
-    ...(r.flags.length > 0 ? [`Флаги: ${r.flags.map((f) => f.title).join('; ')}`] : []),
+    ...(r.capReasons.length > 0 ? [`Почему потолки такие: ${r.capReasons.join('; ')}`] : []),
+    ...(r.flags.length > 0
+      ? [`Флаги: ${r.flags.map((f) => `${f.title}${f.detail ? ` — ${f.detail}` : ''}`).join('; ')}`]
+      : []),
     ...(r.dataIssues.length > 0 ? [`Проверить данные: ${r.dataIssues.map((d) => d.title).join('; ')}`] : []),
     'Это инструмент самонаблюдения, не диагноз и не назначение.',
   ];
   return lines.join('\n');
 }
 
-export function clearProteinKidneyHistory(): void {
+export function clearProteinKidneyHistory(): boolean {
   try {
     localStorage.removeItem(PROTEIN_KIDNEY_HISTORY_KEY);
+    return localStorage.getItem(PROTEIN_KIDNEY_HISTORY_KEY) === null;
   } catch {
-    /* quota / private mode */
+    return false;
   }
 }

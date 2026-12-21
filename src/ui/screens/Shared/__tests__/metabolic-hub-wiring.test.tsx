@@ -11,14 +11,21 @@ import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { MetabolicHub } from '../MetabolicHub';
 
 beforeEach(() => {
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
 });
-afterEach(() => { cleanup(); });
+afterEach(() => {
+  cleanup();
+});
 
 /** Кнопка-плитка сводки по префиксу aria-label. */
 function tile(prefix: string): HTMLElement {
-  const el = Array.from(document.querySelectorAll('button'))
-    .find(b => (b.getAttribute('aria-label') || '').startsWith(prefix));
+  const el = Array.from(document.querySelectorAll('button')).find((b) =>
+    (b.getAttribute('aria-label') || '').startsWith(prefix),
+  );
   if (!el) throw new Error(`нет плитки «${prefix}»`);
   return el as HTMLElement;
 }
@@ -38,7 +45,7 @@ function tileText(prefix: string): string {
 
 /** Ввести число в поле хаба (MhNum или PopupNumber) так, как это делает пользователь. */
 function setNumber(label: string, value: number) {
-  const btn = Array.from(document.querySelectorAll('button')).find(b => {
+  const btn = Array.from(document.querySelectorAll('button')).find((b) => {
     if (b.closest('[role="dialog"]') || b.closest('.mh-popupoverlay') || b.closest('.pl-popupoverlay')) return false;
     return (b.textContent || '').trim().startsWith(label);
   });
@@ -47,41 +54,43 @@ function setNumber(label: string, value: number) {
 
   const area = document.querySelector('.mh-popupoverlay, .pl-popupoverlay');
   if (!area) throw new Error(`попап «${label}» не открылся`);
-  const input = area.querySelector('input[type="number"]') as HTMLInputElement;
+  const input = area.querySelector('input') as HTMLInputElement;
   expect(input, `в попапе «${label}» нет input`).toBeTruthy();
   fireEvent.change(input, { target: { value: String(value) } });
 
-  const ok = Array.from(area.querySelectorAll('button')).find(b => (b.textContent || '').trim() === 'OK');
+  const ok = Array.from(area.querySelectorAll('button')).find((b) => (b.textContent || '').trim() === 'OK');
   expect(ok, `в попапе «${label}» нет OK`).toBeTruthy();
   fireEvent.click(ok as HTMLElement);
 }
 
 /** Выбрать значение в PopupSelect (клик по карточке → клик по варианту). */
 function setSelect(label: string, option: string) {
-  const trigger = Array.from(document.querySelectorAll('button.pl-popupselect'))
-    .find(b => (b.textContent || '').trim().startsWith(label));
+  const trigger = Array.from(document.querySelectorAll('button.pl-popupselect')).find((b) =>
+    (b.textContent || '').trim().startsWith(label),
+  );
   if (!trigger) throw new Error(`нет селекта «${label}»`);
   fireEvent.click(trigger);
   const area = document.querySelector('.pl-popupoverlay');
   if (!area) throw new Error(`попап «${label}» не открылся`);
-  const opt = Array.from(area.querySelectorAll('button'))
-    .find(b => (b.textContent || '').trim().startsWith(option));
+  const opt = Array.from(area.querySelectorAll('button')).find((b) => (b.textContent || '').trim().startsWith(option));
   if (!opt) throw new Error(`в селекте «${label}» нет варианта «${option}»`);
   fireEvent.click(opt);
 }
 
 /** Значение поля по aria-label («HCT, %: 52 %» → «52 %»). */
 function fieldValue(label: string): string {
-  const el = Array.from(document.querySelectorAll('button'))
-    .find(b => (b.getAttribute('aria-label') || '').startsWith(`${label}:`));
+  const el = Array.from(document.querySelectorAll('button')).find((b) =>
+    (b.getAttribute('aria-label') || '').startsWith(`${label}:`),
+  );
   if (!el) throw new Error(`нет поля «${label}»`);
   return (el.getAttribute('aria-label') || '').slice(label.length + 2);
 }
 
 /** Значение `.pl-popupnum` по подписи (второй div — значение; aria-label тоже есть, но он с подписью). */
 function popupValue(label: string): string {
-  const btn = Array.from(document.querySelectorAll('button.pl-popupnum'))
-    .find(b => (b.textContent || '').trim().startsWith(label));
+  const btn = Array.from(document.querySelectorAll('button.pl-popupnum')).find((b) =>
+    (b.textContent || '').trim().startsWith(label),
+  );
   if (!btn) throw new Error(`нет popup-поля «${label}»`);
   return (btn.children[1]?.textContent || '').trim();
 }
@@ -91,7 +100,8 @@ function seedWeightAndDiary(days: number, logDays: number) {
   const today = Date.parse('2026-11-04T00:00:00Z');
   const day = (i: number) => new Date(today - i * 86400000).toISOString().slice(0, 10);
   const weightHistory: Array<{ date: string; kg: number }> = [];
-  for (let i = days - 1; i >= 0; i--) weightHistory.push({ date: day(i), kg: Math.round((83 - (days - 1 - i) * 0.05) * 100) / 100 });
+  for (let i = days - 1; i >= 0; i--)
+    weightHistory.push({ date: day(i), kg: Math.round((83 - (days - 1 - i) * 0.05) * 100) / 100 });
   localStorage.setItem('he_nutrition_v2', JSON.stringify({ weightHistory }));
   const diary: Record<string, any> = {};
   for (let i = logDays - 1; i >= 0; i--) {
@@ -119,8 +129,12 @@ function seedDonation(daysAgo: number): string {
 
 /** Открыть режим калькулятора (пилюля `.mh-mode`) и вернуть текст его результата. */
 function openMode(label: string): string {
-  const pill = Array.from(document.querySelectorAll('.mh-mode'))
-    .find(p => (p.textContent || '').replace(/^[^\p{L}]+/u, '').trim().startsWith(label)) as HTMLElement | undefined;
+  const pill = Array.from(document.querySelectorAll('.mh-mode')).find((p) =>
+    (p.textContent || '')
+      .replace(/^[^\p{L}]+/u, '')
+      .trim()
+      .startsWith(label),
+  ) as HTMLElement | undefined;
   if (!pill) throw new Error(`нет режима «${label}»`);
   fireEvent.click(pill);
   const body = document.querySelector('#mh-mode-body') as HTMLElement | null;
@@ -234,8 +248,11 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
   it('K — редактируемое поле и реально влияет на штраф питания', () => {
     render(<MetabolicHub />);
     setNumber('HCT, %', 46);
-    const fieldText = (label: string) => (Array.from(document.querySelectorAll('button'))
-      .find(b => (b.textContent || '').trim().startsWith(label))?.textContent || '').replace(/\s+/g, ' ');
+    const fieldText = (label: string) =>
+      (
+        Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').trim().startsWith(label))
+          ?.textContent || ''
+      ).replace(/\s+/g, ' ');
     // профиль предзаполняет Na/K (3.5/3.0 г) — но теперь это поля, а не «факт» без возможности правки
     expect(fieldText('Na, г/сут')).toContain('3');
     expect(fieldText('K, г/сут')).toContain('3');
@@ -269,7 +286,7 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
 
   it('поля попапов объявляются скринридеру: aria-label с подписью и значением', () => {
     render(<MetabolicHub />);
-    const btns = Array.from(document.querySelectorAll('button.pl-popupnum')) as HTMLElement[];
+    const btns = Array.from(document.querySelectorAll('button.pl-popupnum, button.mh-num')) as HTMLElement[];
     expect(btns.length).toBeGreaterThan(0);
     for (const b of btns) {
       const al = b.getAttribute('aria-label') || '';
@@ -277,7 +294,7 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
       expect(b.getAttribute('aria-haspopup')).toBe('dialog');
     }
     // подпись и значение читаются вместе: «Вода факт, л/сут: не задано»
-    const water = btns.find(b => (b.getAttribute('aria-label') || '').startsWith('Вода факт'));
+    const water = btns.find((b) => (b.getAttribute('aria-label') || '').startsWith('Вода факт'));
     expect(water?.getAttribute('aria-label')).toMatch(/^Вода факт, л\/сут: (.+)$/);
   });
 
@@ -344,14 +361,20 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
 
   it('источник воды едет со снапшотом и не остаётся «профильным» после загрузки', () => {
     // снапшот со «своей» водой: подпись не должна врать «(профиль)»
-    localStorage.setItem('he_metabolic_snapshot_v6', JSON.stringify({ weight: 83, waterL: 3.2, waterOrigin: 'user', hct: 52 }));
+    localStorage.setItem(
+      'he_metabolic_snapshot_v6',
+      JSON.stringify({ weight: 83, waterL: 3.2, waterOrigin: 'user', hct: 52 }),
+    );
     render(<MetabolicHub />);
     let txt = openMode('Кровь');
     expect(txt).toContain('факт 3.2л');
     expect(txt).not.toContain('(профиль)');
     cleanup();
     // а вода из профиля в снапшоте остаётся подписанной
-    localStorage.setItem('he_metabolic_snapshot_v6', JSON.stringify({ weight: 83, waterL: 1.6, waterOrigin: 'profile', hct: 52 }));
+    localStorage.setItem(
+      'he_metabolic_snapshot_v6',
+      JSON.stringify({ weight: 83, waterL: 1.6, waterOrigin: 'profile', hct: 52 }),
+    );
     render(<MetabolicHub />);
     txt = openMode('Кровь');
     expect(txt).toContain('факт 1.6л (профиль)');
@@ -380,7 +403,11 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
     expect(document.body.textContent).not.toContain(`посл. ${last}`);
     // то же для точек HCT: пишем HCT 52 → появляется «↺ HCT», жмём — история пуста
     setNumber('HCT, %', 52);
-    fireEvent.click(Array.from(document.querySelectorAll('button')).find(b => /Записать HCT/.test(b.textContent || '')) as HTMLElement);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find((b) =>
+        /Записать HCT/.test(b.textContent || ''),
+      ) as HTMLElement,
+    );
     expect(JSON.parse(localStorage.getItem('he_hct_history_v1') || '[]').length).toBe(1);
     const undoHct = byLabel('Удалить последнюю запись HCT');
     expect(undoHct, 'кнопка ↺ HCT').not.toBeNull();
@@ -393,10 +420,16 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
     render(<MetabolicHub />);
     // hold BF: рост FFMI до cap, жир держим
     expect(document.body.textContent || '').toContain('FFMI +0.4/г 2 года');
-    fireEvent.click(Array.from(document.querySelectorAll('button'))
-      .find(b => (b.textContent || '').includes('BF const')) as HTMLElement);
-    fireEvent.click(Array.from(document.querySelectorAll('button'))
-      .find(b => (b.textContent || '').trim() === 'FFMI const') as HTMLElement);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find((b) =>
+        (b.textContent || '').includes('BF const'),
+      ) as HTMLElement,
+    );
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find(
+        (b) => (b.textContent || '').trim() === 'FFMI const',
+      ) as HTMLElement,
+    );
     const txt = document.body.textContent || '';
     expect(txt).toContain('жир −0.5 пп/год');
     expect(txt).toContain('не измерение');
@@ -451,20 +484,24 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
     expect(fieldValue('Вес, кг')).toBe('95');
     expect(fieldValue('Алкоголь, г/сут')).toBe('30');
     expect(fieldValue('HCT, %')).toBe('52 %');
-    expect(fieldValue('Na, г/сут')).toBe('4.2');
+    expect(fieldValue('Na, г/сут')).toBe('4.2 г/сут');
   });
 
   it('сценарий можно переименовать (автоимя больше не приговор)', () => {
-    localStorage.setItem('he_metabolic_scenarios_v1', JSON.stringify([
-      { id: 's1', name: 'Сценарий 1 · 05.11.2026 · 80кг Сушка', snapshot: { weight: 80 } },
-    ]));
+    localStorage.setItem(
+      'he_metabolic_scenarios_v1',
+      JSON.stringify([{ id: 's1', name: 'Сценарий 1 · 05.11.2026 · 80кг Сушка', snapshot: { weight: 80 } }]),
+    );
     render(<MetabolicHub />);
     fireEvent.click(document.querySelector('button[aria-label^="Переименовать сценарий"]') as HTMLElement);
     const input = document.querySelector('input[aria-label^="Новое имя"]') as HTMLInputElement | null;
     expect(input, 'поле нового имени').not.toBeNull();
     fireEvent.change(input!, { target: { value: 'Сушка 78 кг' } });
-    fireEvent.click(Array.from(document.querySelectorAll('button'))
-      .find(b => (b.textContent || '').trim() === 'Сохранить') as HTMLElement);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find(
+        (b) => (b.textContent || '').trim() === 'Сохранить',
+      ) as HTMLElement,
+    );
     const stored = JSON.parse(localStorage.getItem('he_metabolic_scenarios_v1') || '[]');
     expect(stored[0].name).toBe('Сушка 78 кг');
     expect(document.querySelector('input[aria-label^="Новое имя"]')).toBeNull();
@@ -475,11 +512,14 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
     // jsdom не умеет навигацию по blob-ссылке — глушим клик по <a download>, иначе тест
     // падает на «Not implemented: navigation», хотя код отработал.
     const origClick = HTMLAnchorElement.prototype.click;
-    HTMLAnchorElement.prototype.click = function () { /* no-op */ };
+    HTMLAnchorElement.prototype.click = function () {
+      /* no-op */
+    };
     try {
       render(<MetabolicHub />);
-      const btn = Array.from(document.querySelectorAll('button'))
-        .find(b => (b.textContent || '').includes('JSON')) as HTMLElement | undefined;
+      const btn = Array.from(document.querySelectorAll('button')).find((b) =>
+        (b.textContent || '').includes('JSON'),
+      ) as HTMLElement | undefined;
       expect(btn, 'кнопка ⤓ JSON').toBeTruthy();
       fireEvent.click(btn!);
       // либо файл отдан, либо честный отказ — молчания быть не должно
@@ -492,10 +532,13 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
   });
 
   it('удаление выбранного сценария снимает его из сравнения (не оставляет битую пару)', () => {
-    localStorage.setItem('he_metabolic_scenarios_v1', JSON.stringify([
-      { id: 's1', name: 'A', snapshot: { weight: 80 } },
-      { id: 's2', name: 'B', snapshot: { weight: 90 } },
-    ]));
+    localStorage.setItem(
+      'he_metabolic_scenarios_v1',
+      JSON.stringify([
+        { id: 's1', name: 'A', snapshot: { weight: 80 } },
+        { id: 's2', name: 'B', snapshot: { weight: 90 } },
+      ]),
+    );
     localStorage.setItem('he_metabolic_snapshot_v6', JSON.stringify({ compareIds: ['s1', 's2'] }));
     render(<MetabolicHub />);
     expect(document.body.textContent || '').toContain('Δ между сценариями (1 поле)');
@@ -508,12 +551,19 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
   });
 
   it('сравнение сценариев не выдаёт обрезанные 24 поля за полный список', () => {
-    const a: Record<string, number> = {}; const b: Record<string, number> = {};
-    for (let i = 0; i < 30; i++) { a['f' + i] = i; b['f' + i] = i + 1; }
-    localStorage.setItem('he_metabolic_scenarios_v1', JSON.stringify([
-      { id: 's1', name: 'A', snapshot: a },
-      { id: 's2', name: 'B', snapshot: b },
-    ]));
+    const a: Record<string, number> = {};
+    const b: Record<string, number> = {};
+    for (let i = 0; i < 30; i++) {
+      a['f' + i] = i;
+      b['f' + i] = i + 1;
+    }
+    localStorage.setItem(
+      'he_metabolic_scenarios_v1',
+      JSON.stringify([
+        { id: 's1', name: 'A', snapshot: a },
+        { id: 's2', name: 'B', snapshot: b },
+      ]),
+    );
     localStorage.setItem('he_metabolic_snapshot_v6', JSON.stringify({ compareIds: ['s1', 's2'] }));
     render(<MetabolicHub />);
     const txt = document.body.textContent || '';
@@ -564,11 +614,14 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
   });
 
   it('прогноз после донации не считается измерением в истории HCT', () => {
-    localStorage.setItem('he_hct_history_v1', JSON.stringify([
-      { date: '2026-10-01', hct: 50 },
-      { date: '2026-10-10', hct: 54 },
-      { date: '2026-10-17', hct: 50, est: true },
-    ]));
+    localStorage.setItem(
+      'he_hct_history_v1',
+      JSON.stringify([
+        { date: '2026-10-01', hct: 50 },
+        { date: '2026-10-10', hct: 54 },
+        { date: '2026-10-17', hct: 50, est: true },
+      ]),
+    );
     render(<MetabolicHub />);
     const txt = openMode('Кровь');
     expect(txt).toContain('2 измерения');
@@ -589,8 +642,9 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
   it('цель: сушка < поддержание < масса по ккал КБЖУ', () => {
     render(<MetabolicHub />);
     const pick = (name: string) => {
-      const btn = Array.from(document.querySelectorAll('button'))
-        .find(b => (b.textContent || '').trim() === name && b.className.includes('mh-goal'));
+      const btn = Array.from(document.querySelectorAll('button')).find(
+        (b) => (b.textContent || '').trim() === name && b.className.includes('mh-goal'),
+      );
       if (!btn) throw new Error(`нет кнопки цели «${name}»`);
       fireEvent.click(btn);
       return tileValue('КБЖУ');
@@ -608,7 +662,11 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
     const kbju0 = tileValue('КБЖУ');
     const weight0 = tileValue('Жир'); // % жира не должен зависеть от ААС
 
-    fireEvent.click(Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').includes('С ААС')) as HTMLElement);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find((b) =>
+        (b.textContent || '').includes('С ААС'),
+      ) as HTMLElement,
+    );
 
     expect(tileValue('Вода')).toBeGreaterThan(water0);
     expect(tileValue('КБЖУ')).toBeGreaterThan(kbju0);
@@ -647,8 +705,11 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
     setNumber('Целевых недель', 3);
     // без цели «сушка» план = поддержание, и срок справедливо назван встречным
     expect(document.body.textContent || '').toMatch(/Переключи цель/);
-    fireEvent.click(Array.from(document.querySelectorAll('button'))
-      .find(b => (b.textContent || '').trim() === 'Сушка' && b.className.includes('mh-goal')) as HTMLElement);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find(
+        (b) => (b.textContent || '').trim() === 'Сушка' && b.className.includes('mh-goal'),
+      ) as HTMLElement,
+    );
     expect(document.body.textContent || '').toMatch(/в срок не успеть/);
     setNumber('Целевых недель', 80);
     const loose = document.body.textContent || '';
@@ -670,8 +731,9 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
     render(<MetabolicHub />);
     setNumber('JP3 сумма, мм', 100);
     expect(tileText('Жир')).toContain('замер');
-    const preset = Array.from(document.querySelectorAll('.mh-preset'))
-      .find(b => (b.textContent || '').includes('Бикини')) as HTMLElement;
+    const preset = Array.from(document.querySelectorAll('.mh-preset')).find((b) =>
+      (b.textContent || '').includes('Бикини'),
+    ) as HTMLElement;
     expect(preset).toBeTruthy();
     fireEvent.click(preset);
     expect(tileValue('Жир')).toBe(18);
@@ -703,10 +765,16 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
     render(<MetabolicHub />);
     const kcal = tileValue('КБЖУ');
     // кнопка живёт в блоке режима «КБЖУ»
-    fireEvent.click(Array.from(document.querySelectorAll('.mh-mode'))
-      .find(b => (b.textContent || '').includes('КБЖУ')) as HTMLElement);
-    fireEvent.click(Array.from(document.querySelectorAll('button'))
-      .find(b => (b.textContent || '').includes('Применить к плану питания')) as HTMLElement);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('.mh-mode')).find((b) =>
+        (b.textContent || '').includes('КБЖУ'),
+      ) as HTMLElement,
+    );
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find((b) =>
+        (b.textContent || '').includes('Применить к плану питания'),
+      ) as HTMLElement,
+    );
     const prof = JSON.parse(localStorage.getItem('he_profile_v2') || '{}');
     const nut = prof?.settings?.nutrition || {};
     // мост в планировщик — только через профиль (он читает эти два поля)
@@ -743,13 +811,19 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
     render(<MetabolicHub />);
     setNumber('HCT, %', 52);
     setNumber('Ферритин, нг/мл', 15);
-    fireEvent.click(Array.from(document.querySelectorAll('button'))
-      .find(b => (b.textContent || '').includes('Сохранить сценарий')) as HTMLElement);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find((b) =>
+        (b.textContent || '').includes('Сохранить сценарий'),
+      ) as HTMLElement,
+    );
     setNumber('HCT, %', 44);
     setNumber('Ферритин, нг/мл', 120);
     expect(fieldValue('HCT, %')).toBe('44 %');
-    fireEvent.click(Array.from(document.querySelectorAll('button'))
-      .find(b => (b.textContent || '').includes('↺ Сценарий')) as HTMLElement);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find((b) =>
+        (b.textContent || '').includes('↺ Сценарий'),
+      ) as HTMLElement,
+    );
     // сценарий раньше нёс только вес/рост/цель — лабы после загрузки пропадали
     expect(fieldValue('HCT, %')).toBe('52 %');
     expect(fieldValue('Ферритин, нг/мл')).toBe('15 нг/мл');
@@ -769,11 +843,15 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
     setNumber('Пот, мл/ч', 1500);
     setNumber('Стресс', 9);
     expect(fieldValue('Пот, мл/ч')).toBe('1500 мл/ч');
-    fireEvent.click(Array.from(document.querySelectorAll('button'))
-      .find(b => (b.textContent || '').includes('Сбросить весь ввод')) as HTMLElement);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find((b) =>
+        (b.textContent || '').includes('Сбросить весь ввод'),
+      ) as HTMLElement,
+    );
     expect(fieldValue('Пот, мл/ч')).toBe('600 мл/ч');
-    const climate = Array.from(document.querySelectorAll('button.pl-popupselect'))
-      .find(b => (b.textContent || '').trim().startsWith('Климат'))!;
+    const climate = Array.from(document.querySelectorAll('button.pl-popupselect')).find((b) =>
+      (b.textContent || '').trim().startsWith('Климат'),
+    )!;
     expect(climate.textContent || '').toMatch(/Умеренный/);
   });
 
@@ -782,16 +860,25 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
     setNumber('Вес до, кг', 83);
     setNumber('Вес после, кг', 82.2);
     setNumber('Выпито, л', 0.5);
-    fireEvent.click(Array.from(document.querySelectorAll('button'))
-      .find(b => (b.textContent || '').trim().startsWith('💾 warm')) as HTMLElement);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find((b) =>
+        (b.textContent || '').trim().startsWith('💾 warm'),
+      ) as HTMLElement,
+    );
     // в режиме «Взвешивание» ручное поле не работает — переключаемся на «Оценку»
-    fireEvent.click(Array.from(document.querySelectorAll('button'))
-      .find(b => (b.textContent || '').includes('Оценка')) as HTMLElement);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find((b) =>
+        (b.textContent || '').includes('Оценка'),
+      ) as HTMLElement,
+    );
     setNumber('Пот, мл/ч', 500);
     expect(fieldValue('Пот, мл/ч')).toBe('500 мл/ч');
     const water500 = tileValue('Вода');
-    fireEvent.click(Array.from(document.querySelectorAll('button'))
-      .find(b => (b.textContent || '').trim().startsWith('warm ')) as HTMLElement);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find((b) =>
+        (b.textContent || '').trim().startsWith('warm '),
+      ) as HTMLElement,
+    );
     expect(fieldValue('Пот, мл/ч')).toBe('1300 мл/ч');
     expect(tileValue('Вода')).toBeGreaterThan(water500);
     // сохранённый профиль можно удалить — иначе «warm 1.30 л/ч» остаётся навсегда
@@ -815,9 +902,49 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
     const waterMeasured = tileValue('Вода');
     expect(document.body.textContent || '').toMatch(/измерено пот-тестом/);
     expect(waterMeasured).toBeGreaterThan(waterManual);
-    fireEvent.click(Array.from(document.querySelectorAll('button'))
-      .find(b => (b.textContent || '').includes('Оценка')) as HTMLElement);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find((b) =>
+        (b.textContent || '').includes('Оценка'),
+      ) as HTMLElement,
+    );
     expect(document.body.textContent || '').toMatch(/среднее по умолчанию, не замер/);
     expect(tileValue('Вода')).toBe(waterManual);
+  });
+
+  it('MhTile озвучивает значение из JSX-детей (не пустой aria-label)', () => {
+    render(<MetabolicHub />);
+    const al = tile('Вода').getAttribute('aria-label') || '';
+    expect(al).toMatch(/^Вода: \d+/);
+    expect(al).toMatch(/мл/);
+  });
+
+  it('MhNum: текстовый ввод с inputMode=decimal, запятая принимается, мусор — ошибка', () => {
+    render(<MetabolicHub />);
+    const trigger = Array.from(document.querySelectorAll('button.mh-num')).find((b) =>
+      (b.getAttribute('aria-label') || '').startsWith('Вода факт, л/сут:'),
+    ) as HTMLElement;
+    expect(trigger).toBeTruthy();
+    fireEvent.click(trigger);
+    const area = document.querySelector('.mh-popupoverlay') as HTMLElement;
+    expect(area).toBeTruthy();
+    const input = area.querySelector('input') as HTMLInputElement;
+    expect(input.type).toBe('text');
+    expect(input.getAttribute('inputmode')).toBe('decimal');
+    fireEvent.change(input, { target: { value: 'abc' } });
+    const ok = Array.from(area.querySelectorAll('button')).find((b) => (b.textContent || '').trim() === 'OK')!;
+    fireEvent.click(ok);
+    expect(area.querySelector('[role="alert"]')?.textContent || '').toMatch(/число/i);
+    fireEvent.change(input, { target: { value: '1,5' } });
+    fireEvent.click(ok);
+    expect(fieldValue('Вода факт, л/сут')).toBe('1.5 л/сут');
+  });
+
+  it('алкоголь: доза без дней — «дни не указаны», а не 0 units/нед', () => {
+    render(<MetabolicHub />);
+    setNumber('Алкоголь, г/сут', 40);
+    const txt = openMode('Алко');
+    expect(txt).toContain('Хроника: —');
+    expect(txt).toMatch(/Укажи «Дней/);
+    expect(txt).not.toContain('0 units/нед');
   });
 });
