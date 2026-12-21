@@ -10533,3 +10533,120 @@ export function getExercisesByGroup(group: string): Exercise[] {
 export function getExercisesBySubstitutionGroup(sg: string): Exercise[] {
   return EXERCISE_CATALOG.filter((e) => e.substitutionGroup === sg);
 }
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * D-02 (2026-12-21): 100% покрытие контента каталога через честные производные
+ * (без выдуманных медицинских утверждений). Хранимые comments/биомеханика
+ * остаются приоритетными; для остальных записей — детерминированный fallback.
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+export function exerciseCatalogComment(input: string | Exercise | null | undefined): string {
+  let e: any = null;
+  if (typeof input === 'string') {
+    e = EXERCISE_CATALOG_FULL.find((x) => x.id === input || x.name === input) || null;
+  } else if (input && typeof input === 'object') {
+    const raw: any = input;
+    e =
+      EXERCISE_CATALOG_FULL.find((x) => (raw.id ? x.id === raw.id : false)) ||
+      EXERCISE_CATALOG_FULL.find((x) => (raw.name ? x.name === raw.name : false)) ||
+      null;
+  }
+  if (!e) return 'нет данных: упражнение вне каталога.';
+  const stored = String(e.comments || '').trim();
+  if (stored) return stored;
+  const pattern = String(
+    e.movementPattern ||
+      (() => {
+        try {
+          return derivePattern(e);
+        } catch {
+          return 'unknown';
+        }
+      })(),
+  );
+  const parts: string[] = [];
+  if (e.technique) parts.push(String(e.technique).trim());
+  parts.push(
+    `Тип: ${e.type === 'compound' ? 'многосуставное' : 'изолирующее'}; паттерн: ${pattern}; оборудование: ${e.equipment || 'не указано'}; сложность: ${e.difficulty || 'не указана'}.`,
+  );
+  if (e.targetMuscle) parts.push(`Цель: ${e.targetMuscle}.`);
+  if (e.substitutionGroup) parts.push(`Группа замены: ${e.substitutionGroup}.`);
+  parts.push('Заметки тренера: нет данных (текст собран из полей каталога).');
+  return parts.filter(Boolean).join(' ');
+}
+
+/**
+ * 100% покрытие замен: прямой SUBSTITUTION_MAP → canReplace из каталога →
+ * одноранговые упражнения той же substitutionGroup (эвристика) → та же мышца.
+ * Запреты (cannotReplace) соблюдаются.
+ */
+export function getSubstitutesFull(exerciseId: string): ExerciseSubstitution | undefined {
+  const e: any = EXERCISE_CATALOG_FULL.find((x) => x.id === exerciseId);
+  if (!e) return undefined;
+  const direct = SUBSTITUTION_MAP.find((s) => s.exerciseId === exerciseId);
+  if (direct) return direct;
+  const forbiddenNames = new Set<string>(
+    Array.isArray(e.cannotReplace) ? e.cannotReplace.map((x: string) => String(x)) : [],
+  );
+  const resolve = (raw: string): any =>
+    EXERCISE_CATALOG_FULL.find((x) => x.id === raw) || EXERCISE_CATALOG_FULL.find((x) => x.name === raw);
+  const isBlocked = (cand: any): boolean => {
+    if (!cand || cand.id === e.id) return true;
+    if (forbiddenNames.has(cand.id) || forbiddenNames.has(cand.name)) return true;
+    if (Array.isArray(cand.cannotReplace) && cand.cannotReplace.includes(e.id)) return true;
+    return false;
+  };
+  const picks = new Map<string, { id: string; reason: string; priority: number }>();
+  const consider = (cand: any, reason: string, priority: number) => {
+    if (isBlocked(cand) || picks.has(cand.id) || picks.size >= 4) return;
+    picks.set(cand.id, { id: cand.id, reason, priority });
+  };
+  for (const raw of Array.isArray(e.canReplace) ? e.canReplace : []) {
+    consider(resolve(String(raw)), 'Прямая замена из каталога (canReplace)', 1);
+  }
+  const peers = EXERCISE_CATALOG_FULL.filter((x: any) => x.substitutionGroup === e.substitutionGroup);
+  for (const peer of peers) consider(peer as any, 'Та же substitutionGroup (эвристика каталога)', 2);
+  if (picks.size === 0) {
+    const sameMuscle = EXERCISE_CATALOG_FULL.filter(
+      (x: any) => (x.muscle || x.group) === (e.muscle || e.group) && x.type === e.type,
+    );
+    for (const peer of sameMuscle) consider(peer as any, 'Та же мышца и тип (эвристика каталога)', 3);
+  }
+  const substitutes = [...picks.values()].sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id));
+  const forbidden = [...forbiddenNames].map((raw) => {
+    const r = resolve(raw);
+    return { id: r ? r.id : raw, reason: 'Запрещена прямая замена (cannotReplace каталога)' };
+  });
+  return { exerciseId: e.id, substitutes, forbidden };
+}
+
+/** Сводка покрытия контента каталога (для ratchet-тестов и отчётов). */
+export function catalogContentCoverage(): {
+  total: number;
+  storedComments: number;
+  effectiveComments: number;
+  storedSubstitutes: number;
+  effectiveSubstitutes: number;
+  targetMuscles: number;
+} {
+  let storedComments = 0;
+  let effectiveComments = 0;
+  let storedSubstitutes = 0;
+  let effectiveSubstitutes = 0;
+  let targetMuscles = 0;
+  for (const e of EXERCISE_CATALOG_FULL as any[]) {
+    if (String(e.comments || '').trim()) storedComments++;
+    if (exerciseCatalogComment(e).trim().length > 0) effectiveComments++;
+    if (SUBSTITUTION_MAP.some((s) => s.exerciseId === e.id)) storedSubstitutes++;
+    if ((getSubstitutesFull(e.id)?.substitutes?.length || 0) > 0) effectiveSubstitutes++;
+    if (String(e.targetMuscle || '').trim()) targetMuscles++;
+  }
+  return {
+    total: EXERCISE_CATALOG_FULL.length,
+    storedComments,
+    effectiveComments,
+    storedSubstitutes,
+    effectiveSubstitutes,
+    targetMuscles,
+  };
+}

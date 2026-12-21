@@ -207,7 +207,14 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
             onCommit={setTestWeightDelta}
             style={{ width: 70, ...IN }}
           />
-          <button style={{ ...BTN_GHOST, borderColor: 'var(--accent-purple, #a855f7)', color: 'var(--accent-purple, #a855f7)' }} onClick={handleRunTestPeakWeek}>
+          <button
+            style={{
+              ...BTN_GHOST,
+              borderColor: 'var(--accent-purple, #a855f7)',
+              color: 'var(--accent-purple, #a855f7)',
+            }}
+            onClick={handleRunTestPeakWeek}
+          >
             💾 Сохранить тест
           </button>
         </div>
@@ -217,7 +224,11 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
               style={{
                 fontWeight: 700,
                 color:
-                  lastTest.verdict === 'tested_ok' ? 'var(--success, #4ade80)' : lastTest.verdict === 'adjust' ? 'var(--danger, #ef4444)' : 'var(--warning, #fbbf24)',
+                  lastTest.verdict === 'tested_ok'
+                    ? 'var(--success, #4ade80)'
+                    : lastTest.verdict === 'adjust'
+                      ? 'var(--danger, #ef4444)'
+                      : 'var(--warning, #fbbf24)',
               }}
             >
               {lastTest.verdict === 'tested_ok'
@@ -261,7 +272,14 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
         {prepPlan.safety.warnings.length > 0 && (
           <div style={{ marginBottom: 10 }}>
             {prepPlan.safety.warnings.map((w: any, i: any) => (
-              <div key={i} style={{ fontSize: 10, color: w.startsWith('⛔') ? 'var(--danger, #ef4444)' : 'var(--danger, #f87171)', marginTop: 2 }}>
+              <div
+                key={i}
+                style={{
+                  fontSize: 10,
+                  color: w.startsWith('⛔') ? 'var(--danger, #ef4444)' : 'var(--danger, #f87171)',
+                  marginTop: 2,
+                }}
+              >
                 {w}
               </div>
             ))}
@@ -305,7 +323,8 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
           const cat2 = calcRedsCAT2({
             ea: ea.ea,
             sex: prepPlan.sex,
-            menstrualFlag: prepPlan.sex === 'female' && weeklyLog[weeklyLog.length - 1]?.cycle === 'absent' ? true : undefined,
+            menstrualFlag:
+              prepPlan.sex === 'female' && weeklyLog[weeklyLog.length - 1]?.cycle === 'absent' ? true : undefined,
           });
           return (
             <div
@@ -369,7 +388,9 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                       }}
                       label={
                         <span style={{ textDecoration: checked ? 'line-through' : 'none' }}>
-                          <b style={{ color: 'var(--warning, #fbbf24)' }}>{item.dayOffset === 0 ? 'D-0' : `D-${item.dayOffset}`}</b>
+                          <b style={{ color: 'var(--warning, #fbbf24)' }}>
+                            {item.dayOffset === 0 ? 'D-0' : `D-${item.dayOffset}`}
+                          </b>
                           {' · '}
                           {item.date.slice(5).replace('-', '.')} · {item.label}
                           {item.detail && <span style={{ color: 'var(--text, #fff)' }}> — {item.detail}</span>}
@@ -436,7 +457,13 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                     ))}
                   </span>
                 </div>
-                <div style={{ fontSize: 10, color: live.status === 'on_track' ? 'var(--success, #4ade80)' : 'var(--warning, #fbbf24)', marginTop: 4 }}>
+                <div
+                  style={{
+                    fontSize: 10,
+                    color: live.status === 'on_track' ? 'var(--success, #4ade80)' : 'var(--warning, #fbbf24)',
+                    marginTop: 4,
+                  }}
+                >
                   {live.status === 'flat' ? '📉 ' : live.status === 'spill' ? '💧 ' : '✅ '}
                   {live.note}
                 </div>
@@ -729,7 +756,9 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
         </CollapsibleCard>
 
         {/* Дневные цели питания на сегодня */}
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--success, #22c55e)', marginBottom: 4 }}>🍽 Питание на сегодня</div>
+        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--success, #22c55e)', marginBottom: 4 }}>
+          🍽 Питание на сегодня
+        </div>
         {(() => {
           const w = prepPlan.preparation.startingWeightKg;
           const base = {
@@ -841,7 +870,9 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
               {weightAdvice.delta7d != null && (
                 <span style={{ color: 'var(--text, #fff)' }}>
                   Δ7д:{' '}
-                  <b style={{ color: weightAdvice.delta7d < 0 ? 'var(--success, #4ade80)' : 'var(--warning, #fbbf24)' }}>
+                  <b
+                    style={{ color: weightAdvice.delta7d < 0 ? 'var(--success, #4ade80)' : 'var(--warning, #fbbf24)' }}
+                  >
                     {weightAdvice.delta7d > 0 ? '+' : ''}
                     {weightAdvice.delta7d.toFixed(2)} кг
                   </b>
@@ -850,7 +881,9 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
               {weightAdvice.delta14d != null && (
                 <span style={{ color: 'var(--text, #fff)' }}>
                   Δ14д:{' '}
-                  <b style={{ color: weightAdvice.delta14d < 0 ? 'var(--success, #4ade80)' : 'var(--warning, #fbbf24)' }}>
+                  <b
+                    style={{ color: weightAdvice.delta14d < 0 ? 'var(--success, #4ade80)' : 'var(--warning, #fbbf24)' }}
+                  >
                     {weightAdvice.delta14d > 0 ? '+' : ''}
                     {weightAdvice.delta14d.toFixed(2)} кг
                   </b>
@@ -965,7 +998,9 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
 
       {/* 🎬 Таймлайн Show Day */}
       <div style={{ marginTop: 10 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #fbbf24)', marginBottom: 4 }}>🎬 Таймлайн Show Day</div>
+        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning, #fbbf24)', marginBottom: 4 }}>
+          🎬 Таймлайн Show Day
+        </div>
         <div
           style={{
             background: 'rgba(251,191,36,0.04)',
@@ -1488,7 +1523,12 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                       style={{
                         padding: '4px 6px',
                         textAlign: 'right',
-                        color: a.caloriesDelta !== 0 ? (a.caloriesDelta > 0 ? 'var(--success, #4ade80)' : 'var(--danger, #f87171)') : 'var(--text, #fff)',
+                        color:
+                          a.caloriesDelta !== 0
+                            ? a.caloriesDelta > 0
+                              ? 'var(--success, #4ade80)'
+                              : 'var(--danger, #f87171)'
+                            : 'var(--text, #fff)',
                       }}
                     >
                       {a.caloriesDelta > 0 ? '+' : ''}
@@ -1498,7 +1538,12 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
                       style={{
                         padding: '4px 6px',
                         textAlign: 'right',
-                        color: a.cardioDelta !== 0 ? (a.cardioDelta > 0 ? 'var(--success, #4ade80)' : 'var(--danger, #f87171)') : 'var(--text, #fff)',
+                        color:
+                          a.cardioDelta !== 0
+                            ? a.cardioDelta > 0
+                              ? 'var(--success, #4ade80)'
+                              : 'var(--danger, #f87171)'
+                            : 'var(--text, #fff)',
                       }}
                     >
                       {a.cardioDelta > 0 ? '+' : ''}
@@ -1521,26 +1566,46 @@ export const BbContestPrepPost: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) 
         <button style={BTN_GHOST} onClick={() => handleExtendPrep(-1)}>
           ➖ Неделя подготовки
         </button>
-        <button style={{ ...BTN_GHOST, borderColor: 'var(--success, #22c55e)', color: 'var(--success, #22c55e)' }} onClick={handlePrintPrepSummary}>
+        <button
+          style={{ ...BTN_GHOST, borderColor: 'var(--success, #22c55e)', color: 'var(--success, #22c55e)' }}
+          onClick={handlePrintPrepSummary}
+        >
           🖨 Сводка prep (PDF)
         </button>
-        <button style={{ ...BTN_GHOST, borderColor: 'var(--info, #60a5fa)', color: 'var(--info, #60a5fa)' }} onClick={handleExportPrepIcs}>
+        <button
+          style={{ ...BTN_GHOST, borderColor: 'var(--info, #60a5fa)', color: 'var(--info, #60a5fa)' }}
+          onClick={handleExportPrepIcs}
+        >
           📅 Фазы (.ics)
         </button>
-        <button style={{ ...BTN_GHOST, borderColor: 'var(--accent-purple, #a78bfa)', color: 'var(--accent-purple, #a78bfa)' }} onClick={handleExportPrepJson}>
+        <button
+          style={{ ...BTN_GHOST, borderColor: 'var(--accent-purple, #a78bfa)', color: 'var(--accent-purple, #a78bfa)' }}
+          onClick={handleExportPrepJson}
+        >
           📥 JSON тренеру
         </button>
-        <button style={{ ...BTN_GHOST, borderColor: 'var(--warning, #f59e0b)', color: 'var(--warning, #f59e0b)' }} onClick={handleExportWeeklyReport}>
+        <button
+          style={{ ...BTN_GHOST, borderColor: 'var(--warning, #f59e0b)', color: 'var(--warning, #f59e0b)' }}
+          onClick={handleExportWeeklyReport}
+        >
           📥 Отчёт тренеру
         </button>
-        <button style={{ ...BTN_GHOST, borderColor: 'var(--warning, #f59e0b)', color: 'var(--warning, #f59e0b)' }} onClick={handleExportCheckinsCsv}>
+        <button
+          style={{ ...BTN_GHOST, borderColor: 'var(--warning, #f59e0b)', color: 'var(--warning, #f59e0b)' }}
+          onClick={handleExportCheckinsCsv}
+        >
           📥 Чек-ины (CSV)
         </button>
-        <button style={{ ...BTN_GHOST, borderColor: 'var(--accent-pink, #ec4899)', color: 'var(--accent-pink, #ec4899)' }} onClick={() => setStep('adjust')}>
+        <button
+          style={{ ...BTN_GHOST, borderColor: 'var(--accent-pink, #ec4899)', color: 'var(--accent-pink, #ec4899)' }}
+          onClick={() => setStep('adjust')}
+        >
           ← К коррекции плана
         </button>
         {prepApplied && (
-          <span style={{ fontSize: 10, color: 'var(--success, #4ade80)', alignSelf: 'center' }}>✓ Применено к плану</span>
+          <span style={{ fontSize: 10, color: 'var(--success, #4ade80)', alignSelf: 'center' }}>
+            ✓ Применено к плану
+          </span>
         )}
       </div>
       {/* <</Post>> */}

@@ -29,6 +29,10 @@ export const NOTIFY_SNOOZE_KEY = 'he_notify_snooze_v1';
 export const SS_REMINDER_IDS_KEY = 'he_ss_reminder_ids_v1';
 const SS_REMINDER_ID_BASE = 640_000;
 const SS_REMINDER_ID_END = 640_200;
+/** D-10: отслеживаемые напоминания ББ-авто (`he_bb_reminder_ids_v1`, канал 650000+). */
+export const BB_REMINDER_IDS_KEY = 'he_bb_reminder_ids_v1';
+const BB_REMINDER_ID_BASE = 650_000;
+const BB_REMINDER_ID_END = 650_200;
 /** База id разовых напоминаний о заметках/задачах (не пересекается с 41000/42000/730000). */
 export const NOTIFY_DUE_ID_BASE = 690_000;
 /** Фиксированный диапазон разовых напоминаний тренера: 730000..730049. */
@@ -1519,6 +1523,8 @@ export interface RescheduleStoredRemindersResult {
   pharma: number;
   /** Удалось ли пересобрать напоминания силового плана (640000+). */
   strengthSport: boolean;
+  /** D-10: удалось ли пересобрать напоминания ББ-авто (650000+). */
+  bbAuto: boolean;
 }
 
 /**
@@ -1530,7 +1536,7 @@ export interface RescheduleStoredRemindersResult {
  * Ничего не делает при выключенном мастере или без выданного разрешения.
  */
 export async function rescheduleStoredReminderAlarms(): Promise<RescheduleStoredRemindersResult> {
-  const out: RescheduleStoredRemindersResult = { params: 0, pharma: 0, strengthSport: false };
+  const out: RescheduleStoredRemindersResult = { params: 0, pharma: 0, strengthSport: false, bbAuto: false };
   if (!isMasterNotificationsEnabled()) return out;
   let cap: NotifyCapability;
   try {
@@ -1640,6 +1646,17 @@ export async function rescheduleStoredReminderAlarms(): Promise<RescheduleStored
     /* напоминания силового плана — необязательный слой */
   }
 
+  // 4) D-10: ББ-авто (диапазон 650000+): компактный источник плана сохранён при включении.
+  try {
+    if (cap.platform === 'native' && readBBReminderIds().length > 0 && isMasterNotificationsEnabled()) {
+      const bb = await import('../engines/bb/bb-reminders.engine');
+      const res = await bb.resyncBBRemindersFromStored();
+      out.bbAuto = !!res && res.status === 'scheduled';
+    }
+  } catch {
+    /* напоминания ББ-авто — необязательный слой */
+  }
+
   return out;
 }
 
@@ -1679,6 +1696,39 @@ function clearSSReminderIds(): void {
   }
 }
 
+function normalizeBBReminderIds(arr: unknown): number[] {
+  if (!Array.isArray(arr)) return [];
+  return Array.from(
+    new Set(
+      arr.filter(
+        (x): x is number =>
+          typeof x === 'number' && Number.isInteger(x) && x >= BB_REMINDER_ID_BASE && x < BB_REMINDER_ID_END,
+      ),
+    ),
+  );
+}
+
+function readBBReminderIds(): number[] {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(BB_REMINDER_IDS_KEY) : null;
+    if (!raw) return [];
+    return normalizeBBReminderIds(JSON.parse(raw) as unknown);
+  } catch {
+    return [];
+  }
+}
+
+function clearBBReminderIds(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(BB_REMINDER_IDS_KEY);
+      localStorage.removeItem('he_bb_reminder_source_v1');
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 function normalizeTrackedDueIds(arr: unknown): number[] {
   if (!Array.isArray(arr)) return [];
   return Array.from(
@@ -1709,6 +1759,7 @@ export async function cancelUserNotificationAlarms(
   }
   const ssIds =
     trackedSSOverride && trackedSSOverride.length > 0 ? normalizeSSReminderIds(trackedSSOverride) : readSSReminderIds();
+  const bbIds = readBBReminderIds();
   const dueIds =
     trackedDueOverride && trackedDueOverride.length > 0 ? normalizeTrackedDueIds(trackedDueOverride) : readTrackedIds();
   clearWebTimers();
@@ -1719,6 +1770,7 @@ export async function cancelUserNotificationAlarms(
       ...COACH_REMINDER_IDS,
       REST_TIMER_NOTIFICATION_ID,
       ...ssIds,
+      ...bbIds,
       ...dueIds,
     ]),
   );
@@ -1762,7 +1814,15 @@ export async function cancelAllUserNotifications(
   }
   const ssIds =
     trackedSSOverride && trackedSSOverride.length > 0 ? normalizeSSReminderIds(trackedSSOverride) : readSSReminderIds();
-  const ids = [...paramsIds, ...PHARMA_REMINDER_IDS, ...COACH_REMINDER_IDS, REST_TIMER_NOTIFICATION_ID, ...ssIds];
+  const bbIds = readBBReminderIds();
+  const ids = [
+    ...paramsIds,
+    ...PHARMA_REMINDER_IDS,
+    ...COACH_REMINDER_IDS,
+    REST_TIMER_NOTIFICATION_ID,
+    ...ssIds,
+    ...bbIds,
+  ];
   let cancelOk = false;
   try {
     const bridge = await import('./native-bridge');
@@ -1790,6 +1850,7 @@ export async function cancelAllUserNotifications(
     // записей не было — фиксируем пустой список, как раньше.
     if (readTrackedIds().length === 0) writeTrackedIds([]);
     clearSSReminderIds();
+    clearBBReminderIds();
   }
   return cancelOk;
 }

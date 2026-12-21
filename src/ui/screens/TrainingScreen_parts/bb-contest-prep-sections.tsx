@@ -268,7 +268,9 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
 
       {/* Параметры */}
       <div style={{ ...CARD, marginTop: 10 }}>
-        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-pink, #ec4899)', marginBottom: 8 }}>📅 Параметры подготовки</div>
+        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-pink, #ec4899)', marginBottom: 8 }}>
+          📅 Параметры подготовки
+        </div>
         <div
           style={{
             display: contestWizard === 1 ? 'grid' : 'none',
@@ -349,7 +351,12 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
             style={{
               fontSize: 11,
               marginTop: 4,
-              color: spillRisk.level === 'high' ? 'var(--danger, #ef4444)' : spillRisk.level === 'medium' ? 'var(--warning, #f59e0b)' : 'var(--success, #4ade80)',
+              color:
+                spillRisk.level === 'high'
+                  ? 'var(--danger, #ef4444)'
+                  : spillRisk.level === 'medium'
+                    ? 'var(--warning, #f59e0b)'
+                    : 'var(--success, #4ade80)',
             }}
           >
             Риск залития (
@@ -378,7 +385,9 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
             border: '1px solid rgba(34,197,94,0.2)',
           }}
         >
-          <div style={{ ...SMALL, color: 'var(--success, #4ade80)', fontWeight: 700, marginBottom: 4 }}>🧬 Адаптивный тапер</div>
+          <div style={{ ...SMALL, color: 'var(--success, #4ade80)', fontWeight: 700, marginBottom: 4 }}>
+            🧬 Адаптивный тапер
+          </div>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ fontSize: 10, color: 'var(--text, #fff)' }}>Опыт (лет):</span>
@@ -772,7 +781,12 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
                     </span>
                     <span
                       style={{
-                        color: r.spillRisk === 'low' ? 'var(--success, #4ade80)' : r.spillRisk === 'medium' ? 'var(--warning, #f59e0b)' : 'var(--danger, #ef4444)',
+                        color:
+                          r.spillRisk === 'low'
+                            ? 'var(--success, #4ade80)'
+                            : r.spillRisk === 'medium'
+                              ? 'var(--warning, #f59e0b)'
+                              : 'var(--danger, #ef4444)',
                       }}
                     >
                       spill {r.spillRisk}
@@ -898,10 +912,10 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
             lineHeight: 1.5,
           }}
         >
-          <b style={{ color: 'var(--info, #60a5fa)' }}>Что изменится в плане:</b> только финальная подготовка (×0.9, RIR 2–3), taper
-          (объём 85%→60%, веса сохраняются, RIR 2–4) и пик-неделя (памп). Недели подготовки остаются по объёму 100%
-          (режим подготовки: RIR 1–3, без отказных техник). Весь цикл НЕ переделывается; короткий план не расширяется
-          автоматически — при необходимости добавьте недели подготовки.
+          <b style={{ color: 'var(--info, #60a5fa)' }}>Что изменится в плане:</b> только финальная подготовка (×0.9, RIR
+          2–3), taper (объём 85%→60%, веса сохраняются, RIR 2–4) и пик-неделя (памп). Недели подготовки остаются по
+          объёму 100% (режим подготовки: RIR 1–3, без отказных техник). Весь цикл НЕ переделывается; короткий план не
+          расширяется автоматически — при необходимости добавьте недели подготовки.
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
@@ -1193,7 +1207,9 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
           >
             <div style={{ color: 'var(--text, #fff)' }}>Нед {prepPlan.taper.weeks - i}</div>
             <div style={{ color: 'var(--warning, #fbbf24)', fontWeight: 700 }}>объём {Math.round(v * 100)}%</div>
-            <div style={{ color: 'var(--info, #60a5fa)' }}>вес {Math.round(prepPlan.taper.intensityProfile[i] * 100)}%</div>
+            <div style={{ color: 'var(--info, #60a5fa)' }}>
+              вес {Math.round(prepPlan.taper.intensityProfile[i] * 100)}%
+            </div>
             <div style={{ color: 'var(--success, #4ade80)' }}>
               RIR {prepPlan.taper.rirProfile[i]?.[0]}–{prepPlan.taper.rirProfile[i]?.[1]}
             </div>
@@ -1241,7 +1257,9 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
                         <td
                           style={{
                             padding: '4px 6px',
-                            color: PREP_PHASE_COLORS[(w as any).contestPhase as PrepPhaseKey] ?? 'var(--accent-pink, #f472b6)',
+                            color:
+                              PREP_PHASE_COLORS[(w as any).contestPhase as PrepPhaseKey] ??
+                              'var(--accent-pink, #f472b6)',
                             fontWeight: 700,
                           }}
                         >
@@ -1596,7 +1614,10 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
                         <tr key={c.week} style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
                           <td style={{ padding: '4px 6px', fontWeight: 700 }}>{c.week}</td>
                           <td
-                            style={{ padding: '4px 6px', color: PREP_PHASE_COLORS[c.phase ?? 'preparation'] ?? 'var(--text, #fff)' }}
+                            style={{
+                              padding: '4px 6px',
+                              color: PREP_PHASE_COLORS[c.phase ?? 'preparation'] ?? 'var(--text, #fff)',
+                            }}
                           >
                             {c.phase === 'preparation'
                               ? 'Подготовка'
@@ -1609,7 +1630,13 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
                           <td style={{ padding: '4px 6px', textAlign: 'right' }}>{c.plannedSets}</td>
                           <td style={{ padding: '4px 6px', textAlign: 'right' }}>{c.actualSets}</td>
                           <td style={{ padding: '4px 6px', textAlign: 'right' }}>{Math.round(c.pct * 100)}%</td>
-                          <td style={{ padding: '4px 6px', color: statusColor[c.status] ?? 'var(--text, #fff)', fontWeight: 700 }}>
+                          <td
+                            style={{
+                              padding: '4px 6px',
+                              color: statusColor[c.status] ?? 'var(--text, #fff)',
+                              fontWeight: 700,
+                            }}
+                          >
                             {statusLabel[c.status] ?? c.status}
                           </td>
                         </tr>
@@ -1617,7 +1644,9 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
                     </tbody>
                   </table>
                 </div>
-                <div style={{ fontSize: 10, color: 'var(--text, #fff)', marginTop: 3 }}>{compliance.recommendation}</div>
+                <div style={{ fontSize: 10, color: 'var(--text, #fff)', marginTop: 3 }}>
+                  {compliance.recommendation}
+                </div>
               </div>
             );
           } catch {
@@ -1721,7 +1750,12 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
                       <td style={{ padding: '3px 5px', textAlign: 'right' }}>{c?.sessionsDone ?? '—'}</td>
                       <td style={{ padding: '3px 5px', textAlign: 'right' }}>{c?.psyche ?? '—'}</td>
                       {prepPlan.sex === 'female' && (
-                        <td style={{ padding: '3px 5px', color: c?.cycle === 'absent' ? 'var(--danger, #f87171)' : 'var(--text, #fff)' }}>
+                        <td
+                          style={{
+                            padding: '3px 5px',
+                            color: c?.cycle === 'absent' ? 'var(--danger, #f87171)' : 'var(--text, #fff)',
+                          }}
+                        >
                           {c?.cycle === 'regular'
                             ? '✓'
                             : c?.cycle === 'irregular'
@@ -1824,7 +1858,8 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
                       fontWeight: 700,
                       cursor: 'pointer',
                       color: wkCycle === v ? 'var(--accent-pink, #f472b6)' : 'var(--text, #fff)',
-                      border: wkCycle === v ? '1px solid var(--accent-pink, #f472b6)' : '1px solid rgba(255,255,255,0.15)',
+                      border:
+                        wkCycle === v ? '1px solid var(--accent-pink, #f472b6)' : '1px solid rgba(255,255,255,0.15)',
                       background: wkCycle === v ? 'rgba(244,114,182,0.15)' : 'rgba(255,255,255,0.03)',
                     }}
                   >
@@ -1860,7 +1895,10 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
               const last2 = weeklyLog.slice(-2);
               const absent2 = last2.length === 2 && last2.every((c: any) => c.cycle === 'absent');
               return absent2 ? (
-                <div data-bb="reds-cycle-hint" style={{ fontSize: 10, color: 'var(--danger, #f87171)', marginBottom: 6 }}>
+                <div
+                  data-bb="reds-cycle-hint"
+                  style={{ fontSize: 10, color: 'var(--danger, #f87171)', marginBottom: 6 }}
+                >
                   🩸 Цикл отсутствует ≥2 недель подряд — RED-S-риск (Triad 2025): +300–600 ккал/день, к врачу; дефицит
                   не углублять.
                 </div>

@@ -372,6 +372,7 @@ export const TrainingScreen: React.FC<{
       }
       // Deep-link из homescreen-виджета «Тренировка»: сразу вкладка проведения.
       if (t === 'runtime' || t === 'timers') goTab(t as TrainingTab);
+      else if (t === 'programs' || t === 'library') goTab(t as TrainingTab);
       else if (t === 'bb_diagnostics_hub' || t === 'bb_diagnostics') goTab('bb_diagnostics_hub' as TrainingTab);
       // BB-G-02: deep-links из ББ-диагностики в профильные экраны (объём, орто,
       // VBT/анализ силы, дневник). Только белый список — иначе событие из

@@ -23,7 +23,15 @@ import { makeInput } from './bb-test-helpers';
 import type { FullProgram } from '../../complete-program-library.engine';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
+import {
+  EXERCISE_CATALOG,
+  EXERCISE_CATALOG_FULL,
+  catalogContentCoverage,
+  exerciseCatalogComment,
+  getSubstitutesFull,
+} from '../../../core/exercise-catalog';
+import { getExerciseBio } from '../../../data/exercise-biomechanics-db';
+import { getTargetMuscleForExerciseFull } from '../../../data/target-muscle-db';
 import { bbExerciseExplanation } from '../bb-summary.engine';
 
 const VALUES = {
@@ -121,11 +129,30 @@ describe('D-02: глубина каталога — ratchet + честный fal
     expect(comments).toBeGreaterThanOrEqual(110);
   });
 
+  it('покрытие контента каталога 100%: comments/замены (вкл. производные) и bio/target для FULL', () => {
+    const cov = catalogContentCoverage();
+    expect(cov.total).toBe(EXERCISE_CATALOG_FULL.length);
+    expect(cov.effectiveComments).toBe(cov.total);
+    expect(cov.effectiveSubstitutes).toBe(cov.total);
+    expect(cov.targetMuscles).toBe(cov.total);
+    const derived = EXERCISE_CATALOG.find((e: any) => !String(e.comments || '').trim());
+    expect(derived, 'нужна хотя бы одна запись без comments для проверки fallback').toBeTruthy();
+    expect(exerciseCatalogComment(derived as any)).toMatch(/нет данных|Тип:/);
+    const missing: string[] = [];
+    for (const e of EXERCISE_CATALOG_FULL) {
+      if (!getExerciseBio(e.id)) missing.push(`bio:${e.id}`);
+      if (!getTargetMuscleForExerciseFull(e.id)) missing.push(`target:${e.id}`);
+      const sub = getSubstitutesFull(e.id);
+      if (!sub || !Array.isArray(sub.substitutes) || sub.substitutes.length === 0) missing.push(`sub:${e.id}`);
+    }
+    expect(missing, `дыры покрытия: ${missing.slice(0, 20).join(', ')}`).toEqual([]);
+  });
+
   it('bbExerciseExplanation и объяснения L2 честно пишут «нет данных» при отсутствии причины', () => {
     const known = bbExerciseExplanation({ name: 'Жим штанги лёжа', muscle: 'chest' });
     expect(known.pattern.length).toBeGreaterThan(2);
     const unknown = bbExerciseExplanation({ name: 'Неизвестное упражнение', muscle: 'unknown_muscle' });
-    expect(unknown.why).toBe('');
+    expect(unknown.why).toContain('нет данных');
     const synthetic: any = {
       pattern: { id: 'x', name: 'X', rotationDays: 1 },
       goal: 'mass',

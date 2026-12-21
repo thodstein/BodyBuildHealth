@@ -56,7 +56,7 @@ describe('PRO-3 Э9 — UI source-guard', () => {
     expect(sec).toMatch(/data-bb="wk-cycle"/);
     expect(sec).toMatch(/data-bb="reds-cycle-hint"/);
     expect(sec).toMatch(
-      /menstrualFlag: prepPlan\.sex === 'female' && weeklyLog\[weeklyLog\.length - 1\]\?\.cycle === 'absent'/,
+      /menstrualFlag:\s*prepPlan\.sex === 'female' && weeklyLog\[weeklyLog\.length - 1\]\?\.cycle === 'absent'/,
     );
     expect(sec).toMatch(/minHeight:\s*44,\s*minWidth:\s*36/);
   });

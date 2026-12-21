@@ -2374,6 +2374,22 @@ describe('cancelAllUserNotifications', () => {
     expect(h.scheduleAt).not.toHaveBeenCalled();
   });
 
+  it('D-10: снимает напоминания ББ-авто (650000+) и очищает tracked/source-ключи', async () => {
+    setMaster(false);
+    localStorage.setItem('he_bb_reminder_ids_v1', JSON.stringify([650000, 650001, 'x', 650001, 660000]));
+    localStorage.setItem('he_bb_reminder_source_v1', JSON.stringify({ format: 'bb-reminder-source-v1', weeks: [] }));
+
+    await cancelAllUserNotifications();
+
+    const allIds = h.cancelReminders.mock.calls.flatMap((c: unknown[]) => c[0] as number[]);
+    expect(allIds).toEqual(expect.arrayContaining([650000, 650001]));
+    expect(allIds.filter((id) => id === 650001)).toHaveLength(1);
+    expect(allIds).not.toContain(660000);
+    expect(localStorage.getItem('he_bb_reminder_ids_v1')).toBeNull();
+    expect(localStorage.getItem('he_bb_reminder_source_v1')).toBeNull();
+    expect(h.scheduleAt).not.toHaveBeenCalled();
+  });
+
   it('битый he_ss_reminder_ids_v1 не мешает отмене и очищается', async () => {
     localStorage.setItem(SS_REMINDER_IDS_KEY, '{битый');
 
@@ -2621,7 +2637,7 @@ describe('rescheduleStoredReminderAlarms — возврат параметров
 
     const res = await rescheduleStoredReminderAlarms();
 
-    expect(res).toEqual({ params: 0, pharma: 0, strengthSport: false });
+    expect(res).toEqual({ params: 0, pharma: 0, strengthSport: false, bbAuto: false });
     expect(h.scheduleDaily).not.toHaveBeenCalled();
     expect(h.scheduleWeekly).not.toHaveBeenCalled();
   });

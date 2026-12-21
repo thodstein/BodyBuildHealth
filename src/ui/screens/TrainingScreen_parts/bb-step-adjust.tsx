@@ -31,6 +31,7 @@ import type { BBContestCategory, ContestSpecialization } from '../../../engines/
 import { PlanFeedbackCard } from './PlanFeedbackCard';
 import { BbWhySourcesCard } from './BbWhySourcesCard';
 import { BbGuardrailsCard } from './BbGuardrailsCard';
+import { BbRemindersCard } from './BbRemindersCard';
 import { FFChart } from '../SRCBBScreen_parts/ProMetricsPanel';
 import { PopupSelect, ExpandableCard } from '../SRCBBScreen_parts/TrainingPopups';
 import { BTN, BTN_GHOST, IN, SMALL, H } from './training-ui';
@@ -311,6 +312,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
         <PlanFeedbackCard plan={builtPlan} workMax={bbWorkMax} strategy={loadStrategy} onApply={setBuiltPlan} />
         <BbWhySourcesCard plan={builtPlan} />
         <BbGuardrailsCard plan={builtPlan} onSendToNutrition={handleSendToNutrition} />
+        <BbRemindersCard plan={builtPlan} />
         <CollapsibleCard
           title="📊 Наглядность (heatmap · taper-кривая · объём)"
           defaultOpen={false}
@@ -396,8 +398,9 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                   </div>
                   {taper.length > 0 && (
                     <div style={{ fontSize: 11, color: 'var(--text, #fff)' }}>
-                      📉 Кривая тапера (финальные недели): <span style={{ color: 'var(--danger-strong, #e11d48)' }}>объём ↓</span>,
-                      интенсивность сохраняется, RIR 2-4.
+                      📉 Кривая тапера (финальные недели):{' '}
+                      <span style={{ color: 'var(--danger-strong, #e11d48)' }}>объём ↓</span>, интенсивность
+                      сохраняется, RIR 2-4.
                       <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'flex-end' }}>
                         {taper.map((t) => (
                           <div key={t.week} style={{ flex: 1, textAlign: 'center' }}>
@@ -406,7 +409,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                               style={{
                                 height: Math.max(6, Math.round(t.volumePct * 56)),
                                 borderRadius: 6,
-                                background: 'linear-gradient(180deg,var(--danger-strong, #e11d48),var(--bb-tint-7f1d1d, #7f1d1d))',
+                                background:
+                                  'linear-gradient(180deg,var(--danger-strong, #e11d48),var(--bb-tint-7f1d1d, #7f1d1d))',
                                 border: '1px solid rgba(225,29,72,0.4)',
                                 boxShadow: '0 0 8px rgba(225,29,72,0.25)',
                               }}
@@ -607,7 +611,12 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                   : v.adherence >= 0.6
                                     ? 'rgba(251,191,36,0.12)'
                                     : 'rgba(248,113,113,0.12)',
-                              color: v.adherence >= 0.9 ? 'var(--accent, #00e68a)' : v.adherence >= 0.6 ? 'var(--warning, #fbbf24)' : 'var(--danger, #f87171)',
+                              color:
+                                v.adherence >= 0.9
+                                  ? 'var(--accent, #00e68a)'
+                                  : v.adherence >= 0.6
+                                    ? 'var(--warning, #fbbf24)'
+                                    : 'var(--danger, #f87171)',
                               border: '1px solid rgba(255,255,255,0.1)',
                             }}
                           >
@@ -742,7 +751,14 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
             (() => {
               const hasErrors = (builtPlan.validation.issues || []).some((i: any) => i.level === 'error');
               return (
-                <div style={{ width: '100%', fontSize: 11, color: hasErrors ? 'var(--danger, #f87171)' : 'var(--warning, #f59e0b)', marginBottom: 8 }}>
+                <div
+                  style={{
+                    width: '100%',
+                    fontSize: 11,
+                    color: hasErrors ? 'var(--danger, #f87171)' : 'var(--warning, #f59e0b)',
+                    marginBottom: 8,
+                  }}
+                >
                   {hasErrors
                     ? '⛔ Есть ошибки валидации — проверьте замечания перед отправкой в выполнение.'
                     : '⚠ Есть замечания валидации — сохранение доступно, но проверьте рекомендации.'}
@@ -778,7 +794,13 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                 )}
                 <button
                   type="button"
-                  style={{ ...BTN_GHOST, borderColor: 'var(--danger, #f87171)', color: 'var(--danger, #f87171)', padding: '4px 10px', fontSize: 11 }}
+                  style={{
+                    ...BTN_GHOST,
+                    borderColor: 'var(--danger, #f87171)',
+                    color: 'var(--danger, #f87171)',
+                    padding: '4px 10px',
+                    fontSize: 11,
+                  }}
                   onClick={() => {
                     commitEdits({});
                     flash('↩ Все ручные правки сброшены');
@@ -904,16 +926,26 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
               <button style={BTN_GHOST} onClick={handleSavePlan}>
                 💾 Сохранить план
               </button>
-              <button style={{ ...BTN_GHOST, borderColor: 'var(--info, #60a5fa)', color: 'var(--info, #60a5fa)' }} onClick={handleSaveToMyPlans}>
+              <button
+                style={{ ...BTN_GHOST, borderColor: 'var(--info, #60a5fa)', color: 'var(--info, #60a5fa)' }}
+                onClick={handleSaveToMyPlans}
+              >
                 💾 В Мои тренировки
               </button>
               <button
-                style={{ ...BTN_GHOST, borderColor: 'var(--accent-purple, #a78bfa)', color: 'var(--accent-purple, #a78bfa)' }}
+                style={{
+                  ...BTN_GHOST,
+                  borderColor: 'var(--accent-purple, #a78bfa)',
+                  color: 'var(--accent-purple, #a78bfa)',
+                }}
                 onClick={handleSaveAsUserProgram}
               >
                 📂 В Мои программы
               </button>
-              <button style={{ ...BTN_GHOST, borderColor: 'var(--success, #22c55e)', color: 'var(--success, #22c55e)' }} onClick={handleSaveVariant}>
+              <button
+                style={{ ...BTN_GHOST, borderColor: 'var(--success, #22c55e)', color: 'var(--success, #22c55e)' }}
+                onClick={handleSaveVariant}
+              >
                 💾 Вариант ({savedPlans.length})
               </button>
               <button
@@ -929,13 +961,21 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                 🍽 В планировщик питания
               </button>
               <button
-                style={{ ...BTN_GHOST, borderColor: 'var(--accent-pink, #ec4899)', color: 'var(--accent-pink, #ec4899)' }}
+                style={{
+                  ...BTN_GHOST,
+                  borderColor: 'var(--accent-pink, #ec4899)',
+                  color: 'var(--accent-pink, #ec4899)',
+                }}
                 onClick={() => applyPeakWeekToCurrentPlan(peakWeekCategory)}
               >
                 🎭 Peak week
               </button>
               <button
-                style={{ ...BTN_GHOST, borderColor: 'var(--accent-pink, #f472b6)', color: 'var(--accent-pink, #f472b6)' }}
+                style={{
+                  ...BTN_GHOST,
+                  borderColor: 'var(--accent-pink, #f472b6)',
+                  color: 'var(--accent-pink, #f472b6)',
+                }}
                 onClick={() => setStep('contest')}
               >
                 🏁 Contest prep
@@ -954,7 +994,9 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
             </div>
           </div>
           <div className="bb-auto-action-group" data-bb="adjust-group-export">
-            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)', marginBottom: 6 }}>📤 Экспорт и печать</div>
+            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)', marginBottom: 6 }}>
+              📤 Экспорт и печать
+            </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               <button style={BTN_GHOST} onClick={handlePrintPlan}>
                 🖨 PDF
@@ -1933,7 +1975,9 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                         <div
                           style={{ display: 'flex', gap: 8, marginBottom: 6, flexWrap: 'wrap', alignItems: 'center' }}
                         >
-                          <span style={{ ...SMALL, fontSize: 11, fontWeight: 800, color: 'var(--bb-tint-c084fc, #c084fc)' }}>
+                          <span
+                            style={{ ...SMALL, fontSize: 11, fontWeight: 800, color: 'var(--bb-tint-c084fc, #c084fc)' }}
+                          >
                             ⚙️ Фичи и методики
                           </span>
                           <PopupSelect
@@ -2013,7 +2057,10 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(
                                   borderRadius: 6,
                                   fontSize: 10,
                                   cursor: 'pointer',
-                                  border: curTempo === tp ? '1px solid var(--accent-purple, #a855f7)' : '1px solid rgba(255,255,255,0.1)',
+                                  border:
+                                    curTempo === tp
+                                      ? '1px solid var(--accent-purple, #a855f7)'
+                                      : '1px solid rgba(255,255,255,0.1)',
                                   background: curTempo === tp ? 'rgba(168,85,247,0.18)' : 'rgba(255,255,255,0.03)',
                                   color: 'var(--text, #fff)',
                                 }}

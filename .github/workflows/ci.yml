@@ -54,6 +54,7 @@ jobs:
             src/engines/bb/__tests__/bb-exercise-count-benchmark.test.ts \
             src/engines/bb/__tests__/bb-bb-auto-evidence-provenance.test.ts \
             src/engines/bb/__tests__/bb-standalone-workout.test.ts \
+            src/engines/bb/__tests__/bb-reminders-share-image.test.ts \
             src/ui/screens/TrainingScreen_parts/__tests__/bb-pro-evolution-ui.test.tsx \
             src/ui/screens/TrainingScreen_parts/__tests__/bb-auto-wiring.test.ts \
             src/ui/screens/TrainingScreen_parts/__tests__/bb-auto-nav.test.ts \
@@ -61,7 +62,8 @@ jobs:
             src/ui/screens/TrainingScreen_parts/__tests__/bb-auto-apk-controls.test.ts \
             src/ui/screens/TrainingScreen_parts/__tests__/bb-zero-defects-ui-2026-11.test.tsx \
             src/ui/screens/TrainingScreen_parts/__tests__/bb-wave-2026-12-21.test.tsx \
-            src/ui/screens/TrainingScreen_parts/__tests__/bb-interactive-2026-12-21.test.tsx
+            src/ui/screens/TrainingScreen_parts/__tests__/bb-interactive-2026-12-21.test.tsx \
+            src/ui/screens/TrainingScreen_parts/__tests__/bb-d10-2026-12-21.test.tsx
         env:
           NODE_OPTIONS: '--max-old-space-size=4096'
       - name: Run TA/Strong planner regression tests

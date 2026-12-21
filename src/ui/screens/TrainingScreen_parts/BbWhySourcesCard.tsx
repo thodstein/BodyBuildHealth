@@ -15,8 +15,9 @@ import {
 } from '../../../engines/bb/bb-evidence-registry';
 import { buildBBPlanProvenanceLines } from '../../../engines/bb/bb-provenance';
 import { BB_GLOSSARY, bbGlossarySearch } from '../../../engines/bb/bb-glossary';
-import { copyOrShareText } from '../../../core/apk-share';
+import { copyOrShareText, dataUrlToFile, saveBlobApk } from '../../../core/apk-share';
 import { dispatchTrainingOpenTab } from './training-open-tab';
+import { renderBBShareImageToDataUrl } from '../../../engines/bb/bb-share-image.engine';
 
 interface BbWhySourcesCardProps {
   plan: any;
@@ -303,6 +304,38 @@ export const BbWhySourcesCard: React.FC<BbWhySourcesCardProps> = ({ plan }) => {
         </button>
         <button
           type="button"
+          data-bb="why-share-image"
+          onClick={() => {
+            const dataUrl = renderBBShareImageToDataUrl(plan);
+            const file = dataUrl ? dataUrlToFile(dataUrl, 'bb-plan.png') : null;
+            if (!file) {
+              setShareMsg(L('⚠ Не удалось собрать картинку плана', '⚠ Failed to build plan image'));
+              return;
+            }
+            void saveBlobApk('bb-plan.png', file).then((outcome) => {
+              setShareMsg(
+                outcome === 'failed'
+                  ? L('⚠ Не удалось сохранить/отправить картинку', '⚠ Failed to save/share image')
+                  : L('🖼 Картинка плана готова', '🖼 Plan image ready'),
+              );
+            });
+          }}
+          style={{
+            minHeight: 44,
+            padding: '8px 12px',
+            borderRadius: 10,
+            border: '1px solid var(--border, rgba(255,255,255,0.14))',
+            background: 'var(--surface-subtle, rgba(255,255,255,0.04))',
+            color: 'var(--text, #fff)',
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          🖼 {L('Картинка плана', 'Plan image')}
+        </button>
+        <button
+          type="button"
           data-bb="why-open-programs"
           onClick={() => dispatchTrainingOpenTab({ tab: 'programs' })}
           style={{
@@ -318,6 +351,30 @@ export const BbWhySourcesCard: React.FC<BbWhySourcesCardProps> = ({ plan }) => {
           }}
         >
           📚 {L('Мои программы / редактор', 'My programs / editor')}
+        </button>
+        <button
+          type="button"
+          data-bb="why-open-editor"
+          onClick={() => {
+            try {
+              window.dispatchEvent(new CustomEvent('planning-track-open', { detail: 'manual' }));
+            } catch {
+              /* нет window — тест/SSR */
+            }
+          }}
+          style={{
+            minHeight: 44,
+            padding: '8px 12px',
+            borderRadius: 10,
+            border: '1px solid var(--border, rgba(255,255,255,0.14))',
+            background: 'var(--surface-subtle, rgba(255,255,255,0.04))',
+            color: 'var(--text, #fff)',
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          📝 {L('Открыть в редакторе', 'Open in editor')}
         </button>
       </div>
       {shareMsg && (

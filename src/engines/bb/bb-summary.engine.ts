@@ -16,6 +16,7 @@ import { aggregateBBVolume } from './bb-volume.engine';
 import { derivePattern } from '../movement-pattern';
 import { MUSCLE_LABEL_RU } from '../volume-landmarks.engine';
 import { ruCount, ruForm, RU_APPROACHES, RU_SETS, RU_TRAININGS } from '../ru-plural';
+import { EXERCISE_CATALOG, exerciseCatalogComment } from '../../core/exercise-catalog';
 
 export interface BBMuscleSummary {
   muscle: string;
@@ -27,7 +28,15 @@ export interface BBMuscleSummary {
   byPattern: Record<string, number>;
   bySession: Array<{ day: number; working: number; warmup: number }>;
   byExercise: Record<string, number>;
-  subGroups?: Record<string, { workingSets: number; byPattern: Record<string, number>; byExercise: Record<string, number>; explanation?: { why: string; how: string; patternRu: string; labelRu: string } }>;
+  subGroups?: Record<
+    string,
+    {
+      workingSets: number;
+      byPattern: Record<string, number>;
+      byExercise: Record<string, number>;
+      explanation?: { why: string; how: string; patternRu: string; labelRu: string };
+    }
+  >;
 }
 
 export interface BBExpandedSummary {
@@ -46,55 +55,270 @@ export interface SubgroupDef {
 
 export const SUBGROUP_MAP: Record<string, SubgroupDef[]> = {
   chest: [
-    { id: 'chest_upper', labelRu: 'верх груди (ключичная)', patternNeedles: /incline_push/i, why: 'Ключичная порция отстаёт — наклон 30° переносит тягу к ключице.', how: 'Жим на наклонной 30°, локти 75°, пауза 1с внизу, сведение гантелей.', patternRu: 'наклонный жим' },
-    { id: 'chest_mid', labelRu: 'середина груди', patternNeedles: /horizontal_push/i, why: 'Стернальная середина — основной массив, горизонталь даёт макс. натяжение.', how: 'Жим лёжа, хват чуть шире плеч, грудь «колесом», без отбива.', patternRu: 'горизонтальный жим' },
-    { id: 'chest_lower', labelRu: 'низ груди', patternNeedles: /decline_push|dip_push/i, why: 'Низ формирует край — dips/decline.', how: 'Брусья наклон 30° или decline -15°, растяжение внизу.', patternRu: 'низкий жим/брусья' },
-    { id: 'chest_iso', labelRu: 'изоляция груди', patternNeedles: /isolation_chest/i, why: 'Растянутая изоляция — пик без трицепса.', how: 'Разводка/кроссовер, пауза 2с внизу и 1с в сведении.', patternRu: 'изоляция' },
+    {
+      id: 'chest_upper',
+      labelRu: 'верх груди (ключичная)',
+      patternNeedles: /incline_push/i,
+      why: 'Ключичная порция отстаёт — наклон 30° переносит тягу к ключице.',
+      how: 'Жим на наклонной 30°, локти 75°, пауза 1с внизу, сведение гантелей.',
+      patternRu: 'наклонный жим',
+    },
+    {
+      id: 'chest_mid',
+      labelRu: 'середина груди',
+      patternNeedles: /horizontal_push/i,
+      why: 'Стернальная середина — основной массив, горизонталь даёт макс. натяжение.',
+      how: 'Жим лёжа, хват чуть шире плеч, грудь «колесом», без отбива.',
+      patternRu: 'горизонтальный жим',
+    },
+    {
+      id: 'chest_lower',
+      labelRu: 'низ груди',
+      patternNeedles: /decline_push|dip_push/i,
+      why: 'Низ формирует край — dips/decline.',
+      how: 'Брусья наклон 30° или decline -15°, растяжение внизу.',
+      patternRu: 'низкий жим/брусья',
+    },
+    {
+      id: 'chest_iso',
+      labelRu: 'изоляция груди',
+      patternNeedles: /isolation_chest/i,
+      why: 'Растянутая изоляция — пик без трицепса.',
+      how: 'Разводка/кроссовер, пауза 2с внизу и 1с в сведении.',
+      patternRu: 'изоляция',
+    },
   ],
   back: [
-    { id: 'back_width', labelRu: 'широчайшая (ширина)', patternNeedles: /vertical_pull|lat_isolation|подтяг|верхн.*блок/i, why: 'Ширина — вертикальная тяга.', how: 'Тяга локтями вниз, сведение лопаток.', patternRu: 'вертикальная тяга' },
-    { id: 'back_thickness', labelRu: 'толщина (ромб)', patternNeedles: /horizontal_pull|тяга.*наклон|тяга.*гриф/i, why: 'Толщина — горизонтальная тяга.', how: 'Тяга к низу живота, 45°.', patternRu: 'горизонтальная тяга' },
-    { id: 'upper_back', labelRu: 'верх спины', patternNeedles: /supported_row|upper_back/i, why: 'Верх держит осанку.', how: 'Тяга с упором.', patternRu: 'верхняя тяга' },
-    { id: 'rear_delts', labelRu: 'задняя дельта', patternNeedles: /rear_delt|задн.*дельт|face.?pull/i, why: 'Задняя дельта — здоровье плеча.', how: 'Face pull, локти вверх.', patternRu: 'тяга к лицу' },
-    { id: 'traps', labelRu: 'трапеции', patternNeedles: /shrug|шраг/i, why: 'Трапеции — шраги.', how: 'Плечи к ушам, пауза 1с.', patternRu: 'шраги' },
-    { id: 'erectors', labelRu: 'разгибатели', patternNeedles: /erector|гиперэкстенз/i, why: 'Разгибатели — нейтраль.', how: 'Гиперэкстензия.', patternRu: 'гиперэкстензия' },
+    {
+      id: 'back_width',
+      labelRu: 'широчайшая (ширина)',
+      patternNeedles: /vertical_pull|lat_isolation|подтяг|верхн.*блок/i,
+      why: 'Ширина — вертикальная тяга.',
+      how: 'Тяга локтями вниз, сведение лопаток.',
+      patternRu: 'вертикальная тяга',
+    },
+    {
+      id: 'back_thickness',
+      labelRu: 'толщина (ромб)',
+      patternNeedles: /horizontal_pull|тяга.*наклон|тяга.*гриф/i,
+      why: 'Толщина — горизонтальная тяга.',
+      how: 'Тяга к низу живота, 45°.',
+      patternRu: 'горизонтальная тяга',
+    },
+    {
+      id: 'upper_back',
+      labelRu: 'верх спины',
+      patternNeedles: /supported_row|upper_back/i,
+      why: 'Верх держит осанку.',
+      how: 'Тяга с упором.',
+      patternRu: 'верхняя тяга',
+    },
+    {
+      id: 'rear_delts',
+      labelRu: 'задняя дельта',
+      patternNeedles: /rear_delt|задн.*дельт|face.?pull/i,
+      why: 'Задняя дельта — здоровье плеча.',
+      how: 'Face pull, локти вверх.',
+      patternRu: 'тяга к лицу',
+    },
+    {
+      id: 'traps',
+      labelRu: 'трапеции',
+      patternNeedles: /shrug|шраг/i,
+      why: 'Трапеции — шраги.',
+      how: 'Плечи к ушам, пауза 1с.',
+      patternRu: 'шраги',
+    },
+    {
+      id: 'erectors',
+      labelRu: 'разгибатели',
+      patternNeedles: /erector|гиперэкстенз/i,
+      why: 'Разгибатели — нейтраль.',
+      how: 'Гиперэкстензия.',
+      patternRu: 'гиперэкстензия',
+    },
   ],
   shoulders: [
-    { id: 'delt_front', labelRu: 'передняя дельта', patternNeedles: /vertical_push|жим.*стоя|армейск/i, why: 'Передняя — от жимов.', how: 'Армейский жим, без прогиба.', patternRu: 'вертикальный жим' },
-    { id: 'delt_mid', labelRu: 'средняя дельта', patternNeedles: /abduction|lateral.*raise|мах.*сторон|отведен.*сторон/i, why: 'Средняя — ширина.', how: 'Махи до уровня плеч.', patternRu: 'махи в стороны' },
-    { id: 'delt_rear', labelRu: 'задняя дельта', patternNeedles: /rear.*delt|задн.*дельт|обратн.*мах/i, why: 'Задняя — баланс тяг.', how: 'Махи в наклоне, локти вверх.', patternRu: 'махи на заднюю' },
+    {
+      id: 'delt_front',
+      labelRu: 'передняя дельта',
+      patternNeedles: /vertical_push|жим.*стоя|армейск/i,
+      why: 'Передняя — от жимов.',
+      how: 'Армейский жим, без прогиба.',
+      patternRu: 'вертикальный жим',
+    },
+    {
+      id: 'delt_mid',
+      labelRu: 'средняя дельта',
+      patternNeedles: /abduction|lateral.*raise|мах.*сторон|отведен.*сторон/i,
+      why: 'Средняя — ширина.',
+      how: 'Махи до уровня плеч.',
+      patternRu: 'махи в стороны',
+    },
+    {
+      id: 'delt_rear',
+      labelRu: 'задняя дельта',
+      patternNeedles: /rear.*delt|задн.*дельт|обратн.*мах/i,
+      why: 'Задняя — баланс тяг.',
+      how: 'Махи в наклоне, локти вверх.',
+      patternRu: 'махи на заднюю',
+    },
   ],
   quads: [
-    { id: 'quads_compound', labelRu: 'квадрицепс — база', patternNeedles: /squat|присед|жим.*ног|leg.?press|lunge|выпад/i, why: 'База — присед/жим.', how: 'Глубоко, колени по носкам.', patternRu: 'присед/жим' },
-    { id: 'quads_iso', labelRu: 'квадрицепс — изоляция', patternNeedles: /isolation_legs_quad|разгибан.*ног|sissy/i, why: 'Изоляция — добивка.', how: 'Разгибания, пауза 1с.', patternRu: 'разгибание' },
+    {
+      id: 'quads_compound',
+      labelRu: 'квадрицепс — база',
+      patternNeedles: /squat|присед|жим.*ног|leg.?press|lunge|выпад/i,
+      why: 'База — присед/жим.',
+      how: 'Глубоко, колени по носкам.',
+      patternRu: 'присед/жим',
+    },
+    {
+      id: 'quads_iso',
+      labelRu: 'квадрицепс — изоляция',
+      patternNeedles: /isolation_legs_quad|разгибан.*ног|sissy/i,
+      why: 'Изоляция — добивка.',
+      how: 'Разгибания, пауза 1с.',
+      patternRu: 'разгибание',
+    },
   ],
   hamstrings: [
-    { id: 'ham_hip', labelRu: 'бицепс бедра — таз', patternNeedles: /hinge|румын|rdl|гудморнинг/i, why: 'Тазовый шарнир — stretch.', how: 'RDL, таз назад.', patternRu: 'румынская' },
-    { id: 'ham_knee', labelRu: 'бицепс бедра — колено', patternNeedles: /isolation_legs_ham|сгибан.*ног|leg.?curl/i, why: 'Сгибание колена — пик.', how: 'Сгибания лёжа/сидя.', patternRu: 'сгибание' },
+    {
+      id: 'ham_hip',
+      labelRu: 'бицепс бедра — таз',
+      patternNeedles: /hinge|румын|rdl|гудморнинг/i,
+      why: 'Тазовый шарнир — stretch.',
+      how: 'RDL, таз назад.',
+      patternRu: 'румынская',
+    },
+    {
+      id: 'ham_knee',
+      labelRu: 'бицепс бедра — колено',
+      patternNeedles: /isolation_legs_ham|сгибан.*ног|leg.?curl/i,
+      why: 'Сгибание колена — пик.',
+      how: 'Сгибания лёжа/сидя.',
+      patternRu: 'сгибание',
+    },
   ],
   glutes: [
-    { id: 'glutes_max', labelRu: 'ягодицы — большая', patternNeedles: /glute_squat|мост|hip.?thrust/i, why: 'Большая — разгибание.', how: 'Мост, пауза 2с.', patternRu: 'мост' },
-    { id: 'glutes_med', labelRu: 'ягодицы — средняя', patternNeedles: /abduction|отведен.*бедр|kick/i, why: 'Средняя — стабилизация.', how: 'Отведение.', patternRu: 'отведение' },
+    {
+      id: 'glutes_max',
+      labelRu: 'ягодицы — большая',
+      patternNeedles: /glute_squat|мост|hip.?thrust/i,
+      why: 'Большая — разгибание.',
+      how: 'Мост, пауза 2с.',
+      patternRu: 'мост',
+    },
+    {
+      id: 'glutes_med',
+      labelRu: 'ягодицы — средняя',
+      patternNeedles: /abduction|отведен.*бедр|kick/i,
+      why: 'Средняя — стабилизация.',
+      how: 'Отведение.',
+      patternRu: 'отведение',
+    },
   ],
   biceps: [
-    { id: 'biceps_long', labelRu: 'бицепс — длинная', patternNeedles: /biceps_lengthened|incline.*curl|наклон.*скам/i, why: 'Длинная — растянутая.', how: 'Наклонная 30°, супинация.', patternRu: 'наклонная' },
-    { id: 'biceps_short', labelRu: 'бицепс — короткая', patternNeedles: /biceps_shortened|preacher|скотт|спайдер/i, why: 'Короткая — пик.', how: 'Скотт, без читинга.', patternRu: 'скотт' },
-    { id: 'biceps_brachialis', labelRu: 'брахиалис', patternNeedles: /biceps_hammer|hammer|молот/i, why: 'Брахиалис — толщина руки.', how: 'Молотки нейтрально.', patternRu: 'молотки' },
+    {
+      id: 'biceps_long',
+      labelRu: 'бицепс — длинная',
+      patternNeedles: /biceps_lengthened|incline.*curl|наклон.*скам/i,
+      why: 'Длинная — растянутая.',
+      how: 'Наклонная 30°, супинация.',
+      patternRu: 'наклонная',
+    },
+    {
+      id: 'biceps_short',
+      labelRu: 'бицепс — короткая',
+      patternNeedles: /biceps_shortened|preacher|скотт|спайдер/i,
+      why: 'Короткая — пик.',
+      how: 'Скотт, без читинга.',
+      patternRu: 'скотт',
+    },
+    {
+      id: 'biceps_brachialis',
+      labelRu: 'брахиалис',
+      patternNeedles: /biceps_hammer|hammer|молот/i,
+      why: 'Брахиалис — толщина руки.',
+      how: 'Молотки нейтрально.',
+      patternRu: 'молотки',
+    },
   ],
   triceps: [
-    { id: 'triceps_long', labelRu: 'трицепс — длинная', patternNeedles: /triceps_overhead|overhead|француз/i, why: 'Длинная — overhead.', how: 'Француз за голову.', patternRu: 'overhead' },
-    { id: 'triceps_push', labelRu: 'трицепс — латеральная', patternNeedles: /triceps_pushdown|pushdown|разгибан.*блок/i, why: 'Латеральная — пик.', how: 'Блок, локти прижаты.', patternRu: 'блок' },
+    {
+      id: 'triceps_long',
+      labelRu: 'трицепс — длинная',
+      patternNeedles: /triceps_overhead|overhead|француз/i,
+      why: 'Длинная — overhead.',
+      how: 'Француз за голову.',
+      patternRu: 'overhead',
+    },
+    {
+      id: 'triceps_push',
+      labelRu: 'трицепс — латеральная',
+      patternNeedles: /triceps_pushdown|pushdown|разгибан.*блок/i,
+      why: 'Латеральная — пик.',
+      how: 'Блок, локти прижаты.',
+      patternRu: 'блок',
+    },
   ],
   calves: [
-    { id: 'calves_gastro', labelRu: 'икры — икроножная', patternNeedles: /isolation_calves|подъём.*носк.*стоя|standing/i, why: 'Икроножная — прямое колено.', how: 'Стоя, пауза 2с.', patternRu: 'стоя' },
-    { id: 'calves_soleus', labelRu: 'икры — камбаловидная', patternNeedles: /seated|сидя/i, why: 'Камбаловидная — согнуто.', how: 'Сидя, колено 90°.', patternRu: 'сидя' },
+    {
+      id: 'calves_gastro',
+      labelRu: 'икры — икроножная',
+      patternNeedles: /isolation_calves|подъём.*носк.*стоя|standing/i,
+      why: 'Икроножная — прямое колено.',
+      how: 'Стоя, пауза 2с.',
+      patternRu: 'стоя',
+    },
+    {
+      id: 'calves_soleus',
+      labelRu: 'икры — камбаловидная',
+      patternNeedles: /seated|сидя/i,
+      why: 'Камбаловидная — согнуто.',
+      how: 'Сидя, колено 90°.',
+      patternRu: 'сидя',
+    },
   ],
-  traps: [{ id: 'traps', labelRu: 'трапеции', patternNeedles: /shrug|шраг/i, why: 'Трапеции.', how: 'Шраги.', patternRu: 'шраги' }],
-  forearms: [{ id: 'forearms', labelRu: 'предплечья', patternNeedles: /forearm|запяст/i, why: 'Хват.', how: 'Сгибания запястий.', patternRu: 'запястья' }],
-  abs: [{ id: 'abs', labelRu: 'пресс', patternNeedles: /crunch|скручиван/i, why: 'Пресс.', how: 'Скручивания.', patternRu: 'скручивания' }],
+  traps: [
+    {
+      id: 'traps',
+      labelRu: 'трапеции',
+      patternNeedles: /shrug|шраг/i,
+      why: 'Трапеции.',
+      how: 'Шраги.',
+      patternRu: 'шраги',
+    },
+  ],
+  forearms: [
+    {
+      id: 'forearms',
+      labelRu: 'предплечья',
+      patternNeedles: /forearm|запяст/i,
+      why: 'Хват.',
+      how: 'Сгибания запястий.',
+      patternRu: 'запястья',
+    },
+  ],
+  abs: [
+    {
+      id: 'abs',
+      labelRu: 'пресс',
+      patternNeedles: /crunch|скручиван/i,
+      why: 'Пресс.',
+      how: 'Скручивания.',
+      patternRu: 'скручивания',
+    },
+  ],
 };
 
-function resolveSubgroup(muscle: string, pattern: string, name: string, backSubgroup?: string, armSubgroup?: string): string {
+function resolveSubgroup(
+  muscle: string,
+  pattern: string,
+  name: string,
+  backSubgroup?: string,
+  armSubgroup?: string,
+): string {
   const lowerName = (name || '').toLowerCase();
   const pat = (pattern || '').toLowerCase();
   if (muscle === 'back' && backSubgroup) return backSubgroup;
@@ -113,7 +337,8 @@ function resolveSubgroup(muscle: string, pattern: string, name: string, backSubg
   }
   if (['quads', 'hamstrings', 'glutes', 'calves'].includes(muscle)) {
     if (muscle === 'quads') {
-      if (/разгибан.*ног|leg.?extension|sissy/i.test(lowerName) || pat.includes('isolation_legs_quad')) return 'quads_iso';
+      if (/разгибан.*ног|leg.?extension|sissy/i.test(lowerName) || pat.includes('isolation_legs_quad'))
+        return 'quads_iso';
       return 'quads_compound';
     }
     if (muscle === 'hamstrings') {
@@ -138,17 +363,28 @@ function resolveSubgroup(muscle: string, pattern: string, name: string, backSubg
   return defs[0]?.id || 'other';
 }
 
-function subgroupExplanation(muscle: string, subId: string): { why: string; how: string; patternRu: string; labelRu: string } | undefined {
-  const def = (SUBGROUP_MAP[muscle] || []).find(d => d.id === subId);
+function subgroupExplanation(
+  muscle: string,
+  subId: string,
+): { why: string; how: string; patternRu: string; labelRu: string } | undefined {
+  const def = (SUBGROUP_MAP[muscle] || []).find((d) => d.id === subId);
   if (def) return { why: def.why, how: def.how, patternRu: def.patternRu, labelRu: def.labelRu };
-  if (subId === 'other') return { why: 'Смешанный паттерн.', how: 'Проверьте паттерн.', patternRu: 'прочее', labelRu: 'прочее' };
+  if (subId === 'other')
+    return { why: 'Смешанный паттерн.', how: 'Проверьте паттерн.', patternRu: 'прочее', labelRu: 'прочее' };
   return undefined;
 }
 
 function getPatternForExercise(ex: any): string {
   if ((ex as any).movementPattern) return (ex as any).movementPattern;
   // BBPlan хранит muscle, не group — передаём group=muscle и type=exerciseType
-  return derivePattern({ name: ex.name, group: ex.muscle, type: (ex as any).exerciseType || (ex as any).type, targetMuscle: ex.muscle } as any) || 'other';
+  return (
+    derivePattern({
+      name: ex.name,
+      group: ex.muscle,
+      type: (ex as any).exerciseType || (ex as any).type,
+      targetMuscle: ex.muscle,
+    } as any) || 'other'
+  );
 }
 
 /** Русские подписи паттернов движения (derivePattern / movementPattern → RU). */
@@ -217,11 +453,31 @@ export function bbExerciseExplanation(ex: any): { subgroup: string; pattern: str
   const known = !!SUBGROUP_MAP[muscle];
   const subId = resolveSubgroup(muscle, pattern, ex?.name || '', (ex as any)?.backSubgroup, (ex as any)?.armSubgroup);
   const expl = known ? subgroupExplanation(muscle, subId) : undefined;
+  // D-02 (2026-12-21): 100% честное покрытие «почему/как» — при отсутствии
+  // подгруппового объяснения берём производный комментарий каталога + технику.
+  let why = expl?.why || '';
+  let how = expl?.how || '';
+  if (!why || !how) {
+    try {
+      const cat: any = EXERCISE_CATALOG.find(
+        (e: any) => e.name === ex?.name || e.id === ex?.id || e.id === ex?.exerciseName,
+      );
+      const cmt = exerciseCatalogComment(cat || ex);
+      if (!why) why = cmt;
+      if (!how) {
+        const tech = String(cat?.technique || ex?.technique || '').trim();
+        how = tech ? `Техника: ${tech}` : 'Техника: нет данных (используйте инструкцию/подсказки тренера).';
+      }
+    } catch {
+      if (!why) why = 'нет данных: пояснение недоступно.';
+      if (!how) how = 'нет данных: техника недоступна.';
+    }
+  }
   return {
-    subgroup: known ? (expl?.labelRu || '') : '',
+    subgroup: known ? expl?.labelRu || '' : '',
     pattern: patternRu(pattern),
-    why: expl?.why || '',
-    how: expl?.how || '',
+    why,
+    how,
   };
 }
 
@@ -238,7 +494,19 @@ export function buildBBExpandedSummary(plan: BBPlan): BBExpandedSummary {
         const isWarmup = !!(ex as any).warmupActivator;
         const muscle = ex.muscle;
         if (!muscle) continue;
-        if (!byMuscle[muscle]) byMuscle[muscle] = { muscle, sessionsPerWeek: 0, workingSets: 0, warmupSets: 0, directSets: 0, indirectSets: 0, byPattern: {}, bySession: [], byExercise: {}, subGroups: {} };
+        if (!byMuscle[muscle])
+          byMuscle[muscle] = {
+            muscle,
+            sessionsPerWeek: 0,
+            workingSets: 0,
+            warmupSets: 0,
+            directSets: 0,
+            indirectSets: 0,
+            byPattern: {},
+            bySession: [],
+            byExercise: {},
+            subGroups: {},
+          };
         const m = byMuscle[muscle];
         if (isWarmup) {
           m.warmupSets += ex.sets || 0;
@@ -260,7 +528,10 @@ export function buildBBExpandedSummary(plan: BBPlan): BBExpandedSummary {
         sg.workingSets += ex.sets || 0;
         sg.byPattern[pattern] = (sg.byPattern[pattern] || 0) + (ex.sets || 0);
         sg.byExercise[exName] = (sg.byExercise[exName] || 0) + (ex.sets || 0);
-        if (!seenMuscles.has(muscle)) { seenMuscles.add(muscle); m.sessionsPerWeek += 1; }
+        if (!seenMuscles.has(muscle)) {
+          seenMuscles.add(muscle);
+          m.sessionsPerWeek += 1;
+        }
       }
     }
   }
@@ -287,7 +558,18 @@ export function buildBBExpandedSummary(plan: BBPlan): BBExpandedSummary {
   }
   for (const m of new Set([...Object.keys(canonDirect), ...Object.keys(byMuscle)])) {
     if (!byMuscle[m]) {
-      byMuscle[m] = { muscle: m, sessionsPerWeek: 0, workingSets: 0, warmupSets: 0, directSets: 0, indirectSets: 0, byPattern: {}, bySession: [], byExercise: {}, subGroups: {} };
+      byMuscle[m] = {
+        muscle: m,
+        sessionsPerWeek: 0,
+        workingSets: 0,
+        warmupSets: 0,
+        directSets: 0,
+        indirectSets: 0,
+        byPattern: {},
+        bySession: [],
+        byExercise: {},
+        subGroups: {},
+      };
     }
     byMuscle[m].directSets = canonDirect[m] || 0;
     byMuscle[m].indirectSets = canonIndirect[m] || 0;
@@ -299,7 +581,7 @@ export function buildBBExpandedSummary(plan: BBPlan): BBExpandedSummary {
     m.warmupSets = Math.round(m.warmupSets / weeksCount);
     m.directSets = Math.round(m.directSets / weeksCount);
     m.indirectSets = Math.round(m.indirectSets / weeksCount);
-    m.sessionsPerWeek = Math.round(m.sessionsPerWeek / weeksCount * 10) / 10;
+    m.sessionsPerWeek = Math.round((m.sessionsPerWeek / weeksCount) * 10) / 10;
     for (const k of Object.keys(m.byPattern)) m.byPattern[k] = Math.round(m.byPattern[k] / weeksCount);
     for (const k of Object.keys(m.byExercise)) m.byExercise[k] = Math.round(m.byExercise[k] / weeksCount);
     if (m.subGroups) {
@@ -315,7 +597,12 @@ export function buildBBExpandedSummary(plan: BBPlan): BBExpandedSummary {
       if (!m.subGroups) m.subGroups = {};
       for (const d of defs) {
         if (!m.subGroups[d.id]) {
-          m.subGroups[d.id] = { workingSets: 0, byPattern: {}, byExercise: {}, explanation: { why: d.why, how: d.how, patternRu: d.patternRu, labelRu: d.labelRu } as any };
+          m.subGroups[d.id] = {
+            workingSets: 0,
+            byPattern: {},
+            byExercise: {},
+            explanation: { why: d.why, how: d.how, patternRu: d.patternRu, labelRu: d.labelRu } as any,
+          };
         }
       }
     }
@@ -352,18 +639,26 @@ export function formatBBExpandedSummary(plan: BBPlan): string {
   // родительного единственного, для целых — обычное согласование.
   const freqLabel = (n: number) => (Number.isInteger(n) ? ruCount(n, RU_TRAININGS) : `${n} тренировки`);
   for (const [muscle, m] of Object.entries(s.byMuscle)) {
-    lines.push(`${MUSCLE_LABEL_RU[muscle] || muscle} — ${freqLabel(m.sessionsPerWeek)}/нед, ${m.workingSets} рабочих ${ruForm(m.workingSets, RU_SETS)}, ${m.warmupSets} разминочных ${ruForm(m.warmupSets, RU_SETS)}`);
+    lines.push(
+      `${MUSCLE_LABEL_RU[muscle] || muscle} — ${freqLabel(m.sessionsPerWeek)}/нед, ${m.workingSets} рабочих ${ruForm(m.workingSets, RU_SETS)}, ${m.warmupSets} разминочных ${ruForm(m.warmupSets, RU_SETS)}`,
+    );
     for (const sess of m.bySession) {
-      lines.push(`  День ${sess.day}: ${sess.working} ${ruForm(sess.working, RU_APPROACHES)} рабочих, ${sess.warmup} разминочных`);
+      lines.push(
+        `  День ${sess.day}: ${sess.working} ${ruForm(sess.working, RU_APPROACHES)} рабочих, ${sess.warmup} разминочных`,
+      );
     }
-    const patterns = Object.entries(m.byPattern).map(([p, v]) => `${patternRu(p)}: ${v}`).join(', ');
+    const patterns = Object.entries(m.byPattern)
+      .map(([p, v]) => `${patternRu(p)}: ${v}`)
+      .join(', ');
     if (patterns) lines.push(`  Паттерны: ${patterns}`);
     lines.push(`  Прямая нагрузка: ${m.directSets}, косвенная: ${Math.round(m.indirectSets)}`);
     if (m.subGroups && Object.keys(m.subGroups).length) {
       for (const [subId, sg] of Object.entries(m.subGroups)) {
         const expl = (sg as any).explanation;
         lines.push(`  └ ${expl?.labelRu || subId}: ${ruCount(sg.workingSets, RU_SETS)}`);
-        const subPat = Object.entries(sg.byPattern).map(([p, v]) => `${patternRu(p)}: ${v}`).join(', ');
+        const subPat = Object.entries(sg.byPattern)
+          .map(([p, v]) => `${patternRu(p)}: ${v}`)
+          .join(', ');
         if (subPat) lines.push(`     Паттерн: ${subPat}`);
         if (expl?.why) lines.push(`     Чем хорошо: ${expl.why}`);
         if (expl?.how) lines.push(`     Как работает: ${expl.how}`);
