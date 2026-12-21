@@ -52,11 +52,13 @@ import {
 } from '../../../engines/strength-sport/strength-sport-supersets.engine';
 import { platesFor, platesLabel } from '../../../engines/strength-sport/strength-sport-plates.engine';
 import { warmupRampFor } from '../../../engines/strength-sport/strength-sport-warmup';
+import { explainExercise, explainSet } from '../../../engines/strength-sport/strength-sport-plan-explanations.engine';
 import {
   ACCENT,
   ACCENT_BORDER,
   ACCENT_STRONG,
   Badge,
+  SsIcon,
   BTN_SMALL,
   ChipToggle,
   COL,
@@ -225,6 +227,8 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
   const [saveError, setSaveError] = React.useState(false);
   /** Статус подстановки прошлых значений (только черновики; в журнал пишется лишь по «Сделано/Промах»). */
   const [historyStatus, setHistoryStatus] = React.useState<string | null>(null);
+  /** W5A: локальное раскрытие inline-«Почему?» у упражнения (ключ week:day:exIdx:exId). */
+  const [whyOpen, setWhyOpen] = React.useState<Record<string, boolean>>({});
   /** Заметки упражнений (черновики полей; ключ week:day:exIdx:exId). Сбрасываются при смене плана/сессии. */
   const [exerciseNoteEdits, setExerciseNoteEdits] = React.useState<Record<string, string>>({});
   /** Карта заметок сессий he_ss_session_notes_v1 (planId|date|week|day → текст) и честная ошибка записи. */
@@ -315,6 +319,7 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
     setUndoMsg(null);
     setUndoError(null);
     setHistoryStatus(null);
+    setWhyOpen({});
     setExerciseNoteEdits({});
     setSessionNoteError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -997,6 +1002,11 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                   </div>
                 </div>
 
+                <div data-ss="runner-ped-note" style={{ ...HINT_SM, fontSize: 12.5, color: TEXT_3, lineHeight: 1.5 }}>
+                  ПЭД-контекст: объём не меняется (mrvMult = 1.00); дозы не назначаются. Симптомы-предупреждения — в
+                  карточке ПЭД на шаге «Качество»/«План».
+                </div>
+
                 <div data-ss="session-actions" style={{ ...ROW, gap: 6 }}>
                   <button
                     type="button"
@@ -1273,6 +1283,9 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                     );
                     const exNoteKey = exerciseNoteKey(exIdx, ex.id);
                     const exNoteValue = exerciseNoteValue(ex, exIdx);
+                    const whyKey = `${effWeek}:${effDay}:${exIdx}:${ex.id}`;
+                    const whyBodyId = `runner-why-body-${effWeek}-${effDay}-${exIdx}`;
+                    const whyOpenHere = whyOpen[whyKey] === true;
                     return (
                       <div
                         key={`${ex.id}:${exIdx}`}
@@ -1366,8 +1379,86 @@ export const StrengthSessionRunner: React.FC<StrengthSessionRunnerProps> = ({
                                 ↺ Перезаписать из прошлого
                               </button>
                             )}
+                            <button
+                              type="button"
+                              data-ss="runner-why"
+                              aria-expanded={whyOpenHere}
+                              aria-controls={whyBodyId}
+                              aria-label={`Почему: ${ex.name}`}
+                              onClick={() => setWhyOpen((p) => ({ ...p, [whyKey]: !p[whyKey] }))}
+                              style={{
+                                ...BTN_SMALL,
+                                minHeight: 44,
+                                padding: '8px 10px',
+                                fontSize: 12,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                              }}
+                            >
+                              <SsIcon name="info" size={15} /> Почему?
+                            </button>
                           </div>
                         </div>
+                        {whyOpenHere &&
+                          (() => {
+                            const exNode = explainExercise(plan, effWeek, effDay, exIdx, plan.inputSnapshot);
+                            const setNode =
+                              sets.length > 0 ? explainSet(plan, effWeek, effDay, exIdx, 0, plan.inputSnapshot) : null;
+                            const whySources = Array.isArray(exNode.source) ? exNode.source.slice(0, 2).join('; ') : '';
+                            return (
+                              <div
+                                id={whyBodyId}
+                                data-ss="runner-why-body"
+                                style={{
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: 4,
+                                  padding: '8px 10px',
+                                  borderRadius: RADIUS_SM,
+                                  background: 'rgba(255,255,255,0.04)',
+                                  border: `0.5px solid ${SEPARATOR}`,
+                                  fontSize: 12.5,
+                                  color: TEXT_1,
+                                  lineHeight: 1.45,
+                                  overflowWrap: 'anywhere',
+                                }}
+                              >
+                                <div style={{ fontWeight: 700 }}>{exNode.title}</div>
+                                <div data-ss="runner-why-summary">{exNode.summary}</div>
+                                {exNode.details.slice(0, 3).map((d, i) => (
+                                  <div key={i} data-ss="runner-why-detail" style={{ color: TEXT_3 }}>
+                                    {d}
+                                  </div>
+                                ))}
+                                {setNode && (
+                                  <div
+                                    data-ss="runner-why-set"
+                                    style={{
+                                      borderTop: `0.5px solid ${SEPARATOR}`,
+                                      paddingTop: 4,
+                                      display: 'flex',
+                                      flexDirection: 'column',
+                                      gap: 2,
+                                    }}
+                                  >
+                                    <div style={{ fontWeight: 700 }}>Следующий вес / L4</div>
+                                    <div>{setNode.summary}</div>
+                                    {setNode.handEdited && (
+                                      <div style={{ color: 'var(--ss-warn)', fontWeight: 700 }}>изменено вручную</div>
+                                    )}
+                                    {setNode.dataGaps && setNode.dataGaps.length > 0 && (
+                                      <div style={{ color: 'var(--ss-warn)' }}>Пробел: {setNode.dataGaps[0]}</div>
+                                    )}
+                                  </div>
+                                )}
+                                <div data-ss="runner-why-source" style={{ color: TEXT_3 }}>
+                                  Источник: {whySources || 'источник не указан'}
+                                  {exNode.evidence?.level ? ` · уровень: ${exNode.evidence.level}` : ''}
+                                </div>
+                              </div>
+                            );
+                          })()}
                         {isDupExerciseId && (
                           <div data-ss="runner-dup-warning" style={{ ...HINT_SM, lineHeight: 1.45 }}>
                             ID упражнения «{ex.id}» повторяется в сессии — у каждой карточки свой слот журнала и своя

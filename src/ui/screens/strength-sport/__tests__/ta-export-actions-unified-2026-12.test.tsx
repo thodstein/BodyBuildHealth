@@ -336,7 +336,10 @@ describe('StrengthExportActions: 7 кнопок и статусы', () => {
     share.copyOrShareText.mockResolvedValueOnce('copied');
     fireEvent.click(container.querySelector('[data-ss="export-digest"]')!);
     await waitFor(() => expect(share.copyOrShareText).toHaveBeenCalledTimes(2));
-    expect(String(share.copyOrShareText.mock.calls[1][0])).toContain('Стронг+ТА');
+    const digestCopied = String(share.copyOrShareText.mock.calls[1][0]);
+    expect(digestCopied).toContain('Стронг+ТА');
+    // W5C: скопированный дайджест несёт provenance (как buildStrengthDigestWithHash/Telegram).
+    expect(digestCopied).toContain('Происхождение:');
     await waitFor(() => expect(statusText()).toContain('Скопировано'));
 
     share.copyOrShareText.mockResolvedValueOnce('failed');

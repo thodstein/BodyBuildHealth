@@ -31,6 +31,7 @@ import { basePmFallbackKey, SS_EX_META } from './strength-sport-pool.engine';
 import { isBodyweightExerciseSS } from './strength-sport-load-model';
 import { legacyWorkSets } from './strength-sport-storage';
 import { plannedTonnageForExerciseSS } from './strength-sport-aggregates';
+import { isPlanSourceShape } from './strength-sport-plan-source.engine';
 
 export const PLAN_IO_FORMAT = 'bbh-ss-plan';
 export const PLAN_IO_VERSION = 1;
@@ -507,6 +508,10 @@ function migrateImportedPlan(plan: any, added: Set<string>): void {
     plan.validation = { ok: true, warnings: [], errors: [] };
     added.add('validation');
   }
+  // Волна 2A (P2-8): buildWarningsStale — только boolean; битое значение отбрасываем.
+  if (plan.buildWarningsStale !== undefined && typeof plan.buildWarningsStale !== 'boolean') {
+    delete plan.buildWarningsStale;
+  }
   const weekCount = Array.isArray(plan.weeksData) ? plan.weeksData.length : 0;
   if (typeof plan.weeks !== 'number' || !Number.isFinite(plan.weeks) || plan.weeks !== weekCount) {
     plan.weeks = weekCount;
@@ -598,6 +603,13 @@ export function importPlanJson(raw: string): PlanImportResult {
     const added = new Set<string>();
     const structError = validateImportedPlanStructure(plan, added);
     if (structError) return { ok: false, error: `Некорректная структура плана: ${structError}.` };
+    // Волна 2A: source сохраняется, только если форма валидна (isPlanSourceShape);
+    // legacy без source → undefined, невалидный source отбрасывается с предупреждением.
+    let droppedInvalidSource = false;
+    if (plan.source !== undefined && !isPlanSourceShape(plan.source)) {
+      delete plan.source;
+      droppedInvalidSource = true;
+    }
     const normalized: StrengthSportPlan =
       data.unit === 'lb' ? convertPlanWeights(plan as StrengthSportPlan, 'kg') : (plan as StrengthSportPlan);
     migrateImportedPlan(normalized, added);
@@ -606,6 +618,9 @@ export function importPlanJson(raw: string): PlanImportResult {
     else delete normalized.usedPlaceholderWorkMax;
     const warnings: string[] = [];
     if (added.size) warnings.push(`Добавлены отсутствующие поля: ${Array.from(added).join(', ')}`);
+    if (droppedInvalidSource) {
+      warnings.push('Поле source отброшено: некорректная форма происхождения плана');
+    }
     return { ok: true, plan: normalized, warnings };
   } catch (e) {
     return {

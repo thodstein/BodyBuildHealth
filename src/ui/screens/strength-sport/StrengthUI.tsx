@@ -98,7 +98,7 @@ export const HINT: React.CSSProperties = {
   fontFamily: SF,
   fontWeight: 400,
 };
-export const HINT_SM: React.CSSProperties = { fontSize: 11, color: TEXT_3, lineHeight: 1.4, fontFamily: SF };
+export const HINT_SM: React.CSSProperties = { fontSize: 12, color: TEXT_3, lineHeight: 1.4, fontFamily: SF };
 export const BTN: React.CSSProperties = {
   padding: '14px 20px',
   borderRadius: RADIUS_MD,
@@ -287,13 +287,13 @@ export const SectionCard: React.FC<{
           {title}
         </div>
         {(!collapsible || open) && subtitle && (
-          <div style={{ fontSize: 10.5, color: '#fff', lineHeight: 1.45, marginTop: 2 }}>{subtitle}</div>
+          <div style={{ fontSize: 12.5, color: '#fff', lineHeight: 1.45, marginTop: 2 }}>{subtitle}</div>
         )}
         {collapsible && !open && summary != null && (
           <div
             className="ss-sec-sum"
             style={{
-              fontSize: 10.5,
+              fontSize: 12.5,
               color: '#fff',
               marginTop: 2,
               lineHeight: 1.45,
@@ -310,7 +310,7 @@ export const SectionCard: React.FC<{
           <div
             className="ss-sec-sum"
             style={{
-              fontSize: 10.5,
+              fontSize: 12.5,
               color: '#fff',
               marginTop: 2,
               lineHeight: 1.45,
@@ -383,7 +383,7 @@ export const SectionCard: React.FC<{
         head
       )}
       {hideDupTitle && subtitle ? (
-        <div style={{ fontSize: 10.5, color: '#fff', lineHeight: 1.45, marginTop: hasHead ? 6 : 0, marginBottom: 8 }}>
+        <div style={{ fontSize: 12.5, color: '#fff', lineHeight: 1.45, marginTop: hasHead ? 6 : 0, marginBottom: 8 }}>
           {subtitle}
         </div>
       ) : null}
@@ -391,7 +391,7 @@ export const SectionCard: React.FC<{
         <div
           className="ss-sec-sum"
           style={{
-            fontSize: 10.5,
+            fontSize: 12.5,
             color: '#fff',
             lineHeight: 1.45,
             marginTop: hasHead ? 6 : 0,
@@ -431,7 +431,7 @@ export const SectionCard: React.FC<{
                   border: '1px solid rgba(255,255,255,0.08)',
                   borderRadius: 10,
                   padding: '8px 10px',
-                  fontSize: 10.5,
+                  fontSize: 12.5,
                   lineHeight: 1.45,
                   marginTop: 8,
                 }}
@@ -1018,7 +1018,7 @@ const popCardBtn = (active: boolean, accent: string): React.CSSProperties => ({
 const DIALOG_FOCUSABLE_SEL = 'button:not([disabled]), input:not([disabled]), [tabindex="0"]';
 
 /** Focus-trap внутри диалога: Tab/Shift+Tab циклически ходят по фокусируемым элементам. */
-function trapDialogTab(e: React.KeyboardEvent<HTMLElement>) {
+export function trapDialogTab(e: React.KeyboardEvent<HTMLElement>) {
   if (e.key !== 'Tab') return;
   const root = e.currentTarget;
   const nodes = Array.from(root.querySelectorAll<HTMLElement>(DIALOG_FOCUSABLE_SEL)).filter(
@@ -1044,7 +1044,7 @@ function trapDialogTab(e: React.KeyboardEvent<HTMLElement>) {
  * a11y попапов SS (паритет с BB-Auto `useInlineDialogA11y`): Escape закрывает диалог,
  * фокус возвращается на элемент, открывший его. document — только внутри эффекта.
  */
-function useSsDialogA11y(
+export function useSsDialogA11y(
   open: boolean,
   onClose: () => void,
   opts?: { returnFocusRef?: React.RefObject<HTMLElement | null>; dialogRef?: React.RefObject<HTMLElement | null> },
@@ -1072,15 +1072,304 @@ function useSsDialogA11y(
 
 /** Компактная подсказка «почему так» под контролом (паритет с BB-Auto PopupSelect hint). */
 const popHintStyle: React.CSSProperties = {
-  fontSize: 10.5,
+  fontSize: 12.5,
   color: TEXT_3,
-  opacity: 0.72,
+  opacity: 0.86,
   lineHeight: 1.45,
   fontFamily: SF,
   fontWeight: 400,
   overflowWrap: 'anywhere',
   wordBreak: 'break-word',
   minWidth: 0,
+};
+
+export type SsIconName =
+  | 'info'
+  | 'shield'
+  | 'book'
+  | 'check'
+  | 'alert'
+  | 'lock'
+  | 'x'
+  | 'plus'
+  | 'chevron-down'
+  | 'chevron-up'
+  | 'clock'
+  | 'arrow-right'
+  | 'scale'
+  | 'search';
+
+/**
+ * SsIcon — простой inline-SVG набор (viewBox 24, stroke currentColor, без внешних зависимостей).
+ * Декоративен по умолчанию (aria-hidden); рядом с текстом или на кнопке с aria-label.
+ */
+export const SsIcon: React.FC<{
+  name: SsIconName;
+  size?: number;
+  style?: React.CSSProperties;
+  className?: string;
+}> = ({ name, size = 18, style, className }) => {
+  let glyph: React.ReactNode = null;
+  switch (name) {
+    case 'info':
+      glyph = (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5" />
+          <path d="M12 7.5v.01" />
+        </>
+      );
+      break;
+    case 'shield':
+      glyph = (
+        <>
+          <path d="M12 3l7 3v5.5c0 4.2-2.9 7.2-7 8.5-4.1-1.3-7-4.3-7-8.5V6z" />
+          <path d="M9 12l2 2 4-4" />
+        </>
+      );
+      break;
+    case 'book':
+      glyph = (
+        <>
+          <path d="M4 5.5c2.6-.9 5.2-.8 8 .7 2.8-1.5 5.4-1.6 8-.7v13c-2.6-.9-5.2-.8-8 .7-2.8-1.5-5.4-1.6-8-.7z" />
+          <path d="M12 6.2v13" />
+        </>
+      );
+      break;
+    case 'check':
+      glyph = <path d="M5 12.5l4.5 4.5L19 7.5" />;
+      break;
+    case 'alert':
+      glyph = (
+        <>
+          <path d="M12 4l9 16H3z" />
+          <path d="M12 10v4" />
+          <path d="M12 17v.01" />
+        </>
+      );
+      break;
+    case 'lock':
+      glyph = (
+        <>
+          <rect x="5" y="11" width="14" height="9" rx="2" />
+          <path d="M8 11V8a4 4 0 018 0v3" />
+        </>
+      );
+      break;
+    case 'x':
+      glyph = (
+        <>
+          <path d="M6 6l12 12" />
+          <path d="M18 6L6 18" />
+        </>
+      );
+      break;
+    case 'plus':
+      glyph = (
+        <>
+          <path d="M12 5v14" />
+          <path d="M5 12h14" />
+        </>
+      );
+      break;
+    case 'chevron-down':
+      glyph = <path d="M6 9l6 6 6-6" />;
+      break;
+    case 'chevron-up':
+      glyph = <path d="M6 15l6-6 6 6" />;
+      break;
+    case 'clock':
+      glyph = (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3.5 2" />
+        </>
+      );
+      break;
+    case 'arrow-right':
+      glyph = (
+        <>
+          <path d="M4 12h16" />
+          <path d="M14 6l6 6-6 6" />
+        </>
+      );
+      break;
+    case 'scale':
+      glyph = (
+        <>
+          <path d="M12 3v18" />
+          <path d="M5 7h14" />
+          <path d="M7 7l-3 7h6z" />
+          <path d="M17 7l-3 7h6z" />
+        </>
+      );
+      break;
+    case 'search':
+      glyph = (
+        <>
+          <circle cx="11" cy="11" r="7" />
+          <path d="M16 16l5 5" />
+        </>
+      );
+      break;
+    default:
+      glyph = null;
+  }
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      className={className}
+      data-ss-icon={name}
+      aria-hidden="true"
+      focusable="false"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ display: 'inline-block', flexShrink: 0, verticalAlign: 'middle', ...style }}
+    >
+      {glyph}
+    </svg>
+  );
+};
+
+/**
+ * SsWhySheet — переиспользуемый лист/диалог «Почему?» (паритет с StrengthPopupSelect):
+ * role=dialog + aria-modal, focus-trap (trapDialogTab), Escape и возврат фокуса на триггер
+ * (useSsDialogA11y), кнопка «Закрыть» ≥44px, внутренний скролл на 390.
+ */
+export const SsWhySheet: React.FC<{
+  open: boolean;
+  title: string;
+  level?: string;
+  evidence?: string;
+  onClose: () => void;
+  children?: React.ReactNode;
+}> = ({ open, title, level, evidence, onClose, children }) => {
+  const dialogRef = React.useRef<HTMLDivElement>(null);
+  useSsDialogA11y(open, onClose, { dialogRef });
+  if (!open) return null;
+  return (
+    <div
+      className="ss-apk-backdrop"
+      data-ss="why-sheet-backdrop"
+      style={{ ...POP_OVERLAY, padding: 12, boxSizing: 'border-box' }}
+      onClick={onClose}
+      role="presentation"
+    >
+      <style>{SS_POP_ANIM}</style>
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="ss-apk-sheet"
+        data-ss="why-sheet"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={trapDialogTab}
+        style={{ ...POP_SHEET, width: '100%', maxWidth: 720, maxHeight: '86vh', outline: 'none' }}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <div style={{ height: 3, flexShrink: 0, background: 'var(--ss-wl)' }} />
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 8,
+            padding: '12px 16px 8px',
+            flexShrink: 0,
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 0 }}>
+            {level ? (
+              <div
+                data-ss="why-sheet-level"
+                style={{
+                  fontSize: 12,
+                  fontWeight: 700,
+                  letterSpacing: 0.06 * 12,
+                  textTransform: 'uppercase',
+                  color: 'var(--ss-wl)',
+                  lineHeight: 1.3,
+                  marginBottom: 2,
+                }}
+              >
+                {level}
+              </div>
+            ) : null}
+            <div
+              data-ss="why-sheet-title"
+              role="heading"
+              aria-level={2}
+              style={{
+                fontSize: 16,
+                fontWeight: 800,
+                color: TEXT_1,
+                lineHeight: 1.3,
+                overflowWrap: 'anywhere',
+                wordBreak: 'break-word',
+              }}
+            >
+              {title}
+            </div>
+            {evidence ? (
+              <div
+                data-ss="why-sheet-evidence"
+                style={{
+                  fontSize: 12.5,
+                  color: TEXT_2,
+                  opacity: 0.86,
+                  lineHeight: 1.45,
+                  marginTop: 4,
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                {evidence}
+              </div>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            data-ss="why-sheet-close"
+            aria-label="Закрыть"
+            onClick={onClose}
+            style={{
+              ...BTN_SMALL,
+              minHeight: 44,
+              minWidth: 44,
+              padding: '8px 12px',
+              fontSize: 12,
+              flexShrink: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            <SsIcon name="x" size={15} />
+            Закрыть
+          </button>
+        </div>
+        <div
+          data-ss="why-sheet-body"
+          style={{
+            padding: '0 16px 16px',
+            overflowY: 'auto',
+            maxHeight: 'calc(86vh - 96px)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
+          }}
+        >
+          {children}
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export const StrengthPopupSelect: React.FC<{

@@ -103,11 +103,13 @@ function assertFinite(weight: any, where: string) {
   expect(Number(weight), `${where}: weight negative`).toBeGreaterThanOrEqual(0);
 }
 
-describe('ТА-инварианты: все 32 цикла', () => {
+describe('ТА-инварианты: все 47 циклов', () => {
   for (const c of SS_CYCLES) {
     it(`${c.meta.id} (${c.meta.mode})`, () => {
       for (const cs of CASES) {
         if (cs.input.mode !== c.meta.mode && c.meta.mode !== 'hybrid') continue;
+        // TP-A-03: гейт уровня — новичку недоступны циклы без beginner в meta.level.
+        if (cs.input.level === 'beginner' && !c.meta.level.includes('beginner')) continue;
         let plan: any;
         try {
           plan = buildSSCyclePlan(

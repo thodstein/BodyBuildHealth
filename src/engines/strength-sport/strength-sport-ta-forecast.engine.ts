@@ -18,7 +18,7 @@ const BLOCK_RANGE: Record<string, [number, number]> = {
   beginner: [3, 10],
   intermediate: [2, 5],
   advanced: [0.5, 2.5],
-  enhanced: [1, 3],
+  enhanced: [0.5, 2.5],
 };
 
 const SOURCE =
@@ -49,20 +49,19 @@ export function progressExpectation(
 
 export function forecastPeak(
   wm: StrengthSportWorkMax,
-  input: { weeks: number; level: string; goal?: string; sex?: Sex; peds?: string[]; courseIntensity?: string },
+  input: { weeks: number; level: string; goal?: string; sex?: Sex },
 ): StrengthSportProgressForecast | null {
   const snatch0 = num(wm?.snatch);
   const cj0 = num(wm?.cleanJerk);
   if (!(snatch0 > 0) || !(cj0 > 0)) return null;
 
   const weeks = Math.max(1, Math.round(num(input.weeks) || 1));
+  // P0-1: ПЭД-контекст (peds/courseIntensity) не передаётся в прогноз — pmForWeek его не использует.
   const pInput = {
     weeks,
     level: input.level,
     goal: input.goal,
     sex: input.sex,
-    peds: input.peds,
-    courseIntensity: input.courseIntensity,
   } as StrengthSportInput;
 
   const projectedMax: StrengthSportWorkMax = {};

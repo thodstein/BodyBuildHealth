@@ -2,7 +2,7 @@
  * ss-wave16-technique-depth.test.ts — глубина карточки техники ТА/стронга:
  * biomech из EXERCISE_BIOMECHANICS_DB (BB-маппинг через EXERCISE_ID_MAP),
  * targetMuscle из TARGET_MUSCLE_DB (EXERCISE_TO_MUSCLE_KEY), opts restSeconds/tempo,
- * неизменность кэша/справочников и 99-id инварианты.
+ * неизменность кэша/справочников и 101-id инварианты.
  * Новых медчисел/PMID нет: значения копируются из существующих справочников репозитория.
  */
 import { describe, it, expect } from 'vitest';
@@ -15,6 +15,7 @@ import { getMappedBioId } from '../../../data/exercise-id-mapping';
 import { EXERCISE_TO_MUSCLE_KEY, TARGET_MUSCLE_DB, type TargetMuscleEntry } from '../../../data/target-muscle-db';
 import { SS_EX_META } from '../strength-sport-pool.engine';
 import { exerciseWhyIds } from '../strength-sport-exercise-why';
+import { SS_BIO_ALIAS, SS_TARGET_MUSCLE_ALIAS } from '../strength-sport-lab-map';
 import {
   getExerciseInstructions,
   isKnownInstructionId,
@@ -22,6 +23,8 @@ import {
 } from '../strength-sport-exercise-instructions.engine';
 
 function expectedBioId(id: string): string | null {
+  const alias = SS_BIO_ALIAS[id];
+  if (alias && hasExerciseBioEntry(alias)) return alias;
   const mapped = getMappedBioId(id);
   if (mapped && hasExerciseBioEntry(mapped)) return mapped;
   if (hasExerciseBioEntry(id)) return id;
@@ -34,6 +37,8 @@ function expectedBio(id: string): ExerciseBio | undefined {
 }
 
 function expectedTarget(id: string): TargetMuscleEntry | undefined {
+  const aliasKey = SS_TARGET_MUSCLE_ALIAS[id];
+  if (aliasKey && TARGET_MUSCLE_DB[aliasKey]) return TARGET_MUSCLE_DB[aliasKey];
   const key = EXERCISE_TO_MUSCLE_KEY[id];
   return key ? TARGET_MUSCLE_DB[key] : undefined;
 }
@@ -55,10 +60,10 @@ function expectedBiomechPayload(bio: ExerciseBio) {
 }
 
 describe('глубина карточки техники ТА/стронга (2026-12, волна 16)', () => {
-  it('каталог = 99 id (union SS_EX_META и exercise-why), не generic, базовые поля непустые', () => {
+  it('каталог = 101 id (union SS_EX_META и exercise-why), не generic, базовые поля непустые', () => {
     const ids = listInstructionIds();
     const unionIds = Array.from(new Set([...Object.keys(SS_EX_META), ...exerciseWhyIds()])).sort();
-    expect(ids.length).toBe(99);
+    expect(ids.length).toBe(101);
     expect(ids).toEqual(unionIds);
     for (const id of ids) {
       const instr = getExerciseInstructions(id);
@@ -91,7 +96,7 @@ describe('глубина карточки техники ТА/стронга (20
     }
   });
 
-  it('biomech/targetMuscle для всех 99 id точно совпадают со справочниками; нет записи → null', () => {
+  it('biomech/targetMuscle для всех 101 id точно совпадают со справочниками; нет записи → null', () => {
     const ids = listInstructionIds();
     const expectedBioIds = ids.filter((id) => expectedBioId(id) !== null);
     const expectedTargetIds = ids.filter((id) => expectedTarget(id) !== undefined);
@@ -131,12 +136,21 @@ describe('глубина карточки техники ТА/стронга (20
     expect(actualBioIds).toEqual(expectedBioIds);
     expect(actualTargetIds).toEqual(expectedTargetIds);
 
-    // id без записей в справочниках — честные null (без generic-выдумок)
-    for (const id of ['snatch', 'clean_and_jerk', 'yoke_walk', 'atlas_stone_load', 'log_press']) {
+    // id без записей в справочниках — честные null (без generic-выдумок):
+    // чистый рывок и его варианты (в справочнике нет записи рывка — не подменяем взятием)
+    for (const id of ['snatch', 'hang_snatch', 'power_snatch', 'muscle_snatch']) {
       const instr = getExerciseInstructions(id)!;
       expect(instr.biomech, `${id}.biomech`).toBeNull();
       expect(instr.targetMuscle, `${id}.targetMuscle`).toBeNull();
     }
+    // box_jump: плиометрической записи в EXERCISE_BIOMECHANICS_DB нет, но квадрицепс — есть
+    const boxJump = getExerciseInstructions('box_jump')!;
+    expect(boxJump.biomech).toBeNull();
+    expect(boxJump.targetMuscle?.group).toBe('legs');
+    // plate_pinch: биомеханика через SS-алиас (переноска), целевой мышцы хвата в TARGET_MUSCLE_DB нет
+    const platePinch = getExerciseInstructions('plate_pinch')!;
+    expect(platePinch.biomech).not.toBeNull();
+    expect(platePinch.targetMuscle).toBeNull();
   });
 
   it('репрезентативные id: ключевые значения из БД (back_squat, deadlift, bench_bar, ohp, front_squat, good_morning, hip_thrust)', () => {
@@ -152,8 +166,10 @@ describe('глубина карточки техники ТА/стронга (20
     expect(backSquat.biomech?.stabilizers).toEqual(['Разгибатели спины', 'Кор']);
     expect(backSquat.biomech?.romRequirements).toEqual({ knee: 90, hip: 90, ankle: 30 });
     expect(backSquat.biomech?.substitutions).toContain('front_squat');
-    // в EXERCISE_TO_MUSCLE_KEY нет записи для back_squat — честный null
-    expect(backSquat.targetMuscle).toBeNull();
+    // SS-алиас: в EXERCISE_TO_MUSCLE_KEY нет back_squat, но квадрицепс из TARGET_MUSCLE_DB есть
+    expect(backSquat.targetMuscle?.group).toBe('legs');
+    expect(backSquat.targetMuscle?.nameRu).toContain('Латеральная широкая мышца бедра');
+    expect(backSquat.targetMuscle?.mmc?.trim().length).toBeGreaterThan(0);
 
     const deadlift = getExerciseInstructions('deadlift')!;
     expect(deadlift.biomech?.difficulty).toBe(4);

@@ -9,18 +9,12 @@
  * синхронной работы (сетка недель × сессий × упражнений, аудит объёма/INOL,
  * прогноз пика). На главном потоке это «замороженный» UI на телефоне.
  *
- * ЧТО ЧИТАЕТСЯ ИЗ ХРАНИЛИЩА (факт: grep + перехват `getItem` на матрице
- * входов builder/ss-cycle-to-plan/derived/outside-load):
- *  • `buildStrengthSportPlan` читает ровно один ключ — `he_hrv_log`
- *    (HRV EWMA → readinessMult в recovery-множителе, см. builder ~строка 579);
- *  • чек-ины (`he_ss_checkin_v1`) и дневник UI читает ДО сборки и передаёт
- *    в input готовыми полями (`checkinScore`, `diaryTrend`, `hrvZone`),
- *    поэтому воркер их не читает;
- *  • `strength-sport-ss-cycle-to-plan`, `strength-sport-derived` и
- *    `outside-load` localStorage не читают вовсе.
- * В воркере `localStorage` нет, поэтому на время сборки подставляется шим со
- * снимком (иначе HRV-история молча выпала бы и план отличался от собранного
- * в основном потоке).
+ * Волна 2A (TP-B-12): сборка (`buildStrengthSportPlan` и `buildStrengthSportCyclePlan`)
+ * больше НЕ читает localStorage — HRV-история приходит снимком входа `hrvHistory`
+ * (чек-ины/дневник UI также передаёт готовыми полями `checkinScore`, `diaryTrend`,
+ * `hrvZone`). Поэтому worker = sync байт-в-байт без снимка хранилища.
+ * Снимок/шим и `SS_WORKER_STORAGE_KEYS` оставлены для обратной совместимости
+ * (внешние вызовы/старые тесты) и не влияют на результат сборки.
  */
 import { buildStrengthSportPlan } from './strength-sport-builder.engine';
 import type { StrengthSportInput, StrengthSportPlan } from './strength-sport.types';
@@ -33,9 +27,8 @@ export interface SSTaskResult {
 }
 
 /**
- * Ключи localStorage, которые читает сборка плана ТА/стронга.
- * Если движок начнёт читать новое хранилище — ключ обязан появиться здесь,
- * иначе план в воркере разойдётся с основным потоком (это держит ратчет-тест).
+ * Исторический список ключей localStorage, которые сборка читала до волны 2A
+ * (сейчас сборка storage-free; список оставлен для совместимости снапшота/ратчета).
  */
 export const SS_WORKER_STORAGE_KEYS: readonly string[] = ['he_hrv_log'];
 

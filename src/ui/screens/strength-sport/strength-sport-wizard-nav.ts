@@ -7,26 +7,133 @@
  * `he_ss_wizard_state_v1` (9 полей хука) и собранным планом.
  */
 import { isIsoDate, shiftIsoDate } from '../../../core/local-date';
+import type { StrengthSportWorkMode } from './strength-sport-params-schema';
+
+export type { StrengthSportWorkMode };
 
 export const SS_WIZARD_DRAFT_KEY = 'he_ss_wizard_draft_v1';
 
-export type SSStep = 'params' | 'athlete' | 'outside' | 'split' | 'plan' | 'quality' | 'export';
+/** Режимы глубины мастера: «Быстрый / Обычный / Про» — ось UI, не влияет на расчёты/контент плана. */
+export const SS_WORK_MODES: StrengthSportWorkMode[] = ['quick', 'normal', 'pro'];
 
-/** Порядок шагов мастера (1–7), совпадает с пилюлями навигации. */
-export const SS_STEPS: SSStep[] = ['params', 'athlete', 'outside', 'split', 'plan', 'quality', 'export'];
+export const SS_WORK_MODE_LABELS_RU: Record<StrengthSportWorkMode, string> = {
+  quick: 'Быстрый',
+  normal: 'Обычный',
+  pro: 'Про',
+};
+
+export const SS_WORK_MODE_NOTE_RU: Record<StrengthSportWorkMode, string> = {
+  quick:
+    'Быстрый: 3 шага (Старт → Сборка → План), обязательный мини-скрин безопасности; остальное — разумные значения по умолчанию.',
+  normal: 'Обычный: полный мастер с подсказками и рекомендуемыми значениями; продвинутое — по желанию.',
+  pro: 'Про: все параметры, инструменты, источники и доказательность; 8 шагов.',
+};
+
+export interface SSWorkModeOnboardingCard {
+  id: StrengthSportWorkMode;
+  title: string;
+  desc: string;
+}
+
+/** Карточки онбординга первого входа (неблокирующие, 3 режима). */
+export const SS_WORK_MODE_ONBOARDING: SSWorkModeOnboardingCard[] = [
+  {
+    id: 'quick',
+    title: 'Быстрый',
+    desc: '3 шага + мини-скрин безопасности; остальное — разумные значения по умолчанию.',
+  },
+  { id: 'normal', title: 'Обычный', desc: 'Полный мастер с подсказками и рекомендуемыми значениями.' },
+  { id: 'pro', title: 'Про', desc: 'Все параметры, инструменты, источники и доказательность.' },
+];
+/** Псевдоним имени из плана волны W4A. */
+export const SS_QUICK_WORK_MODE_ONBOARDING = SS_WORK_MODE_ONBOARDING;
+
+/** Нормализация режима: 'quick'|'normal'|'pro', алиас 'standard' → 'normal', мусор → 'normal'. */
+export function normalizeSsWorkMode(raw: unknown): StrengthSportWorkMode {
+  if (typeof raw === 'string') {
+    const s = raw.trim().toLowerCase();
+    if (s === 'quick') return 'quick';
+    if (s === 'pro') return 'pro';
+  }
+  return 'normal';
+}
+
+/** Валидное ли значение режима (включая алиас 'standard') — для онбординга/черновика. */
+export function isValidSsWorkMode(raw: unknown): boolean {
+  if (typeof raw !== 'string') return false;
+  const s = raw.trim().toLowerCase();
+  return s === 'quick' || s === 'normal' || s === 'pro' || s === 'standard';
+}
+
+export type SSStep = 'params' | 'athlete' | 'outside' | 'split' | 'plan' | 'quality' | 'export' | 'tools';
+
+/** Порядок шагов мастера: 7 базовых + «Инструменты» (режим Про). */
+export const SS_STEPS: SSStep[] = ['params', 'athlete', 'outside', 'split', 'plan', 'quality', 'export', 'tools'];
+
+const SS_STEP_GROUPS: SSStep[][] = [
+  ['params', 'athlete', 'outside', 'split'],
+  ['plan', 'quality'],
+  ['export', 'tools'],
+];
+
+/** Видимые шаги режима: quick — 3 (Старт/Сборка/План), normal — 7, pro — 8 (+ tools). */
+export function visibleStepsForWorkMode(workMode?: unknown): SSStep[] {
+  const mode = normalizeSsWorkMode(workMode);
+  if (mode === 'quick') return ['params', 'split', 'plan'];
+  if (mode === 'pro') return [...SS_STEPS];
+  return SS_STEPS.filter((s) => s !== 'tools');
+}
+
+/** Группы-разделители для PlannerStepNav (названия групп не рисуются). */
+export function stepGroupsForWorkMode(workMode?: unknown): SSStep[][] {
+  const visible = new Set(visibleStepsForWorkMode(workMode));
+  return SS_STEP_GROUPS.map((g) => g.filter((s) => visible.has(s))).filter((g) => g.length > 0);
+}
+
+const SS_STEP_LABELS_RU: Record<SSStep, string> = {
+  params: '1 Параметры',
+  athlete: '2 Атлет',
+  outside: '3 Вне зала',
+  split: '4 Сплит',
+  plan: '5 План',
+  quality: '6 Качество',
+  export: '📤 Экспорт',
+  tools: '🧰 Инструменты',
+};
+
+const SS_QUICK_STEP_LABELS_RU: Partial<Record<SSStep, string>> = {
+  params: 'Старт',
+  split: 'Сборка',
+  plan: 'План',
+};
+
+/** Подпись шага в ленте: в «Быстром» — Старт/Сборка/План, иначе прежние подписи. */
+export function quickStepLabel(step: SSStep, workMode?: unknown): string {
+  if (normalizeSsWorkMode(workMode) === 'quick' && SS_QUICK_STEP_LABELS_RU[step]) {
+    return SS_QUICK_STEP_LABELS_RU[step] as string;
+  }
+  return SS_STEP_LABELS_RU[step] || String(step);
+}
 
 /**
  * Валидный шаг для открытия после перезагрузки.
  * Мусор/неизвестное значение → `params` (стартовый шаг).
- * Без собранного плана шаги `plan`/`quality`/`export` пусты или залочены, поэтому
+ * Без собранного плана шаги `plan`/`quality`/`export`/`tools` пусты или залочены, поэтому
  * возвращаем `split` — ближайший рабочий шаг сборки (там кнопка «Собрать план»).
- * Если плана нет, а шаг — `params`/`athlete`/`outside`/`split`, оставляем его как есть.
+ * В «Быстром» скрытые шаги (`athlete`/`outside`/`quality`/`export`/`tools`) ведут на `split`;
+ * в «Обычном» скрытый `tools` — на `export` (или `split` без плана). Без `workMode` — `normal`.
  */
-export function resolveSsOpenStep(step: unknown, hasPlan: boolean): SSStep {
+export function resolveSsOpenStep(step: unknown, hasPlan: boolean, workMode?: unknown): SSStep {
   if (typeof step !== 'string' || !(SS_STEPS as string[]).includes(step)) return 'params';
   const s = step as SSStep;
-  if (!hasPlan && (s === 'plan' || s === 'quality' || s === 'export')) return 'split';
-  return s;
+  const mode = normalizeSsWorkMode(workMode);
+  let next: SSStep = s;
+  if (!visibleStepsForWorkMode(mode).includes(s)) {
+    if (mode === 'quick') next = 'split';
+    else if (s === 'tools') next = 'export';
+  }
+  if (!hasPlan && (next === 'plan' || next === 'quality' || next === 'export' || next === 'tools')) return 'split';
+  return next;
 }
 
 /**
@@ -146,7 +253,7 @@ export function ssDiaryCalendarWindow(
 
 // ─── «Готовность к сборке» (чек-лист до сборки плана) ───
 
-export type SSReadinessStatus = 'ok' | 'warn';
+export type SSReadinessStatus = 'ok' | 'warn' | 'info';
 export type SSReadinessAction = 'params' | 'athlete';
 /** Честные autofix-действия готовности: только сброс выбранного цикла/даты пика (без выдуманных ПМ/контеста). */
 export type SSSReadinessFixId = 'clear_cycle' | 'clear_competition_date';
@@ -157,7 +264,7 @@ export interface SSReadinessFix {
 }
 
 export interface SSReadinessCheck {
-  id: 'workmax' | 'cycle' | 'dates' | 'contest';
+  id: 'workmax' | 'cycle' | 'dates' | 'contest' | 'safety' | 'ped' | 'lab';
   status: SSReadinessStatus;
   text: string;
   action?: SSReadinessAction;
@@ -194,6 +301,15 @@ export function applySSReadinessFix(input: SSReadinessInput, fixId: SSSReadiness
 
 export type SSUserWorkMaxKeys = readonly string[] | Readonly<Record<string, boolean>>;
 
+/** Снимок проверки боли/флагов для готовности (совпадает с readinessSafety входа). */
+export interface SSReadinessSafetySnapshot {
+  checked?: boolean;
+  stop?: boolean;
+  caution?: boolean;
+  redFlags?: boolean;
+  note?: string;
+}
+
 export interface SSReadinessInput {
   mode: 'weightlifting' | 'strongman' | 'hybrid';
   workMax?: Readonly<Record<string, number | null | undefined>> | null;
@@ -211,6 +327,38 @@ export interface SSReadinessInput {
   startDate?: string | null;
   competitionDate?: string | null;
   hasContest?: boolean;
+  /**
+   * TP-B-09: опциональный снимок проверки боли/флагов. Если не передан — пункт
+   * не добавляется (обратная совместимость прежних 4 проверок).
+   */
+  safety?: SSReadinessSafetySnapshot | null;
+  /** TP-B-09: число веществ профиля ПЭД (инфо-пункт: объём не меняется, дозы не назначаются). */
+  pedSubstancesCount?: number;
+  /** TP-B-09/TP-B-06: задан ли лабораторный множитель объёма (false → 1.00, инфо). */
+  hasLabMultiplier?: boolean;
+}
+
+/**
+ * Разбор списка id упражнений из текстового ввода (через запятую/пробелы/`;`):
+ * trim + lowercase, пустые отбрасываются, дубликаты убираются, порядок сохраняется.
+ * Используется для excludedExercises/favoriteExercises (TP-B-02).
+ */
+export function parseSSExerciseIdList(raw: unknown): string[] {
+  const text = Array.isArray(raw)
+    ? raw.filter((x): x is string => typeof x === 'string').join(',')
+    : typeof raw === 'string'
+      ? raw
+      : '';
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const part of text.split(/[\s,;]+/)) {
+    const s = part.trim().toLowerCase();
+    if (!s || seen.has(s)) continue;
+    seen.add(s);
+    out.push(s);
+    if (out.length >= 60) break;
+  }
+  return out;
 }
 
 /**
@@ -363,7 +511,8 @@ function isoLike(v: unknown): string {
 
 /**
  * Чек-лист перед сборкой (не блокирует кнопку «Собрать план» — только предупреждения
- * с переходами на нужный шаг). Возвращает 3 пункта (ПМ, цикл, даты) + контест для стронга.
+ * с переходами на нужный шаг). Возвращает 3 пункта (ПМ, цикл, даты) + контест для стронга;
+ * опционально (TP-B-09, если поля переданы) — безопасность/боль, ПЭД-контекст и lab-множитель.
  */
 export function buildSSReadinessChecks(input: SSReadinessInput): SSReadinessCheck[] {
   const mode = input?.mode || 'weightlifting';
@@ -509,6 +658,60 @@ export function buildSSReadinessChecks(input: SSReadinessInput): SSReadinessChec
         ? { id: 'contest', status: 'ok', text: 'Контест задан — план строится под ивенты' }
         : { id: 'contest', status: 'warn', text: 'Контест не задан — будет базовый силовой блок' },
     );
+  }
+
+  // 5. TP-B-09: проверка боли/флагов (добавляется только если снимок передан).
+  if (input?.safety !== undefined && input?.safety !== null) {
+    const sf = input.safety;
+    if (sf.stop || sf.redFlags) {
+      checks.push({
+        id: 'safety',
+        status: 'warn',
+        text: `Красный флаг/стоп${sf.note ? ` (${sf.note})` : ''}: тренировки не продолжать/не повышать — обратиться к врачу.`,
+      });
+    } else if (!sf.checked) {
+      checks.push({
+        id: 'safety',
+        status: 'warn',
+        text: 'Проверка боли/флагов не проводилась — это не значит „всё хорошо“. Отметьте на шаге «Качество».',
+      });
+    } else if (sf.caution) {
+      checks.push({
+        id: 'safety',
+        status: 'warn',
+        text: `Проверка боли/флагов: отмечена осторожность${sf.note ? ` (${sf.note})` : ''} — повышения ограничены.`,
+      });
+    } else {
+      checks.push({
+        id: 'safety',
+        status: 'ok',
+        text: 'Проверка боли/флагов: отметка есть, красных флагов и стопа нет.',
+      });
+    }
+  }
+
+  // 6. TP-B-09: ПЭД-контекст (инфо; объём не меняется, дозы не назначаются).
+  if (typeof input?.pedSubstancesCount === 'number' && Number.isFinite(input.pedSubstancesCount)) {
+    const n = Math.max(0, Math.trunc(input.pedSubstancesCount));
+    checks.push({
+      id: 'ped',
+      status: 'info',
+      text:
+        n > 0
+          ? `ПЭД-контекст: вещества профиля (${n}) — только предупреждения/дисклеймер; объём не меняется (mrvMult = 1.00), дозы не назначаются.`
+          : 'ПЭД-контекст: вещества профиля не указаны — ПЭД-предупреждений нет; объём не меняется (mrvMult = 1.00), дозы не назначаются.',
+    });
+  }
+
+  // 7. TP-B-09/TP-B-06: лабораторный множитель объёма (инфо).
+  if (typeof input?.hasLabMultiplier === 'boolean') {
+    checks.push({
+      id: 'lab',
+      status: 'info',
+      text: input.hasLabMultiplier
+        ? 'Лабораторный множитель объёма: задан.'
+        : 'Лабораторный множитель объёма не задан → 1.00 (нет подтверждённого врачебного входа/данных).',
+    });
   }
 
   return checks;

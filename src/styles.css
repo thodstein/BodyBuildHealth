@@ -56,6 +56,38 @@
   --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
   --hover-bg: rgba(255, 255, 255, 0.04);
   --text-faint: #ffffff;
+  /* === SS PLANNER TOKENS (web dark; fallback-значения совпадают с kit StrengthUI) === */
+  --ss-wl: #00e68a;
+  --ss-wl-rgb: 0, 230, 138;
+  --ss-wl-soft: rgba(0, 230, 138, 0.12);
+  --ss-wl-border: rgba(0, 230, 138, 0.35);
+  --ss-strong: #f59e0b;
+  --ss-strong-rgb: 245, 158, 11;
+  --ss-strong-soft: rgba(245, 158, 11, 0.12);
+  --ss-strong-border: rgba(245, 158, 11, 0.35);
+  --ss-hybrid: #3b82f6;
+  --ss-hybrid-rgb: 59, 130, 246;
+  --ss-hybrid-soft: rgba(59, 130, 246, 0.12);
+  --ss-hybrid-border: rgba(59, 130, 246, 0.35);
+  --ss-info: #1e90ff;
+  --ss-info-rgb: 30, 144, 255;
+  --ss-info-soft: rgba(30, 144, 255, 0.12);
+  --ss-info-border: rgba(30, 144, 255, 0.35);
+  --ss-warn: #ffa502;
+  --ss-warn-rgb: 255, 165, 2;
+  --ss-warn-soft: rgba(255, 165, 2, 0.12);
+  --ss-warn-border: rgba(255, 165, 2, 0.35);
+  --ss-danger: #ff4757;
+  --ss-danger-rgb: 255, 71, 87;
+  --ss-danger-soft: rgba(255, 71, 87, 0.12);
+  --ss-danger-border: rgba(255, 71, 87, 0.35);
+  --ss-success: #2ed573;
+  --ss-success-rgb: 46, 213, 115;
+  --ss-success-soft: rgba(46, 213, 115, 0.12);
+  --ss-success-border: rgba(46, 213, 115, 0.35);
+  --ss-neutral-soft: rgba(255, 255, 255, 0.06);
+  --ss-neutral-border: rgba(255, 255, 255, 0.12);
+  --ss-text-opacity-2: 0.86;
 }
 
 /* Светлая тема: активируется через data-theme="light" на documentElement.
@@ -98,6 +130,37 @@
   --pf-text-subtle: rgba(29, 29, 31, 0.66);
   --profile-accent: var(--accent, #006b45);
   --profile-accent-rgb: 0, 107, 69;
+  /* === SS PLANNER TOKENS (web light: акценты/статусы для контраста на #fff/#f5f5f7) === */
+  --ss-wl: #006b45;
+  --ss-wl-rgb: 0, 107, 69;
+  --ss-wl-soft: rgba(0, 107, 69, 0.1);
+  --ss-wl-border: rgba(0, 107, 69, 0.35);
+  --ss-strong: #b45309;
+  --ss-strong-rgb: 180, 83, 9;
+  --ss-strong-soft: rgba(180, 83, 9, 0.08);
+  --ss-strong-border: rgba(180, 83, 9, 0.35);
+  --ss-hybrid: #1d4ed8;
+  --ss-hybrid-rgb: 29, 78, 216;
+  --ss-hybrid-soft: rgba(29, 78, 216, 0.08);
+  --ss-hybrid-border: rgba(29, 78, 216, 0.35);
+  --ss-info: #1d4ed8;
+  --ss-info-rgb: 29, 78, 216;
+  --ss-info-soft: rgba(29, 78, 216, 0.08);
+  --ss-info-border: rgba(29, 78, 216, 0.35);
+  --ss-warn: #9a6700;
+  --ss-warn-rgb: 154, 103, 0;
+  --ss-warn-soft: rgba(154, 103, 0, 0.1);
+  --ss-warn-border: rgba(154, 103, 0, 0.35);
+  --ss-danger: #b42318;
+  --ss-danger-rgb: 180, 35, 24;
+  --ss-danger-soft: rgba(180, 35, 24, 0.08);
+  --ss-danger-border: rgba(180, 35, 24, 0.35);
+  --ss-success: #15803d;
+  --ss-success-rgb: 21, 128, 61;
+  --ss-success-soft: rgba(21, 128, 61, 0.08);
+  --ss-success-border: rgba(21, 128, 61, 0.35);
+  --ss-neutral-soft: rgba(60, 60, 67, 0.06);
+  --ss-neutral-border: rgba(60, 60, 67, 0.16);
 }
 [data-theme='light'] .pro-panel-section {
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08) !important;

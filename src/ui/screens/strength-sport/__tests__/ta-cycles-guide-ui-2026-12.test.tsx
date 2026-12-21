@@ -1,5 +1,5 @@
 /**
- * ta-cycles-guide-ui-2026-12.test.tsx — UI-гид по 32 циклам ТА/стронга (Волна 7):
+ * ta-cycles-guide-ui-2026-12.test.tsx — UI-гид по 47 циклам ТА/стронга (Волна 7 + W2C/PAR-1):
  * все записи, поиск (регистр/ё→е), фильтры режима/уровня, статус и пустое состояние,
  * пометка «источник не указан», раскрытие деталей, сравнение 2 циклов и очистка,
  * APK-контракт: kit-контролы ≥44px, без нативных селектов/чекбоксов/диалогов.
@@ -20,6 +20,10 @@ import { StrengthCyclesGuideCard } from '../StrengthCyclesGuideCard';
 
 const SOURCE = readFileSync(resolve(__dirname, '..', 'StrengthCyclesGuideCard.tsx'), 'utf8');
 
+// W2C/PAR-1: 47 циклов (было 32 → 47): ТА 19 / стронг 19 / гибрид 9, 342 недели.
+const TOTAL = CYCLES_GUIDE.length;
+const BY_MODE = cyclesGuideSummary().byMode;
+
 const NOT_STATED_IDS = [
   'ss-hb-mix-8',
   'ss-hb-transit-2',
@@ -27,6 +31,22 @@ const NOT_STATED_IDS = [
   'ss-sm-press-6',
   'ss-ta-base-6',
   'ss-ta-peak-4',
+  // W2C/PAR-1: новые циклы без выдуманного источника.
+  'ss-ta-tech-start-4',
+  'ss-ta-strength-4d-6',
+  'ss-ta-peak-5d-4',
+  'ss-ta-female-base-6',
+  'ss-ta-masters-3d-8',
+  'ss-sm-start-3d-6',
+  'ss-sm-static-4d-8',
+  'ss-sm-moving-5d-8',
+  'ss-sm-peak-5',
+  'ss-sm-cond-4d-6',
+  'ss-hb-start-3d-4',
+  'ss-hb-strength-4d-8',
+  'ss-hb-power-5d-8',
+  'ss-hb-peak-3d-5',
+  'ss-hb-tech-4d-6',
 ];
 
 afterEach(() => {
@@ -63,7 +83,7 @@ function entryEl(container: HTMLElement, id: string): HTMLElement {
 }
 
 describe('StrengthCyclesGuideCard: структура и контент', () => {
-  it('рендер без пропсов: корень, заголовок, все 32 цикла в порядке CYCLES_GUIDE, статус', () => {
+  it('рендер без пропсов: корень, заголовок, все 47 циклов в порядке CYCLES_GUIDE, статус', () => {
     const { container } = render(<StrengthCyclesGuideCard />);
     expect(container.querySelector('[data-ss="cycles-guide"]')).toBeTruthy();
 
@@ -71,16 +91,18 @@ describe('StrengthCyclesGuideCard: структура и контент', () => 
     expect(head).toBeTruthy();
     expect(head.getAttribute('type')).toBe('button');
     expect(head.getAttribute('aria-expanded')).toBe('true');
-    expect(textOf(container)).toContain('Гид по 32 циклам');
+    expect(TOTAL).toBe(47);
+    expect(BY_MODE).toEqual({ weightlifting: 19, strongman: 19, hybrid: 9 });
+    expect(textOf(container)).toContain('Гид по 47 циклам');
     expect(textOf(container)).toContain('сравнение · происхождение · выбор по режиму/уровню/неделям/оборудованию');
 
     expect(entryIds(container)).toEqual(CYCLES_GUIDE.map((e) => e.id));
-    expect(entryIds(container).length).toBe(32);
+    expect(entryIds(container).length).toBe(TOTAL);
 
     const status = container.querySelector('[data-ss="cycles-guide-status"]') as HTMLElement;
     expect(status).toBeTruthy();
     expect(status.getAttribute('role')).toBe('status');
-    expect(textOf(status)).toBe('Показано 32 из 32 циклов');
+    expect(textOf(status)).toBe(`Показано ${TOTAL} из ${TOTAL} циклов`);
 
     const first = entryEl(container, 'ss-ta-general-8');
     const general = getCyclesGuide('ss-ta-general-8')!;
@@ -130,12 +152,12 @@ describe('StrengthCyclesGuideCard: поиск и фильтры', () => {
     expect(bolgar).toContain('ss-ta-bulgarian');
     expect(bolgar).toContain('ss-ta-complete-12');
     expect(bolgar).not.toContain('ss-sm-press-6');
-    expect(status()).toBe(`Показано ${bolgar.length} из 32 циклов`);
+    expect(status()).toBe(`Показано ${bolgar.length} из ${TOTAL} циклов`);
     expect(container.querySelector('[data-ss="cycles-guide-empty"]')).toBeNull();
 
     fireEvent.change(input, { target: { value: 'cube' } });
     expect(entryIds(container)).toEqual(['ss-sm-cube-12']);
-    expect(status()).toBe('Показано 1 из 32 циклов');
+    expect(status()).toBe(`Показано 1 из ${TOTAL} циклов`);
 
     fireEvent.change(input, { target: { value: 'объём' } });
     const withYo = entryIds(container);
@@ -145,14 +167,14 @@ describe('StrengthCyclesGuideCard: поиск и фильтры', () => {
 
     fireEvent.change(input, { target: { value: 'zzzz' } });
     expect(entryIds(container)).toEqual([]);
-    expect(status()).toBe('Показано 0 из 32 циклов');
+    expect(status()).toBe(`Показано 0 из ${TOTAL} циклов`);
     const empty = container.querySelector('[data-ss="cycles-guide-empty"]') as HTMLElement | null;
     expect(empty).toBeTruthy();
     expect(empty!.getAttribute('role')).toBe('status');
     expect(textOf(empty)).toBe('Ничего не найдено — измените фильтр или запрос.');
 
     fireEvent.change(input, { target: { value: '' } });
-    expect(entryIds(container).length).toBe(32);
+    expect(entryIds(container).length).toBe(TOTAL);
     expect(container.querySelector('[data-ss="cycles-guide-empty"]')).toBeNull();
   });
 
@@ -169,15 +191,15 @@ describe('StrengthCyclesGuideCard: поиск и фильтры', () => {
     fireEvent.click(modeBtn('strongman'));
     expect(modeBtn('strongman').getAttribute('aria-pressed')).toBe('true');
     expect(modeBtn('all').getAttribute('aria-pressed')).toBe('false');
-    expect(entryIds(container).length).toBe(14);
+    expect(entryIds(container).length).toBe(BY_MODE.strongman);
     for (const id of entryIds(container)) {
       expect(entryEl(container, id).getAttribute('data-cycle-mode')).toBe('strongman');
     }
-    expect(status()).toBe('Показано 14 из 32 циклов');
+    expect(status()).toBe(`Показано ${BY_MODE.strongman} из ${TOTAL} циклов`);
 
     fireEvent.change(input, { target: { value: 'cube' } });
     expect(entryIds(container)).toEqual(['ss-sm-cube-12']);
-    expect(status()).toBe('Показано 1 из 32 циклов');
+    expect(status()).toBe(`Показано 1 из ${TOTAL} циклов`);
 
     fireEvent.change(input, { target: { value: 'болгар' } });
     expect(entryIds(container)).toEqual([]);
@@ -185,19 +207,19 @@ describe('StrengthCyclesGuideCard: поиск и фильтры', () => {
 
     fireEvent.change(input, { target: { value: '' } });
     fireEvent.click(modeBtn('weightlifting'));
-    expect(entryIds(container).length).toBe(14);
+    expect(entryIds(container).length).toBe(BY_MODE.weightlifting);
     expect(
       entryIds(container).every((id) => entryEl(container, id).getAttribute('data-cycle-mode') === 'weightlifting'),
     ).toBe(true);
-    expect(status()).toBe('Показано 14 из 32 циклов');
+    expect(status()).toBe(`Показано ${BY_MODE.weightlifting} из ${TOTAL} циклов`);
 
     fireEvent.click(modeBtn('hybrid'));
-    expect(entryIds(container).length).toBe(4);
-    expect(status()).toBe('Показано 4 из 32 циклов');
+    expect(entryIds(container).length).toBe(BY_MODE.hybrid);
+    expect(status()).toBe(`Показано ${BY_MODE.hybrid} из ${TOTAL} циклов`);
 
     fireEvent.click(modeBtn('all'));
-    expect(entryIds(container).length).toBe(32);
-    expect(status()).toBe('Показано 32 из 32 циклов');
+    expect(entryIds(container).length).toBe(TOTAL);
+    expect(status()).toBe(`Показано ${TOTAL} из ${TOTAL} циклов`);
   });
 
   it('фильтры периода/недель/оборудования совпадают с filterCyclesGuide и сбрасываются', () => {
@@ -219,12 +241,12 @@ describe('StrengthCyclesGuideCard: поиск и фильтры', () => {
     let expected = filterCyclesGuide({ period: 'peak' }).map((e) => e.id);
     expect(expected.length).toBeGreaterThan(0);
     expect(entryIds(container)).toEqual(expected);
-    expect(status()).toBe(`Показано ${expected.length} из 32 циклов`);
+    expect(status()).toBe(`Показано ${expected.length} из ${TOTAL} циклов`);
 
     fireEvent.click(weeksBtn('8'));
     expected = filterCyclesGuide({ period: 'peak', maxWeeks: 8 }).map((e) => e.id);
     expect(entryIds(container)).toEqual(expected);
-    expect(status()).toBe(`Показано ${expected.length} из 32 циклов`);
+    expect(status()).toBe(`Показано ${expected.length} из ${TOTAL} циклов`);
 
     fireEvent.click(weeksBtn('all'));
     fireEvent.click(periodBtn('all'));
@@ -236,12 +258,12 @@ describe('StrengthCyclesGuideCard: поиск и фильтры', () => {
     fireEvent.click(equipBtn('dumbbell'));
     expected = filterCyclesGuide({ equipment: ['barbell', 'dumbbell'] }).map((e) => e.id);
     expect(entryIds(container)).toEqual(expected);
-    expect(status()).toBe(`Показано ${expected.length} из 32 циклов`);
+    expect(status()).toBe(`Показано ${expected.length} из ${TOTAL} циклов`);
 
     fireEvent.click(equipBtn('barbell'));
     fireEvent.click(equipBtn('dumbbell'));
-    expect(entryIds(container).length).toBe(32);
-    expect(status()).toBe('Показано 32 из 32 циклов');
+    expect(entryIds(container).length).toBe(TOTAL);
+    expect(status()).toBe(`Показано ${TOTAL} из ${TOTAL} циклов`);
   });
 
   it('фильтр уровня kit-чипами: «Новичок» совпадает с filterCyclesGuide({level})', () => {
@@ -255,20 +277,22 @@ describe('StrengthCyclesGuideCard: поиск и фильтры', () => {
     expect(expected.length).toBeGreaterThan(0);
     expect(entryIds(container)).toEqual(expected);
     expect(textOf(container.querySelector('[data-ss="cycles-guide-status"]'))).toBe(
-      `Показано ${expected.length} из 32 циклов`,
+      `Показано ${expected.length} из ${TOTAL} циклов`,
     );
 
     fireEvent.click(levelBtn('all'));
-    expect(entryIds(container).length).toBe(32);
+    expect(entryIds(container).length).toBe(TOTAL);
   });
 });
 
 describe('StrengthCyclesGuideCard: происхождение и раскрытие', () => {
-  it('у 6 not_stated записей видна пометка «источник не указан»; explicit — из шапки', () => {
+  it('у 21 not_stated записи видна пометка «источник не указан»; 26 explicit — из шапки', () => {
     const { container } = render(<StrengthCyclesGuideCard />);
 
-    expect(container.querySelectorAll('[data-ss="cycle-source"]').length).toBe(32);
-    expect(container.querySelectorAll('[data-ss="cycle-source-not-stated"]').length).toBe(6);
+    expect(NOT_STATED_IDS.length).toBe(21);
+    expect(container.querySelectorAll('[data-ss="cycle-source"]').length).toBe(TOTAL);
+    expect(container.querySelectorAll('[data-ss="cycle-source-not-stated"]').length).toBe(NOT_STATED_IDS.length);
+    expect(container.querySelectorAll('[data-ss="cycle-source"][data-source-status="explicit"]').length).toBe(26);
 
     for (const id of NOT_STATED_IDS) {
       const marker = entryEl(container, id).querySelector('[data-ss="cycle-source-not-stated"]') as HTMLElement | null;
@@ -404,7 +428,9 @@ describe('StrengthCyclesGuideCard: сравнение двух циклов', ()
     expect(container.querySelector('[data-ss="cycles-compare"]')).toBeNull();
     expect(pick('ss-ta-general-8').getAttribute('aria-pressed')).toBe('false');
     expect(pick('ss-ta-peak-4').getAttribute('aria-pressed')).toBe('false');
-    expect(textOf(container.querySelector('[data-ss="cycles-guide-status"]'))).toBe('Показано 32 из 32 циклов');
+    expect(textOf(container.querySelector('[data-ss="cycles-guide-status"]'))).toBe(
+      `Показано ${TOTAL} из ${TOTAL} циклов`,
+    );
   });
 
   it('третий выбор заменяет первый: сравнение обновляется на B vs C', () => {

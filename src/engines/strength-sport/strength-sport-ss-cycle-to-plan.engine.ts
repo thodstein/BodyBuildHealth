@@ -32,7 +32,7 @@ import {
   isVehicleWeightEvent,
 } from './strength-sport-event-types';
 import { SS_TAG_MUSCLES } from './strength-sport-day-types';
-import { clampTaperWeeks, resolveTaperPlan, resolveSessionDateTaper } from './strength-sport-taper.engine';
+import { clampTaperWeeks, resolveTaperPlan } from './strength-sport-taper.engine';
 import { applyDUP } from './strength-sport-dup';
 import {
   applyVolumeByLift,
@@ -44,11 +44,18 @@ import {
 } from './strength-sport-volume-wave.engine';
 import { sessionLimitsFor } from './strength-sport-limits';
 import { applyIntensity } from './strength-sport-intensity';
-import { computeRecoveryMultiplier, computeNutritionMultiplier } from '../recovery-budget.engine';
-import { adaptForPEDsSS } from './strength-sport-ped-adaptation';
 import { volumeMultForExercise } from './strength-sport-specialization';
-import { WL_WEAKPOINT_CORRECTION } from './strength-sport-weakpoint';
-import { SM_WEAKPOINT_CORRECTION } from './strength-sport-sm-biomechanics.engine';
+import {
+  collectRawWeakPoints,
+  computeSsWeeklyBudget,
+  orderByMethodSS,
+  resolveWeekDateTaper,
+  sanitizeStrengthPedNames,
+  trendForLift,
+  vbtHistLossPctFor,
+  vbtThresholdsFor,
+  weakMultForExercise,
+} from './strength-sport-shared-guards.engine';
 import { outsideFrequencyPenalty } from '../outside-load.engine';
 import { conditioningForWeek } from './strength-sport-conditioning';
 import {
@@ -57,7 +64,7 @@ import {
   validateWeightCutProtocolSS,
   WEIGHT_CUT_DISCLAIMER,
 } from './strength-sport-weight-cut.engine';
-import { sessionDateFor, daysUntil } from './strength-sport-ta-dates.engine';
+import { sessionDateFor } from './strength-sport-ta-dates.engine';
 import { assessBeginnerReadiness } from './strength-sport-ta-readiness.engine';
 import { checkLiftRatios } from './strength-sport-ta-ratios.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
@@ -78,6 +85,18 @@ import { getExerciseByIdFull as getExerciseById } from '../../core/exercise-cata
 import { outsideVolumeMultiplier, type OutsideLoad } from '../outside-load.engine';
 import { bulgarianGate } from './strength-sport-ss-selector.engine';
 import { recomputeWeekTotals, recomputeAllWeekTotals } from './strength-sport-aggregates';
+import {
+  adaptSSCycleTemplateForProfile,
+  evaluateExerciseSafetyForProfile,
+  evaluateProgramForProfile,
+  type StrengthSportGateAdaptation,
+  type StrengthSportGateProfile,
+} from './strength-sport-program-gates.engine';
+import { checkinScoreNeedsDeloadSS, readinessSafetyWarningsSS } from './strength-sport-planner-pro.engine';
+import { buildDeterministicPlanId, buildPlanSource, hashInputSnapshot } from './strength-sport-plan-source.engine';
+import { boundDecisionTrace } from './strength-sport-exercise-selection.engine';
+import type { StrengthSportDecisionTraceWeek } from './strength-sport-plan-explanations.engine';
+import { CYCLES_GUIDE_NOT_STATED_SOURCE, CYCLES_GUIDE_SOURCE_MAP } from './strength-sport-cycles-guide.engine';
 import type {
   StrengthSportInput,
   StrengthSportPlan,
@@ -95,6 +114,8 @@ export interface BuildSSCycleOpts {
   cycleMode?: SSCycleMode; // дефолт faithful (дословный)
   bodyweight?: number;
   sex?: 'male' | 'female';
+  /** Волна 2A: внешний id плана (год/импорт/вызовы); по умолчанию детерминированный ss_catalog_<hash>. */
+  planId?: string;
 }
 
 function round25(v: number): number {
@@ -144,154 +165,9 @@ function baseForExercise(ex: SSExerciseSpec, workMax: StrengthSportInput['workMa
   return base;
 }
 
-// Пороги потерь скорости по типу лифта — паритет с билдером (PLOS 2026)
-function vbtThresholds(id: string): { low: number; high: number; isTA: boolean } {
-  const isCarryVBT = [
-    'yoke_walk',
-    'farmers_walk_heavy',
-    'frame_carry',
-    'husafell_carry',
-    'conan_wheel',
-    'shield_carry',
-    'truck_pull',
-    'arm_over_arm',
-    'sandbag_carry',
-    'sled_push',
-    'sled_drag',
-    'duck_walk',
-  ].some((k) => id.includes(k.replace('_walk', '')) || id === k);
-  const isTAPull = id.includes('pull') || id.includes('squat');
-  const isTA = id.includes('snatch') || id.includes('clean') || id.includes('jerk');
-  if (isTAPull) return { low: 15, high: 25, isTA };
-  if (isTA) return { low: 10, high: 20, isTA };
-  if (isCarryVBT) return { low: 15, high: 25, isTA };
-  return { low: 20, high: 30, isTA };
-}
-
-function histLossFor(id: string, vHist: Record<string, number[]> | undefined): number {
-  if (!vHist) return 0;
-  const hist = vbtHistoryForLift(vHist, id);
-  if (!Array.isArray(hist) || hist.length < 2) return 0;
-  const best = Math.max(...hist);
-  const last = hist[hist.length - 1];
-  if (!(best > 0)) return 0;
-  return ((best - last) / best) * 100;
-}
-
-// Матчинг тренда дневника — паритет с билдером (snatch/clean/squat/deadlift + exact)
-function trendFor(
-  id: string,
-  trends: Array<{ lift: string; changePct: number }> | null | undefined,
-): { lift: string; changePct: number } | null {
-  if (!Array.isArray(trends) || !trends.length) return null;
-  return (
-    trends.find(
-      (tr) =>
-        tr.lift === id ||
-        (id.includes('snatch') && tr.lift === 'snatch') ||
-        (id.includes('clean') && tr.lift === 'clean') ||
-        (id.includes('squat') && tr.lift === 'squat') ||
-        (id.includes('deadlift') && tr.lift === 'deadlift'),
-    ) || null
-  );
-}
-
-// Недельный бюджет сетов — формула билдера (level × PED × lab × nutrition × recovery)
-function ssWeeklyBudget(input: StrengthSportInput, wcProto: any): number {
-  const levelBase: Record<string, number> = { beginner: 60, intermediate: 85, advanced: 110, enhanced: 135 };
-  const baseSets = levelBase[(input.level as string) || 'intermediate'] ?? 85;
-  let mrvMult = 1;
-  try {
-    mrvMult =
-      adaptForPEDsSS(input.peds, (input as any).pedDoses, (input as any).courseIntensity, !!wcProto)?.mrvMult ?? 1;
-  } catch {
-    /* PED недоступны */
-  }
-  const lab = (input as any).labMrvMultiplier ?? 1;
-  let nut = 1;
-  try {
-    nut = computeNutritionMultiplier({
-      calorieSurplus: (input as any).calorieSurplus,
-      proteinPerKg: (input as any).proteinPerKg,
-    } as any);
-  } catch {
-    /* noop */
-  }
-  let rec = 1;
-  try {
-    rec = computeRecoveryMultiplier({
-      bodyFat: (input as any).bodyFat,
-      leanMass: (input as any).leanMass,
-      hrvMs: (input as any).hrvMs,
-      sleepHours: (input as any).sleepHours,
-      stressLevel: (input as any).stressLevel,
-    });
-  } catch {
-    /* noop */
-  }
-  return Math.round(baseSets * mrvMult * lab * nut * rec);
-}
-
-// Порядок методики — как orderByMethod билдера (по role; faithful порядок не трогаем)
-function orderByMethodSS(exs: StrengthSportExercise[], method?: string): StrengthSportExercise[] {
-  if (method === 'pre_exhaust')
-    return [...exs].sort((a, b) => (a.role === 'accessory' ? -1 : 1) - (b.role === 'accessory' ? -1 : 1));
-  if (method === 'post_exhaust')
-    return [...exs].sort((a, b) => (a.role === 'primary' ? -1 : 1) - (b.role === 'primary' ? -1 : 1));
-  return exs;
-}
-
-// Дата-тейпер по дням до старта — паритет с билдером через единый
-// resolveSessionDateTaper (пол +1 д, WL technique/cessation, Winwood/WL_TAPER + toro4).
-function dateTaperForWeek(
-  id: string,
-  w: number,
-  weeks: number,
-  phase: string,
-  ssMode: string,
-  compDate: string | undefined,
-  startDate: string | undefined,
-  sessionDate?: string | null,
-  blockModel?: string,
-  sex?: string,
-): {
-  setsMult: number;
-  weightMult: number;
-  rir: number;
-  kind: 'technique' | 'cessation' | 'winwood';
-  daysOut: number;
-} | null {
-  if (!compDate || !startDate) return null;
-  try {
-    // Приоритет — дата конкретной сессии (per-session cessation), иначе начало недели.
-    const daysOut = sessionDate
-      ? daysUntil(compDate, sessionDate)
-      : (() => {
-          const wkStart = new Date(startDate);
-          wkStart.setDate(wkStart.getDate() + (w - 1) * 7);
-          return Math.round((new Date(compDate).getTime() - wkStart.getTime()) / 86400000);
-        })();
-    if (daysOut == null) return null;
-    const dt = resolveSessionDateTaper({
-      daysOut,
-      id,
-      mode: ssMode,
-      sex,
-      blockModel,
-      phaseDeload: phase === 'deload',
-    });
-    if (dt.kind === 'none') return null;
-    return {
-      setsMult: dt.volumeMult ?? 1,
-      weightMult: dt.weightMult,
-      rir: dt.rir ?? -1,
-      kind: dt.kind,
-      daysOut,
-    };
-  } catch {
-    return null;
-  }
-}
+// TP-C-04: VBT-пороги, потеря скорости, тренд, бюджет, порядок методик,
+// weak-point множитель и дат-тейпер — в strength-sport-shared-guards.engine.ts.
+// (единый resolveSessionDateTaper: пол +1 д, WL technique/cessation, Winwood/WL_TAPER + toro4).
 
 // pct от фактического веса и базы; bodyweight/нулевой вес/нулевая база не трогаются.
 function pctFromWeight(weight: number, base: number): number | null {
@@ -322,91 +198,6 @@ function refreshPctAfterWeightMutation(
       }
     }
   }
-}
-
-// Фокус/weak-объём — паритет с buildExerciseSets билдера (явный выбор → оба режима)
-function collectRawWeak(input: StrengthSportInput): string[] {
-  return [
-    ...((Array.isArray((input as any).weakPoints) ? (input as any).weakPoints : []) as string[]),
-    ...((Array.isArray((input as any).smWeakPoints) ? (input as any).smWeakPoints : []) as string[]),
-    ...((Array.isArray((input as any).weakPointsSM) ? (input as any).weakPointsSM : []) as string[]),
-  ];
-}
-
-function weakMultFor(id: string, rawWeak: string[]): number {
-  if (!rawWeak.length) return 1;
-  const wp = rawWeak.map((s: any) => String(s).toLowerCase());
-  const isSn = id.includes('snatch');
-  const isCj = id.includes('clean') || id.includes('jerk');
-  const isSq = id.includes('squat');
-  const isOh =
-    id.includes('press') ||
-    id.includes('ohp') ||
-    id.includes('log') ||
-    id === 'bench_bar' ||
-    id.includes('axle') ||
-    id.includes('viking') ||
-    id.includes('circus');
-  const isDl =
-    id.includes('deadlift') ||
-    id.includes('pull') ||
-    id === 'rdl' ||
-    id.includes('car_deadlift') ||
-    id.includes('axle_deadlift');
-  const isCarry =
-    id.includes('farmers') ||
-    id.includes('yoke') ||
-    id.includes('carry') ||
-    id.includes('sled') ||
-    id.includes('frame') ||
-    id.includes('husafell') ||
-    id.includes('conan') ||
-    id.includes('duck') ||
-    id.includes('truck') ||
-    id.includes('arm_over');
-  const isStone = id.includes('stone') || id.includes('sandbag') || id.includes('tire') || id.includes('keg');
-  const isGrip = id.includes('farmers') || id.includes('pinch') || id.includes('axle') || id.includes('grip');
-  const isLogDip =
-    wp.some((w) => w === 'log_dip' || w.includes('log_dip')) &&
-    (id.includes('jerk_dip') || id.includes('front_squat') || id === 'pause_squat');
-  const isWeakCorrectionWL = wp.some((w: string) => {
-    const corr = (WL_WEAKPOINT_CORRECTION as any)[w];
-    return Array.isArray(corr) && corr.includes(id);
-  });
-  const isWeakCorrectionSM = wp.some((w: string) => {
-    const corr = (SM_WEAKPOINT_CORRECTION as any)[w];
-    return Array.isArray(corr) && (corr.includes(id) || corr.some((c: string) => id.includes(c) || c.includes(id)));
-  });
-  const isSMLog = wp.some((w) => ['log_dip', 'log_drive', 'log_lockout', 'log_clean'].includes(w)) && isOh;
-  const isSMYoke = wp.some((w) => ['yoke_pickup', 'yoke_walk', 'yoke_turn'].includes(w)) && isCarry;
-  const isSMFarmers =
-    wp.some((w) => ['farmers_pickup', 'farmers_carry', 'farmers_grip'].includes(w)) && (isCarry || isGrip);
-  const isSMStone = wp.some((w) => ['stone_off_floor', 'stone_lap', 'stone_load'].includes(w)) && isStone;
-  const isSMGrip = wp.some((w) => ['grip_support', 'farmers_grip'].includes(w)) && isGrip;
-  const isSMCore =
-    wp.some((w) => w === 'core_brace') && (isCarry || isStone || id.includes('plank') || id.includes('carry'));
-  if (isWeakCorrectionWL || isWeakCorrectionSM || isLogDip) return 1.15;
-  if (isSMLog || isSMYoke || isSMFarmers || isSMStone || isSMGrip || isSMCore) return 1.15;
-  if (wp.some((w: string) => w.includes('snatch') && isSn)) return 1.15;
-  if (wp.some((w: string) => (w.includes('clean') || w.includes('jerk')) && isCj)) return 1.15;
-  if (wp.some((w: string) => w.includes('squat') && isSq)) return 1.15;
-  if (
-    wp.some(
-      (w: string) =>
-        (w.includes('overhead') ||
-          w.includes('press') ||
-          w.includes('жим') ||
-          w.includes('log_dip') ||
-          w.includes('log_drive')) &&
-        isOh,
-    )
-  )
-    return 1.15;
-  if (wp.some((w: string) => (w.includes('deadlift') || w.includes('тяг') || w.includes('pull')) && isDl)) return 1.15;
-  if (wp.some((w: string) => (w.includes('yoke') || w.includes('farmers') || w.includes('carry')) && isCarry))
-    return 1.15;
-  if (wp.some((w: string) => (w.includes('stone') || w.includes('кам') || w.includes('lap')) && isStone)) return 1.15;
-  return 1;
 }
 
 // HRV — advisory (buildAutoregulation); вес не автоправляется.
@@ -480,9 +271,23 @@ export function buildSSCyclePlan(
   input: StrengthSportInput,
   opts?: BuildSSCycleOpts,
 ): StrengthSportPlan {
-  const t = typeof templateOrId === 'string' ? getSSCycleById(templateOrId) : templateOrId;
-  if (!t) throw new Error(`SS-цикл не найден: ${String(templateOrId)}`);
+  const rawTemplate = typeof templateOrId === 'string' ? getSSCycleById(templateOrId) : templateOrId;
+  if (!rawTemplate) throw new Error(`SS-цикл не найден: ${String(templateOrId)}`);
+  let t = rawTemplate;
   const mode = opts?.cycleMode || 'faithful';
+  // Волна 2A (TP-C-01/TP-C-02): канонический хэш эффективного входа пути A.
+  // Шаблон и режим сборки (faithful/adapt) входят в хэш: разные программы/режимы
+  // не делят один детерминированный plan.id (UI кладёт cycleId/cycleMode в input —
+  // тогда hash совпадает с hashInputSnapshot(input); opts переопределяют bodyweight/sex).
+  const hashInput = {
+    ...input,
+    cycleId: t.meta.id,
+    cycleMode: mode,
+    ...(Array.isArray((input as any).peds) ? { peds: sanitizeStrengthPedNames((input as any).peds) } : {}),
+    ...(opts?.bodyweight !== undefined ? { bodyweight: opts.bodyweight } : {}),
+    ...(opts?.sex !== undefined ? { sex: opts.sex } : {}),
+  };
+  const inputHash = hashInputSnapshot(hashInput);
   const weeks = t.meta.weeks;
   const goal = input.goal || 'strength';
   // PRO-гейты (Nov 2026).
@@ -557,6 +362,54 @@ export function buildSSCyclePlan(
     }
     rationale.push('⚠ Daily-max протокол: максимумы дня — явное согласие получено, гейт уровня/возраста/ACWR пройден');
   }
+  // TP-A-03 (P0-2): preflight гейтов профиля — fail-closed для faithful и adapt.
+  // Сырой противопоказанный шаблон не собирается: либо адаптация (замены/фолбэк),
+  // либо понятная ошибка. Болгарский daily-max проверен выше своим каноническим текстом.
+  const gateProfile: StrengthSportGateProfile = {
+    injuries: input.injuries,
+    excludedExercises: input.excludedExercises,
+    mobilityRestrictions: input.mobilityRestrictions,
+    equipment: input.equipment,
+    level: input.level as any,
+    age: input.age,
+    sex: input.sex,
+    acwrZone: (acwr as any)?.zone ?? null,
+    cycleConsent: !!(input as any).cycleConsent,
+    weightCutKg: typeof (input as any).weightCutKg === 'number' ? (input as any).weightCutKg : undefined,
+    allowExotic: (input as any).allowExotic,
+    avoidAxialLoad: (input as any).avoidAxialLoad,
+  };
+  const gateEval = evaluateProgramForProfile(t, gateProfile);
+  const mockAllowedByProfile = ['snatch', 'clean_and_jerk'].every(
+    (id) => evaluateExerciseSafetyForProfile(id, gateProfile).allowed,
+  );
+  const gateBlockers = gateEval.blockers;
+  if (gateBlockers.length > 0) {
+    throw new Error(`Шаблон «${t.meta.title}» несовместим с профилем: ${gateBlockers.join('; ')}`);
+  }
+  let gateAdaptations: StrengthSportGateAdaptation[] = [];
+  const hasGateConflicts = gateEval.conflictIds.length > 0 || gateEval.adaptations.length > 0;
+  if (hasGateConflicts) {
+    const adapted = adaptSSCycleTemplateForProfile(t, gateProfile);
+    if (adapted.blockers.length > 0) {
+      throw new Error(`Шаблон «${t.meta.title}» несовместим с профилем: ${adapted.blockers.join('; ')}`);
+    }
+    // Глубокая копия: исходный шаблон/реестр не мутируются.
+    t = adapted.template;
+    gateAdaptations = adapted.adaptations;
+    for (const a of gateAdaptations) {
+      rationale.push(`🛡 Адаптация шаблона: ${a.fromId} → ${a.toId} (${a.kind}: ${a.reason})`);
+    }
+    if (gateAdaptations.length > 0) {
+      const kinds = [...new Set(gateAdaptations.map((a) => a.kind))].join(', ');
+      warnings.push(
+        `🛡 Адаптация шаблона под профиль: замен ${gateAdaptations.length} (${kinds}) — подробности в rationale`,
+      );
+    }
+  }
+  // Предупреждения гейта (без дублей с существующими блоками весогонки/masters; максимум 2–3 строки).
+  const gateWarnings = gateEval.warnings.filter((w) => !/^Весогонка\s+−/.test(w) && !/^Masters 40\+:/.test(w));
+  for (const w of gateWarnings.slice(0, gateAdaptations.length > 0 ? 2 : 3)) warnings.push(w);
   if (wcProto) {
     try {
       for (const e of validateWeightCutProtocolSS(wcProto, { bodyweightKg: bwForWc, sex: sexForWc })) warnings.push(e);
@@ -579,7 +432,11 @@ export function buildSSCyclePlan(
   // Стронг- mock — симуляция соревновательных ИВЕНТОВ (лог/тяга/переноски/камни/медли),
   // IWF 3+3 к нему неприменим; сессии из шаблона не заменяются.
   if (t.meta.mockWeeks?.length) {
-    if (t.meta.mode === 'weightlifting') {
+    if (!mockAllowedByProfile) {
+      warnings.push(
+        `Mock-недели ${t.meta.mockWeeks.join(', ')}: пропущены — профиль исключает/ограничивает snatch/clean_and_jerk`,
+      );
+    } else if (t.meta.mode === 'weightlifting') {
       rationale.push(
         `🏁 Mock-недели ${t.meta.mockWeeks.join(', ')}: заявки 92/97/102% — симуляция старта (объём урезан, свежесть под пик)`,
       );
@@ -595,11 +452,30 @@ export function buildSSCyclePlan(
   }
 
   const fallbackUsed = new Set<string>();
+  let gentleUsed = false;
+  let femaleCoeffApplied = false;
+  let contestProgressionApplied = false;
   const pullBaseWarned = new Set<string>();
   const weeksData: StrengthSportWeek[] = [];
   const contestEvents: any[] = Array.isArray((input as any).contest?.events) ? (input as any).contest.events : [];
-  const budget = ssWeeklyBudget(input, wcProto);
-  const rawWeak = collectRawWeak(input);
+  const budget = computeSsWeeklyBudget({
+    level: input.level,
+    peds: input.peds,
+    pedDoses: (input as any).pedDoses,
+    courseIntensity: (input as any).courseIntensity,
+    isWeightCut: !!wcProto,
+    labMrvMultiplier: (input as any).labMrvMultiplier,
+    calorieSurplus: (input as any).calorieSurplus,
+    proteinPerKg: (input as any).proteinPerKg,
+    recovery: {
+      bodyFat: (input as any).bodyFat,
+      leanMass: (input as any).leanMass,
+      hrvMs: (input as any).hrvMs,
+      sleepHours: (input as any).sleepHours,
+      stressLevel: (input as any).stressLevel,
+    },
+  });
+  const rawWeak = collectRawWeakPoints(input);
   const focusAny = (input as any).focus as string | null | undefined;
   let freqPenalty = 0;
   try {
@@ -619,11 +495,8 @@ export function buildSSCyclePlan(
   // Волна объёма (параметр пользователя): в adapt раскладывается по рабочим
   // неделям, в faithful объём держится по источнику (честное предупреждение).
   const waveAmp = clampVolumeWaveAmp((input as any).volumeWavePct);
-  const waveLimitsBase = sessionLimitsFor(
-    input.level,
-    (input as any).trainingYears,
-    Array.isArray((input as any).peds) && (input as any).peds.length > 0,
-  );
+  // P0-1: ПЭД-контекст не расширяет лимиты сессии (onCourse не передаётся).
+  const waveLimitsBase = sessionLimitsFor(input.level, (input as any).trainingYears);
   const waveScope: VolumeScope =
     (input as any).volumeWaveScope === 'classics'
       ? 'classics'
@@ -643,7 +516,9 @@ export function buildSSCyclePlan(
   let waveIdx = 0;
   const volumeReport: Array<VolumePipelineResult & { week: number }> = [];
   const deepWeeks: number[] = [];
+  const checkinDeload = checkinScoreNeedsDeloadSS(input.checkinScore);
   let focusWeakNoted = false;
+  let checkinDeloadApplied = false;
   const dateTaperOnTemplateTaperWeeks = new Set<number>();
   const explicitMockWeekNos = new Set<number>();
   const exBase = new WeakMap<StrengthSportExercise, number>();
@@ -658,8 +533,6 @@ export function buildSSCyclePlan(
           level: (input.level as string) || 'intermediate',
           goal,
           sex: (input as any).sex,
-          peds: (input as any).peds,
-          courseIntensity: (input as any).courseIntensity,
         }) || undefined
       : undefined;
   const attemptMax: StrengthSportWorkMax =
@@ -697,6 +570,16 @@ export function buildSSCyclePlan(
       w > weeks - taperWeeksOuter &&
       (goal === 'peaking' || phase === 'peaking' || phase === 'deload') &&
       !isTaper;
+    // TP-B-03: чек-ин ≤2 → безопасный делод первой недели (та же механика, что в builder:
+    // сеты/вес ×0.6, RIR 4), только если неделя не уже делод/тейпер/mock.
+    const checkinSafeDeload =
+      checkinDeload &&
+      w === 1 &&
+      !isDeload &&
+      !isTaper &&
+      !explicitMockWeek &&
+      !isOuterTaper &&
+      !(t.meta.mockWeeks || []).includes(w);
     const sessions: StrengthSportSession[] = [];
     // Один слой тейпера на неделю: шаблонный/дат-/внешний не складываются.
     let weekTaperApplied = false;
@@ -723,23 +606,23 @@ export function buildSSCyclePlan(
         const meta = exMeta(espec.id, espec.name, espec.group);
         const base = baseForExercise(espec, input.workMax || {});
         const gentle = gentleFactor(espec.id, input.injuries as any);
+        if (gentle < 1) gentleUsed = true;
         let workSets: StrengthSportSet[] = [];
         let totalSets = 0;
         for (const ss of espec.sets) totalSets += ss.sets;
         // Контест-цель и дата-тейпер недели — как в билдере (оба режима)
         const ce = contestEvents.find((e: any) => e && e.id === espec.id);
-        const dateTaper = dateTaperForWeek(
-          espec.id,
+        const dateTaper = resolveWeekDateTaper({
+          id: espec.id,
           w,
-          weeks,
           phase,
           ssMode,
-          input.competitionDate,
-          startDateIso,
+          compDate: input.competitionDate,
+          startDate: startDateIso,
           sessionDate,
-          (input as any).blockModel,
+          blockModel: (input as any).blockModel,
           sex,
-        );
+        });
         let contestHit = false;
         // Вес меняли тейпер/контест/делод-гарды/DUP — pct обязан соответствовать.
         let weightMutated = false;
@@ -764,9 +647,13 @@ export function buildSSCyclePlan(
           // Female-коэффы (паритет с билдером)
           if (sex === 'female' && weight > 0) {
             const id = espec.id;
-            if (id.includes('press') || id.includes('ohp') || id.includes('log') || id === 'bench_bar')
+            if (id.includes('press') || id.includes('ohp') || id.includes('log') || id === 'bench_bar') {
               weight = round25(weight * 0.88);
-            else if (isCarryEvent(id)) weight = round25(weight * 0.9);
+              femaleCoeffApplied = true;
+            } else if (isCarryEvent(id)) {
+              weight = round25(weight * 0.9);
+              femaleCoeffApplied = true;
+            }
           }
           // Травмы — всегда (безопасность выше дословности)
           if (gentle < 1 && weight > 0) weight = round25(weight * gentle);
@@ -789,6 +676,7 @@ export function buildSSCyclePlan(
             weight = Math.min(contestW, Math.max(weight, contestW * 0.85));
             if (weight !== prevWeight) weightMutated = true;
             contestHit = true;
+            contestProgressionApplied = true;
           }
           let rir = ss.rir ?? rirForWeek(w, weeks, goal, isOly(espec.id));
           if (isDeload || isTaper) {
@@ -811,7 +699,7 @@ export function buildSSCyclePlan(
               /* фокус недоступен */
             }
           }
-          const wm = weakMultFor(espec.id, rawWeak);
+          const wm = weakMultForExercise(espec.id, rawWeak);
           if (wm !== 1) fwMult *= wm;
           const specSets =
             fwMult === 1
@@ -932,7 +820,7 @@ export function buildSSCyclePlan(
         let finalSets = workSets;
         let finalRirBump = 0;
         if (mode === 'adapt') {
-          const th = vbtThresholds(espec.id);
+          const th = vbtThresholdsFor(espec.id);
           const minSets = espec.id === 'tire_flip' ? 1 : 2;
           let mult = 1;
           if (outM < 1) mult *= outM;
@@ -948,13 +836,13 @@ export function buildSSCyclePlan(
             finalRirBump += 1;
           }
           // Per-lift VBT-history (3 точки) — как в билдере
-          const hist = histLossFor(espec.id, vHist);
+          const hist = vbtHistLossPctFor(espec.id, vHist);
           if (hist > th.low && finalSets.length > 2) {
             mult *= hist > th.high ? 0.8 : 0.9;
             finalRirBump += hist > th.high ? 2 : 1;
           }
           // Дневник e1RM-тренд 28д: просадка −5% → −15% объёма, плато → +1 сет
-          const tr = trendFor(espec.id, trends);
+          const tr = trendForLift(espec.id, trends);
           let plateau = false;
           if (tr) {
             if (tr.changePct < -5) {
@@ -1069,7 +957,7 @@ export function buildSSCyclePlan(
 
     // Mock-неделя из meta: если явной разметки заявок нет — последняя сессия
     // заменяется симуляцией старта 3+3 (не добавляем шестой день).
-    if (t.meta.mode === 'weightlifting' && t.meta.mockWeeks?.includes(w) && sessions.length) {
+    if (t.meta.mode === 'weightlifting' && t.meta.mockWeeks?.includes(w) && sessions.length && mockAllowedByProfile) {
       if (!explicitMockWeek) {
         const mock = buildMockMeet(attemptMax, strategy, (input as any).entryTotalKg);
         if (mock) {
@@ -1141,34 +1029,38 @@ export function buildSSCyclePlan(
               : cond.system === 'lactic'
                 ? 'tire_flip'
                 : 'sled_push_sprint';
-          const cws: any = { reps: 1, rir: 3, weight: 0, tempo: 'X-0-X-0', restSeconds: cond.restS };
-          sessions.push({
-            day: sessions.length + 1,
-            week: w,
-            sessionTag: 'cond_day',
-            character: 'лёг',
-            exercises: [
-              {
-                id: condExId,
-                name: `Кондиция ${cond.system}`,
-                group: 'legs',
-                pattern: 'carry',
-                role: 'accessory',
-                character: 'лёг',
-                sets: 3,
-                reps: '1',
-                rir: 3,
-                weight: 0,
-                workSets: [cws, { ...cws }, { ...cws }],
-                warmupSets: [],
-                tempo: 'X-0-X-0',
-                restSeconds: cond.restS,
-                comment: `Кондиция ${cond.system}: ${cond.protocol} ${cond.durationMin}′ RPE${cond.rpe} · ${cond.note}`,
-              },
-            ],
-            durationMin: cond.durationMin + 5,
-          } as any);
-          sessions.sort((a, b) => a.day - b.day);
+          if (!evaluateExerciseSafetyForProfile(condExId, gateProfile).allowed) {
+            warnings.push(`Нед ${w}: cond_day (${condExId}) пропущен — профиль исключает/ограничивает упражнение`);
+          } else {
+            const cws: any = { reps: 1, rir: 3, weight: 0, tempo: 'X-0-X-0', restSeconds: cond.restS };
+            sessions.push({
+              day: sessions.length + 1,
+              week: w,
+              sessionTag: 'cond_day',
+              character: 'лёг',
+              exercises: [
+                {
+                  id: condExId,
+                  name: `Кондиция ${cond.system}`,
+                  group: 'legs',
+                  pattern: 'carry',
+                  role: 'accessory',
+                  character: 'лёг',
+                  sets: 3,
+                  reps: '1',
+                  rir: 3,
+                  weight: 0,
+                  workSets: [cws, { ...cws }, { ...cws }],
+                  warmupSets: [],
+                  tempo: 'X-0-X-0',
+                  restSeconds: cond.restS,
+                  comment: `Кондиция ${cond.system}: ${cond.protocol} ${cond.durationMin}′ RPE${cond.rpe} · ${cond.note}`,
+                },
+              ],
+              durationMin: cond.durationMin + 5,
+            } as any);
+            sessions.sort((a, b) => a.day - b.day);
+          }
         }
       } catch {
         /* кондиция недоступна */
@@ -1215,7 +1107,7 @@ export function buildSSCyclePlan(
     // Волна объёма — после бюджетного капа (adapt): бюджет недели остаётся
     // пределом, поэтому финализатор не срежет волну обратно.
     // Единый проход объёма (adapt): волна × фаза × masters за один расчёт.
-    if (mode === 'adapt' && !isDeload && !isTaper && !weekTaperApplied && !isOuterTaper) {
+    if (mode === 'adapt' && !isDeload && !isTaper && !weekTaperApplied && !isOuterTaper && !checkinSafeDeload) {
       let waveFactor = waveAmp > 0 ? volumeWaveFactor(waveIdx, waveAmp) : 1;
       if (waveAmp > 0 || hasByLift) {
         if (hasByLift && byLiftCfg) {
@@ -1253,19 +1145,54 @@ export function buildSSCyclePlan(
         if (pipeline.tooDeep) deepWeeks.push(w);
       }
     }
+    // TP-B-03: чек-ин ≤2 — безопасный делод первой недели (сеты/вес ×0.6, RIR 4).
+    if (checkinSafeDeload) {
+      for (const sess of sessions) {
+        for (const ex of sess.exercises) {
+          const orig = ex.workSets.length;
+          if (!orig) continue;
+          const minS = ex.id === 'tire_flip' ? 1 : 2;
+          const keep = Math.min(orig, Math.max(minS, Math.round(orig * 0.6)));
+          const base = exBase.get(ex) || 0;
+          const scaled = ex.workSets.slice(0, keep).map((ws) => {
+            const weight = ws.weight > 0 ? round25(ws.weight * 0.6) : ws.weight;
+            const pct = weight > 0 && base > 0 ? (pctFromWeight(weight, base) ?? ws.pct) : ws.pct;
+            return { ...ws, weight, rir: 4, ...(pct != null ? { pct } : {}) };
+          });
+          ex.workSets = scaled;
+          ex.sets = scaled.length;
+          ex.weight = scaled.reduce((a, s) => Math.max(a, s.weight), 0);
+          ex.rir = 4;
+          ex.warmupSets =
+            ex.weight >= 15
+              ? warmupRampFor(ex.weight, ex.id).map(
+                  (s) => ({ reps: s.reps, rir: s.rir, weight: s.weight }) as StrengthSportSet,
+                )
+              : [];
+          ex.comment = [ex.comment, 'Делод по чек-ину'].filter(Boolean).join(' · ');
+        }
+      }
+      checkinDeloadApplied = true;
+    }
     // Единый пересчёт сумм из фактических сетов (тейперы/mock/кондиция/бюджет).
     const wk: StrengthSportWeek = {
       week: w,
-      phase,
+      phase: checkinSafeDeload ? ('deload' as any) : phase,
       volumeTag:
-        waveAmp > 0 && mode === 'adapt' && !isDeload && !isTaper && !weekTaperApplied && !isOuterTaper
+        waveAmp > 0 &&
+        mode === 'adapt' &&
+        !isDeload &&
+        !isTaper &&
+        !weekTaperApplied &&
+        !isOuterTaper &&
+        !checkinSafeDeload
           ? volumeWaveFactor(waveIdx - 1, waveAmp) > 1.001
             ? 'high'
             : volumeWaveFactor(waveIdx - 1, waveAmp) < 0.999
               ? 'low'
               : 'base'
           : undefined,
-      deload: isDeload,
+      deload: isDeload || checkinSafeDeload,
       taper: isTaper || weekTaperApplied,
       sessions,
     } as StrengthSportWeek;
@@ -1323,9 +1250,19 @@ export function buildSSCyclePlan(
       }, как в билдере)`,
     );
   }
+  if (checkinDeload) {
+    rationale.push(
+      checkinDeloadApplied
+        ? `📋 Чек-ин ${Number(input.checkinScore)}/5 → делод (движок): нед 1 — сеты/вес ×0.6, RIR 4`
+        : `📋 Чек-ин ${Number(input.checkinScore)}/5 → делод (движок): нед 1 уже делод/тейпер/mock — доп. срез не применён`,
+    );
+  }
+  // TP-B-03: готовность/боль/флаги из build path — честные предупреждения (не блок).
+  for (const sw of readinessSafetyWarningsSS((input as any).readinessSafety)) warnings.push(sw);
 
   const snap: any = {
     ...input,
+    ...(Array.isArray((input as any).peds) ? { peds: sanitizeStrengthPedNames((input as any).peds) } : {}),
     cycleId: t.meta.id,
     cycleMode: mode,
     weeks: t.meta.weeks,
@@ -1335,8 +1272,46 @@ export function buildSSCyclePlan(
     daysPerWeek: maxSessionsPerWeek || Math.min(t.meta.sessionsPerWeekMax ?? t.meta.sessionsPerWeek, 6),
   };
   if (wcProto) snap.weightCutProtocolSS = wcProto;
+  // Волна 2A (TP-C-01/TP-C-02): происхождение пути A (шаблон/адаптация, provenance
+  // из карты гида, адаптации гейтов, реально сгенерированные движком шаги).
+  const engineGenerated: string[] = ['warmup', 'rest', 'tempo'];
+  if (checkinDeloadApplied) engineGenerated.push('deload_scale');
+  if (dateTaperApplied) engineGenerated.push('date_taper');
+  if (outerTaperApplied) engineGenerated.push('outer_taper');
+  if (gentleUsed) engineGenerated.push('gentle_injury');
+  if (fallbackUsed.size > 0) engineGenerated.push('equipment_fallback');
+  if (tm !== 1) engineGenerated.push('tm_factor');
+  if (femaleCoeffApplied) engineGenerated.push('female_coeff');
+  if (contestProgressionApplied) engineGenerated.push('contest_progression');
+  const rawProv = CYCLES_GUIDE_SOURCE_MAP[t.meta.id];
+  const sourceStatus: 'explicit' | 'not_stated' = rawProv?.sourceStatus === 'explicit' ? 'explicit' : 'not_stated';
+  const sourceLine =
+    rawProv && typeof rawProv.sourceLine === 'string' && rawProv.sourceLine.trim()
+      ? rawProv.sourceLine
+      : CYCLES_GUIDE_NOT_STATED_SOURCE;
+  const source = buildPlanSource({
+    path: 'catalog',
+    origin: gateAdaptations.length ? 'adapted' : 'template',
+    inputHash,
+    programId: t.meta.id,
+    programTitle: t.meta.title,
+    programVersion: 'v1',
+    mode,
+    provenance: {
+      sourceLine,
+      sourceStatus,
+      sourceKind: sourceStatus === 'explicit' ? 'open_template' : 'not_stated',
+    },
+    adaptations: gateAdaptations.length
+      ? gateAdaptations.map((a) => ({ kind: a.kind, fromId: a.fromId, toId: a.toId, reason: a.reason }))
+      : undefined,
+    engineGenerated,
+  });
   const plan: StrengthSportPlan = {
-    id: `ssc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    id:
+      typeof opts?.planId === 'string' && opts.planId.trim()
+        ? opts.planId.trim()
+        : buildDeterministicPlanId({ path: 'catalog', inputHash }),
     mode: ssMode as any,
     goal: goal as any,
     level: (input.level as any) || 'intermediate',
@@ -1350,6 +1325,7 @@ export function buildSSCyclePlan(
     // Бюджет, с которым цикл собран: инъекция коррекций уважает его, а не уровень.
     weeklyBudget: budget,
     usedPlaceholderWorkMax: placeholderKeys.length ? placeholderKeys : undefined,
+    source,
   };
   if (wcProto) (plan as any).weightCutProtocol = wcProto;
   // DUP / интенсив-техника поверх цикла — как в билдере (только adapt)
@@ -1429,7 +1405,7 @@ export function buildSSCyclePlan(
   plan.readiness = readiness;
   plan.masters = masters || undefined;
   plan.female = female || undefined;
-  if (t.meta.mode === 'weightlifting' && t.meta.mockWeeks?.length) {
+  if (t.meta.mode === 'weightlifting' && t.meta.mockWeeks?.length && mockAllowedByProfile) {
     // Явно размеченная mock-неделя: карточка строится из ЕЁ фактических заявок,
     // иначе при attemptsFromForecast/aggressive карточка ≠ неделя.
     const explicitMockWeekNo = [...(t.meta.mockWeeks || [])].reverse().find((wn) => explicitMockWeekNos.has(wn));
@@ -1504,7 +1480,13 @@ export function buildSSCyclePlan(
       warnings.push(`Mock-неделя ${mockWeekNo}: ПМ ивентов не заданы — сводка mock-старта не построена`);
     }
   }
-  if (t.meta.mode === 'weightlifting' && (input.workMax as any)?.snatch && (input.workMax as any)?.cleanJerk) {
+  if (
+    t.meta.mode === 'weightlifting' &&
+    (input.workMax as any)?.snatch &&
+    (input.workMax as any)?.cleanJerk &&
+    // P2 (ревью): исключённые рывок/толчок не показываем в карточке попыток.
+    !(input.excludedExercises || []).some((s) => ['snatch', 'clean_and_jerk'].includes(String(s).toLowerCase()))
+  ) {
     plan.wlMeetPlan = buildWLMeetPlan((attemptMax as any).snatch, (attemptMax as any).cleanJerk, strategy, {
       bodyweight: (input as any).bodyweight,
       sex: (input as any).sex,
@@ -1591,5 +1573,38 @@ export function buildSSCyclePlan(
   }
   if (plan.forecast) rationale.push(plan.forecast.note);
   plan.validation = { ok: errors.length === 0, warnings, errors };
+  // W3B / TP-B-04: минимальный decisionTrace недель цикла (phaseSource/taper/deload/volume).
+  // Selections для шаблона не пишем: состав задан шаблоном, не выбором движка.
+  const traceWeeks: StrengthSportDecisionTraceWeek[] = weeksData.map((wk) => {
+    const w = wk.week;
+    const templatePhaseHit =
+      !!t.meta.phases?.some((p) => w >= p.weekStart && w <= p.weekEnd) ||
+      !!t.meta.deloadWeeks?.includes(w) ||
+      !!t.meta.taperWeeks?.includes(w);
+    const vol = volumeReport.find((r) => r.week === w);
+    const tw: any = {
+      week: w,
+      phase: wk.phase,
+      deload: !!wk.deload,
+      phaseSource: templatePhaseHit ? 'template' : 'phaseForWeek',
+    };
+    if (checkinDeloadApplied && w === 1 && wk.deload) tw.autoDeload = true;
+    if (wk.taper) {
+      tw.taper = {
+        kind: t.meta.taperWeeks?.includes(w) ? 'template' : input.competitionDate ? 'date' : 'outer',
+      };
+    }
+    if (vol) {
+      tw.volume = {
+        before: vol.before,
+        requested: vol.requested,
+        target: vol.target,
+        after: vol.after,
+        sources: vol.sources.map((s) => ({ id: s.id, factor: s.factor })),
+      };
+    }
+    return tw as StrengthSportDecisionTraceWeek;
+  });
+  plan.decisionTrace = boundDecisionTrace({ v: 1 as const, weeks: traceWeeks });
   return plan;
 }

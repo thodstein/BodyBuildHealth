@@ -1,6 +1,6 @@
 /**
  * cycle-catalog-arm-ss.test.tsx — арм + ТА/стронг в каталоге циклов:
- *  - разделы «Арм» (19 именных) и «ТА·Стронг» (15 SS) на месте;
+ *  - разделы «Арм» (27 именных) и «ТА·Стронг» (47 SS) на месте;
  *  - «Все» показывает все три библиотеки;
  *  - поиск/фильтры/избранное (префиксы arm:/ss:) работают;
  *  - SSCycleLayoutView и ArmPhaseStrip рендерятся без крашей.
@@ -34,7 +34,7 @@ describe('CycleCatalog — арм + ТА/стронг', () => {
 
   it('библиотеки содержат ожидаемое число циклов', () => {
     expect(ARM_CYCLE_LIBRARY.length).toBe(27); // было 19 → 27 (PRO-PLAN R2)
-    expect(SS_CYCLES.length).toBe(32); // было 15 → 32 (PRO-волна циклов ТА/стронга/гибрида)
+    expect(SS_CYCLES.length).toBe(47); // было 15 → 32 → 47 (PRO-волна + W2C/PAR-1: ТА 19 / стронг 19 / гибрид 9)
     expect(LMS_CYCLES.length).toBeGreaterThan(0);
   });
 

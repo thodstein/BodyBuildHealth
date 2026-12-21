@@ -22,6 +22,8 @@ export interface StrengthPlansLibraryCardProps {
   onLoad?: (plan: StrengthSportPlan) => boolean | void;
   /** id плана после успешного удаления из хранилища (обратная совместимость: колбэк опционален). */
   onDeleted?: (id: string) => void;
+  /** Открыть список сразу (вид «Мои планы»); по умолчанию карточка свёрнута. */
+  defaultOpen?: boolean;
 }
 
 function formatSavedAt(iso: string | null): string {
@@ -50,7 +52,11 @@ function fmtDelta(v: number): string {
   return `${r > 0 ? '+' : '−'}${txt}`;
 }
 
-export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> = ({ onLoad, onDeleted }) => {
+export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> = ({
+  onLoad,
+  onDeleted,
+  defaultOpen = false,
+}) => {
   const [items, setItems] = React.useState<SavedSSPlanView[]>(() => listSavedSSPlans());
   const [plans, setPlans] = React.useState<StrengthSportPlan[]>(() => loadStrengthSportPlans());
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -244,7 +250,7 @@ export const StrengthPlansLibraryCard: React.FC<StrengthPlansLibraryCardProps> =
         subtitle="список / загрузка / переименование / удаление"
         collapsible
         lazyBody
-        defaultOpen={false}
+        defaultOpen={defaultOpen}
         summary={`${items.length} сохранённых`}
       >
         {status && (

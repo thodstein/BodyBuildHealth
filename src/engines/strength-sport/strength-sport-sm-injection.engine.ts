@@ -15,6 +15,7 @@ import { auditInol } from './strength-sport-ta-inol.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
 import { getExerciseMeta, SS_EX_META } from './strength-sport-pool.engine';
 import { isBodyweightExerciseSS } from './strength-sport-load-model';
+import { evaluateExerciseSafetyForProfile, type StrengthSportGateProfile } from './strength-sport-program-gates.engine';
 import { getExerciseByIdFull } from '../../core/exercise-catalog';
 
 const KNOWN_SM_CORR_IDS = new Set(Object.values(SM_FALLBACK_BY_WP));
@@ -128,7 +129,7 @@ function computeBudgetSM(plan: StrengthSportPlan): number {
     return plan.weeklyBudget;
   }
   const level = (plan as any).level ?? (plan as any).inputSnapshot?.level ?? 'intermediate';
-  const map: Record<string, number> = { beginner: 60, intermediate: 85, advanced: 110, enhanced: 135 };
+  const map: Record<string, number> = { beginner: 60, intermediate: 85, advanced: 110, enhanced: 110 };
   return map[level] ?? 85;
 }
 
@@ -140,6 +141,16 @@ export function injectSMWeakPoints(
   if (!weakPoints || weakPoints.length === 0) return { plan, injected: 0, skippedBudget: 0, skippedDup: 0, notes: [] };
   const copy: StrengthSportPlan = JSON.parse(JSON.stringify(plan));
   const budget = opts.budget ?? computeBudgetSM(plan as any);
+  const injGateProfile: StrengthSportGateProfile = {
+    excludedExercises: (copy.inputSnapshot as any)?.excludedExercises,
+    injuries: (copy.inputSnapshot as any)?.injuries,
+    mobilityRestrictions: (copy.inputSnapshot as any)?.mobilityRestrictions,
+    equipment: copy.inputSnapshot?.equipment,
+    level: copy.level as any,
+    age: (copy.inputSnapshot as any)?.age,
+    sex: (copy.inputSnapshot as any)?.sex,
+    avoidAxialLoad: (copy.inputSnapshot as any)?.avoidAxialLoad,
+  };
   let injected = 0,
     skippedBudget = 0,
     skippedDup = 0;
@@ -164,6 +175,12 @@ export function injectSMWeakPoints(
     }
     if (!corrId) {
       notes.push(`⚠ ${wp} — нет коррекции`);
+      continue;
+    }
+    // TP-A-02/P1: пропускаем коррекцию, если профиль её исключает/запрещает.
+    const smSafety = evaluateExerciseSafetyForProfile(corrId, injGateProfile);
+    if (!smSafety.allowed) {
+      notes.push(`⊘ ${corrId} — ограничение профиля (${smSafety.reason || 'safety'})`);
       continue;
     }
     // ⭐ из Коррекции (библиотечный id): честная вставка — реальное id + доза карточки
@@ -202,6 +219,11 @@ export function injectSMWeakPoints(
       ) {
         exReps = cardProto.reps;
       }
+    }
+    const injGate = evaluateExerciseSafetyForProfile(corrId, injGateProfile);
+    if (!injGate.allowed) {
+      notes.push(`⊘ ${corrId} — запрещено профилем: ${injGate.reason || 'ограничение'}`);
+      continue;
     }
     const weekIdxs =
       Array.isArray(opts.weekIdxs) && opts.weekIdxs.length
@@ -350,7 +372,7 @@ export function injectSMWeakPoints(
 }
 
 export function computeBudgetSMFallback(level: string): number {
-  const map: Record<string, number> = { beginner: 60, intermediate: 85, advanced: 110, enhanced: 135 };
+  const map: Record<string, number> = { beginner: 60, intermediate: 85, advanced: 110, enhanced: 110 };
   return map[level] ?? 85;
 }
 

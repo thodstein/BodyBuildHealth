@@ -51,7 +51,7 @@ describe('P0-3: водяной знак демо-ПМ в XLSX (бинарный 
     expect(buf[0]).toBe(0x50);
     expect(buf[1]).toBe(0x4b);
     const wb = XLSX.read(buf, { type: 'array' });
-    expect(wb.SheetNames).toEqual(['План', 'Упражнения', 'Методика']);
+    expect(wb.SheetNames).toEqual(['План', 'Упражнения', 'Методика', 'Происхождение', 'Пояснения']);
     const sheet: any[][] = XLSX.utils.sheet_to_json(wb.Sheets['План'], { header: 1, defval: '' });
 
     // первая строка — watermark, вторая — заголовок, дальше все данные
@@ -99,14 +99,18 @@ describe('P0-3: водяной знак демо-ПМ в XLSX (бинарный 
     expect(html).toContain(
       '⚠ Демо-веса: не введены ПМ: snatch, front_squat — план не персональный (placeholder 60/80/100/120).',
     );
-    expect((html.match(/<th /g) || []).length).toBe(16);
-    expect((html.match(/<td /g) || []).length).toBe(strengthExportRows(plan).length * 16);
+    const mainStart = html.indexOf('<table border="1">');
+    const mainTable = html.slice(mainStart, html.indexOf('</table>', mainStart));
+    expect((mainTable.match(/<th /g) || []).length).toBe(16);
+    expect((mainTable.match(/<td /g) || []).length).toBe(strengthExportRows(plan).length * 16);
+    expect(html).toContain('data-xlsx-explanations="1"');
 
     const noWmPlan = makePlan();
     delete (noWmPlan as any).usedPlaceholderWorkMax;
     const noWm = buildStrengthXlsxHtml(noWmPlan);
     expect(noWm).not.toContain('data-xlsx-watermark');
-    expect(noWm).not.toContain('Демо-веса');
+    // W5C: L0-пояснения могут цитировать buildWarnings сборки; баннера-водяного знака нет.
+    expect(noWm).not.toContain('⚠ Демо-веса: не введены ПМ:');
   });
 
   it('HTML-XLS: ключи placeholder экранируются (XSS), XLSX остаётся валидным', () => {

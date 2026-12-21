@@ -9,6 +9,7 @@
 import type { StrengthSportMode, StrengthSportPlan } from './strength-sport.types';
 import { loadStrengthSportPlan, loadStrengthSportPlans, removeStrengthSportPlan } from './strength-sport-storage';
 import { plannedTonnageForExerciseSS } from './strength-sport-aggregates';
+import { isPlanSourceShape } from './strength-sport-plan-source.engine';
 
 const LIST_KEY = 'he_strength_sport_plans_v1';
 const PLAN_KEY = 'he_strength_sport_plan_v1';
@@ -239,6 +240,21 @@ export function formatSSPlanSummary(plan: StrengthSportPlan): string {
 
 // ─── Сравнение двух сохранённых планов (параметры, не рекомендация) ───
 
+/**
+ * Волна 2A: сводка происхождения стороны сравнения (из `plan.source`).
+ * Аддитивное поле: старые поля `SSPlanCompareSide` не меняются; при отсутствии
+ * валидного source поле `source` не заполняется.
+ */
+export interface SSPlanCompareSource {
+  path: 'catalog' | 'builder';
+  origin: string;
+  programId?: string;
+  programTitle?: string;
+  mode?: string;
+  sourceStatus?: 'explicit' | 'not_stated';
+  adaptationsCount: number;
+}
+
 export interface SSPlanCompareSide {
   id: string;
   name: string;
@@ -252,6 +268,8 @@ export interface SSPlanCompareSide {
   totalTonnageKg: number;
   topWeightKg: number;
   keyPm: { snatch?: number; cleanJerk?: number; backSquat?: number; deadlift?: number };
+  /** Волна 2A: сводка `plan.source` (путь/происхождение/программа/режим/статус/адаптации). */
+  source?: SSPlanCompareSource;
 }
 
 export interface SSPlanCompareResult {
@@ -270,6 +288,23 @@ export interface SSPlanCompareResult {
 }
 
 const COMPARE_PM_KEYS = ['snatch', 'cleanJerk', 'backSquat', 'deadlift'] as const;
+
+/** Волна 2A: сводка происхождения для сравнения; невалидный/отсутствующий source → undefined. */
+function compareSourceOf(raw: unknown): SSPlanCompareSource | undefined {
+  if (!isPlanSourceShape(raw)) return undefined;
+  const out: SSPlanCompareSource = {
+    path: raw.path,
+    origin: raw.origin,
+    adaptationsCount: Array.isArray(raw.adaptations) ? raw.adaptations.length : 0,
+  };
+  if (typeof raw.programId === 'string' && raw.programId.trim()) out.programId = raw.programId.trim();
+  if (typeof raw.programTitle === 'string' && raw.programTitle.trim()) out.programTitle = raw.programTitle.trim();
+  if (typeof raw.mode === 'string' && raw.mode) out.mode = raw.mode;
+  if (raw.provenance && typeof raw.provenance.sourceStatus === 'string') {
+    out.sourceStatus = raw.provenance.sourceStatus;
+  }
+  return out;
+}
 
 /** Сводка стороны сравнения: недели/сеты/тоннаж/топ-вес считаются по workSets, ПМ — из workMax (>0). */
 function compareSideOf(raw: unknown): SSPlanCompareSide {
@@ -353,6 +388,8 @@ function compareSideOf(raw: unknown): SSPlanCompareSide {
   if (goal) side.goal = goal;
   if (level) side.level = level;
   if (cycleId) side.cycleId = cycleId;
+  const sourceSummary = compareSourceOf(plan.source);
+  if (sourceSummary) side.source = sourceSummary;
   return side;
 }
 

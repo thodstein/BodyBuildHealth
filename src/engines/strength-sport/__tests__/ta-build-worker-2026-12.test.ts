@@ -3,12 +3,11 @@
  * ТА/стронга в Web Worker (паритет с BB: bb-build-async / handler / worker).
  *
  * Держим под замком:
- *  1. набор ключей хранилища (ратчет: новый ключ, который читает сборка, без
- *     обновления `SS_WORKER_STORAGE_KEYS` → красный тест);
- *  2. `handleStrengthSportWorkerRequest` со снимком localStorage возвращает
- *     план, побайтно равный синхронной сборке (кроме `id`: он генерится
- *     `Date.now()+Math.random()` в builder ~строка 1942 — единственное
- *     нестабильное поле; `savedAt` сборкой не создаётся, но тоже нормализуем);
+ *  1. Волна 2A: сборка storage-free (не читает localStorage; HRV — снимком входа
+ *     `hrvHistory`), `SS_WORKER_STORAGE_KEYS` оставлен для совместимости снимка;
+ *  2. `handleStrengthSportWorkerRequest` без снимка возвращает план, побайтно
+ *     равный синхронной сборке (id/source детерминированы — без Date.now/Math.random;
+ *     `savedAt` сборкой не создаётся, но нормализуем);
  *  3. `buildStrengthPlanAsync` в jsdom (без Worker) считает синхронно и
  *     отдаёт `usedWorker:false` + `fallbackReason`; с фейковым воркером —
  *     `usedWorker:true` и тот же план; любые сбои воркера (DataCloneError,
@@ -57,9 +56,10 @@ const WM_PARTIAL: StrengthSportWorkMax = {
 
 const DATES = { startDate: '2026-11-02', competitionDate: '2026-12-20' };
 
-/** 8 замеров HRV (объекты `{ date, hrvMs }` — так их читает builder), последний в «опасной» зоне (< mean − SD) → readinessMult 0.85. */
+/** 8 замеров HRV (объекты `{ date, hrvMs }` — формат legacy-лога), последний в «опасной» зоне (< mean − SD) → readinessMult 0.85. */
+const HRV_VALUES = [60, 60, 60, 60, 60, 60, 60, 30];
 const HRV_DANGEROUS = JSON.stringify(
-  [60, 60, 60, 60, 60, 60, 60, 30].map((hrvMs, i) => ({
+  HRV_VALUES.map((hrvMs, i) => ({
     date: `2026-11-0${i + 1}`,
     hrvMs,
   })),
@@ -88,16 +88,13 @@ function makeInput(m: {
 
 /**
  * Стабильная сериализация плана для сравнения.
- * Единственное нестабильное поле сборки — `id`:
- * `ss_${Date.now()}_${Math.random().toString(36).slice(2, 6)}` (builder ~1942).
+ * Волна 2A: id и source детерминированы, поэтому сравниваются verbatim.
  * `savedAt` добавляет только `saveStrengthSportPlan`, сборка его не пишет —
- * удаляем на случай обёртки. Все остальные поля (weeksData, workMax,
- * validation, rationale, inputSnapshot, weeklyBudget, аудиты) сравниваются
- * verbatim.
+ * удаляем на случай обёртки. Все поля (id, source, weeksData, workMax,
+ * validation, rationale, inputSnapshot, weeklyBudget, аудиты) сравниваются verbatim.
  */
 function stablePlanJson(plan: StrengthSportPlan): string {
   const copy: any = JSON.parse(JSON.stringify(plan));
-  copy.id = '<normalized-id>';
   delete copy.savedAt;
   return JSON.stringify(copy);
 }
@@ -230,7 +227,7 @@ afterEach(() => {
 });
 
 describe('TA/Strong build worker — handler и снимок хранилища', () => {
-  it('ратчет: сборка читает только ключи из SS_WORKER_STORAGE_KEYS', () => {
+  it('ратчет: сборка storage-free (localStorage не читает); SS_WORKER_STORAGE_KEYS оставлен для совместимости', () => {
     const seen = new Set<string>();
     const desc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
     Object.defineProperty(globalThis, 'localStorage', {
@@ -288,11 +285,11 @@ describe('TA/Strong build worker — handler и снимок хранилища'
       }
     }
     const actual = [...seen].sort();
-    expect(actual.length).toBeGreaterThan(0);
-    // Если упало: движок начал читать новое хранилище — добавьте ключ в
-    // SS_WORKER_STORAGE_KEYS, иначе план в воркере разойдётся с основным потоком.
-    expect(actual.every((k) => SS_WORKER_STORAGE_KEYS.includes(k))).toBe(true);
-    expect([...SS_WORKER_STORAGE_KEYS]).toEqual(expect.arrayContaining(actual));
+    // Волна 2A (TP-B-12): HRV-история приходит снимком входа `hrvHistory`,
+    // builder больше не обращается к localStorage — worker = sync без снимка.
+    expect(actual).toEqual([]);
+    // Исторический список ключей сохранён для совместимости снапшота/ратчета.
+    expect([...SS_WORKER_STORAGE_KEYS]).toEqual(['he_hrv_log']);
   });
 
   const MODES: StrengthSportMode[] = ['weightlifting', 'strongman', 'hybrid'];
@@ -351,24 +348,29 @@ describe('TA/Strong build worker — handler и снимок хранилища'
     }
   });
 
-  it('снимок he_hrv_log читается handler-ом даже без глобального localStorage; he_ss_checkin_v1 не ломает сборку', async () => {
-    const mk = () =>
-      makeInput({
-        mode: 'weightlifting',
-        goal: 'strength',
-        level: 'intermediate',
-        weeks: 6,
-        workMaxKind: 'full',
-        withDates: false,
-      });
+  it('hrvHistory в input влияет на план; handler без снимка = sync в среде без localStorage', async () => {
+    const mk = (over: Record<string, unknown> = {}) =>
+      ({
+        ...makeInput({
+          mode: 'weightlifting',
+          goal: 'strength',
+          level: 'intermediate',
+          weeks: 6,
+          workMaxKind: 'full',
+          withDates: false,
+        }),
+        ...over,
+      }) as StrengthSportInput;
 
-    // Эталон «как в основном потоке»: HRV-история лежит в localStorage.
-    localStorage.setItem('he_hrv_log', HRV_DANGEROUS);
-    const expectedWithHrv = buildStrengthSportPlan(mk());
-    localStorage.removeItem('he_hrv_log');
     const expectedWithoutHrv = buildStrengthSportPlan(mk());
-    // Санити: HRV-история реально влияет на план (recovery × readinessMult).
+    const expectedWithHrv = buildStrengthSportPlan(mk({ hrvHistory: [...HRV_VALUES] }));
+    // Санити: HRV-снимок входа реально влияет на план (recovery × readinessMult).
     expect(stablePlanJson(expectedWithHrv)).not.toBe(stablePlanJson(expectedWithoutHrv));
+
+    // Глобальный localStorage (legacy-лог) больше не влияет на builder.
+    localStorage.setItem('he_hrv_log', HRV_DANGEROUS);
+    expect(stablePlanJson(buildStrengthSportPlan(mk()))).toBe(stablePlanJson(expectedWithoutHrv));
+    localStorage.removeItem('he_hrv_log');
 
     const snapshot = {
       he_hrv_log: HRV_DANGEROUS,
@@ -378,15 +380,24 @@ describe('TA/Strong build worker — handler и снимок хранилища'
     };
     const resInWorkerEnv = await withoutLocalStorage(() => {
       expect(typeof localStorage).toBe('undefined');
-      const res = handleStrengthSportWorkerRequest({ kind: 'build', input: mk() }, snapshot);
+      const res = handleStrengthSportWorkerRequest(
+        { kind: 'build', input: mk({ hrvHistory: [...HRV_VALUES] }) },
+        snapshot,
+      );
       // Шим снят в finally — глобальный localStorage не появился.
       expect(typeof localStorage).toBe('undefined');
       return res;
     });
     expect(stablePlanJson(resInWorkerEnv.plan)).toBe(stablePlanJson(expectedWithHrv));
+
+    // Без hrvHistory и без снимка — тот же план, что и sync без HRV.
+    const resNoHrv = await withoutLocalStorage(() =>
+      handleStrengthSportWorkerRequest({ kind: 'build', input: mk() }, {}),
+    );
+    expect(stablePlanJson(resNoHrv.plan)).toBe(stablePlanJson(expectedWithoutHrv));
   });
 
-  it('handler со снимком не мутирует глобальный localStorage и читает именно снимок', () => {
+  it('handler не читает и не мутирует глобальный localStorage (legacy-снимок не влияет)', () => {
     const input = makeInput({
       mode: 'weightlifting',
       goal: 'strength',
@@ -395,17 +406,16 @@ describe('TA/Strong build worker — handler и снимок хранилища'
       workMaxKind: 'full',
       withDates: false,
     });
-    const expectedWithoutHrv = buildStrengthSportPlan(input);
+    const expected = buildStrengthSportPlan(input);
 
     localStorage.setItem('he_hrv_log', HRV_DANGEROUS);
     const before = localStorage;
     const beforeRaw = localStorage.getItem('he_hrv_log');
-    // В снимке he_hrv_log = null → движок должен увидеть null, а не глобальное значение.
     const res = handleStrengthSportWorkerRequest(
       { kind: 'build', input },
       { he_hrv_log: null, he_ss_checkin_v1: '[]' },
     );
-    expect(stablePlanJson(res.plan)).toBe(stablePlanJson(expectedWithoutHrv));
+    expect(stablePlanJson(res.plan)).toBe(stablePlanJson(expected));
     expect(localStorage).toBe(before);
     expect(localStorage.getItem('he_hrv_log')).toBe(beforeRaw);
   });
@@ -441,18 +451,9 @@ describe('TA/Strong build worker — клиент и fallback', () => {
     expect(res.ms).toBeGreaterThanOrEqual(0);
   });
 
-  it('через воркер: result.plan, снимок he_hrv_log уходит, живой воркер переиспользуется', async () => {
-    const input = makeInput({
-      mode: 'weightlifting',
-      goal: 'strength',
-      level: 'intermediate',
-      weeks: 6,
-      workMaxKind: 'full',
-      withDates: false,
-    });
-    localStorage.setItem('he_hrv_log', HRV_DANGEROUS);
-    const expected = buildStrengthSportPlan(
-      makeInput({
+  it('через воркер: result.plan с hrvHistory, снимок he_hrv_log уходит, живой воркер переиспользуется', async () => {
+    const input: StrengthSportInput = {
+      ...makeInput({
         mode: 'weightlifting',
         goal: 'strength',
         level: 'intermediate',
@@ -460,7 +461,20 @@ describe('TA/Strong build worker — клиент и fallback', () => {
         workMaxKind: 'full',
         withDates: false,
       }),
-    );
+      hrvHistory: [...HRV_VALUES],
+    };
+    localStorage.setItem('he_hrv_log', HRV_DANGEROUS);
+    const expected = buildStrengthSportPlan({
+      ...makeInput({
+        mode: 'weightlifting',
+        goal: 'strength',
+        level: 'intermediate',
+        weeks: 6,
+        workMaxKind: 'full',
+        withDates: false,
+      }),
+      hrvHistory: [...HRV_VALUES],
+    } as StrengthSportInput);
     const fake = makeFakeWorker({ clearHrvOnPost: true });
     let created = 0;
     const deps = {

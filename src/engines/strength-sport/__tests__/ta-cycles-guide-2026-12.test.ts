@@ -1,7 +1,7 @@
 /**
- * ta-cycles-guide-2026-12.test.ts — справочник-гид по всем 32 циклам ТА/стронга (Волна 7).
+ * ta-cycles-guide-2026-12.test.ts — справочник-гид по всем циклам ТА/стронга (Волна 7 + W2C/PAR-1).
  * Проверяет полноту/порядок записей, совпадение с meta SS_CYCLES, карту происхождения
- * (26 explicit / 6 not_stated), фильтры (режим/уровень/период/недели/оборудование/поиск),
+ * (26 explicit / 21 not_stated), фильтры (режим/уровень/период/недели/оборудование/поиск),
  * сравнение без рекомендаций, сводку, формат текста и отсутствие мутаций/выдуманных ссылок.
  */
 import { readFileSync } from 'node:fs';
@@ -28,15 +28,31 @@ const NOT_STATED_IDS = [
   'ss-sm-press-6',
   'ss-ta-base-6',
   'ss-ta-peak-4',
+  // W2C/PAR-1: новые циклы без выдуманного источника.
+  'ss-ta-tech-start-4',
+  'ss-ta-strength-4d-6',
+  'ss-ta-peak-5d-4',
+  'ss-ta-female-base-6',
+  'ss-ta-masters-3d-8',
+  'ss-sm-start-3d-6',
+  'ss-sm-static-4d-8',
+  'ss-sm-moving-5d-8',
+  'ss-sm-peak-5',
+  'ss-sm-cond-4d-6',
+  'ss-hb-start-3d-4',
+  'ss-hb-strength-4d-8',
+  'ss-hb-power-5d-8',
+  'ss-hb-peak-3d-5',
+  'ss-hb-tech-4d-6',
 ];
 const ENGINE_SOURCE = readFileSync(resolve(__dirname, '..', 'strength-sport-cycles-guide.engine.ts'), 'utf8');
 
 describe('CyclesGuide: покрытие и соответствие SS_CYCLES', () => {
-  it('все 32 цикла в порядке SS_CYCLES, id уникальны, getCyclesGuide/list работают', () => {
-    expect(SS_CYCLES.length).toBe(32);
+  it('все 47 циклов в порядке SS_CYCLES, id уникальны, getCyclesGuide/list работают', () => {
+    expect(SS_CYCLES.length).toBe(47);
     expect(CYCLES_GUIDE.length).toBe(SS_CYCLES.length);
     expect(listCyclesGuideIds()).toEqual(SS_CYCLES.map((c) => c.meta.id));
-    expect(new Set(listCyclesGuideIds()).size).toBe(32);
+    expect(new Set(listCyclesGuideIds()).size).toBe(47);
 
     for (const cycle of SS_CYCLES) {
       const entry = getCyclesGuide(cycle.meta.id);
@@ -117,13 +133,13 @@ describe('CyclesGuide: покрытие и соответствие SS_CYCLES', 
 });
 
 describe('CyclesGuide: происхождение (шапки файлов)', () => {
-  it('карта покрывает все 32 id; 26 explicit и 6 not_stated', () => {
+  it('карта покрывает все 47 id; 26 explicit и 21 not_stated', () => {
     const ids = SS_CYCLES.map((c) => c.meta.id).sort();
     expect(Object.keys(CYCLES_GUIDE_SOURCE_MAP).sort()).toEqual(ids);
 
     const notStated = CYCLES_GUIDE.filter((e) => e.sourceStatus === 'not_stated').map((e) => e.id);
     expect(notStated.sort()).toEqual([...NOT_STATED_IDS].sort());
-    expect(notStated.length).toBe(6);
+    expect(notStated.length).toBe(21);
     expect(CYCLES_GUIDE.filter((e) => e.sourceStatus === 'explicit').length).toBe(26);
 
     for (const id of NOT_STATED_IDS) {
@@ -154,34 +170,34 @@ describe('CyclesGuide: происхождение (шапки файлов)', ()
 });
 
 describe('CyclesGuide: filterCyclesGuide', () => {
-  it('пустой фильтр → все 32 в порядке CYCLES_GUIDE; вход не мутируется', () => {
+  it('пустой фильтр → все 47 в порядке CYCLES_GUIDE; вход не мутируется', () => {
     const before = JSON.stringify(SS_CYCLES);
     const all = filterCyclesGuide();
     expect(all.map((e) => e.id)).toEqual(listCyclesGuideIds());
-    expect(filterCyclesGuide({}).length).toBe(32);
+    expect(filterCyclesGuide({}).length).toBe(47);
     expect(JSON.stringify(SS_CYCLES)).toBe(before);
 
     const result = filterCyclesGuide();
     result.pop();
-    expect(CYCLES_GUIDE.length).toBe(32);
+    expect(CYCLES_GUIDE.length).toBe(47);
 
     const input = { query: '  ' };
-    expect(filterCyclesGuide(input).length).toBe(32);
+    expect(filterCyclesGuide(input).length).toBe(47);
     expect(input).toEqual({ query: '  ' });
   });
 
-  it('режим и уровень: 14 ТА + 14 стронг + 4 гибрид; level фильтрует по meta.level', () => {
+  it('режим и уровень: 19 ТА + 19 стронг + 9 гибрид; level фильтрует по meta.level', () => {
     const ta = filterCyclesGuide({ mode: 'weightlifting' });
     const sm = filterCyclesGuide({ mode: 'strongman' });
     const hb = filterCyclesGuide({ mode: 'hybrid' });
-    expect([ta.length, sm.length, hb.length]).toEqual([14, 14, 4]);
+    expect([ta.length, sm.length, hb.length]).toEqual([19, 19, 9]);
     expect(ta.every((e) => e.mode === 'weightlifting')).toBe(true);
     expect(sm.every((e) => e.mode === 'strongman')).toBe(true);
     expect(hb.every((e) => e.mode === 'hybrid')).toBe(true);
 
     const beginner = filterCyclesGuide({ level: 'beginner' });
     expect(beginner.length).toBeGreaterThan(0);
-    expect(beginner.length).toBeLessThan(32);
+    expect(beginner.length).toBeLessThan(47);
     expect(beginner.every((e) => e.levels.includes('beginner'))).toBe(true);
     expect(beginner.some((e) => e.id === 'ss-ta-general-8')).toBe(true);
     expect(beginner.some((e) => e.id === 'ss-ta-bulgarian')).toBe(false);
@@ -191,46 +207,56 @@ describe('CyclesGuide: filterCyclesGuide', () => {
     expect(comb.some((e) => e.id === 'ss-ta-technique-6')).toBe(true);
   });
 
-  it('период и maxWeeks: peak/base/mixed; maxWeeks 4 → ровно 6 коротких циклов', () => {
+  it('период и maxWeeks: peak/base/mixed; maxWeeks 4 → ровно 9 коротких циклов', () => {
     const peak = filterCyclesGuide({ period: 'peak' });
     expect(peak.length).toBeGreaterThan(0);
     expect(peak.every((e) => e.period === 'peak')).toBe(true);
     expect(peak.some((e) => e.id === 'ss-ta-peak-4')).toBe(true);
 
     const hybridBase = filterCyclesGuide({ mode: 'hybrid', period: 'base' });
-    expect(hybridBase.map((e) => e.id).sort()).toEqual(['ss-hb-base-10', 'ss-hb-transit-2']);
+    expect(hybridBase.map((e) => e.id).sort()).toEqual(['ss-hb-base-10', 'ss-hb-start-3d-4', 'ss-hb-transit-2']);
 
     const short = filterCyclesGuide({ maxWeeks: 4 });
-    expect(short.length).toBe(6);
+    expect(short.length).toBe(9);
     expect(short.every((e) => e.weeks <= 4)).toBe(true);
     expect(short.map((e) => e.id).sort()).toEqual(
-      ['ss-hb-transit-2', 'ss-sm-531-4', 'ss-sm-peak-4', 'ss-sm-taper-2', 'ss-ta-peak-4', 'ss-ta-taper-2'].sort(),
+      [
+        'ss-hb-transit-2',
+        'ss-sm-531-4',
+        'ss-sm-peak-4',
+        'ss-sm-taper-2',
+        'ss-ta-peak-4',
+        'ss-ta-taper-2',
+        'ss-ta-tech-start-4',
+        'ss-ta-peak-5d-4',
+        'ss-hb-start-3d-4',
+      ].sort(),
     );
-    expect(filterCyclesGuide({ maxWeeks: Number.NaN }).length).toBe(32);
+    expect(filterCyclesGuide({ maxWeeks: Number.NaN }).length).toBe(47);
   });
 
   it('equipment: доступное ⊇ требуемого (строка и массив, регистр не важен)', () => {
     const onlyBarbell = filterCyclesGuide({ equipment: ['barbell'] });
-    expect(onlyBarbell.length).toBe(19);
+    expect(onlyBarbell.length).toBe(24);
     expect(onlyBarbell.every((e) => e.equipment.every((eq) => eq === 'barbell'))).toBe(true);
     expect(onlyBarbell.some((e) => e.id === 'ss-ta-general-8')).toBe(true);
     expect(onlyBarbell.some((e) => e.id === 'ss-sm-531-4')).toBe(true);
     expect(onlyBarbell.some((e) => e.id === 'ss-hb-mix-8')).toBe(false);
 
     const withDumbbell = filterCyclesGuide({ equipment: ['barbell', 'dumbbell'] });
-    expect(withDumbbell.length).toBe(22);
+    expect(withDumbbell.length).toBe(27);
     expect(withDumbbell.some((e) => e.id === 'ss-hb-mix-8')).toBe(true);
     expect(withDumbbell.some((e) => e.id === 'ss-hb-transit-2')).toBe(true);
     expect(withDumbbell.some((e) => e.id === 'ss-sm-base-12')).toBe(true);
     expect(withDumbbell.some((e) => e.id === 'ss-sm-cube-12')).toBe(false);
 
     const full = filterCyclesGuide({ equipment: 'BARBELL' });
-    expect(full.length).toBe(19);
+    expect(full.length).toBe(24);
 
     const forCube = filterCyclesGuide({ equipment: ['barbell', 'log', 'yoke', 'stone'] });
     expect(forCube.some((e) => e.id === 'ss-sm-cube-12')).toBe(true);
     expect(forCube.some((e) => e.id === 'ss-sm-peak-8')).toBe(false);
-    expect(filterCyclesGuide({ equipment: [] }).length).toBe(32);
+    expect(filterCyclesGuide({ equipment: [] }).length).toBe(47);
   });
 
   it('поиск: регистр/ё→е, слова через AND, по title/description/howItWorks/conditions/tags/sourceLine/id', () => {
@@ -240,7 +266,7 @@ describe('CyclesGuide: filterCyclesGuide', () => {
     expect(bolgar.some((e) => e.id === 'ss-sm-press-6')).toBe(false);
 
     expect(filterCyclesGuide({ query: 'cube' }).map((e) => e.id)).toEqual(['ss-sm-cube-12']);
-    expect(filterCyclesGuide({ mode: 'strongman', query: 'стронг' }).length).toBe(14);
+    expect(filterCyclesGuide({ mode: 'strongman', query: 'стронг' }).length).toBe(19);
     expect(filterCyclesGuide({ query: 'куб' }).some((e) => e.id === 'ss-sm-cube-12')).toBe(true);
 
     const yoe = filterCyclesGuide({ query: 'объём' }).map((e) => e.id);
@@ -344,15 +370,15 @@ describe('CyclesGuide: compareCyclesGuide', () => {
 });
 
 describe('CyclesGuide: сводка и формат текста', () => {
-  it('cyclesGuideSummary сходится с SS_CYCLES: 32 · 14/14/4 · 250 недель', () => {
+  it('cyclesGuideSummary сходится с SS_CYCLES: 47 · 19/19/9 · 342 недели', () => {
     const summary = cyclesGuideSummary();
     expect(summary).toEqual({
-      total: 32,
-      byMode: { weightlifting: 14, strongman: 14, hybrid: 4 },
-      totalWeeks: 250,
+      total: 47,
+      byMode: { weightlifting: 19, strongman: 19, hybrid: 9 },
+      totalWeeks: 342,
     });
     const rawTotalWeeks = SS_CYCLES.reduce((sum, c) => sum + c.meta.weeks, 0);
-    expect(rawTotalWeeks).toBe(250);
+    expect(rawTotalWeeks).toBe(342);
     expect(summary.total).toBe(SS_CYCLES.length);
     expect(summary.totalWeeks).toBe(rawTotalWeeks);
     for (const mode of ['weightlifting', 'strongman', 'hybrid'] as const) {

@@ -78,7 +78,8 @@ describe('ТА storage: хронология года и дедупликаци�
   it('same inputSnapshot: новый план заменяет старый (без дубликата)', () => {
     const first = makePlan('ss-ta-general-8', '2026-01-05');
     const rebuild = makePlan('ss-ta-general-8', '2026-01-05');
-    expect(rebuild.id).not.toBe(first.id);
+    // Волна 2A: id детерминирован — тот же вход даёт тот же id; дедуп storage идёт по inputSnapshot.
+    expect(rebuild.id).toBe(first.id);
 
     saveStrengthSportPlan(first);
     saveStrengthSportPlan(rebuild);

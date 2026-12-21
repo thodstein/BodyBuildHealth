@@ -27,14 +27,18 @@ import type { StrongmanContest } from '../../../engines/strength-sport/strength-
 import { ensureStrongmanApkStyles } from './strongman-apk-loader';
 import {
   normalizeTaperWeeks,
+  normalizeSsWorkMode,
+  isValidSsWorkMode,
+  parseSSExerciseIdList,
   SS_DEMO_WORKMAX_SEEDS,
   userWorkMaxKeysOf,
   isSSFocusCompatible,
   ssDiaryDailyLoads,
   ssDiaryCalendarWindow,
+  type StrengthSportWorkMode,
 } from './strength-sport-wizard-nav';
 
-export type StrengthSportStep = 'params' | 'athlete' | 'outside' | 'split' | 'plan' | 'quality' | 'export';
+export type StrengthSportStep = 'params' | 'athlete' | 'outside' | 'split' | 'plan' | 'quality' | 'export' | 'tools';
 
 /** Пометки пользовательской правки полей медли (id строки → какие поля трогали). */
 export type MedleyFieldTouch = { distanceM?: boolean; timeCapS?: boolean };
@@ -62,6 +66,17 @@ type WizardPersisted = {
   sessionTime?: 'morning' | 'evening';
   volumeWavePct?: number;
   taperWeeks?: number;
+  /** W4A: выбранный режим мастера (quick|normal|pro) и флаг явного выбора (онбординг). */
+  workMode?: string;
+  workModeChosen?: boolean;
+  /** W7B (TP-B-02/08): исключения/предпочтения упражнений, ограничения и лимит времени. */
+  excludedExercises?: string[];
+  favoriteExercises?: string[];
+  allowExotic?: boolean;
+  avoidAxialLoad?: boolean;
+  tireFixedMass?: boolean;
+  bodyweightCapability?: { pullUpsStrict?: number; dipsStrict?: number };
+  sessionDurationCapMin?: number;
 };
 
 function readWizardPersisted(): WizardPersisted {
@@ -107,6 +122,21 @@ function persistedWorkMaxKeys(raw: unknown): string[] | null {
   return out;
 }
 
+function persistedNumberInRange(raw: unknown, min: number, max: number): number | null {
+  const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
+  return Number.isFinite(n) && n >= min && n <= max ? Math.round(n) : null;
+}
+
+function persistedBodyweightCapability(raw: unknown): { pullUpsStrict?: number; dipsStrict?: number } | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out: { pullUpsStrict?: number; dipsStrict?: number } = {};
+  for (const k of ['pullUpsStrict', 'dipsStrict'] as const) {
+    const n = Number((raw as any)[k]);
+    if (Number.isFinite(n) && n > 0) out[k] = Math.max(0, Math.min(50, Math.trunc(n)));
+  }
+  return out.pullUpsStrict || out.dipsStrict ? out : null;
+}
+
 /**
  * Происхождение ПМ на boot: сохранённые user-keys, а для старого персиста без них —
  * ключи, значения которых отличаются от засеянных демо-дефолтов (или не-сид ключи с >0).
@@ -121,6 +151,23 @@ export function useStrengthSportWizard() {
   const boot = useMemo(readWizardPersisted, []);
   const defaultStartDate = useMemo(() => mondayOfIso(localIsoDate()) || localIsoDate(), []);
   const [step, setStep] = useState<StrengthSportStep>('params');
+  // W4A: режим «Быстрый / Обычный / Про» — ось глубины UI; legacy без поля = normal, мусор = normal.
+  // Онбординг показывается только если выбор ещё не сделан (нет валидного workMode/флага в персисте).
+  const bootWorkMode = useMemo<{ mode: StrengthSportWorkMode; chosen: boolean }>(() => {
+    const raw = (boot as WizardPersisted).workMode;
+    const flag = (boot as WizardPersisted).workModeChosen;
+    const valid = isValidSsWorkMode(raw);
+    if (flag === false) return { mode: 'normal', chosen: false };
+    if (flag === true) return { mode: normalizeSsWorkMode(raw), chosen: true };
+    if (valid) return { mode: normalizeSsWorkMode(raw), chosen: true };
+    return { mode: 'normal', chosen: false };
+  }, [boot]);
+  const [workMode, setWorkModeState] = useState<StrengthSportWorkMode>(() => bootWorkMode.mode);
+  const [workModeChosen, setWorkModeChosen] = useState<boolean>(() => bootWorkMode.chosen);
+  const setWorkMode = (raw: StrengthSportWorkMode | string) => {
+    setWorkModeState(normalizeSsWorkMode(raw));
+    setWorkModeChosen(true);
+  };
   // ROUND-10: хаб ТА/стронга передаёт режим ключом `he_strength_sport_mode` (раньше ключ был write-only
   // и конструктор всегда открывался в ТА). Читаем один раз при монтировании и ключ убираем.
   const [mode, setMode] = useState<StrengthSportInput['mode']>(() => {
@@ -160,6 +207,51 @@ export function useStrengthSportWizard() {
   const hasUserWorkMax = userWorkMaxKeys.length > 0;
   const [workMax, setWorkMax] = useState<StrengthSportInput['workMax']>(
     () => ({ ...SS_DEMO_WORKMAX_SEEDS, ...(bootWorkMax || {}) }) as any,
+  );
+  // W7B (TP-B-02/08): excluded/favorite (id списками, парсинг по запятой/пробелам),
+  // ограничения выбора и лимит длительности сессии; персист в he_ss_wizard_state_v1 + draft.
+  const bootExcludedList = useMemo(
+    () => parseSSExerciseIdList((boot as WizardPersisted).excludedExercises || []),
+    [boot],
+  );
+  const bootFavoriteList = useMemo(
+    () => parseSSExerciseIdList((boot as WizardPersisted).favoriteExercises || []),
+    [boot],
+  );
+  const [excludedExercises, setExcludedExercisesState] = useState<string[]>(() => bootExcludedList);
+  const [excludedExercisesText, setExcludedExercisesTextState] = useState<string>(() => bootExcludedList.join(', '));
+  const [favoriteExercises, setFavoriteExercisesState] = useState<string[]>(() => bootFavoriteList);
+  const [favoriteExercisesText, setFavoriteExercisesTextState] = useState<string>(() => bootFavoriteList.join(', '));
+  const setExcludedExercisesText = (raw: string) => {
+    const text = String(raw ?? '');
+    setExcludedExercisesTextState(text);
+    setExcludedExercisesState(parseSSExerciseIdList(text));
+  };
+  const setExcludedExercisesList = (list: string[] | null | undefined) => {
+    const norm = parseSSExerciseIdList(Array.isArray(list) ? list : []);
+    setExcludedExercisesState(norm);
+    setExcludedExercisesTextState(norm.join(', '));
+  };
+  const setFavoriteExercisesText = (raw: string) => {
+    const text = String(raw ?? '');
+    setFavoriteExercisesTextState(text);
+    setFavoriteExercisesState(parseSSExerciseIdList(text));
+  };
+  const setFavoriteExercisesList = (list: string[] | null | undefined) => {
+    const norm = parseSSExerciseIdList(Array.isArray(list) ? list : []);
+    setFavoriteExercisesState(norm);
+    setFavoriteExercisesTextState(norm.join(', '));
+  };
+  const [allowExotic, setAllowExotic] = useState<boolean>(() => (boot as WizardPersisted).allowExotic === true);
+  const [avoidAxialLoad, setAvoidAxialLoad] = useState<boolean>(
+    () => (boot as WizardPersisted).avoidAxialLoad === true,
+  );
+  const [tireFixedMass, setTireFixedMass] = useState<boolean>(() => (boot as WizardPersisted).tireFixedMass === true);
+  const [bodyweightCapability, setBodyweightCapability] = useState<{ pullUpsStrict?: number; dipsStrict?: number }>(
+    () => persistedBodyweightCapability((boot as WizardPersisted).bodyweightCapability) || {},
+  );
+  const [sessionDurationCapMin, setSessionDurationCapMin] = useState<number | null>(() =>
+    persistedNumberInRange((boot as WizardPersisted).sessionDurationCapMin, 1, 1000),
   );
   // Волна 21 (B-2): boot-оборудование нормализуется сразу в инициализаторе состояния
   // (legacy-алиасы → канон; ['bodyweight']/неизвестные токены сохраняются как есть),
@@ -720,6 +812,15 @@ export function useStrengthSportWizard() {
         sessionTime,
         volumeWavePct,
         taperWeeks,
+        workMode,
+        workModeChosen,
+        excludedExercises,
+        favoriteExercises,
+        allowExotic,
+        avoidAxialLoad,
+        tireFixedMass,
+        bodyweightCapability,
+        sessionDurationCapMin: sessionDurationCapMin ?? undefined,
       };
       localStorage.setItem(WIZARD_STATE_KEY, JSON.stringify(persisted));
     } catch {}
@@ -736,6 +837,15 @@ export function useStrengthSportWizard() {
     sessionTime,
     volumeWavePct,
     taperWeeks,
+    workMode,
+    workModeChosen,
+    excludedExercises,
+    favoriteExercises,
+    allowExotic,
+    avoidAxialLoad,
+    tireFixedMass,
+    bodyweightCapability,
+    sessionDurationCapMin,
   ]);
   // Ранжирование интернет-циклов под текущие параметры (селектор ss-cycles)
   const rankedCycles = useMemo(() => {
@@ -867,6 +977,9 @@ export function useStrengthSportWizard() {
   return {
     step,
     setStep,
+    workMode,
+    setWorkMode,
+    workModeChosen,
     mode,
     setMode,
     goal,
@@ -892,6 +1005,24 @@ export function useStrengthSportWizard() {
     hasUserWorkMax,
     userWorkMaxKeys,
     setUserWorkMaxKeys,
+    excludedExercises,
+    excludedExercisesText,
+    setExcludedExercisesText,
+    setExcludedExercisesList,
+    favoriteExercises,
+    favoriteExercisesText,
+    setFavoriteExercisesText,
+    setFavoriteExercisesList,
+    allowExotic,
+    setAllowExotic,
+    avoidAxialLoad,
+    setAvoidAxialLoad,
+    tireFixedMass,
+    setTireFixedMass,
+    bodyweightCapability,
+    setBodyweightCapability,
+    sessionDurationCapMin,
+    setSessionDurationCapMin,
     equipment,
     setEquipment,
     mobility,

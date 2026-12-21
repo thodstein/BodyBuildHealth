@@ -18,14 +18,18 @@ const inputTA = {
 } as any;
 
 describe('getSSCyclesByMode: hybrid — только гибридные циклы', () => {
-  it('hybrid возвращает 4 цикла, у всех meta.mode=hybrid', () => {
+  it('hybrid возвращает 9 циклов, у всех meta.mode=hybrid', () => {
     const hybrid = getSSCyclesByMode('hybrid');
-    expect(hybrid.length).toBe(4);
+    expect(hybrid.length).toBe(9);
     expect(hybrid.every((c) => c.meta.mode === 'hybrid')).toBe(true);
   });
-  it('другие режимы не изменились: 14 ТА + 14 стронг', () => {
-    expect(getSSCyclesByMode('weightlifting').length).toBe(14);
-    expect(getSSCyclesByMode('strongman').length).toBe(14);
+  it('другие режимы: 19 ТА + 19 стронг', () => {
+    const ta = getSSCyclesByMode('weightlifting');
+    const sm = getSSCyclesByMode('strongman');
+    expect(ta.length).toBe(19);
+    expect(sm.length).toBe(19);
+    expect(ta.every((c) => c.meta.mode === 'weightlifting')).toBe(true);
+    expect(sm.every((c) => c.meta.mode === 'strongman')).toBe(true);
   });
   it('rankSSCycle hybrid не содержит циклов weightlifting/strongman', () => {
     const ranked = rankSSCycle({ mode: 'hybrid', level: 'intermediate', daysPerWeek: 4, weeks: 8 });

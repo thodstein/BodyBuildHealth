@@ -1,5 +1,5 @@
 /**
- * ta-technique-search-ui-2026-12.test.tsx — поиск по 99 упражнениям ТА/стронга в карточке
+ * ta-technique-search-ui-2026-12.test.tsx — поиск по 101 упражнению ТА/стронга в карточке
  * техники, приоритет выбранного результата над чипами плана, новые секции профиля
  * (stretch/peak/mmc/tempo/order/progression), копирование с новыми полями, тач-норма 44px.
  */
@@ -71,7 +71,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('карточка техники: поиск среди 99 упражнений', () => {
+describe('карточка техники: поиск среди 101 упражнения', () => {
   it('без плана показывает input[type=search] с aria-label/placeholder и счётчик-статус role=status', () => {
     const { container } = render(<StrengthTechniqueCard />);
     openCard();
@@ -87,7 +87,7 @@ describe('карточка техники: поиск среди 99 упражн
     const status = container.querySelector('[data-ss="technique-search-status"]') as HTMLElement;
     expect(status).toBeTruthy();
     expect(status.getAttribute('role')).toBe('status');
-    expect(status.textContent || '').toContain('99');
+    expect(status.textContent || '').toContain('101');
 
     // fallback без плана — рывок
     const snatch = getExerciseInstructions('snatch')!;
@@ -97,7 +97,7 @@ describe('карточка техники: поиск среди 99 упражн
     expect(container.querySelector('input[type="checkbox"]')).toBeNull();
   });
 
-  it('запросы «рывок» / «присед» / «йок» дают результаты, статус «Найдено N из 99»', () => {
+  it('запросы «рывок» / «присед» / «йок» дают результаты, статус «Найдено N из 101»', () => {
     const { container } = render(<StrengthTechniqueCard />);
     openCard();
 
@@ -110,7 +110,7 @@ describe('карточка техники: поиск среди 99 упражн
     expect(container.querySelector('[data-ss="technique-search-results"]')).toBeTruthy();
     expect(container.querySelector('[data-ss="technique-all-results"]')).toBeTruthy();
     expect(container.querySelector('[data-ss="technique-search-status"]')?.textContent).toBe(
-      `Найдено ${snatchResults.length} из 99`,
+      `Найдено ${snatchResults.length} из 101`,
     );
     for (const btn of Array.from(container.querySelectorAll('[data-ss="technique-result"]')) as HTMLElement[]) {
       expect(btn.tagName).toBe('BUTTON');
@@ -121,7 +121,7 @@ describe('карточка техники: поиск среди 99 упражн
     typeQuery(container, 'присед');
     const squatResults = resultIds(container);
     expect(squatResults).toEqual(expect.arrayContaining(['back_squat', 'front_squat', 'pause_squat']));
-    expect(container.querySelector('[data-ss="technique-search-status"]')?.textContent).toContain('из 99');
+    expect(container.querySelector('[data-ss="technique-search-status"]')?.textContent).toContain('из 101');
 
     typeQuery(container, 'йок');
     const yokeResults = resultIds(container);
@@ -256,8 +256,8 @@ describe('карточка техники: поиск среди 99 упражн
     for (const hook of profileHooks()) expect(container.querySelector(`[data-ss="${hook}"]`), hook).toBeNull();
   });
 
-  it('каталог поиска — 99 id, выдача поиска не выходит за пределы каталога', () => {
-    expect(listInstructionIds().length).toBe(99);
+  it('каталог поиска — 101 id, выдача поиска не выходит за пределы каталога', () => {
+    expect(listInstructionIds().length).toBe(101);
     const { container } = render(<StrengthTechniqueCard />);
     openCard();
     typeQuery(container, 'присед');
@@ -319,7 +319,7 @@ describe('карточка техники: справочные блоки би�
     expect(container.querySelector('[data-ss="technique-rest"]')).toBeNull();
   });
 
-  it('back_squat: биомеханика есть (known-id замен резолвится в имя), блока targetMuscle нет', () => {
+  it('back_squat: биомеханика есть (known-id замен резолвится в имя), targetMuscle через SS-алиас → квадрицепс', () => {
     const { container } = render(<StrengthTechniqueCard exerciseId="back_squat" />);
     openCard();
     const biomechEl = container.querySelector('[data-ss="technique-biomech"]') as HTMLElement;
@@ -333,8 +333,13 @@ describe('карточка техники: справочные блоки би�
     expect(text).toContain('колено: 90°');
     expect(text).toContain(getExerciseInstructions('front_squat')!.name);
     expect(text).toContain('safety_bar_squat');
-    expect(container.querySelector('[data-ss="technique-target-muscle"]')).toBeNull();
-    expect(container.textContent || '').not.toContain('Целевая мышца (справочник)');
+    const targetEl = container.querySelector('[data-ss="technique-target-muscle"]') as HTMLElement;
+    expect(targetEl).toBeTruthy();
+    const target = getExerciseInstructions('back_squat')!.targetMuscle!;
+    const targetText = targetEl.textContent || '';
+    expect(targetText).toContain('Целевая мышца (справочник)');
+    expect(targetText).toContain(target.nameRu!);
+    expect(targetText).toContain(target.mmc!);
   });
 
   it('id без записей в справочниках (snatch): блоки не рендерятся, пустых заголовков нет', () => {
@@ -368,7 +373,8 @@ describe('карточка техники: справочные блоки би�
     expect(yokeBtn).toBeTruthy();
     fireEvent.click(yokeBtn);
     expect(container.querySelector('[data-ss="technique-rest"]')).toBeNull();
-    expect(container.querySelector('[data-ss="technique-biomech"]')).toBeNull();
-    expect(container.querySelector('[data-ss="technique-target-muscle"]')).toBeNull();
+    // йок покрыт SS-алиасом (переноска): блоки биомеханики и целевой мышцы на месте
+    expect(container.querySelector('[data-ss="technique-biomech"]')).toBeTruthy();
+    expect(container.querySelector('[data-ss="technique-target-muscle"]')).toBeTruthy();
   });
 });

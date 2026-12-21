@@ -12,8 +12,10 @@ import { validateContestPassports } from './strength-sport-passport.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
 import { calcGAMX } from './strength-sport-gamx.engine';
 import { buildStrongmanMockFromWeek } from './strength-sport-sm-mock.engine';
-import { hasSpecialtyEquipment, usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
+import { getExerciseMeta, hasSpecialtyEquipment, usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
 import { recomputeAllWeekTotals, recomputeWeekTotals } from './strength-sport-aggregates';
+import { formatPlanSourceText } from './strength-sport-plan-source.engine';
+import { evaluateExerciseSafetyForProfile, type StrengthSportGateProfile } from './strength-sport-program-gates.engine';
 
 // Sinclair: текущий цикл 01.01.2025-31.12.2028 (M. Poretti, Rev 1.0, 03.03.2025) —
 // это те же константы, что в strength-sport-ta-progress.engine.ts (один канон).
@@ -101,8 +103,8 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
   // делоде и до cap 5 сетов на упражнение (8x5 приседа в ss-ta-general-8 → 5x5).
   const faithfulCycle = (plan.inputSnapshot as any)?.cycleMode === 'faithful';
 
-  const onCourse = Array.isArray(plan.inputSnapshot?.peds) && plan.inputSnapshot!.peds!.length > 0;
-  const lim = sessionLimitsFor(plan.level, plan.inputSnapshot?.trainingYears, onCourse);
+  // P0-1 (PED-LAYER §4.3): ПЭД-контекст не расширяет лимиты сессии (onCourse не передаётся).
+  const lim = sessionLimitsFor(plan.level, plan.inputSnapshot?.trainingYears);
   // Спецснаряды плана — единая семантика pool/builder (`hasSpecialtyEquipment`:
   // пустой/undefined equipment = доступно всё; 'other'/'specialty'/алиасы = есть).
   // Инъекции саней/покрышки/мешка ниже без них не делаем: иначе в план без
@@ -123,6 +125,24 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
         .toLowerCase();
       return token === 'dumbbell' || token === 'db' || token === 'dumbbells';
     });
+  // P1/P2 (ревью): prehab/кондиция-инъекции финализатора не должны возвращать
+  // исключённые/запрещённые профилем упражнения (excluded/травма/мобильность/инвентарь).
+  const finalizeGateProfile: StrengthSportGateProfile = {
+    excludedExercises: (plan.inputSnapshot as any)?.excludedExercises,
+    injuries: (plan.inputSnapshot as any)?.injuries,
+    mobilityRestrictions: (plan.inputSnapshot as any)?.mobilityRestrictions,
+    equipment: plan.inputSnapshot?.equipment,
+    level: plan.level as any,
+    age: (plan.inputSnapshot as any)?.age,
+    sex: (plan.inputSnapshot as any)?.sex,
+    avoidAxialLoad: (plan.inputSnapshot as any)?.avoidAxialLoad,
+  };
+  const canInjectFinalize = (id: string) => evaluateExerciseSafetyForProfile(id, finalizeGateProfile).allowed;
+  // Для hammer curl доступность гантелей/спецснарядов уже проверена hasDumbbellEquip
+  // (пустой/other/dumbbell — да, строгий barbell-only — нет); здесь только safety профиля.
+  const finalizeSafetyOnlyProfile: StrengthSportGateProfile = { ...finalizeGateProfile, equipment: undefined };
+  const canInjectFinalizeSafeOnly = (id: string) =>
+    evaluateExerciseSafetyForProfile(id, finalizeSafetyOnlyProfile).allowed;
   for (const wk of plan.weeksData) {
     for (const sess of wk.sessions) {
       // P0-9: per-exercise cap enforce
@@ -791,14 +811,21 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
     // Grip prehab auto — резка accessory как combat face_pull, без maxSets блока.
     // Волна 17 (ревью): без спецснарядов не инжектим plate_pinch (вес 5) / вис — хват-сеты
     // приходят только из спец-ивентов; при отсутствии снарядов авто-инъекция не честна.
-    if (!faithfulCycle && hasSpecEquip && gripSets > 12 && plan.mode === 'strongman') {
+    if (
+      !faithfulCycle &&
+      hasSpecEquip &&
+      gripSets > 12 &&
+      plan.mode === 'strongman' &&
+      canInjectFinalize('plate_pinch') &&
+      canInjectFinalize('dead_hang')
+    ) {
       const hasGripPrehab = wk.sessions.some((s) =>
         s.exercises.some(
           (e) => e.id.includes('wrist') || e.id.includes('hang') || e.id.includes('pinch') || e.id.includes('plank'),
         ),
       );
       if (!hasGripPrehab) {
-        warnings.push(`Нед ${wk.week}: хват ${gripSets} сетов — добавлен prehab wrist_curl 2×15 + вис 30с.`);
+        warnings.push(`Нед ${wk.week}: хват ${gripSets} сетов — добавлен prehab plate_pinch 2×15 + dead_hang 2×30с.`);
         let target = [...wk.sessions].sort(
           (a, b) => a.exercises.reduce((x, e) => x + e.sets, 0) - b.exercises.reduce((x, e) => x + e.sets, 0),
         )[0];
@@ -878,7 +905,13 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
       }
     }
     // Core prehab 45с plank auto при axial 12
-    if (!faithfulCycle && axialSets >= 12 && (carryMeters > 300 || stoneLifts > 18) && plan.mode === 'strongman') {
+    if (
+      !faithfulCycle &&
+      axialSets >= 12 &&
+      (carryMeters > 300 || stoneLifts > 18) &&
+      plan.mode === 'strongman' &&
+      canInjectFinalize('plank')
+    ) {
       const hasCore = wk.sessions.some((s) =>
         s.exercises.some(
           (e) =>
@@ -1022,6 +1055,10 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
             warnings.push(
               `Нед ${wk.week}: 🦾 бицепс риск (камень/покрышка) — prehab hammer curl пропущен: нет гантелей; добавьте альтернативу вручную.`,
             );
+          } else if (!canInjectFinalizeSafeOnly('hammer_curl')) {
+            warnings.push(
+              `Нед ${wk.week}: 🦾 бицепс риск (камень/покрышка) — prehab hammer curl пропущен: упражнение исключено/ограничено профилем.`,
+            );
           } else {
             let targetBi = [...wk.sessions].sort(
               (a, b) => a.exercises.reduce((x, e) => x + e.sets, 0) - b.exercises.reduce((x, e) => x + e.sets, 0),
@@ -1058,7 +1095,7 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
               if (targetBi.exercises.length + 1 <= lim.maxExercises) {
                 targetBi.exercises.push({
                   id: 'hammer_curl',
-                  name: 'Молоток',
+                  name: getExerciseMeta('hammer_curl')?.name || 'Молотки (нейтральный хват)',
                   group: 'arms',
                   pattern: 'carry',
                   role: 'accessory',
@@ -1092,7 +1129,13 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
     // QL mandate pro: если йок/фермер heavy — suitcase carry + side plank auto-inject.
     // Без спецснарядов ветку пропускаем: инъекция — это sandbag_carry с весом 32,
     // которого в зале без спецоборудования нет.
-    if (!faithfulCycle && hasSpecEquip && plan.mode === 'strongman' && (carryMeters > 200 || axialSets >= 10)) {
+    if (
+      !faithfulCycle &&
+      hasSpecEquip &&
+      plan.mode === 'strongman' &&
+      (carryMeters > 200 || axialSets >= 10) &&
+      canInjectFinalize('sandbag_carry')
+    ) {
       const hasQl = wk.sessions.some((s) =>
         s.exercises.some(
           (e) =>
@@ -1143,7 +1186,7 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
           if (targetQl.exercises.length + 1 <= lim.maxExercises) {
             targetQl.exercises.push({
               id: 'sandbag_carry',
-              name: 'Чемоданная переноска',
+              name: getExerciseMeta('sandbag_carry')?.name || 'Перенос мешка',
               group: 'back',
               pattern: 'carry',
               role: 'accessory',
@@ -1159,7 +1202,7 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
               tempo: '1-0-1-0',
               restSeconds: 60,
               isCompetitionLift: false,
-              comment: 'QL prehab suitcase 20м',
+              comment: 'QL prehab: перенос мешка одной рукой 2×20м; id sandbag_carry; 32 кг — дефолт инъекции, не % ПМ',
             } as any);
             recomputeWeekTotals(wk);
             injected = true;
@@ -1168,8 +1211,8 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
         if (wk.week % 2 === 1) {
           warnings.push(
             injected
-              ? `Нед ${wk.week}: QL — вставлен suitcase carry 2×20м (McGill yoke QL compensation) + совет: side plank 2×30с.`
-              : `Нед ${wk.week}: QL — suitcase не влез в лимиты сессии; совет: side plank 2×30с + suitcase 2×20м вручную.`,
+              ? `Нед ${wk.week}: QL — вставлен перенос мешка (id sandbag_carry, одной рукой) 2×20м, 32 кг — дефолт инъекции, не % ПМ (McGill yoke QL compensation) + совет: side plank 2×30с.`
+              : `Нед ${wk.week}: QL — перенос мешка (id sandbag_carry) не влез в лимиты сессии; совет: side plank 2×30с + перенос мешка 2×20м вручную.`,
           );
         }
       }
@@ -1191,58 +1234,59 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
         );
         if (!hasCond && (wk.totalSets || 0) + 2 <= lim.maxSets) {
           const condId = wk.week % 4 === 0 ? 'sled_push_sprint' : wk.week % 4 === 2 ? 'tire_flip' : 'sled_drag';
-          const condName =
-            condId === 'tire_flip'
-              ? 'Покрышка кондиция'
-              : condId === 'sled_push_sprint'
-                ? 'Сани спринт кондиция'
-                : 'Тяга саней кондиция';
-          const target = [...wk.sessions].sort(
-            (a, b) => a.exercises.reduce((x, e) => x + e.sets, 0) - b.exercises.reduce((x, e) => x + e.sets, 0),
-          )[0];
-          if (target && target.exercises.length + 1 <= lim.maxExercises) {
-            target.exercises.push({
-              id: condId,
-              name: condName,
-              group: 'legs',
-              pattern: 'carry',
-              role: 'accessory' as const,
-              character: 'памп' as const,
-              sets: 2,
-              reps: condId === 'tire_flip' ? '3' : '20м',
-              rir: 2,
-              weight: condId === 'tire_flip' ? 0 : 40,
-              workSets: [
-                {
-                  reps: condId === 'tire_flip' ? 3 : 1,
-                  rir: 2,
-                  weight: condId === 'tire_flip' ? 0 : 40,
-                  pct: 60,
-                  tempo: '1-0-1-0',
-                  restSeconds: 60,
-                  distanceM: condId === 'tire_flip' ? 0 : 20,
-                } as any,
-                {
-                  reps: condId === 'tire_flip' ? 3 : 1,
-                  rir: 2,
-                  weight: condId === 'tire_flip' ? 0 : 40,
-                  pct: 60,
-                  tempo: '1-0-1-0',
-                  restSeconds: 60,
-                  distanceM: condId === 'tire_flip' ? 0 : 20,
-                } as any,
-              ],
-              tempo: '1-0-1-0',
-              restSeconds: 60,
-              isCompetitionLift: false,
-              comment: `Кондиция ${condNote.split(':')[1]?.trim().slice(0, 20)} (auto)`,
-            } as any);
-            recomputeWeekTotals(wk);
+          const condName = getExerciseMeta(condId)?.name || condId;
+          if (!canInjectFinalize(condId)) {
             warnings.push(
-              `Нед ${wk.week}: кондиция ${condNote.split(':')[1]?.trim()} — добавлен ${condName} 2× (auto)`,
+              `Нед ${wk.week}: кондиция ${condNote.split(':')[1]?.trim()} — ${condName} пропущен: ограничение профиля`,
             );
           } else {
-            warnings.push(`Нед ${wk.week}: кондиция ${condNote.split(':')[1]?.trim()} — не влез в лимиты сессии`);
+            const target = [...wk.sessions].sort(
+              (a, b) => a.exercises.reduce((x, e) => x + e.sets, 0) - b.exercises.reduce((x, e) => x + e.sets, 0),
+            )[0];
+            if (target && target.exercises.length + 1 <= lim.maxExercises) {
+              target.exercises.push({
+                id: condId,
+                name: condName,
+                group: 'legs',
+                pattern: 'carry',
+                role: 'accessory' as const,
+                character: 'памп' as const,
+                sets: 2,
+                reps: condId === 'tire_flip' ? '3' : '20м',
+                rir: 2,
+                weight: condId === 'tire_flip' ? 0 : 40,
+                workSets: [
+                  {
+                    reps: condId === 'tire_flip' ? 3 : 1,
+                    rir: 2,
+                    weight: condId === 'tire_flip' ? 0 : 40,
+                    pct: 60,
+                    tempo: '1-0-1-0',
+                    restSeconds: 60,
+                    distanceM: condId === 'tire_flip' ? 0 : 20,
+                  } as any,
+                  {
+                    reps: condId === 'tire_flip' ? 3 : 1,
+                    rir: 2,
+                    weight: condId === 'tire_flip' ? 0 : 40,
+                    pct: 60,
+                    tempo: '1-0-1-0',
+                    restSeconds: 60,
+                    distanceM: condId === 'tire_flip' ? 0 : 20,
+                  } as any,
+                ],
+                tempo: '1-0-1-0',
+                restSeconds: 60,
+                isCompetitionLift: false,
+                comment: `Кондиция ${condNote.split(':')[1]?.trim().slice(0, 20)} (auto)`,
+              } as any);
+              recomputeWeekTotals(wk);
+              warnings.push(
+                `Нед ${wk.week}: кондиция ${condNote.split(':')[1]?.trim()} — добавлен ${condName} 2× (auto)`,
+              );
+            } else {
+              warnings.push(`Нед ${wk.week}: кондиция ${condNote.split(':')[1]?.trim()} — не влез в лимиты сессии`);
+            }
           }
         }
       }
@@ -1356,7 +1400,30 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
   // Недельные суммы обязаны совпадать с фактическими workSets после всех
   // резок/инъекций финализатора (раньше totalTonnage оставался от исходной
   // раскладки). Faithful не мутирует план — пересчёт не нужен.
-  if (!faithfulCycle) recomputeAllWeekTotals(plan.weeksData);
+  // TP-A-02/P1: excludedExercises никогда не остаётся в плане после инъекций.
+  const excludedFinalLower = new Set(
+    (plan.inputSnapshot?.excludedExercises || [])
+      .map((s) =>
+        String(s ?? '')
+          .trim()
+          .toLowerCase(),
+      )
+      .filter(Boolean),
+  );
+  let removedExcluded = 0;
+  if (excludedFinalLower.size) {
+    for (const wk of plan.weeksData) {
+      for (const sess of wk.sessions) {
+        const before = sess.exercises.length;
+        sess.exercises = sess.exercises.filter((e) => !excludedFinalLower.has(String(e.id).trim().toLowerCase()));
+        removedExcluded += before - sess.exercises.length;
+      }
+    }
+  }
+  if (removedExcluded > 0) {
+    warnings.push(`Исключённые упражнения удалены после финализации: ${removedExcluded} (excludedExercises).`);
+  }
+  if (!faithfulCycle || removedExcluded > 0) recomputeAllWeekTotals(plan.weeksData);
 
   // Аудит объёма — ПОСЛЕ всех резок финализатора, иначе карточка показывает
   // объём, которого в плане уже нет.
@@ -1391,6 +1458,8 @@ export function buildStrengthSportReport(plan: StrengthSportPlan): string {
   const lines: string[] = [];
   const sexRu = (s?: string) => (s === 'female' ? 'жен' : s === 'male' ? 'муж' : s || '');
   lines.push(`Силовой экстрим/ТА: ${plan.mode} · ${plan.goal} · ${plan.level} · ${plan.weeks} нед · ${plan.patternId}`);
+  // Волна 2A (TP-C-10): происхождение плана; legacy без source → «Происхождение не записано (старый план)».
+  lines.push(formatPlanSourceText(plan.source));
   if (plan.inputSnapshot?.focus)
     lines.push(
       `Фокус: ${plan.inputSnapshot.focus} · Методика: ${plan.inputSnapshot.methodology || 'compound_first'} · DUP: ${plan.inputSnapshot.dupMode || 'off'} · Техника: ${plan.inputSnapshot.intensityTech || 'none'}`,

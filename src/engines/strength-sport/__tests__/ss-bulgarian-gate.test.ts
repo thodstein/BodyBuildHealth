@@ -21,10 +21,17 @@ const WM = { snatch: 80, cleanJerk: 100, frontSquat: 120, backSquat: 140, deadli
 const BUL = 'ss-ta-bulgarian';
 
 /** Валидный вход: advanced + явное согласие + ACWR не cautionary. */
-const ok = (over: any = {}) => ({
-  mode: 'weightlifting', goal: 'strength', level: 'advanced',
-  weeks: 8, daysPerWeek: 6, workMax: WM, cycleConsent: true, ...over,
-}) as any;
+const ok = (over: any = {}) =>
+  ({
+    mode: 'weightlifting',
+    goal: 'strength',
+    level: 'advanced',
+    weeks: 8,
+    daysPerWeek: 6,
+    workMax: WM,
+    cycleConsent: true,
+    ...over,
+  }) as any;
 
 describe('P0: болгарский daily-max — fail-closed гейт в билдере', () => {
   it('1) новичку без согласия daily-max НЕ собирается (раньше — молча)', () => {
@@ -59,7 +66,11 @@ describe('P0: болгарский daily-max — fail-closed гейт в бил�
     // Раньше та же строка печаталась безусловно — в блокированных случаях её нет,
     // потому что план не собирается вовсе (никакого «согласие получено» врёт).
     let blockedLine = '';
-    try { blockedLine = buildSSCyclePlan(BUL, ok({ cycleConsent: false })).rationale.join(' | '); } catch { /* отказ — ожидаемо */ }
+    try {
+      blockedLine = buildSSCyclePlan(BUL, ok({ cycleConsent: false })).rationale.join(' | ');
+    } catch {
+      /* отказ — ожидаемо */
+    }
     expect(blockedLine).not.toMatch(/согласие получено/);
   });
 
@@ -80,16 +91,28 @@ describe('P0: болгарский daily-max — fail-closed гейт в бил�
     for (const over of matrix) {
       const input = ok(over);
       const rankIn = {
-        mode: input.mode, level: input.level, daysPerWeek: input.daysPerWeek, weeks: input.weeks,
-        acwrZone: input.acwr?.zone || null, cycleConsent: input.cycleConsent, age: input.age,
+        mode: input.mode,
+        level: input.level,
+        daysPerWeek: input.daysPerWeek,
+        weeks: input.weeks,
+        acwrZone: input.acwr?.zone || null,
+        cycleConsent: input.cycleConsent,
+        age: input.age,
       };
-      const ranked = rankSSCycle(rankIn).find(r => r.cycle.meta.id === BUL);
+      const ranked = rankSSCycle(rankIn).find((r) => r.cycle.meta.id === BUL);
       // precondition: цикл вообще участвует в раннере для этого режима
       expect(ranked, `раннер не вернул ${BUL} для ${JSON.stringify(over)}`).toBeDefined();
       const gateSays = !!ranked!.blocked;
       let builderRefused = false;
-      try { buildSSCyclePlan(BUL, input); } catch { builderRefused = true; }
-      expect(builderRefused, `паритет нарушен для ${JSON.stringify(over)}: гейт=${gateSays}, билдер отказал=${builderRefused}`).toBe(gateSays);
+      try {
+        buildSSCyclePlan(BUL, input);
+      } catch {
+        builderRefused = true;
+      }
+      expect(
+        builderRefused,
+        `паритет нарушен для ${JSON.stringify(over)}: гейт=${gateSays}, билдер отказал=${builderRefused}`,
+      ).toBe(gateSays);
     }
   });
 
@@ -104,7 +127,7 @@ describe('P0: болгарский daily-max — fail-closed гейт в бил�
   });
 
   it('10) гейт УЗКИЙ: обычные циклы новичку без согласия собираются как раньше', () => {
-    for (const id of ['ss-ta-general-8', 'ss-ta-soviet-8', 'ss-sm-start-12']) {
+    for (const id of ['ss-ta-general-8', 'ss-ta-base-6', 'ss-sm-start-12']) {
       const plan = buildSSCyclePlan(id, ok({ level: 'beginner', cycleConsent: false, weeks: 4, daysPerWeek: 3 }));
       expect(plan.weeksData.length, id).toBeGreaterThan(0);
       expect(plan.validation!.errors.length, id).toBe(0);
@@ -112,10 +135,34 @@ describe('P0: болгарский daily-max — fail-closed гейт в бил�
   });
 
   it('11) гейт-канон не разъехался: bulgarianGate даёт те же 4 причины', () => {
-    expect(bulgarianGate({ mode: 'weightlifting', level: 'beginner', daysPerWeek: 6, weeks: 8, cycleConsent: true })).toMatch(/advanced/);
-    expect(bulgarianGate({ mode: 'weightlifting', level: 'advanced', daysPerWeek: 6, weeks: 8, cycleConsent: false })).toMatch(/согласие/);
-    expect(bulgarianGate({ mode: 'weightlifting', level: 'advanced', daysPerWeek: 6, weeks: 8, cycleConsent: true, age: 50 })).toMatch(/50\+/);
-    expect(bulgarianGate({ mode: 'weightlifting', level: 'advanced', daysPerWeek: 6, weeks: 8, cycleConsent: true, acwrZone: 'caution' })).toMatch(/ACWR/);
-    expect(bulgarianGate({ mode: 'weightlifting', level: 'advanced', daysPerWeek: 6, weeks: 8, cycleConsent: true })).toBeNull();
+    expect(
+      bulgarianGate({ mode: 'weightlifting', level: 'beginner', daysPerWeek: 6, weeks: 8, cycleConsent: true }),
+    ).toMatch(/advanced/);
+    expect(
+      bulgarianGate({ mode: 'weightlifting', level: 'advanced', daysPerWeek: 6, weeks: 8, cycleConsent: false }),
+    ).toMatch(/согласие/);
+    expect(
+      bulgarianGate({
+        mode: 'weightlifting',
+        level: 'advanced',
+        daysPerWeek: 6,
+        weeks: 8,
+        cycleConsent: true,
+        age: 50,
+      }),
+    ).toMatch(/50\+/);
+    expect(
+      bulgarianGate({
+        mode: 'weightlifting',
+        level: 'advanced',
+        daysPerWeek: 6,
+        weeks: 8,
+        cycleConsent: true,
+        acwrZone: 'caution',
+      }),
+    ).toMatch(/ACWR/);
+    expect(
+      bulgarianGate({ mode: 'weightlifting', level: 'advanced', daysPerWeek: 6, weeks: 8, cycleConsent: true }),
+    ).toBeNull();
   });
 });

@@ -184,7 +184,7 @@ describe('Волна 19 (B-10): мета вне SS_EX_META из существу
   it('все listInstructionIds() резолвятся в не-generic мету (нет id без meta/каталога)', () => {
     const ids = listInstructionIds();
     expect(ids.length).toBeGreaterThan(0);
-    // На текущем HEAD все 99 id уже присутствуют в SS_EX_META (волна 14 добавила 12 why-only);
+    // На текущем HEAD все 101 id уже присутствуют в SS_EX_META (волна 14 добавила 12 why-only; W1C — plate_pinch/dead_hang);
     // fallback на каталог/алиасы страхует будущие why-only id вне SS_EX_META.
     for (const id of ids) {
       const meta = getExerciseMeta(id);

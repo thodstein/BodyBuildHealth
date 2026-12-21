@@ -40,6 +40,9 @@
  * - rationale: переписывается только строка-маркер пересборки (старые маркеры
  *   заменяются одной актуальной); прочие тексты rationale не переписываются
  *   (решение WAVE14) — даже когда derived обновил аудиты/прогноз/карточки.
+ * - Волна 2A: `plan.source` сохраняется во всех результатах; при реальной пересборке
+ *   (changedWeeks.length > 0) в source.derivedFrom добавляется запись 'replan'
+ *   (исходный source не мутируется; no-op/уже пересобранный план source не меняют).
  */
 import type {
   StrengthSportExercise,
@@ -53,6 +56,7 @@ import { canonicalPlanLogs, isSkippedLog } from './strength-sport-plan-history.e
 import { recomputeWeekTotals } from './strength-sport-aggregates';
 import { PCT_MAX, PCT_MIN } from './strength-sport-load-edit.engine';
 import { refreshStrengthSportDerived } from './strength-sport-derived.engine';
+import { appendDerivation, isPlanSourceShape } from './strength-sport-plan-source.engine';
 
 export interface ReplanOpts {
   /**
@@ -597,6 +601,12 @@ export function replanRemainder(
     // Волна 21 (B-8): реальные изменения остатка делают снимок buildWarnings устаревшим
     // (no-op ниже и ранние возвраты changedWeeks: [] флаг не выставляют).
     copy.buildWarningsStale = true;
+    // Волна 2A: производная операция — сохраняем source исходного плана и добавляем
+    // запись 'replan' (только при реальных изменениях; клон уже не связан со входом).
+    if (plan.source && isPlanSourceShape(plan.source)) {
+      const derivedSource = appendDerivation(plan.source, 'replan');
+      if (derivedSource) copy.source = derivedSource;
+    }
     return { ok: true, plan: copy, changedWeeks, changedExercises, warnings, note: REPLAN_NOTE };
   }
 

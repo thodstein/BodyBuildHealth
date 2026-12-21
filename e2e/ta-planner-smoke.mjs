@@ -321,8 +321,64 @@ async function run() {
       .first()
       .waitFor({ state: 'visible', timeout: 30000 });
 
-    // Шаг 4 «Сплит» → собрать план (async Worker-путь, в headless — sync-fallback).
+    // Шаг 2 «Атлет» → 4 «Сплит» → собрать план (async Worker-путь, в headless — sync-fallback).
+    // W7B (TP-B-02): на «Атлете» — новые поля входа (исключения/предпочтения/лимит сессии).
+    await clickStep(page, /2 Атлет/);
+    for (const sel of [
+      '[data-ss="excluded-exercises"]',
+      '[data-ss="favorite-exercises"]',
+      '[data-ss="session-duration-cap"]',
+    ]) {
+      await requireSelector(page, sel, 'attached');
+    }
     await clickStep(page, /4 Сплит/);
+    // W7B (TP-B-09/10): сводка «Что учтено / Чего не хватает / Что будет с предупреждением»
+    // и мост в каталог; возврат из каталога сохраняет введённые параметры мастера.
+    for (const sel of [
+      '[data-ss="input-summary"]',
+      '[data-ss="summary-accounted"]',
+      '[data-ss="summary-missing"]',
+      '[data-ss="summary-warnings"]',
+      '[data-ss="pick-program-instead"]',
+    ]) {
+      await requireSelector(page, sel, 'attached');
+    }
+    const summaryText = (await page.locator('[data-ss="input-summary"]').first().textContent()) || '';
+    if (
+      !/Что учтено/.test(summaryText) ||
+      !/Чего не хватает/.test(summaryText) ||
+      !/Что будет с предупреждением/.test(summaryText)
+    ) {
+      throw new Error(`input-summary без заголовков разделов: «${summaryText.slice(0, 160)}»`);
+    }
+    {
+      const weeksBeforePick = await page.evaluate(() => {
+        try {
+          return JSON.parse(localStorage.getItem('he_ss_wizard_draft_v1') || '{}').weeks;
+        } catch {
+          return null;
+        }
+      });
+      await page.locator('[data-ss="pick-program-instead"]').first().click();
+      await requireSelector(page, '[data-ss="catalog"]', 'visible');
+      await page.locator('[data-ss="catalog-back"]').first().click();
+      await requireSelector(page, '[data-ss="steps"]', 'visible');
+      await requireSelector(page, '[data-ss="build"]', 'visible');
+      const weeksAfterBack = await page.evaluate(() => {
+        try {
+          return JSON.parse(localStorage.getItem('he_ss_wizard_draft_v1') || '{}').weeks;
+        } catch {
+          return null;
+        }
+      });
+      if (weeksBeforePick != null && weeksAfterBack !== weeksBeforePick) {
+        throw new Error(`Мост в каталог потерял параметры мастера: weeks ${weeksBeforePick} → ${weeksAfterBack}`);
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(250);
+    await assertNoMobileOverflow(page, 'split input-summary 390');
+    await page.setViewportSize({ width: 430, height: 932 });
     const buildBtn = page.locator('[data-ss="build"]').first();
     await buildBtn.waitFor({ state: 'visible', timeout: 30000 });
     await buildBtn.click();
@@ -949,6 +1005,280 @@ async function run() {
       '[data-ss="cycles-guide-host"]',
     ]) {
       await requireSelector(page, sel, 'attached');
+    }
+    // W7B (TP-B-02/08): новые переключатели/поля на «Качестве» + 390×844 overflow 0.
+    for (const sel of [
+      '[data-ss="allow-exotic"]',
+      '[data-ss="avoid-axial"]',
+      '[data-ss="bw-pullups"]',
+      '[data-ss="bw-dips"]',
+    ]) {
+      await requireSelector(page, sel, 'attached');
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(250);
+    await assertNoMobileOverflow(page, 'quality new fields 390');
+    await page.setViewportSize({ width: 430, height: 932 });
+
+    // === W4A (режимы «Быстрый / Обычный / Про»): чистый контекст → онбординг → Быстрый →
+    // мини-скрин (3 подтверждения, disabled сборки без них) → сборка → «Почему?» → Escape →
+    // Про (8 шагов, шаг «Инструменты») → 390×844 overflow 0. Normal-сценарий выше не изменён. ===
+    {
+      const modesCtx = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        serviceWorkers: 'block',
+      });
+      await modesCtx.route(
+        /^https?:\/\/([^/]*telegram\.org|[^/]*supabase\.co|fonts\.(googleapis|gstatic)\.com)\b/i,
+        (route) => route.abort().catch(() => {}),
+      );
+      const mpage = await modesCtx.newPage();
+      const modeErrors = [];
+      mpage.on('pageerror', (err) => modeErrors.push(err.message));
+      mpage.on('console', (msg) => {
+        const text = msg.text();
+        if (
+          /Maximum update depth exceeded|Objects are not valid as a React child|The above error occurred in|Cannot update a component|Invalid hook call/i.test(
+            text,
+          )
+        ) {
+          modeErrors.push(text);
+        }
+      });
+      await mpage.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await mpage.locator('#app').waitFor({ state: 'attached', timeout: 25000 });
+      await mpage
+        .getByText(/Тренинг|Понятно|Принять|Продолжить|Гость|Создать профиль/i)
+        .first()
+        .waitFor({ state: 'visible', timeout: 45000 });
+      await dismissIntroIfPresent(mpage);
+      await mpage.getByText('Тренинг', { exact: false }).first().click();
+      await mpage.getByText('Планировщик', { exact: false }).first().click();
+      await mpage.getByText('Стронг+ТА', { exact: false }).first().click();
+      await requireSelector(mpage, '[data-ss="root"]', 'visible');
+      // Онбординг первого входа виден (в чистом контексте выбор ещё не сделан).
+      await requireSelector(mpage, '[data-ss="work-mode-onboarding"]', 'visible');
+      await mpage.locator('[data-ss="work-mode-onboarding-quick"]').first().click();
+      await mpage.locator('[data-ss="work-mode-onboarding"]').first().waitFor({ state: 'detached', timeout: 10000 });
+      // «Быстрый» — 3 видимых шага: Старт / Сборка / План; «Методика и волны» скрыта.
+      const quickCount = await mpage.locator('[data-ss="steps"] button[data-step]').count();
+      if (quickCount !== 3) throw new Error(`Quick: ожидалось 3 шага, найдено ${quickCount}`);
+      const quickStepsText = (await mpage.locator('[data-ss="steps"]').first().textContent()) || '';
+      for (const label of ['Старт', 'Сборка', 'План']) {
+        if (!quickStepsText.includes(label)) {
+          throw new Error(`Quick: в ленте нет «${label}»: ${quickStepsText.slice(0, 120)}`);
+        }
+      }
+      const quickRootText = (await mpage.locator('[data-ss="root"]').first().textContent()) || '';
+      if (/Методика и волны/.test(quickRootText)) {
+        throw new Error('Quick: «Методика и волны» не скрыта на шаге «Старт»');
+      }
+      // Мини-скрин: без 3 подтверждений «Собрать план» disabled с видимой причиной.
+      await requireSelector(mpage, '[data-ss="quick-safety-screen"]', 'visible');
+      await mpage.locator('[data-ss="steps"] button[data-step="split"]').first().click();
+      const quickBuild = mpage.locator('[data-ss="build"]').first();
+      await quickBuild.waitFor({ state: 'visible', timeout: 30000 });
+      if (!(await quickBuild.isDisabled())) {
+        throw new Error('Quick: «Собрать план» активна без подтверждений мини-скрина');
+      }
+      await requireSelector(mpage, '[data-ss="quick-safety-missing"]', 'visible');
+      // Отмечаем 3 подтверждения на шаге «Старт» → сборка разблокирована.
+      await mpage.locator('[data-ss="steps"] button[data-step="params"]').first().click();
+      for (const ack of ['quick-ack-equip', 'quick-ack-injuries', 'quick-ack-dates']) {
+        await mpage.locator(`[data-ss="${ack}"]`).first().click();
+      }
+      await mpage.locator('[data-ss="steps"] button[data-step="split"]').first().click();
+      await mpage.waitForFunction(
+        () => {
+          const b = document.querySelector('[data-ss="build"]');
+          return !!b && !b.disabled;
+        },
+        null,
+        { timeout: 10000 },
+      );
+      await mpage.locator('[data-ss="build"]').first().click();
+      await mpage.waitForFunction(
+        () => {
+          try {
+            const p = JSON.parse(localStorage.getItem('he_strength_sport_plan_v1') || 'null');
+            return !!p && !!p.inputSnapshot && p.inputSnapshot.workMode === 'quick';
+          } catch {
+            return false;
+          }
+        },
+        null,
+        { timeout: 45000 },
+      );
+      await requireSelector(mpage, '[data-ss="exports"]', 'attached');
+      // «Почему?» открывается и закрывается Escape (W5A: plan-why-plan / why-sheet).
+      const whyBtn = mpage.locator('[data-ss="plan-why-plan"]').first();
+      await whyBtn.waitFor({ state: 'visible', timeout: 30000 });
+      await whyBtn.click();
+      await requireSelector(mpage, '[data-ss="why-sheet"]', 'visible');
+      await mpage.keyboard.press('Escape');
+      await mpage.locator('[data-ss="why-sheet"]').first().waitFor({ state: 'detached', timeout: 10000 });
+      await assertNoMobileOverflow(mpage, 'quick plan / why sheet 390');
+      // «Про»: переключатель → 8 шагов (включая «Инструменты»), шаг открывается.
+      await mpage.locator('[data-ss="work-mode-pro"]').first().click();
+      await mpage.waitForFunction(
+        () => document.querySelectorAll('[data-ss="steps"] button[data-step]').length === 8,
+        null,
+        { timeout: 10000 },
+      );
+      const proStepsText = (await mpage.locator('[data-ss="steps"]').first().textContent()) || '';
+      if (!proStepsText.includes('Инструменты')) {
+        throw new Error(`Pro: в ленте нет «Инструменты»: ${proStepsText.slice(0, 160)}`);
+      }
+      await mpage.locator('[data-ss="steps"] button[data-step="tools"]').first().click();
+      await requireSelector(mpage, '[data-ss="tools"]', 'visible');
+      const toolsText = (await mpage.locator('[data-ss="tools"]').first().textContent()) || '';
+      if (!toolsText.includes('Инструменты')) throw new Error('Pro: шаг «Инструменты» без заголовка');
+      await assertNoMobileOverflow(mpage, 'pro tools 390');
+      if (modeErrors.length) {
+        throw new Error(`Errors in quick/pro scenario: ${JSON.stringify(modeErrors)}`);
+      }
+      await modesCtx.close();
+    }
+
+    // === W3A-int (два пути): чистый контекст → home («Что делаем?») → каталог → назад →
+    // мастер → «Мои планы» → назад → каталог → адаптация ss-цикла → сборка → provenance.
+    // Новые состояния home/catalog/saved проверяются на 390×844 overflow 0. ===
+    {
+      const pathsCtx = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        serviceWorkers: 'block',
+      });
+      await pathsCtx.route(
+        /^https?:\/\/([^/]*telegram\.org|[^/]*supabase\.co|fonts\.(googleapis|gstatic)\.com)\b/i,
+        (route) => route.abort().catch(() => {}),
+      );
+      const ppage = await pathsCtx.newPage();
+      const pathErrors = [];
+      ppage.on('pageerror', (err) => pathErrors.push(err.message));
+      ppage.on('console', (msg) => {
+        const text = msg.text();
+        if (
+          /Maximum update depth exceeded|Objects are not valid as a React child|The above error occurred in|Cannot update a component|Invalid hook call/i.test(
+            text,
+          )
+        ) {
+          pathErrors.push(text);
+        }
+      });
+      await ppage.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await ppage.locator('#app').waitFor({ state: 'attached', timeout: 25000 });
+      await ppage
+        .getByText(/Тренинг|Понятно|Принять|Продолжить|Гость|Создать профиль/i)
+        .first()
+        .waitFor({ state: 'visible', timeout: 45000 });
+      await dismissIntroIfPresent(ppage);
+      await ppage.getByText('Тренинг', { exact: false }).first().click();
+      await ppage.getByText('Планировщик', { exact: false }).first().click();
+      await ppage.getByText('Стронг+ТА', { exact: false }).first().click();
+      await requireSelector(ppage, '[data-ss="root"]', 'visible');
+      // Home виден на params без плана; шаги мастера доступны ниже.
+      await requireSelector(ppage, '[data-ss="two-paths-home"]', 'visible');
+      await requireSelector(ppage, '[data-ss="steps"]', 'visible');
+      await assertNoMobileOverflow(ppage, 'two-paths home 390');
+      // (a) path-catalog → каталог (карточки ≥1), шаги/home скрыты; catalog-back → home.
+      await ppage.locator('[data-ss="path-catalog"]').first().click();
+      await requireSelector(ppage, '[data-ss="catalog"]', 'visible');
+      const pathCatalogCards = ppage.locator('[data-ss="catalog-card"]');
+      await pathCatalogCards.first().waitFor({ state: 'visible', timeout: 30000 });
+      if ((await pathCatalogCards.count()) < 1) {
+        throw new Error('Каталог: нет карточек catalog-card');
+      }
+      if ((await ppage.locator('[data-ss="steps"]').count()) > 0) {
+        throw new Error('Каталог: лента шагов мастера не скрыта');
+      }
+      if ((await ppage.locator('[data-ss="two-paths-home"]').count()) > 0) {
+        throw new Error('Каталог: home не скрыт');
+      }
+      await assertNoMobileOverflow(ppage, 'catalog 390');
+      await ppage.locator('[data-ss="catalog-back"]').first().click();
+      await requireSelector(ppage, '[data-ss="two-paths-home"]', 'visible');
+      // (b) path-builder → home скрыт, мастер виден; back-to-paths возвращает home.
+      await ppage.locator('[data-ss="path-builder"]').first().click();
+      await ppage.locator('[data-ss="two-paths-home"]').first().waitFor({ state: 'detached', timeout: 10000 });
+      await requireSelector(ppage, '[data-ss="steps"]', 'visible');
+      await ppage.locator('[data-ss="back-to-paths"]').first().click();
+      await requireSelector(ppage, '[data-ss="two-paths-home"]', 'visible');
+      // (c) «Мои планы»: path-saved → plans-library + saved-back → home.
+      await ppage.locator('[data-ss="path-saved"]').first().click();
+      await requireSelector(ppage, '[data-ss="plans-library"]', 'visible');
+      await requireSelector(ppage, '[data-ss="saved-back"]', 'visible');
+      if ((await ppage.locator('[data-ss="steps"]').count()) > 0) {
+        throw new Error('«Мои планы»: лента шагов не скрыта');
+      }
+      await assertNoMobileOverflow(ppage, 'saved 390');
+      await ppage.locator('[data-ss="saved-back"]').first().click();
+      await requireSelector(ppage, '[data-ss="two-paths-home"]', 'visible');
+      // (d) путь A: каталог → первый ss-цикл с активной адаптацией → шаг split с cycle-current →
+      // «Собрать план» → план открыт, plan-provenance содержит «Происхождение» и название программы.
+      await ppage.locator('[data-ss="path-catalog"]').first().click();
+      await requireSelector(ppage, '[data-ss="catalog"]', 'visible');
+      const pathSsCard = ppage
+        .locator('[data-ss="catalog-card"][data-runner="ss-cycle"]')
+        .filter({ has: ppage.locator('[data-ss="catalog-adapt"]:not([disabled])') })
+        .first();
+      await pathSsCard.waitFor({ state: 'visible', timeout: 30000 });
+      const pathCardId = (await pathSsCard.getAttribute('data-id')) || '';
+      const pathCycleId = pathCardId.replace(/^ss:/, '');
+      await pathSsCard.locator('[data-ss="catalog-adapt"]').first().click();
+      await requireSelector(ppage, '[data-ss="steps"]', 'visible');
+      if ((await ppage.locator('[data-ss="catalog"]').count()) > 0) {
+        throw new Error('Каталог не закрыт после адаптации программы');
+      }
+      const cycleCurrent = ppage.locator('[data-ss="cycle-current"]').first();
+      await cycleCurrent.waitFor({ state: 'visible', timeout: 30000 });
+      const cycleCurrentText = (await cycleCurrent.textContent()) || '';
+      if (pathCycleId && !cycleCurrentText.includes(pathCycleId)) {
+        throw new Error(
+          `Каталог→адаптация: cycle-current без id «${pathCycleId}»: «${cycleCurrentText.slice(0, 120)}»`,
+        );
+      }
+      await ppage.locator('[data-ss="build"]').first().click();
+      await ppage.waitForFunction(
+        () => {
+          try {
+            const p = JSON.parse(localStorage.getItem('he_strength_sport_plan_v1') || 'null');
+            return (
+              !!p &&
+              !!p.source &&
+              typeof p.source.programTitle === 'string' &&
+              !!p.source.programTitle &&
+              !!p.source.inputSnapshotHash
+            );
+          } catch {
+            return false;
+          }
+        },
+        null,
+        { timeout: 45000 },
+      );
+      const planProvenance = ppage.locator('[data-ss="plan-provenance"]').first();
+      await planProvenance.waitFor({ state: 'visible', timeout: 30000 });
+      const planProvenanceText = (await planProvenance.textContent()) || '';
+      if (!planProvenanceText.includes('Происхождение')) {
+        throw new Error(`Plan provenance без «Происхождение»: «${planProvenanceText.slice(0, 160)}»`);
+      }
+      const builtCyclePlan = await ppage.evaluate(() => {
+        try {
+          return JSON.parse(localStorage.getItem('he_strength_sport_plan_v1') || 'null');
+        } catch {
+          return null;
+        }
+      });
+      const builtProgramTitle = (builtCyclePlan && builtCyclePlan.source && builtCyclePlan.source.programTitle) || '';
+      if (builtProgramTitle && !planProvenanceText.includes(builtProgramTitle)) {
+        throw new Error(
+          `Plan provenance без названия программы «${builtProgramTitle}»: «${planProvenanceText.slice(0, 160)}»`,
+        );
+      }
+      if (pathErrors.length) {
+        throw new Error(`Errors in two-paths scenario: ${JSON.stringify(pathErrors)}`);
+      }
+      await pathsCtx.close();
     }
 
     if (pageErrors.length || fatalConsole.length) {

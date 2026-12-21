@@ -189,7 +189,8 @@ describe('прогноз пика и шумовая полоса', () => {
     expect(beg.noisePct).toBe(2.5);
     expect(beg.blockRangePct).toEqual([3, 10]);
     expect(progressExpectation('advanced', 'female').noisePct).toBe(3.5);
-    expect(progressExpectation('enhanced').blockRangePct).toEqual([1, 3]);
+    // enhanced = advanced (ПЭД без бонуса, W1A)
+    expect(progressExpectation('enhanced').blockRangePct).toEqual([0.5, 2.5]);
     expect(progressExpectation('unknown').blockRangePct).toEqual([2, 5]);
     expect(beg.source).toContain('15320651');
     expect(beg.source).toContain('31801283');

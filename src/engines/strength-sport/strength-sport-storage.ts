@@ -6,6 +6,7 @@ import type { StrengthSportPlan, StrengthSportSet } from './strength-sport.types
 import { getStrengthSportPattern } from './strength-sport-split-patterns';
 import { usedPlaceholderKeysForPlan } from './strength-sport-pool.engine';
 import { plannedTonnageForExerciseSS } from './strength-sport-aggregates';
+import { isPlanSourceShape } from './strength-sport-plan-source.engine';
 
 /** Legacy-план без workSets: собрать подходы из sets/weight/reps (как importPlanJson). */
 export function legacyWorkSets(ex: any): StrengthSportSet[] {
@@ -107,6 +108,13 @@ function migratePlan(p: any): any {
   // Волна 16 (P3, ревью): buildWarnings — снимок массива строк; битое значение
   // (строка/число/объект) сбрасываем, чтобы гейт прогрессии мезоцикла не считал его длину.
   if (p.buildWarnings != null && !Array.isArray(p.buildWarnings)) p.buildWarnings = undefined;
+  // Волна 2A: source сохраняем, только если форма валидна (isPlanSourceShape);
+  // legacy без source → undefined, невалидный/битый source отбрасываем.
+  if (p.source !== undefined && !isPlanSourceShape(p.source)) delete p.source;
+  // Волна 2A (P2-8): buildWarningsStale — только boolean true/false; иначе undefined.
+  if (p.buildWarningsStale !== undefined && typeof p.buildWarningsStale !== 'boolean') {
+    delete p.buildWarningsStale;
+  }
   // Старые/импортированные планы получают актуальный список placeholder-ПМ
   // (поле появилось позже; считается по фактическим упражнениям и workMax).
   const placeholderKeys = usedPlaceholderKeysForPlan(p.weeksData, p.workMax);
@@ -196,6 +204,12 @@ export function saveStrengthSportPlan(plan: StrengthSportPlan): boolean {
     // savedAt — для хронологии года: история остаётся newest-first (UI), а
     // buildAnnualFromSS сортирует по дате/времени по возрастанию.
     const saved: StrengthSportPlan & { savedAt: string } = { ...plan, savedAt: new Date().toISOString() };
+    // Волна 2A: на сохранении не тащим в хранилище невалидный source и не-boolean stale-флаг
+    // (входной объект плана не мутируется — чистим только копию saved).
+    if (saved.source !== undefined && !isPlanSourceShape(saved.source)) delete saved.source;
+    if (saved.buildWarningsStale !== undefined && typeof saved.buildWarningsStale !== 'boolean') {
+      delete saved.buildWarningsStale;
+    }
     const list: StrengthSportPlan[] = loadStrengthSportPlans();
     const hash = planInputHash(saved);
     // Новый план с тем же входным snapshot заменяет старый, а не добавляет дубликат:

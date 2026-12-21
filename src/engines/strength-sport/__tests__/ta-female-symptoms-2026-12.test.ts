@@ -74,7 +74,7 @@ describe('P1-6: женский режим «по самочувствию» (sym
   });
 
   it('builder: symptoms при низком чек-ине снижает объём недель, но НЕ меняет workMax и веса штанг', () => {
-    const off = buildStrengthSportPlan(baseInput({ femalePhaseMode: 'off' }));
+    const off = buildStrengthSportPlan(baseInput({ femalePhaseMode: 'off', checkinScore: 2 }));
     const sym = buildStrengthSportPlan(
       baseInput({ femalePhaseMode: 'symptoms', femaleSymptomVolumePct: 10, checkinScore: 2 }),
     );

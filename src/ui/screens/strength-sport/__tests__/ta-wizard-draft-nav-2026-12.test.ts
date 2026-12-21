@@ -22,20 +22,23 @@ import {
 } from '../strength-sport-wizard-nav';
 
 describe('SS_STEPS / resolveSsOpenStep', () => {
-  it('ключ черновика и порядок шагов 1–7', () => {
+  it('ключ черновика и порядок шагов 1–7 + «Инструменты» (Про)', () => {
     expect(SS_WIZARD_DRAFT_KEY).toBe('he_ss_wizard_draft_v1');
-    expect(SS_STEPS).toEqual(['params', 'athlete', 'outside', 'split', 'plan', 'quality', 'export']);
+    expect(SS_STEPS).toEqual(['params', 'athlete', 'outside', 'split', 'plan', 'quality', 'export', 'tools']);
   });
 
-  it('валидные шаги возвращаются как есть при наличии плана', () => {
-    for (const s of SS_STEPS) expect(resolveSsOpenStep(s, true)).toBe(s);
+  it('валидные шаги возвращаются как есть при наличии плана (tools в Обычном → export)', () => {
+    for (const s of SS_STEPS) {
+      if (s === 'tools') expect(resolveSsOpenStep(s, true)).toBe('export');
+      else expect(resolveSsOpenStep(s, true)).toBe(s);
+    }
   });
 
-  it('без плана шаги plan/quality/export откатываются на split; params/athlete/outside/split остаются', () => {
+  it('без плана шаги plan/quality/export/tools откатываются на split; params/athlete/outside/split остаются', () => {
     for (const s of ['params', 'athlete', 'outside', 'split'] as const) {
       expect(resolveSsOpenStep(s, false)).toBe(s);
     }
-    for (const s of ['plan', 'quality', 'export'] as const) {
+    for (const s of ['plan', 'quality', 'export', 'tools'] as const) {
       expect(resolveSsOpenStep(s, false)).toBe('split');
     }
   });

@@ -168,6 +168,65 @@ const WAVE_CONTROLS: Array<{ file: string; buttons: string[]; fields: string[] }
     buttons: ['pain-during-zero', 'pain-morning-zero'],
     fields: [],
   },
+  {
+    // W23: два пути, каталог/сравнение, ПЭД-карточка и why-sheet.
+    file: 'StrengthTwoPathsHome.tsx',
+    buttons: ['path-catalog', 'path-builder', 'path-saved'],
+    fields: [],
+  },
+  {
+    file: 'StrengthProgramCatalogScreen.tsx',
+    buttons: [
+      'catalog-back',
+      'catalog-saved',
+      'catalog-search-clear',
+      'catalog-reset',
+      'catalog-compare-open',
+      'catalog-compare-clear',
+      'catalog-empty-reset',
+    ],
+    fields: ['catalog-search'],
+  },
+  {
+    file: 'StrengthProgramCard.tsx',
+    buttons: ['catalog-preview', 'catalog-adapt'],
+    fields: [],
+  },
+  {
+    file: 'StrengthProgramCompare.tsx',
+    buttons: ['catalog-compare-close'],
+    fields: [],
+  },
+  {
+    file: 'StrengthPedContextCard.tsx',
+    buttons: ['ped-contested', 'ped-open-pharma'],
+    fields: [],
+  },
+  {
+    file: 'StrengthUI.tsx',
+    buttons: ['why-sheet-close'],
+    fields: [],
+  },
+  {
+    // W23: режимы, мини-скрин «Быстрого», инструменты, мост в каталог, «Мои планы».
+    file: 'StrengthSportConstructor.tsx',
+    buttons: [
+      'saved-back',
+      'open-saved',
+      'quick-preset-apply',
+      'quick-preset-cancel',
+      'work-mode-show-all',
+      'back-to-paths',
+      'quick-ack-equip',
+      'quick-ack-injuries',
+      'quick-ack-dates',
+      'quick-show-all',
+      'pm-hint-apply',
+      'pm-hint-dismiss',
+      'pick-program-instead',
+    ],
+    fields: [],
+  },
 ];
 
 describe('APK-контролы ТА/стронга = kit, без голых select/checkbox', () => {

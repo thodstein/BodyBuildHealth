@@ -199,6 +199,42 @@ export function autoDeloadEffective(autoDeload: boolean, lastCheckin?: SsCheckin
   return false;
 }
 
+/**
+ * TP-B-03: скалярный checkinScore (1–5 из UI/снимка) → нужен ли делод в движке.
+ * Порог совпадает с scoreCheckin: score ≤ 2 → suggestDeload.
+ */
+export function checkinScoreNeedsDeloadSS(score: number | null | undefined): boolean {
+  return typeof score === 'number' && Number.isFinite(score) && score <= 2;
+}
+
+/**
+ * TP-B-03: снимок безопасности/готовности (readinessSafety) → честные предупреждения
+ * для warnings плана. Не блокирует сборку; `checked:false` — «не проверялось»;
+ * stop/redFlags — не продолжать/не повышать, к врачу; caution — не форсировать.
+ * Если снимок не передан — предупреждений нет (обратная совместимость).
+ */
+export function readinessSafetyWarningsSS(
+  safety:
+    { checked?: boolean; stop?: boolean; caution?: boolean; redFlags?: boolean; note?: string } | null | undefined,
+): string[] {
+  if (!safety || typeof safety !== 'object') return [];
+  const out: string[] = [];
+  const note = typeof safety.note === 'string' && safety.note.trim() ? safety.note.trim() : '';
+  if (safety.stop === true || safety.redFlags === true) {
+    out.push(
+      `⚠ Красный флаг/стоп: тренировку не продолжать/не повышать, обратиться к врачу${note ? ` (${note})` : ''}`,
+    );
+    return out;
+  }
+  if (safety.caution === true) {
+    out.push(`⚠ Осторожно: готовность/боль — повышение не форсировать${note ? ` (${note})` : ''}`);
+  }
+  if (safety.checked === false) {
+    out.push('⚠ Готовность/боль не проверялись — это не значит «всё хорошо»');
+  }
+  return out;
+}
+
 export const DELOAD_VS_TAPER_NOTE =
   'Делод (нед 4/7/11) — плановый сброс внутри цикла; тапер — острый пик к дате старта (Rogerson 2024)';
 // waveForWeek удалён: волна считается внутри applyDUP (strength-sport-dup.ts, idx%3),

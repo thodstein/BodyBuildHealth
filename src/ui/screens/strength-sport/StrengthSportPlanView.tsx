@@ -76,6 +76,19 @@ import { validateStrengthSportPlan } from '../../../engines/strength-sport/stren
 import { replanRemainder } from '../../../engines/strength-sport/strength-sport-replan.engine';
 import { activeSeasonBlockForDate } from '../../../engines/strength-sport/strength-sport-season-planner.engine';
 import { exerciseWhy } from '../../../engines/strength-sport/strength-sport-exercise-why';
+import {
+  explainPlan,
+  explainWeek,
+  explainDay,
+  explainExercise,
+  explainSet,
+  type StrengthSportExplanationNode,
+} from '../../../engines/strength-sport/strength-sport-plan-explanations.engine';
+import {
+  formatPlanSourceText,
+  isPlanSourceShape,
+} from '../../../engines/strength-sport/strength-sport-plan-source.engine';
+import type { StrengthSportWorkMode } from './strength-sport-params-schema';
 import { taMethodologyRows } from '../../../engines/strength-sport/strength-sport-ta-methodology';
 import {
   buildWeekProgress,
@@ -138,6 +151,8 @@ import {
   CHIP,
   CHIP_ACTIVE,
   StrengthPopupSelect,
+  SsIcon,
+  SsWhySheet,
 } from './StrengthUI';
 import { StrengthGantt, StrengthHeatmap, EventCard } from './StrengthUI';
 import { MODE_RU, MODE_COLOR, LEVEL_RU, PHASE_RU, SESSION_TAG_RU, ruLabel } from './StrengthUI';
@@ -148,10 +163,12 @@ import { StrengthExportActions } from './StrengthExportActions';
 import { StrengthTrendsCard } from './StrengthTrendsCard';
 import { StrengthLogProgressCard } from './StrengthLogProgressCard';
 import { StrengthPlanIntensityCard } from './StrengthPlanIntensityCard';
+import { StrengthPlanVisualsCard } from './StrengthPlanVisualsCard';
 import { StrengthCueLibraryCard } from './StrengthCueLibraryCard';
 import { StrengthCalendarCard } from './StrengthCalendarCard';
 import { StrengthRemindersCard } from './StrengthRemindersCard';
 import { StrengthTechniqueCard } from './StrengthTechniqueCard';
+import { StrengthPedContextCard } from './StrengthPedContextCard';
 import {
   ruCount,
   RU_SESSIONS,
@@ -725,6 +742,232 @@ type Props = {
   onBuildAnnualFromCycles: () => void;
   /** Волна 13: раннер записал сет/обновлён журнал — конструктор обновляет коуч по плану. */
   onLogChange?: () => void;
+  /** W5A (E2-ui): глубина пояснений «Почему?» — quick (кратко) / normal / pro (развёрнуто). */
+  workMode?: StrengthSportWorkMode;
+};
+
+const WHY_EVIDENCE_LEVEL_RU: Record<string, string> = {
+  high: 'высокий',
+  moderate: 'средний',
+  low: 'низкий',
+  very_low: 'очень низкий',
+  expert: 'экспертное/правила',
+  heuristic: 'эвристика',
+  no_data: 'нет данных',
+};
+
+const WHY_PROVENANCE_RU: Record<string, string> = {
+  trace: 'trace · decisionTrace',
+  derived: 'derived · по фактам плана',
+  manual: 'manual · ручная правка',
+};
+
+/** В «Быстром» детали сокращаются, но safety/предупреждения/пробелы не скрываются. */
+const WHY_SAFETY_DETAIL_RE =
+  /(safety|безопасн|травм|исключ|боль|красн|placeholder|демо|предупрежд|пробел|\bgap\b|ручн)/i;
+
+function whyUncertaintyRu(level: string): string {
+  if (level === 'derived') return 'производное (расчёт)';
+  return WHY_EVIDENCE_LEVEL_RU[level] || level;
+}
+
+/** Безопасное построение узла пояснения: ошибка движка не должна ломать PlanView. */
+function safeExplainNode(
+  build: () => StrengthSportExplanationNode,
+  fallbackTitle: string,
+): StrengthSportExplanationNode {
+  try {
+    return build();
+  } catch {
+    return {
+      id: 'why-unavailable',
+      level: 'plan',
+      title: fallbackTitle,
+      summary: 'Пояснение недоступно: нет данных.',
+      details: [],
+      source: ['источник не указан'],
+      provenance: 'derived',
+      dataGaps: ['не удалось построить пояснение'],
+    };
+  }
+}
+
+/** Рендер узла L0–L5 в листе «Почему?» (summary всегда видим, детали по workMode). */
+const SsWhyNodeView: React.FC<{ node: StrengthSportExplanationNode; workMode: StrengthSportWorkMode }> = ({
+  node,
+  workMode,
+}) => {
+  const isQuick = workMode === 'quick';
+  const allDetails = Array.isArray(node.details) ? node.details.filter((d) => typeof d === 'string' && d.trim()) : [];
+  let shownDetails: string[] = allDetails;
+  if (isQuick) {
+    const picked: string[] = [];
+    for (const d of allDetails.slice(0, 2)) if (!picked.includes(d)) picked.push(d);
+    for (const d of allDetails) {
+      if (WHY_SAFETY_DETAIL_RE.test(d) && !picked.includes(d)) picked.push(d);
+    }
+    shownDetails = picked.slice(0, 8);
+  }
+  const hiddenDetails = allDetails.length - shownDetails.length;
+  const handEdited = node.handEdited === true || node.provenance === 'manual';
+  const sources = Array.isArray(node.source) ? node.source.filter((s) => typeof s === 'string' && s.trim()) : [];
+  const shownSources = isQuick ? sources.slice(0, 1) : sources;
+  const gaps = Array.isArray(node.dataGaps) ? node.dataGaps.filter((g) => typeof g === 'string' && g.trim()) : [];
+  return (
+    <div
+      data-ss="why-node"
+      data-node-id={node.id}
+      data-level={node.level}
+      data-provenance={node.provenance}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 6,
+        padding: '10px 12px',
+        borderRadius: 12,
+        background: 'var(--ss-neutral-soft, rgba(255,255,255,0.06))',
+        border: '1px solid var(--ss-neutral-border, rgba(255,255,255,0.12))',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <div
+          data-ss="why-node-title"
+          style={{
+            flex: '1 1 160px',
+            minWidth: 0,
+            fontSize: 14,
+            fontWeight: 800,
+            color: '#fff',
+            lineHeight: 1.3,
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
+          }}
+        >
+          {node.title}
+        </div>
+        {handEdited && (
+          <span
+            data-ss="why-hand-edited"
+            style={{
+              fontSize: 12,
+              fontWeight: 700,
+              color: 'var(--ss-warn)',
+              border: '1px solid var(--ss-warn-border)',
+              borderRadius: 999,
+              padding: '2px 8px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            изменено вручную
+          </span>
+        )}
+        <span
+          data-ss="why-node-provenance"
+          style={{ fontSize: 12, color: TEXT_2, lineHeight: 1.4, opacity: 0.86, whiteSpace: 'nowrap' }}
+        >
+          {WHY_PROVENANCE_RU[node.provenance] || node.provenance}
+        </span>
+      </div>
+      <div
+        data-ss="why-node-summary"
+        style={{ fontSize: 13.5, color: '#fff', lineHeight: 1.5, overflowWrap: 'anywhere' }}
+      >
+        {node.summary}
+      </div>
+      {handEdited && (
+        <div data-ss="why-hand-edited-note" style={{ fontSize: 12.5, color: 'var(--ss-warn)', lineHeight: 1.45 }}>
+          Значение изменено вручную относительно расчётного — формула может не совпадать с фактом сета.
+        </div>
+      )}
+      {shownDetails.length > 0 && (
+        <div data-ss="why-node-details" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {shownDetails.map((d, i) => (
+            <div key={i} style={{ fontSize: 12.5, color: TEXT_2, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+              {d}
+            </div>
+          ))}
+          {hiddenDetails > 0 && (
+            <div style={{ fontSize: 12.5, color: TEXT_2, lineHeight: 1.45, opacity: 0.86 }}>
+              Кратко: ещё {hiddenDetails} деталей — переключите режим «Про», чтобы увидеть всё.
+            </div>
+          )}
+        </div>
+      )}
+      {node.evidence && (
+        <div
+          data-ss="why-node-evidence"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+            fontSize: 12.5,
+            color: TEXT_2,
+            lineHeight: 1.45,
+            overflowWrap: 'anywhere',
+          }}
+        >
+          <div data-ss="why-node-evidence-level">
+            Уровень: {WHY_EVIDENCE_LEVEL_RU[node.evidence.level] || node.evidence.level}
+            {node.evidence.tag ? ` · тег ${node.evidence.tag}` : ''}
+          </div>
+          {node.evidence.source ? <div>Источник: {node.evidence.source}</div> : null}
+          {node.evidence.design ? <div>Дизайн: {node.evidence.design}</div> : null}
+          {node.evidence.note ? <div>Оговорка: {node.evidence.note}</div> : null}
+        </div>
+      )}
+      {node.uncertainty && (
+        <div
+          data-ss="why-node-uncertainty"
+          style={{ fontSize: 12.5, color: TEXT_2, lineHeight: 1.45, overflowWrap: 'anywhere' }}
+        >
+          Уровень/оговорка: {whyUncertaintyRu(node.uncertainty.level)}
+          {node.uncertainty.note ? ` · ${node.uncertainty.note}` : ''}
+        </div>
+      )}
+      {shownSources.length > 0 && (
+        <div
+          data-ss="why-node-sources"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+            fontSize: 12,
+            color: TEXT_2,
+            lineHeight: 1.45,
+            opacity: 0.86,
+            overflowWrap: 'anywhere',
+          }}
+        >
+          <div style={{ fontWeight: 700 }}>Источники (репозиторий):</div>
+          {shownSources.map((s, i) => (
+            <div key={i}>· {s}</div>
+          ))}
+          {isQuick && sources.length > shownSources.length && (
+            <div>Кратко: ещё {sources.length - shownSources.length} источников — режим «Про».</div>
+          )}
+        </div>
+      )}
+      {gaps.length > 0 && (
+        <div
+          data-ss="why-node-gaps"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+            fontSize: 12.5,
+            color: 'var(--ss-warn)',
+            lineHeight: 1.45,
+            overflowWrap: 'anywhere',
+          }}
+        >
+          <div style={{ fontWeight: 700 }}>Пробелы / нет данных:</div>
+          {gaps.map((g, i) => (
+            <div key={i}>· {g}</div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 };
 
 /** Тон сообщения: явный ⚠/⛔ (в любом месте строки) или валидационная/ошибочная фраза в начале. */
@@ -768,6 +1011,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   onBuildSeason,
   onBuildAnnualFromCycles,
   onLogChange,
+  workMode = 'normal',
 }) => {
   // Стили/логика цветов и методики — по фактическому plan.mode (проп mode/modeColor оставлен
   // для совместимости: мастер мог не успеть синхронизироваться с загруженным/импортированным планом).
@@ -814,6 +1058,48 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   }, [plan.id]);
   /** Волна 15 (ревью): подтверждение после «Применить выбранные ПМ» (честная синхронизация с мастером). */
   const [pmAppliedNote, setPmAppliedNote] = React.useState<string | null>(null);
+  /** W5A: лист «Почему?» (L0–L5) — один экземпляр SsWhySheet на PlanView. */
+  const [whySheet, setWhySheet] = React.useState<{
+    title: string;
+    level?: string;
+    nodes: StrengthSportExplanationNode[];
+  } | null>(null);
+  const openWhyPlan = () =>
+    setWhySheet({
+      title: 'Почему такой план?',
+      level: 'L0 · план',
+      nodes: [safeExplainNode(() => explainPlan(plan, plan.inputSnapshot), 'Почему такой план?')],
+    });
+  const openWhyWeek = (weekNo: number) =>
+    setWhySheet({
+      title: `Почему неделя ${weekNo}?`,
+      level: 'L1 · неделя',
+      nodes: [safeExplainNode(() => explainWeek(plan, weekNo, plan.inputSnapshot), `Неделя ${weekNo}`)],
+    });
+  const openWhyDay = (weekNo: number, dayNo: number) =>
+    setWhySheet({
+      title: `Почему день ${dayNo}?`,
+      level: 'L2 · день',
+      nodes: [safeExplainNode(() => explainDay(plan, weekNo, dayNo, plan.inputSnapshot), `День ${dayNo}`)],
+    });
+  const openWhyExercise = (weekNo: number, dayNo: number, exIdx: number, exName: string) =>
+    setWhySheet({
+      title: `Почему: ${exName}`,
+      level: 'L3 · упражнение',
+      nodes: [
+        safeExplainNode(() => explainExercise(plan, weekNo, dayNo, exIdx, plan.inputSnapshot), exName || 'Упражнение'),
+      ],
+    });
+  const openWhyWeight = (weekNo: number, dayNo: number, exIdx: number, exName: string, setsCount: number) => {
+    const total = Math.max(1, Number.isFinite(setsCount) ? Math.round(setsCount) : 0);
+    const nodes = Array.from({ length: total }, (_, si) =>
+      safeExplainNode(
+        () => explainSet(plan, weekNo, dayNo, exIdx, si, plan.inputSnapshot),
+        `Сет ${si + 1} · ${exName || 'упражнение'}`,
+      ),
+    );
+    setWhySheet({ title: `Как получился вес: ${exName}`, level: 'L4 · сет/вес', nodes });
+  };
   /** Волна 16 (P2-1/P2-3): своё применение калибровки не должно гаситься эффектом [plan]
    *  как «внешняя правка»; храним workMax-сигнатуру ожидаемого плана. */
   const calibrationPendingWmRef = React.useRef<string | null>(null);
@@ -1842,6 +2128,16 @@ export const StrengthSportPlanView: React.FC<Props> = ({
     }
   }, [annual]);
   const methodology = taMethodologyRows(plan.mode);
+  const planProvenanceText = formatPlanSourceText(
+    plan.source && isPlanSourceShape(plan.source) ? plan.source : undefined,
+  );
+  // W6B: вещества из снимка входа (только строки-названия; дозы не читаются/не показываются).
+  const planPedSubstances = React.useMemo<string[]>(() => {
+    const raw = (plan.inputSnapshot as any)?.peds;
+    return Array.isArray(raw) ? raw.filter((x: unknown): x is string => typeof x === 'string') : [];
+  }, [plan.inputSnapshot]);
+  const planPedContext = (plan.inputSnapshot as any)?.pedContext as
+    { phase?: 'none' | 'on_cycle' | 'pct' | 'trt' | 'unknown'; contested?: boolean } | undefined;
   const placeholderWorkMax: string[] = collectPlaceholderWorkMax(plan);
   const hasPlaceholderWorkMax = placeholderWorkMax.length > 0;
   // Волна 14: происхождение ПМ по ключам — seed-значения, не отмеченные пользовательскими
@@ -2531,6 +2827,44 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             ))}
           </div>
         ) : null}
+        <div data-ss="plan-explain" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              type="button"
+              data-ss="plan-why-plan"
+              aria-haspopup="dialog"
+              aria-label="Почему такой план: цель, сплит, бюджет, фазы, безопасность, источники"
+              onClick={openWhyPlan}
+              style={{
+                ...BTN_SMALL,
+                minHeight: 44,
+                padding: '8px 12px',
+                fontSize: 12.5,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <SsIcon name="info" size={15} /> Почему такой план?
+            </button>
+          </div>
+          <div
+            data-ss="plan-provenance"
+            style={{ fontSize: 12.5, color: TEXT_2, lineHeight: 1.45, opacity: 0.86, overflowWrap: 'anywhere' }}
+          >
+            {planProvenanceText}
+          </div>
+          <div data-ss="plan-ped-card">
+            <StrengthPedContextCard
+              substances={planPedSubstances}
+              phase={planPedContext?.phase ?? 'unknown'}
+              contested={planPedContext?.contested === true}
+              workMode={workMode}
+              compact
+              defaultOpen={false}
+            />
+          </div>
+        </div>
       </SectionCard>
 
       <SectionCard
@@ -2613,6 +2947,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           )}
         </div>
       </SectionCard>
+
+      <StrengthPlanVisualsCard plan={plan} />
 
       {plan.mode === 'weightlifting' &&
         (plan.workMax.snatch || 0) > 0 &&
@@ -3182,6 +3518,31 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 ▼
               </span>
             </button>
+            <div
+              data-ss="week-why-row"
+              style={{ padding: '8px 12px 0', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
+            >
+              <button
+                type="button"
+                data-ss="plan-week-why"
+                aria-haspopup="dialog"
+                aria-label={`Почему неделя ${wk.week}: фаза, волна, делод/тейпер, объём`}
+                onClick={() => openWhyWeek(wk.week)}
+                style={{
+                  ...BTN_SMALL,
+                  minHeight: 44,
+                  padding: '8px 12px',
+                  fontSize: 12,
+                  background: 'rgba(255,255,255,0.06)',
+                  color: '#fff',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <SsIcon name="book" size={15} /> Почему эта неделя?
+              </button>
+            </div>
             {prog && (
               <div
                 data-ss="week-progress"
@@ -3711,11 +4072,44 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                       >
                         ⧉ День
                       </button>
+                      <div
+                        data-ss="day-why-row"
+                        style={{
+                          gridColumn: '1 / -1',
+                          gridRow: 2,
+                          padding: '6px 12px 0',
+                          display: 'flex',
+                          gap: 6,
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          data-ss="plan-day-why"
+                          aria-haspopup="dialog"
+                          aria-label={`Почему день ${sess.day}: тег, характер, фокус, фаза недели`}
+                          onClick={() => openWhyDay(wk.week, sess.day)}
+                          style={{
+                            ...BTN_SMALL,
+                            minHeight: 44,
+                            padding: '8px 12px',
+                            fontSize: 12,
+                            background: 'rgba(255,255,255,0.06)',
+                            color: '#fff',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <SsIcon name="clock" size={15} /> Почему день?
+                        </button>
+                      </div>
                       {dayOpen && (
                         <div
                           style={{
                             gridColumn: '1 / -1',
-                            gridRow: 2,
+                            gridRow: 3,
                             padding: '8px 10px',
                             borderTop: `1px solid ${tone}15`,
                             display: 'flex',
@@ -4194,7 +4588,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                 {why && (
                                   <div
                                     data-ss="ex-why-short"
-                                    style={{ fontSize: 11, color: TEXT_2, lineHeight: 1.4, marginTop: 6 }}
+                                    style={{ fontSize: 12, color: TEXT_2, lineHeight: 1.45, marginTop: 6 }}
                                   >
                                     <span
                                       style={{ color: mode === 'strongman' ? ACCENT_STRONG : ACCENT, fontWeight: 700 }}
@@ -4204,6 +4598,59 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                     {why.what}
                                   </div>
                                 )}
+                                <div
+                                  data-ss="ex-why-actions"
+                                  style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}
+                                >
+                                  <button
+                                    type="button"
+                                    data-ss="ex-why-open"
+                                    aria-haspopup="dialog"
+                                    aria-label={`Почему упражнение: ${ex.name}`}
+                                    onClick={() => openWhyExercise(wk.week, sess.day, exIdx, ex.name)}
+                                    style={{
+                                      ...BTN_SMALL,
+                                      minHeight: 44,
+                                      padding: '8px 10px',
+                                      fontSize: 12,
+                                      background: 'rgba(255,255,255,0.06)',
+                                      color: '#fff',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: 6,
+                                    }}
+                                  >
+                                    <SsIcon name="info" size={15} /> Почему?
+                                  </button>
+                                  <button
+                                    type="button"
+                                    data-ss="ex-weight-why"
+                                    aria-haspopup="dialog"
+                                    aria-label={`Как получился вес: ${ex.name}`}
+                                    onClick={() =>
+                                      openWhyWeight(
+                                        wk.week,
+                                        sess.day,
+                                        exIdx,
+                                        ex.name,
+                                        Array.isArray(ex.workSets) ? ex.workSets.length : 0,
+                                      )
+                                    }
+                                    style={{
+                                      ...BTN_SMALL,
+                                      minHeight: 44,
+                                      padding: '8px 10px',
+                                      fontSize: 12,
+                                      background: 'rgba(255,255,255,0.06)',
+                                      color: '#fff',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: 6,
+                                    }}
+                                  >
+                                    <SsIcon name="scale" size={15} /> Как получился вес?
+                                  </button>
+                                </div>
                                 {exOpen && (
                                   <>
                                     <div
@@ -5154,7 +5601,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       <div
                                         data-ss="ex-why"
                                         style={{
-                                          fontSize: 11,
+                                          fontSize: 12,
                                           color: '#fff',
                                           background: 'rgba(255,255,255,0.04)',
                                           border: '0.5px solid rgba(255,255,255,0.08)',
@@ -5179,13 +5626,13 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                         <div>
                                           <b>Порядок в сессии:</b> {why.order} · <b>Прогрессия:</b> {why.progression}
                                         </div>
-                                        <div style={{ fontSize: 10, color: TEXT_3, marginTop: 2 }}>
+                                        <div style={{ fontSize: 12, color: TEXT_3, marginTop: 2 }}>
                                           Источник: {why.source}
                                         </div>
                                       </div>
                                     )}
                                     {ex.warmupSets && ex.warmupSets.length > 0 && (
-                                      <div style={{ fontSize: 10.5, color: '#fff', opacity: 0.7, marginTop: 6 }}>
+                                      <div style={{ fontSize: 12, color: '#fff', opacity: 0.86, marginTop: 6 }}>
                                         Разминка: {ex.warmupSets.map((s) => `${s.reps}×${s.weight}кг`).join(' → ')} →
                                         рабочие
                                       </div>
@@ -6032,6 +6479,16 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           <Highlight>{msg}</Highlight>
         </InfoBanner>
       )}
+      <SsWhySheet
+        open={whySheet !== null}
+        title={whySheet?.title || ''}
+        level={whySheet?.level}
+        onClose={() => setWhySheet(null)}
+      >
+        {whySheet?.nodes?.map((node) => (
+          <SsWhyNodeView key={node.id} node={node} workMode={workMode} />
+        ))}
+      </SsWhySheet>
     </div>
   );
 };

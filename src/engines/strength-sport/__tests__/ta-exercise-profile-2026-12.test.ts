@@ -1,6 +1,6 @@
 /**
  * ta-exercise-profile-2026-12.test.ts — профиль техники (stretch/peak/mmc/tempo/order/progression)
- * для всех 99 id ТА/стронга, новые поля formatExerciseInstruction, поиск и сводка по каталогу.
+ * для всех 101 id ТА/стронга, новые поля formatExerciseInstruction, поиск и сводка по каталогу.
  * Тексты — методический ориентир из репозитория (без новых чисел/PMID).
  */
 import { describe, it, expect } from 'vitest';
@@ -18,12 +18,12 @@ import {
 const VALID_LEVELS = ['high', 'moderate', 'low', 'very_low', 'expert', 'heuristic'];
 const PROFILE_FIELDS = ['stretch', 'peak', 'mmc', 'tempo', 'order', 'progression'] as const;
 
-describe('профиль техники 99 упражнений ТА/стронга (2026-12)', () => {
+describe('профиль техники 101 упражнения ТА/стронга (2026-12)', () => {
   const unionIds = Array.from(new Set([...Object.keys(SS_EX_META), ...exerciseWhyIds()])).sort();
 
-  it('каталог = 99 id, у всех непустые stretch/peak/mmc/tempo/order/progression, mmc честный ориентир', () => {
+  it('каталог = 101 id, у всех непустые stretch/peak/mmc/tempo/order/progression, mmc честный ориентир', () => {
     const ids = listInstructionIds();
-    expect(ids.length).toBe(99);
+    expect(ids.length).toBe(101);
     expect(ids).toEqual(unionIds);
     for (const id of ids) {
       const instr = getExerciseInstructions(id);
@@ -129,13 +129,13 @@ describe('профиль техники 99 упражнений ТА/строн�
     expect(text).not.toMatch(/PMID/i);
   });
 
-  it('listAllInstructionSummaries: 99 записей в стабильном порядке, копии не мутируют источник', () => {
+  it('listAllInstructionSummaries: 101 запись в стабильном порядке, копии не мутируют источник', () => {
     const a = listAllInstructionSummaries();
     const b = listAllInstructionSummaries();
-    expect(a.length).toBe(99);
+    expect(a.length).toBe(101);
     expect(a).toEqual(b);
     expect(a.map((s) => s.id)).toEqual(listInstructionIds());
-    expect(new Set(a.map((s) => s.id)).size).toBe(99);
+    expect(new Set(a.map((s) => s.id)).size).toBe(101);
     for (const s of a) {
       for (const f of ['id', 'name', 'pattern', 'group'] as const) {
         expect(String(s[f] || '').trim().length, `${s.id}.${f}`).toBeGreaterThan(0);
@@ -154,7 +154,7 @@ describe('профиль техники 99 упражнений ТА/строн�
   });
 });
 
-describe('searchInstructionIds: поиск по 99 инструкциям', () => {
+describe('searchInstructionIds: поиск по 101 инструкции', () => {
   it('пустой/пробельный запрос → [], мусор → [], limit=0 → []', () => {
     expect(searchInstructionIds('')).toEqual([]);
     expect(searchInstructionIds('   ')).toEqual([]);
@@ -235,7 +235,7 @@ describe('searchInstructionIds: поиск по 99 инструкциям', () =
     expect(three).toEqual(broad.slice(0, 3));
     const huge = searchInstructionIds('р', { limit: 1000 });
     expect(huge.length).toBeGreaterThanOrEqual(broad.length);
-    expect(huge.length).toBeLessThanOrEqual(99);
+    expect(huge.length).toBeLessThanOrEqual(101);
     expect(new Set(huge).size).toBe(huge.length);
     // отрицательный/дробный лимит не ломает выдачу
     expect(searchInstructionIds('р', { limit: -5 })).toEqual([]);

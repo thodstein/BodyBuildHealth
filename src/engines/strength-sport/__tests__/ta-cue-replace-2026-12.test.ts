@@ -497,14 +497,14 @@ describe('P1-8: замена упражнения в плане', () => {
     expect(nextWeek.totalTonnage).toBeCloseTo(sum, 6);
   });
 
-  it('Волна 13: замена на plate_pinch (id вне SS_EX_META) — вес сохранён, чужой pct очищен', () => {
+  it('Волна 13: замена на id вне SS_EX_META (plate_pinch_hold) — вес сохранён, чужой pct очищен', () => {
     const plan = makePlan();
     const slot = findTarget(plan, 'plate_pinch');
     const old = slot.ex;
     const res = replaceExerciseInPlan(
       plan,
       { week: slot.week, day: slot.day, exerciseId: slot.ex.id },
-      { id: 'plate_pinch', name: 'Щипковый хват блинов' },
+      { id: 'plate_pinch_hold', name: 'Щипковый хват блинов (удержание)' },
     );
     expect(res.ok).toBe(true);
     expect(res.pmBasis).toBe('kept');

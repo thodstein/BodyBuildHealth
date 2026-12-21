@@ -17,15 +17,15 @@ const LIFT_K_FACTOR: Record<string, number> = {
   snatch: 0.45,
   hang_snatch: 0.45,
   power_snatch: 0.45,
-  muscle_snatch: 0.40,
-  snatch_pull: 0.60,
-  snatch_balance: 0.50,
-  overhead_squat_v2: 0.50,
+  muscle_snatch: 0.4,
+  snatch_pull: 0.6,
+  snatch_balance: 0.5,
+  overhead_squat_v2: 0.5,
   clean_and_jerk: 0.55,
   hang_clean: 0.55,
   power_clean: 0.55,
-  muscle_clean: 0.40,
-  clean_pull: 0.60,
+  muscle_clean: 0.4,
+  clean_pull: 0.6,
   push_jerk: 0.55,
   split_jerk: 0.55,
   push_press: 0.65,
@@ -33,29 +33,29 @@ const LIFT_K_FACTOR: Record<string, number> = {
   front_squat: 0.85,
   squat: 1.0,
   hack_squat: 0.85,
-  deadlift: 0.90,
-  sumo_dl: 0.90,
+  deadlift: 0.9,
+  sumo_dl: 0.9,
   rdl: 0.75,
-  log_press: 0.70,
+  log_press: 0.7,
   axle_press: 0.68,
   viking_press: 0.67,
   circus_db_press: 0.65,
-  farmers_walk_heavy: 0.60,
+  farmers_walk_heavy: 0.6,
   yoke_walk: 0.55,
   frame_carry: 0.58,
   husafell_carry: 0.57,
-  conan_wheel: 0.50,
+  conan_wheel: 0.5,
   shield_carry: 0.55,
   duck_walk: 0.58,
   truck_pull: 0.52,
   arm_over_arm: 0.54,
-  atlas_stone_load: 0.60,
-  atlas_stone_over_bar: 0.60,
-  natural_stone_shoulder: 0.60,
-  sandbag_load: 0.60,
-  sandbag_over_bar: 0.60,
-  stone_lift: 0.60,
-  sandbag_shoulder: 0.60,
+  atlas_stone_load: 0.6,
+  atlas_stone_over_bar: 0.6,
+  natural_stone_shoulder: 0.6,
+  sandbag_load: 0.6,
+  sandbag_over_bar: 0.6,
+  stone_lift: 0.6,
+  sandbag_shoulder: 0.6,
   keg_toss: 0.65,
   keg_over_bar: 0.65,
   car_deadlift_18: 0.88,
@@ -65,12 +65,8 @@ const LIFT_K_FACTOR: Record<string, number> = {
 function intensityK(input: StrengthSportInput): number {
   if (input.goal === 'technique') return 0.002;
   if (input.goal === 'peaking') return 0.008;
-  const hasPED = (input.peds && input.peds.length > 0) || (input.pedDoses && Object.keys(input.pedDoses).length > 0);
-  if (hasPED) {
-    if (input.courseIntensity === 'heavy') return 0.012;
-    if (input.courseIntensity === 'moderate') return 0.009;
-    return 0.007;
-  }
+  // P0-1 (PED-LAYER §4.3): ПЭД-контекст (peds/pedDoses/courseIntensity) не меняет
+  // прогрессию ПМ — нет ААС-специфичных РКИ; дрейф по интенсивности курса удалён.
   // enhanced без PED = advanced (не быстрее)
   if (input.level === 'enhanced') return LEVEL_K['advanced'] ?? 0.004;
   return LEVEL_K[input.level] ?? 0.007;
@@ -144,9 +140,9 @@ export function rirForWeek(week: number, totalWeeks: number, goal: string, isOly
 
 /** Prilepin intensity zone для отчётности (P0-2) */
 export function intensityZoneFor(pct: number): 'technique' | 'strength' | 'heavy' | 'max' {
-  if (pct < 0.70) return 'technique';
-  if (pct < 0.80) return 'strength';
-  if (pct < 0.90) return 'heavy';
+  if (pct < 0.7) return 'technique';
+  if (pct < 0.8) return 'strength';
+  if (pct < 0.9) return 'heavy';
   return 'max';
 }
 
@@ -175,7 +171,7 @@ export function buildPhaseDistribution(totalWeeks: number, goal?: string, mode?:
     // PRO 5-фаз Grinder: GPP 25% → Strength 25% → Event Integration 20% → Peak 15% → Taper+deload 15% (Winwood)
     const gpp = Math.max(2, Math.round(effective * 0.25));
     const str = Math.max(2, Math.round(effective * 0.25));
-    const integ = Math.max(2, Math.round(effective * 0.20));
+    const integ = Math.max(2, Math.round(effective * 0.2));
     const peak = Math.max(1, effective - gpp - str - integ);
     for (let i = 0; i < gpp; i++) out.push('accumulation');
     for (let i = 0; i < str; i++) out.push('intensification');
@@ -186,7 +182,7 @@ export function buildPhaseDistribution(totalWeeks: number, goal?: string, mode?:
   }
   if (mode === 'strongman' && totalWeeks >= 8) {
     // Strongman: GPP/acc 40 / Strength 35 / Event-peak 20 (Winwood 2014) — fallback для 8-11нед
-    const acc = Math.max(2, Math.round(effective * 0.40));
+    const acc = Math.max(2, Math.round(effective * 0.4));
     const intens = Math.max(2, Math.round(effective * 0.35));
     const peak = Math.max(1, effective - acc - intens);
     for (let i = 0; i < acc; i++) out.push('accumulation');
@@ -240,12 +236,20 @@ export function phaseForWeek(week: number, totalWeeks: number, goal?: string, mo
 }
 
 /** Привязка к дате старта: taper неделя перед competitionDate (P0 fix: старта = peaking, не deload). PRO: 8.6д step taper */
-export function phaseForDate(week: number, totalWeeks: number, goal?: string, competitionDate?: string, startDate?: string, mode?: string): string {
+export function phaseForDate(
+  week: number,
+  totalWeeks: number,
+  goal?: string,
+  competitionDate?: string,
+  startDate?: string,
+  mode?: string,
+): string {
   if (!competitionDate || !startDate) return phaseForWeek(week, totalWeeks, goal, mode);
   try {
     const start = new Date(startDate);
     const comp = new Date(competitionDate);
-    const weekStart = new Date(start); weekStart.setDate(start.getDate() + (week - 1) * 7);
+    const weekStart = new Date(start);
+    weekStart.setDate(start.getDate() + (week - 1) * 7);
     const diffDays = Math.round((comp.getTime() - weekStart.getTime()) / (1000 * 60 * 60 * 24));
     const diffWeeks = Math.floor(diffDays / 7);
     // taper — последние 8-9 дней (Winwood 8.6±5) — последние 2 недели как taper/peaking fallback
@@ -258,10 +262,18 @@ export function phaseForDate(week: number, totalWeeks: number, goal?: string, co
 }
 
 /** Classic progression row для отчёта */
-export function buildProgressionRow(pm0: number, input: StrengthSportInput): Array<{ week: number; pm: number; rir: number; phase: string }> {
+export function buildProgressionRow(
+  pm0: number,
+  input: StrengthSportInput,
+): Array<{ week: number; pm: number; rir: number; phase: string }> {
   const out: Array<{ week: number; pm: number; rir: number; phase: string }> = [];
   for (let w = 1; w <= input.weeks; w++) {
-    out.push({ week: w, pm: pmForWeek(pm0, w, input), rir: rirForWeek(w, input.weeks, input.goal), phase: phaseForWeek(w, input.weeks) });
+    out.push({
+      week: w,
+      pm: pmForWeek(pm0, w, input),
+      rir: rirForWeek(w, input.weeks, input.goal),
+      phase: phaseForWeek(w, input.weeks),
+    });
   }
   return out;
 }

@@ -73,11 +73,18 @@ export function buildAnnualFromSSCycles(
       startDate: blockStart,
       competitionDate: last ? opts?.competitionDate || baseInput.competitionDate : undefined,
     } as StrengthSportInput;
-    const built = buildSSCyclePlan(t, blockInput, {
-      cycleMode: mode,
-      bodyweight: (baseInput as any).bodyweight,
-      sex: (baseInput as any).sex,
-    });
+    const built = (() => {
+      try {
+        return buildSSCyclePlan(t, blockInput, {
+          cycleMode: mode,
+          bodyweight: (baseInput as any).bodyweight,
+          sex: (baseInput as any).sex,
+        });
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        throw new Error(`Год: блок ${t.meta.id} «${t.meta.title}» несовместим с профилем: ${msg}`);
+      }
+    })();
     // Блок года проходит тот же финализатор, что автономный план: иначе «год»
     // и отдельный блок расходятся по капам/MRV/валидации. finalize мутирует —
     // финализируем клон, а решение о прогрессии принимаем по исходному built.
@@ -150,11 +157,11 @@ export function buildAnnualFromSSCycles(
         }
         if (applied > 0) {
           plans[idx].rationale.push(
-            "Годовой overlay " + label + ": фокус применён в нед " + appliedWeeks.join(", ") + " (из хаба спец-блока)",
+            'Годовой overlay ' + label + ': фокус применён в нед ' + appliedWeeks.join(', ') + ' (из хаба спец-блока)',
           );
         } else if (skippedWeeks.length) {
           plans[idx].rationale.push(
-            "Годовой overlay " + label + ": не применён в нед " + skippedWeeks.join(", ") + " (дубли/бюджет/делод)",
+            'Годовой overlay ' + label + ': не применён в нед ' + skippedWeeks.join(', ') + ' (дубли/бюджет/делод)',
           );
         }
       };

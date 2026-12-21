@@ -1,12 +1,12 @@
 /**
- * strength-sport-cycles-guide.engine.ts — справочник-гид по всем 32 циклам
+ * strength-sport-cycles-guide.engine.ts — справочник-гид по всем циклам
  * ТА/силового экстрима (`src/data/ss-cycles`): сравнение параметров, происхождение
  * и выбор по режиму/уровню/периоду/неделям/оборудованию.
  *
  * Чистый движок: без DOM/storage/RNG, не мутирует `SS_CYCLES` и его `meta`.
  * Все поля записи берутся из `meta` цикла; происхождение (`sourceLine`/
  * `sourceStatus`) — из статической карты, снятой с шапок файлов `ss-*.ts`
- * (26 файлов с «Источник:» в шапке → explicit; 6 без строки → not_stated).
+ * (циклы с «Источник:» в шапке → explicit; без строки → not_stated).
  * Авторы/ссылки/PMID не выдумываются: переносится только то, что есть в шапке.
  *
  * Смысл `needsSpecialty`: true — нужны спец-снаряды (без них фолбэк с бейджем);
@@ -95,9 +95,9 @@ export interface CyclesGuideSourceInfo {
 const EXPLICIT_PREFIX = 'Источник (из шапки файла цикла): ';
 
 /**
- * Карта происхождения для всех 32 циклов. Тексты после EXPLICIT_PREFIX —
+ * Карта происхождения для всех циклов. Тексты после EXPLICIT_PREFIX —
  * дословные хвосты строк «Источник: …» из шапок файлов `src/data/ss-cycles/ss-*.ts`.
- * У 6 циклов без строки «Источник:» — not_stated и честная пометка.
+ * Циклы без строки «Источник:» — not_stated и честная пометка.
  */
 export const CYCLES_GUIDE_SOURCE_MAP: Record<string, CyclesGuideSourceInfo> = {
   // ─── ТА (14) ───
@@ -231,6 +231,67 @@ export const CYCLES_GUIDE_SOURCE_MAP: Record<string, CyclesGuideSourceInfo> = {
     sourceStatus: 'not_stated',
     sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
   },
+  // ─── W2C / PAR-1: новые циклы (+15) — без выдуманного источника ───
+  'ss-ta-tech-start-4': {
+    sourceStatus: 'not_stated',
+    sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
+  },
+  'ss-ta-strength-4d-6': {
+    sourceStatus: 'not_stated',
+    sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
+  },
+  'ss-ta-peak-5d-4': {
+    sourceStatus: 'not_stated',
+    sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
+  },
+  'ss-ta-female-base-6': {
+    sourceStatus: 'not_stated',
+    sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
+  },
+  'ss-ta-masters-3d-8': {
+    sourceStatus: 'not_stated',
+    sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
+  },
+  'ss-sm-start-3d-6': {
+    sourceStatus: 'not_stated',
+    sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
+  },
+  'ss-sm-static-4d-8': {
+    sourceStatus: 'not_stated',
+    sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
+  },
+  'ss-sm-moving-5d-8': {
+    sourceStatus: 'not_stated',
+    sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
+  },
+  'ss-sm-peak-5': {
+    sourceStatus: 'not_stated',
+    sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
+  },
+  'ss-sm-cond-4d-6': {
+    sourceStatus: 'not_stated',
+    sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
+  },
+  'ss-hb-start-3d-4': {
+    sourceStatus: 'not_stated',
+    sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
+  },
+  'ss-hb-strength-4d-8': {
+    sourceStatus: 'not_stated',
+    sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
+  },
+  'ss-hb-power-5d-8': {
+    sourceStatus: 'not_stated',
+    sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
+  },
+  'ss-hb-peak-3d-5': {
+    sourceStatus: 'not_stated',
+    sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
+  },
+  'ss-hb-tech-4d-6': {
+    sourceStatus: 'not_stated',
+    sourceLine: CYCLES_GUIDE_NOT_STATED_SOURCE,
+  },
 };
 
 function levelLabelRu(level: string): string {
@@ -283,7 +344,7 @@ function buildEntry(cycle: SSCycleTemplate): CyclesGuideEntry {
   return entry;
 }
 
-/** Все 32 записи гида в порядке `SS_CYCLES`; новые массивы, без ссылок на meta-массивы. */
+/** Все записи гида в порядке `SS_CYCLES`; новые массивы, без ссылок на meta-массивы. */
 export const CYCLES_GUIDE: CyclesGuideEntry[] = SS_CYCLES.map(buildEntry);
 
 function cloneEntry(entry: CyclesGuideEntry): CyclesGuideEntry {
@@ -306,7 +367,7 @@ export function getCyclesGuide(id: string): CyclesGuideEntry | undefined {
   return hit ? cloneEntry(hit) : undefined;
 }
 
-/** id всех записей в порядке `SS_CYCLES` (32). */
+/** id всех записей в порядке `SS_CYCLES`. */
 export function listCyclesGuideIds(): string[] {
   return CYCLES_GUIDE.map((entry) => entry.id);
 }
@@ -337,7 +398,7 @@ function normalizeText(value: unknown): string {
 
 /**
  * Детерминированная фильтрация гида (порядок `CYCLES_GUIDE`, без мутаций).
- * Пустой фильтр / пустой объект → все 32 записи.
+ * Пустой фильтр / пустой объект → все записи гида.
  */
 export function filterCyclesGuide(input: CyclesGuideFilterInput = {}): CyclesGuideEntry[] {
   const mode = input.mode;

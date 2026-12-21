@@ -12,6 +12,7 @@ const HRV_DANGEROUS = JSON.stringify([
   { hrvMs: 60 },
   { hrvMs: 40 },
 ]);
+const HRV_HISTORY = [60, 60, 60, 60, 60, 60, 40];
 
 function firstWeight(plan: any): number {
   for (const w of plan.weeksData) {
@@ -40,7 +41,11 @@ describe('HRV — только advisory, вес не автоправляетс�
     } as any;
     const without = buildStrengthSportPlan(input);
     localStorage.setItem('he_hrv_log', HRV_DANGEROUS);
-    const withHrv = buildStrengthSportPlan(input);
+    const withLs = buildStrengthSportPlan(input);
+    // Волна 2A: localStorage builder больше не читает — эффект только через hrvHistory входа.
+    expect(firstWeight(withLs)).toBe(firstWeight(without));
+    localStorage.removeItem('he_hrv_log');
+    const withHrv = buildStrengthSportPlan({ ...input, hrvHistory: HRV_HISTORY });
     expect(firstWeight(withHrv)).toBe(firstWeight(without));
     expect(firstWeight(withHrv)).toBeGreaterThan(0);
   });
@@ -56,8 +61,7 @@ describe('HRV — только advisory, вес не автоправляетс�
       equipment: ['barbell', 'other'],
     } as any;
     const without = buildSSCyclePlan(SS_TA_COMP_12, input, { cycleMode: 'faithful' });
-    localStorage.setItem('he_hrv_log', HRV_DANGEROUS);
-    const withHrv = buildSSCyclePlan(SS_TA_COMP_12, input, { cycleMode: 'faithful' });
+    const withHrv = buildSSCyclePlan(SS_TA_COMP_12, { ...input, hrvHistory: HRV_HISTORY }, { cycleMode: 'faithful' });
     expect(firstWeight(withHrv)).toBe(firstWeight(without));
     expect(firstWeight(withHrv)).toBeGreaterThan(0);
   });

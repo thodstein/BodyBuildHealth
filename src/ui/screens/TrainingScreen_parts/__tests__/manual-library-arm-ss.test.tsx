@@ -1,5 +1,5 @@
 /**
- * manual-library-arm-ss.test.tsx — арм (19) + ТА/стронг (15) в библиотеке ручного планировщика.
+ * manual-library-arm-ss.test.tsx — арм (27) + ТА/стронг (47) в библиотеке ручного планировщика.
  * - 4 таба с живыми счётчиками;
  * - мост arm_cycle/ss_cycle (payload + трек + событие + баннер role=status);
  * - избранное с префиксами arm:/ss: в общем he_cycle_fav;
@@ -36,12 +36,12 @@ beforeEach(() => {
 });
 
 describe('Ручная библиотека: арм + ТА/стронг', () => {
-  it('4 таба с живыми счётчиками (27 арм + 32 SS)', () => {
+  it('4 таба с живыми счётчиками (27 арм + 47 SS)', () => {
     renderGallery();
     expect(screen.getByRole('tab', { name: new RegExp(`Арм \\(${ARM_CYCLE_LIBRARY.length}\\)`) })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: new RegExp(`ТА·Стронг \\(${SS_CYCLES.length}\\)`) })).toBeInTheDocument();
     expect(ARM_CYCLE_LIBRARY.length).toBe(27); // было 19 → 27 (PRO-PLAN R2)
-    expect(SS_CYCLES.length).toBe(32); // было 15 → 32 (PRO-волна циклов ТА/стронга/гибрида)
+    expect(SS_CYCLES.length).toBe(47); // было 15 → 32 → 47 (PRO-волна + W2C/PAR-1: ТА 19 / стронг 19 / гибрид 9)
   });
 
   it('таб Арм: карточка + мост arm_cycle (payload + трек + событие + баннер)', () => {

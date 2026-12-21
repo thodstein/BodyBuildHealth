@@ -685,6 +685,9 @@ function resolveBasePm(id: string, wm: StrengthSportInput['workMax']): BasePmRes
     if (sq) return { pm: Math.round((sq * 0.45) / 2.5) * 2.5, fallbackKey: null };
     return { pm: Math.round((100 * 0.45) / 2.5) * 2.5, fallbackKey: 'backSquat' };
   }
+  // Щипковый хват блинов — фиксированный лёгкий вес инъекции finalize
+  // (injectGrip('plate_pinch', …, 5)), а не доля ПМ приседа.
+  if (id === 'plate_pinch') return { pm: 5, fallbackKey: null };
   return pick(['backSquat'], 80, 'backSquat');
 }
 
@@ -875,6 +878,10 @@ export const SS_EX_META: Record<string, { name: string; group: string; pattern: 
   hanging_leg_raise: { name: 'Подъём ног в висе', group: 'core', pattern: 'core' },
   kettlebell_swing: { name: 'Мах гирей', group: 'legs', pattern: 'hinge' },
   box_jump: { name: 'Прыжок на тумбу', group: 'legs', pattern: 'squat' },
+  // инъекции финализатора (W1C/C-1): prehab хвата — известные id каталога,
+  // а не generic-инструкция.
+  plate_pinch: { name: 'Щипковый хват блинов', group: 'arms', pattern: 'carry' },
+  dead_hang: { name: 'Вис на турнике', group: 'back', pattern: 'carry' },
 };
 
 export const SS_TECHNIQUE: Record<string, string> = {
@@ -964,7 +971,7 @@ export const SS_TECHNIQUE: Record<string, string> = {
   face_pull: 'Трос к лицу, разворот кистей',
   hip_thrust: 'Таз вверх, пауза 2с, без переразгиба',
   // why-only/стронг (волна 14): техника была только в EXTRA_TECHNIQUE/WHY —
-  // переносим в единый SS_TECHNIQUE, чтобы 99/99 имели технику в пуле.
+  // переносим в единый SS_TECHNIQUE, чтобы все известные id имели технику в пуле.
   ab_rollout: 'Роллаут: колени с пола, корпус жёсткий, без прогиба',
   box_jump: 'Прыжок на тумбу: замах, мягкое приземление',
   db_shrug: 'Шраги: плечи вверх без вращения',
@@ -979,6 +986,9 @@ export const SS_TECHNIQUE: Record<string, string> = {
   rope_climb: 'Канат: работа ног, хват ногами',
   sandbag_toss: 'Бросок мешка: взрыв бёдрами, не руками',
   tricep_pushdown: 'Трицепс: локти у корпуса, полная амплитуда',
+  plate_pinch: 'Щипковый хват блинов: два блина между большим и остальными пальцами, удержание, сила хвата',
+  dead_hang:
+    'Вис на турнике: хват чуть шире плеч, плечи активны, корпус расслаблен — декомпрессия и растяжка широчайших',
 };
 
 /**

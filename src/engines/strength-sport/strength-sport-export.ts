@@ -18,19 +18,273 @@ import { exerciseWhy } from './strength-sport-exercise-why';
 import { normalizeSupersetGroup, supersetGroupOrder } from './strength-sport-supersets.engine';
 import { taMethodologyRows, type TaMethodologyMode } from './strength-sport-ta-methodology';
 import { escCsv } from './strength-sport-log-export.engine';
+import { formatPlanSourceText } from './strength-sport-plan-source.engine';
+import {
+  buildStrengthPlanExplanations,
+  type StrengthSportExplanationNode,
+} from './strength-sport-plan-explanations.engine';
 import {
   evidenceTagText,
+  EVIDENCE_LEVEL_RU,
   EVIDENCE_TAPER,
   EVIDENCE_OPENER,
   EVIDENCE_WEIGHT_CUT,
   EVIDENCE_BAR_PATH,
   EVIDENCE_POSE,
 } from './strength-sport-evidence';
+import { buildStrengthSportPedContext, formatPedContextText } from './strength-sport-ped-context.engine';
 import * as XLSXNS from 'xlsx';
 const XLSX: any = (XLSXNS as any).default || XLSXNS;
 
 function escHtml(s: string): string {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Волна 2A (TP-M-6): подпись режима мастера для печати/XLSX/дайджеста (только при наличии поля). */
+function workModeLabelSS(plan: StrengthSportPlan): string | null {
+  const wm = (plan.inputSnapshot as any)?.workMode;
+  if (wm === 'quick') return 'Быстрый';
+  if (wm === 'normal') return 'Обычный';
+  if (wm === 'pro') return 'Про';
+  return null;
+}
+
+/** Волна 2A (TP-C-10): краткая строка происхождения (+ режим мастера) для дайджеста/Telegram. */
+function buildProvenanceShareText(plan: StrengthSportPlan): string {
+  const lines = [formatPlanSourceText(plan.source)];
+  const wm = workModeLabelSS(plan);
+  if (wm) lines.push(`Режим мастера: ${wm}`);
+  return lines.join('\n');
+}
+
+// ——— W5C (E2/§3.5): пояснения L0–L3 в печати и XLSX (additive) ———
+
+const EXPLANATION_LEVEL_RU: Record<string, string> = {
+  plan: 'L0 · план',
+  week: 'L1 · неделя',
+  day: 'L2 · день',
+  exercise: 'L3 · упражнение',
+  set: 'L4 · сет/вес',
+  source: 'L5 · источник',
+};
+
+const EXPLANATION_UNCERTAINTY_RU: Record<string, string> = {
+  expert: 'экспертная оценка/методика',
+  heuristic: 'эвристика',
+  no_data: 'нет данных',
+  derived: 'производное (расчёт)',
+};
+
+const EXPLANATION_ENGINE_MAX_NODES = 300;
+const MAX_PRINT_EXPLANATION_ENTRIES = 160;
+const MAX_XLSX_EXPLANATION_ROWS = 150;
+const MAX_XLSX_EXPLANATION_CELL = 30000;
+
+function explanationEvidenceLevelRu(level: string | undefined | null): string {
+  if (!level || level === 'no_data') return 'нет данных';
+  const ru = (EVIDENCE_LEVEL_RU as Record<string, string>)[level];
+  return ru || level;
+}
+
+function explanationSourceCell(node: StrengthSportExplanationNode): string {
+  const src = (Array.isArray(node.source) ? node.source : []).map((s) => String(s ?? '').trim()).filter(Boolean);
+  return src.length ? src.join('; ') : 'источник не указан';
+}
+
+function explanationMetaText(node: StrengthSportExplanationNode): string {
+  const parts = [`уровень доказательности: ${explanationEvidenceLevelRu(node.evidence?.level)}`];
+  const unc = node.uncertainty?.level;
+  if (unc) parts.push(`уверенность: ${EXPLANATION_UNCERTAINTY_RU[unc] || unc}`);
+  if (node.handEdited === true) parts.push('изменено вручную');
+  if (node.provenance === 'trace') parts.push('происхождение: decisionTrace');
+  else if (node.provenance === 'manual') parts.push('происхождение: ручная правка');
+  else if (node.provenance === 'derived') parts.push('происхождение: расчёт по полям плана');
+  return parts.join(' · ');
+}
+
+function explanationDetailsCell(node: StrengthSportExplanationNode): string {
+  const lines = [
+    ...(Array.isArray(node.details) ? node.details : []),
+    ...(Array.isArray(node.dataGaps) ? node.dataGaps.map((g) => `Пробел: ${g}`) : []),
+  ]
+    .map((s) => String(s ?? '').trim())
+    .filter(Boolean);
+  const text = lines.join('\n');
+  return text.length > MAX_XLSX_EXPLANATION_CELL ? `${text.slice(0, MAX_XLSX_EXPLANATION_CELL)}…` : text;
+}
+
+interface ExplanationSelection {
+  nodes: StrengthSportExplanationNode[];
+  engineTruncated: boolean;
+  totalUniqueExercises: number;
+  skippedExercises: number;
+}
+
+/**
+ * Отбор узлов L0–L3 для экспорта: L0 один, L1 все недели (в пределах бюджета),
+ * L2 все дни (в пределах бюджета), L3 — уникальные exerciseId (первое вхождение),
+ * без дублей повторяющихся упражнений по неделям/дням. Детерминированно; при
+ * любой ошибке движка возвращает пустой список (экспорт не падает).
+ */
+function selectExplanationNodesForExport(plan: StrengthSportPlan, maxEntries: number): ExplanationSelection {
+  try {
+    const all = buildStrengthPlanExplanations(plan, plan.inputSnapshot, {
+      includeSets: false,
+      maxNodes: EXPLANATION_ENGINE_MAX_NODES,
+    });
+    const engineTruncated = all.some((n) =>
+      (Array.isArray(n.dataGaps) ? n.dataGaps : []).some((g) => String(g).includes('maxNodes')),
+    );
+    const planNodes = all.filter((n) => n.level === 'plan').slice(0, 1);
+    const weekNodes = all.filter((n) => n.level === 'week');
+    const dayNodes = all.filter((n) => n.level === 'day');
+    const seenExercise = new Set<string>();
+    const uniqueExerciseNodes: StrengthSportExplanationNode[] = [];
+    for (const n of all) {
+      if (n.level !== 'exercise') continue;
+      const key = String(n.ref?.exerciseId || n.id);
+      if (!key || seenExercise.has(key)) continue;
+      seenExercise.add(key);
+      uniqueExerciseNodes.push(n);
+    }
+    const budget = Math.max(0, Math.floor(maxEntries));
+    const exReserve = Math.min(30, uniqueExerciseNodes.length);
+    const coreBudget = Math.max(0, budget - planNodes.length - exReserve);
+    const weeksTaken = weekNodes.slice(0, coreBudget);
+    const daysTaken = dayNodes.slice(0, Math.max(0, coreBudget - weeksTaken.length));
+    const used = planNodes.length + weeksTaken.length + daysTaken.length;
+    const exercisesTaken = uniqueExerciseNodes.slice(0, Math.max(0, budget - used));
+    const nodes = [...planNodes, ...weeksTaken, ...daysTaken, ...exercisesTaken];
+    return {
+      nodes,
+      engineTruncated,
+      totalUniqueExercises: uniqueExerciseNodes.length,
+      skippedExercises: uniqueExerciseNodes.length - exercisesTaken.length,
+    };
+  } catch {
+    return { nodes: [], engineTruncated: false, totalUniqueExercises: 0, skippedExercises: 0 };
+  }
+}
+
+/** Секция печати «Пояснения и источники» (data-print="explanations"); пустая строка при сбое движка. */
+function buildPrintExplanationsSection(plan: StrengthSportPlan): string {
+  try {
+    const sel = selectExplanationNodesForExport(plan, MAX_PRINT_EXPLANATION_ENTRIES);
+    if (!sel.nodes.length) return '';
+    const planNode = sel.nodes.find((n) => n.level === 'plan');
+    const weekNodes = sel.nodes.filter((n) => n.level === 'week');
+    const dayNodes = sel.nodes.filter((n) => n.level === 'day');
+    const exerciseNodes = sel.nodes.filter((n) => n.level === 'exercise');
+    const parts: string[] = [];
+    parts.push(
+      `<div style="font-weight:800;color:#1f2937;font-size:14px;margin-bottom:4px">Пояснения и источники (L0–L3)</div>`,
+      `<div style="font-size:10.5px;color:#64748b;margin-bottom:6px">Пояснения собраны движком из полей плана и inputSnapshot; указаны источник и уровень доказательности; это не медицинская рекомендация.</div>`,
+    );
+    if (planNode) {
+      const details = (Array.isArray(planNode.details) ? planNode.details : []).slice(0, 3);
+      parts.push(
+        `<div data-explain-level="plan" data-explain-id="${escHtml(planNode.id)}" style="margin:6px 0;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff">` +
+          `<div style="font-weight:800">${escHtml(planNode.title)}</div>` +
+          `<div>${escHtml(planNode.summary)}</div>` +
+          details.map((d) => `<div>• ${escHtml(d)}</div>`).join('') +
+          `<div style="color:#475569;font-size:10.5px">${escHtml(explanationMetaText(planNode))}</div>` +
+          `<div style="color:#64748b;font-size:10.5px">Источник: ${escHtml(explanationSourceCell(planNode))}</div>` +
+          `</div>`,
+      );
+    }
+    if (weekNodes.length) {
+      parts.push(
+        `<div style="font-weight:800;margin-top:6px">L1 · недели (${weekNodes.length})</div>` +
+          weekNodes
+            .map(
+              (n) =>
+                `<div data-explain-level="week" data-explain-id="${escHtml(n.id)}" style="margin:2px 0 2px 8px">• <b>${escHtml(n.title)}</b> — ${escHtml(n.summary)} <span style="color:#64748b;font-size:10.5px">[${escHtml(explanationEvidenceLevelRu(n.evidence?.level))}${n.uncertainty?.level ? ` · ${escHtml(EXPLANATION_UNCERTAINTY_RU[n.uncertainty.level] || n.uncertainty.level)}` : ''}]</span></div>`,
+            )
+            .join(''),
+      );
+    }
+    if (dayNodes.length) {
+      parts.push(
+        `<div style="font-weight:800;margin-top:6px">L2 · дни (${dayNodes.length})</div>` +
+          dayNodes
+            .map(
+              (n) =>
+                `<div data-explain-level="day" data-explain-id="${escHtml(n.id)}" style="margin:2px 0 2px 8px">• <b>${escHtml(n.title)}</b> — ${escHtml(n.summary)} <span style="color:#64748b;font-size:10.5px">[${escHtml(explanationEvidenceLevelRu(n.evidence?.level))}${n.uncertainty?.level ? ` · ${escHtml(EXPLANATION_UNCERTAINTY_RU[n.uncertainty.level] || n.uncertainty.level)}` : ''}]</span></div>`,
+            )
+            .join(''),
+      );
+    }
+    if (exerciseNodes.length) {
+      parts.push(
+        `<div style="font-weight:800;margin-top:6px">L3 · упражнения (уникальные: ${exerciseNodes.length})</div>` +
+          exerciseNodes
+            .map((n) => {
+              const src = (Array.isArray(n.source) ? n.source : []).filter(Boolean);
+              const srcText = src.length
+                ? `${src.slice(0, 2).join('; ')}${src.length > 2 ? `; … ещё ${src.length - 2}` : ''}`
+                : 'источник не указан';
+              return (
+                `<div data-explain-level="exercise" data-explain-id="${escHtml(n.id)}" style="margin:4px 0 4px 8px;padding:6px 8px;border:1px solid #eef2f7;border-radius:6px;background:#fff">` +
+                `<div><b>${escHtml(n.title)}</b> <span style="color:#64748b;font-size:10.5px">[${escHtml(explanationEvidenceLevelRu(n.evidence?.level))}${n.uncertainty?.level ? ` · ${escHtml(EXPLANATION_UNCERTAINTY_RU[n.uncertainty.level] || n.uncertainty.level)}` : ''}]</span></div>` +
+                `<div>${escHtml(n.summary)}</div>` +
+                `<div style="color:#64748b;font-size:10.5px">Источник: ${escHtml(srcText)}</div>` +
+                `</div>`
+              );
+            })
+            .join(''),
+      );
+    }
+    const gaps: string[] = [];
+    const seenGaps = new Set<string>();
+    for (const n of sel.nodes) {
+      for (const raw of Array.isArray(n.dataGaps) ? n.dataGaps : []) {
+        const g = String(raw ?? '').trim();
+        if (!g || seenGaps.has(g)) continue;
+        seenGaps.add(g);
+        gaps.push(g);
+      }
+    }
+    if (gaps.length) {
+      const shown = gaps.slice(0, 5);
+      parts.push(
+        `<div data-print="explanations-gaps" style="margin-top:6px;color:#64748b;font-size:10.5px">Пробелы/ограничения: ${escHtml(shown.join('; '))}${gaps.length > shown.length ? `; … ещё ${gaps.length - shown.length}` : ''}</div>`,
+      );
+    }
+    if (sel.skippedExercises > 0) {
+      parts.push(
+        `<div data-print="explanations-truncated" style="margin-top:4px;color:#64748b;font-size:10.5px">Показаны ${exerciseNodes.length} из ${sel.totalUniqueExercises} уникальных упражнений — полный список в XLSX и в «Почему?» плана.</div>`,
+      );
+    }
+    if (sel.engineTruncated) {
+      parts.push(
+        `<div style="margin-top:4px;color:#64748b;font-size:10.5px">Движок обрезал список пояснений по лимиту узлов (${EXPLANATION_ENGINE_MAX_NODES}); часть пояснений не показана.</div>`,
+      );
+    }
+    return `<section data-print="explanations" style="margin:12px 0;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:11px;line-height:1.5;color:#334155">${parts.join('')}</section>`;
+  } catch {
+    return '';
+  }
+}
+
+interface ExplanationTableRows {
+  header: string[];
+  rows: string[][];
+}
+
+const EXPLANATION_XLSX_HEADER = ['Уровень', 'Название', 'Кратко', 'Детали', 'Источник', 'Уровень доказательности'];
+
+/** Строки листа/таблицы «Пояснения» (L0–L3, ≤150 строк, без формульной обработки — её делают вызывающие). */
+function buildExplanationTableRows(plan: StrengthSportPlan): ExplanationTableRows {
+  const sel = selectExplanationNodesForExport(plan, MAX_XLSX_EXPLANATION_ROWS);
+  const rows = sel.nodes.map((n) => [
+    EXPLANATION_LEVEL_RU[n.level] || String(n.level),
+    String(n.title ?? ''),
+    String(n.summary ?? ''),
+    explanationDetailsCell(n),
+    explanationSourceCell(n),
+    explanationEvidenceLevelRu(n.evidence?.level),
+  ]);
+  return { header: EXPLANATION_XLSX_HEADER, rows };
 }
 
 /** Волна 21 (F-8): пользовательское название блока недели (trim; пустое → ''). */
@@ -112,11 +366,12 @@ export function sessionDateIso(
 
 export function strengthExportRows(plan: StrengthSportPlan): StrengthExportRow[] {
   const rows: StrengthExportRow[] = [];
-  for (const wk of plan.weeksData) {
-    for (const sess of wk.sessions) {
+  const weeksData = Array.isArray(plan?.weeksData) ? plan.weeksData : [];
+  for (const wk of weeksData) {
+    for (const sess of wk?.sessions || []) {
       const supersetLabelByGroup = new Map<string, string>();
       for (const item of supersetGroupOrder(sess)) supersetLabelByGroup.set(item.group, item.label);
-      for (const ex of sess.exercises) {
+      for (const ex of sess?.exercises || []) {
         const ws0: any = ex.workSets[0];
         const supersetKey = normalizeSupersetGroup(ex.supersetGroup);
         const supersetLabel = supersetKey ? supersetLabelByGroup.get(supersetKey) || undefined : undefined;
@@ -247,7 +502,8 @@ function buildPrintHeader(plan: StrengthSportPlan): string {
 
 function buildPhaseGantt(plan: StrengthSportPlan): string {
   const total = plan.weeks;
-  const segs = plan.weeksData.map((w) => {
+  const weeksData = Array.isArray(plan.weeksData) ? plan.weeksData : [];
+  const segs = weeksData.map((w) => {
     const isTaper = (w as any).taper;
     const key = isTaper ? 'taper' : w.phase;
     return { key, phase: key, weeks: 1, color: PHASE_COLOR_SS[key] || '#8E8E93' };
@@ -302,21 +558,26 @@ function buildMedleySection(plan: StrengthSportPlan): string {
     }
     return null;
   })();
+  const weeksData = Array.isArray(plan.weeksData) ? plan.weeksData : [];
   const hasMedley =
-    plan.weeksData.some((w) =>
-      w.sessions.some((s) =>
-        s.exercises.some((e) => (e.comment || '').includes('Medley') || (e.comment || '').includes('Contest Medley')),
+    weeksData.some((w) =>
+      (w?.sessions || []).some((s) =>
+        (s?.exercises || []).some(
+          (e) => (e.comment || '').includes('Medley') || (e.comment || '').includes('Contest Medley'),
+        ),
       ),
     ) || !!contestImplements;
   if (!hasMedley || plan.mode !== 'strongman') {
     // если контест задал implements но medley comment ещё не в плане (короткий цикл) — всё равно секция по контесту
     if (!contestImplements) return '';
   }
-  const rows = plan.weeksData
+  const rows = weeksData
     .flatMap((w) =>
-      w.sessions
+      (w?.sessions || [])
         .filter((s) => s.sessionTag === 'event_day')
-        .flatMap((s) => s.exercises.filter((e) => (e.comment || '').includes('Medley')).map((e) => ({ w, e }))),
+        .flatMap((s) =>
+          (s?.exercises || []).filter((e) => (e.comment || '').includes('Medley')).map((e) => ({ w, e })),
+        ),
     )
     .map(
       ({ w, e }) =>
@@ -504,8 +765,20 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
     }
     if (snap.weakPoints && snap.weakPoints.length)
       extra += `<p style="font-size:11px;margin:4px 0"><b>Слабые лифты:</b> ${escHtml(snap.weakPoints.join(', '))} · объём ×1.15</p>`;
-    if (Array.isArray(snap.peds) && snap.peds.length)
-      extra += `<p style="font-size:11px;margin:4px 0"><b>PED:</b> ${escHtml(snap.peds.join(', '))} · капы 1.35(весогонка)/1.70</p>`;
+    const hasPedBlock = (Array.isArray(snap.peds) && snap.peds.length > 0) || !!snap.pedContext;
+    if (hasPedBlock) {
+      const pedOnly = Array.isArray(snap.peds)
+        ? snap.peds.filter((x: unknown): x is string => typeof x === 'string')
+        : [];
+      const pedCtx = buildStrengthSportPedContext({
+        substances: pedOnly,
+        phase: snap.pedContext?.phase,
+        contested: snap.pedContext?.contested === true,
+      });
+      extra += `<p data-print="ped-context" style="font-size:11px;margin:4px 0"><b>ПЭД-контекст:</b> ${escHtml(
+        formatPedContextText(pedCtx, 'short'),
+      ).replace(/\n/g, '<br/>')}</p>`;
+    }
     if (snap.competitionDate)
       extra +=
         plan.mode === 'weightlifting'
@@ -550,12 +823,18 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
   // P1 (аудит 2026-10): rationale несёт пользовательский текст моста (слабые
   // точки, имя контеста). В HTML он обязан быть экранирован — иначе `<script>`
   // в имени точки исполнялся при печати плана.
-  const summary = `<div style="margin:10px 0;padding:12px 14px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;font-size:12px;line-height:1.55;color:#1f2937"><b>${title}</b> · ${plan.weeksData.map((w) => `Н${w.week}${weekPhaseTitleSS(w) ? ` «${escHtml(weekPhaseTitleSS(w))}»` : ''}:${escHtml(w.phase)}${(w as any).taper ? ' taper' : ''}${w.deload ? ' дел' : ''} ${w.totalSets}сет`).join(' | ')}<br/>Бюджет: ${escHtml(plan.rationale.join(' | '))}</div>`;
+  const weeksDataForSummary = Array.isArray(plan.weeksData) ? plan.weeksData : [];
+  const rationaleForSummary = Array.isArray(plan.rationale) ? plan.rationale : [];
+  const summary = `<div style="margin:10px 0;padding:12px 14px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;font-size:12px;line-height:1.55;color:#1f2937"><b>${title}</b> · ${weeksDataForSummary.map((w) => `Н${w.week}${weekPhaseTitleSS(w) ? ` «${escHtml(weekPhaseTitleSS(w))}»` : ''}:${escHtml(w.phase)}${(w as any).taper ? ' taper' : ''}${w.deload ? ' дел' : ''} ${w.totalSets}сет`).join(' | ')}<br/>Бюджет: ${escHtml(rationaleForSummary.join(' | '))}</div>`;
   // P0-3: водяной знак placeholder-весов в печати (список уже экранируется).
   const placeholderList = plan.usedPlaceholderWorkMax || [];
   const placeholderBanner = placeholderList.length
     ? `<div style="margin:10px 0;padding:10px 12px;background:#fffbeb;border:1px solid #f59e0b;border-radius:10px;color:#92400e;font-size:12px;font-weight:700">⚠ Демо-веса: не введены ПМ: ${escHtml(placeholderList.join(', '))} — план не персональный (placeholder 60/80/100/120).</div>`
     : '';
+  // Волна 2A (TP-C-10/TP-M-6): блок «Происхождение» (legacy → честная подпись) + режим мастера.
+  const provenanceText = formatPlanSourceText(plan.source);
+  const workModeText = workModeLabelSS(plan);
+  const provenanceSection = `<section data-print="provenance" style="margin:10px 0;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:11px;line-height:1.5;color:#334155"><div style="font-weight:700;color:#1f2937">Происхождение</div><div>${escHtml(provenanceText)}</div>${workModeText ? `<div><b>Режим мастера:</b> ${escHtml(workModeText)}</div>` : ''}</section>`;
   // P0-5: уровни доказательности порогов/рекомендаций в печати (источник · дизайн · уровень).
   const evidenceLines: string[] = [];
   try {
@@ -573,7 +852,9 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
     evidenceLines.push(escHtml(evidenceTagText(tag)));
   }
   const evidenceSection = `<section data-print="evidence" style="margin:10px 0;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:10.5px;line-height:1.5;color:#475569"><div style="font-weight:700;color:#1f2937;margin-bottom:4px">Уровни доказательности (низкий/эвристика — не автоправка веса; формулировки «оптимально» не норма)</div>${evidenceLines.map((l) => `<div>${l}</div>`).join('')}</section>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;padding:20px;max-width:1020px;margin:0 auto;color:#111;line-height:1.45} table{border-collapse:collapse;width:100%} table tr:nth-child(even) td{background:#f8fafc} @media print{body{padding:0;max-width:none} header{break-inside:avoid} section.gantt{break-inside:avoid} table{break-inside:auto} tr{break-inside:avoid}}</style></head><body>${headerHtml}${placeholderBanner}${gantt}${extra}${smAttemptsSection}${proSection}${medleySection}${methodologySection}${whySection}${evidenceSection}${summary}<table>${header}${body}</table><script>window.onload=()=> setTimeout(()=> window.print(), 300)</script></body></html>`;
+  // W5C (§3.5): секция «Пояснения и источники» (L0–L3) после существующих блоков; additive.
+  const explanationsSection = buildPrintExplanationsSection(plan);
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;padding:20px;max-width:1020px;margin:0 auto;color:#111;line-height:1.45} table{border-collapse:collapse;width:100%} table tr:nth-child(even) td{background:#f8fafc} @media print{body{padding:0;max-width:none} header{break-inside:avoid} section.gantt{break-inside:avoid} table{break-inside:auto} tr{break-inside:avoid}}</style></head><body>${headerHtml}${placeholderBanner}${provenanceSection}${gantt}${extra}${smAttemptsSection}${proSection}${medleySection}${methodologySection}${whySection}${evidenceSection}${explanationsSection}${summary}<table>${header}${body}</table><script>window.onload=()=> setTimeout(()=> window.print(), 300)</script></body></html>`;
 }
 
 /**
@@ -635,13 +916,34 @@ export function buildStrengthXlsxHtml(plan: StrengthSportPlan): string {
   const watermarkBanner = placeholderList.length
     ? `<div data-xlsx-watermark="1" style="margin:10px 0;padding:10px 12px;background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;color:#92400e;font-weight:700;font-family:Arial">⚠ Демо-веса: не введены ПМ: ${esc(placeholderList.join(', '))} — план не персональный (placeholder 60/80/100/120).</div>`
     : '';
+  // Волна 2A (TP-C-10/TP-M-6): происхождение и режим мастера в HTML-XLS (вне таблицы, 16 колонок не тронуты).
+  const workModeText = workModeLabelSS(plan);
+  const provenanceHtml = `<div data-xlsx-provenance="1" style="margin:10px 0;padding:8px 10px;border:1px solid #e2e8f0;border-radius:6px;font-family:Arial;font-size:11px;color:#334155"><div><b>Происхождение</b></div><div>${esc(formatPlanSourceText(plan.source))}</div>${workModeText ? `<div><b>Режим мастера:</b> ${esc(workModeText)}</div>` : ''}</div>`;
+  // W5C (§3.5): таблица «Пояснения» (L0–L3) в HTML-XLS фолбэке — additive, вне основной 16-колоночной таблицы.
+  const explTable = buildExplanationTableRows(plan);
+  const explTh = explTable.header
+    .map(
+      (h) =>
+        `<th style="background:#0A84FF;color:#fff;font-weight:700;padding:6px;border:1px solid #1e40af;text-align:left">${esc(h)}</th>`,
+    )
+    .join('');
+  const explTr = explTable.rows
+    .map(
+      (r) =>
+        `<tr>${r.map((v) => `<td style="padding:4px 6px;border:1px solid #d1d5db;white-space:pre-wrap;vertical-align:top">${escCell(v)}</td>`).join('')}</tr>`,
+    )
+    .join('');
+  const explanationsHtml = `<div style="margin:10px 0"><h3 style="font-family:Arial;font-size:13px;margin:0 0 6px">Пояснения (L0–L3)</h3><table data-xlsx-explanations="1" border="1"><tr>${explTh}</tr>${explTr}</table></div>`;
+  const weeksCount = Array.isArray(plan.weeksData) ? plan.weeksData.length : 0;
   // Excel-compatible HTML with BOM, meta, column widths and header styles (proper Excel header)
-  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Strength</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:Print><x:ValidPrinterInfo/><x:PaperSizeIndex>9</x:PaperSizeIndex></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>table{border-collapse:collapse} th{background:#0A84FF;color:#fff} td{vertical-align:top}</style></head><body><h2 style="font-family:Arial">${title}</h2>${watermarkBanner}<table border="1"><colgroup><col width="50"><col width="80"><col width="50"><col width="90"><col width="60"><col width="180"><col width="40"><col width="60"><col width="60"><col width="50"><col width="40"><col width="80"><col width="60"><col width="50"><col width="60"><col width="220"></colgroup><tr>${th}</tr>${tr}</table><p style="font-size:9px;color:#6b7280">BodyBuildHealth · ${esc(plan.patternId)} · ${plan.weeksData.length} нед · ${rows.length} строк</p></body></html>`;
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Strength</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:Print><x:ValidPrinterInfo/><x:PaperSizeIndex>9</x:PaperSizeIndex></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>table{border-collapse:collapse} th{background:#0A84FF;color:#fff} td{vertical-align:top}</style></head><body><h2 style="font-family:Arial">${title}</h2>${watermarkBanner}${provenanceHtml}${explanationsHtml}<table border="1"><colgroup><col width="50"><col width="80"><col width="50"><col width="90"><col width="60"><col width="180"><col width="40"><col width="60"><col width="60"><col width="50"><col width="40"><col width="80"><col width="60"><col width="50"><col width="60"><col width="220"></colgroup><tr>${th}</tr>${tr}</table><p style="font-size:9px;color:#6b7280">BodyBuildHealth · ${esc(plan.patternId)} · ${weeksCount} нед · ${rows.length} строк</p></body></html>`;
 }
 /**
  * Бинарный XLSX (SheetJS, как в combat/bb): листы «План» (16 колонок, те же
- * значения, что CSV/HTML-XLS), «Упражнения» (что/зачем/почему, дедуп по id)
- * и «Методика» (по режиму плана). Строковые ячейки проходят формульную защиту.
+ * значения, что CSV/HTML-XLS), «Упражнения» (что/зачем/почему, дедуп по id),
+ * «Методика» (по режиму плана), «Происхождение» и additive «Пояснения» (L0–L3,
+ * ≤150 строк, источники/уровень доказательности). Строковые ячейки проходят
+ * формульную защиту.
  */
 export function buildStrengthXlsxBuffer(plan: StrengthSportPlan): Uint8Array {
   try {
@@ -774,6 +1076,21 @@ export function buildStrengthXlsxBuffer(plan: StrengthSportPlan): Uint8Array {
     const ws3 = XLSX.utils.aoa_to_sheet(methRows);
     ws3['!cols'] = [{ wch: 28 }, { wch: 80 }, { wch: 60 }];
     XLSX.utils.book_append_sheet(wb, ws3, 'Методика');
+    // Лист 4: Происхождение (TP-C-10/TP-M-6) — additive к 3 листам; режим мастера только при наличии.
+    const provRows: any[][] = [['Параметр', 'Значение'].map(escXlsxCell)];
+    provRows.push([escXlsxCell('Происхождение'), escXlsxCell(formatPlanSourceText(plan.source))]);
+    const workModeLabel = workModeLabelSS(plan);
+    if (workModeLabel) provRows.push([escXlsxCell('Режим мастера'), escXlsxCell(workModeLabel)]);
+    const ws4 = XLSX.utils.aoa_to_sheet(provRows);
+    ws4['!cols'] = [{ wch: 24 }, { wch: 100 }];
+    XLSX.utils.book_append_sheet(wb, ws4, 'Происхождение');
+    // Лист 5: Пояснения (W5C / §3.5) — additive L0–L3 (≤150 строк); формульная защита как в остальных листах.
+    const expl = buildExplanationTableRows(plan);
+    const explRows: any[][] = [expl.header.map(escXlsxCell)];
+    for (const row of expl.rows) explRows.push(row.map(escXlsxCell));
+    const ws5 = XLSX.utils.aoa_to_sheet(explRows);
+    ws5['!cols'] = [{ wch: 16 }, { wch: 34 }, { wch: 60 }, { wch: 70 }, { wch: 50 }, { wch: 24 }];
+    XLSX.utils.book_append_sheet(wb, ws5, 'Пояснения');
     const out: any = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
     if (out instanceof ArrayBuffer) return new Uint8Array(out);
     if (out instanceof Uint8Array) return out;
@@ -806,12 +1123,24 @@ export async function downloadStrengthXlsx(plan: StrengthSportPlan): Promise<'xl
   }
 }
 
-export function shareStrengthDigest(plan: StrengthSportPlan): string {
-  const w1 = plan.weeksData[0];
+/** Базовая строка дайджеста (без provenance/workMode): от неё считается share-hash. */
+function baseStrengthDigest(plan: StrengthSportPlan): string {
+  const weeksData = Array.isArray(plan.weeksData) ? plan.weeksData : [];
+  const w1 = weeksData[0];
   const s = w1
-    ? w1.sessions.map((sess) => `${sess.sessionTag} ${sess.exercises.map((e) => e.name).join(', ')}`).join(' | ')
+    ? (w1.sessions || [])
+        .map((sess) => `${sess.sessionTag} ${(sess.exercises || []).map((e) => e.name).join(', ')}`)
+        .join(' | ')
     : '';
   return `Стронг+ТА ${plan.mode} ${plan.weeks}нед ${plan.level} · ${s}`.slice(0, 1800);
+}
+
+/**
+ * Дайджест для копирования/шеринга: база + происхождение (+ «Режим мастера» при
+ * `inputSnapshot.workMode`) — совпадает с текстом `buildStrengthDigestWithHash` (до хэша) и Telegram.
+ */
+export function shareStrengthDigest(plan: StrengthSportPlan): string {
+  return `${baseStrengthDigest(plan)}\n${buildProvenanceShareText(plan)}`;
 }
 
 // P2: telegram hash share (порт pl-export hash)
@@ -824,7 +1153,7 @@ export function buildStrengthShareHash(plan: StrengthSportPlan): string {
       level: plan.level,
       workMax: plan.workMax,
       patternId: plan.patternId,
-      digest: shareStrengthDigest(plan).slice(0, 500),
+      digest: baseStrengthDigest(plan).slice(0, 500),
     };
     const json = JSON.stringify(payload);
     // btoa utf8
@@ -870,8 +1199,10 @@ export function buildStrengthIcs(plan: StrengthSportPlan, startDate?: string, no
   const stampDate = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
   const dtstamp = icsUtcStamp(stampDate);
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//BodyBuildHealth//Strength ${plan.mode}//RU`];
-  for (const wk of plan.weeksData) {
-    for (const sess of wk.sessions) {
+  // Волна 2A (TP-C-10): краткое происхождение в DESCRIPTION каждого события (legacy → подпись).
+  const provenanceLine = formatPlanSourceText(plan.source);
+  for (const wk of Array.isArray(plan.weeksData) ? plan.weeksData : []) {
+    for (const sess of wk?.sessions || []) {
       // Дата события — из sess.date (её поставил builder/цикл), иначе сетка от
       // старта по учебным дням; явный startDate (ICS) пересчитывает от него.
       const iso = sessionDateIso(plan, wk, sess, startDate);
@@ -883,7 +1214,7 @@ export function buildStrengthIcs(plan: StrengthSportPlan, startDate?: string, no
       const summary = escIcsText(
         `${plan.mode} Н${wk.week}${wkPhaseTitle ? ` «${wkPhaseTitle}»` : ''} ${sess.sessionTag} (${sess.character})`,
       );
-      const descRaw = sess.exercises
+      const exerciseLines = sess.exercises
         .map((e) => {
           // Planner PRO: opener-маркер в событие календаря (видят все ICS-потребители).
           let extra = '';
@@ -896,6 +1227,7 @@ export function buildStrengthIcs(plan: StrengthSportPlan, startDate?: string, no
           return `${e.name} ${e.sets}x${e.reps} ${e.weight}кг${extra}`;
         })
         .join('\n');
+      const descRaw = exerciseLines ? `${exerciseLines}\n${provenanceLine}` : provenanceLine;
       const desc = escIcsText(descRaw);
       lines.push(
         'BEGIN:VEVENT',

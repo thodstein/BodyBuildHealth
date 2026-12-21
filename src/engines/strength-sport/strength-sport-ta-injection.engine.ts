@@ -12,6 +12,7 @@ import { correctiveById, correctiveMetaOf } from './strength-sport-ta-corrective
 import { basePmFor } from './strength-sport-pool.engine';
 import { recomputeAllWeekTotals } from './strength-sport-aggregates';
 import { auditInol } from './strength-sport-ta-inol.engine';
+import { evaluateExerciseSafetyForProfile, type StrengthSportGateProfile } from './strength-sport-program-gates.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
 
 function basePmForTA(id: string, wm: any): number {
@@ -152,7 +153,7 @@ function computeBudgetTA(plan: StrengthSportPlan): number {
     return plan.weeklyBudget;
   }
   const level = (plan as any).level ?? (plan as any).inputSnapshot?.level ?? 'intermediate';
-  const map: Record<string, number> = { beginner: 60, intermediate: 85, advanced: 110, enhanced: 135 };
+  const map: Record<string, number> = { beginner: 60, intermediate: 85, advanced: 110, enhanced: 110 };
   return map[level] ?? 85;
 }
 
@@ -164,6 +165,17 @@ export function injectTAWeakPoints(
   if (!weakPoints || weakPoints.length === 0) return { plan, injected: 0, skippedBudget: 0, skippedDup: 0, notes: [] };
   const copy: StrengthSportPlan = JSON.parse(JSON.stringify(plan));
   const budget = opts.budget ?? computeBudgetTA(plan as any);
+  // P1 (ревью): инъекция не добавляет excluded/запрещённое профилем упражнение.
+  const injGateProfile: StrengthSportGateProfile = {
+    excludedExercises: (copy.inputSnapshot as any)?.excludedExercises,
+    injuries: (copy.inputSnapshot as any)?.injuries,
+    mobilityRestrictions: (copy.inputSnapshot as any)?.mobilityRestrictions,
+    equipment: copy.inputSnapshot?.equipment,
+    level: copy.level as any,
+    age: (copy.inputSnapshot as any)?.age,
+    sex: (copy.inputSnapshot as any)?.sex,
+    avoidAxialLoad: (copy.inputSnapshot as any)?.avoidAxialLoad,
+  };
   let injected = 0,
     skippedBudget = 0,
     skippedDup = 0;
@@ -233,6 +245,11 @@ export function injectTAWeakPoints(
       // перебор кандидатов: первый отсутствующий в сессии
       let placed = false;
       for (const corrId of candidates) {
+        const injGate = evaluateExerciseSafetyForProfile(corrId, injGateProfile);
+        if (!injGate.allowed) {
+          notes.push(`⊘ ${corrId} — запрещено профилем: ${injGate.reason || 'ограничение'}`);
+          continue;
+        }
         // Д2: в штанговый план — только штанга/тренажёр. Гантель/свой вес скипаются
         // с честной нотой (доза % от чужого ПМ врала бы); nonBarbell-флаг — для инфо-слоя.
         try {

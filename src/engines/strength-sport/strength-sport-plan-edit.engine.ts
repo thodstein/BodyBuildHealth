@@ -129,6 +129,9 @@
  * После правок: recomputeWeekTotals только изменённых недель и
  * refreshStrengthSportDerived(copy) (аудиты/валидация/placeholder/производные).
  * rationale не дописываем (в отличие от replanRemainder маркеров нет).
+ * Волна 2A: все правки сохраняют `plan.source` (глубокая копия плана); дубли
+ * (duplicateWeekInPlan/duplicateDayInPlan) и копирование упражнения (copyExerciseToSession)
+ * добавляют запись в `source.derivedFrom` ('duplicate'/'copy'), не переписывая путь/происхождение.
  */
 import type {
   StrengthSportExercise,
@@ -163,6 +166,7 @@ import { isIsoDate, shiftIsoDate } from '../../core/local-date';
 import { getExerciseByIdFull } from '../../core/exercise-catalog';
 import { EXERCISE_ALIAS_MAP } from '../../data/lms-cycles/exercise-alias-map';
 import { EXERCISE_ID_MAP } from '../../data/exercise-id-mapping';
+import { appendDerivation, isPlanSourceShape } from './strength-sport-plan-source.engine';
 
 export type PlanEditScope = 'all' | 'later';
 
@@ -208,6 +212,16 @@ function finiteNum(v: unknown): number | null {
   if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
   const n = typeof v === 'number' ? v : Number(v);
   return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Волна 2A: source производного плана — копия исходного source с записью derivedFrom.
+ * Валидный source обязателен; невалидный/отсутствующий не трогаем (undefined).
+ */
+function derivedSourceSS(plan: StrengthSportPlan, kind: string): StrengthSportPlan['source'] | undefined {
+  const src = plan?.source;
+  if (!src || !isPlanSourceShape(src)) return undefined;
+  return appendDerivation(src, kind);
 }
 
 function cloneValue<T>(value: T): T {
@@ -1131,6 +1145,8 @@ export function duplicateWeekInPlan(plan: StrengthSportPlan, loc: { week: number
 
   refreshStrengthSportDerived(copy);
   copy.buildWarningsStale = true;
+  const derivedSource = derivedSourceSS(plan, 'duplicate');
+  if (derivedSource) copy.source = derivedSource;
   const changedWeeks = Array.from(changed).sort((a, b) => a - b);
   return { ok: true, plan: copy, changedWeeks, warnings };
 }
@@ -1198,6 +1214,8 @@ export function duplicateDayInPlan(plan: StrengthSportPlan, loc: { week: number;
 
   refreshStrengthSportDerived(copy);
   copy.buildWarningsStale = true;
+  const derivedSource = derivedSourceSS(plan, 'duplicate');
+  if (derivedSource) copy.source = derivedSource;
   return { ok: true, plan: copy, changedWeeks: [weekNo], warnings };
 }
 
@@ -1281,6 +1299,8 @@ export function copyExerciseToSession(
 
   refreshStrengthSportDerived(copy);
   copy.buildWarningsStale = true;
+  const derivedSource = derivedSourceSS(plan, 'copy');
+  if (derivedSource) copy.source = derivedSource;
   return { ok: true, plan: copy, changedWeeks: [weekNo], warnings };
 }
 

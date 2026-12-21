@@ -9,6 +9,8 @@
  * независим), переносится копиями/дублями/JSON и не влияет на totals/тоннаж. Движок правок —
  * `strength-sport-supersets.engine.ts`, валидация — `strength-sport-plan-validate.engine.ts`.
  */
+import type { StrengthSportPlanSource } from './strength-sport-plan-source.engine';
+import type { StrengthSportDecisionTrace } from './strength-sport-plan-explanations.engine';
 
 export type StrengthSportMode = 'weightlifting' | 'strongman' | 'hybrid';
 export type StrengthSportGoal = 'strength' | 'hypertrophy' | 'peaking' | 'technique' | 'maintenance';
@@ -149,6 +151,20 @@ export interface StrengthSportMockMeet {
   snatchWarmup?: Array<{ pct: number; weight: number; reps: number }>;
   cleanJerkWarmup?: Array<{ pct: number; weight: number; reps: number }>;
 }
+/**
+ * TP-B-03: снимок готовности/безопасности для build path (JSON-примитивы).
+ * `checked:false` — проверка не проводилась (честное предупреждение, не блок);
+ * `stop`/`redFlags` — красный флаг/стоп: предупреждение, объём/вес не повышать;
+ * `caution` — осторожный уровень (жёлтая боль/мягкий флаг/незамеренное утро).
+ */
+export interface StrengthSportReadinessSafety {
+  checked?: boolean;
+  stop?: boolean;
+  caution?: boolean;
+  redFlags?: boolean;
+  note?: string;
+}
+
 export interface StrengthSportInput {
   mode: StrengthSportMode;
   goal: StrengthSportGoal;
@@ -166,7 +182,7 @@ export interface StrengthSportInput {
    * обязательности нет); calendar — пользователь задаёт старт цикла и процент,
    * и приложение снижает объём в лютеиновых неделях. Это ПАРАМЕТР пользователя.
    */
-  /** Заявленная IWF-категория (предел, кг): для групповой таблицы попыток. */
+  /** Заявленная IWF-категория (предел, кг): снимок/отчёты попыток (TaAuditCards); структуру плана не меняет. */
   wlCategoryKg?: number;
   femalePhaseMode?: 'off' | 'calendar' | 'symptoms';
   /** Первый день последней менструации (ISO) — якорь календаря. */
@@ -179,9 +195,17 @@ export interface StrengthSportInput {
   femaleSymptomVolumePct?: number;
   /** Балл последнего недельного чек-ина (1-5): триггер режима «по самочувствию». */
   checkinScore?: number;
+  /**
+   * TP-B-03: готовность/боль/красные флаги в build path (см. StrengthSportReadinessSafety).
+   * Не передано — обратная совместимость (без лишних предупреждений); `{checked:false}` — честно «не проверялось».
+   */
+  readinessSafety?: StrengthSportReadinessSafety;
   /** Область волны: вся неделя / только классика / только аксессуары. */
   volumeWaveScope?: 'all' | 'classics' | 'accessories';
-  /** Покрышка фиксированной массы: вес = масса снаряда, прогрессия в повторах. */
+  /**
+   * Покрышка фиксированной массы: вес = масса снаряда, прогрессия в повторах.
+   * Влияет в builder (tire_flip, при workMax.tire > 0); путь A (шаблон) — фиксированный состав.
+   */
   tireFixedMass?: boolean;
   /** Пользовательское снижение объёма для masters, % (0-20; норм в литературе нет). */
   mastersVolumePct?: number;
@@ -206,6 +230,7 @@ export interface StrengthSportInput {
   // Доп
   allowExotic?: boolean;
   avoidAxialLoad?: boolean;
+  /** Только опции замены упражнений (strength-sport-exercise-replace); сборка/selection не читают. */
   bodyweightCapability?: { pullUpsStrict?: number; dipsStrict?: number };
   weakPoints?: string[];
   diagnosticLevel?: 'ok' | 'warn' | 'critical';
@@ -216,11 +241,22 @@ export interface StrengthSportInput {
   methodology?: 'compound_first' | 'pre_exhaust' | 'post_exhaust';
   // PED / recovery
   peds?: string[];
+  /**
+   * W6B: ПЭД-контекст UI (самооценка фазы/антидопинга) — для предупреждений в плане/печати.
+   * На объём не влияет (mrvMult=1.00), дозы не назначаются; в inputSnapshotHash не входит.
+   */
+  pedContext?: { phase?: 'none' | 'on_cycle' | 'pct' | 'trt' | 'unknown'; contested?: boolean };
   pedDoses?: Record<string, number>;
   courseIntensity?: 'mild' | 'moderate' | 'heavy';
   bodyFat?: number;
   leanMass?: number;
   hrvMs?: number;
+  /**
+   * Волна 2A (TP-B-12): история HRV (мс) снимком входа для recovery-множителя.
+   * Builder не читает localStorage['he_hrv_log'] напрямую; UI/лог передаёт массив
+   * (≥7 валидных значений → hrvReport readinessMult); <7/мусор → без коррекции.
+   */
+  hrvHistory?: number[];
   sleepHours?: number;
   stressLevel?: number;
   labMrvMultiplier?: number;
@@ -237,6 +273,10 @@ export interface StrengthSportInput {
   acwr?: { ratio: number; zone: 'undertrained' | 'optimal' | 'caution' | 'dangerous' } | null;
   velocityLossPct?: number; // P1 VBT: потеря скорости % (скаляр legacy)
   velocityHistory?: Record<string, number[]>; // P1 VBT: по 3 точки на лифт {yoke_walk:[1.1,1.0,0.85]}
+  /**
+   * @deprecated No-op для плана: движок поле не читает (legacy-совместимость снимков);
+   * true/false дают одинаковый контент плана.
+   */
   cardioSuggested?: boolean; // P2: zone2 подсказан
   taperWeeks?: number; // P3: тейпер недель перед стартом (1-2)
   /**
@@ -253,6 +293,10 @@ export interface StrengthSportInput {
   // Contest Packet PRO
   contest?: import('./strength-sport-contest.types').StrongmanContest | null;
   contestStrategy?: 'conservative' | 'balanced' | 'aggressive';
+  /**
+   * @deprecated No-op для плана: движок поле не читает (legacy-совместимость снимков);
+   * true/false дают одинаковый контент плана.
+   */
   useContestTaper?: boolean;
   // Planner PRO P1–P7 (опционально, дефолты = старое поведение)
   weightClass?: string; // '<80' | '<90' | '<105' | '105+' | 'open' (+ Ж-шкала), '' = авто
@@ -264,6 +308,13 @@ export interface StrengthSportInput {
   openerSingles?: boolean; // P7: opener-сингл 90% в последнюю неделю — только при явном true (конструктор включает; без флага байт-в-байт)
   /** Время сессий: утро/вечер (для календаря и подписи). */
   sessionTime?: 'morning' | 'evening';
+  /**
+   * TP-B-08: лимит длительности сессии, мин (UI-валидация 20..300, normal/pro).
+   * Если оценка `12 × упражнений + 10` выше лимита — builder детерминированно сокращает
+   * аксессуары/сеты (primary сохраняются; ниже минимума не режет, а предупреждает).
+   * Пусто/undefined — без ограничения (поведение как раньше).
+   */
+  sessionDurationCapMin?: number;
   /**
    * Предпросмотр медли в конструкторе (до сборки): дистанция/cap применяются
    * к переноскам медли-дня. Раньше слайдеры жили только в UI и в план не доходили.
@@ -280,6 +331,12 @@ export interface StrengthSportInput {
    * после reload импорта/библиотеки не считать засеянные демо-значения «заданными ПМ»).
    */
   userWorkMaxKeys?: string[];
+  /**
+   * Волна 2A (TP-M-6, TWO-PATHS): ось глубины мастера «Быстрый/Обычный/Про» (UI-only).
+   * Не влияет на контент плана, inputSnapshotHash и plan.id (исключается канонизацией);
+   * legacy без поля = normal; мусор трактуется как normal. В печати/XLSX — строка «Режим мастера».
+   */
+  workMode?: 'quick' | 'normal' | 'pro';
 }
 
 export interface StrengthSportSet {
@@ -470,8 +527,23 @@ export interface StrengthSportPlan {
   attemptBasis?: 'current' | 'projected';
   wlMeetPlan?: import('./strength-sport-attempts.engine').WLMeetPlan | null;
   inputSnapshot?: StrengthSportInput;
+  /**
+   * Волна 2A (TP-C-01): происхождение плана (`StrengthSportPlanSource`).
+   * `path: 'catalog'|'builder'`, `origin: 'template'|'adapted'|'builder'`, provenance/adaptations/
+   * engineGenerated (путь A), `inputSnapshotHash` канонизированного входа (без planId/времени/workMode),
+   * `generatedBy?: 'worker'|'sync'`, `derivedFrom` (дубль/копия/replan/мезоцикл).
+   * Только JSON-сериализуемые примитивы/массивы. CSV (16 колонок) provenance не переносит:
+   * legacy-план и импорт CSV → `source === undefined` («Происхождение не записано (старый план)»).
+   * Валидируется `isPlanSourceShape` при импорте/миграции/сравнении.
+   */
+  source?: StrengthSportPlanSource;
   /** Недельный бюджет сетов, с которым собран план (PED/питание/восстановление). */
   weeklyBudget?: number;
+  /**
+   * TP-B-04 / W3B: детерминированная трассировка решений (недели/выбор упражнений/модификаторы).
+   * Не влияет на контент плана; опциональна (legacy-план без trace → explanations дают dataGaps).
+   */
+  decisionTrace?: StrengthSportDecisionTrace;
 }
 
 export const STRENGTH_SPORT_LEVELS: StrengthSportLevel[] = ['beginner', 'intermediate', 'advanced', 'enhanced'];

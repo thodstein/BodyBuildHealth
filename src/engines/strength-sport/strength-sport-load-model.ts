@@ -10,7 +10,7 @@
  */
 import { getExerciseByIdFull as getExerciseById } from '../../core/exercise-catalog';
 
-const SS_ALIAS_BODYWEIGHT = new Set(['dip', 'ab_rollout', 'hanging_leg_raise']);
+const SS_ALIAS_BODYWEIGHT = new Set(['dip', 'ab_rollout', 'hanging_leg_raise', 'dead_hang']);
 
 export function isBodyweightExerciseSS(id: string): boolean {
   const key = String(id || '').toLowerCase();

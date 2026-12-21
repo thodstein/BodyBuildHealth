@@ -14,6 +14,7 @@ import type { StrengthSportPlan, StrengthSportWorkMax } from './strength-sport.t
 import type { SSessionSetLog } from './strength-sport-session-runner.engine';
 import { estimateE1RM } from './strength-sport-session-runner.engine';
 import { canonicalPlanLogs, isSkippedLog } from './strength-sport-plan-history.engine';
+import { isEventUnitLog } from './strength-sport-event-units.engine';
 
 export interface CalibrationBasisSS {
   exerciseId: string;
@@ -278,6 +279,8 @@ export function calibrateWorkMaxFromLogs(
   for (const raw of entries) {
     if (!raw || typeof raw !== 'object') continue;
     if (isSkippedLog(raw as { skipped?: unknown })) continue;
+    // F-5: event-unit записи (дистанция/время) — попытки, но НЕ силовой e1RM.
+    if (isEventUnitLog(raw as any)) continue;
     if (raw.made !== true) continue;
     const w = finiteNum(raw.actualWeightKg);
     const r = finiteNum(raw.actualReps);
@@ -361,6 +364,19 @@ export function calibrateWorkMaxFromLogs(
   }
 
   return { suggestions, warnings, note: CALIBRATION_NOTE };
+}
+
+/**
+ * TP-B-05: удобная advisory-подсказка ПМ «из журнала» для UI (синоним
+ * calibrateWorkMaxFromLogs; ничего не мутирует и не применяет изменения —
+ * только предложения; применение — явным applyWorkMaxSuggestions).
+ */
+export function workMaxHintFromLogs(
+  plan: StrengthSportPlan,
+  logs: Array<Partial<SSessionSetLog>>,
+  opts?: CalibrationOptionsSS,
+): CalibrationReportSS {
+  return calibrateWorkMaxFromLogs(plan, logs, opts);
 }
 
 /**

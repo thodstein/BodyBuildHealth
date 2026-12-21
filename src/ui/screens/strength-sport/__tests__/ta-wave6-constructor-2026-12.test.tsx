@@ -163,6 +163,11 @@ describe('Волна 6: quick-start пресеты в шапке констру�
 
       const beforeState = JSON.parse(localStorage.getItem(WIZARD_STATE_KEY) || '{}');
       fireEvent.click(baseBtn);
+      // W4A: первый клик — inline-подтверждение перезаписи; применяет только «Применить».
+      const confirm = container.querySelector('[data-ss="quick-preset-confirm"]') as HTMLElement | null;
+      expect(confirm).toBeTruthy();
+      expect(confirm!.textContent || '').toContain('Перезапишет выбранные недели/дни/цикл');
+      fireEvent.click(container.querySelector('[data-ss="quick-preset-apply"]') as HTMLElement);
 
       // Остаёмся на шаге params (он открыт на чистом рендере и показывает новые значения).
       expect((container.querySelector('[data-ss="weeks-slider"]') as HTMLInputElement).value).toBe('8');
@@ -210,6 +215,7 @@ describe('Волна 6: quick-start пресеты в шапке констру�
       const beforeState = JSON.parse(localStorage.getItem(WIZARD_STATE_KEY) || '{}');
       const proBtn = container.querySelector('[data-ss="quick-pro"]') as HTMLButtonElement;
       fireEvent.click(proBtn);
+      fireEvent.click(container.querySelector('[data-ss="quick-preset-apply"]') as HTMLElement);
 
       expect((container.querySelector('[data-ss="weeks-slider"]') as HTMLInputElement).value).toBe('12');
       expect((container.querySelector('[data-ss="days-slider"]') as HTMLInputElement).value).toBe('4');
@@ -276,6 +282,7 @@ describe('Волна 6: quick-start пресеты в шапке констру�
       const beforeState = JSON.parse(localStorage.getItem(WIZARD_STATE_KEY) || '{}');
 
       fireEvent.click(container.querySelector('[data-ss="quick-pro"]') as HTMLElement);
+      fireEvent.click(container.querySelector('[data-ss="quick-preset-apply"]') as HTMLElement);
 
       const afterState = JSON.parse(localStorage.getItem(WIZARD_STATE_KEY) || '{}');
       expect(afterState.workMax).toEqual(beforeState.workMax);

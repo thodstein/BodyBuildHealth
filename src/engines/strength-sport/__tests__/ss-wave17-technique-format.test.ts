@@ -51,9 +51,10 @@ describe('волна 17: formatExerciseInstruction — отдых/биомеха
     expect(text).not.toMatch(/PMID/i);
   });
 
-  it('back_squat: есть биомеханика (замены-известные id резолвятся в имя), целевой мышцы нет', () => {
+  it('back_squat: есть биомеханика и целевая мышца (SS-алиас → квадрицепс), замены-известные id резолвятся в имя', () => {
     const instr = getExerciseInstructions('back_squat')!;
-    expect(instr.targetMuscle).toBeNull();
+    expect(instr.targetMuscle).not.toBeNull();
+    expect(instr.targetMuscle?.group).toBe('legs');
     const text = formatExerciseInstruction(instr);
     expect(text).toContain('Биомеханика (справочник):');
     expect(text).toContain('Категория: пауэрлифтинг');
@@ -63,7 +64,9 @@ describe('волна 17: formatExerciseInstruction — отдых/биомеха
     expect(text).toContain('Квадрицепсы');
     expect(text).toContain('Разгибатели спины, Кор');
     expect(text).toContain(getExerciseInstructions('front_squat')!.name);
-    expect(text).not.toContain('Целевая мышца (справочник):');
+    expect(text).toContain('Целевая мышца (справочник):');
+    expect(text).toContain(instr.targetMuscle!.nameRu!);
+    expect(text).toContain(`MMC: ${instr.targetMuscle!.mmc}`);
     expect(text).not.toContain('Отдых:');
   });
 

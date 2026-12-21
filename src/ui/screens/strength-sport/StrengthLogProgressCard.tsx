@@ -775,7 +775,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                   <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', lineHeight: 1.3 }}>
                     Подсказки по аксессуарам (advisory)
                   </div>
-                  <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}>
+                  <div style={{ fontSize: 12.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.86 }}>
                     Ориентир, не обязательно: подсказки не меняют план и не являются медицинской рекомендацией.
                   </div>
                   {visibleHints.map((h, i) => (
@@ -784,13 +784,13 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                       data-ss="progress-hint"
                       data-ex={h.exerciseId}
                       data-week={h.week}
-                      style={{ fontSize: 11, color: '#fff', lineHeight: 1.45, overflowWrap: 'anywhere' }}
+                      style={{ fontSize: 12, color: '#fff', lineHeight: 1.45, overflowWrap: 'anywhere' }}
                     >
                       {`${h.exerciseName}: ${h.reason}`}
                     </div>
                   ))}
                   {hints.length > visibleHints.length ? (
-                    <div data-ss="progress-hints-more" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}>
+                    <div data-ss="progress-hints-more" style={{ fontSize: 12.5, color: TEXT_3, lineHeight: 1.45 }}>
                       {`Показаны первые ${visibleHints.length} из ${hints.length}.`}
                     </div>
                   ) : null}
@@ -855,7 +855,7 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                     <div
                       key={i}
                       data-ss="log-progress-advisory"
-                      style={{ fontSize: 11, color: '#ff9f0a', lineHeight: 1.45 }}
+                      style={{ fontSize: 12, color: 'var(--ss-warn)', lineHeight: 1.45 }}
                     >
                       ⚠ {w}
                     </div>
@@ -863,8 +863,15 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                 </div>
               )}
 
-              <div data-ss="log-progress-note" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.45 }}>
+              <div data-ss="log-progress-note" style={{ fontSize: 12.5, color: TEXT_3, lineHeight: 1.45 }}>
                 {report.note}
+              </div>
+              <div
+                data-ss="log-progress-evidence-note"
+                style={{ fontSize: 12.5, color: TEXT_3, lineHeight: 1.45, opacity: 0.86 }}
+              >
+                e1RM/прогресс — оценки-эвристики приложения; не медицинская рекомендация; источники — в карточках
+                методики/техники.
               </div>
             </>
           )}

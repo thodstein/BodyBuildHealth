@@ -136,9 +136,14 @@ const criterionTone = (state: 'met' | 'not_met' | 'no_data'): string =>
 
 export interface StrengthPainAdvisoryCardProps {
   defaultOpen?: boolean;
+  /** W4A (TP-M-3): принудительно раскрыть карточку (сохранённые stop/caution в логе боли). */
+  forceOpen?: boolean;
 }
 
-export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> = ({ defaultOpen = false }) => {
+export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> = ({
+  defaultOpen = false,
+  forceOpen = false,
+}) => {
   const [state, setState] = React.useState<PainLogState>(() => readSavedPainLog() || emptyPainLog());
   const [saveStatus, setSaveStatus] = React.useState('');
   // Любое изменение формы после сохранения делает статус «Отметка сохранена»
@@ -266,7 +271,7 @@ export const StrengthPainAdvisoryCard: React.FC<StrengthPainAdvisoryCardProps> =
         subtitle="скрининг нагрузки · Silbernagel · не диагноз и не лечение"
         collapsible
         lazyBody
-        defaultOpen={defaultOpen}
+        defaultOpen={defaultOpen || forceOpen}
         summary={summary}
         status={flagsResult.blocked || painVerdict.level === 'red' ? 'warn' : undefined}
       >

@@ -1,0 +1,2220 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ТА/Стронг планировщик — прототип визуального дизайна (2026-12-21)</title>
+<style>
+  /* === Токены (web dark). Значения соответствуют docs/TA-PLANNER-VISUAL-DESIGN-2026-12-21.md §2–3 === */
+  :root {
+    color-scheme: dark;
+    --bg: #0a0a0a;
+    --bg-secondary: #141414;
+    --bg-tertiary: #1a1a1a;
+    --card-bg: #1a1a1a;
+    --border: #2a2a2a;
+    --border-light: #333333;
+    --border-bright: #444444;
+    --text: #ffffff;
+    --text-2: rgba(255, 255, 255, 0.86);
+    --text-3: rgba(255, 255, 255, 0.8);
+
+    --accent: #00e68a;
+    --accent-2: #00c974;
+    --accent-contrast: #06281c;
+
+    --ss-wl-rgb: 0, 230, 138;
+    --ss-wl: #00e68a;
+    --ss-wl-soft: rgba(var(--ss-wl-rgb), 0.12);
+    --ss-wl-border: rgba(var(--ss-wl-rgb), 0.24);
+    --ss-cta-ink-wl: #06281c;
+
+    --ss-strong-rgb: 245, 158, 11;
+    --ss-strong: #f59e0b;
+    --ss-strong-soft: rgba(var(--ss-strong-rgb), 0.12);
+    --ss-strong-border: rgba(var(--ss-strong-rgb), 0.24);
+    --ss-cta-ink-strong: #1a1206;
+
+    --ss-hybrid-rgb: 59, 130, 246;
+    --ss-hybrid: #3b82f6;
+    --ss-hybrid-soft: rgba(var(--ss-hybrid-rgb), 0.12);
+    --ss-hybrid-border: rgba(var(--ss-hybrid-rgb), 0.24);
+
+    --ss-ok-rgb: 46, 213, 115;
+    --ss-ok: #2ed573;
+    --ss-ok-soft: rgba(var(--ss-ok-rgb), 0.12);
+    --ss-ok-border: rgba(var(--ss-ok-rgb), 0.24);
+
+    --ss-warn-rgb: 255, 165, 2;
+    --ss-warn: #ffa502;
+    --ss-warn-soft: rgba(var(--ss-warn-rgb), 0.12);
+    --ss-warn-border: rgba(var(--ss-warn-rgb), 0.24);
+
+    --ss-danger-rgb: 255, 71, 87;
+    --ss-danger: #ff4757;
+    --ss-danger-soft: rgba(var(--ss-danger-rgb), 0.12);
+    --ss-danger-border: rgba(var(--ss-danger-rgb), 0.24);
+
+    --ss-info-rgb: 30, 144, 255;
+    --ss-info: #1e90ff;
+    --ss-info-soft: rgba(var(--ss-info-rgb), 0.12);
+    --ss-info-border: rgba(var(--ss-info-rgb), 0.24);
+
+    --phase-base: #0a84ff;
+    --phase-build: var(--ss-wl);
+    --phase-peak: var(--ss-danger);
+    --phase-deload: var(--ss-warn);
+    --phase-test: #a855f7;
+    --phase-taper: var(--ss-warn);
+    --phase-mixed: var(--ss-hybrid);
+
+    --radius: 14px;
+    --radius-sm: 10px;
+    --radius-lg: 22px;
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.28), 0 8px 24px rgba(0, 0, 0, 0.18);
+    --shadow-2: 0 16px 48px rgba(0, 0, 0, 0.5);
+    --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Arial, sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; padding: 0; }
+  html { scroll-behavior: auto; }
+  body {
+    background:
+      radial-gradient(1100px 360px at 50% -160px, rgba(255, 255, 255, 0.045), transparent 70%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  body.no-scroll { overflow: hidden; }
+  h1, h2, h3, h4, p, ul, ol { margin: 0; }
+  h1 { font-size: 26px; line-height: 1.15; font-weight: 800; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; line-height: 1.25; font-weight: 750; }
+  h3 { font-size: 15.5px; line-height: 1.3; font-weight: 700; }
+  button, input { font-family: inherit; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.92em;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1px 5px;
+  }
+  :focus-visible { outline: 2px solid var(--ss-wl); outline-offset: 2px; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+
+  .icon { flex: none; display: inline-block; vertical-align: -0.16em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .muted { color: var(--text-2); }
+  .small { font-size: 12.5px; line-height: 1.45; }
+  .eyebrow { font-size: 12px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
+  .num { font-variant-numeric: tabular-nums; }
+  .stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; min-width: 0; }
+  .row--between { justify-content: space-between; }
+  .row--top { align-items: flex-start; }
+  .lead { color: var(--text-2); font-size: 14.5px; line-height: 1.5; margin-top: 6px; max-width: 76ch; }
+
+  /* Шапка */
+  .topbar { position: sticky; top: 0; z-index: 40; background: rgba(10, 10, 10, 0.9); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border); }
+  .topbar-inner { max-width: 1240px; margin: 0 auto; padding: 10px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--ss-wl); background: var(--ss-wl-soft); border: 1px solid var(--ss-wl-border); flex: none; }
+  .brand-title { font-size: 15px; font-weight: 750; line-height: 1.2; }
+  .brand-sub { font-size: 12px; color: var(--text-2); line-height: 1.3; }
+  .seg { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-secondary); }
+  .seg-btn { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--text-2); font-size: 13px; font-weight: 650; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
+  .seg-btn:hover { color: var(--text); }
+  .seg-btn[aria-pressed="true"] { background: var(--ss-wl-soft); border-color: var(--ss-wl-border); color: var(--text); }
+  .seg-btn:active { transform: scale(0.985); }
+
+  .app { max-width: 1240px; margin: 0 auto; padding: 0 24px 48px; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: thin; }
+  .tab { flex: none; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-secondary); color: var(--text-2); font-size: 13.5px; font-weight: 650; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
+  .tab:hover { color: var(--text); border-color: var(--border-bright); }
+  .tab[aria-pressed="true"] { background: var(--bg-tertiary); border-color: var(--border-bright); color: var(--text); box-shadow: inset 0 -2px 0 var(--ss-wl); }
+
+  .mode-bar { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-secondary); color: var(--text-2); font-size: 13px; line-height: 1.45; }
+  .mode-bar .icon { color: var(--ss-info); margin-top: 2px; }
+  .mode-bar b { color: var(--text); }
+
+  .screen { padding: 18px 0 36px; }
+
+  /* Кнопки и чипы */
+  .btn { min-height: 46px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--border-bright); background: var(--bg-tertiary); color: var(--text); font-size: 14px; font-weight: 700; line-height: 1.2; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center; transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease, filter 0.15s ease; }
+  .btn:hover { background: #222222; }
+  .btn:active { transform: scale(0.985); }
+  .btn--primary { background: var(--ss-wl); border-color: transparent; color: var(--ss-cta-ink-wl); box-shadow: 0 6px 18px rgba(var(--ss-wl-rgb), 0.22); }
+  .btn--primary:hover { background: var(--ss-wl); filter: brightness(1.06); }
+  .btn--small { min-height: 44px; min-width: 44px; padding: 8px 12px; font-size: 13px; border-radius: 10px; }
+  .btn--wide { width: 100%; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; filter: none; box-shadow: none; }
+  .chip { min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-secondary); color: var(--text-2); font-size: 13px; font-weight: 600; line-height: 1.2; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+  .chip:hover { color: var(--text); border-color: var(--border-bright); }
+  .chip[aria-pressed="true"] { background: var(--ss-wl-soft); border-color: var(--ss-wl-border); color: var(--text); }
+  .chip:disabled { opacity: 0.45; cursor: not-allowed; }
+  .why-chip { min-height: 44px; min-width: 44px; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-tertiary); color: var(--text-2); font-size: 12.5px; font-weight: 650; line-height: 1.2; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+  .why-chip:hover, .why-chip[aria-expanded="true"] { color: var(--text); border-color: var(--ss-wl-border); background: var(--ss-wl-soft); }
+  .why-chip .icon { color: var(--ss-info); }
+  .linkbtn { min-height: 44px; min-width: 44px; padding: 4px 6px; border: 0; background: none; color: var(--ss-wl); font-size: 13px; font-weight: 650; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+  .linkbtn:hover { text-decoration: underline; }
+
+  /* Карточки, бейджи, notice */
+  .card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow-1); min-width: 0; }
+  .card--flat { box-shadow: none; }
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-tertiary); color: var(--text-2); font-size: 12px; font-weight: 650; line-height: 1.3; white-space: normal; }
+  .mode-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-tertiary); font-size: 12px; font-weight: 750; line-height: 1.3; white-space: nowrap; }
+  .mode-badge[data-mode="weightlifting"] { color: var(--ss-wl); border-color: var(--ss-wl-border); background: var(--ss-wl-soft); }
+  .mode-badge[data-mode="strongman"] { color: var(--ss-strong); border-color: var(--ss-strong-border); background: var(--ss-strong-soft); }
+  .mode-badge[data-mode="hybrid"] { color: var(--ss-hybrid); border-color: var(--ss-hybrid-border); background: var(--ss-hybrid-soft); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+  .notice { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-secondary); color: var(--text-2); font-size: 12.5px; line-height: 1.45; }
+  .notice > .icon { color: var(--ss-info); margin-top: 1px; }
+  .notice b { color: var(--text); }
+  .notice--warn { border-color: var(--ss-warn-border); background: var(--ss-warn-soft); }
+  .notice--warn > .icon { color: var(--ss-warn); }
+  .source-line { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 1.4; color: var(--text-2); }
+  .source-line .icon { margin-top: 1px; color: var(--ss-info); }
+  .source-line--muted { color: var(--text-2); }
+  .source-line--muted .icon { color: var(--ss-warn); }
+
+  /* Старт */
+  .path-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+  .path-card { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: linear-gradient(180deg, var(--bg-secondary), var(--bg)); box-shadow: var(--shadow-1); min-width: 0; }
+  .path-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--ss-wl); opacity: 0.85; }
+  .path-card--saved::before { background: var(--border-bright); opacity: 1; }
+  .path-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--ss-wl); background: var(--ss-wl-soft); border: 1px solid var(--ss-wl-border); flex: none; }
+  .path-meta { display: flex; gap: 6px 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); }
+  .saved-card { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .saved-item { display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
+
+  /* Каталог */
+  .catalog-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  .search-box { position: relative; flex: 1 1 260px; min-width: 0; }
+  .search-box > .icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--text-2); pointer-events: none; }
+  .input { width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-secondary); color: var(--text); font-size: 14.5px; line-height: 1.3; }
+  .input::placeholder { color: var(--text-2); opacity: 0.8; }
+  .input:focus-visible { outline: 2px solid var(--ss-wl); outline-offset: 1px; }
+  .search-box .input { padding-left: 42px; padding-right: 52px; }
+  .search-clear { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); cursor: pointer; display: grid; place-items: center; }
+  .search-clear:hover { color: var(--text); background: var(--bg-tertiary); }
+  .filters-toggle { display: none; }
+  .catalog-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 12px; }
+  .filters { position: sticky; top: 86px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow-1); min-width: 0; }
+  .filter-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .filter-group { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+  .filter-label { font-size: 12px; font-weight: 750; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .results { min-width: 0; }
+  .results-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .cards-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .cycle-card { display: flex; flex-direction: column; gap: 9px; padding: 15px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-1); min-width: 0; }
+  .cycle-card h3 { font-size: 16px; font-weight: 750; line-height: 1.3; overflow-wrap: anywhere; }
+  .cycle-desc { font-size: 13.5px; line-height: 1.45; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .meta-row { display: flex; gap: 4px 12px; flex-wrap: wrap; align-items: center; font-size: 12.5px; font-weight: 550; color: var(--text-2); line-height: 1.4; }
+  .meta-row .muted-sep { color: var(--border-bright); }
+  .card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 4px; }
+  .card-actions .btn--primary { grid-column: 1 / -1; }
+  .phase-bar { display: flex; gap: 1px; height: 10px; border-radius: 999px; overflow: hidden; background: var(--bg-tertiary); border: 1px solid var(--border); }
+  .phase-seg { display: block; height: 100%; min-width: 4px; }
+  [data-phase="base"] { background: var(--phase-base); }
+  [data-phase="build"] { background: var(--phase-build); }
+  [data-phase="peak"] { background: var(--phase-peak); }
+  [data-phase="deload"] { background: var(--phase-deload); }
+  [data-phase="test"] { background: var(--phase-test); }
+  [data-phase="taper"] { background: var(--phase-taper); }
+  [data-phase="mixed"] { background: var(--phase-mixed); }
+  .phase-legend { display: flex; gap: 4px 10px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); line-height: 1.35; }
+  .phase-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .phase-legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex: none; }
+  .phase-extra { color: var(--ss-warn); font-weight: 600; white-space: normal !important; }
+  .empty-state { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 34px 16px; border: 1px dashed var(--border-bright); border-radius: var(--radius); background: var(--bg-secondary); }
+  .empty-state .icon { color: var(--text-2); }
+
+  .compare-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); background: rgba(20, 20, 20, 0.96); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--border); }
+  #screen-catalog { padding-bottom: 112px; }
+
+  /* Мастер */
+  .steps { list-style: none; padding: 0 0 2px; margin: 12px 0 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; }
+  .steps li { flex: none; }
+  .step-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-secondary); color: var(--text-2); font-size: 12.5px; font-weight: 650; white-space: nowrap; }
+  .step-num { width: 20px; height: 20px; border-radius: 6px; display: inline-grid; place-items: center; background: var(--bg-tertiary); font-size: 12px; font-weight: 750; color: var(--text-2); }
+  .step-pill[aria-current="step"] { background: var(--ss-wl-soft); border-color: var(--ss-wl-border); color: var(--text); }
+  .step-pill[aria-current="step"] .step-num { background: var(--ss-wl); color: var(--ss-cta-ink-wl); }
+  .steps li[data-default="true"] .step-pill { opacity: 0.62; }
+  .step-sub { font-size: 12px; font-weight: 500; color: var(--text-2); }
+  .origin-banner { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--ss-strong-border); border-radius: 12px; background: var(--ss-strong-soft); }
+  .origin-banner .icon { color: var(--ss-strong); }
+  .origin-banner b { color: var(--text); }
+  .builder-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; margin-top: 14px; }
+  .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .form-grid--wide { grid-column: 1 / -1; }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .field-label { font-size: 12.5px; font-weight: 700; color: var(--text-2); }
+  .field-hint { font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+  .hint-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+  .hint-row > .icon { color: var(--ss-info); }
+  .subhead { font-size: 13.5px; font-weight: 750; margin: 14px 0 8px; color: var(--text); }
+  .subhead:first-child { margin-top: 0; }
+  .tier-card { margin-top: 0; }
+  .tier-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 999px; border: 1px dashed var(--border-bright); font-size: 12px; font-weight: 650; color: var(--text-2); white-space: nowrap; }
+  .snapshot { position: sticky; top: 86px; min-width: 0; }
+  .snap-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+  .snap-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.42; color: var(--text-2); }
+  .snap-list li b { color: var(--text); font-weight: 650; }
+  .snap-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ss-ok); margin-top: 5px; flex: none; }
+  .snap-dot--warn { background: var(--ss-warn); }
+  .snap-dot--info { background: var(--ss-info); }
+  .build-bar { position: sticky; bottom: 0; z-index: 6; padding: 10px 0 calc(10px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, rgba(10, 10, 10, 0) 0%, var(--bg) 38%); }
+  .build-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .build-actions .btn { flex: 1 1 190px; }
+  .progress { height: 6px; border-radius: 999px; overflow: hidden; background: var(--bg-tertiary); border: 1px solid var(--border); margin-bottom: 8px; }
+  .progress > i { display: block; height: 100%; width: 38%; border-radius: 999px; background: var(--ss-wl); animation: indet 1.1s ease-in-out infinite; }
+  @keyframes indet { 0% { transform: translateX(-110%); } 100% { transform: translateX(300%); } }
+
+  /* План */
+  .plan-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; margin-top: 14px; }
+  .plan-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .plan-rail { position: sticky; top: 86px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .summary-card { border-color: var(--ss-wl-border); background: linear-gradient(180deg, var(--ss-wl-soft), var(--bg-secondary) 110px); }
+  .safety-strip { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-left: 3px solid var(--ss-info); border-radius: 12px; background: var(--bg-secondary); }
+  .safety-strip h3 { font-size: 14px; }
+  .safety-strip .strip-icon { color: var(--ss-info); margin-top: 2px; }
+  .safety-strip p { font-size: 13px; line-height: 1.45; color: var(--text-2); }
+  .safety-strip p b { color: var(--text); }
+  .notice--ped { border-color: var(--ss-info-border); background: var(--ss-info-soft); }
+  .next-ex-list { display: flex; gap: 6px; flex-wrap: wrap; }
+  .week-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+  .week-chip { flex: none; min-width: 54px; min-height: 48px; padding: 5px 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-secondary); color: var(--text-2); font-size: 13px; font-weight: 750; line-height: 1.15; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .week-chip small { font-size: 12px; font-weight: 550; opacity: 0.9; }
+  .week-chip:hover { color: var(--text); border-color: var(--border-bright); }
+  .week-chip[aria-pressed="true"] { background: var(--ss-wl-soft); border-color: var(--ss-wl-border); color: var(--text); }
+  .week-chip[data-deload="true"] { border-style: dashed; }
+  .day-card { border: 1px solid var(--border); border-radius: 12px; background: var(--bg-secondary); padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .day-card + .day-card { margin-top: 10px; }
+  .day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .ex-row { border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .ex-main { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  .ex-title { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .ex-name { font-size: 14.5px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+  .ex-meta { font-size: 12.5px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .why-short { border: 1px solid var(--border); border-radius: 10px; background: var(--bg); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+  .why-short b { color: var(--text); }
+  .why-short .src { font-size: 12px; color: var(--text-2); display: flex; gap: 5px; align-items: flex-start; }
+  .why-short .src .icon { color: var(--ss-info); margin-top: 1px; }
+  .rail-list { display: flex; flex-direction: column; gap: 6px; }
+  .rail-item { width: 100%; min-height: 48px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-secondary); color: var(--text); font-size: 13px; font-weight: 650; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
+  .rail-item:hover { border-color: var(--border-bright); background: var(--bg-tertiary); }
+  .rail-item small { display: block; font-size: 12px; font-weight: 450; color: var(--text-2); line-height: 1.35; margin-top: 1px; }
+  .rail-item .icon { color: var(--text-2); }
+  .export-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .export-note { font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+  .demo-guard { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; margin: 8px 0; border: 1px dashed var(--border-bright); border-radius: 10px; font-size: 13px; }
+
+  /* Лист / диалог */
+  .overlay { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0, 0, 0, 0.62); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+  .sheet { width: min(760px, 100%); max-height: min(86vh, 860px); display: flex; flex-direction: column; background: var(--bg-secondary); border: 1px solid var(--border-bright); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); outline: none; }
+  .sheet-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 14px 16px 12px; border-bottom: 1px solid var(--border); background: var(--bg-secondary); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  .sheet-title { font-size: 18px; line-height: 1.25; font-weight: 750; overflow-wrap: anywhere; }
+  .level-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; margin-bottom: 6px; border-radius: 999px; background: var(--bg-tertiary); border: 1px solid var(--border); font-size: 12px; font-weight: 700; color: var(--text-2); line-height: 1.35; }
+  .sheet-close { flex: none; min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-tertiary); color: var(--text); display: grid; place-items: center; cursor: pointer; }
+  .sheet-close:hover { border-color: var(--border-bright); background: #222222; }
+  .sheet-body { padding: 14px 16px 18px; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+  .sheet-section { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); min-width: 0; }
+  .sheet-section .k { font-size: 12px; font-weight: 750; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-2); }
+  .sheet-section .v { font-size: 13.5px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+  .sheet-section .v b { font-weight: 700; }
+  .sheet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .sheet-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+  .plain-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; line-height: 1.45; }
+  .ev-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 8px; border: 1px solid var(--border-bright); background: var(--bg-tertiary); color: var(--text-2); font-size: 12px; font-weight: 650; line-height: 1.4; align-self: flex-start; max-width: 100%; }
+  .ev-tag .icon { color: var(--ss-info); }
+  .ev-tag[data-level="heuristic"] { border-style: dashed; border-color: var(--ss-warn-border); color: var(--ss-warn); }
+  .ev-tag[data-level="heuristic"] .icon { color: var(--ss-warn); }
+  .kv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kv { border: 1px solid var(--border); border-radius: 10px; background: var(--bg); padding: 9px 10px; min-width: 0; }
+  .kv .k { font-size: 12px; font-weight: 700; color: var(--text-2); }
+  .kv .v { font-size: 13.5px; font-weight: 650; margin-top: 2px; overflow-wrap: anywhere; }
+  .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+  .compare-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 13px; }
+  .compare-table th, .compare-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; line-height: 1.42; overflow-wrap: anywhere; }
+  .compare-table tr:last-child th, .compare-table tr:last-child td { border-bottom: 0; }
+  .compare-table th { font-size: 12px; font-weight: 700; color: var(--text-2); width: 26%; }
+  .compare-table thead th { width: auto; color: var(--text); font-size: 13px; }
+
+  /* Тост, футер */
+  .toast { position: fixed; left: 50%; top: auto; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 100; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border-bright); background: var(--bg-tertiary); color: var(--text); box-shadow: var(--shadow-2); font-size: 13px; font-weight: 600; line-height: 1.35; text-align: left; }
+  .toast .icon { color: var(--ss-ok); }
+  .proto-foot { margin-top: 10px; padding: 14px 0 28px; border-top: 1px solid var(--border); font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
+
+  /* ===== Адаптив ===== */
+  @media (max-width: 1023px) {
+    .catalog-layout, .builder-layout, .plan-layout { grid-template-columns: 1fr; }
+    .filters { position: static; }
+    .filters-toggle { display: inline-flex; }
+    .filters[data-open="false"] { display: none; }
+    .snapshot, .plan-rail { position: static; }
+    .cards-grid { grid-template-columns: 1fr; }
+    .compare-bar { left: 50%; right: auto; bottom: 14px; transform: translateX(-50%); width: calc(100% - 28px); max-width: 720px; border: 1px solid var(--border); border-radius: 18px; padding: 8px 10px 8px 14px; }
+    .filter-head .filters-toggle { display: inline-flex; }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 14.5px; }
+    h1 { font-size: 22px; }
+    .topbar-inner { padding: 10px 14px; gap: 8px; }
+    .seg { width: 100%; }
+    .seg-btn { flex: 1 1 0; padding: 0 8px; font-size: 13px; }
+    .app { padding: 0 14px 40px; }
+    .card { padding: 14px; }
+    .screen { padding-top: 14px; }
+    .path-grid { grid-template-columns: 1fr; }
+    .path-card { padding: 16px; }
+    .form-grid { grid-template-columns: 1fr; }
+    .sheet-grid { grid-template-columns: 1fr; }
+    .export-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .overlay { align-items: flex-end; padding: 0; }
+    .sheet { width: 100%; max-height: 90vh; border-radius: 20px 20px 0 0; border-left: 0; border-right: 0; border-bottom: 0; }
+    .sheet-head { border-radius: 20px 20px 0 0; padding: 12px 14px 10px; }
+    .sheet-body { padding: 12px 14px calc(16px + env(safe-area-inset-bottom, 0px)); }
+    .toast { top: auto; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+    .filter-head { display: none; }
+    .filters { padding: 12px; }
+    .catalog-toolbar .search-box { flex-basis: 100%; }
+    .filters-toggle { flex: 1 1 140px; }
+    .week-chip { min-width: 56px; }
+  }
+  @media (min-width: 1024px) {
+    .filters .filters-body { display: block !important; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+    .btn:active, .seg-btn:active { transform: none; }
+    .progress > i { width: 100%; animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Инлайн-спрайт иконок (без внешних ресурсов) -->
+<svg aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
+  <symbol id="i-barbell" viewBox="0 0 24 24"><path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/></symbol>
+  <symbol id="i-catalog" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 17 9 5 9-5"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M9 12h6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3 19h18L12 4Z"/><path d="M12 10v4M12 16.5v.5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.4 2.9 7.6 7 9 4.1-1.4 7-4.6 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2Z"/><path d="M12 6v14"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-printer" viewBox="0 0 24 24"><path d="M7 8V4h10v4M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="6" rx="1"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v5h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 4v16M6 8h12M6 8l-3 6h6L6 8ZM18 8l-3 6h6l-3-6ZM8 20h8"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v5h5"/></symbol>
+</svg>
+
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true"><svg class="icon" width="20" height="20"><use href="#i-barbell"></use></svg></span>
+        <div>
+          <div class="brand-title">Силовой планировщик</div>
+          <div class="brand-sub">ТА · стронг · гибрид — прототип визуального дизайна</div>
+        </div>
+      </div>
+      <div class="seg" role="group" aria-label="Режим мастера">
+        <button type="button" class="seg-btn" data-set-mode="quick" aria-pressed="false" data-ss="work-mode-quick">Быстрый</button>
+        <button type="button" class="seg-btn" data-set-mode="normal" aria-pressed="true" data-ss="work-mode-normal">Обычный</button>
+        <button type="button" class="seg-btn" data-set-mode="pro" aria-pressed="false" data-ss="work-mode-pro">Про</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Экраны прототипа">
+    <button type="button" class="tab" data-screen-btn="start" aria-pressed="true" aria-controls="screen-start" id="tab-start" data-ss="tab-start">
+      <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-catalog"></use></svg>Выбор пути
+    </button>
+    <button type="button" class="tab" data-screen-btn="catalog" aria-pressed="false" aria-controls="screen-catalog" id="tab-catalog" data-ss="tab-catalog">
+      <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-search"></use></svg>Каталог программ
+    </button>
+    <button type="button" class="tab" data-screen-btn="builder" aria-pressed="false" aria-controls="screen-builder" id="tab-builder" data-ss="tab-builder">
+      <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-sliders"></use></svg>Генератор
+    </button>
+    <button type="button" class="tab" data-screen-btn="plan" aria-pressed="false" aria-controls="screen-plan" id="tab-plan" data-ss="tab-plan">
+      <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-file"></use></svg>План + пояснения
+    </button>
+  </nav>
+
+  <div class="mode-bar" id="modeBar" role="status" aria-live="polite">
+    <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-info"></use></svg>
+    <span id="modeNote">Обычный — полный мастер с подсказками и рекомендуемыми значениями.</span>
+  </div>
+
+  <main id="main">
+
+    <!-- ================= ЭКРАН 1: ВЫБОР ПУТИ ================= -->
+    <section class="screen" id="screen-start" aria-labelledby="h-start" data-ss="start">
+      <div class="eyebrow">Шаг 1 · выберите путь</div>
+      <h1 id="h-start" style="margin-top:6px">Что делаем?</h1>
+      <p class="lead">Возьмите готовую программу и адаптируйте под себя или соберите план по своим данным. Переключатель режима в шапке меняет глубину мастера, а не набор экранов: введённое и черновик сохраняются.</p>
+
+      <div class="path-grid">
+        <section class="path-card" aria-labelledby="path-a-title" data-ss="start-path-catalog">
+          <div class="row row--between">
+            <span class="path-icon" aria-hidden="true"><svg class="icon" width="22" height="22"><use href="#i-catalog"></use></svg></span>
+            <span class="eyebrow">Путь A</span>
+          </div>
+          <h2 id="path-a-title">Готовая программа</h2>
+          <p class="muted">32 цикла ТА, стронга и гибрида с происхождением, фазами и делод-неделями. Найдите, сравните и адаптируйте под себя.</p>
+          <div class="path-meta"><span>32 программы</span><span>·</span><span>3 вида</span><span>·</span><span>фильтры и сравнение</span></div>
+          <button type="button" class="btn btn--primary btn--wide" data-go-screen="catalog" aria-label="Готовая программа — открыть каталог из 32 программ">
+            Открыть каталог <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+          </button>
+        </section>
+
+        <section class="path-card" aria-labelledby="path-b-title" data-ss="start-path-builder">
+          <div class="row row--between">
+            <span class="path-icon" aria-hidden="true"><svg class="icon" width="22" height="22"><use href="#i-sliders"></use></svg></span>
+            <span class="eyebrow">Путь B</span>
+          </div>
+          <h2 id="path-b-title">Собрать по данным</h2>
+          <p class="muted">Мастер спросит о виде спорта, цели, датах, инвентаре и ограничениях и соберёт план с пояснениями «почему».</p>
+          <div class="path-meta"><span>7 шагов</span><span>·</span><span>3 режима</span><span>·</span><span>черновик</span></div>
+          <button type="button" class="btn btn--wide" data-go-screen="builder" aria-label="Собрать по данным — начать мастер">
+            Начать мастер <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+          </button>
+        </section>
+      </div>
+
+      <section class="card path-card--saved saved-card" aria-labelledby="saved-title" data-ss="start-path-saved">
+        <div class="row row--between row--top">
+          <div class="row row--top" style="flex:1;min-width:0">
+            <span class="path-icon" aria-hidden="true"><svg class="icon" width="22" height="22"><use href="#i-archive"></use></svg></span>
+            <div style="min-width:0">
+              <h2 id="saved-title">Мои планы</h2>
+              <p class="small muted" style="margin-top:4px">Сохранённые вами планы: открыть, сравнить, переименовать. Это не каталог готовых программ.</p>
+            </div>
+          </div>
+          <span class="badge" id="savedCount">2 сохранённых</span>
+        </div>
+        <div>
+          <button type="button" class="btn btn--small" id="savedToggle" data-action="saved-toggle" aria-expanded="false" aria-controls="savedPanel" data-ss="start-saved-toggle">Показать мои планы</button>
+        </div>
+        <div id="savedPanel" class="stack" hidden data-ss="start-saved-panel"></div>
+      </section>
+
+      <div class="notice notice--ped" style="margin-top:14px" role="note">
+        <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-shield"></use></svg>
+        <div>
+          Планировщик — образовательная информация, <b>не медицинская рекомендация</b>. ПЭД: дозы не назначаются; объём по препаратам не меняется (нет ААС-специфичных исследований; mrvMult = 1.00) — профиль ПЭД только для предупреждений и дисклеймера. Решения о препаратах и здоровье — с врачом.
+          <div><button type="button" class="linkbtn" data-why="ped">Подробнее о ПЭД и безопасности <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ЭКРАН 2: КАТАЛОГ ================= -->
+    <section class="screen" id="screen-catalog" aria-labelledby="h-catalog" data-ss="catalog" hidden>
+      <div>
+        <button type="button" class="btn btn--small" data-go-screen="start" aria-label="Назад к выбору пути">
+          <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-arrow-left"></use></svg>Назад
+        </button>
+      </div>
+      <h1 id="h-catalog" style="margin-top:10px">Готовые программы</h1>
+      <p class="lead">Каталог циклов ТА, стронга и гибрида: поиск, фильтры, превью, сравнение двух программ и адаптация под себя.</p>
+      <div class="notice" style="margin-top:10px">
+        <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-info"></use></svg>
+        <span>Демо-каталог прототипа: 10 записей из 32 циклов приложения; метаданные взяты из <code>src/data/ss-cycles/</code>. Флаги совместимости с ограничениями условные (демо) — в приложении их считает safety-адаптер.</span>
+      </div>
+
+      <div class="catalog-toolbar">
+        <div class="search-box">
+          <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-search"></use></svg>
+          <label class="sr-only" for="catSearch">Поиск по каталогу: название, тег, источник</label>
+          <input class="input" id="catSearch" type="search" autocomplete="off" placeholder="Поиск: название, тег, источник" aria-label="Поиск по каталогу: название, тег, источник" data-ss="catalog-search">
+          <button type="button" class="search-clear" id="catSearchClear" data-action="clear-search" aria-label="Очистить поиск" hidden>
+            <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <button type="button" class="btn btn--small filters-toggle" id="filtersToggle" data-action="toggle-filters" aria-expanded="false" aria-controls="filters" data-ss="catalog-filters-toggle">
+          <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-filter"></use></svg><span id="filtersToggleLabel">Фильтры</span>
+        </button>
+      </div>
+
+      <div class="catalog-layout">
+        <aside class="filters" id="filters" data-open="false" aria-label="Фильтры каталога" data-ss="catalog-filters">
+          <div class="filter-head">
+            <span class="eyebrow">Фильтры</span>
+            <span class="small muted" id="filterActiveCount">0 активных</span>
+          </div>
+          <div class="filters-body" id="filterGroups"></div>
+        </aside>
+
+        <div class="results">
+          <div class="results-head">
+            <div>
+              <div class="eyebrow">Результаты</div>
+              <div class="small muted" id="catalogCount" role="status" aria-live="polite" data-ss="catalog-count">Найдено 10 из 10</div>
+            </div>
+            <button type="button" class="btn btn--small" id="resetFilters" data-action="reset-filters" data-ss="catalog-reset">
+              <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-rotate"></use></svg>Сбросить фильтры
+            </button>
+          </div>
+          <div class="row" id="activeFilters" style="margin:6px 0 10px"></div>
+          <div class="cards-grid" id="catalogList" data-ss="catalog-list"></div>
+          <div class="empty-state" id="catalogEmpty" hidden data-ss="catalog-empty">
+            <svg class="icon" width="28" height="28" aria-hidden="true"><use href="#i-search"></use></svg>
+            <h2>Ничего не найдено</h2>
+            <p class="small muted">Попробуйте изменить запрос или убрать часть фильтров. Поиск и выбранные фильтры сохранены.</p>
+            <button type="button" class="btn btn--primary" data-action="reset-filters">Сбросить фильтры</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ЭКРАН 3: ГЕНЕРАТОР ================= -->
+    <section class="screen" id="screen-builder" aria-labelledby="h-builder" data-ss="builder" hidden>
+      <div class="eyebrow">Путь B · мастер</div>
+      <h1 id="h-builder" style="margin-top:6px">Собрать по данным</h1>
+      <p class="lead">Один мастер на три режима: переключатель в шапке меняет глубину раскрытия и набор вопросов, а не экраны. Перед сборкой видно, что учтено и чего не хватает.</p>
+
+      <ol class="steps" id="builderSteps" aria-label="Шаги мастера"></ol>
+
+      <div class="origin-banner" id="builderOrigin" hidden data-ss="builder-origin"></div>
+
+      <section class="card" id="quickScreen" hidden data-ss="builder-quick-screen" aria-labelledby="quickScreenTitle">
+        <div class="card-head">
+          <div>
+            <div class="eyebrow">Быстрый режим · мини-скрин</div>
+            <h2 id="quickScreenTitle">3 подтверждения перед сборкой</h2>
+          </div>
+          <span class="badge">обязательно</span>
+        </div>
+        <div class="chips" role="group" aria-label="Мини-скрин безопасности (Быстрый режим)">
+          <button type="button" class="chip" data-quick-ack="equip" aria-pressed="false" data-ss="quick-ack-equip">Оборудование: что реально доступно</button>
+          <button type="button" class="chip" data-quick-ack="injuries" aria-pressed="false" data-ss="quick-ack-injuries">Травмы и ограничения: что исключить/заменить</button>
+          <button type="button" class="chip" data-quick-ack="dates" aria-pressed="false" data-ss="quick-ack-dates">Даты: старт и пик</button>
+        </div>
+        <div class="field-hint" id="quickAckHint" role="status" aria-live="polite" style="margin-top:8px">Отметьте все 3 подтверждения — без них кнопка «Собрать план» недоступна.</div>
+      </section>
+
+      <div class="builder-layout">
+        <div class="stack">
+          <section class="card" data-tier="core" aria-labelledby="b-core-title" data-ss="builder-quick-core">
+            <div class="card-head">
+              <div>
+                <div class="eyebrow">Шаг 1 · Параметры</div>
+                <h2 id="b-core-title">Основные параметры</h2>
+              </div>
+              <span class="badge" id="builderTierBadge">Обычный: мастер с подсказками</span>
+            </div>
+            <div class="form-grid" id="bCoreFields"></div>
+            <div class="hint-row" style="margin-top:12px">
+              <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-info"></use></svg>
+              <span>Рекомендуемые значения: 8 нед × 4 дн, «база первой», авто-делод — из методики приложения; это не персональная рекомендация.</span>
+              <button type="button" class="why-chip" data-why="plan" aria-haspopup="dialog"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-info"></use></svg>Почему?</button>
+            </div>
+          </section>
+
+          <section class="card tier-card" data-tier="advanced" aria-labelledby="b-adv-title" data-ss="builder-tier-advanced">
+            <div class="card-head">
+              <div>
+                <div class="eyebrow">Обычный и Про</div>
+                <h2 id="b-adv-title">Спортсмен, внешняя нагрузка, методология</h2>
+              </div>
+              <span class="tier-tag">tier: advanced</span>
+            </div>
+            <div id="bAdvFields"></div>
+          </section>
+
+          <section class="card tier-card" data-tier="pro" aria-labelledby="b-pro-title" data-ss="builder-tier-pro">
+            <div class="card-head">
+              <div>
+                <div class="eyebrow">Только Про</div>
+                <h2 id="b-pro-title">ПМ, волна, тейпер, тактика, ПЭД, источники</h2>
+              </div>
+              <span class="tier-tag">tier: pro</span>
+            </div>
+            <div id="bProFields"></div>
+          </section>
+
+          <div class="row" id="builderModeJumpRow">
+            <button type="button" class="btn btn--small" id="builderShowAll" data-mode-jump="pro" data-ss="builder-show-all">Показать все настройки (Про)</button>
+            <button type="button" class="btn btn--small" id="builderGoPro" data-mode-jump="pro" data-ss="builder-mode-jump-pro">Включить режим Про</button>
+          </div>
+
+          <div class="build-bar" id="buildBar">
+            <div class="progress" id="buildProgress" hidden aria-hidden="true"><i></i></div>
+            <div class="build-actions">
+              <button type="button" class="btn" data-go-screen="start">Назад к выбору пути</button>
+              <button type="button" class="btn btn--primary" id="builderBuild" data-action="build" data-ss="builder-build">Собрать план</button>
+            </div>
+            <div class="field-hint" id="buildHint" style="margin-top:6px">Черновик и режим сохраняются в <code>he_ss_wizard_draft_v1</code> (в прототипе — в состоянии страницы). Переключение режима не сбрасывает введённое.</div>
+          </div>
+        </div>
+
+        <aside class="snapshot" aria-label="Сводка перед сборкой">
+          <section class="card" data-ss="builder-snapshot">
+            <div class="eyebrow">Перед сборкой</div>
+            <h2 style="margin:4px 0 10px">Что учтено</h2>
+            <ul class="snap-list" id="snapOk"></ul>
+            <h2 style="margin:14px 0 8px">Чего не хватает</h2>
+            <ul class="snap-list" id="snapMissing"></ul>
+            <div class="notice" style="margin-top:12px">
+              <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-info"></use></svg>
+              <span>Сборка в прототипе демонстрационная: в приложении план собирает движок (async worker/fallback).</span>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================= ЭКРАН 4: ПЛАН + ПОЯСНЕНИЯ ================= -->
+    <section class="screen" id="screen-plan" aria-labelledby="h-plan" data-ss="plan" hidden>
+      <div class="row row--between" style="align-items:flex-end">
+        <div style="min-width:0">
+          <div class="eyebrow">План</div>
+          <h1 id="h-plan" style="margin-top:6px">План тренировок</h1>
+          <p class="lead">Сводка → следующая сессия → недели и фазы → «Почему?» → экспорт. Демо-план показывает недели шаблона «ТА силовая база — 8 недель (4 д/нед)».</p>
+        </div>
+        <button type="button" class="btn btn--small" data-go-screen="builder">
+          <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-sliders"></use></svg>Изменить параметры
+        </button>
+      </div>
+
+      <div class="plan-layout">
+        <div class="plan-main">
+
+          <section class="card summary-card" aria-labelledby="planTitle" data-ss="plan-summary">
+            <div class="row row--between">
+              <span class="mode-badge" data-mode="weightlifting"><i class="dot"></i><span id="planModeRu">ТА</span></span>
+              <div class="row">
+                <span class="badge">База → Напор</span>
+                <span class="badge">Демо-план</span>
+              </div>
+            </div>
+            <h2 id="planTitle" style="margin-top:8px;font-size:19px">ТА силовая база — 8 недель (4 д/нед)</h2>
+            <div class="meta-row" id="planMetaRow" style="margin-top:6px"></div>
+            <div class="source-line" id="planOrigin" style="margin-top:8px"></div>
+            <div class="row" style="margin-top:10px;gap:8px">
+              <button type="button" class="why-chip" data-why="plan" aria-haspopup="dialog" data-ss="plan-why-plan"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-info"></use></svg>Почему этот план?</button>
+              <button type="button" class="btn btn--small" data-action="save-plan">
+                <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-archive"></use></svg>Сохранить в «Мои планы»
+              </button>
+            </div>
+            <div class="notice notice--warn" id="planParamsNote" style="margin-top:10px" hidden></div>
+          </section>
+
+          <section class="safety-strip" id="safetyStrip" aria-labelledby="safetyTitle" data-ss="plan-safety-strip">
+            <div class="row row--top" style="flex-wrap:nowrap;align-items:flex-start">
+              <svg class="icon strip-icon" width="20" height="20" aria-hidden="true" style="margin-top:2px"><use href="#i-shield"></use></svg>
+              <div style="min-width:0">
+                <h3 id="safetyTitle">Безопасность и ПЭД</h3>
+                <p style="margin-top:2px">Самочувствие: <b>красные флаги не отмечены</b> · проверка не проводилась. ПЭД: объём <b>не изменён</b> — профиль не заполнен.</p>
+              </div>
+            </div>
+            <div class="row">
+              <button type="button" class="btn btn--small" data-why="safety" data-ss="plan-safety-open"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-alert"></use></svg>Боль и красные флаги</button>
+              <button type="button" class="btn btn--small" data-why="ped" data-ss="ped-open"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-info"></use></svg>Что учитывается (ПЭД)</button>
+              <button type="button" class="btn btn--small" data-action="open-pharma" data-ss="ped-open-pharma">Открыть раздел Фарма</button>
+            </div>
+            <p>Информация для планирования тренировок, не медицинская рекомендация. Дозы в планировщике не назначаются и не рассчитываются.</p>
+          </section>
+
+          <section class="card" aria-labelledby="nextTitle" data-ss="plan-next-session">
+            <div class="card-head" style="margin-bottom:6px">
+              <div>
+                <div class="eyebrow">Следующая сессия</div>
+                <h2 id="nextTitle">Неделя 1 · День 1 · Силовая (тяж)</h2>
+              </div>
+              <span class="badge">3 упражнения</span>
+            </div>
+            <div class="next-ex-list" id="nextExercises"></div>
+            <div class="row" style="margin-top:10px">
+              <button type="button" class="btn btn--primary" data-action="open-runner" data-ss="plan-next-open">Открыть тренировку</button>
+              <button type="button" class="btn btn--small" data-action="demo-journal">Открыть журнал (демо)</button>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="weeksTitle">
+            <div class="card-head" style="margin-bottom:8px">
+              <div>
+                <div class="eyebrow">Периодизация</div>
+                <h2 id="weeksTitle">Недели и фазы</h2>
+              </div>
+              <span class="badge">5×5 → 4×3 · делод нед. 4</span>
+            </div>
+            <div class="phase-bar" id="planPhaseBar" role="img" aria-label="Фазы: База — недели 1–4, делод неделя 4; Напор — недели 5–8"></div>
+            <div class="phase-legend" id="planPhaseLegend" style="margin-top:8px"></div>
+            <div class="week-chips" id="weekChips" style="margin-top:12px" role="group" aria-label="Выбор недели"></div>
+            <div id="planWeekBody" style="margin-top:12px"></div>
+          </section>
+
+          <section class="card" id="exportCard" aria-labelledby="exportTitle" data-ss="exports">
+            <div class="card-head">
+              <div>
+                <div class="eyebrow">Экспорт и печать</div>
+                <h2 id="exportTitle">Забрать план с собой</h2>
+              </div>
+            </div>
+            <p class="export-note" data-ss="export-why-note">В печать/PDF входят: план по неделям, блок «Почему и источники», происхождение программы, предупреждение о демо-весах и дисклеймер.</p>
+            <div class="demo-guard">
+              <button type="button" class="chip" id="demoToggle" aria-pressed="false" data-action="toggle-demo" data-ss="export-demo-toggle">
+                <svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-check"></use></svg>Я подтверждаю: веса демо (ПМ не заданы)
+              </button>
+              <span class="small" id="demoReason" style="color:var(--ss-warn)" data-ss="export-demo-reason">Печать недоступна, пока демо-веса не подтверждены.</span>
+            </div>
+            <div class="export-grid">
+              <button type="button" class="btn btn--primary" data-action="export" data-kind="print" id="exportPrint" aria-describedby="demoReason">Печать / PDF</button>
+              <button type="button" class="btn" data-action="export" data-kind="digest">Пакет тренеру</button>
+              <button type="button" class="btn" data-action="export" data-kind="telegram">Telegram</button>
+              <button type="button" class="btn" data-action="export" data-kind="csv">CSV</button>
+              <button type="button" class="btn" data-action="export" data-kind="xlsx">XLSX</button>
+              <button type="button" class="btn" data-action="export" data-kind="ics">ICS</button>
+            </div>
+            <p class="export-note" style="margin-top:8px">Состав PDF: шапка и происхождение → сводка недель → дни и упражнения → «Почему и источники» (цель, паттерн, объём–интенсивность–RIR, прогрессия, отдых, замены, риски, источник и уровень доказательности) → дисклеймеры.</p>
+          </section>
+        </div>
+
+        <aside class="plan-rail" aria-label="Пояснения и как читать план">
+          <section class="card" aria-labelledby="railWhyTitle" data-ss="plan-explain-rail">
+            <div class="eyebrow">Пояснения</div>
+            <h2 id="railWhyTitle" style="margin:4px 0 10px">Почему это здесь?</h2>
+            <div class="rail-list">
+              <button type="button" class="rail-item" data-why="plan" data-ss="plan-explain-item"><span><b>Почему этот план</b><small>Происхождение, логика, ограничения</small></span><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
+              <button type="button" class="rail-item" data-why="week" data-ss="plan-explain-item"><span><b>Почему эта неделя</b><small>Мезоцикл: фаза, объём, делод</small></span><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
+              <button type="button" class="rail-item" data-why="day" data-day="0" data-ss="plan-explain-item"><span><b>Почему этот день</b><small>Роль дня и состав</small></span><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
+              <button type="button" class="rail-item" data-why="exercise" data-ex="back_squat" data-ss="plan-explain-item"><span><b>Почему упражнение</b><small>Цель, паттерн, объём, замены, риски</small></span><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
+              <button type="button" class="rail-item" data-why="source" data-ss="plan-explain-item"><span><b>Источники и доказательность</b><small>Шкала уровней и реестр тегов</small></span><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
+            </div>
+            <p class="small muted" style="margin-top:10px">Чип «Почему?» у упражнения раскрывает краткую карточку; «Полный разбор» открывает лист с источниками и уровнем доказательности.</p>
+          </section>
+
+          <section class="card">
+            <div class="eyebrow">Как читать план</div>
+            <ul class="snap-list" style="margin-top:8px">
+              <li><span class="snap-dot"></span><span><b>% ПМ</b> — процент от личного максимума; килограммы появятся после ввода ПМ.</span></li>
+              <li><span class="snap-dot snap-dot--info"></span><span><b>Делод</b> — разгрузочная неделя (нед. 4): пунктир на чипе и подпись текстом.</span></li>
+              <li><span class="snap-dot snap-dot--warn"></span><span><b>Демо-веса</b> — ПМ не заданы; перед печатью подтвердите.</span></li>
+            </ul>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="proto-foot">
+    Прототип визуального дизайна силового планировщика ТА/стронгмена (2026-12-21). Демо-данные; это не код приложения и не медицинская рекомендация. Полное описание — в <code>docs/TA-PLANNER-VISUAL-DESIGN-2026-12-21.md</code>. Поведенческие детали режимов и ПЭД — по канону <code>docs/TA-PLANNER-MODES-EXPLANATIONS-2026-12-21.md</code>, <code>docs/TA-PLANNER-PED-LAYER-2026-12-21.md</code> и <code>docs/TA-PLANNER-TOP-PLAN-2026-12-21.md</code>: <code>workMode: quick|normal|pro</code>; в «Быстром» — 3 видимых шага (Старт → Сборка → План), мини-скрин из 3 подтверждений и <code>disabled</code> сборки без них, заготовки <code>quick-base/pro</code> скрыты; tier-переключатели прототипа иллюстрируют раскрытие, а не заменяют это поведение; ПЭД — <code>mrvMult = 1.00</code> (объём не меняется), без доз.
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div class="sr-only" id="live" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1">
+    <div class="sheet-head">
+      <div style="min-width:0">
+        <span class="level-tag" id="sheetLevel" hidden></span>
+        <h2 class="sheet-title" id="sheetTitle"></h2>
+      </div>
+      <button type="button" class="sheet-close" id="sheetClose" aria-label="Закрыть лист">
+        <svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="sheetBody"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ===================== Данные: подписи ===================== */
+  const MODE_RU = { weightlifting: 'ТА', strongman: 'Стронг', hybrid: 'Гибрид' };
+  const LEVEL_RU = { beginner: 'Новичок', intermediate: 'Средний', advanced: 'Продвинутый', enhanced: 'На курсе' };
+  const PERIOD_RU = { base: 'База', build: 'Напор', peak: 'Пик', mixed: 'Смешанный' };
+  const EQUIP_RU = { barbell: 'Штанга', dumbbell: 'Гантели', log: 'Лог', yoke: 'Йок', farmers: 'Фермер', stone: 'Камни' };
+  const GOAL_RU = { strength: 'Сила', hypertrophy: 'Масса', peaking: 'Пик', technique: 'Техника', maintenance: 'Поддержание' };
+  const PHASE_RU = { base: 'База', build: 'Напор', peak: 'Пик', deload: 'Делод', test: 'Тест', taper: 'Тейпер', mixed: 'Смешанный' };
+  const EV_LEVEL_RU = { high: 'высокий', moderate: 'средний', low: 'низкий', very_low: 'очень низкий', expert: 'экспертное/правила', heuristic: 'эвристика' };
+  const SCREEN_TITLES = { start: 'Выбор пути', catalog: 'Каталог программ', builder: 'Генератор', plan: 'План и пояснения' };
+
+  const MODES = {
+    quick: { label: 'Быстрый', note: '3 шага: Старт → Сборка → План. Обязательный мини-скрин из 3 подтверждений (оборудование, травмы/ограничения, даты) — без них сборка недоступна. Остальные параметры — по умолчанию; «Показать все настройки» → Про.' },
+    normal: { label: 'Обычный', note: 'Полный мастер с подсказками и рекомендуемыми значениями. Про-параметры скрыты — включаются переключателем «Про».' },
+    pro: { label: 'Про', note: 'Все параметры: ПМ/e1RM, RIR/RPE, объём и волна, тейпер, тактика попыток, faithful/adapt, blockModel, ПЭД-совместимость, лаборатория, источники, экспорт тренеру.' }
+  };
+
+  const CYCLES_DISCLAIMER = 'Источник — из шапки файла цикла; если не указан — методика приложения/открытый шаблон; не индивидуальная программа и не гарантия результата; выбор — через ранжирование в конструкторе.';
+  const NOT_STATED_SOURCE = 'Источник не указан в карточке цикла — открытый шаблон/методика приложения';
+
+  /* ===================== Данные: 10 демо-циклов из 32 (метаданные из src/data/ss-cycles/) ===================== */
+  const CYCLES = [
+    {
+      id: 'ss-ta-general-8', title: 'ТА общая база — 8 недель (5 д/нед)', mode: 'weightlifting', weeks: 8, days: 5,
+      levels: ['beginner', 'intermediate', 'advanced'], period: 'base', equipment: ['barbell'], compat: ['back', 'knee', 'shoulder'],
+      description: 'Общая 8-недельная база ТА: 3-позиционные рывки/взятия + power-варианты, тяги 90-95%, присед 5x5 → 3x3. Классика рампой 65% → 82%. Нед.1: если легко — поднять последние сеты.',
+      howItWorks: 'Каждая неделя = 5 дней: рывок / взятие+толчок / сила (присед+тяги) / техника-памп (power) / классика+объём приседа. Прогрессия вшита в недели (CLASSIC/SQUAT рампы).',
+      conditions: ['Знать ПМ рывка/толчка/приседа', '5 д/нед', 'Тяги считаются от ПМ классики'],
+      phases: [
+        { from: 1, to: 4, key: 'base', title: 'База: объём 5x5, техника 3-позиционная' },
+        { from: 5, to: 7, key: 'build', title: 'Наращивание: 3-ки, классика 75-80%' },
+        { from: 8, to: 8, key: 'peak', title: 'Тяжёлая неделя: классика 82%, присед 87%' }
+      ],
+      deload: [], source: 'открытый интернет-цикл ТА (Catalyst-style general 8-week).', sourceNotStated: false
+    },
+    {
+      id: 'ss-ta-strength-8', title: 'ТА силовая база — 8 недель (4 д/нед)', mode: 'weightlifting', weeks: 8, days: 4,
+      levels: ['intermediate', 'advanced'], period: 'base', equipment: ['barbell'], compat: ['back', 'knee', 'shoulder'],
+      description: 'Силовой блок ТА: присед 5x5 → 3x3 (75→90%), тяга 5x5 (80→95%), жим 5x5 (70→85%). Классика — только power-варианты в поддержку. Делод нед.4.',
+      howItWorks: 'Каждая неделя = 4 дня: присед-сила / тяга-сила / жим-сила / классика-поддержка (power snatch/clean 70%). Объём 5x5 → 3x3, прогрессия вшита.',
+      conditions: ['Знать ПМ приседа/тяги/жима', '4 д/нед', 'База под классику'],
+      phases: [
+        { from: 1, to: 4, key: 'base', title: 'Объём 5x5, делод нед.4' },
+        { from: 5, to: 8, key: 'build', title: 'Сила 3x3-4x3, % растёт' }
+      ],
+      deload: [4], source: 'открытые силовые блоки ТА (strength base).', sourceNotStated: false
+    },
+    {
+      id: 'ss-ta-soviet-8', title: 'ТА советская база — 8 недель (6 д/нед)', mode: 'weightlifting', weeks: 8, days: 6,
+      levels: ['intermediate', 'advanced', 'enhanced'], period: 'base', equipment: ['barbell'], compat: ['knee', 'shoulder'],
+      description: 'Советская 8-недельная база: 6 дней, проценты от проектного максимума (классика 70% → 88%, присед 72% → 90%), тяги 100-110% от классики. 6 тренировочных дней + 1 отдых.',
+      howItWorks: 'Неделя = рывок / толчок / сила / техника-памп / классика-подход / присед-объём. Все % растут еженедельно и вшиты в таблицу; восстановление обязательно (сон/питание).',
+      conditions: ['Стаж от 1-2 лет', '6 д/нед', 'Знать проектный ПМ', 'Хорошее восстановление'],
+      phases: [
+        { from: 1, to: 3, key: 'base', title: 'Втягивание: 70-75%, объём 5-ки' },
+        { from: 4, to: 6, key: 'build', title: 'База: 77-82%' },
+        { from: 7, to: 8, key: 'peak', title: 'Подход: 85-88%, тяги 105%' }
+      ],
+      deload: [], source: 'открытый интернет-документ «Soviet 8-week weightlifting program».', sourceNotStated: false
+    },
+    {
+      id: 'ss-ta-technique-6', title: 'ТА техника (новичок) — 6 недель (4 д/нед)', mode: 'weightlifting', weeks: 6, days: 4,
+      levels: ['beginner'], period: 'base', equipment: ['barbell'], compat: ['back', 'knee', 'shoulder'],
+      description: 'Вводный блок: позиционные рывки/взятия с виса, комплексы, лёгкие % (50→70%), БЕЗ максимумов. Присед 60→75% 5x5. Цель — техника и база.',
+      howItWorks: 'Каждая неделя = 4 дня: рывок-техника / взятие-техника / сила (присед) / тяги. Классика только power-варианты до 70%, 3 повтора. Прогрессия вшита.',
+      conditions: ['Новичок в ТА', '4 д/нед', 'Без максимумов — техника'],
+      phases: [
+        { from: 1, to: 3, key: 'base', title: 'Постановка техники 50-58%' },
+        { from: 4, to: 6, key: 'build', title: 'Закрепление 62-70%, присед растёт' }
+      ],
+      deload: [], source: 'открытые вводные программы ТА (Catalyst/техника-блок).', sourceNotStated: false
+    },
+    {
+      id: 'ss-ta-peak-4', title: 'ТА пик — 4 недели (5 д/нед)', mode: 'weightlifting', weeks: 4, days: 5,
+      levels: ['intermediate', 'advanced', 'enhanced'], period: 'peak', equipment: ['barbell'], compat: ['knee'],
+      description: 'Подводка к помосту: классика 81% → 86% → тест 92/97/102% → разгрузка 72% на технике. Присед держится вторым номером (85-90%).',
+      howItWorks: 'Нед.1-2 синглы/дубли с ростом, нед.3 проходка до 102% (считать как старт: 3 попытки), нед.4 лёгкая техника 70-75%.',
+      conditions: ['База за плечами (8+ нед)', 'Знать ПМ рывка/толчка', '5 д/нед'],
+      phases: [
+        { from: 1, to: 2, key: 'build', title: 'Подвод: 81-86%' },
+        { from: 3, to: 3, key: 'test', title: 'Тест 92/97/102%' },
+        { from: 4, to: 4, key: 'deload', title: 'Разгрузка 72%' }
+      ],
+      deload: [4], source: '', sourceNotStated: true
+    },
+    {
+      id: 'ss-sm-beginner-8', title: 'Стронг новичок — 8 недель (3 д/нед)', mode: 'strongman', weeks: 8, days: 3,
+      levels: ['beginner'], period: 'base', equipment: ['barbell', 'log', 'farmers', 'stone'], compat: ['knee', 'shoulder'],
+      description: 'Вводный блок: база со штангой (присед/жим/тяга 3x5 → 5x5, 60→75%) + знакомство с ивентами (лог, фермер, камень — техника). Без максимумов. Делод нед.4.',
+      howItWorks: 'Каждая неделя = 3 дня: база со штангой / ивенты-техника / подсобка (фронт-присед, гантели, подтягивания). Объём 3x5 → 5x5, % лёгкие. Прогрессия вшита.',
+      conditions: ['Новичок в стронге', '3 д/нед', 'Спец-снаряды или фолбэк', 'Без максимумов'],
+      phases: [
+        { from: 1, to: 4, key: 'base', title: '3x5, техника снарядов, делод нед.4' },
+        { from: 5, to: 8, key: 'build', title: '5x5, % растёт до 75%' }
+      ],
+      deload: [4], source: 'открытые вводные программы стронгмена.', sourceNotStated: false
+    },
+    {
+      id: 'ss-sm-531-4', title: 'Стронг 5/3/1 — 4 недели (4 д/нед)', mode: 'strongman', weeks: 4, days: 4,
+      levels: ['beginner', 'intermediate', 'advanced'], period: 'build', equipment: ['barbell'], compat: ['back', 'knee'],
+      description: 'TM = 90% 1ПМ. Нед.1 3x5 (65/75/85), нед.2 3x3 (70/80/90), нед.3 5/3/1 (75/85/95, последний +AMRAP), нед.4 делод 40/50/60. Ивенты — 3xдистанция.',
+      howItWorks: 'Все % считаются от TM (90% ПМ) — tmFactor=0.9 вшит в адаптер. Последний сет нед.1-3 — AMRAP с запасом. После цикла: TM +2.5 верх / +5 низ, повтор.',
+      conditions: ['Знать 1ПМ (TM=90%)', '4 д/нед', 'Консервативный старт'],
+      phases: [
+        { from: 1, to: 1, key: 'base', title: '3x5' },
+        { from: 2, to: 2, key: 'build', title: '3x3' },
+        { from: 3, to: 3, key: 'peak', title: '5/3/1 + AMRAP' },
+        { from: 4, to: 4, key: 'deload', title: 'Делод 40-60%' }
+      ],
+      deload: [4], source: 'открытые материалы 5/3/1 for Strongman.', sourceNotStated: false
+    },
+    {
+      id: 'ss-sm-peak-8', title: 'Стронг пик к соревнованию — 8 недель (4 д/нед)', mode: 'strongman', weeks: 8, days: 4,
+      levels: ['intermediate', 'advanced'], period: 'peak', equipment: ['barbell', 'log', 'stone', 'farmers'], compat: ['knee'],
+      description: 'Пиковый блок: лог/становая/медли/камни 3→2→1, % 75→95%. Нед.7 — mock-соревнование (заявки opener/2-й/3-й), нед.8 — тейпер. Делод нед.4.',
+      howItWorks: 'Каждая неделя = 4 дня: лог / становая / медли+фермер / камни+автодедлифт. Объём падает к пику, % растут. Mock нед.7 симулирует соревнование, тейпер нед.8 по Winwood/cessation.',
+      conditions: ['Опытный стронгмен', '4 д/нед', 'Спец-снаряды или фолбэк', 'Соревновательный сезон'],
+      phases: [
+        { from: 1, to: 4, key: 'build', title: 'Наращивание 4x3, делод нед.4' },
+        { from: 5, to: 6, key: 'peak', title: 'Пик 3x2' },
+        { from: 7, to: 7, key: 'test', title: 'Mock-соревнование (симуляция)' },
+        { from: 8, to: 8, key: 'taper', title: 'Тейпер (Winwood/cessation)' }
+      ],
+      deload: [4], source: 'открытые пиковые блоки стронгмена (event peaking).', sourceNotStated: false
+    },
+    {
+      id: 'ss-hb-mix-8', title: 'Гибрид ТА+стронг — 8 недель (4 д/нед)', mode: 'hybrid', weeks: 8, days: 4,
+      levels: ['beginner', 'intermediate', 'advanced'], period: 'mixed', equipment: ['barbell', 'dumbbell'], compat: ['knee', 'shoulder'],
+      description: 'Микс без помоста: Пн рывок+присед, Вт лог+жим, Чт тяга+фронт, Сб фермер/мешок/камень. Классика 65% → 80%, сила 72% → 87%. Лог/камень опциональны — фолбэк с бейджем.',
+      howItWorks: 'Каждый день — свой столп (рывок/лог/тяга/ивенты), прогрессия вшита в недели рампами CLASSIC/STRONG. Режим плана остаётся hybrid.',
+      conditions: ['Гантели + штанга как минимум', 'Техника рывка базовая', '4 д/нед'],
+      phases: [
+        { from: 1, to: 4, key: 'base', title: 'База: объём 5-ки' },
+        { from: 5, to: 8, key: 'build', title: 'Напор: 4-ки, ивенты тяж' }
+      ],
+      deload: [], source: '', sourceNotStated: true
+    },
+    {
+      id: 'ss-hb-peak-6', title: 'Гибрид пик — 6 недель (4 д/нед)', mode: 'hybrid', weeks: 6, days: 4,
+      levels: ['intermediate', 'advanced'], period: 'peak', equipment: ['barbell', 'log', 'yoke', 'farmers', 'stone'], compat: ['shoulder'],
+      description: 'Гибридный пик: классика ТА 2x1-3x2 (78→90%) + лог/становая/ивенты на соревновательных весах. Нед.5 — mock (заявки 90/96/101%), нед.6 — тейпер.',
+      howItWorks: 'Каждая неделя = 4 дня: классика-заявки / лог / становая / ивенты. Объём падает, % растут; mock нед.5 симулирует старт, тейпер нед.6 по Winwood.',
+      conditions: ['Опытный гибрид', '4 д/нед', 'Спец-снаряды или фолбэк', 'Соревновательный сезон'],
+      phases: [
+        { from: 1, to: 3, key: 'build', title: 'Наращивание 3x2, 78-86%' },
+        { from: 4, to: 4, key: 'peak', title: 'Пик 2x1, 90%' },
+        { from: 5, to: 5, key: 'test', title: 'Mock-соревнование' },
+        { from: 6, to: 6, key: 'taper', title: 'Тейпер' }
+      ],
+      deload: [], source: 'открытые гибридные пиковые блоки.', sourceNotStated: false
+    }
+  ];
+
+  /* ===================== Данные: шаблон «ТА силовая база — 8 недель» (src/data/ss-cycles/ss-ta-strength-8.ts) ===================== */
+  const TA_SQ = [0.75, 0.78, 0.80, 0.78, 0.84, 0.86, 0.88, 0.90];
+  const TA_DL = [0.80, 0.83, 0.85, 0.82, 0.88, 0.90, 0.92, 0.95];
+  const TA_PR = [0.70, 0.72, 0.75, 0.72, 0.78, 0.80, 0.82, 0.85];
+  const TA_DELOAD = [4];
+
+  const EX_DISPLAY = {
+    back_squat: 'Присед со штангой',
+    front_squat: 'Фронтальный присед (объём)',
+    overhead_squat_v2: 'Присед оверхед',
+    deadlift: 'Становая тяга',
+    rdl: 'Румынская тяга',
+    row_bar: 'Тяга штанги в наклоне',
+    ohp: 'Жим стоя',
+    push_press: 'Жимовой швунг',
+    pin_press: 'Жим с пинов (локаут)',
+    power_snatch: 'Рывок в полуприсед (поддержка)',
+    power_clean: 'Взятие в полуприсед (поддержка)',
+    snatch_pull: 'Рывковая тяга (скорость)'
+  };
+
+  const GROUP_RU = { legs: 'ноги', back: 'спина', shoulders: 'плечи', chest: 'грудь' };
+  const PATTERN_RU = { squat: 'присед', hinge: 'наклон/тяга', horizontal_pull: 'горизонтальная тяга', vertical_push: 'вертикальный жим', horizontal_push: 'горизонтальный жим' };
+
+  const FAMILIES = {
+    squat: { label: 'Приседы', order: 'после классики или отдельным силовым днём', progression: 'волна недели от % ПМ: тяжёлый/средний/лёгкий дни', source: 'G. Everett (Catalyst Athletics, 2013); Zecchin 2023 (PMID 36728004)' },
+    deadlift: { label: 'Становая/RDL', order: 'после классики или приседа, до подсобки', progression: 'от % ПМ движения по неделям (волна объёма/интенсивности)', source: 'Общая силовая практика (СФП ТА); без выдуманных нормативов' },
+    pull: { label: 'Тяги классики', order: 'после классики или приседа, до подсобки', progression: 'рабочий коридор тяг 90–110% классики (Everett); от % ПМ тяги по неделям', source: 'G. Everett (Catalyst Athletics, 2013); Zecchin 2023 (PMID 36728004)' },
+    press: { label: 'Жимы и верх', order: 'после классики и приседа', progression: 'от % ПМ жима по неделям (волна); без выхода на отказ вне тейпера', source: 'G. Everett (Catalyst Athletics, 2013)' },
+    classic: { label: 'Классика', order: 'в начале сессии, пока техника и скорость свежие', progression: 'вес от % ПМ недели (волна); повышение по плану при чистой технике', source: 'G. Everett (Catalyst Athletics, 2013); IWF TCRR 2025' }
+  };
+
+  /* Тексты «что/зачем/ошибка» и meta (pattern/group) — из strength-sport-exercise-why.ts и strength-sport-pool.engine.ts */
+  const EX_WHY = {
+    back_squat: { group: 'legs', pattern: 'squat', family: 'squat', what: 'Базовый присед со штангой', why: 'Силовая база ног и корпуса; коррелирует с тоталом', mistakes: 'колени внутрь, отрыв пяток, потеря глубины' },
+    front_squat: { group: 'legs', pattern: 'squat', family: 'squat', what: 'Присед со штангой на груди', why: 'Сила позиции взятия на грудь и ног', mistakes: 'локти вниз, наклон корпуса вперёд' },
+    overhead_squat_v2: { group: 'legs', pattern: 'squat', family: 'squat', what: 'Присед со штангой над головой', why: 'Сила и подвижность оверхед-позиции — прямое перенесение на рывок', mistakes: 'прогиб в пояснице, локти вниз' },
+    deadlift: { group: 'back', pattern: 'hinge', family: 'deadlift', what: 'Становая тяга', why: 'Сила тяги и спины; вспомогательное для ТА', mistakes: 'круглая спина, гриф далеко от ног' },
+    rdl: { group: 'legs', pattern: 'hinge', family: 'deadlift', what: 'Румынская тяга', why: 'Задняя цепь и контроль таза', mistakes: 'круглая спина, сгибание колен' },
+    row_bar: { group: 'back', pattern: 'horizontal_pull', family: 'press', what: 'Тяга штанги в наклоне', why: 'Спина и тяговые мышцы', mistakes: 'рывок корпусом, тяга к груди' },
+    ohp: { group: 'shoulders', pattern: 'vertical_push', family: 'press', what: 'Жим стоя', why: 'Сила плеч и кора для толчка', mistakes: 'прогиб, потеря жёсткости корпуса' },
+    push_press: { group: 'shoulders', pattern: 'vertical_push', family: 'press', what: 'Жимовой швунг (ноги + жим)', why: 'Связка толчка, сила плеч', mistakes: 'нет импульса ног, прогиб в пояснице' },
+    pin_press: { group: 'chest', pattern: 'horizontal_push', family: 'press', what: 'Жим с пинов', why: 'Старт с груди без импульса, сила жима', mistakes: 'прогиб, потеря позиции' },
+    power_snatch: { group: 'legs', pattern: 'hinge', family: 'classic', what: 'Рывок без полного седа', why: 'Скорость и мощность, разгрузка глубины седа', mistakes: 'таз вперёд, потеря скорости под грифом' },
+    power_clean: { group: 'legs', pattern: 'hinge', family: 'classic', what: 'Взятие без полного седа', why: 'Скорость и мощность', mistakes: 'ловля на руки, таз вперёд' },
+    snatch_pull: { group: 'back', pattern: 'hinge', family: 'pull', what: 'Тяга рывковой классики до груди', why: 'Сила второй тяги и позы, 90–110% рывка', mistakes: 'высокий таз, отрыв от бедра, сгибание рук' }
+  };
+
+  /* Реестр доказательности — strength-sport-evidence.ts (тексты дословно) */
+  const TAGS = {
+    acwr: {
+      key: 'acwr', title: 'Внешняя нагрузка и ACWR', level: 'heuristic',
+      source: 'Правило приложения (эвристика); сводка нагрузки за 21 д: PMID 33276325 (наблюдательное, элита ТА)',
+      design: 'эвристика/наблюдательное', note: 'нет РКИ в ТА.'
+    },
+    hrv: {
+      key: 'hrv', title: 'HRV и готовность', level: 'low',
+      source: 'SR/MA HRV-guided: PMID 34639599; наблюдения: PMID 33383719 (n=12), PMID 21273908 (n=7)',
+      design: 'SR/MA (выносливость) + малые наблюдения', note: 'advisory, не автоправка веса.'
+    },
+    e1rm: {
+      key: 'e1rm', title: 'Оценка e1RM и следующий вес', level: 'heuristic',
+      source: 'Тренд дневника (эвристика приложения); PMID 41710435 (VBT-прогноз 1RM рывка: ошибка 2.6–4.1 кг, подростки n=14)',
+      design: 'эвристика/малое исследование', note: 'не персональный прогноз.'
+    },
+    taper: {
+      key: 'taper', title: 'Тейпер и подводка', level: 'low',
+      source: 'Опрос ТА (n=146): PMID 35976755; Winwood 2026 SR: PMID 42611173; кейс-серия: PMID 31373973',
+      design: 'опрос/SR/серия случаев (РКИ в ТА нет)', note: 'диапазоны практики, пик не гарантируется.'
+    },
+    opener: {
+      key: 'opener', title: 'Тактика попыток и opener', level: 'low',
+      source: 'IWF ЧМ 2011–2023: PMID 39543189; PL-аналогии: PMID 33095691, 33721983, 41160036',
+      design: 'описательное/ретроспективные (PL-аналогии)', note: 'ориентир, не персональный прогноз.'
+    },
+    vbt20: {
+      key: 'vbt20', title: 'VBT-порог 20%', level: 'low',
+      source: 'Pareja-Blanco 2017 (PMID 27038416); VL≤25%→1RM: 2022 SR/MA (PMID 35038063); низкий VL→прыжки/спринт: 36178597',
+      design: 'РКИ/SR-MA (resistance training, не соревновательная ТА)', note: 'порог 20% — эвристика приложения, не норма; не автоправка веса.'
+    }
+  };
+
+  /* ===================== Состояние ===================== */
+  const state = {
+    screen: 'start',
+    mode: 'normal',
+    filtersOpen: false,
+    picks: [],
+    catalog: { search: '', mode: 'all', level: 'all', period: 'all', weeks: 'all', days: 'all', equipment: 'all', limits: 'all' },
+    builder: {
+      sport: 'weightlifting', goal: 'strength', weeks: 8, days: 4, level: 'intermediate',
+      equipment: ['barbell'], startDate: '', mobility: [],
+      origin: null,
+      quickAcks: { equip: false, injuries: false, dates: false },
+      acwr: true, methodology: 'compound_first', dupMode: 'off', cluster: false, autoDeload: true,
+      wave10: false, waveByLift: false, taper: false, mock: false, attempts: 'balanced',
+      faithful: false, blockModel: 'default', pedUse: false, coachExport: true,
+      pm: { snatch: '', cj: '', squat: '', pull: '' }
+    },
+    plan: { week: 1, fromBuilder: false, origin: null, fromSaved: null, params: null },
+    savedOpen: false,
+    saved: [
+      { id: 'saved-1', name: 'Мой план: ТА · 8 нед (правки)', meta: 'Сохранён 18.12.2026 · 8 нед × 4 дн' },
+      { id: 'saved-2', name: 'Стронг 5/3/1 — копия', meta: 'Сохранён 10.12.2026 · 4 нед × 4 дн' }
+    ],
+    savedSeq: 2,
+    demoConfirmed: false,
+    building: false
+  };
+
+  /* ===================== Утилиты ===================== */
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const icon = (name, size) => '<svg class="icon" width="' + (size || 18) + '" height="' + (size || 18) + '" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
+  const pct = (v) => Math.round(v * 100) + '%';
+  const cycleById = (id) => CYCLES.find((c) => c.id === id) || null;
+
+  let liveTimer = null;
+  function announce(text) {
+    const el = $('#live');
+    el.textContent = '';
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => { el.textContent = text; }, 30);
+  }
+  let toastTimer = null;
+  function toast(text) {
+    const el = $('#toast');
+    el.innerHTML = icon('check', 16) + '<span>' + esc(text) + '</span>';
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+  }
+
+  function sourceShort(c) {
+    return c.sourceNotStated ? 'Источник не указан — открытый шаблон/методика приложения' : ('Источник: ' + c.source);
+  }
+  function phaseBarHtml(c) {
+    const segs = c.phases.map((ph) => {
+      const w = ph.to - ph.from + 1;
+      return '<span class="phase-seg" data-phase="' + ph.key + '" style="flex:' + w + ' 0 0" title="' + esc(PHASE_RU[ph.key] || ph.key) + ' · нед. ' + ph.from + '–' + ph.to + '"></span>';
+    }).join('');
+    const legend = c.phases.map((ph) => '<span><i data-phase="' + ph.key + '"></i>' + esc(PHASE_RU[ph.key] || ph.key) + ' ' + ph.from + '–' + ph.to + '</span>').join('')
+      + (c.deload.length ? '<span class="phase-extra">делод: нед. ' + c.deload.join(', ') + '</span>' : '');
+    const aria = 'Фазы: ' + c.phases.map((ph) => (PHASE_RU[ph.key] || ph.key) + ' ' + ph.from + '–' + ph.to).join('; ')
+      + (c.deload.length ? '; делод: недели ' + c.deload.join(', ') : '');
+    return '<div class="phase-bar" role="img" aria-label="' + esc(aria) + '">' + segs + '</div><div class="phase-legend">' + legend + '</div>';
+  }
+  function modeBadge(mode) {
+    return '<span class="mode-badge" data-mode="' + mode + '"><i class="dot"></i>' + esc(MODE_RU[mode]) + '</span>';
+  }
+  function levelChipsRu(levels) {
+    return levels.map((l) => LEVEL_RU[l] || l).join(' · ');
+  }
+  function equipRu(list) {
+    return list.map((e) => EQUIP_RU[e] || e).join(' · ');
+  }
+  function savedPlural(n) {
+    const mod10 = n % 10, mod100 = n % 100;
+    return n + ' ' + (mod10 === 1 && mod100 !== 11 ? 'сохранённый' : 'сохранённых');
+  }
+
+  /* ===================== Шаблон недель ТА силовой базы (реальные % из ss-ta-strength-8.ts) ===================== */
+  function buildWeek(w) {
+    const sq = TA_SQ[w - 1], dl = TA_DL[w - 1], pr = TA_PR[w - 1];
+    const deload = TA_DELOAD.indexOf(w) >= 0;
+    const reps = w <= 4 ? 5 : 3;
+    const sets = deload ? 2 : (w <= 4 ? 5 : 4);
+    const ex = (id, exSets, exReps, p) => ({ id: id, sets: exSets, reps: exReps, pct: Math.round(p * 100) });
+    return {
+      week: w, deload: deload, reps: reps, sets: sets, sq: Math.round(sq * 100), dl: Math.round(dl * 100), pr: Math.round(pr * 100),
+      phaseKey: w <= 4 ? 'base' : 'build',
+      days: [
+        { title: 'Силовая (тяж)', tag: 'тяж', exercises: [
+          ex('back_squat', sets, reps, sq),
+          ex('front_squat', deload ? 2 : 3, 5, Math.max(0.55, sq - 0.12)),
+          ex('overhead_squat_v2', 3, 3, Math.max(0.45, sq - 0.25))
+        ] },
+        { title: 'Тяга (тяж)', tag: 'тяж', exercises: [
+          ex('deadlift', sets, reps, dl),
+          ex('rdl', deload ? 2 : 3, 6, Math.max(0.55, dl - 0.20)),
+          ex('row_bar', 3, 8, Math.max(0.35, dl - 0.35))
+        ] },
+        { title: 'Жим (тяж)', tag: 'тяж', exercises: [
+          ex('ohp', sets, reps, pr),
+          ex('push_press', deload ? 2 : 4, 3, Math.max(0.60, pr + 0.05)),
+          ex('pin_press', 3, 6, 0.60)
+        ] },
+        { title: 'Классика (памп)', tag: 'памп', exercises: [
+          ex('power_snatch', deload ? 2 : 5, 2, 0.70),
+          ex('power_clean', deload ? 2 : 5, 2, 0.70),
+          ex('snatch_pull', 3, 3, Math.min(0.90, dl - 0.05))
+        ] }
+      ]
+    };
+  }
+
+  /* ===================== Диалог / лист ===================== */
+  const overlay = $('#overlay');
+  const sheet = $('#sheet');
+  const sheetTitle = $('#sheetTitle');
+  const sheetBody = $('#sheetBody');
+  const sheetLevel = $('#sheetLevel');
+  let lastFocus = null;
+  let sheetCtx = null;
+
+  function openSheet(opts) {
+    if (overlay.hidden) lastFocus = document.activeElement;
+    sheetTitle.textContent = opts.title;
+    if (opts.level) {
+      sheetLevel.textContent = opts.level;
+      sheetLevel.hidden = false;
+    } else {
+      sheetLevel.hidden = true;
+      sheetLevel.textContent = '';
+    }
+    sheetBody.innerHTML = opts.html || '';
+    overlay.hidden = false;
+    document.body.classList.add('no-scroll');
+    try { $('#app').inert = true; } catch (err) { /* noop */ }
+    sheetCtx = opts.ctx || null;
+    sheetBody.scrollTop = 0;
+    try { sheet.focus({ preventScroll: true }); } catch (err) { sheet.focus(); }
+  }
+  function closeSheet() {
+    if (overlay.hidden) return;
+    overlay.hidden = true;
+    document.body.classList.remove('no-scroll');
+    try { $('#app').inert = false; } catch (err) { /* noop */ }
+    sheetCtx = null;
+    if (lastFocus && lastFocus.isConnected && typeof lastFocus.focus === 'function') {
+      try { lastFocus.focus({ preventScroll: true }); } catch (err) { lastFocus.focus(); }
+    }
+  }
+  function sheetButtonsHtml(extra) {
+    return '<div class="sheet-actions">' + (extra || '') + '<button type="button" class="btn" data-sheet-action="close">Закрыть</button></div>';
+  }
+  function sectionHtml(k, v) {
+    return '<div class="sheet-section"><div class="k">' + esc(k) + '</div><div class="v">' + v + '</div></div>';
+  }
+  function evTagHtml(tag) {
+    return '<div class="ev-tag" data-level="' + tag.level + '">' + icon('book', 15) + '<span>уровень: <b>' + esc(EV_LEVEL_RU[tag.level]) + '</b> · ' + esc(tag.source) + ' · ' + esc(tag.design) + '</span></div>'
+      + (tag.note ? '<div class="small muted" style="margin-top:4px">' + esc(tag.note) + '</div>' : '');
+  }
+
+  /* ---------- «Почему?»: 5 уровней ---------- */
+  function openExerciseWhy(exId, week) {
+    const w = EX_WHY[exId];
+    const wk = buildWeek(Math.min(8, Math.max(1, week || state.plan.week || 1)));
+    let ex = null;
+    wk.days.forEach((d) => d.exercises.forEach((e) => { if (e.id === exId) ex = e; }));
+    const name = EX_DISPLAY[exId] || (w ? exId : exId);
+    if (!w || !ex) {
+      openSheet({
+        title: 'Почему: ' + name, level: 'Уровень: упражнение',
+        html: sectionHtml('Пояснение', 'Для упражнения нет записи «Почему» — источник не указан. Мы не придумываем текст.') + sheetButtonsHtml()
+      });
+      return;
+    }
+    const fam = FAMILIES[w.family];
+    const html = '<div class="sheet-grid">'
+      + sectionHtml('Цель', '<b>' + esc(w.what) + '.</b> ' + esc(w.why) + '.')
+      + sectionHtml('Паттерн / мышцы', 'Паттерн: ' + esc(PATTERN_RU[w.pattern] || w.pattern) + ' (' + esc(w.pattern) + ') · группа: ' + esc(GROUP_RU[w.group] || w.group) + ' (' + esc(w.group) + ') · семейство: ' + esc(fam.label) + '.')
+      + sectionHtml('Объём · интенсивность · RIR', 'Неделя ' + wk.week + (wk.deload ? ' (делод)' : '') + ': <b>' + ex.sets + '×' + ex.reps + ' · ' + ex.pct + '% ПМ</b> — из шаблона «ТА силовая база». RIR в шаблоне не задан — не подменяется нулём.')
+      + sectionHtml('Прогрессия', esc(fam.progression) + '. В шаблоне проценты идут волной по неделям; делод — нед. 4 (2 подхода).')
+      + sectionHtml('Отдых', 'В шаблоне цикла не указан — <b>нет данных</b>.')
+      + sectionHtml('Замены', 'Подбираются движком замен по оборудованию и ограничениям; в прототипе список не показан.')
+      + sectionHtml('Порядок в сессии', esc(fam.order) + '.')
+      + sectionHtml('Риски и ошибки', 'Типичная ошибка: ' + esc(w.mistakes) + '. При боли или красных флагах — safety-гейт и обращение к специалисту; это не медицинская рекомендация.')
+      + '</div>'
+      + sectionHtml('Источник и уровень доказательности', '<div>' + esc(fam.source) + '.</div><div class="small muted" style="margin-top:6px">Отдельный тег доказательности упражнению не присвоен: реестр <code>strength-sport-evidence.ts</code> покрывает пороги и рекомендации (VBT, ACWR, HRV, e1RM, тейпер, попытки).</div><div class="row" style="margin-top:8px"><button type="button" class="btn btn--small" data-why="source">' + icon('book', 16) + 'Реестр источников</button></div>');
+    openSheet({ title: 'Почему: ' + name, level: 'Уровень: упражнение · неделя ' + wk.week, html: html + sheetButtonsHtml(), ctx: { type: 'exercise', id: exId } });
+  }
+
+  function openDayWhy(dayIdx, week) {
+    const wk = buildWeek(Math.min(8, Math.max(1, week || state.plan.week || 1)));
+    const idx = Math.min(wk.days.length - 1, Math.max(0, dayIdx || 0));
+    const day = wk.days[idx];
+    let totalSets = 0;
+    const list = day.exercises.map((e) => {
+      totalSets += e.sets;
+      return '<li><b>' + esc(EX_DISPLAY[e.id] || e.id) + '</b> — ' + e.sets + '×' + e.reps + ' · ' + e.pct + '% ПМ</li>';
+    }).join('');
+    const html = sectionHtml('Роль дня', 'День «' + esc(day.title) + '» (' + esc(day.tag) + ') в шаблоне «ТА силовая база»: базовый лифт первым, затем объём и поддержка.')
+      + sectionHtml('Состав', '<ul class="plain-list">' + list + '</ul>')
+      + sectionHtml('Объём дня', 'Суммарно <b>' + totalSets + ' подходов</b>. Волна недели ' + wk.week + (wk.deload ? ' (делод)' : '') + ': ' + wk.sets + '×' + wk.reps + ' на базовых лифтах.')
+      + sectionHtml('Зачем такой порядок', 'Базовый лифт идёт первым, пока техника и скорость свежие; затем объём и поддержка — так устроены дни шаблона.')
+      + sectionHtml('Источник', 'Шаблон цикла «ТА силовая база — 8 недель (4 д/нед)»; источник: открытые силовые блоки ТА (strength base). «Почему» упражнений — из <code>strength-sport-exercise-why.ts</code>.');
+    openSheet({ title: 'Зачем день ' + (idx + 1) + ' · ' + day.title, level: 'Уровень: день · неделя ' + wk.week, html: html + sheetButtonsHtml(), ctx: { type: 'day', idx: idx } });
+  }
+
+  function openWeekWhy(week) {
+    const w = Math.min(8, Math.max(1, week || state.plan.week || 1));
+    const wk = buildWeek(w);
+    const phase = w <= 4 ? 'base' : 'build';
+    const phaseTitle = w <= 4 ? 'Объём 5x5, делод нед.4' : 'Сила 3x3-4x3, % растёт';
+    const html = sectionHtml('Цель фазы', 'Фаза «' + (phase === 'base' ? 'База' : 'Напор') + '» — ' + esc(phaseTitle) + '.')
+      + sectionHtml('Объём · интенсивность', 'Неделя ' + w + (wk.deload ? ' (делод)' : '') + ': база <b>' + wk.sets + '×' + wk.reps + '</b>; присед <b>' + wk.sq + '%</b> · тяга <b>' + wk.dl + '%</b> · жим <b>' + wk.pr + '%</b> ПМ.')
+      + sectionHtml('Что меняется', 'Нед. 1–4 — 5×5 (делод нед. 4: 2 подхода); нед. 5–8 — 4×3. Проценты идут волной: присед 75→90%, тяга 80→95%, жим 70→85% ПМ; делод — нед. 4.')
+      + sectionHtml('Делод / тейпер', wk.deload
+        ? 'Эта неделя — <b>делод</b>: 2 подхода на базовых лифтах, сниженные % (присед ' + wk.sq + '%, тяга ' + wk.dl + '%, жим ' + wk.pr + '% ПМ).'
+        : 'Делод в шаблоне — нед. 4. Тейпер в шаблоне не задан.')
+      + sectionHtml('Источник', 'Источник (из шапки файла цикла): открытые силовые блоки ТА (strength base). Фазы: оригинал шаблона (sourcePhaseSource: original).<div class="small muted" style="margin-top:6px">' + esc(CYCLES_DISCLAIMER) + '</div>');
+    openSheet({ title: 'Неделя ' + w + ' · ' + PHASE_RU[phase] + (wk.deload ? ' · делод' : ''), level: 'Уровень: неделя · мезоцикл', html: html + sheetButtonsHtml(), ctx: { type: 'week', week: w } });
+  }
+
+  function planOriginText() {
+    if (state.plan.fromSaved) {
+      return 'Мои планы: «' + state.plan.fromSaved.name + '» · недели показаны по демо-шаблону «ТА силовая база».';
+    }
+    if (state.plan.origin) {
+      const c = state.plan.origin;
+      const suffix = c.id !== 'ss-ta-strength-8' ? ' · недели показаны по демо-шаблону «ТА силовая база».' : '';
+      return 'Готовая программа: «' + c.title + '» · ' + (c.sourceNotStated ? NOT_STATED_SOURCE : 'источник: ' + c.source) + suffix;
+    }
+    if (state.plan.fromBuilder) {
+      const p = state.plan.params || state.builder;
+      return 'Собрано по данным: ' + MODE_RU[p.sport] + ' · ' + GOAL_RU[p.goal] + ' · ' + p.weeks + ' нед × ' + p.days + ' дн · уровень «' + LEVEL_RU[p.level] + '» · инвентарь: ' + (p.equipment.map((e) => EQUIP_RU[e]).join(', ') || 'не выбран') + '.';
+    }
+    return 'Готовая программа: «ТА силовая база — 8 недель (4 д/нед)» · источник: открытые силовые блоки ТА (strength base).';
+  }
+
+  function openPlanWhy() {
+    const html = sectionHtml('Происхождение', esc(planOriginText()))
+      + sectionHtml('Логика плана', 'Силовой блок ТА: присед 5×5 → 4×3 (75→90% ПМ), тяга 5×5 (80→95%), жим 5×5 (70→85%). Классика — только power-варианты в поддержку (70%). Делод — нед. 4.')
+      + sectionHtml('Как устроено', 'Каждая неделя = 4 дня: присед-сила / тяга-сила / жим-сила / классика-поддержка. Объём 5×5 → 4×3, прогрессия вшита в шаблон.')
+      + sectionHtml('Условия шаблона', '<ul class="plain-list"><li>Знать ПМ приседа/тяги/жима</li><li>4 д/нед</li><li>База под классику</li></ul>')
+      + sectionHtml('Что не учтено (демо)', 'ПМ не заданы — веса в % ПМ, план помечен как демо; дата старта не выбрана — тейпер не привязан; профиль ПЭД не заполнен — предупреждения по препаратам не показаны.')
+      + sectionHtml('Источник и доказательность', 'Источник: открытые силовые блоки ТА (strength base).<div class="small muted" style="margin-top:6px">' + esc(CYCLES_DISCLAIMER) + '</div>'
+        + '<div class="row" style="margin-top:8px"><span class="ev-tag" data-level="heuristic">' + icon('book', 15) + 'ACWR · эвристика</span><span class="ev-tag" data-level="heuristic">' + icon('book', 15) + 'e1RM · эвристика</span><span class="ev-tag" data-level="low">' + icon('book', 15) + 'тейпер · низкий</span></div>'
+        + '<div class="row" style="margin-top:8px"><button type="button" class="btn btn--small" data-why="source">' + icon('book', 16) + 'Открыть реестр источников</button></div>');
+    openSheet({ title: 'Почему такой план', level: 'Уровень: план', html: html + sheetButtonsHtml(), ctx: { type: 'plan' } });
+  }
+
+  function openSourceWhy() {
+    const keys = ['acwr', 'hrv', 'e1rm', 'taper', 'opener', 'vbt20'];
+    const list = keys.map((k) => {
+      const t = TAGS[k];
+      return '<div class="sheet-section"><div class="k">' + esc(t.title) + ' · ' + esc(EV_LEVEL_RU[t.level]) + '</div><div class="v">' + esc(t.source) + ' · ' + esc(t.design) + (t.note ? ' · ' + esc(t.note) : '') + '</div></div>';
+    }).join('');
+    const html = '<div class="notice">' + icon('book', 16) + '<span>Шкала уровней (<code>EVIDENCE_LEVEL_RU</code>): высокий · средний · низкий · очень низкий · экспертное/правила · эвристика. «Эвристика» — правило приложения, не медицинская норма и не автоправка веса.</span></div>'
+      + list
+      + '<p class="small muted">Полные тексты — в <code>src/engines/strength-sport/strength-sport-evidence.ts</code>; теги показываются там, где применимы, иначе — «тег не присвоен». В прототипе — демо-подмножество 6 из 9 тегов реестра (в приложении также WEIGHT_CUT, POSE, BAR_PATH).</p>';
+    openSheet({ title: 'Источники и уровень доказательности', level: 'Уровень: источник · доказательность', html: html + sheetButtonsHtml(), ctx: { type: 'source' } });
+  }
+
+  function openTagWhy(key) {
+    const t = TAGS[key];
+    if (!t) { openSourceWhy(); return; }
+    const html = sectionHtml('Источник и дизайн', evTagHtml(t))
+      + '<p class="small muted">Шкала: высокий / средний / низкий / очень низкий / экспертное-правила / эвристика. «Эвристика» — правило приложения, не медицинская норма и не автоправка веса.</p>'
+      + '<div class="row"><button type="button" class="btn btn--small" data-why="source">' + icon('book', 16) + 'Все источники</button></div>';
+    openSheet({ title: t.title, level: 'Источник · доказательность', html: html + sheetButtonsHtml(), ctx: { type: 'tag', key: key } });
+  }
+
+  function openPedSheet() {
+    const html = sectionHtml('Что учитывает планировщик', 'ПЭД-контекст не меняет объём (<code>mrvMult = 1.00</code>): специфических исследований по нагрузке у пользователей ААС нет. Профиль используется только для образовательных предупреждений, красных флагов и дисклеймера; дозы не назначаются и не рассчитываются.')
+      + sectionHtml('Что не делает', 'Не запрашивает дозировки; названия веществ из профиля показывает только для чтения (без полей ввода). Не даёт схем приёма и ПКТ-советов; это информация, а не медицинская рекомендация.')
+      + sectionHtml('Профиль ПЭД (демо)', 'Не заполнен — предупреждения не показаны; объём не меняется (<code>mrvMult = 1.00</code>). В приложении строка статуса появится на шаге «Качество» и в плане.')
+      + sectionHtml('Язык и тон', 'Без оценок и стигмы: «На курсе» — уровень нагрузки в методике, а не ярлык.')
+      + sectionHtml('Дисклеймер', 'Это информация для планирования тренировок, <b>а не медицинская рекомендация</b>. Решения о препаратах и здоровье — с врачом.')
+      + '<div class="sheet-actions"><button type="button" class="btn btn--primary" data-sheet-action="pharma">' + icon('arrow-right', 16) + 'Открыть раздел Фарма</button><button type="button" class="btn" data-sheet-action="close">Закрыть</button></div>';
+    openSheet({ title: 'ПЭД и безопасность', level: 'ПЭД · информация, не медицинская рекомендация', html: html, ctx: { type: 'ped' } });
+  }
+
+  function openSafetySheet() {
+    const html = sectionHtml('Красные флаги (скрининг)', '<b>Острая боль · Отёк · Онемение · Боль при щелчке в суставе.</b> Если отмечен хотя бы один — тренировку лучше остановить и обратиться к врачу или специалисту.')
+      + sectionHtml('Правила нагрузки', 'Боль оценивается 0–10 во время нагрузки и на следующее утро; правила нагрузки и ступени возврата — из движка <code>safety-advisory</code> (Silbernagel pain-monitoring и др.). Это скрининг и правило нагрузки, <b>не диагноз и не лечение</b>.')
+      + sectionHtml('Статус (демо)', 'Красные флаги не отмечены · проверка не проводилась. Отсутствие отметок не означает «всё хорошо».')
+      + sectionHtml('Если флаг отмечен', 'План не заменяет консультацию: остановитесь, обратитесь к врачу/специалисту; в приложении появится блок возврата к нагрузке и safety-гейт.')
+      + '<p class="small muted">В приложении здесь — карточка <code>StrengthPainAdvisoryCard</code> с полями 0–10, флагами, критериями возврата и переходом к специалисту.</p>';
+    openSheet({ title: 'Боль и красные флаги', level: 'Безопасность · скрининг, не диагноз', html: html + sheetButtonsHtml(), ctx: { type: 'safety' } });
+  }
+
+  function openRunnerMock() {
+    const wk = buildWeek(state.plan.week);
+    const day = wk.days[0];
+    const exList = day.exercises.map((e) => '<li><b>' + esc(EX_DISPLAY[e.id] || e.id) + '</b> — ' + e.sets + '×' + e.reps + ' · ' + e.pct + '% ПМ</li>').join('');
+    const html = sectionHtml('Контекст', 'Неделя ' + wk.week + ' · День 1 · ' + esc(day.title) + ' · ' + MODE_RU.weightlifting + '. В приложении откроется <code>StrengthSessionRunner</code>.')
+      + sectionHtml('Следующий подход', '<ul class="plain-list">' + exList + '</ul>')
+      + sectionHtml('Следующий вес', 'Ориентир по истории; оценка e1RM по Эпли — эвристика, не персональный прогноз.' + '<div style="margin-top:6px">' + evTagHtml(TAGS.e1rm) + '</div>')
+      + sectionHtml('Отдых', 'Таймер отдыха — по методике/плану; в шаблоне цикла время отдыха не задано — <b>нет данных</b>.')
+      + sectionHtml('Пропуски', 'Промах (подход не выполнен) ≠ пропуск (осознанно пропущено) ≠ нет отметки. Неотмеченные сеты попадают в список «Неотмеченные плановые сеты» и в отчёт.')
+      + sectionHtml('Почему упражнение?', 'Чип «Почему?» у каждого упражнения открывает тот же лист с источниками; во время подхода ничего не всплывает автоматически.');
+    openSheet({ title: 'Раннер сессии — макет (демо)', level: 'Раннер · StrengthSessionRunner', html: html + sheetButtonsHtml(), ctx: { type: 'runner' } });
+  }
+
+  /* ---------- Каталог: превью/сравнение ---------- */
+  function openPreview(id) {
+    const c = cycleById(id);
+    if (!c) return;
+    const picked = state.picks.indexOf(c.id) >= 0;
+    const dis = !picked && state.picks.length >= 2;
+    const phases = c.phases.map((ph) => '<li><b>' + esc(PHASE_RU[ph.key] || ph.key) + ' (нед. ' + ph.from + '–' + ph.to + '):</b> ' + esc(ph.title) + '</li>').join('');
+    const html = '<div class="row">' + modeBadge(c.mode) + '<span class="badge">' + esc(PERIOD_RU[c.period]) + '</span><span class="badge">' + c.weeks + ' нед · ' + c.days + ' дн/нед</span><span class="badge">' + esc(levelChipsRu(c.levels)) + '</span></div>'
+      + '<p style="font-size:14px;line-height:1.5">' + esc(c.description) + '</p>'
+      + sectionHtml('Как устроено', esc(c.howItWorks))
+      + sectionHtml('Условия', '<ul class="plain-list">' + c.conditions.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>')
+      + sectionHtml('Фазы', phaseBarHtml(c) + '<ul class="plain-list" style="margin-top:8px">' + phases + '</ul>' + (c.deload.length ? '<div class="small" style="color:var(--ss-warn);margin-top:6px">Делод-недели: ' + c.deload.join(', ') + '</div>' : ''))
+      + sectionHtml('Уровень и оборудование', esc(levelChipsRu(c.levels)) + ' · ' + esc(equipRu(c.equipment)))
+      + sectionHtml('Происхождение и источник', '<div>' + esc(c.sourceNotStated ? NOT_STATED_SOURCE : 'Источник (из шапки файла цикла): ' + c.source) + '</div><div class="small muted" style="margin-top:6px">' + esc(CYCLES_DISCLAIMER) + '</div>')
+      + '<div class="sheet-actions">'
+      + '<button type="button" class="btn btn--primary" data-sheet-action="adapt" data-id="' + c.id + '">' + icon('sliders', 16) + 'Адаптировать под себя</button>'
+      + '<button type="button" class="chip" data-sheet-action="toggle-pick" data-id="' + c.id + '" aria-pressed="' + picked + '"' + (dis ? ' disabled title="Можно сравнить только 2 программы"' : '') + '>' + icon('scale', 15) + ' ' + (picked ? 'В сравнении' : 'Сравнить') + '</button>'
+      + '<button type="button" class="btn" data-sheet-action="close">Закрыть</button>'
+      + '</div>';
+    openSheet({ title: c.title, level: 'Каталог · превью программы', html: html, ctx: { type: 'preview', id: c.id } });
+  }
+
+  function openCompare() {
+    const a = cycleById(state.picks[0]);
+    const b = cycleById(state.picks[1]);
+    if (!a || !b) return;
+    const phasesText = (c) => c.phases.map((ph) => (PHASE_RU[ph.key] || ph.key) + ' ' + ph.from + '–' + ph.to).join('; ');
+    const deloadText = (c) => c.deload.length ? 'делод: нед. ' + c.deload.join(', ') : '—';
+    const srcText = (c) => c.sourceNotStated ? 'не указан (открытый шаблон/методика приложения)' : c.source;
+    const rows = [
+      ['Вид', (c) => MODE_RU[c.mode]],
+      ['Недель', (c) => c.weeks + ' нед'],
+      ['Дней в неделю', (c) => c.days + ' дн/нед'],
+      ['Период', (c) => PERIOD_RU[c.period]],
+      ['Уровни', (c) => levelChipsRu(c.levels)],
+      ['Оборудование', (c) => equipRu(c.equipment)],
+      ['Фазы', phasesText],
+      ['Делод / тест / тейпер', deloadText],
+      ['Источник', srcText]
+    ];
+    let table = '<div class="table-scroll"><table class="compare-table"><thead><tr><th scope="col">Параметр</th><th scope="col">' + esc(a.title) + '</th><th scope="col">' + esc(b.title) + '</th></tr></thead><tbody>';
+    rows.forEach((r) => {
+      table += '<tr><th scope="row">' + esc(r[0]) + '</th><td>' + esc(r[1](a)) + '</td><td>' + esc(r[1](b)) + '</td></tr>';
+    });
+    table += '</tbody></table></div>';
+    const html = table
+      + '<p class="small muted">Сравнение фактов из метаданных циклов — не рекомендация и не гарантия результата.</p>'
+      + '<div class="sheet-actions"><button type="button" class="btn btn--primary" data-sheet-action="adapt" data-id="' + a.id + '">Адаптировать: ' + esc(MODE_RU[a.mode]) + ' ' + a.weeks + ' нед</button><button type="button" class="btn" data-sheet-action="adapt" data-id="' + b.id + '">Адаптировать: ' + esc(MODE_RU[b.mode]) + ' ' + b.weeks + ' нед</button><button type="button" class="btn" data-sheet-action="close">Закрыть</button></div>';
+    openSheet({ title: 'Сравнение 2 программ', level: 'Каталог · сравнение фактов', html: html, ctx: { type: 'compare' } });
+  }
+
+  /* ===================== Каталог: рендер и фильтры ===================== */
+  const FILTERS = [
+    { key: 'mode', label: 'Вид спорта', options: [['all', 'Все'], ['weightlifting', 'ТА'], ['strongman', 'Стронг'], ['hybrid', 'Гибрид']] },
+    { key: 'level', label: 'Уровень', options: [['all', 'Все'], ['beginner', 'Новичок'], ['intermediate', 'Средний'], ['advanced', 'Продвинутый'], ['enhanced', 'На курсе']] },
+    { key: 'period', label: 'Период', options: [['all', 'Все'], ['base', 'База'], ['build', 'Напор'], ['peak', 'Пик'], ['mixed', 'Смешанный']] },
+    { key: 'weeks', label: 'Недель', options: [['all', 'Все'], ['4', '≤4'], ['6', '≤6'], ['8', '≤8'], ['12', '≤12']] },
+    { key: 'days', label: 'Дней в неделю', options: [['all', 'Все'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6']] },
+    { key: 'equipment', label: 'Оборудование', options: [['all', 'Все'], ['barbell', 'Штанга'], ['dumbbell', 'Гантели'], ['log', 'Лог'], ['yoke', 'Йок'], ['farmers', 'Фермер'], ['stone', 'Камни']] },
+    { key: 'limits', label: 'Ограничения (демо-флаги)', options: [['all', 'Все'], ['back', 'Спина'], ['knee', 'Колено'], ['shoulder', 'Плечо']] }
+  ];
+
+  function renderFilterGroups() {
+    $('#filterGroups').innerHTML = FILTERS.map((g) =>
+      '<div class="filter-group"><span class="filter-label" id="flt-' + g.key + '">' + esc(g.label) + '</span>'
+      + '<div class="chips" role="group" aria-labelledby="flt-' + g.key + '">'
+      + g.options.map((o) => '<button type="button" class="chip" data-filter-group="' + g.key + '" data-value="' + o[0] + '" aria-pressed="false">' + esc(o[1]) + '</button>').join('')
+      + '</div></div>'
+    ).join('');
+  }
+
+  function activeFilterCount() {
+    return FILTERS.filter((g) => state.catalog[g.key] !== 'all').length + (state.catalog.search.trim() ? 1 : 0);
+  }
+
+  function matchesCatalog(c, f) {
+    const q = f.search.trim().toLowerCase().replace(/ё/g, 'е');
+    if (q) {
+      const hay = [c.title, c.description, c.source || '', c.howItWorks, c.conditions.join(' '), MODE_RU[c.mode], PERIOD_RU[c.period],
+        c.levels.map((l) => LEVEL_RU[l]).join(' '), c.equipment.map((e) => EQUIP_RU[e]).join(' ')].join(' ').toLowerCase().replace(/ё/g, 'е');
+      if (hay.indexOf(q) < 0) return false;
+    }
+    if (f.mode !== 'all' && c.mode !== f.mode) return false;
+    if (f.level !== 'all' && c.levels.indexOf(f.level) < 0) return false;
+    if (f.period !== 'all' && c.period !== f.period) return false;
+    if (f.weeks !== 'all' && c.weeks > Number(f.weeks)) return false;
+    if (f.days !== 'all' && c.days !== Number(f.days)) return false;
+    if (f.equipment !== 'all' && c.equipment.indexOf(f.equipment) < 0) return false;
+    if (f.limits !== 'all' && c.compat.indexOf(f.limits) < 0) return false;
+    return true;
+  }
+
+  function cycleCardHtml(c) {
+    const picked = state.picks.indexOf(c.id) >= 0;
+    const dis = !picked && state.picks.length >= 2;
+    return '<article class="cycle-card" data-card-id="' + c.id + '" aria-labelledby="ct-' + c.id + '">'
+      + '<div class="row row--between">' + modeBadge(c.mode) + '<span class="badge">' + esc(PERIOD_RU[c.period]) + '</span></div>'
+      + '<h3 id="ct-' + c.id + '">' + esc(c.title) + '</h3>'
+      + '<p class="cycle-desc">' + esc(c.description) + '</p>'
+      + '<div class="meta-row"><span>' + c.weeks + ' нед</span><span>' + c.days + ' дн/нед</span><span>' + esc(levelChipsRu(c.levels)) + '</span></div>'
+      + phaseBarHtml(c)
+      + '<div class="meta-row"><span>' + icon('barbell', 15) + ' ' + esc(equipRu(c.equipment)) + '</span></div>'
+      + '<div class="source-line' + (c.sourceNotStated ? ' source-line--muted' : '') + '">' + icon('book', 16) + '<span>' + esc(sourceShort(c)) + '</span></div>'
+      + '<div class="card-actions">'
+      + '<button type="button" class="btn btn--small" data-action="preview" data-id="' + c.id + '" aria-label="Подробнее: ' + esc(c.title) + '">' + icon('book', 15) + 'Подробнее</button>'
+      + '<button type="button" class="chip" data-action="pick" data-id="' + c.id + '" aria-pressed="' + picked + '" aria-label="' + (picked ? 'Убрать из сравнения: ' : 'Сравнить: ') + esc(c.title) + '"' + (dis ? ' disabled title="Можно сравнить только 2 программы"' : '') + '>' + icon('scale', 15) + (picked ? 'В сравнении' : 'Сравнить') + '</button>'
+      + '<button type="button" class="btn btn--primary btn--small" data-action="adapt" data-id="' + c.id + '" aria-label="Адаптировать под себя: ' + esc(c.title) + '">' + icon('sliders', 15) + 'Адаптировать под себя</button>'
+      + '</div></article>';
+  }
+
+  function syncCatalogControls(filteredCount) {
+    const f = state.catalog;
+    $$('[data-filter-group]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(f[btn.dataset.filterGroup] === btn.dataset.value));
+    });
+    const search = $('#catSearch');
+    if (search.value !== f.search) search.value = f.search;
+    $('#catSearchClear').hidden = !f.search;
+    const active = activeFilterCount();
+    $('#resetFilters').disabled = active === 0;
+    $('#filterActiveCount').textContent = active ? (active + ' активн' + (active === 1 ? 'ый' : 'ых')) : '0 активных';
+    const toggleLabel = 'Фильтры' + (FILTERS.filter((g) => f[g.key] !== 'all').length ? ' · ' + FILTERS.filter((g) => f[g.key] !== 'all').length : '');
+    $('#filtersToggleLabel').textContent = toggleLabel;
+    $('#filtersToggle').setAttribute('aria-expanded', String(state.filtersOpen));
+    $('#filters').dataset.open = state.filtersOpen ? 'true' : 'false';
+    $('#catalogCount').textContent = 'Найдено ' + filteredCount + ' из ' + CYCLES.length;
+    const parts = [];
+    FILTERS.forEach((g) => {
+      if (f[g.key] !== 'all') {
+        const opt = g.options.find((o) => o[0] === f[g.key]);
+        parts.push('<span class="badge">' + esc(g.label) + ': ' + esc(opt ? opt[1] : f[g.key]) + '</span>');
+      }
+    });
+    if (f.search.trim()) parts.push('<span class="badge">Поиск: «' + esc(f.search.trim()) + '»</span>');
+    if (!parts.length) parts.push('<span class="small muted">Фильтры не выбраны — показаны все 10 демо-записей.</span>');
+    $('#activeFilters').innerHTML = parts.join('');
+  }
+
+  function updateCompareBar() {
+    const n = state.picks.length;
+    const bar = $('#compareBar');
+    bar.hidden = n === 0 || state.screen !== 'catalog';
+    $('#compareText').textContent = n === 0 ? '' : (n === 1 ? 'Выбрано 1 из 2 · выберите ещё одну' : 'Выбрано 2 из 2 · можно сравнивать');
+    $('#compareOpen').disabled = n !== 2;
+    $('#compareOpen').setAttribute('aria-label', n === 2 ? 'Сравнить 2 программы' : 'Сравнить 2 программы — выберите ещё одну');
+  }
+
+  function renderCatalog() {
+    const list = CYCLES.filter((c) => matchesCatalog(c, state.catalog));
+    syncCatalogControls(list.length);
+    $('#catalogList').innerHTML = list.map(cycleCardHtml).join('');
+    $('#catalogList').hidden = list.length === 0;
+    $('#catalogEmpty').hidden = list.length > 0;
+    updateCompareBar();
+  }
+
+  function resetCatalog() {
+    state.catalog = { search: '', mode: 'all', level: 'all', period: 'all', weeks: 'all', days: 'all', equipment: 'all', limits: 'all' };
+    renderCatalog();
+    announce('Фильтры каталога сброшены. Найдено ' + CYCLES.length + ' из ' + CYCLES.length + '.');
+  }
+
+  function togglePick(id) {
+    const idx = state.picks.indexOf(id);
+    if (idx >= 0) state.picks.splice(idx, 1);
+    else if (state.picks.length < 2) state.picks.push(id);
+    syncPickButtons();
+    updateCompareBar();
+    const c = cycleById(id);
+    announce(idx >= 0 ? ('Убрано из сравнения: ' + (c ? c.title : id)) : ('В сравнении ' + state.picks.length + ' из 2: ' + (c ? c.title : id)));
+  }
+  function syncPickButtons() {
+    $$('#catalogList [data-action="pick"]').forEach((btn) => {
+      const id = btn.dataset.id;
+      const c = cycleById(id);
+      const picked = state.picks.indexOf(id) >= 0;
+      const dis = !picked && state.picks.length >= 2;
+      btn.setAttribute('aria-pressed', String(picked));
+      btn.disabled = dis;
+      if (dis) btn.title = 'Можно сравнить только 2 программы'; else btn.removeAttribute('title');
+      btn.setAttribute('aria-label', (picked ? 'Убрать из сравнения: ' : 'Сравнить: ') + (c ? c.title : id));
+      btn.innerHTML = icon('scale', 15) + (picked ? 'В сравнении' : 'Сравнить');
+    });
+  }
+
+  function adaptCycle(id) {
+    const c = cycleById(id);
+    if (!c) return;
+    closeSheet();
+    const b = state.builder;
+    b.origin = c;
+    b.sport = c.mode;
+    b.weeks = c.weeks;
+    b.days = c.days;
+    b.equipment = c.equipment.slice();
+    if (c.levels.length === 1) b.level = c.levels[0];
+    setScreen('builder');
+    renderBuilder();
+    toast('Основа: «' + c.title + '» — проверьте параметры');
+    announce('Генератор открыт. Основа: ' + c.title + '. Проверьте параметры и уровень.');
+  }
+
+  /* ===================== Черновик / сохранённые планы / старт ===================== */
+  function renderSaved() {
+    $('#savedCount').textContent = savedPlural(state.saved.length);
+    $('#savedToggle').setAttribute('aria-expanded', String(state.savedOpen));
+    $('#savedToggle').textContent = state.savedOpen ? 'Скрыть мои планы' : 'Показать мои планы';
+    $('#savedPanel').hidden = !state.savedOpen;
+    if (!state.saved.length) {
+      $('#savedPanel').innerHTML = '<p class="small muted">Сохранённых планов пока нет — соберите план и нажмите «Сохранить в „Мои планы“».</p>';
+      return;
+    }
+    $('#savedPanel').innerHTML = state.saved.map((s) =>
+      '<div class="saved-item"><div style="min-width:0"><b>' + esc(s.name) + '</b><div class="small muted">' + esc(s.meta) + '</div></div>'
+      + '<button type="button" class="btn btn--small" data-action="saved-open" data-id="' + s.id + '" aria-label="Открыть мой план: ' + esc(s.name) + '">Открыть</button></div>'
+    ).join('');
+  }
+  function savePlanToSaved() {
+    state.savedSeq += 1;
+    state.saved.push({ id: 'saved-' + state.savedSeq, name: 'Мой план: ТА · 8 нед (копия ' + state.savedSeq + ')', meta: 'Сохранён сегодня · 8 нед × 4 дн' });
+    renderSaved();
+    toast('План сохранён в «Мои планы» (демо)');
+    announce('План сохранён в «Мои планы».');
+  }
+  function openSavedPlan(id) {
+    const s = state.saved.find((x) => x.id === id);
+    if (!s) return;
+    state.plan.fromSaved = s;
+    state.plan.fromBuilder = false;
+    state.plan.origin = null;
+    state.plan.params = null;
+    state.plan.week = 1;
+    renderPlan();
+    setScreen('plan');
+    toast('Открыт план из «Мои планы»: ' + s.name);
+  }
+
+  /* ===================== Генератор: поля и рендер ===================== */
+  const SPORTS = [['weightlifting', 'ТА'], ['strongman', 'Стронг'], ['hybrid', 'Гибрид']];
+  const GOALS = [['strength', 'Сила'], ['hypertrophy', 'Масса'], ['peaking', 'Пик'], ['technique', 'Техника'], ['maintenance', 'Поддержание']];
+  const LEVELS = [['beginner', 'Новичок'], ['intermediate', 'Средний'], ['advanced', 'Продвинутый'], ['enhanced', 'На курсе']];
+  const WEEKS = [[4, '4'], [6, '6'], [8, '8'], [12, '12']];
+  const DAYS = [[3, '3'], [4, '4'], [5, '5'], [6, '6']];
+  const EQUIP = [['barbell', 'Штанга'], ['dumbbell', 'Гантели'], ['log', 'Лог'], ['yoke', 'Йок'], ['farmers', 'Фермер'], ['stone', 'Камни']];
+  const MOBILITY = [['shoulder', 'Плечо'], ['hip', 'Бедро'], ['knee', 'Колено'], ['ankle', 'Голеностоп'], ['wrist', 'Кисть'], ['lower_back', 'Поясница']];
+  const METHODS = [['compound_first', 'База первой'], ['pre_exhaust', 'Предварительное утомление'], ['post_exhaust', 'Пост-утомление']];
+  const DUPS = [['off', 'Выкл'], ['heavy_light', 'Тяж-лёгк'], ['wave', 'Волна']];
+  const ATTEMPTS = [['conservative', 'Консервативная'], ['balanced', 'Сбалансированная'], ['aggressive', 'Агрессивная']];
+  const BLOCK_MODELS = [['default', 'По умолчанию'], ['wave', 'Волна (wave)'], ['toro4', 'Toro 4 (toro4)']];
+
+  const chipSingle = (group, value, label) => '<button type="button" class="chip" data-builder-single="' + group + '" data-value="' + value + '" aria-pressed="false">' + esc(label) + '</button>';
+  const chipMulti = (group, value, label) => '<button type="button" class="chip" data-builder-multi="' + group + '" data-value="' + value + '" aria-pressed="false">' + esc(label) + '</button>';
+  const chipToggle = (key, label) => '<button type="button" class="chip" data-toggle="' + key + '" aria-pressed="false">' + esc(label) + '</button>';
+  const chipsFrom = (fn, list) => list.map((x) => fn(x[0], x[2] !== undefined ? x[2] : x[0], x[1])).join('');
+
+  function renderBuilderFields() {
+    /* Core */
+    $('#bCoreFields').innerHTML =
+      '<div class="field"><span class="field-label" id="lbl-sport">Вид спорта</span><div class="chips" role="group" aria-labelledby="lbl-sport">' + SPORTS.map((x) => chipSingle('sport', x[0], x[1])).join('') + '</div></div>'
+      + '<div class="field"><span class="field-label" id="lbl-goal">Цель</span><div class="chips" role="group" aria-labelledby="lbl-goal">' + GOALS.map((x) => chipSingle('goal', x[0], x[1])).join('') + '</div></div>'
+      + '<div class="field"><span class="field-label" id="lbl-weeks">Недели</span><div class="chips" role="group" aria-labelledby="lbl-weeks">' + WEEKS.map((x) => chipSingle('weeks', x[0], x[1])).join('') + '</div></div>'
+      + '<div class="field"><span class="field-label" id="lbl-days">Дней в неделю</span><div class="chips" role="group" aria-labelledby="lbl-days">' + DAYS.map((x) => chipSingle('days', x[0], x[1])).join('') + '</div></div>'
+      + '<div class="field"><label class="field-label" for="bStart">Дата старта</label><input class="input input--plain" type="date" id="bStart" aria-describedby="bStartHint"><div class="field-hint" id="bStartHint">Пусто — «не выбрана»; тейпер не привязан к дате старта.</div></div>'
+      + '<div class="field"><span class="field-label" id="lbl-level">Уровень</span><div class="chips" role="group" aria-labelledby="lbl-level">' + LEVELS.map((x) => chipSingle('level', x[0], x[1])).join('') + '</div>'
+      + '<div class="field-hint">«На курсе» — уровень нагрузки в методике; ПЭД-адаптация не меняет объём по препаратам, дозы не назначаются (только предупреждения/дисклеймер). <button type="button" class="why-chip" data-why="ped" aria-haspopup="dialog">' + icon('info', 15) + 'Почему?</button></div></div>'
+      + '<div class="field form-grid--wide"><span class="field-label" id="lbl-equip">Инвентарь</span><div class="chips" role="group" aria-labelledby="lbl-equip">' + EQUIP.map((x) => chipMulti('equipment', x[0], x[1])).join('') + '</div></div>';
+
+    /* Advanced */
+    $('#bAdvFields').innerHTML =
+      '<h3 class="subhead">Спортсмен и ограничения</h3>'
+      + '<div class="field"><span class="field-label" id="lbl-mob">Зоны ограничений (подвижность / травмы)</span><div class="chips" role="group" aria-labelledby="lbl-mob">' + MOBILITY.map((x) => chipMulti('mobility', x[0], x[1])).join('') + '</div>'
+      + '<div class="field-hint">Отмечайте зоны, ограничивающие амплитуду; план учтёт при подборе упражнений и замен. Это не диагноз. <button type="button" class="why-chip" data-why="safety" aria-haspopup="dialog">' + icon('info', 15) + 'Почему?</button></div></div>'
+      + '<h3 class="subhead">Вне зала</h3>'
+      + '<div class="chips" role="group" aria-label="Внешняя нагрузка">' + chipToggle('acwr', 'Учитывать внешнюю нагрузку (ACWR — эвристика)') + '</div>'
+      + '<div class="field-hint" style="margin-top:6px">ACWR — правило приложения (эвристика), не норма и не автоправка веса. <button type="button" class="why-chip" data-why="tag" data-tag="acwr" aria-haspopup="dialog">' + icon('info', 15) + 'Почему?</button></div>'
+      + '<h3 class="subhead">Сплит и методология</h3>'
+      + '<div class="form-grid">'
+      + '<div class="field"><span class="field-label" id="lbl-method">Порядок упражнений</span><div class="chips" role="group" aria-labelledby="lbl-method">' + METHODS.map((x) => chipSingle('methodology', x[0], x[1])).join('') + '</div></div>'
+      + '<div class="field"><span class="field-label" id="lbl-dup">DUP (тяж/лёгк/волна)</span><div class="chips" role="group" aria-labelledby="lbl-dup">' + DUPS.map((x) => chipSingle('dupMode', x[0], x[1])).join('') + '</div></div>'
+      + '</div>'
+      + '<div class="row" style="margin-top:10px">' + chipToggle('cluster', 'Кластеры') + chipToggle('autoDeload', 'Авто-делод') + '</div>'
+      + '<div class="field-hint" style="margin-top:6px">Параметры методики приложения из шаблонов старта: влияют на распределение объёма и восстановление; не персональная рекомендация.</div>';
+
+    /* Pro */
+    const pmInput = (key, label) => '<div class="field"><label class="field-label" for="pm-' + key + '">' + label + '</label><input class="input input--plain pm-input" id="pm-' + key + '" data-pm="' + key + '" type="number" inputmode="decimal" min="0" step="0.5" placeholder="нет данных" aria-label="ПМ: ' + label.toLowerCase() + ', кг"></div>';
+    $('#bProFields').innerHTML =
+      '<h3 class="subhead">ПМ / e1RM</h3>'
+      + '<div class="form-grid">' + pmInput('snatch', 'Рывок, кг') + pmInput('cj', 'Толчок, кг') + pmInput('squat', 'Присед, кг') + pmInput('pull', 'Тяга, кг') + '</div>'
+      + '<div class="field-hint" style="margin-top:6px">ПМ не заданы → план на демо-весах до подтверждения. e1RM — оценка Эпли, ориентир (эвристика, не персональный прогноз). <button type="button" class="why-chip" data-why="tag" data-tag="e1rm" aria-haspopup="dialog">' + icon('info', 15) + 'Почему?</button></div>'
+      + '<h3 class="subhead">RIR / RPE, объём и волна</h3>'
+      + '<div class="row">' + chipToggle('wave10', 'Волна объёма ±10%') + chipToggle('waveByLift', 'Волна по лифтам') + '</div>'
+      + '<div class="field-hint" style="margin-top:6px">RIR/RPE показываются, если заданы в методике или дневнике; отсутствие не заменяется нулём. Волна объёма — параметр шаблона, не автоправка веса.</div>'
+      + '<h3 class="subhead">Тейпер и подводка</h3>'
+      + '<div class="row">' + chipToggle('taper', 'Тейпер к дате старта') + chipToggle('mock', 'Mock-неделя (симуляция)') + '</div>'
+      + '<div class="field-hint" style="margin-top:6px">Тейпер — диапазоны практики, пик не гарантируется. <button type="button" class="why-chip" data-why="tag" data-tag="taper" aria-haspopup="dialog">' + icon('info', 15) + 'Почему?</button></div>'
+      + '<div class="field" style="margin-top:10px"><span class="field-label" id="lbl-attempts">Тактика попыток</span><div class="chips" role="group" aria-labelledby="lbl-attempts">' + ATTEMPTS.map((x) => chipSingle('attempts', x[0], x[1])).join('') + '</div>'
+      + '<div class="field-hint">Ориентир, не персональный прогноз. <button type="button" class="why-chip" data-why="tag" data-tag="opener" aria-haspopup="dialog">' + icon('info', 15) + 'Почему?</button></div></div>'
+      + '<h3 class="subhead">Режим цикла и блочная модель</h3>'
+      + '<div class="row">' + chipToggle('faithful', 'faithful — дословно по источнику (иначе adapt)') + '</div>'
+      + '<div class="field" style="margin-top:10px"><span class="field-label" id="lbl-block">blockModel</span><div class="chips" role="group" aria-labelledby="lbl-block">' + BLOCK_MODELS.map((x) => chipSingle('blockModel', x[0], x[1])).join('') + '</div></div>'
+      + '<h3 class="subhead">ПЭД-контекст</h3>'
+      + '<div class="row">' + chipToggle('pedUse', 'Показывать ПЭД-предупреждения по профилю (объём не меняется)') + '</div>'
+      + '<div class="field-hint" style="margin-top:6px">ПЭД-контекст: объём не меняется (mrvMult = 1.00 — нет ААС-специфичных исследований); дозы не назначаются и не запрашиваются; профиль — только предупреждения/дисклеймер. <button type="button" class="why-chip" data-why="ped" aria-haspopup="dialog">' + icon('info', 15) + 'Почему?</button></div>'
+      + '<h3 class="subhead">Лаборатория и готовность</h3>'
+      + '<div class="field-hint">ACWR / HRV / тренд e1RM — advisory-подсказки, не автоправка веса. <button type="button" class="why-chip" data-why="tag" data-tag="acwr" aria-haspopup="dialog">' + icon('info', 15) + 'ACWR</button> <button type="button" class="why-chip" data-why="tag" data-tag="hrv" aria-haspopup="dialog">' + icon('info', 15) + 'HRV</button></div>'
+      + '<h3 class="subhead">Источники и доказательность</h3>'
+      + '<div class="row"><button type="button" class="btn btn--small" data-why="source" aria-haspopup="dialog">' + icon('book', 16) + 'Открыть реестр источников</button></div>'
+      + '<h3 class="subhead">Экспорт для тренера</h3>'
+      + '<div class="row">' + chipToggle('coachExport', 'Пакет тренеру: пояснения + источники') + '</div>';
+  }
+
+  const STEPS = ['Параметры', 'Спортсмен', 'Вне зала', 'Сплит', 'План', 'Качество', 'Экспорт'];
+  const STEPS_QUICK = ['Старт', 'Сборка', 'План'];
+
+  function renderSteps() {
+    const quick = state.mode === 'quick';
+    const steps = quick ? STEPS_QUICK : STEPS;
+    $('#builderSteps').innerHTML = steps.map((label, i) => {
+      const active = i === 0;
+      const sub = quick && i === 1 ? '<span class="step-sub">по умолч.</span>' : '';
+      return '<li><span class="step-pill"' + (active ? ' aria-current="step"' : '') + '><span class="step-num">' + (i + 1) + '</span>' + esc(label) + sub + '</span></li>';
+    }).join('');
+  }
+
+  function originBannerHtml() {
+    const c = state.builder.origin;
+    if (!c) return '';
+    return '<div class="row row--top" style="flex:1;min-width:0">' + icon('book', 18) + '<div style="min-width:0"><b>Основа: «' + esc(c.title) + '»</b>'
+      + '<div class="small muted" style="margin-top:2px">' + esc(c.sourceNotStated ? NOT_STATED_SOURCE : 'Источник (из шапки файла цикла): ' + c.source) + ' · уровни цикла: ' + esc(levelChipsRu(c.levels)) + '</div></div></div>'
+      + '<button type="button" class="btn btn--small" data-action="reset-origin" aria-label="Сбросить основу из каталога">Сбросить основу</button>';
+  }
+
+  function renderSnapshot() {
+    const b = state.builder;
+    const ok = [];
+    const miss = [];
+    ok.push('<li><span class="snap-dot"></span><span><b>' + esc(MODE_RU[b.sport]) + '</b> · цель «' + esc(GOAL_RU[b.goal]) + '»</span></li>');
+    ok.push('<li><span class="snap-dot"></span><span><b>' + b.weeks + ' нед × ' + b.days + ' дн/нед</b></span></li>');
+    ok.push('<li><span class="snap-dot"></span><span>Уровень: <b>' + esc(LEVEL_RU[b.level]) + '</b></span></li>');
+    if (b.equipment.length) ok.push('<li><span class="snap-dot"></span><span>Инвентарь: <b>' + esc(equipRu(b.equipment)) + '</b></span></li>');
+    else miss.push('<li><span class="snap-dot snap-dot--warn"></span><span>Инвентарь не выбран — отметьте доступное оборудование.</span></li>');
+    if (b.startDate) ok.push('<li><span class="snap-dot"></span><span>Дата старта: <b>' + esc(b.startDate) + '</b></span></li>');
+    else miss.push('<li><span class="snap-dot snap-dot--warn"></span><span>Дата старта не выбрана — тейпер не привязан к дате старта.</span></li>');
+    if (b.origin) {
+      ok.push('<li><span class="snap-dot"></span><span>Основа: готовая программа <b>«' + esc(b.origin.title) + '»</b></span></li>');
+      if (b.origin.levels.indexOf(b.level) < 0) {
+        miss.push('<li><span class="snap-dot snap-dot--warn"></span><span>Уровень «' + esc(LEVEL_RU[b.level]) + '» не входит в уровни цикла: ' + esc(levelChipsRu(b.origin.levels)) + '.</span></li>');
+      }
+    }
+    if (b.mobility.length) ok.push('<li><span class="snap-dot snap-dot--info"></span><span>Учтены зоны ограничений: ' + esc(b.mobility.map((m) => { const f = MOBILITY.find((x) => x[0] === m); return f ? f[1] : m; }).join(', ')) + '</span></li>');
+    const pmFilled = Object.keys(b.pm).every((k) => String(b.pm[k]).trim() !== '');
+    if (pmFilled) ok.push('<li><span class="snap-dot"></span><span>ПМ заданы (демо-ввод)</span></li>');
+    else miss.push('<li><span class="snap-dot snap-dot--warn"></span><span>ПМ не заданы — план на демо-весах; подтвердите перед печатью.</span></li>');
+    if (state.mode === 'pro') ok.push('<li><span class="snap-dot snap-dot--info"></span><span>Про-параметры: волна/тейпер/тактика/blockModel (демо)</span></li>');
+    if (b.pedUse) ok.push('<li><span class="snap-dot snap-dot--info"></span><span>ПЭД-контекст: предупреждения/дисклеймер; объём не изменён (mrvMult = 1.00; нет ААС-специфичных исследований); дозы не назначаются.</span></li>');
+    else miss.push('<li><span class="snap-dot snap-dot--info"></span><span>Профиль ПЭД не заполнен — предупреждения по препаратам не показаны.</span></li>');
+    $('#snapOk').innerHTML = ok.join('');
+    $('#snapMissing').innerHTML = miss.length ? miss.join('') : '<li><span class="snap-dot"></span><span>Всё необходимое указано — можно собирать план.</span></li>';
+  }
+
+  function renderBuilder() {
+    renderSteps();
+    const b = state.builder;
+    $$('[data-tier]').forEach((el) => {
+      const tier = el.dataset.tier;
+      let show = tier === 'core';
+      if (tier === 'advanced') show = state.mode !== 'quick';
+      if (tier === 'pro') show = state.mode === 'pro';
+      el.hidden = !show;
+    });
+    const quick = state.mode === 'quick';
+    const acks = b.quickAcks;
+    const acksOk = !quick || (acks.equip && acks.injuries && acks.dates);
+    $('#quickScreen').hidden = !quick;
+    $$('[data-quick-ack]').forEach((el) => el.setAttribute('aria-pressed', String(!!acks[el.dataset.quickAck])));
+    $('#quickAckHint').textContent = (quick && acksOk)
+      ? 'Мини-скрин пройден — можно собирать план.'
+      : 'Отметьте все 3 подтверждения — без них кнопка «Собрать план» недоступна.';
+    $('#builderShowAll').hidden = !quick;
+    $('#builderGoPro').hidden = state.mode !== 'normal';
+    $('#builderModeJumpRow').hidden = state.mode === 'pro';
+    $('#builderTierBadge').textContent = quick ? 'Быстрый: 3 шага + мини-скрин' : (state.mode === 'pro' ? 'Про: все параметры' : 'Обычный: мастер с подсказками');
+    const originEl = $('#builderOrigin');
+    if (b.origin) { originEl.innerHTML = originBannerHtml(); originEl.hidden = false; } else { originEl.innerHTML = ''; originEl.hidden = true; }
+
+    $$('[data-builder-single]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(String(b[btn.dataset.builderSingle]) === btn.dataset.value));
+    });
+    $$('[data-builder-multi]').forEach((btn) => {
+      const arr = b[btn.dataset.builderMulti] || [];
+      btn.setAttribute('aria-pressed', String(arr.indexOf(btn.dataset.value) >= 0));
+    });
+    $$('[data-toggle]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(!!b[btn.dataset.toggle]));
+    });
+    const startEl = $('#bStart');
+    if (document.activeElement !== startEl && startEl.value !== (b.startDate || '')) startEl.value = b.startDate || '';
+
+    const buildBtn = $('#builderBuild');
+    if (state.building) {
+      buildBtn.disabled = true;
+      buildBtn.setAttribute('aria-busy', 'true');
+      buildBtn.textContent = 'Собираем план…';
+      $('#buildProgress').hidden = false;
+    } else {
+      buildBtn.disabled = !acksOk;
+      buildBtn.removeAttribute('aria-busy');
+      buildBtn.innerHTML = icon('check', 17) + 'Собрать план';
+      if (!acksOk) {
+        buildBtn.title = 'Сначала пройдите мини-скрин из 3 подтверждений';
+        buildBtn.setAttribute('aria-describedby', 'quickAckHint');
+      } else {
+        buildBtn.removeAttribute('title');
+        buildBtn.removeAttribute('aria-describedby');
+      }
+      $('#buildProgress').hidden = true;
+    }
+    renderSnapshot();
+  }
+
+  function buildPlan() {
+    if (state.building) return;
+    if (state.mode === 'quick') {
+      const a = state.builder.quickAcks;
+      if (!(a.equip && a.injuries && a.dates)) {
+        toast('Сначала пройдите мини-скрин из 3 подтверждений');
+        announce('Сборка недоступна: отметьте 3 подтверждения мини-скрина.');
+        return;
+      }
+    }
+    state.building = true;
+    renderBuilder();
+    announce('Собираем план…');
+    setTimeout(() => {
+      state.building = false;
+      state.plan.fromBuilder = true;
+      state.plan.origin = state.builder.origin;
+      state.plan.fromSaved = null;
+      state.plan.params = {
+        sport: state.builder.sport, goal: state.builder.goal, weeks: state.builder.weeks, days: state.builder.days,
+        level: state.builder.level, equipment: state.builder.equipment.slice(), startDate: state.builder.startDate
+      };
+      state.plan.week = 1;
+      renderBuilder();
+      renderPlan();
+      setScreen('plan');
+      toast('План собран (демо) — открыт экран плана');
+      announce('План собран. Открыт экран плана.');
+    }, 650);
+  }
+
+  function resetOrigin() {
+    state.builder.origin = null;
+    renderBuilder();
+    toast('Основа из каталога сброшена');
+    announce('Основа из каталога сброшена.');
+  }
+
+  /* ===================== План: рендер ===================== */
+  function renderPlan() {
+    const wk = buildWeek(state.plan.week);
+    $('#planOrigin').innerHTML = icon('book', 16) + '<span>' + esc(planOriginText()) + '</span>';
+    $('#planMetaRow').innerHTML = '<span>8 нед</span><span class="muted-sep">·</span><span>4 дн/нед</span><span class="muted-sep">·</span><span>32 тренировки</span><span class="muted-sep">·</span><span>Средний · Продвинутый</span><span class="muted-sep">·</span><span>Штанга</span>';
+
+    const params = state.plan.params;
+    const note = $('#planParamsNote');
+    let noteText = '';
+    if (state.plan.origin && state.plan.origin.id !== 'ss-ta-strength-8') {
+      noteText = 'Демо-прототип показывает недели шаблона «ТА силовая база» (8 нед × 4 дн). Основа из каталога: «' + state.plan.origin.title + '» — в приложении план пересоберётся движком.';
+    } else if (state.plan.fromBuilder && params) {
+      const differs = params.sport !== 'weightlifting' || params.weeks !== 8 || params.days !== 4;
+      if (differs) {
+        noteText = 'Демо-прототип показывает недели шаблона «ТА силовая база» (8 нед × 4 дн). Выбранные в мастере параметры: ' + MODE_RU[params.sport] + ' · ' + GOAL_RU[params.goal] + ' · ' + params.weeks + ' нед × ' + params.days + ' дн — в приложении план пересоберётся движком.';
+      }
+    } else if (state.plan.fromSaved) {
+      noteText = 'Открыт сохранённый план из «Мои планы»; недели показаны по демо-шаблону «ТА силовая база».';
+    }
+    if (noteText) {
+      note.innerHTML = icon('info', 16) + '<span>' + esc(noteText) + '</span>';
+      note.hidden = false;
+    } else {
+      note.hidden = true;
+      note.innerHTML = '';
+    }
+
+    $('#planPhaseBar').innerHTML =
+      '<span class="phase-seg" data-phase="base" style="flex:4 0 0" title="База · нед. 1–4 (делод: нед. 4)"></span>'
+      + '<span class="phase-seg" data-phase="build" style="flex:4 0 0" title="Напор · нед. 5–8"></span>';
+    $('#planPhaseLegend').innerHTML =
+      '<span><i data-phase="base"></i>База 1–4</span>'
+      + '<span class="phase-extra">делод: нед. 4</span>'
+      + '<span><i data-phase="build"></i>Напор 5–8</span>';
+
+    const firstDay = wk.days[0];
+    $('#nextTitle').textContent = 'Неделя ' + state.plan.week + ' · День 1 · ' + firstDay.title;
+    $('#nextExercises').innerHTML = firstDay.exercises.map((e) =>
+      '<span class="badge">' + esc(EX_DISPLAY[e.id] || e.id) + ' · ' + e.sets + '×' + e.reps + ' · ' + e.pct + '% ПМ</span>'
+    ).join('');
+
+    renderPlanWeek();
+    renderExport();
+  }
+
+  function renderWeekChipsOnce() {
+    $('#weekChips').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
+      const deload = n === 4;
+      const sub = deload ? 'делод' : (n <= 4 ? 'база' : 'напор');
+      return '<button type="button" class="week-chip" data-week-btn="' + n + '" aria-pressed="false" data-deload="' + deload + '" aria-label="Неделя ' + n + (deload ? ', делод' : '') + '">' + n + '<small>' + sub + '</small></button>';
+    }).join('');
+  }
+
+  function renderPlanWeek() {
+    const w = state.plan.week;
+    const wk = buildWeek(w);
+    $$('#weekChips [data-week-btn]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(Number(btn.dataset.weekBtn) === w));
+    });
+    const weekTitle = 'Неделя ' + w + ' · ' + (w <= 4 ? 'База' : 'Напор') + (wk.deload ? ' · делод' : '');
+    const daysHtml = wk.days.map((day, di) => {
+      const exHtml = day.exercises.map((e, ei) => {
+        const exId = e.id;
+        const wwhy = EX_WHY[exId];
+        const fam = wwhy ? FAMILIES[wwhy.family] : null;
+        const shortId = 'why-short-' + w + '-' + di + '-' + ei;
+        const shortHtml = wwhy
+          ? '<p><b>Что развивает:</b> ' + esc(wwhy.what) + '. <b>Зачем в плане:</b> ' + esc(wwhy.why) + '.</p>'
+            + '<p class="src">' + icon('book', 15) + '<span>Источник: ' + esc(fam.source) + '. Уровень доказательности упражнению не присвоен (реестр покрывает пороги/рекомендации).</span></p>'
+            + '<div class="row"><button type="button" class="btn btn--small" data-why="exercise" data-ex="' + exId + '" data-week="' + w + '" aria-haspopup="dialog">Полный разбор ' + icon('arrow-right', 15) + '</button></div>'
+          : '<p>Пояснение для упражнения не найдено — источник не указан.</p>';
+        return '<div class="ex-row">'
+          + '<div class="ex-main">'
+          + '<div class="ex-title"><span class="ex-name">' + esc(EX_DISPLAY[exId] || exId) + '</span><span class="ex-meta">' + e.sets + '×' + e.reps + ' · ' + e.pct + '% ПМ</span></div>'
+          + '<button type="button" class="why-chip" data-action="why-short" data-ex="' + exId + '" aria-expanded="false" aria-controls="' + shortId + '">' + icon('info', 15) + 'Почему?</button>'
+          + '</div>'
+          + '<div class="why-short" id="' + shortId + '" hidden>' + shortHtml + '</div>'
+          + '</div>';
+      }).join('');
+      return '<article class="day-card" aria-label="День ' + (di + 1) + ': ' + esc(day.title) + '">'
+        + '<div class="day-head"><div class="row"><h3 style="font-size:15px">День ' + (di + 1) + ' · ' + esc(day.title) + '</h3><span class="badge">' + esc(day.tag) + '</span></div>'
+        + '<button type="button" class="why-chip" data-why="day" data-day="' + di + '" data-week="' + w + '" aria-haspopup="dialog">' + icon('info', 15) + 'Почему день?</button></div>'
+        + exHtml + '</article>';
+    }).join('');
+    $('#planWeekBody').innerHTML =
+      '<div class="card-head" style="margin-bottom:8px;align-items:flex-start">'
+      + '<div><div class="eyebrow">' + esc(weekTitle) + '</div><h3 style="margin-top:2px;font-size:16px">' + wk.sets + '×' + wk.reps + ' на базовых лифтах · присед ' + wk.sq + '% · тяга ' + wk.dl + '% · жим ' + wk.pr + '% ПМ</h3>'
+      + '<p class="small muted" style="margin-top:4px">Делод: нед. 4 (2 подхода, сниженные %). Тейпер в шаблоне не задан.</p></div>'
+      + '<button type="button" class="why-chip" data-why="week" data-week="' + w + '" aria-haspopup="dialog" data-ss="plan-week-why">' + icon('info', 15) + 'Почему эта неделя?</button></div>'
+      + daysHtml;
+  }
+
+  function renderExport() {
+    const toggle = $('#demoToggle');
+    toggle.setAttribute('aria-pressed', String(state.demoConfirmed));
+    const printBtn = $('#exportPrint');
+    printBtn.disabled = !state.demoConfirmed;
+    const reason = $('#demoReason');
+    reason.hidden = state.demoConfirmed;
+    reason.style.color = '';
+  }
+
+  /* ===================== Переключение экранов и режимов ===================== */
+  function renderMode() {
+    $$('[data-set-mode]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.setMode === state.mode));
+    });
+    const m = MODES[state.mode];
+    $('#modeNote').innerHTML = '<b>' + esc(m.label) + '.</b> ' + esc(m.note) + ' <span class="muted">Режим хранится в черновике <code>he_ss_wizard_draft_v1</code>; переключение не стирает введённое.</span>';
+    document.body.dataset.mode = state.mode;
+  }
+
+  function setMode(mode) {
+    if (!MODES[mode] || state.mode === mode) return;
+    state.mode = mode;
+    renderMode();
+    renderBuilder();
+    announce('Режим: ' + MODES[mode].label + '. ' + MODES[mode].note);
+  }
+
+  function setScreen(name, announceIt) {
+    if (['start', 'catalog', 'builder', 'plan'].indexOf(name) < 0) return;
+    state.screen = name;
+    $$('.screen').forEach((sec) => { sec.hidden = sec.id !== 'screen-' + name; });
+    $$('[data-screen-btn]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.screenBtn === name));
+    });
+    if (name === 'catalog') renderCatalog();
+    if (name === 'builder') renderBuilder();
+    if (name === 'plan') renderPlan();
+    if (name === 'start') renderSaved();
+    updateCompareBar();
+    try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (err) { /* noop */ }
+    if (announceIt !== false) announce('Открыт экран: ' + SCREEN_TITLES[name]);
+  }
+
+  /* ===================== Обработчики ===================== */
+  function toggleWhyShort(btn) {
+    const row = btn.closest('.ex-row');
+    const panel = row ? row.querySelector('.why-short') : null;
+    if (!panel) return;
+    const open = panel.hidden;
+    panel.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+  }
+
+  function handleExport(kind) {
+    const names = {
+      print: ['Печать / PDF', 'printHtmlApk + блок «Почему и источники»'],
+      digest: ['Пакет тренеру', 'shareStrengthDigest / copyText'],
+      telegram: ['Telegram', 'shareStrengthDigest → Telegram'],
+      csv: ['CSV', 'downloadStrengthCsv / saveCsvApk'],
+      xlsx: ['XLSX', 'downloadStrengthXlsx / saveBlobApk'],
+      ics: ['ICS', 'downloadStrengthIcs']
+    };
+    const n = names[kind] || [kind, ''];
+    if (kind === 'print' && !state.demoConfirmed) return;
+    toast('Демо: «' + n[0] + '» — ' + n[1]);
+    announce('Демо-действие: ' + n[0]);
+  }
+
+  function openWhyFromEl(el) {
+    const level = el.dataset.why;
+    if (level === 'exercise') openExerciseWhy(el.dataset.ex || 'back_squat', Number(el.dataset.week || state.plan.week));
+    else if (level === 'day') openDayWhy(Number(el.dataset.day || 0), Number(el.dataset.week || state.plan.week));
+    else if (level === 'week') openWeekWhy(Number(el.dataset.week || state.plan.week));
+    else if (level === 'plan') openPlanWhy();
+    else if (level === 'source') openSourceWhy();
+    else if (level === 'tag') openTagWhy(el.dataset.tag);
+    else if (level === 'ped') openPedSheet();
+    else if (level === 'safety') openSafetySheet();
+  }
+
+  function handleSheetAction(btn) {
+    const act = btn.dataset.sheetAction;
+    if (act === 'close') { closeSheet(); return; }
+    if (act === 'adapt') { adaptCycle(btn.dataset.id); return; }
+    if (act === 'pharma') {
+      closeSheet();
+      toast('Демо: в приложении откроется раздел «Фарма»');
+      announce('Демо: переход в раздел Фарма.');
+      return;
+    }
+    if (act === 'toggle-pick') {
+      const id = btn.dataset.id;
+      togglePick(id);
+      const picked = state.picks.indexOf(id) >= 0;
+      const dis = !picked && state.picks.length >= 2;
+      btn.setAttribute('aria-pressed', String(picked));
+      btn.disabled = dis;
+      if (dis) btn.title = 'Можно сравнить только 2 программы'; else btn.removeAttribute('title');
+      btn.innerHTML = icon('scale', 15) + (picked ? 'В сравнении' : 'Сравнить');
+    }
+  }
+
+  function handleClick(e) {
+    if (e.target === overlay) { closeSheet(); return; }
+    const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!btn) return;
+    if (btn.disabled) return;
+
+    if (btn.dataset.sheetAction) { handleSheetAction(btn); return; }
+    if (btn.id === 'sheetClose') { closeSheet(); return; }
+    if (btn.dataset.screenBtn !== undefined) { setScreen(btn.dataset.screenBtn); return; }
+    if (btn.dataset.setMode) { setMode(btn.dataset.setMode); return; }
+    if (btn.dataset.goScreen) { setScreen(btn.dataset.goScreen); return; }
+    if (btn.dataset.modeJump) { setMode(btn.dataset.modeJump); return; }
+    if (btn.dataset.weekBtn) {
+      state.plan.week = Math.min(8, Math.max(1, Number(btn.dataset.weekBtn)));
+      renderPlan();
+      announce('Неделя ' + state.plan.week + (state.plan.week === 4 ? ', делод' : ''));
+      return;
+    }
+
+    if (btn.dataset.filterGroup) {
+      state.catalog[btn.dataset.filterGroup] = btn.dataset.value;
+      renderCatalog();
+      return;
+    }
+    if (btn.dataset.builderSingle) {
+      const g = btn.dataset.builderSingle;
+      const v = btn.dataset.value;
+      state.builder[g] = (g === 'weeks' || g === 'days') ? Number(v) : v;
+      renderBuilder();
+      return;
+    }
+    if (btn.dataset.builderMulti) {
+      const g = btn.dataset.builderMulti;
+      const v = btn.dataset.value;
+      const arr = state.builder[g] || [];
+      state.builder[g] = arr.indexOf(v) >= 0 ? arr.filter((x) => x !== v) : arr.concat([v]);
+      if (g === 'equipment') state.builder.quickAcks.equip = false;
+      if (g === 'mobility') state.builder.quickAcks.injuries = false;
+      renderBuilder();
+      return;
+    }
+    if (btn.dataset.quickAck) {
+      const k = btn.dataset.quickAck;
+      state.builder.quickAcks[k] = !state.builder.quickAcks[k];
+      renderBuilder();
+      announce('Подтверждение мини-скрина «' + k + '»: ' + (state.builder.quickAcks[k] ? 'отмечено' : 'снято'));
+      return;
+    }
+    if (btn.dataset.toggle) {
+      const k = btn.dataset.toggle;
+      state.builder[k] = !state.builder[k];
+      renderBuilder();
+      const names = { acwr: 'Учитывать внешнюю нагрузку (ACWR)', cluster: 'Кластеры', autoDeload: 'Авто-делод', wave10: 'Волна объёма ±10%', waveByLift: 'Волна по лифтам', taper: 'Тейпер к дате старта', mock: 'Mock-неделя', faithful: 'faithful — дословно по источнику', pedUse: 'Показывать ПЭД-предупреждения (объём не меняется)', coachExport: 'Пакет тренеру' };
+      announce((names[k] || k) + ': ' + (state.builder[k] ? 'включено' : 'выключено'));
+      return;
+    }
+    if (btn.dataset.why) { openWhyFromEl(btn); return; }
+
+    const action = btn.dataset.action;
+    if (!action) return;
+    if (action === 'preview') openPreview(btn.dataset.id);
+    else if (action === 'pick') togglePick(btn.dataset.id);
+    else if (action === 'adapt') adaptCycle(btn.dataset.id);
+    else if (action === 'compare-open') openCompare();
+    else if (action === 'compare-clear') {
+      state.picks = [];
+      syncPickButtons();
+      updateCompareBar();
+      announce('Сравнение очищено.');
+    }
+    else if (action === 'reset-filters') resetCatalog();
+    else if (action === 'toggle-filters') { state.filtersOpen = !state.filtersOpen; syncCatalogControls(CYCLES.filter((c) => matchesCatalog(c, state.catalog)).length); }
+    else if (action === 'clear-search') { state.catalog.search = ''; renderCatalog(); const s = $('#catSearch'); if (s) s.focus(); }
+    else if (action === 'saved-toggle') { state.savedOpen = !state.savedOpen; renderSaved(); }
+    else if (action === 'saved-open') openSavedPlan(btn.dataset.id);
+    else if (action === 'save-plan') savePlanToSaved();
+    else if (action === 'reset-origin') resetOrigin();
+    else if (action === 'build') buildPlan();
+    else if (action === 'why-short') toggleWhyShort(btn);
+    else if (action === 'toggle-demo') {
+      state.demoConfirmed = !state.demoConfirmed;
+      renderExport();
+      toast(state.demoConfirmed ? 'Демо-веса подтверждены — печать доступна' : 'Подтверждение снято — печать недоступна');
+      announce(state.demoConfirmed ? 'Демо-веса подтверждены. Кнопка печати доступна.' : 'Подтверждение снято. Кнопка печати недоступна.');
+    }
+    else if (action === 'export') handleExport(btn.dataset.kind);
+    else if (action === 'open-runner') openRunnerMock();
+    else if (action === 'open-pharma') { toast('Демо: в приложении откроется раздел «Фарма»'); announce('Демо: переход в раздел Фарма.'); }
+    else if (action === 'demo-journal') { toast('Демо: в приложении откроется журнал/прогресс (StrengthLogProgressCard)'); announce('Демо: журнал и прогресс.'); }
+  }
+
+  function handleInput(e) {
+    const t = e.target;
+    if (!t || !t.id) return;
+    if (t.id === 'catSearch') {
+      state.catalog.search = t.value;
+      renderCatalog();
+      return;
+    }
+    if (t.classList && t.classList.contains('pm-input')) {
+      const k = t.dataset.pm;
+      state.builder.pm[k] = t.value;
+      renderSnapshot();
+    }
+  }
+  function handleChange(e) {
+    const t = e.target;
+    if (t && t.id === 'bStart') {
+      state.builder.startDate = t.value || '';
+      state.builder.quickAcks.dates = false;
+      renderBuilder();
+    }
+  }
+
+  function trapTab(e) {
+    if (e.key !== 'Tab') return;
+    const focusables = $$('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])', sheet).filter((el) => !el.disabled && el.offsetParent !== null);
+    if (!focusables.length) { e.preventDefault(); sheet.focus(); return; }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement;
+    if (!sheet.contains(active)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+      return;
+    }
+    if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+  }
+  function handleKeydown(e) {
+    if (overlay.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
+    if (e.key === 'Tab') trapTab(e);
+  }
+
+  /* ===================== Инициализация ===================== */
+  function init() {
+    renderFilterGroups();
+    renderBuilderFields();
+    renderWeekChipsOnce();
+
+    // Статичный бар сравнения и его кнопки
+    const bar = document.createElement('div');
+    bar.className = 'compare-bar';
+    bar.id = 'compareBar';
+    bar.hidden = true;
+    bar.setAttribute('data-ss', 'catalog-compare-bar');
+    bar.innerHTML = '<span class="small" id="compareText" aria-live="polite"></span>'
+      + '<div class="row"><button type="button" class="btn btn--small" id="compareClear" data-action="compare-clear">Очистить</button>'
+      + '<button type="button" class="btn btn--primary btn--small" id="compareOpen" data-action="compare-open" disabled>Сравнить 2</button></div>';
+    document.body.appendChild(bar);
+
+    document.addEventListener('click', handleClick);
+    document.addEventListener('input', handleInput);
+    document.addEventListener('change', handleChange);
+    document.addEventListener('keydown', handleKeydown);
+
+    renderMode();
+    renderSaved();
+    renderCatalog();
+    renderBuilder();
+    renderPlan();
+    setScreen('start', false);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+
+<!-- Прототип-макет визуального дизайна (2026-12-21): это не код приложения и не медицинская рекомендация. -->
+</body>
+</html>

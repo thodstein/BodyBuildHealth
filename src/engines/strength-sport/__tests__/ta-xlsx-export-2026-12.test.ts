@@ -126,7 +126,13 @@ function mockDownloads() {
   };
 }
 
-function parseSheets(plan: StrengthSportPlan): { wb: any; plan: any[][]; ex: any[][]; meth: any[][] } {
+function parseSheets(plan: StrengthSportPlan): {
+  wb: any;
+  plan: any[][];
+  ex: any[][];
+  meth: any[][];
+  expl: any[][];
+} {
   const buf = buildStrengthXlsxBuffer(plan);
   const wb = XLSX.read(buf, { type: 'array' });
   return {
@@ -134,6 +140,7 @@ function parseSheets(plan: StrengthSportPlan): { wb: any; plan: any[][]; ex: any
     plan: XLSX.utils.sheet_to_json(wb.Sheets['План'], { header: 1, defval: '' }),
     ex: XLSX.utils.sheet_to_json(wb.Sheets['Упражнения'], { header: 1, defval: '' }),
     meth: XLSX.utils.sheet_to_json(wb.Sheets['Методика'], { header: 1, defval: '' }),
+    expl: XLSX.utils.sheet_to_json(wb.Sheets['Пояснения'], { header: 1, defval: '' }),
   };
 }
 
@@ -144,7 +151,7 @@ describe('бинарный XLSX экспорта Стронг+ТА', () => {
     expect(buf[0]).toBe(0x50);
     expect(buf[1]).toBe(0x4b);
     const wb = XLSX.read(buf, { type: 'array' });
-    expect(wb.SheetNames).toEqual(['План', 'Упражнения', 'Методика']);
+    expect(wb.SheetNames).toEqual(['План', 'Упражнения', 'Методика', 'Происхождение', 'Пояснения']);
   });
 
   it('лист «План»: 16 колонок и значения совпадают со strengthExportRows', () => {
@@ -279,14 +286,32 @@ describe('бинарный XLSX экспорта Стронг+ТА', () => {
     expect(sheet[3][14]).toBe(60);
   });
 
+  it('лист «Пояснения»: additive 5-й лист L0–L3 с колонками и строками', () => {
+    const plan = makePlan();
+    const { expl } = parseSheets(plan);
+    expect(expl[0]).toEqual(['Уровень', 'Название', 'Кратко', 'Детали', 'Источник', 'Уровень доказательности']);
+    expect(expl.length).toBeGreaterThan(1);
+    expect(expl[1][0]).toBe('L0 · план');
+    expect(expl.slice(1).map((r) => r[0])).toEqual(
+      expect.arrayContaining(['L1 · неделя', 'L2 · день', 'L3 · упражнение']),
+    );
+    expect(expl[1].join('\n')).toContain('mrvMult = 1.00');
+    expect(String(expl[1][5])).toContain('экспертное/правила');
+  });
+
   it('регресс: buildStrengthXlsxHtml по-прежнему отдаёт HTML-таблицу на 16 колонок', () => {
     const plan = makePlan();
     const rows = strengthExportRows(plan);
     const html = buildStrengthXlsxHtml(plan);
     expect(typeof html).toBe('string');
     expect(html).toContain('<table');
-    expect((html.match(/<th /g) || []).length).toBe(16);
-    expect((html.match(/<td /g) || []).length).toBe(rows.length * 16);
+    const mainStart = html.indexOf('<table border="1">');
+    expect(mainStart).toBeGreaterThan(-1);
+    const mainTable = html.slice(mainStart, html.indexOf('</table>', mainStart));
+    expect((mainTable.match(/<th /g) || []).length).toBe(16);
+    expect((mainTable.match(/<td /g) || []).length).toBe(rows.length * 16);
+    expect(html).toContain('data-xlsx-explanations="1"');
+    expect(html).toContain('Уровень доказательности');
   });
 });
 

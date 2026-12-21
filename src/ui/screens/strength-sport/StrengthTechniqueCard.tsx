@@ -52,7 +52,7 @@ const PROFILE_FIELDS: Array<{
   { field: 'progression', hook: 'technique-progression', label: 'Прогрессия' },
 ];
 const LABEL_STYLE: React.CSSProperties = {
-  fontSize: 11,
+  fontSize: 12,
   fontWeight: 700,
   textTransform: 'uppercase',
   letterSpacing: 0.5,
@@ -335,7 +335,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
             data-ss="technique-search-status"
             role="status"
             aria-live="polite"
-            style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}
+            style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}
           >
             {searchStatusText}
           </div>
@@ -405,7 +405,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
           </div>
         )}
         {!fixed && items.length === 0 && (
-          <div style={{ fontSize: 11, color: TEXT_3 }}>В плане нет упражнений — показан общий ориентир по рывку.</div>
+          <div style={{ fontSize: 12, color: TEXT_3 }}>В плане нет упражнений — показан общий ориентир по рывку.</div>
         )}
         {instr && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -490,7 +490,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                     {substitutionLabels.join(', ')}
                   </div>
                 )}
-                <div data-ss="technique-biomech-note" style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.45 }}>
+                <div data-ss="technique-biomech-note" style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
                   справочник приложения, ориентир
                 </div>
               </div>
@@ -518,7 +518,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                 )}
                 {targetCues.length > 0 && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <div style={{ fontSize: 11, color: TEXT_3 }}>Cue справочника</div>
+                    <div style={{ fontSize: 12, color: TEXT_3 }}>Cue справочника</div>
                     {targetCues.map((cue, i) => (
                       <div key={i} style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
                         → {cue}
@@ -528,7 +528,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                 )}
                 {targetMistakes.length > 0 && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <div style={{ fontSize: 11, color: TEXT_3 }}>Ошибки справочника</div>
+                    <div style={{ fontSize: 12, color: TEXT_3 }}>Ошибки справочника</div>
                     {targetMistakes.map((mistake, i) => (
                       <div key={i} style={{ fontSize: 12, color: '#fff', lineHeight: 1.45 }}>
                         ⚠ {mistake}
@@ -555,7 +555,7 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
               </div>
             )}
 
-            <div data-ss="technique-source" style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.45 }}>
+            <div data-ss="technique-source" style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.45 }}>
               Источник: {instr.sourceNote} · {evidenceTagText(instr.evidence)}
             </div>
 
@@ -572,7 +572,11 @@ export const StrengthTechniqueCard: React.FC<StrengthTechniqueCardProps> = ({ pl
                   data-copy-status={copyStatus}
                   role="status"
                   aria-live="polite"
-                  style={{ fontSize: 11, color: copyStatus === 'ok' ? '#30D158' : '#FF9F0A', lineHeight: 1.45 }}
+                  style={{
+                    fontSize: 12,
+                    color: copyStatus === 'ok' ? 'var(--ss-success)' : 'var(--ss-warn)',
+                    lineHeight: 1.45,
+                  }}
                 >
                   {copyStatus === 'ok' ? 'Скопировано' : 'Не удалось скопировать'}
                 </span>

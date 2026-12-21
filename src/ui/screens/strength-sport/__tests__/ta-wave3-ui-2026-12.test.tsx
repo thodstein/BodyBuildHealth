@@ -239,10 +239,9 @@ describe('Constructor P2: честные пометки', () => {
       const ped = container.querySelector('[data-ss="ped-honesty-note"]');
       expect(ped).toBeTruthy();
       const pedText = ped!.textContent || '';
-      expect(pedText).toContain('PED-адаптация');
-      expect(pedText).toContain('MRV');
-      expect(pedText).toContain('ped-adaptation');
-      expect(pedText).toContain('дозы не назначаются — нет данных');
+      expect(pedText).toContain('ПЭД-контекст не меняет объём');
+      expect(pedText).toContain('mrvMult = 1.00');
+      expect(pedText).toContain('Дозы не назначаются и не запрашиваются');
 
       await openStep(container, 'export');
       await screen.findByText('Экспорт и шаринг', {}, { timeout: 5000 });

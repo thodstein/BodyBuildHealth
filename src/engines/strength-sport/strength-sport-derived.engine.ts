@@ -111,8 +111,6 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
         level: plan.level,
         goal: plan.goal,
         sex: plan.inputSnapshot?.sex,
-        peds: plan.inputSnapshot?.peds,
-        courseIntensity: plan.inputSnapshot?.courseIntensity,
       });
       // ПМ рывка/толчка обнулены/не заданы — forecastPeak честно null: старый
       // прогноз (и projected attemptMax) не должен держать проекционные карточки.

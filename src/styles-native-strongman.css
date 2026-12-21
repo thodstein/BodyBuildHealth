@@ -16,6 +16,40 @@
  *     isNativeApp(). Янтарь стронга — через --ss-amber-rgb.
  * ═══════════════════════════════════════════════════════════════════ */
 
+/* ─── 0. SS-TOKENS ПЛАНИРОВЩИКА (алиасы web-токенов; только native, без hex) ─── */
+html.app-native .train-strong.ss-apk {
+  --ss-wl: var(--accent-2);
+  --ss-wl-rgb: var(--accent-2-rgb);
+  --ss-wl-soft: rgba(var(--accent-2-rgb), 0.12);
+  --ss-wl-border: rgba(var(--accent-2-rgb), 0.35);
+  --ss-strong: rgb(245, 158, 11);
+  --ss-strong-rgb: 245, 158, 11;
+  --ss-strong-soft: rgba(245, 158, 11, 0.12);
+  --ss-strong-border: rgba(245, 158, 11, 0.35);
+  --ss-hybrid: rgb(96, 165, 250);
+  --ss-hybrid-rgb: 96, 165, 250;
+  --ss-hybrid-soft: rgba(96, 165, 250, 0.12);
+  --ss-hybrid-border: rgba(96, 165, 250, 0.35);
+  --ss-info: rgb(100, 210, 255);
+  --ss-info-rgb: 100, 210, 255;
+  --ss-info-soft: rgba(100, 210, 255, 0.12);
+  --ss-info-border: rgba(100, 210, 255, 0.35);
+  --ss-warn: rgb(255, 159, 10);
+  --ss-warn-rgb: 255, 159, 10;
+  --ss-warn-soft: rgba(255, 159, 10, 0.12);
+  --ss-warn-border: rgba(255, 159, 10, 0.35);
+  --ss-danger: rgb(255, 59, 48);
+  --ss-danger-rgb: 255, 59, 48;
+  --ss-danger-soft: rgba(255, 59, 48, 0.12);
+  --ss-danger-border: rgba(255, 59, 48, 0.35);
+  --ss-success: rgb(48, 209, 88);
+  --ss-success-rgb: 48, 209, 88;
+  --ss-success-soft: rgba(48, 209, 88, 0.12);
+  --ss-success-border: rgba(48, 209, 88, 0.35);
+  --ss-neutral-soft: rgba(255, 255, 255, 0.06);
+  --ss-neutral-border: rgba(255, 255, 255, 0.12);
+}
+
 /* ─── 1. SS-ТОКЕНЫ (только native, наследуют глобальные) ───────────── */
 html.app-native {
   --ss-edge: rgba(140, 190, 255, 0.14);
@@ -79,7 +113,9 @@ html.app-native .train-strong.ss-apk [data-ss='steps'] button {
   font-weight: 700 !important;
   border-radius: 14px !important;
   flex-shrink: 0 !important;
-  transition: transform 0.15s ease, box-shadow 0.2s ease !important;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.2s ease !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='steps'] button:active {
@@ -135,7 +171,7 @@ html.app-native .ss-apk-backdrop {
   justify-content: center !important;
   background: rgba(0, 0, 0, 0.85) !important;
   padding: 0 !important;
-  animation: ssApkFade 0.20s ease !important;
+  animation: ssApkFade 0.2s ease !important;
 }
 
 html.app-native .ss-apk-sheet {
@@ -151,7 +187,7 @@ html.app-native .ss-apk-sheet {
   border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6) !important;
   padding-bottom: 0 !important;
-  animation: ssApkFade 0.20s ease !important;
+  animation: ssApkFade 0.2s ease !important;
 }
 
 html.app-native .ss-apk-sheet::-webkit-scrollbar {
@@ -171,7 +207,7 @@ html.app-native .ss-apk-option:active {
 }
 
 html.app-native .ss-apk-done {
-  min-height: 40px !important;
+  min-height: 44px !important;
   border-radius: 8px !important;
   font-size: 12px !important;
   font-weight: 700 !important;
@@ -192,7 +228,9 @@ html.app-native .train-strong.ss-apk [data-ss='presets'] button {
   border-radius: 14px !important;
   font-size: 12px !important;
   font-weight: 700 !important;
-  transition: transform 0.15s ease, box-shadow 0.2s ease !important;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.2s ease !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='presets'] button:active {
@@ -205,7 +243,9 @@ html.app-native .train-strong.ss-apk [data-ss='contest'] {
   padding: 14px !important;
   background: linear-gradient(180deg, rgba(52, 36, 10, 0.5), rgba(28, 20, 8, 0.5)) !important;
   border: 1px solid var(--ss-amber-edge) !important;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='contest'] input:not([type='checkbox']) {
@@ -260,10 +300,14 @@ html.app-native .train-strong.ss-apk [data-ss='split-list'] > button {
   padding: 16px !important;
   min-height: 76px !important;
   text-align: left !important;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
   -webkit-backdrop-filter: blur(16px) !important;
   backdrop-filter: blur(16px) !important;
-  transition: transform 0.15s ease, box-shadow 0.2s ease !important;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.2s ease !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='split-list'] > button:active {
@@ -277,7 +321,9 @@ html.app-native .train-strong.ss-apk [data-ss='build'] {
   font-size: 15px !important;
   font-weight: 800 !important;
   letter-spacing: 0.2px !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 8px 24px var(--ss-glow) !important;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.5),
+    0 8px 24px var(--ss-glow) !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='build']:active {
@@ -301,7 +347,9 @@ html.app-native .train-strong.ss-apk [data-ss='attempts'] [data-ss='attempt-pill
 html.app-native .train-strong.ss-apk [data-ss='week'] {
   border-radius: 20px !important;
   overflow: hidden !important;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
   animation: ssApkIn 0.35s cubic-bezier(0.22, 0.68, 0, 1) !important;
 }
 
@@ -334,7 +382,9 @@ html.app-native .train-strong.ss-apk [data-ss='week'] input:focus {
 html.app-native .train-strong.ss-apk [data-ss='exercise'] {
   border-radius: 16px !important;
   border-top: 2px solid rgba(var(--accent-rgb), 0.35) !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='set-row'] {
@@ -378,7 +428,9 @@ html.app-native .train-strong.ss-apk [data-ss='heatmap'] {
 html.app-native .train-strong.ss-apk [data-ss='medley'] {
   border-radius: 20px !important;
   border-color: var(--ss-amber-edge) !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 2px 0 rgba(245, 158, 11, 0.4) !important;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.45),
+    inset 0 2px 0 rgba(245, 158, 11, 0.4) !important;
 }
 
 html.app-native .train-strong.ss-apk [data-ss='cycle-note'] {
@@ -480,7 +532,7 @@ html.app-native .train-strong.ss-apk [data-ss='week']:nth-child(4) {
   animation-delay: 0.12s;
 }
 
-html.app-native .train-strong.ss-apk [data-ss='week']:nth-child(n+5) {
+html.app-native .train-strong.ss-apk [data-ss='week']:nth-child(n + 5) {
   animation-delay: 0.16s;
 }
 
@@ -580,7 +632,9 @@ html.app-native .train-strong.ss-apk .kit-chiptoggle:focus-visible {
 }
 
 html.app-native .train-strong.ss-apk .kit-chiptoggle[data-active='true'] {
-  box-shadow: 0 6px 18px var(--ss-glow), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  box-shadow:
+    0 6px 18px var(--ss-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -608,4 +662,54 @@ html.app-native .train-strong.ss-apk .kit-chiptoggle[data-active='true'] {
   html.app-native .train-strong.ss-apk [data-ss='msg'] {
     animation: none;
   }
+}
+
+/* ─── 24. PLAN VISUALS — фазы/объём и готовность (W8A, PAR-5) ──────── */
+html.app-native .train-strong.ss-apk [data-ss='plan-visuals'] {
+  --ss-plan-mode: var(--ss-wl, var(--accent));
+}
+
+html.app-native .train-strong.ss-apk [data-ss='plan-visuals'][data-mode='strongman'] {
+  --ss-plan-mode: var(--ss-strong, var(--accent));
+}
+
+html.app-native .train-strong.ss-apk [data-ss='plan-visuals'][data-mode='hybrid'] {
+  --ss-plan-mode: var(--ss-hybrid, var(--accent));
+}
+
+html.app-native .train-strong.ss-apk [data-ss='plan-visuals'] [data-ss='plan-visuals-weeks'] {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+
+html.app-native .train-strong.ss-apk [data-ss='plan-visuals'] [data-ss='plan-visuals-readiness'] {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+
+html.app-native .train-strong.ss-apk [data-ss='plan-visuals'] [data-ss='plan-visuals-week'] {
+  border-radius: 14px !important;
+  background: var(--ss-navy-2) !important;
+  border: 1px solid var(--ss-edge-soft) !important;
+}
+
+html.app-native .train-strong.ss-apk [data-ss='plan-visuals'] [data-ss='plan-visuals-week-bar'] {
+  height: 8px !important;
+  min-height: 8px !important;
+  border-radius: 4px !important;
+  background: var(--ss-neutral-soft) !important;
+}
+
+html.app-native .train-strong.ss-apk [data-ss='plan-visuals'] [data-ss='plan-visuals-week-bar-fill'] {
+  height: 8px !important;
+  border-radius: 4px !important;
+  background: var(--ss-plan-mode) !important;
+}
+
+html.app-native .train-strong.ss-apk [data-ss='plan-visuals'] [data-ss='plan-visuals-evidence-row'] {
+  border-radius: 10px !important;
+  background: var(--ss-navy-2) !important;
+  border: 1px solid var(--ss-edge-soft) !important;
 }

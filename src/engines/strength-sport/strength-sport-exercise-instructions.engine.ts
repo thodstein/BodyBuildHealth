@@ -7,7 +7,10 @@
  * Источники — только существующие методические записи репозитория:
  *  - SS_EX_META / SS_TECHNIQUE (strength-sport-pool.engine.ts);
  *  - exercise-why (what/why/technique/mistakes/order/progression, strength-sport-exercise-why.ts);
- *  - CUE_LIBRARY / listCuesForLift (strength-sport-cue-library.engine.ts).
+ *  - CUE_LIBRARY / listCuesForLift (strength-sport-cue-library.engine.ts);
+ *  - SS-алиасы к Exercise Lab (strength-sport-lab-map.ts → EXERCISE_BIOMECHANICS_DB/TARGET_MUSCLE_DB);
+ *  - альтернативы с причинами/приоритетом — suggestExerciseAlternatives
+ *    (strength-sport-exercise-replace.engine.ts).
  * Профиль stretch/peak/mmc/tempo строится по паттерну + точечные overrides для ключевых
  * лифтов/ивентов.
  *
@@ -20,7 +23,9 @@ import { listCuesForLift, type CueEntry, type CueLift } from './strength-sport-c
 import { evidenceTagText, type StrengthSportEvidenceTag } from './strength-sport-evidence';
 import { getExerciseBio, hasExerciseBioEntry } from '../../data/exercise-biomechanics-db';
 import { getMappedBioId } from '../../data/exercise-id-mapping';
-import { getTargetMuscleForExercise } from '../../data/target-muscle-db';
+import { getTargetMuscleForExercise, TARGET_MUSCLE_DB } from '../../data/target-muscle-db';
+import { SS_BIO_ALIAS, SS_TARGET_MUSCLE_ALIAS } from './strength-sport-lab-map';
+import { suggestExerciseAlternatives, type ExerciseAlternative } from './strength-sport-exercise-replace.engine';
 
 export interface SSExerciseBiomech {
   category?: string;
@@ -71,6 +76,11 @@ export interface SSExerciseInstruction {
   equipment: string[];
   /** Названия других id того же паттерна/группы из SS_EX_META. */
   alternatives: string[];
+  /**
+   * Те же альтернативы с причинами/приоритетом (suggestExerciseAlternatives):
+   * порядок совпадает с `alternatives`; у generic — пустой массив.
+   */
+  alternativeDetails?: ExerciseAlternative[];
   /** Общие «проверьте с тренером»/техника-ориентир. */
   safety?: string[];
   /** Что подготовить/растянуть перед движением (методический ориентир). */
@@ -617,7 +627,13 @@ function equipmentFor(id: string, pattern: string): string[] {
   return ['инвентарь по упражнению (по плану)'];
 }
 
-function alternativesFor(id: string, pattern: string, group: string): string[] {
+interface AlternativesResolution {
+  names: string[];
+  details: ExerciseAlternative[];
+}
+
+/** Старый алгоритм (fallback, если suggestExerciseAlternatives ничего не вернул). */
+function legacyAlternativeNames(id: string, pattern: string, group: string): string[] {
   const entries = Object.entries(META);
   const samePatternGroup = entries
     .filter(([cid, m]) => cid !== id && m.pattern === pattern && m.group === group)
@@ -638,12 +654,33 @@ function alternativesFor(id: string, pattern: string, group: string): string[] {
   return sameGroup.slice(0, 5);
 }
 
+/**
+ * Альтернативы с причинами/приоритетом (suggestExerciseAlternatives, тот же
+ * движок, что у замены упражнения). `names` — обратно-совместимый список имён
+ * в том же порядке; при пустой выдаче — старый алгоритм по паттерну/группе.
+ */
+function alternativesFor(id: string, name: string, pattern: string, group: string): AlternativesResolution {
+  const details = suggestExerciseAlternatives({ id, name, group, pattern }, { max: 5 });
+  if (details.length > 0) {
+    return { names: details.map((d) => d.name), details };
+  }
+  return { names: legacyAlternativeNames(id, pattern, group), details: [] };
+}
+
 const CACHE = new Map<string, SSExerciseInstruction>();
 
-/** Биомеханика из существующего справочника (BB-маппинг: EXERCISE_ID_MAP.bio, затем прямой id). */
+/** Биомеханика из существующего справочника: SS-алиас → BB-маппинг → прямой id. */
 function biomechFor(id: string): SSExerciseBiomech | null {
+  const alias = SS_BIO_ALIAS[id];
   const mapped = getMappedBioId(id);
-  const bioId = mapped && hasExerciseBioEntry(mapped) ? mapped : hasExerciseBioEntry(id) ? id : null;
+  const bioId =
+    alias && hasExerciseBioEntry(alias)
+      ? alias
+      : mapped && hasExerciseBioEntry(mapped)
+        ? mapped
+        : hasExerciseBioEntry(id)
+          ? id
+          : null;
   if (!bioId) return null;
   const bio = getExerciseBio(bioId);
   if (!bio) return null;
@@ -662,9 +699,10 @@ function biomechFor(id: string): SSExerciseBiomech | null {
   };
 }
 
-/** Целевая мышца из существующей карты EXERCISE_TO_MUSCLE_KEY; null — записи нет. */
+/** Целевая мышца: SS-алиас (ключ TARGET_MUSCLE_DB) → BB-карта EXERCISE_TO_MUSCLE_KEY; null — записи нет. */
 function targetMuscleFor(id: string): SSExerciseTargetMuscle | null {
-  const entry = getTargetMuscleForExercise(id);
+  const aliasKey = SS_TARGET_MUSCLE_ALIAS[id];
+  const entry = (aliasKey ? TARGET_MUSCLE_DB[aliasKey] : undefined) || getTargetMuscleForExercise(id);
   if (!entry) return null;
   return {
     nameRu: entry.nameRu,
@@ -706,6 +744,7 @@ function cloneInstruction(instr: SSExerciseInstruction): SSExerciseInstruction {
     mistakes: [...instr.mistakes],
     equipment: [...instr.equipment],
     alternatives: [...instr.alternatives],
+    alternativeDetails: instr.alternativeDetails ? instr.alternativeDetails.map((a) => ({ ...a })) : undefined,
     safety: instr.safety ? [...instr.safety] : undefined,
     biomech: cloneBiomech(instr.biomech),
     targetMuscle: cloneTargetMuscle(instr.targetMuscle),
@@ -740,6 +779,7 @@ function buildForKnownId(id: string): SSExerciseInstruction {
         : GENERIC_MISTAKES[pattern] || GENERIC_MISTAKES.custom
   ).slice(0, 3);
   const profile = profileFor(id, pattern);
+  const alternatives = alternativesFor(id, name, pattern, group);
 
   return {
     exerciseId: id,
@@ -750,7 +790,8 @@ function buildForKnownId(id: string): SSExerciseInstruction {
     cues,
     mistakes,
     equipment: equipmentFor(id, pattern),
-    alternatives: alternativesFor(id, pattern, group),
+    alternatives: alternatives.names,
+    alternativeDetails: alternatives.details,
     safety: [...SAFETY_NOTE],
     stretch: profile.stretch,
     peak: profile.peak,
@@ -787,6 +828,7 @@ function genericInstruction(raw: string): SSExerciseInstruction {
     mistakes: [...GENERIC_MISTAKES.custom],
     equipment: ['инвентарь по упражнению (по плану)'],
     alternatives: [],
+    alternativeDetails: [],
     safety: [...SAFETY_NOTE],
     // Нет данных каталога — не выдумываем профиль техники (UI скрывает пустые поля).
     stretch: '',
@@ -873,7 +915,7 @@ export interface SSInstructionSummary {
   group: string;
 }
 
-/** Все 99 известных инструкций (id/name/pattern/group) в стабильном порядке. */
+/** Все известные инструкции (id/name/pattern/group) в стабильном порядке. */
 export function listAllInstructionSummaries(): SSInstructionSummary[] {
   return KNOWN_IDS.map((id) => {
     const { pattern, group } = resolvePatternGroup(id, exerciseWhy(id));
@@ -962,7 +1004,7 @@ function searchSynonymMatches(hay: string, needle: string): boolean {
 }
 
 /**
- * Поиск по 99 инструкциям: case-insensitive substring по id/name/pattern/group
+ * Поиск по известным инструкциям: case-insensitive substring по id/name/pattern/group
  * (нормализация ё→е, trim; несколько слов — через AND; пустой запрос → []).
  * Синонимы русских названий: кириллица — substring, латиница — по границе токена.
  */
