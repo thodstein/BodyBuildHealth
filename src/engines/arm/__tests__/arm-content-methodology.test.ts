@@ -38,8 +38,8 @@ const EXPECTED_SOURCES = [
 const PLACEHOLDER_RE = /\b(?:TODO|FIXME|TBD|placeholder|lorem)\b|заглушк|заполнить позже/i;
 
 describe('armExerciseWhy: полнота контент-слоя по каталогу ARM', () => {
-  it('каталог ARM = 94 упражнения и все покрыты «что / зачем / ошибка»', () => {
-    expect(ARM_EXERCISES.length).toBe(94);
+  it('каталог ARM = 167 упражнений и все покрыты «что / зачем / ошибка»', () => {
+    expect(ARM_EXERCISES.length).toBe(167);
     const missing: string[] = [];
     const incomplete: string[] = [];
     for (const ex of ARM_EXERCISES) {
@@ -56,7 +56,7 @@ describe('armExerciseWhy: полнота контент-слоя по катал
     expect(incomplete).toEqual([]);
   });
 
-  it('armExerciseWhyIds: ровно 94 уникальных id, совпадает с каталогом', () => {
+  it('armExerciseWhyIds: ровно 167 уникальных id, совпадает с каталогом', () => {
     const ids = armExerciseWhyIds();
     expect(ids.length).toBe(ARM_EXERCISES.length);
     expect(new Set(ids).size).toBe(ids.length);
@@ -81,7 +81,7 @@ describe('armExerciseWhy: полнота контент-слоя по катал
     expect(armExerciseWhyText('unknown_id_xyz')).toBe('');
   });
 
-  it('глубина: cues 2–5 у всех 94, tempo/peak/stretch из флагов каталога, progression — практика ArmProgress', () => {
+  it('глубина: cues 2–5 у всех 167, tempo/peak/stretch из флагов каталога, progression — практика ArmProgress', () => {
     for (const ex of ARM_EXERCISES) {
       const w = armExerciseWhy(ex.id)!;
       expect(Array.isArray(w.cues), ex.id).toBe(true);

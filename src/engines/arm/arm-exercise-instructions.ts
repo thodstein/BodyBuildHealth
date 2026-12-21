@@ -1,0 +1,243 @@
+/**
+ * arm-exercise-instructions.ts — ARM-R14: полные инструкции выполнения для
+ * каждого упражнения каталога ARM (100% покрытие, включая expansion).
+ *
+ * Все тексты детерминированно выводятся из реальных полей каталога ARM
+ * (`src/core/exercise-catalog-arm.ts`) и слоя «что / зачем / ошибка»
+ * (`arm-exercise-why.ts`): техника, комментарии, cues, ошибки, canReplace,
+ * pauseSeconds/peakContraction/stretchPhase, fatigueCost/jointStress/difficulty.
+ *
+ * Это методический контент (практика/эвристика проекта), не медицинские
+ * назначения и не обещание результата. Безопасность честная: острая боль —
+ * остановить упражнение и обратиться к врачу.
+ */
+import { ARM_EXERCISES } from '../../core/exercise-catalog-arm';
+import type { Exercise } from '../../core/types';
+import { armExerciseWhy } from './arm-exercise-why';
+
+export interface ArmExerciseInstruction {
+  id: string;
+  /** Исходное положение и снаряд. */
+  setup: string;
+  /** Как выполнять движение. */
+  execution: string;
+  /** Дыхание во время подхода. */
+  breathing: string;
+  /** 2–5 технических подсказок. */
+  cues: string[];
+  /** Типичные ошибки (≥1). */
+  mistakes: string[];
+  /** Меры безопасности (≥1, включая правило «боль → стоп/врач»). */
+  safety: string[];
+  /** Доступные альтернативы из canReplace/той же семьи (≥1). */
+  alternatives: string[];
+  /** Ориентир отдыха между подходами. */
+  rest: string;
+  /** Темп и акценты (пауза/пик/растянутая фаза). */
+  tempo: string;
+  /** Источник методики/техники. */
+  source: string;
+  /** Уровень опоры: практика с PMID/DOI, эвристика или метод проекта. */
+  evidence: 'practice' | 'heuristic' | 'project_method';
+}
+
+const EQUIPMENT_RU: Record<string, string> = {
+  dumbbell: 'гантель',
+  cable: 'блок',
+  barbell: 'штанга',
+  band: 'резиновая лента',
+  grip_tool: 'спец-снаряд хвата',
+  bodyweight: 'собственный вес',
+  kettlebell: 'гиря',
+  machine: 'тренажёр',
+};
+
+const CATALOG_BY_ID = new Map<string, Exercise>(ARM_EXERCISES.map((e) => [e.id, e] as const));
+
+function asSentence(raw: unknown): string {
+  const text = String(raw ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!text) return '';
+  return /[.!?]$/.test(text) ? text : `${text}.`;
+}
+
+function firstNonEmpty(...values: unknown[]): string {
+  for (const v of values) {
+    const s = String(v ?? '').trim();
+    if (s) return s;
+  }
+  return '';
+}
+
+function uniq(list: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of list) {
+    const s = raw.trim();
+    if (!s) continue;
+    if (out.some((x) => x.toLowerCase() === s.toLowerCase())) continue;
+    out.push(s);
+  }
+  return out;
+}
+
+function buildCues(ex: Exercise): string[] {
+  const why = armExerciseWhy(ex.id);
+  const raw = Array.isArray(why?.cues) ? why.cues : [];
+  const cues = uniq(raw.map((c) => String(c ?? '').trim()).filter((c) => c.length > 0)).slice(0, 5);
+  if (cues.length >= 2) return cues;
+  const target = firstNonEmpty(ex.targetMuscle, ex.name, ex.id);
+  const fallback = uniq([
+    ...cues,
+    `Цель: ${target}`,
+    'Контроль амплитуды без рывка',
+    'Держать технику под контролем',
+  ]).slice(0, 5);
+  return fallback;
+}
+
+function splitMistakes(raw: unknown): string[] {
+  const text = String(raw ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!text) return ['Работа на рывке и потеря контроля техники'];
+  const parts = text
+    .split(/;\s*|,\s*/)
+    .map((s) => s.replace(/[.;]+$/g, '').trim())
+    .filter((s) => s.length > 0);
+  const out = uniq(parts);
+  if (out.length > 0) return out;
+  return [asSentence(text)];
+}
+
+function buildSafety(ex: Exercise): string[] {
+  const safety: string[] = [];
+  const joint = String(ex.jointStress || '').toLowerCase();
+  const diff = String(ex.difficulty || '').toLowerCase();
+  const sg = String(ex.substitutionGroup || '').toLowerCase();
+  const mp = String(ex.movementPattern || '').toLowerCase();
+  const isSide = sg.includes('side_press') || mp.includes('side_press');
+  if (joint === 'high' || isSide) {
+    safety.push(
+      'Боковое/высокое давление на плечо: прогрессия не более ~10% в неделю, работать с RIR не ниже 2 и без рывка.',
+    );
+  } else if (joint === 'med' || joint === 'medium') {
+    safety.push('Суставная нагрузка средняя: не идти в отказ, контролировать локоть и кисть на всей амплитуде.');
+  } else {
+    safety.push('Суставная нагрузка низкая: разогреть кисть и локоть перед рабочими подходами.');
+  }
+  if (diff === 'advanced') {
+    safety.push('Продвинутая техника: сначала освоить подготовительный вариант со сниженным весом.');
+  } else if (diff === 'beginner') {
+    safety.push('Новичковый уровень: приоритет чистой технике, вес добавлять постепенно.');
+  }
+  if (String(ex.equipment || '') === 'grip_tool') {
+    safety.push('Спец-снаряд хвата: проверить состояние ручек и ремня, ладони должны быть сухими.');
+  }
+  safety.push('При острой боли в локте, кисти или плече — остановить упражнение и обратиться к врачу.');
+  return uniq(safety);
+}
+
+function buildAlternatives(ex: Exercise): string[] {
+  const out: string[] = [];
+  for (const rawId of ex.canReplace || []) {
+    const alt = CATALOG_BY_ID.get(String(rawId));
+    if (!alt || alt.id === ex.id) continue;
+    out.push(`${alt.name} (${alt.id})`);
+  }
+  if (out.length === 0) {
+    const sg = String(ex.substitutionGroup || '').toLowerCase();
+    for (const alt of ARM_EXERCISES) {
+      if (alt.id === ex.id) continue;
+      if (String(alt.substitutionGroup || '').toLowerCase() === sg) out.push(`${alt.name} (${alt.id})`);
+      if (out.length >= 4) break;
+    }
+  }
+  if (out.length === 0) {
+    out.push(`Подобрать доступное упражнение той же мышечной группы: ${firstNonEmpty(ex.targetMuscle, ex.name)}`);
+  }
+  return uniq(out).slice(0, 4);
+}
+
+function buildRest(ex: Exercise): string {
+  const raw = Number(ex.fatigueCost);
+  const fatigue = Number.isFinite(raw) && raw > 0 ? raw : 0;
+  let range = '60–90 с';
+  if (fatigue >= 7) range = '90–120 с';
+  else if (fatigue >= 5) range = '60–90 с';
+  else if (fatigue >= 3) range = '45–60 с';
+  else if (fatigue > 0) range = '30–45 с';
+  return `Отдых ${range} между подходами (эвристика по fatigueCost ${fatigue}/10 каталога ARM).`;
+}
+
+function buildTempo(ex: Exercise): string {
+  const why = armExerciseWhy(ex.id);
+  const tempo = firstNonEmpty(why?.tempo, 'без паузы');
+  const pause = Number(ex.pauseSeconds);
+  const pauseNote = Number.isFinite(pause) && pause > 0 ? `пауза ${pause} с` : 'без паузы';
+  const flags: string[] = [];
+  if (ex.peakContraction === true) flags.push('пиковое сокращение');
+  if (ex.stretchPhase === true) flags.push('растянутая фаза');
+  const flagNote = flags.length > 0 ? flags.join(' · ') : 'без выраженных акцентов';
+  return `Темп/акценты: ${tempo}; пауза ${pauseNote}; флаги каталога: ${flagNote}.`;
+}
+
+function buildInstruction(ex: Exercise): ArmExerciseInstruction {
+  const why = armExerciseWhy(ex.id);
+  const name = firstNonEmpty(ex.name, ex.id);
+  const target = firstNonEmpty(ex.targetMuscle, name);
+  const equipment = firstNonEmpty(EQUIPMENT_RU[String(ex.equipment || '')], ex.equipment, 'снаряд');
+  const technique = firstNonEmpty(ex.technique);
+  const comments = firstNonEmpty(ex.comments);
+  const setup = `Снаряд: ${equipment}. Исходное положение: ${asSentence(
+    technique || `устойчивая позиция для «${name}» на зону «${target}»`,
+  )}`;
+  const execution = `Выполнить «${name}» на зону «${target}»: контролируемая амплитуда и пауза в целевой точке. Ориентир каталога: ${asSentence(
+    comments || technique || `движение на зону «${target}»`,
+  )}`;
+  const isStatic =
+    /iso|hold/.test(String(ex.id || '').toLowerCase()) ||
+    /iso|hold/.test(String(ex.movementPattern || '').toLowerCase()) ||
+    Number(ex.pauseSeconds) >= 3;
+  const breathing = isStatic
+    ? 'Дыхание ровное без задержки: на статике не тужиться, вдох на расслаблении и выдох на усилии.'
+    : 'Вдох на подготовке или опускании, выдох на усилии; не задерживать дыхание на повторе.';
+  const cues = buildCues(ex);
+  const mistakes = splitMistakes(why?.mistakes);
+  const safety = buildSafety(ex);
+  const alternatives = buildAlternatives(ex);
+  const rest = buildRest(ex);
+  const tempo = buildTempo(ex);
+  const source = firstNonEmpty(why?.source, 'каталог ARM / практика');
+  const evidence: ArmExerciseInstruction['evidence'] = /PMID|doi/i.test(source) ? 'practice' : 'project_method';
+  return {
+    id: ex.id,
+    setup,
+    execution,
+    breathing,
+    cues,
+    mistakes,
+    safety,
+    alternatives,
+    rest,
+    tempo,
+    source,
+    evidence,
+  };
+}
+
+/** Полные инструкции для 100% каталога ARM (детерминированно, без времени/случайности). */
+export const ARM_EXERCISE_INSTRUCTIONS: Record<string, ArmExerciseInstruction> = Object.fromEntries(
+  ARM_EXERCISES.map((ex) => [ex.id, buildInstruction(ex)] as const),
+);
+
+/** Инструкция по id; null — если id неизвестен (честно, без шаблона). */
+export function armExerciseInstruction(id: string): ArmExerciseInstruction | null {
+  if (typeof id !== 'string' || !id) return null;
+  return Object.prototype.hasOwnProperty.call(ARM_EXERCISE_INSTRUCTIONS, id) ? ARM_EXERCISE_INSTRUCTIONS[id] : null;
+}
+
+/** Все id, для которых есть инструкция (для тестов полноты). */
+export function armExerciseInstructionIds(): string[] {
+  return Object.keys(ARM_EXERCISE_INSTRUCTIONS);
+}

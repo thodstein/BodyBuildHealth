@@ -23,6 +23,7 @@ import { ARM_EXERCISES } from '../../core/exercise-catalog-arm';
 import { armEquipmentAllows, applyArmReturnToLoadCapsToPlan, armMevCalibrationOverrides } from './arm-builder.engine';
 import { hookVolumeOf, isHookVolumeExercise } from './arm-pro5-safety.engine';
 import { injectArmTestWeek } from './arm-test-week.engine';
+import { trimArmPlanToSessionBudget } from './arm-schedule-solver';
 import { applyArmTechniqueCurriculum } from './arm-technique-curriculum.engine';
 import { armTendonBudgetFor } from './arm-tendon-budget.engine';
 import { validateArmPlan } from './arm-validator.engine';
@@ -1300,6 +1301,13 @@ export function finalizeArmPlan(plan: ArmPlan, opts?: { level?: string; tableRat
     /* диагностика опциональна */
   }
 
+  // ARM-R02: лимит времени сессии (идемпотентная подрезка) после добавлений финализатора.
+  try {
+    const maxMin = Number((plan.inputSnapshot as any)?.maxSessionMinutes);
+    if (Number.isFinite(maxMin) && maxMin > 0) trimArmPlanToSessionBudget(plan, maxMin);
+  } catch {
+    /* лимит времени не применён — не блокируем финализацию */
+  }
   // Итоговый пересчёт weeklyVolume (прямой + косвенный — единый источник)
   const weeklyVolume: Record<number, any> = {};
   for (const wk of plan.weeks) weeklyVolume[wk.week] = armWeeklyVolumeFor([wk as any]);

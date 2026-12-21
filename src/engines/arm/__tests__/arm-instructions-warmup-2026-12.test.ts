@@ -53,8 +53,8 @@ function withFirstExercise(plan: any, exerciseId: string): any {
 }
 
 describe('armExerciseWhy — глубина инструкций (cues/tempo/progression)', () => {
-  it('все 94 упражнения: cues 2–5 непустых, детерминированно; tempo/progression заполнены', () => {
-    expect(ARM_EXERCISES.length).toBe(94);
+  it('все 167 упражнений: cues 2–5 непустых, детерминированно; tempo/progression заполнены', () => {
+    expect(ARM_EXERCISES.length).toBe(167);
     for (const ex of ARM_EXERCISES) {
       const w = armExerciseWhy(ex.id)!;
       expect(w, ex.id).not.toBeNull();

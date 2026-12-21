@@ -434,8 +434,8 @@ describe('arm-planner PRO: P0 — факт дневника, разминка, �
 });
 
 describe('arm-planner PRO: каталог и CSV', () => {
-  it('каталог: 94 упражнения, валидный, новые группы закрыты', () => {
-    expect(ARM_EXERCISES.length).toBe(94); // 92 + incline_curl_db/preacher_curl_db (акценты головок)
+  it('каталог: 167 упражнений, валидный, новые группы закрыты', () => {
+    expect(ARM_EXERCISES.length).toBe(167); // 94 базовых + 73 ARM-R14 expansion (≥150)
     expect(validateArmCatalog()).toEqual([]);
     const ids = new Set(ARM_EXERCISES.map((e) => e.id));
     expect(ids.has('incline_curl_db')).toBe(true);

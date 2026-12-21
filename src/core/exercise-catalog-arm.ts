@@ -1,11 +1,14 @@
 /**
  * exercise-catalog-arm.ts — арм-упражнения (отдельный файл, не трогает main catalog).
- * 92 упражнения для армрестлинга/армлифтинга (60 + 12 ArmliftingUSA: Raptor/Crush/Clock/Inch/Flask
- * + 18 PRO-PLAN: kingsmove/разгибатели/rising/hook/side/back/containment/тренажёры
- * + добивки: thumb-оппозиция, db-экстензоры, rising с гантелью). Все поля как в
- * exercise-catalog.ts. Мерж делается локально в arm-движке.
+ * Расширенный каталог ARM (167 упражнений: 94 базовых + 73 ARM-R14 expansion):
+ * 60 + 12 ArmliftingUSA: Raptor/Crush/Clock/Inch/Flask + 18 PRO-PLAN
+ * + 4 акцента головок/скотт-хук + 73 expansion (техника/стиль hook-toproll-press-balanced,
+ * кисть, pron/sup/cup/rising, бицепс/брахиалис, back/side, плечо, кор/ноги-якорь,
+ * хват и снаряды армлифтинга). Все поля как в exercise-catalog.ts.
+ * Мерж делается локально в arm-движке.
  */
 import type { Exercise } from './types';
+import { ARM_EXERCISE_EXPANSION } from '../engines/arm/arm-exercise-expansion';
 
 export const ARM_EXERCISES: Exercise[] = [
   {
@@ -1991,6 +1994,7 @@ export const ARM_EXERCISES: Exercise[] = [
     stretchPhase: true,
     comments: 'Мобильность сустава для щипковых снарядов.',
   },
+  ...ARM_EXERCISE_EXPANSION,
 ];
 
 export function getArmExercises(): Exercise[] {

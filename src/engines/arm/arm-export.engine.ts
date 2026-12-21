@@ -405,9 +405,21 @@ export function buildArmPrintHtml(
           `<div><b>${esc(p.title)}</b> — ${esc(p.text)} <span class="meta">Источник: ${esc(p.source)} · уровень: ${esc(ruLabel(ARM_EVIDENCE_LEVEL_RU, p.level, p.level))}</span></div>`,
       ).join('')}</div></div>`
     : '';
+  // ARM-R17: объяснения/источники из плана (без доз; если прикреплены rationale-движком).
+  const planExplanationsHtml = (() => {
+    const list: any[] = Array.isArray((p as any).explanations) ? (p as any).explanations : [];
+    if (!list.length) return '';
+    const planScope = list.filter((e) => e && e.scope === 'plan').slice(0, 4);
+    const weekScope = list.filter((e) => e && e.scope === 'week').slice(0, 8);
+    return `<div class="card method"><h3>🧠 Почему такой план</h3><div class="rows">${planScope
+      .map((e) => `<div><b>${esc(e.title || '')}</b> — ${esc(e.summary || '')}</div>`)
+      .join(
+        '',
+      )}${weekScope.map((e) => `<div><b>${esc(e.title || '')}</b> — ${esc(e.summary || '')}</div>`).join('')}</div><div class="meta">Объяснения — тренировочный контекст (практика/эвристика/источники), не медицинская рекомендация.</div></div>`;
+  })();
   const css =
     '@page{margin:12mm}body{font-family:system-ui,-apple-system,sans-serif;padding:24px;max-width:960px;margin:0 auto;color:#0f172a;background:#fff}.head h1{margin:0;font-size:24px;letter-spacing:-.5px}.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chips span{font-size:11px;font-weight:700;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:999px;padding:3px 10px;color:#334155}.rat{font-size:11px;color:#334155;line-height:1.6}.wtot{font-size:10px;font-weight:700;color:#64748b}.qr{text-align:center;font-size:9px;color:#94a3b8}.qr img{border:1px solid #e2e8f0;border-radius:8px}.card{margin:12px 0;padding:12px 14px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc}.card h3{margin:0 0 8px;font-size:14px}.pro{margin:12px 0;padding:12px 14px;border:1px solid #bbf7d0;border-radius:12px;background:#f0fdf4}.pro h3{margin:0 0 8px;font-size:14px;color:#15803d}.pro-rows{font-size:11px;color:#334155;line-height:1.7}.rows{font-size:11px;color:#334155;line-height:1.7}.meta{font-size:10px;color:#64748b;margin-top:6px}.gantt{margin:12px 0}.legend{display:flex;gap:10px;font-size:10px;color:#64748b;margin-top:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}.week{margin:16px 0;page-break-inside:avoid}.week h3{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:8px}.ph{font-size:10px;font-weight:800;color:#fff;border-radius:6px;padding:2px 8px;text-transform:uppercase;letter-spacing:.5px}.note{font-size:10px;color:#334155;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:6px 10px;margin:6px 0}.sess{margin:10px 0;page-break-inside:avoid}.sess h4{font-size:13px;margin:0 0 6px}.chip{font-size:10px;font-weight:700;background:#eef2ff;border:1px solid #c7d2fe;color:#3730a3;border-radius:999px;padding:2px 8px}.chip.table{background:#ecfdf5;border-color:#6ee7b7;color:#065f46}table.t{border-collapse:collapse;width:100%;font-size:11px}table.t thead{display:table-header-group}table.t th{background:#0f172a;color:#fff;text-align:left;padding:7px 9px}table.t th:first-child{border-radius:8px 0 0 0}table.t th:last-child{border-radius:0 8px 0 0}table.t td{border:1px solid #e2e8f0;padding:6px 9px;vertical-align:top}table.t tbody tr:nth-child(even){background:#f8fafc}table.t .num{white-space:nowrap;font-variant-numeric:tabular-nums}.ex-c{font-size:9px;color:#64748b;margin-top:2px}.ex-why{font-size:9px;color:#475569;margin-top:3px;line-height:1.45}.f-critical{color:#dc2626}.f-warn{color:#b45309}.f-ok{color:#16a34a}.foot{margin-top:16px;font-size:10px;color:#94a3b8;border-top:1px solid #e2e8f0;padding-top:8px}.head{border-bottom:3px solid #0f172a;padding-bottom:12px;margin-bottom:4px}.head h1{background:linear-gradient(135deg,#0f172a,#1e3a5f);-webkit-background-clip:text;background-clip:text}.card{box-shadow:0 1px 3px rgba(15,23,42,.08)}.pro{border-left:4px solid #22c55e}.pro h3{letter-spacing:-.2px}.note{border-left:3px solid #f59e0b}.gantt{padding:10px 12px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc}table.t tbody tr:nth-child(even){background:#f8fafc}table.t tbody tr:hover{background:#eef2ff}@page{margin:12mm}.foot{display:flex;justify-content:space-between;gap:12px}::selection{background:#fde68a}@media print{body{padding:10px}img{max-width:110px}.week,.sess,.card,.pro{break-inside:avoid}.gantt{break-inside:avoid}}';
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Арм-план ${esc(pattern.name)}</title><style>${css}</style></head><body>${header}${proBlock}${methodologyBlock}${diagBlock}${gantt}${rows}<p class="foot">Профессиональный блок: РУ/РА/РН, потолок сухожилий 1.2× против мышц 1.7×, защита плечевой кости: боковая ≤3/упр первые 4 нед, >6/нед предупреждение, >9/нед блок, стол ≥50% — Кузнецов VIII, WR Rolling Thunder ${RT_WR_TEXT}, каталог ARM. Печать: откройте диалог печати и выберите «Сохранить как PDF».</p><script>window.onload=()=>window.print()</script></body></html>`;
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Арм-план ${esc(pattern.name)}</title><style>${css}</style></head><body>${header}${proBlock}${planExplanationsHtml}${methodologyBlock}${diagBlock}${gantt}${rows}<p class="foot">Профессиональный блок: РУ/РА/РН, потолок сухожилий 1.2× против мышц 1.7×, защита плечевой кости: боковая ≤3/упр первые 4 нед, >6/нед предупреждение, >9/нед блок, стол ≥50% — Кузнецов VIII, WR Rolling Thunder ${RT_WR_TEXT}, каталог ARM. Печать: откройте диалог печати и выберите «Сохранить как PDF».</p><script>window.onload=()=>window.print()</script></body></html>`;
 }
 
 export function buildArmIcs(plan: ArmPlan, startDateIso?: string): string {
@@ -1024,6 +1036,38 @@ export function buildArmCoachReportMd(plan: any, opts?: { todayIso?: string; ath
     }
   } else {
     out.push('Нет данных рекомендаций — движок рекомендаций ARM не вернул пунктов.');
+  }
+
+  // ARM-R17: объяснения/источники из плана (если прикреплены) — в Markdown-отчёте.
+  const planExplanations: any[] = Array.isArray((p as any).explanations) ? (p as any).explanations : [];
+  if (planExplanations.length) {
+    out.push('');
+    out.push('## Объяснения и источники');
+    out.push('');
+    const planScope = planExplanations.filter((e) => e && e.scope === 'plan').slice(0, 5);
+    for (const e of planScope) {
+      out.push(`### ${mdSafe(e.title, 160)}`);
+      out.push('');
+      if (e.summary) out.push(mdSafe(e.summary, 700));
+      const src = Array.isArray(e.sources)
+        ? e.sources
+            .slice(0, 5)
+            .map((s: any) => mdSafe(s.label || s.title || '', 160))
+            .filter(Boolean)
+        : [];
+      if (src.length) out.push(`Источники: ${src.join('; ')}`);
+      out.push('');
+    }
+    const exScope = planExplanations.filter((e) => e && e.scope === 'exercise').slice(0, 12);
+    if (exScope.length) {
+      out.push('### Почему упражнения здесь');
+      out.push('');
+      for (const e of exScope) {
+        out.push(`- **${mdSafe(e.title, 180)}**: ${mdSafe(e.summary, 420)}`);
+      }
+      out.push('');
+    }
+    out.push('> Объяснения — тренировочный контекст (практика/эвристика/источники), не медицинская рекомендация.');
   }
 
   pushFooter();

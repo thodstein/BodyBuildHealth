@@ -1,0 +1,27 @@
+import React, { useState } from 'react';
+import { ArmPlannerV2 } from './arm-planner-v2';
+import { ArmAutoConstructor } from './ArmAutoConstructor';
+
+/**
+ * ARM-R09: точка входа ARM-планировщика в TrainingScreen.
+ * По умолчанию — новый ARM-планировщик (два пути, режимы, объяснения, ПЭД);
+ * классический конструктор остаётся доступен кнопкой (все прежние PRO-инструменты).
+ */
+export function ArmPlannerEntry(props: { onExit?: () => void }) {
+  const [legacy, setLegacy] = useState(false);
+  if (legacy) {
+    return (
+      <div data-arm="legacy-constructor">
+        <div className="av2-row" style={{ marginBottom: 8 }}>
+          <button type="button" className="av2-btn" onClick={() => setLegacy(false)}>
+            ← Новый ARM-планировщик
+          </button>
+        </div>
+        <ArmAutoConstructor />
+      </div>
+    );
+  }
+  return <ArmPlannerV2 onExit={props.onExit} onOpenLegacy={() => setLegacy(true)} />;
+}
+
+export default ArmPlannerEntry;

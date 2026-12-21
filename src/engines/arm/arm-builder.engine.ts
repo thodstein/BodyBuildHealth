@@ -57,6 +57,19 @@ import { injectGripProtocol } from './arm-grip-protocol.engine';
 import { cyclePhaseMap, fitCycleToWeeks, getArmCycle } from './arm-cycle-library.engine';
 import { getMedley, medleyRotationForWeek } from './arm-medley.engine';
 import { estimateArmSessionDuration } from './arm-duration.engine';
+// ARM-R01/R02 (2026-12-22): контракт входа v2, авто-сплит, объём/прогрессия, нагрузка.
+import { resolveArmInput } from './arm-input-contract';
+import { resolveArmSchedule, trimArmPlanToSessionBudget } from './arm-schedule-solver';
+import {
+  computeArmVolumeAllocation,
+  armAutoDeloadReason,
+  armVolumeStatus,
+  armDeloadMultiplier,
+} from './arm-volume-allocation.engine';
+import { applyArmSelectionConstraintsToPlan } from './arm-exercise-selector.engine';
+import { applyArmLoadIncrementToPlan } from './arm-load-prescription';
+import { buildArmPedContext, applyArmPedContext, armPedHonestyLine } from './arm-ped-context.engine';
+import { attachArmExplanations } from './arm-rationale.engine';
 // PRO-5: ядро-гигиена + safety + синглы + UX (всё gated, дефолт no-op)
 import {
   taperStateFor,
@@ -856,18 +869,65 @@ const ARM_TABLE_KIND_RU: Record<string, string> = {
 };
 
 export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
-  const weeks = Math.max(1, Math.min(52, Math.round(input.weeks || 8)));
-  const discipline = input.discipline || 'armwrestling';
-  const technique = input.technique || 'balanced';
-  const goal = input.goal || 'strength';
-  const level = input.level || 'intermediate';
-  const pattern = getArmPattern(input.patternId) || ARM_SPLIT_PATTERNS[0];
-  const equipment = input.equipment || [];
-  const favorite = input.favoriteExercises || [];
-  const excluded = input.excludedExercises || [];
-  const injuries = input.injuries || [];
-  const mobilityRestrictions = input.mobilityRestrictions || [];
-  const selectionWarnings: string[] = [];
+  const resolved = resolveArmInput(input);
+  const eff = resolved.input;
+  const allocation = computeArmVolumeAllocation(eff);
+  const autoDeloadReason = armAutoDeloadReason(eff);
+  const weeks = Math.max(1, Math.min(52, Math.round(eff.weeks || 8)));
+  const discipline = eff.discipline || 'armwrestling';
+  const technique = eff.technique || 'balanced';
+  const goal = eff.goal || 'strength';
+  const level = eff.level || 'intermediate';
+  const scheduleDecision = resolveArmSchedule(eff);
+  const pattern = scheduleDecision.pattern;
+  const equipment = resolved.effectiveEquipment;
+  const favorite = eff.favoriteExercises || [];
+  const excluded = eff.excludedExercises || [];
+  const injuries = eff.injuries || [];
+  const mobilityRestrictions = eff.mobilityRestrictions || [];
+  const selectionWarnings: string[] = resolved.warnings.slice();
+  const v2Rules: string[] = [...resolved.appliedRules, ...allocation.appliedRules];
+  const v2Factors: string[] = [...allocation.factors];
+  const pedContextLines: string[] = [];
+  let armPedContext: any = null;
+  let pedApply: ReturnType<typeof applyArmPedContext> | null = null;
+  try {
+    if (
+      eff.pedContext &&
+      typeof eff.pedContext === 'object' &&
+      ('ageGatePassed' in eff.pedContext || 'medicalFlags' in eff.pedContext)
+    ) {
+      armPedContext = eff.pedContext;
+    } else if (eff.pedContext || eff.pedStatus || eff.pharmaPhase || eff.linkedSubstances) {
+      const rawPed: any = eff.pedContext && typeof eff.pedContext === 'object' ? eff.pedContext : {};
+      armPedContext = buildArmPedContext({
+        ...rawPed,
+        ...(eff.pedStatus ? { status: eff.pedStatus } : {}),
+        ...(eff.pharmaPhase ? { phase: eff.pharmaPhase } : {}),
+        ...(eff.linkedSubstances ? { substances: eff.linkedSubstances } : {}),
+        ...(eff.pedDoses ? { pedDoses: eff.pedDoses } : {}),
+        ...(eff.courseIntensity ? { courseIntensity: eff.courseIntensity } : {}),
+        ...(eff.ageYears != null ? { ageYears: eff.ageYears } : {}),
+        ...(eff.sex ? { sex: eff.sex } : {}),
+      });
+    }
+    if (armPedContext) {
+      pedApply = applyArmPedContext(eff as any, armPedContext);
+      for (const r of pedApply.appliedRules) if (!v2Rules.includes(r)) v2Rules.push(r);
+      for (const w of pedApply.warnings) selectionWarnings.push(w);
+      for (const e of pedApply.explanations) pedContextLines.push(e);
+      pedContextLines.push(armPedHonestyLine(armPedContext));
+      v2Rules.push(`pedPhase:${armPedContext.phase}`);
+      v2Factors.push(
+        `PED-контекст: фаза ${armPedContext.phase}, буст ${pedApply.effective.pedBoostAllowed ? 'разрешён (существующие эвристики)' : 'отключён'}`,
+      );
+    }
+  } catch {
+    armPedContext = null;
+    pedApply = null;
+    selectionWarnings.push('PED-контекст недоступен — план без ПЭД-допущений.');
+  }
+  if (scheduleDecision.auto) v2Rules.push('autoSplit');
   const selectionWarningKeys = new Set<string>();
   const addSelectionWarning = (key: string, text: string) => {
     if (selectionWarningKeys.has(key)) return;
@@ -1026,11 +1086,19 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   }
 
   // MRV multipliers — через adaptForPEDs с tendonCap 1.5×
+  // ARM-R06: при переданном ArmPedContext используем только разрешённые контекстом
+  // дозы/интенсивность (существующие эвристики; без новых доз/порогов).
   let pedMult = 1;
   let pedAdapt: any = null;
-  if (input.pedDoses && Object.keys(input.pedDoses).length > 0) {
+  const pedDosesForPlan: Record<string, number> | undefined = pedApply
+    ? pedApply.effective.pedBoostAllowed
+      ? pedApply.effective.pedDoses
+      : undefined
+    : input.pedDoses;
+  const pedIntensityForPlan = pedApply ? pedApply.effective.courseIntensity : input.courseIntensity;
+  if (pedDosesForPlan && Object.keys(pedDosesForPlan).length > 0) {
     const canonicalDoses: Record<string, number> = {};
-    for (const [rawId, rawDose] of Object.entries(input.pedDoses)) {
+    for (const [rawId, rawDose] of Object.entries(pedDosesForPlan)) {
       const cls = classifyPed(rawId);
       const type = cls.startsWith('aas_')
         ? 'AAS'
@@ -1049,7 +1117,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     let raw = 1;
     try {
       const activePeds = Object.keys(canonicalDoses) as Array<'AAS' | 'insulin' | 'MGF' | 'IGF1' | 'GH'>;
-      const adapt = adaptForPEDs(activePeds, { default: 10 } as any, canonicalDoses, input.courseIntensity as any);
+      const adapt = adaptForPEDs(activePeds, { default: 10 } as any, canonicalDoses, pedIntensityForPlan as any);
       raw = adapt.combinedMrvMultiplier || 1;
     } catch {
       markDegraded('PED-адаптация недоступна — MRV boost отключён');
@@ -1061,7 +1129,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   }
   let pedNote: string | null = null;
   try {
-    pedNote = pedHonestyNote(input.pedDoses as any);
+    pedNote = pedHonestyNote(pedDosesForPlan as any);
   } catch {
     markDegraded('PED-пометка недоступна');
   }
@@ -1070,13 +1138,36 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     pedAdapt = null;
     markDegraded('неизвестный PED: MRV boost отключён');
   }
-  const recoveryMult = computeArmRecoveryMult({
+  let recoveryMult = computeArmRecoveryMult({
     bodyFat: input.bodyFat,
     leanMass: input.leanMass,
-    hrvMs: input.hrvMs,
-    sleepHours: input.sleepHours,
-    stressLevel: input.stressLevel,
+    hrvMs: eff.hrvMs,
+    sleepHours: eff.sleepHours,
+    stressLevel: eff.stressLevel,
   });
+  // ARM-R02: явные HRV-baseline/болезненность/ручной множитель (только если заданы).
+  if (eff.hrvMs != null && Number(eff.hrvBaselineMs) > 0) {
+    const rel = Number(eff.hrvMs) / Number(eff.hrvBaselineMs);
+    const f = Math.max(0.88, Math.min(1.12, 0.75 + rel * 0.25));
+    recoveryMult *= f;
+    v2Rules.push('hrvBaselineMs');
+    v2Factors.push(`HRV ${eff.hrvMs} vs baseline ${eff.hrvBaselineMs}: recovery ×${f.toFixed(2)} (эвристика)`);
+  }
+  if (eff.hrvBaselineZ != null) {
+    const f = Math.max(0.88, Math.min(1.12, 1 + Number(eff.hrvBaselineZ) * 0.03));
+    recoveryMult *= f;
+    v2Rules.push('hrvBaselineZ');
+    v2Factors.push(`HRV z=${eff.hrvBaselineZ}: recovery ×${f.toFixed(2)} (эвристика)`);
+  }
+  if (eff.recoveryMultOverride != null) {
+    recoveryMult = Math.max(0.6, Math.min(1.5, Number(eff.recoveryMultOverride)));
+    v2Rules.push('recoveryMultOverride');
+    v2Factors.push(`recoveryMultOverride=${recoveryMult} (PRO-оверрайд)`);
+  }
+  if (eff.trainingYears != null) {
+    v2Rules.push(`trainingYears:${eff.trainingYears}`);
+    v2Factors.push(`стаж ${eff.trainingYears} лет (интерпретация объёма/предупреждений)`);
+  }
   const labMult = input.labMrvMultiplier ? Math.max(0.6, Math.min(1.4, input.labMrvMultiplier)) : 1;
   const nutritionMult = computeNutritionMult({
     calorieSurplus: input.calorieSurplus,
@@ -1111,7 +1202,22 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     markDegraded('ACWR недоступен — объём без поправки дневника');
   }
   // PRO-PLAN: стиль прогрессии (дефолт auto = историческое поведение).
-  const progressionStyle = ((input as any).progressionStyle || 'auto') as 'auto' | 'linear' | 'double' | 'wave';
+  // ARM-R02: loadStrategy расширяет/переопределяет progressionStyle.
+  const mappedLoadStrategy = ((): 'auto' | 'linear' | 'double' | 'wave' | null => {
+    const ls = eff.loadStrategy;
+    if (!ls || ls === 'auto') return null;
+    if (ls === 'linear') return 'linear';
+    if (ls === 'double' || ls === 'double_progression') return 'double';
+    if (ls === 'wave' || ls === 'mixed_weekly') return 'wave';
+    if (ls === 'rpe_based' || ls === 'top_set_backoff') return 'auto';
+    return null;
+  })();
+  const progressionStyle = (mappedLoadStrategy || (input as any).progressionStyle || 'auto') as
+    'auto' | 'linear' | 'double' | 'wave';
+  if (eff.loadStrategy) {
+    v2Rules.push(`loadStrategy:${eff.loadStrategy}`);
+    v2Factors.push(`loadStrategy=${eff.loadStrategy} → progressionStyle=${progressionStyle} (эвристика)`);
+  }
   // labWarnings уже учтены в labMult, но tendonWarnings отдельно
 
   // PRO-PLAN P0-1: обратная связь «план ↔ факт» — факт дневника важнее плановой
@@ -1257,10 +1363,12 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     const mevEff = Math.min(mevOverrides[m] ?? lm.mev, mrv);
     // target — базовая норма без спец-буста: буст/поддержка применяются по неделе
     // (баланс-недели не должны нести объём активного блока — аудит 2026-12).
-    const target = Math.min(
+    const targetBase = Math.min(
       mrv,
       Math.max(mevEff, Math.round(lm.mav * (goal === 'hypertrophy' ? 1 : goal === 'strength' ? 0.9 : 0.85))),
     );
+    // ARM-R02: volumeGoal (MEV/MAV/MRV) меняет целевые сеты в пределах MEV..MRV.
+    const target = allocation.goalSet(targetBase, mrv);
     volumeTargets[m] = {
       muscle: m,
       frequency: freq,
@@ -1270,7 +1378,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
       targetSets: target,
       minSetsPerSession: 2,
       maxSetsPerSession: perExerciseCap(m, level),
-      rationale: `target ${target}`,
+      rationale: `target ${target}${allocation.goal !== 'mav' ? ` (volumeGoal=${allocation.goal})` : ''}`,
     };
   }
   // 26.10.2026 (§8 п.1): ER:IR risk (Gonzaga/Pascoa 2026, PMID 41696553 — у армрестлеров
@@ -1681,7 +1789,8 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   let dropSetsApplied = 0; // P1-9: применённые drop-set мини-сеты
 
   for (let w = 1; w <= weeks; w++) {
-    const phase = (phaseMap[w] || 'accumulation') as any;
+    const phase = (w === 1 && autoDeloadReason ? 'deload' : phaseMap[w] || 'accumulation') as any;
+    if (w === 1 && autoDeloadReason) v2Factors.push(`autoDeload week1: ${autoDeloadReason} (практика/эвристика)`);
     const isDeload = phase === 'deload';
     const isPeaking = phase === 'peaking';
     const weekSpecs = specForWeek(specSchedule, w);
@@ -1703,6 +1812,20 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     else if (kind === 'stress') weekMult = 0.55;
     else if (kind === 'heavy') weekMult = 0.85;
     else weekMult = w <= 3 ? 0.9 : 1;
+    // ARM-R02: явный тип делоада (volume/neural/mini/full_rest) меняет глубину разгрузки.
+    if (isDeload && input.deloadType && !cycleTaperActive) weekMult = armDeloadMultiplier(input.deloadType);
+    // ARM-R02: volumeRamp/volumeWave/soreness010 (при явных новых полях; иначе no-op).
+    try {
+      if (!cycleTaperActive) {
+        // Для делода тип уже применён выше; для остальных — ramp/wave/soreness.
+        if (!isDeload) weekMult = allocation.weekMultiplier(w, phase, weekMult);
+        else if (eff.soreness010 != null && eff.soreness010 >= 7 && w === 1) weekMult *= 0.9;
+      }
+    } catch {
+      /* аллокация объёма недоступна — оставляем базовый множитель */
+    }
+    // ARM-R02: auto-делоад по ACWR/готовности/болезненности (только opt-in).
+    if (eff.autoDeload && autoDeloadReason && w === 1 && weeks > 1) weekMult = Math.min(weekMult, 0.6);
     // tendon deload первые 4 недели для beginner — ещё ×0.85 сверху уже учтённого tendonMult, но тут дополнительно для объёма
     if (level === 'beginner' && w <= 4) weekMult *= 0.92;
     // PRO-PLAN: прогрессия недели — auto/linear (%/нед, включая дефолт цикла),
@@ -1748,7 +1871,11 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     let gripPhaseName: string | null = null;
     try {
       if (input.gripWeek != null || input.gripPhase != null || (input as any).gripAuto === true) {
-        const gp = buildGripRpe({ week: (input.gripWeek ?? w) as number, phase: input.gripPhase });
+        const gripWeekForPhase = (input as any).gripAuto === true ? w : ((input.gripWeek ?? w) as number);
+        const gp = buildGripRpe({
+          week: gripWeekForPhase as number,
+          phase: (input as any).gripAuto === true ? undefined : input.gripPhase,
+        });
         gripPhaseName = gp.phase;
         if (gp.phase === 'deload') gripPhaseMult = 0.6;
         else if (gp.phase === 'peak') {
@@ -1920,10 +2047,11 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           (input as any).rpeParity === true && !isDeload && phase !== 'peaking'
             ? strengthLogRir(Math.min(8, Math.max(1, w)), effCh)
             : rirFor(effCh, phase, w, technique);
+        const sorenessRir = w === 1 && Number(eff.soreness010) >= 7 ? 1 : 0;
         const rirRaw =
           wantSingles && larratt
             ? larratt.rir
-            : Math.max(0, Math.min(5, rirBase + (pro.rirShift || 0) + iqRir + hookShift + peakRir));
+            : Math.max(0, Math.min(5, rirBase + (pro.rirShift || 0) + iqRir + hookShift + peakRir + sorenessRir));
         // Плечевые стабилизаторы — high-rep RIR≥2 (checkShoulderGuard); иначе
         // тяжёлая сессия ставит RIR 1 и guard ругается (аудит 2026-12).
         const rir = mus === 'shoulder_stab' ? Math.max(2, rirRaw) : rirRaw;
@@ -2763,7 +2891,15 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   }
   // TOP wave-13: отдельный peak-протокол хвата (только явная фаза, не авто)
   try {
-    const gp = String(input.gripPhase || '').toLowerCase();
+    let gp = String(input.gripPhase || '').toLowerCase();
+    // ARM-R02 fix: gripAuto теперь доходит до injectGripProtocol (фаза последней недели).
+    if (!gp && (input as any).gripAuto === true) {
+      try {
+        gp = String(buildGripRpe({ week: weeks }).phase || '').toLowerCase();
+      } catch {
+        gp = '';
+      }
+    }
     if (gp === 'peak' || gp === 'intensification') {
       const gf = String((input as any).gripFocus || '').toLowerCase();
       const gmus = gf === 'pinch' || gf === 'hub' ? 'grip_pinch' : gf === 'crush' ? 'grip_crush' : 'grip_support';
@@ -2773,7 +2909,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
         workMax: mergedWorkMax,
         mrv: mrvByMuscle[gmus],
         level,
-        equipment: input.equipment,
+        equipment,
       });
       for (let i = 0; i < planWeeks.length; i++) planWeeks[i] = inj.plan.weeks[i];
       for (const line of inj.plan.rationale || []) rationale.push(line);
@@ -2834,7 +2970,28 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   const weeklyVolume: Record<number, Record<string, any>> = {};
   for (const wk of planWeeks) weeklyVolume[wk.week] = armWeeklyVolumeFor([wk as any]);
 
-  return {
+  // ARM-R02: rationale новых входов и производных (честные эвристики/правила).
+  if (v2Factors.length) rationale.push(`⚙️ Генерация v2: ${v2Factors.join('; ')}.`);
+  if (scheduleDecision.auto) {
+    rationale.push(`Расписание: ${scheduleDecision.reason} → сплит «${pattern.name}» (авто-подбор).`);
+    for (const w of scheduleDecision.warnings) selectionWarnings.push(w);
+  }
+  if (resolved.derivedWeightClass) {
+    rationale.push(`Класс (авто из веса/пола): ${resolved.derivedWeightClass} (WAF-сетка; нормативная справка).`);
+  }
+  if (eff.maxSessionMinutes) {
+    rationale.push(`Лимит времени сессии: ${eff.maxSessionMinutes} мин (бюджет упражнений/сетов — эвристика).`);
+  }
+  if (eff.fewerCompound)
+    rationale.push('Режим «меньше многосуставных»: приоритет изоляции/меньше усталости (эвристика).');
+  if (eff.avoidAxialLoad)
+    rationale.push('Ограничение осевой нагрузки: осевые упражнения исключаются (правило безопасности).');
+  if (eff.autoDeload && autoDeloadReason)
+    rationale.push(`Авто-делоад: триггер «${autoDeloadReason}» — первая неделя разгрузочная (практика).`);
+  if (selectionWarnings.length) proWarnings.push(...selectionWarnings);
+  if (pedContextLines.length) rationale.push(...pedContextLines);
+
+  const plan: ArmPlan = {
     pattern,
     weeks: planWeeks,
     rotationMuscleVolume: Object.fromEntries(ARM_MUSCLES.map((m) => [m, volumeTargets[m]?.targetSets || 0])),
@@ -2845,6 +3002,9 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     goal: goal as any,
     volumeLandmarks: ARM_MUSCLES.map((m) => {
       const lm = getArmLandmarks(level, m);
+      const nonDeload = planWeeks.filter((w: any) => w.phase !== 'deload' && !w.deload);
+      const vals = nonDeload.map((w: any) => Number(weeklyVolume[w.week]?.[m]?.directSets || 0));
+      const avg = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
       return {
         group: m,
         label: m,
@@ -2853,7 +3013,8 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
         mev: lm.mev,
         mav: lm.mav,
         mrv: lm.mrv,
-        status: 'optimal' as any,
+        // ARM-R02: реальный статус объёма вместо захардкоженного 'optimal'.
+        status: (avg > 0 ? armVolumeStatus(avg, lm.mev, lm.mav, lm.mrv) : 'below_mev') as any,
       };
     }),
     muscleFrequency: muscleFreq,
@@ -2867,7 +3028,45 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     blocks: planBlocks,
     progressionStyle,
     peakWindows: peaksRuntime.windows,
+    generationMeta: {
+      version: 2,
+      mode: resolved.mode,
+      path: resolved.path,
+      factors: v2Factors,
+      appliedRules: Array.from(new Set(v2Rules)),
+      ...(scheduleDecision.auto ? { autoSplitReason: scheduleDecision.reason } : {}),
+      ...(autoDeloadReason ? { autoDeloadReason } : {}),
+      ...(resolved.derivedWeightClass ? { derivedWeightClass: resolved.derivedWeightClass } : {}),
+    },
     ...(readinessAdjustment ? { readinessAdjustment } : {}),
     ...(returnToLoadApplied ? { returnToLoadApplied } : {}),
   };
+  // ARM-R02: пост-применение ограничений выбора, шага нагрузки и лимита времени.
+  try {
+    applyArmSelectionConstraintsToPlan(plan, eff);
+  } catch {
+    selectionWarnings.push('Ограничения выбора не применены — проверьте avoidAxialLoad/fewerCompound.');
+  }
+  try {
+    applyArmLoadIncrementToPlan(plan, eff.loadIncrementKg);
+  } catch {
+    /* шаг округления не задан/недоступен */
+  }
+  if (eff.maxSessionMinutes) {
+    try {
+      trimArmPlanToSessionBudget(plan, eff.maxSessionMinutes);
+    } catch {
+      selectionWarnings.push('Лимит времени сессии не применён — проверьте maxSessionMinutes.');
+    }
+  }
+  // ARM-R05: структурированные объяснения подключаются в режимах/планировщике v2
+  // (для legacy-вызовов без mode/path/explanationLevel не утяжеляем build).
+  if (eff.mode || eff.path || eff.explanationLevel) {
+    try {
+      return attachArmExplanations(plan, eff);
+    } catch {
+      /* объяснения опциональны; план остаётся валидным */
+    }
+  }
+  return plan;
 }

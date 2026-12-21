@@ -364,7 +364,57 @@ export interface ArmBuilderInput {
   /** Фактические веса по `exerciseId` (`workMaxByExercise` профиля): перекрывают
    *  мышцевую базу workMax для конкретного упражнения (как BB autoCalibrateFromStored). */
   workMaxByExercise?: Record<string, number>;
+
+  // ── ARM-R01/R02 (2026-12-22): контракт входа v2 ──────────────────────────────
+  mode?: ArmPlannerMode;
+  path?: ArmPlannerPath;
+  autoSplit?: boolean;
+  volumeGoal?: ArmVolumeGoal;
+  volumeRamp?: ArmVolumeRamp;
+  volumeWave?: boolean;
+  maxSessionMinutes?: number;
+  loadStrategy?: ArmLoadStrategy;
+  autoDeload?: boolean;
+  deloadType?: ArmDeloadType;
+  trainingYears?: number;
+  recoveryMultOverride?: number;
+  hrvBaselineMs?: number;
+  hrvBaselineZ?: number;
+  soreness010?: number;
+  vbt?: { exerciseId?: string; velocityLossPct?: number };
+  gymProfileId?: 'full_gym' | 'home_minimal' | 'travel';
+  loadIncrementKg?: number;
+  avoidAxialLoad?: boolean;
+  fewerCompound?: boolean;
+  previousPlans?: ArmPlan[];
+  cooldownHistory?: string[];
+  readyProgramId?: string;
+  adaptationMode?: 'faithful' | 'adapt';
+  targetWeeks?: number;
+  pedContext?: any;
+  pedStatus?: 'none' | 'declared' | 'declined';
+  pharmaPhase?: 'off' | 'on_course' | 'cruise' | 'trt' | 'pct' | 'unknown';
+  linkedSubstances?: Array<{
+    id?: string;
+    name?: string;
+    class?: string;
+    dose?: number;
+    unit?: string;
+    frequency?: string;
+    source?: string;
+  }>;
+  platformOrg?: 'waf_2026' | 'ausa_2026' | 'ironmind' | 'local';
+  explanationLevel?: 'brief' | 'standard' | 'full';
+  inputVersion?: 2;
 }
+
+export type ArmPlannerMode = 'fast' | 'standard' | 'pro';
+export type ArmPlannerPath = 'ready' | 'data';
+export type ArmVolumeGoal = 'mev' | 'mav' | 'mrv';
+export type ArmVolumeRamp = 'standard' | 'preloaded' | 'flat';
+export type ArmLoadStrategy =
+  'auto' | 'linear' | 'double' | 'wave' | 'double_progression' | 'rpe_based' | 'top_set_backoff' | 'mixed_weekly';
+export type ArmDeloadType = 'volume' | 'neural' | 'mini' | 'full_rest';
 
 export type ArmCalibrationExercise =
   | 'wrist_curl'
@@ -443,6 +493,8 @@ export interface ArmExercise {
   restSeconds?: number;
   comment?: string;
   rationale?: string;
+  /** Ссылки на структурированные объяснения (arm-rationale.engine). */
+  rationaleRefs?: string[];
   movementPattern?: string;
   substitutionGroup?: string;
   warmupSets?: { load: number; reps: number }[];
@@ -557,6 +609,19 @@ export interface ArmPlan {
   readinessAdjustment?: { status: string; volumeMult: number; rirShift: number; applied: boolean };
   /** Верхние границы возврата к нагрузке, применённые к плану (если передан returnToLoad). */
   returnToLoadApplied?: ArmReturnToLoadApply & { applied: boolean };
+  /** ARM-R05: структурированные объяснения плана/недель/сессий/упражнений/терминов. */
+  explanations?: any[];
+  /** ARM-R02: метаданные генерации v2 (resolved input, factors, applied rules). */
+  generationMeta?: {
+    version: 2;
+    mode?: ArmPlannerMode;
+    path?: ArmPlannerPath;
+    factors?: string[];
+    appliedRules?: string[];
+    autoSplitReason?: string;
+    readiness?: Record<string, unknown>;
+    [key: string]: unknown;
+  };
 }
 
 export interface ArmValidationResult {

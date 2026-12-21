@@ -1,0 +1,286 @@
+import React, { useMemo, useState } from 'react';
+import type { ArmBuilderInput } from '../../../engines/arm/arm-types';
+import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
+import {
+  ARM_MEASUREMENT_KEYS,
+  ARM_MEASUREMENT_LABEL,
+  ARM_MEASUREMENT_UNIT,
+  measurementsToArmBench,
+  normalizeArmMeasurements,
+  type ArmMeasurements,
+} from '../../../engines/arm/arm-measurements.engine';
+import { loadArmMeasurements, patchArmMeasurements } from '../../../engines/arm/arm-measurements.store';
+import { recalibrateArmWeights, type ArmWeightFactRow } from '../../../engines/arm/arm-weight-recalibration.engine';
+import { calibrateArmMevV2 } from '../../../engines/arm/arm-mev-calibration-v2.engine';
+import { suggestArmPlateauReplacement } from '../../../engines/arm/arm-plateau-replace.engine';
+import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
+import { ArmNotice } from './arm-ui-states';
+
+function numOrUndef(v: string): number | undefined {
+  if (v.trim() === '') return undefined;
+  const n = Number(v.replace(',', '.'));
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/** ARM-R15: единый ввод замеров (RT/Axle/Pinch/Hub/Block/Saxon/CoC/…) — один профиль для всех экранов. */
+export function ArmMeasurementsCard(props: { onApplyBench?: (bench: Record<string, number>) => void }) {
+  const [values, setValues] = useState<ArmMeasurements>(() => loadArmMeasurements());
+  const [saved, setSaved] = useState<string | null>(null);
+  const setKey = (k: (typeof ARM_MEASUREMENT_KEYS)[number], v: string) => {
+    const n = numOrUndef(v);
+    setValues((prev) => {
+      const next = normalizeArmMeasurements(prev);
+      if (n == null) delete next.values[k];
+      else next.values[k] = n;
+      return next;
+    });
+  };
+  return (
+    <div className="av2-card" data-arm="v2-measurements">
+      <h3 className="av2-card-title">Единый профиль замеров</h3>
+      <p className="av2-sub">
+        Один ввод RT/Axle/Pinch/Hub/Block/Saxon/CoC/Silver Bullet и др. — используется конструктором, библиотекой и
+        диагностикой.
+      </p>
+      <div className="av2-grid3">
+        {ARM_MEASUREMENT_KEYS.map((k) => (
+          <label key={k} className="av2-field">
+            <span className="av2-label">{ARM_MEASUREMENT_LABEL[k]}</span>
+            <input
+              className="av2-input"
+              inputMode="decimal"
+              value={values.values[k] ?? ''}
+              onChange={(e) => setKey(k, e.target.value)}
+              aria-label={`${ARM_MEASUREMENT_LABEL[k]} (${ARM_MEASUREMENT_UNIT[k]})`}
+              placeholder={ARM_MEASUREMENT_UNIT[k]}
+            />
+          </label>
+        ))}
+      </div>
+      <div className="av2-row" style={{ marginTop: 8 }}>
+        <button
+          type="button"
+          className="av2-btn av2-btn-primary"
+          onClick={() => {
+            const res = patchArmMeasurements(values);
+            setSaved(res.updatedAt ? `Сохранено (${res.updatedAt.slice(0, 19)}).` : 'Сохранено.');
+          }}
+        >
+          Сохранить замеры
+        </button>
+        <button
+          type="button"
+          className="av2-btn"
+          onClick={() => {
+            const bench = measurementsToArmBench(values);
+            props.onApplyBench?.(bench);
+            setSaved('Бенчмарки переданы в конструктор.');
+          }}
+        >
+          Применить как бенчмарки
+        </button>
+        {saved ? <span className="av2-sub">{saved}</span> : null}
+      </div>
+    </div>
+  );
+}
+
+/** ARM-R16: шаг «Реальные веса» — факт → e1RM → workMaxByExercise (предложение с источником). */
+export function ArmRecalibrateCard(props: {
+  baseWorkMaxByExercise?: Record<string, number>;
+  onApply?: (workMaxByExercise: Record<string, number>, rationale: string[]) => void;
+}) {
+  const [exerciseId, setExerciseId] = useState(ARM_EXERCISES[0]?.id || 'wrist_curl_belt');
+  const [weight, setWeight] = useState('');
+  const [reps, setReps] = useState('8');
+  const [hold, setHold] = useState('');
+  const [result, setResult] = useState<ReturnType<typeof recalibrateArmWeights> | null>(null);
+  const run = () => {
+    const facts: ArmWeightFactRow[] = [
+      {
+        exerciseId,
+        weightKg: numOrUndef(weight),
+        reps: numOrUndef(reps),
+        holdSec: numOrUndef(hold),
+      },
+    ];
+    const res = recalibrateArmWeights({
+      workMaxByExercise: props.baseWorkMaxByExercise || {},
+      facts,
+      merge: 'replace',
+    });
+    setResult(res);
+  };
+  return (
+    <div className="av2-card" data-arm="v2-recalibrate">
+      <h3 className="av2-card-title">Реальные веса → перекалибровка</h3>
+      <p className="av2-sub">
+        Оценка e1RM по факту (Epley ≤10 повторов / hold); это оценка, не замер 1ПМ. Применяется только по вашему
+        нажатию.
+      </p>
+      <div className="av2-grid3">
+        <label className="av2-field">
+          <span className="av2-label">Упражнение (id каталога)</span>
+          <input
+            className="av2-input"
+            value={exerciseId}
+            onChange={(e) => setExerciseId(e.target.value.trim())}
+            aria-label="Упражнение для перекалибровки"
+          />
+        </label>
+        <label className="av2-field">
+          <span className="av2-label">Вес, кг</span>
+          <input className="av2-input" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} />
+        </label>
+        <label className="av2-field">
+          <span className="av2-label">Повторы (или холд, сек)</span>
+          <div className="av2-row">
+            <input
+              className="av2-input"
+              inputMode="numeric"
+              value={reps}
+              onChange={(e) => setReps(e.target.value)}
+              aria-label="Повторы"
+              style={{ flex: 1 }}
+            />
+            <input
+              className="av2-input"
+              inputMode="numeric"
+              value={hold}
+              onChange={(e) => setHold(e.target.value)}
+              aria-label="Холд, сек"
+              placeholder="сек"
+              style={{ flex: 1 }}
+            />
+          </div>
+        </label>
+      </div>
+      <div className="av2-row" style={{ marginTop: 8 }}>
+        <button type="button" className="av2-btn" onClick={run}>
+          Рассчитать перекалибровку
+        </button>
+        {result?.applied.length && props.onApply ? (
+          <button
+            type="button"
+            className="av2-btn av2-btn-primary"
+            onClick={() => props.onApply?.(result.workMaxByExercise, result.rationale)}
+          >
+            Применить к workMax
+          </button>
+        ) : null}
+      </div>
+      {result ? (
+        <ArmNotice tone={result.applied.length ? 'ok' : 'info'}>
+          {result.rationale.join(' ')}
+          {result.applied.map((a) => ` ${a.exerciseId}: ${a.previous ?? '—'} → ${a.next} кг (${a.note}).`).join('')}
+        </ArmNotice>
+      ) : null}
+    </div>
+  );
+}
+
+/** ARM-R16: 3-сигнальная MEV-калибровка (pump/soreness/performance). */
+export function ArmMevV2Card(props: {
+  level?: string;
+  onApply?: (result: ReturnType<typeof calibrateArmMevV2>) => void;
+}) {
+  const [muscle, setMuscle] = useState('wrist_flexors');
+  const [pump, setPump] = useState('3');
+  const [soreness, setSoreness] = useState('2');
+  const [perf, setPerf] = useState('3');
+  const result = useMemo(
+    () =>
+      calibrateArmMevV2({
+        level: props.level || 'intermediate',
+        signals: [
+          {
+            muscle,
+            pump: numOrUndef(pump),
+            soreness: numOrUndef(soreness),
+            performance: numOrUndef(perf),
+          },
+        ],
+      }),
+    [muscle, pump, soreness, perf, props.level],
+  );
+  return (
+    <div className="av2-card" data-arm="v2-mev-v2">
+      <h3 className="av2-card-title">MEV-калибровка v2 (3 сигнала)</h3>
+      <p className="av2-sub">Эвристика/практика: насос, болезненность, работоспособность 0–5. Не медицинская шкала.</p>
+      <div className="av2-grid2">
+        <label className="av2-field">
+          <span className="av2-label">Мышца</span>
+          <div className="av2-row">
+            {ARM_MUSCLES.map((m) => (
+              <button
+                key={m}
+                type="button"
+                className="av2-chip"
+                aria-pressed={muscle === m}
+                onClick={() => setMuscle(m)}
+              >
+                {ARM_MUSCLE_RU[m] || m}
+              </button>
+            ))}
+          </div>
+        </label>
+        <div className="av2-grid3">
+          <label className="av2-field">
+            <span className="av2-label">Насос 0–5</span>
+            <input className="av2-input" inputMode="numeric" value={pump} onChange={(e) => setPump(e.target.value)} />
+          </label>
+          <label className="av2-field">
+            <span className="av2-label">Болезненность 0–5</span>
+            <input
+              className="av2-input"
+              inputMode="numeric"
+              value={soreness}
+              onChange={(e) => setSoreness(e.target.value)}
+            />
+          </label>
+          <label className="av2-field">
+            <span className="av2-label">Работоспособность 0–5</span>
+            <input className="av2-input" inputMode="numeric" value={perf} onChange={(e) => setPerf(e.target.value)} />
+          </label>
+        </div>
+      </div>
+      <p className="av2-sub">{result.summary.join(' · ')}</p>
+      {props.onApply ? (
+        <button type="button" className="av2-btn" onClick={() => props.onApply?.(result)}>
+          Применить MEV-калибровку
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** ARM-R16: подбор замены при плато. */
+export function ArmPlateauCard() {
+  const [exerciseId, setExerciseId] = useState(ARM_EXERCISES[0]?.id || 'wrist_curl_belt');
+  const [stalled, setStalled] = useState('3');
+  const res = useMemo(
+    () => suggestArmPlateauReplacement({ exerciseId, stalledWeeks: Number(stalled) || 0 }),
+    [exerciseId, stalled],
+  );
+  return (
+    <div className="av2-card" data-arm="v2-plateau">
+      <h3 className="av2-card-title">Застой/плато → замена</h3>
+      <div className="av2-grid2">
+        <label className="av2-field">
+          <span className="av2-label">Упражнение (id)</span>
+          <input className="av2-input" value={exerciseId} onChange={(e) => setExerciseId(e.target.value.trim())} />
+        </label>
+        <label className="av2-field">
+          <span className="av2-label">Недель застоя</span>
+          <input
+            className="av2-input"
+            inputMode="numeric"
+            value={stalled}
+            onChange={(e) => setStalled(e.target.value)}
+          />
+        </label>
+      </div>
+      <ArmNotice tone={res.replaceWith ? 'ok' : 'info'}>{res.reason}</ArmNotice>
+    </div>
+  );
+}

@@ -93,7 +93,7 @@ import { computeStructuredAnalytics } from '../../engines/structured-analytics.e
   import('./combat/CombatConstructor').then((m) => ({ default: m.CombatConstructor })),
 );
 /* lazy */ const ArmAutoConstructor = React.lazy(() =>
-  import('./TrainingScreen_parts/ArmAutoConstructor').then((m) => ({ default: m.ArmAutoConstructor })),
+  import('./TrainingScreen_parts/arm-planner-entry').then((m) => ({ default: m.ArmPlannerEntry })),
 );
 /* lazy */ const ProgramManagerPanel = React.lazy(() =>
   import('./TrainingScreen_parts/ProgramManagerPanel').then((m) => ({ default: m.ProgramManagerPanelWithProvider })),
