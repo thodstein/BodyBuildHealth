@@ -39,7 +39,9 @@ describe('apk-share (Labs/Pharma/Risks выдача в АПК)', () => {
   it('dataUrlToFile: конвертирует dataUrl камеры в File', () => {
     const bytes = new Uint8Array([1, 2, 3]);
     let bin = '';
-    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    bytes.forEach((b) => {
+      bin += String.fromCharCode(b);
+    });
     const url = `data:image/jpeg;base64,${btoa(bin)}`;
     const f = dataUrlToFile(url, 'lab-photo.jpg');
     expect(f).not.toBeNull();
@@ -51,7 +53,9 @@ describe('apk-share (Labs/Pharma/Risks выдача в АПК)', () => {
   it('dataUrlToFileAsync: fetch-путь даёт тот же File (АПК-фикс Sep 2026)', async () => {
     const bytes = new Uint8Array([10, 20, 30, 40]);
     let bin = '';
-    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    bytes.forEach((b) => {
+      bin += String.fromCharCode(b);
+    });
     const url = `data:image/jpeg;base64,${btoa(bin)}`;
     const f = await dataUrlToFileAsync(url, 'lab-photo.jpg');
     expect(f).not.toBeNull();
@@ -80,7 +84,8 @@ describe('apk-share (Labs/Pharma/Risks выдача в АПК)', () => {
   it('saveTextFileApk: native — Filesystem+Share, web — <a download>', async () => {
     mockedIsNative.mockReturnValue(true);
     expect(await saveTextFileApk('labs.csv', 'a;b')).toBe('saved');
-    expect(mockedSave).toHaveBeenCalledWith('labs.csv', 'a;b');
+    // CSV на native тоже уходит с UTF-8 BOM (кириллица в Excel/файловых просмотрщиках).
+    expect(mockedSave).toHaveBeenCalledWith('labs.csv', '\uFEFFa;b');
 
     mockedIsNative.mockReturnValue(false);
     mockedSave.mockClear();

@@ -35,10 +35,11 @@ describe('labs-profile-sync: labsStatusForCount', () => {
 });
 
 describe('labs-profile-sync: isNewerLabDate', () => {
-  it('дата из будущего относительно записи побеждает, обратное — нет', () => {
+  it('дата из будущего относительно записи побеждает, обратное — нет; равная дата перезаписывает', () => {
     expect(isNewerLabDate('2026-05-01', '2026-01-01')).toBe(true);
     expect(isNewerLabDate('2026-01-01', '2026-05-01')).toBe(false);
-    expect(isNewerLabDate('2026-05-01', '2026-05-01')).toBe(false);
+    // Same-day overwrite (волна 5): повторный ввод/импорт в тот же день заменяет значение.
+    expect(isNewerLabDate('2026-05-01', '2026-05-01')).toBe(true);
   });
 
   it('невалидная дата не побеждает', () => {
@@ -84,12 +85,7 @@ describe('labs-profile-sync: mergeLabsSummary', () => {
   });
 
   it('общая дата бланка используется, если у записи своей даты нет', () => {
-    const out = mergeLabsSummary(
-      {},
-      [{ code: 'ALT', value: 30 }],
-      '2026-04-04',
-      TODAY,
-    );
+    const out = mergeLabsSummary({}, [{ code: 'ALT', value: 30 }], '2026-04-04', TODAY);
     expect(out.summary.ALT).toEqual({ value: 30, date: '2026-04-04', unit: undefined });
     expect(out.lastEnteredDate).toBe('2026-04-04');
   });
@@ -145,7 +141,9 @@ describe('labs-profile-sync: applyLabsSummaryToProfile', () => {
       undefined,
       TODAY,
       () => ({ settings: { personal: { weight: 80 }, labs: { status: 'none', summary: {} } } }),
-      (patch) => { written = patch; },
+      (patch) => {
+        written = patch;
+      },
     );
     expect(ok).toBe(true);
     expect(written.settings.personal).toEqual({ weight: 80 });
@@ -161,7 +159,9 @@ describe('labs-profile-sync: applyLabsSummaryToProfile', () => {
       undefined,
       TODAY,
       () => ({ settings: {} }),
-      () => { called = true; },
+      () => {
+        called = true;
+      },
     );
     expect(ok).toBe(false);
     expect(called).toBe(false);
@@ -172,7 +172,9 @@ describe('labs-profile-sync: applyLabsSummaryToProfile', () => {
       [{ code: 'ALT', value: 40 }],
       undefined,
       TODAY,
-      () => { throw new Error('no profile'); },
+      () => {
+        throw new Error('no profile');
+      },
       () => {},
     );
     expect(ok).toBe(false);

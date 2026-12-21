@@ -27,23 +27,64 @@ interface DayMealsListProps {
 }
 
 export const DayMealsList: React.FC<DayMealsListProps> = ({
-  dayMeals, onEditItem, onDeleteItem, onCopyMeal, onSavePreset,
-  onImportFromPlan, onClearDay, onFillMicros, selectedDate, copySource, onPasteMeal, onCancelCopy,
-  onRepeatYesterday, onAddFood, onAddToMeal, userWeightKg, userAge,
+  dayMeals,
+  onEditItem,
+  onDeleteItem,
+  onCopyMeal,
+  onSavePreset,
+  onImportFromPlan,
+  onClearDay,
+  onFillMicros,
+  selectedDate,
+  copySource,
+  onPasteMeal,
+  onCancelCopy,
+  onRepeatYesterday,
+  onAddFood,
+  onAddToMeal,
+  userWeightKg,
+  userAge,
 }) => {
   const mealNames = Object.keys(dayMeals);
   const hasData = mealNames.length > 0;
 
   if (!hasData) {
     return (
-      <div className="day-empty nut-daymeals-empty nd-dayempty" style={{ textAlign: 'center', padding: '32px 20px 28px', borderRadius: 16, background: 'linear-gradient(135deg, rgba(0,230,138,0.06), rgba(24,24,27,0.9))', border: '1px solid rgba(0,230,138,0.12)', boxShadow:'0 4px 16px rgba(0,0,0,0.15)' }}>
+      <div
+        className="day-empty nut-daymeals-empty nd-dayempty"
+        style={{
+          textAlign: 'center',
+          padding: '32px 20px 28px',
+          borderRadius: 16,
+          background: 'linear-gradient(135deg, rgba(0,230,138,0.06), rgba(24,24,27,0.9))',
+          border: '1px solid rgba(0,230,138,0.12)',
+          boxShadow: '0 4px 16px rgba(0,0,0,0.15)',
+        }}
+      >
         {isNativeApp() ? (
           <NativeEmptyArt kind="plate" />
         ) : (
-          <div style={{ width:56, height:56, borderRadius:16, background:'rgba(0,230,138,0.1)', border:'1px solid rgba(0,230,138,0.15)', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 12px', fontSize:28 }}>🍽</div>
+          <div
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: 16,
+              background: 'rgba(0,230,138,0.1)',
+              border: '1px solid rgba(0,230,138,0.15)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 12px',
+              fontSize: 28,
+            }}
+          >
+            🍽
+          </div>
         )}
         <div style={{ fontSize: 13, color: '#fff', marginBottom: 6, fontWeight: 700 }}>Пока пусто — начните день</div>
-        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginBottom:14, lineHeight:1.5 }}>Добавьте завтрак, обед или перекус — поиск, штрихкод, фото чека или план</div>
+        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginBottom: 14, lineHeight: 1.5 }}>
+          Добавьте завтрак, обед или перекус — поиск, штрихкод, фото чека или план
+        </div>
         {onAddFood && (
           <button
             className="day-empty-cta nd-empty-addfood"
@@ -88,14 +129,61 @@ export const DayMealsList: React.FC<DayMealsListProps> = ({
             ↩ Как вчера
           </button>
         )}
-        <button className="day-empty-cta" onClick={onImportFromPlan} aria-label="Импорт из плана">
-          📥 Импорт из плана
-        </button>
-        <div style={{ display:'flex', gap:6, justifyContent:'center', flexWrap:'wrap' }}>
-          <span style={{ fontSize:9, padding:'4px 8px', borderRadius:8, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.06)', color:'rgba(255,255,255,0.6)' }}>🔍 Поиск</span>
-          <span style={{ fontSize:9, padding:'4px 8px', borderRadius:8, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.06)', color:'rgba(255,255,255,0.6)' }}>📱 Штрихкод</span>
-          <span style={{ fontSize:9, padding:'4px 8px', borderRadius:8, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.06)', color:'rgba(255,255,255,0.6)' }}>📸 Фото</span>
-          <span style={{ fontSize:9, padding:'4px 8px', borderRadius:8, background:'rgba(0,230,138,0.1)', border:'1px solid rgba(0,230,138,0.2)', color:'#00e68a', fontWeight:600 }}>📥 Из плана</span>
+        {isNativeApp() && (
+          <button className="day-empty-cta" onClick={onImportFromPlan} aria-label="Импорт из плана">
+            📥 Импорт из плана
+          </button>
+        )}
+        <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <span
+            style={{
+              fontSize: 9,
+              padding: '4px 8px',
+              borderRadius: 8,
+              background: 'rgba(255,255,255,0.04)',
+              border: '1px solid rgba(255,255,255,0.06)',
+              color: 'rgba(255,255,255,0.6)',
+            }}
+          >
+            🔍 Поиск
+          </span>
+          <span
+            style={{
+              fontSize: 9,
+              padding: '4px 8px',
+              borderRadius: 8,
+              background: 'rgba(255,255,255,0.04)',
+              border: '1px solid rgba(255,255,255,0.06)',
+              color: 'rgba(255,255,255,0.6)',
+            }}
+          >
+            📱 Штрихкод
+          </span>
+          <span
+            style={{
+              fontSize: 9,
+              padding: '4px 8px',
+              borderRadius: 8,
+              background: 'rgba(255,255,255,0.04)',
+              border: '1px solid rgba(255,255,255,0.06)',
+              color: 'rgba(255,255,255,0.6)',
+            }}
+          >
+            📸 Фото
+          </span>
+          <span
+            style={{
+              fontSize: 9,
+              padding: '4px 8px',
+              borderRadius: 8,
+              background: 'rgba(0,230,138,0.1)',
+              border: '1px solid rgba(0,230,138,0.2)',
+              color: '#00e68a',
+              fontWeight: 600,
+            }}
+          >
+            📥 Из плана
+          </span>
         </div>
       </div>
     );
@@ -105,24 +193,132 @@ export const DayMealsList: React.FC<DayMealsListProps> = ({
     <div className="nut-daymeals nd-daymeals">
       {/* Actions bar */}
       <div className="nd-dayactions" style={{ display: 'flex', gap: 6, marginBottom: 10, alignItems: 'stretch' }}>
-        <button onClick={onImportFromPlan} aria-label="Импорт из плана" className="nd-daybtn"
-          style={{ flex: 1, padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(0,230,138,0.2)',
-            background: 'rgba(0,230,138,0.06)', color: '#00e68a', fontSize: 12, fontWeight: 700, cursor: 'pointer', minHeight: 44,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-          <span style={{ width: 22, height: 22, borderRadius: 8, background: 'rgba(0,230,138,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>📥</span> Из плана
+        <button
+          onClick={onImportFromPlan}
+          aria-label="Импорт из плана"
+          className="nd-daybtn"
+          style={{
+            flex: 1,
+            padding: '10px 12px',
+            borderRadius: 12,
+            border: '1px solid rgba(0,230,138,0.2)',
+            background: 'rgba(0,230,138,0.06)',
+            color: '#00e68a',
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: 'pointer',
+            minHeight: 44,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+          }}
+        >
+          <span
+            style={{
+              width: 22,
+              height: 22,
+              borderRadius: 8,
+              background: 'rgba(0,230,138,0.12)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 11,
+            }}
+          >
+            📥
+          </span>{' '}
+          Из плана
         </button>
-        <button onClick={onFillMicros} aria-label="Дорисовать микронутриенты" className="nd-daybtn"
-          style={{ flex: 1, padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(34,197,94,0.2)', background: 'rgba(34,197,94,0.06)', color: '#86efac', fontSize: 12, fontWeight: 700, cursor: 'pointer', minHeight: 44,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-          <span style={{ width: 22, height: 22, borderRadius: 8, background: 'rgba(34,197,94,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>✨</span> Микро
+        <button
+          onClick={onFillMicros}
+          aria-label="Дорисовать микронутриенты"
+          className="nd-daybtn"
+          style={{
+            flex: 1,
+            padding: '10px 12px',
+            borderRadius: 12,
+            border: '1px solid rgba(34,197,94,0.2)',
+            background: 'rgba(34,197,94,0.06)',
+            color: '#86efac',
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: 'pointer',
+            minHeight: 44,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+          }}
+        >
+          <span
+            style={{
+              width: 22,
+              height: 22,
+              borderRadius: 8,
+              background: 'rgba(34,197,94,0.12)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 11,
+            }}
+          >
+            ✨
+          </span>{' '}
+          Микро
         </button>
-        <button onClick={onClearDay} aria-label="Очистить день" className="nd-daybtn"
-          style={{ padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(239,68,68,0.2)',
-            background: 'rgba(239,68,68,0.06)', color: '#ef4444', fontSize: 12, fontWeight: 700, cursor: 'pointer', minHeight: 44,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-          <span style={{ width: 22, height: 22, borderRadius: 8, background: 'rgba(239,68,68,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11 }}>🗑</span> Очистить
+        <button
+          onClick={onClearDay}
+          aria-label="Очистить день"
+          className="nd-daybtn"
+          style={{
+            padding: '10px 12px',
+            borderRadius: 12,
+            border: '1px solid rgba(239,68,68,0.2)',
+            background: 'rgba(239,68,68,0.06)',
+            color: '#ef4444',
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: 'pointer',
+            minHeight: 44,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+          }}
+        >
+          <span
+            style={{
+              width: 22,
+              height: 22,
+              borderRadius: 8,
+              background: 'rgba(239,68,68,0.12)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 11,
+            }}
+          >
+            🗑
+          </span>{' '}
+          Очистить
         </button>
-        <span className="nd-daycount" style={{ fontSize: 9, fontWeight: 700, color: 'rgba(255,255,255,0.55)', display: 'flex', alignItems: 'center', padding: '0 10px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 999, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+        <span
+          className="nd-daycount"
+          style={{
+            fontSize: 9,
+            fontWeight: 700,
+            color: 'rgba(255,255,255,0.55)',
+            display: 'flex',
+            alignItems: 'center',
+            padding: '0 10px',
+            background: 'rgba(255,255,255,0.04)',
+            border: '1px solid rgba(255,255,255,0.06)',
+            borderRadius: 999,
+            whiteSpace: 'nowrap',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
           {mealNames.length} приёмов
         </span>
       </div>
@@ -153,18 +349,54 @@ export const DayMealsList: React.FC<DayMealsListProps> = ({
 
       {/* Copy paste banner */}
       {copySource && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderRadius: 12,
-          background: 'rgba(139,92,246,0.1)', border: '1px solid rgba(139,92,246,0.2)', marginBottom: 10 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            padding: '10px 14px',
+            borderRadius: 12,
+            background: 'rgba(139,92,246,0.1)',
+            border: '1px solid rgba(139,92,246,0.2)',
+            marginBottom: 10,
+          }}
+        >
           <span style={{ fontSize: 11, color: '#8b5cf6', fontWeight: 600 }}>📋 Вставить «{copySource}»?</span>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button onClick={() => onPasteMeal(selectedDate)} aria-label="Вставить" className="nd-pastebtn"
-              style={{ padding: '6px 14px', borderRadius: 8, border: 'none', cursor: 'pointer',
-                background: 'rgba(139,92,246,0.2)', color: '#8b5cf6', fontSize: 12, fontWeight: 600, minHeight: 44, minWidth: 44 }}>
+            <button
+              onClick={() => onPasteMeal(selectedDate)}
+              aria-label="Вставить"
+              className="nd-pastebtn"
+              style={{
+                padding: '6px 14px',
+                borderRadius: 8,
+                border: 'none',
+                cursor: 'pointer',
+                background: 'rgba(139,92,246,0.2)',
+                color: '#8b5cf6',
+                fontSize: 12,
+                fontWeight: 600,
+                minHeight: 44,
+                minWidth: 44,
+              }}
+            >
               Сюда
             </button>
-            <button onClick={onCancelCopy} aria-label="Отмена" className="nd-pastebtn"
-              style={{ padding: '6px 14px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.08)',
-                background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.7)', fontSize: 12, minHeight: 44, minWidth: 44 }}>
+            <button
+              onClick={onCancelCopy}
+              aria-label="Отмена"
+              className="nd-pastebtn"
+              style={{
+                padding: '6px 14px',
+                borderRadius: 8,
+                border: '1px solid rgba(255,255,255,0.08)',
+                background: 'rgba(255,255,255,0.04)',
+                color: 'rgba(255,255,255,0.7)',
+                fontSize: 12,
+                minHeight: 44,
+                minWidth: 44,
+              }}
+            >
               ✕
             </button>
           </div>
@@ -172,11 +404,19 @@ export const DayMealsList: React.FC<DayMealsListProps> = ({
       )}
 
       {/* Meal cards */}
-      {mealNames.map(meal => (
-        <MealCard key={meal} mealName={meal} items={dayMeals[meal]} 
-          onEditItem={onEditItem} onDeleteItem={onDeleteItem} onCopyMeal={onCopyMeal} onSavePreset={onSavePreset}
+      {mealNames.map((meal) => (
+        <MealCard
+          key={meal}
+          mealName={meal}
+          items={dayMeals[meal]}
+          onEditItem={onEditItem}
+          onDeleteItem={onDeleteItem}
+          onCopyMeal={onCopyMeal}
+          onSavePreset={onSavePreset}
           onAddToMeal={onAddToMeal}
-          userWeightKg={userWeightKg} userAge={userAge} />
+          userWeightKg={userWeightKg}
+          userAge={userAge}
+        />
       ))}
     </div>
   );

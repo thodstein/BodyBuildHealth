@@ -10,7 +10,9 @@ vi.mock('html5-qrcode', () => ({
     start = vi.fn(async () => {});
     stop = vi.fn(async () => {});
     clear = vi.fn(async () => {});
-    scanFile = vi.fn(async () => { throw new Error('no barcode'); });
+    scanFile = vi.fn(async () => {
+      throw new Error('no barcode');
+    });
   },
 }));
 
@@ -32,14 +34,24 @@ vi.mock('../../../engines/openfoodfacts.engine', async (importOriginal) => {
 
 vi.mock('../../../engines/food-barcode-catalog.engine', () => ({
   searchSharedBarcode: vi.fn(async (bc: string) => ({
-    id: bc, barcode: bc, name: 'Общая каша', kcal: 350, protein: 10, fat: 5, carbs: 70,
+    id: bc,
+    barcode: bc,
+    name: 'Общая каша',
+    kcal: 350,
+    protein: 10,
+    fat: 5,
+    carbs: 70,
   })),
   saveSharedBarcode: vi.fn(async () => true),
 }));
 
 vi.mock('../../../engines/retail-search.engine', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../../../engines/retail-search.engine')>();
-  return { ...orig, searchRetailProductByBarcode: vi.fn(async () => null), guessRetailCategory: (n: string) => 'other' };
+  return {
+    ...orig,
+    searchRetailProductByBarcode: vi.fn(async () => null),
+    guessRetailCategory: (n: string) => 'other',
+  };
 });
 
 import { scanNativeBarcode, scanNativeBarcodeImage } from '../../../core/native-bridge';
@@ -47,7 +59,9 @@ import { saveSharedBarcode, searchSharedBarcode } from '../../../engines/food-ba
 import { BarcodeScanner, buildCustomBarcodeProduct } from '../BarcodeScanner';
 
 beforeEach(() => {
-  try { localStorage.clear(); } catch {}
+  try {
+    localStorage.clear();
+  } catch {}
   (window as unknown as { Capacitor?: unknown }).Capacitor = { isNativePlatform: () => true };
 });
 
@@ -77,7 +91,9 @@ describe('Сканер АПК: нативный путь', () => {
     fireEvent.click(btn);
     // Найденное из shared-базы показывается карточкой: в дневник без явного
     // действия не уходит (иначе второй товар — снова открывать сканер).
-    await waitFor(() => expect(container.querySelector('.nd-scanfound')?.textContent).toContain('Общая каша'), { timeout: 8000 });
+    await waitFor(() => expect(container.querySelector('.nd-scanfound')?.textContent).toContain('Общая каша'), {
+      timeout: 8000,
+    });
     expect(found).toHaveLength(0);
     // Недавние пишутся уже на найденное — до выбора «в очередь / вес».
     const recent = JSON.parse(localStorage.getItem('he_barcode_recent_v1') || '[]');
@@ -141,8 +157,16 @@ describe('Сканер АПК: нативный путь', () => {
   it('продукт без КБЖУ не отдаётся в дневник молча — предлагает снять этикетку', async () => {
     vi.mocked(scanNativeBarcode).mockResolvedValueOnce({ status: 'scanned', code: '4600000000001' });
     vi.mocked(searchSharedBarcode).mockResolvedValueOnce({
-      id: '4600000000001', barcode: '4600000000001', name: 'Вода питьевая',
-      kcal: 0, protein: 0, fat: 0, carbs: 0, fiber: 0, servingSize: '100 г', cachedAt: Date.now(),
+      id: '4600000000001',
+      barcode: '4600000000001',
+      name: 'Вода питьевая',
+      kcal: 0,
+      protein: 0,
+      fat: 0,
+      carbs: 0,
+      fiber: 0,
+      servingSize: '100 г',
+      cachedAt: Date.now(),
     } as any);
     const found: unknown[] = [];
     const { container } = render(<BarcodeScanner onProductFound={(p) => found.push(p)} onClose={() => {}} />);
@@ -166,13 +190,24 @@ describe('своя еда из формы сканера', () => {
     const product = buildCustomBarcodeProduct({ barcode: '', name: 'Хлеб', kcal: '0', p: '0', f: '3', c: '45' });
     expect(product.barcode).toBe('');
     expect(product.id).toMatch(/^custom_/);
-    // Ноль калорий — валидное значение, а не повод подставить 100.
-    expect(product.kcal).toBe(0);
+    // Пустая/нулевая калорийность при известных макросах считается по Атwater (4/9/4):
+    // 0×4 + 3×9 + 45×4 = 207 — дефолт 100 не подставляется.
+    expect(product.kcal).toBe(207);
     expect(product.fat).toBe(3);
+    // Ноль калорий без макросов — валидное значение, а не повод подставить 100.
+    const zero = buildCustomBarcodeProduct({ barcode: '', name: 'Вода', kcal: '0', p: '0', f: '0', c: '0' });
+    expect(zero.kcal).toBe(0);
   });
 
   it('сохраняет настоящий штрихкод и числа из формы', () => {
-    const product = buildCustomBarcodeProduct({ barcode: '460 0494 400795', name: 'Творог', kcal: '121', p: '16', f: '5', c: '3' });
+    const product = buildCustomBarcodeProduct({
+      barcode: '460 0494 400795',
+      name: 'Творог',
+      kcal: '121',
+      p: '16',
+      f: '5',
+      c: '3',
+    });
     expect(product.barcode).toBe('4600494400795');
     expect(product.id).toBe('4600494400795');
     expect(product).toMatchObject({ kcal: 121, protein: 16, fat: 5, carbs: 3 });

@@ -52,7 +52,10 @@ export function labsStatusForCount(count: number): 'none' | 'partial' | 'complet
   return count >= LABS_COMPLETE_FROM ? 'complete' : 'partial';
 }
 
-/** Лексикографическое сравнение ISO-дат корректно для YYYY-MM-DD. */
+/**
+ * Лексикографическое сравнение ISO-дат корректно для YYYY-MM-DD.
+ * Равная дата тоже побеждает: повторный ввод/импорт в тот же день перезаписывает значение.
+ */
 export function isNewerLabDate(next: unknown, prev: unknown): boolean {
   const a = typeof next === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(next) ? next : '';
   const b = typeof prev === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(prev) ? prev : '';
@@ -71,15 +74,14 @@ export function mergeLabsSummary(
   formDate: unknown,
   todayIso: string,
 ): LabsSummaryPayload {
-  const prevSummary =
-    existing && typeof existing === 'object'
-      ? (existing as Record<string, LabSummaryEntry>)
-      : {};
+  const prevSummary = existing && typeof existing === 'object' ? (existing as Record<string, LabSummaryEntry>) : {};
   const summary: Record<string, LabSummaryEntry> = {};
 
   // 1. Существующее — как есть (коды нормализуем к верхнему регистру).
   for (const [rawKey, v] of Object.entries(prevSummary)) {
-    const key = String(rawKey || '').trim().toUpperCase();
+    const key = String(rawKey || '')
+      .trim()
+      .toUpperCase();
     if (!key || !v || typeof v !== 'object') continue;
     if (typeof (v as LabSummaryEntry).value !== 'number' || !Number.isFinite((v as LabSummaryEntry).value)) continue;
     summary[key] = { ...(v as LabSummaryEntry), date: isoDateOrToday((v as LabSummaryEntry).date, todayIso) };
@@ -87,7 +89,9 @@ export function mergeLabsSummary(
 
   // 2. Новые записи — победитель свежее.
   for (const lab of Array.isArray(incoming) ? incoming : []) {
-    const key = String(lab?.code || '').trim().toUpperCase();
+    const key = String(lab?.code || '')
+      .trim()
+      .toUpperCase();
     const value = lab?.value;
     if (!key || typeof value !== 'number' || !Number.isFinite(value)) continue;
     const prev = summary[key];
@@ -95,7 +99,10 @@ export function mergeLabsSummary(
     summary[key] = { value, date: isoDateOrToday(lab?.date ?? formDate, todayIso), unit: lab?.unit };
   }
 
-  const dates = Object.values(summary).map(e => e.date).filter(Boolean).sort();
+  const dates = Object.values(summary)
+    .map((e) => e.date)
+    .filter(Boolean)
+    .sort();
   return {
     summary,
     enteredCount: Object.keys(summary).length,
@@ -117,7 +124,7 @@ export function applyLabsSummaryToProfile(
 ): boolean {
   try {
     const valid = (Array.isArray(labs) ? labs : []).filter(
-      l => l && String(l.code || '').trim() && typeof l.value === 'number' && Number.isFinite(l.value),
+      (l) => l && String(l.code || '').trim() && typeof l.value === 'number' && Number.isFinite(l.value),
     );
     if (valid.length === 0) return false;
     const current = read();
