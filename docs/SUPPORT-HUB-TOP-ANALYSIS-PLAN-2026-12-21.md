@@ -57,9 +57,9 @@
    полностью раскрытый главный калькулятор + K-карточки) и подъём всех легаси-микрошрифтов `<9px` +
    низкоконтрастного текста во всех компонентах `Calculator/*`, `WeeklyPlanView` и инструментах хаба (статический
    замок `calc-a11y-legacy-contrast.test.ts`); H8 — e2e-смоук «хаб → главный калькулятор → сценарий»
-   (`e2e/support-hub-smoke.mjs`, `npm run e2e:support-hub`, OK на 390×844) и **отдельный workflow**
-   `.github/workflows/support-hub-e2e.yml` (сборка + Playwright install + smoke + a11y-аудит; общий `ci.yml` с
-   чужими правками не тронут); H9 — RU/EN для хаба (все 6 режимов: chrome + 3 инструмента полностью, 3 — chrome,
+   (`e2e/support-hub-smoke.mjs`, `npm run e2e:support-hub`, OK на 390×844) и **шаги в основном CI**
+   (`.github/workflows/ci.yml`: `E2E_USE_DIST=1 npm run e2e:support-hub` и `e2e:support-a11y` в Playwright-шаге;
+   22.12.2026 отдельный дублирующий workflow удалён — остался один источник правды `ci.yml`); H9 — RU/EN для хаба (все 6 режимов: chrome + 3 инструмента полностью, 3 — chrome,
    `MedicalDisclaimer`), сценариев, режимов, календаря, опций и фаз (`support-calc-i18n.ts`; глубокий
    справочно-медицинский контент `Calc.mapper` и описания веществ остаются RU — это контент, а не UI-оболочка);
    H10 — режимы «Быстро / Обычно / Про» (`calc-view-mode.ts`, `CalcViewModeSwitch.tsx`, «Про» раскрывает
@@ -389,10 +389,11 @@ AAS-зоны тайминга; контраст бейджей («5 пар», «
 `[data-main-calc-handoff="1"]` → главный калькулятор (`.sup-autocalc`, переключатель режимов) → «💾 Сохранить
 текущий расчёт» → счётчик `1 / 5` → «Δ Сравнить» → блок Δ с оговоркой «не медицинская рекомендация» →
 `docScroll <= innerWidth` → нет `pageerror`/фатальных ошибок React. Локально: **OK** (`vite preview`, 390×844,
-docScroll 390/390). **CI:** добавлен отдельный workflow `.github/workflows/support-hub-e2e.yml` (push/PR по
-путям калькулятора/хаба/движков поддержки: `npm ci` → `npm run build` → `npx playwright install --with-deps
-chromium` → `npm run e2e:support-hub` → `npm run e2e:support-a11y`), поэтому общий `ci.yml` с чужими
-незакоммиченными правками не тронут, а автотесты подключены к CI.
+docScroll 390/390). **CI:** шаги добавлены в основной `.github/workflows/ci.yml` — в Playwright-шаг после
+`e2e:manual`: `E2E_USE_DIST=1 npm run e2e:support-hub` и `E2E_USE_DIST=1 npm run e2e:support-a11y` (шаг
+переименован в «BB-Auto, Nutrition, TA-Strong, Manual, Support Hub»). 21.12.2026 изначально использовался
+отдельный `support-hub-e2e.yml`, т.к. `ci.yml` был занят чужим WIP; 22.12.2026 `ci.yml` освободился, шаги
+перенесены туда, дублирующий workflow удалён.
 
 ### 2.14 H9 — RU/EN для хаба и ключевых блоков калькулятора
 
@@ -501,7 +502,7 @@ K-карточек + `WeeklyPlanView` .ics и пустое расписание)
 | H5 ✅ (волна C, §2.7) | **Протокол ребаунда из эфира/длины** — `rebound-protocol.ts` (`hasLongEsterPed`, `selectReboundPctProtocol`, `reboundPctProtocolLabel`) с существующим порогом >100 ч `isLongEsterHalfLife`; `Calc.mapper` использует helper и показывает допущение модели в блоке прогноза. | Прогноз не зависит от одного `hasTest`; длинный эфир → hCG-мост, короткий/орал → SERM сразу; новых доз/схем нет | `src/engines/support-plan/rebound-protocol.ts`, `Calc.mapper.tsx`; `rebound-protocol.test.ts` (4) | helper-тесты зелёные; `Calculator` 363/364 (1 предсуществующий); `type-check` 0 |
 | H6 ✅ (волны C+D, §2.8/§2.11) | **Сценарии → продукт:** inline-переименование (`renameSupportScenario`), режим сравнения двух сохранённых A↔B, «📋 Копировать Δ», экспорт Δ «📄 Врачу»/«🖨 PDF» (`scenario-report.ts`), сохранение сценария в избранное (`scenario-favorites.ts`, `scenarioId` + полный `state` + мини-`calcResult`) и загрузка сценария из избранного в `AutoCalculator` через одноразовую очередь (`he_support_pending_scenario_v1`). | Сценарии становятся ежедневным инструментом, а не только карточкой | `CalcScenariosCard.tsx`, `scenario-report.ts`, `scenario-favorites.ts`, `scenarios.ts`, `SupportFavoritesView.tsx`, `AutoCalculator.tsx`; `calc-scenarios-h6.test.tsx` (3), `calc-scenarios-h6-export.test.tsx` (4), `scenario-report.test.ts` (5), `scenario-favorites.test.ts` (3), `favorite-scenario-link.test.tsx` (2) | rename/A↔B/copy Δ/Врачу/PDF/избранное зелёные; лимит 5 и битое хранилище не роняют; UI QA 390×844 без overflow |
 | H7 ✅ (волны C+D, §2.9/§2.12) | **Доступность/читаемость:** `toggleA11y` для 14 сворачиваемых заголовков с `minHeight: 44`, шрифт ключевых предупреждений ≥9px, автоматизированный a11y/контраст-аудит 390×844 (`e2e:support-a11y`, 0 находок на полном охвате: все 6 режимов хаба + раскрытый калькулятор + K-карточки), все легаси-микрошрифты `<9px` и низкоконтрастный текст в `Calculator/*`, `WeeklyPlanView` и инструментах хаба подняты (статический замок `calc-a11y-legacy-contrast.test.ts`), K-заголовки и AAS-зона клавиатурные/≥44px, фикс overflow хаба. | Клавиатурная навигация и читаемые предупреждения | `Calc.mapper.tsx`, `CalcSafetyLayer.tsx`, `CalcPhaseLabCards.tsx`, все `Calculator/*`, `WeeklyPlanView.tsx`, инструменты хаба, `labs-overdue.ts`; `calc-a11y-keyboard.test.tsx` (2), `calc-a11y-legacy-contrast.test.ts` (2), `e2e/support-a11y-audit.mjs` | клавиатурный тест, шрифт ≥9px и статический замок зелёные; `e2e:support-a11y` OK (0 находок); `hub-microfont`; `verify:apk-design` OK; UI QA без overflow |
-| H8 ✅ (локально + CI, волна D) | **Автотест-контракт «хаб → главный калькулятор»:** Playwright-смоук «БАДы → Общая информация → 🧮 Расчёты → хаб → handoff → калькулятор → сохранить сценарий → Δ» с проверкой 390×844, тач-цели handoff ≥44, отсутствия overflow/pageerror + отдельный workflow `.github/workflows/support-hub-e2e.yml` (build + Playwright + smoke + a11y). | ловит регрессии навигации/лazy-чанков; CI без правки чужого `ci.yml` | `e2e/support-hub-smoke.mjs`, `package.json` (`e2e:support-hub`, `e2e:support-a11y`), `.github/workflows/support-hub-e2e.yml` | `npm run e2e:support-hub` и `e2e:support-a11y` зелёные на `vite preview` (свежий `dist`); общий `ci.yml` не тронут |
+| H8 ✅ (локально + CI, волна D) | **Автотест-контракт «хаб → главный калькулятор»:** Playwright-смоук «БАДы → Общая информация → 🧮 Расчёты → хаб → handoff → калькулятор → сохранить сценарий → Δ» с проверкой 390×844, тач-цели handoff ≥44, отсутствия overflow/pageerror; шаги `e2e:support-hub` и `e2e:support-a11y` подключены в основной `.github/workflows/ci.yml` (Playwright-шаг). | ловит регрессии навигации/лazy-чанков; единый CI без дублирующих workflow | `e2e/support-hub-smoke.mjs`, `package.json` (`e2e:support-hub`, `e2e:support-a11y`), `.github/workflows/ci.yml` | `npm run e2e:support-hub` и `e2e:support-a11y` зелёные на `vite preview` (свежий `dist`); шаги закоммичены в `ci.yml` |
 
 ### P3 — продукт/локализация/интеграции
 
@@ -525,7 +526,7 @@ K-карточек + `WeeklyPlanView` .ics и пустое расписание)
 | **A. Сделано 21.12.2026** | B1–B4 + F1 + тесты + этот отчёт | `Calc.mapper.tsx`, `AutoCalculator.tsx`, `CalcScenariosCard.tsx`, `scenarios.ts`, тесты в `Calculator/__tests__` и `support-plan/__tests__`, `docs/SUPPORT-HUB-TOP-ANALYSIS-PLAN-2026-12-21.md` | см. §5 |
 | **B. Сделано (волна B, 21.12.2026)** | H1 (избранное ↔ `calcResult`), H2 (единый bleeding-детектор + фикс `cacheKey`), H4 (тач-цели хаба) + тесты + отчёт | `Calc.mapper.tsx`, `tz-mapper-engine.ts`, `mapper-ctx.ts`, `bleeding-stack.ts` (новый), `SupportCalcToolsHub.tsx`, тесты; см. §2.3/2.5/2.6 | см. §5 |
 | **C. Сделано (волна C, 21.12.2026)** | H3 (единый резолвер лаб-таблиц), H5 (протокол ребаунда из эфира), H6-ядро (rename/A↔B/copy Δ), H7-ядро (клавиатурные заголовки, шрифт предупреждений) | `rebound-protocol.ts`, `CalcScenariosCard.tsx`, `Calc.mapper.tsx`, `CalcSafetyLayer.tsx`, `lab-tables.ts`, `lab-monitor-db.ts`, `lab-window-markers.ts`, `SupportSubstancePassport.tsx`, `UnifiedSynergyCalculator.tsx`, `SupportBioavailabilityData.tsx`, тесты; см. §2.7–2.10 | см. §5 |
-| **D. Сделано (волна D, 21.12.2026)** | H6-остаток (Δ «Врачу»/PDF, избранное ↔ сценарий), H7-остаток (a11y/контраст-аудит 390×844 на полном охвате, легаси-микрошрифты/контраст), H8 (e2e-смоук «хаб → калькулятор → сценарий» + отдельный CI workflow), H9 (RU/EN оболочки хаба/всех 6 режимов/сценариев/режимов/календаря/дисклеймера), H10 («Быстро/Обычно/Про»), H11 (`.ics` расписания и K0–K10 в `CalcCalendarCard`/`CalcPhaseLabCards`/`WeeklyPlanView`), H12 (кэш Δ + idle-прогрев), закрытие 6 предсуществующих красных тест-файлов | `scenario-report.ts`, `scenario-favorites.ts`, `calendar-ics.ts`, `scenarios.ts`, `support-calc-i18n.ts`, `MedicalDisclaimer.tsx`, `calc-view-mode.ts`, `CalcScenariosCard.tsx`, `CalcViewModeSwitch.tsx`, `CalcCalendarCard.tsx`, `CalcPhaseLabCards.tsx`, `download-export.ts`, `AutoCalculator.tsx`, `Calc.mapper.tsx`, `CalcSafetyLayer.tsx`, `Calculator/*` (шрифты/контраст), 6 инструментов хаба, `SupportFavoritesView.tsx`, `SupportCalcToolsHub.tsx`, `WeeklyPlanView.tsx`, `labs-overdue.ts`, `assistant.engine.ts`, 5 `support-*` тестов, `e2e/support-hub-smoke.mjs`, `e2e/support-a11y-audit.mjs`, `.github/workflows/support-hub-e2e.yml`, `package.json`; см. §2.11–2.18 | см. §5 (type-check 0; тесты/сборка/e2e/a11y/UI QA — зелёные) |
+| **D. Сделано (волна D, 21.12.2026)** | H6-остаток (Δ «Врачу»/PDF, избранное ↔ сценарий), H7-остаток (a11y/контраст-аудит 390×844 на полном охвате, легаси-микрошрифты/контраст), H8 (e2e-смоук «хаб → калькулятор → сценарий» + шаги в `ci.yml`), H9 (RU/EN оболочки хаба/всех 6 режимов/сценариев/режимов/календаря/дисклеймера), H10 («Быстро/Обычно/Про»), H11 (`.ics` расписания и K0–K10 в `CalcCalendarCard`/`CalcPhaseLabCards`/`WeeklyPlanView`), H12 (кэш Δ + idle-прогрев), закрытие 6 предсуществующих красных тест-файлов | `scenario-report.ts`, `scenario-favorites.ts`, `calendar-ics.ts`, `scenarios.ts`, `support-calc-i18n.ts`, `MedicalDisclaimer.tsx`, `calc-view-mode.ts`, `CalcScenariosCard.tsx`, `CalcViewModeSwitch.tsx`, `CalcCalendarCard.tsx`, `CalcPhaseLabCards.tsx`, `download-export.ts`, `AutoCalculator.tsx`, `Calc.mapper.tsx`, `CalcSafetyLayer.tsx`, `Calculator/*` (шрифты/контраст), 6 инструментов хаба, `SupportFavoritesView.tsx`, `SupportCalcToolsHub.tsx`, `WeeklyPlanView.tsx`, `labs-overdue.ts`, `assistant.engine.ts`, 5 `support-*` тестов, `e2e/support-hub-smoke.mjs`, `e2e/support-a11y-audit.mjs`, `.github/workflows/ci.yml`, `package.json`; см. §2.11–2.18 | см. §5 (type-check 0; тесты/сборка/e2e/a11y/UI QA — зелёные) |
 
 Правило волн: `Calc.mapper.tsx` — общий god-file; дробить его правки между параллельными агентами нельзя, либо
 сначала вынести секции в отдельные `Calc.*` файлы (это отдельная волна структуры), либо правит один исполнитель.
@@ -551,9 +552,16 @@ K-карточек + `WeeklyPlanView` .ics и пустое расписание)
 | APK-маркеры | `npm run verify:apk-design` | **OK** (`all APK design markers in place`) |
 | E2E smoke | `npm run e2e:support-hub` | **OK** (`vite preview` свежего `dist`, 390×844, hub → calculator → scenario save → Δ, `docScroll=390/390`) |
 | Авто-a11y/контраст-аудит | `npm run e2e:support-a11y` | **OK** (`ok: true`, `total: 0`, `byRule: {}`; все 6 режимов хаба + раскрытый калькулятор + сценарии/календарь + lab cards) |
-| CI workflow | `.github/workflows/support-hub-e2e.yml` | новый отдельный workflow (build + Playwright + smoke + a11y), общий `ci.yml` не тронут |
+| CI workflow | `.github/workflows/ci.yml` (Playwright-шаг) | добавлены `E2E_USE_DIST=1 npm run e2e:support-hub` и `E2E_USE_DIST=1 npm run e2e:support-a11y`; дублирующий `support-hub-e2e.yml` удалён 22.12.2026 |
 | Форматирование новых файлов | `npx prettier --check <новые/изменённые файлы + workflow + отчёт>` | **All matched files use Prettier code style!** |
 | Diff-гигиена | `git diff --check` по нашей зоне | без ошибок (только возможные CRLF-предупреждения чужих WIP-файлов) |
+
+**Финальный прогон 22.12.2026 06:00 (текущий HEAD `9bd9f8c8c`, наш коммит `07cc1968f` уже в `origin/main`):**
+`support-plan`+`support-hub` 36 файлов / 317; `Calculator` 55 файлов / 386; `SupportScreen_parts/__tests__`
+45 файлов / 365; `support-*` + `female-support-layer` + `rest-hooks-native` 24 файла / 610; сборка, APK-маркеры,
+`e2e:support-hub`, `e2e:support-a11y` и UI QA 390×844 — зелёные/0 находок; `type-check` на момент прогона
+падает только из-за чужого незакоммиченного WIP-файла `src/engines/strength-sport/strength-sport-program-catalog.engine.ts`
+(не наша зона, не трогали — см. §6).
 
 ### 5.1. Новые/затронутые тесты
 
@@ -653,9 +661,9 @@ src/engines/support-hub/__tests__/lab-tables.test.ts             6 passed
    (28 механизмов, протоколы, guardrails, длинные обоснования) и описания веществ из движков/каталога — RU
    (это контент, а не UI-оболочка; машинный перевод медицинских текстов без вычитки не делался). RU-дефолт
    сохранён байт-в-байт.
-2. **H8 — CI подключён отдельным workflow:** `.github/workflows/support-hub-e2e.yml` (build + Playwright Chromium +
-   `e2e:support-hub` + `e2e:support-a11y`). Общий `.github/workflows/ci.yml` не тронут, т.к. содержит чужие
-   незакоммиченные правки другой сессии; когда они уйдут в commit, шаги можно продублировать/свести в `ci.yml`.
+2. **H8 — CI подключён в основной `ci.yml`:** в Playwright-шаг добавлены `E2E_USE_DIST=1 npm run e2e:support-hub`
+   и `E2E_USE_DIST=1 npm run e2e:support-a11y`; отдельный дублирующий `support-hub-e2e.yml` удалён 22.12.2026.
+   Фактический запуск в GitHub Actions зависит от внешнего CI-раннера (локально оба смоука зелёные на `dist`).
 3. **H12 — холодный старт:** сырой первый вызов `summarizeSupportState` в отдельном процессе — 195.2 мс
    (инициализация/JIT), установившиеся 24.1–52 мс, кэш 0.12–0.36 мс. В UI холодный вызов уходит в idle-прогрев
    (`CalcScenariosCard`: текущий + до 5 сохранённых сценариев), поэтому клик «Δ Сравнить» после простоя уже
@@ -676,25 +684,28 @@ src/engines/support-hub/__tests__/lab-tables.test.ts             6 passed
    `tz-mapper-engine.ts`, `UnifiedSynergyCalculator.tsx`, `SupportBioavailabilityData.tsx`, `SupportSubstancePassport.tsx`,
    `SupportFavoritesView.tsx`, `SupportCalcToolsHub.tsx`, `WeeklyPlanView.tsx` и др.) не Prettier-clean исходно;
    правились точечно (Node-скрипты), новые файлы и тесты чистые. Массового форматирования нет.
-8. **Не коммитили и не пушили**; чужие WIP-файлы других сессий не трогали. `dist/` пересобран `npm run build`
-   для проверки, в git не добавлялся/не коммитился. Во время работы другая сессия сделала новые коммиты и
-   переписала `package.json` — наши скрипты `e2e:support-hub`/`e2e:support-a11y` восстановлены поверх.
+8. **Коммит и push выполнены:** `07cc1968f feat(support): complete support hub A-D ...` (80 файлов) в `origin/main`
+   (проверено `git merge-base --is-ancestor` и `origin/main...HEAD = 0 0`). 22.12.2026 перенесены e2e-шаги в
+   `ci.yml`, удалён дублирующий workflow и обновлён отчёт — отдельный коммит с push. `dist/` пересобран для
+   проверки и в git не добавлялся. Чужие WIP-файлы (включая новый `strength-sport-program-catalog.engine.ts` и
+   активные правки strength-sport/TA/combat/metabolic) не трогали и не коммитили; `type-check` на 06:00 падает
+   только на чужом `strength-sport-program-catalog.engine.ts:680` (TS2367) — это внешний WIP-блокер, не наша зона.
 
 ---
 
 ## 7. Следующий шаг
 
 1. Волны A–D закрыты в объёме плана: B1–B4, F1, H1–H12, экспорт Δ «Врачу»/PDF и связка избранного со сценарием,
-   a11y/контраст-аудит 390×844 с **0 находок** на полном охвате (все 6 режимов хаба + раскрытый калькулятор +
-   K-карточки), отдельный CI workflow. Финальные проверки: `type-check` 0 ошибок; `support-plan`+`support-hub`
-   36 файлов / 317; `Calculator` 55 файлов / 386 (0 красных); `SupportScreen_parts/__tests__` 45 файлов / 364;
-   `rest-hooks-native` 68/68; `support-*` 23 файла / 542; `npm run build` успешен; `verify:apk-design` OK;
-   `e2e:support-hub` и `e2e:support-a11y` OK на свежем `dist`; UI QA 390×844 без overflow/ошибок приложения.
-2. По явной команде пользователя — commit/PR (одним набором с волнами A–D). Отдельный workflow уже в дереве;
-   при желании перенести его шаги в `ci.yml`, когда там не будет чужих WIP-правок.
-3. Остаточные не-кодовые вопросы: продуктовое решение по порогу свежести анализов; внешний блокер apteka.ru
-   (HTTP 432); при желании — вычитка EN-перевода глубинного медицинского контента `Calc.mapper` носителем/
-   медицинским редактором и Web Worker для холодного расчёта сценария.
+   a11y/контраст-аудит 390×844 с **0 находок** на полном охвате, e2e-шаги в `ci.yml`. Коммит `07cc1968f` и
+   follow-up (CI/отчёт) в `origin/main`. Финальные проверки 22.12.2026: `support-plan`+`support-hub` 36/317;
+   `Calculator` 55/386 (0 красных); `SupportScreen_parts` 45/365; `support-*`+`rest-hooks` 24/610; `npm run build`
+   успешен; `verify:apk-design` OK; `e2e:support-hub`/`e2e:support-a11y` OK на свежем `dist`; UI QA 390×844 без
+   overflow/ошибок. `type-check` 06:00 — 1 ошибка в чужом WIP `strength-sport-program-catalog.engine.ts:680`.
+2. Остаточные не-кодовые вопросы: продуктовое решение по порогу свежести анализов; внешний блокер apteka.ru
+   (HTTP 432); вычитка EN-перевода глубинного медицинского контента `Calc.mapper` носителем/медицинским
+   редактором; Web Worker для холодного расчёта сценария (сейчас idle-прогрев).
+3. Чужой WIP-блокер `type-check` должен закрыть владелец strength-sport-зоны (файл untracked, не наш); после этого
+   полный `npm run type-check` снова зелёный без изменений в нашей зоне.
 
 ---
 

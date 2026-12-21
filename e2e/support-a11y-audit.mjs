@@ -35,7 +35,7 @@ async function dismissIntroIfPresent(page) {
     const btn = page.getByRole('button', { name: new RegExp(label, 'i') }).first();
     if (await btn.isVisible().catch(() => false)) {
       await btn.click().catch(() => {});
-      await page.waitForTimeout(120);
+      await page.waitForTimeout(400);
     }
   }
 }
@@ -320,7 +320,7 @@ async function run() {
     for (let i = 0; i < pillCount; i++) {
       const pills = page.locator('[data-hub="point"] .support-pill');
       await pills.nth(i).click();
-      await page.waitForTimeout(120);
+      await page.waitForTimeout(450);
       const modeName = (await pills.nth(i).innerText()).trim().replace(/\s+/g, ' ').slice(0, 28);
       const findings = await page.evaluate(auditInPage, ['[data-hub="point"]']);
       all.push(...findings.map((f) => ({ ...f, scope: `hub:${modeName}` })));

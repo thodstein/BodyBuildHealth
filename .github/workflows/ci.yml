@@ -76,13 +76,15 @@ jobs:
           NODE_OPTIONS: '--max-old-space-size=2048'
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-key' }}
-      - name: Run Playwright E2E smokes (BB-Auto, Nutrition, TA-Strong, Manual)
+      - name: Run Playwright E2E smokes (BB-Auto, Nutrition, TA-Strong, Manual, Support Hub)
         run: |
           npx playwright install --with-deps chromium
           E2E_USE_DIST=1 npm run e2e:bb-auto
           npm run e2e:nutrition
           E2E_USE_DIST=1 npm run e2e:ta-planner
           E2E_USE_DIST=1 npm run e2e:manual
+          E2E_USE_DIST=1 npm run e2e:support-hub
+          E2E_USE_DIST=1 npm run e2e:support-a11y
 
       - name: Check bundle size
         run: |
