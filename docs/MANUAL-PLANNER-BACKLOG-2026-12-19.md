@@ -12,6 +12,11 @@
 > **Хвосты (2026-12-21):** отображение ROM-флагов в `SessionPlayer` (`data-pl="ex-rom"`, тест
 > `session-player-rom-hint.test.tsx`); `bb-hub-volume-tab.tsx` приведён к Prettier; push в `origin/main` и
 > CI-прогон (M-R1): CI Pipeline на `44acc5c6b` — `success`, `android-apk` workflow без публикации — `success`.
+>
+> **Финал 22.12.2026:** §14/backlog закрыты полностью; закрыты оставшиеся предсуществующие красные тесты (9 файлов /
+> 11 тестов), date-rot/флейки (`pl-runtime-anchor`, `pl-runtime-events`, `widget-sync-serial`) и глобальный
+> CI-блокер (`complete-program-library.engine.ts`, `6875b3fe7`); проверки и итоги — «Финал 22.12.2026» в
+> `docs/MANUAL-PLANNER-AUDIT-2026-12-16.md`.
 
 > **Статус на 2026-12-20 (волна 21):** весь перечень ниже закрыт волной 21 (детали и проверки —
 > `docs/MANUAL-PLANNER-AUDIT-2026-12-16.md`, «Волна 21»). Итог по пунктам:

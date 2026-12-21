@@ -1517,6 +1517,55 @@
   163 теста passed, scoped tsc `TSC_EXIT=0`, `git diff --check` 0, prettier clean, staged пуст, чужих файлов в
   составе нет, числа в логах лида совпали; ослаблений тестов нет; на момент проверки ещё шёл фоновый `test:manual`).
 
+### Финал 22.12.2026 (автозапуск 02:00): полное выполнение без остатков
+
+- **Ручной планировщик:** §14 и `docs/MANUAL-PLANNER-BACKLOG-2026-12-19.md` закрыты (волны 19–22 + хвосты 21.12),
+  TODO/FIXME/невыполненных чекбоксов в зоне нет. Хвосты 22.12 в наших файлах:
+  - `pl-runtime-anchor.test.ts` — guard обновлён на 5 записей `he_pl_runtime` в `BbAutoConstructor.tsx` (добавлена
+    разовая тренировка D-10 с `startDate: planAnchorIso()`);
+  - `src/core/__tests__/pl-runtime-events.test.ts` — счётчик `notifyPlRuntimeSaved()` у `BbAutoConstructor` 4→5
+    (новый путь тоже шлёт сигнал);
+  - `PrepCycleCard.tsx` — хеджи `блок(ов)`/`старт(ов)` заменены на `ruCount` (`RU_CYCLES`/`RU_STARTS`) для
+    `ru-plural.test.ts`.
+- **Глобальный CI-блокер (недоделка прошлой сессии bb-auto):** коммит `8a9993bed` добавил `bb-standalone-workout.test.ts`
+  с ожиданием `BB_TEMPLATE_PROGRAMS`/`bb_ul4_base`, но сам `complete-program-library.engine.ts` (+1723/−233: 16
+  шаблонов + экспорт) остался незакоммиченным в рабочем дереве → CI на `main` красный с 21.12 22:49. Файл
+  закоммичен (`6875b3fe7`), CI `50842015308` — `success` (`verify (20)` + `deploy`, 9m18s).
+- **Закрыты все оставшиеся предсуществующие красные тесты (9 файлов / 11 тестов):**
+  - `apk-share.test.ts` — CSV на native уходит с UTF-8 BOM (ожидание обновлено);
+  - `labs-profile-sync.test.ts` (+ комментарий в `labs-profile-sync.ts`) — same-day overwrite `a >= b` (волна 5);
+  - `DayMealsList.tsx` — реальный регресс: возвращён `isNativeApp()`-гейт кнопки «Импорт из плана» (web → классика);
+  - `barcode-scanner-apk.test.tsx` — Atwater-ккал 207 при Ж=3/У=45 (намеренно, вместо дефолта 0);
+  - `date-canon-census.test.ts` — date-only долг 6→0: `combat-fight-week.engine.ts` на `core/local-date`
+    (`isIsoDate`/`shiftIsoDate`), `profile-settings.engine.ts`/`weight-goal-meta.ts`/`NutritionCustomFood.tsx` —
+    `localIsoDate`;
+  - `ru-plural.test.ts` — хеджи 8→0: словари `RU_DRILLS`/`RU_TYPES`/`RU_ADJ_REAL` + `ruCount`/`ruAdjCount` в
+    `pl-synth.engine.ts`, `arm-plan-score.engine.ts`, `arm-test-week.engine.ts`, `ArmAutoConstructor.tsx`, `PrepCycleCard.tsx`;
+  - `intelligence-contracts-tz.test.ts` — фикстура `plan(name, rir, sets)` даёт `targetSets` по числу подходов
+    (`recordSessionRIR` осознанно не выдумывает плановый RIR сверх плана);
+  - `periodization-habits.test.ts` — date-rot теста (зашитые даты 10–20.12) → `vi.setSystemTime(2026-12-20)`;
+  - `lab-exercise-diagnosis.test.ts` — устаревшее ожидание: `dips_chest` намеренно получает `jointRisk` (паттерн
+    плеч `dips` с 28.11).
+- **После первого полного прогона 22.12 оставались 4 файла — закрыты (`5d60d5d6e`):** `pl-runtime-events.test.ts`
+  (см. выше); `widget-sync-serial.test.ts` — выбор дня плана по дню недели делал тест календарно-зависимым → явный
+  `writePlanDaySelection(today, 0)`; `summary-widgets-static.test.ts` — не хватало
+  `android/app/src/main/res/values-night/widget_colors.xml` (добавлен из ветки `feat/nutrition-diary-widget-top`);
+  `workout-widget-native.test.ts` — в `WidgetQuickAddActivity.java` 5 хардкод-тостов заменены на
+  `getString(R.string.nut_qa_toast_queue_full)` (как в ветке).
+- **Проверки финала 22.12.2026:** `npm run type-check` — exit 0, 0 ошибок; `npm run test:manual` — 253 файла / 3574
+  теста passed (`TEST_MANUAL_EXIT=0`); целевой прогон 28 ранее красных файлов — `28 passed`, `457 passed`; полный
+  `npm test` — 2893 файла: `2889 passed`, `4 skipped`, `0 failed`; 35 265 тестов: `35 245 passed`, `20 skipped`,
+  `0 failed` (`TEST_FULL_EXIT=0`); `verify:apk-design`/`verify:apk-ci` — OK; `npm run build` — exit 0 (330 precache
+  entries); `npm run e2e:manual` (vite preview) и dev — OK (0 page/React errors; в dev виден субпиксельный
+  `43.9998779px` — покрыт допуском `tapOk`); `npx cap sync android` OK; `gradlew assembleDebug` — `BUILD SUCCESSFUL`
+  (32s, 550 tasks), APK 140.3 МБ (2026-12-22 03:32:25); эмулятор `bbh_api36` (headless): `adb install -r -t`,
+  `pm clear`, запуск, CDP-смоук `[apk-smoke:2212] OK` — карточки «Недели» (`mevCard` population, 44/44px,
+  weekly/prep/pro-tools, overflow 0, ключ калибровки null), тогглы 5 карточек 44px, weekly start 44px, MEV
+  start→finish→бейдж `Грудь: MEV 6 · MAV 11 · MRV 15`→confirm-сброс→population, 0 page/console errors; CI Pipeline —
+  CI_PLACEHOLDER; `android-apk` workflow_dispatch (`version=3.0.42`, `publish=false`) — APK_WF_PLACEHOLDER.
+  (Отдельный job `deploy`/workflow `pages-build-deployment` падает на ошибке GitHub Pages API «Fetching artifact
+  metadata failed» — инфраструктура Pages, не код; `verify (20)` зелёный.)
+
 ## 16. Как проверять
 
 ```
