@@ -5,11 +5,15 @@
  * FAO DIAAS 2013, Baker 2017 sweat Na, Periard 2015 acclimation.
  */
 
-export interface ActivityCatalogEntry { met: number; label: string; group: 'strength' | 'cardio' | 'sport' | 'daily' | 'work'; }
+export interface ActivityCatalogEntry {
+  met: number;
+  label: string;
+  group: 'strength' | 'cardio' | 'sport' | 'daily' | 'work';
+}
 export type ProfessionKind = 'sedentary' | 'standing' | 'physical';
 
 export const PROFESSION_PAL: Record<ProfessionKind, number> = {
-  sedentary: 1.40, // офис FAO sedentary 1.40-1.69
+  sedentary: 1.4, // офис FAO sedentary 1.40-1.69
   standing: 1.55, // на ногах / торговля
   physical: 1.75, // стройка / курьер / производство
 };
@@ -92,12 +96,12 @@ export function computePalFromActivity(opts: {
 }): number {
   const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
   const base = opts.basePal ?? (opts.profession ? PROFESSION_PAL[opts.profession] : 1.55);
-  const metAdd = clamp((opts.metHoursPerWeek ?? 0) * 0.0067, 0, 0.40);
+  const metAdd = clamp((opts.metHoursPerWeek ?? 0) * 0.0067, 0, 0.4);
   const standAdd = opts.standingHours && opts.standingHours > 4 ? (opts.standingHours - 4) * 0.008 : 0;
   const fidgetAdd = opts.fidgetLevel === 3 ? 0.02 : opts.fidgetLevel === 1 ? -0.015 : 0;
   const steps = opts.dailySteps ?? 0;
   const stepsAdd = steps >= 15000 ? 0.06 : steps >= 10000 ? 0.04 : steps >= 7500 ? 0.02 : 0;
-  return clamp(base + metAdd + standAdd + fidgetAdd + stepsAdd, 1.25, 2.40);
+  return clamp(base + metAdd + standAdd + fidgetAdd + stepsAdd, 1.25, 2.4);
 }
 
 /** Парсер расписания v2: RU+EN, мин/ч/км, мультипликатор 2×, дистанция бега. */
@@ -105,27 +109,40 @@ export function parseWeeklyScheduleTextV2(text: string): Array<{ key: string; ho
   if (!text || typeof text !== 'string') return null;
   const lower = text.toLowerCase();
   const out: Array<{ key: string; hours: number }> = [];
+  const toNum = (raw: string): number | null => {
+    const n = Number(raw.replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  };
+  const finiteOrNull = (n: number): number | null => (Number.isFinite(n) ? n : null);
   const parseHours = (kw: string): number | null => {
     const esc = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const mMin = lower.match(new RegExp(esc + '.*?([0-9]+[\\.,]?[0-9]*)\\s*(мин|м\\b|min)', 'i'));
-    if (mMin) return Number(mMin[1].replace(',', '.')) / 60;
+    if (mMin) {
+      const n = toNum(mMin[1]);
+      return n == null ? null : finiteOrNull(n / 60);
+    }
     const mKm = lower.match(new RegExp(esc + '.*?([0-9]+[\\.,]?[0-9]*)\\s*(км|km)', 'i'));
     if (mKm) {
-      const km = Number(mKm[1].replace(',', '.'));
-      if (kw.includes('бег') || kw.includes('run')) return km / 10; // 10 км/ч средний темп
-      if (kw.includes('вело') || kw.includes('cycl')) return km / 22;
-      if (kw.includes('ходьб') || kw.includes('walk')) return km / 4.5;
-      return km / 10;
+      const km = toNum(mKm[1]);
+      if (km == null) return null;
+      if (kw.includes('бег') || kw.includes('run')) return finiteOrNull(km / 10); // 10 км/ч средний темп
+      if (kw.includes('вело') || kw.includes('cycl')) return finiteOrNull(km / 22);
+      if (kw.includes('ходьб') || kw.includes('walk')) return finiteOrNull(km / 4.5);
+      return finiteOrNull(km / 10);
     }
     const mHour = lower.match(new RegExp(esc + '.*?([0-9]+[\\.,]?[0-9]*)\\s*(ч|час|h)', 'i'));
-    if (mHour) return Number(mHour[1].replace(',', '.'));
+    if (mHour) return toNum(mHour[1]);
     const mMult = lower.match(new RegExp('([0-9]+)\\s*[×x]\\s*' + esc, 'i'));
-    if (mMult) return Number(mMult[1]) * 1;
+    if (mMult) {
+      const n = toNum(mMult[1]);
+      return n == null ? null : finiteOrNull(n * 1);
+    }
     const mAny = lower.match(new RegExp(esc + '.*?([0-9]+[\\.,]?[0-9]*)', 'i'));
     if (mAny) {
-      let h = Number(mAny[1].replace(',', '.'));
-      if (h > 10) h /= 60;
-      return h;
+      const n = toNum(mAny[1]);
+      if (n == null) return null;
+      const h = n > 10 ? n / 60 : n;
+      return finiteOrNull(h);
     }
     return 1;
   };
@@ -134,7 +151,10 @@ export function parseWeeklyScheduleTextV2(text: string): Array<{ key: string; ho
     for (const k of kws) {
       if (lower.includes(k)) {
         const h = parseHours(k);
-        if (h != null) { out.push({ key, hours: clamp(h, 0.25, 15) }); break; }
+        if (h != null && Number.isFinite(h)) {
+          out.push({ key, hours: clamp(h, 0.25, 15) });
+          break;
+        }
       }
     }
   };
@@ -184,31 +204,80 @@ export function estimateSweatRatePopulation(opts: {
   weightKg: number;
   acclimated?: boolean;
 }): { rateLPerH: number; range: [number, number]; note: string } {
-  const base = opts.intensity === 'easy' ? 0.7 : opts.intensity === 'moderate' ? 1.0 : 1.4;
-  const envMult = opts.environment === 'cool' ? 0.75 : opts.environment === 'temperate' ? 1.0 : opts.environment === 'hot' ? 1.5 : 1.9;
-  const wMult = Math.max(0.75, Math.min(1.35, opts.weightKg / 70));
+  const intensity =
+    opts.intensity === 'easy' || opts.intensity === 'moderate' || opts.intensity === 'hard'
+      ? opts.intensity
+      : 'moderate';
+  const environment =
+    opts.environment === 'cool' ||
+    opts.environment === 'temperate' ||
+    opts.environment === 'hot' ||
+    opts.environment === 'hot_humid'
+      ? opts.environment
+      : 'temperate';
+  const weightKg =
+    typeof opts.weightKg === 'number' && Number.isFinite(opts.weightKg) && opts.weightKg > 0 ? opts.weightKg : 70;
+  const base = intensity === 'easy' ? 0.7 : intensity === 'moderate' ? 1.0 : 1.4;
+  const envMult = environment === 'cool' ? 0.75 : environment === 'temperate' ? 1.0 : environment === 'hot' ? 1.5 : 1.9;
+  const wMult = Math.max(0.75, Math.min(1.35, weightKg / 70));
   const accMult = opts.acclimated ? 1.15 : 1.0; // Periard: объём +10–20% при акклиматизации
   const rate = Math.round(base * envMult * wMult * accMult * 100) / 100;
-  const clamped = Math.max(0.4, Math.min(2.4, rate));
+  const clamped = Number.isFinite(rate) ? Math.max(0.4, Math.min(2.4, rate)) : 1.0;
+  const low = Math.max(0.4, Math.min(2.4, Math.round(clamped * 0.7 * 100) / 100));
+  const high = Math.max(0.4, Math.min(2.4, Math.round(clamped * 1.3 * 100) / 100));
   return {
     rateLPerH: clamped,
-    range: [Math.round(clamped * 0.7 * 100) / 100, Math.round(clamped * 1.3 * 100) / 100],
-    note: `Популяционная оценка ±30% (ACSM): ${clamped} л/ч [${(clamped * 0.7).toFixed(2)}–${(clamped * 1.3).toFixed(2)}] · точный — взвешивание до/после`,
+    range: [low, high],
+    note: `Популяционная оценка ±30% (ACSM): ${clamped} л/ч [${low.toFixed(2)}–${high.toFixed(2)}] · точный — взвешивание до/после`,
   };
 }
 
 /** BHI-рейтинг напитков (Maughan 2016): вода 1.0, изотоник 1.1–1.3, молоко 1.5, ORS 1.5. */
-export interface BeverageRankV2 { name: string; bhi: number; sodiumMgPerL: number; bestFor: string; note: string; }
+export interface BeverageRankV2 {
+  name: string;
+  bhi: number;
+  sodiumMgPerL: number;
+  bestFor: string;
+  note: string;
+}
 export const BEVERAGE_BHI_V2: BeverageRankV2[] = [
   { name: 'Вода', bhi: 1.0, sodiumMgPerL: 0, bestFor: '<60 мин, прохладно', note: 'BHI 1.0 — база, Na 0' },
-  { name: 'Изотоник 500 мг/л', bhi: 1.1, sodiumMgPerL: 500, bestFor: '60–120 мин', note: 'BHI 1.1 — стандарт тренировки' },
-  { name: 'Изотоник 700 мг/л', bhi: 1.3, sodiumMgPerL: 700, bestFor: 'жара / >90 мин', note: 'BHI 1.3 — жарко, heavy sweater' },
-  { name: 'ORS 900 мг/л', bhi: 1.5, sodiumMgPerL: 900, bestFor: '>2 ч / восстановление', note: 'BHI 1.5 — восстановление, не залпом' },
+  {
+    name: 'Изотоник 500 мг/л',
+    bhi: 1.1,
+    sodiumMgPerL: 500,
+    bestFor: '60–120 мин',
+    note: 'BHI 1.1 — стандарт тренировки',
+  },
+  {
+    name: 'Изотоник 700 мг/л',
+    bhi: 1.3,
+    sodiumMgPerL: 700,
+    bestFor: 'жара / >90 мин',
+    note: 'BHI 1.3 — жарко, heavy sweater',
+  },
+  {
+    name: 'ORS 900 мг/л',
+    bhi: 1.5,
+    sodiumMgPerL: 900,
+    bestFor: '>2 ч / восстановление',
+    note: 'BHI 1.5 — восстановление, не залпом',
+  },
   { name: 'Молоко', bhi: 1.5, sodiumMgPerL: 400, bestFor: 'post-workout', note: 'BHI 1.5 — казеин + Na + K' },
-  { name: 'Кола / энергетики', bhi: 0.9, sodiumMgPerL: 50, bestFor: 'не для гидратации', note: 'BHI 0.9 — кофеин-диурез' },
+  {
+    name: 'Кола / энергетики',
+    bhi: 0.9,
+    sodiumMgPerL: 50,
+    bestFor: 'не для гидратации',
+    note: 'BHI 0.9 — кофеин-диурез',
+  },
 ];
 
-export function rankBeveragesV2(lossL: number, durationH: number, sweatSodiumMgPerL: number): Array<BeverageRankV2 & { score: number }> {
+export function rankBeveragesV2(
+  lossL: number,
+  durationH: number,
+  sweatSodiumMgPerL: number,
+): Array<BeverageRankV2 & { score: number }> {
   const heavy = lossL > 1.5 || durationH >= 2 || sweatSodiumMgPerL >= 1000;
   const medium = lossL > 1 || durationH >= 1;
   return BEVERAGE_BHI_V2.map((b) => {
@@ -223,13 +292,13 @@ export function rankBeveragesV2(lossL: number, durationH: number, sweatSodiumMgP
 /** DIAAS FAO 2013 (true ileal digestibility): whey 1.09, молоко 1.14, яйцо 1.13, говядина 1.10, соя 0.90, горох 0.58, рис 0.59, пшеница 0.45. */
 export const DIAAS_TABLE: Record<string, { diaas: number; leucPerG: number; label: string }> = {
   whey: { diaas: 1.09, leucPerG: 0.11, label: 'Whey 1.09' },
-  milk: { diaas: 1.14, leucPerG: 0.10, label: 'Молоко 1.14' },
+  milk: { diaas: 1.14, leucPerG: 0.1, label: 'Молоко 1.14' },
   egg: { diaas: 1.13, leucPerG: 0.09, label: 'Яйцо 1.13' },
-  beef: { diaas: 1.10, leucPerG: 0.08, label: 'Говядина 1.10' },
+  beef: { diaas: 1.1, leucPerG: 0.08, label: 'Говядина 1.10' },
   chicken: { diaas: 1.08, leucPerG: 0.08, label: 'Курица 1.08' },
   fish: { diaas: 1.05, leucPerG: 0.08, label: 'Рыба 1.05' },
   casein: { diaas: 1.12, leucPerG: 0.09, label: 'Казеин 1.12' },
-  soy: { diaas: 0.90, leucPerG: 0.08, label: 'Соя 0.90' },
+  soy: { diaas: 0.9, leucPerG: 0.08, label: 'Соя 0.90' },
   pea: { diaas: 0.58, leucPerG: 0.07, label: 'Горох 0.58' },
   rice: { diaas: 0.59, leucPerG: 0.07, label: 'Рис 0.59' },
   wheat: { diaas: 0.45, leucPerG: 0.06, label: 'Пшеница 0.45' },

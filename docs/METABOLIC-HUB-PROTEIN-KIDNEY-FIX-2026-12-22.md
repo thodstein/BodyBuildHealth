@@ -124,25 +124,77 @@ Morton 2018, Antonio 2016, IOC CAT2, ESC/ASA гематология, Loucks/Moun
 - Щитовидка: при `untreatedHypo` без FT4/TSH показывается ×0.88, а не «поправка не применяется»;
   BAI у мужчин не считается по скрытому дефолту бёдер; `MhTile` озвучивает JSX-значения.
 
+## Третий проход — закрытие остатков (2026-12-22, вечер)
+
+- **`metabolic-constants.ts`**: `computeBMR` санитизирует вес/рост/возраст/пол (NaN/0 → безопасные
+  дефолты, результат конечный и ≥800); `calcTrendFromHistory`/`calcTrendWithConfidence` отбрасывают
+  точки с невалидными датами/весом, сортируют по времени, а фильтр выбросов —
+  единый пайплайн с робастной прямой Тейла–Сена (медиана парных наклонов + медианный сдвиг),
+  поэтому реальный тренд на 4–6 кг больше не срезается как «выброс», а одиночный спайк
+  отбрасывается даже на 4–5 точках; `calcTrendFromHistory` и `calcTrendWithConfidence`
+  возвращают согласованные trend/r2; `reverseDietPlan` не даёт NaN/шаг≤0, не двигает kcal
+  вниз при уже достигнутой цели и пишет фактический частичный шаг;
+  `calcJPBodyFat`/`calcDurninBodyFat` возвращают `null` на нечисловых sum/age; `energyDensityPerKg`
+  и `calcAdaptiveAdjustment` гардят non-finite; комментарий Forbes приведён к фактической формуле.
+- **`activity-catalog.ts`**: `parseWeeklyScheduleTextV2` не возвращает NaN-часы;
+  `estimateSweatRatePopulation` при невалидных enum/весе даёт безопасные moderate/temperate/70 кг
+  и конечный диапазон 0.4–2.4 л/ч.
+- **`metabolic-hub.engine.ts`**: `calcWater` санитизирует вход до `computeBMR`, вода за беременность
+  +300 только для женщин с триместром 1–3 (битые 99/-1 и мужской пол игнорируются), `hasBF` 3–70,
+  `trainingDays` finite/clamp; `calcBodyCompProjection` в `hold_weight` не опускает жир ниже 5%
+  (FFMI пересчитывается согласованно), в `hold_ffmi` год 0 сохраняет входной % жира (в т.ч. 3–5%)
+  и равен входному весу; `calcProteinTimingPro`, `parseWeeklyScheduleText`, `buildMetHours*`,
+  `calcMaintenanceFinder`, `calcAdaptiveTDEE` защищены от non-finite значений.
+- **`MetabolicHub.tsx`**: `localStorage`-ошибки при сохранении/переименовании/удалении сценариев
+  и профилей пота больше не проглатываются — состояние меняется только после успешной записи,
+  иначе тост с ошибкой; удаление донации честно сообщает, если прогноз в истории HCT не очистился;
+  `he_hematology_advice` сбрасывается при удалении HCT/донации; `applySnapshot` возвращает мастер
+  на шаг 1.
+- **`metabolic-hub.parts.tsx`**: общий `useDialogA11y` — focus-trap по Tab/Shift+Tab, Escape,
+  запоминание триггера и возврат фокуса после закрытия для `MhNum` и `MhRename`; у поля ввода
+  появляются `aria-invalid` и `aria-describedby` на ошибку/подсказку (`useId`).
+- **`styles.css`**: селекторы микро-шрифтов теперь матчат реальный DOM-атрибут
+  `font-size: 6/7/8/9px` тег-агностично (div/span/li/label/button), кнопочное правило поднимает
+  `min-height` до 44px `!important` (не ломает APK-норму 44px, а ранее активированное правило
+  36px её перебивало).
+- **По ревью второго прохода**: `calcWater` считает `sessionDays` из валидных `trainingDays`
+  (NaN/Infinity → 3 дня, электролиты больше не ×3), лактация имеет приоритет над триместром
+  (как в `pregnancyTDEEAdd`), `pregnancyAdd` гейтит беременность/лактацию по женскому полу;
+  тренд веса использует единый пайплайн с робастной прямой Тейла–Сена (спайк на 4–5 точках
+  не даёт ложный тренд; `calcTrendFromHistory` и `calcTrendWithConfidence` согласованы);
+  `calcAdaptiveTDEEv3` проверяет finite/positive intake и валидные даты; finder/adaptive не
+  выдают TDEE при дублях дат (нулевой размах); `reverseDietPlan` пишет фактический частичный шаг;
+  `he_hematology_advice` сбрасывается также при записи HCT/донации, reset и загрузке сценария;
+  отмена донации удаляет и прогноз, и парную измеренную точку HCT, не перезаписывая хранилище
+  без изменений; `MhNum` при выходе за min/max показывает ошибку (не молча клампит), фокус
+  возвращается на триггер даже при тач-клике без фокуса.
+- **Тесты**: новые `src/core/__tests__/metabolic-constants-guards.test.ts` (19),
+  `src/engines/__tests__/metabolic-hub-legacy-guards.test.ts` (19),
+  `src/ui/screens/Shared/__tests__/metabolic-hub-parts-a11y.test.tsx` (10); дополнены
+  `metabolic-hub-wiring.test.tsx` (сброс шага, ошибки хранилища, переименование, hema advice,
+  отмена донации) и `metabolic-hub.test.ts` (беременность/лактация на женском профиле,
+  мужской профиль игнорируется).
+
 ## Чем подтверждено
 
-- `npm run type-check` — 0 ошибок (зелёный).
+- `npm run type-check` — по нашим файлам 0 ошибок; единственная ошибка в чужом неотслеживаемом
+  WIP-файле `src/engines/strength-sport/strength-sport-program-catalog.engine.ts` (не относится к задаче).
 - `npm run verify:apk-design` — `[check-apk-markers] OK: all APK design markers in place.`
-- `git diff --check` по изменённым исходникам — без замечаний.
-- Vitest (16 файлов, 456 тестов, все зелёные): движки метаболики/белка/почек, `protein-timing`,
-  `risk-info-honesty`, `bb-taper-pro3-e9`, панель `protein-kidney-panel` (19 тестов),
-  5 guard-тестов MetabolicHub, `rest-hooks-native`, новый регрессионный файл (17 тестов).
+- `git diff --check` по изменённым исходникам — без замечаний; Prettier `--check` по всем нашим
+  файлам — `All matched files use Prettier code style!`.
+- Vitest: **20 файлов, 516 тестов — все зелёные** (движки метаболики/белка/почек, новые guard- и
+  a11y-тесты, `protein-timing`, `risk-info-honesty`, `bb-taper-pro3-e9`, панель почек, 5 guard-тестов
+  MetabolicHub + wiring, `rest-hooks-native`, `planner-n1-physiology-data`) + `shared-contrast` и
+  `nutrition-nav-drawer-scroll` (10 тестов) после правки `styles.css`.
 - `npm run type-check:tests` падает на множестве чужих старых тестов (core/coach/combat и т.п.),
   в наших тестовых файлах ошибок нет.
 
-## Остаточные риски / не сделано осознанно
+## Остаточные риски
 
-- `src/styles-native.css` (светлая тема, микро-шрифты 9px) — чужой грязный WIP-файл,
-  правило `[style*='fontSize: 9']` React-стили не матчит; не трогался.
-- Legacy-калькуляторы `calcProteinTimingPro`, `parseWeeklyScheduleText`, `estimateSweatRatePopulation`,
-  `reverseDietPlan`/`calcMaintenanceFinder` v2 — частично имеют те же слабые валидации,
-  вынесены в следующий шаг (менее приоритетны).
-- `applySnapshot` не сбрасывает отсутствующие в сценарии опциональные поля к значениям по
-  умолчанию (сценарий накладывается поверх текущего состояния).
-- i18n: новые строки на русском; английские переводы хаба не расширялись.
+- Светлая тема для `MetabolicHub`/`ProteinKidneyPanel` не реализована: хаб использует тёмную
+  inline-палитру; чужая тёмная/светлая тема в `styles-native.css` — грязный WIP другого агента,
+  не трогался. Микро-шрифты на `.nutrition-screen` исправлены через `styles.css`.
+- `MetabolicHub`/`ProteinKidneyPanel` не имеют i18n-слоя (текст только RU) — расширять EN негде.
+- В движке беременность/лактация теперь гейтятся по полу и в `calcWater`, и в `pregnancyAdd`
+  (шаги/КБЖУ/one-answer); мужской профиль даже с битым `trimester`/`lactating` добавок не получает.
 - `MetabolicHub.tsx` развёрнут Prettier (большой diff форматирования, не логики).

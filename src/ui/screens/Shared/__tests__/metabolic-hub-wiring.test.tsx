@@ -6,7 +6,7 @@
  * в никуда. Ни один тест чисел такое не ловит. Здесь мы дёргаем UI как пользователь и
  * требуем, чтобы итог МЕНЯЛСЯ в предсказуемую сторону.
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { MetabolicHub } from '../MetabolicHub';
 
@@ -531,6 +531,68 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
     }
   });
 
+  it('загрузка сценария возвращает мастер на шаг 1', () => {
+    localStorage.setItem(
+      'he_metabolic_scenarios_v1',
+      JSON.stringify([{ id: 's1', name: 'A', snapshot: { weight: 80 } }]),
+    );
+    render(<MetabolicHub />);
+    const stepBtn = (n: number) =>
+      Array.from(document.querySelectorAll('button')).find((b) =>
+        (b.getAttribute('aria-label') || '').startsWith(`Шаг ${n}:`),
+      ) as HTMLElement;
+    fireEvent.click(stepBtn(3));
+    expect(stepBtn(3).getAttribute('aria-current')).toBe('true');
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').includes('↺ A')) as HTMLElement,
+    );
+    expect(stepBtn(1).getAttribute('aria-current')).toBe('true');
+  });
+
+  it('ошибка localStorage: сохранение сценария не врёт «сохранён»', () => {
+    localStorage.setItem(
+      'he_metabolic_scenarios_v1',
+      JSON.stringify([{ id: 's1', name: 'A', snapshot: { weight: 80 } }]),
+    );
+    render(<MetabolicHub />);
+    const orig = window.localStorage.setItem.bind(window.localStorage);
+    const spy = vi.spyOn(window.localStorage, 'setItem').mockImplementation((k: string, v: string) => {
+      if (k === 'he_metabolic_scenarios_v1') throw new Error('quota');
+      return orig(k, v);
+    });
+    try {
+      fireEvent.click(
+        Array.from(document.querySelectorAll('button')).find((b) =>
+          (b.textContent || '').includes('Сохранить сценарий'),
+        ) as HTMLElement,
+      );
+      expect(document.body.textContent || '').toContain('Не удалось сохранить сценарий');
+      expect(JSON.parse(localStorage.getItem('he_metabolic_scenarios_v1') || '[]')).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('ошибка localStorage: удаление сценария не пропадает молча', () => {
+    localStorage.setItem(
+      'he_metabolic_scenarios_v1',
+      JSON.stringify([{ id: 's1', name: 'A', snapshot: { weight: 80 } }]),
+    );
+    render(<MetabolicHub />);
+    const orig = window.localStorage.setItem.bind(window.localStorage);
+    const spy = vi.spyOn(window.localStorage, 'setItem').mockImplementation((k: string, v: string) => {
+      if (k === 'he_metabolic_scenarios_v1') throw new Error('quota');
+      return orig(k, v);
+    });
+    try {
+      fireEvent.click(document.querySelector('button[aria-label="Удалить сценарий: A"]') as HTMLElement);
+      expect(document.body.textContent || '').toContain('Не удалось удалить сценарий');
+      expect(document.querySelector('button[aria-label="Удалить сценарий: A"]')).not.toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('удаление выбранного сценария снимает его из сравнения (не оставляет битую пару)', () => {
     localStorage.setItem(
       'he_metabolic_scenarios_v1',
@@ -946,5 +1008,56 @@ describe('MetabolicHub: ввод меняет расчёт (проводка п�
     expect(txt).toContain('Хроника: —');
     expect(txt).toMatch(/Укажи «Дней/);
     expect(txt).not.toContain('0 units/нед');
+  });
+
+  it('ошибка localStorage при переименовании сценария не закрывает диалог и не врёт', () => {
+    localStorage.setItem(
+      'he_metabolic_scenarios_v1',
+      JSON.stringify([{ id: 's1', name: 'A', snapshot: { weight: 80 } }]),
+    );
+    render(<MetabolicHub />);
+    fireEvent.click(document.querySelector('button[aria-label^="Переименовать сценарий"]') as HTMLElement);
+    const input = document.querySelector('input[aria-label^="Новое имя"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'B' } });
+    const orig = window.localStorage.setItem.bind(window.localStorage);
+    const spy = vi.spyOn(window.localStorage, 'setItem').mockImplementation((k: string, v: string) => {
+      if (k === 'he_metabolic_scenarios_v1') throw new Error('quota');
+      return orig(k, v);
+    });
+    try {
+      fireEvent.click(
+        Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').trim() === 'Сохранить')!,
+      );
+      expect(document.body.textContent || '').toContain('Не удалось переименовать сценарий');
+      expect(document.querySelector('input[aria-label^="Новое имя"]')).not.toBeNull();
+      expect(JSON.parse(localStorage.getItem('he_metabolic_scenarios_v1') || '[]')[0].name).toBe('A');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('удаление HCT сбрасывает сохранённую сводку he_hematology_advice', () => {
+    localStorage.setItem('he_hct_history_v1', JSON.stringify([{ date: '2026-12-20', hct: 52 }]));
+    localStorage.setItem('he_hematology_advice', JSON.stringify({ hct: 52, ironRec: 'zero' }));
+    render(<MetabolicHub />);
+    openMode('Кровь');
+    fireEvent.click(document.querySelector('button[aria-label="Удалить последнюю запись HCT"]') as HTMLElement);
+    expect(localStorage.getItem('he_hematology_advice')).toBeNull();
+  });
+
+  it('отмена донации убирает из истории HCT и прогноз, и парную измеренную точку', () => {
+    render(<MetabolicHub />);
+    setNumber('HCT, %', 52);
+    openMode('Кровь');
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').includes('Донация сегодня'))!,
+    );
+    const hist = JSON.parse(localStorage.getItem('he_hct_history_v1') || '[]');
+    expect(hist.some((p: any) => !p.est && p.hct === 52)).toBe(true);
+    expect(hist.some((p: any) => p.est)).toBe(true);
+    fireEvent.click(document.querySelector('button[aria-label="Удалить последнюю донацию"]') as HTMLElement);
+    const hist2 = JSON.parse(localStorage.getItem('he_hct_history_v1') || '[]');
+    expect(hist2.some((p: any) => !p.est && p.hct === 52)).toBe(false);
+    expect(hist2.some((p: any) => p.est)).toBe(false);
   });
 });

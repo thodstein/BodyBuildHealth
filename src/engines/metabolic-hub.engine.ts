@@ -376,38 +376,60 @@ export function calcPALPro(input: MetabolicInput): number {
 // IOM: 35мл/кг 18-30л, 33мл/кг женщины, 30мл/кг >60л — более точно чем lean*40/fat*20 (экспериментальная модель)
 // Baker 2017: Na/Cl/K/Mg полный панель
 export function calcWater(input: MetabolicInput) {
-  const { lean } = computeBMR(input);
   const weightSafe = Number.isFinite(input.weight) && input.weight > 0 ? input.weight : 0;
+  const heightSafe = Number.isFinite(input.height) && input.height > 0 ? input.height : 175;
+  const ageSafe = Number.isFinite(input.age) && input.age > 0 ? input.age : 30;
+  const sexSafe: 'male' | 'female' = input.sex === 'female' ? 'female' : 'male';
+  const bfSafe =
+    typeof input.bodyFat === 'number' && Number.isFinite(input.bodyFat) && input.bodyFat > 3 && input.bodyFat < 70
+      ? input.bodyFat
+      : undefined;
+  const { lean } = computeBMR({
+    ...input,
+    weight: weightSafe > 0 ? weightSafe : 70,
+    height: heightSafe,
+    age: ageSafe,
+    sex: sexSafe,
+    bodyFat: bfSafe,
+  } as MetabolicInput);
   const num = (v: unknown, lo: number, hi: number, def: number): number =>
     typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : def;
   const fatMass = Math.max(0, weightSafe - lean);
-  const hasBF = typeof input.bodyFat === 'number' && input.bodyFat > 3;
+  const hasBF = bfSafe !== undefined;
   // IOM возраст/пол-корректированная база, lean*40/fat*20 — экспериментальная альтернатива (покажем оба)
-  const iomPerKg =
-    input.sex === 'female' ? (input.age && input.age > 60 ? 30 : 33) : input.age && input.age > 60 ? 30 : 35;
+  const iomPerKg = sexSafe === 'female' ? (ageSafe > 60 ? 30 : 33) : ageSafe > 60 ? 30 : 35;
   const baseIOM = Math.round(weightSafe * iomPerKg);
-  const baseLeanModel = hasBF ? Math.round(lean * 40 + fatMass * 20) : baseIOM;
+  const baseLeanModel = hasBF && weightSafe > 0 ? Math.round(lean * 40 + fatMass * 20) : baseIOM;
   // По умолчанию — IOM (доказательно), lean-модель — справка (Pro)
   const base = baseIOM;
-  // IOM вода: беременность +300мл, лактация +700мл (эксклюзив) / +400мл (смешанная)
-  const pregWaterAdd = (input as any).trimester
-    ? 300
-    : (input as any).lactating === 'exclusive'
-      ? 700
-      : (input as any).lactating === 'mixed'
-        ? 400
-        : 0;
+  // IOM вода: беременность +300мл (только женщины, триместр 1–3), лактация +700мл (эксклюзив) / +400мл (смешанная)
+  const trimester = (input as any).trimester;
+  const validTrimester = trimester === 1 || trimester === 2 || trimester === 3;
+  const pregWaterAdd =
+    sexSafe === 'female'
+      ? input.lactating === 'exclusive'
+        ? 700
+        : input.lactating === 'mixed'
+          ? 400
+          : validTrimester
+            ? 300
+            : 0
+      : 0;
   // Аудит 2026-11: trainingHours/cardioMin — это НЕДЕЛЬНЫЙ объём (UI передаёт
   // trainingDays×1.15 и мин/нед). Раньше недельный пот прибавлялся к СУТОЧНОЙ
   // норме воды — при 4 тренировках по часу норма раздувалась на ~2.3 л
   // (83 кг: ~6.0 л вместо ~3.4 л). Теперь недельный пот делится на 7 дней,
   // а электролиты считаются на ОДНУ тренировку (как и подписано в UI).
-  const weeklyTrainHours = Math.max(
-    0,
+  const trainingDaysRaw =
+    typeof input.trainingDays === 'number' && Number.isFinite(input.trainingDays)
+      ? clamp(input.trainingDays, 0, 14)
+      : null;
+  const trainingDaysSafe = trainingDaysRaw ?? 3;
+  const rawWeeklyTrainHours =
     typeof input.trainingHours === 'number' && Number.isFinite(input.trainingHours)
       ? input.trainingHours
-      : (input.trainingDays ?? 3) * 1.1,
-  );
+      : trainingDaysSafe * 1.1;
+  const weeklyTrainHours = clamp(rawWeeklyTrainHours, 0, 14);
   const weeklyCardioMin =
     typeof input.cardioMin === 'number' && Number.isFinite(input.cardioMin) ? Math.max(0, input.cardioMin) : 0;
   const sweat = num(input.sweatRate, 200, 2000, 600);
@@ -433,8 +455,12 @@ export function calcWater(input: MetabolicInput) {
   const perHourAAS = Math.round(aas / 16);
   // Электролиты по Baker 2017: Na 900мг/л средн., Cl 1.5×Na, K 180мг/л, Mg 12мг/л
   // — на ОДНУ тренировку (не на неделю): sessionHours = недельные часы / число тренировок
-  const sessionHours =
-    (input.trainingDays ?? 0) > 0 ? weeklyTrainHours / Math.max(1, input.trainingDays ?? 1) : weeklyTrainHours;
+  // Если задан только недельный trainingHours без trainingDays — считаем одной сессией;
+  // если trainingDays нет вовсе (или NaN/Infinity) — распределяем на 3 дня по умолчанию.
+  const sessionDays =
+    trainingDaysRaw ??
+    (typeof input.trainingHours === 'number' && Number.isFinite(input.trainingHours) ? 1 : trainingDaysSafe);
+  const sessionHours = sessionDays > 0 ? weeklyTrainHours / Math.max(1, sessionDays) : weeklyTrainHours;
   // кардио тоже потеет: его минуты/нед → часы/день → мл пота за день кардио
   const sessionSweatMl = sessionHours * sweat + (weeklyCardioMin / 7 / 60) * sweat;
   const electrolytes = calcSweatElectrolytes(sessionSweatMl, sweatNaPerL);
@@ -1461,12 +1487,25 @@ export function calcMaintenanceFinder(
   avgIntakeKcal?: number,
   bodyFatPct?: number,
 ): MaintenanceFinderResult | null {
-  if (!weightHistory || weightHistory.length < 7) return null;
-  const pts = weightHistory.slice(-14);
+  if (!Array.isArray(weightHistory)) return null;
+  const validHistory = weightHistory.filter(
+    (p) =>
+      p &&
+      typeof p.date === 'string' &&
+      typeof p.kg === 'number' &&
+      Number.isFinite(p.kg) &&
+      p.kg > 20 &&
+      p.kg < 400 &&
+      Number.isFinite(Date.parse(p.date)),
+  );
+  if (validHistory.length < 7) return null;
+  const pts = validHistory.slice(-14);
   const conf = calcTrendWithConfidence(pts);
+  // Дубли дат / пустой размах: «7 записей за один день» — не измеренный тренд.
+  if (conf.n < 3 || conf.days < 3) return null;
   const trend = conf.trend; // кг/нед
-  const density = energyDensityPerKg(bodyFatPct, undefined);
-  const intake = avgIntakeKcal ?? 0;
+  const density = energyDensityPerKg(Number.isFinite(bodyFatPct) ? bodyFatPct : undefined, undefined);
+  const intake = Number.isFinite(avgIntakeKcal) && (avgIntakeKcal as number) > 0 ? (avgIntakeKcal as number) : 0;
   // Adaptive thermogenesis: Trexler 2014 — при дефиците часть TDEE подавлена сверх FFM
   const atKcal =
     trend < -0.2
@@ -1702,7 +1741,7 @@ export function calcAdaptiveTDEE(params: {
   const good = candidates.filter((c) => c.r2 > 0.35).sort((a, b) => b.days - a.days);
   if (good.length) best = good[0];
   else if (w7 && w7.r2 > 0.5) best = w7;
-  if (!best) best = w14!;
+  if (!best || best.days < 3 || best.n < 3) return null;
   // date-join: если есть intakeHistory, берём среднее за окно best.days, фильтруя по датам wh
   let intake = params.avgIntakeKcal;
   if (Array.isArray(params.intakeHistory) && params.intakeHistory.length >= 5) {
@@ -1718,7 +1757,7 @@ export function calcAdaptiveTDEE(params: {
     if (filt.length >= Math.min(5, needDays - 1))
       intake = Math.round(filt.reduce((s: number, p: any) => s + p.kcal, 0) / filt.length);
   }
-  if (!intake) return null;
+  if (!Number.isFinite(intake) || intake <= 0) return null;
   const trend = best.trend;
   const r2 = best.r2;
   const days = best.days;
@@ -1750,7 +1789,9 @@ export function calcAdaptiveTDEE(params: {
 export function buildMetHours(schedule: Array<{ key: string; hours: number }>): number {
   let sum = 0;
   for (const s of schedule) {
+    if (!s || !Number.isFinite(s.hours)) continue;
     const m = (MET_CATALOG as any)[s.key]?.met ?? 6;
+    if (!Number.isFinite(m)) continue;
     sum += m * s.hours;
   }
   return Math.round(sum * 10) / 10;
@@ -1778,6 +1819,7 @@ export function parseWeeklyScheduleText(text: string): Array<{ key: string; hour
           if (mAny) h = Number(mAny[1].replace(',', '.'));
           if (h > 10) h /= 60; // 45 → 0.75ч если без единицы
         }
+        if (!Number.isFinite(h)) h = 1;
         out.push({ key, hours: clamp(h, 0.25, 15) });
         break;
       }
@@ -2033,20 +2075,22 @@ export function calcBodyCompProjection(input: {
   const years = Number.isFinite(input.years) ? clamp(Math.round(input.years), 0, 10) : 0;
   const hM = safeHeight / 100;
   const ffm0 = safeWeight * (1 - safeBf / 100);
-  const ffmi0 = ffm0 / (hM * hM) + 6.1 * (1.8 - hM);
+  const ffmiFromFfm = (ffm: number) => ffm / (hM * hM) + 6.1 * (1.8 - hM);
+  const ffmi0 = ffmiFromFfm(ffm0);
   const out: Array<{ year: number; weight: number; bodyFat: number; ffmi: number }> = [];
   for (let y = 0; y <= years; y++) {
     if (mode === 'hold_ffmi') {
       const ffmi = ffmi0;
       const ffm = (ffmi - 6.1 * (1.8 - hM)) * hM * hM;
-      const bf = Math.max(5, Math.round((safeBf - y * 0.5) * 10) / 10);
+      // Год 0 — текущий % жира как есть (даже 3–5%), далее пол 5% (не ниже)
+      const bf = y === 0 ? safeBf : Math.max(5, Math.round((safeBf - y * 0.5) * 10) / 10);
       const weight = ffm / (1 - bf / 100);
       const wLow = Math.round(weight * 0.95 * 10) / 10,
         wHigh = Math.round(weight * 1.05 * 10) / 10;
       out.push({
         year: y,
         weight: Math.round(weight * 10) / 10,
-        bodyFat: bf,
+        bodyFat: Math.round(bf * 10) / 10,
         ffmi: Math.round(ffmi * 10) / 10,
         weightLow: wLow,
         weightHigh: wHigh,
@@ -2057,14 +2101,21 @@ export function calcBodyCompProjection(input: {
     }
     const prog = y <= 2 ? y * 0.4 : 0.8 + (y - 2) * 0.15;
     // Текущую композицию (y=0) не срезаем потолком 26.2 — иначе «сейчас» ≠ «год 0».
-    const ffmi = y === 0 ? ffmi0 : Math.max(ffmi0, Math.min(ffmi0 + prog, 26.2));
-    const ffm = (ffmi - 6.1 * (1.8 - hM)) * hM * hM;
+    let ffmi = y === 0 ? ffmi0 : Math.max(ffmi0, Math.min(ffmi0 + prog, 26.2));
+    let ffm = (ffmi - 6.1 * (1.8 - hM)) * hM * hM;
     let weight: number, bf: number;
     if (mode === 'hold_bf') {
       bf = safeBf;
       weight = ffm / (1 - bf / 100);
     } else {
       weight = safeWeight;
+      // hold_weight: фиксированный вес не позволяет FFMI вырасти так, чтобы жир упал ниже 5%;
+      // подрезаем ffm и пересчитываем ffmi, чтобы ffmi оставался согласован с weight/bodyFat.
+      const maxFfm = weight * 0.95;
+      if (ffm > maxFfm) {
+        ffm = maxFfm;
+        ffmi = ffmiFromFfm(ffm);
+      }
       bf = Math.max(5, (1 - ffm / weight) * 100);
     }
     const wLow = Math.round(weight * 0.9 * 10) / 10,
@@ -2140,7 +2191,9 @@ export function parseWeeklyScheduleTextPro(text: string): Array<{ key: string; h
 export function buildMetHoursPro(schedule: Array<{ key: string; hours: number }>): number {
   let sum = 0;
   for (const s of schedule) {
+    if (!s || !Number.isFinite(s.hours)) continue;
     const m = (ACTIVITY_CATALOG_60 as any)[s.key]?.met ?? (MET_CATALOG as any)[s.key]?.met ?? 6;
+    if (!Number.isFinite(m)) continue;
     sum += m * s.hours;
   }
   return Math.round(sum * 10) / 10;
@@ -2182,9 +2235,18 @@ export function calcAdaptiveTDEEv3(params: {
   intakeHistory?: Array<{ date: string; kcal: number }>;
   logDays?: number; // дней с логом питания в окне (MacroFactor требует ≥5/нед)
 }): AdaptiveTDEEv3Result | null {
-  const wh = (params.weightHistory || []).filter(
-    (p) => typeof p?.kg === 'number' && isFinite(p.kg) && p.kg > 20 && p.kg < 400,
-  );
+  const wh = (params.weightHistory || [])
+    .filter(
+      (p) =>
+        p &&
+        typeof p.date === 'string' &&
+        Number.isFinite(Date.parse(p.date)) &&
+        typeof p.kg === 'number' &&
+        isFinite(p.kg) &&
+        p.kg > 20 &&
+        p.kg < 400,
+    )
+    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
   if (!wh || wh.length < 7) return null;
   const density = energyDensityPerKg(params.bodyFatPct, undefined);
   // rolling-28д окно (MacroFactor): берём до 28 точек, EMA-сглаживание воды
@@ -2205,6 +2267,7 @@ export function calcAdaptiveTDEEv3(params: {
   if (!cands.length) return null;
   const good = cands.filter((c) => c.r2 > 0.35).sort((a, b) => b.days - a.days);
   const best = good.length ? good[0] : cands.sort((a, b) => b.r2 - a.r2)[0];
+  if (!best || best.days < 3 || best.n < 3) return null;
   let intake = params.avgIntakeKcal;
   if (Array.isArray(params.intakeHistory) && params.intakeHistory.length >= 5) {
     const needDays = best.days || 14;
@@ -2225,7 +2288,7 @@ export function calcAdaptiveTDEEv3(params: {
       intake = Math.round(sample.reduce((s: number, p: any) => s + p.kcal, 0) / sample.length);
     }
   }
-  if (!intake) return null;
+  if (!Number.isFinite(intake) || intake <= 0) return null;
   const atKcal =
     best.trend < -0.15
       ? estimateAdaptiveThermogenesis({
@@ -2547,20 +2610,30 @@ export function calcProteinTimingPro(
   diaas: number;
   note: string;
 } {
-  const src = (DIAAS_TABLE as any)[proteinSource] ?? (DIAAS_TABLE as any).mixed;
-  const aged = age >= 60; // анаболическая резистентность: 0.60г/кг/приём (Moore 2015)
-  const perMeal = totalProteinG > 0 ? Math.round(totalProteinG / mealsPerDay) : 0;
-  const perMealGPerKg = weightKg > 0 ? Math.round((perMeal / weightKg) * 100) / 100 : 0;
-  const leucinePerMeal = Math.round(perMeal * src.leucPerG * 10) / 10;
+  const totalG = Number.isFinite(totalProteinG) && totalProteinG > 0 ? totalProteinG : 0;
+  const weightN = Number.isFinite(weightKg) && weightKg > 0 ? weightKg : 0;
+  const mealsN = Number.isFinite(mealsPerDay) ? clamp(Math.round(mealsPerDay), 1, 10) : 4;
+  const ageN = Number.isFinite(age) ? age : 30;
+  const srcCandidate =
+    typeof proteinSource === 'string' && Object.prototype.hasOwnProperty.call(DIAAS_TABLE, proteinSource)
+      ? (DIAAS_TABLE as any)[proteinSource]
+      : undefined;
+  const src = srcCandidate ?? (DIAAS_TABLE as any).mixed;
+  const aged = ageN >= 60; // анаболическая резистентность: 0.60г/кг/приём (Moore 2015)
+  const perMeal = totalG > 0 ? Math.round(totalG / mealsN) : 0;
+  const perMealRaw = weightN > 0 ? Math.round((perMeal / weightN) * 100) / 100 : 0;
+  const perMealGPerKg = Number.isFinite(perMealRaw) ? perMealRaw : 0;
+  const leucineRaw = Math.round(perMeal * src.leucPerG * 10) / 10;
+  const leucinePerMeal = Number.isFinite(leucineRaw) ? leucineRaw : 0;
   const leucThreshold = 2.5;
   const ceiling = aged ? 0.6 : 0.55;
-  const preSleepG = weightKg >= 90 ? 40 : 35;
+  const preSleepG = weightN >= 90 ? 40 : 35;
   const over = perMealGPerKg > ceiling;
   const note =
     leucinePerMeal >= leucThreshold && !over
       ? `MPS ок PRO (${leucinePerMeal}г leuc DIAAS ${src.diaas}, ${perMealGPerKg}г/кг ≤${ceiling}) — ${src.label}`
       : over
-        ? `Перебор ${perMealGPerKg}г/кг >${ceiling} waste — ${mealsPerDay + 1} приёмов по ~${Math.round(totalProteinG / (mealsPerDay + 1))}г · ${src.label}`
+        ? `Перебор ${perMealGPerKg}г/кг >${ceiling} waste — ${mealsN + 1} приёмов по ~${Math.round(totalG / (mealsN + 1))}г · ${src.label}`
         : `Мало leuc ${leucinePerMeal}г <${leucThreshold}г — ${src.label}, бленд/сыворотка`;
   return { perMeal, perMealGPerKg, leucinePerMeal, leucThreshold, ceiling, preSleepG, diaas: src.diaas, note };
 }
@@ -2820,7 +2893,13 @@ export function calcDeadlineFeasibility(input: {
 }
 
 export function pregnancyAdd(input: MetabolicInput): number {
-  return pregnancyTDEEAdd({ trimester: (input as any).trimester, lactating: (input as any).lactating ?? null });
+  // Беременность/лактация — только женский профиль; мужской пол или битый trimester дают 0.
+  if (input.sex !== 'female') return 0;
+  const tri = (input as any).trimester;
+  const trimester = tri === 1 || tri === 2 || tri === 3 ? tri : undefined;
+  const lac = (input as any).lactating;
+  const lactating = lac === 'exclusive' || lac === 'mixed' ? lac : null;
+  return pregnancyTDEEAdd({ trimester, lactating });
 }
 export interface OneAnswerPro {
   tdee: number;

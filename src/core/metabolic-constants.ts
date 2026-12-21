@@ -151,14 +151,19 @@ export function computeBMR(input: {
   untreatedHypothyroid?: boolean;
   isEnhanced?: boolean;
 }): BMRResult {
+  // Санитизация входа: NaN/0/отрицательные/Infinity не должны протекать в формулы
+  const weight = Number.isFinite(input.weight) && input.weight > 0 ? input.weight : 70;
+  const height = Number.isFinite(input.height) && input.height > 0 ? input.height : 175;
+  const age = Number.isFinite(input.age) && input.age > 0 ? input.age : 30;
+  const sex: 'male' | 'female' = input.sex === 'female' ? 'female' : 'male';
   const bf = input.bodyFat;
-  const hasBF = typeof bf === 'number' && bf > 3 && bf < 70;
+  const hasBF = typeof bf === 'number' && Number.isFinite(bf) && bf > 3 && bf < 70;
   let lean: number;
   let bmr = 0;
   let method: BMRMethod = 'mifflin';
   let allMethods: Record<BMRMethod, number> | undefined;
   if (hasBF) {
-    lean = input.weight * (1 - bf! / 100);
+    lean = weight * (1 - bf! / 100);
     // Выбор по LBM (Cunningham точнее при LBM>60кг, ошибка <4% vs 8% Mifflin — Cunningham 1991)
     // Возрастной гейт убран: точность Cunningham зависит от LBM, не от возраста
     if (lean >= 60) {
@@ -169,7 +174,7 @@ export function computeBMR(input: {
       method = 'katch_mcardle';
     }
     // guard: FFMI >26.2 (натуральный предел Helms 2023); на курсе (isEnhanced) потолок не ограничиваем.
-    const hM = (input.height || 175) / 100;
+    const hM = height / 100;
     const ffmi = lean / (hM * hM) + 6.1 * (1.8 - hM);
     if (!input.isEnhanced && ffmi > 26.2) {
       const maxLean = (26.2 - 6.1 * (1.8 - hM)) * hM * hM;
@@ -179,21 +184,17 @@ export function computeBMR(input: {
   } else {
     // без bf — оцениваем BF через Deurenberg 1991 (лучше чем фикс 15/22% — ошибка NHANES до 13%)
     // Deurenberg: BF% = 1.2*BMI +0.23*age -10.8*sex -5.4
-    const bmiForLean = input.weight / ((input.height || 175) / 100) ** 2;
-    const deurenBF = clamp(
-      1.2 * bmiForLean + 0.23 * (input.age ?? 30) - 10.8 * (input.sex === 'male' ? 1 : 0) - 5.4,
-      5,
-      60,
-    );
-    lean = input.weight * (1 - deurenBF / 100);
+    const bmiForLean = weight / (height / 100) ** 2;
+    const deurenBF = clamp(1.2 * bmiForLean + 0.23 * age - 10.8 * (sex === 'male' ? 1 : 0) - 5.4, 5, 60);
+    lean = weight * (1 - deurenBF / 100);
     // без bf — выбираем между Mifflin/Owen/TenHaaf/Harris/Henry/Livingston по контексту
-    const mif = bmrMifflin(input.weight, input.height, input.age, input.sex);
-    const ow = bmrOwen(input.weight, input.sex);
-    const th = bmrTenHaaf(input.weight, input.height, input.age, input.sex);
-    const hb = bmrHarrisRevised(input.weight, input.height, input.age, input.sex);
-    const hen = bmrHenry(input.weight, input.age, input.sex);
-    const henF = bmrHenryFull(input.weight, input.height, input.age, input.sex);
-    const liv = bmrLivingston(input.weight, input.age, input.sex);
+    const mif = bmrMifflin(weight, height, age, sex);
+    const ow = bmrOwen(weight, sex);
+    const th = bmrTenHaaf(weight, height, age, sex);
+    const hb = bmrHarrisRevised(weight, height, age, sex);
+    const hen = bmrHenry(weight, age, sex);
+    const henF = bmrHenryFull(weight, height, age, sex);
+    const liv = bmrLivingston(weight, age, sex);
     // атлет 18-35 -> TenHaaf ближе, ожирение -> Owen, тяжелое ожирение BMI>=35 -> Livingston (Frankfield 2015), иначе Mifflin
     const bmi = bmiForLean;
     if (bmi >= 35) {
@@ -202,7 +203,7 @@ export function computeBMR(input: {
     } else if (bmi >= 30) {
       bmr = ow;
       method = 'owen';
-    } else if ((input.age ?? 30) <= 35 && bmi < 27) {
+    } else if (age <= 35 && bmi < 27) {
       bmr = th;
       method = 'ten_haaf';
     } else {
@@ -227,15 +228,19 @@ export function computeBMR(input: {
   bmr = Math.max(800, Math.round(bmr));
   // возрастная саркопения: Pontzer 2021 — RMR стабилен 20-60л, далее −1.5%/дек непрерывно (не ступенями)
   // Westerterp непрерывная модель: −0.15%/год после 50л = −1.5%/10л
-  if ((input.age ?? 30) > 50) {
-    const yearsOver = (input.age ?? 30) - 50;
+  if (age > 50) {
+    const yearsOver = age - 50;
     bmr = Math.round(bmr * (1 - yearsOver * 0.0015));
   }
   // PRO-гарды Calorique DLW 2026 / Knuth 2021 / Endocrine 2024: бариатрия −12%, гипотиреоз −12%, этнос −5%
   if ((input as any).postBariatric) bmr = Math.round(bmr * 0.88);
   if ((input as any).untreatedHypothyroid) bmr = Math.round(bmr * 0.88);
   if ((input as any).ethnicity === 'african' || (input as any).ethnicity === 'east_asian') bmr = Math.round(bmr * 0.95);
-  return { bmr, lean: Math.round(lean * 10) / 10, method, allMethods };
+  // инвариант выхода: bmr/lean всегда конечные, bmr >= 800
+  if (!Number.isFinite(bmr) || bmr < 800) bmr = 800;
+  const roundedLean = Math.round(lean * 10) / 10;
+  const safeLean = Number.isFinite(roundedLean) && roundedLean > 0 ? roundedLean : 0;
+  return { bmr, lean: safeLean, method, allMethods };
 }
 
 // ── TEF персональный (Westerterp 2004) ──
@@ -489,55 +494,118 @@ export interface WeightPoint {
   date: string;
   kg: number;
 }
-export function calcTrendFromHistory(history: WeightPoint[]): number {
-  if (!history || history.length < 3) return 0;
-  // PRO: берем до 14 точек, взвешенная регрессия (EMA вес к последним)
-  const pts = history.slice(-14).filter((p) => typeof p.kg === 'number' && isFinite(p.kg) && p.kg > 20 && p.kg < 400);
-  if (pts.length < 3) return 0;
-  const times = pts.map((p) => new Date(p.date).getTime() / 86400000);
-  const t0 = times[0];
-  const xs = times.map((t) => t - t0);
-  const ys = pts.map((p) => p.kg);
-  // фильтр выбросов: |Δ|>2кг от медианы за 3д — игнор
-  const median = ys.slice().sort((a, b) => a - b)[Math.floor(ys.length / 2)];
-  const filtered = xs.map((x, i) => ({ x, y: ys[i] })).filter((pt) => Math.abs(pt.y - median) < 3);
-  if (filtered.length < 3) return 0;
-  const n = filtered.length;
-  // взвешенная линрег: вес экспонента к последним (EMA alpha 0.25)
+interface ValidWeightPoint {
+  t: number;
+  kg: number;
+}
+/** Валидные точки веса: конечная дата/кг, кг 20..400, сортировка по времени, дубли дат → последняя, последние 14. */
+function validWeightPoints(history: WeightPoint[]): ValidWeightPoint[] {
+  if (!Array.isArray(history)) return [];
+  const map = new Map<number, number>();
+  for (const p of history) {
+    if (!p || typeof p.date !== 'string' || typeof p.kg !== 'number') continue;
+    if (!Number.isFinite(p.kg) || p.kg <= 20 || p.kg >= 400) continue;
+    const t = Date.parse(p.date);
+    if (!Number.isFinite(t)) continue;
+    map.set(t, p.kg);
+  }
+  return Array.from(map.entries())
+    .map(([t, kg]) => ({ t, kg }))
+    .sort((a, b) => a.t - b.t)
+    .slice(-14);
+}
+interface TrendPoint {
+  x: number;
+  y: number;
+}
+/**
+ * Фильтр одиночных спайков через робастную прямую Тейла–Сена (медиана парных наклонов,
+ * медианный сдвиг): выброс не «поглощается» регрессией даже на 4–5 точках, а линейные
+ * реальные тренды (в т.ч. 5–10 кг) имеют остатки ~0 и проходят без потерь.
+ */
+function filterTrendOutliers(valid: ValidWeightPoint[]): TrendPoint[] {
+  const t0 = valid[0].t;
+  const xs = valid.map((p) => (p.t - t0) / 86400000);
+  const ys = valid.map((p) => p.kg);
+  const n = xs.length;
+  const slopes: number[] = [];
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const dx = xs[j]! - xs[i]!;
+      if (dx > 0) slopes.push((ys[j]! - ys[i]!) / dx);
+    }
+  }
+  if (!slopes.length) return [];
+  slopes.sort((a, b) => a - b);
+  const mid = Math.floor(slopes.length / 2);
+  const tsSlope = slopes.length % 2 === 1 ? slopes[mid]! : (slopes[mid - 1]! + slopes[mid]!) / 2;
+  const offsets = xs.map((x, i) => ys[i]! - tsSlope * x).sort((a, b) => a - b);
+  const omid = Math.floor(offsets.length / 2);
+  const tsIntercept = offsets.length % 2 === 1 ? offsets[omid]! : (offsets[omid - 1]! + offsets[omid]!) / 2;
+  return xs.map((x, i) => ({ x, y: ys[i]! })).filter((p) => Math.abs(p.y - (tsIntercept + tsSlope * p.x)) <= 3);
+}
+interface TrendFit {
+  trend: number;
+  r2: number;
+  n: number;
+  days: number;
+}
+const EMPTY_TREND: TrendFit = { trend: 0, r2: 0, n: 0, days: 0 };
+
+/** Единый пайплайн тренда (валидация → спайк-фильтр → взвешенная регрессия) для обоих экспортов. */
+function fitTrend(history: WeightPoint[]): TrendFit {
+  const valid = validWeightPoints(history);
+  if (valid.length < 3) return EMPTY_TREND;
+  const spanAll = (valid[valid.length - 1]!.t - valid[0]!.t) / 86400000;
+  if (!Number.isFinite(spanAll) || spanAll < 3) return EMPTY_TREND;
+  const pts = filterTrendOutliers(valid);
+  const n = pts.length;
+  if (n < 3) return EMPTY_TREND;
+  const daysSpan = pts[n - 1]!.x - pts[0]!.x;
+  if (!Number.isFinite(daysSpan) || daysSpan < 3) return EMPTY_TREND;
+  const weights = pts.map((_, i) => Math.pow(1.18, i)); // последние тяжелее
   let wSum = 0,
     wx = 0,
     wy = 0;
-  const weights = filtered.map((_, i) => Math.pow(1.18, i)); // последние тяжелее
   for (let i = 0; i < n; i++) {
-    wSum += weights[i];
-    wx += filtered[i].x * weights[i];
-    wy += filtered[i].y * weights[i];
+    wSum += weights[i]!;
+    wx += pts[i]!.x * weights[i]!;
+    wy += pts[i]!.y * weights[i]!;
   }
+  if (!Number.isFinite(wSum) || wSum <= 0) return EMPTY_TREND;
   const xBar = wx / wSum,
     yBar = wy / wSum;
   let num = 0,
     den = 0;
   for (let i = 0; i < n; i++) {
-    const w = weights[i];
-    num += w * (filtered[i].x - xBar) * (filtered[i].y - yBar);
-    den += w * (filtered[i].x - xBar) * (filtered[i].x - xBar);
+    const w = weights[i]!;
+    num += w * (pts[i]!.x - xBar) * (pts[i]!.y - yBar);
+    den += w * (pts[i]!.x - xBar) * (pts[i]!.x - xBar);
   }
-  if (den < 0.5) return 0;
+  if (!Number.isFinite(num) || !Number.isFinite(den) || den < 0.5) return EMPTY_TREND;
   const slopePerDay = num / den;
-  const daysSpan = filtered[filtered.length - 1].x - filtered[0].x;
-  if (daysSpan < 3) return 0;
-  // R2 доверие: если <0.35 — шум, возвращаем с пониж весом
   let ssTot = 0,
     ssRes = 0;
   for (let i = 0; i < n; i++) {
-    ssTot += weights[i] * (filtered[i].y - yBar) * (filtered[i].y - yBar);
-    const pred = yBar + slopePerDay * (filtered[i].x - xBar);
-    ssRes += weights[i] * (filtered[i].y - pred) * (filtered[i].y - pred);
+    const w = weights[i]!;
+    ssTot += w * (pts[i]!.y - yBar) * (pts[i]!.y - yBar);
+    const pred = yBar + slopePerDay * (pts[i]!.x - xBar);
+    ssRes += w * (pts[i]!.y - pred) * (pts[i]!.y - pred);
   }
-  const r2 = ssTot > 0 ? 1 - ssRes / ssTot : 0;
+  const r2raw = ssTot > 0 ? 1 - ssRes / ssTot : 0;
+  const r2 = Number.isFinite(r2raw) ? r2raw : 0;
   let trend = slopePerDay * 7;
+  if (!Number.isFinite(trend)) return EMPTY_TREND;
   if (r2 < 0.35 && Math.abs(trend) < 0.4) trend *= 0.4 + r2; // шум — глушим
-  return Math.round(trend * 100) / 100;
+  return {
+    trend: Math.round(trend * 100) / 100,
+    r2: Math.round(r2 * 100) / 100,
+    n,
+    days: Math.round(daysSpan),
+  };
+}
+export function calcTrendFromHistory(history: WeightPoint[]): number {
+  return fitTrend(history).trend;
 }
 export function calcTrendWithConfidence(history: WeightPoint[]): {
   trend: number;
@@ -545,36 +613,7 @@ export function calcTrendWithConfidence(history: WeightPoint[]): {
   n: number;
   days: number;
 } {
-  if (!history || history.length < 3) return { trend: 0, r2: 0, n: 0, days: 0 };
-  const pts = history.slice(-14).filter((p) => typeof p.kg === 'number' && isFinite(p.kg));
-  if (pts.length < 3) return { trend: 0, r2: 0, n: pts.length, days: 0 };
-  const times = pts.map((p) => new Date(p.date).getTime() / 86400000);
-  const xs = times.map((t) => t - times[0]);
-  const ys = pts.map((p) => p.kg);
-  const n = xs.length;
-  const xBar = xs.reduce((a, b) => a + b, 0) / n;
-  const yBar = ys.reduce((a, b) => a + b, 0) / n;
-  let num = 0,
-    den = 0;
-  for (let i = 0; i < n; i++) {
-    num += (xs[i] - xBar) * (ys[i] - yBar);
-    den += (xs[i] - xBar) * (xs[i] - xBar);
-  }
-  const slope = den > 0 ? num / den : 0;
-  let ssTot = 0,
-    ssRes = 0;
-  for (let i = 0; i < n; i++) {
-    ssTot += (ys[i] - yBar) ** 2;
-    const pred = yBar + slope * (xs[i] - xBar);
-    ssRes += (ys[i] - pred) ** 2;
-  }
-  const r2 = ssTot > 0 ? 1 - ssRes / ssTot : 0;
-  return {
-    trend: Math.round(slope * 7 * 100) / 100,
-    r2: Math.round(r2 * 100) / 100,
-    n,
-    days: Math.round(xs[xs.length - 1] - xs[0]),
-  };
+  return fitTrend(history);
 }
 
 export function calcAdaptiveAdjustment(
@@ -589,6 +628,8 @@ export function calcAdaptiveAdjustment(
   if (isCut) expected = -0.5;
   else if (isBulk) expected = 0.25;
   else if (isHealth) expected = 0;
+  if (!Number.isFinite(trendKgPerWeek))
+    return { adjustment: 0, expected, trend: 0, suggest: 'Недостаточно данных о тренде' };
   let adjustment = 0;
   if ((isCut || isBulk) && Math.abs(trendKgPerWeek - expected) > 0.05) {
     const diff = expected - trendKgPerWeek;
@@ -623,8 +664,9 @@ export function calcAdaptiveAdjustment(
 // Энергетическая плотность потери зависит от доли жира p: density = p*9400+(1-p)*1800
 // p via Forbes: p = 1/(1+ (10.4/FFM)*... ) упрощённо через BF%: жирные теряют больше жира (высокая плотность)
 export function energyDensityPerKg(bodyFatPct?: number, _weightKg?: number): number {
-  const bf = clamp(bodyFatPct ?? 18, 3, 60);
-  // Forbes p ≈ 0.3 при BF15% lean, 0.7 при BF35% — линейная аппрокс между
+  // нечисловой bodyFat (NaN/Infinity) → дефолт 18%, а не NaN в плотности
+  const bf = clamp(typeof bodyFatPct === 'number' && Number.isFinite(bodyFatPct) ? bodyFatPct : 18, 3, 60);
+  // Forbes p ≈ 0.3 при BF15% lean, 0.6 при BF35% — линейная аппрокс между
   const p = clamp(0.2 + (bf - 8) * 0.015, 0.15, 0.85); // 15%→0.30, 35%→0.60
   const density = p * 9400 + (1 - p) * 1800; // 9400 fat, 1800 FFM (вода+белок)
   return Math.round(clamp(density, 3500, 9000));
@@ -749,17 +791,23 @@ export function reverseDietPlan(
   stepDays?: number,
 ): Array<{ week: number; kcal: number; note: string }> {
   // MATADOR Byrne 2017: ступенчатый +100ккал/7-14д до восстановления TDEE
-  const step = stepKcal ?? 100;
-  const days = stepDays ?? 7;
+  if (!Number.isFinite(currentKcal) || !Number.isFinite(targetKcal)) return [];
+  const step = Number.isFinite(stepKcal) && stepKcal! > 0 ? stepKcal! : 100;
+  const days = Number.isFinite(stepDays) && stepDays! > 0 ? stepDays! : 7;
+  if (currentKcal >= targetKcal) return [{ week: 1, kcal: currentKcal, note: 'Цель достигнута' }];
   const plan: Array<{ week: number; kcal: number; note: string }> = [];
   let kcal = currentKcal;
   let w = 1;
   while (kcal < targetKcal && w <= 12) {
-    kcal = Math.min(targetKcal, kcal + step);
-    plan.push({ week: w, kcal, note: `+${step}ккал /${days}д` });
+    const prev = kcal;
+    const next = Math.min(targetKcal, kcal + step);
+    if (!Number.isFinite(next)) break;
+    kcal = next;
+    const delta = Math.round((next - prev) * 10) / 10;
+    plan.push({ week: w, kcal, note: `+${delta}ккал /${days}д` });
     w++;
   }
-  if (plan.length === 0) plan.push({ week: 1, kcal: targetKcal, note: 'Цель достигнута' });
+  if (plan.length === 0) plan.push({ week: 1, kcal: currentKcal, note: 'Цель достигнута' });
   return plan;
 }
 
@@ -773,6 +821,8 @@ export function calcHomaIR(glucoseMgDl?: number, insulinMuMl?: number): number |
 
 // ── Body fat — JP / Durnin-Womersley / BIA ──
 export function calcJPBodyFat(sumMm: number, age: number, sex: 'male' | 'female'): number | null {
+  if (!Number.isFinite(sumMm) || !Number.isFinite(age) || age < 10 || age > 100) return null;
+  if (sex !== 'male' && sex !== 'female') return null;
   if (sumMm <= 5 || sumMm > 200) return null;
   // Jackson-Pollock 3-site (1978/1980): chest+abdomen+thigh M, triceps+suprailiac+thigh F
   // density = 1.10938 -0.0008267*sum +0.0000016*sum² -0.0002574*age
@@ -781,9 +831,12 @@ export function calcJPBodyFat(sumMm: number, age: number, sex: 'male' | 'female'
   else density = 1.0994921 - 0.0009929 * sumMm + 0.0000023 * sumMm * sumMm - 0.0001392 * age;
   if (density <= 0.9 || density >= 1.12) return null;
   const bf = 495 / density - 450; // Siri 1956
+  if (!Number.isFinite(bf)) return null;
   return clamp(Math.round(bf * 10) / 10, 3, 60);
 }
 export function calcDurninBodyFat(sum4Mm: number, age: number, sex: 'male' | 'female'): number | null {
+  if (!Number.isFinite(sum4Mm) || !Number.isFinite(age) || age < 10 || age > 100) return null;
+  if (sex !== 'male' && sex !== 'female') return null;
   if (sum4Mm <= 8 || sum4Mm > 300) return null;
   // Durnin & Womersley 1974: biceps+triceps+subscapular+suprailiac
   // log c = a - b*log10(sum)
@@ -804,6 +857,7 @@ export function calcDurninBodyFat(sum4Mm: number, age: number, sex: 'male' | 'fe
   }
   if (density <= 0.9 || density >= 1.12) return null;
   const bf = 495 / density - 450;
+  if (!Number.isFinite(bf)) return null;
   return clamp(Math.round(bf * 10) / 10, 3, 60);
 }
 export function calcBIAKyle(

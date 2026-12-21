@@ -967,6 +967,15 @@ export const MetabolicHub: React.FC = () => {
     },
     [setHctHistory],
   );
+  /** Сбросить сохранённую сводку по гематокриту в план питания (если она была). */
+  const clearSavedHematologyAdvice = useCallback(() => {
+    try {
+      localStorage.removeItem('he_hematology_advice');
+      window.dispatchEvent(new CustomEvent('he-hematology-advice'));
+    } catch {
+      /* хранилище недоступно — сбрасывать нечего */
+    }
+  }, []);
   const recordHct = useCallback(() => {
     if (hct == null || hct < 30 || hct > 70) {
       showToast('HCT не задан');
@@ -978,8 +987,9 @@ export const MetabolicHub: React.FC = () => {
       showToast('Не удалось сохранить HCT — хранилище недоступно');
       return;
     }
+    clearSavedHematologyAdvice();
     showToast(`HCT ${hct}% записан на ${entry.date}`);
-  }, [hct, showToast, pushHct]);
+  }, [hct, showToast, pushHct, clearSavedHematologyAdvice]);
   const recordDonation = useCallback(() => {
     if (hct == null) {
       showToast('Сначала укажи HCT');
@@ -1002,11 +1012,12 @@ export const MetabolicHub: React.FC = () => {
         showToast('Донация сохранена, но история HCT не обновилась (хранилище недоступно)');
         return;
       }
+      clearSavedHematologyAdvice();
       showToast(`Донация ${today} записана · HCT ${hct}% → прогноз ~${est.hct}% через 7д`);
     } catch {
       showToast('Не удалось записать донацию — хранилище недоступно');
     }
-  }, [hct, showToast, pushHct]);
+  }, [hct, showToast, pushHct, clearSavedHematologyAdvice]);
   /**
    * Аудит 2026-11: журнал HCT и донаций только дописывался — опечатку (HCT 5.6 вместо 56, донацию
    * не в тот день) нельзя было убрать вообще, а она продолжала двигать прогноз HCT и запрет
@@ -1023,38 +1034,80 @@ export const MetabolicHub: React.FC = () => {
       const next = arr.slice(0, -1);
       localStorage.setItem(HCT_HIST_KEY, JSON.stringify(next));
       setHctHistory(next);
+      clearSavedHematologyAdvice();
       showToast(`Удалена ${removed.est ? 'прогнозная точка' : 'точка'} HCT ${removed.date} (${removed.hct}%)`);
     } catch {
       showToast('Не удалось удалить точку HCT');
     }
-  }, [showToast]);
+  }, [showToast, clearSavedHematologyAdvice]);
   const removeLastDonation = useCallback(() => {
+    let arr: HctPoint[];
     try {
-      const arr = parseHctPoints(localStorage.getItem(DONATION_LOG_KEY), 20);
-      if (!arr.length) {
-        showToast('Журнал донаций пуст — удалять нечего');
-        return;
-      }
-      const last = arr[arr.length - 1]!;
-      const next = arr.slice(0, -1);
+      arr = parseHctPoints(localStorage.getItem(DONATION_LOG_KEY), 20);
+    } catch {
+      showToast('Не удалось прочитать журнал донаций — хранилище недоступно');
+      return;
+    }
+    if (!arr.length) {
+      showToast('Журнал донаций пуст — удалять нечего');
+      return;
+    }
+    const last = arr[arr.length - 1]!;
+    const next = arr.slice(0, -1);
+    try {
       localStorage.setItem(DONATION_LOG_KEY, JSON.stringify(next));
-      setDonationLog(next);
-      // Прогнозная точка принадлежит ИМЕННО этой донации: last.date + 7 дней (а не «сегодня + 7»).
-      try {
-        const h = parseHctPoints(localStorage.getItem(HCT_HIST_KEY), 30);
-        const d = new Date(`${last.date}T12:00:00`);
+    } catch {
+      showToast('Не удалось удалить донацию — хранилище недоступно');
+      return;
+    }
+    setDonationLog(next);
+    // Парная точка донации: recordDonation пишет в историю HCT [entry(донация), est(+7д)].
+    let hctProblem: string | null = null;
+    try {
+      const h = parseHctPoints(localStorage.getItem(HCT_HIST_KEY), 30);
+      const d = new Date(`${last.date}T12:00:00`);
+      if (!Number.isFinite(d.getTime())) {
+        hctProblem = 'дата донации не разобрана';
+      } else {
         d.setDate(d.getDate() + 7);
         const estDate = localISODate(d);
-        const idx = h.findIndex((p) => p.est && p.date === estDate);
-        const nextH = idx >= 0 ? [...h.slice(0, idx), ...h.slice(idx + 1)] : h;
-        localStorage.setItem(HCT_HIST_KEY, JSON.stringify(nextH));
-        setHctHistory(nextH);
-      } catch {}
-      showToast(`Донация ${last.date} удалена · осталось ${next.length}`);
+        const nextH = [...h];
+        let removedAny = false;
+        const estIdx = nextH.findIndex((p) => p.est && p.date === estDate);
+        if (estIdx >= 0) {
+          nextH.splice(estIdx, 1);
+          const prevIdx = estIdx - 1;
+          const prev = prevIdx >= 0 ? nextH[prevIdx] : undefined;
+          if (prev && !prev.est && prev.date === last.date && Math.abs(prev.hct - last.hct) < 0.05) {
+            nextH.splice(prevIdx, 1);
+          }
+          removedAny = true;
+        } else {
+          // Прогноз уже убрали вручную — снимаем хотя бы парную «измеренную» точку донации.
+          for (let i = nextH.length - 1; i >= 0; i--) {
+            const p = nextH[i]!;
+            if (!p.est && p.date === last.date && Math.abs(p.hct - last.hct) < 0.05) {
+              nextH.splice(i, 1);
+              removedAny = true;
+              break;
+            }
+          }
+        }
+        if (removedAny) {
+          localStorage.setItem(HCT_HIST_KEY, JSON.stringify(nextH));
+          setHctHistory(nextH);
+        }
+      }
     } catch {
-      showToast('Не удалось удалить донацию');
+      hctProblem = 'хранилище недоступно';
     }
-  }, [showToast]);
+    showToast(
+      hctProblem
+        ? `Донация ${last.date} удалена, но история HCT не очищена (${hctProblem})`
+        : `Донация ${last.date} удалена · осталось ${next.length}`,
+    );
+    clearSavedHematologyAdvice();
+  }, [showToast, clearSavedHematologyAdvice]);
 
   useEffect(() => {
     try {
@@ -1201,8 +1254,9 @@ export const MetabolicHub: React.FC = () => {
     setTsh(undefined);
     setFt4(undefined);
     setIronIntakeMg(undefined);
+    clearSavedHematologyAdvice();
     showToast('Лабы сброшены — подтянутся из Профиля → Лабы');
-  }, [showToast]);
+  }, [showToast, clearSavedHematologyAdvice]);
 
   /**
    * Применить снапшот: одно место правды и для автосохранения (v6), и для загрузки сценария.
@@ -1340,6 +1394,9 @@ export const MetabolicHub: React.FC = () => {
     if (opts?.markLabs) for (const k of LAB_KEYS) if (typeof s[k] === 'number') manual[normalizeLabKey(k)] = true;
     manualLabsRef.current = manual;
     sweatTouchedRef.current = typeof s.preKg === 'number' || typeof s.postKg === 'number';
+    // Сценарий загружается как новая точка входа: мастер возвращается к шагу 1,
+    // иначе пользователь остаётся на шаге от прошлого состояния.
+    setWizardStep(1);
   }, []);
   // init: актуальный снапшот v6 → legacy v5/v4/v3/v1 → профиль
   useEffect(() => {
@@ -2362,10 +2419,13 @@ export const MetabolicHub: React.FC = () => {
     // Полный снапшот, а не 22 поля: иначе сценарий терял лабы, сон/стресс, пот, климат,
     // клетчатку/омега-3 — и сравнение сценариев физически не могло их показать.
     const next = [...scenarios, { id: Date.now().toString(), name, snapshot }].slice(-6);
-    setScenarios(next);
     try {
       localStorage.setItem(SCENARIOS_KEY, JSON.stringify(next));
-    } catch {}
+    } catch {
+      showToast('Не удалось сохранить сценарий — хранилище недоступно');
+      return;
+    }
+    setScenarios(next);
     showToast(
       scenarios.length >= 6
         ? `Сценарий сохранён; хранится до 6 — самый старый вытеснен`
@@ -2378,9 +2438,10 @@ export const MetabolicHub: React.FC = () => {
       if (!sc) return;
       // Та же логика, что и для автосохранения v6: одно место правды, ничего не забыто.
       applySnapshot(sc.snapshot, { markLabs: true });
+      clearSavedHematologyAdvice();
       showToast(`Сценарий "${sc.name}" загружен`);
     },
-    [scenarios, applySnapshot, showToast],
+    [scenarios, applySnapshot, showToast, clearSavedHematologyAdvice],
   );
   const scenarioDiff = useMemo(() => {
     if (compareIds.length !== 2) return null;
@@ -2397,26 +2458,41 @@ export const MetabolicHub: React.FC = () => {
       return;
     }
     const next = scenarios.map((s) => (s.id === renameId ? { ...s, name } : s));
-    setScenarios(next);
     try {
       localStorage.setItem(SCENARIOS_KEY, JSON.stringify(next));
-    } catch {}
+    } catch {
+      showToast('Не удалось переименовать сценарий — хранилище недоступно');
+      return;
+    }
+    setScenarios(next);
     setRenameId(null);
     showToast(`Сценарий переименован: ${name}`);
   }, [renameId, renameDraft, scenarios, showToast]);
   const deleteScenario = useCallback(
     (id: string) => {
       const next = scenarios.filter((s) => s.id !== id);
-      setScenarios(next);
       try {
         localStorage.setItem(SCENARIOS_KEY, JSON.stringify(next));
-      } catch {}
+      } catch {
+        showToast('Не удалось удалить сценарий — хранилище недоступно');
+        return;
+      }
+      setScenarios(next);
       // Аудит 2026-11: удалённый сценарий оставался в compareIds — сравнение молча ломалось
       // (diff = null), а следующая отметка давала пару [удалённый, новый].
       setCompareIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev));
     },
-    [scenarios],
+    [scenarios, showToast],
   );
+  /** Записать профили пота: true только при реальной записи (иначе UI не врёт «сохранено»). */
+  const persistSweatProfiles = useCallback((next: Record<string, { rate: number; sodium: number }>): boolean => {
+    try {
+      localStorage.setItem(SWEAT_PROFILES_KEY, JSON.stringify(next));
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
 
   /** Перейти к калькулятору: режим + его группа + прокрутка к результатам. */
   const go = useCallback((m: Mode, step?: 1 | 2 | 3 | 4) => {
@@ -2446,6 +2522,7 @@ export const MetabolicHub: React.FC = () => {
     try {
       localStorage.removeItem(SNAP_KEY);
     } catch {}
+    clearSavedHematologyAdvice();
     manualLabsRef.current = {};
     sweatTouchedRef.current = false;
     bodyFatTouchedRef.current = false;
@@ -2555,7 +2632,7 @@ export const MetabolicHub: React.FC = () => {
     showToast(
       'Ввод сброшен: лабы, замеры, железо, пот, климат, сон — пусто; цель — поддержание. Вес/рост/активность из профиля не тронуты; журнал HCT/донаций и профили пота сохранены (убрать — кнопками ↺)',
     );
-  }, [showToast, weight]);
+  }, [showToast, weight, clearSavedHematologyAdvice]);
 
   /**
    * Пресет — это «пример профиля», а не замер. `% жира` из пресета обязан победить
@@ -4119,10 +4196,11 @@ export const MetabolicHub: React.FC = () => {
                   onClick={() => {
                     const next = { ...sweatProfiles };
                     delete next[k];
+                    if (!persistSweatProfiles(next)) {
+                      showToast('Не удалось удалить профиль пота — хранилище недоступно');
+                      return;
+                    }
                     setSweatProfiles(next);
-                    try {
-                      localStorage.setItem('he_sweat_profiles_v1', JSON.stringify(next));
-                    } catch {}
                     showToast(`Профиль ${k} удалён`);
                   }}
                   style={{
@@ -4155,10 +4233,11 @@ export const MetabolicHub: React.FC = () => {
                 if (!sweatV2) return;
                 const prof = { rate: sweatV2.rateLPerH, sodium: sweatSodium };
                 const next = { ...sweatProfiles, [k]: prof };
+                if (!persistSweatProfiles(next)) {
+                  showToast('Не удалось сохранить профиль пота — хранилище недоступно');
+                  return;
+                }
                 setSweatProfiles(next);
-                try {
-                  localStorage.setItem('he_sweat_profiles_v1', JSON.stringify(next));
-                } catch {}
                 showToast(`Профиль ${k} сохранён: ${prof.rate.toFixed(2)}л/ч Na ${prof.sodium}`);
               }}
               style={{
@@ -7028,7 +7107,7 @@ export const MetabolicHub: React.FC = () => {
                       window.dispatchEvent(new CustomEvent('he-hematology-advice', { detail: payload }));
                       showToast(`Сохранено he_hematology_advice: HCT ${hematology.hct}% → ${hematology.zoneLabel}`);
                     } catch {
-                      showToast('Сохранено');
+                      showToast('Не удалось сохранить сводку — хранилище недоступно');
                     }
                   }}
                   className="mh-act"

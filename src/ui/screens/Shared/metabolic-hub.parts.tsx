@@ -101,6 +101,120 @@ const fieldStyle = (has: boolean): React.CSSProperties => ({
   transition: 'all ease 0.15s',
 });
 
+const FOCUSABLE_SELECTOR = 'button,input,textarea,select,[href],[tabindex]:not([tabindex="-1"])';
+
+const getDialogFocusables = (dialog: HTMLElement): HTMLElement[] =>
+  Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) =>
+      !el.hasAttribute('disabled') &&
+      !el.hasAttribute('hidden') &&
+      el.getAttribute('aria-hidden') !== 'true' &&
+      el.getAttribute('tabindex') !== '-1',
+  );
+
+/**
+ * useDialogA11y — общий a11y-каркас модальных попапов хаба (MhNum, MhRename):
+ * запоминает триггер до открытия (autoFocus инпута срабатывает раньше эффектов),
+ * возвращает на него фокус при закрытии/размонтировании, ловит Escape и
+ * зацикливает Tab внутри [role="dialog"].
+ */
+let lastExternalFocus: HTMLElement | null = null;
+
+function useDialogA11y(
+  open: boolean,
+  onClose: () => void,
+): { dialogRef: React.RefObject<HTMLDivElement>; rememberTrigger: (el: HTMLElement | null) => void } {
+  const dialogRef = React.useRef<HTMLDivElement | null>(null);
+  const triggerRef = React.useRef<HTMLElement | null>(null);
+  const onCloseRef = React.useRef(onClose);
+  onCloseRef.current = onClose;
+  const wasOpenRef = React.useRef(false);
+  const explicitTriggerRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onFocusIn = (e: FocusEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!t || t === document.body || typeof t.focus !== 'function' || t.closest?.('.mh-popupoverlay')) return;
+      lastExternalFocus = t;
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, []);
+
+  // Триггер запоминаем на рендере перехода closed→open: к моменту эффекта
+  // autoFocus уже перевёл document.activeElement на инпут внутри портала.
+  // На тач-устройствах (iOS/Safari) кнопка по тапу может не получить фокус —
+  // тогда берём последний сфокусированный элемент вне попапа.
+  if (!open) explicitTriggerRef.current = false;
+  if (open && !wasOpenRef.current && typeof document !== 'undefined' && !explicitTriggerRef.current) {
+    const active = document.activeElement as HTMLElement | null;
+    const candidate = active && active !== document.body ? active : lastExternalFocus;
+    if (candidate && candidate !== document.body && typeof candidate.focus === 'function')
+      triggerRef.current = candidate;
+  }
+  wasOpenRef.current = open;
+
+  React.useEffect(() => {
+    if (!open || typeof document === 'undefined') return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const restoreTarget = triggerRef.current;
+
+    if (!dialog.contains(document.activeElement)) {
+      getDialogFocusables(dialog)[0]?.focus?.();
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        // capture-фаза: гасим событие до React-обработчиков, чтобы onClose сработал один раз.
+        e.preventDefault();
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const focusables = getDialogFocusables(dialog);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusables[0]!;
+      const last = focusables[focusables.length - 1]!;
+      const active = document.activeElement as HTMLElement | null;
+      const idx = active ? focusables.indexOf(active) : -1;
+      if (idx === -1) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
+      if (!e.shiftKey && idx === focusables.length - 1) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && idx === 0) {
+        e.preventDefault();
+        last.focus();
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+      if (restoreTarget && restoreTarget.isConnected && typeof restoreTarget.focus === 'function') {
+        restoreTarget.focus();
+      }
+    };
+  }, [open]);
+
+  const rememberTrigger = React.useCallback((el: HTMLElement | null) => {
+    if (el && typeof el.focus === 'function') {
+      triggerRef.current = el;
+      explicitTriggerRef.current = true;
+    }
+  }, []);
+  return { dialogRef, rememberTrigger };
+}
+
 /** Попап-оверлей внутри портала (containing-block bug: backdrop-filter ломает fixed). */
 const MhOverlay: React.FC<{ onClose: () => void; children: React.ReactNode }> = ({ onClose, children }) => {
   if (typeof document === 'undefined') return null;
@@ -147,6 +261,15 @@ export const MhNum: React.FC<{
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const errId = `mh-num-err-${uid}`;
+  const hintId = `mh-num-hint-${uid}`;
+  const describedBy = [hint ? hintId : null, err ? errId : null].filter(Boolean).join(' ') || undefined;
+  const cancel = () => {
+    setOpen(false);
+    setErr(null);
+  };
+  const { dialogRef, rememberTrigger } = useDialogA11y(open, cancel);
   const has = typeof value === 'number' && Number.isFinite(value);
   const commit = () => {
     const raw = edit.trim().replace(',', '.');
@@ -166,18 +289,14 @@ export const MhNum: React.FC<{
     }
     if (min !== undefined && v < min) {
       setErr(`Минимум ${min}${suffix}`);
-      v = min;
+      return;
     }
     if (max !== undefined && v > max) {
       setErr(`Максимум ${max}${suffix}`);
-      v = max;
+      return;
     }
     onChange(v);
     setOpen(false);
-  };
-  const cancel = () => {
-    setOpen(false);
-    setErr(null);
   };
   return (
     <>
@@ -187,7 +306,8 @@ export const MhNum: React.FC<{
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`${label}: ${has ? `${value}${suffix}` : 'не задано'}`}
-        onClick={() => {
+        onClick={(e) => {
+          rememberTrigger(e.currentTarget);
           setEdit(has ? String(value).replace('.', ',') : '');
           setErr(null);
           setOpen(true);
@@ -212,13 +332,11 @@ export const MhNum: React.FC<{
       {open && (
         <MhOverlay onClose={cancel}>
           <div
+            ref={dialogRef}
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
             aria-label={label}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') cancel();
-            }}
             style={{
               width: '88%',
               maxWidth: 340,
@@ -230,7 +348,10 @@ export const MhNum: React.FC<{
           >
             <div style={{ fontSize: 14, fontWeight: 800, color: '#60a5fa', marginBottom: 8 }}>{label}</div>
             {hint && (
-              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginBottom: 8, lineHeight: 1.4 }}>
+              <div
+                id={hintId}
+                style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginBottom: 8, lineHeight: 1.4 }}
+              >
                 {hint}
               </div>
             )}
@@ -239,6 +360,8 @@ export const MhNum: React.FC<{
               inputMode="decimal"
               value={edit}
               aria-label={label}
+              aria-invalid={err ? true : undefined}
+              aria-describedby={describedBy}
               autoFocus
               onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => {
@@ -247,7 +370,6 @@ export const MhNum: React.FC<{
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') commit();
-                if (e.key === 'Escape') cancel();
               }}
               style={{
                 width: '100%',
@@ -263,7 +385,7 @@ export const MhNum: React.FC<{
               }}
             />
             {err && (
-              <div role="alert" style={{ fontSize: 10, color: '#f87171', marginBottom: 8 }}>
+              <div id={errId} role="alert" style={{ fontSize: 10, color: '#f87171', marginBottom: 8 }}>
                 {err}
               </div>
             )}
@@ -348,12 +470,15 @@ export const MhRename: React.FC<{
   onSubmit: () => void;
   onCancel: () => void;
 }> = ({ open, title, value, onChange, onSubmit, onCancel }) => {
+  const { dialogRef } = useDialogA11y(open, onCancel);
   if (!open) return null;
   return (
     <MhOverlay onClose={onCancel}>
       <div
+        ref={dialogRef}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
+        aria-modal="true"
         aria-label={title}
         style={{
           width: '88%',
@@ -373,7 +498,6 @@ export const MhRename: React.FC<{
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') onSubmit();
-            if (e.key === 'Escape') onCancel();
           }}
           style={{
             width: '100%',

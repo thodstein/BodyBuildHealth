@@ -1321,13 +1321,15 @@ describe('metabolic-hub PRO v4 — Adaptive v3, CAT2, Sweat V2, MetS-добив�
     expect(pregnancyTDEEAdd({ trimester: 3 })).toBe(452);
     expect(pregnancyTDEEAdd({ lactating: 'exclusive' })).toBe(500);
   });
-  it('Беременность: TDEE +340 Q2 в шагах/КБЖУ', async () => {
-    const { calcSteps, calcKBJU } = await import('../metabolic-hub.engine');
-    const a = calcSteps({ ...base, activityLevel: 'medium' });
-    const p = calcSteps({ ...base, activityLevel: 'medium', trimester: 2 } as any);
+  it('Беременность: TDEE +340 Q2 в шагах/КБЖУ (только Ж), мужской профиль — 0', async () => {
+    const { calcSteps, calcKBJU, pregnancyAdd } = await import('../metabolic-hub.engine');
+    const f = { ...base, sex: 'female' as const };
+    const a = calcSteps({ ...f, activityLevel: 'medium' });
+    const p = calcSteps({ ...f, activityLevel: 'medium', trimester: 2 } as any);
     expect(p.tdeeNat - a.tdeeNat).toBe(340);
-    const k = calcKBJU({ ...base, trimester: 3 } as any);
-    expect(k.nat.tdee).toBeGreaterThan(calcKBJU({ ...base }).nat.tdee);
+    const k = calcKBJU({ ...f, trimester: 3 } as any);
+    expect(k.nat.tdee).toBeGreaterThan(calcKBJU({ ...f }).nat.tdee);
+    expect(pregnancyAdd({ ...base, trimester: 2 } as any)).toBe(0);
   });
   it('CAT2: red при 2 primary, orange при 1, green при 0', async () => {
     const { calcRedsCAT2, calcLeamScore } = await import('../metabolic-hub.engine');
@@ -1456,11 +1458,12 @@ describe('metabolic-hub PRO v4-2 — гарды, CAT2-return, AT-персист,
     expect(st).toBe(1.55);
     expect(ph).toBe(1.75);
   });
-  it('Лактация exclusive +500 в шагах; этнос african −5% BMR', async () => {
+  it('Лактация exclusive +500 в шагах (Ж); этнос african −5% BMR', async () => {
     const { calcSteps } = await import('../metabolic-hub.engine');
     const { computeBMR } = await import('../../core/metabolic-constants');
-    const a = calcSteps({ ...base, activityLevel: 'medium' });
-    const l = calcSteps({ ...base, activityLevel: 'medium', lactating: 'exclusive' } as any);
+    const f = { ...base, sex: 'female' as const };
+    const a = calcSteps({ ...f, activityLevel: 'medium' });
+    const l = calcSteps({ ...f, activityLevel: 'medium', lactating: 'exclusive' } as any);
     expect(l.tdeeNat - a.tdeeNat).toBe(500);
     const eu = computeBMR({ weight: 80, height: 180, age: 30, sex: 'male', bodyFat: 15 });
     const af = computeBMR({ weight: 80, height: 180, age: 30, sex: 'male', bodyFat: 15, ethnicity: 'african' } as any);
@@ -1600,15 +1603,18 @@ describe('metabolic-hub PRO v4-3 — дедуп поколений: PAL-пари
     const whey = calcKBJU({ ...base, proteinSource: 'whey' } as any);
     expect(whey.nat.p).toBe(def.nat.p); // животный не урезаем
   });
-  it('Вода IOM: триместр +300мл, лактация +700мл', async () => {
+  it('Вода IOM: триместр +300мл (только Ж), лактация +700мл', async () => {
     const { calcWater } = await import('../metabolic-hub.engine');
-    const a = calcWater({ ...base, trainingDays: 0, cardioMin: 0 });
-    const p = calcWater({ ...base, trainingDays: 0, cardioMin: 0, trimester: 2 } as any);
+    const a = calcWater({ ...base, sex: 'female', trainingDays: 0, cardioMin: 0 });
+    const p = calcWater({ ...base, sex: 'female', trainingDays: 0, cardioMin: 0, trimester: 2 } as any);
     expect(p.nat - a.nat).toBe(300);
     expect(p.breakdown.pregnancy).toBe(300);
-    const l = calcWater({ ...base, trainingDays: 0, cardioMin: 0, lactating: 'exclusive' } as any);
+    const l = calcWater({ ...base, sex: 'female', trainingDays: 0, cardioMin: 0, lactating: 'exclusive' } as any);
     expect(l.nat - a.nat).toBe(700);
     expect(p.note).toContain('+300');
+    // мужчине «беременность» из битого сценария воду не добавляет
+    const maleTri = calcWater({ ...base, trainingDays: 0, cardioMin: 0, trimester: 2 } as any);
+    expect(maleTri.breakdown.pregnancy).toBe(0);
   });
   it('Нелечёный гипотиреоз: BMR/TDEE −12% сквозно', async () => {
     const { calcSteps } = await import('../metabolic-hub.engine');
