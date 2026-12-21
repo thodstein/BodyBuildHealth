@@ -18,6 +18,7 @@
  */
 import type { NativeIconName } from '../../native/NativeIcons';
 import { localIsoDate } from '../../../core/local-date';
+import { formatProfileDate, pick, type Locale } from './profile-i18n';
 
 export const PROFILE_SEARCH_EVENT = 'he-profile-search-open';
 export const PROFILE_SEARCH_MIN_QUERY = 2;
@@ -68,6 +69,46 @@ const GROUP_META: Record<ProfileSearchGroupId, { label: string; icon: NativeIcon
   athletes: { label: 'Атлеты', icon: 'award', color: '#22d3ee' },
   reports: { label: 'Отчёты', icon: 'chart', color: '#f97316' },
 };
+
+const GROUP_LABELS_EN: Record<ProfileSearchGroupId, string> = {
+  notes: 'Notes',
+  tasks: 'Tasks',
+  diaries: 'Diaries',
+  athletes: 'Athletes',
+  reports: 'Reports',
+};
+
+const REPORT_LABELS_EN: Record<string, string> = {
+  'training-analytics': 'Coach report',
+  'nutrition-reports': 'Nutrition report',
+  'labs-reports': 'Doctor report',
+  'support-reports': 'Support report',
+  'pharma-reports': 'Pharma report',
+  'risk-reports': 'Risk report',
+  'custom-report': 'Comprehensive report',
+};
+
+const REPORT_DESCS_EN: Record<string, string> = {
+  'training-analytics': 'Strength, progression, volume and recovery analysis',
+  'nutrition-reports': 'Macros for day/week/month, micronutrients',
+  'labs-reports': 'Labs: deviations, trends by phase',
+  'support-reports': 'Stack, phases, cross-risks, compatibility',
+  'pharma-reports': 'Cycle assessment: balance, safety, duration',
+  'risk-reports': 'Organ-system risk, trends',
+  'custom-report': 'Summary report across profile sections',
+};
+
+const COACH_STATUS_LABELS_EN: Record<string, string> = {
+  active: 'Active',
+  paused: 'Paused',
+  archived: 'Archived',
+};
+
+const reportSourceLabel = (src: ProfileSearchReportSource, locale: Locale): string =>
+  pick(locale, src.label, REPORT_LABELS_EN[src.target] ?? src.label);
+
+const reportSourceDesc = (src: ProfileSearchReportSource, locale: Locale): string =>
+  pick(locale, src.desc, REPORT_DESCS_EN[src.target] ?? src.desc);
 
 export const PROFILE_SEARCH_GROUPS: readonly {
   id: ProfileSearchGroupId;
@@ -161,11 +202,17 @@ const formatIsoDateRu = (iso: unknown): string => {
   return m ? `${m[3]}.${m[2]}.${m[1]}` : '';
 };
 
-const dateHay = (iso: unknown): string => {
+const formatIsoDate = (iso: unknown, locale: Locale = 'ru'): string => {
+  if (locale !== 'en') return formatIsoDateRu(iso);
+  return formatProfileDate(String(iso ?? '').trim(), 'en') || '';
+};
+
+const dateHay = (iso: unknown, locale: Locale = 'ru'): string => {
   const raw = String(iso ?? '').trim();
   const ru = formatIsoDateRu(raw);
-  const short = ru ? ru.slice(0, 5) : '';
-  return `${raw} ${ru} ${short}`.trim();
+  const loc = formatIsoDate(raw, locale);
+  const parts = [raw, ru, ru ? ru.slice(0, 5) : '', loc, loc ? loc.slice(0, 5) : ''];
+  return Array.from(new Set(parts.filter(Boolean))).join(' ');
 };
 
 const resolveStorage = (storage?: Storage | null): Storage | null => {
@@ -189,9 +236,21 @@ const readArray = (storage: Storage | null, key: string): unknown[] => {
   }
 };
 
-const makeGroup = (id: ProfileSearchGroupId, items: ProfileSearchResult[], total: number): ProfileSearchGroupResult => {
+const makeGroup = (
+  id: ProfileSearchGroupId,
+  items: ProfileSearchResult[],
+  total: number,
+  locale: Locale = 'ru',
+): ProfileSearchGroupResult => {
   const meta = GROUP_META[id];
-  return { id, label: meta.label, icon: meta.icon, color: meta.color, total, items };
+  return {
+    id,
+    label: pick(locale, meta.label, GROUP_LABELS_EN[id] ?? meta.label),
+    icon: meta.icon,
+    color: meta.color,
+    total,
+    items,
+  };
 };
 
 /* ── Заметки / задачи / атлеты (движки грузятся динамически) ───────────── */
@@ -216,7 +275,12 @@ function loadCoachEngines(): Promise<[PlannerMod, NotesMod, CoachMod]> {
   return coachEnginesPromise;
 }
 
-function searchNotes(q: string, storage: Storage | null, mod: NotesMod): ProfileSearchGroupResult {
+function searchNotes(
+  q: string,
+  storage: Storage | null,
+  mod: NotesMod,
+  locale: Locale = 'ru',
+): ProfileSearchGroupResult {
   const { store } = mod.readCoachNotesResult(storage);
   const folderNameById = new Map(mod.readCoachNoteFolders(storage).items.map((f) => [f.id, f.name]));
   const folderNameOf = (n: { folderId?: string | null }): string => {
@@ -230,42 +294,47 @@ function searchNotes(q: string, storage: Storage | null, mod: NotesMod): Profile
   // Заблокированные заметки не участвуют в поиске по сроку/папке (иначе
   // подзаголовок утёк бы телом/заголовком) — движок исключает их из текстового.
   const allSorted = mod.filterCoachNotes(store, { sort: 'updated' }).filter((n) => n.locked !== true);
-  const dueOnly = allSorted.filter((n) => !primaryIds.has(n.id) && dateHay(n.dueAt).toLowerCase().includes(q));
+  const dueOnly = allSorted.filter((n) => !primaryIds.has(n.id) && dateHay(n.dueAt, locale).toLowerCase().includes(q));
   const dueIds = new Set([...primaryIds, ...dueOnly.map((n) => n.id)]);
   const folderOnly = allSorted.filter((n) => !dueIds.has(n.id) && folderNameOf(n).toLowerCase().includes(q));
   const matched = mod.sortCoachNotes([...primary, ...dueOnly, ...folderOnly], 'updated');
   const items = matched.slice(0, PROFILE_SEARCH_GROUP_LIMIT).map((note): ProfileSearchResult => {
     const tags = mod.noteTags(note);
-    const due = formatIsoDateRu(note.dueAt);
+    const due = formatIsoDate(note.dueAt, locale);
     const folder = folderNameOf(note);
     const body = note.locked === true ? '' : snippet(note.body, 70);
     const subtitle = [
-      folder ? `Папка: ${folder}` : '',
-      due ? `Срок: ${due}` : '',
+      folder ? pick(locale, `Папка: ${folder}`, `Folder: ${folder}`) : '',
+      due ? pick(locale, `Срок: ${due}`, `Due: ${due}`) : '',
       tags.length ? tags.map((tag) => `#${tag}`).join(' ') : '',
       body,
     ]
       .filter(Boolean)
       .join(' · ');
-    const badge = note.priority === 'high' ? 'Важно' : note.pinned ? 'Закреплено' : undefined;
+    const badge =
+      note.priority === 'high'
+        ? pick(locale, 'Важно', 'Important')
+        : note.pinned
+          ? pick(locale, 'Закреплено', 'Pinned')
+          : undefined;
     return {
       id: `note-${note.id}`,
       group: 'notes',
       title:
         note.locked === true
-          ? '🔒 Заблокировано'
-          : snippet(note.title, 120) || snippet(note.body, 70) || 'Без названия',
-      subtitle: subtitle || 'Заметка',
+          ? pick(locale, '🔒 Заблокировано', '🔒 Locked')
+          : snippet(note.title, 120) || snippet(note.body, 70) || pick(locale, 'Без названия', 'Untitled'),
+      subtitle: subtitle || pick(locale, 'Заметка', 'Note'),
       badge,
       icon: 'file',
       color: '#f59e0b',
       target: { kind: 'note', id: note.id },
     };
   });
-  return makeGroup('notes', items, matched.length);
+  return makeGroup('notes', items, matched.length, locale);
 }
 
-function taskHay(task: Record<string, any>, mod: PlannerMod): string {
+function taskHay(task: Record<string, any>, mod: PlannerMod, locale: Locale = 'ru'): string {
   const tags = mod.coachTaskTags(task as any);
   const subtasks = mod
     .coachTaskSubtasks(task as any)
@@ -276,7 +345,7 @@ function taskHay(task: Record<string, any>, mod: PlannerMod): string {
     task.note,
     tags.join(' '),
     tags.map((tag) => `#${tag}`).join(' '),
-    dateHay(task.date),
+    dateHay(task.date, locale),
     task.time || '',
     subtasks,
   ]
@@ -284,29 +353,38 @@ function taskHay(task: Record<string, any>, mod: PlannerMod): string {
     .toLowerCase();
 }
 
-function searchTasks(q: string, storage: Storage | null, mod: PlannerMod): ProfileSearchGroupResult {
+function searchTasks(
+  q: string,
+  storage: Storage | null,
+  mod: PlannerMod,
+  locale: Locale = 'ru',
+): ProfileSearchGroupResult {
   const store = mod.readCoachPlanner(storage);
   const matched = store.items
-    .filter((task) => taskHay(task as unknown as Record<string, any>, mod).includes(q))
+    .filter((task) => taskHay(task as unknown as Record<string, any>, mod, locale).includes(q))
     .sort((a, b) => {
       if (a.done !== b.done) return a.done ? 1 : -1;
       return String(b.date || '').localeCompare(String(a.date || ''));
     });
   const items = matched.slice(0, PROFILE_SEARCH_GROUP_LIMIT).map((task): ProfileSearchResult => {
-    const dateLabel = formatIsoDateRu(task.date) || task.date || '';
+    const dateLabel = formatIsoDate(task.date, locale) || task.date || '';
     const subtitle = [dateLabel, task.time || '', snippet(task.note, 60)].filter(Boolean).join(' · ');
     return {
       id: `task-${task.id}`,
       group: 'tasks',
-      title: snippet(task.title, 140) || 'Без названия',
-      subtitle: subtitle || 'Задача',
-      badge: task.done ? 'Выполнено' : task.priority === 'high' ? 'Важно' : undefined,
+      title: snippet(task.title, 140) || pick(locale, 'Без названия', 'Untitled'),
+      subtitle: subtitle || pick(locale, 'Задача', 'Task'),
+      badge: task.done
+        ? pick(locale, 'Выполнено', 'Done')
+        : task.priority === 'high'
+          ? pick(locale, 'Важно', 'Important')
+          : undefined,
       icon: 'clock',
       color: '#60a5fa',
       target: { kind: 'task', id: task.id, date: task.date },
     };
   });
-  return makeGroup('tasks', items, matched.length);
+  return makeGroup('tasks', items, matched.length, locale);
 }
 
 function athleteHay(athlete: Record<string, any>): string {
@@ -324,7 +402,12 @@ function athleteHay(athlete: Record<string, any>): string {
     .toLowerCase();
 }
 
-function searchAthletes(q: string, storage: Storage | null, mod: CoachMod): ProfileSearchGroupResult {
+function searchAthletes(
+  q: string,
+  storage: Storage | null,
+  mod: CoachMod,
+  locale: Locale = 'ru',
+): ProfileSearchGroupResult {
   const state = mod.readCoachState(storage);
   const matched = state.athletes.filter((athlete) => athleteHay(athlete as unknown as Record<string, any>).includes(q));
   const items = matched.slice(0, PROFILE_SEARCH_GROUP_LIMIT).map((athlete): ProfileSearchResult => {
@@ -335,15 +418,22 @@ function searchAthletes(q: string, storage: Storage | null, mod: CoachMod): Prof
     return {
       id: `athlete-${athlete.id}`,
       group: 'athletes',
-      title: athlete.name || 'Атлет',
-      subtitle: subtitle || 'Атлет',
-      badge: athlete.status !== 'active' ? mod.COACH_STATUS_LABELS[athlete.status] : undefined,
+      title: athlete.name || pick(locale, 'Атлет', 'Athlete'),
+      subtitle: subtitle || pick(locale, 'Атлет', 'Athlete'),
+      badge:
+        athlete.status !== 'active'
+          ? pick(
+              locale,
+              mod.COACH_STATUS_LABELS[athlete.status],
+              COACH_STATUS_LABELS_EN[athlete.status] ?? mod.COACH_STATUS_LABELS[athlete.status],
+            )
+          : undefined,
       icon: 'award',
       color: '#22d3ee',
       target: { kind: 'screen', screen: 'athlete-log' },
     };
   });
-  return makeGroup('athletes', items, matched.length);
+  return makeGroup('athletes', items, matched.length, locale);
 }
 
 /* ── Дневники (лёгкое чтение localStorage) ─────────────────────────────── */
@@ -359,6 +449,12 @@ const DIARY_VIEW_META: Record<ProfileSearchDiaryView, { icon: NativeIconName; co
 
 /** Подписи дисциплин кардио — синхронно с CARDIO_SPORT_RU (cardio-diary.engine). */
 const CARDIO_SPORT_LABELS: Record<string, string> = { run: 'бег', bike: 'велосипед', row: 'гребля', other: 'другое' };
+const CARDIO_SPORT_LABELS_EN: Record<string, string> = {
+  run: 'running',
+  bike: 'cycling',
+  row: 'rowing',
+  other: 'other',
+};
 
 const DIARY_LIVE_KEYS: Record<ProfileSearchDiaryView, string> = {
   sleep: 'he_sleep_diary',
@@ -388,6 +484,14 @@ const DIARY_ARCHIVE_LABELS: Record<ProfileSearchDiaryView, string> = {
   health: 'Здоровье',
   cardio: 'Кардио',
 };
+const DIARY_ARCHIVE_LABELS_EN: Record<ProfileSearchDiaryView, string> = {
+  sleep: 'Sleep',
+  bp: 'Blood pressure',
+  weight: 'Weight',
+  injection: 'Injections',
+  health: 'Health',
+  cardio: 'Cardio',
+};
 
 /**
  * Потолок на один ключ (live или архив): архив растёт без ограничения, а поиск
@@ -411,20 +515,25 @@ interface DiaryEntryParts {
   extraHay: Array<unknown>;
 }
 
-const DIARY_ENTRY_PARSERS: Record<ProfileSearchDiaryView, (e: Record<string, any>, date: string) => DiaryEntryParts> = {
-  sleep: (e, date) => {
+const DIARY_ENTRY_PARSERS: Record<
+  ProfileSearchDiaryView,
+  (e: Record<string, any>, date: string, locale: Locale) => DiaryEntryParts
+> = {
+  sleep: (e, date, locale) => {
     const hours = Number(e.hours);
     const quality = Number(e.quality);
     const notes = typeof e.notes === 'string' ? e.notes : '';
+    const hasHours = Number.isFinite(hours) && hours > 0;
     return {
-      title: `Сон${Number.isFinite(hours) && hours > 0 ? ` · ${hours} ч` : ''}`,
+      title: pick(locale, `Сон${hasHours ? ` · ${hours} ч` : ''}`, `Sleep${hasHours ? ` · ${hours} h` : ''}`),
       subtitleParts: [
-        formatIsoDateRu(date),
-        Number.isFinite(quality) && quality > 0 ? `качество ${quality}/5` : '',
+        formatIsoDate(date, locale),
+        Number.isFinite(quality) && quality > 0 ? pick(locale, `качество ${quality}/5`, `quality ${quality}/5`) : '',
         snippet(notes, 70),
       ],
       extraHay: [
         'сон',
+        ...(locale === 'en' ? ['sleep'] : []),
         hours,
         quality,
         notes,
@@ -436,60 +545,128 @@ const DIARY_ENTRY_PARSERS: Record<ProfileSearchDiaryView, (e: Record<string, any
       ],
     };
   },
-  bp: (e, date) => {
+  bp: (e, date, locale) => {
     const systolic = Number(e.systolic);
     const diastolic = Number(e.diastolic);
     const hr = Number(e.hr ?? e.pulse);
     const notes = typeof e.notes === 'string' ? e.notes : '';
     const symptoms = Array.isArray(e.symptoms) ? e.symptoms.join(' ') : '';
+    const hasBp = Number.isFinite(systolic) && Number.isFinite(diastolic);
     return {
-      title: `Давление${Number.isFinite(systolic) && Number.isFinite(diastolic) ? ` · ${systolic}/${diastolic}` : ''}`,
-      subtitleParts: [formatIsoDateRu(date), Number.isFinite(hr) && hr > 0 ? `пульс ${hr}` : '', snippet(notes, 60)],
-      extraHay: ['давление', 'ад', systolic, diastolic, hr, notes, symptoms, e.position, e.arm, e.timeOfDay],
+      title: pick(
+        locale,
+        `Давление${hasBp ? ` · ${systolic}/${diastolic}` : ''}`,
+        `Blood pressure${hasBp ? ` · ${systolic}/${diastolic}` : ''}`,
+      ),
+      subtitleParts: [
+        formatIsoDate(date, locale),
+        Number.isFinite(hr) && hr > 0 ? pick(locale, `пульс ${hr}`, `pulse ${hr}`) : '',
+        snippet(notes, 60),
+      ],
+      extraHay: [
+        'давление',
+        'ад',
+        systolic,
+        diastolic,
+        hr,
+        notes,
+        symptoms,
+        e.position,
+        e.arm,
+        e.timeOfDay,
+        ...(locale === 'en' ? ['blood pressure', 'bp', 'pulse', 'pressure'] : []),
+      ],
     };
   },
-  weight: (e, date) => {
+  weight: (e, date, locale) => {
     const weight = Number(e.weight);
     const notes = typeof e.notes === 'string' ? e.notes : '';
+    const hasWeight = Number.isFinite(weight) && weight > 0;
     return {
-      title: `Вес${Number.isFinite(weight) && weight > 0 ? ` · ${weight} кг` : ''}`,
-      subtitleParts: [formatIsoDateRu(date), snippet(notes, 70)],
-      extraHay: ['вес', 'замеры', weight, notes, e.timeOfDay, e.bodyFat, e.muscleMass],
+      title: pick(locale, `Вес${hasWeight ? ` · ${weight} кг` : ''}`, `Weight${hasWeight ? ` · ${weight} kg` : ''}`),
+      subtitleParts: [formatIsoDate(date, locale), snippet(notes, 70)],
+      extraHay: [
+        'вес',
+        'замеры',
+        weight,
+        notes,
+        e.timeOfDay,
+        e.bodyFat,
+        e.muscleMass,
+        ...(locale === 'en' ? ['weight', 'measurements'] : []),
+      ],
     };
   },
-  injection: (e, date) => {
+  injection: (e, date, locale) => {
     const substance = String(e.substance ?? '').trim();
     const dose = String(e.dose ?? '').trim();
     const zone = String(e.zone ?? '').trim();
     const notes = typeof e.notes === 'string' ? e.notes : '';
     return {
-      title: `Инъекция${substance ? ` · ${substance}` : ''}`,
-      subtitleParts: [formatIsoDateRu(date), dose, snippet(notes, 60)],
-      extraHay: ['инъекции', 'инъекция', 'укол', substance, dose, zone, notes, e.side],
+      title: pick(
+        locale,
+        `Инъекция${substance ? ` · ${substance}` : ''}`,
+        `Injection${substance ? ` · ${substance}` : ''}`,
+      ),
+      subtitleParts: [formatIsoDate(date, locale), dose, snippet(notes, 60)],
+      extraHay: [
+        'инъекции',
+        'инъекция',
+        'укол',
+        substance,
+        dose,
+        zone,
+        notes,
+        e.side,
+        ...(locale === 'en' ? ['injection', 'shot'] : []),
+      ],
     };
   },
-  health: (e, date) => {
+  health: (e, date, locale) => {
     const notes = typeof e.notes === 'string' ? e.notes : '';
     const painScore = e.pain && typeof e.pain === 'object' ? Number(e.pain.totalScore) : NaN;
     const symptoms = Array.isArray(e.symptoms)
       ? e.symptoms.map((s: any) => (typeof s === 'string' ? s : String(s?.name ?? ''))).join(' ')
       : '';
+    const hasPain = Number.isFinite(painScore) && painScore > 0;
     return {
-      title: `Здоровье${Number.isFinite(painScore) && painScore > 0 ? ` · боль ${painScore}` : ''}`,
-      subtitleParts: [formatIsoDateRu(date), snippet(notes, 70)],
-      extraHay: ['здоровье', 'самочувствие', 'боль', painScore, notes, symptoms],
+      title: pick(
+        locale,
+        `Здоровье${hasPain ? ` · боль ${painScore}` : ''}`,
+        `Health${hasPain ? ` · pain ${painScore}` : ''}`,
+      ),
+      subtitleParts: [formatIsoDate(date, locale), snippet(notes, 70)],
+      extraHay: [
+        'здоровье',
+        'самочувствие',
+        'боль',
+        painScore,
+        notes,
+        symptoms,
+        ...(locale === 'en' ? ['health', 'wellbeing', 'pain'] : []),
+      ],
     };
   },
-  cardio: (e, date) => {
+  cardio: (e, date, locale) => {
     const duration = Number(e.durationMin ?? e.minutes);
     const type = String(e.type ?? '');
     const sport = String(e.sport ?? '');
     const sportRu = CARDIO_SPORT_LABELS[sport] || '';
+    const sportEn = CARDIO_SPORT_LABELS_EN[sport] || '';
+    const sportLabel = pick(locale, sportRu, sportEn);
     const notes = typeof e.notes === 'string' ? e.notes : '';
+    const hasDuration = Number.isFinite(duration) && duration > 0;
     return {
-      title: `Кардио${Number.isFinite(duration) && duration > 0 ? ` · ${duration} мин` : ''}`,
-      subtitleParts: [formatIsoDateRu(date), sportRu || type, snippet(notes, 60)],
-      extraHay: ['кардио', 'кардиотренировка', type, sport, sportRu, duration, notes],
+      title: pick(
+        locale,
+        `Кардио${hasDuration ? ` · ${duration} мин` : ''}`,
+        `Cardio${hasDuration ? ` · ${duration} min` : ''}`,
+      ),
+      subtitleParts: [formatIsoDate(date, locale), sportLabel || type, snippet(notes, 60)],
+      extraHay:
+        locale === 'en'
+          ? ['кардио', 'кардиотренировка', 'cardio', 'cardio workout', type, sport, sportRu, sportEn, duration, notes]
+          : ['кардио', 'кардиотренировка', type, sport, sportRu, duration, notes],
     };
   },
 };
@@ -529,7 +706,7 @@ function diaryEntryKeys(
   return { idKey: id ? `${view}|id:${id}` : '', contentKey };
 }
 
-function collectDiaryCandidates(storage: Storage | null): DiaryCandidate[] {
+function collectDiaryCandidates(storage: Storage | null, locale: Locale = 'ru'): DiaryCandidate[] {
   const out: DiaryCandidate[] = [];
   // Дедупликация live/архив: одна запись не должна встречаться дважды.
   // Записи с id сверяем по id, без id — по содержимому; две разные записи
@@ -564,18 +741,28 @@ function collectDiaryCandidates(storage: Storage | null): DiaryCandidate[] {
       else if (contentKey) seenIdless.add(contentKey);
       if (contentKey) seenContent.add(contentKey);
 
-      const parts = DIARY_ENTRY_PARSERS[view](entry, date);
-      const archiveLabel = archived ? `Архив: ${DIARY_ARCHIVE_LABELS[view]}` : '';
+      const parts = DIARY_ENTRY_PARSERS[view](entry, date, locale);
+      const archiveLabel = archived
+        ? pick(locale, `Архив: ${DIARY_ARCHIVE_LABELS[view]}`, `Archive: ${DIARY_ARCHIVE_LABELS_EN[view]}`)
+        : '';
       const subtitleParts = archived ? [archiveLabel, ...parts.subtitleParts] : parts.subtitleParts;
       const subtitle = subtitleParts.filter(Boolean).join(' · ');
       const extraHay = archived
-        ? ['архив', DIARY_ARCHIVE_LABELS[view], `архив ${DIARY_ARCHIVE_LABELS[view].toLowerCase()}`, ...parts.extraHay]
+        ? [
+            'архив',
+            DIARY_ARCHIVE_LABELS[view],
+            `архив ${DIARY_ARCHIVE_LABELS[view].toLowerCase()}`,
+            ...(locale === 'en'
+              ? ['archive', DIARY_ARCHIVE_LABELS_EN[view], `archive ${DIARY_ARCHIVE_LABELS_EN[view].toLowerCase()}`]
+              : []),
+            ...parts.extraHay,
+          ]
         : parts.extraHay;
       const haystack = [
-        'дневник',
+        ...(locale === 'en' ? ['дневник', 'diary'] : ['дневник']),
         parts.title,
         subtitle,
-        dateHay(date),
+        dateHay(date, locale),
         ...extraHay.map((part) => (part === undefined || part === null ? '' : String(part))),
       ]
         .join(' ')
@@ -585,7 +772,7 @@ function collectDiaryCandidates(storage: Storage | null): DiaryCandidate[] {
         view,
         date,
         title: parts.title,
-        subtitle: subtitle || (archived ? archiveLabel : 'Запись дневника'),
+        subtitle: subtitle || (archived ? archiveLabel : pick(locale, 'Запись дневника', 'Diary entry')),
         haystack,
         archived,
       });
@@ -601,8 +788,8 @@ function collectDiaryCandidates(storage: Storage | null): DiaryCandidate[] {
   return out;
 }
 
-function searchDiaries(q: string, storage: Storage | null): ProfileSearchGroupResult {
-  const matched = collectDiaryCandidates(storage)
+function searchDiaries(q: string, storage: Storage | null, locale: Locale = 'ru'): ProfileSearchGroupResult {
+  const matched = collectDiaryCandidates(storage, locale)
     .filter((candidate) => candidate.haystack.includes(q))
     .sort((a, b) => b.date.localeCompare(a.date));
   const items = matched.slice(0, PROFILE_SEARCH_GROUP_LIMIT).map((candidate): ProfileSearchResult => {
@@ -612,13 +799,13 @@ function searchDiaries(q: string, storage: Storage | null): ProfileSearchGroupRe
       group: 'diaries',
       title: candidate.title,
       subtitle: candidate.subtitle,
-      badge: candidate.archived ? 'Архив' : undefined,
+      badge: candidate.archived ? pick(locale, 'Архив', 'Archive') : undefined,
       icon: meta.icon,
       color: meta.color,
       target: { kind: 'diary', view: candidate.view },
     };
   });
-  return makeGroup('diaries', items, matched.length);
+  return makeGroup('diaries', items, matched.length, locale);
 }
 
 /* ── Архив отчётов (localStorage, зеркало чтения ProfileReportsTab) ─────── */
@@ -722,8 +909,12 @@ function reportSearchHay(
   snap: { title?: string; period?: string } | null,
   iso: string,
   dateLabel: string,
+  locale: Locale = 'ru',
 ): string {
   const bits: string[] = [src.label, src.target, src.desc, iso, dateLabel];
+  if (locale === 'en') {
+    bits.push(reportSourceLabel(src, locale), reportSourceDesc(src, locale));
+  }
   if (typeof rep.title === 'string' && rep.title) bits.push(rep.title);
   if (typeof rep.period === 'string' && rep.period) bits.push(rep.period);
   if (snap?.title) bits.push(snap.title);
@@ -731,14 +922,14 @@ function reportSearchHay(
   const type = typeof rep.type === 'string' ? rep.type : '';
   if (type) {
     bits.push(type);
-    if (type === 'weekly') bits.push('неделя', '7д');
-    if (type === 'monthly') bits.push('месяц', '30д');
+    if (type === 'weekly') bits.push('неделя', '7д', ...(locale === 'en' ? ['week', 'weekly', '7d'] : []));
+    if (type === 'monthly') bits.push('месяц', '30д', ...(locale === 'en' ? ['month', 'monthly', '30d'] : []));
   }
   if (typeof rep.generatedAt === 'string') bits.push(rep.generatedAt);
   return bits.join(' ').toLowerCase();
 }
 
-function searchReports(q: string, storage: Storage | null): ProfileSearchGroupResult {
+function searchReports(q: string, storage: Storage | null, locale: Locale = 'ru'): ProfileSearchGroupResult {
   const all = PROFILE_SEARCH_REPORT_SOURCES.flatMap((src) =>
     readStoredReports(src, storage).map((rep, i) => ({
       id: `report-${src.target}-${i}`,
@@ -750,42 +941,50 @@ function searchReports(q: string, storage: Storage | null): ProfileSearchGroupRe
   ).sort((a, b) => b.iso.localeCompare(a.iso));
 
   const matched = all.filter((entry) => {
-    const dateLabel = formatIsoDateRu(entry.iso);
-    return reportSearchHay(entry.rep, entry.src, entry.snap, entry.iso, dateLabel).includes(q);
+    const dateLabel = formatIsoDate(entry.iso, locale);
+    return reportSearchHay(entry.rep, entry.src, entry.snap, entry.iso, dateLabel, locale).includes(q);
   });
 
   const items = matched.slice(0, PROFILE_SEARCH_GROUP_LIMIT).map((entry): ProfileSearchResult => {
-    const dateLabel = formatIsoDateRu(entry.iso);
+    const dateLabel = formatIsoDate(entry.iso, locale);
     const repTitle = typeof entry.rep.title === 'string' ? entry.rep.title.trim() : '';
-    const title = repTitle || entry.snap?.title || entry.src.label;
+    const srcLabel = reportSourceLabel(entry.src, locale);
+    const title = repTitle || entry.snap?.title || srcLabel;
     const period =
       typeof entry.rep.period === 'string' && entry.rep.period ? entry.rep.period : entry.snap?.period || '';
     const type = typeof entry.rep.type === 'string' ? entry.rep.type : '';
-    const subtitle = [title !== entry.src.label ? entry.src.label : '', dateLabel, period].filter(Boolean).join(' · ');
-    const badge = type === 'weekly' ? '7д' : type === 'monthly' ? '30д' : undefined;
+    const subtitle = [title !== srcLabel ? srcLabel : '', dateLabel, period].filter(Boolean).join(' · ');
+    const badge =
+      type === 'weekly' ? pick(locale, '7д', '7d') : type === 'monthly' ? pick(locale, '30д', '30d') : undefined;
     return {
       id: entry.id,
       group: 'reports',
       title,
-      subtitle: subtitle || 'Архив отчётов',
+      subtitle: subtitle || pick(locale, 'Архив отчётов', 'Report archive'),
       badge,
       icon: 'chart',
       color: GROUP_META.reports.color,
       target: { kind: 'reports-archive' },
     };
   });
-  return makeGroup('reports', items, matched.length);
+  return makeGroup('reports', items, matched.length, locale);
 }
 
 /**
  * Поиск по профилю. Минимум 2 символа (после trim), регистронезависимо.
  * Ошибки отдельных источников не роняют весь поиск — группа просто пустеет.
+ * locale — язык подписей/заголовков выдачи; по умолчанию RU (обратная совместимость).
  */
-export async function searchProfile(query: string, storage?: Storage | null): Promise<ProfileSearchOutput> {
+export async function searchProfile(
+  query: string,
+  storage?: Storage | null,
+  locale: Locale = 'ru',
+): Promise<ProfileSearchOutput> {
   const q = normalizeQuery(query);
   if (q.length < PROFILE_SEARCH_MIN_QUERY) {
     return { query: q, total: 0, groups: [] };
   }
+  const loc: Locale = locale === 'en' ? 'en' : 'ru';
   const st = resolveStorage(storage);
   let plannerMod: PlannerMod | null = null;
   let notesMod: NotesMod | null = null;
@@ -806,11 +1005,11 @@ export async function searchProfile(query: string, storage?: Storage | null): Pr
     }
   };
 
-  if (notesMod) run(() => searchNotes(q, st, notesMod!));
-  if (plannerMod) run(() => searchTasks(q, st, plannerMod!));
-  run(() => searchDiaries(q, st));
-  if (coachMod) run(() => searchAthletes(q, st, coachMod!));
-  run(() => searchReports(q, st));
+  if (notesMod) run(() => searchNotes(q, st, notesMod!, loc));
+  if (plannerMod) run(() => searchTasks(q, st, plannerMod!, loc));
+  run(() => searchDiaries(q, st, loc));
+  if (coachMod) run(() => searchAthletes(q, st, coachMod!, loc));
+  run(() => searchReports(q, st, loc));
 
   const total = groups.reduce((sum, group) => sum + group.total, 0);
   return { query: q, total, groups };

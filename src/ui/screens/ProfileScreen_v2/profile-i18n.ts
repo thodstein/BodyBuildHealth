@@ -999,9 +999,5 @@ export function tr(locale: Locale, ru: string): string {
 
 /** Итог шаринга/сохранения в локали интерфейса (RU-путь — общий apk-share). */
 export function shareOutcomeText(outcome: string, locale: Locale): string {
-  if (locale !== 'en') return shareOutcomeLabel(outcome as Parameters<typeof shareOutcomeLabel>[0]);
-  if (outcome === 'saved') return '💾 Saved';
-  if (outcome === 'shared') return '📤 Shared';
-  if (outcome === 'copied') return '📋 Copied';
-  return '⚠ Failed';
+  return shareOutcomeLabel(outcome as Parameters<typeof shareOutcomeLabel>[0], locale === 'en' ? 'en' : 'ru');
 }

@@ -1,5 +1,7 @@
 import React, { useState, useRef, useMemo } from 'react';
 import { colors, withAlpha } from '../../ui';
+import { pick, type Locale } from '../../profile-i18n';
+import { weightDiaryDate, weightFieldLabel } from './weight-i18n';
 
 /* ── field colors ──────────────────────────────────────────── */
 
@@ -33,6 +35,10 @@ export const FIELD_LABELS: Record<string, string> = {
 
 export const PERCENT_FIELDS = new Set(['bodyFat', 'waterMass']);
 
+/** Локализованная подпись поля графика (RU-дефолт — FIELD_LABELS). */
+export const chartFieldLabel = (field: string, locale: Locale = 'ru'): string =>
+  weightFieldLabel(field, FIELD_LABELS, locale);
+
 /* ── types ─────────────────────────────────────────────────── */
 
 export interface Point {
@@ -60,6 +66,8 @@ export interface OverlayChartProps {
   onSwipeField?: (field: string) => void;
   /** Подписи единиц для тултипа/цели (например, { weight: 'lb' }); пусто — как раньше. */
   valueSuffixes?: Record<string, string>;
+  /** Локаль интерфейса; RU-дефолт сохраняет прежние строки байт-в-байт. */
+  locale?: Locale;
 }
 
 /* ── helpers ───────────────────────────────────────────────── */
@@ -118,12 +126,12 @@ const Tooltip = React.forwardRef<HTMLDivElement, TooltipState>(function Tooltip(
 
 /* ── Legend ────────────────────────────────────────────────── */
 
-export const ChartLegend: React.FC<{ series: Series[] }> = ({ series }) => (
+export const ChartLegend: React.FC<{ series: Series[]; locale?: Locale }> = ({ series, locale = 'ru' }) => (
   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 8, alignItems: 'center' }}>
     {series.map((s) => (
       <span key={s.field} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12 }}>
         <span style={{ width: 10, height: 3, borderRadius: 2, background: s.color, display: 'inline-block' }} />
-        {FIELD_LABELS[s.field] || s.field}
+        {chartFieldLabel(s.field, locale)}
         {s.useRightAxis ? <small style={{ color: '#ffffff' }}>(%)</small> : null}
       </span>
     ))}
@@ -144,6 +152,7 @@ export const OverlayChart: React.FC<OverlayChartProps> = ({
   rightAxis,
   onSwipeField,
   valueSuffixes,
+  locale = 'ru',
 }) => {
   const svgRef = useRef<SVGSVGElement>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
@@ -246,13 +255,13 @@ export const OverlayChart: React.FC<OverlayChartProps> = ({
           field: s.field,
           color: s.color,
           value: pt.value,
-          label: FIELD_LABELS[s.field] || s.field,
+          label: chartFieldLabel(s.field, locale),
           suffix: valueSuffixes?.[s.field],
         };
       })
       .filter((v): v is NonNullable<typeof v> => v !== null);
     setHoverIdx(idx);
-    setTooltip({ x: clientX, y: clientY, date, values: vals });
+    setTooltip({ x: clientX, y: clientY, date: weightDiaryDate(date, locale), values: vals });
   };
 
   const onLeave = () => {
@@ -283,7 +292,11 @@ export const OverlayChart: React.FC<OverlayChartProps> = ({
   }, [rightLo, rightHi, rightTicks]);
 
   if (activeSeries.length === 0) {
-    return <div style={{ padding: 20, color: colors.textMuted }}>Недостаточно данных для графика.</div>;
+    return (
+      <div style={{ padding: 20, color: colors.textMuted }}>
+        {pick(locale, 'Недостаточно данных для графика.', 'Not enough data for the chart.')}
+      </div>
+    );
   }
 
   return (
@@ -332,7 +345,7 @@ export const OverlayChart: React.FC<OverlayChartProps> = ({
         viewBox="0 0 600 200"
         width="100%"
         role="img"
-        aria-label="График веса и замеров"
+        aria-label={pick(locale, 'График веса и замеров', 'Weight and measurement chart')}
         onMouseMove={onMove}
         onTouchMove={onMove}
         onMouseLeave={onLeave}
@@ -461,7 +474,7 @@ export const OverlayChart: React.FC<OverlayChartProps> = ({
           <g key={`note-${idx}`}>
             <line x1={x(idx)} y1="30" x2={x(idx)} y2="170" stroke="#fbbf2488" strokeDasharray="3 3" strokeWidth="1" />
             <circle cx={x(idx)} cy="28" r="3" fill="#fbbf24" />
-            <title>{dates[idx]}</title>
+            <title>{weightDiaryDate(dates[idx], locale)}</title>
           </g>
         ))}
 
@@ -490,7 +503,7 @@ export const OverlayChart: React.FC<OverlayChartProps> = ({
               strokeDasharray="5 4"
             />
             <text x="578" y={yLeft(target) - 4} textAnchor="end" fill={colors.primary} fontSize="10">
-              цель {target}
+              {pick(locale, 'цель', 'goal')} {target}
               {valueSuffixes?.weight ? ` ${valueSuffixes.weight}` : ''}
             </text>
           </>
@@ -503,14 +516,14 @@ export const OverlayChart: React.FC<OverlayChartProps> = ({
 
         {/* dates */}
         <text x="42" y="194" fill="#ffffff" fontSize="10">
-          {dates[0]}
+          {weightDiaryDate(dates[0], locale)}
         </text>
         <text x="582" y="194" textAnchor="end" fill="#ffffff" fontSize="10">
-          {dates.at(-1)}
+          {weightDiaryDate(dates.at(-1) ?? '', locale)}
         </text>
       </svg>
 
-      <ChartLegend series={activeSeries} />
+      <ChartLegend series={activeSeries} locale={locale} />
 
       {tooltip && <Tooltip ref={tooltipRef} {...tooltip} />}
     </div>

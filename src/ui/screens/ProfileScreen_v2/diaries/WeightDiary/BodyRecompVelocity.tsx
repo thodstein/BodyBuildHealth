@@ -2,7 +2,9 @@ import React, { useMemo } from 'react';
 import type { WeightEntry } from '../../../../../engines/profile-store';
 import { withAlpha } from '../../ui';
 import { c, glassCard, glassTile, grid3, metricLabel, metricValueLarge, metricDelta, chartLine, FONT } from './design';
-import { weightRateToDisplay, weightUnitLabel, type ProfileUnits } from '../../diary-units';
+import { weightRateToDisplay, type ProfileUnits } from '../../diary-units';
+import { pick, type Locale } from '../../profile-i18n';
+import { weightRateUnit } from './weight-i18n';
 
 interface RecompVelocityPoint {
   date: string;
@@ -19,6 +21,7 @@ interface BodyRecompVelocityProps {
   heightCm?: number;
   sex?: 'male' | 'female';
   units?: ProfileUnits;
+  locale?: Locale;
 }
 
 const computeVelocities = (rows: WeightEntry[], heightCm?: number, sex?: 'male' | 'female'): RecompVelocityPoint[] => {
@@ -62,16 +65,30 @@ const computeVelocities = (rows: WeightEntry[], heightCm?: number, sex?: 'male' 
   });
 };
 
-export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({ rows, heightCm, sex, units = 'metric' }) => {
+export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({
+  rows,
+  heightCm,
+  sex,
+  units = 'metric',
+  locale = 'ru',
+}) => {
   const velocities = useMemo(() => computeVelocities(rows, heightCm, sex), [rows, heightCm, sex]);
-  const unitRate = `${weightUnitLabel(units)}/нед`;
+  const unitRate = weightRateUnit(units, locale);
   const dispRate = (kgPerWeek: number) => weightRateToDisplay(kgPerWeek, units).toFixed(2);
 
   if (velocities.length < 2) {
     return (
       <div style={glassCard}>
-        <div style={{ ...metricLabel, fontSize: 13, marginBottom: 8 }}>⚡ Скорость рекомпозиции</div>
-        <p style={{ color: c.text3, fontSize: 12 }}>Недостаточно данных (нужно ≥2 замеров с % жира)</p>
+        <div style={{ ...metricLabel, fontSize: 13, marginBottom: 8 }}>
+          ⚡ {pick(locale, 'Скорость рекомпозиции', 'Recomposition rate')}
+        </div>
+        <p style={{ color: c.text3, fontSize: 12 }}>
+          {pick(
+            locale,
+            'Недостаточно данных (нужно ≥2 замеров с % жира)',
+            'Not enough data (need ≥2 measurements with % fat)',
+          )}
+        </p>
       </div>
     );
   }
@@ -85,12 +102,12 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({ rows, he
   const isCutLean = avgWeightVel < -0.1 && Math.abs(avgFatVel) > Math.abs(avgLeanVel);
 
   const phase = isRecomp
-    ? '🔄 Рекомпозиция'
+    ? pick(locale, '🔄 Рекомпозиция', '🔄 Recomposition')
     : isBulkLean
-      ? '📈 Чистый набор'
+      ? pick(locale, '📈 Чистый набор', '📈 Lean bulk')
       : isCutLean
-        ? '🔥 Сушка'
-        : '⚖️ Стабильность';
+        ? pick(locale, '🔥 Сушка', '🔥 Cut')
+        : pick(locale, '⚖️ Стабильность', '⚖️ Stable');
   const phaseColor = isRecomp ? c.purple : isBulkLean ? c.green : isCutLean ? c.orange : c.gray;
   const phaseGrad = isRecomp
     ? c.gradPurple
@@ -110,7 +127,8 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({ rows, he
   return (
     <section style={glassCard}>
       <div style={{ ...metricLabel, fontSize: 13, marginBottom: 16 }}>
-        ⚡ Скорость рекомпозиции <span style={{ color: c.text3, fontWeight: 400 }}>за 4 замера</span>
+        ⚡ {pick(locale, 'Скорость рекомпозиции', 'Recomposition rate')}{' '}
+        <span style={{ color: c.text3, fontWeight: 400 }}>{pick(locale, 'за 4 замера', 'last 4 measurements')}</span>
       </div>
 
       <div
@@ -138,12 +156,14 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({ rows, he
         >
           {phase}
         </span>
-        <span style={{ fontSize: 11, color: c.text3 }}>среднее за 4 замера</span>
+        <span style={{ fontSize: 11, color: c.text3 }}>
+          {pick(locale, 'среднее за 4 замера', 'average over 4 measurements')}
+        </span>
       </div>
 
       <div style={grid3}>
         <div style={glassTile}>
-          <div style={metricLabel}>Жир</div>
+          <div style={metricLabel}>{pick(locale, 'Жир', 'Fat')}</div>
           <div
             style={{
               ...metricValueLarge,
@@ -157,12 +177,16 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({ rows, he
             {dispRate(avgFatVel)} {unitRate}
           </div>
           <div style={{ ...metricDelta, color: fatColor, fontWeight: 600 }}>
-            {avgFatVel < -0.05 ? '🔥 Уходит' : avgFatVel > 0.05 ? '⬆ Набирается' : '⚖ Стабилен'}
+            {avgFatVel < -0.05
+              ? pick(locale, '🔥 Уходит', '🔥 Losing')
+              : avgFatVel > 0.05
+                ? pick(locale, '⬆ Набирается', '⬆ Gaining')
+                : pick(locale, '⚖ Стабилен', '⚖ Stable')}
           </div>
         </div>
 
         <div style={glassTile}>
-          <div style={metricLabel}>Мышцы</div>
+          <div style={metricLabel}>{pick(locale, 'Мышцы', 'Muscle')}</div>
           <div
             style={{
               ...metricValueLarge,
@@ -176,12 +200,16 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({ rows, he
             {dispRate(avgLeanVel)} {unitRate}
           </div>
           <div style={{ ...metricDelta, color: leanColor, fontWeight: 600 }}>
-            {avgLeanVel > 0.05 ? '💪 Растут' : avgLeanVel < -0.05 ? '⚠ Уходят' : '⚖ Стабильны'}
+            {avgLeanVel > 0.05
+              ? pick(locale, '💪 Растут', '💪 Growing')
+              : avgLeanVel < -0.05
+                ? pick(locale, '⚠ Уходят', '⚠ Losing')
+                : pick(locale, '⚖ Стабильны', '⚖ Stable')}
           </div>
         </div>
 
         <div style={glassTile}>
-          <div style={metricLabel}>Вес</div>
+          <div style={metricLabel}>{pick(locale, 'Вес', 'Weight')}</div>
           <div
             style={{
               ...metricValueLarge,
@@ -195,7 +223,11 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({ rows, he
             {dispRate(avgWeightVel)} {unitRate}
           </div>
           <div style={{ ...metricDelta, color: weightColor, fontWeight: 600 }}>
-            {avgWeightVel > 0.1 ? '📈 Набор' : avgWeightVel < -0.1 ? '📉 Потеря' : '⚖ Стабилен'}
+            {avgWeightVel > 0.1
+              ? pick(locale, '📈 Набор', '📈 Gain')
+              : avgWeightVel < -0.1
+                ? pick(locale, '📉 Потеря', '📉 Loss')
+                : pick(locale, '⚖ Стабилен', '⚖ Stable')}
           </div>
         </div>
       </div>
@@ -212,8 +244,12 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({ rows, he
             color: c.text3,
           }}
         >
-          <span style={{ color: c.orange }}>Жир ({unitRate})</span>
-          <span style={{ color: c.green }}>Мышцы ({unitRate})</span>
+          <span style={{ color: c.orange }}>
+            {pick(locale, 'Жир', 'Fat')} ({unitRate})
+          </span>
+          <span style={{ color: c.green }}>
+            {pick(locale, 'Мышцы', 'Muscle')} ({unitRate})
+          </span>
         </div>
         <div style={{ height: 70, position: 'relative' }}>
           <svg width="100%" height="70" style={{ display: 'block' }}>
@@ -279,7 +315,7 @@ export const BodyRecompVelocity: React.FC<BodyRecompVelocityProps> = ({ rows, he
           </svg>
         </div>
         <small style={{ color: c.text3, fontSize: 10.5, display: 'block', textAlign: 'center', marginTop: 8 }}>
-          ← старее · новее →
+          {pick(locale, '← старее · новее →', '← older · newer →')}
         </small>
       </div>
     </section>

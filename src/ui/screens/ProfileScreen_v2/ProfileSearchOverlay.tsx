@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
+import { pick, useLocale } from './profile-i18n';
 import {
   PROFILE_SEARCH_EVENT,
   PROFILE_SEARCH_MIN_QUERY,
@@ -43,6 +44,7 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
   onOpenDiary,
   onOpenReportsArchive,
 }) => {
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [result, setResult] = useState<{ version: number; output: ProfileSearchOutput } | null>(null);
@@ -175,7 +177,7 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
     const version = dataVersion;
     setResult(null);
     setLoading(true);
-    void searchProfile(normalizedQuery)
+    void searchProfile(normalizedQuery, undefined, locale)
       .then((res) => {
         if (!alive || req !== reqRef.current) return;
         setResult({ version, output: res });
@@ -191,7 +193,7 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
     return () => {
       alive = false;
     };
-  }, [open, normalizedQuery, queryKey, dataVersion]);
+  }, [open, normalizedQuery, queryKey, dataVersion, locale]);
 
   // Держим активную строку в пределах выдачи.
   useEffect(() => {
@@ -307,32 +309,49 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
   if (normalizedQuery.length === 0) {
     body = (
       <div data-search-hint="empty" style={HINT_BOX}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', marginBottom: 4 }}>Поиск по профилю</div>
+        <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', marginBottom: 4 }}>
+          {pick(locale, 'Поиск по профилю', 'Profile search')}
+        </div>
         <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>
-          Заметки, задачи, дневники, атлеты и архив отчётов. Введите минимум {PROFILE_SEARCH_MIN_QUERY} символа.
+          {pick(
+            locale,
+            `Заметки, задачи, дневники, атлеты и архив отчётов. Введите минимум ${PROFILE_SEARCH_MIN_QUERY} символа.`,
+            `Notes, tasks, diaries, athletes and report archive. Enter at least ${PROFILE_SEARCH_MIN_QUERY} characters.`,
+          )}
         </div>
       </div>
     );
   } else if (normalizedQuery.length < PROFILE_SEARCH_MIN_QUERY) {
+    const remaining = PROFILE_SEARCH_MIN_QUERY - normalizedQuery.length;
     body = (
       <div data-search-hint="min" style={HINT_BOX}>
         <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.65)', lineHeight: 1.5 }}>
-          Введите ещё хотя бы {PROFILE_SEARCH_MIN_QUERY - normalizedQuery.length} символ, чтобы начать поиск.
+          {pick(
+            locale,
+            `Введите ещё хотя бы ${remaining} символ, чтобы начать поиск.`,
+            `Enter at least ${remaining} more character${remaining === 1 ? '' : 's'} to start searching.`,
+          )}
         </div>
       </div>
     );
   } else if (loading || !freshOutput) {
     body = (
       <div data-search-state="loading" role="status" style={HINT_BOX}>
-        <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.65)' }}>Поиск…</div>
+        <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.65)' }}>{pick(locale, 'Поиск…', 'Searching…')}</div>
       </div>
     );
   } else if (freshOutput.total === 0) {
     body = (
       <div data-search-empty="1" style={HINT_BOX}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', marginBottom: 4 }}>Ничего не найдено</div>
+        <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', marginBottom: 4 }}>
+          {pick(locale, 'Ничего не найдено', 'Nothing found')}
+        </div>
         <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>
-          По запросу «{normalizedQuery}» совпадений нет. Проверьте раскладку или измените запрос.
+          {pick(
+            locale,
+            `По запросу «${normalizedQuery}» совпадений нет. Проверьте раскладку или измените запрос.`,
+            `No matches for “${normalizedQuery}”. Check your keyboard layout or change the query.`,
+          )}
         </div>
       </div>
     );
@@ -345,9 +364,9 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
           data-search-count="1"
           style={{ padding: '4px 6px 2px', fontSize: 10.5, fontWeight: 700, color: 'rgba(255,255,255,0.55)' }}
         >
-          Найдено: {freshOutput.total}
+          {pick(locale, 'Найдено:', 'Found:')} {freshOutput.total}
         </div>
-        <div id="pf-search-results" role="listbox" aria-label="Результаты поиска">
+        <div id="pf-search-results" role="listbox" aria-label={pick(locale, 'Результаты поиска', 'Search results')}>
           {freshOutput.groups.map((group) => (
             <div
               key={group.id}
@@ -371,7 +390,9 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
               >
                 <span>{group.label}</span>
                 <span data-search-group-count={group.id} style={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {group.total > group.items.length ? `${group.items.length} из ${group.total}` : group.total}
+                  {group.total > group.items.length
+                    ? pick(locale, `${group.items.length} из ${group.total}`, `${group.items.length} of ${group.total}`)
+                    : group.total}
                 </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -516,7 +537,7 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Поиск по профилю"
+        aria-label={pick(locale, 'Поиск по профилю', 'Profile search')}
         data-profile-search-dialog="1"
         onKeyDown={onDialogKeyDown}
         style={{
@@ -565,8 +586,16 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Заметки, задачи, дневники, атлеты, отчёты…"
-            aria-label="Поиск по заметкам, задачам, дневникам, атлетам и отчётам"
+            placeholder={pick(
+              locale,
+              'Заметки, задачи, дневники, атлеты, отчёты…',
+              'Notes, tasks, diaries, athletes, reports…',
+            )}
+            aria-label={pick(
+              locale,
+              'Поиск по заметкам, задачам, дневникам, атлетам и отчётам',
+              'Search notes, tasks, diaries, athletes and reports',
+            )}
             role="combobox"
             aria-autocomplete="list"
             aria-expanded={flat.length > 0}
@@ -599,8 +628,8 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
                   /* ignore */
                 }
               }}
-              aria-label="Очистить поиск"
-              title="Очистить"
+              aria-label={pick(locale, 'Очистить поиск', 'Clear search')}
+              title={pick(locale, 'Очистить', 'Clear')}
               style={{
                 minHeight: 44,
                 minWidth: 44,
@@ -620,8 +649,8 @@ export const ProfileSearchOverlay: React.FC<ProfileSearchOverlayProps> = ({
           <button
             type="button"
             onClick={close}
-            aria-label="Закрыть поиск"
-            title="Закрыть"
+            aria-label={pick(locale, 'Закрыть поиск', 'Close search')}
+            title={pick(locale, 'Закрыть', 'Close')}
             className="pf-search-close"
             style={{
               minHeight: 44,

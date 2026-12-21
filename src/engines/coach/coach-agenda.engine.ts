@@ -40,6 +40,7 @@ import {
   type TrainingSettingsLike,
 } from '../training-day.engine';
 import { supportNameRu } from '../../data/support-names';
+import { SUPPORT_CATALOG_DATA } from '../../data/support-catalog-data';
 import { cardioSessionsForDate, type CardioCycle } from '../lms/cardio.engine';
 import {
   buildSupplementTiming,
@@ -710,6 +711,177 @@ const pushEvent = (
 };
 
 /* ═══════════════════════════════════════════════════════════════════════
+   EN-подписи плановых/каталожных данных (RU-дефолт остаётся байт-в-байт).
+   Переводим метки движка/каталога; пользовательский ввод (привычки,
+   заметки, произвольные названия фармы в корзине) идёт как есть.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+const catalogEntry = (id: string) =>
+  id
+    ? (SUPPORT_CATALOG_DATA[id] ?? SUPPORT_CATALOG_DATA[id.toLowerCase()] ?? SUPPORT_CATALOG_DATA[id.toUpperCase()])
+    : undefined;
+
+/** EN-имя вещества поддержки из каталога (англ. `name`), иначе RU-фолбэк. */
+function supportNameEn(id: string): string {
+  const raw = String(id ?? '');
+  if (!raw) return '—';
+  const name = catalogEntry(raw)?.name;
+  if (name) return name;
+  return supportNameRu(raw);
+}
+
+/** Названия сплитов ББ (`bb-split-patterns.ts`) и служебные подписи фокуса. */
+const PLAN_FOCUS_EN: Record<string, string> = {
+  'Фулбоди 3×/нед': 'Full Body 3×/week',
+  'Верх/Низ 4×/нед': 'Upper/Lower 4×/week',
+  'PPL 6×/нед': 'PPL 6×/week',
+  'Rolling 3/1/3/1 (8 дней)': 'Rolling 3/1/3/1 (8 days)',
+  'Rolling 4/1 (5 дней)': 'Rolling 4/1 (5 days)',
+  'ТПТ-О-ТТП (7 дней)': 'Heavy/Pump/Heavy · Off · Heavy/Heavy/Pump (7 days)',
+  'Arnold Split 6×/нед': 'Arnold Split 6×/week',
+  'Торс/Конечности 4×/нед': 'Torso/Limbs 4×/week',
+  'Bro Split 5×/нед': 'Bro Split 5×/week',
+  'PHUL 4×/нед (Power+Hypertrophy)': 'PHUL 4×/week (Power+Hypertrophy)',
+  'Фулбоди 2×/нед': 'Full Body 2×/week',
+  'Push/Pull 4×/нед (каждая мышца 2×)': 'Push/Pull 4×/week (each muscle 2×)',
+  'Верх/Низ 4×/нед (2 тяж + 2 памп)': 'Upper/Lower 4×/week (2 heavy + 2 pump)',
+  'Фулбоди 4×/нед (продвинутая частота)': 'Full Body 4×/week (advanced frequency)',
+  'PRO 8-дневный сплит (специализация)': 'PRO 8-day split (specialization)',
+  'Glute Focus 4×/нед (женский)': 'Glute Focus 4×/week (female)',
+  'Верх/Низ 5×/нед': 'Upper/Lower 5×/week',
+  'Фулбоди 5×/нед': 'Full Body 5×/week',
+  'Верх/Низ 6×/нед': 'Upper/Lower 6×/week',
+  'PPL 3×/нед (полный цикл)': 'PPL 3×/week (full cycle)',
+  'Bro Split 6×/нед': 'Bro Split 6×/week',
+  'PPL×2 6×/нед (отдых посередине)': 'PPL×2 6×/week (rest in the middle)',
+  'Верх/Низ 3×/нед (отдых после каждой)': 'Upper/Lower 3×/week (rest after each)',
+  'Push/Pull/Legs 4×/нед': 'Push/Pull/Legs 4×/week',
+  'Женский Glute Focus 3×/нед': 'Female Glute Focus 3×/week',
+  'Женский Glute Focus 5×/нед': 'Female Glute Focus 5×/week',
+  'Женский Glute Focus 6×/нед': 'Female Glute Focus 6×/week',
+  'Женский Низ+Верх 4×/нед': 'Female Lower+Upper 4×/week',
+  'Женский Bikini 5×/нед': 'Female Bikini 5×/week',
+  'Женский Wellness 5×/нед': 'Female Wellness 5×/week',
+  'Женский Верх+Ягодицы 4×/нед': 'Female Upper+Glutes 4×/week',
+  'ББ-сплит': 'BB split',
+  'Разовая тренировка': 'One-off workout',
+  Фулбоди: 'Full Body',
+  'Верх/Низ': 'Upper/Lower',
+  upper_lower: 'Upper/Lower',
+  fullbody: 'Full Body',
+};
+
+function localizePlanFocus(value: string): string {
+  if (!value) return value;
+  const exact = PLAN_FOCUS_EN[value];
+  if (exact) return exact;
+  return value
+    .replace(/Фулбоди/g, 'Full Body')
+    .replace(/Верх\/Низ/g, 'Upper/Lower')
+    .replace(/Торс\/Конечности/g, 'Torso/Limbs')
+    .replace(/Женский/g, 'Female')
+    .replace(/Верх\+Ягодицы/g, 'Upper+Glutes')
+    .replace(/Низ\+Верх/g, 'Lower+Upper')
+    .replace(/×\/нед/g, '×/week')
+    .replace(/(\d+)\s+дней/g, '$1 days');
+}
+
+const DAY_LETTER_EN: Record<string, string> = { А: 'A', Б: 'B', В: 'C', Г: 'D', Д: 'E' };
+const WEEKDAY_EN: Record<string, string> = {
+  Пн: 'Mon',
+  Вт: 'Tue',
+  Ср: 'Wed',
+  Чт: 'Thu',
+  Пт: 'Fri',
+  Сб: 'Sat',
+  Вс: 'Sun',
+};
+
+/** Метки дней плана: «День A», «План 1», «Нед1 Д1», будни — в EN; своё имя не трогаем. */
+function localizeDayLabel(label: string): string {
+  if (!label) return label;
+  const weekDay = label.match(/^Нед(?:еля)?\s*(\d+)\s*[·\s-]*\s*Д(?:ень)?\s*(\d+)$/i);
+  if (weekDay) return `Week ${weekDay[1]} Day ${weekDay[2]}`;
+  const day = label.match(/^День\s+([A-Za-z0-9А-Яа-я])$/i);
+  if (day) {
+    const token = day[1];
+    return `Day ${DAY_LETTER_EN[token.toUpperCase()] ?? token.toUpperCase()}`;
+  }
+  const plan = label.match(/^План\s+(\d+)$/i);
+  if (plan) return `Plan ${plan[1]}`;
+  return WEEKDAY_EN[label] ?? label;
+}
+
+/** Метки приёмов пищи из плана питания (`meal-plan-engine.ts`). */
+const MEAL_LABEL_EN: Record<string, string> = {
+  Завтрак: 'Breakfast',
+  'Второй завтрак': 'Second breakfast',
+  Обед: 'Lunch',
+  Полдник: 'Afternoon snack',
+  Перекус: 'Snack',
+  Ужин: 'Dinner',
+  Предтрен: 'Pre-workout',
+  'Пост-трен': 'Post-workout',
+};
+
+function localizeMealLabel(label: string): string {
+  if (!label) return label;
+  if (MEAL_LABEL_EN[label]) return MEAL_LABEL_EN[label];
+  const snack = label.match(/^Перекус\s+(\d+)$/);
+  if (snack) return `Snack ${snack[1]}`;
+  return label;
+}
+
+/** Метки расписания анализов (`labs-schedule.engine.ts`). */
+const LAB_LABEL_EN: Record<string, string> = {
+  'Базовые анализы (до курса)': 'Baseline labs (pre-cycle)',
+  'Контроль 4 нед': 'Checkup 4 wk',
+  'Контроль 8 нед (конец курса)': 'Checkup 8 wk (end of cycle)',
+  'Анализы начала ПКТ': 'Labs at PCT start',
+  'Контроль 2 нед ПКТ': 'Checkup 2 wk PCT',
+  'Конец ПКТ': 'End of PCT',
+  'Базовые мост': 'Bridge baseline',
+  'Контроль 4 нед моста': 'Bridge checkup 4 wk',
+  'Фертильность — полный профиль': 'Fertility — full panel',
+  'Контроль 6 нед': 'Checkup 6 wk',
+  'Повторная спермограмма (12 нед)': 'Repeat semen analysis (12 wk)',
+  'Базовые анализы': 'Baseline labs',
+  'Контроль 8 нед': 'Checkup 8 wk',
+};
+
+const LAB_TRIGGER_PREFIX = 'Препарат-триггер: ';
+const LAB_TRIGGER_REASON_EN: Record<string, string> = {
+  '17-α-алкилированные ААС — гепатотоксичность': '17-α-alkylated AAS — hepatotoxicity',
+  'Тренболон — нейротоксичность + прогестогенная активность → пролактин, кортизол, щитовидная':
+    'Trenbolone — neurotoxicity + progestogenic activity → prolactin, cortisol, thyroid',
+  'Тренболон — гепатотоксичность (инъекционная форма)': 'Trenbolone — hepatotoxicity (injectable form)',
+  'Нандролон — прогестогенная активность → риск гиперпролактинемии':
+    'Nandrolone — progestogenic activity → hyperprolactinemia risk',
+  'Тестостерон — эритропоэз → полицитемия': 'Testosterone — erythropoiesis → polycythemia',
+  'Тестостерон — ароматизация → эстрадиол': 'Testosterone — aromatization → estradiol',
+  'Тестостерон — дислипидемия (ЛПВП↓)': 'Testosterone — dyslipidemia (HDL↓)',
+  'Болденон — высокий HCT-эффект': 'Boldenone — high HCT effect',
+  'SARMs — гепатотоксичность при высоких дозах': 'SARMs — hepatotoxicity at high doses',
+  'S-23 — выраженный HCT-эффект + подавление оси': 'S-23 — pronounced HCT effect + axis suppression',
+  'Пептиды ГР → ИФР-1, инсулинорезистентность, щитовидная': 'GH peptides → IGF-1, insulin resistance, thyroid',
+  'ИА — подавление E2 → риск остеопороза, дислипидемия': 'AI — E2 suppression → osteoporosis risk, dyslipidemia',
+  'Кломид/Тамоксифен — мониторинг печени + оси ГГЯ каждые 4 нед':
+    'Clomid/Tamoxifen — liver + HPG axis monitoring every 4 weeks',
+  'Инсулин — гликемия, инсулинорезистентность, калий': 'Insulin — glycemia, insulin resistance, potassium',
+  'Каберголин/Бромокриптин — риск вальвулопатии': 'Cabergoline/Bromocriptine — valvulopathy risk',
+};
+
+function localizeLabLabel(label: string): string {
+  if (!label) return label;
+  if (LAB_LABEL_EN[label]) return LAB_LABEL_EN[label];
+  if (label.startsWith(LAB_TRIGGER_PREFIX)) {
+    const reason = label.slice(LAB_TRIGGER_PREFIX.length);
+    return `Drug trigger: ${LAB_TRIGGER_REASON_EN[reason] ?? reason}`;
+  }
+  return label;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
    1. Тренировки
    ═══════════════════════════════════════════════════════════════════════ */
 
@@ -769,8 +941,9 @@ function trainingEvents(ctx: AgendaContext, from: string, to: string): CoachAgen
   if (ctx.runtimeDays.length === 0) return [];
   const schedule = training && isRecord(training.schedule) ? (training.schedule as { startTime?: unknown }) : null;
   const startTime = validTime(schedule?.startTime);
-  const focus = text(ctx.runtime?.focus, 60);
   const en = ctx.locale === 'en';
+  const rawFocus = text(ctx.runtime?.focus, 60);
+  const focus = en ? localizePlanFocus(rawFocus) : rawFocus;
   const out: CoachAgendaEvent[] = [];
 
   eachDate(from, to, (iso) => {
@@ -778,7 +951,8 @@ function trainingEvents(ctx: AgendaContext, from: string, to: string): CoachAgen
     const idx = pickTrainingDayIndex(ctx, training, iso, ctx.runtimeDays.length);
     const day = ctx.runtimeDays[idx % ctx.runtimeDays.length];
     if (!isRecord(day)) return;
-    const label = text(day.label, 40) || (en ? 'Workout' : 'Тренировка');
+    const rawLabel = text(day.label, 40);
+    const label = (rawLabel ? (en ? localizeDayLabel(rawLabel) : rawLabel) : '') || (en ? 'Workout' : 'Тренировка');
     const exercises = asArray(day.exercises).filter(isRecord);
     const sets = exercises.reduce((sum, ex) => sum + asArray(ex.targetSets).length, 0);
     const title = focus && focus !== label ? `${focus} · ${label}` : label;
@@ -984,6 +1158,7 @@ function mealLogged(ctx: AgendaContext, iso: string, type: string, label: string
 
 function mealEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEvent[] {
   if (!ctx.nutritionPlan) return [];
+  const en = ctx.locale === 'en';
   const out: CoachAgendaEvent[] = [];
   eachDate(from, to, (iso) => {
     const { meals, day } = mealsForDate(ctx, iso);
@@ -996,13 +1171,13 @@ function mealEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEv
       const shown = names.slice(0, 3).join(', ');
       const rest = names.length > 3 ? ` +${names.length - 3}` : '';
       const detailParts = [shown + rest];
-      if (kcal > 0) detailParts.push(`${Math.round(kcal)} ${ctx.locale === 'en' ? 'kcal' : 'ккал'}`);
+      if (kcal > 0) detailParts.push(`${Math.round(kcal)} ${en ? 'kcal' : 'ккал'}`);
       pushEvent(out, {
         id: `agenda:meals:${iso}:${i}`,
         source: 'meals',
         date: iso,
         time: meal.time,
-        title: meal.label,
+        title: en ? localizeMealLabel(meal.label) : meal.label,
         detail: detailParts.filter(Boolean).join(' · '),
         done: mealLogged(ctx, iso, meal.type, meal.label),
       });
@@ -1135,13 +1310,15 @@ function supplementEvents(ctx: AgendaContext, from: string, to: string): CoachAg
   if (planIds.length === 0) return [];
   const training = ctx.profile?.training ?? null;
   const personal = ctx.profile?.personal ?? null;
+  const en = ctx.locale === 'en';
   const weightKg = Math.max(30, num(personal?.weight) || 80);
   const sex = text(personal?.sex, 10) === 'female' ? 'female' : 'male';
   const goal = text(training?.primaryGoal, 20) || undefined;
   // Окно тренировки: без него preWO уезжал к завтраку, а intra — в «любой приём».
   const trainStartMin = trainingStartMinutes(training);
 
-  const supplements = planIds.map((id) => ({ id, nameRu: supportNameRu(id) }));
+  // В EN-показе имя вещества — английское из каталога поддержки (RU-дефолт прежний).
+  const supplements = planIds.map((id) => ({ id, nameRu: en ? supportNameEn(id) : supportNameRu(id) }));
   const out: CoachAgendaEvent[] = [];
 
   eachDate(from, to, (iso) => {
@@ -1212,7 +1389,7 @@ function lifestyleEvents(ctx: AgendaContext, from: string, to: string): CoachAge
         source: 'lifestyle',
         date: iso,
         time: '',
-        title: en ? (LIFESTYLE_NAME_EN[id] ?? supportNameRu(id)) : supportNameRu(id),
+        title: en ? (LIFESTYLE_NAME_EN[id] ?? supportNameEn(id)) : supportNameRu(id),
         detail: en ? 'From the support plan · daily' : 'Из плана поддержки · ежедневно',
         done: taken.has(id),
       });
@@ -1294,8 +1471,18 @@ function isCartItem(item: JsonRecord): boolean {
   return typeof item.id === 'string' ? text(item.id, 80) !== '' : text(item.name, 60) !== '';
 }
 
-function cartNames(items: JsonRecord[]): string {
-  const names = items.map((it) => text(it.name, 40) || supportNameRu(text(it.id, 80))).filter(Boolean);
+function cartNames(items: JsonRecord[], en = false): string {
+  const names = items
+    .map((it) => {
+      const id = text(it.id, 80);
+      const stored = text(it.name, 40);
+      if (!en) return stored || supportNameRu(id);
+      if (stored && !/[А-Яа-яЁё]/.test(stored)) return stored;
+      const fromCatalog = text(catalogEntry(id)?.name ?? '', 40);
+      if (fromCatalog) return fromCatalog;
+      return stored || supportNameEn(id);
+    })
+    .filter(Boolean);
   return `${names.slice(0, 4).join(', ')}${names.length > 4 ? ` +${names.length - 4}` : ''}`;
 }
 
@@ -1327,7 +1514,7 @@ function cartShopEvents(ctx: AgendaContext, from: string, to: string): CoachAgen
         title: en
           ? `Supplement shopping · ${supp.length} ${supp.length === 1 ? 'item' : 'items'}`
           : `Закупка БАДов · ${supp.length} поз.`,
-        detail: cartNames(supp),
+        detail: cartNames(supp, en),
         done: false,
       });
     }
@@ -1340,7 +1527,7 @@ function cartShopEvents(ctx: AgendaContext, from: string, to: string): CoachAgen
         title: en
           ? `Pharma shopping · ${pharma.length} ${pharma.length === 1 ? 'item' : 'items'}`
           : `Закупка фармы · ${pharma.length} поз.`,
-        detail: cartNames(pharma),
+        detail: cartNames(pharma, en),
         done: false,
       });
     }
@@ -1429,9 +1616,12 @@ function labEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEve
     if (iso < from || iso > to) continue;
     const labs = Array.isArray(item.labs) ? item.labs : [];
     const en = ctx.locale === 'en';
-    const label = text(item.label, 60) || (en ? 'Checkpoint' : 'Контроль');
+    const rawLabel = text(item.label, 200);
+    // id события не зависит от локали — правки времени в планёре не теряются при смене языка.
+    const idLabel = text(rawLabel, 60) || 'Контроль';
+    const label = (en ? text(localizeLabLabel(rawLabel), 60) : text(rawLabel, 60)) || (en ? 'Checkpoint' : 'Контроль');
     pushEvent(out, {
-      id: `agenda:labs:${start}:${week}:${label}`,
+      id: `agenda:labs:${start}:${week}:${idLabel}`,
       source: 'labs',
       date: iso,
       time: '',

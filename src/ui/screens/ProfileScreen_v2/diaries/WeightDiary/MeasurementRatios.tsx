@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { colors, withAlpha } from '../../ui';
+import { pick, type Locale } from '../../profile-i18n';
 
 export interface Ratio {
   id: string;
@@ -13,21 +14,26 @@ export interface Ratio {
 
 interface MeasurementRatiosProps {
   ratios: Ratio[];
+  locale?: Locale;
 }
 
-const band = (v: number | null, ideal: [number, number]) => {
+const band = (v: number | null, ideal: [number, number], locale: Locale = 'ru') => {
   if (v === null) return { color: '#27272a', text: '#ffffff', label: '—' };
   if (v >= ideal[0] && v <= ideal[1])
-    return { color: withAlpha(colors.primary, '18'), text: colors.primary, label: 'В норме' };
-  if (v < ideal[0]) return { color: '#ef444418', text: '#ef4444', label: 'Ниже нормы' };
-  return { color: '#f59e0b18', text: '#f59e0b', label: 'Выше нормы' };
+    return {
+      color: withAlpha(colors.primary, '18'),
+      text: colors.primary,
+      label: pick(locale, 'В норме', 'Normal'),
+    };
+  if (v < ideal[0]) return { color: '#ef444418', text: '#ef4444', label: pick(locale, 'Ниже нормы', 'Below normal') };
+  return { color: '#f59e0b18', text: '#f59e0b', label: pick(locale, 'Выше нормы', 'Above normal') };
 };
 
-export const MeasurementRatios: React.FC<MeasurementRatiosProps> = ({ ratios }) => {
+export const MeasurementRatios: React.FC<MeasurementRatiosProps> = ({ ratios, locale = 'ru' }) => {
   if (!ratios.length) return null;
   return (
     <section style={{ padding: 12, background: '#18181b', borderRadius: 10, marginBottom: 12 }}>
-      <b>📐 Пропорции</b>
+      <b>📐 {pick(locale, 'Пропорции', 'Proportions')}</b>
       <div
         style={{
           display: 'grid',
@@ -37,7 +43,7 @@ export const MeasurementRatios: React.FC<MeasurementRatiosProps> = ({ ratios }) 
         }}
       >
         {ratios.map((r) => {
-          const state = band(r.value, r.ideal);
+          const state = band(r.value, r.ideal, locale);
           const trendIcon = r.trend === 'up' ? '▲' : r.trend === 'down' ? '▼' : '●';
           const trendColor = r.trend === 'up' ? colors.primary : r.trend === 'down' ? '#ef4444' : '#ffffff';
           return (
@@ -84,7 +90,7 @@ export const MeasurementRatios: React.FC<MeasurementRatiosProps> = ({ ratios }) 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 5 }}>
                 <div style={{ fontSize: 11, color: state.text, fontWeight: 700 }}>{state.label}</div>
                 <div style={{ fontSize: 11, color: '#ffffff' }}>
-                  идеал {r.ideal[0]}-{r.ideal[1]}
+                  {pick(locale, 'идеал', 'ideal')} {r.ideal[0]}-{r.ideal[1]}
                 </div>
               </div>
               {r.value !== null && (

@@ -8,6 +8,7 @@ import React, { useEffect, useMemo } from 'react';
 import { colors, withAlpha } from './ui';
 import { NativeIcon } from '../../native/NativeIcons';
 import { todayIso } from './diary-helpers';
+import { pick, useLocale, formatProfileDate, type Locale } from './profile-i18n';
 import { BP_SYMPTOMS, classifyBP } from '../../../core/bp-hr-data';
 import {
   DiaryModalShell,
@@ -38,16 +39,26 @@ const BP_TONE: Record<string, { label: string; color: string }> = {
   h3: { label: 'Гипертония 3 ст.', color: '#ef4444' },
 };
 
-export const bpCategory = (s: number, d: number): { label: string; color: string } => {
+const BP_TONE_EN: Record<string, { label: string; color: string }> = {
+  normal: { label: 'Normal', color: colors.primary },
+  elevated: { label: 'High-normal', color: '#60a5fa' },
+  high: { label: 'Elevated', color: '#a78bfa' },
+  h1: { label: 'Hypertension stage 1', color: '#f59e0b' },
+  h2: { label: 'Hypertension stage 2', color: '#f97316' },
+  h3: { label: 'Hypertension stage 3', color: '#ef4444' },
+};
+
+export const bpCategory = (s: number, d: number, locale: Locale = 'ru'): { label: string; color: string } => {
+  const tone = pick(locale, BP_TONE, BP_TONE_EN);
   if (!Number.isFinite(s) || !Number.isFinite(d) || s <= 0 || d <= 0)
-    return { label: 'Введите показатели', color: colors.textMuted };
+    return { label: pick(locale, 'Введите показатели', 'Enter readings'), color: colors.textMuted };
   // Пороги берём из единого ядра classifyBP (bp-hr-data.ts), детализация лейблов — своя.
   const cls = classifyBP(s, d);
-  if (cls === 'crisis') return BP_TONE.h3;
-  if (cls === 'stage2') return s >= 160 || d >= 100 ? BP_TONE.h2 : BP_TONE.h1;
-  if (cls === 'stage1') return BP_TONE.high;
-  if (cls === 'elevated') return BP_TONE.elevated;
-  return BP_TONE.normal;
+  if (cls === 'crisis') return tone.h3;
+  if (cls === 'stage2') return s >= 160 || d >= 100 ? tone.h2 : tone.h1;
+  if (cls === 'stage1') return tone.high;
+  if (cls === 'elevated') return tone.elevated;
+  return tone.normal;
 };
 
 type BpRec = {
@@ -94,20 +105,47 @@ const SYMPTOM_ICONS: Record<string, string> = {
   'Чувство тревоги': '😰',
 };
 
-const SYMPTOM_OPTIONS: { id: string; label: string }[] = BP_SYMPTOMS.map((s) => ({
-  id: s,
-  label: `${SYMPTOM_ICONS[s] ?? '•'} ${s}`,
-}));
+const SYMPTOM_LABELS_EN: Record<string, string> = {
+  'Головная боль': 'Headache',
+  Головокружение: 'Dizziness',
+  'Шум в ушах': 'Ringing in ears',
+  'Боль в груди': 'Chest pain',
+  Одышка: 'Shortness of breath',
+  Тошнота: 'Nausea',
+  'Мелькание мушек': 'Floaters',
+  Слабость: 'Weakness',
+  Отёки: 'Swelling',
+  Потливость: 'Sweating',
+  'Учащённое сердцебиение': 'Rapid heartbeat',
+  'Нарушение зрения': 'Vision changes',
+  'Боль в спине': 'Back pain',
+  'Чувство тревоги': 'Anxiety',
+};
+
+const buildSymptomOptions = (locale: Locale): { id: string; label: string }[] =>
+  BP_SYMPTOMS.map((s) => ({
+    id: s,
+    label: `${SYMPTOM_ICONS[s] ?? '•'} ${locale === 'en' ? (SYMPTOM_LABELS_EN[s] ?? s) : s}`,
+  }));
 
 const ARM_OPTIONS: { id: 'left' | 'right'; label: string }[] = [
   { id: 'left', label: '👈 Левая' },
   { id: 'right', label: '👉 Правая' },
+];
+const ARM_OPTIONS_EN: { id: 'left' | 'right'; label: string }[] = [
+  { id: 'left', label: '👈 Left' },
+  { id: 'right', label: '👉 Right' },
 ];
 
 const POSITION_OPTIONS: { id: 'sitting' | 'lying' | 'standing'; label: string }[] = [
   { id: 'sitting', label: '🪑 Сидя' },
   { id: 'lying', label: '🛌 Лежа' },
   { id: 'standing', label: '🧍 Стоя' },
+];
+const POSITION_OPTIONS_EN: { id: 'sitting' | 'lying' | 'standing'; label: string }[] = [
+  { id: 'sitting', label: '🪑 Sitting' },
+  { id: 'lying', label: '🛌 Lying' },
+  { id: 'standing', label: '🧍 Standing' },
 ];
 
 export const AddBPModal: React.FC<{
@@ -116,6 +154,7 @@ export const AddBPModal: React.FC<{
   onSave: (e: any) => DiarySaveResult;
   presetTimeOfDay?: 'morning' | 'afternoon' | 'evening' | 'night';
 }> = ({ open, onClose, onSave, presetTimeOfDay }) => {
+  const locale = useLocale();
   const initial = (): BPDraft => {
     const last = lastEntryOf(readDiaryEntries<BpRec>('he_bp_diary'));
     const lastPulse = last?.pulse ?? last?.hr;
@@ -151,7 +190,16 @@ export const AddBPModal: React.FC<{
   const pInvalid = !Number.isFinite(p) || p < 20 || p > 250;
   const valid = !sInvalid && !dInvalid && !pInvalid;
   const dge = Number.isFinite(s) && Number.isFinite(d) && d >= s;
-  const cat = bpCategory(s, d);
+  const cat = bpCategory(s, d, locale);
+  const symptomOptions = buildSymptomOptions(locale);
+  const armOptions = pick(locale, ARM_OPTIONS, ARM_OPTIONS_EN);
+  const positionOptions = pick(locale, POSITION_OPTIONS, POSITION_OPTIONS_EN);
+  const timeOptions = [
+    ['morning', pick(locale, '🌅 Утро', '🌅 Morning')],
+    ['afternoon', pick(locale, '☀️ День', '☀️ Afternoon')],
+    ['evening', pick(locale, '🌆 Вечер', '🌆 Evening')],
+    ['night', pick(locale, '🌙 Ночь', '🌙 Night')],
+  ] as const;
 
   /* ── Расчётные показатели ── */
   const pp = Number.isFinite(s) && Number.isFinite(d) ? s - d : null; // Pulse Pressure
@@ -221,10 +269,10 @@ export const AddBPModal: React.FC<{
     <DiaryModalShell
       open={open}
       onClose={onClose}
-      title="Запись давления"
+      title={pick(locale, 'Запись давления', 'Blood pressure entry')}
       icon={<NativeIcon name="heart" size={28} />}
       color="#ef4444"
-      subtitle="Систола, диастола и пульс в покое"
+      subtitle={pick(locale, 'Систола, диастола и пульс в покое', 'Systolic, diastolic and resting pulse')}
       onSubmit={save}
       spark={spark.sys.length > 1 ? { data: spark.sys, color: '#f87171' } : undefined}
       stale={lastRec ? { days: daysSince(lastRec.date) ?? 0 } : null}
@@ -232,21 +280,23 @@ export const AddBPModal: React.FC<{
     >
       <div style={{ display: 'flex', gap: 6, marginBottom: 12, alignItems: 'stretch' }}>
         <div style={{ flex: 1 }}>
-          <TextField label="Дата" value={draft.date} onChange={(v) => set('date', v)} type="date" />
+          <TextField
+            label={pick(locale, 'Дата', 'Date')}
+            value={draft.date}
+            onChange={(v) => set('date', v)}
+            type="date"
+          />
         </div>
         <TodayChip date={draft.date} onToday={() => set('date', todayIso())} />
       </div>
 
-      <SectionCard icon={<NativeIcon name="clock" size={16} />} title="Время и условия" color="#ef4444">
+      <SectionCard
+        icon={<NativeIcon name="clock" size={16} />}
+        title={pick(locale, 'Время и условия', 'Time and conditions')}
+        color="#ef4444"
+      >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 10 }}>
-          {(
-            [
-              ['morning', '🌅 Утро'],
-              ['afternoon', '☀️ День'],
-              ['evening', '🌆 Вечер'],
-              ['night', '🌙 Ночь'],
-            ] as const
-          ).map(([k, l]) => (
+          {timeOptions.map(([k, l]) => (
             <button
               key={k}
               type="button"
@@ -274,7 +324,7 @@ export const AddBPModal: React.FC<{
           ))}
         </div>
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-          {ARM_OPTIONS.map((o) => (
+          {armOptions.map((o) => (
             <button
               key={o.id}
               type="button"
@@ -303,7 +353,7 @@ export const AddBPModal: React.FC<{
           ))}
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          {POSITION_OPTIONS.map((o) => (
+          {positionOptions.map((o) => (
             <button
               key={o.id}
               type="button"
@@ -335,67 +385,99 @@ export const AddBPModal: React.FC<{
 
       {dge && (
         <FormBanner tone="error">
-          Диастола не может быть ≥ систолы ({d} ≥ {s}) — проверьте значения
+          {pick(
+            locale,
+            `Диастола не может быть ≥ систолы (${d} ≥ ${s}) — проверьте значения`,
+            `Diastolic cannot be ≥ systolic (${d} ≥ ${s}) — check the values`,
+          )}
         </FormBanner>
       )}
       {!dge && !valid && (Number.isFinite(s) || Number.isFinite(d)) && (
-        <FormBanner tone="error">Значения вне диапазона: систола 50–250, диастола 30–180, пульс 20–250</FormBanner>
+        <FormBanner tone="error">
+          {pick(
+            locale,
+            'Значения вне диапазона: систола 50–250, диастола 30–180, пульс 20–250',
+            'Values out of range: systolic 50–250, diastolic 30–180, pulse 20–250',
+          )}
+        </FormBanner>
       )}
       {valid && !dge && s >= 180 && (
-        <FormBanner tone="error">Систола ≥ 180 — гипертонический криз, обратитесь к врачу</FormBanner>
+        <FormBanner tone="error">
+          {pick(
+            locale,
+            'Систола ≥ 180 — гипертонический криз, обратитесь к врачу',
+            'Systolic ≥ 180 — hypertensive crisis, consult a doctor',
+          )}
+        </FormBanner>
       )}
       {ppWarn && (
         <FormBanner tone="warning">
           {pp! > 60
-            ? `Пульсовое давление ${pp} мм — расширено (>60), риск ССЗ`
-            : `Пульсовое давление ${pp} мм — сужено (<30), проверьте измерение`}
+            ? pick(
+                locale,
+                `Пульсовое давление ${pp} мм — расширено (>60), риск ССЗ`,
+                `Pulse pressure ${pp} mm — widened (>60), CVD risk`,
+              )
+            : pick(
+                locale,
+                `Пульсовое давление ${pp} мм — сужено (<30), проверьте измерение`,
+                `Pulse pressure ${pp} mm — narrowed (<30), check the measurement`,
+              )}
         </FormBanner>
       )}
       {mapWarn && (
         <FormBanner tone="warning">
           {map! > 110
-            ? `СРД ${map} мм — высокое (>110), нагрузка на сердце`
-            : `СРД ${map} мм — низкое (<60), риск гипоперфузии`}
+            ? pick(
+                locale,
+                `СРД ${map} мм — высокое (>110), нагрузка на сердце`,
+                `MAP ${map} mm — high (>110), cardiac strain`,
+              )
+            : pick(
+                locale,
+                `СРД ${map} мм — низкое (<60), риск гипоперфузии`,
+                `MAP ${map} mm — low (<60), hypoperfusion risk`,
+              )}
         </FormBanner>
       )}
 
       <SectionCard
         icon={<NativeIcon name="heart" size={16} />}
-        title="Показатели"
+        title={pick(locale, 'Показатели', 'Readings')}
         color="#ef4444"
         badge={`${cat.label} ${trend}`}
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
           <TextField
-            label="Систола"
+            label={pick(locale, 'Систола', 'Systolic')}
             value={draft.systolic}
             onChange={(v) => set('systolic', v)}
             type="number"
             min={50}
             max={250}
-            unit="мм"
+            unit={pick(locale, 'мм', 'mm')}
             accent="#ef4444"
             invalid={sInvalid}
           />
           <TextField
-            label="Диастола"
+            label={pick(locale, 'Диастола', 'Diastolic')}
             value={draft.diastolic}
             onChange={(v) => set('diastolic', v)}
             type="number"
             min={30}
             max={180}
-            unit="мм"
+            unit={pick(locale, 'мм', 'mm')}
             accent="#ef4444"
             invalid={dInvalid}
           />
           <TextField
-            label="Пульс"
+            label={pick(locale, 'Пульс', 'Pulse')}
             value={draft.pulse}
             onChange={(v) => set('pulse', v)}
             type="number"
             min={20}
             max={250}
-            unit="уд/мин"
+            unit={pick(locale, 'уд/мин', 'bpm')}
             invalid={pInvalid}
           />
         </div>
@@ -421,15 +503,19 @@ export const AddBPModal: React.FC<{
                 letterSpacing: 0.7,
               }}
             >
-              Пульсовое давление (PP)
+              {pick(locale, 'Пульсовое давление (PP)', 'Pulse pressure (PP)')}
             </div>
             <div
               style={{ fontSize: 22, fontWeight: 800, color: '#fff', marginTop: 3, fontVariantNumeric: 'tabular-nums' }}
             >
-              {pp !== null ? `${pp} мм` : '—'}
+              {pp !== null ? pick(locale, `${pp} мм`, `${pp} mm`) : '—'}
             </div>
             <div style={{ fontSize: 10.5, color: ppWarn ? '#fca5a5' : 'rgba(255,255,255,0.5)', marginTop: 3 }}>
-              {ppWarn ? (pp! > 60 ? '⚠ Расширено' : '⚠ Сужено') : 'Норма 30–60'}
+              {ppWarn
+                ? pp! > 60
+                  ? pick(locale, '⚠ Расширено', '⚠ Widened')
+                  : pick(locale, '⚠ Сужено', '⚠ Narrowed')
+                : pick(locale, 'Норма 30–60', 'Normal 30–60')}
             </div>
           </div>
           <div
@@ -451,15 +537,19 @@ export const AddBPModal: React.FC<{
                 letterSpacing: 0.7,
               }}
             >
-              СРД (MAP)
+              {pick(locale, 'СРД (MAP)', 'MAP')}
             </div>
             <div
               style={{ fontSize: 22, fontWeight: 800, color: '#fff', marginTop: 3, fontVariantNumeric: 'tabular-nums' }}
             >
-              {map !== null ? `${map} мм` : '—'}
+              {map !== null ? pick(locale, `${map} мм`, `${map} mm`) : '—'}
             </div>
             <div style={{ fontSize: 10.5, color: mapWarn ? '#c4b5fd' : 'rgba(255,255,255,0.5)', marginTop: 3 }}>
-              {mapWarn ? (map! > 110 ? '⚠ Высокое' : '⚠ Низкое') : 'Норма 70–110'}
+              {mapWarn
+                ? map! > 110
+                  ? pick(locale, '⚠ Высокое', '⚠ High')
+                  : pick(locale, '⚠ Низкое', '⚠ Low')
+                : pick(locale, 'Норма 70–110', 'Normal 70–110')}
             </div>
           </div>
         </div>
@@ -485,16 +575,20 @@ export const AddBPModal: React.FC<{
                   letterSpacing: 0.6,
                 }}
               >
-                Динамика 7 дн
+                {pick(locale, 'Динамика 7 дн', '7-day trend')}
               </span>
               <span
                 style={{ display: 'inline-flex', width: 14, height: 4, borderRadius: 2, background: '#f87171' }}
               ></span>
-              <span style={{ fontSize: 11, color: '#f87171', fontWeight: 700 }}>Систола</span>
+              <span style={{ fontSize: 11, color: '#f87171', fontWeight: 700 }}>
+                {pick(locale, 'Систола', 'Systolic')}
+              </span>
               <span
                 style={{ display: 'inline-flex', width: 14, height: 4, borderRadius: 2, background: '#60a5fa' }}
               ></span>
-              <span style={{ fontSize: 11, color: '#60a5fa', fontWeight: 700 }}>Диастола</span>
+              <span style={{ fontSize: 11, color: '#60a5fa', fontWeight: 700 }}>
+                {pick(locale, 'Диастола', 'Diastolic')}
+              </span>
             </div>
             <div style={{ height: 36 }}>
               <svg width="100%" height="36" viewBox="0 0 200 36" style={{ overflow: 'visible' }} aria-hidden="true">
@@ -572,7 +666,9 @@ export const AddBPModal: React.FC<{
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
-                <span style={{ color: colors.primary, fontWeight: 800 }}>Ср. за 3 дня: </span>
+                <span style={{ color: colors.primary, fontWeight: 800 }}>
+                  {pick(locale, 'Ср. за 3 дня: ', '3-day avg: ')}
+                </span>
                 <span style={{ color: '#fff', fontWeight: 800 }}>
                   {avg3.sys}/{avg3.dia}
                 </span>
@@ -589,7 +685,9 @@ export const AddBPModal: React.FC<{
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
-                <span style={{ color: '#93c5fd', fontWeight: 800 }}>Ср. за 7 дней: </span>
+                <span style={{ color: '#93c5fd', fontWeight: 800 }}>
+                  {pick(locale, 'Ср. за 7 дней: ', '7-day avg: ')}
+                </span>
                 <span style={{ color: '#fff', fontWeight: 800 }}>
                   {avg7.sys}/{avg7.dia}
                 </span>
@@ -607,12 +705,16 @@ export const AddBPModal: React.FC<{
 
       <SectionCard
         icon={<NativeIcon name="activity" size={16} />}
-        title="Симптомы"
+        title={pick(locale, 'Симптомы', 'Symptoms')}
         color="#ef4444"
-        hint="Отметьте, что беспокоило во время измерения"
+        hint={pick(
+          locale,
+          'Отметьте, что беспокоило во время измерения',
+          'Check what bothered you during the measurement',
+        )}
       >
         <ChipGroup
-          options={SYMPTOM_OPTIONS}
+          options={symptomOptions}
           selected={draft.symptoms}
           onChange={(ids) => set('symptoms', ids)}
           color="#ef4444"
@@ -620,12 +722,20 @@ export const AddBPModal: React.FC<{
         />
       </SectionCard>
 
-      <SectionCard icon={<NativeIcon name="pill" size={16} />} title="Лекарства" color="#ef4444">
+      <SectionCard
+        icon={<NativeIcon name="pill" size={16} />}
+        title={pick(locale, 'Лекарства', 'Medications')}
+        color="#ef4444"
+      >
         <button
           type="button"
           role="switch"
           aria-checked={draft.medicationTaken}
-          aria-label="Приём гипотензивных препаратов перед замером"
+          aria-label={pick(
+            locale,
+            'Приём гипотензивных препаратов перед замером',
+            'Antihypertensive medication taken before measurement',
+          )}
           onClick={() => set('medicationTaken', !draft.medicationTaken)}
           style={{
             display: 'flex',
@@ -668,24 +778,36 @@ export const AddBPModal: React.FC<{
             />
           </span>
           <span style={{ fontSize: 13, fontWeight: 600, color: draft.medicationTaken ? '#f87171' : colors.text }}>
-            Приём гипотензивных препаратов перед замером
+            {pick(
+              locale,
+              'Приём гипотензивных препаратов перед замером',
+              'Antihypertensive medication taken before measurement',
+            )}
           </span>
         </button>
       </SectionCard>
 
-      <SectionCard icon={<NativeIcon name="file" size={16} />} title="Заметка" color="#ef4444">
+      <SectionCard icon={<NativeIcon name="file" size={16} />} title={pick(locale, 'Заметка', 'Note')} color="#ef4444">
         <textarea
           value={draft.notes}
           onChange={(e) => set('notes', e.target.value)}
           style={{ ...fieldInput, minHeight: 52, resize: 'vertical' }}
-          placeholder="Заметка (самочувствие, лекарства, обстоятельства…)"
+          placeholder={pick(
+            locale,
+            'Заметка (самочувствие, лекарства, обстоятельства…)',
+            'Note (how you felt, medications, circumstances…)',
+          )}
         />
       </SectionCard>
 
       {lastRec && (
         <div style={{ marginTop: 6 }}>
           <RepeatLastChip
-            label={`Повторить последнее (${lastRec.date}: ${lastRec.systolic}/${lastRec.diastolic})`}
+            label={pick(
+              locale,
+              `Повторить последнее (${lastRec.date}: ${lastRec.systolic}/${lastRec.diastolic})`,
+              `Repeat last (${formatProfileDate(String(lastRec.date ?? ''), locale) || String(lastRec.date ?? '')}: ${lastRec.systolic}/${lastRec.diastolic})`,
+            )}
             onClick={() => setDraft(initial())}
           />
         </div>

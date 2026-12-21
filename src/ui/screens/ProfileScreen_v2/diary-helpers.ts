@@ -5,6 +5,7 @@
 
 import { ruCount, RU_ENTRIES } from '../../../engines/ru-plural';
 import { isIsoDate, localIsoDate, mondayOfIso, parseLocalIsoDate, shiftIsoDate } from '../../../core/local-date';
+import { formatProfileDate, localeTag, pick, type Locale } from './profile-i18n';
 import {
   heightInputUnitLabel,
   lengthToDisplay,
@@ -52,6 +53,18 @@ export const PAIN_ZONE_LIST = [
   { id: 'ankles', label: 'Голеностоп' },
 ] as const;
 
+const PAIN_ZONE_EN: Record<string, string> = {
+  neck: 'Neck',
+  shoulders: 'Shoulders',
+  elbows: 'Elbows',
+  wrists: 'Wrists',
+  upper_back: 'Upper back',
+  lower_back: 'Lower back',
+  hips: 'Hips',
+  knees: 'Knees',
+  ankles: 'Ankles',
+};
+
 export interface PainZoneStat {
   zoneId: string;
   label: string;
@@ -60,14 +73,17 @@ export interface PainZoneStat {
   trend: 'up' | 'down' | 'same';
 }
 
-export const computeZoneBreakdown = (entries: Array<{ zones?: Record<string, number> }>): PainZoneStat[] =>
+export const computeZoneBreakdown = (
+  entries: Array<{ zones?: Record<string, number> }>,
+  locale: Locale = 'ru',
+): PainZoneStat[] =>
   PAIN_ZONE_LIST.map((zone) => {
     const values = entries.map((e) => e.zones?.[zone.id]).filter((v): v is number => Number.isFinite(v));
     const last = values.at(-1) ?? 0;
     const previous = values.at(-2) ?? last;
     return {
       zoneId: zone.id,
-      label: zone.label,
+      label: locale === 'en' ? (PAIN_ZONE_EN[zone.id] ?? zone.label) : zone.label,
       avg: values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0,
       last,
       trend: last > previous + 0.3 ? 'up' : last < previous - 0.3 ? 'down' : 'same',
@@ -76,8 +92,9 @@ export const computeZoneBreakdown = (entries: Array<{ zones?: Record<string, num
 
 export const getMostPainfulZone = (
   entries: Array<{ zones?: Record<string, number> }>,
+  locale: Locale = 'ru',
 ): { label: string; score: number } | null => {
-  const stats = computeZoneBreakdown(entries);
+  const stats = computeZoneBreakdown(entries, locale);
   const worst = stats.reduce<PainZoneStat | null>(
     (best, current) => (!best || current.avg > best.avg ? current : best),
     null,
@@ -259,6 +276,7 @@ const extractValue = (key: DiaryKey, e: DiaryEntryLike): number | null => {
 export const computePeriodDelta = (
   key: DiaryKey,
   entries: DiaryEntryLike[],
+  locale: Locale = 'ru',
 ): { label: string; value: string; delta: number; color: string } | null => {
   if (entries.length < 4) return null;
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
@@ -279,7 +297,7 @@ export const computePeriodDelta = (
   const isNeutral = key === 'weight' || key === 'bp';
   const trendColor = Math.abs(delta) < 0.05 ? '#ffffff' : isNeutral ? '#60a5fa' : isImprovement ? '#22c55e' : '#ef4444';
   return {
-    label: `Тренд ${half} vs ${sorted.length - half}`,
+    label: pick(locale, `Тренд ${half} vs ${sorted.length - half}`, `Trend ${half} vs ${sorted.length - half}`),
     value: `${direction} ${Math.abs(delta).toFixed(1)}`,
     delta,
     color: trendColor,
@@ -304,7 +322,10 @@ export const computeExtremes = (
   return result;
 };
 
-export const groupEntriesByPeriod = (entries: DiaryEntryLike[]): { label: string; entries: DiaryEntryLike[] }[] => {
+export const groupEntriesByPeriod = (
+  entries: DiaryEntryLike[],
+  locale: Locale = 'ru',
+): { label: string; entries: DiaryEntryLike[] }[] => {
   if (entries.length === 0) return [];
   const groups: Record<string, DiaryEntryLike[]> = {};
   const order: string[] = [];
@@ -323,9 +344,10 @@ export const groupEntriesByPeriod = (entries: DiaryEntryLike[]): { label: string
   return order.reverse().map((k) => {
     const start = parseLocalIsoDate(k);
     const end = parseLocalIsoDate(shiftIsoDate(k, 6));
-    const fmt = (d: Date | null) => (d ? d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : '');
+    const fmt = (d: Date | null) =>
+      d ? d.toLocaleDateString(localeTag(locale), { day: 'numeric', month: 'short' }) : '';
     return {
-      label: `Неделя ${fmt(start)} – ${fmt(end)}`,
+      label: pick(locale, `Неделя ${fmt(start)} – ${fmt(end)}`, `Week ${fmt(start)} – ${fmt(end)}`),
       entries: groups[k],
     };
   });
@@ -352,17 +374,26 @@ export const computeSummary = (
   key: DiaryKey,
   entries: DiaryEntryLike[],
   units: ProfileUnits = 'metric',
+  locale: Locale = 'ru',
 ): { label: string; value: string; color: string }[] | null => {
   if (entries.length === 0) return null;
   const out: { label: string; value: string; color: string }[] = [];
+  const wUnit = pick(locale, weightUnitLabel(units), weightUnitLabel(units) === 'кг' ? 'kg' : 'lb');
+  const lUnit = pick(locale, heightInputUnitLabel(units), heightInputUnitLabel(units) === 'см' ? 'cm' : 'in');
+  const rateUnit = pick(locale, 'нед', 'wk');
+  const hourUnit = pick(locale, 'ч', 'h');
   if (key === 'sleep') {
     const hours = entries.map((e) => extractValue('sleep', e)).filter((v): v is number => v !== null);
     if (hours.length) {
       const avg = hours.reduce((s, v) => s + v, 0) / hours.length;
-      out.push({ label: 'Записей', value: String(hours.length), color: '#a78bfa' });
-      out.push({ label: 'Среднее', value: `${avg.toFixed(1)} ч`, color: '#a78bfa' });
+      out.push({ label: pick(locale, 'Записей', 'Entries'), value: String(hours.length), color: '#a78bfa' });
       out.push({
-        label: 'Мин/Макс',
+        label: pick(locale, 'Среднее', 'Average'),
+        value: `${avg.toFixed(1)} ${hourUnit}`,
+        color: '#a78bfa',
+      });
+      out.push({
+        label: pick(locale, 'Мин/Макс', 'Min/Max'),
         value: `${Math.min(...hours).toFixed(1)} / ${Math.max(...hours).toFixed(1)}`,
         color: '#a78bfa',
       });
@@ -375,16 +406,16 @@ export const computeSummary = (
       .map((e) => parseFloat(e.fields.find((x) => x.label === 'Диастола')?.value || 'NaN'))
       .filter(Number.isFinite);
     if (sys.length) {
-      out.push({ label: 'Записей', value: String(sys.length), color: '#ef4444' });
+      out.push({ label: pick(locale, 'Записей', 'Entries'), value: String(sys.length), color: '#ef4444' });
       out.push({
-        label: 'Ср. сист.',
+        label: pick(locale, 'Ср. сист.', 'Avg systolic'),
         value: `${(sys.reduce((s, v) => s + v, 0) / sys.length).toFixed(0)}`,
         color: '#ef4444',
       });
     }
     if (dia.length) {
       out.push({
-        label: 'Ср. диаст.',
+        label: pick(locale, 'Ср. диаст.', 'Avg diastolic'),
         value: `${(dia.reduce((s, v) => s + v, 0) / dia.length).toFixed(0)}`,
         color: '#ef4444',
       });
@@ -395,15 +426,15 @@ export const computeSummary = (
       const first = w[w.length - 1];
       const last = w[0];
       const delta = last - first;
-      out.push({ label: 'Записей', value: String(w.length), color: '#22c55e' });
+      out.push({ label: pick(locale, 'Записей', 'Entries'), value: String(w.length), color: '#22c55e' });
       out.push({
-        label: 'Текущий',
-        value: `${weightToDisplay(last, units).toFixed(1)} ${weightUnitLabel(units)}`,
+        label: pick(locale, 'Текущий', 'Current'),
+        value: `${weightToDisplay(last, units).toFixed(1)} ${wUnit}`,
         color: '#22c55e',
       });
       out.push({
-        label: 'Δ за период',
-        value: `${delta > 0 ? '+' : ''}${weightToDisplay(delta, units).toFixed(1)} ${weightUnitLabel(units)}`,
+        label: pick(locale, 'Δ за период', 'Δ over period'),
+        value: `${delta > 0 ? '+' : ''}${weightToDisplay(delta, units).toFixed(1)} ${wUnit}`,
         color: delta > 0 ? '#22c55e' : delta < 0 ? '#ef4444' : '#22c55e',
       });
 
@@ -416,9 +447,13 @@ export const computeSummary = (
         const lastBf = bfEntries[0];
         const firstBf = bfEntries[bfEntries.length - 1];
         const bfDelta = lastBf - firstBf;
-        out.push({ label: '% жира (текущий)', value: `${lastBf.toFixed(1)}%`, color: '#f59e0b' });
         out.push({
-          label: 'Δ % жира',
+          label: pick(locale, '% жира (текущий)', '% fat (current)'),
+          value: `${lastBf.toFixed(1)}%`,
+          color: '#f59e0b',
+        });
+        out.push({
+          label: pick(locale, 'Δ % жира', 'Δ % fat'),
           value: `${bfDelta > 0 ? '+' : ''}${bfDelta.toFixed(1)}%`,
           color: bfDelta < 0 ? '#22c55e' : bfDelta > 0 ? '#ef4444' : '#f59e0b',
         });
@@ -434,13 +469,13 @@ export const computeSummary = (
         const firstLm = lmEntries[lmEntries.length - 1];
         const lmDelta = lastLm - firstLm;
         out.push({
-          label: 'Мышечная масса',
-          value: `${weightToDisplay(lastLm, units).toFixed(1)} ${weightUnitLabel(units)}`,
+          label: pick(locale, 'Мышечная масса', 'Lean mass'),
+          value: `${weightToDisplay(lastLm, units).toFixed(1)} ${wUnit}`,
           color: '#3b82f6',
         });
         out.push({
-          label: 'Δ мышц',
-          value: `${lmDelta > 0 ? '+' : ''}${weightToDisplay(lmDelta, units).toFixed(1)} ${weightUnitLabel(units)}`,
+          label: pick(locale, 'Δ мышц', 'Δ lean mass'),
+          value: `${lmDelta > 0 ? '+' : ''}${weightToDisplay(lmDelta, units).toFixed(1)} ${wUnit}`,
           color: lmDelta > 0 ? '#22c55e' : lmDelta < 0 ? '#ef4444' : '#3b82f6',
         });
       }
@@ -455,13 +490,13 @@ export const computeSummary = (
         const firstWaist = waistEntries[waistEntries.length - 1];
         const waistDelta = lastWaist - firstWaist;
         out.push({
-          label: 'Талия',
-          value: `${lengthToDisplay(lastWaist, units).toFixed(1)} ${heightInputUnitLabel(units)}`,
+          label: pick(locale, 'Талия', 'Waist'),
+          value: `${lengthToDisplay(lastWaist, units).toFixed(1)} ${lUnit}`,
           color: '#8b5cf6',
         });
         out.push({
-          label: 'Δ талия',
-          value: `${waistDelta > 0 ? '+' : ''}${lengthToDisplay(waistDelta, units).toFixed(1)} ${heightInputUnitLabel(units)}`,
+          label: pick(locale, 'Δ талия', 'Δ waist'),
+          value: `${waistDelta > 0 ? '+' : ''}${lengthToDisplay(waistDelta, units).toFixed(1)} ${lUnit}`,
           color: waistDelta < 0 ? '#22c55e' : waistDelta > 0 ? '#ef4444' : '#8b5cf6',
         });
       }
@@ -473,21 +508,22 @@ export const computeSummary = (
         if (daysDiff > 0) {
           const weeklyRate = (delta / daysDiff) * 7;
           out.push({
-            label: 'Темп/нед',
-            value: `${weeklyRate > 0 ? '+' : ''}${weightRateToDisplay(weeklyRate, units).toFixed(2)} ${weightUnitLabel(units)}/нед`,
+            label: pick(locale, 'Темп/нед', 'Rate/wk'),
+            value: `${weeklyRate > 0 ? '+' : ''}${weightRateToDisplay(weeklyRate, units).toFixed(2)} ${wUnit}/${rateUnit}`,
             color: weeklyRate > 0.5 ? '#ef4444' : weeklyRate < -0.5 ? '#f59e0b' : '#22c55e',
           });
         }
       }
     }
   } else if (key === 'injection' || key === 'symptoms') {
-    out.push({ label: 'Записей', value: String(entries.length), color: '#f59e0b' });
+    out.push({ label: pick(locale, 'Записей', 'Entries'), value: String(entries.length), color: '#f59e0b' });
     if (entries[0]) {
       const lastDay = entryDayKey(entries[0].date);
-      const lastDate = lastDay ? parseLocalIsoDate(lastDay) : null;
       out.push({
-        label: 'Последняя',
-        value: lastDate ? lastDate.toLocaleDateString('ru-RU') : String(entries[0].date ?? ''),
+        label: pick(locale, 'Последняя', 'Latest'),
+        value: lastDay
+          ? formatProfileDate(lastDay, locale) || String(entries[0].date ?? '')
+          : String(entries[0].date ?? ''),
         color: '#f59e0b',
       });
     }
@@ -504,9 +540,17 @@ export const computeSummary = (
               ? '#f97316'
               : '#ef4444';
       const max = key === 'pain' ? 70 : 12;
-      out.push({ label: 'Записей', value: String(totals.length), color: colorByLevel });
-      out.push({ label: 'Ср. Σ', value: `${avg.toFixed(1)}/${max}`, color: colorByLevel });
-      out.push({ label: 'Макс Σ', value: `${Math.max(...totals).toFixed(0)}/${max}`, color: colorByLevel });
+      out.push({ label: pick(locale, 'Записей', 'Entries'), value: String(totals.length), color: colorByLevel });
+      out.push({
+        label: pick(locale, 'Ср. Σ', 'Avg Σ'),
+        value: `${avg.toFixed(1)}/${max}`,
+        color: colorByLevel,
+      });
+      out.push({
+        label: pick(locale, 'Макс Σ', 'Max Σ'),
+        value: `${Math.max(...totals).toFixed(0)}/${max}`,
+        color: colorByLevel,
+      });
     }
   } else if (key === 'neuro' || key === 'hemato') {
     const scores = entries.map((e) => extractValue(key, e)).filter((v): v is number => v !== null);
@@ -516,9 +560,17 @@ export const computeSummary = (
       const warnLevel = key === 'neuro' ? 2 : 1;
       const dangerLevel = key === 'neuro' ? 4 : 2;
       const colorByLevel = avg >= dangerLevel ? '#ef4444' : avg >= warnLevel ? '#f59e0b' : '#22c55e';
-      out.push({ label: 'Записей', value: String(scores.length), color: colorByLevel });
-      out.push({ label: 'Ср. симптомов', value: `${avg.toFixed(1)}/${max}`, color: colorByLevel });
-      out.push({ label: 'Макс', value: `${Math.max(...scores)}/${max}`, color: colorByLevel });
+      out.push({ label: pick(locale, 'Записей', 'Entries'), value: String(scores.length), color: colorByLevel });
+      out.push({
+        label: pick(locale, 'Ср. симптомов', 'Avg symptoms'),
+        value: `${avg.toFixed(1)}/${max}`,
+        color: colorByLevel,
+      });
+      out.push({
+        label: pick(locale, 'Макс', 'Max'),
+        value: `${Math.max(...scores)}/${max}`,
+        color: colorByLevel,
+      });
     }
   }
   return out;
@@ -529,25 +581,41 @@ export const targetHit = (
   entries: DiaryEntryLike[],
   goals: DiaryGoals,
   units: ProfileUnits = 'metric',
+  locale: Locale = 'ru',
 ): { onTarget: boolean; details: string } | null => {
   const last = entries[0];
   if (!last) return null;
+  const wUnit = pick(locale, weightUnitLabel(units), weightUnitLabel(units) === 'кг' ? 'kg' : 'lb');
   if (key === 'sleep' && goals.sleepHours > 0) {
     const hours = extractValue('sleep', last);
     if (hours === null) return null;
     const onTarget = hours >= goals.sleepHours;
-    return { onTarget, details: `${hours.toFixed(1)} ч / цель ${goals.sleepHours} ч` };
+    return {
+      onTarget,
+      details: pick(
+        locale,
+        `${hours.toFixed(1)} ч / цель ${goals.sleepHours} ч`,
+        `${hours.toFixed(1)} h / goal ${goals.sleepHours} h`,
+      ),
+    };
   }
   if (key === 'weight' && goals.weightKg > 0) {
     const w = extractValue('weight', last);
     if (w === null) return null;
     const diff = w - goals.weightKg;
     const onTarget = Math.abs(diff) <= 0.5;
+    const goalDisplay = units === 'imperial' ? weightToDisplay(goals.weightKg, units).toFixed(1) : goals.weightKg;
     return {
       onTarget,
-      details: `${weightToDisplay(w, units).toFixed(1)} ${weightUnitLabel(units)} / цель ${
-        units === 'imperial' ? weightToDisplay(goals.weightKg, units).toFixed(1) : goals.weightKg
-      } ${weightUnitLabel(units)} (Δ ${diff > 0 ? '+' : ''}${weightToDisplay(diff, units).toFixed(1)})`,
+      details: pick(
+        locale,
+        `${weightToDisplay(w, units).toFixed(1)} ${wUnit} / цель ${goalDisplay} ${wUnit} (Δ ${
+          diff > 0 ? '+' : ''
+        }${weightToDisplay(diff, units).toFixed(1)})`,
+        `${weightToDisplay(w, units).toFixed(1)} ${wUnit} / goal ${goalDisplay} ${wUnit} (Δ ${
+          diff > 0 ? '+' : ''
+        }${weightToDisplay(diff, units).toFixed(1)})`,
+      ),
     };
   }
   if (key === 'bp' && goals.systolicTarget > 0) {
@@ -555,7 +623,14 @@ export const targetHit = (
     if (!sys) return null;
     const n = parseFloat(sys);
     if (!Number.isFinite(n)) return null;
-    return { onTarget: n <= goals.systolicTarget, details: `${n.toFixed(0)} / цель ≤ ${goals.systolicTarget}` };
+    return {
+      onTarget: n <= goals.systolicTarget,
+      details: pick(
+        locale,
+        `${n.toFixed(0)} / цель ≤ ${goals.systolicTarget}`,
+        `${n.toFixed(0)} / goal ≤ ${goals.systolicTarget}`,
+      ),
+    };
   }
   return null;
 };
@@ -564,9 +639,12 @@ export const detectAnomalies = (
   key: DiaryKey,
   entries: DiaryEntryLike[],
   units: ProfileUnits = 'metric',
+  locale: Locale = 'ru',
 ): { date: string; severity: 'warn' | 'danger'; message: string }[] => {
   const issues: { date: string; severity: 'warn' | 'danger'; message: string }[] = [];
   if (entries.length === 0) return issues;
+  const t = (ru: string, en: string) => pick(locale, ru, en);
+  const wUnit = pick(locale, weightUnitLabel(units), weightUnitLabel(units) === 'кг' ? 'kg' : 'lb');
   if (key === 'weight') {
     // Скачки веса между соседними днями (в пределах 2 дней) и нереалистичные значения
     const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
@@ -588,13 +666,19 @@ export const detectAnomalies = (
         issues.push({
           date: vals[i].date,
           severity: 'danger',
-          message: `Скачок веса ${delta > 0 ? '+' : ''}${deltaDisplay} ${weightUnitLabel(units)} за день`,
+          message: t(
+            `Скачок веса ${delta > 0 ? '+' : ''}${deltaDisplay} ${wUnit} за день`,
+            `Weight jump ${delta > 0 ? '+' : ''}${deltaDisplay} ${wUnit} in a day`,
+          ),
         });
       } else if (pct >= 2 || Math.abs(delta) >= 2) {
         issues.push({
           date: vals[i].date,
           severity: 'warn',
-          message: `Скачок веса ${delta > 0 ? '+' : ''}${deltaDisplay} ${weightUnitLabel(units)} за день`,
+          message: t(
+            `Скачок веса ${delta > 0 ? '+' : ''}${deltaDisplay} ${wUnit} за день`,
+            `Weight jump ${delta > 0 ? '+' : ''}${deltaDisplay} ${wUnit} in a day`,
+          ),
         });
       }
     }
@@ -604,7 +688,10 @@ export const detectAnomalies = (
         issues.push({
           date: e.date,
           severity: 'warn',
-          message: `Вес ${weightToDisplay(w, units).toFixed(1)} ${weightUnitLabel(units)} вне правдоподобного диапазона (${weightToDisplay(25, units)}–${weightToDisplay(350, units)})`,
+          message: t(
+            `Вес ${weightToDisplay(w, units).toFixed(1)} ${wUnit} вне правдоподобного диапазона (${weightToDisplay(25, units)}–${weightToDisplay(350, units)})`,
+            `Weight ${weightToDisplay(w, units).toFixed(1)} ${wUnit} outside plausible range (${weightToDisplay(25, units)}–${weightToDisplay(350, units)})`,
+          ),
         });
       }
     }
@@ -616,57 +703,142 @@ export const detectAnomalies = (
       const dia = parseFloat(e.fields.find((x) => x.label === 'Диастола')?.value || 'NaN');
       const pulse = parseFloat(e.fields.find((x) => x.label === 'Пульс')?.value || 'NaN');
       if (Number.isFinite(sys) && sys >= 160)
-        issues.push({ date: e.date, severity: 'danger', message: `АД ${sys.toFixed(0)} (высокая систола)` });
+        issues.push({
+          date: e.date,
+          severity: 'danger',
+          message: t(`АД ${sys.toFixed(0)} (высокая систола)`, `BP ${sys.toFixed(0)} (high systolic)`),
+        });
       else if (Number.isFinite(sys) && sys >= 140)
-        issues.push({ date: e.date, severity: 'warn', message: `АД ${sys.toFixed(0)} (умеренно повышено)` });
+        issues.push({
+          date: e.date,
+          severity: 'warn',
+          message: t(`АД ${sys.toFixed(0)} (умеренно повышено)`, `BP ${sys.toFixed(0)} (moderately elevated)`),
+        });
       if (Number.isFinite(dia) && dia >= 100)
-        issues.push({ date: e.date, severity: 'danger', message: `Диастола ${dia.toFixed(0)} (высокая)` });
+        issues.push({
+          date: e.date,
+          severity: 'danger',
+          message: t(`Диастола ${dia.toFixed(0)} (высокая)`, `Diastolic ${dia.toFixed(0)} (high)`),
+        });
       else if (Number.isFinite(dia) && dia >= 90)
-        issues.push({ date: e.date, severity: 'warn', message: `Диастола ${dia.toFixed(0)} (умеренно повышено)` });
+        issues.push({
+          date: e.date,
+          severity: 'warn',
+          message: t(
+            `Диастола ${dia.toFixed(0)} (умеренно повышено)`,
+            `Diastolic ${dia.toFixed(0)} (moderately elevated)`,
+          ),
+        });
       if (Number.isFinite(pulse) && pulse >= 100)
-        issues.push({ date: e.date, severity: 'warn', message: `Пульс ${pulse.toFixed(0)} (тахикардия)` });
+        issues.push({
+          date: e.date,
+          severity: 'warn',
+          message: t(`Пульс ${pulse.toFixed(0)} (тахикардия)`, `Pulse ${pulse.toFixed(0)} (tachycardia)`),
+        });
       if (Number.isFinite(pulse) && pulse < 50 && pulse > 0)
-        issues.push({ date: e.date, severity: 'warn', message: `Пульс ${pulse.toFixed(0)} (брадикардия)` });
+        issues.push({
+          date: e.date,
+          severity: 'warn',
+          message: t(`Пульс ${pulse.toFixed(0)} (брадикардия)`, `Pulse ${pulse.toFixed(0)} (bradycardia)`),
+        });
     } else if (key === 'sleep') {
       const hours = parseFloat(e.fields.find((x) => x.label === 'Часы')?.value || 'NaN');
       const quality = parseFloat(e.fields.find((x) => x.label === 'Качество')?.value || 'NaN');
       const latency = parseFloat(e.fields.find((x) => x.label === 'Латентность')?.value || 'NaN');
       const alcohol = e.fields.find((x) => x.label === 'Алкоголь')?.value === 'да';
       if (Number.isFinite(hours) && hours < 5)
-        issues.push({ date: e.date, severity: 'danger', message: `Сон ${hours.toFixed(1)} ч (очень мало)` });
+        issues.push({
+          date: e.date,
+          severity: 'danger',
+          message: t(`Сон ${hours.toFixed(1)} ч (очень мало)`, `Sleep ${hours.toFixed(1)} h (very little)`),
+        });
       else if (Number.isFinite(hours) && hours < 6)
-        issues.push({ date: e.date, severity: 'warn', message: `Сон ${hours.toFixed(1)} ч (мало)` });
+        issues.push({
+          date: e.date,
+          severity: 'warn',
+          message: t(`Сон ${hours.toFixed(1)} ч (мало)`, `Sleep ${hours.toFixed(1)} h (little)`),
+        });
       if (Number.isFinite(quality) && quality <= 1)
-        issues.push({ date: e.date, severity: 'danger', message: 'Качество сна 1/5 (критично низкое)' });
+        issues.push({
+          date: e.date,
+          severity: 'danger',
+          message: t('Качество сна 1/5 (критично низкое)', 'Sleep quality 1/5 (critically low)'),
+        });
       else if (Number.isFinite(quality) && quality === 2)
-        issues.push({ date: e.date, severity: 'warn', message: 'Качество сна 2/5 (низкое)' });
+        issues.push({
+          date: e.date,
+          severity: 'warn',
+          message: t('Качество сна 2/5 (низкое)', 'Sleep quality 2/5 (low)'),
+        });
       if (Number.isFinite(latency) && latency > 45)
-        issues.push({ date: e.date, severity: 'warn', message: `Засыпание ${latency.toFixed(0)} мин (долгое)` });
+        issues.push({
+          date: e.date,
+          severity: 'warn',
+          message: t(`Засыпание ${latency.toFixed(0)} мин (долгое)`, `Sleep latency ${latency.toFixed(0)} min (long)`),
+        });
       if (alcohol && Number.isFinite(quality) && quality <= 2)
-        issues.push({ date: e.date, severity: 'warn', message: 'Алкоголь + плохое качество сна' });
+        issues.push({
+          date: e.date,
+          severity: 'warn',
+          message: t('Алкоголь + плохое качество сна', 'Alcohol + poor sleep quality'),
+        });
     } else if (key === 'pain') {
       const total = extractValue('pain', e);
       const painMax = PAIN_ZONE_LIST.length * 10;
       if (total !== null && total >= 60)
-        issues.push({ date: e.date, severity: 'danger', message: `Боль Σ=${total.toFixed(0)}/${painMax} (критично)` });
+        issues.push({
+          date: e.date,
+          severity: 'danger',
+          message: t(
+            `Боль Σ=${total.toFixed(0)}/${painMax} (критично)`,
+            `Pain Σ=${total.toFixed(0)}/${painMax} (critical)`,
+          ),
+        });
       else if (total !== null && total >= 40)
-        issues.push({ date: e.date, severity: 'warn', message: `Боль Σ=${total.toFixed(0)}/${painMax} (выражено)` });
+        issues.push({
+          date: e.date,
+          severity: 'warn',
+          message: t(
+            `Боль Σ=${total.toFixed(0)}/${painMax} (выражено)`,
+            `Pain Σ=${total.toFixed(0)}/${painMax} (severe)`,
+          ),
+        });
     } else if (key === 'neuro') {
       const sc = extractValue('neuro', e);
       if (sc !== null && sc >= 6)
-        issues.push({ date: e.date, severity: 'danger', message: `Нейро Σ=${sc.toFixed(0)}/10 (тяжёлое)` });
+        issues.push({
+          date: e.date,
+          severity: 'danger',
+          message: t(`Нейро Σ=${sc.toFixed(0)}/10 (тяжёлое)`, `Neuro Σ=${sc.toFixed(0)}/10 (severe)`),
+        });
       else if (sc !== null && sc >= 4)
-        issues.push({ date: e.date, severity: 'warn', message: `Нейро Σ=${sc.toFixed(0)}/10 (умеренно)` });
+        issues.push({
+          date: e.date,
+          severity: 'warn',
+          message: t(`Нейро Σ=${sc.toFixed(0)}/10 (умеренно)`, `Neuro Σ=${sc.toFixed(0)}/10 (moderate)`),
+        });
     } else if (key === 'acne') {
       const total = extractValue('acne', e);
       if (total !== null && total >= 9)
-        issues.push({ date: e.date, severity: 'danger', message: `Акне Σ=${total.toFixed(0)}/12 (тяжёлое)` });
+        issues.push({
+          date: e.date,
+          severity: 'danger',
+          message: t(`Акне Σ=${total.toFixed(0)}/12 (тяжёлое)`, `Acne Σ=${total.toFixed(0)}/12 (severe)`),
+        });
       else if (total !== null && total >= 7)
-        issues.push({ date: e.date, severity: 'warn', message: `Акне Σ=${total.toFixed(0)}/12 (выражено)` });
+        issues.push({
+          date: e.date,
+          severity: 'warn',
+          message: t(`Акне Σ=${total.toFixed(0)}/12 (выражено)`, `Acne Σ=${total.toFixed(0)}/12 (marked)`),
+        });
     } else if (key === 'hemato') {
       const sc = extractValue('hemato', e);
       if (sc !== null && sc >= 3)
-        issues.push({ date: e.date, severity: 'danger', message: `Гемат Σ=${sc.toFixed(0)}/8 (требуется ОАК)` });
+        issues.push({
+          date: e.date,
+          severity: 'danger',
+          message: t(`Гемат Σ=${sc.toFixed(0)}/8 (требуется ОАК)`, `Hemato Σ=${sc.toFixed(0)}/8 (CBC needed)`),
+        });
     }
   }
   return issues;
@@ -899,24 +1071,74 @@ export const CORRELATION_PAIRS: { a: DiaryKey; b: DiaryKey; label: string; descr
   },
 ];
 
+const CORRELATION_LABELS_EN: Record<string, string> = {
+  'Сон ↔ Вес': 'Sleep ↔ Weight',
+  'Сон ↔ АД': 'Sleep ↔ BP',
+  'Сон ↔ Пульс': 'Sleep ↔ Pulse',
+  'Сон ↔ Боль': 'Sleep ↔ Pain',
+  'Сон ↔ Нейро': 'Sleep ↔ Neuro',
+  'Вес ↔ АД': 'Weight ↔ BP',
+  'Вес ↔ Кардио': 'Weight ↔ Cardio',
+  'АД ↔ Кардио': 'BP ↔ Cardio',
+  'Сон ↔ Кардио': 'Sleep ↔ Cardio',
+  'Вес ↔ Боль': 'Weight ↔ Pain',
+  'Инъекции ↔ Боль': 'Injections ↔ Pain',
+  'Инъекции ↔ Здоровье': 'Injections ↔ Health',
+};
+
+const CORRELATION_DESC_EN: Record<string, string> = {
+  'Недосып повышает кортизол → удержание воды/аппетит': 'Sleep debt raises cortisol → water retention/appetite',
+  'Мало сна → повышение систолического/диастолического': 'Little sleep → higher systolic/diastolic',
+  'Дефицит сна → повышение пульса в покое (HRV ↓)': 'Sleep deficit → higher resting pulse (HRV ↓)',
+  'Плохой сон → снижение порога боли / хроническая боль → бессонница':
+    'Poor sleep → lower pain threshold / chronic pain → insomnia',
+  'Качество сна ↔ когнитивная нагрузка / настроение': 'Sleep quality ↔ cognitive load / mood',
+  'Избыточный вес → гипертензия; потеря веса → нормализация':
+    'Excess weight → hypertension; weight loss → normalization',
+  'Кардио облегчает дефицит калорий → потеря веса': 'Cardio eases calorie deficit → weight loss',
+  'Регулярное кардио → снижение АД (пост-эффект)': 'Regular cardio → lower BP (post-exercise effect)',
+  'Кардио улучшает качество сна; но позднее — может мешать':
+    'Cardio improves sleep quality; but late sessions may interfere',
+  'Избыточный вес → нагрузка на суставы/поясницу': 'Excess weight → load on joints/lower back',
+  'Частые уколы в одной зоне → локальная воспаленность/боль':
+    'Frequent injections in one zone → local inflammation/pain',
+  'Побочные эффекты препаратов → симптомы здоровья': 'Substance side effects → health symptoms',
+};
+
 /** Вычисляет все заданные корреляции между дневниками. */
 export const computeAllCorrelations = (
   diaries: Record<DiaryKey, { date: string; value: number }[]>,
   pairs: { a: DiaryKey; b: DiaryKey; label: string; description: string }[] = CORRELATION_PAIRS,
+  locale: Locale = 'ru',
 ): CrossCorrResult[] => {
   return pairs
-    .map(({ a, b, label, description }) => {
+    .map(({ a, b, label: pairLabel, description }) => {
       const dataA = diaries[a];
       const dataB = diaries[b];
       if (!dataA?.length || !dataB?.length) return null;
       const corr = crossCorrelation(dataA, dataB);
       if (!corr) return null;
-      let interpretation = description;
+      const baseDescription = locale === 'en' ? (CORRELATION_DESC_EN[description] ?? description) : description;
+      let interpretation = baseDescription;
       if (corr.strength === 'strong')
-        interpretation += '. ' + (corr.positive ? 'Прямая связь' : 'Обратная связь') + ' (сильная)';
+        interpretation +=
+          '. ' +
+          pick(
+            locale,
+            (corr.positive ? 'Прямая связь' : 'Обратная связь') + ' (сильная)',
+            (corr.positive ? 'Direct relationship' : 'Inverse relationship') + ' (strong)',
+          );
       else if (corr.strength === 'moderate')
-        interpretation += '. ' + (corr.positive ? 'Прямая' : 'Обратная') + ' связь (умеренная)';
-      else interpretation += '. Связь слабая / незначительна';
+        interpretation +=
+          '. ' +
+          pick(
+            locale,
+            (corr.positive ? 'Прямая' : 'Обратная') + ' связь (умеренная)',
+            (corr.positive ? 'Direct' : 'Inverse') + ' relationship (moderate)',
+          );
+      else
+        interpretation += '. ' + pick(locale, 'Связь слабая / незначительна', 'Relationship is weak / not significant');
+      const label = locale === 'en' ? (CORRELATION_LABELS_EN[pairLabel] ?? pairLabel) : pairLabel;
       return { ...corr, aKey: a, bKey: b, label, interpretation };
     })
     .filter((x): x is CrossCorrResult => x !== null && 'label' in x);
@@ -1063,7 +1285,34 @@ const NORMAL_RANGES: Partial<Record<DiaryKey, NormalRange>> = {
   hemato: { low: 0, high: 1, warnLow: 0, warnHigh: 2, unit: '/8', description: 'Гематологические симптомы: ≤1 из 8' },
 };
 
-export const getNormalRange = (key: DiaryKey): NormalRange | null => NORMAL_RANGES[key] || null;
+const NORMAL_RANGES_EN: Partial<Record<DiaryKey, NormalRange>> = {
+  sleep: { low: 7, high: 9, warnLow: 6, warnHigh: 10, unit: 'h', description: 'Adult sleep norm: 7–9 h' },
+  bp: {
+    low: 90,
+    high: 120,
+    warnLow: 80,
+    warnHigh: 140,
+    unit: 'mmHg',
+    description: 'Systolic BP norm: 90–120',
+  },
+  weight: { low: 50, high: 120, unit: 'kg', description: 'Weight within normal BMI' },
+  pain: {
+    low: 0,
+    high: 20,
+    warnLow: 0,
+    warnHigh: 40,
+    unit: `/${PAIN_MAX}`,
+    description: `Joint pain: ≤20 of ${PAIN_MAX}`,
+  },
+  neuro: { low: 0, high: 1, warnLow: 0, warnHigh: 4, unit: '/10', description: 'Neuro symptoms: ≤1 of 10' },
+  acne: { low: 0, high: 3, warnLow: 0, warnHigh: 7, unit: '/12', description: 'Acne: ≤3 of 12' },
+  hemato: { low: 0, high: 1, warnLow: 0, warnHigh: 2, unit: '/8', description: 'Hematologic symptoms: ≤1 of 8' },
+};
+
+export const getNormalRange = (key: DiaryKey, locale: Locale = 'ru'): NormalRange | null => {
+  if (locale === 'en') return NORMAL_RANGES_EN[key] || null;
+  return NORMAL_RANGES[key] || null;
+};
 
 export const classifyValue = (key: DiaryKey, value: number): 'normal' | 'warn' | 'danger' | 'unknown' => {
   const r = NORMAL_RANGES[key];
@@ -1220,7 +1469,11 @@ export interface SleepScoreGoals {
   targetAwakenings: number;
 }
 
-export const computeSleepScore = (entries: DiaryEntryLike[], goals: SleepScoreGoals): SleepScore | null => {
+export const computeSleepScore = (
+  entries: DiaryEntryLike[],
+  goals: SleepScoreGoals,
+  locale: Locale = 'ru',
+): SleepScore | null => {
   if (entries.length === 0) return null;
   const avg = (arr: number[]) => arr.reduce((s, v) => s + v, 0) / arr.length;
   const hoursVals = entries.map((e) => extractValue('sleep', e)).filter((v): v is number => v !== null);
@@ -1245,25 +1498,25 @@ export const computeSleepScore = (entries: DiaryEntryLike[], goals: SleepScoreGo
   const awakeningsPct = clamp((goals.targetAwakenings / Math.max(0.1, avgAwakenings)) * 100);
   const breakdown: SleepScoreBreakdown[] = [
     {
-      label: 'Часы',
+      label: pick(locale, 'Часы', 'Hours'),
       pct: hoursPct,
       ok: avgHours >= goals.targetHours,
-      detail: `${avgHours.toFixed(1)} / ${goals.targetHours} ч`,
+      detail: `${avgHours.toFixed(1)} / ${goals.targetHours} ${pick(locale, 'ч', 'h')}`,
     },
     {
-      label: 'Качество',
+      label: pick(locale, 'Качество', 'Quality'),
       pct: qualityPct,
       ok: avgQuality >= goals.targetQuality,
       detail: `${avgQuality.toFixed(1)} / ${goals.targetQuality}`,
     },
     {
-      label: 'Засыпание',
+      label: pick(locale, 'Засыпание', 'Latency'),
       pct: latencyPct,
       ok: avgLatency <= goals.targetLatency,
-      detail: `${avgLatency.toFixed(0)} / ≤ ${goals.targetLatency} мин`,
+      detail: `${avgLatency.toFixed(0)} / ≤ ${goals.targetLatency} ${pick(locale, 'мин', 'min')}`,
     },
     {
-      label: 'Пробуждения',
+      label: pick(locale, 'Пробуждения', 'Awakenings'),
       pct: awakeningsPct,
       ok: avgAwakenings <= goals.targetAwakenings,
       detail: `${avgAwakenings.toFixed(1)} / ≤ ${goals.targetAwakenings}`,
@@ -1282,7 +1535,7 @@ export interface WeekdayAvg {
   count: number;
 }
 
-export const computeWeekdayAverages = (entries: DiaryEntryLike[]): WeekdayAvg[] => {
+export const computeWeekdayAverages = (entries: DiaryEntryLike[], locale: Locale = 'ru'): WeekdayAvg[] => {
   const days: { dayName: string; idx: number; hours: number[]; quality: number[] }[] = [
     { dayName: 'Пн', idx: 1, hours: [], quality: [] },
     { dayName: 'Вт', idx: 2, hours: [], quality: [] },
@@ -1292,6 +1545,15 @@ export const computeWeekdayAverages = (entries: DiaryEntryLike[]): WeekdayAvg[] 
     { dayName: 'Сб', idx: 6, hours: [], quality: [] },
     { dayName: 'Вс', idx: 0, hours: [], quality: [] },
   ];
+  const daysEn: Record<string, string> = {
+    Пн: 'Mon',
+    Вт: 'Tue',
+    Ср: 'Wed',
+    Чт: 'Thu',
+    Пт: 'Fri',
+    Сб: 'Sat',
+    Вс: 'Sun',
+  };
   for (const e of entries) {
     // Локальный календарный день: UTC-полночь `YYYY-MM-DD` в поясах западнее
     // UTC давала предыдущий день недели.
@@ -1305,7 +1567,7 @@ export const computeWeekdayAverages = (entries: DiaryEntryLike[]): WeekdayAvg[] 
     if (Number.isFinite(q)) day.quality.push(q);
   }
   return days.map((d) => ({
-    dayName: d.dayName,
+    dayName: locale === 'en' ? (daysEn[d.dayName] ?? d.dayName) : d.dayName,
     idx: d.idx,
     avgHours: d.hours.length ? d.hours.reduce((s, v) => s + v, 0) / d.hours.length : null,
     avgQuality: d.quality.length ? d.quality.reduce((s, v) => s + v, 0) / d.quality.length : null,
@@ -1364,8 +1626,14 @@ export interface MetricTrend {
   betterWhenUp: boolean;
 }
 
-export const computeSleepTrends = (entries: DiaryEntryLike[]): MetricTrend[] => {
+export const computeSleepTrends = (entries: DiaryEntryLike[], locale: Locale = 'ru'): MetricTrend[] => {
   const metrics = ['Часы', 'Качество', 'Латентность', 'Пробуждений'] as const;
+  const labelsEn: Record<string, string> = {
+    Часы: 'Hours',
+    Качество: 'Quality',
+    Латентность: 'Latency',
+    Пробуждений: 'Awakenings',
+  };
   const today = localIsoDate();
   const thisStart = shiftIsoDate(today, -6);
   const lastStart = shiftIsoDate(today, -13);
@@ -1387,7 +1655,13 @@ export const computeSleepTrends = (entries: DiaryEntryLike[]): MetricTrend[] => 
     const lastWeek = avg(lastVals);
     const delta = thisWeek !== null && lastWeek !== null ? thisWeek - lastWeek : null;
     const betterWhenUp = label === 'Часы' || label === 'Качество';
-    return { label, thisWeek, lastWeek, delta, betterWhenUp };
+    return {
+      label: locale === 'en' ? (labelsEn[label] ?? label) : label,
+      thisWeek,
+      lastWeek,
+      delta,
+      betterWhenUp,
+    };
   });
 };
 

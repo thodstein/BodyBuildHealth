@@ -2,11 +2,14 @@ import React, { useMemo } from 'react';
 import { colors, withAlpha } from '../../ui';
 import { ruCount, RU_ENTRIES } from '../../../../../engines/ru-plural';
 import { localIsoDate } from '../../../../../core/local-date';
-import { weightRateToDisplay, weightToDisplay, weightUnitLabel, type ProfileUnits } from '../../diary-units';
+import { weightRateToDisplay, weightToDisplay, type ProfileUnits } from '../../diary-units';
+import { pick, type Locale } from '../../profile-i18n';
+import { weightDisplayUnit, weightDiaryDate, weightDiaryShortDate } from './weight-i18n';
 
 interface PhaseInsightsProps {
   rows: { date: string; weight: number; bodyFat?: number; muscleMass?: number }[];
   units?: ProfileUnits;
+  locale?: Locale;
 }
 
 interface PhaseBlock {
@@ -81,6 +84,21 @@ const phaseLabels: Record<string, string> = {
   training: 'Тренинг',
 };
 
+const phaseLabelsEn: Record<string, string> = {
+  bulking: 'Bulk',
+  cutting: 'Cut',
+  recomp: 'Recomposition',
+  maintenance: 'Maintenance',
+  strength: 'Strength',
+  endurance: 'Endurance',
+  mass: 'Mass',
+  strength_mass: 'Strength+Mass',
+  on_course: 'On cycle',
+  pct: 'PCT',
+  cruise: 'Cruise',
+  training: 'Training',
+};
+
 const readPharmaSubstances = (): string[] => {
   try {
     const raw = localStorage.getItem(UNIFIED_KEY) || localStorage.getItem(PHARMA_KEY);
@@ -133,8 +151,9 @@ const getCourseWeek = (date: string, courseStart: string): number => {
   return Math.floor(days / 7) + 1;
 };
 
-export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows, units = 'metric' }) => {
-  const wUnit = weightUnitLabel(units);
+export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows, units = 'metric', locale = 'ru' }) => {
+  const wUnit = weightDisplayUnit(units, locale);
+  const rateUnit = pick(locale, 'нед', 'wk');
   const phases = useMemo<PhaseBlock[]>(() => {
     if (rows.length < 2) return [];
     const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date));
@@ -264,9 +283,13 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows, units = 'met
   if (rows.length < 2) {
     return (
       <section style={{ padding: 12, background: '#18181b', borderRadius: 10, marginBottom: 12 }}>
-        <b>Фазы курса</b>
+        <b>{pick(locale, 'Фазы курса', 'Cycle phases')}</b>
         <small style={{ display: 'block', marginTop: 6, color: '#ffffff' }}>
-          Добавьте минимум 2 записи веса — анализ фаз курса появится автоматически.
+          {pick(
+            locale,
+            'Добавьте минимум 2 записи веса — анализ фаз курса появится автоматически.',
+            'Add at least 2 weight entries — cycle phase analysis appears automatically.',
+          )}
         </small>
       </section>
     );
@@ -274,7 +297,7 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows, units = 'met
 
   return (
     <section style={{ padding: 12, background: '#18181b', borderRadius: 10, marginBottom: 12 }}>
-      <b>📋 По фазам</b>
+      <b>📋 {pick(locale, 'По фазам', 'By phase')}</b>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
         {phases.map((p, i) => {
           const first = p.entries[0];
@@ -286,7 +309,7 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows, units = 'met
             first.muscleMass !== undefined && last.muscleMass !== undefined ? last.muscleMass - first.muscleMass : null;
           const days = Math.max(1, Math.round((Date.parse(p.end) - Date.parse(p.start)) / 86400000));
           const weeklyW = (deltaW / days) * 7;
-          const label = phaseLabels[p.label] || p.label;
+          const label = pick(locale, phaseLabels[p.label] || p.label, phaseLabelsEn[p.label] || p.label);
           return (
             <div
               key={`${p.label}-${i}`}
@@ -309,7 +332,14 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows, units = 'met
               >
                 <b style={{ color: '#fff', fontSize: 13.5 }}>{label}</b>
                 <small style={{ color: 'rgba(255,255,255,0.55)', fontSize: 11, fontVariantNumeric: 'tabular-nums' }}>
-                  {p.start} → {p.end} ({days}д, {ruCount(p.entries.length, RU_ENTRIES)})
+                  {weightDiaryDate(p.start, locale)} → {weightDiaryDate(p.end, locale)} ({days}
+                  {pick(locale, 'д', 'd')},{' '}
+                  {pick(
+                    locale,
+                    ruCount(p.entries.length, RU_ENTRIES),
+                    `${p.entries.length} ${p.entries.length === 1 ? 'entry' : 'entries'}`,
+                  )}
+                  )
                 </small>
               </div>
               <div
@@ -322,24 +352,24 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows, units = 'met
                 }}
               >
                 <span>
-                  Вес: {deltaW > 0 ? '+' : ''}
+                  {pick(locale, 'Вес', 'Weight')}: {deltaW > 0 ? '+' : ''}
                   {weightToDisplay(deltaW, units).toFixed(1)} {wUnit}
                 </span>
                 {deltaBF !== null && (
                   <span>
-                    Жир: {deltaBF > 0 ? '+' : ''}
+                    {pick(locale, 'Жир', 'Fat')}: {deltaBF > 0 ? '+' : ''}
                     {deltaBF.toFixed(1)}%
                   </span>
                 )}
                 {deltaMuscle !== null && (
                   <span>
-                    Мышцы: {deltaMuscle > 0 ? '+' : ''}
+                    {pick(locale, 'Мышцы', 'Muscle')}: {deltaMuscle > 0 ? '+' : ''}
                     {weightToDisplay(deltaMuscle, units).toFixed(1)} {wUnit}
                   </span>
                 )}
                 <span style={{ color: colors.textMuted }}>
                   {weeklyW > 0 ? '+' : ''}
-                  {weightRateToDisplay(weeklyW, units).toFixed(2)} {wUnit}/нед
+                  {weightRateToDisplay(weeklyW, units).toFixed(2)} {wUnit}/{rateUnit}
                 </span>
               </div>
               {p.weeks.length > 1 && (
@@ -394,10 +424,10 @@ export const PhaseInsights: React.FC<PhaseInsightsProps> = ({ rows, units = 'met
                           flexDirection: 'column',
                           gap: 3,
                         }}
-                        title={`${w.weekStart}: ${weightToDisplay(w.meanWeight, units).toFixed(1)} ${wUnit}${w.activeSubstances?.length ? ' · ' + w.activeSubstances.join(', ') : ''}`}
+                        title={`${weightDiaryDate(w.weekStart, locale)}: ${weightToDisplay(w.meanWeight, units).toFixed(1)} ${wUnit}${w.activeSubstances?.length ? ' · ' + w.activeSubstances.join(', ') : ''}`}
                       >
                         <span>
-                          {w.weekStart.slice(5)}: {w.deltaWeight > 0 ? '+' : ''}
+                          {weightDiaryShortDate(w.weekStart, locale)}: {w.deltaWeight > 0 ? '+' : ''}
                           {weightToDisplay(w.deltaWeight, units).toFixed(1)}
                           {wUnit}
                         </span>

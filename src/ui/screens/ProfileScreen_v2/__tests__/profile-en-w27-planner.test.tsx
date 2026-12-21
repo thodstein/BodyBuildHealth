@@ -22,7 +22,18 @@ vi.mock('../../../../core/apk-share', () => ({
     shareMock.calls.push({ name, text, mime: mime ?? '' });
     return shareMock.outcome;
   }),
-  shareOutcomeLabel: (o: string) => (o === 'failed' ? '⚠ Не удалось' : '💾 Сохранено'),
+  shareOutcomeLabel: (o: string, locale?: string) =>
+    locale === 'en'
+      ? o === 'failed'
+        ? '⚠ Failed'
+        : o === 'shared'
+          ? '📤 Shared'
+          : o === 'copied'
+            ? '📋 Copied'
+            : '💾 Saved'
+      : o === 'failed'
+        ? '⚠ Не удалось'
+        : '💾 Сохранено',
   copyOrShareText: vi.fn(async () => 'copied'),
 }));
 

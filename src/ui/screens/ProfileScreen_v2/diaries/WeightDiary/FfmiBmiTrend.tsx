@@ -1,12 +1,24 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { colors } from '../../ui';
+import { pick, type Locale } from '../../profile-i18n';
 import { calcFFMI, calcBMI, ffmiLabel } from '../../../../../engines/body-composition.engine';
+import { weightDiaryDate } from './weight-i18n';
 
 interface FfmiBmiTrendProps {
   rows: { date: string; weight: number; bodyFat?: number }[];
   heightCm?: number;
   sex?: 'male' | 'female';
+  locale?: Locale;
 }
+
+const FFMI_LABELS_EN: Record<string, string> = {
+  'Ниже среднего': 'Below average',
+  Среднее: 'Average',
+  'Выше среднего': 'Above average',
+  Отличное: 'Excellent',
+  'Элитное (вероятно фарма)': 'Elite (likely enhanced)',
+  'За пределами естественного': 'Beyond natural',
+};
 
 interface DataPoint {
   date: string;
@@ -51,7 +63,7 @@ export function trendPlotY(value: number, min: number, max: number, height = 120
   return height - pad - ((clamped - min) / (max - min)) * (height - pad * 2);
 }
 
-export const FfmiBmiTrend: React.FC<FfmiBmiTrendProps> = ({ rows, heightCm, sex }) => {
+export const FfmiBmiTrend: React.FC<FfmiBmiTrendProps> = ({ rows, heightCm, sex, locale = 'ru' }) => {
   const data = useMemo<DataPoint[]>(() => {
     if (!heightCm || rows.length === 0) return [];
     const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date));
@@ -130,7 +142,9 @@ export const FfmiBmiTrend: React.FC<FfmiBmiTrendProps> = ({ rows, heightCm, sex 
           >
             {latest.ffmi.toFixed(1)}
           </div>
-          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>{ffmiLabel(latest.ffmi)}</div>
+          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
+            {pick(locale, ffmiLabel(latest.ffmi), FFMI_LABELS_EN[ffmiLabel(latest.ffmi)] || ffmiLabel(latest.ffmi))}
+          </div>
         </div>
         <div
           style={{
@@ -156,11 +170,23 @@ export const FfmiBmiTrend: React.FC<FfmiBmiTrendProps> = ({ rows, heightCm, sex 
             {latest.bmi.toFixed(1)}
           </div>
           <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
-            {latest.bmi < 18.5 ? 'Дефицит' : latest.bmi < 25 ? 'Норма' : latest.bmi < 30 ? 'Избыток' : 'Ожирение'}
+            {latest.bmi < 18.5
+              ? pick(locale, 'Дефицит', 'Underweight')
+              : latest.bmi < 25
+                ? pick(locale, 'Норма', 'Normal')
+                : latest.bmi < 30
+                  ? pick(locale, 'Избыток', 'Overweight')
+                  : pick(locale, 'Ожирение', 'Obesity')}
           </div>
         </div>
         <div style={{ flex: 1, minWidth: 200 }}>
-          <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="FFMI и BMI тренд">
+          <svg
+            ref={svgRef}
+            viewBox={`0 0 ${W} ${H}`}
+            width="100%"
+            role="img"
+            aria-label={pick(locale, 'FFMI и BMI тренд', 'FFMI and BMI trend')}
+          >
             <defs>
               <linearGradient id="ffmiGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={ffmiColor} stopOpacity="0.3" />
@@ -253,10 +279,10 @@ export const FfmiBmiTrend: React.FC<FfmiBmiTrendProps> = ({ rows, heightCm, sex 
               />
             ))}
             <text x={W / 2} y={H - 4} textAnchor="middle" fill="#ffffff" fontSize="10">
-              {data[0]?.date}
+              {data[0] ? weightDiaryDate(data[0].date, locale) : ''}
             </text>
             <text x={W - PAD} y={H - 4} textAnchor="end" fill="#ffffff" fontSize="10">
-              {data.at(-1)?.date}
+              {data.at(-1) ? weightDiaryDate(data.at(-1)!.date, locale) : ''}
             </text>
             {tooltip && (
               <>
@@ -270,7 +296,7 @@ export const FfmiBmiTrend: React.FC<FfmiBmiTrendProps> = ({ rows, heightCm, sex 
                   stroke="#3f3f46"
                 />
                 <text x={Math.min(tooltip.x + 12, W - 136)} y={Math.max(tooltip.y - 32, 18)} fill="#fff" fontSize="10">
-                  {tooltip.date}
+                  {weightDiaryDate(tooltip.date, locale)}
                 </text>
                 <text
                   x={Math.min(tooltip.x + 12, W - 136)}

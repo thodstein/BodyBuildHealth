@@ -97,7 +97,11 @@ export async function copyOrShareText(text: string, shareTitle = 'Health Engine'
  * Сохранить текстовый файл (CSV/JSON/TXT):
  * native — Documents + Share-диалог, web — классический <a download>.
  */
-export async function saveTextFileApk(filename: string, text: string, mime = 'text/plain;charset=utf-8'): Promise<ApkShareOutcome> {
+export async function saveTextFileApk(
+  filename: string,
+  text: string,
+  mime = 'text/plain;charset=utf-8',
+): Promise<ApkShareOutcome> {
   const omitBom = /\.(ics|json)$/i.test(filename) || /text\/calendar|application\/json/i.test(mime);
   const payload = omitBom ? text.replace(/^\uFEFF/, '') : '\uFEFF' + text.replace(/^\uFEFF/, '');
   if (isNativeApp()) {
@@ -233,7 +237,14 @@ export async function saveBlobApk(filename: string, blob: Blob): Promise<ApkShar
 }
 
 /** Маленький тост-статус для кнопок выдачи (без зависимости от UI-кита). */
-export function shareOutcomeLabel(o: ApkShareOutcome): string {  if (o === 'shared') return '📤 Отправлено';
+export function shareOutcomeLabel(o: ApkShareOutcome, locale: 'ru' | 'en' = 'ru'): string {
+  if (locale === 'en') {
+    if (o === 'shared') return '📤 Shared';
+    if (o === 'saved') return '💾 Saved';
+    if (o === 'copied') return '📋 Copied';
+    return '⚠ Failed';
+  }
+  if (o === 'shared') return '📤 Отправлено';
   if (o === 'saved') return '💾 Сохранено';
   if (o === 'copied') return '📋 Скопировано';
   return '⚠ Не удалось';

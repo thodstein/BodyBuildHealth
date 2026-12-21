@@ -7,6 +7,7 @@ import React, { useMemo, useState } from 'react';
 import { colors, BoolChip } from './ui';
 import { NativeIcon } from '../../native/NativeIcons';
 import { todayIso } from './diary-helpers';
+import { pick, useLocale, formatProfileDate } from './profile-i18n';
 import {
   DiaryModalShell,
   SectionCard,
@@ -28,6 +29,7 @@ import {
 
 const SLEEP_QUALITY_EMOJI = ['😖', '😞', '😐', '🙂', '😴'];
 const SLEEP_QUALITY_LABEL = ['Плохо', 'Тяжело', 'Средне', 'Хорошо', 'Отлично'];
+const SLEEP_QUALITY_LABEL_EN = ['Poor', 'Restless', 'Average', 'Good', 'Great'];
 
 type SleepRec = {
   date?: string;
@@ -62,6 +64,8 @@ export const AddSleepModal: React.FC<{
   onClose: () => void;
   onSave: (e: any) => DiarySaveResult;
 }> = ({ open, onClose, onSave }) => {
+  const locale = useLocale();
+  const qualityLabels = pick(locale, SLEEP_QUALITY_LABEL, SLEEP_QUALITY_LABEL_EN);
   const initial = (): SleepDraft => {
     const last = lastEntryOf(readDiaryEntries<SleepRec>('he_sleep_diary'));
     return {
@@ -152,10 +156,14 @@ export const AddSleepModal: React.FC<{
     <DiaryModalShell
       open={open}
       onClose={onClose}
-      title="Запись сна"
+      title={pick(locale, 'Запись сна', 'Sleep entry')}
       icon={<NativeIcon name="moon" size={28} />}
       color="#a78bfa"
-      subtitle="Продолжительность, качество и режим за ночь"
+      subtitle={pick(
+        locale,
+        'Продолжительность, качество и режим за ночь',
+        'Duration, quality and schedule for the night',
+      )}
       onSubmit={save}
       spark={{ data: spark, color: '#a78bfa' }}
       stale={lastRec ? { days: daysSince(lastRec.date) ?? 0 } : null}
@@ -171,25 +179,55 @@ export const AddSleepModal: React.FC<{
     >
       <div style={{ display: 'flex', gap: 6, marginBottom: 12, alignItems: 'stretch' }}>
         <div style={{ flex: 1 }}>
-          <TextField label="Дата" value={draft.date} onChange={(v) => set('date', v)} type="date" />
+          <TextField
+            label={pick(locale, 'Дата', 'Date')}
+            value={draft.date}
+            onChange={(v) => set('date', v)}
+            type="date"
+          />
         </div>
         <TodayChip date={draft.date} onToday={() => set('date', todayIso())} />
       </div>
 
-      {hoursInvalid && <FormBanner tone="error">Часы сна: число от 0 до 24</FormBanner>}
-      {!hoursInvalid && qualityInvalid && <FormBanner tone="error">Качество: оценка от 1 до 5</FormBanner>}
+      {hoursInvalid && (
+        <FormBanner tone="error">
+          {pick(locale, 'Часы сна: число от 0 до 24', 'Sleep hours: a number from 0 to 24')}
+        </FormBanner>
+      )}
+      {!hoursInvalid && qualityInvalid && (
+        <FormBanner tone="error">
+          {pick(locale, 'Качество: оценка от 1 до 5', 'Quality: rating from 1 to 5')}
+        </FormBanner>
+      )}
       {coherenceWarn && (
         <FormBanner tone="warning">
-          8+ часов сна с качеством «{SLEEP_QUALITY_LABEL[q - 1]}» — проверьте ввод (или зафиксируйте как есть)
+          {pick(
+            locale,
+            `8+ часов сна с качеством «${qualityLabels[q - 1]}» — проверьте ввод (или зафиксируйте как есть)`,
+            `8+ hours of sleep with quality “${qualityLabels[q - 1]}” — check your input (or keep it as is)`,
+          )}
         </FormBanner>
       )}
       {existing && (
         <FormBanner tone="warning">
-          Запись за {existing.date} уже есть: {typeof existing.hours === 'number' ? `${existing.hours} ч` : 'данные'}
+          {pick(locale, 'Запись за', 'Entry for')}{' '}
+          {pick(
+            locale,
+            existing.date ?? '',
+            formatProfileDate(String(existing.date ?? ''), locale) || (existing.date ?? ''),
+          )}{' '}
+          {pick(locale, 'уже есть:', 'already exists:')}{' '}
+          {typeof existing.hours === 'number'
+            ? pick(locale, `${existing.hours} ч`, `${existing.hours} h`)
+            : pick(locale, 'данные', 'data')}
           {typeof existing.quality === 'number'
-            ? ` · качество ${SLEEP_QUALITY_LABEL[existing.quality - 1] || '—'}`
+            ? pick(
+                locale,
+                ` · качество ${qualityLabels[existing.quality - 1] || '—'}`,
+                ` · quality ${qualityLabels[existing.quality - 1] || '—'}`,
+              )
             : ''}{' '}
-          — при сохранении будет заменена
+          {pick(locale, '— при сохранении будет заменена', '— it will be replaced on save')}
         </FormBanner>
       )}
 
@@ -222,7 +260,7 @@ export const AddSleepModal: React.FC<{
           <span style={{ display: 'inline-flex', verticalAlign: '-2px', marginRight: 4 }}>
             <NativeIcon name="flask" size={13} />
           </span>
-          Факторы {factorsOpen ? '▾' : '▸'}
+          {pick(locale, 'Факторы', 'Factors')} {factorsOpen ? '▾' : '▸'}
         </button>
         {factorCount > 0 && !factorsOpen && (
           <span
@@ -236,7 +274,7 @@ export const AddSleepModal: React.FC<{
               padding: '4px 10px',
             }}
           >
-            заполнено: {factorCount}
+            {pick(locale, 'заполнено:', 'filled:')} {factorCount}
           </span>
         )}
       </div>
@@ -244,42 +282,46 @@ export const AddSleepModal: React.FC<{
       {factorsOpen && (
         <SectionCard
           icon={<NativeIcon name="flask" size={16} />}
-          title="Факторы"
+          title={pick(locale, 'Факторы', 'Factors')}
           color="#a78bfa"
-          hint="Данные для аналитики: гигиена сна, корреляции с тренировками и добавками"
+          hint={pick(
+            locale,
+            'Данные для аналитики: гигиена сна, корреляции с тренировками и добавками',
+            'Data for analytics: sleep hygiene, correlations with workouts and supplements',
+          )}
         >
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
             <TextField
-              label="Засыпание, мин"
+              label={pick(locale, 'Засыпание, мин', 'Sleep latency, min')}
               value={draft.latency}
               onChange={(v) => set('latency', v)}
               type="number"
               min={0}
               max={300}
               invalid={latencyInvalid}
-              unit="мин"
+              unit={pick(locale, 'мин', 'min')}
             />
             <TextField
-              label="Кофеин до"
+              label={pick(locale, 'Кофеин до', 'Caffeine until')}
               value={draft.caffeineCutoff}
               onChange={(v) => set('caffeineCutoff', v)}
               type="time"
             />
             <TextField
-              label="Экран перед сном, мин"
+              label={pick(locale, 'Экран перед сном, мин', 'Screen before bed, min')}
               value={draft.screenTime}
               onChange={(v) => set('screenTime', v)}
               type="number"
               min={0}
               max={1440}
               invalid={screenInvalid}
-              unit="мин"
+              unit={pick(locale, 'мин', 'min')}
             />
             <div style={{ display: 'flex', alignItems: 'flex-end', minHeight: 40 }}>
               <BoolChip
                 checked={draft.alcohol}
                 onChange={(v) => setDraft((p) => ({ ...p, alcohol: v }))}
-                label="Алкоголь"
+                label={pick(locale, 'Алкоголь', 'Alcohol')}
                 color="#f87171"
               />
             </div>
@@ -295,7 +337,7 @@ export const AddSleepModal: React.FC<{
                 marginBottom: 6,
               }}
             >
-              <span>Стресс за день</span>
+              <span>{pick(locale, 'Стресс за день', 'Stress for the day')}</span>
               <span>{stress >= 1 && stress <= 10 ? `${stress}/10` : '—'}</span>
             </div>
             <ScalePicker
@@ -308,40 +350,68 @@ export const AddSleepModal: React.FC<{
               toneFn={(v) => (v <= 3 ? colors.primary : v <= 6 ? '#f59e0b' : v <= 8 ? '#f97316' : '#ef4444')}
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 5 }}>
-              <span style={{ fontSize: 10.5, color: colors.textSubtle }}>1 — спокойный день</span>
-              <span style={{ fontSize: 10.5, color: colors.textSubtle }}>10 — сильный стресс</span>
+              <span style={{ fontSize: 10.5, color: colors.textSubtle }}>
+                {pick(locale, '1 — спокойный день', '1 — calm day')}
+              </span>
+              <span style={{ fontSize: 10.5, color: colors.textSubtle }}>
+                {pick(locale, '10 — сильный стресс', '10 — high stress')}
+              </span>
             </div>
           </div>
-          {latencyInvalid && <FormBanner tone="error">Засыпание: число минут от 0 до 300</FormBanner>}
-          {!latencyInvalid && screenInvalid && <FormBanner tone="error">Экран: минуты от 0 до 1440</FormBanner>}
+          {latencyInvalid && (
+            <FormBanner tone="error">
+              {pick(locale, 'Засыпание: число минут от 0 до 300', 'Sleep latency: minutes from 0 to 300')}
+            </FormBanner>
+          )}
+          {!latencyInvalid && screenInvalid && (
+            <FormBanner tone="error">
+              {pick(locale, 'Экран: минуты от 0 до 1440', 'Screen: minutes from 0 to 1440')}
+            </FormBanner>
+          )}
           {!latencyInvalid && !screenInvalid && stressInvalid && (
-            <FormBanner tone="error">Стресс: оценка от 1 до 10</FormBanner>
+            <FormBanner tone="error">
+              {pick(locale, 'Стресс: оценка от 1 до 10', 'Stress: rating from 1 to 10')}
+            </FormBanner>
           )}
         </SectionCard>
       )}
 
-      <SectionCard icon={<NativeIcon name="clock" size={16} />} title="Продолжительность" color="#a78bfa">
+      <SectionCard
+        icon={<NativeIcon name="clock" size={16} />}
+        title={pick(locale, 'Продолжительность', 'Duration')}
+        color="#a78bfa"
+      >
         <StepperInput
           value={draft.hours}
           onChange={(v) => set('hours', v)}
           step={0.5}
           min={0}
           max={24}
-          unit="ч"
+          unit={pick(locale, 'ч', 'h')}
           large
           invalid={hoursInvalid}
         />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 8 }}>
-          <TextField label="Лёг спать" value={draft.bedtime} onChange={(v) => set('bedtime', v)} type="time" />
-          <TextField label="Встал" value={draft.wakeTime} onChange={(v) => set('wakeTime', v)} type="time" />
+          <TextField
+            label={pick(locale, 'Лёг спать', 'Bedtime')}
+            value={draft.bedtime}
+            onChange={(v) => set('bedtime', v)}
+            type="time"
+          />
+          <TextField
+            label={pick(locale, 'Встал', 'Wake time')}
+            value={draft.wakeTime}
+            onChange={(v) => set('wakeTime', v)}
+            type="time"
+          />
         </div>
       </SectionCard>
 
       <SectionCard
         icon={<NativeIcon name="moon" size={16} />}
-        title="Качество"
+        title={pick(locale, 'Качество', 'Quality')}
         color="#a78bfa"
-        badge={q >= 1 && q <= 5 ? SLEEP_QUALITY_LABEL[q - 1] : undefined}
+        badge={q >= 1 && q <= 5 ? qualityLabels[q - 1] : undefined}
       >
         <ScalePicker
           value={q >= 1 && q <= 5 ? q : 4}
@@ -352,14 +422,22 @@ export const AddSleepModal: React.FC<{
           toneFn={(v) => (v >= 4 ? colors.primary : v === 3 ? '#f59e0b' : v === 2 ? '#f97316' : '#ef4444')}
         />
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 5 }}>
-          <span style={{ fontSize: 10.5, color: colors.textSubtle }}>1 — не выспался</span>
-          <span style={{ fontSize: 10.5, color: colors.textSubtle }}>5 — полный отдых</span>
+          <span style={{ fontSize: 10.5, color: colors.textSubtle }}>
+            {pick(locale, '1 — не выспался', '1 — not rested')}
+          </span>
+          <span style={{ fontSize: 10.5, color: colors.textSubtle }}>
+            {pick(locale, '5 — полный отдых', '5 — fully rested')}
+          </span>
         </div>
       </SectionCard>
 
-      <SectionCard icon={<NativeIcon name="file" size={16} />} title="Пробуждения и заметки" color="#a78bfa">
+      <SectionCard
+        icon={<NativeIcon name="file" size={16} />}
+        title={pick(locale, 'Пробуждения и заметки', 'Awakenings and notes')}
+        color="#a78bfa"
+      >
         <TextField
-          label="Пробуждений за ночь"
+          label={pick(locale, 'Пробуждений за ночь', 'Awakenings per night')}
           value={draft.awakenings}
           onChange={(v) => set('awakenings', v)}
           type="number"
@@ -368,19 +446,27 @@ export const AddSleepModal: React.FC<{
           step={1}
           invalid={awakeningsInvalid}
         />
-        {awakeningsInvalid && <FormBanner tone="error">Пробуждения: число от 0 до 20</FormBanner>}
+        {awakeningsInvalid && (
+          <FormBanner tone="error">
+            {pick(locale, 'Пробуждения: число от 0 до 20', 'Awakenings: a number from 0 to 20')}
+          </FormBanner>
+        )}
         <textarea
           value={draft.notes}
           onChange={(e) => set('notes', e.target.value)}
           style={{ ...fieldInput, minHeight: 52, resize: 'vertical', marginTop: 10 }}
-          placeholder="Заметка (храп, сновидения, факторы…)"
+          placeholder={pick(locale, 'Заметка (храп, сновидения, факторы…)', 'Note (snoring, dreams, factors…)')}
         />
       </SectionCard>
 
       {lastRec && (
         <div style={{ marginTop: 6 }}>
           <RepeatLastChip
-            label={`Повторить режим прошлой записи (${lastRec.date})`}
+            label={pick(
+              locale,
+              `Повторить режим прошлой записи (${lastRec.date})`,
+              `Repeat last entry's schedule (${formatProfileDate(String(lastRec.date ?? ''), locale) || String(lastRec.date ?? '')})`,
+            )}
             onClick={() =>
               setDraft((p) => ({
                 ...p,

@@ -25,6 +25,7 @@ import { getWeightLog, type WeightEntry } from '../../../engines/profile-store';
 import { toastStore } from '../../../core/toast';
 import { useProfileRefresh } from '../../../core/profile-manager';
 import { colors, withAlpha, BoolChip } from './ui';
+import { pick, useLocale, type Locale } from './profile-i18n';
 import { computeStreak } from './diary-helpers';
 import {
   formatWeight,
@@ -79,6 +80,76 @@ const EMPTY_FORM: FormState = {
 
 const ENERGY_WORDS = ['', 'на нуле', 'ниже среднего', 'средне', 'хорошо', 'отлично'];
 const STRESS_WORDS = ['', 'спокойно', 'низкий', 'средне', 'высокий', 'очень высокий'];
+const ENERGY_WORDS_EN = ['', 'empty', 'below average', 'average', 'good', 'great'];
+const STRESS_WORDS_EN = ['', 'calm', 'low', 'moderate', 'high', 'very high'];
+
+/** EN-словарь видимых строк TodayCheckinCard (RU — дефолт, ключ = точная RU-строка). */
+const TODAY_EN: Record<string, string> = {
+  'Чек-ин дня': 'Daily check-in',
+  Сегодня: 'Today',
+  'Быстрый ввод': 'Quick entry',
+  'Серия и статистика': 'Streak & stats',
+  'Средние за 7 записей': '7-entry averages',
+  'Тренд веса (7)': 'Weight trend (7)',
+  Достижения: 'Achievements',
+  Сон: 'Sleep',
+  Вес: 'Weight',
+  Вода: 'Water',
+  Шаги: 'Steps',
+  Энергия: 'Energy',
+  Стресс: 'Stress',
+  ч: 'h',
+  л: 'L',
+  мс: 'ms',
+  шаг: 'steps',
+  'Пока нет данных за сегодня': 'No data for today yet',
+  Сохранено: 'Saved',
+  'Из дневников': 'From diaries',
+  Серия: 'Streak',
+  'Рекорд серии': 'Best streak',
+  'Дней чек-ина': 'Check-in days',
+  'Лучший сон': 'Best sleep',
+  'Мин. вес': 'Lowest weight',
+  'Синхронизировать с дневниками': 'Sync with diaries',
+  '✓ Записать чек-ин': '✓ Save check-in',
+  '↔ Подтянуть историю из дневников': '↔ Pull history from diaries',
+  'Вес, сон и пульс из дневников подтягиваются в метрики дня':
+    'Weight, sleep and pulse from diaries are pulled into daily metrics',
+  'Вес и сон синхронизируются с дневниками профиля; вода, шаги, энергия и стресс сохраняются только в метриках дня.':
+    'Weight and sleep sync with profile diaries; water, steps, energy and stress are stored only in daily metrics.',
+  'Чек-ин сохранится только в метриках дня (без записи в дневники).':
+    'Check-in will be saved only in daily metrics (not written to diaries).',
+  'Цель по весу не задана — укажите её в разделе «Цели» или в дневнике веса.':
+    'No weight goal set — add it in the “Goals” section or in the weight diary.',
+  '🎯 Цель достигнута': '🎯 Goal reached',
+  'Достижения чек-ина': 'Check-in achievements',
+  'Первый чек-ин': 'First check-in',
+  'Запишите первый день чек-ина': 'Log your first check-in day',
+  '7 дней подряд': '7-day streak',
+  'Серия чек-инов 7 дней': '7 days of check-ins in a row',
+  '30 дней подряд': '30-day streak',
+  'Серия чек-инов 30 дней': '30 days of check-ins in a row',
+  'Половина пути': 'Halfway there',
+  'Прогресс к цели по весу ≥ 50%': 'Weight goal progress ≥ 50%',
+  'Сон: укажите не больше 24 часов': 'Sleep: enter no more than 24 hours',
+  'Вода: укажите не больше 10 000 мл': 'Water: enter no more than 10,000 ml',
+  'Шаги: укажите не больше 200 000': 'Steps: enter no more than 200,000',
+  'Заполните хотя бы одно поле чек-ина': 'Fill in at least one check-in field',
+  'Не удалось сохранить чек-ин': 'Could not save the check-in',
+  '✅ Чек-ин сохранён': '✅ Check-in saved',
+  кг: 'kg',
+  'Не удалось синхронизировать историю из дневников': 'Could not sync history from diaries',
+  'недостаточно места на устройстве': 'not enough storage on device',
+  '↔ Новых дней в дневниках нет': '↔ No new days in diaries',
+  'Не удалось сохранить чек-ин: недостаточно места на устройстве':
+    'Could not save check-in: not enough storage on device',
+  'Не удалось сохранить чек-ин: недостаточно места на устройстве; откат не удался':
+    'Could not save check-in: not enough storage on device; rollback failed',
+  'Не удалось записать чек-ин в дневники: недостаточно места на устройстве':
+    'Could not write check-in to diaries: not enough storage on device',
+  'Не удалось записать чек-ин в дневники: недостаточно места на устройстве; откат не удался':
+    'Could not write check-in to diaries: not enough storage on device; rollback failed',
+};
 
 const QUICK_FIELD_KEYS = [
   'sleepHours',
@@ -158,17 +229,25 @@ function parseForm(f: FormState): ParsedForm {
   };
 }
 
-function validateForm(p: ParsedForm, units: ProfileUnits): string | null {
-  if (p.sleepHours > 0 && p.sleepHours > 24) return 'Сон: укажите не больше 24 часов';
+function validateForm(p: ParsedForm, units: ProfileUnits, locale: Locale = 'ru'): string | null {
+  if (p.sleepHours > 0 && p.sleepHours > 24)
+    return pick(locale, 'Сон: укажите не больше 24 часов', 'Sleep: enter no more than 24 hours');
   if (p.weight > 0) {
     const minDisplay = weightToDisplay(20, units);
     const maxDisplay = weightToDisplay(400, units);
     if (p.weight < minDisplay || p.weight > maxDisplay) {
-      return `Вес: укажите от ${minDisplay} до ${maxDisplay} ${weightUnitLabel(units)}`;
+      const unit = locale === 'en' && weightUnitLabel(units) === 'кг' ? 'kg' : weightUnitLabel(units);
+      return pick(
+        locale,
+        `Вес: укажите от ${minDisplay} до ${maxDisplay} ${weightUnitLabel(units)}`,
+        `Weight: enter ${minDisplay} to ${maxDisplay} ${unit}`,
+      );
     }
   }
-  if (p.waterMl > 0 && p.waterMl > 10000) return 'Вода: укажите не больше 10 000 мл';
-  if (p.steps > 0 && p.steps > 200000) return 'Шаги: укажите не больше 200 000';
+  if (p.waterMl > 0 && p.waterMl > 10000)
+    return pick(locale, 'Вода: укажите не больше 10 000 мл', 'Water: enter no more than 10,000 ml');
+  if (p.steps > 0 && p.steps > 200000)
+    return pick(locale, 'Шаги: укажите не больше 200 000', 'Steps: enter no more than 200,000');
   return null;
 }
 
@@ -273,6 +352,7 @@ const StepperField: React.FC<{
   inputAria: string;
   placeholder?: string;
 }> = ({ label, unit, value, onChange, step, min, max, integer, inputAria, placeholder = '—' }) => {
+  const locale = useLocale();
   const inputId = React.useId();
   const adjust = (dir: 1 | -1) => {
     const cur = parseInput(value);
@@ -325,7 +405,12 @@ const StepperField: React.FC<{
         <span style={{ fontSize: 10.5, color: colors.textSubtle }}>{unit}</span>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <button type="button" aria-label={`Уменьшить: ${label}`} onClick={() => adjust(-1)} style={btnStyle}>
+        <button
+          type="button"
+          aria-label={pick(locale, `Уменьшить: ${label}`, `Decrease: ${label}`)}
+          onClick={() => adjust(-1)}
+          style={btnStyle}
+        >
           −
         </button>
         <input
@@ -358,7 +443,12 @@ const StepperField: React.FC<{
             padding: '8px 6px',
           }}
         />
-        <button type="button" aria-label={`Увеличить: ${label}`} onClick={() => adjust(1)} style={btnStyle}>
+        <button
+          type="button"
+          aria-label={pick(locale, `Увеличить: ${label}`, `Increase: ${label}`)}
+          onClick={() => adjust(1)}
+          style={btnStyle}
+        >
           +
         </button>
       </div>
@@ -375,6 +465,7 @@ const ScaleRow: React.FC<{
   words: string[];
   ariaPrefix: string;
 }> = ({ label, value, onChange, words, ariaPrefix }) => {
+  const locale = useLocale();
   return (
     <div>
       <div
@@ -392,7 +483,7 @@ const ScaleRow: React.FC<{
           {label}
         </span>
         <span style={{ fontSize: 11, color: value > 0 ? colors.text : colors.textSubtle }}>
-          {value > 0 ? `${value}/5 · ${words[value] || ''}` : 'нет данных'}
+          {value > 0 ? `${value}/5 · ${words[value] || ''}` : pick(locale, 'нет данных', 'no data')}
         </span>
       </div>
       <div role="group" aria-label={`${label} (1–5)`} style={{ display: 'flex', gap: 6 }}>
@@ -402,7 +493,7 @@ const ScaleRow: React.FC<{
             <button
               key={n}
               type="button"
-              aria-label={`${ariaPrefix} ${n} из 5`}
+              aria-label={pick(locale, `${ariaPrefix} ${n} из 5`, `${ariaPrefix} ${n} of 5`)}
               aria-pressed={active}
               onClick={() => onChange(active ? 0 : n)}
               style={{
@@ -454,7 +545,15 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
   onDataChanged,
 }) => {
   useProfileRefresh();
+  const locale = useLocale();
   const units = getProfileUnits();
+  const L = (ru: string, en?: string): string => pick(locale, ru, en ?? TODAY_EN[ru] ?? ru);
+  const weightUnit = L(weightUnitLabel(units));
+  const formatWeightL = (kg: number): string => {
+    const raw = formatWeight(kg, units);
+    return locale === 'en' ? raw.replace(/кг$/, 'kg') : raw;
+  };
+  const dayWord = (n: number): string => pick(locale, 'дн.', n === 1 ? 'day' : 'days');
   const prevUnitsRef = useRef<ProfileUnits>(units);
   const [open, setOpen] = useState(true);
   const [form, setForm] = useState<FormState>(() => metricToForm(readFreshTodayMetric(), units));
@@ -525,7 +624,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
     // иначе правка одной воды перезаписала бы более свежий сон/вес.
     const effectiveForm = mergeFormFields(form, metricToForm(todayExisting, units), dirty);
     const parsed = parseForm(effectiveForm);
-    const validationError = validateForm(parsed, units);
+    const validationError = validateForm(parsed, units, locale);
     if (validationError) {
       setFormError(validationError);
       toastStore.error(`⚠ ${validationError}`);
@@ -546,7 +645,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
       todayExisting.hrvMs > 0 ||
       !!todayExisting.notes;
     if (!wouldHaveData) {
-      const msg = 'Заполните хотя бы одно поле чек-ина';
+      const msg = L('Заполните хотя бы одно поле чек-ина');
       setFormError(msg);
       toastStore.error(`⚠ ${msg}`);
       return;
@@ -571,7 +670,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
       },
     });
     if (!result.ok) {
-      const msg = result.error || 'Не удалось сохранить чек-ин';
+      const msg = result.error ? L(result.error) : L('Не удалось сохранить чек-ин');
       setFormError(msg);
       toastStore.error(`⚠ ${msg}`);
       return;
@@ -579,29 +678,42 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
     dirtyRef.current.clear();
     setForm(metricToForm(result.metric, units));
     const synced: string[] = [];
-    if (result.pushed.weight) synced.push('вес');
-    if (result.pushed.sleep) synced.push('сон');
+    if (result.pushed.weight) synced.push(L('вес', 'weight'));
+    if (result.pushed.sleep) synced.push(L('сон', 'sleep'));
     if (synced.length > 0) onDataChanged?.();
     setTick((t) => t + 1);
     toastStore.success(
-      synced.length > 0 ? `✅ Чек-ин сохранён · в дневники записано: ${synced.join(', ')}` : '✅ Чек-ин сохранён',
+      synced.length > 0
+        ? pick(
+            locale,
+            `✅ Чек-ин сохранён · в дневники записано: ${synced.join(', ')}`,
+            `✅ Check-in saved · written to diaries: ${synced.join(', ')}`,
+          )
+        : L('✅ Чек-ин сохранён'),
     );
   };
 
   const handleHistorySync = () => {
     const res = syncHistoryFromProfileDiariesChecked();
     if (!res.ok) {
-      const msg = 'Не удалось синхронизировать историю из дневников';
+      const msg = L('Не удалось синхронизировать историю из дневников');
       setFormError(msg);
-      toastStore.error(`⚠ ${msg}: недостаточно места на устройстве`);
+      toastStore.error(`⚠ ${msg}: ${L('недостаточно места на устройстве')}`);
       return;
     }
     setFormError(null);
     reloadFormFromDiaries();
     setTick((t) => t + 1);
     onDataChanged?.();
-    if (res.created > 0) toastStore.success(`↔ История из дневников: добавлено ${res.created} дн.`);
-    else toastStore.info('↔ Новых дней в дневниках нет');
+    if (res.created > 0)
+      toastStore.success(
+        pick(
+          locale,
+          `↔ История из дневников: добавлено ${res.created} дн.`,
+          `↔ History from diaries: added ${res.created} ${res.created === 1 ? 'day' : 'days'}`,
+        ),
+      );
+    else toastStore.info(L('↔ Новых дней в дневниках нет'));
   };
 
   /* ── Данные для отображения (читаются честно из storage/пропсов) ── */
@@ -630,7 +742,15 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
   const trend = computeWeightTrend(weightSeries, 7);
   const trendRateDisplay = weightRateToDisplay(trend, units);
   const trendText = hasTrendData
-    ? `${trend > 0 ? '+' : ''}${trendRateDisplay.toFixed(2)} ${weightUnitLabel(units)}/нед${Math.abs(trend) <= 0.05 ? ' · стабильно' : ''}`
+    ? pick(
+        locale,
+        `${trend > 0 ? '+' : ''}${trendRateDisplay.toFixed(2)} ${weightUnitLabel(units)}/нед${
+          Math.abs(trend) <= 0.05 ? ' · стабильно' : ''
+        }`,
+        `${trend > 0 ? '+' : ''}${trendRateDisplay.toFixed(2)} ${weightUnit}/wk${
+          Math.abs(trend) <= 0.05 ? ' · stable' : ''
+        }`,
+      )
     : '—';
 
   const weightGoal = readStoredWeightGoal(goals?.weightKg);
@@ -658,53 +778,57 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
   const todaySaved = metrics.some((m) => m.date === today.date);
   const statusLabel =
     todayFilled === 0 && !todaySaved
-      ? 'Пока нет данных за сегодня'
-      : `${todaySaved ? 'Сохранено' : 'Из дневников'} · заполнено ${todayFilled} из 6`;
+      ? L('Пока нет данных за сегодня')
+      : pick(
+          locale,
+          `${todaySaved ? 'Сохранено' : 'Из дневников'} · заполнено ${todayFilled} из 6`,
+          `${todaySaved ? 'Saved' : 'From diaries'} · ${todayFilled} of 6 filled`,
+        );
 
   const todayItems: { label: string; value: string }[] = [
-    { label: 'Сон', value: today.sleepHours > 0 ? `${fmtNum(today.sleepHours)} ч` : '—' },
-    { label: 'Вес', value: today.weightKg > 0 ? formatWeight(today.weightKg, units) : '—' },
-    { label: 'Вода', value: today.waterLiters > 0 ? `${fmtNum(today.waterLiters, 2)} л` : '—' },
-    { label: 'Шаги', value: today.steps > 0 ? fmtNum(today.steps, 0) : '—' },
-    { label: 'Энергия', value: today.subjectiveEnergy > 0 ? `${Math.round(today.subjectiveEnergy)}/5` : '—' },
-    { label: 'Стресс', value: today.subjectiveStress > 0 ? `${Math.round(today.subjectiveStress)}/5` : '—' },
+    { label: L('Сон'), value: today.sleepHours > 0 ? `${fmtNum(today.sleepHours)} ${L('ч')}` : '—' },
+    { label: L('Вес'), value: today.weightKg > 0 ? formatWeightL(today.weightKg) : '—' },
+    { label: L('Вода'), value: today.waterLiters > 0 ? `${fmtNum(today.waterLiters, 2)} ${L('л')}` : '—' },
+    { label: L('Шаги'), value: today.steps > 0 ? fmtNum(today.steps, 0) : '—' },
+    { label: L('Энергия'), value: today.subjectiveEnergy > 0 ? `${Math.round(today.subjectiveEnergy)}/5` : '—' },
+    { label: L('Стресс'), value: today.subjectiveStress > 0 ? `${Math.round(today.subjectiveStress)}/5` : '—' },
   ];
 
   const rollingItems: { label: string; value: string }[] = [
-    { label: 'Сон', value: rolling.sleep > 0 ? `${fmtNum(rolling.sleep)} ч` : '—' },
-    { label: 'Вес', value: rolling.weight > 0 ? formatWeight(rolling.weight, units) : '—' },
-    { label: 'Вода', value: rolling.water > 0 ? `${fmtNum(rolling.water, 2)} л` : '—' },
-    { label: 'HRV', value: rolling.hrv > 0 ? `${fmtNum(rolling.hrv, 0)} мс` : '—' },
+    { label: L('Сон'), value: rolling.sleep > 0 ? `${fmtNum(rolling.sleep)} ${L('ч')}` : '—' },
+    { label: L('Вес'), value: rolling.weight > 0 ? formatWeightL(rolling.weight) : '—' },
+    { label: L('Вода'), value: rolling.water > 0 ? `${fmtNum(rolling.water, 2)} ${L('л')}` : '—' },
+    { label: 'HRV', value: rolling.hrv > 0 ? `${fmtNum(rolling.hrv, 0)} ${L('мс')}` : '—' },
   ];
 
   const achievements: { id: string; icon: string; title: string; unlocked: boolean; hint: string }[] = [
     {
       id: 'first',
       icon: '🌱',
-      title: 'Первый чек-ин',
+      title: L('Первый чек-ин'),
       unlocked: stats.totalDays >= 1,
-      hint: 'Запишите первый день чек-ина',
+      hint: L('Запишите первый день чек-ина'),
     },
     {
       id: 'streak7',
       icon: '🔥',
-      title: '7 дней подряд',
+      title: L('7 дней подряд'),
       unlocked: bestStreak >= 7,
-      hint: 'Серия чек-инов 7 дней',
+      hint: L('Серия чек-инов 7 дней'),
     },
     {
       id: 'streak30',
       icon: '🏆',
-      title: '30 дней подряд',
+      title: L('30 дней подряд'),
       unlocked: bestStreak >= 30,
-      hint: 'Серия чек-инов 30 дней',
+      hint: L('Серия чек-инов 30 дней'),
     },
     {
       id: 'goalHalf',
       icon: '🎯',
-      title: 'Половина пути',
+      title: L('Половина пути'),
       unlocked: pct !== null && pct >= 50,
-      hint: 'Прогресс к цели по весу ≥ 50%',
+      hint: L('Прогресс к цели по весу ≥ 50%'),
     },
   ];
 
@@ -719,7 +843,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
   return (
     <section
       className="pf-today-checkin today-checkin-card"
-      aria-label="Чек-ин дня"
+      aria-label={L('Чек-ин дня')}
       style={{
         borderRadius: 16,
         background: 'linear-gradient(180deg, rgba(30,30,36,0.92), rgba(18,18,22,0.92))',
@@ -766,9 +890,15 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
           📋
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'block', fontSize: 14.5, fontWeight: 800, letterSpacing: -0.2 }}>Чек-ин дня</span>
+          <span style={{ display: 'block', fontSize: 14.5, fontWeight: 800, letterSpacing: -0.2 }}>
+            {L('Чек-ин дня')}
+          </span>
           <span style={{ display: 'block', fontSize: 11, color: colors.textMuted, marginTop: 2 }}>
-            {statusLabel} · 🔥 серия {streak.current} дн.
+            {pick(
+              locale,
+              `${statusLabel} · 🔥 серия ${streak.current} дн.`,
+              `${statusLabel} · 🔥 streak ${streak.current} ${dayWord(streak.current)}`,
+            )}
           </span>
         </span>
         <span
@@ -802,9 +932,9 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
           {/* Сегодня: сохранённое состояние + прогресс заполнения */}
           <div style={{ marginTop: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <SectionLabel>Сегодня</SectionLabel>
+              <SectionLabel>{L('Сегодня')}</SectionLabel>
               <span style={{ fontSize: 11, color: colors.textMuted, fontVariantNumeric: 'tabular-nums' }}>
-                Заполнено сегодня: {todayFilled} из 6
+                {pick(locale, `Заполнено сегодня: ${todayFilled} из 6`, `Filled today: ${todayFilled} of 6`)}
               </span>
             </div>
             <div
@@ -855,7 +985,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
 
           {/* Быстрый ввод */}
           <div style={{ marginTop: 12 }}>
-            <SectionLabel>Быстрый ввод</SectionLabel>
+            <SectionLabel>{L('Быстрый ввод')}</SectionLabel>
             <div
               style={{
                 display: 'grid',
@@ -864,68 +994,72 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
               }}
             >
               <StepperField
-                label="Сон"
-                unit="ч"
+                label={L('Сон')}
+                unit={L('ч')}
                 value={form.sleepHours}
                 onChange={(v) => patchForm({ sleepHours: v })}
                 step={0.5}
                 min={0}
                 max={24}
-                inputAria="Сон, часов"
+                inputAria={pick(locale, 'Сон, часов', 'Sleep, hours')}
               />
               <StepperField
-                label="Вес"
-                unit={weightUnitLabel(units)}
+                label={L('Вес')}
+                unit={weightUnit}
                 value={form.weight}
                 onChange={(v) => patchForm({ weight: v })}
                 step={0.5}
                 min={0}
                 max={weightToDisplay(400, units)}
-                inputAria={`Вес, ${weightUnitLabel(units)}`}
+                inputAria={pick(locale, `Вес, ${weightUnitLabel(units)}`, `Weight, ${weightUnit}`)}
               />
               <StepperField
-                label="Вода"
-                unit="мл"
+                label={L('Вода')}
+                unit={L('мл', 'ml')}
                 value={form.waterMl}
                 onChange={(v) => patchForm({ waterMl: v })}
                 step={250}
                 min={0}
                 max={10000}
                 integer
-                inputAria="Вода, мл"
+                inputAria={pick(locale, 'Вода, мл', 'Water, ml')}
               />
               <StepperField
-                label="Шаги"
-                unit="шаг"
+                label={L('Шаги')}
+                unit={L('шаг')}
                 value={form.steps}
                 onChange={(v) => patchForm({ steps: v })}
                 step={500}
                 min={0}
                 max={200000}
                 integer
-                inputAria="Шаги"
+                inputAria={L('Шаги')}
               />
               <div style={{ gridColumn: '1 / -1' }}>
                 <ScaleRow
-                  label="Энергия"
+                  label={L('Энергия')}
                   value={form.energy}
                   onChange={(v) => patchForm({ energy: v })}
-                  words={ENERGY_WORDS}
-                  ariaPrefix="Энергия"
+                  words={locale === 'en' ? ENERGY_WORDS_EN : ENERGY_WORDS}
+                  ariaPrefix={L('Энергия')}
                 />
               </div>
               <div style={{ gridColumn: '1 / -1' }}>
                 <ScaleRow
-                  label="Стресс"
+                  label={L('Стресс')}
                   value={form.stress}
                   onChange={(v) => patchForm({ stress: v })}
-                  words={STRESS_WORDS}
-                  ariaPrefix="Стресс"
+                  words={locale === 'en' ? STRESS_WORDS_EN : STRESS_WORDS}
+                  ariaPrefix={L('Стресс')}
                 />
               </div>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 10 }}>
-              <BoolChip checked={syncToDiaries} onChange={setSyncToDiaries} label="Синхронизировать с дневниками" />
+              <BoolChip
+                checked={syncToDiaries}
+                onChange={setSyncToDiaries}
+                label={L('Синхронизировать с дневниками')}
+              />
               <button
                 type="button"
                 className="pf-checkin-save"
@@ -944,13 +1078,15 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                   boxShadow: `0 4px 16px ${withAlpha(colors.primary, '28')}`,
                 }}
               >
-                ✓ Записать чек-ин
+                ✓ {L('Записать чек-ин', 'Save check-in')}
               </button>
             </div>
             <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 6, lineHeight: 1.4 }}>
               {syncToDiaries
-                ? 'Вес и сон синхронизируются с дневниками профиля; вода, шаги, энергия и стресс сохраняются только в метриках дня.'
-                : 'Чек-ин сохранится только в метриках дня (без записи в дневники).'}
+                ? L(
+                    'Вес и сон синхронизируются с дневниками профиля; вода, шаги, энергия и стресс сохраняются только в метриках дня.',
+                  )
+                : L('Чек-ин сохранится только в метриках дня (без записи в дневники).')}
             </div>
             {formError && (
               <div
@@ -974,7 +1110,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
 
           {/* Серия и статистика за всё время */}
           <div style={{ marginTop: 12 }}>
-            <SectionLabel>Серия и статистика</SectionLabel>
+            <SectionLabel>{L('Серия и статистика')}</SectionLabel>
             <div
               style={{
                 display: 'grid',
@@ -983,33 +1119,41 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
               }}
             >
               <div style={statChipStyle} data-stat="streak">
-                <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>Серия</div>
+                <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>{L('Серия')}</div>
                 <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
-                  🔥 {streak.current} дн.
+                  🔥 {streak.current} {dayWord(streak.current)}
                 </div>
               </div>
               <div style={statChipStyle} data-stat="best-streak">
-                <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>Рекорд серии</div>
+                <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>
+                  {L('Рекорд серии')}
+                </div>
                 <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
-                  {bestStreak} дн.
+                  {bestStreak} {dayWord(bestStreak)}
                 </div>
               </div>
               <div style={statChipStyle} data-stat="total-days">
-                <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>Дней чек-ина</div>
+                <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>
+                  {L('Дней чек-ина')}
+                </div>
                 <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
                   {stats.totalDays}
                 </div>
               </div>
               <div style={statChipStyle} data-stat="best-sleep">
-                <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>Лучший сон</div>
+                <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>
+                  {L('Лучший сон')}
+                </div>
                 <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
-                  {stats.bestSleep > 0 ? `${fmtNum(stats.bestSleep)} ч` : '—'}
+                  {stats.bestSleep > 0 ? `${fmtNum(stats.bestSleep)} ${L('ч')}` : '—'}
                 </div>
               </div>
               <div style={statChipStyle} data-stat="lowest-weight">
-                <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>Мин. вес</div>
+                <div style={{ fontSize: 10, color: colors.textSubtle, textTransform: 'uppercase' }}>
+                  {L('Мин. вес')}
+                </div>
                 <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
-                  {stats.lowestWeight > 0 ? formatWeight(stats.lowestWeight, units) : '—'}
+                  {stats.lowestWeight > 0 ? formatWeightL(stats.lowestWeight) : '—'}
                 </div>
               </div>
             </div>
@@ -1030,17 +1174,17 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                ↔ Подтянуть историю из дневников
+                {L('↔ Подтянуть историю из дневников')}
               </button>
               <span style={{ fontSize: 10.5, color: colors.textSubtle }}>
-                Вес, сон и пульс из дневников подтягиваются в метрики дня
+                {L('Вес, сон и пульс из дневников подтягиваются в метрики дня')}
               </span>
             </div>
           </div>
 
           {/* 7-дневные средние */}
           <div style={{ marginTop: 12 }}>
-            <SectionLabel>Средние за 7 записей</SectionLabel>
+            <SectionLabel>{L('Средние за 7 записей')}</SectionLabel>
             <div
               style={{
                 display: 'grid',
@@ -1079,7 +1223,7 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 11, fontWeight: 700, color: colors.textMuted, textTransform: 'uppercase' }}>
-                Тренд веса (7)
+                {L('Тренд веса (7)')}
               </span>
               <span style={{ fontSize: 12, fontWeight: 800, color: hasTrendData ? '#fff' : colors.textSubtle }}>
                 {trendText}
@@ -1088,17 +1232,25 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
             <div style={{ marginTop: 8 }}>
               {!hasGoal ? (
                 <div style={{ fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.45 }}>
-                  Цель по весу не задана — укажите её в разделе «Цели» или в дневнике веса.
+                  {L('Цель по весу не задана — укажите её в разделе «Цели» или в дневнике веса.')}
                 </div>
               ) : currentWeight <= 0 ? (
                 <div style={{ fontSize: 11.5, color: colors.textSubtle }}>
-                  Цель: {formatWeight(targetWeight, units)} · нет данных о весе
+                  {pick(
+                    locale,
+                    `Цель: ${formatWeight(targetWeight, units)} · нет данных о весе`,
+                    `Goal: ${formatWeightL(targetWeight)} · no weight data`,
+                  )}
                 </div>
               ) : (
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 12, color: colors.text }}>
-                      Цель: {formatWeight(targetWeight, units)} · сейчас {formatWeight(currentWeight, units)}
+                      {pick(
+                        locale,
+                        `Цель: ${formatWeight(targetWeight, units)} · сейчас ${formatWeight(currentWeight, units)}`,
+                        `Goal: ${formatWeightL(targetWeight)} · now ${formatWeightL(currentWeight)}`,
+                      )}
                     </span>
                     {pct !== null && (
                       <span
@@ -1132,8 +1284,12 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
                   {(goalReached || etaWeeks !== null) && (
                     <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 6 }}>
                       {goalReached
-                        ? '🎯 Цель достигнута'
-                        : `≈ ${etaWeeks} нед до цели по тренду (${trend > 0 ? '+' : ''}${trendRateDisplay.toFixed(2)} ${weightUnitLabel(units)}/нед)`}
+                        ? L('🎯 Цель достигнута')
+                        : pick(
+                            locale,
+                            `≈ ${etaWeeks} нед до цели по тренду (${trend > 0 ? '+' : ''}${trendRateDisplay.toFixed(2)} ${weightUnitLabel(units)}/нед)`,
+                            `≈ ${etaWeeks} wk to goal by trend (${trend > 0 ? '+' : ''}${trendRateDisplay.toFixed(2)} ${weightUnit}/wk)`,
+                          )}
                     </div>
                   )}
                 </>
@@ -1143,15 +1299,23 @@ export const TodayCheckinCard: React.FC<TodayCheckinCardProps> = ({
 
           {/* Достижения */}
           <div style={{ marginTop: 12 }}>
-            <SectionLabel>Достижения</SectionLabel>
-            <div role="group" aria-label="Достижения чек-ина" style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+            <SectionLabel>{L('Достижения')}</SectionLabel>
+            <div
+              role="group"
+              aria-label={L('Достижения чек-ина')}
+              style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}
+            >
               {achievements.map((a) => (
                 <div
                   key={a.id}
                   className="pf-checkin-achievement"
                   data-achievement={a.id}
                   data-unlocked={a.unlocked}
-                  title={a.unlocked ? `${a.title} — получено` : `${a.title}: ${a.hint}`}
+                  title={
+                    a.unlocked
+                      ? pick(locale, `${a.title} — получено`, `${a.title} — unlocked`)
+                      : `${a.title}: ${a.hint}`
+                  }
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',

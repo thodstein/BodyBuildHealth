@@ -19,6 +19,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { colors, withAlpha } from './ui';
+import { formatProfileDate, pick, useLocale, type Locale } from './profile-i18n';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import type { DataSpaceRecord } from '../../../core/data-space';
 import {
@@ -114,7 +115,71 @@ const codeStyle: React.CSSProperties = {
 const sectionTitle: React.CSSProperties = { fontSize: 13.5, fontWeight: 800, color: '#fff' };
 const hint: React.CSSProperties = { fontSize: 11, color: colors.textSubtle, lineHeight: 1.5 };
 
+/** EN-переводы состояний (ошибки/уведомления/joinError); RU — дефолт и ключ. */
+const DEVICE_MESSAGES_EN: Record<string, string> = {
+  'Не удалось скопировать — выделите код в поле и скопируйте вручную.':
+    'Could not copy — select the code in the field and copy it manually.',
+  'Это пространство принадлежит тренеру: код на него выдаёт он, а не вы.':
+    'This space belongs to the coach: they issue its code, not you.',
+  'Облако не настроено — телефон атлета не получит данные. Код имеет смысл только с синхронизацией.':
+    'Cloud is not configured — the athlete’s phone will not receive data. The code only works with sync.',
+  'Синхронизация не запущена на этом устройстве — код не сработает. Войдите в аккаунт и повторите.':
+    'Sync is not running on this device — the code will not work. Sign in and try again.',
+  'Не удалось создать код для этого пространства.': 'Could not create a code for this space.',
+  'Не удалось перенести данные пространства в облако. Проверьте связь и попробуйте ещё раз — код пока не выдавайте.':
+    'Could not migrate the space data to the cloud. Check your connection and try again — do not share the code yet.',
+  'Код создан. Данные этого пространства перенесены в облако — телефон атлета получит их целиком.':
+    'Code created. This space’s data has been migrated to the cloud — the athlete’s phone will receive all of it.',
+  'Не удалось создать код — проверьте связь и повторите.':
+    'Could not create the code — check your connection and try again.',
+  'Сменить код может только тренер: это его пространство.': 'Only the coach can rotate the code: this is their space.',
+  'Не удалось сменить код — старый продолжает работать. Проверьте связь.':
+    'Could not rotate the code — the old one still works. Check your connection.',
+  'Код сменён. Телефон, который был подключён по старому коду, при следующем открытии очистит эти данные.':
+    'Code rotated. A phone connected with the old code will clear this data the next time it opens.',
+  'Не удалось сменить код — старый продолжает работать. Проверьте связь и повторите.':
+    'Could not rotate the code — the old one still works. Check your connection and try again.',
+  'Отключить доступ может только тренер. Чтобы уйти от него — «Отключиться» ниже.':
+    'Only the coach can revoke access. To leave their data, use “Disconnect” below.',
+  'Не удалось отключить телефон: синхронизация сейчас недоступна.':
+    'Could not disconnect the phone: sync is currently unavailable.',
+  'Телефон отключён. Его данные этого пространства удалены и на телефоне при следующем открытии. У вас данные остаются.':
+    'Phone disconnected. This space’s data will be removed from that phone on its next open. Your data stays.',
+  'Не удалось отключить телефон: проверьте связь и повторите.':
+    'Could not disconnect the phone: check your connection and try again.',
+  'Код принят, но пространство не найдено. Попробуйте ещё раз.':
+    'Code accepted, but the space was not found. Try again.',
+  'Нажмите «Точно отключиться?» ещё раз: данные тренера удалятся с этого телефона.':
+    'Tap “Disconnect for sure?” again: the coach’s data will be deleted from this phone.',
+  'Не удалось удалить данные тренера с этого телефона. Подключение сохранено — попробуйте отключиться ещё раз.':
+    'Could not delete the coach’s data from this phone. The connection is kept — try disconnecting again.',
+  'Отключено. Данные тренера удалены с этого телефона.':
+    'Disconnected. The coach’s data has been deleted from this phone.',
+  'Вставьте код, который прислал тренер.': 'Paste the code your coach sent.',
+  'Это не код приглашения: он начинается с BBA1 и состоит из четырёх частей.':
+    'This is not an invite code: it starts with BBA1 and has four parts.',
+  'В коде повреждено имя пространства — попросите новый код.':
+    'The space name in the code is corrupted — ask for a new code.',
+  'В коде повреждён ключ доступа — попросите новый код.':
+    'The access key in the code is corrupted — ask for a new code.',
+  'В коде повреждена подпись — попросите новый код.': 'The label in the code is corrupted — ask for a new code.',
+  'Код не подошёл.': 'The code did not match.',
+  'Не удалось сохранить подключение: на устройстве нет места.':
+    'Could not save the connection: the device is out of storage.',
+};
+
+const formatCodeDate = (iso: string, locale: Locale): string => {
+  if (locale !== 'en') return `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(2, 4)}`;
+  return (
+    formatProfileDate(iso, 'en', { day: '2-digit', month: '2-digit', year: '2-digit' }) ||
+    `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(2, 4)}`
+  );
+};
+
 export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled = true }: Props) {
+  const locale = useLocale();
+  const T = (ru: string, en: string): string => pick(locale, ru, en);
+  const M = (ru: string): string => pick(locale, ru, DEVICE_MESSAGES_EN[ru] ?? ru);
   const [selected, setSelected] = useState<string>('');
   /** Раскрытый список пространств (нативный select в APK-WebView неудобен). */
   const [spaceOpen, setSpaceOpen] = useState(false);
@@ -272,7 +337,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
   const copy = async (text: string) => {
     try {
       const mod = await import('../../../core/apk-share');
-      const res = await mod.copyOrShareText(text, 'Код доступа к данным');
+      const res = await mod.copyOrShareText(text, T('Код доступа к данным', 'Data access code'));
       setNotice(res === 'failed' ? 'Не удалось скопировать — выделите код в поле и скопируйте вручную.' : null);
     } catch {
       setNotice('Не удалось скопировать — выделите код в поле и скопируйте вручную.');
@@ -456,11 +521,19 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
     <div data-coach="device-invite" style={cardStyle}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 150 }}>
-          <div style={sectionTitle}>{coachEnabled ? 'Телефон атлета' : 'Данные тренера'}</div>
+          <div style={sectionTitle}>
+            {coachEnabled ? T('Телефон атлета', 'Athlete phone') : T('Данные тренера', 'Coach data')}
+          </div>
           <div style={{ ...hint, marginTop: 2 }}>
             {coachEnabled
-              ? 'Отдельный код на одно пространство. Атлет видит только свои данные, вы — все.'
-              : 'Режим тренера выключен, но телефон подключён к данным тренера: отсюда можно отключиться.'}
+              ? T(
+                  'Отдельный код на одно пространство. Атлет видит только свои данные, вы — все.',
+                  'A separate code per space. The athlete sees only their data, you see everything.',
+                )
+              : T(
+                  'Режим тренера выключен, но телефон подключён к данным тренера: отсюда можно отключиться.',
+                  'Coach mode is off, but this phone is connected to coach data: you can disconnect here.',
+                )}
           </div>
         </div>
         <span
@@ -474,7 +547,9 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
             padding: '3px 8px',
           }}
         >
-          {CLOUD_CONFIGURED ? 'облако настроено' : 'облако не настроено'}
+          {CLOUD_CONFIGURED
+            ? T('облако настроено', 'cloud configured')
+            : T('облако не настроено', 'cloud not configured')}
         </span>
       </div>
 
@@ -482,8 +557,14 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
         (athleteSpaces.length === 0 ? (
           <div data-coach="device-invite-empty" style={{ ...hint, marginTop: 10 }}>
             {joined.length > 0
-              ? 'Этот телефон подключён к данным тренера — кодов вы не выдаёте. Управление доступом у тренера.'
-              : 'Пока нет ни одного пространства атлета. Добавьте атлета и откройте его данные — после этого можно выдать код.'}
+              ? T(
+                  'Этот телефон подключён к данным тренера — кодов вы не выдаёте. Управление доступом у тренера.',
+                  'This phone is connected to coach data — you do not issue codes. Access is managed by the coach.',
+                )
+              : T(
+                  'Пока нет ни одного пространства атлета. Добавьте атлета и откройте его данные — после этого можно выдать код.',
+                  'No athlete spaces yet. Add an athlete and open their data — then you can issue a code.',
+                )}
           </div>
         ) : (
           <>
@@ -495,7 +576,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
               onBlur={onSpaceBlur}
             >
               <div id="coach-invite-space-label" style={{ ...hint, display: 'block', marginBottom: 4 }}>
-                Пространство атлета
+                {T('Пространство атлета', 'Athlete space')}
               </div>
               <button
                 ref={spaceTriggerRef}
@@ -527,8 +608,12 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                   style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                 >
                   {space
-                    ? `${space.label}${space.lastOpenedAt ? ' · открывался' : ' · ещё не открывался'}`
-                    : 'Выберите пространство'}
+                    ? `${space.label}${
+                        space.lastOpenedAt
+                          ? T(' · открывался', ' · opened')
+                          : T(' · ещё не открывался', ' · not opened yet')
+                      }`
+                    : T('Выберите пространство', 'Select a space')}
                 </span>
                 <span aria-hidden="true" style={{ fontSize: 10, color: colors.textSubtle }}>
                   {spaceOpen ? '▴' : '▾'}
@@ -538,7 +623,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                 <div
                   id="coach-invite-space-list"
                   role="listbox"
-                  aria-label="Пространство атлета"
+                  aria-label={T('Пространство атлета', 'Athlete space')}
                   style={{
                     marginTop: 6,
                     display: 'flex',
@@ -588,7 +673,9 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                         }}
                       >
                         {s.label}
-                        {s.lastOpenedAt ? ' · открывался' : ' · ещё не открывался'}
+                        {s.lastOpenedAt
+                          ? T(' · открывался', ' · opened')
+                          : T(' · ещё не открывался', ' · not opened yet')}
                       </button>
                     );
                   })}
@@ -606,15 +693,21 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                     disabled={busy || !CLOUD_CONFIGURED}
                     style={{ ...btn('primary'), opacity: busy || !CLOUD_CONFIGURED ? 0.6 : 1 }}
                   >
-                    {busy ? 'Готовим…' : record ? 'Повторить перенос' : 'Создать код'}
+                    {busy
+                      ? T('Готовим…', 'Preparing…')
+                      : record
+                        ? T('Повторить перенос', 'Retry migration')
+                        : T('Создать код', 'Create code')}
                   </button>
                 </div>
                 {record && !migrated && (
                   // Код НЕ показываем, пока данные не перенесены: иначе телефон
                   // атлета подключится к пустому пространству и решит, что данных нет.
                   <div data-coach="device-invite-migrated" style={{ ...hint, color: colors.warning }}>
-                    Данные ещё не перенесены в облако: нажмите «Повторить перенос» после восстановления связи. Код пока
-                    не выдавайте.
+                    {T(
+                      'Данные ещё не перенесены в облако: нажмите «Повторить перенос» после восстановления связи. Код пока не выдавайте.',
+                      'Data has not been migrated to the cloud yet: tap “Retry migration” once the connection is back. Do not share the code yet.',
+                    )}
                   </div>
                 )}
               </div>
@@ -625,7 +718,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                   data-coach="device-invite-code"
                   value={code}
                   spellCheck={false}
-                  aria-label="Код для телефона атлета"
+                  aria-label={T('Код для телефона атлета', 'Athlete phone code')}
                   onFocus={(e) => e.currentTarget.select()}
                   style={codeStyle}
                 />
@@ -636,7 +729,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                     onClick={() => void copy(code)}
                     style={btn('primary')}
                   >
-                    Скопировать
+                    {T('Скопировать', 'Copy')}
                   </button>
                   <button
                     type="button"
@@ -645,7 +738,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                     disabled={busy}
                     style={{ ...btn(confirmRotate ? 'danger' : 'ghost'), opacity: busy ? 0.6 : 1 }}
                   >
-                    {confirmRotate ? 'Точно сменить код?' : 'Новый код'}
+                    {confirmRotate ? T('Точно сменить код?', 'Rotate code for sure?') : T('Новый код', 'New code')}
                   </button>
                   <button
                     type="button"
@@ -654,11 +747,17 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                     disabled={busy}
                     style={{ ...btn(confirmRevoke ? 'danger' : 'ghost'), opacity: busy ? 0.6 : 1 }}
                   >
-                    {confirmRevoke ? 'Точно отключить?' : 'Отключить телефон'}
+                    {confirmRevoke
+                      ? T('Точно отключить?', 'Disconnect for sure?')
+                      : T('Отключить телефон', 'Disconnect phone')}
                   </button>
                 </div>
                 <div data-coach="device-invite-migrated" style={{ ...hint, color: colors.textSubtle }}>
-                  {`Данные перенесены в облако${record?.createdAt ? ` · код от ${record.createdAt.slice(8, 10)}.${record.createdAt.slice(5, 7)}.${record.createdAt.slice(2, 4)}` : ''}`}
+                  {`${T('Данные перенесены в облако', 'Data migrated to the cloud')}${
+                    record?.createdAt
+                      ? ` · ${T('код от', 'code from')} ${formatCodeDate(record.createdAt, locale)}`
+                      : ''
+                  }`}
                 </div>
               </div>
             )}
@@ -666,13 +765,18 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
         ))}
 
       <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-        <div style={sectionTitle}>Подключиться к тренеру</div>
+        <div style={sectionTitle}>{T('Подключиться к тренеру', 'Connect to coach')}</div>
         <div style={{ ...hint, marginTop: 2 }}>
-          Для атлета: вставьте код, который прислал тренер. Этот телефон получит только своё пространство.
+          {T(
+            'Для атлета: вставьте код, который прислал тренер. Этот телефон получит только своё пространство.',
+            'For athletes: paste the code your coach sent. This phone will receive only your own space.',
+          )}
         </div>
         <div data-coach="device-join-home-hint" style={{ ...hint, marginTop: 4, color: colors.textSubtle }}>
-          Записи, сделанные на этом телефоне раньше, никуда не денутся и в пространство тренера не переедут: они
-          остаются в домашнем профиле, и вернуться к ним можно в любой момент — кнопкой возврата к своим данным.
+          {T(
+            'Записи, сделанные на этом телефоне раньше, никуда не денутся и в пространство тренера не переедут: они остаются в домашнем профиле, и вернуться к ним можно в любой момент — кнопкой возврата к своим данным.',
+            'Entries made on this phone earlier will not disappear and will not move into the coach’s space: they stay in the home profile, and you can return to them at any time using the return-to-your-data button.',
+          )}
         </div>
 
         {joined.length > 0 && (
@@ -704,7 +808,11 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                     opacity: leavingId === s.id ? 0.6 : 1,
                   }}
                 >
-                  {leavingId === s.id ? 'Отключаем…' : confirmLeaveId === s.id ? 'Точно отключиться?' : 'Отключиться'}
+                  {leavingId === s.id
+                    ? T('Отключаем…', 'Disconnecting…')
+                    : confirmLeaveId === s.id
+                      ? T('Точно отключиться?', 'Disconnect for sure?')
+                      : T('Отключиться', 'Disconnect')}
                 </button>
               </div>
             ))}
@@ -716,9 +824,9 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
             data-coach="device-join-code"
             value={joinCode}
             onChange={(e) => setJoinCode(e.target.value)}
-            placeholder="BBA1.asp_… .tk_… .a.Имя"
+            placeholder={T('BBA1.asp_… .tk_… .a.Имя', 'BBA1.asp_… .tk_… .a.Name')}
             spellCheck={false}
-            aria-label="Код приглашения от тренера"
+            aria-label={T('Код приглашения от тренера', 'Invite code from coach')}
             style={{ ...codeStyle, minHeight: 54, fontSize: 16 }}
           />
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -729,10 +837,12 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
               disabled={joinBusy || !joinCode.trim()}
               style={{ ...btn('primary'), opacity: joinBusy || !joinCode.trim() ? 0.6 : 1 }}
             >
-              {joinBusy ? 'Подключаем…' : 'Подключиться'}
+              {joinBusy ? T('Подключаем…', 'Connecting…') : T('Подключиться', 'Connect')}
             </button>
             {!CLOUD_CONFIGURED && (
-              <span style={{ ...hint, color: colors.warning }}>Синхронизация выключена — код не сработает.</span>
+              <span style={{ ...hint, color: colors.warning }}>
+                {T('Синхронизация выключена — код не сработает.', 'Sync is off — the code will not work.')}
+              </span>
             )}
           </div>
           {joinError && (
@@ -741,7 +851,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
               role="alert"
               style={{ fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}
             >
-              {joinError}
+              {M(joinError)}
             </div>
           )}
         </div>
@@ -753,7 +863,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
           role="alert"
           style={{ marginTop: 8, fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}
         >
-          {error}
+          {M(error)}
         </div>
       )}
       {notice && (
@@ -762,22 +872,27 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
           role="status"
           style={{ marginTop: 8, fontSize: 11, color: colors.textMuted, lineHeight: 1.45 }}
         >
-          {notice}
+          {M(notice)}
         </div>
       )}
 
       <div style={{ marginTop: 10, ...hint, fontSize: 10.5 }}>
         {coachEnabled ? (
           <>
-            Код — это ключ доступа к данным выбранного пространства: кто его знает, тот их видит. Новый код отключает
-            старый телефон. Фото веса в облако не уходят. Телефон получает изменения, когда приложение открыто или снова
-            на экране.
-            {hasTokenCount === 0 ? ' Пока ни одному устройству доступ не выдан.' : ''}
+            {T(
+              'Код — это ключ доступа к данным выбранного пространства: кто его знает, тот их видит. Новый код отключает старый телефон. Фото веса в облако не уходят. Телефон получает изменения, когда приложение открыто или снова на экране.',
+              'The code is an access key to the selected space’s data: anyone who knows it can see the data. A new code disconnects the old phone. Weight photos are not uploaded to the cloud. The phone receives changes when the app is open or back on screen.',
+            )}
+            {hasTokenCount === 0
+              ? T(' Пока ни одному устройству доступ не выдан.', ' No device has been granted access yet.')
+              : ''}
           </>
         ) : (
           <>
-            Телефон получает изменения от тренера, когда приложение открыто или снова на экране. Фото веса в облако не
-            уходят. «Отключиться» убирает данные тренера с этого телефона — у самого тренера они остаются.
+            {T(
+              'Телефон получает изменения от тренера, когда приложение открыто или снова на экране. Фото веса в облако не уходят. «Отключиться» убирает данные тренера с этого телефона — у самого тренера они остаются.',
+              'The phone receives changes from the coach when the app is open or back on screen. Weight photos are not uploaded to the cloud. “Disconnect” removes the coach’s data from this phone — the coach keeps their own copy.',
+            )}
           </>
         )}
       </div>

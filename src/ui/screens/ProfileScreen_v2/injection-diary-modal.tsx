@@ -7,6 +7,7 @@ import React, { useMemo } from 'react';
 import { colors, BoolChip } from './ui';
 import { NativeIcon } from '../../native/NativeIcons';
 import { todayIso } from './diary-helpers';
+import { pick, useLocale, formatProfileDate, type Locale } from './profile-i18n';
 import {
   INJECTION_ZONES,
   NEEDLE_GAUGES,
@@ -49,12 +50,80 @@ const COMMON_INJECTIONS = [
   'IGF-1',
 ];
 
+const ZONE_EN: Record<string, string> = {
+  glute_dorsal: 'Glute (dorsal)',
+  glute_ventral: 'Ventrogluteal',
+  quadriceps_l: 'Left quadriceps',
+  quadriceps_r: 'Right quadriceps',
+  deltoid_l: 'Left deltoid',
+  deltoid_r: 'Right deltoid',
+  pectoral_l: 'Left pectoral',
+  pectoral_r: 'Right pectoral',
+  triceps_l: 'Left triceps',
+  triceps_r: 'Right triceps',
+  biceps_l: 'Left biceps',
+  biceps_r: 'Right biceps',
+  calves_l: 'Left calves',
+  calves_r: 'Right calves',
+  abdominal: 'Abdomen (subq)',
+};
+
+const ZONE_EN_BY_RU: Record<string, string> = Object.fromEntries(
+  INJECTION_ZONES.map((z) => [z.label, ZONE_EN[z.id] ?? z.label]),
+);
+
+const TECHNIQUE_EN: Record<string, string> = {
+  im: 'IM (oil)',
+  subq: 'Subq (water)',
+  im_water: 'IM (water)',
+  subq_oil: 'Subq (oil, rare)',
+};
+
+const COMMON_INJECTIONS_EN: Record<string, string> = {
+  'Тестостерон энантат': 'Testosterone enanthate',
+  'Тестостерон пропионат': 'Testosterone propionate',
+  'Сустанон-250': 'Sustanon-250',
+  'Нандролон деканоат': 'Nandrolone decanoate',
+  'Тренболон ацетат': 'Trenbolone acetate',
+  Станазолол: 'Stanozolol',
+  Мастерон: 'Masteron',
+  Примоболан: 'Primobolan',
+  'GH (соматропин)': 'GH (somatropin)',
+  'IGF-1': 'IGF-1',
+};
+
+const translateCompatIssue = (issue: string, locale: Locale): string => {
+  if (locale !== 'en') return issue;
+  const zone = (name: string): string => ZONE_EN_BY_RU[name] ?? name;
+  return issue
+    .replace(
+      /^Зона «(.+)» — только водные растворы, масляный в\/м не рекомендуется$/,
+      (_, name: string) => `Zone “${zone(name)}” — water-based solutions only, oil-based IM not recommended`,
+    )
+    .replace(
+      /^Объём (.+) мл превышает максимум (.+) мл для зоны «(.+)»$/,
+      (_, vol: string, max: string, name: string) =>
+        `Volume ${vol} ml exceeds the maximum ${max} ml for zone “${zone(name)}”`,
+    )
+    .replace(
+      /^Зона «(.+)» — очень высокий риск, только для опытных \(малый объём, водные препараты\)$/,
+      (_, name: string) =>
+        `Zone “${zone(name)}” — very high risk, experienced users only (small volume, water-based preparations)`,
+    );
+};
+
 const REACTION_KEYS = ['redness', 'lump', 'bruise', 'fever'] as const;
 const REACTION_LABELS: Record<string, string> = {
   redness: 'Покраснение',
   lump: 'Уплотнение',
   bruise: 'Синяк',
   fever: 'Температура',
+};
+const REACTION_LABELS_EN: Record<string, string> = {
+  redness: 'Redness',
+  lump: 'Lump',
+  bruise: 'Bruise',
+  fever: 'Fever',
 };
 
 type InjRec = {
@@ -86,6 +155,7 @@ export const AddInjectionModal: React.FC<{
   onClose: () => void;
   onSave: (e: any) => DiarySaveResult;
 }> = ({ open, onClose, onSave }) => {
+  const locale = useLocale();
   const initial = (): InjectionDraft => {
     const last = lastEntryOf(readDiaryEntries<InjRec>('he_injection_diary'));
     const lastSide = last?.side === 'right' ? ('right' as const) : ('left' as const);
@@ -195,7 +265,10 @@ export const AddInjectionModal: React.FC<{
   const setScale = (key: 'painLevel' | 'pipLevel' | 'swelling') => (v: number) =>
     setDraft((p) => ({ ...p, [key]: String(v) }));
 
-  const zoneLabel = (id: string) => INJECTION_ZONES.find((z) => z.id === id)?.label || id;
+  const zoneLabel = (id: string) => {
+    const z = INJECTION_ZONES.find((zone) => zone.id === id);
+    return z ? pick(locale, z.label, ZONE_EN[z.id] ?? z.label) : id;
+  };
 
   const existing = useMemo(
     () => findByDateAndSubstance<InjRec>(readDiaryEntries<InjRec>('he_injection_diary'), draft.date, draft.substance),
@@ -211,10 +284,10 @@ export const AddInjectionModal: React.FC<{
     <DiaryModalShell
       open={open}
       onClose={onClose}
-      title="Запись инъекции"
+      title={pick(locale, 'Запись инъекции', 'Injection entry')}
       icon={<NativeIcon name="syringe" size={28} />}
       color="#f59e0b"
-      subtitle="Препарат, доза и реакция места укола"
+      subtitle={pick(locale, 'Препарат, доза и реакция места укола', 'Substance, dose and injection site reaction')}
       width={460}
       onSubmit={save}
       fill={{ current: 5 + (substanceInvalid ? 0 : 1) + (doseInvalid ? 0 : 1), total: 7 }}
@@ -232,7 +305,11 @@ export const AddInjectionModal: React.FC<{
           }}
         >
           <div
-            title={`Заполнено ${5 + (substanceInvalid ? 0 : 1) + (doseInvalid ? 0 : 1)}/7`}
+            title={pick(
+              locale,
+              `Заполнено ${5 + (substanceInvalid ? 0 : 1) + (doseInvalid ? 0 : 1)}/7`,
+              `Filled ${5 + (substanceInvalid ? 0 : 1) + (doseInvalid ? 0 : 1)}/7`,
+            )}
             style={{ display: 'flex', alignItems: 'center', gap: 7, flex: 1, minWidth: 0, marginRight: 4 }}
           >
             <div
@@ -253,7 +330,7 @@ export const AddInjectionModal: React.FC<{
             </span>
           </div>
           <button type="button" className="dm-ghost-btn" onClick={onClose} style={btnGhost}>
-            Отмена
+            {pick(locale, 'Отмена', 'Cancel')}
           </button>
           <button
             type="button"
@@ -262,10 +339,10 @@ export const AddInjectionModal: React.FC<{
             disabled={substanceInvalid || doseInvalid || !draft.date}
             style={{ ...btnGhost, flex: 1.2, opacity: substanceInvalid || doseInvalid || !draft.date ? 0.5 : 1 }}
           >
-            💾 Сохранить и ещё
+            {pick(locale, '💾 Сохранить и ещё', '💾 Save and add another')}
           </button>
           <button type="submit" className="dm-primary-btn" style={btnPrimary('#f59e0b')}>
-            Сохранить →
+            {pick(locale, 'Сохранить →', 'Save →')}
           </button>
         </div>
       }
@@ -273,7 +350,7 @@ export const AddInjectionModal: React.FC<{
       <div style={{ display: 'flex', gap: 6, marginBottom: 12, alignItems: 'stretch' }}>
         <div style={{ flex: 1 }}>
           <TextField
-            label="Дата"
+            label={pick(locale, 'Дата', 'Date')}
             value={draft.date}
             onChange={(v) => setDraft((p) => ({ ...p, date: v }))}
             type="date"
@@ -282,24 +359,38 @@ export const AddInjectionModal: React.FC<{
         <TodayChip date={draft.date} onToday={() => setDraft((p) => ({ ...p, date: todayIso() }))} />
       </div>
 
-      {substanceInvalid && <FormBanner tone="error">Укажите препарат (подсказки ниже)</FormBanner>}
-      {!substanceInvalid && doseInvalid && <FormBanner tone="error">Укажите дозу (например, «250 мг»)</FormBanner>}
+      {substanceInvalid && (
+        <FormBanner tone="error">
+          {pick(locale, 'Укажите препарат (подсказки ниже)', 'Enter a substance (suggestions below)')}
+        </FormBanner>
+      )}
+      {!substanceInvalid && doseInvalid && (
+        <FormBanner tone="error">
+          {pick(locale, 'Укажите дозу (например, «250 мг»)', 'Enter a dose (e.g. “250 mg”)')}
+        </FormBanner>
+      )}
       {existing && (
         <FormBanner tone="warning">
-          Запись за {existing.date} уже есть:{' '}
-          {typeof existing.substance === 'string' && existing.substance ? existing.substance : 'инъекция'}
+          {pick(
+            locale,
+            `Запись за ${existing.date} уже есть:`,
+            `Entry for ${formatProfileDate(String(existing.date), locale) || existing.date} already exists:`,
+          )}{' '}
+          {typeof existing.substance === 'string' && existing.substance
+            ? existing.substance
+            : pick(locale, 'инъекция', 'injection')}
           {typeof existing.dose === 'string' && existing.dose
             ? ` ${existing.dose}`
             : typeof existing.dose === 'number'
               ? ` ${existing.dose}`
               : ''}{' '}
-          — при сохранении будет заменена
+          {pick(locale, '— при сохранении будет заменена', '— it will be replaced on save')}
         </FormBanner>
       )}
 
       {compatIssues.slice(0, 2).map((issue) => (
         <FormBanner key={issue} tone="warning">
-          {issue}
+          {translateCompatIssue(issue, locale)}
         </FormBanner>
       ))}
 
@@ -334,55 +425,69 @@ export const AddInjectionModal: React.FC<{
         >
           <span>💡</span>
           <span style={{ flex: 1 }}>
-            Следующий укол: {zoneLabel(rotation.zone)}, {rotation.side === 'left' ? 'левая' : 'правая'}
-            {rotation.days >= 0 ? ` · не использовалась ${rotation.days} дн.` : ' · ещё не использовалась'} — нажмите,
-            чтобы применить
+            {pick(locale, 'Следующий укол: ', 'Next injection: ')}
+            {zoneLabel(rotation.zone)},{' '}
+            {rotation.side === 'left' ? pick(locale, 'левая', 'left') : pick(locale, 'правая', 'right')}
+            {rotation.days >= 0
+              ? pick(locale, ` · не использовалась ${rotation.days} дн.`, ` · unused for ${rotation.days} d`)
+              : pick(locale, ' · ещё не использовалась', ' · not used yet')}{' '}
+            {pick(locale, '— нажмите, чтобы применить', '— tap to apply')}
           </span>
         </button>
       )}
 
       <div style={{ marginBottom: 10 }}>
         <TextField
-          label="Препарат"
+          label={pick(locale, 'Препарат', 'Substance')}
           value={draft.substance}
           onChange={setSubstanceSmart}
-          placeholder="Тестостерон энантат"
+          placeholder={pick(locale, 'Тестостерон энантат', 'Testosterone enanthate')}
           accent="#f59e0b"
           invalid={substanceInvalid}
         />
         {(recent.length > 0 || COMMON_INJECTIONS.length > 0) && (
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
-            {[...recent, ...COMMON_INJECTIONS.filter((s) => !recent.includes(s))].slice(0, 12).map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setSubstanceSmart(s)}
-                style={{
-                  padding: '7px 12px',
-                  borderRadius: 999,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  border: `1px solid ${draft.substance === s ? '#f59e0b' : 'rgba(255,255,255,0.1)'}`,
-                  background: draft.substance === s ? 'rgba(245,158,11,0.16)' : 'rgba(255,255,255,0.03)',
-                  color: draft.substance === s ? '#fbbf24' : colors.textMuted,
-                  boxShadow: draft.substance === s ? '0 2px 8px rgba(245,158,11,0.22)' : undefined,
-                  transition: 'all 0.15s',
-                }}
-              >
-                {s}
-              </button>
-            ))}
+            {[
+              ...recent.map((s) => ({ value: s, label: s })),
+              ...COMMON_INJECTIONS.filter(
+                (s) => !recent.includes(s) && !recent.includes(COMMON_INJECTIONS_EN[s] ?? s),
+              ).map((s) => ({
+                value: pick(locale, s, COMMON_INJECTIONS_EN[s] ?? s),
+                label: pick(locale, s, COMMON_INJECTIONS_EN[s] ?? s),
+              })),
+            ]
+              .slice(0, 12)
+              .map(({ value: s, label }) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setSubstanceSmart(s)}
+                  style={{
+                    padding: '7px 12px',
+                    borderRadius: 999,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    border: `1px solid ${draft.substance === s ? '#f59e0b' : 'rgba(255,255,255,0.1)'}`,
+                    background: draft.substance === s ? 'rgba(245,158,11,0.16)' : 'rgba(255,255,255,0.03)',
+                    color: draft.substance === s ? '#fbbf24' : colors.textMuted,
+                    boxShadow: draft.substance === s ? '0 2px 8px rgba(245,158,11,0.22)' : undefined,
+                    transition: 'all 0.15s',
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
           </div>
         )}
       </div>
 
       <div style={{ marginBottom: 10 }}>
         <TextField
-          label="Доза"
+          label={pick(locale, 'Доза', 'Dose')}
           value={draft.dose}
           onChange={(v) => setDraft((p) => ({ ...p, dose: v }))}
-          placeholder="250 мг / 1 мл / 100 IU"
+          placeholder={pick(locale, '250 мг / 1 мл / 100 IU', '250 mg / 1 ml / 100 IU')}
           accent="#f59e0b"
           invalid={doseInvalid}
         />
@@ -390,11 +495,14 @@ export const AddInjectionModal: React.FC<{
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
         <TextField
-          label="Зона"
+          label={pick(locale, 'Зона', 'Zone')}
           value={draft.zone}
           onChange={(v) => setDraft((p) => ({ ...p, zone: v }))}
           type="select"
-          options={INJECTION_ZONES.map((i) => ({ id: i.id, label: i.label }))}
+          options={INJECTION_ZONES.map((i) => ({
+            id: i.id,
+            label: pick(locale, i.label, ZONE_EN[i.id] ?? i.label),
+          }))}
         />
         <div>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -407,7 +515,7 @@ export const AddInjectionModal: React.FC<{
                 letterSpacing: 0.5,
               }}
             >
-              Сторона
+              {pick(locale, 'Сторона', 'Side')}
             </span>
             <div style={{ display: 'flex', gap: 4 }}>
               {(['left', 'right'] as const).map((s) => (
@@ -429,40 +537,40 @@ export const AddInjectionModal: React.FC<{
                     transition: 'all 0.15s',
                   }}
                 >
-                  {s === 'left' ? 'Л' : 'R'}
+                  {s === 'left' ? pick(locale, 'Л', 'L') : 'R'}
                 </button>
               ))}
             </div>
           </label>
         </div>
         <TextField
-          label="Объём (мл)"
+          label={pick(locale, 'Объём (мл)', 'Volume (ml)')}
           value={draft.volumeMl}
           onChange={(v) => setDraft((p) => ({ ...p, volumeMl: v }))}
           type="number"
           min={0}
           step={0.1}
-          unit="мл"
+          unit={pick(locale, 'мл', 'ml')}
         />
         <TextField
-          label="Игла"
+          label={pick(locale, 'Игла', 'Needle')}
           value={draft.needleGauge}
           onChange={(v) => setDraft((p) => ({ ...p, needleGauge: v }))}
           type="select"
           options={NEEDLE_GAUGES.map((g) => ({ id: g, label: g }))}
         />
         <TextField
-          label="Техника"
+          label={pick(locale, 'Техника', 'Technique')}
           value={draft.technique}
           onChange={(v) => setDraft((p) => ({ ...p, technique: v }))}
           type="select"
-          options={TECHNIQUES.map((t) => ({ id: t.id, label: t.label }))}
+          options={TECHNIQUES.map((t) => ({ id: t.id, label: pick(locale, t.label, TECHNIQUE_EN[t.id] ?? t.label) }))}
         />
       </div>
 
       <SectionCard
         icon={<NativeIcon name="pin" size={16} />}
-        title="Боль в месте укола"
+        title={pick(locale, 'Боль в месте укола', 'Injection site pain')}
         color="#ef4444"
         badge={draft.painLevel !== '0' ? `${draft.painLevel}/10` : undefined}
       >
@@ -470,7 +578,7 @@ export const AddInjectionModal: React.FC<{
       </SectionCard>
       <SectionCard
         icon={<NativeIcon name="zap" size={16} />}
-        title="PIP (постинъекционная боль)"
+        title={pick(locale, 'PIP (постинъекционная боль)', 'PIP (post-injection pain)')}
         color="#f97316"
         badge={draft.pipLevel !== '0' ? `${draft.pipLevel}/10` : undefined}
       >
@@ -478,7 +586,7 @@ export const AddInjectionModal: React.FC<{
       </SectionCard>
       <SectionCard
         icon={<NativeIcon name="droplet" size={16} />}
-        title="Отёк"
+        title={pick(locale, 'Отёк', 'Swelling')}
         color="#f59e0b"
         badge={draft.swelling !== '0' ? `${draft.swelling}/10` : undefined}
       >
@@ -491,25 +599,33 @@ export const AddInjectionModal: React.FC<{
             key={key}
             checked={!!draft.reactions[key]}
             onChange={(v) => setDraft((p) => ({ ...p, reactions: { ...p.reactions, [key]: v } }))}
-            label={REACTION_LABELS[key]}
+            label={pick(locale, REACTION_LABELS[key], REACTION_LABELS_EN[key])}
             color="#f59e0b"
           />
         ))}
       </div>
 
-      <SectionCard icon={<NativeIcon name="file" size={16} />} title="Заметка" color="#f59e0b">
+      <SectionCard icon={<NativeIcon name="file" size={16} />} title={pick(locale, 'Заметка', 'Note')} color="#f59e0b">
         <textarea
           value={draft.notes}
           onChange={(e) => setDraft((p) => ({ ...p, notes: e.target.value }))}
           style={{ ...fieldInput, minHeight: 52, resize: 'vertical' }}
-          placeholder="Заметка (ощущения, температура, реакция…)"
+          placeholder={pick(
+            locale,
+            'Заметка (ощущения, температура, реакция…)',
+            'Note (how you feel, temperature, reaction…)',
+          )}
         />
       </SectionCard>
 
       {lastRec && (
         <div style={{ marginTop: 6 }}>
           <RepeatLastChip
-            label={`Повторить последнюю (${String(lastRec.date || '')}: ${String(lastRec.substance || '')} ${String(lastRec.dose ?? '')})`}
+            label={pick(
+              locale,
+              `Повторить последнюю (${String(lastRec.date || '')}: ${String(lastRec.substance || '')} ${String(lastRec.dose ?? '')})`,
+              `Repeat last (${formatProfileDate(String(lastRec.date || ''), locale) || String(lastRec.date || '')}: ${String(lastRec.substance || '')} ${String(lastRec.dose ?? '')})`,
+            )}
             onClick={fillFromLast}
           />
         </div>

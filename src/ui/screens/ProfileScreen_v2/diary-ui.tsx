@@ -6,7 +6,30 @@
 import React from 'react';
 import { colors, withAlpha } from './ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
+import { formatProfileDate, pick, useLocale } from './profile-i18n';
 import type { DiaryKey } from './diary-helpers';
+
+/** EN-подписи DiaryCard (RU — дефолт, ключи — точные RU-строки). */
+const DIARY_UI_EN: Record<string, string> = {
+  Сон: 'Sleep',
+  Давление: 'Blood pressure',
+  'Вес и замеры': 'Weight & measurements',
+  Инъекции: 'Injections',
+  Здоровье: 'Health',
+  Кардио: 'Cardio',
+  Замеры: 'Measurements',
+  Симптомы: 'Symptoms',
+  Боль: 'Pain',
+  Нейро: 'Neuro',
+  Акне: 'Acne',
+  Гематология: 'Hematology',
+  'кг / см': 'kg / cm',
+  'мм рт.ст.': 'mmHg',
+  ч: 'h',
+  мин: 'min',
+  см: 'cm',
+  устарел: 'stale',
+};
 
 /* ── Цветовые токены для дневников ───────────────────────────────────────── */
 
@@ -338,7 +361,25 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
   history,
   largeIcon = false,
 }) => {
+  const locale = useLocale();
+  const L = (ru: string, en?: string): string => pick(locale, ru, en ?? DIARY_UI_EN[ru] ?? ru);
+  const displayDate = (value: string): string => {
+    if (locale !== 'en') return value;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatProfileDate(value, 'en') || value;
+    return value;
+  };
   const meta = DIARY_META[diaryKey] || { title: diaryKey, color: colors.textMuted, icon: 'notebook' as NativeIconName };
+  const title = L(meta.title);
+  const unit = meta.unit ? L(meta.unit) : '';
+  const countLabel = pick(
+    locale,
+    `${count} ${count === 1 ? 'запись' : count < 5 ? 'записи' : 'записей'}`,
+    `${count} ${count === 1 ? 'entry' : 'entries'}`,
+  );
+  const lastLabel = last ? displayDate(last) : '';
+  const openAria = pick(locale, `Открыть дневник «${title}»`, `Open diary “${title}”`);
+  const addAria = pick(locale, `Добавить запись в дневник ${title}`, `Add entry to ${title} diary`);
+  const openShortAria = pick(locale, `Открыть дневник ${title}`, `Open ${title} diary`);
   const stale = daysSinceLast !== null && daysSinceLast >= 3 && !loggedToday;
   const staleColor =
     daysSinceLast !== null && daysSinceLast >= 14
@@ -370,7 +411,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`Открыть дневник «${meta.title}»`}
+        aria-label={openAria}
         className="diary-card-main"
         style={{
           display: 'flex',
@@ -410,21 +451,25 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
           </span>
         </div>
         <div style={{ textAlign: 'center', gap: 4 }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: '#fff', marginBottom: 4 }}>{meta.title}</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: '#fff', marginBottom: 4 }}>{title}</div>
           {count === 0 ? (
             <>
-              <div style={{ fontSize: 12, color: '#ffffff' }}>Ещё нет записей</div>
-              {meta.unit && (
-                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.65)', marginTop: 4 }}>Единицы: {meta.unit}</div>
+              <div style={{ fontSize: 12, color: '#ffffff' }}>{L('Ещё нет записей', 'No entries yet')}</div>
+              {unit && (
+                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.65)', marginTop: 4 }}>
+                  {L('Единицы:', 'Units:')} {unit}
+                </div>
               )}
-              <div style={{ fontSize: 11, color: '#ffffff', marginTop: 8 }}>Нажмите «+ Добавить» для первой записи</div>
+              <div style={{ fontSize: 11, color: '#ffffff', marginTop: 8 }}>
+                {L('Нажмите «+ Добавить» для первой записи', 'Tap “+ Add” to log your first entry')}
+              </div>
             </>
           ) : (
             <>
-              <div style={{ fontSize: 12, color: '#ffffff' }}>
-                {count} {count === 1 ? 'запись' : count < 5 ? 'записи' : 'записей'}
+              <div style={{ fontSize: 12, color: '#ffffff' }}>{countLabel}</div>
+              <div style={{ fontSize: 11, color: '#ffffff', marginTop: 4 }}>
+                {L('Последняя:', 'Last:')} {lastLabel}
               </div>
-              <div style={{ fontSize: 11, color: '#ffffff', marginTop: 4 }}>Последняя: {last}</div>
             </>
           )}
         </div>
@@ -433,7 +478,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
         <button
           type="button"
           onClick={onAdd}
-          aria-label={`Добавить запись в дневник ${meta.title}`}
+          aria-label={addAria}
           className="diary-card-add"
           style={{
             flex: 1,
@@ -449,12 +494,12 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
             transition: 'all 0.15s',
           }}
         >
-          + Добавить первую запись
+          {L('+ Добавить первую запись', '+ Add first entry')}
         </button>
         <button
           type="button"
           onClick={onOpen}
-          aria-label={`Открыть дневник ${meta.title}`}
+          aria-label={openShortAria}
           className="diary-card-open"
           style={{
             flex: 1,
@@ -470,7 +515,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
             transition: 'all 0.15s',
           }}
         >
-          📋 Открыть дневник
+          📋 {L('Открыть дневник', 'Open diary')}
         </button>
       </div>
     </div>
@@ -498,7 +543,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`Открыть дневник «${meta.title}»`}
+        aria-label={openAria}
         className="diary-card-main"
         style={{
           display: 'flex',
@@ -526,7 +571,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
               <span
                 style={{ fontSize: 15, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap', letterSpacing: '-0.2px' }}
               >
-                {meta.title}
+                {title}
               </span>
               {stale && (
                 <span
@@ -541,7 +586,13 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
                     letterSpacing: '0.2px',
                   }}
                 >
-                  {daysSinceLast !== null ? `${daysSinceLast} дн. назад` : 'устарел'}
+                  {daysSinceLast !== null
+                    ? pick(
+                        locale,
+                        `${daysSinceLast} дн. назад`,
+                        `${daysSinceLast} ${daysSinceLast === 1 ? 'day' : 'days'} ago`,
+                      )
+                    : L('устарел')}
                 </span>
               )}
             </div>
@@ -553,8 +604,8 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              {count} {count === 1 ? 'запись' : count < 5 ? 'записи' : 'записей'}
-              {last ? ` · ${last}` : ''}
+              {countLabel}
+              {lastLabel ? ` · ${lastLabel}` : ''}
             </div>
           </div>
           <div
@@ -595,7 +646,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
                 marginBottom: 6,
               }}
             >
-              ИСТОРИЯ · ПОСЛЕДНИЕ 5
+              {L('ИСТОРИЯ · ПОСЛЕДНИЕ 5', 'HISTORY · LAST 5')}
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {[...history]
@@ -616,7 +667,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
-                    {h.date}
+                    {displayDate(h.date)}
                   </div>
                 ))}
             </div>
@@ -628,7 +679,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
         <button
           type="button"
           onClick={onAdd}
-          aria-label={`Добавить запись в дневник ${meta.title}`}
+          aria-label={addAria}
           className="diary-card-add"
           style={{
             flex: 1,
@@ -644,12 +695,12 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
             cursor: 'pointer',
           }}
         >
-          + Добавить
+          {L('+ Добавить', '+ Add')}
         </button>
         <button
           type="button"
           onClick={onOpen}
-          aria-label={`Открыть дневник ${meta.title}`}
+          aria-label={openShortAria}
           className="diary-card-open"
           style={{
             flex: 1,
@@ -664,7 +715,7 @@ export const DiaryCard: React.FC<DiaryCardProps> = ({
             cursor: 'pointer',
           }}
         >
-          📋 Открыть
+          📋 {L('Открыть', 'Open')}
         </button>
       </div>
     </div>

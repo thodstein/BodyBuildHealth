@@ -1,10 +1,12 @@
 import React from 'react';
 import { colors, withAlpha } from '../../ui';
 import type { WeightEntry } from '../../../../../engines/profile-store';
-import { FIELD_COLORS, FIELD_LABELS } from './WeightChart';
+import type { Locale } from '../../profile-i18n';
+import { FIELD_COLORS, chartFieldLabel } from './WeightChart';
 
 interface CompletenessIndicatorProps {
   entry: WeightEntry;
+  locale?: Locale;
 }
 
 const FIELDS = [
@@ -28,7 +30,7 @@ const FIELDS = [
   'waterMass',
 ] as const;
 
-export const CompletenessIndicator: React.FC<CompletenessIndicatorProps> = ({ entry }) => {
+export const CompletenessIndicator: React.FC<CompletenessIndicatorProps> = ({ entry, locale = 'ru' }) => {
   const filled = FIELDS.filter((f) => typeof entry[f as keyof WeightEntry] === 'number').length;
   const pct = Math.round((filled / FIELDS.length) * 100);
   const color = pct >= 80 ? colors.primary : pct >= 50 ? '#f59e0b' : '#ef4444';
@@ -59,7 +61,7 @@ export const CompletenessIndicator: React.FC<CompletenessIndicatorProps> = ({ en
                 border: `1px solid ${has ? withAlpha(FIELD_COLORS[f] || '#ffffff', '55') : '#3f3f46'}`,
               }}
             >
-              {FIELD_LABELS[f] || f}
+              {chartFieldLabel(f, locale)}
             </span>
           );
         })}

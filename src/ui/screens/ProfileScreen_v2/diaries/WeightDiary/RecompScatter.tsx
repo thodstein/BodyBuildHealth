@@ -1,6 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { colors } from '../../ui';
 import { formatWeight, weightToDisplay, weightUnitLabel, type ProfileUnits } from '../../diary-units';
+import { pick, type Locale } from '../../profile-i18n';
+import { formatWeightLocalized, weightDiaryDate, weightDisplayUnit } from './weight-i18n';
 
 export interface RectLike {
   left: number;
@@ -43,6 +45,7 @@ interface Point {
 interface RecompScatterProps {
   points: Point[];
   units?: ProfileUnits;
+  locale?: Locale;
 }
 
 const PAD = 50;
@@ -82,13 +85,17 @@ const tickValues = (min: number, max: number, n: number): number[] => {
   return arr;
 };
 
-export const RecompScatter: React.FC<RecompScatterProps> = ({ points, units = 'metric' }) => {
+export const RecompScatter: React.FC<RecompScatterProps> = ({ points, units = 'metric', locale = 'ru' }) => {
   const data = useMemo(() => toPoint(points), [points]);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [tooltip, setTooltip] = useState<{ x: number; y: number; text: string; date: string } | null>(null);
 
   if (!data.length)
-    return <div style={{ padding: 20, color: colors.textMuted }}>Недостаточно данных. Нужен вес и % жира.</div>;
+    return (
+      <div style={{ padding: 20, color: colors.textMuted }}>
+        {pick(locale, 'Недостаточно данных. Нужен вес и % жира.', 'Not enough data. Weight and % fat required.')}
+      </div>
+    );
 
   const ws = points.map((p) => p.x);
   const bs = points.map((p) => p.y);
@@ -117,7 +124,13 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points, units = 'm
     const clientX = 'touches' in ev ? ev.touches[0].clientX : ev.clientX;
     const clientY = 'touches' in ev ? ev.touches[0].clientY : ev.clientY;
     const pt = clientToViewBoxPoint(clientX, clientY, rect, SVG_W, SVG_H);
-    const text = `${p.date}\n${formatWeight(p.weight, units)}, ${p.bf}% жира${p.muscle ? `\nмышцы ${formatWeight(p.muscle, units)}` : ''}`;
+    const wText = locale === 'en' ? formatWeightLocalized(p.weight, units, locale) : formatWeight(p.weight, units);
+    const mText = p.muscle
+      ? locale === 'en'
+        ? formatWeightLocalized(p.muscle, units, locale)
+        : formatWeight(p.muscle, units)
+      : '';
+    const text = `${weightDiaryDate(p.date, locale)}\n${wText}, ${p.bf}% ${pick(locale, 'жира', 'fat')}${p.muscle ? `\n${pick(locale, 'мышцы', 'muscle')} ${mText}` : ''}`;
     setTooltip({ x: pt.x, y: pt.y, text, date: p.date });
   };
 
@@ -130,7 +143,7 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points, units = 'm
         viewBox={`0 0 ${SVG_W} ${SVG_H}`}
         width="100%"
         role="img"
-        aria-label="Рекомпозиция: вес vs % жира"
+        aria-label={pick(locale, 'Рекомпозиция: вес vs % жира', 'Recomposition: weight vs % fat')}
       >
         <defs>
           <linearGradient id="recompGrad" x1="0" y1="0" x2="1" y2="1">
@@ -175,7 +188,7 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points, units = 'm
           fontSize="11"
           opacity={0.7}
         >
-          ▲ Рекомпозиция
+          {pick(locale, '▲ Рекомпозиция', '▲ Recomposition')}
         </text>
         <text
           x={PAD + (tx(midX) - PAD) / 2}
@@ -185,7 +198,7 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points, units = 'm
           fontSize="11"
           opacity={0.7}
         >
-          ▼ Недостаток веса
+          {pick(locale, '▼ Недостаток веса', '▼ Underweight')}
         </text>
         <text
           x={tx(midX) + (SVG_W - PAD - tx(midX)) / 2}
@@ -259,7 +272,7 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points, units = 'm
 
         {/* axes labels */}
         <text x={SVG_W / 2} y={SVG_H - 6} textAnchor="middle" fill="#ffffff" fontSize="10">
-          Вес, {weightUnitLabel(units)}
+          {pick(locale, 'Вес', 'Weight')}, {weightDisplayUnit(units, locale)}
         </text>
         <text
           x={12}
@@ -269,7 +282,7 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points, units = 'm
           fontSize="10"
           transform={`rotate(-90 12 ${SVG_H / 2})`}
         >
-          % жира
+          {pick(locale, '% жира', '% fat')}
         </text>
 
         {/* tick labels */}
@@ -314,11 +327,11 @@ export const RecompScatter: React.FC<RecompScatterProps> = ({ points, units = 'm
         )}
       </svg>
       <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap', fontSize: 11, color: colors.textMuted }}>
-        <span>Цвет: от старой к новой записи</span>
+        <span>{pick(locale, 'Цвет: от старой к новой записи', 'Color: old to new entries')}</span>
         <span>·</span>
-        <span>Размер: мышечная масса</span>
+        <span>{pick(locale, 'Размер: мышечная масса', 'Size: muscle mass')}</span>
         <span>·</span>
-        <span>Линия: путь изменений</span>
+        <span>{pick(locale, 'Линия: путь изменений', 'Line: change path')}</span>
       </div>
     </div>
   );

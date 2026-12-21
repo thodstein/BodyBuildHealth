@@ -3,11 +3,14 @@ import { colors, withAlpha } from '../../ui';
 import type { WeightEntry } from '../../../../../engines/profile-store';
 import { localIsoDate, parseLocalIsoDate } from '../../../../../core/local-date';
 import { detectAnomalies } from '../../diary-helpers';
-import { weightToDisplay, weightUnitLabel, type ProfileUnits } from '../../diary-units';
+import { weightToDisplay, type ProfileUnits } from '../../diary-units';
+import { pick, type Locale } from '../../profile-i18n';
+import { weightDiaryDate, weightDiaryShortDate, weightDisplayUnit } from './weight-i18n';
 
 interface WeeklyHistogramImprovedProps {
   rows: WeightEntry[];
   units?: ProfileUnits;
+  locale?: Locale;
 }
 
 interface WeekData {
@@ -19,8 +22,9 @@ interface WeekData {
   anomaly?: boolean;
 }
 
-const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows, units = 'metric' }) => {
+const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows, units = 'metric', locale = 'ru' }) => {
   const disp = (kg: number) => weightToDisplay(kg, units).toFixed(1);
+  const wUnit = weightDisplayUnit(units, locale);
   const [hover, setHover] = useState<{
     week: string;
     mean: number;
@@ -89,7 +93,7 @@ const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows,
         boxShadow: '0 10px 28px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)',
       }}
     >
-      <b style={{ fontSize: 14 }}>📊 Среднее по неделям</b>
+      <b style={{ fontSize: 14 }}>📊 {pick(locale, 'Среднее по неделям', 'Weekly average')}</b>
       <div style={{ position: 'relative', height: chartH + 30, marginTop: 10 }}>
         {/* Y axis */}
         <div
@@ -152,7 +156,7 @@ const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows,
                 </div>
                 <div style={{ height: h, background: bg, borderRadius: '4px 4px 0 0', transition: 'opacity 0.15s' }} />
                 <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginTop: 3, whiteSpace: 'nowrap' }}>
-                  {w.week.slice(5)}
+                  {weightDiaryShortDate(w.week, locale)}
                 </div>
               </div>
             );
@@ -177,18 +181,24 @@ const WeeklyHistogramImproved: React.FC<WeeklyHistogramImprovedProps> = ({ rows,
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            <div style={{ color: '#ffffff', marginBottom: 2 }}>{hover.week}</div>
+            <div style={{ color: '#ffffff', marginBottom: 2 }}>
+              {locale === 'en' ? weightDiaryDate(hover.week, locale) : hover.week}
+            </div>
             <div>
-              Среднее:{' '}
+              {pick(locale, 'Среднее', 'Average')}:{' '}
               <b>
-                {disp(hover.mean)} {weightUnitLabel(units)}
+                {disp(hover.mean)} {wUnit}
               </b>
             </div>
             <div>
-              Мин/макс: {disp(hover.min)} / {disp(hover.max)}
+              {pick(locale, 'Мин/макс', 'Min/max')}: {disp(hover.min)} / {disp(hover.max)}
             </div>
-            <div>Записей: {hover.count}</div>
-            {hover.anomaly && <div style={{ color: '#ef4444', marginTop: 2 }}>⚠ Аномалия</div>}
+            <div>
+              {pick(locale, 'Записей', 'Entries')}: {hover.count}
+            </div>
+            {hover.anomaly && (
+              <div style={{ color: '#ef4444', marginTop: 2 }}>⚠ {pick(locale, 'Аномалия', 'Anomaly')}</div>
+            )}
           </div>
         )}
       </div>

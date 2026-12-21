@@ -20,6 +20,7 @@ import { getWeightLog } from '../../../engines/profile-store';
 import { readDiaryEntries as readDiaryEntriesFromStorage } from '../../../engines/diary-storage';
 import { INJECTION_ZONES, NEEDLE_GAUGES, TECHNIQUES } from '../../../engines/injection-diary.engine';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
+import { pick, useLocale, type Locale } from './profile-i18n';
 
 export interface UndoAction {
   id: number;
@@ -99,8 +100,12 @@ export const migrateLegacyRoutine = (raw: string | null): ActiveRoutine | null =
   return null;
 };
 
-export const daysAgoLabel = (days: number): string =>
-  days <= 0 ? 'сегодня' : days === 1 ? 'вчера' : `${days} дн. назад`;
+export const daysAgoLabel = (days: number, locale: Locale = 'ru'): string =>
+  days <= 0
+    ? pick(locale, 'сегодня', 'today')
+    : days === 1
+      ? pick(locale, 'вчера', 'yesterday')
+      : pick(locale, `${days} дн. назад`, `${days} d ago`);
 export const staleColorFor = (days: number, base: string): string =>
   days >= 14 ? '#ef4444' : days >= 7 ? '#f97316' : days >= 3 ? '#f59e0b' : base;
 
@@ -503,6 +508,7 @@ export const ScalePicker: React.FC<{
   dense?: boolean;
   height?: number;
 }> = ({ value, onChange, min = 0, max, labels, toneFn, dense, height }) => {
+  const locale = useLocale();
   const steps: number[] = [];
   for (let v = min; v <= max; v++) steps.push(v);
   const tone =
@@ -531,7 +537,7 @@ export const ScalePicker: React.FC<{
       role="radiogroup"
       tabIndex={0}
       onKeyDown={onKeyDown}
-      aria-label="Шкала оценки"
+      aria-label={pick(locale, 'Шкала оценки', 'Rating scale')}
       aria-valuenow={value}
     >
       {steps.map((v) => {
@@ -580,6 +586,7 @@ export const StepperInput: React.FC<{
   invalid?: boolean;
   ariaLabel?: string;
 }> = ({ value, onChange, step = 1, min, max, unit, large, compact, invalid, ariaLabel }) => {
+  const locale = useLocale();
   const valueRef = useRef(value);
   useEffect(() => {
     valueRef.current = value;
@@ -646,7 +653,7 @@ export const StepperInput: React.FC<{
   });
   return (
     <div style={{ display: 'flex', alignItems: 'stretch', gap: 6 }}>
-      <button type="button" style={btn} {...holdProps(-1)} aria-label="Уменьшить">
+      <button type="button" style={btn} {...holdProps(-1)} aria-label={pick(locale, 'Уменьшить', 'Decrease')}>
         −
       </button>
       <div style={{ position: 'relative', flex: 1 }}>
@@ -688,7 +695,7 @@ export const StepperInput: React.FC<{
           </span>
         )}
       </div>
-      <button type="button" style={btn} {...holdProps(1)} aria-label="Увеличить">
+      <button type="button" style={btn} {...holdProps(1)} aria-label={pick(locale, 'Увеличить', 'Increase')}>
         +
       </button>
     </div>
@@ -932,6 +939,7 @@ export const DiaryModalShell: React.FC<{
   fill?: { current: number; total: number } | null;
   children: React.ReactNode;
 }> = ({ open, onClose, title, icon, color, subtitle, width = 420, onSubmit, footer, spark, stale, fill, children }) => {
+  const locale = useLocale();
   const cardRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -1158,19 +1166,19 @@ export const DiaryModalShell: React.FC<{
                     border: `1px solid ${withAlpha(staleColor, '55')}`,
                     animation: 'diary-badge-in 0.25s ease-out',
                   }}
-                  title="Давность последней записи"
+                  title={pick(locale, 'Давность последней записи', 'Time since last entry')}
                 >
                   <span style={{ display: 'inline-flex', verticalAlign: '-2px', marginRight: 5 }}>
                     <NativeIcon name="clock" size={11} />
                   </span>
-                  {daysAgoLabel(stale.days)}
+                  {daysAgoLabel(stale.days, locale)}
                 </span>
               )}
               <button
                 type="button"
                 className="dm-close-btn"
                 onClick={onClose}
-                aria-label="Закрыть"
+                aria-label={pick(locale, 'Закрыть', 'Close')}
                 style={{
                   background: 'rgba(255,255,255,0.06)',
                   border: `1px solid ${colors.borderHover}`,
@@ -1219,7 +1227,11 @@ export const DiaryModalShell: React.FC<{
               >
                 {fill && fill.total > 0 && (
                   <div
-                    title={`Заполнено ${fill.current}/${fill.total}`}
+                    title={pick(
+                      locale,
+                      `Заполнено ${fill.current}/${fill.total}`,
+                      `Filled ${fill.current}/${fill.total}`,
+                    )}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -1254,10 +1266,10 @@ export const DiaryModalShell: React.FC<{
                   </div>
                 )}
                 <button type="button" className="dm-ghost-btn" onClick={onClose} style={btnGhost}>
-                  Отмена
+                  {pick(locale, 'Отмена', 'Cancel')}
                 </button>
                 <button type="submit" className="dm-primary-btn" style={btnPrimary(color)}>
-                  💾 Сохранить{' '}
+                  {pick(locale, '💾 Сохранить', '💾 Save')}{' '}
                   <span className="dm-save-arrow" style={{ display: 'inline-block', transition: 'transform 0.15s' }}>
                     →
                   </span>
@@ -1306,6 +1318,7 @@ export const DateInput: React.FC<{ value: string; onChange: (v: string) => void;
 
 /** Кнопка-бейдж «Сегодня» у даты */
 export const TodayChip: React.FC<{ date: string; onToday: () => void }> = ({ date, onToday }) => {
+  const locale = useLocale();
   const isToday = date === todayIso();
   return (
     <button
@@ -1326,7 +1339,7 @@ export const TodayChip: React.FC<{ date: string; onToday: () => void }> = ({ dat
         transition: 'all 0.15s',
       }}
     >
-      {isToday ? '✓ Сегодня' : '📅 Сегодня'}
+      {isToday ? pick(locale, '✓ Сегодня', '✓ Today') : pick(locale, '📅 Сегодня', '📅 Today')}
     </button>
   );
 };

@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { toastStore } from '../../../core/toast';
 import { colors, withAlpha } from './ui';
+import { pick, useLocale, type Locale } from './profile-i18n';
 import {
   AVATAR_MAX_DIM,
   AVATAR_MAX_SOURCE_BYTES,
@@ -26,6 +27,35 @@ import {
 
 const AVATAR_SIZE = 44;
 const MAX_SOURCE_MB = Math.round(AVATAR_MAX_SOURCE_BYTES / (1024 * 1024));
+
+/** EN-переводы ошибок profile-avatar/обработки (RU — дефолт и ключ). */
+const AVATAR_ERROR_EN: Record<string, string> = {
+  'Файл не выбран': 'No file selected',
+  'Формат не поддерживается: выберите PNG, JPEG или WebP': 'Unsupported format: choose PNG, JPEG or WebP',
+  'Фото слишком большое: максимум 2 МБ': 'Photo is too large: maximum 2 MB',
+  'Файл пустой — выберите другое фото': 'The file is empty — choose another photo',
+  'Не удалось прочитать изображение': 'Could not read the image',
+  'Не удалось прочитать изображение — выберите PNG, JPEG или WebP':
+    'Could not read the image — choose PNG, JPEG or WebP',
+  'Не удалось обработать фото — попробуйте другое изображение': 'Could not process the photo — try another image',
+  'Не удалось прочитать размеры изображения': 'Could not read image dimensions',
+  'Фото слишком большое — попробуйте другое изображение': 'Photo is too large — try another image',
+  'Фото слишком большое — выберите файл меньше 2 МБ': 'Photo is too large — choose a file under 2 MB',
+  'Фото не подходит: нужен PNG, JPEG или WebP до 220 КБ': 'Invalid photo: PNG, JPEG or WebP up to 220 KB required',
+  'Хранилище недоступно — фото не сохранено': 'Storage unavailable — photo not saved',
+  'Не удалось сохранить фото — возможно, недостаточно места на устройстве':
+    'Could not save the photo — the device may be out of storage',
+  'Не удалось удалить фото': 'Could not delete the photo',
+  'Не удалось прочитать файл': 'Could not read the file',
+  'Не удалось прочитать файл — истекло время ожидания': 'Could not read the file — timed out',
+  'Не удалось загрузить изображение': 'Could not load the image',
+  'Не удалось обработать изображение': 'Could not process the image',
+  'Не удалось обработать фото': 'Could not process the photo',
+  'Не удалось сохранить фото': 'Could not save the photo',
+};
+
+const avatarErrorText = (message: string, locale: Locale): string =>
+  pick(locale, message, AVATAR_ERROR_EN[message] ?? message);
 
 const sheetBtnStyle = (kind: 'primary' | 'danger' | 'ghost'): React.CSSProperties => ({
   width: '100%',
@@ -59,6 +89,7 @@ export interface ProfileAvatarButtonProps {
 }
 
 export const ProfileAvatarButton: React.FC<ProfileAvatarButtonProps> = ({ initials, processFile }) => {
+  const locale = useLocale();
   const [avatar, setAvatar] = useState<string | null>(() => readProfileAvatar()?.dataUrl ?? null);
   const [imgBroken, setImgBroken] = useState(false);
   const [open, setOpen] = useState(false);
@@ -257,7 +288,7 @@ export const ProfileAvatarButton: React.FC<ProfileAvatarButtonProps> = ({ initia
         if (!aliveRef.current) return;
         const msg = err instanceof Error && err.message ? err.message : 'Не удалось обработать фото';
         setError(msg);
-        toastStore.error(msg);
+        toastStore.error(avatarErrorText(msg, locale));
         return;
       }
       if (!aliveRef.current) return;
@@ -266,14 +297,14 @@ export const ProfileAvatarButton: React.FC<ProfileAvatarButtonProps> = ({ initia
       } catch (err) {
         const msg = err instanceof Error && err.message ? err.message : 'Не удалось сохранить фото';
         setError(msg);
-        toastStore.error(msg);
+        toastStore.error(avatarErrorText(msg, locale));
         return;
       }
       setAvatar(next);
       setImgBroken(false);
       setError(null);
       setOpen(false);
-      toastStore.success('Фото профиля обновлено');
+      toastStore.success(pick(locale, 'Фото профиля обновлено', 'Profile photo updated'));
       notifyProfileAvatarChanged();
     } finally {
       busyRef.current = false;
@@ -293,14 +324,14 @@ export const ProfileAvatarButton: React.FC<ProfileAvatarButtonProps> = ({ initia
     } catch (err) {
       const msg = err instanceof Error && err.message ? err.message : 'Не удалось удалить фото';
       setError(msg);
-      toastStore.error(msg);
+      toastStore.error(avatarErrorText(msg, locale));
       return;
     }
     setAvatar(null);
     setImgBroken(false);
     setError(null);
     setOpen(false);
-    toastStore.success('Фото профиля удалено');
+    toastStore.success(pick(locale, 'Фото профиля удалено', 'Profile photo deleted'));
     notifyProfileAvatarChanged();
   };
 
@@ -313,8 +344,8 @@ export const ProfileAvatarButton: React.FC<ProfileAvatarButtonProps> = ({ initia
         type="button"
         className="pf-hero-avatar"
         data-hero-avatar="btn"
-        aria-label="Аватар профиля"
-        title="Аватар профиля"
+        aria-label={pick(locale, 'Аватар профиля', 'Profile avatar')}
+        title={pick(locale, 'Аватар профиля', 'Profile avatar')}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={openSheet}
@@ -383,7 +414,7 @@ export const ProfileAvatarButton: React.FC<ProfileAvatarButtonProps> = ({ initia
                 ref={sheetRef}
                 role="dialog"
                 aria-modal="true"
-                aria-label="Фото профиля"
+                aria-label={pick(locale, 'Фото профиля', 'Profile photo')}
                 tabIndex={-1}
                 data-hero-avatar="sheet"
                 onClick={(e) => e.stopPropagation()}
@@ -410,10 +441,15 @@ export const ProfileAvatarButton: React.FC<ProfileAvatarButtonProps> = ({ initia
                     />
                   )}
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 900, color: '#fff', lineHeight: 1.2 }}>Фото профиля</div>
+                    <div style={{ fontSize: 14, fontWeight: 900, color: '#fff', lineHeight: 1.2 }}>
+                      {pick(locale, 'Фото профиля', 'Profile photo')}
+                    </div>
                     <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.62)', lineHeight: 1.35, marginTop: 2 }}>
-                      PNG, JPEG или WebP до {MAX_SOURCE_MB} МБ · {AVATAR_MAX_DIM}×{AVATAR_MAX_DIM} · хранится только на
-                      этом устройстве
+                      {pick(
+                        locale,
+                        `PNG, JPEG или WebP до ${MAX_SOURCE_MB} МБ · ${AVATAR_MAX_DIM}×${AVATAR_MAX_DIM} · хранится только на этом устройстве`,
+                        `PNG, JPEG or WebP up to ${MAX_SOURCE_MB} MB · ${AVATAR_MAX_DIM}×${AVATAR_MAX_DIM} · stored only on this device`,
+                      )}
                     </div>
                   </div>
                 </div>
@@ -424,7 +460,7 @@ export const ProfileAvatarButton: React.FC<ProfileAvatarButtonProps> = ({ initia
                     data-hero-avatar="error"
                     style={{ fontSize: 11.5, fontWeight: 700, color: '#fca5a5', lineHeight: 1.35 }}
                   >
-                    {error}
+                    {avatarErrorText(error, locale)}
                   </div>
                 )}
 
@@ -432,7 +468,7 @@ export const ProfileAvatarButton: React.FC<ProfileAvatarButtonProps> = ({ initia
                   ref={inputRef}
                   type="file"
                   accept="image/*"
-                  aria-label="Выбрать фото профиля"
+                  aria-label={pick(locale, 'Выбрать фото профиля', 'Choose profile photo')}
                   data-hero-avatar="input"
                   style={{ display: 'none' }}
                   onChange={handlePick}
@@ -452,7 +488,9 @@ export const ProfileAvatarButton: React.FC<ProfileAvatarButtonProps> = ({ initia
                   }}
                   style={{ ...sheetBtnStyle('primary'), opacity: busy ? 0.6 : 1 }}
                 >
-                  {busy ? 'Обработка фото…' : 'Загрузить фото'}
+                  {busy
+                    ? pick(locale, 'Обработка фото…', 'Processing photo…')
+                    : pick(locale, 'Загрузить фото', 'Upload photo')}
                 </button>
 
                 {avatar && (
@@ -463,7 +501,7 @@ export const ProfileAvatarButton: React.FC<ProfileAvatarButtonProps> = ({ initia
                     onClick={handleRemove}
                     style={{ ...sheetBtnStyle('danger'), opacity: busy ? 0.6 : 1 }}
                   >
-                    Удалить фото
+                    {pick(locale, 'Удалить фото', 'Delete photo')}
                   </button>
                 )}
 
@@ -474,7 +512,7 @@ export const ProfileAvatarButton: React.FC<ProfileAvatarButtonProps> = ({ initia
                   onClick={closeSheet}
                   style={{ ...sheetBtnStyle('ghost'), opacity: busy ? 0.6 : 1 }}
                 >
-                  Закрыть
+                  {pick(locale, 'Закрыть', 'Close')}
                 </button>
               </div>
             </div>,

@@ -12,7 +12,6 @@ import {
 } from '../../../engines/weight-photo-store';
 import { readDiaryEntries, saveDiaryEntries } from '../../../engines/diary-storage';
 import { useProfileRefresh } from '../../../core/profile-manager';
-import { useLocale } from '../../../data/interactions-labels';
 import { toastStore } from '../../../core/toast';
 import { formatWeight, getProfileUnits, weightRateToDisplay, weightUnitLabel } from './diary-units';
 import { AccordionSection, colors, withAlpha } from './ui';
@@ -31,7 +30,7 @@ import {
 import { calculateTrend } from './diaries/BPDiary/bp-trend-prediction';
 import { buildDiariesExportHtml } from './diary-pdf-export';
 import { saveTextFileApk, printHtmlApk } from '../../../core/apk-share';
-import { pick, shareOutcomeText } from './profile-i18n';
+import { formatProfileDate, localeTag, pick, shareOutcomeText, useLocale, type Locale } from './profile-i18n';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate, parseLocalIsoDate } from '../../../core/local-date';
 import { PROFILE_ROUTINE_SESSION_KEY, collectProfileDiaryKeySets } from './profile-reset';
@@ -118,6 +117,173 @@ function resolveInitialDiaryView(view?: string): DiaryKey | null {
   if (!view || view === 'diary') return null;
   return INITIAL_DIARY_VIEWS[view] ?? null;
 }
+
+/** EN-словарь видимых строк вкладки «Дневники» (RU — дефолт, ключ = точная RU-строка). */
+const DIARIES_EN: Record<string, string> = {
+  // ── Названия дневников ──
+  Сон: 'Sleep',
+  Давление: 'Blood pressure',
+  Вес: 'Weight',
+  Инъекция: 'Injection',
+  'Вес и замеры': 'Weight & measurements',
+  Инъекции: 'Injections',
+  Здоровье: 'Health',
+  Кардио: 'Cardio',
+  Симптомы: 'Symptoms',
+  Боль: 'Pain',
+  Нейро: 'Neuro',
+  Акне: 'Acne',
+  Гематология: 'Hematology',
+  Замеры: 'Measurements',
+  кг: 'kg',
+  'уд/мин': 'bpm',
+
+  // ── Рутинг ──
+  'Утренний лог': 'Morning log',
+  'Вечерний лог': 'Evening log',
+  'Давление и ЧСС': 'BP & HR',
+  'вес записан': 'weight logged',
+  'давление записано': 'blood pressure logged',
+  'запись обновлена': 'entry updated',
+  'запись добавлена': 'entry added',
+  'Запись веса обновлена': 'Weight entry updated',
+  'Запись веса добавлена': 'Weight entry added',
+  'Запись инъекции обновлена': 'Injection entry updated',
+  'Запись инъекции добавлена': 'Injection entry added',
+  'Кардио-сессия добавлена': 'Cardio session added',
+  Заполнить: 'Fill',
+  'Пропустить шаг': 'Skip step',
+  Пропустить: 'Skip',
+  'Отменить лог': 'Cancel log',
+  'Утренний лог: сон → АД (с ЧСС) → вес → здоровье': 'Morning log: sleep → BP (with HR) → weight → health',
+  'Вечерний лог: АД (с ЧСС)': 'Evening log: BP (with HR)',
+
+  // ── Уведомления и ошибки ──
+  '↩ Отменить': '↩ Undo',
+  'Закрыть уведомление': 'Close notification',
+  '⚠ Не удалось сохранить запись: недостаточно места на устройстве':
+    '⚠ Could not save entry: not enough storage on device',
+  '⚠ Не удалось сохранить вес: недостаточно места на устройстве':
+    '⚠ Could not save weight: not enough storage on device',
+  '⚠ Не удалось отменить изменение: недостаточно места на устройстве':
+    '⚠ Could not undo the change: not enough storage on device',
+  '⚠ Не удалось восстановить архив здоровья': '⚠ Could not restore the health archive',
+  '⚠ Не удалось сбросить дневники: недостаточно места на устройстве — данные не тронуты':
+    '⚠ Could not reset diaries: not enough storage on device — data untouched',
+  '⚠ Не удалось очистить фото веса — дневники не тронуты': '⚠ Could not clear weight photos — diaries untouched',
+  '⚠ Не удалось очистить фото отчётов — дневники не тронуты': '⚠ Could not clear report photos — diaries untouched',
+  '⚠ Не удалось восстановить дневники: недостаточно места на устройстве':
+    '⚠ Could not restore diaries: not enough storage on device',
+  '⚠ Не удалось восстановить фото веса': '⚠ Could not restore weight photos',
+  '⚠ Не удалось восстановить фото отчётов': '⚠ Could not restore report photos',
+
+  // ── Виджет «Сегодня» и рутинг ──
+  '🎉 Все дневники заполнены на сегодня!': '🎉 All diaries filled for today!',
+  'Темп:': 'Pace:',
+
+  // ── Кросс-аналитика ──
+  '🔗 Кросс-аналитика + тренд (r≥0.4)': '🔗 Cross-analysis + trend (r≥0.4)',
+  'АД тренд:': 'BP trend:',
+  'Вес Δ': 'Weight Δ',
+  'r≥0.4 — порог умеренной связи': 'r≥0.4 — moderate correlation threshold',
+  сильная: 'strong',
+  умеренная: 'moderate',
+
+  // ── Секции и поиск ──
+  'Встроенные дневники': 'Built-in diaries',
+  '6 дневников: сон, давление, вес и замеры, инъекции, здоровье, кардио':
+    '6 diaries: sleep, blood pressure, weight & measurements, injections, health, cardio',
+  'Быстрая навигация по дневникам': 'Quick diary navigation',
+  'Быстро добавить': 'Quick add',
+  'Скрыть быстрое добавление': 'Hide quick add',
+  'Быстрое добавление записи': 'Quick entry add',
+  'Поиск дневника…': 'Search diaries…',
+  'Поиск дневника': 'Search diaries',
+  'Очистить поиск': 'Clear search',
+  'Ничего не найдено': 'Nothing found',
+  'Сбросить поиск': 'Reset search',
+  Данные: 'Data',
+  'Импорт, экспорт и сброс всех дневников': 'Import, export and reset of all diaries',
+  '📤 Экспорт всех дневников (JSON)': '📤 Export all diaries (JSON)',
+  'Печать / HTML (PDF через печать)': 'Print / HTML (PDF via print)',
+  'Импорт файла': 'Import file',
+  '📥 Импорт': '📥 Import',
+  'Подтвердить сброс': 'Confirm reset',
+  'Сбросить всё': 'Reset all',
+  'Отмена сброса': 'Cancel reset',
+  'Подтверждение сброса дневников': 'Confirm diary reset',
+  'Удалить ВСЕ записи ВСЕХ встроенных дневников? Сразу после сброса доступна отмена (undo). Подтверждение автоматически отменится через 5 секунд.':
+    'Delete ALL entries from ALL built-in diaries? Undo is available right after the reset. The confirmation is cancelled automatically after 5 seconds.',
+  'Подтверждение импорта дневников': 'Confirm diary import',
+  'Объединить цели и импортировать': 'Merge goals and import',
+  'Заменить цели и импортировать': 'Replace goals and import',
+  Импортировать: 'Import',
+  'Отмена импорта': 'Cancel import',
+  'Дневники в других блоках': 'Diaries in other sections',
+  'Быстрый переход к дневнику нужного блока (с подтверждением)':
+    'Quick jump to a diary in another section (with confirmation)',
+
+  // ── Ошибки импорта ──
+  'Корень не объект': 'Root is not an object',
+  'Отсутствует поле diaries': 'Missing diaries field',
+  'Неверная структура': 'Invalid structure',
+  'неверный формат': 'invalid format',
+  '❌ Ошибка импорта: не удалось прочитать файл': '❌ Import error: could not read the file',
+  '📥 Дневники импортированы': '📥 Diaries imported',
+  'архив сна': 'sleep archive',
+  сон: 'sleep',
+  'архив АД': 'BP archive',
+  давление: 'blood pressure',
+  'архив инъекций': 'injection archive',
+  инъекции: 'injections',
+  симптомы: 'symptoms',
+  боль: 'pain',
+  нейро: 'neuro',
+  акне: 'acne',
+  гематология: 'hematology',
+  'архив здоровья': 'health archive',
+  здоровье: 'health',
+  'архив кардио': 'cardio archive',
+  кардио: 'cardio',
+  'расписание инъекций': 'injection schedule',
+  'цели сна': 'sleep goals',
+  'метрики дня': 'daily metrics',
+  'архив веса': 'weight archive',
+  'скрытые алерты АД': 'dismissed BP alerts',
+  'заметки отчёта': 'report notes',
+  цели: 'goals',
+  вес: 'weight',
+  'цели профиля': 'profile goals',
+
+  // ── Ссылки на другие блоки ──
+  'Дневник питания': 'Nutrition diary',
+  'Питание: КБЖУ, приёмы, анализ рациона': 'Nutrition: macros, meals, diet analysis',
+  'Журнал тренировок': 'Workout log',
+  'Тренировочный дневник со снарядами': 'Training diary with equipment',
+  'Мой курс': 'My cycle',
+  'Текущий курс, фазы, дозировки': 'Current cycle, phases, dosages',
+  'Дневник поддержки': 'Support diary',
+  'Приём БАДов, протоколы, побочки': 'Supplement intake, protocols, side effects',
+  Анализы: 'Labs',
+  'Результаты лабораторных исследований': 'Lab test results',
+  'Тренер-отчёт': 'Coach report',
+  'Анализ тренировок, прогрессии': 'Training and progression analysis',
+  'Фарма-отчёт': 'Pharma report',
+  'Курс, фазы, перекрёстные риски': 'Cycle, phases, cross-risks',
+  'Врач-отчёт': 'Doctor report',
+  'Анализы: отклонения, динамика': 'Labs: deviations, trends',
+  'Отчёт по питанию': 'Nutrition report',
+  'КБЖУ за день/неделю/месяц': 'Macros for day/week/month',
+  'Отчёт поддержки': 'Support report',
+  'Совместимость, побочки': 'Compatibility, side effects',
+  'Отчёт по рискам': 'Risk report',
+  'Риск по системам органов': 'Organ-system risk',
+  'Кастомный отчёт': 'Custom report',
+  'Сводный отчёт по разделам': 'Summary report by sections',
+};
+
+const Ld = (locale: Locale, ru: string, en?: string): string => pick(locale, ru, en ?? DIARIES_EN[ru] ?? ru);
+const daysWord = (locale: Locale, n: number): string => pick(locale, 'дн.', n === 1 ? 'day' : 'days');
 
 /* ── Типы для встроенных дневников ── */
 
@@ -219,8 +385,14 @@ interface BuiltInDiaryRow {
 function loadDiary<T>(key: string): T[] {
   return readDiaryEntries<T>(key);
 }
-function toastSaveFailed(): void {
-  toastStore.error('⚠ Не удалось сохранить запись: недостаточно места на устройстве');
+function toastSaveFailed(locale: Locale = 'ru'): void {
+  toastStore.error(
+    pick(
+      locale,
+      '⚠ Не удалось сохранить запись: недостаточно места на устройстве',
+      '⚠ Could not save entry: not enough storage on device',
+    ),
+  );
 }
 
 function saveDiary<T>(key: string, data: T[], silent = false): boolean {
@@ -237,8 +409,14 @@ function saveDiary<T>(key: string, data: T[], silent = false): boolean {
   return true;
 }
 
-function toastWeightSaveError(): void {
-  toastStore.error('⚠ Не удалось сохранить вес: недостаточно места на устройстве');
+function toastWeightSaveError(locale: Locale = 'ru'): void {
+  toastStore.error(
+    pick(
+      locale,
+      '⚠ Не удалось сохранить вес: недостаточно места на устройстве',
+      '⚠ Could not save weight: not enough storage on device',
+    ),
+  );
 }
 
 const CARDIO_KEY = 'he_cardio_sessions';
@@ -514,6 +692,8 @@ const Snackbar: React.FC<{ action: UndoAction | null; onUndo: () => void; onDism
   onUndo,
   onDismiss,
 }) => {
+  const locale = useLocale();
+  const L = (ru: string, en?: string): string => Ld(locale, ru, en);
   useEffect(() => {
     if (!action) return;
     if (undoTimer) clearTimeout(undoTimer);
@@ -569,11 +749,11 @@ const Snackbar: React.FC<{ action: UndoAction | null; onUndo: () => void; onDism
             flexShrink: 0,
           }}
         >
-          ↩ Отменить
+          {L('↩ Отменить')}
         </button>
         <button
           onClick={onDismiss}
-          aria-label="Закрыть уведомление"
+          aria-label={L('Закрыть уведомление')}
           style={{
             background: 'transparent',
             border: 'none',
@@ -702,92 +882,100 @@ const QuickLinkRow: React.FC<{ links: QuickLink[]; ariaLabel: string; onNavigate
   links,
   ariaLabel,
   onNavigate,
-}) => (
-  <div
-    role="navigation"
-    aria-label={ariaLabel}
-    className="pf-quicklinks"
-    style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}
-  >
-    {links.map((link) => (
-      <button
-        key={link.target}
-        onClick={() => onNavigate?.(link.target)}
-        aria-label={`Открыть ${link.label}: ${link.desc || ''}`}
-        className="pf-quicklink"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          padding: '13px 14px',
-          borderRadius: 16,
-          cursor: 'pointer',
-          textAlign: 'left',
-          minHeight: 64,
-          background: `linear-gradient(135deg, ${link.color}1c, ${link.color}08)`,
-          border: `1px solid ${link.color}45`,
-          color: colors.text,
-          boxShadow: '0 6px 18px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.06)',
-          transition: 'transform 0.15s, box-shadow 0.15s, background 0.15s',
-          position: 'relative',
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.background = `${link.color}26`;
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.background = `linear-gradient(135deg, ${link.color}1c, ${link.color}08)`;
-        }}
-      >
-        <div
-          aria-hidden="true"
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 13,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: `linear-gradient(135deg, ${link.color}35, ${link.color}12)`,
-            border: `1px solid ${link.color}45`,
-            boxShadow: `0 4px 12px ${link.color}26, inset 0 1px 0 rgba(255,255,255,0.12)`,
-            fontSize: 19,
-            flexShrink: 0,
-            color: '#fff',
-          }}
-        >
-          {link.icon}
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff', letterSpacing: '-0.1px' }}>{link.label}</div>
-          {link.desc && (
-            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.4 }}>
-              {link.desc}
+}) => {
+  const locale = useLocale();
+  const L = (ru: string, en?: string): string => Ld(locale, ru, en);
+  return (
+    <div
+      role="navigation"
+      aria-label={ariaLabel}
+      className="pf-quicklinks"
+      style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}
+    >
+      {links.map((link) => {
+        const label = L(link.label);
+        const desc = link.desc ? L(link.desc) : '';
+        return (
+          <button
+            key={link.target}
+            onClick={() => onNavigate?.(link.target)}
+            aria-label={pick(locale, `Открыть ${label}: ${desc}`, `Open ${label}: ${desc}`)}
+            className="pf-quicklink"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              padding: '13px 14px',
+              borderRadius: 16,
+              cursor: 'pointer',
+              textAlign: 'left',
+              minHeight: 64,
+              background: `linear-gradient(135deg, ${link.color}1c, ${link.color}08)`,
+              border: `1px solid ${link.color}45`,
+              color: colors.text,
+              boxShadow: '0 6px 18px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.06)',
+              transition: 'transform 0.15s, box-shadow 0.15s, background 0.15s',
+              position: 'relative',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = `${link.color}26`;
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = `linear-gradient(135deg, ${link.color}1c, ${link.color}08)`;
+            }}
+          >
+            <div
+              aria-hidden="true"
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 13,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: `linear-gradient(135deg, ${link.color}35, ${link.color}12)`,
+                border: `1px solid ${link.color}45`,
+                boxShadow: `0 4px 12px ${link.color}26, inset 0 1px 0 rgba(255,255,255,0.12)`,
+                fontSize: 19,
+                flexShrink: 0,
+                color: '#fff',
+              }}
+            >
+              {link.icon}
             </div>
-          )}
-        </div>
-        <span
-          aria-hidden="true"
-          style={{
-            width: 30,
-            height: 30,
-            borderRadius: 10,
-            flexShrink: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: `${link.color}16`,
-            border: `1px solid ${link.color}30`,
-            color: '#fff',
-            fontSize: 14,
-            fontWeight: 800,
-          }}
-        >
-          →
-        </span>
-      </button>
-    ))}
-  </div>
-);
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff', letterSpacing: '-0.1px' }}>{label}</div>
+              {desc && (
+                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.4 }}>
+                  {desc}
+                </div>
+              )}
+            </div>
+            <span
+              aria-hidden="true"
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 10,
+                flexShrink: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: `${link.color}16`,
+                border: `1px solid ${link.color}30`,
+                color: '#fff',
+                fontSize: 14,
+                fontWeight: 800,
+              }}
+            >
+              →
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
 
 /* ── Главный компонент ── */
 
@@ -798,6 +986,12 @@ export const ProfileDiariesTab: React.FC<{
   useProfileRefresh();
   const locale = useLocale();
   const units = getProfileUnits();
+  const L = (ru: string, en?: string): string => Ld(locale, ru, en);
+  const diaryTitle = (key: string): string => L(DIARY_META[key]?.title ?? key);
+  const formatWeightL = (kg: number): string => {
+    const raw = formatWeight(kg, units);
+    return locale === 'en' ? raw.replace(/кг$/, 'kg') : raw;
+  };
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [activeDiary, setActiveDiary] = useState<DiaryKey | null>(() => resolveInitialDiaryView(initialView));
 
@@ -964,7 +1158,7 @@ export const ProfileDiariesTab: React.FC<{
     else if (r.step === 'health') setAddHealthOpen(true);
   };
   const routineUndoLabel = (action: string) =>
-    routine ? `${ROUTINE_KIND_LABELS[routine.kind]} · ${ROUTINE_STEP_LABELS[routine.step]}: ${action}` : action;
+    routine ? `${L(ROUTINE_KIND_LABELS[routine.kind])} · ${L(ROUTINE_STEP_LABELS[routine.step])}: ${action}` : action;
 
   const pushUndo = (label: string, undo: () => void) => {
     setUndoQueue((q) => pushUndoAction(q, label, undo));
@@ -989,20 +1183,20 @@ export const ProfileDiariesTab: React.FC<{
     const updated = [...prev.filter((x) => x.date !== entry.date), entry].sort((a, b) => a.date.localeCompare(b.date));
     const routineAtWeight = routine?.step === 'weight';
     const label = routineAtWeight
-      ? routineUndoLabel('вес записан')
+      ? routineUndoLabel(L('вес записан'))
       : replaced
-        ? 'Запись веса обновлена'
-        : 'Запись веса добавлена';
+        ? L('Запись веса обновлена')
+        : L('Запись веса добавлена');
     try {
       await saveWeightLog(updated);
     } catch {
-      toastWeightSaveError();
+      toastWeightSaveError(locale);
       return false;
     }
     setWeights(updated);
     pushUndo(label, () => {
       setWeights(prev);
-      void saveWeightLog(prev).catch(() => toastWeightSaveError());
+      void saveWeightLog(prev).catch(() => toastWeightSaveError(locale));
     });
     if (routineAtWeight) advanceRoutine();
     return true;
@@ -1012,7 +1206,7 @@ export const ProfileDiariesTab: React.FC<{
   const writeBpEntries = (entries: CoreBPEntry[]): CoreBPEntry[] | null => {
     const ordered = commitBpEntriesChecked(entries);
     if (!ordered) {
-      toastSaveFailed();
+      toastSaveFailed(locale);
       return null;
     }
     return ordered;
@@ -1021,7 +1215,7 @@ export const ProfileDiariesTab: React.FC<{
   const persistCardio = (entries: unknown[]): boolean => {
     // Через движок: live ≤500, overflow — в архив, атомарно с откатом при квоте.
     if (!replaceCardioLogChecked(entries as any)) {
-      toastSaveFailed();
+      toastSaveFailed(locale);
       return false;
     }
     return true;
@@ -1053,7 +1247,7 @@ export const ProfileDiariesTab: React.FC<{
     if (ok && next.symptoms) ok = saveDiary(SYMPTOMS_DIARY_KEY, next.symptoms, true);
     if (!ok) {
       restoreKeys(rawSnap);
-      toastSaveFailed();
+      toastSaveFailed(locale);
       return false;
     }
     return true;
@@ -1251,6 +1445,7 @@ export const ProfileDiariesTab: React.FC<{
   const filteredDiaries = builtInDiaries.filter(
     (d) =>
       !normalizedSearch ||
+      diaryTitle(d.key).toLowerCase().includes(normalizedSearch) ||
       DIARY_META[d.key].title.toLowerCase().includes(normalizedSearch) ||
       d.last.toLowerCase().includes(normalizedSearch),
   );
@@ -1381,10 +1576,10 @@ export const ProfileDiariesTab: React.FC<{
     goals?: Record<string, unknown>;
     error?: string;
   } => {
-    if (!data || typeof data !== 'object') return { valid: false, diaries: {}, error: 'Корень не объект' };
+    if (!data || typeof data !== 'object') return { valid: false, diaries: {}, error: L('Корень не объект') };
     const d = data as Record<string, unknown>;
     if (!d.diaries || typeof d.diaries !== 'object')
-      return { valid: false, diaries: {}, error: 'Отсутствует поле diaries' };
+      return { valid: false, diaries: {}, error: L('Отсутствует поле diaries') };
     const diaries = d.diaries as Record<string, unknown>;
     const validated: Record<string, unknown[]> = {};
     const arrayKeys = [
@@ -1412,24 +1607,38 @@ export const ProfileDiariesTab: React.FC<{
     for (const key of arrayKeys) {
       const val = diaries[key];
       if (val !== undefined && val !== null) {
-        if (!Array.isArray(val)) return { valid: false, diaries: {}, error: `Поле ${key} должно быть массивом` };
+        if (!Array.isArray(val))
+          return {
+            valid: false,
+            diaries: {},
+            error: pick(locale, `Поле ${key} должно быть массивом`, `Field ${key} must be an array`),
+          };
         validated[key] = val;
       }
     }
     let reportNotes: string | undefined;
     if (diaries[REPORT_NOTES_KEY] !== undefined && diaries[REPORT_NOTES_KEY] !== null) {
       if (typeof diaries[REPORT_NOTES_KEY] !== 'string')
-        return { valid: false, diaries: {}, error: `${REPORT_NOTES_KEY} должен быть строкой` };
+        return {
+          valid: false,
+          diaries: {},
+          error: pick(locale, `${REPORT_NOTES_KEY} должен быть строкой`, `${REPORT_NOTES_KEY} must be a string`),
+        };
       reportNotes = diaries[REPORT_NOTES_KEY] as string;
     }
     if (diaries['he_sleep_goals'] !== undefined && diaries['he_sleep_goals'] !== null) {
       if (typeof diaries['he_sleep_goals'] !== 'object')
-        return { valid: false, diaries: {}, error: 'he_sleep_goals должен быть объектом' };
+        return {
+          valid: false,
+          diaries: {},
+          error: L('he_sleep_goals должен быть объектом', 'he_sleep_goals must be an object'),
+        };
       validated['he_sleep_goals'] = [diaries['he_sleep_goals'] as unknown] as unknown as unknown[];
     }
     let goals: Record<string, unknown> | undefined;
     if (d.goals !== undefined && d.goals !== null) {
-      if (typeof d.goals !== 'object') return { valid: false, diaries: {}, error: 'goals должен быть объектом' };
+      if (typeof d.goals !== 'object')
+        return { valid: false, diaries: {}, error: L('goals должен быть объектом', 'goals must be an object') };
       goals = d.goals as Record<string, unknown>;
     }
     return { valid: true, diaries: validated, reportNotes, goals };
@@ -1443,7 +1652,7 @@ export const ProfileDiariesTab: React.FC<{
       try {
         const raw = JSON.parse(String(reader.result || ''));
         const validation = validateDiaryImport(raw);
-        if (!validation.valid) throw new Error(validation.error || 'Неверная структура');
+        if (!validation.valid) throw new Error(validation.error || L('Неверная структура'));
         setPendingImport({
           fileName: file.name || 'diaries.json',
           diaries: validation.diaries,
@@ -1451,14 +1660,15 @@ export const ProfileDiariesTab: React.FC<{
           goals: validation.goals,
         });
       } catch (e) {
-        const message = '❌ Ошибка импорта: ' + (e instanceof Error ? e.message : 'неверный формат');
+        const message =
+          L('❌ Ошибка импорта: ', '❌ Import error: ') + (e instanceof Error ? e.message : L('неверный формат'));
         setPendingImport(null);
         setImportError(message);
         toastStore.error(message);
       }
     };
     reader.onerror = () => {
-      const message = '❌ Ошибка импорта: не удалось прочитать файл';
+      const message = L('❌ Ошибка импорта: не удалось прочитать файл');
       setPendingImport(null);
       setImportError(message);
       toastStore.error(message);
@@ -1664,8 +1874,12 @@ export const ProfileDiariesTab: React.FC<{
           /* ignore */
         }
       }
-      if (failures.includes('вес')) toastWeightSaveError();
-      const message = `❌ Импорт не выполнен: не удалось сохранить — ${failures.join(', ')}. Данные не изменены.`;
+      if (failures.includes('вес')) toastWeightSaveError(locale);
+      const message = pick(
+        locale,
+        `❌ Импорт не выполнен: не удалось сохранить — ${failures.join(', ')}. Данные не изменены.`,
+        `❌ Import failed: could not save — ${failures.map((f) => L(f)).join(', ')}. Data unchanged.`,
+      );
       setImportError(message);
       toastStore.error(message);
       setImportBusy(false);
@@ -1687,7 +1901,7 @@ export const ProfileDiariesTab: React.FC<{
     if (newGoals) setGoals(newGoals);
     setPendingImport(null);
     setImportError(null);
-    toastStore.success('📥 Дневники импортированы');
+    toastStore.success(L('📥 Дневники импортированы'));
     setImportBusy(false);
   };
 
@@ -1742,7 +1956,7 @@ export const ProfileDiariesTab: React.FC<{
               };
             });
             const completion = dailyCompletion(completionKeys);
-            const todayStr = new Date().toLocaleDateString('ru-RU', {
+            const todayStr = new Date().toLocaleDateString(localeTag(locale), {
               day: 'numeric',
               month: 'long',
               weekday: 'short',
@@ -1811,10 +2025,14 @@ export const ProfileDiariesTab: React.FC<{
                         letterSpacing: 0.5,
                       }}
                     >
-                      📅 Сегодня · {todayStr}
+                      {pick(locale, '📅 Сегодня ·', '📅 Today ·')} {todayStr}
                     </div>
                     <div style={{ fontSize: 14, fontWeight: 700, color: colors.text, marginTop: 2 }}>
-                      Заполнено {completion.filled} из {completion.total} дневников
+                      {pick(
+                        locale,
+                        `Заполнено ${completion.filled} из ${completion.total} дневников`,
+                        `${completion.filled} of ${completion.total} diaries filled`,
+                      )}
                     </div>
                     {/* Enhanced Today metrics */}
                     <div style={{ display: 'flex', gap: 12, marginTop: 8, flexWrap: 'wrap', fontSize: 12 }}>
@@ -1830,14 +2048,14 @@ export const ProfileDiariesTab: React.FC<{
                                 gap: 4,
                               }}
                             >
-                              <NativeIcon name="heart" size={12} /> {bp.systolic}/{bp.diastolic} · {bp.hr} уд/мин
+                              <NativeIcon name="heart" size={12} /> {bp.systolic}/{bp.diastolic} · {bp.hr} {L('уд/мин')}
                             </span>
                           );
                         return (
                           <span
                             style={{ color: colors.textMuted, display: 'inline-flex', alignItems: 'center', gap: 4 }}
                           >
-                            <NativeIcon name="heart" size={12} /> АД: —
+                            <NativeIcon name="heart" size={12} /> {L('АД: —', 'BP: —')}
                           </span>
                         );
                       })()}
@@ -1846,7 +2064,7 @@ export const ProfileDiariesTab: React.FC<{
                         if (w)
                           return (
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                              <NativeIcon name="kettlebell" size={13} /> {formatWeight(w.weight, units)}
+                              <NativeIcon name="kettlebell" size={13} /> {formatWeightL(w.weight)}
                               {w.bodyFat ? ` · ${w.bodyFat}%` : ''}
                             </span>
                           );
@@ -1854,7 +2072,7 @@ export const ProfileDiariesTab: React.FC<{
                           <span
                             style={{ color: colors.textMuted, display: 'inline-flex', alignItems: 'center', gap: 4 }}
                           >
-                            <NativeIcon name="kettlebell" size={13} /> Вес: —
+                            <NativeIcon name="kettlebell" size={13} /> {L('Вес: —', 'Weight: —')}
                           </span>
                         );
                       })()}
@@ -1863,14 +2081,15 @@ export const ProfileDiariesTab: React.FC<{
                         if (s)
                           return (
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                              <NativeIcon name="moon" size={12} /> {s.hours}ч · {s.quality}/5
+                              <NativeIcon name="moon" size={12} /> {s.hours}
+                              {L('ч', 'h')} · {s.quality}/5
                             </span>
                           );
                         return (
                           <span
                             style={{ color: colors.textMuted, display: 'inline-flex', alignItems: 'center', gap: 4 }}
                           >
-                            <NativeIcon name="moon" size={12} /> Сон: —
+                            <NativeIcon name="moon" size={12} /> {L('Сон: —', 'Sleep: —')}
                           </span>
                         );
                       })()}
@@ -1879,27 +2098,28 @@ export const ProfileDiariesTab: React.FC<{
                         if (c.length)
                           return (
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                              <NativeIcon name="activity" size={12} /> Кардио: {c.length} (
-                              {c.reduce((a, b) => a + b.durationMin, 0)} мин)
+                              <NativeIcon name="activity" size={12} /> {L('Кардио:', 'Cardio:')} {c.length} (
+                              {c.reduce((a, b) => a + b.durationMin, 0)} {L('мин', 'min')})
                             </span>
                           );
                         return (
                           <span
                             style={{ color: colors.textMuted, display: 'inline-flex', alignItems: 'center', gap: 4 }}
                           >
-                            <NativeIcon name="activity" size={12} /> Кардио: —
+                            <NativeIcon name="activity" size={12} /> {L('Кардио: —', 'Cardio: —')}
                           </span>
                         );
                       })()}
                     </div>
                     {completion.missing.length > 0 && (
                       <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 5, lineHeight: 1.45 }}>
-                        Не заполнено: {completion.missing.map((k) => DIARY_META[k as DiaryKey].title).join(', ')}
+                        {pick(locale, 'Не заполнено:', 'Missing:')}{' '}
+                        {completion.missing.map((k) => diaryTitle(k as DiaryKey)).join(', ')}
                       </div>
                     )}
                     {completion.pct === 100 && (
                       <div style={{ fontSize: 12, color: colors.primary, fontWeight: 800, marginTop: 5 }}>
-                        🎉 Все дневники заполнены на сегодня!
+                        {L('🎉 Все дневники заполнены на сегодня!')}
                       </div>
                     )}
                   </div>
@@ -1911,10 +2131,14 @@ export const ProfileDiariesTab: React.FC<{
                       <div
                         key={k.key}
                         onClick={() => setAddXxxOpenForKey(k.key)}
-                        title={`${DIARY_META[k.key].title}${filled ? ' ✓' : ' — нажмите, чтобы заполнить'}`}
+                        title={pick(
+                          locale,
+                          `${DIARY_META[k.key].title}${filled ? ' ✓' : ' — нажмите, чтобы заполнить'}`,
+                          `${diaryTitle(k.key)}${filled ? ' ✓' : ' — tap to fill'}`,
+                        )}
                         role="button"
                         tabIndex={0}
-                        aria-label={DIARY_META[k.key].title}
+                        aria-label={diaryTitle(k.key)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
@@ -1965,8 +2189,8 @@ export const ProfileDiariesTab: React.FC<{
                     }}
                   >
                     <span style={{ fontSize: 12, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap' }}>
-                      {routine.kind === 'morning' ? '🌅' : '🌆'} {ROUTINE_KIND_LABELS[routine.kind]} ·{' '}
-                      {ROUTINE_STEP_LABELS[routine.step]} ({routineIdx + 1}/{routineTotal})
+                      {routine.kind === 'morning' ? '🌅' : '🌆'} {L(ROUTINE_KIND_LABELS[routine.kind])} ·{' '}
+                      {L(ROUTINE_STEP_LABELS[routine.step])} ({routineIdx + 1}/{routineTotal})
                     </span>
                     <div
                       style={{
@@ -1991,7 +2215,11 @@ export const ProfileDiariesTab: React.FC<{
                     <button
                       type="button"
                       onClick={() => openRoutineStepModal(routine)}
-                      aria-label={`Заполнить: ${ROUTINE_STEP_LABELS[routine.step]}`}
+                      aria-label={pick(
+                        locale,
+                        `Заполнить: ${ROUTINE_STEP_LABELS[routine.step]}`,
+                        `Fill: ${L(ROUTINE_STEP_LABELS[routine.step])}`,
+                      )}
                       style={{
                         background: 'linear-gradient(135deg, rgba(245,158,11,0.3), rgba(245,158,11,0.12))',
                         border: '1px solid rgba(245,158,11,0.5)',
@@ -2006,12 +2234,12 @@ export const ProfileDiariesTab: React.FC<{
                         boxShadow: '0 4px 14px rgba(245,158,11,0.22)',
                       }}
                     >
-                      ✍ Заполнить
+                      {L('✍ Заполнить', '✍ Fill')}
                     </button>
                     <button
                       type="button"
                       onClick={advanceRoutine}
-                      aria-label="Пропустить шаг"
+                      aria-label={L('Пропустить шаг')}
                       style={{
                         background: 'rgba(255,255,255,0.07)',
                         border: '1px solid rgba(255,255,255,0.18)',
@@ -2026,12 +2254,12 @@ export const ProfileDiariesTab: React.FC<{
                       }}
                       className="pf-routine-skip"
                     >
-                      ⏭ Пропустить
+                      {L('⏭ Пропустить', '⏭ Skip')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setRoutinePersist(null)}
-                      aria-label="Отменить лог"
+                      aria-label={L('Отменить лог')}
                       className="pf-routine-x"
                       style={{
                         background: 'transparent',
@@ -2076,7 +2304,8 @@ export const ProfileDiariesTab: React.FC<{
                         transition: 'all 0.2s',
                       }}
                     >
-                      🌅 Утренний лог: сон → АД (с ЧСС) → вес → здоровье
+                      {'🌅 '}
+                      {L('Утренний лог: сон → АД (с ЧСС) → вес → здоровье')}
                     </button>
                     <button
                       type="button"
@@ -2102,7 +2331,8 @@ export const ProfileDiariesTab: React.FC<{
                         transition: 'all 0.2s',
                       }}
                     >
-                      🌆 Вечерний лог: АД (с ЧСС)
+                      {'🌆 '}
+                      {L('Вечерний лог: АД (с ЧСС)')}
                     </button>
                   </div>
                 )}
@@ -2133,7 +2363,7 @@ export const ProfileDiariesTab: React.FC<{
                       if (pace || streak > 0) {
                         items.push({
                           key: k.key,
-                          label: DIARY_META[k.key].title,
+                          label: diaryTitle(k.key),
                           icon: DIARY_META[k.key].icon,
                           color: DIARY_META[k.key].color,
                           streak,
@@ -2180,7 +2410,7 @@ export const ProfileDiariesTab: React.FC<{
                               fontVariantNumeric: 'tabular-nums',
                             }}
                           >
-                            🔥 {it.streak} дн.
+                            🔥 {it.streak} {daysWord(locale, it.streak)}
                           </div>
                         )}
                         {it.pace && (
@@ -2192,7 +2422,11 @@ export const ProfileDiariesTab: React.FC<{
                                 fontVariantNumeric: 'tabular-nums',
                               }}
                             >
-                              Темп: {it.pace.achieved}/{it.pace.needed} дн.
+                              {pick(
+                                locale,
+                                `Темп: ${it.pace.achieved}/${it.pace.needed} дн.`,
+                                `Pace: ${it.pace.achieved}/${it.pace.needed} ${daysWord(locale, it.pace.needed)}`,
+                              )}
                             </div>
                             <div
                               style={{
@@ -2276,14 +2510,14 @@ export const ProfileDiariesTab: React.FC<{
                 .map((e) => ({ date: e.date, value: Number(e.hemato?.totalScore ?? 0) }))
                 .filter((p) => Number.isFinite(p.value)),
             } as any;
-            const allCorrs = computeAllCorrelations(diariesMap as any);
+            const allCorrs = computeAllCorrelations(diariesMap as any, undefined, locale);
             const strongCorrs = allCorrs.filter((c) => Math.abs(c.r) >= 0.4).slice(0, 6);
             const weakCorrs = allCorrs.filter((c) => Math.abs(c.r) < 0.4).slice(0, 2);
             const sleepTarget = goals.sleepHours > 0 ? goals.sleepHours : 8;
             const sleepGoal: WeeklyHistogramGoal = {
               key: 'sleep',
               target: sleepTarget,
-              label: `Сон ≥ ${sleepTarget}ч`,
+              label: L(`Сон ≥ ${sleepTarget}ч`, `Sleep ≥ ${sleepTarget}h`),
               color: '#a78bfa',
             };
             const hist = buildWeeklyHistogram(sleepPoints, [sleepGoal]);
@@ -2335,7 +2569,7 @@ export const ProfileDiariesTab: React.FC<{
                     marginBottom: 10,
                   }}
                 >
-                  🔗 Кросс-аналитика + тренд (r≥0.4)
+                  {L('🔗 Кросс-аналитика + тренд (r≥0.4)')}
                 </div>
                 {hist.length > 0 &&
                   (() => {
@@ -2347,7 +2581,11 @@ export const ProfileDiariesTab: React.FC<{
                         {hist.slice(-6).map((h) => (
                           <div
                             key={h.weekStart}
-                            title={`${h.weekStart}: ${h.mean.toFixed(1)} ч, ${h.count}д${h.goal ? ` (цель ${h.goal.target}ч)` : ''}`}
+                            title={pick(
+                              locale,
+                              `${h.weekStart}: ${h.mean.toFixed(1)} ч, ${h.count}д${h.goal ? ` (цель ${h.goal.target}ч)` : ''}`,
+                              `${formatProfileDate(h.weekStart, 'en', { day: '2-digit', month: '2-digit' }) || h.weekStart}: ${h.mean.toFixed(1)} h, ${h.count}d${h.goal ? ` (goal ${h.goal.target}h)` : ''}`,
+                            )}
                             style={{
                               flex: '1 1 64px',
                               textAlign: 'center',
@@ -2390,12 +2628,21 @@ export const ProfileDiariesTab: React.FC<{
                                   fontWeight: 800,
                                 }}
                               >
-                                🎯 {h.goal.target}ч
+                                🎯 {h.goal.target}
+                                {L('ч', 'h')}
                               </div>
                             )}
-                            <div style={{ color: 'rgba(255,255,255,0.55)' }}>{h.weekStart.slice(5)}</div>
+                            <div style={{ color: 'rgba(255,255,255,0.55)' }}>
+                              {locale === 'en'
+                                ? formatProfileDate(h.weekStart, 'en', { day: '2-digit', month: '2-digit' }) ||
+                                  h.weekStart
+                                : h.weekStart.slice(5)}
+                            </div>
                             <div style={{ fontWeight: 800, color: '#fff', fontSize: 12 }}>{h.mean.toFixed(1)}</div>
-                            <div style={{ color: 'rgba(255,255,255,0.55)' }}>{h.count}д</div>
+                            <div style={{ color: 'rgba(255,255,255,0.55)' }}>
+                              {h.count}
+                              {L('д', 'd')}
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -2422,18 +2669,24 @@ export const ProfileDiariesTab: React.FC<{
                         }}
                       >
                         {c.label}: r={c.r.toFixed(2)} · n={c.n} {c.positive ? '↗' : '↘'}{' '}
-                        {c.strength === 'strong' ? 'сильная' : 'умеренная'}
+                        {c.strength === 'strong' ? L('сильная') : L('умеренная')}
                       </span>
                     ))}
                   </div>
                 ) : weakCorrs.length > 0 ? (
                   <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginBottom: 8, lineHeight: 1.5 }}>
-                    Слабые связи: {weakCorrs.map((c) => `${c.label} r=${c.r.toFixed(2)}`).join(' · ')} — нужно больше
-                    парных дней.
+                    {pick(
+                      locale,
+                      `Слабые связи: ${weakCorrs.map((c) => `${c.label} r=${c.r.toFixed(2)}`).join(' · ')} — нужно больше парных дней.`,
+                      `Weak links: ${weakCorrs.map((c) => `${c.label} r=${c.r.toFixed(2)}`).join(' · ')} — more paired days needed.`,
+                    )}
                   </div>
                 ) : (
                   <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginBottom: 8, lineHeight: 1.5 }}>
-                    Недостаточно парных дат для корреляций (нужно ≥3 общих дня).
+                    {L(
+                      'Недостаточно парных дат для корреляций (нужно ≥3 общих дня).',
+                      'Not enough paired dates for correlations (need ≥3 shared days).',
+                    )}
                   </div>
                 )}
                 {(bpTrend || weightTrend) && (
@@ -2451,7 +2704,7 @@ export const ProfileDiariesTab: React.FC<{
                   >
                     {bpTrend && typeof bpTrend === 'object' && 'slope' in (bpTrend as any) && (
                       <span>
-                        АД тренд:{' '}
+                        {L('АД тренд:')}{' '}
                         <b style={{ color: '#fff' }}>
                           {(bpTrend as any).slope > 0 ? '↗' : (bpTrend as any).slope < 0 ? '↘' : '→'}{' '}
                           {(bpTrend as any).slope?.toFixed?.(2) ?? ''}
@@ -2460,13 +2713,13 @@ export const ProfileDiariesTab: React.FC<{
                     )}
                     {weightTrend && (
                       <span>
-                        Вес Δ {weightRateToDisplay(weightTrend.slopePerDay * 7, units).toFixed(2)}{' '}
-                        {weightUnitLabel(units)}/нед{' '}
+                        {L('Вес Δ')} {weightRateToDisplay(weightTrend.slopePerDay * 7, units).toFixed(2)}{' '}
+                        {L(weightUnitLabel(units))}/{L('нед', 'wk')}{' '}
                         {weightTrend.slopePerDay > 0.05 ? '↗' : weightTrend.slopePerDay < -0.05 ? '↘' : '→'}
                       </span>
                     )}
                     <span style={{ marginLeft: 'auto', fontSize: 10.5, opacity: 0.7 }}>
-                      r≥0.4 — порог умеренной связи
+                      {L('r≥0.4 — порог умеренной связи')}
                     </span>
                   </div>
                 )}
@@ -2475,8 +2728,8 @@ export const ProfileDiariesTab: React.FC<{
           })()}
 
           <AccordionSection
-            title="Встроенные дневники"
-            subtitle="6 дневников: сон, давление, вес и замеры, инъекции, здоровье, кардио"
+            title={L('Встроенные дневники')}
+            subtitle={L('6 дневников: сон, давление, вес и замеры, инъекции, здоровье, кардио')}
             icon={<NativeIcon name="notebook" size={20} />}
             color={colors.purple}
             defaultOpen
@@ -2502,7 +2755,7 @@ export const ProfileDiariesTab: React.FC<{
                 WebkitBackdropFilter: 'blur(14px)',
               }}
               role="navigation"
-              aria-label="Быстрая навигация по дневникам"
+              aria-label={L('Быстрая навигация по дневникам')}
             >
               {builtInDiaries.map((d) => (
                 <button
@@ -2547,7 +2800,11 @@ export const ProfileDiariesTab: React.FC<{
                       }
                     } catch {}
                   }}
-                  aria-label={`Перейти к дневнику ${DIARY_META[d.key].title}`}
+                  aria-label={pick(
+                    locale,
+                    `Перейти к дневнику ${DIARY_META[d.key].title}`,
+                    `Go to ${diaryTitle(d.key)} diary`,
+                  )}
                   className="pf-dfilter"
                   style={{
                     flex: '0 0 auto',
@@ -2571,7 +2828,7 @@ export const ProfileDiariesTab: React.FC<{
                   <span style={{ display: 'inline-flex', lineHeight: 1, color: DIARY_META[d.key].color }}>
                     <NativeIcon name={DIARY_META[d.key].icon} size={14} />
                   </span>
-                  <span>{DIARY_META[d.key].title}</span>
+                  <span>{diaryTitle(d.key)}</span>
                 </button>
               ))}
             </div>
@@ -2579,7 +2836,7 @@ export const ProfileDiariesTab: React.FC<{
               <button
                 type="button"
                 onClick={() => setQuickAddOpen((v) => !v)}
-                aria-label="Быстро добавить"
+                aria-label={L('Быстро добавить')}
                 aria-expanded={quickAddOpen}
                 aria-controls="pf-quick-add-grid"
                 className="pf-quick-add-toggle"
@@ -2602,13 +2859,13 @@ export const ProfileDiariesTab: React.FC<{
                 }}
               >
                 <span aria-hidden="true">{quickAddOpen ? '✕' : '＋'}</span>
-                <span>{quickAddOpen ? 'Скрыть быстрое добавление' : 'Быстро добавить'}</span>
+                <span>{quickAddOpen ? L('Скрыть быстрое добавление') : L('Быстро добавить')}</span>
               </button>
               {quickAddOpen && (
                 <div
                   id="pf-quick-add-grid"
                   role="group"
-                  aria-label="Быстрое добавление записи"
+                  aria-label={L('Быстрое добавление записи')}
                   style={{
                     marginTop: 8,
                     padding: 10,
@@ -2628,8 +2885,8 @@ export const ProfileDiariesTab: React.FC<{
                         setQuickAddOpen(false);
                         onPick();
                       }}
-                      title={label}
-                      aria-label={label}
+                      title={L(label)}
+                      aria-label={L(label)}
                       style={{
                         textAlign: 'left',
                         padding: '10px 13px',
@@ -2647,7 +2904,7 @@ export const ProfileDiariesTab: React.FC<{
                       }}
                     >
                       <NativeIcon name={icon} size={16} />
-                      {label}
+                      {L(label)}
                     </button>
                   ))}
                 </div>
@@ -2658,7 +2915,7 @@ export const ProfileDiariesTab: React.FC<{
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Поиск дневника…"
+                placeholder={L('Поиск дневника…')}
                 className="pf-dsearch"
                 style={{
                   width: '100%',
@@ -2672,12 +2929,12 @@ export const ProfileDiariesTab: React.FC<{
                   boxSizing: 'border-box',
                   minHeight: 48,
                 }}
-                aria-label="Поиск дневника"
+                aria-label={L('Поиск дневника')}
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  aria-label="Очистить поиск"
+                  aria-label={L('Очистить поиск')}
                   className="pf-dclear"
                   style={{
                     position: 'absolute',
@@ -2706,7 +2963,7 @@ export const ProfileDiariesTab: React.FC<{
             </div>
             <div
               role="list"
-              aria-label="Встроенные дневники"
+              aria-label={L('Встроенные дневники')}
               style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 8 }}
             >
               {filteredDiaries.map((d) => (
@@ -2724,12 +2981,16 @@ export const ProfileDiariesTab: React.FC<{
                       ? (() => {
                           const e = healthEntries[0];
                           const parts: string[] = [];
-                          if (e.pain && e.pain.totalScore > 0) parts.push(`${e.pain.totalScore}/70 · боль`);
+                          if (e.pain && e.pain.totalScore > 0)
+                            parts.push(`${e.pain.totalScore}/70 · ${L('боль', 'pain')}`);
                           if (Array.isArray(e.symptoms) && e.symptoms.length)
-                            parts.push(`${e.symptoms.length} · симпт.`);
-                          if (e.neuro && e.neuro.totalScore > 0) parts.push(`${e.neuro.totalScore}/10 · нейро`);
-                          if (e.acne && e.acne.totalScore > 0) parts.push(`${e.acne.totalScore}/12 · акне`);
-                          if (e.hemato && e.hemato.totalScore > 0) parts.push(`${e.hemato.totalScore}/8 · кровь`);
+                            parts.push(`${e.symptoms.length} · ${L('симпт.', 'sympt.')}`);
+                          if (e.neuro && e.neuro.totalScore > 0)
+                            parts.push(`${e.neuro.totalScore}/10 · ${L('нейро', 'neuro')}`);
+                          if (e.acne && e.acne.totalScore > 0)
+                            parts.push(`${e.acne.totalScore}/12 · ${L('акне', 'acne')}`);
+                          if (e.hemato && e.hemato.totalScore > 0)
+                            parts.push(`${e.hemato.totalScore}/8 · ${L('кровь', 'blood')}`);
                           return parts.length ? parts.join(' · ') : undefined;
                         })()
                       : undefined
@@ -2775,9 +3036,9 @@ export const ProfileDiariesTab: React.FC<{
                 >
                   <NativeIcon name="search" size={30} />
                 </div>
-                <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>Ничего не найдено</div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>{L('Ничего не найдено')}</div>
                 <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.6)', marginTop: 5 }}>
-                  По запросу «{searchQuery}» дневников нет
+                  {pick(locale, `По запросу «${searchQuery}» дневников нет`, `No diaries match “${searchQuery}”`)}
                 </div>
                 <button
                   onClick={() => setSearchQuery('')}
@@ -2794,15 +3055,15 @@ export const ProfileDiariesTab: React.FC<{
                     minHeight: 44,
                   }}
                 >
-                  Сбросить поиск
+                  {L('Сбросить поиск')}
                 </button>
               </div>
             )}
           </AccordionSection>
 
           <AccordionSection
-            title="Данные"
-            subtitle="Импорт, экспорт и сброс всех дневников"
+            title={L('Данные')}
+            subtitle={L('Импорт, экспорт и сброс всех дневников')}
             icon={<NativeIcon name="inbox" size={20} />}
             color={colors.blue}
           >
@@ -2826,7 +3087,7 @@ export const ProfileDiariesTab: React.FC<{
                   boxShadow: '0 4px 16px rgba(96,165,250,0.16)',
                 }}
               >
-                📤 Экспорт всех дневников (JSON)
+                {L('📤 Экспорт всех дневников (JSON)')}
               </button>
               <button
                 onClick={exportAllDiariesPdf}
@@ -2847,7 +3108,7 @@ export const ProfileDiariesTab: React.FC<{
                   boxShadow: '0 4px 16px rgba(239,68,68,0.14)',
                 }}
               >
-                <NativeIcon name="file" size={14} /> Печать / HTML (PDF через печать)
+                <NativeIcon name="file" size={14} /> {L('Печать / HTML (PDF через печать)')}
               </button>
               <input
                 ref={importInputRef}
@@ -2859,7 +3120,7 @@ export const ProfileDiariesTab: React.FC<{
                   e.target.value = '';
                 }}
                 style={{ display: 'none' }}
-                aria-label="Импорт файла"
+                aria-label={L('Импорт файла')}
               />
               <button
                 onClick={() => importInputRef.current?.click()}
@@ -2880,7 +3141,7 @@ export const ProfileDiariesTab: React.FC<{
                   boxShadow: `0 4px 16px ${withAlpha(colors.primary, '24')}`,
                 }}
               >
-                📥 Импорт
+                {L('📥 Импорт')}
               </button>
               <button
                 ref={resetTriggerRef}
@@ -2934,7 +3195,7 @@ export const ProfileDiariesTab: React.FC<{
                   };
                   const toastResetFailed = () => {
                     toastStore.error(
-                      '⚠ Не удалось сбросить дневники: недостаточно места на устройстве — данные не тронуты',
+                      L('⚠ Не удалось сбросить дневники: недостаточно места на устройстве — данные не тронуты'),
                     );
                   };
                   // Незавершённое восстановление undo должно завершиться/отмениться
@@ -2951,7 +3212,7 @@ export const ProfileDiariesTab: React.FC<{
                     if (snapshot === null) throw new Error('weight photos unavailable');
                     photosSnap = snapshot;
                   } catch {
-                    toastStore.error('⚠ Не удалось очистить фото веса — дневники не тронуты');
+                    toastStore.error(L('⚠ Не удалось очистить фото веса — дневники не тронуты'));
                     return;
                   }
                   if (!loadedPhotoStore) return;
@@ -2967,7 +3228,7 @@ export const ProfileDiariesTab: React.FC<{
                     reportPhotoModule = mod;
                     reportPhotosSnap = snapshot;
                   } catch {
-                    toastStore.error('⚠ Не удалось очистить фото отчётов — дневники не тронуты');
+                    toastStore.error(L('⚠ Не удалось очистить фото отчётов — дневники не тронуты'));
                     return;
                   }
                   if (!reportPhotoModule) return;
@@ -3032,7 +3293,7 @@ export const ProfileDiariesTab: React.FC<{
                         /* ignore */
                       }
                     }
-                    toastStore.error('⚠ Не удалось очистить фото веса — дневники не тронуты');
+                    toastStore.error(L('⚠ Не удалось очистить фото веса — дневники не тронуты'));
                     return;
                   }
                   let reportPhotoClearFailed = false;
@@ -3050,7 +3311,7 @@ export const ProfileDiariesTab: React.FC<{
                         /* ignore */
                       }
                     }
-                    toastStore.error('⚠ Не удалось очистить фото отчётов — дневники не тронуты');
+                    toastStore.error(L('⚠ Не удалось очистить фото отчётов — дневники не тронуты'));
                     return;
                   }
                   if (resetPhotoGeneration.current !== generation) return;
@@ -3067,66 +3328,73 @@ export const ProfileDiariesTab: React.FC<{
                   setCardioLog([]);
                   setGoals({ sleepHours: 0, weightKg: 0, systolicTarget: 0 });
                   setRoutine(null);
-                  pushUndo(`🧹 Очищены все встроенные дневники (${total})`, () => {
-                    void (async () => {
-                      const undoGeneration = ++resetPhotoGeneration.current;
-                      const undoKeys = Object.keys(rawSnap);
-                      // Baseline = очищенное состояние: при частичном сбое undo откатываемся к нему,
-                      // чтобы UI (который ещё не меняли) и storage остались согласованными.
-                      const baseline = snapshotKeys(undoKeys);
-                      let undoFailed = false;
-                      for (const k of undoKeys) {
-                        const expected = rawSnap[k];
-                        try {
-                          if (expected === null) localStorage.removeItem(k);
-                          else localStorage.setItem(k, expected);
-                          if (localStorage.getItem(k) !== expected) {
+                  pushUndo(
+                    pick(
+                      locale,
+                      `🧹 Очищены все встроенные дневники (${total})`,
+                      `🧹 All built-in diaries cleared (${total})`,
+                    ),
+                    () => {
+                      void (async () => {
+                        const undoGeneration = ++resetPhotoGeneration.current;
+                        const undoKeys = Object.keys(rawSnap);
+                        // Baseline = очищенное состояние: при частичном сбое undo откатываемся к нему,
+                        // чтобы UI (который ещё не меняли) и storage остались согласованными.
+                        const baseline = snapshotKeys(undoKeys);
+                        let undoFailed = false;
+                        for (const k of undoKeys) {
+                          const expected = rawSnap[k];
+                          try {
+                            if (expected === null) localStorage.removeItem(k);
+                            else localStorage.setItem(k, expected);
+                            if (localStorage.getItem(k) !== expected) {
+                              undoFailed = true;
+                              break;
+                            }
+                          } catch {
                             undoFailed = true;
                             break;
                           }
+                        }
+                        if (undoFailed) {
+                          restoreKeys(baseline);
+                          toastStore.error(L('⚠ Не удалось восстановить дневники: недостаточно места на устройстве'));
+                          return;
+                        }
+                        restoreSessionKeys(sessionSnap);
+                        setSleepEntries(snap[SLEEP_DIARY_KEY] as SleepEntry[]);
+                        setBpEntries(snap[BP_DIARY_KEY] as BPEntry[]);
+                        setInjectionEntries(snap[INJECTION_DIARY_KEY] as InjectionEntry[]);
+                        setSymptomEntries(snap[SYMPTOMS_DIARY_KEY] as SymptomEntry[]);
+                        setPainEntries(snap[PAIN_DIARY_KEY] as PainEntry[]);
+                        setNeuroEntries(snap[NEURO_DIARY_KEY] as NeuroEntry[]);
+                        setAcneEntries(snap[ACNE_DIARY_KEY] as AcneEntry[]);
+                        setHematoEntries(snap[HEMATO_DIARY_KEY] as HematoEntry[]);
+                        setHealthEntries(snap[HEALTH_DIARY_KEY] as UnifiedHealthEntry[]);
+                        setWeights(snap[WEIGHT_LOG_KEY] as ReturnType<typeof getWeightLog>);
+                        setCardioLog(snap['he_cardio_sessions'] as ReturnType<typeof loadCardioLog>);
+                        setGoals(goalsSnap);
+                        setRoutine(migrateLegacyRoutine(sessionSnap[ROUTINE_KEY] ?? null));
+                        try {
+                          await enqueuePhotoOp(async () => {
+                            if (resetPhotoGeneration.current !== undoGeneration) return;
+                            await storeModule.restoreWeightPhotos(photosSnap);
+                          });
                         } catch {
-                          undoFailed = true;
-                          break;
+                          if (resetPhotoGeneration.current === undoGeneration) {
+                            toastStore.error(L('⚠ Не удалось восстановить фото веса'));
+                          }
                         }
-                      }
-                      if (undoFailed) {
-                        restoreKeys(baseline);
-                        toastStore.error('⚠ Не удалось восстановить дневники: недостаточно места на устройстве');
-                        return;
-                      }
-                      restoreSessionKeys(sessionSnap);
-                      setSleepEntries(snap[SLEEP_DIARY_KEY] as SleepEntry[]);
-                      setBpEntries(snap[BP_DIARY_KEY] as BPEntry[]);
-                      setInjectionEntries(snap[INJECTION_DIARY_KEY] as InjectionEntry[]);
-                      setSymptomEntries(snap[SYMPTOMS_DIARY_KEY] as SymptomEntry[]);
-                      setPainEntries(snap[PAIN_DIARY_KEY] as PainEntry[]);
-                      setNeuroEntries(snap[NEURO_DIARY_KEY] as NeuroEntry[]);
-                      setAcneEntries(snap[ACNE_DIARY_KEY] as AcneEntry[]);
-                      setHematoEntries(snap[HEMATO_DIARY_KEY] as HematoEntry[]);
-                      setHealthEntries(snap[HEALTH_DIARY_KEY] as UnifiedHealthEntry[]);
-                      setWeights(snap[WEIGHT_LOG_KEY] as ReturnType<typeof getWeightLog>);
-                      setCardioLog(snap['he_cardio_sessions'] as ReturnType<typeof loadCardioLog>);
-                      setGoals(goalsSnap);
-                      setRoutine(migrateLegacyRoutine(sessionSnap[ROUTINE_KEY] ?? null));
-                      try {
-                        await enqueuePhotoOp(async () => {
-                          if (resetPhotoGeneration.current !== undoGeneration) return;
-                          await storeModule.restoreWeightPhotos(photosSnap);
-                        });
-                      } catch {
-                        if (resetPhotoGeneration.current === undoGeneration) {
-                          toastStore.error('⚠ Не удалось восстановить фото веса');
+                        try {
+                          await reportPhotoStore.restoreReportPhotos(reportPhotosSnap);
+                        } catch {
+                          if (resetPhotoGeneration.current === undoGeneration) {
+                            toastStore.error(L('⚠ Не удалось восстановить фото отчётов'));
+                          }
                         }
-                      }
-                      try {
-                        await reportPhotoStore.restoreReportPhotos(reportPhotosSnap);
-                      } catch {
-                        if (resetPhotoGeneration.current === undoGeneration) {
-                          toastStore.error('⚠ Не удалось восстановить фото отчётов');
-                        }
-                      }
-                    })();
-                  });
+                      })();
+                    },
+                  );
                 }}
                 className="pf-data-btn"
                 style={{
@@ -3146,7 +3414,7 @@ export const ProfileDiariesTab: React.FC<{
                   boxShadow: '0 4px 16px rgba(239,68,68,0.14)',
                 }}
               >
-                <NativeIcon name="trash" size={14} /> {resetConfirmOpen ? 'Подтвердить сброс' : 'Сбросить всё'}
+                <NativeIcon name="trash" size={14} /> {resetConfirmOpen ? L('Подтвердить сброс') : L('Сбросить всё')}
               </button>
               {resetConfirmOpen && (
                 <button
@@ -3166,7 +3434,7 @@ export const ProfileDiariesTab: React.FC<{
                     color: '#fff',
                   }}
                 >
-                  Отмена сброса
+                  {L('Отмена сброса')}
                 </button>
               )}
             </div>
@@ -3174,7 +3442,7 @@ export const ProfileDiariesTab: React.FC<{
               <div
                 ref={resetConfirmDialogRef}
                 role="alertdialog"
-                aria-label="Подтверждение сброса дневников"
+                aria-label={L('Подтверждение сброса дневников')}
                 aria-describedby="pf-reset-confirm-desc"
                 tabIndex={-1}
                 style={{
@@ -3189,8 +3457,9 @@ export const ProfileDiariesTab: React.FC<{
                 }}
               >
                 <span id="pf-reset-confirm-desc" role="alert" aria-live="assertive">
-                  Удалить ВСЕ записи ВСЕХ встроенных дневников? Сразу после сброса доступна отмена (undo). Подтверждение
-                  автоматически отменится через 5 секунд.
+                  {L(
+                    'Удалить ВСЕ записи ВСЕХ встроенных дневников? Сразу после сброса доступна отмена (undo). Подтверждение автоматически отменится через 5 секунд.',
+                  )}
                 </span>
               </div>
             )}
@@ -3214,7 +3483,7 @@ export const ProfileDiariesTab: React.FC<{
             {pendingImport && (
               <div
                 role="alertdialog"
-                aria-label="Подтверждение импорта дневников"
+                aria-label={L('Подтверждение импорта дневников')}
                 style={{
                   marginTop: 10,
                   padding: 12,
@@ -3228,11 +3497,23 @@ export const ProfileDiariesTab: React.FC<{
                 }}
               >
                 <div style={{ fontSize: 12.5, lineHeight: 1.5 }}>
-                  Файл <b>{pendingImport.fileName}</b> проверен. Импорт заменит текущие записи дневников, которые есть в
-                  файле.
-                  {pendingImport.goals
-                    ? ' Выберите режим для целей: объединить со своими или заменить импортированными.'
-                    : ''}
+                  {locale === 'en' ? (
+                    <>
+                      File <b>{pendingImport.fileName}</b> verified. Import will replace the current diary entries
+                      present in the file.
+                      {pendingImport.goals
+                        ? ' Choose how to handle goals: merge with yours or replace with imported ones.'
+                        : ''}
+                    </>
+                  ) : (
+                    <>
+                      Файл <b>{pendingImport.fileName}</b> проверен. Импорт заменит текущие записи дневников, которые
+                      есть в файле.
+                      {pendingImport.goals
+                        ? ' Выберите режим для целей: объединить со своими или заменить импортированными.'
+                        : ''}
+                    </>
+                  )}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {pendingImport.goals ? (
@@ -3254,7 +3535,7 @@ export const ProfileDiariesTab: React.FC<{
                           color: '#fff',
                         }}
                       >
-                        Объединить цели и импортировать
+                        {L('Объединить цели и импортировать')}
                       </button>
                       <button
                         type="button"
@@ -3273,7 +3554,7 @@ export const ProfileDiariesTab: React.FC<{
                           color: '#fff',
                         }}
                       >
-                        Заменить цели и импортировать
+                        {L('Заменить цели и импортировать')}
                       </button>
                     </>
                   ) : (
@@ -3294,7 +3575,7 @@ export const ProfileDiariesTab: React.FC<{
                         color: '#fff',
                       }}
                     >
-                      Импортировать
+                      {L('Импортировать')}
                     </button>
                   )}
                   <button
@@ -3316,7 +3597,7 @@ export const ProfileDiariesTab: React.FC<{
                       color: '#fff',
                     }}
                   >
-                    Отмена импорта
+                    {L('Отмена импорта')}
                   </button>
                 </div>
               </div>
@@ -3324,12 +3605,12 @@ export const ProfileDiariesTab: React.FC<{
           </AccordionSection>
 
           <AccordionSection
-            title="Дневники в других блоках"
-            subtitle="Быстрый переход к дневнику нужного блока (с подтверждением)"
+            title={L('Дневники в других блоках')}
+            subtitle={L('Быстрый переход к дневнику нужного блока (с подтверждением)')}
             icon={<NativeIcon name="share" size={20} />}
             color={colors.blue}
           >
-            <QuickLinkRow links={QUICK_DIARY_LINKS} ariaLabel="Дневники в других блоках" onNavigate={onNavigate} />
+            <QuickLinkRow links={QUICK_DIARY_LINKS} ariaLabel={L('Дневники в других блоках')} onNavigate={onNavigate} />
           </AccordionSection>
 
           {/* ── Модальные окна для быстрого добавления из карточек дневников ── */}
@@ -3350,15 +3631,15 @@ export const ProfileDiariesTab: React.FC<{
                 );
                 const saved = commitSleepEntriesFromQuickAdd(updated);
                 if (!saved) {
-                  toastSaveFailed();
+                  toastSaveFailed(locale);
                   return false;
                 }
                 setSleepEntries(saved);
-                pushUndo(routineUndoLabel(replaced ? 'запись обновлена' : 'запись добавлена'), () => {
+                pushUndo(routineUndoLabel(L(replaced ? 'запись обновлена' : 'запись добавлена')), () => {
                   if (restoreSleepSnapshot(prevDiaryRaw, prevArchiveRaw)) {
                     setSleepEntries(loadDiary<SleepEntry>(SLEEP_DIARY_KEY));
                   } else {
-                    toastSaveFailed();
+                    toastSaveFailed(locale);
                   }
                 });
                 if (routine?.step === 'sleep') advanceRoutine();
@@ -3393,7 +3674,7 @@ export const ProfileDiariesTab: React.FC<{
                 const updated = writeBpEntries([...existing, entry]);
                 if (!updated) return false;
                 setBpEntries(updated.map((x) => ({ ...x, pulse: x.hr })));
-                pushUndo(routineUndoLabel('давление записано'), () => {
+                pushUndo(routineUndoLabel(L('давление записано')), () => {
                   const restored = writeBpEntries(prev);
                   if (restored) setBpEntries(restored.map((x) => ({ ...x, pulse: x.hr })));
                 });
@@ -3408,7 +3689,7 @@ export const ProfileDiariesTab: React.FC<{
               onClose={() => setAddBodyMeasurementsOpen(false)}
               onSave={(e) =>
                 commitWeightSave(e).catch(() => {
-                  toastWeightSaveError();
+                  toastWeightSaveError(locale);
                   return false;
                 })
               }
@@ -3420,7 +3701,7 @@ export const ProfileDiariesTab: React.FC<{
               onClose={() => setAddWeightOpen(false)}
               onSave={(e) =>
                 commitWeightSave(e).catch(() => {
-                  toastWeightSaveError();
+                  toastWeightSaveError(locale);
                   return false;
                 })
               }
@@ -3444,15 +3725,15 @@ export const ProfileDiariesTab: React.FC<{
                 );
                 const saved = commitInjectionEntriesFromQuickAdd(updated);
                 if (!saved) {
-                  toastSaveFailed();
+                  toastSaveFailed(locale);
                   return false;
                 }
                 setInjectionEntries(saved);
-                pushUndo(replaced ? 'Запись инъекции обновлена' : 'Запись инъекции добавлена', () => {
+                pushUndo(L(replaced ? 'Запись инъекции обновлена' : 'Запись инъекции добавлена'), () => {
                   if (restoreInjectionSnapshot(prevLiveRaw, prevArchiveRaw)) {
                     setInjectionEntries(loadDiary<InjectionEntry>(INJECTION_DIARY_KEY));
                   } else {
-                    toastStore.error('⚠ Не удалось отменить изменение: недостаточно места на устройстве');
+                    toastStore.error(L('⚠ Не удалось отменить изменение: недостаточно места на устройстве'));
                   }
                 });
                 return true;
@@ -3524,7 +3805,7 @@ export const ProfileDiariesTab: React.FC<{
                 if (acneNext) setAcneEntries(acneNext);
                 if (hematoNext) setHematoEntries(hematoNext);
                 if (symptomsNext) setSymptomEntries(symptomsNext);
-                pushUndo(routineUndoLabel(replacedHealth ? 'запись обновлена' : 'запись добавлена'), () => {
+                pushUndo(routineUndoLabel(L(replacedHealth ? 'запись обновлена' : 'запись добавлена')), () => {
                   if (
                     !writeHealthSet({
                       unified: prevUnified,
@@ -3537,7 +3818,7 @@ export const ProfileDiariesTab: React.FC<{
                   )
                     return;
                   if (!restoreHealthArchiveRaw(prevHealthArchiveRaw)) {
-                    toastStore.error('⚠ Не удалось восстановить архив здоровья');
+                    toastStore.error(L('⚠ Не удалось восстановить архив здоровья'));
                   }
                   setHealthEntries(getUnifiedHealthEntries());
                   if (e.pain) setPainEntries(prevPain);
@@ -3565,7 +3846,7 @@ export const ProfileDiariesTab: React.FC<{
                 // сессию за эту дату, которая всплывала после перезагрузки.
                 if (!persistCardio(updated)) return false;
                 setCardioLog(updated);
-                pushUndo('Кардио-сессия добавлена', () => {
+                pushUndo(L('Кардио-сессия добавлена'), () => {
                   if (persistCardio(prev)) setCardioLog(prev);
                 });
                 return true;

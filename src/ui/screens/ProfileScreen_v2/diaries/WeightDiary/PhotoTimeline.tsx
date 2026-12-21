@@ -10,10 +10,13 @@ import {
   weightUnitLabel,
   type ProfileUnits,
 } from '../../diary-units';
+import { pick, type Locale } from '../../profile-i18n';
+import { lengthDisplayUnit, weightDiaryDate, weightDisplayUnit } from './weight-i18n';
 
 interface PhotoTimelineProps {
   rows: WeightEntry[];
   units?: ProfileUnits;
+  locale?: Locale;
 }
 
 interface PhotoEntry {
@@ -24,7 +27,9 @@ interface PhotoEntry {
   waistCm?: number;
 }
 
-export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ rows, units = 'metric' }) => {
+export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ rows, units = 'metric', locale = 'ru' }) => {
+  const wUnit = weightDisplayUnit(units, locale);
+  const lUnit = lengthDisplayUnit(units, locale);
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const [lightbox, setLightbox] = useState<{ src: string; date: string } | null>(null);
 
@@ -65,8 +70,16 @@ export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ rows, units = 'met
   if (!photoEntries.length) {
     return (
       <div style={glassCard}>
-        <div style={{ ...metricLabel, fontSize: 13, marginBottom: 8 }}>📸 Лента прогресса (фото)</div>
-        <p style={{ color: c.text3, fontSize: 12 }}>Добавьте фото к записям веса для визуализации прогресса</p>
+        <div style={{ ...metricLabel, fontSize: 13, marginBottom: 8 }}>
+          📸 {pick(locale, 'Лента прогресса (фото)', 'Progress timeline (photos)')}
+        </div>
+        <p style={{ color: c.text3, fontSize: 12 }}>
+          {pick(
+            locale,
+            'Добавьте фото к записям веса для визуализации прогресса',
+            'Add photos to weight entries to visualize progress',
+          )}
+        </p>
       </div>
     );
   }
@@ -76,162 +89,175 @@ export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ rows, units = 'met
       <section style={glassCard}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <div style={{ ...metricLabel, fontSize: 13 }}>
-            📸 Лента прогресса{' '}
-            <span style={{ color: c.text3, fontWeight: 400 }}>({ruCount(photoEntries.length, RU_ENTRIES)} с фото)</span>
+            📸 {pick(locale, 'Лента прогресса', 'Progress timeline')}{' '}
+            <span style={{ color: c.text3, fontWeight: 400 }}>
+              (
+              {pick(locale, `${ruCount(photoEntries.length, RU_ENTRIES)} с фото`, `${photoEntries.length} with photos`)}
+              )
+            </span>
           </div>
-          <small style={{ color: c.text3, fontSize: 11 }}>Клик на фото — увеличить</small>
+          <small style={{ color: c.text3, fontSize: 11 }}>
+            {pick(locale, 'Клик на фото — увеличить', 'Tap a photo to enlarge')}
+          </small>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {photoEntries.map((entry, idx) => (
-            <div key={entry.date} style={glassTile}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '10px 0',
-                  cursor: 'pointer',
-                  borderBottom: `1px solid ${c.cardBorder}`,
-                  marginBottom: entry.photos.length > 0 && expandedIndex === idx ? '12px' : '0',
-                }}
-                onClick={() => setExpandedIndex(expandedIndex === idx ? null : idx)}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <div style={glowRing(c.blue, 32)}>
-                      <span style={{ ...metricValue, fontSize: 14, fontWeight: 700, color: c.blue, marginTop: 2 }}>
-                        📸
+          {photoEntries.map((entry, idx) => {
+            const dateText = weightDiaryDate(entry.date, locale);
+            return (
+              <div key={entry.date} style={glassTile}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '10px 0',
+                    cursor: 'pointer',
+                    borderBottom: `1px solid ${c.cardBorder}`,
+                    marginBottom: entry.photos.length > 0 && expandedIndex === idx ? '12px' : '0',
+                  }}
+                  onClick={() => setExpandedIndex(expandedIndex === idx ? null : idx)}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={glowRing(c.blue, 32)}>
+                        <span style={{ ...metricValue, fontSize: 14, fontWeight: 700, color: c.blue, marginTop: 2 }}>
+                          📸
+                        </span>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: 15,
+                          fontWeight: 700,
+                          fontVariantNumeric: 'tabular-nums',
+                          fontFamily: FONT,
+                          color: c.text,
+                        }}
+                      >
+                        {dateText}
                       </span>
                     </div>
-                    <span
-                      style={{
-                        fontSize: 15,
-                        fontWeight: 700,
-                        fontVariantNumeric: 'tabular-nums',
-                        fontFamily: FONT,
-                        color: c.text,
-                      }}
-                    >
-                      {entry.date}
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      {entry.weight !== undefined && (
+                        <span
+                          style={{
+                            ...metricValue,
+                            fontSize: 13,
+                            fontWeight: 700,
+                            color: c.green,
+                            background: c.gradGreen,
+                            WebkitBackgroundClip: 'text',
+                            WebkitTextFillColor: 'transparent',
+                            backgroundClip: 'text',
+                          }}
+                        >
+                          {weightToDisplay(entry.weight, units).toFixed(1)} {wUnit}
+                        </span>
+                      )}
+                      {entry.bodyFat !== undefined && (
+                        <span
+                          style={{
+                            ...metricValue,
+                            fontSize: 13,
+                            fontWeight: 700,
+                            background: c.gradOrange,
+                            WebkitBackgroundClip: 'text',
+                            WebkitTextFillColor: 'transparent',
+                            backgroundClip: 'text',
+                          }}
+                        >
+                          {entry.bodyFat.toFixed(1)}% {pick(locale, 'жир', 'fat')}
+                        </span>
+                      )}
+                      {entry.waistCm !== undefined && (
+                        <span
+                          style={{
+                            ...metricValue,
+                            fontSize: 13,
+                            fontWeight: 700,
+                            color: c.blue,
+                            background: c.gradBlue,
+                            WebkitBackgroundClip: 'text',
+                            WebkitTextFillColor: 'transparent',
+                            backgroundClip: 'text',
+                          }}
+                        >
+                          {pick(locale, 'Талия', 'Waist')} {lengthToDisplay(entry.waistCm, units).toFixed(1)} {lUnit}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    {entry.weight !== undefined && (
-                      <span
-                        style={{
-                          ...metricValue,
-                          fontSize: 13,
-                          fontWeight: 700,
-                          color: c.green,
-                          background: c.gradGreen,
-                          WebkitBackgroundClip: 'text',
-                          WebkitTextFillColor: 'transparent',
-                          backgroundClip: 'text',
-                        }}
-                      >
-                        {weightToDisplay(entry.weight, units).toFixed(1)} {weightUnitLabel(units)}
-                      </span>
-                    )}
-                    {entry.bodyFat !== undefined && (
-                      <span
-                        style={{
-                          ...metricValue,
-                          fontSize: 13,
-                          fontWeight: 700,
-                          background: c.gradOrange,
-                          WebkitBackgroundClip: 'text',
-                          WebkitTextFillColor: 'transparent',
-                          backgroundClip: 'text',
-                        }}
-                      >
-                        {entry.bodyFat.toFixed(1)}% жир
-                      </span>
-                    )}
-                    {entry.waistCm !== undefined && (
-                      <span
-                        style={{
-                          ...metricValue,
-                          fontSize: 13,
-                          fontWeight: 700,
-                          color: c.blue,
-                          background: c.gradBlue,
-                          WebkitBackgroundClip: 'text',
-                          WebkitTextFillColor: 'transparent',
-                          backgroundClip: 'text',
-                        }}
-                      >
-                        Талия {lengthToDisplay(entry.waistCm, units).toFixed(1)} {heightInputUnitLabel(units)}
-                      </span>
-                    )}
-                  </div>
+                  <span
+                    style={{
+                      color: c.text3,
+                      fontSize: 14,
+                      transition: 'transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+                      transform: expandedIndex === idx ? 'rotate(180deg)' : 'rotate(0deg)',
+                    }}
+                  >
+                    ▼
+                  </span>
                 </div>
-                <span
-                  style={{
-                    color: c.text3,
-                    fontSize: 14,
-                    transition: 'transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94)',
-                    transform: expandedIndex === idx ? 'rotate(180deg)' : 'rotate(0deg)',
-                  }}
-                >
-                  ▼
-                </span>
-              </div>
 
-              {expandedIndex === idx && (
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-                  {entry.photos.map((src, i) => (
-                    <img
-                      key={i}
-                      src={src}
-                      decoding="async"
-                      alt={`Progress ${entry.date} #${i + 1}`}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`Увеличить фото ${entry.date} #${i + 1}`}
-                      onClick={() => setLightbox({ src, date: entry.date })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setLightbox({ src, date: entry.date });
-                        }
-                      }}
-                      style={{
-                        maxWidth: 'calc(33.333% - 6px)',
-                        minWidth: 140,
-                        minHeight: 44,
-                        maxHeight: 280,
-                        borderRadius: 12,
-                        objectFit: 'cover',
-                        cursor: 'zoom-in',
-                        background: '#0c0c0e',
-                        boxShadow: '0 8px 24px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.06)',
-                        transition: 'transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94), box-shadow 0.2s',
-                      }}
-                      loading="lazy"
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.transform = 'scale(1.02)';
-                        e.currentTarget.style.boxShadow =
-                          '0 16px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.1)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = 'scale(1)';
-                        e.currentTarget.style.boxShadow =
-                          '0 8px 24px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.06)';
-                      }}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
+                {expandedIndex === idx && (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+                    {entry.photos.map((src, i) => (
+                      <img
+                        key={i}
+                        src={src}
+                        decoding="async"
+                        alt={`Progress ${dateText} #${i + 1}`}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={pick(
+                          locale,
+                          `Увеличить фото ${entry.date} #${i + 1}`,
+                          `Enlarge photo ${dateText} #${i + 1}`,
+                        )}
+                        onClick={() => setLightbox({ src, date: entry.date })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setLightbox({ src, date: entry.date });
+                          }
+                        }}
+                        style={{
+                          maxWidth: 'calc(33.333% - 6px)',
+                          minWidth: 140,
+                          minHeight: 44,
+                          maxHeight: 280,
+                          borderRadius: 12,
+                          objectFit: 'cover',
+                          cursor: 'zoom-in',
+                          background: '#0c0c0e',
+                          boxShadow: '0 8px 24px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.06)',
+                          transition: 'transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94), box-shadow 0.2s',
+                        }}
+                        loading="lazy"
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.transform = 'scale(1.02)';
+                          e.currentTarget.style.boxShadow =
+                            '0 16px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.1)';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.transform = 'scale(1)';
+                          e.currentTarget.style.boxShadow =
+                            '0 8px 24px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.06)';
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </section>
       {lightbox && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Фото ${lightbox.date}`}
+          aria-label={pick(locale, `Фото ${lightbox.date}`, `Photo ${weightDiaryDate(lightbox.date, locale)}`)}
           onClick={() => setLightbox(null)}
           style={{
             position: 'fixed',
@@ -246,7 +272,11 @@ export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ rows, units = 'met
         >
           <img
             src={lightbox.src}
-            alt={`Фото прогресса ${lightbox.date}`}
+            alt={pick(
+              locale,
+              `Фото прогресса ${lightbox.date}`,
+              `Progress photo ${weightDiaryDate(lightbox.date, locale)}`,
+            )}
             onClick={(e) => e.stopPropagation()}
             style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 12 }}
           />
@@ -256,7 +286,7 @@ export const PhotoTimeline: React.FC<PhotoTimelineProps> = ({ rows, units = 'met
               e.stopPropagation();
               setLightbox(null);
             }}
-            aria-label="Закрыть фото"
+            aria-label={pick(locale, 'Закрыть фото', 'Close photo')}
             style={{
               position: 'fixed',
               top: 16,

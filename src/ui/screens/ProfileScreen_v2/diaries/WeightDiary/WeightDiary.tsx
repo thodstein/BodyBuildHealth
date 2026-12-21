@@ -116,6 +116,15 @@ import {
   csvEscape,
   type RangeKey,
 } from './weight-insights';
+import { pick, useLocale, type Locale } from '../../profile-i18n';
+import {
+  lengthDisplayUnit,
+  weightDiaryDate,
+  weightDiaryShortDate,
+  weightDisplayUnit,
+  weightFieldLabel,
+  weightRateUnit,
+} from './weight-i18n';
 
 if (typeof document !== 'undefined') {
   const style = document.createElement('style');
@@ -142,7 +151,7 @@ if (typeof document !== 'undefined') {
     .wd-table-wrap td { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 5px 2px !important; border-bottom: 1px dashed rgba(255,255,255,0.06); }
     .wd-table-wrap td:last-child { border-bottom: none; }
     .wd-table-wrap td::before { content: attr(data-label); color: #ffffff; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; flex-shrink: 0; }
-    .wd-table-wrap td[data-label="Заметка"] { flex-direction: column; align-items: flex-start; }
+    .wd-table-wrap td[data-label="Заметка"], .wd-table-wrap td[data-label="Note"] { flex-direction: column; align-items: flex-start; }
   }
 `;
   document.head.appendChild(style);
@@ -150,10 +159,11 @@ if (typeof document !== 'undefined') {
 
 /* ── Мини-спарклайн тренда в таблице ── */
 
-const TrendSpark: React.FC<{ row: WeightEntry; rows: WeightEntry[]; goalDir: 1 | -1 | 0 }> = ({
+const TrendSpark: React.FC<{ row: WeightEntry; rows: WeightEntry[]; goalDir: 1 | -1 | 0; locale?: Locale }> = ({
   row,
   rows,
   goalDir,
+  locale = 'ru',
 }) => {
   const win = rows
     .filter((r) => r.date <= row.date)
@@ -169,7 +179,7 @@ const TrendSpark: React.FC<{ row: WeightEntry; rows: WeightEntry[]; goalDir: 1 |
   const up = trend >= 0;
   const stroke = goalDir === 0 ? c.blue : up === goalDir > 0 ? c.green : c.red;
   return (
-    <svg width="66" height="18" aria-label="тренд веса">
+    <svg width="66" height="18" aria-label={pick(locale, 'тренд веса', 'weight trend')}>
       <path d={path} fill="none" stroke={stroke} strokeWidth="1.5" />
       <circle cx={`${pts[pts.length - 1][0]}`} cy={`${pts[pts.length - 1][1]}`} r="2" fill={stroke} />
     </svg>
@@ -456,6 +466,7 @@ function readCurrentGoal(propGoal?: unknown): number {
 }
 
 const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, onDataChange }) => {
+  const locale = useLocale();
   const { confirm } = useConfirmDialog();
   const [rows, setRows] = useState<WeightEntry[]>([]);
   const [modal, setModal] = useState(false);
@@ -561,11 +572,16 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     kg === undefined || kg === null || !Number.isFinite(kg) ? null : weightToDisplay(kg, displayUnits);
   const dispL = (cm: number | undefined | null): number | null =>
     cm === undefined || cm === null || !Number.isFinite(cm) ? null : lengthToDisplay(cm, displayUnits);
-  const wUnit = weightUnitLabel(displayUnits);
+  const wUnit = weightDisplayUnit(displayUnits, locale);
+  const lUnit = lengthDisplayUnit(displayUnits, locale);
+  const rateUnit = weightRateUnit(displayUnits, locale);
+  const lbl = (f: Field): string => weightFieldLabel(f, LABELS, locale);
+  const fmtDate = (iso: string): string => weightDiaryDate(iso, locale);
+  const fmtShortDate = (iso: string): string => weightDiaryShortDate(iso, locale);
   const chartValueSuffixes: Record<string, string> | undefined = isLbs
     ? Object.fromEntries([
         ...Array.from(KG_FIELDS).map((f): [string, string] => [f, wUnit]),
-        ...Array.from(LENGTH_FIELDS).map((f): [string, string] => [f, heightInputUnitLabel(displayUnits)]),
+        ...Array.from(LENGTH_FIELDS).map((f): [string, string] => [f, lUnit]),
       ])
     : undefined;
   const displayPointValue = (field: Field, value: number): number => {
@@ -674,7 +690,13 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     if (res.action !== 'unchanged') onDataChangeRef.current?.();
     if (!res.ok) {
       if (res.error === 'diary_write_failed') {
-        toastStore.error('⚠ Не удалось сохранить цель по весу: недостаточно места на устройстве');
+        toastStore.error(
+          pick(
+            locale,
+            '⚠ Не удалось сохранить цель по весу: недостаточно места на устройстве',
+            '⚠ Could not save weight goal: not enough storage space',
+          ),
+        );
         const fallback = lastGoodGoalRef.current;
         appliedGoalRef.current = fallback;
         const disp = fallback > 0 ? weightToDisplay(fallback, displayUnits) : 0;
@@ -683,7 +705,11 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         return;
       }
       toastStore.error(
-        '⚠ Цель сохранена в дневник, но не синхронизирована с профилем: недостаточно места на устройстве',
+        pick(
+          locale,
+          '⚠ Цель сохранена в дневник, но не синхронизирована с профилем: недостаточно места на устройстве',
+          '⚠ Goal saved to the diary but not synced to the profile: not enough storage space',
+        ),
       );
       appliedGoalRef.current = goal;
       lastGoodGoalRef.current = goal;
@@ -841,21 +867,27 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       return true;
     } catch {
       setRows(prevRows);
-      toastStore.error('⚠️ Не удалось сохранить (хранилище переполнено)');
+      toastStore.error(
+        pick(locale, '⚠️ Не удалось сохранить (хранилище переполнено)', '⚠️ Could not save (storage full)'),
+      );
       return false;
     }
   };
   /** Удалить ВСЕ фото из лога (photos раздувают localStorage). */
   const clearAllPhotos = async () => {
     if (!rows.some((r) => r.photos && r.photos.length)) {
-      toastStore.info('📷 Фото в дневнике нет');
+      toastStore.info(pick(locale, '📷 Фото в дневнике нет', '📷 No photos in the diary'));
       return;
     }
     const confirmed = await confirm({
-      title: 'Удалить все фото?',
-      message: 'Удалить ВСЕ фото из всех записей веса? Это освободит место в хранилище.',
-      confirmLabel: 'Удалить',
-      cancelLabel: 'Отмена',
+      title: pick(locale, 'Удалить все фото?', 'Delete all photos?'),
+      message: pick(
+        locale,
+        'Удалить ВСЕ фото из всех записей веса? Это освободит место в хранилище.',
+        'Delete ALL photos from all weight entries? This frees up storage space.',
+      ),
+      confirmLabel: pick(locale, 'Удалить', 'Delete'),
+      cancelLabel: pick(locale, 'Отмена', 'Cancel'),
       danger: true,
     });
     if (!confirmed) return;
@@ -873,7 +905,13 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
           /* ignore */
         }
       }
-      toastStore.error('⚠️ Не удалось удалить фото (хранилище недоступно)');
+      toastStore.error(
+        pick(
+          locale,
+          '⚠️ Не удалось удалить фото (хранилище недоступно)',
+          '⚠️ Could not delete photos (storage unavailable)',
+        ),
+      );
       return;
     }
     const prevRows = rows;
@@ -884,20 +922,20 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       try {
         await restoreWeightPhotos(photosSnap);
       } catch {
-        toastStore.error('⚠️ Не удалось восстановить фото');
+        toastStore.error(pick(locale, '⚠️ Не удалось восстановить фото', '⚠️ Could not restore photos'));
       }
       return;
     }
     // Undo этого действия обязан вернуть и фото (включая архивные даты),
     // поэтому храним снимок рядом со строками.
     setUndo({ rows: prevRows, photos: photosSnap });
-    toastStore.success('🖼 Все фото удалены');
+    toastStore.success(pick(locale, '🖼 Все фото удалены', '🖼 All photos deleted'));
   };
   /** Импорт фото из архива в основные записи (по совпадающим датам, если фото нет). */
   const importArchivePhotos = async () => {
     const withPhotos = archiveRows.filter((a) => a.photos && a.photos.length);
     if (!withPhotos.length) {
-      toastStore.info('🗄 В архиве нет записей с фото');
+      toastStore.info(pick(locale, '🗄 В архиве нет записей с фото', '🗄 No entries with photos in the archive'));
       return;
     }
     let changed = false;
@@ -909,12 +947,14 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       return { ...r, photos: arch.photos };
     });
     if (!changed) {
-      toastStore.info('Нет совпадающих дат с фото в архиве');
+      toastStore.info(
+        pick(locale, 'Нет совпадающих дат с фото в архиве', 'No matching dates with photos in the archive'),
+      );
       return;
     }
     const ok = await commit(next);
     if (!ok) return;
-    toastStore.success('📥 Фото импортированы из архива');
+    toastStore.success(pick(locale, '📥 Фото импортированы из архива', '📥 Photos imported from the archive'));
   };
   const quickAdd = async () => {
     const raw = Number(quickW);
@@ -929,7 +969,13 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     const ok = await commit(next);
     if (!ok) return;
     setQuickW('');
-    toastStore.success(`✅ Вес записан (${quickTod === 'morning' ? 'утро' : 'вечер'})`);
+    toastStore.success(
+      pick(
+        locale,
+        `✅ Вес записан (${quickTod === 'morning' ? 'утро' : 'вечер'})`,
+        `✅ Weight logged (${quickTod === 'morning' ? 'morning' : 'evening'})`,
+      ),
+    );
   };
   const entries = useMemo<DiaryEntryLike[]>(
     () =>
@@ -1155,58 +1201,68 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       const entry: WeightEntry = { date: todayIso(), weight: snapshot.weight } as WeightEntry;
       if (snapshot.bodyFat && snapshot.bodyFat > 0) entry.bodyFat = snapshot.bodyFat;
       const ok = await commit([entry], true);
-      if (ok) toastStore.success('📋 Вес из профиля добавлен в дневник');
+      if (ok)
+        toastStore.success(
+          pick(locale, '📋 Вес из профиля добавлен в дневник', '📋 Weight from profile added to the diary'),
+        );
       return;
     }
-    toastStore.info('📋 Данные профиля загружены');
+    toastStore.info(pick(locale, '📋 Данные профиля загружены', '📋 Profile data loaded'));
   };
   const syncToProfile = () => {
     if (!body) {
-      toastStore.info('📋 Нет записей веса для синхронизации');
+      toastStore.info(pick(locale, '📋 Нет записей веса для синхронизации', '📋 No weight entries to sync'));
       return;
     }
     try {
       updateSection('personal', { weight: body.latest.weight });
-      toastStore.success(`💾 Вес ${fmtW(body.latest.weight)} сохранён в профиль`);
+      toastStore.success(
+        pick(
+          locale,
+          `💾 Вес ${fmtW(body.latest.weight)} сохранён в профиль`,
+          `💾 Weight ${fmtW(body.latest.weight)} saved to profile`,
+        ),
+      );
     } catch {
-      toastStore.error('⚠️ Не удалось сохранить вес в профиль');
+      toastStore.error(pick(locale, '⚠️ Не удалось сохранить вес в профиль', '⚠️ Could not save weight to profile'));
     }
   };
 
   const interpretWeight = (delta: number, goal: number): string => {
-    if (goal > 0 && Math.abs(delta) <= 1) return 'На цели';
-    if (delta > 1.5) return 'Рост веса';
-    if (delta > 0.5) return 'Небольшой рост';
-    if (delta < -1.5) return 'Снижение веса';
-    if (delta < -0.5) return 'Небольшое снижение';
-    return 'Стабильно';
+    if (goal > 0 && Math.abs(delta) <= 1) return pick(locale, 'На цели', 'On goal');
+    if (delta > 1.5) return pick(locale, 'Рост веса', 'Weight gain');
+    if (delta > 0.5) return pick(locale, 'Небольшой рост', 'Slight gain');
+    if (delta < -1.5) return pick(locale, 'Снижение веса', 'Weight loss');
+    if (delta < -0.5) return pick(locale, 'Небольшое снижение', 'Slight loss');
+    return pick(locale, 'Стабильно', 'Stable');
   };
 
   const interpretFat = (delta: number | null): string => {
     if (delta === null) return '';
-    if (delta < -1) return 'Жир снижается — отлично';
-    if (delta < -0.3) return 'Жир немного снизился';
-    if (delta > 1) return 'Жир растёт';
-    if (delta > 0.3) return 'Жир немного вырос';
-    return 'Жир стабилен';
+    if (delta < -1) return pick(locale, 'Жир снижается — отлично', 'Fat is dropping — great');
+    if (delta < -0.3) return pick(locale, 'Жир немного снизился', 'Fat dropped slightly');
+    if (delta > 1) return pick(locale, 'Жир растёт', 'Fat is rising');
+    if (delta > 0.3) return pick(locale, 'Жир немного вырос', 'Fat rose slightly');
+    return pick(locale, 'Жир стабилен', 'Fat is stable');
   };
 
   const interpretMuscle = (delta: number | null): string => {
     if (delta === null) return '';
-    if (delta > 0.8) return 'Мышечный рост';
-    if (delta > 0.2) return 'Небольшой рост мышц';
-    if (delta < -0.8) return 'Потеря мышц — внимательно';
-    if (delta < -0.2) return 'Небольшая потеря мышц';
-    return 'Мышцы стабильны';
+    if (delta > 0.8) return pick(locale, 'Мышечный рост', 'Muscle gain');
+    if (delta > 0.2) return pick(locale, 'Небольшой рост мышц', 'Slight muscle gain');
+    if (delta < -0.8) return pick(locale, 'Потеря мышц — внимательно', 'Muscle loss — watch closely');
+    if (delta < -0.2) return pick(locale, 'Небольшая потеря мышц', 'Slight muscle loss');
+    return pick(locale, 'Мышцы стабильны', 'Muscle is stable');
   };
 
   const interpretWaist = (delta: number | null): string => {
     if (delta === null) return '';
-    if (delta < -1) return 'Талия уменьшилась — хорошая рекомпозиция';
-    if (delta < -0.3) return 'Талия немного уменьшилась';
-    if (delta > 1) return 'Талия увеличилась';
-    if (delta > 0.3) return 'Талия немного выросла';
-    return 'Талия стабильна';
+    if (delta < -1)
+      return pick(locale, 'Талия уменьшилась — хорошая рекомпозиция', 'Waist shrank — good recomposition');
+    if (delta < -0.3) return pick(locale, 'Талия немного уменьшилась', 'Waist shrank slightly');
+    if (delta > 1) return pick(locale, 'Талия увеличилась', 'Waist grew');
+    if (delta > 0.3) return pick(locale, 'Талия немного выросла', 'Waist grew slightly');
+    return pick(locale, 'Талия стабильна', 'Waist is stable');
   };
   const bodyCorrelations = useMemo(
     () =>
@@ -1241,10 +1297,10 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     // АПК: <a download> в WebView не сохраняет — Documents + Share (BOM добавит хелпер).
     void saveCsvApk(`${svgName}.csv`, csv)
       .then((outcome) => {
-        if (outcome === 'failed') toastStore.error('⚠ CSV не сохранён');
-        else toastStore.success('📥 CSV сохранён');
+        if (outcome === 'failed') toastStore.error(pick(locale, '⚠ CSV не сохранён', '⚠ CSV not saved'));
+        else toastStore.success(pick(locale, '📥 CSV сохранён', '📥 CSV saved'));
       })
-      .catch(() => toastStore.error('⚠ CSV не сохранён'));
+      .catch(() => toastStore.error(pick(locale, '⚠ CSV не сохранён', '⚠ CSV not saved')));
   };
   const exportArchiveCsv = () => {
     const cols = ['date', isLbs ? 'weight (lbs)' : 'weight (kg)', 'bodyFat', 'notes'];
@@ -1259,10 +1315,10 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     ]);
     void saveCsvApk(`${svgName}-archive.csv`, csv)
       .then((outcome) => {
-        if (outcome === 'failed') toastStore.error('⚠ CSV не сохранён');
-        else toastStore.success('📥 CSV сохранён');
+        if (outcome === 'failed') toastStore.error(pick(locale, '⚠ CSV не сохранён', '⚠ CSV not saved'));
+        else toastStore.success(pick(locale, '📥 CSV сохранён', '📥 CSV saved'));
       })
-      .catch(() => toastStore.error('⚠ CSV не сохранён'));
+      .catch(() => toastStore.error(pick(locale, '⚠ CSV не сохранён', '⚠ CSV not saved')));
   };
   const doPrint = () => {
     const printValue = (r: WeightEntry, f: Field): any => {
@@ -1273,12 +1329,13 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       return raw;
     };
     const printLabel = (f: Field): string => {
-      if (!isLbs) return LABELS[f];
-      if (KG_FIELDS.has(f)) return `${LABELS[f]} (${wUnit})`;
-      if (LENGTH_FIELDS.has(f)) return `${LABELS[f]} (${heightInputUnitLabel('imperial')})`;
-      return LABELS[f];
+      if (!isLbs) return lbl(f);
+      if (KG_FIELDS.has(f)) return `${lbl(f)} (${wUnit})`;
+      if (LENGTH_FIELDS.has(f)) return `${lbl(f)} (${lengthDisplayUnit('imperial', locale)})`;
+      return lbl(f);
     };
-    const html = `<!doctype html><html><head><title>Вес и замеры</title><style>body{font:12px sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px}</style></head><body><h1>Вес и замеры</h1><table><tr>${['Дата', ...FIELDS.map((f) => printLabel(f)), 'Заметка'].map((x) => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map((r) => `<tr><td>${esc(r.date)}</td>${FIELDS.map((f) => `<td>${esc(printValue(r, f))}</td>`).join('')}<td>${esc(r.notes)}</td></tr>`).join('')}</table></body></html>`;
+    const printTitle = pick(locale, 'Вес и замеры', 'Weight & measurements');
+    const html = `<!doctype html><html><head><title>${esc(printTitle)}</title><style>body{font:12px sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px}</style></head><body><h1>${esc(printTitle)}</h1><table><tr>${[pick(locale, 'Дата', 'Date'), ...FIELDS.map((f) => printLabel(f)), pick(locale, 'Заметка', 'Note')].map((x) => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map((r) => `<tr><td>${esc(r.date)}</td>${FIELDS.map((f) => `<td>${esc(printValue(r, f))}</td>`).join('')}<td>${esc(r.notes)}</td></tr>`).join('')}</table></body></html>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void printHtmlApk(html, 'weight-diary.html');
   };
@@ -1286,16 +1343,16 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     const html = exportAllDiariesPdf(
       [
         {
-          title: 'Вес и замеры',
+          title: pick(locale, 'Вес и замеры', 'Weight & measurements'),
           entries: rows.map((r) => ({
             date: r.date,
             fields: [
               {
-                label: 'Вес',
+                label: pick(locale, 'Вес', 'Weight'),
                 value: String(dispW(r.weight) ?? ''),
                 unit: wUnit,
               },
-              ...(r.notes ? [{ label: 'Заметки', value: r.notes, unit: '' }] : []),
+              ...(r.notes ? [{ label: pick(locale, 'Заметки', 'Notes'), value: r.notes, unit: '' }] : []),
             ],
           })),
         },
@@ -1310,7 +1367,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       const text = await file.text();
       const matrix = parseCsv(text);
       if (matrix.length < 2) {
-        toastStore.warning('⚠️ CSV пуст или без заголовка');
+        toastStore.warning(pick(locale, '⚠️ CSV пуст или без заголовка', '⚠️ CSV is empty or has no header'));
         return;
       }
       const headerRaw = matrix[0].map((h) => normalizeCsvHeader(h));
@@ -1353,7 +1410,9 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         weightInLbs = true;
       }
       if (colDate < 0 || colWeight < 0) {
-        toastStore.warning('⚠️ Нужны колонки date/дата и weight/вес');
+        toastStore.warning(
+          pick(locale, '⚠️ Нужны колонки date/дата и weight/вес', '⚠️ Columns date and weight are required'),
+        );
         return;
       }
       const colMap: Record<string, number> = {
@@ -1401,7 +1460,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         if (n) imported.push(n);
       }
       if (imported.length === 0) {
-        toastStore.warning('⚠️ Нет валидных строк для импорта');
+        toastStore.warning(pick(locale, '⚠️ Нет валидных строк для импорта', '⚠️ No valid rows to import'));
         return;
       }
       const mergedByDate = new Map<string, WeightEntry>(rows.map((r) => [r.date, r]));
@@ -1425,9 +1484,15 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       }
       const ok = await commit([...mergedByDate.values()]);
       if (!ok) return;
-      toastStore.success(`📥 Импортировано: ${ruCount(imported.length, RU_ENTRIES)}`);
+      toastStore.success(
+        pick(
+          locale,
+          `📥 Импортировано: ${ruCount(imported.length, RU_ENTRIES)}`,
+          `📥 Imported: ${imported.length} ${imported.length === 1 ? 'entry' : 'entries'}`,
+        ),
+      );
     } catch {
-      toastStore.error('⚠️ Ошибка чтения CSV');
+      toastStore.error(pick(locale, '⚠️ Ошибка чтения CSV', '⚠️ CSV read error'));
     } finally {
       if (importInputRef.current) importInputRef.current.value = '';
     }
@@ -1559,7 +1624,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         style={{ ...input, minWidth: 70, minHeight: 44, padding: 5 }}
         type="number"
         step="0.1"
-        aria-label={LABELS[field]}
+        aria-label={lbl(field)}
         value={draftText[field] ?? String(displayFieldValue(field, draft[field] as number | undefined))}
         onChange={(e) => {
           const v = e.target.value;
@@ -1611,12 +1676,12 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
     body?.bmi == null
       ? ''
       : body.bmi >= 30
-        ? 'Ожирение'
+        ? pick(locale, 'Ожирение', 'Obesity')
         : body.bmi >= 25
-          ? 'Избыточный вес'
+          ? pick(locale, 'Избыточный вес', 'Overweight')
           : body.bmi < 18.5
-            ? 'Дефицит'
-            : 'Норма';
+            ? pick(locale, 'Дефицит', 'Underweight')
+            : pick(locale, 'Норма', 'Normal');
   const bmiColor =
     body?.bmi == null
       ? undefined
@@ -1634,7 +1699,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       className="wd-diary diary-scrollbar"
       role="dialog"
       aria-modal="true"
-      aria-label="Дневник веса и замеров"
+      aria-label={pick(locale, 'Дневник веса и замеров', 'Weight and measurement diary')}
       tabIndex={-1}
       style={{
         position: 'fixed',
@@ -1656,7 +1721,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         accent={colors.primary}
         title={
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <NativeIcon name="kettlebell" size={18} /> Вес и замеры
+            <NativeIcon name="kettlebell" size={18} /> {pick(locale, 'Вес и замеры', 'Weight & measurements')}
           </span>
         }
         count={rows.length}
@@ -1675,36 +1740,50 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               try {
                 await restoreWeightPhotos(snapshot.photos);
               } catch {
-                toastStore.error('⚠️ Не удалось восстановить фото');
+                toastStore.error(pick(locale, '⚠️ Не удалось восстановить фото', '⚠️ Could not restore photos'));
               }
             }
             setUndo(null);
           });
         }}
         exportActions={[
-          { label: '📥 CSV-файл', onClick: doExportCsv },
-          { label: '📤 Импорт CSV', onClick: () => importInputRef.current?.click() },
-          { label: '🖨 Печать / HTML (PDF через печать)', onClick: doPrint },
-          { label: '📄 HTML: все дневники (PDF через печать)', onClick: exportAllDiaries },
-          { label: '🗄 Архив', onClick: () => setShowArchive((v: boolean) => !v), danger: false },
-          { label: '📥 Фото из архива', onClick: importArchivePhotos },
-          { label: '🖼 Сбросить фото', onClick: clearAllPhotos, danger: true },
-          { label: '📋 Из профиля', onClick: syncFromProfile },
-          { label: '💾 В профиль', onClick: syncToProfile },
+          { label: pick(locale, '📥 CSV-файл', '📥 CSV file'), onClick: doExportCsv },
+          { label: pick(locale, '📤 Импорт CSV', '📤 Import CSV'), onClick: () => importInputRef.current?.click() },
           {
-            label: '🗑 Очистить дневник',
+            label: pick(locale, '🖨 Печать / HTML (PDF через печать)', '🖨 Print / HTML (PDF via print)'),
+            onClick: doPrint,
+          },
+          {
+            label: pick(locale, '📄 HTML: все дневники (PDF через печать)', '📄 HTML: all diaries (PDF via print)'),
+            onClick: exportAllDiaries,
+          },
+          {
+            label: pick(locale, '🗄 Архив', '🗄 Archive'),
+            onClick: () => setShowArchive((v: boolean) => !v),
+            danger: false,
+          },
+          { label: pick(locale, '📥 Фото из архива', '📥 Photos from archive'), onClick: importArchivePhotos },
+          { label: pick(locale, '🖼 Сбросить фото', '🖼 Reset photos'), onClick: clearAllPhotos, danger: true },
+          { label: pick(locale, '📋 Из профиля', '📋 From profile'), onClick: syncFromProfile },
+          { label: pick(locale, '💾 В профиль', '💾 To profile'), onClick: syncToProfile },
+          {
+            label: pick(locale, '🗑 Очистить дневник', '🗑 Clear diary'),
             onClick: () => {
               if (!rows.length) return;
               void (async () => {
                 const confirmed = await confirm({
-                  title: 'Очистить дневник?',
-                  message: 'Все записи веса и замеров будут удалены. Действие можно отменить кнопкой «Отменить».',
-                  confirmLabel: 'Очистить',
-                  cancelLabel: 'Отмена',
+                  title: pick(locale, 'Очистить дневник?', 'Clear diary?'),
+                  message: pick(
+                    locale,
+                    'Все записи веса и замеров будут удалены. Действие можно отменить кнопкой «Отменить».',
+                    'All weight and measurement entries will be deleted. You can undo it with the “Undo” button.',
+                  ),
+                  confirmLabel: pick(locale, 'Очистить', 'Clear'),
+                  cancelLabel: pick(locale, 'Отмена', 'Cancel'),
                   danger: true,
                 });
                 if (!confirmed) return;
-                if (await commit([])) toastStore.success('🗑 Дневник очищен');
+                if (await commit([])) toastStore.success(pick(locale, '🗑 Дневник очищен', '🗑 Diary cleared'));
               })();
             },
             danger: true,
@@ -1727,12 +1806,18 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
           <div style={{ ...card, marginTop: 12 }}>
             <div style={{ textAlign: 'center', padding: '30px 12px' }}>
               <div style={{ fontSize: 32, marginBottom: 10, lineHeight: 1, display: 'inline-block' }}>⚖️</div>
-              <b style={{ fontSize: 15, letterSpacing: '-0.2px' }}>Пока нет записей веса</b>
+              <b style={{ fontSize: 15, letterSpacing: '-0.2px' }}>
+                {pick(locale, 'Пока нет записей веса', 'No weight entries yet')}
+              </b>
               <p style={{ color: c.text3, fontSize: 12, margin: '6px 0 16px' }}>
-                Добавьте первую запись — через «+ Добавить» или быстрый ввод ниже
+                {pick(
+                  locale,
+                  'Добавьте первую запись — через «+ Добавить» или быстрый ввод ниже',
+                  'Add your first entry via “+ Add” or quick entry below',
+                )}
               </p>
               <button style={btnPrimary} onClick={() => setModal(true)}>
-                + Добавить запись
+                {pick(locale, '+ Добавить запись', '+ Add entry')}
               </button>
             </div>
           </div>
@@ -1741,19 +1826,24 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         {showArchive && archiveRows.length > 0 && (
           <details style={card} open>
             <summary style={sum}>
-              <span>🗄</span> Архив — {ruCount(archiveRows.length, RU_ENTRIES)} старше 365 дней
+              <span>🗄</span>{' '}
+              {pick(
+                locale,
+                `Архив — ${ruCount(archiveRows.length, RU_ENTRIES)} старше 365 дней`,
+                `Archive — ${archiveRows.length} ${archiveRows.length === 1 ? 'entry' : 'entries'} older than 365 days`,
+              )}
               <span style={{ marginLeft: 'auto', color: c.text3, fontSize: 11, transition: 'transform 0.2s' }}>▾</span>
             </summary>
             <div style={{ display: 'flex', gap: 8, margin: '10px 0' }}>
               <button style={btn} onClick={exportArchiveCsv}>
-                CSV архива
+                {pick(locale, 'CSV архива', 'Archive CSV')}
               </button>
             </div>
             <input
               type="text"
               style={{ ...input, minHeight: 44, width: '100%', boxSizing: 'border-box', marginBottom: 8 }}
-              placeholder="Поиск по дате или заметке"
-              aria-label="Поиск по архиву веса"
+              placeholder={pick(locale, 'Поиск по дате или заметке', 'Search by date or note')}
+              aria-label={pick(locale, 'Поиск по архиву веса', 'Search weight archive')}
               value={archiveQuery}
               onChange={(e) => {
                 setArchiveQuery(e.target.value);
@@ -1762,8 +1852,16 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
             />
             <div role="status" aria-live="polite" style={{ fontSize: 12, color: c.text3, marginBottom: 8 }}>
               {archiveFiltered.length === 0
-                ? `Ничего не найдено по запросу «${archiveQuery.trim()}»`
-                : `Показано ${archiveVisible.length} из ${archiveFiltered.length}`}
+                ? pick(
+                    locale,
+                    `Ничего не найдено по запросу «${archiveQuery.trim()}»`,
+                    `Nothing found for “${archiveQuery.trim()}”`,
+                  )
+                : pick(
+                    locale,
+                    `Показано ${archiveVisible.length} из ${archiveFiltered.length}`,
+                    `Showing ${archiveVisible.length} of ${archiveFiltered.length}`,
+                  )}
             </div>
             {archiveFiltered.length > 0 && (
               <div
@@ -1777,16 +1875,16 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                   <thead>
                     <tr>
-                      <th style={thStyle}>Дата</th>
-                      <th style={thStyle}>Вес</th>
-                      <th style={thStyle}>Жир %</th>
-                      <th style={thStyle}>Заметка</th>
+                      <th style={thStyle}>{pick(locale, 'Дата', 'Date')}</th>
+                      <th style={thStyle}>{pick(locale, 'Вес', 'Weight')}</th>
+                      <th style={thStyle}>{pick(locale, 'Жир %', 'Fat %')}</th>
+                      <th style={thStyle}>{pick(locale, 'Заметка', 'Note')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {archiveVisible.map((r) => (
                       <tr key={r.date} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                        <td style={{ padding: 6 }}>{r.date}</td>
+                        <td style={{ padding: 6 }}>{fmtDate(r.date)}</td>
                         <td style={{ padding: 6 }}>{fmtW(r.weight)}</td>
                         <td style={{ padding: 6 }}>{r.bodyFat !== undefined ? r.bodyFat + '%' : '—'}</td>
                         <td style={{ padding: 6 }}>{r.notes || '—'}</td>
@@ -1803,7 +1901,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                   style={{ ...btn, minHeight: 44, minWidth: 44 }}
                   onClick={() => setArchivePage((p) => p + 1)}
                 >
-                  Показать ещё
+                  {pick(locale, 'Показать ещё', 'Show more')}
                 </button>
               </div>
             )}
@@ -1817,13 +1915,17 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
             aria-live="polite"
             style={{ ...card, color: c.text3, fontSize: 12.5, lineHeight: 1.45 }}
           >
-            Архив пуст — записи старше 365 дней появятся здесь
+            {pick(
+              locale,
+              'Архив пуст — записи старше 365 дней появятся здесь',
+              'Archive is empty — entries older than 365 days appear here',
+            )}
           </div>
         )}
 
         {/* ── Инструменты: диапазон · поиск · цель · единицы ── */}
         <section style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '14px 0 2px' }}>
-          <div style={segWrap} role="group" aria-label="Диапазон">
+          <div style={segWrap} role="group" aria-label={pick(locale, 'Диапазон', 'Range')}>
             {(['all', '7', '30', '90'] as const).map((r) => (
               <button
                 key={r}
@@ -1834,7 +1936,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                   setPage(1);
                 }}
               >
-                {r === 'all' ? 'Всё' : `${r}д`}
+                {r === 'all' ? pick(locale, 'Всё', 'All') : pick(locale, `${r}д`, `${r}d`)}
               </button>
             ))}
           </div>
@@ -1843,13 +1945,13 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
           >
             <input
               style={{ ...input, flex: 1, paddingRight: query ? 48 : undefined }}
-              placeholder="Поиск"
+              placeholder={pick(locale, 'Поиск', 'Search')}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              aria-label="Поиск по дате и полям"
+              aria-label={pick(locale, 'Поиск по дате и полям', 'Search by date and fields')}
             />
             {query && (
               <button
@@ -1858,7 +1960,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                   setQuery('');
                   setPage(1);
                 }}
-                aria-label="Очистить поиск"
+                aria-label={pick(locale, 'Очистить поиск', 'Clear search')}
                 style={{
                   position: 'absolute',
                   right: 2,
@@ -1881,7 +1983,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               </button>
             )}
           </div>
-          <div style={segWrap} role="radiogroup" aria-label="Единицы измерения">
+          <div style={segWrap} role="radiogroup" aria-label={pick(locale, 'Единицы измерения', 'Units')}>
             {(['kg', 'lbs'] as const).map((u) => (
               <button
                 key={u}
@@ -1890,9 +1992,9 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 aria-checked={units === u}
                 style={{ ...segBtn(units === u), minHeight: 44 }}
                 onClick={() => selectUnits(u)}
-                title={u === 'kg' ? 'Килограммы' : 'Фунты'}
+                title={u === 'kg' ? pick(locale, 'Килограммы', 'Kilograms') : pick(locale, 'Фунты', 'Pounds')}
               >
-                {u === 'kg' ? 'кг' : weightUnitLabel('imperial')}
+                {u === 'kg' ? pick(locale, 'кг', 'kg') : weightUnitLabel('imperial')}
               </button>
             ))}
           </div>
@@ -1906,7 +2008,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               whiteSpace: 'nowrap',
             }}
           >
-            Цель
+            {pick(locale, 'Цель', 'Goal')}
             <input
               style={{ ...input, width: 74 }}
               type="number"
@@ -1927,7 +2029,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                   commitGoalDraft();
                 }
               }}
-              aria-label="Целевой вес"
+              aria-label={pick(locale, 'Целевой вес', 'Target weight')}
             />
             {wUnit}
           </label>
@@ -1946,7 +2048,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         >
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <span style={{ ...metricLabel, marginBottom: 0, color: colors.primary, fontWeight: 800 }}>
-              ⚡ Быстрый ввод
+              ⚡ {pick(locale, 'Быстрый ввод', 'Quick entry')}
             </span>
             <input
               className="wt-quick-input"
@@ -1955,13 +2057,13 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               step="0.1"
               min={weightToDisplay(20, displayUnits)}
               max={weightToDisplay(400, displayUnits)}
-              placeholder={`Вес, ${wUnit}`}
+              placeholder={pick(locale, `Вес, ${wUnit}`, `Weight, ${wUnit}`)}
               value={quickW}
               onChange={(e) => setQuickW(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') quickAdd();
               }}
-              aria-label="Быстрый ввод веса"
+              aria-label={pick(locale, 'Быстрый ввод веса', 'Quick weight entry')}
             />
             <div
               style={{
@@ -1972,7 +2074,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 flexShrink: 0,
               }}
               role="radiogroup"
-              aria-label="Время суток"
+              aria-label={pick(locale, 'Время суток', 'Time of day')}
             >
               {(['morning', 'evening'] as const).map((t) => (
                 <button
@@ -1996,7 +2098,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                     fontSize: 12,
                   }}
                 >
-                  {t === 'morning' ? '🌅 Утро' : '🌙 Вечер'}
+                  {t === 'morning' ? pick(locale, '🌅 Утро', '🌅 Morning') : pick(locale, '🌙 Вечер', '🌙 Evening')}
                 </button>
               ))}
             </div>
@@ -2011,10 +2113,16 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 )
               }
             >
-              + Записать
+              {pick(locale, '+ Записать', '+ Log')}
             </button>
             {rows.some((r) => r.date === todayIso()) && (
-              <small style={{ color: c.orange, fontSize: 11 }}>Сегодня уже есть запись — будет обновлена</small>
+              <small style={{ color: c.orange, fontSize: 11 }}>
+                {pick(
+                  locale,
+                  'Сегодня уже есть запись — будет обновлена',
+                  'A today entry already exists — it will be updated',
+                )}
+              </small>
             )}
           </div>
         </section>
@@ -2032,7 +2140,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               }}
             >
               <div>
-                <span style={metricLabel}>Текущий вес</span>
+                <span style={metricLabel}>{pick(locale, 'Текущий вес', 'Current weight')}</span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
                   <AnimatedCounter
                     value={dispW(body.latest.weight) || 0}
@@ -2052,7 +2160,11 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 </div>
                 <div style={metricDelta}>
                   Δ {fmtSigned(dispW(body.weightDelta) || 0)} {wUnit} · {interpretWeight(body.weightDelta, goal)}
-                  {trendNormalized && <span style={{ color: c.blue, marginLeft: 6 }}>· тренд по утренним ☀</span>}
+                  {trendNormalized && (
+                    <span style={{ color: c.blue, marginLeft: 6 }}>
+                      · {pick(locale, 'тренд по утренним ☀', 'morning trend ☀')}
+                    </span>
+                  )}
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
@@ -2060,7 +2172,9 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 <div style={{ ...metricValue, fontSize: 22, color: bmiColor || c.text, marginTop: 2 }}>
                   {body.bmi?.toFixed(1) ?? '—'}
                 </div>
-                <div style={metricDelta}>{bmiLabel || 'укажите рост в профиле'}</div>
+                <div style={metricDelta}>
+                  {bmiLabel || pick(locale, 'укажите рост в профиле', 'set height in profile')}
+                </div>
               </div>
             </div>
             <div
@@ -2072,17 +2186,22 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               }}
             >
               {[
-                ['Δ вес', dispW(body.weightDelta), wUnit, interpretWeight(body.weightDelta, goal)],
-                ['% жира', body.latest.bodyFat, '%', interpretFat(body.fatDelta)],
-                ['Δ жира', body.fatDelta, '%', interpretFat(body.fatDelta)],
-                ['Мышцы', dispW(body.latest.muscleMass), wUnit, interpretMuscle(body.leanDelta)],
-                ['Δ мышц', dispW(body.leanDelta), wUnit, interpretMuscle(body.leanDelta)],
                 [
-                  'Δ талии',
-                  dispL(body.waistDelta),
-                  heightInputUnitLabel(displayUnits),
-                  interpretWaist(body.waistDelta),
+                  pick(locale, 'Δ вес', 'Δ weight'),
+                  dispW(body.weightDelta),
+                  wUnit,
+                  interpretWeight(body.weightDelta, goal),
                 ],
+                [pick(locale, '% жира', '% fat'), body.latest.bodyFat, '%', interpretFat(body.fatDelta)],
+                [pick(locale, 'Δ жира', 'Δ fat'), body.fatDelta, '%', interpretFat(body.fatDelta)],
+                [
+                  pick(locale, 'Мышцы', 'Muscle'),
+                  dispW(body.latest.muscleMass),
+                  wUnit,
+                  interpretMuscle(body.leanDelta),
+                ],
+                [pick(locale, 'Δ мышц', 'Δ muscle'), dispW(body.leanDelta), wUnit, interpretMuscle(body.leanDelta)],
+                [pick(locale, 'Δ талии', 'Δ waist'), dispL(body.waistDelta), lUnit, interpretWaist(body.waistDelta)],
               ].map(([k, val, unit, insight]) => {
                 const numVal = typeof val === 'number' && Number.isFinite(val) ? val : null;
                 const isDelta = String(k).startsWith('Δ');
@@ -2121,18 +2240,18 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               }}
             >
               {[
-                ['Среднее', dispW(distribution?.mean), wUnit],
-                ['Медиана', dispW(distribution?.median), wUnit],
+                [pick(locale, 'Среднее', 'Average'), dispW(distribution?.mean), wUnit],
+                [pick(locale, 'Медиана', 'Median'), dispW(distribution?.median), wUnit],
                 [
-                  'Мин/макс',
+                  pick(locale, 'Мин/макс', 'Min/max'),
                   extremes.min && extremes.max ? [dispW(extremes.min.value), dispW(extremes.max.value)] : null,
                   '',
                 ],
-                ['Серия', streak.current, 'дн'],
-                ['Δ нед.', dispW(comparison.delta), wUnit],
-                ['Δ 30д', dispW(body.delta30 ?? null), wUnit],
-                ['Δ 90д', dispW(body.delta90 ?? null), wUnit],
-                ['Аномалии', anomalies.length, ''],
+                [pick(locale, 'Серия', 'Streak'), streak.current, pick(locale, 'дн', 'd')],
+                [pick(locale, 'Δ нед.', 'Δ wk'), dispW(comparison.delta), wUnit],
+                [pick(locale, 'Δ 30д', 'Δ 30d'), dispW(body.delta30 ?? null), wUnit],
+                [pick(locale, 'Δ 90д', 'Δ 90d'), dispW(body.delta90 ?? null), wUnit],
+                [pick(locale, 'Аномалии', 'Anomalies'), anomalies.length, ''],
               ].map(([k, v, u]) => {
                 let content: React.ReactNode = '—';
                 if (Array.isArray(v)) {
@@ -2142,7 +2261,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                     </b>
                   );
                 } else if (typeof v === 'number' && Number.isFinite(v)) {
-                  const decimals = u === 'дн' ? 0 : 1;
+                  const decimals = u === 'дн' || u === 'd' ? 0 : 1;
                   const isDelta = String(k).startsWith('Δ');
                   const color = isDelta ? (v < 0 ? c.green : v > 0 ? c.red : c.text3) : undefined;
                   content = (
@@ -2187,16 +2306,18 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 gap: 8,
               }}
             >
-              <b style={{ fontSize: 14, letterSpacing: '-0.2px' }}>Цель {fmtW(goal, 1)}</b>
+              <b style={{ fontSize: 14, letterSpacing: '-0.2px' }}>
+                {pick(locale, 'Цель', 'Goal')} {fmtW(goal, 1)}
+              </b>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 <label style={{ fontSize: 11, color: c.text3 }}>
-                  К дате
+                  {pick(locale, 'К дате', 'By date')}
                   <input
                     type="date"
                     style={{ ...input, width: 150, minHeight: 44, display: 'inline-block', marginLeft: 6 }}
                     value={goalDate}
                     onChange={(e) => setGoalDate(e.target.value)}
-                    aria-label="Дата достижения цели"
+                    aria-label={pick(locale, 'Дата достижения цели', 'Target date')}
                   />
                 </label>
                 {eta ? (
@@ -2205,15 +2326,18 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                       ? (weightFit.slopePerDay * 7 >= 0 ? '+' : '') +
                         weightRateToDisplay(weightFit.slopePerDay * 7, displayUnits).toFixed(2)
                       : ''}{' '}
-                    {wUnit}/нед · ETA ≈ {eta.weeks} нед
+                    {rateUnit} · ETA ≈ {eta.weeks} {pick(locale, 'нед', 'wk')}
                   </small>
                 ) : (
-                  <small style={{ color: c.text3, fontSize: 11 }}>Тренд не направлен к цели</small>
+                  <small style={{ color: c.text3, fontSize: 11 }}>
+                    {pick(locale, 'Тренд не направлен к цели', 'Trend is not heading toward goal')}
+                  </small>
                 )}
                 {pace && (
                   <small style={{ color: Math.abs(pace.kgPerWeek) >= 0.25 ? c.orange : c.green, fontSize: 11 }}>
-                    Нужно {pace.kgPerWeek > 0 ? '+' : ''}
-                    {weightRateToDisplay(pace.kgPerWeek, displayUnits).toFixed(2)} {wUnit}/нед · {pace.days} дн.
+                    {pick(locale, 'Нужно', 'Needed')} {pace.kgPerWeek > 0 ? '+' : ''}
+                    {weightRateToDisplay(pace.kgPerWeek, displayUnits).toFixed(2)} {rateUnit} · {pace.days}{' '}
+                    {pick(locale, 'дн.', 'd')}
                   </small>
                 )}
               </div>
@@ -2244,15 +2368,19 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               />
             </div>
             <small style={{ display: 'block', marginTop: 6, color: c.text3, fontSize: 11 }}>
-              {fmtW(goalProgress.start)} → {fmtW(goalProgress.cur)} · прогресс{' '}
+              {fmtW(goalProgress.start)} → {fmtW(goalProgress.cur)} · {pick(locale, 'прогресс', 'progress')}{' '}
               {goalProgress.pct === null ? '—' : goalProgress.pct + '%'}
-              {!goalProgress.done && ` · осталось ${fmtW(Math.abs(goal - goalProgress.cur))}`}
+              {!goalProgress.done &&
+                ` · ${pick(locale, 'осталось', 'left')} ${fmtW(Math.abs(goal - goalProgress.cur))}`}
             </small>
           </section>
         )}
 
         {/* ── График ── */}
-        <h2 style={sectionHeader}>График{range !== 'all' ? ` · последние ${range} дн` : ''}</h2>
+        <h2 style={sectionHeader}>
+          {pick(locale, 'График', 'Chart')}
+          {range !== 'all' ? pick(locale, ` · последние ${range} дн`, ` · last ${range} days`) : ''}
+        </h2>
         <section style={card}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
             <button
@@ -2260,7 +2388,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               onClick={() => setShowMA((v) => !v)}
               aria-pressed={showMA}
             >
-              MA 7д
+              {pick(locale, 'MA 7д', 'MA 7d')}
             </button>
             <span style={{ width: 1, height: 18, background: c.hairline }} />
             {FIELDS.map((f) => (
@@ -2270,7 +2398,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 onClick={() => toggleChartField(f)}
                 aria-pressed={activeChartFields.includes(f)}
               >
-                {LABELS[f]}
+                {lbl(f)}
               </button>
             ))}
           </div>
@@ -2284,6 +2412,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               rightAxis={rightAxis}
               notes={chartNotes}
               valueSuffixes={chartValueSuffixes}
+              locale={locale}
               onSvg={(x) => exportSvgAsFile(x, `${svgName}.svg`)}
               onPng={(x) => exportSvgAsPng(x, `${svgName}.png`)}
               onSwipeField={(field) => {
@@ -2298,7 +2427,9 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         {/* ── Утро vs вечер ── */}
         {(todInsight.morning || todInsight.evening) && (
           <section style={card}>
-            <b style={{ fontSize: 13, letterSpacing: '-0.1px' }}>🌅 Утро vs 🌙 Вечер</b>
+            <b style={{ fontSize: 13, letterSpacing: '-0.1px' }}>
+              {pick(locale, '🌅 Утро vs 🌙 Вечер', '🌅 Morning vs 🌙 Evening')}
+            </b>
             <div
               style={{
                 display: 'grid',
@@ -2308,20 +2439,24 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               }}
             >
               {[
-                ['Утро (среднее)', todInsight.morning?.avg, todInsight.morning?.count],
-                ['Вечер (среднее)', todInsight.evening?.avg, todInsight.evening?.count],
+                [pick(locale, 'Утро (среднее)', 'Morning (avg)'), todInsight.morning?.avg, todInsight.morning?.count],
+                [pick(locale, 'Вечер (среднее)', 'Evening (avg)'), todInsight.evening?.avg, todInsight.evening?.count],
               ].map(([k, v, n]) => (
                 <div key={String(k)} style={tile}>
                   <span style={metricLabel}>{k}</span>
                   <div style={metricValue}>
                     {typeof v === 'number' ? (dispW(v) as number).toFixed(1) + ' ' + wUnit : '—'}
                   </div>
-                  {typeof n === 'number' && <span style={metricDelta}>{n} записей</span>}
+                  {typeof n === 'number' && (
+                    <span style={metricDelta}>
+                      {pick(locale, `${n} записей`, `${n} ${n === 1 ? 'entry' : 'entries'}`)}
+                    </span>
+                  )}
                 </div>
               ))}
               {todInsight.swing !== null && (
                 <div style={tile}>
-                  <span style={metricLabel}>Разброс</span>
+                  <span style={metricLabel}>{pick(locale, 'Разброс', 'Spread')}</span>
                   <div
                     style={{
                       ...metricValue,
@@ -2333,14 +2468,22 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                   </div>
                   <span style={metricDelta}>
                     {Math.abs(todInsight.swing) >= 0.3
-                      ? `вечер в среднем ${todInsight.swing > 0 ? 'выше' : 'ниже'} на ${Math.abs(dispW(todInsight.swing) || 0).toFixed(1)} ${wUnit}`
-                      : 'утро ≈ вечер'}
+                      ? pick(
+                          locale,
+                          `вечер в среднем ${todInsight.swing > 0 ? 'выше' : 'ниже'} на ${Math.abs(dispW(todInsight.swing) || 0).toFixed(1)} ${wUnit}`,
+                          `evening on average ${todInsight.swing > 0 ? 'higher' : 'lower'} by ${Math.abs(dispW(todInsight.swing) || 0).toFixed(1)} ${wUnit}`,
+                        )
+                      : pick(locale, 'утро ≈ вечер', 'morning ≈ evening')}
                   </span>
                 </div>
               )}
             </div>
             <small style={{ display: 'block', marginTop: 8, fontSize: 11, color: c.text3 }}>
-              Разброс «утро/вечер» нормален (еда и вода). Для честного тренда взвешивайтесь в одно и то же время.
+              {pick(
+                locale,
+                'Разброс «утро/вечер» нормален (еда и вода). Для честного тренда взвешивайтесь в одно и то же время.',
+                'Morning/evening swing is normal (food and water). Weigh yourself at the same time for an honest trend.',
+              )}
             </small>
           </section>
         )}
@@ -2356,9 +2499,9 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 gap: 8,
               }}
             >
-              <b style={{ fontSize: 13, letterSpacing: '-0.1px' }}>До / После</b>
+              <b style={{ fontSize: 13, letterSpacing: '-0.1px' }}>{pick(locale, 'До / После', 'Before / After')}</b>
               <small style={{ color: c.text3, fontSize: 11 }}>
-                {photoPairs.before.date} → {photoPairs.after.date}
+                {fmtDate(photoPairs.before.date)} → {fmtDate(photoPairs.after.date)}
               </small>
             </div>
             <div
@@ -2375,12 +2518,12 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
             >
               <img
                 src={photoPairs.after.photos![0]}
-                alt="после"
+                alt={pick(locale, 'после', 'after')}
                 style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
               />
               <img
                 src={photoPairs.before.photos![0]}
-                alt="до"
+                alt={pick(locale, 'до', 'before')}
                 style={{
                   position: 'absolute',
                   inset: 0,
@@ -2437,7 +2580,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                   color: '#fff',
                 }}
               >
-                До ({photoPairs.before.date.slice(5)})
+                {pick(locale, 'До', 'Before')} ({fmtShortDate(photoPairs.before.date)})
               </span>
               <span
                 style={{
@@ -2453,7 +2596,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                   color: '#fff',
                 }}
               >
-                После ({photoPairs.after.date.slice(5)})
+                {pick(locale, 'После', 'After')} ({fmtShortDate(photoPairs.after.date)})
               </span>
             </div>
             <div
@@ -2504,7 +2647,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 max={100}
                 value={comparePos}
                 onChange={(e) => setComparePos(Number(e.target.value))}
-                aria-label="Позиция разделителя до/после"
+                aria-label={pick(locale, 'Позиция разделителя до/после', 'Before/after divider position')}
                 style={{
                   position: 'relative',
                   width: '100%',
@@ -2522,11 +2665,19 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         {heatmap && (
           <details style={card}>
             <summary style={sum}>
-              <span>🗓</span> Календарь веса ({ruCount(heatmap.cells.flat().filter(Boolean).length, RU_ENTRIES)})
+              <span>🗓</span>{' '}
+              {pick(
+                locale,
+                `Календарь веса (${ruCount(heatmap.cells.flat().filter(Boolean).length, RU_ENTRIES)})`,
+                `Weight calendar (${heatmap.cells.flat().filter(Boolean).length})`,
+              )}
               <span style={{ marginLeft: 'auto', color: c.text3, fontSize: 11 }}>▾</span>
             </summary>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, marginTop: 10 }}>
-              {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => (
+              {(locale === 'en'
+                ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+                : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+              ).map((d) => (
                 <small key={d} style={{ textAlign: 'center', color: c.text3, fontSize: 10, fontWeight: 700 }}>
                   {d}
                 </small>
@@ -2535,7 +2686,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 cell ? (
                   <div
                     key={i}
-                    title={`${cell.date}: ${fmtW(cell.value)}`}
+                    title={`${fmtDate(cell.date)}: ${fmtW(cell.value)}`}
                     style={{
                       aspectRatio: '1',
                       borderRadius: 8,
@@ -2563,7 +2714,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               )}
             </div>
             <small style={{ display: 'block', marginTop: 8, color: c.text3, fontSize: 11 }}>
-              Мин {fmtW(heatmap.min)} · Макс {fmtW(heatmap.max)}
+              {pick(locale, 'Мин', 'Min')} {fmtW(heatmap.min)} · {pick(locale, 'Макс', 'Max')} {fmtW(heatmap.max)}
             </small>
           </details>
         )}
@@ -2571,13 +2722,13 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         {(weekSummaries.length > 0 || monthSummaries.length > 0) && (
           <details style={card}>
             <summary style={sum}>
-              <span>📊</span> Сводки по периодам
+              <span>📊</span> {pick(locale, 'Сводки по периодам', 'Period summaries')}
               <span style={{ marginLeft: 'auto', color: c.text3, fontSize: 11 }}>▾</span>
             </summary>
             {weekSummaries.length > 0 && (
               <>
                 <b style={{ fontSize: 11, color: c.text3, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                  Недели
+                  {pick(locale, 'Недели', 'Weeks')}
                 </b>
                 <div
                   style={{
@@ -2591,16 +2742,16 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                     <thead>
                       <tr>
-                        <th style={thStyle}>Неделя</th>
-                        <th style={thStyle}>Записей</th>
-                        <th style={thStyle}>Средняя</th>
+                        <th style={thStyle}>{pick(locale, 'Неделя', 'Week')}</th>
+                        <th style={thStyle}>{pick(locale, 'Записей', 'Entries')}</th>
+                        <th style={thStyle}>{pick(locale, 'Средняя', 'Average')}</th>
                         <th style={thStyle}>Δ</th>
                       </tr>
                     </thead>
                     <tbody>
                       {weekSummaries.map((w) => (
                         <tr key={w.weekStart} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                          <td style={{ padding: 6 }}>{w.weekStart}</td>
+                          <td style={{ padding: 6 }}>{fmtDate(w.weekStart)}</td>
                           <td style={{ padding: 6 }}>{w.count}</td>
                           <td style={{ padding: 6 }}>
                             {(dispW(w.mean) as number).toFixed(1)} {wUnit}
@@ -2627,7 +2778,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                     marginTop: 10,
                   }}
                 >
-                  Месяцы
+                  {pick(locale, 'Месяцы', 'Months')}
                 </b>
                 <div
                   style={{
@@ -2641,9 +2792,9 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                     <thead>
                       <tr>
-                        <th style={thStyle}>Месяц</th>
-                        <th style={thStyle}>Записей</th>
-                        <th style={thStyle}>Средняя</th>
+                        <th style={thStyle}>{pick(locale, 'Месяц', 'Month')}</th>
+                        <th style={thStyle}>{pick(locale, 'Записей', 'Entries')}</th>
+                        <th style={thStyle}>{pick(locale, 'Средняя', 'Average')}</th>
                         <th style={thStyle}>Δ</th>
                       </tr>
                     </thead>
@@ -2668,14 +2819,21 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
           </details>
         )}
 
-        <h2 style={sectionHeader}>Состав тела</h2>
-        <WeightDiaryVisuals rows={rows} goal={goal} heightCm={profileHeight} sex={profileSex} units={displayUnits} />
+        <h2 style={sectionHeader}>{pick(locale, 'Состав тела', 'Body composition')}</h2>
+        <WeightDiaryVisuals
+          rows={rows}
+          goal={goal}
+          heightCm={profileHeight}
+          sex={profileSex}
+          units={displayUnits}
+          locale={locale}
+        />
 
         {bodyCorrelations.length > 0 && (
           <details style={card}>
             <summary style={sum}>
-              <span>🔗</span> Связь веса с замерами ({bodyCorrelations.length})
-              <span style={{ marginLeft: 'auto', color: c.text3, fontSize: 11 }}>▾</span>
+              <span>🔗</span> {pick(locale, 'Связь веса с замерами', 'Weight correlations with measurements')} (
+              {bodyCorrelations.length})<span style={{ marginLeft: 'auto', color: c.text3, fontSize: 11 }}>▾</span>
             </summary>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
               {bodyCorrelations.map((item) => (
@@ -2689,7 +2847,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                     color: c.text2,
                   }}
                 >
-                  {LABELS[item.field]}: {item.r > 0 ? '+' : ''}
+                  {lbl(item.field)}: {item.r > 0 ? '+' : ''}
                   {item.r.toFixed(2)} · n={item.n}
                 </span>
               ))}
@@ -2700,7 +2858,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         {anomalies.length > 0 && (
           <details style={card}>
             <summary style={{ ...sum, color: c.orange }}>
-              <span>⚠</span> Аномалии ({anomalies.length})
+              <span>⚠</span> {pick(locale, 'Аномалии', 'Anomalies')} ({anomalies.length})
               <span style={{ marginLeft: 'auto', color: c.text3, fontSize: 11 }}>▾</span>
             </summary>
             {anomalies.slice(-5).map((a, i) => (
@@ -2717,7 +2875,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                   lineHeight: 1.5,
                 }}
               >
-                <b style={{ fontVariantNumeric: 'tabular-nums' }}>{a.date}</b>: {a.message}
+                <b style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtDate(a.date)}</b>: {a.message}
               </div>
             ))}
           </details>
@@ -2726,7 +2884,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         {training && (
           <details style={card}>
             <summary style={sum}>
-              <span>🏋️</span> Сила и инсайты
+              <span>🏋️</span> {pick(locale, 'Сила и инсайты', 'Strength and insights')}
               <span style={{ marginLeft: 'auto', color: c.text3, fontSize: 11 }}>▾</span>
             </summary>
             <div
@@ -2738,11 +2896,14 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              Последний объём: <b style={{ color: c.text }}>{Math.round(training.volume)}</b>
+              {pick(locale, 'Последний объём', 'Latest volume')}:{' '}
+              <b style={{ color: c.text }}>{Math.round(training.volume)}</b>
               {correlation && (
                 <span>
                   {' '}
-                  · связь вес/объём: <b style={{ color: c.text }}>{correlation.r.toFixed(2)}</b> ({correlation.n} пар)
+                  · {pick(locale, 'связь вес/объём', 'weight/volume correlation')}:{' '}
+                  <b style={{ color: c.text }}>{correlation.r.toFixed(2)}</b> ({correlation.n}{' '}
+                  {pick(locale, 'пар', 'pairs')})
                 </span>
               )}
             </div>
@@ -2757,8 +2918,8 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
-                Неделя {x.week}: объём {Math.round(x.totalVolume)} · тренировок {x.workoutCount} · 1RM{' '}
-                {Math.round(x.total1RM)}
+                {pick(locale, 'Неделя', 'Week')} {x.week}: {pick(locale, 'объём', 'volume')} {Math.round(x.totalVolume)}{' '}
+                · {pick(locale, 'тренировок', 'workouts')} {x.workoutCount} · 1RM {Math.round(x.total1RM)}
               </div>
             ))}
             {[...training.alerts, ...training.insights].map((x, i) => (
@@ -2770,7 +2931,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         )}
 
         {/* ── Таблица записей ── */}
-        <h2 style={sectionHeader}>Журнал</h2>
+        <h2 style={sectionHeader}>{pick(locale, 'Журнал', 'Journal')}</h2>
         <section style={card}>
           <div
             style={{
@@ -2782,12 +2943,19 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               flexWrap: 'wrap',
             }}
           >
-            <span style={{ fontSize: 11, color: c.text3 }}>Записей: {pageData.total}</span>
+            <span style={{ fontSize: 11, color: c.text3 }}>
+              {pick(locale, 'Записей', 'Entries')}: {pageData.total}
+            </span>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <button style={btn} onClick={() => setShowCols((v) => !v)} aria-expanded={showCols}>
-                Колонки ({visibleCols.length})
+                {pick(locale, 'Колонки', 'Columns')} ({visibleCols.length})
               </button>
-              <button style={btn} onClick={() => setPage(Math.max(1, page - 1))} disabled={page <= 1}>
+              <button
+                style={btn}
+                onClick={() => setPage(Math.max(1, page - 1))}
+                disabled={page <= 1}
+                aria-label={locale === 'en' ? 'Previous page' : undefined}
+              >
                 ←
               </button>
               <span style={{ fontSize: 11, color: c.text3, ...tnum }}>
@@ -2797,6 +2965,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 style={btn}
                 onClick={() => setPage(Math.min(pageData.totalPages, page + 1))}
                 disabled={page >= pageData.totalPages}
+                aria-label={locale === 'en' ? 'Next page' : undefined}
               >
                 →
               </button>
@@ -2819,11 +2988,11 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                 {(
                   [
                     {
-                      label: 'Вес+состав',
+                      label: pick(locale, 'Вес+состав', 'Weight+composition'),
                       cols: ['weight', 'bodyFat', 'muscleMass', 'waterMass', 'waistCm'] as Field[],
                     },
                     {
-                      label: 'Обхваты',
+                      label: pick(locale, 'Обхваты', 'Girths'),
                       cols: [
                         'weight',
                         'chestCm',
@@ -2836,8 +3005,8 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                         'neckCm',
                       ] as Field[],
                     },
-                    { label: 'Все', cols: [...FIELDS] as Field[] },
-                    { label: 'Сброс', cols: [...DEFAULT_VISIBLE] as Field[] },
+                    { label: pick(locale, 'Все', 'All'), cols: [...FIELDS] as Field[] },
+                    { label: pick(locale, 'Сброс', 'Reset'), cols: [...DEFAULT_VISIBLE] as Field[] },
                   ] as const
                 ).map((p) => (
                   <button
@@ -2859,7 +3028,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                       onClick={() => setVisibleCols((prev) => (on ? prev.filter((x) => x !== f) : [...prev, f]))}
                       aria-pressed={on}
                     >
-                      {LABELS[f]}
+                      {lbl(f)}
                     </button>
                   );
                 })}
@@ -2895,7 +3064,8 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                         setSort({ key: 'date', dir: sort.key === 'date' && sort.dir === 'asc' ? 'desc' : 'asc' })
                       }
                     >
-                      Дата{sort.key === 'date' ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
+                      {pick(locale, 'Дата', 'Date')}
+                      {sort.key === 'date' ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
                     </button>
                   </th>
                   <th style={thStyle}>Δ</th>
@@ -2921,16 +3091,16 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                           })
                         }
                       >
-                        {LABELS[f]}
+                        {lbl(f)}
                         {sort.key === LABELS[f] ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
                       </button>
                     </th>
                   ))}
-                  <th style={thStyle}>Время</th>
-                  <th style={thStyle}>Заметка</th>
-                  <th style={thStyle}>Фото</th>
-                  <th style={thStyle}>Тренд</th>
-                  <th style={thStyle}>Действия</th>
+                  <th style={thStyle}>{pick(locale, 'Время', 'Time')}</th>
+                  <th style={thStyle}>{pick(locale, 'Заметка', 'Note')}</th>
+                  <th style={thStyle}>{pick(locale, 'Фото', 'Photos')}</th>
+                  <th style={thStyle}>{pick(locale, 'Тренд', 'Trend')}</th>
+                  <th style={thStyle}>{pick(locale, 'Действия', 'Actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -2940,30 +3110,34 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                   const dRow = deltaTone(deltaMap.get(row.date));
                   return (
                     <tr key={row.date} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                      <td data-label="Дата" style={{ whiteSpace: 'nowrap', color: c.text2 }}>
+                      <td data-label={pick(locale, 'Дата', 'Date')} style={{ whiteSpace: 'nowrap', color: c.text2 }}>
                         {editing === row.date ? (
                           <input
                             style={input}
                             type="date"
                             value={String(draft.date || row.date)}
                             onChange={(x) => setDraft({ ...draft, date: x.target.value })}
-                            aria-label="Дата записи"
+                            aria-label={pick(locale, 'Дата записи', 'Entry date')}
                           />
                         ) : (
-                          row.date
+                          fmtDate(row.date)
                         )}
                       </td>
                       <td data-label="Δ" style={{ whiteSpace: 'nowrap', ...tnum, color: dRow.color, fontWeight: 600 }}>
                         {dRow.text}
                       </td>
                       {visibleCols.map((f) => (
-                        <td data-label={LABELS[f]} key={f}>
+                        <td data-label={lbl(f)} key={f}>
                           {fieldCell(row, f)}
                         </td>
                       ))}
-                      <td data-label="Время" style={{ whiteSpace: 'nowrap' }}>
+                      <td data-label={pick(locale, 'Время', 'Time')} style={{ whiteSpace: 'nowrap' }}>
                         {editing === row.date ? (
-                          <div role="radiogroup" aria-label="Время суток" style={{ display: 'inline-flex', gap: 4 }}>
+                          <div
+                            role="radiogroup"
+                            aria-label={pick(locale, 'Время суток', 'Time of day')}
+                            style={{ display: 'inline-flex', gap: 4 }}
+                          >
                             {(['morning', 'evening'] as const).map((t) => {
                               const active = (draft.timeOfDay || 'morning') === t;
                               return (
@@ -2987,39 +3161,45 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                                     fontWeight: active ? 800 : 600,
                                   }}
                                 >
-                                  {t === 'morning' ? '🌅 Утро' : '🌙 Вечер'}
+                                  {t === 'morning'
+                                    ? pick(locale, '🌅 Утро', '🌅 Morning')
+                                    : pick(locale, '🌙 Вечер', '🌙 Evening')}
                                 </button>
                               );
                             })}
                           </div>
                         ) : row.timeOfDay === 'morning' ? (
-                          '🌅 Утро'
+                          pick(locale, '🌅 Утро', '🌅 Morning')
                         ) : row.timeOfDay === 'evening' ? (
-                          '🌙 Вечер'
+                          pick(locale, '🌙 Вечер', '🌙 Evening')
                         ) : (
                           '—'
                         )}
                       </td>
-                      <td data-label="Заметка">
+                      <td data-label={pick(locale, 'Заметка', 'Note')}>
                         {editing === row.date ? (
                           <input
                             style={input}
                             value={draft.notes || ''}
                             onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-                            aria-label="Заметка"
+                            aria-label={pick(locale, 'Заметка', 'Note')}
                           />
                         ) : (
                           row.notes || '—'
                         )}
                       </td>
-                      <td data-label="Фото" style={{ whiteSpace: 'nowrap' }}>
+                      <td data-label={pick(locale, 'Фото', 'Photos')} style={{ whiteSpace: 'nowrap' }}>
                         {row.photos && row.photos.length > 0 ? (
                           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                             {row.photos.map((src, i) => (
                               <button
                                 key={i}
                                 type="button"
-                                aria-label={`Открыть фото за ${row.date}`}
+                                aria-label={pick(
+                                  locale,
+                                  `Открыть фото за ${row.date}`,
+                                  `Open photo for ${fmtDate(row.date)}`,
+                                )}
                                 onClick={() => setViewPhoto({ src, date: row.date })}
                                 style={{
                                   width: 44,
@@ -3056,14 +3236,14 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                           '—'
                         )}
                       </td>
-                      <td data-label="Тренд" style={{ whiteSpace: 'nowrap' }}>
-                        <TrendSpark row={row} rows={rows} goalDir={goalDir} />
+                      <td data-label={pick(locale, 'Тренд', 'Trend')} style={{ whiteSpace: 'nowrap' }}>
+                        <TrendSpark row={row} rows={rows} goalDir={goalDir} locale={locale} />
                       </td>
-                      <td data-label="Действия" style={{ whiteSpace: 'nowrap' }}>
+                      <td data-label={pick(locale, 'Действия', 'Actions')} style={{ whiteSpace: 'nowrap' }}>
                         {editing === row.date ? (
                           <>
                             <button style={btn} onClick={saveEdit}>
-                              Сохранить
+                              {pick(locale, 'Сохранить', 'Save')}
                             </button>{' '}
                             <button
                               style={btn}
@@ -3073,19 +3253,19 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
                                 setEditing(null);
                               }}
                             >
-                              Отмена
+                              {pick(locale, 'Отмена', 'Cancel')}
                             </button>
                           </>
                         ) : (
                           <>
                             <button style={btn} onClick={() => beginEdit(row)}>
-                              Изменить
+                              {pick(locale, 'Изменить', 'Edit')}
                             </button>{' '}
                             <button
                               style={{ ...btn, color: c.red }}
                               onClick={() => void commit(rows.filter((r) => r.date !== row.date))}
                             >
-                              Удалить
+                              {pick(locale, 'Удалить', 'Delete')}
                             </button>
                           </>
                         )}
@@ -3108,7 +3288,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Просмотр фото"
+          aria-label={pick(locale, 'Просмотр фото', 'Photo viewer')}
           style={{
             position: 'fixed',
             inset: 0,
@@ -3144,7 +3324,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               justifyContent: 'center',
             }}
             onClick={() => setViewPhoto(null)}
-            aria-label="Закрыть просмотр фото"
+            aria-label={pick(locale, 'Закрыть просмотр фото', 'Close photo viewer')}
           >
             ×
           </button>
@@ -3167,7 +3347,7 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            {viewPhoto.date}
+            {fmtDate(viewPhoto.date)}
           </div>
         </div>
       )}

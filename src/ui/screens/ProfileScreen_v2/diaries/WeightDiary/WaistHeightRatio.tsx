@@ -14,15 +14,25 @@ import {
   FONT,
 } from './design';
 import { heightInputUnitLabel, lengthToDisplay, type ProfileUnits } from '../../diary-units';
+import { pick, type Locale } from '../../profile-i18n';
+import { lengthDisplayUnit } from './weight-i18n';
 
 interface WaistHeightRatioProps {
   rows: WeightEntry[];
   heightCm?: number;
   sex?: 'male' | 'female';
   units?: ProfileUnits;
+  locale?: Locale;
 }
 
-export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({ rows, heightCm, sex, units = 'metric' }) => {
+export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({
+  rows,
+  heightCm,
+  sex,
+  units = 'metric',
+  locale = 'ru',
+}) => {
+  const lUnit = lengthDisplayUnit(units, locale);
   const ratioData = useMemo(() => {
     if (!heightCm || heightCm <= 0) return null;
 
@@ -41,28 +51,28 @@ export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({ rows, height
 
     // Health thresholds (Ashwell 2012)
     let status: 'optimal' | 'moderate' | 'high' | 'very_high' = 'optimal';
-    let statusLabel = 'Оптимально';
+    let statusLabel = pick(locale, 'Оптимально', 'Optimal');
     let statusColor: string = c.green;
     let statusGrad: string = c.gradGreen;
 
     if (ratio < 0.4) {
       status = 'optimal';
-      statusLabel = 'Оптимально';
+      statusLabel = pick(locale, 'Оптимально', 'Optimal');
       statusColor = c.green;
       statusGrad = c.gradGreen;
     } else if (ratio < 0.5) {
       status = 'moderate';
-      statusLabel = 'Умеренно';
+      statusLabel = pick(locale, 'Умеренно', 'Moderate');
       statusColor = '#fbbf24';
       statusGrad = 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)';
     } else if (ratio < 0.6) {
       status = 'high';
-      statusLabel = 'Высокий риск';
+      statusLabel = pick(locale, 'Высокий риск', 'High risk');
       statusColor = '#f97316';
       statusGrad = c.gradOrange;
     } else {
       status = 'very_high';
-      statusLabel = 'Очень высокий риск';
+      statusLabel = pick(locale, 'Очень высокий риск', 'Very high risk');
       statusColor = c.red;
       statusGrad = c.gradRed;
     }
@@ -84,29 +94,44 @@ export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({ rows, height
       waistThreshold,
       waistStatus,
     };
-  }, [rows, heightCm, sex]);
+  }, [rows, heightCm, sex, locale]);
 
   if (!ratioData) {
     return (
       <div style={glassCard}>
-        <div style={{ ...metricLabel, fontSize: 13, marginBottom: 8 }}>📏 Соотношение талия/рост</div>
-        <p style={{ color: c.text3, fontSize: 12 }}>Укажите рост в профиле и измерьте талию</p>
+        <div style={{ ...metricLabel, fontSize: 13, marginBottom: 8 }}>
+          📏 {pick(locale, 'Соотношение талия/рост', 'Waist-to-height ratio')}
+        </div>
+        <p style={{ color: c.text3, fontSize: 12 }}>
+          {pick(locale, 'Укажите рост в профиле и измерьте талию', 'Set height in profile and measure your waist')}
+        </p>
       </div>
     );
   }
 
   const { ratio, statusLabel, statusColor, statusGrad, latestWaist, delta, waistThreshold, waistStatus } = ratioData;
-  const sexLabel = sex === 'female' ? 'женщины' : 'мужчины';
+  const sexLabel = sex === 'female' ? pick(locale, 'женщины', 'women') : pick(locale, 'мужчины', 'men');
 
   const waistStatusColor = waistStatus === 'normal' ? c.green : waistStatus === 'elevated' ? '#fbbf24' : c.red;
   const waistStatusIcon = waistStatus === 'normal' ? '✅' : waistStatus === 'elevated' ? '⚠' : '🔴';
-  const waistStatusText = waistStatus === 'normal' ? 'В норме' : waistStatus === 'elevated' ? 'Повышена' : 'Высокая';
+  const waistStatusText =
+    waistStatus === 'normal'
+      ? pick(locale, 'В норме', 'Normal')
+      : waistStatus === 'elevated'
+        ? pick(locale, 'Повышена', 'Elevated')
+        : pick(locale, 'Высокая', 'High');
 
   return (
     <section style={glassCard}>
-      <div style={{ ...metricLabel, fontSize: 13, marginBottom: 16 }}>📏 Талия / Рост (WHtR)</div>
+      <div style={{ ...metricLabel, fontSize: 13, marginBottom: 16 }}>
+        📏 {pick(locale, 'Талия / Рост (WHtR)', 'Waist / Height (WHtR)')}
+      </div>
       <p style={{ fontSize: 11, color: c.text3, marginBottom: 16 }}>
-        Более точный маркер метаболического риска, чем BMI (Ashwell 2012). Норма {'<'} 0.5.
+        {pick(
+          locale,
+          'Более точный маркер метаболического риска, чем BMI (Ashwell 2012). Норма < 0.5.',
+          'A more accurate metabolic risk marker than BMI (Ashwell 2012). Normal < 0.5.',
+        )}
       </p>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 20 }}>
@@ -140,7 +165,7 @@ export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({ rows, height
         </div>
 
         <div style={glassTile}>
-          <div style={metricLabel}>Талия</div>
+          <div style={metricLabel}>{pick(locale, 'Талия', 'Waist')}</div>
           <div
             style={{
               ...metricValueLarge,
@@ -151,10 +176,10 @@ export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({ rows, height
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            {lengthToDisplay(latestWaist, units).toFixed(1)} {heightInputUnitLabel(units)}
+            {lengthToDisplay(latestWaist, units).toFixed(1)} {lUnit}
           </div>
           <div style={metricDelta}>
-            Норма: ≤ {lengthToDisplay(waistThreshold, units)} {heightInputUnitLabel(units)} ({sexLabel})
+            {pick(locale, 'Норма', 'Normal')}: ≤ {lengthToDisplay(waistThreshold, units)} {lUnit} ({sexLabel})
             <br />
             <span style={{ color: waistStatusColor, fontWeight: 700 }}>
               {waistStatusIcon} {waistStatusText}
@@ -176,9 +201,9 @@ export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({ rows, height
             fontVariantNumeric: 'tabular-nums',
           }}
         >
-          <span>0.4 Оптимум</span>
-          <span>0.5 Норма</span>
-          <span>0.6 Риск</span>
+          <span>{pick(locale, '0.4 Оптимум', '0.4 Optimal')}</span>
+          <span>{pick(locale, '0.5 Норма', '0.5 Normal')}</span>
+          <span>{pick(locale, '0.6 Риск', '0.6 Risk')}</span>
         </div>
         <div style={progressBar(statusGrad, 10)}>
           <div style={progressFill(statusGrad, Math.min(100, (ratio / 0.7) * 100))} />
@@ -211,8 +236,9 @@ export const WaistHeightRatio: React.FC<WaistHeightRatioProps> = ({ rows, height
           }}
         >
           <span style={{ fontSize: 11, color: delta < 0 ? c.green : c.red, fontWeight: 600 }}>
-            {delta < 0 ? '📉 Улучшение' : '📈 Ухудшение'}: {delta > 0 ? '+' : ''}
-            {delta.toFixed(3)} за период
+            {delta < 0 ? pick(locale, '📉 Улучшение', '📉 Improving') : pick(locale, '📈 Ухудшение', '📈 Worsening')}:{' '}
+            {delta > 0 ? '+' : ''}
+            {delta.toFixed(3)} {pick(locale, 'за период', 'over period')}
           </span>
         </div>
       )}

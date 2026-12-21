@@ -1,7 +1,9 @@
 import React, { useMemo } from 'react';
 import { colors, withAlpha } from '../../ui';
+import { pick, type Locale } from '../../profile-i18n';
 import { FIELD_COLORS, FIELD_LABELS, PERCENT_FIELDS } from './WeightChart';
 import { heightInputUnitLabel, lengthToDisplay, type ProfileUnits } from '../../diary-units';
+import { WEIGHT_FIELD_LABELS_EN, lengthDisplayUnit } from './weight-i18n';
 
 export interface Measurement {
   field: string;
@@ -14,7 +16,21 @@ interface BodyDiagramProps {
   measurements: Measurement[];
   sex?: 'male' | 'female';
   units?: ProfileUnits;
+  locale?: Locale;
 }
+
+const RATIO_LABELS_EN: Record<string, string> = {
+  'waist-hip': 'Waist/Hips',
+  'chest-waist': 'Chest/Waist',
+  'bicep-waist': 'Bicep/Waist',
+  'thigh-waist': 'Thigh/Waist',
+};
+
+const ASYM_FIELD_EN: Record<string, string> = {
+  Бицепс: 'Bicep',
+  Бедро: 'Thigh',
+  Икра: 'Calf',
+};
 
 const BODY_PATH = `
 M 300 88
@@ -79,7 +95,7 @@ const measurementCfg: Record<
   bodyFat: { min: 8, max: 30, cx: 420, cy: 200, angle: 0, label: '% жира' },
 };
 
-export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex, units = 'metric' }) => {
+export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex, units = 'metric', locale = 'ru' }) => {
   const latest = measurements.find((m) => m.field === 'weight' || m.field === 'bodyFat' || m.field === 'muscleMass');
   const ratios = useMemo(() => {
     const map = new Map(measurements.map((m) => [m.field, m.value]));
@@ -162,8 +178,13 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex, uni
 
   return (
     <div style={{ padding: 12, background: '#18181b', borderRadius: 10 }}>
-      <b style={{ display: 'block', marginBottom: 8 }}>🧍 Схема тела</b>
-      <svg viewBox="0 0 600 360" width="100%" role="img" aria-label="Схема тела с замерами">
+      <b style={{ display: 'block', marginBottom: 8 }}>🧍 {pick(locale, 'Схема тела', 'Body diagram')}</b>
+      <svg
+        viewBox="0 0 600 360"
+        width="100%"
+        role="img"
+        aria-label={pick(locale, 'Схема тела с замерами', 'Body diagram with measurements')}
+      >
         <path d={BODY_PATH} fill={BODY_PATH_FILL} stroke={BODY_PATH_STROKE} strokeWidth="2" />
 
         {measurements
@@ -176,6 +197,7 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex, uni
             const x1 = cfg.cx - band.width / 2;
             const x2 = cfg.cx + band.width / 2;
             const isHorizontal = cfg.angle === 0;
+            const label = locale === 'en' ? WEIGHT_FIELD_LABELS_EN[m.field] || cfg.label : cfg.label;
             return (
               <g key={m.field}>
                 {isHorizontal ? (
@@ -191,7 +213,7 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex, uni
                       opacity={0.9}
                     />
                     <text x={cfg.cx - 42} y={cfg.cy + 3} textAnchor="end" fill="#ffffff" fontSize="10">
-                      {cfg.label}
+                      {label}
                     </text>
                   </>
                 ) : (
@@ -201,7 +223,7 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex, uni
                       {lengthToDisplay(Number(m.value), units).toFixed(1)}
                     </text>
                     <text x={cfg.cx} y={cfg.cy - 10} textAnchor="middle" fill="#ffffff" fontSize="10">
-                      {cfg.label}
+                      {label}
                     </text>
                   </>
                 )}
@@ -213,8 +235,8 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex, uni
           <g>
             {asymmetryWarnings.map((aw, i) => (
               <text key={i} x="300" y={340 + i * 14} textAnchor="middle" fill="#fbbf24" fontSize="10">
-                ⚠ {aw.field}: Δ {lengthToDisplay(aw.diff, units).toFixed(1)} {heightInputUnitLabel(units)} ({aw.side}{' '}
-                dominant)
+                ⚠ {pick(locale, aw.field, ASYM_FIELD_EN[aw.field] || aw.field)}: Δ{' '}
+                {lengthToDisplay(aw.diff, units).toFixed(1)} {lengthDisplayUnit(units, locale)} ({aw.side} dominant)
               </text>
             ))}
           </g>
@@ -235,11 +257,11 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex, uni
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              <span style={{ color: '#ffffff' }}>{r.label}: </span>
+              <span style={{ color: '#ffffff' }}>{pick(locale, r.label, RATIO_LABELS_EN[r.id] || r.label)}: </span>
               <b style={{ color: '#fff' }}>{r.value}</b>
               <small style={{ color: 'rgba(255,255,255,0.65)', fontSize: 11 }}>
                 {' '}
-                (идеал {r.ideal[0]}-{r.ideal[1]})
+                ({pick(locale, 'идеал', 'ideal')} {r.ideal[0]}-{r.ideal[1]})
               </small>
             </div>
           ))}
@@ -260,7 +282,9 @@ export const BodyDiagram: React.FC<BodyDiagramProps> = ({ measurements, sex, uni
         <span>🟠 35-65%</span>
         <span>🟡 65-85%</span>
         <span>🟢 &gt;85%</span>
-        <span style={{ marginLeft: 'auto' }}>Ширина = относительный размер</span>
+        <span style={{ marginLeft: 'auto' }}>
+          {pick(locale, 'Ширина = относительный размер', 'Width = relative size')}
+        </span>
       </div>
     </div>
   );

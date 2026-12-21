@@ -22,6 +22,7 @@ import {
   weightUnitLabel,
   type ProfileUnits,
 } from './diary-units';
+import { formatProfileDate, pick, useLocale, type Locale } from './profile-i18n';
 import {
   DiaryModalShell,
   SectionCard,
@@ -100,6 +101,74 @@ for (const group of MEASURE_GROUPS) {
 
 const isImperial = (units: ProfileUnits): boolean => units === 'imperial';
 
+/** Подпись единицы веса: RU — из diary-units (кг/lb), EN — kg/lb. */
+const weightUnitText = (units: ProfileUnits, locale: Locale): string =>
+  pick(locale, weightUnitLabel(units), isImperial(units) ? 'lb' : 'kg');
+
+/** Подпись единицы длины: RU — из diary-units (см/дюйм), EN — cm/in. */
+const lengthUnitText = (units: ProfileUnits, locale: Locale): string =>
+  pick(locale, heightInputUnitLabel(units), isImperial(units) ? 'in' : 'cm');
+
+/** Вес с единицей: RU — formatWeight байт-в-байт, EN — kg/lb. */
+const formatWeightLocal = (kg: number, units: ProfileUnits, locale: Locale): string => {
+  if (locale !== 'en') return formatWeight(kg, units);
+  if (!Number.isFinite(kg)) return '—';
+  return `${weightToDisplay(kg, units)} ${weightUnitText(units, locale)}`;
+};
+
+/** Дата записи: RU — исходный ISO (байт-в-байт), EN — Intl-формат локали. */
+const measureDateText = (value: string, locale: Locale): string => {
+  if (locale !== 'en') return value;
+  return formatProfileDate(value, locale) || value;
+};
+
+/** EN-подписи групп замеров (RU — исходные title байт-в-байт). */
+const MEASURE_GROUP_TITLES_EN: Record<string, string> = {
+  Торс: 'Torso',
+  Руки: 'Arms',
+  Ноги: 'Legs',
+  'Состав тела': 'Body composition',
+};
+
+/** EN-подписи полей замеров по ключу черновика; RU — подписи MEASURE_GROUPS. */
+const MEASURE_FIELD_LABELS_EN: Record<string, string> = {
+  waistCm: 'Waist',
+  chestCm: 'Chest',
+  hipCm: 'Hips',
+  shoulderCm: 'Shoulders',
+  neckCm: 'Neck',
+  bicepLeftCm: 'Bicep L',
+  bicepRightCm: 'Bicep R',
+  forearmLeftCm: 'Forearm L',
+  forearmRightCm: 'Forearm R',
+  thighLeftCm: 'Thigh L',
+  thighRightCm: 'Thigh R',
+  calfLeftCm: 'Calf L',
+  calfRightCm: 'Calf R',
+  bodyFat: 'Fat',
+  muscleMass: 'Muscle',
+  waterMass: 'Water',
+};
+
+/** EN-подписи пресетов замеров (RU — label из MEASURE_PRESETS байт-в-байт). */
+const MEASURE_PRESET_LABELS_EN: Record<string, string> = {
+  full: 'Full',
+  torso: 'Torso',
+  arms: 'Arms',
+  legs: 'Legs',
+  bodycomp: 'Body comp',
+  quick: 'Minimum',
+};
+
+const measureFieldLabel = (f: { key: string; label: string }, locale: Locale): string =>
+  locale === 'en' ? MEASURE_FIELD_LABELS_EN[f.key] || f.label : f.label;
+
+const measureGroupTitle = (ru: string, locale: Locale): string =>
+  locale === 'en' ? MEASURE_GROUP_TITLES_EN[ru] || ru : ru;
+
+const measurePresetLabel = (p: { id: string; label: string }, locale: Locale): string =>
+  locale === 'en' ? MEASURE_PRESET_LABELS_EN[p.id] || p.label : p.label;
+
 /** Канонический кг → строка ввода в единицах профиля (метрика — как раньше, без изменений). */
 const weightInputFromCanonical = (kg: number, units: ProfileUnits): string => {
   if (!Number.isFinite(kg)) return '';
@@ -126,9 +195,9 @@ const lengthFromInput = (raw: string | undefined, units: ProfileUnits): number =
   return isImperial(units) ? lengthFromDisplay(n, units) : n;
 };
 
-const measureUnitLabel = (f: { kind: MeasureKind; unit: string }, units: ProfileUnits): string => {
-  if (f.kind === 'length') return heightInputUnitLabel(units);
-  if (f.kind === 'weight') return weightUnitLabel(units);
+const measureUnitLabel = (f: { kind: MeasureKind; unit: string }, units: ProfileUnits, locale: Locale): string => {
+  if (f.kind === 'length') return lengthUnitText(units, locale);
+  if (f.kind === 'weight') return weightUnitText(units, locale);
   return f.unit;
 };
 
@@ -212,6 +281,7 @@ export const AddBodyMeasurementsModal: React.FC<{
   onClose: () => void;
   onSave: (e: any) => DiarySaveResult;
 }> = ({ open, onClose, onSave }) => {
+  const locale = useLocale();
   const initial = (): WeightDraft => {
     const last = lastEntryOf(getWeightLog() as { date?: string }[]);
     let fallbackWeight = '80';
@@ -279,7 +349,7 @@ export const AddBodyMeasurementsModal: React.FC<{
     weightDelta === null
       ? undefined
       : units === 'metric'
-        ? `${weightDelta >= 0 ? '+' : ''}${weightDelta.toFixed(1)} кг`
+        ? `${weightDelta >= 0 ? '+' : ''}${weightDelta.toFixed(1)} ${weightUnitText(units, locale)}`
         : formatWeightDelta(weightDelta, units);
 
   const allMeasureFields = MEASURE_GROUPS.flatMap((g) => g.fields);
@@ -293,15 +363,15 @@ export const AddBodyMeasurementsModal: React.FC<{
     if (!files.length) return;
     const remaining = MAX_PHOTOS - draft.photos.length;
     if (remaining <= 0) {
-      notify(`Максимум ${MAX_PHOTOS} фото на запись`);
+      notify(pick(locale, `Максимум ${MAX_PHOTOS} фото на запись`, `Maximum ${MAX_PHOTOS} photos per entry`));
       return;
     }
     const toProcess = files.slice(0, remaining);
     try {
-      const compressed = await Promise.all(toProcess.map((file) => compressImage(file, 800, 0.7)));
+      const compressed = await Promise.all(toProcess.map((file) => compressImage(file, 800, 0.7, locale)));
       setDraft((p) => ({ ...p, photos: [...p.photos, ...compressed].slice(0, MAX_PHOTOS) }));
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Не удалось сжать фото');
+      notify(err instanceof Error ? err.message : pick(locale, 'Не удалось сжать фото', 'Could not compress photo'));
     }
     e.target.value = '';
   };
@@ -366,10 +436,10 @@ export const AddBodyMeasurementsModal: React.FC<{
     <DiaryModalShell
       open={open}
       onClose={onClose}
-      title="Вес и замеры тела"
+      title={pick(locale, 'Вес и замеры тела', 'Weight and body measurements')}
       icon={<NativeIcon name="kettlebell" size={28} />}
       color={colors.primary}
-      subtitle="Прошлые значения подсказывают, что измерять"
+      subtitle={pick(locale, 'Прошлые значения подсказывают, что измерять', 'Previous values show what to measure')}
       width={460}
       onSubmit={save}
       spark={{ data: spark, color: colors.primary }}
@@ -379,14 +449,14 @@ export const AddBodyMeasurementsModal: React.FC<{
       <div style={{ display: 'flex', gap: 6, marginBottom: 12, alignItems: 'stretch' }}>
         <div style={{ flex: 1 }}>
           <TextField
-            label="Дата"
+            label={pick(locale, 'Дата', 'Date')}
             value={draft.date}
             onChange={(v) => setDraft((p) => ({ ...p, date: v }))}
             type="date"
           />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-          <span style={{ ...fieldLabel, marginBottom: 4 }}>Время</span>
+          <span style={{ ...fieldLabel, marginBottom: 4 }}>{pick(locale, 'Время', 'Time')}</span>
           <div style={{ display: 'flex', gap: 4 }}>
             {(['morning', 'evening'] as const).map((t) => (
               <button
@@ -407,7 +477,7 @@ export const AddBodyMeasurementsModal: React.FC<{
                   minHeight: 44,
                 }}
               >
-                {t === 'morning' ? '🌅 Утро' : '🌙 Вечер'}
+                {t === 'morning' ? pick(locale, '🌅 Утро', '🌅 Morning') : pick(locale, '🌙 Вечер', '🌙 Evening')}
               </button>
             ))}
           </div>
@@ -416,7 +486,7 @@ export const AddBodyMeasurementsModal: React.FC<{
 
       {/* ── Пресеты замеров ── */}
       <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-        <span style={{ ...fieldLabel, fontSize: 11 }}>Набор:</span>
+        <span style={{ ...fieldLabel, fontSize: 11 }}>{pick(locale, 'Набор:', 'Preset:')}</span>
         {MEASURE_PRESETS.map((p) => (
           <button
             key={p.id}
@@ -442,38 +512,61 @@ export const AddBodyMeasurementsModal: React.FC<{
               gap: 5,
               minHeight: 44,
             }}
-            title={p.label}
+            title={measurePresetLabel(p, locale)}
           >
             {p.icon && (
               <span style={{ display: 'inline-flex' }}>
                 <NativeIcon name={p.icon} size={12} />
               </span>
             )}{' '}
-            {p.label}
+            {measurePresetLabel(p, locale)}
           </button>
         ))}
       </div>
 
-      {weightInvalid && <FormBanner tone="error">Вес обязателен — введите число больше 0</FormBanner>}
+      {weightInvalid && (
+        <FormBanner tone="error">
+          {pick(
+            locale,
+            'Вес обязателен — введите число больше 0',
+            'Weight is required — enter a number greater than 0',
+          )}
+        </FormBanner>
+      )}
       {existing && (
         <FormBanner tone="warning">
-          Запись за {existing.date} уже есть:{' '}
-          {typeof (existing as Record<string, unknown>).weight === 'number'
-            ? formatWeight((existing as Record<string, unknown>).weight as number, units)
-            : 'замеры'}{' '}
-          — при сохранении будет заменена
+          {pick(
+            locale,
+            `Запись за ${existing.date} уже есть: ${
+              typeof (existing as Record<string, unknown>).weight === 'number'
+                ? formatWeight((existing as Record<string, unknown>).weight as number, units)
+                : 'замеры'
+            } — при сохранении будет заменена`,
+            `An entry for ${measureDateText(String(existing.date), locale)} already exists: ${
+              typeof (existing as Record<string, unknown>).weight === 'number'
+                ? formatWeightLocal((existing as Record<string, unknown>).weight as number, units, locale)
+                : 'measurements'
+            } — it will be replaced on save`,
+          )}
         </FormBanner>
       )}
 
       {prev && (
         <div style={{ marginBottom: 10 }}>
-          <RepeatLastChip label={`Повторить прошлые замеры (${String(prev.date || '')})`} onClick={fillFromLast} />
+          <RepeatLastChip
+            label={pick(
+              locale,
+              `Повторить прошлые замеры (${String(prev.date || '')})`,
+              `Repeat previous measurements (${measureDateText(String(prev.date || ''), locale)})`,
+            )}
+            onClick={fillFromLast}
+          />
         </div>
       )}
 
       <SectionCard
         icon={<NativeIcon name="kettlebell" size={16} />}
-        title="Вес"
+        title={pick(locale, 'Вес', 'Weight')}
         color={colors.primary}
         badge={weightDeltaLabel}
       >
@@ -483,10 +576,10 @@ export const AddBodyMeasurementsModal: React.FC<{
           step={0.1}
           min={weightToDisplay(20, units)}
           max={weightToDisplay(400, units)}
-          unit={weightUnitLabel(units)}
+          unit={weightUnitText(units, locale)}
           large
           invalid={weightInvalid}
-          ariaLabel={`Вес, ${weightUnitLabel(units)}`}
+          ariaLabel={pick(locale, `Вес, ${weightUnitLabel(units)}`, `Weight, ${weightUnitText(units, locale)}`)}
         />
         {prevWeight !== null && (
           <div
@@ -498,7 +591,13 @@ export const AddBodyMeasurementsModal: React.FC<{
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            Прошлый вес: {formatWeight(prevWeight, units)} · {prev && prev.date ? String(prev.date) : ''}
+            {pick(
+              locale,
+              `Прошлый вес: ${formatWeight(prevWeight, units)} · ${prev && prev.date ? String(prev.date) : ''}`,
+              `Previous weight: ${formatWeightLocal(prevWeight, units, locale)} · ${
+                prev && prev.date ? measureDateText(String(prev.date), locale) : ''
+              }`,
+            )}
           </div>
         )}
       </SectionCard>
@@ -511,7 +610,7 @@ export const AddBodyMeasurementsModal: React.FC<{
           <SectionCard
             key={g.title}
             icon={<NativeIcon name={g.icon} size={16} />}
-            title={g.title}
+            title={measureGroupTitle(g.title, locale)}
             color={colors.primary}
           >
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -520,14 +619,22 @@ export const AddBodyMeasurementsModal: React.FC<{
                 return (
                   <div key={f.key}>
                     <TextField
-                      label={f.label}
+                      label={measureFieldLabel(f, locale)}
                       value={draft.values[f.key] || ''}
                       onChange={(v) => setValue(f.key, v)}
                       type="number"
                       min={0}
                       step={0.1}
-                      unit={measureUnitLabel(f, units)}
-                      hint={prevVal !== null ? `было ${measureDisplayInput(f.key, prevVal, units)}` : undefined}
+                      unit={measureUnitLabel(f, units, locale)}
+                      hint={
+                        prevVal !== null
+                          ? pick(
+                              locale,
+                              `было ${measureDisplayInput(f.key, prevVal, units)}`,
+                              `was ${measureDisplayInput(f.key, prevVal, units)}`,
+                            )
+                          : undefined
+                      }
                     />
                   </div>
                 );
@@ -537,16 +644,24 @@ export const AddBodyMeasurementsModal: React.FC<{
         );
       })}
 
-      <SectionCard icon={<NativeIcon name="file" size={16} />} title="Заметка и фото" color={colors.primary}>
+      <SectionCard
+        icon={<NativeIcon name="file" size={16} />}
+        title={pick(locale, 'Заметка и фото', 'Note and photos')}
+        color={colors.primary}
+      >
         <textarea
           value={draft.notes}
           onChange={(e) => setDraft((p) => ({ ...p, notes: e.target.value }))}
           style={{ ...fieldInput, minHeight: 52, resize: 'vertical' }}
-          placeholder="Заметка"
+          placeholder={pick(locale, 'Заметка', 'Note')}
         />
         <div style={{ marginTop: 10 }}>
           <label style={fieldLabel}>
-            📷 Фото ({draft.photos.length}/{MAX_PHOTOS}, до {MAX_SIZE_MB}Мб каждое)
+            {pick(
+              locale,
+              `📷 Фото (${draft.photos.length}/${MAX_PHOTOS}, до ${MAX_SIZE_MB}Мб каждое)`,
+              `📷 Photos (${draft.photos.length}/${MAX_PHOTOS}, up to ${MAX_SIZE_MB} MB each)`,
+            )}
           </label>
           <input
             type="file"
@@ -579,7 +694,7 @@ export const AddBodyMeasurementsModal: React.FC<{
                   <button
                     type="button"
                     onClick={() => removePhoto(i)}
-                    aria-label="Удалить фото"
+                    aria-label={pick(locale, 'Удалить фото', 'Remove photo')}
                     style={{
                       position: 'absolute',
                       top: 4,
@@ -617,6 +732,7 @@ export const AddWeightModal: React.FC<{
   onClose: () => void;
   onSave: (e: any) => DiarySaveResult;
 }> = ({ open, onClose, onSave }) => {
+  const locale = useLocale();
   const initial = (): WeightDraft => {
     const last = lastEntryOf(getWeightLog() as { date?: string }[]);
     let fallbackWeight = '80';
@@ -672,9 +788,9 @@ export const AddWeightModal: React.FC<{
       ? ''
       : `${
           units === 'metric'
-            ? `${weightDelta > 0 ? '+' : ''}${weightDelta.toFixed(1)} кг`
+            ? `${weightDelta > 0 ? '+' : ''}${weightDelta.toFixed(1)} ${weightUnitText(units, locale)}`
             : formatWeightDelta(weightDelta, units)
-        } от прошлого замера`;
+        } ${pick(locale, 'от прошлого замера', 'from the previous measurement')}`;
 
   const handleSave = () => {
     if (weightInvalid) return;
@@ -705,10 +821,18 @@ export const AddWeightModal: React.FC<{
     <DiaryModalShell
       open={open}
       onClose={onClose}
-      title="Быстрый ввод веса"
+      title={pick(locale, 'Быстрый ввод веса', 'Quick weight entry')}
       icon={<NativeIcon name="kettlebell" size={28} />}
       color={colors.primary}
-      subtitle={existing ? `Запись за ${existing.date} будет заменена` : 'Только вес, дата, время, заметка'}
+      subtitle={
+        existing
+          ? pick(
+              locale,
+              `Запись за ${existing.date} будет заменена`,
+              `Entry for ${measureDateText(String(existing.date), locale)} will be replaced`,
+            )
+          : pick(locale, 'Только вес, дата, время, заметка', 'Weight, date, time and note only')
+      }
       width={400}
       onSubmit={handleSave}
       spark={{ data: spark, color: colors.primary }}
@@ -718,14 +842,14 @@ export const AddWeightModal: React.FC<{
       <div style={{ display: 'flex', gap: 6, marginBottom: 12, alignItems: 'stretch' }}>
         <div style={{ flex: 1 }}>
           <TextField
-            label="Дата"
+            label={pick(locale, 'Дата', 'Date')}
             value={draft.date}
             onChange={(v) => setDraft((p) => ({ ...p, date: v }))}
             type="date"
           />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-          <span style={{ ...fieldLabel, marginBottom: 4 }}>Время</span>
+          <span style={{ ...fieldLabel, marginBottom: 4 }}>{pick(locale, 'Время', 'Time')}</span>
           <div style={{ display: 'flex', gap: 4 }}>
             {(['morning', 'evening'] as const).map((t) => (
               <button
@@ -746,7 +870,7 @@ export const AddWeightModal: React.FC<{
                   minHeight: 44,
                 }}
               >
-                {t === 'morning' ? '🌅 Утро' : '🌙 Вечер'}
+                {t === 'morning' ? pick(locale, '🌅 Утро', '🌅 Morning') : pick(locale, '🌙 Вечер', '🌙 Evening')}
               </button>
             ))}
           </div>
@@ -754,7 +878,7 @@ export const AddWeightModal: React.FC<{
       </div>
 
       <TextField
-        label={`Вес (${weightUnitLabel(units)})`}
+        label={pick(locale, `Вес (${weightUnitLabel(units)})`, `Weight (${weightUnitText(units, locale)})`)}
         value={draft.values.weight}
         onChange={(v) => setDraft((p) => ({ ...p, values: { ...p.values, weight: v }, units }))}
         type="number"
@@ -764,7 +888,15 @@ export const AddWeightModal: React.FC<{
         invalid={weightInvalid}
       />
 
-      {weightInvalid && <FormBanner tone="error">Вес обязателен — введите число больше 0</FormBanner>}
+      {weightInvalid && (
+        <FormBanner tone="error">
+          {pick(
+            locale,
+            'Вес обязателен — введите число больше 0',
+            'Weight is required — enter a number greater than 0',
+          )}
+        </FormBanner>
+      )}
 
       {weightDelta !== null && (
         <div
@@ -779,19 +911,19 @@ export const AddWeightModal: React.FC<{
       )}
 
       <TextField
-        label="Заметка"
+        label={pick(locale, 'Заметка', 'Note')}
         value={draft.notes}
         onChange={(v) => setDraft((p) => ({ ...p, notes: v }))}
-        placeholder="Комментарий..."
+        placeholder={pick(locale, 'Комментарий...', 'Comment...')}
       />
     </DiaryModalShell>
   );
 };
 
-const compressImage = (file: File, maxDim = 800, quality = 0.7): Promise<string> => {
+const compressImage = (file: File, maxDim = 800, quality = 0.7, locale: Locale = 'ru'): Promise<string> => {
   return new Promise((resolve, reject) => {
     if (file.size > 2 * 1024 * 1024) {
-      reject(new Error(`Файл ${file.name} > 2Мб`));
+      reject(new Error(pick(locale, `Файл ${file.name} > 2Мб`, `File ${file.name} > 2 MB`)));
       return;
     }
     const reader = new FileReader();

@@ -10,6 +10,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { colors, withAlpha } from './ui';
 import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 import { todayIso } from './diary-helpers';
+import { pick, useLocale, formatProfileDate } from './profile-i18n';
 import { loadSessions, type WorkoutExercise } from '../../../engines/workout-logger.engine';
 import type { UnifiedHealthEntry } from '../../../engines/health-diary.engine';
 import { mergeHealthEntry } from '../../../engines/health-diary.engine';
@@ -79,6 +80,90 @@ export const PAIN_RELIEF = [
   { id: 'stretch', label: 'Растяжка' },
 ];
 
+const PAIN_ZONE_EN: Record<string, string> = {
+  neck: 'Neck',
+  shoulders: 'Shoulders',
+  elbows: 'Elbows',
+  wrists: 'Wrists',
+  upper_back: 'Thoracic spine',
+  lower_back: 'Lower back',
+  hips: 'Hip joint',
+  knees: 'Knees',
+  ankles: 'Ankle',
+};
+
+const NEURO_SYMPTOM_EN: Record<string, string> = {
+  anxiety: 'Anxiety',
+  insomnia: 'Insomnia',
+  mood_swings: 'Mood swings',
+  irritability: 'Irritability',
+  headache: 'Headache',
+  low_libido: 'Low libido',
+  fatigue: 'Fatigue',
+  concentration: 'Difficulty concentrating',
+  depression: 'Low mood',
+  sweating: 'Sweating',
+};
+
+const ACNE_AREA_EN: Record<string, string> = {
+  face: 'Face',
+  chest: 'Chest',
+  back: 'Back',
+  shoulders_acne: 'Shoulders',
+};
+
+const HEMATO_SYMPTOM_EN: Record<string, string> = {
+  nosebleeds: 'Nosebleeds',
+  gum_bleeding: 'Bleeding gums',
+  bruising: 'Easy bruising',
+  headache_h: 'Headache',
+  flushing: 'Facial flushing',
+  vision: 'Vision problems',
+  itching: 'Skin itching',
+  numbness: 'Limb numbness',
+};
+
+const PAIN_TIME_EN: Record<string, string> = {
+  morning: '🌅 Morning',
+  afternoon: '☀️ Afternoon',
+  evening: '🌆 Evening',
+  night: '🌙 Night',
+};
+
+const PAIN_TRIGGER_EN: Record<string, string> = {
+  load: 'Physical activity',
+  stress: 'Stress',
+  weather: 'Weather',
+  after_training: 'After workout',
+  sitting: 'Prolonged sitting',
+};
+
+const PAIN_RELIEF_EN: Record<string, string> = {
+  rest: 'Rest',
+  ice: 'Cold',
+  heat: 'Heat',
+  massage: 'Massage',
+  stretch: 'Stretching',
+};
+
+const SYMPTOM_PRESET_EN: Record<string, string> = {
+  'Головная боль': 'Headache',
+  Тошнота: 'Nausea',
+  Бессонница: 'Insomnia',
+  'Боль в суставах': 'Joint pain',
+  Отёки: 'Swelling',
+  Сыпь: 'Rash',
+  Акне: 'Acne',
+  Потливость: 'Sweating',
+  Раздражительность: 'Irritability',
+  'Снижение либидо': 'Low libido',
+  Сердцебиение: 'Palpitations',
+  Головокружение: 'Dizziness',
+  Слабость: 'Weakness',
+  'Боль в пояснице': 'Lower back pain',
+  Судороги: 'Cramps',
+};
+
 const SEVERITY_TONE = (v: number) =>
   v === 1 || v === 2 ? colors.primary : v === 3 ? '#f59e0b' : v === 4 ? '#f97316' : '#ef4444';
 
@@ -89,6 +174,7 @@ export const AddHealthModal: React.FC<{
   onClose: () => void;
   onSave: (entry: UnifiedHealthEntry) => DiarySaveResult;
 }> = ({ open, onClose, onSave }) => {
+  const locale = useLocale();
   const [date, setDate] = useState(todayIso());
   const [notes, setNotes] = useState('');
   const [tab, setTab] = useState<TabId>('pain');
@@ -216,7 +302,30 @@ export const AddHealthModal: React.FC<{
     notes.trim().length > 0;
 
   const symptomQuery = newSymptomName.trim().toLowerCase();
-  const symptomSuggestions = SYMPTOM_PRESETS.filter((s) => !symptomQuery || s.toLowerCase().includes(symptomQuery));
+  const symptomPresets = SYMPTOM_PRESETS.map((ru) => ({ ru, label: pick(locale, ru, SYMPTOM_PRESET_EN[ru] ?? ru) }));
+  const symptomSuggestions = symptomPresets.filter(
+    (p) => !symptomQuery || p.ru.toLowerCase().includes(symptomQuery) || p.label.toLowerCase().includes(symptomQuery),
+  );
+  const painTimes = PAIN_TIMES.map((t) => ({
+    id: t.id,
+    label: pick(locale, t.label, PAIN_TIME_EN[t.id] ?? t.label),
+  }));
+  const painTriggerOptions = PAIN_TRIGGERS.map((t) => ({
+    id: t.id,
+    label: pick(locale, t.label, PAIN_TRIGGER_EN[t.id] ?? t.label),
+  }));
+  const painReliefOptions = PAIN_RELIEF.map((t) => ({
+    id: t.id,
+    label: pick(locale, t.label, PAIN_RELIEF_EN[t.id] ?? t.label),
+  }));
+  const neuroOptions = NEURO_SYMPTOMS.map((s) => ({
+    id: s.id,
+    label: pick(locale, s.label, NEURO_SYMPTOM_EN[s.id] ?? s.label),
+  }));
+  const hematoOptions = HEMATO_SYMPTOMS.map((s) => ({
+    id: s.id,
+    label: pick(locale, s.label, HEMATO_SYMPTOM_EN[s.id] ?? s.label),
+  }));
 
   const toggleArr = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
@@ -325,23 +434,35 @@ export const AddHealthModal: React.FC<{
     {
       id: 'pain',
       icon: 'zap',
-      label: 'Боль',
+      label: pick(locale, 'Боль', 'Pain'),
       badge: painTotal > 0 ? `${painTotal}` : undefined,
       color: colors.primary,
     },
     {
       id: 'symptoms',
       icon: 'eye',
-      label: 'Симптомы',
+      label: pick(locale, 'Симптомы', 'Symptoms'),
       badge: symptoms.length > 0 ? `${symptoms.length}` : undefined,
       color: '#ec4899',
     },
-    { id: 'neuro', icon: 'cpu', label: 'Нейро', badge: neuroTotal > 0 ? `${neuroTotal}` : undefined, color: '#ef4444' },
-    { id: 'acne', icon: 'dot', label: 'Акне', badge: acneTotal > 0 ? `${acneTotal}` : undefined, color: '#f97316' },
+    {
+      id: 'neuro',
+      icon: 'cpu',
+      label: pick(locale, 'Нейро', 'Neuro'),
+      badge: neuroTotal > 0 ? `${neuroTotal}` : undefined,
+      color: '#ef4444',
+    },
+    {
+      id: 'acne',
+      icon: 'dot',
+      label: pick(locale, 'Акне', 'Acne'),
+      badge: acneTotal > 0 ? `${acneTotal}` : undefined,
+      color: '#f97316',
+    },
     {
       id: 'hemato',
       icon: 'droplet',
-      label: 'Кровь',
+      label: pick(locale, 'Кровь', 'Blood'),
       badge: hematoTotal > 0 ? `${hematoTotal}` : undefined,
       color: '#3b82f6',
     },
@@ -358,10 +479,14 @@ export const AddHealthModal: React.FC<{
     <DiaryModalShell
       open={open}
       onClose={onClose}
-      title="Запись здоровья"
+      title={pick(locale, 'Запись здоровья', 'Health entry')}
       icon={<NativeIcon name="cross" size={28} />}
       color="#ec4899"
-      subtitle="Отмечайте все симптомы за день — можно заполнять несколько разделов"
+      subtitle={pick(
+        locale,
+        'Отмечайте все симптомы за день — можно заполнять несколько разделов',
+        'Log all symptoms for the day — you can fill several sections',
+      )}
       width={520}
       onSubmit={submit}
       stale={healthStale !== null ? { days: healthStale } : null}
@@ -378,7 +503,7 @@ export const AddHealthModal: React.FC<{
       footer={
         <div style={{ display: 'flex', gap: 8, padding: '12px 18px 16px', borderTop: `1px solid ${colors.border}` }}>
           <button type="button" onClick={onClose} style={btnGhost}>
-            Отмена
+            {pick(locale, 'Отмена', 'Cancel')}
           </button>
           <button
             type="submit"
@@ -389,29 +514,41 @@ export const AddHealthModal: React.FC<{
               cursor: hasAnyData ? 'pointer' : 'not-allowed',
             }}
           >
-            Сохранить
+            {pick(locale, 'Сохранить', 'Save')}
           </button>
         </div>
       }
     >
       {!hasAnyData && (
-        <FormBanner tone="info">Заполните хотя бы один раздел — кнопка «Сохранить» активируется</FormBanner>
+        <FormBanner tone="info">
+          {pick(
+            locale,
+            'Заполните хотя бы один раздел — кнопка «Сохранить» активируется',
+            'Fill in at least one section — the “Save” button will activate',
+          )}
+        </FormBanner>
       )}
       {existingHealth && (
-        <FormBanner tone="warning">Запись здоровья за {date} уже есть — при сохранении будет заменена</FormBanner>
+        <FormBanner tone="warning">
+          {pick(
+            locale,
+            `Запись здоровья за ${date} уже есть — при сохранении будет заменена`,
+            `Health entry for ${formatProfileDate(date, locale) || date} already exists — it will be replaced on save`,
+          )}
+        </FormBanner>
       )}
 
       {/* Дата + заметка */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 140px' }}>
-          <TextField label="Дата" value={date} onChange={setDate} type="date" />
+          <TextField label={pick(locale, 'Дата', 'Date')} value={date} onChange={setDate} type="date" />
         </div>
         <div style={{ flex: '2 1 200px' }}>
           <TextField
-            label="Заметка (необязательно)"
+            label={pick(locale, 'Заметка (необязательно)', 'Note (optional)')}
             value={notes}
             onChange={setNotes}
-            placeholder="Триггеры, лечение, наблюдения…"
+            placeholder={pick(locale, 'Триггеры, лечение, наблюдения…', 'Triggers, treatment, observations…')}
           />
         </div>
       </div>
@@ -420,7 +557,7 @@ export const AddHealthModal: React.FC<{
       <div
         style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 12 }}
         role="tablist"
-        aria-label="Разделы здоровья"
+        aria-label={pick(locale, 'Разделы здоровья', 'Health sections')}
       >
         {TABS.map((t) => {
           const active = tab === t.id;
@@ -483,10 +620,10 @@ export const AddHealthModal: React.FC<{
         <>
           <SectionCard
             icon={<NativeIcon name="zap" size={16} />}
-            title="Боль в суставах (VAS 0–10)"
+            title={pick(locale, 'Боль в суставах (VAS 0–10)', 'Joint pain (VAS 0–10)')}
             color={colors.primary}
             badge={painTotal > 0 ? `Σ ${painTotal}` : undefined}
-            hint="0 — нет боли, 10 — невыносимая"
+            hint={pick(locale, '0 — нет боли, 10 — невыносимая', '0 — no pain, 10 — unbearable')}
           >
             {PAIN_ZONES.map((z) => {
               const v = painZones[z.id] || 0;
@@ -494,7 +631,7 @@ export const AddHealthModal: React.FC<{
               return (
                 <div key={z.id} style={{ marginBottom: 7, display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span style={{ fontSize: 11, fontWeight: 700, color: colors.text, width: 78, flexShrink: 0 }}>
-                    {z.label}
+                    {pick(locale, z.label, PAIN_ZONE_EN[z.id] ?? z.label)}
                   </span>
                   <div style={{ flex: 1 }}>
                     <ScalePicker
@@ -511,7 +648,11 @@ export const AddHealthModal: React.FC<{
             })}
           </SectionCard>
 
-          <SectionCard icon={<NativeIcon name="notebook" size={16} />} title="Детали боли" color={colors.primary}>
+          <SectionCard
+            icon={<NativeIcon name="notebook" size={16} />}
+            title={pick(locale, 'Детали боли', 'Pain details')}
+            color={colors.primary}
+          >
             <div style={{ marginBottom: 8 }}>
               <span
                 style={{
@@ -522,11 +663,11 @@ export const AddHealthModal: React.FC<{
                   letterSpacing: 0.5,
                 }}
               >
-                Когда
+                {pick(locale, 'Когда', 'When')}
               </span>
               <div style={{ marginTop: 6 }}>
                 <ChipGroup
-                  options={PAIN_TIMES}
+                  options={painTimes}
                   selected={painTimeOfDay ? [painTimeOfDay] : []}
                   onChange={(ids) => setPainTimeOfDay(ids[0])}
                   color={colors.primary}
@@ -545,11 +686,11 @@ export const AddHealthModal: React.FC<{
                   letterSpacing: 0.5,
                 }}
               >
-                Триггеры
+                {pick(locale, 'Триггеры', 'Triggers')}
               </span>
               <div style={{ marginTop: 6 }}>
                 <ChipGroup
-                  options={PAIN_TRIGGERS}
+                  options={painTriggerOptions}
                   selected={painTriggers}
                   onChange={setPainTriggers}
                   color={colors.primary}
@@ -567,11 +708,11 @@ export const AddHealthModal: React.FC<{
                   letterSpacing: 0.5,
                 }}
               >
-                Что облегчает
+                {pick(locale, 'Что облегчает', 'What relieves it')}
               </span>
               <div style={{ marginTop: 6 }}>
                 <ChipGroup
-                  options={PAIN_RELIEF}
+                  options={painReliefOptions}
                   selected={painRelief}
                   onChange={setPainRelief}
                   color={colors.primary}
@@ -580,21 +721,29 @@ export const AddHealthModal: React.FC<{
               </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
-              <TextField label="Тип боли" value={painType || ''} onChange={setPainType} placeholder="напр. ноющая" />
               <TextField
-                label="Длительность"
+                label={pick(locale, 'Тип боли', 'Pain type')}
+                value={painType || ''}
+                onChange={setPainType}
+                placeholder={pick(locale, 'напр. ноющая', 'e.g. aching')}
+              />
+              <TextField
+                label={pick(locale, 'Длительность', 'Duration')}
                 value={painDuration}
                 onChange={setPainDuration}
-                placeholder="напр. 2 часа"
+                placeholder={pick(locale, 'напр. 2 часа', 'e.g. 2 hours')}
               />
             </div>
             {recentExercises.length > 0 && (
               <TextField
-                label="Связано с упражнением"
+                label={pick(locale, 'Связано с упражнением', 'Linked exercise')}
                 value={linkedExercise}
                 onChange={setLinkedExercise}
                 type="select"
-                options={[{ id: '', label: '— не связано —' }, ...recentExercises.map((e) => ({ id: e, label: e }))]}
+                options={[
+                  { id: '', label: pick(locale, '— не связано —', '— not linked —') },
+                  ...recentExercises.map((e) => ({ id: e, label: e })),
+                ]}
               />
             )}
           </SectionCard>
@@ -605,18 +754,18 @@ export const AddHealthModal: React.FC<{
       {tab === 'symptoms' && (
         <SectionCard
           icon={<NativeIcon name="eye" size={16} />}
-          title="Симптомы"
+          title={pick(locale, 'Симптомы', 'Symptoms')}
           color="#ec4899"
           badge={symptoms.length > 0 ? `${symptoms.length}` : undefined}
         >
           <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div style={{ flex: '1 1 140px' }}>
               <TextField
-                label="Симптом"
+                label={pick(locale, 'Симптом', 'Symptom')}
                 value={newSymptomName}
                 onChange={setNewSymptomName}
-                placeholder="Симптом…"
-                hint="Выберите подсказку или введите свой"
+                placeholder={pick(locale, 'Симптом…', 'Symptom…')}
+                hint={pick(locale, 'Выберите подсказку или введите свой', 'Pick a suggestion or type your own')}
               />
             </div>
             <div style={{ flex: '1 1 130px' }}>
@@ -631,7 +780,7 @@ export const AddHealthModal: React.FC<{
                   marginBottom: 4,
                 }}
               >
-                Тяжесть
+                {pick(locale, 'Тяжесть', 'Severity')}
               </span>
               <ScalePicker
                 value={newSymptomSeverity}
@@ -644,10 +793,10 @@ export const AddHealthModal: React.FC<{
             </div>
             <div style={{ flex: '1 1 100px' }}>
               <TextField
-                label="Длительность"
+                label={pick(locale, 'Длительность', 'Duration')}
                 value={newSymptomDuration}
                 onChange={setNewSymptomDuration}
-                placeholder="напр. 3 дня"
+                placeholder={pick(locale, 'напр. 3 дня', 'e.g. 3 days')}
               />
             </div>
             <button
@@ -662,25 +811,26 @@ export const AddHealthModal: React.FC<{
                 opacity: newSymptomName.trim() ? 1 : 0.4,
               }}
             >
-              + Добавить
+              {pick(locale, '+ Добавить', '+ Add')}
             </button>
           </div>
           {symptomSuggestions.length > 0 && (
             <div
               role="listbox"
-              aria-label="Подсказки симптомов"
+              aria-label={pick(locale, 'Подсказки симптомов', 'Symptom suggestions')}
               style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}
             >
-              {symptomSuggestions.map((s) => {
-                const active = newSymptomName.trim().toLowerCase() === s.toLowerCase();
+              {symptomSuggestions.map((p) => {
+                const label = p.label;
+                const active = newSymptomName.trim().toLowerCase() === label.toLowerCase();
                 return (
                   <button
-                    key={s}
+                    key={p.ru}
                     type="button"
                     role="option"
                     aria-selected={active}
-                    data-symptom-suggestion={s}
-                    onClick={() => setNewSymptomName(s)}
+                    data-symptom-suggestion={p.ru}
+                    onClick={() => setNewSymptomName(label)}
                     style={{
                       minHeight: 44,
                       padding: '8px 13px',
@@ -693,7 +843,7 @@ export const AddHealthModal: React.FC<{
                       color: active ? '#fff' : colors.text,
                     }}
                   >
-                    {s}
+                    {label}
                   </button>
                 );
               })}
@@ -734,7 +884,7 @@ export const AddHealthModal: React.FC<{
                   <button
                     type="button"
                     onClick={() => removeSymptom(s.id)}
-                    aria-label={`Удалить симптом ${s.name}`}
+                    aria-label={pick(locale, `Удалить симптом ${s.name}`, `Delete symptom ${s.name}`)}
                     style={{
                       background: 'rgba(239,68,68,0.08)',
                       border: '1px solid rgba(239,68,68,0.25)',
@@ -760,12 +910,12 @@ export const AddHealthModal: React.FC<{
       {tab === 'neuro' && (
         <SectionCard
           icon={<NativeIcon name="cpu" size={16} />}
-          title="Нейросимптомы"
+          title={pick(locale, 'Нейросимптомы', 'Neuro symptoms')}
           color="#ef4444"
           badge={neuroTotal > 0 ? `${neuroTotal}/10` : undefined}
         >
           <ChipGroup
-            options={NEURO_SYMPTOMS}
+            options={neuroOptions}
             selected={Object.entries(neuroSymptoms)
               .filter(([, on]) => on)
               .map(([id]) => id)}
@@ -786,7 +936,7 @@ export const AddHealthModal: React.FC<{
       {tab === 'acne' && (
         <SectionCard
           icon={<NativeIcon name="dot" size={16} />}
-          title="Акне (0–3)"
+          title={pick(locale, 'Акне (0–3)', 'Acne (0–3)')}
           color="#f97316"
           badge={acneTotal > 0 ? `Σ ${acneTotal}/12` : undefined}
         >
@@ -795,7 +945,7 @@ export const AddHealthModal: React.FC<{
             return (
               <div key={a.id} style={{ marginBottom: 7, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span style={{ fontSize: 11, fontWeight: 700, color: colors.text, width: 60, flexShrink: 0 }}>
-                  {a.label}
+                  {pick(locale, a.label, ACNE_AREA_EN[a.id] ?? a.label)}
                 </span>
                 <div style={{ flex: 1 }}>
                   <ScalePicker
@@ -804,7 +954,15 @@ export const AddHealthModal: React.FC<{
                     max={3}
                     dense
                     height={32}
-                    labels={(n) => (n === 0 ? 'Чисто' : n === 1 ? 'Ед.' : n === 2 ? 'Умер.' : 'Тяж.')}
+                    labels={(n) =>
+                      n === 0
+                        ? pick(locale, 'Чисто', 'Clear')
+                        : n === 1
+                          ? pick(locale, 'Ед.', 'Mild')
+                          : n === 2
+                            ? pick(locale, 'Умер.', 'Mod.')
+                            : pick(locale, 'Тяж.', 'Severe')
+                    }
                     toneFn={(n) => acneAreaColor(n)}
                   />
                 </div>
@@ -818,12 +976,12 @@ export const AddHealthModal: React.FC<{
       {tab === 'hemato' && (
         <SectionCard
           icon={<NativeIcon name="droplet" size={16} />}
-          title="Гематологические симптомы"
+          title={pick(locale, 'Гематологические симптомы', 'Hematologic symptoms')}
           color="#3b82f6"
           badge={hematoTotal > 0 ? `${hematoTotal}/8` : undefined}
         >
           <ChipGroup
-            options={HEMATO_SYMPTOMS}
+            options={hematoOptions}
             selected={Object.entries(hematoSymptoms)
               .filter(([, on]) => on)
               .map(([id]) => id)}
