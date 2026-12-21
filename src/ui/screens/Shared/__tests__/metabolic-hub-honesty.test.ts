@@ -114,7 +114,7 @@ describe('хаб «Метаболизм» — честность подписе�
     expect(src).not.toMatch(/TDEE \{kbju\.nat\.tdee\}= BMR/);
     expect(src).toContain('Waterfall TDEE · BMR + NEAT + EAT (TEF внутри PAL)');
     // шкала строится от расхода БЕЗ дельты цели
-    expect(src).toMatch(/<MhBar v=\{kbju\.bmr\} max=\{stepsCalc\.tdeeNat\}/);
+    expect(src).toMatch(/<MhBar\s+v=\{kbju\.bmr\}\s+max=\{stepsCalc\.tdeeNat\}/);
     // и явно сказано, что TEF в сумму не входит
     expect(src).toMatch(/в сумму выше не входит/);
     // тот же дефект был в режиме «Шаги»: сумма частей + TEF как равенство

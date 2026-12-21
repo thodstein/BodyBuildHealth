@@ -11,10 +11,11 @@
  */
 import React, { useState } from 'react';
 import ReactDOM from 'react-dom';
+import { mhAlpha } from './metabolic-palette';
 
 export const MH_GLASS: React.CSSProperties = {
-  background: 'rgba(24,24,27,0.42)',
-  border: '1px solid rgba(255,255,255,0.07)',
+  background: 'rgba(var(--mh-card-rgb), 0.42)',
+  border: '1px solid rgba(var(--mh-text-rgb), 0.07)',
   backdropFilter: 'blur(12px)',
   transition: 'all 0.18s ease',
 };
@@ -34,8 +35,8 @@ export const MhSection: React.FC<{
   right?: React.ReactNode;
   children: React.ReactNode;
   tone?: string;
-}> = ({ icon, title, hint, accent = '#60a5fa', right, children, tone }) => (
-  <div style={{ ...MH_CARD, ...(tone ? { background: tone, border: `1px solid ${accent}22` } : {}) }}>
+}> = ({ icon, title, hint, accent = 'var(--mh-info, #60a5fa)', right, children, tone }) => (
+  <div style={{ ...MH_CARD, ...(tone ? { background: tone, border: `1px solid ${mhAlpha(accent, '22')}` } : {}) }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
       {icon != null && (
         <span
@@ -49,8 +50,8 @@ export const MhSection: React.FC<{
             justifyContent: 'center',
             fontSize: 14,
             flexShrink: 0,
-            background: `${accent}18`,
-            border: `1px solid ${accent}33`,
+            background: `${mhAlpha(accent, '18')}`,
+            border: `1px solid ${mhAlpha(accent, '33')}`,
           }}
         >
           {icon}
@@ -61,7 +62,9 @@ export const MhSection: React.FC<{
           {title}
         </div>
         {hint != null && (
-          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', lineHeight: 1.35, marginTop: 1 }}>{hint}</div>
+          <div style={{ fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.6)', lineHeight: 1.35, marginTop: 1 }}>
+            {hint}
+          </div>
         )}
       </div>
       {right}
@@ -95,9 +98,9 @@ const fieldStyle = (has: boolean): React.CSSProperties => ({
   borderRadius: 10,
   cursor: 'pointer',
   textAlign: 'left',
-  background: has ? 'rgba(96,165,250,0.08)' : 'rgba(255,255,255,0.03)',
-  border: has ? '1px solid rgba(96,165,250,0.22)' : '1px solid rgba(255,255,255,0.07)',
-  color: '#fff',
+  background: has ? 'rgba(var(--mh-info-rgb), 0.08)' : 'rgba(var(--mh-text-rgb), 0.03)',
+  border: has ? '1px solid rgba(var(--mh-info-rgb), 0.22)' : '1px solid rgba(var(--mh-text-rgb), 0.07)',
+  color: 'var(--mh-text, #fff)',
   transition: 'all ease 0.15s',
 });
 
@@ -229,7 +232,7 @@ const MhOverlay: React.FC<{ onClose: () => void; children: React.ReactNode }> = 
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(0,0,0,0.85)',
+        background: 'rgba(var(--mh-black-rgb), 0.85)',
       }}
     >
       {children}
@@ -314,20 +317,20 @@ export const MhNum: React.FC<{
         }}
         style={fieldStyle(has)}
       >
-        <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.62)', fontWeight: 600, lineHeight: 1.25 }}>
+        <span style={{ fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.62)', fontWeight: 600, lineHeight: 1.25 }}>
           {label}
         </span>
         <span
           style={{
             fontSize: 14,
             fontWeight: has ? 800 : 500,
-            color: has ? '#fff' : 'rgba(255,255,255,0.42)',
+            color: has ? 'var(--mh-text, #fff)' : 'rgba(var(--mh-text-rgb), 0.42)',
             lineHeight: 1.3,
           }}
         >
           {has ? `${value}${suffix}` : optional ? 'не задано' : '—'}
         </span>
-        {fromProfile && has && <span style={{ fontSize: 7, color: '#22c55e' }}>из профиля</span>}
+        {fromProfile && has && <span style={{ fontSize: 7, color: 'var(--mh-success, #22c55e)' }}>из профиля</span>}
       </button>
       {open && (
         <MhOverlay onClose={cancel}>
@@ -341,16 +344,18 @@ export const MhNum: React.FC<{
               width: '88%',
               maxWidth: 340,
               borderRadius: 16,
-              background: '#18181b',
-              border: '1px solid rgba(255,255,255,0.1)',
+              background: 'var(--mh-popup, #18181b)',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.1)',
               padding: 16,
             }}
           >
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#60a5fa', marginBottom: 8 }}>{label}</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--mh-info, #60a5fa)', marginBottom: 8 }}>
+              {label}
+            </div>
             {hint && (
               <div
                 id={hintId}
-                style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginBottom: 8, lineHeight: 1.4 }}
+                style={{ fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.6)', marginBottom: 8, lineHeight: 1.4 }}
               >
                 {hint}
               </div>
@@ -375,9 +380,9 @@ export const MhNum: React.FC<{
                 width: '100%',
                 padding: 12,
                 borderRadius: 8,
-                border: `1px solid ${err ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.1)'}`,
-                background: 'rgba(0,0,0,0.3)',
-                color: '#fff',
+                border: `1px solid ${err ? 'rgba(var(--mh-danger-rgb), 0.5)' : 'rgba(var(--mh-text-rgb), 0.1)'}`,
+                background: 'rgba(var(--mh-black-rgb), 0.3)',
+                color: 'var(--mh-text, #fff)',
                 fontSize: 16,
                 boxSizing: 'border-box',
                 textAlign: 'center',
@@ -385,7 +390,11 @@ export const MhNum: React.FC<{
               }}
             />
             {err && (
-              <div id={errId} role="alert" style={{ fontSize: 10, color: '#f87171', marginBottom: 8 }}>
+              <div
+                id={errId}
+                role="alert"
+                style={{ fontSize: 10, color: 'var(--mh-danger-bright, #f87171)', marginBottom: 8 }}
+              >
                 {err}
               </div>
             )}
@@ -401,9 +410,9 @@ export const MhNum: React.FC<{
                     flex: 1,
                     minHeight: 44,
                     borderRadius: 8,
-                    border: '1px solid rgba(255,255,255,0.1)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.1)',
                     background: 'transparent',
-                    color: 'rgba(255,255,255,0.7)',
+                    color: 'rgba(var(--mh-text-rgb), 0.7)',
                     fontWeight: 700,
                     fontSize: 11,
                     cursor: 'pointer',
@@ -419,9 +428,9 @@ export const MhNum: React.FC<{
                   flex: 1,
                   minHeight: 44,
                   borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.1)',
                   background: 'transparent',
-                  color: 'rgba(255,255,255,0.7)',
+                  color: 'rgba(var(--mh-text-rgb), 0.7)',
                   fontWeight: 700,
                   fontSize: 11,
                   cursor: 'pointer',
@@ -438,8 +447,8 @@ export const MhNum: React.FC<{
                   borderRadius: 8,
                   border: 'none',
                   cursor: 'pointer',
-                  background: 'linear-gradient(135deg,#60a5fa,#3b82f6)',
-                  color: '#000',
+                  background: 'linear-gradient(135deg,var(--mh-info, #60a5fa),var(--mh-info-strong, #3b82f6))',
+                  color: 'var(--mh-on-accent, #000)',
                   fontWeight: 800,
                   fontSize: 12,
                 }}
@@ -484,12 +493,14 @@ export const MhRename: React.FC<{
           width: '88%',
           maxWidth: 340,
           borderRadius: 16,
-          background: '#18181b',
-          border: '1px solid rgba(255,255,255,0.1)',
+          background: 'var(--mh-popup, #18181b)',
+          border: '1px solid rgba(var(--mh-text-rgb), 0.1)',
           padding: 16,
         }}
       >
-        <div style={{ fontSize: 14, fontWeight: 800, color: '#a78bfa', marginBottom: 8 }}>{title}</div>
+        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--mh-violet, #a78bfa)', marginBottom: 8 }}>
+          {title}
+        </div>
         <input
           type="text"
           value={value}
@@ -503,9 +514,9 @@ export const MhRename: React.FC<{
             width: '100%',
             padding: 12,
             borderRadius: 8,
-            border: '1px solid rgba(255,255,255,0.1)',
-            background: 'rgba(0,0,0,0.3)',
-            color: '#fff',
+            border: '1px solid rgba(var(--mh-text-rgb), 0.1)',
+            background: 'rgba(var(--mh-black-rgb), 0.3)',
+            color: 'var(--mh-text, #fff)',
             fontSize: 16,
             boxSizing: 'border-box',
             textAlign: 'center',
@@ -520,9 +531,9 @@ export const MhRename: React.FC<{
               flex: 1,
               minHeight: 44,
               borderRadius: 8,
-              border: '1px solid rgba(255,255,255,0.1)',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.1)',
               background: 'transparent',
-              color: 'rgba(255,255,255,0.7)',
+              color: 'rgba(var(--mh-text-rgb), 0.7)',
               fontWeight: 700,
               fontSize: 11,
               cursor: 'pointer',
@@ -539,8 +550,8 @@ export const MhRename: React.FC<{
               borderRadius: 8,
               border: 'none',
               cursor: 'pointer',
-              background: 'linear-gradient(135deg,#a78bfa,#8b5cf6)',
-              color: '#000',
+              background: 'linear-gradient(135deg,var(--mh-violet, #a78bfa),var(--mh-violet-strong, #8b5cf6))',
+              color: 'var(--mh-on-accent, #000)',
               fontWeight: 800,
               fontSize: 12,
             }}
@@ -562,7 +573,7 @@ export const MhRename: React.FC<{
   accent?: string;
   compact?: boolean;
   span?: boolean;
-}> = ({ checked, onChange, icon, title, desc, accent = '#22c55e', compact, span }) => (
+}> = ({ checked, onChange, icon, title, desc, accent = 'var(--mh-success, #22c55e)', compact, span }) => (
   <button
     type="button"
     role="switch"
@@ -581,10 +592,10 @@ export const MhRename: React.FC<{
       minHeight: compact ? 44 : 52,
       padding: compact ? '8px 10px' : '10px 12px',
       borderRadius: 12,
-      border: checked ? `1px solid ${accent}66` : '1px solid rgba(255,255,255,0.07)',
-      background: checked ? `${accent}14` : 'rgba(255,255,255,0.03)',
-      color: '#fff',
-      boxShadow: checked ? `0 4px 14px ${accent}22` : 'none',
+      border: checked ? `1px solid ${mhAlpha(accent, '66')}` : '1px solid rgba(var(--mh-text-rgb), 0.07)',
+      background: checked ? `${mhAlpha(accent, '14')}` : 'rgba(var(--mh-text-rgb), 0.03)',
+      color: 'var(--mh-text, #fff)',
+      boxShadow: checked ? `0 4px 14px ${mhAlpha(accent, '22')}` : 'none',
       transition: 'all 0.18s ease',
       ...(span ? { gridColumn: '1 / -1' } : {}),
     }}
@@ -601,8 +612,8 @@ export const MhRename: React.FC<{
           justifyContent: 'center',
           fontSize: 15,
           flexShrink: 0,
-          background: checked ? `${accent}1e` : 'rgba(255,255,255,0.05)',
-          border: `1px solid ${checked ? `${accent}44` : 'rgba(255,255,255,0.07)'}`,
+          background: checked ? `${mhAlpha(accent, '1e')}` : 'rgba(var(--mh-text-rgb), 0.05)',
+          border: `1px solid ${checked ? `${mhAlpha(accent, '44')}` : 'rgba(var(--mh-text-rgb), 0.07)'}`,
         }}
       >
         {icon}
@@ -611,7 +622,9 @@ export const MhRename: React.FC<{
     <span style={{ flex: 1, minWidth: 0 }}>
       <span style={{ display: 'block', fontSize: compact ? 10 : 11, fontWeight: 700, lineHeight: 1.3 }}>{title}</span>
       {desc != null && (
-        <span style={{ display: 'block', fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 1 }}>{desc}</span>
+        <span style={{ display: 'block', fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.55)', marginTop: 1 }}>
+          {desc}
+        </span>
       )}
     </span>
     <span
@@ -623,8 +636,8 @@ export const MhRename: React.FC<{
         flexShrink: 0,
         position: 'relative',
         transition: 'background 0.18s ease',
-        background: checked ? accent : 'rgba(255,255,255,0.12)',
-        boxShadow: checked ? `0 0 10px ${accent}55` : 'none',
+        background: checked ? accent : 'rgba(var(--mh-text-rgb), 0.12)',
+        boxShadow: checked ? `0 0 10px ${mhAlpha(accent, '55')}` : 'none',
       }}
     >
       <span
@@ -635,9 +648,9 @@ export const MhRename: React.FC<{
           width: 19,
           height: 19,
           borderRadius: '50%',
-          background: '#fff',
+          background: 'var(--mh-text, #fff)',
           transition: 'left 0.18s ease',
-          boxShadow: '0 1px 4px rgba(0,0,0,0.4)',
+          boxShadow: '0 1px 4px rgba(var(--mh-black-rgb), 0.4)',
         }}
       />
     </span>
@@ -662,14 +675,14 @@ export const MhTile: React.FC<{
   accent?: string;
   onClick?: () => void;
   active?: boolean;
-}> = ({ label, value, sub, color = '#fff', accent = '#60a5fa', onClick, active }) => {
+}> = ({ label, value, sub, color = 'var(--mh-text, #fff)', accent = 'var(--mh-info, #60a5fa)', onClick, active }) => {
   const Tag: any = onClick ? 'button' : 'div';
   const valueText = nodeText(value).replace(/\s+/g, ' ').trim();
   const subText = nodeText(sub).replace(/\s+/g, ' ').trim();
   const a11yLabel = `${label}: ${valueText}${subText ? `, ${subText}` : ''}`.trim();
   // Только длинные свойства границ: смешивать `border`-шорткат с `borderLeft` нельзя —
   // React предупреждает, и при ререндере (active → не active) рамка может залипнуть.
-  const edge = active ? `${accent}44` : 'rgba(255,255,255,0.07)';
+  const edge = active ? `${mhAlpha(accent, '44')}` : 'rgba(var(--mh-text-rgb), 0.07)';
   return (
     <Tag
       {...(onClick
@@ -680,7 +693,7 @@ export const MhTile: React.FC<{
           }
         : {})}
       style={{
-        background: active ? `${accent}14` : MH_GLASS.background,
+        background: active ? `${mhAlpha(accent, '14')}` : MH_GLASS.background,
         backdropFilter: MH_GLASS.backdropFilter,
         transition: MH_GLASS.transition,
         borderRadius: 14,
@@ -703,7 +716,9 @@ export const MhTile: React.FC<{
         {label}
       </div>
       <div style={{ fontSize: 16, fontWeight: 900, color, lineHeight: 1.2 }}>{value}</div>
-      {sub != null && <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', lineHeight: 1.35 }}>{sub}</div>}
+      {sub != null && (
+        <div style={{ fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.65)', lineHeight: 1.35 }}>{sub}</div>
+      )}
     </Tag>
   );
 };
@@ -721,7 +736,7 @@ export const MhBar: React.FC<{ v: number; max: number; color: string; label?: st
         <div
           style={{
             fontSize: 10,
-            color: 'rgba(255,255,255,0.6)',
+            color: 'rgba(var(--mh-text-rgb), 0.6)',
             marginBottom: 3,
             textTransform: 'uppercase',
             letterSpacing: 0.3,
@@ -739,8 +754,8 @@ export const MhBar: React.FC<{ v: number; max: number; color: string; label?: st
         style={{
           height: 10,
           borderRadius: 20,
-          background: 'rgba(255,255,255,0.06)',
-          border: '1px solid rgba(255,255,255,0.06)',
+          background: 'rgba(var(--mh-text-rgb), 0.06)',
+          border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
           overflow: 'hidden',
         }}
       >
@@ -788,23 +803,29 @@ export const MhEmaChart: React.FC<{
   const yk = (k: number): number => 4 + (1 - k / kMax) * (H2 - 14);
   const bw = Math.max(2, ((W - 2 * PAD) / n) * 0.55);
   const pts = ema.map((e, i) => `${xs(i).toFixed(1)},${yw(e.emaKg).toFixed(1)}`).join(' ');
-  const dim = 'rgba(255,255,255,0.45)';
+  const dim = 'rgba(var(--mh-text-rgb), 0.45)';
   return (
     <div>
       <svg viewBox={`0 0 ${W} ${H1}`} style={{ width: '100%', display: 'block' }} role="img" aria-label="Вес и EMA">
-        <polyline points={pts} fill="none" stroke="#22c55e" strokeWidth={2} strokeLinejoin="round" />
+        <polyline
+          points={pts}
+          fill="none"
+          style={{ stroke: 'var(--mh-success, #22c55e)' }}
+          strokeWidth={2}
+          strokeLinejoin="round"
+        />
         {tail.map((kg, i) => (
-          <circle key={i} cx={xs(i)} cy={yw(kg)} r={2} fill="rgba(255,255,255,0.40)">
+          <circle key={i} cx={xs(i)} cy={yw(kg)} r={2} style={{ fill: 'rgba(var(--mh-text-rgb), 0.4)' }}>
             <title>{`${ema[i]?.date ?? ''}: ${kg}кг · EMA ${ema[i]?.emaKg ?? ''}`}</title>
           </circle>
         ))}
-        <text x={PAD} y={H1 - 1} fontSize={7} fill={dim}>
+        <text x={PAD} y={H1 - 1} fontSize={7} style={{ fill: dim }}>
           {ema[0]?.date.slice(5)}
         </text>
-        <text x={W - PAD} y={H1 - 1} fontSize={7} fill={dim} textAnchor="end">
+        <text x={W - PAD} y={H1 - 1} fontSize={7} style={{ fill: dim }} textAnchor="end">
           {ema[n - 1]?.date.slice(5)}
         </text>
-        <text x={W - PAD} y={12} fontSize={7} fill="#22c55e" textAnchor="end">
+        <text x={W - PAD} y={12} fontSize={7} style={{ fill: 'var(--mh-success, #22c55e)' }} textAnchor="end">
           EMA {ema[n - 1]?.emaKg}кг
         </text>
       </svg>
@@ -823,12 +844,24 @@ export const MhEmaChart: React.FC<{
               width={bw}
               height={Math.max(1.5, H2 - 10 - yk(k))}
               rx={1.5}
-              fill={Math.abs(k - tdee) / tdee <= 0.1 ? 'rgba(34,197,94,0.55)' : 'rgba(245,158,11,0.55)'}
+              style={{
+                fill:
+                  Math.abs(k - tdee) / tdee <= 0.1
+                    ? 'rgba(var(--mh-success-rgb), 0.55)'
+                    : 'rgba(var(--mh-warning-rgb), 0.55)',
+              }}
             >
               <title>{`${ema[i]?.date ?? ''}: ${k}ккал`}</title>
             </rect>
           ) : (
-            <rect key={i} x={xs(i) - 1} y={H2 - 12} width={2} height={3} fill="rgba(255,255,255,0.15)" />
+            <rect
+              key={i}
+              x={xs(i) - 1}
+              y={H2 - 12}
+              width={2}
+              height={3}
+              style={{ fill: 'rgba(var(--mh-text-rgb), 0.15)' }}
+            />
           ),
         )}
         <line
@@ -836,11 +869,11 @@ export const MhEmaChart: React.FC<{
           y1={yk(tdee)}
           x2={W - PAD}
           y2={yk(tdee)}
-          stroke="#eab308"
+          style={{ stroke: 'var(--mh-yellow, #eab308)' }}
           strokeWidth={1.2}
           strokeDasharray="4 3"
         />
-        <text x={W - PAD} y={yk(tdee) - 3} fontSize={7} fill="#eab308" textAnchor="end">
+        <text x={W - PAD} y={yk(tdee) - 3} fontSize={7} style={{ fill: 'var(--mh-yellow, #eab308)' }} textAnchor="end">
           TDEE {tdee}
         </text>
       </svg>

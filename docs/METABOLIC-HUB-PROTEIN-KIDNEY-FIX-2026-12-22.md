@@ -175,6 +175,23 @@ Morton 2018, Antonio 2016, IOC CAT2, ESC/ASA гематология, Loucks/Moun
   отмена донации) и `metabolic-hub.test.ts` (беременность/лактация на женском профиле,
   мужской профиль игнорируется).
 
+## Тёмная палитра (2026-12-22, вечер)
+
+- В `src/styles.css` добавлен блок `METABOLIC HUB / PROTEIN KIDNEY — DARK PALETTE` на
+  `.nut-metabolic, .pk-panel, .mh-popupoverlay, .pl-popupoverlay` (порталы попапов вне корня):
+  51 токен `--mh-*` (текст/поверхности, семантические акценты, RGB-тройки для полупрозрачных
+  подложек). Значения 1-в-1 совпадают с прежними inline-цветами — визуально ничего не изменилось,
+  но палитра стала единой и управляемой из CSS.
+- `MetabolicHub.tsx`, `metabolic-hub.parts.tsx`, `ProteinKidneyPanel.tsx`: **0 «голых» hex/rgba**
+  вне печатных HTML-шаблонов (у печати своя светлая тема) — только `var(--mh-..., #fallback)` и
+  `rgba(var(--mh-*-rgb), α)`. SVG-атрибуты `fill`/`stroke` переведены на `style` (CSS-переменные
+  в presentation-атрибутах не гарантированы в старых WebView).
+- Новый `src/ui/screens/Shared/metabolic-palette.ts` — `mhAlpha(color, alphaHex)`: склейка
+  `color + hex-alpha` заменена на `rgba(r, g, b, α)` (поддерживает и токены, и hex из движков).
+- Guard `metabolic-dark-palette.test.ts` (5 тестов): все используемые `--mh-*` определены,
+  значения совпадают с прежней палитрой, сырых цветов в TSX нет, ключевые пары проходят WCAG AA,
+  `mhAlpha` корректен. `metabolic-hub-honesty.test.ts`: regex `MhBar` терпим к Prettier-переносу.
+
 ## Чем подтверждено
 
 - `npm run type-check` — по нашим файлам 0 ошибок; единственная ошибка в чужом неотслеживаемом
@@ -182,18 +199,24 @@ Morton 2018, Antonio 2016, IOC CAT2, ESC/ASA гематология, Loucks/Moun
 - `npm run verify:apk-design` — `[check-apk-markers] OK: all APK design markers in place.`
 - `git diff --check` по изменённым исходникам — без замечаний; Prettier `--check` по всем нашим
   файлам — `All matched files use Prettier code style!`.
-- Vitest: **20 файлов, 516 тестов — все зелёные** (движки метаболики/белка/почек, новые guard- и
-  a11y-тесты, `protein-timing`, `risk-info-honesty`, `bb-taper-pro3-e9`, панель почек, 5 guard-тестов
-  MetabolicHub + wiring, `rest-hooks-native`, `planner-n1-physiology-data`) + `shared-contrast` и
-  `nutrition-nav-drawer-scroll` (10 тестов) после правки `styles.css`.
+- Vitest: **23 файла, 531 тест — все зелёные** (включая новый `metabolic-dark-palette.test.ts` и
+  `shared-contrast` / `nutrition-nav-drawer-scroll` после правок `styles.css`).
 - `npm run type-check:tests` падает на множестве чужих старых тестов (core/coach/combat и т.п.),
   в наших тестовых файлах ошибок нет.
 
 ## Остаточные риски
 
-- Светлая тема для `MetabolicHub`/`ProteinKidneyPanel` не реализована: хаб использует тёмную
-  inline-палитру; чужая тёмная/светлая тема в `styles-native.css` — грязный WIP другого агента,
-  не трогался. Микро-шрифты на `.nutrition-screen` исправлены через `styles.css`.
+- Светлая тема для `MetabolicHub`/`ProteinKidneyPanel` не реализована: токены `--mh-*` объявлены
+  только для тёмной палитры; в светлой теме экраны остаются тёмными. `styles-native.css` (чужая
+  тема) — грязный WIP другого агента, не трогался. Микро-шрифты на `.nutrition-screen` исправлены.
+- `TrainingPopups` (`PopupNumber`/`PopupSelect`, используемые хабом) — вне палитры: их внутренние
+  цвета остались hardcoded (оверлей получает `--mh-*`, но компонент их не читает).
+- Цвета, возвращаемые движками (`cat2.color`, `hematology.color`, `ea.color`, `util.color` и т.п.),
+  остаются hex-литералами в движках; `mhAlpha` превращает их в `rgba()` для полупрозрачных
+  подложек, но при смене палитры их придётся маппить отдельно.
+- Печатные HTML-шаблоны (`Гематология`, `Метаболика Pro`) намеренно не переведены на `--mh-*`:
+  у печати собственная светлая тема.
+- Визуального прогона в реальном браузере/APK не было (только jsdom-тесты и `verify:apk-design`).
 - `MetabolicHub`/`ProteinKidneyPanel` не имеют i18n-слоя (текст только RU) — расширять EN негде.
 - В движке беременность/лактация теперь гейтятся по полу и в `calcWater`, и в `pregnancyAdd`
   (шаги/КБЖУ/one-answer); мужской профиль даже с битым `trimester`/`lactating` добавок не получает.

@@ -84,6 +84,7 @@ import { readDiaryV2, onDiaryChangeV2 } from '../NutritionScreen_parts/diary-sto
 import { loadSRPESessions } from '../../../engines/pro/srpe-store';
 import { ruCount, RU_OBSERVATIONS, RU_FORECASTS } from '../../../engines/ru-plural';
 import { toDailyLoads, acuteChronicRatio } from '../../../engines/pro/training-load.engine';
+import { mhAlpha } from './metabolic-palette';
 import { PopupSelect, PopupNumber } from '../SRCBBScreen_parts/TrainingPopups';
 import { ModernHero } from '../NutritionScreen_parts/nutrition-modern-kit';
 import {
@@ -136,7 +137,7 @@ const MODE_DEFS: Array<{
     label: 'Вода',
     icon: '💧',
     desc: 'Суточная норма',
-    accent: '#38bdf8',
+    accent: 'var(--mh-sky, #38bdf8)',
     hint: 'IOM 35/33/30 + Baker Na/Cl/K/Mg',
     evidence: 'A (EFSA/IOM) + B (Baker)',
   },
@@ -145,7 +146,7 @@ const MODE_DEFS: Array<{
     label: 'Шаги',
     icon: '👟',
     desc: 'Сколько шагов до цели',
-    accent: '#22c55e',
+    accent: 'var(--mh-success, #22c55e)',
     hint: 'FAO PAL 1.40-1.95 + MET → TDEE DLW ±12%',
     evidence: 'B (FAO/Levine) + C (DLW)',
   },
@@ -154,7 +155,7 @@ const MODE_DEFS: Array<{
     label: 'КБЖУ',
     icon: '🍽',
     desc: 'Калории и макро',
-    accent: '#f59e0b',
+    accent: 'var(--mh-warning, #f59e0b)',
     hint: 'Helms/ISSN + TEF инфо + лютеин + thyroid',
     evidence: 'A (Helms/ISSN) B (Westerterp)',
   },
@@ -163,7 +164,7 @@ const MODE_DEFS: Array<{
     label: 'Жир',
     icon: '🧬',
     desc: '% жира, FFMI',
-    accent: '#a78bfa',
+    accent: 'var(--mh-violet, #a78bfa)',
     hint: 'Navy/JP/Durnin/BIA + FFMI 26.2 Helms',
     evidence: 'B (Hodgdon/JP)',
   },
@@ -172,7 +173,7 @@ const MODE_DEFS: Array<{
     label: 'Stress',
     icon: '🧠',
     desc: 'Stress Load',
-    accent: '#f43f5e',
+    accent: 'var(--mh-rose, #f43f5e)',
     hint: 'Screening SLI 0-100 (не кортизол)',
     evidence: 'E (эвристика) ⚠️',
   },
@@ -181,7 +182,7 @@ const MODE_DEFS: Array<{
     label: 'Кровь',
     icon: '🩸',
     desc: 'Гематокрит',
-    accent: '#ef4444',
+    accent: 'var(--mh-danger, #ef4444)',
     hint: 'ESC 48/51/54 + донация',
     evidence: 'B (ESC/ASA)',
   },
@@ -190,7 +191,7 @@ const MODE_DEFS: Array<{
     label: 'EA',
     icon: '🔋',
     desc: 'Energy Avail.',
-    accent: '#06b6d4',
+    accent: 'var(--mh-cyan, #06b6d4)',
     hint: 'IOC RED-S: (EI-EEE)/FFM net',
     evidence: 'A (Loucks/Mountjoy)',
   },
@@ -199,7 +200,7 @@ const MODE_DEFS: Array<{
     label: 'Алко',
     icon: '🍺',
     desc: 'Этанол',
-    accent: '#f97316',
+    accent: 'var(--mh-orange, #f97316)',
     hint: 'Suter 15% TEF + блок жира',
     evidence: 'C (Suter)',
   },
@@ -208,7 +209,7 @@ const MODE_DEFS: Array<{
     label: 'Белок',
     icon: '🥚',
     desc: 'Лейцин и приёмы',
-    accent: '#84cc16',
+    accent: 'var(--mh-lime, #84cc16)',
     hint: 'Morton 0.40г/кг + pre-sleep 35г',
     evidence: 'A (Morton/Res)',
   },
@@ -217,7 +218,7 @@ const MODE_DEFS: Array<{
     label: 'Поиск нормы',
     icon: '🎯',
     desc: 'TDEE по факту',
-    accent: '#eab308',
+    accent: 'var(--mh-yellow, #eab308)',
     hint: 'Hall density + AT Trexler → TDEE',
     evidence: 'A (Hall) B (Trexler)',
   },
@@ -226,7 +227,7 @@ const MODE_DEFS: Array<{
     label: 'NEAT',
     icon: '🪑',
     desc: 'Бытовая активность',
-    accent: '#14b8a6',
+    accent: 'var(--mh-teal, #14b8a6)',
     hint: 'Levine 2002: стоя/fidget/ходьба',
     evidence: 'B (Levine)',
   },
@@ -235,7 +236,7 @@ const MODE_DEFS: Array<{
     label: 'AT',
     icon: '🔥',
     desc: 'Адаптация',
-    accent: '#f97316',
+    accent: 'var(--mh-orange, #f97316)',
     hint: 'Trexler AT + MATADOR reverse',
     evidence: 'B (Trexler/Byrne)',
   },
@@ -244,7 +245,7 @@ const MODE_DEFS: Array<{
     label: 'Щитовидка',
     icon: '🦋',
     desc: 'Thyroid/HOMA',
-    accent: '#8b5cf6',
+    accent: 'var(--mh-violet-strong, #8b5cf6)',
     hint: 'Kim FT4 + HOMA-IR Wallace',
     evidence: 'B (Kim/Wallace)',
   },
@@ -253,7 +254,7 @@ const MODE_DEFS: Array<{
     label: 'Пот',
     icon: '💦',
     desc: 'Пот-тест',
-    accent: '#06b6d4',
+    accent: 'var(--mh-cyan, #06b6d4)',
     hint: 'Baker sweat rate + электролиты + бутылки',
     evidence: 'B (Baker/ACSM)',
   },
@@ -262,7 +263,7 @@ const MODE_DEFS: Array<{
     label: 'MetS',
     icon: '🧪',
     desc: 'Метабол. синдром',
-    accent: '#f43f5e',
+    accent: 'var(--mh-rose, #f43f5e)',
     hint: 'TyG + MetS ATP3 + FIB-4 + QUICKI',
     evidence: 'B (Bedogni)',
   },
@@ -271,7 +272,7 @@ const MODE_DEFS: Array<{
     label: 'Diet break',
     icon: '🔄',
     desc: 'Refeed / MATADOR',
-    accent: '#8b5cf6',
+    accent: 'var(--mh-violet-strong, #8b5cf6)',
     hint: 'MATADOR + refeed',
     evidence: 'B (Byrne/Trexler)',
   },
@@ -283,12 +284,30 @@ const MODE_GROUPS: Array<{ id: string; title: string; icon: string; accent: stri
     id: 'energy',
     title: 'Энергия',
     icon: '⚡',
-    accent: '#22c55e',
+    accent: 'var(--mh-success, #22c55e)',
     modes: ['maintenance', 'steps', 'neat', 'at', 'break'],
   },
-  { id: 'body', title: 'Тело и вода', icon: '💧', accent: '#38bdf8', modes: ['water', 'fat', 'sweat', 'hematology'] },
-  { id: 'food', title: 'Питание', icon: '🍽', accent: '#f59e0b', modes: ['kbju', 'protein', 'alcohol'] },
-  { id: 'health', title: 'Здоровье', icon: '🩺', accent: '#f43f5e', modes: ['ea', 'cortisol', 'thyroid', 'mets'] },
+  {
+    id: 'body',
+    title: 'Тело и вода',
+    icon: '💧',
+    accent: 'var(--mh-sky, #38bdf8)',
+    modes: ['water', 'fat', 'sweat', 'hematology'],
+  },
+  {
+    id: 'food',
+    title: 'Питание',
+    icon: '🍽',
+    accent: 'var(--mh-warning, #f59e0b)',
+    modes: ['kbju', 'protein', 'alcohol'],
+  },
+  {
+    id: 'health',
+    title: 'Здоровье',
+    icon: '🩺',
+    accent: 'var(--mh-rose, #f43f5e)',
+    modes: ['ea', 'cortisol', 'thyroid', 'mets'],
+  },
 ];
 const GROUP_OF: Record<Mode, string> = MODE_GROUPS.reduce(
   (acc, g) => {
@@ -2669,7 +2688,13 @@ export const MetabolicHub: React.FC = () => {
   const hctZoneColor = (v: number): string => {
     const [ery, block] = sex === 'female' ? [48, 52] : [51, 54];
     const attention = sex === 'female' ? 44 : 48;
-    return v > block ? '#ef4444' : v > ery ? '#f59e0b' : v >= attention ? '#eab308' : '#22c55e';
+    return v > block
+      ? 'var(--mh-danger, #ef4444)'
+      : v > ery
+        ? 'var(--mh-warning, #f59e0b)'
+        : v >= attention
+          ? 'var(--mh-yellow, #eab308)'
+          : 'var(--mh-success, #22c55e)';
   };
 
   /** Подтянуть профиль в хаб (ручные лабы и вручную заданный % жира не трогаем). */
@@ -2813,7 +2838,10 @@ export const MetabolicHub: React.FC = () => {
   };
 
   return (
-    <div className="nut-metabolic" style={{ padding: '10px 8px 18px', color: '#fff', maxWidth: 780, margin: '0 auto' }}>
+    <div
+      className="nut-metabolic"
+      style={{ padding: '10px 8px 18px', color: 'var(--mh-text, #fff)', maxWidth: 780, margin: '0 auto' }}
+    >
       {toast && (
         <div
           role="status"
@@ -2827,12 +2855,12 @@ export const MetabolicHub: React.FC = () => {
             maxWidth: 520,
             padding: '10px 14px',
             borderRadius: 12,
-            background: '#18181b',
-            border: '1px solid rgba(255,255,255,0.10)',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+            background: 'var(--mh-popup, #18181b)',
+            border: '1px solid rgba(var(--mh-text-rgb), 0.10)',
+            boxShadow: '0 8px 24px rgba(var(--mh-black-rgb), 0.35)',
             fontSize: 11,
             fontWeight: 600,
-            color: '#fff',
+            color: 'var(--mh-text, #fff)',
             textAlign: 'center',
           }}
         >
@@ -2848,8 +2876,8 @@ export const MetabolicHub: React.FC = () => {
         style={{
           ...CARD,
           padding: '14px 14px 12px',
-          background: 'linear-gradient(135deg,rgba(96,165,250,0.10),rgba(0,230,138,0.07))',
-          border: '1px solid rgba(96,165,250,0.18)',
+          background: 'linear-gradient(135deg,rgba(var(--mh-info-rgb), 0.10),rgba(var(--mh-accent-rgb), 0.07))',
+          border: '1px solid rgba(var(--mh-info-rgb), 0.18)',
           position: 'relative',
           overflow: 'hidden',
         }}
@@ -2862,7 +2890,7 @@ export const MetabolicHub: React.FC = () => {
             width: 110,
             height: 110,
             borderRadius: 110,
-            background: 'radial-gradient(circle,rgba(96,165,250,0.14),transparent 70%)',
+            background: 'radial-gradient(circle,rgba(var(--mh-info-rgb), 0.14),transparent 70%)',
             pointerEvents: 'none',
           }}
         />
@@ -2875,8 +2903,8 @@ export const MetabolicHub: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: 'linear-gradient(135deg,#60a5fa,#00e68a)',
-              color: '#000',
+              background: 'linear-gradient(135deg,var(--mh-info, #60a5fa),var(--mh-accent, #00e68a))',
+              color: 'var(--mh-on-accent, #000)',
               fontWeight: 900,
               fontSize: 16,
             }}
@@ -2889,10 +2917,10 @@ export const MetabolicHub: React.FC = () => {
                 расхождение могло вернуться в любом следующем режиме. Рядом в
                 подзаголовке имя модели веса приводило к устаревшей версии v2,
                 тогда как в коде реализована только v3 (см. `calcAdaptiveTDEEv3`). */}
-            <div style={{ fontSize: 15, fontWeight: 900, color: '#fff', lineHeight: 1 }}>
+            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--mh-text, #fff)', lineHeight: 1 }}>
               Метаболика Pro — {MODE_DEFS.length} калькуляторов
             </div>
-            <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.3 }}>
+            <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)', lineHeight: 1.3 }}>
               IOM + Baker · FAO PAL MET-часы · 7 BMR · Navy/JP/BIA · FFMI 26.2 · SLI · Hall adaptive v3 · Levine ·
               Trexler MATADOR · RED-S CAT2 · Пот-тест · TyG/FIB-4 · ACWR {acwr != null ? acwr.toFixed(2) : '—'} · HCT{' '}
               {hematology.hct ?? '—'}% · WHtR {whtr ? whtr.toFixed(2) : '—'}
@@ -2903,9 +2931,9 @@ export const MetabolicHub: React.FC = () => {
               fontSize: 9,
               padding: '4px 8px',
               borderRadius: 20,
-              background: onAAS ? 'rgba(239,68,68,0.12)' : 'rgba(34,197,94,0.12)',
-              border: `1px solid ${onAAS ? 'rgba(239,68,68,0.22)' : 'rgba(34,197,94,0.22)'}`,
-              color: onAAS ? '#f87171' : '#22c55e',
+              background: onAAS ? 'rgba(var(--mh-danger-rgb), 0.12)' : 'rgba(var(--mh-success-rgb), 0.12)',
+              border: `1px solid ${onAAS ? 'rgba(var(--mh-danger-rgb), 0.22)' : 'rgba(var(--mh-success-rgb), 0.22)'}`,
+              color: onAAS ? 'var(--mh-danger-bright, #f87171)' : 'var(--mh-success, #22c55e)',
               fontWeight: 800,
               whiteSpace: 'nowrap',
             }}
@@ -2916,19 +2944,20 @@ export const MetabolicHub: React.FC = () => {
         <div
           style={{
             fontSize: 9,
-            color: '#fff',
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.06)',
+            color: 'var(--mh-text, #fff)',
+            background: 'rgba(var(--mh-text-rgb), 0.04)',
+            border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
             borderRadius: 10,
             padding: '8px 10px',
             lineHeight: 1.5,
           }}
         >
-          <b style={{ color: '#fff' }}>Evidence:</b> <span style={{ color: '#22c55e' }}>A</span>{' '}
-          Helms/ISSN/Morton/Loucks/Hall · <span style={{ color: '#38bdf8' }}>B</span>{' '}
-          Westerterp/FAO/Hodgdon/JP/Baker/Levine/Trexler · <span style={{ color: '#f59e0b' }}>C</span> Suter ·{' '}
-          <span style={{ color: '#f43f5e' }}>E</span> SLI/AAS (эвристика) ⚠️ · DLW ±12% (Westerterp) ·{' '}
-          <span style={{ color: '#f87171' }}>{AAS_EXPERIMENTAL_NOTE}</span>
+          <b style={{ color: 'var(--mh-text, #fff)' }}>Evidence:</b>{' '}
+          <span style={{ color: 'var(--mh-success, #22c55e)' }}>A</span> Helms/ISSN/Morton/Loucks/Hall ·{' '}
+          <span style={{ color: 'var(--mh-sky, #38bdf8)' }}>B</span> Westerterp/FAO/Hodgdon/JP/Baker/Levine/Trexler ·{' '}
+          <span style={{ color: 'var(--mh-warning, #f59e0b)' }}>C</span> Suter ·{' '}
+          <span style={{ color: 'var(--mh-rose, #f43f5e)' }}>E</span> SLI/AAS (эвристика) ⚠️ · DLW ±12% (Westerterp) ·{' '}
+          <span style={{ color: 'var(--mh-danger-bright, #f87171)' }}>{AAS_EXPERIMENTAL_NOTE}</span>
         </div>
         {onAAS && (
           <div
@@ -2936,10 +2965,10 @@ export const MetabolicHub: React.FC = () => {
               marginTop: 8,
               padding: '8px 10px',
               borderRadius: 10,
-              background: 'rgba(239,68,68,0.08)',
-              border: '1px solid rgba(239,68,68,0.18)',
+              background: 'rgba(var(--mh-danger-rgb), 0.08)',
+              border: '1px solid rgba(var(--mh-danger-rgb), 0.18)',
               fontSize: 9,
-              color: '#f87171',
+              color: 'var(--mh-danger-bright, #f87171)',
               lineHeight: 1.4,
             }}
           >
@@ -2952,7 +2981,7 @@ export const MetabolicHub: React.FC = () => {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 6, marginBottom: 6 }}>
         <MhTile
           label="TDEE · DLW ±12%"
-          accent="#22c55e"
+          accent="var(--mh-success, #22c55e)"
           value={
             <>
               {oneAnswer.tdee} <span style={{ fontSize: 10 }}>ккал</span>
@@ -2974,7 +3003,7 @@ export const MetabolicHub: React.FC = () => {
         />
         <MhTile
           label="Вода"
-          accent="#38bdf8"
+          accent="var(--mh-sky, #38bdf8)"
           value={
             <>
               {onAAS ? water.aas : water.nat} <span style={{ fontSize: 10 }}>мл</span>
@@ -2991,7 +3020,7 @@ export const MetabolicHub: React.FC = () => {
         />
         <MhTile
           label="КБЖУ"
-          accent="#f59e0b"
+          accent="var(--mh-warning, #f59e0b)"
           value={
             <>
               {onAAS ? kbju.aas.kcal : kbju.nat.kcal} <span style={{ fontSize: 10 }}>ккал</span>
@@ -3043,7 +3072,7 @@ export const MetabolicHub: React.FC = () => {
         />
         <MhTile
           label="Жир · FFMI"
-          accent="#a78bfa"
+          accent="var(--mh-violet, #a78bfa)"
           value={
             <>
               {fat.current}% <span style={{ fontSize: 10 }}>FFMI {onAAS ? fat.ffmiNormAdj : fat.ffmiNorm}</span>
@@ -3065,10 +3094,10 @@ export const MetabolicHub: React.FC = () => {
               fontSize: 9,
               color:
                 adaptiveV3.confidence === 'high'
-                  ? '#22c55e'
+                  ? 'var(--mh-success, #22c55e)'
                   : adaptiveV3.confidence === 'medium'
-                    ? '#f59e0b'
-                    : '#f87171',
+                    ? 'var(--mh-warning, #f59e0b)'
+                    : 'var(--mh-danger-bright, #f87171)',
             }}
           >
             Adaptive v3 (28д EMA): {adaptiveV3.tdee}ккал [{adaptiveV3.low}–{adaptiveV3.high}] ·{' '}
@@ -3076,18 +3105,18 @@ export const MetabolicHub: React.FC = () => {
             PALpro {palPro.toFixed(2)}
           </div>
         ) : (
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)' }}>
+          <div style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.55)' }}>
             TDEE по формуле — adaptive v3 включится после 7 взвешиваний и дневника (сейчас {weightHistory.length}/
             {diaryDays}).
           </div>
         )}
         {adaptiveV3?.plateau && (
-          <div style={{ fontSize: 9, color: '#fbbf24' }}>
+          <div style={{ fontSize: 9, color: 'var(--mh-warning-bright, #fbbf24)' }}>
             ⏸ Плато: тренд {adaptiveV3.trend}кг/нед · AT {adaptiveV3.atKcal}ккал — проверь дефицит и шаги
           </div>
         )}
         {(!cat2HasData || cat2.light !== 'green') && (
-          <div style={{ fontSize: 9, color: cat2HasData ? cat2.color : '#94a3b8' }}>
+          <div style={{ fontSize: 9, color: cat2HasData ? cat2.color : 'var(--mh-slate, #94a3b8)' }}>
             {cat2HasData
               ? `CAT2 ${cat2.light.toUpperCase()}: ${cat2.note}`
               : 'CAT2: данных мало — заполни EA (дневник/EEE), опросники или флаги'}
@@ -3099,18 +3128,18 @@ export const MetabolicHub: React.FC = () => {
               fontSize: 9,
               color:
                 alcoholChronic.risk === 'high'
-                  ? '#ef4444'
+                  ? 'var(--mh-danger, #ef4444)'
                   : alcoholChronic.risk === 'moderate'
-                    ? '#f59e0b'
+                    ? 'var(--mh-warning, #f59e0b)'
                     : alcoholChronic.risk === 'unknown'
-                      ? '#94a3b8'
-                      : '#facc15',
+                      ? 'var(--mh-slate, #94a3b8)'
+                      : 'var(--mh-yellow-bright, #facc15)',
             }}
           >
             {alcoholChronic.note}
           </div>
         )}
-        <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)' }}>
+        <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.45)' }}>
           TG/HDL {tgHdl ?? '—'}
           {tgHdl && tgHdl >= 3.5 ? ' ⚠ IR' : ''} · LAP {lapV ?? '—'} · VAI {vaiV ?? '—'} · FMI {fmiV ?? '—'} · NEAT{' '}
           {neatPro.total} · AT {atRange.low}–{atRange.high} · DIAAS {proteinPro.diaas}
@@ -3121,7 +3150,7 @@ export const MetabolicHub: React.FC = () => {
       {/* Чего не хватает — честный список слепых зон с быстрым переходом */}
       <MhSection
         icon="🧩"
-        accent={missing.length === 0 ? '#22c55e' : '#f59e0b'}
+        accent={missing.length === 0 ? 'var(--mh-success, #22c55e)' : 'var(--mh-warning, #f59e0b)'}
         title="Чего не хватает"
         hint={
           missing.length === 0
@@ -3130,7 +3159,7 @@ export const MetabolicHub: React.FC = () => {
         }
       >
         {missing.length === 0 ? (
-          <div style={{ fontSize: 10, color: '#22c55e' }}>
+          <div style={{ fontSize: 10, color: 'var(--mh-success, #22c55e)' }}>
             ✓ Замеры, лабы и цель на месте. Дальше — только обновлять по мере новых данных.
           </div>
         ) : (
@@ -3151,14 +3180,16 @@ export const MetabolicHub: React.FC = () => {
                   borderRadius: 10,
                   cursor: 'pointer',
                   textAlign: 'left',
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(245,158,11,0.18)',
-                  color: '#fff',
+                  background: 'rgba(var(--mh-text-rgb), 0.03)',
+                  border: '1px solid rgba(var(--mh-warning-rgb), 0.18)',
+                  color: 'var(--mh-text, #fff)',
                 }}
               >
-                <span style={{ fontSize: 11, color: '#fbbf24' }}>•</span>
+                <span style={{ fontSize: 11, color: 'var(--mh-warning-bright, #fbbf24)' }}>•</span>
                 <span style={{ flex: 1, fontSize: 10, lineHeight: 1.3 }}>{m.label}</span>
-                <span style={{ fontSize: 8, color: '#fbbf24', whiteSpace: 'nowrap' }}>Шаг {m.step} →</span>
+                <span style={{ fontSize: 8, color: 'var(--mh-warning-bright, #fbbf24)', whiteSpace: 'nowrap' }}>
+                  Шаг {m.step} →
+                </span>
               </button>
             ))}
           </div>
@@ -3188,9 +3219,10 @@ export const MetabolicHub: React.FC = () => {
                 justifyContent: 'center',
                 gap: 2,
                 padding: '6px 4px',
-                border: wizardStep === s.n ? '1px solid #60a5fa' : '1px solid rgba(255,255,255,0.08)',
-                background: wizardStep === s.n ? 'rgba(96,165,250,0.14)' : 'rgba(255,255,255,0.02)',
-                color: wizardStep === s.n ? '#60a5fa' : '#fff',
+                border:
+                  wizardStep === s.n ? '1px solid var(--mh-info, #60a5fa)' : '1px solid rgba(var(--mh-text-rgb), 0.08)',
+                background: wizardStep === s.n ? 'rgba(var(--mh-info-rgb), 0.14)' : 'rgba(var(--mh-text-rgb), 0.02)',
+                color: wizardStep === s.n ? 'var(--mh-info, #60a5fa)' : 'var(--mh-text, #fff)',
               }}
             >
               <span style={{ fontSize: 13 }}>{s.icon}</span>
@@ -3209,9 +3241,9 @@ export const MetabolicHub: React.FC = () => {
               minHeight: 44,
               padding: '8px 12px',
               borderRadius: 10,
-              border: '1px solid rgba(255,255,255,0.08)',
-              background: 'rgba(255,255,255,0.03)',
-              color: wizardStep === 1 ? 'rgba(255,255,255,0.35)' : '#fff',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.08)',
+              background: 'rgba(var(--mh-text-rgb), 0.03)',
+              color: wizardStep === 1 ? 'rgba(var(--mh-text-rgb), 0.35)' : 'var(--mh-text, #fff)',
               fontSize: 10,
               fontWeight: 700,
               cursor: wizardStep === 1 ? 'default' : 'pointer',
@@ -3219,7 +3251,7 @@ export const MetabolicHub: React.FC = () => {
           >
             ← Назад
           </button>
-          <div style={{ flex: 1, fontSize: 9, color: 'rgba(255,255,255,0.55)', lineHeight: 1.3 }}>
+          <div style={{ flex: 1, fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.55)', lineHeight: 1.3 }}>
             Шаг {wizardStep} из {STEP_DEFS.length} · {STEP_DEFS[wizardStep - 1].hint}
           </div>
           <button
@@ -3230,9 +3262,9 @@ export const MetabolicHub: React.FC = () => {
               minHeight: 44,
               padding: '8px 12px',
               borderRadius: 10,
-              border: '1px solid rgba(96,165,250,0.22)',
-              background: 'rgba(96,165,250,0.12)',
-              color: wizardStep === 4 ? 'rgba(255,255,255,0.35)' : '#60a5fa',
+              border: '1px solid rgba(var(--mh-info-rgb), 0.22)',
+              background: 'rgba(var(--mh-info-rgb), 0.12)',
+              color: wizardStep === 4 ? 'rgba(var(--mh-text-rgb), 0.35)' : 'var(--mh-info, #60a5fa)',
               fontSize: 10,
               fontWeight: 800,
               cursor: wizardStep === 4 ? 'default' : 'pointer',
@@ -3244,7 +3276,7 @@ export const MetabolicHub: React.FC = () => {
       </div>
 
       {/* Натурал / ААС — один переключатель на весь хаб */}
-      <div style={{ ...CARD, border: '1px solid rgba(255,255,255,0.07)', padding: 10 }}>
+      <div style={{ ...CARD, border: '1px solid rgba(var(--mh-text-rgb), 0.07)', padding: 10 }}>
         <div style={{ display: 'flex', gap: 6 }}>
           <button
             onClick={() => setOnAAS(false)}
@@ -3257,9 +3289,9 @@ export const MetabolicHub: React.FC = () => {
               cursor: 'pointer',
               fontSize: 12,
               fontWeight: 800,
-              border: !onAAS ? '1px solid #22c55e' : '1px solid rgba(255,255,255,0.08)',
-              background: !onAAS ? 'rgba(34,197,94,0.14)' : 'rgba(255,255,255,0.02)',
-              color: !onAAS ? '#22c55e' : '#fff',
+              border: !onAAS ? '1px solid var(--mh-success, #22c55e)' : '1px solid rgba(var(--mh-text-rgb), 0.08)',
+              background: !onAAS ? 'rgba(var(--mh-success-rgb), 0.14)' : 'rgba(var(--mh-text-rgb), 0.02)',
+              color: !onAAS ? 'var(--mh-success, #22c55e)' : 'var(--mh-text, #fff)',
             }}
           >
             🌿 Без ААС
@@ -3275,9 +3307,9 @@ export const MetabolicHub: React.FC = () => {
               cursor: 'pointer',
               fontSize: 12,
               fontWeight: 800,
-              border: onAAS ? '1px solid #ef4444' : '1px solid rgba(255,255,255,0.08)',
-              background: onAAS ? 'rgba(239,68,68,0.12)' : 'rgba(255,255,255,0.02)',
-              color: onAAS ? '#f87171' : '#fff',
+              border: onAAS ? '1px solid var(--mh-danger, #ef4444)' : '1px solid rgba(var(--mh-text-rgb), 0.08)',
+              background: onAAS ? 'rgba(var(--mh-danger-rgb), 0.12)' : 'rgba(var(--mh-text-rgb), 0.02)',
+              color: onAAS ? 'var(--mh-danger-bright, #f87171)' : 'var(--mh-text, #fff)',
             }}
           >
             💉 С ААС
@@ -3299,9 +3331,9 @@ export const MetabolicHub: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   fontSize: 9,
-                  color: 'rgba(255,255,255,0.55)',
-                  background: 'rgba(239,68,68,0.06)',
-                  border: '1px solid rgba(239,68,68,0.14)',
+                  color: 'rgba(var(--mh-text-rgb), 0.55)',
+                  background: 'rgba(var(--mh-danger-rgb), 0.06)',
+                  border: '1px solid rgba(var(--mh-danger-rgb), 0.14)',
                   borderRadius: 10,
                   padding: '8px 10px',
                 }}
@@ -3317,7 +3349,7 @@ export const MetabolicHub: React.FC = () => {
       <div
         style={{
           ...CARD,
-          border: '1px solid rgba(255,255,255,0.07)',
+          border: '1px solid rgba(var(--mh-text-rgb), 0.07)',
           padding: 10,
           display: wizardStep === 1 ? 'block' : 'none',
         }}
@@ -3328,7 +3360,7 @@ export const MetabolicHub: React.FC = () => {
             fontWeight: 800,
             letterSpacing: 0.4,
             textTransform: 'uppercase',
-            color: '#60a5fa',
+            color: 'var(--mh-info, #60a5fa)',
             marginBottom: 8,
           }}
         >
@@ -3397,11 +3429,11 @@ export const MetabolicHub: React.FC = () => {
               icon="💊"
               title="Креатин 5 г/сут"
               desc="сила · масса · вода в мышцах (1-я нед)"
-              accent="#84cc16"
+              accent="var(--mh-lime, #84cc16)"
             />
           </div>
         </MhGrid>
-        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', marginTop: 8, lineHeight: 1.4 }}>
+        <div style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.5)', marginTop: 8, lineHeight: 1.4 }}>
           BMR: {bmrMethodLabel(kbju.nat.method)} · {kbju.nat.bmr}ккал · PAL {kbju.nat.pal.toFixed(2)} (pro{' '}
           {palPro.toFixed(2)}) · TDEE {stepsCalc.tdeeNat} · TEF {kbju.tefNat}ккал · DIAAS {proteinPro.diaas} · лейцин{' '}
           {proteinPro.leucinePerMeal}г/приём
@@ -3431,9 +3463,9 @@ export const MetabolicHub: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   fontSize: 8,
-                  color: 'rgba(255,255,255,0.5)',
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  color: 'rgba(var(--mh-text-rgb), 0.5)',
+                  background: 'rgba(var(--mh-text-rgb), 0.03)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   borderRadius: 10,
                   padding: '8px 10px',
                 }}
@@ -3445,9 +3477,16 @@ export const MetabolicHub: React.FC = () => {
         )}
 
         {/* Пресеты — быстрый старт по типовым профилям */}
-        <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.07)' }}>
+        <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(var(--mh-text-rgb), 0.07)' }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span style={{ fontSize: 9, fontWeight: 800, color: 'rgba(255,255,255,0.55)', textTransform: 'uppercase' }}>
+            <span
+              style={{
+                fontSize: 9,
+                fontWeight: 800,
+                color: 'rgba(var(--mh-text-rgb), 0.55)',
+                textTransform: 'uppercase',
+              }}
+            >
               ⚡ Пресеты
             </span>
             {MH_PRESETS.map((p) => (
@@ -3459,9 +3498,9 @@ export const MetabolicHub: React.FC = () => {
                   padding: '6px 10px',
                   minHeight: 44,
                   borderRadius: 20,
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  background: 'rgba(255,255,255,0.04)',
-                  color: '#fff',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.08)',
+                  background: 'rgba(var(--mh-text-rgb), 0.04)',
+                  color: 'var(--mh-text, #fff)',
                   fontSize: 10,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -3478,7 +3517,7 @@ export const MetabolicHub: React.FC = () => {
       <div style={{ display: wizardStep === 2 ? 'block' : 'none' }}>
         <MhSection
           icon="🏃"
-          accent="#22c55e"
+          accent="var(--mh-success, #22c55e)"
           title="2. Активность"
           hint="NEAT + EAT: шаги, тренировки и профессия двигают PAL и TDEE. Пот и климат — воду."
         >
@@ -3584,7 +3623,7 @@ export const MetabolicHub: React.FC = () => {
               onChange={setHumidity}
             />
           </MhGrid>
-          <div style={{ fontSize: 8, color: '#06b6d4', marginTop: 6, lineHeight: 1.4 }}>
+          <div style={{ fontSize: 8, color: 'var(--mh-cyan, #06b6d4)', marginTop: 6, lineHeight: 1.4 }}>
             💧 В воду идёт {effectiveSweatMlPerH} мл/ч
             {measuredSweatMlPerH != null
               ? ` — измерено пот-тестом (${sweatV2?.rateLPerH.toFixed(2)} л/ч); ручное ${sweatRate} вернётся в режиме «Оценка»`
@@ -3592,7 +3631,7 @@ export const MetabolicHub: React.FC = () => {
             {' · '}Na {effectiveSweatNaMgPerL} мг/л{acclimated ? ' (акклиматизация −40%, Periard)' : ''}
           </div>
           <div style={{ marginTop: 6 }}>
-            <div style={{ fontSize: 9, fontWeight: 700, color: 'rgba(255,255,255,0.55)', marginBottom: 4 }}>
+            <div style={{ fontSize: 9, fontWeight: 700, color: 'rgba(var(--mh-text-rgb), 0.55)', marginBottom: 4 }}>
               Расписание (plain-English):
             </div>
             <textarea
@@ -3604,16 +3643,16 @@ export const MetabolicHub: React.FC = () => {
                 width: '100%',
                 minHeight: 48,
                 borderRadius: 8,
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                color: '#fff',
+                background: 'rgba(var(--mh-text-rgb), 0.04)',
+                border: '1px solid rgba(var(--mh-text-rgb), 0.08)',
+                color: 'var(--mh-text, #fff)',
                 fontSize: 9,
                 padding: '8px 10px',
                 resize: 'vertical',
               }}
             />
             {parsedSchedule && (
-              <div style={{ fontSize: 8, color: '#22c55e', marginTop: 4 }}>
+              <div style={{ fontSize: 8, color: 'var(--mh-success, #22c55e)', marginTop: 4 }}>
                 Распознано: {parsedSchedule.map((s) => `${s.key} ${s.hours}ч`).join(', ')} → {scheduleMetHours}{' '}
                 MET-ч/нед → PAL +{(scheduleMetHours * 0.0067).toFixed(2)}{' '}
                 <button
@@ -3624,9 +3663,9 @@ export const MetabolicHub: React.FC = () => {
                     padding: '8px 10px',
                     minHeight: 44,
                     borderRadius: 8,
-                    border: '1px solid rgba(34,197,94,0.18)',
-                    background: 'rgba(34,197,94,0.10)',
-                    color: '#22c55e',
+                    border: '1px solid rgba(var(--mh-success-rgb), 0.18)',
+                    background: 'rgba(var(--mh-success-rgb), 0.10)',
+                    color: 'var(--mh-success, #22c55e)',
                     fontSize: 10,
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -3640,10 +3679,10 @@ export const MetabolicHub: React.FC = () => {
           <div
             style={{
               fontSize: 8,
-              color: 'rgba(255,255,255,0.45)',
+              color: 'rgba(var(--mh-text-rgb), 0.45)',
               marginTop: 6,
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              background: 'rgba(var(--mh-text-rgb), 0.03)',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
               borderRadius: 8,
               padding: '6px 8px',
             }}
@@ -3652,12 +3691,12 @@ export const MetabolicHub: React.FC = () => {
               ? `MET ${metHoursPerWeek}ч/нед → честный PAL ${stepsCalc.pal.toFixed(2)} (Ainsworth) · PALpro ${palPro.toFixed(2)} (${profession === 'auto' ? `база из бытовой «${activityLevel}»` : `профессия ${profession} ${PROFESSION_PAL[profession]}`})`
               : 'Подсказка: 3× силовая 6 MET ×1ч =18 MET-ч/нед → +0.12 PAL. Парсер v2 понимает км и 2×, EN+RU, 60 активностей.'}
           </div>
-          <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.35)', marginTop: 4 }}>
+          <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.35)', marginTop: 4 }}>
             База PAL: {profession === 'auto' ? `бытовая «${activityLevel}»` : `профессия ${PROFESSION_PAL[profession]}`}{' '}
             — профессия и «бытовая» описывают один и тот же день, поэтому считается только одна: профессия перекрывает
             «бытовую». Выбери «Не указана», чтобы работать по бытовой.
           </div>
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', marginTop: 6 }}>
+          <div style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.45)', marginTop: 6 }}>
             TDEE {stepsCalc.tdeeNat} → цель {stepsCalc.targetNat}ккал · {stepsCalc.kcalPerStep}ккал/шаг · NEAT{' '}
             {stepsCalc.neat} (pro {neatPro.total}) · EAT {stepsCalc.eat} · ACWR {acwr != null ? acwr.toFixed(2) : '—'}
             {pregAdd ? ` · 🤰 +${pregAdd}` : ''}
@@ -3666,9 +3705,9 @@ export const MetabolicHub: React.FC = () => {
             <div
               style={{
                 fontSize: 8,
-                color: adaptiveV3.confidence === 'high' ? '#22c55e' : '#f59e0b',
-                background: 'rgba(34,197,94,0.06)',
-                border: '1px solid rgba(34,197,94,0.14)',
+                color: adaptiveV3.confidence === 'high' ? 'var(--mh-success, #22c55e)' : 'var(--mh-warning, #f59e0b)',
+                background: 'rgba(var(--mh-success-rgb), 0.06)',
+                border: '1px solid rgba(var(--mh-success-rgb), 0.14)',
                 borderRadius: 8,
                 padding: '6px 8px',
                 marginTop: 4,
@@ -3684,10 +3723,10 @@ export const MetabolicHub: React.FC = () => {
                 marginTop: 4,
                 padding: '7px 10px',
                 borderRadius: 8,
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'rgba(var(--mh-text-rgb), 0.03)',
+                border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                 fontSize: 9,
-                color: 'rgba(255,255,255,0.55)',
+                color: 'rgba(var(--mh-text-rgb), 0.55)',
               }}
             >
               Адаптивный TDEE v3: нужно ≥7 взвешиваний + логи питания (сейчас {weightHistory.length}/{diaryDays}) —
@@ -3701,7 +3740,7 @@ export const MetabolicHub: React.FC = () => {
       <div style={{ display: wizardStep === 1 ? 'block' : 'none' }}>
         <MhSection
           icon="📏"
-          accent="#a78bfa"
+          accent="var(--mh-violet, #a78bfa)"
           title="Замеры и состав тела"
           hint="Navy по умолчанию; калипер и BIA уточняют. Пустое поле — честно «не задано», движок берёт оценку и это подписывает."
         >
@@ -3716,10 +3755,10 @@ export const MetabolicHub: React.FC = () => {
                   alignItems: 'center',
                   padding: '8px 10px',
                   borderRadius: 10,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  background: 'rgba(var(--mh-text-rgb), 0.03)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   fontSize: 10,
-                  color: 'rgba(255,255,255,0.55)',
+                  color: 'rgba(var(--mh-text-rgb), 0.55)',
                 }}
               >
                 Бёдра — только для ♀ формулы
@@ -3812,7 +3851,7 @@ export const MetabolicHub: React.FC = () => {
               icon="🦋"
               title="Нелечёный гипотиреоз"
               desc="BMR −12% (Kim 2014)"
-              accent="#f59e0b"
+              accent="var(--mh-warning, #f59e0b)"
               span
             />
           </MhGrid>
@@ -3822,16 +3861,16 @@ export const MetabolicHub: React.FC = () => {
                 marginTop: 8,
                 padding: '7px 10px',
                 borderRadius: 8,
-                background: 'rgba(245,158,11,0.08)',
-                border: '1px solid rgba(245,158,11,0.18)',
+                background: 'rgba(var(--mh-warning-rgb), 0.08)',
+                border: '1px solid rgba(var(--mh-warning-rgb), 0.18)',
                 fontSize: 10,
-                color: '#fbbf24',
+                color: 'var(--mh-warning-bright, #fbbf24)',
               }}
             >
               {waistErr || hipWarn}
             </div>
           )}
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', marginTop: 6 }}>
+          <div style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.45)', marginTop: 6 }}>
             {fat.accuracy} · {fat.note}
           </div>
           {fat.deurenbergWarn && (
@@ -3839,9 +3878,9 @@ export const MetabolicHub: React.FC = () => {
               style={{
                 marginTop: 6,
                 fontSize: 8,
-                color: '#f59e0b',
-                background: 'rgba(245,158,11,0.08)',
-                border: '1px solid rgba(245,158,11,0.12)',
+                color: 'var(--mh-warning, #f59e0b)',
+                background: 'rgba(var(--mh-warning-rgb), 0.08)',
+                border: '1px solid rgba(var(--mh-warning-rgb), 0.12)',
                 borderRadius: 8,
                 padding: '6px 8px',
               }}
@@ -3852,10 +3891,10 @@ export const MetabolicHub: React.FC = () => {
           <div
             style={{
               fontSize: 8,
-              color: 'rgba(255,255,255,0.45)',
+              color: 'rgba(var(--mh-text-rgb), 0.45)',
               marginTop: 6,
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              background: 'rgba(var(--mh-text-rgb), 0.03)',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
               borderRadius: 8,
               padding: '6px 8px',
             }}
@@ -3865,7 +3904,7 @@ export const MetabolicHub: React.FC = () => {
             вес/рост/пол) · Deur {fat.deurenberg}% {fat.deurenbergWarn ? '⚠' : ''} — Δ{' '}
             {fat.jp != null && fat.navy != null ? Math.abs(fat.jp - fat.navy).toFixed(1) : '—'}пп между Navy/JP.
           </div>
-          <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)', marginTop: 6 }}>
+          <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.45)', marginTop: 6 }}>
             JP3 ±3% Siri · Durnin ±4% · BIA Kyle 400-900 Ом · Mensink 10г SFA +12 LDL / 10г клетчатки −5 · FLI Bedogni
             &lt;30 исключает стеатоз, &gt;60 подтверждает.
           </div>
@@ -3874,11 +3913,11 @@ export const MetabolicHub: React.FC = () => {
               marginTop: 8,
               padding: '8px 10px',
               borderRadius: 10,
-              background: 'rgba(167,139,250,0.06)',
-              border: '1px solid rgba(167,139,250,0.12)',
+              background: 'rgba(var(--mh-violet-rgb), 0.06)',
+              border: '1px solid rgba(var(--mh-violet-rgb), 0.12)',
             }}
           >
-            <div style={{ fontSize: 9, fontWeight: 800, color: '#a78bfa', marginBottom: 6 }}>
+            <div style={{ fontSize: 9, fontWeight: 800, color: 'var(--mh-violet, #a78bfa)', marginBottom: 6 }}>
               📈 Проекция тела на {projectionYears}г ·{' '}
               {projectionMode === 'hold_bf' ? 'hold BF' : projectionMode === 'hold_weight' ? 'hold Вес' : 'hold FFMI'}
             </div>
@@ -3916,12 +3955,17 @@ export const MetabolicHub: React.FC = () => {
                       width: '100%',
                       height: Math.max(6, Math.min(40, (p.ffmi - 16) * 6)),
                       borderRadius: 3,
-                      background: p.ffmi > 25 ? '#ef4444' : p.ffmi > 22 ? '#f59e0b' : '#a78bfa',
-                      border: '1px solid rgba(255,255,255,0.08)',
+                      background:
+                        p.ffmi > 25
+                          ? 'var(--mh-danger, #ef4444)'
+                          : p.ffmi > 22
+                            ? 'var(--mh-warning, #f59e0b)'
+                            : 'var(--mh-violet, #a78bfa)',
+                      border: '1px solid rgba(var(--mh-text-rgb), 0.08)',
                     }}
                     title={`Год ${p.year}: ${p.weight}кг BF ${p.bodyFat}% FFMI ${p.ffmi}`}
                   />
-                  <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.35)' }}>{p.year}г</span>
+                  <span style={{ fontSize: 7, color: 'rgba(var(--mh-text-rgb), 0.35)' }}>{p.year}г</span>
                 </div>
               ))}
             </div>
@@ -3930,7 +3974,7 @@ export const MetabolicHub: React.FC = () => {
                 display: 'flex',
                 justifyContent: 'space-between',
                 fontSize: 7,
-                color: 'rgba(255,255,255,0.35)',
+                color: 'rgba(var(--mh-text-rgb), 0.35)',
                 marginTop: 4,
               }}
             >
@@ -3941,7 +3985,7 @@ export const MetabolicHub: React.FC = () => {
                 FFMI {bodyCompProj[0]?.ffmi} → {bodyCompProj[bodyCompProj.length - 1]?.ffmi}
               </span>
             </div>
-            <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.45)', marginTop: 4 }}>
+            <div style={{ fontSize: 7, color: 'rgba(var(--mh-text-rgb), 0.45)', marginTop: 4 }}>
               {projectionMode === 'hold_bf'
                 ? 'Модель: FFMI +0.4/г 2 года, затем +0.15 (Morton) до 26.2 cap; % жира держим — вес растёт вместе с LBM, а жир пропорционально (это не рекомпозиция).'
                 : projectionMode === 'hold_weight'
@@ -3956,7 +4000,7 @@ export const MetabolicHub: React.FC = () => {
       <div
         style={{
           ...CARD,
-          border: '1px solid rgba(255,255,255,0.07)',
+          border: '1px solid rgba(var(--mh-text-rgb), 0.07)',
           padding: 10,
           display: wizardStep === 2 ? 'block' : 'none',
         }}
@@ -3967,7 +4011,7 @@ export const MetabolicHub: React.FC = () => {
             fontWeight: 800,
             letterSpacing: 0.4,
             textTransform: 'uppercase',
-            color: 'rgba(255,255,255,0.55)',
+            color: 'rgba(var(--mh-text-rgb), 0.55)',
             marginBottom: 8,
           }}
         >
@@ -3983,9 +4027,11 @@ export const MetabolicHub: React.FC = () => {
               cursor: 'pointer',
               fontSize: 9,
               fontWeight: 800,
-              border: useMeasuredSweat ? '1px solid #06b6d4' : '1px solid rgba(255,255,255,0.08)',
-              background: useMeasuredSweat ? 'rgba(6,182,214,0.12)' : 'rgba(255,255,255,0.02)',
-              color: useMeasuredSweat ? '#06b6d4' : '#fff',
+              border: useMeasuredSweat
+                ? '1px solid var(--mh-cyan, #06b6d4)'
+                : '1px solid rgba(var(--mh-text-rgb), 0.08)',
+              background: useMeasuredSweat ? 'rgba(var(--mh-cyan-rgb), 0.12)' : 'rgba(var(--mh-text-rgb), 0.02)',
+              color: useMeasuredSweat ? 'var(--mh-cyan, #06b6d4)' : 'var(--mh-text, #fff)',
             }}
           >
             ⚖️ Взвешивание (точно)
@@ -3999,9 +4045,11 @@ export const MetabolicHub: React.FC = () => {
               cursor: 'pointer',
               fontSize: 9,
               fontWeight: 800,
-              border: !useMeasuredSweat ? '1px solid #06b6d4' : '1px solid rgba(255,255,255,0.08)',
-              background: !useMeasuredSweat ? 'rgba(6,182,214,0.12)' : 'rgba(255,255,255,0.02)',
-              color: !useMeasuredSweat ? '#06b6d4' : '#fff',
+              border: !useMeasuredSweat
+                ? '1px solid var(--mh-cyan, #06b6d4)'
+                : '1px solid rgba(var(--mh-text-rgb), 0.08)',
+              background: !useMeasuredSweat ? 'rgba(var(--mh-cyan-rgb), 0.12)' : 'rgba(var(--mh-text-rgb), 0.02)',
+              color: !useMeasuredSweat ? 'var(--mh-cyan, #06b6d4)' : 'var(--mh-text, #fff)',
             }}
           >
             📊 Оценка (ACSM ±30%)
@@ -4075,11 +4123,11 @@ export const MetabolicHub: React.FC = () => {
             <div
               style={{
                 fontSize: 8,
-                color: 'rgba(255,255,255,0.45)',
+                color: 'rgba(var(--mh-text-rgb), 0.45)',
                 display: 'flex',
                 alignItems: 'center',
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'rgba(var(--mh-text-rgb), 0.03)',
+                border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                 borderRadius: 10,
                 padding: '8px 10px',
               }}
@@ -4094,24 +4142,24 @@ export const MetabolicHub: React.FC = () => {
               marginTop: 8,
               padding: '8px 10px',
               borderRadius: 10,
-              background: 'rgba(6,182,214,0.08)',
-              border: '1px solid rgba(6,182,214,0.18)',
+              background: 'rgba(var(--mh-cyan-rgb), 0.08)',
+              border: '1px solid rgba(var(--mh-cyan-rgb), 0.18)',
               fontSize: 9,
-              color: '#fff',
+              color: 'var(--mh-text, #fff)',
               lineHeight: 1.4,
             }}
           >
-            <b style={{ color: '#06b6d4' }}>
+            <b style={{ color: 'var(--mh-cyan, #06b6d4)' }}>
               Пот {sweatV2.rateLPerH.toFixed(2)}л/ч{sweatV2.measured ? '' : ' (оценка)'} · потеря {sweatV2.totalLossMl}
               мл за {sweatHours}ч · Na {Math.round(sweatV2.elect.sodiumMg)}мг Cl {sweatV2.elect.chlorideMg} ·{' '}
               {sweatV2.plan.note}
             </b>
             {sweatV2.plan.hyponatremiaRisk && (
-              <span style={{ display: 'block', color: '#ef4444', marginTop: 4 }}>
+              <span style={{ display: 'block', color: 'var(--mh-danger, #ef4444)', marginTop: 4 }}>
                 ⚠ Гипонатриемия риск (Hew-Butler) — не пей &gt;1л/ч plain water на 4ч+ без Na
               </span>
             )}
-            <span style={{ display: 'block', fontSize: 10, color: 'rgba(255,255,255,0.65)', marginTop: 4 }}>
+            <span style={{ display: 'block', fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.65)', marginTop: 4 }}>
               Pre {sweatV2.plan.preMl}мл + During {sweatV2.plan.duringMlPerH}мл/ч + Post {sweatV2.plan.postMl}мл ·
               бутылок 0.5л: {sweatV2.plan.bottles05} · {sweatV2.rangeNote}
             </span>
@@ -4119,9 +4167,9 @@ export const MetabolicHub: React.FC = () => {
               style={{
                 marginTop: 6,
                 fontSize: 10,
-                color: '#06b6d4',
-                background: 'rgba(6,182,214,0.06)',
-                border: '1px solid rgba(6,182,214,0.12)',
+                color: 'var(--mh-cyan, #06b6d4)',
+                background: 'rgba(var(--mh-cyan-rgb), 0.06)',
+                border: '1px solid rgba(var(--mh-cyan-rgb), 0.12)',
                 borderRadius: 8,
                 padding: '6px 8px',
               }}
@@ -4139,9 +4187,9 @@ export const MetabolicHub: React.FC = () => {
             style={{
               marginTop: 8,
               fontSize: 9,
-              color: 'rgba(255,255,255,0.45)',
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              color: 'rgba(var(--mh-text-rgb), 0.45)',
+              background: 'rgba(var(--mh-text-rgb), 0.03)',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
               borderRadius: 8,
               padding: '7px 10px',
             }}
@@ -4154,7 +4202,7 @@ export const MetabolicHub: React.FC = () => {
             Аудит 2026-11: профиль только сохранялся и никуда не применялся («cool 1.10 л/ч»
             в списке не влиял ни на воду, ни на электролиты). */}
         <div style={{ marginTop: 8, display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)' }}>Профили (нажми — применить):</span>
+          <span style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.55)' }}>Профили (нажми — применить):</span>
           {(['cool', 'warm', 'hot'] as const).map((k) => (
             <span key={k} style={{ display: 'inline-flex', gap: 0 }}>
               <button
@@ -4176,10 +4224,10 @@ export const MetabolicHub: React.FC = () => {
                   padding: '6px 10px',
                   minHeight: 44,
                   borderRadius: sweatProfiles[k] ? '8px 0 0 8px' : 8,
-                  border: '1px solid rgba(6,182,214,0.18)',
-                  borderRight: sweatProfiles[k] ? 'none' : '1px solid rgba(6,182,214,0.18)',
-                  background: sweatProfiles[k] ? 'rgba(6,182,214,0.14)' : 'rgba(255,255,255,0.03)',
-                  color: sweatProfiles[k] ? '#06b6d4' : 'rgba(255,255,255,0.35)',
+                  border: '1px solid rgba(var(--mh-cyan-rgb), 0.18)',
+                  borderRight: sweatProfiles[k] ? 'none' : '1px solid rgba(var(--mh-cyan-rgb), 0.18)',
+                  background: sweatProfiles[k] ? 'rgba(var(--mh-cyan-rgb), 0.14)' : 'rgba(var(--mh-text-rgb), 0.03)',
+                  color: sweatProfiles[k] ? 'var(--mh-cyan, #06b6d4)' : 'rgba(var(--mh-text-rgb), 0.35)',
                   fontSize: 9,
                   cursor: sweatProfiles[k] ? 'pointer' : 'not-allowed',
                 }}
@@ -4207,9 +4255,9 @@ export const MetabolicHub: React.FC = () => {
                     padding: '6px 8px',
                     minHeight: 44,
                     borderRadius: '0 8px 8px 0',
-                    border: '1px solid rgba(239,68,68,0.22)',
-                    background: 'rgba(239,68,68,0.08)',
-                    color: '#f87171',
+                    border: '1px solid rgba(var(--mh-danger-rgb), 0.22)',
+                    background: 'rgba(var(--mh-danger-rgb), 0.08)',
+                    color: 'var(--mh-danger-bright, #f87171)',
                     fontSize: 10,
                     fontWeight: 800,
                     cursor: 'pointer',
@@ -4222,7 +4270,7 @@ export const MetabolicHub: React.FC = () => {
           ))}
         </div>
         <div style={{ marginTop: 4, display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)' }}>Сохранить текущий как:</span>
+          <span style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.45)' }}>Сохранить текущий как:</span>
           {(['cool', 'warm', 'hot'] as const).map((k) => (
             <button
               key={k}
@@ -4244,9 +4292,9 @@ export const MetabolicHub: React.FC = () => {
                 padding: '6px 10px',
                 minHeight: 44,
                 borderRadius: 8,
-                border: '1px solid rgba(255,255,255,0.10)',
-                background: 'rgba(255,255,255,0.03)',
-                color: sweatV2 ? '#fff' : 'rgba(255,255,255,0.35)',
+                border: '1px solid rgba(var(--mh-text-rgb), 0.10)',
+                background: 'rgba(var(--mh-text-rgb), 0.03)',
+                color: sweatV2 ? 'var(--mh-text, #fff)' : 'rgba(var(--mh-text-rgb), 0.35)',
                 fontSize: 9,
                 cursor: sweatV2 ? 'pointer' : 'not-allowed',
               }}
@@ -4262,10 +4310,10 @@ export const MetabolicHub: React.FC = () => {
             icon="🌡"
             title="Акклиматизация 10–14 дней"
             desc="объём +10–20%, Na −40% (Periard)"
-            accent="#06b6d4"
+            accent="var(--mh-cyan, #06b6d4)"
           />
         </div>
-        <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)', marginTop: 6 }}>
+        <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.45)', marginTop: 6 }}>
           Акклиматизация 10-14д: объём +10-20%, Na −40% (Periard) — тогл выше. 3 профиля — cool/warm/hot. Оценка ACSM
           ±30% по интенсивности/среде/весу.
         </div>
@@ -4274,7 +4322,7 @@ export const MetabolicHub: React.FC = () => {
       <div
         style={{
           ...CARD,
-          border: '1px solid rgba(255,255,255,0.07)',
+          border: '1px solid rgba(var(--mh-text-rgb), 0.07)',
           padding: 10,
           display: wizardStep === 3 ? 'block' : 'none',
         }}
@@ -4285,7 +4333,7 @@ export const MetabolicHub: React.FC = () => {
             fontWeight: 800,
             letterSpacing: 0.4,
             textTransform: 'uppercase',
-            color: 'rgba(255,255,255,0.55)',
+            color: 'rgba(var(--mh-text-rgb), 0.55)',
             marginBottom: 8,
           }}
         >
@@ -4359,13 +4407,17 @@ export const MetabolicHub: React.FC = () => {
               padding: 8,
               borderRadius: 8,
               background: mets.hasMetS
-                ? 'rgba(239,68,68,0.10)'
+                ? 'rgba(var(--mh-danger-rgb), 0.10)'
                 : metsChecked < 5
-                  ? 'rgba(255,255,255,0.03)'
-                  : 'rgba(34,197,94,0.08)',
-              border: `1px solid ${mets.hasMetS ? 'rgba(239,68,68,0.18)' : metsChecked < 5 ? 'rgba(255,255,255,0.06)' : 'rgba(34,197,94,0.18)'}`,
+                  ? 'rgba(var(--mh-text-rgb), 0.03)'
+                  : 'rgba(var(--mh-success-rgb), 0.08)',
+              border: `1px solid ${mets.hasMetS ? 'rgba(var(--mh-danger-rgb), 0.18)' : metsChecked < 5 ? 'rgba(var(--mh-text-rgb), 0.06)' : 'rgba(var(--mh-success-rgb), 0.18)'}`,
               fontSize: 9,
-              color: mets.hasMetS ? '#f87171' : metsChecked < 5 ? '#94a3b8' : '#22c55e',
+              color: mets.hasMetS
+                ? 'var(--mh-danger-bright, #f87171)'
+                : metsChecked < 5
+                  ? 'var(--mh-slate, #94a3b8)'
+                  : 'var(--mh-success, #22c55e)',
               textAlign: 'center',
             }}
           >
@@ -4377,10 +4429,10 @@ export const MetabolicHub: React.FC = () => {
             style={{
               padding: 8,
               borderRadius: 8,
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              background: 'rgba(var(--mh-text-rgb), 0.03)',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
               fontSize: 9,
-              color: '#fff',
+              color: 'var(--mh-text, #fff)',
               textAlign: 'center',
             }}
           >
@@ -4394,50 +4446,55 @@ export const MetabolicHub: React.FC = () => {
             style={{
               padding: 8,
               borderRadius: 8,
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              background: 'rgba(var(--mh-text-rgb), 0.03)',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
               textAlign: 'center',
               fontSize: 9,
-              color: '#fff',
+              color: 'var(--mh-text, #fff)',
             }}
           >
             TG/HDL
             <br />
-            <b style={{ color: tgHdl && tgHdl >= 3.5 ? '#ef4444' : '#22c55e' }}>{tgHdl ?? '—'}</b>
+            <b style={{ color: tgHdl && tgHdl >= 3.5 ? 'var(--mh-danger, #ef4444)' : 'var(--mh-success, #22c55e)' }}>
+              {tgHdl ?? '—'}
+            </b>
             {tgHdl && tgHdl >= 3.5 ? ' ⚠ IR' : ''}
           </div>
           <div
             style={{
               padding: 8,
               borderRadius: 8,
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              background: 'rgba(var(--mh-text-rgb), 0.03)',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
               textAlign: 'center',
               fontSize: 9,
-              color: '#fff',
+              color: 'var(--mh-text, #fff)',
             }}
           >
             LAP
             <br />
-            <b style={{ color: '#fff' }}>{lapV ?? '—'}</b>
+            <b style={{ color: 'var(--mh-text, #fff)' }}>{lapV ?? '—'}</b>
           </div>
           <div
             style={{
               padding: 8,
               borderRadius: 8,
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              background: 'rgba(var(--mh-text-rgb), 0.03)',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
               textAlign: 'center',
               fontSize: 9,
-              color: '#fff',
+              color: 'var(--mh-text, #fff)',
             }}
           >
             VAI / FMI
             <br />
-            <b style={{ color: vaiV && vaiV > 2 ? '#f59e0b' : '#fff' }}>{vaiV ?? '—'}</b> / {fmiV ?? '—'}
+            <b style={{ color: vaiV && vaiV > 2 ? 'var(--mh-warning, #f59e0b)' : 'var(--mh-text, #fff)' }}>
+              {vaiV ?? '—'}
+            </b>{' '}
+            / {fmiV ?? '—'}
           </div>
         </div>
-        <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)', marginTop: 6 }}>
+        <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.45)', marginTop: 6 }}>
           WHtR ≥0.5 риск, ABSI &gt;0.083 риск, TyG ≥8.8 IR, TG/HDL ≥3.5 IR (McLaughlin), LAP Kahn, VAI Amato &gt;2 риск,
           FMI Kelly, FIB-4 &lt;1.30 низкий &gt;2.67 высокий, QUICKI &lt;0.33 IR. ATP III ≥3/5 = MetS.
         </div>
@@ -4447,7 +4504,7 @@ export const MetabolicHub: React.FC = () => {
       <div style={{ display: wizardStep === 3 ? 'block' : 'none' }}>
         <MhSection
           icon="🦋"
-          accent="#8b5cf6"
+          accent="var(--mh-violet-strong, #8b5cf6)"
           title="Щитовидка и HOMA-IR"
           hint="FT4 (Kim 2014: +1 пмоль ≈ +2.2% BMR), глюкоза и инсулин для HOMA-IR (Wallace 2004). Без них поправок нет."
         >
@@ -4499,9 +4556,9 @@ export const MetabolicHub: React.FC = () => {
           <div
             style={{
               fontSize: 8,
-              color: 'rgba(255,255,255,0.45)',
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              color: 'rgba(var(--mh-text-rgb), 0.45)',
+              background: 'rgba(var(--mh-text-rgb), 0.03)',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
               borderRadius: 10,
               padding: '8px 10px',
               marginTop: 6,
@@ -4518,7 +4575,7 @@ export const MetabolicHub: React.FC = () => {
       <div style={{ display: wizardStep === 2 ? 'block' : 'none' }}>
         <MhSection
           icon="🛌"
-          accent="#f43f5e"
+          accent="var(--mh-rose, #f43f5e)"
           title="Восстановление"
           hint="Сон, стресс, кофеин и алкоголь: вход для Stress Load (эвристика E, не кортизол) и кривой кофеина."
         >
@@ -4558,12 +4615,17 @@ export const MetabolicHub: React.FC = () => {
                 justifyContent: 'center',
                 padding: '8px 10px',
                 borderRadius: 10,
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                background: 'rgba(var(--mh-text-rgb), 0.03)',
+                border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
               }}
             >
               <div
-                style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', textTransform: 'uppercase', letterSpacing: 0.3 }}
+                style={{
+                  fontSize: 9,
+                  color: 'rgba(var(--mh-text-rgb), 0.55)',
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.3,
+                }}
               >
                 ACWR live
               </div>
@@ -4573,17 +4635,17 @@ export const MetabolicHub: React.FC = () => {
                   fontWeight: 900,
                   color:
                     acwr == null
-                      ? '#fff'
+                      ? 'var(--mh-text, #fff)'
                       : cortisol.acwrZone === 'dangerous'
-                        ? '#ef4444'
+                        ? 'var(--mh-danger, #ef4444)'
                         : cortisol.acwrZone === 'caution'
-                          ? '#f59e0b'
-                          : '#22c55e',
+                          ? 'var(--mh-warning, #f59e0b)'
+                          : 'var(--mh-success, #22c55e)',
                 }}
               >
                 {acwr != null ? `${acwr.toFixed(2)} · ${cortisol.acwrZone}` : 'нет данных'}
               </div>
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>
+              <div style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.45)' }}>
                 {acwr != null ? 'из sRPE' : 'нужны ≥2 сессии в журнале sRPE'} ·{' '}
                 {cortisol.caffeineAdj ? `коф +${cortisol.caffeineAdj}` : ''}{' '}
                 {cortisol.alcoholAdj ? `алк +${cortisol.alcoholAdj}` : ''}
@@ -4593,9 +4655,9 @@ export const MetabolicHub: React.FC = () => {
           <div
             style={{
               fontSize: 8,
-              color: 'rgba(255,255,255,0.45)',
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              color: 'rgba(var(--mh-text-rgb), 0.45)',
+              background: 'rgba(var(--mh-text-rgb), 0.03)',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
               borderRadius: 10,
               padding: '8px 10px',
               marginTop: 6,
@@ -4624,9 +4686,9 @@ export const MetabolicHub: React.FC = () => {
       <div
         style={{
           ...CARD,
-          border: '1px solid rgba(6,182,214,0.12)',
+          border: '1px solid rgba(var(--mh-cyan-rgb), 0.12)',
           padding: 10,
-          background: 'rgba(6,182,214,0.04)',
+          background: 'rgba(var(--mh-cyan-rgb), 0.04)',
           display: wizardStep === 3 ? 'block' : 'none',
         }}
       >
@@ -4636,13 +4698,13 @@ export const MetabolicHub: React.FC = () => {
             fontWeight: 800,
             letterSpacing: 0.4,
             textTransform: 'uppercase',
-            color: '#06b6d4',
+            color: 'var(--mh-cyan, #06b6d4)',
             marginBottom: 8,
           }}
         >
           🔋 RED-S CAT2 PRO — ③ Лабы
         </div>
-        <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)', marginBottom: 6 }}>
+        <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.55)', marginBottom: 6 }}>
           Step1 — LEAF-Q (Ж) + LEAM-Q (М) + EDE-Q · Step2 — severity primary×2/secondary · Step3 — return-to-play (IOC
           CAT2 2023, скрининг — не диагноз)
         </div>
@@ -4662,7 +4724,7 @@ export const MetabolicHub: React.FC = () => {
                 key={i}
                 compact
                 checked={leafAnswers[i]}
-                accent="#06b6d4"
+                accent="var(--mh-cyan, #06b6d4)"
                 title={q}
                 onChange={(v) => {
                   const next = [...leafAnswers];
@@ -4676,9 +4738,14 @@ export const MetabolicHub: React.FC = () => {
               style={{
                 gridColumn: '1 / -1',
                 fontSize: 8,
-                color: leafCalc.risk === 'high' ? '#ef4444' : leafCalc.risk === 'moderate' ? '#f59e0b' : '#22c55e',
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(255,255,255,0.06)',
+                color:
+                  leafCalc.risk === 'high'
+                    ? 'var(--mh-danger, #ef4444)'
+                    : leafCalc.risk === 'moderate'
+                      ? 'var(--mh-warning, #f59e0b)'
+                      : 'var(--mh-success, #22c55e)',
+                background: 'rgba(var(--mh-text-rgb), 0.03)',
+                border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                 borderRadius: 8,
                 padding: '6px 8px',
                 textAlign: 'center',
@@ -4710,7 +4777,9 @@ export const MetabolicHub: React.FC = () => {
             onChange={setEdeScore}
           />
           <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
-            <div style={{ fontSize: 8, fontWeight: 800, color: 'rgba(255,255,255,0.55)', gridColumn: '1 / -1' }}>
+            <div
+              style={{ fontSize: 8, fontWeight: 800, color: 'rgba(var(--mh-text-rgb), 0.55)', gridColumn: '1 / -1' }}
+            >
               LEAM-Q lite (М, Lundy 2022):
             </div>
             {['Либидо ↓', 'Утр. эрекция нет', 'Усталость', 'Переломы', 'Вес ↓', 'Настроение ↓'].map((q, i) => (
@@ -4718,7 +4787,7 @@ export const MetabolicHub: React.FC = () => {
                 key={i}
                 compact
                 checked={leamAnswers[i]}
-                accent="#f97316"
+                accent="var(--mh-orange, #f97316)"
                 title={q}
                 onChange={(v) => {
                   const next = [...leamAnswers];
@@ -4731,7 +4800,12 @@ export const MetabolicHub: React.FC = () => {
               style={{
                 gridColumn: '1 / -1',
                 fontSize: 8,
-                color: leamCalc.risk === 'high' ? '#ef4444' : leamCalc.risk === 'moderate' ? '#f59e0b' : '#22c55e',
+                color:
+                  leamCalc.risk === 'high'
+                    ? 'var(--mh-danger, #ef4444)'
+                    : leamCalc.risk === 'moderate'
+                      ? 'var(--mh-warning, #f59e0b)'
+                      : 'var(--mh-success, #22c55e)',
                 textAlign: 'center',
               }}
             >
@@ -4739,21 +4813,45 @@ export const MetabolicHub: React.FC = () => {
             </div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <MhToggle checked={boneFlag} onChange={setBoneFlag} icon="🦴" title="Стресс-перелом" accent="#ef4444" />
-            <MhToggle checked={menstrualFlag} onChange={setMenstrualFlag} icon="🌸" title="Аменорея" accent="#f472b6" />
-            <MhToggle checked={lowT} onChange={setLowT} icon="📉" title="Тесто низкое (М)" accent="#f59e0b" />
-            <MhToggle checked={lowBMD} onChange={setLowBMD} icon="🦷" title="BMD T<−1" accent="#a78bfa" />
+            <MhToggle
+              checked={boneFlag}
+              onChange={setBoneFlag}
+              icon="🦴"
+              title="Стресс-перелом"
+              accent="var(--mh-danger, #ef4444)"
+            />
+            <MhToggle
+              checked={menstrualFlag}
+              onChange={setMenstrualFlag}
+              icon="🌸"
+              title="Аменорея"
+              accent="var(--mh-pink, #f472b6)"
+            />
+            <MhToggle
+              checked={lowT}
+              onChange={setLowT}
+              icon="📉"
+              title="Тесто низкое (М)"
+              accent="var(--mh-warning, #f59e0b)"
+            />
+            <MhToggle
+              checked={lowBMD}
+              onChange={setLowBMD}
+              icon="🦷"
+              title="BMD T<−1"
+              accent="var(--mh-violet, #a78bfa)"
+            />
             <MhToggle
               checked={t3Low}
               onChange={setT3Low}
               icon="🦋"
               title="T3 низкий"
               desc="secondary"
-              accent="#38bdf8"
+              accent="var(--mh-sky, #38bdf8)"
             />
           </div>
         </div>
-        <div style={{ marginTop: 6, fontSize: 8, color: 'rgba(255,255,255,0.45)' }}>
+        <div style={{ marginTop: 6, fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.45)' }}>
           EA {ea?.ea ?? '—'} · RMR ratio {measuredRMR && kbju.nat.bmr ? (measuredRMR / kbju.nat.bmr).toFixed(2) : '—'}{' '}
           (&lt;0.90 = primary-флаг) · скрининг, не диагноз.
         </div>
@@ -4762,8 +4860,8 @@ export const MetabolicHub: React.FC = () => {
             marginTop: 6,
             padding: '8px 10px',
             borderRadius: 8,
-            background: `${cat2.color}14`,
-            border: `1px solid ${cat2.color}33`,
+            background: `${mhAlpha(cat2.color, '14')}`,
+            border: `1px solid ${mhAlpha(cat2.color, '33')}`,
             fontSize: 9,
             color: cat2.color,
             lineHeight: 1.4,
@@ -4776,7 +4874,7 @@ export const MetabolicHub: React.FC = () => {
                 {cat2.flags.join(', ') || 'флагов нет'}
               </b>{' '}
               · {cat2.note}
-              <span style={{ display: 'block', fontSize: 8, color: 'rgba(255,255,255,0.55)', marginTop: 4 }}>
+              <span style={{ display: 'block', fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.55)', marginTop: 4 }}>
                 {cat2.returnToPlay} · LEAM{' '}
                 {leamAnswered > 0 ? `${leamCalc.score}/12 ${leamCalc.note}` : '— (не заполнялась)'} · EDE-Q{' '}
                 {edeScore ?? '—'} (≥4 primary, 2–4 secondary)
@@ -4795,10 +4893,10 @@ export const MetabolicHub: React.FC = () => {
               marginTop: 6,
               padding: '7px 10px',
               borderRadius: 8,
-              background: 'rgba(245,158,11,0.10)',
-              border: '1px solid rgba(245,158,11,0.18)',
+              background: 'rgba(var(--mh-warning-rgb), 0.10)',
+              border: '1px solid rgba(var(--mh-warning-rgb), 0.18)',
               fontSize: 9,
-              color: '#fbbf24',
+              color: 'var(--mh-warning-bright, #fbbf24)',
             }}
           >
             Refeed нужен: +{refeedNeed.carbBoostPct}% углей 1×/нед — лептин/T3 (Trexler). {refeedNeed.note}
@@ -4809,9 +4907,9 @@ export const MetabolicHub: React.FC = () => {
             style={{
               marginTop: 6,
               fontSize: 8,
-              color: 'rgba(255,255,255,0.45)',
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              color: 'rgba(var(--mh-text-rgb), 0.45)',
+              background: 'rgba(var(--mh-text-rgb), 0.03)',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
               borderRadius: 8,
               padding: '6px 8px',
             }}
@@ -4830,9 +4928,9 @@ export const MetabolicHub: React.FC = () => {
       <div
         style={{
           ...CARD,
-          border: '1px solid rgba(239,68,68,0.12)',
+          border: '1px solid rgba(var(--mh-danger-rgb), 0.12)',
           padding: 10,
-          background: 'rgba(239,68,68,0.04)',
+          background: 'rgba(var(--mh-danger-rgb), 0.04)',
           display: wizardStep === 3 ? 'block' : 'none',
         }}
       >
@@ -4845,12 +4943,12 @@ export const MetabolicHub: React.FC = () => {
                 fontWeight: 800,
                 letterSpacing: 0.4,
                 textTransform: 'uppercase',
-                color: '#f87171',
+                color: 'var(--mh-danger-bright, #f87171)',
               }}
             >
               Гематокрит — ③ Лабы
             </div>
-            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', lineHeight: 1.35 }}>
+            <div style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.55)', lineHeight: 1.35 }}>
               HCT — главный маркер на ААС. &gt;52% → донация. Подтянется из Профиля → Лабы.
             </div>
           </div>
@@ -4859,9 +4957,10 @@ export const MetabolicHub: React.FC = () => {
               fontSize: 8,
               padding: '3px 7px',
               borderRadius: 20,
-              background: hematology.zone === 'unknown' ? 'rgba(255,255,255,0.06)' : `${hematology.color}18`,
-              border: `1px solid ${hematology.color}33`,
-              color: hematology.zone === 'unknown' ? 'rgba(255,255,255,0.55)' : hematology.color,
+              background:
+                hematology.zone === 'unknown' ? 'rgba(var(--mh-text-rgb), 0.06)' : `${mhAlpha(hematology.color, '18')}`,
+              border: `1px solid ${mhAlpha(hematology.color, '33')}`,
+              color: hematology.zone === 'unknown' ? 'rgba(var(--mh-text-rgb), 0.55)' : hematology.color,
               fontWeight: 800,
             }}
           >
@@ -4958,9 +5057,11 @@ export const MetabolicHub: React.FC = () => {
                 style={{
                   flex: 1,
                   fontSize: 8,
-                  color: hematology.viscosityFlag ? '#ef4444' : 'rgba(255,255,255,0.45)',
-                  background: hematology.viscosityFlag ? 'rgba(239,68,68,0.10)' : 'rgba(255,255,255,0.03)',
-                  border: `1px solid ${hematology.viscosityFlag ? 'rgba(239,68,68,0.18)' : 'rgba(255,255,255,0.06)'}`,
+                  color: hematology.viscosityFlag ? 'var(--mh-danger, #ef4444)' : 'rgba(var(--mh-text-rgb), 0.45)',
+                  background: hematology.viscosityFlag
+                    ? 'rgba(var(--mh-danger-rgb), 0.10)'
+                    : 'rgba(var(--mh-text-rgb), 0.03)',
+                  border: `1px solid ${hematology.viscosityFlag ? 'rgba(var(--mh-danger-rgb), 0.18)' : 'rgba(var(--mh-text-rgb), 0.06)'}`,
                   borderRadius: 8,
                   padding: '5px 6px',
                   textAlign: 'center',
@@ -4972,9 +5073,9 @@ export const MetabolicHub: React.FC = () => {
                 style={{
                   flex: 1,
                   fontSize: 8,
-                  color: 'rgba(255,255,255,0.45)',
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  color: 'rgba(var(--mh-text-rgb), 0.45)',
+                  background: 'rgba(var(--mh-text-rgb), 0.03)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   borderRadius: 8,
                   padding: '5px 6px',
                   textAlign: 'center',
@@ -4993,9 +5094,9 @@ export const MetabolicHub: React.FC = () => {
               padding: '10px 12px',
               minHeight: 44,
               borderRadius: 10,
-              border: '1px solid rgba(255,255,255,0.08)',
-              background: 'rgba(255,255,255,0.03)',
-              color: 'rgba(255,255,255,0.65)',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.08)',
+              background: 'rgba(var(--mh-text-rgb), 0.03)',
+              color: 'rgba(var(--mh-text-rgb), 0.65)',
               fontSize: 10,
               fontWeight: 600,
               cursor: 'pointer',
@@ -5010,9 +5111,9 @@ export const MetabolicHub: React.FC = () => {
               padding: '10px 12px',
               minHeight: 44,
               borderRadius: 10,
-              border: '1px solid rgba(56,165,250,0.18)',
-              background: 'rgba(56,165,250,0.10)',
-              color: '#38bdf8',
+              border: '1px solid rgba(var(--mh-sky-alt-rgb), 0.18)',
+              background: 'rgba(var(--mh-sky-alt-rgb), 0.10)',
+              color: 'var(--mh-sky, #38bdf8)',
               fontSize: 10,
               fontWeight: 700,
               cursor: 'pointer',
@@ -5027,9 +5128,9 @@ export const MetabolicHub: React.FC = () => {
               padding: '10px 12px',
               minHeight: 44,
               borderRadius: 10,
-              border: '1px solid rgba(239,68,68,0.18)',
-              background: 'rgba(239,68,68,0.10)',
-              color: '#ef4444',
+              border: '1px solid rgba(var(--mh-danger-rgb), 0.18)',
+              background: 'rgba(var(--mh-danger-rgb), 0.10)',
+              color: 'var(--mh-danger, #ef4444)',
               fontSize: 10,
               fontWeight: 700,
               cursor: 'pointer',
@@ -5046,9 +5147,9 @@ export const MetabolicHub: React.FC = () => {
                 padding: '10px 12px',
                 minHeight: 44,
                 borderRadius: 10,
-                border: '1px solid rgba(255,255,255,0.08)',
-                background: 'rgba(255,255,255,0.03)',
-                color: 'rgba(255,255,255,0.6)',
+                border: '1px solid rgba(var(--mh-text-rgb), 0.08)',
+                background: 'rgba(var(--mh-text-rgb), 0.03)',
+                color: 'rgba(var(--mh-text-rgb), 0.6)',
                 fontSize: 10,
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -5066,9 +5167,9 @@ export const MetabolicHub: React.FC = () => {
                 padding: '10px 12px',
                 minHeight: 44,
                 borderRadius: 10,
-                border: '1px solid rgba(255,255,255,0.08)',
-                background: 'rgba(255,255,255,0.03)',
-                color: 'rgba(255,255,255,0.6)',
+                border: '1px solid rgba(var(--mh-text-rgb), 0.08)',
+                background: 'rgba(var(--mh-text-rgb), 0.03)',
+                color: 'rgba(var(--mh-text-rgb), 0.6)',
                 fontSize: 10,
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -5077,7 +5178,7 @@ export const MetabolicHub: React.FC = () => {
               ↺ Донация
             </button>
           )}
-          <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)', alignSelf: 'center' }}>
+          <span style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.45)', alignSelf: 'center' }}>
             ESC &gt;52% (м)/48% (ж), флеботомия &gt;54%. ↺ убирает последнюю запись журнала.
           </span>
         </div>
@@ -5092,18 +5193,20 @@ export const MetabolicHub: React.FC = () => {
                     borderRadius: 4,
                     opacity: p.est ? 0.45 : 1,
                     background: hctZoneColor(p.hct),
-                    border: p.est ? '1px dashed rgba(255,255,255,0.55)' : '1px solid rgba(255,255,255,0.08)',
+                    border: p.est
+                      ? '1px dashed rgba(var(--mh-text-rgb), 0.55)'
+                      : '1px solid rgba(var(--mh-text-rgb), 0.08)',
                     boxSizing: 'border-box',
                   }}
                   title={`${p.date} ${p.hct}%${p.est ? ' — прогноз, не измерение' : ''}`}
                 />
-                <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.35)' }}>
+                <span style={{ fontSize: 7, color: 'rgba(var(--mh-text-rgb), 0.35)' }}>
                   {p.est ? '~' : ''}
                   {p.date.slice(5)}
                 </span>
               </div>
             ))}
-            <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)', marginLeft: 4 }}>
+            <span style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.45)', marginLeft: 4 }}>
               {ruCount(hctStats.measured, RU_OBSERVATIONS)}
               {hctStats.forecast > 0 ? ` + ${ruCount(hctStats.forecast, RU_FORECASTS)}` : ''}
               {hctStats.delta != null ? ` · Δ ${hctStats.delta > 0 ? '+' : ''}${hctStats.delta}%` : ''}
@@ -5112,9 +5215,9 @@ export const MetabolicHub: React.FC = () => {
               <span
                 style={{
                   fontSize: 8,
-                  color: '#ef4444',
-                  background: 'rgba(239,68,68,0.08)',
-                  border: '1px solid rgba(239,68,68,0.12)',
+                  color: 'var(--mh-danger, #ef4444)',
+                  background: 'rgba(var(--mh-danger-rgb), 0.08)',
+                  border: '1px solid rgba(var(--mh-danger-rgb), 0.12)',
                   borderRadius: 6,
                   padding: '2px 6px',
                 }}
@@ -5129,9 +5232,9 @@ export const MetabolicHub: React.FC = () => {
             style={{
               marginTop: 6,
               fontSize: 9,
-              color: 'rgba(255,255,255,0.55)',
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.06)',
+              color: 'rgba(var(--mh-text-rgb), 0.55)',
+              background: 'rgba(var(--mh-text-rgb), 0.03)',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
               borderRadius: 8,
               padding: '7px 10px',
             }}
@@ -5145,7 +5248,7 @@ export const MetabolicHub: React.FC = () => {
       <div style={{ display: wizardStep === 4 ? 'block' : 'none' }}>
         <MhSection
           icon="🎯"
-          accent="#eab308"
+          accent="var(--mh-yellow, #eab308)"
           title="4. Цель и особые состояния"
           hint="Цель задаёт дефицит и срок. AT, RED-S и вода реагируют на недели в дефиците и беременность."
         >
@@ -5164,9 +5267,10 @@ export const MetabolicHub: React.FC = () => {
                   fontSize: 11,
                   fontWeight: 800,
                   padding: '6px 4px',
-                  border: goal === g ? '1px solid #eab308' : '1px solid rgba(255,255,255,0.08)',
-                  background: goal === g ? 'rgba(234,179,8,0.14)' : 'rgba(255,255,255,0.02)',
-                  color: goal === g ? '#eab308' : '#fff',
+                  border:
+                    goal === g ? '1px solid var(--mh-yellow, #eab308)' : '1px solid rgba(var(--mh-text-rgb), 0.08)',
+                  background: goal === g ? 'rgba(var(--mh-yellow-rgb), 0.14)' : 'rgba(var(--mh-text-rgb), 0.02)',
+                  color: goal === g ? 'var(--mh-yellow, #eab308)' : 'var(--mh-text, #fff)',
                 }}
               >
                 {GOAL_LABEL[g]}
@@ -5232,7 +5336,7 @@ export const MetabolicHub: React.FC = () => {
               icon="🩺"
               title="После бариатрии"
               desc="белок и усвоение — консервативнее"
-              accent="#f59e0b"
+              accent="var(--mh-warning, #f59e0b)"
             />
           </MhGrid>
           {deadline && (
@@ -5245,17 +5349,17 @@ export const MetabolicHub: React.FC = () => {
                 lineHeight: 1.45,
                 background:
                   deadline.verdict === 'on-track' || deadline.verdict === 'met'
-                    ? 'rgba(34,197,94,0.08)'
+                    ? 'rgba(var(--mh-success-rgb), 0.08)'
                     : deadline.verdict === 'too-fast'
-                      ? 'rgba(245,158,11,0.08)'
-                      : 'rgba(239,68,68,0.08)',
-                border: `1px solid ${deadline.verdict === 'on-track' || deadline.verdict === 'met' ? 'rgba(34,197,94,0.18)' : deadline.verdict === 'too-fast' ? 'rgba(245,158,11,0.18)' : 'rgba(239,68,68,0.18)'}`,
+                      ? 'rgba(var(--mh-warning-rgb), 0.08)'
+                      : 'rgba(var(--mh-danger-rgb), 0.08)',
+                border: `1px solid ${deadline.verdict === 'on-track' || deadline.verdict === 'met' ? 'rgba(var(--mh-success-rgb), 0.18)' : deadline.verdict === 'too-fast' ? 'rgba(var(--mh-warning-rgb), 0.18)' : 'rgba(var(--mh-danger-rgb), 0.18)'}`,
                 color:
                   deadline.verdict === 'on-track' || deadline.verdict === 'met'
-                    ? '#22c55e'
+                    ? 'var(--mh-success, #22c55e)'
                     : deadline.verdict === 'too-fast'
-                      ? '#f59e0b'
-                      : '#f87171',
+                      ? 'var(--mh-warning, #f59e0b)'
+                      : 'var(--mh-danger-bright, #f87171)',
               }}
             >
               🗓{' '}
@@ -5278,7 +5382,7 @@ export const MetabolicHub: React.FC = () => {
               )}
             </div>
           )}
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', marginTop: 6, lineHeight: 1.4 }}>
+          <div style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.5)', marginTop: 6, lineHeight: 1.4 }}>
             {at.note} · RMR pred {at.rmrPred} · Телосложение: {fat.current}% жира, FFMI{' '}
             {onAAS ? fat.ffmiNormAdj : fat.ffmiNorm}{' '}
             {goalV2
@@ -5286,8 +5390,8 @@ export const MetabolicHub: React.FC = () => {
               : '· целевой вес не задан'}
           </div>
           {sex === 'female' && (
-            <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.07)' }}>
-              <div style={{ fontSize: 9, fontWeight: 800, color: '#f472b6', marginBottom: 6 }}>
+            <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(var(--mh-text-rgb), 0.07)' }}>
+              <div style={{ fontSize: 9, fontWeight: 800, color: 'var(--mh-pink, #f472b6)', marginBottom: 6 }}>
                 🤰 Беременность и лактация (IOM 2005)
               </div>
               <MhGrid>
@@ -5313,7 +5417,7 @@ export const MetabolicHub: React.FC = () => {
                   onChange={(v) => setLactating(v as any)}
                 />
               </MhGrid>
-              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)', marginTop: 4 }}>
+              <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.45)', marginTop: 4 }}>
                 {pregAdd
                   ? `Надбавка к калориям +${pregAdd}ккал/сут (IOM 2005) — уже учтена в КБЖУ; вода беременной/кормящей корректируется на вкладке «Вода».`
                   : 'Без беременности/лактации надбавок нет.'}
@@ -5330,9 +5434,9 @@ export const MetabolicHub: React.FC = () => {
                 minHeight: 44,
                 padding: '10px 12px',
                 borderRadius: 10,
-                border: '1px solid rgba(239,68,68,0.22)',
-                background: 'rgba(239,68,68,0.08)',
-                color: '#f87171',
+                border: '1px solid rgba(var(--mh-danger-rgb), 0.22)',
+                background: 'rgba(var(--mh-danger-rgb), 0.08)',
+                color: 'var(--mh-danger-bright, #f87171)',
                 fontSize: 10,
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -5349,9 +5453,9 @@ export const MetabolicHub: React.FC = () => {
                 minHeight: 44,
                 padding: '10px 12px',
                 borderRadius: 10,
-                border: '1px solid rgba(96,165,250,0.22)',
-                background: 'rgba(96,165,250,0.10)',
-                color: '#60a5fa',
+                border: '1px solid rgba(var(--mh-info-rgb), 0.22)',
+                background: 'rgba(var(--mh-info-rgb), 0.10)',
+                color: 'var(--mh-info, #60a5fa)',
                 fontSize: 10,
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -5367,7 +5471,7 @@ export const MetabolicHub: React.FC = () => {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 6, marginBottom: 10 }}>
         <MhTile
           label="Шаги"
-          accent="#22c55e"
+          accent="var(--mh-success, #22c55e)"
           value={
             <>
               {onAAS ? stepsCalc.stepsAAS : stepsCalc.stepsNat} <span style={{ fontSize: 10 }}>шагов</span>
@@ -5383,7 +5487,7 @@ export const MetabolicHub: React.FC = () => {
         />
         <MhTile
           label="Stress Load ⚠️ E"
-          accent="#f43f5e"
+          accent="var(--mh-rose, #f43f5e)"
           value={
             <>
               {onAAS ? cortisol.aas : cortisol.nat}{' '}
@@ -5396,7 +5500,7 @@ export const MetabolicHub: React.FC = () => {
         />
         <MhTile
           label="Алко · TEF"
-          accent="#f97316"
+          accent="var(--mh-orange, #f97316)"
           value={
             alcoholG == null ? (
               '—'
@@ -5422,7 +5526,7 @@ export const MetabolicHub: React.FC = () => {
         />
         <MhTile
           label="Белок · DIAAS"
-          accent="#84cc16"
+          accent="var(--mh-lime, #84cc16)"
           value={
             <>
               {proteinPro.perMeal} <span style={{ fontSize: 10 }}>г/приём · {proteinPro.leucinePerMeal}г leuc</span>
@@ -5438,7 +5542,7 @@ export const MetabolicHub: React.FC = () => {
         />
         <MhTile
           label="Цель · Hall"
-          accent="#eab308"
+          accent="var(--mh-yellow, #eab308)"
           value={
             <>
               {goalV2 ? `${goalV2.days} д` : '—'}{' '}
@@ -5451,7 +5555,7 @@ export const MetabolicHub: React.FC = () => {
         />
         <MhTile
           label="MetS · ATP III"
-          accent="#f43f5e"
+          accent="var(--mh-rose, #f43f5e)"
           value={
             <>
               {!mets.hasMetS && metsChecked < 5 ? '—' : mets.score} <span style={{ fontSize: 10 }}>/5</span>
@@ -5479,11 +5583,11 @@ export const MetabolicHub: React.FC = () => {
             padding: '10px 12px',
             background:
               Math.abs(diaryAvgKcal - stepsCalc.tdeeNat) < 150
-                ? 'rgba(34,197,94,0.08)'
+                ? 'rgba(var(--mh-success-rgb), 0.08)'
                 : diaryAvgKcal < stepsCalc.tdeeNat
-                  ? 'rgba(245,158,11,0.08)'
-                  : 'rgba(239,68,68,0.06)',
-            border: `1px solid ${Math.abs(diaryAvgKcal - stepsCalc.tdeeNat) < 150 ? 'rgba(34,197,94,0.18)' : diaryAvgKcal < stepsCalc.tdeeNat ? 'rgba(245,158,11,0.18)' : 'rgba(239,68,68,0.12)'}`,
+                  ? 'rgba(var(--mh-warning-rgb), 0.08)'
+                  : 'rgba(var(--mh-danger-rgb), 0.06)',
+            border: `1px solid ${Math.abs(diaryAvgKcal - stepsCalc.tdeeNat) < 150 ? 'rgba(var(--mh-success-rgb), 0.18)' : diaryAvgKcal < stepsCalc.tdeeNat ? 'rgba(var(--mh-warning-rgb), 0.18)' : 'rgba(var(--mh-danger-rgb), 0.12)'}`,
             display: 'flex',
             alignItems: 'center',
             gap: 10,
@@ -5491,12 +5595,12 @@ export const MetabolicHub: React.FC = () => {
         >
           <span style={{ fontSize: 18 }}>📓</span>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--mh-text, #fff)' }}>
               Дневник 7д: {diaryAvgKcal}ккал/сут · {diaryDays}д · факт vs TDEE {stepsCalc.tdeeNat} →{' '}
               {diaryAvgKcal - stepsCalc.tdeeNat > 0 ? '+' : ''}
               {diaryAvgKcal - stepsCalc.tdeeNat}ккал/сут
             </div>
-            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)' }}>
+            <div style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.55)' }}>
               {diaryAvgKcal < stepsCalc.tdeeNat - 150
                 ? 'Дефицит — тренд должен −0.3…−0.6кг/нед'
                 : diaryAvgKcal > stepsCalc.tdeeNat + 150
@@ -5510,9 +5614,9 @@ export const MetabolicHub: React.FC = () => {
               fontSize: 9,
               padding: '4px 8px',
               borderRadius: 20,
-              background: 'rgba(255,255,255,0.06)',
-              border: '1px solid rgba(255,255,255,0.08)',
-              color: '#fff',
+              background: 'rgba(var(--mh-text-rgb), 0.06)',
+              border: '1px solid rgba(var(--mh-text-rgb), 0.08)',
+              color: 'var(--mh-text, #fff)',
               fontWeight: 700,
             }}
           >
@@ -5525,10 +5629,10 @@ export const MetabolicHub: React.FC = () => {
           style={{
             ...CARD,
             padding: '8px 12px',
-            background: 'rgba(255,255,255,0.03)',
-            border: '1px solid rgba(255,255,255,0.06)',
+            background: 'rgba(var(--mh-text-rgb), 0.03)',
+            border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
             fontSize: 10,
-            color: 'rgba(255,255,255,0.55)',
+            color: 'rgba(var(--mh-text-rgb), 0.55)',
             textAlign: 'center',
           }}
         >
@@ -5539,7 +5643,7 @@ export const MetabolicHub: React.FC = () => {
       {/* Сценарии — сохранить конфигурацию и сравнить две */}
       <MhSection
         icon="🗂"
-        accent="#8b5cf6"
+        accent="var(--mh-violet-strong, #8b5cf6)"
         title="Сценарии"
         hint="Сохрани текущий набор входов и отметь два сценария для сравнения — разница подписывается человеческими полями."
       >
@@ -5553,9 +5657,9 @@ export const MetabolicHub: React.FC = () => {
               minHeight: 44,
               padding: '10px 12px',
               borderRadius: 10,
-              border: '1px solid rgba(139,92,246,0.22)',
-              background: 'rgba(139,92,246,0.10)',
-              color: '#a78bfa',
+              border: '1px solid rgba(var(--mh-violet-strong-rgb), 0.22)',
+              background: 'rgba(var(--mh-violet-strong-rgb), 0.10)',
+              color: 'var(--mh-violet, #a78bfa)',
               fontSize: 10,
               fontWeight: 800,
               cursor: 'pointer',
@@ -5572,9 +5676,9 @@ export const MetabolicHub: React.FC = () => {
                 minHeight: 44,
                 padding: '10px 12px',
                 borderRadius: 10,
-                border: '1px solid rgba(255,255,255,0.08)',
-                background: 'rgba(255,255,255,0.03)',
-                color: 'rgba(255,255,255,0.7)',
+                border: '1px solid rgba(var(--mh-text-rgb), 0.08)',
+                background: 'rgba(var(--mh-text-rgb), 0.03)',
+                color: 'rgba(var(--mh-text-rgb), 0.7)',
                 fontSize: 10,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -5585,7 +5689,7 @@ export const MetabolicHub: React.FC = () => {
           )}
         </div>
         {scenarios.length === 0 ? (
-          <div style={{ marginTop: 8, fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>
+          <div style={{ marginTop: 8, fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.5)' }}>
             Сценариев пока нет. Сохрани «сейчас» и поменяй вес/цель/дефицит — получишь сравнение двух конфигураций.
           </div>
         ) : (
@@ -5624,8 +5728,10 @@ export const MetabolicHub: React.FC = () => {
                         height: 30,
                         borderRadius: '50%',
                         display: 'block',
-                        border: sel ? '2px solid #a78bfa' : '1px solid rgba(255,255,255,0.25)',
-                        background: sel ? 'rgba(167,139,250,0.35)' : 'transparent',
+                        border: sel
+                          ? '2px solid var(--mh-violet, #a78bfa)'
+                          : '1px solid rgba(var(--mh-text-rgb), 0.25)',
+                        background: sel ? 'rgba(var(--mh-violet-rgb), 0.35)' : 'transparent',
                       }}
                     />
                   </button>
@@ -5638,9 +5744,9 @@ export const MetabolicHub: React.FC = () => {
                       textAlign: 'left',
                       padding: '8px 10px',
                       borderRadius: 10,
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      background: 'rgba(255,255,255,0.03)',
-                      color: '#fff',
+                      border: '1px solid rgba(var(--mh-text-rgb), 0.08)',
+                      background: 'rgba(var(--mh-text-rgb), 0.03)',
+                      color: 'var(--mh-text, #fff)',
                       fontSize: 9,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -5660,9 +5766,9 @@ export const MetabolicHub: React.FC = () => {
                       minWidth: 44,
                       padding: '8px 10px',
                       borderRadius: 10,
-                      border: '1px solid rgba(167,139,250,0.20)',
-                      background: 'rgba(167,139,250,0.08)',
-                      color: '#a78bfa',
+                      border: '1px solid rgba(var(--mh-violet-rgb), 0.20)',
+                      background: 'rgba(var(--mh-violet-rgb), 0.08)',
+                      color: 'var(--mh-violet, #a78bfa)',
                       fontSize: 10,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -5683,9 +5789,9 @@ export const MetabolicHub: React.FC = () => {
                       minWidth: 44,
                       padding: '8px 10px',
                       borderRadius: 10,
-                      border: '1px solid rgba(239,68,68,0.18)',
-                      background: 'rgba(239,68,68,0.08)',
-                      color: '#f87171',
+                      border: '1px solid rgba(var(--mh-danger-rgb), 0.18)',
+                      background: 'rgba(var(--mh-danger-rgb), 0.08)',
+                      color: 'var(--mh-danger-bright, #f87171)',
                       fontSize: 10,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -5704,11 +5810,11 @@ export const MetabolicHub: React.FC = () => {
                   marginTop: 4,
                   padding: '8px 10px',
                   borderRadius: 10,
-                  background: 'rgba(139,92,246,0.06)',
-                  border: '1px solid rgba(139,92,246,0.16)',
+                  background: 'rgba(var(--mh-violet-strong-rgb), 0.06)',
+                  border: '1px solid rgba(var(--mh-violet-strong-rgb), 0.16)',
                 }}
               >
-                <div style={{ fontSize: 9, fontWeight: 800, color: '#a78bfa', marginBottom: 4 }}>
+                <div style={{ fontSize: 9, fontWeight: 800, color: 'var(--mh-violet, #a78bfa)', marginBottom: 4 }}>
                   Δ между сценариями ({scenarioDiff.length} {scenarioDiff.length === 1 ? 'поле' : 'полей'})
                 </div>
                 {scenarioDiff.slice(0, 24).map((d) => (
@@ -5719,11 +5825,11 @@ export const MetabolicHub: React.FC = () => {
                       justifyContent: 'space-between',
                       gap: 8,
                       fontSize: 9,
-                      color: '#fff',
+                      color: 'var(--mh-text, #fff)',
                       lineHeight: 1.5,
                     }}
                   >
-                    <span style={{ color: 'rgba(255,255,255,0.62)' }}>{SNAP_LABEL[d.key] ?? d.key}</span>
+                    <span style={{ color: 'rgba(var(--mh-text-rgb), 0.62)' }}>{SNAP_LABEL[d.key] ?? d.key}</span>
                     <span>
                       {snapValue(d.key, d.a)} → <b>{snapValue(d.key, d.b)}</b>
                       {d.delta != null ? ` (${d.delta > 0 ? '+' : ''}${d.delta})` : ''}
@@ -5731,7 +5837,7 @@ export const MetabolicHub: React.FC = () => {
                   </div>
                 ))}
                 {scenarioDiff.length > 24 && (
-                  <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', marginTop: 3 }}>
+                  <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.5)', marginTop: 3 }}>
                     Показаны первые 24 из {scenarioDiff.length} — остальные {scenarioDiff.length - 24} не выведены
                     (счётчик выше полный).
                   </div>
@@ -5739,7 +5845,7 @@ export const MetabolicHub: React.FC = () => {
               </div>
             )}
             {compareIds.length === 1 && (
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>
+              <div style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.5)' }}>
                 Отметь второй сценарий — покажу разницу по полям.
               </div>
             )}
@@ -5765,9 +5871,9 @@ export const MetabolicHub: React.FC = () => {
           zIndex: 6,
           margin: '0 -8px 10px',
           padding: '8px',
-          background: 'rgba(10,10,12,0.92)',
+          background: 'rgba(var(--mh-sticky-rgb), 0.92)',
           backdropFilter: 'blur(10px)',
-          borderBottom: '1px solid rgba(255,255,255,0.06)',
+          borderBottom: '1px solid rgba(var(--mh-text-rgb), 0.06)',
         }}
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 6, marginBottom: 6 }}>
@@ -5791,9 +5897,9 @@ export const MetabolicHub: React.FC = () => {
                 justifyContent: 'center',
                 gap: 2,
                 padding: '5px 2px',
-                border: group === g.id ? `1px solid ${g.accent}` : '1px solid rgba(255,255,255,0.08)',
-                background: group === g.id ? `${g.accent}1c` : 'rgba(255,255,255,0.02)',
-                color: group === g.id ? g.accent : '#fff',
+                border: group === g.id ? `1px solid ${g.accent}` : '1px solid rgba(var(--mh-text-rgb), 0.08)',
+                background: group === g.id ? `${mhAlpha(g.accent, '1c')}` : 'rgba(var(--mh-text-rgb), 0.02)',
+                color: group === g.id ? g.accent : 'var(--mh-text, #fff)',
                 fontSize: 9,
                 fontWeight: 800,
               }}
@@ -5828,9 +5934,9 @@ export const MetabolicHub: React.FC = () => {
                   fontWeight: 800,
                   whiteSpace: 'nowrap',
                   minHeight: 44,
-                  border: mode === m ? `1px solid ${accent}` : '1px solid rgba(255,255,255,0.08)',
-                  background: mode === m ? `${accent}18` : 'rgba(255,255,255,0.04)',
-                  color: mode === m ? accent : '#fff',
+                  border: mode === m ? `1px solid ${accent}` : '1px solid rgba(var(--mh-text-rgb), 0.08)',
+                  background: mode === m ? `${mhAlpha(accent, '18')}` : 'rgba(var(--mh-text-rgb), 0.04)',
+                  color: mode === m ? accent : 'var(--mh-text, #fff)',
                   transition: 'all 0.16s',
                 }}
               >
@@ -5842,11 +5948,11 @@ export const MetabolicHub: React.FC = () => {
         ))}
       </div>
 
-      <div style={{ ...CARD, padding: 0, overflow: 'hidden', background: 'rgba(24,24,27,0.30)' }}>
+      <div style={{ ...CARD, padding: 0, overflow: 'hidden', background: 'rgba(var(--mh-card-rgb), 0.30)' }}>
         <div
           style={{
             padding: '8px 10px',
-            borderBottom: '1px solid rgba(255,255,255,0.06)',
+            borderBottom: '1px solid rgba(var(--mh-text-rgb), 0.06)',
             display: 'flex',
             alignItems: 'center',
             gap: 8,
@@ -5860,8 +5966,8 @@ export const MetabolicHub: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: `${active.accent}18`,
-              border: `1px solid ${active.accent}33`,
+              background: `${mhAlpha(active.accent, '18')}`,
+              border: `1px solid ${mhAlpha(active.accent, '33')}`,
               fontSize: 14,
             }}
           >
@@ -5871,7 +5977,7 @@ export const MetabolicHub: React.FC = () => {
             <div style={{ fontSize: 12, fontWeight: 900, color: active.accent }}>
               {active.label} · {active.desc}
             </div>
-            <div style={{ fontSize: 10, color: '#fff' }}>{active.hint}</div>
+            <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)' }}>{active.hint}</div>
           </div>
         </div>
         <div id="mh-mode-body" style={{ padding: 12 }}>
@@ -5882,16 +5988,16 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(56,165,250,0.08)',
-                    border: '1px solid rgba(56,165,250,0.18)',
+                    background: 'rgba(var(--mh-sky-alt-rgb), 0.08)',
+                    border: '1px solid rgba(var(--mh-sky-alt-rgb), 0.18)',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: '#fff' }}>Без ААС</div>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: '#38bdf8' }}>
-                    {water.nat} <span style={{ fontSize: 10, color: '#fff' }}>мл</span>
+                  <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)' }}>Без ААС</div>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--mh-sky, #38bdf8)' }}>
+                    {water.nat} <span style={{ fontSize: 10, color: 'var(--mh-text, #fff)' }}>мл</span>
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>
                     {water.perHour}мл/ч · база {water.breakdown.base}+пот {water.breakdown.training}
                     {water.breakdown.climate
                       ? ` ${water.breakdown.climate > 0 ? '+' : ''}${water.breakdown.climate}`
@@ -5902,16 +6008,28 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: onAAS ? 'rgba(239,68,68,0.08)' : 'rgba(255,255,255,0.03)',
-                    border: onAAS ? '1px solid rgba(239,68,68,0.18)' : '1px solid rgba(255,255,255,0.06)',
+                    background: onAAS ? 'rgba(var(--mh-danger-rgb), 0.08)' : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: onAAS
+                      ? '1px solid rgba(var(--mh-danger-rgb), 0.18)'
+                      : '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: onAAS ? '#f87171' : '#fff' }}>С ААС</div>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: onAAS ? '#f87171' : '#fff' }}>
-                    {water.aas} <span style={{ fontSize: 10, color: '#fff' }}>мл</span>
+                  <div
+                    style={{ fontSize: 10, color: onAAS ? 'var(--mh-danger-bright, #f87171)' : 'var(--mh-text, #fff)' }}
+                  >
+                    С ААС
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>
+                  <div
+                    style={{
+                      fontSize: 20,
+                      fontWeight: 900,
+                      color: onAAS ? 'var(--mh-danger-bright, #f87171)' : 'var(--mh-text, #fff)',
+                    }}
+                  >
+                    {water.aas} <span style={{ fontSize: 10, color: 'var(--mh-text, #fff)' }}>мл</span>
+                  </div>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>
                     {water.perHourAAS}мл/ч · Δ +{water.delta} ({Math.round((water.aas / water.nat - 1) * 100)}%)
                   </div>
                 </div>
@@ -5920,20 +6038,20 @@ export const MetabolicHub: React.FC = () => {
                 <MhBar
                   v={water.breakdown.base}
                   max={water.nat}
-                  color="#38bdf8"
+                  color="var(--mh-sky, #38bdf8)"
                   label={`база ${water.breakdown.base}`}
                 />
                 <MhBar
                   v={water.breakdown.training}
                   max={water.nat}
-                  color="#f59e0b"
+                  color="var(--mh-warning, #f59e0b)"
                   label={`пот ${water.breakdown.training}`}
                 />
                 {water.breakdown.climate !== 0 && (
                   <MhBar
                     v={Math.abs(water.breakdown.climate)}
                     max={water.nat}
-                    color="#22c55e"
+                    color="var(--mh-success, #22c55e)"
                     label={`${water.breakdown.climate > 0 ? '+' : ''}${water.breakdown.climate} климат`}
                   />
                 )}
@@ -5941,7 +6059,7 @@ export const MetabolicHub: React.FC = () => {
                   <MhBar
                     v={water.breakdown.pregnancy}
                     max={water.nat}
-                    color="#f9a8d4"
+                    color="var(--mh-pink-light, #f9a8d4)"
                     label={`+${water.breakdown.pregnancy} 🤰 IOM`}
                   />
                 )}
@@ -5950,9 +6068,9 @@ export const MetabolicHub: React.FC = () => {
                 style={{
                   marginTop: 8,
                   fontSize: 10,
-                  color: '#fff',
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  color: 'var(--mh-text, #fff)',
+                  background: 'rgba(var(--mh-text-rgb), 0.04)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   borderRadius: 8,
                   padding: '8px 10px',
                   lineHeight: 1.45,
@@ -5965,9 +6083,9 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     marginTop: 6,
                     fontSize: 9,
-                    color: '#38bdf8',
-                    background: 'rgba(56,165,250,0.08)',
-                    border: '1px solid rgba(56,165,250,0.18)',
+                    color: 'var(--mh-sky, #38bdf8)',
+                    background: 'rgba(var(--mh-sky-alt-rgb), 0.08)',
+                    border: '1px solid rgba(var(--mh-sky-alt-rgb), 0.18)',
                     borderRadius: 8,
                     padding: '7px 10px',
                   }}
@@ -5985,16 +6103,16 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(34,197,94,0.08)',
-                    border: '1px solid rgba(34,197,94,0.18)',
+                    background: 'rgba(var(--mh-success-rgb), 0.08)',
+                    border: '1px solid rgba(var(--mh-success-rgb), 0.18)',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: '#fff' }}>Без ААС</div>
-                  <div style={{ fontSize: 18, fontWeight: 900, color: '#22c55e' }}>
+                  <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)' }}>Без ААС</div>
+                  <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--mh-success, #22c55e)' }}>
                     {stepsCalc.stepsNat.toLocaleString()} <span style={{ fontSize: 10 }}>шагов</span>
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>
                     TDEE {stepsCalc.tdeeNat} → цель {stepsCalc.targetNat}ккал
                   </div>
                 </div>
@@ -6002,16 +6120,28 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: onAAS ? 'rgba(239,68,68,0.08)' : 'rgba(255,255,255,0.03)',
-                    border: onAAS ? '1px solid rgba(239,68,68,0.18)' : '1px solid rgba(255,255,255,0.06)',
+                    background: onAAS ? 'rgba(var(--mh-danger-rgb), 0.08)' : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: onAAS
+                      ? '1px solid rgba(var(--mh-danger-rgb), 0.18)'
+                      : '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: onAAS ? '#f87171' : '#fff' }}>С ААС</div>
-                  <div style={{ fontSize: 18, fontWeight: 900, color: onAAS ? '#f87171' : '#fff' }}>
+                  <div
+                    style={{ fontSize: 10, color: onAAS ? 'var(--mh-danger-bright, #f87171)' : 'var(--mh-text, #fff)' }}
+                  >
+                    С ААС
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 18,
+                      fontWeight: 900,
+                      color: onAAS ? 'var(--mh-danger-bright, #f87171)' : 'var(--mh-text, #fff)',
+                    }}
+                  >
                     {stepsCalc.stepsAAS.toLocaleString()} <span style={{ fontSize: 10 }}>шагов</span>
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>
                     TDEE {stepsCalc.tdeeAAS} → {stepsCalc.targetAAS}ккал · Δ {stepsCalc.delta}
                   </div>
                 </div>
@@ -6022,25 +6152,25 @@ export const MetabolicHub: React.FC = () => {
                     flex: 1,
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
-                  PAL <b style={{ color: '#22c55e' }}>{stepsCalc.pal}</b>
+                  PAL <b style={{ color: 'var(--mh-success, #22c55e)' }}>{stepsCalc.pal}</b>
                 </div>
                 <div
                   style={{
                     flex: 1,
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   сидяч <b>{stepsCalc.sedentKcal}ккал</b>
@@ -6050,11 +6180,11 @@ export const MetabolicHub: React.FC = () => {
                     flex: 1,
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   {stepsCalc.kcalPerStep}ккал/шаг
@@ -6065,15 +6195,15 @@ export const MetabolicHub: React.FC = () => {
                   marginTop: 8,
                   padding: '8px 10px',
                   borderRadius: 10,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  background: 'rgba(var(--mh-text-rgb), 0.03)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                 }}
               >
                 <div
                   style={{
                     fontSize: 9,
                     fontWeight: 800,
-                    color: 'rgba(255,255,255,0.6)',
+                    color: 'rgba(var(--mh-text-rgb), 0.6)',
                     textTransform: 'uppercase',
                     letterSpacing: 0.3,
                     marginBottom: 6,
@@ -6082,17 +6212,32 @@ export const MetabolicHub: React.FC = () => {
                   Waterfall TDEE · BMR + NEAT + EAT + TEF 10%
                 </div>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'end' }}>
-                  <MhBar v={stepsCalc.bmr} max={stepsCalc.tdeeNat} color="#60a5fa" label={`BMR ${stepsCalc.bmr}`} />
-                  <MhBar v={stepsCalc.neat} max={stepsCalc.tdeeNat} color="#22c55e" label={`NEAT ${stepsCalc.neat}`} />
-                  <MhBar v={stepsCalc.eat} max={stepsCalc.tdeeNat} color="#f59e0b" label={`EAT ${stepsCalc.eat}`} />
+                  <MhBar
+                    v={stepsCalc.bmr}
+                    max={stepsCalc.tdeeNat}
+                    color="var(--mh-info, #60a5fa)"
+                    label={`BMR ${stepsCalc.bmr}`}
+                  />
+                  <MhBar
+                    v={stepsCalc.neat}
+                    max={stepsCalc.tdeeNat}
+                    color="var(--mh-success, #22c55e)"
+                    label={`NEAT ${stepsCalc.neat}`}
+                  />
+                  <MhBar
+                    v={stepsCalc.eat}
+                    max={stepsCalc.tdeeNat}
+                    color="var(--mh-warning, #f59e0b)"
+                    label={`EAT ${stepsCalc.eat}`}
+                  />
                   <MhBar
                     v={stepsCalc.tefNat}
                     max={stepsCalc.tdeeNat}
-                    color="#a78bfa"
+                    color="var(--mh-violet, #a78bfa)"
                     label={`TEF ${stepsCalc.tefNat}`}
                   />
                 </div>
-                <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)', marginTop: 4, lineHeight: 1.3 }}>
+                <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.45)', marginTop: 4, lineHeight: 1.3 }}>
                   TDEE {stepsCalc.tdeeNat} ≈ BMR {stepsCalc.bmr} + NEAT {stepsCalc.neat} + EAT {stepsCalc.eat} ={' '}
                   {stepsCalc.bmr + stepsCalc.neat + stepsCalc.eat} (Δ
                   {stepsCalc.bmr + stepsCalc.neat + stepsCalc.eat - stepsCalc.tdeeNat} — округление NEAT) · EAT =
@@ -6105,15 +6250,16 @@ export const MetabolicHub: React.FC = () => {
                     marginTop: 8,
                     padding: '8px 10px',
                     borderRadius: 8,
-                    background: 'rgba(34,197,94,0.08)',
-                    border: '1px solid rgba(34,197,94,0.18)',
+                    background: 'rgba(var(--mh-success-rgb), 0.08)',
+                    border: '1px solid rgba(var(--mh-success-rgb), 0.18)',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                     lineHeight: 1.4,
                   }}
                 >
-                  <b style={{ color: '#22c55e' }}>Адаптив v3 EMA-28д:</b> {adaptiveV3.tdee} [{adaptiveV3.low}–
-                  {adaptiveV3.high}] R²{adaptiveV3.r2} {adaptiveV3.confidence} · {adaptiveV3.adherence.note}
+                  <b style={{ color: 'var(--mh-success, #22c55e)' }}>Адаптив v3 EMA-28д:</b> {adaptiveV3.tdee} [
+                  {adaptiveV3.low}–{adaptiveV3.high}] R²{adaptiveV3.r2} {adaptiveV3.confidence} ·{' '}
+                  {adaptiveV3.adherence.note}
                 </div>
               ) : weightHistory.length >= 1 && weightHistory.length < 7 ? (
                 <div
@@ -6121,10 +6267,10 @@ export const MetabolicHub: React.FC = () => {
                     marginTop: 8,
                     padding: '7px 10px',
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     fontSize: 9,
-                    color: 'rgba(255,255,255,0.55)',
+                    color: 'rgba(var(--mh-text-rgb), 0.55)',
                   }}
                 >
                   Адаптив v3: нужно ≥7 взвешиваний + логи (сейчас {weightHistory.length}/{diaryDays}) — данные из
@@ -6135,9 +6281,9 @@ export const MetabolicHub: React.FC = () => {
                 style={{
                   marginTop: 8,
                   fontSize: 10,
-                  color: '#fff',
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  color: 'var(--mh-text, #fff)',
+                  background: 'rgba(var(--mh-text-rgb), 0.04)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   borderRadius: 8,
                   padding: '8px 10px',
                 }}
@@ -6153,16 +6299,18 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(245,158,11,0.08)',
-                    border: '1px solid rgba(245,158,11,0.18)',
+                    background: 'rgba(var(--mh-warning-rgb), 0.08)',
+                    border: '1px solid rgba(var(--mh-warning-rgb), 0.18)',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: '#fff' }}>
+                  <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)' }}>
                     Без ААС — {kbju.nat.protPerKg}г/кг · PAL {kbju.nat.pal}
                   </div>
-                  <div style={{ fontSize: 16, fontWeight: 900, color: '#f59e0b' }}>{kbju.nat.kcal} ккал</div>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                  <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--mh-warning, #f59e0b)' }}>
+                    {kbju.nat.kcal} ккал
+                  </div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--mh-text, #fff)' }}>
                     Б{kbju.nat.p} Ж{kbju.nat.f} У{kbju.nat.c}
                   </div>
                   <div
@@ -6170,7 +6318,7 @@ export const MetabolicHub: React.FC = () => {
                       marginTop: 6,
                       height: 6,
                       borderRadius: 20,
-                      background: 'rgba(255,255,255,0.06)',
+                      background: 'rgba(var(--mh-text-rgb), 0.06)',
                       display: 'flex',
                       overflow: 'hidden',
                     }}
@@ -6178,18 +6326,18 @@ export const MetabolicHub: React.FC = () => {
                     <div
                       style={{
                         width: `${Math.round(((kbju.nat.p * 4) / kbju.nat.kcal) * 100)}%`,
-                        background: '#60a5fa',
+                        background: 'var(--mh-info, #60a5fa)',
                       }}
                     />
                     <div
                       style={{
                         width: `${Math.round(((kbju.nat.f * 9) / kbju.nat.kcal) * 100)}%`,
-                        background: '#fbbf24',
+                        background: 'var(--mh-warning-bright, #fbbf24)',
                       }}
                     />
-                    <div style={{ flex: 1, background: '#fb923c' }} />
+                    <div style={{ flex: 1, background: 'var(--mh-orange-light, #fb923c)' }} />
                   </div>
-                  <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)', marginTop: 3 }}>
+                  <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.55)', marginTop: 3 }}>
                     Б {Math.round(((kbju.nat.p * 4) / kbju.nat.kcal) * 100)}% · Ж{' '}
                     {Math.round(((kbju.nat.f * 9) / kbju.nat.kcal) * 100)}% · У{' '}
                     {Math.round(((kbju.nat.c * 4) / kbju.nat.kcal) * 100)}%
@@ -6199,18 +6347,28 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: onAAS ? 'rgba(239,68,68,0.08)' : 'rgba(255,255,255,0.03)',
-                    border: onAAS ? '1px solid rgba(239,68,68,0.18)' : '1px solid rgba(255,255,255,0.06)',
+                    background: onAAS ? 'rgba(var(--mh-danger-rgb), 0.08)' : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: onAAS
+                      ? '1px solid rgba(var(--mh-danger-rgb), 0.18)'
+                      : '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: onAAS ? '#f87171' : '#fff' }}>
+                  <div
+                    style={{ fontSize: 10, color: onAAS ? 'var(--mh-danger-bright, #f87171)' : 'var(--mh-text, #fff)' }}
+                  >
                     С ААС — {kbju.aas.protPerKg}г/кг · PAL {kbju.aas.pal}
                   </div>
-                  <div style={{ fontSize: 16, fontWeight: 900, color: onAAS ? '#f87171' : '#fff' }}>
+                  <div
+                    style={{
+                      fontSize: 16,
+                      fontWeight: 900,
+                      color: onAAS ? 'var(--mh-danger-bright, #f87171)' : 'var(--mh-text, #fff)',
+                    }}
+                  >
                     {kbju.aas.kcal} ккал
                   </div>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--mh-text, #fff)' }}>
                     Б{kbju.aas.p} Ж{kbju.aas.f} У{kbju.aas.c}
                   </div>
                   <div
@@ -6218,7 +6376,7 @@ export const MetabolicHub: React.FC = () => {
                       marginTop: 6,
                       height: 6,
                       borderRadius: 20,
-                      background: 'rgba(255,255,255,0.06)',
+                      background: 'rgba(var(--mh-text-rgb), 0.06)',
                       display: 'flex',
                       overflow: 'hidden',
                     }}
@@ -6226,18 +6384,18 @@ export const MetabolicHub: React.FC = () => {
                     <div
                       style={{
                         width: `${Math.round(((kbju.aas.p * 4) / kbju.aas.kcal) * 100)}%`,
-                        background: '#60a5fa',
+                        background: 'var(--mh-info, #60a5fa)',
                       }}
                     />
                     <div
                       style={{
                         width: `${Math.round(((kbju.aas.f * 9) / kbju.aas.kcal) * 100)}%`,
-                        background: '#fbbf24',
+                        background: 'var(--mh-warning-bright, #fbbf24)',
                       }}
                     />
-                    <div style={{ flex: 1, background: '#fb923c' }} />
+                    <div style={{ flex: 1, background: 'var(--mh-orange-light, #fb923c)' }} />
                   </div>
-                  <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)', marginTop: 3 }}>
+                  <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.55)', marginTop: 3 }}>
                     Б {Math.round(((kbju.aas.p * 4) / kbju.aas.kcal) * 100)}% · Ж{' '}
                     {Math.round(((kbju.aas.f * 9) / kbju.aas.kcal) * 100)}% · У{' '}
                     {Math.round(((kbju.aas.c * 4) / kbju.aas.kcal) * 100)}%
@@ -6250,15 +6408,19 @@ export const MetabolicHub: React.FC = () => {
                     flex: 1,
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   Δ ккал{' '}
-                  <b style={{ color: kbju.delta.kcal > 0 ? '#f87171' : '#22c55e' }}>
+                  <b
+                    style={{
+                      color: kbju.delta.kcal > 0 ? 'var(--mh-danger-bright, #f87171)' : 'var(--mh-success, #22c55e)',
+                    }}
+                  >
                     {kbju.delta.kcal > 0 ? '+' : ''}
                     {kbju.delta.kcal}
                   </b>
@@ -6268,25 +6430,25 @@ export const MetabolicHub: React.FC = () => {
                     flex: 1,
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
-                  Δ белок <b style={{ color: '#f87171' }}>+{kbju.delta.p}г</b>
+                  Δ белок <b style={{ color: 'var(--mh-danger-bright, #f87171)' }}>+{kbju.delta.p}г</b>
                 </div>
                 <div
                   style={{
                     flex: 1,
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   клетчатка {onAAS ? kbju.fiber.aas : kbju.fiber.nat}г
@@ -6298,10 +6460,10 @@ export const MetabolicHub: React.FC = () => {
                     marginTop: 6,
                     padding: '7px 10px',
                     borderRadius: 8,
-                    background: 'rgba(245,158,11,0.08)',
-                    border: '1px solid rgba(245,158,11,0.18)',
+                    background: 'rgba(var(--mh-warning-rgb), 0.08)',
+                    border: '1px solid rgba(var(--mh-warning-rgb), 0.18)',
                     fontSize: 9,
-                    color: '#fbbf24',
+                    color: 'var(--mh-warning-bright, #fbbf24)',
                     lineHeight: 1.4,
                   }}
                 >
@@ -6313,15 +6475,15 @@ export const MetabolicHub: React.FC = () => {
                   marginTop: 8,
                   padding: '8px 10px',
                   borderRadius: 10,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  background: 'rgba(var(--mh-text-rgb), 0.03)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                 }}
               >
                 <div
                   style={{
                     fontSize: 9,
                     fontWeight: 800,
-                    color: 'rgba(255,255,255,0.6)',
+                    color: 'rgba(var(--mh-text-rgb), 0.6)',
                     textTransform: 'uppercase',
                     letterSpacing: 0.3,
                     marginBottom: 6,
@@ -6330,27 +6492,47 @@ export const MetabolicHub: React.FC = () => {
                   Waterfall TDEE · BMR + NEAT + EAT (TEF внутри PAL)
                 </div>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'end' }}>
-                  <MhBar v={kbju.bmr} max={stepsCalc.tdeeNat} color="#60a5fa" label={`BMR ${kbju.bmr}`} />
-                  <MhBar v={kbju.neat} max={stepsCalc.tdeeNat} color="#22c55e" label={`NEAT ${kbju.neat}`} />
-                  <MhBar v={kbju.eat} max={stepsCalc.tdeeNat} color="#f59e0b" label={`EAT ${kbju.eat}`} />
-                  <MhBar v={kbju.tefNat} max={stepsCalc.tdeeNat} color="#a78bfa" label={`TEF ${kbju.tefNat}`} />
+                  <MhBar
+                    v={kbju.bmr}
+                    max={stepsCalc.tdeeNat}
+                    color="var(--mh-info, #60a5fa)"
+                    label={`BMR ${kbju.bmr}`}
+                  />
+                  <MhBar
+                    v={kbju.neat}
+                    max={stepsCalc.tdeeNat}
+                    color="var(--mh-success, #22c55e)"
+                    label={`NEAT ${kbju.neat}`}
+                  />
+                  <MhBar
+                    v={kbju.eat}
+                    max={stepsCalc.tdeeNat}
+                    color="var(--mh-warning, #f59e0b)"
+                    label={`EAT ${kbju.eat}`}
+                  />
+                  <MhBar
+                    v={kbju.tefNat}
+                    max={stepsCalc.tdeeNat}
+                    color="var(--mh-violet, #a78bfa)"
+                    label={`TEF ${kbju.tefNat}`}
+                  />
                   {caffeineCurve.tefBoostKcal > 0 && (
                     <MhBar
                       v={caffeineCurve.tefBoostKcal}
                       max={stepsCalc.tdeeNat}
-                      color="#f43f5e"
+                      color="var(--mh-rose, #f43f5e)"
                       label={`Caf ${caffeineCurve.tefBoostKcal}`}
                     />
                   )}
                 </div>
                 {/* Шкала — расход БЕЗ цели: kbju.nat.tdee уже содержит дельту цели,
                     и сумма BMR+NEAT+EAT не могла её дать (сушка выглядела «недобором»). */}
-                <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)', marginTop: 4 }}>
+                <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.45)', marginTop: 4 }}>
                   TDEE {stepsCalc.tdeeNat} = BMR {kbju.bmr} + NEAT {kbju.neat} + EAT {kbju.eat} · план на цель{' '}
                   {kbju.nat.kcal} ккал ({kbju.nat.kcal < stepsCalc.tdeeNat ? '−' : '+'}
                   {Math.abs(stepsCalc.tdeeNat - kbju.nat.kcal)})
                 </div>
-                <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.35)', marginTop: 3 }}>
+                <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.35)', marginTop: 3 }}>
                   FAO 2004: BEE=BMR×1.10 (TEF), TEE=BEE×PAL. У нас TDEE=BMR×PAL — PAL FAO уже включает TEF; TEF{' '}
                   {kbju.tefNat}ккал показан отдельно и в сумму выше не входит, BEE≈{kbju.bmr + kbju.tefNat}ккал
                 </div>
@@ -6361,15 +6543,15 @@ export const MetabolicHub: React.FC = () => {
                     marginTop: 8,
                     padding: '8px 10px',
                     borderRadius: 8,
-                    background: 'rgba(34,197,94,0.08)',
-                    border: '1px solid rgba(34,197,94,0.18)',
+                    background: 'rgba(var(--mh-success-rgb), 0.08)',
+                    border: '1px solid rgba(var(--mh-success-rgb), 0.18)',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                     lineHeight: 1.4,
                   }}
                 >
-                  <b style={{ color: '#22c55e' }}>Адаптив v3 EMA-28д:</b> {adaptiveV3.tdee} [{adaptiveV3.low}–
-                  {adaptiveV3.high}] R²{adaptiveV3.r2} {adaptiveV3.confidence} · {adaptiveV3.note}
+                  <b style={{ color: 'var(--mh-success, #22c55e)' }}>Адаптив v3 EMA-28д:</b> {adaptiveV3.tdee} [
+                  {adaptiveV3.low}–{adaptiveV3.high}] R²{adaptiveV3.r2} {adaptiveV3.confidence} · {adaptiveV3.note}
                 </div>
               ) : weightHistory.length >= 1 && weightHistory.length < 7 ? (
                 <div
@@ -6377,10 +6559,10 @@ export const MetabolicHub: React.FC = () => {
                     marginTop: 8,
                     padding: '7px 10px',
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     fontSize: 9,
-                    color: 'rgba(255,255,255,0.55)',
+                    color: 'rgba(var(--mh-text-rgb), 0.55)',
                   }}
                 >
                   Адаптив v3: нужно ≥7 взвешиваний + логи (сейчас {weightHistory.length}/{diaryDays}).
@@ -6390,9 +6572,9 @@ export const MetabolicHub: React.FC = () => {
                 style={{
                   marginTop: 6,
                   fontSize: 10,
-                  color: '#fff',
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  color: 'var(--mh-text, #fff)',
+                  background: 'rgba(var(--mh-text-rgb), 0.04)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   borderRadius: 8,
                   padding: '8px 10px',
                 }}
@@ -6405,17 +6587,19 @@ export const MetabolicHub: React.FC = () => {
                     marginTop: 6,
                     padding: '8px 10px',
                     borderRadius: 8,
-                    background: 'rgba(239,68,68,0.06)',
-                    border: '1px solid rgba(239,68,68,0.12)',
+                    background: 'rgba(var(--mh-danger-rgb), 0.06)',
+                    border: '1px solid rgba(var(--mh-danger-rgb), 0.12)',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                     lineHeight: 1.4,
                   }}
                 >
-                  <b style={{ color: '#f87171' }}>🎯 Здоровье-профиль:</b> белок 1.8г/кг · клетчатка ≥30г (муж 34г) ·
-                  PRAL −5..+5 · omega-3 ≥2г · вода {hematology.waterTargetMl}мл ({hematology.mlPerKg}мл/кг) · Na
-                  2.3-3.5г · железо {hematology.ironRecShort} · {hematology.pralNote}
-                  <span style={{ display: 'block', fontSize: 8, color: 'rgba(255,255,255,0.55)', marginTop: 3 }}>
+                  <b style={{ color: 'var(--mh-danger-bright, #f87171)' }}>🎯 Здоровье-профиль:</b> белок 1.8г/кг ·
+                  клетчатка ≥30г (муж 34г) · PRAL −5..+5 · omega-3 ≥2г · вода {hematology.waterTargetMl}мл (
+                  {hematology.mlPerKg}мл/кг) · Na 2.3-3.5г · железо {hematology.ironRecShort} · {hematology.pralNote}
+                  <span
+                    style={{ display: 'block', fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.55)', marginTop: 3 }}
+                  >
                     Цель «Здоровье» — maintenance с акцентом на сосуды/вязкость/почки. При HCT&gt;51 — ZERO железо,
                     42мл/кг воды.
                   </span>
@@ -6432,8 +6616,8 @@ export const MetabolicHub: React.FC = () => {
                     borderRadius: 12,
                     border: 'none',
                     cursor: 'pointer',
-                    background: 'linear-gradient(135deg,#f59e0b,#d97706)',
-                    color: '#000',
+                    background: 'linear-gradient(135deg,var(--mh-warning, #f59e0b),var(--mh-amber-deep, #d97706))',
+                    color: 'var(--mh-on-accent, #000)',
                     fontWeight: 800,
                     fontSize: 12,
                   }}
@@ -6452,9 +6636,9 @@ export const MetabolicHub: React.FC = () => {
                     minHeight: 48,
                     minWidth: 48,
                     borderRadius: 12,
-                    border: '1px solid rgba(255,255,255,0.10)',
-                    background: 'rgba(255,255,255,0.04)',
-                    color: '#fff',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.10)',
+                    background: 'rgba(var(--mh-text-rgb), 0.04)',
+                    color: 'var(--mh-text, #fff)',
                     fontWeight: 700,
                     fontSize: 12,
                     cursor: 'pointer',
@@ -6463,10 +6647,15 @@ export const MetabolicHub: React.FC = () => {
                   ⎘ Копировать
                 </button>
               </div>
-              <div style={{ marginTop: 6, fontSize: 9, color: 'rgba(255,255,255,0.45)', lineHeight: 1.35 }}>
+              <div style={{ marginTop: 6, fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.45)', lineHeight: 1.35 }}>
                 «Применить» пишет цели в{' '}
                 <code
-                  style={{ background: 'rgba(255,255,255,0.06)', padding: '1px 5px', borderRadius: 5, color: '#fff' }}
+                  style={{
+                    background: 'rgba(var(--mh-text-rgb), 0.06)',
+                    padding: '1px 5px',
+                    borderRadius: 5,
+                    color: 'var(--mh-text, #fff)',
+                  }}
                 >
                   Профиль → Питание → Ручные цели
                 </code>{' '}
@@ -6485,14 +6674,16 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(167,139,250,0.08)',
-                    border: '1px solid rgba(167,139,250,0.18)',
+                    background: 'rgba(var(--mh-violet-rgb), 0.08)',
+                    border: '1px solid rgba(var(--mh-violet-rgb), 0.18)',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: '#fff' }}>Текущий</div>
-                  <div style={{ fontSize: 18, fontWeight: 900, color: '#a78bfa' }}>{fat.current}%</div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>
+                  <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)' }}>Текущий</div>
+                  <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--mh-violet, #a78bfa)' }}>
+                    {fat.current}%
+                  </div>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>
                     Navy {fat.navy ?? '—'}
                     {fat.navyAdj ? ` → ${fat.navyAdj}` : ''} · FFM {fat.ffm}кг
                   </div>
@@ -6501,12 +6692,21 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: fat.isOverNatLimit ? 'rgba(239,68,68,0.08)' : 'rgba(255,255,255,0.03)',
-                    border: fat.isOverNatLimit ? '1px solid rgba(239,68,68,0.18)' : '1px solid rgba(255,255,255,0.06)',
+                    background: fat.isOverNatLimit
+                      ? 'rgba(var(--mh-danger-rgb), 0.08)'
+                      : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: fat.isOverNatLimit
+                      ? '1px solid rgba(var(--mh-danger-rgb), 0.18)'
+                      : '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: fat.isOverNatLimit ? '#f87171' : '#fff' }}>
+                  <div
+                    style={{
+                      fontSize: 10,
+                      color: fat.isOverNatLimit ? 'var(--mh-danger-bright, #f87171)' : 'var(--mh-text, #fff)',
+                    }}
+                  >
                     FFMI_norm {onAAS ? fat.ffmiNormAdj : fat.ffmiNorm}{' '}
                     {(onAAS ? fat.isOverNatLimitAAS : fat.isOverNatLimit) ? '⚠' : '✓'}
                   </div>
@@ -6514,12 +6714,14 @@ export const MetabolicHub: React.FC = () => {
                     style={{
                       fontSize: 18,
                       fontWeight: 900,
-                      color: (onAAS ? fat.isOverNatLimitAAS : fat.isOverNatLimit) ? '#f87171' : '#fff',
+                      color: (onAAS ? fat.isOverNatLimitAAS : fat.isOverNatLimit)
+                        ? 'var(--mh-danger-bright, #f87171)'
+                        : 'var(--mh-text, #fff)',
                     }}
                   >
                     {onAAS ? fat.ffmiNormAdj : fat.ffmiNorm}
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>{fat.aasNote}</div>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>{fat.aasNote}</div>
                 </div>
               </div>
               <div
@@ -6527,8 +6729,8 @@ export const MetabolicHub: React.FC = () => {
                   marginTop: 8,
                   height: 8,
                   borderRadius: 20,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  background: 'rgba(var(--mh-text-rgb), 0.06)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   overflow: 'hidden',
                   position: 'relative',
                 }}
@@ -6540,7 +6742,7 @@ export const MetabolicHub: React.FC = () => {
                     top: 0,
                     bottom: 0,
                     width: 2,
-                    background: '#fff',
+                    background: 'var(--mh-text, #fff)',
                     opacity: 0.9,
                   }}
                 />
@@ -6548,7 +6750,7 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     width: `${Math.min(100, (26.2 / 29) * 100)}%`,
                     height: '100%',
-                    background: 'linear-gradient(90deg,#22c55e,#a78bfa)',
+                    background: 'linear-gradient(90deg,var(--mh-success, #22c55e),var(--mh-violet, #a78bfa))',
                     opacity: 0.55,
                   }}
                 />
@@ -6559,7 +6761,7 @@ export const MetabolicHub: React.FC = () => {
                     top: 0,
                     bottom: 0,
                     width: 1,
-                    background: 'rgba(255,255,255,0.35)',
+                    background: 'rgba(var(--mh-text-rgb), 0.35)',
                   }}
                 />
               </div>
@@ -6568,7 +6770,7 @@ export const MetabolicHub: React.FC = () => {
                   display: 'flex',
                   justifyContent: 'space-between',
                   fontSize: 10,
-                  color: 'rgba(255,255,255,0.55)',
+                  color: 'rgba(var(--mh-text-rgb), 0.55)',
                   marginTop: 2,
                 }}
               >
@@ -6582,10 +6784,10 @@ export const MetabolicHub: React.FC = () => {
                     marginTop: 8,
                     padding: '8px 10px',
                     borderRadius: 8,
-                    background: 'rgba(245,158,11,0.08)',
-                    border: '1px solid rgba(245,158,11,0.18)',
+                    background: 'rgba(var(--mh-warning-rgb), 0.08)',
+                    border: '1px solid rgba(var(--mh-warning-rgb), 0.18)',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   Талия с осевой: {fat.waistAdj}см (коррекция +{fat.axialAdd}см) · {fat.note}
@@ -6597,9 +6799,9 @@ export const MetabolicHub: React.FC = () => {
                     flex: 1,
                     padding: '6px 8px',
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    color: '#fff',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
+                    color: 'var(--mh-text, #fff)',
                     textAlign: 'center',
                   }}
                 >
@@ -6610,9 +6812,9 @@ export const MetabolicHub: React.FC = () => {
                     flex: 1,
                     padding: '6px 8px',
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    color: '#fff',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
+                    color: 'var(--mh-text, #fff)',
                     textAlign: 'center',
                   }}
                 >
@@ -6623,9 +6825,9 @@ export const MetabolicHub: React.FC = () => {
                 style={{
                   marginTop: 6,
                   fontSize: 9,
-                  color: 'rgba(255,255,255,0.45)',
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  color: 'rgba(var(--mh-text-rgb), 0.45)',
+                  background: 'rgba(var(--mh-text-rgb), 0.03)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   borderRadius: 8,
                   padding: '7px 10px',
                 }}
@@ -6641,53 +6843,59 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(244,63,94,0.06)',
-                    border: '1px solid rgba(244,63,94,0.15)',
+                    background: 'rgba(var(--mh-rose-rgb), 0.06)',
+                    border: '1px solid rgba(var(--mh-rose-rgb), 0.15)',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: '#fff' }}>Без ААС — {cortisol.zoneLabelNat}</div>
+                  <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)' }}>Без ААС — {cortisol.zoneLabelNat}</div>
                   <div
                     style={{
                       fontSize: 18,
                       fontWeight: 900,
                       color:
                         cortisol.zoneNat === 'high' || cortisol.zoneNat === 'very_high'
-                          ? '#ef4444'
+                          ? 'var(--mh-danger, #ef4444)'
                           : cortisol.zoneNat === 'low'
-                            ? '#60a5fa'
-                            : '#22c55e',
+                            ? 'var(--mh-info, #60a5fa)'
+                            : 'var(--mh-success, #22c55e)',
                     }}
                   >
                     {cortisol.nat} <span style={{ fontSize: 10 }}>/100</span>
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>{cortisol.note}</div>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>{cortisol.note}</div>
                 </div>
                 <div
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: onAAS ? 'rgba(239,68,68,0.08)' : 'rgba(255,255,255,0.03)',
-                    border: onAAS ? '1px solid rgba(239,68,68,0.18)' : '1px solid rgba(255,255,255,0.06)',
+                    background: onAAS ? 'rgba(var(--mh-danger-rgb), 0.08)' : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: onAAS
+                      ? '1px solid rgba(var(--mh-danger-rgb), 0.18)'
+                      : '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: onAAS ? '#f87171' : '#fff' }}>С ААС — {cortisol.zoneLabelAAS}</div>
+                  <div
+                    style={{ fontSize: 10, color: onAAS ? 'var(--mh-danger-bright, #f87171)' : 'var(--mh-text, #fff)' }}
+                  >
+                    С ААС — {cortisol.zoneLabelAAS}
+                  </div>
                   <div
                     style={{
                       fontSize: 18,
                       fontWeight: 900,
                       color:
                         cortisol.zoneAAS === 'high' || cortisol.zoneAAS === 'very_high'
-                          ? '#ef4444'
+                          ? 'var(--mh-danger, #ef4444)'
                           : cortisol.zoneAAS === 'low'
-                            ? '#60a5fa'
-                            : '#22c55e',
+                            ? 'var(--mh-info, #60a5fa)'
+                            : 'var(--mh-success, #22c55e)',
                     }}
                   >
                     {cortisol.aas} <span style={{ fontSize: 10 }}>/100</span>
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>
                     Δ {cortisol.delta > 0 ? '+' : ''}
                     {cortisol.delta} · {acwr != null ? cortisol.acwrZone : 'ACWR нет данных'}
                   </div>
@@ -6698,23 +6906,23 @@ export const MetabolicHub: React.FC = () => {
                   marginTop: 8,
                   height: 10,
                   borderRadius: 20,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  background: 'rgba(var(--mh-text-rgb), 0.06)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   overflow: 'hidden',
                   display: 'flex',
                 }}
               >
-                <div style={{ width: '38%', background: 'rgba(96,165,250,0.45)' }} />
-                <div style={{ width: '24%', background: 'rgba(34,197,94,0.55)' }} />
-                <div style={{ width: '16%', background: 'rgba(245,158,11,0.55)' }} />
-                <div style={{ flex: 1, background: 'rgba(239,68,68,0.55)' }} />
+                <div style={{ width: '38%', background: 'rgba(var(--mh-info-rgb), 0.45)' }} />
+                <div style={{ width: '24%', background: 'rgba(var(--mh-success-rgb), 0.55)' }} />
+                <div style={{ width: '16%', background: 'rgba(var(--mh-warning-rgb), 0.55)' }} />
+                <div style={{ flex: 1, background: 'rgba(var(--mh-danger-rgb), 0.55)' }} />
               </div>
               <div
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
                   fontSize: 7,
-                  color: 'rgba(255,255,255,0.45)',
+                  color: 'rgba(var(--mh-text-rgb), 0.45)',
                   marginTop: 2,
                 }}
               >
@@ -6730,7 +6938,7 @@ export const MetabolicHub: React.FC = () => {
                   position: 'relative',
                   height: 6,
                   borderRadius: 20,
-                  background: 'rgba(255,255,255,0.06)',
+                  background: 'rgba(var(--mh-text-rgb), 0.06)',
                 }}
               >
                 <div
@@ -6740,7 +6948,8 @@ export const MetabolicHub: React.FC = () => {
                     top: 0,
                     bottom: 0,
                     width: `${onAAS ? cortisol.aas : cortisol.nat}%`,
-                    background: 'linear-gradient(90deg,#60a5fa,#22c55e 45%,#f59e0b 78%,#ef4444)',
+                    background:
+                      'linear-gradient(90deg,var(--mh-info, #60a5fa),var(--mh-success, #22c55e) 45%,var(--mh-warning, #f59e0b) 78%,var(--mh-danger, #ef4444))',
                     borderRadius: 20,
                     transition: 'width 0.35s',
                   }}
@@ -6751,10 +6960,10 @@ export const MetabolicHub: React.FC = () => {
                   marginTop: 8,
                   padding: '8px 10px',
                   borderRadius: 8,
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  background: 'rgba(var(--mh-text-rgb), 0.04)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   fontSize: 10,
-                  color: '#fff',
+                  color: 'var(--mh-text, #fff)',
                   lineHeight: 1.4,
                 }}
               >
@@ -6765,10 +6974,10 @@ export const MetabolicHub: React.FC = () => {
                   marginTop: 6,
                   padding: '8px 10px',
                   borderRadius: 8,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  background: 'rgba(var(--mh-text-rgb), 0.03)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   fontSize: 10,
-                  color: '#fff',
+                  color: 'var(--mh-text, #fff)',
                 }}
               >
                 Что-если: попробуй +1ч сна → {cortisol.whatIf(1, 0, 0)}, −2 стресса → {cortisol.whatIf(0, -2, 0)}, ACWR
@@ -6783,15 +6992,18 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: hematology.zone === 'unknown' ? 'rgba(255,255,255,0.03)' : `${hematology.color}14`,
-                    border: `1px solid ${hematology.zone === 'unknown' ? 'rgba(255,255,255,0.06)' : hematology.color + '33'}`,
+                    background:
+                      hematology.zone === 'unknown'
+                        ? 'rgba(var(--mh-text-rgb), 0.03)'
+                        : `${mhAlpha(hematology.color, '14')}`,
+                    border: `1px solid ${hematology.zone === 'unknown' ? 'rgba(var(--mh-text-rgb), 0.06)' : hematology.color + '33'}`,
                     textAlign: 'center',
                   }}
                 >
                   <div
                     style={{
                       fontSize: 10,
-                      color: hematology.zone === 'unknown' ? 'rgba(255,255,255,0.55)' : hematology.color,
+                      color: hematology.zone === 'unknown' ? 'rgba(var(--mh-text-rgb), 0.55)' : hematology.color,
                     }}
                   >
                     HCT {hematology.hct ?? '—'}% — {hematology.zoneLabel}
@@ -6800,13 +7012,13 @@ export const MetabolicHub: React.FC = () => {
                     style={{
                       fontSize: 22,
                       fontWeight: 900,
-                      color: hematology.zone === 'unknown' ? '#fff' : hematology.color,
+                      color: hematology.zone === 'unknown' ? 'var(--mh-text, #fff)' : hematology.color,
                     }}
                   >
                     {hematology.hct ?? '—'}
-                    <span style={{ fontSize: 11, color: '#fff' }}>%</span>
+                    <span style={{ fontSize: 11, color: 'var(--mh-text, #fff)' }}>%</span>
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>
                     {hgb != null
                       ? `HGB ${hgb} г/л`
                       : hematology.hgbEstimated
@@ -6819,17 +7031,17 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(239,68,68,0.06)',
-                    border: '1px solid rgba(239,68,68,0.12)',
+                    background: 'rgba(var(--mh-danger-rgb), 0.06)',
+                    border: '1px solid rgba(var(--mh-danger-rgb), 0.12)',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: '#f87171' }}>Вода с HCT</div>
-                  <div style={{ fontSize: 18, fontWeight: 900, color: '#38bdf8' }}>
+                  <div style={{ fontSize: 10, color: 'var(--mh-danger-bright, #f87171)' }}>Вода с HCT</div>
+                  <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--mh-sky, #38bdf8)' }}>
                     {hematology.waterTargetMl}
-                    <span style={{ fontSize: 10, color: '#fff' }}>мл</span>
+                    <span style={{ fontSize: 10, color: 'var(--mh-text, #fff)' }}>мл</span>
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>
                     {hematology.mlPerKg}мл/кг ·{' '}
                     {hematology.waterAdjMl > 0 ? `+${hematology.waterAdjMl} к базе` : 'база 35мл/кг'} · факт{' '}
                     {waterL != null
@@ -6843,17 +7055,17 @@ export const MetabolicHub: React.FC = () => {
                   marginTop: 8,
                   height: 10,
                   borderRadius: 20,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  background: 'rgba(var(--mh-text-rgb), 0.06)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   overflow: 'hidden',
                   position: 'relative',
                   display: 'flex',
                 }}
               >
-                <div style={{ width: '40%', background: 'rgba(34,197,94,0.45)' }} />
-                <div style={{ width: '15%', background: 'rgba(234,179,8,0.55)' }} />
-                <div style={{ width: '15%', background: 'rgba(245,158,11,0.55)' }} />
-                <div style={{ flex: 1, background: 'rgba(239,68,68,0.55)' }} />
+                <div style={{ width: '40%', background: 'rgba(var(--mh-success-rgb), 0.45)' }} />
+                <div style={{ width: '15%', background: 'rgba(var(--mh-yellow-rgb), 0.55)' }} />
+                <div style={{ width: '15%', background: 'rgba(var(--mh-warning-rgb), 0.55)' }} />
+                <div style={{ flex: 1, background: 'rgba(var(--mh-danger-rgb), 0.55)' }} />
                 {hematology.hct != null && (
                   <div
                     style={{
@@ -6862,8 +7074,8 @@ export const MetabolicHub: React.FC = () => {
                       top: 0,
                       bottom: 0,
                       width: 2,
-                      background: '#fff',
-                      boxShadow: '0 0 6px rgba(255,255,255,0.8)',
+                      background: 'var(--mh-text, #fff)',
+                      boxShadow: '0 0 6px rgba(var(--mh-text-rgb), 0.8)',
                     }}
                   />
                 )}
@@ -6873,7 +7085,7 @@ export const MetabolicHub: React.FC = () => {
                   display: 'flex',
                   justifyContent: 'space-between',
                   fontSize: 10,
-                  color: 'rgba(255,255,255,0.55)',
+                  color: 'rgba(var(--mh-text-rgb), 0.55)',
                   marginTop: 2,
                 }}
               >
@@ -6889,15 +7101,15 @@ export const MetabolicHub: React.FC = () => {
                     marginTop: 8,
                     padding: '8px 10px',
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   }}
                 >
                   <div
                     style={{
                       fontSize: 9,
                       fontWeight: 700,
-                      color: 'rgba(255,255,255,0.55)',
+                      color: 'rgba(var(--mh-text-rgb), 0.55)',
                       textTransform: 'uppercase',
                       letterSpacing: 0.3,
                       marginBottom: 6,
@@ -6922,13 +7134,13 @@ export const MetabolicHub: React.FC = () => {
                             height: Math.max(4, Math.min(32, (p.hct - 36) * 1.25)),
                             borderRadius: 3,
                             opacity: p.est ? 0.45 : 1,
-                            border: p.est ? '1px dashed rgba(255,255,255,0.55)' : 'none',
+                            border: p.est ? '1px dashed rgba(var(--mh-text-rgb), 0.55)' : 'none',
                             boxSizing: 'border-box',
                             background: hctZoneColor(p.hct),
                           }}
                           title={`${p.date} ${p.hct}%${p.est ? ' — прогноз, не измерение' : ''}`}
                         />
-                        <span style={{ fontSize: 6, color: 'rgba(255,255,255,0.35)' }}>
+                        <span style={{ fontSize: 6, color: 'rgba(var(--mh-text-rgb), 0.35)' }}>
                           {p.est ? '~' : ''}
                           {p.date.slice(5).replace('-', '/')}
                         </span>
@@ -6936,7 +7148,7 @@ export const MetabolicHub: React.FC = () => {
                     ))}
                   </div>
                   {donationLog.length > 0 && (
-                    <div style={{ marginTop: 6, fontSize: 8, color: '#ef4444' }}>
+                    <div style={{ marginTop: 6, fontSize: 8, color: 'var(--mh-danger, #ef4444)' }}>
                       🩸 Донации: {donationLog.map((d) => `${d.date} (${d.hct}%)`).join(' · ')}
                     </div>
                   )}
@@ -6947,11 +7159,11 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   {hematology.ironRecLabel}
@@ -6960,11 +7172,15 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 8,
                     borderRadius: 8,
-                    background: hematology.donation.needed ? 'rgba(239,68,68,0.08)' : 'rgba(34,197,94,0.08)',
-                    border: `1px solid ${hematology.donation.needed ? 'rgba(239,68,68,0.18)' : 'rgba(34,197,94,0.18)'}`,
+                    background: hematology.donation.needed
+                      ? 'rgba(var(--mh-danger-rgb), 0.08)'
+                      : 'rgba(var(--mh-success-rgb), 0.08)',
+                    border: `1px solid ${hematology.donation.needed ? 'rgba(var(--mh-danger-rgb), 0.18)' : 'rgba(var(--mh-success-rgb), 0.18)'}`,
                     textAlign: 'center',
                     fontSize: 10,
-                    color: hematology.donation.needed ? '#f87171' : '#22c55e',
+                    color: hematology.donation.needed
+                      ? 'var(--mh-danger-bright, #f87171)'
+                      : 'var(--mh-success, #22c55e)',
                   }}
                 >
                   {hematology.donation.text}
@@ -6979,9 +7195,11 @@ export const MetabolicHub: React.FC = () => {
                     borderRadius: 8,
                     fontSize: 10,
                     lineHeight: 1.4,
-                    background: donationGuard.blocked ? 'rgba(239,68,68,0.10)' : 'rgba(34,197,94,0.06)',
-                    border: `1px solid ${donationGuard.blocked ? 'rgba(239,68,68,0.20)' : 'rgba(34,197,94,0.14)'}`,
-                    color: donationGuard.blocked ? '#f87171' : '#22c55e',
+                    background: donationGuard.blocked
+                      ? 'rgba(var(--mh-danger-rgb), 0.10)'
+                      : 'rgba(var(--mh-success-rgb), 0.06)',
+                    border: `1px solid ${donationGuard.blocked ? 'rgba(var(--mh-danger-rgb), 0.20)' : 'rgba(var(--mh-success-rgb), 0.14)'}`,
+                    color: donationGuard.blocked ? 'var(--mh-danger-bright, #f87171)' : 'var(--mh-success, #22c55e)',
                   }}
                 >
                   🩸 Последняя донация {donationGuard.lastDate} — прошло {donationGuard.days} дн.{' '}
@@ -7004,9 +7222,11 @@ export const MetabolicHub: React.FC = () => {
                     fontSize: 9,
                     padding: '5px 8px',
                     borderRadius: 8,
-                    background: hematology.ferritinFlag ? 'rgba(245,158,11,0.10)' : 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    color: hematology.ferritinFlag ? '#fbbf24' : '#fff',
+                    background: hematology.ferritinFlag
+                      ? 'rgba(var(--mh-warning-rgb), 0.10)'
+                      : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
+                    color: hematology.ferritinFlag ? 'var(--mh-warning-bright, #fbbf24)' : 'var(--mh-text, #fff)',
                   }}
                 >
                   ферритин {ferritin ?? '—'} {ferritin == null ? '' : hematology.ferritinFlag ? '⚠ <30' : 'OK'}
@@ -7016,9 +7236,11 @@ export const MetabolicHub: React.FC = () => {
                     fontSize: 9,
                     padding: '5px 8px',
                     borderRadius: 8,
-                    background: hematology.gfrFlag ? 'rgba(239,68,68,0.10)' : 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    color: hematology.gfrFlag ? '#f87171' : '#fff',
+                    background: hematology.gfrFlag
+                      ? 'rgba(var(--mh-danger-rgb), 0.10)'
+                      : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
+                    color: hematology.gfrFlag ? 'var(--mh-danger-bright, #f87171)' : 'var(--mh-text, #fff)',
                   }}
                 >
                   GFR {gfr ?? '—'} {hematology.gfrFlag ? '⚠ &lt;60' : ''}
@@ -7028,9 +7250,9 @@ export const MetabolicHub: React.FC = () => {
                     fontSize: 9,
                     padding: '5px 8px',
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    color: '#fff',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   PRAL {hematology.pralNote}
@@ -7040,9 +7262,9 @@ export const MetabolicHub: React.FC = () => {
                     fontSize: 9,
                     padding: '5px 8px',
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    color: '#fff',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   питание × гематология ×{hematology.nutritionMult}
@@ -7053,10 +7275,10 @@ export const MetabolicHub: React.FC = () => {
                   marginTop: 8,
                   padding: '8px 10px',
                   borderRadius: 8,
-                  background: 'rgba(239,68,68,0.04)',
-                  border: '1px solid rgba(239,68,68,0.08)',
+                  background: 'rgba(var(--mh-danger-rgb), 0.04)',
+                  border: '1px solid rgba(var(--mh-danger-rgb), 0.08)',
                   fontSize: 10,
-                  color: '#fff',
+                  color: 'var(--mh-text, #fff)',
                   lineHeight: 1.4,
                 }}
               >
@@ -7081,9 +7303,9 @@ export const MetabolicHub: React.FC = () => {
                     padding: '10px',
                     minHeight: 44,
                     borderRadius: 10,
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    background: 'rgba(255,255,255,0.04)',
-                    color: '#fff',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.08)',
+                    background: 'rgba(var(--mh-text-rgb), 0.04)',
+                    color: 'var(--mh-text, #fff)',
                     fontWeight: 700,
                     fontSize: 11,
                     cursor: 'pointer',
@@ -7117,8 +7339,8 @@ export const MetabolicHub: React.FC = () => {
                     padding: '10px 12px',
                     borderRadius: 10,
                     border: 'none',
-                    background: 'linear-gradient(135deg,#ef4444,#dc2626)',
-                    color: '#fff',
+                    background: 'linear-gradient(135deg,var(--mh-danger, #ef4444),var(--mh-danger-deep, #dc2626))',
+                    color: 'var(--mh-text, #fff)',
                     fontWeight: 800,
                     fontSize: 11,
                     cursor: 'pointer',
@@ -7147,9 +7369,9 @@ export const MetabolicHub: React.FC = () => {
                     padding: '10px',
                     minHeight: 44,
                     borderRadius: 10,
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    background: 'rgba(255,255,255,0.03)',
-                    color: '#fff',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.08)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    color: 'var(--mh-text, #fff)',
                     fontWeight: 700,
                     fontSize: 11,
                     cursor: 'pointer',
@@ -7190,9 +7412,9 @@ export const MetabolicHub: React.FC = () => {
                     padding: '10px',
                     minHeight: 44,
                     borderRadius: 10,
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    background: 'rgba(255,255,255,0.03)',
-                    color: '#fff',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.08)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    color: 'var(--mh-text, #fff)',
                     fontWeight: 700,
                     fontSize: 11,
                     cursor: 'pointer',
@@ -7201,7 +7423,7 @@ export const MetabolicHub: React.FC = () => {
                   ⬇ JSON
                 </button>
               </div>
-              <div style={{ marginTop: 6, fontSize: 9, color: 'rgba(255,255,255,0.45)', lineHeight: 1.35 }}>
+              <div style={{ marginTop: 6, fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.45)', lineHeight: 1.35 }}>
                 Зоны: &lt;48 норма · 48-51 внимание · 51-54 донация · &gt;54 стоп ААС · &gt;60 критично. Источник: ESC
                 2023, ASA флеботомия, lab-tier-recommendations. Дисклеймер: не назначение — к гематологу + JAK2 при
                 HCT&gt;52%.
@@ -7223,21 +7445,30 @@ export const MetabolicHub: React.FC = () => {
                         style={{
                           padding: 14,
                           borderRadius: 12,
-                          background: `${ea.color}14`,
-                          border: `1px solid ${ea.color}33`,
+                          background: `${mhAlpha(ea.color, '14')}`,
+                          border: `1px solid ${mhAlpha(ea.color, '33')}`,
                           textAlign: 'center',
                         }}
                       >
                         <div
-                          style={{ fontSize: 10, color: ea.zone === 'unknown' ? 'rgba(255,255,255,0.55)' : ea.color }}
+                          style={{
+                            fontSize: 10,
+                            color: ea.zone === 'unknown' ? 'rgba(var(--mh-text-rgb), 0.55)' : ea.color,
+                          }}
                         >
                           EA {ea.ea ?? '—'} ккал/кг FFM · {ea.zoneLabel}
                         </div>
-                        <div style={{ fontSize: 26, fontWeight: 900, color: ea.ea != null ? ea.color : '#fff' }}>
+                        <div
+                          style={{
+                            fontSize: 26,
+                            fontWeight: 900,
+                            color: ea.ea != null ? ea.color : 'var(--mh-text, #fff)',
+                          }}
+                        >
                           {ea.ea ?? '—'}
-                          <span style={{ fontSize: 10, color: '#fff' }}> ккал/кгFFM</span>
+                          <span style={{ fontSize: 10, color: 'var(--mh-text, #fff)' }}> ккал/кгFFM</span>
                         </div>
-                        <div style={{ fontSize: 10, color: '#fff' }}>
+                        <div style={{ fontSize: 10, color: 'var(--mh-text, #fff)' }}>
                           FFM {ea.ffm}кг · EEE {ea.eee}ккал · пороги {leaT}/{optT} (IOC RED-S)
                         </div>
                       </div>
@@ -7245,10 +7476,10 @@ export const MetabolicHub: React.FC = () => {
                         style={{
                           padding: 10,
                           borderRadius: 10,
-                          background: 'rgba(255,255,255,0.03)',
-                          border: '1px solid rgba(255,255,255,0.06)',
+                          background: 'rgba(var(--mh-text-rgb), 0.03)',
+                          border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                           fontSize: 10,
-                          color: '#fff',
+                          color: 'var(--mh-text, #fff)',
                           lineHeight: 1.5,
                         }}
                       >
@@ -7264,7 +7495,7 @@ export const MetabolicHub: React.FC = () => {
                         <br />
                         {ea.note}
                         <br />
-                        <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)' }}>
+                        <span style={{ fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.65)' }}>
                           Формула: (EI − EEE)/FFM. EI{' '}
                           {diaryAvgKcal
                             ? `— дневник ${eaIntakeKcal}ккал (${diaryDays} дн)`
@@ -7281,16 +7512,18 @@ export const MetabolicHub: React.FC = () => {
                         marginTop: 8,
                         height: 10,
                         borderRadius: 20,
-                        background: 'rgba(255,255,255,0.06)',
-                        border: '1px solid rgba(255,255,255,0.06)',
+                        background: 'rgba(var(--mh-text-rgb), 0.06)',
+                        border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                         overflow: 'hidden',
                         display: 'flex',
                         position: 'relative',
                       }}
                     >
-                      <div style={{ width: `${redPct.toFixed(1)}%`, background: 'rgba(239,68,68,0.55)' }} />
-                      <div style={{ width: `${warnPct.toFixed(1)}%`, background: 'rgba(245,158,11,0.55)' }} />
-                      <div style={{ flex: 1, background: 'rgba(34,197,94,0.55)' }} />
+                      <div style={{ width: `${redPct.toFixed(1)}%`, background: 'rgba(var(--mh-danger-rgb), 0.55)' }} />
+                      <div
+                        style={{ width: `${warnPct.toFixed(1)}%`, background: 'rgba(var(--mh-warning-rgb), 0.55)' }}
+                      />
+                      <div style={{ flex: 1, background: 'rgba(var(--mh-success-rgb), 0.55)' }} />
                       {ea.ea != null && (
                         <div
                           style={{
@@ -7299,7 +7532,7 @@ export const MetabolicHub: React.FC = () => {
                             top: 0,
                             bottom: 0,
                             width: 2,
-                            background: '#fff',
+                            background: 'var(--mh-text, #fff)',
                             pointerEvents: 'none',
                           }}
                         />
@@ -7310,7 +7543,7 @@ export const MetabolicHub: React.FC = () => {
                         display: 'flex',
                         justifyContent: 'space-between',
                         fontSize: 10,
-                        color: 'rgba(255,255,255,0.55)',
+                        color: 'rgba(var(--mh-text-rgb), 0.55)',
                         marginTop: 2,
                       }}
                     >
@@ -7325,10 +7558,10 @@ export const MetabolicHub: React.FC = () => {
                           marginTop: 8,
                           padding: '8px 10px',
                           borderRadius: 8,
-                          background: 'rgba(239,68,68,0.08)',
-                          border: '1px solid rgba(239,68,68,0.18)',
+                          background: 'rgba(var(--mh-danger-rgb), 0.08)',
+                          border: '1px solid rgba(var(--mh-danger-rgb), 0.18)',
                           fontSize: 10,
-                          color: '#f87171',
+                          color: 'var(--mh-danger-bright, #f87171)',
                         }}
                       >
                         ⚠ Цель Здоровье + LEA &lt;{leaT} — повысь ккал +300 или снизь EEE (убери 1 трен/кардио). Проверь
@@ -7341,10 +7574,10 @@ export const MetabolicHub: React.FC = () => {
                           marginTop: 6,
                           padding: '8px 10px',
                           borderRadius: 8,
-                          background: 'rgba(239,68,68,0.10)',
-                          border: '1px solid rgba(239,68,68,0.18)',
+                          background: 'rgba(var(--mh-danger-rgb), 0.10)',
+                          border: '1px solid rgba(var(--mh-danger-rgb), 0.18)',
                           fontSize: 10,
-                          color: '#f87171',
+                          color: 'var(--mh-danger-bright, #f87171)',
                         }}
                       >
                         🚨 PSMF: EA &lt;20 (Blackburn) → FFM loss неизбежен даже с 2.8г/кг белка. EA {ea.ea} — срочно
@@ -7363,15 +7596,27 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 14,
                     borderRadius: 12,
-                    background: alcohol.kcal > 0 ? 'rgba(249,115,22,0.08)' : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${alcohol.kcal > 0 ? 'rgba(249,115,22,0.18)' : 'rgba(255,255,255,0.06)'}`,
+                    background:
+                      alcohol.kcal > 0 ? 'rgba(var(--mh-orange-rgb), 0.08)' : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: `1px solid ${alcohol.kcal > 0 ? 'rgba(var(--mh-orange-rgb), 0.18)' : 'rgba(var(--mh-text-rgb), 0.06)'}`,
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: alcohol.kcal > 0 ? '#f97316' : 'rgba(255,255,255,0.55)' }}>
+                  <div
+                    style={{
+                      fontSize: 10,
+                      color: alcohol.kcal > 0 ? 'var(--mh-orange, #f97316)' : 'rgba(var(--mh-text-rgb), 0.55)',
+                    }}
+                  >
                     {alcoholG != null ? `${alcoholG}г этанола` : 'алкоголь не указан'}
                   </div>
-                  <div style={{ fontSize: 26, fontWeight: 900, color: alcohol.kcal > 0 ? '#f97316' : '#fff' }}>
+                  <div
+                    style={{
+                      fontSize: 26,
+                      fontWeight: 900,
+                      color: alcohol.kcal > 0 ? 'var(--mh-orange, #f97316)' : 'var(--mh-text, #fff)',
+                    }}
+                  >
                     {alcoholG != null ? (
                       <>
                         {alcohol.kcal}
@@ -7381,7 +7626,7 @@ export const MetabolicHub: React.FC = () => {
                       '—'
                     )}
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>
                     {alcoholG != null
                       ? `7.1ккал/г · TEF ${alcohol.tef}ккал · блок жира ${alcohol.fatOxidationBlockedPct}%`
                       : 'Г/сут этанола — пусто значит «не задано», а не «не пью»'}
@@ -7391,10 +7636,10 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                     lineHeight: 1.5,
                   }}
                 >
@@ -7402,7 +7647,7 @@ export const MetabolicHub: React.FC = () => {
                     ? alcohol.note
                     : 'Введи дозу этанола (г/сут), чтобы увидеть ккал, TEF и блок окисления жира. Пока доза не введена, совет по алкоголю не выдаётся.'}
                   <br />
-                  <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)' }}>
+                  <span style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.55)' }}>
                     {alcoholG != null ? `~${alcohol.stepsEq} шагов компенсируют. ` : ''}Алкоголь подавляет MPS и сон.
                     Введи дозу здесь или в HPA-блоке.
                   </span>
@@ -7424,10 +7669,10 @@ export const MetabolicHub: React.FC = () => {
                     marginTop: 8,
                     padding: '8px 10px',
                     borderRadius: 8,
-                    background: 'rgba(249,115,22,0.08)',
-                    border: '1px solid rgba(249,115,22,0.18)',
+                    background: 'rgba(var(--mh-orange-rgb), 0.08)',
+                    border: '1px solid rgba(var(--mh-orange-rgb), 0.18)',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   🥃 {alcohol.kcal} ккал спирта — это <b>приём сверх плана</b>, а не расход: в КБЖУ дневная цель их не
@@ -7444,9 +7689,15 @@ export const MetabolicHub: React.FC = () => {
                     borderRadius: 8,
                     fontSize: 10,
                     lineHeight: 1.45,
-                    background: alcoholChronic.risk === 'high' ? 'rgba(239,68,68,0.08)' : 'rgba(245,158,11,0.06)',
-                    border: `1px solid ${alcoholChronic.risk === 'high' ? 'rgba(239,68,68,0.18)' : 'rgba(245,158,11,0.16)'}`,
-                    color: alcoholChronic.risk === 'high' ? '#f87171' : '#fbbf24',
+                    background:
+                      alcoholChronic.risk === 'high'
+                        ? 'rgba(var(--mh-danger-rgb), 0.08)'
+                        : 'rgba(var(--mh-warning-rgb), 0.06)',
+                    border: `1px solid ${alcoholChronic.risk === 'high' ? 'rgba(var(--mh-danger-rgb), 0.18)' : 'rgba(var(--mh-warning-rgb), 0.16)'}`,
+                    color:
+                      alcoholChronic.risk === 'high'
+                        ? 'var(--mh-danger-bright, #f87171)'
+                        : 'var(--mh-warning-bright, #fbbf24)',
                   }}
                 >
                   📅{' '}
@@ -7454,7 +7705,7 @@ export const MetabolicHub: React.FC = () => {
                     ? `Хроника: ${alcoholChronic.unitsPerWeek} units/нед (${Math.round(alcoholG * alcoholDays)}г за неделю) · ${alcoholChronic.note}`
                     : `Хроника: — · ${alcoholChronic.note}`}
                   {alcoholDays <= 0 && (
-                    <div style={{ marginTop: 4, color: '#fff' }}>
+                    <div style={{ marginTop: 4, color: 'var(--mh-text, #fff)' }}>
                       Укажи «Дней/нед с алко» в HPA-блоке — иначе недельная доза и риск не считаются.
                     </div>
                   )}
@@ -7469,19 +7720,25 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 14,
                     borderRadius: 12,
-                    background: 'rgba(132,204,22,0.08)',
-                    border: '1px solid rgba(132,204,22,0.18)',
+                    background: 'rgba(var(--mh-lime-rgb), 0.08)',
+                    border: '1px solid rgba(var(--mh-lime-rgb), 0.18)',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: '#84cc16' }}>
+                  <div style={{ fontSize: 10, color: 'var(--mh-lime, #84cc16)' }}>
                     {proteinMeals} приема · {proteinPro.perMeal}г/приём · DIAAS {proteinPro.diaas}
                   </div>
-                  <div style={{ fontSize: 26, fontWeight: 900, color: '#84cc16' }}>
+                  <div style={{ fontSize: 26, fontWeight: 900, color: 'var(--mh-lime, #84cc16)' }}>
                     {proteinPro.leucinePerMeal}
                     <span style={{ fontSize: 10 }}>г leuc</span>
                   </div>
-                  <div style={{ fontSize: 10, color: proteinPro.leucinePerMeal >= 2.5 ? '#22c55e' : '#f59e0b' }}>
+                  <div
+                    style={{
+                      fontSize: 10,
+                      color:
+                        proteinPro.leucinePerMeal >= 2.5 ? 'var(--mh-success, #22c55e)' : 'var(--mh-warning, #f59e0b)',
+                    }}
+                  >
                     {proteinPro.leucinePerMeal >= 2.5 ? '✓ MPS порог 2.5г достигнут' : '⚠ <2.5г — добавь прием'}
                   </div>
                 </div>
@@ -7489,17 +7746,19 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                     lineHeight: 1.5,
                   }}
                 >
-                  <b style={{ color: '#84cc16' }}>Morton 2018 · Schoenfeld/Aragon · Res 2012 · DIAAS FAO:</b>{' '}
+                  <b style={{ color: 'var(--mh-lime, #84cc16)' }}>
+                    Morton 2018 · Schoenfeld/Aragon · Res 2012 · DIAAS FAO:
+                  </b>{' '}
                   {proteinPro.note}
                   <br />
-                  <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)' }}>
+                  <span style={{ fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.65)' }}>
                     Всего {onAAS ? kbju.aas.p : kbju.nat.p}г → {proteinMeals}×{proteinPro.perMeal}г (
                     {proteinPro.perMealGPerKg}г/кг{' '}
                     {proteinPro.perMealGPerKg > proteinPro.ceiling ? `⚠>${proteinPro.ceiling}` : ''} · pre-sleep{' '}
@@ -7515,9 +7774,13 @@ export const MetabolicHub: React.FC = () => {
                           padding: '8px 12px',
                           minHeight: 44,
                           borderRadius: 10,
-                          border: proteinMeals === n ? '1px solid #84cc16' : '1px solid rgba(255,255,255,0.08)',
-                          background: proteinMeals === n ? 'rgba(132,204,22,0.12)' : 'rgba(255,255,255,0.03)',
-                          color: proteinMeals === n ? '#84cc16' : '#fff',
+                          border:
+                            proteinMeals === n
+                              ? '1px solid var(--mh-lime, #84cc16)'
+                              : '1px solid rgba(var(--mh-text-rgb), 0.08)',
+                          background:
+                            proteinMeals === n ? 'rgba(var(--mh-lime-rgb), 0.12)' : 'rgba(var(--mh-text-rgb), 0.03)',
+                          color: proteinMeals === n ? 'var(--mh-lime, #84cc16)' : 'var(--mh-text, #fff)',
                           fontSize: 10,
                           fontWeight: 700,
                           cursor: 'pointer',
@@ -7534,11 +7797,11 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 9,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   Train day: {kbju.periodization.trainDay.kcal}ккал Б{kbju.periodization.trainDay.p} Ж
@@ -7548,11 +7811,11 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 9,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   Rest day: {kbju.periodization.restDay.kcal}ккал Б{kbju.periodization.restDay.p} Ж
@@ -7563,9 +7826,9 @@ export const MetabolicHub: React.FC = () => {
                 style={{
                   marginTop: 6,
                   fontSize: 9,
-                  color: 'rgba(255,255,255,0.55)',
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  color: 'rgba(var(--mh-text-rgb), 0.55)',
+                  background: 'rgba(var(--mh-text-rgb), 0.03)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   borderRadius: 8,
                   padding: '7px 10px',
                 }}
@@ -7586,23 +7849,29 @@ export const MetabolicHub: React.FC = () => {
                     borderRadius: 12,
                     background:
                       maintenance?.confidence === 'high'
-                        ? 'rgba(34,197,94,0.08)'
+                        ? 'rgba(var(--mh-success-rgb), 0.08)'
                         : maintenance?.confidence === 'medium'
-                          ? 'rgba(234,179,8,0.08)'
-                          : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${maintenance?.confidence === 'high' ? 'rgba(34,197,94,0.18)' : maintenance?.confidence === 'medium' ? 'rgba(234,179,8,0.18)' : 'rgba(255,255,255,0.06)'}`,
+                          ? 'rgba(var(--mh-yellow-rgb), 0.08)'
+                          : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: `1px solid ${maintenance?.confidence === 'high' ? 'rgba(var(--mh-success-rgb), 0.18)' : maintenance?.confidence === 'medium' ? 'rgba(var(--mh-yellow-rgb), 0.18)' : 'rgba(var(--mh-text-rgb), 0.06)'}`,
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>
+                  <div style={{ fontSize: 10, color: 'rgba(var(--mh-text-rgb), 0.55)' }}>
                     TDEE finder: окно {maintenance?.days ?? '—'}д · R2 {maintenance?.r2 ?? '—'} ·{' '}
                     {maintenance?.confidence ?? 'нет данных'}
                   </div>
-                  <div style={{ fontSize: 22, fontWeight: 900, color: maintenance?.tdee ? '#eab308' : '#fff' }}>
+                  <div
+                    style={{
+                      fontSize: 22,
+                      fontWeight: 900,
+                      color: maintenance?.tdee ? 'var(--mh-yellow, #eab308)' : 'var(--mh-text, #fff)',
+                    }}
+                  >
                     {maintenance?.tdee || '—'}
                     <span style={{ fontSize: 10 }}>ккал</span>
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>
                     {maintenance?.note ??
                       (diaryAvgKcal
                         ? 'Нужно ≥7 взвешиваний'
@@ -7613,14 +7882,14 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                     lineHeight: 1.5,
                   }}
                 >
-                  <b style={{ color: '#eab308' }}>Цель Hall 2011 density + AT + Helms caps:</b>{' '}
+                  <b style={{ color: 'var(--mh-yellow, #eab308)' }}>Цель Hall 2011 density + AT + Helms caps:</b>{' '}
                   {goalV2?.note ?? 'Введи цель вес в антропометрии'}
                   <br />
                   {goalV2 && (
@@ -7631,7 +7900,7 @@ export const MetabolicHub: React.FC = () => {
                     </span>
                   )}
                   <br />
-                  <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)' }}>
+                  <span style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.55)' }}>
                     История {weightHistory.length} точек · {weightHistory.length >= 7 ? 'достаточно' : 'нужно ≥7'} ·
                     плотность {maintenance?.density ?? '—'}ккал/кг · DLW ±12% {stepsCalc.dlwBand.low}-
                     {stepsCalc.dlwBand.high}
@@ -7655,10 +7924,10 @@ export const MetabolicHub: React.FC = () => {
                     marginTop: 8,
                     padding: '8px 10px',
                     borderRadius: 8,
-                    background: 'rgba(234,179,8,0.06)',
-                    border: '1px solid rgba(234,179,8,0.16)',
+                    background: 'rgba(var(--mh-yellow-rgb), 0.06)',
+                    border: '1px solid rgba(var(--mh-yellow-rgb), 0.16)',
                     fontSize: 10,
-                    color: '#eab308',
+                    color: 'var(--mh-yellow, #eab308)',
                     lineHeight: 1.45,
                   }}
                 >
@@ -7673,15 +7942,15 @@ export const MetabolicHub: React.FC = () => {
                     marginTop: 8,
                     padding: '8px 10px',
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   }}
                 >
                   <div
                     style={{
                       fontSize: 9,
                       fontWeight: 700,
-                      color: 'rgba(255,255,255,0.55)',
+                      color: 'rgba(var(--mh-text-rgb), 0.55)',
                       textTransform: 'uppercase',
                       marginBottom: 6,
                     }}
@@ -7699,7 +7968,7 @@ export const MetabolicHub: React.FC = () => {
                       display: 'flex',
                       justifyContent: 'space-between',
                       fontSize: 7,
-                      color: 'rgba(255,255,255,0.35)',
+                      color: 'rgba(var(--mh-text-rgb), 0.35)',
                       marginTop: 4,
                     }}
                   >
@@ -7714,15 +7983,15 @@ export const MetabolicHub: React.FC = () => {
                       marginTop: 8,
                       padding: '8px 10px',
                       borderRadius: 8,
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid rgba(255,255,255,0.06)',
+                      background: 'rgba(var(--mh-text-rgb), 0.03)',
+                      border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     }}
                   >
                     <div
                       style={{
                         fontSize: 9,
                         fontWeight: 700,
-                        color: 'rgba(255,255,255,0.55)',
+                        color: 'rgba(var(--mh-text-rgb), 0.55)',
                         textTransform: 'uppercase',
                         marginBottom: 6,
                       }}
@@ -7743,8 +8012,10 @@ export const MetabolicHub: React.FC = () => {
                               height: h,
                               borderRadius: 3,
                               background:
-                                i === weightHistory.slice(-14).length - 1 ? '#eab308' : 'rgba(234,179,8,0.45)',
-                              border: '1px solid rgba(255,255,255,0.06)',
+                                i === weightHistory.slice(-14).length - 1
+                                  ? 'var(--mh-yellow, #eab308)'
+                                  : 'rgba(var(--mh-yellow-rgb), 0.45)',
+                              border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                             }}
                             title={`${p.date} ${p.kg}кг`}
                           />
@@ -7756,7 +8027,7 @@ export const MetabolicHub: React.FC = () => {
                         display: 'flex',
                         justifyContent: 'space-between',
                         fontSize: 7,
-                        color: 'rgba(255,255,255,0.35)',
+                        color: 'rgba(var(--mh-text-rgb), 0.35)',
                         marginTop: 4,
                       }}
                     >
@@ -7770,9 +8041,9 @@ export const MetabolicHub: React.FC = () => {
                 style={{
                   marginTop: 6,
                   fontSize: 9,
-                  color: 'rgba(255,255,255,0.45)',
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  color: 'rgba(var(--mh-text-rgb), 0.45)',
+                  background: 'rgba(var(--mh-text-rgb), 0.03)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   borderRadius: 8,
                   padding: '7px 10px',
                 }}
@@ -7789,22 +8060,22 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 14,
                     borderRadius: 12,
-                    background: 'rgba(20,184,166,0.08)',
-                    border: '1px solid rgba(20,184,166,0.18)',
+                    background: 'rgba(var(--mh-teal-rgb), 0.08)',
+                    border: '1px solid rgba(var(--mh-teal-rgb), 0.18)',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: '#14b8a6' }}>
+                  <div style={{ fontSize: 10, color: 'var(--mh-teal, #14b8a6)' }}>
                     NEATpro сегодня · Levine 2002 +{' '}
                     {profession === 'auto'
                       ? `база «бытовая ${activityLevel}»`
                       : `профессия ${profession} ${PROFESSION_PAL[profession]}`}
                   </div>
-                  <div style={{ fontSize: 22, fontWeight: 900, color: '#14b8a6' }}>
+                  <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--mh-teal, #14b8a6)' }}>
                     {neatPro.total}
                     <span style={{ fontSize: 10 }}>ккал</span>
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>
                     база {neatPro.profession} +{neatPro.standing} стоя +{neatPro.fidget >= 0 ? '+' : ''}
                     {neatPro.fidget} fidget +{neatPro.walking} ходьба
                   </div>
@@ -7813,16 +8084,16 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                     lineHeight: 1.5,
                   }}
                 >
                   {neatPro.note}
                   <br />
-                  <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)' }}>
+                  <span style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.55)' }}>
                     NEAT объясняет плато сушки: +2ч стоя = +80ккал, +2000 шагов +80ккал. PAL 1.40-1.95 включает.
                   </span>
                   <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
@@ -7831,48 +8102,48 @@ export const MetabolicHub: React.FC = () => {
                         flex: 1,
                         padding: 6,
                         borderRadius: 8,
-                        background: 'rgba(255,255,255,0.03)',
-                        border: '1px solid rgba(255,255,255,0.06)',
+                        background: 'rgba(var(--mh-text-rgb), 0.03)',
+                        border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                         textAlign: 'center',
                         fontSize: 9,
-                        color: '#fff',
+                        color: 'var(--mh-text, #fff)',
                       }}
                     >
                       стоя
                       <br />
-                      <b style={{ color: '#14b8a6' }}>{neatPro.standing}</b>
+                      <b style={{ color: 'var(--mh-teal, #14b8a6)' }}>{neatPro.standing}</b>
                     </div>
                     <div
                       style={{
                         flex: 1,
                         padding: 6,
                         borderRadius: 8,
-                        background: 'rgba(255,255,255,0.03)',
-                        border: '1px solid rgba(255,255,255,0.06)',
+                        background: 'rgba(var(--mh-text-rgb), 0.03)',
+                        border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                         textAlign: 'center',
                         fontSize: 9,
-                        color: '#fff',
+                        color: 'var(--mh-text, #fff)',
                       }}
                     >
                       fidget
                       <br />
-                      <b style={{ color: '#14b8a6' }}>{neatPro.fidget}</b>
+                      <b style={{ color: 'var(--mh-teal, #14b8a6)' }}>{neatPro.fidget}</b>
                     </div>
                     <div
                       style={{
                         flex: 1,
                         padding: 6,
                         borderRadius: 8,
-                        background: 'rgba(255,255,255,0.03)',
-                        border: '1px solid rgba(255,255,255,0.06)',
+                        background: 'rgba(var(--mh-text-rgb), 0.03)',
+                        border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                         textAlign: 'center',
                         fontSize: 9,
-                        color: '#fff',
+                        color: 'var(--mh-text, #fff)',
                       }}
                     >
                       ходьба
                       <br />
-                      <b style={{ color: '#14b8a6' }}>{neatPro.walking}</b>
+                      <b style={{ color: 'var(--mh-teal, #14b8a6)' }}>{neatPro.walking}</b>
                     </div>
                   </div>
                 </div>
@@ -7882,10 +8153,10 @@ export const MetabolicHub: React.FC = () => {
                   marginTop: 8,
                   padding: '8px 10px',
                   borderRadius: 8,
-                  background: 'rgba(20,184,166,0.06)',
-                  border: '1px solid rgba(20,184,166,0.12)',
+                  background: 'rgba(var(--mh-teal-rgb), 0.06)',
+                  border: '1px solid rgba(var(--mh-teal-rgb), 0.12)',
                   fontSize: 9,
-                  color: '#fff',
+                  color: 'var(--mh-text, #fff)',
                 }}
               >
                 Levine NEAT 350-700ккал диапазон — главный скрытый фактор TDEE. Добавь 1ч стоя + 3000 шагов = +160ккал
@@ -7902,13 +8173,13 @@ export const MetabolicHub: React.FC = () => {
                     borderRadius: 12,
                     background:
                       at.tier === 'severe'
-                        ? 'rgba(239,68,68,0.08)'
+                        ? 'rgba(var(--mh-danger-rgb), 0.08)'
                         : at.tier === 'moderate'
-                          ? 'rgba(245,158,11,0.08)'
+                          ? 'rgba(var(--mh-warning-rgb), 0.08)'
                           : at.tier === 'mild'
-                            ? 'rgba(234,179,8,0.08)'
-                            : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${at.tier === 'severe' ? 'rgba(239,68,68,0.18)' : at.tier === 'moderate' ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.06)'}`,
+                            ? 'rgba(var(--mh-yellow-rgb), 0.08)'
+                            : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: `1px solid ${at.tier === 'severe' ? 'rgba(var(--mh-danger-rgb), 0.18)' : at.tier === 'moderate' ? 'rgba(var(--mh-warning-rgb), 0.18)' : 'rgba(var(--mh-text-rgb), 0.06)'}`,
                     textAlign: 'center',
                   }}
                 >
@@ -7917,10 +8188,10 @@ export const MetabolicHub: React.FC = () => {
                       fontSize: 10,
                       color:
                         !at.known || at.tier === 'none'
-                          ? 'rgba(255,255,255,0.55)'
+                          ? 'rgba(var(--mh-text-rgb), 0.55)'
                           : at.tier === 'severe'
-                            ? '#ef4444'
-                            : '#f59e0b',
+                            ? 'var(--mh-danger, #ef4444)'
+                            : 'var(--mh-warning, #f59e0b)',
                     }}
                   >
                     AT {at.known ? at.tierLabel : '—'} · Trexler 2014
@@ -7931,12 +8202,12 @@ export const MetabolicHub: React.FC = () => {
                       fontWeight: 900,
                       color:
                         at.tier === 'severe'
-                          ? '#ef4444'
+                          ? 'var(--mh-danger, #ef4444)'
                           : at.tier === 'moderate'
-                            ? '#f59e0b'
+                            ? 'var(--mh-warning, #f59e0b)'
                             : at.tier === 'mild'
-                              ? '#eab308'
-                              : '#fff',
+                              ? 'var(--mh-yellow, #eab308)'
+                              : 'var(--mh-text, #fff)',
                     }}
                   >
                     {at.known ? (
@@ -7948,7 +8219,7 @@ export const MetabolicHub: React.FC = () => {
                       '—'
                     )}
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>
                     RMR pred {at.rmrPred}
                     {at.known ? ` → meas ~${at.rmrMeasEst}` : ''} · {at.note}
                   </div>
@@ -7957,20 +8228,20 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                     lineHeight: 1.5,
                   }}
                 >
-                  <b style={{ color: '#f97316' }}>Reverse-auto — MATADOR Byrne 2017</b>
+                  <b style={{ color: 'var(--mh-orange, #f97316)' }}>Reverse-auto — MATADOR Byrne 2017</b>
                   <br />
                   старт {diaryAvgKcal ?? kbju.nat.kcal}ккал ({diaryAvgKcal ? 'дневник' : 'цель плана'}) · шаг по trend (
                   {adaptiveV3 ? `тренд ${adaptiveV3.trend}кг/нед` : 'нет trend'}) до{' '}
                   {reverseAuto[reverseAuto.length - 1]?.kcal ?? stepsCalc.tdeeNat}ккал
                   <br />
-                  <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)' }}>
+                  <span style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.55)' }}>
                     После дефицита TDEE подавлен 10-15% 4-8нед. Резкий +500 = откат жира.
                   </span>
                   <div style={{ marginTop: 6, display: 'flex', gap: 4, flexWrap: 'wrap' }}>
@@ -7980,10 +8251,10 @@ export const MetabolicHub: React.FC = () => {
                         style={{
                           padding: '4px 8px',
                           borderRadius: 8,
-                          background: 'rgba(249,115,22,0.08)',
-                          border: '1px solid rgba(249,115,22,0.18)',
+                          background: 'rgba(var(--mh-orange-rgb), 0.08)',
+                          border: '1px solid rgba(var(--mh-orange-rgb), 0.18)',
                           fontSize: 9,
-                          color: '#f97316',
+                          color: 'var(--mh-orange, #f97316)',
                         }}
                       >
                         нед {s.week}: {s.kcal}
@@ -7997,10 +8268,10 @@ export const MetabolicHub: React.FC = () => {
                   marginTop: 8,
                   padding: '8px 10px',
                   borderRadius: 8,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  background: 'rgba(var(--mh-text-rgb), 0.03)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   fontSize: 9,
-                  color: 'rgba(255,255,255,0.55)',
+                  color: 'rgba(var(--mh-text-rgb), 0.55)',
                 }}
               >
                 AT = RMR_измер − RMR_предск. Дефицит 500ккал {'>'}3нед → −80-120ккал (Trexler). Byrne MATADOR:
@@ -8015,12 +8286,13 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 14,
                     borderRadius: 12,
-                    background: thyroid.mult !== 1 ? 'rgba(139,92,246,0.08)' : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${thyroid.mult !== 1 ? 'rgba(139,92,246,0.18)' : 'rgba(255,255,255,0.06)'}`,
+                    background:
+                      thyroid.mult !== 1 ? 'rgba(var(--mh-violet-strong-rgb), 0.08)' : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: `1px solid ${thyroid.mult !== 1 ? 'rgba(var(--mh-violet-strong-rgb), 0.18)' : 'rgba(var(--mh-text-rgb), 0.06)'}`,
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: '#8b5cf6' }}>
+                  <div style={{ fontSize: 10, color: 'var(--mh-violet-strong, #8b5cf6)' }}>
                     Thyroid · Kim 2014 · FT4 12-22{thyroid.known ? '' : ' · нет данных'}
                   </div>
                   <div
@@ -8028,17 +8300,17 @@ export const MetabolicHub: React.FC = () => {
                       fontSize: 22,
                       fontWeight: 900,
                       color: !thyroid.known
-                        ? 'rgba(255,255,255,0.45)'
+                        ? 'rgba(var(--mh-text-rgb), 0.45)'
                         : thyroid.mult === 1
-                          ? '#fff'
+                          ? 'var(--mh-text, #fff)'
                           : thyroid.mult < 1
-                            ? '#f59e0b'
-                            : '#22c55e',
+                            ? 'var(--mh-warning, #f59e0b)'
+                            : 'var(--mh-success, #22c55e)',
                     }}
                   >
                     {thyroid.known ? `×${thyroid.mult.toFixed(2)}` : '—'}
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>
                     {thyroid.note} · BMR {kbju.bmr} ({bmrMethodLabel(kbju.nat.method)})
                   </div>
                 </div>
@@ -8048,20 +8320,25 @@ export const MetabolicHub: React.FC = () => {
                     borderRadius: 12,
                     background:
                       homa.zone === 'ir'
-                        ? 'rgba(239,68,68,0.08)'
+                        ? 'rgba(var(--mh-danger-rgb), 0.08)'
                         : homa.zone === 'attention'
-                          ? 'rgba(245,158,11,0.08)'
+                          ? 'rgba(var(--mh-warning-rgb), 0.08)'
                           : homa.zone === 'optimal'
-                            ? 'rgba(34,197,94,0.08)'
-                            : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${homa.zone === 'ir' ? 'rgba(239,68,68,0.18)' : homa.zone === 'attention' ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.06)'}`,
+                            ? 'rgba(var(--mh-success-rgb), 0.08)'
+                            : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: `1px solid ${homa.zone === 'ir' ? 'rgba(var(--mh-danger-rgb), 0.18)' : homa.zone === 'attention' ? 'rgba(var(--mh-warning-rgb), 0.18)' : 'rgba(var(--mh-text-rgb), 0.06)'}`,
                     textAlign: 'center',
                   }}
                 >
                   <div
                     style={{
                       fontSize: 10,
-                      color: homa.zone === 'ir' ? '#ef4444' : homa.zone === 'attention' ? '#f59e0b' : '#22c55e',
+                      color:
+                        homa.zone === 'ir'
+                          ? 'var(--mh-danger, #ef4444)'
+                          : homa.zone === 'attention'
+                            ? 'var(--mh-warning, #f59e0b)'
+                            : 'var(--mh-success, #22c55e)',
                     }}
                   >
                     HOMA-IR · Wallace 2004
@@ -8072,17 +8349,17 @@ export const MetabolicHub: React.FC = () => {
                       fontWeight: 900,
                       color:
                         homa.zone === 'ir'
-                          ? '#ef4444'
+                          ? 'var(--mh-danger, #ef4444)'
                           : homa.zone === 'attention'
-                            ? '#f59e0b'
+                            ? 'var(--mh-warning, #f59e0b)'
                             : homa.zone === 'optimal'
-                              ? '#22c55e'
-                              : '#fff',
+                              ? 'var(--mh-success, #22c55e)'
+                              : 'var(--mh-text, #fff)',
                     }}
                   >
                     {homa.homa ?? '—'}
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>{homa.note}</div>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>{homa.note}</div>
                 </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
@@ -8092,23 +8369,32 @@ export const MetabolicHub: React.FC = () => {
                     borderRadius: 12,
                     background:
                       lipid && lipid.ldlDelta > 10
-                        ? 'rgba(239,68,68,0.08)'
+                        ? 'rgba(var(--mh-danger-rgb), 0.08)'
                         : lipid
-                          ? 'rgba(34,197,94,0.06)'
-                          : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${lipid && lipid.ldlDelta > 10 ? 'rgba(239,68,68,0.18)' : 'rgba(255,255,255,0.06)'}`,
+                          ? 'rgba(var(--mh-success-rgb), 0.06)'
+                          : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: `1px solid ${lipid && lipid.ldlDelta > 10 ? 'rgba(var(--mh-danger-rgb), 0.18)' : 'rgba(var(--mh-text-rgb), 0.06)'}`,
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: lipid && lipid.ldlDelta > 10 ? '#ef4444' : '#22c55e' }}>
+                  <div
+                    style={{
+                      fontSize: 10,
+                      color: lipid && lipid.ldlDelta > 10 ? 'var(--mh-danger, #ef4444)' : 'var(--mh-success, #22c55e)',
+                    }}
+                  >
                     Lipid · Mensink 2003
                   </div>
                   <div
-                    style={{ fontSize: 14, fontWeight: 900, color: lipid && lipid.ldlDelta > 10 ? '#ef4444' : '#fff' }}
+                    style={{
+                      fontSize: 14,
+                      fontWeight: 900,
+                      color: lipid && lipid.ldlDelta > 10 ? 'var(--mh-danger, #ef4444)' : 'var(--mh-text, #fff)',
+                    }}
                   >
                     {lipid ? `${lipid.ldlDelta > 0 ? '+' : ''}${lipid.ldlDelta} LDL` : '—'}
                   </div>
-                  <div style={{ fontSize: 8, color: '#fff' }}>
+                  <div style={{ fontSize: 8, color: 'var(--mh-text, #fff)' }}>
                     Введи SFA и клетчатку в шаге 1 → «Замеры и состав тела»
                   </div>
                 </div>
@@ -8118,20 +8404,25 @@ export const MetabolicHub: React.FC = () => {
                     borderRadius: 12,
                     background:
                       fli != null && fli >= 60
-                        ? 'rgba(239,68,68,0.08)'
+                        ? 'rgba(var(--mh-danger-rgb), 0.08)'
                         : fli != null && fli >= 30
-                          ? 'rgba(245,158,11,0.08)'
+                          ? 'rgba(var(--mh-warning-rgb), 0.08)'
                           : fli != null
-                            ? 'rgba(34,197,94,0.06)'
-                            : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${fli != null && fli >= 60 ? 'rgba(239,68,68,0.18)' : fli != null && fli >= 30 ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.06)'}`,
+                            ? 'rgba(var(--mh-success-rgb), 0.06)'
+                            : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: `1px solid ${fli != null && fli >= 60 ? 'rgba(var(--mh-danger-rgb), 0.18)' : fli != null && fli >= 30 ? 'rgba(var(--mh-warning-rgb), 0.18)' : 'rgba(var(--mh-text-rgb), 0.06)'}`,
                     textAlign: 'center',
                   }}
                 >
                   <div
                     style={{
                       fontSize: 10,
-                      color: fli != null && fli >= 60 ? '#ef4444' : fli != null && fli >= 30 ? '#f59e0b' : '#22c55e',
+                      color:
+                        fli != null && fli >= 60
+                          ? 'var(--mh-danger, #ef4444)'
+                          : fli != null && fli >= 30
+                            ? 'var(--mh-warning, #f59e0b)'
+                            : 'var(--mh-success, #22c55e)',
                     }}
                   >
                     FLI · Bedogni 2006 · {fli != null ? `${fli}%` : '—'}
@@ -8140,12 +8431,19 @@ export const MetabolicHub: React.FC = () => {
                     style={{
                       fontSize: 14,
                       fontWeight: 900,
-                      color: fli == null ? '#fff' : fli >= 60 ? '#ef4444' : fli >= 30 ? '#f59e0b' : '#22c55e',
+                      color:
+                        fli == null
+                          ? 'var(--mh-text, #fff)'
+                          : fli >= 60
+                            ? 'var(--mh-danger, #ef4444)'
+                            : fli >= 30
+                              ? 'var(--mh-warning, #f59e0b)'
+                              : 'var(--mh-success, #22c55e)',
                     }}
                   >
                     {fli == null ? '—' : fli < 30 ? 'Нет стеатоза' : fli >= 60 ? 'Стеатоз' : 'Серая зона'}
                   </div>
-                  <div style={{ fontSize: 8, color: '#fff' }}>
+                  <div style={{ fontSize: 8, color: 'var(--mh-text, #fff)' }}>
                     {fli == null
                       ? 'Введи waist/TG/GGT'
                       : fli < 30
@@ -8163,12 +8461,16 @@ export const MetabolicHub: React.FC = () => {
                     padding: '4px 8px',
                     borderRadius: 8,
                     background: psmf.risk
-                      ? 'rgba(239,68,68,0.10)'
+                      ? 'rgba(var(--mh-danger-rgb), 0.10)'
                       : psmf.known
-                        ? 'rgba(34,197,94,0.08)'
-                        : 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    color: psmf.risk ? '#ef4444' : psmf.known ? '#22c55e' : 'rgba(255,255,255,0.6)',
+                        ? 'rgba(var(--mh-success-rgb), 0.08)'
+                        : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
+                    color: psmf.risk
+                      ? 'var(--mh-danger, #ef4444)'
+                      : psmf.known
+                        ? 'var(--mh-success, #22c55e)'
+                        : 'rgba(var(--mh-text-rgb), 0.6)',
                   }}
                 >
                   {psmf.note}
@@ -8178,9 +8480,9 @@ export const MetabolicHub: React.FC = () => {
                     fontSize: 8,
                     padding: '4px 8px',
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    color: menstrual.known ? '#fff' : 'rgba(255,255,255,0.6)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
+                    color: menstrual.known ? 'var(--mh-text, #fff)' : 'rgba(var(--mh-text-rgb), 0.6)',
                   }}
                 >
                   Menstrual: {menstrual.note}
@@ -8191,10 +8493,10 @@ export const MetabolicHub: React.FC = () => {
                   marginTop: 8,
                   padding: '8px 10px',
                   borderRadius: 8,
-                  background: 'rgba(139,92,246,0.06)',
-                  border: '1px solid rgba(139,92,246,0.12)',
+                  background: 'rgba(var(--mh-violet-strong-rgb), 0.06)',
+                  border: '1px solid rgba(var(--mh-violet-strong-rgb), 0.12)',
                   fontSize: 9,
-                  color: '#fff',
+                  color: 'var(--mh-text, #fff)',
                   lineHeight: 1.4,
                 }}
               >
@@ -8210,18 +8512,24 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 14,
                     borderRadius: 12,
-                    background: sweatV2 ? 'rgba(6,182,214,0.08)' : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${sweatV2 ? 'rgba(6,182,214,0.18)' : 'rgba(255,255,255,0.06)'}`,
+                    background: sweatV2 ? 'rgba(var(--mh-cyan-rgb), 0.08)' : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: `1px solid ${sweatV2 ? 'rgba(var(--mh-cyan-rgb), 0.18)' : 'rgba(var(--mh-text-rgb), 0.06)'}`,
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: '#06b6d4' }}>
+                  <div style={{ fontSize: 10, color: 'var(--mh-cyan, #06b6d4)' }}>
                     Пот-тест V2 — rate{sweatV2 && !sweatV2.measured ? ' (оценка)' : ''}
                   </div>
-                  <div style={{ fontSize: 22, fontWeight: 900, color: sweatV2 ? '#06b6d4' : '#fff' }}>
+                  <div
+                    style={{
+                      fontSize: 22,
+                      fontWeight: 900,
+                      color: sweatV2 ? 'var(--mh-cyan, #06b6d4)' : 'var(--mh-text, #fff)',
+                    }}
+                  >
                     {sweatV2 ? `${sweatV2.rateLPerH.toFixed(2)} л/ч` : '—'}
                   </div>
-                  <div style={{ fontSize: 9, color: '#fff' }}>
+                  <div style={{ fontSize: 9, color: 'var(--mh-text, #fff)' }}>
                     {sweatV2
                       ? `${sweatV2.totalLossMl}мл за ${sweatHours}ч · Na ${sweatV2.elect.sodiumMg}мг`
                       : '(до-после+выпито)/часы'}
@@ -8231,10 +8539,10 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     fontSize: 10,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                     lineHeight: 1.5,
                   }}
                 >
@@ -8242,7 +8550,7 @@ export const MetabolicHub: React.FC = () => {
                     ? sweatV2.plan.note
                     : 'Введи вес до/после + выпито. 1кг =1л пота. Тестируй в условиях гонки.'}
                   <br />
-                  <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)' }}>
+                  <span style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.55)' }}>
                     {sweatV2?.rangeNote ?? 'Baker avg Na 900мг/л (200-1800 индивид.)'} · BHI-топ:{' '}
                     {beverageV2
                       .slice(0, 2)
@@ -8250,7 +8558,7 @@ export const MetabolicHub: React.FC = () => {
                       .join(', ')}
                   </span>
                   {sweatV2?.plan.hyponatremiaRisk && (
-                    <span style={{ display: 'block', color: '#ef4444', marginTop: 4 }}>
+                    <span style={{ display: 'block', color: 'var(--mh-danger, #ef4444)', marginTop: 4 }}>
                       ⚠ Гипонатриемия — добавь Na 500-700мг/л
                     </span>
                   )}
@@ -8261,46 +8569,47 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 9,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   Pre
                   <br />
-                  <b style={{ color: '#06b6d4' }}>{sweatV2?.plan.preMl ?? '—'}мл</b>
+                  <b style={{ color: 'var(--mh-cyan, #06b6d4)' }}>{sweatV2?.plan.preMl ?? '—'}мл</b>
                 </div>
                 <div
                   style={{
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 9,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   During
                   <br />
-                  <b style={{ color: '#06b6d4' }}>{sweatV2?.plan.duringMlPerH ?? '—'}мл/ч</b>
+                  <b style={{ color: 'var(--mh-cyan, #06b6d4)' }}>{sweatV2?.plan.duringMlPerH ?? '—'}мл/ч</b>
                 </div>
                 <div
                   style={{
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 9,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   Post
                   <br />
-                  <b style={{ color: '#06b6d4' }}>{sweatV2?.plan.postMl ?? '—'}мл</b> · {sweatV2?.plan.bottles05 ?? '—'}
+                  <b style={{ color: 'var(--mh-cyan, #06b6d4)' }}>{sweatV2?.plan.postMl ?? '—'}мл</b> ·{' '}
+                  {sweatV2?.plan.bottles05 ?? '—'}
                   ×0.5л
                 </div>
               </div>
@@ -8308,9 +8617,9 @@ export const MetabolicHub: React.FC = () => {
                 style={{
                   marginTop: 6,
                   fontSize: 9,
-                  color: 'rgba(255,255,255,0.55)',
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  color: 'rgba(var(--mh-text-rgb), 0.55)',
+                  background: 'rgba(var(--mh-text-rgb), 0.03)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   borderRadius: 8,
                   padding: '7px 10px',
                 }}
@@ -8328,16 +8637,23 @@ export const MetabolicHub: React.FC = () => {
                     padding: 14,
                     borderRadius: 12,
                     background: mets.hasMetS
-                      ? 'rgba(239,68,68,0.08)'
+                      ? 'rgba(var(--mh-danger-rgb), 0.08)'
                       : metsChecked < 5
-                        ? 'rgba(255,255,255,0.03)'
-                        : 'rgba(34,197,94,0.08)',
-                    border: `1px solid ${mets.hasMetS ? 'rgba(239,68,68,0.18)' : metsChecked < 5 ? 'rgba(255,255,255,0.06)' : 'rgba(34,197,94,0.18)'}`,
+                        ? 'rgba(var(--mh-text-rgb), 0.03)'
+                        : 'rgba(var(--mh-success-rgb), 0.08)',
+                    border: `1px solid ${mets.hasMetS ? 'rgba(var(--mh-danger-rgb), 0.18)' : metsChecked < 5 ? 'rgba(var(--mh-text-rgb), 0.06)' : 'rgba(var(--mh-success-rgb), 0.18)'}`,
                     textAlign: 'center',
                   }}
                 >
                   <div
-                    style={{ fontSize: 10, color: mets.hasMetS ? '#ef4444' : metsChecked < 5 ? '#94a3b8' : '#22c55e' }}
+                    style={{
+                      fontSize: 10,
+                      color: mets.hasMetS
+                        ? 'var(--mh-danger, #ef4444)'
+                        : metsChecked < 5
+                          ? 'var(--mh-slate, #94a3b8)'
+                          : 'var(--mh-success, #22c55e)',
+                    }}
                   >
                     MetS ATP III · {mets.hasMetS ? `${mets.score}/5` : `проверено ${metsChecked}/5`}
                   </div>
@@ -8345,12 +8661,16 @@ export const MetabolicHub: React.FC = () => {
                     style={{
                       fontSize: 18,
                       fontWeight: 900,
-                      color: mets.hasMetS ? '#ef4444' : metsChecked < 5 ? '#fff' : '#22c55e',
+                      color: mets.hasMetS
+                        ? 'var(--mh-danger, #ef4444)'
+                        : metsChecked < 5
+                          ? 'var(--mh-text, #fff)'
+                          : 'var(--mh-success, #22c55e)',
                     }}
                   >
                     {mets.hasMetS ? 'MetS' : metsChecked < 5 ? 'Мало данных' : 'Нет MetS'}
                   </div>
-                  <div style={{ fontSize: 8, color: '#fff' }}>
+                  <div style={{ fontSize: 8, color: 'var(--mh-text, #fff)' }}>
                     {mets.criteria.join(', ') || 'критериев 0'} ·{' '}
                     {metsChecked < 5 ? 'нужны талия, ТГ, ЛПВП, АД и глюкоза — пустые не считаются «нормой»' : mets.note}
                   </div>
@@ -8359,10 +8679,10 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     fontSize: 9,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                     lineHeight: 1.35,
                   }}
                 >
@@ -8373,11 +8693,13 @@ export const MetabolicHub: React.FC = () => {
                   {fib4 && fib4 >= 1.3 ? (fib4 > 2.67 ? '⚠ высок' : '⚠') : ''} · QUICKI {quicki ?? '—'}{' '}
                   {quicki && quicki < 0.33 ? '⚠' : ''}
                   <br />
-                  <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)' }}>
+                  <span style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.55)' }}>
                     ATP III ≥3/5 = MetS. TyG =ln(TG×Gluc/2) ≥8.8 IR. FIB-4 &lt;1.30 низкий &gt;2.67 высокий.
                   </span>
                   <br />
-                  <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)' }}>{IR_MARKERS_SHARED_INPUT_NOTE}.</span>
+                  <span style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.55)' }}>
+                    {IR_MARKERS_SHARED_INPUT_NOTE}.
+                  </span>
                 </div>
               </div>
               <div style={{ marginTop: 8, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
@@ -8385,31 +8707,42 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 9,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   TyG
                   <br />
-                  <b style={{ color: tyg && tyg >= 8.8 ? '#ef4444' : '#22c55e' }}>{tyg ?? '—'}</b>
+                  <b style={{ color: tyg && tyg >= 8.8 ? 'var(--mh-danger, #ef4444)' : 'var(--mh-success, #22c55e)' }}>
+                    {tyg ?? '—'}
+                  </b>
                 </div>
                 <div
                   style={{
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 9,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   FIB-4
                   <br />
-                  <b style={{ color: fib4 && fib4 > 2 ? '#ef4444' : fib4 && fib4 > 1.3 ? '#f59e0b' : '#22c55e' }}>
+                  <b
+                    style={{
+                      color:
+                        fib4 && fib4 > 2
+                          ? 'var(--mh-danger, #ef4444)'
+                          : fib4 && fib4 > 1.3
+                            ? 'var(--mh-warning, #f59e0b)'
+                            : 'var(--mh-success, #22c55e)',
+                    }}
+                  >
                     {fib4 ?? '—'}
                   </b>{' '}
                   · APRI {apri ?? '—'}
@@ -8419,9 +8752,9 @@ export const MetabolicHub: React.FC = () => {
                 style={{
                   marginTop: 6,
                   fontSize: 9,
-                  color: 'rgba(255,255,255,0.45)',
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  color: 'rgba(var(--mh-text-rgb), 0.45)',
+                  background: 'rgba(var(--mh-text-rgb), 0.03)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   borderRadius: 8,
                   padding: '7px 10px',
                 }}
@@ -8438,38 +8771,51 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 14,
                     borderRadius: 12,
-                    background: refeedNeed.needed ? 'rgba(245,158,11,0.08)' : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${refeedNeed.needed ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.06)'}`,
+                    background: refeedNeed.needed
+                      ? 'rgba(var(--mh-warning-rgb), 0.08)'
+                      : 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: `1px solid ${refeedNeed.needed ? 'rgba(var(--mh-warning-rgb), 0.18)' : 'rgba(var(--mh-text-rgb), 0.06)'}`,
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 10, color: refeedNeed.needed ? '#f59e0b' : 'rgba(255,255,255,0.55)' }}>
+                  <div
+                    style={{
+                      fontSize: 10,
+                      color: refeedNeed.needed ? 'var(--mh-warning, #f59e0b)' : 'rgba(var(--mh-text-rgb), 0.55)',
+                    }}
+                  >
                     Refeed — лептин/T3
                   </div>
-                  <div style={{ fontSize: 16, fontWeight: 900, color: refeedNeed.needed ? '#f59e0b' : '#fff' }}>
+                  <div
+                    style={{
+                      fontSize: 16,
+                      fontWeight: 900,
+                      color: refeedNeed.needed ? 'var(--mh-warning, #f59e0b)' : 'var(--mh-text, #fff)',
+                    }}
+                  >
                     {refeedNeed.needed
                       ? `+${refeedNeed.carbBoostPct}% углей`
                       : refeedNeed.known
                         ? 'Не нужен'
                         : 'Нужны данные'}
                   </div>
-                  <div style={{ fontSize: 8, color: '#fff' }}>{refeedNeed.note}</div>
+                  <div style={{ fontSize: 8, color: 'var(--mh-text, #fff)' }}>{refeedNeed.note}</div>
                 </div>
                 <div
                   style={{
                     padding: 10,
                     borderRadius: 10,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     fontSize: 9,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                     lineHeight: 1.4,
                   }}
                 >
                   Diet break (Trexler/Helms): 2 нед на поддержании каждые 6 нед дефицита — лептин/T3 и соблюдение;
                   MATADOR (Byrne 2018) показал, что брейки не мешают результату (RMR сохраняется лучше continuous).
                   <br />
-                  <span style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)' }}>
+                  <span style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.55)' }}>
                     {dietBreakPlan && goalV2
                       ? `Цель ${targetWeight}кг → ${goalV2.deficitWeeks} нед дефицита + ${goalV2.breaks}×${goalV2.breakWeeks} нед брейка = ${dietBreakPlan.length} нед (срок цели ${goalV2.weeks} нед).`
                       : goalV2 && goalV2.deficitWeeks > 0
@@ -8484,10 +8830,14 @@ export const MetabolicHub: React.FC = () => {
                           style={{
                             padding: '3px 6px',
                             borderRadius: 6,
-                            background: p.phase === 'deficit' ? 'rgba(239,68,68,0.10)' : 'rgba(34,197,94,0.10)',
-                            border: `1px solid ${p.phase === 'deficit' ? 'rgba(239,68,68,0.18)' : 'rgba(34,197,94,0.18)'}`,
+                            background:
+                              p.phase === 'deficit'
+                                ? 'rgba(var(--mh-danger-rgb), 0.10)'
+                                : 'rgba(var(--mh-success-rgb), 0.10)',
+                            border: `1px solid ${p.phase === 'deficit' ? 'rgba(var(--mh-danger-rgb), 0.18)' : 'rgba(var(--mh-success-rgb), 0.18)'}`,
                             fontSize: 8,
-                            color: p.phase === 'deficit' ? '#f87171' : '#22c55e',
+                            color:
+                              p.phase === 'deficit' ? 'var(--mh-danger-bright, #f87171)' : 'var(--mh-success, #22c55e)',
                           }}
                         >
                           {p.week}:{p.phase === 'deficit' ? '−' : '○'}
@@ -8502,26 +8852,26 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 9,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   Недель в дефиците
                   <br />
-                  <b style={{ color: '#8b5cf6' }}>{weeksInDeficit ?? '—'}</b>
+                  <b style={{ color: 'var(--mh-violet-strong, #8b5cf6)' }}>{weeksInDeficit ?? '—'}</b>
                 </div>
                 <div
                   style={{
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                     textAlign: 'center',
                     fontSize: 9,
-                    color: '#fff',
+                    color: 'var(--mh-text, #fff)',
                   }}
                 >
                   Caffeine curve
@@ -8529,17 +8879,17 @@ export const MetabolicHub: React.FC = () => {
                   {caffeineKnown ? (
                     (caffeineMg ?? 0) > 0 ? (
                       <>
-                        <b style={{ color: '#8b5cf6' }}>{caffeineCurve.remainingMg}мг</b> · HL 5ч · cut-off{' '}
-                        {caffeineCurve.sleepCutoffH}ч
+                        <b style={{ color: 'var(--mh-violet-strong, #8b5cf6)' }}>{caffeineCurve.remainingMg}мг</b> · HL
+                        5ч · cut-off {caffeineCurve.sleepCutoffH}ч
                       </>
                     ) : (
                       <>
-                        <b style={{ color: '#8b5cf6' }}>0мг</b> · кофеина нет
+                        <b style={{ color: 'var(--mh-violet-strong, #8b5cf6)' }}>0мг</b> · кофеина нет
                       </>
                     )
                   ) : (
                     <>
-                      <b style={{ color: '#8b5cf6' }}>—</b> · введи мг/сут
+                      <b style={{ color: 'var(--mh-violet-strong, #8b5cf6)' }}>—</b> · введи мг/сут
                     </>
                   )}
                 </div>
@@ -8549,14 +8899,14 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   }}
                 >
                   <div
                     style={{
                       fontSize: 8,
-                      color: 'rgba(255,255,255,0.55)',
+                      color: 'rgba(var(--mh-text-rgb), 0.55)',
                       textTransform: 'uppercase',
                       marginBottom: 4,
                     }}
@@ -8567,10 +8917,10 @@ export const MetabolicHub: React.FC = () => {
                     <PopupNumber label="Дней" value={carbLoadDays} min={1} max={3} onChange={setCarbLoadDays} />
                     <PopupNumber label="г/кг" value={carbGPerKg} min={6} max={12} step={0.5} onChange={setCarbGPerKg} />
                   </div>
-                  <div style={{ fontSize: 8, color: '#22c55e', marginTop: 4 }}>
+                  <div style={{ fontSize: 8, color: 'var(--mh-success, #22c55e)', marginTop: 4 }}>
                     {carbLoad.dailyG}г/сут · всего {carbLoad.totalCarbG}г
                   </div>
-                  <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', marginTop: 2, lineHeight: 1.35 }}>
+                  <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.5)', marginTop: 2, lineHeight: 1.35 }}>
                     {carbLoad.caveat}
                   </div>
                 </div>
@@ -8578,14 +8928,14 @@ export const MetabolicHub: React.FC = () => {
                   style={{
                     padding: 8,
                     borderRadius: 8,
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.06)',
+                    background: 'rgba(var(--mh-text-rgb), 0.03)',
+                    border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   }}
                 >
                   <div
                     style={{
                       fontSize: 8,
-                      color: 'rgba(255,255,255,0.55)',
+                      color: 'rgba(var(--mh-text-rgb), 0.55)',
                       textTransform: 'uppercase',
                       marginBottom: 4,
                     }}
@@ -8603,21 +8953,21 @@ export const MetabolicHub: React.FC = () => {
                       onChange={setSodiumGPerDay}
                     />
                   </div>
-                  <div style={{ fontSize: 8, color: '#f59e0b', marginTop: 4 }}>
+                  <div style={{ fontSize: 8, color: 'var(--mh-warning, #f59e0b)', marginTop: 4 }}>
                     {sodiumLoad.dailyG}г/сут · всего {sodiumLoad.totalSodiumG}г
                   </div>
-                  <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', marginTop: 2, lineHeight: 1.35 }}>
+                  <div style={{ fontSize: 8, color: 'rgba(var(--mh-text-rgb), 0.5)', marginTop: 2, lineHeight: 1.35 }}>
                     {sodiumLoad.caveat}
                   </div>
                   {/* персональный флаг: общая оговорка + известные АД/HCT этого человека */}
                   {((systolic != null && systolic >= 140) || (diastolic != null && diastolic >= 90)) && (
-                    <div style={{ fontSize: 8, color: '#ef4444', marginTop: 3, lineHeight: 1.35 }}>
+                    <div style={{ fontSize: 8, color: 'var(--mh-danger, #ef4444)', marginTop: 3, lineHeight: 1.35 }}>
                       ⚠ Твоё АД {systolic ?? '—'}/{diastolic ?? '—'} — Na-загрузка не для тебя (ESC: ≥140/90), сначала
                       врач.
                     </div>
                   )}
                   {hematology.hct != null && hematology.hct > 51 && (
-                    <div style={{ fontSize: 8, color: '#ef4444', marginTop: 3, lineHeight: 1.35 }}>
+                    <div style={{ fontSize: 8, color: 'var(--mh-danger, #ef4444)', marginTop: 3, lineHeight: 1.35 }}>
                       ⚠ Твой HCT {hematology.hct}% — при сгущении Na-загрузка добавляет риск тромбоза, не делай.
                     </div>
                   )}
@@ -8638,10 +8988,10 @@ export const MetabolicHub: React.FC = () => {
                         background:
                           mg > 0
                             ? h <= caffeineHoursSince
-                              ? '#8b5cf6'
-                              : 'rgba(139,92,246,0.25)'
-                            : 'rgba(255,255,255,0.06)',
-                        border: '1px solid rgba(255,255,255,0.06)',
+                              ? 'var(--mh-violet-strong, #8b5cf6)'
+                              : 'rgba(var(--mh-violet-strong-rgb), 0.25)'
+                            : 'rgba(var(--mh-text-rgb), 0.06)',
+                        border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                       }}
                       title={mg > 0 ? `${h}ч: ${c}мг` : `${h}ч: кофеин не задан`}
                     />
@@ -8651,7 +9001,7 @@ export const MetabolicHub: React.FC = () => {
               <div
                 style={{
                   fontSize: 7,
-                  color: 'rgba(255,255,255,0.35)',
+                  color: 'rgba(var(--mh-text-rgb), 0.35)',
                   display: 'flex',
                   justifyContent: 'space-between',
                 }}
@@ -8664,9 +9014,9 @@ export const MetabolicHub: React.FC = () => {
                 style={{
                   marginTop: 6,
                   fontSize: 8,
-                  color: 'rgba(255,255,255,0.45)',
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  color: 'rgba(var(--mh-text-rgb), 0.45)',
+                  background: 'rgba(var(--mh-text-rgb), 0.03)',
+                  border: '1px solid rgba(var(--mh-text-rgb), 0.06)',
                   borderRadius: 8,
                   padding: '6px 8px',
                 }}
@@ -8693,9 +9043,9 @@ export const MetabolicHub: React.FC = () => {
             minHeight: 44,
             padding: '10px 12px',
             borderRadius: 10,
-            border: '1px solid rgba(34,197,94,0.22)',
-            background: 'rgba(34,197,94,0.08)',
-            color: '#4ade80',
+            border: '1px solid rgba(var(--mh-success-rgb), 0.22)',
+            background: 'rgba(var(--mh-success-rgb), 0.08)',
+            color: 'var(--mh-success-bright, #4ade80)',
             fontSize: 10,
             fontWeight: 800,
             cursor: 'pointer',
@@ -8717,9 +9067,9 @@ export const MetabolicHub: React.FC = () => {
             minHeight: 44,
             padding: '10px 12px',
             borderRadius: 10,
-            border: '1px solid rgba(255,255,255,0.10)',
-            background: 'rgba(255,255,255,0.04)',
-            color: '#fff',
+            border: '1px solid rgba(var(--mh-text-rgb), 0.10)',
+            background: 'rgba(var(--mh-text-rgb), 0.04)',
+            color: 'var(--mh-text, #fff)',
             fontSize: 10,
             fontWeight: 800,
             cursor: 'pointer',
@@ -8766,9 +9116,9 @@ export const MetabolicHub: React.FC = () => {
             minHeight: 44,
             padding: '10px 12px',
             borderRadius: 10,
-            border: '1px solid rgba(96,165,250,0.22)',
-            background: 'rgba(96,165,250,0.10)',
-            color: '#60a5fa',
+            border: '1px solid rgba(var(--mh-info-rgb), 0.22)',
+            background: 'rgba(var(--mh-info-rgb), 0.10)',
+            color: 'var(--mh-info, #60a5fa)',
             fontSize: 10,
             fontWeight: 800,
             cursor: 'pointer',
@@ -8856,9 +9206,9 @@ export const MetabolicHub: React.FC = () => {
             minHeight: 44,
             padding: '10px 12px',
             borderRadius: 10,
-            border: '1px solid rgba(167,139,250,0.22)',
-            background: 'rgba(167,139,250,0.10)',
-            color: '#a78bfa',
+            border: '1px solid rgba(var(--mh-violet-rgb), 0.22)',
+            background: 'rgba(var(--mh-violet-rgb), 0.10)',
+            color: 'var(--mh-violet, #a78bfa)',
             fontSize: 10,
             fontWeight: 800,
             cursor: 'pointer',
@@ -8874,9 +9224,9 @@ export const MetabolicHub: React.FC = () => {
             minHeight: 44,
             padding: '10px 12px',
             borderRadius: 10,
-            border: '1px solid rgba(239,68,68,0.22)',
-            background: 'rgba(239,68,68,0.08)',
-            color: '#f87171',
+            border: '1px solid rgba(var(--mh-danger-rgb), 0.22)',
+            background: 'rgba(var(--mh-danger-rgb), 0.08)',
+            color: 'var(--mh-danger-bright, #f87171)',
             fontSize: 10,
             fontWeight: 800,
             cursor: 'pointer',
@@ -8891,7 +9241,7 @@ export const MetabolicHub: React.FC = () => {
           style={{
             fontSize: 10,
             fontWeight: 800,
-            color: 'rgba(255,255,255,0.78)',
+            color: 'rgba(var(--mh-text-rgb), 0.78)',
             cursor: 'pointer',
             minHeight: 44,
             display: 'flex',
@@ -8900,7 +9250,7 @@ export const MetabolicHub: React.FC = () => {
         >
           📚 Источники и дисклеймер
         </summary>
-        <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', lineHeight: 1.5, marginTop: 6 }}>
+        <div style={{ fontSize: 9, color: 'rgba(var(--mh-text-rgb), 0.45)', lineHeight: 1.5, marginTop: 6 }}>
           Источники: Mifflin-St Jeor 1990 · Cunningham 1991 · Katch-McArdle · Owen 1986 · Ten Haaf 2014 ·
           Harris-Benedict R 1984 · Henry Oxford 2005 · Livingston 2005 Frankfield · EFSA 2010 · IOM 2004 · Baker 2017
           sweat · ISSN Helms 2014 · Morton 2018 · Schoenfeld/Aragon 2018 · Res 2012 pre-sleep · Navy Hodgdon 1984 ·

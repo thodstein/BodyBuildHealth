@@ -7453,3 +7453,69 @@ html:not([data-theme='light']):not([data-apk-theme='light']) textarea::placehold
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(140, 190, 255, 0.1);
 }
+
+/* ═══ METABOLIC HUB / PROTEIN KIDNEY — DARK PALETTE ═══════════════════════
+   Единая тёмная палитра «Метаболики» и «Белка/почек» (значения 1-в-1
+   совпадают с прежними inline-цветами). Токены объявлены на корнях экранов
+   и на порталах попапов (порталы рендерятся в body вне корня экрана). */
+.nut-metabolic,
+.pk-panel,
+.mh-popupoverlay,
+.pl-popupoverlay {
+  /* Текст и поверхности */
+  --mh-text: #ffffff;
+  --mh-on-accent: #000000;
+  --mh-popup: #18181b;
+
+  /* Семантические акценты */
+  --mh-accent: #00e68a;
+  --mh-success: #22c55e;
+  --mh-success-bright: #4ade80;
+  --mh-warning: #f59e0b;
+  --mh-warning-bright: #fbbf24;
+  --mh-yellow: #eab308;
+  --mh-yellow-bright: #facc15;
+  --mh-danger: #ef4444;
+  --mh-danger-bright: #f87171;
+  --mh-danger-deep: #dc2626;
+  --mh-info: #60a5fa;
+  --mh-info-strong: #3b82f6;
+  --mh-sky: #38bdf8;
+  --mh-sky-light: #7dd3fc;
+  --mh-blue-light: #93c5fd;
+  --mh-violet: #a78bfa;
+  --mh-violet-strong: #8b5cf6;
+  --mh-cyan: #06b6d4;
+  --mh-teal: #14b8a6;
+  --mh-orange: #f97316;
+  --mh-orange-light: #fb923c;
+  --mh-amber-deep: #d97706;
+  --mh-rose: #f43f5e;
+  --mh-pink: #f472b6;
+  --mh-pink-light: #f9a8d4;
+  --mh-lime: #84cc16;
+  --mh-slate: #94a3b8;
+  --mh-slate-light: #cbd5e1;
+
+  /* RGB-тройки для полупрозрачных подложек/рамок: rgba(var(--mh-*-rgb), α) */
+  --mh-text-rgb: 255, 255, 255;
+  --mh-black-rgb: 0, 0, 0;
+  --mh-card-rgb: 24, 24, 27;
+  --mh-sticky-rgb: 10, 10, 12;
+  --mh-accent-rgb: 0, 230, 138;
+  --mh-success-rgb: 34, 197, 94;
+  --mh-warning-rgb: 245, 158, 11;
+  --mh-danger-rgb: 239, 68, 68;
+  --mh-info-rgb: 96, 165, 250;
+  --mh-orange-rgb: 249, 115, 22;
+  --mh-cyan-rgb: 6, 182, 214;
+  --mh-violet-rgb: 167, 139, 250;
+  --mh-violet-strong-rgb: 139, 92, 246;
+  --mh-yellow-rgb: 234, 179, 8;
+  --mh-sky-rgb: 56, 189, 248;
+  --mh-sky-alt-rgb: 56, 165, 250;
+  --mh-rose-rgb: 244, 63, 94;
+  --mh-lime-rgb: 132, 204, 22;
+  --mh-teal-rgb: 20, 184, 166;
+  --mh-slate-rgb: 148, 163, 184;
+}
