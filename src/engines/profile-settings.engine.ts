@@ -14,7 +14,7 @@
  */
 
 import { getWeightLog, saveWeightLogSync, WEIGHT_LOG_KEY, type WeightEntry } from './profile-store';
-import { parseLocalIsoDate } from '../core/local-date';
+import { localIsoDate, parseLocalIsoDate } from '../core/local-date';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Types
@@ -266,7 +266,7 @@ export interface GoalStartWeight {
 function goalIsoDay(value: unknown): string {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
     const d = new Date(value);
-    return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : '';
+    return Number.isFinite(d.getTime()) ? localIsoDate(d) : '';
   }
   if (typeof value !== 'string') return '';
   const trimmed = value.trim();
@@ -274,7 +274,7 @@ function goalIsoDay(value: unknown): string {
   if (prefix) return prefix[1];
   const ms = Date.parse(trimmed);
   if (!Number.isFinite(ms)) return '';
-  return new Date(ms).toISOString().slice(0, 10);
+  return localIsoDate(new Date(ms));
 }
 
 /**

@@ -43,6 +43,7 @@ import { storeContestPrepPlan } from '../../../engines/bb/bb-contest-prep-sync';
 import { buildPrepCycleAsync, buildPrepSeasonAsync } from '../../../engines/bb/bb-build-async';
 import { printHtmlApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { loadSessions } from '../../../engines/workout-logger.engine';
+import { ruCount, RU_CYCLES, RU_STARTS } from '../../../engines/ru-plural';
 import {
   prepProfileDefaults,
   validateManualPrepConfig,
@@ -876,7 +877,7 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
         setBuiltSig(formSignature(form, comps));
         setStatus({
           tone: 'ok',
-          text: `Сезон собран: ${res.result.cycles.length} цикл(а). Выберите старт и примените недели.`,
+          text: `Сезон собран: ${ruCount(res.result.cycles.length, RU_CYCLES)}. Выберите старт и примените недели.`,
         });
         return;
       }
@@ -1716,7 +1717,7 @@ export const PrepCycleCard: React.FC<PrepCycleCardProps> = ({ program, onChange,
               }}
             >
               <div style={{ fontSize: 11, fontWeight: 800, color: '#93c5fd' }}>
-                🏁 Сезон: {season.cycles.length} старт(а) — выберите цикл
+                🏁 Сезон: {ruCount(season.cycles.length, RU_STARTS)} — выберите цикл
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, minWidth: 0 }}>
                 {season.summary.map((s, i) => {

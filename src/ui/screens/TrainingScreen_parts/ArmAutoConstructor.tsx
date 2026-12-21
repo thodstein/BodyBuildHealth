@@ -196,7 +196,7 @@ import { AdSwitch, AdSheetSelect } from './arm-design-system';
 import { EditorPopupSelect } from './EditorPopup';
 import { isNativeApp } from '../../../core/app-platform';
 import { ensureArmApkStyles } from './arm-apk-loader';
-import { ruCount, RU_SETS, RU_BLOCKS } from '../../../engines/ru-plural';
+import { ruCount, RU_SETS, RU_BLOCKS, RU_MEASUREMENTS, RU_DRILLS } from '../../../engines/ru-plural';
 
 /** Русские подписи грейда оценки качества ARM-плана (scoreArmPlan). */
 const ARM_PLAN_SCORE_BAND_RU: Record<string, string> = {
@@ -5627,7 +5627,7 @@ export function ArmAutoConstructor() {
                   });
                   if (res.level) setLevel(BENCH_LEVEL_TO_ARM[res.level] || level);
                   flash(
-                    `🧪 Из тестовой недели (${res.confidence}): ${patch.length} замер(ов) → ${patch
+                    `🧪 Из тестовой недели (${res.confidence}): ${ruCount(patch.length, RU_MEASUREMENTS)} → ${patch
                       .map(([k, v]) => `${ARM_MUSCLE_RU[k] || k} ${v} кг`)
                       .join(
                         ', ',
@@ -5685,7 +5685,7 @@ export function ArmAutoConstructor() {
                     {(() => {
                       const list = (viewPlan as any).techniqueCurriculum as Array<any>;
                       const first = list[0];
-                      return `${list.length} дрилл(ов). Неделя ${first.week}: ${first.name} — ${first.label}${first.embeddedIn ? ` → «${first.embeddedIn}»` : ''}.`;
+                      return `${ruCount(list.length, RU_DRILLS)}. Неделя ${first.week}: ${first.name} — ${first.label}${first.embeddedIn ? ` → «${first.embeddedIn}»` : ''}.`;
                     })()}
                   </div>
                 )}

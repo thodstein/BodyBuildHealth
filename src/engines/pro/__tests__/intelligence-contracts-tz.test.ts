@@ -1,5 +1,10 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { shouldTrain, analyzeRecovery, normalizeFatigue, normalizeSleepQuality } from '../../recovery-optimization.engine';
+import {
+  shouldTrain,
+  analyzeRecovery,
+  normalizeFatigue,
+  normalizeSleepQuality,
+} from '../../recovery-optimization.engine';
 import { predictLabTrend, generateReadinessForecast, runWhatIf } from '../../predictive.engine';
 import { trafficLight, ACWR_ZONE_META, type ACWRZone } from '../training-load.engine';
 import { getCalibrationStats, recordSessionRIR, clearCalibrationData } from '../../rir-calibration.engine';
@@ -8,15 +13,19 @@ import { localIsoDate } from '../../../ui/screens/TrainingScreen_parts/diary-sha
 /** Сессия дневника нужного вида: recordSessionRIR берёт фактические RPE из сетов. */
 function session(date: string, exName: string, rpe: number[], exerciseId = exName) {
   return {
-    date, focus: 'chest',
-    exercises: [{
-      exerciseId, exerciseName: exName,
-      sets: rpe.map(r => ({ weightKg: 80, reps: 8, rpe: r })),
-    }],
+    date,
+    focus: 'chest',
+    exercises: [
+      {
+        exerciseId,
+        exerciseName: exName,
+        sets: rpe.map((r) => ({ weightKg: 80, reps: 8, rpe: r })),
+      },
+    ],
   } as any;
 }
-function plan(name: string, rir: number) {
-  return { exercises: [{ name, targetSets: [{ rir }] }] } as any;
+function plan(name: string, rir: number, sets = 1) {
+  return { exercises: [{ name, targetSets: Array.from({ length: sets }, () => ({ rir })) }] } as any;
 }
 
 describe('E12 shouldTrain — все 5 ветвей', () => {
@@ -94,10 +103,20 @@ describe('E12 контракт шкал: fatigueScore и качество сна
 
   it('analyzeRecovery: сон и HRV двигают ИТОГОВЫЙ индекс, готовность — входной самоотчёт', () => {
     const rested = analyzeRecovery({
-      fatigueScore: 1, sleep: { hours: 8, quality: 9 }, stress: 1, soreness: 1, motivation: 9, hrv: { rmssd: 60 },
+      fatigueScore: 1,
+      sleep: { hours: 8, quality: 9 },
+      stress: 1,
+      soreness: 1,
+      motivation: 9,
+      hrv: { rmssd: 60 },
     } as any);
     const fried = analyzeRecovery({
-      fatigueScore: 0.9, sleep: { hours: 5, quality: 3 }, stress: 9, soreness: 8, motivation: 3, hrv: { rmssd: 20 },
+      fatigueScore: 0.9,
+      sleep: { hours: 5, quality: 3 },
+      stress: 9,
+      soreness: 8,
+      motivation: 3,
+      hrv: { rmssd: 20 },
     } as any);
     // считаемый показатель — overallRecoveryIndex
     expect(rested.overallRecoveryIndex).toBeGreaterThan(fried.overallRecoveryIndex);
@@ -153,9 +172,9 @@ describe('E12 predictLabTrend', () => {
   });
 
   it('runWhatIf: изменение препарата двигает риск, калорий/сон — готовность, всё с расшифровкой', () => {
-    const drug = runWhatIf(30, 70, { drugChange: { test: 2 } });     // ×2 препарата → +12 риска
-    const kcal = runWhatIf(30, 70, { calorieChange: -500 });          // −500 ккал → −2 ед. готовности
-    const sleep = runWhatIf(30, 70, { sleepChange: -1 });            // −1 ч сна → −5 ед.
+    const drug = runWhatIf(30, 70, { drugChange: { test: 2 } }); // ×2 препарата → +12 риска
+    const kcal = runWhatIf(30, 70, { calorieChange: -500 }); // −500 ккал → −2 ед. готовности
+    const sleep = runWhatIf(30, 70, { sleepChange: -1 }); // −1 ч сна → −5 ед.
     expect(drug.riskDelta).toBeCloseTo(12, 5);
     expect(drug.readinessDelta).toBe(0);
     expect(kcal.readinessDelta).toBeCloseTo(-2, 5);
@@ -231,9 +250,9 @@ describe('E12 getCalibrationStats (RIR-калибровка)', () => {
 
   it('считает среднее систематическое смещение planned−actual по всем подходам', () => {
     // план RIR 2, факт RPE 9 → фактический RIR 1 → смещение +1 на каждый подход (2+1 подхода)
-    recordSessionRIR(session('2026-09-01', 'Жим лёжа', [9, 9]), plan('Жим лёжа', 2));
+    recordSessionRIR(session('2026-09-01', 'Жим лёжа', [9, 9]), plan('Жим лёжа', 2, 2));
     recordSessionRIR(session('2026-09-02', 'Жим лёжа', [9]), plan('Жим лёжа', 2));
-    recordSessionRIR(session('2026-09-03', 'Тяга', [7]), plan('Тяга', 3));   // план 3, факт 3 → 0
+    recordSessionRIR(session('2026-09-03', 'Тяга', [7]), plan('Тяга', 3)); // план 3, факт 3 → 0
     const s = getCalibrationStats();
     expect(s.totalSets).toBe(4);
     expect(s.totalExercises).toBe(2);
@@ -254,7 +273,7 @@ describe('E12 getCalibrationStats (RIR-калибровка)', () => {
 
   it('список упражнений отсортирован по числу точек (самые собранные сверху)', () => {
     recordSessionRIR(session('2026-09-01', 'Разгиб', [8]), plan('Разгиб', 2));
-    recordSessionRIR(session('2026-09-02', 'Жим', [8, 8, 8]), plan('Жим', 2));
+    recordSessionRIR(session('2026-09-02', 'Жим', [8, 8, 8]), plan('Жим', 2, 3));
     const s = getCalibrationStats();
     expect(s.exercises[0].exerciseName).toBe('Жим');
     expect(s.exercises[0].totalPoints).toBe(3);

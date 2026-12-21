@@ -16,6 +16,7 @@ import { readSelectedDiaryDate, selectedDateLabel } from './diary/diary-selected
 import { mealForNow } from './diary/hooks/useDiaryMealTypes';
 import { servingQtyGrams } from './diary/food-favorites';
 import { DIARY_SAVE_FAILED_TOAST } from './diary/diary-save-toast';
+import { localIsoDate } from '../../../core/local-date';
 
 const CATEGORIES: { value: string; label: string }[] = [
   { value: 'protein', label: 'Белки' },
@@ -228,7 +229,7 @@ export const NutritionCustomFood: React.FC = () => {
         ...(f.fiber ? { fiber: Math.round(f.fiber * ratio * 10) / 10 } : {}),
       });
       window.dispatchEvent(new Event('he-diary-updated'));
-      const dateNote = targetDate !== new Date().toISOString().slice(0, 10) ? ` · ${selectedDateLabel(targetDate)}` : '';
+      const dateNote = targetDate !== localIsoDate() ? ` · ${selectedDateLabel(targetDate)}` : '';
       (window as any).showToast?.(`✅ ${f.name} (${qty}г) → ${targetMeal}${dateNote}`, 'success');
     } catch {
       (window as any).showToast?.(DIARY_SAVE_FAILED_TOAST, 'error');
@@ -257,10 +258,7 @@ export const NutritionCustomFood: React.FC = () => {
         window.dispatchEvent(new Event('he:custom-targets-changed'));
       } catch {}
       try {
-        (window as any).showToast?.(
-          '💾 Свои цели КБЖУ сохранены.',
-          'success',
-        );
+        (window as any).showToast?.('💾 Свои цели КБЖУ сохранены.', 'success');
       } catch {}
     }
   };

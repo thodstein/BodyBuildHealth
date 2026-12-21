@@ -42,6 +42,7 @@ import { plLevelRank } from './lms-selector.engine';
 import { speedOrientationOf } from '../../data/lms-cycles/lms-speed-index';
 import { appendPLTaperWeeks, buildLMSPlan, type LMSBuildOutput } from './lms-builder.engine';
 import { checkTonnageGate } from './pl-tonnage-gate.engine';
+import { ruAdjCount, RU_ADJ_REAL, RU_BLOCKS } from '../ru-plural';
 
 export const PL_SYNTH_MAX_SOURCE_PCT = 1.3;
 export const PL_MINUTES_ESTIMATE = {
@@ -1030,7 +1031,7 @@ export function synthesizePLPlan(rawInput: PLSynthInput): PLSynthResult {
         });
       }
       const rationaleParts = [
-        `✅ Синтез (compose): ${selectedBlocks.length} реальных блока(ов) из каталога → ${weeks.length} нед.`,
+        `✅ Синтез (compose): ${ruAdjCount(selectedBlocks.length, RU_ADJ_REAL, RU_BLOCKS)} из каталога → ${weeks.length} нед.`,
         ...selectedBlocks.map(
           (b) => `• нед ${b.startWeek}–${b.endWeek}: «${b.cycleTitle}» (${b.cycleId}) — ${b.reason}`,
         ),

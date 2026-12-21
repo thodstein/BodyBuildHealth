@@ -9,11 +9,12 @@
  * Источник: Bosquet 2007 (тапер) · ISSN 2025 (весогонка/регидратация) ·
  * Lau 2025 + 369MMAFIT 2026 — fight-week практика, не RCT.
  *
- * Детерминизм: все даты — арифметика UTC-полуночи, без Date.now()
- * и локального времени.
+ * Детерминизм: даты — канон календарного дня `core/local-date` (не UTC-день),
+ * без Date.now().
  */
 import type { WeightCutProtocol } from './combat-weight-cut.engine';
 import { weightCutPostWeighInPlan } from './combat-weight-cut.engine';
+import { isIsoDate, shiftIsoDate } from '../../core/local-date';
 
 export type FightWeekPhase = 'last_hard_spar' | 'technical' | 'no_sc' | 'weigh_in' | 'fight' | 'post_weigh_in';
 
@@ -46,25 +47,6 @@ export interface FightWeekProtocol {
   source: string;
 }
 
-/** Тот же канон валидности, что combat-taper.engine:isValidIsoDate — 2025-02-30 не проходит. */
-function isValidIsoDate(str: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
-  const d = new Date(str);
-  if (!Number.isFinite(d.getTime())) return false;
-  return d.toISOString().slice(0, 10) === str;
-}
-
-/** ISO-дата → миллисекунды UTC-полуночи (без локального часового пояса). */
-function isoToUtcMs(iso: string): number {
-  const [y, m, d] = iso.split('-').map(Number);
-  return Date.UTC(y, m - 1, d);
-}
-
-/** Сдвиг ISO-даты на delta дней через UTC-полночь → ISO ГГГГ-ММ-ДД. */
-function utcAddDays(iso: string, delta: number): string {
-  return new Date(isoToUtcMs(iso) + delta * 86400000).toISOString().slice(0, 10);
-}
-
 const SOURCE = 'Bosquet 2007 · ISSN 2025 · Lau 2025/369MMAFIT (практика)';
 
 function basePhase(daysToFight: number): FightWeekPhase {
@@ -75,7 +57,7 @@ function basePhase(daysToFight: number): FightWeekPhase {
 
 /** Тексты ровно из прежнего buildFightWeekTemplateHtml (P7), без новых чисел. */
 function dayFor(fightDate: string, daysToFight: number, phase: FightWeekPhase, sameDay: boolean): FightWeekDay {
-  const date = utcAddDays(fightDate, -daysToFight);
+  const date = shiftIsoDate(fightDate, -daysToFight);
   switch (phase) {
     case 'last_hard_spar':
       return {
@@ -176,8 +158,8 @@ export function buildFightWeekProtocol(input: {
   const sameDay = weighInType === 'same_day_2h';
 
   const rawDate = input.fightDate;
-  const fightDate = typeof rawDate === 'string' && isValidIsoDate(rawDate) ? rawDate : null;
-  const weighInDate = fightDate ? utcAddDays(fightDate, sameDay ? 0 : -1) : null;
+  const fightDate = typeof rawDate === 'string' && isIsoDate(rawDate) ? rawDate : null;
+  const weighInDate = fightDate ? shiftIsoDate(fightDate, sameDay ? 0 : -1) : null;
 
   const notes: string[] = [];
   if (!fightDate) {

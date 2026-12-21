@@ -3,7 +3,7 @@
  * checked-мутации с read-back, честная квота, стрики по локальным датам,
  * лучшая серия, % за 30 дней, валидация своей привычки, неизменность дефолтов.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   HABITS_KEY,
   HABITS_MAX,
@@ -68,6 +68,16 @@ beforeEach(() => {
   localStorage.clear();
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+// Фиксируем «сегодня» для сценариев с зашитыми датами (локальный полдень — без TZ/полуночных сдвигов).
+function freezeToday(iso: { y: number; m: number; d: number }): void {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(iso.y, iso.m - 1, iso.d, 12, 0, 0));
+}
+
 describe('привычки — движок he_habits', () => {
   it('дефолты не мутируются между чтениями; без ключа persisted=false', () => {
     const a = loadHabits();
@@ -81,6 +91,7 @@ describe('привычки — движок he_habits', () => {
   });
 
   it('toggleHabitChecked пишет с read-back и считает серию/лучшую серию/% за 30 дней', () => {
+    freezeToday({ y: 2026, m: 12, d: 20 });
     const st = memoryStorage();
     for (const date of ['2026-12-18', '2026-12-19', '2026-12-20']) {
       const res = toggleHabitChecked('water', { date, storage: st });
@@ -102,6 +113,7 @@ describe('привычки — движок he_habits', () => {
   });
 
   it('серия рвётся при пропуске дня, а лучшая сохраняется по истории', () => {
+    freezeToday({ y: 2026, m: 12, d: 20 });
     const st = memoryStorage();
     for (const date of ['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-20']) {
       toggleHabitChecked('sleep', { date, storage: st });

@@ -40,13 +40,13 @@ type Producer = {
 
 const PRODUCERS: Producer[] = [
   {
-    // 3 сборки плана (`startDate: planAnchorIso()`) + зеркало смены даты старта:
-    // оно переписывает уже опубликованный план с `startDate: startDateInput`
-    // (тот же якорь, но без хелпера — дата приходит из состояния).
+    // 4 сборки плана (`startDate: planAnchorIso()`, включая разовую тренировку D-10) +
+    // зеркало смены даты старта: оно переписывает уже опубликованный план с
+    // `startDate: startDateInput` (тот же якорь, но без хелпера — дата приходит из состояния).
     file: 'src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx',
     expr: 'planAnchorIso()',
-    writes: 4,
-    anchors: 3,
+    writes: 5,
+    anchors: 4,
     importName: 'localIsoDate',
   },
   {

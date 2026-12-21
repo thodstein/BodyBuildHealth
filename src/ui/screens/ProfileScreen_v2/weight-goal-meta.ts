@@ -57,7 +57,7 @@ function metaDate(value: unknown): string | undefined {
   }
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
     const d = new Date(value);
-    return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : undefined;
+    return Number.isFinite(d.getTime()) ? localIsoDate(d) : undefined;
   }
   return undefined;
 }

@@ -31,6 +31,7 @@ import { armAcwrZoneFor, type ArmAcwrZone } from './arm-acwr.engine';
 import { deloadEnforcement } from './arm-pro5-ux.engine';
 import { planArmTestWeeks } from './arm-test-week.engine';
 import { QUALITY_GRADE_THRESHOLDS } from '../quality-score-v2.engine';
+import { ruCount, RU_TYPES } from '../ru-plural';
 
 export type ArmPlanScoreBand = 'excellent' | 'good' | 'fair' | 'weak';
 
@@ -329,7 +330,7 @@ export function scoreArmPlan(plan: ArmPlan | null | undefined, opts: ArmPlanScor
   } else if (validation.status === 'warning' || uniqueWarnings.length > 0) {
     const penalty = Math.min(10, uniqueWarnings.length);
     safetyScore = Math.max(0, safetyMax - penalty);
-    safetyNotes.push(`валидатор: warning (${uniqueWarnings.length} тип(ов) предупреждений, −${penalty}).`);
+    safetyNotes.push(`валидатор: warning (${ruCount(uniqueWarnings.length, RU_TYPES)} предупреждений, −${penalty}).`);
     for (const line of uniqueWarnings.slice(0, 2)) safetyNotes.push(line);
   } else {
     safetyNotes.push('валидатор: ok (ошибок/блоков/MRV-overflow нет).');
@@ -347,7 +348,7 @@ export function scoreArmPlan(plan: ArmPlan | null | undefined, opts: ArmPlanScor
   const underMev = uniqueWarnings.filter((line) => /мало стимула/i.test(line));
   if (underMev.length > 0) {
     volumeScore = Math.max(0, volumeScore - Math.min(8, underMev.length * 2));
-    volumeNotes.push(`ниже MEV: ${underMev.length} тип(ов) предупреждений валидатора.`);
+    volumeNotes.push(`ниже MEV: ${ruCount(underMev.length, RU_TYPES)} предупреждений валидатора.`);
   }
   if (volumeNotes.length === 0) volumeNotes.push('MRV/MEV: превышений лимитов валидатора нет.');
   if (totalMrvOverflowWeeks > 0 && overflowMuscles.size === 0) {

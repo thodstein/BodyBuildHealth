@@ -30,9 +30,11 @@ describe('lab-exercise-diagnosis', () => {
       muscle: 'chest',
       mobilityRestrictions: ['shoulder'],
     });
-    // dips_chest: имя не матчит shoulder-паттерн → mobilityFails 0; флаг через травму ниже.
-    // Проверяем детерминизм: без рестрикций флага нет (честный negative).
-    expect(risky.flags).not.toContain('jointRisk');
+    // dips_chest («Отжимания на брусьях») матчит shoulder-паттерн (dips / отжиман.*брус):
+    // mobilityFails=1 + сустав high → jointRisk; без рестрикций флага нет (честный negative).
+    expect(risky.flags).toContain('jointRisk');
+    expect(risky.issues.some((i) => /OHS fail/.test(i))).toBe(true);
+    expect(risky.score).toBeLessThan(clean.score);
   });
 
   it('jointRisk через травму: fly_db (сустав low) + травма chest', () => {

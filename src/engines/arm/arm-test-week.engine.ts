@@ -13,6 +13,7 @@
  */
 import type { ArmExercise, ArmPlan } from './arm-types';
 import { perExerciseCap, sessionLimitsForArm } from './arm-volume.engine';
+import { ruCount, RU_MEASUREMENTS } from '../ru-plural';
 
 export interface ArmTestWeekOptions {
   every?: number; // 0 = выключено
@@ -210,7 +211,7 @@ export function injectArmTestWeek(plan: ArmPlan, opts: ArmTestWeekOptions = {}):
       });
       added = Math.min(added, limits.maxExercises);
       wk.note =
-        `${wk.note ? `${wk.note} ` : ''}🧪 Тестовая неделя: ${added} замер(ов) — запишите факт для калибровки.`.trim();
+        `${wk.note ? `${wk.note} ` : ''}🧪 Тестовая неделя: ${ruCount(added, RU_MEASUREMENTS)} — запишите факт для калибровки.`.trim();
       result.applied += added;
       result.notes.push(`🧪 Тест Н${wk.week}: ${added} замера (сессия Test).`);
     } else {
