@@ -71,6 +71,7 @@ import {
   normalizeCoachRepeatCount,
   normalizeCoachRepeatUntil,
   normalizeCoachTaskDuration,
+  normalizeCoachTaskIcsUid,
   normalizeCoachTaskLocation,
   normalizeCoachTaskTimeZone,
   normalizeRepeat,
@@ -278,7 +279,10 @@ export function buildPlannerIcs(store: CoachPlannerStore, now: Date = new Date()
     const time = timeParts(task.time);
     const reminder = timeParts(task.reminder);
     const taskTz = time ? (normalizeCoachTaskTimeZone(task.timeZone) ?? null) : null;
-    lines.push('BEGIN:VEVENT', icsProperty('UID', icsUid(task.id)), `DTSTAMP:${stamp}`);
+    // UID события: импортированный UID сохраняем для round-trip и дедупликации,
+    // иначе стабильный детерминированный `planner-<id>@…`.
+    const uidValue = normalizeCoachTaskIcsUid(task.icsUid) ?? icsUid(task.id);
+    lines.push('BEGIN:VEVENT', icsProperty('UID', uidValue), `DTSTAMP:${stamp}`);
     if (time) {
       const durationMin = coachTaskDuration(task) ?? DEFAULT_TIMED_DURATION_MIN;
       if (taskTz) {
@@ -1076,7 +1080,9 @@ export function parsePlannerIcs(text: string): PlannerImportResult {
       if (externalPriority) extra.priority = externalPriority;
       if (statusUp === 'COMPLETED' || (propValue('PERCENT-COMPLETE') ?? '').trim() === '100') extra.done = true;
     }
-    const uid = (propValue('UID') ?? '').trim();
+    const uid = icsUnescape(propValue('UID') ?? '').trim();
+    const icsUidValue = normalizeCoachTaskIcsUid(uid);
+    if (icsUidValue) extra.icsUid = icsUidValue;
     // 1) Новый обратимый UID `planner-<safe>-~<encodeURIComponent(id)>@…`.
     // 2) Прежние `planner-<id>@…` (чистые id) и `planner-<safe>-<hash>@…`
     //    (старые спецсимволы, необратимо) — читаются как раньше.
@@ -1237,11 +1243,23 @@ export function mergePlannerImport(current: CoachPlannerStore, incoming: readonl
   const byId = new Map(current.items.map((t) => [t.id, t]));
   const used = new Set(byId.keys());
   const fingerprints = new Set(current.items.map(taskFingerprint));
+  // UID события ICS — стабильная идентичность: то же событие не дублируется,
+  // даже если его текст поменялся между экспортами/импортами.
+  const uids = new Set<string>();
+  for (const t of current.items) {
+    const uid = normalizeCoachTaskIcsUid(t.icsUid);
+    if (uid) uids.add(uid);
+  }
   let added = 0;
   let renamed = 0;
   let duplicates = 0;
   let dropped = 0;
   for (const raw of incoming) {
+    const incomingUid = normalizeCoachTaskIcsUid(raw.icsUid);
+    if (incomingUid && uids.has(incomingUid)) {
+      duplicates += 1;
+      continue;
+    }
     const fp = taskFingerprint(raw);
     // Дубликат по содержимому пропускаем независимо от id: иначе тот же текст
     // из файла с другими id плодил бы копии. Совпадающий id с тем же
@@ -1266,6 +1284,7 @@ export function mergePlannerImport(current: CoachPlannerStore, incoming: readonl
     used.add(task.id);
     byId.set(task.id, task);
     fingerprints.add(fp);
+    if (incomingUid) uids.add(incomingUid);
     items.push(task);
     added += 1;
   }

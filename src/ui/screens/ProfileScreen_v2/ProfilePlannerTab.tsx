@@ -75,14 +75,22 @@ import {
   COACH_TASK_LISTS,
   COACH_TASK_NOTE_MAX,
   COACH_TASK_TITLE_MAX,
+  COACH_TEMPLATES_MAX,
+  COACH_TEMPLATE_NAME_MAX,
   COACH_USER_LISTS_MAX,
   COACH_LIST_NAME_MAX,
   COACH_WEEKDAY_LABELS,
+  addCoachTemplate,
   addCoachSubtask,
   addCoachFilter,
   addCoachTask,
   addCoachUserList,
+  applyCoachTemplate,
+  buildCoachAgenda,
   buildCoachMonthGrid,
+  buildCoachYearHeatmap,
+  bulkCompleteCoachTasks,
+  bulkRemoveCoachTasks,
   clearCoachTaskList,
   coachPlannerStats,
   coachQuadrant,
@@ -91,10 +99,17 @@ import {
   coachSubtaskProgress,
   coachTaskList,
   coachTaskListLabel,
+  readCoachTemplates,
   readCoachUserLists,
+  removeCoachTemplate,
   removeCoachUserList,
+  renameCoachTemplate,
   renameCoachUserList,
+  rescueOverdueCoachTasks,
+  writeCoachTemplatesChecked,
   writeCoachUserListsChecked,
+  type CoachTaskTemplate,
+  type CoachTaskTemplateStore,
   type CoachUserList,
   type CoachUserListStore,
   coachTaskPriority,
@@ -336,8 +351,11 @@ const LOCAL_EN: Record<string, string> = {
   'Ручной порядок': 'Manual order',
   Список: 'List',
   Неделя: 'Week',
+  Повестка: 'Agenda',
   Канбан: 'Kanban',
   Матрица: 'Matrix',
+  Год: 'Year',
+  Месяц: 'Month',
   'Без тегов': 'No tags',
   Все: 'All',
 
@@ -608,11 +626,12 @@ const SORT_LABELS: Record<CoachSortBy, string> = {
 const GROUP_OPTIONS = Object.keys(GROUP_LABELS) as CoachGroupBy[];
 const SORT_OPTIONS = Object.keys(SORT_LABELS) as CoachSortBy[];
 
-type PlannerView = 'list' | 'week' | 'kanban' | 'matrix';
+type PlannerView = 'list' | 'week' | 'agenda' | 'kanban' | 'matrix';
 
 const VIEW_LABELS: Record<PlannerView, string> = {
   list: 'Список',
   week: 'Неделя',
+  agenda: 'Повестка',
   kanban: 'Канбан',
   matrix: 'Матрица',
 };
@@ -1144,6 +1163,23 @@ export const ProfilePlannerTab: React.FC<{
   const [filterTags, setFilterTags] = useState<string[]>([]);
   const [filterPriority, setFilterPriority] = useState<CoachTaskPriority | 'all'>('all');
   const [view, setView] = useState<PlannerView>('list');
+  // «Повестка»: окно ближайших 7 или 30 дней; «Год» — heatmap календаря.
+  const [agendaDays, setAgendaDays] = useState<7 | 30>(7);
+  const [yearOpen, setYearOpen] = useState(false);
+  // Шаблоны задач/рутины (хранятся отдельным ключом от задач).
+  const [templates, setTemplates] = useState<CoachTaskTemplateStore>(() => readCoachTemplates(ls()));
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [templateName, setTemplateName] = useState('');
+  const [templateRenameId, setTemplateRenameId] = useState<string | null>(null);
+  const [templateRenameName, setTemplateRenameName] = useState('');
+  const [templateDeleteId, setTemplateDeleteId] = useState<string | null>(null);
+  const [templateNotice, setTemplateNotice] = useState<string | null>(null);
+  // Массовые действия над задачами (режим выбора, без native checkbox).
+  const [bulkMode, setBulkMode] = useState(false);
+  const [bulkSelected, setBulkSelected] = useState<string[]>([]);
+  const [bulkConfirmDelete, setBulkConfirmDelete] = useState(false);
+  const [bulkNotice, setBulkNotice] = useState<string | null>(null);
+  const [lastBulkDeleted, setLastBulkDeleted] = useState<CoachTask[] | null>(null);
   const [groupBy, setGroupBy] = useState<CoachGroupBy>('none');
   const [sortBy, setSortBy] = useState<CoachSortBy>('smart');
   const [showDone, setShowDone] = useState(true);
@@ -1269,6 +1305,7 @@ export const ProfilePlannerTab: React.FC<{
         setFilterAthletes(readFilterAthletes(ls()));
         setSources(readAgendaSources(ls()));
         setUserLists(readCoachUserLists(ls()));
+        setTemplates(readCoachTemplates(ls()));
       }
       setTimeOverrides(readAgendaTimeOverrides(ls()));
       setRefreshTick((t) => t + 1);
@@ -1754,8 +1791,13 @@ export const ProfilePlannerTab: React.FC<{
   // Вид «Неделя» показывает 7 дней от выбранной даты (или сегодня), если не
   // выбран умный список/поиск — они сохраняют свою область.
   const weekScoped = view === 'week' && smart === 'all' && !globalSearch;
-  const scopeFrom = smart === 'all' && !globalSearch ? (weekScoped ? weekFrom : selected) : undefined;
-  const scopeTo = smart === 'all' && !globalSearch ? (weekScoped ? weekTo : selected) : undefined;
+  // «Повестка» — просроченные и ближайшие 7/30 дней, тоже пока умный список не выбран.
+  const agendaScoped = view === 'agenda' && smart === 'all' && !globalSearch;
+  const agendaEnd = shiftIsoDate(today, agendaDays - 1);
+  const scopeFrom =
+    smart === 'all' && !globalSearch ? (weekScoped ? weekFrom : agendaScoped ? undefined : selected) : undefined;
+  const scopeTo =
+    smart === 'all' && !globalSearch ? (weekScoped ? weekTo : agendaScoped ? agendaEnd : selected) : undefined;
   // Один проход по области (умный список + день/неделя + атлет) со всеми
   // статусами: дальше фильтры применяются к уже готовому срезу, а не гоняют
   // хранилище отдельно на каждый счётчик при каждом нажатии клавиши.
@@ -1982,7 +2024,13 @@ export const ProfilePlannerTab: React.FC<{
             `Неделя · ${fmtCoachDateLabel(weekFrom, today)} — ${fmtCoachDateLabel(weekTo, today)}`,
             `Week · ${fmtDateLabel(weekFrom, today, locale)} — ${fmtDateLabel(weekTo, today, locale)}`,
           )
-        : fmtHuman(selected, locale)
+        : view === 'agenda'
+          ? pick(
+              locale,
+              `Повестка · ${agendaDays} дн. (просроченные и ближайшие)`,
+              `Agenda · ${agendaDays} days (overdue and upcoming)`,
+            )
+          : fmtHuman(selected, locale)
       : localizedSmartLabel(smart);
   const detailTask = detailId ? (store.items.find((t) => t.id === detailId) ?? null) : null;
   // Границы ручного порядка: на первом/последнем месте кнопка честно выключается,
@@ -2088,10 +2136,21 @@ export const ProfilePlannerTab: React.FC<{
       if (weekAnchor < from) from = weekAnchor;
       if (weekLast > to) to = weekLast;
     }
+    // Сетка/выбранный день + ближайшие 7 дней (полоса «Ближайшие 7 дней»),
+    // чтобы счётчики полосы не врали при листании другого месяца.
+    const next7Last = shiftIsoDate(today, 6);
+    if (today < from) from = today;
+    if (next7Last > to) to = next7Last;
+    if (view === 'agenda') {
+      // Повестка тянет авто-события из ближайшего окна 7/30 дней.
+      const agendaLast = shiftIsoDate(today, agendaDays - 1);
+      if (today < from) from = today;
+      if (agendaLast > to) to = agendaLast;
+    }
     return collectAgenda(ls(), { from, to, today, sources, locale });
     // refreshTick — осознанная зависимость: другие модули пишут в свои ключи,
     // поэтому перечитываем при возврате на вкладку, а не по таймеру.
-  }, [grid, today, sources, refreshTick, selected, view, weekAnchor, locale]);
+  }, [grid, today, sources, refreshTick, selected, view, weekAnchor, agendaDays, locale]);
   const agendaCounts = useMemo(() => countAgendaByDate(agenda), [agenda]);
   const agendaInGrid = useMemo(() => {
     const flat = grid.flat();
@@ -2118,14 +2177,409 @@ export const ProfilePlannerTab: React.FC<{
   // Счётчики источников — по видимой сетке; в виде «Неделя» — по событиям,
   // реально показанным в 7-дневной полосе (включая дни за пределами сетки).
   const sourceCounts = useMemo(() => {
-    if (view !== 'week') return countAgendaBySource(agendaInGrid);
-    const dates = new Set(weekGroups.map((group) => group.date));
-    return countAgendaBySource(agenda.filter((ev) => dates.has(ev.date)));
-  }, [view, agenda, agendaInGrid, weekGroups]);
+    if (view === 'week') {
+      const dates = new Set(weekGroups.map((group) => group.date));
+      return countAgendaBySource(agenda.filter((ev) => dates.has(ev.date)));
+    }
+    if (view === 'agenda') {
+      const end = shiftIsoDate(today, agendaDays - 1);
+      return countAgendaBySource(agenda.filter((ev) => ev.date >= today && ev.date <= end));
+    }
+    return countAgendaBySource(agendaInGrid);
+  }, [view, agenda, agendaInGrid, weekGroups, agendaDays, today]);
+
+  // «Год»: heatmap по задачам с учётом фильтров и «Показать сделанные».
+  const yearHeatmap = useMemo(
+    () => (yearOpen ? buildCoachYearHeatmap(filteredAllStore, cursor.year, { includeDone: showDone }) : null),
+    [yearOpen, filteredAllStore, cursor.year, showDone],
+  );
+  // Полоса ближайших 7 дней в месячном виде: задачи + авто-события.
+  const next7Days = useMemo(() => Array.from({ length: 7 }, (_, i) => shiftIsoDate(today, i)), [today]);
+  const next7Counts = useMemo(
+    () => countTasksByDate(store, next7Days[0], next7Days[6], { includeDone: showDone }),
+    [store, next7Days, showDone],
+  );
+  // Группы «Повестки»: задачи по датам (с просроченными) + авто-события.
+  const agendaGroups = useMemo(() => {
+    if (agendaScoped) {
+      const groups = buildCoachAgenda(
+        { version: 1, items: scopeTasks },
+        { today, days: agendaDays, includeDone: true, includeOverdue: true },
+      );
+      const map = new Map<string, { date: string; overdue: boolean; tasks: CoachTask[]; auto: typeof agenda }>();
+      for (const g of groups) map.set(g.date, { date: g.date, overdue: g.overdue, tasks: g.items, auto: [] });
+      for (const ev of agenda) {
+        if (ev.date < today || ev.date > agendaEnd) continue;
+        const row: { date: string; overdue: boolean; tasks: CoachTask[]; auto: typeof agenda } = map.get(ev.date) ?? {
+          date: ev.date,
+          overdue: false,
+          tasks: [],
+          auto: [],
+        };
+        row.auto.push(ev);
+        map.set(ev.date, row);
+      }
+      return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
+    }
+    // Умный список/поиск: группируем именно видимую выдачу по датам.
+    const map = new Map<string, CoachTask[]>();
+    for (const t of scopeTasks) {
+      const row = map.get(t.date);
+      if (row) row.push(t);
+      else map.set(t.date, [t]);
+    }
+    return [...map.keys()]
+      .sort((a, b) => a.localeCompare(b))
+      .map((date) => ({
+        date,
+        overdue: date < today,
+        tasks: map.get(date) ?? [],
+        auto: agenda.filter((ev) => ev.date === date),
+      }));
+  }, [agendaScoped, scopeTasks, today, agendaDays, agenda, agendaEnd]);
 
   const showStorageFail = () => {
     setError(PLANNER_STORAGE_FAIL);
     toastStore.error(L(PLANNER_STORAGE_FAIL));
+  };
+
+  // Валидные выбранные id (задача могла исчезнуть из стора после синка/удаления).
+  const bulkValidIds = useMemo(
+    () => bulkSelected.filter((id) => store.items.some((t) => t.id === id)),
+    [bulkSelected, store],
+  );
+
+  const toggleBulkMode = () => {
+    setBulkMode((prev) => !prev);
+    setBulkSelected([]);
+    setBulkConfirmDelete(false);
+    setBulkNotice(null);
+  };
+
+  const toggleBulkSelect = (id: string) => {
+    setBulkConfirmDelete(false);
+    setBulkSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const toggleSelectAllVisible = () => {
+    setBulkConfirmDelete(false);
+    const visibleIds = renderedTasks.map((t) => t.id);
+    const allSelected = visibleIds.length > 0 && visibleIds.every((id) => bulkValidIds.includes(id));
+    setBulkSelected(allSelected ? [] : visibleIds);
+  };
+
+  const bulkMarkDone = () => {
+    const ids = bulkValidIds.filter((id) => {
+      const task = store.items.find((t) => t.id === id);
+      return Boolean(task && !task.done);
+    });
+    if (ids.length === 0) return;
+    const res = bulkCompleteCoachTasks(store, ids, { today });
+    if (res.changed === 0) return;
+    if (!apply(res.store)) return;
+    setBulkSelected([]);
+    setBulkConfirmDelete(false);
+    setBulkMode(false);
+    setError(null);
+    setBulkNotice(pick(locale, `Отмечено выполненными: ${res.changed}`, `Marked done: ${res.changed}`));
+  };
+
+  const bulkDeleteSelected = () => {
+    if (!bulkConfirmDelete) {
+      setBulkConfirmDelete(true);
+      return;
+    }
+    const targets = store.items.filter((t) => bulkValidIds.includes(t.id));
+    if (targets.length === 0) return;
+    const next = bulkRemoveCoachTasks(
+      store,
+      targets.map((t) => t.id),
+      'occurrence',
+    );
+    if (next === store) return;
+    if (!apply(next)) return;
+    const removedIds = new Set(targets.map((t) => t.id));
+    if (detailId && removedIds.has(detailId)) {
+      setDetailId(null);
+      setDraft(null);
+    }
+    setBulkSelected([]);
+    setBulkConfirmDelete(false);
+    setBulkMode(false);
+    setLastDeleted(null);
+    setLastBulkDeleted(targets);
+    setError(null);
+    setBulkNotice(pick(locale, `Удалено задач: ${targets.length}`, `Tasks deleted: ${targets.length}`));
+  };
+
+  const undoBulkDelete = () => {
+    if (!lastBulkDeleted || lastBulkDeleted.length === 0) return;
+    let next = store;
+    let restored = 0;
+    for (const task of lastBulkDeleted) {
+      const attempt = restoreCoachTask(next, task);
+      if (attempt !== next) {
+        next = attempt;
+        restored += 1;
+      }
+    }
+    if (restored === 0) {
+      setLastBulkDeleted(null);
+      return;
+    }
+    if (!apply(next)) return;
+    setLastBulkDeleted(null);
+    setError(null);
+    setBulkNotice(pick(locale, `Возвращено задач: ${restored}`, `Tasks restored: ${restored}`));
+  };
+
+  /** Ручной перенос всех просроченных (из видимого списка) на сегодня/завтра. */
+  const rescueOverdue = (to?: string) => {
+    const ids = overdue.map((t) => t.id);
+    if (ids.length === 0) return;
+    const target = to ?? today;
+    const res = rescueOverdueCoachTasks(store, { today, to: target, ids });
+    if (res.changed === 0) return;
+    if (!apply(res.store)) return;
+    setError(null);
+    setShowAllOverdue(false);
+    if (isIsoDate(target)) selectIso(target);
+    setBulkNotice(
+      pick(
+        locale,
+        `Просроченные перенесены: ${res.changed} → ${fmtHuman(target, locale)}`,
+        `Overdue moved: ${res.changed} → ${fmtHuman(target, locale)}`,
+      ),
+    );
+  };
+
+  /* ── Шаблоны задач/рутины ── */
+
+  const persistTemplates = (next: CoachTaskTemplateStore): boolean => {
+    if (!writeCoachTemplatesChecked(ls(), next)) {
+      showStorageFail();
+      return false;
+    }
+    setTemplates(next);
+    return true;
+  };
+
+  const templateErrorText = (error: 'name' | 'title' | 'duplicate' | 'limit' | 'not_found'): string => {
+    switch (error) {
+      case 'name':
+        return L(
+          'Название шаблона пустое — напишите, как его узнать.',
+          'Template name is empty — write a name to recognize it.',
+        );
+      case 'title':
+        return L(
+          'В шаблоне нет названия задачи — заполните заголовок.',
+          'The template has no task title — fill in the title.',
+        );
+      case 'duplicate':
+        return L(
+          'Шаблон с таким названием уже есть — выберите другое.',
+          'A template with this name already exists — pick another.',
+        );
+      case 'limit':
+        return pick(
+          locale,
+          `Достигнут лимит шаблонов (${COACH_TEMPLATES_MAX}) — удалите старый.`,
+          `Template limit reached (${COACH_TEMPLATES_MAX}) — remove an old one.`,
+        );
+      default:
+        return L('Шаблон не найден — возможно, уже удалён.', 'Template not found — it may have been deleted.');
+    }
+  };
+
+  const startTemplateRename = (tpl: CoachTaskTemplate) => {
+    setTemplateRenameId(tpl.id);
+    setTemplateRenameName(tpl.name);
+    setTemplateDeleteId(null);
+    setTemplateNotice(null);
+  };
+
+  const saveTemplateRename = () => {
+    if (!templateRenameId) return;
+    const res = renameCoachTemplate(templates, templateRenameId, templateRenameName);
+    if (!res.ok) {
+      setTemplateNotice(templateErrorText(res.error ?? 'name'));
+      return;
+    }
+    if (!persistTemplates(res.store)) return;
+    setTemplateRenameId(null);
+    setTemplateRenameName('');
+    setTemplateNotice(
+      pick(
+        locale,
+        `Шаблон переименован: «${res.template?.name ?? ''}».`,
+        `Template renamed: “${res.template?.name ?? ''}”.`,
+      ),
+    );
+  };
+
+  const askRemoveTemplate = (id: string) => {
+    if (templateDeleteId === id) {
+      const res = removeCoachTemplate(templates, id);
+      if (!res.ok) {
+        setTemplateDeleteId(null);
+        setTemplateNotice(templateErrorText(res.error ?? 'not_found'));
+        return;
+      }
+      if (!persistTemplates(res.store)) return;
+      setTemplateDeleteId(null);
+      if (templateRenameId === id) setTemplateRenameId(null);
+      setTemplateNotice(
+        pick(
+          locale,
+          `Шаблон удалён: «${res.template?.name ?? ''}».`,
+          `Template deleted: “${res.template?.name ?? ''}”.`,
+        ),
+      );
+      return;
+    }
+    setTemplateDeleteId(id);
+    setTemplateRenameId(null);
+    setTemplateNotice(null);
+  };
+
+  const saveQuickAsTemplate = () => {
+    const taskTitle = (quick.title || title.trim()).slice(0, COACH_TASK_TITLE_MAX);
+    const name = templateName.trim().slice(0, COACH_TEMPLATE_NAME_MAX) || taskTitle.slice(0, COACH_TEMPLATE_NAME_MAX);
+    if (!taskTitle) {
+      setTemplateNotice(templateErrorText('title'));
+      return;
+    }
+    const useRepeat = quick.repeat ?? repeat;
+    const res = addCoachTemplate(templates, {
+      name,
+      title: taskTitle,
+      time: quick.time ?? (time || null),
+      priority: quick.priority ?? priority,
+      repeat: useRepeat,
+      repeatDays:
+        useRepeat === 'weekdays'
+          ? quick.repeat === 'weekdays' && quick.repeatDays && quick.repeatDays.length > 0
+            ? quick.repeatDays
+            : repeatDays
+          : [],
+      repeatInterval: useRepeat === 'custom' ? (quick.repeatInterval ?? repeatInterval) : undefined,
+      list: quick.list ?? list,
+      tags: quick.tags,
+      note: quick.note,
+    });
+    if (!res.ok) {
+      setTemplateNotice(templateErrorText(res.error ?? 'title'));
+      return;
+    }
+    if (!persistTemplates(res.store)) return;
+    setTemplateName('');
+    setTemplatesOpen(true);
+    setTemplateNotice(
+      pick(
+        locale,
+        `Шаблон сохранён: «${res.template?.name ?? name}».`,
+        `Template saved: “${res.template?.name ?? name}”.`,
+      ),
+    );
+  };
+
+  const saveDraftAsTemplate = () => {
+    if (!detailTask || !draft) return;
+    const draftTitle = draft.title.trim().slice(0, COACH_TASK_TITLE_MAX);
+    if (!draftTitle) {
+      setDetailError(
+        L(
+          'Название задачи пустое — напишите, что нужно сделать.',
+          'Task title is empty — write what needs to be done.',
+        ),
+      );
+      return;
+    }
+    const draftTime = normalizeCoachTime(draft.time);
+    const reminderVals = draft.reminders.map((hm) => normalizeCoachTime(hm)).filter((hm): hm is string => Boolean(hm));
+    const res = addCoachTemplate(templates, {
+      name: draftTitle.slice(0, COACH_TEMPLATE_NAME_MAX),
+      title: draftTitle,
+      time: draftTime,
+      durationMin: draftTime ? draft.durationMin : null,
+      priority: draft.priority,
+      repeat: draft.repeat,
+      repeatDays: draft.repeat === 'weekdays' ? draft.repeatDays : [],
+      repeatInterval: draft.repeat === 'custom' ? draft.repeatInterval : undefined,
+      list: draft.list,
+      tags: normalizeTags(draft.tagsText.split(/[,;\n]+/)),
+      subtasks: coachTaskSubtasks(detailTask).map((s) => ({ ...s, done: false })),
+      pinned: detailTask.pinned === true,
+      note: draft.note,
+      reminders: reminderVals,
+      location: detailTask.location ?? null,
+      timeZone: detailTask.timeZone ?? null,
+    });
+    if (!res.ok) {
+      const message = templateErrorText(res.error ?? 'title');
+      setDetailError(message);
+      setTemplateNotice(message);
+      return;
+    }
+    if (!writeCoachTemplatesChecked(ls(), res.store)) {
+      showStorageFail();
+      setDetailError(PLANNER_STORAGE_FAIL);
+      return;
+    }
+    setTemplates(res.store);
+    setDetailError(null);
+    setTemplateNotice(
+      pick(
+        locale,
+        `Задача сохранена в шаблоны: «${res.template?.name ?? draftTitle}».`,
+        `Task saved to templates: “${res.template?.name ?? draftTitle}”.`,
+      ),
+    );
+    toastStore.success(
+      pick(
+        locale,
+        `Шаблон сохранён: «${res.template?.name ?? draftTitle}»`,
+        `Template saved: “${res.template?.name ?? draftTitle}”`,
+      ),
+    );
+  };
+
+  const applyTemplate = (tpl: CoachTaskTemplate, dateIso: string) => {
+    const res = applyCoachTemplate(store, templates, tpl.id, { date: dateIso, today });
+    if (res.error === 'not_found') {
+      setTemplateNotice(templateErrorText('not_found'));
+      return;
+    }
+    if (res.error === 'date') {
+      setTemplateNotice(
+        L('Некорректная дата — выберите день в календаре.', 'Invalid date — pick a day in the calendar.'),
+      );
+      return;
+    }
+    if (res.error === 'limit') {
+      setError(
+        pick(
+          locale,
+          `Лимит ${COACH_PLANNER_MAX} задач. Удалите старые — планёр не стирает их сам.`,
+          `Limit of ${COACH_PLANNER_MAX} tasks. Delete old ones — the planner does not remove them automatically.`,
+        ),
+      );
+      return;
+    }
+    if (!res.task || !apply(res.store)) return;
+    setError(null);
+    if (dateIso !== selected) selectIso(dateIso);
+    setTemplateNotice(
+      pick(
+        locale,
+        `Шаблон «${tpl.name}» применён на ${fmtHuman(dateIso, locale)}.`,
+        `Template “${tpl.name}” applied to ${fmtHuman(dateIso, locale)}.`,
+      ),
+    );
+    toastStore.success(
+      pick(locale, `Задача из шаблона: «${res.task.title}»`, `Task from template: “${res.task.title}”`),
+    );
   };
 
   const toggleSource = (id: AgendaSourceId) => {
@@ -2679,10 +3133,10 @@ export const ProfilePlannerTab: React.FC<{
       tags: filterTags,
       query,
       includeDone: showDone,
-      // Вид «Неделя» — обзорный и не сохраняется: старые клиенты планёра
-      // знают только list/kanban/matrix, поэтому при сохранении из недели
+      // Вид «Неделя»/«Повестка» — обзорные и не сохраняются: старые клиенты
+      // планёра знают только list/kanban/matrix, поэтому при сохранении из них
       // поле view не пишем (фильтр применится в текущем виде).
-      view: view === 'week' ? undefined : (view as CoachPlannerView),
+      view: view === 'week' || view === 'agenda' ? undefined : (view as CoachPlannerView),
       groupBy,
       sortBy,
     });
@@ -3342,6 +3796,7 @@ export const ProfilePlannerTab: React.FC<{
         data-task-id={t.id}
         data-done={t.done}
         data-pinned={t.pinned === true}
+        data-bulk-selected={bulkMode ? bulkSelected.includes(t.id) : undefined}
         data-draggable="true"
         data-dragging={dragTaskId === t.id}
         draggable
@@ -3363,6 +3818,41 @@ export const ProfilePlannerTab: React.FC<{
           opacity: t.done ? 0.62 : 1,
         }}
       >
+        {bulkMode && (
+          <button
+            type="button"
+            className="pf-focus"
+            onClick={() => toggleBulkSelect(t.id)}
+            aria-label={
+              bulkSelected.includes(t.id)
+                ? pick(locale, `Снять выбор с «${t.title}»`, `Deselect “${t.title}”`)
+                : pick(locale, `Выбрать «${t.title}»`, `Select “${t.title}”`)
+            }
+            aria-pressed={bulkSelected.includes(t.id)}
+            data-planner="bulk-select"
+            data-task-id={t.id}
+            data-selected={bulkSelected.includes(t.id)}
+            style={{
+              flexShrink: 0,
+              width: 44,
+              minWidth: 44,
+              height: 44,
+              borderRadius: 10,
+              cursor: 'pointer',
+              border: `1px solid ${bulkSelected.includes(t.id) ? withAlpha(BLUE, 'cc') : 'rgba(255,255,255,0.22)'}`,
+              background: bulkSelected.includes(t.id) ? withAlpha(BLUE, '33') : 'transparent',
+              color: BLUE,
+              fontSize: 13,
+              fontWeight: 900,
+              lineHeight: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {bulkSelected.includes(t.id) ? '✓' : ''}
+          </button>
+        )}
         <button
           type="button"
           className="pf-focus"
@@ -3865,6 +4355,17 @@ export const ProfilePlannerTab: React.FC<{
           >
             →
           </button>
+          <button
+            type="button"
+            onClick={() => setYearOpen((v) => !v)}
+            aria-pressed={yearOpen}
+            aria-label={yearOpen ? L('Скрыть обзор года', 'Hide year overview') : L('Обзор года', 'Year overview')}
+            data-planner="year-toggle"
+            data-active={yearOpen}
+            style={{ ...btn('ghost'), minWidth: 44, padding: '8px 10px', fontSize: 11 }}
+          >
+            {yearOpen ? L('Месяц', 'Month') : L('Год', 'Year')}
+          </button>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, marginTop: 10 }}>
@@ -3991,6 +4492,238 @@ export const ProfilePlannerTab: React.FC<{
             {L('из приложения')}
           </span>
         </div>
+
+        {!yearOpen && (
+          <div data-planner="next7" style={{ marginTop: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: colors.textSubtle, letterSpacing: 0.2 }}>
+                {L('Ближайшие 7 дней', 'Next 7 days')}
+              </div>
+              <div style={{ fontSize: 10, color: colors.textSubtle }}>{L('задачи и события', 'tasks and events')}</div>
+            </div>
+            <div style={{ display: 'flex', gap: 6, overflowX: 'auto', marginTop: 6, paddingBottom: 4 }}>
+              {next7Days.map((iso, index) => {
+                const own = next7Counts[iso] ?? 0;
+                const autoCount = agendaCounts[iso] ?? 0;
+                const total = own + autoCount;
+                const active = iso === selected;
+                const isToday = iso === today;
+                const dateLabel =
+                  index === 0
+                    ? L('Сегодня', 'Today')
+                    : index === 1
+                      ? L('Завтра', 'Tomorrow')
+                      : `${weekdayLabels[coachWeekdayIndex(iso)]} ${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+                return (
+                  <button
+                    key={iso}
+                    type="button"
+                    className="pf-focus"
+                    onClick={() => selectIso(iso)}
+                    aria-pressed={active}
+                    aria-label={pick(
+                      locale,
+                      `${dateLabel}: задач ${own}, событий ${autoCount}`,
+                      `${dateLabel}: tasks ${own}, events ${autoCount}`,
+                    )}
+                    data-planner="next7-day"
+                    data-date={iso}
+                    data-count={own}
+                    data-auto-count={autoCount}
+                    data-total={total}
+                    data-busy={total > 0}
+                    data-selected={active}
+                    data-today={isToday}
+                    style={{
+                      flex: '0 0 auto',
+                      minWidth: 78,
+                      minHeight: 44,
+                      padding: '6px 8px',
+                      borderRadius: 10,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: 3,
+                      border: `1px solid ${
+                        active ? withAlpha(BLUE, '99') : total > 0 ? withAlpha(BLUE, '3d') : 'rgba(255,255,255,0.1)'
+                      }`,
+                      background: active
+                        ? withAlpha(BLUE, '26')
+                        : total > 0
+                          ? withAlpha(BLUE, '0f')
+                          : 'rgba(255,255,255,0.02)',
+                      color: '#fff',
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 800,
+                        color: isToday ? BLUE : '#fff',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {dateLabel}
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 4, height: 8 }}>
+                      {total === 0 ? (
+                        <span
+                          aria-hidden="true"
+                          style={{ width: 6, height: 2, borderRadius: 2, background: 'rgba(255,255,255,0.16)' }}
+                        />
+                      ) : (
+                        Array.from({ length: Math.min(total, 4) }).map((_, i) => (
+                          <span
+                            key={i}
+                            aria-hidden="true"
+                            style={{
+                              width: 6,
+                              height: 6,
+                              borderRadius: '50%',
+                              background: i < Math.min(own, 4) ? BLUE : '#a78bfa',
+                            }}
+                          />
+                        ))
+                      )}
+                    </span>
+                    <span style={{ fontSize: 10, color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}>
+                      {total > 0 ? pick(locale, `${total} дел`, `${total} items`) : L('свободно', 'free')}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {yearOpen && yearHeatmap && (
+          <div data-planner="year-heatmap" data-year={yearHeatmap.year} style={{ marginTop: 10 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'baseline',
+                justifyContent: 'space-between',
+                gap: 8,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }} data-planner="year-label">
+                {L('Год', 'Year')} {yearHeatmap.year}
+              </div>
+              <div style={{ fontSize: 10.5, color: colors.textSubtle }} data-planner="year-summary">
+                {pick(
+                  locale,
+                  `${yearHeatmap.total} задач · ${yearHeatmap.activeDays} активных дней`,
+                  `${yearHeatmap.total} tasks · ${yearHeatmap.activeDays} active days`,
+                )}
+              </div>
+            </div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(7, 44px)',
+                gap: 3,
+                justifyContent: 'center',
+                marginTop: 6,
+                fontSize: 10,
+                color: colors.textSubtle,
+              }}
+            >
+              {COACH_WEEKDAY_LABELS.map((_, wi) => (
+                <div key={weekdayLabels[wi]} style={{ textAlign: 'center', fontWeight: 800 }}>
+                  {weekdayLabels[wi]}
+                </div>
+              ))}
+            </div>
+            <div
+              data-planner="year-grid"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(7, 44px)',
+                gap: 3,
+                justifyContent: 'center',
+                marginTop: 4,
+                maxHeight: 360,
+                overflowY: 'auto',
+                paddingRight: 2,
+              }}
+            >
+              {yearHeatmap.weeks.flatMap((week, wi) =>
+                week.map((day, di) => {
+                  if (!day.inYear) {
+                    return <span key={`${wi}-${di}`} aria-hidden="true" style={{ width: 44, height: 44 }} />;
+                  }
+                  const level = day.count === 0 ? 0 : day.count === 1 ? 1 : day.count <= 3 ? 2 : day.count <= 5 ? 3 : 4;
+                  const isSel = day.iso === selected;
+                  const isTod = day.iso === today;
+                  const bg =
+                    level === 0
+                      ? 'rgba(255,255,255,0.03)'
+                      : level === 1
+                        ? withAlpha(BLUE, '1f')
+                        : level === 2
+                          ? withAlpha(BLUE, '40')
+                          : level === 3
+                            ? withAlpha(BLUE, '73')
+                            : withAlpha(BLUE, 'b3');
+                  return (
+                    <button
+                      key={day.iso}
+                      type="button"
+                      className="pf-focus"
+                      onClick={() => {
+                        selectIso(day.iso);
+                        setYearOpen(false);
+                      }}
+                      aria-pressed={isSel}
+                      aria-label={pick(
+                        locale,
+                        `${formatProfileDate(day.iso, locale)}: задач ${day.count}${day.done ? `, сделано ${day.done}` : ''}`,
+                        `${formatProfileDate(day.iso, locale)}: tasks ${day.count}${day.done ? `, done ${day.done}` : ''}`,
+                      )}
+                      data-planner="year-cell"
+                      data-date={day.iso}
+                      data-count={day.count}
+                      data-done={day.done}
+                      data-level={level}
+                      data-selected={isSel}
+                      data-today={isTod}
+                      style={{
+                        width: 44,
+                        height: 44,
+                        minWidth: 44,
+                        minHeight: 44,
+                        borderRadius: 8,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: 0,
+                        border: `1px solid ${
+                          isSel
+                            ? withAlpha(BLUE, 'cc')
+                            : isTod
+                              ? BLUE
+                              : level > 0
+                                ? withAlpha(BLUE, '40')
+                                : 'rgba(255,255,255,0.07)'
+                        }`,
+                        background: bg,
+                        color: level >= 3 ? '#06121f' : '#fff',
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {day.iso.slice(8, 10)}
+                    </button>
+                  );
+                }),
+              )}
+            </div>
+          </div>
+        )}
 
         <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
           <button type="button" onClick={jumpToday} data-planner="today" style={{ ...btn('ghost'), fontSize: 12 }}>
@@ -4736,7 +5469,256 @@ export const ProfilePlannerTab: React.FC<{
               {showDone ? L('Скрыть сделанные') : L('Показать сделанные')}
             </button>
           )}
+          <button
+            type="button"
+            onClick={toggleBulkMode}
+            aria-pressed={bulkMode}
+            data-planner="bulk-toggle"
+            data-active={bulkMode}
+            style={{ ...btn(bulkMode ? 'primary' : 'ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11 }}
+          >
+            {bulkMode ? L('Готово', 'Done') : L('Выбрать', 'Select')}
+          </button>
         </div>
+      </div>
+
+      {/* Шаблоны задач / рутины */}
+      <div style={cardStyle} data-planner="templates">
+        <div
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}
+        >
+          <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>
+            {L('Шаблоны и рутины', 'Templates & routines')}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span
+              data-planner="templates-count"
+              style={{ fontSize: 11, color: colors.textSubtle, fontVariantNumeric: 'tabular-nums' }}
+            >
+              {templates.items.length}/{COACH_TEMPLATES_MAX}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setTemplatesOpen((v) => !v);
+                setTemplateNotice(null);
+                setTemplateDeleteId(null);
+                setTemplateRenameId(null);
+              }}
+              aria-expanded={templatesOpen}
+              aria-controls="planner-templates-panel"
+              data-planner="templates-toggle"
+              style={{ ...btn('ghost'), minHeight: 44, padding: '4px 12px', fontSize: 11.5 }}
+            >
+              {templatesOpen ? L('Скрыть шаблоны', 'Hide templates') : L('Шаблоны', 'Templates')}
+            </button>
+          </div>
+        </div>
+        {templatesOpen && (
+          <div id="planner-templates-panel" data-planner="templates-panel" style={{ marginTop: 8 }}>
+            <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.5 }}>
+              {L(
+                'Рутины и наборы дел: сохраните задачу из карточки или быстрого ввода, затем применяйте в выбранный день или сегодня.',
+                'Routines and task sets: save a task from its card or from quick add, then apply it to the selected day or today.',
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
+              <input
+                className="pf-input"
+                value={templateName}
+                onChange={(e) => setTemplateName(e.target.value)}
+                placeholder={L('Название шаблона (необязательно)', 'Template name (optional)')}
+                aria-label={L('Название нового шаблона', 'New template name')}
+                maxLength={COACH_TEMPLATE_NAME_MAX}
+                data-planner="template-name"
+                style={{ ...inputStyle, flex: '1 1 180px', minWidth: 0 }}
+              />
+              <button
+                type="button"
+                onClick={saveQuickAsTemplate}
+                data-planner="template-add"
+                style={{ ...btn('ghost'), minHeight: 44, padding: '6px 12px', fontSize: 11.5 }}
+              >
+                {L('Сохранить из быстрого ввода', 'Save from quick add')}
+              </button>
+            </div>
+            {templateNotice && (
+              <div
+                data-planner="templates-notice"
+                role="status"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  marginTop: 8,
+                  padding: '6px 10px',
+                  borderRadius: 10,
+                  border: `1px solid ${withAlpha(BLUE, '3d')}`,
+                  background: withAlpha(BLUE, '12'),
+                  fontSize: 11.5,
+                  color: '#bfdbfe',
+                  lineHeight: 1.45,
+                }}
+              >
+                <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>{templateNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setTemplateNotice(null)}
+                  aria-label={L('Скрыть сообщение о шаблоне', 'Dismiss template message')}
+                  data-planner="templates-notice-dismiss"
+                  style={{ ...btn('ghost'), minHeight: 44, minWidth: 44, padding: '2px 9px', fontSize: 11.5 }}
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+            {templates.items.length === 0 && (
+              <div
+                data-planner="templates-empty"
+                style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 8, lineHeight: 1.45 }}
+              >
+                {L(
+                  'Шаблонов пока нет — сохраните задачу из её карточки («В шаблон») или из быстрого ввода.',
+                  'No templates yet — save a task from its card (“Save as template”) or from quick add.',
+                )}
+              </div>
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+              {templates.items.map((tpl) => {
+                const renaming = templateRenameId === tpl.id;
+                const deleting = templateDeleteId === tpl.id;
+                return (
+                  <div
+                    key={tpl.id}
+                    data-planner="template-row"
+                    data-template-id={tpl.id}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      border: '1px solid rgba(255,255,255,0.1)',
+                      background: 'rgba(255,255,255,0.03)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                    }}
+                  >
+                    {renaming ? (
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <input
+                          className="pf-input"
+                          value={templateRenameName}
+                          onChange={(e) => setTemplateRenameName(e.target.value)}
+                          aria-label={L('Новое название шаблона', 'New template name')}
+                          maxLength={COACH_TEMPLATE_NAME_MAX}
+                          data-planner="template-rename-input"
+                          style={{ ...inputStyle, flex: '1 1 160px', minWidth: 0 }}
+                        />
+                        <button
+                          type="button"
+                          onClick={saveTemplateRename}
+                          data-planner="template-rename-save"
+                          style={{ ...btn('primary'), minHeight: 44, padding: '4px 12px', fontSize: 11.5 }}
+                        >
+                          {L('Сохранить', 'Save')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTemplateRenameId(null);
+                            setTemplateRenameName('');
+                          }}
+                          data-planner="template-rename-cancel"
+                          style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11.5 }}
+                        >
+                          {L('Отмена', 'Cancel')}
+                        </button>
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'baseline',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div
+                          data-planner="template-name-label"
+                          style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', wordBreak: 'break-word' }}
+                        >
+                          {tpl.name}
+                        </div>
+                        <div style={{ fontSize: 10.5, color: colors.textSubtle, wordBreak: 'break-word' }}>
+                          {tpl.title}
+                          {tpl.time ? ` · ${tpl.time}` : ''}
+                          {(tpl.tags ?? []).length > 0
+                            ? ` · ${(tpl.tags ?? []).map((tag) => formatCoachTag(tag)).join(' ')}`
+                            : ''}
+                        </div>
+                      </div>
+                    )}
+                    {!renaming && (
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <button
+                          type="button"
+                          onClick={() => applyTemplate(tpl, today)}
+                          data-planner="template-apply-today"
+                          data-template-id={tpl.id}
+                          style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11 }}
+                        >
+                          {L('Сегодня', 'Today')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => applyTemplate(tpl, selected)}
+                          data-planner="template-apply-date"
+                          data-template-id={tpl.id}
+                          style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11 }}
+                        >
+                          {L('На выбранный день', 'To selected day')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => startTemplateRename(tpl)}
+                          data-planner="template-rename"
+                          data-template-id={tpl.id}
+                          style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11 }}
+                        >
+                          {L('Переименовать', 'Rename')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => askRemoveTemplate(tpl.id)}
+                          data-planner="template-remove"
+                          data-template-id={tpl.id}
+                          aria-label={
+                            deleting
+                              ? L('Подтвердить удаление шаблона', 'Confirm template deletion')
+                              : L('Удалить шаблон', 'Delete template')
+                          }
+                          style={{ ...btn('danger'), minHeight: 44, padding: '4px 10px', fontSize: 11 }}
+                        >
+                          {deleting ? L('Точно?', 'Sure?') : L('Удалить', 'Delete')}
+                        </button>
+                        {deleting && (
+                          <button
+                            type="button"
+                            onClick={() => setTemplateDeleteId(null)}
+                            data-planner="template-delete-cancel"
+                            style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11 }}
+                          >
+                            {L('Отмена', 'Cancel')}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Что подтягивать из приложения */}
@@ -4837,6 +5819,136 @@ export const ProfilePlannerTab: React.FC<{
             )}
           </div>
         </div>
+
+        {bulkMode && (
+          <div
+            data-planner="bulk-bar"
+            role="group"
+            aria-label={L('Массовые действия', 'Bulk actions')}
+            style={{
+              display: 'flex',
+              gap: 6,
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              marginTop: 8,
+              padding: '8px 10px',
+              borderRadius: 10,
+              border: `1px solid ${withAlpha(BLUE, '3d')}`,
+              background: withAlpha(BLUE, '10'),
+            }}
+          >
+            <span
+              data-planner="bulk-count"
+              style={{ fontSize: 11.5, fontWeight: 800, color: '#fff', fontVariantNumeric: 'tabular-nums' }}
+            >
+              {pick(locale, `Выбрано: ${bulkValidIds.length}`, `Selected: ${bulkValidIds.length}`)}
+            </span>
+            <button
+              type="button"
+              onClick={toggleSelectAllVisible}
+              data-planner="bulk-all"
+              style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11 }}
+            >
+              {renderedTasks.length > 0 && renderedTasks.every((t) => bulkSelected.includes(t.id))
+                ? L('Снять выбор', 'Clear selection')
+                : L('Выбрать всё', 'Select all')}
+            </button>
+            <button
+              type="button"
+              onClick={bulkMarkDone}
+              disabled={bulkValidIds.length === 0}
+              data-planner="bulk-complete"
+              style={{
+                ...btn('ghost'),
+                minHeight: 44,
+                padding: '4px 10px',
+                fontSize: 11,
+                opacity: bulkValidIds.length === 0 ? 0.45 : 1,
+              }}
+            >
+              {L('Отметить выполненными', 'Mark done')}
+            </button>
+            <button
+              type="button"
+              onClick={bulkDeleteSelected}
+              disabled={bulkValidIds.length === 0}
+              data-planner="bulk-delete"
+              data-confirm={bulkConfirmDelete}
+              style={{
+                ...btn('danger'),
+                minHeight: 44,
+                padding: '4px 10px',
+                fontSize: 11,
+                opacity: bulkValidIds.length === 0 ? 0.45 : 1,
+              }}
+            >
+              {bulkConfirmDelete ? L('Точно?', 'Sure?') : L('Удалить', 'Delete')}
+            </button>
+            {bulkConfirmDelete && (
+              <button
+                type="button"
+                onClick={() => setBulkConfirmDelete(false)}
+                data-planner="bulk-delete-cancel"
+                style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11 }}
+              >
+                {L('Отмена', 'Cancel')}
+              </button>
+            )}
+            <span style={{ flex: '1 1 auto' }} />
+            <button
+              type="button"
+              onClick={toggleBulkMode}
+              data-planner="bulk-close"
+              style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11 }}
+            >
+              {L('Готово', 'Done')}
+            </button>
+          </div>
+        )}
+
+        {bulkNotice && (
+          <div
+            data-planner="bulk-notice"
+            role="status"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap',
+              marginTop: 8,
+              padding: '6px 10px',
+              borderRadius: 10,
+              border: `1px solid ${withAlpha(BLUE, '3d')}`,
+              background: withAlpha(BLUE, '12'),
+              fontSize: 11.5,
+              color: '#bfdbfe',
+            }}
+          >
+            <span style={{ flex: '1 1 auto', minWidth: 0, wordBreak: 'break-word' }}>{bulkNotice}</span>
+            {lastBulkDeleted && lastBulkDeleted.length > 0 && (
+              <button
+                type="button"
+                onClick={undoBulkDelete}
+                data-planner="bulk-undo"
+                style={{ ...btn('ghost'), minHeight: 44, padding: '2px 10px', fontSize: 11, color: '#fff' }}
+              >
+                {L('Вернуть', 'Restore')}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setBulkNotice(null);
+                setLastBulkDeleted(null);
+              }}
+              aria-label={L('Скрыть сообщение', 'Dismiss message')}
+              data-planner="bulk-notice-dismiss"
+              style={{ ...btn('ghost'), minHeight: 44, minWidth: 44, padding: '2px 8px', fontSize: 11 }}
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
         {globalSearch && (
           <div
@@ -5313,6 +6425,251 @@ export const ProfilePlannerTab: React.FC<{
                       <div
                         key={ev.id}
                         data-planner="week-auto"
+                        data-date={g.date}
+                        data-source={ev.source}
+                        data-done={ev.done}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: 8,
+                          padding: '8px 10px',
+                          borderRadius: 10,
+                          border: `1px solid ${withAlpha(meta.color, '33')}`,
+                          background: ev.done ? 'rgba(255,255,255,0.02)' : withAlpha(meta.color, '14'),
+                          opacity: ev.done ? 0.62 : 1,
+                          boxShadow: `inset 3px 0 0 ${meta.color}`,
+                          minWidth: 0,
+                        }}
+                      >
+                        <span aria-hidden="true" style={{ fontSize: 12, lineHeight: '17px' }}>
+                          {meta.icon}
+                        </span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: 12,
+                              fontWeight: 700,
+                              color: '#fff',
+                              wordBreak: 'break-word',
+                              textDecoration: ev.done ? 'line-through' : undefined,
+                            }}
+                          >
+                            {ev.title}
+                          </div>
+                          {ev.detail && (
+                            <div style={{ fontSize: 10.5, color: colors.textMuted, marginTop: 2, lineHeight: 1.4 }}>
+                              {ev.detail}
+                            </div>
+                          )}
+                        </div>
+                        <span
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            color: meta.color,
+                            fontVariantNumeric: 'tabular-nums',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {ev.time}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {view === 'agenda' && (
+          <div
+            data-planner="agenda"
+            style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10, minWidth: 0 }}
+          >
+            <div
+              role="group"
+              aria-label={L('Период повестки', 'Agenda period')}
+              data-planner="agenda-range"
+              style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
+            >
+              {([7, 30] as const).map((days) => {
+                const active = agendaDays === days;
+                return (
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={() => setAgendaDays(days)}
+                    aria-pressed={active}
+                    data-planner="agenda-range-btn"
+                    data-days={days}
+                    data-active={active}
+                    style={{
+                      minHeight: 44,
+                      minWidth: 44,
+                      padding: '6px 12px',
+                      borderRadius: 10,
+                      cursor: 'pointer',
+                      fontSize: 11.5,
+                      fontWeight: 800,
+                      border: `1px solid ${active ? withAlpha(BLUE, '99') : 'rgba(255,255,255,0.12)'}`,
+                      background: active ? withAlpha(BLUE, '26') : 'rgba(255,255,255,0.03)',
+                      color: active ? '#fff' : colors.textMuted,
+                    }}
+                  >
+                    {pick(locale, `${days} дней`, `${days} days`)}
+                  </button>
+                );
+              })}
+              <span style={{ fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.4 }}>
+                {L('сначала просроченные, затем ближайшие дни', 'overdue first, then upcoming days')}
+              </span>
+            </div>
+            {agendaGroups.length === 0 && (
+              <div data-planner="agenda-empty" style={{ fontSize: 12, color: colors.textMuted, lineHeight: 1.45 }}>
+                {filtersActive && unfilteredTotal > 0
+                  ? pick(
+                      locale,
+                      `Под фильтры ничего не подходит — скрыто ${hiddenByFilters} из ${unfilteredTotal}.`,
+                      `Nothing matches the filters — ${hiddenByFilters} of ${unfilteredTotal} hidden.`,
+                    )
+                  : L(
+                      'В повестке пока пусто — на ближайшие дни задач и событий нет.',
+                      'Agenda is empty — no tasks or events for the coming days.',
+                    )}
+              </div>
+            )}
+            {agendaGroups.map((g) => {
+              const isSelectedDay = g.date === selected;
+              const dayTitle =
+                g.date === today
+                  ? pick(
+                      locale,
+                      `Сегодня · ${fmtCoachDateLabel(g.date, today)}`,
+                      `Today · ${fmtDateLabel(g.date, today, locale)}`,
+                    )
+                  : g.date === shiftIsoDate(today, 1)
+                    ? pick(
+                        locale,
+                        `Завтра · ${fmtCoachDateLabel(g.date, today)}`,
+                        `Tomorrow · ${fmtDateLabel(g.date, today, locale)}`,
+                      )
+                    : fmtDateLabel(g.date, today, locale);
+              const headTitle = g.overdue
+                ? pick(
+                    locale,
+                    `Просрочено · ${fmtCoachDateLabel(g.date, today)}`,
+                    `Overdue · ${fmtDateLabel(g.date, today, locale)}`,
+                  )
+                : dayTitle;
+              const total = g.tasks.length + g.auto.length;
+              return (
+                <div
+                  key={g.date}
+                  data-planner="agenda-day"
+                  data-date={g.date}
+                  data-count={g.tasks.length}
+                  data-auto-count={g.auto.length}
+                  data-total={total}
+                  data-overdue={g.overdue}
+                  data-today={g.date === today}
+                  data-selected={isSelectedDay}
+                  onDragOver={(e) => {
+                    if (dragTaskId) e.preventDefault();
+                  }}
+                  onDrop={(e) => dropTaskOnDate(e, g.date)}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    padding: 8,
+                    borderRadius: 12,
+                    border: `1px solid ${
+                      g.overdue
+                        ? 'rgba(245,158,11,0.35)'
+                        : isSelectedDay
+                          ? withAlpha(BLUE, '66')
+                          : 'rgba(255,255,255,0.08)'
+                    }`,
+                    background: g.overdue
+                      ? 'rgba(245,158,11,0.05)'
+                      : isSelectedDay
+                        ? withAlpha(BLUE, '0f')
+                        : 'rgba(255,255,255,0.02)',
+                    minWidth: 0,
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="pf-focus"
+                    onClick={() => selectIso(g.date)}
+                    aria-pressed={isSelectedDay}
+                    aria-label={pick(
+                      locale,
+                      `${headTitle}: задач ${g.tasks.length}, событий ${g.auto.length}`,
+                      `${headTitle}: tasks ${g.tasks.length}, events ${g.auto.length}`,
+                    )}
+                    data-planner="agenda-day-head"
+                    data-date={g.date}
+                    data-selected={isSelectedDay}
+                    style={{
+                      minHeight: 44,
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      cursor: 'pointer',
+                      border: `1px solid ${
+                        isSelectedDay
+                          ? withAlpha(BLUE, '88')
+                          : g.overdue
+                            ? 'rgba(245,158,11,0.4)'
+                            : 'rgba(255,255,255,0.12)'
+                      }`,
+                      background: isSelectedDay ? withAlpha(BLUE, '22') : 'rgba(255,255,255,0.04)',
+                      color: '#fff',
+                      fontFamily: 'inherit',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <span style={{ fontSize: 12, fontWeight: 800, color: g.overdue ? colors.warning : '#fff' }}>
+                      {headTitle}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 10.5,
+                        color: colors.textSubtle,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {g.tasks.length > 0
+                        ? pick(locale, `задач: ${g.tasks.length}`, `tasks: ${g.tasks.length}`)
+                        : L('нет задач', 'no tasks')}
+                      {g.auto.length > 0
+                        ? pick(locale, ` · событий: ${g.auto.length}`, ` · events: ${g.auto.length}`)
+                        : ''}
+                    </span>
+                  </button>
+                  {total === 0 && (
+                    <div
+                      data-planner="agenda-day-empty"
+                      style={{ fontSize: 11.5, color: colors.textMuted, padding: '2px 2px' }}
+                    >
+                      {L('На этот день задач нет.', 'No tasks for this day.')}
+                    </div>
+                  )}
+                  {g.tasks.map((t) => renderTask(t))}
+                  {g.auto.map((ev) => {
+                    const meta = agendaSourceMeta(ev.source, locale);
+                    return (
+                      <div
+                        key={ev.id}
+                        data-planner="agenda-auto"
                         data-date={g.date}
                         data-source={ev.source}
                         data-done={ev.done}
@@ -6175,6 +7532,18 @@ export const ProfilePlannerTab: React.FC<{
                 >
                   {L('Дублировать')}
                 </button>
+                <button
+                  type="button"
+                  onClick={saveDraftAsTemplate}
+                  title={L(
+                    'Сохранить поля этой задачи как шаблон для повторного использования',
+                    'Save this task’s fields as a reusable template',
+                  )}
+                  data-planner="detail-template"
+                  style={{ ...btn('ghost'), minHeight: 44 }}
+                >
+                  {L('В шаблон', 'Save as template')}
+                </button>
               </div>
             </div>
           </div>
@@ -6621,8 +7990,38 @@ export const ProfilePlannerTab: React.FC<{
       {/* Просроченные */}
       {overdue.length > 0 && (
         <div style={{ ...cardStyle, borderColor: 'rgba(245,158,11,0.35)' }} data-planner="overdue">
-          <div style={{ fontSize: 13, fontWeight: 800, color: colors.warning }}>
-            {pick(locale, `Просрочено: ${overdue.length}`, `Overdue: ${overdue.length}`)}
+          <div
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}
+          >
+            <div style={{ fontSize: 13, fontWeight: 800, color: colors.warning }}>
+              {pick(locale, `Просрочено: ${overdue.length}`, `Overdue: ${overdue.length}`)}
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => rescueOverdue()}
+                data-planner="overdue-rescue"
+                title={L(
+                  'Перенести все показанные просроченные задачи на сегодня (вручную, одним действием)',
+                  'Move all shown overdue tasks to today (manually, in one action)',
+                )}
+                style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11 }}
+              >
+                {L('Все → сегодня', 'All → today')}
+              </button>
+              <button
+                type="button"
+                onClick={() => rescueOverdue(shiftIsoDate(today, 1))}
+                data-planner="overdue-rescue-tomorrow"
+                title={L(
+                  'Перенести все показанные просроченные задачи на завтра (вручную)',
+                  'Move all shown overdue tasks to tomorrow (manually)',
+                )}
+                style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11 }}
+              >
+                {L('Все → завтра', 'All → tomorrow')}
+              </button>
+            </div>
           </div>
           <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 4, lineHeight: 1.5 }}>
             {pick(

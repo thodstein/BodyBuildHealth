@@ -61,6 +61,7 @@ import {
   buildNotesExportJson,
   buildNotesMarkdown,
   clearCoachNoteFolder,
+  clearNoteHistory,
   coachNoteReminders,
   CoachNotePriority,
   collectCoachNoteFolders,
@@ -70,15 +71,20 @@ import {
   disableCoachNoteLock,
   duplicateCoachNote,
   emptyCoachNoteFolders,
+  extractNoteWikiLinks,
   filterCoachNotes,
+  findNoteByTitle,
   hasCoachNotePin,
   isCoachNoteDeleted,
   mergeCoachNotesImport,
+  moveCoachNote,
   nextCoachNoteId,
+  nextCoachNoteOrder,
   normalizeNoteFolderSmart,
   normalizeNotePin,
   normalizeNoteRemindTimes,
   normalizeNoteTables,
+  normalizeNoteTitleKey,
   normalizeRemindTime,
   noteAttachmentIds,
   noteAttachments,
@@ -87,16 +93,21 @@ import {
   noteOccurrenceDates,
   noteTags,
   parseCoachNotes,
+  parseNoteMarkdown,
   parseNotesImport,
   purgeCoachNote,
   purgeCoachTrash,
+  pushNoteHistory,
   readCoachNoteFolders,
   readCoachNoteLockSettings,
   readCoachNotesResult,
+  readNoteHistory,
   rebaseCoachNotes,
   removeCoachNoteFolder,
   restoreCoachNote,
   restoreCoachNotes,
+  restoreNoteFromHistory,
+  sortCoachNotes,
   toggleCoachNotePin,
   toggleNoteChecklistItem,
   trashCoachNote,
@@ -108,6 +119,7 @@ import {
   writeCoachNoteFoldersChecked,
   writeCoachNoteLockSettings,
   writeCoachNotesChecked,
+  writeNoteHistoryChecked,
   type CoachNote,
   type CoachNoteAttachment,
   type CoachNoteAttachmentKind,
@@ -115,7 +127,9 @@ import {
   type CoachNoteFolder,
   type CoachNoteFolderSmart,
   type CoachNoteFolderStore,
+  type CoachNoteHistoryStore,
   type CoachNoteLockSettings,
+  type CoachNoteMarkdownInline,
   type CoachNoteRepeat,
   type CoachNotesStore,
   type CoachNoteSort,
@@ -408,6 +422,15 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
 
 const fmtDate = (iso: string, locale: Locale): string =>
   formatProfileDate(iso, locale, { day: '2-digit', month: '2-digit', year: '2-digit' });
+
+/** Дата и локальное время версии истории (`ДД.ММ.ГГГГ ЧЧ:ММ`). */
+const fmtDateTime = (iso: string, locale: Locale): string => {
+  const date = new Date(iso);
+  if (!iso || Number.isNaN(date.getTime())) return fmtDate(iso, locale);
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${fmtDate(iso, locale)} ${hh}:${mm}`;
+};
 
 /** Подпись состава вложений в локали интерфейса: RU-путь — движковый, EN — локальный. */
 const attachmentSummaryLocalized = (items: CoachNoteAttachment[], locale: Locale): string => {
@@ -780,7 +803,9 @@ const COACH_NOTES_SORT_KEY = 'he_coach_notes_sort';
 const readStoredSort = (): CoachNoteSort => {
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(COACH_NOTES_SORT_KEY) : null;
-    return raw === 'created' || raw === 'title' || raw === 'due' || raw === 'priority' ? raw : 'updated';
+    return raw === 'created' || raw === 'title' || raw === 'due' || raw === 'priority' || raw === 'manual'
+      ? raw
+      : 'updated';
   } catch {
     return 'updated';
   }
@@ -1264,6 +1289,33 @@ const LOCAL_EN: Record<string, string> = {
   'В файле нет корректных заметок: проверьте поля id, заголовка и текста.':
     'The file has no valid notes: check id, title and text fields.',
 
+  // ── Волна 31: Markdown-предпросмотр, вики-ссылки, история, ручной порядок ──
+  Предпросмотр: 'Preview',
+  Редактировать: 'Edit',
+  'Предпросмотр Markdown': 'Markdown preview',
+  'Обычный текст': 'Plain text',
+  'Текста пока нет — напишите в поле «Текст».': 'No text yet — type in the “Text” field.',
+  'Упоминается в': 'Backlinks',
+  Вручную: 'Manual',
+  'Порядок вручную (кнопками)': 'Manual order (with buttons)',
+  'Переместить выше': 'Move up',
+  'Переместить ниже': 'Move down',
+  Остальные: 'Others',
+  'История версий': 'Version history',
+  'История версий заметки': 'Note version history',
+  'Версий пока нет — они появляются после сохранений.': 'No versions yet — they appear after saves.',
+  'Восстановить версию': 'Restore version',
+  'Точно восстановить?': 'Really restore?',
+  'Очистить историю': 'Clear history',
+  'Точно очистить историю?': 'Really clear history?',
+  'Версия восстановлена.': 'Version restored.',
+  'История версий очищена.': 'Version history cleared.',
+  'Не удалось восстановить версию — заметка изменилась или заблокирована.':
+    'Could not restore the version — the note changed or is locked.',
+  'Не удалось сохранить историю версий — проверьте хранилище.': 'Could not save version history — check storage.',
+  'Без заголовка': 'Untitled',
+  'Без текста': 'No text',
+
   [DAMAGED_NOTICE]: DAMAGED_NOTICE_EN,
   [QUOTA_FAIL]: QUOTA_FAIL_EN,
 };
@@ -1563,6 +1615,34 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const [editor, setEditor] = useState<EditorState | null>(null);
   /** Поля заметки на момент открытия редактора — база для частичного патча. */
   const editorBaseRef = useRef<EditorBase | null>(null);
+  /** Markdown-предпросмотр в редакторе (текст заметки при этом не меняется). */
+  const [mdPreview, setMdPreview] = useState(false);
+  /** Markdown-предпросмотр в карточках (по id, чтобы не трогать соседние). */
+  const [cardPreview, setCardPreview] = useState<Record<string, boolean>>({});
+  /** История версий заметок (`he_coach_notes_history_v1`). */
+  const [historyStore, setHistoryStore] = useState<CoachNoteHistoryStore>(() =>
+    readNoteHistory(ls(), storeRef.current),
+  );
+  const historyRef = useRef<CoachNoteHistoryStore>(historyStore);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historySelectedId, setHistorySelectedId] = useState<string | null>(null);
+  /** Подтверждение восстановления/очистки истории (два тапа, как у удаления). */
+  const [historyConfirm, setHistoryConfirm] = useState<'restore' | 'clear' | null>(null);
+  // Приватность: при монтировании вычищаем из хранилища истории записи
+  // удалённых/заблокированных/отсутствующих заметок (например, после «Забыть всех»).
+  useEffect(() => {
+    try {
+      const raw = readNoteHistory(ls());
+      const visible = readNoteHistory(ls(), storeRef.current);
+      if (visible.items.length !== raw.items.length && writeNoteHistoryChecked(ls(), visible)) {
+        historyRef.current = visible;
+        setHistoryStore(visible);
+      }
+    } catch {
+      /* хранилище недоступно — оставляем пустую/текущую историю */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /** Заблокированная заметка открыта в редакторе, но PIN ещё не подтверждён. */
   const [editorUnlocked, setEditorUnlocked] = useState(true);
   const [editorPin, setEditorPin] = useState('');
@@ -1931,6 +2011,36 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     // (серия правок схлопывается в один пересчёт; гейты прав/мастера — внутри).
     queueDueNotificationSync();
     return true;
+  };
+
+  /**
+   * Запись истории версий: сбой хранилища не должен валить сохранение заметки —
+   * честно сообщаем в статусе и оставляем прежнюю историю в памяти.
+   */
+  const writeHistory = (next: CoachNoteHistoryStore): boolean => {
+    let ok = false;
+    try {
+      ok = writeNoteHistoryChecked(ls(), next);
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      setNotice(L('Не удалось сохранить историю версий — проверьте хранилище.'));
+      return false;
+    }
+    historyRef.current = next;
+    setHistoryStore(next);
+    return true;
+  };
+
+  /** Очистить историю версий для одной/нескольких заметок (лок + удаление). */
+  const clearHistoryFor = (ids: string | readonly string[]): void => {
+    const list = typeof ids === 'string' ? [ids] : ids;
+    const wanted = new Set(list);
+    if (!historyRef.current.items.some((r) => wanted.has(r.noteId))) return;
+    let next = historyRef.current;
+    for (const id of list) next = clearNoteHistory(next, id);
+    writeHistory(next);
   };
 
   /** Запись реестра папок с проверкой обратного чтения и честным отказом. */
@@ -2425,6 +2535,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       return;
     }
     if (!apply(next)) return;
+    // В корзину — история версий реально перенесённых заметок больше не нужна.
+    const movedIds = candidates.filter((id) => {
+      const moved = storeRef.current.items.find((x) => x.id === id);
+      return !!moved && isCoachNoteDeleted(moved);
+    });
+    clearHistoryFor(movedIds);
     // Открытый редактор удалённой заметки писал бы в корзину (правка отклоняется).
     if (editor && selected.includes(editor.id ?? '')) closeEditor();
     const left = candidates.length - moved;
@@ -2491,6 +2607,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setBatchPurge(false);
     if (purged === 0) return;
     if (!apply(s)) return;
+    clearHistoryFor(ids);
     if (editor && ids.includes(editor.id ?? '')) closeEditor();
     // Окончательное удаление — единственное место, где стираются байты файлов.
     void Promise.all(ids.map((id) => deleteNoteMediaForNote(id))).then(refreshMediaTotal);
@@ -2645,6 +2762,39 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     const fid = typeof n.folderId === 'string' ? n.folderId.trim() : '';
     return fid ? (folderById.get(fid) ?? null) : null;
   };
+  /** Обратные ссылки по id заметки: [[Заголовок]] в теле/чек-листе/таблицах.
+   *  Считаем один раз на стор: заблокированные и удалённые источники/цели скрыты. */
+  const backlinksMap = useMemo(() => {
+    const out = new Map<string, CoachNote[]>();
+    const liveUnlocked = store.items.filter((n) => !isCoachNoteDeleted(n) && n.locked !== true);
+    const sourcesByKey = new Map<string, CoachNote[]>();
+    for (const src of liveUnlocked) {
+      for (const title of extractNoteWikiLinks(src)) {
+        const key = normalizeNoteTitleKey(title);
+        if (!key) continue;
+        const list = sourcesByKey.get(key) ?? [];
+        if (!list.some((x) => x.id === src.id)) list.push(src);
+        sourcesByKey.set(key, list);
+      }
+    }
+    for (const target of liveUnlocked) {
+      const key = normalizeNoteTitleKey(target.title);
+      if (!key) continue;
+      const sources = (sourcesByKey.get(key) ?? []).filter(
+        (s) => s.id !== target.id && normalizeNoteTitleKey(s.title) !== key,
+      );
+      if (sources.length > 0) out.set(target.id, sortCoachNotes(sources, 'updated'));
+    }
+    return out;
+  }, [store]);
+  /** Версии истории для открытой в редакторе заметки (закрытая — пусто). */
+  const editorHistoryVersions = useMemo(() => {
+    const id = editor?.id;
+    if (!id || editor?.locked || !editorUnlocked) return [];
+    const rec = historyStore.items.find((r) => r.noteId === id);
+    return rec?.versions ?? [];
+  }, [historyStore, editor?.id, editor?.locked, editorUnlocked]);
+  const selectedHistoryVersion = editorHistoryVersions.find((v) => v.id === historySelectedId) ?? null;
   /** Сколько заметок в текущем списке (живые или корзина) — база для «показано X из Y». */
   const viewTotal = viewMode === 'trash' ? trashCount : liveCount;
 
@@ -2880,6 +3030,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     pendingLockEnableRef.current = false;
     setEditorAthleteOpen(false);
     setEditorFolderOpen(false);
+    setMdPreview(false);
+    setHistoryOpen(false);
+    setHistorySelectedId(null);
+    setHistoryConfirm(null);
     // Подтверждение удаления, «взведённое» на другой заметке, не должно
     // переехать на новую форму и ждать там случайного тапа.
     setConfirmDeleteId(null);
@@ -2910,7 +3064,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     });
   };
 
-  const openEdit = (n: CoachNote) => {
+  /** Собрать состояние редактора из заметки (открытие/восстановление версии). */
+  const editorStateFromNote = (n: CoachNote): EditorState => {
     const attachments: DraftAttachment[] = noteAttachments(n).map((a) => {
       const view = media[a.id];
       return {
@@ -2919,7 +3074,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         pending: false,
       };
     });
-    setEditor({
+    return {
       id: n.id,
       title: n.title,
       body: n.body,
@@ -2936,7 +3091,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       attachments,
       tables: cloneTables(normalizeNoteTables(n.tables)),
       locked: n.locked === true,
-    });
+    };
+  };
+
+  const openEdit = (n: CoachNote) => {
+    setEditor(editorStateFromNote(n));
     editorBaseRef.current = editorBaseOf(n);
     // Заблокированная заметка открывается только после подтверждения PIN:
     // поля редактора не рендерятся, пока замок не снят на сессию.
@@ -2946,9 +3105,294 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     pendingLockEnableRef.current = false;
     setEditorAthleteOpen(false);
     setEditorFolderOpen(false);
+    setMdPreview(false);
+    setHistoryOpen(false);
+    setHistorySelectedId(null);
+    setHistoryConfirm(null);
+    // История читается заново с фильтром по текущему стору: записи удалённых
+    // и заблокированных заметок не показываются.
+    const freshHistory = readNoteHistory(ls(), storeRef.current);
+    historyRef.current = freshHistory;
+    setHistoryStore(freshHistory);
     setError(null);
     setVoiceError(null);
     setConfirmDeleteId(null);
+  };
+
+  /** Перейти по вики-ссылке `[[Заголовок]]`: только к существующей открытой заметке. */
+  const goToWikiTitle = (rawTitle: string) => {
+    const title = rawTitle.replace(/\s+/g, ' ').trim();
+    const target = findNoteByTitle(storeRef.current, title);
+    if (!target) {
+      setNotice(
+        pick(
+          locale,
+          `Заметка «${title}» не найдена — ссылка остаётся текстом.`,
+          `Note “${title}” not found — the link stays plain text.`,
+        ),
+      );
+      return;
+    }
+    openEdit(target);
+    setNotice(pick(locale, `Открыта заметка «${target.title || title}».`, `Opened note “${target.title || title}”.`));
+  };
+
+  /** Восстановить выбранную версию из истории (после подтверждения). */
+  const restoreHistoryVersion = () => {
+    if (!editor?.id || !historySelectedId) return;
+    const noteId = editor.id;
+    const currentNote = storeRef.current.items.find((n) => n.id === noteId);
+    const before = storeRef.current;
+    const restoredStore = restoreNoteFromHistory(before, historyRef.current, noteId, historySelectedId);
+    if (restoredStore === before) {
+      setHistoryConfirm(null);
+      setNotice(L('Не удалось восстановить версию — заметка изменилась или заблокирована.'));
+      return;
+    }
+    let hist = historyRef.current;
+    if (currentNote && currentNote.locked !== true) {
+      hist = pushNoteHistory(hist, currentNote, { now: currentNote.updatedAt });
+    }
+    if (!apply(restoredStore)) return;
+    const restored = storeRef.current.items.find((n) => n.id === noteId);
+    if (restored) hist = pushNoteHistory(hist, restored, { now: restored.updatedAt });
+    writeHistory(hist);
+    if (restored) {
+      setEditor(editorStateFromNote(restored));
+      editorBaseRef.current = editorBaseOf(restored);
+    }
+    setHistoryConfirm(null);
+    setHistorySelectedId(null);
+    setMdPreview(false);
+    setNotice(L('Версия восстановлена.'));
+  };
+
+  /** Инлайн-разметка Markdown → React-узлы (экранирование даёт сам React; HTML не исполняется). */
+  const renderInlineTokens = (inlines: CoachNoteMarkdownInline[], keyBase: string): React.ReactNode =>
+    inlines.map((tok, ti) => {
+      const key = `${keyBase}-${ti}`;
+      if (tok.type === 'bold') return <strong key={key}>{tok.text}</strong>;
+      if (tok.type === 'italic') return <em key={key}>{tok.text}</em>;
+      if (tok.type === 'code') {
+        return (
+          <code
+            key={key}
+            style={{
+              padding: '1px 5px',
+              borderRadius: 5,
+              background: 'rgba(255,255,255,0.09)',
+              border: '1px solid rgba(255,255,255,0.10)',
+              fontSize: 11.5,
+              wordBreak: 'break-word',
+            }}
+          >
+            {tok.text}
+          </code>
+        );
+      }
+      if (tok.type === 'link') {
+        return (
+          <a
+            key={key}
+            href={tok.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: AMBER, textDecoration: 'underline', wordBreak: 'break-all' }}
+          >
+            {tok.text}
+          </a>
+        );
+      }
+      if (tok.type === 'wiki') {
+        return (
+          <button
+            key={key}
+            type="button"
+            data-notes="wiki-link"
+            data-wiki-title={tok.title}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              goToWikiTitle(tok.title);
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              minHeight: 44,
+              padding: '2px 2px',
+              border: 'none',
+              background: 'transparent',
+              color: AMBER,
+              fontWeight: 700,
+              textDecoration: 'underline',
+              cursor: 'pointer',
+              font: 'inherit',
+              textAlign: 'left',
+              wordBreak: 'break-word',
+            }}
+          >
+            {tok.raw}
+          </button>
+        );
+      }
+      return <React.Fragment key={key}>{tok.text}</React.Fragment>;
+    });
+
+  /** Безопасный Markdown-предпросмотр: заголовки, абзацы, списки/чекбоксы, код, цитаты, ссылки. */
+  const renderNoteMarkdown = (source: string, keyPrefix: string): React.ReactNode => {
+    const blocks = parseNoteMarkdown(source);
+    if (blocks.length === 0) {
+      return (
+        <div data-notes="md-empty" style={{ fontSize: 12, color: colors.textSubtle, lineHeight: 1.5 }}>
+          {L('Текста пока нет — напишите в поле «Текст».')}
+        </div>
+      );
+    }
+    return blocks.map((block, bi) => {
+      const key = `${keyPrefix}-${bi}`;
+      if (block.type === 'heading') {
+        const size = block.level === 1 ? 18 : block.level === 2 ? 16 : block.level === 3 ? 14.5 : 13.5;
+        return (
+          <div
+            key={key}
+            data-md={`h${block.level}`}
+            style={{
+              fontSize: size,
+              fontWeight: 800,
+              color: '#fff',
+              margin: bi ? '10px 0 4px' : '0 0 4px',
+              lineHeight: 1.35,
+              wordBreak: 'break-word',
+              whiteSpace: 'pre-wrap',
+            }}
+          >
+            {renderInlineTokens(block.inlines, key)}
+          </div>
+        );
+      }
+      if (block.type === 'paragraph') {
+        return (
+          <div
+            key={key}
+            data-md="p"
+            style={{
+              fontSize: 12.5,
+              color: 'rgba(255,255,255,0.82)',
+              lineHeight: 1.55,
+              margin: bi ? '8px 0 0' : 0,
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+            }}
+          >
+            {renderInlineTokens(block.inlines, key)}
+          </div>
+        );
+      }
+      if (block.type === 'list') {
+        const listStyle: React.CSSProperties = {
+          margin: bi ? '8px 0 0' : 0,
+          paddingLeft: 20,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4,
+          fontSize: 12.5,
+          lineHeight: 1.5,
+        };
+        const items = block.items.map((item, ii) => (
+          <li key={`${key}-${ii}`} style={{ wordBreak: 'break-word' }}>
+            {item.checked !== undefined && (
+              <span
+                role="checkbox"
+                aria-checked={item.checked === true}
+                aria-readonly="true"
+                data-notes="md-checkbox"
+                data-checked={item.checked === true ? 'true' : 'false'}
+                style={{
+                  display: 'inline-block',
+                  width: 16,
+                  marginRight: 6,
+                  color: item.checked ? AMBER : colors.textSubtle,
+                  fontSize: 12,
+                }}
+              >
+                {item.checked ? '☑' : '☐'}
+              </span>
+            )}
+            <span
+              style={{
+                whiteSpace: 'pre-wrap',
+                color: item.checked ? colors.textSubtle : 'rgba(255,255,255,0.82)',
+                textDecoration: item.checked ? 'line-through' : undefined,
+              }}
+            >
+              {renderInlineTokens(item.inlines, `${key}-${ii}`)}
+            </span>
+          </li>
+        ));
+        return block.ordered ? (
+          <ol key={key} style={listStyle}>
+            {items}
+          </ol>
+        ) : (
+          <ul key={key} style={listStyle}>
+            {items}
+          </ul>
+        );
+      }
+      if (block.type === 'code') {
+        return (
+          <pre
+            key={key}
+            data-notes="md-code"
+            style={{
+              margin: bi ? '8px 0 0' : 0,
+              padding: '8px 10px',
+              borderRadius: 10,
+              border: '1px solid rgba(255,255,255,0.12)',
+              background: 'rgba(255,255,255,0.05)',
+              color: '#fff',
+              fontSize: 12,
+              lineHeight: 1.5,
+              overflowX: 'auto',
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+            }}
+          >
+            <code>{block.text}</code>
+          </pre>
+        );
+      }
+      if (block.type === 'quote') {
+        return (
+          <blockquote
+            key={key}
+            data-md="quote"
+            style={{
+              margin: bi ? '8px 0 0' : 0,
+              padding: '4px 10px',
+              borderLeft: `3px solid ${withAlpha(AMBER, '88')}`,
+              color: colors.textMuted,
+              fontSize: 12.5,
+              lineHeight: 1.5,
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+            }}
+          >
+            {renderInlineTokens(block.inlines, key)}
+          </blockquote>
+        );
+      }
+      if (block.type === 'hr') {
+        return (
+          <hr
+            key={key}
+            data-md="hr"
+            style={{ border: 'none', borderTop: '1px solid rgba(255,255,255,0.14)', margin: '10px 0' }}
+          />
+        );
+      }
+      return null;
+    });
   };
 
   const closeEditor = () => {
@@ -2969,6 +3413,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setEditorUnlockBusy(false);
     setEditorAthleteOpen(false);
     setEditorFolderOpen(false);
+    setMdPreview(false);
+    setHistoryOpen(false);
+    setHistorySelectedId(null);
+    setHistoryConfirm(null);
     setError(null);
     setVoiceError(null);
   };
@@ -3773,6 +4221,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         : null;
     const reminders = draft.dueAt ? normalizeNoteRemindTimes(draft.remindTimes) : [];
     const tables = normalizeNoteTables(draft.tables);
+    // Новую заметку в ручном порядке ставим сверху её группы (закреплённые/обычные).
+    const newOrder = !draft.id && sortBy === 'manual' ? nextCoachNoteOrder(storeRef.current, draft.pinned) : undefined;
     const payload = {
       title: draft.title,
       body: draft.body,
@@ -3791,9 +4241,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       // сверх лимита не должны доезжать до сохранения незаметно.
       tags: parseTagsText(draft.tagsText),
       locked: draft.locked === true,
+      ...(newOrder !== undefined ? { order: newOrder } : {}),
     };
     const current = storeRef.current;
     let finalId = draft.id ?? noteId;
+    let savedNow = false;
     if (draft.id) {
       // Только локально изменённые поля: если пока редактор открыт, другая
       // вкладка/синк поменяли текст или закрепление, они сохранятся. Без
@@ -3837,6 +4289,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         }
         if (!apply(next)) return null;
         finalId = draft.id;
+        savedNow = true;
       }
     } else {
       const beforeIds = new Set(current.items.map((n) => n.id));
@@ -3856,11 +4309,25 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         return null;
       }
       if (!apply(res.store)) return null;
+      savedNow = true;
       // Rebase мог выдать заметке новый id (коллизия с внешней правкой) —
       // берём именно добавленную нами запись, а не внешнюю с тем же id, иначе
       // уборка файлов после сохранения сочтёт вложения чужой заметки сиротами.
       const own = findAddedNote(storeRef.current.items, beforeIds, attachments);
       finalId = own?.id ?? res.note?.id ?? noteId;
+    }
+    // История версий: снимок сохранённой открытой заметки; заблокированная
+    // заметка истории не имеет и не сохраняет (приватность).
+    if (savedNow) {
+      const saved = storeRef.current.items.find((n) => n.id === finalId);
+      if (saved) {
+        if (saved.locked === true) {
+          clearHistoryFor(saved.id);
+        } else if (!isCoachNoteDeleted(saved)) {
+          const hist = pushNoteHistory(historyRef.current, saved, { now: saved.updatedAt });
+          writeHistory(hist);
+        }
+      }
     }
     editorBaseRef.current = null;
     pendingLockEnableRef.current = false;
@@ -3999,6 +4466,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         return;
       }
       if (!apply(next)) return;
+      clearHistoryFor(id);
       setNotice(L('Заметка в корзине — её можно вернуть.'));
       if (editor?.id === id) closeEditor();
       return;
@@ -4033,6 +4501,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     }
     setConfirmPurgeId(null);
     if (!apply(purgeCoachNote(storeRef.current, id))) return;
+    clearHistoryFor(id);
     void deleteNoteMediaForNote(id).then(refreshMediaTotal);
     setNotice(L('Заметка удалена навсегда.'));
   };
@@ -4047,6 +4516,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setConfirmPurgeTrash(false);
     setConfirmPurgeId(null);
     if (!apply(purgeCoachTrash(storeRef.current))) return;
+    clearHistoryFor(ids);
     setNotice(L('Корзина очищена.'));
     void Promise.all(ids.map((id) => deleteNoteMediaForNote(id))).then(refreshMediaTotal);
   };
@@ -5433,6 +5903,28 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 </button>
               );
             })}
+            {/* Ручной порядок — отдельный переключатель (кнопки ↑/↓ в карточках):
+                не растворяется в списке обычных сортировок и доступен в обоих языках. */}
+            <button
+              type="button"
+              data-notes="sort-manual"
+              data-sort="manual"
+              aria-pressed={sortBy === 'manual'}
+              aria-label={L('Порядок вручную (кнопками)')}
+              title={L('Порядок вручную (кнопками)')}
+              onClick={() => {
+                setSortBy('manual');
+                writeStoredSort('manual');
+              }}
+              style={{
+                ...btn(sortBy === 'manual' ? 'primary' : 'ghost'),
+                minHeight: 44,
+                padding: '2px 10px',
+                fontSize: 11.5,
+              }}
+            >
+              {L('Вручную')}
+            </button>
           </div>
         </div>
 
@@ -6349,28 +6841,73 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   )}
                 </div>
               )}
-              <label
+              <div
                 style={{
-                  display: 'block',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  color: colors.textMuted,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
                   margin: '10px 0 5px',
+                  flexWrap: 'wrap',
                 }}
-                htmlFor="note-body"
               >
-                {L('Текст')}
-              </label>
-              <textarea
-                id="note-body"
-                value={editor.body}
-                maxLength={COACH_NOTE_BODY_MAX}
-                onChange={(e) => setEditor((s) => (s ? { ...s, body: e.target.value } : s))}
-                rows={5}
-                placeholder={L('Контекст, ограничения, договорённости')}
-                style={{ ...inputStyle, minHeight: 120, resize: 'vertical' }}
-                data-notes="body"
-              />
+                <label
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    color: colors.textMuted,
+                  }}
+                  htmlFor="note-body"
+                >
+                  {L('Текст')}
+                </label>
+                <button
+                  type="button"
+                  data-notes="md-preview-toggle"
+                  data-scope="editor"
+                  aria-pressed={mdPreview}
+                  aria-controls="note-body-preview"
+                  onClick={() => setMdPreview((v) => !v)}
+                  style={{
+                    ...btn(mdPreview ? 'primary' : 'ghost'),
+                    minHeight: 44,
+                    padding: '4px 10px',
+                    fontSize: 11.5,
+                  }}
+                >
+                  {mdPreview ? L('Редактировать') : L('Предпросмотр')}
+                </button>
+              </div>
+              {mdPreview ? (
+                <div
+                  id="note-body-preview"
+                  data-notes="md-preview"
+                  data-scope="editor"
+                  role="region"
+                  aria-label={L('Предпросмотр Markdown')}
+                  style={{
+                    ...inputStyle,
+                    minHeight: 120,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 2,
+                    lineHeight: 1.5,
+                  }}
+                >
+                  {renderNoteMarkdown(editor.body, 'editor-md')}
+                </div>
+              ) : (
+                <textarea
+                  id="note-body"
+                  value={editor.body}
+                  maxLength={COACH_NOTE_BODY_MAX}
+                  onChange={(e) => setEditor((s) => (s ? { ...s, body: e.target.value } : s))}
+                  rows={5}
+                  placeholder={L('Контекст, ограничения, договорённости')}
+                  style={{ ...inputStyle, minHeight: 120, resize: 'vertical' }}
+                  data-notes="body"
+                />
+              )}
               <div
                 data-notes="body-count"
                 style={{
@@ -7449,6 +7986,195 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   {L('PIN заметок ещё не задан: при включении блокировки откроется настройка PIN (4 цифры).')}
                 </div>
               )}
+              {editor.id && !editor.locked && (
+                <div data-notes="history-section" style={{ marginTop: 10 }}>
+                  <button
+                    type="button"
+                    data-notes="history-toggle"
+                    aria-expanded={historyOpen}
+                    aria-controls="note-history-panel"
+                    onClick={() => {
+                      const nextOpen = !historyOpen;
+                      setHistoryOpen(nextOpen);
+                      setHistorySelectedId(null);
+                      setHistoryConfirm(null);
+                      if (nextOpen) {
+                        const fresh = readNoteHistory(ls(), storeRef.current);
+                        historyRef.current = fresh;
+                        setHistoryStore(fresh);
+                      }
+                    }}
+                    style={{ ...btn(historyOpen ? 'primary' : 'ghost'), minHeight: 44, fontSize: 12 }}
+                  >
+                    {L('История версий')} · {editorHistoryVersions.length}
+                  </button>
+                  {historyOpen && (
+                    <div
+                      id="note-history-panel"
+                      data-notes="history-panel"
+                      role="group"
+                      aria-label={L('История версий заметки')}
+                      style={{
+                        marginTop: 8,
+                        padding: '10px 12px',
+                        borderRadius: 12,
+                        border: '1px solid rgba(255,255,255,0.12)',
+                        background: 'rgba(255,255,255,0.03)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 8,
+                      }}
+                    >
+                      {editorHistoryVersions.length === 0 ? (
+                        <div
+                          data-notes="history-empty"
+                          style={{ fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.45 }}
+                        >
+                          {L('Версий пока нет — они появляются после сохранений.')}
+                        </div>
+                      ) : (
+                        <>
+                          <div
+                            role="listbox"
+                            aria-label={L('История версий заметки')}
+                            data-notes="history-list"
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 6,
+                              maxHeight: 220,
+                              overflowY: 'auto',
+                            }}
+                          >
+                            {editorHistoryVersions.map((version) => {
+                              const active = historySelectedId === version.id;
+                              return (
+                                <button
+                                  key={version.id}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={active}
+                                  data-notes="history-item"
+                                  data-version-id={version.id}
+                                  onClick={() => {
+                                    setHistorySelectedId(version.id);
+                                    setHistoryConfirm(null);
+                                  }}
+                                  style={{
+                                    minHeight: 44,
+                                    textAlign: 'left',
+                                    padding: '6px 10px',
+                                    borderRadius: 10,
+                                    border: `1px solid ${active ? withAlpha(AMBER, '66') : 'rgba(255,255,255,0.10)'}`,
+                                    background: active ? withAlpha(AMBER, '20') : 'rgba(255,255,255,0.03)',
+                                    color: '#fff',
+                                    fontSize: 12,
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 2,
+                                  }}
+                                >
+                                  <span style={{ fontWeight: 700 }}>{fmtDateTime(version.savedAt, locale)}</span>
+                                  <span
+                                    style={{
+                                      fontSize: 11,
+                                      color: colors.textSubtle,
+                                      overflow: 'hidden',
+                                      textOverflow: 'ellipsis',
+                                      whiteSpace: 'nowrap',
+                                    }}
+                                  >
+                                    {version.title || version.body.split('\n')[0].slice(0, 60) || L('Заметка')}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {selectedHistoryVersion && (
+                            <div
+                              data-notes="history-preview"
+                              style={{
+                                padding: '8px 10px',
+                                borderRadius: 10,
+                                border: '1px solid rgba(255,255,255,0.10)',
+                                background: 'rgba(255,255,255,0.03)',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 4,
+                              }}
+                            >
+                              <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', wordBreak: 'break-word' }}>
+                                {selectedHistoryVersion.title || L('Без заголовка')}
+                              </div>
+                              {selectedHistoryVersion.body ? (
+                                <div
+                                  style={{
+                                    fontSize: 12,
+                                    color: 'rgba(255,255,255,0.78)',
+                                    whiteSpace: 'pre-wrap',
+                                    wordBreak: 'break-word',
+                                    lineHeight: 1.5,
+                                  }}
+                                >
+                                  {selectedHistoryVersion.body}
+                                </div>
+                              ) : (
+                                <div style={{ fontSize: 11.5, color: colors.textSubtle }}>{L('Без текста')}</div>
+                              )}
+                            </div>
+                          )}
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              data-notes="history-restore"
+                              disabled={!selectedHistoryVersion}
+                              aria-disabled={!selectedHistoryVersion}
+                              onClick={() => {
+                                if (!selectedHistoryVersion) return;
+                                if (historyConfirm === 'restore') restoreHistoryVersion();
+                                else setHistoryConfirm('restore');
+                              }}
+                              style={{
+                                ...btn(historyConfirm === 'restore' ? 'primary' : 'ghost'),
+                                minHeight: 44,
+                                fontSize: 11.5,
+                                opacity: selectedHistoryVersion ? 1 : 0.5,
+                                cursor: selectedHistoryVersion ? 'pointer' : 'not-allowed',
+                              }}
+                            >
+                              {historyConfirm === 'restore' ? L('Точно восстановить?') : L('Восстановить версию')}
+                            </button>
+                            <button
+                              type="button"
+                              data-notes="history-clear"
+                              onClick={() => {
+                                if (!editor.id) return;
+                                if (historyConfirm === 'clear') {
+                                  const next = clearNoteHistory(historyRef.current, editor.id);
+                                  writeHistory(next);
+                                  setHistoryConfirm(null);
+                                  setHistorySelectedId(null);
+                                  setNotice(L('История версий очищена.'));
+                                } else {
+                                  setHistoryConfirm('clear');
+                                }
+                              }}
+                              style={{
+                                ...btn(historyConfirm === 'clear' ? 'danger' : 'ghost'),
+                                minHeight: 44,
+                                fontSize: 11.5,
+                              }}
+                            >
+                              {historyConfirm === 'clear' ? L('Точно очистить историю?') : L('Очистить историю')}
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
               {error && (
                 <div role="alert" data-notes="error" style={{ marginTop: 8, fontSize: 12, color: colors.danger }}>
                   {error}
@@ -7511,7 +8237,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
             )}
           </div>
         )}
-        {visible.map((n) => {
+        {visible.map((n, vi) => {
           const athleteName = nameOf(n.athleteId);
           const isDeleting = confirmDeleteId === n.id;
           const isPurging = confirmPurgeId === n.id;
@@ -7537,9 +8263,20 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   ? L('Ежемесячно')
                   : '';
           const cardTables = isLocked ? [] : normalizeNoteTables(n.tables);
-          return (
+          const cardMd = cardPreview[n.id] === true;
+          const cardBacklinks = isLocked ? [] : (backlinksMap.get(n.id) ?? []);
+          const prevVisible = vi > 0 ? visible[vi - 1] : null;
+          const nextVisible = vi + 1 < visible.length ? visible[vi + 1] : null;
+          const sameGroup = (other: CoachNote | null): boolean =>
+            !!other && (other.pinned === true) === (n.pinned === true);
+          const hasPinnedVisible = visible.some((x) => x.pinned === true);
+          const showReorder = viewMode === 'active' && (sortBy === 'manual' || hasPinnedVisible);
+          const canMoveUp = showReorder && sameGroup(prevVisible);
+          const canMoveDown = showReorder && sameGroup(nextVisible);
+          const showPinnedHeader = viewMode === 'active' && n.pinned === true && vi === 0;
+          const showOthersHeader = viewMode === 'active' && n.pinned !== true && prevVisible?.pinned === true;
+          const card = (
             <div
-              key={n.id}
               data-notes="item"
               data-note-id={n.id}
               data-pinned={n.pinned}
@@ -7757,7 +8494,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           role="menuitem"
                           data-notes={tag}
                           onClick={() => applyNoteSnooze(n, noteReminderBaseMs(n) + delta)}
-                          style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
+                          style={{
+                            ...btn('ghost'),
+                            minWidth: 44,
+                            minHeight: 44,
+                            padding: '2px 10px',
+                            fontSize: 11.5,
+                          }}
                         >
                           {L(label)}
                         </button>
@@ -7777,7 +8520,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                           role="menuitem"
                           data-notes="snooze-clear"
                           onClick={() => applyNoteSnooze(n, null)}
-                          style={{ ...btn('ghost'), minWidth: 44, minHeight: 44, padding: '2px 10px', fontSize: 11.5 }}
+                          style={{
+                            ...btn('ghost'),
+                            minWidth: 44,
+                            minHeight: 44,
+                            padding: '2px 10px',
+                            fontSize: 11.5,
+                          }}
                         >
                           {L('Сбросить отложенное')}
                         </button>
@@ -7786,25 +8535,44 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   )}
                   {!isLocked &&
                     n.body &&
-                    (n.title || n.body.length > 80) &&
+                    (cardMd || n.title || n.body.length > 80) &&
                     (() => {
                       const long = n.body.length > BODY_PREVIEW_CHARS;
                       const open = !long || expandedBodies[n.id] === true;
                       return (
-                        <div data-notes="body-preview" data-expanded={open}>
-                          <div
-                            style={{
-                              fontSize: 12.5,
-                              color: 'rgba(255,255,255,0.72)',
-                              marginTop: 5,
-                              lineHeight: 1.5,
-                              whiteSpace: 'pre-wrap',
-                              wordBreak: 'break-word',
-                            }}
-                          >
-                            {open ? n.body : `${n.body.slice(0, BODY_PREVIEW_CHARS).trimEnd()}…`}
-                          </div>
-                          {long && (
+                        <div data-notes="body-preview" data-expanded={open || cardMd}>
+                          {cardMd ? (
+                            <div
+                              data-notes="md-preview"
+                              data-scope="card"
+                              data-note-id={n.id}
+                              style={{
+                                fontSize: 12.5,
+                                color: 'rgba(255,255,255,0.82)',
+                                marginTop: 5,
+                                lineHeight: 1.5,
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 2,
+                              }}
+                            >
+                              {renderNoteMarkdown(n.body, `card-md-${n.id}`)}
+                            </div>
+                          ) : (
+                            <div
+                              style={{
+                                fontSize: 12.5,
+                                color: 'rgba(255,255,255,0.72)',
+                                marginTop: 5,
+                                lineHeight: 1.5,
+                                whiteSpace: 'pre-wrap',
+                                wordBreak: 'break-word',
+                              }}
+                            >
+                              {open ? n.body : `${n.body.slice(0, BODY_PREVIEW_CHARS).trimEnd()}…`}
+                            </div>
+                          )}
+                          {long && !cardMd && (
                             <button
                               type="button"
                               data-notes="body-more"
@@ -7830,6 +8598,34 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                         </div>
                       );
                     })()}
+
+                  {!isLocked && cardBacklinks.length > 0 && (
+                    <div
+                      data-notes="backlinks"
+                      style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}
+                    >
+                      <div style={{ fontSize: 10.5, color: colors.textSubtle }}>{L('Упоминается в')}:</div>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {cardBacklinks.map((source) => (
+                          <button
+                            key={source.id}
+                            type="button"
+                            data-notes="backlink"
+                            data-note-id={source.id}
+                            onClick={() => openEdit(source)}
+                            style={{
+                              ...btn('ghost'),
+                              minHeight: 44,
+                              padding: '4px 10px',
+                              fontSize: 11.5,
+                            }}
+                          >
+                            {source.title || source.body.split('\n')[0].slice(0, 40) || L('Заметка')}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {!isLocked && cardTables.length > 0 && (
                     <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -7952,7 +8748,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                     </div>
                                   )}
                                   {/* ⤓ не оверлеем: 44px-хитбокс съедал четверть превью и уводил
-                                      случайный тап «открыть фото» в системный шаринг. */}
+                                    случайный тап «открыть фото» в системный шаринг. */}
                                   <button
                                     type="button"
                                     data-notes="share"
@@ -8452,6 +9248,85 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   </>
                 ) : (
                   <>
+                    {showReorder && (
+                      <>
+                        <button
+                          type="button"
+                          data-notes="move-up"
+                          data-note-id={n.id}
+                          aria-label={L('Переместить выше')}
+                          disabled={!canMoveUp}
+                          aria-disabled={!canMoveUp}
+                          onClick={() => {
+                            if (!canMoveUp) return;
+                            if (sortBy !== 'manual') {
+                              setSortBy('manual');
+                              writeStoredSort('manual');
+                            }
+                            apply(
+                              moveCoachNote(storeRef.current, n.id, 'up', {
+                                amongIds: visible.map((x) => x.id),
+                              }),
+                            );
+                          }}
+                          style={{
+                            ...btn('ghost'),
+                            minHeight: 44,
+                            minWidth: 44,
+                            padding: '4px 10px',
+                            fontSize: 12,
+                            opacity: canMoveUp ? 1 : 0.45,
+                            cursor: canMoveUp ? 'pointer' : 'not-allowed',
+                          }}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          data-notes="move-down"
+                          data-note-id={n.id}
+                          aria-label={L('Переместить ниже')}
+                          disabled={!canMoveDown}
+                          aria-disabled={!canMoveDown}
+                          onClick={() => {
+                            if (!canMoveDown) return;
+                            if (sortBy !== 'manual') {
+                              setSortBy('manual');
+                              writeStoredSort('manual');
+                            }
+                            apply(
+                              moveCoachNote(storeRef.current, n.id, 'down', {
+                                amongIds: visible.map((x) => x.id),
+                              }),
+                            );
+                          }}
+                          style={{
+                            ...btn('ghost'),
+                            minHeight: 44,
+                            minWidth: 44,
+                            padding: '4px 10px',
+                            fontSize: 12,
+                            opacity: canMoveDown ? 1 : 0.45,
+                            cursor: canMoveDown ? 'pointer' : 'not-allowed',
+                          }}
+                        >
+                          ↓
+                        </button>
+                      </>
+                    )}
+                    {!isLocked && n.body && (
+                      <button
+                        type="button"
+                        data-notes="md-preview-toggle"
+                        data-scope="card"
+                        data-note-id={n.id}
+                        aria-pressed={cardMd}
+                        onClick={() => setCardPreview((prev) => ({ ...prev, [n.id]: !cardMd }))}
+                        style={{ ...btn(cardMd ? 'primary' : 'ghost'), minHeight: 44, fontSize: 12 }}
+                      >
+                        {cardMd ? L('Обычный текст') : L('Предпросмотр')}
+                      </button>
+                    )}
                     <button
                       type="button"
                       data-notes="pin"
@@ -8514,6 +9389,36 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                 )}
               </div>
             </div>
+          );
+          if (!showPinnedHeader && !showOthersHeader) return card;
+          return (
+            <React.Fragment key={n.id}>
+              {showPinnedHeader && (
+                <div
+                  data-notes="pinned-section"
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: 800,
+                    color: AMBER,
+                    padding: '2px 4px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <span aria-hidden="true">📌</span> {L('Закреплённые')}
+                </div>
+              )}
+              {showOthersHeader && (
+                <div
+                  data-notes="notes-section"
+                  style={{ fontSize: 11.5, fontWeight: 800, color: colors.textSubtle, padding: '2px 4px' }}
+                >
+                  {L('Остальные')}
+                </div>
+              )}
+              {card}
+            </React.Fragment>
           );
         })}
       </div>

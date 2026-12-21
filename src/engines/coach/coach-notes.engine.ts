@@ -48,6 +48,15 @@ export const COACH_NOTE_TABLE_ID_MAX = 80;
 /** Горизонт (дни) и потолок срабатываний повторяющейся заметки при планировании. */
 export const COACH_NOTE_RECURRENCE_HORIZON_DAYS = 60;
 export const COACH_NOTE_RECURRENCE_MAX_OCCURRENCES = 30;
+/** Ручной порядок заметки (sort 'manual'): меньше — выше; отсутствует — после явных. */
+export const COACH_NOTE_ORDER_MAX = 1_000_000_000;
+export const COACH_NOTE_ORDER_MIN = -1_000_000_000;
+/** Максимум символов в вики-ссылке `[[Заголовок]]`. */
+export const COACH_NOTE_WIKI_LINK_MAX = 120;
+/** История версий заметок — отдельный устройственный ключ (v1). */
+export const COACH_NOTES_HISTORY_KEY = 'he_coach_notes_history_v1';
+export const COACH_NOTE_HISTORY_MAX_NOTES = 100;
+export const COACH_NOTE_HISTORY_MAX_VERSIONS = 10;
 
 /** Реестр папок заметок — отдельный устройственный ключ (v1, обратно совместимый). */
 export const COACH_NOTE_FOLDERS_KEY = 'he_coach_notes_folders';
@@ -195,10 +204,16 @@ export interface CoachNote {
    * Отсутствие поля/`false` — обычная открытая заметка (совместимо со старыми).
    */
   locked?: boolean;
+  /**
+   * Ручной порядок в списке (`sort: 'manual'`): меньше — выше внутри своей
+   * группы «закреплённые/обычные». Отсутствует — заметка не переставлялась
+   * вручную (сортируется по свежести правки после явных).
+   */
+  order?: number;
 }
 
 /** Порядок сортировки заметок внутри групп закреплённых/обычных. */
-export type CoachNoteSort = 'updated' | 'created' | 'title' | 'due' | 'priority';
+export type CoachNoteSort = 'updated' | 'created' | 'title' | 'due' | 'priority' | 'manual';
 
 /** Важность заметки: `high` выше `normal` выше `low` — влияет на сортировку. */
 export type CoachNotePriority = 'low' | 'normal' | 'high';
@@ -289,6 +304,22 @@ export function normalizeNoteTags(v: unknown): string[] {
     if (out.length >= COACH_NOTE_TAGS_MAX) break;
   }
   return out;
+}
+
+/**
+ * Ручной порядок заметки: целое число в пределах `COACH_NOTE_ORDER_MIN..MAX`.
+ * Терпимо принимает и числовую строку; пустое/битое/NaN → undefined (поле не пишется).
+ */
+export function normalizeNoteOrder(v: unknown): number | undefined {
+  let n: number;
+  if (typeof v === 'number') n = v;
+  else if (typeof v === 'string' && /^-?\d{1,12}$/.test(v.trim())) n = Number(v.trim());
+  else return undefined;
+  if (!Number.isFinite(n)) return undefined;
+  const i = Math.trunc(n);
+  if (i < COACH_NOTE_ORDER_MIN) return COACH_NOTE_ORDER_MIN;
+  if (i > COACH_NOTE_ORDER_MAX) return COACH_NOTE_ORDER_MAX;
+  return i;
 }
 
 /** Заметка в корзине или живая. `null`/мусор в `deletedAt` — живая. */
@@ -744,6 +775,7 @@ function normalizeNote(raw: unknown): CoachNote | null {
   const priority = parsePriority(n.priority);
   const deletedAt = typeof n.deletedAt === 'string' ? text(n.deletedAt, 40) : '';
   const locked = n.locked === true;
+  const order = normalizeNoteOrder(n.order);
   if (!id || (!title && !body && checklist.length === 0 && attachments.length === 0 && tables.length === 0)) {
     return null;
   }
@@ -770,6 +802,7 @@ function normalizeNote(raw: unknown): CoachNote | null {
     ...(tags.length ? { tags } : {}),
     ...(deletedAt ? { deletedAt } : {}),
     ...(locked ? { locked: true } : {}),
+    ...(order !== undefined ? { order } : {}),
   };
 }
 
@@ -1417,6 +1450,8 @@ export function addCoachNote(
     tags?: string[];
     /** Заметка под PIN-замком (по умолчанию открытая). */
     locked?: boolean;
+    /** Ручной порядок в списке (`sort: 'manual'`). */
+    order?: number;
   },
   opts: { id?: string; now?: string } = {},
 ): AddCoachNoteResult {
@@ -1434,6 +1469,7 @@ export function addCoachNote(
     ? normalizeNoteRemindTimes([...(Array.isArray(input.remindTimes) ? input.remindTimes : []), input.remindTime])
     : [];
   const repeat = dueAt ? normalizeNoteRepeat(input.repeat) : null;
+  const order = normalizeNoteOrder(input.order);
   // лимит считает только живые заметки: корзина не мешает добавить новую
   if (countLiveCoachNotes(store) >= COACH_NOTES_MAX) return { store, note: null, error: 'limit' };
   const now = opts.now ?? nowIso();
@@ -1462,6 +1498,7 @@ export function addCoachNote(
     attachments,
     ...(tags.length ? { tags } : {}),
     ...(input.locked === true ? { locked: true } : {}),
+    ...(order !== undefined ? { order } : {}),
   };
   return { store: { version: 1, items: [note, ...store.items] }, note, error: null };
 }
@@ -1502,6 +1539,8 @@ export function updateCoachNote(
     tags?: string[];
     /** PIN-замок заметки (`undefined` — не менять; `false` снимает поле). */
     locked?: boolean;
+    /** Ручной порядок в списке (`undefined` — не менять; `null` — снять поле). */
+    order?: number | null;
   },
   opts: { now?: string } = {},
 ): CoachNotesStore {
@@ -1546,11 +1585,18 @@ export function updateCoachNote(
   const repeat = dueAt !== null ? normalizeNoteRepeat(repeatSource) : null;
   const prevLocked = prev.locked === true;
   const locked = patch.locked === undefined ? prevLocked : patch.locked === true;
+  const order =
+    patch.order === undefined
+      ? normalizeNoteOrder(prev.order)
+      : patch.order === null
+        ? undefined
+        : normalizeNoteOrder(patch.order);
   const {
     locked: _prevLocked,
     remindTimes: _prevRemindTimes,
     tables: _prevTables,
     repeat: _prevRepeat,
+    order: _prevOrder,
     ...prevRest
   } = prev;
   const items = [...store.items];
@@ -1572,6 +1618,7 @@ export function updateCoachNote(
     attachments,
     tags,
     ...(locked ? { locked: true } : {}),
+    ...(order !== undefined ? { order } : {}),
     updatedAt: opts.now ?? nowIso(),
   };
   return { version: 1, items };
@@ -1721,6 +1768,19 @@ export function sortCoachNotes(items: CoachNote[], sortBy: CoachNoteSort = 'upda
     if (!a.dueAt && b.dueAt) return 1;
     return 0;
   };
+  if (sortBy === 'manual') {
+    // Ручной порядок: закреплённые сверху; внутри — явный `order` по возрастанию,
+    // без `order` — в конец, далее по свежести правки и заголовку (детерминированно).
+    return [...items].sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      const oa = normalizeNoteOrder(a.order) ?? Number.POSITIVE_INFINITY;
+      const ob = normalizeNoteOrder(b.order) ?? Number.POSITIVE_INFINITY;
+      if (oa !== ob) return oa - ob;
+      const upd = byUpdated(a, b);
+      if (upd !== 0) return upd;
+      return (a.title || a.body).localeCompare(b.title || b.body, 'ru');
+    });
+  }
   if (sortBy === 'priority') {
     return [...items].sort((a, b) => {
       if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
@@ -1737,6 +1797,64 @@ export function sortCoachNotes(items: CoachNote[], sortBy: CoachNoteSort = 'upda
     if (a.priority !== b.priority) return priorityRank(a.priority) - priorityRank(b.priority);
     return compare(a, b);
   });
+}
+
+/** Следующий `order` для новой заметки: на 1 меньше минимального в её группе (сверху). */
+export function nextCoachNoteOrder(store: Pick<CoachNotesStore, 'items'>, pinned = false): number {
+  let min = Number.POSITIVE_INFINITY;
+  for (const n of store.items) {
+    if (isCoachNoteDeleted(n)) continue;
+    if ((n.pinned === true) !== pinned) continue;
+    const o = normalizeNoteOrder(n.order);
+    if (o !== undefined && o < min) min = o;
+  }
+  if (!Number.isFinite(min)) return 0;
+  return Math.max(COACH_NOTE_ORDER_MIN, min - 1);
+}
+
+/**
+ * Переставить заметку на шаг выше/ниже в ручном порядке (`sort: 'manual'`).
+ * Двигается только внутри своей группы «закреплённые/обычные» (и того же
+ * списка живых/корзины). `amongIds` — видимый подсписок (фильтр): сосед
+ * выбирается среди видимых, но `order` материализуется для всей группы
+ * (0..n-1 в текущем ручном порядке), чтобы скрытые фильтром заметки не
+ * прыгали. `updatedAt` не меняется — ручная перестановка не «правка текста».
+ */
+export function moveCoachNote(
+  store: CoachNotesStore,
+  id: string,
+  direction: 'up' | 'down',
+  opts: { amongIds?: readonly string[] } = {},
+): CoachNotesStore {
+  const target = store.items.find((n) => n.id === id);
+  if (!target) return store;
+  const deleted = isCoachNoteDeleted(target);
+  const pinned = target.pinned === true;
+  const group = store.items.filter((n) => isCoachNoteDeleted(n) === deleted && (n.pinned === true) === pinned);
+  if (group.length < 2) return store;
+  const ordered = sortCoachNotes(group, 'manual');
+  const among = opts.amongIds ? new Set(opts.amongIds) : null;
+  const visible = among ? ordered.filter((n) => among.has(n.id)) : ordered;
+  const visibleIdx = visible.findIndex((n) => n.id === id);
+  if (visibleIdx < 0) return store;
+  const neighbor = visible[visibleIdx + (direction === 'up' ? -1 : 1)];
+  if (!neighbor) return store;
+  const rank = new Map(ordered.map((n, i) => [n.id, i]));
+  const targetRank = rank.get(id);
+  const neighborRank = rank.get(neighbor.id);
+  if (targetRank === undefined || neighborRank === undefined) return store;
+  const nextRank = new Map(rank);
+  nextRank.set(id, neighborRank);
+  nextRank.set(neighbor.id, targetRank);
+  let changed = false;
+  const items = store.items.map((n) => {
+    const r = nextRank.get(n.id);
+    if (r === undefined) return n;
+    if (normalizeNoteOrder(n.order) === r) return n;
+    changed = true;
+    return { ...n, order: r };
+  });
+  return changed ? { version: 1, items } : store;
 }
 
 /**
@@ -1951,6 +2069,7 @@ export function duplicateCoachNote(store: CoachNotesStore, id: string, opts: { n
   const reminders = dueAt ? coachNoteReminders(n) : [];
   const repeat = dueAt ? normalizeNoteRepeat(n.repeat) : null;
   const tables = normalizeNoteTables(n.tables);
+  const order = normalizeNoteOrder(n.order);
   const note: CoachNote = {
     id: dupId,
     title: text(n.title, COACH_NOTE_TITLE_MAX),
@@ -1973,6 +2092,7 @@ export function duplicateCoachNote(store: CoachNotesStore, id: string, opts: { n
     // Замок — часть состояния заметки: копия заблокированной заметки тоже
     // заблокирована, иначе дублирование раскрывало бы её содержимое в списке.
     ...(n.locked === true ? { locked: true } : {}),
+    ...(order !== undefined ? { order } : {}),
   };
   return { version: 1, items: [note, ...store.items] };
 }
@@ -2203,10 +2323,19 @@ export function buildNotesExportJson(
       const reminders = dueAt ? coachNoteReminders(n) : [];
       const tables = normalizeNoteTables(n.tables);
       const repeat = dueAt ? normalizeNoteRepeat(n.repeat) : null;
-      const { locked: rawLocked, remindTimes: _rawRemindTimes, tables: _rawTables, repeat: _rawRepeat, ...rest } = n;
+      const order = normalizeNoteOrder(n.order);
+      const {
+        locked: rawLocked,
+        remindTimes: _rawRemindTimes,
+        tables: _rawTables,
+        repeat: _rawRepeat,
+        order: _rawOrder,
+        ...rest
+      } = n;
       return {
         ...rest,
         ...(rawLocked === true ? { locked: true } : {}),
+        ...(order !== undefined ? { order } : {}),
         dueAt,
         checklist: normalizeChecklist(n.checklist),
         tags: noteTags(n),
@@ -2434,6 +2563,7 @@ function noteImportFingerprint(n: CoachNote): string {
     normalizeNoteTables(n.tables),
     dueAt ? coachNoteReminders(n) : [],
     dueAt ? normalizeNoteRepeat(n.repeat) : null,
+    normalizeNoteOrder(n.order) ?? null,
   ]);
 }
 
@@ -2504,11 +2634,14 @@ export function mergeCoachNotesImport(
       remindTimes: _rawRemindTimes,
       tables: _rawTables,
       repeat: _rawRepeat,
+      order: _rawOrder,
       ...rawRest
     } = raw;
+    const incomingOrder = normalizeNoteOrder(raw.order);
     return {
       ...rawRest,
       ...(locked ? { locked: true } : {}),
+      ...(incomingOrder !== undefined ? { order: incomingOrder } : {}),
       dueAt,
       folderId: resolveIncomingFolderId(raw.folderId),
       remindTime: reminders[0] ?? null,
@@ -2602,6 +2735,7 @@ const NOTE_REBASE_FIELDS = [
   'tags',
   'deletedAt',
   'locked',
+  'order',
 ] as const;
 
 const canonicalNotes = (store: CoachNotesStore): CoachNote[] => parseCoachNotes(serializeCoachNotes(store)).items;
@@ -2784,4 +2918,685 @@ export function rebaseCoachNotes(
     prepend.push({ note: n, local: true, externalAdd: false });
   }
   return { version: 1, items: capRebasedNotes([...prepend, ...entries]) };
+}
+
+/* ------------------------------------------------------------------ */
+/* Markdown-предпросмотр (безопасный структурный разбор, без HTML)     */
+/* ------------------------------------------------------------------ */
+
+export type CoachNoteMarkdownInline =
+  | { type: 'text'; text: string }
+  | { type: 'bold'; text: string }
+  | { type: 'italic'; text: string }
+  | { type: 'code'; text: string }
+  | { type: 'link'; text: string; href: string }
+  | { type: 'wiki'; title: string; raw: string };
+
+export type CoachNoteMarkdownBlock =
+  | { type: 'heading'; level: number; inlines: CoachNoteMarkdownInline[] }
+  | { type: 'paragraph'; inlines: CoachNoteMarkdownInline[] }
+  | { type: 'list'; ordered: boolean; items: Array<{ inlines: CoachNoteMarkdownInline[]; checked?: boolean }> }
+  | { type: 'code'; text: string }
+  | { type: 'quote'; inlines: CoachNoteMarkdownInline[] }
+  | { type: 'hr' };
+
+/** Безопасный href: только http(s)/mailto, без пробелов, кавычек и угловых скобок. */
+function mdSafeHref(raw: string): string | null {
+  const href = raw.trim();
+  if (!href || href.length > 2048) return null;
+  if (/[\s<>"']/.test(href)) return null;
+  if (!/^(https?:\/\/|mailto:)/i.test(href)) return null;
+  return href;
+}
+
+/** Инлайн-разметка: текст, **жирный**, *курсив*, `код`, [ссылка](url), [[вики]]. HTML — текст. */
+function parseInlineMarkdown(raw: string): CoachNoteMarkdownInline[] {
+  const out: CoachNoteMarkdownInline[] = [];
+  let buf = '';
+  const flush = (): void => {
+    if (buf) {
+      out.push({ type: 'text', text: buf });
+      buf = '';
+    }
+  };
+  let i = 0;
+  while (i < raw.length) {
+    const ch = raw[i];
+    if (ch === '\\' && i + 1 < raw.length && '\\`*_{}[]()#+-.!|>'.includes(raw[i + 1])) {
+      buf += raw[i + 1];
+      i += 2;
+      continue;
+    }
+    if (ch === '`') {
+      const end = raw.indexOf('`', i + 1);
+      if (end > i + 1 && !raw.slice(i + 1, end).includes('\n')) {
+        flush();
+        out.push({ type: 'code', text: raw.slice(i + 1, end) });
+        i = end + 1;
+        continue;
+      }
+    }
+    if (ch === '*' && raw[i + 1] === '*') {
+      const end = raw.indexOf('**', i + 2);
+      if (end > i + 2) {
+        flush();
+        out.push({ type: 'bold', text: raw.slice(i + 2, end) });
+        i = end + 2;
+        continue;
+      }
+    }
+    if (ch === '_' && raw[i + 1] === '_') {
+      const end = raw.indexOf('__', i + 2);
+      if (end > i + 2) {
+        flush();
+        out.push({ type: 'bold', text: raw.slice(i + 2, end) });
+        i = end + 2;
+        continue;
+      }
+    }
+    if (ch === '*' && raw[i + 1] !== '*') {
+      const end = raw.indexOf('*', i + 1);
+      if (end > i + 1 && !raw.slice(i + 1, end).includes('\n')) {
+        flush();
+        out.push({ type: 'italic', text: raw.slice(i + 1, end) });
+        i = end + 1;
+        continue;
+      }
+    }
+    if (ch === '_' && raw[i + 1] !== '_') {
+      const prev = i === 0 ? '' : raw[i - 1];
+      if (!/[A-Za-zА-Яа-яЁё0-9]/.test(prev)) {
+        const end = raw.indexOf('_', i + 1);
+        if (end > i + 1 && !raw.slice(i + 1, end).includes('\n')) {
+          flush();
+          out.push({ type: 'italic', text: raw.slice(i + 1, end) });
+          i = end + 1;
+          continue;
+        }
+      }
+    }
+    if (ch === '[' && raw[i + 1] === '[') {
+      const end = raw.indexOf(']]', i + 2);
+      if (end > i + 2) {
+        const inner = raw
+          .slice(i + 2, end)
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, COACH_NOTE_WIKI_LINK_MAX);
+        if (inner && !/[\[\]\n]/.test(inner)) {
+          flush();
+          out.push({ type: 'wiki', title: inner, raw: `[[${inner}]]` });
+          i = end + 2;
+          continue;
+        }
+      }
+    }
+    if (ch === '[') {
+      const close = raw.indexOf(']', i + 1);
+      if (close > i && raw[close + 1] === '(') {
+        const closeParen = raw.indexOf(')', close + 2);
+        if (closeParen > close + 2) {
+          const label = raw.slice(i + 1, close).trim();
+          const href = mdSafeHref(raw.slice(close + 2, closeParen));
+          if (label && href) {
+            flush();
+            out.push({ type: 'link', text: label, href });
+            i = closeParen + 1;
+            continue;
+          }
+        }
+      }
+    }
+    buf += ch;
+    i += 1;
+  }
+  flush();
+  return out;
+}
+
+/**
+ * Терпимый разбор Markdown-подмножества в блоки для безопасного рендера React
+ * (никакого innerHTML): заголовки, абзацы, списки/чек-листы (read-only),
+ * цитаты, блоки кода ``` и `---`; ссылки — только безопасные http(s)/mailto.
+ * Сырой HTML остаётся обычным текстом.
+ */
+export function parseNoteMarkdown(source: string | null | undefined): CoachNoteMarkdownBlock[] {
+  const textValue = String(source ?? '').replace(/\r\n?/g, '\n');
+  if (!textValue.trim()) return [];
+  const lines = textValue.split('\n');
+  const blocks: CoachNoteMarkdownBlock[] = [];
+  const isBlank = (l: string): boolean => l.trim() === '';
+  const isHr = (l: string): boolean => /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/.test(l);
+  const isHeading = (l: string): boolean => /^\s{0,3}#{1,6}\s+/.test(l);
+  const isQuote = (l: string): boolean => /^\s{0,3}>\s?/.test(l);
+  const listMatch = (l: string): RegExpExecArray | null => /^(\s*)([-*+]|\d{1,3}[.)])\s+(.*)$/.exec(l);
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (isBlank(line)) {
+      i += 1;
+      continue;
+    }
+    if (/^\s{0,3}```/.test(line)) {
+      const body: string[] = [];
+      i += 1;
+      while (i < lines.length && !/^\s{0,3}```/.test(lines[i])) {
+        body.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length) i += 1;
+      blocks.push({ type: 'code', text: body.join('\n') });
+      continue;
+    }
+    const h = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
+    if (h) {
+      blocks.push({ type: 'heading', level: h[1].length, inlines: parseInlineMarkdown(h[2]) });
+      i += 1;
+      continue;
+    }
+    if (isHr(line)) {
+      blocks.push({ type: 'hr' });
+      i += 1;
+      continue;
+    }
+    if (isQuote(line)) {
+      const quote: string[] = [];
+      while (i < lines.length && isQuote(lines[i])) {
+        quote.push(lines[i].replace(/^\s{0,3}>\s?/, ''));
+        i += 1;
+      }
+      blocks.push({ type: 'quote', inlines: parseInlineMarkdown(quote.join('\n')) });
+      continue;
+    }
+    const firstItem = listMatch(line);
+    if (firstItem) {
+      const ordered = /\d/.test(firstItem[2]);
+      const items: Array<{ inlines: CoachNoteMarkdownInline[]; checked?: boolean }> = [];
+      while (i < lines.length) {
+        if (/^\s{0,3}```/.test(lines[i])) break;
+        const m = listMatch(lines[i]);
+        if (!m) break;
+        if (/\d/.test(m[2]) !== ordered) break;
+        let content = m[3];
+        let checked: boolean | undefined;
+        const task = /^\[([ xX])\]\s+(.*)$/.exec(content);
+        if (task) {
+          checked = task[1].toLowerCase() === 'x';
+          content = task[2];
+        }
+        items.push({
+          inlines: parseInlineMarkdown(content),
+          ...(checked === undefined ? {} : { checked }),
+        });
+        i += 1;
+      }
+      blocks.push({ type: 'list', ordered, items });
+      continue;
+    }
+    const para: string[] = [];
+    while (i < lines.length) {
+      const l = lines[i];
+      if (isBlank(l)) break;
+      if (/^\s{0,3}```/.test(l) || isHeading(l) || isHr(l) || isQuote(l) || listMatch(l)) break;
+      para.push(l);
+      i += 1;
+    }
+    if (para.length > 0) {
+      blocks.push({ type: 'paragraph', inlines: parseInlineMarkdown(para.join('\n')) });
+    } else {
+      // Страховка от зацикливания на неожиданной строке.
+      i += 1;
+    }
+  }
+  return blocks;
+}
+
+/* ------------------------------------------------------------------ */
+/* Вики-ссылки [[Заголовок]] и обратные ссылки                        */
+/* ------------------------------------------------------------------ */
+
+/** Ключ заголовка для сравнения вики-ссылок: trim, схлопнутые пробелы, нижний регистр. */
+export function normalizeNoteTitleKey(title: string | null | undefined): string {
+  return String(title ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+type NoteWikiSource = string | Pick<CoachNote, 'body' | 'checklist' | 'tables'> | null | undefined;
+
+/**
+ * Достать уникальные вики-ссылки `[[Заголовок]]` из текста или заметки
+ * (тело + пункты чек-листа + заголовки/ячейки таблиц). Заголовок чистится
+ * (пробелы, длина ≤ `COACH_NOTE_WIKI_LINK_MAX`), дедуп без учёта регистра.
+ */
+export function extractNoteWikiLinks(source: NoteWikiSource): string[] {
+  let raw = '';
+  if (typeof source === 'string') {
+    raw = source;
+  } else if (source && typeof source === 'object') {
+    const parts: string[] = [];
+    if (typeof source.body === 'string') parts.push(source.body);
+    if (Array.isArray(source.checklist)) {
+      for (const item of source.checklist) {
+        if (item && typeof item === 'object' && typeof item.text === 'string') parts.push(item.text);
+      }
+    }
+    if (Array.isArray(source.tables)) {
+      for (const table of source.tables) {
+        if (!table || typeof table !== 'object') continue;
+        if (Array.isArray(table.header)) {
+          parts.push(table.header.filter((c): c is string => typeof c === 'string').join(' '));
+        }
+        if (Array.isArray(table.rows)) {
+          for (const row of table.rows) {
+            if (Array.isArray(row)) parts.push(row.filter((c): c is string => typeof c === 'string').join(' '));
+          }
+        }
+      }
+    }
+    raw = parts.join('\n');
+  }
+  if (!raw) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const re = /\[\[([^\[\]\n]{1,300})\]\]/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(raw)) !== null) {
+    const title = m[1].replace(/\s+/g, ' ').trim().slice(0, COACH_NOTE_WIKI_LINK_MAX);
+    if (!title) continue;
+    const key = normalizeNoteTitleKey(title);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(title);
+  }
+  return out;
+}
+
+function notesItemsOfSource(source: CoachNotesStore | readonly CoachNote[] | null | undefined): readonly CoachNote[] {
+  if (!source) return [];
+  if (Array.isArray(source)) return source;
+  const items = (source as CoachNotesStore).items;
+  return Array.isArray(items) ? items : [];
+}
+
+/**
+ * Найти живую открытую заметку по точному нормализованному заголовку
+ * (регистр/пробелы не важны). Закрытые PIN и корзина по умолчанию не видны —
+ * `opts.includeLocked` / `opts.includeDeleted` снимают фильтр (для движка/тестов).
+ */
+export function findNoteByTitle(
+  store: CoachNotesStore | readonly CoachNote[] | null | undefined,
+  title: string | null | undefined,
+  opts: { includeLocked?: boolean; includeDeleted?: boolean } = {},
+): CoachNote | null {
+  const key = normalizeNoteTitleKey(title);
+  if (!key) return null;
+  const matches = notesItemsOfSource(store).filter(
+    (n) =>
+      (opts.includeDeleted || !isCoachNoteDeleted(n)) &&
+      (opts.includeLocked || n.locked !== true) &&
+      normalizeNoteTitleKey(n.title) === key,
+  );
+  if (matches.length === 0) return null;
+  return sortCoachNotes(matches, 'updated')[0] ?? null;
+}
+
+/**
+ * Обратные ссылки: живые открытые заметки, в теле/чек-листе/таблицах которых
+ * есть `[[Заголовок]]`, совпадающий с заголовком цели (нормализованно).
+ * Сама цель и заблокированные/удалённые источники исключены; цель под PIN
+ * не отдаёт свой список. Сортировка — по свежести правки.
+ */
+export function collectNoteBacklinks(
+  store: CoachNotesStore | readonly CoachNote[] | null | undefined,
+  target: CoachNote | string | null | undefined,
+  opts: { includeDeleted?: boolean; sort?: CoachNoteSort } = {},
+): CoachNote[] {
+  if (!target) return [];
+  if (typeof target === 'object' && target.locked === true) return [];
+  const targetKey = normalizeNoteTitleKey(typeof target === 'string' ? target : target.title);
+  if (!targetKey) return [];
+  const targetId = typeof target === 'object' ? target.id : null;
+  const matches = notesItemsOfSource(store).filter((n) => {
+    if (n.locked === true) return false;
+    if (!opts.includeDeleted && isCoachNoteDeleted(n)) return false;
+    if (targetId && n.id === targetId) return false;
+    // Заметка со своим же заголовком — это само-ссылка, а не обратная ссылка.
+    if (normalizeNoteTitleKey(n.title) === targetKey) return false;
+    return extractNoteWikiLinks(n).some((t) => normalizeNoteTitleKey(t) === targetKey);
+  });
+  return sortCoachNotes(matches, opts.sort ?? 'updated');
+}
+
+/* ------------------------------------------------------------------ */
+/* История версий заметок (отдельный ключ he_coach_notes_history_v1)    */
+/* ------------------------------------------------------------------ */
+
+export interface CoachNoteHistoryEntry {
+  id: string;
+  savedAt: string;
+  title: string;
+  body: string;
+  checklist: CoachNoteChecklistItem[];
+  tables?: CoachNoteTable[];
+  tags?: string[];
+  dueAt: string | null;
+  remindTime: string | null;
+  remindTimes?: string[];
+  repeat?: CoachNoteRepeat;
+  priority: CoachNotePriority;
+  pinned: boolean;
+  folderId: string | null;
+  athleteId: string | null;
+  week: string | null;
+}
+
+export interface CoachNoteHistoryRecord {
+  noteId: string;
+  versions: CoachNoteHistoryEntry[];
+}
+
+export interface CoachNoteHistoryStore {
+  version: 1;
+  items: CoachNoteHistoryRecord[];
+}
+
+export function emptyCoachNoteHistory(): CoachNoteHistoryStore {
+  return { version: 1, items: [] };
+}
+
+function normalizeHistoryEntry(raw: unknown, fallbackIndex = 0): CoachNoteHistoryEntry | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Partial<CoachNoteHistoryEntry> & Record<string, unknown>;
+  const savedAt = text(r.savedAt, 40);
+  if (!savedAt || Number.isNaN(Date.parse(savedAt))) return null;
+  const title = text(r.title, COACH_NOTE_TITLE_MAX);
+  const body = text(r.body, COACH_NOTE_BODY_MAX);
+  const checklist = normalizeChecklist(r.checklist);
+  const tables = normalizeNoteTables(r.tables);
+  const tags = normalizeNoteTags(r.tags);
+  if (!title && !body && checklist.length === 0 && tables.length === 0) return null;
+  const dueAt = parseDueAt(r.dueAt);
+  const reminders = dueAt
+    ? normalizeNoteRemindTimes([...(Array.isArray(r.remindTimes) ? (r.remindTimes as unknown[]) : []), r.remindTime])
+    : [];
+  const repeat = dueAt ? normalizeNoteRepeat(r.repeat) : null;
+  let id = text(r.id, 80);
+  if (!id) {
+    const stamp = savedAt.replace(/[^0-9]/g, '').slice(0, 14) || String(fallbackIndex + 1);
+    id = `h_${stamp}_${fallbackIndex + 1}`;
+  }
+  return {
+    id,
+    savedAt,
+    title,
+    body,
+    checklist,
+    ...(tables.length ? { tables } : {}),
+    ...(tags.length ? { tags } : {}),
+    dueAt,
+    remindTime: reminders[0] ?? null,
+    ...(reminders.length > 1 ? { remindTimes: reminders } : {}),
+    ...(repeat ? { repeat } : {}),
+    priority: parsePriority(r.priority),
+    pinned: r.pinned === true,
+    folderId: normalizeNoteFolderId(r.folderId),
+    athleteId: text(r.athleteId, 80) || null,
+    week: weekDay(r.week),
+  };
+}
+
+function normalizeHistoryRecord(raw: unknown): CoachNoteHistoryRecord | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Partial<CoachNoteHistoryRecord> & Record<string, unknown>;
+  const noteId = text(r.noteId, 80);
+  if (!noteId) return null;
+  const rawVersions = Array.isArray(r.versions) ? r.versions : [];
+  const versions: CoachNoteHistoryEntry[] = [];
+  const seenIds = new Set<string>();
+  for (let i = 0; i < rawVersions.length; i++) {
+    const entry = normalizeHistoryEntry(rawVersions[i], i);
+    if (!entry || seenIds.has(entry.id)) continue;
+    seenIds.add(entry.id);
+    versions.push(entry);
+    if (versions.length >= COACH_NOTE_HISTORY_MAX_VERSIONS) break;
+  }
+  if (versions.length === 0) return null;
+  versions.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  return { noteId, versions: versions.slice(0, COACH_NOTE_HISTORY_MAX_VERSIONS) };
+}
+
+function normalizeHistoryStore(raw: unknown): CoachNoteHistoryStore {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return emptyCoachNoteHistory();
+  const obj = raw as Partial<CoachNoteHistoryStore> & Record<string, unknown>;
+  if (obj.version !== 1 || !Array.isArray(obj.items)) return emptyCoachNoteHistory();
+  const items: CoachNoteHistoryRecord[] = [];
+  const seenNotes = new Set<string>();
+  for (const row of obj.items) {
+    const rec = normalizeHistoryRecord(row);
+    if (!rec || seenNotes.has(rec.noteId)) continue;
+    seenNotes.add(rec.noteId);
+    items.push(rec);
+    if (items.length >= COACH_NOTE_HISTORY_MAX_NOTES) break;
+  }
+  return { version: 1, items };
+}
+
+export function serializeNoteHistory(store: CoachNoteHistoryStore): string {
+  return JSON.stringify({ version: 1, items: store.items });
+}
+
+export function parseNoteHistory(raw: string | null | undefined): CoachNoteHistoryStore {
+  if (!raw) return emptyCoachNoteHistory();
+  try {
+    return normalizeHistoryStore(JSON.parse(raw) as unknown);
+  } catch {
+    return emptyCoachNoteHistory();
+  }
+}
+
+type NoteHistoryStorage = {
+  getItem?: (k: string) => string | null;
+  setItem?: (k: string, v: string) => void;
+  removeItem?: (k: string) => void;
+};
+
+function isHistoryStorage(x: unknown): x is NoteHistoryStorage {
+  if (!x || typeof x !== 'object') return false;
+  const rec = x as Record<string, unknown>;
+  return typeof rec.getItem === 'function' || typeof rec.setItem === 'function';
+}
+
+/** Запись истории с проверкой обратного чтения (как у реестра папок). */
+export function writeNoteHistoryChecked(
+  storage: { getItem?: (k: string) => string | null; setItem?: (k: string, v: string) => void } | null | undefined,
+  store: CoachNoteHistoryStore,
+): boolean {
+  if (!storage || typeof storage.setItem !== 'function') return false;
+  const payload = serializeNoteHistory(normalizeHistoryStore(store));
+  try {
+    storage.setItem(COACH_NOTES_HISTORY_KEY, payload);
+    if (typeof storage.getItem === 'function' && storage.getItem(COACH_NOTES_HISTORY_KEY) !== payload) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Прочитать историю версий. Если передан `notes` (стор или список), записи
+ * удалённых/заблокированных заметок скрываются (не отдаются наружу).
+ */
+export function readNoteHistory(
+  storage: { getItem?: (k: string) => string | null } | null | undefined,
+  notes?: CoachNotesStore | readonly CoachNote[] | null,
+): CoachNoteHistoryStore {
+  if (!storage || typeof storage.getItem !== 'function') return emptyCoachNoteHistory();
+  let parsed: CoachNoteHistoryStore;
+  try {
+    parsed = parseNoteHistory(storage.getItem(COACH_NOTES_HISTORY_KEY));
+  } catch {
+    return emptyCoachNoteHistory();
+  }
+  if (!notes) return parsed;
+  const list = notesItemsOfSource(notes);
+  const byId = new Map(list.map((n) => [n.id, n]));
+  const visible = parsed.items.filter((rec) => {
+    const note = byId.get(rec.noteId);
+    return !!note && !isCoachNoteDeleted(note) && note.locked !== true;
+  });
+  return visible.length === parsed.items.length ? parsed : { version: 1, items: visible };
+}
+
+function removeHistoryRecord(history: CoachNoteHistoryStore, noteId: string): CoachNoteHistoryStore {
+  const base = normalizeHistoryStore(history);
+  const items = base.items.filter((r) => r.noteId !== noteId);
+  return items.length === base.items.length ? base : { version: 1, items };
+}
+
+function buildHistoryEntry(note: CoachNote, savedAt: string, existing: CoachNoteHistoryEntry[]): CoachNoteHistoryEntry {
+  const dueAt = parseDueAt(note.dueAt);
+  const reminders = dueAt ? coachNoteReminders(note) : [];
+  const repeat = dueAt ? normalizeNoteRepeat(note.repeat) : null;
+  const tables = normalizeNoteTables(note.tables);
+  const tags = normalizeNoteTags(note.tags);
+  const checklist = normalizeChecklist(note.checklist);
+  let id = '';
+  for (let k = existing.length + 1; k < existing.length + 50; k++) {
+    const candidate = `h_${savedAt.replace(/[^0-9a-zA-Z]/g, '').slice(0, 18)}_${k}`;
+    if (!existing.some((v) => v.id === candidate)) {
+      id = candidate;
+      break;
+    }
+  }
+  if (!id) id = `h_${Date.now().toString(36)}_${existing.length + 1}`;
+  return {
+    id,
+    savedAt,
+    title: text(note.title, COACH_NOTE_TITLE_MAX),
+    body: text(note.body, COACH_NOTE_BODY_MAX),
+    checklist,
+    ...(tables.length ? { tables } : {}),
+    ...(tags.length ? { tags } : {}),
+    dueAt,
+    remindTime: reminders[0] ?? null,
+    ...(reminders.length > 1 ? { remindTimes: reminders } : {}),
+    ...(repeat ? { repeat } : {}),
+    priority: parsePriority(note.priority),
+    pinned: note.pinned === true,
+    folderId: normalizeNoteFolderId(note.folderId),
+    athleteId: text(note.athleteId, 80) || null,
+    week: weekDay(note.week),
+  };
+}
+
+/**
+ * Добавить снимок заметки в историю (новые версии первыми, до 10 на заметку,
+ * до 100 заметок). Заблокированная/удалённая заметка историю ОЧИЩАЕТ и
+ * снимок не создаёт (приватность). Заметка без текста/чек-листа/таблиц
+ * снимков не плодит (в истории хранится только восстанавливаемое содержимое;
+ * вложения остаются текущими при восстановлении).
+ */
+export function pushNoteHistory(
+  history: CoachNoteHistoryStore | NoteHistoryStorage,
+  note: CoachNote | null | undefined,
+  opts: { now?: string } = {},
+): CoachNoteHistoryStore {
+  const storage = isHistoryStorage(history) ? history : null;
+  const base = normalizeHistoryStore(storage ? readNoteHistory(storage) : (history as CoachNoteHistoryStore));
+  const finish = (next: CoachNoteHistoryStore): CoachNoteHistoryStore => {
+    if (storage) writeNoteHistoryChecked(storage, next);
+    return next;
+  };
+  if (!note || typeof note !== 'object' || typeof note.id !== 'string' || !note.id.trim()) return base;
+  if (note.locked === true || isCoachNoteDeleted(note)) {
+    return finish(removeHistoryRecord(base, note.id));
+  }
+  const savedAt = opts.now ?? nowIso();
+  const record = base.items.find((r) => r.noteId === note.id);
+  const existing = record?.versions ?? [];
+  const entry = buildHistoryEntry(note, savedAt, existing);
+  if (!entry.title && !entry.body && entry.checklist.length === 0 && !entry.tables?.length) return base;
+  const versions = [entry, ...existing].slice(0, COACH_NOTE_HISTORY_MAX_VERSIONS);
+  const items = [{ noteId: note.id, versions }, ...base.items.filter((r) => r.noteId !== note.id)].slice(
+    0,
+    COACH_NOTE_HISTORY_MAX_NOTES,
+  );
+  return finish({ version: 1, items });
+}
+
+/**
+ * Очистить историю: для одной заметки или всю. Принимает стор истории (чистая
+ * операция) либо хранилище localStorage (тогда сразу пишет/удаляет ключ).
+ */
+export function clearNoteHistory(
+  target: CoachNoteHistoryStore | NoteHistoryStorage | null | undefined,
+  noteId?: string | null,
+): CoachNoteHistoryStore {
+  const clearPure = (history: CoachNoteHistoryStore): CoachNoteHistoryStore => {
+    const base = normalizeHistoryStore(history);
+    if (noteId && typeof noteId === 'string' && noteId.trim()) return removeHistoryRecord(base, noteId.trim());
+    return emptyCoachNoteHistory();
+  };
+  if (isHistoryStorage(target)) {
+    const current = readNoteHistory(target);
+    const next = clearPure(current);
+    if (noteId && typeof noteId === 'string' && noteId.trim()) {
+      writeNoteHistoryChecked(target, next);
+    } else if (typeof target.removeItem === 'function') {
+      try {
+        target.removeItem(COACH_NOTES_HISTORY_KEY);
+      } catch {
+        writeNoteHistoryChecked(target, emptyCoachNoteHistory());
+      }
+    } else {
+      writeNoteHistoryChecked(target, emptyCoachNoteHistory());
+    }
+    return next;
+  }
+  return clearPure(target && typeof target === 'object' ? (target as CoachNoteHistoryStore) : emptyCoachNoteHistory());
+}
+
+/**
+ * Восстановить версию заметки из истории: текст, чек-лист, таблицы, теги,
+ * срок/напоминания/повтор, приоритет, закрепление, папка/атлет/неделя.
+ * Вложения, PIN-замок и id заметки не меняются. Заблокированная, удалённая
+ * или отсутствующая заметка и отсутствующая версия → тот же стор (no-op).
+ */
+export function restoreNoteFromHistory(
+  store: CoachNotesStore,
+  history: CoachNoteHistoryStore,
+  noteId: string,
+  versionId: string,
+  opts: { now?: string } = {},
+): CoachNotesStore {
+  const base = normalizeHistoryStore(history);
+  const record = base.items.find((r) => r.noteId === noteId);
+  const version = record?.versions.find((v) => v.id === versionId);
+  if (!version) return store;
+  const note = store.items.find((n) => n.id === noteId);
+  if (!note || isCoachNoteDeleted(note) || note.locked === true) return store;
+  const next = updateCoachNote(
+    store,
+    noteId,
+    {
+      title: version.title,
+      body: version.body,
+      checklist: version.checklist,
+      tables: version.tables ?? [],
+      tags: version.tags ?? [],
+      dueAt: version.dueAt,
+      remindTime: version.remindTime,
+      remindTimes: version.remindTimes ?? (version.remindTime ? [version.remindTime] : []),
+      repeat: version.repeat ?? null,
+      priority: version.priority,
+      pinned: version.pinned,
+      folderId: version.folderId,
+      athleteId: version.athleteId,
+      week: version.week,
+    },
+    opts,
+  );
+  return next;
 }
