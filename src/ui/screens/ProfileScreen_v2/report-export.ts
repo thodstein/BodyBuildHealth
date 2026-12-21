@@ -21,6 +21,7 @@ import {
   type ReportPeriodMode,
 } from '../../../engines/comprehensive-report-html';
 import { reportTemplateLabel, type ReportTemplate } from './report-templates';
+import { formatProfileDate } from './profile-i18n';
 import {
   convertKgText,
   getProfileUnits,
@@ -62,34 +63,178 @@ function normalizePeriodMeta(
   };
 }
 
+type ExportLocale = 'ru' | 'en';
+
+function normalizeExportLocale(locale?: ExportLocale): ExportLocale {
+  return locale === 'en' ? 'en' : 'ru';
+}
+
+/**
+ * Разобрать аргументы периода: legacy (dateFrom, dateTo, type), мета-объект/periodMode
+ * и необязательный locale (4-й аргумент; короткая форма `(meta, 'en')` тоже поддержана).
+ */
+function resolvePeriodArgs(
+  metaOrFrom: ReportPeriodMetaLike | ReportPeriodMode | null | undefined,
+  maybeToOrMode: string | undefined,
+  maybeType: 'weekly' | 'monthly' | undefined,
+  locale: ExportLocale,
+): { meta: ReportPeriodMetaLike; locale: ExportLocale } {
+  let resolvedLocale = normalizeExportLocale(locale);
+  let toOrMode = maybeToOrMode;
+  if (
+    (toOrMode === 'ru' || toOrMode === 'en') &&
+    maybeType === undefined &&
+    locale === 'ru' &&
+    (metaOrFrom === null ||
+      metaOrFrom === undefined ||
+      typeof metaOrFrom === 'object' ||
+      isReportPeriodMode(metaOrFrom))
+  ) {
+    resolvedLocale = toOrMode;
+    toOrMode = undefined;
+  }
+  return {
+    meta: normalizePeriodMeta(metaOrFrom, toOrMode, maybeType),
+    locale: resolvedLocale,
+  };
+}
+
 /**
  * Ярлык периода (единый помощник из comprehensive-report-html):
  * 7/30/90д — пресеты; произвольный диапазон — «Произвольный период · DD.MM.YYYY — DD.MM.YYYY».
  * Принимает мета-объект ({ periodMode, dateFrom, dateTo, type }), строковый periodMode
- * или legacy-аргументы (dateFrom, dateTo, type).
+ * или legacy-аргументы (dateFrom, dateTo, type); locale по умолчанию 'ru'.
  */
 export function reportPeriodLabel(
   metaOrFrom?: ReportPeriodMetaLike | ReportPeriodMode | null,
   maybeToOrMode?: string,
   maybeType?: 'weekly' | 'monthly',
+  locale: ExportLocale = 'ru',
 ): string {
-  return reportPeriodLabelCore(normalizePeriodMeta(metaOrFrom, maybeToOrMode, maybeType));
+  const { meta, locale: loc } = resolvePeriodArgs(metaOrFrom, maybeToOrMode, maybeType, locale);
+  return reportPeriodLabelCore(meta, loc);
 }
 
 /**
- * Период для снимка/таблиц: пресет — «Неделя 7д · ISO — ISO»,
+ * Период для снимка/таблиц: пресет — «Неделя 7д · ISO — ISO» (EN — «Week 7d · MM/DD/YYYY — MM/DD/YYYY»),
  * произвольный — «Произвольный период · DD.MM.YYYY — DD.MM.YYYY» (без дубля ISO).
  */
 export function reportPeriodSummary(
   metaOrFrom?: ReportPeriodMetaLike | ReportPeriodMode | null,
   maybeToOrMode?: string,
   maybeType?: 'weekly' | 'monthly',
+  locale: ExportLocale = 'ru',
 ): string {
-  const meta = normalizePeriodMeta(metaOrFrom, maybeToOrMode, maybeType);
-  const label = reportPeriodLabelCore(meta);
+  const { meta, locale: loc } = resolvePeriodArgs(metaOrFrom, maybeToOrMode, maybeType, locale);
+  const label = reportPeriodLabelCore(meta, loc);
   if (resolveReportPeriodMode(meta) === 'custom') return label;
-  if (meta.dateFrom || meta.dateTo) return `${label} · ${meta.dateFrom || ''} — ${meta.dateTo || ''}`;
+  if (meta.dateFrom || meta.dateTo) {
+    if (loc === 'en') {
+      const from = meta.dateFrom ? formatProfileDate(meta.dateFrom, 'en') || meta.dateFrom : '';
+      const to = meta.dateTo ? formatProfileDate(meta.dateTo, 'en') || meta.dateTo : '';
+      return `${label} · ${from} — ${to}`;
+    }
+    return `${label} · ${meta.dateFrom || ''} — ${meta.dateTo || ''}`;
+  }
   return label;
+}
+
+const EXPORT_TEXT = {
+  sheetSummary: { ru: 'Сводка', en: 'Summary' },
+  sheetMetrics: { ru: 'Метрики', en: 'Metrics' },
+  sheetRecommendations: { ru: 'Рекомендации', en: 'Recommendations' },
+  sheetSafety: { ru: 'Безопасность', en: 'Safety' },
+  reportTitle: { ru: 'Комплексный отчёт', en: 'Comprehensive report' },
+
+  colIndicator: { ru: 'Показатель', en: 'Metric' },
+  colValue: { ru: 'Значение', en: 'Value' },
+  rowReport: { ru: 'Отчёт', en: 'Report' },
+  rowTemplate: { ru: 'Шаблон', en: 'Template' },
+  rowPeriod: { ru: 'Период', en: 'Period' },
+  rowStartDate: { ru: 'Дата начала', en: 'Start date' },
+  rowEndDate: { ru: 'Дата окончания', en: 'End date' },
+  rowGenerated: { ru: 'Сформирован', en: 'Generated' },
+  rowUser: { ru: 'Пользователь', en: 'User' },
+  rowAge: { ru: 'Возраст', en: 'Age' },
+  rowSex: { ru: 'Пол', en: 'Sex' },
+  rowGoal: { ru: 'Цель', en: 'Goal' },
+  rowCycleWeek: { ru: 'Курс: неделя', en: 'Cycle: week' },
+  rowCyclePhase: { ru: 'Курс: фаза', en: 'Cycle: phase' },
+  rowCycle: { ru: 'Цикл', en: 'Cycle' },
+  rowAasCycle: { ru: 'Курс ААС', en: 'AAS cycle' },
+  rowCourseSubstances: { ru: 'Вещества курса', en: 'Course substances' },
+  rowSupplements: { ru: 'БАДы', en: 'Supplements' },
+  rowMonitoring: { ru: 'Мониторинг анализов', en: 'Lab monitoring' },
+  rowPillBurden: { ru: 'Нагрузка', en: 'Pill burden' },
+  rowNotes: { ru: 'Дополнительные сведения', en: 'Additional information' },
+
+  colSection: { ru: 'Секция', en: 'Section' },
+  colMetric: { ru: 'Метрика', en: 'Metric' },
+  colUnit: { ru: 'Ед.', en: 'Unit' },
+  colStart: { ru: 'Начало', en: 'Start' },
+  colCurrent: { ru: 'Текущее', en: 'Current' },
+  colDelta: { ru: 'Δ', en: 'Δ' },
+  colDeltaPct: { ru: 'Δ%', en: 'Δ%' },
+  colStatus: { ru: 'Статус', en: 'Status' },
+  colNote: { ru: 'Примечание', en: 'Note' },
+
+  colPriority: { ru: 'Приоритет', en: 'Priority' },
+  colSectionTitle: { ru: 'Раздел', en: 'Section' },
+  colText: { ru: 'Текст', en: 'Text' },
+
+  colBlock: { ru: 'Блок', en: 'Block' },
+  colSafetyMetric: { ru: 'Показатель', en: 'Metric' },
+  colSafetyValue: { ru: 'Значение', en: 'Value' },
+  colSeverity: { ru: 'Тяжесть', en: 'Severity' },
+  colAdvice: { ru: 'Совет', en: 'Advice' },
+  safetyDepletion: { ru: 'Предупреждения по дефицитам', en: 'Depletion warnings' },
+  safetyConflicts: { ru: 'Конфликты поддержки', en: 'Support conflicts' },
+  safetyPed: { ru: 'PED риск', en: 'PED risk' },
+  pedRiskBefore: { ru: 'Риск до поддержки', en: 'Risk before support' },
+  pedRiskAfter: { ru: 'Риск после поддержки', en: 'Risk after support' },
+  pedRiskReduction: { ru: 'Снижение риска', en: 'Risk reduction' },
+  pedSupportScore: { ru: 'Оценка поддержки', en: 'Support score' },
+  pedActiveSupps: { ru: 'Активные БАД', en: 'Active supplements' },
+  pedCompleteness: { ru: 'Полнота расчёта риска', en: 'Risk calculation completeness' },
+  pedNotCalculated: { ru: 'не рассчитан', en: 'not calculated' },
+  pedIncomplete: { ru: 'неполный', en: 'incomplete' },
+  pedNotModeled: { ru: 'Не смоделированы', en: 'Not modeled' },
+  pedCoverage: { ru: 'Оценочное покрытие', en: 'Estimated coverage' },
+} as const;
+
+type ExportTextKey = keyof typeof EXPORT_TEXT;
+
+function exportText(locale: ExportLocale, key: ExportTextKey): string {
+  return EXPORT_TEXT[key][locale];
+}
+
+const TEMPLATE_LABEL_EN: Record<ReportTemplate, string> = {
+  full: 'Full',
+  doctor: 'For doctor',
+  coach: 'For coach',
+};
+
+function localizedTemplateLabel(template: ReportTemplate | undefined, locale: ExportLocale): string {
+  if (!template) return '—';
+  if (locale === 'en') return TEMPLATE_LABEL_EN[template] ?? 'Full';
+  return reportTemplateLabel(template);
+}
+
+const METRIC_UNIT_LABELS_EN: Record<string, string> = {
+  кг: 'kg',
+  см: 'cm',
+  т: 't',
+  дюйм: 'in',
+};
+
+function localizedExportUnit(unit: string, locale: ExportLocale): string {
+  return locale === 'en' ? (METRIC_UNIT_LABELS_EN[unit] ?? unit) : unit;
+}
+
+function localizedExportDate(iso: string | undefined, locale: ExportLocale): string {
+  if (!iso) return '—';
+  if (locale !== 'en') return iso;
+  return formatProfileDate(iso, 'en') || iso;
 }
 
 type XlsxCellValue = string | number;
@@ -120,18 +265,38 @@ function makeSheet(rows: unknown[][], widths?: number[]): any {
   return ws;
 }
 
-function metricStatusLabel(m: ReportMetric): string {
-  if (m.unproven === 'bound') return 'БЕЗ ВЫВОДА';
-  if (m.unproven === 'no_norm') return 'НЕТ НОРМЫ';
+const METRIC_STATUS_LABELS: Record<ExportLocale, Record<string, string>> = {
+  ru: {
+    bound: 'БЕЗ ВЫВОДА',
+    no_norm: 'НЕТ НОРМЫ',
+    normal: 'НОРМА',
+    warning: 'ВНИМАНИЕ',
+    critical: 'КРИТИЧНО',
+    info: 'ИНФО',
+  },
+  en: {
+    bound: 'NO VERDICT',
+    no_norm: 'NO NORM',
+    normal: 'NORMAL',
+    warning: 'WARNING',
+    critical: 'CRITICAL',
+    info: 'INFO',
+  },
+};
+
+function metricStatusLabel(m: ReportMetric, locale: ExportLocale = 'ru'): string {
+  const labels = METRIC_STATUS_LABELS[normalizeExportLocale(locale)];
+  if (m.unproven === 'bound') return labels.bound;
+  if (m.unproven === 'no_norm') return labels.no_norm;
   switch (m.status) {
     case 'normal':
-      return 'НОРМА';
+      return labels.normal;
     case 'warning':
-      return 'ВНИМАНИЕ';
+      return labels.warning;
     case 'critical':
-      return 'КРИТИЧНО';
+      return labels.critical;
     case 'info':
-      return 'ИНФО';
+      return labels.info;
     default:
       return '';
   }
@@ -153,52 +318,64 @@ function formatMetricDeltaPct(v: number | null | undefined): string {
   return `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
 }
 
-const SEX_LABEL: Record<string, string> = { male: 'мужской', female: 'женский' };
+const SEX_LABEL: Record<ExportLocale, Record<string, string>> = {
+  ru: { male: 'мужской', female: 'женский' },
+  en: { male: 'male', female: 'female' },
+};
 
 function buildSummaryRows(
   report: ComprehensiveReport,
   template?: ReportTemplate,
   units: ProfileUnits = 'metric',
+  locale: ExportLocale = 'ru',
 ): unknown[][] {
+  const l = normalizeExportLocale(locale);
   const meta = report.meta || ({} as ComprehensiveReport['meta']);
   const rows: unknown[][] = [
-    ['Показатель', 'Значение'],
-    ['Отчёт', 'Комплексный отчёт'],
-    ['Шаблон', template ? reportTemplateLabel(template) : '—'],
-    ['Период', reportPeriodSummary(meta)],
-    ['Дата начала', meta.dateFrom || '—'],
-    ['Дата окончания', meta.dateTo || '—'],
-    ['Сформирован', meta.generatedAt || '—'],
-    ['Пользователь', meta.userName || '—'],
-    ['Возраст', meta.age ?? '—'],
-    ['Пол', SEX_LABEL[String(meta.sex || '')] || '—'],
-    ['Цель', reportGoalLabel(meta.period)],
+    [exportText(l, 'colIndicator'), exportText(l, 'colValue')],
+    [exportText(l, 'rowReport'), exportText(l, 'reportTitle')],
+    [exportText(l, 'rowTemplate'), localizedTemplateLabel(template, l)],
+    [exportText(l, 'rowPeriod'), reportPeriodSummary(meta, undefined, undefined, l)],
+    [exportText(l, 'rowStartDate'), localizedExportDate(meta.dateFrom, l)],
+    [exportText(l, 'rowEndDate'), localizedExportDate(meta.dateTo, l)],
+    [exportText(l, 'rowGenerated'), meta.generatedAt || '—'],
+    [exportText(l, 'rowUser'), meta.userName || '—'],
+    [exportText(l, 'rowAge'), meta.age ?? '—'],
+    [exportText(l, 'rowSex'), SEX_LABEL[l][String(meta.sex || '')] || '—'],
+    [exportText(l, 'rowGoal'), reportGoalLabel(meta.period, l)],
   ];
-  if (meta.courseWeek) rows.push(['Курс: неделя', meta.courseWeek]);
-  if (meta.coursePhase) rows.push(['Курс: фаза', meta.coursePhase]);
+  if (meta.courseWeek) rows.push([exportText(l, 'rowCycleWeek'), meta.courseWeek]);
+  if (meta.coursePhase) rows.push([exportText(l, 'rowCyclePhase'), meta.coursePhase]);
   if (meta.cyclePhase) {
     rows.push([
-      'Цикл',
-      `${meta.cyclePhase.label}, ${meta.cyclePhase.cycleDay}-й день (из ${meta.cyclePhase.cycleLength})`,
+      exportText(l, 'rowCycle'),
+      l === 'en'
+        ? `${meta.cyclePhase.label}, day ${meta.cyclePhase.cycleDay} (of ${meta.cyclePhase.cycleLength})`
+        : `${meta.cyclePhase.label}, ${meta.cyclePhase.cycleDay}-й день (из ${meta.cyclePhase.cycleLength})`,
     ]);
   }
 
   const support = report.support;
   const course = support?.course;
   rows.push([
-    'Курс ААС',
+    exportText(l, 'rowAasCycle'),
     course?.isActive
-      ? `активен, старт ${course.startDate || '—'}, неделя ${course.weekCurrent} из ${course.weekTotal}, фаза ${course.phase || '—'}`
-      : 'не активен',
+      ? l === 'en'
+        ? `active, start ${course.startDate || '—'}, week ${course.weekCurrent} of ${course.weekTotal}, phase ${course.phase || '—'}`
+        : `активен, старт ${course.startDate || '—'}, неделя ${course.weekCurrent} из ${course.weekTotal}, фаза ${course.phase || '—'}`
+      : l === 'en'
+        ? 'inactive'
+        : 'не активен',
   ]);
   const substances = Array.isArray(course?.substances) ? course.substances : [];
   if (substances.length) {
     rows.push([
-      'Вещества курса',
+      exportText(l, 'rowCourseSubstances'),
       substances
-        .map(
-          (s) =>
-            `${s.name} — ${s.className || '—'}, ${s.doseDisplay}, ${s.route === 'inject' ? 'инъекция' : 'орально'}, ${s.frequency}, нед. ${s.startWeek}-${s.endWeek}`,
+        .map((s) =>
+          l === 'en'
+            ? `${s.name} — ${s.className || '—'}, ${s.doseDisplay}, ${s.route === 'inject' ? 'Injection' : 'Oral'}, ${s.frequency}, wk ${s.startWeek}-${s.endWeek}`
+            : `${s.name} — ${s.className || '—'}, ${s.doseDisplay}, ${s.route === 'inject' ? 'инъекция' : 'орально'}, ${s.frequency}, нед. ${s.startWeek}-${s.endWeek}`,
         )
         .join('\n'),
     ]);
@@ -206,31 +383,56 @@ function buildSummaryRows(
   const supplements = Array.isArray(support?.supplements) ? support.supplements : [];
   if (supplements.length) {
     rows.push([
-      'БАДы',
+      exportText(l, 'rowSupplements'),
       supplements.map((s) => `${s.name} — ${s.doseMg > 0 ? `${s.doseMg} ${s.unit}` : '—'}`).join('\n'),
     ]);
   }
   const monitoring = Array.isArray(support?.monitoring) ? support.monitoring : [];
   if (monitoring.length) {
     rows.push([
-      'Мониторинг анализов',
-      monitoring.map((m) => `${m.marker} — ${m.when}${m.targetRange ? ` (цель: ${m.targetRange})` : ''}`).join('\n'),
+      exportText(l, 'rowMonitoring'),
+      monitoring
+        .map((m) =>
+          l === 'en'
+            ? `${m.marker} — ${m.when}${m.targetRange ? ` (target: ${m.targetRange})` : ''}`
+            : `${m.marker} — ${m.when}${m.targetRange ? ` (цель: ${m.targetRange})` : ''}`,
+        )
+        .join('\n'),
     ]);
   }
   if (support?.pillBurden) {
     const pb = support.pillBurden;
     rows.push([
-      'Нагрузка',
-      `${pb.totalSubstances} веществ, ~${pb.pillsPerDay} таб/день, переносимость: ${pb.feasibility || '—'}`,
+      exportText(l, 'rowPillBurden'),
+      l === 'en'
+        ? `${pb.totalSubstances} substances, ~${pb.pillsPerDay} pills/day, tolerability: ${pb.feasibility || '—'}`
+        : `${pb.totalSubstances} веществ, ~${pb.pillsPerDay} таб/день, переносимость: ${pb.feasibility || '—'}`,
     ]);
   }
   const notes = typeof report.userNotes === 'string' ? report.userNotes.trim() : '';
-  rows.push(['Дополнительные сведения', notes ? convertKgText(notes, units) : '—']);
+  rows.push([exportText(l, 'rowNotes'), notes ? convertKgText(notes, units) : '—']);
   return rows;
 }
 
-function buildMetricRows(report: ComprehensiveReport, units: ProfileUnits = 'metric'): unknown[][] {
-  const rows: unknown[][] = [['Секция', 'Метрика', 'Ед.', 'Начало', 'Текущее', 'Δ', 'Δ%', 'Статус', 'Примечание']];
+function buildMetricRows(
+  report: ComprehensiveReport,
+  units: ProfileUnits = 'metric',
+  locale: ExportLocale = 'ru',
+): unknown[][] {
+  const l = normalizeExportLocale(locale);
+  const rows: unknown[][] = [
+    [
+      exportText(l, 'colSection'),
+      exportText(l, 'colMetric'),
+      exportText(l, 'colUnit'),
+      exportText(l, 'colStart'),
+      exportText(l, 'colCurrent'),
+      exportText(l, 'colDelta'),
+      exportText(l, 'colDeltaPct'),
+      exportText(l, 'colStatus'),
+      exportText(l, 'colNote'),
+    ],
+  ];
   const sections = Array.isArray(report.sections) ? report.sections : [];
   for (const section of sections) {
     const metrics = Array.isArray(section?.metrics) ? section.metrics : [];
@@ -251,7 +453,7 @@ function buildMetricRows(report: ComprehensiveReport, units: ProfileUnits = 'met
         const out = convertValue(v);
         return typeof out === 'number' || out === null || out === undefined ? out : v;
       };
-      const unit = tonnageMetric
+      const rawUnit = tonnageMetric
         ? units === 'imperial'
           ? weightUnitLabel(units)
           : m.unit || ''
@@ -260,6 +462,7 @@ function buildMetricRows(report: ComprehensiveReport, units: ProfileUnits = 'met
           : lengthMetric
             ? heightInputUnitLabel(units)
             : m.unit || '';
+      const unit = localizedExportUnit(rawUnit, l);
       rows.push([
         section.title || '',
         m.label || '',
@@ -268,7 +471,7 @@ function buildMetricRows(report: ComprehensiveReport, units: ProfileUnits = 'met
         metricValue(convertValue(m.current)),
         formatMetricDelta(convertDelta(m.delta)),
         formatMetricDeltaPct(m.deltaPct),
-        metricStatusLabel(m),
+        metricStatusLabel(m, l),
         convertKgText(m.note || '', units),
       ]);
     }
@@ -276,8 +479,15 @@ function buildMetricRows(report: ComprehensiveReport, units: ProfileUnits = 'met
   return rows;
 }
 
-function buildRecommendationRows(report: ComprehensiveReport, units: ProfileUnits = 'metric'): unknown[][] {
-  const rows: unknown[][] = [['Приоритет', 'Раздел', 'Текст']];
+function buildRecommendationRows(
+  report: ComprehensiveReport,
+  units: ProfileUnits = 'metric',
+  locale: ExportLocale = 'ru',
+): unknown[][] {
+  const l = normalizeExportLocale(locale);
+  const rows: unknown[][] = [
+    [exportText(l, 'colPriority'), exportText(l, 'colSectionTitle'), exportText(l, 'colText')],
+  ];
   const recommendations = Array.isArray(report.recommendations) ? report.recommendations : [];
   for (const r of recommendations) {
     rows.push([r.priority || '', r.section || '', convertKgText(r.text || '', units)]);
@@ -285,46 +495,57 @@ function buildRecommendationRows(report: ComprehensiveReport, units: ProfileUnit
   return rows;
 }
 
-function buildSafetyRows(report: ComprehensiveReport): unknown[][] {
-  const rows: unknown[][] = [['Блок', 'Показатель', 'Значение', 'Тяжесть', 'Совет']];
+function buildSafetyRows(report: ComprehensiveReport, locale: ExportLocale = 'ru'): unknown[][] {
+  const l = normalizeExportLocale(locale);
+  const rows: unknown[][] = [
+    [
+      exportText(l, 'colBlock'),
+      exportText(l, 'colSafetyMetric'),
+      exportText(l, 'colSafetyValue'),
+      exportText(l, 'colSeverity'),
+      exportText(l, 'colAdvice'),
+    ],
+  ];
   const support = report.support;
   const depletionWarnings = Array.isArray(support?.depletionWarnings) ? support.depletionWarnings : [];
   for (const w of depletionWarnings) {
-    rows.push(['Предупреждения по дефицитам', `${w.depleter} → ${w.depleted}`, w.recommendation || '', '', '']);
+    rows.push([exportText(l, 'safetyDepletion'), `${w.depleter} → ${w.depleted}`, w.recommendation || '', '', '']);
   }
   const conflicts = Array.isArray(support?.conflicts) ? support.conflicts : [];
   for (const c of conflicts) {
-    rows.push(['Конфликты поддержки', `${c.a} + ${c.b}`, c.effect || '', c.severity || '', c.advice || '']);
+    rows.push([exportText(l, 'safetyConflicts'), `${c.a} + ${c.b}`, c.effect || '', c.severity || '', c.advice || '']);
   }
   const pr = report.pedRisk;
   if (pr) {
-    rows.push(['PED риск', 'Риск до поддержки', pr.riskBefore, '', '']);
-    rows.push(['PED риск', 'Риск после поддержки', pr.riskAfter, '', '']);
+    rows.push([exportText(l, 'safetyPed'), exportText(l, 'pedRiskBefore'), pr.riskBefore, '', '']);
+    rows.push([exportText(l, 'safetyPed'), exportText(l, 'pedRiskAfter'), pr.riskAfter, '', '']);
     rows.push([
-      'PED риск',
-      'Снижение риска',
+      exportText(l, 'safetyPed'),
+      exportText(l, 'pedRiskReduction'),
       `${pr.riskBefore > 0 ? Math.round((1 - pr.riskAfter / pr.riskBefore) * 100) : 0}%`,
       '',
       '',
     ]);
-    if (typeof pr.supportScore === 'number') rows.push(['PED риск', 'Оценка поддержки', pr.supportScore, '', '']);
+    if (typeof pr.supportScore === 'number') {
+      rows.push([exportText(l, 'safetyPed'), exportText(l, 'pedSupportScore'), pr.supportScore, '', '']);
+    }
     if (Array.isArray(pr.subs) && pr.subs.length > 0) {
-      rows.push(['PED риск', 'Активные БАД', pr.subs.join(', '), '', '']);
+      rows.push([exportText(l, 'safetyPed'), exportText(l, 'pedActiveSupps'), pr.subs.join(', '), '', '']);
     }
     if (pr.riskStatus && pr.riskStatus !== 'ok') {
       rows.push([
-        'PED риск',
-        'Полнота расчёта риска',
-        pr.riskStatus === 'no_data' ? 'не рассчитан' : 'неполный',
+        exportText(l, 'safetyPed'),
+        exportText(l, 'pedCompleteness'),
+        pr.riskStatus === 'no_data' ? exportText(l, 'pedNotCalculated') : exportText(l, 'pedIncomplete'),
         '',
         '',
       ]);
     }
     if (Array.isArray(pr.unmodeledDrugs) && pr.unmodeledDrugs.length > 0) {
-      rows.push(['PED риск', 'Не смоделированы', pr.unmodeledDrugs.join(', '), '', '']);
+      rows.push([exportText(l, 'safetyPed'), exportText(l, 'pedNotModeled'), pr.unmodeledDrugs.join(', '), '', '']);
     }
     if (Array.isArray(pr.supportDerived) && pr.supportDerived.length > 0) {
-      rows.push(['PED риск', 'Оценочное покрытие', pr.supportDerived.join(', '), '', '']);
+      rows.push([exportText(l, 'safetyPed'), exportText(l, 'pedCoverage'), pr.supportDerived.join(', '), '', '']);
     }
   }
   return rows;
@@ -336,23 +557,24 @@ function buildSafetyRows(report: ComprehensiveReport): unknown[][] {
  */
 export function buildReportXlsxBuffer(
   report: ComprehensiveReport,
-  options: { template?: ReportTemplate; units?: ProfileUnits } = {},
+  options: { template?: ReportTemplate; units?: ProfileUnits; locale?: 'ru' | 'en' } = {},
 ): Uint8Array {
   try {
+    const locale = normalizeExportLocale(options.locale);
     const wb = XLSX.utils.book_new();
     const units = options.units ?? getProfileUnits();
 
-    const wsSummary = makeSheet(buildSummaryRows(report, options.template, units), [28, 90]);
-    XLSX.utils.book_append_sheet(wb, wsSummary, 'Сводка');
+    const wsSummary = makeSheet(buildSummaryRows(report, options.template, units, locale), [28, 90]);
+    XLSX.utils.book_append_sheet(wb, wsSummary, exportText(locale, 'sheetSummary'));
 
-    const wsMetrics = makeSheet(buildMetricRows(report, units), [24, 28, 12, 12, 12, 10, 10, 14, 40]);
-    XLSX.utils.book_append_sheet(wb, wsMetrics, 'Метрики');
+    const wsMetrics = makeSheet(buildMetricRows(report, units, locale), [24, 28, 12, 12, 12, 10, 10, 14, 40]);
+    XLSX.utils.book_append_sheet(wb, wsMetrics, exportText(locale, 'sheetMetrics'));
 
-    const wsRecommendations = makeSheet(buildRecommendationRows(report, units), [12, 24, 90]);
-    XLSX.utils.book_append_sheet(wb, wsRecommendations, 'Рекомендации');
+    const wsRecommendations = makeSheet(buildRecommendationRows(report, units, locale), [12, 24, 90]);
+    XLSX.utils.book_append_sheet(wb, wsRecommendations, exportText(locale, 'sheetRecommendations'));
 
-    const wsSafety = makeSheet(buildSafetyRows(report), [28, 34, 44, 14, 44]);
-    XLSX.utils.book_append_sheet(wb, wsSafety, 'Безопасность');
+    const wsSafety = makeSheet(buildSafetyRows(report, locale), [28, 34, 44, 14, 44]);
+    XLSX.utils.book_append_sheet(wb, wsSafety, exportText(locale, 'sheetSafety'));
 
     const out: any = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
     if (out instanceof ArrayBuffer) return new Uint8Array(out);
@@ -383,14 +605,18 @@ function escapeHtmlCell(value: unknown): string {
  */
 export function buildReportXlsHtml(
   report: ComprehensiveReport,
-  options: { template?: ReportTemplate; units?: ProfileUnits } = {},
+  options: { template?: ReportTemplate; units?: ProfileUnits; locale?: 'ru' | 'en' } = {},
 ): string {
+  const locale = normalizeExportLocale(options.locale);
   const units = options.units ?? getProfileUnits();
   const sheets: Array<{ name: string; rows: unknown[][] }> = [
-    { name: 'Сводка', rows: buildSummaryRows(report, options.template, units) },
-    { name: 'Метрики', rows: buildMetricRows(report, units) },
-    { name: 'Рекомендации', rows: buildRecommendationRows(report, units) },
-    { name: 'Безопасность', rows: buildSafetyRows(report) },
+    { name: exportText(locale, 'sheetSummary'), rows: buildSummaryRows(report, options.template, units, locale) },
+    { name: exportText(locale, 'sheetMetrics'), rows: buildMetricRows(report, units, locale) },
+    {
+      name: exportText(locale, 'sheetRecommendations'),
+      rows: buildRecommendationRows(report, units, locale),
+    },
+    { name: exportText(locale, 'sheetSafety'), rows: buildSafetyRows(report, locale) },
   ];
   const tables = sheets
     .map(
@@ -400,5 +626,5 @@ export function buildReportXlsHtml(
           .join('')}</table>`,
     )
     .join('\n');
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Комплексный отчёт</title></head><body>${tables}</body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${escapeHtmlCell(exportText(locale, 'reportTitle'))}</title></head><body>${tables}</body></html>`;
 }

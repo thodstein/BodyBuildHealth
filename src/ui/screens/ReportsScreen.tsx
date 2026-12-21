@@ -1,9 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { generateComprehensiveReport } from '../../engines/comprehensive-report.engine';
-import {
-  generateComprehensiveReportHTML,
-  reportPeriodLabel as comprehensiveReportPeriodLabel,
-} from '../../engines/comprehensive-report-html';
+import { generateComprehensiveReportHTML } from '../../engines/comprehensive-report-html';
 import { loadReportPhotosWithMigration, saveReportPhotos } from '../../engines/report-photo-store';
 import { ReportSparkline } from '../../ui/components/ReportSparkline';
 import { MetricCard } from '../../ui/components/MetricCard';
@@ -97,20 +94,11 @@ function localizedTemplateDescription(template: ReportTemplate, locale: Locale =
 }
 
 function localizedPeriodLabel(meta: ReportPeriodMetaLike, locale: Locale): string {
-  if (locale !== 'en') return reportPeriodLabel(meta);
-  return comprehensiveReportPeriodLabel(meta, 'en');
+  return reportPeriodLabel(meta, undefined, undefined, locale);
 }
 
 function localizedPeriodSummary(meta: ReportPeriodMetaLike, locale: Locale): string {
-  if (locale !== 'en') return reportPeriodSummary(meta);
-  const label = comprehensiveReportPeriodLabel(meta, 'en');
-  if (resolveReportPeriodMode(meta) === 'custom') return label;
-  if (meta.dateFrom || meta.dateTo) {
-    const from = meta.dateFrom ? formatProfileDate(meta.dateFrom, 'en') || meta.dateFrom : '';
-    const to = meta.dateTo ? formatProfileDate(meta.dateTo, 'en') || meta.dateTo : '';
-    return `${label} · ${from} — ${to}`;
-  }
-  return label;
+  return reportPeriodSummary(meta, undefined, undefined, locale);
 }
 
 function formatReportDateLocalized(iso: string | undefined, locale: Locale): string {
@@ -905,7 +893,7 @@ export const ReportsScreen: React.FC = () => {
     try {
       let outcome: ApkShareOutcome = 'failed';
       try {
-        const buffer = buildReportXlsxBuffer(templateReport, { template });
+        const buffer = buildReportXlsxBuffer(templateReport, { template, locale });
         const blob = new Blob([buffer as any], { type: REPORT_XLSX_MIME });
         outcome = await saveBlobApk(filename, blob);
       } catch {
@@ -920,7 +908,7 @@ export const ReportsScreen: React.FC = () => {
       // Резерв для APK/WebView: SheetJS или бинарная запись не сработали —
       // сохраняем минимальную HTML-таблицу с расширением .xls (Excel её открывает).
       const fallbackFilename = `${baseName}.xls`;
-      const htmlXls = buildReportXlsHtml(templateReport, { template });
+      const htmlXls = buildReportXlsHtml(templateReport, { template, locale });
       const fallbackOutcome = await saveTextFileApk(
         fallbackFilename,
         htmlXls,
@@ -936,7 +924,7 @@ export const ReportsScreen: React.FC = () => {
     } finally {
       setXlsxLoading(false);
     }
-  }, [templateReport, type, template, xlsxLoading]);
+  }, [templateReport, type, template, xlsxLoading, locale]);
 
   const selectPeriodPreset = useCallback((preset: PeriodPreset) => {
     setPeriodPreset(preset);
