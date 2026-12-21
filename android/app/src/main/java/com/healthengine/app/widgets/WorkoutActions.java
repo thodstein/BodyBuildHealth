@@ -35,13 +35,10 @@ public final class WorkoutActions {
     static final String TYPE_WORKOUT_START = "workout_start";
     static final String TYPE_WORKOUT_PAUSE = "workout_pause";
 
-    /** Перерисовать всё, что читает workout_json: виджеты, тренировку, таймер, уведомление, плитку, шорткаты. */
+    /** Перерисовать всё, что читает workout_json: виджеты, тренировку, уведомление, плитку, шорткаты. */
     public static void refreshAll(Context ctx) {
         try {
             WorkoutWidgetProvider.updateAll(ctx);
-        } catch (Exception ignored) {}
-        try {
-            TimerWidgetProvider.updateAll(ctx);
         } catch (Exception ignored) {}
         try {
             WorkoutLiveNotification.update(ctx);
@@ -170,13 +167,21 @@ public final class WorkoutActions {
         }
     }
 
-    /** Подход в один тап (виджет/уведомление/QuickSet): очередь + оптимистичный снапшот. */
+    /**
+     * Подход из виджета/уведомления/QuickSet: очередь + оптимистичный снапшот.
+     *
+     * `rirMissing=true` — RIR не вводили (one-tap «✓» пишет план, а не измерение):
+     * в очередь уходит заполнитель rir=0 + флаг, иначе цель плана RIR 2
+     * превращалась бы в «измеренный» RIR 2. Встроенный редактор виджета при
+     * явном выборе RIR передаёт rirMissing=false и значение 0…10.
+     */
     static boolean enqueueSetAdd(
             Context ctx,
             String exerciseName,
             double weight,
             int reps,
             Integer rir,
+            boolean rirMissing,
             int setNumber,
             boolean bodyweight,
             String setType,
@@ -187,10 +192,8 @@ public final class WorkoutActions {
             if (!Double.isFinite(weight) || weight < 0 || weight > 500) return false;
             if (reps <= 0 || reps > 100) return false;
             if (weight <= 0 && !bodyweight) return false;
-            // One-tap «✓» пишет ПЛАНОВЫЙ/повторяемый подход: RIR цели — прескрипция,
-            // а не измерение. Поэтому в очередь уходит rirMissing=true (RIR —),
-            // иначе цель плана RIR 2 превращалась бы в «измеренный» RIR 2.
-            Integer cleanRir = null;
+            Integer cleanRir = (rir != null && rir >= 0 && rir <= 10) ? rir : null;
+            boolean missing = rirMissing || cleanRir == null;
             String cleanType = validSetType(setType);
             String cleanSide = validSide(side);
 
@@ -202,9 +205,15 @@ public final class WorkoutActions {
             item.put("exerciseName", name);
             item.put("weight", weight);
             item.put("reps", reps);
-            item.put("rir", 0);
-            item.put("rirMissing", true);
-            // RPE не вводили: 0-заполнитель (не 10!).
+            if (missing) {
+                item.put("rir", 0);
+                item.put("rirMissing", true);
+            } else {
+                item.put("rir", cleanRir);
+                item.put("rirMissing", false);
+            }
+            // RPE не вводили: 0-заполнитель (не 10!). JS выведет RPE = 10 − RIR
+            // только для явно введённого RIR (rirMissing=false).
             item.put("rpe", 0);
             if (setNumber > 0) item.put("setNumber", Math.min(999, setNumber));
             if (!cleanType.isEmpty()) item.put("setType", cleanType);
@@ -215,7 +224,8 @@ public final class WorkoutActions {
             if (WidgetStore.enqueueWorkout(ctx, item) < 0) return false;
 
             JSONObject d = WidgetStore.getJson(ctx, WidgetStore.KEY_WORKOUT);
-            applyOptimisticSet(ctx, d, name, weight, reps, cleanRir, queueId, setNumber, bodyweight, now);
+            applyOptimisticSet(ctx, d, name, weight, reps, missing ? null : cleanRir,
+                    queueId, setNumber, bodyweight, now);
             return true;
         } catch (Exception e) {
             return false;

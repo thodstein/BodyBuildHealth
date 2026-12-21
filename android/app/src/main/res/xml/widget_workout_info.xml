@@ -1,21 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Виджет «Проведение тренировки»: адаптивный (2×2 компакт, 4×1 полоса,
-    4×2 средний, 4×5+ полный со скроллящимся ListView). minWidth/minHeight и
-    minResize* ~110dp позволяют сжать до 2×2; default на API 31+ — targetCell
-    4×5. previewLayout — статическая картинка для галереи виджетов (без ListView);
+    4×2 средний, 4×5+ полный со скроллящимся ListView и встроенными
+    редактором подхода/таймером). minWidth/minHeight 250dp — на API 26–30, где
+    targetCell* ещё не читается, виджет по умолчанию встаёт полным (редактор и
+    таймер видны сразу), а minResize* 110dp по-прежнему разрешает сжать до 2×2.
+    previewLayout — статическая картинка для галереи виджетов (без ListView);
     initialLayout остаётся живым layout с RemoteViewsService-списком.
+    configure — настройка таймера этого экземпляра (reconfigurable).
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_workout_desc"
     android:initialLayout="@layout/widget_workout"
-    android:minHeight="110dp"
+    android:configure="com.healthengine.app.widgets.WidgetWorkoutConfigActivity"
+    android:minHeight="250dp"
     android:minResizeHeight="110dp"
     android:minResizeWidth="110dp"
-    android:minWidth="110dp"
+    android:minWidth="250dp"
     android:previewLayout="@layout/widget_workout_preview"
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="5"
     android:targetCellWidth="4"
     android:updatePeriodMillis="1800000"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable" />

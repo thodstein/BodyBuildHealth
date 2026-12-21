@@ -66,9 +66,24 @@
         android:textStyle="bold" />
 
     <TextView
+        android:id="@+id/w_wo_item_pick"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="2dp"
+        android:background="@drawable/widget_chip"
+        android:contentDescription="Выбрать упражнение для ввода в виджете"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:text="✎"
+        android:textColor="#E2ECFF"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
+    <TextView
         android:id="@+id/w_wo_item_add"
         android:layout_width="48dp"
         android:layout_height="48dp"
+        android:layout_marginStart="2dp"
         android:background="@drawable/widget_chip"
         android:contentDescription="Записать подход"
         android:gravity="center"
@@ -84,10 +99,10 @@
         android:layout_height="48dp"
         android:layout_marginStart="2dp"
         android:background="@drawable/widget_chip"
-        android:contentDescription="Изменить подход"
+        android:contentDescription="Подробный редактор подхода"
         android:gravity="center"
         android:includeFontPadding="false"
-        android:text="✎"
+        android:text="⋯"
         android:textColor="#E2ECFF"
         android:textSize="14sp"
         android:textStyle="bold" />

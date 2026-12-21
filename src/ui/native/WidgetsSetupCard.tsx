@@ -28,7 +28,7 @@ const WIDGETS_RU: { kind: WidgetKind; icon: NativeIconName; name: string; desc: 
     kind: 'workout',
     icon: 'dumbbell',
     name: 'Проведение',
-    desc: 'Упражнения назначенной тренировки: подход со всеми параметрами, старт и завершение',
+    desc: 'Тренировка прямо в виджете: упражнения дня, ввод подхода (вес/повторы/RIR) без открытия приложения, настраиваемый таймер',
   },
   { kind: 'training', icon: 'dumbbell', name: 'Тренировка', desc: 'Последняя сессия и переход в план в один тап' },
   {
@@ -88,7 +88,7 @@ const WIDGETS_EN: { kind: WidgetKind; icon: NativeIconName; name: string; desc: 
     kind: 'workout',
     icon: 'dumbbell',
     name: 'Workout run',
-    desc: 'Assigned exercises: log a set with all parameters, start and finish from the home screen',
+    desc: 'Workout right in the widget: exercises, inline set entry (weight/reps/RIR) without opening the app, configurable timer',
   },
   { kind: 'training', icon: 'dumbbell', name: 'Workout', desc: 'Last session and one-tap jump to the plan' },
   { kind: 'timer', icon: 'clock', name: 'Rest timer', desc: 'Presets 0:30–3:00, start/pause without opening the app' },

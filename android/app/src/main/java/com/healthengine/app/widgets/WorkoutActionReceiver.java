@@ -1,12 +1,20 @@
 package com.healthengine.app.widgets;
 
+import android.appwidget.AppWidgetManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.widget.Toast;
 
 import com.healthengine.app.MainActivity;
+import com.healthengine.app.R;
+
+import org.json.JSONObject;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Приёмник действий тренировки с виджетов, live-уведомления и быстрого сета.
@@ -29,6 +37,12 @@ public class WorkoutActionReceiver extends BroadcastReceiver {
     public static final String ACTION_ITEM_CLICK = "com.healthengine.app.action.WORKOUT_ITEM_CLICK";
 
     public static final String EXTRA_ITEM_KIND = "itemKind";
+    public static final String EXTRA_WIDGET_ID = "widgetId";
+    public static final String EXTRA_DRAFT_OP = "draftOp";
+    /** baseKey рендера встроенного редактора: защита от двойного/устаревшего тапа. */
+    public static final String EXTRA_DRAFT_BASE = "draftBase";
+    public static final String EXTRA_TIMER_CMD = "timerCmd";
+    public static final String EXTRA_TIMER_SECONDS = "timerSeconds";
     public static final String EXTRA_DELTA_SEC = "deltaSec";
     public static final String EXTRA_PAUSED = "paused";
     public static final String EXTRA_EXERCISE = "exerciseName";
@@ -40,6 +54,10 @@ public class WorkoutActionReceiver extends BroadcastReceiver {
     public static final String EXTRA_BODYWEIGHT = "bodyweight";
     public static final String EXTRA_SET_TYPE = "setType";
     public static final String EXTRA_SIDE = "side";
+
+    /** Защита от двойного тапа по «✓»: окно как у WidgetQuickAddActivity. */
+    private static final long SAVE_DEBOUNCE_MS = 700;
+    private static final Map<String, Long> LAST_SAVE_AT = new HashMap<>();
 
     static Intent actionIntent(Context ctx, String action, String dataUri) {
         Intent i = new Intent(ctx, WorkoutActionReceiver.class);
@@ -84,9 +102,29 @@ public class WorkoutActionReceiver extends BroadcastReceiver {
         }
     }
 
-    /** Один шаблон ListView обслуживает три действия строки через fill-in intent. */
+    /** Один шаблон ListView обслуживает действия строк (open/add/edit/pick/draft/timer/configure). */
     private static void handleItemClick(Context context, Intent intent) {
         String kind = intent.getStringExtra(EXTRA_ITEM_KIND);
+        if ("pick".equals(kind)) {
+            handlePick(context, intent);
+            WorkoutActions.refreshAll(context);
+            return;
+        }
+        if ("draft".equals(kind)) {
+            handleDraft(context, intent);
+            WorkoutActions.refreshAll(context);
+            return;
+        }
+        if ("timer".equals(kind)) {
+            // handleCmd сам обновляет TimerWidgetProvider и встроенную строку
+            // «Проведения» (refreshEmbeddedTimer); workout_json не меняется.
+            handleTimer(context, intent);
+            return;
+        }
+        if ("configure".equals(kind)) {
+            handleConfigure(context, intent);
+            return;
+        }
         if ("add".equals(kind)) {
             handleSetAdd(context, intent);
             WorkoutActions.refreshAll(context);
@@ -129,8 +167,6 @@ public class WorkoutActionReceiver extends BroadcastReceiver {
         double weight = intent.getDoubleExtra(EXTRA_WEIGHT, 0);
         int reps = intent.getIntExtra(EXTRA_REPS, 0);
         boolean bodyweight = intent.getBooleanExtra(EXTRA_BODYWEIGHT, false);
-        int rirRaw = intent.getIntExtra(EXTRA_RIR, -1);
-        Integer rir = (rirRaw >= 0 && rirRaw <= 10) ? Integer.valueOf(rirRaw) : null;
         if (name.isEmpty() || reps <= 0 || !Double.isFinite(weight) || weight < 0
                 || (weight <= 0 && !bodyweight)) {
             Toast.makeText(context, "Укажите вес и повторы", Toast.LENGTH_SHORT).show();
@@ -139,18 +175,103 @@ public class WorkoutActionReceiver extends BroadcastReceiver {
         int setNumber = Math.max(0, intent.getIntExtra(EXTRA_SET_NUMBER, 0));
         String setType = intent.getStringExtra(EXTRA_SET_TYPE);
         String side = intent.getStringExtra(EXTRA_SIDE);
+        // Двойной тап по «✓» до перерисовки не должен записать тот же сет дважды.
+        String data = intent.getDataString() == null ? "" : intent.getDataString();
+        String debounceKey = "set:" + data + ":" + name + ":" + setNumber;
+        if (isRecentSave(debounceKey)) return;
+        // One-tap «✓» пишет план: RIR цели — прескрипция, а не измерение.
         boolean ok = WorkoutActions.enqueueSetAdd(
                 context,
                 name,
                 Math.min(500, weight),
                 Math.min(100, reps),
-                rir,
+                null,
+                true,
                 setNumber,
                 bodyweight,
                 setType,
                 side);
         if (!ok) {
             Toast.makeText(context, "Не удалось сохранить подход: нет места", Toast.LENGTH_SHORT).show();
+        } else {
+            markSaved(debounceKey);
         }
+    }
+
+    /** Строка списка «✎»: выбрать упражнение для встроенного редактора виджета. */
+    private static void handlePick(Context context, Intent intent) {
+        int widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, -1);
+        String exercise = intent.getStringExtra(EXTRA_EXERCISE);
+        WorkoutInlineState.selectExercise(context, widgetId, exercise);
+    }
+
+    /**
+     * Встроенный редактор подхода: шаги −/+ веса/повторов, RIR и «✓ Записать».
+     * Запись идёт тем же ACK-путём workout_queue, что и one-tap «✓».
+     */
+    private static void handleDraft(Context context, Intent intent) {
+        int widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, -1);
+        String op = intent.getStringExtra(EXTRA_DRAFT_OP);
+        if (widgetId < 0 || op == null) return;
+        String expectedBase = intent.getStringExtra(EXTRA_DRAFT_BASE);
+        JSONObject snapshot = WidgetStore.getJson(context, WidgetStore.KEY_WORKOUT);
+        if (!WorkoutInlineState.OP_SAVE.equals(op)) {
+            WorkoutInlineState.applyOp(context, snapshot, widgetId, op, expectedBase);
+            return;
+        }
+        String debounceKey = "draft:" + widgetId;
+        if (isRecentSave(debounceKey)) return;
+        WorkoutInlineState.SaveResult res =
+                WorkoutInlineState.saveSet(context, snapshot, widgetId, expectedBase);
+        if (res.code == WorkoutInlineState.SAVE_STALE) {
+            // Подход уже записан этим же тапом (или цель сменилась) — молча no-op.
+            return;
+        }
+        if (res.code == WorkoutInlineState.SAVE_OK) {
+            // Окно дебаунса ставим только после успешной записи: отклонённый
+            // подход (нет веса/повторов/места) можно сразу исправить и повторить.
+            markSaved(debounceKey);
+            String weight = WorkoutSnapshot.formatWeightFor(snapshot, res.weightKg);
+            int msg = res.imperial ? R.string.nut_qa_toast_set_added_lb : R.string.nut_qa_toast_set_added;
+            Toast.makeText(context, context.getString(msg, weight, res.reps), Toast.LENGTH_SHORT).show();
+        } else if (res.code == WorkoutInlineState.SAVE_WEIGHT_REQUIRED) {
+            Toast.makeText(context, context.getString(R.string.nut_qa_error_weight_required), Toast.LENGTH_SHORT).show();
+        } else if (res.code == WorkoutInlineState.SAVE_REPS_REQUIRED) {
+            Toast.makeText(context, context.getString(R.string.nut_qa_error_reps_required), Toast.LENGTH_SHORT).show();
+        } else if (res.code == WorkoutInlineState.SAVE_QUEUE_FULL) {
+            Toast.makeText(context, context.getString(R.string.nut_qa_toast_set_queue_full), Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(context, context.getString(R.string.widget_workout_ed_no_exercise), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Встроенный таймер: общее состояние timer_json с отдельным виджетом «Таймер». */
+    private static void handleTimer(Context context, Intent intent) {
+        String cmd = intent.getStringExtra(EXTRA_TIMER_CMD);
+        int seconds = intent.getIntExtra(EXTRA_TIMER_SECONDS, 0);
+        if (cmd != null) TimerWidgetProvider.handleCmd(context, cmd, seconds);
+    }
+
+    /** «⚙» во встроенном таймере: настройка этого экземпляра виджета. */
+    private static void handleConfigure(Context context, Intent intent) {
+        int widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, -1);
+        if (widgetId < 0) return;
+        try {
+            Intent cfg = new Intent(context, WidgetWorkoutConfigActivity.class);
+            cfg.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+            cfg.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            context.startActivity(cfg);
+        } catch (Exception ignored) {}
+    }
+
+    /** Один и тот же подход/цель нельзя записать дважды в окне 700 мс. */
+    private static synchronized boolean isRecentSave(String key) {
+        String k = key == null ? "set" : key;
+        Long prev = LAST_SAVE_AT.get(k);
+        return prev != null && SystemClock.elapsedRealtime() - prev < SAVE_DEBOUNCE_MS;
+    }
+
+    private static synchronized void markSaved(String key) {
+        LAST_SAVE_AT.put(key == null ? "set" : key, SystemClock.elapsedRealtime());
     }
 }

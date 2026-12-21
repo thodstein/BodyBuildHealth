@@ -43,6 +43,14 @@ public final class WidgetStore {
     public static final String KEY_QUEUE = "nutrition_queue";
     /** Очередь «Проведения» (подход/старт/финиш) — отдельно от питания: JS дренит её своим методом. */
     public static final String KEY_WORKOUT_QUEUE = "workout_queue";
+    /** Per-widget черновик встроенного редактора подхода виджета «Проведение». */
+    public static final String KEY_WORKOUT_DRAFT_PREFIX = "workout_draft_";
+    /** Per-widget выбранное упражнение для встроенного редактора. */
+    public static final String KEY_WORKOUT_SELECTED_PREFIX = "workout_selected_";
+    /** Per-widget видимость встроенного таймера (по умолчанию показываем). */
+    public static final String KEY_WORKOUT_TIMER_VISIBLE_PREFIX = "workout_timer_visible_";
+    /** Per-widget длительность быстрых пресетов встроенного таймера (15…600 с). */
+    public static final String KEY_WORKOUT_TIMER_PRESET_PREFIX = "workout_timer_preset_";
     public static final String KEY_TIMER = "timer_json";
     public static final String KEY_LAUNCH_TARGET = "launch_target";
     /** One-shot метаданные тапа по строке «Проведения»: день плана и упражнение. */
@@ -289,6 +297,103 @@ public final class WidgetStore {
 
     public static int workoutQueueSize(Context ctx) {
         return readQueue(ctx, KEY_WORKOUT_QUEUE).length();
+    }
+
+    // ---- «Проведение»: per-widget встроенный редактор подхода и таймер ----
+
+    public static String getWorkoutSelectedExercise(Context ctx, int widgetId) {
+        if (widgetId < 0) return "";
+        return prefs(ctx).getString(KEY_WORKOUT_SELECTED_PREFIX + widgetId, "");
+    }
+
+    public static void setWorkoutSelectedExercise(Context ctx, int widgetId, String name) {
+        if (widgetId < 0) return;
+        String clean = name == null ? "" : name.trim();
+        if (clean.length() > 60) clean = clean.substring(0, 60);
+        SharedPreferences.Editor e = prefs(ctx).edit();
+        if (clean.isEmpty()) e.remove(KEY_WORKOUT_SELECTED_PREFIX + widgetId);
+        else e.putString(KEY_WORKOUT_SELECTED_PREFIX + widgetId, clean);
+        e.apply();
+    }
+
+    public static void clearWorkoutSelectedExercise(Context ctx, int widgetId) {
+        if (widgetId < 0) return;
+        prefs(ctx).edit().remove(KEY_WORKOUT_SELECTED_PREFIX + widgetId).apply();
+    }
+
+    public static JSONObject getWorkoutDraft(Context ctx, int widgetId) {
+        if (widgetId < 0) return null;
+        String raw = prefs(ctx).getString(KEY_WORKOUT_DRAFT_PREFIX + widgetId, null);
+        if (raw == null) return null;
+        try {
+            return new JSONObject(raw);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static void putWorkoutDraft(Context ctx, int widgetId, JSONObject draft) {
+        if (widgetId < 0 || draft == null) return;
+        prefs(ctx).edit().putString(KEY_WORKOUT_DRAFT_PREFIX + widgetId, draft.toString()).apply();
+    }
+
+    public static void clearWorkoutDraft(Context ctx, int widgetId) {
+        if (widgetId < 0) return;
+        prefs(ctx).edit().remove(KEY_WORKOUT_DRAFT_PREFIX + widgetId).apply();
+    }
+
+    public static boolean getWorkoutTimerVisible(Context ctx, int widgetId) {
+        if (widgetId < 0) return true;
+        return prefs(ctx).getBoolean(KEY_WORKOUT_TIMER_VISIBLE_PREFIX + widgetId, true);
+    }
+
+    public static void setWorkoutTimerVisible(Context ctx, int widgetId, boolean visible) {
+        if (widgetId < 0) return;
+        prefs(ctx).edit().putBoolean(KEY_WORKOUT_TIMER_VISIBLE_PREFIX + widgetId, visible).apply();
+    }
+
+    public static int getWorkoutTimerPreset(Context ctx, int widgetId, int slot) {
+        int fallback = defaultWorkoutTimerPreset(slot);
+        if (widgetId < 0) return fallback;
+        int value = prefs(ctx).getInt(KEY_WORKOUT_TIMER_PRESET_PREFIX + widgetId + "_" + slot, fallback);
+        return normalizeWorkoutTimerSeconds(value, fallback);
+    }
+
+    public static void setWorkoutTimerPreset(Context ctx, int widgetId, int slot, int seconds) {
+        if (widgetId < 0) return;
+        int fallback = defaultWorkoutTimerPreset(slot);
+        prefs(ctx).edit()
+                .putInt(KEY_WORKOUT_TIMER_PRESET_PREFIX + widgetId + "_" + slot,
+                        normalizeWorkoutTimerSeconds(seconds, fallback))
+                .apply();
+    }
+
+    private static int defaultWorkoutTimerPreset(int slot) {
+        if (slot == 2) return 90;
+        if (slot == 3) return 180;
+        return 60;
+    }
+
+    /** Длительность встроенного таймера: 15…600 с с шагом 15 с. */
+    public static int normalizeWorkoutTimerSeconds(int value, int fallback) {
+        int base = fallback > 0 ? fallback : 60;
+        int v = value > 0 ? value : base;
+        v = Math.max(15, Math.min(600, v));
+        int snapped = Math.round(v / 15f) * 15;
+        return Math.max(15, Math.min(600, snapped));
+    }
+
+    /** Снятый с рабочего стола экземпляр «Проведения» не оставляет per-widget хвостов. */
+    public static void clearWorkoutWidgetState(Context ctx, int widgetId) {
+        if (widgetId < 0) return;
+        SharedPreferences.Editor e = prefs(ctx).edit()
+                .remove(KEY_WORKOUT_DRAFT_PREFIX + widgetId)
+                .remove(KEY_WORKOUT_SELECTED_PREFIX + widgetId)
+                .remove(KEY_WORKOUT_TIMER_VISIBLE_PREFIX + widgetId);
+        for (int slot = 1; slot <= 3; slot++) {
+            e.remove(KEY_WORKOUT_TIMER_PRESET_PREFIX + widgetId + "_" + slot);
+        }
+        e.apply();
     }
 
     public static void setLaunchTarget(Context ctx, String target) {

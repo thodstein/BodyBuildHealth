@@ -1,5 +1,6 @@
 package com.healthengine.app.widgets;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -26,15 +27,23 @@ import org.json.JSONObject;
 public class TimerWidgetProvider extends AppWidgetProvider {
 
     public static final String ACTION_CMD = "com.healthengine.app.action.TIMER_CMD";
+    /** Одноразовый будильник на конец отсчёта (не секундный тик). */
+    public static final String ACTION_EXPIRY = "com.healthengine.app.action.TIMER_EXPIRY";
     public static final String EXTRA_CMD = "cmd";
     public static final String EXTRA_SECONDS = "seconds";
 
     public static final String CMD_PRESET = "preset";
     public static final String CMD_TOGGLE = "toggle";
     public static final String CMD_RESET = "reset";
+    private static final int REQ_EXPIRY = 98;
 
     @Override
     public void onUpdate(Context context, AppWidgetManager mgr, int[] ids) {
+        try {
+            // Переармируем один будильник конца (AlarmManager мог потерять его
+            // после force-stop/обновления); истёкший таймер сразу гасим.
+            syncExpiryAlarm(context, WidgetStore.getTimer(context), SystemClock.elapsedRealtime());
+        } catch (Exception ignored) {}
         updateAll(context);
     }
 
@@ -45,13 +54,93 @@ public class TimerWidgetProvider extends AppWidgetProvider {
             if (intent == null || intent.getAction() == null) return;
             if (ACTION_CMD.equals(intent.getAction())) {
                 handleCmd(context, intent);
+            } else if (ACTION_EXPIRY.equals(intent.getAction())) {
+                handleExpiry(context);
             }
         } catch (Exception ignored) {}
     }
 
+    /**
+     * Конец отсчёта: снять running/endAt в timer_json и перерисовать поверхности.
+     * Будильник один на запуск (ELAPSED_REALTIME_WAKEUP по endAt), не секундный тик.
+     */
+    static void handleExpiry(Context context) {
+        if (context == null) return;
+        try {
+            JSONObject st = WidgetStore.getTimer(context);
+            long now = SystemClock.elapsedRealtime();
+            boolean running = st.optBoolean("running", false);
+            long endAt = st.optLong("endAt", 0L);
+            if (running && endAt > now + 500L) {
+                // Сработал заметно раньше срока — переносим, не гасим.
+                syncExpiryAlarm(context, st, now);
+                return;
+            }
+            if (running && endAt > 0) {
+                // В пределах 500 мс до endAt тоже считаем отсчёт завершённым.
+                st.put("running", false);
+                st.put("remainingSec", 0);
+                st.put("endAt", 0L);
+                WidgetStore.putTimer(context, st);
+            }
+        } catch (Exception ignored) {}
+        cancelExpiry(context);
+        updateAll(context);
+    }
+
+    /**
+     * Один будильник на конец отсчёта: системный Chronometer тикает сам, а по
+     * нулю виджет должен перерисоваться в «Готово», а не показывать -00:01.
+     */
+    static void syncExpiryAlarm(Context context, JSONObject st, long nowElapsed) {
+        if (context == null || st == null) return;
+        try {
+            boolean running = st.optBoolean("running", false);
+            long endAt = st.optLong("endAt", 0L);
+            if (!running || endAt <= 0) {
+                cancelExpiry(context);
+                return;
+            }
+            if (endAt <= nowElapsed) {
+                st.put("running", false);
+                st.put("remainingSec", 0);
+                st.put("endAt", 0L);
+                WidgetStore.putTimer(context, st);
+                cancelExpiry(context);
+                return;
+            }
+            AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, endAt, expiryIntent(context));
+        } catch (Exception ignored) {}
+    }
+
+    static void cancelExpiry(Context context) {
+        try {
+            AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (am != null) am.cancel(expiryIntent(context));
+        } catch (Exception ignored) {}
+    }
+
+    static PendingIntent expiryIntent(Context context) {
+        Intent i = new Intent(context, TimerWidgetProvider.class);
+        i.setAction(ACTION_EXPIRY);
+        return PendingIntent.getBroadcast(context, REQ_EXPIRY, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
     static void handleCmd(Context context, Intent intent) {
-        String cmd = intent.getStringExtra(EXTRA_CMD);
-        if (cmd == null) return;
+        if (context == null || intent == null) return;
+        handleCmd(context, intent.getStringExtra(EXTRA_CMD), intent.getIntExtra(EXTRA_SECONDS, 0));
+    }
+
+    /**
+     * Общая команда таймера: её используют и отдельный виджет «Таймер», и
+     * встроенный таймер «Проведения» (через WorkoutActionReceiver). Состояние
+     * одно (`timer_json`), поэтому поверхности не расходятся.
+     */
+    static void handleCmd(Context context, String cmd, int presetSeconds) {
+        if (context == null || cmd == null) return;
         JSONObject st = WidgetStore.getTimer(context);
         long now = SystemClock.elapsedRealtime();
         try {
@@ -62,7 +151,7 @@ public class TimerWidgetProvider extends AppWidgetProvider {
             int remaining = st.optInt("remainingSec", duration);
             long endAt = st.optLong("endAt", 0L);
             if (CMD_PRESET.equals(cmd)) {
-                int seconds = intent.getIntExtra(EXTRA_SECONDS, 0);
+                int seconds = presetSeconds;
                 if (seconds <= 0) return;
                 if (seconds > 3600) seconds = 3600;
                 st.put("durationSec", seconds);
@@ -101,6 +190,7 @@ public class TimerWidgetProvider extends AppWidgetProvider {
                 st.put("endAt", 0L);
                 WidgetStore.putTimer(context, st);
             }
+            syncExpiryAlarm(context, st, now);
         } catch (Exception ignored) {}
         updateAll(context);
     }
@@ -122,6 +212,12 @@ public class TimerWidgetProvider extends AppWidgetProvider {
             for (int id : ids) {
                 mgr.updateAppWidget(id, build(context));
             }
+        } catch (Exception ignored) {}
+        // Встроенный таймер «Проведения» читает тот же timer_json: команда из
+        // отдельного виджета/JS-моста должна сразу обновить только его строку,
+        // без повторной перерисовки тренировки/уведомления/плитки.
+        try {
+            WorkoutWidgetProvider.refreshEmbeddedTimer(context);
         } catch (Exception ignored) {}
     }
 

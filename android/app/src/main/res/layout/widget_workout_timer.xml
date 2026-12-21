@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Встроенный настраиваемый таймер виджета «Проведение» (строка ListView).
+    Системный Chronometer без секундных будильников; три пресета задаются
+    в настройке экземпляра виджета, «⚙» открывает её. Все кнопки — 48dp.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingBottom="4dp">
+
+    <LinearLayout
+        android:id="@+id/w_wo_timer_box"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/widget_chip"
+        android:orientation="vertical"
+        android:padding="8dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/w_wo_timer_label"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="Таймер"
+                android:textColor="#8FA3C4"
+                android:textSize="10sp" />
+
+            <Chronometer
+                android:id="@+id/w_wo_timer_chrono"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:textColor="#C9F73A"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/w_wo_timer_static"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="01:30"
+                android:textColor="#C9F73A"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/w_wo_timer_cfg"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/widget_chip"
+                android:contentDescription="Настроить таймер виджета"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="⚙"
+                android:textColor="#E2ECFF"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <!-- Пустое состояние (отдых/нет плана) остаётся видимым даже с таймером. -->
+        <TextView
+            android:id="@+id/w_wo_timer_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:includeFontPadding="false"
+            android:maxLines="2"
+            android:text="День отдыха — упражнений нет"
+            android:textColor="#8FA3C4"
+            android:textSize="10sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/w_wo_timer_p1"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_chip"
+                android:contentDescription="Таймер на 1:00"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="1:00"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/w_wo_timer_p2"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_chip"
+                android:contentDescription="Таймер на 1:30"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="1:30"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/w_wo_timer_p3"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_chip"
+                android:contentDescription="Таймер на 3:00"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="3:00"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/w_wo_timer_toggle"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_action"
+                android:contentDescription="Старт или пауза таймера"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="Старт"
+                android:textColor="#C9F73A"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/w_wo_timer_reset"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_chip"
+                android:contentDescription="Сбросить таймер"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:text="Сброс"
+                android:textColor="#E2ECFF"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

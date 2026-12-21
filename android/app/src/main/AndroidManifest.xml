@@ -54,6 +54,20 @@
 
         </activity>
 
+        <!-- Настройка экземпляра виджета «Проведение» (android:configure):
+             встроенный таймер — показывать/скрыть и три пресета длительности. -->
+        <activity
+            android:name=".widgets.WidgetWorkoutConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:label="@string/widget_workout_cfg_title"
+            android:theme="@style/WidgetQuickAddTheme">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- Настройка экземпляра виджетов «Итоги»/«Серия»/«Рекорд» (W2–W4):
              метрика/период/упражнение на конкретный widgetId (android:configure). -->
         <activity
@@ -195,6 +209,8 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.healthengine.app.action.TIMER_CMD" />
+                <!-- Одноразовый будильник конца отсчёта (не секундный тик). -->
+                <action android:name="com.healthengine.app.action.TIMER_EXPIRY" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

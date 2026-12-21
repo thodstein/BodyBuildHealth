@@ -1112,6 +1112,7 @@ public class WidgetBridgePlugin extends Plugin {
                 st.put("endAt", 0L);
             }
             WidgetStore.putTimer(ctx, st);
+            TimerWidgetProvider.syncExpiryAlarm(ctx, st, now);
             TimerWidgetProvider.updateAll(ctx);
 
             JSObject ret = new JSObject();
@@ -1136,7 +1137,10 @@ public class WidgetBridgePlugin extends Plugin {
                 st.put("remainingSec", remaining);
                 if (remaining <= 0) {
                     st.put("running", false);
+                    st.put("remainingSec", 0);
+                    st.put("endAt", 0L);
                     WidgetStore.putTimer(ctx, st);
+                    TimerWidgetProvider.cancelExpiry(ctx);
                     TimerWidgetProvider.updateAll(ctx);
                 }
             }

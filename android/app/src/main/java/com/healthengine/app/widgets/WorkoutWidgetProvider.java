@@ -78,6 +78,17 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
     }
 
     @Override
+    public void onDeleted(Context context, int[] appWidgetIds) {
+        super.onDeleted(context, appWidgetIds);
+        if (appWidgetIds == null) return;
+        for (int id : appWidgetIds) {
+            try {
+                WidgetStore.clearWorkoutWidgetState(context, id);
+            } catch (Exception ignored) {}
+        }
+    }
+
+    @Override
     public void onAppWidgetOptionsChanged(Context context, AppWidgetManager mgr, int appWidgetId, Bundle newOptions) {
         super.onAppWidgetOptionsChanged(context, mgr, appWidgetId, newOptions);
         try {
@@ -160,6 +171,26 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
         } catch (Exception ignored) {}
         try {
             WorkoutShortcuts.update(context);
+        } catch (Exception ignored) {}
+    }
+
+    /**
+     * Обновить только строку встроенного таймера в больших «Проведениях»
+     * (таймер общий с TimerWidgetProvider, живёт в timer_json). Остальные
+     * поверхности тренировки не трогаем — их состояние не менялось.
+     */
+    public static void refreshEmbeddedTimer(Context context) {
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+            ComponentName cn = new ComponentName(context, WorkoutWidgetProvider.class);
+            int[] ids = mgr.getAppWidgetIds(cn);
+            for (int id : ids) {
+                try {
+                    if (layoutKind(context, id) != KIND_LARGE) continue;
+                    mgr.updateAppWidget(id, build(context, id));
+                    mgr.notifyAppWidgetViewDataChanged(id, R.id.w_wo_list);
+                } catch (Exception ignored) {}
+            }
         } catch (Exception ignored) {}
     }
 
@@ -335,8 +366,15 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
                 context, widgetId * 100 + 350, itemTemplate, itemPiFlags);
         v.setPendingIntentTemplate(R.id.w_wo_list, itemPi);
         v.setEmptyView(R.id.w_wo_list, R.id.w_wo_empty);
-        v.setViewVisibility(R.id.w_wo_list, count == 0 ? View.GONE : View.VISIBLE);
-        v.setViewVisibility(R.id.w_wo_empty, count == 0 ? View.VISIBLE : View.GONE);
+        // Встроенный таймер показывается и в пустом дне (отдых/нет плана),
+        // поэтому ListView остаётся видимым, когда в нём есть хотя бы он.
+        boolean timerRowVisible = false;
+        try {
+            timerRowVisible = WidgetStore.getWorkoutTimerVisible(context, widgetId);
+        } catch (Exception ignored) {}
+        boolean showList = count > 0 || timerRowVisible;
+        v.setViewVisibility(R.id.w_wo_list, showList ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.w_wo_empty, showList ? View.GONE : View.VISIBLE);
         if (count == 0) {
             // Пустой слот плана (день отдыха) — это не «плана нет»: иначе виджет
             // противоречит подписи «День N/M · отдых».

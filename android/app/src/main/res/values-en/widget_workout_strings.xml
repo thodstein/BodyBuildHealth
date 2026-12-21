@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- EN strings for the Workout run widget: inline set editor, embedded timer and its settings. -->
+<resources>
+    <string name="widget_workout_cfg_title">Workout run settings</string>
+    <string name="widget_workout_cfg_timer">Timer in the widget</string>
+    <string name="widget_workout_cfg_timer_on">Show</string>
+    <string name="widget_workout_cfg_timer_off">Hide</string>
+    <string name="widget_workout_cfg_presets">Timer presets</string>
+    <string name="widget_workout_cfg_preset">Preset %1$d</string>
+    <string name="widget_workout_cfg_hint">−/+ changes the duration by 15 s (15 s to 10 min). These settings apply to this widget instance only.</string>
+    <string name="widget_workout_cfg_save">Save</string>
+    <string name="widget_workout_cfg_cancel">Cancel</string>
+
+    <string name="widget_workout_ed_target">Target: %1$s</string>
+    <string name="widget_workout_ed_target_none">No target — choose weight and reps</string>
+    <string name="widget_workout_ed_no_exercise">No exercise to fill in</string>
+    <string name="widget_workout_ed_set">Set %1$d</string>
+    <string name="widget_workout_ed_set_total">Set %1$d/%2$d</string>
+    <string name="widget_workout_ed_reps">Reps</string>
+    <string name="widget_workout_ed_rir_none">RIR —</string>
+    <string name="widget_workout_ed_rir_value">RIR %1$d</string>
+    <string name="widget_workout_ed_reset">Reset</string>
+    <string name="widget_workout_ed_save">✓ Log</string>
+    <string name="widget_workout_ed_bodyweight">BW</string>
+    <string name="widget_workout_ed_pick_cd">Choose exercise to fill in: %1$s</string>
+
+    <string name="widget_workout_timer_title">Timer</string>
+    <string name="widget_workout_timer_running">Timer running</string>
+    <string name="widget_workout_timer_paused">Timer paused</string>
+    <string name="widget_workout_timer_done">Done</string>
+    <string name="widget_workout_timer_start">Start</string>
+    <string name="widget_workout_timer_pause">Pause</string>
+    <string name="widget_workout_timer_reset">Reset</string>
+    <string name="widget_workout_timer_cfg_cd">Configure widget timer</string>
+    <string name="widget_workout_timer_preset_cd">Timer for %1$s</string>
+</resources>

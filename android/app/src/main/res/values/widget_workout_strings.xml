@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строки виджета «Проведение»: встроенный редактор подхода, таймер и его настройка. -->
+<resources>
+    <string name="widget_workout_cfg_title">Настройка «Проведение»</string>
+    <string name="widget_workout_cfg_timer">Таймер в виджете</string>
+    <string name="widget_workout_cfg_timer_on">Показывать</string>
+    <string name="widget_workout_cfg_timer_off">Скрыть</string>
+    <string name="widget_workout_cfg_presets">Пресеты таймера</string>
+    <string name="widget_workout_cfg_preset">Пресет %1$d</string>
+    <string name="widget_workout_cfg_hint">Кнопки «−/+» меняют длительность на 15 с (от 15 с до 10 мин). Настройки действуют только для этого экземпляра виджета.</string>
+    <string name="widget_workout_cfg_save">Сохранить</string>
+    <string name="widget_workout_cfg_cancel">Отмена</string>
+
+    <string name="widget_workout_ed_target">Цель: %1$s</string>
+    <string name="widget_workout_ed_target_none">Цель не задана — выберите вес и повторы</string>
+    <string name="widget_workout_ed_no_exercise">Нет упражнения для ввода</string>
+    <string name="widget_workout_ed_set">Подход %1$d</string>
+    <string name="widget_workout_ed_set_total">Подход %1$d/%2$d</string>
+    <string name="widget_workout_ed_reps">Повт.</string>
+    <string name="widget_workout_ed_rir_none">RIR —</string>
+    <string name="widget_workout_ed_rir_value">RIR %1$d</string>
+    <string name="widget_workout_ed_reset">Сброс</string>
+    <string name="widget_workout_ed_save">✓ Записать</string>
+    <string name="widget_workout_ed_bodyweight">СВ</string>
+    <string name="widget_workout_ed_pick_cd">Выбрать упражнение для ввода: %1$s</string>
+
+    <string name="widget_workout_timer_title">Таймер</string>
+    <string name="widget_workout_timer_running">Таймер идёт</string>
+    <string name="widget_workout_timer_paused">Таймер на паузе</string>
+    <string name="widget_workout_timer_done">Готово</string>
+    <string name="widget_workout_timer_start">Старт</string>
+    <string name="widget_workout_timer_pause">Пауза</string>
+    <string name="widget_workout_timer_reset">Сброс</string>
+    <string name="widget_workout_timer_cfg_cd">Настроить таймер виджета</string>
+    <string name="widget_workout_timer_preset_cd">Таймер на %1$s</string>
+</resources>
