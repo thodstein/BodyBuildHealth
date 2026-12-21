@@ -155,9 +155,14 @@ function roleForMainLifts(sets: PLMainLiftSets, hasRealExercises: boolean): PLSy
   return sorted[0][0];
 }
 
-function daySnapshot(cycle: SRCycleTemplate, weekIndex: number, dayIndex: number, day: SRDaySpec): PLSourceDaySnapshot {
+function daySnapshot(
+  cycle: SRCycleTemplate,
+  weekIndex: number,
+  dayIndex: number,
+  day: SRDaySpec | null | undefined,
+): PLSourceDaySnapshot {
   const acc = emptyAcc();
-  for (const ex of day.exercises ?? []) addExerciseToAcc(acc, ex);
+  for (const ex of day?.exercises ?? []) addExerciseToAcc(acc, ex);
   const m = accToMetrics(acc);
   const metrics: PLSourceDayMetrics = {
     sets: m.sets,
@@ -179,7 +184,7 @@ function daySnapshot(cycle: SRCycleTemplate, weekIndex: number, dayIndex: number
     sessionsPerWeek: cycle.meta.sessionsPerWeek,
     weekIndex,
     dayIndex,
-    layout: day,
+    layout: day ?? ({ name: '', exercises: [] } as SRDaySpec),
     metrics,
     role: roleForMainLifts(metrics.mainLiftSets, acc.exerciseCount > 0),
     unresolvedExercises: [...acc.unresolved].sort(),

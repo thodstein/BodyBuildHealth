@@ -53,6 +53,19 @@ describe('synthesizePLSeasonCalendar', () => {
     expect(res.output?.synthProvenance?.warnings.join(' ')).toContain('Пропущено 2 нед');
   });
 
+  it('некорректные недели стартов предупреждаются, mockMeet попадает в сводный провенанс', () => {
+    const input = base();
+    input.meets = [
+      { id: 'm1', name: 'Кубок', weeksToStart: 10, taperWeeks: 2, mockMeet: true },
+      { id: 'bad', name: 'Ноль', weeksToStart: 0 },
+    ];
+    const res = synthesizePLSeasonCalendar(input);
+    expect(res.ok).toBe(true);
+    expect(res.warnings.join(' ')).toContain('bad(0)');
+    expect(res.output?.synthProvenance?.mockMeet).toBe(true);
+    expect(res.output?.weeks.some((w) => w.mockMeet)).toBe(true);
+  });
+
   it('пост-неделя после первого старта сдвигает границу второго, общая длина учитывает пост', () => {
     const input = base();
     input.meets = [

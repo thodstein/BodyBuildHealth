@@ -88,21 +88,33 @@ export function synthesizePLSeasonCalendar(input: PLSeasonCalendarInput): PLSeas
   const skippedWeeks = Number.isFinite(Number(input.skippedWeeks))
     ? Math.max(0, Math.min(51, Math.round(Number(input.skippedWeeks))))
     : 0;
-  const rawMeets = [...(input.meets ?? [])]
-    .filter((m) => m && isInt(m.weeksToStart) && m.weeksToStart >= 1)
+  const inputMeets = (input.meets ?? []).filter(Boolean);
+  const invalidMeets = inputMeets.filter((m) => !isInt(m.weeksToStart) || m.weeksToStart < 1);
+  const rawMeets = inputMeets
+    .filter((m) => isInt(m.weeksToStart) && m.weeksToStart >= 1)
     .map((m) => ({ ...m, weeksToStart: m.weeksToStart - skippedWeeks }));
   const droppedPast = rawMeets.filter((m) => m.weeksToStart < 1);
   const meets = rawMeets
     .filter((m) => m.weeksToStart >= 1)
     .sort((a, b) => a.weeksToStart - b.weeksToStart || a.id.localeCompare(b.id));
-  const skippedWarnings =
-    skippedWeeks > 0
+  const invalidWarnings =
+    invalidMeets.length > 0
+      ? [
+          `⚠ некорректная неделя старта (ожидается целое ≥ 1): ${invalidMeets
+            .map((m) => `${m.id ?? '?'}(${String(m.weeksToStart)})`)
+            .join(', ')} — пропущены`,
+        ]
+      : [];
+  const skippedWarnings = [
+    ...invalidWarnings,
+    ...(skippedWeeks > 0
       ? [
           `⚠ Пропущено ${skippedWeeks} нед: календарь стартов сдвинут на ${skippedWeeks} нед${
             droppedPast.length > 0 ? `; прошедшие исключены: ${droppedPast.map((m) => m.id).join(', ')}` : ''
           } (объём не догоняется)`,
         ]
-      : [];
+      : []),
+  ];
   const base: PLSeasonCalendarResult = {
     ok: false,
     blocked: true,
@@ -294,7 +306,7 @@ export function synthesizePLSeasonCalendar(input: PLSeasonCalendarInput): PLSeas
     daysPerWeek: input.daysPerWeek,
     trainingWeeks: segments.reduce((s, x) => s + x.trainingWeeks, 0),
     taperWeeks: segments.reduce((s, x) => s + x.taperWeeks, 0),
-    mockMeet: false,
+    mockMeet: meets.some((m) => m.mockMeet === true),
     meetWeek: meets[meets.length - 1].weeksToStart,
     postMeet: meets.some((m) => m.postMeet === true),
     totalWeeks,

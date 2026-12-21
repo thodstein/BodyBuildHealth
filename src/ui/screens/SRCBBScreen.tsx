@@ -1177,6 +1177,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       );
       return false;
     }
+    const constraintWarnings = constraintCheck.warnings.slice(0, 3);
     const pmMap: Record<string, number> = {
       ...exercisePMs,
       Присед: pmSquat,
@@ -1240,9 +1241,13 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     const deloadRes = effDeload ? applyPLDeload(plan, { ...effDeload, currentWeek: srcWeek, level }) : null;
     const planOut = deloadRes ? deloadRes.plan : plan;
     // Честность: сохранённый делод, которому не нашлось подходящей недели, не «висит» молча.
-    if (effDeload && deloadRes && deloadRes.applied.length === 0 && deloadRes.notes[0]) {
-      setMethodNote(deloadRes.notes[0]);
-    }
+    // Предупреждения проверки ограничений (нерезолвленные упражнения без жёстких
+    // ограничений) тоже не теряются — показываем в methodNote.
+    const deloadNote =
+      effDeload && deloadRes && deloadRes.applied.length === 0 && deloadRes.notes[0] ? deloadRes.notes[0] : '';
+    const warnNote =
+      constraintWarnings.length > 0 ? `⚠ ${tplForBuild.meta.title}: ${constraintWarnings.join(' · ')}` : '';
+    if (deloadNote || warnNote) setMethodNote([deloadNote, warnNote].filter(Boolean).join(' '));
     setBuiltSrc(planOut);
     setSrcWeek(1);
     setSrcEdits({});

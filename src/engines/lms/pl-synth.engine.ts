@@ -806,9 +806,9 @@ function synthesizeFromCycle(
       sourceWeekNumber: sourceWeekIndex + 1,
       substituted: dedupeSubstitutions(best.subs),
       omittedDayIndexes: Array.from({ length: n }, (_, i) => i).filter((i) => !best.idx.includes(i)),
-      reused: repeats && wi >= allWeeks.length,
+      reused: repeats && wi >= repeatBase && wi !== targetWeeks - 1,
       note:
-        repeats && wi >= allWeeks.length
+        repeats && wi >= repeatBase
           ? wi === targetWeeks - 1
             ? 'финальная неделя источника поставлена в конец плана'
             : 'реальная неделя источника повторена без финальной/пиковой недели'
