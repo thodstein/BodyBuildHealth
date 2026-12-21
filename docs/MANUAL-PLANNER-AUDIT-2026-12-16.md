@@ -1561,10 +1561,12 @@
   (32s, 550 tasks), APK 140.3 МБ (2026-12-22 03:32:25); эмулятор `bbh_api36` (headless): `adb install -r -t`,
   `pm clear`, запуск, CDP-смоук `[apk-smoke:2212] OK` — карточки «Недели» (`mevCard` population, 44/44px,
   weekly/prep/pro-tools, overflow 0, ключ калибровки null), тогглы 5 карточек 44px, weekly start 44px, MEV
-  start→finish→бейдж `Грудь: MEV 6 · MAV 11 · MRV 15`→confirm-сброс→population, 0 page/console errors; CI Pipeline —
-  CI_PLACEHOLDER; `android-apk` workflow_dispatch (`version=3.0.42`, `publish=false`) — APK_WF_PLACEHOLDER.
-  (Отдельный job `deploy`/workflow `pages-build-deployment` падает на ошибке GitHub Pages API «Fetching artifact
-  metadata failed» — инфраструктура Pages, не код; `verify (20)` зелёный.)
+  start→finish→бейдж `Грудь: MEV 6 · MAV 11 · MRV 15`→confirm-сброс→population, 0 page/console errors; CI Pipeline на
+  `646215279` (run `50859691743`): `verify (20)` — **`success`**, job `deploy` — `failure` из-за инфраструктуры
+  GitHub Pages API («Fetching artifact metadata failed»; отдельный workflow `pages-build-deployment` падает так же
+  на всех коммитах — не код); `android-apk` workflow_dispatch на `646215279` (`version=3.0.44`, `publish=false`;
+  `3.0.42` отклонён — последний релиз уже `v3.0.43`; run `50860612839`) — **`success`** (`prepare`/`release`/`build`,
+  `publish` skipped, 5m+).
 
 ## 16. Как проверять
 
